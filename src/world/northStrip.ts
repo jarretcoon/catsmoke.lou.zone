@@ -16,6 +16,8 @@ import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCoche
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
 import { buildSaharaDistrict } from './saharaDistrict';
 import { buildSaharaFront } from './saharaFront';
+import { buildFashionShowFront } from './fashionShowFront';
+import { buildFashionAnchors } from './fashionShowAnchors';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
 /**
@@ -29,6 +31,8 @@ import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
  */
 export function buildNorthStrip(b: WorldBuilder): void {
   buildFashionShow(b);
+  buildFashionShowFront(b); // the Strip-level restaurant row on the mall's front (fashionShowFront.ts)
+  buildFashionAnchors(b); // the anchor stores' faces, parapets, rooftop plant and the Nordstrom deck (fashionShowAnchors.ts)
   squashZ(b, -476.5, -575.6, -492.6, () => buildFrontierLot(b)); // Fashion Show Dr runs along its south fence (northCrossRoads.ts)
   buildResortsWorld(b);
   buildSouthNeighbours(b, -684.2, -697); // Resorts World Ave takes the old lot's strip (northCrossRoads.ts)
@@ -324,13 +328,13 @@ function buildFashionShow(b: WorldBuilder): void {
   b.add(part(new THREE.PlaneGeometry(zS - zN - 1, 4.2), glass, front + 0.04, 2.3, zMid, HALF_PI));
   const fin = mat(0xc8ccd2, 0.3, 0.7);
   const fins: THREE.Object3D[] = [];
-  for (const y of [5.2, 8.4, 11.6]) fins.push(mesh(new THREE.BoxGeometry(0.7, 0.35, zS - zN), fin, front + 0.35, y, zMid));
-  for (let z = zS - 3; z > zN + 2; z -= 6) fins.push(mesh(new THREE.BoxGeometry(0.5, 13, 0.35), fin, front + 0.25, 6.5, z));
+  for (const y of [7.0, 9.4, 11.8]) fins.push(mesh(new THREE.BoxGeometry(0.7, 0.35, zS - zN), fin, front + 0.35, y, zMid));
+  for (let z = zS - 3; z > zN + 2; z -= 6) fins.push(mesh(new THREE.BoxGeometry(0.5, 8.4, 0.35), fin, front + 0.25, 8.8, z)); // above the restaurant row (fashionShowFront.ts)
   // rooftop units
   for (let i = 0; i < 6; i++) fins.push(mesh(new THREE.BoxGeometry(4, 1.8, 3), mat(0x9a9ea6, 0.6, 0.3), -64 - (i % 3) * 12, 13.9, zMid - 14 + Math.floor(i / 3) * 26));
   mergeAdd(b, fins, false);
   // Glass atrium entrance under the Cloud
-  b.add(mesh(new THREE.BoxGeometry(2.4, 11, 13), glass, front + 1.2, 5.5, -455));
+  b.add(mesh(new THREE.BoxGeometry(2.4, 11, 13), glassGlow(b, 0x1d2a36, 0xffdcaa, 0.5), front + 1.2, 5.5, -455)); // the atrium glows, it doesn't blind
   b.add(mesh(new THREE.BoxGeometry(5, 0.4, 15), fin, front + 2.6, 4.6, -455, true));
   b.collider(front, front + 2.4, -461.5, -448.5, 0, 11, true);
   b.add(neonSign('FASHION SHOW', '#121419', '#ffffff', 22, 2.8, 'LAS VEGAS'), front + 0.3, 14.6, -444, HALF_PI);

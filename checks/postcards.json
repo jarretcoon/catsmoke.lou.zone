@@ -133,6 +133,11 @@
     { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
     { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 },
     { "id": "sahara-chickies-day", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (day)", "time": "day", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
-    { "id": "sahara-chickies-night", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (night)", "time": "night", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 }
+    { "id": "sahara-chickies-night", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (night)", "time": "night", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
+    { "id": "fashion-row-day", "label": "FASHION SHOW restaurant row on the mall's Strip face: Maggiano's, Capital Grille, Benihana, El Segundo Sol (day)", "time": "day", "tp": [-45, 0.3, -434], "cam": [1.5708, 0.2, 10], "maxCalls": 480 },
+    { "id": "fashion-row-night", "label": "FASHION SHOW restaurant row, signs and awnings lit (night)", "time": "night", "tp": [-45, 0.3, -434], "cam": [1.5708, 0.2, 10], "maxCalls": 500 },
+    { "id": "fashion-plaza-night", "label": "FASHION SHOW plaza: The Cloud, the screens and the restaurant row (night)", "time": "night", "tp": [-30, 0.3, -446], "cam": [1.4, 0.18, 30], "maxCalls": 600 },
+    { "id": "fashion-sands-day", "label": "FASHION SHOW Sands Ave face: Davidoff of Geneva, Dunkin', Fat Tuesday (day)", "time": "day", "tp": [-64, 0.3, -415.5], "cam": [0, 0.1, 12], "maxCalls": 1300 },
+    { "id": "fashion-sands-night", "label": "FASHION SHOW Sands Ave face: Davidoff of Geneva, Dunkin', Fat Tuesday (night)", "time": "night", "tp": [-64, 0.3, -415.5], "cam": [0, 0.1, 12], "maxCalls": 1250 }
   ]
 }
