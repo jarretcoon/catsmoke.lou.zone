@@ -136,6 +136,12 @@
     { "id": "fashion-row-night", "label": "FASHION SHOW restaurant row, signs and awnings lit (night)", "time": "night", "tp": [-45, 0.3, -434], "cam": [1.5708, 0.2, 10], "maxCalls": 500 },
     { "id": "fashion-plaza-night", "label": "FASHION SHOW plaza: The Cloud, the screens and the restaurant row (night)", "time": "night", "tp": [-30, 0.3, -446], "cam": [1.4, 0.18, 30], "maxCalls": 600 },
     { "id": "fashion-sands-day", "label": "FASHION SHOW Sands Ave face: Davidoff of Geneva, Dunkin', Fat Tuesday (day)", "time": "day", "tp": [-64, 0.3, -415.5], "cam": [0, 0.1, 12], "maxCalls": 1300 },
-    { "id": "fashion-sands-night", "label": "FASHION SHOW Sands Ave face: Davidoff of Geneva, Dunkin', Fat Tuesday (night)", "time": "night", "tp": [-64, 0.3, -415.5], "cam": [0, 0.1, 12], "maxCalls": 1250 }
+    { "id": "fashion-sands-night", "label": "FASHION SHOW Sands Ave face: Davidoff of Geneva, Dunkin', Fat Tuesday (night)", "time": "night", "tp": [-64, 0.3, -415.5], "cam": [0, 0.1, 12], "maxCalls": 1250 },
+    { "id": "wynn-plaza-row-day", "label": "WYNN Plaza boutique row under the porte-cochere: Hermes, Rolex, Watches of Switzerland, Tiffany (day)", "time": "day", "tp": [46, 0.3, -488.5], "cam": [0, 0.42, 11], "maxCalls": 1400 },
+    { "id": "wynn-plaza-row-night", "label": "WYNN Plaza boutique row, signs and windows lit (night)", "time": "night", "tp": [46, 0.3, -488.5], "cam": [0, 0.42, 11], "maxCalls": 1400 },
+    { "id": "encore-wall-day", "label": "ENCORE west wall on the Strip: Wazuzu, Parasol Down, Pisces, Cipriani, Casa Playa (day)", "time": "day", "tp": [21, 0.3, -531], "cam": [-1.5708, 0.22, 14], "maxCalls": 620 },
+    { "id": "encore-wall-night", "label": "ENCORE west wall on the Strip, signs and awnings lit (night)", "time": "night", "tp": [21, 0.3, -531], "cam": [-1.5708, 0.22, 14], "maxCalls": 620 },
+    { "id": "wynn-golf-aerial-day", "label": "WYNN GOLF CLUB from above: fairways, greens, bunkers, ponds, berms and the cart path loop (day)", "time": "day", "tp": [140, 0.3, -470], "cam": [0.2, 0.62, 95], "maxCalls": 950 },
+    { "id": "wynn-golf-green-day", "label": "WYNN GOLF CLUB hole 2: the green, a bunker and the flag (day)", "time": "day", "tp": [150, 0.3, -540], "cam": [3.1416, 0.2, 12], "maxCalls": 1400 }
   ]
 }
