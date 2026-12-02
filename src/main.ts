@@ -138,6 +138,18 @@ const look = { exposure: 1.12, bloomStrength: 0.6, bloomThreshold: 0.9 };
 // The slider goes before its anchor: anchor it on the menu's first setting row so it's the top row of Settings.
 mountBrightnessSlider(document.querySelector('#controls-popover .controls-footer > .setting-row'));
 
+/**
+ * Frees the post-processing chain. three.js's EffectComposer.dispose() frees only its own two render targets and its copy
+ * pass, not the passes added to it: every quality change that rebuilt the chain left the bloom pass's eleven render
+ * targets (and Ultra's AO pass) on the GPU, about a dozen textures a rebuild, and Auto changes levels over a long session.
+ */
+function disposeComposer(): void {
+  if (!composer) return;
+  for (const pass of composer.passes) pass.dispose?.();
+  composer.dispose();
+  composer = null;
+}
+
 function applyQuality(): void {
   const tier = TIERS[quality];
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.maxPixelRatio));
@@ -163,13 +175,9 @@ function applyQuality(): void {
   const samples = tier.msaa;
   // Supersampling up to 2x the CSS pixels in all: a high-DPI screen (pixel ratio 2) already has them.
   const ss = Math.max(1, Math.min(tier.superSample, 2 / renderer.getPixelRatio()));
-  if (composer && (composer.renderTarget1.samples !== samples || composerSuper !== ss || !!ao !== tier.ao > 0)) {
-    composer.dispose();
-    composer = null;
-  }
+  if (composer && (composer.renderTarget1.samples !== samples || composerSuper !== ss || !!ao !== tier.ao > 0)) disposeComposer();
   if (samples === 0) {
-    composer?.dispose();
-    composer = null;
+    disposeComposer();
     bloom = null;
     grade = null;
     output = null;
