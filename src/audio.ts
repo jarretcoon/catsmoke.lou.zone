@@ -1,11 +1,26 @@
+import { getVolumeGain, onVolumeChange, soundWasOn } from './audioPrefs';
+
 export class SoundFX {
   /** The game's one SoundFX, for world ambience (the Sphere's storm) that can't be handed the instance. */
   static current: SoundFX | null = null;
   private ctx: AudioContext | null = null;
-  public enabled = true;
+  public enabled = soundWasOn();
+  private master: GainNode | null = null;
 
   constructor() {
     SoundFX.current = this;
+  }
+
+  /** Where every sound goes: one gain, the player's volume, in front of the speakers. */
+  private out(ctx: AudioContext): AudioNode {
+    if (!this.master) {
+      const m = ctx.createGain();
+      m.gain.value = getVolumeGain();
+      m.connect(ctx.destination);
+      onVolumeChange(() => m.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.03));
+      this.master = m;
+    }
+    return this.master;
   }
 
   /** Tab hidden: silence everything (a running car engine would drone on); the next sound resumes it. */
@@ -42,7 +57,7 @@ export class SoundFX {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     osc.start(now);
     osc.stop(now + 0.44);
   }
@@ -71,7 +86,7 @@ export class SoundFX {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     noise.start(now);
   }
 
@@ -99,7 +114,7 @@ export class SoundFX {
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     noise.start(now);
   }
 
@@ -115,7 +130,7 @@ export class SoundFX {
       gain.gain.setValueAtTime(0.11, now + idx * 0.09);
       gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.25);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       osc.start(now + idx * 0.09);
       osc.stop(now + idx * 0.09 + 0.26);
     });
@@ -140,7 +155,7 @@ export class SoundFX {
       src.buffer = buffer;
       src.connect(filter);
       filter.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       src.start(now);
       return;
     }
@@ -155,7 +170,7 @@ export class SoundFX {
       gain.gain.linearRampToValueAtTime(kind === 'tap' ? 0.04 : 0.07, t + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'text' ? 0.22 : 0.12));
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       osc.start(t);
       osc.stop(t + 0.25);
     });
@@ -173,7 +188,7 @@ export class SoundFX {
     gain.gain.setValueAtTime(0.11, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     osc.start(now);
     osc.stop(now + 0.15);
   }
@@ -190,7 +205,7 @@ export class SoundFX {
       gain.gain.setValueAtTime(0.10, now + idx * 0.06);
       gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.22);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       osc.start(now + idx * 0.06);
       osc.stop(now + idx * 0.06 + 0.24);
     });
@@ -209,7 +224,7 @@ export class SoundFX {
       gain.gain.setValueAtTime(0.12, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       osc.start(t);
       osc.stop(t + 0.32);
     });
@@ -232,7 +247,7 @@ export class SoundFX {
     osc.connect(filter);
     osc2.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     osc.start();
     osc2.start();
     this.engine = { osc, osc2, gain };
@@ -267,7 +282,7 @@ export class SoundFX {
       gain.gain.setValueAtTime(0.06, now + 0.32);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       osc.start(now);
       osc.stop(now + 0.42);
     }
@@ -290,7 +305,7 @@ export class SoundFX {
     gain.gain.value = 0.25;
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     src.start(now);
   }
 
@@ -346,7 +361,7 @@ export class SoundFX {
       gain.gain.value = 0;
       src.connect(lp);
       lp.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.out(ctx));
       const whistle = ctx.createBiquadFilter();
       whistle.type = 'bandpass';
       whistle.frequency.value = 700;
@@ -355,14 +370,14 @@ export class SoundFX {
       wg.gain.value = 0;
       src.connect(whistle);
       whistle.connect(wg);
-      wg.connect(ctx.destination);
+      wg.connect(this.out(ctx));
       const rumbleOsc = ctx.createOscillator();
       rumbleOsc.type = 'sine';
       rumbleOsc.frequency.value = 36;
       const rg = ctx.createGain();
       rg.gain.value = 0;
       rumbleOsc.connect(rg);
-      rg.connect(ctx.destination);
+      rg.connect(this.out(ctx));
       src.start();
       rumbleOsc.start();
       this.storm = { src, lp, whistle, gain, wg, rumble: rumbleOsc, rg };
@@ -402,7 +417,7 @@ export class SoundFX {
     gain.gain.value = 0.42 * intensity;
     src.connect(lp);
     lp.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     src.start(now);
   }
 
@@ -418,7 +433,7 @@ export class SoundFX {
     gain.gain.setValueAtTime(0.08, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.out(ctx));
     osc.start(now);
     osc.stop(now + 0.36);
   }
