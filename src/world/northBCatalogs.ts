@@ -128,6 +128,55 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     keep('dv-ticket', 'Tickets', 'Da Vinci Exhibition Ticket', 'The Vitruvian Man, the flying machine, the catapult. Lou watches the pigeon. Collectible.', 29, [12, 'Renaissance Cat']),
     keep('dv-print', 'Art', 'Notebook Page Print', 'Collectible.', 40, [8, 'Renaissance Cat']),
   ]),
+
+  // ================================================================ Casino Royale block
+  'mcdonalds-royale': cat('McDonald’s', 'The golden arches on the Strip • Casino Royale', 'Welcome to McDonald’s. The arches outside have been there since before Lou was born.', 'Thanks, see you', [
+    food('mc-fries', 'Large Fries', 'Hot, salty and gone in 30 seconds. Sprint +15% for 90 s.', 5, 1, 1.15, 90, '🍟', 'LOU’S PICK'),
+    food('mc-nuggets', '10-Piece McNuggets', 'Sweet-and-sour sauce on the cat’s whiskers. Tips ×1.2 for 2 min.', 7, 1.2, 1, 120, '🍗'),
+    food('mc-bigmac', 'Big Mac', 'Two all-beef patties, special sauce. Tips ×1.3 for 3 min.', 8, 1.3, 1, 180, '🍔'),
+    item('mc-mcflurry', 'Dessert', 'McFlurry', 'Soft-serve with a candy mess. Sprint +20% for 60 s.', 5, { speed: 1.2, secs: 60, icon: '🍦' }),
+  ]),
+  chipotle: cat('Chipotle Mexican Grill', 'Burritos and bowls • The Strip at Casino Royale', 'Welcome to Chipotle. Guac is extra. Lou knows.', 'Gracias', [
+    food('cp-bowl', 'Chicken Burrito Bowl', 'Rice, black beans, fajita veg. Lou eats the chicken. Tips ×1.25 for 3 min.', 13, 1.25, 1, 180, '🥣', 'LOU’S PICK'),
+    food('cp-burrito', 'Steak Burrito', 'Foil-wrapped, the size of a cat loaf. Tips ×1.3 for 3 min.', 14, 1.3, 1, 180, '🌯'),
+    food('cp-chips', 'Chips & Guacamole', 'Sprint +15% for 90 s.', 6, 1, 1.15, 90, '🥑'),
+    drink('cp-marg', 'Margarita (Frozen)', 'Tequila, lime, salt. 🍹 for 2 min.', 11, 120),
+  ]),
+  outback: cat('Outback Steakhouse', 'No rules, just right • Casino Royale, on the Strip', 'G’day! Table for one cat? The bush bread is free.', 'No worries, mate', [
+    food('ob-bloomin', 'Bloomin’ Onion', 'A deep-fried flower the size of Lou’s head. Tips ×1.3 for 3 min.', 14, 1.3, 1, 180, '🧅', 'SIGNATURE'),
+    food('ob-ribeye', 'Outback Special Sirloin', 'A big, honest steak. Tips ×1.4 for 3 min.', 32, 1.4, 1, 180, '🥩'),
+    food('ob-bread', 'Honey-Wheat Bushman Bread', 'Warm, dark and free with butter. Sprint +10% for 90 s.', 0, 1, 1.1, 90, '🍞', 'FREE'),
+    drink('ob-beer', 'Foster’s Lager', 'Oil can, ice cold. 🍹 for 2 min.', 9, 120),
+  ]),
+  'five-guys': cat('Five Guys', 'Burgers and fries • By Casino Royale', 'Welcome to Five Guys! There are peanuts on the floor. Lou eats a few.', 'Enjoy', [
+    food('fg-burger', 'Cheeseburger (Little)', 'Two thin patties, griddled. Tips ×1.25 for 3 min.', 11, 1.25, 1, 180, '🍔', 'LOU’S PICK'),
+    food('fg-fries', 'Cajun Fries', 'A bag with a cup poured on top. Sprint +20% for 90 s.', 8, 1, 1.2, 90, '🍟'),
+    drink('fg-shake', 'Oreo Milkshake', 'Thick, cold, dairy-based. 🍹 for 90 s.', 8, 90),
+  ]),
+  // ================================================================ Harrah's, Strip side
+  'starbucks-harrahs': cat('Starbucks (Harrah’s)', 'Coffee on the Strip', 'Name for the cup? “Lou.” They write “Lew”.', 'Thanks, Lew', [
+    food('sbh-coldbrew', 'Venti Cold Brew', 'Caffeinated cat: sprint +30% for 60 s.', 6, 1, 1.3, 60, '☕'),
+    food('sbh-pup', 'Puppuccino', 'A cup of whipped cream. For dogs. Lou takes it anyway. Tips ×1.15.', 0, 1.15, 1, 60, '🥛', 'FREE'),
+    item('sbh-cake', 'Pastry', 'Lemon Loaf', 'A thick slice, glazed. Sprint +10% for 90 s.', 4, { speed: 1.1, secs: 90, icon: '🍰' }),
+  ]),
+  'ruths-chris': cat('Ruth’s Chris Steak House', 'USDA Prime beef, sizzling on a 500° plate • Harrah’s', 'Good evening. Your steak arrives on a plate hotter than a roof in July. Lou stays back.', 'Enjoy your evening', [
+    food('rc-ribeye', 'Prime Ribeye (Sizzling)', 'Butter-topped, on a 500° plate. Tips ×1.5 for 4 min.', 78, 1.5, 1, 240, '🥩', 'SIGNATURE'),
+    food('rc-sweet', 'Sweet Potato Casserole', 'Pecan crust. Sprint +15% for 2 min.', 14, 1, 1.15, 120, '🍠'),
+    food('rc-bread', 'Garlic Bread', 'Warm and free, to start. Tips ×1.1 for 60 s.', 0, 1.1, 1, 60, '🍞', 'FREE'),
+    drink('rc-martini', 'Espresso Martini', 'The best part of the evening. 🍹 for 2 min.', 18, 120),
+  ]),
+  'oyster-bar': cat('Oyster Bar (Harrah’s)', 'Pan roasts and fresh oysters • Harrah’s Las Vegas', 'Counter seats only. Everything is shucked while you watch.', 'Come back soon', [
+    food('oy-panroast', 'Oyster Pan Roast', 'Creamy, peppery, and it comes with oyster crackers. Tips ×1.35 for 3 min.', 24, 1.35, 1, 180, '🦪', 'SIGNATURE'),
+    food('oy-half', 'Half-Dozen Blue Points', 'Lemon, mignonette, a lot of ice. Tips ×1.2 for 2 min.', 22, 1.2, 1, 120, '🦪'),
+    food('oy-chowder', 'Clam Chowder', 'Thick and creamy. Sprint +15% for 90 s.', 9, 1, 1.15, 90, '🥣'),
+    drink('oy-beer', 'Draft Lager', '🍹 for 90 s.', 8, 90),
+  ]),
+  'fulton-street': cat('Fulton Street Food Hall', 'Eight kitchens, one hall • Harrah’s Las Vegas', 'Welcome to the hall. Pick a counter, any counter. Lou wants all of them.', 'See you at breakfast', [
+    food('fh-pastrami', 'Pastrami on Rye', 'Hand-sliced, pickled, piled high. Tips ×1.3 for 3 min.', 16, 1.3, 1, 180, '🥪', 'LOU’S PICK'),
+    food('fh-pizza', 'Cheese Pizza Slice', 'Big, foldable, greasy. Tips ×1.15 for 2 min.', 6, 1.15, 1, 120, '🍕'),
+    food('fh-tacos', 'Street Tacos (3)', 'Carnitas, onion, lime. Sprint +15% for 2 min.', 12, 1, 1.15, 120, '🌮'),
+    item('fh-donut', 'Dessert', 'Glazed Doughnut', 'Still warm. Sprint +20% for 60 s.', 4, { speed: 1.2, secs: 60, icon: '🍩' }),
+  ]),
 };
 
 Object.assign(CATALOGS, NORTH_B_CATALOGS);

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "casino-royale-day",
+    "label": "Casino Royale: the pastel Victorian row, McDonald's, the casino, Chipotle, Outback, Best Western Plus, Walgreens (day)",
+    "time": "day",
+    "tp": [
+      8,
+      0.3,
+      -200
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 710
+  },
+  {
+    "id": "casino-royale-night",
+    "label": "Casino Royale at night: bulb-lit eaves, the pagoda sign, the neon Outback gable, the glowing blade (night)",
+    "time": "night",
+    "tp": [
+      8,
+      0.3,
+      -200
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 700
+  },
+  {
+    "id": "harrahs-row-day",
+    "label": "Harrah's Strip row: Starbucks, Ruth's Chris, the Oyster Bar, Fulton Street Food Hall (day)",
+    "time": "day",
+    "tp": [
+      8,
+      0.3,
+      -177
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 800
+  },
+  {
+    "id": "harrahs-row-night",
+    "label": "Harrah's Strip row after dark: lit signs, awnings and the Carnaval Court tent (night)",
+    "time": "night",
+    "tp": [
+      8,
+      0.3,
+      -177
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 800
+  },
+  {
+    "id": "dennys-pylon-day",
+    "label": "Five Guys, Walgreens and the Denny's stone pylon with the giant fork (day)",
+    "time": "day",
+    "tp": [
+      6,
+      0.3,
+      -214
+    ],
+    "cam": [
+      -1.4,
+      -0.35,
+      9
+    ],
+    "maxCalls": 710
+  }
+]
