@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
+import { type FarCar, nearestFarCar, releaseFarCar, stealReach } from './world/carPool';
 import { STRIP, TrafficCar } from './world/strip';
 
 export interface DriveInput {
@@ -14,6 +15,8 @@ const STEP_UP = 0.85;
 const RAMP_UP = 1.75;
 /** The drivable world: the Strip's ground plus the west bay out to Valley View (Dean Martin Dr, I-15, the bridges). */
 const DRIVE_WEST = -307;
+/** ...and east through the Sphere district's bay (Sands Ave, Manhattan St); walls close the rest of the edge. */
+const DRIVE_EAST = 380;
 
 /** Arcade GTA-style driving for a hijacked traffic car. */
 export class PlayerDriving {
@@ -42,21 +45,22 @@ export class PlayerDriving {
   }
 
   /**
-   * Nearest traffic car the cat can jack: any car within reach, moving or not (a moving driver brakes as Lou
-   * jumps in). The reach is long enough to grab one from the kerb, not only from the road.
+   * Nearest car the cat can jack, the one rule for every car in the world: any car within reach, moving or
+   * not, full model or far instance (a moving driver brakes as Lou jumps in). The reach is long enough to grab
+   * one from the kerb, not only from the road. A far car comes back as is; `promoteFarCar` makes it a full one.
    */
-  nearestCar(cars: TrafficCar[], pos: THREE.Vector3): TrafficCar | null {
+  nearestCar(cars: TrafficCar[], pos: THREE.Vector3): TrafficCar | FarCar | null {
     let best: TrafficCar | null = null;
-    let bestD = 5.4;
+    let bestD = Infinity;
     for (const c of cars) {
       if (c.hijacked) continue;
       const d = c.mesh.position.distanceTo(pos);
-      if (d < bestD + c.halfLen * 0.4) {
+      if (d < stealReach(c.halfLen) && d < bestD) {
         bestD = d;
         best = c;
       }
     }
-    return best;
+    return nearestFarCar(pos, bestD) ?? best;
   }
 
   enter(car: TrafficCar): void {
@@ -162,7 +166,7 @@ export class PlayerDriving {
       }
     }
     // Keep inside the map
-    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, STRIP.flamingoEast - 4);
+    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
     p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
 
     // Ride the ground: climb ramps and decks, fall off edges, and pitch the body to the slope.
@@ -189,8 +193,14 @@ export class PlayerDriving {
     for (let i = this.abandoned.length - 1; i >= 0; i--) {
       const a = this.abandoned[i];
       a.t += dt;
-      if (a.t < 40 || a.car.mesh.position.distanceTo(catPos) < 80) continue;
+      if (a.t < 40 || a.car.mesh.position.distanceTo(catPos) < (a.car.far ? 130 : 80)) continue;
       const c = a.car;
+      if (c.far) {
+        // a car that came out of a far road or lot: it goes back to its district instead of popping up in traffic
+        releaseFarCar(c);
+        this.abandoned.splice(i, 1);
+        continue;
+      }
       c.parked = false;
       c.laneX = c.homeLane ?? c.laneX;
       if (c.axis === 'z') {

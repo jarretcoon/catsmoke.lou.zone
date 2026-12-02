@@ -4,6 +4,7 @@ import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
 import { LedBoard, makeBoulevardMaps, makeCrossStreetTexture, makeGlowTexture, makeGravelTexture, makePaverTexture, makeRoadPaintTexture, rng } from './textures';
 import { viewer } from './builder';
+import type { FarCar } from './carPool';
 import { boxTruck, signs } from './backOfHouse';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
@@ -160,6 +161,10 @@ export interface TrafficCar {
   /** Stopped at the curb in the Deuce's lane (a rideshare pickup or drop-off): the bus pulls out around it. */
   curbside?: boolean;
   homeLane?: number;
+  /** What it is, for the steal prompt ("steal this taxi"). */
+  kind?: CarKind;
+  /** Set on a car promoted from a far (instanced or parked) car: the record its district gets back when it is dropped. */
+  far?: FarCar;
 }
 
 export interface StripResult {
@@ -581,7 +586,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     c.group.position.set(x, 0, STRIP.north + 20 + ((i * 89) % (len - 40)));
     c.group.rotation.y = dir === 1 ? 0 : Math.PI;
     const cruise = 11 + (i % 4) * 1.6;
-    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z' });
+    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z', kind });
   });
   const crossPalette: Array<[CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x23262c], ['sedan', 0xd9d9d9]];
   [...crossPalette, ...crossPalette].forEach(([kind, color], i) => {
@@ -594,7 +599,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.scene.add(c.group);
     c.group.position.set(westLim + 16 + i * 38, 0, z);
     c.group.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cars.push({ mesh: c.group, laneX: z, dir, speed: 10, cruise: 10 + i, halfLen: c.length / 2 + 0.3, axis: 'x' });
+    cars.push({ mesh: c.group, laneX: z, dir, speed: 10, cruise: 10 + i, halfLen: c.length / 2 + 0.3, axis: 'x', kind });
   });
   // Sahara Ave: three through lanes each way (eastbound on the south half)
   const sahPalette: Array<[CarKind, number]> = [['suv', 0xd9d9d9], ['sedan', 0x2d4f8c], ['taxi', 0xf4c430], ['sedan', 0x111111], ['suv', 0x8a1c1c], ['sedan', 0x6b6f76], ['sport', 0xf2f2f0], ['taxi', 0x2a2a2a]];
@@ -608,7 +613,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.scene.add(c.group);
     c.group.position.set(-150 + i * 41, 0, z);
     c.group.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x' });
+    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x', kind });
   });
 
   // LED billboard trucks circling the Boulevard (middle lane, one each way)
