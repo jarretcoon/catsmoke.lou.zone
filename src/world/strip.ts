@@ -673,7 +673,11 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         if (d > 0 && d < 26) target = Math.min(target, Math.max(0, (d - c.halfLen) * 0.9));
       }
       for (const o of cars) {
-        if (o === c || o.axis !== c.axis || o.laneX !== c.laneX) continue;
+        if (o === c || o.axis !== c.axis) continue;
+        // the car the cat is driving (or has ditched) is judged by where it actually is, the rest by their lane
+        if (o.hijacked || o.parked) {
+          if (Math.abs((c.axis === 'z' ? o.mesh.position.x : o.mesh.position.z) - c.laneX) > 1.9) continue;
+        } else if (o.laneX !== c.laneX) continue;
         const op = c.axis === 'z' ? o.mesh.position.z : o.mesh.position.x;
         const gap = (op - pos) * c.dir - o.halfLen - c.halfLen;
         if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
