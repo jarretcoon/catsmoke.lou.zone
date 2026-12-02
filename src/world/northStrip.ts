@@ -1935,10 +1935,14 @@ function buildFontainebleau(b: WorldBuilder): void {
   const zN = -822;
   plaza(b, 19, 30, zS, zN, '#e4e2dc', '#c7c4bc');
   const white = mat(0xf2f1ee, 0.5, 0.2);
-  b.box(38, 0, -765, 16, 12, 54, white, true);
+  // the white podium box is the walk-in casino now (fontainebleauInterior.ts: same footprint and height)
   // Lit blue glass bands, not light tubes: at 1.3 white they bloomed into a white haze over the whole podium.
   const blueGlow = glassGlow(b, 0x1c3a6c, 0x8fb8f0, 0.5);
-  for (const y of [4.5, 9]) b.add(mesh(new THREE.BoxGeometry(16.3, 1.4, 54.3), blueGlow, 38, y, -765));
+  // The podium is hollow now, so the bands are rings round the outside (slabs would cap the casino); the west band skips the two doors.
+  for (const y of [4.5, 9]) {
+    for (const [w, d, x, z] of [[16.3, 0.3, 38, -792], [16.3, 0.3, 38, -738], [0.3, 53.7, 46, -765]]) b.add(mesh(new THREE.BoxGeometry(w, 1.4, d), blueGlow, x, y, z));
+    for (const [z0, z1] of [[-792, -787.9], [-783.1, -768.5], [-761.5, -738]]) b.add(mesh(new THREE.BoxGeometry(0.3, 1.4, z1 - z0), blueGlow, 30, y, (z0 + z1) / 2));
+  }
   // Blue glass in a white mullion grid
   const fbSkin: FacadeSpec = { wall: '#dfe8f2', mullion: '#e8f0f8', glass: '#2f66a0', lit: '#e8f2ff', cols: 10, rows: 34, style: 2, seed: 250 };
   const fcx = -10;
