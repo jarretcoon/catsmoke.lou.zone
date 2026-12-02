@@ -436,6 +436,12 @@
     </dialog>
   </main>
 
+  <!-- The graphics context was lost (src/fatal.ts watchContext): shown until the browser gives it back. -->
+  <div id="gl-lost" class="gl-lost" role="status" hidden>
+    <span class="gl-lost-text">The graphics card reset. Getting the Strip back…</span>
+    <button id="gl-lost-reload" type="button" class="action-btn gl-lost-reload">Reload</button>
+  </div>
+
   <!-- "The game can't start" (public/boot.js fills and shows it): files that failed to download, no WebGL, Lou's model, a crash. -->
   <section id="fatal" class="fatal" role="alertdialog" aria-labelledby="fatal-title" aria-describedby="fatal-text" hidden>
     <div class="fatal-card">
