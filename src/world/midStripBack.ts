@@ -15,15 +15,13 @@ import { canvasTex } from './themedKit';
  */
 
 const TROP_Z = 442.7;
-const TROP_HALF = 10;
+const ROAD_HALF = 10;
 
-// ------------------------------------------------------------------ Tropicana street lights
-function tropicanaLights(b: WorldBuilder): void {
-  // north kerb (MGM Grand side) and south kerb (ballpark site / Excalibur side), staggered
-  const north = [-104, -78, -46, 38, 70, 102, 134, 166, 192];
-  const south = [-92, -62, 54, 86, 118, 150, 180];
+// ------------------------------------------------------------------ street lights on Tropicana Ave and Flamingo Rd
+/** Cobra-head lights down both kerbs of an east-west cross street, staggered, with a warm pool under each. */
+function crossStreetLights(b: WorldBuilder, roadZ: number, north: number[], south: number[]): void {
   const put = (x: number, side: 1 | -1): void => {
-    const z = TROP_Z + side * (TROP_HALF + 1.2);
+    const z = roadZ + side * (ROAD_HALF + 1.2);
     const l = cobraLight(b);
     l.position.set(x, 0, z);
     l.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2; // the arm reaches over the road
@@ -33,6 +31,16 @@ function tropicanaLights(b: WorldBuilder): void {
   };
   for (const x of north) put(x, -1);
   for (const x of south) put(x, 1);
+}
+
+function tropicanaLights(b: WorldBuilder): void {
+  // north kerb (MGM Grand side) and south kerb (ballpark site / Excalibur side)
+  crossStreetLights(b, TROP_Z, [-104, -78, -46, 38, 70, 102, 134, 166, 192], [-92, -62, 54, 86, 118, 150, 180]);
+}
+
+function flamingoLights(b: WorldBuilder): void {
+  // east of the Strip only: the I-15 bridge to the west belongs to the flat-bridge work
+  crossStreetLights(b, 0, [40, 72, 104, 136, 168, 198], [56, 88, 120, 152, 184]);
 }
 
 // ------------------------------------------------------------------ Frank Sinatra Dr wayfinding
@@ -124,5 +132,6 @@ function wayfinding(b: WorldBuilder): void {
 
 export function buildMidStripBack(b: WorldBuilder): void {
   tropicanaLights(b);
+  flamingoLights(b);
   wayfinding(b);
 }
