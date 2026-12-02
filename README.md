@@ -6,6 +6,9 @@ the High Roller and a gondola. Play for tips, and stay ahead of casino security.
 
 **Play it: https://catsmoke.lou.zone**
 
+It needs a current browser with WebGL 2 and hardware graphics (Chrome or Edge 114, Safari 17 or Firefox 125, or newer; the
+menu uses the Popover API). A browser that can't run it gets a card saying why (`public/boot.js`), not a blank page.
+
 ## Controls
 
 - Move: `W A S D` or the arrow keys. Sprint: `Shift`. Jump: `Space`.
@@ -22,8 +25,8 @@ the High Roller and a gondola. Play for tips, and stay ahead of casino security.
 - On a phone: the stick walks, drag anywhere to look, pinch to zoom; the big button does whatever fits
   where Lou is (ride, gamble, shop, beg, smoke…) and the menu button has the rest. The minimap and the
   Degen Points live in the phone there, so the top of the screen stays clear.
-- Graphics start on Auto: the game times its own frames and picks High, Medium or Low. Pick one in the
-  menu to keep it.
+- Graphics start on Auto: the game times its own frames and picks High, Medium or Low (Low and Medium also
+  put a smaller crowd on the sidewalks). Pick one in the menu to keep it.
 
 ## Run it locally
 
