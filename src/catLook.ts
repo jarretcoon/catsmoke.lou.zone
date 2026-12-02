@@ -219,7 +219,7 @@ const mat3 FUR_ROT_B = mat3(0.36, -0.80, 0.48, 0.86, 0.48, 0.16, -0.36, 0.36, 0.
 const FUR_FRAG_CUT = /* glsl */ `
 #include <clipping_planes_fragment>
 float furCov;
-float furTint;
+vec3 furTint;
 {
   // tufts on the bind-pose surface (so they ride along with the skin), ~1.9 mm apart
   vec3 q = vFurRest * uFurDensity;
@@ -230,9 +230,10 @@ float furTint;
   // when a tuft is under a pixel, fade to its average coverage so the coat stays soft, not sparkly
   float expected = pow(max(1.0 - vFurH, 0.0), 1.7) * 0.9;
   float aa = smoothstep(0.3, 0.8, length(fwidth(q)));
-  furCov = mix(strand, expected, aa) * smoothstep(0.0007, 0.002, vFurLen);
-  if (furCov < 0.035) discard;
-  furTint = mix(0.95 + 0.08 * (sa > sb ? ra : rb), 1.0, aa);
+  // agouti ticking: every tuft is its own shade (was +-4% grey: a flat coat), some banded dark and cool, some tipped
+  // light and warm; far away the per-pixel average takes over so the coat stays calm
+  float rt = sa > sb ? ra : rb;
+  furTint = mix(mix(vec3(0.89, 0.86, 0.81), vec3(1.10, 1.07, 1.00), rt), vec3(1.0), aa);
 }
 `;
 const FUR_FRAG_COLOUR = /* glsl */ `
@@ -246,24 +247,31 @@ const EYE_FRAG_PUPIL = /* glsl */ `
 #include <map_fragment>
 float louHalo = 1.0;
 float louPup = 0.0;
+float louRing = 0.0;
 {
   // pupil drawn here (the iris texture has none): a slit by day, round and wide at night
   vec2 e = vMapUv * 2.0 - 1.0;
   float n = uPupil;
-  float w = mix(0.07, 0.52, n);
-  float hgt = mix(0.75, 0.63, n);
+  // at night the pupil opens, but not to the old 0.52 (a black hole that ate most of the iris): 0.42 leaves a green iris
+  float w = mix(0.07, 0.42, n);
+  float hgt = mix(0.75, 0.64, n);
   float yy = clamp(abs(e.y) / hgt, 0.0, 1.0);
   float hw = w * pow(max(1.0 - yy * yy, 0.0), mix(1.0, 0.5, n));
   float dx = abs(e.x) - hw;
   float inY = step(abs(e.y), hgt);
-  louPup = (1.0 - smoothstep(-0.016, 0.016, dx)) * inY;
-  louHalo = 1.0 - 0.28 * (1.0 - smoothstep(0.0, 0.09, dx)) * step(abs(e.y), hgt * 1.06);
-  diffuseColor.rgb = mix(diffuseColor.rgb * louHalo, vec3(0.010, 0.009, 0.009), louPup);
+  float soft = mix(0.016, 0.034, n);
+  louPup = (1.0 - smoothstep(-soft, soft, dx)) * inY;
+  louHalo = 1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.09, dx)) * step(abs(e.y), hgt * 1.06);
+  // a thin bright ring of iris round the pupil: the tapetum catching what light there is (night only, see the emissive)
+  louRing = (1.0 - smoothstep(0.0, 0.20, dx)) * step(abs(e.y), hgt * 1.04) * (1.0 - louPup);
+  diffuseColor.rgb = mix(diffuseColor.rgb * louHalo, vec3(0.020, 0.024, 0.020), louPup);
 }
 `;
 const EYE_FRAG_EMISSIVE = /* glsl */ `
 #include <emissivemap_fragment>
-totalEmissiveRadiance *= louHalo * (1.0 - louPup);
+// by day the iris is lit by the sky alone; at night it gets a faint glow of its own, brightest round the pupil,
+// so the eyes read as lit green eyes and not black wet holes with one hard highlight
+totalEmissiveRadiance *= louHalo * (1.0 - louPup) * (1.0 + uPupil * (1.7 + 2.2 * louRing));
 `;
 
 // ------------------------------------------------------------------ procedural bone life
@@ -577,8 +585,8 @@ export class CatLook {
     };
     // Lids: the upper lid closes by rotating about the eye's sideways axis (eyes splay out 15 degrees).
     // Lou's right eye (-X) is the squintier one, so it has less far to travel (Blender: LID_UP_ELEV - LID_LO_ELEV + 4,
-    // 38 + 42 + 4 = 84 vs 31 + 42 + 4 = 77 degrees).
-    for (const [name, s, close] of [['Lid_L', 1, 84], ['Lid_R', -1, 77]] as const) {
+    // 55 + 42 + 4 = 101 vs 49 + 42 + 4 = 95 degrees; was 84 / 77 before the lids went up 12-02).
+    for (const [name, s, close] of [['Lid_L', 1, 101], ['Lid_R', -1, 95]] as const) {
       const l = layer(name);
       if (!l) continue;
       const a = THREE.MathUtils.degToRad(15) * s;

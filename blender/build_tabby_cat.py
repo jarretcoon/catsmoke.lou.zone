@@ -55,9 +55,10 @@ HEAD_C = Vector((0.0, -0.262, 0.542))
 EYE_R = 0.0216              # Lou's eyes are big for his face
 EYE_C = {1: Vector((0.053, -0.347, 0.556)), -1: Vector((-0.053, -0.347, 0.556))}  # 5 mm deeper than the old iris
 EYE_OUT_DEG = 15.0          # eyes face forward, splayed out a little
-# Upper-lid line (elevation of the lid edge on the front meridian, degrees). Lou's eyes are big and open, the
-# upper lids just flattening the tops of the irises (slightly squinty): his right eye (-X) a touch more than the left.
-LID_UP_ELEV = {1: 38.0, -1: 31.0}
+# Upper-lid line (elevation of the lid edge on the front meridian, degrees). Lou's eyes are big, round and open (12-02:
+# lids raised from 38/31 so the green shows all round the pupil, no more permanent scowl); his right eye (-X) is still
+# a touch more closed than the left, as in the photos. src/catLook.ts mirrors these (blink angle = LID_UP_ELEV + 42 + 4).
+LID_UP_ELEV = {1: 55.0, -1: 49.0}
 LID_UP_TILT = 26.0
 LID_LO_ELEV = -42.0
 LID_LO_TILT = 22.0
@@ -378,13 +379,15 @@ def create_ear(name, s):
 
     Returns (object, world matrix of the ear frame)."""
     NR, NA = 13, 8
-    H, W, D = 0.140, 0.051, 0.027
+    # 12-02 (L5): broader at the base and a little shorter (was H 0.140, W 0.051): the tall narrow "elf" ears become the
+    # wide, rounded-tip cat ears of the photos
+    H, W, D = 0.132, 0.062, 0.029
     bm = bmesh.new()
     rings = []
     inner = {}
     for k in range(NR):
         t = k / (NR - 1) * 0.965
-        w = W * (1.0 - t) ** 0.72 * (1.0 + 0.10 * math.sin(math.pi * t))
+        w = W * (1.0 - t) ** 0.62 * (1.0 + 0.12 * math.sin(math.pi * t))
         d = D * (1.0 - t) ** 0.85 + 0.0015
         c = d * 0.80 * (1.0 - smooth01(0.70, 0.97, t))
         yc = 0.014 * t * t
@@ -431,7 +434,7 @@ def create_ear(name, s):
     sub.levels = 1
     apply_mod(obj, sub)
     set_smooth(obj)
-    loc = Vector((0.066 * s, -0.232, 0.604))
+    loc = Vector((0.060 * s, -0.233, 0.603))      # 12-02: 6 mm inboard, the base is 11 mm wider
     rot = Euler((math.radians(-8), math.radians(15 * s), math.radians(18 * s)))
     mw = Matrix.Translation(loc) @ rot.to_matrix().to_4x4()
     obj.data.transform(mw)
@@ -737,7 +740,7 @@ def tabby_spots(cu, cv, per_u, per_v, side_i, seed, ru0, ru1, elong, keep, size,
             h2 = _hash3(iu, iv, side_i, seed + 31)
             on = _cell_rand(h2, 4) < keep
             depth = 0.72 + 0.28 * _cell_rand(h2, 16)
-            out = np.maximum(out, (1.0 - sstep(0.70, 1.10, d)) * on * depth)
+            out = np.maximum(out, (1.0 - sstep(0.58, 1.14, d)) * on * depth)     # 12-02: softer, smudgier edges (was 0.70-1.10)
     return out
 
 
@@ -805,7 +808,10 @@ def paint_lou(P, N, AO, M, roots):
 
     # salt-and-pepper ticking: banded hairs, light tips on dark roots (the sub-texel grain stays faint: it only
     # costs download, the shell fur draws the strands up close)
-    tick = np.clip(0.5 + 1.8 * strand + 0.06 * fine + 0.25 * clump, 0.0, 1.0)
+    # (12-02: more ticking, a wider swing between dark-banded and light-tipped hairs; a second, coarser patchy
+    # layer so the agouti varies in drifts like a real coat instead of one even speckle)
+    patch = fbm(P * 26.0, 2, 24)
+    tick = np.clip(0.5 + 1.75 * strand + 0.06 * fine + 0.28 * clump + 0.35 * patch, 0.0, 1.0)
 
     def lines(phase, hw, soft=0.05):
         dph = np.abs(phase - np.round(phase))
@@ -813,28 +819,40 @@ def paint_lou(P, N, AO, M, roots):
 
     # ---- ground: warm brown-gold body, greyer head (and a greyer tail), darker down the spine
     # (toned 11/26 after Jarret's look: greyer warm brown with beige tips, not a yellow "leopard" ground)
-    gold = lerp(col("#372d23"), col("#c8b797"), tick)
-    grey = lerp(col("#2f2a23"), col("#bcb19c"), tick)
-    grey_amt = np.clip(w_head + 0.45 * w["neck"] + 0.35 * w["tail"], 0.0, 1.0)
+    # 12-02 (L1): the coat was a cool silver-grey (#372d23..#c8b797, mean #7f7259) with near-black stripes; the real Lou is
+    # a warm brown agouti: gold-brown undercoat (#b8895a) ticked with a dark brown band (#5f4429), mean about #8a6a45.
+    # The head and tail run a little cooler and greyer than the body (his face photo is olive-brown), never silver.
+    gold = lerp(col("#694b2e"), col("#b8895a"), tick)
+    grey = lerp(col("#5a4630"), col("#b39467"), tick)
+    grey_amt = np.clip(0.75 * w_head + 0.35 * w["neck"] + 0.30 * w["tail"], 0.0, 1.0)
     ground = lerp(gold, grey, grey_amt)
     back_dark = (1.0 - sstep(0.30, 1.35, theta)) * w["torso"]
-    ground *= (1.0 + 0.08 * big - 0.20 * back_dark)[:, None]
-    stripe_col = lerp(col("#120e0a"), col("#2f251a"), np.clip(tick * 0.8, 0, 1))
+    ground *= (1.0 + 0.10 * big - 0.18 * back_dark)[:, None]
+    # warm rust/gold drift on the flanks and haunches (the lying photo: a ginger-gold wash between the dark spots)
+    rust = np.clip(0.5 + 1.2 * fbm(P * 11.0, 2, 25), 0.0, 1.0) * np.clip(w["torso"] + 0.6 * w_leg, 0.0, 1.0) * sstep(0.2, 1.3, theta)
+    ground = lerp(ground, ground * np.array([1.08, 0.98, 0.84], np.float32), 0.28 * rust)
+    # stripes: dark brown, not black (#2a1c12 at about 75% strength where they are painted: see STRIPE_K below)
+    stripe_col = lerp(col("#2a1c12"), col("#3e2b1a"), np.clip(tick * 0.8, 0, 1))
+    STRIPE_K = 0.75
     dark = np.zeros(n, np.float32)
 
     # ---- torso: spotted flanks in loose vertical rows, a dark spine line, cream underside, white belly patch
     per_u, per_v = 0.043, 0.036
-    cu = (y + 0.022 * theta ** 1.5 + 0.011 * warpA + 0.004 * warpB) / per_u + np.where(x >= 0, 0.0, 0.5)
-    cv = (theta * 0.14 + 0.005 * warpB) / per_v
+    # (12-02 L4: the stripe field is warped much harder with noise, in both directions, so the spots are no longer
+    # neat rows of round dots: they drift, elongate and break up like the smudged spots in the lying photo)
+    cu = (y + 0.022 * theta ** 1.5 + 0.026 * warpA + 0.010 * warpB) / per_u + np.where(x >= 0, 0.0, 0.5)
+    cv = (theta * 0.14 + 0.011 * warpB + 0.007 * warpA) / per_v
     size = 1.04 - 0.46 * sstep(1.2, 2.2, theta)
-    spots = tabby_spots(cu, cv, per_u, per_v, side_i, 61, 0.0088, 0.0140, 0.35, 0.78, size, 0.24 * edge + 0.10 * warpB)
+    spots = tabby_spots(cu, cv, per_u, per_v, side_i, 61, 0.0070, 0.0114, 0.85, 0.82, size, 0.34 * edge + 0.16 * warpB)
     spots *= 1.0 - sstep(2.00, 2.35, theta + 0.10 * warpA)
     spine = (1.0 - sstep(0.13, 0.30, theta + 0.07 * warpA + 0.05 * edge)) * sstep(-0.215, -0.17, y) * sstep(0.30, 0.25, y)
-    # Lou's flank spots are soft dark-brown smudges in the ticking, not crisp black rosettes: blend them at ~2/3
-    dark += w["torso"] * np.maximum(spots * 0.66, spine * 0.80)
+    # Lou's flank spots are soft dark-brown smudges in the ticking, not crisp black rosettes
+    dark += w["torso"] * np.maximum(spots * 0.82, spine * 0.80)
     belly = sstep(2.15, 2.60, theta + 0.12 * warpA) * w["torso"]
-    wp = np.sqrt((x / 0.088) ** 2 + ((y - 0.118) / 0.125) ** 2) + 0.12 * warpA + 0.05 * warpB
-    belly_white = (1.0 - sstep(0.86, 1.10, wp)) * sstep(-0.10, -0.50, N[:, 2]) * (z < 0.25)
+    # 12-02 (L1): the white belly patch is wider (was 0.088 x 0.125 m) and reaches further up the lower flank, so it
+    # shows from the side and in the flop, like the real one
+    wp = np.sqrt((x / 0.112) ** 2 + ((y - 0.115) / 0.140) ** 2) + 0.14 * warpA + 0.06 * warpB
+    belly_white = (1.0 - sstep(0.80, 1.08, wp)) * sstep(0.10, -0.42, N[:, 2]) * (z < 0.27)
 
     # chest necklaces + a small white locket (front of the chest/neck)
     A = np.array([0.0, -0.16, 0.25], np.float32)
@@ -866,8 +884,11 @@ def paint_lou(P, N, AO, M, roots):
         wl = w["leg" + key]
         outward = N[:, 0] * g["side"]
         vis = sstep(-0.80, 0.10, outward + 0.55 * (-N[:, 1] if g["front"] else N[:, 1] * 0.3))
-        ph = z / 0.029 + 0.30 * warpA + 0.15 * warpB + (0.2 if g["front"] else 0.6)
-        bars = lines(ph, 0.23 + 0.05 * fbm(P * 40.0, 1, 41) + 0.04 * edge, 0.05)
+        # 12-02 (L4): the leg bands were crisp zebra stripes; now the phase is warped by noise, the edges are soft, the
+        # bands break up round the leg and run at about 80% strength, so they read as tabby barring, not paint
+        ph = z / 0.029 + 0.60 * warpA + 0.32 * warpB + (0.2 if g["front"] else 0.6)
+        bars = lines(ph, 0.23 + 0.06 * fbm(P * 40.0, 1, 41) + 0.05 * edge, 0.15)
+        bars *= (0.45 + 0.55 * sstep(-0.45, 0.15, edge + 0.5 * warpB)) * 0.82
         bars *= sstep(0.030, 0.048, z) * (1.0 - sstep(0.24, 0.29, z))
         leg_dark = bars * vis
         if not g["front"]:
@@ -879,7 +900,7 @@ def paint_lou(P, N, AO, M, roots):
 
     # ---- tail: thick dark rings, a dark tip, a darker top line
     tdist, tarc, tdir, tlen = regions["tail"]
-    rings = lines(tarc / 0.046 + 0.12 * warpA, 0.29 + 0.03 * edge, 0.05)
+    rings = lines(tarc / 0.046 + 0.22 * warpA + 0.08 * warpB, 0.29 + 0.04 * edge, 0.11) * (0.6 + 0.4 * sstep(-0.4, 0.1, edge))
     tip = sstep(tlen - 0.085, tlen - 0.055, tarc)
     tail_top = sstep(0.2, 0.8, N[:, 2]) * 0.35
     tail_dark = np.maximum(np.maximum(rings * sstep(0.03, 0.06, tarc), tip), tail_top)
@@ -890,19 +911,29 @@ def paint_lou(P, N, AO, M, roots):
     v = np.arctan2(-hp[:, 1], hp[:, 2])                  # 0 on top, +1.57 face, -1.57 back of the head
     head_dark = np.zeros(n, np.float32)
 
-    def bar(x_top, x_bot, v_top, v_bot, hw_top, hw_bot, k=1.0):
+    def bar(x_top, x_bot, v_top, v_bot, hw_top, hw_bot, k=1.0, seed=0, smudge=1.0):
+        """One forehead mark. 12-02 (L4): the old M was four or five long, crisp, parallel bars like a barcode. Real
+        Lou's are short, thick-ended dashes that wander and fade: the centreline is wobbled by noise, the edges are
+        soft and ragged, and a patchy break mask (a different noise per bar, `seed`) cuts each bar into smudges."""
         t = np.clip((v - v_top) / (v_bot - v_top), 0.0, 1.0)
-        xc = x_top + (x_bot - x_top) * t + 0.0012 * warpB
+        xc = x_top + (x_bot - x_top) * t + (0.0026 * warpA + 0.0016 * warpB) * smudge
         hw = hw_top + (hw_bot - hw_top) * t
-        stroke = 1.0 - sstep(hw - 0.0013, hw + 0.0013, np.abs(ax - xc) + 0.0012 * edge)
-        stroke *= sstep(v_top - 0.05, v_top + 0.03, v) * (1.0 - sstep(v_bot - 0.03, v_bot + 0.03, v))
+        stroke = 1.0 - sstep(hw - 0.0022, hw + 0.0030, np.abs(ax - xc) + 0.0022 * edge * smudge)
+        stroke *= sstep(v_top - 0.06, v_top + 0.05, v) * (1.0 - sstep(v_bot - 0.05, v_bot + 0.05, v))
+        if seed:
+            stroke *= sstep(0.18, 0.55, 0.62 + 1.5 * fbm(P * 52.0, 2, 70 + seed))
         return stroke * k
 
     for args in (
-        (0.036, 0.043, 0.84, 1.21, 0.0030, 0.0066, 1.0),    # outer bars: bold commas right above the inner half of each eye
-        (0.010, 0.012, -0.10, 1.27, 0.0030, 0.0042, 1.0),   # inner bars: from between the eyes up over the crown
-        (0.026, 0.030, -1.35, 0.62, 0.0022, 0.0028, 0.70),  # thin crown lines between and behind the bars
-        (0.050, 0.048, -1.45, 0.45, 0.0026, 0.0030, 0.70),  # side-of-crown lines down to the nape
+        # outer commas right above each eye: short, thickest at the bottom (not the old long bold bars)
+        (0.037, 0.043, 0.92, 1.20, 0.0030, 0.0058, 1.0, 1, 1.0),
+        # the two bars inside them, each cut into two short dashes instead of one long bar
+        (0.026, 0.029, 0.72, 0.98, 0.0022, 0.0040, 0.92, 2, 1.0),
+        (0.012, 0.012, 0.52, 0.86, 0.0020, 0.0032, 0.90, 3, 1.0),
+        (0.011, 0.012, 0.98, 1.24, 0.0022, 0.0040, 0.90, 4, 1.0),
+        (0.0, 0.0, -0.05, 0.62, 0.0014, 0.0018, 0.55, 5, 1.2),   # a thin, broken centre line up to the crown
+        (0.026, 0.030, -1.35, 0.50, 0.0022, 0.0028, 0.62, 6, 1.0),  # thin crown lines between and behind the bars
+        (0.050, 0.048, -1.45, 0.45, 0.0026, 0.0030, 0.62, 7, 1.0),  # side-of-crown lines down to the nape
     ):
         head_dark = np.maximum(head_dark, bar(*args))
     solid = sstep(0.35, 0.60, v)                          # the forehead bars are solid, the crown lines broken
@@ -918,7 +949,8 @@ def paint_lou(P, N, AO, M, roots):
         dirs = (P - e) / (de[:, None] + 1e-9)
         past = np.maximum(b_up - np.arccos(np.clip(dirs @ np.array(n_up, np.float32), -1, 1)),
                           b_lo - np.arccos(np.clip(dirs @ np.array(n_lo, np.float32), -1, 1)))
-        liner = np.maximum(liner, (1.0 - sstep(math.radians(4.0), math.radians(6.5), past + 0.010 * warpB)) * (de < 0.033))
+        # 12-02 (L2): a thin liner (the band was 4-6.5 degrees of the eyeball wide, a heavy black rim)
+        liner = np.maximum(liner, 0.85 * (1.0 - sstep(math.radians(1.6), math.radians(3.4), past + 0.008 * warpB)) * (de < 0.033))
         rel = P - e
         below = sstep(0.004, -0.010, rel[:, 2])
         inner_c = sstep(0.0, 0.020, -rel[:, 0] * s)
@@ -937,9 +969,10 @@ def paint_lou(P, N, AO, M, roots):
     az = np.degrees(np.arctan2(ax, -hp[:, 1]))
     el = np.degrees(np.arctan2(hp[:, 2], np.hypot(hp[:, 0], hp[:, 1])))
     cheek_lines = [
-        ([(43.0, 6.0), (50.0, 4.5), (57.0, 2.0), (64.0, -1.5), (69.0, -4.0)], 1.15, 1.0),
-        ([(34.0, -9.0), (42.0, -12.0), (51.0, -14.5), (59.0, -17.5), (65.0, -21.0)], 1.0, 0.9),
-        ([(57.0, -26.0), (64.0, -29.0)], 0.8, 0.7),
+        # 12-02 (L4): fainter and broken up (they were solid near-black lines that dominated the face at night)
+        ([(43.0, 6.0), (50.0, 4.5), (57.0, 2.0), (64.0, -1.5), (69.0, -4.0)], 1.15, 0.80),
+        ([(34.0, -9.0), (42.0, -12.0), (51.0, -14.5), (59.0, -17.5), (65.0, -21.0)], 1.0, 0.70),
+        ([(57.0, -26.0), (64.0, -29.0)], 0.8, 0.55),
     ]
     AE = np.concatenate([np.stack([az, el], 1), np.zeros((n, 1), np.float32)], 1).astype(np.float32)
     for pts, hwid, k in cheek_lines:
@@ -947,7 +980,8 @@ def paint_lou(P, N, AO, M, roots):
         for a0, a1 in zip(pts, pts[1:]):
             dd, _ = seg_dist(AE, (a0[0], a0[1], 0.0), (a1[0], a1[1], 0.0))
             best = np.minimum(best, dd)
-        head_dark = np.maximum(head_dark, k * (1.0 - sstep(hwid - 0.45, hwid + 0.45, best + 0.5 * warpB)) * (hp[:, 1] < 0.03))
+        cheek_brk = 0.55 + 0.45 * sstep(-0.30, 0.20, fbm(P * 48.0, 2, 79))
+        head_dark = np.maximum(head_dark, k * cheek_brk * (1.0 - sstep(hwid - 0.55, hwid + 0.55, best + 0.7 * warpB)) * (hp[:, 1] < 0.03))
     dark = dark * (1.0 - w_head) + w_head * np.maximum(head_dark, liner) * (~ear)
 
     # ---- the face's light areas: white muzzle, upper lip and chin; tan-grey whisker pads
@@ -987,7 +1021,7 @@ def paint_lou(P, N, AO, M, roots):
 
     # ---- compose
     rgb = ground.copy()
-    rgb = lerp(rgb, stripe_col, np.clip(dark, 0, 1))
+    rgb = lerp(rgb, stripe_col, np.clip(dark * (STRIPE_K + 0.10 * w_head), 0, 1))     # head marks a bit stronger: they must read
     cream = lerp(col("#b39d78"), col("#ead9b8"), tick)
     rgb = lerp(rgb, cream, np.clip(belly * (1.0 - 0.7 * dark), 0, 1))
     snow = lerp(col("#dedbd2"), col("#f7f5ef"), np.clip(tick + 0.3, 0, 1))
@@ -998,11 +1032,15 @@ def paint_lou(P, N, AO, M, roots):
     rgb = lerp(rgb, tan_col, np.clip(tan * (1.0 - 0.85 * np.maximum(head_dark, liner)), 0, 1) * (~ear))
     rgb = lerp(rgb, snow, np.clip(white, 0, 1))
     # ears: grey-brown backs with darker rims, pale furred insides with only a hint of pink deep down
-    ear_back = lerp(col("#3b3630"), col("#7f786d"), 0.25 + 0.5 * tick)
+    # 12-02 (L5): the backs are the same warm tabby brown as the head (they were a cool grey), and the insides lose the
+    # wood-grain moire (a hard-contrast 3.8 mm anisotropic streak texture): a soft grey-pink skin with a faint, low
+    # contrast hair grain, paler towards the rim where the tufts (build_ear_fur) grow
+    ear_back = lerp(col("#3a2b1e"), col("#9a7650"), 0.25 + 0.5 * tick)
     rgb = np.where(ear[:, None], ear_back, rgb)
-    furnish = np.clip(0.5 + 3.0 * aniso(260.0, 30.0, 51, 1), 0, 1)
-    pale = lerp(col("#b3a69d"), col("#d9d2c8"), np.clip(0.55 + 0.45 * furnish, 0, 1))
-    pale = lerp(pale, col("#efeae2"), furnish * 0.30 * sstep(0.3, 0.9, inner_ear))
+    furnish = np.clip(0.5 + 0.55 * perlin(P * 330.0, 52) + 0.45 * fbm(P * 60.0, 2, 53), 0, 1)
+    skin_c = lerp(col("#b79a92"), col("#cdb7ac"), furnish)                     # grey-pink skin
+    rim_pale = sstep(0.25, 0.85, inner_ear) * (1.0 - sstep(0.85, 1.0, inner_ear))
+    pale = lerp(skin_c, col("#e6dccd"), 0.25 + 0.35 * furnish * rim_pale)
     rgb = lerp(rgb, pale, inner_ear)
     rgb = lerp(rgb, col("#16110d"), dots * 0.95 * (~ear))
     rgb = lerp(rgb, col("#20171a"), mouth * (~ear))
@@ -1013,7 +1051,7 @@ def paint_lou(P, N, AO, M, roots):
 
     # ---- height for the fur normal map
     height = 0.65 * strand + 0.35 * clump * 0.8
-    height *= (1.0 - 0.6 * inner_ear)
+    height *= (1.0 - 0.9 * inner_ear)       # 12-02: was 0.6; the streaky normal map added to the ear moire
     height *= (1.0 - 0.5 * mouth)
 
     # colour for the eyelid shells: the fur just outside the sockets
@@ -1022,7 +1060,8 @@ def paint_lou(P, N, AO, M, roots):
         de = np.linalg.norm(P - np.array(EYE_C[s], np.float32), axis=1)
         near |= (de > 0.027) & (de < 0.034) & (dark < 0.3)
     lid_col = rgb[near].mean(0) if near.any() else col("#8d877e")
-    lid_col = lid_col * 0.85 + col("#2a221b") * 0.15      # a shade darker: the lid sits in the socket's shadow
+    # 12-02 (L2): the lids match the fur round the eye (they were mixed 15% towards near-black and read as heavy dark
+    # lids); the fur shells and the baked AO already shade the socket
     return rgb.astype(np.float32), height.astype(np.float32), lid_col
 
 
@@ -1177,9 +1216,10 @@ def make_iris_image(size=512, pupil=True, name="LouIris"):
     pts = np.stack([np.cos(a) * 3.0, np.sin(a) * 3.0, r * 6.0], -1).reshape(-1, 3)
     fib = perlin(np.stack([np.cos(a) * 40.0, np.sin(a) * 40.0, r * 3.0], -1).reshape(-1, 3), 3).reshape(size, size)
     blot = fbm(pts * 2.0, 3, 4).reshape(size, size)
-    gold = col("#c9c58e")
-    mid = col("#b0bf93")
-    green = col("#8da486")
+    # 12-02 (L2): a slightly brighter, cleaner iris (was #c9c58e / #b0bf93 / #8da486): with the lids raised more of it shows
+    gold = col("#dcd087")
+    mid = col("#bccb8b")
+    green = col("#98ae80")
     t = np.clip(r / 0.86, 0, 1)
     rgb = np.where((t < 0.45)[..., None], lerp(gold, mid, (t / 0.45).ravel()).reshape(size, size, 3),
                    lerp(mid, green, ((t - 0.45) / 0.55).clip(0, 1).ravel()).reshape(size, size, 3))
@@ -1197,9 +1237,9 @@ def make_iris_image(size=512, pupil=True, name="LouIris"):
         rgb *= (1.0 - 0.25 * halo)[..., None]
         rgb = lerp(rgb.reshape(-1, 3), col("#060505"), pup.ravel()).reshape(size, size, 3)
     # painted depth: lid shadow on top, caustic glow at the bottom of the iris
-    rgb *= (1.0 - 0.42 * sstep(-0.10, 0.62, y))[..., None]
+    rgb *= (1.0 - 0.30 * sstep(-0.10, 0.62, y))[..., None]     # was 0.42: the raised lids shade less of the iris
     caus = np.exp(-(((x + 0.20) / 0.30) ** 2 + ((y + 0.48) / 0.20) ** 2)) * (r < 0.86)
-    rgb += (caus * 0.16)[..., None] * col("#e4efc0")
+    rgb += (caus * 0.20)[..., None] * col("#e4efc0")
     rgb = np.clip(rgb, 0, 1)
     img = bpy.data.images.new(name, size, size, alpha=False)
     img.colorspace_settings.name = "sRGB"
@@ -1221,7 +1261,7 @@ def build_eyes():
     tex.image = iris
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = 0.12
+    bsdf.inputs["Emission Strength"].default_value = 0.16        # 12-02: was 0.12; src/catLook.ts adds a faint glow at night
     bsdf.inputs["Roughness"].default_value = 0.32
     bsdf.inputs["Specular IOR Level"].default_value = 0.5
     bsdf.inputs["Coat Weight"].default_value = 1.0
@@ -1317,9 +1357,10 @@ def build_lids(lid_mat, rim_mat):
         for s in (1, -1):
             n_up, b_up, n_lo, b_lo = lid_axes(s)
             if part == "upper":
-                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0007, rings=12, segs=32)
+                # 12-02 (L2): more rings = a thinner dark liner band (the last ring's width; was 12 / 10 rings)
+                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0007, rings=18, segs=32)
             else:
-                _, rows_f = cap_mesh(bm, EYE_C[s], n_lo, b_lo, EYE_R + 0.0005, rings=10, segs=32)
+                _, rows_f = cap_mesh(bm, EYE_C[s], n_lo, b_lo, EYE_R + 0.0005, rings=14, segs=32)
             for f in rows_f[-1]:      # a dark band along each lid edge: Lou's eyeliner (fur-coloured lid behind it)
                 f.material_index = 1
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -1397,29 +1438,34 @@ def build_whiskers(body, roots):
         for row, colm, p in roots[s]:
             if row > 2 or colm == 0:
                 continue
+            if row == 0 and colm == 2:
+                continue            # 12-02 (L6): fewer on the top row
             loc, nrm, fi, dist = bvh.find_nearest(p)
             base = loc - nrm * 0.001
-            L = 0.125 + 0.038 * (colm / 3.0) + 0.012 * (1 - row) + rnd.uniform(-0.008, 0.008)
+            # 12-02 (L6): ~30% shorter (was 0.125-0.175 m, longer than the head is wide), uneven by up to +-18%, each one
+            # curving: out, a little forward, then drooping and sweeping back at the tip, tapering to a hair
+            L = (0.088 + 0.027 * (colm / 3.0) + 0.009 * (1 - row)) * rnd.uniform(0.82, 1.18)
             d = Vector((1.0 * s, -0.55 + 0.12 * colm, 0.10 - 0.16 * row)).normalized()
-            p1 = base + d * L * 0.33
-            p2 = base + d * L * 0.68 + Vector((0, 0, -0.010 - 0.004 * row))
-            p3 = base + d * L + Vector((0, 0.01, -0.030 - 0.008 * row))
-            pts = bezier_pts(base, p1, p2, p3, 7)
-            tube_bmesh(bm, pts, [0.0009 * (1 - i / 6.0) ** 0.8 + 0.0001 for i in range(7)], segs=5, caps=False)
+            droop = 0.018 + 0.005 * row + rnd.uniform(0.0, 0.010)
+            p1 = base + d * L * 0.33 + Vector((0, -0.002, 0.003))
+            p2 = base + d * L * 0.68 + Vector((0, 0.003, -droop * 0.40))
+            p3 = base + d * L + Vector((0, 0.011 + rnd.uniform(0.0, 0.006), -droop))
+            pts = bezier_pts(base, p1, p2, p3, 8)
+            tube_bmesh(bm, pts, [0.00085 * (1 - i / 7.0) ** 0.9 + 0.00008 for i in range(8)], segs=5, caps=False)
         # eyebrow whiskers
         for k in range(3):
             base = Vector((0.050 * s + 0.010 * s * k, -0.344 + 0.006 * k, 0.586 + 0.002 * k))
             d = Vector((0.55 * s, -0.55, 0.65)).normalized()
-            L = 0.055 + 0.01 * k
-            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.75 + Vector((0.01 * s, 0, 0)),
-                             base + d * L + Vector((0.02 * s, 0.01, -0.008)), 5)
+            L = (0.040 + 0.007 * k) * rnd.uniform(0.85, 1.15)     # 12-02: 30% shorter
+            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.75 + Vector((0.007 * s, 0, 0)),
+                             base + d * L + Vector((0.014 * s, 0.007, -0.006)), 5)
             tube_bmesh(bm, pts, [0.0008, 0.0006, 0.0004, 0.00025, 0.00012], segs=4, caps=False)
         # cheek (genal) whiskers
         for k in range(2):
             base = Vector((0.118 * s, -0.300 + 0.012 * k, 0.535 - 0.012 * k))
             d = Vector((1.0 * s, 0.25, 0.1)).normalized()
-            L = 0.05
-            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.7, base + d * L + Vector((0, 0.01, -0.012)), 5)
+            L = 0.036 * rnd.uniform(0.85, 1.15)     # 12-02: 30% shorter
+            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.7, base + d * L + Vector((0, 0.008, -0.010)), 5)
             tube_bmesh(bm, pts, [0.0008, 0.0006, 0.0004, 0.00025, 0.00012], segs=4, caps=False)
     wh = mesh_obj("Whiskers", bm)
     wh.data.materials.append(mat)
@@ -1427,20 +1473,36 @@ def build_whiskers(body, roots):
 
 
 def build_ear_fur(ears):
-    mat = make_mat("EarFur", srgb_to_lin((0.86, 0.84, 0.80)), roughness=0.93, spec=0.1)
+    # 12-02 (L5): tufted ears. 24 short fine strands became 14 short ones plus 10 longer tufts (each a little fan of four
+    # fine strands) along the lower rim, rising over the ear opening like the pale tufts in Lou's photos
+    mat = make_mat("EarFur", srgb_to_lin((0.90, 0.85, 0.77)), roughness=0.93, spec=0.1)
     bm = bmesh.new()
     rnd = np.random.default_rng(3)
     for s, mw in ears.items():
-        for k in range(24):
-            fx = rnd.uniform(-0.6, 0.6)
-            tz = rnd.uniform(0.006, 0.060)
-            ln = rnd.uniform(0.020, 0.040)
-            base = Vector((0.046 * fx * s, 0.012 + 0.006 * (1 - abs(fx)), tz))
+        for k in range(14):
+            fx = rnd.uniform(-0.65, 0.65)
+            tz = rnd.uniform(0.006, 0.062)
+            ln = rnd.uniform(0.020, 0.036)
+            base = Vector((0.054 * fx * s, 0.012 + 0.006 * (1 - abs(fx)), tz))
             d = Vector((0.6 * fx * s + 0.3 * s, -0.5, 1.0)).normalized()
             pts = bezier_pts(base, base + d * ln * 0.4, base + d * ln * 0.75 + Vector((0.004 * s, 0, 0)),
                              base + d * ln + Vector((0.010 * s, -0.003, -0.002)), 4)
             pts = [mw @ p for p in pts]
             tube_bmesh(bm, pts, [0.0013, 0.0009, 0.0005, 0.0001], segs=4, caps=False)
+        for k in range(10):
+            fx = -0.80 + 1.60 * k / 9.0 + rnd.uniform(-0.05, 0.05)         # across the base, left to right
+            tz = 0.006 + 0.016 * (1.0 - abs(fx)) + rnd.uniform(0.0, 0.012)  # the rim dips at the middle
+            ln0 = 0.030 + 0.016 * (1.0 - abs(fx)) + rnd.uniform(-0.003, 0.005)
+            for j in range(4):
+                ln = ln0 * rnd.uniform(0.74, 1.12)
+                spread = (j - 1.5) * 0.26 + rnd.uniform(-0.08, 0.08)
+                base = Vector((0.054 * fx * s + 0.0020 * (j - 1.5), 0.0125 + 0.004 * (1 - abs(fx)), tz + 0.0020 * (j - 1.5)))
+                # mostly up and a little forward, fanning gently: the outer ones lean out, the inner ones in
+                d = Vector((0.22 * fx * s + 0.10 * s + spread * 0.30 * s, -0.55, 1.0)).normalized()
+                pts = bezier_pts(base, base + d * ln * 0.38, base + d * ln * 0.74 + Vector((0.003 * s * (1 + spread), -0.002, 0)),
+                                 base + d * ln + Vector((0.007 * s * (1 + spread), -0.005, -0.002)), 5)
+                pts = [mw @ p for p in pts]
+                tube_bmesh(bm, pts, [0.0011, 0.0008, 0.0005, 0.0003, 0.0001], segs=4, caps=False)
     obj = mesh_obj("EarFur", bm)
     obj.data.materials.append(mat)
     vgl = obj.vertex_groups.new(name="Ear_L")
@@ -2780,7 +2842,7 @@ def build_scene():
     roots = snap_face(body, whisker_roots())
     unwrap_body(body)
     fur, lid_col = bake_and_paint(body, roots)
-    rim_mat = make_mat("LidRim", srgb_to_lin((0.05, 0.04, 0.04)), roughness=0.4)
+    rim_mat = make_mat("LidRim", srgb_to_lin((0.17, 0.115, 0.075)), roughness=0.4)     # 12-02: dark brown, was near-black
     lid_mat = make_mat("LidFur", srgb_to_lin(lid_col), roughness=0.93, spec=0.1, sheen=0.3)
     eyes, glints = build_eyes()
     lid_up, lid_lo = build_lids(lid_mat, rim_mat)
