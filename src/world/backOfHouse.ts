@@ -625,7 +625,7 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
 }
 
 /** Open parking garage with walkable decks, alternating ramps, stair tower, cars, lights and signage. */
-function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, levels: number, label: string, signFace: '+x' | '-x' | '+z' | '-z', seed: number): void {
+export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, levels: number, label: string, signFace: '+x' | '-x' | '+z' | '-z', seed: number): void {
   const H = 3.2;
   const run = 16;
   const zA = z0 + 6;
