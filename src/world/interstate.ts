@@ -3,14 +3,15 @@ import type { WorldBuilder } from './builder';
 import { basic, mat } from './props';
 import { L0, L1, Merger, v3 } from './southKit';
 import { buildInstancedTraffic, flatRoad, freewayGantrySign, lightPoolMat, roadStripMat, type TrafficLane } from './westKit';
-import { deckTop, easedProfile, pathFrom, smoothPath, sweepBox, sweptMat, type PathPt } from './bridgeKit';
+import { deckTop, easedProfile, pathFrom, sweepBox, sweptMat, type PathPt } from './bridgeKit';
+import { CUT, cutPath, cutY } from './i15Cut';
 
 /**
  * Interstate 15 (I-15) and its Las Vegas Resort Corridor interchanges:
  * - I-15 NB & SB mainlines (x = -213 .. -173, z = -860 .. +920), center Jersey barrier,
  *   high-mast sodium freeway lighting, ribbed desert-concrete sound walls, overhead gantries.
- * - Tropicana Ave / I-15 Interchange (2025/2026 layout): widened Tropicana bridge
- *   over Frank Sinatra Dr & I-15 (-114 -> -246), SB-to-EB flyover ramp, on/off ramps.
+ * - Tropicana Ave / I-15 Interchange: I-15 runs in a 5.6 m trench (i15Cut.ts) and Tropicana crosses it flat,
+ *   at street level, on a short deck with parapets; Frank Sinatra Dr and Joey Bishop Dr meet it at grade.
  * - Harmon Ave & Flamingo Rd walkable overpass bridges crossing I-15 to Dean Martin Dr.
  */
 
@@ -27,17 +28,12 @@ export const I15 = {
 
 /**
  * Bridge spans: [eBase, eSpan, wSpan, wBase, deck height]. The deck is flat from eSpan to wSpan and eases
- * down to grade at the two abutments.
- * Tropicana (real, from OSM): the structure starts just east of Frank Sinatra Dr and lands just past
- * Joey Bishop Dr, ~115 real m short of Dean Martin Dr; Frank Sinatra Dr, I-15 and Joey Bishop Dr all pass
- * underneath. The deck is low enough to stay drivable at the game's compressed scale (6.6 m).
+ * down to grade at the two abutments. (Harmon and Flamingo; Tropicana is flat over the I-15 trench.)
  */
-const TROP_SPAN = [-114, -146, -211, -238, 6.6] as const;
 const HARMON_SPAN = [-148, -171, -236, -260, 6.8] as const;
 const FLAMINGO_SPAN = [-148, -171, -217, -239, 6.8] as const;
 const spanY = (s: readonly [number, number, number, number, number]) => (x: number) => easedProfile(x, s[0], s[1], s[2], s[3], s[4]);
 
-export const tropicanaY = spanY(TROP_SPAN);
 export const harmonY = spanY(HARMON_SPAN);
 export const flamingoY = spanY(FLAMINGO_SPAN);
 
@@ -45,6 +41,7 @@ export function buildInterstate(b: WorldBuilder): void {
   const mg = new Merger();
   buildMainline(b, mg);
   buildSoundWalls(b, mg);
+  buildCutWalls(b, mg);
   buildOverpassesAndRamps(b, mg);
   buildOverheadSigns(b, mg);
   mg.flush(b);
@@ -58,44 +55,71 @@ function buildMainline(b: WorldBuilder, mg: Merger): void {
   const zMax = 920;
   const len = zMax - zMin;
   const zMid = (zMin + zMax) / 2;
+  const { zA, zD } = CUT;
+  // The two flat runs of the mainline, north and south of the Tropicana trench.
+  const flats: Array<[number, number]> = [
+    [zMin, zA],
+    [zD, zMax],
+  ];
 
-  // Compacted desert highway bed under entire I-15 ROW
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(46, len), mat(0x6e685c, 0.94));
-  bed.rotation.x = -Math.PI / 2;
-  bed.position.set(I15.medianX, L0 - 0.004, zMid);
-  bed.receiveShadow = true;
-  b.add(bed);
+  // Compacted desert highway bed under entire I-15 ROW (swept down through the trench)
+  const bedMat = mat(0x6e685c, 0.94);
+  for (const [z0, z1] of flats) {
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(46, z1 - z0), bedMat);
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.set(I15.medianX, L0 - 0.004, (z0 + z1) / 2);
+    bed.receiveShadow = true;
+    b.add(bed);
+  }
+  const bedCut = new THREE.Mesh(deckTop(cutPath(I15.medianX), 23, L0 - 0.004), bedMat);
+  bedCut.receiveShadow = true;
+  b.add(bedCut);
 
   // 5-lane NB & 5-lane SB freeway carriageways (yellow median line -> false on 2-way so dashed white)
-  flatRoad(b, I15.nbX, zMid, 16, len, 'z', 5, false, L1, 'I-15 NB');
-  flatRoad(b, I15.sbX, zMid, 16, len, 'z', 5, false, L1, 'I-15 SB');
+  for (const [lx, label] of [
+    [I15.nbX, 'I-15 NB'],
+    [I15.sbX, 'I-15 SB'],
+  ] as const) {
+    for (const [z0, z1] of flats) flatRoad(b, lx, (z0 + z1) / 2, 16, z1 - z0, 'z', 5, false, L1, label);
+    const trench = new THREE.Mesh(deckTop(cutPath(lx), 8, L1), roadStripMat(5, zD - zA, false));
+    trench.receiveShadow = true;
+    b.add(trench);
+  }
   b.feature({ kind: 'road', x: I15.medianX, z: zMid, w: 41, d: len, color: '#3b3a40', label: 'I-15' });
   b.zone('I-15 Freeway', I15.westWallX + 0.5, I15.eastWallX - 0.5, -25, 545);
 
   // Center concrete Jersey median barrier + yellow edge stripes
   const concrete = mat(0xb2aba0, 0.88);
   const yellow = mat(0xd8a632, 0.7);
-  mg.box(concrete, I15.medianX, 0.55, zMid, 1.4, 1.1, len, 0, false);
-  mg.box(yellow, I15.medianX - 2.4, L1 + 0.008, zMid, 0.25, 0.01, len);
-  mg.box(yellow, I15.medianX + 2.4, L1 + 0.008, zMid, 0.25, 0.01, len);
-  b.collider(I15.medianX - 0.8, I15.medianX + 0.8, zMin, zMax, 0, 1.1, true);
+  for (const [z0, z1] of flats) {
+    const zc = (z0 + z1) / 2;
+    mg.box(concrete, I15.medianX, 0.55, zc, 1.4, 1.1, z1 - z0, 0, false);
+    mg.box(yellow, I15.medianX - 2.4, L1 + 0.008, zc, 0.25, 0.01, z1 - z0);
+    mg.box(yellow, I15.medianX + 2.4, L1 + 0.008, zc, 0.25, 0.01, z1 - z0);
+    b.collider(I15.medianX - 0.8, I15.medianX + 0.8, z0, z1, 0, 1.1, true);
+  }
+  const medianSw = sweptMat(0xb2aba0, 0.88);
+  for (const g of sweepBox(cutPath(I15.medianX), -0.7, 0.7, 0, 1.1)) mg.add(g, medianSw);
+  const yellowSw = sweptMat(0xd8a632, 0.7);
+  for (const dx of [-2.4, 2.4]) for (const g of sweepBox(cutPath(I15.medianX + dx), -0.125, 0.125, L1 + 0.004, L1 + 0.012)) mg.add(g, yellowSw);
 
-  // Median high-mast sodium freeway light poles + road glow pools (-600 .. +700)
+  // Median high-mast sodium freeway light poles + road glow pools (-600 .. +700); they stand on the trench floor in the cut
   const steel = mat(0x60666e, 0.45, 0.72);
   const sodiumBulb = basic(0xffc97a);
   const poolMat = lightPoolMat(true);
   const pools = new Merger();
   for (let z = -600; z <= 700; z += 42) {
-    mg.beam(steel, v3(I15.medianX, 1.0, z), v3(I15.medianX, 14.5, z), 0.16, 6, 0.1);
+    const dy = cutY(z);
+    mg.beam(steel, v3(I15.medianX, 1.0 + dy, z), v3(I15.medianX, 14.5 + dy, z), 0.16, 6, 0.1);
     for (const dir of [-1, 1]) {
-      mg.beam(steel, v3(I15.medianX, 14.2, z), v3(I15.medianX + dir * 4.2, 15.0, z), 0.08, 5, 0.06);
-      mg.box(sodiumBulb, I15.medianX + dir * 4.2, 14.9, z, 0.7, 0.16, 0.4);
+      mg.beam(steel, v3(I15.medianX, 14.2 + dy, z), v3(I15.medianX + dir * 4.2, 15.0 + dy, z), 0.08, 5, 0.06);
+      mg.box(sodiumBulb, I15.medianX + dir * 4.2, 14.9 + dy, z, 0.7, 0.16, 0.4);
     }
     if (z >= -80 && z <= 600) {
       for (const lx of [I15.nbX, I15.sbX]) {
         const p = new THREE.PlaneGeometry(15, 16);
         p.rotateX(-Math.PI / 2);
-        p.translate(lx, L1 + 0.015, z);
+        p.translate(lx, L1 + 0.015 + dy, z);
         pools.add(p, poolMat);
       }
     }
@@ -118,15 +142,14 @@ function buildSoundWalls(b: WorldBuilder, mg: Merger): void {
     b.collider(x - 0.35, x + 0.35, z0, z1, 0, 4.4, true);
   };
 
-  // East wall south of backOfHouse (z = 352..424 before Tropicana ramp/bridge, and south 478..880)
-  wallRun(I15.eastWallX, 353, 424);
-  wallRun(I15.eastWallX, 478, 880);
+  // East wall south of the Tropicana trench (the trench has its own retaining walls)
+  wallRun(I15.eastWallX, CUT.zD + 4, 880);
 
   // West wall separating I-15 from Dean Martin / Joey Bishop (gapped cleanly at Flamingo, Harmon, Tropicana interchanges)
   wallRun(I15.westWallX, -620, -18);
   wallRun(I15.westWallX, 72, 210);
-  wallRun(I15.westWallX, 232, 392);
-  wallRun(I15.westWallX, 498, 880);
+  wallRun(I15.westWallX, 232, CUT.zA - 4);
+  wallRun(I15.westWallX, CUT.zD + 4, 880);
 }
 
 // ================================================================ Bridges & Tropicana Ramps
@@ -220,57 +243,120 @@ function buildBridge(b: WorldBuilder, mg: Merger, zCenter: number, wTotal: numbe
   b.feature({ kind: 'road', x: (eBase + wBase) / 2, z: zCenter, w: eBase - wBase, d: wTotal, color: '#45444c', label: name });
 }
 
-/**
- * The SB I-15 → EB Tropicana flyover (OSM layer 2): it climbs off the southbound lanes north of Tropicana,
- * crosses high over the Tropicana bridge, swings east south of it over I-15 and Frank Sinatra Dr, and comes
- * down onto eastbound Tropicana before New York-New York's drive. Piers stand only on lane-free spots.
- */
-function buildFlyover(b: WorldBuilder, mg: Merger): void {
-  const pts: Array<[number, number, number, boolean]> = [
-    [-210.5, 0.03, 366, false],
-    [-211.2, 1.6, 384, false],
-    [-213.6, 4.6, 402, false],
-    [-214.6, 8.2, 420, true],
-    [-214.3, 11.6, 438, false],
-    [-210.0, 13.0, 455, false],
-    [-200.0, 13.0, 465, false],
-    [-193.5, 12.6, 468.5, true],
-    [-173.0, 11.0, 470, true],
-    [-157.2, 8.8, 467.5, true],
-    [-139.0, 5.6, 463, true],
-    [-121.0, 2.6, 459.6, true],
-    [-104.0, 0.03, 457.6, false],
-  ];
-  const path = smoothPath(
-    pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-    1.5
-  );
-  const concrete = sweptMat(0xaba59a, 0.86);
-  const barrier = sweptMat(0xc8c1b4, 0.84);
-  const half = 3.7;
-  const road = new THREE.Mesh(deckTop(path, half - 0.45, 0.035), roadStripMat(2, 170, false));
+/** Tropicana Ave crosses the trench on a short flat deck; the rest of its length is ordinary street. */
+const TROP = { eEnd: -114, wEnd: -238, deckE: -171.8, deckW: -215.0, halfW: 10.5 };
+/** Frank Sinatra Dr and Joey Bishop Dr cross Tropicana at street level: no sidewalk across them. */
+const CROSS_GAPS: Array<[number, number]> = [
+  [-159.8, -171.2],
+  [-216.1, -222.9],
+];
+
+/** A straight centreline along x from x0 down to x1 at street level (westbound), a point every 2 m. */
+function streetPath(x0: number, x1: number, z: number): PathPt[] {
+  const pts: THREE.Vector3[] = [];
+  for (let x = x0; x > x1; x -= 2) pts.push(new THREE.Vector3(x, 0, z));
+  pts.push(new THREE.Vector3(x1, 0, z));
+  return pathFrom(pts);
+}
+
+/** Retaining walls of the trench: concrete faces with pilasters and coping, a fence on top, solid colliders. */
+function buildCutWalls(b: WorldBuilder, mg: Merger): void {
+  const wall = sweptMat(0xb3ada2, 0.88);
+  const coping = sweptMat(0xcfc9bc, 0.8);
+  const rib = mat(0xa39b8c, 0.9);
+  const fenceMat = mat(0x59606a, 0.45, 0.7);
+  const zc = I15.tropZ;
+  const deckN = zc - TROP.halfW - 0.4;
+  const deckS = zc + TROP.halfW + 0.4;
+  for (const side of [1, -1]) {
+    // side +1 = the east wall (body east of the face), -1 = the west wall
+    const faceX = side > 0 ? CUT.eastX : CUT.westX;
+    const path = cutPath(faceX, 2);
+    const [l0, l1] = side > 0 ? [-1.0, 0] : [0, 1.0];
+    for (const g of sweepBox(path, l0, l1, -0.6, (q) => -q.p.y)) mg.add(g, wall, true);
+    for (const g of sweepBox(path, l0 - (side > 0 ? 0.15 : 0), l1 + (side > 0 ? 0 : 0.15), (q) => -q.p.y, (q) => -q.p.y + 0.35)) mg.add(g, coping, true);
+    // Pilasters on the trench face, and the fence on top (broken for the Tropicana deck).
+    for (let z = CUT.zA + 6; z < CUT.zD - 4; z += 8) {
+      const h = 0.35 - cutY(z);
+      if (h < 0.9 || Math.abs(z - zc) < TROP.halfW + 1) continue;
+      mg.box(rib, faceX + (side > 0 ? -0.17 : 0.17), cutY(z) + h / 2, z, 0.34, h, 0.55, 0, true);
+    }
+    for (const [z0, z1] of [
+      [CUT.zA + 4, deckN],
+      [deckS, CUT.zD - 4],
+    ]) {
+      mg.box(fenceMat, faceX + (side > 0 ? -0.1 : 0.1), 1.28, (z0 + z1) / 2, 0.06, 0.07, z1 - z0);
+      mg.box(fenceMat, faceX + (side > 0 ? -0.1 : 0.1), 0.78, (z0 + z1) / 2, 0.04, 0.04, z1 - z0);
+      for (let z = z0; z <= z1; z += 3) mg.box(fenceMat, faceX + (side > 0 ? -0.1 : 0.1), 0.82, z, 0.07, 1.0, 0.07);
+      // Nothing walks or drives into the trench: a solid collider along the rim.
+      const [c0, c1] = side > 0 ? [CUT.eastX - 0.6, CUT.eastX + 1.0] : [CUT.westX - 1.0, CUT.westX + 0.6];
+      b.collider(c0, c1, z0 - 4, z1 + 4, -CUT.depth, 3.0, true);
+    }
+  }
+}
+
+/** Tropicana Ave: one flat street from the Strip to Dean Martin; over the trench it is a plain deck with parapets. */
+function buildTropicana(b: WorldBuilder, mg: Merger): void {
+  const zc = I15.tropZ;
+  const { halfW, eEnd, wEnd, deckE, deckW } = TROP;
+  const roadHalf = halfW - 2.2;
+  const concrete = sweptMat(0xb3ada2, 0.88);
+  const fascia = sweptMat(0xc9c3b6, 0.82);
+  const walkMat = sweptMat(0xbdb6a8, 0.86);
+  const railMat = sweptMat(0x59606a, 0.45, 0.7);
+
+  // One continuous road surface, a hair above Frank Sinatra's and Joey Bishop's so the crossings are clean.
+  const road = new THREE.Mesh(deckTop(streetPath(eEnd, wEnd, zc), roadHalf, 0.062), roadStripMat(6, eEnd - wEnd, true));
   road.receiveShadow = true;
   b.add(road);
-  for (const g of sweepBox(path, -half, half, -1.1, 0, { top: false, bottom: true })) mg.add(g, concrete, true);
+
+  // Sidewalks with a curb, cut where the two side streets cross.
+  const walkRuns: Array<[number, number]> = [
+    [eEnd, CROSS_GAPS[0][0]],
+    [CROSS_GAPS[0][1], CROSS_GAPS[1][0]],
+    [CROSS_GAPS[1][1], wEnd],
+  ];
+  for (const [x0, x1] of walkRuns) {
+    const p = streetPath(x0, x1, zc);
+    for (const s of [-1, 1]) {
+      const a = s * roadHalf;
+      const c = s * halfW;
+      for (const g of sweepBox(p, Math.min(a, c), Math.max(a, c), 0, 0.17)) mg.add(g, walkMat);
+    }
+  }
+
+  // The deck over the trench: a slab with its underside showing, parapets with a steel rail, one pier line in the median.
+  const dp = streetPath(deckE, deckW, zc);
+  for (const g of sweepBox(dp, -halfW, halfW, -1.2, 0, { top: false, bottom: true })) mg.add(g, concrete, true);
   for (const s of [-1, 1]) {
-    const a = s * (half - 0.45);
-    const c = s * half;
-    for (const g of sweepBox(path, Math.min(a, c), Math.max(a, c), -1.1, 0.9)) mg.add(g, barrier, true);
+    const p0 = s * (halfW - 0.32);
+    const p1 = s * halfW;
+    for (const g of sweepBox(dp, Math.min(p0, p1), Math.max(p0, p1), -1.2, 1.0)) mg.add(g, fascia, true);
+    for (const g of sweepBox(dp, Math.min(p0, p1) + 0.08, Math.max(p0, p1) - 0.08, 1.0, 1.1)) mg.add(g, railMat);
+    b.collider(deckW, deckE, zc + s * halfW - 0.2, zc + s * halfW + 0.2, 0, 1.15, true);
   }
-  for (const [x, y, z, pier] of pts) {
-    if (!pier) continue;
-    mg.beam(concrete, v3(x, 0, z), v3(x, y - 1.9, z), 0.7, 12, 0.7, true);
-    mg.box(concrete, x, y - 1.5, z, 2.2, 0.8, 2.2, 0, true);
-    b.collider(x - 0.72, x + 0.72, z - 0.72, z + 0.72, 0, y - 1.1, true);
+  for (const pz of [zc - 5.2, zc + 5.2]) mg.beam(concrete, v3(I15.medianX, -CUT.depth, pz), v3(I15.medianX, -1.1, pz), 0.62, 12, 0.62, true);
+  mg.box(concrete, I15.medianX, -1.65, zc, 1.8, 0.9, 2 * halfW - 1.4, 0, true);
+
+  // Lamp posts along the deck and the approaches.
+  const pole = mat(0x565a62, 0.45, 0.72);
+  const bulb = basic(0xffe09c);
+  for (const x of [-124, -146, -178, -208, -228]) {
+    if (CROSS_GAPS.some(([a, c]) => x < a + 1.5 && x > c - 1.5)) continue;
+    const pz = zc - halfW + 0.16;
+    mg.beam(pole, v3(x, 0.17, pz), v3(x, 7.6, pz), 0.09, 6, 0.06);
+    mg.beam(pole, v3(x, 7.4, pz), v3(x, 7.8, pz + 2.0), 0.05, 5, 0.035);
+    mg.box(pole, x, 7.82, pz + 2.0, 0.5, 0.12, 0.28);
+    mg.box(bulb, x, 7.72, pz + 2.0, 0.36, 0.05, 0.18);
   }
-  b.zone('I-15 SB → Tropicana EB Flyover', -216, -104, 455, 472);
+
+  b.zone('Tropicana Ave (I-15)', wEnd, eEnd, zc - halfW, zc + halfW);
+  b.feature({ kind: 'road', x: (eEnd + wEnd) / 2, z: zc, w: eEnd - wEnd, d: 2 * halfW, color: '#45444c', label: 'Tropicana Ave' });
 }
 
 function buildOverpassesAndRamps(b: WorldBuilder, mg: Merger): void {
-  // 1. Tropicana Ave bridge (6 lanes + sidewalks) over Frank Sinatra Dr, I-15 and Joey Bishop Dr.
-  buildBridge(b, mg, I15.tropZ, 21.0, 6, TROP_SPAN, 'Tropicana Ave Bridge (I-15)');
-  // 2. The SB-to-EB flyover, high over the bridge.
-  buildFlyover(b, mg);
+  // 1. Tropicana Ave: flat, at street level, over the I-15 trench.
+  buildTropicana(b, mg);
 
   // 3. Flamingo Rd loop on/off ramps on the west side of I-15 (z = 12..72)
   const emitRampSlab = (ax: number, az: number, bx: number, bz: number, w: number) => {
@@ -297,12 +383,12 @@ function buildOverpassesAndRamps(b: WorldBuilder, mg: Merger): void {
 
 function buildOverheadSigns(b: WorldBuilder, mg: Merger): void {
   // NB approaching Tropicana (facing south commuters heading north)
-  freewayGantrySign(b, mg, I15.medianX, I15.eastWallX, 492, true, [
+  freewayGantrySign(b, mg, I15.medianX, I15.eastWallX, CUT.zD + 16, true, [
     { x: I15.nbX - 3.6, w: 7.4, lines: ['NORTH  LAS VEGAS BLVD', 'FLAMINGO • HARMON'], shield: 'I-15', arrow: 'down' },
     { x: I15.nbX + 4.4, w: 6.4, lines: ['EXIT 37', 'TROPICANA AVE', 'T-MOBILE ARENA'], arrow: 'right' },
   ]);
   // SB approaching Tropicana (facing north commuters heading south toward Stadium / LA)
-  freewayGantrySign(b, mg, I15.westWallX, I15.medianX, 382, false, [
+  freewayGantrySign(b, mg, I15.westWallX, I15.medianX, CUT.zA - 14, false, [
     { x: I15.sbX + 3.4, w: 7.2, lines: ['SOUTH  LOS ANGELES', 'RUSSELL RD • AIRPORT'], shield: 'I-15', arrow: 'down' },
     { x: I15.sbX - 4.2, w: 6.6, lines: ['EXIT 37  TROPICANA AVE', 'LAS VEGAS STRIP • DEAN MARTIN DR'], arrow: 'left' },
   ]);
@@ -321,16 +407,16 @@ function buildOverheadSigns(b: WorldBuilder, mg: Merger): void {
 function buildFreewayTraffic(b: WorldBuilder): void {
   const lanes: TrafficLane[] = [
     // I-15 Northbound (3 active flow lanes moving North: dir = -1)
-    { axis: 'z', lanePos: -187.5, min: -740, max: 780, dir: -1, count: 14, speed: 24 },
-    { axis: 'z', lanePos: -183.0, min: -740, max: 780, dir: -1, count: 14, speed: 21 },
-    { axis: 'z', lanePos: -178.5, min: -740, max: 780, dir: -1, count: 12, speed: 18 },
+    { axis: 'z', lanePos: -187.5, min: -740, max: 780, dir: -1, count: 14, speed: 24, yAt: cutY },
+    { axis: 'z', lanePos: -183.0, min: -740, max: 780, dir: -1, count: 14, speed: 21, yAt: cutY },
+    { axis: 'z', lanePos: -178.5, min: -740, max: 780, dir: -1, count: 12, speed: 18, yAt: cutY },
     // I-15 Southbound (3 active flow lanes moving South: dir = +1)
-    { axis: 'z', lanePos: -199.5, min: -740, max: 780, dir: 1, count: 14, speed: 24 },
-    { axis: 'z', lanePos: -204.0, min: -740, max: 780, dir: 1, count: 14, speed: 21 },
-    { axis: 'z', lanePos: -208.5, min: -740, max: 780, dir: 1, count: 12, speed: 18 },
+    { axis: 'z', lanePos: -199.5, min: -740, max: 780, dir: 1, count: 14, speed: 24, yAt: cutY },
+    { axis: 'z', lanePos: -204.0, min: -740, max: 780, dir: 1, count: 14, speed: 21, yAt: cutY },
+    { axis: 'z', lanePos: -208.5, min: -740, max: 780, dir: 1, count: 12, speed: 18, yAt: cutY },
     // Tropicana Bridge East/West flow (-290 .. -112)
-    { axis: 'x', lanePos: I15.tropZ + 4.4, min: -290, max: -112, dir: 1, count: 6, speed: 13.5, yAt: tropicanaY },
-    { axis: 'x', lanePos: I15.tropZ - 4.4, min: -290, max: -112, dir: -1, count: 6, speed: 13.5, yAt: tropicanaY },
+    { axis: 'x', lanePos: I15.tropZ + 4.4, min: -290, max: -112, dir: 1, count: 6, speed: 13.5 },
+    { axis: 'x', lanePos: I15.tropZ - 4.4, min: -290, max: -112, dir: -1, count: 6, speed: 13.5 },
     // Harmon Bridge flow (-290 .. -146)
     { axis: 'x', lanePos: I15.harmonZ + 2.5, min: -288, max: -146, dir: 1, count: 4, speed: 11.5, yAt: harmonY },
     { axis: 'x', lanePos: I15.harmonZ - 2.5, min: -288, max: -146, dir: -1, count: 4, speed: 11.5, yAt: harmonY },
