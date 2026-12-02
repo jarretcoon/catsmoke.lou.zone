@@ -128,6 +128,8 @@
     { "id": "south-mm-harmon-day", "label": "The Miracle Mile's Harmon entrance: lululemon, Original Diva, Rock IT (day)", "time": "day", "tp": [88, 0.3, 207], "cam": [0, 0.12, 8], "maxCalls": 1760 },
     { "id": "south-bellagio-plaza-night", "label": "Bellagio's plaza wall: the Gallery of Fine Art portico and Carbone Riviera's patio (night)", "time": "night", "tp": [-60, 0.3, 129], "cam": [0, 0.12, 14], "maxCalls": 1680 },
     { "id": "south-bellagio-starbucks-day", "label": "Van Cleef & Arpels and Starbucks on the Via Bellagio's plaza wall (day)", "time": "day", "tp": [-36, 0.3, 128], "cam": [0, 0.12, 9], "maxCalls": 1960 },
+    { "id": "south-cosmo-night", "label": "The Cosmopolitan's Strip face: Eggslut, Milk Bar, Momofuku and the restaurant plates (night)", "time": "night", "tp": [-15, 0.3, 169], "cam": [1.5708, 0.12, 9], "maxCalls": 1000 },
+    { "id": "south-crystals-dirs-day", "label": "The Shops at Crystals tenant directories beside the glass entry (day)", "time": "day", "tp": [-15, 0.3, 239], "cam": [1.5708, 0.12, 8], "maxCalls": 1000 },
     { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
     { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
     { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
