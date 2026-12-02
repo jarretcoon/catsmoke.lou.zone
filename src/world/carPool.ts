@@ -27,6 +27,16 @@ export interface FarCar {
   /** Heading as `rotation.y` (0 = south / +z). */
   yaw: number;
   speed: number;
+  /** Shoved off its lane by a crash: metres along (latAx, latAz), the lane's sideways direction. Its district writes the offset into the pose and eases it back to 0. */
+  lat: number;
+  latAx: number;
+  latAz: number;
+  /** Speed scale after being hit (0 = stopped, below 0 = shoved back, above 1 = shoved along); its district eases it back to 1. */
+  slow: number;
+  /** Its lane speed (m/s) at slow = 1. */
+  base: number;
+  /** Seconds left that it keeps the speed it was shoved to (it doesn't try to get back to its lane speed while being pushed). */
+  hold: number;
   src: FarSource;
   /** Not drawn at the moment (waiting at the start of its lane, or fading in at the end of one): not there to steal. */
   hidden: boolean;
@@ -54,12 +64,19 @@ export function bindTraffic(list: TrafficCar[]): void {
 }
 
 export function makeFarCar(kind: CarKind, color: number, src: FarSource, parked = false): FarCar {
-  return { kind, color, halfLen: LENGTH[kind] / 2 + 0.3, x: 0, y: 0, z: 0, yaw: 0, speed: 0, src, hidden: false, taken: false, freed: false, parked };
+  return { kind, color, halfLen: LENGTH[kind] / 2 + 0.3, x: 0, y: 0, z: 0, yaw: 0, speed: 0, lat: 0, latAx: 1, latAz: 0, slow: 1, base: 10, hold: 0, src, hidden: false, taken: false, freed: false, parked };
 }
 
 export function registerFarCars(b: WorldBuilder, cars: FarCar[]): void {
   scene = b.scene;
   for (const c of cars) farCars.push(c);
+}
+
+/** Once a step, for every moving far car: speed and lane offset ease back to normal unless it is still being pushed. */
+export function easeFarCar(f: FarCar, dt: number): void {
+  if (f.hold > 0) f.hold -= dt;
+  else f.slow += (1 - f.slow) * Math.min(1, dt * 0.7);
+  f.lat -= f.lat * Math.min(1, dt * 1.2);
 }
 
 /** The instanced box models: 0 sedan, 1 SUV, anything bigger a van (built as an SUV); taxi yellow stays a taxi. */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
-import { farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
 import type { FacadeSpec } from './textures';
@@ -578,7 +578,8 @@ export function buildInstancedTraffic(
         continue;
       }
       const span = c.lane.max - c.lane.min;
-      c.pos += c.lane.dir * c.lane.speed * dt;
+      c.pos += c.lane.dir * c.lane.speed * f.slow * dt;
+      easeFarCar(f, dt);
       if (c.pos > c.lane.max) c.pos -= span;
       if (c.pos < c.lane.min) c.pos += span;
     }
@@ -587,14 +588,17 @@ export function buildInstancedTraffic(
       batch.list.forEach((c, bi) => {
         const y = c.lane.yAt ? c.lane.yAt(c.pos) : 0;
         const yaw = c.lane.axis === 'z' ? (c.lane.dir === 1 ? 0 : Math.PI) : c.lane.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-        if (c.lane.axis === 'z') p.set(c.lane.lanePos, y, c.pos);
-        else p.set(c.pos, y, c.lane.lanePos);
         const f = c.far;
+        if (c.lane.axis === 'z') p.set(c.lane.lanePos + f.lat, y, c.pos);
+        else p.set(c.pos, y, c.lane.lanePos + f.lat);
         f.x = p.x;
         f.y = y;
         f.z = p.z;
         f.yaw = yaw;
-        f.speed = c.lane.speed;
+        f.speed = c.lane.speed * f.slow;
+        f.base = c.lane.speed;
+        f.latAx = c.lane.axis === 'z' ? 1 : 0;
+        f.latAz = c.lane.axis === 'z' ? 0 : 1;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         m4.compose(p, q, f.taken ? gone : s);
         batch.pm.setMatrixAt(bi, m4);

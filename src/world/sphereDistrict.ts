@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPool, loadingDock, lotLight, oleander, parkedCar, boxTruck, part, transformerBox } from './backOfHouse';
 import { viewer, type WorldBuilder } from './builder';
-import { farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
 import { bench, desertPlantKit, mat, mesh, palmTree, signalLamps, trafficSignal, trashCan } from './props';
@@ -611,7 +611,8 @@ function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n
         if (to > 0 && to < 30 && !s.go()) limit = Math.min(limit, Math.max(0, (to - 2) * 0.8));
       }
       m.v += THREE.MathUtils.clamp(limit - m.v, -9 * dt, 3 * dt);
-      m.d += m.v * dt;
+      m.d = Math.max(0, m.d + m.v * m.far.slow * dt);
+      easeFarCar(m.far, dt);
       if (m.d > m.lane.len) m.d -= m.lane.len;
     }
     const idx = [0, 0, 0];
@@ -621,14 +622,17 @@ function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n
       const s = m.far.taken || m.d < 3 || m.d > m.lane.len - 3 ? 0.0001 : 1;
       one.setScalar(s);
       const c = lineAt(m.lane, m.d + 1);
-      pos.set(a.p[0] + a.n[0] * m.off, 0, a.p[1] + a.n[1] * m.off);
+      pos.set(a.p[0] + a.n[0] * (m.off + m.far.lat), 0, a.p[1] + a.n[1] * (m.off + m.far.lat));
       const yaw = Math.atan2(c.p[0] - a.p[0], c.p[1] - a.p[1]);
       const f = m.far;
       f.x = pos.x;
       f.y = 0;
       f.z = pos.z;
       f.yaw = yaw;
-      f.speed = m.v;
+      f.speed = m.v * f.slow;
+      f.base = Math.max(1, m.v);
+      f.latAx = a.n[0];
+      f.latAz = a.n[1];
       f.hidden = s !== 1; // the pop-in/out stretches at the ends of a lane are invisible, so not stealable
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
       m4.compose(pos, q, one);

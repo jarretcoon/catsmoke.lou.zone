@@ -20,6 +20,7 @@ import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, promoteFarCar } from './world/carPool';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
@@ -1471,6 +1472,9 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+/** Camera knock from a car crash (metres of jitter, fading fast). */
+let camShake = 0;
+let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 
@@ -2036,11 +2040,18 @@ function step(now: number, render = true): void {
   } else if (driving.active) {
     const throttle = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
     const steer = started && !anyDialogOpen() ? (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - stick.x : 0;
-    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles);
+    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
     if (res.crashed) {
       sfx.playCrash();
       degen.add(30, 'Fender Bender');
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
+    }
+    if (res.impact > 2) {
+      camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
+      if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
+        lastBumpHonk = elapsed;
+        sfx.playHonk(); // the other driver
+      }
     }
     driving.seat(catHolder.position);
     catYaw = driving.heading;
@@ -2237,6 +2248,12 @@ function step(now: number, render = true): void {
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
   camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
   camera.position.lerpVectors(camTarget, camWant, camClip);
+  if (camShake > 0.002) {
+    camera.position.x += (Math.random() - 0.5) * camShake;
+    camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
+    camera.position.z += (Math.random() - 0.5) * camShake;
+    camShake *= Math.max(0, 1 - dt * 7);
+  }
   camera.lookAt(rideView?.look ?? camLook.copy(camTarget));
   rideLens(camera, rideView?.fov, dt);
   phone.camera(dt); // photo mode takes the camera over
@@ -2289,6 +2306,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /** Dev-only: the player's driving state and the box-box test the car collisions use. */
+    driving,
+    obbHit,
     state: () => S,
     start: startGame,
     cam: (yaw: number, pitch: number, dist: number) => {

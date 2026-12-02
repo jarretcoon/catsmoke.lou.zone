@@ -161,6 +161,12 @@ export interface TrafficCar {
   /** Stopped at the curb in the Deuce's lane (a rideshare pickup or drop-off): the bus pulls out around it. */
   curbside?: boolean;
   homeLane?: number;
+  /** Sideways speed (m/s along x for a z-lane, z for an x-lane) from being hit; it fades, and the car drifts back to its lane. */
+  latV?: number;
+  /** Knocked off its lane by a crash and drifting back (set by the hit, cleared once it is home). */
+  bumped?: boolean;
+  /** Seconds left that it coasts (no braking or cruising) after being shoved. */
+  shoveT?: number;
   /** What it is, for the steal prompt ("steal this taxi"). */
   kind?: CarKind;
   /** Set on a car promoted from a far (instanced or parked) car: the record its district gets back when it is dropped. */
@@ -677,6 +683,8 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         const d = (line - pos) * c.dir;
         if (d > 0 && d < 26) target = Math.min(target, Math.max(0, (d - c.halfLen) * 0.9));
       }
+      let lead: TrafficCar | null = null;
+      let leadGap = Infinity;
       for (const o of cars) {
         if (o === c || o.axis !== c.axis) continue;
         // the car the cat is driving (or has ditched) is judged by where it actually is, the rest by their lane
@@ -685,6 +693,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         } else if (o.laneX !== c.laneX) continue;
         const op = c.axis === 'z' ? o.mesh.position.z : o.mesh.position.x;
         const gap = (op - pos) * c.dir - o.halfLen - c.halfLen;
+        if (gap < leadGap && gap > -1.2 && (op - pos) * c.dir > 0) {
+          lead = o;
+          leadGap = gap;
+        }
         if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
       }
       // a Deuce swinging out into this lane round a car at the curb: hang back behind it
@@ -695,8 +707,39 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           if (gap > -bus.halfLen && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
         }
       }
-      c.speed = THREE.MathUtils.lerp(c.speed, target, Math.min(1, dt * 2.2));
-      const next = pos + c.dir * c.speed * dt;
+      if (c.shoveT) {
+        c.shoveT = Math.max(0, c.shoveT - dt);
+        c.speed *= Math.max(0, 1 - dt * 0.6);
+      } else {
+        c.speed = THREE.MathUtils.lerp(c.speed, target, Math.min(1, dt * 2.2));
+      }
+      let next = pos + c.dir * c.speed * dt;
+      // cars are solid to each other: it can't drive into the car ahead; what it closes in on is traded as speed (a shoved car shoves the next)
+      if (lead && c.speed > 0 && c.speed * dt > Math.max(0, leadGap - 0.05)) {
+        next = pos + c.dir * Math.max(0, leadGap - 0.05);
+        if (!lead.hijacked && lead.dir === c.dir) {
+          const closing = c.speed - (lead.parked ? 0 : lead.speed);
+          if (closing > 0) {
+            if (lead.parked) c.speed = 0;
+            else {
+              lead.speed += closing * 0.5;
+              lead.shoveT = Math.max(lead.shoveT ?? 0, 0.3);
+              c.speed -= closing * 0.5;
+            }
+          }
+        } else c.speed = 0;
+      }
+      // knocked sideways by a crash: slide, then drift back into the lane (never further than a lane out)
+      const lat = c.axis === 'z' ? c.mesh.position.x : c.mesh.position.z;
+      if (c.bumped) {
+        const lv = c.latV ?? 0;
+        const back = lat + lv * dt + (c.laneX - lat) * Math.min(1, dt * 1.3);
+        const clamped = THREE.MathUtils.clamp(back, c.laneX - 2.6, c.laneX + 2.6);
+        if (c.axis === 'z') c.mesh.position.x = clamped;
+        else c.mesh.position.z = clamped;
+        c.latV = Math.abs(lv) < 0.05 ? 0 : lv * Math.max(0, 1 - dt * 3);
+        if (!c.latV && Math.abs(clamped - c.laneX) < 0.04) c.bumped = false;
+      }
       if (c.axis === 'z') {
         c.mesh.position.z = next;
         if (c.dir === 1 && next > STRIP.south) c.mesh.position.z = STRIP.north;
