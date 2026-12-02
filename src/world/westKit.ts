@@ -430,6 +430,9 @@ export class ParkedLotBuilder {
     const sc = new THREE.Vector3(1, 1, 1);
     const col = new THREE.Color();
     const grp = new THREE.Group();
+    const farSrc: FarSource = { live: false };
+    const farList: FarCar[] = [];
+    const zero = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
     for (let k = 0; k < 3; k++) {
       const sub = this.items.filter((it) => it.kind === k);
       if (!sub.length) continue;
@@ -441,6 +444,19 @@ export class ParkedLotBuilder {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         pm.setColorAt(i, col.setHex(it.color));
+        // a parked car Lou can steal: its instance goes when the full car takes its place
+        const far = makeFarCar(farKind(k, it.color), it.color, farSrc, true);
+        far.x = it.x;
+        far.y = it.y;
+        far.z = it.z;
+        far.yaw = it.rotY;
+        far.hide = () => {
+          pm.setMatrixAt(i, zero);
+          tm.setMatrixAt(i, zero);
+          pm.instanceMatrix.needsUpdate = true;
+          tm.instanceMatrix.needsUpdate = true;
+        };
+        farList.push(far);
       });
       pm.instanceMatrix.needsUpdate = true;
       tm.instanceMatrix.needsUpdate = true;
@@ -450,11 +466,13 @@ export class ParkedLotBuilder {
       grp.add(pm, tm);
     }
     b.scene.add(grp);
+    registerFarCars(b, farList);
     const cull2 = cullDist * cullDist;
     b.every(() => {
       const dx = viewer.cam.x - cx;
       const dz = viewer.cam.z - cz;
       grp.visible = dx * dx + dz * dz < cull2;
+      farSrc.live = grp.visible;
     });
   }
 }

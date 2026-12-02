@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
-import type { WorldBuilder } from './builder';
+import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
 import type { TrafficCar } from './strip';
 
@@ -36,6 +36,8 @@ export interface FarCar {
   freed: boolean;
   /** Not driving (a lot): never matters to the lane logic, but the car stays where it stood when freed. */
   parked: boolean;
+  /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
+  hide?: () => void;
 }
 
 /** A full car's length (props.car) by kind; the far models are close enough that reach and the prompt use these. */
@@ -71,6 +73,93 @@ export function stealReach(halfLen: number): number {
   return 5.4 + halfLen * 0.4;
 }
 
+const STATIC_SRC: FarSource = { live: true };
+
+/**
+ * A parked car that is part of the baked street (a lot, a drive-thru, a taxi line, a garage deck): note where it
+ * stands (call after it is placed). When Lou steals it the car's triangles are cut out of the baked meshes
+ * and its collider moves out of the way, so the full car that takes its place is the only one left.
+ */
+export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind, color: number, length: number, collider?: PlatformBox): void {
+  g.updateWorldMatrix(true, false);
+  const pos = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);
+  const yaw = new THREE.Euler().setFromRotationMatrix(g.matrixWorld, 'YXZ').y;
+  const far = makeFarCar(kind, color, STATIC_SRC, true);
+  far.x = pos.x;
+  far.y = pos.y;
+  far.z = pos.z;
+  far.yaw = yaw;
+  far.hide = () => {
+    g.visible = false;
+    carve(b.scene, far, length / 2 + 0.1);
+    if (collider) {
+      collider.minX = collider.maxX = collider.minZ = collider.maxZ = 1e6;
+      collider.minY = -2000;
+      collider.topY = -1000;
+    }
+  };
+  registerFarCars(b, [far]);
+}
+
+/** A parked car built by backOfHouse.parkedCar, which says what it is in `userData.park`. */
+export function noteParkedGroup(b: WorldBuilder, g: THREE.Object3D, collider?: PlatformBox): void {
+  const p = g.userData.park as { kind: CarKind; color: number; length: number } | undefined;
+  if (p) noteParkedCar(b, g, p.kind, p.color, p.length, collider);
+}
+
+const tri = new THREE.Vector3();
+
+/** Cut a car's box out of every baked static mesh by collapsing the triangles whose centre is inside it. */
+function carve(root: THREE.Object3D, far: FarCar, halfL: number, halfW = 1.08): void {
+  const sy = Math.sin(far.yaw);
+  const cy = Math.cos(far.yaw);
+  const reach = Math.hypot(halfL, halfW) + 0.2;
+  const y0 = far.y + 0.04;
+  const y1 = far.y + 2.3;
+  root.updateWorldMatrix(false, true);
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.geometry) return;
+    const geo = m.geometry;
+    const pos = geo.attributes.position;
+    if (!pos) return;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    const bb = geo.boundingBox!;
+    const e = m.matrixWorld.elements;
+    const identity = e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0;
+    if (identity) {
+      if (far.x + reach < bb.min.x || far.x - reach > bb.max.x || far.z + reach < bb.min.z || far.z - reach > bb.max.z || y1 < bb.min.y || y0 > bb.max.y) return;
+    }
+    const index = geo.index;
+    const n = index ? index.count : pos.count;
+    let cut = 0;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const a = index ? index.getX(t) : t;
+      const b = index ? index.getX(t + 1) : t + 1;
+      const c = index ? index.getX(t + 2) : t + 2;
+      tri.set((pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3);
+      if (!identity) tri.applyMatrix4(m.matrixWorld);
+      if (tri.y < y0 || tri.y > y1) continue;
+      const dx = tri.x - far.x;
+      const dz = tri.z - far.z;
+      const along = dx * sy + dz * cy;
+      const across = dx * cy - dz * sy;
+      if (Math.abs(along) > halfL || Math.abs(across) > halfW) continue;
+      if (index) {
+        index.setX(t + 1, a);
+        index.setX(t + 2, a);
+      } else {
+        for (const v of [b, c]) pos.setXYZ(v, pos.getX(a), pos.getY(a), pos.getZ(a));
+      }
+      cut++;
+    }
+    if (cut) {
+      if (index) index.needsUpdate = true;
+      else pos.needsUpdate = true;
+    }
+  });
+}
+
 /** The nearest far car in reach of `pos` (null when none), skipping any closer than `bestD` already. */
 export function nearestFarCar(pos: THREE.Vector3, bestD = Infinity): FarCar | null {
   let best: FarCar | null = null;
@@ -90,6 +179,7 @@ export function nearestFarCar(pos: THREE.Vector3, bestD = Infinity): FarCar | nu
 
 /** Build the full car for a far car, standing exactly where the instance was, and add it to the traffic. */
 export function promoteFarCar(far: FarCar): TrafficCar {
+  far.hide?.();
   const built = buildCar(far.kind, far.color);
   bakeGroup(built.group);
   built.group.position.set(far.x, far.y, far.z);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import { viewer, type WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { facadeMaterial, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { LedBoard } from './textures';
@@ -2307,7 +2308,7 @@ function buildEastLots(b: WorldBuilder): void {
     const cc = car(k, c);
     bakeGroup(cc.group);
     b.add(cc.group, 28, 0, z, Math.PI / 2);
-    b.collider(25.5, 30.5, z - 1.1, z + 1.1, 0, 1.6);
+    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(25.5, 30.5, z - 1.1, z + 1.1, 0, 1.6));
   }
   b.zone('Diamond Lot (vacant)', 19, xE, d0, d1);
 
@@ -2345,7 +2346,7 @@ function buildPinballAndDream(b: WorldBuilder): void {
     const cc = car(k, c);
     bakeGroup(cc.group);
     b.add(cc.group, 31, 0, z, Math.PI / 2);
-    b.collider(28.4, 33.6, z - 1.1, z + 1.1, 0, 1.6);
+    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(28.4, 33.6, z - 1.1, z + 1.1, 0, 1.6));
   }
   b.pickup(39.2, 0.45, pz + 3, 2, 'Pinball Wizard Pack', false);
   b.building(52, pz, 24, 17, '#f1efe8', 'Pinball HoF');

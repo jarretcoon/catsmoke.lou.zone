@@ -480,6 +480,9 @@ class CarLot {
     }
     let radius = 0;
     for (const c of this.cars) radius = Math.max(radius, Math.hypot(c.x - cx, c.z - cz));
+    const farSrc: FarSource = { live: false };
+    const farList: FarCar[] = [];
+    const zero = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
     for (let k = 0; k < 3; k++) {
       const list = this.cars.filter((c) => [0, 0, 0, 1, 2][Math.abs(c.seed) % 5] === k);
       if (!list.length) continue;
@@ -491,7 +494,20 @@ class CarLot {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         const n = Math.abs(c.seed);
-        pm.setColorAt(i, col.setHex(CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length]));
+        const color = CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
+        pm.setColorAt(i, col.setHex(color));
+        const far = makeFarCar(farKind(k, color), color, farSrc, true);
+        far.x = c.x;
+        far.y = c.y;
+        far.z = c.z;
+        far.yaw = c.r;
+        far.hide = () => {
+          pm.setMatrixAt(i, zero);
+          tm.setMatrixAt(i, zero);
+          pm.instanceMatrix.needsUpdate = true;
+          tm.instanceMatrix.needsUpdate = true;
+        };
+        farList.push(far);
       });
       for (const im of [pm, tm]) {
         im.castShadow = false;
@@ -502,10 +518,12 @@ class CarLot {
         meshes.push(im);
       }
     }
+    registerFarCars(b, farList);
     b.every(() => {
       const d = Math.hypot(viewer.cam.x - cx, viewer.cam.z - cz) - radius;
       const v = d < cull && !camInSphere();
       for (const im of meshes) im.visible = v;
+      farSrc.live = v;
     });
   }
 }

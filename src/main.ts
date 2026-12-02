@@ -1223,13 +1223,16 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   crime(1.6);
   emit('car-stolen', {});
   degen.add(150, 'Grand Theft Auto-Cat');
-  const side = new THREE.Vector3(Math.cos(car.mesh.rotation.y), 0, -Math.sin(car.mesh.rotation.y));
-  const out = car.mesh.position.clone().addScaledVector(side, 2.2);
-  crowd.spawnBystander(out.x, out.z, out.x + side.x * 8, out.z + side.z * 8, DRIVER_LINES[Math.floor(Math.random() * DRIVER_LINES.length)], [side.x, side.z]);
+  const parked = !!car.far?.parked; // nobody in it
+  if (!parked) {
+    const side = new THREE.Vector3(Math.cos(car.mesh.rotation.y), 0, -Math.sin(car.mesh.rotation.y));
+    const out = car.mesh.position.clone().addScaledVector(side, 2.2);
+    crowd.spawnBystander(out.x, out.z, out.x + side.x * 8, out.z + side.z * 8, DRIVER_LINES[Math.floor(Math.random() * DRIVER_LINES.length)], [side.x, side.z]);
+  }
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
   sfx.startEngine();
-  showToast('Lou yanked the driver out. W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.', 4200);
+  showToast(`${parked ? 'Lou popped the lock on a parked car.' : 'Lou yanked the driver out.'} W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.`, 4200);
   goals.check(S);
 }
 

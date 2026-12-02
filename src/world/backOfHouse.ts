@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
+import { noteParkedGroup } from './carPool';
 import { stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
@@ -196,7 +197,8 @@ export function parkedCar(seed: number): THREE.Group {
   const n = Math.abs(Math.floor(seed));
   const kind = n % 5; // 0-2 sedan, 3 suv, 4 pickup
   // Satin clearcoat, not chrome: a glossy metal box mirrors the whole bright desert sky and reads as white.
-  const col = mat(CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length], 0.42, 0.3);
+  const paint = CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
+  const col = mat(paint, 0.42, 0.3);
   const s = carShape(kind);
   part(g, s.body, col, 0, 0, 0);
   part(g, s.cabin, K.glass, 0, 0, 0);
@@ -212,6 +214,7 @@ export function parkedCar(seed: number): THREE.Group {
     part(g, BX(0.36, 0.13, 0.05), K.red, sx, kind < 3 ? 0.62 : 0.9, -L / 2 - 0.01);
   }
   part(g, BX(1.1, 0.16, 0.04), K.darkSteel, 0, 0.5, L / 2 + 0.01); // grille
+  g.userData.park = { kind: kind < 3 ? 'sedan' : 'suv', color: paint, length: L }; // what noteParkedGroup registers it as
   return clutter(g);
 }
 
@@ -696,6 +699,7 @@ function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: number, z1: 
     c.position.set(x, y, z);
     c.rotation.y = r + (R() - 0.5) * 0.06;
     b.add(c);
+    noteParkedGroup(b, c);
   }
   // roof: lot lights
   const top = levels * H;
@@ -823,6 +827,7 @@ function surfaceLot(b: WorldBuilder, x0: number, x1: number, z0: number, z1: num
         c.position.set(x, 0, z + dz);
         c.rotation.y = r + (R() - 0.5) * 0.08;
         b.add(c);
+        noteParkedGroup(b, c);
       }
     }
   }
