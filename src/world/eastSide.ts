@@ -588,7 +588,7 @@ function buildLinq(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'slapper', x: 16, z: -112, facing: -Math.PI / 2 });
 
   const linqSkin = { wall: '#e8ebef', mullion: '#ffffff', glass: '#4a6a8a', lit: '#e8f4ff', cols: 10, rows: 20, style: 1 as const, seed: 111 };
-  tower(b, { x: 39, z: -128, w: 34, d: 20, h: 28, facade: linqSkin, crownGlow: 0.5, washStrength: 0.3, washZone: 5 }); // soft crown so the LINQ letters read
+  tower(b, { x: 39, z: -128, w: 34, d: 20, h: 19, y: 9, facade: { ...linqSkin, rows: 14 }, crownGlow: 0.5, washStrength: 0.3, washZone: 5 }); // lifted onto the walk-in casino (linqInterior.ts); soft crown so the LINQ letters read
   linqSigns(b); // LINQ crown letters + the promenade gateway sign (stripSigns.ts)
   // the hexagon-tiled corner box at the north end, THE LINQ in thin white letters, purple fins (eastExtras.ts)
   linqHexBox(b, 20.4, 27.4, -141.4, -132.4, 10);

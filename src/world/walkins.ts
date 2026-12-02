@@ -3,6 +3,7 @@ import { buildAriaWalkIn } from './ariaInterior';
 import { buildEncoreWalkIn } from './encoreInterior';
 import { buildFontainebleauWalkIn } from './fontainebleauInterior';
 import { buildHarrahsWalkIn } from './harrahsInterior';
+import { buildLinqWalkIn } from './linqInterior';
 import { buildMandalayWalkIn } from './mandalayInterior';
 import { buildPalazzoWalkIn } from './palazzoInterior';
 import { buildParkMgmWalkIn } from './parkMgmInterior';
@@ -24,4 +25,5 @@ export function buildWalkIns(b: WorldBuilder): void {
   buildPlanetHollywoodWalkIn(b);
   buildAriaWalkIn(b);
   buildParkMgmWalkIn(b);
+  buildLinqWalkIn(b);
 }
