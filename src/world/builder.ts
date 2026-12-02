@@ -85,6 +85,8 @@ export const viewer = {
   catVel: new THREE.Vector3(),
   /** Lou is bowling things over this frame (a pounce, or a ragdoll at speed): the street crowd can be knocked down. */
   pounce: false,
+  /** How full the street crowd is kept, 0-1 (the graphics level sets it: Low and Medium field fewer people, graphicsTiers.ts). */
+  crowdScale: 1,
   /** The car the player is driving (`on` false on foot), for the street crowd to dodge, flinch from and be hit by. */
   car: { on: false, x: 0, y: 0, z: 0, yaw: 0, speed: 0, hl: 2.4, hw: 1.0 },
   /** Loud things main queues for the street crowd to flinch from and look at (it empties the queue each frame). */
