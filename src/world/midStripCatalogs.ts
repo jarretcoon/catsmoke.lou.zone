@@ -259,3 +259,43 @@ Object.assign(CATALOGS, {
     ],
   },
 });
+
+// ================================================================ the Cosmopolitan's Strip face
+Object.assign(CATALOGS, {
+  'eggslut': {
+    title: 'Eggslut',
+    sub: 'The Cosmopolitan • Strip level • the egg sandwich, since Grand Central Market',
+    greeting: 'Welcome to Eggslut. Yes, that is the name. The Slut is an egg in a jar on potato purée. Lou says the egg is the star.',
+    bye: 'Egg on, friend',
+    items: [
+      food('eg-slut', 'The Slut', 'A coddled egg on potato purée with a baguette. Lou licks the jar. Tips ×1.4 for 3 min.', 13, 1.4, 1, 180, '🥚', 'SIGNATURE'),
+      food('eg-fairfax', 'Fairfax Sandwich', 'Soft scrambled eggs, cheddar, caramelised onion, sriracha mayo on a brioche bun. Sprint +10% for 2 min.', 11, 1.2, 1.1, 120, '🍳'),
+      food('eg-bacon', 'Bacon, Egg & Cheese', 'The one with the line out the door. Tips ×1.3 for 2 min.', 12, 1.3, 1, 120, '🥓'),
+      drink('eg-oj', 'Fresh Orange Juice', 'No buzz, big vitamins. Sprint +15% for 60 s.', 6, 0, { speed: 1.15, secs: 60 }),
+    ],
+  },
+  'milk-bar': {
+    title: 'Milk Bar',
+    sub: 'The Cosmopolitan • Christina Tosi’s cereal milk, cookies and birthday cake',
+    greeting: 'Welcome to Milk Bar! The cereal milk soft serve is the one. Lou has asked for a dish of it. Lou has asked twice.',
+    bye: 'Stay sweet',
+    items: [
+      food('mb-cerealmilk', 'Cereal Milk Soft Serve', 'Tastes like the milk at the bottom of the bowl. Sprint +20% for 90 s.', 7, 1, 1.2, 90, '🍦', 'SIGNATURE'),
+      food('mb-cookie', 'Compost Cookie', 'Pretzels, potato chips, coffee, chocolate chips: everything in the cookie. Tips ×1.2 for 2 min.', 5, 1.2, 1.05, 120, '🍪'),
+      food('mb-cake', 'Birthday Cake Slice', 'A slice of the cake with the funfetti and the crumbs. Tips ×1.3 for 3 min.', 9, 1.3, 1, 180, '🎂'),
+      gear('mb-tote', 'Merch', 'Milk Bar Tote', 'Pink, canvas, smells faintly of cookies. Collectible.', 22, true),
+    ],
+  },
+  'momofuku': {
+    title: 'Momofuku',
+    sub: 'The Cosmopolitan • David Chang’s noodle bar, pork buns, fried chicken',
+    greeting: 'Welcome to Momofuku. Pork buns first, noodles after. Lou has opinions about the fried chicken.',
+    bye: 'Thank you, chef',
+    items: [
+      food('mf-bun', 'Pork Belly Bun', 'Steamed bun, hoisin, cucumber, scallion. Tips ×1.3 for 3 min.', 10, 1.3, 1, 180, '🥟', 'SIGNATURE'),
+      food('mf-ramen', 'Momofuku Ramen', 'Pork, egg, noodles, a lot of broth. Sprint −5% for 2 min (heavy), tips ×1.4.', 19, 1.4, 0.95, 120, '🍜'),
+      food('mf-chicken', 'Fried Chicken Plate', 'Crisp skin, ssam sauce. Tips ×1.3 for 2 min.', 18, 1.3, 1, 120, '🍗'),
+      drink('mf-highball', 'Lychee Highball', 'Sweet and a little dangerous. 🍹 for 90 s.', 14, 90),
+    ],
+  },
+});
