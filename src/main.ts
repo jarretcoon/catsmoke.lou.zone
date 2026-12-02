@@ -21,7 +21,7 @@ import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, promoteFarCar, refreshBlockers } from './world/carPool';
+import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -1220,6 +1220,7 @@ function exitRide(msg?: string): void {
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   driving.enter(car);
+  openUpCar(car);
   S.stats.carsStolen += 1;
   crime(1.6);
   emit('car-stolen', {});
