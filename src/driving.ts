@@ -24,7 +24,8 @@ export class PlayerDriving {
   car: TrafficCar | null = null;
   speed = 0;
   heading = 0;
-  private readonly abandoned: Array<{ car: TrafficCar; t: number }> = [];
+  /** Ditched cars: how long ago, and the speed they are still rolling at (they brake to a stop where they are). */
+  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number }> = [];
   private readonly fwd = new THREE.Vector3();
   private readonly hit: Hit = { nx: 0, nz: 0, depth: 0 };
   private readonly boxA: Obb = { x: 0, z: 0, yaw: 0, hl: 2, hw: CAR_HALF_WIDTH };
@@ -86,7 +87,7 @@ export class PlayerDriving {
     car.hijacked = false;
     car.parked = true;
     car.speed = 0;
-    this.abandoned.push({ car, t: 0 });
+    this.abandoned.push({ car, t: 0, roll: THREE.MathUtils.clamp(this.speed, 0, 16) });
     const side = new THREE.Vector3(Math.cos(this.heading), 0, -Math.sin(this.heading));
     out.copy(car.mesh.position).addScaledVector(side, 1.8);
     out.y = car.mesh.position.y + 0.3;
@@ -271,31 +272,78 @@ export class PlayerDriving {
     return j;
   }
 
-  /** Abandoned cars quietly go back into traffic once the cat is far away. */
-  tickAbandoned(dt: number, catPos: THREE.Vector3): void {
+  /**
+   * Ditched cars: they roll to a stop where Lou left them (stopping short of a wall or a car), stand in their lane
+   * as an obstacle the traffic queues behind and swerves round, and after a while, once Lou is far away, go back
+   * into traffic: a far-born car to its own district, a Strip car to the end of its lane, which is out of sight,
+   * so nothing pops up in view.
+   */
+  tickAbandoned(dt: number, catPos: THREE.Vector3, colliders: PlatformBox[] = [], others: TrafficCar[] = []): void {
     for (let i = this.abandoned.length - 1; i >= 0; i--) {
       const a = this.abandoned[i];
-      a.t += dt;
-      if (a.t < 40 || a.car.mesh.position.distanceTo(catPos) < (a.car.far ? 130 : 80)) continue;
       const c = a.car;
+      a.t += dt;
+      if (a.roll > 0.1) this.rollAbandoned(a, dt, colliders, others);
+      if (a.t < 40 || c.mesh.position.distanceTo(catPos) < (c.far ? 130 : 80)) continue;
       if (c.far) {
         // a car that came out of a far road or lot: it goes back to its district instead of popping up in traffic
         releaseFarCar(c);
         this.abandoned.splice(i, 1);
         continue;
       }
+      const lane = c.homeLane ?? c.laneX;
+      if (!Number.isFinite(lane)) continue;
+      // back at the start of its lane, which has to be beyond the draw distance
+      const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
+      const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;
+      if ((sx - catPos.x) ** 2 + (sz - catPos.z) ** 2 < 340 * 340) continue;
       c.parked = false;
-      c.laneX = c.homeLane ?? c.laneX;
-      if (c.axis === 'z') {
-        const z = THREE.MathUtils.clamp(catPos.z - c.dir * 160, STRIP.north + 10, STRIP.south - 10);
-        c.mesh.position.set(c.laneX, 0, z);
-        c.mesh.rotation.set(0, c.dir === 1 ? 0 : Math.PI, 0);
-      } else {
-        c.mesh.position.set(c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6, 0, c.laneX);
-        c.mesh.rotation.set(0, c.dir === 1 ? Math.PI / 2 : -Math.PI / 2, 0);
-      }
+      c.laneX = lane;
+      c.bumped = false;
+      c.latV = 0;
+      c.shoveT = 0;
+      c.blockedT = 0;
+      c.mesh.position.set(sx, 0, sz);
+      c.mesh.rotation.set(0, c.axis === 'z' ? (c.dir === 1 ? 0 : Math.PI) : c.dir === 1 ? Math.PI / 2 : -Math.PI / 2, 0);
       c.speed = c.cruise;
       this.abandoned.splice(i, 1);
     }
+  }
+
+  /** A car Lou bailed out of at speed keeps going straight, braking, until it stops or something is in the way. */
+  private rollAbandoned(a: { car: TrafficCar; roll: number }, dt: number, colliders: PlatformBox[], others: TrafficCar[]): void {
+    const c = a.car;
+    const p = c.mesh.position;
+    const sn = Math.sin(c.mesh.rotation.y);
+    const cs = Math.cos(c.mesh.rotation.y);
+    const nx = p.x + sn * a.roll * dt;
+    const nz = p.z + cs * a.roll * dt;
+    a.roll = Math.max(0, a.roll - 12 * dt);
+    for (const off of [c.halfLen * 0.55, -c.halfLen * 0.55]) {
+      const cx = nx + sn * off;
+      const cz = nz + cs * off;
+      for (const b of colliders) {
+        if (b.minY > p.y + 1.4) continue;
+        if (b.isWall ? b.topY < p.y + 0.6 : b.topY <= p.y + (b.ramp ? RAMP_UP : STEP_UP)) continue;
+        const dx = cx - THREE.MathUtils.clamp(cx, b.minX, b.maxX);
+        const dz = cz - THREE.MathUtils.clamp(cz, b.minZ, b.maxZ);
+        if (dx * dx + dz * dz < 1.15 * 1.15) {
+          a.roll = 0;
+          return;
+        }
+      }
+    }
+    for (const o of others) {
+      if (o === c || Math.abs(o.mesh.position.y - p.y) > 2) continue;
+      const ox = o.mesh.position.x - nx;
+      const oz = o.mesh.position.z - nz;
+      const lim = c.halfLen + o.halfLen - 0.4;
+      if (ox * ox + oz * oz < lim * lim && ox * sn + oz * cs > 0) {
+        a.roll = 0;
+        return;
+      }
+    }
+    p.x = nx;
+    p.z = nz;
   }
 }

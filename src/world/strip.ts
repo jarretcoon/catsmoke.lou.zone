@@ -165,6 +165,8 @@ export interface TrafficCar {
   latV?: number;
   /** Knocked off its lane by a crash and drifting back (set by the hit, cleared once it is home). */
   bumped?: boolean;
+  /** Seconds it has been stuck behind a stopped car (it changes lane after a moment). */
+  blockedT?: number;
   /** Seconds left that it coasts (no braking or cruising) after being shoved. */
   shoveT?: number;
   /** What it is, for the steal prompt ("steal this taxi"). */
@@ -669,6 +671,39 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     return best;
   };
 
+  /** A car stuck behind a stopped one pulls into the nearest free lane of its own direction (never into a lane with a car or a bus alongside). */
+  const changeLane = (c: TrafficCar, pos: number): void => {
+    const sign = c.dir === 1 ? -1 : 1;
+    const lanes = STRIP.laneCenters
+      .map((l) => sign * l)
+      .filter((x) => Math.abs(x - c.laneX) > 0.5)
+      .sort((p, q) => Math.abs(p - c.laneX) - Math.abs(q - c.laneX));
+    for (const x of lanes) {
+      let clear = true;
+      for (const o of cars) {
+        if (o === c || o.axis !== 'z') continue;
+        const stopped = o.hijacked || o.parked;
+        if (Math.abs((stopped ? o.mesh.position.x : o.laneX) - x) > 1.9) continue;
+        const along = (o.mesh.position.z - pos) * c.dir;
+        if (along > -(c.halfLen + o.halfLen + 2) && along < c.halfLen + o.halfLen + (stopped ? 26 : 9)) {
+          clear = false;
+          break;
+        }
+      }
+      for (const bus of clear ? buses : []) {
+        if (Math.abs(bus.mesh.position.x - x) > 2.4) continue;
+        const along = (bus.mesh.position.z - pos) * c.dir;
+        if (along > -(c.halfLen + bus.halfLen + 2) && along < c.halfLen + bus.halfLen + 12) clear = false;
+      }
+      if (clear) {
+        c.laneX = x;
+        c.bumped = true;
+        c.latV = 0;
+        return;
+      }
+    }
+  };
+
   b.every((dt) => {
     const t = clock();
     for (const c of cars) {
@@ -707,6 +742,13 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           if (gap > -bus.halfLen && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
         }
       }
+      // stuck behind a stopped car (an abandoned one, or the one the cat is sitting in): wait a moment, then go round it
+      if (c.axis === 'z' && lead && (lead.parked || lead.hijacked) && leadGap < 9 && c.speed < 2.5) c.blockedT = (c.blockedT ?? 0) + dt;
+      else c.blockedT = 0;
+      if (c.blockedT! > 2.5) {
+        c.blockedT = 1.5; // look again in a second if no lane was free
+        changeLane(c, pos);
+      }
       if (c.shoveT) {
         c.shoveT = Math.max(0, c.shoveT - dt);
         c.speed *= Math.max(0, 1 - dt * 0.6);
@@ -734,11 +776,19 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       if (c.bumped) {
         const lv = c.latV ?? 0;
         const back = lat + lv * dt + (c.laneX - lat) * Math.min(1, dt * 1.3);
-        const clamped = THREE.MathUtils.clamp(back, c.laneX - 2.6, c.laneX + 2.6);
+        const clamped = THREE.MathUtils.clamp(back, c.laneX - 3.8, c.laneX + 3.8);
         if (c.axis === 'z') c.mesh.position.x = clamped;
         else c.mesh.position.z = clamped;
         c.latV = Math.abs(lv) < 0.05 ? 0 : lv * Math.max(0, 1 - dt * 3);
-        if (!c.latV && Math.abs(clamped - c.laneX) < 0.04) c.bumped = false;
+        // it turns the way it slides, and squares up again once it is home
+        const home = c.axis === 'z' ? (c.dir === 1 ? 0 : Math.PI) : c.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+        if (!c.latV && Math.abs(clamped - c.laneX) < 0.04) {
+          c.bumped = false;
+          c.mesh.rotation.y = home;
+        } else {
+          const dev = THREE.MathUtils.clamp(Math.atan2((clamped - lat) / dt, Math.max(c.speed, 3)), -0.55, 0.55);
+          c.mesh.rotation.y = home + (c.axis === 'z' ? c.dir : -c.dir) * dev;
+        }
       }
       if (c.axis === 'z') {
         c.mesh.position.z = next;
