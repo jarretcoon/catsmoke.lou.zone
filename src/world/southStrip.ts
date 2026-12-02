@@ -1554,19 +1554,17 @@ function buildMandalay(b: WorldBuilder): void {
   b.crowd.tourists.push({ pts: [[-38, 652], [-38, 666], [-26, 666], [-26, 652]], prop: 'yard-drink' });
 }
 
-/** West side between Four Seasons Dr and Russell Rd: desert-landscaped berm + billboard. */
+/** West side between Four Seasons Dr and Russell Rd: the sand base under the plaza, palms on the Strip edge, one billboard. Shark Reef, the arena and the convention centre: mandalayConvention.ts. */
 function buildWestSouth(b: WorldBuilder): void {
   const z0 = zFromS(-2775) + 0.4;
   const z1 = RUSSELL_N - 0.2;
   ground(b, -19, -118, z0, z1, 0xb8a27e, L0, 0.98);
+  ground(b, -118, -150, 724.4, z1, 0xb8a27e, L0, 0.98);
   const mg = new Merger();
   let seed = 120;
   for (let z = z0 + 6; z < z1 - 3; z += 10) palmInto(mg, -23.3, z, 7.4, seed++);
-  for (let i = 0; i < 6; i++) agaveBed(mg, -32 - (i % 2) * 14, z0 + 8 + i * 12, 4, 3, i);
-  for (let i = 0; i < 8; i++) mg.add(new THREE.DodecahedronGeometry(0.6 + (i % 3) * 0.4, 0).translate(-45 - (i * 7) % 40, 0.3, z0 + 5 + i * 9), mat(0x8a6a4a, 0.95));
-  billboard(b, mg, -32, 752, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
+  billboard(b, mg, -33, 744, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
   mg.flush(b);
-  b.zone('Mandalay Bay South Lawn', -118, -19, z0, z1);
 }
 
 function billboard(b: WorldBuilder, mg: Merger, x: number, z: number, text: string, sub: string, bg: string, fg: string): void {

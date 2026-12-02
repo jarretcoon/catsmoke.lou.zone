@@ -33,6 +33,10 @@
     { "id": "mandalay-beach-night", "label": "Mandalay Bay Beach: lit pools and cabanas (night)", "time": "night", "tp": [-100, 0.3, 708], "cam": [0.9, 0.2, 11], "maxCalls": 660 },
     { "id": "rm-seafood-night", "label": "RM Seafood and Charlie Palmer Steak dining fronts (night)", "time": "night", "tp": [-54, 0.3, 703], "cam": [0, 0.12, 13], "maxCalls": 1740 },
     { "id": "four-seasons-dr-night", "label": "Four Seasons Dr rideshare pickup (night)", "time": "night", "tp": [-30, 0.3, 718.5], "cam": [1.5708, 0.1, 9], "maxCalls": 740 },
+    { "id": "arena-beach-night", "label": "Michelob Ultra Arena and its LED crown over the Mandalay Bay Beach (night)", "time": "night", "tp": [-127, 0.3, 722], "cam": [3.1416, 0.12, 26], "maxCalls": 570 },
+    { "id": "shark-reef-night", "label": "Shark Reef Aquarium: the lit tank at the entrance (night)", "time": "night", "tp": [-64, 0.3, 731], "cam": [3.1416, 0.12, 8], "maxCalls": 640 },
+    { "id": "convention-night", "label": "Mandalay Bay Convention Center entrance (night)", "time": "night", "tp": [-36, 0.3, 776], "cam": [1.5708, 0.1, 10], "maxCalls": 590 },
+    { "id": "convention-plaza-day", "label": "Convention Center plaza and the wayfinding sign, from Russell Rd (day)", "time": "day", "tp": [-36, 0.3, 792], "cam": [0, 0.2, 18], "maxCalls": 1740 },
     { "id": "luxor-night", "label": "Luxor: obelisk, Sphinx and pyramid (night)", "time": "night", "tp": [-8, 0.3, 571], "cam": [1.45, 0.08, 14], "maxCalls": 830 },
     { "id": "south-end-day", "label": "Looking north from Russell Rd (day)", "time": "day", "tp": [3, 0.3, 818], "cam": [0, 0.12, 8], "maxCalls": 1810 },
     { "id": "pinball-church-day", "label": "Pinball Hall of Fame sign + Little Church of the West (day)", "time": "day", "tp": [8, 0.3, 840], "cam": [-0.45, 0.05, 10], "maxCalls": 1670 },
@@ -70,7 +74,7 @@
     { "id": "lou-side-day", "label": "Lou from the side: spotted coat, barred legs, ringed tail (day)", "time": "day", "tp": [1.5, 0.3, 880], "cam": [-1.5708, 0.12, 2.3], "maxCalls": 510 },
     { "id": "lou-night", "label": "Lou under the Welcome sign's flood light (night)", "time": "night", "tp": [1.5, 0.3, 907.8], "cam": [2.6, 0.08, 1.4], "maxCalls": 470 },
     { "id": "lou-trot-day", "label": "Lou trotting past the souvenir row, mid-stride (day)", "time": "day", "tp": [-19.4, 0.3, 762], "cam": [1.5708, 0.06, 2.6], "keys": ["KeyD"], "settle": 1.5, "maxCalls": 680 },
-    { "id": "lou-gallop-night", "label": "Lou sprinting past Mandalay Bay, mid-gallop (night)", "time": "night", "tp": [-22, 0.3, 705], "cam": [1.5708, 0.06, 2.8], "keys": ["KeyD", "ShiftLeft"], "settle": 1.017, "maxCalls": 660 },
+    { "id": "lou-gallop-night", "label": "Lou sprinting past Mandalay Bay, mid-gallop (night)", "time": "night", "tp": [-22, 0.3, 705], "cam": [1.5708, 0.06, 2.8], "keys": ["KeyD", "ShiftLeft"], "settle": 1.017, "maxCalls": 690 },
     { "id": "lou-phone-day", "label": "Lou on his phone, the phone in his paws (day)", "time": "day", "tp": [1.5, 0.3, 880], "face": 3.1416, "cam": [2.55, 0.16, 1.6], "press": ["p"], "maxCalls": 470 },
     { "id": "sphere-plaza-night", "label": "Sphere: the east Plaza Entry, Lot A and the rideshare lot (night)", "time": "night", "tp": [286, 0.3, -222], "cam": [1.2, 0.12, 16], "maxCalls": 1180 },
     { "id": "sands-ave-day", "label": "Sands Ave past the Sphere, the Wynn Golf Club across the street (day)", "time": "day", "tp": [214, 0.3, -268], "cam": [-1.3, 0.1, 12], "maxCalls": 420 },
@@ -141,10 +145,6 @@
     { "id": "south-sinatra-bellagio-night", "label": "Frank Sinatra Dr: the lit Bellagio wayfinding sign behind the hotel (night)", "time": "night", "tp": [-160, 0.3, 40], "cam": [-1.5708, 0.2, 9], "maxCalls": 1520 },
     { "id": "south-sinatra-garage-night", "label": "Frank Sinatra Dr: the Park MGM / New York-New York self-park banner (night)", "time": "night", "tp": [-160, 0.3, 329], "cam": [-1.5708, 0.25, 14], "maxCalls": 1390 },
     { "id": "south-flamingo-lights-night", "label": "Flamingo Rd east of the Strip with its new street lights (night)", "time": "night", "tp": [110, 0.3, -3], "cam": [1.5708, 0.1, 14], "maxCalls": 1290 },
-    { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
-    { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
-    { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
-    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 },
     { "id": "sahara-chickies-day", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (day)", "time": "day", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
     { "id": "sahara-chickies-night", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (night)", "time": "night", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
     { "id": "fashion-row-day", "label": "FASHION SHOW restaurant row on the mall's Strip face: Maggiano's, Capital Grille, Benihana, El Segundo Sol (day)", "time": "day", "tp": [-45, 0.3, -434], "cam": [1.5708, 0.2, 10], "maxCalls": 480 },
@@ -173,6 +173,10 @@
     { "id": "mall-south-day", "label": "Fashion Show mall: south wall tenants (Sephora, Nike, Apple) (day)", "time": "day", "tp": [-76, 0.3, -445], "cam": [3.1416, 0.3, 9], "maxCalls": 1720 },
     { "id": "mall-west-day", "label": "Fashion Show mall: the department store portals on the west wall (day)", "time": "day", "tp": [-70, 0.3, -440], "cam": [1.5708, 0.3, 12], "maxCalls": 420 },
     { "id": "mall-foodcourt-night", "label": "Fashion Show mall: the food court (night)", "time": "night", "tp": [-84, 0.3, -459], "cam": [0, 0.3, 9], "maxCalls": 1100 },
-    { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 450 }
+    { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 450 },
+    { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
+    { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
+    { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
+    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 }
   ]
 }
