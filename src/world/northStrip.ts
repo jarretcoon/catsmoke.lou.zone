@@ -20,6 +20,7 @@ import { buildFashionShowFront } from './fashionShowFront';
 import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
 import { buildConvFront } from './convFront';
+import { buildFashionMall } from './fashionShowMall';
 import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
@@ -35,6 +36,7 @@ import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 export function buildNorthStrip(b: WorldBuilder): void {
   buildFashionShow(b);
   buildFashionShowFront(b); // the Strip-level restaurant row on the mall's front (fashionShowFront.ts)
+  buildFashionMall(b); // the one-level mall inside: concourse, tenants, food court (fashionShowMall.ts)
   buildFashionAnchors(b); // the anchor stores' faces, parapets, rooftop plant and the Nordstrom deck (fashionShowAnchors.ts)
   squashZ(b, -476.5, -575.6, -492.6, () => buildFrontierLot(b)); // Fashion Show Dr runs along its south fence (northCrossRoads.ts)
   buildResortsWorld(b);
@@ -328,9 +330,11 @@ function buildFashionShow(b: WorldBuilder): void {
 
   // Long low mall: three levels of white panels, glass storefront band, fins
   const shell = mat(0xe8e5df, 0.55, 0.1);
-  b.box(-77, 0, zMid, 54, 13, zS - zN, shell, true);
+  // (the walls, roof and floor are hallShell in fashionShowMall.ts: the mall has an inside now)
+  void shell;
   const glass = glassGlow(b);
-  b.add(part(new THREE.PlaneGeometry(zS - zN - 1, 4.2), glass, front + 0.04, 2.3, zMid, HALF_PI));
+  // the glass band runs the length of the mall, broken by the atrium doorway (z -459…-451)
+  for (const [za, zb] of [[zS - 0.5, -451], [-459, zN + 0.5]] as const) b.add(part(new THREE.PlaneGeometry(zb - za > 0 ? zb - za : za - zb, 4.2), glass, front + 0.04, 2.3, (za + zb) / 2, HALF_PI));
   const fin = mat(0xc8ccd2, 0.3, 0.7);
   const fins: THREE.Object3D[] = [];
   for (const y of [7.0, 9.4, 11.8]) fins.push(mesh(new THREE.BoxGeometry(0.7, 0.35, zS - zN), fin, front + 0.35, y, zMid));
@@ -339,9 +343,12 @@ function buildFashionShow(b: WorldBuilder): void {
   for (let i = 0; i < 6; i++) fins.push(mesh(new THREE.BoxGeometry(4, 1.8, 3), mat(0x9a9ea6, 0.6, 0.3), -64 - (i % 3) * 12, 13.9, zMid - 14 + Math.floor(i / 3) * 26));
   mergeAdd(b, fins, false);
   // Glass atrium entrance under the Cloud
-  b.add(mesh(new THREE.BoxGeometry(2.4, 11, 13), glassGlow(b, 0x1d2a36, 0xffdcaa, 0.5), front + 1.2, 5.5, -455)); // the atrium glows, it doesn't blind
+  const atrium = glassGlow(b, 0x1d2a36, 0xffdcaa, 0.5); // the atrium glows, it doesn't blind
+  for (const zc of [-460.25, -449.75]) b.add(mesh(new THREE.BoxGeometry(2.4, 11, 2.5), atrium, front + 1.2, 5.5, zc)); // two glass wings either side of the doors
+  b.add(mesh(new THREE.BoxGeometry(2.4, 6, 8), atrium, front + 1.2, 8, -455)); // and the header over them (doors are 5 m tall)
   b.add(mesh(new THREE.BoxGeometry(5, 0.4, 15), fin, front + 2.6, 4.6, -455, true));
-  b.collider(front, front + 2.4, -461.5, -448.5, 0, 11, true);
+  b.collider(front, front + 2.4, -461.5, -459, 0, 11, true);
+  b.collider(front, front + 2.4, -451, -448.5, 0, 11, true);
   b.add(neonSign('FASHION SHOW', '#121419', '#ffffff', 22, 2.8, 'LAS VEGAS'), front + 0.3, 14.6, -444, HALF_PI);
 
   // Department stores behind (their names peek over the mall roof)
