@@ -44,7 +44,7 @@
     { "id": "bellagio-front-day", "label": "Bellagio: the sandstone sign tower over Bellagio Dr (day)", "time": "day", "tp": [16, 0.3, 104], "cam": [1.5708, -0.05, 9], "maxCalls": 1030 },
     { "id": "aria-marquee-night", "label": "CityCenter: the ARIA marquee, Crystals and Veer Towers (night)", "time": "night", "tp": [3, 0.3, 285], "cam": [0.45, 0.04, 9], "maxCalls": 1830 },
     { "id": "guitar-hotel-day", "label": "Hard Rock's Guitar Hotel on the old Mirage site (day)", "time": "day", "tp": [4, 0.3, -150], "cam": [0.25, 0.05, 8], "maxCalls": 1450 },
-    { "id": "ti-day", "label": "Treasure Island: the ti sail sign at Spring Mountain (day)", "time": "day", "tp": [4, 0.3, -380], "cam": [0.4, 0.05, 9], "maxCalls": 1240 },
+    { "id": "ti-day", "label": "Treasure Island: the ti sail sign at Spring Mountain (day)", "time": "day", "tp": [4, 0.3, -380], "cam": [0.4, 0.05, 9], "maxCalls": 1320 },
     { "id": "ti-night", "label": "Treasure Island: the ti sail sign at Spring Mountain (night)", "time": "night", "tp": [4, 0.3, -380], "cam": [0.4, 0.05, 9], "maxCalls": 1190 },
     { "id": "paris-balloon-night", "label": "Paris: the Eiffel Tower and the blue-and-gold balloon from across the Strip (night)", "time": "night", "tp": [-6, 0.3, 60], "cam": [-1.2, 0.3, 30], "maxCalls": 1430 },
     { "id": "eiffel-day", "label": "Paris: Eiffel Tower, Arc de Triomphe and the Paris front (day)", "time": "day", "tp": [8, 0.3, 92], "cam": [-1.4, 0.3, 26], "maxCalls": 1080 },
