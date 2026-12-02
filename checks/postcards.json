@@ -148,6 +148,11 @@
     { "id": "conv-gordo-day", "label": "Tacos El Gordo, its counter and the line", "time": "day", "tp": [22.5, 0.3, -578], "cam": [-1.5708, 0.3, 12], "maxCalls": 600 },
     { "id": "conv-gordo-night", "label": "Tacos El Gordo at night", "time": "night", "tp": [22.5, 0.3, -578], "cam": [-1.5708, 0.3, 12], "maxCalls": 580 },
     { "id": "conv-row-day", "label": "The self-park row: Strip Liquor to Siegel Suites", "time": "day", "tp": [22, 0.3, -589], "cam": [-1.2, 0.45, 22], "maxCalls": 640 },
-    { "id": "conv-row-night", "label": "The self-park row at night", "time": "night", "tp": [22, 0.3, -589], "cam": [-1.2, 0.45, 22], "maxCalls": 625 }
+    { "id": "conv-row-night", "label": "The self-park row at night", "time": "night", "tp": [22, 0.3, -589], "cam": [-1.2, 0.45, 22], "maxCalls": 625 },
+    { "id": "ti-cove-day", "label": "Treasure Island: the village front across Sirens' Cove with its roofline signs (day)", "time": "day", "tp": [-21, 0.55, -364], "cam": [1.5708, 0.38, 16], "maxCalls": 570 },
+    { "id": "ti-cove-night", "label": "Treasure Island: the village front across Sirens' Cove (night)", "time": "night", "tp": [-21, 0.55, -364], "cam": [1.5708, 0.38, 16], "maxCalls": 590 },
+    { "id": "ti-village-n-day", "label": "Treasure Island terrace: Mystere box office, Senor Frog's, Gilley's (day)", "time": "day", "tp": [-69.5, 0.3, -380], "cam": [1.5708, 0.3, 11], "maxCalls": 485 },
+    { "id": "ti-village-s-night", "label": "Treasure Island terrace: Jolly Roger and Sirens' Cove Margarita Bars, Starbucks (night)", "time": "night", "tp": [-69.5, 0.3, -352], "cam": [1.5708, 0.3, 11], "maxCalls": 405 },
+    { "id": "ti-kiosk-day", "label": "Treasure Island boardwalk: the Starbucks kiosk and the TI sign (day)", "time": "day", "tp": [-19, 0.3, -385], "cam": [0.4, 0.3, 12], "maxCalls": 1400 }
   ]
 }

@@ -15,6 +15,7 @@ import { buildCaesarsCasinoDressing, buildForumShops, caesarsCasinoRoof } from '
 import { caesarsMarquee, caesarsStatuary, caesarsTempleFront, caesarsTowerCrown, forumEntrance } from './caesarsFront';
 import { uplights } from './stripFronts';
 import { buildTiSign, tiCove, tiShipLights, tiTowerLetters } from './tiFront';
+import { buildTiVillageFront } from './tiVillageFront';
 import { bellagioLakeFront, bellagioLakeVillage, cosmoBeacon, cosmoComets } from './westExtras';
 import { ariaMarquee, crystalsTenants, veerTowers } from './cityCenterFront';
 import { buildGuitarHotel, hardRockBanner } from './guitarHotel';
@@ -851,6 +852,7 @@ function buildTreasureIsland(b: WorldBuilder): void {
   b.box(-80, 0, -354.5, 14, 10, 31, mat(0xb26a4c, 0.8), true);
   // the Caribbean village front behind the ships and the rockwork round the cove (tiFront.ts)
   tiCove(b, -73, -389, -339, 10, { x0: lx0, x1: lx1, zA: lz0, zB: lz1 }, { z0: -376.5, z1: -371.5, h: 4.2 });
+  buildTiVillageFront(b); // Señor Frog's, Mystère box office, Gilley's, two Margarita Bars, Starbucks x2, CVS, ship flags and cannons (tiVillageFront.ts)
   // the 2003 TI sign by the Spring Mountain corner, and the gold letters on the wings (tiFront.ts)
   buildTiSign(b);
   tiTowerLetters(b);
