@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import { viewer, type WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { buildSlots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
@@ -878,7 +879,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     const cc = car(k, c);
     bakeGroup(cc.group);
     b.add(cc.group, x, 0, z, -Math.PI / 2);
-    b.collider(x - cc.length / 2, x + cc.length / 2, z - 1, z + 1, 0, 1.5, true);
+    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(x - cc.length / 2, x + cc.length / 2, z - 1, z + 1, 0, 1.5, true));
   }
   // A white self-driving SUV waiting in rideshare: roof sensor dome and side pods
   mg.beam(mat(0x2a2c30, 0.4, 0.5), v3(80, 1.85, 828), v3(80, 2.25, 828), 0.32, 14, 0.26);

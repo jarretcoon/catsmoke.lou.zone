@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
 
 export type RestaurantKind = 'innout' | 'whataburger';
@@ -513,9 +514,10 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
     laneMesh.rotation.set(-Math.PI / 2, 0, -rotY);
     const colors = [0xffffff, 0x222222, 0xc4161c, 0x2d4f8c, 0x6b6f76, 0xf2f2f0];
     for (let i = 0; i < nCars; i++) {
-      const c = car(i % 3 === 0 ? 'suv' : 'sedan', colors[i % colors.length]);
+      const kind = i % 3 === 0 ? 'suv' : 'sedan';
+      const c = car(kind, colors[i % colors.length]);
       f.add(b, c.group, W / 2 + 3, 0, D / 2 - 1 - i * 5.4, Math.PI);
-      b.collider(...aabb(f.p(W / 2 + 3, D / 2 - 1 - i * 5.4), 1.0, 2.4), 0, 1.6, true);
+      noteParkedCar(b, c.group, kind, colors[i % colors.length], c.length, b.collider(...aabb(f.p(W / 2 + 3, D / 2 - 1 - i * 5.4), 1.0, 2.4), 0, 1.6, true));
     }
     f.add(b, textPlate('DRIVE THRU ➜', 2.4, 0.6, '#d81e2a', '#ffffff', 'bold'), W / 2 + 0.6, 2.2, -D / 2 + 1, Math.PI / 2);
   }
@@ -566,7 +568,7 @@ export function buildWhataburger(b: WorldBuilder, x: number, z: number, rotY: nu
   }
   const lonely = car('sedan', 0x8a7a6a);
   f.add(b, lonely.group, 7, 0, D / 2 + 6, 0.2);
-  b.collider(...aabb(f.p(7, D / 2 + 6), 1.2, 2.5), 0, 1.4, true);
+  noteParkedCar(b, lonely.group, 'sedan', 0x8a7a6a, lonely.length, b.collider(...aabb(f.p(7, D / 2 + 6), 1.2, 2.5), 0, 1.4, true));
 
   // Checker floor (orange/white, scuffed)
   const floorMat = new THREE.MeshStandardMaterial({ map: checkerTexture('#c98a4a', '#d8d2c4', 6), roughness: 0.8 });

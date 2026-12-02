@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { BX, CY, K, part, signs } from './backOfHouse';
 import { car, mat } from './props';
 import { litterGeometry, litterMaterial, mistMaterial, registerStreetTick, signGeometry, wetSheenMaterial } from './streetTextures';
@@ -104,8 +105,8 @@ function carQueue(b: WorldBuilder, x0: number, z0: number, axis: 'x' | 'z', dirS
     b.add(clutterAll(g));
     const p = g.position;
     const hl = c.length / 2;
-    if (axis === 'x') b.collider(p.x - hl, p.x + hl, p.z - 0.95, p.z + 0.95, 0, 1.5);
-    else b.collider(p.x - 0.95, p.x + 0.95, p.z - hl, p.z + hl, 0, 1.5);
+    const col = axis === 'x' ? b.collider(p.x - hl, p.x + hl, p.z - 0.95, p.z + 0.95, 0, 1.5) : b.collider(p.x - 0.95, p.x + 0.95, p.z - hl, p.z + hl, 0, 1.5);
+    noteParkedCar(b, g, kind, color, c.length, col);
   }
 }
 function buildPorteCocheres(b: WorldBuilder): void {
@@ -146,7 +147,7 @@ function buildPorteCocheres(b: WorldBuilder): void {
   taxiSign(-27, 653.4, 0);
   // Four Seasons (canopy x −28…−20, z 702…711)
   stand(-20.6, 701.2, Math.PI / 2);
-  cart(-22.4, 713.4, 0.4);
+  cart(-22.4, 711.2, 0.4);
 }
 
 // ---------------------------------------------------------------- shade structures with misters

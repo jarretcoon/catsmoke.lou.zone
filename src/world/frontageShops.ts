@@ -2,6 +2,7 @@ import type { WorldBuilder } from './builder';
 import { buildFrontageFlamingoSpring } from './frontageFlamingoSpring';
 import { buildFrontageHarmonFlamingo } from './frontageHarmonFlamingo';
 import { buildFrontageTropHarmon } from './frontageTropHarmon';
+import { buildMidStrip } from './midStrip';
 
 /*
  * The real shops and restaurants on the Strip sidewalk (build 5, map-audit section 3), area by area:
@@ -15,4 +16,5 @@ export function buildFrontageShops(b: WorldBuilder): void {
   buildFrontageTropHarmon(b);
   buildFrontageHarmonFlamingo(b);
   buildFrontageFlamingoSpring(b);
+  buildMidStrip(b);
 }

@@ -4,6 +4,7 @@ import { mat, signalLamps, trafficSignal } from './props';
 import { letters, placed } from './signKit';
 import { Merger, canvasTex, palmInto, v3 } from './southKit';
 import { streetBlade } from './stripSigns';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
 
 /**
@@ -682,6 +683,7 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
     kind: number;
     batchIdx: number;
     hidden: boolean;
+    far: FarCar;
   }
   let sd = seed * 7919 + 1;
   const R = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -689,20 +691,23 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
   const all: Car[] = [];
   const kindLists: Car[][] = [[], [], []];
   const colors: number[][] = [[], [], []];
+  const farSrc: FarSource = { live: false };
   for (const path of paths) {
     const fr = frames(path.pts);
     const lane: Lane = { fr, len: fr[fr.length - 1].s, path, cars: [] };
     lanes.push(lane);
     for (let i = 0; i < path.count; i++) {
       const kind = R() < 0.12 ? 2 : R() < 0.45 ? 1 : 0;
-      const c: Car = { lane, s: ((i + 0.3 + R() * 0.4) / path.count) * lane.len, v: path.speed, kind, batchIdx: kindLists[kind].length, hidden: false };
+      const color = R() < 0.14 ? 0xf2c230 : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
+      const c: Car = { lane, s: ((i + 0.3 + R() * 0.4) / path.count) * lane.len, v: path.speed, kind, batchIdx: kindLists[kind].length, hidden: false, far: makeFarCar(farKind(kind, color), color, farSrc) };
       kindLists[kind].push(c);
-      colors[kind].push(R() < 0.14 ? 0xf2c230 : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)]);
+      colors[kind].push(color);
       lane.cars.push(c);
       all.push(c);
     }
   }
   if (!all.length) return;
+  registerFarCars(b, all.map((c) => c.far));
   const geos = getCarGeos();
   const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
@@ -743,6 +748,7 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
     const dz = viewer.cam.z - center[1];
     const vis = dx * dx + dz * dz < r2;
     grp.visible = vis;
+    farSrc.live = vis;
     if (!vis) return;
     const t = performance.now() / 1000;
     const step = Math.min(dt, 0.1);
@@ -751,6 +757,15 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
       const n = lane.cars.length;
       for (let i = n - 1; i >= 0; i--) {
         const c = lane.cars[i];
+        if (c.far.taken) {
+          // stolen: a full car stands in for it; once that is gone this one waits to rejoin at the start of its path
+          if (c.far.freed) {
+            c.hidden = true;
+            c.far.taken = false;
+            c.far.freed = false;
+          }
+          continue;
+        }
         if (c.hidden) {
           // waiting to come back at the start: only when the start is out of the player's way and clear
           const p0 = lane.fr[0];
@@ -775,13 +790,14 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
         // the car ahead (next in s order that isn't hidden)
         for (let j = i + 1; j < n; j++) {
           const o = lane.cars[j];
-          if (o.hidden) continue;
+          if (o.hidden || o.far.taken) continue;
           const gap = o.s - c.s - 5.2;
           target = Math.min(target, Math.max(0, (gap - 2.2) * 1.2));
           break;
         }
         c.v = THREE.MathUtils.lerp(c.v, target, Math.min(1, step * 2.2));
-        c.s += c.v * step;
+        c.s = Math.max(0, c.s + c.v * c.far.slow * step);
+        easeFarCar(c.far, step);
         if (c.s >= lane.len) {
           c.s = lane.len;
           c.hidden = true;
@@ -795,7 +811,8 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
     for (let k = 0; k < 3; k++) {
       const bt = batches[k];
       kindLists[k].forEach((c, i) => {
-        if (c.hidden) {
+        c.far.hidden = c.hidden;
+        if (c.hidden || c.far.taken) {
           m4.compose(pv.set(0, -50, 0), q, zero);
           bt.pm.setMatrixAt(i, m4);
           bt.tm.setMatrixAt(i, m4);
@@ -809,7 +826,16 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
         const p = at(c.lane.fr, c.s);
         const yaw = Math.atan2(p.tx, p.tz);
         q.setFromAxisAngle(UP, yaw);
-        m4.compose(pv.set(p.x, ROAD_Y, p.z), q, one);
+        const f = c.far;
+        f.x = p.x + p.rx * f.lat;
+        f.y = ROAD_Y;
+        f.z = p.z + p.rz * f.lat;
+        f.yaw = yaw;
+        f.speed = c.v * f.slow;
+        f.base = Math.max(1, c.v);
+        f.latAx = p.rx;
+        f.latAz = p.rz;
+        m4.compose(pv.set(f.x, ROAD_Y, f.z), q, one);
         bt.pm.setMatrixAt(i, m4);
         bt.tm.setMatrixAt(i, m4);
         if (lampOn) {

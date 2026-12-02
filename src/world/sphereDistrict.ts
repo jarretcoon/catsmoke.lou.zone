@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPool, loadingDock, lotLight, oleander, parkedCar, boxTruck, part, transformerBox } from './backOfHouse';
 import { viewer, type WorldBuilder } from './builder';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
 import { bench, desertPlantKit, mat, mesh, palmTree, signalLamps, trafficSignal, trashCan } from './props';
@@ -479,6 +480,9 @@ class CarLot {
     }
     let radius = 0;
     for (const c of this.cars) radius = Math.max(radius, Math.hypot(c.x - cx, c.z - cz));
+    const farSrc: FarSource = { live: false };
+    const farList: FarCar[] = [];
+    const zero = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
     for (let k = 0; k < 3; k++) {
       const list = this.cars.filter((c) => [0, 0, 0, 1, 2][Math.abs(c.seed) % 5] === k);
       if (!list.length) continue;
@@ -490,7 +494,20 @@ class CarLot {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         const n = Math.abs(c.seed);
-        pm.setColorAt(i, col.setHex(CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length]));
+        const color = CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
+        pm.setColorAt(i, col.setHex(color));
+        const far = makeFarCar(farKind(k, color), color, farSrc, true);
+        far.x = c.x;
+        far.y = c.y;
+        far.z = c.z;
+        far.yaw = c.r;
+        far.hide = () => {
+          pm.setMatrixAt(i, zero);
+          tm.setMatrixAt(i, zero);
+          pm.instanceMatrix.needsUpdate = true;
+          tm.instanceMatrix.needsUpdate = true;
+        };
+        farList.push(far);
       });
       for (const im of [pm, tm]) {
         im.castShadow = false;
@@ -501,10 +518,12 @@ class CarLot {
         meshes.push(im);
       }
     }
+    registerFarCars(b, farList);
     b.every(() => {
       const d = Math.hypot(viewer.cam.x - cx, viewer.cam.z - cz) - radius;
       const v = d < cull && !camInSphere();
       for (const im of meshes) im.visible = v;
+      farSrc.live = v;
     });
   }
 }
@@ -520,17 +539,21 @@ interface Mover {
   color: number;
   /** stop lines (distance along lane) and the phase that lets the car through */
   stops: Array<{ d: number; go: () => boolean }>;
+  far: FarCar;
 }
 function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n: number; stops: Array<{ d: number; go: () => boolean }> }>): void {
   const kit = getCarKit();
   const R = rng(733);
   const movers: Mover[] = [];
+  const farSrc: FarSource = { live: false };
   for (const l of lanes) {
     for (let i = 0; i < l.n; i++) {
       const kind = R() < 0.55 ? 0 : R() < 0.6 ? 1 : 2;
-      movers.push({ lane: l.line, off: l.off, d: ((i + R() * 0.5) / l.n) * l.line.len, v: 10, cruise: 10 + R() * 4, kind, color: CAR_COLORS[Math.floor(R() * CAR_COLORS.length)], stops: l.stops });
+      const color = CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
+      movers.push({ lane: l.line, off: l.off, d: ((i + R() * 0.5) / l.n) * l.line.len, v: 10, cruise: 10 + R() * 4, kind, color, stops: l.stops, far: makeFarCar(farKind(kind, color), color, farSrc) });
     }
   }
+  registerFarCars(b, movers.map((m) => m.far));
   const meshes: THREE.InstancedMesh[][] = [0, 1, 2].map((k) => {
     const n = Math.max(1, movers.filter((m) => m.kind === k).length);
     const pm = new THREE.InstancedMesh(kit.paint[k], paintMat, n);
@@ -557,13 +580,29 @@ function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n
   b.every((dt) => {
     const far = viewer.cam.distanceTo(centre) > 520 || camInSphere();
     for (const ms of meshes) for (const im of ms) im.visible = !far;
+    farSrc.live = !far;
     if (far) return;
     dt = Math.min(dt, 0.1);
     // advance: keep a gap to the car ahead in the same lane, stop at red lines
     for (const m of movers) {
+      if (m.far.taken) {
+        // stolen: a full car stands in for it; once that is gone it rejoins at the start of its lane, out of sight
+        if (m.far.freed) {
+          const a0 = lineAt(m.lane, 0);
+          const ex = a0.p[0] + a0.n[0] * m.off - viewer.cam.x;
+          const ez = a0.p[1] + a0.n[1] * m.off - viewer.cam.z;
+          if (ex * ex + ez * ez > 120 * 120) {
+            m.d = 0;
+            m.v = m.cruise * 0.8;
+            m.far.taken = false;
+            m.far.freed = false;
+          }
+        }
+        continue;
+      }
       let limit = m.cruise;
       for (const o of movers) {
-        if (o === m || o.lane !== m.lane || o.off !== m.off) continue;
+        if (o === m || o.lane !== m.lane || o.off !== m.off || o.far.taken) continue;
         const gap = o.d - m.d;
         if (gap > 0 && gap < 14) limit = Math.min(limit, Math.max(0, (gap - 7) * 1.2));
       }
@@ -572,18 +611,29 @@ function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n
         if (to > 0 && to < 30 && !s.go()) limit = Math.min(limit, Math.max(0, (to - 2) * 0.8));
       }
       m.v += THREE.MathUtils.clamp(limit - m.v, -9 * dt, 3 * dt);
-      m.d += m.v * dt;
+      m.d = Math.max(0, m.d + m.v * m.far.slow * dt);
+      easeFarCar(m.far, dt);
       if (m.d > m.lane.len) m.d -= m.lane.len;
     }
     const idx = [0, 0, 0];
     for (const m of movers) {
       const a = lineAt(m.lane, m.d);
       // pop in / out at the far ends rather than sliding back along the street
-      const s = m.d < 3 || m.d > m.lane.len - 3 ? 0.0001 : 1;
+      const s = m.far.taken || m.d < 3 || m.d > m.lane.len - 3 ? 0.0001 : 1;
       one.setScalar(s);
       const c = lineAt(m.lane, m.d + 1);
-      pos.set(a.p[0] + a.n[0] * m.off, 0, a.p[1] + a.n[1] * m.off);
+      pos.set(a.p[0] + a.n[0] * (m.off + m.far.lat), 0, a.p[1] + a.n[1] * (m.off + m.far.lat));
       const yaw = Math.atan2(c.p[0] - a.p[0], c.p[1] - a.p[1]);
+      const f = m.far;
+      f.x = pos.x;
+      f.y = 0;
+      f.z = pos.z;
+      f.yaw = yaw;
+      f.speed = m.v * f.slow;
+      f.base = Math.max(1, m.v);
+      f.latAx = a.n[0];
+      f.latAz = a.n[1];
+      f.hidden = s !== 1; // the pop-in/out stretches at the ends of a lane are invisible, so not stealable
       q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
       m4.compose(pos, q, one);
       const i = idx[m.kind]++;

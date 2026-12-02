@@ -3,6 +3,7 @@ import { squashZ } from './harmonAve';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
@@ -15,6 +16,13 @@ import { STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
 import { buildSaharaDistrict } from './saharaDistrict';
+import { buildSaharaFront } from './saharaFront';
+import { buildFashionShowFront } from './fashionShowFront';
+import { buildFashionAnchors } from './fashionShowAnchors';
+import { buildWynnFront } from './wynnFront';
+import { buildConvFront } from './convFront';
+import { buildFashionMall } from './fashionShowMall';
+import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
 /**
@@ -28,6 +36,9 @@ import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
  */
 export function buildNorthStrip(b: WorldBuilder): void {
   buildFashionShow(b);
+  buildFashionShowFront(b); // the Strip-level restaurant row on the mall's front (fashionShowFront.ts)
+  buildFashionMall(b); // the one-level mall inside: concourse, tenants, food court (fashionShowMall.ts)
+  buildFashionAnchors(b); // the anchor stores' faces, parapets, rooftop plant and the Nordstrom deck (fashionShowAnchors.ts)
   squashZ(b, -476.5, -575.6, -492.6, () => buildFrontierLot(b)); // Fashion Show Dr runs along its south fence (northCrossRoads.ts)
   buildResortsWorld(b);
   buildSouthNeighbours(b, -684.2, -697); // Resorts World Ave takes the old lot's strip (northCrossRoads.ts)
@@ -37,6 +48,8 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildAdventuredome(b);
   buildWynn(b);
   buildEncore(b);
+  buildWynnFront(b); // Wynn Plaza's boutique row + the Encore wall's venue entrances (wynnFront.ts)
+  buildConvFront(b); // Tacos El Gordo, Strip Liquor, Tacos El Pastor, Luna Lounge, Siegel / Rita Suites on the self-park wall (convFront.ts)
   buildWynnGolf(b);
   buildPeppermill(b);
   buildDiamondLot(b);
@@ -44,6 +57,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildMonorail(b);
   buildFontainebleau(b);
   buildSaharaDistrict(b); // Sahara Ave, the Sahara, Bonanza, the Festival Grounds and the STRAT (saharaDistrict.ts)
+  buildSaharaFront(b); // the Sahara's restaurant row: Casbar, Chickie's & Pete's, Bazaar Meat, Beers & Bets, 800° (saharaFront.ts)
   addSidewalkCrowds(b);
 }
 
@@ -253,22 +267,25 @@ const PARKED: Array<[CarKind, number]> = [
 ];
 
 /** A parked car with its lamps off (and no draw calls for them). */
-function parkedCar(i: number, x: number, z: number): THREE.Group {
+function parkedCar(b: WorldBuilder, i: number, x: number, z: number): THREE.Group {
   const [kind, color] = PARKED[i % PARKED.length];
-  const g = car(kind, color).group;
+  const built = car(kind, color);
+  const g = built.group;
   for (const ch of [...g.children]) {
     const m = ch as THREE.Mesh;
     if (m.isMesh && (m.material as THREE.Material).type === 'MeshBasicMaterial') g.remove(m);
     else if (m.isMesh) m.userData.clutter = true; // high garage decks: cull with street clutter, not the skyline
   }
-  return place(g, x, 0, z, i % 3 === 0 ? Math.PI : 0);
+  place(g, x, 0, z, i % 3 === 0 ? Math.PI : 0);
+  noteParkedCar(b, g, kind, color, built.length);
+  return g;
 }
 
 function parkCars(b: WorldBuilder, spots: Array<[number, number]>, every: number, seed: number): void {
   const cars: THREE.Object3D[] = [];
   spots.forEach(([x, z], i) => {
     if ((i * 7 + seed) % every !== 0) return;
-    cars.push(parkedCar(i + seed, x, z));
+    cars.push(parkedCar(b, i + seed, x, z));
   });
   mergeAdd(b, cars);
 }
@@ -317,20 +334,25 @@ function buildFashionShow(b: WorldBuilder): void {
 
   // Long low mall: three levels of white panels, glass storefront band, fins
   const shell = mat(0xe8e5df, 0.55, 0.1);
-  b.box(-77, 0, zMid, 54, 13, zS - zN, shell, true);
+  // (the walls, roof and floor are hallShell in fashionShowMall.ts: the mall has an inside now)
+  void shell;
   const glass = glassGlow(b);
-  b.add(part(new THREE.PlaneGeometry(zS - zN - 1, 4.2), glass, front + 0.04, 2.3, zMid, HALF_PI));
+  // the glass band runs the length of the mall, broken by the atrium doorway (z -459…-451)
+  for (const [za, zb] of [[zS - 0.5, -451], [-459, zN + 0.5]] as const) b.add(part(new THREE.PlaneGeometry(zb - za > 0 ? zb - za : za - zb, 4.2), glass, front + 0.04, 2.3, (za + zb) / 2, HALF_PI));
   const fin = mat(0xc8ccd2, 0.3, 0.7);
   const fins: THREE.Object3D[] = [];
-  for (const y of [5.2, 8.4, 11.6]) fins.push(mesh(new THREE.BoxGeometry(0.7, 0.35, zS - zN), fin, front + 0.35, y, zMid));
-  for (let z = zS - 3; z > zN + 2; z -= 6) fins.push(mesh(new THREE.BoxGeometry(0.5, 13, 0.35), fin, front + 0.25, 6.5, z));
+  for (const y of [7.0, 9.4, 11.8]) fins.push(mesh(new THREE.BoxGeometry(0.7, 0.35, zS - zN), fin, front + 0.35, y, zMid));
+  for (let z = zS - 3; z > zN + 2; z -= 6) fins.push(mesh(new THREE.BoxGeometry(0.5, 8.4, 0.35), fin, front + 0.25, 8.8, z)); // above the restaurant row (fashionShowFront.ts)
   // rooftop units
   for (let i = 0; i < 6; i++) fins.push(mesh(new THREE.BoxGeometry(4, 1.8, 3), mat(0x9a9ea6, 0.6, 0.3), -64 - (i % 3) * 12, 13.9, zMid - 14 + Math.floor(i / 3) * 26));
   mergeAdd(b, fins, false);
   // Glass atrium entrance under the Cloud
-  b.add(mesh(new THREE.BoxGeometry(2.4, 11, 13), glass, front + 1.2, 5.5, -455));
+  const atrium = glassGlow(b, 0x1d2a36, 0xffdcaa, 0.5); // the atrium glows, it doesn't blind
+  for (const zc of [-460.25, -449.75]) b.add(mesh(new THREE.BoxGeometry(2.4, 11, 2.5), atrium, front + 1.2, 5.5, zc)); // two glass wings either side of the doors
+  b.add(mesh(new THREE.BoxGeometry(2.4, 6, 8), atrium, front + 1.2, 8, -455)); // and the header over them (doors are 5 m tall)
   b.add(mesh(new THREE.BoxGeometry(5, 0.4, 15), fin, front + 2.6, 4.6, -455, true));
-  b.collider(front, front + 2.4, -461.5, -448.5, 0, 11, true);
+  b.collider(front, front + 2.4, -461.5, -459, 0, 11, true);
+  b.collider(front, front + 2.4, -451, -448.5, 0, 11, true);
   b.add(neonSign('FASHION SHOW', '#121419', '#ffffff', 22, 2.8, 'LAS VEGAS'), front + 0.3, 14.6, -444, HALF_PI);
 
   // Department stores behind (their names peek over the mall roof)
@@ -1333,7 +1355,7 @@ function buildEncore(b: WorldBuilder): void {
   for (let z = zS - 5; z > -546; z -= 9) {
     // the Encore casino (walk-in, encoreInterior.ts) fills the garden from z −500 to −546; keep the trees out front
     if (z < -494 && z > -547) {
-      if (Math.abs(z - -510) > 4 && Math.abs(z - -527) > 7) garden.push(place(roundTree(5.4 + (Math.round(-z) % 3) * 0.5, 0x3a6e34), 24.2, 0, z));
+      if (Math.abs(z - -510) > 4 && Math.abs(z - -527) > 7 && Math.abs(z - -521) > 24) garden.push(place(roundTree(5.4 + (Math.round(-z) % 3) * 0.5, 0x3a6e34), 24.2, 0, z));
       continue;
     }
     garden.push(place(roundTree(6 + (Math.round(-z) % 3) * 0.6, 0x3a6e34), 29, 0, z));
@@ -1449,16 +1471,10 @@ function buildWynnGolf(b: WorldBuilder): void {
     const green = part(new THREE.CircleGeometry(5, 24), mat(0x6fb04f, 0.9), x, 0.018, z, 0, -HALF_PI);
     course.push(green, mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), mat(0xf4f4f4, 0.5), x, 1.2, z), mesh(new THREE.BoxGeometry(0.02, 0.5, 0.8), mat(0xd8202a, 0.6), x, 2.15, z + 0.4));
   }
-  for (let i = 0; i < 26; i++) {
-    const x = x0 + 3 + ((i * 37) % (x1 - x0 - 30));
-    const z = zS - 4 - ((i * 53) % (zS - zN - 8));
-    if (Math.hypot(x - wx, z - wz) < 16) continue;
-    if (Math.abs(x - 160) < 4 && z > -500) continue;
-    course.push(place(i % 3 === 0 ? palmTree(7, false, i) : pine(5 + (i % 4) * 0.8, i), x, 0, z));
-  }
   course.push(mesh(new THREE.BoxGeometry(1.3, 1.0, 2.2), mat(0xf4f4f2, 0.5), 108, 0.8, -500), mesh(new THREE.BoxGeometry(1.4, 0.08, 2.0), mat(0x2a6a3a, 0.6), 108, 2.0, -500));
   for (const dz of [-0.8, 0.8]) course.push(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4), mat(0x333333, 0.5), 108.6, 1.5, -500 + dz));
   mergeAdd(b, course);
+  buildGolfCourse(b); // hills, fairways, greens, bunkers, a pond, cart paths, tee signs, groves (wynnGolf.ts)
   b.zone('Wynn Golf Club', x0, x1, zN, zS);
 }
 
