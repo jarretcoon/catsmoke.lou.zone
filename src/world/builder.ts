@@ -96,7 +96,7 @@ export const viewer = {
 };
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. */
-export const INDOOR_ZONE = /Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop/;
+export const INDOOR_ZONE = /Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop/;
 
 /** Shared state every district writes into while the world is assembled. */
 export class WorldBuilder {
