@@ -111,4 +111,41 @@ Object.assign(CATALOGS, {
       drink('pd-cola', 'Souvenir Cup (cola)', 'Refills only until the opener. 🍹 for 30 s.', 7, 30),
     ],
   },
+  'linq-bar': {
+    title: 'The LINQ Bar',
+    sub: 'A hexagon island in violet light • The LINQ Hotel + Experience',
+    greeting: 'Pick a color, any color.',
+    bye: 'Stay linked',
+    items: [
+      drink('lb-hex', 'The Hexagon', 'Vodka, blue curaçao, a lilac foam. 🍹 for 2 min.', 18, 120, { degen: [5, 'Five-Star Feline'] }),
+      drink('lb-spritz', 'Violet Spritz', 'Elderflower, prosecco, a long twist. 🍹 for 90 s.', 16, 90),
+      drink('lb-lager', 'Pint of Lager', 'Cold, in a hex-printed cup. 🍹 for 90 s.', 9, 90),
+      food('lb-pretzel', 'Soft Pretzel', 'Warm, with beer cheese. Tips ×1.1 for 90 s.', 10, 1.1, 1, 90, '🥨'),
+    ],
+  },
+  'linq-sports': {
+    title: 'Caesars Sportsbook Window',
+    sub: 'A lounge with 50 screens and two Fan Caves • The LINQ',
+    greeting: 'Who do you like tonight?',
+    bye: 'Good luck',
+    items: [
+      food('ls-nachos', 'Lounge Nachos', 'Chips, queso, pickled jalapeños. Tips ×1.2 for 2 min.', 15, 1.2, 1, 120, '🧀'),
+      food('ls-wings', 'Wings (half dozen)', 'Buffalo, celery. Tips ×1.2 for 2 min.', 13, 1.2, 1, 120, '🍗'),
+      drink('ls-ipa', 'Pint of IPA', 'Cold, a little citrus. 🍹 for 90 s.', 10, 90),
+      item('ls-slip', 'Keepsakes', 'Fan Cave Betting Slip', 'Four legs, all of them close. Collectible.', 5, { collect: true, degen: [5, 'Souvenir Hoarder'] }),
+      item('ls-cap', 'Wearables', 'Sportsbook Cap', 'Wearable • +1 Swag. Violet, with a small crown.', 20, { wear: 'trucker-hat' }),
+    ],
+  },
+  'linq-gift': {
+    title: 'The LINQ Shop',
+    sub: 'Hexagons, zipline pins and cold water • The LINQ',
+    greeting: 'Something to remember the Promenade by?',
+    bye: 'See you outside',
+    items: [
+      item('lg-pin', 'Keepsakes', 'Fly LINQ Zipline Pin', 'A tiny rider on a wire. Collectible.', 12, { collect: true, degen: [5, 'Souvenir Hoarder'] }),
+      item('lg-shades', 'Wearables', 'Hex Shades', 'Wearable • +1 Swag. Violet lenses, a little much.', 26, { wear: 'cheap-shades' }),
+      item('lg-chain', 'Wearables', 'Hex Pendant Chain', 'Wearable • +1 Swag. A gold-tone hexagon.', 32, { wear: 'gold-chain' }),
+      drink('lg-water', 'Bottled Water', 'Cold, hex-labelled. 🍹 for 30 s.', 5, 30),
+    ],
+  },
 });

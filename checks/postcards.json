@@ -211,6 +211,10 @@
     { "id": "park-mgm-hall-day", "label": "Park MGM casino: pine-green carpet, steel tree pendants, Bavette's, the Dolby Live portal and the Library's bookcases (inside, day)", "time": "day", "tp": [-40, 0.3, 330], "face": 4.7124, "cam": [1.5708, 0.2, 7], "maxCalls": 1150 },
     { "id": "park-mgm-library-day", "label": "Park MGM, The Library: floor-to-ceiling books, a rolling ladder, leather chesterfields and a fire (inside, day)", "time": "day", "tp": [-56, 0.3, 324.5], "face": 3.1416, "cam": [0, 0.2, 5], "maxCalls": 2100 },
     { "id": "park-mgm-bavettes-night", "label": "Park MGM: Bavette's red-leather steakhouse front, the Dolby Live portal with its sunburst poster (inside, night)", "time": "night", "tp": [-38.4, 0.3, 329.6], "face": 0, "cam": [3.1416, 0.2, 6], "maxCalls": 1500 },
-    { "id": "park-mgm-front-night", "label": "Park MGM's Strip front: The Crack Shack, the street doors, CVS (night)", "time": "night", "tp": [-12, 0.3, 330], "cam": [1.5708, 0.1, 11], "maxCalls": 1150 }
+    { "id": "park-mgm-front-night", "label": "Park MGM's Strip front: The Crack Shack, the street doors, CVS (night)", "time": "night", "tp": [-12, 0.3, 330], "cam": [1.5708, 0.1, 11], "maxCalls": 1150 },
+    { "id": "linq-door-night", "label": "The LINQ Hotel: the lit HOTEL LOBBY portal on the Promenade, beside Sweet Sin, with the hex-lit lobby glowing inside (night)", "time": "night", "tp": [33, 0.3, -105], "face": 3.1416, "cam": [0, 0.18, 4], "maxCalls": 1500 },
+    { "id": "linq-hall-day", "label": "The LINQ casino: purple hex carpet, hex pendant lamps and the lit THE LINQ wall over the front desk (inside, day)", "time": "day", "tp": [31, 0.3, -122], "face": 3.1416, "cam": [0, 0.2, 6], "maxCalls": 1720 },
+    { "id": "linq-desk-night", "label": "The LINQ front desk: check-in under the hex wall, blackjack tables and a crowd on the floor (inside, night)", "time": "night", "tp": [34, 0.3, -130], "face": 3.1416, "cam": [0, 0.2, 6], "maxCalls": 1490 },
+    { "id": "linq-bar-night", "label": "The LINQ casino floor: THE LINQ BAR sign, the sportsbook board, High Limit, Chayo and the red bull ring across the purple hex carpet (inside, night)", "time": "night", "tp": [36, 0.3, -124.5], "face": 1.9416, "cam": [-1.2, 0.22, 5], "maxCalls": 880 }
   ]
 }
