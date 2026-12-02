@@ -1,5 +1,7 @@
+import './firstPaint';
 import * as THREE from 'three';
-import { loadingDone, loadLou, warmLou, warmWorld } from './loading';
+import { markAlive, showFatal } from './fatal';
+import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -78,7 +80,15 @@ let S: GameState = saved ?? defaultState();
 let started = false;
 
 // ---------------------------------------------------------------- renderer / scene
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let renderer: THREE.WebGLRenderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  // No WebGL 2 (a blocked or software-only graphics stack): say so instead of sitting on "Loading" forever.
+  loadingFailed();
+  showFatal('webgl', e instanceof Error ? e.message : String(e));
+  throw e;
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -793,7 +803,9 @@ loadLou().then(
   },
   (err) => {
     console.error('Failed to load tabby_cat.glb:', err);
-    titleLoading.textContent = 'Could not load the cat model — check public/models/tabby_cat.glb';
+    loadingFailed();
+    titleLoading.textContent = 'Could not load the cat model.';
+    showFatal('model', err instanceof Error ? err.message : String(err));
   }
 );
 
@@ -2341,3 +2353,6 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
   };
 }
+
+// The module ran to its end: public/boot.js stops treating a stray error as "the game couldn't start".
+markAlive();
