@@ -8,6 +8,7 @@ import { buildVenetianInteriors } from './grandVenetian';
 import { buildSphereVenue } from './sphere';
 import { harrahsSigns, horseshoeSigns, linqSigns, palazzoSigns, venetianSigns } from './stripSigns';
 import { phMarquee, phName, phRibbon } from './phFront';
+import { phClippedBoard } from './phBoard';
 import { arcDeTriomphe, eiffelTower, parisBalloon } from './parisIcons';
 import { flamingoFront, flamingoTowerSigns } from './flamingoFront';
 import { carnavalTent, harrahsArch } from './harrahsFront';
@@ -45,7 +46,7 @@ function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, 
 // ---------------------------------------------------------------- Planet Hollywood / Miracle Mile (+ ABC Stores)
 function buildPlanetHollywood(b: WorldBuilder): void {
   const pod = mat(0x24242c, 0.5, 0.4);
-  b.box(41.5, 0, 130, 41, 14, 28, pod, true);
+  // (the north block, x 21..62 z 116..144, is the walk-in casino now: planetHollywoodInterior.ts, same footprint and height)
   b.box(41.5, 0, 189, 41, 14, 34, pod, true);
   b.box(51, 0, 158, 22, 14, 28, pod, true);
   b.box(30.5, 7, 158, 19, 7, 28, pod, true);
@@ -57,7 +58,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
   ];
   boards.forEach((led, i) => {
     const z = i === 0 ? 130 : 190;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(i === 0 ? 24 : 30, 12), new THREE.MeshBasicMaterial({ map: led.tex }));
+    const m: THREE.Object3D = i === 0 ? phClippedBoard(led.tex, 24, 10.6, 13.3) : new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ map: led.tex }));
     m.rotation.y = -Math.PI / 2;
     b.add(m, 20.9, 7.5, z);
     led.at(20.9, 7.5, z); // only redraws while the camera is near

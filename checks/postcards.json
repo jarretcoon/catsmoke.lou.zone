@@ -197,6 +197,11 @@
     { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
     { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
     { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
-    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 }
+    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 },
+    { "id": "planet-hollywood-front-night", "label": "Planet Hollywood: the gold-framed Strip door with the red carpet, the Miracle Mile board cut open above it (night)", "time": "night", "tp": [16.5, 0.3, 139.2], "face": 1.8916, "cam": [-1.25, 0.15, 6], "maxCalls": 1070 },
+    { "id": "planet-hollywood-boulevard-night", "label": "Planet Hollywood: Hollywood Boulevard, the Walk of Fame stars past the memorabilia cases to the red heart over the Heart Bar (inside, night)", "time": "night", "tp": [27, 0.3, 140.3], "face": 1.5708, "cam": [-1.5708, 0.2, 7], "maxCalls": 880 },
+    { "id": "planet-hollywood-casino-day", "label": "Planet Hollywood casino: blackjack and roulette on the star carpet, the boulevard sign and the Purple Zebra beyond (inside, day)", "time": "day", "tp": [29.6, 0.3, 135.2], "face": 5.4416, "cam": [2.3, 0.28, 6.5], "maxCalls": 1740 },
+    { "id": "planet-hollywood-heart-bar-night", "label": "Planet Hollywood Heart Bar: the round bar in its pink ring, Purple Zebra, Glass Bar and Ringer along the north wall (inside, night)", "time": "night", "tp": [41.5, 0.3, 138.6], "face": 3.2916, "cam": [0.15, 0.22, 6.5], "maxCalls": 1880 },
+    { "id": "planet-hollywood-live-night", "label": "Planet Hollywood PH Live: the red carpet to the gold portal, curtains and spotlights, posters either side (inside, night)", "time": "night", "tp": [50.5, 0.3, 129.5], "face": 1.5708, "cam": [-1.5708, 0.2, 5], "maxCalls": 720 }
   ]
 }
