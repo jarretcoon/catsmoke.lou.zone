@@ -21,6 +21,7 @@ import {
 } from './crossRoadKit';
 import { mat } from './props';
 import { driveLed, ledFaces, letters, placed } from './signKit';
+import { parkingGarage } from './backOfHouse';
 import { Merger, palmInto } from './southKit';
 import { CROSSWALKS, crosswalkPhase, STRIP } from './strip';
 import { LedBoard } from './textures';
@@ -478,11 +479,11 @@ function buildHarmonFrontage(b: WorldBuilder, mg: Merger): void {
   const cosmoLed = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x220a2a, emissive: 0xc040ff, emissiveIntensity: 0.3, roughness: 0.4 }), 0.25, 1.4);
   mg.box(cosmoLed, -43, 8.5, cz + 0.06, 34, 0.25, 0.08);
   for (const p of [-61, -25]) palmInto(mg, p, 206.3, 7.5, 7 + p, 0);
-  // ARIA / Vdara self parking, north-west of Vdara (the bridge to I-15 lands beside it)
-  b.box(-145, 0, 186, 26, 14, 36, mat(0xb8b2a8, 0.85), true);
-  for (const y of [3.4, 6.8, 10.2]) mg.box(mat(0x6d727a, 0.7), -145, y, 186, 26.3, 0.5, 36.3);
-  sign(b, 'ARIA • VDARA  SELF PARKING', 11, 1.0, -145, 11.6, 204.1, S_FACE, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
-  b.building(-145, 186, 26, 36, '#9a958c', 'ARIA • Vdara Self Parking');
+  // ARIA / Vdara self parking, north-west of Vdara (the bridge to I-15 lands beside it): the same open, walkable
+  // four-deck garage as the others (backOfHouse.ts). Its stair tower stands on the Harmon end, z 199.6..204.
+  parkingGarage(b, -158, -132, 168, 199.4, 4, 'ARIA • Vdara Self Parking', '+z', 206);
+  mg.box(mat(0x20262e, 0.7), -145, 13.6, 199.55, 13, 1.7, 0.3); // fascia over the roof edge, carrying the Harmon-facing name
+  sign(b, 'ARIA • VDARA  SELF PARKING', 11.4, 1.0, -145, 13.6, 199.73, S_FACE, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   sign(b, 'VDARA', 4.6, 1.1, -113, 2.6, 205.4, S_FACE, { style: 'thin', fill: '#f0f2f4', bg: '#30343a', spacing: 0.3, scale: 0.6 });
   mg.box(dark, -113, 1.3, 205.1, 5, 2.6, 0.5);
   b.zone('Vdara Hotel & Spa', -124, -104, 160, 206);
