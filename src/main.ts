@@ -20,6 +20,7 @@ import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { bindTraffic, farCars, promoteFarCar } from './world/carPool';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -95,6 +96,7 @@ const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerH
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = buildVegasStripWorld(scene);
+bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
 envLighting.update(world.atmosphere);
@@ -1231,6 +1233,14 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   goals.check(S);
 }
 
+function carName(kind: string | undefined, halfLen: number): string {
+  if (kind === 'taxi') return 'taxi';
+  if (kind === 'limo') return 'limo';
+  if (kind === 'sport') return 'sports car';
+  if (kind === 'suv') return 'SUV';
+  return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
+}
+
 function exitCar(): void {
   driving.exit(tmpV);
   catHolder.position.copy(tmpV);
@@ -1252,7 +1262,7 @@ function toggleRide(): void {
       return;
     }
     const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-    if (car) return enterCar(car);
+    if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable();
   if (!r) return showToast('Nothing to ride here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G] when you stand close.');
@@ -1916,7 +1926,7 @@ function updatePrompt(): void {
       }
       if (!text) {
         const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${car.halfLen > 3.6 ? 'limo' : car.halfLen < 2.5 ? 'sports car' : 'car'}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        if (car) text = `Press [G] — steal this ${carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
       }
     }
   }
@@ -2274,6 +2284,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Dev-only: every far (instanced or parked) car and its district's live flag. */
+    farCars,
     state: () => S,
     start: startGame,
     cam: (yaw: number, pitch: number, dist: number) => {
