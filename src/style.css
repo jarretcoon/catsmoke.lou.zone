@@ -1284,9 +1284,40 @@ kbd {
 }
 
 .title-loading {
-  margin: 0.9rem 0 0;
+  margin: 0;
   font-size: 0.8rem;
   color: var(--text-muted);
+}
+
+.title-loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 0.9rem 0 0;
+}
+
+/* A transform animation: it keeps turning while the page is busy building the Strip (the main thread is blocked). */
+.title-spinner {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 196, 120, 0.25);
+  border-top-color: #ffb347;
+  animation: title-spin 0.9s linear infinite;
+  will-change: transform;
+}
+
+@keyframes title-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.title-screen.is-ready .title-spinner,
+.title-screen.is-failed .title-spinner {
+  display: none;
 }
 
 /* ---------- Goals ---------- */
@@ -2183,4 +2214,77 @@ kbd {
   .hud--touch .hud-left .mission-hud b {
     font-size: 0.64rem;
   }
+}
+
+/* ---------- "The game can't start" (public/boot.js) ---------- */
+.noscript {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 2rem;
+  text-align: center;
+  background: #070917;
+  color: #f4ead8;
+}
+
+.fatal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(5, 6, 14, 0.9);
+}
+
+.fatal[hidden] {
+  display: none;
+}
+
+.fatal-card {
+  width: min(32rem, 100%);
+  padding: 1.6rem 1.7rem 1.4rem;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(36, 14, 28, 0.96), rgba(14, 12, 24, 0.96));
+  border: 1px solid rgba(255, 138, 100, 0.5);
+  border-radius: 22px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+
+.fatal-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ff8ad8;
+}
+
+.fatal-card h2 {
+  margin: 0.4rem 0 0.6rem;
+  font-size: 1.6rem;
+  line-height: 1.15;
+  color: #ffd27a;
+}
+
+.fatal-card p {
+  margin: 0.4rem 0;
+  line-height: 1.45;
+  color: var(--text-muted, #c9c2d6);
+}
+
+.fatal-detail {
+  font: 0.72rem/1.35 ui-monospace, Consolas, monospace;
+  overflow-wrap: anywhere;
+  opacity: 0.75;
+}
+
+.fatal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 1rem;
 }

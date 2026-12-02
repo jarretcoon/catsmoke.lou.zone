@@ -26,13 +26,13 @@ const louModel = __LOU_MODELS__[louPick === 'full' || louPick === 'lite' ? louPi
 const louUrl = new URL(`${import.meta.env.BASE_URL}${louModel.url}`, location.href).href;
 
 // ---------------------------------------------------------------- progress on the title screen
-const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false, done: false, shown: 0 };
+const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false, done: false, shown: 0, note: '' };
 const LOU_PROGRAMS_GUESS = 8; // until his model is parsed, count his shaders as this many
 let shownAt = 0;
-function showProgress(): void {
+function showProgress(force = false): void {
   if (progress.done) return;
   const now = performance.now();
-  if (now - shownAt < 100) return;
+  if (!force && now - shownAt < 100) return;
   shownAt = now;
   const el = document.getElementById('title-loading');
   if (!el) return;
@@ -41,15 +41,44 @@ function showProgress(): void {
   const shaders = total ? progress.shadersDone / total : 0;
   // Never step backwards (Lou's real shader count replaces the guess).
   progress.shown = Math.max(progress.shown, Math.min(99, Math.round(100 * (0.4 * lou + 0.6 * shaders))));
-  el.textContent = `Loading the Strip… ${progress.shown}%`;
+  el.textContent = progress.note || `Loading the Strip… ${progress.shown}%`;
 }
 
 // ---------------------------------------------------------------- Lou's download
 // Requested the moment this module runs, before the Strip is built: the browser keeps receiving it while the
 // build keeps the page busy. (A worker would be no better: it can't even start until the page is free.)
+class HttpError extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+/** A dropped connection or a server hiccup gets two more tries (1.2 s, then 3.5 s later), saying so; a 404 doesn't. */
 async function download(url: string): Promise<ArrayBuffer> {
+  const waits = [0, 1200, 3500];
+  let last: unknown;
+  for (const ms of waits) {
+    if (ms) {
+      progress.note = 'The connection hiccuped. Trying again…';
+      showProgress(true);
+      await new Promise<void>((r) => setTimeout(r, ms));
+    }
+    try {
+      progress.bytes = 0;
+      const buf = await downloadOnce(url);
+      progress.note = '';
+      return buf;
+    } catch (e) {
+      last = e;
+      if (e instanceof HttpError && e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429) break;
+    }
+  }
+  throw last;
+}
+
+async function downloadOnce(url: string): Promise<ArrayBuffer> {
   const r = await fetch(url, { credentials: 'same-origin' });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) throw new HttpError(r.status);
   if (!r.body) return r.arrayBuffer();
   const reader = r.body.getReader();
   const parts: Uint8Array[] = [];
@@ -200,6 +229,13 @@ export function loadingDone(): void {
   progress.done = true;
   readyAt = performance.now() / 1000;
   performance.mark('game-ready');
+  document.getElementById('title-screen')?.classList.add('is-ready');
+}
+
+/** Loading can't finish (Lou's model wouldn't download or parse): the progress text must stop overwriting the message. */
+export function loadingFailed(): void {
+  progress.done = true;
+  document.getElementById('title-screen')?.classList.add('is-failed');
 }
 
 /** Seconds from the link to "Ready", or null while still loading. */
