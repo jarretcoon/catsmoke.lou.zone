@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
+import { bowlShell, brooklynBowlInterior } from './brooklynBowlInterior';
 import { buildInNOut } from './food';
 import { Kit, glowMat, vcMat } from './interiorKit';
 import { LINQ_ATLAS, LINQ_ATLAS_H, linqRect, linqSignMat, linqTex, linqWindowMat, signRegion, type Interior, type Rect } from './linqAtlas';
@@ -409,12 +410,18 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
   const WM = linqWindowMat(b);
   const wall = M();
   // the box behind: white-and-graphite bands, red frames on the ground floor, the BB badge up top
-  k.box(wall, 0xe8e6e0, (x0 + x1) / 2 + 2, H / 2, (zf + zb) / 2, x1 - x0 - 4, H, zb - zf);
+  bowlShell(b, k, wall); // the hollow box: a doorway under the middle portal, walls, roof (brooklynBowlInterior.ts)
   for (let y = 5.2; y < H; y += 0.9) k.box(wall, 0x2a2a30, (x0 + x1) / 2 + 2, y, zf - 0.02, x1 - x0 - 4, 0.32, 0.1);
   aq(k, SM, linqRect('brooklyn-bowl'), (x0 + x1) / 2 + 2.5, 8.6, zf - 0.09, 6.4, 3.2, Math.PI);
   // ground floor: red portals and the bowling-lounge window
   for (let i = 0; i < 3; i++) {
     const x = x0 + 6 + i * 2.6;
+    if (i === 1) {
+      // the doorway: red jambs and lintel round the open door (the walk-in's entrance)
+      for (const s of [-1, 1]) k.box(wall, 0xc8202a, x + s * 1.35, 2.1, zf - 0.05, 0.3, 4.2, 0.2);
+      k.box(wall, 0xc8202a, x, 4.35, zf - 0.05, 3.0, 0.3, 0.2);
+      continue;
+    }
     k.box(wall, 0xc8202a, x, 2.1, zf - 0.05, 2.4, 4.2, 0.2);
     aq(k, WM, linqRect('win:bowl'), x, 2.2, zf - 0.17, 2.0, 3.4, Math.PI);
   }
@@ -451,8 +458,8 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
     const disc = new THREE.CircleGeometry(0.4, 14);
     k.add(disc, glowMat(), dots[i % dots.length], dx + Math.cos(a) * (R + 0.08), y, dz + Math.sin(a) * (R + 0.08), Math.atan2(Math.cos(a), Math.sin(a)));
   }
-  b.collider(x0, x1, zf, zb, 0, H, true);
-  roundColliders(b, dx, dz, R, R, 0, 16, true, 0.5, zf + 0.6); // the drum is round: no invisible square corners
+  roundColliders(b, dx, dz, R, R, 0, 16, true, 0.5, zf + 0.6); // the drum is round: no invisible square corners (the hall's own walls are in bowlShell)
+  brooklynBowlInterior(b);
   b.shopSpots.push({ kind: 'bowling', position: new THREE.Vector3(x0 + 8.6, 0, zf - 1.3), radius: 2.8, label: 'Brooklyn Bowl', hint: 'bowl a frame ($8, strike pays $40)' });
   b.zone('Brooklyn Bowl', x0, x1, zf - 1.5, zb);
 }
