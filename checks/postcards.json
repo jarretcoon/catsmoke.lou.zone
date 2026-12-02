@@ -132,7 +132,6 @@
     { "id": "strat-from-sahara-night", "label": "North from the Sahara: Sahara Ave, Bonanza, the Gateway Arches and the STRAT (night)", "time": "night", "tp": [16, 0.3, -910], "cam": [-0.25, 0.2, 30], "maxCalls": 660 },
     { "id": "festival-grounds-day", "label": "Las Vegas Festival Grounds gate on the Strip, the stage truss out west (day)", "time": "day", "tp": [-16, 0.3, -897], "cam": [1.5708, 0.12, 9], "maxCalls": 420 },
     { "id": "hersheys-day", "label": "HERSHEY'S CHOCOLATE WORLD at the NYNY corner, from the Strip sidewalk (day)", "time": "day", "tp": [-14, 0.3, 412], "cam": [1.9, 0.25, 12], "maxCalls": 1140 },
-    { "id": "park-mgm-front-night", "label": "Park MGM's Strip front: The Crack Shack, the street doors, CVS (night)", "time": "night", "tp": [-12, 0.3, 330], "cam": [1.5708, 0.1, 11], "maxCalls": 1150 },
     { "id": "blvd-shops-day", "label": "The BLVD's ground floor: JD Sports, H&M, MINISO, adidas, lululemon (day)", "time": "day", "tp": [17.5, 0.3, 276], "cam": [-1.5708, 0.12, 9], "maxCalls": 810 },
     { "id": "walgreens-polo-night", "label": "Walgreens (24 hours) and the Polo Towers lobby on the Strip (night)", "time": "night", "tp": [13, 0.3, 325], "cam": [-1.5708, 0.1, 12], "maxCalls": 750 },
     { "id": "ph-shops-night", "label": "Under Planet Hollywood's screens: Rosa Mexicano's outdoor bar and PBR Rock Bar (night)", "time": "night", "tp": [13, 0.3, 188], "cam": [-1.5708, 0.12, 12], "maxCalls": 760 },
@@ -206,6 +205,12 @@
     { "id": "aria-front-night", "label": "Aria: the grand door on the court, amber wall-wash fins, the bronze hall and Bardot's awning beyond (night)", "time": "night", "tp": [-54, 0.3, 284], "face": 4.3416, "cam": [1.2, 0.3, 9], "maxCalls": 850 },
     { "id": "aria-hall-day", "label": "Aria casino: the long walnut-and-bronze hall, drum pendants, the Lobby Bar and Bardot Brasserie at the end (inside, day)", "time": "day", "tp": [-66, 0.3, 280], "face": 4.7124, "cam": [1.5708, 0.2, 7], "maxCalls": 900 },
     { "id": "aria-lobby-night", "label": "Aria lobby: the registration desk under Maya Lin's Silver River on pale stone (inside, night)", "time": "night", "tp": [-84, 0.3, 265], "face": 3.3916, "cam": [0.25, 0.3, 9], "maxCalls": 1450 },
-    { "id": "aria-sports-night", "label": "Aria Race & Sports Book: the wall of screens over the recliners and the betting window (inside, night)", "time": "night", "tp": [-72, 0.3, 293], "face": 0, "cam": [3.1416, 0.2, 6], "maxCalls": 1480 }
+    { "id": "aria-sports-night", "label": "Aria Race & Sports Book: the wall of screens over the recliners and the betting window (inside, night)", "time": "night", "tp": [-72, 0.3, 293], "face": 0, "cam": [3.1416, 0.2, 6], "maxCalls": 1480 },
+    { "id": "park-mgm-door-night", "label": "Park MGM: the glass street front on the Strip with its lit CASINO canopy, beside Crack Shack and CVS (night)", "time": "night", "tp": [-15, 0.3, 331.5], "face": 4.7124, "cam": [1.5708, 0.1, 5], "maxCalls": 1250 },
+    { "id": "park-mgm-walk-night", "label": "Park MGM: the covered walk from the Strip, a red runner and brass sconces, the casino floor ahead (night)", "time": "night", "tp": [-25, 0.3, 329.6], "face": 4.7124, "cam": [1.5708, 0.12, 3.2], "maxCalls": 1150 },
+    { "id": "park-mgm-hall-day", "label": "Park MGM casino: pine-green carpet, steel tree pendants, Bavette's, the Dolby Live portal and the Library's bookcases (inside, day)", "time": "day", "tp": [-40, 0.3, 330], "face": 4.7124, "cam": [1.5708, 0.2, 7], "maxCalls": 1150 },
+    { "id": "park-mgm-library-day", "label": "Park MGM, The Library: floor-to-ceiling books, a rolling ladder, leather chesterfields and a fire (inside, day)", "time": "day", "tp": [-56, 0.3, 324.5], "face": 3.1416, "cam": [0, 0.2, 5], "maxCalls": 2100 },
+    { "id": "park-mgm-bavettes-night", "label": "Park MGM: Bavette's red-leather steakhouse front, the Dolby Live portal with its sunburst poster (inside, night)", "time": "night", "tp": [-38.4, 0.3, 329.6], "face": 0, "cam": [3.1416, 0.2, 6], "maxCalls": 1500 },
+    { "id": "park-mgm-front-night", "label": "Park MGM's Strip front: The Crack Shack, the street doors, CVS (night)", "time": "night", "tp": [-12, 0.3, 330], "cam": [1.5708, 0.1, 11], "maxCalls": 1150 }
   ]
 }
