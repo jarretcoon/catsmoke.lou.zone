@@ -277,7 +277,7 @@ export interface FlamingoDoors {
  * The Flamingo front on the casino wall at x = `x` (facing −x), z0 (north) … z1 (south), `h` tall, the
  * main doors under the bloom at `doors.main`, the north doors under the lotus fan at `doors.north`.
  */
-export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number, h: number, doors: FlamingoDoors): void {
+export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number, h: number, doors: FlamingoDoors, keepClear: Array<[number, number]> = []): void {
   const cream = mat(0xf3e6d6, 0.7);
   const creamDark = mat(0xe2cdb8, 0.75);
   const pinkTrim = mat(0xe8508a, 0.6);
@@ -374,6 +374,7 @@ export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number
   let k = 0;
   for (let z = z0 + 5; z < z1 - 3; z += 9) {
     if (Math.abs(z - doors.main) < 8 || Math.abs(z - doors.north) < 6 || Math.abs(z - mz) < 5) continue;
+    if (keepClear.some(([a, c]) => z > a - 2 && z < c + 2)) continue; // storefront bays on the podium
     b.add(planter(2.4, 2.4, 0xff5e9e), 22, 0, z);
     b.collider(20.8, 23.2, z - 1.2, z + 1.2, 0, 0.6);
     b.add(palmTree(7 + (k % 3) * 0.6, false, 70 + k), 22, 0.6, z);

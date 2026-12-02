@@ -1,0 +1,50 @@
+[
+  {
+    "id": "flamingo-strip-day",
+    "label": "The Flamingo's Strip counters: Cortadito, Havana 1957, Pan Asian Express, Bonanno's, Starbucks, La Subs & Salads (day)",
+    "time": "day",
+    "tp": [
+      16.5,
+      0.3,
+      -66
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 940
+  },
+  {
+    "id": "flamingo-strip-night",
+    "label": "The Flamingo's Strip counters under the pink neon (night)",
+    "time": "night",
+    "tp": [
+      16.5,
+      0.3,
+      -66
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 930
+  },
+  {
+    "id": "flamingo-seam-day",
+    "label": "X Burlesque marquee and box office, Flamingo Wine & Spirits at the Vanderpump seam (day)",
+    "time": "day",
+    "tp": [
+      16.5,
+      0.3,
+      -38
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 950
+  }
+]

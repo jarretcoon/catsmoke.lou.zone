@@ -374,7 +374,7 @@ function buildFlamingo(b: WorldBuilder): void {
   });
   // The neon bloom on its drum canopy, the cream-and-pink podium, the lotus fan, script, curb monument,
   // palms and flamingo statues (flamingoFront.ts)
-  flamingoFront(b, 26, -94, -38, 12, { main: -47, north: -84 });
+  flamingoFront(b, 26, -94, -38, 12, { main: -47, north: -84 }, [[-80.7, -53.4]]); // the counters between the doors: frontageFlamingoEast.ts
 
   // Wildlife Habitat behind the casino: pond, waterfall, Chilean flamingos, palms
   const hx = 84;
