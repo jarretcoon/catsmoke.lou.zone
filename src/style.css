@@ -2288,3 +2288,34 @@ kbd {
   justify-content: center;
   margin-top: 1rem;
 }
+
+/* ---------- Graphics context lost (src/fatal.ts) ---------- */
+.gl-lost {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  max-width: calc(100% - 2rem);
+  padding: 0.6rem 1rem;
+  transform: translateX(-50%);
+  background: rgba(20, 12, 28, 0.94);
+  border: 1px solid rgba(255, 196, 120, 0.5);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color: #f4ead8;
+}
+
+.gl-lost[hidden] {
+  display: none;
+}
+
+.gl-lost-reload {
+  display: none;
+}
+
+.gl-lost.is-stuck .gl-lost-reload {
+  display: inline-flex;
+}

@@ -26,3 +26,25 @@ export function markAlive(): void {
     /* blocked storage: nothing to clear */
   }
 }
+
+/**
+ * The graphics context was lost (a driver reset, GPU memory pressure, a laptop switching graphics cards, a long
+ * sleep). three.js rebuilds its GPU objects when the browser gives the context back; this says what is happening in
+ * the meantime instead of leaving a blank canvas, and offers a reload if it doesn't come back.
+ */
+export function watchContext(canvas: HTMLCanvasElement): void {
+  const note = document.getElementById('gl-lost');
+  if (!note) return;
+  let timer = 0;
+  canvas.addEventListener('webglcontextlost', () => {
+    note.hidden = false;
+    note.classList.remove('is-stuck');
+    clearTimeout(timer);
+    timer = window.setTimeout(() => note.classList.add('is-stuck'), 6000);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(timer);
+    note.hidden = true;
+  });
+  document.getElementById('gl-lost-reload')?.addEventListener('click', () => location.reload());
+}
