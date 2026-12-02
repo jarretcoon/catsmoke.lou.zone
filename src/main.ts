@@ -194,6 +194,7 @@ function applyQuality(): void {
   }
   world.setDrawDistance(tier.drawDistance);
   dynCullScale = tier.dynCull;
+  viewer.crowdScale = tier.crowd;
   setFurQuality(quality);
   anisotropy.set(tier.anisotropy);
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
