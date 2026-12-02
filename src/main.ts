@@ -23,7 +23,7 @@ import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, promoteFarCar } from './world/carPool';
+import { bindTraffic, farCars, promoteFarCar, refreshBlockers } from './world/carPool';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -2147,7 +2147,8 @@ function step(now: number, render = true): void {
     for (const c of world.trafficVehicles) c.mesh.visible = c.mesh.position.distanceToSquared(cam) < 300 * 300 * k;
     for (const bus of world.deuceBuses) bus.mesh.visible = bus.mesh.position.distanceToSquared(cam) < 400 * 400 * k;
   }
-  driving.tickAbandoned(dt, catHolder.position);
+  refreshBlockers();
+  driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   if (started) missions.update(dt, elapsed, missionCtx());
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);

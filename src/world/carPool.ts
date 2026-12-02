@@ -72,11 +72,46 @@ export function registerFarCars(b: WorldBuilder, cars: FarCar[]): void {
   for (const c of cars) farCars.push(c);
 }
 
-/** Once a step, for every moving far car: speed and lane offset ease back to normal unless it is still being pushed. */
+/** Full cars that stand in a lane or are being driven by the cat: the cars the far traffic has to get round. */
+const blockers: TrafficCar[] = [];
+
+/** Once a frame: which full cars are obstacles (abandoned, or the one Lou is in). */
+export function refreshBlockers(): void {
+  blockers.length = 0;
+  if (!traffic) return;
+  for (const t of traffic) if (t.parked || t.hijacked) blockers.push(t);
+}
+
+/**
+ * Once a step, for every moving far car: it slows for a car stopped ahead of it in its lane and pulls out round it,
+ * and otherwise its speed and lane offset ease back to normal (unless it is still being pushed).
+ */
 export function easeFarCar(f: FarCar, dt: number): void {
   if (f.hold > 0) f.hold -= dt;
   else f.slow += (1 - f.slow) * Math.min(1, dt * 0.7);
-  f.lat -= f.lat * Math.min(1, dt * 1.2);
+  let latGoal = 0;
+  if (blockers.length) {
+    const sn = Math.sin(f.yaw);
+    const cs = Math.cos(f.yaw);
+    // where its lane is (the pose without the dodge), so the dodge doesn't undo itself once it has pulled out
+    const lx = f.x - f.latAx * f.lat;
+    const lz = f.z - f.latAz * f.lat;
+    const sideSign = cs * f.latAx - sn * f.latAz >= 0 ? 1 : -1; // does the lane's sideways direction point to this car's right?
+    for (const t of blockers) {
+      const dx = t.mesh.position.x - lx;
+      const dz = t.mesh.position.z - lz;
+      const along = dx * sn + dz * cs;
+      if (along < -2 || along > 26 || Math.abs(t.mesh.position.y - f.y) > 2) continue;
+      const across = dx * cs - dz * sn; // + = to its right
+      if (Math.abs(across) > 2.3) continue;
+      latGoal = (across >= 0 ? -3.4 : 3.4) * sideSign;
+      const gap = along - t.halfLen - f.halfLen;
+      // slow to a crawl as it comes up to it, but only until it is alongside; then it is free to go
+      if (gap > -1 && gap < 14) f.slow = Math.min(f.slow, Math.max(0.2, (gap - 2) * 0.1));
+      break;
+    }
+  }
+  f.lat += (latGoal - f.lat) * Math.min(1, dt * (latGoal ? 1.6 : 1.2));
 }
 
 /** The instanced box models: 0 sedan, 1 SUV, anything bigger a van (built as an SUV); taxi yellow stays a taxi. */
