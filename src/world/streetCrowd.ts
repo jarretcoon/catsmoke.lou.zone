@@ -17,6 +17,10 @@ import { rng } from './textures';
  * - standers fill the places people really stop: a ring of onlookers round every street performer,
  *   people waiting at the crosswalks for the walk signal, the rail of Lake Bellagio for the fountain
  *   show, the Deuce shelters, and the rails of the pedestrian bridges, the Strip's favourite photo spot;
+ * - when the walk signal comes up (strip.ts's crosswalk cycle) most of the people waiting at a crosswalk cross the
+ *   Boulevard, hurrying (the walk gives them about eight seconds for 25 m), and take a free place to wait on the far
+ *   side; a few at each performer ring, at the fountain rail and on the bridges are browsers who stroll about a metre
+ *   or two and linger, instead of standing like statues;
  * - bridge walkers cross the Flamingo and Tropicana skybridges;
  * - phones: walkers look down at theirs, and at the shows people hold them up to film (the screen a small
  *   cool glow after dark);
@@ -79,6 +83,20 @@ interface Agent {
   knocks: number;
   /** standers: how far round they have turned from their slot's facing to look at something */
   yawOff: number;
+  /** a crosswalk waiter crossing the Boulevard on the walk signal: 0 no, 1 yes; `cx` is how far across they are from their slot, `cxTo` where they are going */
+  crossing: number;
+  cx: number;
+  cxTo: number;
+  crossWait: number;
+  /** the signal cycle they last decided about, so they cross (or don't) once per walk signal */
+  crossCycle: number;
+  /** a person who has crossed and found no place to stand walks on along the sidewalk (+1 / -1 in z) while they fade */
+  leave: number;
+  /** standers who browse: where they are strolling to (an offset from their slot) and how long they linger when they get there */
+  roamer: boolean;
+  tx: number;
+  tz: number;
+  wait: number;
 }
 interface Slot {
   x: number;
@@ -88,6 +106,11 @@ interface Slot {
   /** 0 = always there, 1 = only once it gets busy (night) */
   busy: number;
   phone: number;
+  /** a crosswalk waiter's crosswalk (index into CROSSWALKS): they cross on the walk signal */
+  cw?: number;
+  /** how far a browser strolls round this spot (m), and which way (along the rail, or anywhere) */
+  roam?: number;
+  axis?: 'x' | 'z';
 }
 interface Span {
   axis: 'x' | 'z';
@@ -118,24 +141,24 @@ function standSlots(b: WorldBuilder, R: () => number, deuceStops: Array<{ z: num
       const dz = fz * Math.cos(a) + fx * Math.sin(a);
       const x = clampSide(p.x + dx * r, s);
       const z = p.z + dz * r;
-      slots.push({ x, y: 0, z, yaw: Math.atan2(p.x - x, p.z - z), busy: i < 3 ? 0 : crowdy(), phone: 0.45 });
+      slots.push({ x, y: 0, z, yaw: Math.atan2(p.x - x, p.z - z), busy: i < 3 ? 0 : crowdy(), phone: 0.45, roam: 1.1 });
     }
   }
   // waiting at the crosswalks for the walk signal, facing across the Boulevard
-  for (const cw of CROSSWALKS) {
-    if (cw.bridged) continue;
+  CROSSWALKS.forEach((cw, cwi) => {
+    if (cw.bridged) return;
     for (const s of [-1, 1]) {
       for (let i = 0; i < 7; i++) {
         const x = s * (12.3 + (i % 3) * 0.75 + R() * 0.3);
         const z = cw.z + (Math.floor(i / 3) - 1) * 0.9 + (R() - 0.5) * 2.6;
-        slots.push({ x, y: 0, z, yaw: s > 0 ? -Math.PI / 2 + (R() - 0.5) * 0.5 : Math.PI / 2 + (R() - 0.5) * 0.5, busy: i < 2 ? 0 : crowdy(), phone: 0.15 });
+        slots.push({ x, y: 0, z, yaw: s > 0 ? -Math.PI / 2 + (R() - 0.5) * 0.5 : Math.PI / 2 + (R() - 0.5) * 0.5, busy: i < 2 ? 0 : crowdy(), phone: 0.15, cw: cwi });
       }
     }
-  }
+  });
   // the Lake Bellagio rail during the fountain show (people face the water)
   for (let z = 34; z < 96; z += 1.6 + R() * 1.6) {
     if (((z - 37) % 13 + 13) % 13 < 2.2) continue; // the cypresses
-    slots.push({ x: -20.05 + R() * 0.25, y: 0, z, yaw: -Math.PI / 2 + (R() - 0.5) * 0.4, busy: R() < 0.35 ? 0 : crowdy(), phone: 0.55 });
+    slots.push({ x: -20.05 + R() * 0.25, y: 0, z, yaw: -Math.PI / 2 + (R() - 0.5) * 0.4, busy: R() < 0.35 ? 0 : crowdy(), phone: 0.55, roam: 1.3, axis: 'z' });
   }
   // the Deuce shelters
   for (const st of deuceStops) {
@@ -146,12 +169,12 @@ function standSlots(b: WorldBuilder, R: () => number, deuceStops: Array<{ z: num
   for (const zc of [0, STRIP.tropicanaZ]) {
     for (const sz of [-1, 1]) {
       const zr = zc + sz * (STRIP.bridgeZ + 1.55);
-      for (let x = -15; x < 15; x += 1.4 + R() * 2.2) slots.push({ x, y: deckY, z: zr, yaw: sz < 0 ? Math.PI + (R() - 0.5) * 0.5 : (R() - 0.5) * 0.5, busy: R() < 0.3 ? 0 : crowdy(), phone: 0.7 });
+      for (let x = -15; x < 15; x += 1.4 + R() * 2.2) slots.push({ x, y: deckY, z: zr, yaw: sz < 0 ? Math.PI + (R() - 0.5) * 0.5 : (R() - 0.5) * 0.5, busy: R() < 0.3 ? 0 : crowdy(), phone: 0.7, roam: 1.0, axis: 'x' });
     }
   }
   for (const br of SPAN_BRIDGES) {
     for (const sz of [-1, 1]) {
-      for (let x = -14; x < 14; x += 1.8 + R() * 2.6) slots.push({ x, y: deckY, z: br.z + sz * 1.55, yaw: sz < 0 ? Math.PI + (R() - 0.5) * 0.5 : (R() - 0.5) * 0.5, busy: R() < 0.3 ? 0 : crowdy(), phone: 0.7 });
+      for (let x = -14; x < 14; x += 1.8 + R() * 2.6) slots.push({ x, y: deckY, z: br.z + sz * 1.55, yaw: sz < 0 ? Math.PI + (R() - 0.5) * 0.5 : (R() - 0.5) * 0.5, busy: R() < 0.3 ? 0 : crowdy(), phone: 0.7, roam: 1.0, axis: 'x' });
     }
   }
   return slots;
@@ -265,6 +288,16 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       yaw0: 0,
       knocks: 0,
       yawOff: 0,
+      crossing: 0,
+      cx: 0,
+      cxTo: 0,
+      crossWait: 0,
+      crossCycle: -1,
+      leave: 0,
+      roamer: hash(i, 21) < 0.45,
+      tx: 0,
+      tz: 0,
+      wait: 1 + hash(i, 22) * 5,
     });
     look.set(crowdLook(R), i * 12);
     // everyone carries a phone in the geometry; it only shows (in the right hand) while they use it
@@ -551,6 +584,8 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     camX = cam.x;
     camY = cam.y;
     camZ = cam.z;
+    // the crosswalk signals run on the page clock (strip.ts)
+    const nowS = performance.now() / 1000;
     // the middle Strip is the busiest stretch, and every sidewalk fills up after dark; even at noon it is never empty
     const mid = THREE.MathUtils.smoothstep(cam.z, -470, -400) * (1 - THREE.MathUtils.smoothstep(cam.z, 450, 520));
     const busy = THREE.MathUtils.clamp(0.5 + 0.2 * mid + 0.3 * night, 0, 1);
@@ -600,6 +635,12 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       a.vx = a.vz = 0;
       a.moveT = 0;
       a.yawOff = 0;
+      a.yaw = s.yaw;
+      a.crossing = 0;
+      a.cx = 0;
+      a.leave = 0;
+      a.tx = a.tz = 0;
+      a.wait = 1 + R() * 5;
       a.down = -1;
       a.look = 0;
       a.lookT = 0;
@@ -651,35 +692,126 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         if (a.slot !== undefined) {
           const s = slots[a.slot];
           a.y = s.y;
-          moveReact(a, dt);
-          // a person knocked or stepped away from their spot walks back to it
-          const off = Math.hypot(a.ox, a.oz);
-          let back = false;
-          if (!downNow && a.moveT <= 0 && off > 0.04) {
-            const step = Math.min(off, 1.3 * dt);
-            a.ox -= (a.ox / off) * step;
-            a.oz -= (a.oz / off) * step;
-            back = off > 0.15;
+          // waiting at a crosswalk: when the walk signal comes up, most of them cross to the other side and wait there (or walk on)
+          if (s.cw !== undefined && a.crossing === 0 && !downNow && a.vis > 0.9) {
+            const ph = nowS + CROSSWALKS[s.cw].offset;
+            const cycle = Math.floor(ph / 30);
+            const cyc = ph - cycle * 30;
+            if (cyc >= 22 && cyc < 24.2 && a.crossCycle !== cycle) {
+              a.crossCycle = cycle;
+              if (hash(i, cycle) < 0.72) {
+                a.crossing = 1;
+                a.crossWait = hash(i, cycle + 7) * 0.9;
+                a.cxTo = -Math.sign(s.x) * (12.5 + 1.2 * hash(i, cycle + 3)) - s.x;
+              }
+            }
           }
-          a.x = s.x + a.ox;
-          a.z = s.z + a.oz;
-          if (back) a.phase += dt * 4.4;
-          walk = back ? 0.9 : 0;
+          moveReact(a, dt);
+          // a person knocked or stepped away from their spot walks back to it; a browser strolls round it
+          const roam = s.roam ?? 0;
+          if (a.crossing === 0 && roam > 0 && a.roamer && !downNow && a.moveT <= 0 && Math.abs(a.tx - a.ox) + Math.abs(a.tz - a.oz) < 0.05) {
+            a.wait -= dt;
+            if (a.wait <= 0) {
+              const ang = R() * Math.PI * 2;
+              const r = roam * (0.35 + 0.65 * R());
+              a.tx = s.axis === 'z' ? 0 : Math.sin(ang) * r;
+              a.tz = s.axis === 'x' ? 0 : Math.cos(ang) * r;
+              if (s.axis === 'x') a.tx = (R() < 0.5 ? -1 : 1) * r;
+              if (s.axis === 'z') a.tz = (R() < 0.5 ? -1 : 1) * r;
+              a.wait = 2 + R() * 7;
+            }
+          }
+          let back = false;
+          let heading = 0;
+          if (a.crossing === 1) {
+            if (a.crossWait > 0) a.crossWait -= dt;
+            else if (!downNow && a.moveT <= 0) {
+              const left = a.cxTo - a.cx;
+              // the walk signal gives them about eight seconds for 25 m: a brisk, hurried crossing
+              const step = Math.min(Math.abs(left), (2.9 + 0.35 * a.speed) * dt);
+              a.cx += Math.sign(left) * step;
+              a.phase += dt * 9.5;
+              walk = 1.8;
+              heading = left > 0 ? Math.PI / 2 : -Math.PI / 2;
+              back = true;
+              if (Math.abs(a.cxTo - a.cx) < 0.05) {
+                // across: take a free place to wait on this side if there is one, else walk on and melt into the crowd
+                let k2 = -1;
+                for (let k = 0; k < slots.length; k++) {
+                  const o = slots[k];
+                  if (o.cw !== s.cw || Math.sign(o.x) === Math.sign(s.x) || slotOwner[k] >= 0 || o.busy > standLevel) continue;
+                  k2 = k;
+                  break;
+                }
+                const ax = s.x + a.ox + a.cx;
+                const az = s.z + a.oz;
+                slotOwner[a.slot] = -1;
+                a.crossing = 0;
+                a.cx = 0;
+                if (k2 >= 0) {
+                  a.slot = k2;
+                  slotOwner[k2] = i;
+                  a.ox = ax - slots[k2].x;
+                  a.oz = az - slots[k2].z;
+                  a.tx = a.tz = 0;
+                } else {
+                  a.slot = undefined;
+                  a.x = ax;
+                  a.z = az;
+                  a.leave = hash(i, 31) < 0.5 ? 1 : -1;
+                }
+                if (a.slot === undefined) {
+                  place(i, a, a.x, a.y, a.z, a.leave > 0 ? 0 : Math.PI, 1.0, a.pose);
+                  continue;
+                }
+              }
+            }
+          }
+          if (a.crossing === 0 && !downNow && a.moveT <= 0) {
+            const gx = a.tx - a.ox;
+            const gz = a.tz - a.oz;
+            const off = Math.hypot(gx, gz);
+            if (off > 0.04) {
+              const step = Math.min(off, 1.1 * dt);
+              a.ox += (gx / off) * step;
+              a.oz += (gz / off) * step;
+              back = off > 0.15;
+              heading = Math.atan2(gx, gz);
+              if (back) a.phase += dt * 4.4;
+              walk = back ? 0.9 : 0;
+            }
+          }
+          const s2 = slots[a.slot];
+          a.x = s2.x + a.ox + a.cx;
+          a.z = s2.z + a.oz;
           // weight shifts and glances live in the shader; a slow turn of the whole body now and then
           const x = a.x;
           const z = a.z;
-          yaw = s.yaw + Math.sin(t * 0.13 + i * 1.7) * 0.12;
-          if (downNow) yaw = downYaw(a);
-          else if (back) yaw = Math.atan2(-a.ox, -a.oz);
-          else {
-            const want = a.lookT > 0 ? THREE.MathUtils.clamp(wrapPi(Math.atan2(a.lookX - x, a.lookZ - z) - s.yaw), -2.4, 2.4) : 0;
-            a.yawOff += (want - a.yawOff) * Math.min(1, dt * 2.5);
-            yaw += a.yawOff;
+          let want = s2.yaw + Math.sin(t * 0.13 + i * 1.7) * 0.12;
+          if (downNow) {
+            yaw = downYaw(a);
+            a.yaw = yaw;
+          } else {
+            if (back) want = heading;
+            else {
+              const w = a.lookT > 0 ? THREE.MathUtils.clamp(wrapPi(Math.atan2(a.lookX - x, a.lookZ - z) - s2.yaw), -2.4, 2.4) : 0;
+              a.yawOff += (w - a.yawOff) * Math.min(1, dt * 2.5);
+              want += a.yawOff;
+            }
+            a.yaw += wrapPi(want - a.yaw) * Math.min(1, dt * 7);
+            yaw = a.yaw;
           }
           if (!downNow && d2cam < 40 * 40) react(i, a, x, z, yaw, dt);
           else if (downNow) a.look = 0;
-          a.yaw = yaw;
-        } else a.down = -1; // let go of their spot: fading out where they stood
+        } else {
+          a.down = -1; // let go of their spot: fading out where they stood (walking on, if they just crossed)
+          if (a.leave !== 0) {
+            a.z += a.leave * (0.9 + 0.3 * a.speed) * dt;
+            a.phase += dt * a.speed * 3.6;
+            walk = 0.6 + a.speed * 0.32;
+            yaw = a.leave > 0 ? 0 : Math.PI;
+          }
+        }
         place(i, a, a.x, a.y, a.z, yaw, walk, a.pose);
       } else {
         const sp = a.span!;

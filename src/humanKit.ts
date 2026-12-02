@@ -792,8 +792,8 @@ void pplPose(inout vec3 p, inout vec3 n) {
     float legK;
     if (!fwd) {
       fa = mix(-1.45, -0.2, s1) * lie;
-      py = mix(mix(0.96, 0.14, fall), 0.96, s2);
-      legT = -1.0; legK = 1.65;
+      py = mix(mix(0.96, mix(0.14, 0.2, s1), fall), 0.96, s2);
+      legT = mix(-1.0, -1.9, s1); legK = mix(1.65, 2.0, s1);
       armX = mix(-0.5, 0.5, s1); armZ = mix(1.0, 0.25, s1);
       hx = mix(hx, -0.3, lie);
     } else {

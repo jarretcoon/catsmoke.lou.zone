@@ -38,6 +38,8 @@ export interface KnockState {
   vz: number;
   yaw: number;
   y0: number;
+  /** fell forward onto hands and knees (else onto their back) */
+  fwd?: boolean;
 }
 
 export interface Rig {
@@ -860,44 +862,89 @@ export class StripCrowdSystem {
     const len = Math.hypot(dx, dz) || 1;
     dx /= len;
     dz /= len;
-    npc.mesh.rotation.y = Math.atan2(-dx, -dz);
-    npc.knock = { t: 0, vx: dx * power, vz: dz * power, yaw: npc.mesh.rotation.y, y0: Math.max(0, npc.mesh.position.y) };
+    // four in ten go down forward onto hands and knees, the rest on their back (as the sidewalk crowd's shader does)
+    const fwd = Math.random() < 0.4;
+    npc.mesh.rotation.y = fwd ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+    npc.knock = { t: 0, vx: dx * power, vz: dz * power, yaw: npc.mesh.rotation.y, y0: Math.max(0, npc.mesh.position.y), fwd };
   }
 
   public say(npc: { mesh: THREE.Group; speechSprite: THREE.Sprite | null; speechTimer: number }, text: string, duration = 2.6, accent?: string): void {
     this.setSpeech(npc, text, duration, accent);
   }
 
-  /** Returns true while the person is down (callers skip their normal behaviour). */
+  /**
+   * Returns true while the person is down (callers skip their normal behaviour). The fall bends at the hips and knees
+   * (on their back with knees up, or onto hands and knees), they lie a moment, then sit up or push up and stand:
+   * the same timeline as the crowd shader's pose 20 (humanKit.ts).
+   */
   public tickKnock(npc: Rig & { mesh: THREE.Group }, dt: number): boolean {
     const k = npc.knock;
     if (!k) return false;
     k.t += dt;
     const m = npc.mesh;
-    m.rotation.y = k.yaw;
-    if (k.t < 0.35) m.rotation.x = (-Math.PI / 2) * (k.t / 0.35);
-    else if (k.t < 3.2) m.rotation.x = -Math.PI / 2;
-    else if (k.t < 3.8) m.rotation.x = (-Math.PI / 2) * (1 - (k.t - 3.2) / 0.6);
-    else {
+    const t = k.t;
+    if (t >= 4.0) {
       m.rotation.x = 0;
       m.position.y = k.y0 < 0.2 ? 0 : k.y0;
+      npc.hips.rotation.set(0, 0, 0);
+      npc.hips.position.set(0, HIPS_Y, 0);
+      npc.spine.rotation.set(0, 0, 0);
+      npc.head.rotation.set(0, 0, 0);
       npc.knock = null;
       return false;
     }
+    const sm = (a: number, b: number, x: number) => {
+      const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
+      return u * u * (3 - 2 * u);
+    };
+    const mix = (a: number, b: number, u: number) => a + (b - a) * u;
+    const fall = sm(0, 0.4, t);
+    const gu = sm(2.9, 4.0, t);
+    const s1 = sm(0, 0.5, gu);
+    const s2 = sm(0.45, 1, gu);
+    const lie = fall * (1 - s2);
+    const flail = Math.sin(t * 17) * (1 - sm(0.3, 0.9, t));
+    const up = sm(0, 0.14, t) * (1 - sm(0.3, 0.55, t));
+    let pitch: number;
+    let pelvis: number;
+    let legT: number;
+    let legK: number;
+    let armX: number;
+    let armZ: number;
+    if (!k.fwd) {
+      pitch = mix(-1.5, -0.2, s1) * lie;
+      pelvis = mix(mix(0.96, mix(0.14, 0.2, s1), fall), 0.96, s2);
+      legT = mix(-1.0, -1.9, s1);
+      legK = mix(1.65, 2.0, s1);
+      armX = mix(-0.5, 0.5, s1);
+      armZ = mix(1.0, 0.25, s1);
+    } else {
+      pitch = mix(1.25, 0.45, s1) * lie;
+      pelvis = mix(mix(0.96, mix(0.47, 0.62, s1), fall), 0.96, s2);
+      legT = -pitch;
+      legK = 1.5;
+      armX = -pitch;
+      armZ = 0.14;
+    }
+    m.rotation.y = k.yaw;
+    m.rotation.x = pitch;
     m.position.x += k.vx * dt;
     m.position.z += k.vz * dt;
     const damp = Math.max(0, 1 - dt * 3.5);
     k.vx *= damp;
     k.vz *= damp;
-    m.position.y = k.y0 + (k.t < 0.3 ? Math.sin((k.t / 0.3) * Math.PI) * 0.35 : 0.05);
-    const flail = k.t < 3.2 ? Math.sin(k.t * 18) * (k.t < 0.8 ? 1.2 : 0.25) : 0;
-    npc.leftArm.rotation.x = -1.4 + flail;
-    npc.rightArm.rotation.x = -1.4 - flail;
-    npc.leftLeg.rotation.x = 0.3 + flail * 0.5;
-    npc.rightLeg.rotation.x = -0.3 - flail * 0.5;
-    npc.leftShin.rotation.x = 0.35 + Math.max(0, flail) * 0.6;
-    npc.rightShin.rotation.x = 0.35 + Math.max(0, -flail) * 0.6;
-    npc.leftFore.rotation.x = npc.rightFore.rotation.x = -0.5;
+    // the hop as they go: up a little, then the pelvis down to the ground
+    m.position.y = k.y0 + pelvis - 0.96 * Math.cos(pitch) + (t < 0.3 ? Math.sin((t / 0.3) * Math.PI) * 0.18 : 0);
+    npc.hips.rotation.set(0, 0, 0);
+    npc.hips.position.set(0, HIPS_Y, 0);
+    npc.spine.rotation.set(0, 0, 0);
+    npc.head.rotation.set(k.fwd ? -pitch * 0.85 * lie : -0.3 * lie, 0, 0);
+    npc.leftLeg.rotation.set(mix(0, legT + 0.3 * flail * (1 - fall), lie), 0, 0);
+    npc.rightLeg.rotation.set(mix(0, legT - 0.3 * flail * (1 - fall), lie), 0, 0);
+    npc.leftShin.rotation.x = npc.rightShin.rotation.x = mix(0.2, legK, lie);
+    npc.leftArm.rotation.set(mix(0, mix(armX, -2.0 + flail * 0.7, up), lie), 0, mix(0.07, armZ + 0.25 * up, lie));
+    npc.rightArm.rotation.set(mix(0, mix(armX, -2.0 - flail * 0.7, up), lie), 0, -mix(0.07, armZ + 0.25 * up, lie));
+    npc.leftFore.rotation.x = npc.rightFore.rotation.x = mix(-0.15, -0.35, lie);
     return true;
   }
 
