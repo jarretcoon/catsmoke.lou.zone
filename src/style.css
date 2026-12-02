@@ -1495,6 +1495,14 @@ kbd {
   gap: 0.5rem;
 }
 
+/* A phone held sideways: Lou's phone button (phone.css) sits beside the menu button on the top row, so keep the HUD clear
+   of both; with room for only the menu button the last stat (Swag) slid under the phone. */
+@media (pointer: coarse) and (max-height: 520px) {
+  .hud--touch .hud-top {
+    right: calc(max(0.6rem, env(safe-area-inset-right)) + 6.6rem);
+  }
+}
+
 .hud--touch .hud-menu-btn {
   top: max(0.6rem, env(safe-area-inset-top));
   right: max(0.6rem, env(safe-area-inset-right));
