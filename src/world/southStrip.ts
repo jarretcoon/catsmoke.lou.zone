@@ -18,6 +18,7 @@ import { MGM, buildMGMRotunda, mgmFloorSet, mgmMarquee } from './mgmInterior';
 import { uvScale } from './themedKit';
 import { NY, nynyMarquee, nynyVillageSet } from './nynyInterior';
 import { buildAirport } from './airport';
+import { buildMandalayDistrict } from './mandalayDistrict';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -34,6 +35,7 @@ export function buildSouthStrip(b: WorldBuilder): void {
   buildTram(b);
   buildLuxor(b);
   buildMandalay(b);
+  buildMandalayDistrict(b);
   buildWestSouth(b);
   buildAllegiant(b);
   buildShowcase(b);
@@ -1512,20 +1514,18 @@ function buildMandalay(b: WorldBuilder): void {
   for (const [x, z] of [
     [-23.2, 626],
     [-23.2, 640],
-    [-23.2, 667.5],
     [-23.2, 692.5],
     [-24, 697.5],
     [-36.5, 671],
     [-37, 690],
     [-31, 694],
-    [-24.5, 667],
     [-45, 640],
     [-45, 702],
   ]) palmInto(mg, x, z, 7 + (seed % 4) * 0.7, seed++);
 
   // Four Seasons (own lobby + porte-cochère at the south end)
-  b.box(-36, 0, 706.5, 16, 8, 13, mat(0xe8dcc4, 0.7), true);
-  mg.box(mat(0xcab896, 0.6), -36, 8.2, 706.5, 16.6, 0.5, 13.6);
+  b.box(-36, 0, 706.5, 16, 8, 12, mat(0xe8dcc4, 0.7), true);
+  mg.box(mat(0xcab896, 0.6), -36, 8.2, 706.5, 16.6, 0.5, 12.6);
   mg.box(mat(0x2a2620, 0.4, 0.5), -24, 4.6, 706.5, 8, 0.4, 9);
   b.add(mesh(new THREE.BoxGeometry(7.6, 0.06, 8.6), basic(0xfff0d8), -24, 4.38, 706.5));
   for (const cxx of [-21, -27]) for (const czz of [702.5, 710.5]) {
@@ -1540,42 +1540,17 @@ function buildMandalay(b: WorldBuilder): void {
   tower(b, { x: -102, z: 636, w: 12, d: 30, h: 46, facade: { wall: '#9a7638', mullion: '#c09a50', glass: '#5a4022', lit: '#ffe0a8', cols: 10, rows: 28, style: 2, seed: 420 }, rotY: 0.12, metal: 0.75, rough: 0.2, accent: 0xffd27a });
   sign(b, 'W', '#000000', '#ffffff', 4, 4, -95.75, 33, 636, Math.PI / 2 + 0.12, undefined, 0.3);
 
-  // Mandalay Bay Beach (wave pool + sand) behind the tower
-  ground(b, -95, -140, 676, 714, 0xe2cfa4, L0, 0.98);
-  const pool = new THREE.MeshStandardMaterial({ color: 0x2bb6d9, roughness: 0.05, metalness: 0.2, emissive: 0x0b4a66, emissiveIntensity: 0.5 });
-  b.floor(-118, 695, 28, 24, pool, 0.06);
-  b.waterZones.push({ name: 'Mandalay Bay Beach Wave Pool', minX: -132, maxX: -104, minZ: 683, maxZ: 707, y: 0.06 });
-  b.feature({ kind: 'water', x: -118, z: 695, w: 28, d: 24, color: '#2bb6d9' });
-  const lounger = mat(0xf4f1ea, 0.6);
-  const umb = mat(0xe8541a, 0.7, 0, { side: THREE.DoubleSide });
-  for (let z = 680; z <= 710; z += 3.4) {
-    for (const lx of [-99, -136]) {
-      mg.box(lounger, lx, 0.3, z, 1.8, 0.3, 0.8);
-      if (Math.round(z) % 2 === 0) {
-        mg.beam(mat(0xdddddd, 0.4, 0.5), v3(lx + 1.2, 0, z), v3(lx + 1.2, 2.4, z), 0.04, 4);
-        mg.add(new THREE.ConeGeometry(1.4, 0.5, 8, 1, true).translate(lx + 1.2, 2.5, z), umb);
-      }
-    }
-  }
-  for (const [x, z] of [
-    [-97, 678],
-    [-97, 712],
-    [-138, 678],
-    [-138, 712],
-    [-118, 711],
-  ]) palmInto(mg, x, z, 6.6, seed++);
-  sign(b, 'MANDALAY BAY BEACH', '#0a2a30', '#ffd27a', 7, 1.1, -118, 2.6, 676.4, Math.PI, 'WAVE POOL • LAZY RIVER', 0.12);
+  // Mandalay Bay Beach (wave pool, lazy river, cabanas, Tailgate Beach Club): mandalayBeach.ts
   mg.flush(b);
 
   b.building(tcx, tcz, 56, 56, '#d4a640', 'Mandalay Bay');
   b.building(-65, 673, 38, 50, '#c9a26a');
   b.building(-102, 636, 12, 30, '#9a7638', 'W');
-  b.building(-36, 706.5, 16, 13, '#e8dcc4', 'Four Seasons');
+  b.building(-36, 706.5, 16, 12, '#e8dcc4', 'Four Seasons');
   b.zone('Mandalay Bay', -145, -19, zN, zS);
   b.zone('W Las Vegas', -110, -94, 620, 652);
   b.zone('Four Seasons Las Vegas', -44, -19, 699, zS);
-  b.zone('Mandalay Bay Beach', -140, -95, 676, 714);
-  b.crowd.tourists.push({ pts: [[-38, 652], [-38, 666], [-26, 666], [-26, 652]], prop: 'yard-drink' }, { pts: [[-110, 680], [-128, 680], [-128, 710], [-110, 710]], prop: 'yard-drink' });
+  b.crowd.tourists.push({ pts: [[-38, 652], [-38, 666], [-26, 666], [-26, 652]], prop: 'yard-drink' });
 }
 
 /** West side between Four Seasons Dr and Russell Rd: desert-landscaped berm + billboard. */

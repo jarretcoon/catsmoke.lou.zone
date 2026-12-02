@@ -64,6 +64,9 @@ export const RIDESHARE_SPOTS: RideshareSpot[] = [
   // Encore's drive (z −557.5…−548.5, canopy x 33…47): taxis queue on the south side, rides stop in the north lane
   // between the canopy's columns. No median cut here, so right turns out only.
   { id: 'encore-drive', name: 'Encore · porte-cochère', zc: -553, dir: -1, x: 30, half: 4.5, driveOff: 2.3, curbOff: 2.4, x0: 19, x1: 55, drive: true, rightOut: true },
+  // Mandalay Bay's porte-cochère (drive x −42…−19, z 655…669; the taxi line holds the north lane, so rides use the south curb) and the Four Seasons' own drive (Four Seasons Dr, z 716.2, mandalayDistrict.ts).
+  { id: 'mandalay-drive', name: 'Mandalay Bay · porte-cochère', zc: 662, dir: 1, x: -29, half: 7, driveOff: 3.5, curbOff: 5.4, x0: -42, x1: -19, drive: true, rightOut: true, signOff: 6.6 },
+  { id: 'fourseasons-drive', name: 'Four Seasons · Four Seasons Dr', zc: 716.2, dir: 1, x: -36, half: 3.5, driveOff: 1.75, curbOff: 2.4, x0: -56, x1: -19, drive: true, rightOut: true, signOff: 4.4 },
 ];
 
 /** Where a zone's sign stands (on the sidewalk just past the curb), for the Uber / Lyft sign or the Waymo flag. */

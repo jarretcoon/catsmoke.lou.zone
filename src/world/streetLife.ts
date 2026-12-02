@@ -146,7 +146,7 @@ function buildPorteCocheres(b: WorldBuilder): void {
   taxiSign(-27, 653.4, 0);
   // Four Seasons (canopy x −28…−20, z 702…711)
   stand(-20.6, 701.2, Math.PI / 2);
-  cart(-22.4, 713.4, 0.4);
+  cart(-22.4, 711.2, 0.4);
 }
 
 // ---------------------------------------------------------------- shade structures with misters
