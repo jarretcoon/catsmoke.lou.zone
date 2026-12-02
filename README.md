@@ -82,19 +82,70 @@ curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine
 
 The field order is listed at the top of `worker/index.ts`.
 
+## Deploying
+
+`main` is protected: changes land only through a pull request whose required checks pass (**Game check**, below, and
+**Workers Builds: catsmoke-lou-zone**), and merging deploys the live site.
+
+- Every pull request gets a preview build from Cloudflare (a link in the PR); previews write their stats to
+  `catsmoke_stats_preview`, never the real numbers.
+- Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
+  under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
+  build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
+- To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare
+  dashboard (the Worker's Deployments tab) while the revert goes through.
+- Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats dataset (see
+  `wrangler.jsonc`).
+
 ## Checks
 
-Every pull request runs the **Game check** (`.github/workflows/check.yml`). It builds the game, opens it
-in a headless browser, checks it reaches "Ready" with no errors, and takes a dozen fixed snapshots
-(`checks/postcards.json`). Each snapshot is measured for draw calls (against a budget per view), brightness,
-blown-out white and black frames. The snapshots are posted in a PR comment next to `main`'s.
+Every pull request runs the **Game check** (`.github/workflows/check.yml`; about 25 minutes). It builds the game
+(`bun run build`, which type-checks first) and a check copy of it (`bun run build:check`: the live build plus the
+`window.__game` test hooks), opens the check copy in headless Chromium with software WebGL (GitHub's machines have no GPU),
+and:
+
+1. Fails if any file of the live build is over Cloudflare's 25 MiB per-file limit (sizes are otherwise only reported, with no budget).
+2. Fails if the game doesn't reach "Ready", prints any console error or uncaught exception, or a request fails. (Console warnings don't fail.)
+3. Starts a new game and takes the fixed **postcards** in `checks/postcards.json`: a place, a time of day and a camera
+   each. Every postcard is measured for **draw calls** (the same on any machine, so it catches heavy changes; each has a
+   budget, `maxCalls`), triangles, brightness, how much is blown out to white, and whether it came out black. A postcard
+   fails when it is over its draw-call budget or comes out black; a mostly white one only warns.
+
+The postcards are dealt round-robin over 4 machines side by side (`--shard=i/4`); `scripts/merge-check.mjs` joins them into
+one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
+The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
+`check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.
+
+- **A new view or heavier content** (a shop, a sign wall, a crowd) can push a postcard over its `maxCalls`. Fix the content if you
+  can; if the new total is the honest cost, raise that postcard's `maxCalls` in the same pull request.
+- **Add a postcard** for new content by adding an entry to `checks/postcards.json` (`id`, `label`, `time`, `tp` [x, y, z],
+  `cam` [yaw, pitch, distance], `maxCalls`; optional `keys`, `face`, `press`, `settle`). Aim for a view that shows the new thing.
+- A run for a pull request is cancelled when the branch is pushed again. Failures that mention a budget are real, not flakes:
+  the draw-call counts don't depend on the machine.
 
 Run it locally (uses your installed Chrome):
 
 ```sh
 bun run build && bun run build:check
-bun run check          # software WebGL, like GitHub; add -- --gpu for this machine's GPU
+bun run check                          # software WebGL, like GitHub
+bun run check -- --gpu                 # this machine's GPU: much faster, numbers differ slightly
+bun run check -- --gpu --only=lou-night,lou-gallop-night   # just those views
+bun run check -- --list                # the view ids a run would take
 ```
+
+Other options: `--shard=i/n`, `--out=dir` (write there instead of `check-out/`). Several runs at once share one GPU, so use
+`--only` on a busy machine.
+
+## URL options and dev hooks
+
+These work on the live site too, for testing (nothing is saved):
+
+- `?quality=low|medium|high|ultra|auto`: pick the graphics level for this page load. `?autoq`: let Auto adjust even under automation.
+- `?stats=0` sends no stats; `?stats=1` forces them on a dev server.
+
+`bun run dev` and the check build also expose `window.__game` (`tp(x, y, z)`, `cam(yaw, pitch, dist)`, `advance(seconds)`,
+`snap()`, `bench(n)`, `driveAt(...)`, the renderer, scene and world) and `window.__tiers` (the graphics levels, editable live). They
+are never in the live build. `scripts/check.mjs` and the postcards are the best examples of using them.
 
 ## Notes
 
@@ -104,5 +155,9 @@ storm scene made for this game.
 
 Street layouts, building footprints and names in some districts (the Sphere district round Sands Ave,
 Koval Ln and Manhattan St, and T-Mobile Arena / The Park / I-15 / Dean Martin Dr) follow OpenStreetMap. Map data © OpenStreetMap contributors (ODbL).
+
+Credits and licences for everything the game uses (three.js, the Draco decoder, OpenStreetMap) are in `public/credits.html` and
+`public/licenses.txt` (live at `/credits` and `/licenses.txt`, linked from the title screen). What the game stores and sends is
+in `public/privacy.html` (`/privacy`) and the Stats section above.
 
 Copyright © 2026 Jarret Coon. All rights reserved.
