@@ -309,10 +309,10 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
     k.box(vcMat(0.2, 0.3), 0x16161a, 43.2, 1.19, -745, 1.8, 0.06, 9.0);
     k.box(glowMat(), 0x7ab8ff, 42.38, 0.1, -745, 0.03, 0.06, 8.6);
     k.box(vcMat(0.3, 0.8), 0xc9a24a, 42.4, 0.6, -745, 0.04, 1.0, 8.6);
-    for (const z of [-747.8, -745, -742.2]) ppl.standing.push({ x: 44.3, z, rot: Math.PI / 2, shirt: 0xf4f4f0, vest: 0x0c1a33 });
+    for (const z of [-747.8, -745, -742.2]) ppl.standing.push({ x: 44.3, z, rot: -Math.PI / 2, shirt: 0xf4f4f0, vest: 0x0c1a33 });
     sheet.quad(k, sDesk, ix1 - 0.2, 3.0, -745.8, 4.0, 0.78, -Math.PI / 2); // between the wall piers at -748.3 and -743.3
     // guests at the desk
-    ppl.standing.push({ x: 41.3, z: -746.6, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[2] }, { x: 41.4, z: -743.4, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[5] });
+    ppl.standing.push({ x: 41.3, z: -746.6, rot: Math.PI / 2, shirt: GUEST_SHIRTS[2] }, { x: 41.4, z: -743.4, rot: Math.PI / 2, shirt: GUEST_SHIRTS[5] });
     // Chez Bon Bon: a pink-lit patisserie counter along the south wall
     {
       const x0 = ix0 + 2.5;
