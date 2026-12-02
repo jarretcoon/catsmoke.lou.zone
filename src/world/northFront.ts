@@ -15,7 +15,7 @@ import './northFrontCatalogs';
  */
 
 /** The one sign / window atlas of the north-a areas. */
-export const NA = new ShopAtlas('northA', 2048, 3072);
+export const NA = new ShopAtlas('northA', 2048, 4096);
 
 export type Face = 'E' | 'W' | 'N' | 'S';
 export type NStyle = 'brick' | 'stone' | 'modern' | 'stucco' | 'glass';
