@@ -20,6 +20,7 @@ import { uvScale } from './themedKit';
 import { NY, nynyMarquee, nynyVillageSet } from './nynyInterior';
 import { buildAirport } from './airport';
 import { buildMandalayDistrict } from './mandalayDistrict';
+import { buildVacantLots } from './vacantLots';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -2216,8 +2217,12 @@ function buildEastLots(b: WorldBuilder): void {
   const scrub = mat(0x7a8a5a, 0.95);
   const scatter = (z0: number, z1: number, n: number, seed: number) => {
     for (let i = 0; i < n; i++) {
-      const x = 24 + (((i * 0.618 + seed) % 1) * (xE - 30));
-      const z = z0 + 3 + (((i * 0.382 + seed * 1.7) % 1) * (z1 - z0 - 6));
+      // hashed positions (the old golden-ratio walk lined every bush up on one diagonal)
+      const hx = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      const hz = Math.sin(i * 39.346 + seed * 11.135) * 24634.6345;
+      const x = 24 + (hx - Math.floor(hx)) * (xE - 30);
+      const z = z0 + 3 + (hz - Math.floor(hz)) * (z1 - z0 - 6);
+      if (z0 > 700 && x > 56 && z > 728) continue; // the Hacienda lot's graded pad and the Recharge Zone (vacantLots.ts)
       mg.add(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0).scale(1, 0.6, 1).translate(x, 0.25, z), scrub);
     }
   };
@@ -2296,6 +2301,7 @@ function buildEastLots(b: WorldBuilder): void {
   billboard(b, mg, 32, 752, 'FOR LEASE', 'STRIP FRONTAGE • 27 ACRES', '#ffffff', '#c8202e');
   b.zone('Vacant Lot (Hacienda)', 19, xE, c0, c1);
   mg.flush(b);
+  buildVacantLots(b, { chainLink, towerCrane });
 }
 
 // ================================================================ Pinball Hall of Fame + Dream (stalled)
