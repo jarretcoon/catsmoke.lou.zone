@@ -3,6 +3,7 @@ import { squashZ } from './harmonAve';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
@@ -262,22 +263,25 @@ const PARKED: Array<[CarKind, number]> = [
 ];
 
 /** A parked car with its lamps off (and no draw calls for them). */
-function parkedCar(i: number, x: number, z: number): THREE.Group {
+function parkedCar(b: WorldBuilder, i: number, x: number, z: number): THREE.Group {
   const [kind, color] = PARKED[i % PARKED.length];
-  const g = car(kind, color).group;
+  const built = car(kind, color);
+  const g = built.group;
   for (const ch of [...g.children]) {
     const m = ch as THREE.Mesh;
     if (m.isMesh && (m.material as THREE.Material).type === 'MeshBasicMaterial') g.remove(m);
     else if (m.isMesh) m.userData.clutter = true; // high garage decks: cull with street clutter, not the skyline
   }
-  return place(g, x, 0, z, i % 3 === 0 ? Math.PI : 0);
+  place(g, x, 0, z, i % 3 === 0 ? Math.PI : 0);
+  noteParkedCar(b, g, kind, color, built.length);
+  return g;
 }
 
 function parkCars(b: WorldBuilder, spots: Array<[number, number]>, every: number, seed: number): void {
   const cars: THREE.Object3D[] = [];
   spots.forEach(([x, z], i) => {
     if ((i * 7 + seed) % every !== 0) return;
-    cars.push(parkedCar(i + seed, x, z));
+    cars.push(parkedCar(b, i + seed, x, z));
   });
   mergeAdd(b, cars);
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
-import { farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
 import type { FacadeSpec } from './textures';
@@ -430,6 +430,9 @@ export class ParkedLotBuilder {
     const sc = new THREE.Vector3(1, 1, 1);
     const col = new THREE.Color();
     const grp = new THREE.Group();
+    const farSrc: FarSource = { live: false };
+    const farList: FarCar[] = [];
+    const zero = new THREE.Matrix4().makeScale(0.0001, 0.0001, 0.0001);
     for (let k = 0; k < 3; k++) {
       const sub = this.items.filter((it) => it.kind === k);
       if (!sub.length) continue;
@@ -441,6 +444,19 @@ export class ParkedLotBuilder {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         pm.setColorAt(i, col.setHex(it.color));
+        // a parked car Lou can steal: its instance goes when the full car takes its place
+        const far = makeFarCar(farKind(k, it.color), it.color, farSrc, true);
+        far.x = it.x;
+        far.y = it.y;
+        far.z = it.z;
+        far.yaw = it.rotY;
+        far.hide = () => {
+          pm.setMatrixAt(i, zero);
+          tm.setMatrixAt(i, zero);
+          pm.instanceMatrix.needsUpdate = true;
+          tm.instanceMatrix.needsUpdate = true;
+        };
+        farList.push(far);
       });
       pm.instanceMatrix.needsUpdate = true;
       tm.instanceMatrix.needsUpdate = true;
@@ -450,11 +466,13 @@ export class ParkedLotBuilder {
       grp.add(pm, tm);
     }
     b.scene.add(grp);
+    registerFarCars(b, farList);
     const cull2 = cullDist * cullDist;
     b.every(() => {
       const dx = viewer.cam.x - cx;
       const dz = viewer.cam.z - cz;
       grp.visible = dx * dx + dz * dz < cull2;
+      farSrc.live = grp.visible;
     });
   }
 }
@@ -560,7 +578,8 @@ export function buildInstancedTraffic(
         continue;
       }
       const span = c.lane.max - c.lane.min;
-      c.pos += c.lane.dir * c.lane.speed * dt;
+      c.pos += c.lane.dir * c.lane.speed * f.slow * dt;
+      easeFarCar(f, dt);
       if (c.pos > c.lane.max) c.pos -= span;
       if (c.pos < c.lane.min) c.pos += span;
     }
@@ -569,14 +588,17 @@ export function buildInstancedTraffic(
       batch.list.forEach((c, bi) => {
         const y = c.lane.yAt ? c.lane.yAt(c.pos) : 0;
         const yaw = c.lane.axis === 'z' ? (c.lane.dir === 1 ? 0 : Math.PI) : c.lane.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-        if (c.lane.axis === 'z') p.set(c.lane.lanePos, y, c.pos);
-        else p.set(c.pos, y, c.lane.lanePos);
         const f = c.far;
+        if (c.lane.axis === 'z') p.set(c.lane.lanePos + f.lat, y, c.pos);
+        else p.set(c.pos, y, c.lane.lanePos + f.lat);
         f.x = p.x;
         f.y = y;
         f.z = p.z;
         f.yaw = yaw;
-        f.speed = c.lane.speed;
+        f.speed = c.lane.speed * f.slow;
+        f.base = c.lane.speed;
+        f.latAx = c.lane.axis === 'z' ? 1 : 0;
+        f.latAz = c.lane.axis === 'z' ? 0 : 1;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
         m4.compose(p, q, f.taken ? gone : s);
         batch.pm.setMatrixAt(bi, m4);

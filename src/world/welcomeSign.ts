@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { car, mat, mesh, neonSign } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, canvasTex, ground, palmInto, paving, v3 } from './southKit';
@@ -396,7 +397,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     const cc = car(k, c);
     bakeGroup(cc.group);
     b.add(cc.group, -0.25, 0, z, 0);
-    b.collider(-1.2, 0.7, z - cc.length / 2, z + cc.length / 2, 0, 1.55);
+    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(-1.2, 0.7, z - cc.length / 2, z + cc.length / 2, 0, 1.55));
   }
   palmInto(mg, 0, zLot1 + 4.2, 6.6, 304);
   palmInto(mg, 0, zIsl1 - 2.2, 6.8, 303);

@@ -4,7 +4,7 @@ import { mat, signalLamps, trafficSignal } from './props';
 import { letters, placed } from './signKit';
 import { Merger, canvasTex, palmInto, v3 } from './southKit';
 import { streetBlade } from './stripSigns';
-import { farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
 
 /**
@@ -796,7 +796,8 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
           break;
         }
         c.v = THREE.MathUtils.lerp(c.v, target, Math.min(1, step * 2.2));
-        c.s += c.v * step;
+        c.s = Math.max(0, c.s + c.v * c.far.slow * step);
+        easeFarCar(c.far, step);
         if (c.s >= lane.len) {
           c.s = lane.len;
           c.hidden = true;
@@ -826,12 +827,15 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
         const yaw = Math.atan2(p.tx, p.tz);
         q.setFromAxisAngle(UP, yaw);
         const f = c.far;
-        f.x = p.x;
+        f.x = p.x + p.rx * f.lat;
         f.y = ROAD_Y;
-        f.z = p.z;
+        f.z = p.z + p.rz * f.lat;
         f.yaw = yaw;
-        f.speed = c.v;
-        m4.compose(pv.set(p.x, ROAD_Y, p.z), q, one);
+        f.speed = c.v * f.slow;
+        f.base = Math.max(1, c.v);
+        f.latAx = p.rx;
+        f.latAz = p.rz;
+        m4.compose(pv.set(f.x, ROAD_Y, f.z), q, one);
         bt.pm.setMatrixAt(i, m4);
         bt.tm.setMatrixAt(i, m4);
         if (lampOn) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
+import { noteParkedCar } from './carPool';
 import { car, mat } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, ground, v3 } from './southKit';
@@ -669,7 +670,7 @@ function stationAndMall(b: WorldBuilder, atlas: Atlas, mg: Merger, westFace: Fac
     const cc = car(k, c);
     bakeGroup(cc.group);
     b.add(cc.group, 23.8, 0, z, Math.PI / 2);
-    b.collider(21.3, 26.3, z - 1.1, z + 1.1, 0, 1.6);
+    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(21.3, 26.3, z - 1.1, z + 1.1, 0, 1.6));
   }
   b.building(35.5, 692.5, 11, 17, '#e9dcc4', 'Strip mall');
   b.zone('3999 Las Vegas Blvd S (McDonald’s • Subway • Panda Express)', 19.6, 44, 683, 702);
