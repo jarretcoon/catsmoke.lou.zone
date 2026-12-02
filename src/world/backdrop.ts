@@ -4,6 +4,40 @@ import { tower } from './buildings';
 import { makeDesertTexture, rng } from './textures';
 import { basic, mat, mesh, neonSign } from './props';
 import { STRIP } from './strip';
+import { CUT } from './i15Cut';
+
+/** A size x size ground plane centred on the origin, lying flat, with a rectangular hole; UVs match PlaneGeometry's. */
+function desertWithHole(size: number, hx0: number, hx1: number, hz0: number, hz1: number): THREE.BufferGeometry {
+  const h = size / 2;
+  const rects: Array<[number, number, number, number]> = [
+    [-h, hx0, -h, h],
+    [hx1, h, -h, h],
+    [hx0, hx1, -h, hz0],
+    [hx0, hx1, hz1, h],
+  ];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (const [x0, x1, z0, z1] of rects) {
+    const k = pos.length / 3;
+    for (const [x, z] of [
+      [x0, z0],
+      [x0, z1],
+      [x1, z1],
+      [x1, z0],
+    ]) {
+      pos.push(x, 0, z);
+      uv.push((x + h) / size, (h - z) / size);
+    }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill([0, 1, 0]).flat(), 3));
+  g.setIndex(idx);
+  return g;
+}
 
 /**
  * Everything past the playable corridor: the rest of the real skyline (in its real directions,
@@ -13,8 +47,8 @@ import { STRIP } from './strip';
 export function buildBackdrop(b: WorldBuilder): void {
   // Desert to the horizon (under the paved corridor)
   const desert = new THREE.MeshStandardMaterial({ map: makeDesertTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), desert);
-  ground.rotation.x = -Math.PI / 2;
+  // The plane has a rectangular hole over the I-15 trench at Tropicana, so the sunken freeway shows.
+  const ground = new THREE.Mesh(desertWithHole(3000, CUT.westX - 0.7, CUT.eastX + 0.7, CUT.zA, CUT.zD), desert);
   ground.position.y = -0.35;
   ground.receiveShadow = true;
   b.add(ground);
