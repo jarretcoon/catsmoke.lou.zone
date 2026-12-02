@@ -1,4 +1,5 @@
 import type { WorldBuilder } from './builder';
+import { buildMidStripBack } from './midStripBack';
 import { buildMidStripBellagio } from './midStripBellagio';
 import { buildMidStripCosmo } from './midStripCosmo';
 import { buildMidStripDirectories } from './midStripDirectories';
@@ -14,4 +15,5 @@ export function buildMidStrip(b: WorldBuilder): void {
   buildMidStripBellagio(b);
   buildMidStripCosmo(b);
   buildMidStripDirectories(b);
+  buildMidStripBack(b);
 }
