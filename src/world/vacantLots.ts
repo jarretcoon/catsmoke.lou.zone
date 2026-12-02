@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
 import { car, mat } from './props';
+import { buildRentalCenter } from './rentalCenter';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { freewayBillboard, signBoard } from './westKit';
 
@@ -16,13 +17,15 @@ export interface LotKit {
  * ground waiting for a developer. The Diamond lot now carries the stalled Nirvana Hotel (a nine-storey concrete
  * frame wrapped in netting behind plywood hoarding, a tower crane, site offices); the rear of every lot is fenced
  * and billboarded and the Reno Ave driveways are blocked with jersey barriers. The Recharge Zone convenience
- * store and fuel canopy stand south of Russell Rd (x 76…102, z 822…848).
+ * store and fuel canopy stand on the Hacienda lot's south edge (x 66…102, z 766…794), and the Strip Rental Car
+ * Center on its north-west corner (rentalCenter.ts).
  */
 export function buildVacantLots(b: WorldBuilder, kit: LotKit): void {
   const mg = new Merger();
   buildNirvana(b, mg, kit);
   buildLotEdges(b, mg, kit);
   buildRechargeZone(b, mg);
+  buildRentalCenter(b, mg, kit.chainLink);
   mg.flush(b);
 }
 

@@ -21,6 +21,7 @@ import { NY, nynyMarquee, nynyVillageSet } from './nynyInterior';
 import { buildAirport } from './airport';
 import { buildMandalayDistrict } from './mandalayDistrict';
 import { buildVacantLots } from './vacantLots';
+import { buildSouthStreetLights } from './southStreetLights';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -51,6 +52,7 @@ export function buildSouthStrip(b: WorldBuilder): void {
   buildBaliHai(b);
   buildWelcomeSign(b);
   buildSidewalkLife(b);
+  buildSouthStreetLights(b);
 }
 
 // ---------------------------------------------------------------- reserved edges
@@ -2223,6 +2225,7 @@ function buildEastLots(b: WorldBuilder): void {
       const x = 24 + (hx - Math.floor(hx)) * (xE - 30);
       const z = z0 + 3 + (hz - Math.floor(hz)) * (z1 - z0 - 6);
       if (z0 > 700 && x > 56 && z > 728) continue; // the Hacienda lot's graded pad and the Recharge Zone (vacantLots.ts)
+      if (z0 > 700 && x < 59 && z > 718 && z < 750) continue; // the rental car yard (rentalCenter.ts)
       mg.add(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0).scale(1, 0.6, 1).translate(x, 0.25, z), scrub);
     }
   };
