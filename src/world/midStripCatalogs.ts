@@ -220,3 +220,42 @@ Object.assign(CATALOGS, {
     ],
   },
 });
+
+// ================================================================ Via Bellagio's plaza wall (midStripBellagio.ts)
+Object.assign(CATALOGS, {
+  'van-cleef': {
+    title: 'Van Cleef & Arpels',
+    sub: 'Via Bellagio • high jewellery since 1906, in a case under glass',
+    greeting: 'Bonjour. Everything here is under glass. Lou has his nose on the glass. Please ask him to step back.',
+    bye: 'Au revoir',
+    items: [
+      gear('vc-clover', 'Jewellery', 'Vintage Alhambra Clover Charm', 'Four leaves of mother-of-pearl. Lou calls it luck. Collectible.', 480, true, [12, 'Lucky Clover']),
+      item('vc-chain', 'Jewellery', 'Gold Alhambra Chain', 'Wearable • +2 Swag', 950, { wear: 'gold-chain' }, 'SIGNATURE'),
+      gear('vc-box', 'Objets', 'Fairy Music Box', 'It plays La Vie en Rose. Lou sleeps on it. Collectible.', 320),
+    ],
+  },
+  'carbone-riviera': {
+    title: 'Carbone Riviera',
+    sub: 'Bellagio • Italian-American on the pool terrace • the spicy rigatoni',
+    greeting: 'Buonasera. Table for one cat? The spicy rigatoni vodka is the one. Lou has already ordered it.',
+    bye: 'Buona notte',
+    items: [
+      food('cr-rigatoni', 'Spicy Rigatoni Vodka', 'The one everyone orders. Tips ×1.4 for 3 min.', 36, 1.4, 1, 180, '🍝', 'THE ONE'),
+      food('cr-veal', 'Veal Parm', 'A plate you could sleep on. Tips ×1.3, sprint −5% for 3 min (heavy).', 68, 1.3, 0.95, 180, '🥩'),
+      drink('cr-spritz', 'Aperol Spritz', 'Poolside orange. 🍹 for 2 min.', 19, 120),
+      drink('cr-limoncello', 'Limoncello Flight', 'Three small glasses, one big smile. 🍹 for 3 min.', 28, 180, { degen: [6, 'Riviera Cat'] }),
+    ],
+  },
+  'bellagio-gallery': {
+    title: 'Bellagio Gallery of Fine Art',
+    sub: 'Bellagio • the gift shop at the door of the gallery',
+    greeting: 'Welcome to the gallery shop. Please do not knock anything off a pedestal. This applies to Lou.',
+    bye: 'Merci',
+    items: [
+      gear('bg-cards', 'Prints', 'Postcard Set (Monet)', 'Water lilies, twelve of them. Collectible.', 14),
+      gear('bg-print', 'Prints', 'Impressionist Print', 'A framed sunset on the Seine. Lou stares at the birds. Collectible.', 48, true, [5, 'Art Cat']),
+      item('bg-fedora', 'Apparel', 'Gallery Fedora', 'Wearable • +1 Swag', 55, { wear: 'fedora' }),
+      item('bg-espresso', 'Café', 'Espresso (from the café)', 'Sprint +25% for 60 s.', 5, { speed: 1.25, secs: 60, icon: '☕' }),
+    ],
+  },
+});

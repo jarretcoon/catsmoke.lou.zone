@@ -1,4 +1,4 @@
-import type { VapeFlavor } from './smoke';
+import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
 import type { TimePreset } from './vegasWorld';
 
 export type CosmeticId = 'aviators' | 'fedora' | 'gold-chain' | 'bowtie' | 'top-hat' | 'diamond-collar' | 'trucker-hat' | 'lei' | 'cheap-shades' | 'bandana' | 'cowboy-hat';
@@ -157,26 +157,50 @@ export const localSaveBackend: SaveBackend = {
   },
 };
 
-/** Fill in fields added after a save was written so old saves never crash the game. */
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity): number => (finite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
+const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 64))].slice(0, 400) : []);
+const FLAVORS = Object.keys(FLAVOR_COLORS) as VapeFlavor[];
+const TIME_PRESETS: readonly TimePreset[] = ['day', 'sunset', 'night', 'auto'];
+
+/**
+ * Turn whatever is in storage into a GameState the game can trust: every field is checked for its type and range
+ * and falls back to its default, so an old save, a hand-edited one or a half-written one can never crash the game
+ * at start-up (a save with a null position used to leave the title screen on "Loading the Strip..." for good).
+ * Returns null for something that isn't a save of this version at all.
+ */
 function migrate(raw: unknown): GameState | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const base = defaultState();
-  const r = raw as Partial<GameState>;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
   if (r.version !== 1) return null;
-  const merged: GameState = {
-    ...base,
-    ...r,
-    cosmetics: {
-      owned: Array.isArray(r.cosmetics?.owned) ? r.cosmetics!.owned : [],
-      equipped: Array.isArray(r.cosmetics?.equipped) ? r.cosmetics!.equipped : [],
-    },
-    stats: { ...base.stats, ...(r.stats ?? {}) },
-    goalsDone: Array.isArray(r.goalsDone) ? r.goalsDone : [],
-    upgrades: Array.isArray(r.upgrades) ? r.upgrades : [],
-    collectibles: Array.isArray(r.collectibles) ? r.collectibles : [],
+  const base = defaultState();
+  const rs = r.stats && typeof r.stats === 'object' ? (r.stats as Record<string, unknown>) : {};
+  const stats: Record<string, number | string[]> = {};
+  for (const [k, d] of Object.entries(base.stats)) stats[k] = Array.isArray(d) ? ids(rs[k]) : num(rs[k], d as number, 0, 1e12);
+  const p = Array.isArray(r.position) ? r.position : [];
+  const where = finite(p[0]) && finite(p[1]) && finite(p[2]) && Math.abs(p[0]) < 1500 && Math.abs(p[2]) < 1500 && p[1] > -3 && p[1] < 300;
+  const cos = r.cosmetics && typeof r.cosmetics === 'object' ? (r.cosmetics as Record<string, unknown>) : {};
+  return {
+    version: 1,
+    cash: num(r.cash, 0, 0, 1e12),
+    cigStash: Math.round(num(r.cigStash, base.cigStash, 0, 1e6)),
+    cigBurn: num(r.cigBurn, base.cigBurn, 0, 100),
+    isLit: flag(r.isLit, base.isLit),
+    deviceMode: oneOf(r.deviceMode, ['cig', 'vape'] as const, 'cig'),
+    hasVapeMod: flag(r.hasVapeMod, base.hasVapeMod),
+    vapeJuice: num(r.vapeJuice, base.vapeJuice, 0, 100),
+    vapeFlavor: oneOf(r.vapeFlavor, FLAVORS, base.vapeFlavor),
+    vip: flag(r.vip, false),
+    cosmetics: { owned: ids(cos.owned) as CosmeticId[], equipped: ids(cos.equipped) as CosmeticId[] },
+    goalsDone: ids(r.goalsDone),
+    upgrades: ids(r.upgrades),
+    collectibles: ids(r.collectibles),
+    timePreset: oneOf(r.timePreset, TIME_PRESETS, base.timePreset),
+    position: where ? [p[0] as number, p[1] as number, p[2] as number] : base.position,
+    yaw: num(r.yaw, base.yaw, -1000, 1000),
+    stats: stats as unknown as GameStats,
+    savedAt: num(r.savedAt, 0, 0),
   };
-  if (!Array.isArray(merged.stats.zonesVisited)) merged.stats.zonesVisited = [];
-  if (!Array.isArray(merged.stats.missionsDone)) merged.stats.missionsDone = [];
-  if (!Number.isFinite(merged.cash)) merged.cash = 0;
-  return merged;
 }

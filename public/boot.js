@@ -17,6 +17,11 @@
       text: 'Smoking Cat Simulator needs WebGL 2 with hardware graphics. Turn on "Use graphics acceleration when available" in your browser settings, update the browser or the graphics driver, or open the game in a current Chrome, Edge, Firefox or Safari.',
       button: 'Try again',
     },
+    old: {
+      title: 'This browser is too old for the Strip',
+      text: 'Smoking Cat Simulator needs a recent browser: Chrome or Edge 114, Safari 17 or Firefox 125, or newer. Update this one, or open the page in another.',
+      button: 'Try again',
+    },
     model: {
       title: "Lou didn't make it",
       text: "Lou's model couldn't be downloaded. Check your connection, then try again.",
@@ -55,6 +60,9 @@
   };
 
   document.addEventListener('DOMContentLoaded', function () {
+    // The menu and the goals list are popovers; a browser without them would show them open for good, and throw when
+    // the game tries to open them. Say what is needed instead.
+    if (typeof HTMLElement.prototype.showPopover !== 'function') window.__showFatal('old');
     var reload = $('fatal-reload');
     var reset = $('fatal-reset');
     if (reload) reload.addEventListener('click', function () { location.reload(); });

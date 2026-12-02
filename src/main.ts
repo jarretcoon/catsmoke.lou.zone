@@ -1,6 +1,6 @@
 import './firstPaint';
 import * as THREE from 'three';
-import { markAlive, showFatal } from './fatal';
+import { markAlive, showFatal, watchContext } from './fatal';
 import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -91,6 +91,7 @@ try {
   showFatal('webgl', e instanceof Error ? e.message : String(e));
   throw e;
 }
+watchContext(canvas);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2000,10 +2001,18 @@ const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 
+/** Frames in a row that threw: one logged line per streak, and after a second and a half the game says it's stuck. */
+let frameErrors = 0;
 function tick(now: number): void {
   if (isPaused) return;
   rafId = requestAnimationFrame(tick);
-  step(now);
+  try {
+    step(now);
+    frameErrors = 0;
+  } catch (e) {
+    if (frameErrors++ === 0) console.error('Frame error:', e);
+    if (frameErrors === 90) showFatal('crash', e instanceof Error ? e.message : String(e));
+  }
 }
 
 function step(now: number, render = true): void {
