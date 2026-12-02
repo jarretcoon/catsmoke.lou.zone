@@ -237,15 +237,17 @@ export function freewayGantrySign(
   x1: number,
   z: number,
   southFace: boolean,
-  boards: Array<{ x: number; w: number; lines: string[]; shield?: string; arrow?: 'down' | 'right' | 'left' }>
+  boards: Array<{ x: number; w: number; lines: string[]; shield?: string; arrow?: 'down' | 'right' | 'left' }>,
+  /** Height of the road the gantry stands on (below street level in a trench). */
+  y0 = 0
 ): void {
   const galv = mat(0x889098, 0.45, 0.78);
-  const yB = 8.4;
+  const yB = 8.4 + y0;
   // Portal uprights outside lanes
   for (const px of [x0, x1]) {
-    mg.beam(galv, v3(px, 0, z - 0.35), v3(px, yB + 2.2, z - 0.35), 0.18, 6);
-    mg.beam(galv, v3(px, 0, z + 0.35), v3(px, yB + 2.2, z + 0.35), 0.18, 6);
-    b.collider(px - 0.35, px + 0.35, z - 0.5, z + 0.5, 0, yB, true);
+    mg.beam(galv, v3(px, y0, z - 0.35), v3(px, yB + 2.2, z - 0.35), 0.18, 6);
+    mg.beam(galv, v3(px, y0, z + 0.35), v3(px, yB + 2.2, z + 0.35), 0.18, 6);
+    b.collider(px - 0.35, px + 0.35, z - 0.5, z + 0.5, y0, yB, true);
   }
   const xc = (x0 + x1) / 2;
   const span = Math.abs(x1 - x0);

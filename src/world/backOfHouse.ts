@@ -5,6 +5,7 @@ import { stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
+import { CUT } from './i15Cut';
 
 /**
  * Back of house: what's behind the resorts on the real Strip.
@@ -844,8 +845,9 @@ function berm(b: WorldBuilder, x: number, z0: number, z1: number, seed: number, 
   const R = rng(seed);
   const len = z1 - z0;
   const mound = new THREE.Mesh(new THREE.CylinderGeometry(width / 2, width / 2, len, 10, 1, false, 0, Math.PI), K.gravel);
-  mound.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-  mound.scale.set(1, 1, 0.35);
+  // lying along the road (z), bulging up: the half-pipe's axis goes to z, its bulge to y, its width to x
+  mound.rotation.set(Math.PI / 2, 0, Math.PI / 2, 'ZYX');
+  mound.scale.set(0.35, 1, 1);
   mound.position.set(x, 0, (z0 + z1) / 2);
   b.add(mound);
   const kit = desertPlantKit();
@@ -903,11 +905,8 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
     b.collider(X + 5.2, X + 5.6, z - 0.2, z + 0.2, 0, 9, true);
     lightPool(b, X + 2.6, z, 12);
   }
-  for (const [z0, z1] of [
-    [-402, -18],
-    [18, 210],
-    [232, 353],
-  ]) {
+  // (the sound wall stops where I-15 drops into its trench: interstate.ts gives that its own retaining wall and fence)
+  for (const [z0, z1] of [[-402, CUT.zA - 4]]) {
     const zc = (z0 + z1) / 2;
     b.box(-172.4, 0, zc, 0.5, 4.2, z1 - z0, mat(0xb4a48c, 0.9), true, false);
     for (let z = z0 + 2; z < z1; z += 6) b.add(new THREE.Mesh(BX(0.7, 4.4, 0.6), mat(0xa08e76, 0.9)), -172.3, 2.2, z);

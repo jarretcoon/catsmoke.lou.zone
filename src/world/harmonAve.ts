@@ -39,7 +39,7 @@ import { chainFenceInto } from './westKit';
  * garage across from the Signature at MGM Grand's three towers, Polo Towers' purple-lit edges, Marriott's
  * Grand Chateau with its green mansard, the Carriage House, and Topgolf's nets at Koval.
  * West of the Strip: between the Cosmopolitan's motor-lobby side and Crystals (ARTE MUSEUM), past Vdara and
- * the ARIA/Vdara garage to the I-15 Harmon bridge (interstate.ts) at x −148, z 221.
+ * the ARIA/Vdara garage to the I-15 crossing (interstate.ts, flat over the trench) at x −148, z 221.
  * The Boulevard side of the crossing (crosswalk on the south leg, the stop lines, the cut median) is the
  * 'Harmon Ave' entry in strip.ts CROSSWALKS; the 2012 skybridge just north of it is stripBridges.ts.
  */
@@ -58,7 +58,7 @@ const EAST: P[] = [
   [PARADISE_X - 7, HARMON_Z],
 ];
 /** West Harmon centreline (heading west from the Boulevard; its right side is north), jogging north round
- *  ARIA's crescent tip and then down onto the I-15 bridge deck at z 221. */
+ *  ARIA's crescent tip and then onto the flat I-15 crossing at z 221. */
 const WEST: P[] = [
   [-CURB, HARMON_Z],
   [-90, HARMON_Z],
