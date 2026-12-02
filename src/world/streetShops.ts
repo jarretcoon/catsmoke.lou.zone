@@ -199,7 +199,7 @@ export function buildStreetShops(b: WorldBuilder): void {
   // frontageTropHarmon.ts (Walgreens, CVS, The Crack Shack, Starbucks, …), where made-up rows stood.
 
   // West: the south-Strip strip mall (old-Vegas souvenir row)
-  const end = shopRow(b, -1, 716, [
+  const end = shopRow(b, -1, 724, [
     { kind: 'chapel', sign: 'chapel', width: 8.6, awning: AWNINGS.pink },
     { kind: 'trinkets', sign: 'souvenirs', width: 11, awning: AWNINGS.teal, variant: 1, spot: 'boutique' },
     { kind: 'slots', sign: 'slots', width: 11, awning: AWNINGS.red },
@@ -208,7 +208,7 @@ export function buildStreetShops(b: WorldBuilder): void {
     { kind: 'smoke', sign: 'smoke', width: 8.6, awning: AWNINGS.black, variant: 1, spot: 'abc', label: 'South Strip Smoke Shop' },
   ], { wall: 0xe8d8b8, height: 6.5, seed: 15, zoneName: 'South Strip Souvenir Row' });
   void end;
-  chapelKiosk(b, -15.5, 720, Math.PI / 2);
+  chapelKiosk(b, -15.5, 728, Math.PI / 2);
 
   // East: the giant gift shop at the north end
   shopRow(b, 1, -733, [
