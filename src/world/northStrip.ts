@@ -18,6 +18,8 @@ import { buildSaharaDistrict } from './saharaDistrict';
 import { buildSaharaFront } from './saharaFront';
 import { buildFashionShowFront } from './fashionShowFront';
 import { buildFashionAnchors } from './fashionShowAnchors';
+import { buildWynnFront } from './wynnFront';
+import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
 /**
@@ -42,6 +44,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildAdventuredome(b);
   buildWynn(b);
   buildEncore(b);
+  buildWynnFront(b); // Wynn Plaza's boutique row + the Encore wall's venue entrances (wynnFront.ts)
   buildWynnGolf(b);
   buildPeppermill(b);
   buildDiamondLot(b);
@@ -1339,7 +1342,7 @@ function buildEncore(b: WorldBuilder): void {
   for (let z = zS - 5; z > -546; z -= 9) {
     // the Encore casino (walk-in, encoreInterior.ts) fills the garden from z −500 to −546; keep the trees out front
     if (z < -494 && z > -547) {
-      if (Math.abs(z - -510) > 4 && Math.abs(z - -527) > 7) garden.push(place(roundTree(5.4 + (Math.round(-z) % 3) * 0.5, 0x3a6e34), 24.2, 0, z));
+      if (Math.abs(z - -510) > 4 && Math.abs(z - -527) > 7 && Math.abs(z - -521) > 24) garden.push(place(roundTree(5.4 + (Math.round(-z) % 3) * 0.5, 0x3a6e34), 24.2, 0, z));
       continue;
     }
     garden.push(place(roundTree(6 + (Math.round(-z) % 3) * 0.6, 0x3a6e34), 29, 0, z));
@@ -1455,16 +1458,10 @@ function buildWynnGolf(b: WorldBuilder): void {
     const green = part(new THREE.CircleGeometry(5, 24), mat(0x6fb04f, 0.9), x, 0.018, z, 0, -HALF_PI);
     course.push(green, mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 5), mat(0xf4f4f4, 0.5), x, 1.2, z), mesh(new THREE.BoxGeometry(0.02, 0.5, 0.8), mat(0xd8202a, 0.6), x, 2.15, z + 0.4));
   }
-  for (let i = 0; i < 26; i++) {
-    const x = x0 + 3 + ((i * 37) % (x1 - x0 - 30));
-    const z = zS - 4 - ((i * 53) % (zS - zN - 8));
-    if (Math.hypot(x - wx, z - wz) < 16) continue;
-    if (Math.abs(x - 160) < 4 && z > -500) continue;
-    course.push(place(i % 3 === 0 ? palmTree(7, false, i) : pine(5 + (i % 4) * 0.8, i), x, 0, z));
-  }
   course.push(mesh(new THREE.BoxGeometry(1.3, 1.0, 2.2), mat(0xf4f4f2, 0.5), 108, 0.8, -500), mesh(new THREE.BoxGeometry(1.4, 0.08, 2.0), mat(0x2a6a3a, 0.6), 108, 2.0, -500));
   for (const dz of [-0.8, 0.8]) course.push(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 4), mat(0x333333, 0.5), 108.6, 1.5, -500 + dz));
   mergeAdd(b, course);
+  buildGolfCourse(b); // hills, fairways, greens, bunkers, a pond, cart paths, tee signs, groves (wynnGolf.ts)
   b.zone('Wynn Golf Club', x0, x1, zN, zS);
 }
 
