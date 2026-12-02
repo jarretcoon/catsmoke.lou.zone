@@ -1,0 +1,66 @@
+[
+  {
+    "id": "linq-strip-day",
+    "label": "The LINQ Strip front: Wine & Spirits, Dunkin', Hash House A Go Go under the silver wave canopy, TAG Sports Bar above (day)",
+    "time": "day",
+    "tp": [
+      12,
+      0.3,
+      -117
+    ],
+    "cam": [
+      -1.5708,
+      0.12,
+      13
+    ],
+    "maxCalls": 900
+  },
+  {
+    "id": "linq-strip-night",
+    "label": "The LINQ Strip front after dark: the glowing canopy edge, lit pavilion, TAG screens, Guy Fieri's (night)",
+    "time": "night",
+    "tp": [
+      12,
+      0.3,
+      -117
+    ],
+    "cam": [
+      -1.5708,
+      0.12,
+      13
+    ],
+    "maxCalls": 850
+  },
+  {
+    "id": "linq-candy-night",
+    "label": "The LINQ Promenade: I Love Sugar and the Candy Martini Bar sign overhead (night)",
+    "time": "night",
+    "tp": [
+      57.5,
+      0.3,
+      -103
+    ],
+    "cam": [
+      3.14159,
+      -0.15,
+      7
+    ],
+    "maxCalls": 1590
+  },
+  {
+    "id": "linq-garage-day",
+    "label": "The LINQ garage north of the promenade, on Linq Ln (day)",
+    "time": "day",
+    "tp": [
+      121,
+      0.3,
+      -170
+    ],
+    "cam": [
+      3.14159,
+      0.25,
+      20
+    ],
+    "maxCalls": 1575
+  }
+]

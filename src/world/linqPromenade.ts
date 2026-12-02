@@ -128,7 +128,7 @@ const TENANTS: Tenant[] = [
   { id: 'linq-doors', side: 'N', x0: 27.5, x1: 33, h: 8, d: 6, wall: 0x2a2a34, trim: 0x7a4dff, sign: 's:linq', win: 'casino', style: 'modern', skip: true },
   { id: 'sweetsin', side: 'N', x0: 33, x1: 38, h: 6.5, d: 6, wall: 0xf8e8f0, trim: 0xff8ad8, sign: 's:sweetsin', win: 'sweets', style: 'stucco', awning: 'awn:pink', shop: { kind: 'store', catalog: 'sweet-sin', label: 'Sweet Sin', hint: 'macarons, cake pops' } },
   { id: 'chayo', side: 'N', x0: 38, x1: 50, h: 9, d: 6, wall: 0x3a2a24, trim: 0xff6a3a, sign: 'chayo', signH: 1.8, win: 'bar', style: 'modern', patio: 3.4, shop: { kind: 'store', catalog: 'chayo', label: 'Chayo', hint: 'margaritas, tacos, the mechanical bull' } },
-  { id: 'offstrip', side: 'N', x0: 50, x1: 56, h: 7, d: 6, wall: 0x4a4a4e, trim: 0xffb000, sign: 's:offstrip', win: 'diner', style: 'modern', patio: 2.6 },
+  { id: 'offstrip', side: 'N', x0: 50, x1: 56, h: 7, d: 6, wall: 0x4a4a4e, trim: 0xffb000, sign: 's:offstrip', win: 'diner', style: 'modern', patio: 2.6, shop: { kind: 'store', catalog: 'off-the-strip', label: 'Off The Strip Bistro & Bar', hint: 'craft beer, steak and chops on the patio' } },
   { id: 'hatloft', side: 'N', x0: 56, x1: 62, h: 8, d: 9, wall: BRICK2, trim: CREAM, sign: 's:hatloft', win: 'hats', style: 'brick', awning: 'awn:black', shop: { kind: 'store', catalog: 'hat-loft', label: 'The Hat Loft', hint: 'cowboy hats, fedoras (Swag)' } },
   { id: 'welcome', side: 'N', x0: 62, x1: 72, h: 8.5, d: 10, wall: 0x1a2a5a, trim: 0xffcf3a, sign: 'welcome-shop', signH: 2.1, win: 'shop', style: 'modern', walkIn: true, shop: { kind: 'store', catalog: 'linq-souvenirs', label: 'Welcome to Fabulous Las Vegas', hint: 'souvenirs, hats, shades (Swag)' } },
   { id: 'osheas', side: 'N', x0: 72, x1: 81, h: 9, d: 10, wall: 0x0d4a24, trim: 0xf2d36a, sign: 'osheas', signH: 1.7, win: 'casino', style: 'stucco', awning: 'awn:green', shop: { kind: 'store', catalog: 'osheas', label: "O'Sheas", hint: '$3 beer, beer pong' } },
@@ -778,14 +778,10 @@ export function buildLinqPromenade(b: WorldBuilder): void {
     b.collider(lx - 2, lx + 2, -106.4, -101.6, 0, 6.2, true);
   }
 
-  // behind the north row: the LINQ's back-of-house block and its self-parking garage (OSM: The LINQ
-  // Self Parking sits north of the promenade's east half, by LINQ Lane)
+  // behind the north row: the LINQ's back-of-house block; the self-parking garage north of it is the walkable
+  // one in backOfHouse.ts (OSM: The LINQ Self Parking sits north of the promenade's east half)
   k.box(M(), 0xd6d0c4, 101, 6, -125.5, 90, 12, 7);
-  for (let y = 3; y < 15; y += 3) k.box(M(), 0xbfb8aa, 120, y, -139, 52, 0.5, 22);
-  k.box(M(), 0xcfc8ba, 120, 7.5, -139, 50, 15, 20);
-  for (let lvl = 0; lvl < 4; lvl++) k.box(M(), 0x2a2a30, 120, 1.6 + lvl * 3.4, -128.96, 48, 1.4, 0.08);
   b.collider(56, 146, -129, -122, 0, 12, true);
-  b.collider(95, 145, -149, -129, 0, 15, true);
 
   const out = k.flush(b.root);
   for (const m of out) {
