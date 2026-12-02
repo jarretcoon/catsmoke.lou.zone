@@ -2,6 +2,7 @@ import type { WorldBuilder } from './builder';
 import { buildAriaWalkIn } from './ariaInterior';
 import { buildEncoreWalkIn } from './encoreInterior';
 import { buildFontainebleauWalkIn } from './fontainebleauInterior';
+import { buildForumAtlantis } from './forumAtlantis';
 import { buildHarrahsWalkIn } from './harrahsInterior';
 import { buildConservatoryWalkIn } from './bellagioConservatory';
 import { buildGalleryWalkIn } from './bellagioGallery';
@@ -30,4 +31,5 @@ export function buildWalkIns(b: WorldBuilder): void {
   buildLinqWalkIn(b);
   buildConservatoryWalkIn(b);
   buildGalleryWalkIn(b);
+  buildForumAtlantis(b);
 }
