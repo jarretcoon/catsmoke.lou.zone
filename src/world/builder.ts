@@ -77,7 +77,21 @@ export interface LightAnchor {
  * Use it to hide interiors and dynamic dressing nobody can see (things added straight to `b.scene`
  * are never culled by the world). `zone` is the cat's current zone name.
  */
-export const viewer = { cam: new THREE.Vector3(), cat: new THREE.Vector3(), zone: '' };
+export const viewer = {
+  cam: new THREE.Vector3(),
+  cat: new THREE.Vector3(),
+  zone: '',
+  /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */
+  catVel: new THREE.Vector3(),
+  /** Lou is bowling things over this frame (a pounce, or a ragdoll at speed): the street crowd can be knocked down. */
+  pounce: false,
+  /** The car the player is driving (`on` false on foot), for the street crowd to dodge, flinch from and be hit by. */
+  car: { on: false, x: 0, y: 0, z: 0, yaw: 0, speed: 0, hl: 2.4, hw: 1.0 },
+  /** Loud things main queues for the street crowd to flinch from and look at (it empties the queue each frame). */
+  noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
+  /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
+  knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+};
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. */
 export const INDOOR_ZONE = /Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop/;

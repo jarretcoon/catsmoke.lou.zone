@@ -669,9 +669,12 @@ const J = (i: number) => `vec3(${JOINT[i].map((v) => v.toFixed(4)).join(', ')})`
  * Per-instance attributes the crowd material reads:
  * - iColA (skin, top, bottom, hair) and iColB.xy (accessory, shoes): sRGB hex packed into floats (`packHex`);
  * - iColB.z = build (0.9 slim … 1.3 heavy), iColB.w = shirt print (PRINT);
- * - iStyle.x = option bits (OPT), iStyle.y = face style bits (FACE);
- * - iAnim = (stride phase, walk amount 0 = standing … 1 = a stroll … 2 = a run, pose, seed).
- *   Poses: 0 arms free, 1 looking at a phone, 2 filming with the phone up, 3 hands in pockets.
+ * - iStyle.x = option bits (OPT), iStyle.y = face style bits (FACE), iStyle.z = a head turn (radians from straight
+ *   ahead, 0 = the idle glances), iStyle.w = a flinch 0…1 (or, while down, 0 = fell backward / 1 = fell forward);
+ * - iAnim = (stride phase, walk amount 0 = standing … 1 = a stroll … 2 = a run, pose, seed + fade level).
+ *   Poses: 0 arms free, 1 looking at a phone, 2 filming with the phone up, 3 hands in pockets, 4 seated,
+ *   20 + t = knocked down t seconds ago (falls, lies, gets up). The seed is the fraction; the integer part is a
+ *   dither fade (0 = fully there, 1…8 = that many ninths visible), so people can arrive and leave without a pop.
  * The pose math matches `poseRig` in npcs.ts.
  */
 const CROWD_VERT_HEAD = /* glsl */ `
@@ -687,6 +690,7 @@ varying vec3 vAlt;
 varying float vEmit;
 varying float vCut;
 varying vec3 vSkin;
+varying float vFade;
 vec3 pplUnpack(float f) {
   float v = floor(f + 0.5);
   vec3 s = vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
@@ -718,7 +722,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
   float ph = iAnim.x;
   float w = iAnim.y;
   float pose = iAnim.z;
-  float seed = iAnim.w;
+  float seed = fract(iAnim.w);
   float s = sin(ph);
   float c = cos(ph);
   float idle = 1.0 - clamp(w * 3.0, 0.0, 1.0);
@@ -747,10 +751,66 @@ void pplPose(inout vec3 p, inout vec3 n) {
   if (pose > 0.5 && pose < 1.5) { aRx = -0.62; aRz = -0.14; fR = -1.45; hx = 0.38; hy *= 0.2; aLx *= 0.6; }
   else if (pose > 1.5 && pose < 2.5) { aRx = -1.3; aRz = -0.18; fR = -0.5; hx = -0.06; hy *= 0.2; }
   else if (pose > 2.5 && pose < 3.5) { aLx = 0.12 + aLx * 0.3; aRx = 0.12 + aRx * 0.3; fL = -0.45; fR = -0.45; aLz = 0.05; aRz = -0.05; }
-  else if (pose > 3.5) {
+  else if (pose > 3.5 && pose < 4.5) {
     // seated at a slot or a table: thighs forward, shins down, hands out in front, a little lower and leaning in
     tL = -1.5; tR = -1.5; kL = 1.45; kR = 1.5; aLx = -0.5; aRx = -0.55; fL = -0.8; fR = -0.7; aLz = 0.1; aRz = -0.1;
     roll *= 0.3; sway = 0.0; bob = -0.15; lean = 0.12; croll *= 0.4;
+  }
+  // reactions (streetCrowd.ts): a head turn toward something, a flinch, and the fall
+  float fa = 0.0;
+  float fdrop = 0.0;
+  if (pose < 20.0) {
+    float st = iStyle.w;
+    if (st > 0.002) {
+      // flinch: hands up, a hunch, knees give a little
+      aLx = mix(aLx, -1.15, st); aRx = mix(aRx, -1.25, st);
+      aLz = mix(aLz, 0.42, st); aRz = mix(aRz, -0.42, st);
+      fL = mix(fL, -1.5, st); fR = mix(fR, -1.6, st);
+      lean = mix(lean, -0.16, st);
+      hx = mix(hx, -0.12, st);
+      bob -= 0.04 * st;
+      kL += 0.3 * st; kR += 0.3 * st;
+      tL -= 0.2 * st; tR -= 0.2 * st;
+    }
+    if (abs(iStyle.z) > 0.0005) hy = iStyle.z;
+  } else {
+    // knocked down: arms fly up, a fall about the hips (on the back, or onto hands and knees), a moment on the ground,
+    // then a sit-up or a push-up and back on their feet
+    float ft = pose - 20.0;
+    bool fwd = iStyle.w > 0.5;
+    float fall = smoothstep(0.0, 0.4, ft);
+    float gu = smoothstep(2.7, 3.9, ft);
+    float s1 = smoothstep(0.0, 0.5, gu);
+    float s2 = smoothstep(0.45, 1.0, gu);
+    float lie = fall * (1.0 - s2);
+    float flail = sin(ft * 17.0 + seed * 6.0) * (1.0 - smoothstep(0.3, 0.9, ft));
+    float up = smoothstep(0.0, 0.14, ft) * (1.0 - smoothstep(0.3, 0.55, ft));
+    float py;
+    float armX;
+    float armZ;
+    float legT;
+    float legK;
+    if (!fwd) {
+      fa = mix(-1.45, -0.2, s1) * lie;
+      py = mix(mix(0.96, 0.14, fall), 0.96, s2);
+      legT = -1.0; legK = 1.65;
+      armX = mix(-0.5, 0.5, s1); armZ = mix(1.0, 0.25, s1);
+      hx = mix(hx, -0.3, lie);
+    } else {
+      fa = mix(1.25, 0.45, s1) * lie;
+      py = mix(mix(0.96, mix(0.47, 0.62, s1), fall), 0.96, s2);
+      legT = -fa; legK = 1.5;
+      armX = -fa; armZ = 0.14;
+      hx = mix(hx, -fa * 0.85, lie);
+    }
+    fdrop = py - 0.96;
+    tL = mix(tL, legT + 0.3 * flail * (1.0 - fall), lie); tR = mix(tR, legT - 0.3 * flail * (1.0 - fall), lie);
+    kL = mix(kL, legK, lie); kR = mix(kR, legK, lie);
+    aLx = mix(aLx, mix(armX, -2.0 + flail * 0.7, up), lie); aRx = mix(aRx, mix(armX, -2.0 - flail * 0.7, up), lie);
+    aLz = mix(aLz, armZ + 0.25 * up, lie); aRz = mix(aRz, -armZ - 0.25 * up, lie);
+    fL = mix(fL, -0.35, lie); fR = mix(fR, -0.35, lie);
+    roll *= 1.0 - lie; sway *= 1.0 - lie; twist *= 1.0 - lie; ctw *= 1.0 - lie; croll *= 1.0 - lie;
+    bob *= 1.0 - lie; lean = mix(lean, 0.0, lie);
   }
   // the chain, leaf to root
   if (bi == 4 || bi == 6) {
@@ -779,6 +839,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
   vec3 jh = ${J(0)};
   mat3 Rh = pplRY(twist) * pplRZ(roll);
   p = Rh * (p - jh) + jh + vec3(sway, bob, 0.0); n = Rh * n;
+  if (fa != 0.0 || fdrop != 0.0) { mat3 Rf = pplRX(fa); p = Rf * (p - jh) + jh + vec3(0.0, fdrop, 0.0); n = Rf * n; }
 }
 `;
 
@@ -818,6 +879,7 @@ export function crowdMaterial(): CrowdMaterial {
         if (pslot > 7.5 && pslot < 8.5) { sc = pplUnpack(iColA.z); cut = pplOn(${OPT.legPants}.0) ? -10.0 : pplOn(${OPT.legShorts}.0) ? 0.56 : 10.0; }
         else if (pslot > 8.5) { sc = pplUnpack(iColA.y); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? 1.25 : 10.0; }
         vCut = cut;
+        vFade = floor(iAnim.w) / 9.0;
         vSkin = pplUnpack(iColA.x);
         vColor.rgb = color.rgb * sc;
         vEmit = pslot > 6.5 && pslot < 7.5 ? 1.0 : 0.0;
@@ -828,10 +890,11 @@ export function crowdMaterial(): CrowdMaterial {
         vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);`
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying vec3 vSkin;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        if (vFade > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFade) discard;
         if (vRest.y < vCut) diffuseColor.rgb = vSkin;
         else {
           diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.025, 0.0, vRest.y - vCut);
@@ -850,8 +913,74 @@ export function crowdMaterial(): CrowdMaterial {
 export const packHex = (hex: number) => hex & 0xffffff;
 
 // ---------------------------------------------------------------- looks
-const CROWD_SKIN = [0xf6d3b8, 0xf2c8a8, 0xe2ae88, 0xd09a70, 0xc88c64, 0xb87a52, 0x9b6342, 0x7a4a2e, 0x6b412a, 0x4e2e1c];
-const CROWD_HAIR = [0x1c1512, 0x2a1a10, 0x4a2e1b, 0x6b4426, 0x9c6b30, 0xd8b158, 0xe6cf8a, 0x7b2c25, 0x8e939e, 0x111111, 0x3a2414];
+/**
+ * Skin and hair are drawn with weights chosen on purpose, not one in ten each: a Strip crowd by day is mostly fair
+ * to medium skin (visitors from all over, plus the sunburnt), with a good share of tan and brown and a real share of
+ * dark skin. The swatches are lit flat, so the mid and dark ones run a touch lighter than a photo's. Each person then
+ * gets their own small shift (see `varySkin`), so no two share a tone.
+ */
+const CROWD_SKIN: ReadonlyArray<readonly [number, number]> = [
+  [0xf6d3b8, 12], // fair
+  [0xf2c8a8, 14],
+  [0xe8b894, 16], // light
+  [0xd9a47c, 14], // light-medium
+  [0xcc9468, 11], // medium
+  [0xbd8258, 9], // tan
+  [0xa06a46, 9], // brown
+  [0x84543a, 6],
+  [0x6e422b, 5], // dark
+  [0x56331f, 4],
+];
+const CROWD_HAIR: ReadonlyArray<readonly [number, number]> = [
+  [0x1c1512, 16], // black
+  [0x111111, 6],
+  [0x2a1a10, 14], // dark brown
+  [0x3a2414, 10],
+  [0x4a2e1b, 10], // brown
+  [0x6b4426, 9],
+  [0x9c6b30, 6], // light brown, dark blond
+  [0xd8b158, 5], // blond
+  [0xe6cf8a, 3], // pale blond
+  [0x7b2c25, 2], // auburn
+  [0xa0482a, 2],
+  [0xc4622a, 2], // ginger
+  [0x8e939e, 3], // grey
+  [0xc9ccd2, 2], // silver
+  [0xe9e9e6, 1], // white
+  [0xe86fa3, 1], // dyed: pink, blue, purple, teal (the Strip)
+  [0x2f6fd0, 0.8],
+  [0x7a3fb0, 0.7],
+  [0x1fb5a8, 0.5],
+];
+/** One draw from a weighted palette. */
+function weighted(R: () => number, table: ReadonlyArray<readonly [number, number]>): number {
+  let total = 0;
+  for (const [, w] of table) total += w;
+  let r = R() * total;
+  for (const [c, w] of table) {
+    r -= w;
+    if (r < 0) return c;
+  }
+  return table[table.length - 1][0];
+}
+/**
+ * A person's own tone: a little lighter or darker, a bit warmer or cooler, and for the fair ones a chance of sunburn
+ * (pinker, redder) , since 'fair' on the Strip in August is mostly pink.
+ */
+function varySkin(hex: number, R: () => number): number {
+  let r = (hex >> 16) & 255;
+  let g = (hex >> 8) & 255;
+  let b = hex & 255;
+  const light = 1 + (R() - 0.5) * 0.09;
+  const warm = (R() - 0.5) * 10; // + warmer (more red, less blue)
+  const lum = (r + g + b) / 765;
+  const burnt = lum > 0.62 && R() < 0.22 ? 0.35 + R() * 0.65 : 0;
+  r = r * light + warm + burnt * 14;
+  g = g * light - burnt * 22;
+  b = b * light - warm * 0.8 - burnt * 24;
+  const c = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return (c(r) << 16) | (c(g) << 8) | c(b);
+}
 const CROWD_TOP = [0xff5a7a, 0x2ec4ff, 0xffc83d, 0x4de088, 0xb874ff, 0xff7b3b, 0xf2f0eb, 0x26354d, 0x111111, 0xd8352b, 0xf4f4f4, 0x1e8c5a, 0x0f0f12, 0xe8486b, 0xf4e04a, 0x6a2a8a, 0x7fb8e0, 0x8a5a3a, 0x2b3c5c, 0xc8c0a8];
 const CROWD_BOTTOM = [0x2b3c5c, 0x3b4d6b, 0x5a6f8a, 0x1a1a1e, 0x2c2b30, 0xd6cbb8, 0x8a7a5a, 0x453b31, 0x111114, 0x6a6a70, 0xf2f0eb];
 const CROWD_SHOE = [0xe9e6de, 0xf4f4f4, 0x2a2b30, 0x111111, 0x8a5a34, 0xd23b3b, 0x3a5a9a];
@@ -870,8 +999,9 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length) % a.length];
   const female = R() < 0.5;
   let opts = bit(female ? OPT.torsoF : OPT.torsoM);
-  let skin = pick(CROWD_SKIN);
-  let hair = pick(CROWD_HAIR);
+  const baseSkin = weighted(R, CROWD_SKIN);
+  let skin = varySkin(baseSkin, R);
+  let hair = weighted(R, CROWD_HAIR);
   let top = pick(CROWD_TOP);
   let bottom = pick(CROWD_BOTTOM);
   let acc = pick(CROWD_ACC);
@@ -947,7 +1077,7 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
     if (!(opts & bit(OPT.bag))) acc = pick(opts & bit(OPT.wideHat) ? [0xd8c49a, 0x2a2018, 0xf2efe6, 0xe6cf98] : CROWD_ACC);
   }
   if (R() < 0.22) face |= FACE.shades;
-  if (R() < 0.15 && skin === 0xf6d3b8) face |= FACE.blueEyes;
+  if (R() < 0.15 && baseSkin === 0xf6d3b8) face |= FACE.blueEyes;
   const br = R();
   if (br < 0.1) opts |= bit(OPT.backpack);
   else if (br < 0.16) opts |= bit(OPT.fanny);
