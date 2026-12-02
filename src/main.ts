@@ -30,7 +30,7 @@ import { installRideshare } from './rideshare';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
-import { INDOOR_ZONE } from './world/builder';
+import { INDOOR_ZONE, viewer } from './world/builder';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -675,6 +675,28 @@ function triggerPounce(): void {
   // the physics launches him now, so the clip starts at its leap (past the crouch and butt wiggle)
   motion.play(actions.Pounce ?? actions.Steal, 0.6, actions.Pounce ? 0.34 : 0);
   sfx.playMeow();
+}
+
+/** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
+function scoreStreetKnocks(): void {
+  for (const k of viewer.knocks.splice(0)) {
+    S.stats.knockdowns += 1;
+    emit('knockdown', {});
+    sfx.playBusted();
+    if (k.by === 'car') {
+      degen.add(75, 'Pedestrian Bowling');
+      crime(0.8);
+    } else {
+      degen.add(50, 'Tourist Bowling');
+      crime(0.45);
+      if (Math.random() < 0.4) {
+        const drop = 5 + Math.floor(Math.random() * 4) * 5;
+        S.cash += drop;
+        sfx.playCash();
+        showToast(`They dropped $${drop}. Finders keepers.`);
+      }
+    }
+  }
 }
 
 /** While pouncing (or ragdolling at speed) bowl over anyone in the way. */
@@ -1393,6 +1415,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyH':
       if (driving.active) {
         sfx.playHonk();
+        viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'horn' });
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 14 && !t.knock) {
             t.lookAtCat = 1.5;
@@ -1975,7 +1998,12 @@ function step(now: number, render = true): void {
     }
   }
 
+  // What the sidewalk crowd needs to know about Lou: how he is moving, and whether he is bowling people over
+  viewer.catVel.copy(catVelocity);
+  viewer.car.on = driving.active;
+  viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   world.update(dt, elapsed, catHolder.position, camera);
+  scoreStreetKnocks();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
   // The world keeps going (a hailed ride still drives up); chasers stop at arm's length and wait (npcs.ts).
@@ -1999,12 +2027,14 @@ function step(now: number, render = true): void {
     if (res.crashed) {
       sfx.playCrash();
       degen.add(30, 'Fender Bender');
+      viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
     sfx.setEngine(driving.speed);
     const carPos = driving.car!.mesh.position;
+    Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     if (Math.abs(driving.speed) > 4) {
       for (const npc of crowd.allPeople()) {
         if (npc.knock) continue;
