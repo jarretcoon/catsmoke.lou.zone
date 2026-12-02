@@ -159,6 +159,13 @@
     { "id": "ti-cove-night", "label": "Treasure Island: the village front across Sirens' Cove (night)", "time": "night", "tp": [-21, 0.55, -364], "cam": [1.5708, 0.38, 16], "maxCalls": 590 },
     { "id": "ti-village-n-day", "label": "Treasure Island terrace: Mystere box office, Senor Frog's, Gilley's (day)", "time": "day", "tp": [-69.5, 0.3, -380], "cam": [1.5708, 0.3, 11], "maxCalls": 485 },
     { "id": "ti-village-s-night", "label": "Treasure Island terrace: Jolly Roger and Sirens' Cove Margarita Bars, Starbucks (night)", "time": "night", "tp": [-69.5, 0.3, -352], "cam": [1.5708, 0.3, 11], "maxCalls": 405 },
-    { "id": "ti-kiosk-day", "label": "Treasure Island boardwalk: the Starbucks kiosk and the TI sign (day)", "time": "day", "tp": [-19, 0.3, -385], "cam": [0.4, 0.3, 12], "maxCalls": 1400 }
+    { "id": "ti-kiosk-day", "label": "Treasure Island boardwalk: the Starbucks kiosk and the TI sign (day)", "time": "day", "tp": [-19, 0.3, -385], "cam": [0.4, 0.3, 12], "maxCalls": 1400 },
+    { "id": "mall-atrium-day", "label": "Fashion Show: the atrium doors open onto the concourse (day)", "time": "day", "tp": [-44, 0.3, -455], "cam": [1.5708, 0.3, 9], "maxCalls": 500 },
+    { "id": "mall-concourse-day", "label": "Fashion Show mall: the concourse, tenants and kiosks (day)", "time": "day", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 430 },
+    { "id": "mall-foodcourt-day", "label": "Fashion Show mall: the food court counters and tables (day)", "time": "day", "tp": [-84, 0.3, -459], "cam": [0, 0.3, 9], "maxCalls": 1120 },
+    { "id": "mall-south-day", "label": "Fashion Show mall: south wall tenants (Sephora, Nike, Apple) (day)", "time": "day", "tp": [-76, 0.3, -445], "cam": [3.1416, 0.3, 9], "maxCalls": 1720 },
+    { "id": "mall-west-day", "label": "Fashion Show mall: the department store portals on the west wall (day)", "time": "day", "tp": [-70, 0.3, -440], "cam": [1.5708, 0.3, 12], "maxCalls": 420 },
+    { "id": "mall-foodcourt-night", "label": "Fashion Show mall: the food court (night)", "time": "night", "tp": [-84, 0.3, -459], "cam": [0, 0.3, 9], "maxCalls": 1100 },
+    { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 450 }
   ]
 }
