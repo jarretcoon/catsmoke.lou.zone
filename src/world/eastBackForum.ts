@@ -216,6 +216,10 @@ function roof(b: WorldBuilder, k: Kit): void {
   k.box(PANEL(), 0xd4d8dc, cx, H + 0.4, Z1, X1 - X0 + 0.4, 0.8, 0.4);
   k.box(PANEL(), 0xd4d8dc, X0, H + 0.4, ZC, 0.4, 0.8, Z1 - Z0 + 0.4);
   k.box(PANEL(), 0xd4d8dc, X1, H + 0.4, ZC, 0.4, 0.8, Z1 - Z0 + 0.4);
+  // a dark membrane roof with seams, so the top is not a white slab
+  k.box(DARK(), 0x5c6066, cx, H + 0.04, ZC, X1 - X0 - 0.4, 0.12, Z1 - Z0 - 0.4);
+  for (let x = X0 + 6; x < X1 - 2; x += 6) k.box(DARK(), 0x73777c, x, H + 0.11, ZC, 0.14, 0.04, Z1 - Z0 - 0.6);
+  for (let z = Z0 + 6; z < Z1 - 2; z += 6) k.box(DARK(), 0x73777c, cx, H + 0.11, z, X1 - X0 - 0.6, 0.04, 0.14);
   // air handlers and fan stacks
   for (let i = 0; i < 9; i++) {
     const x = X0 + 8 + (i % 3) * 18 + R() * 3;
@@ -245,7 +249,7 @@ function plaza(b: WorldBuilder, k: Kit): void {
   // bollards across the plaza edge
   for (let z = Z0 + 1; z <= Z1 - 1; z += 4) k.add(new THREE.CylinderGeometry(0.15, 0.15, 0.9, 10), METAL(), 0x5a6068, X0 - 14, 0.45, z);
   // lamp posts and their night pools
-  for (const [x, z] of [[X0 - 11, Z0 + 1], [X0 - 11, ZC], [X0 - 11, Z1 - 1], [X1 - 22, Z1 + 3]] as const) {
+  for (const [x, z] of [[X0 - 11, Z0 + 1], [X0 - 11, ZC - 15], [X0 - 11, ZC + 15], [X0 - 11, Z1 - 1], [X1 - 22, Z1 + 3]] as const) {
     b.add(lotLight(b), x, 0, z);
     lightPool(b, x, z, 11);
   }
@@ -274,7 +278,7 @@ export function buildEastBackForum(b: WorldBuilder): void {
   lobbyWest(b, k);
   // name above the lobby, and a banner either side
   b.add(placed(letters(b, 'CAESARS FORUM', 18, 2.2, { style: 'roman', fill: 'gold', edge: '#2a1c08', bg: '#0b1424', rule: '#d9a93e', sub: 'CONFERENCE CENTER', subStyle: 'roman', scale: 0.62 }), X0 - 0.2, 15.2, ZC, -Math.PI / 2));
-  for (const z of [-213.2, -186.8]) b.add(placed(letterFace(b, 2.0, 7.2, paintBanner), X0 - 0.2, 4.2 + 3.6, z, -Math.PI / 2));
+  for (const z of [-213.2, -186.8]) b.add(placed(letterFace(b, 2.0, 7.2, paintBanner), X0 - 0.5, 4.2 + 3.6, z, -Math.PI / 2));
 
   // south face
   panels(k, 'S', X0, 148, 0.3, H);

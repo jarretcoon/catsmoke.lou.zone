@@ -1,0 +1,34 @@
+[
+  {
+    "id": "forum-hall-day",
+    "label": "Caesars Forum conference hall: lobby wall, banners and canopy on its plaza (day)",
+    "time": "day",
+    "tp": [
+      96,
+      0.3,
+      -200
+    ],
+    "cam": [
+      -1.5708,
+      0.45,
+      34
+    ],
+    "maxCalls": 510
+  },
+  {
+    "id": "forum-hall-night",
+    "label": "Caesars Forum conference hall at night: lit lobby and name sign",
+    "time": "night",
+    "tp": [
+      96,
+      0.3,
+      -200
+    ],
+    "cam": [
+      -1.5708,
+      0.45,
+      34
+    ],
+    "maxCalls": 520
+  }
+]
