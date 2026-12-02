@@ -13,9 +13,13 @@
   <meta property="og:description" content="Lou the tabby, a gigantic cat degen, loose on the whole Las Vegas Strip — from the Welcome sign to Slots-A-Fun.">
   <meta property="og:image" content="https://catsmoke.lou.zone/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
+  <script src="/boot.js"></script>
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
+  <noscript>
+    <p class="noscript">Smoking Cat Simulator is a 3D game and needs JavaScript. Turn it on for this page, then reload.</p>
+  </noscript>
   <main id="game-root" class="game-root is-title">
     <canvas id="game-canvas" aria-label="Las Vegas Strip 3D Smoking Cat Simulator"></canvas>
 
@@ -121,7 +125,10 @@
           <button id="btn-continue" type="button" class="action-btn action-btn--primary" hidden>Continue</button>
           <button id="btn-new-game" type="button" class="action-btn action-btn--casino">New Game</button>
         </div>
-        <p id="title-loading" class="title-loading">Loading the Strip…</p>
+        <div class="title-loading-row">
+          <span class="title-spinner" aria-hidden="true"></span>
+          <p id="title-loading" class="title-loading" role="status">Downloading the game…</p>
+        </div>
         <ul class="title-keys" aria-label="Controls">
           <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</li>
           <li><kbd>Shift</kbd> Sprint</li>
@@ -428,6 +435,20 @@
       </form>
     </dialog>
   </main>
+
+  <!-- "The game can't start" (public/boot.js fills and shows it): files that failed to download, no WebGL, Lou's model, a crash. -->
+  <section id="fatal" class="fatal" role="alertdialog" aria-labelledby="fatal-title" aria-describedby="fatal-text" hidden>
+    <div class="fatal-card">
+      <p class="fatal-kicker">Smoking Cat Simulator</p>
+      <h2 id="fatal-title"></h2>
+      <p id="fatal-text"></p>
+      <p id="fatal-detail" class="fatal-detail" hidden></p>
+      <div class="fatal-actions">
+        <button id="fatal-reload" type="button" class="action-btn action-btn--primary">Reload</button>
+        <button id="fatal-reset" type="button" class="action-btn" hidden>Clear saved game and reload</button>
+      </div>
+    </div>
+  </section>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

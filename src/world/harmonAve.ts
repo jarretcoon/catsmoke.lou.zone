@@ -315,23 +315,15 @@ function buildHarmonFrontage(b: WorldBuilder, mg: Merger): void {
   mg.box(glass, 41.5, 10.3, hcz + 0.05, 41, 3.0, 0.1);
   for (const y of [3.8, 8.0, 12.2]) mg.box(dark, 41.5, y, hcz + 0.2, 41.2, 0.5, 0.4);
   for (let x = 21.5; x <= 61.6; x += 2.5) mg.box(mull, x, 6, hcz + 0.12, 0.12, 12, 0.14);
-  // patio canopy over the Taco Bell Cantina terrace
-  mg.box(dark, 30.5, 3.55, hcz + 1.1, 9, 0.12, 2.2);
-  const purple = mat(0x5a2a86, 0.45, 0.2);
-  mg.box(purple, 30.5, 3.65, hcz + 2.2, 9, 0.3, 0.08);
+  // (the ground floor's shopfronts and their signs: midStripPH.ts)
   // the corner video screen (wraps nothing: it faces Harmon), driven like the Strip's boards
   const led = new LedBoard('HARMON CORNER', ['TACO BELL CANTINA', 'BUBBA GUMP • UPSTAIRS', 'SUGAR FACTORY', 'NACHO DADDY', 'HAPPY HOUR 3-6'], ['#7a2cff', '#ff2c8a', '#20d0ff', '#ffb000', '#2cff9a'], 512, 256);
   b.add(placed(ledFaces(led, 8, 4.2, 0.3, false), 26, 9.8, hcz + 0.4));
   driveLed(b, led, 26, 9.8, hcz + 0.4, 260);
   // tenants: ground floor west → east, upstairs, and the rooftop names
-  sign(b, 'Walgreens', 4.6, 0.9, 25.5, 3.0, hcz + 0.42, S_FACE, { style: 'script', fill: '#e31837', bg: '#ffffff', scale: 0.8 });
-  sign(b, 'FAT TUESDAY', 4.2, 0.7, 31.5, 4.3, hcz + 2.3, S_FACE, { style: 'block', fill: '#ffd21f', edge: '#4a1a6a' });
-  sign(b, 'cocolini', 3.0, 0.7, 36.5, 3.05, hcz + 0.42, S_FACE, { style: 'script', fill: '#f4d6a0', bg: '#3b1f14', scale: 0.8 });
-  sign(b, "PIZZA D'ITALIA", 4.4, 0.75, 41.5, 3.05, hcz + 0.42, S_FACE, { style: 'block', fill: '#ffffff', bg: '#c4201c', scale: 0.7 });
   sign(b, 'TACO BELL', 7.5, 1.3, 33, 6.6, hcz + 0.42, S_FACE, { style: 'block', fill: '#ffffff', edge: '#2a0a3a', sub: 'cantina', subStyle: 'serif', subFill: '#ffffff' });
   sign(b, "McDonald's", 4.0, 1.0, 44, 6.6, hcz + 0.42, S_FACE, { style: 'sans', fill: '#ffc72c', bg: '#da291c', scale: 0.7 });
   sign(b, 'SUBWAY', 3.6, 0.8, 49.5, 6.6, hcz + 0.42, S_FACE, { style: 'block', fill: '#ffcc00', bg: '#008938', scale: 0.7 });
-  sign(b, 'BUFFALO WILD WINGS', 7.0, 0.9, 54.5, 3.05, hcz + 0.42, S_FACE, { style: 'block', fill: '#ffc600', bg: '#111111', scale: 0.7 });
   sign(b, 'NACHO DADDY', 5.0, 0.9, 58.5, 10.4, hcz + 0.42, S_FACE, { style: 'block', fill: '#ff6a00', edge: '#1a1a1a' });
   sign(b, 'BUBBA GUMP SHRIMP CO.', 10, 1.2, 38, 12.95, hcz + 0.5, S_FACE, { style: 'serif', fill: '#ffffff', bg: '#1d4f8a', rule: '#d4b060', scale: 0.62 });
   sign(b, 'SUGAR FACTORY', 6, 0.9, 49, 10.4, hcz + 0.42, S_FACE, { style: 'serif', fill: '#ff6fb5', edge: '#3a0a22' });
@@ -343,14 +335,12 @@ function buildHarmonFrontage(b: WorldBuilder, mg: Merger): void {
   b.building(87, 196, 46, 20, '#2a2a32', 'Miracle Mile Shops (Harmon)');
   mg.box(glass, 87, 1.8, 206.05, 42, 3.2, 0.1);
   for (let x = 66; x <= 108; x += 3) mg.box(mull, x, 1.8, 206.12, 0.12, 3.4, 0.12);
-  mg.box(dark, 87, 3.7, 206.6, 44, 0.4, 1.2);
   const red = mat(0xc41e2a, 0.5);
   mg.box(red, 70, 8.4, 206.2, 6, 8, 0.3); // the Miracle Mile "M" pylon face
   sign(b, 'M', 4.2, 4.6, 70, 9.4, 206.4, S_FACE, { style: 'block', fill: '#ffffff' });
   sign(b, 'MIRACLE MILE SHOPS', 14, 1.6, 86, 10.2, 206.1, S_FACE, { style: 'sans', fill: '#ffffff', edge: '#7a0e16' });
   sign(b, 'V THEATER', 5.2, 1.0, 96, 6.2, 206.1, S_FACE, { style: 'deco', fill: '#ffd56a', bg: '#1a0f2e', rule: '#ffd56a', scale: 0.7 });
   sign(b, 'SAXE THEATER', 6, 1.0, 104, 6.2, 206.1, S_FACE, { style: 'deco', fill: '#ffffff', bg: '#7a0e16', rule: '#e8c070', scale: 0.7 });
-  sign(b, 'OCEAN ONE BAR & GRILLE', 7.5, 0.7, 78, 3.0, 206.75, S_FACE, { style: 'sans', fill: '#7fe0ff', bg: '#0b2b44', scale: 0.7 });
   sign(b, 'PH LIVE', 4, 0.9, 88, 6.2, 206.1, S_FACE, { style: 'block', fill: '#ffffff', bg: '#5a1a8a', scale: 0.7 });
   b.zone('Miracle Mile Shops (Harmon entrance)', 64, 110, 186, 207.5);
 

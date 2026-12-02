@@ -16,6 +16,7 @@ import { STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
 import { buildSaharaDistrict } from './saharaDistrict';
+import { buildSaharaFront } from './saharaFront';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
 /**
@@ -45,6 +46,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildMonorail(b);
   buildFontainebleau(b);
   buildSaharaDistrict(b); // Sahara Ave, the Sahara, Bonanza, the Festival Grounds and the STRAT (saharaDistrict.ts)
+  buildSaharaFront(b); // the Sahara's restaurant row: Casbar, Chickie's & Pete's, Bazaar Meat, Beers & Bets, 800° (saharaFront.ts)
   addSidewalkCrowds(b);
 }
 
