@@ -1,5 +1,6 @@
 import type { WorldBuilder } from './builder';
 import { buildEncoreWalkIn } from './encoreInterior';
+import { buildFontainebleauWalkIn } from './fontainebleauInterior';
 import { buildHarrahsWalkIn } from './harrahsInterior';
 import { buildMandalayWalkIn } from './mandalayInterior';
 import { buildPalazzoWalkIn } from './palazzoInterior';
@@ -14,4 +15,5 @@ export function buildWalkIns(b: WorldBuilder): void {
   buildPalazzoWalkIn(b);
   buildTIWalkIn(b);
   buildMandalayWalkIn(b);
+  buildFontainebleauWalkIn(b);
 }

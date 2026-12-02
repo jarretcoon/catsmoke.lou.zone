@@ -141,10 +141,6 @@
     { "id": "south-sinatra-bellagio-night", "label": "Frank Sinatra Dr: the lit Bellagio wayfinding sign behind the hotel (night)", "time": "night", "tp": [-160, 0.3, 40], "cam": [-1.5708, 0.2, 9], "maxCalls": 1520 },
     { "id": "south-sinatra-garage-night", "label": "Frank Sinatra Dr: the Park MGM / New York-New York self-park banner (night)", "time": "night", "tp": [-160, 0.3, 329], "cam": [-1.5708, 0.25, 14], "maxCalls": 1390 },
     { "id": "south-flamingo-lights-night", "label": "Flamingo Rd east of the Strip with its new street lights (night)", "time": "night", "tp": [110, 0.3, -3], "cam": [1.5708, 0.1, 14], "maxCalls": 1290 },
-    { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
-    { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
-    { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
-    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 },
     { "id": "sahara-chickies-day", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (day)", "time": "day", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
     { "id": "sahara-chickies-night", "label": "SAHARA Sahara Ave frontage: Chickie's & Pete's, Bazaar Meat, the Casbar (night)", "time": "night", "tp": [51, 0.3, -921.8], "cam": [3.1416, 0.5, 12], "maxCalls": 1250 },
     { "id": "fashion-row-day", "label": "FASHION SHOW restaurant row on the mall's Strip face: Maggiano's, Capital Grille, Benihana, El Segundo Sol (day)", "time": "day", "tp": [-45, 0.3, -434], "cam": [1.5708, 0.2, 10], "maxCalls": 480 },
@@ -173,6 +169,14 @@
     { "id": "mall-south-day", "label": "Fashion Show mall: south wall tenants (Sephora, Nike, Apple) (day)", "time": "day", "tp": [-76, 0.3, -445], "cam": [3.1416, 0.3, 9], "maxCalls": 1720 },
     { "id": "mall-west-day", "label": "Fashion Show mall: the department store portals on the west wall (day)", "time": "day", "tp": [-70, 0.3, -440], "cam": [1.5708, 0.3, 12], "maxCalls": 420 },
     { "id": "mall-foodcourt-night", "label": "Fashion Show mall: the food court (night)", "time": "night", "tp": [-84, 0.3, -459], "cam": [0, 0.3, 9], "maxCalls": 1100 },
-    { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 450 }
+    { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 450 },
+    { "id": "fontainebleau-front-night", "label": "Fontainebleau: the white block, blue bands and the porte-cochere doors Lou can walk into (night)", "time": "night", "tp": [21, 0.3, -765], "face": 1.5708, "cam": [-1.5708, 0.1, 6], "maxCalls": 640 },
+    { "id": "fontainebleau-lobby", "label": "Fontainebleau: the front desk under the monolithic bow tie, Chez Bon Bon, bow-tie marble, royal-blue carpet (inside, night)", "time": "night", "tp": [39, 0.3, -747], "face": 0.785, "cam": [-2.356, 0.2, 5.5], "maxCalls": 1000 },
+    { "id": "fontainebleau-casino-day", "label": "Fontainebleau casino: bow-tie carpet, The Tavern's round bar, Don's Prime portal, LIV's velvet rope (inside, day)", "time": "day", "tp": [37, 0.3, -768], "face": 3.1416, "cam": [0, 0.2, 9], "maxCalls": 940 },
+    { "id": "fontainebleau-liv-night", "label": "Fontainebleau: LIV's red velvet foyer, the rope line and the bouncers (inside, night)", "time": "night", "tp": [38, 0.3, -783], "face": 3.1416, "cam": [0, 0.2, 7], "maxCalls": 830 },
+    { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 340 },
+    { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1700 },
+    { "id": "waymo-day", "label": "A Waymo in Strip traffic by the Bellagio fountains (day)", "time": "day", "ride": "rideshare-demo-traffic", "cam": [1.5708, 0.08, 11], "maxCalls": 880 },
+    { "id": "waymo-ride-night", "label": "Lou in the back of a Waymo (night)", "time": "night", "ride": "rideshare-demo-ride", "maxCalls": 1450 }
   ]
 }
