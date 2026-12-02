@@ -20,6 +20,7 @@ import { buildSaharaFront } from './saharaFront';
 import { buildFashionShowFront } from './fashionShowFront';
 import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
+import { buildConvFront } from './convFront';
 import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
@@ -46,6 +47,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildWynn(b);
   buildEncore(b);
   buildWynnFront(b); // Wynn Plaza's boutique row + the Encore wall's venue entrances (wynnFront.ts)
+  buildConvFront(b); // Tacos El Gordo, Strip Liquor, Tacos El Pastor, Luna Lounge, Siegel / Rita Suites on the self-park wall (convFront.ts)
   buildWynnGolf(b);
   buildPeppermill(b);
   buildDiamondLot(b);
