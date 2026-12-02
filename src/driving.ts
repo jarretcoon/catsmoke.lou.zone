@@ -41,14 +41,17 @@ export class PlayerDriving {
     return !!this.car;
   }
 
-  /** Nearest traffic car the cat can jack (stopped or slow, within reach). */
+  /**
+   * Nearest traffic car the cat can jack: any car within reach, moving or not (a moving driver brakes as Lou
+   * jumps in). The reach is long enough to grab one from the kerb, not only from the road.
+   */
   nearestCar(cars: TrafficCar[], pos: THREE.Vector3): TrafficCar | null {
     let best: TrafficCar | null = null;
-    let bestD = 3.4;
+    let bestD = 5.4;
     for (const c of cars) {
       if (c.hijacked) continue;
       const d = c.mesh.position.distanceTo(pos);
-      if (d < bestD + c.halfLen * 0.4 && c.speed < 7) {
+      if (d < bestD + c.halfLen * 0.4) {
         bestD = d;
         best = c;
       }
@@ -60,8 +63,7 @@ export class PlayerDriving {
     this.car = car;
     car.hijacked = true;
     car.parked = false;
-    car.homeLane ??= car.laneX;
-    car.laneX = NaN; // traffic no longer queues behind it
+    car.homeLane ??= car.laneX; // traffic judges a hijacked or ditched car by where it is, so it queues behind it
     this.heading = car.mesh.rotation.y;
     this.speed = car.speed * 0.5;
     const i = this.abandoned.findIndex((a) => a.car === car);

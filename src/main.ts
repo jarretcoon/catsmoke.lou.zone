@@ -1233,7 +1233,7 @@ function toggleRide(): void {
     if (car) return enterCar(car);
   }
   const r = nearestRideable();
-  if (!r) return showToast('Nothing to ride here. Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G].');
+  if (!r) return showToast('Nothing to ride here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
   riding = r;
@@ -1890,6 +1890,10 @@ function updatePrompt(): void {
             break;
           }
         }
+      }
+      if (!text) {
+        const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
+        if (car) text = `Press [G] — steal this ${car.halfLen > 3.6 ? 'limo' : car.halfLen < 2.5 ? 'sports car' : 'car'}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
       }
     }
   }
