@@ -62,7 +62,7 @@ function uvMetres(g: THREE.BufferGeometry, per = 3): THREE.BufferGeometry {
 }
 
 const HARRAHS_LED = (): LedBoard =>
-  new LedBoard("HARRAH'S", ['THE IMPROV • NIGHTLY', 'MAC KING COMEDY MAGIC', 'CARNAVAL COURT • LIVE BANDS', 'CAESARS REWARDS'], ['#5a1a9a', '#c9a04a', '#1a3a8a', '#9a1a6a'], 512, 320);
+  new LedBoard("HARRAH'S", ["HARRAH'S LAS VEGAS", 'CAESARS REWARDS'], ['#5a1a9a', '#c9a04a', '#1a3a8a', '#9a1a6a'], 512, 320);
 
 /** The crest's teal globe: white "Harrah's" script and coloured stars round it. */
 function globeTexture(): THREE.CanvasTexture {

@@ -57,7 +57,7 @@ const SIGNS: Array<[string, string, { sub?: string; style?: 'roman' | 'serif' | 
   ['dt:liquor', 'LIQUOR', { sub: 'BEER • WINE • LOTTO', style: 'block', fg: '#ffe14a', bg: '#7a1010', look: 'panel', w: 384, h: 128 }],
   ['dt:pawn2', 'PAWN', { sub: 'CASH FOR GOLD', style: 'block', fg: '#ffffff', bg: '#12603a', look: 'panel', w: 384, h: 128 }],
   ['dt:loans', 'PAYDAY LOANS', { sub: 'CHECK CASHING', style: 'sans', fg: '#ffffff', bg: '#0e5a9a', look: 'panel', w: 512, h: 128 }],
-  ['dt:chapel', 'WEDDING CHAPEL', { sub: 'DRIVE-THRU • OPEN 24 HOURS', style: 'script', fg: '#d81e5b', bg: '#fff6fa', look: 'panel', w: 512, h: 128 }],
+  ['dt:chapel', 'WEDDING CHAPEL', { sub: 'DOWNTOWN LAS VEGAS', style: 'script', fg: '#d81e5b', bg: '#fff6fa', look: 'panel', w: 512, h: 128 }],
   ['dt:tacos', 'TACOS • BURRITOS', { sub: 'OPEN LATE', style: 'block', fg: '#ffffff', bg: '#c8421a', look: 'panel', w: 512, h: 128 }],
   ['dt:bail', 'BAIL BONDS', { sub: '24 HOURS', style: 'slab', fg: '#ffe14a', bg: '#101a3a', look: 'panel', w: 384, h: 128 }],
   ['dt:diner', 'DINER', { sub: 'BREAKFAST ALL DAY', style: 'script', fg: '#ffffff', bg: '#2a6a5a', look: 'panel', w: 384, h: 128 }],
