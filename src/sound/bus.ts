@@ -3,18 +3,21 @@
  * AudioContext with their own volume; now there is one context and a few buses in front of the speakers:
  *
  *   effects voices ─┐
- *   ambience beds  ─┼─ channel gain (Effects slider) ─┐
- *                                                     ├─ master (Volume slider, Sound on/off) ─ speakers
+ *   ambience beds  ─┼─ channel gain (Effects slider) ────────┐
+ *                                                            ├─ master (Volume slider, Sound on/off) ─ speakers
+ *   music ─ channel gain (Music slider) ─ duck ─────────────┘
+ *
+ * The duck is a gain that dips under the music while something else has the ear (a shop, the phone, a show).
  *
  * The context is created on the first touch, click or key (browsers, and iPhones above all, refuse sound before
  * that) and resumed by every later gesture if the browser suspended it. Nothing is built, fetched or decoded before
  * then, so the sound costs the page's load time nothing. All of it is procedural: no audio files.
  */
-import { getEffectsGain, getVolumeGain, isBackgroundOn, isSoundOn, onVolumeChange } from '../audioPrefs';
+import { getEffectsGain, getMusicGain, getVolumeGain, isBackgroundOn, isSoundOn, onVolumeChange } from '../audioPrefs';
 import { LOOP_RATE, renderLoop } from './loops';
 import type { LoopKind } from './loops';
 
-export type Channel = 'sfx' | 'amb';
+export type Channel = 'sfx' | 'amb' | 'mus';
 
 export interface PlayOpts {
   channel?: Channel;
@@ -27,6 +30,9 @@ export interface PlayOpts {
 
 /** No more than this many one-shot voices at once; the rest are dropped (a steps-and-clicks storm cannot pile up). */
 const MAX_VOICES = 16;
+/** Time constants of the duck: it dips in about a quarter of a second and comes back over about a second and a half. */
+const DUCK_ATTACK = 0.08;
+const DUCK_RELEASE = 0.45;
 
 /** A looping bed on a channel: fade it with set(), move a spatial one with at(), and let it go with stop(). */
 export interface Loop {
@@ -54,6 +60,9 @@ class AudioBus {
   private ctx_: AudioContext | null = null;
   private master: GainNode | null = null;
   private chan: Record<Channel, GainNode> | null = null;
+  private duckNode: GainNode | null = null;
+  private ducks = new Map<string, number>();
+  private duckNow = 1;
   private waiting: Array<(ctx: AudioContext) => void> = [];
   private buffers = new Map<string, AudioBuffer>();
   private noises = new Map<string, AudioBuffer>();
@@ -127,9 +136,15 @@ class AudioBus {
     this.master = master;
     const sfx = ctx.createGain();
     const amb = ctx.createGain();
+    const mus = ctx.createGain();
+    const duck = ctx.createGain();
+    duck.gain.value = this.duckNow;
     sfx.connect(master);
     amb.connect(master);
-    this.chan = { sfx, amb };
+    mus.connect(duck);
+    duck.connect(master);
+    this.chan = { sfx, amb, mus };
+    this.duckNode = duck;
     this.applyGains(true);
     void ctx.resume().catch(() => undefined);
     this.pump();
@@ -152,6 +167,30 @@ class AudioBus {
     const fx = getEffectsGain();
     this.chan.sfx.gain.setTargetAtTime(fx, t, k);
     this.chan.amb.gain.setTargetAtTime(fx, t, k);
+    this.chan.mus.gain.setTargetAtTime(getMusicGain(), t, k);
+  }
+
+  /**
+   * Make room under the music: `source` ("dialog", "phone", "show") asks for the music to dip by `depth` (0 = not at all,
+   * 0.6 = to 40%). Several sources multiply; 0 withdraws the request. It dips quickly and comes back slowly.
+   */
+  duck(source: string, depth: number): void {
+    const d = Math.round(Math.min(0.95, Math.max(0, depth)) * 50) / 50;
+    if (d < 0.02) {
+      if (!this.ducks.delete(source)) return;
+    } else if (this.ducks.get(source) === d) return;
+    else this.ducks.set(source, d);
+    let g = 1;
+    for (const v of this.ducks.values()) g *= 1 - v;
+    const node = this.duckNode;
+    const ctx = this.ctx_;
+    if (node && ctx) node.gain.setTargetAtTime(g, ctx.currentTime, g < this.duckNow ? DUCK_ATTACK : DUCK_RELEASE);
+    this.duckNow = g;
+  }
+
+  /** How much of the music is let through right now (1 = all of it): for the tests and the captions. */
+  get ducked(): number {
+    return this.duckNow;
   }
 
   /** A cached AudioBuffer drawn from `make(sampleRate)` the first time it is asked for. */

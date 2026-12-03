@@ -1,5 +1,6 @@
 import { isSoundOn, setSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
+import { cues } from './sound/cues';
 import { renderCarDoor } from './sound/voices';
 
 export class SoundFX {
@@ -321,6 +322,7 @@ export class SoundFX {
    * and a sub-bass seat rumble. level 0 fades it all out and frees the nodes; call it ~10×/s.
    */
   public setStorm(level: number, wind: number, rumble = 0): void {
+    cues.sphereShow = this.enabled && level > 0.001 ? 1 : 0; // the music dips for the show (sound/music.ts)
     if (!this.enabled || level <= 0.001) {
       if (this.storm && this.ctx) {
         const s = this.storm;

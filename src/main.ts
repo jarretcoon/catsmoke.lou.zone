@@ -7,9 +7,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
 import { placeKind } from './sound/places';
+import { cues } from './sound/cues';
 import { soundscape } from './sound/soundscape';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -1653,6 +1654,7 @@ btnMood.addEventListener('click', guard(cycleTimePreset));
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
 mountEffectsSlider(btnSound.closest('.setting-row'));
+mountMusicSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -2352,7 +2354,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
-    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind },
+    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind, cues },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,

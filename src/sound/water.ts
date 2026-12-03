@@ -116,6 +116,7 @@ export class Water {
       if (g < 0.01) continue;
       heard.push({ src: s, g, x: bx, y: by, z: bz, muffled });
     }
+    cues.showHeard = heard.find((h) => h.src.show)?.g ?? 0;
     heard.sort((a, b) => b.g - a.g);
     heard.length = Math.min(heard.length, MAX_VOICES);
 
@@ -147,6 +148,7 @@ export class Water {
   private silence(): void {
     for (const loop of this.voices.values()) loop.stop(0.1);
     this.voices.clear();
+    cues.showHeard = 0;
   }
 
   private regroup(zones: readonly WaterBox[]): void {
