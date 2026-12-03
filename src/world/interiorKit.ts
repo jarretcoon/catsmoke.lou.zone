@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
-import { viewer, type WorldBuilder } from './builder';
+import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
 /*
@@ -590,6 +590,57 @@ export function buildSlots(group: THREE.Group, list: SlotPlacement[], seat: numb
     body.receiveShadow = false;
     group.add(body, glow);
   }
+}
+
+/**
+ * F-spots for a set of cabinets, so pressing F at ANY machine opens the slots (before this, one spot per casino
+ * covered the first machine only). The cabinets are grouped into banks (everything within 3 m of a seed machine)
+ * and each bank becomes one segment spot between its two farthest machines. Returns the number of spots made.
+ */
+export function slotBankSpots(spots: GamblingSpot[], casinoName: string, label: string, idBase: string, list: SlotPlacement[], y = 0): number {
+  const reach = 3.2; // F reach is 3.4 m; every machine of a bank stays inside this
+  const used = new Array<boolean>(list.length).fill(false);
+  let made = 0;
+  const push = (ax: number, az: number, bx: number, bz: number): void => {
+    const spot: GamblingSpot = { id: `${idBase}-bank-${made++}`, casinoName, gameType: 'slots', position: new THREE.Vector3(ax, y, az), label };
+    if (Math.abs(ax - bx) + Math.abs(az - bz) > 0.01) spot.end = new THREE.Vector3(bx, y, bz);
+    spots.push(spot);
+  };
+  const segDist = (px: number, pz: number, ax: number, az: number, bx: number, bz: number): number => {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+    return Math.hypot(ax + dx * t - px, az + dz * t - pz);
+  };
+  for (let i = 0; i < list.length; i++) {
+    if (used[i]) continue;
+    used[i] = true;
+    const bank = [list[i]];
+    for (let j = i + 1; j < list.length; j++) {
+      if (!used[j] && Math.hypot(list[j].x - list[i].x, list[j].z - list[i].z) <= 3) {
+        used[j] = true;
+        bank.push(list[j]);
+      }
+    }
+    let a = bank[0];
+    let c = bank[0];
+    let far = 0;
+    for (const p of bank) {
+      for (const q of bank) {
+        const d = Math.hypot(p.x - q.x, p.z - q.z);
+        if (d > far) {
+          far = d;
+          a = p;
+          c = q;
+        }
+      }
+    }
+    push(a.x, a.z, c.x, c.z);
+    // a scattered bank: any machine the segment does not reach gets a spot of its own
+    for (const p of bank) if (segDist(p.x, p.z, a.x, a.z, c.x, c.z) > reach) push(p.x, p.z, p.x, p.z);
+  }
+  return made;
 }
 
 export interface FxPlacement {

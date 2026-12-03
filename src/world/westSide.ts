@@ -181,7 +181,8 @@ function buildCosmopolitan(b: WorldBuilder): void {
   }
   const rope = mesh(new THREE.BoxGeometry(0.06, 0.06, 38), velvet, ropeX, 0.85, 182);
   b.add(rope);
-  const ropeWall = b.collider(ropeX - 0.4, ropeX + 0.4, 161, 203, 0, 5, true);
+  // 8 m, not 5: the mezzanine decks are at 4.5 m and a sprint jump adds 1.5 m, so a 5 m wall could be jumped into a pocket with no way out
+  const ropeWall = b.collider(ropeX - 0.4, ropeX + 0.4, 161, 203, 0, 8, true);
   b.vipColliders.push(ropeWall);
   b.add(neonSign('VIP', '#1a0a14', '#ffd24d', 3, 1.1, 'HIGH-ROLLER LOUNGE', 0.1), ropeX + 0.3, 3.6, 182, Math.PI / 2);
   b.shopSpots.push({ kind: 'vip-host', position: new THREE.Vector3(ropeX + 2.2, 0, 182), radius: 2.6, label: 'VIP Host' });

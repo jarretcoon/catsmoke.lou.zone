@@ -25,6 +25,8 @@ export interface GamblingSpot {
   casinoName: string;
   gameType: GameType;
   position: THREE.Vector3;
+  /** A bank of machines: the spot is the segment position..end (F works at any cabinet of the row). */
+  end?: THREE.Vector3;
   label: string;
   vipOnly?: boolean;
 }
