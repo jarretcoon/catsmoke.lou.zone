@@ -1305,7 +1305,11 @@ function exitCar(): void {
 function toggleRide(): void {
   if (restaurants.cat.state === 'eating') return restaurants.getUp();
   if (driving.active) return exitCar();
-  if (riding) return exitRide();
+  if (riding) {
+    const why = riding.canExit?.();
+    if (why) return showToast(why);
+    return exitRide();
+  }
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -1361,6 +1365,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -2156,6 +2161,11 @@ function step(now: number, render = true): void {
       degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
     }
   } else if (riding) {
+    if (riding.controls?.taken()) {
+      // Lou has the tram: W/S are its throttle
+      const thr = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
+      riding.controls.step(THREE.MathUtils.clamp(thr, -1, 1), dt);
+    }
     riding.seat(catHolder.position);
     catYaw = riding.yaw();
     catVelocity.set(0, 0, 0);
