@@ -247,6 +247,7 @@ export function buildFashionMall(b: WorldBuilder): void {
       k.box(vcMat(0.7), 0x9a8a72, x, 0.2, z, 1.4, 0.4, 1.4);
     }
     for (const [x, z, ry] of [[-57, -448.2, 0], [-70, -447, 0], [-90, -448, 0], [-64, -462.6, Math.PI]] as const) {
+      b.seat({ kind: 'bench', x, y: 0, z, h: 0.46, yaw: ry });
       k.at(x, 0, z, ry, () => {
         k.box(vcMat(0.6), 0x4a3a2a, 0, 0.42, 0, 2.0, 0.08, 0.55);
         k.box(vcMat(0.6), 0x4a3a2a, 0, 0.75, -0.25, 2.0, 0.5, 0.06);

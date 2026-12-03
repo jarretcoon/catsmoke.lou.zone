@@ -10,6 +10,7 @@ import { posterGeometry, POSTER_COUNT } from './streetTextures';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
 import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
+import { addGroundDetail, updateGroundDetail } from './groundDetail';
 import { buildSpanBridges } from './stripBridges';
 import {
   ashUrn,
@@ -265,7 +266,15 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   glow.apply(roadMat, { fill: 0.46, pools: 0.7, sheen: 0.22, lift: 0.015 }); // night asphalt stays dark between the pools; the neon reads in the sheen
   glow.apply(paver, { fill: 0.07, pools: 0.1, sheen: 0.03 });
   glow.apply(band, { fill: 0.12, pools: 0.2, sheen: 0.05, lift: 0.01 });
-  b.every((_dt, _t, night) => glow.update(night));
+  // Worn asphalt, pavers that are not all the same, and the weather's wet streets (groundDetail.ts): same draw calls, the
+  // detail is in the materials' own shaders. The paver slabs are 0.75 m, laid from the plane's south-west corner.
+  addGroundDetail(roadMat, { kind: 'asphalt', wear: 0.8, lanes: [-9.9, -6.5, -3.1, 3.1, 6.5, 9.9] }); // the three lanes each way (lane lines at 4.8, 8.2 and 11.6 from the centre)
+  addGroundDetail(paver, { kind: 'paver', slab: 0.75, origin: [STRIP.flamingoWest, STRIP.south, -1], wear: 0.8 });
+  addGroundDetail(band, { kind: 'paver', wear: 0.6 });
+  b.every((_dt, t, night) => {
+    glow.update(night);
+    updateGroundDetail(t);
+  });
 
   // Curb: concrete face with a pale weathered top edge (the gutter pan is painted into the road)
   const curbMat = mat(0xb4ada1, 0.8);

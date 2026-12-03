@@ -19,6 +19,7 @@ import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
 import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
 import { applyWeatherLight, applyWeatherSky, Weather } from './world/weather';
+import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
 import { buildDeanMartin } from './world/deanMartin';
@@ -45,6 +46,8 @@ export interface VegasWorldContext {
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
   rideables: Rideable[];
+  /** Everywhere Lou can sit (also in `rideables`). */
+  seats: SeatSpot[];
   waterZones: WaterZone[];
   mapFeatures: MapFeature[];
   staticMarkers: MapMarker[];
@@ -158,6 +161,10 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildStreetLife(b);
   buildBackdrop(b);
   buildSkyLife(b);
+  // Every bench, lounger and pool edge Lou can sit on (before the batch merges the tagged props away).
+  collectSeats(b.scene, (s) => b.seat(s));
+  edgeSeats(b, (s) => b.seat(s));
+  pruneSeats(b); // no seat Lou couldn't stand up from
   const baked = bakeStatic(b.root, 64, new Set<THREE.Material>(b.nightMaterials.map((n) => n.mat)));
   // Distance culling for a 1.8 km Strip: small clutter fades out past ~380 m, towers past ~650 m.
   const cullables: Array<{ m: THREE.Object3D; c: THREE.Vector3; r: number; limit: number }> = [];
@@ -325,6 +332,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     gamblingSpots: b.gamblingSpots,
     shopSpots: b.shopSpots,
     rideables: b.rideables,
+    seats: b.seats,
     waterZones: b.waterZones,
     mapFeatures: b.mapFeatures,
     staticMarkers: b.staticMarkers,

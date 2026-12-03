@@ -4,6 +4,7 @@ import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMa
 import { viewer } from './builder';
 import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
+import './walkinCatalogsDoors';
 
 /**
  * The Cosmopolitan's casino, finished: the Chandelier as a three-storey curtain of crystal strands
@@ -572,6 +573,8 @@ export function buildCosmoExtras(b: WorldBuilder): void {
 
   b.zone('Secret Pizza • Cosmopolitan Casino', px0, px1, pz0 - 0.4, pz1 + 0.1);
   b.zone('Marquee Nightclub • Cosmopolitan Casino', mx0, mx1, 199.5, MZ);
+  // the door answers like Zouk's: the line, the bouncer, a wristband
+  b.shopSpots.push({ kind: 'store', catalog: 'cosmo-marquee', position: new THREE.Vector3(-38.6, 0, 199.4), radius: 2.6, label: 'Marquee Nightclub (door)', hint: 'the line, the bouncer, a wristband' });
   b.pickup(cnt + 1.6, 0.45, (pz0 + pz1) / 2, 4, 'Secret Pizza Slice-Box Smokes', true);
   b.pickup(-44, 0.45, 199.2, 3, 'Marquee Line Smokes', true);
 }

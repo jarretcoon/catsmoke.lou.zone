@@ -548,6 +548,7 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
       pottedPalm(k, ESPX - 1.2, z, 2.4, 0xe8dcc4);
       k.box(vcMat(0.6), 0x3a2414, ESPX + 1.1, 0.42, z, 0.5, 0.08, 1.6);
       k.box(vcMat(0.6), 0xb0101e, ESPX + 1.1, 0.48, z, 0.46, 0.06, 1.5);
+      b.seat({ kind: 'bench', x: ESPX + 1.1, y: 0, z, h: 0.52, yaw: -Math.PI / 2 }); // looking across the walk
       for (const s of [-1, 1]) k.box(vcMat(0.3, 0.85), 0xd8b060, ESPX + 1.1, 0.2, z + s * 0.7, 0.5, 0.4, 0.06);
     }
     // wayfinding at the south door
