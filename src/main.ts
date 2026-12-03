@@ -19,6 +19,7 @@ import { SoundFX } from './audio';
 import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { CatMotion } from './catMotion';
+import { moveCat } from './catPhysics';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
@@ -32,6 +33,7 @@ import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { installRideshare } from './rideshare';
+import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
@@ -1447,6 +1449,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyR':
       resetCat();
       break;
+    case 'KeyU':
+      unstick();
+      break;
     case 'KeyC':
       triggerPounce();
       break;
@@ -1633,6 +1638,24 @@ function resetCat(): void {
   showToast('Back at the Bellagio Fountains');
 }
 
+/**
+ * "Stuck? Get me out" [U], in the pause menu: the way out of any place the world traps Lou in. Gets him out of whatever
+ * he is in or on (seat, ride, car, ragdoll), then puts him on the nearest open street spot (src/unstick.ts).
+ */
+function unstick(): void {
+  if (restaurants.cat.state === 'eating') restaurants.getUp();
+  if (riding) exitRide();
+  if (driving.active) exitCar();
+  endRagdoll();
+  const p = catHolder.position;
+  const spot = nearestSafeSpot(p.x, p.z, world.colliders);
+  catHolder.position.set(spot.x, 0.2, spot.z);
+  catVelocity.set(0, 0, 0);
+  isGrounded = false;
+  jumpQueued = false;
+  showToast(`Unstuck. Lou is back on ${spot.name}.`);
+}
+
 const guard = (fn: () => void) => () => {
   if (started && !anyDialogOpen()) fn();
 };
@@ -1725,8 +1748,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------------------------------------------------------------- physics
-const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
-
 function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolean): void {
   const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1);
   const accel = isGrounded ? 24 : 10;
@@ -1754,39 +1775,9 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   jumpQueued = false;
   catVelocity.y -= 18.5 * dt;
 
-  const radius = 0.28;
   const pos = catHolder.position;
-  const cols = world.colliders;
-  pos.x += catVelocity.x * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.x > 0) pos.x = box.minX - radius - 0.001;
-        else if (catVelocity.x < 0) pos.x = box.maxX + radius + 0.001;
-        catVelocity.x = 0;
-      }
-    }
-  }
-  pos.z += catVelocity.z * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.z > 0) pos.z = box.minZ - radius - 0.001;
-        else if (catVelocity.z < 0) pos.z = box.maxZ + radius + 0.001;
-        catVelocity.z = 0;
-      }
-    }
-  }
-  let floorY = 0;
-  for (const box of cols) {
-    if (box.isWall) continue;
-    if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - 0.58 && box.topY > floorY) floorY = box.topY;
-  }
-  pos.y += catVelocity.y * dt;
+  // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  const floorY = moveCat(pos, catVelocity, dt, world.colliders);
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2343,6 +2334,16 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /**
+     * Dev-only: the walkability check (src/world/walkCheck.ts) over the Sphere, on the world's real colliders and the cat's own
+     * movement function: every spot Lou can stand on that has no way back to the street. The Game check fails on any.
+     */
+    walkCheck: async (opt?: { grid?: number; maxWays?: number }) => {
+      const [{ walkCheck }, { CX, CZ }] = await Promise.all([import('./world/walkCheck'), import('./world/sphere')]);
+      return walkCheck(world.colliders, moveCat, { cx: CX, cz: CZ, ...opt });
+    },
+    /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
+    unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,

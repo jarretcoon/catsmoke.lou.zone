@@ -39,6 +39,7 @@ export function summaryLines(m) {
         : ' (Sizes are in shard 1.)'),
     '',
   ];
+  if (m.walk) lines.splice(lines.length - 1, 0, `Walkability: ${fmt(m.walk.spots)} standing spots checked at the Sphere (${m.walk.grid} m grid), ${m.walk.pockets ? `${m.walk.pockets} pocket${m.walk.pockets === 1 ? '' : 's'} with no way out` : 'every one has a way back to the street'}.`, '');
   if (m.shards?.length) {
     lines.push('| Shard | Result | Views | Load | Whole run |', '|---|---|---:|---:|---:|');
     for (const s of m.shards) lines.push(`| ${s.shard} | ${s.result} | ${s.views ?? '—'} | ${s.loadSeconds == null ? '—' : `${fmt(s.loadSeconds, 0)} s`} | ${s.wallSeconds == null ? '—' : `${fmt(s.wallSeconds / 60, 1)} min`} |`);
