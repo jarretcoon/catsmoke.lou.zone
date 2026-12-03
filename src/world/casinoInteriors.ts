@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
-import { atmCatalog, cageCatalog, fixtureSpot, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
+import { atmCatalog, cageCatalog, fixtureSpot, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
 import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
   GUEST_SHIRTS,
@@ -1245,6 +1245,7 @@ function horseshoeRoom(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: 
     const tz = (z0 + z1) / 2 + 0.4;
     pokerTable(k, tx, tz, 0, tl, ppl, i * 7);
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+    fixtureSpot(b, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4 });
   }
   // glass partition with a gap toward the floor + WSOP signs
   const cz = z0 + 0.1;

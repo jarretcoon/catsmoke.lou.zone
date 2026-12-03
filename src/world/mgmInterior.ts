@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fixtureSpot, sportsbookCatalog } from './walkinFixtures';
+import { fixtureSpot, pokerCatalog, sportsbookCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, pokerTable, ropeLine, vcMat, type GateBox, type PeopleLists, type TableLook } from './interiorKit';
@@ -1090,7 +1090,10 @@ export function mgmFloorSet(b: WorldBuilder, gate: GateBox, look: TableLook): vo
     [px0 + 3.5, pz1 - 2.9],
     [px0 + 8.5, pz1 - 2.9],
   ];
-  for (const [tx, tz] of pokerAt) b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+  pokerAt.forEach(([tx, tz], i) => {
+    b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+    fixtureSpot(b, { catalog: pokerCatalog('MGM Grand'), label: `MGM Grand Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4 });
+  });
   b.pickup(bx + barR + 0.9, 1.2, bz, 3, 'Center Bar Tip Jar Pack', true);
   b.pickup(px0 + 6, 0.45, (pz0 + pz1) / 2, 4, 'Poker Room Pack', true);
   b.pickup((sx0 + sx1) / 2, 1.3, rows[2], 2, 'Sportsbook Ticket Pack', true);

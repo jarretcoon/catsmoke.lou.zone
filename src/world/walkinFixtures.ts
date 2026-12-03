@@ -85,6 +85,28 @@ export function sportsbookCatalog(name: string): string {
   });
 }
 
+/** A poker table in a poker room: sit in for a hand (the odds are on the house, like every table in town). */
+export function pokerCatalog(name: string): string {
+  return reg(`poker-${slug(name)}`, {
+    title: `${name} Poker Table`,
+    sub: 'A private game • felt, chips and a dealer who has seen it all',
+    greeting: '“Seat open, kitty. Buy in or watch the hand.”',
+    bye: 'Good luck',
+    items: [
+      item('poker-cut', 'Table', 'Cut for High Card', 'A $5 side bet on one card. About one in two doubles it.', 5, {
+        gamble: { chance: 0.45, win: 10, winMsg: 'Lou cuts a king. The dealer slides over $10.', loseMsg: 'Lou cuts a three. The dealer takes the $5 without looking up.' },
+      }),
+      item('poker-buyin', 'Table', 'Buy In ($20)', 'Sit in for a hand. Roughly one in three takes the pot of $50.', 20, {
+        gamble: { chance: 0.35, win: 50, winMsg: 'A pair of aces. Lou drags the $50 pot across the felt.', loseMsg: 'Lou folds the river and the pot goes to a man in a visor.' },
+      }),
+      item('poker-satellite', 'Table', 'Tournament Satellite ($50)', 'Fifty buys a seat in the satellite. About one in ten wins the $400 seat.', 50, {
+        gamble: { chance: 0.1, win: 400, winMsg: 'LOU WINS THE SATELLITE! The room claps, and the floor man brings $400.', loseMsg: 'Lou is out on the bubble. The dealer pats the table twice.' },
+      }),
+      item('poker-chip', 'Table', 'Souvenir Poker Chip', 'A single clay chip with a cat scratched in it. Collectible.', 3, { collect: true }),
+    ],
+  });
+}
+
 export function wallBarCatalog(name: string): string {
   return reg(`wallbar-${slug(name)}`, {
     title: `${name} Casino Bar`,
