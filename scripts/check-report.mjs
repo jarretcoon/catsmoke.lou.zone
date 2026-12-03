@@ -26,6 +26,44 @@ export function shardViews(views, shard) {
 }
 
 /** The Markdown summary (job summary and console) for a metrics.json object. */
+const USABLE_NAMES = { slot: 'slot cabinets', table: 'gaming tables', cage: 'cashier cages', atm: 'ATMs', sportsbook: 'sportsbook walls', bar: 'casino bars' };
+const usableName = (kind) => USABLE_NAMES[kind] ?? kind;
+
+/**
+ * The usable check ("nothing is decoration that pretends to work", src/world/usable.ts): `usable` is what the game reported,
+ * `baseline` is checks/usable.json. A kind may have fewer things that look usable and are not than the baseline, never more.
+ */
+export function usableProblems(usable, baseline) {
+  const failures = [];
+  const warnings = [];
+  for (const [kind, k] of Object.entries(usable?.kinds ?? {})) {
+    const base = baseline?.kinds?.[kind]?.dead ?? 0;
+    const at = k.examples.slice(0, 3).map(([x, z]) => `(${x}, ${z})`).join(' ');
+    if (k.dead > base) {
+      failures.push(
+        `Usable check: ${fmt(k.dead)} ${usableName(kind)} look usable and do not work (checks/usable.json allows ${fmt(base)}). Give each an F spot, take the promise out of the art, or tag it decor() with a reason. First ones at ${at}`
+      );
+    } else if (k.dead < base) {
+      warnings.push(`Usable check: ${usableName(kind)} that look usable and do not work are down to ${fmt(k.dead)} from ${fmt(base)}: run 'bun run rebaseline-usable check-out/metrics.json' to keep the gain`);
+    }
+  }
+  return { failures, warnings };
+}
+
+function usableLines(u) {
+  if (!u) return [];
+  const kinds = Object.entries(u.kinds);
+  const all = u.works + u.dead;
+  return [
+    `**Usable: ${fmt(u.works)} of ${fmt(all)} things that look usable work${all ? ` (${fmt((100 * u.works) / all, 0)}%)` : ''}; ${fmt(u.dead)} look usable and do not${u.decor ? `, ${fmt(u.decor)} are scenery on purpose` : ''}.**`,
+    '',
+    '| Kind | Drawn | Work | Do not | Scenery |',
+    '|---|---:|---:|---:|---:|',
+    ...kinds.map(([kind, k]) => `| ${usableName(kind)} | ${fmt(k.total)} | ${fmt(k.works)} | ${fmt(k.dead)} | ${fmt(k.decor)} |`),
+    '',
+  ];
+}
+
 export function summaryLines(m) {
   const failures = m.failures ?? [];
   const warnings = m.warnings ?? [];
@@ -48,6 +86,7 @@ export function summaryLines(m) {
     ...failures.map((f) => `- ❌ ${f}`),
     ...warnings.map((w) => `- ⚠️ ${w}`),
     '',
+    ...usableLines(m.usable),
     '| View | Draw calls | Triangles | Brightness | Blown out | Black |',
     '|---|---:|---:|---:|---:|---:|',
     ...m.views.map((v) => `| ${v.label} | ${fmt(v.calls)} / ${fmt(v.maxCalls)} | ${fmt(v.tris)} | ${fmt(v.mean, 0)} | ${fmt(v.blownPct, 1)}% | ${fmt(v.darkPct, 1)}% |`)

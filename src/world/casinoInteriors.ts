@@ -232,6 +232,9 @@ export function furnishCasino(b: WorldBuilder, s: CasinoSpec): void {
     ),
   };
   let anim: Array<(t: number, dt: number) => void> | null = null;
+  b.prebuild.push(() => {
+    anim ??= layout(b, s, group);
+  });
   b.every((dt, t) => {
     if (!anim && catDistance(gate) < 80) anim = layout(b, s, group);
     const vis = !!anim && gateOpen(gate);

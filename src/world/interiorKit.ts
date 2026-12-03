@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
+import { looksUsable, type UsableKind } from './usable';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
 /*
@@ -564,7 +565,14 @@ function setInfo(geo: THREE.InstancedBufferAttribute, i: number, x: number, y: n
 }
 
 /** Builds the instanced cabinets + glow for a list of slot placements (two meshes per style). */
+/** Say a thing was drawn here that looks usable (x, z are in the kit's current frame). */
+function usableAt(k: Kit, kind: UsableKind, x: number, z: number): void {
+  const p = k.world(x, 0, z);
+  looksUsable(kind, p.x, p.z);
+}
+
 export function buildSlots(group: THREE.Group, list: SlotPlacement[], seat: number): void {
+  for (const s of list) looksUsable('slot', s.x, s.z);
   for (const style of ['video', 'wheel'] as SlotStyle[]) {
     const items = list.filter((s) => s.style === style);
     if (!items.length) continue;
@@ -816,6 +824,7 @@ function rngFrom(seed: number): () => number {
 
 /** Blackjack: arc toward +z (players), dealer on the flat side. */
 export function blackjack(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number, limit: Rect): void {
+  usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed);
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.5), look.wood, 0, 0.38, 0.35, 1.9, 0.76, 0.7);
@@ -854,6 +863,7 @@ export function blackjack(k: Kit, x: number, z: number, rot: number, look: Table
 
 /** Roulette: layout along x, wheel at −x. Returns the wheel head's world position for spinning. */
 export function roulette(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number, limit: Rect): { x: number; y: number; z: number } {
+  usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed + 11);
   let wheel = { x: 0, y: 0, z: 0 };
   k.at(x, 0, z, rot, () => {
@@ -887,6 +897,7 @@ export function roulette(k: Kit, x: number, z: number, rot: number, look: TableL
 
 /** Craps: long tub along x with high padded rails; stickman + boxman on −z, players around. */
 export function craps(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number, limit: Rect): void {
+  usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed + 23);
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.5), look.wood, 0, 0.38, 0, 4.1, 0.76, 1.6);
@@ -930,6 +941,7 @@ export function craps(k: Kit, x: number, z: number, rot: number, look: TableLook
 
 /** Poker table (WSOP room dressing): oval, 9 seats, dealer in the middle of a long side. */
 export function pokerTable(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number): void {
+  usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed + 41);
   k.at(x, 0, z, rot, () => {
     k.cyl(vcMat(0.5), look.wood, 0, 0.38, 0, 0.5, 0.6, 0.76, 12);
@@ -986,6 +998,7 @@ export interface DressLook {
 
 /** Cashier cage against a wall (local: wall at z = 0, room toward +z), `w` wide. */
 export function cashierCage(k: Kit, x: number, z: number, rot: number, w: number, look: DressLook, ppl: PeopleLists): void {
+  usableAt(k, 'cage', x, z);
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6), look.dark, 0, 2.2, 0.15, w, 4.4, 0.3);
     k.box(vcMat(0.45), look.wood, 0, 0.55, 1.35, w, 1.1, 0.5);
@@ -1007,6 +1020,7 @@ export function cashierCage(k: Kit, x: number, z: number, rot: number, w: number
 
 /** Wall bar with a lit back-bar of bottles; video-poker bar tops; stools. */
 export function wallBar(k: Kit, x: number, z: number, rot: number, w: number, look: DressLook, ppl: PeopleLists, seed: number): void {
+  usableAt(k, 'bar', x, z);
   const rnd = rngFrom(seed + 5);
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.15, 0.8), 0x9aa4b0, 0, 2.0, 0.08, w, 2.2, 0.04); // mirror
@@ -1040,6 +1054,7 @@ export function wallBar(k: Kit, x: number, z: number, rot: number, w: number, lo
 
 /** Sportsbook: a giant LED wall high on a wall + ticker + lounge seats. */
 export function sportsbook(k: Kit, x: number, z: number, rot: number, w: number, look: DressLook, ppl: PeopleLists, seed: number): void {
+  usableAt(k, 'sportsbook', x, z);
   const rnd = rngFrom(seed + 9);
   k.at(x, 0, z, rot, () => {
     const h = Math.min(4.2, w * 0.3);
@@ -1067,6 +1082,7 @@ export function sportsbook(k: Kit, x: number, z: number, rot: number, w: number,
 
 /** ATM pair against a wall. */
 export function atms(k: Kit, x: number, z: number, rot: number): void {
+  usableAt(k, 'atm', x, z);
   k.at(x, 0, z, rot, () => {
     for (const s of [-0.55, 0.55]) {
       k.box(vcMat(0.4, 0.5), 0x2a2e36, s, 0.85, 0.3, 0.9, 1.7, 0.6);

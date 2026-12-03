@@ -58,6 +58,7 @@ const metrics = {
   firstLoadWireKB: first.firstLoadWireKB ?? null,
   totalKB: first.totalKB ?? null,
   chunks: first.chunks ?? [],
+  usable: first.usable ?? null,
   views,
   failures: [...new Set(failures)],
   warnings: [...new Set(warnings)],

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { callsAllowed, parseShard, shardViews, summaryLines } from './check-report.mjs';
+import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards } from './postcards-config.mjs';
 
 const ROOT = process.cwd();
@@ -141,6 +141,7 @@ page.on('requestfailed', (r) => errors.push(`request failed: ${r.url().replace(u
 
 const t0 = Date.now();
 let loadSeconds = null;
+let usable = null;
 const views_out = [];
 try {
   await page.goto(url, { waitUntil: 'load' });
@@ -160,6 +161,7 @@ try {
   await page.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
   // From here the world moves only when a view steps it: no traffic, crowd or signal drifts between views.
   await page.evaluate(() => window.__game.freeze());
+
 
   // ---------------------------------------------------------------- 3. postcards
   for (const v of views) {
@@ -243,6 +245,19 @@ try {
     if (r.blownPct > cfg.blownOutWarnPct) warnings.push(`${v.label}: ${fmt(r.blownPct, 1)}% of the picture is blown out to white`);
     console.log(`${v.id.padEnd(16)} calls ${String(r.calls).padStart(5)}${r.jitter ? `~${r.jitter}` : '  '}  tris ${fmt(r.tris).padStart(10)}  mean ${fmt(r.mean, 1).padStart(5)}  blown ${fmt(r.blownPct, 2).padStart(5)}%  dark ${fmt(r.darkPct, 1).padStart(4)}%  ${out.seconds.toFixed(1)}s  ${r.zone}`);
   }
+
+  // ---------------------------------------------------------------- 4. usable (shard 1 only: it is about the world, not a view)
+  // Everything the kits drew that invites F (a cabinet, a table, a cage, an ATM...) is paired with a real spot (src/world/usable.ts);
+  // the ones left over look usable and are not, and checks/usable.json says how many each kind may still have: never more.
+  // It runs last because it builds every interior that waits for the cat, which a view must not see.
+  if (firstShard) {
+    usable = await page.evaluate(() => window.__game.usable());
+    const baselinePath = path.join(ROOT, 'checks', 'usable.json');
+    const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
+    const u = usableProblems(usable, baseline);
+    failures.push(...u.failures);
+    warnings.push(...u.warnings);
+  }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
   await page.screenshot({ path: path.join(OUT, 'snaps', shard ? `failure-shard-${shard.i}.jpg` : 'failure.jpg'), type: 'jpeg', quality: 80 }).catch(() => {});
@@ -264,6 +279,7 @@ const metrics = {
   firstLoadWireKB: firstShard ? Math.round(firstLoad.wire / 1000) : null,
   totalKB: firstShard ? totalKB : null,
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
+  usable,
   views: views_out.map((v) => ({ ...v, mean: +v.mean.toFixed(1), blownPct: +v.blownPct.toFixed(2), darkPct: +v.darkPct.toFixed(1), seconds: +v.seconds.toFixed(1) })),
   failures,
   warnings,
