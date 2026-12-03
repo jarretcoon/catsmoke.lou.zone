@@ -1,0 +1,6 @@
+[
+  { "id": "wynn-plaza-court-day", "label": "WYNN Plaza: the row ends at a paved court and the bronze portal to the atrium (day)", "time": "day", "tp": [46, 0.3, -483], "cam": [-1.5708, 0.15, 5], "maxCalls": 580 },
+  { "id": "wynn-falls-day", "label": "WYNN Lake of Dreams: the waterfall and rock terraces from the SW Steakhouse deck (day)", "time": "day", "tp": [53, 0.3, -450], "cam": [1.5708, 0.14, 7], "maxCalls": 840 },
+  { "id": "wynn-falls-night", "label": "WYNN Lake of Dreams: the waterfall lit, the frog and the lake show (night)", "time": "night", "tp": [53, 0.3, -450], "cam": [1.5708, 0.14, 7], "maxCalls": 810 },
+  { "id": "wynn-mountain-day", "label": "WYNN mountain from the Boulevard: rock strata, boulders at the foot, the pines above (day)", "time": "day", "tp": [4, 0.3, -440], "cam": [-1.5708, 0.1, 16], "maxCalls": 690 }
+]
