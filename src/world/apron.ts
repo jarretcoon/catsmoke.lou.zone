@@ -145,6 +145,52 @@ export function spawnFuelTruck(b: WorldBuilder, x: number, z: number, yaw: numbe
   });
 }
 
+// ================================================================ pushback tug
+/** Origin at the middle of the body, nose toward +z (away from the jet); the tow bar trails behind it to the jet's nose gear. 2.4 m wide. */
+export function buildPushbackTug(): THREE.Group {
+  const kit = cached('pushtug', (k) => {
+    k.box('dark', 1.6, 0.4, 3.9, 0, 0.62, 0); // chassis
+    k.rbox('paint', 2.4, 0.9, 4.2, 0, 0.95, 0, 0.1, 2); // body
+    k.rbox('dark', 2.3, 0.22, 0.3, 0, 0.55, 2.2, 0.04, 1); // bumper
+    // the cab, an open frame on the left front so Lou shows in it
+    k.box('dark', 1.1, 0.05, 1.3, 0.55, 1.42, 1.0);
+    for (const px of [0.0, 1.1]) for (const pz of [0.4, 1.6]) k.box('dark', 0.06, 1.15, 0.06, px, 2.0, pz);
+    k.rbox('paint', 1.25, 0.08, 1.5, 0.55, 2.58, 1.0, 0.03, 1);
+    k.frontQuad('glass', 1.62, 0.0, 1.1, 1.65, 2.5);
+    k.rbox('rubber', 0.5, 0.14, 0.5, 0.55, 1.58, 0.85, 0.04, 1);
+    k.rbox('rubber', 0.5, 0.6, 0.1, 0.55, 1.9, 0.6, 0.04, 1);
+    k.cyl('dark', 0.17, 0.17, 0.03, 0.55, 1.9, 1.25, 12, -1.0);
+    k.box('lampA', 0.22, 0.14, 0.22, 0.55, 2.7, 1.0); // beacon
+    for (const s of SIDES) {
+      k.box('lampW', 0.24, 0.1, 0.04, s * 0.85, 0.95, 2.12);
+      k.box('lampR', 0.2, 0.08, 0.04, s * 0.85, 0.9, -2.12);
+      for (const z of [1.3, -1.3]) k.wheel(s * 1.1, z, 0.52, 0.36, s);
+    }
+    // the tow bar, a fork to the nose gear
+    for (const s of SIDES) k.box('steel', 0.1, 0.1, 2.9, s * 0.18, 0.55, -3.55, 0, s * 0.06);
+    k.box('steel', 0.4, 0.14, 0.18, 0, 0.55, -5.0);
+  });
+  return done(kit, palette({ paint: 0xf2c400 }, 0.55, 0.1));
+}
+
+export function spawnPushbackTug(b: WorldBuilder, x: number, z: number, yaw: number, script?: ScriptOpts) {
+  return spawnVehicle(b, {
+    build: buildPushbackTug,
+    x,
+    z,
+    yaw,
+    cz: 0,
+    halfLen: 2.5,
+    halfWidth: 1.25,
+    height: 2.8,
+    spec: 'tug',
+    label: 'pushback tug',
+    seat: new THREE.Vector3(0.55, 1.68, 0.85),
+    wall: false,
+    script,
+  });
+}
+
 // ================================================================ belt loader
 /** Origin at the middle of the base; the conveyor climbs toward +z (to z +5.7 at 2.9 m), the cab sits on the left. */
 export function buildBeltLoader(): THREE.Group {
