@@ -700,7 +700,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   for (const dz of [-7, 7]) k.mg.beam(latticeCol, v3(pX0 - 4.1, 0, ez + dz), v3(pX0 - 4.1, 4.7, ez + dz), 0.36, 12, 0.36, true);
   for (const dz of [-7, 7]) b.collider(pX0 - 4.5, pX0 - 3.7, ez + dz - 0.4, ez + dz + 0.4, 0, 4.7, true);
   // LED marquee band over the doors (the 2026 photos: a long screen along the canopy edge)
-  const band = new LedBoard('SAHARA', ['MAGIC MIKE LIVE', 'BAZAAR MEAT BY JOSÉ ANDRÉS', 'THE CASBAR LOUNGE', 'LOOSE SLOTS • LIVE TABLES', 'SAHARA LAS VEGAS'], ['#2a5cff', '#c06a2a', '#7a2cff', '#ffcc33', '#e8d6b0'], 512, 128);
+  const band = new LedBoard('SAHARA', ['BAZAAR MEAT BY JOSÉ ANDRÉS', 'THE CASBAR LOUNGE', 'LOOSE SLOTS • LIVE TABLES', 'SAHARA LAS VEGAS'], ['#2a5cff', '#c06a2a', '#7a2cff', '#ffcc33', '#e8d6b0'], 512, 128);
   const bandM = new THREE.MeshBasicMaterial({ map: band.tex, color: 0xd0d0d0 });
   const bandP = mesh(new THREE.PlaneGeometry(14.6, 1.8), bandM, pX0 - 4.43, 5.95, ez);
   bandP.rotation.y = -HALF_PI;
@@ -725,7 +725,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   for (const zc of [-873.6, -908.4]) k.box(k.glass, 65.42, 16.5, zc, 0.2, 29, 5.2);
   // dark vertical end bands on the Alexandria (the SLS-era stripes), the LED wrap up top, SAHARA + the S in bulbs
   for (const dz of [-9.6, 9.6]) k.box(mat(0x2e2e34, 0.6), 43.4, pH + 13.5, -904.5 + dz, 0.4, 27, 1.2);
-  const wrap = new LedBoard('SAHARA', ['MAGIC MIKE LIVE', 'NOW PLAYING', 'BAZAAR MEAT', 'SAHARA LAS VEGAS', 'THE STRIP STARTS HERE'], ['#1c2cff', '#2a5cff', '#6a2cff', '#0a1a8a', '#c06a2a'], 384, 512);
+  const wrap = new LedBoard('SAHARA', ['BAZAAR MEAT', 'SAHARA LAS VEGAS', 'THE STRIP STARTS HERE'], ['#1c2cff', '#2a5cff', '#6a2cff', '#0a1a8a', '#c06a2a'], 384, 512);
   const wrapM = new THREE.MeshBasicMaterial({ map: wrap.tex, color: 0xbcbcbc });
   const wrapP = mesh(new THREE.PlaneGeometry(18, 11), wrapM, 43.35, pH + 21, -904.5);
   wrapP.rotation.y = -HALF_PI;
@@ -745,7 +745,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   py.add(part(new THREE.BoxGeometry(5.4, 0.8, 2), k.darkSteel, 0, 0.4, 0));
   py.add(part(new THREE.BoxGeometry(4.6, 17, 1.3), slab, 0, 8.9, 0));
   py.add(part(new THREE.BoxGeometry(4.9, 0.3, 1.5), k.darkSteel, 0, 17.5, 0));
-  const pyLed = new LedBoard('SAHARA', ['MAGIC MIKE LIVE', 'BAZAAR MEAT', 'CASBAR LOUNGE', 'SAHARA LAS VEGAS'], ['#2a5cff', '#c06a2a', '#7a2cff', '#e8d6b0'], 256, 192);
+  const pyLed = new LedBoard('SAHARA', ['BAZAAR MEAT', 'CASBAR LOUNGE', 'SAHARA LAS VEGAS'], ['#2a5cff', '#c06a2a', '#7a2cff', '#e8d6b0'], 256, 192);
   const ledM = new THREE.MeshBasicMaterial({ map: pyLed.tex, color: 0xc8c8c8 });
   for (const f of [-1, 1]) {
     const scr = mesh(new THREE.PlaneGeometry(4.0, 3.0), ledM, 0, 4.2, f * 0.66);
@@ -1638,7 +1638,7 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   const sm = new THREE.Group();
   sm.add(part(new THREE.BoxGeometry(1.4, 12, 1.4), k.darkSteel, 0, 6, 0));
   sm.add(placed(stratSign(b, 9, 2.2, 0x140404), 0, 13.2, 0));
-  const strLed = new LedBoard('THE STRAT', ['SKYPOD • 1,149 FT', 'BIG SHOT • X-SCREAM • INSANITY', 'SKYJUMP', 'TOP OF THE WORLD'], ['#e8102c', '#ffcc33', '#2a66cc', '#ffffff'], 512, 192);
+  const strLed = new LedBoard('THE STRAT', ['THE STRAT • TOP OF THE WORLD', '1,149 FT TALL', 'LAS VEGAS'], ['#e8102c', '#ffcc33', '#2a66cc', '#ffffff'], 512, 192);
   sm.add(placed(ledFacesLocal(strLed, 8, 3.2), 0, 9.4, 0));
   b.add(sm, -21.4, 0, -1024);
   driveLed(b, strLed, -21.4, 9.4, -1024);
@@ -1663,7 +1663,7 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   k.box(mat(0xfaf6ee, 0.75), 24, 2.6, -1020, 8, 5.2, 6);
   b.add(letters(b, 'LITTLE VEGAS CHAPEL', 6, 0.9, { style: 'serif', fill: '#c81e5b', bg: '#ffffff' }, 0.15), 19.9, 6.0, -1020, -HALF_PI);
   k.box(mat(0x2a2a30, 0.8), 25, 2.4, -1029, 10, 4.8, 8);
-  b.add(letters(b, 'HALF PRICE SHOWS', 7, 0.9, { style: 'block', fill: '#ffd23a', bg: '#1a1a1a' }, 0.15), 19.9, 4.2, -1029, -HALF_PI);
+  b.add(letters(b, 'NO VACANCY', 6, 0.9, { style: 'block', fill: '#ffd23a', bg: '#1a1a1a' }, 0.15), 19.9, 4.2, -1029, -HALF_PI);
   k.box(mat(0xf0e8d8, 0.8), 25, 2.6, -1044, 10, 5.2, 8);
   b.add(letters(b, "Carl's Jr.", 5, 1.0, { style: 'sans', fill: '#ffd700', bg: '#e01e26' }, 0.15), 19.9, 4.4, -1044, -HALF_PI);
   k.box(mat(0xe8e2d8, 0.8), 30, 3, -1072, 16, 6, 20);
@@ -1682,8 +1682,8 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
     k.box(k.darkSteel, x + faceX * 1.4, 4.5, z + 7, 0.8, 9, 0.8);
     b.add(letters(b, name, 10, 1.7, { style: 'serif', fill: fg, bg: '#fff6fa', sub, subFill: fg, scale: 0.55 }, 0.25), x + faceX * 1.4, 9.8, z + 7, HALF_PI);
   };
-  chapel(-26, -1122, 0xfaf8f4, 'A LITTLE WHITE WEDDING CHAPEL', 'DRIVE-UP WEDDINGS • OPEN 24 HOURS', '#d81e5b', 1);
-  chapel(26, -1134, 0xffd6ea, 'VIVA LAS VEGAS WEDDING CHAPEL', 'ELVIS WEDDINGS DAILY', '#7a2cff', -1);
+  chapel(-26, -1122, 0xfaf8f4, 'A LITTLE WHITE WEDDING CHAPEL', 'DRIVE-UP WEDDINGS', '#d81e5b', 1);
+  chapel(26, -1134, 0xffd6ea, 'VIVA LAS VEGAS WEDDING CHAPEL', 'ELVIS WEDDINGS', '#7a2cff', -1);
 }
 
 /** LED faces on both sides of a board (local, faces ±z). */

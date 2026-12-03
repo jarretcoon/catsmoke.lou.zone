@@ -227,6 +227,7 @@ function buildParkMGM(b: WorldBuilder): void {
 
 function benchSeat(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.seat = { kind: 'bench', h: 0.5 }; // Lou can sit here (seats.ts finds the tag)
   const wood = mat(0x8a6a48, 0.8);
   const metal = mat(0x2a2c30, 0.4, 0.7);
   g.add(mesh(new THREE.BoxGeometry(2.0, 0.08, 0.55), wood, 0, 0.46, 0));
@@ -774,6 +775,13 @@ function buildBigAppleCoaster(b: WorldBuilder, podium: { x0: number; x1: number;
   let speed = 0;
   let riding = false;
   let done = false;
+  // the check puts the cab back in the station (see WorldBuilder.onReset)
+  b.onReset(() => {
+    const home = { state, dwell, traveled, speed, riding, done };
+    return () => {
+      ({ state, dwell, traveled, speed, riding, done } = home);
+    };
+  });
   const P = new THREE.Vector3();
   const F = new THREE.Vector3();
   const U = new THREE.Vector3();
@@ -1132,6 +1140,10 @@ function buildTram(b: WorldBuilder): void {
     const z = stations[d.seq[d.k]].z;
     g.position.set(d.x, deckTop, z);
     return { ...d, g, z, from: z, to: z, t: 0, dur: 1, riding: false, boardStop: -1, done: false };
+  });
+  b.onReset(() => {
+    const home = trains.map((tr) => ({ k: tr.k, z: tr.z, from: tr.from, to: tr.to, t: tr.t, dur: tr.dur, dwell: tr.dwell, riding: tr.riding, boardStop: tr.boardStop, done: tr.done }));
+    return () => trains.forEach((tr, i) => Object.assign(tr, home[i]));
   });
   b.every((dt) => {
     for (const tr of trains) {
@@ -1850,7 +1862,7 @@ function buildMGMGrand(b: WorldBuilder): void {
     mg.box(goldM, MGM.rx0 - 0.9, 6.2, MGM.door + s * (MGM.stripDoorW / 2 + 0.5), 0.8, 12.4, 0.8);
     mg.box(goldM, MGM.rx0 - 1.0, 12.6, MGM.door + s * (MGM.stripDoorW / 2 + 0.5), 1.1, 0.5, 1.1);
   }
-  const doorLed = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'KÀ', 'BetMGM', 'LION HABITAT'], ['#0f6a3a', '#c9a04a', '#101010', '#7a1c2a'], 192, 384);
+  const doorLed = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'LION HABITAT'], ['#0f6a3a', '#c9a04a', '#101010', '#7a1c2a'], 192, 384);
   const doorLedM = new THREE.MeshBasicMaterial({ map: doorLed.tex });
   for (const s of [-1, 1]) {
     const zc = MGM.door + s * (MGM.stripDoorW / 2 + 2.9);
@@ -2235,7 +2247,7 @@ function buildEastLots(b: WorldBuilder): void {
   chainLink(b, mg, 19.7, 555, 19.7, 574); // (ampm + ARCO on the Reno Ave corner north of here: southFronts.ts)
   chainLink(b, mg, 19.7, 582, 19.7, 616.2); // Hacienda Ave crosses at 625 (southCrossRoads.ts)
   billboard(b, mg, 32, 560, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
-  billboard(b, mg, 32, 604, 'ALL-YOU-CAN-EAT CRAB LEGS', 'BUFFET • OPEN 24 HOURS', '#7a1414', '#ffe9a0');
+  billboard(b, mg, 32, 604, 'VIVA LAS VEGAS', 'THE STRIP • NEVADA', '#7a1414', '#ffe9a0');
   b.zone('Vacant Lot (Reno Ave)', 19, xE, a0, a1);
 
   // The Diamond lot across from Mandalay Bay: dirt, fences, event tents

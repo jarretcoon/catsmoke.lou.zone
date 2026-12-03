@@ -19,14 +19,14 @@ import { driveLed, fitFont, goldGradient, letterFace, letters, neonPanel, placed
  */
 
 const HORSESHOE_SHOWS: LedShow[] = [
-  { name: 'WSOP', sub: 'WORLD SERIES OF POKER • HORSESHOE', color: '#7a0a10', art: 'magic' },
-  { name: 'OLE RED', sub: 'LIVE COUNTRY • ROOFTOP BAR', color: '#8a1a1a', art: 'band' },
+  { name: 'WSOP', sub: 'HORSESHOE • LAS VEGAS', color: '#7a0a10', art: 'magic' },
+  { name: 'OLE RED', sub: 'HORSESHOE • LAS VEGAS', color: '#8a1a1a', art: 'band' },
   { name: 'JUBILEE!', sub: 'HORSESHOE • LAS VEGAS', color: '#5a1a6a', art: 'singer' },
 ];
 
 /** The Horseshoe corner tower: three LED faces round a core, a red crown with the gold horseshoe and name. */
 export function horseshoeLedTower(b: WorldBuilder, x: number, z: number): void {
-  const led = new LedBoard('HORSESHOE', ['LAS VEGAS', 'WORLD SERIES OF POKER', 'GRAND BAZAAR SHOPS', 'CAESARS REWARDS'], ['#7a0a10', '#c9a04a', '#1a1a1a', '#3a0306'], 256, 512).withShows(HORSESHOE_SHOWS);
+  const led = new LedBoard('HORSESHOE', ['LAS VEGAS', 'GRAND BAZAAR SHOPS', 'CAESARS REWARDS'], ['#7a0a10', '#c9a04a', '#1a1a1a', '#3a0306'], 256, 512).withShows(HORSESHOE_SHOWS);
   const ledMat = new THREE.MeshBasicMaterial({ map: led.tex });
   const fw = 4.6;
   const fh = 13;
@@ -163,7 +163,7 @@ function crest(ctx: CanvasRenderingContext2D, w: number, h: number): void {
 const VANDERPUMP_SHOWS: LedShow[] = [
   { name: 'VANDERPUMP', sub: 'HOTEL • CASINO • LAS VEGAS', color: '#7a4b65', art: 'singer' },
   { name: 'SOLEIA BEACH', sub: 'ROOFTOP POOL • DAYLIFE', color: '#a41b32', art: 'dj' },
-  { name: "GIADA", sub: 'ON THE CORNER • RESERVE NOW', color: '#2a1a2a', art: 'singer' },
+  { name: "GIADA", sub: 'THE CROMWELL • LAS VEGAS', color: '#2a1a2a', art: 'singer' },
 ];
 
 /**
@@ -207,7 +207,7 @@ export function vanderpumpFront(b: WorldBuilder, x0: number, x1: number, z0: num
 
 /** The slim LINQ pylon at the promenade mouth: LED faces, "LINQ" in cyan at the top. */
 export function linqPylon(b: WorldBuilder, x: number, z: number): void {
-  const led = new LedBoard('THE LINQ', ['PROMENADE', 'HIGH ROLLER', 'FLY LINQ ZIPLINE', "O'SHEAS • IN-N-OUT"], ['#0d1420', '#2fe0e6', '#c0207a', '#3a2a8a'], 128, 512);
+  const led = new LedBoard('THE LINQ', ['PROMENADE', 'HIGH ROLLER', "O'SHEAS • IN-N-OUT"], ['#0d1420', '#2fe0e6', '#c0207a', '#3a2a8a'], 128, 512);
   const w = 1.9;
   const h = 9.5;
   const y0 = 1.2;
@@ -278,6 +278,7 @@ export function soleiaLoungers(b: WorldBuilder, x0: number, x1: number, zA: numb
     for (let x = x0; x <= x1; x += 1.6) {
       const l = mesh(new THREE.BoxGeometry(0.75, 0.3, 1.9), red, x, y + 0.3, z);
       b.add(l);
+      b.seat({ kind: 'lounger', x, y, z, h: 0.45, yaw: z < (zA + zB) / 2 ? 0 : Math.PI }); // feet toward the pool
       const back = mesh(new THREE.BoxGeometry(0.75, 0.08, 0.8), red, x, y + 0.6, z + (z < (zA + zB) / 2 ? -0.85 : 0.85));
       back.rotation.x = z < (zA + zB) / 2 ? 0.7 : -0.7;
       b.add(back);

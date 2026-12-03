@@ -1,0 +1,19 @@
+[
+  {
+    "id": "chapel-row-day",
+    "label": "South Strip souvenir row from the curb: the Vegas Wedding Chapel front on a clear sidewalk, the old white kiosk and flower arch gone (day)",
+    "time": "day",
+    "tp": [-10, 0.3, 728],
+    "face": -1.5708,
+    "cam": [1.5708, 0.12, 9],
+    "maxCalls": 739
+  },
+  {
+    "id": "linq-kiosks-day",
+    "label": "LINQ Promenade east of the fountain path: the Squeeze cart is the only kiosk left, no helicopter or Tix4Vegas booths (day)",
+    "time": "day",
+    "tp": [50, 0.3, -101.8],
+    "cam": [-1.5708, 0.12, 7],
+    "maxCalls": 720
+  }
+]

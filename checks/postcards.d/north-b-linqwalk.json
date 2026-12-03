@@ -6,7 +6,7 @@
     "tp": [105, 0.3, -100.4],
     "face": 1.5708,
     "cam": [-1.5708, 0.2, 5.5],
-    "maxCalls": 560
+    "maxCalls": 441
   },
   {
     "id": "linq-promenade-walk-night",
@@ -15,7 +15,7 @@
     "tp": [105, 0.3, -100.4],
     "face": 1.5708,
     "cam": [-1.5708, 0.2, 5.5],
-    "maxCalls": 545
+    "maxCalls": 422
   },
   {
     "id": "linq-promenade-walk-west-day",
@@ -24,6 +24,6 @@
     "tp": [123, 0.3, -100.4],
     "face": -1.5708,
     "cam": [1.5708, 0.2, 5.5],
-    "maxCalls": 1250
+    "maxCalls": 1204
   }
 ]

@@ -242,7 +242,12 @@ const DOWN_TIME = 3.9;
 const fadeLevel = (v: number): number => (v >= 0.96 ? 0 : Math.max(1, Math.min(8, Math.round(v * 9))));
 
 export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number; side: 1 | -1 }>): void {
-  const R = rng(321);
+  let stream = rng(321);
+  let draws = 0; // how many numbers the crowd has drawn, so the PR check can put the stream back to where the build left it
+  const R = (): number => {
+    draws++;
+    return stream();
+  };
   const pick = <T>(a: readonly T[]): T => a[Math.floor(R() * a.length) % a.length];
   const N_WALK = 300;
   const N_STAND = 190;
@@ -894,6 +899,35 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     bub.t = secs;
     bub.sprite.visible = true;
   };
+
+  // The PR check puts the crowd back to how it was built before every view (`__game.resetSim`).
+  b.onReset(() => {
+    const agentHome = agents.map((a) => ({ ...a }));
+    const drawsBuilt = draws;
+    const queueHome = queueTimer.slice();
+    const strollerHome = { pos: strollerPos.slice(), live: strollerLive.slice() };
+    return () => {
+      queueHome.forEach((v, i) => (queueTimer[i] = v));
+      strollerPos.set(strollerHome.pos);
+      strollerLive.set(strollerHome.live);
+      strollerMesh.count = 0;
+      for (const bub of bubbles) {
+        bub.t = 0;
+        bub.sprite.visible = false;
+      }
+      agents.forEach((a, i) => {
+        for (const k of Object.keys(a)) if (!(k in agentHome[i])) delete (a as unknown as Record<string, unknown>)[k];
+        Object.assign(a, agentHome[i]);
+      });
+      slotOwner.fill(-1);
+      seeded = false;
+      stream = rng(321);
+      for (let i = 0; i < drawsBuilt; i++) stream();
+      draws = drawsBuilt;
+      viewer.noises.length = 0;
+      viewer.knocks.length = 0;
+    };
+  });
 
   b.every((dt, t, night) => {
     const cam = viewer.cam;

@@ -1434,7 +1434,7 @@ export function mgmMarquee(b: WorldBuilder, x: number, z: number): void {
     b.collider(x + s * (W / 2 - 1.2) - 0.65, x + s * (W / 2 - 1.2) + 0.65, z - 0.65, z + 0.65, 0, legH + scrH + bandH + capH, true);
   }
   // video board (both faces)
-  const led = new LedBoard('MGM GRAND', ['KÀ • CIRQUE DU SOLEIL', 'DAVID COPPERFIELD', 'GRAND GARDEN ARENA', 'BetMGM SPORTSBOOK', 'HAKKASAN', 'LION HABITAT • MEET LOU’S COUSINS'], ['#0f6a3a', '#c9a04a', '#7a1c2a', '#1a3a8a', '#101010', '#0f6a3a'], 256, 320);
+  const led = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'LION HABITAT • MEET LOU’S COUSINS'], ['#0f6a3a', '#c9a04a', '#7a1c2a', '#1a3a8a', '#101010', '#0f6a3a'], 256, 320);
   const face = new THREE.MeshBasicMaterial({ map: led.tex });
   facePair(b, face, x, legH + scrH / 2, z, W - 0.6, scrH, (dep - 0.2) / 2 + 0.01);
   b.add(mesh(new THREE.BoxGeometry(W, scrH + 0.5, dep - 0.3), goldM, x, legH + scrH / 2, z));

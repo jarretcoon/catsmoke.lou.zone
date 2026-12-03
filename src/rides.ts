@@ -29,6 +29,19 @@ export interface Rideable {
   /** Live status line while riding (e.g. the next Deuce stop). */
   status?(): string;
   /**
+   * A bench, a lounger, the edge of a pool (src/world/seats.ts): a seat Lou takes in passing. A real ride, a Deuce stop
+   * or a car to steal wins over it, and it doesn't count as a ride (no bus bell, no "Boarded").
+   */
+  casual?: boolean;
+  /** How Lou sits: on his haunches, or stretched out on his side (a lounger). */
+  pose?: 'sit' | 'lounge';
+  /** Walking off, or jumping, stands him up (once the keys he boarded with are let go). */
+  getUpOnMove?: boolean;
+  /** The toast when he takes the seat (default "Boarded <label>!"). */
+  boardMessage?: string;
+  /** The status line while he's there (default "Riding <label>"). */
+  stateText?: string;
+  /**
    * Optional camera framing while riding: the orbit yaw/pitch/dist around the cat the camera eases to
    * (pitch may be negative to look up from below), and an optional world point to look at instead of the cat.
    * Mouse-drag still overrides it while the button is held.
