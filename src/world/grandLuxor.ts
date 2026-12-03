@@ -373,57 +373,132 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
     cabs.push({ m: cab, sx, sz, phase: (sx + 1) * 3 + (sz + 1) * 7 });
   }
   const cabAt = (s: number, sx: number, sz: number, out: THREE.Vector3) => out.set(px + sx * (rA + (rB - rA) * s), yA + (yB - yA) * s, pz + sz * (rA + (rB - rA) * s));
-  let rideS = 0;
-  let rideDir = 0;
+  // Every corner has its own cab and all four can be ridden. A cab shuttles between its two landings by itself and waits
+  // at each end; [G] at a landing calls it if it is elsewhere ("on its way"), and boards it once it has arrived. A ride
+  // takes the cab all the way to the far end.
+  const SPEED = 0.085; // fraction of the run per second (about 12 s end to end)
+  const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+  interface Cab {
+    s: number;
+    to: 0 | 1;
+    wait: number;
+    call: -1 | 0 | 1;
+    dir: -1 | 0 | 1;
+  }
+  const st: Cab[] = cabs.map((_c, i): Cab => ({ s: [0, 0.6, 1, 0.3][i], to: ([1, 0, 0, 1] as const)[i], wait: [2, 0, 5, 0][i], call: -1, dir: 0 }));
+  const goToward = (c: Cab, end: number, rate: number, dt: number): boolean => {
+    const d = end - c.s;
+    const step = dt * SPEED * rate;
+    if (Math.abs(d) <= step) {
+      c.s = end;
+      return true;
+    }
+    c.s += Math.sign(d) * step;
+    return false;
+  };
   const tmp = new THREE.Vector3();
-  b.every((dt, t) => {
-    if (rideDir !== 0) rideS = Math.max(0, Math.min(1, rideS + rideDir * dt * 0.085));
+  b.every((dt) => {
+    for (let i = 0; i < st.length; i++) {
+      const c = st[i];
+      if (c.dir !== 0) {
+        // a rider has it: all the way to the far landing
+        c.s = clamp01(c.s + c.dir * dt * SPEED);
+        if ((c.dir > 0 && c.s >= 1) || (c.dir < 0 && c.s <= 0)) {
+          c.to = c.s >= 1 ? 0 : 1;
+          c.dir = 0;
+          c.wait = 10;
+        }
+      } else if (c.call >= 0) {
+        // called to a landing: hold the doors for the cat
+        if (goToward(c, c.call, 1, dt)) {
+          c.wait = 14;
+          c.to = c.call === 0 ? 1 : 0;
+          c.call = -1;
+        }
+      } else if (c.wait > 0) {
+        c.wait -= dt;
+      } else if (goToward(c, c.to, 0.8, dt)) {
+        c.wait = 8 + i * 1.5;
+        c.to = c.to === 0 ? 1 : 0;
+      }
+    }
     if (!g.visible) return;
     for (let i = 0; i < cabs.length; i++) {
-      const c = cabs[i];
-      const s = i === 0 ? rideS : 0.5 - 0.5 * Math.cos(((t + c.phase) / 26) * Math.PI * 2);
-      cabAt(s, c.sx, c.sz, tmp);
-      c.m.position.set(tmp.x, tmp.y + 1.15, tmp.z);
+      cabAt(st[i].s, cabs[i].sx, cabs[i].sz, tmp);
+      cabs[i].m.position.set(tmp.x, tmp.y + 1.15, tmp.z);
     }
   });
-  const base = cabAt(0, 1, 1, new THREE.Vector3());
-  const top = cabAt(1, 1, 1, new THREE.Vector3());
-  b.rideables.push({
-    id: 'luxor-inclinator-up',
-    kind: 'elevator',
-    label: 'Luxor Inclinator',
-    boardRadius: 2.6,
-    boardPoint: (out) => out.copy(base),
-    seat: (out) => cabAt(rideS, 1, 1, out).setY(yA + (yB - yA) * rideS + 0.05),
-    yaw: () => Math.PI * 0.75,
-    exitPoint: (out) => (rideS > 0.97 ? out.set(top.x + 0.9, yB + 0.05, top.z + 0.9) : out.set(base.x - 1.6, 0.2, base.z - 1.6)),
-    canBoard: () => ({ ok: true }),
-    onBoard: () => {
-      rideS = 0;
-      rideDir = 1;
-    },
-    wantsExit: () => rideS >= 1,
-    boardPrompt: 'Press [G] to ride the inclinator up the pyramid’s corner (39° and climbing)',
-    ridingPrompt: 'Riding the Luxor inclinator… the whole atrium opens up below',
-    view: () => ({ yaw: Math.PI * 0.25, pitch: 0.35, dist: 9 }),
-  });
-  b.rideables.push({
-    id: 'luxor-inclinator-down',
-    kind: 'elevator',
-    label: 'Luxor Inclinator',
-    boardRadius: 2.4,
-    boardPoint: (out) => out.set(top.x + 0.9, yB, top.z + 0.9),
-    seat: (out) => cabAt(rideS, 1, 1, out).setY(yA + (yB - yA) * rideS + 0.05),
-    yaw: () => -Math.PI * 0.25,
-    exitPoint: (out) => (rideS < 0.03 ? out.set(base.x - 1.6, 0.2, base.z - 1.6) : out.set(top.x + 0.9, yB + 0.05, top.z + 0.9)),
-    canBoard: () => ({ ok: true }),
-    onBoard: () => {
-      rideS = 1;
-      rideDir = -1;
-    },
-    wantsExit: () => rideS <= 0,
-    boardPrompt: 'Press [G] to take the inclinator back down to the casino',
-    ridingPrompt: 'Down the corner of the pyramid…',
+  const corners = ['south-east', 'north-east', 'south-west', 'north-west'];
+  cabs.forEach((cab, i) => {
+    const { sx, sz } = cab;
+    const c = st[i];
+    const base = cabAt(0, sx, sz, new THREE.Vector3());
+    const top = cabAt(1, sx, sz, new THREE.Vector3());
+    const topLanding = (out: THREE.Vector3) => out.set(top.x + sx * 0.9, yB + 0.05, top.z + sz * 0.9);
+    const baseLanding = (out: THREE.Vector3) => out.set(base.x - sx * 1.6, 0.2, base.z - sz * 1.6);
+    const facing = Math.atan2(sx, sz); // looking in along the corner diagonal
+    const sfx = i === 0 ? '' : `-${i + 1}`;
+    b.rideables.push({
+      id: `luxor-inclinator-up${sfx}`,
+      kind: 'elevator',
+      label: `Luxor Inclinator (${corners[i]} corner)`,
+      boardRadius: 2.6,
+      boardPoint: (out) => out.copy(base),
+      seat: (out) => cabAt(c.s, sx, sz, out).setY(yA + (yB - yA) * c.s + 0.05),
+      yaw: () => facing + Math.PI / 2,
+      exitPoint: (out) => (c.s > 0.97 ? topLanding(out) : baseLanding(out)),
+      canBoard: () => {
+        if (c.s <= 0.04 && c.dir === 0) return { ok: true };
+        c.call = 0;
+        return { ok: false, reason: 'The inclinator is on its way down to you. Press [G] again when it arrives.' };
+      },
+      onBoard: () => {
+        c.s = 0;
+        c.dir = 1;
+        c.call = -1;
+      },
+      onExit: () => {
+        if (c.dir !== 0) {
+          c.dir = 0;
+          c.to = c.s >= 0.5 ? 0 : 1;
+          c.wait = 6;
+        }
+      },
+      wantsExit: () => c.s >= 1,
+      boardPrompt: 'Press [G] to ride the inclinator up the pyramid’s corner (39° and climbing)',
+      ridingPrompt: 'Riding the Luxor inclinator… the whole atrium opens up below',
+      view: () => ({ yaw: facing, pitch: 0.35, dist: 9 }),
+    });
+    b.rideables.push({
+      id: `luxor-inclinator-down${sfx}`,
+      kind: 'elevator',
+      label: `Luxor Inclinator (${corners[i]} corner)`,
+      boardRadius: 2.4,
+      boardPoint: (out) => out.set(top.x + sx * 0.9, yB, top.z + sz * 0.9),
+      seat: (out) => cabAt(c.s, sx, sz, out).setY(yA + (yB - yA) * c.s + 0.05),
+      yaw: () => facing - Math.PI / 2,
+      exitPoint: (out) => (c.s < 0.03 ? baseLanding(out) : topLanding(out)),
+      canBoard: () => {
+        if (c.s >= 0.96 && c.dir === 0) return { ok: true };
+        c.call = 1;
+        return { ok: false, reason: 'The inclinator is on its way up to you. Press [G] again when it arrives.' };
+      },
+      onBoard: () => {
+        c.s = 1;
+        c.dir = -1;
+        c.call = -1;
+      },
+      onExit: () => {
+        if (c.dir !== 0) {
+          c.dir = 0;
+          c.to = c.s >= 0.5 ? 0 : 1;
+          c.wait = 6;
+        }
+      },
+      wantsExit: () => c.s <= 0,
+      boardPrompt: 'Press [G] to take the inclinator back down to the casino',
+      ridingPrompt: 'Down the corner of the pyramid…',
+    });
   });
 
   // ---- The Sky Beam's lamp chamber at the apex, seen from inside ----
@@ -464,5 +539,6 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
   );
   b.pickup(px - 12.5, 1.5, pz + 2, 3, 'Obelisk Offering Pack', true);
   b.pickup(px + 9, 1.35, pz - 10, 5, 'Luxor Blackjack Pack!', true);
-  b.pickup(top.x - 2, yB + 0.5, top.z + 1.2, 6, 'Top-Floor Corridor Pack (room service left it)', true);
+  const topSE = cabAt(1, 1, 1, new THREE.Vector3());
+  b.pickup(topSE.x - 2, yB + 0.5, topSE.z + 1.2, 6, 'Top-Floor Corridor Pack (room service left it)', true);
 }
