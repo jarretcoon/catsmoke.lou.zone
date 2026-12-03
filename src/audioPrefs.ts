@@ -3,12 +3,14 @@
  * - Volume: the master slider, in front of every sound the game makes;
  * - Effects: the second slider, for everything that is not music (steps, clicks, cars, ambience, water);
  * - Sound on/off: a real mute, for the whole game (effects, background and music);
- * - the background sound's own switch lives in ambience.ts (the [N] key).
+ * - Background on/off (the [N] key): the place sounds, the wind and the water, without touching the steps or clicks.
  * Every audio module takes its output from `sound/bus.ts`, which reads these and listens with onVolumeChange().
  */
 const VOLUME_KEY = 'smoking-cat-sim.volume';
 const EFFECTS_KEY = 'smoking-cat-sim.effects';
 const SOUND_KEY = 'smoking-cat-sim.sound';
+/** The background switch has been saved under this key since it began (ambience.ts), so a saved Off still means Off. */
+const BACKGROUND_KEY = 'catsmoke.ambience';
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -36,6 +38,14 @@ let effects = load(EFFECTS_KEY, 1);
 let soundOn = (() => {
   try {
     return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+})();
+
+let backgroundOn = (() => {
+  try {
+    return localStorage.getItem(BACKGROUND_KEY) !== 'off';
   } catch {
     return true;
   }
@@ -83,6 +93,22 @@ export function setEffects(v: number): void {
 export function onVolumeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** Is the background sound (places, wind, water, the airport's jets) on? */
+export function isBackgroundOn(): boolean {
+  return backgroundOn;
+}
+
+export function setBackgroundOn(on: boolean): void {
+  if (backgroundOn === on) return;
+  backgroundOn = on;
+  try {
+    localStorage.setItem(BACKGROUND_KEY, on ? 'on' : 'off');
+  } catch {
+    /* private mode: just don't remember */
+  }
+  notify();
 }
 
 /** Was the Sound switch left on last time (the default)? */

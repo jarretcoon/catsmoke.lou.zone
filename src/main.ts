@@ -9,6 +9,7 @@ import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGrad
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
+import { placeKind } from './sound/places';
 import { soundscape } from './sound/soundscape';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -112,6 +113,7 @@ const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerH
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = buildVegasStripWorld(scene);
+soundscape.attachWorld(world.waterZones);
 bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
@@ -1823,6 +1825,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     else pos.z = wz.maxZ + 0.9;
     pos.y = wz.y + 0.2;
     catVelocity.set(0, 4.5, 0);
+    soundscape.splash();
     sfx.playMeow();
     smokeSystem.spawnWisp(tmpV.copy(pos).setY(wz.y + 0.3), catVelocity, true);
     showToast(`SPLASH! The ${wz.name} — cats don't swim.`);
@@ -2176,7 +2179,7 @@ function step(now: number, render = true): void {
     inCar: driving.active,
     indoors: INDOOR_ZONE.test(zoneNow),
   });
-  ambience.update(dt, INDOOR_ZONE.test(zoneNow) ? 1 : 0, world.getNight());
+  ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 
   // Animation state (the blends, gait, lean, jumps and idle life are in catMotion.ts)
   if (danceCooldown > 0) danceCooldown -= dt;
@@ -2184,7 +2187,7 @@ function step(now: number, render = true): void {
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
-  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase); // footsteps, jump and land, doors (src/sound/)
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
@@ -2349,7 +2352,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
-    sound: { bus, soundscape, sfx, ambience, surfaceAt },
+    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,
