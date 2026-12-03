@@ -17,7 +17,7 @@ const RAMP_UP = 1.75;
 /** The drivable world: the Strip's ground plus the west bay out to Valley View (Dean Martin Dr, I-15, the bridges). */
 const DRIVE_WEST = -307;
 /** ...and east through the Sphere district's bay (Sands Ave, Manhattan St); walls close the rest of the edge. */
-const DRIVE_EAST = 380;
+const DRIVE_EAST = 341;
 
 /** Arcade GTA-style driving for a hijacked traffic car. */
 export class PlayerDriving {
