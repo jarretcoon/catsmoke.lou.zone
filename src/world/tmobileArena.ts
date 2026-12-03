@@ -435,39 +435,49 @@ function drawTMobileWordmark(
 }
 
 function makeArenaBronzeTex(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  // The real skin is champagne-bronze anodised aluminium in tall vertical fins, tied together by a few ribbed
+  // horizontal bands. No per-panel random shading: that read as brick from across the plaza.
   const map = canvasTex(512, 512, (ctx) => {
     ctx.fillStyle = '#c9ad88';
     ctx.fillRect(0, 0, 512, 512);
-    const cols = 36;
+    const cols = 48;
     const cw = 512 / cols;
-    const rows = 8;
-    const rh = 512 / rows;
     const R = WEST_RNG(717);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const shade = 0.88 + R() * 0.24;
-        const cr = Math.min(255, Math.round(208 * shade));
-        const cg = Math.min(255, Math.round(180 * shade));
-        const cb = Math.min(255, Math.round(142 * shade));
-        ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-        ctx.fillRect(c * cw, r * rh, cw, rh);
-        // slim vertical metallic fin highlight & dark reveal
-        ctx.fillStyle = 'rgba(255,232,200,0.28)';
-        ctx.fillRect(c * cw + 1, r * rh, 2.2, rh);
-        ctx.fillStyle = 'rgba(42,28,18,0.42)';
-        ctx.fillRect(c * cw, r * rh, 1.4, rh);
-      }
-      ctx.fillStyle = 'rgba(46,32,20,0.34)';
-      ctx.fillRect(0, r * rh, 512, 2);
+    for (let c = 0; c < cols; c++) {
+      // each fin is one long tone; neighbours alternate slightly lighter / darker so the rhythm is vertical
+      const shade = (c % 2 === 0 ? 1.02 : 0.93) + R() * 0.05;
+      const cr = Math.min(255, Math.round(206 * shade));
+      const cg = Math.min(255, Math.round(176 * shade));
+      const cb = Math.min(255, Math.round(136 * shade));
+      ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+      ctx.fillRect(c * cw, 0, cw, 512);
+      // bright champagne edge on the lit side of the fin, dark shadow reveal on the other
+      ctx.fillStyle = 'rgba(255,236,206,0.34)';
+      ctx.fillRect(c * cw + 1, 0, 2.4, 512);
+      ctx.fillStyle = 'rgba(40,26,16,0.5)';
+      ctx.fillRect(c * cw, 0, 1.6, 512);
+    }
+    // four ribbed bands per tile: a thin dark joint, a lighter lip under it, then a soft top-to-bottom fall-off
+    for (let r = 0; r < 4; r++) {
+      const y = r * 128;
+      const fall = ctx.createLinearGradient(0, y, 0, y + 128);
+      fall.addColorStop(0, 'rgba(255,238,210,0.10)');
+      fall.addColorStop(1, 'rgba(60,40,24,0.14)');
+      ctx.fillStyle = fall;
+      ctx.fillRect(0, y, 512, 128);
+      ctx.fillStyle = 'rgba(38,26,16,0.55)';
+      ctx.fillRect(0, y, 512, 3);
+      ctx.fillStyle = 'rgba(255,230,196,0.3)';
+      ctx.fillRect(0, y + 3, 512, 2);
     }
   });
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const roughnessMap = canvasTex(256, 256, (ctx) => {
     ctx.fillStyle = 'rgb(0,82,0)';
     ctx.fillRect(0, 0, 256, 256);
-    for (let c = 0; c < 36; c++) {
+    for (let c = 0; c < 48; c++) {
       ctx.fillStyle = c % 2 === 0 ? 'rgb(0,62,0)' : 'rgb(0,104,0)';
-      ctx.fillRect(c * (256 / 36) + 1, 0, 5, 256);
+      ctx.fillRect(c * (256 / 48) + 1, 0, 3.5, 256);
     }
   });
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
