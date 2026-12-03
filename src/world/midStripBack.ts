@@ -39,8 +39,9 @@ function tropicanaLights(b: WorldBuilder): void {
 }
 
 function flamingoLights(b: WorldBuilder): void {
-  // east of the Strip only: the I-15 bridge to the west belongs to the flat-bridge work
-  crossStreetLights(b, 0, [40, 72, 104, 136, 168, 198], [56, 88, 120, 152, 184]);
+  // east of the Strip, then west of it between Caesars and the Bellagio's north edge (x -40..-136, kept clear of the
+  // Strip crossing and of the I-15 deck beyond x -150, which belongs to the flat-bridge work)
+  crossStreetLights(b, 0, [40, 72, 104, 136, 168, 198, -44, -76, -108, -140], [56, 88, 120, 152, 184, -60, -92, -124]);
 }
 
 // ------------------------------------------------------------------ Frank Sinatra Dr wayfinding
