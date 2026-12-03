@@ -4,7 +4,7 @@
 // 2. Serves the check build in dist-check/ (`bun run build:check`, the live build plus the dev hooks),
 //    opens it in headless Chromium with software WebGL (GitHub's machines have no GPU), and checks it
 //    reaches "Ready" with no console errors.
-// 3. Starts a new game and takes the fixed postcard snapshots in checks/postcards.json. Each one is
+// 3. Starts a new game and takes the fixed postcard snapshots in checks/postcards.json and checks/postcards.d/*.json. Each one is
 //    measured: draw calls (the same on any machine, so it catches heavy changes), how much of the
 //    picture is blown out to white, and whether it came out black.
 //
@@ -22,11 +22,12 @@ import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { callsAllowed, parseShard, shardViews, summaryLines } from './check-report.mjs';
+import { loadPostcards } from './postcards-config.mjs';
 
 const ROOT = process.cwd();
 const SITE = path.join(ROOT, 'dist-check');
 const LIVE = path.join(ROOT, 'dist');
-const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks', 'postcards.json'), 'utf8'));
+const cfg = loadPostcards(ROOT);
 const args = process.argv.slice(2);
 const arg = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const OUT = path.resolve(ROOT, arg('out') ?? 'check-out');

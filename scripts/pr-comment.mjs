@@ -45,5 +45,5 @@ for (const v of m.views) {
   out.push(showMain ? `| ${cell} | ${b ? img(mainImg, v.id) : '—'} | ${img(prImg, v.id)} |` : `| ${cell} | ${img(prImg, v.id)} |`);
 }
 out.push('');
-out.push('<sub>Brightness is the average of the picture, 0–255. Blown out = share of the picture at pure white. Draw calls are the same on any machine, so a big jump means a heavier frame on phones too. Views and budgets: <code>checks/postcards.json</code>.</sub>');
+out.push('<sub>Brightness is the average of the picture, 0–255. Blown out = share of the picture at pure white. Draw calls are the same on any machine, so a big jump means a heavier frame on phones too. Views and budgets: <code>checks/postcards.json</code> and <code>checks/postcards.d/</code>.</sub>');
 process.stdout.write(out.join('\n') + '\n');
