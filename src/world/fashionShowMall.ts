@@ -66,10 +66,13 @@ const COUNTERS: Array<{ name: string; sub: string; fg: string; bg: string; wall:
   { name: 'CHARLEY’S', sub: 'PHILLY STEAKS', fg: '#fff0d0', bg: '#1a1a1e', wall: 0xc8a060, catalog: 'fm-charleys', hint: 'a cheesesteak, fries' },
   { name: 'JAMBA', sub: 'SMOOTHIES & JUICE', fg: '#ffffff', bg: '#e8681a', wall: 0xf4a030, catalog: 'fm-jamba', hint: 'a strawberry smoothie' },
 ];
+// the five anchors' west-wall portals, at the centres of their slices (fashionShowAnchors.ts), south to north
 const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number }> = [
-  { z: -429.5, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620 },
-  { z: -447.75, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e },
-  { z: -466, name: 'NORDSTROM', fg: '#ffffff', bg: '#0e0e10', frame: 0x34383e },
+  { z: -425.85, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620 },
+  { z: -436.85, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e },
+  { z: -447.9, name: 'NORDSTROM', fg: '#ffffff', bg: '#0e0e10', frame: 0x34383e },
+  { z: -459, name: 'MACY’S', fg: '#ffffff', bg: '#c8102e', frame: 0x8a0c20 },
+  { z: -469.85, name: 'DILLARD’S', fg: '#f0e4c4', bg: '#16382e', frame: 0x1c2e28 },
 ];
 const KIOSKS: Array<{ x: number; z: number; name: string; col: number; catalog?: string; hint?: string }> = [
   { x: -61, z: -451.8, name: 'SUNGLASS HUT', col: 0xf2c230, catalog: 'fm-sunglass', hint: 'aviators, wayfarers, a lens cloth' },
@@ -202,7 +205,7 @@ export function buildFashionMall(b: WorldBuilder): void {
     NORTH_E.forEach((t, i) => storefront(k, sheet, sNorthE[i], cx0 + cw * COUNTERS.length + 3.2 + i * 6.4, IZ0, 0, 6.2, 6.4, t.frame, t.glass));
     COUNTERS.forEach((c, i) => counter(k, sheet, sCounter[i], cx0 + cw * (i + 0.5), cw, c));
     // the department stores' west-wall entrances: tall dark portals with a gilt name
-    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 12, 6.4, a.frame, 0xe8dcc0, 0x2a2420));
+    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 9, 6.4, a.frame, 0xe8dcc0, 0x2a2420));
     // the mall's own name over the atrium doors, and a directory by them
     sheet.quad(k, sWelcome, IX1 - 0.12, 6.9, DOOR_Z, 6.4, 1.2, -HALF_PI);
     k.box(vcMat(0.5), 0x3a3a40, IX1 - 1.4, 0.8, DOOR_Z + 6.2, 0.12, 1.6, 2.0);
