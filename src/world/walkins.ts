@@ -2,13 +2,19 @@ import type { WorldBuilder } from './builder';
 import { buildAriaWalkIn } from './ariaInterior';
 import { buildEncoreWalkIn } from './encoreInterior';
 import { buildFontainebleauWalkIn } from './fontainebleauInterior';
+import { buildForumAtlantis } from './forumAtlantis';
 import { buildHarrahsWalkIn } from './harrahsInterior';
+import { buildConservatoryWalkIn } from './bellagioConservatory';
+import { buildGalleryWalkIn } from './bellagioGallery';
 import { buildLinqWalkIn } from './linqInterior';
 import { buildMandalayWalkIn } from './mandalayInterior';
 import { buildPalazzoWalkIn } from './palazzoInterior';
 import { buildParkMgmWalkIn } from './parkMgmInterior';
 import { buildPlanetHollywoodWalkIn } from './planetHollywoodInterior';
 import { buildResortsWorldWalkIn } from './resortsWorldInterior';
+import { buildSharkReefWalkIn } from './sharkReefInterior';
+import { buildMMsWorldWalkIn } from './mmsWorldInterior';
+import { buildGardenArena } from './mgmArena';
 import { buildTIWalkIn } from './tiInterior';
 import { buildWynnWalkIn } from './wynnInterior';
 
@@ -26,4 +32,10 @@ export function buildWalkIns(b: WorldBuilder): void {
   buildAriaWalkIn(b);
   buildParkMgmWalkIn(b);
   buildLinqWalkIn(b);
+  buildConservatoryWalkIn(b);
+  buildGalleryWalkIn(b);
+  buildForumAtlantis(b);
+  buildSharkReefWalkIn(b);
+  buildMMsWorldWalkIn(b);
+  buildGardenArena(b);
 }

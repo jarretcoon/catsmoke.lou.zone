@@ -348,12 +348,14 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
   f.box(b, 0, H, 0, W + 0.6, 0.35, D + 0.6, white, false, false);
   if (opts.look === 'vegas') vegasShell(b, f, W, D, H, opts.address ?? '');
   else for (const s of [-1, 1]) {
+    // a shop in a promenade front is dressed by its district (linqInNOut.ts): no red fascia on its street side
+    if (opts.inLine && s === 1) continue;
     f.add(b, mesh(new THREE.BoxGeometry(W + 1.2, 1.1, 0.25), red), 0, H + 0.6, s * (D / 2 + 0.42));
     f.add(b, mesh(new THREE.BoxGeometry(W + 1.22, 0.16, 0.27), yellow), 0, H + 0.12, s * (D / 2 + 0.42));
     f.add(b, mesh(new THREE.BoxGeometry(0.25, 1.1, D + 1.2), red), s * (W / 2 + 0.42), H + 0.6, 0);
     f.add(b, mesh(new THREE.BoxGeometry(0.27, 0.16, D + 1.22), yellow), s * (W / 2 + 0.42), H + 0.12, 0);
   }
-  if (opts.look !== 'vegas') f.add(b, textPlate('In-N-Out Burger', 9, 1.0, '#d81e2a', '#ffffff', 'italic bold'), 0, H + 0.6, D / 2 + 0.56);
+  if (opts.look !== 'vegas' && !opts.inLine) f.add(b, textPlate('In-N-Out Burger', 9, 1.0, '#d81e2a', '#ffffff', 'italic bold'), 0, H + 0.6, D / 2 + 0.56);
 
   // Counter, registers, kitchen with grill + fryers, menu board, number board
   const counterZ = -D / 2 + 4.2;

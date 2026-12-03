@@ -75,8 +75,8 @@ export function buildBackdrop(b: WorldBuilder): void {
   b.box(xW, 0, (zN + bayWN) / 2, 1.2, 0.8, bayWN - zN, edgeMat, false, false);
   b.box(xW, 0, (bayWS + zS) / 2, 1.2, 0.8, zS - bayWS, edgeMat, false, false);
   // The east edge opens into the Sphere district's bay (Sands Ave, Manhattan St, Hughes Center: sphereDistrict.ts walls it)
-  const bayN = -425;
-  const bayS = -55;
+  const bayN = -550;
+  const bayS = -180;
   b.box(xE, 0, (zN + bayN) / 2, 1.2, 0.8, bayN - zN, edgeMat, false, false);
   // (open where Harmon Ave carries on east as scenery: harmonAve.ts; the collider below still closes the edge)
   b.box(xE, 0, (bayS + 205.4) / 2, 1.2, 0.8, 205.4 - bayS, edgeMat, false, false);

@@ -16,6 +16,8 @@ import { casinoRoyaleDressing, horseshoeLedTower, linqHexBox, linqPylon, soleiaL
 import { barCounter, basic, bench, blackjackTable, flamingoBird, mat, mesh, neonSign, palmTree, planter } from './props';
 import { casinoRoyaleFront, dogesPalaceFront, palazzoFront, parisFront } from './stripFronts';
 import { buildLinqPromenade } from './linqPromenade';
+import { highRollerBase } from './highRollerBase';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * East side of Las Vegas Blvd, south → north:
@@ -502,15 +504,19 @@ function buildLinq(b: WorldBuilder): void {
   const rim2 = mesh(new THREE.TorusGeometry(R - 2.4, 0.3, 8, 64), rimMat);
   rim2.rotation.y = Math.PI / 2;
   wheel.add(rim2);
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2;
-    const spoke = mesh(new THREE.CylinderGeometry(0.06, 0.06, R, 4), mat(0xb8c2cc, 0.4, 0.7), 0, Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5);
-    spoke.rotation.x = a;
-    wheel.add(spoke);
+  // the spokes are thin cables, a lot of them (the real wheel has 112): one merged mesh
+  const spokeGeos: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 56; i++) {
+    const a = (i / 56) * Math.PI * 2;
+    const g = new THREE.CylinderGeometry(0.035, 0.035, R, 3);
+    g.rotateX(a);
+    g.translate(0, Math.cos(a) * R * 0.5, Math.sin(a) * R * 0.5);
+    spokeGeos.push(g);
   }
+  wheel.add(new THREE.Mesh(mergeGeometries(spokeGeos)!, mat(0xb8c2cc, 0.4, 0.7)));
   wheel.add(mesh(new THREE.CylinderGeometry(2.2, 2.2, 4, 18), mat(0x8a96a2, 0.4, 0.8), 0, 0, 0));
   wheel.children[wheel.children.length - 1].rotation.z = Math.PI / 2;
-  const cabinMat = new THREE.MeshStandardMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.3, emissive: 0x3a7bff, emissiveIntensity: 0.1 });
+  const cabinMat = new THREE.MeshStandardMaterial({ color: 0xf2eee4, transparent: true, opacity: 0.88, roughness: 0.25, metalness: 0.2, emissive: 0x3a7bff, emissiveIntensity: 0.1 });
   b.nightGlow(cabinMat, 0.05, 0.9);
   const cabins: THREE.Mesh[] = [];
   for (let i = 0; i < 28; i++) {
@@ -521,18 +527,9 @@ function buildLinq(b: WorldBuilder): void {
     cabins.push(cabin);
   }
   b.scene.add(wheel);
-  for (const s of [-1, 1]) {
-    const leg = mesh(new THREE.BoxGeometry(1.2, 32, 1.4), mat(0xdfe6ee, 0.3, 0.8), wx + s * 3, 14, zc + s * 7);
-    leg.rotation.x = s * 0.24;
-    b.add(leg);
-  }
-  b.collider(wx - 4, wx + 4, zc + 6, zc + 9, 0, 8, true);
-  b.collider(wx - 4, wx + 4, zc - 9, zc - 6, 0, 8, true);
-  // Boarding station deck (pods pass level with it at the bottom)
+  // The A-frame, its piers and the glass boarding station (pods pass level with the deck at the bottom)
   const stationY = wcy - R - 0.8;
-  b.box(wx, 0, zc, 14, stationY, 5, mat(0x3a3f4a, 0.5, 0.3));
-  stairs(b, wx - 17, zc, '+x', 4, stationY, 10, mat(0x3a3f4a, 0.5, 0.3));
-  b.add(neonSign('HIGH ROLLER', '#05070d', '#35e0ff', 8, 1.3, 'THE LINQ OBSERVATION WHEEL', 0.1), wx - 7.1, stationY + 2.2, zc, -Math.PI / 2);
+  highRollerBase(b, wx, zc, wcy, stationY);
   let wheelAngle = 0;
   let rideStart = 0;
   let rideCabin = 0;

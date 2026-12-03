@@ -998,20 +998,20 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
 }
 
 function buildEastBack(b: WorldBuilder, R: () => number): void {
-  // (north of z −256 and east of Koval is the Sphere district: sphereDistrict.ts lays its own ground)
-  bohGround(b, 170, 191, -273, -92);
+  // (north of z −296 the Sphere district lays its own ground and Koval Ln's jog: sphereDistrict.ts)
+  bohGround(b, 170, 191, -296, -92);
   bohGround(b, 147, 202, -92, -12);
   bohGround(b, 131, 202, 12, 436);
   // ---- Koval Ln along the back edge: it starts at Sands Ave (a T just north-west of the Sphere, sphereDistrict.ts)
   // and runs south between the Venetian Expo / the resorts' backs and the Sphere, under the Venetian bridge
   const X = 186;
   for (const [z0, z1] of [
-    [-273, -11],
+    [-296, -11],
     [11, 432],
-  ]) serviceRoad(b, X - 0.01, z0, X + 0.01, z1, z0 === -273 ? 'Koval Ln' : undefined);
-  b.zone('Koval Ln', X - 5, X + 5, -273, 432);
-  for (let z = -246; z < 430; z += 36) {
-    if (Math.abs(z) < 14 || (z > -238 && z < -222)) continue;
+  ]) serviceRoad(b, X - 0.01, z0, X + 0.01, z1, z0 === -296 ? 'Koval Ln' : undefined);
+  b.zone('Koval Ln', X - 5, X + 5, -296, 432);
+  for (let z = -282; z < 430; z += 36) {
+    if (Math.abs(z) < 14) continue;
     const l = cobraLight(b);
     l.position.set(X + 5.4, 0, z);
     l.rotation.y = Math.PI;
@@ -1024,9 +1024,9 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   streetName(b, 'koval', X - 5.2, 12.5, -Math.PI / 2);
   berm(b, 179.6, 46, 120, 21);
   berm(b, 179.6, 300, 428, 22);
-  // Paradise Rd beyond the edge (looks only; the Sphere district's bay reaches past it at z −425…−55)
-  ground(serviceRoadMaterial(), roadStripGeometry(222, -700, 222, -430, 0.0, 12));
-  ground(serviceRoadMaterial(), roadStripGeometry(222, -50, 222, 900, 0.0, 12));
+  // Paradise Rd beyond the edge (looks only; the Sphere district's bay reaches past it at z −550…−180)
+  ground(serviceRoadMaterial(), roadStripGeometry(222, -700, 222, -555, 0.0, 12));
+  ground(serviceRoadMaterial(), roadStripGeometry(222, -175, 222, 900, 0.0, 12));
 
   // ---- Linq Ln behind the LINQ / Flamingo + the LINQ garage + docks
   const LX = 142;
@@ -1134,5 +1134,6 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   ], 'MGM Grand Pool Complex', 302);
   // ---- Venetian / Palazzo self parking behind the Palazzo, south of the Sands Ave curve
   // (the Venetian Expo, its docks on Koval Ln and the old Venetian Lot's ground are sphereDistrict.ts)
-  parkingGarage(b, 104, 140, -392, -346, 5, 'Venetian • Palazzo Self Parking', '+x', 205);
+  // Three decks, not five: the real garage is a low block next to a 112 m Sphere, and at five it hid the dome from Sands Ave and the Strip
+  parkingGarage(b, 104, 140, -392, -346, 3, 'Venetian • Palazzo Self Parking', '+x', 205);
 }

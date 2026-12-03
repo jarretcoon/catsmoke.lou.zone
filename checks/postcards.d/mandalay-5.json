@@ -1,0 +1,6 @@
+[
+  { "id": "exc-garage-day", "label": "Excalibur Self Parking from Reno Ave: the walkable garage and its palms (day)", "time": "day", "tp": [-133, 0.3, 527.5], "cam": [0, 0.2, 16], "maxCalls": 1850 },
+  { "id": "exc-garage-night", "label": "Excalibur Self Parking from Reno Ave (night)", "time": "night", "tp": [-133, 0.3, 527.5], "cam": [0, 0.2, 16], "maxCalls": 1700 },
+  { "id": "plaza-gate-day", "label": "The Mandalay Bay plaza gate in the souvenir row, seen from the Strip (day)", "time": "day", "tp": [-8, 0.3, 764], "cam": [1.5708, 0.12, 18], "maxCalls": 850 },
+  { "id": "plaza-gate-night", "label": "The Mandalay Bay plaza gate in the souvenir row, seen from the Strip (night)", "time": "night", "tp": [-8, 0.3, 764], "cam": [1.5708, 0.12, 18], "maxCalls": 810 }
+]

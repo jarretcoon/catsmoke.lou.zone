@@ -8,11 +8,11 @@ import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
-import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture } from './textures';
+import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
-import { STRIP, xFromO, zFromS } from './strip';
+import { ELVIS_PRESLEY_Z, STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
 import { buildSaharaDistrict } from './saharaDistrict';
@@ -21,6 +21,7 @@ import { buildFashionShowFront } from './fashionShowFront';
 import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
 import { buildConvFront } from './convFront';
+import { buildLvccFront } from './lvccFront';
 import { buildFashionMall } from './fashionShowMall';
 import { buildDowntown } from './downtownFront';
 import { buildGolfCourse } from './wynnGolf';
@@ -73,6 +74,8 @@ const Z_CONV = zFromS(2180);
 const Z_CCENT = -735.3;
 /** Circus Circus Dr, north of the big top and Lucky (strip.ts CROSSWALKS; reserved for x < 0 within ±9 m). */
 const Z_CCDR = -797;
+/** North kerb of Elvis Presley Blvd (elvisPresley.ts): the Fontainebleau's podium, tower and plaza stop here. */
+const Z_ELVIS_N = ELVIS_PRESLEY_Z - 8.5; // -733.8
 /** North end of Sky Las Vegas (the old map edge); the Sahara district (saharaDistrict.ts) runs on from here. */
 const Z_SKY_N = -856;
 
@@ -189,19 +192,136 @@ function stripeTexture(a: string, c: string, n: number): THREE.CanvasTexture {
   });
 }
 
-function waterfallTexture(): THREE.CanvasTexture {
+/**
+ * Falling water, 128 x 512 px. Every streak is drawn again one tile over and one tile up and down, so the
+ * texture wraps both ways and scrolling it never shows a seam. The plane maps one tile to 3.3 m x 11.5 m
+ * (repeat 16 x 1), about 40 px to the metre both ways: long soft sheets, thinner bright threads, a few dark gaps.
+ */
+function waterfallTexture(repeatU = 16): THREE.CanvasTexture {
+  const W = 128;
+  const H = 512;
   return canvasTex(
-    64,
-    256,
+    W,
+    H,
     (ctx) => {
-      ctx.fillStyle = 'rgba(190,236,255,0.55)';
-      ctx.fillRect(0, 0, 64, 256);
-      for (let i = 0; i < 110; i++) {
-        ctx.fillStyle = `rgba(255,255,255,${0.3 + (i % 5) * 0.13})`;
-        ctx.fillRect((i * 37) % 64, (i * 71) % 256, 1 + (i % 3), 18 + ((i * 13) % 60));
+      const r = rng(7);
+      ctx.fillStyle = 'rgba(168,222,246,0.55)';
+      ctx.fillRect(0, 0, W, H);
+      const wrapped = (x: number, y: number, w: number, h: number, fill: string | CanvasGradient | ((dy: number) => CanvasGradient)) => {
+        for (const dy of [-H, 0, H]) for (const dx of [-W, 0, W]) {
+          ctx.fillStyle = typeof fill === 'function' ? fill(y + dy) : fill;
+          ctx.fillRect(x + dx, y + dy, w, h);
+        }
+      };
+      const fade = (a: number, h: number) => (y0: number) => {
+        const g = ctx.createLinearGradient(0, y0, 0, y0 + h);
+        g.addColorStop(0, 'rgba(255,255,255,0)');
+        g.addColorStop(0.5, `rgba(255,255,255,${a})`);
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        return g;
+      };
+      for (let i = 0; i < 26; i++) {
+        const x = r() * W;
+        const y = r() * H;
+        const w = 5 + r() * 12;
+        const h = 110 + r() * 220;
+        const a = 0.14 + r() * 0.16;
+        wrapped(x, y, w, h, fade(a, h));
+      }
+      for (let i = 0; i < 70; i++) {
+        const x = r() * W;
+        const y = r() * H;
+        const h = 40 + r() * 170;
+        wrapped(x, y, 2 + r() * 3, h, fade(0.45 + r() * 0.4, h));
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = r() * W;
+        const y = r() * H;
+        const h = 60 + r() * 140;
+        const g = (y0: number) => {
+          const gr = ctx.createLinearGradient(0, y0, 0, y0 + h);
+          gr.addColorStop(0, 'rgba(70,120,160,0)');
+          gr.addColorStop(0.5, 'rgba(70,120,160,0.22)');
+          gr.addColorStop(1, 'rgba(70,120,160,0)');
+          return gr;
+        };
+        wrapped(x, y, 3 + r() * 5, h, g);
       }
     },
-    [5, 2]
+    [repeatU, 1]
+  );
+}
+
+/** Soft white spray: dense at the bottom, thinning to nothing at the top, with a few puffs (64 x 128). */
+function sprayTexture(): THREE.CanvasTexture {
+  return canvasTex(64, 128, (ctx) => {
+    const r = rng(11);
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.55, 'rgba(255,255,255,0.18)');
+    g.addColorStop(1, 'rgba(255,255,255,0.7)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 128);
+    for (let i = 0; i < 26; i++) {
+      const y = 50 + r() * 78;
+      const rad = 6 + r() * 12;
+      const gr = ctx.createRadialGradient(r() * 64, y, 0, r() * 64, y, rad);
+      gr.addColorStop(0, `rgba(255,255,255,${0.12 + r() * 0.2})`);
+      gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gr;
+      ctx.fillRect(0, 0, 64, 128);
+    }
+  });
+}
+
+/** The mountain's rock: warm grey-brown strata with blotches and a few dark cracks (256 x 256, tile = 6 m). */
+function rockTexture(): THREE.CanvasTexture {
+  return canvasTex(
+    256,
+    256,
+    (ctx) => {
+      const r = rng(23);
+      ctx.fillStyle = '#7a6b58';
+      ctx.fillRect(0, 0, 256, 256);
+      let y = 0;
+      while (y < 256) {
+        const h = 6 + r() * 20;
+        const l = 0.82 + r() * 0.3;
+        ctx.fillStyle = `rgba(${Math.round(150 * l)},${Math.round(128 * l)},${Math.round(104 * l)},0.55)`;
+        ctx.fillRect(0, y, 256, h);
+        ctx.fillStyle = 'rgba(40,30,22,0.28)';
+        ctx.fillRect(0, y + h - 1.5, 256, 1.5);
+        y += h;
+      }
+      for (let i = 0; i < 90; i++) {
+        const x = r() * 256;
+        const yy = r() * 256;
+        const rad = 6 + r() * 22;
+        const light = r() < 0.5;
+        for (const dx of [-256, 0, 256]) {
+          const g = ctx.createRadialGradient(x + dx, yy, 0, x + dx, yy, rad);
+          g.addColorStop(0, light ? 'rgba(214,190,150,0.2)' : 'rgba(46,36,28,0.22)');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.fillRect(x + dx - rad, yy - rad, rad * 2, rad * 2);
+        }
+      }
+      ctx.strokeStyle = 'rgba(30,22,16,0.4)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 12; i++) {
+        let x = r() * 256;
+        let yy = r() * 256;
+        ctx.beginPath();
+        ctx.moveTo(x, yy);
+        for (let k = 0; k < 5; k++) {
+          x += (r() - 0.5) * 10;
+          yy += 6 + r() * 12;
+          ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
+      }
+    },
+    [1, 1]
   );
 }
 
@@ -359,14 +479,17 @@ function buildFashionShow(b: WorldBuilder): void {
 
   // Department stores behind (their names peek over the mall roof)
   const stores: Array<[number, number, number, number, string, string, string]> = [
-    [-420.5, -438.5, 17, 0xcdbfa6, 'NEIMAN MARCUS', '#2a2420', '#f4ecdc'],
-    [-439, -456.5, 16, 0xf0efe9, 'SAKS FIFTH AVENUE', '#111111', '#ffffff'],
-    [-457, -475, 18, 0xb9bcc2, 'NORDSTROM', '#0e0e10', '#ffffff'],
+    // five anchors in the 54 m between Spring Mountain Rd and Fashion Show Dr (the slices are fashionShowAnchors.ts's ANCHORS)
+    [-420.5, -431.2, 17, 0xcdbfa6, 'NEIMAN MARCUS', '#2a2420', '#f4ecdc'],
+    [-431.6, -442.1, 16, 0xf0efe9, 'SAKS FIFTH AVENUE', '#111111', '#ffffff'],
+    [-442.5, -453.3, 18, 0xb9bcc2, 'NORDSTROM', '#0e0e10', '#ffffff'],
+    [-453.7, -464.3, 17, 0xd1b896, "MACY'S", '#c8102e', '#ffffff'],
+    [-464.7, -475, 16, 0xe6dccb, "DILLARD'S", '#16382e', '#f0e4c4'],
   ];
   for (const [z0, z1, h, color, name, bg, fg] of stores) {
     const zc = (z0 + z1) / 2;
     b.box(-125, 0, zc, 42, h, Math.abs(z1 - z0), mat(color, 0.7), true);
-    b.add(neonSign(name, bg, fg, Math.abs(z1 - z0) - 3, 1.9, undefined, 0.2), -103.8, h - 2, zc, HALF_PI);
+    b.add(neonSign(name, bg, fg, Math.abs(z1 - z0) - 2, 1.7, undefined, 0.2), -103.8, h - 2, zc, HALF_PI);
     b.building(-125, zc, 42, Math.abs(z1 - z0), '#' + new THREE.Color(color).getHexString());
   }
 
@@ -1194,7 +1317,13 @@ function buildAdventuredome(b: WorldBuilder): void {
 // =============================================================== Wynn: mountain, Lake of Dreams, bronze tower
 function buildWynn(b: WorldBuilder): void {
   // ---- The mountain (climbable terraces, ~12 m), hiding the Lake of Dreams from the Strip ----
-  const rock = mat(0x6e6152, 0.95);
+  // Real strata instead of one flat brown: the texture is in world units (one tile = 6 m), and a little
+  // emissive lift keeps the shaded end walls from going charcoal.
+  const rock = b.nightGlow(
+    new THREE.MeshStandardMaterial({ map: rockTexture(), roughness: 0.95, emissive: 0x4a3c2e, emissiveIntensity: 0.4 }),
+    0.4,
+    0.02
+  );
   const turf = mat(0x3d6a35, 0.95);
   const levels = 9;
   const rise = 1.3;
@@ -1206,7 +1335,15 @@ function buildWynn(b: WorldBuilder): void {
     const zn = -473 + i * 1.8;
     const w = mx1 - x0;
     const d = zs - zn;
-    b.box((x0 + mx1) / 2, i * rise, (zs + zn) / 2, w, rise, d, rock);
+    {
+      // = b.box(...), with the texture mapped in metres so a 48 m wall is not one stretched tile
+      const g = new THREE.BoxGeometry(w, rise, d);
+      const uv = g.getAttribute('uv');
+      const faces: Array<[number, number]> = [[d, rise], [d, rise], [w, d], [w, d], [w, rise], [w, rise]];
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) uv.setXY(f * 4 + k, uv.getX(f * 4 + k) * (faces[f][0] / 6) + i * 0.37, uv.getY(f * 4 + k) * (faces[f][1] / 6) + i * 0.21);
+      b.add(mesh(g, rock, (x0 + mx1) / 2, i * rise + rise / 2, (zs + zn) / 2, true));
+      b.collider(x0, mx1, zn, zs, i * rise, (i + 1) * rise);
+    }
     b.add(mesh(new THREE.BoxGeometry(w - 0.1, 0.14, d - 0.1), turf, (x0 + mx1) / 2, (i + 1) * rise + 0.02, (zs + zn) / 2));
     const y = (i + 1) * rise;
     if (i < levels - 1) {
@@ -1234,6 +1371,18 @@ function buildWynn(b: WorldBuilder): void {
       }
     }
   }
+  // rock outcrops piled against the foot of the mountain (the west toe and both end walls), so the stairs stop in a tumble of boulders, not a clean line
+  const boulderRock = mat(0x7a6c5a, 0.95);
+  const fr = rng(31);
+  for (let k = 0; k < 34; k++) {
+    const side = k % 3; // 0 = north end, 1 = south end, 2 = west toe
+    const s = 0.45 + fr() * 0.75;
+    const x = side === 2 ? 20.5 + fr() * 1.3 : 22.2 + fr() * 12.4;
+    const z = side === 0 ? -473.2 - fr() * 1.3 : side === 1 ? -424.8 + fr() * 1.3 : -472 + fr() * 46;
+    const o = part(new THREE.IcosahedronGeometry(s, 0), boulderRock, x, s * 0.35, z, fr() * 6.28, 0, 0);
+    o.scale.set(1 + fr() * 0.5, 0.6 + fr() * 0.25, 1 + fr() * 0.5);
+    trees.push(o);
+  }
   mergeAdd(b, trees);
   const summitY = levels * rise;
   b.pickup(33.3, summitY + 0.45, -449, 6, 'Wynn Mountaintop Stash!', false);
@@ -1249,12 +1398,20 @@ function buildWynn(b: WorldBuilder): void {
   b.floor((lx0 + lx1) / 2, (lz0 + lz1) / 2, lx1 - lx0, lz1 - lz0, lakeMat, 0.05);
   b.waterZones.push({ name: 'Lake of Dreams', minX: lx0, maxX: lx1, minZ: lz0, maxZ: lz1, y: 0.05 });
   b.feature({ kind: 'water', x: (lx0 + lx1) / 2, z: (lz0 + lz1) / 2, w: lx1 - lx0, d: lz1 - lz0, color: '#1f6f80' });
-  const fallTex = waterfallTexture();
+  const fallTex = waterfallTexture(Math.round((lz1 - lz0 - 1) / 3.3));
   const fallMat = new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.85, depthWrite: false });
-  b.add(part(new THREE.PlaneGeometry(lz1 - lz0 - 1, summitY - 0.2), fallMat, mx1 + 0.08, summitY / 2, (lz0 + lz1) / 2, HALF_PI));
-  b.add(part(new THREE.PlaneGeometry(1.4, lz1 - lz0 - 1), basic(0xe8fbff, { transparent: true, opacity: 0.55 }), mx1 + 0.8, 0.09, (lz0 + lz1) / 2, 0, -HALF_PI));
-  b.box((lx0 + lx1) / 2, 0, lz0 - 0.3, lx1 - lx0, 0.4, 0.6, rock);
-  b.box((lx0 + lx1) / 2, 0, lz1 + 0.3, lx1 - lx0, 0.4, 0.6, rock);
+  const fallW = lz1 - lz0 - 1;
+  const fallZ = (lz0 + lz1) / 2;
+  b.add(part(new THREE.PlaneGeometry(fallW, summitY - 0.2), fallMat, mx1 + 0.08, summitY / 2, fallZ, HALF_PI));
+  // spray where the water lands: a standing sheet of mist and a foam line on the lake
+  const sprayMap = sprayTexture();
+  const sprayMat = new THREE.MeshBasicMaterial({ map: sprayMap, transparent: true, opacity: 0.8, depthWrite: false, fog: true });
+  b.add(part(new THREE.PlaneGeometry(fallW, 3.4), sprayMat, mx1 + 0.4, 1.7, fallZ, HALF_PI));
+  const foamMat = new THREE.MeshBasicMaterial({ map: sprayMap, transparent: true, opacity: 0.75, depthWrite: false });
+  b.add(part(new THREE.PlaneGeometry(2.6, fallW), foamMat, mx1 + 1.4, 0.09, fallZ, 0, -HALF_PI));
+  const lakeRock = mat(0x6e6152, 0.95);
+  b.box((lx0 + lx1) / 2, 0, lz0 - 0.3, lx1 - lx0, 0.4, 0.6, lakeRock);
+  b.box((lx0 + lx1) / 2, 0, lz1 + 0.3, lx1 - lx0, 0.4, 0.6, lakeRock);
   // the show: a giant frog surfaces while the lake and falls cycle colour
   const frog = new THREE.Group();
   const frogBody = mesh(new THREE.SphereGeometry(2.2, 16, 12), mat(0x4fae3a, 0.5), 0, 0, 0);
@@ -1276,7 +1433,8 @@ function buildWynn(b: WorldBuilder): void {
   const tint = new THREE.Color();
   b.every((dt, t, night) => {
     showClock += dt;
-    fallTex.offset.y += dt * 0.9;
+    fallTex.offset.y += dt * 0.45;
+    sprayMat.opacity = 0.72 + Math.sin(t * 2.3) * 0.08;
     const st = showClock % 50;
     const on = night > 0.4 && st < 24;
     const k = on ? Math.min(1, st / 2, (24 - st) / 2) : 0;
@@ -1284,6 +1442,8 @@ function buildWynn(b: WorldBuilder): void {
     if (on) lakeMat.emissive.setHSL(hue, 0.9, 0.42);
     else lakeMat.emissive.setHSL(0.52, 0.6, 0.12);
     fallMat.color.setRGB(1, 1, 1).lerp(tint.setHSL((hue + 0.33) % 1, 0.85, 0.6), k);
+    sprayMat.color.copy(fallMat.color).multiplyScalar(0.5 + 0.5 * (1 - night));
+    foamMat.color.copy(sprayMat.color);
     showLight.color.setHSL(hue, 0.85, 0.6);
     showLight.intensity = 30 * k;
     frog.position.y = -5 + 5.3 * k + Math.sin(t * 1.3) * 0.15 * k;
@@ -1309,20 +1469,21 @@ function buildWynn(b: WorldBuilder): void {
 
   // ---- Entrance plaza, porte-cochère, the Wynn | Encore marquee ----
   plaza(b, 19, 56, -475.5, -489.5, '#d8c7a8', '#b9a684');
+  // the atrium door (x 53, z -491.1) sits in a paved court cut into the end of the boutique row (the row stops at x 49.6)
+  plaza(b, 49.6, 53, -489.5, -495.6, '#d8c7a8', '#b9a684');
   const bronze = mat(0x8a5a32, 0.35, 0.75);
-  b.add(mesh(new THREE.BoxGeometry(14, 0.6, 9), bronze, 46, 6.6, -482.5, true));
-  b.add(mesh(new THREE.BoxGeometry(13.6, 0.05, 8.6), basic(0xffe2b0), 46, 6.27, -482.5));
-  for (const [x, z] of [
-    [40, -478.8],
-    [52, -478.8],
-    [40, -486.2],
-    [52, -486.2],
-  ]) b.box(x, 0, z, 0.8, 6.3, 0.8, bronze, true);
-  b.add(place(wynnSignature(b, 'Wynn', 6.4, 2.2), 38.95, 6.6, -482.5, -HALF_PI));
+  // The canopy sits north of centre and rests on its two north columns only (the south edge is cantilevered), so nothing
+  // stands in front of the Hermès / Rolex / Watches of Switzerland / Tiffany signs along the row at z -489.9.
+  const canopyZ = -479.6;
+  b.add(mesh(new THREE.BoxGeometry(14, 0.6, 8), bronze, 46, 6.6, canopyZ, true));
+  b.add(mesh(new THREE.BoxGeometry(13.6, 0.05, 7.6), basic(0xffe2b0), 46, 6.27, canopyZ));
+  b.add(mesh(new THREE.BoxGeometry(14, 0.5, 0.7), bronze, 46, 6.05, canopyZ - 3.65, true));
+  for (const x of [40.8, 51.2]) b.box(x, 0, -476.8, 0.8, 6.3, 0.8, bronze, true);
+  b.add(place(wynnSignature(b, 'Wynn', 6.4, 2.2), 38.95, 6.6, canopyZ, -HALF_PI));
   const ent: THREE.Object3D[] = [];
   for (const [x, z] of [
     [23.3, -477.2],
-    [36, -488.6],
+    [34.6, -483.8],
     [23.3, -481.6],
   ]) ent.push(place(palmTree(7.8, false, x + z), x, 0, z));
   for (const z of [-478, -487]) {
@@ -1450,10 +1611,11 @@ function buildWynnGolf(b: WorldBuilder): void {
   b.feature({ kind: 'water', x: wx, z: wz, w: 24, d: 28, color: '#1f6f80' });
   const rock = mat(0x7a6a5a, 0.95);
   b.box(wx + 13.5, 0, wz, 3, 6, 12, rock, true);
-  const fallTex = waterfallTexture();
+  const fallTex = waterfallTexture(3);
+  fallTex.repeat.y = 0.5;
   b.add(part(new THREE.PlaneGeometry(10, 5.8), new THREE.MeshBasicMaterial({ map: fallTex, transparent: true, opacity: 0.85, depthWrite: false }), wx + 11.95, 3, wz, -HALF_PI));
   b.every((dt) => {
-    fallTex.offset.y += dt * 0.9;
+    fallTex.offset.y += dt * 0.45;
   });
 
   const course: THREE.Object3D[] = [];
@@ -1622,11 +1784,11 @@ function buildPeppermill(b: WorldBuilder): void {
 // =============================================================== Diamond Lot (former Riviera)
 function buildDiamondLot(b: WorldBuilder): void {
   const zS = -672.6;
-  const zN = zFromS(2687) + 0.4;
+  const zN = ELVIS_PRESLEY_Z + 9; // the lot's north edge is Elvis Presley Blvd's south sidewalk (it used to reach zFromS(2687) + 0.4 = -727.6)
   const x0 = 24;
   const x1 = Math.max(100, xFromO(380));
   parkingLot(b, x0, x1, zS, zN);
-  parkCars(b, stallSpots(x0, x1, zS, zN).filter(([x, z]) => !(x < 31 && z > zS - 8.5)), 3, 5);
+  parkCars(b, stallSpots(x0, x1, zS, zN).filter(([x, z]) => !(x < 31 && z > zS - 8.5) && !(Math.abs(x - 63) < 6 && z < ELVIS_PRESLEY_Z + 19.3)), 3, 5); // x 63: the event entrance off Elvis Presley Blvd (elvisPresley.ts) stays clear
   b.floor(21.7, (zS + zN) / 2, 4.6, zS - zN, mat(0x5f7d45, 0.95), 0.018);
   const lot: THREE.Object3D[] = [];
   for (let z = zS - 7; z > zN; z -= 14) {
@@ -1636,7 +1798,7 @@ function buildDiamondLot(b: WorldBuilder): void {
       for (const s of [-1, 1]) lot.push(mesh(new THREE.BoxGeometry(0.7, 0.08, 0.4), basic(0xfff0d0), x + s * 1.0, 8.86, z));
     }
   }
-  for (const z of [-677, -692, -711, -724]) lot.push(place(palmTree(7.4, false, -z), 23.3, 0, z));
+  for (const z of [-677, -692, -711]) lot.push(place(palmTree(7.4, false, -z), 23.3, 0, z));
   lot.push(mesh(new THREE.BoxGeometry(2.2, 2.4, 2.2), mat(0xf2f0ea, 0.6), 27, 1.2, zS - 3.6), mesh(new THREE.BoxGeometry(2.6, 0.2, 2.6), mat(0x0b3a7a, 0.5), 27, 2.5, zS - 3.6));
   mergeAdd(b, lot);
   for (let z = zS - 7; z > zN; z -= 14) for (const x of [40, 62, 84]) b.collider(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0, 9, true);
@@ -1649,7 +1811,7 @@ function buildDiamondLot(b: WorldBuilder): void {
   b.feature({ kind: 'plaza', x: (x0 + x1) / 2, z: (zS + zN) / 2, w: x1 - x0, d: zS - zN, color: '#45464c', label: 'Diamond Lot' });
   b.zone('Diamond Lot (former Riviera site)', 19, x1, zN, zS);
   b.crowd.performers.push({ kind: 'slapper', x: 15.6, z: -700, facing: -HALF_PI });
-  b.crowd.tourists.push({ pts: [[24, -676], [70, -700], [104, -705]], prop: 'none' }, { pts: [[96, -722], [30, -712]], prop: 'bag' });
+  b.crowd.tourists.push({ pts: [[24, -676], [70, -700], [104, -705]], prop: 'none' }, { pts: [[96, -711], [30, -707]], prop: 'bag' });
 }
 
 // =============================================================== LVCC West Hall
@@ -1661,17 +1823,12 @@ function buildWestHall(b: WorldBuilder): void {
   const cx = (x0 + x1) / 2;
   const cz = (zS + zN) / 2;
   b.box(cx, 0, cz, x1 - x0, 19, zS - zN, mat(0xdfe3e8, 0.4, 0.3), true);
-  b.add(part(new THREE.PlaneGeometry(zS - zN - 4, 12), glassGlow(b, 0x26405a, 0xd8ecff, 1.2), x0 - 0.04, 6.5, cz, -HALF_PI));
-  const hall: THREE.Object3D[] = [];
-  hall.push(part(new THREE.BoxGeometry(14, 0.6, zS - zN + 4), mat(0xf2f4f6, 0.3, 0.5), x0 - 2, 19.6, cz, 0, 0, 0.12));
-  for (let z = zS - 4; z > zN + 2; z -= 12) hall.push(mesh(new THREE.CylinderGeometry(0.25, 0.25, 19, 8), mat(0xc9ccd1, 0.3, 0.7), x0 - 7, 9.5, z));
-  mergeAdd(b, hall);
-  for (let z = zS - 4; z > zN + 2; z -= 12) b.collider(x0 - 7.3, x0 - 6.7, z - 0.3, z + 0.3, 0, 19, true);
   b.add(neonSign('LAS VEGAS CONVENTION CENTER', '#0a1a33', '#ffffff', 26, 2.2, 'WEST HALL', 0.2), x0 - 0.3, 15, cz, -HALF_PI);
   plaza(b, 100.5, x0, zS, zN, '#d4d6d8', '#b4b8bc');
   b.building(cx, cz, x1 - x0, zS - zN, '#dfe3e8', 'LVCC West Hall');
   b.zone('LVCC West Hall', x0 - 10, x1, zN, zS);
-  b.crowd.tourists.push({ pts: [[x0 - 3, zS - 3], [x0 - 3, zN + 3]], prop: 'bag' });
+  buildLvccFront(b); // the glass lobby, folded-plate canopy, wings, LED screens, the Loop's West Station (lvccFront.ts)
+  b.crowd.tourists.push({ pts: [[102.7, zS - 3], [102.7, -751]], prop: 'bag' });
 }
 
 // =============================================================== Las Vegas Monorail (behind the east-side resorts)
@@ -1934,7 +2091,7 @@ function buildMonorail(b: WorldBuilder): void {
 
 // =============================================================== Fontainebleau (tallest in Nevada)
 function buildFontainebleau(b: WorldBuilder): void {
-  const zS = zFromS(2692);
+  const zS = Z_ELVIS_N; // the Fontainebleau's frontage starts at the north kerb of Elvis Presley Blvd (elvisPresley.ts)
   const zN = -822;
   plaza(b, 19, 30, zS, zN, '#e4e2dc', '#c7c4bc');
   const white = mat(0xf2f1ee, 0.5, 0.2);
@@ -1952,7 +2109,7 @@ function buildFontainebleau(b: WorldBuilder): void {
   const fcz = -765;
   const fR = 70;
   const fa0 = -0.14 * Math.PI;
-  const fa1 = 0.14 * Math.PI;
+  const fa1 = 0.12 * Math.PI; // the tower's south end stops short of Elvis Presley Blvd (its outer corner clears the north sidewalk, z -733.8, by ~3 m)
   const fsegs = 6;
   const fH = 76;
   curvedTower(b, fcx, fcz, fR, fa0, fa1, fsegs, 14, fH, fbSkin, 0.7, { rough: 0.2, ledFins: false, wash: 0xcfe6ff, washZone: 18 });
@@ -1988,7 +2145,7 @@ function buildFontainebleau(b: WorldBuilder): void {
   b.add(mesh(new THREE.CylinderGeometry(0.25, 0.3, 2.6, 10), steel, 25, 2.5, -745));
   for (const s of [-1, 1]) b.add(part(new THREE.ConeGeometry(2, 3.4, 24), steel, 25, 3.8, -745 - s * 1.7, 0, s * HALF_PI));
   const fbLed = new LedBoard('FONTAINEBLEAU', ['TALLEST IN NEVADA • 67 FLOORS', 'LIV NIGHTCLUB • TONIGHT', 'BLEAULIVE THEATER', 'LAS VEGAS'], ['#2c5a9a', '#0b1730', '#5a8ad0', '#1c3a6c']);
-  ledPylon(b, fbLed, 21.4, -738, 20, 7, 0x1c2a44);
+  ledPylon(b, fbLed, 21.4, -739, 20, 7, 0x1c2a44);
   const palms: THREE.Object3D[] = [];
   for (const z of [-752, -780, -793]) palms.push(place(palmTree(8, false, Math.round(-z)), 23.3, 0, z));
   mergeAdd(b, palms);
@@ -1996,7 +2153,7 @@ function buildFontainebleau(b: WorldBuilder): void {
   b.building(38, -765, 16, 54, '#f2f1ee', 'Fontainebleau');
   b.building(58, -765, 14, 56, '#2c5a9a');
   b.zone('Fontainebleau Las Vegas', 19, 75, zN, zS);
-  b.crowd.tourists.push({ pts: [[22, -733], [27, -795]], prop: 'yard-drink' }, { pts: [[29, -757], [21, -776]], prop: 'camera' });
+  b.crowd.tourists.push({ pts: [[22, -737], [27, -795]], prop: 'yard-drink' }, { pts: [[29, -757], [21, -776]], prop: 'camera' });
 }
 
 // =============================================================== Sidewalk crowds through the district

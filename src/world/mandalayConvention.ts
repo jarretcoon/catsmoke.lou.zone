@@ -23,7 +23,7 @@ export function buildMandalayConvention(b: WorldBuilder): void {
 // ---------------------------------------------------------------- textures
 
 /** A big aquarium tank seen through glass: blue water, light shafts, coral, schools of fish and two sharks. */
-function aquariumTexture(): THREE.CanvasTexture {
+export function aquariumTexture(): THREE.CanvasTexture {
   return canvasTex(512, 256, (ctx, w, h) => {
     const g = ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, '#2aa6d8');
@@ -170,7 +170,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // low planters and palms along the Strip edge of the plaza, and round the buildings
   const stone = mat(0xe3d6b8, 0.75);
   let seed = 160;
-  for (const [x, z] of [[-31, 730], [-31, 748], [-31, 762], [-31, 788], [-90, 756.5], [-104, 759], [-122, 759]] as Array<[number, number]>) {
+  for (const [x, z] of [[-31, 730], [-31, 748], [-31, 757.4], [-31, 788], [-90, 756.5], [-104, 759], [-122, 759]] as Array<[number, number]>) {
     mg.box(stone, x, 0.3, z, 2.6, 0.6, 2.6, 0, true);
     b.collider(x - 1.3, x + 1.3, z - 1.3, z + 1.3, 0, 0.6, true);
     palmInto(mg, x, z, 6.6 + (seed % 3) * 0.6, seed++, 0.6);
@@ -178,7 +178,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // benches facing the Strip
   const wood = mat(0x7a5a38, 0.8);
   const steel = mat(0x30343a, 0.5, 0.6);
-  for (const z of [738, 754, 770, 780]) {
+  for (const z of [759.2, 768.8]) {
     mg.box(wood, -27.4, 0.5, z, 0.6, 0.12, 2.2, 0);
     mg.box(wood, -27.7, 0.85, z, 0.12, 0.5, 2.2, 0);
     mg.box(steel, -27.4, 0.22, z - 0.9, 0.5, 0.4, 0.08);
@@ -187,7 +187,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // lamp standards with their night pools
   const pool = lightPoolMat(true);
   for (const [x, z, yaw] of [
-    [-36, 726, 1.57], [-36, 745, 1.57], [-36, 764, 1.57], [-36, 790, 1.57],
+    [-36, 726, 1.57], [-36, 745, 1.57], [-36, 757.4, 1.57], [-36, 790, 1.57],
     [-80, 726, 0], [-100, 758, 3.14], [-120, 760, 3.14], [-90, 792, 3.14], [-120, 792, 3.14],
   ] as Array<[number, number, number]>) {
     cobraPoleInto(mg, b, x, z, yaw, 8.5, 2.6);
@@ -205,6 +205,12 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
 
 // ---------------------------------------------------------------- Shark Reef Aquarium
 
+/** The hall's wall thickness, the door (6 m wide, 5.4 m tall, centred on the alcove) and the dropped ceiling. */
+const SR_WALL = 0.8;
+const SR_DOOR_HALF = 3;
+const SR_DOOR_H = 5.4;
+const SR_CEIL = 7;
+
 function buildSharkReef(b: WorldBuilder, mg: Merger): void {
   const x0 = -82;
   const x1 = -46;
@@ -220,15 +226,31 @@ function buildSharkReef(b: WorldBuilder, mg: Merger): void {
   const teal = new THREE.MeshStandardMaterial({ color: 0x0f7f94, emissive: 0x2ad0e8, emissiveIntensity: 0.25, roughness: 0.3 });
   b.nightGlow(teal, 0.25, 1.4);
 
-  // the building, cut for the entrance alcove
-  mg.box(sand, (x0 + ax0) / 2, H / 2, (z0 + z1) / 2, ax0 - x0, H, z1 - z0, 0, true);
-  mg.box(sand, (ax1 + x1) / 2, H / 2, (z0 + z1) / 2, x1 - ax1, H, z1 - z0, 0, true);
-  mg.box(sand, (ax0 + ax1) / 2, H / 2, (z0 + dep + z1) / 2, ax1 - ax0, H, z1 - z0 - dep, 0, true);
+  // the building: a hollow shell. The entrance alcove is a porch; its back wall (the Sunken Temple door) leads into the hall,
+  // and the strip north of the hall stays solid. Walk-in dressing: sharkReefInterior.ts (hall x −81.2…−46.8, z 735…751.2).
+  const cx0 = (ax0 + ax1) / 2;
+  const dz = z0 + dep;
+  const zs = dz + SR_WALL;
+  mg.box(sand, (x0 + ax0) / 2, H / 2, (z0 + zs) / 2, ax0 - x0, H, zs - z0, 0, true);
+  mg.box(sand, (ax1 + x1) / 2, H / 2, (z0 + zs) / 2, x1 - ax1, H, zs - z0, 0, true);
+  mg.box(sand, (ax0 + cx0 - SR_DOOR_HALF) / 2, H / 2, (dz + zs) / 2, cx0 - SR_DOOR_HALF - ax0, H, SR_WALL, 0, true);
+  mg.box(sand, (ax1 + cx0 + SR_DOOR_HALF) / 2, H / 2, (dz + zs) / 2, ax1 - cx0 - SR_DOOR_HALF, H, SR_WALL, 0, true);
+  mg.box(sand, cx0, (SR_DOOR_H + H) / 2, (dz + zs) / 2, SR_DOOR_HALF * 2, H - SR_DOOR_H, SR_WALL, 0, true);
   mg.box(sand, (ax0 + ax1) / 2, (6.5 + H) / 2, z0 + dep / 2, ax1 - ax0, H - 6.5, dep, 0, true);
-  b.collider(x0, ax0, z0, z1, 0, H, true);
-  b.collider(ax1, x1, z0, z1, 0, H, true);
-  b.collider(ax0, ax1, z0 + dep, z1, 0, H, true);
+  mg.box(sand, x0 + SR_WALL / 2, H / 2, (zs + z1) / 2, SR_WALL, H, z1 - zs, 0, true);
+  mg.box(sand, x1 - SR_WALL / 2, H / 2, (zs + z1) / 2, SR_WALL, H, z1 - zs, 0, true);
+  mg.box(sand, (x0 + x1) / 2, H / 2, z1 - SR_WALL / 2, x1 - x0, H, SR_WALL, 0, true);
+  mg.box(sand, (x0 + x1) / 2, H - 0.25, (zs + z1) / 2, x1 - x0, 0.5, z1 - zs, 0, true);
+  mg.box(dark, (x0 + x1) / 2, SR_CEIL + 0.2, (zs + z1) / 2, x1 - x0 - 2 * SR_WALL, 0.4, z1 - zs - SR_WALL, 0, false);
+  b.collider(x0, ax0, z0, zs, 0, H, true);
+  b.collider(ax1, x1, z0, zs, 0, H, true);
+  b.collider(ax0, cx0 - SR_DOOR_HALF, dz, zs, 0, H, true);
+  b.collider(cx0 + SR_DOOR_HALF, ax1, dz, zs, 0, H, true);
+  b.collider(cx0 - SR_DOOR_HALF, cx0 + SR_DOOR_HALF, dz, zs, SR_DOOR_H, H, true);
   b.collider(ax0, ax1, z0, z0 + dep, 6.5, H, true);
+  b.collider(x0, x0 + SR_WALL, zs, z1, 0, H, true);
+  b.collider(x1 - SR_WALL, x1, zs, z1, 0, H, true);
+  b.collider(x0, x1, z1 - SR_WALL, z1, 0, H, true);
   mg.box(trim, (x0 + x1) / 2, H + 0.3, (z0 + z1) / 2, x1 - x0 + 0.8, 0.6, z1 - z0 + 0.8);
   mg.box(dark, (x0 + x1) / 2, 0.25, z0 - 0.3, x1 - x0 + 0.6, 0.5, 0.6);
   // carved pilasters across the front and the Strip side, and a teal wave frieze
@@ -239,15 +261,16 @@ function buildSharkReef(b: WorldBuilder, mg: Merger): void {
   mg.box(teal, (ax1 + x1) / 2, 11.3, z0 - 0.08, x1 - ax1 - 1, 1.2, 0.1);
   mg.box(teal, x1 + 0.08, 11.3, (z0 + z1) / 2, 0.1, 1.2, z1 - z0 - 1);
 
-  // the alcove: a dark teal floor, the tank glowing at the back, a glowing ceiling strip
+  // the porch: a dark teal floor, a glowing ceiling strip, and the carved door frame into the Sunken Temple
   b.floor((ax0 + ax1) / 2, z0 + dep / 2, ax1 - ax0, dep, mat(0x14303c, 0.35, 0.3), L2);
-  const tank = glowMat(b, aquariumTexture(), 0.55, 1.0);
-  const tankPane = new THREE.Mesh(new THREE.PlaneGeometry(ax1 - ax0 - 0.4, 6.1), tank);
-  tankPane.rotation.y = Math.PI;
-  tankPane.position.set((ax0 + ax1) / 2, 3.4, z0 + dep - 0.04);
-  b.add(tankPane);
+  b.floor((x0 + x1) / 2, (zs + z1) / 2, x1 - x0 - 2 * SR_WALL, z1 - zs - SR_WALL, mat(0x14303c, 0.35, 0.3), L2);
   mg.box(teal, (ax0 + ax1) / 2, 6.35, z0 + dep / 2, ax1 - ax0 - 0.4, 0.1, dep - 0.4);
-
+  const fx0 = cx0 - SR_DOOR_HALF;
+  const fx1 = cx0 + SR_DOOR_HALF;
+  mg.box(dark, fx0 - 0.3, SR_DOOR_H / 2, dz - 0.15, 0.6, SR_DOOR_H, 0.3);
+  mg.box(dark, fx1 + 0.3, SR_DOOR_H / 2, dz - 0.15, 0.6, SR_DOOR_H, 0.3);
+  mg.box(dark, cx0, SR_DOOR_H + 0.3, dz - 0.15, SR_DOOR_HALF * 2 + 1.2, 0.6, 0.3);
+  mg.box(teal, cx0, SR_DOOR_H + 0.75, dz - 0.1, SR_DOOR_HALF * 2 + 0.4, 0.22, 0.1);
   // the shark leaping over the entrance
   const grey = mat(0x7f92a6, 0.5, 0.2);
   const belly = mat(0xe8eef2, 0.6);
