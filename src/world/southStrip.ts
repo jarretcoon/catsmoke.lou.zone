@@ -20,6 +20,7 @@ import { uvScale } from './themedKit';
 import { NY, nynyMarquee, nynyVillageSet } from './nynyInterior';
 import { buildAirport } from './airport';
 import { buildMandalayDistrict } from './mandalayDistrict';
+import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
 
@@ -1632,10 +1633,7 @@ function buildShowcase(b: WorldBuilder): void {
   blockA.position.set(57, 8, 359.5);
   b.add(blockA);
   b.collider(46, 68, 344, 375, 0, 16, true);
-  const blockB = new THREE.Mesh(new THREE.BoxGeometry(38, 16, 29.8), [fac, fac, roof, roof, fac, fac]);
-  blockB.position.set(49, 8, 390.1);
-  b.add(blockB);
-  b.collider(30, 68, 375.2, 405, 0, 16, true);
+  buildMMsWorldShell(b); // the old solid block B, now hollow with a door (mmsWorldInterior.ts)
   paving(b, 19, 30, 375, zS, '#c8c0b0', '#a59c8a');
   const mg = new Merger();
 
@@ -1644,12 +1642,12 @@ function buildShowcase(b: WorldBuilder): void {
   candy.forEach((c, i) => {
     const m = new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.1, roughness: 0.3, metalness: 0.2 });
     b.nightGlow(m, 0.1, 1.2);
-    b.add(mesh(new THREE.PlaneGeometry(2.6, 9.5), m, 29.9, 5.6 + (i % 2) * 0.4, 386 + i * 3.2).rotateY(-Math.PI / 2));
+    const overDoor = i === 2 || i === 3; // the doorway (z 391…397) is under the yellow and green fins
+    b.add(mesh(new THREE.PlaneGeometry(2.6, overDoor ? 6.1 : 9.5), m, 29.9, overDoor ? 7.3 : 5.6 + (i % 2) * 0.4, 386 + i * 3.2).rotateY(-Math.PI / 2));
   });
   sign(b, "M&M'S WORLD", '#3a1a0a', '#ffd400', 12, 2.6, 29.7, 13.2, 394, -Math.PI / 2, 'LAS VEGAS • 4 FLOORS OF CHOCOLATE');
   mg.box(mat(0x2a1a10, 0.4, 0.5), 28.6, 4.6, 394, 2.8, 0.4, 18);
   b.collider(27.2, 30, 385, 403, 4.4, 4.8);
-  b.add(mesh(new THREE.BoxGeometry(0.15, 3.0, 6), basic(0xffe9a0), 29.95, 1.5, 394));
   for (const [c, zc, ry] of [
     [0xc8202e, 389, -0.25],
     [0xf4c21b, 399, 0.25],
