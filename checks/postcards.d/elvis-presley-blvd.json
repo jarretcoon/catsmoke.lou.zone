@@ -1,0 +1,70 @@
+[
+  {
+    "id": "elvis-presley-day",
+    "label": "Elvis Presley Blvd east from the Boulevard: the Fontainebleau, the Giant Gift Shop, the Diamond Lot and the West Hall (day)",
+    "time": "day",
+    "tp": [
+      24,
+      0.3,
+      -739.4
+    ],
+    "face": 1.5708,
+    "cam": [
+      -1.5708,
+      0.16,
+      12
+    ],
+    "maxCalls": 540
+  },
+  {
+    "id": "elvis-presley-night",
+    "label": "Elvis Presley Blvd east from the Boulevard (night)",
+    "time": "night",
+    "tp": [
+      24,
+      0.3,
+      -739.4
+    ],
+    "face": 1.5708,
+    "cam": [
+      -1.5708,
+      0.16,
+      12
+    ],
+    "maxCalls": 520
+  },
+  {
+    "id": "elvis-presley-west-night",
+    "label": "Elvis Presley Blvd looking west across the Boulevard to Circus Circus, the four-way (night)",
+    "time": "night",
+    "tp": [
+      24,
+      0.3,
+      -737.8
+    ],
+    "face": -1.5708,
+    "cam": [
+      1.5708,
+      0.16,
+      14
+    ],
+    "maxCalls": 750
+  },
+  {
+    "id": "elvis-presley-end-day",
+    "label": "Elvis Presley Blvd ends at the West Hall forecourt: bollards, the event-access sign, the lot entrance (day)",
+    "time": "day",
+    "tp": [
+      92,
+      0.3,
+      -738
+    ],
+    "face": 1.5708,
+    "cam": [
+      -1.5708,
+      0.18,
+      14
+    ],
+    "maxCalls": 360
+  }
+]
