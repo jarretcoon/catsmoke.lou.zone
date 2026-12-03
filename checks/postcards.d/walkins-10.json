@@ -1,0 +1,36 @@
+[
+  {
+    "id": "mms-world-escalator-day",
+    "label": "M&M'S World: Lou rides the second escalator up to level 3, glass sides, the atrium and giant Red below (inside, day)",
+    "time": "day",
+    "tp": [
+      41,
+      6.1,
+      384.0
+    ],
+    "face": -1.5708,
+    "cam": [
+      1.5708,
+      0.18,
+      5
+    ],
+    "maxCalls": 1360
+  },
+  {
+    "id": "mms-world-level4-day",
+    "label": "M&M'S World, level 4 balcony: the glass rail, the atrium floor far below and the mobile of candies at eye level (inside, day)",
+    "time": "day",
+    "tp": [
+      50,
+      12.2,
+      380.2
+    ],
+    "face": 0,
+    "cam": [
+      3.1416,
+      0.05,
+      5
+    ],
+    "maxCalls": 1180
+  }
+]
