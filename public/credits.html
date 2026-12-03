@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090b1a">
+  <meta name="color-scheme" content="dark">
+  <title>Credits — Smoking Cat Simulator</title>
+  <meta name="description" content="Who made Smoking Cat Simulator and the open-source software and map data it uses.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    html { background: #090b1a; }
+    body { margin: 0; padding: 32px 20px 56px; background: radial-gradient(120% 60% at 50% 0%, #1b1f3d 0%, #090b1a 60%) fixed; color: #f4efe6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6; }
+    main { max-width: 42rem; margin: 0 auto; }
+    h1 { margin: 0 0 .2em; font-size: 1.9rem; }
+    h2 { margin: 2em 0 .4em; font-size: 1.15rem; color: #ff8c3b; }
+    p, li { color: #d9dff0; }
+    a { color: #ffb36e; }
+    a:hover, a:focus-visible { color: #fff; }
+    code { background: rgba(255,255,255,.08); padding: .05em .35em; border-radius: 4px; font-size: .92em; }
+    .back { display: inline-block; margin-bottom: 1.4em; }
+    .updated { color: #9aa3bd; font-size: .9rem; }
+    table { border-collapse: collapse; width: 100%; margin: .6em 0; font-size: .95rem; }
+    th, td { text-align: left; padding: .4em .6em; border-bottom: 1px solid rgba(255,255,255,.12); vertical-align: top; }
+    th { color: #9aa3bd; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="back" href="/">&larr; Back to the game</a>
+    <h1>Credits</h1>
+    <p class="updated">Smoking Cat Simulator: Las Vegas Strip, catsmoke.lou.zone</p>
+    <p>Made by Jarret Coon. Lou is a real cat, and a boy. His 3D model was built from scratch in Blender for this game. Every texture is drawn by the game's own code as it starts, and every sound is synthesized with WebAudio, so there are no third-party images, audio, fonts or videos in it.</p>
+
+    <h2>Map data</h2>
+    <p>Street layouts, building footprints and names in much of the Strip, the Sphere district, T-Mobile Arena and The Park, I-15 and Dean Martin Dr, and the airport follow OpenStreetMap. <strong>Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database Licence</a>.</strong> Airport runway positions come from FAA data.</p>
+
+    <h2>Software</h2>
+    <table>
+      <tr><th>Part</th><th>Licence</th></tr>
+      <tr><td><a href="https://threejs.org">three.js</a> 0.187 (the 3D engine, bundled into the game)</td><td>MIT, &copy; 2010&ndash;2026 three.js authors</td></tr>
+      <tr><td><a href="https://google.github.io/draco/">Draco</a> geometry decoder (reads Lou's compressed model)</td><td>Apache 2.0, &copy; Google</td></tr>
+      <tr><td>Vite, TypeScript, Playwright and Wrangler (build and test tools; not shipped to your browser)</td><td>MIT / Apache 2.0</td></tr>
+    </table>
+    <p>The full licence texts are in <a href="/licenses.txt">licenses.txt</a>.</p>
+
+    <h2>Trademarks</h2>
+    <p>This is a free fan project. It isn't affiliated with or endorsed by any casino, resort or brand shown in it. Their names, signs and logos belong to their owners. The Sphere's show is an original storm scene made for this game.</p>
+
+    <p>&copy; 2026 Jarret Coon. All rights reserved. <a href="/privacy">Privacy</a></p>
+  </main>
+</body>
+</html>
