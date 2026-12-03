@@ -405,6 +405,10 @@ void main() {
   // The lattice the pucks hang on: dark steel, catches daylight
   vec3 frame = vec3(0.15, 0.16, 0.18) * (0.15 + uDay);
   col += frame * mix(0.25, 1.0 - puck, vis) * (0.5 + 0.5 * max(n.y, 0.0));
+  // The glass over the LEDs mirrors the sky at grazing angles (fogColor is the sky tint), so by day the dome is gloss black with a pale rim
+  #ifdef USE_FOG
+  col += fogColor * pow(1.0 - ndv, 4.0) * uDay * 0.3;
+  #endif
   col = min(col, vec3(3.0));
   gl_FragColor = vec4(col, 1.0);
   #ifdef USE_FOG

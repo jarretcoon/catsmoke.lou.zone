@@ -170,7 +170,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // low planters and palms along the Strip edge of the plaza, and round the buildings
   const stone = mat(0xe3d6b8, 0.75);
   let seed = 160;
-  for (const [x, z] of [[-31, 730], [-31, 748], [-31, 762], [-31, 788], [-90, 756.5], [-104, 759], [-122, 759]] as Array<[number, number]>) {
+  for (const [x, z] of [[-31, 730], [-31, 748], [-31, 757.4], [-31, 788], [-90, 756.5], [-104, 759], [-122, 759]] as Array<[number, number]>) {
     mg.box(stone, x, 0.3, z, 2.6, 0.6, 2.6, 0, true);
     b.collider(x - 1.3, x + 1.3, z - 1.3, z + 1.3, 0, 0.6, true);
     palmInto(mg, x, z, 6.6 + (seed % 3) * 0.6, seed++, 0.6);
@@ -178,7 +178,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // benches facing the Strip
   const wood = mat(0x7a5a38, 0.8);
   const steel = mat(0x30343a, 0.5, 0.6);
-  for (const z of [738, 754, 770, 780]) {
+  for (const z of [759.2, 768.8]) {
     mg.box(wood, -27.4, 0.5, z, 0.6, 0.12, 2.2, 0);
     mg.box(wood, -27.7, 0.85, z, 0.12, 0.5, 2.2, 0);
     mg.box(steel, -27.4, 0.22, z - 0.9, 0.5, 0.4, 0.08);
@@ -187,7 +187,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   // lamp standards with their night pools
   const pool = lightPoolMat(true);
   for (const [x, z, yaw] of [
-    [-36, 726, 1.57], [-36, 745, 1.57], [-36, 764, 1.57], [-36, 790, 1.57],
+    [-36, 726, 1.57], [-36, 745, 1.57], [-36, 757.4, 1.57], [-36, 790, 1.57],
     [-80, 726, 0], [-100, 758, 3.14], [-120, 760, 3.14], [-90, 792, 3.14], [-120, 792, 3.14],
   ] as Array<[number, number, number]>) {
     cobraPoleInto(mg, b, x, z, yaw, 8.5, 2.6);

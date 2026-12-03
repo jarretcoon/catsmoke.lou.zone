@@ -6,6 +6,7 @@ import { Merger, palmInto, v3 } from './southKit';
 import { signBoard } from './westKit';
 import { buildMandalayBeach } from './mandalayBeach';
 import { buildMandalayConvention } from './mandalayConvention';
+import { buildMandalayGate } from './mandalayGate';
 import { buildLuxorTowers } from './luxorTowers';
 import { buildMandalaySkybridge } from './mandalaySkybridge';
 import { buildMandalayPlaceFront } from './mandalayPlaceFront';
@@ -17,6 +18,7 @@ import { buildMandalayPlaceFront } from './mandalayPlaceFront';
 export function buildMandalayDistrict(b: WorldBuilder): void {
   buildMandalayBeach(b);
   buildMandalayConvention(b);
+  buildMandalayGate(b);
   buildLuxorTowers(b);
   buildMandalaySkybridge(b);
   buildMandalayPlaceFront(b);
