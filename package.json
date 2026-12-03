@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "build:check": "vite build --mode check --outDir dist-check --emptyOutDir",
     "check": "node scripts/check.mjs",
+    "rebaseline": "node scripts/rebaseline-calls.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
