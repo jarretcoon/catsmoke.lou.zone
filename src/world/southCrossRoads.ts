@@ -100,7 +100,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, -1],
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, 1],
     ],
-    lights: { every: 16, first: 12 },
+    lights: { every: 11, first: 9, pool: 18 },
     zone: 'Reno Ave',
     mapLabel: 'E Reno Ave',
   });
@@ -223,7 +223,7 @@ function buildMandalayHacienda(b: WorldBuilder, mg: Merger, paths: TrafficPath[]
     pts: ePts,
     lanes: PAINTED,
     walk: [1.8, 1.8],
-    lights: { every: 18, first: 14 },
+    lights: { every: 12, first: 10, pool: 18 },
     zone: 'Hacienda Ave',
     mapLabel: 'E Hacienda Ave',
   });

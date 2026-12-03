@@ -125,7 +125,7 @@ const TENANTS: Tenant[] = [
   { id: 'maxies', side: 'S', x0: 130, x1: 138, h: 8, d: 9, wall: 0x3a2a22, trim: 0xffd24d, sign: 's:maxies', win: 'diner', style: 'modern', awning: 'awn:black', patio: 3, shop: { kind: 'store', catalog: 'maxies', label: "Maxie's", hint: 'pancakes, bottomless mimosas' } },
   { id: 'canters', side: 'S', x0: 138, x1: 146, h: 8, d: 9, wall: WHITE, trim: 0x7a1414, sign: 's:canters', win: 'diner', style: 'stucco', awning: 'awn:red', shop: { kind: 'store', catalog: 'canters', label: "Canter's Deli", hint: 'pastrami on rye' } },
   // ------------------------------------------------ north side (The LINQ), fronts face south
-  { id: 'linq-doors', side: 'N', x0: 27.5, x1: 33, h: 8, d: 6, wall: 0x2a2a34, trim: 0x7a4dff, sign: 's:linq', win: 'casino', style: 'modern' },
+  { id: 'linq-doors', side: 'N', x0: 27.5, x1: 33, h: 8, d: 6, wall: 0x2a2a34, trim: 0x7a4dff, sign: 's:linq', win: 'casino', style: 'modern', skip: true },
   { id: 'sweetsin', side: 'N', x0: 33, x1: 38, h: 6.5, d: 6, wall: 0xf8e8f0, trim: 0xff8ad8, sign: 's:sweetsin', win: 'sweets', style: 'stucco', awning: 'awn:pink', shop: { kind: 'store', catalog: 'sweet-sin', label: 'Sweet Sin', hint: 'macarons, cake pops' } },
   { id: 'chayo', side: 'N', x0: 38, x1: 50, h: 9, d: 6, wall: 0x3a2a24, trim: 0xff6a3a, sign: 'chayo', signH: 1.8, win: 'bar', style: 'modern', patio: 3.4, shop: { kind: 'store', catalog: 'chayo', label: 'Chayo', hint: 'margaritas, tacos, the mechanical bull' } },
   { id: 'offstrip', side: 'N', x0: 50, x1: 56, h: 7, d: 6, wall: 0x4a4a4e, trim: 0xffb000, sign: 's:offstrip', win: 'diner', style: 'modern', patio: 2.6 },
