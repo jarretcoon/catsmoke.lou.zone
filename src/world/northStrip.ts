@@ -9,6 +9,7 @@ import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
+import { addWater } from './waterSurface';
 import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
@@ -1402,6 +1403,7 @@ function buildWynn(b: WorldBuilder): void {
   const lz0 = zFromS(1459) - 4.4;
   const lz1 = zFromS(1414) + 4.6;
   const lakeMat = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x123c48, roughness: 0.05, metalness: 0.6, emissive: 0x0a3a4a, emissiveIntensity: 0.2 }), 0.2, 1.1);
+  const lakeWater = addWater(b, lakeMat, { rect: [lx0, lx1, lz0, lz1], calm: 0.8 });
   b.floor((lx0 + lx1) / 2, (lz0 + lz1) / 2, lx1 - lx0, lz1 - lz0, lakeMat, 0.05);
   b.waterZones.push({ name: 'Lake of Dreams', minX: lx0, maxX: lx1, minZ: lz0, maxZ: lz1, y: 0.05 });
   b.feature({ kind: 'water', x: (lx0 + lx1) / 2, z: (lz0 + lz1) / 2, w: lx1 - lx0, d: lz1 - lz0, color: '#1f6f80' });
@@ -1451,6 +1453,7 @@ function buildWynn(b: WorldBuilder): void {
     const st = showClock % 50;
     const on = night > 0.4 && st < 24;
     const k = on ? Math.min(1, st / 2, (24 - st) / 2) : 0;
+    lakeWater.setShow(k * 0.6);
     const hue = (t * 0.09) % 1;
     if (on) lakeMat.emissive.setHSL(hue, 0.9, 0.42);
     else lakeMat.emissive.setHSL(0.52, 0.6, 0.12);

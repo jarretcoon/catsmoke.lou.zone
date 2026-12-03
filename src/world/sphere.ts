@@ -1040,7 +1040,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   for (const m of mergeByMaterial(whites)) group.add(m);
 
   // Colliders: ceiling slab (camera), the east wall around the portal, the ledge above
-  b.collider(CX - BASE_R - 1, CX + wallX + 0.15, CZ - 19, CZ + 19, ATRIUM_CEIL, ATRIUM_CEIL + 0.4);
+  b.collider(CX - BASE_R - 1, CX + wallX + 0.15, CZ - 19, CZ + 19, ATRIUM_CEIL, ATRIUM_CEIL + 0.4, true); // a ceiling, not a floor: a cat that gets on top of it can never get down (12-03)
   b.collider(CX + wallX - 0.15, CX + WALL_X, CZ - zW, CZ - VOM, 0, 21.3, true);
   b.collider(CX + wallX - 0.15, CX + WALL_X, CZ + VOM, CZ + zW, 0, 21.3, true);
   b.collider(CX + wallX - 0.15, CX + WALL_X, CZ - VOM, CZ + VOM, 3.4, 21.3, true);
@@ -1163,7 +1163,7 @@ function buildBowl(b: WorldBuilder): { group: THREE.Group; update: (dt: number, 
   for (const s of [-1, 1]) parts.push(rod(new THREE.Vector3(rowFront(0), rowY(0) + 0.95, s * (VOM + 0.1)), new THREE.Vector3(rowBack(VOM_ROWS - 1), rowY(VOM_ROWS - 1) + 0.95, s * (VOM + 0.1)), 0.035, metal));
   parts.push(bx(0.3, 21.3 - 13, 38, darkM, WALL_X - 0.15, 13 + (21.3 - 13) / 2, 0));
   parts.push(new THREE.Mesh(fan(dOutline(RI - 0.3, WALL_X - 0.3), 21.3, true), darkM));
-  b.collider(CX - RI, CX + WALL_X - 0.3, CZ - 20, CZ + 20, 20.9, 21.3);
+  b.collider(CX - RI, CX + WALL_X - 0.3, CZ - 20, CZ + 20, 20.9, 21.3, true);
 
   // ---- The vomitory tunnel from the atrium to the pit
   const nSteps = 18;
@@ -1197,7 +1197,29 @@ function buildBowl(b: WorldBuilder): { group: THREE.Group; update: (dt: number, 
     const xa = WALL_X + (i / nC) * tunLen;
     const xb = WALL_X + ((i + 1) / nC) * tunLen;
     const y = rampFloor(xb) + 3.1;
-    b.collider(CX + xa, CX + xb, CZ - VOM - 0.3, CZ + VOM + 0.3, y, y + 0.4);
+    b.collider(CX + xa, CX + xb, CZ - VOM - 0.3, CZ + VOM + 0.3, y, y + 0.4, true);
+  }
+  // Service stairs from the ground-floor ring up to the pit, one flight each side along the pit's flank. The pit's sides and the
+  // front corners of the first rows are open edges over the dark ground-floor ring inside the glass base; a cat that stepped off
+  // one landed on the paving with the stands above him and the glass round him and no way up or out (Jarret, 12-03, live). The
+  // walkability check (src/world/walkCheck.ts, run by the Game check) keeps this true.
+  const SV_N = 14;
+  const SV_RUN = 0.32;
+  const SV_X0 = 3.9;
+  const SV_W = 1.1;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < SV_N; i++) {
+      const top = i === 0 ? PIT_Y - 0.02 : PIT_Y * (1 - i / SV_N);
+      const x0 = SV_X0 + i * SV_RUN;
+      const z0 = s < 0 ? -18.6 - SV_W : 18.6;
+      parts.push(bx(SV_RUN, top, SV_W, concrete, x0 + SV_RUN / 2, top / 2, z0 + SV_W / 2));
+      parts.push(bx(0.04, 0.03, SV_W - 0.1, stepLed, x0 + 0.03, top + 0.012, z0 + SV_W / 2));
+      b.collider(CX + x0, CX + x0 + SV_RUN, CZ + z0, CZ + z0 + SV_W, 0, top);
+    }
+    // The flight runs along the pit block, whose underside is 1.5 m up: a rail along that side keeps Lou from drifting under it as he
+    // climbs (his head would meet the block and the cat physics would shove him clean across it). Low enough to step over at the top.
+    const railZ = s < 0 ? -18.6 : 18.5;
+    b.collider(CX + SV_X0, CX + SV_X0 + SV_N * SV_RUN, CZ + railZ, CZ + railZ + 0.1, 0, 4.0, true);
   }
   for (const m of mergeByMaterial(parts)) group.add(m);
 
@@ -1212,7 +1234,7 @@ function buildBowl(b: WorldBuilder): { group: THREE.Group; update: (dt: number, 
     const r = Math.sqrt(RI * RI - (y1 - CY) ** 2) - 0.5;
     ringColliders(b, r, y0, y1, [], 0.9, 0.6);
   }
-  b.collider(CX - 15, CX + 15, CZ - 15, CZ + 15, 28, 28.4);
+  b.collider(CX - 15, CX + 15, CZ - 15, CZ + 15, 28, 28.4, true);
 
   // ---- Seats and audience (instanced)
   interface SeatPos {

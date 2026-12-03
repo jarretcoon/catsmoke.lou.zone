@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import './phone.css';
 import type { ClipName } from './catMotion';
 import { GOALS } from './goals';
+import { legendGoals, legendUnlocked, nextLegendGoal } from './legend';
 import type { MapFeature, MapMarker } from './minimap';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
@@ -171,7 +172,7 @@ export class Phone {
             </div>
             <div class="lp-home">
               <div class="lp-widgets">
-                <button type="button" class="lp-widget lp-widget--map" data-app="map" aria-label="Open the map"><canvas class="lp-mini"></canvas><span class="lp-widget-zone"></span></button>
+                <button type="button" class="lp-widget lp-widget--map" data-app="map" aria-label="Open the map"><canvas class="lp-mini" aria-hidden="true"></canvas><span class="lp-widget-zone"></span></button>
                 <button type="button" class="lp-widget lp-widget--degen" data-app="goals" aria-label="Degen Points and goals">
                   <span class="lp-w-label">Degen Points</span><strong class="lp-w-points">0</strong><span class="lp-w-rank"></span>
                   <span class="lp-w-cash"></span>
@@ -677,7 +678,12 @@ export class Phone {
     this.el.querySelector('.lp-widget-zone')!.textContent = this.hooks.zone();
     const next = GOALS.find((g) => !s.goalsDone.includes(g.id));
     const nextEl = this.el.querySelector<HTMLElement>('.lp-next')!;
-    const html = next ? `<span class="lp-next-k">Next goal</span><b>${esc(next.title)}</b><span>${keysHtml(next.hint)} · +$${next.reward}</span>` : '<span class="lp-next-k">Goals</span><b>All done. You own this Strip.</b>';
+    const lg = !next && legendUnlocked(s) ? nextLegendGoal(s) : null;
+    const html = next
+      ? `<span class="lp-next-k">Next goal</span><b>${esc(next.title)}</b><span>${keysHtml(next.hint)} · +$${next.reward}</span>`
+      : lg
+        ? `<span class="lp-next-k">Legend goal</span><b>${esc(lg.title)}</b><span>${lg.have.toLocaleString()} / ${lg.target.toLocaleString()} · +$${lg.cash}</span>`
+        : '<span class="lp-next-k">Goals</span><b>All done. You own this Strip.</b>';
     if (nextEl.innerHTML !== html) nextEl.innerHTML = html;
     // the last couple of texts, like a lock-screen stack
     const recent = this.saved.msgs.filter((m) => !m.me).slice(-2).reverse();
@@ -798,6 +804,12 @@ export class Phone {
       const cls = ok ? 'is-done' : g === next ? 'is-next' : '';
       return `<li class="lp-goal ${cls}"><span class="lp-goal-tick">${ok ? '✓' : g === next ? '★' : ''}</span><span class="lp-goal-text"><b>${esc(g.title)}</b><span>${keysHtml(g.hint)}</span></span><span class="lp-goal-pay">+$${g.reward}</span></li>`;
     }).join('');
+    // after the last hustle goal: the endless Legend goals, and the way into the Strip Legend screen (perks, new run)
+    const legend = legendUnlocked(s)
+      ? legendGoals(s)
+          .map((g) => `<li class="lp-goal"><span class="lp-goal-tick">${g.icon}</span><span class="lp-goal-text"><b>${esc(g.title)}</b><span>${g.have.toLocaleString()} / ${g.target.toLocaleString()}</span></span><span class="lp-goal-pay">+$${g.cash}</span></li>`)
+          .join('')
+      : '';
     const doneM = s.stats.missionsDone;
     const cat = this.hooks.cat();
     const dirTo = (x: number, z: number) => {
@@ -817,7 +829,7 @@ export class Phone {
       <div class="lp-tabs" role="tablist"><button type="button" role="tab" data-tab="goals" aria-selected="${tab === 'goals'}">Goals</button><button type="button" role="tab" data-tab="missions" aria-selected="${tab === 'missions'}">Missions</button></div>
       ${
         tab === 'goals'
-          ? `<div class="lp-progress"><span><b>${done}</b> of ${GOALS.length} done</span><span>$${GOALS.filter((g) => s.goalsDone.includes(g.id)).reduce((a, g) => a + g.reward, 0)} earned</span><i style="--p:${(done / GOALS.length) * 100}%"></i></div><ol class="lp-goals">${goals}</ol>`
+          ? `<div class="lp-progress"><span><b>${done}</b> of ${GOALS.length} done</span><span>$${GOALS.filter((g) => s.goalsDone.includes(g.id)).reduce((a, g) => a + g.reward, 0)} earned</span><i style="--p:${(done / GOALS.length) * 100}%"></i></div><ol class="lp-goals">${goals}</ol>${legend ? `<h3 class="lp-sub">Legend goals</h3><ol class="lp-goals">${legend}</ol>` : ''}<button type="button" class="lp-mini-btn" data-legend>Strip Legend: perks &amp; new run</button>`
           : missionList
       }`;
     if (tab === 'missions') this.renderMissionLive();
@@ -922,7 +934,10 @@ export class Phone {
   }
 
   private onAppClick(b: HTMLButtonElement): void {
-    if (b.dataset.tab) {
+    if (b.dataset.legend !== undefined) {
+      // main.ts listens: the phone goes back in his paws, the Strip Legend screen opens
+      window.dispatchEvent(new CustomEvent('catsmoke:legend'));
+    } else if (b.dataset.tab) {
       this.goalsTab = b.dataset.tab as 'goals' | 'missions';
       this.renderGoals();
     } else if (b.dataset.show) {
