@@ -182,7 +182,7 @@
     { "id": "mall-concourse-night", "label": "Fashion Show mall: the concourse (night)", "time": "night", "tp": [-70, 0.3, -455], "cam": [1.5708, 0.3, 12], "maxCalls": 364 },
     { "id": "nirvana-day", "label": "The stalled Nirvana Hotel shell over the Diamond lot motels, billboards both sides (day)", "time": "day", "tp": [15, 0.3, 676], "cam": [-1.5708, 0.12, 18], "maxCalls": 451 },
     { "id": "nirvana-night", "label": "The Nirvana Hotel shell with its work lights and lit hoarding sign (night)", "time": "night", "tp": [15, 0.3, 676], "cam": [-1.5708, 0.12, 18], "maxCalls": 426 },
-    { "id": "recharge-night", "label": "Recharge Zone convenience store and fuel canopy from Russell Rd (night)", "time": "night", "tp": [78, 0.3, 797], "cam": [0, 0.15, 14], "maxCalls": 1320 },
+    { "id": "recharge-night", "label": "Recharge Zone convenience store, lot and parked cars from Russell Rd (night)", "time": "night", "tp": [78, 0.3, 797], "cam": [0, 0.15, 14], "maxCalls": 1304 },
     { "id": "tropicana-east-night", "label": "Tropicana Ave east of the Strip toward Koval, street-lit (night)", "time": "night", "tp": [70, 0.3, 443], "cam": [-1.5708, 0.12, 16], "maxCalls": 438 },
     { "id": "reno-east-night", "label": "Reno Ave east arm from the Strip, street-lit (night)", "time": "night", "tp": [70, 0.3, 534], "cam": [-1.5708, 0.12, 16], "maxCalls": 345 },
     { "id": "hacienda-east-night", "label": "Hacienda Ave east arm toward the Diamond lot, street-lit (night)", "time": "night", "tp": [70, 0.3, 625], "cam": [-1.5708, 0.12, 16], "maxCalls": 270 },
