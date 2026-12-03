@@ -1,0 +1,6 @@
+[
+  { "id": "lvcc-west-hall-day", "label": "LVCC West Hall from the Diamond Lot: the glass lobby, folded-plate canopy, door bays and the CES screen (day)", "time": "day", "tp": [80, 0.3, -726], "cam": [-1.5708, 0.12, 30], "maxCalls": 405 },
+  { "id": "lvcc-west-hall-night", "label": "LVCC West Hall: the lobby glass, the cyan roofline ribbon and the LED screens lit (night)", "time": "night", "tp": [80, 0.3, -726], "cam": [-1.5708, 0.12, 30], "maxCalls": 365 },
+  { "id": "lvcc-west-hall-air-day", "label": "LVCC West Hall from above: the canopy plates, the wings, the roof plant and the forecourt (day)", "time": "day", "tp": [100, 0.3, -726], "cam": [-1.5708, 0.8, 70], "maxCalls": 370 },
+  { "id": "lvcc-lobby-day", "label": "LVCC West Hall's five door bays under the canopy columns (day)", "time": "day", "tp": [96, 0.3, -726], "cam": [-1.5708, 0.1, 14], "maxCalls": 335 }
+]

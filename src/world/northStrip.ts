@@ -21,6 +21,7 @@ import { buildFashionShowFront } from './fashionShowFront';
 import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
 import { buildConvFront } from './convFront';
+import { buildLvccFront } from './lvccFront';
 import { buildFashionMall } from './fashionShowMall';
 import { buildDowntown } from './downtownFront';
 import { buildGolfCourse } from './wynnGolf';
@@ -1661,17 +1662,12 @@ function buildWestHall(b: WorldBuilder): void {
   const cx = (x0 + x1) / 2;
   const cz = (zS + zN) / 2;
   b.box(cx, 0, cz, x1 - x0, 19, zS - zN, mat(0xdfe3e8, 0.4, 0.3), true);
-  b.add(part(new THREE.PlaneGeometry(zS - zN - 4, 12), glassGlow(b, 0x26405a, 0xd8ecff, 1.2), x0 - 0.04, 6.5, cz, -HALF_PI));
-  const hall: THREE.Object3D[] = [];
-  hall.push(part(new THREE.BoxGeometry(14, 0.6, zS - zN + 4), mat(0xf2f4f6, 0.3, 0.5), x0 - 2, 19.6, cz, 0, 0, 0.12));
-  for (let z = zS - 4; z > zN + 2; z -= 12) hall.push(mesh(new THREE.CylinderGeometry(0.25, 0.25, 19, 8), mat(0xc9ccd1, 0.3, 0.7), x0 - 7, 9.5, z));
-  mergeAdd(b, hall);
-  for (let z = zS - 4; z > zN + 2; z -= 12) b.collider(x0 - 7.3, x0 - 6.7, z - 0.3, z + 0.3, 0, 19, true);
   b.add(neonSign('LAS VEGAS CONVENTION CENTER', '#0a1a33', '#ffffff', 26, 2.2, 'WEST HALL', 0.2), x0 - 0.3, 15, cz, -HALF_PI);
   plaza(b, 100.5, x0, zS, zN, '#d4d6d8', '#b4b8bc');
   b.building(cx, cz, x1 - x0, zS - zN, '#dfe3e8', 'LVCC West Hall');
   b.zone('LVCC West Hall', x0 - 10, x1, zN, zS);
-  b.crowd.tourists.push({ pts: [[x0 - 3, zS - 3], [x0 - 3, zN + 3]], prop: 'bag' });
+  buildLvccFront(b); // the glass lobby, folded-plate canopy, wings, LED screens, the Loop's West Station (lvccFront.ts)
+  b.crowd.tourists.push({ pts: [[102.7, zS - 3], [102.7, -751]], prop: 'bag' });
 }
 
 // =============================================================== Las Vegas Monorail (behind the east-side resorts)
