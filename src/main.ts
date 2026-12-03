@@ -48,6 +48,7 @@ import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -89,6 +90,7 @@ const btnBus = $<HTMLButtonElement>('btn-bus');
 const btnInteract = $<HTMLButtonElement>('btn-interact');
 const btnSound = $<HTMLButtonElement>('btn-sound');
 const btnMood = $<HTMLButtonElement>('btn-mood');
+const btnWeather = $<HTMLButtonElement>('btn-weather');
 const btnResetSave = $<HTMLButtonElement>('btn-reset-save');
 const goalsPopover = $('goals-popover');
 
@@ -1807,6 +1809,20 @@ btnDance.addEventListener('click', guard(triggerDance));
 btnBus.addEventListener('click', guard(toggleRide));
 btnInteract.addEventListener('click', guard(triggerInteract));
 btnMood.addEventListener('click', guard(cycleTimePreset));
+// Weather (world/weather.ts): the menu button steps through the moods; Auto lets the Mojave decide.
+const WEATHER_CYCLE: WeatherMode[] = ['auto', 'clear', 'cloudy'];
+function updateWeatherButton(): void {
+  btnWeather.textContent = WEATHER_LABELS[world.weather.getMode()];
+  btnWeather.title = `Weather: ${WEATHER_CYCLE.map((m) => WEATHER_LABELS[m]).join(', ')}`;
+}
+btnWeather.addEventListener('click', () => {
+  const cur = world.weather.getMode();
+  const next = WEATHER_CYCLE[(WEATHER_CYCLE.indexOf(cur) + 1) % WEATHER_CYCLE.length];
+  world.weather.setMode(next);
+  updateWeatherButton();
+  showToast(`Weather: ${WEATHER_LABELS[next]}`);
+});
+updateWeatherButton();
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
