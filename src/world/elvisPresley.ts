@@ -21,7 +21,7 @@ import { fontainebleauSign, streetBlade } from './stripSigns';
 
 const CURB = STRIP.curb;
 const EP_Z = ELVIS_PRESLEY_Z;
-const FB_FACE = FB.CZ1 + 0.1; // the Fontainebleau walk-in's south wall (fontainebleauInterior.ts): its name and service doors go on it, 7 m north of the road's kerb
+const FB_FACE = FB.CZ1 + 0.65; // the Fontainebleau walk-in's south wall (fontainebleauInterior.ts; casinos.ts draws it 1.2 m thick, so its face is CZ1 + 0.6): its name and service doors go on it, 4 m north of the road's sidewalk
 const END = 99; // the West Hall forecourt starts just past here
 const LOT_X = 63; // the Diamond Lot's event entrance
 const NAME = 'Circus Circus main entrance';
@@ -85,8 +85,8 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'elvis', x: 16.4, z: EP_Z - 12.6, facing: -Math.PI / 2 });
 
   // ---- the Fontainebleau's south face (north side): its name, the service doors
-  b.add(fontainebleauSign(b, 12, 2.2), 38, 9.3, FB_FACE, 0);
-  for (const x of [32.8, 43.2]) mg.box(dark, x, 2.3, FB_FACE - 0.01, 5.2, 4.6, 0.1);
+  b.add(fontainebleauSign(b, 12, 2.2), 38, 10.9, FB_FACE, 0); // above the upper blue band (northStrip.ts)
+  for (const x of [32.8, 43.2]) mg.box(dark, x, 1.7, FB_FACE - 0.01, 5.2, 3.4, 0.1);
   sign(b, 'SERVICE • DELIVERIES', 4.4, 0.7, 38, 3.2, FB_FACE - 0.01, 0, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   for (const x of [26, 49, 58, 70, 82, 92]) palmInto(mg, x, EP_Z - 8.8, 7.4, 735 + x, 0);
 
