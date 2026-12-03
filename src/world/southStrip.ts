@@ -1850,7 +1850,7 @@ function buildMGMGrand(b: WorldBuilder): void {
     mg.box(goldM, MGM.rx0 - 0.9, 6.2, MGM.door + s * (MGM.stripDoorW / 2 + 0.5), 0.8, 12.4, 0.8);
     mg.box(goldM, MGM.rx0 - 1.0, 12.6, MGM.door + s * (MGM.stripDoorW / 2 + 0.5), 1.1, 0.5, 1.1);
   }
-  const doorLed = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'KÀ', 'BetMGM', 'LION HABITAT'], ['#0f6a3a', '#c9a04a', '#101010', '#7a1c2a'], 192, 384);
+  const doorLed = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'LION HABITAT'], ['#0f6a3a', '#c9a04a', '#101010', '#7a1c2a'], 192, 384);
   const doorLedM = new THREE.MeshBasicMaterial({ map: doorLed.tex });
   for (const s of [-1, 1]) {
     const zc = MGM.door + s * (MGM.stripDoorW / 2 + 2.9);
@@ -2235,7 +2235,7 @@ function buildEastLots(b: WorldBuilder): void {
   chainLink(b, mg, 19.7, 555, 19.7, 574); // (ampm + ARCO on the Reno Ave corner north of here: southFronts.ts)
   chainLink(b, mg, 19.7, 582, 19.7, 616.2); // Hacienda Ave crosses at 625 (southCrossRoads.ts)
   billboard(b, mg, 32, 560, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
-  billboard(b, mg, 32, 604, 'ALL-YOU-CAN-EAT CRAB LEGS', 'BUFFET • OPEN 24 HOURS', '#7a1414', '#ffe9a0');
+  billboard(b, mg, 32, 604, 'VIVA LAS VEGAS', 'THE STRIP • NEVADA', '#7a1414', '#ffe9a0');
   b.zone('Vacant Lot (Reno Ave)', 19, xE, a0, a1);
 
   // The Diamond lot across from Mandalay Bay: dirt, fences, event tents

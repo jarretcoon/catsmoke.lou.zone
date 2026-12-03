@@ -606,13 +606,13 @@ export const SIGNS: Record<string, SignSpec> = {
 const SIGN_ORDER = Object.keys(SIGNS);
 
 const POSTERS: Array<{ title: string; sub: string; bg: [string, string]; fg: string }> = [
-  { title: 'MAGIC', sub: 'NIGHTLY 7 & 9', bg: ['#1a0838', '#5a1a8a'], fg: '#ffd24d' },
+  { title: 'MAGIC', sub: 'LAS VEGAS', bg: ['#1a0838', '#5a1a8a'], fg: '#ffd24d' },
   { title: 'CIRQUE', sub: 'AQUATIC SPECTACLE', bg: ['#04283a', '#0a7aa0'], fg: '#ffffff' },
-  { title: 'COMEDY', sub: 'LATE SHOW 10:30', bg: ['#3a0a0a', '#c8302a'], fg: '#ffe9a0' },
-  { title: 'RESIDENCY', sub: 'ON SALE NOW', bg: ['#0a0a0a', '#3a3a4a'], fg: '#ff5fd2' },
-  { title: 'BUFFET', sub: '$39.99 ALL DAY', bg: ['#3a2a08', '#c89a2a'], fg: '#ffffff' },
-  { title: 'FIGHT NIGHT', sub: 'SAT • ARENA', bg: ['#111111', '#8a1010'], fg: '#ffffff' },
-  { title: 'POOL PARTY', sub: 'DAYCLUB • SAT/SUN', bg: ['#0a5a8a', '#2de2ff'], fg: '#ffffff' },
+  { title: 'COMEDY', sub: 'LAS VEGAS', bg: ['#3a0a0a', '#c8302a'], fg: '#ffe9a0' },
+  { title: 'RESIDENCY', sub: 'LAS VEGAS', bg: ['#0a0a0a', '#3a3a4a'], fg: '#ff5fd2' },
+  { title: 'VEGAS', sub: 'WHAT HAPPENS HERE', bg: ['#3a2a08', '#c89a2a'], fg: '#ffffff' },
+  { title: 'FIGHT NIGHT', sub: 'LAS VEGAS', bg: ['#111111', '#8a1010'], fg: '#ffffff' },
+  { title: 'POOL PARTY', sub: 'LAS VEGAS', bg: ['#0a5a8a', '#2de2ff'], fg: '#ffffff' },
   { title: 'LOU THE CAT', sub: 'MISSING? NO. LEGEND.', bg: ['#2a2018', '#8a6a4a'], fg: '#ffe9c0' },
 ];
 
