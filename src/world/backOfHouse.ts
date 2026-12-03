@@ -750,6 +750,7 @@ function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: numbe
         l.position.set(x, 0, pz + s * (d / 2 + 2.2));
         l.rotation.y = s > 0 ? Math.PI : 0;
         b.add(clutter(l));
+        b.seat({ kind: 'lounger', x: l.position.x, y: 0.045, z: l.position.z, h: 0.46, yaw: l.rotation.y });
         if (Math.round((x - px) / 1.5) % 3 === 0) {
           const u = new THREE.Group();
           part(u, CY(0.04, 0.04, 2.5, 6), K.steel, 0, 1.25, 0);
@@ -769,6 +770,7 @@ function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: numbe
     part(c, BX(2.6, 0.4, 1.2), mat(0xe8dcc8, 0.9), 0, 0.3, -0.6);
     c.position.set(x, 0, z0 + 2);
     b.add(clutter(c));
+    b.seat({ kind: 'cabana', x, y: 0.045, z: z0 + 2 - 0.6, h: 0.5, yaw: 0 }); // the daybed under the awning
   }
   // palms around the edges
   for (let i = 0; i < 6; i++) b.add(palmTree(7 + R() * 2, false, seed + i), i % 2 ? x1 - 1.2 : x0 + 1.2, 0, z0 + 6 + (i >> 1) * ((z1 - z0 - 10) / 2));

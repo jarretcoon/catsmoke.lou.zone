@@ -1,26 +1,31 @@
-import { getVolumeGain, onVolumeChange, soundWasOn } from './audioPrefs';
+import { isSoundOn, setSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { renderCarDoor } from './sound/voices';
 
 export class SoundFX {
   /** The game's one SoundFX, for world ambience (the Sphere's storm) that can't be handed the instance. */
   static current: SoundFX | null = null;
-  private ctx: AudioContext | null = null;
-  public enabled = soundWasOn();
-  private master: GainNode | null = null;
+  /** The game's one AudioContext (sound/bus.ts); null until the first touch, click or key. */
+  private get ctx(): AudioContext | null {
+    return bus.ctx;
+  }
+
+  /** The menu's Sound switch. Off is a real mute: the whole game goes quiet, not only this class. */
+  public get enabled(): boolean {
+    return isSoundOn();
+  }
+
+  public set enabled(on: boolean) {
+    setSoundOn(on);
+  }
 
   constructor() {
     SoundFX.current = this;
   }
 
-  /** Where every sound goes: one gain, the player's volume, in front of the speakers. */
-  private out(ctx: AudioContext): AudioNode {
-    if (!this.master) {
-      const m = ctx.createGain();
-      m.gain.value = getVolumeGain();
-      m.connect(ctx.destination);
-      onVolumeChange(() => m.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.03));
-      this.master = m;
-    }
-    return this.master;
+  /** Where every effect goes: the shared Effects channel, then the player's volume, in front of the speakers. */
+  private out(_ctx: AudioContext): AudioNode {
+    return bus.out('sfx') ?? _ctx.destination;
   }
 
   /** Tab hidden: silence everything (a running car engine would drone on); the next sound resumes it. */
@@ -30,15 +35,15 @@ export class SoundFX {
 
   private ensureCtx(): AudioContext | null {
     if (!this.enabled) return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
-    return this.ctx;
+    const ctx = bus.ctx;
+    if (!ctx) return null; // nothing plays before the player's first touch, click or key
+    if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+    return ctx;
+  }
+
+  /** A car door shutting (getting in or out). */
+  public playCarDoor(delay = 0): void {
+    bus.play(bus.buffer('carDoor', renderCarDoor), { gain: 0.5, rate: 0.95 + Math.random() * 0.1, delay });
   }
 
   public playMeow(): void {

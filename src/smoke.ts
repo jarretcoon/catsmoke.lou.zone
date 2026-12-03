@@ -75,6 +75,8 @@ export class SmokeSystem {
   private readonly particles: SmokeParticle[] = [];
   private readonly rings: SmokeRing[] = [];
   private readonly ringGeo: THREE.TorusGeometry;
+  /** The randomness for puffs: Math.random, until the PR check resets it to one fixed stream (reset()). */
+  private rand: () => number = Math.random;
   private emitTimer = 0;
   private windTime = 0;
 
@@ -100,28 +102,28 @@ export class SmokeSystem {
 
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(origin);
-    sprite.position.x += (Math.random() - 0.5) * 0.025;
-    sprite.position.z += (Math.random() - 0.5) * 0.025;
+    sprite.position.x += (this.rand() - 0.5) * 0.025;
+    sprite.position.z += (this.rand() - 0.5) * 0.025;
     const startScale = intense ? 0.08 : 0.044;
     sprite.scale.set(startScale, startScale, startScale);
-    mat.rotation = Math.random() * Math.PI * 2;
+    mat.rotation = this.rand() * Math.PI * 2;
     this.scene.add(sprite);
 
     const speedBoost = intense ? 1.5 : 1.0;
     this.particles.push({
       sprite,
       velocity: new THREE.Vector3(
-        catVelocity.x * 0.16 + (Math.random() - 0.5) * 0.14,
-        (0.42 + Math.random() * 0.24) * speedBoost,
-        catVelocity.z * 0.16 + (Math.random() - 0.5) * 0.14
+        catVelocity.x * 0.16 + (this.rand() - 0.5) * 0.14,
+        (0.42 + this.rand() * 0.24) * speedBoost,
+        catVelocity.z * 0.16 + (this.rand() - 0.5) * 0.14
       ),
       age: 0,
-      maxAge: intense ? 2.4 + Math.random() * 0.9 : 1.75 + Math.random() * 0.7,
+      maxAge: intense ? 2.4 + this.rand() * 0.9 : 1.75 + this.rand() * 0.7,
       startScale,
-      endScale: intense ? 0.65 + Math.random() * 0.25 : 0.36 + Math.random() * 0.16,
+      endScale: intense ? 0.65 + this.rand() * 0.25 : 0.36 + this.rand() * 0.16,
       baseOpacity: intense ? 0.56 : 0.35,
-      swirlPhase: Math.random() * Math.PI * 2,
-      swirlFreq: 2.2 + Math.random() * 1.8,
+      swirlPhase: this.rand() * Math.PI * 2,
+      swirlFreq: 2.2 + this.rand() * 1.8,
       warmTint: intense ? 0.45 : 0.25,
       baseColor,
     });
@@ -149,12 +151,36 @@ export class SmokeSystem {
     }
   }
 
+  /** PR check only (`__game.resetSim`): no puffs or rings in the air, and the wisp timer starts over. */
+  public reset(): void {
+    for (const p of this.particles) {
+      this.scene.remove(p.sprite);
+      p.sprite.material.dispose();
+    }
+    for (const r of this.rings) {
+      this.scene.remove(r.mesh);
+      (r.mesh.material as THREE.Material).dispose();
+    }
+    this.particles.length = 0;
+    this.rings.length = 0;
+    this.emitTimer = 0;
+    this.windTime = 0;
+    let a = 0x5eed;
+    this.rand = () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   private cloudSprite(color: THREE.Color, pos: THREE.Vector3, startScale: number, opacity: number): THREE.Sprite {
     const mat = new THREE.SpriteMaterial({ map: this.texture, transparent: true, depthWrite: false, opacity, color: color.clone() });
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(pos);
     sprite.scale.setScalar(startScale);
-    mat.rotation = Math.random() * Math.PI * 2;
+    mat.rotation = this.rand() * Math.PI * 2;
     this.scene.add(sprite);
     return sprite;
   }
@@ -181,21 +207,21 @@ export class SmokeSystem {
       let orbit: SmokeParticle['orbit'];
       let pull: SmokeParticle['pull'];
       let start = mouth.clone();
-      let maxAge = 3 + Math.random();
+      let maxAge = 3 + this.rand();
       if (trick === 'french') {
         // Cloud rolls out of the mouth and up into the nose
-        vel = new THREE.Vector3(forwardDir.x * 0.25, 0.55 + Math.random() * 0.2, forwardDir.z * 0.25);
+        vel = new THREE.Vector3(forwardDir.x * 0.25, 0.55 + this.rand() * 0.2, forwardDir.z * 0.25);
         start.addScaledVector(forwardDir, 0.05 + (i / n) * 0.08);
         maxAge = 2.2;
       } else if (trick === 'ghost') {
-        vel = forwardDir.clone().multiplyScalar(0.9 + Math.random() * 0.2).add(new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.05, (Math.random() - 0.5) * 0.1));
+        vel = forwardDir.clone().multiplyScalar(0.9 + this.rand() * 0.2).add(new THREE.Vector3((this.rand() - 0.5) * 0.1, 0.05, (this.rand() - 0.5) * 0.1));
         pull = { to: mouth.clone(), at: 0.75 };
         maxAge = 1.6;
       } else {
         // Tornado: a spinning column off the ground in front of Lou
         const cx = mouth.x + forwardDir.x * 1.2;
         const cz = mouth.z + forwardDir.z * 1.2;
-        orbit = { cx, cz, r: 0.15 + (i / n) * 0.7, w: 7 + Math.random() * 2, a: i * 0.6, rise: 0.9 + Math.random() * 0.4 };
+        orbit = { cx, cz, r: 0.15 + (i / n) * 0.7, w: 7 + this.rand() * 2, a: i * 0.6, rise: 0.9 + this.rand() * 0.4 };
         start = new THREE.Vector3(cx, Math.max(0.05, mouth.y - 0.4), cz);
         vel = new THREE.Vector3();
         maxAge = 3.4;
@@ -210,7 +236,7 @@ export class SmokeSystem {
         startScale,
         endScale: trick === 'tornado' ? 0.7 : trick === 'ghost' ? 0.42 : 0.5,
         baseOpacity: 0.75,
-        swirlPhase: Math.random() * Math.PI * 2,
+        swirlPhase: this.rand() * Math.PI * 2,
         swirlFreq: 1.5,
         warmTint: 0,
         baseColor: color.clone(),
@@ -267,27 +293,27 @@ export class SmokeSystem {
       const sprite = new THREE.Sprite(mat);
       sprite.position
         .copy(origin)
-        .addScaledVector(forwardDir, 0.06 + Math.random() * 0.45)
-        .add(new THREE.Vector3((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.25));
-      const startScale = (0.14 + Math.random() * 0.1) * (0.8 + power * 0.3);
+        .addScaledVector(forwardDir, 0.06 + this.rand() * 0.45)
+        .add(new THREE.Vector3((this.rand() - 0.5) * 0.25, (this.rand() - 0.5) * 0.16, (this.rand() - 0.5) * 0.25));
+      const startScale = (0.14 + this.rand() * 0.1) * (0.8 + power * 0.3);
       sprite.scale.set(startScale, startScale, startScale);
-      mat.rotation = Math.random() * Math.PI * 2;
+      mat.rotation = this.rand() * Math.PI * 2;
       this.scene.add(sprite);
 
       this.particles.push({
         sprite,
         velocity: new THREE.Vector3(
-          forwardDir.x * (1.2 + Math.random() * 1.1) * (0.7 + power * 0.4) + catVelocity.x * 0.22 + (Math.random() - 0.5) * 0.45 * power,
-          0.35 + Math.random() * 0.55,
-          forwardDir.z * (1.2 + Math.random() * 1.1) * (0.7 + power * 0.4) + catVelocity.z * 0.22 + (Math.random() - 0.5) * 0.45 * power
+          forwardDir.x * (1.2 + this.rand() * 1.1) * (0.7 + power * 0.4) + catVelocity.x * 0.22 + (this.rand() - 0.5) * 0.45 * power,
+          0.35 + this.rand() * 0.55,
+          forwardDir.z * (1.2 + this.rand() * 1.1) * (0.7 + power * 0.4) + catVelocity.z * 0.22 + (this.rand() - 0.5) * 0.45 * power
         ),
         age: 0,
-        maxAge: (3.1 + Math.random() * 1.3) * (0.8 + power * 0.35),
+        maxAge: (3.1 + this.rand() * 1.3) * (0.8 + power * 0.35),
         startScale,
-        endScale: (1.15 + Math.random() * 0.55) * (0.7 + power * 0.45),
+        endScale: (1.15 + this.rand() * 0.55) * (0.7 + power * 0.45),
         baseOpacity: 0.72,
-        swirlPhase: Math.random() * Math.PI * 2,
-        swirlFreq: 1.5 + Math.random() * 1.2,
+        swirlPhase: this.rand() * Math.PI * 2,
+        swirlFreq: 1.5 + this.rand() * 1.2,
         warmTint: 0,
         baseColor: cloudColor.clone(),
       });

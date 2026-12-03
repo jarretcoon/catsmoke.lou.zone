@@ -17,6 +17,7 @@ import { buildNorthStrip } from './world/northStrip';
 import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
+import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
 import { takeQueuedRigs } from './world/rig';
@@ -44,6 +45,8 @@ export interface VegasWorldContext {
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
   rideables: Rideable[];
+  /** Everywhere Lou can sit (also in `rideables`). */
+  seats: SeatSpot[];
   waterZones: WaterZone[];
   mapFeatures: MapFeature[];
   staticMarkers: MapMarker[];
@@ -71,6 +74,9 @@ export interface VegasWorldContext {
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
   update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => void;
+  /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
+  captureSim: () => void;
+  resetSim: () => void;
 }
 
 /** Real Deuce stops on this stretch (+ the two ends of the map). side −1 = west curb (southbound). */
@@ -145,6 +151,10 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildStreetLife(b);
   buildBackdrop(b);
   buildSkyLife(b);
+  // Every bench, lounger and pool edge Lou can sit on (before the batch merges the tagged props away).
+  collectSeats(b.scene, (s) => b.seat(s));
+  edgeSeats(b, (s) => b.seat(s));
+  pruneSeats(b); // no seat Lou couldn't stand up from
   const baked = bakeStatic(b.root, 64, new Set<THREE.Material>(b.nightMaterials.map((n) => n.mat)));
   // Distance culling for a 1.8 km Strip: small clutter fades out past ~380 m, towers past ~650 m.
   const cullables: Array<{ m: THREE.Object3D; c: THREE.Vector3; r: number; limit: number }> = [];
@@ -258,6 +268,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     }
   };
 
+  let restores: Array<() => void> = [];
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
@@ -296,6 +307,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     gamblingSpots: b.gamblingSpots,
     shopSpots: b.shopSpots,
     rideables: b.rideables,
+    seats: b.seats,
     waterZones: b.waterZones,
     mapFeatures: b.mapFeatures,
     staticMarkers: b.staticMarkers,
@@ -325,5 +337,12 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
       cullTimer = 0;
     },
     update,
+    captureSim: () => {
+      restores = b.resetters.map((capture) => capture());
+    },
+    resetSim: () => {
+      for (const restore of restores) restore();
+      cullTimer = 0;
+    },
   };
 }

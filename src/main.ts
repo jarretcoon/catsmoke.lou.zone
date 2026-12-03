@@ -7,7 +7,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { soundscape } from './sound/soundscape';
+import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -43,6 +46,7 @@ import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
+import { setGroundDetail } from './world/groundDetail';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { Hud, menuOpen } from './hud';
@@ -209,6 +213,7 @@ function applyQuality(): void {
   viewer.crowdScale = tier.crowd;
   setFurQuality(quality);
   anisotropy.set(tier.anisotropy);
+  setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
   composer?.setSize(window.innerWidth, window.innerHeight);
   resizeOutputPass(output, window.innerWidth, window.innerHeight);
@@ -285,6 +290,8 @@ let buzzTimer = 0;
 let performerTipCooldown = 0;
 let toastTimeout: number | undefined;
 let riding: Rideable | null = null;
+/** Sitting on a bench: walking off stands Lou up, but only after the keys he arrived with are let go. */
+let sitArmed = false;
 let waitingStop: { z: number; side: 1 | -1; name: string } | null = null;
 let lastZone = '';
 let wardrobe: CatWardrobe | null = null;
@@ -1169,10 +1176,12 @@ function triggerSteal(): void {
   showToast('Nothing to swipe here. Look for glowing red packs, ash urns and smokers.');
 }
 
-function nearestRideable(): Rideable | null {
+/** The ride within reach. A casual seat (bench, lounger, pool edge) only counts when `seats` is set: real rides come first. */
+function nearestRideable(seats = false): Rideable | null {
   let best: Rideable | null = null;
   let bestD = Infinity;
   for (const r of world.rideables) {
+    if (r.casual && !seats) continue;
     r.boardPoint(tmpV);
     const d = tmpV.distanceTo(catHolder.position);
     if (d < r.boardRadius && d < bestD) {
@@ -1240,8 +1249,24 @@ function exitRide(msg?: string): void {
   riding = null;
   r.onExit?.();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
-  sfx.playBusBell();
+  if (!r.casual) sfx.playBusBell();
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
+}
+
+/** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
+function takeSeat(r: Rideable): void {
+  riding = r;
+  r.onBoard?.();
+  catVelocity.set(0, 0, 0);
+  sitArmed = false;
+  S.stats.seatsTaken += 1;
+  // which seats he's tried, by where they are (the ids shift whenever someone adds a bench)
+  r.boardPoint(tmpV);
+  const spot = `${Math.round(tmpV.x)},${Math.round(tmpV.z)}`;
+  if (!S.stats.seatsVisited.includes(spot) && S.stats.seatsVisited.length < 399) S.stats.seatsVisited.push(spot);
+  btnBus.innerHTML = 'Get up <kbd>G</kbd>';
+  showToast(r.boardMessage ?? `Lou sits on the ${r.label.toLowerCase()}.`);
+  goals.check(S);
 }
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
@@ -1322,10 +1347,11 @@ function toggleRide(): void {
     const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
-  const r = nearestRideable();
-  if (!r) return showToast('Nothing to ride here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G] when you stand close.');
+  const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
+  if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
+  if (r.casual) return takeSeat(r);
   riding = r;
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
@@ -1339,14 +1365,37 @@ function toggleRide(): void {
 }
 
 function nearestShop() {
-  for (const s of world.shopSpots) if (s.position.distanceTo(catHolder.position) < s.radius) return s;
-  return null;
+  let best = null as (typeof world.shopSpots)[number] | null;
+  let bestD = Infinity;
+  for (const s of world.shopSpots) {
+    const d = s.position.distanceTo(catHolder.position);
+    if (d < s.radius && d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+/** Distance from p to a game spot: a point, or the segment of a bank of machines. */
+function spotDistance(g: (typeof world.gamblingSpots)[number], p: THREE.Vector3): number {
+  const a = g.position;
+  const e = g.end;
+  if (!e) return a.distanceTo(p);
+  const dx = e.x - a.x;
+  const dy = e.y - a.y;
+  const dz = e.z - a.z;
+  const len2 = dx * dx + dy * dy + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / len2)) : 0;
+  const qx = a.x + dx * t - p.x;
+  const qy = a.y + dy * t - p.y;
+  const qz = a.z + dz * t - p.z;
+  return Math.sqrt(qx * qx + qy * qy + qz * qz);
 }
 function nearestGame() {
   let best = null as (typeof world.gamblingSpots)[number] | null;
   let bestD = 3.4;
   for (const g of world.gamblingSpots) {
-    const d = g.position.distanceTo(catHolder.position);
+    const d = spotDistance(g, catHolder.position);
     if (d < bestD) {
       bestD = d;
       best = g;
@@ -1679,6 +1728,7 @@ btnMood.addEventListener('click', guard(cycleTimePreset));
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
+mountEffectsSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -1691,6 +1741,7 @@ new Hud({
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
+    seated: !!riding?.casual,
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
@@ -1984,6 +2035,11 @@ function updatePrompt(): void {
         }
       }
       if (!text) {
+        // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
+        const seat = nearestRideable(true);
+        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = seat.boardPrompt;
+      }
+      if (!text) {
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 3.8) {
             text = t.hasCamera ? 'Press [B] — pose for a tourist photo (camera = big tips)' : t.hasCig && !t.cigStolen ? 'Press [B] to hustle or [Q] to swipe their cig' : 'Press [B] to hustle this tourist';
@@ -2019,6 +2075,15 @@ let isPaused = false;
 let rafId = 0;
 let lastTime = performance.now();
 let elapsed = 0;
+/** Check build only (`__game.freeze`): the real-time loop is stopped and `simNow` is the page clock the world reads. */
+let frozen = false;
+let simNow = 0;
+/** Where `resetSim` puts the page clock (ms) and the game's elapsed seconds. */
+const SIM_T0 = 100000;
+const SIM_E0 = 100;
+/** Check build: every step reseeds Math.random (the check page defines `__reseed`) from its number since the last reset, so what one step rolls does not depend on how much the ones before it drew. */
+let stepSeq = 0;
+const reseed = (): void => (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(++stepSeq);
 let hudTimer = 0;
 let saveTimer = 0;
 let mapTimer = 0;
@@ -2030,7 +2095,7 @@ function pauseLoop(): void {
   cancelAnimationFrame(rafId);
 }
 function resumeLoop(): void {
-  if (!isPaused) return;
+  if (!isPaused || frozen) return;
   isPaused = false;
   lastTime = performance.now();
   rafId = requestAnimationFrame(tick);
@@ -2047,10 +2112,19 @@ const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 
+/** Check build: stop the real-time loop for good; from here the world moves only through the hooks below, and performance.now() reads the sim clock. */
+function freezeSim(): void {
+  if (frozen) return;
+  frozen = true;
+  cancelAnimationFrame(rafId);
+  simNow = lastTime;
+  performance.now = () => simNow;
+}
+
 /** Frames in a row that threw: one logged line per streak, and after a second and a half the game says it's stuck. */
 let frameErrors = 0;
 function tick(now: number): void {
-  if (isPaused) return;
+  if (isPaused || frozen) return;
   rafId = requestAnimationFrame(tick);
   try {
     step(now);
@@ -2065,6 +2139,7 @@ function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
   lastTime = Math.max(lastTime, now);
+  if (frozen) simNow = lastTime;
   elapsed += dt;
 
   if (started) {
@@ -2168,6 +2243,16 @@ function step(now: number, render = true): void {
       exitRide();
       catVelocity.y = 6.2;
     }
+    if (riding?.getUpOnMove && !anyDialogOpen()) {
+      // Sitting on a bench: walking off or jumping stands him up (after the keys he arrived with are let go).
+      const walk = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight') || Math.hypot(stick.x, stick.y) > 0.3;
+      const hop = keys.has('Space') || jumpQueued;
+      if (!walk && !hop) sitArmed = true;
+      else if (sitArmed) {
+        jumpQueued = false;
+        exitRide();
+      }
+    }
   } else {
     let inX = 0;
     let inZ = 0;
@@ -2212,6 +2297,13 @@ function step(now: number, render = true): void {
   if (started) missions.update(dt, elapsed, missionCtx());
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
+  if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
+    // inside the VIP rope without the rope dropped (the walls are 8 m now, but no way in may ever be a trap): a host walks Lou out
+    catHolder.position.set(-48.4, 0, 182);
+    catVelocity.set(0, 0, 0);
+    camTarget.set(-48.4, 0.75, 182);
+    showToast('VIP Host: "Members only, kitty. This way."', 3200);
+  }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active,
@@ -2223,15 +2315,16 @@ function step(now: number, render = true): void {
   if (danceCooldown > 0) danceCooldown -= dt;
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
-  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase); // footsteps, jump and land, doors (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
     stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
-  } else if (riding) stateEl.textContent = `Riding ${riding.label}`;
+  } else if (riding) stateEl.textContent = riding.stateText ?? `Riding ${riding.label}`;
   else if (pose === 'air' || pose === 'land') stateEl.textContent = 'Leaping';
   else if (pose === 'walk' || pose === 'run') stateEl.textContent = horizSpeed > 6.5 ? 'Sprinting' : 'Prowling';
   else {
@@ -2371,7 +2464,14 @@ trackZone();
 function drawTarget(): THREE.WebGLRenderTarget | null {
   return composer?.readBuffer ?? null;
 }
+// The PR check (`__game.resetSim`) puts everything that moves back to how it starts: note that once the game is up.
+const restoreCrowd = import.meta.env.DEV || import.meta.env.MODE === 'check' ? crowd.captureHome() : null;
+const restoreDiners = import.meta.env.DEV || import.meta.env.MODE === 'check' ? restaurants.captureHome() : null;
+const restoreMotion = import.meta.env.DEV || import.meta.env.MODE === 'check' ? motion.captureHome() : null;
+if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
+// The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
+if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 warmWorld(renderer, scene, camera, drawTarget()).then(() => {
   if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
 });
@@ -2394,6 +2494,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
+    sound: { bus, soundscape, sfx, ambience, surfaceAt },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,
@@ -2409,10 +2511,67 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       let t = lastTime;
       for (let i = 0; i < Math.round(seconds * 60); i++) {
         t += 1000 / 60;
+        reseed();
         step(t, false);
       }
     },
     keys,
+    /**
+     * Check-only: stop the real-time loop. From here the world moves only through advance/bench/snap, and
+     * performance.now() (signals, LED boards, the crowd's clock) reads the sim clock, so a view looks the same on every run.
+     */
+    freeze: freezeSim,
+    /** Check-only: the clock, traffic and crowd back to one fixed state, so a view does not depend on the ones before it. */
+    resetSim: () => {
+      // what the reset itself rolls (the idle plan, the smoke) does not depend on how much was drawn before it
+      (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(0);
+      lastTime = SIM_T0;
+      simNow = SIM_T0;
+      elapsed = SIM_E0;
+      stepSeq = 0;
+      // the periodic jobs of a step (the distance culling of moving things, HUD, map) start from nothing, so they fire on the same frames
+      dynCullTimer = 0;
+      hudTimer = 0;
+      zoneTimer = 0;
+      mapTimer = 0;
+      world.resetSim();
+      restoreCrowd?.();
+      restoreDiners?.();
+      rideshare.reset();
+      smokeSystem.reset();
+      // the cat starts every view settled: no puff or pounce half-way through, no idle fidget counting up, not moving
+      puffTimer = 0;
+      idleAutoPuffTimer = 5.5;
+      pounceTimer = 0;
+      trickCooldown = 0;
+      buzzTimer = 0;
+      coyoteTimer = 0;
+      airTime = 0;
+      peakY = 0;
+      vapeChargeStart = -1;
+      performerTipCooldown = 0;
+      danceCooldown = 0;
+      camShake = 0;
+      catVelocity.set(0, 0, 0);
+      restoreMotion?.();
+      // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit
+      const fresh = defaultState();
+      S.cigStash = fresh.cigStash;
+      S.cigBurn = fresh.cigBurn;
+      S.isLit = fresh.isLit;
+      S.deviceMode = fresh.deviceMode;
+      S.vapeJuice = fresh.vapeJuice;
+      // and where the new game starts him, at night, looking the way it looks: a view that names no spot, time or camera gets these
+      catHolder.position.copy(world.spawn);
+      catYaw = world.spawnYaw;
+      catHolder.rotation.y = catYaw;
+      camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
+      camYaw = 0;
+      camPitch = 0.26;
+      camDist = 4.2;
+      camClip = 1;
+      world.setTimePreset('night');
+    },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
     tp: (x: number, y: number, z: number) => {
@@ -2440,6 +2599,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     applyQuality,
     /** Dev-only: render one frame (with bloom when on) and return the canvas as a JPEG data URL. Works in a background tab. */
     snap: (q = 0.86): string => {
+      reseed();
       step(lastTime + 1000 / 60, true);
       return canvas.toDataURL('image/jpeg', q);
     },
@@ -2453,6 +2613,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       for (let i = 0; i < n; i++) {
         renderer.info.reset();
         const t0 = performance.now();
+        reseed();
         step(lastTime + 1000 / 60, true);
         gl.finish();
         ms += performance.now() - t0;

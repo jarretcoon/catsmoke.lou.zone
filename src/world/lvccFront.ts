@@ -105,8 +105,7 @@ export function buildLvccFront(b: WorldBuilder): void {
   const ribbon = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x0b1d33, roughness: 0.4, emissive: 0x35c8ff, emissiveIntensity: 0.1 }), 0.12, 1.3);
   b.add(mesh(new THREE.BoxGeometry(0.3, 0.7, rl - 1), ribbon, X0 - 0.12, 18.4, rz));
 
-  // ---- the LED screens on the wings, and the Loop's sign on its canopy
+  // ---- the LED screens on the wings
   b.add(neonSign('CES', '#06101c', '#35c8ff', 11, 2.6, 'WEST HALL • LAS VEGAS', 0.25), X0 - 0.2, 11.5, -695, -HALF_PI);
   b.add(neonSign('SEMA SHOW', '#140a06', '#ff8a2b', 11, 2.6, 'LAS VEGAS CONVENTION CENTER', 0.25), X0 - 0.2, 11.5, -757, -HALF_PI);
-  b.add(neonSign('LVCC LOOP', '#0a1a33', '#7fd4ff', 5.2, 1.3, 'WEST STATION', 0.2), stX - 2.55, 4.3, stZ, -HALF_PI);
 }
