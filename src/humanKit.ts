@@ -69,6 +69,12 @@ export const OPT = {
 } as const;
 export const bit = (id: number) => 1 << (id - 1);
 
+/**
+ * Things a crowd person can carry besides what the option bits dress them in: each is its own set of parts, drawn only on
+ * the people whose `iExtra.y` is that id (one geometry for everybody, switched per person in the vertex shader).
+ */
+export const PROP = { none: 0, coffee: 1, yard: 2, bags: 3, balloon: 4, iceCream: 5, camera: 6, suitcase: 7, parasol: 8, paddle: 9 } as const;
+
 /** Prints a shirt can carry (FLAG.print parts). */
 export const PRINT = { plain: 0, floral: 1, stripes: 2, plaid: 3, sequins: 4, sash: 5, logo: 6 } as const;
 /** Face style bits. */
@@ -190,6 +196,8 @@ export interface Part {
   flag: number;
   /** crowd: the option bits that switch this part on (0 = always there) */
   opt: number;
+  /** crowd: the carried prop that switches this part on (a PROP id, 0 = always there) */
+  prop: number;
   m: THREE.Matrix4;
 }
 const _m = new THREE.Matrix4();
@@ -201,10 +209,18 @@ const _s = new THREE.Vector3();
 export class Body {
   readonly parts: Part[] = [];
   opt = 0;
+  prop = 0;
   constructor(readonly lod: number) {}
   add(g: THREE.BufferGeometry, bone: number, slot: number, col: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, flag = 0): void {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
-    this.parts.push({ g, bone, slot, col, flag, opt: this.opt, m: _m.clone() });
+    this.parts.push({ g, bone, slot, col, flag, opt: this.opt, prop: this.prop, m: _m.clone() });
+  }
+  /** Run `fn` with every part it adds shown only on the people who carry prop `id` (crowd only). */
+  withProp(id: number, fn: () => void): void {
+    const was = this.prop;
+    this.prop = id;
+    fn();
+    this.prop = was;
   }
   /** Shorthand for fixed-colour parts. */
   fixed(g: THREE.BufferGeometry, bone: number, col: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): void {
@@ -402,6 +418,73 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
   }
 }
 
+/**
+ * What a passer-by can carry (the crowd's PROP ids; each set of parts shows only on the people who have it). Model
+ * coordinates are the rest pose: the right hand hangs at (-0.211, 0.82), the left at (+0.211, 0.82). The parasol and the
+ * guide's paddle are held by the right forearm raised straight up (crowd pose 17), so they are modelled hanging from the
+ * hand and the raised arm turns them over: rest y maps to about 2.23 - y.
+ */
+function props(b: Body): void {
+  const near = b.lod < 2;
+  const seg = Q(b, 8, 6, 5);
+  const HR = -0.211;
+  const HL = 0.211;
+  if (near) {
+    b.withProp(PROP.coffee, () => {
+      b.add(cyl(0.034, 0.026, 0.12, seg), BONE.foreR, SLOT.fixed, 0xf2efe6, HR, 0.84, 0);
+      b.add(cyl(0.0355, 0.0315, 0.05, seg), BONE.foreR, SLOT.acc, WHITE, HR, 0.835, 0);
+      b.add(cyl(0.038, 0.038, 0.014, seg), BONE.foreR, SLOT.fixed, 0x2a2a2e, HR, 0.908, 0);
+    });
+    b.withProp(PROP.yard, () => {
+      // the Strip's tall neon "yard" cup: a coloured body, a glowing band (lit at night), a lid and a straw
+      b.add(cyl(0.04, 0.03, 0.32, seg), BONE.foreL, SLOT.acc, WHITE, HL, 0.95, 0);
+      b.add(cyl(0.0405, 0.0385, 0.06, seg), BONE.foreL, SLOT.screen, WHITE, HL, 1.05, 0);
+      b.add(cyl(0.043, 0.043, 0.012, seg), BONE.foreL, SLOT.fixed, 0xeeeeee, HL, 1.116, 0);
+      b.add(cyl(0.004, 0.004, 0.12, 4), BONE.foreL, SLOT.fixed, 0xffffff, HL + 0.012, 1.18, 0.008, 0, 0, -0.2);
+    });
+    b.withProp(PROP.camera, () => {
+      b.add(box(0.14, 0.09, 0.07), BONE.spine, SLOT.fixed, 0x1b1c20, 0, 1.2, 0.125);
+      b.add(cyl(0.03, 0.034, 0.05, seg), BONE.spine, SLOT.fixed, 0x0c0c10, 0, 1.2, 0.175, Math.PI / 2);
+      for (const s of [-1, 1]) b.add(box(0.014, 0.28, 0.006), BONE.spine, SLOT.fixed, 0x2a2a30, s * 0.06, 1.34, 0.1, 0, 0, -s * 0.25);
+    });
+    b.withProp(PROP.iceCream, () => {
+      b.add(prim('cone8', () => new THREE.ConeGeometry(0.028, 0.1, 8)), BONE.foreR, SLOT.fixed, 0xd9a45a, HR, 0.9, 0.02, Math.PI);
+      b.add(ell(0.04, 0.04, 0.04, 8, 6), BONE.foreR, SLOT.acc, WHITE, HR, 0.97, 0.02);
+    });
+  }
+  b.withProp(PROP.bags, () => {
+    b.add(box(0.23, 0.3, 0.09), BONE.foreL, SLOT.acc, WHITE, HL + 0.004, 0.58, 0.04);
+    b.add(box(0.2, 0.26, 0.08), BONE.foreL, SLOT.fixed, 0xf4efe4, HL - 0.02, 0.59, -0.05, 0, 0.2, 0);
+    if (near) b.add(cyl(0.004, 0.004, 0.1, 4), BONE.foreL, SLOT.fixed, 0x444444, HL + 0.004, 0.78, 0.04);
+  });
+  b.withProp(PROP.balloon, () => {
+    // a string up from the hand and a balloon that floats above a child's head
+    b.add(cyl(0.0015, 0.0015, 1.3, 3), BONE.foreR, SLOT.fixed, 0xffffff, HR, 1.45, 0);
+    b.add(ell(0.13, 0.16, 0.13, Q(b, 10, 7, 5), Q(b, 8, 5, 4)), BONE.foreR, SLOT.acc, WHITE, HR, 2.2, 0);
+  });
+  b.withProp(PROP.suitcase, () => {
+    // a rolling case behind and beside the walker, its handle up to the hand
+    b.add(box(0.3, 0.52, 0.19), BONE.hips, SLOT.acc, WHITE, -0.33, 0.3, -0.4);
+    if (near) {
+      for (const s of [-1, 1]) b.add(cyl(0.03, 0.03, 0.025, 6), BONE.hips, SLOT.fixed, 0x151515, -0.33 + s * 0.1, 0.03, -0.46, 0, 0, Math.PI / 2);
+      b.add(cyl(0.007, 0.007, 0.47, 4), BONE.hips, SLOT.fixed, 0x9a9ca4, -0.258, 0.69, -0.205, 0.98, 0, -0.3);
+    }
+  });
+  b.withProp(PROP.parasol, () => {
+    b.add(cyl(0.008, 0.008, 0.98, 5), BONE.foreR, SLOT.fixed, 0x2a2a2e, HR, 0.54, 0);
+    const cap = prim('parasolCap', () => new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2));
+    b.add(cap, BONE.foreR, SLOT.acc, WHITE, HR, 0.11, 0, Math.PI, 0, 0, 0.52, 0.2, 0.52);
+    const inner = prim('parasolIn', () => new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(-1, 1, 1));
+    b.add(inner, BONE.foreR, SLOT.acc, 0xcccccc, HR, 0.11, 0, Math.PI, 0, 0, 0.5, 0.19, 0.5);
+  });
+  b.withProp(PROP.paddle, () => {
+    // the tour guide's pole with a sign board on top
+    b.add(cyl(0.011, 0.011, 1.22, 5), BONE.foreR, SLOT.fixed, 0x333338, HR, 0.39, 0);
+    b.add(box(0.38, 0.27, 0.02), BONE.foreR, SLOT.acc, WHITE, HR, -0.1, 0);
+    for (const s of [-1, 1]) b.add(box(0.32, 0.2, 0.004), BONE.foreR, SLOT.fixed, 0xf6f4ee, HR, -0.1, s * 0.011);
+  });
+}
+
 /** A whole person to a recipe (NPCs). `acc` is the accessory colour (bags, the shirt under a jacket). */
 export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number): Body {
   const b = new Body(lod);
@@ -474,6 +557,7 @@ export function crowdBody(lod: number): Body {
   b.option(OPT.backpack, () => extras(b, { ...none, bag: 'backpack' }, SLOT.acc, WHITE));
   b.option(OPT.fanny, () => extras(b, { ...none, bag: 'fanny' }, SLOT.acc, WHITE));
   b.option(OPT.phone, () => extras(b, { ...none, phone: true }, SLOT.acc, WHITE));
+  props(b);
   return b;
 }
 
@@ -529,6 +613,7 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
       const part = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) part.set([p.bone, p.slot, p.opt, p.flag], i * 4);
       g.setAttribute('aPart', new THREE.BufferAttribute(part, 4));
+      g.setAttribute('aProp', new THREE.BufferAttribute(new Float32Array(n).fill(p.prop), 1));
     }
     return g;
   });
@@ -675,14 +760,21 @@ const J = (i: number) => `vec3(${JOINT[i].map((v) => v.toFixed(4)).join(', ')})`
  *   Poses: 0 arms free, 1 looking at a phone, 2 filming with the phone up, 3 hands in pockets, 4 seated,
  *   20 + t = knocked down t seconds ago (falls, lies, gets up). The seed is the fraction; the integer part is a
  *   dither fade (0 = fully there, 1…8 = that many ninths visible), so people can arrive and leave without a pop.
+ *   More poses (5…19, see POSE): talk, photo, posing, gawking, a call, a sip, leaning, a wave, holding hands, pushing a
+ *   stroller, towing a suitcase, holding a parasol or paddle up, jumping for joy.
+ * - iExtra = (kid 0 adult … 1 toddler: the head grows to a child's proportions, the instance scale does the height;
+ *   the prop they carry (PROP, 0 none); the side their partner is on for the talk and hand-hold poses: +1 left, -1 right,
+ *   0 both or neither; spare). A geometry without the attribute reads (0, 0, 0, 1): an adult carrying nothing.
  * The pose math matches `poseRig` in npcs.ts.
  */
 const CROWD_VERT_HEAD = /* glsl */ `
 attribute vec4 aPart;
+attribute float aProp;
 attribute vec4 iColA;
 attribute vec4 iColB;
 attribute vec4 iStyle;
 attribute vec4 iAnim;
+attribute vec4 iExtra;
 uniform float uTime;
 varying vec3 vRest;
 varying vec4 vPaint;
@@ -704,6 +796,12 @@ void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
   if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
+  if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
+  float kid = iExtra.x;
+  if (kid > 0.001 && bi == 2) {
+    // a child's head is big for the body (the instance scale makes the height): grow it about the neck
+    p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
+  }
   float heft = iColB.z;
   bool fem = pplOn(${OPT.torsoF}.0);
   // the build: girth and how far apart the limbs hang (as applyHeft does for NPCs)
@@ -722,6 +820,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
   float ph = iAnim.x;
   float w = iAnim.y;
   float pose = iAnim.z;
+  if (iExtra.y > 7.5 && iExtra.y < 9.5 && pose < 19.5) pose = 17.0; // a parasol or a paddle is always held up
   float seed = fract(iAnim.w);
   float s = sin(ph);
   float c = cos(ph);
@@ -755,6 +854,63 @@ void pplPose(inout vec3 p, inout vec3 n) {
     // seated at a slot or a table: thighs forward, shins down, hands out in front, a little lower and leaning in
     tL = -1.5; tR = -1.5; kL = 1.45; kR = 1.5; aLx = -0.5; aRx = -0.55; fL = -0.8; fR = -0.7; aLz = 0.1; aRz = -0.1;
     roll *= 0.3; sway = 0.0; bob = -0.15; lean = 0.12; croll *= 0.4;
+  } else if (pose > 4.5 && pose < 19.5) {
+    int pk = int(pose + 0.5);
+    float side = iExtra.z;
+    float g1 = sin(uTime * 2.4 + seed * 19.0);
+    float g2 = sin(uTime * 1.9 + seed * 7.0);
+    float talk = smoothstep(-0.3, 0.4, sin(uTime * 0.55 + seed * 31.0));
+    if (pk == 5) {
+      // talking: the right hand gestures, the head turns to the partner now and then
+      aRx = mix(aRx, -0.5 + 0.3 * g1, talk);
+      fR = mix(fR, -1.15 + 0.45 * g2, talk);
+      aRz = mix(aRz, -0.2, talk);
+      hy = mix(hy, side * (0.5 + 0.12 * g2), smoothstep(-0.2, 0.5, sin(uTime * 0.37 + seed * 13.0)));
+      hx = -0.04 * talk * g1;
+    } else if (pk == 6) {
+      // both hands up with a phone or a camera
+      aLx = -1.2; aRx = -1.2; aLz = 0.12; aRz = -0.12; fL = -1.25; fR = -1.25; hx = -0.05; hy *= 0.2; lean = 0.02;
+    } else if (pk == 7) {
+      // posing for the picture: one arm up in a wave or a V, the head tilted
+      aRx = -0.1; aRz = -2.5; fR = -0.25 - 0.2 * max(g1, 0.0); aLx *= 0.3; fL = -0.3; croll = 0.1; hy *= 0.2;
+    } else if (pk == 8) {
+      // gawking up at a tower and pointing at it
+      hx = -0.5; hy = 0.5 * sin(uTime * 0.4 + seed * 5.0); aRx = -2.0 + 0.08 * g1; aRz = -0.1; fR = -0.1; lean = -0.05;
+    } else if (pk == 10) {
+      // on a call: the phone at the ear
+      aRx = -0.35; aRz = -0.28; fR = -2.35; hx = 0.03; hy = -0.12; aLx *= 0.4;
+    } else if (pk == 11) {
+      // a sip now and then
+      float sip = smoothstep(0.5, 0.9, sin(uTime * 0.45 + seed * 11.0));
+      aRx = mix(-0.1, -0.5, sip); fR = mix(-0.45, -2.1, sip); hx = -0.15 * sip; aRz = -0.08;
+    } else if (pk == 12) {
+      // leaning on a rail on both forearms
+      lean = 0.3; aLx = -0.95; aRx = -0.95; fL = -0.35; fR = -0.35; hx = 0.1; aLz = 0.1; aRz = -0.1;
+    } else if (pk == 13) {
+      // holding hands: an adult's arm out to the partner, a child's up to them (side: +1 left, -1 right, 0 both)
+      bool hL = side > -0.5;
+      bool hR = side < 0.5;
+      float up = kid > 0.05 ? 1.0 : 0.0;
+      if (hL) { aLx = mix(0.12, -0.15, up); aLz = mix(0.3, 1.1, up); fL = -0.1; }
+      if (hR) { aRx = mix(0.12, -0.15, up); aRz = -mix(0.3, 1.1, up); fR = -0.1; }
+    } else if (pk == 14) {
+      // a wave
+      aRx = -0.05; aRz = -2.75; fR = -0.25 + 0.55 * sin(uTime * 10.0 + seed * 6.0); hy *= 0.3;
+    } else if (pk == 15) {
+      // pushing a stroller: both hands forward on the handle
+      aLx = -0.85; aRx = -0.85; fL = -0.25; fR = -0.25; aLz = 0.08; aRz = -0.08; lean = 0.1; ctw = 0.0;
+    } else if (pk == 16) {
+      // towing a suitcase: the right hand holds the handle
+      aRx = 0.0; fR = -0.05; aRz = -0.07;
+    } else if (pk == 17) {
+      // holding a parasol or a guide's paddle up in the right hand
+      aRx = -0.5; fR = -2.6; aRz = -0.14;
+    } else if (pk == 18) {
+      // jumping for joy, arms up
+      float jy = sin(uTime * 7.0 + seed * 4.0);
+      aLx = -2.4 + 0.3 * jy; aRx = -2.4 - 0.3 * jy; aLz = 0.3; aRz = -0.3; fL = -0.2; fR = -0.2;
+      bob = 0.06 * abs(jy); hx = -0.15;
+    }
   }
   // reactions (streetCrowd.ts): a head turn toward something, a flinch, and the fall
   float fa = 0.0;
@@ -1100,10 +1256,62 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   return [packHex(skin), packHex(top), packHex(bottom), packHex(hair), packHex(acc), packHex(pick(CROWD_SHOE)), heft, print, opts, face, 0, 0];
 }
 
+const KID_TOP = [0xff5a7a, 0x2ec4ff, 0xffc83d, 0x4de088, 0xb874ff, 0xff7b3b, 0xf4e04a, 0xe8486b, 0x7fe0ff, 0xff9ad0];
+const KID_BOTTOM = [0x3b4d6b, 0x5a6f8a, 0xd6cbb8, 0x2b3c5c, 0x8a7a5a, 0x6a2a8a];
+const KID_SHOE = [0xf4f4f4, 0xd23b3b, 0x3a5a9a, 0xffc83d, 0xff7ac8, 0x4de088];
+/**
+ * A child's look (12 floats, as crowdLook): bright clothes, shorts, a skirt or a dress, a pony tail or a buzz cut, a cap or
+ * a backpack, no stubble, lipstick or lashes. Always the plain torso (no figure); the height and the head come from the
+ * instance scale and the shader's `iExtra.x`.
+ */
+export function kidLook(R: () => number): number[] {
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length) % a.length];
+  const girl = R() < 0.5;
+  let opts = bit(OPT.torsoM);
+  const skin = varySkin(weighted(R, CROWD_SKIN), R);
+  const hair = weighted(R, CROWD_HAIR);
+  let top = pick(KID_TOP);
+  const bottom = pick(KID_BOTTOM);
+  let acc = pick(CROWD_ACC);
+  let print: number = PRINT.plain;
+  let legs: number = OPT.legShorts;
+  let arms: number = OPT.armShort;
+  let face = 0;
+  if (girl) {
+    const k = R();
+    if (k < 0.4) {
+      opts |= bit(OPT.dress);
+      legs = OPT.legBare;
+      arms = OPT.armBare;
+      if (R() < 0.5) print = PRINT.floral;
+    } else if (k < 0.6) {
+      opts |= bit(OPT.skirt);
+      legs = OPT.legBare;
+    } else if (R() < 0.4) legs = OPT.legPants;
+    opts |= bit(pick([OPT.hPony, OPT.hPony, OPT.hLong, OPT.hBun, OPT.hShort, OPT.hCurly]));
+    face |= FACE.lashes;
+    if (R() < 0.12) opts |= bit(OPT.wideHat);
+  } else {
+    if (R() < 0.3) legs = OPT.legPants;
+    opts |= bit(pick([OPT.hShort, OPT.hShort, OPT.hBuzz, OPT.hCurly]));
+    if (R() < 0.25) opts |= bit(OPT.capHat);
+  }
+  if (print === PRINT.plain && R() < 0.4) {
+    print = pick([PRINT.stripes, PRINT.logo, PRINT.logo, PRINT.floral]);
+    acc = pick([0xffffff, 0x111111, 0xffc83d, 0xd8352b, 0x2e7bd8]);
+  }
+  if (R() < 0.25) opts |= bit(OPT.backpack);
+  if (R() < 0.06) face |= FACE.shades;
+  if (R() < 0.15 && skin > 0xe0c0a0) face |= FACE.blueEyes;
+  if (top === bottom) top = 0xf2f0eb;
+  opts |= bit(legs) | bit(arms);
+  return [packHex(skin), packHex(top), packHex(bottom), packHex(hair), packHex(acc), packHex(pick(KID_SHOE)), 0.88 + R() * 0.1, print, opts, face, 0, 0];
+}
+
 // ---------------------------------------------------------------- a batch of crowd people (one draw call)
 const crowdGeoCache = new Map<number, THREE.BufferGeometry>();
 /** Poses the crowd shader knows (iAnim.z). */
-export const POSE = { free: 0, phone: 1, film: 2, pockets: 3, sit: 4 } as const;
+export const POSE = { free: 0, phone: 1, film: 2, pockets: 3, sit: 4, talk: 5, photo: 6, cheer: 7, gawk: 8, call: 10, sip: 11, lean: 12, hold: 13, wave: 14, push: 15, tow: 16, aloft: 17, jump: 18 } as const;
 /** An instanced batch of crowd-material people at one level of detail: set each one's look, place and pose. */
 export class CrowdBatch {
   readonly mesh: THREE.InstancedMesh;
@@ -1117,6 +1325,8 @@ export class CrowdBatch {
       g.setAttribute(n, a);
       return a;
     });
+    // adults carrying nothing (zeros): the attribute the crowd shader reads for children and what people carry
+    g.setAttribute('iExtra', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
     this.mesh = new THREE.InstancedMesh(g, crowdMaterial().mat, cap);
   }
   /** A look from crowdLook (12 floats). */

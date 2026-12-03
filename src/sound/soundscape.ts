@@ -1,11 +1,13 @@
 /**
  * What Lou's surroundings sound like, in one place: main.ts calls `soundscape.frame(...)` once a frame and this decides
  * the footsteps, take-off and landing, doors and the car door (steps.ts), the sound of the kind of place he is in (a
- * mall, a kitchen, the airport hall, the wind: places.ts) and the water around him (water.ts). The older one-shot
- * effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
+ * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts) and the music (music.ts).
+ * The older one-shot effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
  */
 import { SoundFX } from '../audio';
 import { bus } from './bus';
+import { Captions } from './captions';
+import { Music } from './music';
 import { Places } from './places';
 import { Steps } from './steps';
 import { installUiSounds } from './ui';
@@ -17,6 +19,8 @@ class Soundscape {
   readonly steps = new Steps();
   readonly places = new Places();
   readonly water = new Water();
+  readonly music = new Music();
+  readonly captions = new Captions();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;
   private quiet = 0;
@@ -33,7 +37,7 @@ class Soundscape {
 
   /** Lou bounces out of the water: a plunge and a scatter of drops. */
   splash(): void {
-    bus.play(eventBuffer('plunge', 0), { channel: 'sfx', gain: 0.55, rate: 0.95 + Math.random() * 0.1 });
+    bus.play(eventBuffer('plunge', 0), { channel: 'sfx', gain: 0.55, rate: 0.95 + Math.random() * 0.1, cue: 'splash' });
   }
 
   /**
@@ -43,6 +47,7 @@ class Soundscape {
    * @param fx the camera's forward direction on the ground (x, z): which way "left" and "right" are for the water
    */
   frame(dt: number, started: boolean, mode: string, grounded: boolean, vel: { x: number; y: number; z: number }, pos: { x: number; y: number; z: number }, zone: string, indoors: boolean, gaitPhase: number, night: number, fx: number, fz: number): void {
+    this.music.feed(started, night, this.places); // before the early return: the music plays on in the menu
     if (dt <= 0 || !started || !bus.ctx) return; // the menu is open (dt 0), the title screen is up, or nothing has been touched yet
     // A little quiet after the game begins, so the spawn teleport and the first frames make no door sound or thud.
     const live = this.quiet >= 1 && bus.audible;

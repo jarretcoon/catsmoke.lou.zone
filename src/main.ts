@@ -7,9 +7,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
 import { placeKind } from './sound/places';
+import { cues } from './sound/cues';
 import { soundscape } from './sound/soundscape';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -1132,7 +1133,10 @@ function triggerBeg(): void {
     }
   }
 
-  if (!closest) {
+  // the people of the street crowd can be hustled too, when one of them is nearer than any tourist
+  const walker = viewer.life.nearest(catHolder.position.x, catHolder.position.z, closest ? bestD : 4.2);
+  if (walker >= 0) closest = null;
+  if (!closest && walker < 0) {
     if (performer && performerTipCooldown <= 0) {
       performerTipCooldown = 25;
       if (performer.kind === 'slapper') {
@@ -1154,21 +1158,24 @@ function triggerBeg(): void {
     showToast('Meow! Get close to tourists to hustle [B]. Performers draw bigger crowds.');
     return;
   }
-  if (closest.begCooldown > 0) {
-    crowd.showTouristSpeech(closest, 'Already tipped you, kitty!', 2.2);
+  const say = (text: string, secs: number): void => (closest ? crowd.showTouristSpeech(closest, text, secs) : viewer.life.hustle(walker, text, secs));
+  if (closest ? closest.begCooldown > 0 : viewer.life.cooling(walker)) {
+    say('Already tipped you, kitty!', 2.2);
     return;
   }
-  closest.begCooldown = 18;
-  closest.lookAtCat = 1.8;
+  if (closest) {
+    closest.begCooldown = 18;
+    closest.lookAtCat = 1.8;
+  }
   const roll = Math.random();
-  if (closest.hasCamera && roll < 0.75) {
+  if ((closest ? closest.hasCamera : viewer.life.hasCamera(walker)) && roll < 0.75) {
     const tip = Math.round((10 + Math.floor(Math.random() * 3) * 5) * mult);
     S.cash += tip;
     S.stats.tipsEarned += tip;
     S.stats.photoOps += 1;
     emit('tip', { amount: tip });
     sfx.playCash();
-    crowd.showTouristSpeech(closest, `Selfie with the smoking cat! +$${tip}`, 3.2);
+    say(`Selfie with the smoking cat! +$${tip}`, 3.2);
     showToast(`📸 Photo op! +$${tip}`);
   } else if (roll < 0.62 + Math.min(0.2, swag() * 0.03)) {
     const tip = Math.round([5, 10, 15, 20][Math.floor(Math.random() * 4)] * mult);
@@ -1176,15 +1183,15 @@ function triggerBeg(): void {
     S.stats.tipsEarned += tip;
     emit('tip', { amount: tip });
     sfx.playCash();
-    crowd.showTouristSpeech(closest, `OMG a smoking cat! +$${tip}`, 3.2);
+    say(`OMG a smoking cat! +$${tip}`, 3.2);
     showToast(`Tourist tipped $${tip}${mult > 1.01 ? ` (×${mult.toFixed(1)} swag)` : ''}`);
   } else if (roll < 0.84) {
     S.cigStash += 1;
     sfx.playSteal();
-    crowd.showTouristSpeech(closest, 'Respect the hustle. +1 cig', 3.2);
+    say('Respect the hustle. +1 cig', 3.2);
     showToast('Tourist gave you a spare smoke (+1)');
   } else {
-    crowd.showTouristSpeech(closest, ['Lost it all at the craps table…', 'Tipping is voluntary, kitty!', 'I only have chips, sorry'][Math.floor(Math.random() * 3)], 2.6);
+    say(['Lost it all at the craps table…', 'Tipping is voluntary, kitty!', 'I only have chips, sorry'][Math.floor(Math.random() * 3)], 2.6);
   }
   goals.check(S);
   updateHUD();
@@ -1791,6 +1798,7 @@ btnMood.addEventListener('click', guard(cycleTimePreset));
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
 mountEffectsSlider(btnSound.closest('.setting-row'));
+mountMusicSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -2077,6 +2085,10 @@ function updatePrompt(): void {
             break;
           }
         }
+      }
+      if (!text) {
+        const w = viewer.life.nearest(catHolder.position.x, catHolder.position.z, 3.8);
+        if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
         const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
@@ -2518,7 +2530,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
     unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
-    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind },
+    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind, cues },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,
