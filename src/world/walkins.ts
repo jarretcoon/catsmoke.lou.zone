@@ -12,6 +12,8 @@ import { buildPalazzoWalkIn } from './palazzoInterior';
 import { buildParkMgmWalkIn } from './parkMgmInterior';
 import { buildPlanetHollywoodWalkIn } from './planetHollywoodInterior';
 import { buildResortsWorldWalkIn } from './resortsWorldInterior';
+import { buildSharkReefWalkIn } from './sharkReefInterior';
+import { buildMMsWorldWalkIn } from './mmsWorldInterior';
 import { buildTIWalkIn } from './tiInterior';
 import { buildWynnWalkIn } from './wynnInterior';
 
@@ -32,4 +34,6 @@ export function buildWalkIns(b: WorldBuilder): void {
   buildConservatoryWalkIn(b);
   buildGalleryWalkIn(b);
   buildForumAtlantis(b);
+  buildSharkReefWalkIn(b);
+  buildMMsWorldWalkIn(b);
 }
