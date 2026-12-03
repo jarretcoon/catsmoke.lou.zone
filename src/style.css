@@ -402,6 +402,7 @@ button.kh:hover {
 
 .action-btn {
   appearance: none;
+  font-family: inherit; /* Safari and Firefox buttons otherwise use their own font */
   border: 1px solid var(--border-glass);
   background: var(--bg-glass);
   backdrop-filter: blur(10px);
