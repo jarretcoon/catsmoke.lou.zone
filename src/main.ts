@@ -2418,6 +2418,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       pounceTimer = 0;
       trickCooldown = 0;
       buzzTimer = 0;
+      coyoteTimer = 0;
+      airTime = 0;
+      peakY = 0;
+      vapeChargeStart = -1;
+      performerTipCooldown = 0;
       danceCooldown = 0;
       camShake = 0;
       catVelocity.set(0, 0, 0);
