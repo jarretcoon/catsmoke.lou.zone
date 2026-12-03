@@ -6,6 +6,7 @@
  */
 import { SoundFX } from '../audio';
 import { bus } from './bus';
+import { Captions } from './captions';
 import { Music } from './music';
 import { Places } from './places';
 import { Steps } from './steps';
@@ -19,6 +20,7 @@ class Soundscape {
   readonly places = new Places();
   readonly water = new Water();
   readonly music = new Music();
+  readonly captions = new Captions();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;
   private quiet = 0;
@@ -35,7 +37,7 @@ class Soundscape {
 
   /** Lou bounces out of the water: a plunge and a scatter of drops. */
   splash(): void {
-    bus.play(eventBuffer('plunge', 0), { channel: 'sfx', gain: 0.55, rate: 0.95 + Math.random() * 0.1 });
+    bus.play(eventBuffer('plunge', 0), { channel: 'sfx', gain: 0.55, rate: 0.95 + Math.random() * 0.1, cue: 'splash' });
   }
 
   /**

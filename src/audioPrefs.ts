@@ -5,12 +5,14 @@
  * - Music: the third, for the generative music bed (sound/music.ts);
  * - Sound on/off: a real mute, for the whole game (effects, background and music);
  * - Background on/off (the [N] key): the place sounds, the wind and the water, without touching the steps or clicks.
+ * - Captions on/off: a line of text for each sound that plays (for players who cannot hear it), off by default.
  * Every audio module takes its output from `sound/bus.ts`, which reads these and listens with onVolumeChange().
  */
 const VOLUME_KEY = 'smoking-cat-sim.volume';
 const EFFECTS_KEY = 'smoking-cat-sim.effects';
 const MUSIC_KEY = 'smoking-cat-sim.music';
 const SOUND_KEY = 'smoking-cat-sim.sound';
+const CAPTIONS_KEY = 'smoking-cat-sim.captions';
 /** The background switch has been saved under this key since it began (ambience.ts), so a saved Off still means Off. */
 const BACKGROUND_KEY = 'catsmoke.ambience';
 
@@ -53,6 +55,14 @@ let backgroundOn = (() => {
     return localStorage.getItem(BACKGROUND_KEY) !== 'off';
   } catch {
     return true;
+  }
+})();
+
+let captionsOn = (() => {
+  try {
+    return localStorage.getItem(CAPTIONS_KEY) === 'on';
+  } catch {
+    return false;
   }
 })();
 
@@ -114,6 +124,23 @@ export function setMusic(v: number): void {
 export function onVolumeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** Are sound captions on (off until the player turns them on)? */
+export function isCaptionsOn(): boolean {
+  return captionsOn;
+}
+
+export function setCaptionsOn(on: boolean): void {
+  if (captionsOn === on) return;
+  captionsOn = on;
+  try {
+    if (on) localStorage.setItem(CAPTIONS_KEY, 'on');
+    else localStorage.removeItem(CAPTIONS_KEY);
+  } catch {
+    /* private mode: just don't remember */
+  }
+  notify();
 }
 
 /** Is the background sound (places, wind, water, the airport's jets) on? */

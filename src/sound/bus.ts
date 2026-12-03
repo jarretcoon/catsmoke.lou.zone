@@ -16,6 +16,7 @@
 import { getEffectsGain, getMusicGain, getVolumeGain, isBackgroundOn, isSoundOn, onVolumeChange } from '../audioPrefs';
 import { LOOP_RATE, renderLoop } from './loops';
 import type { LoopKind } from './loops';
+import type { CueName } from './captions';
 
 export type Channel = 'sfx' | 'amb' | 'mus';
 
@@ -26,6 +27,8 @@ export interface PlayOpts {
   pan?: number;
   /** seconds from now */
   delay?: number;
+  /** What this sound is, for the captions (only said when the sound really plays). */
+  cue?: CueName;
 }
 
 /** No more than this many one-shot voices at once; the rest are dropped (a steps-and-clicks storm cannot pile up). */
@@ -63,6 +66,7 @@ class AudioBus {
   private duckNode: GainNode | null = null;
   private ducks = new Map<string, number>();
   private duckNow = 1;
+  private cueListeners = new Set<(name: CueName) => void>();
   private waiting: Array<(ctx: AudioContext) => void> = [];
   private buffers = new Map<string, AudioBuffer>();
   private noises = new Map<string, AudioBuffer>();
@@ -186,6 +190,18 @@ class AudioBus {
     const ctx = this.ctx_;
     if (node && ctx) node.gain.setTargetAtTime(g, ctx.currentTime, g < this.duckNow ? DUCK_ATTACK : DUCK_RELEASE);
     this.duckNow = g;
+  }
+
+  /** Be told of each sound that really plays (the captions). Returns an unsubscribe function. */
+  onCue(fn: (name: CueName) => void): () => void {
+    this.cueListeners.add(fn);
+    return () => this.cueListeners.delete(fn);
+  }
+
+  /** Say that a sound with this name is playing now. Silent when nothing can be heard (Sound Off, no context, hidden tab). */
+  cue(name: CueName): void {
+    if (!this.audible) return;
+    for (const fn of this.cueListeners) fn(name);
   }
 
   /** How much of the music is let through right now (1 = all of it): for the tests and the captions. */
@@ -428,6 +444,7 @@ class AudioBus {
       pan?.disconnect();
     };
     src.start(ctx.currentTime + (o.delay ?? 0));
+    if (o.cue) this.cue(o.cue);
     return src;
   }
 }

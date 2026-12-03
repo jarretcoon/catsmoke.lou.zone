@@ -556,6 +556,9 @@ export class Music {
   private moodSince = 0;
   private quiet = 0;
   private tickNo = 0;
+  private told: Mood | null = null;
+  private fountains = false;
+  private sphere = false;
 
   constructor() {
     if (typeof window === 'undefined') return;
@@ -609,6 +612,10 @@ export class Music {
       this.applied = -1;
     }
     const band = this.band;
+    if (band.mood !== this.told) {
+      this.told = band.mood;
+      bus.cue(band.mood === 'day' ? 'music:day' : band.mood === 'night' ? 'music:night' : 'music:inside');
+    }
     // follow the mood once it has held for a couple of seconds (a doorway does not change the tune)
     if (this.mood !== band.want && performance.now() - this.moodSince > 1500) band.setMood(this.mood);
     if (Math.abs(this.level - this.applied) > 0.01) {
@@ -644,6 +651,12 @@ export class Music {
     const fountain = 0.62 * Math.min(1, cues.showHeard / 0.3);
     const sphere = 0.7 * Math.min(1, cues.sphereShow);
     bus.duck('show', Math.max(fountain, sphere));
+    const f = cues.showHeard > 0.15;
+    if (f && !this.fountains) bus.cue('fountains');
+    this.fountains = f;
+    const sp = cues.sphereShow > 0.5;
+    if (sp && !this.sphere) bus.cue('sphereShow');
+    this.sphere = sp;
   }
 
   private halt(): void {
@@ -651,6 +664,7 @@ export class Music {
     const out = this.out;
     this.band = null;
     this.out = null;
+    this.told = null;
     if (!band || !out) return;
     const ctx = bus.ctx;
     if (ctx) {
