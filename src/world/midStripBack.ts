@@ -39,8 +39,9 @@ function tropicanaLights(b: WorldBuilder): void {
 }
 
 function flamingoLights(b: WorldBuilder): void {
-  // east of the Strip only: the I-15 bridge to the west belongs to the flat-bridge work
-  crossStreetLights(b, 0, [40, 72, 104, 136, 168, 198], [56, 88, 120, 152, 184]);
+  // east of the Strip, then west of it between Caesars and the Bellagio's north edge (x -40..-136, kept clear of the
+  // Strip crossing and of the I-15 deck beyond x -150, which belongs to the flat-bridge work)
+  crossStreetLights(b, 0, [40, 72, 104, 136, 168, 198, -44, -76, -108, -140], [56, 88, 120, 152, 184, -60, -92, -124]);
 }
 
 // ------------------------------------------------------------------ Frank Sinatra Dr wayfinding
@@ -63,7 +64,7 @@ interface Board {
 }
 
 const BOARDS: Board[] = [
-  { x: -159.3, y: 2.35, z: 40, w: 3.6, h: 1.5, cw: 768, ch: 320, title: 'BELLAGIO', sub: 'EMPLOYEE PARKING • DELIVERIES', accent: '#e8c070', top: '#2a1c12', bottom: '#120a06', posts: true },
+  { x: -159.3, y: 2.35, z: 31, w: 3.6, h: 1.5, cw: 768, ch: 320, title: 'BELLAGIO', sub: 'EMPLOYEE PARKING • DELIVERIES', accent: '#e8c070', top: '#2a1c12', bottom: '#120a06', posts: true },
   { x: -159.3, y: 2.35, z: 116, w: 3.6, h: 1.5, cw: 768, ch: 320, title: 'THE COSMOPOLITAN', sub: 'SELF-PARK • EMPLOYEE LOT', accent: '#ff5aa0', top: '#1a1020', bottom: '#09050f', posts: true },
   { x: -158.3, y: 4.9, z: 329, w: 20, h: 2.1, cw: 1536, ch: 160, title: 'PARK MGM  •  NEW YORK-NEW YORK  SELF-PARK', sub: 'LEVELS 1-4  •  ARENA AND THE PARK', accent: '#e8c070', top: '#14171c', bottom: '#0a0c10', posts: false },
 ];

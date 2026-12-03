@@ -137,7 +137,7 @@ function buildPorteCocheres(b: WorldBuilder): void {
   cart(44, -547.8, Math.PI / 2);
   taxiSign(30, -547.6, Math.PI);
   // Fontainebleau (canopy x 22.6…28.4, z −772…−758)
-  carQueue(b, 25.5, -750, 'z', -1, 3, 4);
+  carQueue(b, 25.5, -750, 'z', -1, 2, 4); // two cars: a third would stand on Elvis Presley Blvd's north sidewalk (z -733.8, elvisPresley.ts)
   stand(29.2, -757.5, -Math.PI / 2); // off the door span (z -768.5..-761.5) so the porte-cochère walks in
   cart(29.4, -773, 0);
   // Mandalay Bay (drive x −40…−24 at z 655…669; canopy at x −43)
