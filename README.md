@@ -86,7 +86,7 @@ The field order is listed at the top of `worker/index.ts`.
 
 Every pull request runs the **Game check** (`.github/workflows/check.yml`). It builds the game, opens it
 in a headless browser, checks it reaches "Ready" with no errors, and takes a dozen fixed snapshots
-(`checks/postcards.json`). Each snapshot is measured for draw calls (against a budget per view), brightness,
+(`checks/postcards.json`, plus one file per slice in `checks/postcards.d/`: put new views in `checks/postcards.d/<branch>.json` so pull requests never conflict on the same lines). Each snapshot is measured for draw calls (against a budget per view), brightness,
 blown-out white and black frames. The snapshots are posted in a PR comment next to `main`'s.
 
 Run it locally (uses your installed Chrome):
