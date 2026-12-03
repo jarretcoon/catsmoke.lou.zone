@@ -29,6 +29,9 @@ export function highRollerBase(b: WorldBuilder, wx: number, zc: number, wcy: num
   const hub = mesh(new THREE.CylinderGeometry(1.5, 1.5, 7.6, 16), white, wx, wcy, zc);
   hub.rotation.z = Math.PI / 2;
   b.add(hub);
+  // the spine between the two pairs of legs, from the station roof up to the hub (it's in the photos, too)
+  const spineBase = 6.9;
+  b.add(mesh(new THREE.CylinderGeometry(0.5, 0.6, wcy - spineBase, 12), white, wx, (wcy + spineBase) / 2, zc));
   for (const sz of [-1, 1]) b.box(wx, 0, zc + sz * foot, 9, 1.3, 3.6, concrete, true);
 
   // ---- the station: raised deck, glass walls, roof

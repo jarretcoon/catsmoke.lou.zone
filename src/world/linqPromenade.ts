@@ -557,7 +557,7 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
   const sc = new THREE.Vector3();
   const update = (t: number, night: number) => {
     pts.forEach(([px, pz], i) => {
-      const h = 0.45 + 1.15 * Math.max(0, Math.sin(t * 1.9 + i * 0.7)) ** 1.5 + (i % 7 === 0 ? 0.6 : 0);
+      const h = 0.3 + 0.8 * Math.max(0, Math.sin(t * 1.9 + i * 0.7)) ** 1.5 + (i % 7 === 0 ? 0.4 : 0); // short bubbling jets, as in the photos
       m4.compose(pos.set(px, 0.32, pz), q, sc.set(1, h, 1));
       jets.setMatrixAt(i, m4);
       m4.compose(pos.set(px, 0.335, pz), q, sc.set(0.8 + 0.3 * (i % 3), 1, 0.8 + 0.3 * (i % 3)));
