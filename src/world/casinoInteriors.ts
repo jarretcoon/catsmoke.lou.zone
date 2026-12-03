@@ -14,6 +14,7 @@ import {
   buildFx,
   buildPeople,
   buildSlots,
+  slotBankSpots,
   cameraDome,
   cashierCage,
   catDistance,
@@ -665,6 +666,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   dbg[s.id] = { slots: slots.length, blocks, seated: ppl.seated.length, standing: ppl.standing.length };
   k.flush(group);
   buildSlots(group, slots, look.seat);
+  slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots); // F works at any cabinet
   buildFx(group, fx);
   buildPeople(group, 'sit', ppl.seated);
   buildPeople(group, 'stand', ppl.standing);

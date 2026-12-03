@@ -16,7 +16,7 @@ import { rng } from './textures';
  *   (streetCrowd.ts), densest in the middle Strip at night;
  * - taxi + rideshare queues, valet podiums and bellhop luggage carts at the porte-cochères;
  * - shade structures with misters (animated mist, wet sheen on the pavers);
- * - water-bottle sellers with coolers, flyer litter round the card slappers, overflowing trash;
+ * - flyer litter round the card slappers, overflowing trash;
  * - generic costumed performers (silver robot, living statue) on the busy corners.
  */
 export function buildStreetLife(b: WorldBuilder): void {
@@ -212,36 +212,8 @@ function buildMisters(b: WorldBuilder, R: () => number): void {
   });
 }
 
-// ---------------------------------------------------------------- sidewalk trade: water sellers, slapper flyers, trash overflow, performers
-function cooler(b: WorldBuilder): THREE.Group {
-  const g = new THREE.Group();
-  part(g, BX(0.9, 0.5, 0.5), mat(0x2a66cc, 0.5), 0, 0.25, 0);
-  part(g, BX(0.92, 0.08, 0.52), K.white, 0, 0.53, 0);
-  part(g, BX(0.6, 0.06, 0.4), mat(0xbfe8ff, 0.2, 0, { emissive: 0x9fd8ff, emissiveIntensity: 0.05 }), 0.6, 0.6, 0);
-  for (let i = 0; i < 6; i++) part(g, CY(0.035, 0.035, 0.2, 6), mat(0xdff2ff, 0.15), 0.45 + (i % 3) * 0.1, 0.72, -0.08 + Math.floor(i / 3) * 0.14);
-  part(g, BX(0.06, 0.45, 0.06), K.darkSteel, -0.25, 0.75, 0.2);
-  part(g, signGeometry('water', 0.95, 0.11, 0.02), signs(b), -0.25, 1.05, 0.24);
-  return g;
-}
+// ---------------------------------------------------------------- sidewalk trade: slapper flyers, trash overflow, performers
 function buildSidewalkTrade(b: WorldBuilder, R: () => number): void {
-  // Water sellers by the busiest crossings: cooler + seller (a performer slot that hawks water)
-  const sellers: Array<[number, number]> = [
-    [-14.6, -86],
-    [14.6, 96],
-    [-14.6, 196],
-    [14.6, -230],
-    [-14.6, 520],
-    [14.6, -300],
-  ];
-  for (const [x, z] of sellers) {
-    const side = Math.sign(x);
-    const c = cooler(b);
-    c.position.set(x + side * 0.9, 0, z + 0.8);
-    c.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
-    b.add(clutterAll(c));
-    b.collider(x + side * 0.9 - 0.3, x + side * 0.9 + 0.3, z + 0.3, z + 1.3, 0, 0.6, true);
-    b.crowd.performers.push({ kind: 'water', x, z, facing: side > 0 ? -Math.PI / 2 : Math.PI / 2 });
-  }
   // Generic costumed performers: silver robot, living statues (gold + silver) on pedestals
   const perf: Array<['robot' | 'statue', number, number]> = [
     ['robot', -16, 30],
