@@ -63,6 +63,8 @@ interface Tenant {
   walkIn?: boolean;
   /** Skip the facade (something else builds this lot). */
   skip?: boolean;
+  /** An open gateway instead of a shopfront: the way through to a door behind it (the Flamingo's north doors). */
+  gate?: boolean;
 }
 
 // ------------------------------------------------------------------ the signs, painted into the atlas
@@ -92,8 +94,6 @@ signRegion('s:harley', { text: 'HARLEY-DAVIDSON', style: 'block', fg: '#ff7a1a',
 signRegion('s:pier30', { text: 'PIER 30', sub: 'SURF • SWIM • STYLE', style: 'sans', fg: '#0a3a6a', bg: '#f4f4ee', look: 'panel' });
 signRegion('s:virgils', { text: "VIRGIL'S", sub: 'REAL BBQ • LIVE MUSIC', style: 'slab', fg: '#ffb04a', bg: '#1a0c08', look: 'channel', border: '#ffe0a0' });
 signRegion('s:skyshop', { text: 'SKY SHOP', sub: 'HIGH ROLLER GIFTS', style: 'sans', fg: '#35e0ff', bg: '#000000', look: 'neon' });
-signRegion('s:heli', { text: 'GRAND CANYON', sub: 'HELICOPTER TOURS', style: 'block', fg: '#ffffff', bg: '#c84a1a', look: 'panel' });
-signRegion('s:tix', { text: 'TIX4VEGAS', sub: 'HALF-PRICE SHOWS', style: 'block', fg: '#ffd24d', bg: '#3a0a5a', look: 'panel' });
 signRegion('s:squeeze', { text: 'SQUEEZE', sub: 'FROZEN DRINKS', style: 'block', fg: '#7dff6a', bg: '#000000', look: 'neon', border: '#ffd24d' });
 signRegion('s:highroller', { text: 'HIGH ROLLER', style: 'thin', fg: '#35e0ff', bg: '#000000', look: 'neon', w: 1024, h: 128 });
 
@@ -113,10 +113,10 @@ const TENANTS: Tenant[] = [
   { id: 'haute', side: 'S', x0: 34, x1: 39, h: 6.5, d: 3, wall: 0xb3161c, trim: 0xffd84a, sign: 's:haute', win: 'diner', awning: 'awn:red', shop: { kind: 'store', catalog: 'haute-doggery', label: 'Haute Doggery', hint: 'gourmet hot dogs' } },
   { id: 'starbucks', side: 'S', x0: 39, x1: 43, h: 6.5, d: 3, wall: 0x3a3430, trim: 0x00704a, sign: 's:starbucks', win: 'cafe', awning: 'awn:green', shop: { kind: 'store', catalog: 'starbucks-linq', label: 'Starbucks', hint: 'cold brew (sprint), a free puppuccino' } },
   { id: 'breeze', side: 'S', x0: 43, x1: 47, h: 6.5, d: 3, wall: 0x1a5a6a, trim: 0xff6ec7, sign: 's:breeze', win: 'bar', awning: 'awn:teal', shop: { kind: 'store', catalog: 'breeze', label: 'Breeze Daiquiri Bar', hint: 'yard daiquiris (🍹)' } },
-  { id: 'flamingo-doors', side: 'S', x0: 47, x1: 53, h: 7.5, d: 1, wall: 0xf2e0d6, trim: 0xff5fb4, sign: 's:flamingo', win: 'casino', style: 'stucco' },
+  { id: 'flamingo-doors', side: 'S', x0: 47, x1: 53, h: 7.5, d: 1, wall: 0xf2e0d6, trim: 0xff5fb4, sign: 's:flamingo', signH: 1.7, win: 'casino', style: 'stucco', gate: true },
   { id: 'ilovesugar', side: 'S', x0: 53, x1: 62, h: 10, d: 3, wall: 0xffffff, trim: 0xff4fa8, sign: 'ilovesugar', signH: 2.4, win: 'candy', style: 'modern', shop: { kind: 'store', catalog: 'ilovesugar', label: 'I Love Sugar', hint: 'candy, candy martinis' } },
   { id: 'gordon', side: 'S', x0: 62, x1: 67, h: 6.5, d: 3, wall: 0x0c1a3a, trim: 0xd62a2a, sign: 's:gordon', win: 'diner', style: 'modern', shop: { kind: 'store', catalog: 'gordon-ramsay', label: 'Gordon Ramsay Fish & Chips', hint: 'fish & chips (tips ×1.4)' } },
-  { id: 'nectar', side: 'S', x0: 67, x1: 70, h: 6.5, d: 9, wall: 0xf4e4ee, trim: 0xe86aa8, sign: 's:nectar', win: 'sweets', style: 'stucco' },
+  { id: 'nectar', side: 'S', x0: 67, x1: 70, h: 6.5, d: 9, wall: 0xf4e4ee, trim: 0xe86aa8, sign: 's:nectar', win: 'sweets', style: 'stucco', shop: { kind: 'store', catalog: 'nectar', label: 'Nectar Bath Treats', hint: 'bath bombs, soaps, bubble bars' } },
   { id: 'kilt', side: 'S', x0: 70, x1: 84, h: 10.5, d: 10, wall: STONE, trim: TRIM_W, sign: 's:kilt', signH: 1.3, win: 'pub', style: 'stone', awning: 'awn:green', patio: 3.2, shop: { kind: 'store', catalog: 'tilted-kilt', label: 'Tilted Kilt Pub & Eatery', hint: 'pints and wings' } },
   { id: 'flour', side: 'S', x0: 84, x1: 93, h: 8, d: 10, wall: BRICK, trim: CREAM, sign: 's:flour', win: 'pizza', style: 'brick', awning: 'awn:orange', patio: 3, shop: { kind: 'store', catalog: 'flour-barley', label: 'Flour & Barley', hint: 'brick oven pizza, craft beer' } },
   // In-N-Out (93..107) is built by buildInNOut; this is the storey above it and its street face
@@ -135,14 +135,14 @@ const TENANTS: Tenant[] = [
   { id: 'welcome', side: 'N', x0: 62, x1: 72, h: 8.5, d: 10, wall: 0x1a2a5a, trim: 0xffcf3a, sign: 'welcome-shop', signH: 2.1, win: 'shop', style: 'modern', walkIn: true, shop: { kind: 'store', catalog: 'linq-souvenirs', label: 'Welcome to Fabulous Las Vegas', hint: 'souvenirs, hats, shades (Swag)' } },
   { id: 'osheas', side: 'N', x0: 72, x1: 81, h: 9, d: 10, wall: 0x0d4a24, trim: 0xf2d36a, sign: 'osheas', signH: 1.7, win: 'casino', style: 'stucco', awning: 'awn:green', shop: { kind: 'store', catalog: 'osheas', label: "O'Sheas", hint: '$3 beer, beer pong' } },
   { id: 'virgils', side: 'N', x0: 81, x1: 90, h: 11, d: 10, wall: BRICK, trim: CREAM, sign: 's:virgils', win: 'bar', style: 'brick', blade: 'virgils-blade', patio: 3, shop: { kind: 'store', catalog: 'virgils', label: "Virgil's Real BBQ", hint: 'brisket, rib tips' } },
-  { id: 'havaianas', side: 'N', x0: 90, x1: 93, h: 7, d: 10, wall: 0xf4f0e0, trim: 0xffd400, sign: 's:havaianas', win: 'shop', style: 'stucco' },
+  { id: 'havaianas', side: 'N', x0: 90, x1: 93, h: 7, d: 10, wall: 0xf4f0e0, trim: 0xffd400, sign: 's:havaianas', win: 'shop', style: 'stucco', shop: { kind: 'store', catalog: 'havaianas', label: 'Havaianas', hint: 'flip-flops, beach shades (Swag)' } },
   { id: 'american', side: 'N', x0: 93, x1: 99, h: 9, d: 10, wall: BRICK2, trim: TRIM_W, sign: 's:american', win: 'bar', style: 'brick', awning: 'awn:navy', patio: 2.6, shop: { kind: 'store', catalog: 'american', label: 'ameriCAN Beer & Cocktails', hint: 'craft cans from 50 states' } },
-  { id: 'bistro', side: 'N', x0: 99, x1: 105, h: 9, d: 10, wall: 0xd8c8b8, trim: 0x3a1a2a, sign: 's:bistro', win: 'cafe', style: 'stone', awning: 'awn:black', patio: 2.4 },
+  { id: 'bistro', side: 'N', x0: 99, x1: 105, h: 9, d: 10, wall: 0xd8c8b8, trim: 0x3a1a2a, sign: 's:bistro', win: 'cafe', style: 'stone', awning: 'awn:black', patio: 2.4, shop: { kind: 'store', catalog: 'favorite-bistro', label: 'Favorite Bistro', hint: 'croque monsieur, coffee and croissants' } },
   { id: 'ghirardelli', side: 'N', x0: 105, x1: 113, h: 10, d: 10, wall: CREAM, trim: 0xc8a24a, sign: 'ghirardelli', signH: 1.6, win: 'sweets', style: 'stone', awning: 'awn:red', shop: { kind: 'store', catalog: 'ghirardelli', label: 'Ghirardelli', hint: 'sundaes, shakes, chocolate' } },
-  { id: 'kimmel', side: 'N', x0: 113, x1: 119, h: 10, d: 10, wall: DARK, trim: 0xff3a3a, sign: 's:kimmel', win: 'bar', style: 'modern' },
+  { id: 'kimmel', side: 'N', x0: 113, x1: 119, h: 10, d: 10, wall: DARK, trim: 0xff3a3a, sign: 's:kimmel', win: 'bar', style: 'modern', shop: { kind: 'store', catalog: 'kimmel-club', label: 'Jimmy Kimmel’s Comedy Club', hint: 'tonight’s show, two-drink minimum' } },
   { id: 'yardhouse', side: 'N', x0: 119, x1: 132, h: 10, d: 10, wall: 0x5a4a3a, trim: 0xc8a24a, sign: 's:yardhouse', signH: 1.3, win: 'bar', style: 'stone', awning: 'awn:black', patio: 3.4, shop: { kind: 'store', catalog: 'yard-house', label: 'Yard House', hint: 'a yard of beer (🍹 4 min)' } },
-  { id: 'harley', side: 'N', x0: 132, x1: 139, h: 8, d: 10, wall: 0x1a1a1c, trim: 0xff7a1a, sign: 's:harley', win: 'shop', style: 'modern' },
-  { id: 'pier30', side: 'N', x0: 139, x1: 146, h: 8, d: 10, wall: 0xf0f0ea, trim: 0x0a3a6a, sign: 's:pier30', win: 'shop', style: 'stucco', awning: 'awn:navy' },
+  { id: 'harley', side: 'N', x0: 132, x1: 139, h: 8, d: 10, wall: 0x1a1a1c, trim: 0xff7a1a, sign: 's:harley', win: 'shop', style: 'modern', shop: { kind: 'store', catalog: 'harley', label: 'Harley-Davidson', hint: 'tees, caps, riding gear (Swag)' } },
+  { id: 'pier30', side: 'N', x0: 139, x1: 146, h: 8, d: 10, wall: 0xf0f0ea, trim: 0x0a3a6a, sign: 's:pier30', win: 'shop', style: 'stucco', awning: 'awn:navy', shop: { kind: 'store', catalog: 'pier30', label: 'Pier 30', hint: 'board shorts, towels, shades (Swag)' } },
 ];
 
 // ------------------------------------------------------------------ helpers
@@ -391,6 +391,38 @@ function storefront(b: WorldBuilder, k: Kit, t: Tenant): void {
   // on the phone map: each storefront as a building, the working ones labelled
   b.building(cx, S ? zf + t.d / 2 : zf - t.d / 2, t.x1 - t.x0, t.d, `#${new THREE.Color(t.wall).getHexString()}`, t.shop?.label);
   b.zone(t.shop?.label ?? t.id, t.x0, t.x1, S ? zf - (t.patio ?? 0) : zf - t.d, S ? zf + t.d : zf + (t.patio ?? 0));
+}
+
+/**
+ * The Flamingo's north doors, as a gateway: two pilasters and a header with the neon script, open underneath, so the
+ * door cut in the casino's north wall (eastSide.ts extraEntrances) is a real way in from the Promenade. Before, a
+ * solid front stood across it and the door led nowhere.
+ */
+function flamingoGate(b: WorldBuilder, k: Kit, t: Tenant): void {
+  const zf = ZS;
+  const cx = (t.x0 + t.x1) / 2;
+  const w = t.x1 - t.x0 - 0.08;
+  const wall = M();
+  const trimM = M();
+  const dark = MET();
+  const SM = linqSignMat(b);
+  const clear = 4.3; // headroom under the header
+  const sh = t.signH ?? 1.7;
+  k.at(cx, 0, zf, Math.PI, () => {
+    // pilasters either side, the header (a soffit the doors run under) and the sign on its face
+    for (const s of [-1, 1]) k.box(trimM, t.trim, s * (w / 2 - 0.25), t.h / 2, -0.35, 0.5, t.h, 0.7);
+    k.box(wall, t.wall, 0, (clear + t.h) / 2, -0.5, w, t.h - clear, 1.0);
+    const r = linqRect(t.sign);
+    const sw = Math.min(w - 1.2, (sh * r[2]) / r[3]);
+    const sy = clear + 0.25 + sh / 2;
+    k.box(dark, 0x0c0c0e, 0, sy, 0.1, Math.min(w - 0.9, sw + 0.3), sh + 0.25, 0.22);
+    aq(k, SM, linqRect(t.sign), 0, sy, 0.215, sw, sh);
+    k.box(trimM, t.trim, 0, clear, 0.18, w, 0.22, 0.4);
+    k.box(trimM, t.trim, 0, t.h - 0.25, 0.12, w + 0.15, 0.5, 0.5);
+  });
+  // solid pilasters and header; the way between them stays clear to the door
+  for (const s of [-1, 1]) b.collider(cx + s * (w / 2 - 0.25) - 0.25, cx + s * (w / 2 - 0.25) + 0.25, zf, zf + 0.7, 0, t.h, true);
+  b.collider(t.x0, t.x1, zf, zf + t.d, clear, t.h, true);
 }
 
 /**
@@ -722,7 +754,10 @@ export function buildLinqPromenade(b: WorldBuilder): void {
   b.feature({ kind: 'plaza', x: (LINQ.x0 + LINQ.x1) / 2, z: ZC, w: LINQ.x1 - LINQ.x0, d: ZS - ZN, color: '#c8bfae', label: 'LINQ Promenade' });
 
   const k = new Kit();
-  for (const t of TENANTS) if (!t.skip) storefront(b, k, t);
+  for (const t of TENANTS) {
+    if (t.gate) flamingoGate(b, k, t);
+    else if (!t.skip) storefront(b, k, t);
+  }
   const welcome = TENANTS.find((t) => t.id === 'welcome')!;
   souvenirInterior(b, welcome);
 
@@ -762,7 +797,7 @@ export function buildLinqPromenade(b: WorldBuilder): void {
   // string lights zig-zagging across the walk around the fountain plaza and the Strip end
   for (const x of [43, 55, 67, 79, 91, 119, 131]) stringLights(k, new THREE.Vector3(x, 4.9, LS), new THREE.Vector3(x + 6, 4.9, LN), 0.8);
 
-  // kiosks: Grand Canyon helicopter tours (by Tilted Kilt, as in the photos), Tix4Vegas, a drinks cart
+  // kiosk: the Squeeze drinks cart (the helicopter-tour and Tix4Vegas kiosks sold nothing and are gone)
   const kiosk = (x: number, z: number, sign: string, body: number) => {
     k.box(M(), body, x, 0.55, z, 3, 1.1, 1.6);
     k.box(M(), 0xf4efe6, x, 1.12, z, 3.2, 0.06, 1.8);
@@ -772,8 +807,6 @@ export function buildLinqPromenade(b: WorldBuilder): void {
     for (const s of [-1, 1]) aq(k, linqSignMat(b), r, x, 2.35, z + s * 0.82, 2.8, 0.7, s > 0 ? 0 : Math.PI);
     b.collider(x - 1.5, x + 1.5, z - 0.8, z + 0.8, 0, 1.1);
   };
-  kiosk(78, ZC, 's:heli', 0x2a2a6a);
-  kiosk(62, ZC, 's:tix', 0x3a0a5a);
   kiosk(46, ZC, 's:squeeze', 0x1a3a1a);
   b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(46, 0, ZC + 1.5), radius: 2.4, label: 'Squeeze frozen drinks', catalog: 'breeze', hint: 'daiquiris to go (🍹)' });
 
