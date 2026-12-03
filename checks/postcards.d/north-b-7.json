@@ -1,0 +1,56 @@
+[
+  {
+    "id": "linq-innout-front-night",
+    "label": "In-N-Out on the LINQ Promenade, true to the photos: green neon marquee, arrow, palm panel, Company Store kiosk, striped awnings, stone front (night)",
+    "time": "night",
+    "tp": [101, 0.3, -101],
+    "face": 3.1416,
+    "cam": [3.1416, 0.1, 7.2],
+    "maxCalls": 1800
+  },
+  {
+    "id": "linq-innout-front-day",
+    "label": "In-N-Out on the LINQ Promenade, cream stone front and red-and-white awnings (day)",
+    "time": "day",
+    "tp": [101, 0.3, -101],
+    "face": 3.1416,
+    "cam": [3.1416, 0.1, 7.2],
+    "maxCalls": 1800
+  },
+  {
+    "id": "linq-fountain-jets-night",
+    "label": "The LINQ fountain at night: dozens of thin coloured jets under the In-N-Out sign (night)",
+    "time": "night",
+    "tp": [104, 0.3, -102],
+    "face": 3.1416,
+    "cam": [2.5, 0.12, 7],
+    "maxCalls": 1800
+  },
+  {
+    "id": "high-roller-station-day",
+    "label": "The High Roller's glass station and A-frame from the foot of the boarding stairs (day)",
+    "time": "day",
+    "tp": [147, 0.3, -104.25],
+    "face": 1.5708,
+    "cam": [-1.5708, 0.14, 7],
+    "maxCalls": 1500
+  },
+  {
+    "id": "high-roller-station-night",
+    "label": "The High Roller station, cyan roof edge and sign (night)",
+    "time": "night",
+    "tp": [147, 0.3, -104.25],
+    "face": 1.5708,
+    "cam": [-1.5708, 0.14, 7],
+    "maxCalls": 1500
+  },
+  {
+    "id": "high-roller-from-strip-day",
+    "label": "The High Roller at the end of the promenade, seen from the Strip end (day)",
+    "time": "day",
+    "tp": [24, 0.3, -104.25],
+    "face": 1.5708,
+    "cam": [-1.5708, 0.3, 10],
+    "maxCalls": 1500
+  }
+]

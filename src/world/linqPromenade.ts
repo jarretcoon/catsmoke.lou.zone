@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
 import { bowlShell, brooklynBowlInterior } from './brooklynBowlInterior';
 import { buildInNOut } from './food';
+import { INO_H, INO_X0, INO_X1, inNOutFront } from './linqInNOut';
 import { Kit, glowMat, vcMat } from './interiorKit';
 import { LINQ_ATLAS, LINQ_ATLAS_H, linqRect, linqSignMat, linqTex, linqWindowMat, signRegion, type Interior, type Rect } from './linqAtlas';
 import { makePaverTexture } from './textures';
@@ -119,7 +120,7 @@ const TENANTS: Tenant[] = [
   { id: 'kilt', side: 'S', x0: 70, x1: 84, h: 10.5, d: 10, wall: STONE, trim: TRIM_W, sign: 's:kilt', signH: 1.3, win: 'pub', style: 'stone', awning: 'awn:green', patio: 3.2, shop: { kind: 'store', catalog: 'tilted-kilt', label: 'Tilted Kilt Pub & Eatery', hint: 'pints and wings' } },
   { id: 'flour', side: 'S', x0: 84, x1: 93, h: 8, d: 10, wall: BRICK, trim: CREAM, sign: 's:flour', win: 'pizza', style: 'brick', awning: 'awn:orange', patio: 3, shop: { kind: 'store', catalog: 'flour-barley', label: 'Flour & Barley', hint: 'brick oven pizza, craft beer' } },
   // In-N-Out (93..107) is built by buildInNOut; this is the storey above it and its street face
-  { id: 'innout-upper', side: 'S', x0: 93, x1: 107, h: 9.5, d: 9.5, wall: 0xf7f5f0, trim: 0xd81e2a, sign: '', win: 'upper', skip: true },
+  { id: 'innout-upper', side: 'S', x0: 93, x1: 107, h: 11.4, d: 9.5, wall: 0xe9dfc6, trim: 0xd81e2a, sign: '', win: 'upper', skip: true },
   { id: 'icebar', side: 'S', x0: 107, x1: 110, h: 7, d: 9, wall: 0x0c1a2a, trim: 0x9fe8ff, sign: 's:icebar', win: 'ice', style: 'modern', shop: { kind: 'store', catalog: 'icebar', label: 'ICEBAR (minus5°)', hint: 'cool off: lose 2 wanted stars' } },
   // Brooklyn Bowl (110..124) is the round striped building, built by brooklynBowl()
   { id: 'honolulu', side: 'S', x0: 124, x1: 130, h: 7, d: 9, wall: CREAM, trim: 0xd8902a, sign: 's:honolulu', win: 'sweets', style: 'stucco', awning: 'awn:orange', shop: { kind: 'store', catalog: 'honolulu-cookie', label: 'Honolulu Cookie Company', hint: 'pineapple shortbread' } },
@@ -161,18 +162,28 @@ function aq(k: Kit, m: THREE.Material, r: Rect, x: number, y: number, z: number,
   k.add(g, m, color, x, y, z, ry, rx);
 }
 
-/** A five-globe black lamp post (the promenade's), globes glowing warm. */
+/** One carriage lantern: a tapering four-sided glass body glowing warm, a black cap and a finial. */
+function lantern(k: Kit, x: number, y: number, z: number, s: number): void {
+  const iron = MET();
+  k.box(iron, 0x141416, x, y, z, 0.3 * s, 0.05, 0.3 * s);
+  k.add(new THREE.CylinderGeometry(0.2 * s, 0.14 * s, 0.46 * s, 4), glowMat(), 0xffe6b0, x, y + 0.26 * s, z, Math.PI / 4);
+  k.add(new THREE.ConeGeometry(0.28 * s, 0.22 * s, 4), iron, 0x141416, x, y + 0.6 * s, z, Math.PI / 4);
+  k.add(new THREE.SphereGeometry(0.04 * s, 6, 4), iron, 0x141416, x, y + 0.74 * s, z);
+}
+
+/** The promenade's lamp post (from the photos): a fluted bronze-black shaft on a stepped base, three carriage
+ *  lanterns on a cross arm along the walk, and a pair of grey speaker boxes lower down. */
 function lampPost(k: Kit, x: number, z: number): void {
   const iron = MET();
-  k.cyl(iron, 0x141416, x, 0.25, z, 0.22, 0.28, 0.5, 8);
-  k.cyl(iron, 0x141416, x, 2.4, z, 0.07, 0.1, 4.4, 8);
-  k.cyl(iron, 0x141416, x, 4.65, z, 0.16, 0.1, 0.25, 8);
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    k.box(iron, 0x141416, x + Math.cos(a) * 0.3, 4.75, z + Math.sin(a) * 0.3, 0.6, 0.05, 0.05, -a);
-    k.add(new THREE.SphereGeometry(0.17, 8, 6), glowMat(), 0xffe2a8, x + Math.cos(a) * 0.58, 4.98, z + Math.sin(a) * 0.58);
-  }
-  k.add(new THREE.SphereGeometry(0.2, 8, 6), glowMat(), 0xfff0c8, x, 5.15, z);
+  k.cyl(iron, 0x1b1713, x, 0.5, z, 0.2, 0.36, 1.0, 10);
+  k.cyl(iron, 0x1b1713, x, 1.06, z, 0.28, 0.24, 0.14, 10);
+  k.cyl(iron, 0x1b1713, x, 3.0, z, 0.075, 0.13, 3.9, 10);
+  k.cyl(iron, 0x1b1713, x, 5.0, z, 0.15, 0.1, 0.24, 10);
+  k.box(iron, 0x1b1713, x, 5.1, z, 1.3, 0.07, 0.07);
+  lantern(k, x, 5.18, z, 1.15);
+  for (const sx of [-0.62, 0.62]) lantern(k, x + sx, 5.05, z, 1);
+  const spk = M();
+  for (const sx of [-1, 1]) k.box(spk, 0x3a3c42, x + sx * 0.26, 3.3, z, 0.3, 0.4, 0.28, sx * 0.5);
 }
 
 /** Bulbs hung on a sagging line from a to c. */
@@ -479,11 +490,11 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
     const p = new THREE.Vector3(x + Math.cos(a) * rx, 0, z + Math.sin(a) * rz);
     const q = new THREE.Vector3(x + Math.cos(a2) * rx, 0, z + Math.sin(a2) * rz);
     const len = p.distanceTo(q) + 0.05;
-    const g = new THREE.BoxGeometry(len, 0.55, 0.5);
-    k.add(g, M(), 0xcfc4ae, (p.x + q.x) / 2, 0.275, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x));
+    const g = new THREE.BoxGeometry(len, 0.55, 0.78);
+    k.add(g, M(), 0x9d9482, (p.x + q.x) / 2, 0.275, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x));
   }
-  const water = new THREE.MeshStandardMaterial({ color: 0x0a4a8a, emissive: 0x1a6aff, emissiveIntensity: 0.15, roughness: 0.05, metalness: 0.5 });
-  b.nightGlow(water, 0.08, 0.75);
+  const water = new THREE.MeshStandardMaterial({ color: 0x0b2540, emissive: 0x0d6a9a, emissiveIntensity: 0.1, roughness: 0.05, metalness: 0.5 });
+  b.nightGlow(water, 0.06, 0.5);
   const wg = new THREE.CircleGeometry(1, 40);
   wg.rotateX(-Math.PI / 2);
   wg.scale(rx - 0.2, 1, rz - 0.2);
@@ -500,38 +511,75 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
     const w = wa * Math.sqrt(Math.max(0, 1 - ((za + zb) / 2 - z) ** 2 / (wb * wb)));
     b.waterZones.push({ name: 'LINQ Promenade fountain', minX: x - w, maxX: x + w, minZ: za, maxZ: zb, y: 0.32 });
   }
-  // the jets: one instanced mesh, dancing in waves (only animated when the cat's near)
-  const jetMat = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-  const jetGeo = new THREE.CylinderGeometry(0.17, 0.05, 1, 7, 1, true);
+  // the jets: dozens of thin streams, each lit by its own coloured lamp in the basin (green, blue, magenta,
+  // gold, cyan, red as in the photos), dancing in waves; one instanced mesh for the streams, one for the
+  // lamp pools (only animated when the cat's near)
+  const jetMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const jetGeo = new THREE.CylinderGeometry(0.03, 0.06, 1, 6, 1, true);
   jetGeo.translate(0, 0.5, 0);
+  const poolMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
+  // each lamp's pool of light on the water: a soft round glow, not a hard disc
+  const poolTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  poolMat.map = poolTex;
+  const poolGeo = new THREE.PlaneGeometry(1.3, 1.3);
+  poolGeo.rotateX(-Math.PI / 2);
+  const JN = 46;
   const pts: Array<[number, number]> = [];
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    const rr = i % 2 ? 0.55 : 0.82;
-    pts.push([x + Math.cos(a) * (rx - 0.5) * rr, z + Math.sin(a) * (rz - 0.4) * rr]);
+  for (let i = 0; i < JN; i++) {
+    const a = i * 2.399;
+    const r = Math.sqrt((i + 0.5) / JN);
+    pts.push([x + Math.cos(a) * (rx - 0.95) * r, z + Math.sin(a) * (rz - 0.75) * r]);
   }
   const jets = new THREE.InstancedMesh(jetGeo, jetMat, pts.length);
+  const pools = new THREE.InstancedMesh(poolGeo, poolMat, pts.length);
   jets.frustumCulled = false;
-  b.scene.add(jets);
+  pools.frustumCulled = false;
+  b.scene.add(jets, pools);
+  const lamp = [0x42ff8a, 0x3a8cff, 0xff4fd8, 0xffd23a, 0x35e8ff, 0xff5a3a].map((c) => new THREE.Color(c));
+  const cool = new THREE.Color(0xd8ecff);
+  const col = new THREE.Color();
   const m4 = new THREE.Matrix4();
   const pos = new THREE.Vector3();
   const q = new THREE.Quaternion();
   const sc = new THREE.Vector3();
-  const update = (t: number) => {
+  const update = (t: number, night: number) => {
     pts.forEach(([px, pz], i) => {
-      const h = 0.4 + 1.6 * Math.max(0, Math.sin(t * 1.7 + i * 0.6)) ** 2 + (i % 5 === 0 ? 0.8 : 0);
-      m4.compose(pos.set(px, 0.3, pz), q, sc.set(1, h, 1));
+      const h = 0.45 + 1.15 * Math.max(0, Math.sin(t * 1.9 + i * 0.7)) ** 1.5 + (i % 7 === 0 ? 0.6 : 0);
+      m4.compose(pos.set(px, 0.32, pz), q, sc.set(1, h, 1));
       jets.setMatrixAt(i, m4);
+      m4.compose(pos.set(px, 0.335, pz), q, sc.set(0.8 + 0.3 * (i % 3), 1, 0.8 + 0.3 * (i % 3)));
+      pools.setMatrixAt(i, m4);
+      col.copy(lamp[(i + Math.floor(t * 0.4)) % lamp.length]).lerp(cool, 1 - night);
+      jets.setColorAt(i, col);
+      pools.setColorAt(i, col);
     });
     jets.instanceMatrix.needsUpdate = true;
+    pools.instanceMatrix.needsUpdate = true;
+    if (jets.instanceColor) jets.instanceColor.needsUpdate = true;
+    if (pools.instanceColor) pools.instanceColor.needsUpdate = true;
   };
-  update(0);
+  update(0, 0);
   b.every((_dt, t, night) => {
     const near = Math.hypot(viewer.cam.x - x, viewer.cam.z - z) < 140;
     jets.visible = near;
+    pools.visible = near;
     if (!near) return;
-    jetMat.color.setHSL(0.56, 0.9, 0.5 + night * 0.12);
-    update(t);
+    poolMat.opacity = 0.05 + night * 0.3;
+    jetMat.opacity = 0.2 + night * 0.2;
+    update(t, night);
   });
 }
 
@@ -681,33 +729,8 @@ export function buildLinqPromenade(b: WorldBuilder): void {
   // In-N-Out, at its real spot (3545 S LVB Ste L24): the Flamingo side, next to Brooklyn Bowl and the
   // fountain. Built by the restaurant kit (walk in, order, fight for a table), the storey above here.
   b.restaurants.push(buildInNOut(b, 100, -92, Math.PI, { name: 'In-N-Out (LINQ Promenade)', standalone: false, w: 14, d: 9, patio: false, inLine: true }));
-  const ino = TENANTS.find((t) => t.id === 'innout-upper')!;
-  k.at(100, 0, ZS, Math.PI, () => {
-    const wall = M();
-    k.box(wall, 0xf7f5f0, 0, 5.75 + (ino.h - 5.75) / 2, -ino.d / 2, 14, ino.h - 5.75, ino.d);
-    k.box(wall, 0xd81e2a, 0, 6.35, 0.12, 14, 0.8, 0.25);
-    k.box(wall, 0xffc72c, 0, 5.9, 0.14, 14, 0.12, 0.27);
-    for (let i = 0; i < 2; i++) aq(k, linqWindowMat(b), linqRect('win:upper'), -1.6 + i * 3.2, 8.0, 0.02, 1.6, 1.4);
-    k.box(wall, 0xd81e2a, 0, ino.h - 0.2, 0.1, 14.2, 0.4, 0.5);
-  });
-  // the yellow arrow on the wall above the doors
-  const arrowShape = new THREE.Shape();
-  arrowShape.moveTo(-2.2, 0.5);
-  arrowShape.lineTo(1.1, 0.5);
-  arrowShape.lineTo(1.1, 1.1);
-  arrowShape.lineTo(2.4, 0);
-  arrowShape.lineTo(1.1, -1.1);
-  arrowShape.lineTo(1.1, -0.5);
-  arrowShape.lineTo(-2.2, -0.5);
-  arrowShape.closePath();
-  const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffc72c, emissive: 0xffb000, emissiveIntensity: 0.25, roughness: 0.4 });
-  b.nightGlow(arrowMat, 0.2, 1.2);
-  const arrow = new THREE.Mesh(new THREE.ExtrudeGeometry(arrowShape, { depth: 0.15, bevelEnabled: false }), arrowMat);
-  arrow.position.set(103.6, 8.0, ZS - 0.3);
-  arrow.rotation.set(0, Math.PI, -0.22);
-  b.add(arrow);
-  b.add(neonSign('In-N-Out Burger', '#d81e2a', '#ffffff', 5.6, 1.1, undefined, 0.12), 96.6, 8.0, ZS - 0.3, Math.PI);
-  b.collider(93, 107, ZS, -87.5, 5.7, ino.h, false);
+  inNOutFront(b, k);
+  b.collider(INO_X0, INO_X1, ZS, -87.5, 5.7, INO_H, false);
 
   brooklynBowl(b, k);
   fountain(b, k, 106, ZC);
@@ -763,7 +786,6 @@ export function buildLinqPromenade(b: WorldBuilder): void {
   k.box(M(), 0x35e0ff, (skyX0 + skyX1) / 2, 5.25, -100, skyX1 - skyX0 + 0.2, 0.12, 0.2);
   b.collider(skyX0, skyX1, -100, -95.6, 0, 5.2, true);
   b.shopSpots.push({ kind: 'store', position: new THREE.Vector3((skyX0 + skyX1) / 2, 0, -101.4), radius: 2.6, label: 'Sky Shop', catalog: 'sky-shop', hint: 'High Roller souvenirs' });
-  aq(k, linqSignMat(b), linqRect('s:highroller'), 156.6, 4.2, -104, 7.2, 0.9, -Math.PI / 2);
 
   // Fly LINQ landing tower: an open white steel frame with the landing deck at 6 m, at the wheel end
   {
