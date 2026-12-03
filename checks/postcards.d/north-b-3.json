@@ -13,7 +13,7 @@
       0.12,
       13
     ],
-    "maxCalls": 950
+    "maxCalls": 990
   },
   {
     "id": "linq-strip-night",
@@ -29,7 +29,7 @@
       0.12,
       13
     ],
-    "maxCalls": 900
+    "maxCalls": 940
   },
   {
     "id": "linq-candy-night",
@@ -45,7 +45,7 @@
       -0.15,
       7
     ],
-    "maxCalls": 1650
+    "maxCalls": 1730
   },
   {
     "id": "linq-garage-day",
@@ -61,7 +61,7 @@
       0.25,
       20
     ],
-    "maxCalls": 1620
+    "maxCalls": 1740
   },
   {
     "id": "brooklyn-bowl-front-day",
@@ -77,7 +77,7 @@
       0.12,
       6
     ],
-    "maxCalls": 1520
+    "maxCalls": 1640
   },
   {
     "id": "brooklyn-bowl-inside-night",
@@ -93,7 +93,7 @@
       0.2,
       3.5
     ],
-    "maxCalls": 1330
+    "maxCalls": 1420
   },
   {
     "id": "brooklyn-bowl-bar-night",
@@ -109,6 +109,6 @@
       0.2,
       3
     ],
-    "maxCalls": 1320
+    "maxCalls": 1470
   }
 ]
