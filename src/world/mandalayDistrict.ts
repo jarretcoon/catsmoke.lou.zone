@@ -6,6 +6,7 @@ import { Merger, palmInto, v3 } from './southKit';
 import { signBoard } from './westKit';
 import { buildMandalayBeach } from './mandalayBeach';
 import { buildMandalayConvention } from './mandalayConvention';
+import { buildMandalayGate } from './mandalayGate';
 import { buildLuxorTowers } from './luxorTowers';
 
 /**
@@ -15,6 +16,7 @@ import { buildLuxorTowers } from './luxorTowers';
 export function buildMandalayDistrict(b: WorldBuilder): void {
   buildMandalayBeach(b);
   buildMandalayConvention(b);
+  buildMandalayGate(b);
   buildLuxorTowers(b);
   const mg = new Merger();
   buildFourSeasonsDrive(b, mg);
