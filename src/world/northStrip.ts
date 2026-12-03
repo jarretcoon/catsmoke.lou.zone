@@ -22,6 +22,7 @@ import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
 import { buildConvFront } from './convFront';
 import { buildFashionMall } from './fashionShowMall';
+import { buildDowntown } from './downtownFront';
 import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
@@ -57,6 +58,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildMonorail(b);
   buildFontainebleau(b);
   buildSaharaDistrict(b); // Sahara Ave, the Sahara, Bonanza, the Festival Grounds and the STRAT (saharaDistrict.ts)
+  buildDowntown(b); // past the north edge: Charleston, the motel strip and Fremont St with the canopy and the casinos (downtownFront.ts)
   buildSaharaFront(b); // the Sahara's restaurant row: Casbar, Chickie's & Pete's, Bazaar Meat, Beers & Bets, 800° (saharaFront.ts)
   addSidewalkCrowds(b);
 }
