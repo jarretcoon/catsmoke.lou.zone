@@ -277,9 +277,18 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     soft.mark(ax, bx, az, bz);
   };
   const inside = (x: number, z: number, m = 0) => x > s.minX - m && x < s.maxX + m && z > s.minZ - m && z < s.maxZ + m;
+  // the casino's own shell walls sit in a band the width of the wall around the room: they are the edge of the floor, not
+  // something on it (counting them with a 0.9 m margin marked every wall strip as taken, so the cashier cage, ATMs,
+  // sportsbook, bar and restroom door never had room and none was ever drawn)
+  const inShellWall = (c: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+    (c.minX >= s.minX - T - 0.1 && c.maxX <= ix0 + 0.05) ||
+    (c.minX >= ix1 - 0.05 && c.maxX <= s.maxX + T + 0.1) ||
+    (c.minZ >= s.minZ - T - 0.1 && c.maxZ <= iz0 + 0.05) ||
+    (c.minZ >= iz1 - 0.05 && c.maxZ <= s.maxZ + T + 0.1);
   for (const c of b.colliders) {
     if (c.maxX < ix0 || c.minX > ix1 || c.maxZ < iz0 || c.minZ > iz1) continue;
     if (c.minY > 2.2 || c.topY < 0.15) continue;
+    if (inShellWall(c)) continue;
     if (c.maxX - c.minX > (ix1 - ix0) * 0.9 && c.maxZ - c.minZ > (iz1 - iz0) * 0.9) continue; // the floor/roof slab itself
     both(c.minX - 0.9, c.maxX + 0.9, c.minZ - 0.9, c.maxZ + 0.9);
   }
@@ -452,7 +461,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
           const u0 = u - w / 2 - 0.4;
           const u1 = u + w / 2 + 0.4;
           if (u0 < f.lo + 0.5 || u1 > f.hi - 0.5) continue;
-          const [ax, bx, az, bz] = wallRect(f, u0, u1, depth);
+          const [ax, bx, az, bz] = wallRect(f, u0, u1, Math.max(0.8, depth - 0.5)); // the slot rows keep 0.5 m of walkway the counter may stand in
           if (!hard.free(ax, bx, az, bz)) continue;
           both(ax, bx, az, bz);
           fn(f, u);
@@ -462,13 +471,18 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     }
     return false;
   };
+  /** Try a fixture at its full width, then at narrower ones, so a tight wall still gets one. */
+  const placeFit = (widths: number[], depth: number, build: (f: Frame, u: number, w: number) => void): boolean => {
+    for (const w of [...new Set(widths.map((x) => Math.round(x * 10) / 10))].sort((p, q) => q - p)) if (place(w, depth, (f, u) => build(f, u, w))) return true;
+    return false;
+  };
   const W = ix1 - ix0;
   const D = iz1 - iz0;
   const big = W * D > 900;
   const dress = (opt: boolean | undefined, dflt: boolean) => (opt === undefined ? dflt : opt);
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
-    place(w, 2.0, (f, u) =>
+    placeFit([w, 7, 5], 2.0, (f, u, w) =>
       onWall(f, u, () => {
         cashierCage(k, 0, 0, 0, w, look, ppl);
         const a = k.world(-w / 2 + 0.8, 0, 1.9);
@@ -486,7 +500,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   }
   if (dress(io.sportsbook, big && th !== 'slotsafun')) {
     const w = Math.min(12, Math.max(7, Math.max(W, D) * 0.28));
-    place(w, 2.4, (f, u) =>
+    placeFit([w, 9, 7], 2.4, (f, u, w) =>
       onWall(f, u, () => {
         sportsbook(k, 0, 0, 0, w, look, ppl, seed);
         const a = k.world(-w / 2 + 0.65, 0, 1.9);
@@ -498,7 +512,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   let barPlaced = th === 'flamingo';
   if (!barPlaced && dress(io.bar, th !== 'slotsafun')) {
     const w = Math.min(10, Math.max(6, Math.max(W, D) * 0.22));
-    barPlaced = place(w, 2.6, (f, u) =>
+    barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) =>
       onWall(f, u, () => {
         wallBar(k, 0, 0, 0, w, look, ppl, seed);
         const a = k.world(-w / 2 + 0.5, 0, 2.7);
