@@ -381,6 +381,23 @@ function storefront(b: WorldBuilder, k: Kit, t: Tenant): void {
   b.zone(t.shop?.label ?? t.id, t.x0, t.x1, S ? zf - (t.patio ?? 0) : zf - t.d, S ? zf + t.d : zf + (t.patio ?? 0));
 }
 
+/**
+ * Box colliders that follow a round or oval footprint, so a square box never leaves invisible corners (one round
+ * the Brooklyn Bowl drum plugged the sidewalk; one round the fountain was a phantom step). Horizontal strips, each
+ * as wide as the shape is at its middle; `maxZ` leaves off the part past it (already inside a wall).
+ */
+function roundColliders(b: WorldBuilder, cx: number, cz: number, rx: number, rz: number, y0: number, y1: number, isWall: boolean, strip = 0.5, maxZ = Infinity): void {
+  const n = Math.max(1, Math.ceil((2 * rz) / strip));
+  const h = (2 * rz) / n;
+  for (let i = 0; i < n; i++) {
+    const za = cz - rz + i * h;
+    if (za >= maxZ) break;
+    const zm = za + h / 2 - cz;
+    const w = rx * Math.sqrt(Math.max(0, 1 - (zm / rz) ** 2));
+    b.collider(cx - w, cx + w, za, Math.min(za + h, maxZ), y0, y1, isWall);
+  }
+}
+
 // ------------------------------------------------------------------ Brooklyn Bowl: the round striped building
 function brooklynBowl(b: WorldBuilder, k: Kit): void {
   const x0 = 110;
@@ -404,9 +421,11 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
   // chevron light strip (pink arrows pointing down to the door)
   for (let i = 0; i < 6; i++) k.add(new THREE.ConeGeometry(0.35, 0.35, 3), glowMat(), 0xff4a8a, x1 - 1.2, 9.5 - i * 0.9, zf - 0.15, 0, Math.PI, 0);
   // the drum on the corner by the fountain: striped, a glass band, the stepped blue glass crown
-  const dx = x0 + 3.6;
-  const dz = zf - 0.6;
+  // It bulges 2.2 m into the south sidewalk, no more: it used to stand 4.8 m out, which plugged the walk beside
+  // the fountain (and a square collider made it worse), so the south sidewalk was a dead end.
   const R = 4.2;
+  const dx = x0 + 3.6;
+  const dz = zf - 2.2 + R;
   k.cyl(wall, 0xf0eee8, dx, 6, dz, R, R, 12, 28);
   for (let y = 5.5; y < 11.5; y += 0.8) k.cyl(wall, 0x2a2a30, dx, y, dz, R + 0.03, R + 0.03, 0.3, 28);
   // glass band with the lounge inside (atlas window wrapped as panels)
@@ -433,7 +452,7 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
     k.add(disc, glowMat(), dots[i % dots.length], dx + Math.cos(a) * (R + 0.08), y, dz + Math.sin(a) * (R + 0.08), Math.atan2(Math.cos(a), Math.sin(a)));
   }
   b.collider(x0, x1, zf, zb, 0, H, true);
-  b.collider(dx - R, dx + R, dz - R, dz + R, 0, 16, true);
+  roundColliders(b, dx, dz, R, R, 0, 16, true, 0.5, zf + 0.6); // the drum is round: no invisible square corners
   b.shopSpots.push({ kind: 'bowling', position: new THREE.Vector3(x0 + 8.6, 0, zf - 1.3), radius: 2.8, label: 'Brooklyn Bowl', hint: 'bowl a frame ($8, strike pays $40)' });
   b.zone('Brooklyn Bowl', x0, x1, zf - 1.5, zb);
 }
@@ -459,8 +478,18 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
   wg.rotateX(-Math.PI / 2);
   wg.scale(rx - 0.2, 1, rz - 0.2);
   k.add(wg, water, 0xffffff, x, 0.32, z);
-  b.waterZones.push({ name: 'LINQ Promenade fountain', minX: x - rx + 0.4, maxX: x + rx - 0.4, minZ: z - rz + 0.3, maxZ: z + rz - 0.3, y: 0.32 });
-  b.collider(x - rx, x + rx, z - rz, z + rz, 0, 0.5);
+  // the rim is a low oval (steppable); the splash zone is the water inside it, in strips that follow the oval, so
+  // the pavement round its corners is neither a phantom step nor a phantom splash
+  roundColliders(b, x, z, rx + 0.25, rz + 0.25, 0, 0.5, false, 0.4);
+  const wa = rx - 0.7;
+  const wb = rz - 0.65;
+  const wn = 5;
+  for (let i = 0; i < wn; i++) {
+    const za = z - wb + (i * 2 * wb) / wn;
+    const zb = z - wb + ((i + 1) * 2 * wb) / wn;
+    const w = wa * Math.sqrt(Math.max(0, 1 - ((za + zb) / 2 - z) ** 2 / (wb * wb)));
+    b.waterZones.push({ name: 'LINQ Promenade fountain', minX: x - w, maxX: x + w, minZ: za, maxZ: zb, y: 0.32 });
+  }
   // the jets: one instanced mesh, dancing in waves (only animated when the cat's near)
   const jetMat = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
   const jetGeo = new THREE.CylinderGeometry(0.17, 0.05, 1, 7, 1, true);

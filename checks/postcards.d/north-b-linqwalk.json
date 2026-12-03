@@ -1,0 +1,29 @@
+[
+  {
+    "id": "linq-promenade-walk-day",
+    "label": "Walking the LINQ south sidewalk east past the fountain and In-N-Out, the walk runs on past Brooklyn Bowl (day)",
+    "time": "day",
+    "tp": [105, 0.3, -100.4],
+    "face": 1.5708,
+    "cam": [-1.5708, 0.2, 5.5],
+    "maxCalls": 560
+  },
+  {
+    "id": "linq-promenade-walk-night",
+    "label": "Walking the LINQ south sidewalk east past the fountain and In-N-Out, the walk runs on past Brooklyn Bowl (night)",
+    "time": "night",
+    "tp": [105, 0.3, -100.4],
+    "face": 1.5708,
+    "cam": [-1.5708, 0.2, 5.5],
+    "maxCalls": 545
+  },
+  {
+    "id": "linq-promenade-walk-west-day",
+    "label": "Walking west on the LINQ south sidewalk past the Brooklyn Bowl drum toward the fountain (day)",
+    "time": "day",
+    "tp": [123, 0.3, -100.4],
+    "face": -1.5708,
+    "cam": [1.5708, 0.2, 5.5],
+    "maxCalls": 1250
+  }
+]
