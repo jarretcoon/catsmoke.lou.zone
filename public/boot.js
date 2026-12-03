@@ -6,12 +6,6 @@
 (function () {
   'use strict';
 
-  // The text size picked in the menu (src/hud.ts), in place before the first paint.
-  try {
-    var textSize = localStorage.getItem('smoking-cat-sim.textsize');
-    if (textSize === 'large' || textSize === 'xlarge') document.documentElement.setAttribute('data-text', textSize);
-  } catch (e) {}
-
   var KINDS = {
     files: {
       title: "The game didn't finish loading",

@@ -19,7 +19,7 @@ menu uses the Popover API). A browser that can't run it gets a card saying why (
 - Pounce: `C`. Flop: `Z`. Honk while driving: `H`. Vape tricks (in vape mode, with the Neon Mod from ABC Stores): `1`–`4`; on a
   controller hold `R3` (press the right stick in) and use the D-pad.
 - Camera: drag with the mouse to look around, the wheel zooms.
-- Menu (pauses the game; controls, graphics, text size, sound, full screen): `Esc`. Key hints on/off: `K`.
+- Menu (pauses the game; controls, graphics, sound, full screen): `Esc`. Key hints on/off: `K`.
 - Lou's phone: `P` (View / Select on a controller, the phone button on touch). Map, goals and missions,
   a camera (photo mode: poses, time of day, looks, a selfie, Save photo downloads a JPEG), rides (Waymo or
   Uber), texts, settings. The world keeps going while it's out; Lou stays put with it in his paws.

@@ -38,8 +38,6 @@ export interface HudHooks {
 }
 
 const HINTS_KEY = 'smoking-cat-sim.keyhints';
-const TEXT_KEY = 'smoking-cat-sim.textsize'; // also read by public/boot.js, before the first paint
-const TEXT_SIZES = ['normal', 'large', 'xlarge'];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const menuEl = () => document.getElementById('controls-popover');
 let clickInMenu = false;
@@ -275,28 +273,7 @@ export class Hud {
     const ambBtn = $<HTMLButtonElement>('btn-ambience');
     const hintsBtn = $<HTMLButtonElement>('btn-hints');
     const fsBtn = $<HTMLButtonElement>('btn-fullscreen');
-    const textSeg = $('text-seg');
     const g = this.hooks.graphics;
-
-    // Text size: Normal, Large, Extra large (CSS scales the root size; the choice is remembered).
-    const renderText = () => {
-      const now = document.documentElement.dataset.text ?? 'normal';
-      for (const b of textSeg.querySelectorAll<HTMLButtonElement>('button[data-text]')) b.setAttribute('aria-pressed', String(b.dataset.text === now));
-    };
-    const setText = (v: string) => {
-      const size = TEXT_SIZES.includes(v) ? v : 'normal';
-      if (size === 'normal') delete document.documentElement.dataset.text;
-      else document.documentElement.dataset.text = size;
-      store(TEXT_KEY, size);
-      renderText();
-    };
-    const saved = load(TEXT_KEY);
-    if (saved && saved !== 'normal') setText(saved);
-    textSeg.addEventListener('click', (e) => {
-      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-text]');
-      if (b) setText(b.dataset.text!);
-    });
-    renderText();
 
     const renderQuality = () => {
       for (const b of seg.querySelectorAll<HTMLButtonElement>('button[data-quality]')) {
