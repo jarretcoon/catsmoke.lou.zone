@@ -29,7 +29,8 @@ const missing = new Set(measured.keys());
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
   let touched = false;
-  const out = text.replace(/("id":\s*"([^"]+)"[^\n]*?"maxCalls":\s*)(\d+)/g, (all, head, id, old) => {
+  // a view is on one line, or spread over several: its maxCalls is the first one after its id
+  const out = text.replace(/("id":\s*"([^"]+)"(?:(?!"id":)[\s\S])*?"maxCalls":\s*)(\d+)/g, (all, head, id, old) => {
     if (!measured.has(id)) return all;
     missing.delete(id);
     const now = measured.get(id);
