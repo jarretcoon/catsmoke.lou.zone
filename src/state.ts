@@ -35,6 +35,9 @@ export interface GameStats {
   vapeTricks: number;
   bigClouds: number;
   missionsDone: string[];
+  /** Times he sat down on a bench, lounger, pool edge or steps (src/world/seats.ts), and which spots ("x,z" metres). */
+  seatsTaken: number;
+  seatsVisited: string[];
 }
 
 /**
@@ -116,6 +119,8 @@ export function defaultState(): GameState {
       vapeTricks: 0,
       bigClouds: 0,
       missionsDone: [],
+      seatsTaken: 0,
+      seatsVisited: [],
     },
     savedAt: 0,
   };

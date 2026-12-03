@@ -1021,6 +1021,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
       }
       ppl.seated.push({ x: benches[0][0] + 0.4, y: -0.25, z: benches[0][1] + 0.1, rot: 0, shirt: shirt() });
       ppl.seated.push({ x: benches[2][0] - 0.1, y: -0.25, z: benches[2][1] - 0.3, rot: -Math.PI / 2, shirt: shirt() });
+      b.seat({ kind: 'bench', x: benches[1][0], y: 0, z: benches[1][1], h: 0.47, yaw: benches[1][2] }); // the one nobody's on
       lamp(px0 + 5.2 - 1.1, pz0 + 3);
       lamp(px0 + 5.2 + 1.1, pz1 - 3);
       // the park sign on two posts + a hot-dog cart at the gate

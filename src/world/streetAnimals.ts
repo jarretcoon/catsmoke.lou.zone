@@ -228,7 +228,8 @@ function keepOffRoad(c: { x: number; bx0: number; bx1: number }): void {
 }
 
 export function buildStreetAnimals(b: WorldBuilder): void {
-  const R = rng(5150);
+  let stream = rng(5150);
+  const R = (): number => stream();
   const rnd = (a: number, c: number): number => a + (c - a) * R();
   const pick = <T,>(a: readonly T[]): T => a[Math.floor(R() * a.length) % a.length];
 
@@ -940,6 +941,19 @@ export function buildStreetAnimals(b: WorldBuilder): void {
 
   // ---- each frame
   let frame = 0;
+  // The PR check puts everything back to how it was built before every view (`__game.resetSim`): no animals yet, the random stream at its start,
+  // so the next frame sets them out again exactly as the first one did.
+  b.onReset(() => () => {
+    stream = rng(5150);
+    critters.length = 0;
+    birds.length = 0;
+    quads.length = 0;
+    dogs.length = 0;
+    landing[0].length = 0;
+    landing[1].length = 0;
+    ready = false;
+    frame = 0;
+  });
   b.every((dt, t, night) => {
     const cam = viewer.cam;
     // not drawn (nor kept up) while the camera is indoors or high above the city
