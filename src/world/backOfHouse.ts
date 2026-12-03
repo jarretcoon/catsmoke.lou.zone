@@ -1012,7 +1012,12 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   b.zone('Linq Ln', LX - 5, LX + 5, -92, -11);
   streetName(b, 'linqLn', LX - 5.2, -12.5, -Math.PI / 2);
   for (const dx of [-3, 0, 3]) b.add(bollardY(), LX + dx, 0, -93);
-  parkingGarage(b, 150, 178, -88, -26, 5, 'The LINQ Self Parking', '+x', 203);
+  // The LINQ Self Parking is north of the promenade's east half (OSM), off a Linq Ln that runs east to Koval;
+  // its old spot beside the wheel's landing is a team-member lot now
+  parkingGarage(b, 96, 146, -160, -130.5, 5, 'The LINQ Self Parking', '-z', 203);
+  serviceRoad(b, 96, -167.01, 186, -166.99, 'Linq Ln');
+  b.zone('Linq Ln', 96, 186, -172, -162);
+  surfaceLot(b, 148, 177, -86, -30, 207, 0.7, 'LINQ • Flamingo Team Member Lot');
   loadingDock(b, 123.1, 126.5, -86, -50, '+x', 5, [0, 1, 3], R);
   for (let i = 0; i < 4; i++) b.add(dumpster([0x2a5a3a, 0x2a4a8a, 0x2a5a3a, 0x5a5a5a][i]), 130.2, 0, -47 + i * 2.0, Math.PI / 2);
   b.collider(129.4, 131, -48, -40, 0, 1.5, true);
