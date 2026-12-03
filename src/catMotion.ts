@@ -276,6 +276,18 @@ export class CatMotion {
     return this.lock > 0;
   }
 
+  /**
+   * Check build: remember the numbers that carry from frame to frame (idle plan, gait phase, lean, squash); the returned
+   * function puts them back and rewinds every clip, so a view looks the same whatever he did in the ones before it.
+   */
+  captureHome(): () => void {
+    const home = Object.entries(this).filter(([, v]) => v === null || (typeof v !== 'object' && typeof v !== 'function'));
+    return () => {
+      Object.assign(this, Object.fromEntries(home));
+      this.mixer?.setTime(0);
+    };
+  }
+
   /** Back to square one on the idle clock (after a dance, say). */
   resetIdle(): void {
     this.idleTime = 0;

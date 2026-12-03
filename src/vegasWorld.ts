@@ -70,6 +70,9 @@ export interface VegasWorldContext {
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
   update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => void;
+  /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
+  captureSim: () => void;
+  resetSim: () => void;
 }
 
 /** Real Deuce stops on this stretch (+ the two ends of the map). side −1 = west curb (southbound). */
@@ -257,6 +260,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     }
   };
 
+  let restores: Array<() => void> = [];
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
@@ -323,5 +327,12 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
       cullTimer = 0;
     },
     update,
+    captureSim: () => {
+      restores = b.resetters.map((capture) => capture());
+    },
+    resetSim: () => {
+      for (const restore of restores) restore();
+      cullTimer = 0;
+    },
   };
 }
