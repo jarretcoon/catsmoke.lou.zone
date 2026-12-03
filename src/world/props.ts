@@ -521,6 +521,7 @@ export function fireHydrant(): THREE.Group {
 
 export function bench(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.seat = { kind: 'bench', h: 0.49 }; // Lou can sit here (seats.ts finds the tag)
   const metal = mat(0x23262c, 0.4, 0.7);
   const slat = mat(0x6a4a30, 0.7);
   for (let k = 0; k < 4; k++) g.add(mesh(new THREE.BoxGeometry(1.8, 0.05, 0.1), slat, 0, 0.46, -0.18 + k * 0.12));

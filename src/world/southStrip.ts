@@ -227,6 +227,7 @@ function buildParkMGM(b: WorldBuilder): void {
 
 function benchSeat(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.seat = { kind: 'bench', h: 0.5 }; // Lou can sit here (seats.ts finds the tag)
   const wood = mat(0x8a6a48, 0.8);
   const metal = mat(0x2a2c30, 0.4, 0.7);
   g.add(mesh(new THREE.BoxGeometry(2.0, 0.08, 0.55), wood, 0, 0.46, 0));

@@ -202,6 +202,9 @@ function buildCosmopolitan(b: WorldBuilder): void {
   for (let z = 168; z <= 196; z += 4) {
     b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -29, 13, z));
     b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -51, 13, z));
+    // the long axis runs east-west: the east row looks west over the pool, the west row looks east
+    b.seat({ kind: 'lounger', x: -29, y: 12.8, z, h: 0.38, yaw: -Math.PI / 2 });
+    b.seat({ kind: 'lounger', x: -51, y: 12.8, z, h: 0.38, yaw: Math.PI / 2 });
   }
   b.add(palmTree(5, false, 3), -27, 12.8, 162);
   b.add(palmTree(5, false, 4), -27, 12.8, 202);

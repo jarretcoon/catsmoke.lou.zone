@@ -5,6 +5,7 @@ import type { Rideable } from '../rides';
 import type { RestaurantDef } from './food';
 import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
+import { type SeatSpot, seatRideable } from './seats';
 
 export interface PlatformBox {
   minX: number;
@@ -111,6 +112,8 @@ export class WorldBuilder {
   readonly nightMaterials: NightMaterial[] = [];
   readonly lights: LightAnchor[] = [];
   readonly rideables: Rideable[] = [];
+  /** Every bench, lounger, pool edge and step Lou can sit on (also registered in `rideables`): seats.ts. */
+  readonly seats: SeatSpot[] = [];
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
@@ -164,6 +167,13 @@ export class WorldBuilder {
     m.receiveShadow = true;
     this.root.add(m);
     return m;
+  }
+
+  /** Somewhere Lou can sit ([G]): a bench, a lounger, a cabana daybed, a pool edge, steps (seats.ts). */
+  seat(s: SeatSpot): void {
+    s.id = `seat-${s.kind}-${this.seats.length + 1}`;
+    this.seats.push(s);
+    this.rideables.push(seatRideable(s, s.id, this));
   }
 
   zone(name: string, minX: number, maxX: number, minZ: number, maxZ: number): void {
