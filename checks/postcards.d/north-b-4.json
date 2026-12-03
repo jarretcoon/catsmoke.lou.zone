@@ -62,5 +62,23 @@
       12
     ],
     "maxCalls": 630
+  },
+  {
+    "id": "caesars-roofs-day",
+    "label": "The Caesars and Forum Shops roofs and the Flamingo's, from over the Strip: parapets, balustrade, air-handling units (day)",
+    "time": "day",
+    "tp": [-12, 0.3, -100],
+    "face": -1.5708,
+    "cam": [1.3, 0.85, 125],
+    "maxCalls": 1060
+  },
+  {
+    "id": "caesars-roofs-night",
+    "label": "The same rooftops after dark (night)",
+    "time": "night",
+    "tp": [-12, 0.3, -100],
+    "face": -1.5708,
+    "cam": [1.3, 0.85, 125],
+    "maxCalls": 1050
   }
 ]
