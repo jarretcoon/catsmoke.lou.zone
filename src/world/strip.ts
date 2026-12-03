@@ -8,6 +8,7 @@ import type { FarCar } from './carPool';
 import { boxTruck, signs } from './backOfHouse';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
+import { lifeSpots } from './lifeSpots';
 import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
 import { addGroundDetail, updateGroundDetail } from './groundDetail';
@@ -536,7 +537,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       else if (k === 1 || k === 5) b.prop(ashUrn(), x, z, 0.24, 0.85, 'urn');
       else if (k === 2) b.prop(newsRack([0xd8352b, 0x2c6bd1]), s * (half + 0.9), z, 0.55, 1.1, 'newsrack', s > 0 ? -Math.PI / 2 : Math.PI / 2);
       else if (k === 3) b.add(fireHydrant(), x, 0, z);
-      else if (k === 4) b.add(bench(), s * (half + 0.8), 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+      else if (k === 4) {
+        b.add(bench(), s * (half + 0.8), 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        lifeSpots.benches.push({ x: s * (half + 0.8), y: 0, z, yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2 });
+      }
       else b.add(bollard(), x, 0, z);
     }
   }
@@ -558,6 +562,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.add(mesh(new THREE.BoxGeometry(2.6, 0.12, 5.0), shelterFrame, x, 2.5, stop.z));
     b.collider(x - 1.3, x + 1.3, stop.z - 2.5, stop.z + 2.5, 2.44, 2.56);
     b.add(bench(), x + stop.side * 0.6, 0, stop.z, stop.side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    lifeSpots.benches.push({ x: x + stop.side * 0.6, y: 0, z: stop.z, yaw: stop.side > 0 ? -Math.PI / 2 : Math.PI / 2 });
     // Lit ad panel at the downstream end of the shelter (posters both faces)
     const adZ = stop.z + 2.45;
     b.add(mesh(new THREE.BoxGeometry(1.5, 2.2, 0.16), shelterFrame), x, 1.25, adZ);
