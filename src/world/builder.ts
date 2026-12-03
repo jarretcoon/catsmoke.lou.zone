@@ -51,6 +51,8 @@ export interface ShopSpot {
   catalog?: string;
   /** Short what-they-sell line for the [F] prompt. */
   hint?: string;
+  /** A long counter: the spot is the segment position..end (F works along the whole desk). */
+  end?: THREE.Vector3;
 }
 
 export interface Zone {

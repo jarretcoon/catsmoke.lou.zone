@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -252,6 +253,7 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
 
   // front desk along the east wall of the lobby, Chez Bon Bon's counter along the south wall
   b.collider(42.3, 44.1, -749.4, -740.6, 0, 1.2, true);
+  fixtureSpot(b, { catalog: deskCatalog('Fontainebleau'), label: 'Fontainebleau Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 43.2, z: -748.4, ex: 43.2, ez: -741.6, radius: 2.4 });
   b.collider(ix0 + 2.5, ix0 + 9.5, iz1 - 1.5, iz1 - 0.6, 0, 1.15, true);
   b.shopSpots.push({ kind: 'store', catalog: 'fb-chez-bon-bon', position: new THREE.Vector3(ix0 + 6, 0, iz1 - 3.0), radius: 2.2, label: 'Chez Bon Bon', hint: 'macarons, coffee, open all night' });
   b.shopSpots.push({ kind: 'store', catalog: 'fb-tavern', position: new THREE.Vector3(BAR.x, 0, BAR.z + BAR.w / 2 + 1.9), radius: 2.4, label: 'The Tavern', hint: 'cocktails on the casino floor' });

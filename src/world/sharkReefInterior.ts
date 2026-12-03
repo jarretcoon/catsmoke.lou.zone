@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogs';
 import { fishParts, placed } from './forumAtlantis';
@@ -228,6 +229,7 @@ export function buildSharkReefWalkIn(b: WorldBuilder): void {
   b.collider(-68.7, -67.7, 736, 737, 0, CEIL, true); // temple pillars at the door
   b.collider(-60.3, -59.3, 736, 737, 0, CEIL, true);
   b.collider(-72.2, -69.8, 737.1, 738.1, 0, 1.1, true); // the ranger's desk
+  fixtureSpot(b, { catalog: deskCatalog('Shark Reef Ranger', 'Ranger desk • maps and shark facts', 'Shark Reef Ranger Desk'), label: 'Shark Reef Ranger Desk', hint: 'a map, mints, a shark fact', x: -71, z: 737.6, radius: 2.6 });
   b.collider(-52.4, -49.2, 744.2, 745.2, 0, 1.1, true); // the shop counter
   b.collider(-53.2, -50.4, 746.8, 749.6, 0, 1.0, true); // the plush table
   b.collider(-48.3, HX1, 744, 750.8, 0, 2.2, true); // shelves along the east wall

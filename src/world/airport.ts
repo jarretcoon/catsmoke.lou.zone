@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { airportCheckInCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import { getVolumeGain, onVolumeChange } from '../audioPrefs';
@@ -958,6 +959,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
   // A gate bar at the east end: yard drinks before the flight
   b.collider(144.9, 146.1, 856.8, 862.6, 0, 1.15, true);
   b.shopSpots.push({ kind: 'bar', position: v3(143.4, 0, 859.7), radius: 2.4, label: 'Terminal 1 Gate Bar' });
+  fixtureSpot(b, { catalog: airportCheckInCatalog(), label: 'Harry Reid Check-In', hint: 'a boarding pass, a luggage tag, a pretzel', x: 82, z: 851.6, ex: 102, ez: 851.6, radius: 2.4 });
 
   const gate = {
     minX: x0 + 0.3,

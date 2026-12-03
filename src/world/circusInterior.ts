@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boothCatalog, boothTitle, cartCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { R as AR, type Rect } from './interiorAtlas';
 import {
@@ -1309,6 +1310,10 @@ function layoutBigTop(
     const [bx, bz] = P(17.05, th);
     const ry = rotIn(th);
     const W = 3.6;
+    if (kind !== 'wheel') {
+      const [sx, sz] = P(15.9, th);
+      fixtureSpot(b, { catalog: boothCatalog(kind), label: `Midway ${boothTitle(kind)}`, hint: 'a game, a plush, a prize', x: sx, y: DECK_Y, z: sz, radius: 2.4 });
+    }
     k.at(bx, DECK_Y, bz, ry, () => {
       // back wall + side posts + counter
       k.box(M, 0x2a1440, 0, 1.35, -0.75, W, 2.7, 0.08);
@@ -1470,6 +1475,8 @@ function layoutBigTop(
       cq(k, cGlow(), pop ? C.popcorn : C.candy, 0, 1.82, 0.31, 1.0, 0.25, 0, 0, 0xffffff);
       const seller = k.world(0, 0, -0.75);
       ppl.standing.push({ x: seller.x, y, z: seller.z, rot: k.worldRot(0), shirt: pop ? 0xd0122e : 0xff8ad0, vest: 0xffffff });
+      const front = k.world(0.3, 0, 1.0);
+      fixtureSpot(b, { catalog: cartCatalog(pop), label: pop ? 'Popcorn Cart' : 'Cotton Candy Cart', hint: pop ? 'buttered popcorn, a big bucket' : 'cotton candy, a candy apple', x: front.x, y, z: front.z, radius: 1.8 });
     });
   };
   cart(cx + 9.5, 0, cz + 4.6, -PI / 2 - 0.3, true);

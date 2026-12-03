@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { stairs } from './buildings';
 import { buildCasinoFloor } from './casinos';
@@ -208,6 +209,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   k.box(wood, 53, 0.55, -249.6, 12, 1.1, 1.1);
   k.box(marbleWhite(), 53, 1.14, -249.6, 12.3, 0.08, 1.4);
   b.collider(47, 59, -250.3, -248.9, 0, 1.18, true);
+  fixtureSpot(b, { catalog: deskCatalog('Venetian'), label: 'Venetian Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 48, z: -249.6, ex: 58, ez: -249.6, radius: 2.4 });
   const { tex: venSigns } = signAtlas(
     ['THE VENETIAN', 'GRAND CANAL SHOPPES', 'BURBERRY', 'SEPHORA', 'MICHAEL KORS', 'TAG HEUER', 'MASCHERE DI VENEZIA', 'GELATERIA', 'GRAND LUX CAFE', 'KATE SPADE', 'TIFFANY & CO.', 'ROLEX', 'CAFFÈ FLORIAN', 'VERSACE', 'MURANO GLASS', 'GONDOLA GIFTS', 'CASINO', 'TO THE LOBBY'],
     'venetian'

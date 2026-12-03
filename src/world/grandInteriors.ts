@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer } from './builder';
 import type { WorldBuilder } from './builder';
@@ -535,6 +536,7 @@ export function buildBellagioLobby(b: WorldBuilder): void {
   k.box(gilt, deskX + 0.62, 0.95, 81, 0.04, 0.08, 18);
   k.box(gilt, deskX + 0.62, 0.15, 81, 0.04, 0.1, 18);
   b.collider(deskX - 0.75, deskX + 0.75, 72, 90, 0, 1.18, true);
+  fixtureSpot(b, { catalog: deskCatalog('Bellagio'), label: 'Bellagio Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: deskX, z: 73, ex: deskX, ez: 89, radius: 2.4 });
   const panel = mat(0x5a3a22, 0.5, 0.1);
   for (let z = 72.5; z < 90; z += 3.4) {
     k.box(panel, x0 + 0.08, 4.2, z, 0.12, 6.4, 2.8);

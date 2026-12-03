@@ -1,4 +1,5 @@
 import type { WorldBuilder } from './builder';
+import { boxOfficeCatalog } from './walkinFixtures';
 import { ShopAtlas, type SignSpec } from './frontAtlas';
 import { FrontCluster } from './frontKit';
 import { registerSigns, shopFront, type SFront } from './midStripFront';
@@ -52,7 +53,7 @@ const FRONTS: SFront[] = [
   { id: 'lululemon', ...harmon, a0: 83, a1: 90, wall: 0xf0eee8, trim: 0xd31f37, sign: sg('lululemon', '#ffffff', '#d31f37', 'sans', { w: 512, h: 112 }), win: 'apparel', style: 'modern', shop: { kind: 'store', catalog: 'lululemon-mm', label: 'lululemon (Miracle Mile)', hint: 'leggings and a lot of calm' } },
   { id: 'diva', ...harmon, a0: 90, a1: 96, wall: 0x3a0a3a, trim: 0xff6ad0, sign: sg('Original Diva', '#ffd0f0', '#3a0a3a', 'script', { look: 'neon', border: '#ff6ad0', w: 384, h: 112 }), win: 'jewelry', style: 'modern', shop: { kind: 'store', catalog: 'original-diva', label: 'Original Diva', hint: 'bling and showgirl jewellery' } },
   { id: 'rockit', ...harmon, a0: 96, a1: 103.5, wall: 0x6a1a14, trim: 0xf0a020, sign: sg('ROCK IT', '#ffffff', '#d81e2a', 'block', { border: '#f0a020', sub: 'MEXICAN BAR', w: 512, h: 144 }), win: 'bar', style: 'stucco', awning: 'awn:orange', awnDepth: 1.0, shop: { kind: 'store', catalog: 'rock-it', label: 'Rock IT Mexican Bar', hint: 'margaritas by the pitcher' } },
-  { id: 'vbox', ...harmon, a0: 103.5, a1: 109.5, wall: 0x1a0f2e, trim: 0xffd56a, sign: sg('V THEATER', '#ffd56a', '#1a0f2e', 'deco', { look: 'channel', border: '#ffd56a', sub: 'BOX OFFICE', w: 384, h: 112 }), win: 'lobby', style: 'modern', label: 'V Theater box office' },
+  { id: 'vbox', ...harmon, a0: 103.5, a1: 109.5, wall: 0x1a0f2e, trim: 0xffd56a, sign: sg('V THEATER', '#ffd56a', '#1a0f2e', 'deco', { look: 'channel', border: '#ffd56a', sub: 'BOX OFFICE', w: 384, h: 112 }), win: 'lobby', style: 'modern', label: 'V Theater box office', shop: { kind: 'store', catalog: boxOfficeCatalog('vtheater-box', 'V Theater Box Office', 'Planet Hollywood • the variety show, nightly', ['V Theater Ticket (Variety Show)', 'A seat in the third row, nearest the juggler. Collectible.', 45]), label: 'V Theater Box Office', hint: 'tonight’s seats, a poster' } },
 ];
 
 registerSigns(A, FRONTS);

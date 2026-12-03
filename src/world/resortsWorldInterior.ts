@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -303,6 +304,7 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
 
   // front desk along the west wall, under the lotus; the lobby lounge
   b.collider(ix0 + 1.2, ix0 + 3.1, DOOR_S - 5, DOOR_S + 5, 0, 1.2, true);
+  fixtureSpot(b, { catalog: deskCatalog('Resorts World'), label: 'Resorts World Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: ix0 + 2.15, z: DOOR_S - 4, ex: ix0 + 2.15, ez: DOOR_S + 4, radius: 2.4 });
   // the Lotus Gift Shop: a counter along the south wall of the lobby
   b.collider(-61, -53, iz1 - 1.6, iz1 - 0.6, 0, 1.15, true);
   b.shopSpots.push({ kind: 'store', catalog: 'rw-lotus-shop', position: new THREE.Vector3(-57, 0, iz1 - 3.2), radius: 2.2, label: 'Lotus Gift Shop', hint: 'robes, pins and a lucky cat' });
