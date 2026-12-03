@@ -905,6 +905,41 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     } satisfies Rideable);
   });
 
+  // The PR check puts the traffic back where it was built before every view (`__game.resetSim`).
+  b.onReset(() => {
+    // taken once the game is up, so it also holds the cars main.ts and rideshare.ts add to this array
+    const carHome = cars.map((c) => ({ c, x: c.mesh.position.x, y: c.mesh.position.y, z: c.mesh.position.z, ry: c.mesh.rotation.y, laneX: c.laneX, speed: c.speed, axis: c.axis, dir: c.dir }));
+    const busHome = buses.map((bus) => ({ bus, x: bus.mesh.position.x, y: bus.mesh.position.y, z: bus.mesh.position.z, ry: bus.mesh.rotation.y, speed: bus.speed, wheels: bus.wheels.map((w) => w.rotation.x) }));
+    return () => {
+      for (const h of carHome) {
+        const c = h.c;
+        c.mesh.position.set(h.x, h.y, h.z);
+        c.mesh.rotation.set(0, h.ry, 0);
+        c.laneX = h.laneX;
+        c.speed = h.speed;
+        c.axis = h.axis;
+        c.dir = h.dir;
+        c.hijacked = false;
+        c.parked = false;
+        c.curbside = false;
+        c.bumped = false;
+        c.latV = 0;
+        c.blockedT = 0;
+        c.shoveT = 0;
+      }
+      for (const h of busHome) {
+        const bus = h.bus;
+        bus.mesh.position.set(h.x, h.y, h.z);
+        bus.mesh.rotation.set(0, h.ry, 0);
+        bus.speed = h.speed;
+        bus.stopTimer = 0;
+        bus.lastStop = NaN;
+        bus.swing = 0;
+        bus.wheels.forEach((w, k) => (w.rotation.x = h.wheels[k]));
+      }
+    };
+  });
+
   return { buses, cars };
 }
 
