@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
-import { type FarCar, farCars, nearestFarCar, releaseFarCar, stealReach } from './world/carPool';
+import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
 
 export interface DriveInput {
@@ -101,7 +101,7 @@ export class PlayerDriving {
   /** Seat position + yaw for the cat while driving. */
   seat(out: THREE.Vector3): THREE.Vector3 {
     const car = this.car!;
-    const local = new THREE.Vector3(0.42, 0.62, 0.25).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading);
+    const local = (openSeat(car) ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading);
     return out.copy(car.mesh.position).add(local);
   }
 

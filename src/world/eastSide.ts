@@ -8,6 +8,7 @@ import { buildVenetianInteriors } from './grandVenetian';
 import { buildSphereVenue } from './sphere';
 import { harrahsSigns, horseshoeSigns, linqSigns, palazzoSigns, venetianSigns } from './stripSigns';
 import { phMarquee, phName, phRibbon } from './phFront';
+import { phClippedBoard } from './phBoard';
 import { arcDeTriomphe, eiffelTower, parisBalloon } from './parisIcons';
 import { flamingoFront, flamingoTowerSigns } from './flamingoFront';
 import { carnavalTent, harrahsArch } from './harrahsFront';
@@ -45,7 +46,7 @@ function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, 
 // ---------------------------------------------------------------- Planet Hollywood / Miracle Mile (+ ABC Stores)
 function buildPlanetHollywood(b: WorldBuilder): void {
   const pod = mat(0x24242c, 0.5, 0.4);
-  b.box(41.5, 0, 130, 41, 14, 28, pod, true);
+  // (the north block, x 21..62 z 116..144, is the walk-in casino now: planetHollywoodInterior.ts, same footprint and height)
   b.box(41.5, 0, 189, 41, 14, 34, pod, true);
   b.box(51, 0, 158, 22, 14, 28, pod, true);
   b.box(30.5, 7, 158, 19, 7, 28, pod, true);
@@ -57,7 +58,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
   ];
   boards.forEach((led, i) => {
     const z = i === 0 ? 130 : 190;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(i === 0 ? 24 : 30, 12), new THREE.MeshBasicMaterial({ map: led.tex }));
+    const m: THREE.Object3D = i === 0 ? phClippedBoard(led.tex, 24, 10.6, 13.3) : new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ map: led.tex }));
     m.rotation.y = -Math.PI / 2;
     b.add(m, 20.9, 7.5, z);
     led.at(20.9, 7.5, z); // only redraws while the camera is near
@@ -587,7 +588,7 @@ function buildLinq(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'slapper', x: 16, z: -112, facing: -Math.PI / 2 });
 
   const linqSkin = { wall: '#e8ebef', mullion: '#ffffff', glass: '#4a6a8a', lit: '#e8f4ff', cols: 10, rows: 20, style: 1 as const, seed: 111 };
-  tower(b, { x: 39, z: -128, w: 34, d: 20, h: 28, facade: linqSkin, crownGlow: 0.5, washStrength: 0.3, washZone: 5 }); // soft crown so the LINQ letters read
+  tower(b, { x: 39, z: -128, w: 34, d: 20, h: 19, y: 9, facade: { ...linqSkin, rows: 14 }, crownGlow: 0.5, washStrength: 0.3, washZone: 5 }); // lifted onto the walk-in casino (linqInterior.ts); soft crown so the LINQ letters read
   linqSigns(b); // LINQ crown letters + the promenade gateway sign (stripSigns.ts)
   // the hexagon-tiled corner box at the north end, THE LINQ in thin white letters, purple fins (eastExtras.ts)
   linqHexBox(b, 20.4, 27.4, -141.4, -132.4, 10);
@@ -631,11 +632,8 @@ function buildHarrahs(b: WorldBuilder): void {
   b.zone("Harrah's Las Vegas", 19, 90, -186, -140);
 
   b.box(31, 0, -206, 22, 10, 34, mat(0xe2d6bf, 0.65), true);
-  // Storefronts, gold canopy over the casino doors, the hotel floor's windows, cornice (stripFronts.ts)
-  casinoRoyaleFront(b, 20, -223, -189, 10, -200);
-  // the real order, south to north: McDonald's under the golden arches, the casino under its gold dome and
-  // magenta sign, the pharmacy with Denny's upstairs and the fork pylon (eastExtras.ts)
-  casinoRoyaleDressing(b, 20, -223, -189, 10, -200);
+  // the Victorian pastel row (McDonald's, the casino, Chipotle, Outback, Best Western, Walgreens + Denny's)
+  // is built in frontageCasinoRoyaleHarrahs.ts, from the frontage stage
   b.zone('Casino Royale', 19, 42, -224, -188);
   b.crowd.tourists.push({ pts: [[16, -142], [16, -224]], prop: 'bag' }, { pts: [[14, -222], [14, -146]], prop: 'camera' });
 }

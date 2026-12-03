@@ -102,15 +102,15 @@ The field order is listed at the top of `worker/index.ts`.
 
 ## Checks
 
-Every pull request runs the **Game check** (`.github/workflows/check.yml`; about 25 minutes). It builds the game
+Every pull request runs the **Game check** (`.github/workflows/check.yml`; about 25 to 40 minutes, each shard times out at 60). It builds the game
 (`bun run build`, which type-checks first) and a check copy of it (`bun run build:check`: the live build plus the
 `window.__game` test hooks), opens the check copy in headless Chromium with software WebGL (GitHub's machines have no GPU),
 and:
 
 1. Fails if any file of the live build is over Cloudflare's 25 MiB per-file limit (sizes are otherwise only reported, with no budget).
 2. Fails if the game doesn't reach "Ready", prints any console error or uncaught exception, or a request fails. (Console warnings don't fail.)
-3. Starts a new game and takes the fixed **postcards** in `checks/postcards.json`: a place, a time of day and a camera
-   each. Every postcard is measured for **draw calls** (the same on any machine, so it catches heavy changes; each has a
+3. Starts a new game and takes the fixed **postcards** in `checks/postcards.json` plus one file per branch in
+   `checks/postcards.d/`: a place, a time of day and a camera each. Every postcard is measured for **draw calls** (the same on any machine, so it catches heavy changes; each has a
    budget, `maxCalls`), triangles, brightness, how much is blown out to white, and whether it came out black. A postcard
    fails when it is over its draw-call budget or comes out black; a mostly white one only warns.
 
@@ -121,7 +121,8 @@ The required check is the joined "Game check" job. Reading a failure: open the f
 
 - **A new view or heavier content** (a shop, a sign wall, a crowd) can push a postcard over its `maxCalls`. Fix the content if you
   can; if the new total is the honest cost, raise that postcard's `maxCalls` in the same pull request.
-- **Add a postcard** for new content by adding an entry to `checks/postcards.json` (`id`, `label`, `time`, `tp` [x, y, z],
+- **Add a postcard** for new content by adding an entry to `checks/postcards.d/<your-branch>.json` (one file per branch, so
+  pull requests never conflict on the same lines; `checks/postcards.json` holds the original set) (`id`, `label`, `time`, `tp` [x, y, z],
   `cam` [yaw, pitch, distance], `maxCalls`; optional `keys`, `face`, `press`, `settle`). Aim for a view that shows the new thing.
 - A run for a pull request is cancelled when the branch is pushed again. Failures that mention a budget are real, not flakes:
   the draw-call counts don't depend on the machine.

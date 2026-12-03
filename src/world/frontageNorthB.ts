@@ -1,0 +1,12 @@
+import type { WorldBuilder } from './builder';
+import { buildFrontageCasinoRoyaleHarrahs } from './frontageCasinoRoyaleHarrahs';
+import { buildFrontagePalazzoVenetian } from './frontagePalazzoVenetian';
+
+/*
+ * The middle-north frontage (north-b): the Palazzo and Venetian, the Casino Royale block and Harrah's,
+ * the LINQ's Strip row, the Caesars Strip side and the Flamingo's north frontage. One file per area.
+ */
+export function buildFrontageNorthB(b: WorldBuilder): void {
+  buildFrontagePalazzoVenetian(b);
+  buildFrontageCasinoRoyaleHarrahs(b);
+}

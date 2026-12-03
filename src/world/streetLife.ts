@@ -126,20 +126,20 @@ function buildPorteCocheres(b: WorldBuilder): void {
     b.add(clutterAll(g), x, 0, z, rot);
   };
   // Bellagio (drive x −85…−19 along z 100…109; canopy at x −96)
-  carQueue(b, -82, 102.2, 'x', -1, 5, 0);
+  carQueue(b, -77.5, 102.2, 'x', -1, 5, 0); // starts east of the Conservatory's Bellagio Dr door (x −85…−81)
   stand(-88, 98.2, 0);
   cart(-92, 98.4, Math.PI / 2);
   cart(-99, 98.6, Math.PI / 2 + 0.3);
   taxiSign(-76, 98.4, 0);
   // Wynn (drive x 19…55 along z −557…−549; canopy at x 33…47)
   carQueue(b, 31, -551, 'x', 1, 3, 2);
-  stand(40, -547.6, Math.PI);
+  stand(35.6, -547.6, Math.PI); // not on the Encore north door (x 37..43)
   cart(44, -547.8, Math.PI / 2);
   taxiSign(30, -547.6, Math.PI);
   // Fontainebleau (canopy x 22.6…28.4, z −772…−758)
-  carQueue(b, 25.5, -750, 'z', -1, 3, 4);
-  stand(29.2, -764, -Math.PI / 2);
-  cart(29.4, -769, 0);
+  carQueue(b, 25.5, -750, 'z', -1, 2, 4); // two cars: a third would stand on Elvis Presley Blvd's north sidewalk (z -733.8, elvisPresley.ts)
+  stand(29.2, -757.5, -Math.PI / 2); // off the door span (z -768.5..-761.5) so the porte-cochère walks in
+  cart(29.4, -773, 0);
   // Mandalay Bay (drive x −40…−24 at z 655…669; canopy at x −43)
   carQueue(b, -30, 659, 'x', -1, 2, 1);
   stand(-38.8, 653.4, 0);

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
+import { getVolumeGain, onVolumeChange } from '../audioPrefs';
 import { viewer, type WorldBuilder } from './builder';
+import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
 import { buildSlots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
@@ -27,6 +29,7 @@ export function buildAirport(b: WorldBuilder): void {
   buildRunways(b, mg);
   buildTerminal1(b, mg);
   buildGates(b, mg);
+  buildGateTurnovers(b, T1_GATES.slice(0, 2), GATE_NOSE_Z);
   buildSignature(b, mg);
   buildFarSide(b, mg);
   mg.flush(b);
@@ -1147,11 +1150,11 @@ function buildGates(b: WorldBuilder, mg: Merger): void {
     mg.beam(steel, v3(legP.x, 0.6, legP.z), v3(legP.x, legP.y - 1, legP.z), 0.22, 6);
     mg.box(mat(0x2a2d33, 0.6), legP.x, 0.35, legP.z, 2.2, 0.7, 0.9, ang);
     mg.box(steel, door.x - 0.4, door.y + 0.2, door.z, 1.4, 2.8, 1.8);
-    // Ground crew kit: tug + baggage carts, belt loader, catering truck
+    // Ground crew kit: tug + baggage carts, belt loader, catering truck (gates 1-2 get the live turnover: gateTurnover.ts)
     const tz = GATE_NOSE_Z + 19;
-    mg.box(mat(0x2a6ad8, 0.5), gx + 5.5, 0.6, tz, 1.4, 1.0, 2.2);
-    mg.box(mat(0x2a2d33, 0.4), gx + 5.5, 1.35, tz - 0.4, 1.2, 0.6, 1.0);
-    for (let c = 0; c < 3; c++) {
+    if (i >= 2) mg.box(mat(0x2a6ad8, 0.5), gx + 5.5, 0.6, tz, 1.4, 1.0, 2.2);
+    if (i >= 2) mg.box(mat(0x2a2d33, 0.4), gx + 5.5, 1.35, tz - 0.4, 1.2, 0.6, 1.0);
+    for (let c = 0; c < (i >= 2 ? 3 : 0); c++) {
       mg.box(mat(0x5a6068, 0.6), gx + 5.5, 0.55, tz + 2.6 + c * 2.6, 1.4, 0.3, 2.2);
       mg.box(mat(0x2c6e46, 0.7), gx + 5.5, 1.25, tz + 2.6 + c * 2.6, 1.42, 0.08, 2.24);
       for (const sd of [-1, 1]) mg.box(mat([0xc8202e, 0x2d6fd8, 0x111216][(c + i) % 3], 0.5), gx + 5.5 + sd * 0.35, 0.9, tz + 2.6 + c * 2.6, 0.45, 0.4, 1.6);
@@ -1640,7 +1643,11 @@ class JetSound {
       whine.gain.value = 0;
       src.connect(lp).connect(gain).connect(pan);
       osc.connect(bp).connect(whine).connect(pan);
-      pan.connect(ctx.destination);
+      // the player's volume (audioPrefs.ts), like every other sound
+      const out = ctx.createGain();
+      out.gain.value = getVolumeGain();
+      onVolumeChange(() => out.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.05));
+      pan.connect(out).connect(ctx.destination);
       src.start();
       osc.start();
       this.ctx = ctx;

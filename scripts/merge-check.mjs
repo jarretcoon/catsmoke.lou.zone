@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { summaryLines } from './check-report.mjs';
+import { loadPostcards } from './postcards-config.mjs';
 
 const [shardsDir, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const expected = +(process.argv.find((a) => a.startsWith('--shards='))?.slice(9) ?? 0);
@@ -40,7 +41,7 @@ for (let i = 1; i <= n; i++) {
 
 // Views back in postcards.json order (the shards dealt them round-robin).
 const cfgPath = path.join(process.cwd(), 'checks', 'postcards.json');
-const order = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')).views.map((v) => v.id) : [];
+const order = fs.existsSync(cfgPath) ? loadPostcards(process.cwd()).views.map((v) => v.id) : [];
 const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
 const views = found.flatMap((s) => s.m.views).sort((a, b) => rank(a.id) - rank(b.id));
 const missing = order.filter((id) => !views.some((v) => v.id === id));

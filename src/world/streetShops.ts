@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { BX, CY, K, lampGlow, part, signs } from './backOfHouse';
 import { mat } from './props';
+import { ELVIS_PRESLEY_Z } from './strip';
 import { InteriorKind, interiorCell, interiorMaterial, interiorPaneGeometry, lightPoolMaterial, litterGeometry, litterMaterial, PANE, POSTER_COUNT, posterGeometry, registerStreetTick, signGeometry } from './streetTextures';
 import { rng } from './textures';
 
@@ -189,29 +190,29 @@ export function buildStreetShops(b: WorldBuilder): void {
     registerStreetTick(b);
     tickReady = true;
   }
-  // East: the Walgreens / Casino Royale gap
-  shopRow(b, 1, -187.5, [
-    { kind: 'pharmacy', sign: 'pharmacy', width: 11, awning: AWNINGS.red, spot: 'abc', label: 'Pharmacy & Liquor' },
-    { kind: 'shirts', sign: 'souvenirs', width: 8.6, awning: AWNINGS.navy, spot: 'boutique' },
-  ], { wall: 0xe2d8c6, height: 8, seed: 11, zoneName: 'Strip Shops (Casino Royale)' });
+  // East z -187.5..-166 (Harrah's Strip row: Starbucks, Ruth's Chris, Oyster Bar, Fulton Street Food Hall)
+  // is built in frontageCasinoRoyaleHarrahs.ts
 
   // Tropicana → Harmon (Polo Towers, the Waldorf front, Park MGM): the real shops are in
   // frontageTropHarmon.ts (Walgreens, CVS, The Crack Shack, Starbucks, …), where made-up rows stood.
 
   // West: the south-Strip strip mall (old-Vegas souvenir row)
-  const end = shopRow(b, -1, 724, [
+  // The row is split in two at z 757…771: the gap is the Strip gate of the Mandalay Bay plaza (mandalayGate.ts),
+  // so the plaza, the arena and the convention centre can be seen and walked into from the Strip.
+  shopRow(b, -1, 724, [
     { kind: 'chapel', sign: 'chapel', width: 8.6, awning: AWNINGS.pink },
     { kind: 'trinkets', sign: 'souvenirs', width: 11, awning: AWNINGS.teal, variant: 1, spot: 'boutique' },
     { kind: 'slots', sign: 'slots', width: 11, awning: AWNINGS.red },
+  ], { wall: 0xe8d8b8, height: 6.5, seed: 15, zoneName: 'South Strip Souvenir Row' });
+  shopRow(b, -1, 771, [
     { kind: 'daiquiri', sign: 'daiquiri', width: 8.6, awning: AWNINGS.pink, variant: 1, spot: 'bar', label: 'Frozen Daiquiri Bar' },
     { kind: 'coffee', sign: 'coffee', width: 6, awning: AWNINGS.green, variant: 1 },
     { kind: 'smoke', sign: 'smoke', width: 8.6, awning: AWNINGS.black, variant: 1, spot: 'abc', label: 'South Strip Smoke Shop' },
-  ], { wall: 0xe8d8b8, height: 6.5, seed: 15, zoneName: 'South Strip Souvenir Row' });
-  void end;
+  ], { wall: 0xe8d8b8, height: 6.5, seed: 17, zoneName: 'South Strip Shops' });
   chapelKiosk(b, -15.5, 728, Math.PI / 2);
 
-  // East: the giant gift shop at the north end
-  shopRow(b, 1, -733, [
+  // East: the giant gift shop at the north end (just south of Elvis Presley Blvd, elvisPresley.ts)
+  shopRow(b, 1, ELVIS_PRESLEY_Z + 8.8, [
     { kind: 'shirts', sign: 'souvenirs', width: 13.6, awning: AWNINGS.gold, spot: 'boutique', label: 'Giant Gift Shop' },
     { kind: 'trinkets', sign: 'souvenirs', width: 8.6, awning: AWNINGS.gold, variant: 1 },
   ], { wall: 0xf0e2c0, height: 9, seed: 16, zoneName: 'Giant Gift Shop' });

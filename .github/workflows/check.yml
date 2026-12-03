@@ -19,13 +19,13 @@ jobs:
     # quick as views are added: add a number to the matrix (and --shards= below) when the shards get slow.
     # Each shard builds the game, loads it in a headless browser and takes its share of the snapshots.
     # Read-only: it never writes to the repo. Shard 1 also checks the build's file sizes and first download.
-    name: Game check (${{ matrix.shard }}/4)
+    name: Game check (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
-    timeout-minutes: 40 # ~15 postcards at 15-30 s each on software WebGL, plus the build and the load
+    timeout-minutes: 60 # ~35 postcards at 15-30 s each on software WebGL, plus the build and the load (was 40: slow runners cancelled shards at 40:15 on 12-02)
     strategy:
       fail-fast: false # let every shard finish, so one run shows every problem
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
 
@@ -100,7 +100,7 @@ jobs:
 
       - name: Join the shards
         id: merge
-        run: node scripts/merge-check.mjs shards check-out --shards=4 # = the shard matrix's size
+        run: node scripts/merge-check.mjs shards check-out --shards=6 # = the shard matrix's size
 
       - name: Write the job summary
         if: always() && hashFiles('check-out/summary.md') != ''
