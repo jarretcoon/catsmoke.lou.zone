@@ -1,6 +1,7 @@
 // Builds the PR comment for the game check: problems, then each postcard side by side with main's.
 // Usage: node scripts/pr-comment.mjs <metrics.json> <main-metrics.json|-> <pr image base URL> <main image base URL|-> <run URL>
 import fs from 'node:fs';
+import { callsAllowed } from './check-report.mjs';
 
 const [metricsPath, basePath, prImg, mainImg, runUrl] = process.argv.slice(2);
 const m = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
@@ -34,7 +35,7 @@ out.push(showMain ? '|:--|:--:|:--:|' : '|:--|:--:|');
 const img = (b, id) => `<img src="${b}/${id}.jpg" width="320">`;
 for (const v of m.views) {
   const b = baseViews.get(v.id);
-  const over = v.maxCalls && v.calls > v.maxCalls ? ' ❌' : '';
+  const over = v.maxCalls && v.calls > callsAllowed(v.maxCalls) ? ' ❌' : '';
   const cell = [
     `**${v.label}**`,
     `draw calls ${delta(b?.calls, v.calls)}${over} (budget ${fmt(v.maxCalls)})`,
