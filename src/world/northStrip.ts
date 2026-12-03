@@ -359,14 +359,17 @@ function buildFashionShow(b: WorldBuilder): void {
 
   // Department stores behind (their names peek over the mall roof)
   const stores: Array<[number, number, number, number, string, string, string]> = [
-    [-420.5, -438.5, 17, 0xcdbfa6, 'NEIMAN MARCUS', '#2a2420', '#f4ecdc'],
-    [-439, -456.5, 16, 0xf0efe9, 'SAKS FIFTH AVENUE', '#111111', '#ffffff'],
-    [-457, -475, 18, 0xb9bcc2, 'NORDSTROM', '#0e0e10', '#ffffff'],
+    // five anchors in the 54 m between Spring Mountain Rd and Fashion Show Dr (the slices are fashionShowAnchors.ts's ANCHORS)
+    [-420.5, -431.2, 17, 0xcdbfa6, 'NEIMAN MARCUS', '#2a2420', '#f4ecdc'],
+    [-431.6, -442.1, 16, 0xf0efe9, 'SAKS FIFTH AVENUE', '#111111', '#ffffff'],
+    [-442.5, -453.3, 18, 0xb9bcc2, 'NORDSTROM', '#0e0e10', '#ffffff'],
+    [-453.7, -464.3, 17, 0xd1b896, "MACY'S", '#c8102e', '#ffffff'],
+    [-464.7, -475, 16, 0xe6dccb, "DILLARD'S", '#16382e', '#f0e4c4'],
   ];
   for (const [z0, z1, h, color, name, bg, fg] of stores) {
     const zc = (z0 + z1) / 2;
     b.box(-125, 0, zc, 42, h, Math.abs(z1 - z0), mat(color, 0.7), true);
-    b.add(neonSign(name, bg, fg, Math.abs(z1 - z0) - 3, 1.9, undefined, 0.2), -103.8, h - 2, zc, HALF_PI);
+    b.add(neonSign(name, bg, fg, Math.abs(z1 - z0) - 2, 1.7, undefined, 0.2), -103.8, h - 2, zc, HALF_PI);
     b.building(-125, zc, 42, Math.abs(z1 - z0), '#' + new THREE.Color(color).getHexString());
   }
 
