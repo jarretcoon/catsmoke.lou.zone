@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bakeGroup } from '../meshBake';
-import type { PlatformBox, WorldBuilder } from './builder';
+import { bakeGroup, bakeHierarchy } from '../meshBake';
+import { type PlatformBox, viewer, type WorldBuilder } from './builder';
 import { carveBox } from './carPool';
 import type { TrafficCar } from './strip';
 import { buildBoxTruck, buildSemi, type SemiOpts } from './trucks';
@@ -68,6 +68,25 @@ export interface Scripted {
 }
 export const scripts = new WeakMap<TrafficCar, Scripted>();
 
+/**
+ * A scripted vehicle casts its shadow only when the camera is near it (45 m): across the apron nobody can see that shadow,
+ * and each shadowing mesh is another draw call in the shadow pass. Call it with the vehicle's spot every frame.
+ */
+function shadowWhenNear(still: THREE.Object3D): (x: number, z: number) => void {
+  const casters: THREE.Mesh[] = [];
+  still.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.castShadow) casters.push(m);
+  });
+  let on = true;
+  return (x, z) => {
+    const near = (viewer.cam.x - x) ** 2 + (viewer.cam.z - z) ** 2 < 45 * 45;
+    if (near === on) return;
+    on = near;
+    for (const m of casters) m.castShadow = near;
+  };
+}
+
 export interface ScriptOpts {
   /** Where the vehicle belongs, and how far Lou has to be from it before a ditched vehicle goes back on its rounds. */
   home: THREE.Vector3;
@@ -111,9 +130,10 @@ export function spawnHitched(b: WorldBuilder, h: HitchedSpec, kx: number, kz: nu
   still.position.set(kx, 0, kz);
   still.rotation.y = yaw;
   if (script) {
-    bakeGroup(still);
+    bakeHierarchy(still); // the tractor and the carts are groups of their own: each is merged (a whole train is a few meshes, not eighteen)
     b.scene.add(still);
   } else b.add(still);
+  const shadow = shadowWhenNear(still);
   const mesh = new THREE.Group();
   const trailer = new THREE.Group();
   b.scene.add(mesh);
@@ -153,6 +173,7 @@ export function spawnHitched(b: WorldBuilder, h: HitchedSpec, kx: number, kz: nu
           still.position.set(x, 0, z);
           still.rotation.y = ya;
           still.visible = !away;
+          shadow(x, z);
           car.away = away;
           mesh.position.set(x + s * kp, 0, z + c * kp);
           mesh.rotation.y = ya;
@@ -311,9 +332,10 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
   still.position.set(o.x, 0, o.z);
   still.rotation.y = o.yaw;
   if (o.script) {
-    bakeGroup(still);
+    bakeHierarchy(still);
     b.scene.add(still);
   } else b.add(still);
+  const shadow = shadowWhenNear(still);
   const mesh = new THREE.Group();
   mesh.position.set(o.x + sn * o.cz, 0, o.z + cs * o.cz);
   mesh.rotation.y = o.yaw;
@@ -367,6 +389,7 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
           still.position.set(x, 0, z);
           still.rotation.y = ya;
           still.visible = !away;
+          shadow(x, z);
           car.away = away;
           mesh.position.set(x + s * o.cz, 0, z + c * o.cz);
           mesh.rotation.y = ya;

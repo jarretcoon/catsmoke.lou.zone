@@ -1,10 +1,8 @@
 import * as THREE from 'three';
-import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
 import { lightPool, lotLight } from './backOfHouse';
-import { noteParkedCar } from './carPool';
-import { car, mat } from './props';
-import type { CarKind } from './props';
+import { mat } from './props';
+import { CarLot } from './sphereDistrict';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { signBoard } from './westKit';
 import { spawnShuttle } from './rig';
@@ -87,21 +85,20 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
   const palette = [0xf2f2f0, 0x2a2d33, 0x9aa0a8, 0x1f3f7a, 0xb8201e, 0xd9d9d6, 0x6c7078];
   const paint = mat(0xe9e9e4, 0.8);
   let n = 0;
+  const lot = new CarLot(); // instanced, like every parked lot: six draw calls for the whole yard, and each one is a car Lou can take
   for (const zc of [727.5, 733.5, 739.5, 745.2]) {
     for (let k = 0; k <= 8; k++) mg.box(paint, 37.4 + k * 2.5, 0.045, zc, 0.1, 0.01, 4.8);
     for (let k = 0; k < 8; k++) {
       if ((k * 7 + Math.round(zc)) % 11 === 0) continue; // a gap here and there, the cars that are out
       const x = 38.65 + k * 2.5;
-      // a real rental car, nose to the north fence: a sedan or an SUV Lou can take (the baked copy is cut out and the moving one stands in its place)
+      // a real rental car, nose to the north fence: a sedan or an SUV (the shapes are the lot cars' seeds 0 and 3), its wall goes when Lou takes it
       const color = palette[n % palette.length];
-      const kind: CarKind = n % 3 === 2 ? 'suv' : 'sedan';
+      const seed = n % 3 === 2 ? 3 : 0;
       n++;
-      const cc = car(kind, color);
-      bakeGroup(cc.group);
-      b.add(cc.group, x, 0, zc, Math.PI);
-      noteParkedCar(b, cc.group, kind, color, cc.length, b.collider(x - 1.0, x + 1.0, zc - cc.length / 2, zc + cc.length / 2, 0, 1.55, true));
+      lot.add(x, 0, zc, Math.PI, seed, color, b.collider(x - 1.0, x + 1.0, zc - 2.3, zc + 2.3, 0, 1.55, true));
     }
   }
+  lot.flush(b, 180);
 
   // the airport shuttle: a white bus nosed in by the north fence
   const bx = 49;

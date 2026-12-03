@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPool, loadingDock, lotLight, oleander, parkedCar, boxTruck, part, transformerBox } from './backOfHouse';
 import { spawnBoxTruck } from './rig';
-import { viewer, type WorldBuilder } from './builder';
+import { viewer, type PlatformBox, type WorldBuilder } from './builder';
 import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
@@ -471,10 +471,11 @@ const paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.
 const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2 });
 
 /** Parked cars collected per lot / garage, then drawn as 6 instanced meshes (3 shapes × paint/trim). */
-class CarLot {
-  readonly cars: Array<{ x: number; y: number; z: number; r: number; seed: number }> = [];
-  add(x: number, y: number, z: number, r: number, seed: number): void {
-    this.cars.push({ x, y, z, r, seed });
+export class CarLot {
+  readonly cars: Array<{ x: number; y: number; z: number; r: number; seed: number; color?: number; collider?: PlatformBox }> = [];
+  /** `color` picks the paint (otherwise it comes from the seed); `collider` is the car's standing wall, which goes when Lou takes the car. */
+  add(x: number, y: number, z: number, r: number, seed: number, color?: number, collider?: PlatformBox): void {
+    this.cars.push({ x, y, z, r, seed, color, collider });
   }
   flush(b: WorldBuilder, cull = 300): void {
     if (!this.cars.length) return;
@@ -506,7 +507,7 @@ class CarLot {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         const n = Math.abs(c.seed);
-        const color = CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
+        const color = c.color ?? CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
         pm.setColorAt(i, col.setHex(color));
         const far = makeFarCar(farKind(k, color), color, farSrc, true);
         far.x = c.x;
@@ -518,6 +519,12 @@ class CarLot {
           tm.setMatrixAt(i, zero);
           pm.instanceMatrix.needsUpdate = true;
           tm.instanceMatrix.needsUpdate = true;
+          const w = c.collider;
+          if (w) {
+            w.minX = w.maxX = w.minZ = w.maxZ = 1e6;
+            w.minY = -2000;
+            w.topY = -1000;
+          }
         };
         farList.push(far);
       });
