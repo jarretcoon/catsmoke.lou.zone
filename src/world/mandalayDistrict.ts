@@ -7,6 +7,8 @@ import { signBoard } from './westKit';
 import { buildMandalayBeach } from './mandalayBeach';
 import { buildMandalayConvention } from './mandalayConvention';
 import { buildLuxorTowers } from './luxorTowers';
+import { buildMandalaySkybridge } from './mandalaySkybridge';
+import { buildMandalayPlaceFront } from './mandalayPlaceFront';
 
 /**
  * The Mandalay Bay district (x −165…−19, z 620…806): the beach (mandalayBeach.ts), Four Seasons Dr and its
@@ -16,6 +18,8 @@ export function buildMandalayDistrict(b: WorldBuilder): void {
   buildMandalayBeach(b);
   buildMandalayConvention(b);
   buildLuxorTowers(b);
+  buildMandalaySkybridge(b);
+  buildMandalayPlaceFront(b);
   const mg = new Merger();
   buildFourSeasonsDrive(b, mg);
   buildCrown(b, mg);
