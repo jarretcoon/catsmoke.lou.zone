@@ -40,6 +40,7 @@ import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
+import { setGroundDetail } from './world/groundDetail';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { Hud, menuOpen } from './hud';
@@ -206,6 +207,7 @@ function applyQuality(): void {
   viewer.crowdScale = tier.crowd;
   setFurQuality(quality);
   anisotropy.set(tier.anisotropy);
+  setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
   composer?.setSize(window.innerWidth, window.innerHeight);
   resizeOutputPass(output, window.innerWidth, window.innerHeight);

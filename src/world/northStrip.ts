@@ -9,6 +9,7 @@ import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
+import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
@@ -158,7 +159,7 @@ function mergeAdd(b: WorldBuilder, objs: THREE.Object3D[], cast = true): void {
 function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base = '#d8ccb4', joint = '#bfb197'): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / 4, d / 4);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.01);
 }
