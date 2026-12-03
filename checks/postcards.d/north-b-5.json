@@ -1,0 +1,68 @@
+[
+  {
+    "id": "flamingo-strip-day",
+    "label": "The Flamingo's Strip counters: Cortadito, Havana 1957, Pan Asian Express, Bonanno's, Starbucks, La Subs & Salads (day)",
+    "time": "day",
+    "tp": [
+      16.5,
+      0.3,
+      -66
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 940
+  },
+  {
+    "id": "flamingo-strip-night",
+    "label": "The Flamingo's Strip counters under the pink neon (night)",
+    "time": "night",
+    "tp": [
+      16.5,
+      0.3,
+      -66
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 930
+  },
+  {
+    "id": "flamingo-seam-day",
+    "label": "X Burlesque marquee and box office, Flamingo Wine & Spirits at the Vanderpump seam (day)",
+    "time": "day",
+    "tp": [
+      16.5,
+      0.3,
+      -38
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 950
+  },
+  {
+    "id": "flamingo-marquee-day",
+    "label": "The Flamingo marquee: red and orange bloom, gold bulb panel, LED billboard and the LINQ High Roller banner, from over the Strip (day)",
+    "time": "day",
+    "tp": [22, 0.3, -55],
+    "face": 1.5708,
+    "cam": [-1.0, 0.32, 40],
+    "maxCalls": 1260
+  },
+  {
+    "id": "flamingo-marquee-night",
+    "label": "The Flamingo marquee lit: warm white script, bulb panel, LED billboard, orange and violet bands (night)",
+    "time": "night",
+    "tp": [22, 0.3, -55],
+    "face": 1.5708,
+    "cam": [-1.0, 0.32, 40],
+    "maxCalls": 1260
+  }
+]
