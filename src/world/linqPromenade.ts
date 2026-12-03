@@ -92,8 +92,6 @@ signRegion('s:harley', { text: 'HARLEY-DAVIDSON', style: 'block', fg: '#ff7a1a',
 signRegion('s:pier30', { text: 'PIER 30', sub: 'SURF • SWIM • STYLE', style: 'sans', fg: '#0a3a6a', bg: '#f4f4ee', look: 'panel' });
 signRegion('s:virgils', { text: "VIRGIL'S", sub: 'REAL BBQ • LIVE MUSIC', style: 'slab', fg: '#ffb04a', bg: '#1a0c08', look: 'channel', border: '#ffe0a0' });
 signRegion('s:skyshop', { text: 'SKY SHOP', sub: 'HIGH ROLLER GIFTS', style: 'sans', fg: '#35e0ff', bg: '#000000', look: 'neon' });
-signRegion('s:heli', { text: 'GRAND CANYON', sub: 'HELICOPTER TOURS', style: 'block', fg: '#ffffff', bg: '#c84a1a', look: 'panel' });
-signRegion('s:tix', { text: 'TIX4VEGAS', sub: 'HALF-PRICE SHOWS', style: 'block', fg: '#ffd24d', bg: '#3a0a5a', look: 'panel' });
 signRegion('s:squeeze', { text: 'SQUEEZE', sub: 'FROZEN DRINKS', style: 'block', fg: '#7dff6a', bg: '#000000', look: 'neon', border: '#ffd24d' });
 signRegion('s:highroller', { text: 'HIGH ROLLER', style: 'thin', fg: '#35e0ff', bg: '#000000', look: 'neon', w: 1024, h: 128 });
 
@@ -762,7 +760,7 @@ export function buildLinqPromenade(b: WorldBuilder): void {
   // string lights zig-zagging across the walk around the fountain plaza and the Strip end
   for (const x of [43, 55, 67, 79, 91, 119, 131]) stringLights(k, new THREE.Vector3(x, 4.9, LS), new THREE.Vector3(x + 6, 4.9, LN), 0.8);
 
-  // kiosks: Grand Canyon helicopter tours (by Tilted Kilt, as in the photos), Tix4Vegas, a drinks cart
+  // kiosk: the Squeeze drinks cart (the helicopter-tour and Tix4Vegas kiosks sold nothing and are gone)
   const kiosk = (x: number, z: number, sign: string, body: number) => {
     k.box(M(), body, x, 0.55, z, 3, 1.1, 1.6);
     k.box(M(), 0xf4efe6, x, 1.12, z, 3.2, 0.06, 1.8);
@@ -772,8 +770,6 @@ export function buildLinqPromenade(b: WorldBuilder): void {
     for (const s of [-1, 1]) aq(k, linqSignMat(b), r, x, 2.35, z + s * 0.82, 2.8, 0.7, s > 0 ? 0 : Math.PI);
     b.collider(x - 1.5, x + 1.5, z - 0.8, z + 0.8, 0, 1.1);
   };
-  kiosk(78, ZC, 's:heli', 0x2a2a6a);
-  kiosk(62, ZC, 's:tix', 0x3a0a5a);
   kiosk(46, ZC, 's:squeeze', 0x1a3a1a);
   b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(46, 0, ZC + 1.5), radius: 2.4, label: 'Squeeze frozen drinks', catalog: 'breeze', hint: 'daiquiris to go (🍹)' });
 

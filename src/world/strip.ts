@@ -638,7 +638,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   });
 
   // LED billboard trucks circling the Boulevard (middle lane, one each way)
-  const adLed = new LedBoard('TONIGHT', ['MAGIC • 7 & 9 PM', 'POOL PARTY SAT', 'ALL-YOU-CAN-EAT $39', 'FIGHT NIGHT LIVE', 'LOU THE CAT • WANTED'], ['#ff2c8a', '#2de2ff', '#ffd24d', '#7aff47', '#ff7a1a'], 512, 256);
+  const adLed = new LedBoard('LAS VEGAS', ['WELCOME TO THE STRIP', 'LOU THE CAT • WANTED'], ['#ff2c8a', '#2de2ff', '#ffd24d', '#7aff47', '#ff7a1a'], 512, 256);
   const adMat = new THREE.MeshBasicMaterial({ map: adLed.tex, color: 0xd8d8d8 });
   const adTrucks: THREE.Group[] = [];
   for (const [dir, z0] of [
