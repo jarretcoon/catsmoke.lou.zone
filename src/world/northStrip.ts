@@ -1241,6 +1241,12 @@ function buildAdventuredome(b: WorldBuilder): void {
   let armed = false;
   let done = false;
   let leadYaw = 0;
+  b.onReset(() => {
+    const home = { cs, state, timer, travel, rider, armed, done, leadYaw };
+    return () => {
+      ({ cs, state, timer, travel, rider, armed, done, leadYaw } = home);
+    };
+  });
   const look = new THREE.Vector3();
   const placeTrain = () => {
     trainCars.forEach((c, i) => {
@@ -1431,6 +1437,12 @@ function buildWynn(b: WorldBuilder): void {
   b.scene.add(frog);
   const showLight = b.light(0xffffff, 0, 34, (lx0 + lx1) / 2, 6, (lz0 + lz1) / 2);
   let showClock = 0;
+  b.onReset(() => {
+    const home = showClock;
+    return () => {
+      showClock = home;
+    };
+  });
   const tint = new THREE.Color();
   b.every((dt, t, night) => {
     showClock += dt;
@@ -1972,6 +1984,12 @@ function buildMonorail(b: WorldBuilder): void {
   let aboard: 'none' | 'waiting' | 'riding' = 'none';
   let armed = false;
   let done = false;
+  b.onReset(() => {
+    const home = { sPos, speed, state, timer, target, legDir, aboard, armed, done };
+    return () => {
+      ({ sPos, speed, state, timer, target, legDir, aboard, armed, done } = home);
+    };
+  });
   const VMAX = 15;
   const ACC = 1.3;
   const tp = new THREE.Vector3();
