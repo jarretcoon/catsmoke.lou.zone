@@ -126,7 +126,7 @@ function buildPorteCocheres(b: WorldBuilder): void {
     b.add(clutterAll(g), x, 0, z, rot);
   };
   // Bellagio (drive x −85…−19 along z 100…109; canopy at x −96)
-  carQueue(b, -82, 102.2, 'x', -1, 5, 0);
+  carQueue(b, -77.5, 102.2, 'x', -1, 5, 0); // starts east of the Conservatory's Bellagio Dr door (x −85…−81)
   stand(-88, 98.2, 0);
   cart(-92, 98.4, Math.PI / 2);
   cart(-99, 98.6, Math.PI / 2 + 0.3);
