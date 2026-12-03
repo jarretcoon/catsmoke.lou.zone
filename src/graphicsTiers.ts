@@ -40,13 +40,19 @@ export interface Tier {
   anisotropy: number;
   /** Ambient occlusion strength (0 = off): GTAO from the main pass's own depth, no second scene pass. */
   ao: number;
+  /**
+   * How full the sidewalk crowd is kept, 0-1 (viewer.crowdScale; streetCrowd.ts). The crowd is 4 draw calls however many
+   * people there are, so what it costs is the per-person update on the CPU and the vertex work: Low and Medium field fewer
+   * walkers and fewer people standing about, and none on the pedestrian bridges at Low.
+   */
+  crowd: number;
 }
 
 export const TIERS: Record<Quality, Tier> = {
-  low: { maxPixelRatio: 1, superSample: 1, shadows: false, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 0, drawDistance: 0.6, dynCull: 0.7, anisotropy: 0, ao: 0 },
-  medium: { maxPixelRatio: 1.25, superSample: 1, shadows: true, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 2, drawDistance: 0.85, dynCull: 1, anisotropy: 0, ao: 0 },
-  high: { maxPixelRatio: 2, superSample: 1, shadows: true, shadowSize: 2048, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 4, drawDistance: 1, dynCull: 1, anisotropy: 0, ao: 0 },
-  ultra: { maxPixelRatio: 2, superSample: 1.25, shadows: true, shadowSize: 4096, shadowRadius: 2.2, shadowExtent: 95, shadowAhead: 40, msaa: 4, drawDistance: 1.6, dynCull: 1.4, anisotropy: 16, ao: 0.8 },
+  low: { maxPixelRatio: 1, superSample: 1, shadows: false, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 0, drawDistance: 0.6, dynCull: 0.7, anisotropy: 0, ao: 0, crowd: 0.4 },
+  medium: { maxPixelRatio: 1.25, superSample: 1, shadows: true, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 2, drawDistance: 0.85, dynCull: 1, anisotropy: 0, ao: 0, crowd: 0.65 },
+  high: { maxPixelRatio: 2, superSample: 1, shadows: true, shadowSize: 2048, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 4, drawDistance: 1, dynCull: 1, anisotropy: 0, ao: 0, crowd: 1 },
+  ultra: { maxPixelRatio: 2, superSample: 1.25, shadows: true, shadowSize: 4096, shadowRadius: 2.2, shadowExtent: 95, shadowAhead: 40, msaa: 4, drawDistance: 1.6, dynCull: 1.4, anisotropy: 16, ao: 0.8, crowd: 1 },
 };
 
 /** Dev/test: tweak Ultra's numbers live (`__tiers.ultra.superSample = 1`, then `__applyQuality()`). */

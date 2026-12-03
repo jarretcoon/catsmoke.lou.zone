@@ -589,9 +589,11 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     // the middle Strip is the busiest stretch, and every sidewalk fills up after dark; even at noon it is never empty
     const mid = THREE.MathUtils.smoothstep(cam.z, -470, -400) * (1 - THREE.MathUtils.smoothstep(cam.z, 450, 520));
     const busy = THREE.MathUtils.clamp(0.5 + 0.2 * mid + 0.3 * night, 0, 1);
-    const nWalk = Math.round(N_WALK * Math.pow(busy, 1.5));
+    // Low and Medium graphics field fewer people (the per-person update is what costs; viewer.crowdScale, graphicsTiers.ts)
+    const scale = viewer.crowdScale;
+    const nWalk = Math.round(N_WALK * Math.pow(busy, 1.5) * scale);
     // how crowded the places people stop are: the first few slots everywhere, more of them the busier it gets
-    const standLevel = THREE.MathUtils.clamp((busy - 0.35) / 0.65, 0, 1);
+    const standLevel = THREE.MathUtils.clamp((busy - 0.35) / 0.65, 0, 1) * scale;
     if (!seeded) {
       for (const a of agents) if (a.mode === 'walk') a.z = cam.z + (R() - 0.5) * 2 * WINDOW;
       for (const a of agents) if (a.mode === 'bridge' && a.span) a.x = a.span.a + R() * (a.span.b - a.span.a);
@@ -815,7 +817,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         place(i, a, a.x, a.y, a.z, yaw, walk, a.pose);
       } else {
         const sp = a.span!;
-        fade(a, busy < 0.45 || d2cam > 120 * 120 ? 0 : 1, dt, d2cam);
+        fade(a, busy * scale < 0.45 || d2cam > 120 * 120 ? 0 : 1, dt, d2cam);
         const downNow = tickDown(a, dt);
         let p = sp.axis === 'x' ? a.x : a.z;
         if (!downNow) p += a.dir * a.speed * dt;
