@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { BX, CY, K, lampGlow, part, signs } from './backOfHouse';
 import { mat } from './props';
+import { ELVIS_PRESLEY_Z } from './strip';
 import { InteriorKind, interiorCell, interiorMaterial, interiorPaneGeometry, lightPoolMaterial, litterGeometry, litterMaterial, PANE, POSTER_COUNT, posterGeometry, registerStreetTick, signGeometry } from './streetTextures';
 import { rng } from './textures';
 
@@ -207,8 +208,8 @@ export function buildStreetShops(b: WorldBuilder): void {
   void end;
   chapelKiosk(b, -15.5, 728, Math.PI / 2);
 
-  // East: the giant gift shop at the north end
-  shopRow(b, 1, -733, [
+  // East: the giant gift shop at the north end (just south of Elvis Presley Blvd, elvisPresley.ts)
+  shopRow(b, 1, ELVIS_PRESLEY_Z + 8.8, [
     { kind: 'shirts', sign: 'souvenirs', width: 13.6, awning: AWNINGS.gold, spot: 'boutique', label: 'Giant Gift Shop' },
     { kind: 'trinkets', sign: 'souvenirs', width: 8.6, awning: AWNINGS.gold, variant: 1 },
   ], { wall: 0xf0e2c0, height: 9, seed: 16, zoneName: 'Giant Gift Shop' });

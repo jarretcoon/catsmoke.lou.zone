@@ -10,7 +10,7 @@ import { CROSSWALKS, crosswalkPhase, STRIP } from './strip';
  * The north Strip's cross streets west of the Boulevard (OSM ways "Fashion Show Drive", "Resorts World
  * Avenue"; map data © OpenStreetMap contributors):
  *
- * Fashion Show Dr: west along Fashion Show's north side (Nordstrom, Dillard's, Macy's on the mall's north
+ * Fashion Show Dr: west along Fashion Show's north side (Dillard's, the north-most of the five anchors, and the mall's north
  * face) with the fenced ex-New Frontier lot across the street (the lot's south fence steps back to make room:
  * northStrip.ts wraps it in squashZ), then round the corner behind the mall to Spring Mountain Rd, the way the
  * real one swings south to meet it.
@@ -78,12 +78,9 @@ function buildFashionShowDr(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): 
   // where it meets Spring Mountain Rd behind the mall
   crosswalk(mg, road, road.len - 4.2);
 
-  // ---- Fashion Show's north face (z −475.3): the anchors' names and the north entrance, the garage ramp
+  // ---- Fashion Show's north face (z −475.3): the mall's name and the north entrance, the garage ramp (Dillard's name is on its own north face, fashionShowAnchors.ts)
   const fz = -475.35;
   sign(b, 'FASHION SHOW', 13, 1.8, -77, 10.2, fz, Math.PI, { style: 'thin', fill: '#ffffff', spacing: 0.22 });
-  sign(b, "Macy's", 6, 1.4, -62, 6.4, fz, Math.PI, { style: 'serif', fill: '#e21a2c' });
-  sign(b, 'NORDSTROM', 8, 1.2, -116, 13.6, -475.05, Math.PI, { style: 'serif', fill: '#1a1a1a', bg: '#f0efe9', scale: 0.62, spacing: 0.12 });
-  sign(b, "Dillard's", 7, 1.3, -135, 12.4, -475.05, Math.PI, { style: 'serif', fill: '#2a2a2a', bg: '#f0efe9', scale: 0.62 });
   const glass = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1e2a36, roughness: 0.12, metalness: 0.4, emissive: 0xffe2b0, emissiveIntensity: 0.05 }), 0.05, 0.8);
   mg.box(glass, -86, 2.2, fz + 0.06, 16, 4.0, 0.1);
   mg.box(mat(0x2a2c30, 0.55, 0.3), -86, 4.5, fz - 1.4, 18, 0.35, 2.8, 0, true); // north-entrance canopy
