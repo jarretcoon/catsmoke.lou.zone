@@ -9,7 +9,9 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // A real 404 (public/404.html) for addresses that are not files: the game is one page with no routes of its own,
+    // so there is nothing to fall back to, and a wrong URL should not look like a working page (robots.txt, say).
+    "not_found_handling": "404-page",
     "run_worker_first": ["/api/*"]
   },
   // Anonymous game stats (Workers Analytics Engine, switched on for the account 11/26). The live site writes

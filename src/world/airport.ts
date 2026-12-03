@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
+import { getVolumeGain, onVolumeChange } from '../audioPrefs';
 import { viewer, type WorldBuilder } from './builder';
 import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
@@ -1642,7 +1643,11 @@ class JetSound {
       whine.gain.value = 0;
       src.connect(lp).connect(gain).connect(pan);
       osc.connect(bp).connect(whine).connect(pan);
-      pan.connect(ctx.destination);
+      // the player's volume (audioPrefs.ts), like every other sound
+      const out = ctx.createGain();
+      out.gain.value = getVolumeGain();
+      onVolumeChange(() => out.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.05));
+      pan.connect(out).connect(ctx.destination);
       src.start();
       osc.start();
       this.ctx = ctx;

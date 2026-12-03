@@ -309,7 +309,7 @@ export interface RoadSpec {
   /** arc-length ranges where the raised median is cut (left-turn openings, the ends) */
   medianCuts?: Array<[number, number]>;
   /** street lights every n metres (alternating sides), from s = first */
-  lights?: { every: number; first?: number; h?: number };
+  lights?: { every: number; first?: number; h?: number; pool?: number };
   /** palms on the raised median every n metres */
   palms?: number;
   zone?: string;
@@ -427,7 +427,8 @@ export function layRoad(b: WorldBuilder, mg: Merger, spec: RoadSpec): BuiltRoad 
       const x = p.x + p.rx * o;
       const z = p.z + p.rz * o;
       cobraPoleInto(mg, b, x, z, Math.atan2(-p.rx * side, -p.rz * side), spec.lights.h ?? 9.5, 2.6);
-      const pl = new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2);
+      const ps = spec.lights.pool ?? 13;
+      const pl = new THREE.PlaneGeometry(ps, ps).rotateX(-Math.PI / 2);
       pl.translate(x - p.rx * side * 2.6, 0.07, z - p.rz * side * 2.6);
       mg.add(pl, pool);
     }
