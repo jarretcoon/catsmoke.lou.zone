@@ -90,7 +90,7 @@ export class PlayerDriving {
     let best: TrafficCar | null = null;
     let bestD = Infinity;
     for (const c of cars) {
-      if (c.hijacked) continue;
+      if (c.hijacked || c.away) continue;
       const d = c.mesh.position.distanceTo(pos);
       if (d < stealReach(c.halfLen) && d < bestD) {
         bestD = d;
@@ -279,7 +279,7 @@ export class PlayerDriving {
     const spec = this.spec;
     let nearMiss = 0;
     for (const o of others) {
-      if (o === car || Math.abs(o.mesh.position.y - p.y) > 2) continue;
+      if (o === car || o.away || Math.abs(o.mesh.position.y - p.y) > 2) continue;
       const op = o.mesh.position;
       if ((op.x - a.x) ** 2 + (op.z - a.z) ** 2 > (hl + o.halfLen + 6) ** 2) continue;
       const bb = this.boxB;
@@ -330,7 +330,7 @@ export class PlayerDriving {
     }
     // somebody else's trailer standing there is a wall that doesn't give
     for (const other of rigs) {
-      if (other === car || !other.rig) continue;
+      if (other === car || other.away || !other.rig) continue;
       const r2 = other.rig;
       const bb = this.boxB;
       bb.x = r2.kx + Math.sin(r2.psi) * r2.mid;
@@ -481,6 +481,14 @@ export class PlayerDriving {
         // a car that came out of a far road or lot: it goes back to its district instead of popping up in traffic
         releaseFarCar(c);
         this.abandoned.splice(i, 1);
+        continue;
+      }
+      if (c.restore && c.restoreWhen) {
+        // a vehicle with rounds of its own (the airport crew): it goes back once the cat is far from where it belongs
+        if (c.restoreWhen(catPos)) {
+          c.restore(others);
+          this.abandoned.splice(i, 1);
+        }
         continue;
       }
       const lane = c.homeLane ?? c.laneX;

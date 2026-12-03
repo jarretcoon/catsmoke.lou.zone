@@ -21,6 +21,7 @@ import { ariaMarquee, crystalsTenants, veerTowers } from './cityCenterFront';
 import { buildGuitarHotel, hardRockBanner } from './guitarHotel';
 import { crystalsFront, forumPlanting, forumWall } from './stripFronts';
 import { squashZ } from './harmonAve';
+import { spawnExcavator } from './worksites';
 
 /**
  * West side of Las Vegas Blvd, south → north:
@@ -757,14 +758,7 @@ function buildHardRockSite(b: WorldBuilder): void {
   b.add(mesh(new THREE.BoxGeometry(0.2, 9, 8), goldPane, -97.8, 22, -262));
 
   // Site dressing: excavator, dirt piles, rebar, porta-potties, cones, field office
-  const exc = new THREE.Group();
-  exc.add(mesh(new THREE.BoxGeometry(3, 1, 5), mat(0x222222, 0.7), 0, 0.5, 0, true));
-  exc.add(mesh(new THREE.BoxGeometry(3, 2, 3), yellow, 0, 2, 0, true));
-  const arm = mesh(new THREE.BoxGeometry(0.6, 0.6, 6), yellow, 0, 3.2, 3.5);
-  arm.rotation.x = -0.5;
-  exc.add(arm);
-  b.add(exc, -78, 0, -300, 0.7);
-  b.collider(-80, -76, -303, -297, 0, 3, true);
+  spawnExcavator(b, -78, -300, 0.7); // a real one: Lou can take it (worksites.ts)
   for (const [x, z, r] of [
     [-90, -200, 6],
     [-60, -310, 5],

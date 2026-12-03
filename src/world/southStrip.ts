@@ -24,6 +24,7 @@ import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
 import { spawnGolfCart } from './rig';
+import { spawnCrawlerCrane } from './worksites';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -2109,16 +2110,7 @@ function buildBallpark(b: WorldBuilder): void {
   // Cranes: two slewing tower cranes and a crawler crane lifting a truss segment
   towerCrane(b, mg, 36, 472, 52, 44, 0xf2c230, 0.4, 0.045);
   towerCrane(b, mg, 98, 512, 46, 38, 0xd8302a, 2.4, 0.06);
-  const crawler = mat(0xe86a1a, 0.5, 0.4);
-  mg.box(mat(0x2a2a2a, 0.8), 60, 0.6, 516, 4.2, 1.2, 6.2);
-  mg.box(crawler, 60, 2.2, 516, 3.4, 2.0, 4.4, 0, true);
-  const boomA = v3(60, 3.2, 514);
-  const boomB = v3(54, 30, 504);
-  for (const s of [-0.6, 0.6]) mg.beam(crawler, boomA.clone().add(v3(s, 0, 0)), boomB.clone().add(v3(s * 0.4, 0, 0)), 0.12, 4);
-  for (let k = 0; k < 10; k++) mg.beam(crawler, boomA.clone().lerp(boomB, k / 10).add(v3(-0.6, 0, 0)), boomA.clone().lerp(boomB, (k + 1) / 10).add(v3(0.6, 0, 0)), 0.05, 3);
-  mg.beam(mat(0x222222, 0.5), boomB, v3(54, 14, 504), 0.03, 3);
-  mg.beam(steel, v3(48.6, 13.4, 504), v3(59.4, 13.4, 504), 0.2, 5);
-  b.collider(57.5, 62.5, 512.5, 519.5, 0, 3.2, true);
+  spawnCrawlerCrane(b, 60, 516, Math.PI); // a real crawler crane: Lou can take it (worksites.ts)
 
   // Site dressing: trailers, porta-johns, steel stacks, light towers, cones
   b.box(30, 0, 518, 10, 3.2, 3.4, mat(0xeeeeee, 0.6), true);

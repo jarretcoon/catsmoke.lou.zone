@@ -205,6 +205,10 @@ export interface TrafficCar {
   rig?: TrailerRig;
   /** Ditched and far from the cat: hand the vehicle back to whatever ran it (it takes the traffic list so it can drop itself out), instead of respawning in a lane. */
   restore?: (traffic: TrafficCar[]) => void;
+  /** With `restore`: true once the cat is far enough from where the vehicle belongs for it to go back unseen (the airport crew's rounds); it replaces the Strip-lane test. */
+  restoreWhen?: (cat: THREE.Vector3) => boolean;
+  /** A script has it out of sight: nobody can take it and nothing hits it. */
+  away?: boolean;
 }
 
 export interface StripResult {

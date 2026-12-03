@@ -5,6 +5,7 @@ import { noteParkedCar } from './carPool';
 import { car, mat } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, ground, v3 } from './southKit';
+import { spawnExcavator } from './worksites';
 
 /**
  * The real east-side frontage of the south Strip, Welcome sign → Mandalay Bay Rd (Nov 2026), on canvas, all in one
@@ -789,20 +790,8 @@ function dreamSite(b: WorldBuilder, atlas: Atlas, mg: Merger): void {
     mg.at(dirt, g, x, 0, z, x * 0.3);
     b.collider(x - r * 0.6, x + r * 0.6, z - r * 0.55, z + r * 0.55, 0, h * 0.7);
   }
-  // idle excavator, boom down
-  const yellow = mat(0xe8b21e, 0.55, 0.2);
-  const dark = mat(0x2a2a2c, 0.8);
-  const ex = 47;
-  const ez = 851.4;
-  mg.box(dark, ex, 0.45, ez - 1.1, 4.2, 0.9, 0.8);
-  mg.box(dark, ex, 0.45, ez + 1.1, 4.2, 0.9, 0.8);
-  mg.box(yellow, ex - 0.3, 1.5, ez, 3.2, 1.2, 2.6, 0, true);
-  mg.box(yellow, ex + 0.6, 2.6, ez - 0.6, 1.2, 1.4, 1.2);
-  mg.box(mat(0x3a4a5a, 0.2, 0.5), ex + 1.22, 2.7, ez - 0.6, 0.04, 0.9, 1.0);
-  mg.beam(yellow, v3(ex + 1.2, 2.0, ez + 0.4), v3(ex + 4.0, 3.6, ez + 0.4), 0.22, 6);
-  mg.beam(yellow, v3(ex + 4.0, 3.6, ez + 0.4), v3(ex + 5.2, 0.9, ez + 0.4), 0.18, 6);
-  mg.box(dark, ex + 5.3, 0.5, ez + 0.4, 0.9, 0.8, 1.1);
-  b.collider(ex - 2.1, ex + 1.6, ez - 1.5, ez + 1.5, 0, 2.1);
+  // the idle excavator: a real one, Lou can take it (worksites.ts)
+  spawnExcavator(b, 47, 851.4, Math.PI / 2);
   // site trailer
   const trailer = atlas.slot(420, 130, (p) => {
     rect(p, 0, 0, p.w, p.h, '#eeeeea');
