@@ -1,0 +1,11 @@
+[
+  {
+    "id": "fontainebleau-rideshare-night",
+    "label": "Fontainebleau rideshare pickup on Elvis Presley Blvd: the sign beside the podium service doors, Circus Circus down the street (night)",
+    "time": "night",
+    "tp": [41, 0.3, -742.2],
+    "face": -1.5708,
+    "cam": [1.2, 0.1, 6.5],
+    "maxCalls": 789
+  }
+]
