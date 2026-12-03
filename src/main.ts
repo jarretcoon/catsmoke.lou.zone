@@ -9,6 +9,7 @@ import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGrad
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
+import { placeKind } from './sound/places';
 import { soundscape } from './sound/soundscape';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -22,6 +23,7 @@ import { SoundFX } from './audio';
 import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { CatMotion } from './catMotion';
+import { moveCat } from './catPhysics';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
@@ -31,10 +33,13 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
+import { hasPerk, legacyMult } from './legend';
+import { LegendUi } from './legendUi';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { installRideshare } from './rideshare';
+import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
@@ -113,6 +118,7 @@ const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerH
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = buildVegasStripWorld(scene);
+soundscape.attachWorld(world.waterZones);
 bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
@@ -309,7 +315,7 @@ if (S.vip) world.unlockVip();
 
 const swag = () => swagFor(S.cosmetics.equipped);
 const buff = { tip: 1, speed: 1, t: 0, label: '' };
-const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1);
+const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
 
 // ---------------------------------------------------------------- HUD
 function updateHUD(): void {
@@ -343,15 +349,62 @@ function save(): void {
     S.yaw = catYaw;
   }
   S.timePreset = world.getTimePreset();
+  S.mission = missions.snapshot();
   localSaveBackend.save(S);
 }
 
-const goals = new GoalTracker((g) => {
-  sfx.playJackpot();
-  showToast(`🏆 Goal complete: ${g.title}! +$${g.reward}`, 3600);
-  updateHUD();
+// The end-game (src/legend.ts, src/legendUi.ts): the reward screen, endless Legend goals, the Degen Points perk shop.
+const legend = new LegendUi(sfx, {
+  state: () => S,
+  save,
+  toast: showToast,
+  refresh: () => {
+    updateHUD();
+    degen.render();
+  },
+  newRun: () => startGame(true, { perks: [...S.perks], legacy: S.legacy + 1 }),
+  canShow: () => started && !anyDialogOpen() && !driving.active && !document.querySelector(':popover-open'),
 });
+
+const goals = new GoalTracker(
+  (g, cash) => {
+    sfx.playJackpot();
+    showToast(`🏆 Goal complete: ${g.title}! +$${cash}`, 3600);
+    updateHUD();
+  },
+  {
+    unlocked: (bonus) => {
+      legend.celebrate(bonus);
+      updateHUD();
+      degen.render();
+    },
+    legend: (done) => {
+      sfx.playJackpot();
+      const cash = done.reduce((a, g) => a + g.cash, 0);
+      const pts = done.reduce((a, g) => a + g.points, 0);
+      showToast(`🏅 Legend goal${done.length > 1 ? 's' : ''}: ${done.map((g) => g.title).join(' · ')}! +$${cash}, +${pts.toLocaleString()} Degen Points`, 4200);
+      updateHUD();
+      degen.render();
+    },
+  }
+);
 goals.render(S);
+// the Legend rows show live progress: refresh them whenever the list is opened
+goalsPopover.addEventListener('toggle', (e) => {
+  if ((e as ToggleEvent).newState === 'open') goals.render(S);
+});
+window.addEventListener('catsmoke:legend', () => {
+  if (!started) return;
+  phone.close();
+  legend.open();
+});
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-legend]')) {
+  b.addEventListener('click', () => {
+    if (!started) return;
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    legend.open();
+  });
+}
 
 // ---------------------------------------------------------------- shops & casinos
 const casino = new CasinoController(sfx, {
@@ -603,7 +656,7 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen() || phone.busy();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -661,8 +714,9 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
-  const bail = Math.min(S.cash, Math.max(25, Math.floor(S.cash * 0.3)));
-  const lost = Math.min(S.cigStash, 8);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
+  const bail = Math.min(S.cash, Math.floor(Math.max(25, Math.floor(S.cash * 0.3)) * lawyer));
+  const lost = Math.min(S.cigStash, Math.ceil(8 * lawyer));
   S.cash -= bail;
   S.cigStash -= lost;
   wanted.clearAll();
@@ -840,11 +894,16 @@ if (saved) {
 btnNewGame.disabled = true;
 btnContinue.disabled = true;
 
-function startGame(fresh: boolean): void {
+/** `carry`: a new run after a finished one: the Strip starts over, his perks and legacy stay (src/legend.ts). */
+function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }): void {
   if (fresh) {
     missions.abandon();
     localSaveBackend.clear();
     S = defaultState();
+    if (carry) {
+      S.perks = carry.perks;
+      S.legacy = carry.legacy;
+    }
     catHolder.position.copy(world.spawn);
     catYaw = world.spawnYaw;
     camYaw = 0;
@@ -862,7 +921,16 @@ function startGame(fresh: boolean): void {
   sfx.playBusBell();
   updateHUD();
   updateMoodButton();
-  showToast(fresh ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].' : 'Back on the Strip. The hustle never sleeps.', 4200);
+  showToast(
+    carry
+      ? `Run ${carry.legacy + 1}: a fresh Strip. Your perks came along, and goals pay +${Math.round((legacyMult(S) - 1) * 100)}%.`
+      : fresh
+        ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].'
+        : 'Back on the Strip. The hustle never sleeps.',
+    4200
+  );
+  if (!fresh) missions.restore(S.mission); // a mission he was in the middle of
+  degen.render();
   save();
 }
 btnNewGame.addEventListener('click', async () => {
@@ -954,6 +1022,7 @@ function triggerSmokeOrVape(power = 1): void {
     const tip = getTipWorld(true);
     const forward = new THREE.Vector3(Math.sin(catYaw), 0.16, Math.cos(catYaw)).normalize();
     if (S.upgrades.includes('coil')) power *= 1.35;
+    if (hasPerk(S, 'cloud-whale')) power *= 1.25;
     smokeSystem.spawnVapeCloud(tip, forward, S.vapeFlavor, catVelocity, power);
     // Thick clouds are a smoke screen: Animal Control loses sight of Lou inside
     wanted.addCloud(catHolder.position.x + forward.x * 1.2, catHolder.position.z + forward.z * 1.2, 1.4 + power * 1.7, 3 + power * 2.5);
@@ -1426,8 +1495,9 @@ function triggerInteract(): void {
 }
 
 function onCaught(g: GuardNPC): void {
-  const fine = Math.min(S.cash, Math.max(15, Math.floor(S.cash * 0.25)));
-  const lostCigs = Math.min(S.cigStash, 5);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the fine, half the smokes
+  const fine = Math.min(S.cash, Math.floor(Math.max(15, Math.floor(S.cash * 0.25)) * lawyer));
+  const lostCigs = Math.min(S.cigStash, Math.ceil(5 * lawyer));
   S.cash -= fine;
   S.cigStash -= lostCigs;
   S.stats.busted += 1;
@@ -1496,6 +1566,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyR':
       resetCat();
       break;
+    case 'KeyU':
+      unstick();
+      break;
     case 'KeyC':
       triggerPounce();
       break;
@@ -1526,6 +1599,9 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyJ':
       goalsPopover.togglePopover();
+      break;
+    case 'KeyL':
+      legend.toggle();
       break;
     case 'Slash':
       $('controls-popover').togglePopover();
@@ -1682,6 +1758,24 @@ function resetCat(): void {
   showToast('Back at the Bellagio Fountains');
 }
 
+/**
+ * "Stuck? Get me out" [U], in the pause menu: the way out of any place the world traps Lou in. Gets him out of whatever
+ * he is in or on (seat, ride, car, ragdoll), then puts him on the nearest open street spot (src/unstick.ts).
+ */
+function unstick(): void {
+  if (restaurants.cat.state === 'eating') restaurants.getUp();
+  if (riding) exitRide();
+  if (driving.active) exitCar();
+  endRagdoll();
+  const p = catHolder.position;
+  const spot = nearestSafeSpot(p.x, p.z, world.colliders);
+  catHolder.position.set(spot.x, 0.2, spot.z);
+  catVelocity.set(0, 0, 0);
+  isGrounded = false;
+  jumpQueued = false;
+  showToast(`Unstuck. Lou is back on ${spot.name}.`);
+}
+
 const guard = (fn: () => void) => () => {
   if (started && !anyDialogOpen()) fn();
 };
@@ -1776,10 +1870,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------------------------------------------------------------- physics
-const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
-
 function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolean): void {
-  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1);
+  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1) * (hasPerk(S, 'zoomies') ? 1.1 : 1);
   const accel = isGrounded ? 24 : 10;
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
@@ -1805,39 +1897,9 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   jumpQueued = false;
   catVelocity.y -= 18.5 * dt;
 
-  const radius = 0.28;
   const pos = catHolder.position;
-  const cols = world.colliders;
-  pos.x += catVelocity.x * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.x > 0) pos.x = box.minX - radius - 0.001;
-        else if (catVelocity.x < 0) pos.x = box.maxX + radius + 0.001;
-        catVelocity.x = 0;
-      }
-    }
-  }
-  pos.z += catVelocity.z * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.z > 0) pos.z = box.minZ - radius - 0.001;
-        else if (catVelocity.z < 0) pos.z = box.maxZ + radius + 0.001;
-        catVelocity.z = 0;
-      }
-    }
-  }
-  let floorY = 0;
-  for (const box of cols) {
-    if (box.isWall) continue;
-    if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - 0.58 && box.topY > floorY) floorY = box.topY;
-  }
-  pos.y += catVelocity.y * dt;
+  // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  const floorY = moveCat(pos, catVelocity, dt, world.colliders);
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -1870,6 +1932,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     else pos.z = wz.maxZ + 0.9;
     pos.y = wz.y + 0.2;
     catVelocity.set(0, 4.5, 0);
+    soundscape.splash();
     sfx.playMeow();
     smokeSystem.spawnWisp(tmpV.copy(pos).setY(wz.y + 0.3), catVelocity, true);
     showToast(`SPLASH! The ${wz.name} — cats don't swim.`);
@@ -2121,7 +2184,7 @@ function step(now: number, render = true): void {
     if (buzzTimer > 0) buzzTimer = Math.max(0, buzzTimer - dt);
     if (performerTipCooldown > 0) performerTipCooldown -= dt;
     if (S.deviceMode === 'cig' && S.isLit) {
-      S.cigBurn -= dt * 2.0;
+      S.cigBurn -= dt * 2.0 * (hasPerk(S, 'iron-lungs') ? 0.7 : 1);
       if (S.cigBurn <= 0) finishCig();
     }
   }
@@ -2250,6 +2313,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   if (started) missions.update(dt, elapsed, missionCtx());
+  if (started) legend.update();
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
@@ -2264,7 +2328,7 @@ function step(now: number, render = true): void {
     inCar: driving.active,
     indoors: INDOOR_ZONE.test(zoneNow),
   });
-  ambience.update(dt, INDOOR_ZONE.test(zoneNow) ? 1 : 0, world.getNight());
+  ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 
   // Animation state (the blends, gait, lean, jumps and idle life are in catMotion.ts)
   if (danceCooldown > 0) danceCooldown -= dt;
@@ -2272,7 +2336,7 @@ function step(now: number, render = true): void {
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
-  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase); // footsteps, jump and land, doors (src/sound/)
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
@@ -2443,8 +2507,18 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /**
+     * Dev-only: the walkability check (src/world/walkCheck.ts) over the Sphere, on the world's real colliders and the cat's own
+     * movement function: every spot Lou can stand on that has no way back to the street. The Game check fails on any.
+     */
+    walkCheck: async (opt?: { grid?: number; maxWays?: number }) => {
+      const [{ walkCheck }, { CX, CZ }] = await Promise.all([import('./world/walkCheck'), import('./world/sphere')]);
+      return walkCheck(world.colliders, moveCat, { cx: CX, cz: CZ, ...opt });
+    },
+    /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
+    unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
-    sound: { bus, soundscape, sfx, ambience, surfaceAt },
+    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,

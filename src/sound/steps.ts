@@ -40,7 +40,7 @@ export function surfaceAt(zone: string, x: number, y: number): Surface {
   return 'sidewalk';
 }
 
-const stepKey = (s: Surface, v: number) => `step:${s}:${v}`;
+export const stepKey = (s: Surface, v: number) => `step:${s}:${v}`;
 
 export class Steps {
   private lastPhase = -1;

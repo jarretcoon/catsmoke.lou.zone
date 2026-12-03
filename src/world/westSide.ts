@@ -6,6 +6,7 @@ import { buildCasinoFloor } from './casinos';
 import { makeCarpetTexture, makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
 import { barCounter, basic, cypressTree, mat, mesh, neonSign, palmTree, planter } from './props';
+import { cues } from '../sound/cues';
 import { waterJets } from './fountains';
 import type { JetSpec } from './fountains';
 import { bellagioCasinoRoof, buildBellagioCasinoDressing, buildBellagioLobby } from './grandInteriors';
@@ -288,6 +289,7 @@ function buildBellagio(b: WorldBuilder): void {
       water3d.set(k, h, j.line === 1 ? 0 : (j.line === 0 ? -1 : 1) * 0.25 * Math.sin(t * 1.6 + j.i * 0.3) * intensity);
     }
     water3d.commit(t, night, intensity);
+    cues.fountainShow = intensity; // the sound (src/sound/water.ts) swells with the show
     const hue = (t * 0.05) % 1;
     glowA.color.setHSL(hue, 0.8, 0.65);
     glowB.color.setHSL((hue + 0.35) % 1, 0.8, 0.65);
