@@ -1259,6 +1259,15 @@ kbd {
   .prompt-pill {
     animation: none;
   }
+  /* the rest of the page (HUD pulses, the heat meter's flash, panel slides): one still frame instead of motion */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .title-save {
