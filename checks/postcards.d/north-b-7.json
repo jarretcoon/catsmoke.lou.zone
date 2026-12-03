@@ -6,7 +6,7 @@
     "tp": [101, 0.3, -101],
     "face": 3.1416,
     "cam": [3.1416, 0.1, 7.2],
-    "maxCalls": 1800
+    "maxCalls": 1600
   },
   {
     "id": "linq-innout-front-day",
@@ -15,7 +15,7 @@
     "tp": [101, 0.3, -101],
     "face": 3.1416,
     "cam": [3.1416, 0.1, 7.2],
-    "maxCalls": 1800
+    "maxCalls": 1770
   },
   {
     "id": "linq-fountain-jets-night",
@@ -24,7 +24,7 @@
     "tp": [104, 0.3, -102],
     "face": 3.1416,
     "cam": [2.5, 0.12, 7],
-    "maxCalls": 1800
+    "maxCalls": 1810
   },
   {
     "id": "high-roller-station-day",
@@ -33,7 +33,7 @@
     "tp": [147, 0.3, -104.25],
     "face": 1.5708,
     "cam": [-1.5708, 0.14, 7],
-    "maxCalls": 1500
+    "maxCalls": 410
   },
   {
     "id": "high-roller-station-night",
@@ -42,7 +42,7 @@
     "tp": [147, 0.3, -104.25],
     "face": 1.5708,
     "cam": [-1.5708, 0.14, 7],
-    "maxCalls": 1500
+    "maxCalls": 400
   },
   {
     "id": "high-roller-from-strip-day",
@@ -51,6 +51,6 @@
     "tp": [24, 0.3, -104.25],
     "face": 1.5708,
     "cam": [-1.5708, 0.3, 10],
-    "maxCalls": 1500
+    "maxCalls": 950
   }
 ]
