@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, OPT } from '../humanKit';
+import { bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
 import { viewer, type WorldBuilder } from './builder';
+import { kidScale, lifeSlots, strollerGeometry } from './crowdLife';
 import { CROSSWALKS, STRIP } from './strip';
 import { bridgePinch, SPAN_BRIDGES, SPAN_X } from './stripBridges';
 import { rng } from './textures';
@@ -30,6 +31,17 @@ import { rng } from './textures';
  *   them (the rest freeze, so a fast car still bowls somebody over), and get knocked down by Lou's pounce or the car:
  *   they fall on their back or onto hands and knees, lie there, sit or push up and walk on (the fall is the crowd
  *   shader's pose 20 + seconds, see humanKit.ts). Every knock-down is queued in `viewer.knocks` for main.ts to score;
+ * - most of them are not alone: couples (hand in hand, or talking), friends talking three or four abreast, families (a parent
+ *   or two with one to three children, who hold a hand or dart about, some with a stroller, an ice cream or a balloon) and
+ *   tour groups behind a guide with a paddle sign walk together at one pace (a follower holds a place beside the leader and hurries
+ *   back to it after a step aside or a fall); on their own many carry a coffee, a yard cup, shopping bags, a suitcase they tow,
+ *   a camera or (by day) a parasol held up;
+ * - the places people stop for a reason (crowdLife.ts): conversations, a group photo (one holds the phone up, the others pose),
+ *   tourists gawking up at a tower, a call, a coffee, the benches (two sit on each), a valet at each hotel podium, a bellhop at
+ *   each luggage cart, and a line at each taxi stand: the dispatcher in a hi-vis vest, the front of the line served now and
+ *   then, everybody behind stepping up;
+ * - Lou can hustle them like the skinned tourists ([B] near one, main.ts): they stop, turn to him and answer in a speech bubble
+ *   (`viewer.life`; children and people on duty are not hustled);
  * - nobody pops: the count follows how busy it is (about half the walkers even at noon, all of them in the middle
  *   Strip at night) and people fade in and out over a second (a dither in the shader) unless they are far away.
  */
@@ -97,8 +109,31 @@ interface Agent {
   tx: number;
   tz: number;
   wait: number;
+  /** a child (0 adult … 1 toddler: the shader grows the head, the scale makes the height), what they carry (PROP), and which side their partner is on (+1 left, -1 right, 0 both) */
+  kid: number;
+  prop: number;
+  side: number;
+  /** a walker's own pose while they walk (POSE: talking, holding hands, pushing a stroller, towing a case…), 0 = the usual */
+  wpose: number;
+  /** a walker in a party follows this person (index; -1 = walks alone or leads) at (gx, gz) metres: to their left and ahead (facing the way they walk) */
+  lead: number;
+  gx: number;
+  gz: number;
+  /** where a follower is now, as an offset from their leader (world axes), and how fast their leader moves along the street (0 = stopped) */
+  fx: number;
+  fz: number;
+  vNow: number;
+  /** a follower of this size darts about this much (children), and pushes a stroller */
+  dart: number;
+  stroller: boolean;
+  /** stopped to answer Lou's hustle for this many more seconds; the way they face while they do */
+  pause: number;
+  hustled: number;
+  faceYaw: number;
+  /** the look they hold was made for one kind of place (a child's, or a uniform), so an ordinary place re-rolls it */
+  isKid: boolean;
 }
-interface Slot {
+export interface Slot {
   x: number;
   y: number;
   z: number;
@@ -111,6 +146,18 @@ interface Slot {
   /** how far a browser strolls round this spot (m), and which way (along the rail, or anywhere) */
   roam?: number;
   axis?: 'x' | 'z';
+  /** who stands here: a child (kid factor 0.2…1, else an adult), somebody in uniform, what they carry (PROP), their pose (POSE) and the side their partner is on */
+  kid?: number;
+  uni?: LookOverride;
+  prop?: number;
+  pose?: number;
+  side?: number;
+  /** a conversation or a photo: its slots are claimed (and let go) together; `gStart` is the first, `gSize` how many */
+  gStart?: number;
+  gSize?: number;
+  /** a queue: its number and this place in the line (0 = the front); the line moves up when the front is served */
+  q?: number;
+  qi?: number;
 }
 interface Span {
   axis: 'x' | 'z';
@@ -196,10 +243,12 @@ const fadeLevel = (v: number): number => (v >= 0.96 ? 0 : Math.max(1, Math.min(8
 
 export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number; side: 1 | -1 }>): void {
   const R = rng(321);
+  const pick = <T>(a: readonly T[]): T => a[Math.floor(R() * a.length) % a.length];
   const N_WALK = 300;
-  const N_STAND = 130;
+  const N_STAND = 190;
   const N_BRIDGE = 33;
   const N = N_WALK + N_STAND + N_BRIDGE;
+  const N_STROLLER = 24;
 
   // ---- geometry: humanKit's crowd body (every outfit option, switched per person in the shader), two levels of detail
   const cm = crowdMaterial();
@@ -224,6 +273,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     colB: THREE.InstancedBufferAttribute;
     style: THREE.InstancedBufferAttribute;
     anim: THREE.InstancedBufferAttribute;
+    extra: THREE.InstancedBufferAttribute;
     n: number;
   }
   const lod = (base: THREE.BufferGeometry, cap: number): Lod => {
@@ -234,7 +284,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       g.setAttribute(name, a);
       return a;
     };
-    const l: Lod = { mesh: null!, colA: attr('iColA'), colB: attr('iColB'), style: attr('iStyle'), anim: attr('iAnim'), n: 0 };
+    const l: Lod = { mesh: null!, colA: attr('iColA'), colB: attr('iColB'), style: attr('iStyle'), anim: attr('iAnim'), extra: attr('iExtra'), n: 0 };
     l.mesh = new THREE.InstancedMesh(g, cm.mat, cap);
     return l;
   };
@@ -298,10 +348,186 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       tx: 0,
       tz: 0,
       wait: 1 + hash(i, 22) * 5,
+      kid: 0,
+      prop: 0,
+      side: 0,
+      wpose: 0,
+      lead: -1,
+      gx: 0,
+      gz: 0,
+      fx: 0,
+      fz: 0,
+      vNow: 0,
+      dart: 0,
+      stroller: false,
+      pause: 0,
+      hustled: 0,
+      faceYaw: 0,
+      isKid: false,
     });
     look.set(crowdLook(R), i * 12);
     // everyone carries a phone in the geometry; it only shows (in the right hand) while they use it
   }
+
+  // ---- parties: most walkers walk alone, but couples, friends, families (with children, some with a stroller) and tour groups
+  // walk together, at the same pace, side by side; followers hold their place beside the leader (see the walker branch below)
+  const RIGHT_HAND = [PROP.coffee, PROP.suitcase, PROP.parasol, PROP.iceCream, PROP.balloon, PROP.paddle] as number[];
+  const setProp = (a: Agent, prop: number) => {
+    a.prop = prop;
+    if (RIGHT_HAND.includes(prop)) a.phone = false; // the phone is in the right hand
+    if (prop === PROP.suitcase) a.wpose = POSE.tow;
+  };
+  const setKid = (i: number, kid: number) => {
+    const a = agents[i];
+    a.kid = kid;
+    a.isKid = true;
+    a.scale = kidScale(kid) * (0.97 + R() * 0.06);
+    a.phone = false;
+    look.set(kidLook(R), i * 12);
+  };
+  const follow = (i: number, lead: number, gx: number, gz: number, wpose = 0, side = 0) => {
+    const a = agents[i];
+    const L = agents[lead];
+    a.lead = lead;
+    a.gx = gx;
+    a.gz = gz;
+    a.fx = gx * L.dir;
+    a.fz = gz * L.dir;
+    a.dir = L.dir;
+    a.speed = L.speed;
+    a.x = L.x;
+    a.wpose = wpose;
+    a.side = side;
+    a.phone = false;
+  };
+  const paint = (i: number, over: { top?: number; acc?: number; print?: number }) => {
+    if (over.top !== undefined) look[i * 12 + 1] = over.top;
+    if (over.acc !== undefined) look[i * 12 + 4] = over.acc;
+    if (over.print !== undefined) look[i * 12 + 7] = over.print;
+  };
+  const SOLO_PROPS = [PROP.coffee, PROP.coffee, PROP.yard, PROP.yard, PROP.bags, PROP.bags, PROP.suitcase, PROP.camera, PROP.parasol];
+  for (let i = 0; i < N_WALK; ) {
+    const L = agents[i];
+    const k = R();
+    const room = N_WALK - i;
+    if (k < 0.1 && room >= 4) {
+      // a family: two parents (sometimes one), one to three children; some push a stroller, the little ones hold a hand
+      const stroller = R() < 0.36;
+      const two = R() < 0.82;
+      const nKids = 1 + Math.floor(R() * 2.6);
+      const need = (two ? 2 : 1) + Math.min(nKids, room - (two ? 2 : 1));
+      L.speed = 0.85 + R() * 0.3;
+      let n = 1;
+      const parentB = two ? i + n++ : -1;
+      const kidIdx: number[] = [];
+      for (let c = 0; c < need - (two ? 2 : 1); c++) kidIdx.push(i + n++);
+      for (const [c, ki] of kidIdx.entries()) setKid(ki, c === 0 ? 0.45 + R() * 0.55 : 0.15 + R() * 0.7);
+      const young = kidIdx.length > 0 && agents[kidIdx[0]].kid > 0.35;
+      if (stroller && parentB >= 0) {
+        // B pushes the stroller on A's left, the first child holds A's right hand
+        follow(parentB, i, 0.85, 0, POSE.push);
+        agents[parentB].stroller = true;
+        if (young) {
+          follow(kidIdx[0], i, -0.5, 0, POSE.hold, 1);
+          L.wpose = POSE.hold;
+          L.side = -1;
+        }
+      } else if (parentB >= 0 && young) {
+        // the first child holds both parents' hands
+        follow(kidIdx[0], i, 0.45, 0, POSE.hold, 0);
+        follow(parentB, i, 0.9, 0, POSE.hold, -1);
+        L.wpose = POSE.hold;
+        L.side = 1;
+      } else {
+        if (parentB >= 0) follow(parentB, i, 0.8, 0, POSE.talk, -1);
+        if (kidIdx.length > 0 && young) {
+          follow(kidIdx[0], i, -0.45, 0, POSE.hold, 1);
+          L.wpose = POSE.hold;
+          L.side = -1;
+        }
+      }
+      // the others (and an older first child) run about the party
+      for (const [c, ki] of kidIdx.entries()) {
+        const a = agents[ki];
+        if (a.lead >= 0) continue;
+        follow(ki, i, (c % 2 ? -1 : 1) * (0.9 + R() * 0.8), 0.8 + R() * 1.2, 0);
+        a.dart = 0.6 + R() * 0.8;
+      }
+      for (const ki of kidIdx) {
+        const a = agents[ki];
+        if (a.wpose === 0 && R() < 0.4) setProp(a, R() < 0.6 ? PROP.balloon : PROP.iceCream);
+      }
+      i += need;
+    } else if (k < 0.2 && room >= 3) {
+      // friends, three or four abreast, talking (a third of the time they are teenagers)
+      const n = 3 + (R() < 0.35 ? 1 : 0);
+      L.speed = 1.05 + R() * 0.35;
+      const teens = R() < 0.3;
+      follow(i + 1, i, 0.8, (R() - 0.5) * 0.3, POSE.talk, -1);
+      follow(i + 2, i, -0.8, (R() - 0.5) * 0.3, POSE.talk, 1);
+      if (n === 4 && room >= 4) follow(i + 3, i, 1.6, (R() - 0.5) * 0.3, POSE.talk, -1);
+      L.wpose = POSE.talk;
+      L.side = R() < 0.5 ? 1 : -1;
+      const m = n === 4 && room >= 4 ? 4 : 3;
+      for (let c = 0; c < m; c++) {
+        const a = agents[i + c];
+        if (teens) a.scale = 0.88 + R() * 0.09;
+        if (R() < 0.3) setProp(a, pick(SOLO_PROPS.filter((p) => p !== PROP.suitcase && p !== PROP.parasol)));
+      }
+      i += m;
+    } else if (k < 0.36 && room >= 2) {
+      // a couple: holding hands, or talking
+      L.speed = 0.95 + R() * 0.3;
+      const hands = R() < 0.55;
+      follow(i + 1, i, 0.62, 0, hands ? POSE.hold : POSE.talk, -1);
+      L.wpose = hands ? POSE.hold : POSE.talk;
+      L.side = 1;
+      // (hand in hand, only the one whose right hand is free carries a cup)
+      for (const c of hands ? [0] : [0, 1]) if (R() < 0.2) setProp(agents[i + c], hands ? PROP.coffee : pick([PROP.coffee, PROP.bags, PROP.yard]));
+      i += 2;
+    } else if (k < 0.375 && room >= 8) {
+      // a tour group: a guide with a paddle up in front, the rest in a loose bunch behind, in matching shirts, with cameras and sun hats
+      const n = Math.min(room, 6 + Math.floor(R() * 4));
+      L.speed = 0.8 + R() * 0.2;
+      setProp(L, PROP.paddle);
+      const shirt = pick([0xff7b3b, 0x2ec4ff, 0xffc83d, 0x4de088, 0xff5a7a]);
+      paint(i, { top: 0x26354d, acc: shirt, print: 6 });
+      for (let c = 1; c < n; c++) {
+        const a = agents[i + c];
+        follow(i + c, i, (c % 2 ? 1 : -1) * (0.45 + R() * 1.1), -(1.0 + Math.floor((c + 1) / 2) * 0.62 + R() * 0.5), R() < 0.2 ? 2 : R() < 0.15 ? POSE.gawk : 0);
+        if (R() < 0.8) paint(i + c, { top: shirt });
+        if (R() < 0.3) setProp(a, PROP.camera);
+        else if (R() < 0.18) setProp(a, PROP.parasol);
+      }
+      i += n;
+    } else {
+      // on their own, many of them with something in hand
+      if (R() < 0.34) setProp(L, pick(SOLO_PROPS));
+      i++;
+    }
+  }
+  // parties walk in the middle of the sidewalk (room for the people beside the leader), and everyone starts facing the way they walk
+  for (const a of agents) if (a.lead >= 0) agents[a.lead].x = Math.sign(agents[a.lead].x) * THREE.MathUtils.clamp(Math.abs(agents[a.lead].x), 14.3, 17.4);
+  for (const a of agents) if (a.mode === 'walk') a.faceYaw = a.dir > 0 ? 0 : Math.PI;
+
+  // ---- baby strollers: one instanced mesh, pushed ahead of the parent who holds the handle
+  const strollerMesh = new THREE.InstancedMesh(strollerGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, side: THREE.DoubleSide }), N_STROLLER);
+  const strollerOwners: number[] = [];
+  agents.forEach((a, i) => {
+    if (a.stroller && strollerOwners.length < N_STROLLER) strollerOwners.push(i);
+  });
+  const strollerOf = new Int16Array(N).fill(-1);
+  const strollerColors = strollerOwners.map(() => pick([0xf4f1ea, 0xe6a3b4, 0x9ec8e8, 0xf0c36b, 0xb8d9a8, 0xc9c2e6]));
+  const STROLLER_COL = new THREE.Color();
+  strollerOwners.forEach((o, k) => {
+    strollerOf[o] = k;
+    strollerMesh.setColorAt(k, STROLLER_COL.set(strollerColors[k]));
+  });
+  // where each one stands (x, z, yaw) while its pusher is on the street and drawn; kept where it was while the pusher is down
+  const strollerPos = new Float32Array(N_STROLLER * 3);
+  const strollerLive = new Float32Array(N_STROLLER);
+  strollerMesh.count = 0;
+  all.push(strollerMesh);
   for (const m of all) {
     m.frustumCulled = false;
     m.castShadow = false;
@@ -310,8 +536,23 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     b.scene.add(m);
   }
 
+  // Cross streets under the bridges: no sidewalk to walk on there
+  const inStreet = (z: number) => Math.abs(z) < 11 || Math.abs(z - STRIP.tropicanaZ) < 11 || z < STRIP.north + 6 || z > 885;
   const slots = standSlots(b, R, deuceStops);
+  // the places people stop for a reason (crowdLife.ts): conversations, photos, benches, the hotel doors and the taxi lines
+  const lifeBase = slots.length;
+  for (const s of lifeSlots(R, inStreet)) {
+    if (s.gStart !== undefined) s.gStart += lifeBase;
+    slots.push(s);
+  }
   const slotOwner = new Int32Array(slots.length).fill(-1);
+  /** the places of each waiting line, front first, and a timer for when the front is served */
+  const queues: number[][] = [];
+  slots.forEach((s, k) => {
+    if (s.q === undefined) return;
+    (queues[s.q] ??= [])[s.qi!] = k;
+  });
+  const queueTimer = queues.map(() => 6 + R() * 8);
   const spans: Span[] = [];
   const deckY = STRIP.bridgeY + 0.4;
   for (const zc of [0, STRIP.tropicanaZ]) {
@@ -334,8 +575,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   let camY = 0;
   let camZ = 0;
   let nb = 0;
-  // Cross streets under the bridges: no sidewalk to walk on there
-  const inStreet = (z: number) => Math.abs(z) < 11 || Math.abs(z - STRIP.tropicanaZ) < 11 || z < STRIP.north + 6 || z > 885;
+  let nightNow = 0;
   /** Draw person `i` at (x, y, z) facing `yaw`: into the near or far body, with their look, stride, pose, head turn and flinch. */
   const place = (i: number, a: Agent, x: number, y: number, z: number, yaw: number, walk: number, pose: number) => {
     const dx = x - camX;
@@ -354,10 +594,17 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     (L.colB.array as Float32Array).set(look.subarray(o + 4, o + 8), k * 4);
     const downNow = a.down >= 0;
     const st = L.style.array as Float32Array;
-    st[k * 4] = look[o + 8] + (!downNow && (pose === 1 || pose === 2) ? bit(OPT.phone) : 0);
+    // the phone shows (in the right hand) when it is being used: looked at, filmed with, held up for a photo, at the ear
+    st[k * 4] = look[o + 8] + (!downNow && (pose === POSE.phone || pose === POSE.film || pose === POSE.photo || pose === POSE.call) ? bit(OPT.phone) : 0);
     st[k * 4 + 1] = look[o + 9];
     st[k * 4 + 2] = downNow ? 0 : a.look;
     st[k * 4 + 3] = downNow ? (a.fwdFall ? 1 : 0) : a.startle;
+    // children and what people carry (the shader grows a child's head, shows the prop's parts, and puts the partner on the right side)
+    const ex = L.extra.array as Float32Array;
+    ex[k * 4] = a.kid;
+    ex[k * 4 + 1] = a.prop === PROP.parasol && nightNow > 0.35 ? PROP.none : a.prop; // nobody holds a parasol up in the dark
+    ex[k * 4 + 2] = a.side;
+    ex[k * 4 + 3] = 0;
     const an = L.anim.array as Float32Array;
     an[k * 4] = a.phase;
     an[k * 4 + 1] = downNow ? 0 : walk;
@@ -572,6 +819,82 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     return true;
   };
 
+  // ---- Lou's hustle ([B] near somebody in this crowd, main.ts): they stop, turn to him and answer in a speech bubble.
+  // (The skinned tourists have their own; this makes the people in the crowd reachable too. Children and people on duty are not.)
+  const speechTex = new Map<string, THREE.CanvasTexture>();
+  const speechTexture = (text: string): THREE.CanvasTexture => {
+    let tex = speechTex.get(text);
+    if (tex) return tex;
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 160;
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(18, 22, 36, 0.94)';
+    ctx.strokeStyle = '#ffd25a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 484, 108, 28);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(234, 120);
+    ctx.lineTo(256, 150);
+    ctx.lineTo(278, 120);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff5e0';
+    ctx.font = 'bold 28px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 256, 68, 456);
+    tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    speechTex.set(text, tex);
+    return tex;
+  };
+  const bubbles = Array.from({ length: 4 }, () => {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    sprite.scale.set(2.3, 0.72, 1);
+    sprite.visible = false;
+    b.scene.add(sprite);
+    return { sprite, owner: 0, t: 0 };
+  });
+  viewer.life.nearest = (x, z, r) => {
+    let best = -1;
+    let bd = r * r;
+    for (let i = 0; i < N; i++) {
+      const a = agents[i];
+      if (a.vis < 0.8 || a.down >= 0 || a.isKid || a.kid > 0 || (a.mode === 'stand' && a.slot === undefined) || Math.abs(a.y - viewer.cat.y) > 2.2) continue;
+      const dx = a.x - x;
+      const dz = a.z - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bd) {
+        bd = d2;
+        best = i;
+      }
+    }
+    return best;
+  };
+  viewer.life.cooling = (i) => agents[i].hustled > 0;
+  viewer.life.hasCamera = (i) => agents[i].prop === PROP.camera || agents[i].pose === POSE.photo || agents[i].pose === POSE.film;
+  viewer.life.hustle = (i, text, secs) => {
+    const a = agents[i];
+    if (a.hustled <= 0) a.hustled = 18;
+    a.pause = secs + 0.4;
+    a.lookT = secs + 0.4;
+    a.lookKind = 1;
+    a.lookCool = 8;
+    a.lookX = viewer.cat.x;
+    a.lookZ = viewer.cat.z;
+    const bub = bubbles.find((q) => q.t <= 0) ?? bubbles.reduce((p, q) => (q.t < p.t ? q : p));
+    bub.sprite.material.map = speechTexture(text);
+    bub.sprite.material.needsUpdate = true;
+    bub.owner = i;
+    bub.t = secs;
+    bub.sprite.visible = true;
+  };
+
   b.every((dt, t, night) => {
     const cam = viewer.cam;
     cm.time.value = t; // casino patrons share the material: keep their idle moving too
@@ -579,6 +902,10 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     for (const m of all) m.visible = on;
     if (!on) {
       viewer.noises.length = 0;
+      for (const bub of bubbles) {
+        bub.t = 0;
+        bub.sprite.visible = false;
+      }
       return;
     }
     camX = cam.x;
@@ -619,72 +946,214 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         }
       }
     }
+    // the waiting lines: the front is served now and then (they step up to the cab and go), and everyone behind steps up
+    for (let q = 0; q < queues.length; q++) {
+      const ks = queues[q];
+      if (slotOwner[ks[0]] >= 0) {
+        queueTimer[q] -= dt;
+        const a = agents[slotOwner[ks[0]]];
+        if (queueTimer[q] <= 0 && a.down < 0 && a.vis > 0.9 && a.crossing === 0) {
+          queueTimer[q] = 7 + R() * 9;
+          const s = slots[ks[0]];
+          slotOwner[ks[0]] = -1;
+          a.slot = undefined;
+          a.leave = 2; // walks on the way they face, and fades
+          a.vx = Math.sin(s.yaw) * 1.5;
+          a.vz = Math.cos(s.yaw) * 1.5;
+          a.yaw = s.yaw;
+          a.x = s.x + a.ox;
+          a.z = s.z + a.oz;
+          a.pose = 0;
+        }
+      } else if (queueTimer[q] < 3) queueTimer[q] = 3 + R() * 4;
+      for (let m = 1; m < ks.length; m++) {
+        const o = slotOwner[ks[m]];
+        if (o < 0 || slotOwner[ks[m - 1]] >= 0) continue;
+        const a = agents[o];
+        if (a.down >= 0 || a.crossing !== 0) continue;
+        // a step up the line: they keep where they stand and walk to the new place
+        a.ox += slots[ks[m]].x - slots[ks[m - 1]].x;
+        a.oz += slots[ks[m]].z - slots[ks[m - 1]].z;
+        slotOwner[ks[m]] = -1;
+        slotOwner[ks[m - 1]] = o;
+        a.slot = ks[m - 1];
+        a.tx = a.tz = 0;
+      }
+    }
+    const standEnd = N_WALK + N_STAND;
     let free = N_WALK;
     for (let k = 0; k < slots.length; k++) {
       if (slotOwner[k] >= 0) continue;
       const s = slots[k];
+      // a conversation or a photo is claimed whole, from its first place; a line fills from the front
+      if (s.gStart !== undefined && s.gStart !== k) continue;
+      if (s.qi !== undefined && s.qi > 0 && slotOwner[k - 1] < 0) continue;
       if (s.busy > standLevel) continue;
       const dx = s.x - cam.x;
       const dz = s.z - cam.z;
       if (dx * dx + dz * dz > standR2) continue;
-      // someone not holding a slot and not still fading out of their last one
-      while (free < N_WALK + N_STAND && (agents[free].slot !== undefined || agents[free].vis > 0)) free++;
-      if (free >= N_WALK + N_STAND) break;
-      const a = agents[free];
-      a.slot = k;
-      slotOwner[k] = free;
-      a.ox = a.oz = 0;
-      a.vx = a.vz = 0;
-      a.moveT = 0;
-      a.yawOff = 0;
-      a.yaw = s.yaw;
-      a.crossing = 0;
-      a.cx = 0;
-      a.leave = 0;
-      a.tx = a.tz = 0;
-      a.wait = 1 + R() * 5;
-      a.down = -1;
-      a.look = 0;
-      a.lookT = 0;
-      a.startle = 0;
-      a.phone = R() < s.phone * (0.3 + 0.7 * night);
-      // filming the show (arm up), checking the phone, or hands in pockets
-      a.pose = a.phone ? (s.phone >= 0.45 ? 2 : 1) : R() < 0.3 ? 3 : 0;
+      const size = s.gSize ?? 1;
+      // enough people who are not holding a place and not still fading out of their last one
+      let taken = false;
+      for (let m = 0; m < size; m++) if (slotOwner[k + m] >= 0) taken = true;
+      if (taken) continue;
+      const who: number[] = [];
+      while (free < standEnd && (agents[free].slot !== undefined || agents[free].vis > 0)) free++;
+      for (let f = free; who.length < size && f < standEnd; f++) {
+        if (agents[f].slot === undefined && agents[f].vis <= 0) who.push(f);
+      }
+      if (who.length < size) break;
+      for (let m = 0; m < size; m++) {
+        const i = who[m];
+        const sk = slots[k + m];
+        const a = agents[i];
+        a.slot = k + m;
+        slotOwner[k + m] = i;
+        a.ox = a.oz = 0;
+        a.vx = a.vz = 0;
+        a.moveT = 0;
+        a.yawOff = 0;
+        a.yaw = sk.yaw;
+        a.crossing = 0;
+        a.cx = 0;
+        a.leave = 0;
+        a.tx = a.tz = 0;
+        a.wait = 1 + R() * 5;
+        a.down = -1;
+        a.look = 0;
+        a.lookT = 0;
+        a.startle = 0;
+        a.pause = 0;
+        a.hustled = 0;
+        // who they are here: a child, somebody in uniform, or an ordinary adult (a place for one kind re-rolls the look of another)
+        if (sk.uni || sk.kid !== undefined) {
+          look.set(sk.uni ? crowdLook(R, sk.uni) : kidLook(R), i * 12);
+          a.isKid = true;
+          a.kid = sk.kid ?? 0;
+          a.scale = sk.kid !== undefined ? kidScale(sk.kid) * (0.97 + R() * 0.06) : 0.96 + R() * 0.08;
+        } else if (a.isKid) {
+          look.set(crowdLook(R), i * 12);
+          a.isKid = false;
+          a.kid = 0;
+          a.scale = 0.92 + R() * 0.14;
+        }
+        a.prop = sk.prop ?? PROP.none;
+        a.side = sk.side ?? 0;
+        if (sk.pose !== undefined) {
+          a.phone = sk.pose === POSE.phone || sk.pose === POSE.film;
+          a.pose = sk.pose;
+        } else {
+          a.phone = R() < sk.phone * (0.3 + 0.7 * night);
+          // filming the show (arm up), checking the phone, or hands in pockets
+          a.pose = a.phone ? (sk.phone >= 0.45 ? 2 : 1) : R() < 0.3 ? 3 : 0;
+        }
+        // the right hand holds a cup or a cone: no phone in it
+        if (a.prop === PROP.coffee || a.prop === PROP.iceCream) {
+          if (a.pose === 1 || a.pose === 2) a.pose = 0;
+        }
+      }
     }
 
     near.n = 0;
     midL.n = 0;
     far.n = 0;
     nb = 0;
+    nightNow = night;
+    strollerLive.fill(0);
     for (let i = 0; i < N; i++) {
       const a = agents[i];
       const dcx = a.x - cam.x;
       const dcz = a.z - cam.z;
       const d2cam = dcx * dcx + dcz * dcz;
+      if (a.hustled > 0) a.hustled -= dt;
       if (a.mode === 'walk') {
+        // a party (a family, friends, a tour group) comes and goes whole: its members follow their leader's place in the crowd
+        const lead = a.lead >= 0 ? agents[a.lead] : null;
         // the walkers beyond the busy count fade out (and back in) instead of vanishing in place
-        fade(a, i < nWalk ? 1 : 0, dt, d2cam);
+        fade(a, (lead ? a.lead : i) < nWalk ? 1 : 0, dt, d2cam);
         const downNow = tickDown(a, dt);
         const running = a.run > 0;
-        if (!downNow && !running) a.z += a.dir * a.speed * dt;
-        moveReact(a, dt);
-        if (a.z - cam.z > WINDOW) a.z -= 2 * WINDOW;
-        else if (cam.z - a.z > WINDOW) a.z += 2 * WINDOW;
+        let moving: boolean;
+        let hurry = false;
+        if (!lead) {
+          // on their own, or leading: stop for a moment when Lou hustles them
+          if (a.pause > 0) a.pause -= dt;
+          moving = !downNow && !running && a.pause <= 0;
+          if (moving) a.z += a.dir * a.speed * dt;
+          a.vNow = moving ? a.speed : 0;
+          moveReact(a, dt);
+          if (a.z - cam.z > WINDOW) a.z -= 2 * WINDOW;
+          else if (cam.z - a.z > WINDOW) a.z += 2 * WINDOW;
+        } else {
+          // the place beside the leader (the leader's left and ahead, as they face); a step aside, a run or a fall takes them out of it
+          // and they hurry back (a child darts about it all the time)
+          a.dir = lead.dir;
+          if (!downNow && !running && a.moveT <= 0) {
+            let tx = a.gx * lead.dir;
+            let tz = a.gz * lead.dir;
+            if (a.dart > 0) {
+              tx += 0.45 * a.dart * Math.sin(t * 0.9 + i * 2.3);
+              tz += a.dart * Math.sin(t * 1.3 + i * 1.1);
+            }
+            const ex = tx - a.fx;
+            const ez = tz - a.fz;
+            const d = Math.hypot(ex, ez);
+            if (d > 40) {
+              a.fx = tx;
+              a.fz = tz;
+            } else if (d > 0.001) {
+              const step = Math.min(d, Math.min(3.2, 0.5 + d * 3) * dt);
+              a.fx += (ex / d) * step;
+              a.fz += (ez / d) * step;
+              hurry = d > 0.35;
+            }
+            a.x = lead.x + a.fx;
+            a.z = lead.z + a.fz;
+            a.x = Math.sign(a.x) * THREE.MathUtils.clamp(Math.abs(a.x), SIDE_MIN, SIDE_MAX);
+          }
+          moveReact(a, dt);
+          a.fx = a.x - lead.x;
+          a.fz = a.z - lead.z;
+          moving = !downNow && !running && (lead.vNow > 0 || hurry);
+          a.vNow = lead.vNow;
+        }
         if (a.vis <= 0) continue;
-        a.phase += dt * a.speed * (running ? 9 : 3.6) * (downNow ? 0 : 1);
+        a.phase += dt * a.speed * (running ? 9 : 3.6) * (a.isKid ? 1.35 : 1) * (downNow ? 0 : 1);
         if (inStreet(a.z)) continue;
         // squeeze past the bridge elevator towers and escalator runs
         const nearRing = Math.abs(a.z) < 20 || Math.abs(a.z - STRIP.tropicanaZ) < 20;
         const x = Math.sign(a.x) * Math.min(Math.abs(a.x), nearRing ? 17.2 : 99, bridgePinch(a.z));
-        let yaw = a.dir > 0 ? 0 : Math.PI;
-        if (downNow) yaw = downYaw(a);
-        else if (running) yaw = Math.atan2(a.vx, a.vz);
+        let yaw: number;
+        if (downNow) {
+          yaw = downYaw(a);
+          a.faceYaw = yaw;
+        } else if (running) {
+          yaw = Math.atan2(a.vx, a.vz);
+          a.faceYaw = yaw;
+        } else {
+          // turning to face Lou while hustled, otherwise the way they walk
+          const to = a.pause > 0 && !lead ? Math.atan2(viewer.cat.x - x, viewer.cat.z - a.z) : a.dir > 0 ? 0 : Math.PI;
+          a.faceYaw += wrapPi(to - a.faceYaw) * Math.min(1, dt * 6);
+          yaw = a.faceYaw;
+        }
         if (!downNow && d2cam < 40 * 40) react(i, a, x, a.z, yaw, dt);
         else if (downNow) a.look = 0;
-        // phone users look down at it as they walk (more of them after dark)
-        const pose = a.phone && (night > 0.3 || i % 3 === 0) && !running ? 1 : 0;
-        const walk = running ? 1.9 : a.moveT > 0 ? Math.max(1.2, 0.6 + a.speed * 0.32) : 0.6 + a.speed * 0.32;
+        // phone users look down at it as they walk (more of them after dark); a party walks talking, hand in hand, pushing a stroller…
+        const phonePose = a.phone && (night > 0.3 || i % 3 === 0) && !running ? POSE.phone : POSE.free;
+        const pose = running ? POSE.free : a.wpose !== POSE.free ? a.wpose : phonePose;
+        const base = 0.6 + a.speed * 0.32;
+        const walk = running ? 1.9 : a.moveT > 0 ? Math.max(1.2, base) : !moving ? 0 : hurry ? Math.max(1.5, base) : a.dart > 0 ? Math.max(1.0, base) : base;
         place(i, a, x, a.y, a.z, yaw, walk, pose);
+        const si = strollerOf[i];
+        if (si >= 0) {
+          // the stroller rides ahead of its parent (it stays where it was while they are down)
+          if (!downNow) {
+            strollerPos[si * 3] = x + Math.sin(yaw) * 0.92 * a.scale;
+            strollerPos[si * 3 + 1] = a.z + Math.cos(yaw) * 0.92 * a.scale;
+            strollerPos[si * 3 + 2] = yaw;
+          }
+          strollerLive[si] = a.vis;
+        }
       } else if (a.mode === 'stand') {
         fade(a, a.slot === undefined ? 0 : 1, dt, d2cam);
         if (a.slot === undefined && a.vis <= 0) continue;
@@ -693,7 +1162,8 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         let walk = 0;
         if (a.slot !== undefined) {
           const s = slots[a.slot];
-          a.y = s.y;
+          // (seated: the body is lowered onto the seat, a child's less than an adult's)
+          a.y = s.y + (a.pose === POSE.sit ? 0.5 - 0.75 * a.scale : 0);
           // waiting at a crosswalk: when the walk signal comes up, most of them cross to the other side and wait there (or walk on)
           if (s.cw !== undefined && a.crossing === 0 && !downNow && a.vis > 0.9) {
             const ph = nowS + CROSSWALKS[s.cw].offset;
@@ -807,7 +1277,14 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           else if (downNow) a.look = 0;
         } else {
           a.down = -1; // let go of their spot: fading out where they stood (walking on, if they just crossed)
-          if (a.leave !== 0) {
+          if (a.leave === 2) {
+            // served at the front of a line: a few steps the way they face, and gone
+            a.x += a.vx * dt;
+            a.z += a.vz * dt;
+            a.phase += dt * a.speed * 3.6;
+            walk = 0.6 + a.speed * 0.32;
+            yaw = Math.atan2(a.vx, a.vz);
+          } else if (a.leave !== 0) {
             a.z += a.leave * (0.9 + 0.3 * a.speed) * dt;
             a.phase += dt * a.speed * 3.6;
             walk = 0.6 + a.speed * 0.32;
@@ -844,7 +1321,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     for (const L of [near, midL, far]) {
       L.mesh.count = L.n;
       L.mesh.instanceMatrix.needsUpdate = true;
-      for (const at of [L.colA, L.colB, L.style, L.anim]) {
+      for (const at of [L.colA, L.colB, L.style, L.anim, L.extra]) {
         at.clearUpdateRanges();
         at.addUpdateRange(0, L.n * 4);
         at.needsUpdate = true;
@@ -852,6 +1329,35 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     }
     blobs.count = nb;
     blobs.instanceMatrix.needsUpdate = true;
+    // the strollers (a grown-in scale while their parent fades in or out)
+    let ns = 0;
+    for (let k = 0; k < strollerOwners.length; k++) {
+      const v = strollerLive[k];
+      if (v <= 0) continue;
+      dummy.position.set(strollerPos[k * 3], agents[strollerOwners[k]].y, strollerPos[k * 3 + 1]);
+      dummy.rotation.set(0, strollerPos[k * 3 + 2], 0);
+      dummy.scale.setScalar(THREE.MathUtils.smoothstep(v, 0.05, 0.9));
+      dummy.updateMatrix();
+      strollerMesh.setMatrixAt(ns, dummy.matrix);
+      strollerMesh.setColorAt(ns, STROLLER_COL.set(strollerColors[k]));
+      ns++;
+    }
+    strollerMesh.count = ns;
+    strollerMesh.instanceMatrix.needsUpdate = true;
+    if (strollerMesh.instanceColor && ns) strollerMesh.instanceColor.needsUpdate = true;
+
+    // Lou's hustle on somebody in the crowd: their speech bubble
+    for (const bub of bubbles) {
+      if (bub.t <= 0) continue;
+      bub.t -= dt;
+      const a = agents[bub.owner];
+      if (bub.t <= 0 || a.vis < 0.3) {
+        bub.t = 0;
+        bub.sprite.visible = false;
+        continue;
+      }
+      bub.sprite.position.set(a.x, a.y + 2.32 * Math.max(0.9, a.scale), a.z);
+    }
   });
 
   // dev hooks (the dev server and the PR-check build): find, knock down and inspect people
@@ -860,8 +1366,29 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       /** Everybody drawn within `r` m of (x, z): index, mode, position and state. */
       near: (x: number, z: number, r = 8) =>
         agents
-          .map((a, i) => ({ i, mode: a.mode, x: +a.x.toFixed(2), y: a.y, z: +a.z.toFixed(2), vis: +a.vis.toFixed(2), down: +a.down.toFixed(2), startle: +a.startle.toFixed(2), look: +a.look.toFixed(2) }))
+          .map((a, i) => ({ i, mode: a.mode, x: +a.x.toFixed(2), y: a.y, z: +a.z.toFixed(2), vis: +a.vis.toFixed(2), down: +a.down.toFixed(2), startle: +a.startle.toFixed(2), look: +a.look.toFixed(2), kid: +a.kid.toFixed(2), prop: a.prop, pose: a.mode === 'walk' ? a.wpose : a.pose, lead: a.lead, stroller: a.stroller }))
           .filter((o) => o.vis > 0.5 && Math.hypot(o.x - x, o.z - z) < r),
+      /** The parties (leaders with their followers) and the people in places, as counts and the first few indexes. */
+      life: () => {
+        const parties = agents.filter((a) => a.mode === 'walk' && a.lead < 0 && agents.some((o) => o.lead === agents.indexOf(a)));
+        const seated = agents.filter((a) => a.slot !== undefined && a.pose === POSE.sit).length;
+        const queued = slots.filter((s, k) => s.q !== undefined && slotOwner[k] >= 0).length;
+        const groups = slots.filter((s, k) => s.gStart === k && slotOwner[k] >= 0).length;
+        return {
+          parties: parties.length,
+          kids: agents.filter((a) => a.kid > 0 && a.vis > 0.5).length,
+          strollers: strollerMesh.count,
+          seated,
+          queued,
+          groups,
+          lifeSlots: slots.length - lifeBase,
+          standing: agents.filter((a) => a.mode === 'stand' && a.slot !== undefined).length,
+          uniforms: slots.filter((s) => s.uni).map((s) => [+s.x.toFixed(1), +s.z.toFixed(1)]),
+          queues: queues.map((ks) => [+slots[ks[0]].x.toFixed(1), +slots[ks[0]].z.toFixed(1)]),
+        };
+      },
+      /** Put the camera's subject's party leader (or the person) at index `i` in view: where they are now. */
+      where: (i: number) => ({ x: agents[i].x, y: agents[i].y, z: agents[i].z, dir: agents[i].dir, party: agents.filter((o) => o.lead === i).map((o) => agents.indexOf(o)) }),
       /** Knock person `i` down now, pushed along (px, pz); `fwd` picks the fall onto hands and knees. */
       knock: (i: number, px = 0, pz = 1, fwd = false) => {
         const a = agents[i];
