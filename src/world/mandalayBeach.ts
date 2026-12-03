@@ -375,6 +375,7 @@ export function buildMandalayBeach(b: WorldBuilder): void {
   const lounge = (x: number, z: number, ry: number, k: number) => {
     mg.box(lounger, x, 0.3, z, 0.8, 0.14, 1.9, ry);
     mg.box(cushion, x, 0.4, z, 0.7, 0.06, 1.7, ry);
+    b.seat({ kind: 'lounger', x, y: L1, z, h: 0.43, yaw: ry });
     const back = new THREE.BoxGeometry(0.7, 0.06, 0.7);
     back.rotateX(0.9);
     back.translate(0, 0.62, -0.78);
@@ -407,6 +408,7 @@ export function buildMandalayBeach(b: WorldBuilder): void {
     mg.box(tone, x, 2.55, z + 1.7, 4.2, 0.4, 0.06);
     mg.box(lounger, x, 0.34, z, 2.8, 0.34, 2.0);
     mg.box(cushion, x, 0.56, z, 2.6, 0.1, 1.8);
+    b.seat({ kind: 'cabana', x, y: L1, z, h: 0.61, yaw: 0 });
     mg.box(tone, x - 2.0, 1.25, z + 1.4, 0.05, 2.4, 0.9); // tied-back curtain
     b.collider(x - 2.2, x + 2.2, z - 1.7, z + 1.7, 0, 0.6, false);
   }
@@ -414,7 +416,7 @@ export function buildMandalayBeach(b: WorldBuilder): void {
   // ---- palms and planters
   let seed = 210;
   for (const [x, z] of [
-    [-147, 677],
+    // (no palm at -147, 677: that is where the first cabana's daybed is)
     [-147, 697],
     [-147, 719],
     [-138.5, 677.5],
