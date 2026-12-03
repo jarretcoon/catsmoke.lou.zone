@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { mat } from './props';
 import { fitFont, letterFace, part, placed } from './signKit';
-import { STRIP } from './strip';
+import { ELVIS_PRESLEY_Z, STRIP } from './strip';
 
 /**
  * Rideshare pickup zones. On the real Strip the resorts keep Uber / Lyft (and now Waymo) off the Boulevard
@@ -59,7 +59,7 @@ export const RIDESHARE_SPOTS: RideshareSpot[] = [
   { id: 'excalibur', name: 'Excalibur · Tropicana Ave', zc: STRIP.tropicanaZ, dir: 1, x: -56, ...FLAMINGO, ...WEST },
   { id: 'mgm', name: 'MGM Grand · Tropicana Ave', zc: STRIP.tropicanaZ, dir: -1, x: 58, ...FLAMINGO, ...EAST },
   // The Fontainebleau: rides use the north curb of Elvis Presley Blvd (elvisPresley.ts), the lane that runs back toward the Boulevard, in front of the podium's service doors. A cut in the Boulevard's median lets them turn either way.
-  { id: 'fontainebleau', name: 'Fontainebleau · Elvis Presley Blvd', zc: -735.3, dir: -1, x: 40, half: 6.1, driveOff: 4.65, curbOff: 4.7, x0: STRIP.curb + 1, x1: 95, signOff: 7.5 },
+  { id: 'fontainebleau', name: 'Fontainebleau · Elvis Presley Blvd', zc: ELVIS_PRESLEY_Z, dir: -1, x: 40, half: 6.1, driveOff: 4.65, curbOff: 4.7, x0: STRIP.curb + 1, x1: 95, signOff: 7.5 },
   // Porte-cochère drives. Bellagio Dr (z 101…110, the lobby canopy at x −122): the taxi line holds the inbound
   // lane, so rides use the outbound curb; the signs stand at the drive's edge in front of Via Bellagio.
   { id: 'bellagio-drive', name: 'Bellagio · porte-cochère, Bellagio Dr', zc: 105.5, dir: 1, x: -30, half: 4.5, driveOff: 2.3, curbOff: 2.8, x0: -110, x1: -19, drive: true, signOff: 4.75 },
