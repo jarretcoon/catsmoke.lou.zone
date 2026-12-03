@@ -259,8 +259,8 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     applyWeatherLight(weather.state, t, sun, hemi, fog, tmpC);
     // Moon shadows only show near Lou under the neon, and the higher moon's box takes in more of the Strip than
     // the old low light did. At night the box is tighter and stops a little past Lou (anything beyond him can only
-    // shadow things farther off still), which keeps the shadow draws down and the shadows sharper. With the real moon the light can come from the Strip's side of a cross street (west), so the night box is 36 m wide and reaches 85 m toward the moon (it was 48 m and 120 m): that keeps the cross streets' draws near what they were.
-    const reach = Math.round(THREE.MathUtils.lerp(70, 36, night));
+    // shadow things farther off still), which keeps the shadow draws down and the shadows sharper. With the real moon the light can come from the Strip's side of a cross street (west), so the night box is 36 m wide and reaches 85 m toward the moon (it was 48 m and 120 m): that keeps the cross streets' draws near what they were. The day box is 58 m (was 70): the sun now crosses the south, not the old fixed west-ish spot, which put a dozen more casters in the box for views near Lou; at 58 m every view is back at or under what it drew before.
+    const reach = Math.round(THREE.MathUtils.lerp(58, 36, night));
     const sc = sun.shadow.camera;
     if (sc.right !== reach) {
       sc.left = sc.bottom = -reach;
