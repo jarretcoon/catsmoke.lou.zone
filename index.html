@@ -214,6 +214,7 @@
             <dt><kbd>P</kbd></dt><dd>Lou’s phone: map, goals, camera, rides, texts</dd>
             <dt><kbd>H</kbd></dt><dd>Honk (while driving)</dd>
             <dt><kbd>T</kbd> · <kbd>J</kbd> · <kbd>M</kbd></dt><dd>Time of day · goals · minimap</dd>
+            <dt><kbd>L</kbd></dt><dd>Strip Legend: your run, endless goals, Degen Points perks</dd>
             <dt><kbd>N</kbd> · <kbd>K</kbd> · <kbd>R</kbd></dt><dd>Background sound · key hints · reset spot</dd>
             <dt>🎮 Controller</dt><dd>Left stick walk · right stick look · A jump · X smoke · Y use · B ride · LB beg · RB steal · LT pounce · RT dance · View phone · Start menu</dd>
           </dl>
@@ -264,6 +265,7 @@
 
       <div class="menu-foot">
         <button type="button" class="action-btn" popovertarget="goals-popover">Goals <kbd>J</kbd></button>
+        <button type="button" class="action-btn" data-open-legend>Legend <kbd>L</kbd></button>
         <button type="button" class="action-btn" data-open-phone>Phone <kbd>P</kbd></button>
         <button type="button" class="action-btn action-btn--primary" popovertarget="controls-popover" popovertargetaction="hide" data-pad-first>Resume <kbd>Esc</kbd></button>
       </div>
@@ -272,6 +274,7 @@
     <section id="goals-popover" popover="auto" class="controls-popover goals-popover" aria-label="Hustle Goals">
       <h2>Hustle Goals</h2>
       <ol id="goals-list" class="goals-list"></ol>
+      <button type="button" class="action-btn" data-open-legend>Strip Legend <kbd>L</kbd></button>
       <button type="button" class="action-btn" popovertarget="goals-popover" popovertargetaction="hide">Close</button>
     </section>
 
@@ -446,6 +449,9 @@
         <button type="submit" class="action-btn">Leave the Shop</button>
       </form>
     </dialog>
+
+    <!-- Strip Legend: the reward for the last hustle goal, the endless goals, the Degen Points perk shop (src/legendUi.ts). -->
+    <dialog id="legend-dialog" closedby="any" class="casino-dialog legend-dialog" aria-labelledby="legend-title"></dialog>
   </main>
 
   <!-- The graphics context was lost (src/fatal.ts watchContext): shown until the browser gives it back. -->

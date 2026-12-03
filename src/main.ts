@@ -31,6 +31,8 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
+import { hasPerk, legacyMult } from './legend';
+import { LegendUi } from './legendUi';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -309,7 +311,7 @@ if (S.vip) world.unlockVip();
 
 const swag = () => swagFor(S.cosmetics.equipped);
 const buff = { tip: 1, speed: 1, t: 0, label: '' };
-const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1);
+const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
 
 // ---------------------------------------------------------------- HUD
 function updateHUD(): void {
@@ -343,15 +345,62 @@ function save(): void {
     S.yaw = catYaw;
   }
   S.timePreset = world.getTimePreset();
+  S.mission = missions.snapshot();
   localSaveBackend.save(S);
 }
 
-const goals = new GoalTracker((g) => {
-  sfx.playJackpot();
-  showToast(`🏆 Goal complete: ${g.title}! +$${g.reward}`, 3600);
-  updateHUD();
+// The end-game (src/legend.ts, src/legendUi.ts): the reward screen, endless Legend goals, the Degen Points perk shop.
+const legend = new LegendUi(sfx, {
+  state: () => S,
+  save,
+  toast: showToast,
+  refresh: () => {
+    updateHUD();
+    degen.render();
+  },
+  newRun: () => startGame(true, { perks: [...S.perks], legacy: S.legacy + 1 }),
+  canShow: () => started && !anyDialogOpen() && !driving.active && !document.querySelector(':popover-open'),
 });
+
+const goals = new GoalTracker(
+  (g, cash) => {
+    sfx.playJackpot();
+    showToast(`🏆 Goal complete: ${g.title}! +$${cash}`, 3600);
+    updateHUD();
+  },
+  {
+    unlocked: (bonus) => {
+      legend.celebrate(bonus);
+      updateHUD();
+      degen.render();
+    },
+    legend: (done) => {
+      sfx.playJackpot();
+      const cash = done.reduce((a, g) => a + g.cash, 0);
+      const pts = done.reduce((a, g) => a + g.points, 0);
+      showToast(`🏅 Legend goal${done.length > 1 ? 's' : ''}: ${done.map((g) => g.title).join(' · ')}! +$${cash}, +${pts.toLocaleString()} Degen Points`, 4200);
+      updateHUD();
+      degen.render();
+    },
+  }
+);
 goals.render(S);
+// the Legend rows show live progress: refresh them whenever the list is opened
+goalsPopover.addEventListener('toggle', (e) => {
+  if ((e as ToggleEvent).newState === 'open') goals.render(S);
+});
+window.addEventListener('catsmoke:legend', () => {
+  if (!started) return;
+  phone.close();
+  legend.open();
+});
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-legend]')) {
+  b.addEventListener('click', () => {
+    if (!started) return;
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    legend.open();
+  });
+}
 
 // ---------------------------------------------------------------- shops & casinos
 const casino = new CasinoController(sfx, {
@@ -603,7 +652,7 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen() || phone.busy();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -661,8 +710,9 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
-  const bail = Math.min(S.cash, Math.max(25, Math.floor(S.cash * 0.3)));
-  const lost = Math.min(S.cigStash, 8);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
+  const bail = Math.min(S.cash, Math.floor(Math.max(25, Math.floor(S.cash * 0.3)) * lawyer));
+  const lost = Math.min(S.cigStash, Math.ceil(8 * lawyer));
   S.cash -= bail;
   S.cigStash -= lost;
   wanted.clearAll();
@@ -840,11 +890,16 @@ if (saved) {
 btnNewGame.disabled = true;
 btnContinue.disabled = true;
 
-function startGame(fresh: boolean): void {
+/** `carry`: a new run after a finished one: the Strip starts over, his perks and legacy stay (src/legend.ts). */
+function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }): void {
   if (fresh) {
     missions.abandon();
     localSaveBackend.clear();
     S = defaultState();
+    if (carry) {
+      S.perks = carry.perks;
+      S.legacy = carry.legacy;
+    }
     catHolder.position.copy(world.spawn);
     catYaw = world.spawnYaw;
     camYaw = 0;
@@ -862,7 +917,16 @@ function startGame(fresh: boolean): void {
   sfx.playBusBell();
   updateHUD();
   updateMoodButton();
-  showToast(fresh ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].' : 'Back on the Strip. The hustle never sleeps.', 4200);
+  showToast(
+    carry
+      ? `Run ${carry.legacy + 1}: a fresh Strip. Your perks came along, and goals pay +${Math.round((legacyMult(S) - 1) * 100)}%.`
+      : fresh
+        ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].'
+        : 'Back on the Strip. The hustle never sleeps.',
+    4200
+  );
+  if (!fresh) missions.restore(S.mission); // a mission he was in the middle of
+  degen.render();
   save();
 }
 btnNewGame.addEventListener('click', async () => {
@@ -954,6 +1018,7 @@ function triggerSmokeOrVape(power = 1): void {
     const tip = getTipWorld(true);
     const forward = new THREE.Vector3(Math.sin(catYaw), 0.16, Math.cos(catYaw)).normalize();
     if (S.upgrades.includes('coil')) power *= 1.35;
+    if (hasPerk(S, 'cloud-whale')) power *= 1.25;
     smokeSystem.spawnVapeCloud(tip, forward, S.vapeFlavor, catVelocity, power);
     // Thick clouds are a smoke screen: Animal Control loses sight of Lou inside
     wanted.addCloud(catHolder.position.x + forward.x * 1.2, catHolder.position.z + forward.z * 1.2, 1.4 + power * 1.7, 3 + power * 2.5);
@@ -1426,8 +1491,9 @@ function triggerInteract(): void {
 }
 
 function onCaught(g: GuardNPC): void {
-  const fine = Math.min(S.cash, Math.max(15, Math.floor(S.cash * 0.25)));
-  const lostCigs = Math.min(S.cigStash, 5);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the fine, half the smokes
+  const fine = Math.min(S.cash, Math.floor(Math.max(15, Math.floor(S.cash * 0.25)) * lawyer));
+  const lostCigs = Math.min(S.cigStash, Math.ceil(5 * lawyer));
   S.cash -= fine;
   S.cigStash -= lostCigs;
   S.stats.busted += 1;
@@ -1526,6 +1592,9 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyJ':
       goalsPopover.togglePopover();
+      break;
+    case 'KeyL':
+      legend.toggle();
       break;
     case 'Slash':
       $('controls-popover').togglePopover();
@@ -1779,7 +1848,7 @@ document.addEventListener('visibilitychange', () => {
 const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
 
 function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolean): void {
-  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1);
+  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1) * (hasPerk(S, 'zoomies') ? 1.1 : 1);
   const accel = isGrounded ? 24 : 10;
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
@@ -2102,7 +2171,7 @@ function step(now: number, render = true): void {
     if (buzzTimer > 0) buzzTimer = Math.max(0, buzzTimer - dt);
     if (performerTipCooldown > 0) performerTipCooldown -= dt;
     if (S.deviceMode === 'cig' && S.isLit) {
-      S.cigBurn -= dt * 2.0;
+      S.cigBurn -= dt * 2.0 * (hasPerk(S, 'iron-lungs') ? 0.7 : 1);
       if (S.cigBurn <= 0) finishCig();
     }
   }
@@ -2231,6 +2300,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   if (started) missions.update(dt, elapsed, missionCtx());
+  if (started) legend.update();
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
