@@ -2034,6 +2034,15 @@ let isPaused = false;
 let rafId = 0;
 let lastTime = performance.now();
 let elapsed = 0;
+/** Check build only (`__game.freeze`): the real-time loop is stopped and `simNow` is the page clock the world reads. */
+let frozen = false;
+let simNow = 0;
+/** Where `resetSim` puts the page clock (ms) and the game's elapsed seconds. */
+const SIM_T0 = 100000;
+const SIM_E0 = 100;
+/** Check build: every step reseeds Math.random (the check page defines `__reseed`) from its number since the last reset, so what one step rolls does not depend on how much the ones before it drew. */
+let stepSeq = 0;
+const reseed = (): void => (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(++stepSeq);
 let hudTimer = 0;
 let saveTimer = 0;
 let mapTimer = 0;
@@ -2045,7 +2054,7 @@ function pauseLoop(): void {
   cancelAnimationFrame(rafId);
 }
 function resumeLoop(): void {
-  if (!isPaused) return;
+  if (!isPaused || frozen) return;
   isPaused = false;
   lastTime = performance.now();
   rafId = requestAnimationFrame(tick);
@@ -2062,10 +2071,19 @@ const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 
+/** Check build: stop the real-time loop for good; from here the world moves only through the hooks below, and performance.now() reads the sim clock. */
+function freezeSim(): void {
+  if (frozen) return;
+  frozen = true;
+  cancelAnimationFrame(rafId);
+  simNow = lastTime;
+  performance.now = () => simNow;
+}
+
 /** Frames in a row that threw: one logged line per streak, and after a second and a half the game says it's stuck. */
 let frameErrors = 0;
 function tick(now: number): void {
-  if (isPaused) return;
+  if (isPaused || frozen) return;
   rafId = requestAnimationFrame(tick);
   try {
     step(now);
@@ -2080,6 +2098,7 @@ function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
   lastTime = Math.max(lastTime, now);
+  if (frozen) simNow = lastTime;
   elapsed += dt;
 
   if (started) {
@@ -2385,7 +2404,14 @@ trackZone();
 function drawTarget(): THREE.WebGLRenderTarget | null {
   return composer?.readBuffer ?? null;
 }
+// The PR check (`__game.resetSim`) puts everything that moves back to how it starts: note that once the game is up.
+const restoreCrowd = import.meta.env.DEV || import.meta.env.MODE === 'check' ? crowd.captureHome() : null;
+const restoreDiners = import.meta.env.DEV || import.meta.env.MODE === 'check' ? restaurants.captureHome() : null;
+const restoreMotion = import.meta.env.DEV || import.meta.env.MODE === 'check' ? motion.captureHome() : null;
+if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
+// The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
+if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 warmWorld(renderer, scene, camera, drawTarget()).then(() => {
   if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
 });
@@ -2435,10 +2461,67 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       let t = lastTime;
       for (let i = 0; i < Math.round(seconds * 60); i++) {
         t += 1000 / 60;
+        reseed();
         step(t, false);
       }
     },
     keys,
+    /**
+     * Check-only: stop the real-time loop. From here the world moves only through advance/bench/snap, and
+     * performance.now() (signals, LED boards, the crowd's clock) reads the sim clock, so a view looks the same on every run.
+     */
+    freeze: freezeSim,
+    /** Check-only: the clock, traffic and crowd back to one fixed state, so a view does not depend on the ones before it. */
+    resetSim: () => {
+      // what the reset itself rolls (the idle plan, the smoke) does not depend on how much was drawn before it
+      (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(0);
+      lastTime = SIM_T0;
+      simNow = SIM_T0;
+      elapsed = SIM_E0;
+      stepSeq = 0;
+      // the periodic jobs of a step (the distance culling of moving things, HUD, map) start from nothing, so they fire on the same frames
+      dynCullTimer = 0;
+      hudTimer = 0;
+      zoneTimer = 0;
+      mapTimer = 0;
+      world.resetSim();
+      restoreCrowd?.();
+      restoreDiners?.();
+      rideshare.reset();
+      smokeSystem.reset();
+      // the cat starts every view settled: no puff or pounce half-way through, no idle fidget counting up, not moving
+      puffTimer = 0;
+      idleAutoPuffTimer = 5.5;
+      pounceTimer = 0;
+      trickCooldown = 0;
+      buzzTimer = 0;
+      coyoteTimer = 0;
+      airTime = 0;
+      peakY = 0;
+      vapeChargeStart = -1;
+      performerTipCooldown = 0;
+      danceCooldown = 0;
+      camShake = 0;
+      catVelocity.set(0, 0, 0);
+      restoreMotion?.();
+      // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit
+      const fresh = defaultState();
+      S.cigStash = fresh.cigStash;
+      S.cigBurn = fresh.cigBurn;
+      S.isLit = fresh.isLit;
+      S.deviceMode = fresh.deviceMode;
+      S.vapeJuice = fresh.vapeJuice;
+      // and where the new game starts him, at night, looking the way it looks: a view that names no spot, time or camera gets these
+      catHolder.position.copy(world.spawn);
+      catYaw = world.spawnYaw;
+      catHolder.rotation.y = catYaw;
+      camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
+      camYaw = 0;
+      camPitch = 0.26;
+      camDist = 4.2;
+      camClip = 1;
+      world.setTimePreset('night');
+    },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
     tp: (x: number, y: number, z: number) => {
@@ -2466,6 +2549,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     applyQuality,
     /** Dev-only: render one frame (with bloom when on) and return the canvas as a JPEG data URL. Works in a background tab. */
     snap: (q = 0.86): string => {
+      reseed();
       step(lastTime + 1000 / 60, true);
       return canvas.toDataURL('image/jpeg', q);
     },
@@ -2479,6 +2563,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       for (let i = 0; i < n; i++) {
         renderer.info.reset();
         const t0 = performance.now();
+        reseed();
         step(lastTime + 1000 / 60, true);
         gl.finish();
         ms += performance.now() - t0;

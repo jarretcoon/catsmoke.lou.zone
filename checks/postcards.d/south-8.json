@@ -1,4 +1,4 @@
 [
-  {"id": "south-ph-banners-night", "label": "Paris Dr from the Strip: Planet Hollywood's north flank carries lit banners above the shops (night)", "time": "night", "tp": [34, 0.3, 112], "cam": [-1.5708, 0.04, 28], "maxCalls": 750},
-  {"id": "south-ph-banners-day", "label": "Paris Dr from the Strip: Planet Hollywood's north flank carries banners above the shops (day)", "time": "day", "tp": [34, 0.3, 112], "cam": [-1.5708, 0.04, 28], "maxCalls": 790}
+  {"id": "south-ph-banners-night", "label": "Paris Dr from the Strip: Planet Hollywood's north flank carries lit banners above the shops (night)", "time": "night", "tp": [34, 0.3, 112], "cam": [-1.5708, 0.04, 28], "maxCalls": 688},
+  {"id": "south-ph-banners-day", "label": "Paris Dr from the Strip: Planet Hollywood's north flank carries banners above the shops (day)", "time": "day", "tp": [34, 0.3, 112], "cam": [-1.5708, 0.04, 28], "maxCalls": 719}
 ]

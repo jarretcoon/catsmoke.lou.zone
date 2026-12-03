@@ -478,6 +478,10 @@ function buildLinq(b: WorldBuilder): void {
     b.scene.add(g);
     riders.push({ g, lane, t: lane * 0.27 });
   }
+  b.onReset(() => {
+    const home = riders.map((r) => r.t);
+    return () => riders.forEach((r, i) => (r.t = home[i]));
+  });
   b.every((dt) => {
     for (const r of riders) {
       r.t = (r.t + dt * 0.09) % 1.3;
@@ -535,6 +539,12 @@ function buildLinq(b: WorldBuilder): void {
   let rideStart = 0;
   let rideCabin = 0;
   let riding = false;
+  b.onReset(() => {
+    const home = { wheelAngle, rideStart, rideCabin, riding };
+    return () => {
+      ({ wheelAngle, rideStart, rideCabin, riding } = home);
+    };
+  });
   const SPEED = 0.05; // rad/s — a full loop in ~2 minutes (real: 30)
   b.every((dt, _t, night) => {
     wheelAngle += SPEED * dt;
@@ -767,6 +777,10 @@ function buildVenetian(b: WorldBuilder): void {
     b.scene.add(g);
     gondolas.push({ g, z: g.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: 0 });
   }
+  b.onReset(() => {
+    const home = gondolas.map((gd) => ({ z: gd.z, dir: gd.dir, riding: gd.riding, done: gd.done, dwell: gd.dwell }));
+    return () => gondolas.forEach((gd, i) => Object.assign(gd, home[i]));
+  });
   b.every((dt, t) => {
     for (const gd of gondolas) {
       if (gd.dwell > 0) {
