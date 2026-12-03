@@ -21,8 +21,8 @@ import { canvasTex } from './themedKit';
  */
 
 const ARIA_SHOWS: LedShow[] = [
-  { name: 'CARBONE', sub: 'AT ARIA • RESERVATIONS', color: '#5a1a1a', art: 'singer' },
-  { name: 'JEWEL', sub: 'NIGHTCLUB • FRIDAY & SATURDAY', color: '#2a1a6a', art: 'dj' },
+  { name: 'CARBONE', sub: 'ARIA • LAS VEGAS', color: '#5a1a1a', art: 'singer' },
+  { name: 'JEWEL', sub: 'ARIA • LAS VEGAS', color: '#2a1a6a', art: 'dj' },
 ];
 
 /** The thin rounded "Aria" logotype (white on black, or white cut-out letters with no background). */

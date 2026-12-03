@@ -153,33 +153,6 @@ function shopRow(b: WorldBuilder, side: 1 | -1, z0: number, shops: ShopDef[], op
   return z0 + total;
 }
 
-/** Freestanding wedding-chapel kiosk: white gazebo booth with a heart sign and a flower arch. */
-function chapelKiosk(b: WorldBuilder, x: number, z: number, rotY: number): void {
-  const g = new THREE.Group();
-  const white = mat(0xf6f2ec, 0.6);
-  const pink = mat(0xf07aa6, 0.7);
-  part(g, BX(2.6, 1.1, 1.4), white, 0, 0.55, 0);
-  part(g, BX(2.8, 0.08, 1.6), mat(0xd8c08a, 0.4, 0.6), 0, 1.14, 0);
-  for (const sx of [-1.25, 1.25]) part(g, CY(0.06, 0.06, 2.4, 8), white, sx, 1.2, -0.6);
-  part(g, BX(3.0, 0.3, 1.8), pink, 0, 2.45, 0);
-  part(g, new THREE.ConeGeometry(1.8, 0.8, 4), white, 0, 3.0, 0, Math.PI / 4);
-  part(g, signGeometry('chapel', 2.6, 0.3, 0.05), signs(b), 0, 2.45, 0.92);
-  // flower arch in front (half torus) for photos
-  const arch = part(g, new THREE.TorusGeometry(1.1, 0.12, 6, 14, Math.PI), pink, 0, 0, 2.2);
-  arch.rotation.set(0, 0, 0);
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 11) * Math.PI;
-    part(g, new THREE.IcosahedronGeometry(0.16, 0), i % 2 ? white : pink, Math.cos(a) * 1.1, Math.sin(a) * 1.1, 2.2);
-  }
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-  g.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.userData.clutter = true;
-  });
-  b.add(g);
-  b.collider(x - 1.5, x + 1.5, z - 1.5, z + 1.5, 0, 1.1, true);
-}
-
 /** The LINQ gateway sign at the promenade mouth (the storefronts themselves are in linqPromenade.ts). */
 function linqPromenadeWindows(b: WorldBuilder): void {
   b.add(new THREE.Mesh(signGeometry('linq', 9, 1.05, 0.12), signs(b)), 21.5, 7.6, -104, -Math.PI / 2);
@@ -209,7 +182,6 @@ export function buildStreetShops(b: WorldBuilder): void {
     { kind: 'coffee', sign: 'coffee', width: 6, awning: AWNINGS.green, variant: 1 },
     { kind: 'smoke', sign: 'smoke', width: 8.6, awning: AWNINGS.black, variant: 1, spot: 'abc', label: 'South Strip Smoke Shop' },
   ], { wall: 0xe8d8b8, height: 6.5, seed: 17, zoneName: 'South Strip Shops' });
-  chapelKiosk(b, -15.5, 728, Math.PI / 2);
 
   // East: the giant gift shop at the north end (just south of Elvis Presley Blvd, elvisPresley.ts)
   shopRow(b, 1, ELVIS_PRESLEY_Z + 8.8, [
