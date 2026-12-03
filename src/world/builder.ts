@@ -119,6 +119,8 @@ export class WorldBuilder {
   /** Every bench, lounger, pool edge and step Lou can sit on (also registered in `rideables`): seats.ts. */
   readonly seats: SeatSpot[] = [];
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
+  /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
+  readonly resetters: Array<() => () => void> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];
@@ -225,6 +227,14 @@ export class WorldBuilder {
   nightGlow(m: THREE.MeshStandardMaterial, day: number, night: number): THREE.MeshStandardMaterial {
     this.nightMaterials.push({ mat: m, day, night });
     return m;
+  }
+
+  /**
+   * Register a moving thing (traffic, a crowd) for the PR check (`__game.resetSim`). `capture` runs once, when the game
+   * has finished starting up and nothing has moved, and returns the function that puts the thing back to that state.
+   */
+  onReset(capture: () => () => void): void {
+    this.resetters.push(capture);
   }
 
   every(fn: (dt: number, t: number, night: number) => void): void {

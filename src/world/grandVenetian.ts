@@ -497,6 +497,10 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
     g.add(boat);
     boats.push({ g: boat, z: boat.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: i * 4, oar: boat.children[boat.children.length - 1] });
   }
+  b.onReset(() => {
+    const home = boats.map((gd) => ({ z: gd.z, dir: gd.dir, riding: gd.riding, done: gd.done, dwell: gd.dwell }));
+    return () => boats.forEach((gd, i) => Object.assign(gd, home[i]));
+  });
   b.every((dt, t) => {
     if (!g.visible && !boats.some((bt) => bt.riding)) return;
     for (const gd of boats) {
