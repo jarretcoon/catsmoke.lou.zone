@@ -14,6 +14,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import { AbcItem, AbcShopController } from './abcShop';
 import { applyShopFx } from './shopFx';
 import { catalogById } from './shopCatalogs';
+import { flatBarCatalog } from './flatBars';
 import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
 import { CasinoController } from './casino';
@@ -1390,15 +1391,8 @@ function triggerInteract(): void {
       return;
     }
     if (shop.kind === 'bar') {
-      const menu = catalogById(shop.catalog);
-      if (menu) return abcShop.open(shop.label, menu);
-      if (S.cash < 12) return showToast(`${shop.label}: yard drinks are $12. Come back with cash.`);
-      S.cash -= 12;
-      buzzTimer = 90;
-      sfx.playCash();
-      showToast(`${shop.label}: one yard drink. Liquid courage — tips +50% for 90s!`);
-      updateHUD();
-      return;
+      // every bar has a menu: its own, or one themed by its name (flatBars.ts)
+      return abcShop.open(shop.label, catalogById(shop.catalog) ?? catalogById(flatBarCatalog(shop.label)));
     }
   }
   if (game) {
@@ -1960,7 +1954,7 @@ function updatePrompt(): void {
     const ride = nearestRideable();
     if (shop) {
       text =
-        shop.kind === 'store' || shop.kind === 'bowling' || (shop.kind === 'bar' && catalogById(shop.catalog))
+        shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
           ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
           : shop.kind === 'abc'
           ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
@@ -1970,7 +1964,7 @@ function updatePrompt(): void {
               ? S.vip
                 ? 'VIP Lounge — you’re on the list'
                 : `Press [F] — VIP Host (${vipProgress()})`
-              : `Press [F] — ${shop.label}: yard drink $12 (tips +50%)`;
+              : `Press [F] — ${shop.label}`;
     } else if (game) {
       text = `Press [F] — ${game.label}${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`;
     } else if (ride) {

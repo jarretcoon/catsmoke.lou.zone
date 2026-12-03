@@ -1593,9 +1593,9 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
     b.collider(x - T / 2, x + T / 2, c0, c1, 0, h, true);
     b.collider(x - T / 2, x + T / 2, dz - dw / 2, dz + dw / 2, 4.2, h, true);
   }
-  // roof: walkable on top, camera slab under the drop ceiling
+  // roof: walkable on top; under it the drop ceiling is a camera slab, and a wall-type one so Lou never counts it as a floor
   b.collider(x0, x1, z0, z1, h - 0.4, h);
-  b.collider(x0 + T, x1 - T, z0 + T, z1 - T, ceilY + 0.2, ceilY + 0.6);
+  b.collider(x0 + T, x1 - T, z0 + T, z1 - T, ceilY + 0.2, ceilY + 0.6, true);
   b.zone('Circus Circus Promenade Shoppes', x0, x1, z0, z1);
   // the glass link to the Adventuredome
   const lz = p.westDoorZ;
