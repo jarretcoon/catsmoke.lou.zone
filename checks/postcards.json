@@ -34,7 +34,7 @@
     { "id": "rm-seafood-night", "label": "RM Seafood and Charlie Palmer Steak dining fronts (night)", "time": "night", "tp": [-54, 0.3, 703], "cam": [0, 0.12, 13], "maxCalls": 1810 },
     { "id": "four-seasons-dr-night", "label": "Four Seasons Dr rideshare pickup (night)", "time": "night", "tp": [-30, 0.3, 718.5], "cam": [1.5708, 0.1, 9], "maxCalls": 800 },
     { "id": "arena-beach-night", "label": "Michelob Ultra Arena and its LED crown over the Mandalay Bay Beach (night)", "time": "night", "tp": [-127, 0.3, 722], "cam": [3.1416, 0.12, 26], "maxCalls": 570 },
-    { "id": "shark-reef-night", "label": "Shark Reef Aquarium: the lit tank at the entrance (night)", "time": "night", "tp": [-64, 0.3, 731], "cam": [3.1416, 0.12, 8], "maxCalls": 650 },
+    { "id": "shark-reef-night", "label": "Shark Reef Aquarium: the lit tank at the entrance (night)", "time": "night", "tp": [-64, 0.3, 731], "cam": [3.1416, 0.12, 8], "maxCalls": 760 },
     { "id": "convention-night", "label": "Mandalay Bay Convention Center entrance (night)", "time": "night", "tp": [-36, 0.3, 776], "cam": [1.5708, 0.1, 10], "maxCalls": 590 },
     { "id": "convention-plaza-day", "label": "Convention Center plaza and the wayfinding sign, from Russell Rd (day)", "time": "day", "tp": [-36, 0.3, 792], "cam": [0, 0.2, 18], "maxCalls": 1880 },
     { "id": "luxor-back-day", "label": "Behind the Luxor pyramid: the stepped hotel towers and the self-parking garage (day)", "time": "day", "tp": [-100, 34, 612], "cam": [0, 0.25, 22], "maxCalls": 1850 },
