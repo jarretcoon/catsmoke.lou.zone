@@ -46,5 +46,23 @@
       12
     ],
     "maxCalls": 950
+  },
+  {
+    "id": "flamingo-marquee-day",
+    "label": "The Flamingo marquee: red and orange bloom, gold bulb panel, LED billboard and the LINQ High Roller banner, from over the Strip (day)",
+    "time": "day",
+    "tp": [22, 0.3, -55],
+    "face": 1.5708,
+    "cam": [-1.0, 0.32, 40],
+    "maxCalls": 1260
+  },
+  {
+    "id": "flamingo-marquee-night",
+    "label": "The Flamingo marquee lit: warm white script, bulb panel, LED billboard, orange and violet bands (night)",
+    "time": "night",
+    "tp": [22, 0.3, -55],
+    "face": 1.5708,
+    "cam": [-1.0, 0.32, 40],
+    "maxCalls": 1260
   }
 ]
