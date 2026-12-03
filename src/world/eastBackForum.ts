@@ -268,6 +268,7 @@ export function buildEastBackForum(b: WorldBuilder): void {
   b.box((X0 + X1) / 2, 0, ZC, X1 - X0, H, Z1 - Z0, mat(0xcfd3d7, 0.7), true);
   b.building((X0 + X1) / 2, ZC, X1 - X0, Z1 - Z0, '#cfd4d8', 'CAESARS FORUM');
   b.zone('Caesars Forum', X0 - 18, X1 + 14, Z0 - 6, Z1 + 8);
+  const mark = b.root.children.length; // what is added to the scene from here to the flush is the hall's own dressing
 
   // west face: panels either side of the lobby bay, a glass ribbon above the bay
   panels(k, 'W', Z0, -209, 0.3, H);
@@ -301,5 +302,18 @@ export function buildEastBackForum(b: WorldBuilder): void {
 
   roof(b, k);
   plaza(b, k);
-  flushKit(b, k);
+
+  // The signs and banners each have a canvas of their own, so each is a draw call that cannot merge with anything, and every
+  // view that looks this way draws them through the walls (the check counts all of it). Give them one cull sphere the size
+  // of the hall: the world drops them once the camera is beyond ~100 m, the shell and the roof stay up.
+  for (const o of b.root.children.slice(mark)) {
+    o.traverse((c) => {
+      const m = c as THREE.Mesh;
+      if (!m.isMesh || !(m.material as THREE.MeshStandardMaterial).map) return;
+      m.userData.dynamic = true; // stays its own mesh (the bake would merge it and lose the sphere)
+      m.userData.cull = { x: (X0 + X1) / 2, z: ZC, r: 30, limit: 70 };
+    });
+  }
+  // the shell's panels, glass ribbons and roof go a little later (the grey mass stays up as the silhouette)
+  for (const m of flushKit(b, k)) m.userData.cull = { x: (X0 + X1) / 2, z: ZC, r: 30, limit: 90 };
 }
