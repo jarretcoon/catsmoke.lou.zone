@@ -36,6 +36,8 @@ export interface RideshareHooks {
 
 export interface RideshareApi {
   update: (dt: number) => void;
+  /** PR check only (`__game.resetSim`): no job, nobody pulling out, the lights back as built. The cars themselves go back with the rest of the traffic (strip.ts). */
+  reset: () => void;
 }
 
 // ---------------------------------------------------------------- the road model
@@ -1142,5 +1144,17 @@ export function installRideshare(h: RideshareHooks): RideshareApi {
     }
   }
 
-  return { update };
+  const lights = cars.map((c) => ({ c, hazard: c.hazard.visible, led: c.led?.visible ?? false }));
+  function reset(): void {
+    job = null;
+    leaving.length = 0;
+    elapsed = 0;
+    lastExitMsg = undefined;
+    for (const l of lights) {
+      l.c.hazard.visible = l.hazard;
+      if (l.c.led) l.c.led.visible = l.led;
+    }
+  }
+
+  return { update, reset };
 }
