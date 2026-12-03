@@ -7,6 +7,7 @@ import { litterGeometry, litterMaterial, mistMaterial, registerStreetTick, signG
 import { CROSSWALKS } from './strip';
 import { buildCornerRails, buildCurbBollards } from './stripRails';
 import { buildRideshareSigns } from './rideshareSpots';
+import { buildStreetAnimals } from './streetAnimals';
 import { buildStreetCrowd } from './streetCrowd';
 import { lifeSpots } from './lifeSpots';
 import { rng } from './textures';
@@ -31,6 +32,8 @@ export function buildStreetLife(b: WorldBuilder): void {
   // Last, so every performer is placed and gets its ring of onlookers. Deuce stops = the map's D markers.
   const deuceStops = b.staticMarkers.filter((m) => m.glyph === 'D').map((m) => ({ z: m.z, side: (m.x < 0 ? -1 : 1) as 1 | -1 }));
   buildCurbBollards(b, deuceStops, CROSSWALKS); // the 2018+ security posts along both curbs (stripRails.ts)
+  // The animals first: their frame update reads the noises before the crowd takes them off the queue
+  buildStreetAnimals(b);
   buildStreetCrowd(b, deuceStops);
 }
 

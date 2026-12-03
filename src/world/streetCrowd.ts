@@ -876,6 +876,23 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     }
     return best;
   };
+  viewer.life.walkerNear = (x, z, r, out) => {
+    const r2 = r * r;
+    for (let i = 0; i < N; i++) {
+      const a = agents[i];
+      if (a.vis < 0.5) continue;
+      const dx = a.x - x;
+      const dz = a.z - z;
+      if (dx * dx + dz * dz < r2) {
+        if (out) {
+          out.x = a.x;
+          out.z = a.z;
+        }
+        return true;
+      }
+    }
+    return false;
+  };
   viewer.life.cooling = (i) => agents[i].hustled > 0;
   viewer.life.hasCamera = (i) => agents[i].prop === PROP.camera || agents[i].pose === POSE.photo || agents[i].pose === POSE.film;
   viewer.life.hustle = (i, text, secs) => {
