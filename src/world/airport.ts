@@ -5,7 +5,7 @@ import { bus } from '../sound/bus';
 import { viewer, type WorldBuilder } from './builder';
 import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
-import { buildSlots, type SlotPlacement } from './interiorKit';
+import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
 import { xFromO, zFromS } from './strip';
@@ -949,6 +949,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
   b.collider(x0 + 0.5, x0 + 2.1, 844.4, 851.6, 0, 1.75, true);
   b.collider(108.4, 114.6, 856.6, 858.4, 0, 1.75, true);
   b.gamblingSpots.push({ id: 'las-airport-slots', casinoName: 'Harry Reid Airport', gameType: 'slots', position: v3(x0 + 3.2, 0, 848), label: 'Airport slots (one last spin before your flight)' });
+  slotBankSpots(b.gamblingSpots, 'Harry Reid Airport', 'Airport slots (one last spin before your flight)', 'las-airport-slots', slots);
   // Check-in counters, the baggage carousel
   b.collider(80, 104, 851.6, 853.4, 0, 1.1, true);
   b.collider(121, 147, 849.5, 857.5, 0, 0.9, true);

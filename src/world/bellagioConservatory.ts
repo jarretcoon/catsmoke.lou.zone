@@ -475,6 +475,7 @@ export function buildConservatoryWalkIn(b: WorldBuilder): void {
     ([[-98.2, 88.8, Math.PI], [-94.2, 88.8, Math.PI], [-98.6, 76.2, 0], [-94.6, 76.2, 0]] as Array<[number, number, number]>).forEach(([x, z, r], i) => {
       bench(k, x, z, r);
       if (i !== 1) ppl.seated.push({ x, y: 0.3, z, rot: r, shirt: GUEST_SHIRTS[(i * 4 + 2) % GUEST_SHIRTS.length] });
+      else b.seat({ kind: 'bench', x, y: 0, z, h: 0.49, yaw: r }); // the empty one
     });
 
     // ---- visitors: phones up by the tree and the gazebo, a couple by the train and the beds

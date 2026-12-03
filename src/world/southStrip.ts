@@ -227,6 +227,7 @@ function buildParkMGM(b: WorldBuilder): void {
 
 function benchSeat(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.seat = { kind: 'bench', h: 0.5 }; // Lou can sit here (seats.ts finds the tag)
   const wood = mat(0x8a6a48, 0.8);
   const metal = mat(0x2a2c30, 0.4, 0.7);
   g.add(mesh(new THREE.BoxGeometry(2.0, 0.08, 0.55), wood, 0, 0.46, 0));
@@ -774,6 +775,13 @@ function buildBigAppleCoaster(b: WorldBuilder, podium: { x0: number; x1: number;
   let speed = 0;
   let riding = false;
   let done = false;
+  // the check puts the cab back in the station (see WorldBuilder.onReset)
+  b.onReset(() => {
+    const home = { state, dwell, traveled, speed, riding, done };
+    return () => {
+      ({ state, dwell, traveled, speed, riding, done } = home);
+    };
+  });
   const P = new THREE.Vector3();
   const F = new THREE.Vector3();
   const U = new THREE.Vector3();
@@ -1132,6 +1140,10 @@ function buildTram(b: WorldBuilder): void {
     const z = stations[d.seq[d.k]].z;
     g.position.set(d.x, deckTop, z);
     return { ...d, g, z, from: z, to: z, t: 0, dur: 1, riding: false, boardStop: -1, done: false };
+  });
+  b.onReset(() => {
+    const home = trains.map((tr) => ({ k: tr.k, z: tr.z, from: tr.from, to: tr.to, t: tr.t, dur: tr.dur, dwell: tr.dwell, riding: tr.riding, boardStop: tr.boardStop, done: tr.done }));
+    return () => trains.forEach((tr, i) => Object.assign(tr, home[i]));
   });
   b.every((dt) => {
     for (const tr of trains) {

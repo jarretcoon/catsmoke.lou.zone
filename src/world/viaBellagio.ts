@@ -501,8 +501,11 @@ export function buildViaBellagio(b: WorldBuilder): void {
       planterAt(x, ZC);
       benchAt(x - 2.0, ZC - 1.45, -1);
       benchAt(x + 2.0, ZC + 1.45, 1);
+      // a bench with nobody on it is Lou's to sit on
       if (r() < 0.6) seated.push({ x: x - 2.2, y: -0.12, z: ZC - 1.5, rot: Math.PI, shirt: GUEST_SHIRTS[Math.floor(r() * GUEST_SHIRTS.length)] });
+      else b.seat({ kind: 'bench', x: x - 2.0, y: 0, z: ZC - 1.45, h: 0.5, yaw: Math.PI });
       if (r() < 0.6) seated.push({ x: x + 1.7, y: -0.12, z: ZC + 1.5, rot: 0, shirt: GUEST_SHIRTS[Math.floor(r() * GUEST_SHIRTS.length)] });
+      else b.seat({ kind: 'bench', x: x + 2.0, y: 0, z: ZC + 1.45, h: 0.5, yaw: 0 });
     } else lampPost(x, ZC);
     n++;
   }

@@ -98,6 +98,40 @@ export class RestaurantSystem {
     for (const def of defs) this.addPlace(def);
   }
 
+  /**
+   * PR check only (`__game.resetSim`): note who sits, queues and waits where once the game is up; the function it
+   * returns puts the diners, the tables, the serving number and Lou's order back like that.
+   */
+  captureHome(): () => void {
+    const diners = this.places.flatMap((p) => p.diners).map((d) => ({ d, state: d.state, timer: d.timer, target: d.target.clone(), table: d.table, walkPhase: d.walkPhase, pos: d.mesh.position.clone(), ry: d.mesh.rotation.y, tray: d.tray.visible, speech: d.speechSprite, speechTimer: d.speechTimer }));
+    const tables = this.places.flatMap((p) => p.def.tables).map((t) => ({ t, taken: t.taken }));
+    const serving = this.places.map((p) => ({ p, serving: p.serving }));
+    return () => {
+      for (const h of diners) {
+        const d = h.d;
+        if (d.speechSprite && d.speechSprite !== h.speech) {
+          d.mesh.remove(d.speechSprite);
+          d.speechSprite.material.map?.dispose();
+          d.speechSprite.material.dispose();
+        }
+        d.speechSprite = h.speech;
+        d.speechTimer = h.speechTimer;
+        d.state = h.state;
+        d.timer = h.timer;
+        d.target.copy(h.target);
+        d.table = h.table;
+        d.walkPhase = h.walkPhase;
+        d.mesh.position.copy(h.pos);
+        d.mesh.rotation.set(0, h.ry, 0);
+        d.tray.visible = h.tray;
+      }
+      for (const h of tables) h.t.taken = h.taken;
+      for (const h of serving) h.p.serving = h.serving;
+      this.cat = { place: null, state: 'idle', number: 0, timer: 0, item: null, table: null };
+      this.burger.visible = false;
+    };
+  }
+
   isOpen(): boolean {
     return this.dialog.open;
   }

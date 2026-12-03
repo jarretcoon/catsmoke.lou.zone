@@ -278,6 +278,7 @@ export function soleiaLoungers(b: WorldBuilder, x0: number, x1: number, zA: numb
     for (let x = x0; x <= x1; x += 1.6) {
       const l = mesh(new THREE.BoxGeometry(0.75, 0.3, 1.9), red, x, y + 0.3, z);
       b.add(l);
+      b.seat({ kind: 'lounger', x, y, z, h: 0.45, yaw: z < (zA + zB) / 2 ? 0 : Math.PI }); // feet toward the pool
       const back = mesh(new THREE.BoxGeometry(0.75, 0.08, 0.8), red, x, y + 0.6, z + (z < (zA + zB) / 2 ? -0.85 : 0.85));
       back.rotation.x = z < (zA + zB) / 2 ? 0.7 : -0.7;
       b.add(back);

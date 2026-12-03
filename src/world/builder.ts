@@ -5,6 +5,7 @@ import type { Rideable } from '../rides';
 import type { RestaurantDef } from './food';
 import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
+import { type SeatSpot, seatRideable } from './seats';
 
 export interface PlatformBox {
   minX: number;
@@ -25,6 +26,8 @@ export interface GamblingSpot {
   casinoName: string;
   gameType: GameType;
   position: THREE.Vector3;
+  /** A bank of machines: the spot is the segment position..end (F works at any cabinet of the row). */
+  end?: THREE.Vector3;
   label: string;
   vipOnly?: boolean;
 }
@@ -111,7 +114,11 @@ export class WorldBuilder {
   readonly nightMaterials: NightMaterial[] = [];
   readonly lights: LightAnchor[] = [];
   readonly rideables: Rideable[] = [];
+  /** Every bench, lounger, pool edge and step Lou can sit on (also registered in `rideables`): seats.ts. */
+  readonly seats: SeatSpot[] = [];
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
+  /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
+  readonly resetters: Array<() => () => void> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];
@@ -166,6 +173,13 @@ export class WorldBuilder {
     return m;
   }
 
+  /** Somewhere Lou can sit ([G]): a bench, a lounger, a cabana daybed, a pool edge, steps (seats.ts). */
+  seat(s: SeatSpot): void {
+    s.id = `seat-${s.kind}-${this.seats.length + 1}`;
+    this.seats.push(s);
+    this.rideables.push(seatRideable(s, s.id, this));
+  }
+
   zone(name: string, minX: number, maxX: number, minZ: number, maxZ: number): void {
     this.zones.push({ name, minX, maxX, minZ, maxZ, area: (maxX - minX) * (maxZ - minZ) });
   }
@@ -211,6 +225,14 @@ export class WorldBuilder {
   nightGlow(m: THREE.MeshStandardMaterial, day: number, night: number): THREE.MeshStandardMaterial {
     this.nightMaterials.push({ mat: m, day, night });
     return m;
+  }
+
+  /**
+   * Register a moving thing (traffic, a crowd) for the PR check (`__game.resetSim`). `capture` runs once, when the game
+   * has finished starting up and nothing has moved, and returns the function that puts the thing back to that state.
+   */
+  onReset(capture: () => () => void): void {
+    this.resetters.push(capture);
   }
 
   every(fn: (dt: number, t: number, night: number) => void): void {

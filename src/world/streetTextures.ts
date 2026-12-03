@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeGlowTexture, rng } from './textures';
+import { addGroundDetail } from './groundDetail';
 
 /**
  * Shared street-level textures and materials (one material per look, so the static bake merges
@@ -962,7 +963,7 @@ export function serviceRoadMaterial(): THREE.MeshStandardMaterial {
     serviceRoadTex.wrapS = THREE.ClampToEdgeWrapping;
     serviceRoadTex.wrapT = THREE.RepeatWrapping;
   }
-  return roadMatCache ??= new THREE.MeshStandardMaterial({ map: serviceRoadTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  return roadMatCache ??= addGroundDetail(new THREE.MeshStandardMaterial({ map: serviceRoadTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { kind: 'asphalt', wear: 0.9 });
 }
 let roadMatCache: THREE.MeshStandardMaterial | undefined;
 
@@ -991,7 +992,7 @@ export function parkingLotMaterial(): THREE.MeshStandardMaterial {
   ctx.fillRect(0, 126, 256, 4);
   lotTex = finish(c);
   lotTex.wrapS = lotTex.wrapT = THREE.RepeatWrapping;
-  lotMat = new THREE.MeshStandardMaterial({ map: lotTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  lotMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: lotTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { kind: 'asphalt', wear: 0.8 });
   return lotMat;
 }
 
@@ -1042,7 +1043,7 @@ export function asphaltMaterial(): THREE.MeshStandardMaterial {
   ctx.stroke();
   const t = finish(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  asphaltMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 });
+  asphaltMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 }), { kind: 'asphalt', wear: 1 });
   return asphaltMat;
 }
 
