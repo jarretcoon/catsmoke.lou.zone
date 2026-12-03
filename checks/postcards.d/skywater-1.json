@@ -13,7 +13,7 @@
       0.02,
       12
     ],
-    "maxCalls": 260
+    "maxCalls": 220
   },
   {
     "id": "sky-welcome-sunset",
@@ -29,7 +29,7 @@
       0.14,
       12
     ],
-    "maxCalls": 410
+    "maxCalls": 339
   },
   {
     "id": "sky-welcome-night",
@@ -45,6 +45,6 @@
       0.02,
       12
     ],
-    "maxCalls": 260
+    "maxCalls": 213
   }
 ]
