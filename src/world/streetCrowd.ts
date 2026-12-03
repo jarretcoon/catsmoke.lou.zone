@@ -497,18 +497,18 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           return;
         }
         const sp = Math.abs(car.speed);
-        if (ahead > -1.5 && ahead < 7 + sp * 0.7 && Math.abs(lat) < 2.8 && a.mode !== 'bridge') {
+        if (ahead > -1.5 && ahead < 8 + sp * 0.9 && Math.abs(lat) < 2.8 && a.mode !== 'bridge') {
           // a car coming at them: look and flinch; once it is close most get out of its way sideways, and the rest
           // (more of them the faster it is) freeze, so a fast car still bowls somebody over
-          const close = ahead < 2.2 + sp * 0.25;
+          const close = ahead < 2.4 + sp * 0.42;
           a.startle = Math.max(a.startle, close ? 0.85 : 0.4);
           a.lookT = 1.5;
           a.lookKind = 2;
           a.lookX = car.x;
           a.lookZ = car.z;
-          if (close && (sp < 4.5 || hash(i, 8) < 0.62)) {
+          if (close && (sp < 4.5 || hash(i, 8) < 0.86)) {
             const sgn = Math.abs(lat) < 0.15 ? (hash(i, 9) < 0.5 ? 1 : -1) : lat > 0 ? 1 : -1;
-            const v = 2.8 + sp * 0.2;
+            const v = 3.4 + sp * 0.24;
             a.vx = cs * sgn * v;
             a.vz = -sn * sgn * v;
             a.moveT = 0.5;

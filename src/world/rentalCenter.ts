@@ -4,6 +4,7 @@ import { lightPool, lotLight } from './backOfHouse';
 import { mat } from './props';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { signBoard } from './westKit';
+import { spawnShuttle } from './rig';
 
 type ChainLink = (b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: number, z1: number, h?: number, barbed?: boolean) => void;
 
@@ -98,16 +99,9 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
   }
 
   // the airport shuttle: a white bus nosed in by the north fence
-  const bus = mat(0xf4f4f2, 0.5);
   const bx = 49;
   const bzz = 721.6;
-  mg.box(bus, bx, 1.65, bzz, 8.4, 2.5, 2.6, 0, true);
-  mg.box(mat(0x1f4a8a, 0.5), bx, 1.2, bzz, 8.45, 0.5, 2.65);
-  mg.box(glass, bx, 2.1, bzz + 1.33, 7.4, 0.9, 0.06);
-  mg.box(glass, bx, 2.1, bzz - 1.33, 7.4, 0.9, 0.06);
-  for (const wx of [-2.6, 2.6]) for (const wz of [-1.35, 1.35]) mg.box(mat(0x16171a, 0.9), bx + wx, 0.45, bzz + wz, 1.0, 0.9, 0.3);
-  b.collider(bx - 4.2, bx + 4.2, bzz - 1.3, bzz + 1.3, 0, 2.9, true);
-  signBoard(b, 'AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 4.4, 0.8, bx, 3.2, bzz + 1.45, 0, 'HARRY REID TERMINAL 1', 0.1);
+  spawnShuttle(b, bx - 0.2, bzz, Math.PI / 2); // entry door on the lot side (+z), nose to +x; Lou can take it (rig.ts)
 
   // a pole sign by the north-west corner, readable from the Strip
   mg.beam(mat(0x4a4e56, 0.5, 0.6), v3(23.4, 0, 721.5), v3(23.4, 7.4, 721.5), 0.2, 8, 0.16, true);

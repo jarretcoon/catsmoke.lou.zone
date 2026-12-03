@@ -25,6 +25,9 @@ import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { freeRig, stepRigs } from './world/rig';
+import { deuceCar } from './world/deuceDrive';
+import { DriveFx } from './driveFx';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -1206,7 +1209,7 @@ function deuceAutoBoard(): void {
   if (riding || driving.active) return;
   const p = catHolder.position;
   world.deuceBuses.forEach((bus, i) => {
-    if (riding) return;
+    if (riding || bus.driven) return;
     const dx = Math.abs(p.x - bus.mesh.position.x);
     const dz = Math.abs(p.z - bus.mesh.position.z);
     const onRoof = p.y > 3.4 && dx < 1.5 && dz < bus.halfLen;
@@ -1243,12 +1246,13 @@ function exitRide(msg?: string): void {
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   driving.enter(car);
+  freeRig(car, world.colliders);
   openUpCar(car);
   S.stats.carsStolen += 1;
   crime(1.6);
   emit('car-stolen', {});
   degen.add(150, 'Grand Theft Auto-Cat');
-  const parked = !!car.far?.parked; // nobody in it
+  const parked = !!car.far?.parked || !!car.empty; // nobody in it
   if (!parked) {
     const side = new THREE.Vector3(Math.cos(car.mesh.rotation.y), 0, -Math.sin(car.mesh.rotation.y));
     const out = car.mesh.position.clone().addScaledVector(side, 2.2);
@@ -1257,7 +1261,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
   sfx.startEngine();
-  showToast(`${parked ? 'Lou popped the lock on a parked car.' : 'Lou yanked the driver out.'} W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.`, 4200);
+  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.`, 4200);
   goals.check(S);
 }
 
@@ -1267,6 +1271,26 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'sport') return 'sports car';
   if (kind === 'suv') return 'SUV';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
+}
+
+/** Riding the Deuce and Lou asks for the wheel: the route code lets go of the bus and he drives it like any car (deuceDrive.ts). */
+function takeDeuceWheel(): void {
+  const r = riding;
+  if (!r) return;
+  const bus = world.deuceBuses.find((_, i) => `deuce-${i}` === r.id);
+  if (!bus) return;
+  riding = null;
+  r.onExit?.();
+  driveDeuce(bus);
+}
+
+function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
+  const tc = deuceCar(bus);
+  bus.driven = true;
+  tc.speed = bus.stopTimer > 0 ? 0 : bus.speed; // as fast as it was running (the drive model starts at half that)
+  bus.stopTimer = 0;
+  if (!world.trafficVehicles.includes(tc)) world.trafficVehicles.push(tc);
+  enterCar(tc);
 }
 
 function exitCar(): void {
@@ -1282,6 +1306,12 @@ function toggleRide(): void {
   if (restaurants.cat.state === 'eating') return restaurants.getUp();
   if (driving.active) return exitCar();
   if (riding) return exitRide();
+  // a Deuce Lou parked off its route is a car again: take it back
+  const parkedDeuce = nearestRideable();
+  if (parkedDeuce?.kind === 'deuce') {
+    const bus = world.deuceBuses.find((_, i) => `deuce-${i}` === parkedDeuce.id);
+    if (bus?.driven) return driveDeuce(bus);
+  }
   if (!nearestRideable()) {
     const stop = nearestDeuceStop();
     if (stop) {
@@ -1330,6 +1360,7 @@ function vipProgress(): string {
 }
 
 function triggerInteract(): void {
+  if (riding?.kind === 'deuce') return takeDeuceWheel();
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -1498,6 +1529,7 @@ const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 let camClip = 1;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
 let camShake = 0;
+const driveFx = new DriveFx(scene);
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -1961,7 +1993,7 @@ function updatePrompt(): void {
       }
       if (!text) {
         const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        if (car) text = `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
       }
     }
   }
@@ -2089,10 +2121,21 @@ function step(now: number, render = true): void {
         sfx.playHonk(); // the other driver
       }
     }
+    if (res.nearMiss > 0) {
+      // a car went by with a hand's width to spare at speed: air, a horn from the other driver, a flash of streaks
+      sfx.playWhoosh(Math.min(1, res.nearMiss / 36));
+      camShake = Math.max(camShake, 0.07);
+      driveFx.pulse(Math.min(1, res.nearMiss / 40));
+      if (elapsed - lastBumpHonk > 1.2) {
+        lastBumpHonk = elapsed;
+        sfx.playHonk();
+      }
+      degen.add(Math.round(15 + res.nearMiss), 'Close Call');
+    }
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
-    sfx.setEngine(driving.speed);
+    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     if (Math.abs(driving.speed) > 4) {
@@ -2163,7 +2206,9 @@ function step(now: number, render = true): void {
     for (const bus of world.deuceBuses) bus.mesh.visible = bus.mesh.position.distanceToSquared(cam) < 400 * 400 * k;
   }
   refreshBlockers();
+  driveFx.update(dt, driving, camera, scene);
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
+  stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
   if (started) missions.update(dt, elapsed, missionCtx());
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
@@ -2181,7 +2226,7 @@ function step(now: number, render = true): void {
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
-  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
+  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
@@ -2256,15 +2301,20 @@ function step(now: number, render = true): void {
   }
 
   // Camera
-  desiredTarget.set(catHolder.position.x, catHolder.position.y + 0.75, catHolder.position.z);
+  const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
+  // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
+  const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
+  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam);
   camTarget.lerp(desiredTarget, Math.min(1, (riding || driving.active ? 6 : 10) * dt));
   if (driving.active && !isDragging) {
-    // Chase cam swings in behind the car like GTA
-    let diff = driving.heading + Math.PI - camYaw;
+    // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
+    // swings round to the nose so the road he is backing into is the one on screen
+    const rev = driving.speed < -2.5;
+    let diff = driving.heading + (rev ? 0 : Math.PI + driving.d.slip * 0.6) - camYaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    camYaw += diff * Math.min(1, dt * 2.5);
-    camPitch = THREE.MathUtils.lerp(camPitch, 0.24, dt * 2);
+    camYaw += diff * Math.min(1, dt * (rev ? 1.6 : 2.5));
+    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : 0.24 - camSpeedFrac * 0.05, dt * 2);
   }
   // A ride can frame its own shot (a seat facing the Sphere's screen, say); dragging still wins.
   const rideView = riding?.view?.() ?? null;
@@ -2275,7 +2325,7 @@ function step(now: number, render = true): void {
     camYaw += dy * Math.min(1, dt * 3);
     camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, Math.min(1, dt * 3));
   }
-  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5) : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * 3.5 : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
   const horiz = Math.cos(camPitch) * dist;
   camWant.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * dist), camTarget.z + Math.cos(camYaw) * horiz);
   // Keep the camera on the cat's side of walls and under ceilings; ease back out once clear.
@@ -2285,6 +2335,7 @@ function step(now: number, render = true): void {
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
   camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
   camera.position.lerpVectors(camTarget, camWant, camClip);
+  if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
@@ -2292,7 +2343,7 @@ function step(now: number, render = true): void {
     camShake *= Math.max(0, 1 - dt * 7);
   }
   camera.lookAt(rideView?.look ?? camLook.copy(camTarget));
-  rideLens(camera, rideView?.fov, dt);
+  rideLens(camera, rideView?.fov ?? (driving.active ? 56 + 15 * Math.max(0, camSpeedFrac - 0.3) : undefined), dt);
   phone.camera(dt); // photo mode takes the camera over
 
   if (render) {

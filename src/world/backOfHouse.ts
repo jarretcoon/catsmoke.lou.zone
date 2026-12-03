@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { noteParkedGroup } from './carPool';
+import { buildBoxTruck } from './trucks';
+import { spawnBoxTruck } from './rig';
 import { stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
@@ -221,26 +223,7 @@ export function parkedCar(seed: number): THREE.Group {
 
 /** Box truck facing +z (cab forward), rear roll-up door at −z. `color` paints the box. */
 export function boxTruck(color = 0xdcdad4, stripe = 0xd8352b): THREE.Group {
-  const g = new THREE.Group();
-  const box = mat(color, 0.55, 0.1);
-  part(g, BX(2.5, 2.8, 6.2), box, 0, 2.55, -0.9, 0, 0, 0, true);
-  part(g, BX(2.52, 0.35, 6.22), mat(stripe, 0.5), 0, 1.75, -0.9);
-  // rear door + latch + bumper
-  part(g, BX(2.3, 2.5, 0.05), K.galv, 0, 2.45, -4.02);
-  for (let y = 1.5; y < 3.7; y += 0.42) part(g, BX(2.3, 0.04, 0.06), K.steel, 0, y, -4.04);
-  part(g, BX(2.4, 0.22, 0.4), K.darkSteel, 0, 0.95, -4.15);
-  part(g, BX(2.2, 0.08, 0.6), K.darkSteel, 0, 0.62, -4.3); // lift gate
-  // chassis + cab
-  part(g, BX(1.3, 0.35, 7.6), K.darkSteel, 0, 0.82, -0.3);
-  part(g, BX(2.36, 1.75, 2.1), mat(0xd8d6d0, 0.4, 0.2), 0, 1.85, 3.25, 0, 0, 0, true);
-  part(g, BX(2.3, 0.85, 0.06), K.glass, 0, 2.3, 4.31);
-  part(g, BX(2.36, 0.9, 1.0), mat(0xd8d6d0, 0.4, 0.2), 0, 1.2, 4.55);
-  part(g, BX(2.4, 0.3, 0.2), K.darkSteel, 0, 0.75, 5.1);
-  for (const sx of [-1.0, 1.0]) {
-    for (const sz of [3.7, -2.4, -3.3]) part(g, CY(0.48, 0.48, 0.34, 8), K.rubber, sx, 0.48, sz, 0, 0, Math.PI / 2);
-    part(g, BX(0.06, 0.25, 0.2), K.darkSteel, sx * 1.25, 2.4, 4.1); // mirrors
-  }
-  return g;
+  return buildBoxTruck({ box: color, band: stripe, cab: 0xd8d6d0 });
 }
 
 // ---------------------------------------------------------------- BOH props
@@ -528,16 +511,11 @@ export function loadingDock(b: WorldBuilder, x0: number, x1: number, z0: number,
     g.rotation.y = rot;
     b.add(clutter(g));
     if (trucks.includes(i)) {
-      const t = boxTruck([0xdcdad4, 0xd4d2cc, 0x2a4a8a, 0xd8d0bc][Math.floor(R() * 4)], [0xd8352b, 0x1e8c5a, 0xf2c230, 0x2a66cc][Math.floor(R() * 4)]);
+      const ci = Math.floor(R() * 4);
+      const si = Math.floor(R() * 4);
       const off = 4.2 + 0.25;
-      if (alongX) t.position.set(a, 0, faceC + sgn * off);
-      else t.position.set(faceC + sgn * off, 0, a);
-      t.rotation.y = rot;
-      b.add(t);
-      const c = new THREE.Vector3(alongX ? a : faceC + sgn * (off + 0.7), 0, alongX ? faceC + sgn * (off + 0.7) : a);
-      const hw = 1.3;
-      const hl = 4.6;
-      b.collider(c.x - (alongX ? hw : hl), c.x + (alongX ? hw : hl), c.z - (alongX ? hl : hw), c.z + (alongX ? hl : hw), 0, 3.95);
+      // a delivery company's name on each dock truck; Lou can take any of them (rig.ts)
+      spawnBoxTruck(b, (ci + si) % 6, alongX ? a : faceC + sgn * off, alongX ? faceC + sgn * off : a, rot, false);
     }
   }
   // the sign over the docks

@@ -5,6 +5,7 @@ import { Kit, vcMat } from './interiorKit';
 import { cypressTree, mat, mesh, palmTree } from './props';
 import { zFromS } from './strip';
 import { makeSignTexture } from './textures';
+import { spawnGolfCart } from './rig';
 
 /*
  * The Wynn Golf Club's course (north-a), laid over the striped turf, pond, waterfall and flagged greens that
@@ -200,9 +201,6 @@ export function buildGolfCourse(b: WorldBuilder): void {
 
   // tee-box signs on posts, parked carts
   const post = mat(0x3a2a1c, 0.8);
-  const cartBody = mat(0xf4f1ea, 0.6);
-  const cartRoof = mat(0x1f5a30, 0.6);
-  const dark = mat(0x222226, 0.8);
   for (const [x, z, w, , label] of TEES) {
     const face = new THREE.MeshStandardMaterial({ map: makeSignTexture(label, '#1f4a2c', '#f4efe0', 'WYNN GOLF CLUB', 'system-ui, Arial, sans-serif'), roughness: 0.7 });
     const edge = mat(0x8a6a44, 0.8);
@@ -215,17 +213,7 @@ export function buildGolfCourse(b: WorldBuilder): void {
     [107.6, -436],
     [107.6, -588],
   ];
-  for (const [x, z] of carts) {
-    const g = new THREE.Group();
-    g.add(mesh(new THREE.BoxGeometry(1.2, 0.6, 2.2), cartBody, 0, 0.55, 0));
-    g.add(mesh(new THREE.BoxGeometry(1.1, 0.12, 1.2), dark, 0, 0.9, -0.5));
-    g.add(mesh(new THREE.BoxGeometry(1.3, 0.08, 1.8), cartRoof, 0, 1.75, -0.1));
-    for (const sx of [-0.55, 0.55]) for (const sz of [-0.9, 0.5]) g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 5), dark, sx, 1.3, sz));
-    for (const sx of [-0.62, 0.62]) for (const sz of [-0.75, 0.75]) g.add(mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.14, 10).rotateZ(Math.PI / 2), dark, sx, 0.25, sz));
-    g.position.set(x, 0, z);
-    b.add(g);
-    b.collider(x - 0.7, x + 0.7, z - 1.2, z + 1.2, 0, 1.8, true);
-  }
+  for (const [x, z] of carts) spawnGolfCart(b, x, z, 0, { body: 0xf4f1ea, roof: 0x1f5a30 }); // real ones: Lou can take either (rig.ts)
 
   // groves of trees around the holes, never on a playing line
   const trees: THREE.Object3D[] = [];

@@ -230,7 +230,8 @@ export class SoundFX {
     });
   }
 
-  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode } | null = null;
+  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
+  private tyre: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   public startEngine(): void {
     const ctx = this.ensureCtx();
@@ -250,7 +251,7 @@ export class SoundFX {
     gain.connect(this.out(ctx));
     osc.start();
     osc2.start();
-    this.engine = { osc, osc2, gain };
+    this.engine = { osc, osc2, gain, filter };
     this.setEngine(0);
   }
 
@@ -263,10 +264,77 @@ export class SoundFX {
   }
 
   public stopEngine(): void {
+    if (this.tyre) {
+      this.tyre.src.stop();
+      this.tyre = null;
+    }
     if (!this.engine) return;
     this.engine.osc.stop();
     this.engine.osc2.stop();
     this.engine = null;
+  }
+
+  /**
+   * The engine of a car with gears: `rpm` 0..1 inside the current gear, `load` 0..1 (coasting .. flat out), `skid`
+   * 0..1 how hard the tyres are sliding (a squeal). Replaces `setEngine`'s one rising pitch.
+   */
+  public setDrive(speed: number, rpm: number, load: number, skid: number): void {
+    if (!this.engine || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const f = 32 + rpm * 74 + Math.min(1, Math.abs(speed) / 45) * 26;
+    this.engine.osc.frequency.setTargetAtTime(f, t, 0.04);
+    this.engine.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.04);
+    this.engine.filter.frequency.setTargetAtTime(380 + load * 520 + rpm * 260, t, 0.06);
+    this.engine.gain.gain.setTargetAtTime(this.enabled ? 0.026 + load * 0.03 + rpm * 0.012 : 0, t, 0.08);
+    if (!this.tyre && skid > 0.05) {
+      const ctx = this.ctx;
+      const len = Math.floor(ctx.sampleRate * 1.2);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 1500;
+      band.Q.value = 2.2;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(band);
+      band.connect(gain);
+      gain.connect(this.out(ctx));
+      src.start();
+      this.tyre = { src, gain };
+    }
+    if (this.tyre) this.tyre.gain.gain.setTargetAtTime(this.enabled ? skid * 0.075 : 0, t, 0.05);
+  }
+
+  /** A car going past close and fast: a burst of air that falls in pitch as it goes by. `strength` 0..1. */
+  public playWhoosh(strength = 0.6): void {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.6);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.4;
+    band.frequency.setValueAtTime(2400, now);
+    band.frequency.exponentialRampToValueAtTime(420, now + 0.55);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.16 * strength + 0.04, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.58);
+    src.connect(band);
+    band.connect(gain);
+    gain.connect(this.out(ctx));
+    src.start(now);
+    src.stop(now + 0.6);
   }
 
   public playHonk(): void {

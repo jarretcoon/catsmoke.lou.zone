@@ -19,6 +19,7 @@ import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
+import { takeQueuedRigs } from './world/rig';
 import { buildDeanMartin } from './world/deanMartin';
 import { buildInterstate } from './world/interstate';
 import { buildTMobileArea } from './world/tmobileArena';
@@ -287,6 +288,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   };
 
   applyAtmosphere(new THREE.Vector3(), 0);
+  strip.cars.push(...takeQueuedRigs()); // the semis placed by the districts are vehicles like the rest
 
   return {
     colliders: b.colliders,

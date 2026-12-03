@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPool, loadingDock, lotLight, oleander, parkedCar, boxTruck, part, transformerBox } from './backOfHouse';
+import { spawnBoxTruck } from './rig';
 import { viewer, type WorldBuilder } from './builder';
 import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { tower } from './buildings';
@@ -1339,15 +1340,12 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   b.add(placed(letters(b, 'SPHERE ENTERTAINMENT CO.', 9, 0.5, { style: 'thin', fill: '#ffffff', spacing: 0.25 }), CX + 8, 6.6, sz1 - 2.43));
   for (const [x, z] of [[CX - 2.6, sz1 - 2.3], [CX + 18.6, sz1 - 2.3]]) b.add(mesh(BX(0.4, 0.25, 0.3), lampGlow(b)), x, 4.2, z);
   for (let i = 0; i < 3; i++) {
-    const g = new THREE.Group();
-    part(g, BX(2.4, 2.6, 6), mat(0xd8d6cf, 0.6, 0.2), 0, 1.5, 0, 0, 0, 0, true);
-    part(g, BX(2.42, 0.4, 6.02), K.green, 0, 0.5, 0);
-    part(g, CY(0.2, 0.2, 1.2, 8), K.darkSteel, 0.6, 3.4, -2);
-    b.add(g, sx0 + 4 + i * 3.6, 0, sz0 + 7);
-    b.collider(sx0 + 2.8 + i * 3.6, sx0 + 5.2 + i * 3.6, sz0 + 4, sz0 + 10, 0, 2.8, true);
+    // the show trucks: three delivery companies, backed up to the building (the old row had the cabs buried 3 m in its wall) so each can drive out
+    // forward, toward -z; Lou can take any
+    spawnBoxTruck(b, [2, 4, 0][i], sx0 + 4 + i * 3.6, sz0 + 4.1, Math.PI);
   }
   b.add(transformerBox(), sx0 + 2, 0, sz1 - 3);
-  for (let i = 0; i < 3; i++) b.add(jersey(), CX - 2 + i * 3.1, 0, sz0 + 1, Math.PI / 2);
+  for (let i = 0; i < 2; i++) b.add(jersey(), sx0 + 0.9, 0, sz0 + 2 + i * 3.1); // the barrier line stood across the trucks' tails; now it flanks the row
   blackFence(b, [[sx0, sz1], [GX - 6, sz1]]);
   blackFence(b, [[GX + 6, sz1], [sx1, sz1]]);
   // the black gates (rolling, parked open a crack) and the guard booth
