@@ -1,5 +1,6 @@
 import type { WorldBuilder } from './builder';
 import { buildFrontageCasinoRoyaleHarrahs } from './frontageCasinoRoyaleHarrahs';
+import { buildFrontageLinq } from './frontageLinq';
 import { buildFrontagePalazzoVenetian } from './frontagePalazzoVenetian';
 
 /*
@@ -9,4 +10,5 @@ import { buildFrontagePalazzoVenetian } from './frontagePalazzoVenetian';
 export function buildFrontageNorthB(b: WorldBuilder): void {
   buildFrontagePalazzoVenetian(b);
   buildFrontageCasinoRoyaleHarrahs(b);
+  buildFrontageLinq(b);
 }

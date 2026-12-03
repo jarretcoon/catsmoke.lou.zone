@@ -1,0 +1,114 @@
+[
+  {
+    "id": "linq-strip-day",
+    "label": "The LINQ Strip front: Wine & Spirits, Dunkin', Hash House A Go Go under the silver wave canopy, TAG Sports Bar above (day)",
+    "time": "day",
+    "tp": [
+      12,
+      0.3,
+      -117
+    ],
+    "cam": [
+      -1.5708,
+      0.12,
+      13
+    ],
+    "maxCalls": 990
+  },
+  {
+    "id": "linq-strip-night",
+    "label": "The LINQ Strip front after dark: the glowing canopy edge, lit pavilion, TAG screens, Guy Fieri's (night)",
+    "time": "night",
+    "tp": [
+      12,
+      0.3,
+      -117
+    ],
+    "cam": [
+      -1.5708,
+      0.12,
+      13
+    ],
+    "maxCalls": 940
+  },
+  {
+    "id": "linq-candy-night",
+    "label": "The LINQ Promenade: I Love Sugar and the Candy Martini Bar sign overhead (night)",
+    "time": "night",
+    "tp": [
+      57.5,
+      0.3,
+      -103
+    ],
+    "cam": [
+      3.14159,
+      -0.15,
+      7
+    ],
+    "maxCalls": 1730
+  },
+  {
+    "id": "linq-garage-day",
+    "label": "The LINQ garage north of the promenade, on Linq Ln (day)",
+    "time": "day",
+    "tp": [
+      121,
+      0.3,
+      -170
+    ],
+    "cam": [
+      3.14159,
+      0.25,
+      20
+    ],
+    "maxCalls": 1740
+  },
+  {
+    "id": "brooklyn-bowl-front-day",
+    "label": "Brooklyn Bowl: the striped drum and the open doorway under the red portal (day)",
+    "time": "day",
+    "tp": [
+      118.6,
+      0.3,
+      -103
+    ],
+    "cam": [
+      3.14159,
+      0.12,
+      6
+    ],
+    "maxCalls": 1640
+  },
+  {
+    "id": "brooklyn-bowl-inside-night",
+    "label": "Inside Brooklyn Bowl: three lanes with pins, the stage, drum kit, dance floor and the BROOKLYN BOWL badge (night)",
+    "time": "night",
+    "tp": [
+      118.6,
+      0.3,
+      -95.6
+    ],
+    "cam": [
+      3.14159,
+      0.2,
+      3.5
+    ],
+    "maxCalls": 1420
+  },
+  {
+    "id": "brooklyn-bowl-bar-night",
+    "label": "Brooklyn Bowl: the bar and the dance floor from the stage side (night)",
+    "time": "night",
+    "tp": [
+      123,
+      0.3,
+      -95.6
+    ],
+    "cam": [
+      1.9,
+      0.2,
+      3
+    ],
+    "maxCalls": 1470
+  }
+]
