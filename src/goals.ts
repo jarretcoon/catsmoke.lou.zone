@@ -24,6 +24,7 @@ export const GOALS: GoalDef[] = [
   { id: 'gondola', title: 'O Sole Meow', hint: 'Ride a Venetian gondola [G]', reward: 30, done: (s) => s.stats.gondolaRides >= 1 },
   { id: 'high-roller', title: 'Top of the Wheel', hint: 'Ride the High Roller at the end of the LINQ Promenade', reward: 40, done: (s) => s.stats.highRollerRides >= 1 },
   { id: 'drip', title: 'Dripped Out', hint: 'Reach 4 Swag at the Forum Shops boutique', reward: 50, done: (s) => swagFor(s.cosmetics.equipped) >= 4 },
+  { id: 'sit', title: 'Take a Load Off', hint: 'Sit on 5 different benches, loungers or pool edges [G]', reward: 25, done: (s) => s.stats.seatsVisited.length >= 5 },
   { id: 'tourist', title: 'Seen It All', hint: 'Visit 12 different spots on the Strip', reward: 60, done: (s) => s.stats.zonesVisited.length >= 12 },
   { id: 'vip', title: 'Behind the Velvet Rope', hint: 'Get into the Cosmopolitan VIP lounge', reward: 100, done: (s) => s.vip },
   { id: 'bankroll', title: 'Whale', hint: 'Hold $2,000 cash at once', reward: 250, done: (s) => s.cash >= 2000 },

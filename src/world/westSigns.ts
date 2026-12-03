@@ -264,7 +264,7 @@ export function buildBellagioGateway(b: WorldBuilder, gx = -22.8, zc = 105.5): v
   const fr = new Pieces();
   fr.box(gx, ledY, zc, D + 0.1, ledS + 0.6, ledS + 0.6);
   b.add(fr.mesh(bronze));
-  const led = new LedBoard('BELLAGIO', ['FOUNTAINS EVERY 15 MIN AFTER 8PM', 'O • CIRQUE DU SOLEIL', 'CONSERVATORY: POSTCARDS FROM CHRISTMAS', 'VIA BELLAGIO SHOPS', 'RESORT & CASINO'], ['#c9a24a', '#1f6f5a', '#8a1e2e', '#2c5fa8', '#5a3a8a'], 320, 320);
+  const led = new LedBoard('BELLAGIO', ['FOUNTAINS ALL NIGHT', 'CONSERVATORY: POSTCARDS FROM CHRISTMAS', 'VIA BELLAGIO SHOPS', 'RESORT & CASINO'], ['#c9a24a', '#1f6f5a', '#8a1e2e', '#2c5fa8', '#5a3a8a'], 320, 320);
   const scr = new THREE.MeshBasicMaterial({ map: led.tex });
   for (const s of [-1, 1]) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(ledS, ledS), scr);

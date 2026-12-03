@@ -7,7 +7,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { soundscape } from './sound/soundscape';
+import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -40,6 +43,7 @@ import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
+import { setGroundDetail } from './world/groundDetail';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { Hud, menuOpen } from './hud';
@@ -206,6 +210,7 @@ function applyQuality(): void {
   viewer.crowdScale = tier.crowd;
   setFurQuality(quality);
   anisotropy.set(tier.anisotropy);
+  setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
   composer?.setSize(window.innerWidth, window.innerHeight);
   resizeOutputPass(output, window.innerWidth, window.innerHeight);
@@ -282,6 +287,8 @@ let buzzTimer = 0;
 let performerTipCooldown = 0;
 let toastTimeout: number | undefined;
 let riding: Rideable | null = null;
+/** Sitting on a bench: walking off stands Lou up, but only after the keys he arrived with are let go. */
+let sitArmed = false;
 let waitingStop: { z: number; side: 1 | -1; name: string } | null = null;
 let lastZone = '';
 let wardrobe: CatWardrobe | null = null;
@@ -1166,10 +1173,12 @@ function triggerSteal(): void {
   showToast('Nothing to swipe here. Look for glowing red packs, ash urns and smokers.');
 }
 
-function nearestRideable(): Rideable | null {
+/** The ride within reach. A casual seat (bench, lounger, pool edge) only counts when `seats` is set: real rides come first. */
+function nearestRideable(seats = false): Rideable | null {
   let best: Rideable | null = null;
   let bestD = Infinity;
   for (const r of world.rideables) {
+    if (r.casual && !seats) continue;
     r.boardPoint(tmpV);
     const d = tmpV.distanceTo(catHolder.position);
     if (d < r.boardRadius && d < bestD) {
@@ -1237,8 +1246,24 @@ function exitRide(msg?: string): void {
   riding = null;
   r.onExit?.();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
-  sfx.playBusBell();
+  if (!r.casual) sfx.playBusBell();
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
+}
+
+/** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
+function takeSeat(r: Rideable): void {
+  riding = r;
+  r.onBoard?.();
+  catVelocity.set(0, 0, 0);
+  sitArmed = false;
+  S.stats.seatsTaken += 1;
+  // which seats he's tried, by where they are (the ids shift whenever someone adds a bench)
+  r.boardPoint(tmpV);
+  const spot = `${Math.round(tmpV.x)},${Math.round(tmpV.z)}`;
+  if (!S.stats.seatsVisited.includes(spot) && S.stats.seatsVisited.length < 399) S.stats.seatsVisited.push(spot);
+  btnBus.innerHTML = 'Get up <kbd>G</kbd>';
+  showToast(r.boardMessage ?? `Lou sits on the ${r.label.toLowerCase()}.`);
+  goals.check(S);
 }
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
@@ -1292,10 +1317,11 @@ function toggleRide(): void {
     const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
-  const r = nearestRideable();
-  if (!r) return showToast('Nothing to ride here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G] when you stand close.');
+  const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
+  if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
+  if (r.casual) return takeSeat(r);
   riding = r;
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
@@ -1309,14 +1335,37 @@ function toggleRide(): void {
 }
 
 function nearestShop() {
-  for (const s of world.shopSpots) if (s.position.distanceTo(catHolder.position) < s.radius) return s;
-  return null;
+  let best = null as (typeof world.shopSpots)[number] | null;
+  let bestD = Infinity;
+  for (const s of world.shopSpots) {
+    const d = s.position.distanceTo(catHolder.position);
+    if (d < s.radius && d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+/** Distance from p to a game spot: a point, or the segment of a bank of machines. */
+function spotDistance(g: (typeof world.gamblingSpots)[number], p: THREE.Vector3): number {
+  const a = g.position;
+  const e = g.end;
+  if (!e) return a.distanceTo(p);
+  const dx = e.x - a.x;
+  const dy = e.y - a.y;
+  const dz = e.z - a.z;
+  const len2 = dx * dx + dy * dy + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / len2)) : 0;
+  const qx = a.x + dx * t - p.x;
+  const qy = a.y + dy * t - p.y;
+  const qz = a.z + dz * t - p.z;
+  return Math.sqrt(qx * qx + qy * qy + qz * qz);
 }
 function nearestGame() {
   let best = null as (typeof world.gamblingSpots)[number] | null;
   let bestD = 3.4;
   for (const g of world.gamblingSpots) {
-    const d = g.position.distanceTo(catHolder.position);
+    const d = spotDistance(g, catHolder.position);
     if (d < bestD) {
       bestD = d;
       best = g;
@@ -1647,6 +1696,7 @@ btnMood.addEventListener('click', guard(cycleTimePreset));
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
+mountEffectsSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -1659,6 +1709,7 @@ new Hud({
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
+    seated: !!riding?.casual,
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
@@ -1952,6 +2003,11 @@ function updatePrompt(): void {
         }
       }
       if (!text) {
+        // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
+        const seat = nearestRideable(true);
+        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = seat.boardPrompt;
+      }
+      if (!text) {
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 3.8) {
             text = t.hasCamera ? 'Press [B] — pose for a tourist photo (camera = big tips)' : t.hasCig && !t.cigStolen ? 'Press [B] to hustle or [Q] to swipe their cig' : 'Press [B] to hustle this tourist';
@@ -2144,6 +2200,16 @@ function step(now: number, render = true): void {
       exitRide();
       catVelocity.y = 6.2;
     }
+    if (riding?.getUpOnMove && !anyDialogOpen()) {
+      // Sitting on a bench: walking off or jumping stands him up (after the keys he arrived with are let go).
+      const walk = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight') || Math.hypot(stick.x, stick.y) > 0.3;
+      const hop = keys.has('Space') || jumpQueued;
+      if (!walk && !hop) sitArmed = true;
+      else if (sitArmed) {
+        jumpQueued = false;
+        exitRide();
+      }
+    }
   } else {
     let inX = 0;
     let inZ = 0;
@@ -2186,6 +2252,13 @@ function step(now: number, render = true): void {
   if (started) missions.update(dt, elapsed, missionCtx());
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
+  if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
+    // inside the VIP rope without the rope dropped (the walls are 8 m now, but no way in may ever be a trap): a host walks Lou out
+    catHolder.position.set(-48.4, 0, 182);
+    catVelocity.set(0, 0, 0);
+    camTarget.set(-48.4, 0.75, 182);
+    showToast('VIP Host: "Members only, kitty. This way."', 3200);
+  }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active,
@@ -2197,15 +2270,16 @@ function step(now: number, render = true): void {
   if (danceCooldown > 0) danceCooldown -= dt;
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
-  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase); // footsteps, jump and land, doors (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
     stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
-  } else if (riding) stateEl.textContent = `Riding ${riding.label}`;
+  } else if (riding) stateEl.textContent = riding.stateText ?? `Riding ${riding.label}`;
   else if (pose === 'air' || pose === 'land') stateEl.textContent = 'Leaping';
   else if (pose === 'walk' || pose === 'run') stateEl.textContent = horizSpeed > 6.5 ? 'Sprinting' : 'Prowling';
   else {
@@ -2369,6 +2443,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
+    sound: { bus, soundscape, sfx, ambience, surfaceAt },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,

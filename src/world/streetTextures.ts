@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeGlowTexture, rng } from './textures';
+import { addGroundDetail } from './groundDetail';
 
 /**
  * Shared street-level textures and materials (one material per look, so the static bake merges
@@ -606,13 +607,13 @@ export const SIGNS: Record<string, SignSpec> = {
 const SIGN_ORDER = Object.keys(SIGNS);
 
 const POSTERS: Array<{ title: string; sub: string; bg: [string, string]; fg: string }> = [
-  { title: 'MAGIC', sub: 'NIGHTLY 7 & 9', bg: ['#1a0838', '#5a1a8a'], fg: '#ffd24d' },
+  { title: 'MAGIC', sub: 'LAS VEGAS', bg: ['#1a0838', '#5a1a8a'], fg: '#ffd24d' },
   { title: 'CIRQUE', sub: 'AQUATIC SPECTACLE', bg: ['#04283a', '#0a7aa0'], fg: '#ffffff' },
-  { title: 'COMEDY', sub: 'LATE SHOW 10:30', bg: ['#3a0a0a', '#c8302a'], fg: '#ffe9a0' },
-  { title: 'RESIDENCY', sub: 'ON SALE NOW', bg: ['#0a0a0a', '#3a3a4a'], fg: '#ff5fd2' },
-  { title: 'BUFFET', sub: '$39.99 ALL DAY', bg: ['#3a2a08', '#c89a2a'], fg: '#ffffff' },
-  { title: 'FIGHT NIGHT', sub: 'SAT • ARENA', bg: ['#111111', '#8a1010'], fg: '#ffffff' },
-  { title: 'POOL PARTY', sub: 'DAYCLUB • SAT/SUN', bg: ['#0a5a8a', '#2de2ff'], fg: '#ffffff' },
+  { title: 'COMEDY', sub: 'LAS VEGAS', bg: ['#3a0a0a', '#c8302a'], fg: '#ffe9a0' },
+  { title: 'RESIDENCY', sub: 'LAS VEGAS', bg: ['#0a0a0a', '#3a3a4a'], fg: '#ff5fd2' },
+  { title: 'VEGAS', sub: 'WHAT HAPPENS HERE', bg: ['#3a2a08', '#c89a2a'], fg: '#ffffff' },
+  { title: 'FIGHT NIGHT', sub: 'LAS VEGAS', bg: ['#111111', '#8a1010'], fg: '#ffffff' },
+  { title: 'POOL PARTY', sub: 'LAS VEGAS', bg: ['#0a5a8a', '#2de2ff'], fg: '#ffffff' },
   { title: 'LOU THE CAT', sub: 'MISSING? NO. LEGEND.', bg: ['#2a2018', '#8a6a4a'], fg: '#ffe9c0' },
 ];
 
@@ -962,7 +963,7 @@ export function serviceRoadMaterial(): THREE.MeshStandardMaterial {
     serviceRoadTex.wrapS = THREE.ClampToEdgeWrapping;
     serviceRoadTex.wrapT = THREE.RepeatWrapping;
   }
-  return roadMatCache ??= new THREE.MeshStandardMaterial({ map: serviceRoadTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  return roadMatCache ??= addGroundDetail(new THREE.MeshStandardMaterial({ map: serviceRoadTex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { kind: 'asphalt', wear: 0.9 });
 }
 let roadMatCache: THREE.MeshStandardMaterial | undefined;
 
@@ -991,7 +992,7 @@ export function parkingLotMaterial(): THREE.MeshStandardMaterial {
   ctx.fillRect(0, 126, 256, 4);
   lotTex = finish(c);
   lotTex.wrapS = lotTex.wrapT = THREE.RepeatWrapping;
-  lotMat = new THREE.MeshStandardMaterial({ map: lotTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  lotMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: lotTex, roughness: 0.88, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { kind: 'asphalt', wear: 0.8 });
   return lotMat;
 }
 
@@ -1042,7 +1043,7 @@ export function asphaltMaterial(): THREE.MeshStandardMaterial {
   ctx.stroke();
   const t = finish(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  asphaltMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 });
+  asphaltMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 }), { kind: 'asphalt', wear: 1 });
   return asphaltMat;
 }
 

@@ -9,6 +9,7 @@ import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
+import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
@@ -158,7 +159,7 @@ function mergeAdd(b: WorldBuilder, objs: THREE.Object3D[], cast = true): void {
 function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base = '#d8ccb4', joint = '#bfb197'): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / 4, d / 4);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.01);
 }
@@ -502,7 +503,7 @@ function buildFashionShow(b: WorldBuilder): void {
   const dome = mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe4e9ee, 0.3, 0.6), cx, cy, cz, true);
   dome.scale.set(rx, 1.9, rz);
   b.add(dome);
-  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAY RUNWAY SHOWS • WEEKENDS', "NORDSTROM • SAKS • NEIMAN MARCUS • MACY'S", 'SANTA ARRIVES BY CLOUD • DEC 1'], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
+  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', "NORDSTROM • SAKS • NEIMAN MARCUS • MACY'S"], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
   const under = mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: cloudLed.tex }), cx, cy - 0.03, cz);
   under.rotation.x = HALF_PI;
   under.scale.set(rx * 0.98, rz * 0.98, 1);
@@ -511,7 +512,7 @@ function buildFashionShow(b: WorldBuilder): void {
   const edge = mesh(new THREE.CylinderGeometry(1, 1, 0.45, 48, 1, true), edgeMat, cx, cy + 0.15, cz);
   edge.scale.set(rx + 0.02, 1, rz + 0.02);
   b.add(edge);
-  const screenLed = new LedBoard('FASHION SHOW', ['THE CLOUD • LIVE ON THE STRIP', 'BLACK FRIDAY • DOORS 6AM', 'HOLIDAY GIFT GUIDE', 'FREE VALET • OPEN LATE'], ['#ff2d6f', '#00b7ff', '#ffb000', '#9b5cff'], 512, 256);
+  const screenLed = new LedBoard('FASHION SHOW', ['THE CLOUD • LIVE ON THE STRIP', 'HOLIDAY GIFT GUIDE', 'SHOP • DINE • DISCOVER'], ['#ff2d6f', '#00b7ff', '#ffb000', '#9b5cff'], 512, 256);
   const screenMat = new THREE.MeshBasicMaterial({ map: screenLed.tex });
   for (const z of [-449, -461]) {
     b.add(part(new THREE.PlaneGeometry(9, 4.5), screenMat, -25.7, 6.9, z, HALF_PI));
@@ -542,7 +543,7 @@ function buildFashionShow(b: WorldBuilder): void {
   b.box(-31, 0, -455, 12, 0.75, 2.2, mat(0xf4f4f6, 0.25, 0.1));
   const runwayLights = basic(0xbfe6ff);
   for (const s of [-1, 1]) b.add(mesh(new THREE.BoxGeometry(12, 0.06, 0.08), runwayLights, -31, 0.75, -455 + s * 1.12));
-  b.add(neonSign('RUNWAY', '#101218', '#ff7ac8', 3.4, 1.2, 'HOLIDAY SHOW 7PM', 0.12), -37.4, 2.0, -455, HALF_PI);
+  b.add(neonSign('RUNWAY', '#101218', '#ff7ac8', 3.4, 1.2, 'HOLIDAY STYLE', 0.12), -37.4, 2.0, -455, HALF_PI);
   for (const dz of [-1.5, 1.5]) b.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), mat(0x2a2c30, 0.4, 0.8), -37.4, 0.7, -455 + dz));
   b.pickup(-34.2, 1.2, -455, 3, 'Fashion Show Runway Pack', false);
 
@@ -745,7 +746,7 @@ function buildResortsWorld(b: WorldBuilder): void {
   b.add(mesh(new THREE.BoxGeometry(36.6, 1.2, 80.6), mat(0xb87333, 0.3, 0.8), -48, 21.6, -628));
   const rwStrip = glassGlow(b, 0x2a1410, 0xffc890, 1.4);
   for (const [z0, z1] of [[-667.5, -662], [-656, -600], [-594, -588.5]]) b.add(mesh(new THREE.BoxGeometry(0.3, 2.4, z1 - z0), rwStrip, -29.9, 1.2, (z0 + z1) / 2)); // the glow strip skips the two doors
-  const wallLed = new LedBoard('RESORTS WORLD', ['HILTON • CONRAD • CROCKFORDS', 'ZOUK NIGHTCLUB • TONIGHT', 'FAMOUS FOODS STREET EATS', 'THEATRE • LIVE THIS WEEKEND', 'AYU DAYCLUB • HEATED POOLS'], ['#d0142c', '#ff7a00', '#b0005a', '#ffb000', '#7a2cff'], 512, 256);
+  const wallLed = new LedBoard('RESORTS WORLD', ['HILTON • CONRAD • CROCKFORDS', 'ZOUK NIGHTCLUB • TONIGHT', 'FAMOUS FOODS STREET EATS'], ['#d0142c', '#ff7a00', '#b0005a', '#ffb000', '#7a2cff'], 512, 256);
   b.add(part(new THREE.PlaneGeometry(40, 17.5), new THREE.MeshBasicMaterial({ map: wallLed.tex }), -29.7, 11.2, -628, HALF_PI));
   b.add(mesh(new THREE.BoxGeometry(0.4, 18.2, 40.8), mat(0x111114, 0.5, 0.4), -29.95, 11.2, -628));
   b.every((_dt, t) => wallLed.draw(t + 1));
@@ -754,7 +755,7 @@ function buildResortsWorld(b: WorldBuilder): void {
     b.add(mesh(new THREE.BoxGeometry(4.7, 0.05, 8.6), basic(0xffe6c8), -27.5, 4.17, z));
     b.add(mesh(new THREE.BoxGeometry(0.12, 0.5, 9.1), basic(0xff4a3a), -25.0, 4.4, z));
   }
-  const pylonLed = new LedBoard('RESORTS WORLD', ['LAS VEGAS', 'CASINO • HOTELS • DINING', 'ZOUK • AYU', '24/7'], ['#e0102a', '#ff6a00', '#b0005a', '#ffb000']);
+  const pylonLed = new LedBoard('RESORTS WORLD', ['LAS VEGAS', 'CASINO • HOTELS • DINING', 'ZOUK', '24/7'], ['#e0102a', '#ff6a00', '#b0005a', '#ffb000']);
   ledPylon(b, pylonLed, -21.4, -588, 18, 7, 0x3a1410);
   resortsWorldPylonCrown(b, -21.4, -588, 2.6 + 18, 7); // black crown with the lotus wordmark over the board
 
@@ -1503,7 +1504,7 @@ function buildWynn(b: WorldBuilder): void {
     b.collider(28, 32, z - 0.7, z + 0.7, 0, 0.6);
   }
   mergeAdd(b, ent);
-  const marquee = new LedBoard('WYNN | ENCORE', ['LAS VEGAS', 'LAKE OF DREAMS • NIGHTLY', 'XS NIGHTCLUB • ENCORE BEACH CLUB', 'FORBES FIVE-STAR'], ['#a0673e', '#6a1424', '#c88a5a', '#3a2418'], 256, 512);
+  const marquee = new LedBoard('WYNN | ENCORE', ['LAS VEGAS', 'LAKE OF DREAMS • NIGHTLY', 'FORBES FIVE-STAR'], ['#a0673e', '#6a1424', '#c88a5a', '#3a2418'], 256, 512);
   ledPylon(b, marquee, 21.4, -490, 22, 8, 0x5a3a22);
   b.crowd.performers.push({ kind: 'showgirl', x: 16.4, z: -482, facing: -HALF_PI });
 
@@ -2162,7 +2163,7 @@ function buildFontainebleau(b: WorldBuilder): void {
   b.box(25, 0, -745, 2.4, 1.2, 2.4, white, true);
   b.add(mesh(new THREE.CylinderGeometry(0.25, 0.3, 2.6, 10), steel, 25, 2.5, -745));
   for (const s of [-1, 1]) b.add(part(new THREE.ConeGeometry(2, 3.4, 24), steel, 25, 3.8, -745 - s * 1.7, 0, s * HALF_PI));
-  const fbLed = new LedBoard('FONTAINEBLEAU', ['TALLEST IN NEVADA • 67 FLOORS', 'LIV NIGHTCLUB • TONIGHT', 'BLEAULIVE THEATER', 'LAS VEGAS'], ['#2c5a9a', '#0b1730', '#5a8ad0', '#1c3a6c']);
+  const fbLed = new LedBoard('FONTAINEBLEAU', ['TALLEST IN NEVADA • 67 FLOORS', 'LAS VEGAS'], ['#2c5a9a', '#0b1730', '#5a8ad0', '#1c3a6c']);
   ledPylon(b, fbLed, 21.4, -739, 20, 7, 0x1c2a44);
   const palms: THREE.Object3D[] = [];
   for (const z of [-752, -780, -793]) palms.push(place(palmTree(8, false, Math.round(-z)), 23.3, 0, z));

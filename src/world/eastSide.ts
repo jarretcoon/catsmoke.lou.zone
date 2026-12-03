@@ -3,6 +3,7 @@ import type { WorldBuilder } from './builder';
 import { stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { LedBoard, makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
 import { buildAbcStore } from './abcStore';
 import { buildVenetianInteriors } from './grandVenetian';
 import { buildSphereVenue } from './sphere';
@@ -40,7 +41,7 @@ export function buildEastSide(b: WorldBuilder): void {
 function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base = '#d8ccb4', joint = '#bfb197'): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / 4, d / 4);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.01);
 }
@@ -55,8 +56,8 @@ function buildPlanetHollywood(b: WorldBuilder): void {
 
   // Giant LED screens wrap the Strip front
   const boards = [
-    new LedBoard('PLANET HOLLYWOOD', ['MIRACLE MILE SHOPS', 'ABC STORES INSIDE', 'LIVE • 7 NIGHTS', 'HAPPY HOUR 2–6'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512),
-    new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'SALE • SALE • SALE', 'V THEATER', 'OPEN LATE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 256, 512),
+    new LedBoard('PLANET HOLLYWOOD', ['MIRACLE MILE SHOPS', 'ABC STORES INSIDE', 'LIVE • 7 NIGHTS'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512),
+    new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'SALE • SALE • SALE', 'OPEN LATE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 256, 512),
   ];
   boards.forEach((led, i) => {
     const z = i === 0 ? 130 : 190;
