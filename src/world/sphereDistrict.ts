@@ -16,13 +16,14 @@ import { makeGravelTexture, makeRoadPaintTexture, rng } from './textures';
  * The Sphere district: everything round the Sphere, laid out from OpenStreetMap (late 2026) at the game's scale
  * (the Sphere is 1 : 3; the streets and cars stay life size).
  *
- * - Sands Ave: from the Strip it runs east past the Palazzo, then curves south-east round the Venetian Expo and
- *   straightens out along the Sphere's north side: six lanes with a planted median, signals at Koval Ln and
- *   Manhattan St. Across it, the Wynn Golf Club's wall, hedge and pines.
- * - Koval Ln starts at that T and runs south between the Venetian Expo and the Sphere, under the Venetian-Sphere
- *   footbridge (the "Venetian Bridge stairway" drops to its east sidewalk).
- * - The Venetian Expo (ex-Sands Expo): a long beige hall whose north face follows the Sands curve, a glass lobby on
- *   the Koval corner, receiving docks on its south side under the bridge.
+ * - Sands Ave: from the Strip it runs straight east past the Palazzo's garage and along the Sphere's north side: six
+ *   lanes with a planted median, signals at Koval Ln and Manhattan St. Across it, the Wynn Golf Club's wall, hedge
+ *   and pines.
+ * - Koval Ln starts at that T and runs south down the Sphere's west side (x 147), under the Venetian-Sphere
+ *   footbridge (the "Venetian Bridge stairway" drops to its east sidewalk), then jogs east round the Expo's north end
+ *   onto back-of-house's Koval Ln (x 186), where Westchester Dr and the Desert Club resort meet it.
+ * - The Venetian Expo (ex-Sands Expo): a long beige hall beside Koval, a glass lobby on the Koval corner, receiving
+ *   docks on its south side under the Venetian's skywalk (eastSide.ts).
  * - The Sphere site: Wynn's employee garage on Koval (it really sits between Koval and the Sphere), the west plaza
  *   (sphere.ts), the VIP entry on Sands, the east Plaza Entry with its security tents, Lot A between the Sphere and
  *   Manhattan St, the rideshare zone at Manhattan & Westchester (the real pick-up / drop-off), the service yard
@@ -35,14 +36,24 @@ import { makeGravelTexture, makeRoadPaintTexture, rng } from './textures';
  */
 
 // ---------------------------------------------------------------- layout (game metres)
+// The Sphere stands where OpenStreetMap puts it (centre 197, -355: sphere.ts) and the roads, lots and the bay move with it.
+// Koval Ln jogs: KOVAL_N down the Sphere's west side, KOVAL_X (back-of-house's Koval Ln) from the Expo south.
 const KOVAL_X = 186;
-const SANDS_Z = -282;
+const KOVAL_N = 147;
+const SANDS_Z = -407;
 const SANDS_HALF = 12;
-const MAN_X = 330;
-const WEST_Z = -155;
+const MAN_X = 291;
+const WEST_Z = -280;
 const MINOR_HALF = 6;
-const BAY = { x0: 203, x1: 372, z0: -425, z1: -55 };
-const BRIDGE = { y: 8, z0: -231.8, z1: -228.2 };
+const BAY = { x0: 203, x1: 333, z0: -550, z1: -180 };
+/** The footbridge (sphere.ts: the landing at CZ -355): deck z range. */
+const BRIDGE = { y: 8, z0: -356.8, z1: -353.2 };
+/** Koval Ln: back-of-house's road takes over at this z. */
+const KOVAL_JOIN_Z = -295;
+/** The Venetian's skywalk (eastSide.ts, deck at 8 m) runs along this z to x 151, beside the Expo's docks. */
+const SKYWALK_Z = -230;
+/** The Wynn Golf Club's own course (northStrip.ts / wynnGolf.ts) ends at this x; the district's turf carries on east of it. */
+const GOLF_X0 = 178;
 
 type V2 = [number, number];
 
@@ -576,7 +587,7 @@ function buildTraffic(b: WorldBuilder, lanes: Array<{ line: Line; off: number; n
   const q = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
   const pos = new THREE.Vector3();
-  const centre = new THREE.Vector3(250, 0, -250);
+  const centre = new THREE.Vector3(225, 0, -355);
   b.every((dt) => {
     const far = viewer.cam.distanceTo(centre) > 520 || camInSphere();
     for (const ms of meshes) for (const im of ms) im.visible = !far;
@@ -698,10 +709,10 @@ export function buildSphereDistrict(b: WorldBuilder): void {
   // Traffic: Sands both ways (the Strip ↔ past Manhattan), Koval and Manhattan one lane each way
   const rev = (L: Line) => makeLine([...L.p].reverse());
   const sandsW = rev(sands);
-  const dKoval = nearestD(sands, KOVAL_X, SANDS_Z);
+  const dKoval = nearestD(sands, KOVAL_N, SANDS_Z);
   const dMan = nearestD(sands, MAN_X, SANDS_Z);
-  const kovalN = makeLine([[KOVAL_X, -90], [KOVAL_X, SANDS_Z + 6]]);
-  const kovalS = makeLine([[KOVAL_X, SANDS_Z + 6], [KOVAL_X, -90]]);
+  const kovalS = makeLine([...kovalLine().p, [KOVAL_X, -90]]);
+  const kovalN = rev(kovalS);
   const manN = makeLine([[MAN_X, -60], [MAN_X, SANDS_Z + 6]]);
   const manS = makeLine([[MAN_X, SANDS_Z + 6], [MAN_X, -60]]);
   const sandsGo = () => signals.sandsGo();
@@ -731,22 +742,9 @@ function nearestD(L: Line, x: number, z: number): number {
   return best;
 }
 
-/** Sands Ave's centreline: east from the Strip along the Palazzo, round the Expo, then straight past the Sphere. */
+/** Sands Ave's centreline: straight east from the Strip crossing (z -407), past the Palazzo and along the Sphere. */
 function sandsLine(): Line {
-  const ctrl = [
-    new THREE.Vector3(40, 0, -407),
-    new THREE.Vector3(96, 0, -407),
-    new THREE.Vector3(126, 0, -405),
-    new THREE.Vector3(148, 0, -396),
-    new THREE.Vector3(161, 0, -377),
-    new THREE.Vector3(168, 0, -350),
-    new THREE.Vector3(172.5, 0, -322),
-    new THREE.Vector3(177.5, 0, -301),
-    new THREE.Vector3(186, 0, -288),
-    new THREE.Vector3(200, 0, -282.3),
-    new THREE.Vector3(225, 0, SANDS_Z),
-    new THREE.Vector3(BAY.x1 + 80, 0, SANDS_Z),
-  ];
+  const ctrl = [new THREE.Vector3(40, 0, SANDS_Z), new THREE.Vector3(96, 0, SANDS_Z), new THREE.Vector3(BAY.x1 + 80, 0, SANDS_Z)];
   const curve = new THREE.CatmullRomCurve3(ctrl, false, 'centripetal');
   const pts: V2[] = [];
   const N = Math.ceil(curve.getLength() / 2);
@@ -756,19 +754,29 @@ function sandsLine(): Line {
   }
   return makeLine(pts);
 }
-/** z of the road's south (+normal) edge at a given x along the curve (the edge runs west → east monotonically). */
-function edgeZ(L: Line, off: number, x: number): number {
-  let prev: V2 | null = null;
-  for (let d = 0; d <= L.len; d += 1) {
-    const a = lineAt(L, d);
-    const q: V2 = [a.p[0] + a.n[0] * off, a.p[1] + a.n[1] * off];
-    if (prev && ((prev[0] <= x && q[0] >= x) || (prev[0] >= x && q[0] <= x))) {
-      const t = (x - prev[0]) / (q[0] - prev[0] || 1);
-      return prev[1] + (q[1] - prev[1]) * t;
-    }
-    prev = q;
+/**
+ * Koval Ln's centreline: from Sands' south edge down the Sphere's west side (KOVAL_N), a jog east north of the Expo, then
+ * straight south down back-of-house's Koval Ln (KOVAL_X).
+ */
+function kovalLine(): Line {
+  const ctrl: V2[] = [
+    [KOVAL_N, SANDS_Z + SANDS_HALF - 1],
+    [KOVAL_N, -338],
+    [KOVAL_N + 4, -326],
+    [KOVAL_N + 14, -317],
+    [KOVAL_N + 26, -309],
+    [KOVAL_N + 35, -302],
+    [KOVAL_X, KOVAL_JOIN_Z],
+    [KOVAL_X, -280],
+  ];
+  const curve = new THREE.CatmullRomCurve3(ctrl.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const pts: V2[] = [];
+  const N = Math.ceil(curve.getLength() / 2);
+  for (let i = 0; i <= N; i++) {
+    const p = curve.getPointAt(i / N);
+    pts.push([p.x, p.z]);
   }
-  return SANDS_Z + off;
+  return makeLine(pts);
 }
 
 // ---------------------------------------------------------------- roads
@@ -779,7 +787,7 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
   layer(m.arterial, ribbon(sands, (d) => -half(d), (d) => half(d), 0.036, SANDS_HALF * 2, 16));
   // sidewalks, 4 m, both sides (the south one stops where Koval and Manhattan cross it)
   const walk = (o0: number, o1: number, s0: number, s1: number) => layer(m.walk, ribbon(sands, (d) => Math.sign(o0) * half(d) + (o0 - Math.sign(o0) * SANDS_HALF), (d) => Math.sign(o1) * half(d) + (o1 - Math.sign(o1) * SANDS_HALF), 0.03, 8, 8, s0, s1));
-  const dK = nearestD(sands, KOVAL_X, SANDS_Z);
+  const dK = nearestD(sands, KOVAL_N, SANDS_Z);
   const dM = nearestD(sands, MAN_X, SANDS_Z);
   const dEnd = nearestD(sands, BAY.x1 + 2, SANDS_Z);
   walk(-SANDS_HALF - 4, -SANDS_HALF, 0, dEnd);
@@ -836,9 +844,16 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
   layer(m.walk, worldPlane(4, BAY.z1 - (SANDS_Z + SANDS_HALF), MAN_X - MINOR_HALF - 2, 0.03, (BAY.z1 + SANDS_Z + SANDS_HALF) / 2, 8, 8));
   layer(m.walk, worldPlane(4, BAY.z1 - (SANDS_Z + SANDS_HALF), MAN_X + MINOR_HALF + 2, 0.03, (BAY.z1 + SANDS_Z + SANDS_HALF) / 2, 8, 8));
   for (const s of [-1, 1]) layer(m.walk, worldPlane(MAN_X - MINOR_HALF - KOVAL_X - 4.8, 3.5, (MAN_X - MINOR_HALF + KOVAL_X + 4.8) / 2, 0.03, WEST_Z + s * (MINOR_HALF + 1.75), 8, 8));
-  // Koval's east sidewalk (the west one is the Expo's apron)
-  layer(m.walk, worldPlane(3.6, -40 - (SANDS_Z + SANDS_HALF), KOVAL_X + 6.5, 0.03, (-40 + SANDS_Z + SANDS_HALF) / 2, 8, 8));
-  layer(m.walk, worldPlane(4.6, BRIDGE.z0 - 6 - (SANDS_Z + SANDS_HALF), KOVAL_X - 7, 0.03, (BRIDGE.z0 - 6 + SANDS_Z + SANDS_HALF) / 2, 8, 8));
+  // Koval Ln from the T on Sands to the jog (back-of-house's road carries on at KOVAL_X from KOVAL_JOIN_Z): two lanes,
+  // curbs, a sidewalk on its east side (the Sphere's). South of the jog the east sidewalk is a straight strip and the
+  // west one is the Expo's apron.
+  const koval = kovalLine();
+  const dJoin = nearestD(koval, KOVAL_X, KOVAL_JOIN_Z);
+  layer(m.collector, ribbon(koval, () => -MINOR_HALF, () => MINOR_HALF, 0.035, MINOR_HALF * 2, 16, 0, dJoin));
+  layer(m.walk, ribbon(koval, () => MINOR_HALF, () => MINOR_HALF + 3.6, 0.03, 3.6, 8, 0, dJoin));
+  for (const s of [-1, 1]) b.add(new THREE.Mesh(wallStrip(koval, s * (MINOR_HALF + 0.15), 0, 0.16, 6, dJoin), curb));
+  layer(m.walk, worldPlane(3.6, -40 - KOVAL_JOIN_Z, KOVAL_X + 6.5, 0.03, (-40 + KOVAL_JOIN_Z) / 2, 8, 8));
+  layer(m.walk, worldPlane(4.6, SKYWALK_Z - 7.8 - KOVAL_JOIN_Z, KOVAL_X - 7, 0.03, (KOVAL_JOIN_Z + SKYWALK_Z - 7.8) / 2, 8, 8));
 
   // crosswalks: across Sands west of Koval and east of Manhattan, across Koval and Manhattan at the T, Westchester
   const bars = (x: number, z: number, along: 'x' | 'z', span: number) => {
@@ -850,15 +865,15 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
       layer(m.paint, g);
     }
   };
-  bars(KOVAL_X, SANDS_Z + SANDS_HALF + 2.5, 'x', 8.4); // across Koval at Sands
-  bars(KOVAL_X - 7.5, SANDS_Z - 1.6, 'z', 22); // across Sands, west leg
+  bars(KOVAL_N, SANDS_Z + SANDS_HALF + 2.5, 'x', 8.4); // across Koval at Sands
+  bars(KOVAL_N - 7.5, SANDS_Z - 1.6, 'z', 22); // across Sands, west leg
   bars(MAN_X, SANDS_Z + SANDS_HALF + 2.5, 'x', 10.8); // across Manhattan
   bars(MAN_X + 9.5, SANDS_Z, 'z', 22); // across Sands, east leg
   bars(KOVAL_X + 7.4, WEST_Z, 'z', 10.8); // across Westchester at Koval
   bars(MAN_X - 9.5, WEST_Z, 'z', 10.8); // across Westchester at Manhattan (the rideshare corner)
   // stop bars
   for (const [x, z, w, d] of [
-    [KOVAL_X + 2.2, SANDS_Z + SANDS_HALF + 5, 4.4, 0.45],
+    [KOVAL_N + 2.2, SANDS_Z + SANDS_HALF + 5, 4.4, 0.45],
     [MAN_X + 3, SANDS_Z + SANDS_HALF + 5, 6, 0.45],
     [KOVAL_X + 10, WEST_Z - 3, 0.45, 6],
     [MAN_X - 12, WEST_Z + 3, 0.45, 6],
@@ -891,8 +906,8 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
     (main ? mainSigs : sideSigs).push(s);
   };
   // mast arms over Sands (from the north side, reaching south) and over the side street (from its east corner)
-  pole(KOVAL_X + 9, SANDS_Z - SANDS_HALF - 1.2, -Math.PI / 2, 11, true, 'Koval Ln');
-  pole(KOVAL_X + 6.2, SANDS_Z + SANDS_HALF + 1.4, Math.PI, 6.5, false, 'Sands Ave');
+  pole(KOVAL_N + 9, SANDS_Z - SANDS_HALF - 1.2, -Math.PI / 2, 11, true, 'Koval Ln');
+  pole(KOVAL_N + 6.2, SANDS_Z + SANDS_HALF + 1.4, Math.PI, 6.5, false, 'Sands Ave');
   pole(MAN_X - 9, SANDS_Z - SANDS_HALF - 1.2, -Math.PI / 2, 11, true, 'Manhattan St');
   pole(MAN_X + MINOR_HALF + 1.4, SANDS_Z + SANDS_HALF + 1.4, Math.PI, 7, false, 'Sands Ave');
   let last = '';
@@ -944,6 +959,14 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
     b.add(l);
     lightPool(b, MAN_X + 2, z, 12);
   }
+  // Koval Ln's straight run beside the garage, and its jog (back-of-house's lights start south of the jog)
+  for (const [lx, lz] of [[KOVAL_N + MINOR_HALF + 0.8, SANDS_Z + 34], [KOVAL_N + MINOR_HALF + 0.8, SANDS_Z + 68], [KOVAL_X - 4, KOVAL_JOIN_Z + 6]]) {
+    const l = cobraLight(b);
+    l.position.set(lx, 0, lz);
+    l.rotation.y = Math.PI;
+    b.add(l);
+    lightPool(b, lx - 2.5, lz, 12);
+  }
   for (let x = KOVAL_X + 20; x < MAN_X - 10; x += 34) {
     const l = cobraLight(b);
     l.position.set(x, 0, WEST_Z + MINOR_HALF + 0.8);
@@ -952,15 +975,17 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
     lightPool(b, x, WEST_Z + 2, 12);
   }
   // RTC bus stops: "Eastbound Sands after Koval" and "Southbound Koval after Sands" (real stop names)
-  busStop(b, 203, SANDS_Z + SANDS_HALF + 2.2, Math.PI, 'SANDS AV & KOVAL LN', R);
-  busStop(b, KOVAL_X + 6.4, -170, -Math.PI / 2, 'KOVAL LN & WESTCHESTER DR', R);
+  busStop(b, KOVAL_N + 17, SANDS_Z + SANDS_HALF + 2.2, Math.PI, 'SANDS AV & KOVAL LN', R);
+  busStop(b, KOVAL_X + 6.4, WEST_Z + 14, -Math.PI / 2, 'KOVAL LN & WESTCHESTER DR', R);
 
   b.zone('Sands Ave', 40, BAY.x1, SANDS_Z - SANDS_HALF - 4, SANDS_Z + SANDS_HALF + 4);
-  b.zone('Sands Ave', 40, 180, -419, -395);
+  b.zone('Koval Ln', KOVAL_N - 6, KOVAL_N + 6, SANDS_Z + SANDS_HALF, -338);
+  b.zone('Koval Ln', KOVAL_N, KOVAL_X + 6, -338, KOVAL_JOIN_Z);
   b.zone('Manhattan St', MAN_X - 10, MAN_X + 10, SANDS_Z + SANDS_HALF, BAY.z1);
   b.zone('Westchester Dr', KOVAL_X + 5, MAN_X - 6, WEST_Z - 9, WEST_Z + 9);
-  b.feature({ kind: 'road', x: (225 + BAY.x1) / 2, z: SANDS_Z, w: BAY.x1 - 225, d: SANDS_HALF * 2, color: '#3b3a40', label: 'Sands Ave' });
-  for (let d = 0; d < nearestD(sands, 225, SANDS_Z); d += 14) {
+  b.feature({ kind: 'road', x: (150 + BAY.x1) / 2, z: SANDS_Z, w: BAY.x1 - 150, d: SANDS_HALF * 2, color: '#3b3a40', label: 'Sands Ave' });
+  b.feature({ kind: 'road', x: KOVAL_N, z: (SANDS_Z + SANDS_HALF + KOVAL_JOIN_Z) / 2, w: MINOR_HALF * 2, d: KOVAL_JOIN_Z - SANDS_Z - SANDS_HALF, color: '#3b3a40', label: 'Koval Ln' });
+  for (let d = 0; d < nearestD(sands, 150, SANDS_Z); d += 14) {
     const { p } = lineAt(sands, d + 7);
     b.feature({ kind: 'road', x: p[0], z: p[1], w: 16, d: 16, color: '#3b3a40' });
   }
@@ -1018,7 +1043,9 @@ function buildGolfClub(b: WorldBuilder, sands: Line, R: () => number): void {
     const { p, n } = lineAt(sands, d);
     edge.push([p[0] - n[0] * (SANDS_HALF + 4), p[1] - n[1] * (SANDS_HALF + 4)]);
   }
-  const poly: V2[] = [[edge[0][0], BAY.z0], [BAY.x1, BAY.z0], [BAY.x1, edge[edge.length - 1][1]], ...[...edge].reverse()];
+  // west of GOLF_X0 the course is northStrip.ts / wynnGolf.ts (its south edge is z -423, the wall line here)
+  const turfEdge = edge.filter((p) => p[0] >= GOLF_X0);
+  const poly: V2[] = [[turfEdge[0][0], BAY.z0], [BAY.x1, BAY.z0], [BAY.x1, turfEdge[turfEdge.length - 1][1]], ...[...turfEdge].reverse()];
   layer(m.turf, flatShape(poly, 0.01));
   // wall + oleander hedge along the sidewalk, pines and palms behind
   const wallLine = makeLine(edge);
@@ -1055,22 +1082,22 @@ function buildGolfClub(b: WorldBuilder, sands: Line, R: () => number): void {
     else b.add(palmTree(11 + R() * 3, false, Math.floor(d) + 7), p[0] - n[0] * back, 0, p[1] - n[1] * back);
   }
   // a fairway's worth of trees further in, a lake, a cart path
-  for (let i = 0; i < 16; i++) pine(215 + R() * 120, -405 + R() * 70, 9 + R() * 6);
+  for (let i = 0; i < 16; i++) pine(182 + R() * 112, -530 + R() * 70, 9 + R() * 6);
   const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 28), mat(0x2f6f86, 0.08, 0.3, { emissive: 0x0b2a36, emissiveIntensity: 0.4 }));
   lake.rotation.x = -Math.PI / 2;
   lake.scale.set(22, 12, 1);
-  lake.position.set(275, 0.025, -385);
+  lake.position.set(236, 0.025, -510);
   b.add(lake);
-  b.waterZones.push({ name: 'Wynn Golf Club lake', minX: 255, maxX: 295, minZ: -395, maxZ: -375, y: 0.05 });
-  layer(m.walk, worldPlane(70, 2.4, 262, 0.02, -360, 8, 8));
+  b.waterZones.push({ name: 'Wynn Golf Club lake', minX: 216, maxX: 256, minZ: -520, maxZ: -500, y: 0.05 });
+  layer(m.walk, worldPlane(70, 2.4, 223, 0.02, -485, 8, 8));
   // the club's monument sign at the Manhattan corner
   const mono = new THREE.Group();
   part(mono, BX(7, 1.6, 0.9), mat(0x3a2a20, 0.6, 0.2), 0, 0.8, 0);
   mono.add(placed(letters(b, 'Wynn GOLF CLUB', 6.4, 1.1, { style: 'script', fill: 'bronze', edge: '#2a1a10', sub: 'LAS VEGAS', subFill: '#d9c39a' }), 0, 0.85, 0.46));
   b.add(mono, MAN_X - 4, 0, SANDS_Z - SANDS_HALF - 8, 0);
   b.collider(MAN_X - 7.5, MAN_X - 0.5, SANDS_Z - SANDS_HALF - 8.45, SANDS_Z - SANDS_HALF - 7.55, 0, 1.6, true);
-  b.zone('Wynn Golf Club', 128, BAY.x1, BAY.z0, -300);
-  b.feature({ kind: 'park', x: 270, z: -360, w: 150, d: 120, color: '#3d6a35', label: 'Wynn Golf Club' });
+  b.zone('Wynn Golf Club', GOLF_X0, BAY.x1, BAY.z0, SANDS_Z - SANDS_HALF - 4);
+  b.feature({ kind: 'park', x: (GOLF_X0 + BAY.x1) / 2, z: (BAY.z0 + SANDS_Z - SANDS_HALF - 4) / 2, w: BAY.x1 - GOLF_X0, d: SANDS_Z - SANDS_HALF - 4 - BAY.z0, color: '#3d6a35', label: 'Wynn Golf Club' });
 }
 
 // ---------------------------------------------------------------- the Venetian Expo
@@ -1079,10 +1106,9 @@ function buildExpo(b: WorldBuilder, sands: Line, R: () => number): void {
   const X0 = 142;
   const X1 = 176;
   const Z1 = -240;
+  const Z0 = -292; // the north face, south of Koval's jog
   const H = 16;
-  // north face follows the Sands curve, 4 m back from the curb
-  const north: V2[] = [];
-  for (let x = X0; x <= X1 + 0.01; x += 3) north.push([x, edgeZ(sands, SANDS_HALF + 4, x)]);
+  const north: V2[] = [[X0, Z0], [X1, Z0]];
   const outline: V2[] = [...north, [X1, Z1], [X0, Z1]];
   const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
   const geo = new THREE.ExtrudeGeometry(shape, { depth: H, bevelEnabled: false, curveSegments: 1 });
@@ -1101,25 +1127,20 @@ function buildExpo(b: WorldBuilder, sands: Line, R: () => number): void {
   for (let i = 0; i < 9; i++) {
     const x = X0 + 5 + (i % 3) * 11 + R() * 3;
     const z = -262 - Math.floor(i / 3) * 24 - R() * 4;
-    if (z < edgeZ(sands, SANDS_HALF + 8, x)) continue;
+    if (z < Z0 + 4) continue;
     b.add(mesh(BX(5 + R() * 3, 1.8, 3), mat(0xb9bcc0, 0.5, 0.4)), x, H + 0.9, z);
     b.add(mesh(CY(0.5, 0.5, 1.2, 10), K.galv), x + 3.5, H + 0.6, z);
   }
   // glass lobby on the Koval corner with a canopy and the name
-  const lz0 = edgeZ(sands, SANDS_HALF + 4, X1) + 1;
+  const lz0 = Z0 + 1;
   const lz1 = lz0 + 20;
   b.box(X1 - 3, 0, (lz0 + lz1) / 2, 8, 11, lz1 - lz0, m.glassLobby, true);
   b.add(mesh(BX(10, 0.5, lz1 - lz0 + 4), mat(0xe8e2d6, 0.5, 0.2)), X1 + 1, 11.2, (lz0 + lz1) / 2);
   b.add(mesh(BX(4, 0.25, lz1 - lz0 - 4), K.darkSteel), X1 + 2.6, 4.2, (lz0 + lz1) / 2);
   for (const z of [lz0 + 3, lz1 - 3]) b.add(mesh(CY(0.15, 0.15, 4.2, 8), K.darkSteel), X1 + 4.3, 2.1, z);
   b.add(placed(letters(b, 'VENETIAN EXPO', 15, 1.9, { style: 'roman', fill: '#f4ead4', edge: '#3a2a1a' }), X1 + 1.02, 13.6, (lz0 + lz1) / 2, Math.PI / 2));
-  // the name again on the curved Sands face, square to the wall
-  {
-    const d = nearestD(sands, 157, edgeZ(sands, SANDS_HALF, 157)) ;
-    const { p, n } = lineAt(sands, d);
-    const o = SANDS_HALF + 4 - 0.6;
-    b.add(placed(letters(b, 'VENETIAN EXPO', 18, 2.2, { style: 'roman', fill: '#f4ead4', edge: '#3a2a1a' }), p[0] + n[0] * o, 12.6, p[1] + n[1] * o, Math.atan2(-n[0], -n[1])));
-  }
+  // the name again on the north face, square to the wall (seen from Koval's jog)
+  b.add(placed(letters(b, 'VENETIAN EXPO', 18, 2.2, { style: 'roman', fill: '#f4ead4', edge: '#3a2a1a' }), (X0 + X1) / 2, 12.6, Z0 - 0.02, Math.PI));
   b.add(placed(letters(b, 'THE VENETIAN RESORT • LAS VEGAS', 7.6, 0.55, { style: 'roman', fill: 'gold' }), X1 + 1.06, 9.8, (lz0 + lz1) / 2, Math.PI / 2));
   // receiving docks on the south side, under the bridge, trucks backed in
   loadingDock(b, 144, 172, Z1, Z1 + 2, '+z', 6, [0, 2, 3, 5], R);
@@ -1131,29 +1152,52 @@ function buildExpo(b: WorldBuilder, sands: Line, R: () => number): void {
     lp.position.set(X1 + 2.6, 0, z);
     b.add(lp);
   }
-  b.zone('Venetian Expo', X0, X1 + 5, edgeZ(sands, SANDS_HALF + 4, (X0 + X1) / 2), Z1 + 10);
-  b.building((X0 + X1) / 2, (Z1 - 300) / 2, X1 - X0, Z1 + 300, '#d6c19e', 'Venetian Expo');
+  b.zone('Venetian Expo', X0, X1 + 5, Z0, Z1 + 10);
+  b.building((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0, Z1 - Z0, '#d6c19e', 'Venetian Expo');
 }
 
-// ---------------------------------------------------------------- the footbridge over Koval
+// ---------------------------------------------------------------- the footbridges
 function buildBridge(b: WorldBuilder): void {
-  // eastSide.ts carries the deck to x 151; this carries it over Koval Ln to the Sphere landing (sphere.ts, x CX−30)
-  const x0 = 151;
-  const x1 = CX - 30;
   const deck = mat(0xb8b2a8, 0.7, 0.15);
-  b.box((x0 + x1) / 2, BRIDGE.y, (BRIDGE.z0 + BRIDGE.z1) / 2, x1 - x0, 0.4, BRIDGE.z1 - BRIDGE.z0, deck);
-  // the real bridge's white box girder with a violet LED strip along both fascias
-  b.add(mesh(BX(x1 - x0, 1.0, BRIDGE.z1 - BRIDGE.z0 + 0.6), mat(0xe9e9e6, 0.5, 0.1)), (x0 + x1) / 2, BRIDGE.y - 0.5, (BRIDGE.z0 + BRIDGE.z1) / 2);
-  for (const z of [BRIDGE.z0 - 0.32, BRIDGE.z1 + 0.32]) b.add(mesh(BX(x1 - x0, 0.12, 0.05), M!.ledViolet), (x0 + x1) / 2, BRIDGE.y - 0.75, z);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.3 });
-  for (const s of [-1, 1]) b.box((x0 + x1) / 2, BRIDGE.y + 0.4, -230 + s * 1.7, x1 - x0, 1.1, 0.12, glass, true, false);
-  // piers: both sides of Koval and between the Venetian and the Expo
-  for (const x of [100, 126, 152, 178, 194]) b.box(x, 0, -230, 1.2, BRIDGE.y - 1.0, 1.2, mat(0xdcdad4, 0.6), true);
+  const pier = mat(0xdcdad4, 0.6);
+  // ---- the Venetian's skywalk (eastSide.ts carries the deck to x 151) turns north there, over the Expo's docks, to a door
+  // in the Expo's south wall (the real Venetian is joined to its Expo by a skywalk)
+  {
+    const sx = 152.8;
+    const sz0 = -240;
+    const sz1 = SKYWALK_Z - 1.8;
+    b.box(152.8, BRIDGE.y, SKYWALK_Z, 3.6, 0.4, 3.6, deck); // the corner, east of the old deck's end
+    b.box(sx, BRIDGE.y, (sz0 + sz1) / 2, 3.6, 0.4, sz1 - sz0, deck);
+    for (const s of [-1, 1]) b.box(sx + s * 1.7, BRIDGE.y + 0.4, (sz0 + sz1) / 2, 0.12, 1.1, sz1 - sz0, glass, true, false);
+    b.box(sx + 1.8, BRIDGE.y + 0.4, SKYWALK_Z, 0.12, 1.1, 3.6, glass, true, false);
+    b.box(sx, BRIDGE.y + 0.4, SKYWALK_Z + 1.7, 3.6, 1.1, 0.12, glass, true, false);
+    b.add(mesh(BX(3.6, 1.0, 11.4), mat(0xe9e9e6, 0.5, 0.1)), sx, BRIDGE.y - 0.5, (sz0 + SKYWALK_Z + 1.8) / 2);
+    for (const [px, pz] of [[sx - 1.2, -235], [sx + 1.2, -235], [sx + 1.2, SKYWALK_Z + 1.2]]) b.box(px, 0, pz, 1.0, BRIDGE.y - 1.0, 1.0, pier, true);
+    b.add(mesh(BX(2.6, 3.2, 0.12), K.darkSteel), sx, BRIDGE.y + 1.6, sz0 + 0.06);
+    b.add(placed(letters(b, 'EXPO SKYWALK', 2.4, 0.4, { style: 'sans', fill: '#ffffff', bg: '#141820' }), sx, BRIDGE.y + 3.5, sz0 + 0.13));
+    b.zone('Venetian Skywalk', 83, sx + 1.8, SKYWALK_Z - 2, sz0);
+  }
+  // ---- the Sphere's bridge: from the Palazzo / Venetian garage's east face (x 140), over Koval Ln, to the Sphere's west
+  // platform (sphere.ts, x CX−30), at the Sphere's own z
+  const x0 = 141;
+  const x1 = CX - 30;
+  const zc = CZ;
+  const xm = (x0 + x1) / 2;
+  b.box(xm, BRIDGE.y, zc, x1 - x0, 0.4, BRIDGE.z1 - BRIDGE.z0, deck);
+  // the real bridge's white box girder with a violet LED strip along both fascias
+  b.add(mesh(BX(x1 - x0, 1.0, BRIDGE.z1 - BRIDGE.z0 + 0.6), mat(0xe9e9e6, 0.5, 0.1)), xm, BRIDGE.y - 0.5, zc);
+  for (const z of [BRIDGE.z0 - 0.32, BRIDGE.z1 + 0.32]) b.add(mesh(BX(x1 - x0, 0.12, 0.05), M!.ledViolet), xm, BRIDGE.y - 0.75, z);
+  for (const s of [-1, 1]) b.box(xm, BRIDGE.y + 0.4, zc + s * 1.7, x1 - x0, 1.1, 0.12, glass, true, false);
+  // the garage end: a closed glass end and the door sign; the pier stands on the Sphere's side of Koval
+  b.box(x0 + 0.06, BRIDGE.y + 0.4, zc, 0.12, 1.1, 3.6, glass, true, false);
+  b.box(CX - 38.5, 0, zc + 0.5, 1.2, BRIDGE.y - 1.0, 1.2, pier, true);
   // clearance sign over Koval
-  b.add(placed(letters(b, 'CLEARANCE 14\'-6"', 3, 0.45, { style: 'road', fill: '#111111', bg: '#f2c230' }), KOVAL_X, BRIDGE.y - 1.25, BRIDGE.z1 + 0.34));
-  b.add(placed(letters(b, 'SPHERE  ◀  THE VENETIAN', 5, 0.55, { style: 'sans', fill: '#ffffff', bg: '#141820' }), KOVAL_X, BRIDGE.y - 0.5, BRIDGE.z1 + 0.33));
-  b.zone('Venetian ↔ Sphere Footbridge', x0, x1, -232, -228);
-  b.feature({ kind: 'plaza', x: (83 + x1) / 2, z: -230, w: x1 - 83, d: 3.6, color: '#d8d0c0', label: 'Footbridge' });
+  b.add(placed(letters(b, 'CLEARANCE 14\'-6"', 3, 0.45, { style: 'road', fill: '#111111', bg: '#f2c230' }), KOVAL_N, BRIDGE.y - 1.25, BRIDGE.z1 + 0.34));
+  b.add(placed(letters(b, 'SPHERE  ◀  THE VENETIAN', 5, 0.55, { style: 'sans', fill: '#ffffff', bg: '#141820' }), KOVAL_N, BRIDGE.y - 0.5, BRIDGE.z1 + 0.33));
+  b.zone('Venetian ↔ Sphere Footbridge', x0, x1, zc - 2, zc + 2);
+  b.feature({ kind: 'plaza', x: (83 + 154.6) / 2, z: SKYWALK_Z, w: 154.6 - 83, d: 3.6, color: '#d8d0c0', label: 'Skywalk' });
+  b.feature({ kind: 'plaza', x: xm, z: zc, w: x1 - x0, d: 3.6, color: '#d8d0c0', label: 'Footbridge' });
 }
 
 // ---------------------------------------------------------------- the Sphere's own site
@@ -1161,7 +1205,7 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   const m = M!;
   const cars = new CarLot();
   // ---- Wynn's employee garage between Koval and the Sphere (real: 4–8 decks, open sides; Wynn | Encore team members)
-  deckGarage(b, cars, KOVAL_X + 9, CX - 25, SANDS_Z + SANDS_HALF + 4.5, -239.5, 4, 'WYNN | ENCORE', 'TEAM MEMBER PARKING', R);
+  deckGarage(b, cars, KOVAL_N + 9, CX - 25, SANDS_Z + SANDS_HALF + 4.5, CZ - 9.5, 4, 'WYNN | ENCORE', 'TEAM MEMBER PARKING', R);
   // ---- West VIP entry on Sands: a black canopy, a gate, a red carpet strip, two hosts
   const vx = CX - 6;
   const vz = SANDS_Z + SANDS_HALF + 4.5;
@@ -1227,16 +1271,16 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   b.crowd.tourists.push(
     { pts: [[ex + 30, CZ - 4], [ex + 19, CZ - 4], [ex + 8, CZ - 2]], prop: 'camera' },
     { pts: [[ex + 30, CZ], [ex + 19, CZ], [ex + 8, CZ + 1]], prop: 'bag' },
-    { pts: [[MAN_X - 14, -175], [ex + 24, CZ + 18], [ex + 10, CZ + 6]], prop: 'yard-drink' },
-    { pts: [[ex + 9, CZ - 7], [ex + 26, -262], [MAN_X - 16, -262]], prop: 'bag' },
+    { pts: [[MAN_X - 14, -300], [ex + 24, CZ + 18], [ex + 10, CZ + 6]], prop: 'yard-drink' },
+    { pts: [[ex + 9, CZ - 7], [ex + 26, -387], [MAN_X - 16, -387]], prop: 'bag' },
     { pts: [[ex + 14, CZ - 12], [ex + 14, CZ - 16]], prop: 'none' }
   );
 
   // ---- Lot A: between the Sphere and Manhattan St (the real "Sphere Parking Lot A")
   const ax0 = ex + 28;
   const ax1 = MAN_X - MINOR_HALF - 4.5;
-  const az0 = -262;
-  const az1 = -201;
+  const az0 = -387;
+  const az1 = -326;
   surfaceLotI(b, cars, ax0, ax1, az0, az1, R, 0.72);
   lotSign(b, ax0 + 1, az1 + 1.2, 0, 'SPHERE', 'PARKING  LOT A', '#b07dff');
   b.add(payStation(), ax1 - 2, 0, az1 - 2);
@@ -1247,7 +1291,7 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   // ---- rideshare pick-up / drop-off at Manhattan & Westchester (the real one)
   const rx0 = CX + 22;
   const rx1 = MAN_X - MINOR_HALF - 4.5;
-  const rz0 = -197;
+  const rz0 = -322;
   const rz1 = WEST_Z - MINOR_HALF - 3.5;
   layer(parkingLotMaterial(), worldPlane(rx1 - rx0, rz1 - rz0, (rx0 + rx1) / 2, 0.027, (rz0 + rz1) / 2, 10.8, 11, rx0, rz0));
   // two loading lanes with an island and shade canopies, queued cars, waiting guests
@@ -1284,6 +1328,7 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   const sx1 = rx0 - 2;
   const sz0 = CZ + 41;
   const sz1 = WEST_Z - MINOR_HALF - 3.5;
+  const GX = CX + 8; // the gates
   layer(parkingLotMaterial(), worldPlane(sx1 - sx0, sz1 - sz0, (sx0 + sx1) / 2, 0.026, (sz0 + sz1) / 2, 10.8, 11, sx0, sz0));
   b.box(CX + 8, 0, sz1 - 9, 22, 7.5, 13, mat(0x3a3d44, 0.7, 0.2), true);
   b.add(mesh(BX(22.4, 0.5, 13.4), mat(0x22252a, 0.6, 0.3)), CX + 8, 7.75, sz1 - 9);
@@ -1300,31 +1345,25 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
     b.add(g, sx0 + 4 + i * 3.6, 0, sz0 + 7);
     b.collider(sx0 + 2.8 + i * 3.6, sx0 + 5.2 + i * 3.6, sz0 + 4, sz0 + 10, 0, 2.8, true);
   }
-  for (let i = 0; i < 2; i++) {
-    const t = boxTruck(0x16171b, 0x6a3cc8);
-    t.position.set(CX - 22 + i * 5, 0, sz1 - 8);
-    b.add(t);
-    b.collider(CX - 23.3 + i * 5, CX - 20.7 + i * 5, sz1 - 13, sz1 - 3, 0, 3.9, true);
-  }
   b.add(transformerBox(), sx0 + 2, 0, sz1 - 3);
-  for (let i = 0; i < 3; i++) b.add(jersey(), CX - 12 + i * 3.1, 0, sz0 + 1, Math.PI / 2);
-  blackFence(b, [[sx0, sz1], [CX - 6, sz1]]);
-  blackFence(b, [[CX + 6, sz1], [sx1, sz1]]);
+  for (let i = 0; i < 3; i++) b.add(jersey(), CX - 2 + i * 3.1, 0, sz0 + 1, Math.PI / 2);
+  blackFence(b, [[sx0, sz1], [GX - 6, sz1]]);
+  blackFence(b, [[GX + 6, sz1], [sx1, sz1]]);
   // the black gates (rolling, parked open a crack) and the guard booth
-  for (const s of [-1, 1]) b.add(mesh(BX(5.6, 2.6, 0.12), m.blackSteel), CX + s * 3.2, 1.3, sz1 + 0.1);
-  b.box(CX + 8.5 - 15, 0, sz1 - 2.5, 2.4, 2.8, 2.4, mat(0xe6e4de, 0.6), true);
-  b.add(mesh(BX(2.5, 0.12, 2.5), m.blackSteel), CX + 8.5 - 15, 2.86, sz1 - 2.5);
-  b.add(placed(letters(b, 'SPHERE • DELIVERIES & CREW • CHECKPOINT', 6, 0.35, { style: 'sans', fill: '#ffffff', bg: '#05060a' }), CX, 2.85, sz1 + 0.2));
+  for (const s of [-1, 1]) b.add(mesh(BX(5.6, 2.6, 0.12), m.blackSteel), GX + s * 3.2, 1.3, sz1 + 0.1);
+  b.box(GX - 6.5, 0, sz1 - 2.5, 2.4, 2.8, 2.4, mat(0xe6e4de, 0.6), true);
+  b.add(mesh(BX(2.5, 0.12, 2.5), m.blackSteel), GX - 6.5, 2.86, sz1 - 2.5);
+  b.add(placed(letters(b, 'SPHERE • DELIVERIES & CREW • CHECKPOINT', 6, 0.35, { style: 'sans', fill: '#ffffff', bg: '#05060a' }), GX, 2.85, sz1 + 0.2));
   b.zone('Sphere Service Yard', sx0, sx1, sz0, sz1);
 
   // ---- Sphere's surface lot south of Westchester (OSM: a big lot between Koval and the timeshare resort)
-  surfaceLotI(b, cars, KOVAL_X + 12, MAN_X - MINOR_HALF - 26, WEST_Z + MINOR_HALF + 4, -120, R, 0.6);
+  surfaceLotI(b, cars, KOVAL_X + 12, MAN_X - MINOR_HALF - 26, WEST_Z + MINOR_HALF + 4, -245, R, 0.6);
   lotSign(b, KOVAL_X + 13, WEST_Z + MINOR_HALF + 4.5, 0, 'SPHERE', 'EVENT PARKING  LOT D', '#b07dff');
-  b.zone('Sphere Event Parking', KOVAL_X + 12, MAN_X - 32, WEST_Z + MINOR_HALF + 4, -120);
+  b.zone('Sphere Event Parking', KOVAL_X + 12, MAN_X - 32, WEST_Z + MINOR_HALF + 4, -245);
 
   cars.flush(b);
   // plaza ground under the whole site so nothing shows the desert through the gaps
-  layer(m.base, worldPlane(MAN_X - MINOR_HALF - (KOVAL_X + 4.8) - 4, WEST_Z - MINOR_HALF - (SANDS_Z + SANDS_HALF) - 3.5, (MAN_X - MINOR_HALF + KOVAL_X + 4.8) / 2 - 2, 0.008, (WEST_Z - MINOR_HALF + SANDS_Z + SANDS_HALF - 3.5) / 2 + 2, 8, 8));
+  layer(m.base, worldPlane(MAN_X - MINOR_HALF - (KOVAL_N + 4.8) - 4, WEST_Z - MINOR_HALF - (SANDS_Z + SANDS_HALF) - 3.5, (MAN_X - MINOR_HALF + KOVAL_N + 4.8) / 2 - 2, 0.008, (WEST_Z - MINOR_HALF + SANDS_Z + SANDS_HALF - 3.5) / 2 + 2, 8, 8));
 }
 
 /** Open-sided parking deck: slabs, columns, spandrel faces, a ramp, lit decks, instanced cars, a crown sign. */
@@ -1501,7 +1540,7 @@ function blackFence(b: WorldBuilder, pts: V2[]): void {
 // ---------------------------------------------------------------- south: the Desert Club Resort
 function buildSouth(b: WorldBuilder, R: () => number): void {
   const m = M!;
-  const z0 = -116;
+  const z0 = WEST_Z + 39;
   const z1 = BAY.z1 - 2;
   layer(m.dgBase, worldPlane(MAN_X - MINOR_HALF - (KOVAL_X + 5), z1 - (WEST_Z + MINOR_HALF), (MAN_X - MINOR_HALF + KOVAL_X + 5) / 2, 0.006, (z1 + WEST_Z + MINOR_HALF) / 2, 8, 8));
   // three-storey stucco blocks round a pool court (the real resort is ~20 of them on Koval)
@@ -1555,17 +1594,17 @@ function buildSouth(b: WorldBuilder, R: () => number): void {
 function buildEast(b: WorldBuilder, R: () => number): void {
   const cars = new CarLot();
   // the Hughes Center garage east of Manhattan (OSM: a long multi-storey deck along Manhattan St)
-  deckGarage(b, cars, MAN_X + MINOR_HALF + 4.5, BAY.x1 - 3, SANDS_Z + SANDS_HALF + 8, -150, 5, 'HUGHES CENTER', 'PUBLIC PARKING', R);
+  deckGarage(b, cars, MAN_X + MINOR_HALF + 4.5, BAY.x1 - 3, SANDS_Z + SANDS_HALF + 8, -275, 5, 'HUGHES CENTER', 'PUBLIC PARKING', R);
   cars.flush(b);
   layer(M!.base, worldPlane(BAY.x1 - (MAN_X + MINOR_HALF + 4), BAY.z1 - (SANDS_Z + SANDS_HALF + 4), (BAY.x1 + MAN_X + MINOR_HALF + 4) / 2, 0.008, (BAY.z1 + SANDS_Z + SANDS_HALF + 4) / 2, 8, 8));
   // office towers beyond the edge (Wells Fargo Tower, 3800 Howard Hughes Pkwy and their neighbours) — looks only
   const glassA = { wall: '#5f6f7e', mullion: '#c9d2da', glass: '#24384a', lit: '#e8f0ff', cols: 10, rows: 18, style: 2 as const, seed: 811 };
   const glassB = { wall: '#b9ab94', mullion: '#e0d6c4', glass: '#3a4048', lit: '#ffe6c0', cols: 8, rows: 14, style: 0 as const, seed: 813 };
-  tower(b, { x: 395, z: -205, w: 26, d: 20, h: 40, facade: glassA, collide: false, cast: false, crownGlow: 0.6 });
-  tower(b, { x: 380, z: -120, w: 22, d: 22, h: 26, facade: glassB, collide: false, cast: false, crownGlow: 0.3 });
-  tower(b, { x: 420, z: -300, w: 30, d: 18, h: 22, facade: glassB, collide: false, cast: false, crownGlow: 0.3 });
-  b.add(placed(letters(b, 'WELLS FARGO', 12, 1.6, { style: 'sans', fill: '#ffd24a' }), 381.9, 36, -205, -Math.PI / 2));
-  for (let i = 0; i < 8; i++) b.add(palmTree(9 + R() * 3, false, 500 + i), BAY.x1 + 8 + (i % 2) * 5, 0, -260 + i * 26);
+  tower(b, { x: 356, z: -330, w: 26, d: 20, h: 40, facade: glassA, collide: false, cast: false, crownGlow: 0.6 });
+  tower(b, { x: 341, z: -245, w: 22, d: 22, h: 26, facade: glassB, collide: false, cast: false, crownGlow: 0.3 });
+  tower(b, { x: 381, z: -425, w: 30, d: 18, h: 22, facade: glassB, collide: false, cast: false, crownGlow: 0.3 });
+  b.add(placed(letters(b, 'WELLS FARGO', 12, 1.6, { style: 'sans', fill: '#ffd24a' }), 342.9, 36, -330, -Math.PI / 2));
+  for (let i = 0; i < 8; i++) b.add(palmTree(9 + R() * 3, false, 500 + i), BAY.x1 + 8 + (i % 2) * 5, 0, -385 + i * 26);
   b.zone('Hughes Center', MAN_X + MINOR_HALF, BAY.x1, SANDS_Z + SANDS_HALF, BAY.z1);
 }
 

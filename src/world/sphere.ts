@@ -22,9 +22,12 @@ import { LedBoard } from './textures';
  * Local frame: origin on the ground under the centre, +x east (toward the screen), +z south.
  */
 
-/** East of Koval Ln, like the real one (Koval runs between the Venetian Expo and the Sphere; sphereDistrict.ts). */
-export const CX = 236;
-export const CZ = -230;
+/**
+ * Where OpenStreetMap puts it (map-audit position audit, 2026-12-02): the Sphere's west edge is 25 m east of Koval Ln's jog,
+ * a block north-east of the Palazzo's garage and across Sands Ave from the Wynn Golf Club (sphereDistrict.ts).
+ */
+export const CX = 197;
+export const CZ = -355;
 const R = 26;
 const CY = 11.3;
 const RI = 24;
@@ -753,13 +756,13 @@ function kiosk(b: WorldBuilder, x: number, z: number, label: string, fg: string,
 }
 
 function buildBridgeLanding(b: WorldBuilder): void {
-  // The Venetian footbridge (deck at 8.4 m: eastSide.ts to x 151, sphereDistrict.ts over Koval Ln) lands on this
+  // The Venetian footbridge (deck at 8.4 m: sphereDistrict.ts, from the Palazzo / Venetian garage over Koval Ln) lands on this
   // platform against the Sphere; the "Venetian Bridge stairway" drops to the Koval Ln sidewalk, as on the real site
   const deck = mat(0xb8b2a8, 0.7, 0.15);
   const x0 = CX - 30;
   const x1 = CX - 26;
-  const z0 = -237.2;
-  const z1 = -226.6;
+  const z0 = CZ - 7.2;
+  const z1 = CZ + 3.4;
   b.box((x0 + x1) / 2, 7.9, (z0 + z1) / 2, x1 - x0, 0.5, z1 - z0, deck);
   for (const [x, z] of [
     [x0 + 0.6, z0 + 0.6],
@@ -769,13 +772,13 @@ function buildBridgeLanding(b: WorldBuilder): void {
   ]) {
     b.box(x, 0, z, 0.7, 7.9, 0.7, mat(0x8f8a82, 0.7, 0.1), true);
   }
-  stairs(b, x0 - 12, -234.6, '+x', 3.2, 8.4, 12, deck);
+  stairs(b, x0 - 12, CZ - 4.6, '+x', 3.2, 8.4, 12, deck);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.3, roughness: 0.05 });
   b.box((x0 + x1) / 2, 8.4, z1 - 0.06, x1 - x0, 1.1, 0.12, glass, true, false);
   b.box((x0 + x1) / 2, 8.4, z0 + 0.06, x1 - x0, 1.1, 0.12, glass, true, false);
   // West edge: open where the stair (z −236.2…−233) and the bridge deck (z −231.8…−228.2) arrive
-  b.box(x0 + 0.06, 8.4, (-233 - 231.8) / 2, 0.12, 1.1, 1.2, glass, true, false);
-  b.box(x0 + 0.06, 8.4, (-228.2 + z1) / 2, 0.12, 1.1, z1 + 228.2, glass, true, false);
+  b.box(x0 + 0.06, 8.4, CZ - 2.4, 0.12, 1.1, 1.2, glass, true, false);
+  b.box(x0 + 0.06, 8.4, (CZ + 1.8 + z1) / 2, 0.12, 1.1, z1 - (CZ + 1.8), glass, true, false);
   // East edge is the Sphere itself
   b.collider(x1, x1 + 0.4, z0, z1, 8.4, 11, true);
   // Wayfinding on a post at the stair head, clear of the walkway
