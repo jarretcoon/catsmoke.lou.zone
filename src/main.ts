@@ -1309,14 +1309,37 @@ function toggleRide(): void {
 }
 
 function nearestShop() {
-  for (const s of world.shopSpots) if (s.position.distanceTo(catHolder.position) < s.radius) return s;
-  return null;
+  let best = null as (typeof world.shopSpots)[number] | null;
+  let bestD = Infinity;
+  for (const s of world.shopSpots) {
+    const d = s.position.distanceTo(catHolder.position);
+    if (d < s.radius && d < bestD) {
+      bestD = d;
+      best = s;
+    }
+  }
+  return best;
+}
+/** Distance from p to a game spot: a point, or the segment of a bank of machines. */
+function spotDistance(g: (typeof world.gamblingSpots)[number], p: THREE.Vector3): number {
+  const a = g.position;
+  const e = g.end;
+  if (!e) return a.distanceTo(p);
+  const dx = e.x - a.x;
+  const dy = e.y - a.y;
+  const dz = e.z - a.z;
+  const len2 = dx * dx + dy * dy + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy + (p.z - a.z) * dz) / len2)) : 0;
+  const qx = a.x + dx * t - p.x;
+  const qy = a.y + dy * t - p.y;
+  const qz = a.z + dz * t - p.z;
+  return Math.sqrt(qx * qx + qy * qy + qz * qz);
 }
 function nearestGame() {
   let best = null as (typeof world.gamblingSpots)[number] | null;
   let bestD = 3.4;
   for (const g of world.gamblingSpots) {
-    const d = g.position.distanceTo(catHolder.position);
+    const d = spotDistance(g, catHolder.position);
     if (d < bestD) {
       bestD = d;
       best = g;
@@ -2167,6 +2190,13 @@ function step(now: number, render = true): void {
   if (started) missions.update(dt, elapsed, missionCtx());
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
+  if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
+    // inside the VIP rope without the rope dropped (the walls are 8 m now, but no way in may ever be a trap): a host walks Lou out
+    catHolder.position.set(-48.4, 0, 182);
+    catVelocity.set(0, 0, 0);
+    camTarget.set(-48.4, 0.75, 182);
+    showToast('VIP Host: "Members only, kitty. This way."', 3200);
+  }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active,
