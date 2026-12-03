@@ -4,6 +4,8 @@
  * - out on the Strip: traffic rumble, a far-off crowd, the odd horn, and a club's bass thump after dark.
  * Quiet by design; [N] turns it off (remembered).
  */
+import { getVolumeGain, onVolumeChange } from './audioPrefs';
+
 const KEY = 'catsmoke.ambience';
 // Slot machines are tuned to a happy major pentatonic, so a whole floor of them never clashes.
 const SLOT_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
@@ -32,6 +34,9 @@ export class Ambience {
       saved = null;
     }
     this.on = saved !== 'off';
+    onVolumeChange(() => {
+      if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, this.ctx.currentTime, 0.05);
+    });
     const begin = () => {
       this.start();
       window.removeEventListener('pointerdown', begin);
@@ -53,7 +58,7 @@ export class Ambience {
     } catch {
       /* private mode: just don't remember */
     }
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? 0.32 : 0, this.ctx.currentTime, 0.2);
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, this.ctx.currentTime, 0.2);
     return this.on;
   }
 
@@ -70,7 +75,7 @@ export class Ambience {
     this.ctx = ctx;
     const master = ctx.createGain();
     master.gain.value = 0;
-    master.gain.setTargetAtTime(this.on ? 0.32 : 0, ctx.currentTime, 0.8);
+    master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, ctx.currentTime, 0.8);
     master.connect(ctx.destination);
     this.master = master;
 
