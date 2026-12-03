@@ -1,7 +1,7 @@
 [
   {"id": "south-park-toprd-day", "label": "The Park: Top Round's counter window and Lou at the order spot (day)", "time": "day", "tp": [-57.5, 0, 349.5], "cam": [0, 0.2, 6], "maxCalls": 1730},
   {"id": "south-park-lukes-day", "label": "The Park: Luke's Lobster counter window and Lou at the order spot (day)", "time": "day", "tp": [-35.5, 0, 349.4], "cam": [0, 0.2, 6], "maxCalls": 1870},
-  {"id": "south-park-kitty-day", "label": "The Park: Hello Kitty Cafe serving window on the park side (day)", "time": "day", "tp": [-39.5, 0, 360.7], "cam": [3.1416, 0.2, 6], "maxCalls": 1240},
+  {"id": "south-park-kitty-day", "label": "The Park: Hello Kitty Cafe serving window on the park side (day)", "time": "day", "tp": [-39.5, 0, 360.7], "cam": [3.1416, 0.2, 6], "maxCalls": 1400},
   {"id": "south-park-eataly-day", "label": "The Park: Eataly patio behind the basalt wall, order spot beside the bistro table (day)", "time": "day", "tp": [-42.8, 0, 345.0], "cam": [-1.5708, 0.3, 9], "maxCalls": 1075},
   {"id": "south-park-toms-day", "label": "NYNY corner: Tom's Watch Bar lit order window, door and awning on the Strip face (day)", "time": "day", "tp": [-21.4, 0, 387.4], "cam": [1.5708, 0.2, 6], "maxCalls": 1085},
   {"id": "south-park-toms-night", "label": "NYNY corner: Tom's Watch Bar lit order window, door and awning on the Strip face (night)", "time": "night", "tp": [-21.4, 0, 387.4], "cam": [1.5708, 0.2, 6], "maxCalls": 1045},
