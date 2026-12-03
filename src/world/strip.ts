@@ -173,6 +173,10 @@ export interface TrafficCar {
   blockedT?: number;
   /** Seconds left that it coasts (no braking or cruising) after being shoved. */
   shoveT?: number;
+  /** Its paint (for building the open-cabin body when Lou steals it). */
+  color?: number;
+  /** Its cabin has been opened up so Lou shows at the wheel. */
+  opened?: boolean;
   /** What it is, for the steal prompt ("steal this taxi"). */
   kind?: CarKind;
   /** Set on a car promoted from a far (instanced or parked) car: the record its district gets back when it is dropped. */
@@ -340,7 +344,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     }
   }
 
-  // --- Flamingo Rd (west surface stops at -148 where interstate.ts Flamingo overpass ramp starts) ---
+  // --- Flamingo Rd (west surface stops at -148, where interstate.ts carries it flat over the I-15 trench) ---
   const flamWest = -148;
   const crossLen = STRIP.flamingoEast - flamWest;
   const crossMid = (STRIP.flamingoEast + flamWest) / 2;
@@ -355,7 +359,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   b.add(cross);
   b.feature({ kind: 'road', x: crossMid, z: 0, w: crossLen, d: STRIP.flamingoHalf * 2, color: '#3b3a40' });
   b.zone('Flamingo Rd & Las Vegas Blvd', -STRIP.sidewalkOuter, STRIP.sidewalkOuter, -STRIP.flamingoWalk, STRIP.flamingoWalk);
-  // --- Tropicana Ave (west surface stops at -114 where interstate.ts Tropicana overpass ramp starts) ---
+  // --- Tropicana Ave (west surface stops at -114, where interstate.ts carries it flat over the I-15 trench) ---
   const tropWest = -114;
   const tropLen = STRIP.flamingoEast - tropWest;
   const tropMid = (STRIP.flamingoEast + tropWest) / 2;
@@ -598,7 +602,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     c.group.position.set(x, 0, STRIP.north + 20 + ((i * 89) % (len - 40)));
     c.group.rotation.y = dir === 1 ? 0 : Math.PI;
     const cruise = 11 + (i % 4) * 1.6;
-    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z', kind });
+    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z', kind, color });
   });
   const crossPalette: Array<[CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x23262c], ['sedan', 0xd9d9d9]];
   [...crossPalette, ...crossPalette].forEach(([kind, color], i) => {
@@ -611,7 +615,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.scene.add(c.group);
     c.group.position.set(westLim + 16 + i * 38, 0, z);
     c.group.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cars.push({ mesh: c.group, laneX: z, dir, speed: 10, cruise: 10 + i, halfLen: c.length / 2 + 0.3, axis: 'x', kind });
+    cars.push({ mesh: c.group, laneX: z, dir, speed: 10, cruise: 10 + i, halfLen: c.length / 2 + 0.3, axis: 'x', kind, color });
   });
   // Sahara Ave: three through lanes each way (eastbound on the south half)
   const sahPalette: Array<[CarKind, number]> = [['suv', 0xd9d9d9], ['sedan', 0x2d4f8c], ['taxi', 0xf4c430], ['sedan', 0x111111], ['suv', 0x8a1c1c], ['sedan', 0x6b6f76], ['sport', 0xf2f2f0], ['taxi', 0x2a2a2a]];
@@ -625,7 +629,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.scene.add(c.group);
     c.group.position.set(-150 + i * 41, 0, z);
     c.group.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x', kind });
+    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x', kind, color });
   });
 
   // LED billboard trucks circling the Boulevard (middle lane, one each way)

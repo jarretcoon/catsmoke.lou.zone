@@ -189,11 +189,8 @@ export function buildStreetShops(b: WorldBuilder): void {
     registerStreetTick(b);
     tickReady = true;
   }
-  // East: the Walgreens / Casino Royale gap
-  shopRow(b, 1, -187.5, [
-    { kind: 'pharmacy', sign: 'pharmacy', width: 11, awning: AWNINGS.red, spot: 'abc', label: 'Pharmacy & Liquor' },
-    { kind: 'shirts', sign: 'souvenirs', width: 8.6, awning: AWNINGS.navy, spot: 'boutique' },
-  ], { wall: 0xe2d8c6, height: 8, seed: 11, zoneName: 'Strip Shops (Casino Royale)' });
+  // East z -187.5..-166 (Harrah's Strip row: Starbucks, Ruth's Chris, Oyster Bar, Fulton Street Food Hall)
+  // is built in frontageCasinoRoyaleHarrahs.ts
 
   // Tropicana → Harmon (Polo Towers, the Waldorf front, Park MGM): the real shops are in
   // frontageTropHarmon.ts (Walgreens, CVS, The Crack Shack, Starbucks, …), where made-up rows stood.
