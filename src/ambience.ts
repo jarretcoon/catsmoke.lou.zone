@@ -4,9 +4,11 @@
  * - out on the Strip: traffic rumble, a far-off crowd, the odd horn, and a club's bass thump after dark.
  * Quiet by design; [N] turns it off (remembered).
  */
-import { getVolumeGain, onVolumeChange } from './audioPrefs';
+import { bus } from './sound/bus';
 
 const KEY = 'catsmoke.ambience';
+/** The beds' own level, under the Effects slider and the master volume. */
+const BED_LEVEL = 0.32;
 // Slot machines are tuned to a happy major pentatonic, so a whole floor of them never clashes.
 const SLOT_NOTES = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
 
@@ -34,16 +36,8 @@ export class Ambience {
       saved = null;
     }
     this.on = saved !== 'off';
-    onVolumeChange(() => {
-      if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, this.ctx.currentTime, 0.05);
-    });
-    const begin = () => {
-      this.start();
-      window.removeEventListener('pointerdown', begin);
-      window.removeEventListener('keydown', begin);
-    };
-    window.addEventListener('pointerdown', begin);
-    window.addEventListener('keydown', begin);
+    // The beds start with the player's first touch, click or key (the shared engine, sound/bus.ts, makes the context then).
+    bus.whenReady((ctx) => this.start(ctx));
   }
 
   get enabled(): boolean {
@@ -58,7 +52,7 @@ export class Ambience {
     } catch {
       /* private mode: just don't remember */
     }
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, this.ctx.currentTime, 0.2);
+    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? BED_LEVEL : 0, this.ctx.currentTime, 0.2);
     return this.on;
   }
 
@@ -67,16 +61,13 @@ export class Ambience {
     if (this.ctx) void (paused ? this.ctx.suspend() : this.ctx.resume());
   }
 
-  private start(): void {
+  private start(ctx: AudioContext): void {
     if (this.ctx) return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
     this.ctx = ctx;
     const master = ctx.createGain();
     master.gain.value = 0;
-    master.gain.setTargetAtTime(this.on ? 0.32 * getVolumeGain() : 0, ctx.currentTime, 0.8);
-    master.connect(ctx.destination);
+    master.gain.setTargetAtTime(this.on ? BED_LEVEL : 0, ctx.currentTime, 0.8);
+    master.connect(bus.out('amb') ?? ctx.destination);
     this.master = master;
 
     // Two seconds of white noise, looped by every bed.
@@ -204,7 +195,7 @@ export class Ambience {
     const now = ctx.currentTime;
     this.casinoBed.gain.setTargetAtTime(this.indoor, now, 0.15);
     this.streetBed.gain.setTargetAtTime((1 - this.indoor) * (0.75 + 0.25 * night), now, 0.15);
-    if (!this.on || ctx.state !== 'running') return;
+    if (!this.on || ctx.state !== 'running' || !bus.audible) return;
 
     if (this.indoor > 0.3) {
       const k = this.indoor;

@@ -497,7 +497,6 @@ export function newsRack(colors: number[] = [0xd8352b, 0x2c6bd1, 0xf2c230, 0x2f9
     g.add(mesh(new THREE.BoxGeometry(0.5, 1.05, 0.45), mat(c, 0.5, 0.2), x, 0.53, 0, true));
     g.add(mesh(new THREE.BoxGeometry(0.4, 0.3, 0.02), basic(0xf4f0e2), x, 0.82, 0.235));
     g.add(mesh(new THREE.BoxGeometry(0.44, 0.36, 0.03), mat(0x9fb4c4, 0.1, 0.3), x, 0.82, 0.25));
-    g.add(mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), mat(0x2a2a2e, 0.4, 0.7), x, 0.6, 0.25));
   });
   return g;
 }
@@ -521,6 +520,7 @@ export function fireHydrant(): THREE.Group {
 
 export function bench(): THREE.Group {
   const g = new THREE.Group();
+  g.userData.seat = { kind: 'bench', h: 0.49 }; // Lou can sit here (seats.ts finds the tag)
   const metal = mat(0x23262c, 0.4, 0.7);
   const slat = mat(0x6a4a30, 0.7);
   for (let k = 0; k < 4; k++) g.add(mesh(new THREE.BoxGeometry(1.8, 0.05, 0.1), slat, 0, 0.46, -0.18 + k * 0.12));
@@ -555,11 +555,10 @@ export function trafficSignal(armLength: number, shared?: Record<'red' | 'yellow
   g.add(mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.4, 10), pole, 0, 0.2, 0));
   g.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 7.2, 10), pole, 0, 3.6, 0, true));
   g.add(mesh(new THREE.BoxGeometry(armLength, 0.18, 0.18), pole, armLength / 2, 6.9, 0));
-  // Diagonal brace + push-button box
+  // Diagonal brace (no push-button box: the signals run on their own phases, so nothing here looks pressable)
   const brace = mesh(new THREE.BoxGeometry(Math.min(2.4, armLength * 0.4), 0.08, 0.08), pole, Math.min(1.1, armLength * 0.18), 6.45, 0);
   brace.rotation.z = 0.38;
   g.add(brace);
-  g.add(mesh(new THREE.BoxGeometry(0.14, 0.2, 0.1), mat(0xe0c020, 0.5), 0, 1.1, 0.22));
   const housingMat = mat(0x1b1d22, 0.6);
   const plateMat = mat(0x111214, 0.7);
   const borderMat = mat(0xf2d21a, 0.4);

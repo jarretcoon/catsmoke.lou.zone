@@ -126,7 +126,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
     { nx: 1, nz: 0 }, // west wall faces east
     { nx: -1, nz: 0 }, // east wall faces west
   ];
-  const { tex: luxSigns, rows } = signAtlas(['TITANIC: THE ARTIFACT EXHIBITION', 'BODIES… THE EXHIBITION', 'CARROT TOP THEATER', 'FANTASY', 'PYRAMID CAFÉ', "HUSSONG'S CANTINA", 'LUXOR HOTEL • REGISTRATION', 'INCLINATORS ▲ HOTEL TOWERS', 'LUXOR CASINO'], 'luxor', 'Georgia, serif');
+  const { tex: luxSigns, rows } = signAtlas(['LUXOR LAS VEGAS', 'THE PYRAMID', 'THE SKY BEAM', 'LUXOR HOTEL & CASINO', 'PYRAMID BAR', "HUSSONG'S CANTINA", 'LUXOR HOTEL • REGISTRATION', 'INCLINATORS ▲ HOTEL TOWERS', 'LUXOR CASINO'], 'luxor', 'Georgia, serif');
   const signM = texMat('lux-sign', () => new THREE.MeshBasicMaterial({ map: luxSigns }));
   const signQ = (i: number, w: number, hh: number) => quad(w, hh, 0, 1 - (i + 1) / rows, 1, 1 - i / rows);
   let sign = 0;

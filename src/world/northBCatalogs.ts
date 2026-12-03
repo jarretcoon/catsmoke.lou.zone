@@ -203,6 +203,45 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     drink('ot-ipa', 'Craft IPA', 'A pint of something local. 🍹 for 90 s.', 9, 90),
     drink('ot-old', 'Old Fashioned', 'Stirred, not shaken, over a big cube. 🍹 for 2 min.', 15, 120),
   ]),
+  // ================================================================ the rest of the LINQ Promenade's fronts
+  nectar: cat('Nectar Bath Treats', 'Bath bombs, bubble bars, soaps • The LINQ Promenade', 'Smells like a candy store with a spa license. Lou sneezes twice.', 'Stay fizzy', [
+    keep('nb-bomb', 'Bath', 'Cotton Candy Bath Bomb', 'Fizzes pink for ten minutes. Lou keeps well clear of the tub. Collectible.', 9),
+    keep('nb-bubble', 'Bath', 'Bubble Bar', 'Crumble it under the tap. Collectible.', 11),
+    keep('nb-scrub', 'Bath', 'Sugar Scrub', 'Smells good enough to eat; Lou has checked. Collectible.', 16),
+    keep('nb-catnip', 'Bath', 'Catnip Bath Bomb', 'The shop keeps these behind the till. Collectible.', 12, [5, 'Spa Cat'], 'LOU’S PICK'),
+  ]),
+  havaianas: cat('Havaianas', 'Flip-flops from Brazil • The LINQ Promenade', 'Olá! Every colour of flip-flop on the wall. Lou has four paws and no use for them.', 'Tchau', [
+    keep('hv-slim', 'Flip-Flops', 'Slim Logo Flip-Flops', 'The thin strap, in a colour you will lose on the beach. Collectible.', 28),
+    keep('hv-brasil', 'Flip-Flops', 'Brasil Flip-Flops', 'The flag on the sole. Collectible.', 30),
+    keep('hv-tote', 'Beach', 'Beach Tote', 'Roomy enough for a cat. Lou checked. Collectible.', 38),
+    item('hv-shades', 'Beach', 'Beach Sunglasses', 'Wearable • +1 Swag. Pool-party cheap.', 22, { wear: 'cheap-shades' }),
+  ]),
+  'favorite-bistro': cat('Favorite Bistro', 'Coffee, croissants and a quiet table • The LINQ Promenade', 'Bonjour. The patio faces the fountain. Lou likes the table nearest the pastries.', 'Merci, au revoir', [
+    food('fb-croque', 'Croque Monsieur', 'Ham and Gruyère under a lid of béchamel. Tips ×1.25 for 2 min.', 18, 1.25, 1, 120, '🥪', 'LOU’S PICK'),
+    food('fb-nicoise', 'Salade Niçoise', 'Tuna, olives, egg, no cat-sized portion. Sprint +10% for 2 min.', 19, 1, 1.1, 120, '🥗'),
+    food('fb-croissant', 'Butter Croissant', 'Flaky, warm, gone in four bites. Sprint +15% for 90 s.', 6, 1, 1.15, 90, '🥐'),
+    drink('fb-latte', 'Café au Lait', 'A bowl-sized cup. 🍹 for 90 s.', 7, 90),
+    item('fb-brulee', 'Dessert', 'Crème Brûlée', 'Crack the top like a skater on a pond. Tips ×1.15 for 90 s.', 12, { tip: 1.15, secs: 90, icon: '🍮' }),
+  ]),
+  'kimmel-club': cat('Jimmy Kimmel’s Comedy Club', 'Stand-up nightly • The LINQ Promenade', 'Two shows a night, two-drink minimum. Lou sits in the back and judges.', 'Tip your bartender', [
+    item('kc-ticket', 'Tickets', 'Comedy Show (tonight)', 'Four comics and a headliner. Lou laughs once, quietly. Tips ×1.2 for 3 min.', 55, { tip: 1.2, secs: 180, icon: '🎤', degen: [8, 'Open Mic Cat'] }, 'TONIGHT'),
+    drink('kc-drink', 'Two-Drink Minimum (one)', 'Half of the minimum. 🍹 for 2 min.', 22, 120),
+    keep('kc-shirt', 'Souvenirs', 'Club T-Shirt', 'The logo in red and white. Collectible.', 30),
+    item('kc-popcorn', 'Snacks', 'Popcorn', 'Tips ×1.1 for 2 min.', 8, { tip: 1.1, secs: 120, icon: '🍿' }),
+  ]),
+  harley: cat('Harley-Davidson', 'Riding gear and tees • The LINQ Promenade', 'Gear for the open road. Lou is a passenger at best.', 'Ride safe', [
+    keep('hd-tee', 'Gear', 'Bar & Shield Tee', 'Black, orange, a size too big for a cat. Collectible.', 35),
+    item('hd-cap', 'Gear', 'Bar & Shield Cap', 'Wearable • +1 Swag. Snapback.', 32, { wear: 'trucker-hat' }),
+    item('hd-bandana', 'Gear', 'Riding Bandana', 'Wearable • +1 Swag. Keeps the road off the whiskers.', 16, { wear: 'bandana' }),
+    item('hd-aviators', 'Gear', 'Road Aviators', 'Wearable • +2 Swag. Mirrored.', 85, { wear: 'aviators' }, 'DEAL'),
+    keep('hd-cuff', 'Gear', 'Leather Cuff', 'Studded. Collectible.', 48),
+  ]),
+  pier30: cat('Pier 30', 'Surf, swim and style • The LINQ Promenade', 'Beachwear for a city with no beach. Lou does not swim, but he accessorises.', 'Hang loose', [
+    keep('p3-shorts', 'Swim', 'Board Shorts', 'A wave on each leg. Collectible.', 62),
+    keep('p3-towel', 'Swim', 'Striped Beach Towel', 'Big enough for two cats. Collectible.', 32),
+    item('p3-shades', 'Style', 'Surf Shades', 'Wearable • +1 Swag. Pool-party cheap.', 25, { wear: 'cheap-shades' }),
+    item('p3-visor', 'Style', 'Sun Visor', 'Wearable • +1 Swag. Navy, with a wave.', 22, { wear: 'trucker-hat' }),
+  ]),
 };
 
 Object.assign(CATALOGS, NORTH_B_CATALOGS);
