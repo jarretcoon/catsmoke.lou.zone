@@ -91,7 +91,7 @@ const BLVD_G = 3.6; // the BLVD's LED wall hangs from y 4.8: the shop signs stay
 const FRONTS: FrontShop[] = [
   // ---- west: Park MGM, north → south (CVS, the street doors, The Crack Shack next to The Park)
   { id: 'cvs', side: 'W', z0: 316, z1: 326.6, d: 8, h: 7, wall: 0xe8e2d6, trim: 0xcc0000, sign: 'fs:cvs', signH: 1.4, softSign: true, win: 'pharmacy', style: 'stucco', shop: { kind: 'store', catalog: 'cvs-parkmgm', label: 'CVS Pharmacy (Park MGM)', hint: 'snacks, sunscreen, shades (no smokes!)' } },
-  { id: 'parkmgm-doors', side: 'W', z0: 326.6, z1: 332.6, d: 8, h: 7, wall: 0x2a2622, trim: 0xb89a6a, sign: 'fs:parkmgm', signH: 0.9, win: 'lobby', style: 'modern', label: 'Park MGM (Strip entrance)' },
+  { id: 'parkmgm-doors', side: 'W', z0: 326.6, z1: 332.6, d: 0.5, noCollider: true, h: 7, wall: 0x2a2622, trim: 0xb89a6a, sign: 'fs:parkmgm', signH: 0.9, win: 'lobby', style: 'modern', label: 'Park MGM (Strip entrance)' },
   { id: 'crackshack', side: 'W', z0: 332.6, z1: 344, d: 8, h: 7.5, wall: 0x141416, trim: 0x2a2a2e, sign: 'fs:crackshack', signH: 1.7, win: 'chicken', style: 'modern', patio: 2.6, shop: { kind: 'store', catalog: 'crack-shack', label: 'The Crack Shack', hint: 'fried chicken, frosé' }, pool: 0xffd890 },
   // ---- west: the Waldorf Astoria's street podium (Starbucks at its south end)
   { id: 'waldorf', side: 'W', z0: 266, z1: 285.6, d: 8, h: 6.2, wall: 0xd8ccb4, trim: 0x8a6a3a, sign: 'fs:waldorf', signH: 0.95, win: 'lobby', style: 'stone', label: 'Waldorf Astoria Las Vegas', pool: 0xffe0b0 },
