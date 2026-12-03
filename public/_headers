@@ -9,3 +9,15 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+
+# Security headers for every response (the zone already adds Strict-Transport-Security and X-Content-Type-Options).
+# The game loads nothing from anywhere else, so the policy is "this origin only", plus what three.js needs:
+#   'wasm-unsafe-eval'  the Draco decoder (Lou's model) is WebAssembly; worker-src blob: is the loader's decode worker
+#   script-src 'unsafe-inline'  Cloudflare injects an inline bot-detection snippet into every page it serves, and a
+#                       strict script-src would silently switch it off; the game has no inline scripts of its own
+#   img-src/connect-src blob:/data:  textures inside Lou's .glb and the canvas-made sign textures
+#   cloudflareinsights.com  Cloudflare's Web Analytics beacon (cookieless page-load counts): the script, and where it reports
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://lou.zone https://*.lou.zone
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=()

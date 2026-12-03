@@ -96,10 +96,15 @@ export function inMouth(z: number, s: -1 | 1, pad = 0): boolean {
     return z > m[0] - pad && z < m[1] + pad;
   });
 }
+/**
+ * Elvis Presley Blvd (elvisPresley.ts), the street east of the Strip opposite Circus Circus. OSM puts it at s 2627 (z -714.7) and the Circus Circus drive at s 2690
+ * (z -728.7), so the real legs are offset too. -725.3 is as close to OSM as it can sit: its north kerb (-731.7) and sidewalk (-733.8) clear the Fontainebleau walk-in's south wall (-738.6).
+ */
+export const ELVIS_PRESLEY_Z = -725.3;
 export const CROSSWALKS: StripCrossing[] = [
   { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west' },
-  // Circus Circus's main entrance drive (west stub, z -735.3) faces Elvis Presley Blvd (east, elvisPresley.ts): a four-way, the crosswalk on its south leg
-  { z: -725.2, name: 'Circus Circus main entrance', offset: 3, road: 'west', roadZ: -735.3, mouth: [-741.7, -728.9], mouthSide: 'east', stop: [-744, -722.6], poles: [-722, -745] },
+  // Circus Circus's main entrance drive (west stub, z -735.3) and Elvis Presley Blvd (east, ELVIS_PRESLEY_Z, elvisPresley.ts) are an offset four-way (legs 10 m apart, like Mandalay Bay Rd / Hacienda); the crosswalk is on the east road's south leg
+  { z: -715.2, name: 'Circus Circus main entrance', offset: 3, road: 'west', roadZ: -735.3, mouth: [-731.7, -718.9], mouthSide: 'east', stop: [-744.6, -712.6], poles: [-712.4, -745] },
   // Resorts World Ave and Fashion Show Dr (west only): roads by northCrossRoads.ts
   { z: -666.4, name: 'Resorts World Ave', offset: 12, mouth: [-682.9, -670.1], mouthSide: 'west', stop: [-685.2, -663.8], poles: [-663.2, -686.2] },
   { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east' },
