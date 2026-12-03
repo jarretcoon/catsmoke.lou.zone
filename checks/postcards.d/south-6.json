@@ -1,0 +1,5 @@
+[
+  {"id": "south-bellagio-docks-day", "label": "Frank Sinatra Dr: the Bellagio receiving docks, numbered roll-up doors and the employee entrance (day)", "time": "day", "tp": [-161, 0.3, 78], "cam": [-1.5708, 0.12, 11], "maxCalls": 1660},
+  {"id": "south-bellagio-docks-night", "label": "Frank Sinatra Dr: the Bellagio receiving docks with a lit bay and wall packs (night)", "time": "night", "tp": [-161, 0.3, 78], "cam": [-1.5708, 0.12, 11], "maxCalls": 1480},
+  {"id": "south-bellagio-staff-night", "label": "Frank Sinatra Dr: the Bellagio staff entrance, meters, louvre and fire department connection (night)", "time": "night", "tp": [-157, 0.3, 46], "cam": [-1.9, 0.12, 11], "maxCalls": 1570}
+]

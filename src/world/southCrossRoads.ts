@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { crosswalk, junctionBox, layRoad, pathTraffic, signal, stopBar, streetGarage, stripEnd, stripSidePhase, SIDE_CLOCK, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
+import { buildExcaliburGarage } from './excaliburGarage';
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
@@ -99,7 +100,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, -1],
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, 1],
     ],
-    lights: { every: 16, first: 12 },
+    lights: { every: 11, first: 9, pool: 18 },
     zone: 'Reno Ave',
     mapLabel: 'E Reno Ave',
   });
@@ -113,7 +114,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
   signal(b, GATE_X + 5.5, RENO_E_Z + 7.8, -1, 0, 4.2, gate.cross);
 
   // ---- west frontage: Excalibur's south side and its garage (north), the Luxor garage (south)
-  streetGarage(b, mg, -158, -108, 496, 524, 4, 'Excalibur Self Parking', 's', 'EXCALIBUR  SELF PARKING', '#7a1414');
+  buildExcaliburGarage(b); // walkable: excaliburGarage.ts
   // Luxor Self Parking (walkable) and the Luxor hotel towers: luxorTowers.ts
   sign(b, 'EXCALIBUR', 9, 1.6, -91.5, 30, 524.05, 0, { style: 'gothic', fill: '#d42a2a', edge: '#3a0a0a' });
   sign(b, 'SOUTH ENTRANCE • RENO AVE', 7, 0.6, -91.5, 4.3, 524.1, 0, { style: 'serif', fill: '#f4e6c0', bg: '#3a1a1a', scale: 0.7 });
@@ -222,7 +223,7 @@ function buildMandalayHacienda(b: WorldBuilder, mg: Merger, paths: TrafficPath[]
     pts: ePts,
     lanes: PAINTED,
     walk: [1.8, 1.8],
-    lights: { every: 18, first: 14 },
+    lights: { every: 12, first: 10, pool: 18 },
     zone: 'Hacienda Ave',
     mapLabel: 'E Hacienda Ave',
   });

@@ -77,6 +77,8 @@ export interface StripCrossing {
   road?: 'west' | 'east' | 'both';
   bridged?: boolean;
   eastStub?: number;
+  /** the stub road's own z when the crosswalk sits on a leg of the intersection (z is the crosswalk) */
+  roadZ?: number;
   mouth?: [number, number];
   mouthSide?: 'west' | 'east' | 'both';
   /** a different mouth on the east side (offset intersections, e.g. Mandalay Bay Rd / Hacienda Ave) */
@@ -94,9 +96,15 @@ export function inMouth(z: number, s: -1 | 1, pad = 0): boolean {
     return z > m[0] - pad && z < m[1] + pad;
   });
 }
+/**
+ * Elvis Presley Blvd (elvisPresley.ts), the street east of the Strip opposite Circus Circus. OSM puts it at s 2627 (z -714.7) and the Circus Circus drive at s 2690
+ * (z -728.7), so the real legs are offset too. -725.3 is as close to OSM as it can sit: its north kerb (-731.7) and sidewalk (-733.8) clear the Fontainebleau walk-in's south wall (-738.6).
+ */
+export const ELVIS_PRESLEY_Z = -725.3;
 export const CROSSWALKS: StripCrossing[] = [
   { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west' },
-  { z: -735.3, name: 'Circus Circus main entrance', offset: 3, road: 'west' },
+  // Circus Circus's main entrance drive (west stub, z -735.3) and Elvis Presley Blvd (east, ELVIS_PRESLEY_Z, elvisPresley.ts) are an offset four-way (legs 10 m apart, like Mandalay Bay Rd / Hacienda); the crosswalk is on the east road's south leg
+  { z: -715.2, name: 'Circus Circus main entrance', offset: 3, road: 'west', roadZ: -735.3, mouth: [-731.7, -718.9], mouthSide: 'east', stop: [-744.6, -712.6], poles: [-712.4, -745] },
   // Resorts World Ave and Fashion Show Dr (west only): roads by northCrossRoads.ts
   { z: -666.4, name: 'Resorts World Ave', offset: 12, mouth: [-682.9, -670.1], mouthSide: 'west', stop: [-685.2, -663.8], poles: [-663.2, -686.2] },
   { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east' },
@@ -120,6 +128,7 @@ export const CROSSWALKS: StripCrossing[] = [
 /** Lit mast-arm blades at the real cross streets: [west pole, east pole]. Mid-block casino crossings get none. */
 const STREET_BLADES: Record<string, [string, string]> = {
   'Circus Circus Dr': ['Circus Circus Dr', 'Circus Circus Dr'],
+  'Circus Circus main entrance': ['Circus Circus', 'Elvis Presley Blvd'],
   'Resorts World Ave': ['Resorts World Ave', 'Resorts World Ave'],
   'Convention Center Dr': ['Convention Center Dr', 'Convention Center Dr'],
   'Genting Blvd': ['Genting Blvd', 'Genting Blvd'],
@@ -379,10 +388,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       const w = c - a;
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 14), sideMat);
       m.rotation.x = -Math.PI / 2;
-      m.position.set((a + c) / 2, 0.034, cw.z);
+      m.position.set((a + c) / 2, 0.034, cw.roadZ ?? cw.z);
       m.receiveShadow = true;
       b.add(m);
-      b.feature({ kind: 'road', x: (a + c) / 2, z: cw.z, w, d: 14, color: '#3b3a40' });
+      b.feature({ kind: 'road', x: (a + c) / 2, z: cw.roadZ ?? cw.z, w, d: 14, color: '#3b3a40' });
     }
   }
 
