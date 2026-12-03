@@ -13,7 +13,7 @@ import './fashionMallCatalogs';
  * south walls (Zara, H&M, Sephora, Nike, Apple, Lululemon, … Coach, Kate Spade), the three department stores'
  * entrances on the west wall (Neiman Marcus, Saks Fifth Avenue, Nordstrom), four cart kiosks, planters, benches,
  * and a food court of six counters (Panda Express, Sbarro, Cinnabon, Auntie Anne's, Charley's, Jamba) with tables
- * and people eating. Sephora, Nike, Apple, the Sunglass Hut kiosk and four food counters are working shops.
+ * and people eating. Zara, H&M, Sephora, Nike, Apple, Lululemon, Uniqlo and Aritzia, all four cart kiosks and all six food counters are working shops.
  * The shell goes up with the street (walls, roof, colliders); the dressing is built lazily when the cat
  * is near the door and drawn only while she is inside (themedKit.ts lazyInterior).
  */
@@ -43,14 +43,14 @@ interface Tenant {
 }
 
 const SOUTH: Tenant[] = [
-  { name: 'ZARA', fg: '#ffffff', bg: '#111111', frame: 0x1a1a1c, font: '"Arial Narrow", Arial, sans-serif' },
-  { name: 'H&M', fg: '#ffffff', bg: '#d0161f', frame: 0xb00f18, glass: 0xfff4e8, font: 'Arial, sans-serif' },
+  { name: 'ZARA', fg: '#ffffff', bg: '#111111', frame: 0x1a1a1c, font: '"Arial Narrow", Arial, sans-serif', catalog: 'fm-zara', hint: 'a jacket, a scarf, a mini perfume' },
+  { name: 'H&M', fg: '#ffffff', bg: '#d0161f', frame: 0xb00f18, glass: 0xfff4e8, font: 'Arial, sans-serif', catalog: 'fm-hm', hint: 'a hoodie, a dad cap, socks' },
   { name: 'SEPHORA', fg: '#ffffff', bg: '#000000', frame: 0x16161a, font: 'Arial, sans-serif', catalog: 'fm-sephora', hint: 'testers, mini perfumes, face masks' },
   { name: 'NIKE', fg: '#ffffff', bg: '#101010', frame: 0x2a2a2e, glass: 0xf4f4ff, font: 'Impact, "Arial Black", sans-serif', catalog: 'fm-nike', hint: 'runners, socks, a water bottle' },
   { name: 'APPLE', fg: '#e8e8ec', bg: '#1d1d20', frame: 0xc8c8cc, glass: 0xffffff, font: 'Arial, sans-serif', catalog: 'fm-apple', hint: 'cases, cables, earbuds' },
-  { name: 'LULULEMON', fg: '#ffffff', bg: '#c8102e', frame: 0xa00c22, font: 'Arial, sans-serif' },
-  { name: 'UNIQLO', fg: '#ffffff', bg: '#ee1c25', frame: 0xc8141c, font: 'Arial, sans-serif' },
-  { name: 'ARITZIA', fg: '#e8dcc8', bg: '#2a2622', frame: 0x4a4038, font: 'Georgia, serif' },
+  { name: 'LULULEMON', fg: '#ffffff', bg: '#c8102e', frame: 0xa00c22, font: 'Arial, sans-serif', catalog: 'fm-lululemon', hint: 'leggings, a belt bag, a water bottle' },
+  { name: 'UNIQLO', fg: '#ffffff', bg: '#ee1c25', frame: 0xc8141c, font: 'Arial, sans-serif', catalog: 'fm-uniqlo', hint: 'a tee, a fleece, Heattech socks' },
+  { name: 'ARITZIA', fg: '#e8dcc8', bg: '#2a2622', frame: 0x4a4038, font: 'Georgia, serif', catalog: 'fm-aritzia', hint: 'sweatpants, a blazer, a tote' },
 ];
 const NORTH_W: Tenant[] = [{ name: 'MICHAEL KORS', fg: '#f4e6c0', bg: '#181410', frame: 0x2a2418, font: 'Georgia, serif' }];
 const NORTH_E: Tenant[] = [
@@ -63,8 +63,8 @@ const COUNTERS: Array<{ name: string; sub: string; fg: string; bg: string; wall:
   { name: 'SBARRO', sub: 'NEW YORK PIZZA', fg: '#ffffff', bg: '#1e6a2e', wall: 0xd8301e, catalog: 'fm-sbarro', hint: 'a pepperoni slice' },
   { name: 'CINNABON', sub: 'WARM CINNAMON ROLLS', fg: '#ffffff', bg: '#1c4a9a', wall: 0xe8e0d0, catalog: 'fm-cinnabon', hint: 'a classic roll' },
   { name: 'AUNTIE ANNE’S', sub: 'HAND-ROLLED PRETZELS', fg: '#fff2c8', bg: '#7a1a1a', wall: 0xf2d090, catalog: 'fm-aunties', hint: 'an original pretzel' },
-  { name: 'CHARLEY’S', sub: 'PHILLY STEAKS', fg: '#fff0d0', bg: '#1a1a1e', wall: 0xc8a060 },
-  { name: 'JAMBA', sub: 'SMOOTHIES & JUICE', fg: '#ffffff', bg: '#e8681a', wall: 0xf4a030 },
+  { name: 'CHARLEY’S', sub: 'PHILLY STEAKS', fg: '#fff0d0', bg: '#1a1a1e', wall: 0xc8a060, catalog: 'fm-charleys', hint: 'a cheesesteak, fries' },
+  { name: 'JAMBA', sub: 'SMOOTHIES & JUICE', fg: '#ffffff', bg: '#e8681a', wall: 0xf4a030, catalog: 'fm-jamba', hint: 'a strawberry smoothie' },
 ];
 const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number }> = [
   { z: -429.5, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620 },
@@ -73,9 +73,9 @@ const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: n
 ];
 const KIOSKS: Array<{ x: number; z: number; name: string; col: number; catalog?: string; hint?: string }> = [
   { x: -61, z: -451.8, name: 'SUNGLASS HUT', col: 0xf2c230, catalog: 'fm-sunglass', hint: 'aviators, wayfarers, a lens cloth' },
-  { x: -73, z: -458.2, name: 'PHONE CASES', col: 0x2a9ad8 },
-  { x: -86, z: -451.8, name: 'MALL GIFTS', col: 0xd8503a },
-  { x: -97, z: -458.2, name: 'WATCH REPAIR', col: 0x8a6a3a },
+  { x: -73, z: -458.2, name: 'PHONE CASES', col: 0x2a9ad8, catalog: 'fm-phone', hint: 'cases, protectors, cables' },
+  { x: -86, z: -451.8, name: 'MALL GIFTS', col: 0xd8503a, catalog: 'fm-gifts', hint: 'magnets, mugs, a snow globe' },
+  { x: -97, z: -458.2, name: 'WATCH REPAIR', col: 0x8a6a3a, catalog: 'fm-watch', hint: 'a battery, a band, a dress watch' },
 ];
 
 function tileTex(): THREE.CanvasTexture {
@@ -139,23 +139,24 @@ export function buildFashionMall(b: WorldBuilder): void {
   b.crowd.tourists.push({ pts: [[-54, DOOR_Z + 1.5], [-98, DOOR_Z + 1.5]], prop: 'bag' }, { pts: [[-98, DOOR_Z - 1.8], [-58, DOOR_Z - 1.8]], prop: 'none' });
 
   // ---- working shops: their counters and floor spots are part of the shell (they cost nothing from the street)
+  const title = (n: string): string => n.split(' ').map((w) => (w.includes('&') ? w : w[0] + w.slice(1).toLowerCase())).join(' ');
   const spot = (catalog: string, x: number, z: number, label: string, hint: string): void => {
     b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x, 0, z), radius: 2.5, label, hint });
   };
   const tw = (IX1 - IX0) / SOUTH.length;
   SOUTH.forEach((t, i) => {
-    if (t.catalog) spot(t.catalog, IX0 + tw * (i + 0.5), IZ1 - 2.2, t.name === 'APPLE' ? 'Apple' : t.name[0] + t.name.slice(1).toLowerCase(), t.hint ?? '');
+    if (t.catalog) spot(t.catalog, IX0 + tw * (i + 0.5), IZ1 - 2.2, title(t.name), t.hint ?? '');
   });
   const cw = 4.4;
   const cx0 = IX0 + 6.4;
   COUNTERS.forEach((c, i) => {
     const x = cx0 + cw * (i + 0.5);
     b.collider(x - cw / 2 + 0.05, x + cw / 2 - 0.05, IZ0, IZ0 + 2.2, 0, 1.2, true);
-    if (c.catalog) spot(c.catalog, x, IZ0 + 3.4, c.name[0] + c.name.slice(1).toLowerCase(), c.hint ?? '');
+    if (c.catalog) spot(c.catalog, x, IZ0 + 3.4, title(c.name), c.hint ?? '');
   });
   for (const kk of KIOSKS) {
     b.collider(kk.x - 1.3, kk.x + 1.3, kk.z - 0.8, kk.z + 0.8, 0, 1.2, true);
-    if (kk.catalog) spot(kk.catalog, kk.x, kk.z + (kk.z < DOOR_Z ? -1.8 : 1.8), 'Sunglass Hut', kk.hint ?? '');
+    if (kk.catalog) spot(kk.catalog, kk.x, kk.z + (kk.z < DOOR_Z ? -1.8 : 1.8), title(kk.name), kk.hint ?? '');
   }
 
   // ---- dressing (lazy, door-gated)
