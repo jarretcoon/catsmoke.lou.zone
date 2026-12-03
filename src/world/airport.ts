@@ -10,6 +10,7 @@ import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
 import { xFromO, zFromS } from './strip';
 import { lazyInterior } from './themedKit';
+import { spawnBaggageTrain } from './apron';
 
 /**
  * Harry Reid International Airport (LAS), just east and south-east of the Welcome sign.
@@ -1150,25 +1151,9 @@ function buildGates(b: WorldBuilder, mg: Merger): void {
     mg.beam(steel, v3(legP.x, 0.6, legP.z), v3(legP.x, legP.y - 1, legP.z), 0.22, 6);
     mg.box(mat(0x2a2d33, 0.6), legP.x, 0.35, legP.z, 2.2, 0.7, 0.9, ang);
     mg.box(steel, door.x - 0.4, door.y + 0.2, door.z, 1.4, 2.8, 1.8);
-    // Ground crew kit: tug + baggage carts, belt loader, catering truck (gates 1-2 get the live turnover: gateTurnover.ts)
-    const tz = GATE_NOSE_Z + 19;
-    if (i >= 2) mg.box(mat(0x2a6ad8, 0.5), gx + 5.5, 0.6, tz, 1.4, 1.0, 2.2);
-    if (i >= 2) mg.box(mat(0x2a2d33, 0.4), gx + 5.5, 1.35, tz - 0.4, 1.2, 0.6, 1.0);
-    for (let c = 0; c < (i >= 2 ? 3 : 0); c++) {
-      mg.box(mat(0x5a6068, 0.6), gx + 5.5, 0.55, tz + 2.6 + c * 2.6, 1.4, 0.3, 2.2);
-      mg.box(mat(0x2c6e46, 0.7), gx + 5.5, 1.25, tz + 2.6 + c * 2.6, 1.42, 0.08, 2.24);
-      for (const sd of [-1, 1]) mg.box(mat([0xc8202e, 0x2d6fd8, 0x111216][(c + i) % 3], 0.5), gx + 5.5 + sd * 0.35, 0.9, tz + 2.6 + c * 2.6, 0.45, 0.4, 1.6);
-    }
-    if (i < 2) {
-      const belt = new THREE.BoxGeometry(0.9, 0.18, 7.5);
-      belt.rotateX(0.32);
-      mg.at(mat(0x1a1c20, 0.7), belt, gx + 2.2, 1.6, GATE_NOSE_Z + 6.5);
-      mg.box(mat(0xf2c400, 0.6), gx + 2.2, 0.5, GATE_NOSE_Z + 8.6, 1.4, 0.8, 3.0);
-    }
-    if (i === 0) {
-      mg.box(mat(0xf4f4f2, 0.5), gx + 3.4, 1.0, GATE_NOSE_Z + 1.6, 2.2, 1.6, 4.0);
-      mg.box(mat(0xf4f4f2, 0.5), gx + 3.4, 2.9, GATE_NOSE_Z + 2.2, 2.3, 2.0, 3.0);
-    }
+    // Ground crew kit: gates 1-2 get the live turnover (gateTurnover.ts: baggage train, fuel truck, belt loader, catering truck, all
+    // real vehicles); the tug and carts of the other gate stand parked, a real train Lou can take (apron.ts)
+    if (i >= 2) spawnBaggageTrain(b, gx + 5.5, GATE_NOSE_Z + 19 + 1.25, Math.PI);
     // Wing-walker cones
     for (const s of [-1, 1]) mg.add(new THREE.ConeGeometry(0.2, 0.6, 8).translate(gx + s * 10.5, 0.3, GATE_NOSE_Z + 16), mat(0xff6a00, 0.6));
   }

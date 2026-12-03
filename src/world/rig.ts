@@ -275,6 +275,8 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
 export interface VehicleSpawn {
   /** A fresh model of the vehicle: faces +z, wheels on y = 0, origin wherever the model has it. */
   build: () => THREE.Group;
+  /** The model that stands in its place once Lou has taken it, when that is not the one that stood there (a catering truck lowers its box). */
+  live?: () => THREE.Group;
   /** Where the model's origin stands and where it points (0 = +z, PI / 2 = +x). */
   x: number;
   z: number;
@@ -348,7 +350,7 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
       // the baked copy goes first (the cut also takes the triangles of anything already in the scene), then the moving one stands in its place
       carveBox(b.scene, mesh.position.x, 0, mesh.position.z, o.yaw, hl + 0.35, o.halfWidth + 0.45, o.height + 0.3);
     }
-    const model = o.build();
+    const model = (o.live ?? o.build)();
     bakeGroup(model);
     model.position.z = -o.cz;
     mesh.add(model);
