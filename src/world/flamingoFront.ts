@@ -91,7 +91,7 @@ function bulbMaterial(b: WorldBuilder): THREE.MeshStandardMaterial {
   const map = canvasTex(W, H, paint(false));
   const em = canvasTex(W, H, paint(true));
   bulbMat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.45 });
-  b.nightGlow(bulbMat, 0.1, 1.15);
+  b.nightGlow(bulbMat, 0.1, 0.75); // lower than the other neon: the night bloom filter washes a red bulb out to peach
   pulse(bulbMat, 'flamingo-bulb');
   return bulbMat;
 }
