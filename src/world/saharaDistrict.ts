@@ -1515,7 +1515,7 @@ function buildNorthEast(b: WorldBuilder, k: Kit): void {
 // =============================================================== past the edge: the STRAT, the Gateway Arches, the far north
 function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   const z0 = EDGE_N;
-  const z1 = -1180;
+  const z1 = -1480; // on to Fremont St (downtownFront.ts)
   const len = z0 - z1;
   // the Boulevard runs on to the STRAT and downtown (its own road plane: strip.ts stops at the edge)
   const roadMat = new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 });
@@ -1538,8 +1538,8 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   buildInstancedTraffic(
     b,
     STRIP.laneCenters.flatMap((lx, i) => [
-      { axis: 'z' as const, lanePos: -lx, min: z1 + 10, max: z0 - 3, dir: 1 as const, count: 3 - (i === 2 ? 1 : 0), speed: 10 + i },
-      { axis: 'z' as const, lanePos: lx, min: z1 + 10, max: z0 - 3, dir: -1 as const, count: 3 - (i === 2 ? 1 : 0), speed: 10.5 + i },
+      { axis: 'z' as const, lanePos: -lx, min: z1 + 10, max: z0 - 3, dir: 1 as const, count: 5 - (i === 2 ? 1 : 0), speed: 10 + i },
+      { axis: 'z' as const, lanePos: lx, min: z1 + 10, max: z0 - 3, dir: -1 as const, count: 5 - (i === 2 ? 1 : 0), speed: 10.5 + i },
     ]),
     [0, -1080],
     420
