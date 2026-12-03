@@ -124,28 +124,37 @@ export function buildForumShops(b: WorldBuilder): void {
   // Storefronts: 5.5 m × 11 m Roman fronts with lit arched windows and gilt name plates
   const atlas = romanFacadeAtlas();
   const facadeM = texMat('rom-facade', () => new THREE.MeshStandardMaterial({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 1.0, roughness: 0.75 }));
-  const names = [
+  // The real Forum Shops tenants (the OSM audit list, then the big names and restaurants), one per storefront
+  const TENANTS = [
     'LOUIS VUITTON',
     'GUCCI',
     'FENDI',
     'VERSACE',
+    'CHRISTIAN AUDIGIER',
     'APPLE',
-    'NIKE',
+    'DONALD J PLINER',
+    '7 FOR ALL MANKIND',
     'THE CHEESECAKE FACTORY',
-    'TIFFANY & CO.',
-    'CARTIER',
-    'ROLEX',
-    'DIOR',
-    'PRADA',
-    'HUGO BOSS',
+    'MEPHISTO',
+    'LA MARTINA',
+    'CASA FUENTE',
+    'LONGCHAMP',
+    'CUSTO BARCELONA',
+    'CH CAROLINA HERRERA',
+    'CHROME HEARTS',
+    'COACH',
+    'BROOKS BROTHERS',
+    'SUSHI ROKU',
+    'KATE SPADE',
+    'TRUE FOOD KITCHEN',
+    'BUCHERER',
     'SPAGO',
-    'BALENCIAGA',
-    'BURBERRY',
-    'MONTBLANC',
-    'GIORGIO ARMANI',
-    'THE FORUM SHOPS',
-    'FOUNTAIN OF THE GODS',
+    'DIOR',
+    'ARMANI EXCHANGE',
+    'BVLGARI',
+    'SWAROVSKI',
   ];
+  const names = [...TENANTS, 'THE FORUM SHOPS', 'FOUNTAIN OF THE GODS'];
   const { tex: signTex, rows } = signAtlas(names, 'forum', 'Georgia, "Times New Roman", serif');
   const signM = texMat('forum-sign', () => new THREE.MeshBasicMaterial({ map: signTex }));
   const signQ = (i: number, w: number, h: number) => quad(w, h, 0, 1 - (i + 1) / rows, 1, 1 - i / rows);
@@ -153,6 +162,9 @@ export function buildForumShops(b: WorldBuilder): void {
   let variant = 0;
   const FW = 5.5;
   const FH = 11;
+  const dressMats = [0x3a3a46, 0xb8923c, 0x7a1626, 0xe8e0d0, 0x24406e, 0x3a5a44].map((c) => mat(c, 0.55));
+  const plinthM = mat(0x2a2622, 0.5);
+  const mannequinM = mat(0xe6dfd2, 0.45);
   const unit = (wx: number, wz: number, nx: number, nz: number) => {
     const ry = Math.atan2(nx, nz);
     const tx = -nz;
@@ -174,8 +186,9 @@ export function buildForumShops(b: WorldBuilder): void {
     const [dx, dz] = P(0, 0.2);
     k.box(stoneM, dx, FH - 0.55, dz, FW, 0.18, 0.4, ry);
     const [sx, sz] = P(0, 0.09);
+    const tn = shop;
     k.at(signM, signQ(shop, 4.2, 0.52), sx, 5.73, sz, ry);
-    shop = (shop + 1) % 18;
+    shop = (shop + 1) % TENANTS.length;
     const [bx, bz] = P(0, 0.35);
     k.box(stoneM, bx, 6.45, bz, 1.9, 0.14, 0.7, ry);
     for (let i = 0; i <= 6; i++) {
@@ -184,6 +197,19 @@ export function buildForumShops(b: WorldBuilder): void {
     }
     const [rx, rz] = P(0, 0.62);
     k.box(stoneM, rx, 7.1, rz, 1.9, 0.09, 0.12, ry);
+    // window display: a pair of mannequins in the arch, dressed in the house colours
+    for (const s of [-1, 1]) {
+      const [mx, mz] = P(s * 1.05, 0.5);
+      const dress = dressMats[(tn + (s > 0 ? 2 : 0)) % dressMats.length];
+      k.box(plinthM, mx, 0.1, mz, 0.9, 0.14, 0.9, ry);
+      if ((tn + (s > 0 ? 1 : 0)) % 2) k.at(dress, new THREE.CylinderGeometry(0.2, 0.44, 1.5, 9), mx, 0.9, mz);
+      else {
+        k.cyl(dress, mx, 0.17, mz, 0.1, 0.11, 0.7, 6);
+        k.cyl(dress, mx, 0.87, mz, 0.22, 0.17, 0.75, 8);
+      }
+      k.cyl(dress, mx, 1.5, mz, 0.2, 0.22, 0.2, 8);
+      k.at(mannequinM, new THREE.SphereGeometry(0.13, 8, 6), mx, 1.78, mz);
+    }
     // a lantern bracket by the door
     const [lx, lz] = P(FW / 2 - 0.7, 0.4);
     k.at(lampGlow, new THREE.SphereGeometry(0.16, 8, 6).scale(1, 1.3, 1), lx, 3.3, lz);
@@ -382,7 +408,7 @@ export function buildForumShops(b: WorldBuilder): void {
     statue(k, marble, -44.5, 1.6, z, 2.3, Math.PI / 2, z > -150 ? 1 : 0, stoneM);
     b.collider(-45.2, -43.8, z - 0.7, z + 0.7, 0, 1.6, true);
   }
-  k.at(signM, signQ(18, 6, 0.75), -46.6, 8.9, -150, Math.PI / 2);
+  k.at(signM, signQ(TENANTS.length, 6, 0.75), -46.6, 8.9, -150, Math.PI / 2);
 
   k.flush(g);
   gated(b, g, HX0, -24, HZ0, HZ1, 4);
@@ -399,7 +425,7 @@ export function buildForumShops(b: WorldBuilder): void {
     { pts: [[-74, -125], [-74, -160], [-74, -164]], prop: 'bag' },
     { pts: [[-64, -164], [-64, -125]], prop: 'bag' },
     { pts: [[-30, -150], [-50, -150], [-62, -153], [-75, -147], [-62, -146], [-50, -147]], prop: 'camera' },
-    { pts: [[-72, -126], [-66, -126], [-66, -140], [-72, -140]], prop: 'yard-drink' }
+    { pts: [[-72, -126], [-66, -126], [-66, -131], [-72, -131]], prop: 'yard-drink' }
   );
   b.pickup(gx + 3.9, 1.1, gz, 3, 'Fountain of the Gods Coin-Toss Pack', true);
   b.pickup(ex, topY + 0.6, landZ0 + 1.2, 5, 'Spiral Escalator Landing Pack!', true);

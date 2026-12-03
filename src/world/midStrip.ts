@@ -4,6 +4,8 @@ import { buildMidStripBellagio } from './midStripBellagio';
 import { buildMidStripCosmo } from './midStripCosmo';
 import { buildMidStripDirectories } from './midStripDirectories';
 import { buildMidStripPH } from './midStripPH';
+import { buildMidStripService } from './midStripService';
+import { buildMidStripPHFlank } from './midStripPHFlank';
 
 /*
  * The middle of the Strip, Flamingo → Tropicana: the shops and restaurants a visitor expects, built as
@@ -16,4 +18,6 @@ export function buildMidStrip(b: WorldBuilder): void {
   buildMidStripCosmo(b);
   buildMidStripDirectories(b);
   buildMidStripBack(b);
+  buildMidStripService(b);
+  buildMidStripPHFlank(b);
 }
