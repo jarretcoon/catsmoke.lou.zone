@@ -1,0 +1,84 @@
+[
+  {
+    "id": "caesars-cafe-day",
+    "label": "Cafe Americano and its Terraza roof deck on Caesars' forecourt (day)",
+    "time": "day",
+    "tp": [
+      -36,
+      0.3,
+      -26
+    ],
+    "cam": [
+      1.5708,
+      0.1,
+      9
+    ],
+    "maxCalls": 660
+  },
+  {
+    "id": "caesars-colonnade-night",
+    "label": "The colonnade bays: Brioche by Guy Savoy, Cleopatra's Barge, the Race & Sports Book (night)",
+    "time": "night",
+    "tp": [
+      -36,
+      0.3,
+      -70
+    ],
+    "cam": [
+      1.5708,
+      0.1,
+      10
+    ],
+    "maxCalls": 650
+  },
+  {
+    "id": "forum-windows-day",
+    "label": "The Forum Shops' Strip entrance: Bucherer 1888 with its TimeDome clock, Baccarat and Casa Fuente (day)",
+    "time": "day",
+    "tp": [
+      -22,
+      0.3,
+      -150
+    ],
+    "cam": [
+      1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 650
+  },
+  {
+    "id": "forum-windows-night",
+    "label": "The Forum Shops' Strip entrance, the windows glowing (night)",
+    "time": "night",
+    "tp": [
+      -22,
+      0.3,
+      -150
+    ],
+    "cam": [
+      1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 660
+  },
+  {
+    "id": "caesars-roofs-day",
+    "label": "The Caesars and Forum Shops roofs and the Flamingo's, from over the Strip: parapets, balustrade, air-handling units (day)",
+    "time": "day",
+    "tp": [-12, 0.3, -100],
+    "face": -1.5708,
+    "cam": [1.3, 0.85, 125],
+    "maxCalls": 1060
+  },
+  {
+    "id": "caesars-roofs-night",
+    "label": "The same rooftops after dark (night)",
+    "time": "night",
+    "tp": [-12, 0.3, -100],
+    "face": -1.5708,
+    "cam": [1.3, 0.85, 125],
+    "maxCalls": 1050
+  }
+]
