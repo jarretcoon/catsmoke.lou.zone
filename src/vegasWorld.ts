@@ -18,7 +18,11 @@ import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
 import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
-import { applyWeatherLight, applyWeatherSky, Weather } from './world/weather';
+import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './world/weather';
+import { WeatherFx } from './world/weatherFx';
+import { setWeatherSound, thunder } from './world/weatherSound';
+import { setGroundWeather } from './world/groundDetail';
+import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
@@ -68,6 +72,8 @@ export interface VegasWorldContext {
   getTimePreset: () => TimePreset;
   getDaylightLabel: () => string;
   getNight: () => number;
+  /** 0..1: how hot and bright the air is outdoors right now (drives the heat shimmer). */
+  getHeat: () => number;
   /** Live sky state (day/sunset/night, sun direction, sky colours) for the env map and grade. */
   atmosphere: AtmosphereState;
   /** The weather system (setting, state, thunder hook); see world/weather.ts. */
@@ -298,12 +304,29 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   };
 
   let restores: Array<() => void> = [];
+  // Rain and dust you can see and the sound of them (world/weatherFx.ts, weatherSound.ts); thunder follows each flash.
+  const fx = new WeatherFx(scene);
+  weather.onThunder = (delay, loud) => thunder(delay, loud * (1 - 0.55 * indoor));
+  let heat = 0;
+  let soundTimer = 0;
+
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
     indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
     weather.update(dt, night);
     applyAtmosphere(focus, elapsed);
+    const w = weather.state;
+    setGroundWeather(w.wet, w.rain);
+    setWaterRain(w.rain * (1 - indoor));
+    fx.update(elapsed, camera, w, 1 - indoor, atmosphere.day);
+    // hot, bright, dry, outdoors: the air shimmers over the road (not in the check, which must be the same every run)
+    heat = pinned || REDUCED_MOTION ? 0 : atmosphere.day * (1 - 0.7 * atmosphere.sunset) * (1 - Math.min(1, w.overcast * 1.4)) * (1 - w.rain) * (1 - 0.6 * w.dust) * (1 - indoor);
+    soundTimer -= dt;
+    if (soundTimer <= 0) {
+      soundTimer = 0.2;
+      if (!pinned) setWeatherSound(w.rain * (1 - 0.7 * indoor), w.dust * (1 - 0.7 * indoor));
+    }
     sky.follow(camera);
     cullTimer -= dt;
     if (cullTimer <= 0) {
@@ -358,6 +381,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     getTimePreset: () => timePreset,
     getDaylightLabel,
     getNight: () => night,
+    getHeat: () => heat,
     atmosphere,
     weather,
     getMoon: () => ({ name: moonPhaseName(moonAge), lit: moonLitFraction(moonAge), age: moonAge }),
@@ -369,6 +393,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     unlockVip,
     setDrawDistance: (s) => {
       drawScale = s;
+      fx.setDensity(s < 0.7 ? 0.45 : 1);
       cullTimer = 0;
       // cloud detail follows the graphics level: 3 octaves on Low, 4 on Medium and High, 5 on Ultra
       sky.setDetail(s < 0.7 ? 3 : s > 1.3 ? 5 : 4);

@@ -191,6 +191,11 @@ try {
     const r = await page.evaluate(async (v) => {
       const g = window.__game;
       if (v.time) g.world.setTimePreset(v.time);
+      if (v.weather) {
+        // a weather view (the check is pinned to clear otherwise): jump straight to the mood, undo it after the shot
+        g.world.weather.setMode(v.weather, false);
+        g.world.weather.snapTo(v.weather);
+      }
       if (v.sphereT !== undefined && window.__sphere) window.__sphere.showT = v.sphereT;
       if (v.airT !== undefined && window.__airport) window.__airport.t = v.airT;
       if (v.tp && !v.ride) g.tp(v.tp[0], v.tp[1], v.tp[2]);
@@ -229,6 +234,10 @@ try {
       }
       const n = d.length / 4;
       if (window.__sphere) window.__sphere.showT = -1;
+      if (v.weather) {
+        g.world.weather.setMode('clear', false);
+        g.world.weather.snapTo('clear');
+      }
       const p = g.catHolder.position;
       return { shot, calls: b.calls, jitter: b.jitter, tris: b.tris, mean: sum / n, blownPct: (100 * blown) / n, darkPct: (100 * dark) / n, zone: g.world.getZoneName(p.x, p.z) };
     }, v);
