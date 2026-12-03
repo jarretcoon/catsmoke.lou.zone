@@ -1,34 +1,29 @@
 [
   {
-    "id": "forum-hall-day",
-    "label": "Caesars Forum conference hall: lobby wall, banners and canopy on its plaza (day)",
+    "id": "caesars-forum-hall-day",
+    "label": "Caesars Forum: the convention hall's lit lobby wall, canopy and plaza, behind the LINQ garage (day)",
     "time": "day",
-    "tp": [
-      96,
-      0.3,
-      -200
-    ],
-    "cam": [
-      -1.5708,
-      0.45,
-      34
-    ],
-    "maxCalls": 510
+    "tp": [106, 0.3, -200],
+    "face": 1.5708,
+    "cam": [-1.3, 0.18, 28],
+    "maxCalls": 470
   },
   {
-    "id": "forum-hall-night",
-    "label": "Caesars Forum conference hall at night: lit lobby and name sign",
+    "id": "caesars-forum-hall-night",
+    "label": "Caesars Forum: the lobby wall glowing under its canopy, banners and lamp-lit plaza (night)",
     "time": "night",
-    "tp": [
-      96,
-      0.3,
-      -200
-    ],
-    "cam": [
-      -1.5708,
-      0.45,
-      34
-    ],
-    "maxCalls": 520
+    "tp": [106, 0.3, -200],
+    "face": 1.5708,
+    "cam": [-1.3, 0.18, 28],
+    "maxCalls": 465
+  },
+  {
+    "id": "caesars-forum-hall-aerial-day",
+    "label": "Caesars Forum from the air: the seamed roof with its air handlers, the plaza, the docks and Koval Ln (day)",
+    "time": "day",
+    "tp": [130, 0.3, -200],
+    "face": 1.5708,
+    "cam": [-0.9, 0.6, 95],
+    "maxCalls": 610
   }
 ]
