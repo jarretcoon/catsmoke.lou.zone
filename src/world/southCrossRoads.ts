@@ -72,7 +72,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
       [0, 14],
       [wPts[0][0] - wPts[1][0] - 16, 999],
     ],
-    lights: { every: 28, first: 20 },
+    lights: { every: 17, first: 14 },
     palms: 10,
     zone: 'Reno Ave',
     mapLabel: 'W Reno Ave',
@@ -99,7 +99,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, -1],
       [GATE_X - CURB - 4.5, GATE_X - CURB + 4.5, 1],
     ],
-    lights: { every: 26, first: 18 },
+    lights: { every: 16, first: 12 },
     zone: 'Reno Ave',
     mapLabel: 'E Reno Ave',
   });
@@ -114,7 +114,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
 
   // ---- west frontage: Excalibur's south side and its garage (north), the Luxor garage (south)
   streetGarage(b, mg, -158, -108, 496, 524, 4, 'Excalibur Self Parking', 's', 'EXCALIBUR  SELF PARKING', '#7a1414');
-  streetGarage(b, mg, -158, -110, 543.6, 598, 4, 'Luxor Self Parking', 'n', 'LUXOR  SELF PARKING', '#14181e');
+  // Luxor Self Parking (walkable) and the Luxor hotel towers: luxorTowers.ts
   sign(b, 'EXCALIBUR', 9, 1.6, -91.5, 30, 524.05, 0, { style: 'gothic', fill: '#d42a2a', edge: '#3a0a0a' });
   sign(b, 'SOUTH ENTRANCE • RENO AVE', 7, 0.6, -91.5, 4.3, 524.1, 0, { style: 'serif', fill: '#f4e6c0', bg: '#3a1a1a', scale: 0.7 });
   mg.box(mat(0x7a1414, 0.6), -91.5, 3.9, 525.3, 14, 0.5, 2.6, 0, true); // canopy over the south doors
@@ -184,7 +184,7 @@ function buildMandalayHacienda(b: WorldBuilder, mg: Merger, paths: TrafficPath[]
       [76, 92],
       [138, 999],
     ],
-    lights: { every: 30, first: 30 },
+    lights: { every: 18, first: 18 },
     palms: 11,
     zone: 'Mandalay Bay Rd',
     mapLabel: 'Mandalay Bay Rd',
@@ -222,7 +222,7 @@ function buildMandalayHacienda(b: WorldBuilder, mg: Merger, paths: TrafficPath[]
     pts: ePts,
     lanes: PAINTED,
     walk: [1.8, 1.8],
-    lights: { every: 30, first: 20 },
+    lights: { every: 18, first: 14 },
     zone: 'Hacienda Ave',
     mapLabel: 'E Hacienda Ave',
   });

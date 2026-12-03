@@ -20,6 +20,8 @@ import { uvScale } from './themedKit';
 import { NY, nynyMarquee, nynyVillageSet } from './nynyInterior';
 import { buildAirport } from './airport';
 import { buildMandalayDistrict } from './mandalayDistrict';
+import { buildVacantLots } from './vacantLots';
+import { buildSouthStreetLights } from './southStreetLights';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -50,6 +52,7 @@ export function buildSouthStrip(b: WorldBuilder): void {
   buildBaliHai(b);
   buildWelcomeSign(b);
   buildSidewalkLife(b);
+  buildSouthStreetLights(b);
 }
 
 // ---------------------------------------------------------------- reserved edges
@@ -1554,19 +1557,17 @@ function buildMandalay(b: WorldBuilder): void {
   b.crowd.tourists.push({ pts: [[-38, 652], [-38, 666], [-26, 666], [-26, 652]], prop: 'yard-drink' });
 }
 
-/** West side between Four Seasons Dr and Russell Rd: desert-landscaped berm + billboard. */
+/** West side between Four Seasons Dr and Russell Rd: the sand base under the plaza, palms on the Strip edge, one billboard. Shark Reef, the arena and the convention centre: mandalayConvention.ts. */
 function buildWestSouth(b: WorldBuilder): void {
   const z0 = zFromS(-2775) + 0.4;
   const z1 = RUSSELL_N - 0.2;
   ground(b, -19, -118, z0, z1, 0xb8a27e, L0, 0.98);
+  ground(b, -118, -150, 724.4, z1, 0xb8a27e, L0, 0.98);
   const mg = new Merger();
   let seed = 120;
   for (let z = z0 + 6; z < z1 - 3; z += 10) palmInto(mg, -23.3, z, 7.4, seed++);
-  for (let i = 0; i < 6; i++) agaveBed(mg, -32 - (i % 2) * 14, z0 + 8 + i * 12, 4, 3, i);
-  for (let i = 0; i < 8; i++) mg.add(new THREE.DodecahedronGeometry(0.6 + (i % 3) * 0.4, 0).translate(-45 - (i * 7) % 40, 0.3, z0 + 5 + i * 9), mat(0x8a6a4a, 0.95));
-  billboard(b, mg, -32, 752, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
+  billboard(b, mg, -33, 744, 'INJURED? CALL 702-555-0188', 'THE CAT LAWYERS • WE FIGHT FOR YOU', '#f2c230', '#111111');
   mg.flush(b);
-  b.zone('Mandalay Bay South Lawn', -118, -19, z0, z1);
 }
 
 function billboard(b: WorldBuilder, mg: Merger, x: number, z: number, text: string, sub: string, bg: string, fg: string): void {
@@ -2218,8 +2219,13 @@ function buildEastLots(b: WorldBuilder): void {
   const scrub = mat(0x7a8a5a, 0.95);
   const scatter = (z0: number, z1: number, n: number, seed: number) => {
     for (let i = 0; i < n; i++) {
-      const x = 24 + (((i * 0.618 + seed) % 1) * (xE - 30));
-      const z = z0 + 3 + (((i * 0.382 + seed * 1.7) % 1) * (z1 - z0 - 6));
+      // hashed positions (the old golden-ratio walk lined every bush up on one diagonal)
+      const hx = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+      const hz = Math.sin(i * 39.346 + seed * 11.135) * 24634.6345;
+      const x = 24 + (hx - Math.floor(hx)) * (xE - 30);
+      const z = z0 + 3 + (hz - Math.floor(hz)) * (z1 - z0 - 6);
+      if (z0 > 700 && x > 56 && z > 728) continue; // the Hacienda lot's graded pad and the Recharge Zone (vacantLots.ts)
+      if (z0 > 700 && x < 59 && z > 718 && z < 750) continue; // the rental car yard (rentalCenter.ts)
       mg.add(new THREE.IcosahedronGeometry(0.45 + (i % 3) * 0.2, 0).scale(1, 0.6, 1).translate(x, 0.25, z), scrub);
     }
   };
@@ -2298,6 +2304,7 @@ function buildEastLots(b: WorldBuilder): void {
   billboard(b, mg, 32, 752, 'FOR LEASE', 'STRIP FRONTAGE • 27 ACRES', '#ffffff', '#c8202e');
   b.zone('Vacant Lot (Hacienda)', 19, xE, c0, c1);
   mg.flush(b);
+  buildVacantLots(b, { chainLink, towerCrane });
 }
 
 // ================================================================ Pinball Hall of Fame + Dream (stalled)
