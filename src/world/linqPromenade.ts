@@ -440,6 +440,7 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
     const a = Math.PI * 0.95 + (i / 8) * Math.PI * 0.95;
     const px = dx + Math.cos(a) * (R + 0.04);
     const pz = dz + Math.sin(a) * (R + 0.04);
+    if (pz > zf - 0.5) continue; // the ends of the arc now sit inside the hall: nothing to show there
     aq(k, WM, linqRect('win:bar'), px, 2.3, pz, 2.6, 3.6, Math.atan2(Math.cos(a), Math.sin(a)), 0, 0xd0d0d0);
   }
   aq(k, SM, linqRect('s:cupcakes'), dx, 4.6, dz - R - 0.1, 4.4, 0.6, Math.PI);
@@ -455,8 +456,10 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
   for (let i = 0; i < 14; i++) {
     const a = Math.PI * (1.12 + (i % 7) * 0.09);
     const y = 6.5 + Math.floor(i / 7) * 1.5 + (i % 2) * 0.55;
+    const dotZ = dz + Math.sin(a) * (R + 0.08);
+    if (dotZ > zf - 0.2) continue;
     const disc = new THREE.CircleGeometry(0.4, 14);
-    k.add(disc, glowMat(), dots[i % dots.length], dx + Math.cos(a) * (R + 0.08), y, dz + Math.sin(a) * (R + 0.08), Math.atan2(Math.cos(a), Math.sin(a)));
+    k.add(disc, glowMat(), dots[i % dots.length], dx + Math.cos(a) * (R + 0.08), y, dotZ, Math.atan2(Math.cos(a), Math.sin(a)));
   }
   roundColliders(b, dx, dz, R, R, 0, 16, true, 0.5, zf + 0.6); // the drum is round: no invisible square corners (the hall's own walls are in bowlShell)
   brooklynBowlInterior(b);
