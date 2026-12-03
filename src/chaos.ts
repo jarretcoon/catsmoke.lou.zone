@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import type { PursuerNPC, StripCrowdSystem } from './npcs';
 import { bakeGroup } from './meshBake';
+import { sirenColors } from './motionPref';
 import { basic, mat, mesh } from './world/props';
 import { buildChaseVehicle } from './world/vehicles';
 
@@ -258,9 +259,9 @@ export class WantedSystem {
     if (count('cop') < wantCops) this.spawnVehicle('cop', cat);
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];
-      const flash = Math.floor(t * 8) % 2 === 0;
-      v.lights[0].color.setHex(flash ? 0xff2020 : 0x330505);
-      v.lights[1].color.setHex(flash ? 0x050a33 : 0x2050ff);
+      const [red, blue] = sirenColors(t);
+      v.lights[0].color.setHex(red);
+      v.lights[1].color.setHex(blue);
       const pos = v.group.position;
       if (v.state === 'drive') {
         const dz = cat.z - pos.z;

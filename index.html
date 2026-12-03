@@ -108,6 +108,7 @@
         <span class="kh"><b class="pad pad--sh">LB</b> Beg</span>
         <span class="kh"><b class="pad pad--sh">RB</b> Steal</span>
         <span class="kh"><b class="pad pad--sh">RT</b> Dance</span>
+        <span class="kh"><b class="pad pad--sh">R3</b>+<b class="pad pad--sh">✚</b> Vape tricks</span>
         <span class="kh"><b class="pad pad--sh">⧉</b> Phone</span>
         <span class="kh"><b class="pad pad--sh">☰</b> Menu</span>
       </div>
@@ -124,6 +125,14 @@
       <div id="touch-knob" class="touch-knob"></div>
     </div>
     <button id="touch-jump" type="button" class="touch-jump" hidden>Jump</button>
+    <!-- Touch: what the big button isn't doing right now (src/hud.ts setupQuickButtons) -->
+    <div id="touch-quick" class="touch-quick" hidden>
+      <button type="button" class="touch-chip" data-quick="beg" aria-label="Beg" hidden><span class="tc-icon" aria-hidden="true">🙏</span><span class="tc-label">Beg</span></button>
+      <button type="button" class="touch-chip" data-quick="smoke" aria-label="Smoke" hidden><span class="tc-icon" aria-hidden="true">🚬</span><span class="tc-label">Smoke</span></button>
+      <button type="button" class="touch-chip" data-quick="trick" aria-label="Trick" hidden><span class="tc-icon" aria-hidden="true">✨</span><span class="tc-label">Trick</span></button>
+      <button type="button" class="touch-chip" data-quick="switch" aria-label="To vape" hidden><span class="tc-icon" aria-hidden="true">🔁</span><span class="tc-label">To vape</span></button>
+      <button type="button" class="touch-chip" data-quick="honk" aria-label="Honk" hidden><span class="tc-icon" aria-hidden="true">📯</span><span class="tc-label">Honk</span></button>
+    </div>
 
     <section id="title-screen" class="title-screen" aria-labelledby="title-heading">
       <div class="title-card">
@@ -152,7 +161,7 @@
           <li><kbd>Esc</kbd> Menu</li>
           <li>🎮 Controllers work too</li>
         </ul>
-        <p class="title-touch">Left thumb walks, drag anywhere to look, pinch to zoom. The big button does whatever fits where Lou is.</p>
+        <p class="title-touch">Left thumb walks, drag anywhere to look, pinch to zoom. The big button does whatever fits where Lou is; the small ones beg, smoke and vape.</p>
         <p class="title-links"><a href="/credits">Credits</a> · <a href="/privacy">Privacy</a> · Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p>
       </div>
     </section>
@@ -218,7 +227,7 @@
             <dt><kbd>L</kbd></dt><dd>Strip Legend: your run, endless goals, Degen Points perks</dd>
             <dt><kbd>N</kbd> · <kbd>K</kbd> · <kbd>R</kbd></dt><dd>Background sound · key hints · reset spot</dd>
             <dt><kbd>U</kbd></dt><dd>Stuck? Lou hops to the nearest open street</dd>
-            <dt>🎮 Controller</dt><dd>Left stick walk · right stick look · A jump · X smoke · Y use · B ride · LB beg · RB steal · LT pounce · RT dance · View phone · Start menu</dd>
+            <dt>🎮 Controller</dt><dd>Left stick walk · right stick look · A jump · X smoke · Y use · B ride · LB beg · RB steal · LT pounce · RT dance · R3 + D-pad vape tricks (up O-Rings, right French, down Ghost, left Tornado) · View phone · Start menu</dd>
           </dl>
           <p class="controls-tip">
             Tips get bigger as your <strong>Swag</strong> goes up — buy shades, hats and chains at the Forum Shops boutique by Caesars. Win $500 at the tables (or rock 5 Swag) to get past the velvet rope at the Cosmopolitan's VIP lounge. Your progress saves automatically.
