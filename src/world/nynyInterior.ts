@@ -1021,6 +1021,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
       }
       ppl.seated.push({ x: benches[0][0] + 0.4, y: -0.25, z: benches[0][1] + 0.1, rot: 0, shirt: shirt() });
       ppl.seated.push({ x: benches[2][0] - 0.1, y: -0.25, z: benches[2][1] - 0.3, rot: -Math.PI / 2, shirt: shirt() });
+      b.seat({ kind: 'bench', x: benches[1][0], y: 0, z: benches[1][1], h: 0.47, yaw: benches[1][2] }); // the one nobody's on
       lamp(px0 + 5.2 - 1.1, pz0 + 3);
       lamp(px0 + 5.2 + 1.1, pz1 - 3);
       // the park sign on two posts + a hot-dog cart at the gate
@@ -1205,7 +1206,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
     g.add(fin);
   }
   // LED board, both faces
-  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'ZARKANA • CIRQUE DU SOLEIL', 'THE BAR AT TIMES SQUARE', 'NEW YORK PIZZA • DELI', 'BROOKLYN BOWL ROOM'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
+  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'THE BAR AT TIMES SQUARE', 'NEW YORK PIZZA • DELI', 'BROOKLYN BOWL ROOM'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
   const face = new THREE.MeshBasicMaterial({ map: led.tex });
   const ledY = y + 2.2;
   g.add(mesh(new THREE.PlaneGeometry(6.6, 4.0), face, 0, ledY, 0.36));

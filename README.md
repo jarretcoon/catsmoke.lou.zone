@@ -114,7 +114,7 @@ and:
    budget, `maxCalls`), triangles, brightness, how much is blown out to white, and whether it came out black. A postcard
    fails when it is over its draw-call budget or comes out black; a mostly white one only warns.
 
-The postcards are dealt round-robin over 4 machines side by side (`--shard=i/4`); `scripts/merge-check.mjs` joins them into
+The postcards are dealt round-robin over 10 machines side by side (`--shard=i/10`); `scripts/merge-check.mjs` joins them into
 one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
 The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
 `check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.

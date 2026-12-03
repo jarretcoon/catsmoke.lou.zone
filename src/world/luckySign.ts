@@ -399,14 +399,11 @@ function paintFace(ctx: CanvasRenderingContext2D, glow: boolean): void {
     };
     const Y = G('#ffd23a', '#fff07a');
     const O = G('#ff8a1a', '#ffa040');
-    ltxt('BUFFET', 117, 360, 8, Y);
-    ltxt('BRUNCH', 117, 372, 8, Y);
-    ltxt('DINNER', 117, 384, 8, Y);
-    ltxt('2⁴⁹', 160, 362, 12, O);
-    ltxt('3⁶⁹', 160, 381, 12, O);
-    ltxt('BREAKFAST', 236, 359, 8, Y, 'center');
-    ltxt('BUFFET', 236, 369, 8, Y, 'center');
-    ltxt('45 HOT ITEMS  1⁹⁹', 236, 383, 7, O, 'center');
+    ltxt('HOTEL', 117, 360, 8, Y);
+    ltxt('CASINO', 117, 372, 8, Y);
+    ltxt('DINING', 117, 384, 8, Y);
+    ltxt('CIRCUS', 236, 363, 8, Y, 'center');
+    ltxt('CIRCUS', 236, 381, 8, O, 'center');
     // the row of little restaurant panels
     const cells: Array<[string, string, string, string, number]> = [
       ['THE STEAK', 'HOUSE', G('#6a0a14', '#3a0408'), G('#ffe8c0', '#d0b890'), 34],

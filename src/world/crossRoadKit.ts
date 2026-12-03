@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
+import { addGroundDetail } from './groundDetail';
 import { mat, signalLamps, trafficSignal } from './props';
 import { letters, placed } from './signKit';
 import { Merger, canvasTex, palmInto, v3 } from './southKit';
@@ -236,7 +237,7 @@ export function laneMaterial(l: LaneLayout): THREE.MeshStandardMaterial {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
-  m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.02 });
+  m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.02 }), { kind: 'asphalt', wear: 0.9 });
   roadMats.set(key, m);
   return m;
 }
@@ -269,7 +270,7 @@ export function sidewalkMaterial(): THREE.MeshStandardMaterial {
   });
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  walkMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  walkMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { kind: 'concrete', wear: 0.7 });
   return walkMat;
 }
 
@@ -550,7 +551,7 @@ function plainAsphalt(): THREE.MeshStandardMaterial {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(4, 4);
-  return (plainMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  return (plainMat = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { kind: 'asphalt', wear: 0.9 }));
 }
 
 // ---------------------------------------------------------------- signals

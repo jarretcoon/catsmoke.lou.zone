@@ -126,7 +126,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
     { nx: 1, nz: 0 }, // west wall faces east
     { nx: -1, nz: 0 }, // east wall faces west
   ];
-  const { tex: luxSigns, rows } = signAtlas(['TITANIC: THE ARTIFACT EXHIBITION', 'BODIES… THE EXHIBITION', 'CARROT TOP THEATER', 'FANTASY', 'PYRAMID CAFÉ', "HUSSONG'S CANTINA", 'LUXOR HOTEL • REGISTRATION', 'INCLINATORS ▲ HOTEL TOWERS', 'LUXOR CASINO'], 'luxor', 'Georgia, serif');
+  const { tex: luxSigns, rows } = signAtlas(['LUXOR LAS VEGAS', 'THE PYRAMID', 'THE SKY BEAM', 'LUXOR HOTEL & CASINO', 'PYRAMID BAR', "HUSSONG'S CANTINA", 'LUXOR HOTEL • REGISTRATION', 'INCLINATORS ▲ HOTEL TOWERS', 'LUXOR CASINO'], 'luxor', 'Georgia, serif');
   const signM = texMat('lux-sign', () => new THREE.MeshBasicMaterial({ map: luxSigns }));
   const signQ = (i: number, w: number, hh: number) => quad(w, hh, 0, 1 - (i + 1) / rows, 1, 1 - i / rows);
   let sign = 0;
@@ -318,15 +318,19 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
   const felt = 0x14305a;
   const slots = (x: number, z: number, count: number, along: 'x' | 'z', facing: number, label: string, id: string) => {
     let first: THREE.Vector3 | null = null;
+    let last: THREE.Vector3 | null = null;
     for (let i = 0; i < count; i++) {
       const off = (i - (count - 1) / 2) * 1.1;
       const sx2 = along === 'x' ? x + off : x;
       const sz2 = along === 'z' ? z + off : z;
       kitAddObject(k, slotMachine('#e8c35a', 0x3a7aff), sx2, 0, sz2, facing);
       b.collider(sx2 - 0.55, sx2 + 0.55, sz2 - 0.5, sz2 + 0.5, 0, 1.75, true);
-      if (!first) first = new THREE.Vector3(sx2 + Math.sin(facing) * 1.6, 0, sz2 + Math.cos(facing) * 1.6);
+      const stand = new THREE.Vector3(sx2 + Math.sin(facing) * 1.6, 0, sz2 + Math.cos(facing) * 1.6);
+      if (!first) first = stand;
+      last = stand;
     }
-    b.gamblingSpots.push({ id, casinoName: 'Luxor', gameType: 'slots', position: first!, label });
+    // one spot along the whole row: F works at any of its machines
+    b.gamblingSpots.push({ id, casinoName: 'Luxor', gameType: 'slots', position: first!, end: last!, label });
   };
   slots(px, pz - 8, 5, 'x', Math.PI, 'Luxor Pharaoh’s Fortune Slots', 'luxor-slots-n');
   slots(px, pz + 8, 5, 'x', 0, 'Luxor Cleopatra Slots', 'luxor-slots-s');

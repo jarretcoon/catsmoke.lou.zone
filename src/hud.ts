@@ -15,6 +15,8 @@ export interface HudContext {
   /** The context prompt main.ts shows ('' when none), e.g. "Press [F] — Cosmo Neon Slots". */
   prompt: string;
   riding: boolean;
+  /** Sitting on a bench, lounger or pool edge (a casual seat): the [G] button says "Get up", not "Hop off". */
+  seated?: boolean;
   driving: boolean;
   eating: boolean;
   vape: boolean;
@@ -85,7 +87,8 @@ function fAction(p: string): Action {
 function gAction(c: HudContext): Action {
   if (c.driving) return { key: 'KeyG', label: 'Bail', icon: '🚪' };
   if (c.eating) return { key: 'KeyG', label: 'Get up', icon: '🪑' };
-  if (c.riding) return { key: 'KeyG', label: 'Hop off', icon: '👋' };
+  if (c.riding) return c.seated ? { key: 'KeyG', label: 'Get up', icon: '🪑' } : { key: 'KeyG', label: 'Hop off', icon: '👋' };
+  if (/\b(sit|seat|stretch out|flop)\b/i.test(c.prompt)) return { key: 'KeyG', label: 'Sit', icon: '🪑' };
   return { key: 'KeyG', label: 'Ride', icon: '🎢' };
 }
 
@@ -387,7 +390,7 @@ export class Hud {
     // The slim phone-screen stat row shows icons instead of labels: an ember for a cig, a cloud for the vape.
     const dev = document.getElementById('device-label')?.parentElement;
     if (dev) dev.dataset.icon = c.vape ? '💨' : '🔥';
-    const same = c.prompt === this.ctx.prompt && c.riding === this.ctx.riding && c.driving === this.ctx.driving && c.eating === this.ctx.eating && c.vape === this.ctx.vape;
+    const same = c.prompt === this.ctx.prompt && c.riding === this.ctx.riding && c.seated === this.ctx.seated && c.driving === this.ctx.driving && c.eating === this.ctx.eating && c.vape === this.ctx.vape;
     this.ctx = c;
     if (same && this.ctxAction) return;
     const a = contextAction(c);
