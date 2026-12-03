@@ -1,0 +1,50 @@
+[
+  {
+    "id": "sky-welcome-day",
+    "label": "The sky from the Welcome sign: the sun path (sun high in the south, out of frame), drifting cumulus and cirrus over the airport (day)",
+    "time": "day",
+    "tp": [
+      1.5,
+      0.3,
+      915
+    ],
+    "cam": [
+      2.88,
+      0.02,
+      12
+    ],
+    "maxCalls": 260
+  },
+  {
+    "id": "sky-welcome-sunset",
+    "label": "The sun low over the Spring Mountains: a hot disc and glare, the warm glow on its side and the pink band opposite (sunset)",
+    "time": "sunset",
+    "tp": [
+      1.5,
+      0.3,
+      915
+    ],
+    "cam": [
+      1.8,
+      0.14,
+      12
+    ],
+    "maxCalls": 410
+  },
+  {
+    "id": "sky-welcome-night",
+    "label": "The moon at its real phase (pinned to a 12-day moon in the check) over the south Strip, thinned stars (night)",
+    "time": "night",
+    "tp": [
+      1.5,
+      0.3,
+      915
+    ],
+    "cam": [
+      2.32,
+      0.02,
+      12
+    ],
+    "maxCalls": 260
+  }
+]

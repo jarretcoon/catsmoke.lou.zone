@@ -17,6 +17,8 @@ import { buildNorthStrip } from './world/northStrip';
 import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
+import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
+import { applyWeatherLight, applyWeatherSky, Weather } from './world/weather';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
 import { buildDeanMartin } from './world/deanMartin';
@@ -65,6 +67,14 @@ export interface VegasWorldContext {
   getNight: () => number;
   /** Live sky state (day/sunset/night, sun direction, sky colours) for the env map and grade. */
   atmosphere: AtmosphereState;
+  /** The weather system (setting, state, thunder hook); see world/weather.ts. */
+  weather: Weather;
+  /** Today's moon, for the HUD and the sky: "Waning crescent", lit 0..1. */
+  getMoon: () => { name: string; lit: number; age: number };
+  /** Dev/test: pin the moon's age in days (0 new, 14.8 full) instead of the calendar's. */
+  setMoonAge: (days: number) => void;
+  /** Where the sun and the moon are in the sky right now (unit vectors, y < 0 = under the horizon). */
+  skyBodies: () => { sun: THREE.Vector3; moon: THREE.Vector3 };
   getZoneName: (x: number, z: number) => string;
   unlockVip: () => void;
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
@@ -108,6 +118,10 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   // ---- Lighting & atmosphere ----
   const sky = new SkyDome(900);
   scene.add(sky.mesh);
+  // The PR check pins clear weather and a fixed moon so its views are the same every run.
+  const pinned = import.meta.env.MODE === 'check';
+  const weather = new Weather(pinned ? { pinned: 'clear' } : {});
+  let moonAge = pinned ? 12 : moonAgeAt(Date.now());
   const fog = new THREE.FogExp2(0x9fc4e8, 0.0018);
   scene.fog = fog;
   scene.background = new THREE.Color(0x070917);
@@ -166,13 +180,20 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   // ---- Time of day ----
   let timePreset: TimePreset = 'day';
   let phase = 0.28;
-  const presetPhase = (p: TimePreset) => (p === 'day' ? 0.28 : p === 'sunset' ? 0.52 : 0.82);
+  const presetPhase = (p: TimePreset) => (p === 'day' ? 0.3 : p === 'sunset' ? 0.52 : 0.8);
   let night = 0;
   const cTop = new THREE.Color();
   const cHorizon = new THREE.Color();
   const sunDir = new THREE.Vector3();
+  /** The sun's real direction (below the horizon at night); sunDir is the same, kept just above it for lighting. */
+  const sunTrue = new THREE.Vector3();
+  const moonTrue = new THREE.Vector3();
+  const moonKey = new THREE.Vector3();
+  /** Where the night key light comes from when the moon is down: the Strip's own glow, from the south-east. */
+  const GLOW_KEY = new THREE.Vector3(0.45, 0.42, 0.78).normalize();
   const keyDir = new THREE.Vector3();
   const tmpC = new THREE.Color();
+  const sunColor = new THREE.Color();
   const atmosphere: AtmosphereState = { day: 1, sunset: 0, night: 0, sunDir, top: cTop, horizon: cHorizon };
   /** 0 outdoors → 1 inside a casino/shop, eased so walking through a door adapts like eyes do. */
   let indoor = 0;
@@ -198,10 +219,14 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
 
     cTop.setHex(0x05060f).lerp(tmpC.setHex(0x2b6fd0), day).lerp(tmpC.setHex(0x3a3470), sunset * 0.8);
     cHorizon.setHex(0x1a1030).lerp(tmpC.setHex(0xbcd8f0), day).lerp(tmpC.setHex(0xff8a4a), sunset);
-    // Sun arcs from the east over the Spring Mountains in the west
-    const elev = THREE.MathUtils.lerp(-0.25, 0.85, day) + sunset * 0.05;
-    sunDir.set(-0.7 + day * 0.3, Math.max(0.05, elev), 0.25).normalize();
-    sky.set(cTop, cHorizon, sunDir, tmpC.setHex(0xfff2d0).lerp(new THREE.Color(0xff7a3a), sunset), night, t);
+    // The sun rises in the east, crosses the south and sets over the Spring Mountains; the moon keeps its real phase
+    // and its place relative to the sun (world/sunPath.ts). Lighting keeps the sun just above the horizon.
+    sunDirAt(phase, sunTrue);
+    sunDir.set(sunTrue.x, Math.max(sunTrue.y, 0.05), sunTrue.z).normalize();
+    moonDirAt(phase, moonAge, moonTrue);
+    applyWeatherSky(weather.state, cTop, cHorizon, day);
+    sunColor.setHex(0xfff2d0).lerp(tmpC.setHex(0xff7a3a), sunset);
+    sky.set({ top: cTop, horizon: cHorizon, sunDir: sunTrue, sunColor, moonDir: moonTrue, moonAge, night, sunset, time: t, weather: weather.state });
     fog.color.copy(cHorizon).lerp(cTop, 0.15);
     fog.density = THREE.MathUtils.lerp(0.0024, 0.0016, day);
 
@@ -214,9 +239,14 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     scene.environmentIntensity = THREE.MathUtils.lerp(0.62, 0.85, day);
     sun.color.setHex(0x9fb4ff).lerp(tmpC.setHex(0xfff4de), day).lerp(tmpC.setHex(0xff924c), sunset);
     sun.intensity = THREE.MathUtils.lerp(0.55, 2.9, day);
-    // The key light is the sun by day and the moon by night, shining from where the sky draws it (low in the
-    // south-east), so night shadows fall away from the moon you can see. It swings over late in the dusk.
-    keyDir.copy(sunDir).lerp(sky.moonDir, night * night).normalize();
+    // The key light is the sun by day and the moon by night, shining from where the sky draws it, so night shadows
+    // fall away from the moon you can see. While the moon is down the Strip's own glow (south-east) keys the night,
+    // a little dimmer, and a thin moon lights less than a full one. It swings over late in the dusk.
+    const moonUp = THREE.MathUtils.smoothstep(moonTrue.y, 0.02, 0.2);
+    moonKey.copy(GLOW_KEY).lerp(moonTrue, moonUp).normalize();
+    keyDir.copy(sunDir).lerp(moonKey, night * night).normalize();
+    sun.intensity *= 1 - night * 0.22 * (1 - moonUp * (0.35 + 0.65 * moonLitFraction(moonAge)));
+    applyWeatherLight(weather.state, t, sun, hemi, fog, tmpC);
     // Moon shadows only show near Lou under the neon, and the higher moon's box takes in more of the Strip than
     // the old low light did. At night the box is tighter and stops a little past Lou (anything beyond him can only
     // shadow things farther off still), which keeps the shadow draws where they were and the shadows sharper.
@@ -261,6 +291,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
     indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
+    weather.update(dt, night);
     applyAtmosphere(focus, elapsed);
     sky.follow(camera);
     cullTimer -= dt;
@@ -316,11 +347,19 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     getDaylightLabel,
     getNight: () => night,
     atmosphere,
+    weather,
+    getMoon: () => ({ name: moonPhaseName(moonAge), lit: moonLitFraction(moonAge), age: moonAge }),
+    setMoonAge: (days) => {
+      moonAge = days;
+    },
+    skyBodies: () => ({ sun: sunTrue, moon: moonTrue }),
     getZoneName: (x, z) => b.zoneAt(x, z),
     unlockVip,
     setDrawDistance: (s) => {
       drawScale = s;
       cullTimer = 0;
+      // cloud detail follows the graphics level: 3 octaves on Low, 4 on Medium and High, 5 on Ultra
+      sky.setDetail(s < 0.7 ? 3 : s > 1.3 ? 5 : 4);
     },
     update,
   };
