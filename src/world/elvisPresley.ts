@@ -4,7 +4,8 @@ import { layRoad, pathTraffic, stripEnd, stripSidePhase, type LaneLayout, type P
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
-import { CROSSWALKS, crosswalkPhase, STRIP } from './strip';
+import { CROSSWALKS, crosswalkPhase, ELVIS_PRESLEY_Z, STRIP } from './strip';
+import { FB } from './fontainebleauInterior';
 import { fontainebleauSign, streetBlade } from './stripSigns';
 
 /**
@@ -13,13 +14,14 @@ import { fontainebleauSign, streetBlade } from './stripSigns';
  * (north: its podium and tower stop short of it) and the old Riviera site (south: the Giant Gift Shop and the
  * Diamond Lot, the LVCC's event parking) to the West Hall's forecourt, where the game stops it.
  *
- * It is the east leg of a four-way: the Circus Circus drive is the west leg (strip.ts draws that stub at
- * CROSSWALKS[..].roadZ), the Boulevard's crosswalk sits on the south leg, and the signals are the Boulevard's own
+ * It is the east leg of an offset four-way: the Circus Circus drive is the west leg, 10 m north of it (strip.ts draws that stub at
+ * CROSSWALKS[..].roadZ; OSM offsets the two legs as well), the Boulevard's crosswalk sits on the east road's south leg, and the signals are the Boulevard's own
  * (the 'Circus Circus main entrance' entry).
  */
 
 const CURB = STRIP.curb;
-const EP_Z = -735.3;
+const EP_Z = ELVIS_PRESLEY_Z;
+const FB_FACE = FB.CZ1 + 0.1; // the Fontainebleau walk-in's south wall (fontainebleauInterior.ts): its name and service doors go on it, 7 m north of the road's kerb
 const END = 99; // the West Hall forecourt starts just past here
 const LOT_X = 63; // the Diamond Lot's event entrance
 const NAME = 'Circus Circus main entrance';
@@ -83,14 +85,14 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'elvis', x: 16.4, z: EP_Z - 12.6, facing: -Math.PI / 2 });
 
   // ---- the Fontainebleau's south face (north side): its name, the service doors
-  b.add(fontainebleauSign(b, 12, 2.2), 38, 9.3, -743.93, 0);
-  for (const x of [32.8, 43.2]) mg.box(dark, x, 2.3, -743.95, 5.2, 4.6, 0.1);
-  sign(b, 'SERVICE • DELIVERIES', 4.4, 0.7, 38, 3.2, -743.94, 0, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
+  b.add(fontainebleauSign(b, 12, 2.2), 38, 9.3, FB_FACE, 0);
+  for (const x of [32.8, 43.2]) mg.box(dark, x, 2.3, FB_FACE - 0.01, 5.2, 4.6, 0.1);
+  sign(b, 'SERVICE • DELIVERIES', 4.4, 0.7, 38, 3.2, FB_FACE - 0.01, 0, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   for (const x of [26, 49, 58, 70, 82, 92]) palmInto(mg, x, EP_Z - 8.8, 7.4, 735 + x, 0);
 
   // ---- the Giant Gift Shop's north wall (south side), seen from the street
-  sign(b, 'LAS VEGAS GIANT GIFT SHOP', 6.6, 1.0, 23.7, 6.8, -726.55, Math.PI, { style: 'sans', fill: '#0c1a3a', bg: '#ffd24d', scale: 0.62 });
-  sign(b, 'T-SHIRTS • HATS • SHOT GLASSES', 6.6, 0.55, 23.7, 5.5, -726.55, Math.PI, { style: 'sans', fill: '#ffffff', bg: '#0c1a3a', scale: 0.7 });
+  sign(b, 'LAS VEGAS GIANT GIFT SHOP', 6.6, 1.0, 23.7, 6.8, EP_Z + 8.75, Math.PI, { style: 'sans', fill: '#0c1a3a', bg: '#ffd24d', scale: 0.62 });
+  sign(b, 'T-SHIRTS • HATS • SHOT GLASSES', 6.6, 0.55, 23.7, 5.5, EP_Z + 8.75, Math.PI, { style: 'sans', fill: '#ffffff', bg: '#0c1a3a', scale: 0.7 });
 
   // ---- people on both sidewalks
   b.crowd.tourists.push(
