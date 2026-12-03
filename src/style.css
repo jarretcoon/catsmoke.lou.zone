@@ -1229,6 +1229,22 @@ kbd {
   color: var(--text-muted);
 }
 
+.title-links {
+  margin: 0.9rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.title-links a {
+  color: inherit;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+
+.title-links a:hover,
+.title-links a:focus-visible {
+  color: #fff;
+}
+
 .hud--touch .title-keys {
   display: none;
 }
