@@ -75,7 +75,7 @@ export function defaultState(): GameState {
     cigBurn: 100,
     isLit: true,
     deviceMode: 'cig',
-    hasVapeMod: true,
+    hasVapeMod: false, // the Neon Mod is bought at ABC Stores
     vapeJuice: 60,
     vapeFlavor: 'Blue Razz',
     vip: false,

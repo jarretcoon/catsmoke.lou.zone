@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
@@ -1200,7 +1201,7 @@ export class StripCrowdSystem {
       }
 
       if (g.flashMat) {
-        g.flashMat.color.setHex(g.mode === 'chase' ? (Math.floor(elapsed * 6) % 2 ? 0xff3030 : 0x3060ff) : 0xffe69c);
+        g.flashMat.color.setHex(g.mode === 'chase' ? chaseBeamColor(elapsed) : 0xffe69c);
         g.flashMat.opacity = g.mode === 'chase' ? 0.22 : 0.12;
       }
 

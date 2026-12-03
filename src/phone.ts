@@ -897,7 +897,7 @@ export class Phone {
       const msgs = this.saved.msgs.filter((m) => m.from === id);
       this.body.innerHTML = `
         <ol class="lp-thread">${msgs.map((m) => `<li class="${m.me ? 'is-me' : ''}"><p>${esc(m.text)}</p><time>${ago(m.t)}</time></li>`).join('')}</ol>
-        <div class="lp-replies">${QUICK_REPLIES.map((q) => `<button type="button" data-reply="${esc(q)}">${esc(q)}</button>`).join('')}</div>`;
+        ${id === 'mom' ? `<div class="lp-replies">${QUICK_REPLIES.map((q) => `<button type="button" data-reply="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}`; // only Mom texts back
       const last = msgs.filter((m) => !m.me).pop();
       if (last) this.saved.read[id] = Math.max(this.saved.read[id] ?? 0, last.t);
       this.store();

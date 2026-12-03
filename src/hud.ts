@@ -9,6 +9,7 @@
  * Every action stays on its key exactly as before: the context button and the clickable hints just press that key.
  */
 import { PadControls } from './gamepad';
+import { reducedMotion } from './motionPref';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
 export interface HudContext {
@@ -20,6 +21,10 @@ export interface HudContext {
   driving: boolean;
   eating: boolean;
   vape: boolean;
+  /** Lou owns the Neon Vape Mod (so cig <-> vape is on offer). */
+  mod: boolean;
+  /** The vape trick the Trick button does next ('' when not in vape mode). */
+  trick: string;
 }
 
 export interface HudHooks {
@@ -33,6 +38,8 @@ export interface HudHooks {
 }
 
 const HINTS_KEY = 'smoking-cat-sim.keyhints';
+const TEXT_KEY = 'smoking-cat-sim.textsize'; // also read by public/boot.js, before the first paint
+const TEXT_SIZES = ['normal', 'large', 'xlarge'];
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const menuEl = () => document.getElementById('controls-popover');
 let clickInMenu = false;
@@ -150,10 +157,11 @@ export class Hud {
   private readonly hints = $('key-hints');
   private readonly padHints = $('pad-hints');
   private readonly ctxBtn = $<HTMLButtonElement>('hud-context');
+  private readonly quick = $('touch-quick');
   private readonly title = $('title-screen');
   private hintsOn = load(HINTS_KEY) !== 'off';
   private padActive = false;
-  private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false };
+  private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false, mod: false, trick: '' };
   private ctxAction: Action | null = null;
   private heldKey: string | null = null;
 
@@ -165,6 +173,7 @@ export class Hud {
     this.setupMenu();
     this.setupHints();
     this.setupContextButton();
+    this.setupQuickButtons();
     this.setupKeys();
     this.setupFocusAndVisibility();
     new PadControls({
@@ -221,7 +230,7 @@ export class Hud {
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
       // A slow turn around Lou and the Welcome sign behind the title card.
-      const d = dt * 0.07;
+      const d = reducedMotion() ? 0 : dt * 0.07;
       drift += d;
       this.hooks.orbit(d, 0);
     };
@@ -266,7 +275,28 @@ export class Hud {
     const ambBtn = $<HTMLButtonElement>('btn-ambience');
     const hintsBtn = $<HTMLButtonElement>('btn-hints');
     const fsBtn = $<HTMLButtonElement>('btn-fullscreen');
+    const textSeg = $('text-seg');
     const g = this.hooks.graphics;
+
+    // Text size: Normal, Large, Extra large (CSS scales the root size; the choice is remembered).
+    const renderText = () => {
+      const now = document.documentElement.dataset.text ?? 'normal';
+      for (const b of textSeg.querySelectorAll<HTMLButtonElement>('button[data-text]')) b.setAttribute('aria-pressed', String(b.dataset.text === now));
+    };
+    const setText = (v: string) => {
+      const size = TEXT_SIZES.includes(v) ? v : 'normal';
+      if (size === 'normal') delete document.documentElement.dataset.text;
+      else document.documentElement.dataset.text = size;
+      store(TEXT_KEY, size);
+      renderText();
+    };
+    const saved = load(TEXT_KEY);
+    if (saved && saved !== 'normal') setText(saved);
+    textSeg.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLButtonElement>('button[data-text]');
+      if (b) setText(b.dataset.text!);
+    });
+    renderText();
 
     const renderQuality = () => {
       for (const b of seg.querySelectorAll<HTMLButtonElement>('button[data-quality]')) {
@@ -321,6 +351,9 @@ export class Hud {
       if (open) {
         renderSettings();
         this.releaseHeld();
+        // Honk does nothing on foot, and Map size does nothing where the map has moved into Lou's phone (CSS): not offered.
+        const honk = this.menu.querySelector<HTMLElement>('[data-key="KeyH"]');
+        if (honk) honk.hidden = !this.hooks.context().driving;
       } else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
         // Closing hands focus back to the Menu button; Space (jump) would then click it open again.
         document.activeElement.blur();
@@ -379,6 +412,55 @@ export class Hud {
     this.ctxBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /**
+   * Touch: the few things the big button is not showing right now (it does Ride beside a car, Shop beside a shop...), so the
+   * goal line's icons always have a button: Beg, Smoke / Vape, Switch (cig <-> vape), the vape Trick, and Honk in a car.
+   */
+  private setupQuickButtons(): void {
+    if (!this.touch) return;
+    this.quick.hidden = false;
+    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH' };
+    for (const b of this.quick.querySelectorAll<HTMLButtonElement>('button[data-quick]')) {
+      const key = KEYS[b.dataset.quick!];
+      const hold = key === 'KeyE'; // like holding E: a vape rip charges while the finger is down
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!this.hooks.started()) return;
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('is-down');
+        if (hold) {
+          this.releaseHeld();
+          this.heldKey = key;
+          pressKey(key, 'down');
+        } else pressKey(key);
+      });
+      const up = () => {
+        b.classList.remove('is-down');
+        if (hold) this.releaseHeld();
+      };
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+  }
+
+  private refreshQuick(c: HudContext, a: Action): void {
+    const onFoot = !c.driving && !c.eating && !c.riding;
+    const show = (id: string, on: boolean, icon?: string, label?: string) => {
+      const b = this.quick.querySelector<HTMLButtonElement>(`[data-quick="${id}"]`);
+      if (!b) return;
+      b.hidden = !on;
+      if (icon) b.querySelector('.tc-icon')!.textContent = icon;
+      if (label) b.querySelector('.tc-label')!.textContent = label;
+      if (label) b.setAttribute('aria-label', label);
+    };
+    show('beg', onFoot && a.key !== 'KeyB');
+    show('smoke', onFoot && a.key !== 'KeyE', c.vape ? '💨' : '🚬', c.vape ? 'Vape' : 'Smoke');
+    show('trick', onFoot && c.vape && c.mod, '✨', c.trick || 'Trick');
+    show('switch', onFoot && c.mod, '🔁', c.vape ? 'To cigs' : 'To vape');
+    show('honk', c.driving);
+  }
+
   private releaseHeld(): void {
     if (this.heldKey) pressKey(this.heldKey, 'up');
     this.heldKey = null;
@@ -390,7 +472,15 @@ export class Hud {
     // The slim phone-screen stat row shows icons instead of labels: an ember for a cig, a cloud for the vape.
     const dev = document.getElementById('device-label')?.parentElement;
     if (dev) dev.dataset.icon = c.vape ? '💨' : '🔥';
-    const same = c.prompt === this.ctx.prompt && c.riding === this.ctx.riding && c.seated === this.ctx.seated && c.driving === this.ctx.driving && c.eating === this.ctx.eating && c.vape === this.ctx.vape;
+    const same =
+      c.prompt === this.ctx.prompt &&
+      c.riding === this.ctx.riding &&
+      c.seated === this.ctx.seated &&
+      c.driving === this.ctx.driving &&
+      c.eating === this.ctx.eating &&
+      c.vape === this.ctx.vape &&
+      c.mod === this.ctx.mod &&
+      c.trick === this.ctx.trick;
     this.ctx = c;
     if (same && this.ctxAction) return;
     const a = contextAction(c);
@@ -400,6 +490,7 @@ export class Hud {
       this.ctxBtn.querySelector('.hud-context-label')!.textContent = a.label;
       this.ctxBtn.dataset.kind = a.label.toLowerCase().replace(/\s+/g, '-');
       this.ctxBtn.setAttribute('aria-label', a.label);
+      this.refreshQuick(c, a);
     } else {
       const hot = c.prompt ? /\[([A-Z0-9])\]/.exec(c.prompt)?.[1] : undefined;
       for (const b of this.hints.querySelectorAll<HTMLButtonElement>('button[data-key]')) {

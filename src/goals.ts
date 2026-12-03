@@ -15,7 +15,7 @@ export const GOALS: GoalDef[] = [
   { id: 'chain', title: 'Chain Smoker', hint: 'Finish 5 cigarettes', reward: 15, done: (s) => s.stats.cigsSmoked >= 5 },
   { id: 'deuce', title: 'Upper Deck', hint: 'Ride The Deuce double-decker [G]', reward: 15, done: (s) => s.stats.deuceRides >= 1 },
   { id: 'five-finger', title: 'Five-Finger Discount', hint: 'Steal smokes 8 times [Q]', reward: 25, done: (s) => s.stats.steals >= 8 },
-  { id: 'clouds', title: 'Cloud Chaser', hint: 'Get 3 tourists to cheer your vape clouds', reward: 25, done: (s) => s.stats.cloudsCheered >= 3 },
+  { id: 'clouds', title: 'Cloud Chaser', hint: 'Get 3 tourists to cheer your vape clouds (the Neon Mod is at ABC Stores)', reward: 25, done: (s) => s.stats.cloudsCheered >= 3 },
   { id: 'photo', title: 'Say Cheese', hint: 'Pose for 3 tourist photos [B near cameras]', reward: 20, done: (s) => s.stats.photoOps >= 3 },
   { id: 'carton', title: 'Bulk Buyer', hint: 'Buy a full carton at ABC Stores', reward: 20, done: (s) => s.stats.cartonsBought >= 1 },
   { id: 'card-sharp', title: 'Card Sharp', hint: 'Win a hand of blackjack', reward: 30, done: (s) => s.stats.blackjackWins >= 1 },

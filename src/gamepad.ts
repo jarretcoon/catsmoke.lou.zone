@@ -8,6 +8,7 @@
  *   LB           beg (B)                             RB           steal (Q)
  *   LT           pounce (C)                          RT           dance (X)
  *   D-pad        ← cig/vape  → flop  ↑ time of day  ↓ map size
+ *   Vape tricks  hold R3 (press the right stick in) and use the D-pad: ↑ O-Rings  → French  ↓ Ghost  ← Tornado
  *   View/Select  Lou's phone (P)                     Menu/Start   pause menu
  *   Driving: left stick steers, RT gas, LT brake, A handbrake, B bail.
  *   Menus, shops, casino tables: D-pad / left stick moves, A presses, B backs out.
@@ -26,6 +27,8 @@ export interface PadHooks {
 
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const FOOT: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.X]: 'KeyE', [B.Y]: 'KeyF', [B.LB]: 'KeyB', [B.RB]: 'KeyQ', [B.LT]: 'KeyC', [B.RT]: 'KeyX', [B.LEFT]: 'KeyV', [B.RIGHT]: 'KeyZ', [B.UP]: 'KeyT', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
+/** Holding R3 turns the D-pad into the four vape tricks (keys 1 to 4). */
+const TRICK_PAD: Record<number, string> = { [B.UP]: 'Digit1', [B.RIGHT]: 'Digit2', [B.DOWN]: 'Digit3', [B.LEFT]: 'Digit4' };
 const CAR: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.RT]: 'KeyW', [B.LT]: 'KeyS', [B.X]: 'KeyH', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
 
 function key(type: 'keydown' | 'keyup', code: string): void {
@@ -171,7 +174,11 @@ export class PadControls {
     const car = this.hooks.driving();
     const map = car ? CAR : FOOT;
     const want = new Set<string>();
-    for (const [i, code] of Object.entries(map)) if (pressed[+i] && !this.consumed.has(+i)) want.add(code);
+    const chord = !car && pressed[B.R3] && !this.consumed.has(B.R3);
+    for (const [i, code] of Object.entries(map)) {
+      if (pressed[+i] && !this.consumed.has(+i) && !(chord && +i in TRICK_PAD)) want.add(code);
+    }
+    if (chord) for (const [i, code] of Object.entries(TRICK_PAD)) if (pressed[+i]) want.add(code);
     // Left stick: four keys (the game normalizes the diagonal); all the way out sprints.
     const dead = 0.38;
     if (lx < -dead) want.add('KeyA');
