@@ -265,6 +265,11 @@ export class CatMotion {
     return !!this.held;
   }
 
+  /** Where the walk cycle is, 0..1 (every clip's left hind paw lands at 0); the footsteps follow it. */
+  get gaitPhase(): number {
+    return this.phase;
+  }
+
   /** Sitting and washing (catLook bends the head down to the chest): a few seconds now and then while he sits. */
   get grooming(): boolean {
     const s = this.idleTime - this.groomAt;

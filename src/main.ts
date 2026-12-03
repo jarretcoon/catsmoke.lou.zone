@@ -7,7 +7,10 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { soundscape } from './sound/soundscape';
+import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -1670,6 +1673,7 @@ btnMood.addEventListener('click', guard(cycleTimePreset));
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
+mountEffectsSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -2210,6 +2214,7 @@ function step(now: number, render = true): void {
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase); // footsteps, jump and land, doors (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
@@ -2373,6 +2378,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
+    sound: { bus, soundscape, sfx, ambience, surfaceAt },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,
