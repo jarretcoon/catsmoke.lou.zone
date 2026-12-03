@@ -30,7 +30,7 @@ export const CLIP_NAMES = ['Idle', 'Walk', 'Run', 'Jump', 'Puff', 'VapeRip', 'Be
 export type ClipName = (typeof CLIP_NAMES)[number];
 
 /** What Lou is doing this frame, as far as his body is concerned (set by the game each frame). */
-export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat';
+export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'lounge';
 /** The pose the blend settled on (the HUD names it). 'action' = a one-shot (puff, beg, steal...) is playing. */
 export type MotionPose = 'action' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'air' | 'land' | 'walk' | 'run' | 'idle' | 'snack' | 'pounce' | 'sit' | 'flop';
 
@@ -370,6 +370,7 @@ export class CatMotion {
     else if (mode === 'drive') base = 'drive';
     else if (mode === 'rag') base = 'rag';
     else if (mode === 'seat') base = 'seat';
+    else if (mode === 'lounge') base = 'flop'; // stretched out on a lounger
     else if (mode === 'ride') base = 'ride';
     else if (airborne) base = 'air';
     else if (this.landT > 0 && this.speed < 2.8) base = 'land';

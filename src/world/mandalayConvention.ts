@@ -181,6 +181,7 @@ function buildPlaza(b: WorldBuilder, mg: Merger): void {
   for (const z of [759.2, 768.8]) {
     mg.box(wood, -27.4, 0.5, z, 0.6, 0.12, 2.2, 0);
     mg.box(wood, -27.7, 0.85, z, 0.12, 0.5, 2.2, 0);
+    b.seat({ kind: 'bench', x: -27.4, y: 0, z, h: 0.56, yaw: Math.PI / 2 }); // facing the Strip
     mg.box(steel, -27.4, 0.22, z - 0.9, 0.5, 0.4, 0.08);
     mg.box(steel, -27.4, 0.22, z + 0.9, 0.5, 0.4, 0.08);
   }

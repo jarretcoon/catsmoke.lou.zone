@@ -437,6 +437,10 @@ export function stairs(b: WorldBuilder, x: number, z: number, dir: '+x' | '-x' |
     const pz = dir === '+z' ? z + along : dir === '-z' ? z - along : z;
     const alongX = dir === '+x' || dir === '-x';
     b.box(px, y0, pz, alongX ? stepRun : width, top - y0, alongX ? width : stepRun, material, false, false);
+    // Lou can sit on the middle step, looking back down the way he came (seats.ts)
+    if (i === Math.floor(steps / 2) && stepRun >= 0.6) {
+      b.seat({ kind: 'step', x: px, y: top, z: pz, h: 0.02, yaw: dir === '+x' ? -Math.PI / 2 : dir === '-x' ? Math.PI / 2 : dir === '+z' ? Math.PI : 0 });
+    }
   }
 }
 
