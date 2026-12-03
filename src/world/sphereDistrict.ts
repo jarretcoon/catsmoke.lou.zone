@@ -1205,7 +1205,8 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   const m = M!;
   const cars = new CarLot();
   // ---- Wynn's employee garage between Koval and the Sphere (real: 4–8 decks, open sides; Wynn | Encore team members)
-  deckGarage(b, cars, KOVAL_N + 9, CX - 25, SANDS_Z + SANDS_HALF + 4.5, CZ - 9.5, 4, 'WYNN | ENCORE', 'TEAM MEMBER PARKING', R);
+  // (two decks, stepped back from the Sphere: its skin leans out over this corner and the dome should show over the roof)
+  deckGarage(b, cars, KOVAL_N + 9, CX - 28, SANDS_Z + SANDS_HALF + 4.5, CZ - 10, 2, 'WYNN | ENCORE', 'TEAM MEMBER PARKING', R);
   // ---- West VIP entry on Sands: a black canopy, a gate, a red carpet strip, two hosts
   const vx = CX - 6;
   const vz = SANDS_Z + SANDS_HALF + 4.5;

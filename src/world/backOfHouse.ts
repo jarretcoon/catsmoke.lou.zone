@@ -1129,5 +1129,6 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   ], 'MGM Grand Pool Complex', 302);
   // ---- Venetian / Palazzo self parking behind the Palazzo, south of the Sands Ave curve
   // (the Venetian Expo, its docks on Koval Ln and the old Venetian Lot's ground are sphereDistrict.ts)
-  parkingGarage(b, 104, 140, -392, -346, 5, 'Venetian • Palazzo Self Parking', '+x', 205);
+  // Three decks, not five: the real garage is a low block next to a 112 m Sphere, and at five it hid the dome from Sands Ave and the Strip
+  parkingGarage(b, 104, 140, -392, -346, 3, 'Venetian • Palazzo Self Parking', '+x', 205);
 }

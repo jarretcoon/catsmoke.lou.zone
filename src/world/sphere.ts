@@ -28,10 +28,14 @@ import { LedBoard } from './textures';
  */
 export const CX = 197;
 export const CZ = -355;
-const R = 26;
+const R = 30; // the outside skin (the show dome inside it is RI)
 const CY = 11.3;
 const RI = 24;
 const SKIN_Y0 = 5;
+// The skin is cut at SKIN_Y0 where it is SKIN_R0 wide (the footprint the plaza, door, bridge landing and garages were laid out round),
+// so a bigger R only lifts the sphere: it bulges out above the glass base like the real one and the dome stands 14 m taller.
+const SKIN_R0 = 25.2;
+const SKIN_CY = SKIN_Y0 + Math.sqrt(R * R - SKIN_R0 * SKIN_R0);
 const BASE_R = 22.8;
 const DOOR_A = (150 / 180) * Math.PI;
 const DOOR_HALF = (7 / 180) * Math.PI;
@@ -466,9 +470,9 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
     fog: true,
   });
   Object.assign(skinMat.uniforms, skinU);
-  const thetaSkin = Math.acos((SKIN_Y0 - CY) / R);
+  const thetaSkin = Math.acos((SKIN_Y0 - SKIN_CY) / R);
   const skin = new THREE.Mesh(new THREE.SphereGeometry(R, 144, 80, 0, Math.PI * 2, 0, thetaSkin), skinMat);
-  skin.position.set(CX, CY, CZ);
+  skin.position.set(CX, SKIN_CY, CZ);
   skin.castShadow = true;
   b.scene.add(skin);
 
@@ -488,7 +492,7 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
   }
   // Transom band + door frames
   for (const a of [gap0, gap1]) parts.push(bx(0.3, SKIN_Y0, 0.3, steel, BASE_R * Math.cos(a), SKIN_Y0 / 2, BASE_R * Math.sin(a), -a));
-  const soffitR = Math.sqrt(R * R - (SKIN_Y0 - CY) ** 2);
+  const soffitR = SKIN_R0;
   const soffit = new THREE.Mesh(new THREE.RingGeometry(BASE_R - 0.05, soffitR + 0.02, 144, 1), mat(0x2a2d33, 0.6, 0.3));
   soffit.rotation.x = Math.PI / 2;
   soffit.position.y = SKIN_Y0 - 0.02;
@@ -550,7 +554,7 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
   ];
   const glow = b.light(0xffffff, 26, 70, CX - 30, 9, CZ + 4, 0.05);
   const lookWant = new THREE.Vector3();
-  const centre = new THREE.Vector3(CX, CY, CZ);
+  const centre = new THREE.Vector3(CX, SKIN_CY, CZ);
   const tmpC = new THREE.Color();
   const update = (dt: number, t: number, nt: number, camIn: boolean): void => {
     const cyc = t % (SHOWS * DUR);
@@ -565,7 +569,8 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
     skinU.uMix.value = mix;
     skinU.uTA.value = local;
     skinU.uTB.value = local - DUR;
-    skinU.uBright.value = THREE.MathUtils.lerp(0.82, 0.9, nt);
+    // black glass by day (the LEDs are drowned by the sun, only the sheen and a dim picture show), full show at night
+    skinU.uBright.value = THREE.MathUtils.lerp(0.14, 0.95, nt);
     skinU.uDay.value = 1 - nt;
     skinU.uCam.value.copy(viewer.cam);
     // The eye follows Lou
@@ -760,7 +765,7 @@ function buildBridgeLanding(b: WorldBuilder): void {
   // platform against the Sphere; the "Venetian Bridge stairway" drops to the Koval Ln sidewalk, as on the real site
   const deck = mat(0xb8b2a8, 0.7, 0.15);
   const x0 = CX - 30;
-  const x1 = CX - 26;
+  const x1 = CX - 27.4; // the skin leans out to 27 m over the deck
   const z0 = CZ - 7.2;
   const z1 = CZ + 3.4;
   b.box((x0 + x1) / 2, 7.9, (z0 + z1) / 2, x1 - x0, 0.5, z1 - z0, deck);
