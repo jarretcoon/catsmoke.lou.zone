@@ -1,4 +1,4 @@
 [
-  {"id": "south-aria-garage-fs-night", "label": "Frank Sinatra Dr: the ARIA / Vdara self-park is an open, lit, walkable garage with cars (night)", "time": "night", "tp": [-160, 0.3, 185], "cam": [-1.5708, 0.25, 30], "maxCalls": 1370},
-  {"id": "south-aria-garage-harmon-day", "label": "Harmon Ave: the ARIA / Vdara self-park from the street, four open decks and the stair tower (day)", "time": "day", "tp": [-142, 0.3, 210], "cam": [0, 0.22, 16], "maxCalls": 1540}
+  {"id": "south-aria-garage-fs-night", "label": "Frank Sinatra Dr: the ARIA / Vdara self-park is an open, lit, walkable garage with cars (night)", "time": "night", "tp": [-160, 0.3, 185], "cam": [-1.5708, 0.25, 30], "maxCalls": 1184},
+  {"id": "south-aria-garage-harmon-day", "label": "Harmon Ave: the ARIA / Vdara self-park from the street, four open decks and the stair tower (day)", "time": "day", "tp": [-142, 0.3, 210], "cam": [0, 0.22, 16], "maxCalls": 1318}
 ]

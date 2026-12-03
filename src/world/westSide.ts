@@ -260,6 +260,12 @@ function buildBellagio(b: WorldBuilder): void {
   const glowA = b.light(0x76ecff, 0, 40, -44, 4, 50);
   const glowB = b.light(0xffb86b, 0, 40, -44, 4, 80);
   let showClock = 0;
+  b.onReset(() => {
+    const home = showClock;
+    return () => {
+      showClock = home;
+    };
+  });
   b.every((dt, t, night) => {
     showClock += dt;
     const period = night > 0.5 ? 40 : 70;
