@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
 import { lightPool, lotLight } from './backOfHouse';
-import { mat } from './props';
+import { noteParkedCar } from './carPool';
+import { car, mat } from './props';
+import type { CarKind } from './props';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { signBoard } from './westKit';
 import { spawnShuttle } from './rig';
@@ -81,8 +84,7 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
   signBoard(b, 'RENTAL CAR CENTER', '#1f4a8a', '#ffe9a0', 12, 1.2, BX0 - 0.2, 5.65, bz, -Math.PI / 2, 'ALL THE MAJOR BRANDS • SHUTTLE TO THE AIRPORT', 0.2);
 
   // the yard: four rows of rental cars nosed north-south (every colour a rental fleet has)
-  const palette = [0xf2f2f0, 0x2a2d33, 0x9aa0a8, 0x1f3f7a, 0xb8201e, 0xd9d9d6, 0x6c7078].map((c) => mat(c, 0.45, 0.3));
-  const glass = mat(0x1d2630, 0.2, 0.4);
+  const palette = [0xf2f2f0, 0x2a2d33, 0x9aa0a8, 0x1f3f7a, 0xb8201e, 0xd9d9d6, 0x6c7078];
   const paint = mat(0xe9e9e4, 0.8);
   let n = 0;
   for (const zc of [727.5, 733.5, 739.5, 745.2]) {
@@ -90,12 +92,15 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
     for (let k = 0; k < 8; k++) {
       if ((k * 7 + Math.round(zc)) % 11 === 0) continue; // a gap here and there, the cars that are out
       const x = 38.65 + k * 2.5;
-      const body = palette[n++ % palette.length];
-      mg.box(body, x, 0.62, zc, 1.8, 0.7, 4.3, 0, true);
-      mg.box(glass, x, 1.2, zc - 0.1, 1.55, 0.5, 2.4);
-      mg.box(body, x, 1.47, zc - 0.1, 1.5, 0.06, 2.2);
+      // a real rental car, nose to the north fence: a sedan or an SUV Lou can take (the baked copy is cut out and the moving one stands in its place)
+      const color = palette[n % palette.length];
+      const kind: CarKind = n % 3 === 2 ? 'suv' : 'sedan';
+      n++;
+      const cc = car(kind, color);
+      bakeGroup(cc.group);
+      b.add(cc.group, x, 0, zc, Math.PI);
+      noteParkedCar(b, cc.group, kind, color, cc.length, b.collider(x - 1.0, x + 1.0, zc - cc.length / 2, zc + cc.length / 2, 0, 1.55, true));
     }
-    b.collider(37.4, 57.4, zc - 2.2, zc + 2.2, 0, 1.6, true);
   }
 
   // the airport shuttle: a white bus nosed in by the north fence
