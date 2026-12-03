@@ -626,7 +626,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   onStarsChanged: (n) => {
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
-});
+}, () => world.trafficVehicles);
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -2392,6 +2392,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
+    wanted,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */

@@ -209,6 +209,10 @@ export interface TrafficCar {
   restoreWhen?: (cat: THREE.Vector3) => boolean;
   /** A script has it out of sight: nobody can take it and nothing hits it. */
   away?: boolean;
+  /** A script moves it (the wanted level's cruisers and trucks): the traffic loop leaves it alone, and the other cars treat it as a moving car in its lane. */
+  scripted?: boolean;
+  /** Swaps in the see-through cabin when Lou takes it (for a body that has no car `kind` to open by). */
+  openUp?: () => void;
 }
 
 export interface StripResult {
@@ -745,7 +749,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     const t = clock();
     const hot = cars.find((o) => o.hijacked); // the car the cat is driving
     for (const c of cars) {
-      if (c.hijacked || c.parked) continue;
+      if (c.hijacked || c.parked || c.scripted) continue;
       const pos = c.axis === 'z' ? c.mesh.position.z : c.mesh.position.x;
       let target = c.cruise;
       if (c.axis === 'z') {
