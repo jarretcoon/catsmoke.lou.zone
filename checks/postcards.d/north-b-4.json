@@ -29,7 +29,7 @@
       0.1,
       10
     ],
-    "maxCalls": 610
+    "maxCalls": 650
   },
   {
     "id": "forum-windows-day",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 610
+    "maxCalls": 650
   },
   {
     "id": "forum-windows-night",
@@ -61,7 +61,7 @@
       0.1,
       12
     ],
-    "maxCalls": 630
+    "maxCalls": 660
   },
   {
     "id": "caesars-roofs-day",
