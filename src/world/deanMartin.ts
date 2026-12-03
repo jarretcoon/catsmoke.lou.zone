@@ -272,7 +272,7 @@ function buildDeanMartinRoadNetwork(b: WorldBuilder, mg: Merger): void {
   for (let z = -190; z <= 596; z += 14) {
     const cx = dmCenterX(z);
     // West sidewalk continuous from Twain to South Industrial (clear of cross-arterial road decks)
-    if (Math.abs(z - I15.flamingoZ) > 9 && Math.abs(z - I15.tropZ) > 10 && Math.abs(z + 185) > 7) {
+    if (Math.abs(z - I15.flamingoZ) > 9 && Math.abs(z - I15.harmonZ) > 12 && Math.abs(z - I15.tropZ) > 10 && Math.abs(z + 185) > 7) {
       mg.box(walkMat, cx - 9.4, L1 * 0.6, z, 2.4, L1 * 1.2, 14.4);
     }
     // East sidewalk where real East-side parcels/access exist (Twain, Flamingo, In-N-Out..Home2)
@@ -309,18 +309,8 @@ function buildDeanMartinRoadNetwork(b: WorldBuilder, mg: Merger): void {
   addCW(DM_TROP_X, I15.tropZ - 12.2, 16, 2.6, true);
   addCW(DM_TROP_X, I15.tropZ + 12.2, 16, 2.6, true);
 
-  // Pedestrian stair landing linking Harmon Ave Overpass sidewalk down to Dean Martin Dr
-  const stairMat = mat(0xaba396, 0.85);
-  const NST = 16;
-  const stDx = 24 / NST;
-  for (let i = 0; i < NST; i++) {
-    const sx = -258 + (i + 0.5) * stDx;
-    const sh = ((i + 1) / NST) * 6.8;
-    mg.box(stairMat, sx, sh / 2, 229.2, stDx + 0.05, sh, 2.4);
-    b.collider(sx - stDx / 2, sx + stDx / 2, 228.0, 230.4, 0, sh, false);
-  }
-  mg.box(stairMat, -234, 6.65, 227.5, 3.2, 0.3, 3.8);
-  b.collider(-235.6, -232.4, 225.6, 229.4, 0, 6.8, false);
+  // Harmon Ave is at street level over I-15 now (interstate.ts), so it crosses Dean Martin Dr at grade: zebra stripes across Dean Martin on both sides of the junction
+  for (const dz of [-8.4, 8.4]) addCW(DM_MAIN_X, I15.harmonZ + dz, 15.5, 2.4, true);
 }
 
 // ================================================================ Tropicana South Quadrants (East & West)
@@ -1220,11 +1210,12 @@ function buildBillboardsAndSignals(b: WorldBuilder, mg: Merger): void {
     b.collider(x - 0.16, x + 0.16, z - 0.16, z + 0.16, 0, 6.4, true);
   };
 
-  // Signalized: W Twain Ave (-185), W Flamingo Rd (0), and Tropicana right-turn / pedestrian signals (442.7)
-  // Note: Harmon Ave crosses ABOVE Dean Martin Dr on the I-15 overpass (no surface intersection signals on Dean Martin)
+  // Signalized: W Twain Ave (-185), W Flamingo Rd (0), Harmon Ave (221, at grade now that it crosses I-15 at street level),
+  // and Tropicana right-turn / pedestrian signals (442.7)
   for (const [cx, cz, sLat] of [
     [-223.5, -185, 8],
     [DM_FLAM_X, I15.flamingoZ, 11],
+    [DM_MAIN_X, I15.harmonZ, 9],
   ] as Array<[number, number, number]>) {
     placeSignal(cx - 9, cz - sLat, 0, 'ns', 'flam');
     placeSignal(cx + 9, cz + sLat, Math.PI, 'ns', 'flam');

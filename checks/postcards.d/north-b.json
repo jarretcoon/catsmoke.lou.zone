@@ -1,0 +1,82 @@
+[
+  {
+    "id": "palazzo-shoppes-day",
+    "label": "The Shoppes at the Palazzo: Grimaldi's, Carnevino, Morels, WAKUDA, Stuart Weitzman, Jimmy Choo behind the iron gate arch (day)",
+    "time": "day",
+    "tp": [
+      13,
+      0.3,
+      -360
+    ],
+    "cam": [
+      -1.5708,
+      0.16,
+      11
+    ],
+    "maxCalls": 640
+  },
+  {
+    "id": "palazzo-gate-night",
+    "label": "The Palazzo driveway: iron arch, fountains, St. Croix and Bellusso under glowing arches (night)",
+    "time": "night",
+    "tp": [
+      13,
+      0.3,
+      -340
+    ],
+    "cam": [
+      -1.5708,
+      0.16,
+      11
+    ],
+    "maxCalls": 700
+  },
+  {
+    "id": "venetian-arcade-day",
+    "label": "The Venetian's Strip-level arcade: Zio Gelato, Black Tap, Spirits & Spice, Imagine Exhibitions, the Grand Canal Shoppes directory (day)",
+    "time": "day",
+    "tp": [
+      30,
+      0.3,
+      -276
+    ],
+    "cam": [
+      -1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 640
+  },
+  {
+    "id": "venetian-arcade-night",
+    "label": "Across the Strip to the Venetian arcade: Starbucks, Venetzia, Tumi, the gondola sign, the LED campanile (night)",
+    "time": "night",
+    "tp": [
+      -4,
+      0.3,
+      -262
+    ],
+    "cam": [
+      -1.5708,
+      0.12,
+      9
+    ],
+    "maxCalls": 770
+  },
+  {
+    "id": "campanile-led-night",
+    "label": "The Venetian campanile LED wrap: THE VENETIAN, Gondola Rides, Grand Canal Shoppes (night)",
+    "time": "night",
+    "tp": [
+      10,
+      0.3,
+      -238
+    ],
+    "cam": [
+      -1.5708,
+      -0.25,
+      14
+    ],
+    "maxCalls": 740
+  }
+]

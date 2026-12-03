@@ -632,11 +632,8 @@ function buildHarrahs(b: WorldBuilder): void {
   b.zone("Harrah's Las Vegas", 19, 90, -186, -140);
 
   b.box(31, 0, -206, 22, 10, 34, mat(0xe2d6bf, 0.65), true);
-  // Storefronts, gold canopy over the casino doors, the hotel floor's windows, cornice (stripFronts.ts)
-  casinoRoyaleFront(b, 20, -223, -189, 10, -200);
-  // the real order, south to north: McDonald's under the golden arches, the casino under its gold dome and
-  // magenta sign, the pharmacy with Denny's upstairs and the fork pylon (eastExtras.ts)
-  casinoRoyaleDressing(b, 20, -223, -189, 10, -200);
+  // the Victorian pastel row (McDonald's, the casino, Chipotle, Outback, Best Western, Walgreens + Denny's)
+  // is built in frontageCasinoRoyaleHarrahs.ts, from the frontage stage
   b.zone('Casino Royale', 19, 42, -224, -188);
   b.crowd.tourists.push({ pts: [[16, -142], [16, -224]], prop: 'bag' }, { pts: [[14, -222], [14, -146]], prop: 'camera' });
 }
