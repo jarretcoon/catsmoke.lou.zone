@@ -3,6 +3,9 @@
 
 const fmt = (n, d = 0) => (n == null ? '—' : n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d }));
 
+/** The draw calls of a view vary a little from run to run (crowd and traffic are random: 1,602 then 1,605, 1,707 then 1,714, 720 then 722 on the same view), so a budget allows 3% over before the check fails. */
+export const callsAllowed = (maxCalls) => Math.ceil(maxCalls * 1.03);
+
 /** "2/4" → { i: 2, n: 4 } (1-based); nothing → null (the whole check). */
 export function parseShard(s) {
   if (s == null) return null;
