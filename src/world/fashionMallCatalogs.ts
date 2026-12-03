@@ -2,7 +2,7 @@ import { CATALOGS } from '../shopCatalogs';
 import { drink, food, item } from './northFrontCatalogs';
 
 /*
- * Menus and shelves for the Fashion Show mall's walk-in floor (fashionShowMall.ts): a handful of tenants and the
+ * Menus and shelves for the Fashion Show mall's walk-in floor (fashionShowMall.ts): the south-wall tenants, the cart kiosks and the
  * food court counters. Prices are rounded 2026 mall prices; the effects are cat logic (collectibles pay out degen points).
  */
 
@@ -93,6 +93,118 @@ Object.assign(CATALOGS, {
       food('aa-pretzel', 'Original Pretzel', 'Warm, buttered, salted. Tips ×1.2 for 2 min.', 5, 1.2, 1, 120, '🥨', 'HOUSE'),
       food('aa-nuggets', 'Pretzel Nuggets', 'A bucket of bite-size ones. Sprint +10% for 90 s.', 6, 1, 1.1, 90, '🧂'),
       drink('aa-lemonade', 'Frozen Lemonade', 'An ice-cold brain freeze. Sprint +10% for 90 s.', 5, 0, { speed: 1.1, secs: 90, icon: '🍋' }),
+    ],
+  },
+  'fm-charleys': {
+    title: 'Charley’s Philly Steaks',
+    sub: 'Fashion Show food court • Cheesesteaks off the grill, fresh-cut fries, lemonade',
+    greeting: 'Hey, cat! Everything on it? The grill is hot.',
+    bye: 'Go get a napkin',
+    items: [
+      food('ch-steak', 'Cheesesteak', 'Chopped beef, onions and melted cheese on a long roll. Tips ×1.3 for 2 min.', 13, 1.3, 1, 120, '🥖', 'HOUSE'),
+      food('ch-chicken', 'Chicken Philly', 'Grilled chicken, peppers, white American. Sprint +15% for 2 min.', 12, 1, 1.15, 120, '🍗'),
+      food('ch-fries', 'Fresh-Cut Fries', 'Skin-on, salty, a bucket of them. Tips ×1.2 for 90 s.', 6, 1.2, 1, 90, '🍟'),
+      drink('ch-lemonade', 'Fresh Lemonade', 'Pressed to order, very sour. Sprint +10% for 90 s.', 5, 0, { speed: 1.1, secs: 90, icon: '🍋' }),
+    ],
+  },
+  'fm-jamba': {
+    title: 'Jamba',
+    sub: 'Fashion Show food court • Smoothies, juices and boosts, blended loud',
+    greeting: 'Hi! One large? We can add a boost for free (it is not free).',
+    bye: 'Stay blended',
+    items: [
+      drink('jb-strawberry', 'Strawberry Whirl', 'Strawberries, banana, a lot of ice. Sprint +15% for 2 min.', 8, 0, { speed: 1.15, secs: 120, icon: '🍓' }, 'LOU’S PICK'),
+      drink('jb-mango', 'Mango-a-go-go', 'Thick, orange and cold enough to hurt. Sprint +10% for 2 min.', 8, 0, { speed: 1.1, secs: 120, icon: '🥭' }),
+      drink('jb-greens', 'Greens ’n Ginger', 'Tastes like a lawn. Lou says it works. Sprint +20% for 90 s.', 9, 0, { speed: 1.2, secs: 90, icon: '🥬' }),
+      food('jb-oatmeal', 'Apple Cinnamon Oatmeal', 'A warm cup that tastes like breakfast. Tips ×1.2 for 2 min.', 6, 1.2, 1, 120, '🥣'),
+    ],
+  },
+  'fm-lululemon': {
+    title: 'lululemon',
+    sub: 'Fashion Show • Yoga pants, belt bags and a stretchy everything',
+    greeting: 'Welcome in! Feel free to stretch. The cat is already stretching.',
+    bye: 'Namaste',
+    items: [
+      item('ll-leggings', 'Apparel', 'Align Leggings', 'Buttery soft, not made for tails. Collectible.', 98, { collect: true, degen: [6, 'Downward Cat'] }),
+      item('ll-belt', 'Accessories', 'Everywhere Belt Bag', 'Holds one cigarette and a lighter. Collectible.', 38, { collect: true, degen: [4, 'Hands-Free Lou'] }),
+      item('ll-bottle', 'Merch', 'Insulated Water Bottle', 'Keeps ice for a day. Sprint +10% for 90 s.', 48, { speed: 1.1, secs: 90, icon: '💧' }),
+    ],
+  },
+  'fm-uniqlo': {
+    title: 'UNIQLO',
+    sub: 'Fashion Show • Heattech, fleece, tees and a wall of folded color',
+    greeting: 'Welcome! Everything is folded, please do not nap on the stacks.',
+    bye: 'Thank you',
+    items: [
+      item('uq-tee', 'Apparel', 'Supima Crew Tee', 'A white tee, soft, a bargain. Collectible.', 20, { collect: true, degen: [3, 'Basic Cat'] }),
+      item('uq-fleece', 'Apparel', 'Fleece Pullover', 'Warm enough for a casino air conditioner. Collectible.', 40, { collect: true, degen: [5, 'Fuzzy Lou'] }),
+      item('uq-heat', 'Apparel', 'Heattech Socks', 'Four-pack, mismatched on purpose. Sprint +10% for 90 s.', 12, { speed: 1.1, secs: 90, icon: '🧦' }),
+    ],
+  },
+  'fm-aritzia': {
+    title: 'Aritzia',
+    sub: 'Fashion Show • Cozy sweats, blazers and a very calm soundtrack',
+    greeting: 'Hi there! Let me know if you want a room. Lou may have the big one.',
+    bye: 'See you soon',
+    items: [
+      item('ar-sweat', 'Apparel', 'Cozy Fleece Sweatpants', 'Wide-leg, extremely soft. Collectible.', 98, { collect: true, degen: [6, 'Couch Cat'] }),
+      item('ar-blazer', 'Apparel', 'Oversized Blazer', 'Looks like a boss, fits like a cave. Collectible.', 178, { collect: true, degen: [8, 'Boardroom Lou'] }, 'ICON'),
+      item('ar-tote', 'Accessories', 'Canvas Tote', 'Holds a can of tuna and some regrets. Collectible.', 38, { collect: true, degen: [4, 'Tote Cat'] }),
+    ],
+  },
+  'fm-zara': {
+    title: 'Zara',
+    sub: 'Fashion Show • Fast fashion, loud music, a long fitting line',
+    greeting: 'Hello. New arrivals are on the left. The fitting rooms are full.',
+    bye: 'Thank you',
+    items: [
+      item('zr-jacket', 'Apparel', 'Faux Leather Jacket', 'Black, boxy, a little too cool. Collectible.', 90, { collect: true, degen: [6, 'Biker Cat'] }),
+      item('zr-scarf', 'Accessories', 'Silk Scarf', 'Printed like a casino carpet. Collectible.', 30, { collect: true, degen: [4, 'Scarf Face'] }),
+      item('zr-perfume', 'Fragrance', 'Mini Eau de Parfum', 'Smells like an expensive hallway. Collectible.', 25, { collect: true, degen: [3, 'Perfume Cat'] }),
+    ],
+  },
+  'fm-hm': {
+    title: 'H&M',
+    sub: 'Fashion Show • Basics, bargains and a clearance rack nobody finishes',
+    greeting: 'Hi! The sale rack is at the back. Everything is sale.',
+    bye: 'Thanks for shopping',
+    items: [
+      item('hm-hoodie', 'Apparel', 'Cotton Hoodie', 'Gray, oversized, just right for a nap. Collectible.', 30, { collect: true, degen: [4, 'Hoodie Cat'] }),
+      item('hm-cap', 'Accessories', 'Dad Cap', 'Fits behind the ears. Collectible.', 13, { collect: true, degen: [3, 'Capped Lou'] }),
+      item('hm-socks', 'Apparel', '7-Pack Socks', 'Seven chances to lose one. Sprint +10% for 90 s.', 10, { speed: 1.1, secs: 90, icon: '🧦' }),
+    ],
+  },
+  'fm-phone': {
+    title: 'Phone Cases',
+    sub: 'Fashion Show • Mall kiosk • Cases, cables and a screen protector guy',
+    greeting: 'Hey! Need a case? We do screens, too. Sit still, Lou.',
+    bye: 'Stay protected',
+    items: [
+      item('pc-case', 'Accessories', 'Cat-Ear Phone Case', 'Two little ears on the corner. Collectible.', 25, { collect: true, degen: [4, 'Case of the Cat'] }),
+      item('pc-screen', 'Accessories', 'Screen Protector', 'Installed while you wait, with a lot of bubbles. Collectible.', 15, { collect: true, degen: [3, 'Bubble Free'] }),
+      item('pc-cable', 'Accessories', 'Braided Charging Cable', 'Rainbow, six feet, chewable. Collectible.', 12, { collect: true, degen: [3, 'Fully Charged'] }),
+    ],
+  },
+  'fm-gifts': {
+    title: 'Mall Gifts',
+    sub: 'Fashion Show • Mall kiosk • Magnets, mugs and a snow globe of the Strip',
+    greeting: 'Welcome! Everything says Las Vegas on it. Everything.',
+    bye: 'Enjoy Vegas',
+    items: [
+      item('mg-magnet', 'Souvenirs', 'Strip Fridge Magnet', 'A tiny sign that says WELCOME. Collectible.', 8, { collect: true, degen: [2, 'Magnet Cat'] }),
+      item('mg-mug', 'Souvenirs', 'Dice Coffee Mug', 'Two dice on a mug. Collectible.', 16, { collect: true, degen: [3, 'Lucky Mug'] }),
+      item('mg-globe', 'Souvenirs', 'Strip Snow Globe', 'It snows on the Bellagio. Collectible.', 24, { collect: true, degen: [5, 'Snow Globe Lou'] }, 'ICON'),
+    ],
+  },
+  'fm-watch': {
+    title: 'Watch Repair',
+    sub: 'Fashion Show • Mall kiosk • Batteries, bands and one very patient man',
+    greeting: 'Battery? Band? Give me five minutes and a magnifier.',
+    bye: 'Tick tock',
+    items: [
+      item('wr-battery', 'Repairs', 'Watch Battery Swap', 'Five minutes and a little tool. Collectible.', 15, { collect: true, degen: [3, 'Right on Time'] }),
+      item('wr-band', 'Accessories', 'Leather Watch Band', 'Brown, stitched, replaces the one Lou chewed. Collectible.', 35, { collect: true, degen: [4, 'Band Cat'] }),
+      item('wr-watch', 'Accessories', 'Quartz Dress Watch', 'Gold-tone, a bargain. Collectible.', 65, { collect: true, degen: [6, 'Golden Hour'] }, 'ICON'),
     ],
   },
 });

@@ -177,6 +177,32 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     food('fh-tacos', 'Street Tacos (3)', 'Carnitas, onion, lime. Sprint +15% for 2 min.', 12, 1, 1.15, 120, '🌮'),
     item('fh-donut', 'Dessert', 'Glazed Doughnut', 'Still warm. Sprint +20% for 60 s.', 4, { speed: 1.2, secs: 60, icon: '🍩' }),
   ]),
+  // ================================================================ The LINQ, Strip side and promenade
+  'linq-wine-spirits': cat('The LINQ Wine & Spirits', 'Bottles, cans and a cooler on the Strip • The LINQ', 'Welcome in. Anything cold, anything strong. IDs at the register, Lou.', 'Stay hydrated', [
+    drink('lw-seltzer', 'Hard Seltzer (Tall Can)', 'Ice cold from the back cooler. 🍹 for 90 s.', 6, 90),
+    drink('lw-marg', 'Frozen Margarita To-Go', 'Salt rim, lid, straw. Walk-friendly. 🍹 for 2 min.', 14, 120),
+    drink('lw-whiskey', 'Mini Bourbon', 'A pocket-sized pour. 🍹 for 2 min.', 9, 120),
+    item('lw-cig', 'Smokes', 'Pack of Lights', 'The counter pack, behind the glass. Sprint +10% for 60 s.', 11, { speed: 1.1, secs: 60, icon: '🚬' }),
+    keep('lw-shades', 'Souvenirs', 'LINQ Sunglasses', 'Mirrored, mildly offensive in daylight. Swag.', 12),
+  ]),
+  dunkin: cat('Dunkin’', 'Donuts and coffee • The LINQ', 'Welcome to Dunkin’. America runs on it, and so does Lou.', 'Thanks, have a good one', [
+    food('dk-iced', 'Medium Iced Coffee', 'Cream, sugar, a pink-and-orange cup. Sprint +30% for 60 s.', 5, 1, 1.3, 60, '🧋', 'LOU’S PICK'),
+    item('dk-glazed', 'Donuts', 'Glazed Donut', 'A dozen would be better. Sprint +20% for 60 s.', 2, { speed: 1.2, secs: 60, icon: '🍩' }),
+    food('dk-sandwich', 'Bacon Egg & Cheese', 'On a croissant. Tips ×1.15 for 2 min.', 7, 1.15, 1, 120, '🥐'),
+    food('dk-munchkins', 'Munchkins (25)', 'Bite-sized, shared with nobody. Sprint +15% for 90 s.', 7, 1, 1.15, 90, '🍩'),
+  ]),
+  'hash-house': cat('Hash House A Go Go', 'Twisted farm food • Go big or go home • The LINQ', 'Hi there! Everything here is the size of your head. The chicken is on a rosemary stick.', 'Go big or go home', [
+    food('hh-chicken', 'Sage Fried Chicken & Waffles', 'Two pounds of chicken on a waffle on a stick. Tips ×1.5 for 4 min.', 29, 1.5, 1, 240, '🍗', 'SIGNATURE'),
+    food('hh-hash', 'Andy’s Sage Fried Chicken Hash', 'A tower of hash and eggs. Tips ×1.3 for 3 min.', 24, 1.3, 1, 180, '🍳'),
+    food('hh-pancake', 'Bananas Foster Pancake', 'Wider than a hat. Sprint +25% for 2 min.', 17, 1, 1.25, 120, '🥞'),
+    drink('hh-bloody', 'Bloody Mary', 'Garnished like a salad bar. 🍹 for 2 min.', 15, 120),
+  ]),
+  'off-the-strip': cat('Off The Strip Bistro & Bar', 'Craft beer and libations • Steak, chops, seafood • The LINQ Promenade', 'Pull up a stool. The patio is the best seat on the Promenade.', 'Come back soon', [
+    food('ot-burger', 'The Off The Strip Burger', 'A half-pound on a brioche bun. Tips ×1.25 for 3 min.', 19, 1.25, 1, 180, '🍔', 'LOU’S PICK'),
+    food('ot-wings', 'Smoked Wings', 'A dozen, a lot of napkins. Sprint +15% for 2 min.', 17, 1, 1.15, 120, '🍗'),
+    drink('ot-ipa', 'Craft IPA', 'A pint of something local. 🍹 for 90 s.', 9, 90),
+    drink('ot-old', 'Old Fashioned', 'Stirred, not shaken, over a big cube. 🍹 for 2 min.', 15, 120),
+  ]),
 };
 
 Object.assign(CATALOGS, NORTH_B_CATALOGS);

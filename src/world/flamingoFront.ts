@@ -54,11 +54,11 @@ function bulbMaterial(b: WorldBuilder): THREE.MeshStandardMaterial {
       const pink = i % 2 === 0;
       const g = ctx.createLinearGradient(0, H, 0, 0);
       if (lit) {
-        g.addColorStop(0, pink ? '#5a1030' : '#5a2a08');
-        g.addColorStop(1, pink ? '#8a2a58' : '#8a4a18');
+        g.addColorStop(0, pink ? '#5a0e0a' : '#5a2a08'); // the `pink` gores are the red ones (as in the photos)
+        g.addColorStop(1, pink ? '#8a2418' : '#8a4a18');
       } else {
-        g.addColorStop(0, pink ? '#e0307a' : '#f07a24');
-        g.addColorStop(0.75, pink ? '#ff5fa2' : '#ff9a44');
+        g.addColorStop(0, pink ? '#d8201c' : '#f07a24');
+        g.addColorStop(0.75, pink ? '#ff4a30' : '#ff9a44');
         g.addColorStop(1, '#fbe6cf');
       }
       ctx.fillStyle = g;
@@ -80,18 +80,18 @@ function bulbMaterial(b: WorldBuilder): THREE.MeshStandardMaterial {
           ctx.closePath();
           ctx.fill();
         }
-        neonStroke(ctx, p, pink ? '#ff7cc0' : '#ffb060', lit ? 4 : 2.5);
+        neonStroke(ctx, p, pink ? '#ff8a70' : '#ffd08a', lit ? 4 : 2.5);
       }
       const edge = new Path2D();
       edge.moveTo(x0 + 1, H);
       edge.lineTo(x0 + 1, 0);
-      neonStroke(ctx, edge, '#ffd8ec', lit ? 5 : 3);
+      neonStroke(ctx, edge, '#fff0d8', lit ? 5 : 3);
     }
   };
   const map = canvasTex(W, H, paint(false));
   const em = canvasTex(W, H, paint(true));
   bulbMat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.45 });
-  b.nightGlow(bulbMat, 0.1, 1.15);
+  b.nightGlow(bulbMat, 0.1, 0.75); // lower than the other neon: the night bloom filter washes a red bulb out to peach
   pulse(bulbMat, 'flamingo-bulb');
   return bulbMat;
 }
@@ -102,9 +102,9 @@ function featherMaterial(b: WorldBuilder): THREE.MeshStandardMaterial {
   if (featherMat) return featherMat;
   const S = 256;
   const cols: Array<[string, string, string]> = [
-    ['#ff3f98', '#ffb0d8', '#ff7cc0'],
+    ['#ff3a2a', '#ffd8a8', '#ff8a60'],
     ['#ff7a1a', '#ffd0a0', '#ffb060'],
-    ['#f6d68a', '#fff4dc', '#ffe8b0'],
+    ['#f6e0a0', '#ffffff', '#fff0c0'],
     ['#d0208a', '#ff9ad0', '#ff5cc0'],
   ];
   const paint = (lit: boolean) => (ctx: CanvasRenderingContext2D) => {
@@ -219,6 +219,128 @@ function bloom(b: WorldBuilder, cx: number, y0: number, cz: number): void {
   petalAt(b, petalGeo(1.4, 5.4, 2), fm, new THREE.Vector3(cx, y0 + 10.6, cz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1));
 }
 
+/** A curved panel on the drum: the arc from angle a0 (north end) to a1 (south end) of the half drum of radius r, y0..y1. */
+function drumPanel(b: WorldBuilder, cx: number, cz: number, r: number, y0: number, y1: number, a0: number, a1: number, m: THREE.Material): void {
+  const g = new THREE.CylinderGeometry(r, r, y1 - y0, 20, 1, true, Math.PI + a0, a1 - a0);
+  b.add(mesh(g, m, cx, (y0 + y1) / 2, cz));
+}
+
+function panelMaterial(b: WorldBuilder, w: number, h: number, paint: (lit: boolean) => (ctx: CanvasRenderingContext2D) => void, day: number, night: number): THREE.MeshStandardMaterial {
+  const map = canvasTex(w, h, paint(false));
+  const em = canvasTex(w, h, paint(true));
+  const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0.1, roughness: 0.55 });
+  b.nightGlow(m, day, night);
+  return m;
+}
+
+/** The gold faceted panel of warm bulbs on the Flamingo marquee. */
+function bulbPanel(b: WorldBuilder): THREE.MeshStandardMaterial {
+  return panelMaterial(
+    b,
+    512,
+    256,
+    (lit) => (ctx) => {
+      const nx = 18;
+      const ny = 9;
+      const cw = 512 / nx;
+      const ch = 256 / ny;
+      ctx.fillStyle = lit ? '#120a02' : '#c9a24a';
+      ctx.fillRect(0, 0, 512, 256);
+      for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+          const x0 = i * cw;
+          const y0 = j * ch;
+          if (!lit) {
+            ctx.fillStyle = '#e8cf86';
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.lineTo(x0 + cw, y0);
+            ctx.lineTo(x0 + cw / 2, y0 + ch / 2);
+            ctx.fill();
+            ctx.fillStyle = '#9a7a30';
+            ctx.beginPath();
+            ctx.moveTo(x0, y0 + ch);
+            ctx.lineTo(x0 + cw, y0 + ch);
+            ctx.lineTo(x0 + cw / 2, y0 + ch / 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = lit ? '#fff0b0' : '#fff6d0';
+          ctx.beginPath();
+          ctx.arc(x0 + cw / 2, y0 + ch / 2, Math.min(cw, ch) * 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    },
+    0.15,
+    1.2
+  );
+}
+
+/** The big LED billboard over the main doors (made-up show art: stage light, a script title). */
+function ledScreen(b: WorldBuilder): THREE.MeshStandardMaterial {
+  return panelMaterial(
+    b,
+    768,
+    256,
+    () => (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 768, 256);
+      g.addColorStop(0, '#2a0f6a');
+      g.addColorStop(0.5, '#7a2aa8');
+      g.addColorStop(1, '#c0307a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 768, 256);
+      for (let i = 0; i < 6; i++) {
+        const beam = ctx.createLinearGradient(100 + i * 120, 0, 60 + i * 130, 256);
+        beam.addColorStop(0, 'rgba(255,255,255,0.35)');
+        beam.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(90 + i * 120, 0);
+        ctx.lineTo(120 + i * 120, 0);
+        ctx.lineTo(40 + i * 140, 256);
+        ctx.lineTo(0 + i * 140, 256);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = 'italic 700 92px "Segoe Script", "Brush Script MT", cursive';
+      ctx.fillText('Flamingo', 384, 130);
+      ctx.font = '700 34px Arial, sans-serif';
+      ctx.fillText('LIVE IN THE SHOWROOM  TONIGHT', 384, 190);
+      ctx.fillStyle = '#ffd0ee';
+      ctx.font = '600 22px Arial, sans-serif';
+      ctx.fillText('FLAMINGO.COM', 384, 232);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 758, 246);
+    },
+    0.5,
+    1.15
+  );
+}
+
+/** The blue "THE LINQ - HIGH ROLLER" arrow banner under the bulb panel, as on the real marquee. */
+function linqBanner(b: WorldBuilder): THREE.MeshStandardMaterial {
+  return panelMaterial(
+    b,
+    1024,
+    96,
+    () => (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 1024, 0);
+      g.addColorStop(0, '#2f46d8');
+      g.addColorStop(1, '#7a52e0');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 1024, 96);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.font = '700 58px Arial, sans-serif';
+      ctx.fillText('\u25B2  THE LINQ  \u25AA  HIGH ROLLER  \u25B2', 512, 68);
+    },
+    0.45,
+    1.1
+  );
+}
+
 /** A flat fan of `n` petals in the wall plane facing −x, rooted at (x, y, z), spreading ±spread rad. */
 function fan(b: WorldBuilder, x: number, y: number, z: number, n: number, len: number, w: number, spread: number, cells: number[]): void {
   const fm = featherMaterial(b);
@@ -277,7 +399,7 @@ export interface FlamingoDoors {
  * The Flamingo front on the casino wall at x = `x` (facing −x), z0 (north) … z1 (south), `h` tall, the
  * main doors under the bloom at `doors.main`, the north doors under the lotus fan at `doors.north`.
  */
-export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number, h: number, doors: FlamingoDoors): void {
+export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number, h: number, doors: FlamingoDoors, keepClear: Array<[number, number]> = []): void {
   const cream = mat(0xf3e6d6, 0.7);
   const creamDark = mat(0xe2cdb8, 0.75);
   const pinkTrim = mat(0xe8508a, 0.6);
@@ -321,8 +443,18 @@ export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number
   const drumY0 = 5.4;
   const drum = new THREE.CylinderGeometry(R, R, h - drumY0, 28, 1, true, Math.PI, Math.PI);
   b.add(mesh(drum, cream, dcx, (h + drumY0) / 2, dz, true));
-  b.add(mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 0.16, 28, 1, true, Math.PI, Math.PI), neonPink, dcx, drumY0 + 0.3, dz));
-  b.add(mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 0.16, 28, 1, true, Math.PI, Math.PI), neonPink, dcx, h - 1.55, dz));
+  const neonOrange = new THREE.MeshStandardMaterial({ color: 0xffa060, emissive: 0xff5a1a, emissiveIntensity: 0.15, roughness: 0.4 });
+  const neonBlue = new THREE.MeshStandardMaterial({ color: 0x9ab0ff, emissive: 0x3a58ff, emissiveIntensity: 0.15, roughness: 0.4 });
+  const neonViolet = new THREE.MeshStandardMaterial({ color: 0xc8a0ff, emissive: 0x8a4aff, emissiveIntensity: 0.15, roughness: 0.4 });
+  for (const m of [neonOrange, neonBlue, neonViolet]) b.nightGlow(m, 0.15, 1.05);
+  // the marquee as in the photos: orange lines under a gold panel of warm bulbs and a big LED screen, a blue
+  // "THE LINQ - HIGH ROLLER" banner, blue and violet bands on top
+  for (const dy of [0.3, 0.62]) b.add(mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 0.14, 28, 1, true, Math.PI, Math.PI), neonOrange, dcx, drumY0 + dy, dz));
+  b.add(mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 0.16, 28, 1, true, Math.PI, Math.PI), neonViolet, dcx, h - 1.55, dz));
+  b.add(mesh(new THREE.CylinderGeometry(R + 0.25, R + 0.25, 0.16, 28, 1, true, Math.PI, Math.PI), neonBlue, dcx, h - 2.0, dz));
+  drumPanel(b, dcx, dz, R + 0.12, 5.95, 6.7, 0.28, Math.PI - 0.28, linqBanner(b));
+  drumPanel(b, dcx, dz, R + 0.12, 6.9, 9.7, 0.28, 1.5, bulbPanel(b));
+  drumPanel(b, dcx, dz, R + 0.12, 6.9, 9.7, 1.68, Math.PI - 0.28, ledScreen(b));
   b.add(mesh(new THREE.CylinderGeometry(R + 0.4, R + 0.4, 0.6, 28, 1, false, Math.PI, Math.PI), cream, dcx, h - 0.2, dz));
   const soffit = mesh(new THREE.CircleGeometry(R, 28, Math.PI / 2, Math.PI), mat(0xfff0dc, 0.5, 0, { emissive: 0xffd8b0, emissiveIntensity: 0.3 }), dcx, drumY0, dz);
   soffit.rotation.x = Math.PI / 2;
@@ -359,7 +491,7 @@ export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number
 
   // "Flamingo" in pink neon script on the wall between the two entrances, and over the north doors
   const midZ = (doors.main + doors.north) / 2;
-  b.add(neonPanel(b, 'Flamingo', 17, 4.4, { style: 'script', color: '#ff4fb8', fill: '#e8407e', size: 0.92 }), fx - 0.34, 7.9, midZ, -Math.PI / 2);
+  b.add(neonPanel(b, 'Flamingo', 17, 4.4, { style: 'script', color: '#ffe7a8', fill: '#fff6dc', size: 0.92 }), fx - 0.34, 7.9, midZ, -Math.PI / 2); // warm white bulbs, as on the real sign
   b.add(neonPanel(b, 'Flamingo', 7, 1.8, { style: 'script', color: '#ff4fb8', fill: '#e8407e', size: 0.9 }), fx - 0.34, 4.55, doors.north, -Math.PI / 2);
 
   // the curb monument: a cream slab with the pink script on both faces
@@ -374,6 +506,7 @@ export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number
   let k = 0;
   for (let z = z0 + 5; z < z1 - 3; z += 9) {
     if (Math.abs(z - doors.main) < 8 || Math.abs(z - doors.north) < 6 || Math.abs(z - mz) < 5) continue;
+    if (keepClear.some(([a, c]) => z > a - 2 && z < c + 2)) continue; // storefront bays on the podium
     b.add(planter(2.4, 2.4, 0xff5e9e), 22, 0, z);
     b.collider(20.8, 23.2, z - 1.2, z + 1.2, 0, 0.6);
     b.add(palmTree(7 + (k % 3) * 0.6, false, 70 + k), 22, 0.6, z);
@@ -393,7 +526,7 @@ export function flamingoFront(b: WorldBuilder, x: number, z0: number, z1: number
 
 /** The Flamingo tower: "Flamingo" neon script near the top and the pink neon corner strip topped by a flamingo emblem. */
 export function flamingoTowerSigns(b: WorldBuilder, faceX: number, z: number, top: number, cornerZ: number): void {
-  b.add(neonPanel(b, 'Flamingo', 15, 3.6, { style: 'script', color: '#ff4fb8', fill: '#ff8ac4', size: 0.9 }), faceX - 0.3, top - 3.2, z, -Math.PI / 2);
+  b.add(neonPanel(b, 'Flamingo', 15, 3.6, { style: 'script', color: '#ff3a3a', fill: '#ff8a80', size: 0.9 }), faceX - 0.3, top - 3.2, z, -Math.PI / 2); // red on the tower, as in the night photos
   const strip = new THREE.MeshStandardMaterial({ color: 0xff8ac0, emissive: 0xff3f9a, emissiveIntensity: 0.15, roughness: 0.4 });
   b.nightGlow(strip, 0.15, 1.05);
   b.add(mesh(new THREE.BoxGeometry(0.35, top - 4, 0.35), strip, faceX - 0.2, 2 + (top - 4) / 2, cornerZ));
