@@ -16,13 +16,22 @@
  * Polls only while a controller is connected. Under the hood: synthetic KeyboardEvents on window, which is
  * exactly what main.ts listens to.
  */
+/** Which printed labels the controller's buttons carry (the standard mapping is by position: index 0 is the bottom button). */
+export type PadLayout = 'xbox' | 'playstation' | 'switch';
+
+export function detectLayout(id: string): PadLayout {
+  if (/054c|dualshock|dualsense|playstation|ps[3-5]|wireless controller/i.test(id) && !/xbox/i.test(id)) return 'playstation';
+  if (/057e|pro controller|joy-?con|switch/i.test(id)) return 'switch';
+  return 'xbox';
+}
+
 export interface PadHooks {
   started(): boolean;
   driving(): boolean;
   orbit(dYaw: number, dPitch: number): void;
   openMenu(): void;
   /** The pad was used (true) or the keyboard / mouse took over again (false): swap the hints. */
-  onActive(active: boolean): void;
+  onActive(active: boolean, layout?: PadLayout): void;
 }
 
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
@@ -44,6 +53,8 @@ export class PadControls {
   private prevButtons: boolean[] = [];
   private navCooldown = 0;
   private active = false;
+  /** The id of the controller whose layout the HUD is showing. */
+  private shownId = '';
   /** Buttons that just worked a menu (closed it, pressed in it): the game ignores them until they're let go, or the
    *  B that closed the menu would also hop on a ride, and the View that put the phone away would take it out again. */
   private consumed = new Set<number>();
@@ -94,7 +105,8 @@ export class PadControls {
   private setActive(on: boolean): void {
     if (on === this.active) return;
     this.active = on;
-    this.hooks.onActive(on);
+    this.hooks.onActive(on, on ? detectLayout(this.pad()?.id ?? '') : undefined);
+    this.shownId = on ? (this.pad()?.id ?? '') : '';
     if (!on) this.setFocus(null);
   }
 
@@ -117,7 +129,14 @@ export class PadControls {
     for (const i of [...this.consumed]) if (!pressed[i]) this.consumed.delete(i);
     const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
     const used = pressed.some(Boolean) || Math.hypot(lx, ly) > 0.3 || Math.hypot(rx, ry) > 0.3;
-    if (used) this.setActive(true);
+    if (used) {
+      this.setActive(true);
+      // A different controller picked up (an Xbox pad, then a DualSense): its buttons are labelled differently.
+      if (p.id !== this.shownId) {
+        this.shownId = p.id;
+        this.hooks.onActive(true, detectLayout(p.id));
+      }
+    }
     if (document.hidden) {
       this.releaseAll();
       this.prevButtons = pressed;
