@@ -10,7 +10,9 @@
  * that) and resumed by every later gesture if the browser suspended it. Nothing is built, fetched or decoded before
  * then, so the sound costs the page's load time nothing. All of it is procedural: no audio files.
  */
-import { getEffectsGain, getVolumeGain, isSoundOn, onVolumeChange } from '../audioPrefs';
+import { getEffectsGain, getVolumeGain, isBackgroundOn, isSoundOn, onVolumeChange } from '../audioPrefs';
+import { LOOP_RATE, renderLoop } from './loops';
+import type { LoopKind } from './loops';
 
 export type Channel = 'sfx' | 'amb';
 
@@ -26,6 +28,26 @@ export interface PlayOpts {
 /** No more than this many one-shot voices at once; the rest are dropped (a steps-and-clicks storm cannot pile up). */
 const MAX_VOICES = 16;
 
+/** A looping bed on a channel: fade it with set(), move a spatial one with at(), and let it go with stop(). */
+export interface Loop {
+  /** Fade to this gain (0..1+) with time constant tc seconds. */
+  set(gain: number, tc?: number): void;
+  /** Where the sound is in the world (only for a spatial loop): the listener's position and facing say how it pans. */
+  at(x: number, y: number, z: number): void;
+  /** The lowpass cutoff in Hz (only for a filtered loop): a wall between the sound and Lou muffles it. */
+  cutoff(hz: number, tc?: number): void;
+  /** Fade out over about this many seconds, then stop and free it. */
+  stop(fade?: number): void;
+}
+
+export interface LoopOpts {
+  channel?: Channel;
+  /** Pan and place it in the world with a panner. */
+  spatial?: boolean;
+  /** Put a lowpass in front, for muffling. */
+  filter?: boolean;
+}
+
 type WithWebkit = typeof window & { webkitAudioContext?: typeof AudioContext };
 
 class AudioBus {
@@ -36,6 +58,11 @@ class AudioBus {
   private buffers = new Map<string, AudioBuffer>();
   private noises = new Map<string, AudioBuffer>();
   private live = 0;
+  private worker: Worker | null | undefined; // undefined: not tried yet; null: no worker available (draw on the main thread)
+  private pending = new Set<LoopKind>();
+  private idleQueue: Array<() => void> = [];
+  private idleBusy = false;
+  private idleStarted = false;
   /** True once the page has had a gesture and the context was created (it may still be resuming). */
   unlocked = false;
 
@@ -60,6 +87,11 @@ class AudioBus {
   /** Can sound be heard right now: a running context, and the player has not muted the game. */
   get audible(): boolean {
     return !!this.ctx_ && this.ctx_.state === 'running' && isSoundOn();
+  }
+
+  /** Can the background (places, wind, water) be heard: the game has sound, and Background is on. */
+  get background(): boolean {
+    return this.audible && isBackgroundOn();
   }
 
   /** Run `cb` when the context exists (at once if it already does). Used by beds that start with the first touch. */
@@ -100,6 +132,7 @@ class AudioBus {
     this.chan = { sfx, amb };
     this.applyGains(true);
     void ctx.resume().catch(() => undefined);
+    this.pump();
     const todo = this.waiting.splice(0);
     for (const cb of todo) {
       try {
@@ -122,13 +155,14 @@ class AudioBus {
   }
 
   /** A cached AudioBuffer drawn from `make(sampleRate)` the first time it is asked for. */
-  buffer(key: string, make: (sampleRate: number) => Float32Array): AudioBuffer | null {
+  buffer(key: string, make: (sampleRate: number) => Float32Array, rate?: number): AudioBuffer | null {
     const ctx = this.ctx_;
     if (!ctx) return null;
     let b = this.buffers.get(key);
     if (!b) {
-      const data = make(ctx.sampleRate);
-      b = ctx.createBuffer(1, data.length, ctx.sampleRate);
+      const sr = rate ?? ctx.sampleRate; // beds are drawn at a low rate of their own (loops.ts)
+      const data = make(sr);
+      b = ctx.createBuffer(1, data.length, sr);
       b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
       this.buffers.set(key, b);
     }
@@ -166,6 +200,164 @@ class AudioBus {
       this.noises.set(key, b);
     }
     return b;
+  }
+
+  /**
+   * Run a task at leisure: once the engine exists, one queued task about every 45 ms (the first after a second), never
+   * while the tab is hidden. Sounds that are costly to draw are drawn here (warm.ts), so no frame pays for them.
+   */
+  idle(task: () => void): void {
+    this.idleQueue.push(task);
+    this.pump();
+  }
+
+  private pump(): void {
+    if (this.idleBusy || !this.ctx_ || this.idleQueue.length === 0) return;
+    this.idleBusy = true;
+    const wait = this.idleStarted ? 45 : 1000;
+    this.idleStarted = true;
+    setTimeout(() => {
+      this.idleBusy = false;
+      if (!document.hidden) {
+        try {
+          this.idleQueue.shift()?.();
+        } catch (e) {
+          console.warn('sound: a task failed', e);
+        }
+      }
+      this.pump();
+    }, wait);
+  }
+
+  /** Is this buffer already drawn? */
+  has(key: string): boolean {
+    return this.buffers.has(key);
+  }
+
+  /**
+   * The looping buffer for a bed, or null while it is still being drawn (ask again next frame). A loop takes 20 to
+   * 60 ms to draw, so it is drawn in a worker (loopWorker.ts): walking through a door never costs a frame.
+   */
+  loopBuffer(kind: LoopKind): AudioBuffer | null {
+    const have = this.buffers.get('loop:' + kind);
+    if (have) return have;
+    if (!this.ctx_ || this.pending.has(kind)) return null;
+    this.pending.add(kind);
+    this.draw(kind);
+    return null;
+  }
+
+  private drawn(kind: LoopKind, data: Float32Array): void {
+    this.pending.delete(kind);
+    const ctx = this.ctx_;
+    if (!ctx) return;
+    const b = ctx.createBuffer(1, data.length, LOOP_RATE);
+    b.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
+    this.buffers.set('loop:' + kind, b);
+  }
+
+  private draw(kind: LoopKind): void {
+    if (this.worker === undefined) {
+      try {
+        const w = new Worker(new URL('./loopWorker.ts', import.meta.url), { type: 'module' });
+        w.onmessage = (e: MessageEvent<{ kind: LoopKind; data: Float32Array }>) => this.drawn(e.data.kind, e.data.data);
+        w.onerror = () => {
+          // the worker could not start: draw what is waiting here instead, one loop at a time
+          this.worker = null;
+          w.terminate();
+          let i = 0;
+          for (const k of this.pending) setTimeout(() => this.drawn(k, renderLoop(k, LOOP_RATE)), 40 * i++);
+        };
+        this.worker = w;
+      } catch {
+        this.worker = null;
+      }
+    }
+    if (this.worker) this.worker.postMessage(kind);
+    else setTimeout(() => this.drawn(kind, renderLoop(kind, LOOP_RATE)), 0);
+  }
+
+  /** Where Lou is and which way the camera faces (x, z of the forward direction): the panner of a spatial loop reads this. */
+  listen(x: number, y: number, z: number, fx: number, fz: number): void {
+    const l = this.ctx_?.listener;
+    if (!l) return;
+    const len = Math.hypot(fx, fz) || 1;
+    if (l.positionX) {
+      l.positionX.value = x;
+      l.positionY.value = y;
+      l.positionZ.value = z;
+      l.forwardX.value = fx / len;
+      l.forwardY.value = 0;
+      l.forwardZ.value = fz / len;
+      l.upX.value = 0;
+      l.upY.value = 1;
+      l.upZ.value = 0;
+    } else {
+      // older Safari: no AudioParams on the listener
+      l.setPosition(x, y, z);
+      l.setOrientation(fx / len, 0, fz / len, 0, 1, 0);
+    }
+  }
+
+  /** Start a looping bed from a buffer (silent until set()); null before the first gesture or without a buffer. */
+  loop(buf: AudioBuffer | null, o: LoopOpts = {}): Loop | null {
+    const ctx = this.ctx_;
+    const dest = this.out(o.channel ?? 'amb');
+    if (!buf || !ctx || !dest) return null;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const nodes: AudioNode[] = [src];
+    let filter: BiquadFilterNode | null = null;
+    if (o.filter) {
+      filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 20000;
+      nodes.push(filter);
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    nodes.push(gain);
+    let panner: PannerNode | null = null;
+    if (o.spatial) {
+      panner = ctx.createPanner();
+      panner.panningModel = 'equalpower';
+      panner.distanceModel = 'linear';
+      panner.rolloffFactor = 0; // loudness is decided in code (water.ts); the panner only places the sound left or right
+      panner.maxDistance = 100000;
+      nodes.push(panner);
+    }
+    for (let i = 0; i + 1 < nodes.length; i++) nodes[i].connect(nodes[i + 1]);
+    nodes[nodes.length - 1].connect(dest);
+    src.start(0, Math.random() * buf.duration); // each starts at a different point, so two of a kind never phase together
+    let done = false;
+    const p = panner;
+    return {
+      set: (g, tc = 0.2) => {
+        if (!done) gain.gain.setTargetAtTime(g, ctx.currentTime, tc);
+      },
+      at: (x, y, z) => {
+        if (!p || done) return;
+        if (p.positionX) {
+          p.positionX.value = x;
+          p.positionY.value = y;
+          p.positionZ.value = z;
+        } else p.setPosition(x, y, z);
+      },
+      cutoff: (hz, tc = 0.2) => {
+        if (filter && !done) filter.frequency.setTargetAtTime(hz, ctx.currentTime, tc);
+      },
+      stop: (fade = 0.4) => {
+        if (done) return;
+        done = true;
+        const t = ctx.currentTime;
+        gain.gain.setTargetAtTime(0, t, fade / 3);
+        src.stop(t + fade + 0.15);
+        src.onended = () => {
+          for (const n of nodes) n.disconnect();
+        };
+      },
+    };
   }
 
   /** Play a buffer once. Returns the source, or null when it was dropped (muted, not running, or too many voices). */
