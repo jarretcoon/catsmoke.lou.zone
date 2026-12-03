@@ -2,13 +2,17 @@
  * The player's sound settings, kept in localStorage like brightness.ts. Four things, all of them heard at once:
  * - Volume: the master slider, in front of every sound the game makes;
  * - Effects: the second slider, for everything that is not music (steps, clicks, cars, ambience, water);
+ * - Music: the third, for the generative music bed (sound/music.ts);
  * - Sound on/off: a real mute, for the whole game (effects, background and music);
  * - Background on/off (the [N] key): the place sounds, the wind and the water, without touching the steps or clicks.
+ * - Captions on/off: a line of text for each sound that plays (for players who cannot hear it), off by default.
  * Every audio module takes its output from `sound/bus.ts`, which reads these and listens with onVolumeChange().
  */
 const VOLUME_KEY = 'smoking-cat-sim.volume';
 const EFFECTS_KEY = 'smoking-cat-sim.effects';
+const MUSIC_KEY = 'smoking-cat-sim.music';
 const SOUND_KEY = 'smoking-cat-sim.sound';
+const CAPTIONS_KEY = 'smoking-cat-sim.captions';
 /** The background switch has been saved under this key since it began (ambience.ts), so a saved Off still means Off. */
 const BACKGROUND_KEY = 'catsmoke.ambience';
 
@@ -35,6 +39,9 @@ function save(key: string, v: number, fallback: number): void {
 
 let volume = load(VOLUME_KEY, 1);
 let effects = load(EFFECTS_KEY, 1);
+/** The music starts a little under full: it is a bed, not the show. */
+export const MUSIC_DEFAULT = 0.7;
+let music = load(MUSIC_KEY, MUSIC_DEFAULT);
 let soundOn = (() => {
   try {
     return localStorage.getItem(SOUND_KEY) !== 'off';
@@ -48,6 +55,14 @@ let backgroundOn = (() => {
     return localStorage.getItem(BACKGROUND_KEY) !== 'off';
   } catch {
     return true;
+  }
+})();
+
+let captionsOn = (() => {
+  try {
+    return localStorage.getItem(CAPTIONS_KEY) === 'on';
+  } catch {
+    return false;
   }
 })();
 
@@ -89,10 +104,43 @@ export function setEffects(v: number): void {
   notify();
 }
 
+/** The Music slider's value, 0-1. */
+export function getMusic(): number {
+  return music;
+}
+
+export function getMusicGain(): number {
+  return music * music;
+}
+
+export function setMusic(v: number): void {
+  if (!Number.isFinite(v)) return;
+  music = clamp(v);
+  save(MUSIC_KEY, music, MUSIC_DEFAULT);
+  notify();
+}
+
 /** Called whenever a sound setting changes (from any slider or switch). Returns an unsubscribe function. */
 export function onVolumeChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
+}
+
+/** Are sound captions on (off until the player turns them on)? */
+export function isCaptionsOn(): boolean {
+  return captionsOn;
+}
+
+export function setCaptionsOn(on: boolean): void {
+  if (captionsOn === on) return;
+  captionsOn = on;
+  try {
+    if (on) localStorage.setItem(CAPTIONS_KEY, 'on');
+    else localStorage.removeItem(CAPTIONS_KEY);
+  } catch {
+    /* private mode: just don't remember */
+  }
+  notify();
 }
 
 /** Is the background sound (places, wind, water, the airport's jets) on? */
@@ -146,6 +194,8 @@ interface SliderSpec {
   title: string;
   get: () => number;
   set: (v: number) => void;
+  /** Where a double-click puts it back (the default). */
+  reset: number;
 }
 
 /** A labelled range slider ("Volume 100%") for the menu, placed before `anchor`; double-click resets it. */
@@ -175,7 +225,7 @@ function mountSlider(spec: SliderSpec, anchor?: Element | null): HTMLLabelElemen
   };
   show();
   input.addEventListener('input', () => spec.set(parseFloat(input.value)));
-  label.addEventListener('dblclick', () => spec.set(1));
+  label.addEventListener('dblclick', () => spec.set(spec.reset));
   onVolumeChange(show);
   label.append(text, input);
   anchor?.before(label);
@@ -184,10 +234,15 @@ function mountSlider(spec: SliderSpec, anchor?: Element | null): HTMLLabelElemen
 
 /** The master slider ("Volume 100%"). */
 export function mountVolumeSlider(anchor?: Element | null): HTMLLabelElement {
-  return mountSlider({ name: 'Volume', title: 'Master volume', get: getVolume, set: setVolume }, anchor);
+  return mountSlider({ name: 'Volume', title: 'Master volume', get: getVolume, set: setVolume, reset: 1 }, anchor);
 }
 
 /** The Effects slider: steps, clicks, cars, water and the background sound (not the music). */
 export function mountEffectsSlider(anchor?: Element | null): HTMLLabelElement {
-  return mountSlider({ name: 'Effects', title: 'Effects volume (steps, clicks, cars, water, background)', get: getEffects, set: setEffects }, anchor);
+  return mountSlider({ name: 'Effects', title: 'Effects volume (steps, clicks, cars, water, background)', get: getEffects, set: setEffects, reset: 1 }, anchor);
+}
+
+/** The Music slider: the generative bed that follows Lou (it softens by itself in shops, calls and shows). */
+export function mountMusicSlider(anchor?: Element | null): HTMLLabelElement {
+  return mountSlider({ name: 'Music', title: 'Music volume', get: getMusic, set: setMusic, reset: MUSIC_DEFAULT }, anchor);
 }
