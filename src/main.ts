@@ -1,4 +1,5 @@
 import './firstPaint';
+import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
 import { markAlive, showFatal, watchContext } from './fatal';
 import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
@@ -36,6 +37,8 @@ import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmet
 import { GoalTracker } from './goals';
 import { hasPerk, legacyMult } from './legend';
 import { LegendUi } from './legendUi';
+import { AccessUi } from './accessUi';
+import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -70,6 +73,8 @@ const promptEl = $('prompt-pill');
 const toastEl = $('toast-banner');
 const heatMeter = $('heat-meter');
 const heatFill = $('heat-fill');
+const heatPct = $('heat-pct');
+const heatBar = $('heat-bar');
 const titleScreen = $('title-screen');
 const btnContinue = $<HTMLButtonElement>('btn-continue');
 const btnNewGame = $<HTMLButtonElement>('btn-new-game');
@@ -406,6 +411,13 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-open-legend]')) {
     legend.open();
   });
 }
+// Accessibility & controls: from the pause menu and the title card (keys and display options work before the game starts too).
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-access]')) {
+  b.addEventListener('click', () => {
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    access.open();
+  });
+}
 
 // ---------------------------------------------------------------- shops & casinos
 const casino = new CasinoController(sfx, {
@@ -657,7 +669,8 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || menuOpen() || phone.busy();
+const access = new AccessUi();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -2233,7 +2246,7 @@ function step(now: number, render = true): void {
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
     if (res.impact > 2) {
-      camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
         sfx.playHonk(); // the other driver
@@ -2374,7 +2387,7 @@ function step(now: number, render = true): void {
   const useVape = S.deviceMode === 'vape';
   getTipWorld(useVape, tipPos);
   const isPuffing = puffTimer > 0.2;
-  const flicker = 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
+  const flicker = reduceMotion() ? 0.85 : 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
   const cigActive = S.deviceMode === 'cig' && S.isLit;
   // The glow sits ~40 cm out in front of the tip, small and dim: right at the tip it was 5 cm from Lou's white
   // chest and washed his whole face orange. Out here it still warms the smoke and the sidewalk at night.
@@ -2401,7 +2414,12 @@ function step(now: number, render = true): void {
     updatePrompt();
     const chasing = crowd.anyChasing();
     heatMeter.hidden = !chasing;
-    if (chasing) heatFill.style.width = `${Math.round(crowd.heat(catHolder.position) * 100)}%`;
+    if (chasing) {
+      const heat = Math.round(crowd.heat(catHolder.position) * 100);
+      heatFill.style.width = `${heat}%`;
+      heatPct.textContent = `${heat}%`;
+      heatBar.setAttribute('aria-valuenow', String(heat));
+    }
     if (started && goals.check(S)) save();
   }
   zoneTimer += dt;
@@ -2413,7 +2431,7 @@ function step(now: number, render = true): void {
   if (mapTimer > 0.1) {
     mapTimer = 0;
     const markers: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
-    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', size: g.mode === 'chase' ? 3.4 : 2.2 });
+    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
     minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);

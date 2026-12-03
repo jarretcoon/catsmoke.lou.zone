@@ -127,6 +127,19 @@ export class Minimap {
         ctx.fillText(m.glyph, px, py);
       } else if (m.shape === 'square') {
         ctx.fillRect(px - r, py - r, r * 2, r * 2);
+      } else if (m.shape === 'diamond') {
+        // A different shape with a white edge, so "chasing" doesn't depend on telling red from blue apart.
+        const d = r * 1.35;
+        ctx.beginPath();
+        ctx.moveTo(px, py - d);
+        ctx.lineTo(px + d, py);
+        ctx.lineTo(px, py + d);
+        ctx.lineTo(px - d, py);
+        ctx.closePath();
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
       } else {
         ctx.beginPath();
         ctx.arc(px, py, r, 0, Math.PI * 2);

@@ -172,7 +172,7 @@ export class Phone {
             </div>
             <div class="lp-home">
               <div class="lp-widgets">
-                <button type="button" class="lp-widget lp-widget--map" data-app="map" aria-label="Open the map"><canvas class="lp-mini"></canvas><span class="lp-widget-zone"></span></button>
+                <button type="button" class="lp-widget lp-widget--map" data-app="map" aria-label="Open the map"><canvas class="lp-mini" aria-hidden="true"></canvas><span class="lp-widget-zone"></span></button>
                 <button type="button" class="lp-widget lp-widget--degen" data-app="goals" aria-label="Degen Points and goals">
                   <span class="lp-w-label">Degen Points</span><strong class="lp-w-points">0</strong><span class="lp-w-rank"></span>
                   <span class="lp-w-cash"></span>
