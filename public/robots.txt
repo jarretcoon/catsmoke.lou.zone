@@ -1,0 +1,3 @@
+# Smoking Cat Simulator: everything is public. The anonymous stats endpoint is not a page.
+User-agent: *
+Disallow: /api/

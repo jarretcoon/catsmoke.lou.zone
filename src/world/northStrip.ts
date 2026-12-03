@@ -22,6 +22,7 @@ import { buildFashionAnchors } from './fashionShowAnchors';
 import { buildWynnFront } from './wynnFront';
 import { buildConvFront } from './convFront';
 import { buildFashionMall } from './fashionShowMall';
+import { buildDowntown } from './downtownFront';
 import { buildGolfCourse } from './wynnGolf';
 import { bulbPath, bulbRect, letterFace, letters, neonPanel } from './signKit';
 
@@ -57,6 +58,7 @@ export function buildNorthStrip(b: WorldBuilder): void {
   buildMonorail(b);
   buildFontainebleau(b);
   buildSaharaDistrict(b); // Sahara Ave, the Sahara, Bonanza, the Festival Grounds and the STRAT (saharaDistrict.ts)
+  buildDowntown(b); // past the north edge: Charleston, the motel strip and Fremont St with the canopy and the casinos (downtownFront.ts)
   buildSaharaFront(b); // the Sahara's restaurant row: Casbar, Chickie's & Pete's, Bazaar Meat, Beers & Bets, 800° (saharaFront.ts)
   addSidewalkCrowds(b);
 }
@@ -616,9 +618,10 @@ function buildResortsWorld(b: WorldBuilder): void {
   b.add(resortsWorldTowerSign(b, 18, 2.6), -83.45, 59, -650, HALF_PI);
 
   // Podium + the giant LED wall facing the Strip
-  b.box(-48, 0, -628, 36, 22, 80, mat(0x4a1612, 0.35, 0.55), true);
+  // (the solid podium box is the walk-in casino now: resortsWorldInterior.ts, same footprint and height)
   b.add(mesh(new THREE.BoxGeometry(36.6, 1.2, 80.6), mat(0xb87333, 0.3, 0.8), -48, 21.6, -628));
-  b.add(mesh(new THREE.BoxGeometry(0.3, 2.4, 79), glassGlow(b, 0x2a1410, 0xffc890, 1.4), -29.9, 1.2, -628));
+  const rwStrip = glassGlow(b, 0x2a1410, 0xffc890, 1.4);
+  for (const [z0, z1] of [[-667.5, -662], [-656, -600], [-594, -588.5]]) b.add(mesh(new THREE.BoxGeometry(0.3, 2.4, z1 - z0), rwStrip, -29.9, 1.2, (z0 + z1) / 2)); // the glow strip skips the two doors
   const wallLed = new LedBoard('RESORTS WORLD', ['HILTON • CONRAD • CROCKFORDS', 'ZOUK NIGHTCLUB • TONIGHT', 'FAMOUS FOODS STREET EATS', 'THEATRE • LIVE THIS WEEKEND', 'AYU DAYCLUB • HEATED POOLS'], ['#d0142c', '#ff7a00', '#b0005a', '#ffb000', '#7a2cff'], 512, 256);
   b.add(part(new THREE.PlaneGeometry(40, 17.5), new THREE.MeshBasicMaterial({ map: wallLed.tex }), -29.7, 11.2, -628, HALF_PI));
   b.add(mesh(new THREE.BoxGeometry(0.4, 18.2, 40.8), mat(0x111114, 0.5, 0.4), -29.95, 11.2, -628));
@@ -1935,10 +1938,14 @@ function buildFontainebleau(b: WorldBuilder): void {
   const zN = -822;
   plaza(b, 19, 30, zS, zN, '#e4e2dc', '#c7c4bc');
   const white = mat(0xf2f1ee, 0.5, 0.2);
-  b.box(38, 0, -765, 16, 12, 54, white, true);
+  // the white podium box is the walk-in casino now (fontainebleauInterior.ts: same footprint and height)
   // Lit blue glass bands, not light tubes: at 1.3 white they bloomed into a white haze over the whole podium.
   const blueGlow = glassGlow(b, 0x1c3a6c, 0x8fb8f0, 0.5);
-  for (const y of [4.5, 9]) b.add(mesh(new THREE.BoxGeometry(16.3, 1.4, 54.3), blueGlow, 38, y, -765));
+  // The podium is hollow now, so the bands are rings round the outside (slabs would cap the casino); the west band skips the two doors.
+  for (const y of [4.5, 9]) {
+    for (const [w, d, x, z] of [[16.3, 0.3, 38, -792], [16.3, 0.3, 38, -738], [0.3, 53.7, 46, -765]]) b.add(mesh(new THREE.BoxGeometry(w, 1.4, d), blueGlow, x, y, z));
+    for (const [z0, z1] of [[-792, -787.9], [-783.1, -768.5], [-761.5, -738]]) b.add(mesh(new THREE.BoxGeometry(0.3, 1.4, z1 - z0), blueGlow, 30, y, (z0 + z1) / 2));
+  }
   // Blue glass in a white mullion grid
   const fbSkin: FacadeSpec = { wall: '#dfe8f2', mullion: '#e8f0f8', glass: '#2f66a0', lit: '#e8f2ff', cols: 10, rows: 34, style: 2, seed: 250 };
   const fcx = -10;

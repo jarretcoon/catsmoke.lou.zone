@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
+import { buildCar as buildVehicle, canOpenCar, driverSeat } from './vehicles';
 import type { TrafficCar } from './strip';
 
 /**
@@ -247,12 +248,28 @@ export function promoteFarCar(far: FarCar): TrafficCar {
     halfLen: built.length / 2 + 0.3,
     axis,
     kind: far.kind,
+    color: far.color,
     far,
   };
   far.taken = true;
   far.freed = false;
   traffic?.push(tc);
   return tc;
+}
+
+/** Lou's car: swap the closed body for one with a see-through cabin (seats, dash, wheel) so he shows at the wheel. */
+export function openUpCar(tc: TrafficCar): void {
+  if (tc.opened || tc.color === undefined || !tc.kind || !canOpenCar(tc.kind)) return;
+  const built = buildVehicle(tc.kind, tc.color, true);
+  bakeGroup(built.group);
+  for (const ch of [...tc.mesh.children]) tc.mesh.remove(ch);
+  for (const ch of [...built.group.children]) tc.mesh.add(ch);
+  tc.opened = true;
+}
+
+/** Where Lou stands in a car with an open cabin, or null when its body is closed. */
+export function openSeat(tc: TrafficCar): THREE.Vector3 | null {
+  return tc.opened && tc.kind ? driverSeat(tc.kind) : null;
 }
 
 /** A promoted car is gone for good (ditched and far away): remove it and let its district take the instance back. */

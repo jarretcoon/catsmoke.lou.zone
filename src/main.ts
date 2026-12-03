@@ -7,6 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
+import { mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -23,7 +24,7 @@ import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, promoteFarCar, refreshBlockers } from './world/carPool';
+import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -1242,6 +1243,7 @@ function exitRide(msg?: string): void {
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   driving.enter(car);
+  openUpCar(car);
   S.stats.carsStolen += 1;
   crime(1.6);
   emit('car-stolen', {});
@@ -1642,8 +1644,12 @@ btnDance.addEventListener('click', guard(triggerDance));
 btnBus.addEventListener('click', guard(toggleRide));
 btnInteract.addEventListener('click', guard(triggerInteract));
 btnMood.addEventListener('click', guard(cycleTimePreset));
+// The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
+btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
+mountVolumeSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
+  saveSoundOn(sfx.enabled);
   btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 });
 

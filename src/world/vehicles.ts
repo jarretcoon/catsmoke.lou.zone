@@ -479,6 +479,8 @@ interface CarGeo {
   /** Optional extra panels in a second paint colour (cop doors). */
   paint2?: THREE.BufferGeometry;
   decal?: THREE.BufferGeometry;
+  /** Open-cabin cars: the interior's own materials (seats, dash, wheel). */
+  others: Array<[THREE.Material, THREE.BufferGeometry]>;
 }
 
 /**
@@ -902,11 +904,13 @@ export function buildRideshareCar(model: RideModel, brand: RideBrand, color: num
 
 const carGeoCache = new Map<string, CarGeo>();
 
-function geoFor(kind: BodyKind): CarGeo {
-  const cached = carGeoCache.get(kind);
+function geoFor(kind: BodyKind, open = false): CarGeo {
+  const key = open ? `${kind}|open` : kind;
+  const cached = carGeoCache.get(key);
   if (cached) return cached;
   const s = SPECS[kind];
-  const p = buildBody(s, kind);
+  const p = buildBody(s, kind, open);
+  if (open) cabinInterior(p, s, 'uber');
   const extra = new Parts();
   const paint = paintMat(0xffffff);
   const trim = TRIM();
@@ -986,40 +990,56 @@ function geoFor(kind: BodyKind): CarGeo {
     p.add(trim, new RoundedBoxGeometry(1.4, 0.08, 0.34, 1, 0.03), 0, s.roof + 0.04, (s.ws1 + s.rw1) / 2);
     p.raw(lamps, aquad(V(0, 2.25, bz0 - 0.03), ...BACK(0.5, 0.08), R.animal));
   }
-  const parts = new Map(p.merged());
+  const merged = p.merged();
+  const parts = new Map(merged);
   const ex = new Map(extra.merged());
+  const glassMat = open ? clearGlass() : GLASS();
+  const known = new Set<THREE.Material>([paint, glassMat, bright, trim, lamps, decalMat()]);
   const geo: CarGeo = {
+    others: open ? merged.filter(([m]) => !known.has(m)) : [],
     paint: parts.get(paint)!,
-    glass: parts.get(GLASS())!,
+    glass: parts.get(glassMat)!,
     bright: parts.get(bright)!,
     trim: parts.get(trim)!,
     lamps: parts.get(lamps)!,
     paint2: ex.get(paint),
     decal: parts.get(decalMat()),
   };
-  carGeoCache.set(kind, geo);
+  carGeoCache.set(key, geo);
   return geo;
 }
 
-function assemble(kind: BodyKind, color: number, color2?: number): THREE.Group {
-  const g = geoFor(kind);
+function assemble(kind: BodyKind, color: number, color2?: number, open = false): THREE.Group {
+  const g = geoFor(kind, open);
   const group = new THREE.Group();
   const list: Array<[THREE.Material, THREE.BufferGeometry]> = [
     [paintMat(color), g.paint],
-    [GLASS(), g.glass],
+    [open ? clearGlass() : GLASS(), g.glass],
     [BRIGHT(), g.bright],
     [TRIM(), g.trim],
     [lampMat(), g.lamps],
   ];
   if (g.paint2 && color2 !== undefined) list.push([paintMat(color2), g.paint2]);
   if (g.decal) list.push([decalMat(), g.decal]);
+  for (const o of g.others) list.push(o);
   addMeshes(group, list);
   return group;
 }
 
-/** A traffic / parked car. Faces +z; wheels sit on y = 0. */
-export function buildCar(kind: CarKind, color: number): { group: THREE.Group; length: number } {
-  return { group: assemble(kind, color), length: SPECS[kind].L };
+/** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). */
+export function buildCar(kind: CarKind, color: number, open = false): { group: THREE.Group; length: number } {
+  return { group: assemble(kind, color, undefined, open), length: SPECS[kind].L };
+}
+
+/** Where Lou stands at the wheel of an open-cabin car (car space): the driver's side, sunk into the seat well so the head and shoulders show, between the seat back and the wheel. */
+export function driverSeat(kind: CarKind): THREE.Vector3 {
+  const s = SPECS[kind];
+  return V(0.42, s.belt - 0.3, s.posts[0] + 0.45);
+}
+
+/** The kinds with an open-cabin build (the rest keep their closed body). */
+export function canOpenCar(kind: CarKind): boolean {
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv';
 }
 
 /** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. */
