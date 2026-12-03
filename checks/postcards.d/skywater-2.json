@@ -13,7 +13,7 @@
       0.65,
       5
     ],
-    "maxCalls": 730
+    "maxCalls": 610
   },
   {
     "id": "ground-road-night",
@@ -29,7 +29,7 @@
       0.65,
       5
     ],
-    "maxCalls": 690
+    "maxCalls": 579
   },
   {
     "id": "ground-paving-day",
@@ -45,6 +45,6 @@
       0.6,
       2.6
     ],
-    "maxCalls": 790
+    "maxCalls": 663
   }
 ]

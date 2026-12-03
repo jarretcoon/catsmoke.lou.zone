@@ -14,7 +14,7 @@
       0.25,
       7
     ],
-    "maxCalls": 1950
+    "maxCalls": 1810
   },
   {
     "id": "flamingo-north-gate-night",
@@ -31,7 +31,7 @@
       0.25,
       7
     ],
-    "maxCalls": 1750
+    "maxCalls": 1629
   },
   {
     "id": "palazzo-north-wall-day",
@@ -48,7 +48,7 @@
       0.2,
       9
     ],
-    "maxCalls": 1820
+    "maxCalls": 1707
   },
   {
     "id": "palazzo-atrium-escalators-day",
@@ -65,7 +65,7 @@
       0.18,
       8
     ],
-    "maxCalls": 1340
+    "maxCalls": 1324
   },
   {
     "id": "palazzo-atrium-mezzanine-day",
@@ -82,6 +82,6 @@
       0.3,
       6
     ],
-    "maxCalls": 1880
+    "maxCalls": 1768
   }
 ]
