@@ -4,6 +4,7 @@ import type { WorldBuilder } from './builder';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { makeCarpetTexture, makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
 import { barCounter, basic, cypressTree, mat, mesh, neonSign, palmTree, planter } from './props';
 import { waterJets } from './fountains';
 import type { JetSpec } from './fountains';
@@ -37,7 +38,7 @@ export function buildWestSide(b: WorldBuilder): void {
 }
 
 const travertine = () => {
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture('#d8ccb4', '#bfb197', 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture('#d8ccb4', '#bfb197', 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   return m;
 };
 
