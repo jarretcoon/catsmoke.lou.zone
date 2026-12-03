@@ -4,6 +4,7 @@ import type { WorldBuilder } from './builder';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { makeCarpetTexture, makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
 import { barCounter, basic, cypressTree, mat, mesh, neonSign, palmTree, planter } from './props';
 import { cues } from '../sound/cues';
 import { waterJets } from './fountains';
@@ -38,7 +39,7 @@ export function buildWestSide(b: WorldBuilder): void {
 }
 
 const travertine = () => {
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture('#d8ccb4', '#bfb197', 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture('#d8ccb4', '#bfb197', 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   return m;
 };
 
@@ -182,7 +183,8 @@ function buildCosmopolitan(b: WorldBuilder): void {
   }
   const rope = mesh(new THREE.BoxGeometry(0.06, 0.06, 38), velvet, ropeX, 0.85, 182);
   b.add(rope);
-  const ropeWall = b.collider(ropeX - 0.4, ropeX + 0.4, 161, 203, 0, 5, true);
+  // 8 m, not 5: the mezzanine decks are at 4.5 m and a sprint jump adds 1.5 m, so a 5 m wall could be jumped into a pocket with no way out
+  const ropeWall = b.collider(ropeX - 0.4, ropeX + 0.4, 161, 203, 0, 8, true);
   b.vipColliders.push(ropeWall);
   b.add(neonSign('VIP', '#1a0a14', '#ffd24d', 3, 1.1, 'HIGH-ROLLER LOUNGE', 0.1), ropeX + 0.3, 3.6, 182, Math.PI / 2);
   b.shopSpots.push({ kind: 'vip-host', position: new THREE.Vector3(ropeX + 2.2, 0, 182), radius: 2.6, label: 'VIP Host' });
@@ -203,6 +205,9 @@ function buildCosmopolitan(b: WorldBuilder): void {
   for (let z = 168; z <= 196; z += 4) {
     b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -29, 13, z));
     b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -51, 13, z));
+    // the long axis runs east-west: the east row looks west over the pool, the west row looks east
+    b.seat({ kind: 'lounger', x: -29, y: 12.8, z, h: 0.38, yaw: -Math.PI / 2 });
+    b.seat({ kind: 'lounger', x: -51, y: 12.8, z, h: 0.38, yaw: Math.PI / 2 });
   }
   b.add(palmTree(5, false, 3), -27, 12.8, 162);
   b.add(palmTree(5, false, 4), -27, 12.8, 202);
@@ -256,6 +261,12 @@ function buildBellagio(b: WorldBuilder): void {
   const glowA = b.light(0x76ecff, 0, 40, -44, 4, 50);
   const glowB = b.light(0xffb86b, 0, 40, -44, 4, 80);
   let showClock = 0;
+  b.onReset(() => {
+    const home = showClock;
+    return () => {
+      showClock = home;
+    };
+  });
   b.every((dt, t, night) => {
     showClock += dt;
     const period = night > 0.5 ? 40 : 70;

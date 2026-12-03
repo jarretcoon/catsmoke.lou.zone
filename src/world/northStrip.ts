@@ -9,6 +9,7 @@ import { buildCasinoFloor } from './casinos';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
+import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
@@ -158,7 +159,7 @@ function mergeAdd(b: WorldBuilder, objs: THREE.Object3D[], cast = true): void {
 function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base = '#d8ccb4', joint = '#bfb197'): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / 4, d / 4);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.01);
 }
@@ -1240,6 +1241,12 @@ function buildAdventuredome(b: WorldBuilder): void {
   let armed = false;
   let done = false;
   let leadYaw = 0;
+  b.onReset(() => {
+    const home = { cs, state, timer, travel, rider, armed, done, leadYaw };
+    return () => {
+      ({ cs, state, timer, travel, rider, armed, done, leadYaw } = home);
+    };
+  });
   const look = new THREE.Vector3();
   const placeTrain = () => {
     trainCars.forEach((c, i) => {
@@ -1430,6 +1437,12 @@ function buildWynn(b: WorldBuilder): void {
   b.scene.add(frog);
   const showLight = b.light(0xffffff, 0, 34, (lx0 + lx1) / 2, 6, (lz0 + lz1) / 2);
   let showClock = 0;
+  b.onReset(() => {
+    const home = showClock;
+    return () => {
+      showClock = home;
+    };
+  });
   const tint = new THREE.Color();
   b.every((dt, t, night) => {
     showClock += dt;
@@ -1971,6 +1984,12 @@ function buildMonorail(b: WorldBuilder): void {
   let aboard: 'none' | 'waiting' | 'riding' = 'none';
   let armed = false;
   let done = false;
+  b.onReset(() => {
+    const home = { sPos, speed, state, timer, target, legDir, aboard, armed, done };
+    return () => {
+      ({ sPos, speed, state, timer, target, legDir, aboard, armed, done } = home);
+    };
+  });
   const VMAX = 15;
   const ACC = 1.3;
   const tp = new THREE.Vector3();
