@@ -6,7 +6,7 @@ import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loadi
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
+import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
@@ -1838,7 +1838,7 @@ btnBus.addEventListener('click', guard(toggleRide));
 btnInteract.addEventListener('click', guard(triggerInteract));
 btnMood.addEventListener('click', guard(cycleTimePreset));
 // Weather (world/weather.ts): the menu button steps through the moods; Auto lets the Mojave decide.
-const WEATHER_CYCLE: WeatherMode[] = ['auto', 'clear', 'cloudy'];
+const WEATHER_CYCLE: WeatherMode[] = ['auto', 'clear', 'cloudy', 'dusty', 'storm'];
 function updateWeatherButton(): void {
   btnWeather.textContent = WEATHER_LABELS[world.weather.getMode()];
   btnWeather.title = `Weather: ${WEATHER_CYCLE.map((m) => WEATHER_LABELS[m]).join(', ')}`;
@@ -2539,7 +2539,10 @@ function step(now: number, render = true): void {
     if (composer && bloom) {
       bloom.strength = look.bloomStrength;
       bloom.threshold = look.bloomThreshold;
-      if (grade) applyGrade(grade, world.atmosphere);
+      if (grade) {
+        applyGrade(grade, world.atmosphere);
+        applyShimmer(grade, camera, world.getHeat(), performance.now() / 1000);
+      }
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
       composer.render(dt);

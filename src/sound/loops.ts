@@ -21,9 +21,10 @@ export type LoopKind =
   | 'garage' // a car park's hollow drone
   | 'wind' // open desert, a rooftop
   | 'neon' // the Strip's electrical buzz after dark
-  | 'club'; // a nightclub through a wall
+  | 'club' // a nightclub through a wall
+  | 'rain'; // a steady rain on streets and awnings (the weather system)
 
-export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club'];
+export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club', 'rain'];
 
 /** Loops are drawn at this rate whatever the device runs at; the browser resamples them on playback. */
 export const LOOP_RATE = 24000;
@@ -76,6 +77,18 @@ interface Recipe {
 }
 
 const RECIPES: Record<Exclude<LoopKind, 'club'>, Recipe> = {
+  rain: {
+    seconds: 6,
+    make(n, len, sr, r) {
+      // a hiss of drops, a mid patter of them landing on hard ground, and the low body of a wet street; the patter flutters
+      const hiss = biquad(biquad(whiteNoise(len, r), 'highpass', 1800, 0.7, sr), 'lowpass', 9000, 0.7, sr);
+      const mid = biquad(whiteNoise(len, r), 'bandpass', 3200, 0.5, sr);
+      const body = biquad(whiteNoise(len, r), 'lowpass', 420, 0.7, sr);
+      const patter = flutter(len, 22, 0.45, sr, r);
+      const swell = (i: number) => 0.92 + 0.08 * wobble(i, n, 2, 0.6);
+      return sum(part(shaped(hiss, n, (i) => patter[i] * swell(i)), 0.8), part(shaped(mid, n, (i) => patter[i]), 0.45), part(body, 0.35));
+    },
+  },
   lap: {
     seconds: 6,
     make(n, len, sr, r) {
