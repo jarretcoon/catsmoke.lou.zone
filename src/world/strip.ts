@@ -744,6 +744,18 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           break;
         }
       }
+      // a ditched or towed semi's trailer (it can lie across lanes) is in the way too
+      for (const o of clear ? cars : []) {
+        const rig = o.rig;
+        if (!rig || !rig.live || !(o.parked || o.hijacked)) continue;
+        const sn = Math.sin(rig.psi);
+        const cs = Math.cos(rig.psi);
+        const across = Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw;
+        if (Math.abs(rig.kx + sn * rig.mid - x) - across > 1.9) continue;
+        const along = (rig.kz + cs * rig.mid - pos) * c.dir;
+        const half = Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw;
+        if (along > -(c.halfLen + half + 2) && along < c.halfLen + half + 26) clear = false;
+      }
       for (const bus of clear ? buses : []) {
         if (Math.abs(bus.mesh.position.x - x) > 2.4) continue;
         const along = (bus.mesh.position.z - pos) * c.dir;
@@ -786,6 +798,25 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         const gap = (op - pos) * c.dir - o.halfLen - c.halfLen;
         if (gap < leadGap && gap > -1.2 && (op - pos) * c.dir > 0) {
           lead = o;
+          leadGap = gap;
+        }
+        if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
+      }
+      // the trailer of a semi that is parked (or that Lou is towing) hangs behind its tractor and is no car of this list: it is just as solid, so stop behind it and then go round
+      for (const o of cars) {
+        const rig = o.rig;
+        if (!rig || !rig.live || !(o.parked || o.hijacked)) continue;
+        const sn = Math.sin(rig.psi);
+        const cs = Math.cos(rig.psi);
+        const cx = rig.kx + sn * rig.mid;
+        const cz = rig.kz + cs * rig.mid;
+        const along = c.axis === 'z' ? Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw : Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw;
+        const across = c.axis === 'z' ? Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw : Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw;
+        if (Math.abs((c.axis === 'z' ? cx : cz) - c.laneX) - across > 1.9) continue;
+        const op = c.axis === 'z' ? cz : cx;
+        const gap = (op - pos) * c.dir - along - c.halfLen;
+        if (gap < leadGap && gap > -1.2 && (op - pos) * c.dir > 0) {
+          lead = o; // the tractor stands in for it: parked, or the car the cat is driving
           leadGap = gap;
         }
         if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
