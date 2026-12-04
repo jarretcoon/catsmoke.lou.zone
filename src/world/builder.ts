@@ -55,6 +55,8 @@ export interface ShopSpot {
   hint?: string;
   /** A long counter: the spot is the segment position..end (F works along the whole desk). */
   end?: THREE.Vector3;
+  /** A gaming table that answers F with a menu (a private poker game): it works for a table that looks usable. */
+  gaming?: boolean;
 }
 
 export interface Zone {

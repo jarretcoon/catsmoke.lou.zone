@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
-import { atmCatalog, cageCatalog, fixtureSpot, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
+import { atmCatalog, cageCatalog, fixtureSpot, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
 import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
   GUEST_SHIRTS,
@@ -280,9 +280,18 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     soft.mark(ax, bx, az, bz);
   };
   const inside = (x: number, z: number, m = 0) => x > s.minX - m && x < s.maxX + m && z > s.minZ - m && z < s.maxZ + m;
+  // the casino's own shell walls sit in a band the width of the wall around the room: they are the edge of the floor, not
+  // something on it (counting them with a 0.9 m margin marked every wall strip as taken, so the cashier cage, ATMs,
+  // sportsbook, bar and restroom door never had room and none was ever drawn)
+  const inShellWall = (c: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+    (c.minX >= s.minX - T - 0.1 && c.maxX <= ix0 + 0.05) ||
+    (c.minX >= ix1 - 0.05 && c.maxX <= s.maxX + T + 0.1) ||
+    (c.minZ >= s.minZ - T - 0.1 && c.maxZ <= iz0 + 0.05) ||
+    (c.minZ >= iz1 - 0.05 && c.maxZ <= s.maxZ + T + 0.1);
   for (const c of b.colliders) {
     if (c.maxX < ix0 || c.minX > ix1 || c.maxZ < iz0 || c.minZ > iz1) continue;
     if (c.minY > 2.2 || c.topY < 0.15) continue;
+    if (inShellWall(c)) continue;
     if (c.maxX - c.minX > (ix1 - ix0) * 0.9 && c.maxZ - c.minZ > (iz1 - iz0) * 0.9) continue; // the floor/roof slab itself
     both(c.minX - 0.9, c.maxX + 0.9, c.minZ - 0.9, c.maxZ + 0.9);
   }
@@ -455,7 +464,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
           const u0 = u - w / 2 - 0.4;
           const u1 = u + w / 2 + 0.4;
           if (u0 < f.lo + 0.5 || u1 > f.hi - 0.5) continue;
-          const [ax, bx, az, bz] = wallRect(f, u0, u1, depth);
+          const [ax, bx, az, bz] = wallRect(f, u0, u1, Math.max(0.8, depth - 0.5)); // the slot rows keep 0.5 m of walkway the counter may stand in
           if (!hard.free(ax, bx, az, bz)) continue;
           both(ax, bx, az, bz);
           fn(f, u);
@@ -465,17 +474,23 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     }
     return false;
   };
+  /** Try a fixture at its full width, then at narrower ones, so a tight wall still gets one. */
+  const placeFit = (widths: number[], depth: number, build: (f: Frame, u: number, w: number) => void): boolean => {
+    for (const w of [...new Set(widths.map((x) => Math.round(x * 10) / 10))].sort((p, q) => q - p)) if (place(w, depth, (f, u) => build(f, u, w))) return true;
+    return false;
+  };
   const W = ix1 - ix0;
   const D = iz1 - iz0;
   const big = W * D > 900;
   const dress = (opt: boolean | undefined, dflt: boolean) => (opt === undefined ? dflt : opt);
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
-    place(w, 2.0, (f, u) =>
+    placeFit([w, 7, 5], 2.0, (f, u, w) =>
       onWall(f, u, () => {
         cashierCage(k, 0, 0, 0, w, look, ppl);
-        const a = k.world(-w / 2 + 0.8, 0, 1.9);
-        const e = k.world(w / 2 - 0.8, 0, 1.9);
+        // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
+        const a = k.world(-w / 2 + 0.8, 0, 1.4);
+        const e = k.world(w / 2 - 0.8, 0, 1.4);
         fixtureSpot(b, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.5 });
       })
     );
@@ -489,7 +504,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   }
   if (dress(io.sportsbook, big && th !== 'slotsafun')) {
     const w = Math.min(12, Math.max(7, Math.max(W, D) * 0.28));
-    place(w, 2.4, (f, u) =>
+    placeFit([w, 9, 7], 2.4, (f, u, w) =>
       onWall(f, u, () => {
         sportsbook(k, 0, 0, 0, w, look, ppl, seed);
         const a = k.world(-w / 2 + 0.65, 0, 1.9);
@@ -501,12 +516,13 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   let barPlaced = th === 'flamingo';
   if (!barPlaced && dress(io.bar, th !== 'slotsafun')) {
     const w = Math.min(10, Math.max(6, Math.max(W, D) * 0.22));
-    barPlaced = place(w, 2.6, (f, u) =>
+    barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) =>
       onWall(f, u, () => {
         wallBar(k, 0, 0, 0, w, look, ppl, seed);
-        const a = k.world(-w / 2 + 0.5, 0, 2.7);
-        const e = k.world(w / 2 - 0.5, 0, 2.7);
-        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.6 });
+        // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
+        const a = k.world(-w / 2 + 0.5, 0, 1.7);
+        const e = k.world(w / 2 - 0.5, 0, 1.7);
+        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.8 });
       })
     );
   }
@@ -1234,6 +1250,7 @@ function horseshoeRoom(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: 
     const tz = (z0 + z1) / 2 + 0.4;
     pokerTable(k, tx, tz, 0, tl, ppl, i * 7);
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+    fixtureSpot(b, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4, gaming: true });
   }
   // glass partition with a gap toward the floor + WSOP signs
   const cz = z0 + 0.1;
