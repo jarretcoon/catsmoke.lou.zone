@@ -1,6 +1,7 @@
 import type { WorldBuilder } from './builder';
 import { buildCaesarsRoofs } from './caesarsRoofs';
 import { buildCaesarsTowers } from './caesarsTowers';
+import { buildEastBackForum } from './eastBackForum';
 import { buildFrontageCaesars } from './frontageCaesars';
 import { buildFrontageCasinoRoyaleHarrahs } from './frontageCasinoRoyaleHarrahs';
 import { buildFrontageFlamingoEast } from './frontageFlamingoEast';
@@ -19,4 +20,5 @@ export function buildFrontageNorthB(b: WorldBuilder): void {
   buildFrontageCaesars(b);
   buildCaesarsTowers(b);
   buildCaesarsRoofs(b);
+  buildEastBackForum(b); // Caesars Forum conference hall behind the LINQ garage (slice 6)
 }

@@ -8,6 +8,7 @@
  *   LB           beg (B)                             RB           steal (Q)
  *   LT           pounce (C)                          RT           dance (X)
  *   D-pad        ← cig/vape  → flop  ↑ time of day  ↓ map size
+ *   Vape tricks  hold R3 (press the right stick in) and use the D-pad: ↑ O-Rings  → French  ↓ Ghost  ← Tornado
  *   View/Select  Lou's phone (P)                     Menu/Start   pause menu
  *   Driving: left stick steers, RT gas, LT brake, A handbrake, B bail.
  *   Menus, shops, casino tables: D-pad / left stick moves, A presses, B backs out.
@@ -15,17 +16,28 @@
  * Polls only while a controller is connected. Under the hood: synthetic KeyboardEvents on window, which is
  * exactly what main.ts listens to.
  */
+/** Which printed labels the controller's buttons carry (the standard mapping is by position: index 0 is the bottom button). */
+export type PadLayout = 'xbox' | 'playstation' | 'switch';
+
+export function detectLayout(id: string): PadLayout {
+  if (/054c|dualshock|dualsense|playstation|ps[3-5]|wireless controller/i.test(id) && !/xbox/i.test(id)) return 'playstation';
+  if (/057e|pro controller|joy-?con|switch/i.test(id)) return 'switch';
+  return 'xbox';
+}
+
 export interface PadHooks {
   started(): boolean;
   driving(): boolean;
   orbit(dYaw: number, dPitch: number): void;
   openMenu(): void;
   /** The pad was used (true) or the keyboard / mouse took over again (false): swap the hints. */
-  onActive(active: boolean): void;
+  onActive(active: boolean, layout?: PadLayout): void;
 }
 
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const FOOT: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.X]: 'KeyE', [B.Y]: 'KeyF', [B.LB]: 'KeyB', [B.RB]: 'KeyQ', [B.LT]: 'KeyC', [B.RT]: 'KeyX', [B.LEFT]: 'KeyV', [B.RIGHT]: 'KeyZ', [B.UP]: 'KeyT', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
+/** Holding R3 turns the D-pad into the four vape tricks (keys 1 to 4). */
+const TRICK_PAD: Record<number, string> = { [B.UP]: 'Digit1', [B.RIGHT]: 'Digit2', [B.DOWN]: 'Digit3', [B.LEFT]: 'Digit4' };
 const CAR: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.RT]: 'KeyW', [B.LT]: 'KeyS', [B.X]: 'KeyH', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
 
 function key(type: 'keydown' | 'keyup', code: string): void {
@@ -41,6 +53,8 @@ export class PadControls {
   private prevButtons: boolean[] = [];
   private navCooldown = 0;
   private active = false;
+  /** The id of the controller whose layout the HUD is showing. */
+  private shownId = '';
   /** Buttons that just worked a menu (closed it, pressed in it): the game ignores them until they're let go, or the
    *  B that closed the menu would also hop on a ride, and the View that put the phone away would take it out again. */
   private consumed = new Set<number>();
@@ -91,7 +105,8 @@ export class PadControls {
   private setActive(on: boolean): void {
     if (on === this.active) return;
     this.active = on;
-    this.hooks.onActive(on);
+    this.hooks.onActive(on, on ? detectLayout(this.pad()?.id ?? '') : undefined);
+    this.shownId = on ? (this.pad()?.id ?? '') : '';
     if (!on) this.setFocus(null);
   }
 
@@ -114,7 +129,14 @@ export class PadControls {
     for (const i of [...this.consumed]) if (!pressed[i]) this.consumed.delete(i);
     const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
     const used = pressed.some(Boolean) || Math.hypot(lx, ly) > 0.3 || Math.hypot(rx, ry) > 0.3;
-    if (used) this.setActive(true);
+    if (used) {
+      this.setActive(true);
+      // A different controller picked up (an Xbox pad, then a DualSense): its buttons are labelled differently.
+      if (p.id !== this.shownId) {
+        this.shownId = p.id;
+        this.hooks.onActive(true, detectLayout(p.id));
+      }
+    }
     if (document.hidden) {
       this.releaseAll();
       this.prevButtons = pressed;
@@ -171,7 +193,11 @@ export class PadControls {
     const car = this.hooks.driving();
     const map = car ? CAR : FOOT;
     const want = new Set<string>();
-    for (const [i, code] of Object.entries(map)) if (pressed[+i] && !this.consumed.has(+i)) want.add(code);
+    const chord = !car && pressed[B.R3] && !this.consumed.has(B.R3);
+    for (const [i, code] of Object.entries(map)) {
+      if (pressed[+i] && !this.consumed.has(+i) && !(chord && +i in TRICK_PAD)) want.add(code);
+    }
+    if (chord) for (const [i, code] of Object.entries(TRICK_PAD)) if (pressed[+i]) want.add(code);
     // Left stick: four keys (the game normalizes the diagonal); all the way out sprints.
     const dead = 0.38;
     if (lx < -dead) want.add('KeyA');

@@ -181,9 +181,12 @@ export const MISSIONS: MissionDef[] = [
     title: 'Cloud Chaser of the Canal',
     giver: 'Showgirl (The Venetian)',
     at: [16.8, -259],
-    intro: '“The gondola tourists want a show. Give ’em four vape tricks — keys 1 to 4 — and make it look effortless, darling.”',
+    intro: '“The gondola tourists want a show. You need the Neon Vape Mod from ABC Stores, then four vape tricks — keys 1 to 4, the Trick button on a phone, R3 and the D-pad on a controller — and make it look effortless, darling.”',
     outro: '“A tornado, a ghost AND O-rings? You’re booked through New Year’s.”',
-    steps: [{ text: 'Pull off 4 vape tricks [1–4 in vape mode]', event: 'vape-trick', need: 4 }],
+    steps: [
+      { text: 'Get the Neon Vape Mod at any ABC Stores (Miracle Mile is on the east side)', check: (c) => c.state.hasVapeMod },
+      { text: 'Pull off 4 vape tricks (in vape mode: keys 1–4 · Trick button · R3 + D-pad)', event: 'vape-trick', need: 4 },
+    ],
     reward: { cash: 120, points: 600 },
   },
   {

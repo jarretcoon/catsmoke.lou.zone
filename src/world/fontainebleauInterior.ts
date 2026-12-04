@@ -267,7 +267,7 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
   b.collider(36.0, 38.2, -748, -745, 0, 0.5);
 
   // ---- dressing (lazy, door-gated) ----
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sDesk = sheet.text(512, 100, 'FONTAINEBLEAU', '#f2eee4', '#0c1a33', 'Georgia, "Times New Roman", serif', 'LAS VEGAS • REGISTRATION', '#c9a24a');
   const sDon = sheet.text(512, 110, "DON'S PRIME", '#f2d890', '#1a0e08', 'Georgia, serif', 'STEAKHOUSE', '#c9a24a');
   const sLiv = sheet.add(512, 140, (ctx, w, h) => {
