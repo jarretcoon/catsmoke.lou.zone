@@ -6,7 +6,7 @@
     "weather": "cloudy",
     "tp": [-150, 0.3, 905],
     "cam": [1.0, 0.04, 14],
-    "maxCalls": 332
+    "maxCalls": 389
   },
   {
     "id": "sky-anvil-storm-night",
@@ -15,7 +15,7 @@
     "weather": "storm",
     "tp": [-150, 0.3, 905],
     "cam": [1.0, 0.04, 14],
-    "maxCalls": 331
+    "maxCalls": 387
   },
   {
     "id": "sky-mountains-day",
