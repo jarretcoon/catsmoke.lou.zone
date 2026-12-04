@@ -112,9 +112,9 @@ function addCanvasSignBox(
   z: number,
   rotY: number,
   draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void,
-  opts: { lit?: boolean; depth?: number; backing?: number; twoSided?: boolean } = {}
+  opts: { lit?: boolean; depth?: number; backing?: number; twoSided?: boolean; cull?: number } = {}
 ): void {
-  const { lit = true, depth = 0.24, backing = 0x1e2228, twoSided = false } = opts;
+  const { lit = true, depth = 0.24, backing = 0x1e2228, twoSided = false, cull } = opts;
   const tex = canvasTex(512, Math.max(128, Math.round((512 * h) / w)), draw);
   const faceMat = new THREE.MeshStandardMaterial({
     map: tex,
@@ -132,6 +132,8 @@ function addCanvasSignBox(
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mats);
   m.position.set(x, y, z);
   m.rotation.y = rotY;
+  // opts.cull: the sign is street clutter, gone beyond that many metres (an unbaked six-face box is six draw calls, far away too)
+  if (cull) m.userData.cull = { x, z, r: Math.max(w, h) / 2, limit: cull };
   b.add(m);
 }
 
@@ -1328,7 +1330,7 @@ function buildRussellChevron(b: WorldBuilder, mg: Merger): void {
       ctx.font = 'bold 17px system-ui, sans-serif';
       ctx.fillText('ExtraMile CONVENIENCE • W RUSSELL RD', 84, 58);
     },
-    { depth: 0.14 }
+    { depth: 0.14, cull: 230 }
   );
   // The fuel price pylon at the road corner, turned a little toward the Strip side
   mg.beam(mat(0x3a3e44, 0.5, 0.7), v3(cx + 4.6, 0, zc + 5.6), v3(cx + 4.6, 7.6, zc + 5.6), 0.2, 6);
@@ -1359,7 +1361,7 @@ function buildRussellChevron(b: WorldBuilder, mg: Merger): void {
       ctx.fillStyle = '#62e078';
       ctx.fillText('DIESEL  $4.49', 34, 335);
     },
-    { depth: 0.26, twoSided: true }
+    { depth: 0.26, twoSided: true, cull: 230 }
   );
   b.zone('Chevron (W Russell Rd)', cx - 7, cx + 7, zc - 10, zc + 6);
   frontSpot(b, 'chevron-extramile', 'Chevron ExtraMile (W Russell Rd)', 'snacks, drinks and smokes', cx - 1.5, zc - 2.9);
@@ -1400,7 +1402,7 @@ function buildHolidayInnExpress(b: WorldBuilder, mg: Merger, lot: ParkedLotBuild
     ['Holiday Inn', 'bold 46px "Segoe UI", Arial, sans-serif', '#ffffff'],
     ['Express & Suites', 'italic bold 30px "Segoe UI", Arial, sans-serif', '#a6ce39'],
   ]);
-  addCanvasSignBox(b, 4.4, 1.5, E + 0.78, h - 3.2, z, Math.PI / 2, sign, { depth: 0.14 });
+  addCanvasSignBox(b, 4.4, 1.5, E + 0.78, h - 3.2, z, Math.PI / 2, sign, { depth: 0.14, cull: 230 });
   // Porte-cochère over the drop-off
   mg.box(mat(0xece6da, 0.6), E + 3.6, 4.3, z, 6.4, 0.45, 6.4, 0, true);
   for (const dz of [-2.8, 2.8]) mg.box(green, E + 6.4, 2.1, z + dz, 0.45, 4.2, 0.45);
@@ -1411,7 +1413,7 @@ function buildHolidayInnExpress(b: WorldBuilder, mg: Merger, lot: ParkedLotBuild
   palmInto(mg, E + 1.8, z + 9.5, 6.8, 5761);
   // A lit pole sign at the north corner of the field, facing the Russell Rd side
   mg.box(mat(0x3a3c42, 0.5, 0.5), -283, 2.8, z - 12.2, 0.35, 5.6, 0.35);
-  addCanvasSignBox(b, 4.2, 1.6, -283, 6.3, z - 12.2, 0, sign, { depth: 0.3, twoSided: true, backing: 0x2a2c30 });
+  addCanvasSignBox(b, 4.2, 1.6, -283, 6.3, z - 12.2, 0, sign, { depth: 0.3, twoSided: true, backing: 0x2a2c30, cull: 230 });
   b.zone('Holiday Inn Express & Suites (5760 Polaris Ave)', x - w / 2 - 4, -279, z - 14, z + 14);
   frontSpot(b, 'hie-lobby', 'Holiday Inn Express lobby', 'the Express Start breakfast and coffee', E + 3.6, z, 3.2);
 }
