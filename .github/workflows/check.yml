@@ -59,6 +59,14 @@ jobs:
       - name: Load the game and take this shard's snapshots
         run: node scripts/check.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+      - name: Sphere spec (the true-size numbers agree with each other and the published ones)
+        if: matrix.shard == 1
+        run: bun scripts/sphere-spec-check.ts
+
+      - name: Sphere lab (the true-size Sphere on its own: draw calls, console errors, the reachability test)
+        if: matrix.shard == 1
+        run: node scripts/sphere-lab.mjs --out=lab-out
+
       - name: Write the job summary
         if: always() && hashFiles('check-out/summary.md') != ''
         run: cat check-out/summary.md >> "$GITHUB_STEP_SUMMARY"

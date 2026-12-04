@@ -1671,6 +1671,8 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+/** Dev and check builds only (`__game.camFree`): a camera put at a world position, for the Sphere likeness rig. */
+let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
 let camShake = 0;
 let lastBumpHonk = -9;
@@ -2532,6 +2534,14 @@ function step(now: number, render = true): void {
   camera.lookAt(rideView?.look ?? camLook.copy(camTarget));
   rideLens(camera, rideView?.fov, dt);
   phone.camera(dt); // photo mode takes the camera over
+  if (camFree) {
+    camera.position.copy(camFree.pos);
+    camera.lookAt(camFree.look);
+    if (camera.fov !== camFree.fov) {
+      camera.fov = camFree.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
 
   if (render) {
     stripLook(world.atmosphere, look);
@@ -2599,6 +2609,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const [{ walkCheck }, { CX, CZ }] = await Promise.all([import('./world/walkCheck'), import('./world/sphere')]);
       return walkCheck(world.colliders, moveCat, { cx: CX, cz: CZ, ...opt });
     },
+    /** Dev-only: the true-size Sphere's reachability test (src/world/sphere/reach.ts): every module the rebuild has registered, flooded on the real colliders. */
+    sphereReach: async () => {
+      const { runReach } = await import('./world/sphere/reach');
+      return runReach(world.colliders, moveCat);
+    },
     /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
     unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
@@ -2612,6 +2627,14 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camYaw = yaw;
       camPitch = pitch;
       camDist = dist;
+    },
+    /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
+    camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {
+      camFree = pos && look ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null;
+      if (!camFree) {
+        camera.fov = 56;
+        camera.updateProjectionMatrix();
+      }
     },
     /** Dev-only: run the simulation forward `seconds` at 60 Hz without waiting for frames. */
     advance: (seconds: number) => {

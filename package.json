@@ -10,6 +10,7 @@
     "build:check": "vite build --mode check --outDir dist-check --emptyOutDir",
     "check": "node scripts/check.mjs",
     "rebaseline": "node scripts/rebaseline-calls.mjs",
+    "check:sphere": "bun scripts/sphere-spec-check.ts && node scripts/sphere-lab.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -17,6 +17,7 @@ import { buildNorthStrip } from './world/northStrip';
 import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
+import { buildSphereLab, labRequested } from './world/sphere/lab';
 import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
 import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './world/weather';
 import { WeatherFx } from './world/weatherFx';
@@ -170,6 +171,8 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildStreetLife(b);
   buildBackdrop(b);
   buildSkyLife(b);
+  // `?sphere=lab` (dev and check builds only): the true-size Sphere on its own, at its real-scale position (src/world/sphere/lab.ts)
+  const lab = labRequested() ? buildSphereLab(b) : null;
   // Every bench, lounger and pool edge Lou can sit on (before the batch merges the tagged props away).
   collectSeats(b.scene, (s) => b.seat(s));
   edgeSeats(b, (s) => b.seat(s));
@@ -376,8 +379,8 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     deuceBuses: strip.buses,
     deuceStops: DEUCE_STOPS,
     trafficVehicles: strip.cars,
-    spawn: new THREE.Vector3(1.5, 0.3, 919.6),
-    spawnYaw: Math.PI,
+    spawn: lab ? lab.spawn : new THREE.Vector3(1.5, 0.3, 919.6),
+    spawnYaw: lab ? lab.yaw : Math.PI,
     resetPoint: new THREE.Vector3(-15, 0.2, 40),
     sun,
     stats: { meshesBefore: baked.before, meshesAfter: baked.after },

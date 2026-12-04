@@ -1,0 +1,84 @@
+{
+  "_about": "Real photo / game pairs for the Sphere rebuild (tools/sphere-likeness.mjs). The photos are reference only (Wikimedia Commons, CC BY / CC BY-SA, listed in catsmoke-notes/sphere-rebuild-12-04/facts.md) and are never copied into the repo. at/look = feet from the dome's centre on the plaza; fov = vertical degrees; the camera is fitted by eye.",
+  "views": [
+    {
+      "id": "exterior-day-vip",
+      "photo": "https://commons.wikimedia.org/wiki/Special:FilePath/Sphere-exosphere-in-daytime-on-Jan-27-2024.jpg?width=1400",
+      "time": "day",
+      "at": [-250, 6, 560],
+      "look": [0, 140, 0],
+      "fov": 43,
+      "size": [1280, 853],
+      "checklist": [
+        "366 x 516 ft: the dome fills the frame the same way (about 75 % of the width) at the same camera height",
+        "the skin starts above a pale grey base wall about 16 ft tall, nearly flush with the skin",
+        "dark charcoal steel mesh, a fine diamond / triangle lattice, about 10 horizontal ring bands from base to top",
+        "lighter diagonal glints on the lattice, no LED image by day",
+        "the base wall: panel joints, vents, tanks and pipes of the equipment yard at the left",
+        "asphalt lot with white cones and stripes, a row of 40 ft light poles",
+        "a black 'VIP DROP OFF / PARKING' totem, about 7 ft tall, lit white lettering"
+      ]
+    },
+    {
+      "id": "exterior-construction",
+      "photo": "https://commons.wikimedia.org/wiki/Special:FilePath/MSG_Sphere_at_The_Venetian_under_construction,_Sep_2022.jpg?width=1400",
+      "time": "day",
+      "at": [-560, 6, 330],
+      "look": [0, 130, 0],
+      "fov": 43,
+      "size": [1280, 849],
+      "checklist": [
+        "the diagrid: large triangles (about 35 ft a side), about 15 across the width",
+        "horizontal ring members; the bottom ring is nearly as wide as the widest",
+        "the shell is cut at the base: nothing below the lowest ring but the base wall"
+      ]
+    },
+    {
+      "id": "atrium-main",
+      "photo": "https://commons.wikimedia.org/wiki/Special:FilePath/Sphere_atrium_on_Jan_27_2024.jpg?width=1400",
+      "time": "night",
+      "at": [-40, 24, 60],
+      "look": [0, 40, -20],
+      "fov": 60,
+      "size": [1200, 900],
+      "checklist": [
+        "white round columns about 8 ft across with a glossy black ring base",
+        "curved overlapping balconies with continuous cyan light bands",
+        "hanging wayfinding bar with amber lettering (SECTIONS 103-110)",
+        "glossy black terrazzo floor with reflections",
+        "80 ft clear height, convex ceilings with recessed lights",
+        "bars and kiosks along the floor edge"
+      ]
+    },
+    {
+      "id": "concourse-level-6",
+      "photo": "https://commons.wikimedia.org/wiki/Special:FilePath/Lower_Gallery_Level_of_Sphere_on_Jan_27_2024.jpg?width=1400",
+      "time": "night",
+      "at": [-40, 110, 60],
+      "look": [0, 118, -20],
+      "fov": 60,
+      "size": [1200, 900],
+      "checklist": [
+        "black ceiling with exposed rails and lights",
+        "hung geodesic LED globes (15 to 25 ft) with cyan glowing centres at different heights",
+        "black round columns, curved white wall with a bar alcove (Curve Bar) and backlit amber signs",
+        "an escalator with pale perforated fins at the left"
+      ]
+    },
+    {
+      "id": "bowl-preshow-dome",
+      "photo": "https://commons.wikimedia.org/wiki/Special:FilePath/Preshow_dome_for_U2_concert_in_the_Sphere_on_Jan_27_2024.jpg?width=1400",
+      "time": "night",
+      "at": [100, 120, 40],
+      "look": [-40, 70, -10],
+      "fov": 80,
+      "size": [1200, 900],
+      "checklist": [
+        "the screen shows the pre-show dome: copper-brown concrete-look panels in curved rows with rivets, a coffered ring at the apex",
+        "very steep tiers at the right with a blue-lit audience",
+        "the stage floor and floor crowd at the bottom",
+        "no screen seam visible, the surface reads as one dome"
+      ]
+    }
+  ]
+}
