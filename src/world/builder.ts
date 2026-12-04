@@ -106,6 +106,8 @@ export const viewer = {
     cooling: (_i: number): boolean => false,
     hasCamera: (_i: number): boolean => false,
     hustle: (_i: number, _text: string, _secs: number): void => {},
+    /** Somebody drawn within `r` m of a spot, written to `out` when given (the street's animals keep clear of walkers). */
+    walkerNear: (_x: number, _z: number, _r: number, _out?: { x: number; z: number }): boolean => false,
   },
 };
 

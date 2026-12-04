@@ -1,0 +1,151 @@
+/**
+ * The one-off sounds that sit on top of the place beds: a murmur of voices, a plate, the airport's chime, a bubble,
+ * a tyre squeak, a splash. Drawn once into sample arrays (see dsp.ts), played at random by places.ts. Each is
+ * peak-normalised; how loud it plays is decided where it is played.
+ */
+import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
+
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge';
+
+export const MURMUR_VARIANTS = 4;
+
+const N = (sr: number, seconds: number) => Math.max(8, Math.floor(sr * seconds));
+
+/** A few syllables of "people talking" a long way off: short bursts of noise through a wandering vowel band. */
+export function renderMurmur(variant: number, sr: number): Float32Array {
+  const r = rng(4001 + variant * 313);
+  const dur = 0.6 + r() * 0.55;
+  const out = new Float32Array(N(sr, dur + 0.1));
+  let t = 0.02;
+  while (t < dur - 0.08) {
+    const len = 0.07 + r() * 0.1;
+    const n = N(sr, len);
+    const burst = biquad(whiteNoise(n, r), 'bandpass', 280 + r() * 560, 3.2, sr);
+    for (let i = 0; i < n; i++) burst[i] *= Math.sin((Math.PI * i) / n) ** 1.5;
+    mixInto(out, burst, sr, t, 0.6 + r() * 0.5);
+    t += len + 0.02 + r() * 0.07;
+  }
+  return fadeTail(normalise(biquad(out, 'lowpass', 2600, 0.7, sr), 0.9), sr, 0.02);
+}
+
+/** A glass or a plate set down: two bright rings and a tick. */
+function renderClink(variant: number, sr: number): Float32Array {
+  const r = rng(4101 + variant * 17);
+  const n = N(sr, 0.3);
+  const f = 2900 + r() * 900;
+  const out = ring(n, sr, f, 0.045, 0.7);
+  mixInto(out, ring(n, sr, f * 1.51, 0.03, 0.4), sr);
+  mixInto(out, envelope(biquad(whiteNoise(n, r), 'highpass', 4000, 0.7, sr), sr, 0.0002, 0.003, 0.4), sr);
+  return fadeTail(normalise(out, 0.9), sr);
+}
+
+/** A pan on a hob, two or three knocks. */
+function renderClatter(variant: number, sr: number): Float32Array {
+  const r = rng(4201 + variant * 29);
+  const out = new Float32Array(N(sr, 0.5));
+  let at = 0;
+  for (let k = 0; k < 2 + (variant % 2); k++) {
+    const n = N(sr, 0.12);
+    const knock = envelope(biquad(whiteNoise(n, r), 'bandpass', 1500 + r() * 800, 1.4, sr), sr, 0.0005, 0.02);
+    mixInto(knock, ring(n, sr, 700 + r() * 300, 0.03, 0.5), sr);
+    mixInto(out, knock, sr, at, 0.6 + r() * 0.4);
+    at += 0.08 + r() * 0.12;
+  }
+  return fadeTail(normalise(out, 0.9), sr);
+}
+
+/** Somebody jumps in at the pool: a rush of water, then droplets. */
+function renderSplash(variant: number, sr: number): Float32Array {
+  const r = rng(4301 + variant * 41);
+  const n = N(sr, 0.9);
+  const rush = envelope(biquad(whiteNoise(n, r), 'bandpass', 1500 + variant * 250, 0.5, sr), sr, 0.006, 0.14);
+  mixInto(rush, envelope(biquad(whiteNoise(n, r), 'lowpass', 500, 0.7, sr), sr, 0.01, 0.2, 0.8), sr);
+  for (let d = 0; d < 5; d++) mixInto(rush, ring(N(sr, 0.12), sr, 1500 + r() * 1700, 0.018, 1, 0, 0.0003), sr, 0.08 + r() * 0.55, 0.12 + r() * 0.1);
+  return fadeTail(normalise(rush, 0.9), sr);
+}
+
+/** The airport's two-note chime before an announcement: a falling third. */
+function renderChime(sr: number): Float32Array {
+  const n = N(sr, 2.2);
+  const out = new Float32Array(n);
+  mixInto(out, ring(n, sr, 659.25, 0.45, 0.6, 0, 0.004), sr);
+  mixInto(out, ring(n, sr, 1318.5, 0.25, 0.14, 0, 0.004), sr);
+  mixInto(out, ring(n, sr, 523.25, 0.8, 0.6, 0, 0.004), sr, 0.5);
+  mixInto(out, ring(n, sr, 1046.5, 0.4, 0.14, 0, 0.004), sr, 0.5);
+  return fadeTail(normalise(out, 0.9), sr, 0.05);
+}
+
+/** An elevator's ding. */
+function renderDing(sr: number): Float32Array {
+  const n = N(sr, 1.3);
+  const out = ring(n, sr, 1046.5, 0.5, 0.7, 0, 0.002);
+  mixInto(out, ring(n, sr, 2093, 0.25, 0.25, 0, 0.002), sr);
+  mixInto(out, ring(n, sr, 3135.9, 0.12, 0.1, 0, 0.002), sr);
+  return fadeTail(normalise(out, 0.9), sr, 0.04);
+}
+
+/** A bubble rising in a tank: a short sine that slides up. */
+function renderBubble(variant: number, sr: number): Float32Array {
+  const r = rng(4401 + variant * 53);
+  const n = N(sr, 0.22);
+  const out = new Float32Array(n);
+  const f0 = 420 + r() * 700;
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    phase += (2 * Math.PI * f0 * (1 + 1.6 * Math.min(1, t / 0.06))) / sr;
+    out[i] = Math.sin(phase) * Math.exp(-t / 0.035) * Math.min(1, i / (0.002 * sr));
+  }
+  return fadeTail(normalise(out, 0.9), sr);
+}
+
+/** A tyre squealing on a garage's painted floor, a long way off. */
+function renderSqueak(variant: number, sr: number): Float32Array {
+  const r = rng(4501 + variant * 61);
+  const n = N(sr, 0.45 + r() * 0.2);
+  const out = new Float32Array(n);
+  const f0 = 1500 + r() * 500;
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    const f = f0 * (1 + 0.5 * t) * (1 + 0.02 * Math.sin(2 * Math.PI * 38 * (i / sr)));
+    phase += (2 * Math.PI * f) / sr;
+    out[i] = (Math.sin(phase) + 0.45 * Math.sin(2 * phase) + 0.2 * Math.sin(3 * phase)) * Math.sin(Math.PI * t) ** 1.2;
+  }
+  return fadeTail(normalise(out, 0.9), sr);
+}
+
+/** Lou's splash: a plunge (a low thump of displaced water), a rush, a scatter of droplets. */
+function renderPlunge(sr: number): Float32Array {
+  const r = rng(4601);
+  const n = N(sr, 1.1);
+  const out = ring(n, sr, 170, 0.07, 0.9, 0.5, 0.001);
+  mixInto(out, envelope(biquad(whiteNoise(n, r), 'bandpass', 1300, 0.5, sr), sr, 0.003, 0.16, 1), sr);
+  mixInto(out, envelope(biquad(whiteNoise(n, r), 'lowpass', 600, 0.7, sr), sr, 0.004, 0.22, 0.8), sr);
+  for (let d = 0; d < 9; d++) mixInto(out, ring(N(sr, 0.12), sr, 1200 + r() * 2200, 0.02, 1, 0, 0.0003), sr, 0.05 + r() * 0.7, 0.15 + r() * 0.15);
+  return fadeTail(normalise(out, 0.9), sr, 0.03);
+}
+
+/** Draw one event sound. `variant` varies the timing and tone so no two in a row are alike. */
+export function renderEvent(kind: EventKind, variant: number, sr: number): Float32Array {
+  switch (kind) {
+    case 'murmur':
+      return renderMurmur(variant, sr);
+    case 'clink':
+      return renderClink(variant, sr);
+    case 'clatter':
+      return renderClatter(variant, sr);
+    case 'splash':
+      return renderSplash(variant, sr);
+    case 'chime':
+      return renderChime(sr);
+    case 'ding':
+      return renderDing(sr);
+    case 'bubble':
+      return renderBubble(variant, sr);
+    case 'squeak':
+      return renderSqueak(variant, sr);
+    case 'plunge':
+      return renderPlunge(sr);
+  }
+}

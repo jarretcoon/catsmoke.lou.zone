@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
-import { car, mat } from './props';
+import { lightPool, lotLight, parkedCar } from './backOfHouse';
+import { noteParkedGroup } from './carPool';
+import { mat } from './props';
 import { buildRentalCenter } from './rentalCenter';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { freewayBillboard, signBoard } from './westKit';
+import './vacantLotCatalogs';
 
 /** The few helpers that live in southStrip.ts (passed in, so this file never imports its caller). */
 export interface LotKit {
@@ -17,8 +19,8 @@ export interface LotKit {
  * ground waiting for a developer. The Diamond lot now carries the stalled Nirvana Hotel (a nine-storey concrete
  * frame wrapped in netting behind plywood hoarding, a tower crane, site offices); the rear of every lot is fenced
  * and billboarded and the Reno Ave driveways are blocked with jersey barriers. The Recharge Zone convenience
- * store and fuel canopy stand on the Hacienda lot's south edge (x 66…102, z 766…794), and the Strip Rental Car
- * Center on its north-west corner (rentalCenter.ts).
+ * store (a working counter, no pumps: the game has no fuel) stands on the Hacienda lot's south edge
+ * (x 66…102, z 766…794), and the Strip Rental Car Center on its north-west corner (rentalCenter.ts).
  */
 export function buildVacantLots(b: WorldBuilder, kit: LotKit): void {
   const mg = new Merger();
@@ -281,51 +283,36 @@ function buildRechargeZone(b: WorldBuilder, mg: Merger): void {
     ctx.fillRect(0, h - 22, w, 22);
     ctx.fillStyle = '#ffe14a';
     ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.fillText('ICE • LOTTERY • ENERGY DRINKS • SNACKS • COLD BEER', w / 2, h - 7);
+    ctx.fillText('ICE • COFFEE • ENERGY DRINKS • SNACKS • COLD BEER', w / 2, h - 7);
   });
   const frontMat = glow(b, front, 0.4, 0.7);
   const fg = new THREE.PlaneGeometry(10.8, 3.2); // default normal +z: faces south
   fg.translate(74, 1.9, 778.04);
   mg.add(fg, frontMat);
-  signBoard(b, 'RECHARGE ZONE', '#0b5a3a', '#ffe14a', 9, 1.0, 74, 4.55, 778.3, 0, 'CONVENIENCE • ICE • LOTTERY • 24 HRS', 0.18);
+  signBoard(b, 'RECHARGE ZONE', '#0b5a3a', '#ffe14a', 9, 1.0, 74, 4.55, 778.3, 0, 'CONVENIENCE • ICE • COFFEE • 24 HRS', 0.18);
 
-  // the fuel canopy and three pump islands
-  const post = mat(0xd0d0cc, 0.5, 0.4);
-  const roof = mat(0xf4f4f0, 0.5);
-  for (const x of [83, 89, 95]) for (const z of [783.6, 788.6]) {
-    mg.box(post, x, 2.5, z, 0.45, 5, 0.45, 0, true);
-    b.collider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, 5, true);
-  }
-  mg.box(roof, 90, 5.15, 786.1, 16, 0.5, 7.4, 0, true);
-  mg.box(mat(0x0b5a3a, 0.6), 90, 5.15, 782.4, 16.2, 0.6, 0.12);
-  mg.box(mat(0x0b5a3a, 0.6), 90, 5.15, 789.8, 16.2, 0.6, 0.12);
-  const under = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d8, emissiveIntensity: 0.05 });
-  b.nightGlow(under, 0.02, 0.9);
-  mg.box(under, 90, 4.86, 786.1, 14, 0.05, 5.6);
-  const pump = mat(0xc8202e, 0.5, 0.3);
-  const screen = new THREE.MeshStandardMaterial({ color: 0x9fe8ff, emissive: 0x9fe8ff, emissiveIntensity: 0.3 });
-  b.nightGlow(screen, 0.3, 1.8);
-  for (const x of [86, 90, 94]) {
-    mg.box(mat(0x808080, 0.9), x, 0.1, 786.1, 1.4, 0.2, 4.4);
-    mg.box(pump, x, 0.95, 785.4, 0.5, 1.5, 0.9, 0, true);
-    mg.box(pump, x, 0.95, 786.8, 0.5, 1.5, 0.9, 0, true);
-    mg.box(screen, x + 0.27, 1.35, 785.4, 0.02, 0.3, 0.34);
-    mg.box(screen, x + 0.27, 1.35, 786.8, 0.02, 0.3, 0.34);
-    b.collider(x - 0.4, x + 0.4, 783.9, 788.3, 0, 1.6, true);
-  }
-  signBoard(b, 'RECHARGE ZONE', '#0b5a3a', '#ffe14a', 6, 0.55, 90, 5.2, 790, 0, undefined, 0.1);
+  // the counter at the door and the ice freezer on the east wall both sell from the store's menu (vacantLotCatalogs.ts)
+  b.shopSpots.push({ kind: 'store', catalog: 'rz-store', position: new THREE.Vector3(74, 0, 779.6), radius: 2.8, label: 'Recharge Zone', hint: 'ice, coffee, cold beer, snacks, smokes' });
+  b.shopSpots.push({ kind: 'store', catalog: 'rz-store', position: new THREE.Vector3(82.2, 0, 774), radius: 2.2, label: 'Recharge Zone ice freezer', hint: 'bagged ice and cold drinks' });
+  // one lot light over the stalls so the cars and the door are lit at night
+  const lamp = lotLight(b);
+  lamp.position.set(86, 0, 782);
+  b.add(lamp);
+  b.collider(85.6, 86.4, 781.6, 782.4, 0, 9, true);
+  lightPool(b, 86, 782, 16);
 
   // the pole sign at the Russell Rd corner, readable from the Strip side and from the road
   mg.beam(mat(0x4a4e56, 0.5, 0.6), v3(67.5, 0, 791.5), v3(67.5, 8.2, 791.5), 0.22, 8, 0.18, true);
   b.collider(67.1, 67.9, 791.1, 791.9, 0, 8, true);
-  signBoard(b, 'RECHARGE ZONE', '#0b5a3a', '#ffe14a', 4.2, 2.6, 67.5, 8.6, 791.5, -Math.PI / 2, 'UNLEADED 4.19 • DIESEL 4.89', 0.3);
+  signBoard(b, 'RECHARGE ZONE', '#0b5a3a', '#ffe14a', 4.2, 2.6, 67.5, 8.6, 791.5, -Math.PI / 2, 'ICE • COFFEE • COLD BEER', 0.3);
 
-  // two customers at the pumps, a bin and an ice chest
-  for (const [x, c, k, ry] of [[88, 0x2a6ab8, 'sedan', 0], [92, 0xd9d9d9, 'suv', Math.PI]] as Array<[number, number, 'sedan' | 'suv', number]>) {
-    const cc = car(k, c);
-    bakeGroup(cc.group);
-    b.add(cc.group, x, 0, 786.1, ry);
-    b.collider(x - 1.1, x + 1.1, 783.9, 788.3, 0, 1.6);
+  // two customers' cars in the end stalls (drivable like any parked car), a bin and an ice chest
+  for (const [x, seed] of [[70.3, 3401], [78.1, 3412]] as Array<[number, number]>) {
+    const c = parkedCar(seed);
+    c.position.set(x, 0, 781.4);
+    b.add(c);
+    const L = (c.userData.park as { length: number }).length;
+    noteParkedGroup(b, c, b.collider(x - 1.0, x + 1.0, 781.4 - L / 2, 781.4 + L / 2, 0, 1.6, true));
   }
   mg.box(mat(0x30343a, 0.6), 81.4, 0.55, 779.4, 0.7, 1.1, 0.7, 0, true);
   mg.box(mat(0x1e6ab8, 0.5), 80.6, 0.8, 774, 0.8, 1.6, 2.0, 0, true);

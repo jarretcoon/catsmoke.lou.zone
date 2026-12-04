@@ -4,6 +4,7 @@ import { stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { LedBoard, makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
+import { addWater } from './waterSurface';
 import { buildAbcStore } from './abcStore';
 import { buildVenetianInteriors } from './grandVenetian';
 import { buildSphereVenue } from './sphere';
@@ -654,6 +655,7 @@ function buildVenetian(b: WorldBuilder): void {
   const cz0 = -300;
   const cz1 = -248;
   const water = new THREE.MeshStandardMaterial({ color: 0x2a8a9a, roughness: 0.06, metalness: 0.5, emissive: 0x0a3540, emissiveIntensity: 0.35 });
+  addWater(b, water, { rect: [cx0, cx1, cz0, cz1], calm: 0.55, flow: [0, 0.35] });
   b.floor((cx0 + cx1) / 2, (cz0 + cz1) / 2, cx1 - cx0, cz1 - cz0, water, 0.05);
   b.waterZones.push({ name: 'Venetian Canal', minX: cx0, maxX: cx1, minZ: cz0, maxZ: cz1, y: 0.05 });
   b.feature({ kind: 'water', x: (cx0 + cx1) / 2, z: (cz0 + cz1) / 2, w: cx1 - cx0, d: cz1 - cz0, color: '#2a8a9a' });
