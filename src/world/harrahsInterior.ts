@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -259,6 +260,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'harrahs-fulton', position: new THREE.Vector3((FOOD[0] + FOOD[1]) / 2, 0, iz1 - 3.0), radius: 2.0, label: 'Fulton Street Food Hall', hint: 'pizza, bao, ice cream, coffee' });
   // the lobby front desk
   b.collider(LOBBY[0] + 2.4, LOBBY[1] - 2.4, iz0 + 1.6, iz0 + 2.6, 0, 1.2, true);
+  fixtureSpot(b, { catalog: deskCatalog('Harrah’s'), label: 'Harrah’s Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: LOBBY[0] + 3.4, z: iz0 + 2.1, ex: LOBBY[1] - 3.4, ez: iz0 + 2.1, radius: 2.4 });
 
   // ---- dressing (lazy, door-gated) ----
   const sheet = new SignSheet([1024, 512]);
