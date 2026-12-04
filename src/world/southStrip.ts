@@ -1288,8 +1288,8 @@ function buildTram(b: WorldBuilder): void {
         },
       },
       canExit: () => {
-        if (!tr.driven) return null;
-        return nearestStation(tr.z).d < 6 && Math.abs(tr.vz) < 1.5 ? null : 'Stop at a station to hop off: it is a long way down.';
+        if (!tr.driven) return { ok: true };
+        return nearestStation(tr.z).d < 6 && Math.abs(tr.vz) < 1.5 ? { ok: true } : { ok: false, reason: 'Stop at a station to hop off: it is a long way down.' };
       },
     });
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { lightPool, lotLight, parkedCar } from './backOfHouse';
+import { buildAirportShuttle } from './airportShuttle';
 import { noteParkedGroup } from './carPool';
 import { mat } from './props';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
@@ -14,9 +15,9 @@ type ChainLink = (b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: numbe
  * The Strip Rental Car Center on the north-west corner of the Hacienda lot (x 22…58, z 719…749), behind the lot's
  * Strip fence: a counter building whose lit glass front (Hertz, Avis, Enterprise, National, with agents and a queue)
  * faces the Strip (each brand's counter sells from its own menu, vacantLotCatalogs.ts), a fenced yard of rental cars
- * in rows (real parked cars Lou can drive off in), a white airport shuttle bus nosed in by the north fence, and a pole
- * sign. Lot lights over warm pools carry it at night. (The real centre is off the airport's south side, past
- * the map edge, so the game stands one on the Strip with its shuttle to Terminal 1.)
+ * in rows (real parked cars Lou can drive off in), a pole sign, and the stop of the airport shuttle (airportShuttle.ts:
+ * a bus that loops between this curb and Terminal 1's, and Lou can ride). Lot lights over warm pools carry it at night.
+ * (The real centre is off the airport's south side, past the map edge, so the game stands one on the Strip.)
  */
 export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainLink): void {
   const X0 = 22;
@@ -74,7 +75,7 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
     ctx.fillStyle = '#ffe9a0';
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('AIRPORT SHUTTLE EVERY 6 MINUTES  •  RETURNS AT THE REAR GATE', w / 2, h - 8);
+    ctx.fillText('AIRPORT SHUTTLE  •  STOP ON THE STRIP CURB  •  TERMINAL 1', w / 2, h - 8);
   });
   const frontMat = new THREE.MeshStandardMaterial({ map: front, emissiveMap: front, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.4 });
   b.nightGlow(frontMat, 0.35, 0.8);
@@ -111,10 +112,14 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
     }
   }
 
-  // the airport shuttle: a white bus nosed in by the north fence
+  // the airport shuttle: a moving bus with a stop on the Strip curb in front of the counters (airportShuttle.ts)
+  buildAirportShuttle(b);
+
+  // and a spare one parked nosed in by the north fence, a real vehicle Lou can take (rig.ts); the moving one above is
+  // ridden at its stops, this one is driven
   const bx = 49;
   const bzz = 721.6;
-  spawnShuttle(b, bx - 0.2, bzz, Math.PI / 2); // entry door on the lot side (+z), nose to +x; Lou can take it (rig.ts)
+  spawnShuttle(b, bx - 0.2, bzz, Math.PI / 2); // entry door on the lot side (+z), nose to +x
 
   // a pole sign by the north-west corner, readable from the Strip
   mg.beam(mat(0x4a4e56, 0.5, 0.6), v3(23.4, 0, 721.5), v3(23.4, 7.4, 721.5), 0.2, 8, 0.16, true);

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { airportCheckInCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import { bus } from '../sound/bus';
 import { viewer, type WorldBuilder } from './builder';
+import './airportCatalogs';
 import { buildGateTurnovers, onLandside } from './gateTurnover';
 import { noteParkedCar } from './carPool';
 import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
@@ -90,6 +92,8 @@ function along(r: Runway, s: number, off = 0, y = 0): THREE.Vector3 {
 /** Terminal 1 front (walk-up, inside the map) */
 const T1 = { x0: 72, x1: 150, z0: 840, z1: 864, h: 13 };
 const T1_GATES = [86, 112, 138];
+/** The Gate 3 boarding podium in the lobby, in front of the jet bridge's glass. */
+const GATE_PODIUM = { x: 130.5, z: 862.4 };
 const GATE_NOSE_Z = 867.5;
 
 // ---------------------------------------------------------------- small helpers
@@ -340,6 +344,8 @@ function buildFenceAndGround(b: WorldBuilder, mg: Merger): void {
   b.floor((70 + 156) / 2, (T1.z1 + fz1) / 2, 86, fz1 - T1.z1, airGround, 0.008);
   b.floor(663, 810, 914, 740, airGround, 0.0);
   b.floor(113, 1072, 186, 216, airGround, 0.0);
+  // Desert out east and north, under the Gate 3 flight's lap and the 26R approach (well below everything else, so it only shows where nothing else is)
+  b.floor(3000, 0, 5600, 10000, airGround, -0.6);
   // Perimeter service road inside the Boulevard fence
   b.floor(FX + 4.6, (fz1 + 964) / 2, 4.5, 964 - fz1 - 1, mat(0x45464c, 0.85), 0.034);
 
@@ -684,30 +690,79 @@ function t1FasciaTexture(): THREE.CanvasTexture {
   });
 }
 
-function boardTexture(title: string, rows: string[][], accent: string): THREE.CanvasTexture {
-  return canvasTex(512, 320, (ctx, w, h) => {
-    ctx.fillStyle = '#0b1020';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = accent;
-    ctx.fillRect(0, 0, w, 44);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 30px system-ui, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(title, 14, 23);
-    ctx.font = '22px "Consolas", monospace';
-    rows.forEach((r, i) => {
-      const y = 70 + i * 28;
-      ctx.fillStyle = i % 2 ? '#121a30' : '#0e1528';
-      ctx.fillRect(0, y - 14, w, 28);
-      ctx.fillStyle = '#ffd34a';
-      ctx.fillText(r[0], 12, y);
-      ctx.fillStyle = '#e8ecf4';
-      ctx.fillText(r[1], 96, y);
-      ctx.fillText(r[2], 300, y);
-      ctx.fillStyle = r[3].startsWith('ON') || r[3].startsWith('LAND') ? '#5ef08a' : r[3].startsWith('DEL') ? '#ff6a5a' : '#8fd0ff';
-      ctx.fillText(r[3], 392, y);
-    });
+const BOARD_COLS = [12, 96, 300, 392];
+const LIVE_COLS = [10, 92, 236, 380];
+function drawBoard(ctx: CanvasRenderingContext2D, w: number, h: number, title: string, rows: string[][], accent: string, cols = BOARD_COLS): void {
+  ctx.fillStyle = '#0b1020';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, w, 44);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(title, 14, 23);
+  ctx.font = '22px "Consolas", monospace';
+  rows.forEach((r, i) => {
+    const y = 70 + i * 28;
+    ctx.fillStyle = i % 2 ? '#121a30' : '#0e1528';
+    ctx.fillRect(0, y - 14, w, 28);
+    ctx.fillStyle = '#ffd34a';
+    ctx.fillText(r[0], cols[0], y);
+    ctx.fillStyle = '#e8ecf4';
+    ctx.fillText(r[1], cols[1], y);
+    ctx.fillText(r[2], cols[2], y);
+    ctx.fillStyle = /^(ON|LAND|BOARD|AT GATE)/.test(r[3]) ? '#5ef08a' : r[3].startsWith('DEL') ? '#ff6a5a' : '#8fd0ff';
+    ctx.fillText(r[3], cols[3], y);
   });
+}
+function boardTexture(title: string, rows: string[][], accent: string): THREE.CanvasTexture {
+  return canvasTex(512, 320, (ctx, w, h) => drawBoard(ctx, w, h, title, rows, accent));
+}
+
+/** A board whose text is redrawn when its key changes: the lobby's departures and arrivals boards and the Gate 3 podium. */
+interface LiveBoard {
+  tex: THREE.CanvasTexture;
+  set(key: string, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): void;
+}
+function liveBoard(height = 320): LiveBoard {
+  const tex = canvasTex(512, height, (ctx, w, h) => drawBoard(ctx, w, h, '', [], '#14305e'));
+  let last = '';
+  return {
+    tex,
+    set(key, draw) {
+      if (key === last) return;
+      last = key;
+      const c = tex.image as HTMLCanvasElement;
+      draw(c.getContext('2d')!, c.width, c.height);
+      tex.needsUpdate = true;
+    },
+  };
+}
+
+/**
+ * What Gate 3 is doing right now. buildTraffic writes it every frame; the lobby's boards and the gate podium read it, so
+ * what they say is what the jet outside is doing (and what [G] at the podium will do).
+ */
+const gate3 = { tc: 0, parkedAt: 140, pushT: 20, arriveAt: 8, approachT: 59, riding: false, hold: false, phase: 'doors', left: 0, total: 0 };
+const mmss = (s: number): string => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+/** Gate 3's departure line: the status word, a short detail, and whether the jet is at the gate to board. */
+function gate3Line(): { board: boolean; status: string; detail: string; wait: number } {
+  const g = gate3;
+  if (g.riding) return { board: false, status: 'IN FLIGHT', detail: 'LOU ABOARD', wait: 0 };
+  if (g.hold || g.tc >= g.parkedAt) return { board: true, status: 'BOARDING', detail: 'AT THE GATE', wait: 0 };
+  const wait = g.parkedAt - g.tc;
+  if (g.tc < g.pushT) return { board: false, status: 'DEPARTED', detail: `BOARDS ${mmss(wait)}`, wait };
+  return { board: false, status: g.tc >= g.arriveAt ? 'ARRIVING' : 'NEXT', detail: `BOARDS ${mmss(wait)}`, wait };
+}
+/** The 26R arrival that parks at Gate 3 (the same jet that departs from it). */
+function gate3Arrival(): { detail: string; status: string } {
+  const g = gate3;
+  if (g.riding) return { detail: 'LOU ABOARD', status: 'IN FLIGHT' };
+  if (g.hold || g.tc >= g.parkedAt) return { detail: 'BELT 4', status: 'AT GATE' };
+  if (g.tc < g.arriveAt) return { detail: `DUE ${mmss(g.arriveAt - g.tc)}`, status: 'EXPECTED' };
+  if (g.tc < g.arriveAt + g.approachT) return { detail: 'BELT 4', status: 'ON FINAL' };
+  return { detail: 'BELT 4', status: 'LANDED' };
 }
 
 function buildTerminal1(b: WorldBuilder, mg: Merger): void {
@@ -957,9 +1012,16 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
   b.collider(121, 147, 849.5, 857.5, 0, 0.9, true);
   b.crowd.tourists.push({ pts: [[86, 847.8], [100, 848]], prop: 'bag' }, { pts: [[118, 848.4], [146, 848.6]], prop: 'bag' }, { pts: [[106, 844.5], [106, 855], [116, 855]], prop: 'none' });
   b.pickup(110, 0.25, 844.2, 1, 'Under a gate seat', true);
+  // Check-in rows A, B and C (Southwest, Spirit, Allegiant: the CHECK-IN board over the island) and the security checkpoint
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-wn', position: v3(84, 0, 850.8), radius: 2.7, label: 'Southwest check-in (Row A)', hint: 'bags, boarding pass, pet in cabin' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-nk', position: v3(92, 0, 850.8), radius: 2.7, label: 'Spirit check-in (Row B)', hint: 'bags, seats, boarding pass' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-g4', position: v3(100, 0, 850.8), radius: 2.7, label: 'Allegiant check-in (Row C)', hint: 'bundles, legroom, boarding pass' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-tsa', position: v3(86.4, 0, 857.4), radius: 3.4, label: 'TSA security checkpoint', hint: 'PreCheck, bins, clear bags' });
   // A gate bar at the east end: yard drinks before the flight
   b.collider(144.9, 146.1, 856.8, 862.6, 0, 1.15, true);
   b.shopSpots.push({ kind: 'bar', position: v3(143.4, 0, 859.7), radius: 2.4, label: 'Terminal 1 Gate Bar' });
+  b.collider(GATE_PODIUM.x - 1.55, GATE_PODIUM.x + 1.55, GATE_PODIUM.z - 0.5, GATE_PODIUM.z + 0.5, 0, 1.2, true); // the Gate 3 podium
+  fixtureSpot(b, { catalog: airportCheckInCatalog(), label: 'Harry Reid Check-In', hint: 'a boarding pass, a luggage tag, a pretzel', x: 82, z: 851.6, ex: 102, ez: 851.6, radius: 2.4 });
 
   const gate = {
     minX: x0 + 0.3,
@@ -989,16 +1051,20 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     ci.rotation.y = Math.PI;
     group.add(ci);
     // Departure / arrival boards over the doors, facing into the lobby
-    const dep = boardTexture('DEPARTURES', [['WN 1820', 'DENVER', 'C 18', 'ON TIME'], ['WN 2214', 'OAKLAND', 'B 9', 'BOARDING'], ['NK 611', 'CHICAGO', 'A 21', 'ON TIME'], ['WN 3371', 'PHOENIX', 'C 22', 'DELAYED'], ['G4 2204', 'BOISE', 'A 3', 'ON TIME'], ['WN 976', 'SAN DIEGO', 'B 12', 'ON TIME'], ['WN 1407', 'NASHVILLE', 'C 9', 'FINAL CALL'], ['NK 230', 'DALLAS', 'A 15', 'ON TIME']], '#14305e');
-    const arr = boardTexture('ARRIVALS · BAGGAGE', [['WN 2290', 'LOS ANGELES', 'BELT 4', 'LANDED'], ['WN 133', 'SEATTLE', 'BELT 4', 'LANDED'], ['NK 1112', 'HOUSTON', 'BELT 2', '12:40'], ['WN 645', 'AUSTIN', 'BELT 4', '12:55'], ['G4 471', 'FARGO', 'BELT 1', '13:05'], ['WN 3011', 'SACRAMENTO', 'BELT 3', '13:10'], ['WN 88', 'BALTIMORE', 'BELT 3', 'DELAYED'], ['NK 908', 'DETROIT', 'BELT 2', '13:30']], '#1d4a2e');
-    for (const [tex, x] of [
-      [dep, 90],
-      [arr, 132],
-    ] as Array<[THREE.CanvasTexture, number]>) {
-      const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4), new THREE.MeshBasicMaterial({ map: tex }));
-      bd.position.set(x, 6.2, z0 + 0.45);
+    // (each board is as tall as its rows: the departures board has three, the arrivals board one)
+    const dep = liveBoard(152);
+    const arr = liveBoard(112);
+    const pod = liveBoard();
+    for (const [tex, x, hPx] of [
+      [dep.tex, 90, 152],
+      [arr.tex, 132, 112],
+    ] as Array<[THREE.CanvasTexture, number, number]>) {
+      const bh = (6.4 * hPx) / 512;
+      const by = 8.2 - bh / 2; // the tops stay where the old tall boards had them
+      const bd = new THREE.Mesh(new THREE.PlaneGeometry(6.4, bh), new THREE.MeshBasicMaterial({ map: tex }));
+      bd.position.set(x, by, z0 + 0.45);
       group.add(bd);
-      add(dark, new THREE.BoxGeometry(6.8, 4.4, 0.3), x, 6.2, z0 + 0.28);
+      add(dark, new THREE.BoxGeometry(6.8, bh + 0.4, 0.3), x, by, z0 + 0.28);
     }
     // Carousel: oval belt + suitcases riding round it
     const belt = new THREE.Shape();
@@ -1107,8 +1173,54 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     lowBank.position.set(x0 + 1.4, 3.4, 848);
     lowBank.rotation.y = Math.PI / 2;
     group.add(lowBank);
+    // Gate 3 podium: the boarding counter in front of the jet bridge's glass, with its live board
+    add(mat(0xe8e6e0, 0.5), new THREE.BoxGeometry(3.0, 1.1, 0.9), GATE_PODIUM.x, 0.55, GATE_PODIUM.z);
+    add(mat(0x14305e, 0.5), new THREE.BoxGeometry(3.04, 0.12, 0.94), GATE_PODIUM.x, 1.16, GATE_PODIUM.z);
+    for (const sx of [-1.75, 1.75]) add(mat(0x9aa0a8, 0.3, 0.8), new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), GATE_PODIUM.x + sx, 2.35, GATE_PODIUM.z - 0.45);
+    add(dark, new THREE.BoxGeometry(3.5, 2.2, 0.12), GATE_PODIUM.x, 2.55, GATE_PODIUM.z - 0.4);
+    const podBoard = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.0), new THREE.MeshBasicMaterial({ map: pod.tex }));
+    podBoard.position.set(GATE_PODIUM.x, 2.55, GATE_PODIUM.z - 0.48);
+    podBoard.rotation.y = Math.PI;
+    group.add(podBoard);
     for (const me of k.flush(b, true)) group.add(me);
     return [
+      () => {
+        // The boards say what Gate 3's jet is doing (gate3, kept by buildTraffic); each is redrawn when its text changes
+        const g = gate3Line();
+        const a = gate3Arrival();
+        dep.set(`${g.status}|${g.detail}`, (ctx, w, h) =>
+          drawBoard(ctx, w, h, 'DEPARTURES · TERMINAL 1', [['GATE 3', 'SCENIC HOP', g.detail, g.status], ['GATE 2', 'PARKED', 'IN SERVICE', 'AT GATE'], ['GATE 1', 'PARKED', 'IN SERVICE', 'AT GATE']], '#14305e', LIVE_COLS));
+        arr.set(`${a.status}|${a.detail}`, (ctx, w, h) => drawBoard(ctx, w, h, 'ARRIVALS · BAGGAGE', [['26R', 'GATE 3 JET', a.detail, a.status]], '#1d4a2e', LIVE_COLS));
+        const lines = g.board
+          ? ['NOW BOARDING', 'Press [G] at the podium', `About ${Math.round(gate3.total / 60)} minutes, out and back`]
+          : gate3.riding
+            ? ['IN FLIGHT', 'Lou is aboard', `Back at the gate in ${mmss(gate3.left)}`]
+            : ['NEXT FLIGHT BOARDS IN', mmss(g.wait), g.status === 'DEPARTED' ? 'The last jet has just pushed back' : 'The jet is on its way in'];
+        pod.set(lines.join('|'), (ctx, w, h) => {
+          ctx.fillStyle = '#0b1020';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#14305e';
+          ctx.fillRect(0, 0, w, 64);
+          ctx.fillStyle = '#ffffff';
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          ctx.font = 'bold 40px system-ui, sans-serif';
+          ctx.fillText('GATE 3', 18, 34);
+          ctx.textAlign = 'right';
+          ctx.font = 'bold 24px system-ui, sans-serif';
+          ctx.fillText('SCENIC HOP · LAS', w - 18, 34);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = g.board ? '#5ef08a' : gate3.riding ? '#8fd0ff' : '#ffd34a';
+          ctx.font = 'bold 44px system-ui, sans-serif';
+          ctx.fillText(lines[0], w / 2, 130, w - 30);
+          ctx.fillStyle = '#e8ecf4';
+          ctx.font = 'bold 56px "Consolas", monospace';
+          ctx.fillText(lines[1], w / 2, 205, w - 30);
+          ctx.fillStyle = '#9fb0cc';
+          ctx.font = '26px system-ui, sans-serif';
+          ctx.fillText(lines[2], w / 2, 270, w - 30);
+        });
+      },
       (t) => {
         for (let i = 0; i < nBags; i++) {
           ovalAt(t * 0.035 + i / nBags, _pos);
@@ -1326,7 +1438,7 @@ function pose(j: FlyingJet, p: THREE.Vector3, d: THREE.Vector3, pitch: number, b
 
 const CYCLE = 160;
 /** Dev/check hook: pin the traffic clock to a second of the cycle (postcards set it with "airT"). */
-const airportDebug: { t: number; jets?: THREE.Group[]; parkedAt?: number; pushT?: number } = { t: -1 };
+const airportDebug: { t: number; jets?: THREE.Group[]; times?: Record<string, number>; flight?: object } = { t: -1 };
 if (import.meta.env.DEV || import.meta.env.MODE === 'check') (window as unknown as { __airport: typeof airportDebug }).__airport = airportDebug;
 
 /** A taxi route: a smooth curve through the points, walked by distance. */
@@ -1516,8 +1628,7 @@ function buildTraffic(b: WorldBuilder): void {
   const IN_V = 10;
   const GATE_V = 2.4;
   const ARRIVE_AT = 8;
-  const toGate = (u: number): boolean => {
-    const j = jets[1];
+  const toGateFor = (j: FlyingJet) => (u: number): boolean => {
     j.thrust = 0.2;
     const d = u * IN_V;
     if (d < taxiIn.len) {
@@ -1534,6 +1645,7 @@ function buildTraffic(b: WorldBuilder): void {
     }
     return false;
   };
+  const toGate = toGateFor(jets[1]);
   // Cycle second the 26R arrival stops at gate 3 (the departure pushes back from it at second 0)
   const parkedAt = (() => {
     const ta = approachOf(R8L).ta;
@@ -1546,8 +1658,6 @@ function buildTraffic(b: WorldBuilder): void {
   // parks beside the apron until the next jet is in; Lou can take it any time it is in sight (rig.ts scripted vehicles)
   const tugCar = spawnPushbackTug(b, GATE.x, GATE.z - 13.6, Math.PI, { home: GATE.clone(), far: 280 });
   const tugScript = scripts.get(tugCar)!;
-  airportDebug.parkedAt = parkedAt;
-  airportDebug.pushT = pushT;
   const TUG_AT = 13.6; // from the jet's middle to the tug's, along its nose
   const TUG_WORK = v3(GATE.x, 0, GATE.z - TUG_AT); // at the nose gear of the jet parked at the gate
   const TUG_PARK = v3(GATE.x + 9, 0, GATE.z - TUG_AT); // where it waits while the gate is empty and a jet is taxiing in
@@ -1581,6 +1691,11 @@ function buildTraffic(b: WorldBuilder): void {
     out.yaw = Math.atan2(2 * (1 - s) * (c.x - a.x) + 2 * s * (e.x - c.x), 2 * (1 - s) * (c.z - a.z) + 2 * s * (e.z - c.z));
   };
   const tugBackCtl = v3(GATE.x, 0, GATE.z - TUG_AT + 5);
+  /** The tug drives from `from` to the nose gear of the jet at the gate (u 0..1): the schedule's hook-on, and the Gate 3 ride's doors. */
+  const hookOn = (from: THREE.Vector3, u: number, out: { x: number; z: number; yaw: number }): void => {
+    curve(from, tugBackCtl, TUG_WORK, u, out);
+    out.yaw = Math.PI + ((((out.yaw - Math.PI + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, u / 0.25); // eases from standing to the curve's heading
+  };
   const tugPose = (tc: number, out: { x: number; z: number; yaw: number }): void => {
     const backAt = Math.max(parkedAt, CYCLE - TUG_BACK);
     if (tc < pushT) {
@@ -1604,25 +1719,221 @@ function buildTraffic(b: WorldBuilder): void {
     } else {
       // the next jet is in at the gate: the tug hooks on to its nose gear
       const u = (tc - backAt) / (CYCLE - backAt);
-      curve(TUG_PARK, tugBackCtl, TUG_WORK, u, out);
-      out.yaw = Math.PI + ((((out.yaw - Math.PI + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) - Math.PI) * Math.min(1, u / 0.25); // eases from standing to the curve's heading
+      hookOn(TUG_PARK, u, out);
     }
   };
   const tugAt = { x: 0, z: 0, yaw: 0 };
-  b.every((_dt, t) => {
+  let tugRide = false; // the Gate 3 ride has the tug (it hooked on during the doors)
+  const tugFrom = v3(0, 0, 0);
+  // ---- The Gate 3 flight
+  // Lou boards the jet parked at Gate 3 from the podium in the lobby. It is the Gate 3 jet itself: the pushback, the taxi to 1L
+  // and the takeoff are the scheduled departure's, then it flies a lap over the valley east of the airport onto the 26R final
+  // and lands and taxis in exactly as the scheduled arrival does, back to the gate. While it runs the scheduled gate jets are
+  // stood down (they are this jet), and afterwards it holds at the gate until the schedule would have a jet there again.
+  const rj = flyingJet(b.scene, LIV.local, 1);
+  type Phase = 'doors' | 'pushback' | 'taxi' | 'hold' | 'takeoff' | 'climb' | 'lap' | 'final' | 'landing' | 'taxiin' | 'arrived';
+  const flight = { on: false, hold: false, r: 0, phase: 'doors' as Phase, bye: '' };
+  const allJets = [...jets, rj];
+  const rideLook = new THREE.Vector3();
+  const DOORS = 6; // seconds at the gate, doors closing, before the tug takes the jet
+  const DEP_END = rollT + 30; // seconds into the departure leg when the lap takes over (the climb-out is under way)
+  const A = approachOf(R8L);
+  const TD = A.td;
+  const toGateRide = toGateFor(rj);
+  // The lap: from the climb-out, a right-hand turn over the valley, rolling out on the 26R final
+  fromGate(rj, DEP_END);
+  const lapStart = rj.g.position.clone();
+  const lapYaw = rj.g.rotation.y;
+  const lapV1 = 50.4 + 1.4 * (DEP_END - rollT - 9.6); // the takeoff roll's speed at the hand-over
+  rj.g.visible = false;
+  const finalStart = TD.clone().addScaledVector(west, -FINAL);
+  finalStart.y = 0.075 * FINAL;
+  const lap = new THREE.CatmullRomCurve3(
+    [lapStart, v3(lapStart.x + Math.sin(lapYaw) * 550, 330, lapStart.z + Math.cos(lapYaw) * 550), v3(TD.x + 1250, 300, TD.z - 1950), v3(TD.x + 1950, 250, TD.z - 1050), v3(TD.x + 1900, 190, TD.z - 150), v3(TD.x + 1300, 95, TD.z), finalStart],
+    false,
+    'centripetal',
+  );
+  const lapLen = lap.getLength();
+  const LAP_VC = 105;
+  const lapUp = 10;
+  const lapDown = 12;
+  const lapMid = (lapLen - ((lapV1 + LAP_VC) / 2) * lapUp - ((LAP_VC + APP_V) / 2) * lapDown) / LAP_VC;
+  const lapT = lapUp + lapMid + lapDown;
+  /** Metres flown along the lap after c seconds: speeds up to cruise, holds it, slows to the final's speed. */
+  const lapS = (c: number): number => {
+    const s1 = ((lapV1 + LAP_VC) / 2) * lapUp;
+    if (c < lapUp) return lapV1 * c + ((LAP_VC - lapV1) / (2 * lapUp)) * c * c;
+    if (c < lapUp + lapMid) return s1 + LAP_VC * (c - lapUp);
+    const d = Math.min(c - lapUp - lapMid, lapDown);
+    return s1 + LAP_VC * lapMid + LAP_VC * d - ((LAP_VC - APP_V) / (2 * lapDown)) * d * d;
+  };
+  const lapAt = (c: number): void => {
+    const k = Math.min(1, lapS(c) / lapLen);
+    lap.getPointAt(k, P);
+    lap.getTangentAt(k, T1v);
+    lap.getTangentAt(Math.min(1, k + 0.01), T2v);
+    const y1 = Math.atan2(T1v.x, T1v.z);
+    const y2 = Math.atan2(T2v.x, T2v.z);
+    const turn = Math.atan2(Math.sin(y2 - y1), Math.cos(y2 - y1));
+    pose(rj, P, D.set(T1v.x, 0, T1v.z).normalize(), Math.atan2(T1v.y, Math.hypot(T1v.x, T1v.z)), THREE.MathUtils.clamp(-turn * 6, -0.45, 0.45));
+    rj.gear.visible = k > 0.8;
+    setLanding(rj, k > 0.6);
+    rj.thrust = 0.55 - 0.25 * k;
+  };
+  const tauA0 = A.ta - FINAL / APP_V; // where the arrival's last 500 m begin (the lap rolls out onto it)
+  const ueLand = (APP_V - 9) / ((APP_V * APP_V - 81) / (2 * (TD.x - (420 + 22)))); // the landing roll, as arrival() flies it
+  const arcLand = (22 * Math.PI) / 2 / 9;
+  const rideTotal = DOORS + DEP_END + lapT + (parkedAt - ARRIVE_AT - tauA0);
+  Object.assign(gate3, { parkedAt, pushT, arriveAt: ARRIVE_AT, approachT: A.ta, total: rideTotal });
+  airportDebug.times = { pushT, startT, taxiT, rollT, parkedAt, lapT, lapLen, rideTotal, DOORS, DEP_END };
+
+  const poseAtGate = (): void => {
+    pose(rj, GATE, D.set(0, 0, -1), 0);
+    rj.thrust = 0;
+    rj.gear.visible = true;
+    setLanding(rj, false);
+  };
+  const stepRide = (r: number): boolean => {
+    rj.g.visible = true;
+    const tau = r - DOORS;
+    if (tau < 0) {
+      poseAtGate();
+      rj.thrust = 0.05;
+      flight.phase = 'doors';
+      return true;
+    }
+    if (tau < DEP_END) {
+      fromGate(rj, tau);
+      flight.phase = tau < startT ? 'pushback' : tau < taxiT ? 'taxi' : tau < rollT ? 'hold' : tau < rollT + 9.6 ? 'takeoff' : 'climb';
+      return true;
+    }
+    const c = tau - DEP_END;
+    if (c < lapT) {
+      lapAt(c);
+      flight.phase = 'lap';
+      return true;
+    }
+    const tA = tauA0 + (c - lapT);
+    const more = arrival(rj, R8L, 420, tA, toGateRide);
+    flight.phase = tA < A.ta ? 'final' : tA < A.ta + ueLand + arcLand ? 'landing' : 'taxiin';
+    return more;
+  };
+  const parkJet = (): void => {
+    flight.on = false;
+    flight.hold = true;
+    poseAtGate();
+    rj.g.visible = true;
+  };
+  const statusLine = (): string => {
+    const says: Record<Phase, string> = {
+      doors: 'Doors closing at Gate 3',
+      pushback: 'Pushback from Gate 3',
+      taxi: 'Taxiing to runway 1L',
+      hold: 'Lined up on runway 1L',
+      takeoff: 'Cleared for takeoff, runway 1L',
+      climb: 'Climbing out over the valley',
+      lap: 'Turning back toward Harry Reid',
+      final: 'On final for runway 26R',
+      landing: 'Landed on 26R, taxiing in',
+      taxiin: 'Taxiing to Gate 3',
+      arrived: 'At Gate 3, doors open',
+    };
+    return flight.phase === 'arrived' ? says.arrived : `${says[flight.phase]} • Gate 3 in ${mmss(rideTotal - flight.r)}`;
+  };
+  b.rideables.push({
+    id: 'airport-gate-3-flight',
+    kind: 'seat',
+    label: 'Gate 3 flight',
+    boardRadius: 2.9,
+    boardPoint: (out) => out.set(GATE_PODIUM.x, 0, GATE_PODIUM.z - 2),
+    // the window seat over the left wing, a little aft of the door: local (1.2, floor, 0.5), turned by the jet's yaw
+    seat: (out) => {
+      const yaw = rj.g.rotation.y;
+      const p = rj.g.position;
+      return out.set(p.x + 1.2 * Math.cos(yaw) + 0.5 * Math.sin(yaw), p.y + 1.9, p.z - 1.2 * Math.sin(yaw) + 0.5 * Math.cos(yaw));
+    },
+    yaw: () => rj.g.rotation.y + Math.PI / 2, // facing the window
+    exitPoint: (out) => out.set(GATE_PODIUM.x, 0.2, GATE_PODIUM.z - 2),
+    canBoard: () => {
+      if (flight.hold || gate3.tc >= parkedAt) return { ok: true };
+      const wait = parkedAt - gate3.tc;
+      return { ok: false, reason: `Gate 3: ${gate3.tc < pushT ? 'the last flight has just pushed back' : 'the next jet is still on its way in'}. Boarding in about ${mmss(wait)}.` };
+    },
+    onBoard: () => {
+      flight.on = true;
+      flight.hold = false;
+      flight.r = 0;
+      flight.phase = 'doors';
+      flight.bye = '';
+      setGateParked(false);
+      stepRide(0);
+    },
+    onExit: () => {
+      flight.bye = flight.phase === 'arrived' ? 'Welcome back to Las Vegas. Gate 3, Harry Reid.' : flight.phase === 'doors' ? 'Lou got off before the doors closed.' : 'Lou was walked back to the gate.';
+      if (flight.on) parkJet();
+      flight.phase = 'doors';
+    },
+    wantsExit: () => flight.phase === 'arrived',
+    // seat belts on from the doors closing until the jet is back at the gate
+    canExit: () => (flight.phase === 'doors' || flight.phase === 'arrived' ? { ok: true } : { ok: false, reason: `The seat belt sign is on. Lou stays buckled in until the jet is back at Gate 3 (${mmss(rideTotal - flight.r)}).` }),
+    boardPrompt: `Press [G] to board the Gate 3 flight (about ${Math.round(rideTotal / 60)} minutes, out and back to this gate)`,
+    ridingPrompt: 'Riding the Gate 3 flight',
+    exitMessage: () => flight.bye,
+    status: statusLine,
+    // Lou is inside, at the window: the camera chases the jet from behind and drifts slowly round it (his seat is in the hull)
+    view: () => {
+      rideLook.copy(rj.g.position);
+      rideLook.y += 2.5;
+      return { yaw: rj.g.rotation.y + Math.PI + 0.7 + 0.3 * Math.sin(flight.r * 0.09), pitch: 0.16, dist: 42, free: true, rigid: true, look: rideLook };
+    },
+  });
+  airportDebug.flight = flight;
+
+  b.every((dt, t) => {
     const cam = viewer.cam;
     const tc = airportDebug.t >= 0 ? airportDebug.t : t % CYCLE;
-    tugPose(tc, tugAt);
+    gate3.tc = tc;
+    gate3.riding = flight.on;
+    gate3.hold = flight.hold;
+    gate3.phase = flight.phase;
+    gate3.left = rideTotal - flight.r;
+    if (flight.on) {
+      flight.r += dt;
+      if (!stepRide(flight.r)) {
+        flight.phase = 'arrived';
+        parkJet();
+      }
+    } else if (flight.hold) {
+      if (tc >= parkedAt) {
+        flight.hold = false; // the schedule has a jet at the gate again: the same spot, the same jet
+        rj.g.visible = false;
+      } else rj.g.visible = rj.g.position.distanceTo(cam) < 3200;
+    }
+    const away = flight.on || flight.hold; // the Gate 3 jet is the ride's
+    // the pushback tug: the schedule's own, or the Gate 3 ride's (it hooks on during the doors, pushes the jet back, then waits
+    // parked until the jet is home)
+    if (flight.on) {
+      if (!tugRide) {
+        tugFrom.set(tugAt.x, 0, tugAt.z);
+        tugRide = true;
+      }
+      const s = flight.r - DOORS;
+      if (s < 0) hookOn(tugFrom, Math.min(1, flight.r / (DOORS - 1)), tugAt);
+      else tugPose(Math.min(s, pushT + TUG_LEAVE), tugAt);
+    } else {
+      tugRide = false;
+      tugPose(flight.hold ? pushT + TUG_LEAVE : tc, tugAt);
+    }
     tugScript.place(tugAt.x, tugAt.z, tugAt.yaw, cam.distanceToSquared(GATE) > 320 * 320 || onLandside(cam, T1));
     const wrap = (x: number) => ((x % CYCLE) + CYCLE) % CYCLE; // the 1R departure and 26L arrival may straddle the cycle
-    const vis = [fromGate(jets[0], tc), arrival(jets[1], R8L, 420, tc - ARRIVE_AT, toGate), departure(jets[2], R1R, wrap(tc - 84)), arrival(jets[3], R8R, 420, wrap(tc - 112))];
-    setGateParked(tc >= parkedAt);
+    const vis = [!away && fromGate(jets[0], tc), !away && arrival(jets[1], R8L, 420, tc - ARRIVE_AT, toGate), departure(jets[2], R1R, wrap(tc - 84)), arrival(jets[3], R8R, 420, wrap(tc - 112))];
+    setGateParked(!away && tc >= parkedAt);
     for (let i = 0; i < jets.length; i++) {
       const j = jets[i];
       j.g.visible = vis[i] && j.g.position.distanceTo(cam) < 3200;
       if (!j.g.visible) j.thrust = 0;
     }
-    sound.update(jets, cam, viewer.cat);
+    sound.update(allJets, cam, viewer.cat);
   });
 }
 
