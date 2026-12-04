@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
 import { viewer, type WorldBuilder } from './builder';
 import { kidScale, lifeSlots, strollerGeometry } from './crowdLife';
+import { lifeSpots } from './lifeSpots';
 import { CROSSWALKS, STRIP } from './strip';
 import { bridgePinch, SPAN_BRIDGES, SPAN_X } from './stripBridges';
 import { rng } from './textures';
@@ -158,6 +159,9 @@ export interface Slot {
   /** a queue: its number and this place in the line (0 = the front); the line moves up when the front is served */
   q?: number;
   qi?: number;
+  /** a bus-stop line: the stop's z and side; the front boards only while a Deuce stands there */
+  stopZ?: number;
+  stopSide?: number;
 }
 interface Span {
   axis: 'x' | 'z';
@@ -207,10 +211,7 @@ function standSlots(b: WorldBuilder, R: () => number, deuceStops: Array<{ z: num
     if (((z - 37) % 13 + 13) % 13 < 2.2) continue; // the cypresses
     slots.push({ x: -20.05 + R() * 0.25, y: 0, z, yaw: -Math.PI / 2 + (R() - 0.5) * 0.4, busy: R() < 0.35 ? 0 : crowdy(), phone: 0.55, roam: 1.3, axis: 'z' });
   }
-  // the Deuce shelters
-  for (const st of deuceStops) {
-    for (let i = 0; i < 3; i++) slots.push({ x: st.side * (STRIP.curb + 2.0 + R() * 0.8), y: 0, z: st.z - 3.5 + i * 1.4 + R() * 0.4, yaw: st.side > 0 ? -Math.PI / 2 : Math.PI / 2, busy: i === 0 ? 0 : crowdy(), phone: 0.5 });
-  }
+  // (the Deuce stops' lines are in crowdLife.ts: they board when a bus really stands there)
   // the pedestrian bridges' rails, looking up and down the Strip
   const deckY = STRIP.bridgeY + 0.4;
   for (const zc of [0, STRIP.tropicanaZ]) {
@@ -546,7 +547,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   const slots = standSlots(b, R, deuceStops);
   // the places people stop for a reason (crowdLife.ts): conversations, photos, benches, the hotel doors and the taxi lines
   const lifeBase = slots.length;
-  for (const s of lifeSlots(R, inStreet)) {
+  for (const s of lifeSlots(R, inStreet, deuceStops)) {
     if (s.gStart !== undefined) s.gStart += lifeBase;
     slots.push(s);
   }
@@ -557,7 +558,10 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     if (s.q === undefined) return;
     (queues[s.q] ??= [])[s.qi!] = k;
   });
-  const queueTimer = queues.map(() => 6 + R() * 8);
+  const queueTimer = queues.map((ks) => {
+    const t = 6 + R() * 8;
+    return slots[ks[0]].stopSide !== undefined ? 0.4 : t; // a bus line boards as soon as the first bus pulls in
+  });
   const spans: Span[] = [];
   const deckY = STRIP.bridgeY + 0.4;
   for (const zc of [0, STRIP.tropicanaZ]) {
@@ -749,18 +753,18 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           return;
         }
         const sp = Math.abs(car.speed);
-        if (ahead > -1.5 && ahead < 7 + sp * 0.7 && Math.abs(lat) < 2.8 && a.mode !== 'bridge') {
+        if (ahead > -1.5 && ahead < 8 + sp * 0.9 && Math.abs(lat) < 2.8 && a.mode !== 'bridge') {
           // a car coming at them: look and flinch; once it is close most get out of its way sideways, and the rest
           // (more of them the faster it is) freeze, so a fast car still bowls somebody over
-          const close = ahead < 2.2 + sp * 0.25;
+          const close = ahead < 2.4 + sp * 0.42;
           a.startle = Math.max(a.startle, close ? 0.85 : 0.4);
           a.lookT = 1.5;
           a.lookKind = 2;
           a.lookX = car.x;
           a.lookZ = car.z;
-          if (close && (sp < 4.5 || hash(i, 8) < 0.62)) {
+          if (close && (sp < 4.5 || hash(i, 8) < 0.86)) {
             const sgn = Math.abs(lat) < 0.15 ? (hash(i, 9) < 0.5 ? 1 : -1) : lat > 0 ? 1 : -1;
-            const v = 2.8 + sp * 0.2;
+            const v = 3.4 + sp * 0.24;
             a.vx = cs * sgn * v;
             a.vz = -sn * sgn * v;
             a.moveT = 0.5;
@@ -1000,11 +1004,15 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     // the waiting lines: the front is served now and then (they step up to the cab and go), and everyone behind steps up
     for (let q = 0; q < queues.length; q++) {
       const ks = queues[q];
+      // a bus-stop line only moves while a Deuce really stands at that stop (strip.ts lists them); a taxi line is served on a timer
+      const front = slots[ks[0]];
+      const busLine = front.stopSide !== undefined;
+      const busHere = busLine && lifeSpots.busDwell.some((d) => d.side === front.stopSide && Math.abs(d.z - front.stopZ!) < 3);
       if (slotOwner[ks[0]] >= 0) {
-        queueTimer[q] -= dt;
+        if (!busLine || busHere) queueTimer[q] -= dt;
         const a = agents[slotOwner[ks[0]]];
-        if (queueTimer[q] <= 0 && a.down < 0 && a.vis > 0.9 && a.crossing === 0) {
-          queueTimer[q] = 7 + R() * 9;
+        if (queueTimer[q] <= 0 && a.down < 0 && a.vis > 0.9 && a.crossing === 0 && (!busLine || busHere)) {
+          queueTimer[q] = busLine ? 0.9 + R() * 0.9 : 7 + R() * 9;
           const s = slots[ks[0]];
           slotOwner[ks[0]] = -1;
           a.slot = undefined;
@@ -1016,7 +1024,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           a.z = s.z + a.oz;
           a.pose = 0;
         }
-      } else if (queueTimer[q] < 3) queueTimer[q] = 3 + R() * 4;
+      } else if (queueTimer[q] < 3) queueTimer[q] = busLine ? 0.3 + R() * 0.5 : 3 + R() * 4;
       for (let m = 1; m < ks.length; m++) {
         const o = slotOwner[ks[m]];
         if (o < 0 || slotOwner[ks[m - 1]] >= 0) continue;
@@ -1436,6 +1444,8 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           standing: agents.filter((a) => a.mode === 'stand' && a.slot !== undefined).length,
           uniforms: slots.filter((s) => s.uni).map((s) => [+s.x.toFixed(1), +s.z.toFixed(1)]),
           queues: queues.map((ks) => [+slots[ks[0]].x.toFixed(1), +slots[ks[0]].z.toFixed(1)]),
+          /** each bus-stop line: its stop, how many stand in it, and the seconds of dwell left before the front boards */
+          busLines: queues.flatMap((ks, q) => (slots[ks[0]].stopSide === undefined ? [] : [{ z: slots[ks[0]].stopZ, side: slots[ks[0]].stopSide, in: ks.filter((k) => slotOwner[k] >= 0).length, timer: +queueTimer[q].toFixed(1) }])),
         };
       },
       /** Put the camera's subject's party leader (or the person) at index `i` in view: where they are now. */

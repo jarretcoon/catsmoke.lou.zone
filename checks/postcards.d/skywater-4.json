@@ -1,0 +1,69 @@
+[
+  {
+    "id": "weather-clear-day",
+    "label": "The same Boulevard in clear weather, the baseline the weather views are measured against (day)",
+    "time": "day",
+    "tp": [
+      0.5,
+      0.3,
+      300
+    ],
+    "cam": [
+      0,
+      0.12,
+      6
+    ],
+    "maxCalls": 1829
+  },
+  {
+    "id": "weather-dusty-day",
+    "label": "A dust storm on the Boulevard: tan haze, the far Strip fading out, grit on the wind (day)",
+    "time": "day",
+    "weather": "dusty",
+    "tp": [
+      0.5,
+      0.3,
+      300
+    ],
+    "cam": [
+      0,
+      0.12,
+      6
+    ],
+    "maxCalls": 1830
+  },
+  {
+    "id": "weather-storm-night",
+    "label": "A monsoon night on the Boulevard: rain, wet asphalt throwing the neon back, the sky closed in (night)",
+    "time": "night",
+    "weather": "storm",
+    "tp": [
+      0.5,
+      0.3,
+      300
+    ],
+    "cam": [
+      0,
+      0.12,
+      6
+    ],
+    "maxCalls": 1653
+  },
+  {
+    "id": "weather-storm-lake",
+    "label": "Lake Bellagio in the rain: rings on the water, wet pavement (night)",
+    "time": "night",
+    "weather": "storm",
+    "tp": [
+      -17,
+      0.3,
+      65
+    ],
+    "cam": [
+      1.5708,
+      0.55,
+      30
+    ],
+    "maxCalls": 709
+  }
+]

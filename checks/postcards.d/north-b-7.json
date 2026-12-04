@@ -6,7 +6,7 @@
     "tp": [101, 0.3, -101],
     "face": 3.1416,
     "cam": [3.1416, 0.1, 7.2],
-    "maxCalls": 1508
+    "maxCalls": 1473
   },
   {
     "id": "linq-innout-front-day",
@@ -15,7 +15,7 @@
     "tp": [101, 0.3, -101],
     "face": 3.1416,
     "cam": [3.1416, 0.1, 7.2],
-    "maxCalls": 1680
+    "maxCalls": 1618
   },
   {
     "id": "linq-fountain-jets-night",
@@ -24,7 +24,7 @@
     "tp": [104, 0.3, -102],
     "face": 3.1416,
     "cam": [2.5, 0.12, 7],
-    "maxCalls": 1708
+    "maxCalls": 1670
   },
   {
     "id": "high-roller-station-day",

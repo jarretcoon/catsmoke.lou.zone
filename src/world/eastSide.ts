@@ -88,7 +88,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'elvis', x: 16.5, z: 140, facing: -Math.PI / 2 }, { kind: 'slapper', x: 15.5, z: 182, facing: -Math.PI / 2 });
   b.crowd.tourists.push(
     { pts: [[16, 118], [16, 204]], prop: 'bag' },
-    { pts: [[14, 200], [14, 120]], prop: 'yard-drink' },
+    { pts: [[15.5, 200], [15.5, 120]], prop: 'yard-drink' },
     { pts: [[24, 148], [34, 168]], prop: 'cig' }
   );
 }

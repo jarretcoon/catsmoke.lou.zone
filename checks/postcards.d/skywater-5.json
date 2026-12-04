@@ -1,0 +1,36 @@
+[
+  {
+    "id": "sky-anvil-day",
+    "label": "A thunderhead building over the Spring Mountains: a white tower spreading into a flat anvil, from the open plaza at the south end (cloudy, day)",
+    "time": "day",
+    "weather": "cloudy",
+    "tp": [-150, 0.3, 905],
+    "cam": [1.0, 0.04, 14],
+    "maxCalls": 389
+  },
+  {
+    "id": "sky-anvil-storm-night",
+    "label": "The monsoon's cell at night: a black anvil over the dark range, rain falling, from the open plaza at the south end (storm, night)",
+    "time": "night",
+    "weather": "storm",
+    "tp": [-150, 0.3, 905],
+    "cam": [1.0, 0.04, 14],
+    "maxCalls": 387
+  },
+  {
+    "id": "sky-mountains-day",
+    "label": "The Sunrise and Frenchman range from the Welcome sign: lit by the real sun, its feet melting into a layer of valley haze (day)",
+    "time": "day",
+    "tp": [1.5, 0.3, 915],
+    "cam": [4.94, 0.1, 12],
+    "maxCalls": 353
+  },
+  {
+    "id": "sky-alpenglow-sunset",
+    "label": "Alpenglow: the eastern range turned toward the low sun burns orange-pink while the haze goes rose (sunset)",
+    "time": "sunset",
+    "tp": [1.5, 0.3, 915],
+    "cam": [4.94, 0.1, 12],
+    "maxCalls": 362
+  }
+]

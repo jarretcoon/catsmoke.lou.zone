@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { squashZ } from './harmonAve';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
+import { spawnSemi } from './rig';
+import type { SemiOpts } from './trucks';
 import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
@@ -701,13 +703,11 @@ function buildFrontierLot(b: WorldBuilder): void {
     bits.push(mesh(new THREE.BoxGeometry(1.25, 0.12, 1.25), mat(0xeeeeee, 0.6), -60 - i * 1.4, 2.36, -571.5));
   }
   b.collider(-67.8, -59.4, -572.1, -570.9, 0, 2.4, true);
-  for (const [x, z] of [
-    [-80, -556],
-    [-100, -566],
-  ]) {
-    b.box(x, 1.1, z, 16, 2.8, 2.6, mat(0xf2f2f0, 0.6, 0.2), true);
-    b.box(x + 9.6, 0, z, 3, 3.4, 2.6, mat(0x1d3a6b, 0.4, 0.5), true);
-    for (const dx of [-6, 5]) for (const s of [-1, 1]) bits.push(part(new THREE.CylinderGeometry(0.5, 0.5, 0.4, 10), mat(0x111216, 0.85), x + dx, 0.5, z + s * 1.1, 0, HALF_PI));
+  for (const [x, z, o] of [
+    [-80, -556, { sleeper: false, livery: 0, cab: 0x1d3a6b }],
+    [-100, -566, { sleeper: true, livery: 2, cab: 0x8a1a1e, trailer: 0xf2f2f0 }],
+  ] as Array<[number, number, SemiOpts]>) {
+    spawnSemi(b, { trailerLength: 14.6, ...o }, x + 5.9, z, HALF_PI); // a real vehicle: Lou can take it (rig.ts)
   }
   for (let i = 0; i < 5; i++) bits.push(mesh(new THREE.BoxGeometry(0.6, 0.12, 6), mat(0xf2c230, 0.6), -78 + i * 0.9, 0.06, -531));
   for (const [x, z, r] of [

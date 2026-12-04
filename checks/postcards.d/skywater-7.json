@@ -1,0 +1,87 @@
+[
+  {
+    "id": "garage-flood-inside-day",
+    "label": "The LINQ garage in a monsoon: the ground level under a fast muddy stream, cars wheel-deep, litter on the current, rain blowing in the open side (storm, day)",
+    "time": "day",
+    "weather": "storm",
+    "tp": [
+      118,
+      0.3,
+      -146
+    ],
+    "cam": [
+      0.96,
+      0.2,
+      6
+    ],
+    "maxCalls": 1195
+  },
+  {
+    "id": "garage-flood-street-sunset",
+    "label": "The LINQ garage seen from Linq Ln in the storm: the flood across the ground level and out the driveway, the decks above dry (storm, sunset)",
+    "time": "sunset",
+    "weather": "storm",
+    "tp": [
+      100,
+      0.3,
+      -176
+    ],
+    "cam": [
+      3.14159,
+      0.22,
+      7
+    ],
+    "maxCalls": 1733
+  },
+  {
+    "id": "garage-flood-inside-night",
+    "label": "The flood at night: the brown stream throwing back the garage lights and the casino glow, litter riding it past the cars (storm, night)",
+    "time": "night",
+    "weather": "storm",
+    "tp": [
+      118,
+      0.3,
+      -146
+    ],
+    "cam": [
+      0.96,
+      0.2,
+      6
+    ],
+    "maxCalls": 1118
+  },
+  {
+    "id": "garage-flood-outlet-day",
+    "label": "Lou wading at the grate behind the ramp: the water swirling into the duct, spray off his legs, litter piling up (storm, day)",
+    "time": "day",
+    "weather": "storm",
+    "tp": [
+      104,
+      0.3,
+      -158
+    ],
+    "cam": [
+      3.6,
+      0.3,
+      7
+    ],
+    "maxCalls": 1192
+  },
+  {
+    "id": "garage-dry-inside-day",
+    "label": "The same garage dry: no water, no litter, nothing added to the scene (clear, day)",
+    "time": "day",
+    "weather": "clear",
+    "tp": [
+      118,
+      0.3,
+      -146
+    ],
+    "cam": [
+      0.96,
+      0.2,
+      6
+    ],
+    "maxCalls": 1179
+  }
+]

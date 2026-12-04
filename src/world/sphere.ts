@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
 import { bakeGroup } from '../meshBake';
@@ -676,11 +677,22 @@ function buildPlaza(b: WorldBuilder): void {
   // Box office and the Sphere Store: rounded kiosks
   kiosk(b, CX - 33, CZ + 18, 'BOX OFFICE', '#ffd27a', 2.2);
   kiosk(b, CX - 24, CZ + 33, 'SPHERE STORE', '#b9a2ff', 2.8);
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('sphere-box-office', 'The Sphere Box Office', 'The Sphere • the 16K bowl • tonight’s show', ['Sphere Ticket (Cat Section)', 'Standing room under the dome, nearest the exit. Collectible.', 85], [
+      { id: 'sph-wristband', cat: 'Merch', name: 'Show Wristband', desc: 'It lights up with the show. Collectible.', price: 12, fx: { collect: true, degen: [3, 'Souvenir Hoarder'] } },
+    ]),
+    label: 'Sphere Box Office',
+    hint: 'tickets, a poster, a wristband',
+    x: CX - 33,
+    z: CZ + 18,
+    radius: 4.2,
+  });
+  fixtureSpot(b, { catalog: sphereStoreCatalog(), label: 'The Sphere Store', hint: 'light-up wristband, snow globe, cap', x: CX - 24, z: CZ + 33, radius: 4.6 });
   // Monument "SPHERE" sign and the LED marquee pylon facing the Strip
   const mono = neonSign('SPHERE', '#05060a', '#ffffff', 9, 2.2, 'AT THE VENETIAN RESORT', 0.6);
   b.add(mono, CX - 39, 1.6, CZ + 13, -Math.PI / 2);
   b.box(CX - 39, 0, CZ + 13, 0.9, 0.5, 9.6, mat(0x15171c, 0.4, 0.4));
-  const led = new LedBoard('SPHERE', ['THE WIZARD OF OZ AT SPHERE', 'NOW SHOWING DAILY', 'TICKETS AT THE BOX OFFICE', 'SMOKING CAT TAKEOVER TONIGHT'], ['#b07dff', '#ff9a3c', '#2fd1ff', '#ffcf3a'], 256, 512);
+  const led = new LedBoard('SPHERE', ['THE WIZARD OF OZ AT SPHERE', 'NOW SHOWING DAILY', 'TICKETS AT THE BOX OFFICE', 'SMOKING CAT TAKEOVER AFTER DARK'], ['#b07dff', '#ff9a3c', '#2fd1ff', '#ffcf3a'], 256, 512);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 11.2), new THREE.MeshBasicMaterial({ map: led.tex }));
   board.position.set(CX - 39.62, 8.4, CZ + 36);
   board.rotation.y = -Math.PI / 2;
