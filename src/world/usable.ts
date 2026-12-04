@@ -19,7 +19,7 @@ import type { PlatformBox, WorldBuilder } from './builder';
  *   door                    a shopSpot reaches it (the F walk-up) or Lou can walk from (x, z) to opts.to on the real colliders
  *   escalator               a lift (rideable 'elevator') boards within 3 m of either end, or Lou walks from (x, z) at opts.y up to opts.toY at opts.to
  *   vehicle                 a traffic car, a far car or a rideshare pickup stands within 3 m (he can steal it with [G])
- *   led                     a page that names a venue (opts.names): a shopSpot label or hint carries the name within 300 m
+ *   led                     a page that names a venue (opts.names): a shopSpot label, hint or catalog name carries the name (whole words) within 300 m
  */
 
 export type UsableKind = 'slot' | 'table' | 'cage' | 'atm' | 'sportsbook' | 'bar' | 'desk' | 'boxoffice' | 'valet' | 'kiosk' | 'door' | 'escalator' | 'vehicle' | 'led';
@@ -107,7 +107,8 @@ function shopDist(c: Candidate, s: Spot): number {
   return s.end ? segDist(c.x, c.z, s.position.x, s.position.z, s.end.x, s.end.z) : Math.hypot(c.x - s.position.x, c.z - s.position.z);
 }
 
-const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+/** Lower case, accents off, every run of other characters one space, a space at each end: a name matches only as whole words ("jewel" is not "jewellery"). */
+const words = (s: string): string => ` ${s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
 /**
  * Can Lou walk from (x, y, z) to (tx, tz) on the real colliders, with the game's own movement function (no jump)?
@@ -157,11 +158,11 @@ function works(c: Candidate, b: UsableWorld, moveCat: MoveCat): boolean {
   }
   if (k === 'vehicle') return b.vehicles.some((v) => Math.hypot(v.x - c.x, v.z - c.z) <= CAR_REACH);
   if (k === 'led') {
-    const names = (c.opts?.names ?? []).map(norm).filter((n) => n.length >= 3);
+    const names = (c.opts?.names ?? []).map(words).filter((n) => n.trim().length >= 3);
     if (!names.length) return false;
     for (const s of b.shopSpots) {
       if (Math.hypot(s.position.x - c.x, s.position.z - c.z) > LED_REACH) continue;
-      const text = norm(`${s.label} ${s.hint ?? ''} ${s.catalog ?? ''}`);
+      const text = words(`${s.label} ${s.hint ?? ''} ${s.catalog ?? ''}`);
       if (names.some((n) => text.includes(n))) return true;
     }
     return false;
