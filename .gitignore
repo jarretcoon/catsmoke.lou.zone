@@ -13,3 +13,5 @@ check-out*/
 # Blender build outputs (rebuild with blender/build_tabby_cat.py)
 blender/*.blend
 blender/preview.png
+lab-out*/
+likeness-out*/
