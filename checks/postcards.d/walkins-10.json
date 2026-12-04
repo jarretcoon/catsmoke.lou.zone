@@ -14,7 +14,7 @@
       0.18,
       5
     ],
-    "maxCalls": 1360
+    "maxCalls": 1296
   },
   {
     "id": "mms-world-level4-day",
@@ -31,6 +31,6 @@
       0.05,
       5
     ],
-    "maxCalls": 1180
+    "maxCalls": 1120
   }
 ]
