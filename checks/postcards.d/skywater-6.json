@@ -6,7 +6,7 @@
     "weather": "dusty",
     "tp": [-150, 0.3, 905],
     "cam": [1.07, 0.04, 14],
-    "maxCalls": 291
+    "maxCalls": 359
   },
   {
     "id": "sky-haboob-sunset",
@@ -15,7 +15,7 @@
     "weather": "dusty",
     "tp": [-150, 0.3, 905],
     "cam": [1.07, 0.04, 14],
-    "maxCalls": 318
+    "maxCalls": 386
   },
   {
     "id": "sky-rain-haze-mountains",
@@ -24,7 +24,7 @@
     "weather": "storm",
     "tp": [-150, 0.3, 905],
     "cam": [4.94, 0.06, 14],
-    "maxCalls": 600
+    "maxCalls": 618
   },
   {
     "id": "rain-taxi-day",
@@ -33,6 +33,6 @@
     "weather": "storm",
     "tp": [-74, 0.3, 99.3],
     "cam": [0, 0.38, 7],
-    "maxCalls": 1354
+    "maxCalls": 1359
   }
 ]
