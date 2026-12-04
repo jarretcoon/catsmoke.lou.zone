@@ -1092,7 +1092,7 @@ export function mgmFloorSet(b: WorldBuilder, gate: GateBox, look: TableLook): vo
   ];
   pokerAt.forEach(([tx, tz], i) => {
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
-    fixtureSpot(b, { catalog: pokerCatalog('MGM Grand'), label: `MGM Grand Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4 });
+    fixtureSpot(b, { catalog: pokerCatalog('MGM Grand'), label: `MGM Grand Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4, gaming: true });
   });
   b.pickup(bx + barR + 0.9, 1.2, bz, 3, 'Center Bar Tip Jar Pack', true);
   b.pickup(px0 + 6, 0.45, (pz0 + pz1) / 2, 4, 'Poker Room Pack', true);

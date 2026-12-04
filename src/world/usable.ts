@@ -68,6 +68,11 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
 
 type Spots = Pick<WorldBuilder, 'gamblingSpots' | 'shopSpots'>;
 
+/** From a candidate to a shop spot: the point, or the whole counter when the spot is a segment (F works along it, as in main.ts). */
+function shopDist(c: Candidate, s: Spots['shopSpots'][number]): number {
+  return s.end ? segDist(c.x, c.z, s.position.x, s.position.z, s.end.x, s.end.z) : Math.hypot(c.x - s.position.x, c.z - s.position.z);
+}
+
 function works(c: Candidate, b: Spots): boolean {
   if (c.kind === 'slot' || c.kind === 'table') {
     for (const g of b.gamblingSpots) {
@@ -75,9 +80,11 @@ function works(c: Candidate, b: Spots): boolean {
       const d = g.end ? segDist(c.x, c.z, g.position.x, g.position.z, g.end.x, g.end.z) : Math.hypot(c.x - g.position.x, c.z - g.position.z);
       if (d <= REACH) return true;
     }
+    // a private poker game answers F with a buy-in menu: a shop spot flagged `gaming` counts for a table
+    if (c.kind === 'table') for (const s of b.shopSpots) if (s.gaming && shopDist(c, s) <= REACH) return true;
     return false;
   }
-  for (const s of b.shopSpots) if (Math.hypot(c.x - s.position.x, c.z - s.position.z) <= s.radius + SHOP_EXTRA) return true;
+  for (const s of b.shopSpots) if (shopDist(c, s) <= s.radius + SHOP_EXTRA) return true;
   return false;
 }
 

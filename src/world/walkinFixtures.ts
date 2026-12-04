@@ -23,7 +23,7 @@ function reg(id: string, c: ShopCatalog): string {
 /** One spot for a fixture: a point, or (with ex/ez) the segment along a counter. */
 export function fixtureSpot(
   b: { shopSpots: ShopSpot[] },
-  s: { kind?: ShopKind; catalog: string; label: string; hint?: string; x: number; y?: number; z: number; radius: number; ex?: number; ez?: number }
+  s: { kind?: ShopKind; catalog: string; label: string; hint?: string; x: number; y?: number; z: number; radius: number; ex?: number; ez?: number; gaming?: boolean }
 ): void {
   const y = s.y ?? 0;
   b.shopSpots.push({
@@ -34,6 +34,7 @@ export function fixtureSpot(
     radius: s.radius,
     label: s.label,
     hint: s.hint,
+    gaming: s.gaming,
   });
 }
 
