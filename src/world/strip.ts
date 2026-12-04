@@ -829,8 +829,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       }
     }
 
+    lifeSpots.busDwell.length = 0;
     for (const bus of buses) {
       if (bus.stopTimer > 0) {
+        lifeSpots.busDwell.push({ z: bus.mesh.position.z, side: Math.sign(bus.laneX) });
         bus.stopTimer -= dt;
         continue;
       }

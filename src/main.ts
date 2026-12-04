@@ -20,6 +20,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import { AbcItem, AbcShopController } from './abcShop';
 import { applyShopFx } from './shopFx';
 import { catalogById } from './shopCatalogs';
+import { flatBarCatalog } from './flatBars';
 import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
 import { CasinoController } from './casino';
@@ -49,6 +50,7 @@ import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
+import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -1455,7 +1457,7 @@ function nearestShop() {
   let best = null as (typeof world.shopSpots)[number] | null;
   let bestD = Infinity;
   for (const s of world.shopSpots) {
-    const d = s.position.distanceTo(catHolder.position);
+    const d = spotDistance(s, catHolder.position);
     if (d < s.radius && d < bestD) {
       bestD = d;
       best = s;
@@ -1463,8 +1465,8 @@ function nearestShop() {
   }
   return best;
 }
-/** Distance from p to a game spot: a point, or the segment of a bank of machines. */
-function spotDistance(g: (typeof world.gamblingSpots)[number], p: THREE.Vector3): number {
+/** Distance from p to a spot: a point, or the segment of a bank of machines or a long counter. */
+function spotDistance(g: { position: THREE.Vector3; end?: THREE.Vector3 }, p: THREE.Vector3): number {
   const a = g.position;
   const e = g.end;
   if (!e) return a.distanceTo(p);
@@ -1491,6 +1493,14 @@ function nearestGame() {
   return best;
 }
 
+/** F and its prompt use the nearer of a shop spot and a game spot, so a cage or a bar never steals the table beside it. */
+function pickInteract() {
+  const shop = nearestShop();
+  const game = nearestGame();
+  if (shop && game && spotDistance(game, catHolder.position) < spotDistance(shop, catHolder.position)) return { shop: null, game };
+  return { shop, game };
+}
+
 function vipProgress(): string {
   return `$${Math.min(500, S.stats.casinoWon)}/$500 won at the tables, or ${swag()}/5 Swag`;
 }
@@ -1503,7 +1513,7 @@ function triggerInteract(): void {
     return;
   }
   if (restaurants.interact(catHolder.position)) return;
-  const shop = nearestShop();
+  const { shop, game } = pickInteract();
   if (shop) {
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
@@ -1525,16 +1535,10 @@ function triggerInteract(): void {
       return;
     }
     if (shop.kind === 'bar') {
-      if (S.cash < 12) return showToast(`${shop.label}: yard drinks are $12. Come back with cash.`);
-      S.cash -= 12;
-      buzzTimer = 90;
-      sfx.playCash();
-      showToast(`${shop.label}: one yard drink. Liquid courage — tips +50% for 90s!`);
-      updateHUD();
-      return;
+      // every bar has a menu: its own, or one themed by its name (flatBars.ts)
+      return abcShop.open(shop.label, catalogById(shop.catalog) ?? catalogById(flatBarCatalog(shop.label)));
     }
   }
-  const game = nearestGame();
   if (game) {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
@@ -2107,12 +2111,11 @@ function updatePrompt(): void {
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
   else {
-    const shop = nearestShop();
-    const game = nearestGame();
+    const { shop, game } = pickInteract();
     const ride = nearestRideable();
     if (shop) {
       text =
-        shop.kind === 'store' || shop.kind === 'bowling'
+        shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
           ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
           : shop.kind === 'abc'
           ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
@@ -2122,7 +2125,7 @@ function updatePrompt(): void {
               ? S.vip
                 ? 'VIP Lounge — you’re on the list'
                 : `Press [F] — VIP Host (${vipProgress()})`
-              : `Press [F] — ${shop.label}: yard drink $12 (tips +50%)`;
+              : `Press [F] — ${shop.label}`;
     } else if (game) {
       text = `Press [F] — ${game.label}${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`;
     } else if (ride) {
@@ -2591,6 +2594,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
+    usable: () => {
+      for (const f of world.prebuild) f();
+      return usableReport(world);
+    },
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**

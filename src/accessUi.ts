@@ -5,6 +5,7 @@
  * Remapping needs a keyboard to press the new key on, so a touch-only device gets a note instead of the key list.
  */
 import { getAccess, onAccessChange, resetAccess, setAccess, type AccessPrefs } from './access';
+import { isPadCustom, isPadPresent, listenForPadButton, onPadMapChange, PAD_CODES, padButtonFor, padChip, padSpoken, resetPadMap, setPadButton, stopListeningPad } from './padMap';
 import { ACTIONS, bindKey, codeLabel, isCustom, isListening, isRebound, keyFor, listenForKey, onKeymapChange, resetAllKeys, resetKey, stopListening } from './keymap';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -37,6 +38,8 @@ export class AccessUi {
   private status = '';
   /** The action whose "Change" is waiting for a key press. */
   private listeningId: string | null = null;
+  /** The key whose controller button "Change" is waiting for a pad press. */
+  private listeningPad: string | null = null;
   private opener: HTMLElement | null = null;
 
   constructor() {
@@ -50,19 +53,22 @@ export class AccessUi {
     });
     // Esc / the controller's B while a key is being waited for: stop waiting, keep the dialog.
     this.dialog.addEventListener('cancel', (e) => {
-      if (this.listeningId) {
+      if (this.listeningId || this.listeningPad) {
         e.preventDefault();
-        this.cancelListen();
+        if (this.listeningPad) this.cancelPad();
+        else this.cancelListen();
       }
     });
     this.dialog.addEventListener('close', () => {
       this.cancelListen(false);
+      this.cancelPad(false);
       this.opener?.focus?.({ preventScroll: true });
       this.opener = null;
     });
     // Keep the open dialog in step when something else changes the options (the device's own reduce-motion setting).
     onAccessChange(() => this.refresh());
     onKeymapChange(() => this.refresh());
+    onPadMapChange(() => this.refresh());
   }
 
   isOpen(): boolean {
@@ -108,6 +114,12 @@ export class AccessUi {
       resetAllKeys();
       return this.say('Every key is back to its normal place.');
     }
+    if (act === 'padchange' && id) return this.listenPad(id);
+    if (act === 'reset-pad') {
+      this.cancelPad(false);
+      resetPadMap();
+      return this.say('Every controller button is back to its normal place.');
+    }
     if (act === 'reset-display') {
       resetAccess();
       return this.say('Display options are back to normal.');
@@ -150,6 +162,56 @@ export class AccessUi {
     }
   }
 
+  /** A keyboard action's name, by the key it presses out of the box (the pad presses those same keys). */
+  private padName(code: string): string {
+    return ACTIONS.find((a) => a.code === code)?.label ?? code;
+  }
+
+  private listenPad(code: string): void {
+    this.cancelListen(false);
+    this.cancelPad(false);
+    if (!isPadPresent()) return this.say('No controller found. Connect one and press a button on it, then choose Change again.');
+    this.listeningPad = code;
+    this.say(`Press the new button for "${this.padName(code)}" on your controller. Menu cancels.`);
+    this.markPad();
+    listenForPadButton({
+      done: (btn) => {
+        this.listeningPad = null;
+        const r = setPadButton(code, btn);
+        const now = padSpoken(code);
+        this.say(
+          r.swapped
+            ? `"${this.padName(code)}" is now on ${now}. "${this.padName(r.swapped)}" had it, so it moved to ${padSpoken(r.swapped)}.`
+            : `"${this.padName(code)}" is now on ${now}.`
+        );
+        this.focusPad(code);
+      },
+      refuse: () => this.say('That button stays as it is: the sticks, L3, R3 and Menu are not for moving. Press another button, or Menu to cancel.'),
+      cancel: () => {
+        this.listeningPad = null;
+        this.markPad();
+        this.say(`Cancelled. "${this.padName(code)}" stays on ${padSpoken(code)}.`);
+        this.focusPad(code);
+      },
+    });
+  }
+
+  private cancelPad(announce = true): void {
+    const code = this.listeningPad;
+    this.listeningPad = null;
+    stopListeningPad();
+    if (!announce) return;
+    this.markPad();
+    if (code) {
+      this.say(`Cancelled. "${this.padName(code)}" stays on ${padSpoken(code)}.`);
+      this.focusPad(code);
+    }
+  }
+
+  private focusPad(code: string): void {
+    this.dialog.querySelector<HTMLElement>(`[data-act="padchange"][data-id="${code}"]`)?.focus({ preventScroll: true });
+  }
+
   private focusRow(id: string): void {
     this.dialog.querySelector<HTMLElement>(`[data-act="change"][data-id="${id}"]`)?.focus({ preventScroll: true });
   }
@@ -172,6 +234,16 @@ export class AccessUi {
       row.classList.toggle('is-listening', on);
       const b = row.querySelector<HTMLButtonElement>('[data-act="change"]');
       if (b) b.textContent = on ? 'Press a key…' : 'Change';
+    }
+  }
+
+  /** Waiting-for-a-button styling for the controller rows. */
+  private markPad(): void {
+    for (const row of this.dialog.querySelectorAll<HTMLElement>('.access-pad')) {
+      const on = row.dataset.id === this.listeningPad;
+      row.classList.toggle('is-listening', on);
+      const b = row.querySelector<HTMLButtonElement>('[data-act="padchange"]');
+      if (b) b.textContent = on ? 'Press a button…' : 'Change';
     }
   }
 
@@ -220,6 +292,17 @@ export class AccessUi {
         .join('');
       return `<h3 class="access-group">${g === 'Do' ? 'Actions' : g === 'Menus' ? 'Menus and extras' : 'Moving'}</h3><ul class="access-keys">${rows}</ul>`;
     });
+    const padRows = ACTIONS.filter((x) => PAD_CODES.includes(x.code))
+      .map((x) => {
+        const chip = padChip(x.code)?.[0] ?? '';
+        const listening = this.listeningPad === x.code;
+        return `<li class="access-key access-pad${listening ? ' is-listening' : ''}" data-id="${x.code}">
+            <span class="access-key-name">${esc(x.label)}</span>
+            <kbd data-nokm>${esc(chip)}</kbd>
+            <button type="button" class="action-btn" data-act="padchange" data-id="${x.code}" aria-label="Change the controller button for ${esc(x.label)}, now ${esc(padSpoken(x.code))}">${listening ? 'Press a button…' : 'Change'}</button>
+          </li>`;
+      })
+      .join('');
     this.dialog.setAttribute('data-nokm', '');
     this.dialog.innerHTML = `
       <div class="casino-header">
@@ -244,6 +327,12 @@ export class AccessUi {
           ${groups.join('')}
           <div class="casino-bet-row"><button type="button" class="action-btn" data-act="reset-keys"${isCustom() ? '' : ' hidden'}>Put every key back</button></div>`
         }
+      </section>
+      <section class="access-sec" aria-labelledby="acc-pad">
+        <h2 id="acc-pad">Controller buttons</h2>
+        <p class="access-help">Choose Change, then press the new button on your controller. If another action already uses it, the two swap. Menu cancels. The sticks, L3 (run), R3 (vape tricks) and Menu stay put, and menus keep A to press and B to go back.${isPadPresent() ? '' : ' Connect a controller and press a button on it first.'}</p>
+        <ul class="access-keys">${padRows}</ul>
+        <div class="casino-bet-row"><button type="button" class="action-btn" data-act="reset-pad"${isPadCustom() ? '' : ' hidden'}>Put every button back</button></div>
       </section>
       <p class="access-status casino-result" role="status" aria-live="polite">${esc(this.status)}</p>
       <div class="casino-footer access-footer">

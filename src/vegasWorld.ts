@@ -51,6 +51,8 @@ export interface VegasWorldContext {
   cigPickups: CigPickup[];
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
+  /** Check-only: builds the interiors that wait for the cat (see WorldBuilder.prebuild). */
+  prebuild: Array<() => void>;
   rideables: Rideable[];
   /** Everywhere Lou can sit (also in `rideables`). */
   seats: SeatSpot[];
@@ -381,6 +383,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     cigPickups: b.cigPickups,
     gamblingSpots: b.gamblingSpots,
     shopSpots: b.shopSpots,
+    prebuild: b.prebuild,
     rideables: b.rideables,
     seats: b.seats,
     waterZones: b.waterZones,

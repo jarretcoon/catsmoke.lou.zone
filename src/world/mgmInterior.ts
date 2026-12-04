@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fixtureSpot, sportsbookCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, pokerTable, ropeLine, vcMat, type GateBox, type PeopleLists, type TableLook } from './interiorKit';
@@ -116,7 +117,7 @@ function atlas(): THREE.CanvasTexture {
     ctx.fillStyle = '#ffd27a';
     fitText(ctx, 'MGM GRAND', A.poker[0] + 256, A.poker[1] + 34, 26, 400, deco);
     ctx.fillStyle = '#ffffff';
-    fitText(ctx, 'POKER ROOM', A.poker[0] + 256, A.poker[1] + 66, 40, 420, deco);
+    fitText(ctx, 'PRIVATE POKER GAME', A.poker[0] + 256, A.poker[1] + 66, 40, 420, deco);
     // Lion habitat
     panel(A.habitat, '#0c3a22', '#e8c25a');
     ctx.fillStyle = '#ffe9a8';
@@ -1093,6 +1094,7 @@ export function mgmFloorSet(b: WorldBuilder, gate: GateBox, look: TableLook): vo
   b.pickup(bx + barR + 0.9, 1.2, bz, 3, 'Center Bar Tip Jar Pack', true);
   b.pickup(px0 + 6, 0.45, (pz0 + pz1) / 2, 4, 'Poker Room Pack', true);
   b.pickup((sx0 + sx1) / 2, 1.3, rows[2], 2, 'Sportsbook Ticket Pack', true);
+  fixtureSpot(b, { catalog: sportsbookCatalog('BetMGM'), label: 'BetMGM Sportsbook Window', hint: 'a betting slip, a parlay card, wings', x: 81, z: 381.6, ex: 99, ez: 381.6, radius: 2.6 });
   b.pickup(hx0 - 0.9, 0.45, (hz0 + hz1) / 2 + 2, 2, "Lou's Cousins Pack", true);
   b.crowd.performers.push({ kind: 'elvis', x: bx - barR - 2.2, z: bz + 3.2, facing: -Math.PI / 2 });
 
