@@ -145,6 +145,19 @@ Object.assign(CATALOGS, {
       gear('ff-keycard', 'Souvenirs', 'Fairfield Key Card', 'A blank card with a sun on it. Collectible.', 2),
     ],
   },
+  'hie-lobby': {
+    title: 'Holiday Inn Express & Suites',
+    sub: '5760 Polaris Ave • the Express Start breakfast • the Stadium District',
+    greeting: 'Welcome to Holiday Inn Express. The breakfast is for guests, and the cinnamon rolls are for anyone who looks hungry.',
+    bye: 'Enjoy your stay',
+    items: [
+      food('hx-roll', 'Cinnamon Roll', 'The warm roll from the breakfast bar, still gooey. Sprint +10% for 2 min.', 3, 1, 1.1, 120, '🥐', 'SIGNATURE'),
+      food('hx-eggs', 'Express Start Breakfast', 'Eggs, sausage and a little waffle on one tray. Tips ×1.3 for 3 min.', 6, 1.3, 1, 180, '🍳'),
+      drink('hx-coffee', 'Lobby Coffee', 'Hot, from the urn by the lobby windows. 🍹 for 45 s.', 2, 45),
+      food('hx-apple', 'Smart Snack', 'A pretzel bag and an apple from the market shelf. Tips ×1.1 for 2 min.', 3, 1.1, 1, 120, '🍎'),
+      gear('hx-lanyard', 'Souvenirs', 'Express Key Lanyard', 'Green, with a key that opens nothing. Collectible.', 3),
+    ],
+  },
   'courtyard-bistro': {
     title: 'Courtyard Las Vegas Stadium Area',
     sub: '5845 Dean Martin • The Bistro • coffee, breakfast and a bar',

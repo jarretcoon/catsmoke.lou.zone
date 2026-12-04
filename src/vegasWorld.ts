@@ -24,10 +24,12 @@ import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './w
 import { WeatherFx } from './world/weatherFx';
 import { setWeatherSound, thunder } from './world/weatherSound';
 import { setGroundWeather } from './world/groundDetail';
+import { buildGarageFloods, updateGarageFloods } from './world/garageFlood';
 import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
+import { takeQueuedRigs } from './world/rig';
 import { buildDeanMartin } from './world/deanMartin';
 import { buildInterstate } from './world/interstate';
 import { buildTMobileArea } from './world/tmobileArena';
@@ -165,6 +167,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildSouthStrip(b);
   buildFoodAndShops(b);
   buildBackOfHouse(b);
+  buildGarageFloods(b);
   buildCrossRoads(b); // the real cross streets off the Boulevard: Harmon, Reno, Mandalay Bay Rd, Fashion Show Dr, …
   buildTMobileArea(b);
   buildInterstate(b);
@@ -345,6 +348,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     const w = weather.state;
     setGroundWeather(w.wet, w.rain);
     setWaterRain(w.rain * (1 - indoor));
+    updateGarageFloods(dt, elapsed, w, focus);
     fx.update(elapsed, camera, w, 1 - indoor, atmosphere.day);
     // hot, bright, dry, outdoors: the air shimmers over the road (not in the check, which must be the same every run)
     heat = pinned || REDUCED_MOTION ? 0 : atmosphere.day * (1 - 0.7 * atmosphere.sunset) * (1 - Math.min(1, w.overcast * 1.4)) * (1 - w.rain) * (1 - 0.6 * w.dust) * (1 - indoor);
@@ -379,6 +383,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   };
 
   applyAtmosphere(new THREE.Vector3(), 0);
+  strip.cars.push(...takeQueuedRigs()); // the semis placed by the districts are vehicles like the rest
 
   return {
     colliders: b.colliders,

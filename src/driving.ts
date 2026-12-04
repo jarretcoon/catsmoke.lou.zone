@@ -2,7 +2,10 @@ import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
+import { wadeCar } from './world/garageFlood';
+import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
+import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
 
 export interface DriveInput {
   throttle: number; // -1..1
@@ -19,22 +22,50 @@ const DRIVE_WEST = -307;
 /** ...and east through the Sphere district's bay (Sands Ave, Manhattan St); walls close the rest of the edge. */
 const DRIVE_EAST = 341;
 
-/** Arcade GTA-style driving for a hijacked traffic car. */
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Arcade GTA-style driving for a hijacked traffic car (the physics is in driveModel.ts; the crashes are here). */
 export class PlayerDriving {
   car: TrafficCar | null = null;
-  speed = 0;
-  heading = 0;
+  /** The drivetrain: velocity, slip, springs, engine. */
+  readonly d = new Drivetrain();
+  spec: VehicleSpec = specOf({ halfLen: 2.5 });
   /** Ditched cars: how long ago, and the speed they are still rolling at (they brake to a stop where they are). */
-  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number }> = [];
+  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number; dx?: number; dz?: number }> = [];
   private readonly fwd = new THREE.Vector3();
   private readonly hit: Hit = { nx: 0, nz: 0, depth: 0 };
   private readonly boxA: Obb = { x: 0, z: 0, yaw: 0, hl: 2, hw: CAR_HALF_WIDTH };
   private readonly boxB: Obb = { x: 0, z: 0, yaw: 0, hl: 2, hw: CAR_HALF_WIDTH };
+  /** The trailer of the rig Lou is driving. */
+  private readonly boxT: Obb = { x: 0, z: 0, yaw: 0, hl: 7, hw: 1.3 };
+  private readonly steerIn: DriveInput = { throttle: 0, steer: 0, handbrake: false };
   /** Closing speed of the hardest hit this step (m/s), for the crash sound and the camera shake. */
   impact = 0;
   readonly velocity = new THREE.Vector3();
   /** Vertical speed (falling off a ledge); the car otherwise rides the ground, ramps and bridge decks. */
   private vy = 0;
+  /** The tilt of the ground under the car (the springs' pitch and roll ride on top of it). */
+  private slopePitch = 0;
+  private clock = 0;
+  /** When each car last made Lou's heart skip, so a pass counts once. */
+  private readonly nearAt = new WeakMap<object, number>();
+
+  /** Speed along the nose (negative in reverse). */
+  get speed(): number {
+    return this.d.forward;
+  }
+  set speed(v: number) {
+    this.d.vx = Math.sin(this.d.heading) * v;
+    this.d.vz = Math.cos(this.d.heading) * v;
+    this.d.forward = v;
+    this.d.lateral = 0;
+  }
+  get heading(): number {
+    return this.d.heading;
+  }
+  set heading(v: number) {
+    this.d.heading = v;
+  }
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
   private groundAt(x: number, z: number, y: number, colliders: PlatformBox[]): number {
@@ -75,8 +106,9 @@ export class PlayerDriving {
     car.hijacked = true;
     car.parked = false;
     car.homeLane ??= car.laneX; // traffic judges a hijacked or ditched car by where it is, so it queues behind it
-    this.heading = car.mesh.rotation.y;
-    this.speed = car.speed * 0.5;
+    this.spec = specOf(car);
+    this.d.reset(car.mesh.rotation.y, car.speed * 0.5);
+    this.slopePitch = 0;
     const i = this.abandoned.findIndex((a) => a.car === car);
     if (i >= 0) this.abandoned.splice(i, 1);
   }
@@ -88,10 +120,11 @@ export class PlayerDriving {
     car.parked = true;
     car.speed = 0;
     this.abandoned.push({ car, t: 0, roll: THREE.MathUtils.clamp(this.speed, 0, 16) });
-    const side = new THREE.Vector3(Math.cos(this.heading), 0, -Math.sin(this.heading));
-    out.copy(car.mesh.position).addScaledVector(side, 1.8);
+    const side = new THREE.Vector3(Math.cos(this.d.heading), 0, -Math.sin(this.d.heading));
+    out.copy(car.mesh.position).addScaledVector(side, Math.max(1.8, (car.halfWidth ?? 0.95) + 0.95));
     out.y = car.mesh.position.y + 0.3;
     car.mesh.rotation.x = 0;
+    car.mesh.rotation.z = 0;
     this.vy = 0;
     this.car = null;
     this.speed = 0;
@@ -101,42 +134,64 @@ export class PlayerDriving {
   /** Seat position + yaw for the cat while driving. */
   seat(out: THREE.Vector3): THREE.Vector3 {
     const car = this.car!;
-    const local = (openSeat(car) ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.heading);
+    const local = (openSeat(car) ?? car.seatAt ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.d.heading);
     return out.copy(car.mesh.position).add(local);
   }
 
   /**
-   * Drive one step. Returns impacts so the game can score them / raise the wanted level.
+   * Drive one step. Returns impacts so the game can score them / raise the wanted level, and the closing speed of
+   * a car that just went by with a hand's width to spare (0 when nothing did).
    */
-  update(dt: number, input: DriveInput, colliders: PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): { crashed: boolean; impact: number } {
+  update(dt: number, input: DriveInput, colliders: PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): { crashed: boolean; impact: number; nearMiss: number } {
     const car = this.car!;
-    const kind = car.halfLen > 3.6 ? 'limo' : car.halfLen < 2.5 ? 'sport' : 'car';
-    const maxF = kind === 'sport' ? 40 : kind === 'limo' ? 25 : 31;
-    const accel = kind === 'sport' ? 18 : 13;
-    if (input.throttle > 0) {
-      this.speed += (this.speed < 0 ? 28 : accel) * input.throttle * dt;
-    } else if (input.throttle < 0) {
-      this.speed += (this.speed > 0 ? -26 : -9) * -input.throttle * dt;
-    } else {
-      this.speed *= Math.max(0, 1 - dt * 0.7);
+    const d = this.d;
+    const spec = this.spec;
+    this.clock += dt;
+    const rig = car.rig?.ready ? car.rig : undefined; // a trailer that has just been put somewhere (ready = false) catches up first
+    const hwCar = car.halfWidth ?? CAR_HALF_WIDTH;
+    if (rig) {
+      // the trailer won't fold past its limit: the wheel loses its bite as the angle grows, when turning would fold it further
+      const th = wrapAngle(rig.psi - d.heading);
+      const folds = input.steer * th < 0;
+      const f = folds ? THREE.MathUtils.clamp(1 - (Math.abs(th) - rig.max * 0.5) / (rig.max * 0.5), 0.1, 1) : 1;
+      this.steerIn.throttle = input.throttle;
+      this.steerIn.steer = input.steer * f;
+      this.steerIn.handbrake = input.handbrake;
+      input = this.steerIn;
     }
-    if (input.handbrake) this.speed *= Math.max(0, 1 - dt * 2.5);
-    this.speed = THREE.MathUtils.clamp(this.speed, -9, maxF);
-    const grip = input.handbrake ? 2.6 : 1.7;
-    const steerRate = input.steer * grip * THREE.MathUtils.clamp(this.speed / 6, -1, 1) * (1 - Math.min(0.55, Math.abs(this.speed) / 70));
-    this.heading += steerRate * dt;
-
-    this.fwd.set(Math.sin(this.heading), 0, Math.cos(this.heading));
-    this.velocity.copy(this.fwd).multiplyScalar(this.speed);
+    d.step(spec, input, dt);
+    const wade = wadeCar(car.mesh.position, 1, dt); // a flooded garage drags on the car (1 on dry ground)
+    if (wade < 1) {
+      d.vx *= wade;
+      d.vz *= wade;
+    }
+    if (rig) {
+      // pinned against the trailer: the cab can't turn any further and plows, scrubbing speed
+      const th = wrapAngle(rig.psi - d.heading);
+      if (Math.abs(th) > rig.max) {
+        d.heading = rig.psi - Math.sign(th) * rig.max;
+        d.yawRate *= 0.5;
+        d.spin *= 0.5;
+        const k = 1 - Math.min(0.5, 1.5 * dt);
+        d.vx *= k;
+        d.vz *= k;
+      }
+    }
+    this.fwd.set(Math.sin(d.heading), 0, Math.cos(d.heading));
+    this.velocity.set(d.vx, 0, d.vz);
     const p = car.mesh.position;
     p.addScaledVector(this.velocity, dt);
-    car.speed = Math.abs(this.speed);
+    car.speed = Math.abs(d.forward);
+    this.impact = 0;
 
     // Buildings, walls, poles: circle vs box push-out. Anything the car can climb (a ramp step, a low
-    // deck edge) or that's overhead (a bridge deck it passes under) doesn't block it.
+    // deck edge) or that's overhead (a bridge deck it passes under) doesn't block it. A wall takes the speed
+    // that went into it and bounces a little of it back; a hit at one end of the car turns the car.
     let crashed = false;
-    const r = 1.15;
-    for (const centerOff of [car.halfLen * 0.55, -car.halfLen * 0.55]) {
+    const r = Math.max(1.15, hwCar - 0.05);
+    const inertia = (car.halfLen * car.halfLen + hwCar * hwCar) / 3;
+    const probes = car.halfLen > 4 ? [car.halfLen * 0.72, 0, -car.halfLen * 0.72] : [car.halfLen * 0.55, -car.halfLen * 0.55];
+    for (const centerOff of probes) {
       const cx = p.x + this.fwd.x * centerOff;
       const cz = p.z + this.fwd.z * centerOff;
       for (const b of colliders) {
@@ -148,39 +203,127 @@ export class PlayerDriving {
         const dz = cz - nz;
         const d2 = dx * dx + dz * dz;
         if (d2 < r * r) {
-          const d = Math.sqrt(d2) || 0.001;
-          const push = r - d;
-          p.x += (dx / d) * push;
-          p.z += (dz / d) * push;
-          if (Math.abs(this.speed) > 6) crashed = true;
-          this.speed *= -0.25;
+          const dd = Math.sqrt(d2) || 0.001;
+          const push = r - dd;
+          const wx = dx / dd;
+          const wz = dz / dd;
+          p.x += wx * push;
+          p.z += wz * push;
+          const vn = d.vx * wx + d.vz * wz;
+          if (vn < 0) {
+            const j = -1.22 * vn;
+            // the scrape along the wall costs a little more speed
+            const tx = -wz;
+            const tz = wx;
+            const vt = d.vx * tx + d.vz * tz;
+            const torque = (centerOff * this.fwd.z) * (wx * j) - (centerOff * this.fwd.x) * (wz * j);
+            d.jolt(wx * j - tx * vt * 0.1, wz * j - tz * vt * 0.1, THREE.MathUtils.clamp((torque / inertia) * 0.5, -2.2, 2.2), Math.min(0.6, -vn * 0.03));
+            this.impact = Math.max(this.impact, -vn);
+            if (-vn > 6) crashed = true;
+          }
         }
       }
     }
-    // Other cars are solid: oriented boxes, with the push shared by weight and the speed traded in the hit
-    this.impact = 0;
+    // Other cars are solid: oriented boxes, with the push shared by weight and the speed traded in the hit. A rig has two
+    // bodies: the tractor (this box) and its trailer, each of which can be hit and each of which hits.
     const boxA = this.boxA;
     boxA.x = p.x;
     boxA.z = p.z;
-    boxA.yaw = this.heading;
+    boxA.yaw = d.heading;
     boxA.hl = car.halfLen - 0.3;
+    boxA.hw = hwCar;
+    let nearMiss = this.collideBodies(car, p, boxA, car.halfLen, inertia, others, buses);
+    if (rig) {
+      this.trailerWalls(p, rig, colliders);
+      const tb = this.boxT;
+      const tcx = p.x - Math.sin(d.heading) * rig.kp + Math.sin(rig.psi) * rig.mid;
+      const tcz = p.z - Math.cos(d.heading) * rig.kp + Math.cos(rig.psi) * rig.mid;
+      tb.x = tcx;
+      tb.z = tcz;
+      tb.yaw = rig.psi;
+      tb.hl = rig.hl;
+      tb.hw = rig.hw;
+      nearMiss = Math.max(nearMiss, this.collideBodies(car, p, tb, rig.hl, 1e6, others, buses));
+    }
+    if (this.impact > 5) crashed = true;
+    // Keep inside the map
+    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
+    p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    this.velocity.set(d.vx, 0, d.vz);
+
+    // Ride the ground: climb ramps and decks, fall off edges, and pitch the body to the slope.
+    const g = this.groundAt(p.x, p.z, p.y, colliders);
+    if (g >= p.y - 0.05) {
+      p.y = g;
+      this.vy = 0;
+    } else {
+      this.vy -= 18 * dt;
+      p.y = Math.max(g, p.y + this.vy * dt);
+      if (p.y === g) {
+        if (this.vy < -4) d.jolt(0, 0, 0, -this.vy * 0.12); // landing: the springs bounce
+        this.vy = 0;
+      }
+    }
+    this.fwd.set(Math.sin(d.heading), 0, Math.cos(d.heading));
+    const reach = car.halfLen * 0.7;
+    const gF = this.groundAt(p.x + this.fwd.x * reach, p.z + this.fwd.z * reach, p.y, colliders);
+    const gB = this.groundAt(p.x - this.fwd.x * reach, p.z - this.fwd.z * reach, p.y, colliders);
+    const slope = p.y - g > 0.3 ? this.slopePitch : -Math.atan2(gF - gB, reach * 2);
+    this.slopePitch = THREE.MathUtils.lerp(this.slopePitch, slope, Math.min(1, dt * 10));
+    car.mesh.rotation.order = 'YXZ';
+    car.mesh.rotation.set(this.slopePitch + d.pitch, d.heading, d.roll);
+    return { crashed, impact: this.impact, nearMiss };
+  }
+
+  /**
+   * Other cars, buses and far cars against one body of Lou's vehicle: the car or tractor, or its trailer (`a` is that body's
+   * box and `hl` its half length). They are solid; the push is shared by weight and the speed is traded in the hit.
+   * Returns the closing speed of the fastest near miss (0 when none went by).
+   */
+  private collideBodies(car: TrafficCar, p: THREE.Vector3, a: Obb, hl: number, inertia: number, others: TrafficCar[], buses: DeuceState[]): number {
+    const d = this.d;
+    const spec = this.spec;
+    let nearMiss = 0;
     for (const o of others) {
       if (o === car || Math.abs(o.mesh.position.y - p.y) > 2) continue;
       const op = o.mesh.position;
-      if ((op.x - p.x) ** 2 + (op.z - p.z) ** 2 > (car.halfLen + o.halfLen) ** 2) continue;
+      if ((op.x - a.x) ** 2 + (op.z - a.z) ** 2 > (hl + o.halfLen + 6) ** 2) continue;
       const bb = this.boxB;
       bb.x = op.x;
       bb.z = op.z;
       bb.yaw = o.mesh.rotation.y;
       bb.hl = o.halfLen - 0.3;
-      // a car on a rideshare job can't be shoved; an abandoned one barely moves
-      const w = o.hijacked ? 0 : o.parked ? 0.25 : 1;
-      const j = this.contact(p, boxA, bb, w, Math.sin(bb.yaw) * o.speed * (o.parked ? 0 : 1), Math.cos(bb.yaw) * o.speed * (o.parked ? 0 : 1));
-      if (j === null) continue;
+      bb.hw = o.halfWidth ?? CAR_HALF_WIDTH;
+      // a car on a rideshare job can't be shoved; a parked one barely moves, unless something hits it hard
+      const hardHit = o.parked && Math.hypot(d.vx, d.vz) > 6;
+      const kin = o.hijacked || o.baked ? 0 : o.parked ? (hardHit ? 1 : 0.25) : 1;
+      const w = kin * THREE.MathUtils.clamp(spec.mass / massOf(o), 0.12, 6);
+      const ovx = Math.sin(bb.yaw) * o.speed * (o.parked ? 0 : 1);
+      const ovz = Math.cos(bb.yaw) * o.speed * (o.parked ? 0 : 1);
+      const j = this.contact(p, a, bb, w, ovx, ovz, inertia);
+      if (j === null) {
+        // not touching: a car that went by close and fast is a near miss, once
+        const rel = Math.hypot(d.vx - ovx, d.vz - ovz);
+        if (rel > 13 && Math.hypot(d.vx, d.vz) > 12 && (this.nearAt.get(o) ?? -9) < this.clock - 2.5 && (ovx - d.vx) * (op.x - a.x) + (ovz - d.vz) * (op.z - a.z) < 0) {
+          const hwA = a.hw;
+          const hwB = bb.hw;
+          a.hw = hwA + 0.8;
+          bb.hw = hwB + 0.8;
+          const near = obbHit(a, bb, this.hit);
+          a.hw = hwA;
+          bb.hw = hwB;
+          if (near) {
+            this.nearAt.set(o, this.clock);
+            nearMiss = Math.max(nearMiss, rel);
+          }
+        }
+        continue;
+      }
       const hh = this.hit;
       const share = w / (1 + w);
       op.x -= hh.nx * (hh.depth + 0.01) * share;
       op.z -= hh.nz * (hh.depth + 0.01) * share;
+      if (hardHit && w > 0 && j > 2) this.shove(o, -hh.nx, -hh.nz, Math.min(28, j * w));
       if (w > 0 && !o.parked) {
         o.bumped = true;
         // the speed it gains along its own heading; the sideways part carries it out of its lane for a moment
@@ -188,31 +331,46 @@ export class PlayerDriving {
         const dvz = -hh.nz * j * w;
         o.speed = THREE.MathUtils.clamp(o.speed + dvx * Math.sin(bb.yaw) + dvz * Math.cos(bb.yaw), -30, 40);
         o.shoveT = 0.6; // it coasts for a moment instead of braking against the push
-        o.latV = THREE.MathUtils.clamp((o.latV ?? 0) + (o.axis === 'z' ? dvx : dvz), -6, 6);
+        o.latV = THREE.MathUtils.clamp((o.latV ?? 0) + (o.axis === 'z' ? dvx : dvz), -9, 9);
       }
     }
+    // somebody else's trailer standing there is a wall that doesn't give
+    for (const other of rigs) {
+      if (other === car || !other.rig) continue;
+      const r2 = other.rig;
+      const bb = this.boxB;
+      bb.x = r2.kx + Math.sin(r2.psi) * r2.mid;
+      bb.z = r2.kz + Math.cos(r2.psi) * r2.mid;
+      if ((bb.x - a.x) ** 2 + (bb.z - a.z) ** 2 > (hl + r2.hl + 2) ** 2) continue;
+      bb.yaw = r2.psi;
+      bb.hl = r2.hl;
+      bb.hw = r2.hw;
+      this.contact(p, a, bb, 0, 0, 0, inertia);
+    }
     for (const bus of buses) {
+      if (bus.driven) continue; // a Deuce Lou drives or left parked is a car-system entry (deuceDrive.ts) and was handled with the others
       const bp = bus.mesh.position;
-      if (Math.abs(bp.y - p.y) > 2 || (bp.x - p.x) ** 2 + (bp.z - p.z) ** 2 > (car.halfLen + bus.halfLen) ** 2) continue;
+      if (Math.abs(bp.y - p.y) > 2 || (bp.x - a.x) ** 2 + (bp.z - a.z) ** 2 > (hl + bus.halfLen) ** 2) continue;
       const bb = this.boxB;
       bb.x = bp.x;
       bb.z = bp.z;
       bb.yaw = bus.mesh.rotation.y;
       bb.hl = bus.halfLen;
       bb.hw = 1.3;
-      this.contact(p, boxA, bb, 0, 0, 0); // a bus doesn't give
+      this.contact(p, a, bb, 0, 0, 0, inertia); // a bus doesn't give
       bb.hw = CAR_HALF_WIDTH;
     }
     for (const f of farCars) {
       if (f.taken || f.hidden || !f.src.live || Math.abs(f.y - p.y) > 2) continue;
-      if ((f.x - p.x) ** 2 + (f.z - p.z) ** 2 > (car.halfLen + f.halfLen) ** 2) continue;
+      if ((f.x - a.x) ** 2 + (f.z - a.z) ** 2 > (hl + f.halfLen) ** 2) continue;
       const bb = this.boxB;
       bb.x = f.x;
       bb.z = f.z;
       bb.yaw = f.yaw;
       bb.hl = f.halfLen - 0.3;
-      const w = f.parked ? 0 : 1;
-      const j = this.contact(p, boxA, bb, w, Math.sin(f.yaw) * f.speed, Math.cos(f.yaw) * f.speed);
+      bb.hw = CAR_HALF_WIDTH;
+      const w = f.parked ? 0 : THREE.MathUtils.clamp(spec.mass / massOf({ kind: f.kind, halfLen: f.halfLen }), 0.12, 6);
+      const j = this.contact(p, a, bb, w, Math.sin(f.yaw) * f.speed, Math.cos(f.yaw) * f.speed, inertia);
       if (j === null) continue;
       const hh = this.hit;
       if (w > 0) {
@@ -226,48 +384,88 @@ export class PlayerDriving {
         }
       }
     }
-    if (this.impact > 5) crashed = true;
-    // Keep inside the map
-    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
-    p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    return nearMiss;
+  }
 
-    // Ride the ground: climb ramps and decks, fall off edges, and pitch the body to the slope.
-    const g = this.groundAt(p.x, p.z, p.y, colliders);
-    if (g >= p.y - 0.05) {
-      p.y = g;
-      this.vy = 0;
-    } else {
-      this.vy -= 18 * dt;
-      p.y = Math.max(g, p.y + this.vy * dt);
-      if (p.y === g) this.vy = 0;
+  /** The trailer against walls and poles: whatever it touches pushes the tractor (and so the whole rig) back and takes the speed. */
+  private trailerWalls(p: THREE.Vector3, rig: TrailerRig, colliders: PlatformBox[]): void {
+    const d = this.d;
+    const kx = p.x - Math.sin(d.heading) * rig.kp;
+    const kz = p.z - Math.cos(d.heading) * rig.kp;
+    const sn = Math.sin(rig.psi);
+    const cs = Math.cos(rig.psi);
+    const r = rig.hw - 0.05;
+    for (const off of [rig.mid + rig.hl * 0.78, rig.mid, rig.mid - rig.hl * 0.78]) {
+      const cx = kx + sn * off;
+      const cz = kz + cs * off;
+      for (const b of colliders) {
+        if (b.minY > p.y + 1.4) continue;
+        if (b.isWall ? b.topY < p.y + 0.6 : b.topY <= p.y + (b.ramp ? RAMP_UP : STEP_UP)) continue;
+        const dx = cx - THREE.MathUtils.clamp(cx, b.minX, b.maxX);
+        const dz = cz - THREE.MathUtils.clamp(cz, b.minZ, b.maxZ);
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= r * r) continue;
+        const dd = Math.sqrt(d2) || 0.001;
+        const push = r - dd;
+        const wx = dx / dd;
+        const wz = dz / dd;
+        p.x += wx * push;
+        p.z += wz * push;
+        const vn = d.vx * wx + d.vz * wz;
+        if (vn < 0) {
+          d.jolt(-wx * vn * 1.1, -wz * vn * 1.1, 0, Math.min(0.5, -vn * 0.03));
+          this.impact = Math.max(this.impact, -vn);
+        }
+      }
     }
-    const reach = car.halfLen * 0.7;
-    const gF = this.groundAt(p.x + this.fwd.x * reach, p.z + this.fwd.z * reach, p.y, colliders);
-    const gB = this.groundAt(p.x - this.fwd.x * reach, p.z - this.fwd.z * reach, p.y, colliders);
-    const pitch = p.y - g > 0.3 ? car.mesh.rotation.x : -Math.atan2(gF - gB, reach * 2);
-    car.mesh.rotation.order = 'YXZ';
-    car.mesh.rotation.set(THREE.MathUtils.lerp(car.mesh.rotation.x, pitch, Math.min(1, dt * 10)), this.heading, -steerRate * 0.02 * Math.sign(this.speed));
-    return { crashed, impact: this.impact };
+  }
+
+  /** A parked car that was hit hard slides away the way it was hit (and slows at the same rate the ditched ones do). */
+  private shove(o: TrafficCar, dx: number, dz: number, speed: number): void {
+    let a = this.abandoned.find((x) => x.car === o);
+    if (!a) {
+      a = { car: o, t: 0, roll: 0 };
+      this.abandoned.push(a);
+    }
+    const len = Math.hypot(dx, dz) || 1;
+    a.dx = dx / len;
+    a.dz = dz / len;
+    a.roll = Math.max(a.roll, speed);
   }
 
   /**
    * One box-box contact between the player's car (`a`, at `p`) and another body `b` with inverse mass `w`
-   * (0 = immovable, 1 = a car like this one) moving at (ovx, ovz). Moves the player out by its share, trades
-   * speed along the car's heading and returns the impulse (null when the boxes don't touch); the caller moves
-   * and slows the other body. `this.hit` is left holding the contact.
+   * (0 = immovable, 1 = a car like this one, more = lighter than Lou's car) moving at (ovx, ovz). Moves the player
+   * out by its share, trades velocity along the contact normal, turns the car when the hit is off its centre and
+   * returns the impulse (null when the boxes don't touch); the caller moves and slows the other body. `this.hit`
+   * is left holding the contact.
    */
-  private contact(p: THREE.Vector3, a: Obb, b: Obb, w: number, ovx: number, ovz: number): number | null {
+  private contact(p: THREE.Vector3, a: Obb, b: Obb, w: number, ovx: number, ovz: number, inertia: number): number | null {
     const hh = this.hit;
     if (!obbHit(a, b, hh)) return null;
+    const d = this.d;
     const mine = 1 / (1 + w);
-    p.x += hh.nx * (hh.depth + 0.01) * mine;
-    p.z += hh.nz * (hh.depth + 0.01) * mine;
-    a.x = p.x;
-    a.z = p.z;
-    const rel = (this.fwd.x * this.speed - ovx) * hh.nx + (this.fwd.z * this.speed - ovz) * hh.nz;
+    const mx = hh.nx * (hh.depth + 0.01) * mine;
+    const mz = hh.nz * (hh.depth + 0.01) * mine;
+    p.x += mx;
+    p.z += mz;
+    a.x += mx;
+    a.z += mz;
+    const rel = (d.vx - ovx) * hh.nx + (d.vz - ovz) * hh.nz;
     if (rel >= 0) return 0; // already parting
     const j = (-1.3 * rel) / (1 + w);
-    this.speed += j * (hh.nx * this.fwd.x + hh.nz * this.fwd.z);
+    // where on the car it hit: the point on the car's edge toward the other body's centre
+    const cx = b.x - p.x;
+    const cz = b.z - p.z;
+    const sn = Math.sin(a.yaw);
+    const cs = Math.cos(a.yaw);
+    const al = cx * sn + cz * cs;
+    const lat = cx * cs - cz * sn;
+    const sc = 1 / Math.max(Math.abs(al) / a.hl, Math.abs(lat) / a.hw, 0.001);
+    const rx = cx * sc;
+    const rz = cz * sc;
+    const torque = rz * (hh.nx * j) - rx * (hh.nz * j);
+    d.jolt(hh.nx * j, hh.nz * j, THREE.MathUtils.clamp((torque / inertia) * 0.55, -2.4, 2.4), Math.min(0.9, -rel * 0.035));
     this.impact = Math.max(this.impact, -rel);
     return j;
   }
@@ -297,6 +495,11 @@ export class PlayerDriving {
       const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
       const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;
       if ((sx - catPos.x) ** 2 + (sz - catPos.z) ** 2 < 340 * 340) continue;
+      if (c.restore) {
+        c.restore(others);
+        this.abandoned.splice(i, 1);
+        continue;
+      }
       c.parked = false;
       c.laneX = lane;
       c.bumped = false;
@@ -311,13 +514,16 @@ export class PlayerDriving {
   }
 
   /** A car Lou bailed out of at speed keeps going straight, braking, until it stops or something is in the way. */
-  private rollAbandoned(a: { car: TrafficCar; roll: number }, dt: number, colliders: PlatformBox[], others: TrafficCar[]): void {
+  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number }, dt: number, colliders: PlatformBox[], others: TrafficCar[]): void {
     const c = a.car;
     const p = c.mesh.position;
     const sn = Math.sin(c.mesh.rotation.y);
     const cs = Math.cos(c.mesh.rotation.y);
-    const nx = p.x + sn * a.roll * dt;
-    const nz = p.z + cs * a.roll * dt;
+    // it keeps going the way it was shoved; a car that was just ditched rolls the way it points
+    const mx = a.dx ?? sn;
+    const mz = a.dz ?? cs;
+    const nx = p.x + mx * a.roll * dt;
+    const nz = p.z + mz * a.roll * dt;
     a.roll = Math.max(0, a.roll - 12 * dt);
     for (const off of [c.halfLen * 0.55, -c.halfLen * 0.55]) {
       const cx = nx + sn * off;
@@ -338,7 +544,7 @@ export class PlayerDriving {
       const ox = o.mesh.position.x - nx;
       const oz = o.mesh.position.z - nz;
       const lim = c.halfLen + o.halfLen - 0.4;
-      if (ox * ox + oz * oz < lim * lim && ox * sn + oz * cs > 0) {
+      if (ox * ox + oz * oz < lim * lim && ox * mx + oz * mz > 0) {
         a.roll = 0;
         return;
       }
