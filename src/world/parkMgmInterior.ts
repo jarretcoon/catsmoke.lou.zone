@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -263,6 +264,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
 
   // colliders and shop spots
   b.collider(-40.6, ix1 - 0.2, 320.6, 322.0, 0, 1.15, true); // the front desk
+  fixtureSpot(b, { catalog: deskCatalog('Park MGM'), label: 'Park MGM Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: -39.6, z: 321.3, ex: ix1 - 1.2, ez: 321.3, radius: 2.4 });
   b.collider(ix0 + 0.1, ix0 + 0.7, iz0, 327.4, 0, 4.8, true); // the library's west bookcases
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-library', position: new THREE.Vector3(-55.6, 0, 325.4), radius: 2.5, label: 'The Library', hint: 'books to the ceiling, a fire, a quiet bar' });
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-bavette', position: new THREE.Vector3(-38.4, 0, 330.9), radius: 2.3, label: 'Bavette’s', hint: 'a Chicago steakhouse in red leather' });

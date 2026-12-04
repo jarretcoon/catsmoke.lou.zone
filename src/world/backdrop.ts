@@ -5,6 +5,26 @@ import { makeDesertTexture, rng } from './textures';
 import { basic, mat, mesh, neonSign } from './props';
 import { STRIP } from './strip';
 import { CUT } from './i15Cut';
+import { moonLitFraction } from './sunPath';
+import type { SkyFrame } from './sky';
+
+/** What the mountains need of the sky each frame (shared with the ranges' shader): the real sun and moon. */
+const mountainSky = {
+  uSunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3).normalize() },
+  uSunCol: { value: new THREE.Color(0xfff2d0) },
+  uSunset: { value: 0 },
+  uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
+  uMoonLit: { value: 0 },
+};
+
+/** Light the ranges from the sky's own sun and moon (call with the frame handed to the dome). */
+export function setMountainsSky(f: SkyFrame): void {
+  mountainSky.uSunDir.value.copy(f.sunDir).normalize();
+  mountainSky.uSunCol.value.copy(f.sunColor);
+  mountainSky.uSunset.value = f.sunset;
+  mountainSky.uMoonDir.value.copy(f.moonDir).normalize();
+  mountainSky.uMoonLit.value = moonLitFraction(f.moonAge);
+}
 
 /** A size x size ground plane centred on the origin, lying flat, with a rectangular hole; UVs match PlaneGeometry's. */
 function desertWithHole(size: number, hx0: number, hx1: number, hz0: number, hz1: number): THREE.BufferGeometry {
@@ -134,6 +154,7 @@ function valueNoise(seed: number): (x: number) => number {
  */
 function buildMountains(b: WorldBuilder): void {
   const pos: number[] = [];
+  const nor: number[] = [];
   const col: number[] = [];
   const hz: number[] = [];
   const idx: number[] = [];
@@ -220,8 +241,11 @@ function buildMountains(b: WorldBuilder): void {
     for (let v = 0; v < nrm.count; v++) {
       const j = v % rowLen;
       const y = sub[v * 3 + 1];
+      nor.push(nrm.getX(v), nrm.getY(v), nrm.getZ(v));
+      // Only a little of the light is baked (it keeps the gullies and ribs readable); the sun, the dusk glow and the moon
+      // are applied in the shader from the real sky (setMountainsSky), so the ranges light up with the time of day.
       const lit = Math.max(0, nrm.getX(v) * L.x + nrm.getY(v) * L.y + nrm.getZ(v) * L.z);
-      tmp.copy(rock).multiplyScalar(0.45 + 0.75 * lit);
+      tmp.copy(rock).multiplyScalar(0.78 + 0.32 * lit);
       if (j <= 1) tmp.lerp(bajada, 0.45);
       if (rg.redBand && j >= 1 && j <= 3) tmp.lerp(red, 0.2 + 0.2 * lit);
       if (rg.snow !== undefined && y > rg.snow + (n2(v * 0.37) - 0.5) * 30) tmp.lerp(snowC, Math.min(1, (y - rg.snow) / 40 + 0.45) * (0.6 + 0.4 * lit));
@@ -233,6 +257,7 @@ function buildMountains(b: WorldBuilder): void {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.setAttribute('haze', new THREE.Float32BufferAttribute(hz, 1));
   geo.setIndex(idx);
@@ -242,6 +267,7 @@ function buildMountains(b: WorldBuilder): void {
     uHaze: { value: new THREE.Color(0xbcd8f0) },
     uNight: { value: 0 },
     uNightCol: { value: new THREE.Color(0x07060f) },
+    ...mountainSky,
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -250,21 +276,45 @@ function buildMountains(b: WorldBuilder): void {
     vertexShader: /* glsl */ `
       attribute float haze;
       varying vec3 vCol;
+      varying vec3 vN;
       varying float vHaze;
+      varying float vY;
       void main() {
         vCol = color;
+        vN = normal;
         vHaze = haze;
+        vY = position.y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uHaze;
       uniform float uNight;
       uniform vec3 uNightCol;
+      uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uSunset;
+      uniform vec3 uMoonDir; uniform float uMoonLit;
       varying vec3 vCol;
+      varying vec3 vN;
       varying float vHaze;
+      varying float vY;
       void main() {
-        vec3 day = mix(vCol, uHaze, vHaze);
-        vec3 night = uNightCol * (0.7 + 1.6 * dot(vCol, vec3(0.3, 0.5, 0.2))) + uHaze * vHaze * 0.12;
+        vec3 n = normalize(vN);
+        float lum = dot(vCol, vec3(0.3, 0.5, 0.2));
+        // the real sun lights the faces turned toward it; the ranges on the sun's side of the sky stay in shade
+        float sunUp = smoothstep(-0.04, 0.14, uSunDir.y);
+        float lit = max(dot(n, uSunDir), 0.0) * sunUp;
+        vec3 lightCol = vec3(0.4, 0.42, 0.5) * (0.45 + 0.55 * sunUp) + uSunCol * (0.95 * lit);
+        // alpenglow: at dusk the faces that look toward the low sun burn orange-pink
+        float glow = uSunset * pow(lit, 1.4);
+        vec3 rock = vCol * lightCol + vec3(0.55, 0.2, 0.09) * glow * (0.5 + lum * 2.0);
+        // a haze band lying in the valley: the feet of the ranges melt into it, the crests stand clear above
+        float band = (1.0 - smoothstep(-10.0, 105.0, vY)) * 0.26;
+        float hz = clamp(vHaze + band, 0.0, 0.95);
+        vec3 hazeCol = uHaze + uSunCol * pow(lit, 2.0) * 0.06;
+        vec3 day = mix(rock, hazeCol, hz);
+        // night: a dark silhouette; a moon above the horizon edges the faces that look toward it
+        float moonUp = smoothstep(-0.02, 0.16, uMoonDir.y);
+        float ml = max(dot(n, uMoonDir), 0.0) * moonUp * uMoonLit;
+        vec3 night = uNightCol * (0.7 + 1.6 * lum) + uHaze * hz * 0.12 + vec3(0.2, 0.23, 0.34) * ml * (0.25 + lum * 1.6);
         gl_FragColor = vec4(mix(day, night, uNight), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

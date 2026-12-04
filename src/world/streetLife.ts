@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fixtureSpot, valetCatalog } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { BX, CY, K, part, signs } from './backOfHouse';
@@ -117,9 +118,10 @@ function buildPorteCocheres(b: WorldBuilder): void {
   const R = rng(4545);
   // where a person standing at (lx, lz) in a thing's own frame is in the world (the thing turned by `rot`)
   const at = (x: number, z: number, rot: number, lx: number, lz: number) => ({ x: x + lx * Math.cos(rot) + lz * Math.sin(rot), z: z - lx * Math.sin(rot) + lz * Math.cos(rot) });
-  const stand = (x: number, z: number, rot: number) => {
+  const stand = (x: number, z: number, rot: number, name: string) => {
     b.add(clutterAll(valetPodium(b)), x, 0, z, rot);
     b.collider(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 0, 1.2, true);
+    fixtureSpot(b, { catalog: valetCatalog(name), label: `${name} Valet`, hint: 'a claim ticket, a mint', x, z, radius: 2.4 });
     // the valet stands behind the podium (its sign faces +z), looking out at the drive
     lifeSpots.valets.push({ ...at(x, z, rot, -0.2, -0.95), y: 0, yaw: rot });
   };
@@ -137,29 +139,29 @@ function buildPorteCocheres(b: WorldBuilder): void {
   };
   // Bellagio (drive x −85…−19 along z 100…109; canopy at x −96)
   carQueue(b, -77.5, 102.2, 'x', -1, 5, 0); // starts east of the Conservatory's Bellagio Dr door (x −85…−81)
-  stand(-88, 98.2, 0);
+  stand(-88, 98.2, 0, 'Bellagio');
   cart(-92, 98.4, Math.PI / 2);
   cart(-99, 98.6, Math.PI / 2 + 0.3);
   taxiSign(-76, 98.4, 0);
   lifeSpots.taxiLines.push({ x: -75.4, y: 0, z: 99.3, yaw: -Math.PI / 2, dx: 1, dz: 0, n: 4 });
   // Wynn (drive x 19…55 along z −557…−549; canopy at x 33…47)
   carQueue(b, 31, -551, 'x', 1, 3, 2);
-  stand(35.6, -547.6, Math.PI); // not on the Encore north door (x 37..43)
+  stand(35.6, -547.6, Math.PI, 'Wynn'); // not on the Encore north door (x 37..43)
   cart(44, -547.8, Math.PI / 2);
   taxiSign(30, -547.6, Math.PI);
   lifeSpots.taxiLines.push({ x: 29.6, y: 0, z: -548.4, yaw: Math.PI / 2, dx: -1, dz: 0, n: 3 });
   // Fontainebleau (canopy x 22.6…28.4, z −772…−758)
   carQueue(b, 25.5, -750, 'z', -1, 2, 4); // two cars: a third would stand on Elvis Presley Blvd's north sidewalk (z -733.8, elvisPresley.ts)
-  stand(29.2, -757.5, -Math.PI / 2); // off the door span (z -768.5..-761.5) so the porte-cochère walks in
+  stand(29.2, -757.5, -Math.PI / 2, 'Fontainebleau'); // off the door span (z -768.5..-761.5) so the porte-cochère walks in
   cart(29.4, -773, 0);
   // Mandalay Bay (drive x −40…−24 at z 655…669; canopy at x −43)
   carQueue(b, -30, 659, 'x', -1, 2, 1);
-  stand(-38.8, 653.4, 0);
+  stand(-38.8, 653.4, 0, 'Mandalay Bay');
   cart(-41, 653.8, Math.PI / 2);
   taxiSign(-27, 653.4, 0);
   lifeSpots.taxiLines.push({ x: -28.4, y: 0, z: 654.4, yaw: -Math.PI / 2, dx: 1, dz: 0, n: 3 });
   // Four Seasons (canopy x −28…−20, z 702…711)
-  stand(-20.6, 701.2, Math.PI / 2);
+  stand(-20.6, 701.2, Math.PI / 2, 'Four Seasons');
   cart(-22.4, 711.2, 0.4);
 }
 
