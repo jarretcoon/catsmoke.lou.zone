@@ -49,6 +49,7 @@ import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
+import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -2597,6 +2598,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
+    usable: () => {
+      for (const f of world.prebuild) f();
+      return usableReport(world);
+    },
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**
