@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { boxOfficeCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { buildPeople, GUEST_SHIRTS, Walkers, type Person } from './interiorKit';
 import { basic, car, mat, mesh, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { LedBoard } from './textures';
 import './midStripCatalogs';
+import { spawnSemi } from './rig';
+import type { SemiOpts } from './trucks';
 import { addBuilding, chainFenceInto, cobraPoleInto, flatRoad, lightPoolMat, ParkedLotBuilder, signBoard, treeClusterInto, WEST_RNG } from './westKit';
 
 /**
@@ -827,15 +830,35 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   boMesh.position.set(boW[0], boW[1], boW[2]);
   boMesh.rotation.y = Math.PI / 2 + ARENA_YAW - 0.72;
   b.add(boMesh);
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('tmobile-box-office', 'T-Mobile Arena Box Office', 'T-Mobile Arena • hockey, boxing, the big tours', ['Arena Ticket (Upper Bowl)', 'Top row, a long way from the ice, a very good view of the roof. Collectible.', 65]),
+    label: 'T-Mobile Arena Box Office',
+    hint: 'tonight’s seats, a poster',
+    x: boW[0],
+    z: boW[2],
+    radius: 4.4,
+  });
 
   // Two bright blue self-service ticket kiosks just right of Box Office
   const kioskBlue = basic(0x1678ff);
+  const kioskAt: Array<[number, number]> = [];
   for (const ka of [0.43, 0.455]) {
     const kp = pt(LOBBY_RX + 2.3, LOBBY_RZ + 2.3, ka);
     const kw = arenaToWorld(kp[0], 0.95, kp[1]);
+    kioskAt.push([kw[0], kw[2]]);
     mg.box(darkMetal, kw[0], 0.95, kw[2], 0.52, 1.9, 0.55, ARENA_YAW - ka, true);
     mg.box(kioskBlue, kw[0] + 0.14, 1.15, kw[2], 0.32, 0.95, 0.48, ARENA_YAW - ka);
   }
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('tmobile-kiosk', 'Self-Service Ticket Kiosk', 'T-Mobile Arena • tap, scan, done', ['Print-at-Home Ticket (Cat Section)', 'The kiosk prints it twice, once for the cat. Collectible.', 58]),
+    label: 'Ticket Kiosk',
+    hint: 'a ticket, a poster',
+    x: kioskAt[0][0],
+    z: kioskAt[0][1],
+    ex: kioskAt[1][0],
+    ez: kioskAt[1][1],
+    radius: 2.4,
+  });
 
   // Subtle low dark security bollards across plaza doors (no chunky white poles!)
   for (let a = -0.36; a <= 0.36; a += 0.09) {
@@ -1470,20 +1493,12 @@ function buildArenaLoadingDock(b: WorldBuilder, mg: Merger, FS_X: number): void 
   b.building(-154.8, 414.5, 6, 10, '#8f887d', 'Arena utility yard');
 
   // Tour semis staged along Arena Dr (the lot south of the dock drive)
-  const trailerWhite = mat(0xf0eeea, 0.55);
-  const stripe = mat(0x1a1c22, 0.6);
-  const tire = mat(0x18181a, 0.9);
-  const cabs = [mat(0x1f2a44, 0.4, 0.5), mat(0x8a1a1e, 0.4, 0.5)];
-  [-150, -130].forEach((tx, i) => {
-    const tz = 431.6;
-    mg.box(trailerWhite, tx, 2.45, tz, 15.5, 3.6, 2.6, 0, true);
-    mg.box(stripe, tx, 1.45, tz, 15.5, 0.3, 2.62);
-    for (const ax of [-6.2, -5.0]) for (const sd of [-1, 1]) mg.box(tire, tx + ax, 0.5, tz + sd * 1.0, 1.0, 1.0, 0.5);
-    mg.box(cabs[i], tx + 9.6, 1.9, tz, 3.2, 3.0, 2.5, 0, true);
-    mg.box(cabs[i], tx + 8.6, 1.0, tz, 5.2, 0.9, 2.5);
-    for (const ax of [7.0, 10.3]) for (const sd of [-1, 1]) mg.box(tire, tx + ax, 0.5, tz + sd * 1.0, 1.0, 1.0, 0.5);
-    b.collider(tx - 7.8, tx + 11.3, tz - 1.35, tz + 1.35, 0, 4.3, true);
-  });
+  const rigs: Array<{ x: number; opts: SemiOpts }> = [
+    { x: -149, opts: { sleeper: true, livery: 1, cab: 0x1f2a44, trailer: 0x15161a, trailerLength: 14.6 } },
+    { x: -124, opts: { sleeper: true, livery: 2, cab: 0x8a1a1e, trailer: 0xf0eeea, trailerLength: 14.6 } },
+  ];
+  // real vehicles: Lou can take either (tractor on a hitch, trailer behind), see rig.ts
+  for (const r of rigs) spawnSemi(b, r.opts, r.x, 431.6, Math.PI / 2);
   signBoard(b, 'PRODUCTION & TOUR BUS PARKING', '#1c1d22', '#ffd23a', 6.5, 0.9, -118.5, 2.4, 435.4, 0, 'T-MOBILE ARENA EVENT STAFF', 0.08);
   mg.box(darkMetal, -118.5, 1.0, 435.5, 0.14, 2.0, 0.14);
   b.zone('Arena Loading Dock', -162, -146, 384, 422);

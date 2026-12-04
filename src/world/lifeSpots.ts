@@ -23,4 +23,6 @@ export const lifeSpots = {
   bellhops: [] as Spot[],
   /** the waiting line at a taxi stand */
   taxiLines: [] as QueueSpot[],
+  /** Runtime, rewritten every frame by strip.ts: the Deuce buses standing at a stop right now (the line there boards) and the side of the Strip they are on (-1 west, 1 east). */
+  busDwell: [] as Array<{ z: number; side: number }>,
 };
