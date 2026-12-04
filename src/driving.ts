@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
+import { wadeCar } from './world/garageFlood';
 import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
@@ -159,6 +160,11 @@ export class PlayerDriving {
       input = this.steerIn;
     }
     d.step(spec, input, dt);
+    const wade = wadeCar(car.mesh.position, 1, dt); // a flooded garage drags on the car (1 on dry ground)
+    if (wade < 1) {
+      d.vx *= wade;
+      d.vz *= wade;
+    }
     if (rig) {
       // pinned against the trailer: the cab can't turn any further and plows, scrubbing speed
       const th = wrapAngle(rig.psi - d.heading);

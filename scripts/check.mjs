@@ -1,6 +1,7 @@
 // Game check (runs on every pull request, and locally with `bun run check`).
 //
 // 1. Checks the live build in dist/: no file over Cloudflare's 25 MiB static-asset limit (sizes are only reported).
+// 1b. Unit tests of the pure modules (shard 1 only): scripts/unit.mjs, plain Node, no browser (`bun run unit` runs it by hand).
 // 2. Serves the check build in dist-check/ (`bun run build:check`, the live build plus the dev hooks),
 //    opens it in headless Chromium with software WebGL (GitHub's machines have no GPU), and checks it
 //    reaches "Ready" with no console errors.
@@ -21,6 +22,7 @@
 //          --list (print the views this run would take, and stop)
 //          --reverse (take the views in the opposite order: the counts must come out the same)
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -72,6 +74,13 @@ const totalKB = liveFiles.reduce((s, f) => s + f.kb, 0);
 // only reported. The one hard limit is the platform's: Cloudflare Workers static assets take files up to 25 MiB.
 const CF_MAX_FILE_KB = (25 * 1024 * 1024) / 1000;
 for (const f of liveFiles) if (f.kb > CF_MAX_FILE_KB) failures.push(`${f.name} is ${fmt(f.kb / 1000, 1)} MB, over Cloudflare's 25 MiB per-file limit for static assets (split it, or serve it from R2)`);
+
+// 1b. The pure modules (no three.js, no DOM) have their numbers pinned in Node, no browser: scripts/unit.mjs. Shard 1 runs them once.
+if (firstShard) {
+  const unit = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'unit.mjs')], { encoding: 'utf8' });
+  process.stdout.write(unit.stdout ?? '');
+  if (unit.status !== 0) failures.push(`Unit tests failed:\n${(unit.stderr ?? '').trim() || `exit ${unit.status}`}`);
+}
 
 // ---------------------------------------------------------------- 2. serve the check build
 const TYPES = {
@@ -174,6 +183,9 @@ try {
     await page.evaluate(() => {
       window.__game.resetSim();
       window.__reseed(1);
+      // A view that pins the airport clock (airT) must not leave it pinned: every later view in the shard (a jet in the sky, the shuttle,
+      // the boards) would run on that second instead of the reset clock, so its numbers depended on which airport view ran before it.
+      if (window.__airport) window.__airport.t = -1;
     });
     if (v.ride) {
       // Walk up to the ride (first whose id starts with v.ride) and press [G] like a player would.

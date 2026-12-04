@@ -42,6 +42,7 @@ import { GoalTracker } from './goals';
 import { hasPerk, legacyMult } from './legend';
 import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
+import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
@@ -59,6 +60,7 @@ import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
 import { setGroundDetail } from './world/groundDetail';
+import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { Hud, menuOpen } from './hud';
@@ -676,7 +678,7 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const access = new AccessUi();
+const access = new AccessUi({ describe: () => describeNow() });
 const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
@@ -1693,6 +1695,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyL':
       legend.toggle();
       break;
+    case 'KeyY':
+      showToast(describeNow(), 9000);
+      break;
     case 'Slash':
       $('controls-popover').togglePopover();
       break;
@@ -1711,6 +1716,8 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+/** Dev and check builds only (`__game.camFree`): a camera put at a world position, for the Sphere likeness rig. */
+let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
 let camShake = 0;
 const driveFx = new DriveFx(scene);
@@ -1979,7 +1986,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------------------------------------------------------------- physics
 function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolean): void {
-  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1) * (hasPerk(S, 'zoomies') ? 1.1 : 1);
+  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1) * (hasPerk(S, 'zoomies') ? 1.1 : 1) * wadeFactor(catHolder.position);
   const accel = isGrounded ? 24 : 10;
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
@@ -1997,6 +2004,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     catVelocity.x = THREE.MathUtils.lerp(catVelocity.x, 0, Math.min(1, drag * dt));
     catVelocity.z = THREE.MathUtils.lerp(catVelocity.z, 0, Math.min(1, drag * dt));
   }
+  wadeCurrent(catHolder.position, catVelocity, dt, isGrounded);
   if (steering && (keys.has('Space') || jumpQueued) && (isGrounded || coyoteTimer > 0)) {
     catVelocity.y = 7.4;
     isGrounded = false;
@@ -2136,6 +2144,47 @@ function chaosStep(dt: number, moving: boolean): void {
   }
 }
 
+/** The scene in words (src/describe.ts): the Y key, or "Describe my surroundings" in Settings > Keys & display. */
+function describeNow(): string {
+  const p = catHolder.position;
+  const feet = (m: number) => Math.round(m * 3.28);
+  const inReach: string[] = [];
+  const shop = nearestShop();
+  if (shop) inReach.push(`${shop.label} to shop at`);
+  const game = nearestGame();
+  if (game) inReach.push(`${game.label} to play${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`);
+  const offer = missions.nearbyOffer(p);
+  if (offer) inReach.push(`a mission to start: ${offer.title}`);
+  const ride = nearestRideable();
+  if (ride) inReach.push(`${ride.label} to ride`);
+  const seat = nearestRideable(true);
+  if (seat && seat !== ride) inReach.push(`a ${seat.label.toLowerCase()} to sit on`);
+  for (const q of world.cigPickups) if (q.stolenCooldown === 0 && q.position.distanceTo(p) < 3.2) inReach.push(`${q.label} to swipe`);
+  if (!driving.active && driving.nearestCar(world.trafficVehicles, p)) inReach.push('a car to steal');
+  let nearest: number | null = null;
+  let tourists = 0;
+  for (const t of crowd.tourists) {
+    const d = t.mesh.position.distanceTo(p);
+    if (d < 12) tourists++;
+    if (nearest === null || d < nearest) nearest = d;
+  }
+  const act = crowd.nearestPerformer(p, 12);
+  const doing = driving.active ? `driving a car at ${Math.round(Math.abs(driving.speed) * 2.237)} mph` : riding ? (riding.stateText ?? `on ${riding.label}`).toLowerCase() : restaurants.cat.state === 'eating' ? 'eating' : '';
+  return describeSurroundings({
+    place: `${world.getZoneName(p.x, p.z)}, ${world.getDaylightLabel()}`,
+    doing,
+    inReach,
+    tourists,
+    nearestTouristFeet: nearest !== null && nearest < 40 ? feet(nearest) : null,
+    act: act ? PERFORMER_ACT[act.kind].name : null,
+    chasing: crowd.guards.filter((g) => g.mode === 'chase').length,
+    heat: Math.round(crowd.heat(p) * 100),
+    goal: document.getElementById('goal-tracker')?.textContent ?? '',
+    cash: S.cash,
+    stash: S.cigStash,
+  });
+}
+
 // ---------------------------------------------------------------- context prompt + zones
 function updatePrompt(): void {
   let text = '';
@@ -2172,10 +2221,11 @@ function updatePrompt(): void {
           break;
         }
       }
-      if (!text) {
+      {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
+        // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = seat.boardPrompt;
+        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2596,6 +2646,14 @@ function step(now: number, render = true): void {
   camera.lookAt(rideView?.look ?? camLook.copy(camTarget));
   rideLens(camera, rideView?.fov ?? (driving.active ? 56 + 15 * Math.max(0, camSpeedFrac - 0.3) : undefined), dt);
   phone.camera(dt); // photo mode takes the camera over
+  if (camFree) {
+    camera.position.copy(camFree.pos);
+    camera.lookAt(camFree.look);
+    if (camera.fov !== camFree.fov) {
+      camera.fov = camFree.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
 
   if (render) {
     stripLook(world.atmosphere, look);
@@ -2670,6 +2728,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const [{ walkCheck }, { CX, CZ }] = await Promise.all([import('./world/walkCheck'), import('./world/sphere')]);
       return walkCheck(world.colliders, moveCat, { cx: CX, cz: CZ, ...opt });
     },
+    /** Dev-only: the true-size Sphere's reachability test (src/world/sphere/reach.ts): every module the rebuild has registered, flooded on the real colliders. */
+    sphereReach: async () => {
+      const { runReach } = await import('./world/sphere/reach');
+      return runReach(world.colliders, moveCat);
+    },
     /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
     unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
     /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
@@ -2683,6 +2746,20 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camYaw = yaw;
       camPitch = pitch;
       camDist = dist;
+      // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
+      // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
+      // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
+      // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
+      const horiz = Math.cos(camPitch) * camDist;
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
+    },
+    /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
+    camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {
+      camFree = pos && look ? { pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...look), fov } : null;
+      if (!camFree) {
+        camera.fov = 56;
+        camera.updateProjectionMatrix();
+      }
     },
     /** Dev-only: run the simulation forward `seconds` at 60 Hz without waiting for frames. */
     advance: (seconds: number) => {
@@ -2730,6 +2807,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       performerTipCooldown = 0;
       danceCooldown = 0;
       camShake = 0;
+      // a car that knocked Lou down in one view must not leave him a ragdoll in the next (the current then carries him 4x as far as when he stands)
+      endRagdoll();
+      rag.t = 0;
       catVelocity.set(0, 0, 0);
       restoreMotion?.();
       // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit

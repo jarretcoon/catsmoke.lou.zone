@@ -1,0 +1,455 @@
+// Unit tests for the pure modules (no three.js, no DOM): node scripts/unit.mjs
+// Node strips the types as it imports the .ts files, so a module under test must use plain syntax (no enums, no parameter properties)
+// and import nothing that needs the browser. The Game check runs this in shard 1 (scripts/check.mjs), `bun run unit` runs it by hand.
+import assert from 'node:assert/strict';
+import * as S from '../src/saveMigrate.ts';
+import * as T from '../src/travel.ts';
+
+let passed = 0;
+const failed = [];
+function test(name, fn) {
+  try {
+    fn();
+    passed++;
+  } catch (e) {
+    failed.push(`${name}: ${e.message.split('\n')[0]}`);
+  }
+}
+const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what ?? ''} ${a} is not within ${tol} of ${b}`);
+
+const STRIP = 4.4 * T.METERS_PER_MILE; // Welcome sign to the STRAT: 7,081 m
+
+// ---------------------------------------------------------------- on foot
+test('walking and sprinting the Strip end to end', () => {
+  near(T.walkSeconds(STRIP) / 60, 22.7, 0.05, 'walk minutes');
+  near(T.sprintSeconds(STRIP) / 60, 13.1, 0.05, 'sprint minutes');
+});
+
+// ---------------------------------------------------------------- rideshare acts
+test('a short ride is real time all the way', () => {
+  const a = T.rideActs(0.3 * T.METERS_PER_MILE);
+  assert.equal(a.mode, 'real');
+  assert.equal(a.lapseSec, 0);
+  near(a.totalSec, 31, 0.5);
+  assert.equal(T.rideActs(0).totalSec, 0);
+  assert.equal(T.rideActs(-5).totalSec, 0);
+});
+test('the card starts at 0.44 mi (712 m)', () => {
+  assert.equal(T.rideActs(711).mode, 'real');
+  const a = T.rideActs(712);
+  assert.equal(a.mode, 'lapse');
+  near(a.lapseSec, 5.77, 0.02);
+  near(a.lapseMeters, 400, 0.01);
+});
+test('the whole Strip is 12 s + 20 s card + 8 s', () => {
+  const a = T.rideActs(STRIP);
+  assert.equal(a.mode, 'lapse');
+  assert.equal(a.pullOutSec, 12);
+  assert.equal(a.lapseSec, 20);
+  assert.equal(a.arrivalSec, 8);
+  assert.equal(a.totalSec, 40);
+});
+test('one mile and the first mission leg', () => {
+  near(T.rideActs(T.METERS_PER_MILE).lapseSec, 8, 0.001);
+  near(T.rideActs(T.METERS_PER_MILE).totalSec, 28, 0.001);
+  near(T.rideActs(2.15 * T.METERS_PER_MILE).lapseSec, 12.6, 0.001);
+});
+test('the card grows with the trip and never leaves 5 to 20 s', () => {
+  let last = 0;
+  for (let m = 712; m < 40000; m += 250) {
+    const s = T.rideActs(m).lapseSec;
+    assert.ok(s >= 5 && s <= 20, `${m} m gave ${s}`);
+    assert.ok(s >= last, 'not monotone');
+    last = s;
+  }
+});
+
+// ---------------------------------------------------------------- money and time limits
+test('an Uber costs what the same trip cost on the compressed map', () => {
+  assert.equal(T.uberFare(STRIP), 23.25);
+  assert.equal(T.uberFare(T.METERS_PER_MILE), 7.75);
+  assert.equal(T.uberFare(0.5 * T.METERS_PER_MILE), 5.5);
+  assert.equal(T.uberFare(0), 3.25);
+  assert.equal(T.uberFare(-10), 3.25);
+});
+test('fares are whole quarters', () => {
+  for (let m = 0; m < 9000; m += 137) assert.equal((T.uberFare(m) * 4) % 1, 0);
+});
+test('Grand Theft Uber gets 118 s for its 1,480 m drive', () => {
+  assert.equal(T.driveTimeLimit(1480), 118);
+  assert.equal(T.driveTimeLimit(0), 25);
+});
+
+// ---------------------------------------------------------------- the Deuce
+const deuce = new T.LoopTimetable(T.evenStops(12, STRIP), T.DEUCE_LOOP);
+test('the Deuce takes 11.1 min end to end and a bus comes every 2.9 min', () => {
+  near(deuce.oneWaySec / 60, 11.1, 0.05);
+  near(deuce.periodSec / 60, 23.2, 0.05);
+  near(deuce.headwaySec / 60, 2.9, 0.05);
+});
+test('no Deuce stop waits longer than the headway, and every stop is served both ways', () => {
+  for (let i = 0; i < 12; i++) {
+    for (const dir of [1, -1]) {
+      let max = 0;
+      let sum = 0;
+      let n = 0;
+      for (let t = 0; t < deuce.periodSec; t += 1.7) {
+        const w = deuce.nextArrival(i, dir, t);
+        assert.ok(Number.isFinite(w), `stop ${i} dir ${dir} is never served`);
+        max = Math.max(max, w);
+        sum += w;
+        n++;
+      }
+      assert.ok(max <= deuce.headwaySec + 0.001, `stop ${i} dir ${dir} waits ${max} s`);
+      if (i > 0 && i < 11) near(sum / n, (deuce.headwaySec - 10) ** 2 / (2 * deuce.headwaySec), 4, `mean wait at stop ${i}`);
+    }
+  }
+});
+test('a vehicle is boardable (wait 0) while it dwells at a stop', () => {
+  let seen = 0;
+  for (let v = 0; v < 8; v++) {
+    for (let t = 0; t < deuce.periodSec; t += 3) {
+      const s = deuce.stateAt(v, t);
+      if (s.dwelling) {
+        assert.equal(deuce.nextArrival(s.stopIndex, s.dir, t), 0);
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen > 100, `only ${seen} dwell samples`);
+});
+test('buses never jump: position moves at most cruise speed, and covers the whole line', () => {
+  for (let v = 0; v < 8; v++) {
+    let prev = deuce.stateAt(v, 0).s;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let t = 0.5; t < deuce.periodSec * 1.5; t += 0.5) {
+      const s = deuce.stateAt(v, t).s;
+      assert.ok(Math.abs(s - prev) <= T.DEUCE_LOOP.cruise * 0.5 + 1e-6, `bus ${v} jumped ${Math.abs(s - prev)} m at ${t}`);
+      prev = s;
+      lo = Math.min(lo, s);
+      hi = Math.max(hi, s);
+    }
+    near(lo, 0, 1);
+    near(hi, STRIP, 1);
+  }
+});
+test('buses are spread evenly round the loop', () => {
+  const phases = [];
+  for (let v = 0; v < 8; v++) {
+    const s = deuce.stateAt(v, 0);
+    phases.push(s.dir === 1 ? s.s : 2 * STRIP - s.s);
+  }
+  assert.equal(new Set(phases.map((p) => Math.round(p))).size, 8);
+});
+test('time may start anywhere, even before zero', () => {
+  const a = deuce.stateAt(3, 1000);
+  const b = deuce.stateAt(3, 1000 + deuce.periodSec * 7);
+  near(a.s, b.s, 1e-6);
+  const c = deuce.stateAt(3, -50);
+  assert.ok(c.s >= 0 && c.s <= STRIP);
+});
+
+// ---------------------------------------------------------------- the monorail
+const mono = new T.LoopTimetable(T.evenStops(7, 3.9 * T.METERS_PER_MILE), T.MONORAIL_LOOP);
+test('the monorail takes 5.6 min end to end and a train comes every 3.9 min', () => {
+  near(mono.oneWaySec / 60, 5.6, 0.05);
+  near(mono.headwaySec / 60, 3.9, 0.05);
+});
+test('both ends of the monorail serve both directions', () => {
+  for (const [i, dir] of [[0, 1], [0, -1], [6, 1], [6, -1], [3, 1], [3, -1]]) {
+    let max = 0;
+    for (let t = 0; t < mono.periodSec; t += 1.3) max = Math.max(max, mono.nextArrival(i, dir, t));
+    assert.ok(Number.isFinite(max) && max <= mono.headwaySec + 0.001, `stop ${i} dir ${dir} waits ${max}`);
+  }
+});
+
+// ---------------------------------------------------------------- bad input
+test('a line needs ascending stops', () => {
+  assert.throws(() => new T.LoopTimetable([0], T.DEUCE_LOOP));
+  assert.throws(() => new T.LoopTimetable([0, 500, 400], T.DEUCE_LOOP));
+  assert.throws(() => new T.LoopTimetable([0, 0], T.DEUCE_LOOP));
+});
+test('a stop that does not exist is never served', () => {
+  assert.equal(deuce.nextArrival(99, 1, 0), Infinity);
+});
+
+// ================================================================ save migration (src/saveMigrate.ts)
+// The table here is a fixture (round numbers, three Strip anchors, two zones, two doors), not the real one: the real one is baked at the flip.
+const TABLE = {
+  welcome: { x: 0, y: 0.3, z: 4010, yaw: Math.PI },
+  across: { keep: 19, factor: 4.5 },
+  corridor: { halfWidth: 700, pad: 60 },
+  spine: [
+    { name: 'the Welcome sign', cz: 900, x: 0, z: 4000, tx: 0, tz: -1 },
+    { name: 'Flamingo Rd', cz: 0, x: 0, z: 2000, tx: 0, tz: -1 },
+    { name: 'Sahara Ave', cz: -900, x: 600, z: -2000, tx: Math.sin(0.5), tz: -Math.cos(0.5) },
+  ],
+  zones: [
+    { name: 'the Bellagio Fountains', from: [-100, 0, 100, 200], to: [1000, 1000, 1400, 1800], dyaw: 0.4 },
+    { name: 'the fountain basin', from: [-20, 60, 20, 100], to: [1190, 1300, 1210, 1380], dyaw: 0.4 },
+  ],
+  doors: [
+    { name: 'the Bellagio casino', from: [-50, -300, 50, -200], y: [-1, 12], out: [2000, 0.3, 2050], yaw: 1 },
+    { name: 'the Sphere', from: [140, -400, 260, -300], y: [-6, 60], out: [-500, 0.3, -900], yaw: -2 },
+  ],
+};
+const at = (x, y, z, yaw = 0) => S.mapPosition(TABLE, [x, y, z], yaw);
+
+test('a save says which map it is on, and the position bound follows', () => {
+  assert.equal(S.readWorld(undefined), 1);
+  assert.equal(S.readWorld(1), 1);
+  assert.equal(S.readWorld(2), 2);
+  assert.equal(S.readWorld(3), 2);
+  assert.equal(S.readWorld('2'), 1);
+  assert.equal(S.readWorld(NaN), 1);
+  assert.equal(S.positionLimit(1), 1500);
+  assert.equal(S.positionLimit(2), 120000);
+});
+test('migratedFrom is read back only when it is whole', () => {
+  const ok = { position: [10, 0.3, -20], yaw: 1, at: 5 };
+  assert.deepEqual(S.readMigratedFrom(ok), ok);
+  assert.equal(S.readMigratedFrom(null), undefined);
+  assert.equal(S.readMigratedFrom({ ...ok, position: [10, 0.3] }), undefined);
+  assert.equal(S.readMigratedFrom({ ...ok, position: [1e6, 0.3, 0] }), undefined);
+  assert.equal(S.readMigratedFrom({ ...ok, yaw: NaN }), undefined);
+  assert.equal(S.readMigratedFrom({ ...ok, at: -1 }), undefined);
+});
+test('the fixture table is sound, and a bad one is named', () => {
+  assert.deepEqual(S.checkAnchors(TABLE), []);
+  const bad = (edit) => {
+    const t = structuredClone(TABLE);
+    edit(t);
+    return S.checkAnchors(t);
+  };
+  assert.ok(bad((t) => (t.spine.length = 1)).some((m) => /two anchors/.test(m)));
+  assert.ok(bad((t) => (t.spine[1].cz = 1000)).some((m) => /does not fall/.test(m)));
+  assert.ok(bad((t) => (t.spine[0].tx = 2)).some((m) => /unit vector/.test(m)));
+  assert.ok(bad((t) => (t.zones[0].from = [5, 0, 1, 10])).some((m) => /bad rectangle/.test(m)));
+  assert.ok(bad((t) => (t.doors[0].out = [1, 2])).some((m) => /bad volume/.test(m)));
+  assert.ok(bad((t) => (t.across.factor = 0)).some((m) => /across/.test(m)));
+  assert.ok(bad((t) => (t.welcome.x = NaN)).some((m) => /welcome/.test(m)));
+});
+
+test('inside a walk-in he stands outside its door, whatever else is there', () => {
+  const p = at(10, 0.3, -250, 2);
+  assert.deepEqual([p.how, p.name, p.x, p.y, p.z], ['door', 'the Bellagio casino', 2000, 0.3, 2050]);
+  near(p.yaw, 1, 1e-9);
+  assert.equal(at(200, 20, -350).name, 'the Sphere');
+  near(at(200, 20, -350).yaw, -2, 1e-9);
+});
+test('on a roof above a walk-in he is on the street instead (roofs are re-laid)', () => {
+  const p = at(10, 20, -250);
+  assert.equal(p.how, 'spine');
+  assert.equal(p.y, 0.3);
+});
+test('in a zone he keeps his place in it, and the smallest zone wins', () => {
+  const a = at(0, 0.3, 150, 0);
+  assert.deepEqual([a.how, a.name, a.x, a.z], ['zone', 'the Bellagio Fountains', 1200, 1600]);
+  near(a.yaw, 0.4, 1e-9);
+  const b = at(0, 0.3, 80);
+  assert.deepEqual([b.how, b.name, b.x, b.z], ['zone', 'the fountain basin', 1200, 1340]);
+  const edge = at(100, 0.3, 200);
+  assert.deepEqual([edge.x, edge.z], [1400, 1800]);
+  assert.equal(at(0, 9, 150).y, 0.3);
+  assert.equal(at(0, 0.8, 150).y, 0.8);
+});
+test('the heading turns with the zone and stays in (-pi, pi]', () => {
+  near(at(0, 0.3, 150, 3).yaw, 3.4 - 2 * Math.PI, 1e-9);
+  near(at(0, 0.3, 150, -3).yaw, -2.6, 1e-9);
+  near(at(0, 0.3, 150, Math.PI).yaw, Math.PI + 0.4 - 2 * Math.PI, 1e-9);
+});
+test('on the Strip he is placed between the two anchors that hold his z', () => {
+  const m = at(0, 0.3, 450, 1);
+  assert.deepEqual([m.how, m.x, m.z], ['spine', 0, 3000]);
+  near(m.yaw, 1, 1e-9);
+  assert.equal(at(0, 0.3, 500).name, 'the Welcome sign');
+  assert.equal(at(0, 0.3, 400).name, 'Flamingo Rd');
+  const s = at(0, 0.3, -450, 0);
+  near(s.x, 300, 1e-9);
+  near(s.z, 0, 1e-9);
+  near(s.yaw, -0.25, 1e-9);
+  assert.equal(at(0, 0.3, -400).name, 'Flamingo Rd');
+  assert.equal(at(0, 0.3, -500).name, 'Sahara Ave');
+});
+test('across the Boulevard the old squeeze is undone (the first 19 m kept, the rest 4.5 times)', () => {
+  assert.equal(at(10, 0.3, 450).x, 10);
+  assert.equal(at(-19, 0.3, 450).x, -19);
+  assert.equal(at(119, 0.3, 450).x, 469);
+  assert.equal(at(-119, 0.3, 450).x, -469);
+  assert.equal(at(119, 0.3, 450).z, 3000);
+  const t = at(19, 0.3, -450);
+  near(t.x, 300 + Math.cos(0.25) * 19, 1e-9);
+  near(t.z, Math.sin(0.25) * 19, 1e-9);
+});
+test('the default spawn lands at the real Welcome sign', () => {
+  const p = at(1.5, 0.3, 919.6, Math.PI);
+  assert.deepEqual([p.how, p.x, p.z, p.name], ['spine', 1.5, 4000, 'the Welcome sign']);
+  near(p.yaw, Math.PI, 1e-9);
+});
+test('the Strip corridor has edges, and outside them he is at the Welcome sign', () => {
+  assert.equal(at(0, 0.3, 960).how, 'spine');
+  assert.equal(at(0, 0.3, 961).how, 'welcome');
+  assert.equal(at(0, 0.3, -960).how, 'spine');
+  assert.equal(at(0, 0.3, -961).how, 'welcome');
+  assert.equal(at(700, 0.3, 0).how, 'spine');
+  assert.equal(at(701, 0.3, 0).how, 'welcome');
+  const w = at(701, 0.3, 0, 1);
+  assert.deepEqual([w.x, w.y, w.z, w.name], [0, 0.3, 4010, 'the Welcome sign']);
+  near(w.yaw, Math.PI, 1e-9);
+});
+test('nonsense puts him at the Welcome sign instead of throwing', () => {
+  for (const pos of [[], [NaN, 0, 0], [0, 0, Infinity], [1e9, 0, 0], [0, 0, -1500], [0, 'a', 0], undefined, null]) {
+    const p = S.mapPosition(TABLE, pos ?? [], 0);
+    assert.equal(p.how, 'welcome', JSON.stringify(pos));
+    assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.yaw));
+  }
+  assert.equal(S.mapPosition(TABLE, [0, 0.3, 450], NaN).how, 'spine');
+  near(S.mapPosition(TABLE, [0, 0.3, 450], NaN).yaw, Math.PI, 1e-9);
+});
+
+// ---- the golden saves: eleven kinds of save the old map could hold
+const fullSave = (over = {}) => ({
+  version: 1,
+  cash: 12345,
+  cigStash: 7,
+  cigBurn: 80,
+  isLit: false,
+  deviceMode: 'vape',
+  hasVapeMod: true,
+  vapeJuice: 33,
+  vapeFlavor: 'Blue Razz',
+  vip: true,
+  cosmetics: { owned: ['aviators', 'fedora'], equipped: ['aviators'] },
+  goalsDone: ['first-cig', 'first-dollar'],
+  upgrades: ['lighter'],
+  collectibles: ['ace'],
+  timePreset: 'sunset',
+  position: [1.5, 0.3, 919.6],
+  yaw: 3.14,
+  perks: ['steady-hands'],
+  legend: { smoke: 3 },
+  legendBase: { smoke: 100 },
+  legacy: 2,
+  mission: null,
+  savedAt: 1700000000000,
+  stats: { cigsSmoked: 400, zonesVisited: ['Bellagio', 'The Sphere'], missionsDone: ['welcome'], seatsTaken: 5, seatsVisited: ['10,20', '11,21', '12,22'], degenSpent: 2 },
+  ...over,
+});
+const GOLDEN = {
+  'a new game': fullSave({ cash: 0, goalsDone: [], position: [1.5, 0.3, 919.6], stats: { cigsSmoked: 0, zonesVisited: [], missionsDone: [], seatsTaken: 0, seatsVisited: [], degenSpent: 0 } }),
+  'at the Welcome sign': fullSave(),
+  'on a mid-Strip sidewalk': fullSave({ position: [15.3, 0.3, -150], yaw: -1.2 }),
+  'at the Bellagio Fountains': fullSave({ position: [-15, 0.3, 40], yaw: 0.7 }),
+  'inside a casino': fullSave({ position: [0, 0.3, -250], yaw: 2 }),
+  'inside the Sphere': fullSave({ position: [200, 20, -350] }),
+  'on a rooftop': fullSave({ position: [10, 20, -250] }),
+  'in a mission': fullSave({ position: [300, 0.3, 700], mission: { id: 'first-hustle', step: 1, progress: 0.4 } }),
+  'a maxed-out Legend': fullSave({
+    cash: 1e12,
+    legend: { smoke: 999, cash: 999, seats: 999 },
+    legendBase: { smoke: 1e12 },
+    legacy: 99,
+    goalsDone: Array.from({ length: 400 }, (_, i) => `goal-${i}`),
+    stats: { cigsSmoked: 1e12, zonesVisited: Array.from({ length: 60 }, (_, i) => `zone-${i}`), missionsDone: ['welcome', 'first-hustle'], seatsTaken: 4000, seatsVisited: Array.from({ length: 400 }, (_, i) => `${i},${i}`), degenSpent: 1e6 },
+  }),
+  'with an out-of-range position': fullSave({ position: [1e9, 0, -1e9], yaw: 1e6 }),
+  'with nothing in it': {},
+};
+const deepFreeze = (o) => {
+  if (o && typeof o === 'object') for (const v of Object.values(o)) deepFreeze(v);
+  return Object.freeze(o);
+};
+const NOT_COPIED = new Set(['position', 'yaw', 'stats', 'mission', 'world', 'migratedFrom']);
+for (const [name, save] of Object.entries(GOLDEN)) {
+  test(`golden save, ${name}: everything but the place carries over, the place is real and walkable-ish, and it is idempotent`, () => {
+    const input = deepFreeze(structuredClone(save));
+    const { save: out, placed } = S.migrateToReal(input, TABLE, { now: 99 });
+    assert.ok(out && placed, 'a legacy save never comes back empty');
+    assert.equal(out.world, 2);
+    assert.ok(out.position.length === 3 && out.position.every(Number.isFinite), 'position finite');
+    assert.ok(Math.abs(out.position[0]) < 120000 && Math.abs(out.position[2]) < 120000, 'inside the real bound');
+    assert.ok(Number.isFinite(out.yaw) && out.yaw > -Math.PI - 1e-12 && out.yaw <= Math.PI + 1e-12, 'heading in range');
+    for (const k of Object.keys(save)) if (!NOT_COPIED.has(k)) assert.equal(JSON.stringify(out[k]), JSON.stringify(save[k]), `${k} carried over`);
+    for (const k of Object.keys(save.stats ?? {})) if (k !== 'seatsVisited') assert.equal(JSON.stringify(out.stats[k]), JSON.stringify(save.stats[k]), `stats.${k} carried over`);
+    assert.equal(out.stats.seatsVisited.length, Math.min(399, save.stats?.seatsVisited?.length ?? 0), 'seat count carried over');
+    assert.ok(out.stats.seatsVisited.every((s, i) => s === `legacy:${i + 1}`));
+    if (Array.isArray(save.position) && Math.abs(save.position[0]) < 1500 && Math.abs(save.position[2]) < 1500) {
+      assert.deepEqual(out.migratedFrom, { position: save.position, yaw: save.yaw, at: 99 }, 'where he was is kept');
+      assert.deepEqual(S.readMigratedFrom(JSON.parse(JSON.stringify(out.migratedFrom))), out.migratedFrom, 'and read back whole');
+    }
+    const twice = S.migrateToReal(out, TABLE, { now: 100 });
+    assert.equal(twice.save, out);
+    assert.equal(twice.placed, null);
+    assert.equal(JSON.stringify(JSON.parse(JSON.stringify(out))), JSON.stringify(out), 'plain JSON');
+  });
+}
+test('the golden saves land where their place is', () => {
+  const where = (name) => S.migrateToReal(GOLDEN[name], TABLE).placed;
+  assert.equal(where('a new game').how, 'spine');
+  assert.equal(where('inside a casino').how, 'door');
+  assert.equal(where('inside the Sphere').name, 'the Sphere');
+  assert.equal(where('on a rooftop').how, 'spine');
+  assert.equal(where('at the Bellagio Fountains').name, 'the Bellagio Fountains');
+  assert.equal(where('with an out-of-range position').how, 'welcome');
+  assert.equal(where('with nothing in it').how, 'welcome');
+});
+test('a mission survives only if it is still there and its step is still in it', () => {
+  const m = (id, step) => fullSave({ mission: { id, step, progress: 0.4 } });
+  const steps = { 'first-hustle': 3 };
+  const out = (save, opts) => S.migrateToReal(save, TABLE, opts).save.mission;
+  assert.deepEqual(out(m('first-hustle', 1), { missionSteps: steps }), { id: 'first-hustle', step: 1, progress: 0.4 });
+  assert.deepEqual(out(m('first-hustle', 2), { missionSteps: steps }), { id: 'first-hustle', step: 2, progress: 0.4 });
+  assert.equal(out(m('first-hustle', 3), { missionSteps: steps }), null);
+  assert.equal(out(m('retired-mission', 0), { missionSteps: steps }), null);
+  assert.equal(out(m('constructor', 0), { missionSteps: steps }), null);
+  assert.equal(out(m('toString', 0), { missionSteps: steps }), null);
+  assert.deepEqual(out(m('retired-mission', 0), {}), { id: 'retired-mission', step: 0, progress: 0.4 });
+  assert.equal(out(fullSave(), { missionSteps: steps }), null);
+});
+test('old seats become tokens that still count', () => {
+  assert.deepEqual(S.legacySeatTokens(0), []);
+  assert.deepEqual(S.legacySeatTokens(3), ['legacy:1', 'legacy:2', 'legacy:3']);
+  assert.equal(S.legacySeatTokens(400).length, 399);
+  assert.equal(S.legacySeatTokens(1e9).length, 399);
+  assert.deepEqual(S.legacySeatTokens(NaN), []);
+  assert.deepEqual(S.legacySeatTokens(-5), []);
+  assert.equal(new Set(S.legacySeatTokens(399)).size, 399);
+});
+test('a save already on the real map is left exactly as it is', () => {
+  const real = fullSave({ world: 2, position: [123456, 0.3, -98765] });
+  const r = S.migrateToReal(real, TABLE);
+  assert.equal(r.save, real);
+  assert.equal(r.placed, null);
+  assert.equal(S.migrateToReal({ ...real, world: 5 }, TABLE).placed, null);
+});
+test('2,000 random places on the old map all land on the real one', () => {
+  let s = 12345;
+  const rnd = () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const seen = { door: 0, zone: 0, spine: 0, welcome: 0 };
+  for (let i = 0; i < 2000; i++) {
+    const p = [(rnd() * 2 - 1) * 1499, -3 + rnd() * 43, (rnd() * 2 - 1) * 1499];
+    const placed = S.mapPosition(TABLE, p, (rnd() - 0.5) * 20);
+    seen[placed.how]++;
+    assert.ok(Number.isFinite(placed.x) && Number.isFinite(placed.y) && Number.isFinite(placed.z) && Number.isFinite(placed.yaw), JSON.stringify(p));
+    assert.ok(Math.abs(placed.x) < 5000 && Math.abs(placed.z) < 5000, `${JSON.stringify(p)} went to ${placed.x}, ${placed.z}`);
+    assert.ok(placed.yaw > -Math.PI - 1e-12 && placed.yaw <= Math.PI + 1e-12);
+    if (placed.how === 'zone') {
+      const z = TABLE.zones.find((q) => q.name === placed.name);
+      assert.ok(placed.x >= z.to[0] && placed.x <= z.to[2] && placed.z >= z.to[1] && placed.z <= z.to[3], 'inside its real zone');
+    }
+  }
+  assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
+});
+
+if (failed.length) {
+  console.error(`unit: ${failed.length} failed, ${passed} passed`);
+  for (const f of failed) console.error(`  FAIL ${f}`);
+  process.exit(1);
+}
+console.log(`unit: ${passed} passed`);
