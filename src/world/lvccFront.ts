@@ -87,14 +87,6 @@ export function buildLvccFront(b: WorldBuilder): void {
     k.box(metal, 0xfff2cc, 102.6, 7.15, z, 1.4, 0.1, 0.4);
     b.collider(102.45, 102.75, z - 0.15, z + 0.15, 0, 7, true);
   }
-  const stX = 105.2;
-  const stZ = -759;
-  k.box(dark, 0x07090c, stX, 0.06, stZ, 3.8, 0.05, 5.2); // the dark stairwell
-  for (const dx of [-2.1, 2.1]) k.box(metal, 0xd8dce0, stX + dx, 0.55, stZ, 0.08, 1.0, 5.6);
-  k.box(metal, 0xd8dce0, stX, 0.55, stZ + 2.8, 4.3, 1.0, 0.08);
-  for (const dx of [-2.2, 2.2]) for (const dz of [-2.7, 2.7]) k.cyl(metal, 0xe8ecef, stX + dx, 1.7, stZ + dz, 0.1, 0.1, 3.4, 8);
-  k.box(panel, 0xf4f6f8, stX, 3.5, stZ, 5.2, 0.25, 6.2);
-  b.collider(stX - 2.2, stX + 2.2, stZ - 2.7, stZ + 2.7, 0, 1.0, true);
   const meshes = k.flush(b.root);
   for (const m of meshes) {
     m.castShadow = false;
