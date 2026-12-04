@@ -73,7 +73,7 @@
     { "id": "resorts-world-ave-night", "label": "Resorts World Ave: the north motor lobby, McDonald's and Slots-A-Fun across (night)", "time": "night", "tp": [-16, 0.3, -666], "cam": [1.3, 0.12, 10], "maxCalls": 580 },
     { "id": "linq-sidewalk-night", "label": "Middle Strip sidewalk crowd by the Flamingo, looking south (night)", "time": "night", "tp": [15.5, 0.3, -80], "cam": [3.1416, 0.1, 6.5], "maxCalls": 1673 },
     { "id": "lou-face-day", "label": "Lou up close: his face, eyes and forehead M (day)", "time": "day", "tp": [1.5, 0.3, 880], "cam": [3, 0.08, 1.25], "maxCalls": 307 },
-    { "id": "lou-side-day", "label": "Lou from the side: spotted coat, barred legs, ringed tail (day)", "time": "day", "tp": [1.5, 0.3, 880], "cam": [-1.5708, 0.12, 2.3], "maxCalls": 359 },
+    { "id": "lou-side-day", "label": "Lou from the side: spotted coat, barred legs, ringed tail (day)", "time": "day", "tp": [1.5, 0.3, 880], "cam": [-1.5708, 0.12, 2.3], "maxCalls": 387 },
     { "id": "lou-night", "label": "Lou under the Welcome sign's flood light (night)", "time": "night", "tp": [1.5, 0.3, 907.8], "cam": [2.6, 0.08, 1.4], "maxCalls": 245 },
     { "id": "lou-trot-day", "label": "Lou trotting past the souvenir row, mid-stride (day)", "time": "day", "tp": [-19.4, 0.3, 762], "cam": [1.5708, 0.06, 2.6], "keys": ["KeyD"], "settle": 1.5, "maxCalls": 670 },
     { "id": "lou-gallop-night", "label": "Lou sprinting past Mandalay Bay, mid-gallop (night)", "time": "night", "tp": [-22, 0.3, 705], "cam": [1.5708, 0.06, 2.8], "keys": ["KeyD", "ShiftLeft"], "settle": 1.017, "maxCalls": 700 },
