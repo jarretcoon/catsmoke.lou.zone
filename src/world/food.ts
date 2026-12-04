@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
@@ -112,6 +113,44 @@ function burgerProp(): THREE.Group {
   g.add(mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 14), mat(0x5a2e16, 0.7), 0, 0.095, 0));
   g.add(mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.01, 14), mat(0x6abf3a, 0.7), 0, 0.115, 0));
   g.add(mesh(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xd9a24a, 0.6), 0, 0.12, 0));
+  return g;
+}
+
+let burgerTrayGeo: THREE.BufferGeometry | null = null;
+let burgerTrayMat: THREE.MeshStandardMaterial | null = null;
+/**
+ * The same burger as burgerProp, but as ONE mesh (the six layers merged, each keeping its colour as a vertex colour) on one shared
+ * material. A diner's tray and Lou's burger move with their owners, so the static batch never merges them: as six loose layers every
+ * tray on a table cost six draw calls (ten trays in a busy In-N-Out: sixty), as one mesh it costs one.
+ */
+function burgerTray(): THREE.Group {
+  if (!burgerTrayGeo) {
+    const layers: Array<[THREE.BufferGeometry, number, number]> = [
+      [new THREE.CylinderGeometry(0.09, 0.1, 0.04, 14), 0xd9a24a, 0.02],
+      [new THREE.CylinderGeometry(0.1, 0.1, 0.03, 14), 0x5a2e16, 0.055],
+      [new THREE.CylinderGeometry(0.105, 0.105, 0.012, 14), 0xffc93a, 0.075],
+      [new THREE.CylinderGeometry(0.1, 0.1, 0.03, 14), 0x5a2e16, 0.095],
+      [new THREE.CylinderGeometry(0.108, 0.108, 0.01, 14), 0x6abf3a, 0.115],
+      [new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a24a, 0.12],
+    ];
+    for (const [g, hex, y] of layers) {
+      g.translate(0, y, 0);
+      const c = new THREE.Color(hex);
+      const n = g.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    }
+    burgerTrayGeo = mergeGeometries(layers.map(([g]) => g), false);
+    for (const [g] of layers) g.dispose();
+    burgerTrayMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 });
+  }
+  const g = new THREE.Group();
+  g.add(mesh(burgerTrayGeo!, burgerTrayMat!));
   return g;
 }
 
@@ -744,4 +783,4 @@ function boundsOf(pts: THREE.Vector3[]) {
   };
 }
 
-export { burgerProp };
+export { burgerProp, burgerTray };
