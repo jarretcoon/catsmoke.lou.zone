@@ -1,0 +1,98 @@
+[
+  {
+    "id": "vehicles-sphere-yard-day",
+    "label": "Sphere service yard: three delivery box trucks backed up to the building, cabs out, each one a vehicle Lou can take (day)",
+    "time": "day",
+    "tp": [
+      202.6,
+      0.3,
+      -318
+    ],
+    "cam": [
+      3.1416,
+      0.22,
+      9
+    ],
+    "maxCalls": 1156
+  },
+  {
+    "id": "vehicles-dock-trucks-day",
+    "label": "Back-of-house loading dock: a row of delivery box trucks with company names on their sides (day)",
+    "time": "day",
+    "tp": [
+      141,
+      0.3,
+      -71
+    ],
+    "cam": [
+      1.5708,
+      0.15,
+      9
+    ],
+    "maxCalls": 1294
+  },
+  {
+    "id": "vehicles-tmobile-semis-dusk",
+    "label": "The two tour semis at T-Mobile Arena's dock: tractor, trailer on its hitch, drivable (dusk)",
+    "time": "sunset",
+    "tp": [
+      -137,
+      0.3,
+      440
+    ],
+    "cam": [
+      0,
+      0.1,
+      13
+    ],
+    "maxCalls": 1576
+  },
+  {
+    "id": "vehicles-north-loadout-day",
+    "label": "The north load-out lot: a day-cab and a sleeper semi with trailers, drivable (day)",
+    "time": "day",
+    "tp": [
+      -86,
+      0.3,
+      -546.5
+    ],
+    "cam": [
+      0,
+      0.1,
+      13
+    ],
+    "maxCalls": 873
+  },
+  {
+    "id": "vehicles-rental-shuttle-day",
+    "label": "The rental car shuttle bus nosed in by the lot fence at the Rental Car Center, a vehicle Lou can take (day)",
+    "time": "day",
+    "tp": [
+      49,
+      0.3,
+      726.5
+    ],
+    "cam": [
+      0,
+      0.25,
+      7
+    ],
+    "maxCalls": 1621
+  },
+  {
+    "id": "vehicles-golf-cart-day",
+    "label": "A golf cart at Bali Hai Golf Club: wheels, seat, wheel and roof, a vehicle Lou can take (day)",
+    "time": "day",
+    "tp": [
+      -89,
+      0.3,
+      840
+    ],
+    "cam": [
+      3.1416,
+      0.12,
+      6
+    ],
+    "maxCalls": 220
+  }
+]

@@ -18,7 +18,8 @@ import { LedBoard, makePaverTexture } from './textures';
 export function buildFoodAndShops(b: WorldBuilder): void {
   buildBlvd(b);
   b.restaurants.push(buildWhataburger(b, -40, 303, Math.PI / 2, 'Whataburger (3752 S Las Vegas Blvd)'));
-  b.restaurants.push(buildInNOut(b, -150, 819, Math.PI / 2, { name: 'In-N-Out (Russell Rd, across from Allegiant)', standalone: true }));
+  // 3397 W Russell Rd: south of Russell, across the road from Allegiant Stadium, west of the Russell hotel row; the lane and its queue run south
+  b.restaurants.push(buildInNOut(b, -292, 830, Math.PI, { name: 'In-N-Out (3397 W Russell Rd, across from Allegiant)', standalone: true }));
   buildAbcStore(b, 32, 361, -Math.PI / 2, { label: 'ABC Stores #104 (Showcase)', w: 22, d: 17 });
   buildAbcStore(b, -33, -423, Math.PI / 2, { label: 'ABC Stores #102 (Fashion Show)', w: 17, d: 18 });
 }

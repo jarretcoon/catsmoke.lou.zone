@@ -18,16 +18,19 @@ import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
 import type { SkyFrame } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
+import { buildSphereLab, labRequested } from './world/sphere/lab';
 import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
 import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './world/weather';
 import { WeatherFx } from './world/weatherFx';
 import { setWeatherSound, thunder } from './world/weatherSound';
 import { setGroundWeather } from './world/groundDetail';
 import { setCarRain } from './world/carRain';
+import { buildGarageFloods, updateGarageFloods } from './world/garageFlood';
 import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
+import { takeQueuedRigs } from './world/rig';
 import { buildDeanMartin } from './world/deanMartin';
 import { buildInterstate } from './world/interstate';
 import { buildTMobileArea } from './world/tmobileArena';
@@ -51,6 +54,8 @@ export interface VegasWorldContext {
   cigPickups: CigPickup[];
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
+  /** Check-only: builds the interiors that wait for the cat (see WorldBuilder.prebuild). */
+  prebuild: Array<() => void>;
   rideables: Rideable[];
   /** Everywhere Lou can sit (also in `rideables`). */
   seats: SeatSpot[];
@@ -163,6 +168,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildSouthStrip(b);
   buildFoodAndShops(b);
   buildBackOfHouse(b);
+  buildGarageFloods(b);
   buildCrossRoads(b); // the real cross streets off the Boulevard: Harmon, Reno, Mandalay Bay Rd, Fashion Show Dr, …
   buildTMobileArea(b);
   buildInterstate(b);
@@ -173,6 +179,9 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildStreetLife(b);
   buildBackdrop(b);
   buildSkyLife(b);
+  // `?sphere=lab` (dev and check builds only): the true-size Sphere on its own, at its real-scale position (src/world/sphere/lab.ts)
+  // (the env test is spelled out here so the live build folds it to `null` and drops the lab from the bundle)
+  const lab = import.meta.env.DEV || import.meta.env.MODE === 'check' ? (labRequested() ? buildSphereLab(b) : null) : null;
   // Every bench, lounger and pool edge Lou can sit on (before the batch merges the tagged props away).
   collectSeats(b.scene, (s) => b.seat(s));
   edgeSeats(b, (s) => b.seat(s));
@@ -341,6 +350,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     setGroundWeather(w.wet, w.rain);
     setCarRain(w.wet * (1 - indoor), w.rain * (1 - indoor), elapsed);
     setWaterRain(w.rain * (1 - indoor));
+    updateGarageFloods(dt, elapsed, w, focus);
     fx.update(elapsed, camera, w, 1 - indoor, atmosphere.day);
     // hot, bright, dry, outdoors: the air shimmers over the road (not in the check, which must be the same every run)
     heat = pinned || REDUCED_MOTION ? 0 : atmosphere.day * (1 - 0.7 * atmosphere.sunset) * (1 - Math.min(1, w.overcast * 1.4)) * (1 - w.rain) * (1 - 0.6 * w.dust) * (1 - indoor);
@@ -360,6 +370,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
       }
     }
     viewer.cam.copy(camera.position);
+    viewer.sun.copy(sunDir);
     viewer.cat.copy(focus);
     for (const fn of b.updaters) fn(dt, elapsed, night);
     for (const p of b.cigPickups) {
@@ -374,12 +385,14 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   };
 
   applyAtmosphere(new THREE.Vector3(), 0);
+  strip.cars.push(...takeQueuedRigs()); // the semis placed by the districts are vehicles like the rest
 
   return {
     colliders: b.colliders,
     cigPickups: b.cigPickups,
     gamblingSpots: b.gamblingSpots,
     shopSpots: b.shopSpots,
+    prebuild: b.prebuild,
     rideables: b.rideables,
     seats: b.seats,
     waterZones: b.waterZones,
@@ -391,8 +404,8 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     deuceBuses: strip.buses,
     deuceStops: DEUCE_STOPS,
     trafficVehicles: strip.cars,
-    spawn: new THREE.Vector3(1.5, 0.3, 919.6),
-    spawnYaw: Math.PI,
+    spawn: lab ? lab.spawn : new THREE.Vector3(1.5, 0.3, 919.6),
+    spawnYaw: lab ? lab.yaw : Math.PI,
     resetPoint: new THREE.Vector3(-15, 0.2, 40),
     sun,
     stats: { meshesBefore: baked.before, meshesAfter: baked.after },

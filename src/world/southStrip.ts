@@ -23,6 +23,7 @@ import { buildMandalayDistrict } from './mandalayDistrict';
 import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
+import { spawnGolfCart } from './rig';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -2414,14 +2415,8 @@ function buildBaliHai(b: WorldBuilder): void {
   // (advertises a real store: the Recharge Zone up the road)
   billboard(b, mg, -31, 866, 'RECHARGE ZONE', 'ICE • COLD DRINKS • SNACKS • OPEN 24 HOURS', '#0a2a4a', '#ffd23a');
   billboard(b, mg, -31, 918, 'WORLD’S LARGEST GIFT SHOP', 'NORTH STRIP • OPEN 8 AM – MIDNIGHT', '#f2f2ee', '#c8202e');
-  // Golf cart
-  const cart = new THREE.Group();
-  cart.add(mesh(new THREE.BoxGeometry(1.2, 0.5, 2.2), mat(0xf4f4f0, 0.5), 0, 0.6, 0, true));
-  cart.add(mesh(new THREE.BoxGeometry(1.25, 0.06, 2.0), mat(0xf4f4f0, 0.5), 0, 1.9, -0.1));
-  for (const cz of [-0.9, 0.7]) for (const cx of [-0.55, 0.55]) cart.add(mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), mat(0x222222, 0.5), cx, 1.25, cz));
-  bakeGroup(cart);
-  b.add(cart, -90, 0, 844, 0.5);
-  b.collider(-91, -89, 842.8, 845.2, 0, 1.2);
+  // Golf cart: a real one, Lou can take it (rig.ts)
+  spawnGolfCart(b, -90, 844, 0.5, { body: 0xf4f4f0, roof: 0xf4f4f0 });
   mg.flush(b);
   b.building(-104, 834, 16, 14, '#d8c8a8', 'Bali Hai');
   b.feature({ kind: 'park', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, color: '#5f8a3a', label: 'Bali Hai Golf' });

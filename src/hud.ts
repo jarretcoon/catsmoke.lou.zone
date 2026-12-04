@@ -8,7 +8,8 @@
  *
  * Every action stays on its key exactly as before: the context button and the clickable hints just press that key.
  */
-import { PadControls, type PadLayout } from './gamepad';
+import { PadControls } from './gamepad';
+import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
 import { reduceMotion } from './access';
 import { kbdHtml } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
@@ -128,32 +129,6 @@ function contextAction(c: HudContext): Action {
   return m ? actionForKey(m[1], c) : smoke(c);
 }
 
-/** Which controller button does each key (src/gamepad.ts), and its chip colour. */
-/** The label a controller button carries on each kind of pad (the HUD's own letters are the Xbox ones). */
-const PAD_LABELS: Record<PadLayout, Record<string, string>> = {
-  xbox: {},
-  playstation: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2' },
-  switch: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR' },
-};
-let padLayout: PadLayout = 'xbox';
-const padLabel = (xbox: string): string => PAD_LABELS[padLayout][xbox] ?? xbox;
-
-const PAD_GLYPHS: Record<string, [string, string]> = {
-  E: ['X', 'x'],
-  F: ['Y', 'y'],
-  G: ['B', 'b'],
-  B: ['LB', 'sh'],
-  Q: ['RB', 'sh'],
-  X: ['RT', 'sh'],
-  C: ['LT', 'sh'],
-  H: ['X', 'x'],
-  P: ['⧉', 'sh'],
-  V: ['◀', 'sh'],
-  Z: ['▶', 'sh'],
-  T: ['▲', 'sh'],
-  M: ['▼', 'sh'],
-};
-
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 
 export class Hud {
@@ -191,25 +166,41 @@ export class Hud {
       openMenu: () => this.openMenu(),
       onActive: (on, layout) => {
         this.padActive = on;
-        if (layout && layout !== padLayout) {
-          padLayout = layout;
-          // the fixed hint strip names the Xbox buttons: rename them for this controller
-          for (const b of this.padHints.querySelectorAll<HTMLElement>('b.pad')) {
-            b.dataset.xb ??= b.textContent ?? '';
-            b.textContent = padLabel(b.dataset.xb);
-          }
-        }
+        // the hint strip names the buttons by this controller's own labels (setPadLayout tells onPadMapChange below)
+        if (layout && layout !== getPadLayout()) setPadLayout(layout);
         this.root.classList.toggle('input-pad', on);
         this.setHints(this.hintsOn);
         this.promptView.innerHTML = '';
         this.renderPrompt();
       },
     });
+    // A button moved in Settings > Keys & display, or a different kind of pad: the strip and the prompts follow.
+    onPadMapChange(() => {
+      this.refreshPadHints();
+      this.promptView.innerHTML = '';
+      this.renderPrompt();
+    });
+    this.refreshPadHints();
     new MutationObserver(() => this.renderPrompt()).observe(this.prompt, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
     this.decorateKeys($('toast-banner'));
     this.decorateKeys($('goal-tracker'));
     window.setInterval(() => this.refreshContext(), 200);
     this.refreshContext();
+  }
+
+  /** The controller strip: each chip shows the button that does its action now (the player can move them) in this pad's labels. */
+  private refreshPadHints(): void {
+    for (const b of this.padHints.querySelectorAll<HTMLElement>('b.pad')) {
+      const code = b.closest<HTMLElement>('[data-pad]')?.dataset.pad;
+      const chip = code ? padChip(code) : null;
+      if (chip) {
+        b.textContent = chip[0];
+        b.className = `pad pad--${chip[1]}`;
+        continue;
+      }
+      b.dataset.xb ??= b.textContent ?? '';
+      b.textContent = padLabel(b.dataset.xb);
+    }
   }
 
   // ---------------------------------------------------------------- layout
@@ -505,8 +496,8 @@ export class Hud {
   private keysToHtml(text: string): string {
     if (!this.touch && this.padActive) {
       return esc(text).replace(/\[([A-Z0-9])\]/g, (m, k: string) => {
-        const p = PAD_GLYPHS[k];
-        return p ? `<b class="pad pad--${p[1]}">${padLabel(p[0])}</b>` : kbdHtml(k);
+        const p = padGlyph(k);
+        return p ? `<b class="pad pad--${p[1]}">${p[0]}</b>` : kbdHtml(k);
       });
     }
     if (!this.touch) return esc(text).replace(/\[([A-Z0-9])\]/g, (_, k: string) => kbdHtml(k));

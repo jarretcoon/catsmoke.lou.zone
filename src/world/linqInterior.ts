@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -254,11 +255,13 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
   b.collider(52.6, 53.0, -137, -128.6, 0, 3, true); // the Fan Caves' glass fronts
   b.collider(53.0, ix1, -133.4, -133.0, 0, 3, true);
   b.collider(49.6, 50.0, -125.8, -123.6, 0, 3.2, true); // High Limit glass, west side with a door gap at z -123.6..-121.2
+  b.gamblingSpots.push({ id: 'linq-high-limit', casinoName: 'The LINQ', gameType: 'slots', position: new THREE.Vector3(55, 0, -125), end: new THREE.Vector3(55, 0, -119.9), label: 'The LINQ High-Limit Slots', vipOnly: true });
   b.collider(49.6, 50.0, -121.2, iz1 - 0.2, 0, 3.2, true);
   b.collider(49.6, ix1, -126.2, -125.8, 0, 3.2, true);
   b.collider(39.6, 44.6, -120.9, -120.1, 0, 1.15, true); // Chayo's window counter
   b.shopSpots.push({ kind: 'store', catalog: 'linq-bar', position: new THREE.Vector3(BAR.x, 0, BAR.z + BAR.r + 2.1), radius: 2.4, label: 'The LINQ Bar', hint: 'hexagons, neon and a tall cold drink' });
   b.shopSpots.push({ kind: 'store', catalog: 'linq-sports', position: new THREE.Vector3(47.0, 0, -127.2), radius: 2.2, label: 'Caesars Sportsbook Window', hint: 'a lounge, 50 screens, a betting window' });
+  fixtureSpot(b, { catalog: deskCatalog('LINQ Hotel'), label: 'LINQ Hotel Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 30, z: -134.1, ex: 39.6, ez: -134.1, radius: 2.4 });
   b.shopSpots.push({ kind: 'store', catalog: 'chayo', position: new THREE.Vector3(42.0, 0, -122.9), radius: 2.4, label: 'Chayo (casino side)', hint: 'margaritas, tacos, the mechanical bull' });
   b.shopSpots.push({ kind: 'store', catalog: 'linq-gift', position: new THREE.Vector3(35.4, 0, -121.2), radius: 2.0, label: 'The LINQ Shop', hint: 'Fly LINQ pins, hex shades, a ball cap' });
 
@@ -418,6 +421,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
         for (let j = 0; j < 4; j++) {
           lounger(k, 46.6 + j * 1.8, tz + 0.1, Math.PI, 1.5, i === 1 ? 0xe83aa8 : 0x6a3ad8);
           if ((i + j) % 2 === 0) ppl.seated.push({ x: 46.6 + j * 1.8, y: 0.3 + i * 0.24, z: tz + 0.1, rot: Math.PI, shirt: shirt() });
+          else b.seat({ kind: 'lounger', x: 46.6 + j * 1.8, y: 0.24 * (i + 1), z: tz + 0.1, h: Math.max(0.05, 0.525 - 0.24 * (i + 1)), yaw: Math.PI }); // the empty ones: on the tier, facing the screens
         }
       }
       // the betting window: a counter on the west edge, kiosks beside it
@@ -459,6 +463,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
         k.box(steel, 0x2a1a4a, 55.0, 0.8, sz, 0.8, 1.6, 0.7);
         k.box(glowMat(), 0xe8c060, 54.62, 1.2, sz, 0.04, 0.5, 0.5);
         lounger(k, 53.7, sz, Math.PI / 2, 0.9, 0x2a1a4a);
+        if (i !== 1) b.seat({ kind: 'lounger', x: 53.7, y: 0, z: sz, h: 0.52, yaw: Math.PI / 2 }); // the armchair at sz = -123.3 has a player in it
       }
       lightPool(k, 52.5, -122.4, 3.4, 0x6a4a1a);
       ppl.seated.push({ x: 53.7, y: 0.3, z: -123.3, rot: Math.PI / 2, shirt: 0x1c1030 });

@@ -242,6 +242,22 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     item('p3-shades', 'Style', 'Surf Shades', 'Wearable • +1 Swag. Pool-party cheap.', 25, { wear: 'cheap-shades' }),
     item('p3-visor', 'Style', 'Sun Visor', 'Wearable • +1 Swag. Navy, with a wave.', 22, { wear: 'trucker-hat' }),
   ]),
+  // ---- the casino floor and the front desk behind the pastel row's two lobby doors
+  'casino-royale': cat('Casino Royale', 'Penny slots, craps and the cheapest drinks around • on the Strip, at Flamingo', 'Welcome to Casino Royale. The tables are low, the drinks are cold and the carpet has seen things. Lou stays where the cage can see him.', 'Good luck out there', [
+    item('crc-slot', 'Casino', 'A Pull on the Penny Slots', '$5 buys a few spins. Two in five pay $12; the house keeps the rest.', 5, { gamble: { chance: 0.4, win: 12, winMsg: 'Three cherries! The machine coughs up a paper ticket. +$12.', loseMsg: 'Spun, spun, nothing. The slot plays a happy song anyway.' }, degen: [4, 'Penny Slot Cat'] }, 'GAMBLE'),
+    item('crc-craps', 'Casino', 'A Roll at the Craps Table', '$10 on the pass line, close to even money. Lou blows on the dice, which is not allowed.', 10, { gamble: { chance: 0.48, win: 20, winMsg: 'Seven! The table roars and a stranger pats Lou on the head. +$20.', loseMsg: 'Seven-out. The stickman rakes it in without looking up.' }, degen: [8, 'Dice Cat'] }),
+    drink('crc-marg', 'Jumbo Margarita', 'Frozen, in a souvenir cup the size of Lou’s head. 🍹 for 2 min.', 9, 120, 'LOU’S PICK'),
+    food('crc-peanuts', 'Bar Peanuts', 'A bowl by the video poker, free if you look like you belong. Tips ×1.1 for 90 s.', 0, 1.1, 1, 90, '🥜', 'FREE'),
+    keep('crc-chip', 'Souvenirs', 'A $1 Casino Royale Chip', 'Heavy, red and worth exactly what it says. Collectible.', 3, [6, 'Chip Collector']),
+    keep('crc-card', 'Souvenirs', 'Players Club Card', 'Free to sign up. The card has not once been swiped by a cat. Collectible.', 0, [5, 'Club Member'], 'FREE'),
+  ]),
+  'best-western-royale': cat('Best Western Plus Casino Royale', 'The front desk • rooms on the Strip', 'Welcome to the Best Western Plus. Check-in is at three, the coffee is on all day, and the cat is, regretfully, not on the reservation.', 'Enjoy your stay', [
+    food('bw-waffle', 'Free Breakfast Waffle', 'The little iron that flips. Lou stands guard until it beeps. Tips ×1.15 for 90 s.', 0, 1.15, 1, 90, '🧇', 'FREE'),
+    food('bw-coffee', 'Lobby Coffee', 'The pot by the desk, on since dawn. Sprint +15% for 90 s.', 0, 1, 1.15, 90, '☕', 'FREE'),
+    item('bw-ice', 'Essentials', 'Bucket of Ice', 'It is 108° out. Lou sits in the bucket. Sprint +20% for 60 s.', 0, { speed: 1.2, secs: 60, icon: '🧊' }, 'FREE'),
+    item('bw-water', 'Essentials', 'Cold Bottled Water', 'From the lobby cooler. Sprint +10% for 2 min.', 2, { speed: 1.1, secs: 120, icon: '💧' }),
+    keep('bw-key', 'Souvenirs', 'Room Key Card', 'A blue card that opens nothing Lou has found yet. Collectible.', 0, [5, 'Key Card Cat'], 'FREE'),
+  ]),
 };
 
 Object.assign(CATALOGS, NORTH_B_CATALOGS);

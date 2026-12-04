@@ -58,6 +58,34 @@ Object.assign(CATALOGS, {
       item('cvs-receipt', 'Essentials', 'ExtraCare Receipt', 'Four feet of coupons. Lou unspools it down the aisle. Collectible.', 1, { collect: true, degen: [6, 'Coupon Cat'] }),
     ],
   },
+  // ================================================================ the two street lobbies (Waldorf Astoria west, Polo Towers east)
+  'waldorf-astoria': {
+    title: 'Waldorf Astoria Las Vegas',
+    sub: 'The street lobby • Las Vegas Boulevard • stone podium, brass name',
+    greeting: 'Good evening. The doorman has seen cats before. Not many, and none so confident.',
+    bye: 'Do come again',
+    items: [
+      food('wa-salad', 'The Waldorf Salad', 'Apples, celery, walnuts and a spoon of mayonnaise: the 1893 original, still on the card. Tips ×1.2 for 2 min.', 24, 1.2, 1, 120, '🥗', 'SIGNATURE'),
+      drink('wa-champagne', 'Champagne in a Coupe', 'Poured by a man in white gloves. 🍹 for 2 min.', 28, 120),
+      item('wa-tea', 'Lobby Lounge', 'Silver-Pot Tea Service', 'A pot, a strainer, a tiny cake. Lou takes the cake. Sprint +15% for 2 min.', 32, { speed: 1.15, secs: 120, icon: '🫖' }),
+      item('wa-valet', 'Services', 'Tip the Valet ($20)', 'He brings the nicest car around and lets Lou sit in it for a second. Peak degen.', 20, { degen: [15, 'Valet Tipper'] }),
+      item('wa-tag', 'Souvenirs', 'Brass Luggage Tag', 'Engraved LOU. The bellman hands it back with a straight face. Collectible.', 12, { collect: true, degen: [8, 'Bellhop Cat'] }),
+      item('wa-orchid', 'Souvenirs', 'Lobby Orchid (one stem)', 'The florist notices, and says nothing. Collectible.', 45, { collect: true, degen: [12, 'Orchid Thief'] }),
+    ],
+  },
+  'polo-towers': {
+    title: 'Polo Towers (Hilton Vacation Club)',
+    sub: 'The street lobby • Las Vegas Boulevard • owners, guests and a very long presentation',
+    greeting: 'Welcome to Polo Towers. Are you here for the owner update? Everyone is here for the owner update.',
+    bye: 'Enjoy your stay',
+    items: [
+      item('pt-update', 'Services', 'Sit Through the Owner Update', 'Ninety minutes, a clipboard and a free pen. Lou naps through all of it. Peak degen.', 0, { degen: [10, 'Survived the Presentation'] }, 'FREE'),
+      food('pt-coffee', 'Lobby Coffee & Danish', 'Set out for owners by the elevators. Lou is not an owner. Sprint +15% for 90 s.', 0, 1, 1.15, 90, '☕', 'FREE'),
+      drink('pt-cocktail', 'Welcome Cocktail', 'A paper-umbrella drink for new arrivals. Lou arrives constantly. 🍹 for 90 s.', 8, 90),
+      item('pt-water', 'Essentials', 'Cold Bottled Water', 'From the lobby cooler. Sprint +10% for 2 min.', 2, { speed: 1.1, secs: 120, icon: '💧' }),
+      item('pt-brochure', 'Souvenirs', 'Glossy Resort Brochure', 'Full of sunsets that are not in Las Vegas. Collectible.', 0, { collect: true, degen: [4, 'Brochure Cat'] }, 'FREE'),
+    ],
+  },
   // ================================================================ Tropicana Ave → Harmon Ave, east
   'walgreens-polo': {
     title: 'Walgreens',
