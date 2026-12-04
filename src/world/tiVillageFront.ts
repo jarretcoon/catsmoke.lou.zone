@@ -159,7 +159,7 @@ function pirateDetails(b: WorldBuilder): void {
   }
 }
 
-/** The second Starbucks: a green-roofed kiosk on the Strip boardwalk with a menu board and a bench. */
+/** The second Starbucks: a green-roofed kiosk on the Strip boardwalk with a menu board (no bench: nothing here to sit on). */
 function starbucksKiosk(b: WorldBuilder): void {
   const x = -23.2;
   const z = -389.4;

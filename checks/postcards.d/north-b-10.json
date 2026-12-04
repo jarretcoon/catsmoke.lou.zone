@@ -1,0 +1,20 @@
+[
+  {
+    "id": "fly-linq-zipline-day",
+    "label": "Lou riding the Fly LINQ zipline: down the wire over the LINQ Promenade toward the High Roller (day)",
+    "time": "day",
+    "ride": "fly-linq-zipline",
+    "settle": 7,
+    "cam": [-1.5708, 0.15, 7],
+    "maxCalls": 584
+  },
+  {
+    "id": "brahma-shrine-day",
+    "label": "The Brahma Shrine on Caesars' forecourt south of Hell's Kitchen, no longer inside the building (day)",
+    "time": "day",
+    "tp": [-35.5, 0.3, -24.2],
+    "face": 0.8,
+    "cam": [-0.8, 0.28, 8],
+    "maxCalls": 1436
+  }
+]

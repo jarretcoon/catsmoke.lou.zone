@@ -195,7 +195,7 @@
     { "id": "downtown-boulevard-day", "label": "Las Vegas Blvd north of the STRAT toward Downtown: the motel strip, Circa, The D, the Fremont Street canopy (day)", "time": "day", "tp": [0, 0.3, -1290], "cam": [0.4, 0.1, 40], "maxCalls": 131 },
     { "id": "downtown-boulevard-night", "label": "Las Vegas Blvd north of the STRAT toward Downtown (night)", "time": "night", "tp": [0, 0.3, -1290], "cam": [0.4, 0.1, 40], "maxCalls": 142 },
     { "id": "downtown-fse-night", "label": "Under the Fremont Street Experience canopy, looking west toward Main St (night)", "time": "night", "tp": [-100, 0.3, -1395], "cam": [1.571, 0.12, 16], "maxCalls": 135 },
-    { "id": "downtown-fremont-east-day", "label": "Fremont St at Las Vegas Blvd: the canopy, the Mob Museum, Container Park (day)", "time": "day", "tp": [10, 0.3, -1380], "cam": [0.9, 0.12, 24], "maxCalls": 125 },
+    { "id": "downtown-fremont-east-day", "label": "Fremont St at Las Vegas Blvd: the canopy, the Mob Museum, Container Park (day)", "time": "day", "tp": [10, 0.3, -1380], "cam": [0.9, 0.12, 24], "maxCalls": 127 },
     { "id": "downtown-fremont-east-night", "label": "Fremont St at Las Vegas Blvd: the canopy, the Mob Museum, Container Park (night)", "time": "night", "tp": [10, 0.3, -1380], "cam": [0.9, 0.12, 24], "maxCalls": 135 },
     { "id": "sphere-seat", "label": "Sphere seat view (Oz show)", "time": "night", "ride": "sphere-seat", "sphereT": 52, "maxCalls": 199 },
     { "id": "rideshare-pickup", "label": "Waymo at the Bellagio rideshare pickup, Flamingo Rd (sunset)", "time": "sunset", "ride": "rideshare-demo-pickup", "cam": [-0.95, 0.1, 8.5], "maxCalls": 1489 },

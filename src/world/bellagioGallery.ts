@@ -506,6 +506,9 @@ export function buildGalleryWalkIn(b: WorldBuilder): void {
     // ---- benches and visitors
     bench(k, DOOR_X, 126.8, Math.PI);
     bench(k, -86.3, 129.2, -Math.PI / 2, 2.0);
+    // each bench has one visitor on it (the seated people just below): Lou takes the free end
+    b.seat({ kind: 'bench', x: DOOR_X + 0.55, y: 0, z: 126.8, h: 0.48, yaw: Math.PI });
+    b.seat({ kind: 'bench', x: -86.3, y: 0, z: 129.2 - 0.55, h: 0.48, yaw: -Math.PI / 2 });
     ppl.seated.push({ x: -79.1, y: 0.3, z: 126.8, rot: Math.PI, shirt: GUEST_SHIRTS[3] }, { x: -86.3, y: 0.3, z: 129.6, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[7] });
     const looks: Array<[number, number, number]> = [
       [-80.2, 125.2, Math.PI], [-76.8, 125.4, Math.PI], [-82.4, 125, Math.PI], [-86.5, 126.6, -Math.PI / 2], [-86.5, 131, -Math.PI / 2],
