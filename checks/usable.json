@@ -1,0 +1,29 @@
+{
+  "note": "Things the kits drew that look usable and are not, per kind (src/world/usable.ts). The check fails when a kind has more; lower these as things are made to work (node scripts/rebaseline-usable.mjs check-out/metrics.json).",
+  "kinds": {
+    "atm": {
+      "dead": 0,
+      "total": 17
+    },
+    "bar": {
+      "dead": 0,
+      "total": 6
+    },
+    "cage": {
+      "dead": 0,
+      "total": 10
+    },
+    "slot": {
+      "dead": 0,
+      "total": 1056
+    },
+    "sportsbook": {
+      "dead": 0,
+      "total": 7
+    },
+    "table": {
+      "dead": 0,
+      "total": 97
+    }
+  }
+}

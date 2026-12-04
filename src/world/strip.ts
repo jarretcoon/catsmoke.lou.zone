@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Rideable } from '../rides';
 import { bakeGroup } from '../meshBake';
+import type { TrailerRig } from './rig';
 import type { WorldBuilder } from './builder';
 import { LedBoard, makeBoulevardMaps, makeCrossStreetTexture, makeGlowTexture, makeGravelTexture, makePaverTexture, makeRoadPaintTexture, rng } from './textures';
 import { viewer } from './builder';
@@ -155,6 +156,8 @@ export interface DeuceState {
   halfLen: number;
   /** 0 in its curb lane … 1 out in the next lane, passing a car stopped at the curb. */
   swing: number;
+  /** Lou has taken the wheel (or left it parked): the route code leaves it alone until it goes back on its route (deuceDrive.ts). */
+  driven?: boolean;
 }
 
 export interface TrafficCar {
@@ -188,6 +191,22 @@ export interface TrafficCar {
   kind?: CarKind;
   /** Set on a car promoted from a far (instanced or parked) car: the record its district gets back when it is dropped. */
   far?: FarCar;
+  /** Drive spec by name (see driveModel.ts) for the ones that have no car kind: a semi, a bus, a cart. */
+  spec?: string;
+  /** Half the body's width in metres (a car is CAR_HALF_WIDTH). */
+  halfWidth?: number;
+  /** What it is called in the steal prompt ("semi truck"). */
+  label?: string;
+  /** Nobody is in it: no driver to yank out. */
+  empty?: boolean;
+  /** Still part of the baked street (nothing of it moves yet): a wall for other cars until Lou takes it (see rig.ts spawnVehicle). */
+  baked?: boolean;
+  /** Where Lou sits, in the mesh's own frame, for a body that is not opened up. */
+  seatAt?: THREE.Vector3;
+  /** A trailer on a hitch behind the mesh (the mesh is the tractor). */
+  rig?: TrailerRig;
+  /** Ditched and far from the cat: hand the vehicle back to whatever ran it (it takes the traffic list so it can drop itself out), instead of respawning in a lane. */
+  restore?: (traffic: TrafficCar[]) => void;
 }
 
 export interface StripResult {
@@ -731,8 +750,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     }
   };
 
+  const yieldAt = new WeakMap<TrafficCar, number>();
   b.every((dt) => {
     const t = clock();
+    const hot = cars.find((o) => o.hijacked); // the car the cat is driving
     for (const c of cars) {
       if (c.hijacked || c.parked) continue;
       const pos = c.axis === 'z' ? c.mesh.position.z : c.mesh.position.x;
@@ -767,6 +788,22 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           if (bus.swing < 0.15 || bus.dir !== c.dir || Math.abs(Math.sign(bus.laneX) * STRIP.laneCenters[1] - c.laneX) > 0.5) continue;
           const gap = (bus.mesh.position.z - pos) * c.dir - bus.halfLen - c.halfLen;
           if (gap > -bus.halfLen && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
+        }
+      }
+      // the cat's car coming up fast behind in this lane: pull into a free lane, and speed up a little either way
+      if (hot && c.axis === 'z') {
+        const behind = (c.mesh.position.z - hot.mesh.position.z) * c.dir; // metres the hot car is behind this one
+        if (behind > 2 && behind < 60 && Math.abs(c.mesh.position.x - hot.mesh.position.x) < 2.6) {
+          const closing = Math.cos(hot.mesh.rotation.y) * hot.speed * c.dir - c.speed;
+          if (closing > 6 && behind / closing < 2.8) {
+            if (t - (yieldAt.get(c) ?? -9) > 1.2) {
+              yieldAt.set(c, t);
+              const was = c.laneX;
+              changeLane(c, c.axis === 'z' ? c.mesh.position.z : c.mesh.position.x);
+              if (c.laneX !== was) c.latV = Math.sign(c.laneX - c.mesh.position.x) * 3.5;
+            }
+            target = Math.max(target, c.cruise * 1.25);
+          }
         }
       }
       // stuck behind a stopped car (an abandoned one, or the one the cat is sitting in): wait a moment, then go round it
@@ -829,8 +866,11 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       }
     }
 
+    lifeSpots.busDwell.length = 0;
     for (const bus of buses) {
+      if (bus.driven) continue;
       if (bus.stopTimer > 0) {
+        lifeSpots.busDwell.push({ z: bus.mesh.position.z, side: Math.sign(bus.laneX) });
         bus.stopTimer -= dt;
         continue;
       }
@@ -896,9 +936,9 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       seat: (out) => out.copy(bus.deckOffset).applyEuler(bus.mesh.rotation).add(bus.mesh.position),
       yaw: () => (bus.dir === 1 ? 0 : Math.PI),
       exitPoint: (out) => out.set(Math.sign(bus.laneX) * (STRIP.curb + 2.0), 0.2, bus.mesh.position.z),
-      canBoard: () => ({ ok: true }),
+      canBoard: () => (bus.driven ? { ok: false, reason: 'That Deuce is off its route. Lou parked it.' } : { ok: true }),
       boardPrompt: 'Press [G] to hop on THE DEUCE (metallic-gold double-decker, runs 24/7)',
-      ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [G] hop off',
+      ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [F] take the wheel • [G] hop off',
       status: () => {
         const z = bus.mesh.position.z;
         const ahead = deuceStops

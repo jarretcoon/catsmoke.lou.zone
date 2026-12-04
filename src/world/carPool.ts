@@ -164,11 +164,17 @@ const tri = new THREE.Vector3();
 
 /** Cut a car's box out of every baked static mesh by collapsing the triangles whose centre is inside it. */
 function carve(root: THREE.Object3D, far: FarCar, halfL: number, halfW = 1.08): void {
+  carveBox(root, far.x, far.y, far.z, far.yaw, halfL, halfW, 2.3);
+}
+
+/** The same for any oriented box standing on y: centre (cx, cz), nose at `yaw`, `h` high (a truck is taller than a car). */
+export function carveBox(root: THREE.Object3D, cx: number, y: number, cz: number, yaw: number, halfL: number, halfW: number, h: number): void {
+  const far = { x: cx, y, z: cz, yaw };
   const sy = Math.sin(far.yaw);
   const cy = Math.cos(far.yaw);
   const reach = Math.hypot(halfL, halfW) + 0.2;
   const y0 = far.y + 0.04;
-  const y1 = far.y + 2.3;
+  const y1 = far.y + h;
   root.updateWorldMatrix(false, true);
   root.traverse((o) => {
     const m = o as THREE.Mesh;

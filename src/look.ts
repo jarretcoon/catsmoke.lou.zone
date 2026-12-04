@@ -249,6 +249,20 @@ export function applyGrade(pass: ShaderPass, a: AtmosphereState): void {
 }
 
 /**
+ * Heat shimmer: over hot asphalt on a bright day the air bends the view of the distance. `amount` 0..1 (0 = off);
+ * the band sits just under the horizon, whose screen height follows the camera's pitch.
+ */
+export function applyShimmer(pass: ShaderPass, camera: THREE.PerspectiveCamera, amount: number, t: number): void {
+  const f = camera.getWorldDirection(shimmerDir);
+  const pitch = Math.asin(THREE.MathUtils.clamp(f.y, -1, 1));
+  const halfFov = (camera.fov * Math.PI) / 360;
+  pass.uniforms.shimmer.value = amount;
+  pass.uniforms.horizon.value = 0.5 - Math.tan(pitch) / Math.tan(halfFov) / 2;
+  pass.uniforms.time.value = t;
+}
+const shimmerDir = new THREE.Vector3();
+
+/**
  * Final grade (runs in linear HDR, before tone mapping): a touch more saturation, a little daylight
  * contrast, warm highlights at sunset, cool shadows and warm highlights after dark, a soft vignette.
  * Keeps the neon punchy without crushing faces.
@@ -262,15 +276,27 @@ export function makeGradePass(): ShaderPass {
       day: { value: 1 },
       sunset: { value: 0 },
       vignette: { value: 0.55 },
+      shimmer: { value: 0 },
+      horizon: { value: 0.5 },
+      time: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D tDiffuse; uniform float night; uniform float day; uniform float sunset; uniform float vignette;
+      uniform float shimmer; uniform float horizon; uniform float time;
       varying vec2 vUv;
       void main() {
-        vec4 c = texture2D(tDiffuse, vUv);
+        vec2 uv = vUv;
+        if (shimmer > 0.001) {
+          // heat haze: a thin band under the horizon where the picture ripples, strongest at the horizon and gone toward the camera
+          float band = smoothstep(horizon - 0.16, horizon - 0.012, uv.y) * (1.0 - smoothstep(horizon - 0.012, horizon + 0.006, uv.y));
+          float w = sin(uv.y * 260.0 + time * 3.1 + sin(uv.x * 37.0 + time * 0.7) * 2.2) + 0.5 * sin(uv.y * 410.0 - time * 4.3 + uv.x * 23.0);
+          uv.x += w * 0.0011 * band * shimmer;
+          uv.y += w * 0.0004 * band * shimmer;
+        }
+        vec4 c = texture2D(tDiffuse, uv);
         vec3 col = max(c.rgb, 0.0);
         float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
         // Daylight contrast around mid-grey (on luminance, so hues hold): sunlit stucco keeps its

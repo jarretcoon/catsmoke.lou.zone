@@ -5,6 +5,7 @@ import { facadeMaterial } from './buildings';
 import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
+import { buildFarCarGeos } from './farCars';
 import type { FacadeSpec } from './textures';
 
 /** Shared materials, road surfaces, signage, instanced parking lots, and traffic for west Strip / I-15 / Dean Martin Dr. */
@@ -351,38 +352,10 @@ const CAR_COLORS = [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 
 let sharedCarGeo: { paint: THREE.BufferGeometry[]; trim: THREE.BufferGeometry[]; lights: THREE.BufferGeometry } | null = null;
 export function getCarGeos() {
   if (sharedCarGeo) return sharedCarGeo;
-  const paint: THREE.BufferGeometry[] = [];
-  const trim: THREE.BufferGeometry[] = [];
+  // 0: sedan, 1: SUV, 2: cargo van (shaped models, see farCars.ts)
+  const { paint, trim } = buildFarCarGeos();
   const pMat = (w: number, h: number, d: number, x: number, y: number, z: number) =>
     prepGeo(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
-  // 0: sedan, 1: SUV, 2: box/van
-  const specs = [
-    { bw: 1.82, bh: 0.62, bd: 4.3, cw: 1.54, ch: 0.54, cd: 2.05, cz: -0.15 },
-    { bw: 1.92, bh: 0.72, bd: 4.5, cw: 1.68, ch: 0.68, cd: 2.75, cz: -0.3 },
-    { bw: 2.04, bh: 1.55, bd: 5.2, cw: 1.92, ch: 0.65, cd: 1.35, cz: 1.4 },
-  ];
-  for (let k = 0; k < specs.length; k++) {
-    const s = specs[k];
-    const pParts = [pMat(s.bw, s.bh, s.bd, 0, 0.34 + s.bh / 2, 0), pMat(s.cw, s.ch, s.cd, 0, 0.34 + s.bh + s.ch / 2, s.cz)];
-    paint.push(mergeGeometries(pParts, false)!);
-    for (const g of pParts) g.dispose();
-
-    const tParts = [
-      // windshield + side glass wrap + bumpers + 4 wheels
-      pMat(s.cw + 0.04, s.ch * 0.72, s.cd + 0.06, 0, 0.34 + s.bh + s.ch * 0.48, s.cz),
-      pMat(s.bw + 0.04, 0.2, s.bd + 0.06, 0, 0.28, 0),
-    ];
-    for (const wx of [-s.bw * 0.45, s.bw * 0.45]) {
-      for (const wz of [-s.bd * 0.3, s.bd * 0.3]) {
-        const w = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 8);
-        w.rotateZ(Math.PI / 2);
-        w.translate(wx, 0.32, wz);
-        tParts.push(prepGeo(w));
-      }
-    }
-    trim.push(mergeGeometries(tParts, false)!);
-    for (const g of tParts) g.dispose();
-  }
   const hl = pMat(0.34, 0.14, 0.08, -0.62, 0.62, 2.26);
   const hr = pMat(0.34, 0.14, 0.08, 0.62, 0.62, 2.26);
   const lights = mergeGeometries([hl, hr], false)!;
