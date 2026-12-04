@@ -23,6 +23,8 @@ export interface Rideable {
   onExit?(): void;
   /** Set by the ride when it wants to drop the cat off by itself (end of a loop). */
   wantsExit?(): boolean;
+  /** [G] while riding hops off unless this says no (seat belts on in a flight); `reason` is the toast. */
+  canExit?(): { ok: boolean; reason?: string };
   boardPrompt: string;
   ridingPrompt: string;
   /** What the toast says when the cat gets out (read after onExit; e.g. the fare). */
@@ -58,6 +60,8 @@ export interface RideView {
   look?: THREE.Vector3;
   /** Skip the camera's wall test: the shot is placed by hand (a seat among other seats, say). */
   free?: boolean;
+  /** Hold the camera's offset from the rider with no easing: on a fast ride the usual follow would trail far behind. */
+  rigid?: boolean;
   /** Vertical field of view for this shot, in degrees (eased in, and back out after). */
   fov?: number;
   /** What the rider is watching: Lou's glances go there (the show, from a Sphere seat). */

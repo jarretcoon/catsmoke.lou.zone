@@ -1448,7 +1448,11 @@ function exitCar(): void {
 function toggleRide(): void {
   if (restaurants.cat.state === 'eating') return restaurants.getUp();
   if (driving.active) return exitCar();
-  if (riding) return exitRide();
+  if (riding) {
+    const can = riding.canExit?.();
+    if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
+    return exitRide();
+  }
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -2546,7 +2550,7 @@ function step(now: number, render = true): void {
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
   const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
   desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam);
-  camTarget.lerp(desiredTarget, Math.min(1, (riding || driving.active ? 6 : 10) * dt));
+  camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : Math.min(1, (riding || driving.active ? 6 : 10) * dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
     // swings round to the nose so the road he is backing into is the one on screen
