@@ -56,7 +56,6 @@ export interface UsableReport {
 }
 
 const REACH = 3.4; // the F reach for a gambling spot (main.ts nearestGame)
-const SHOP_EXTRA = 2; // a counter or cage is wider than a point: its spot reaches this much further than its radius
 
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
   const dx = bx - ax;
@@ -84,7 +83,7 @@ function works(c: Candidate, b: Spots): boolean {
     if (c.kind === 'table') for (const s of b.shopSpots) if (s.gaming && shopDist(c, s) <= s.radius) return true;
     return false;
   }
-  for (const s of b.shopSpots) if (shopDist(c, s) <= s.radius + SHOP_EXTRA) return true;
+  for (const s of b.shopSpots) if (shopDist(c, s) <= s.radius) return true;
   return false;
 }
 

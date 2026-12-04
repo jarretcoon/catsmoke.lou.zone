@@ -488,8 +488,9 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     placeFit([w, 7, 5], 2.0, (f, u, w) =>
       onWall(f, u, () => {
         cashierCage(k, 0, 0, 0, w, look, ppl);
-        const a = k.world(-w / 2 + 0.8, 0, 1.9);
-        const e = k.world(w / 2 - 0.8, 0, 1.9);
+        // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
+        const a = k.world(-w / 2 + 0.8, 0, 1.4);
+        const e = k.world(w / 2 - 0.8, 0, 1.4);
         fixtureSpot(b, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.5 });
       })
     );
@@ -518,9 +519,10 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) =>
       onWall(f, u, () => {
         wallBar(k, 0, 0, 0, w, look, ppl, seed);
-        const a = k.world(-w / 2 + 0.5, 0, 2.7);
-        const e = k.world(w / 2 - 0.5, 0, 2.7);
-        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.6 });
+        // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
+        const a = k.world(-w / 2 + 0.5, 0, 1.7);
+        const e = k.world(w / 2 - 0.5, 0, 1.7);
+        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.8 });
       })
     );
   }
