@@ -14,7 +14,7 @@
       0.2,
       6
     ],
-    "maxCalls": 1196
+    "maxCalls": 1195
   },
   {
     "id": "garage-flood-street-sunset",
@@ -48,7 +48,7 @@
       0.2,
       6
     ],
-    "maxCalls": 1119
+    "maxCalls": 1118
   },
   {
     "id": "garage-flood-outlet-day",
@@ -82,6 +82,6 @@
       0.2,
       6
     ],
-    "maxCalls": 1180
+    "maxCalls": 1179
   }
 ]
