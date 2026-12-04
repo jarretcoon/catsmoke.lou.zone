@@ -1401,7 +1401,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   }
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
-  sfx.startEngine();
+  sfx.startEngine(driving.spec.engine);
   showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.`, 4200);
   goals.check(S);
 }
@@ -1660,7 +1660,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyH':
       if (driving.active) {
-        sfx.playHonk();
+        sfx.playHonk(driving.spec.horn);
         viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'horn' });
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 14 && !t.knock) {
@@ -2354,7 +2354,8 @@ function step(now: number, render = true): void {
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
-    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid);
+    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid, !!driving.spec.backup && driving.d.forward < -0.6);
+    sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     if (Math.abs(driving.speed) > 4) {

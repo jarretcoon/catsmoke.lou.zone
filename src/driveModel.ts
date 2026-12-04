@@ -27,22 +27,35 @@ export interface VehicleSpec {
   lean: number;
   /** Reverse speed limit, m/s. */
   reverse: number;
+  /** How the engine sounds, and the horn (audio.ts). */
+  engine: EngineVoice;
+  horn: HornVoice;
+  /** A backup alarm beeps while it reverses. */
+  backup?: boolean;
+  /** A siren wails while Lou drives it. */
+  siren?: boolean;
 }
 
+export type EngineVoice = 'car' | 'sport' | 'diesel' | 'electric' | 'tracked';
+export type HornVoice = 'car' | 'sport' | 'air' | 'bus' | 'beep' | 'police' | 'deep';
+
 const SPEC: Record<string, VehicleSpec> = {
-  sedan: { name: 'sedan', vmax: 49, acc: 8.8, brake: 15, grip: 9.2, steer: 0.52, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9 },
-  taxi: { name: 'taxi', vmax: 47, acc: 8, brake: 14.5, grip: 8.8, steer: 0.52, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9 },
-  suv: { name: 'SUV', vmax: 46, acc: 7.4, brake: 14, grip: 8.3, steer: 0.5, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9 },
-  sport: { name: 'sports car', vmax: 62, acc: 13, brake: 17, grip: 11.5, steer: 0.55, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9 },
-  limo: { name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 7.2, steer: 0.42, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8 },
-  truck: { name: 'truck', vmax: 31, acc: 3.4, brake: 9.5, grip: 6.5, steer: 0.42, wheelbase: 5, mass: 6500, lean: 2, reverse: 7 },
-  semi: { name: 'semi', vmax: 29, acc: 2.4, brake: 8.5, grip: 5.5, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5 },
-  bus: { name: 'bus', vmax: 25, acc: 2.6, brake: 8, grip: 5, steer: 0.4, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5 },
-  cart: { name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 4.5, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3 },
+  sedan: { name: 'sedan', vmax: 49, acc: 8.8, brake: 15, grip: 9.2, steer: 0.52, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9, engine: 'car', horn: 'car' },
+  taxi: { name: 'taxi', vmax: 47, acc: 8, brake: 14.5, grip: 8.8, steer: 0.52, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9, engine: 'car', horn: 'car' },
+  suv: { name: 'SUV', vmax: 46, acc: 7.4, brake: 14, grip: 8.3, steer: 0.5, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, engine: 'car', horn: 'car' },
+  sport: { name: 'sports car', vmax: 62, acc: 13, brake: 17, grip: 11.5, steer: 0.55, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, engine: 'sport', horn: 'sport' },
+  limo: { name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 7.2, steer: 0.42, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, engine: 'car', horn: 'car' },
+  truck: { name: 'truck', vmax: 31, acc: 3.4, brake: 9.5, grip: 6.5, steer: 0.42, wheelbase: 5, mass: 6500, lean: 2, reverse: 7, engine: 'diesel', horn: 'air', backup: true },
+  semi: { name: 'semi', vmax: 29, acc: 2.4, brake: 8.5, grip: 5.5, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5, engine: 'diesel', horn: 'air', backup: true },
+  bus: { name: 'bus', vmax: 25, acc: 2.6, brake: 8, grip: 5, steer: 0.4, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5, engine: 'diesel', horn: 'bus', backup: true },
+  cart: { name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 4.5, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3, engine: 'electric', horn: 'beep' },
+  // the chase vehicles: the Metro cruiser is quicker than a sedan, the Animal Control van is an SUV; both wail a siren while Lou drives them
+  cruiser: { name: 'Metro cruiser', vmax: 55, acc: 10.5, brake: 15.5, grip: 9.8, steer: 0.52, wheelbase: 2.9, mass: 1900, lean: 1.1, reverse: 9, engine: 'sport', horn: 'police', siren: true },
+  animal: { name: 'Animal Control van', vmax: 46, acc: 7.4, brake: 14, grip: 8.3, steer: 0.5, wheelbase: 2.95, mass: 2400, lean: 1.35, reverse: 9, engine: 'car', horn: 'police', siren: true },
   // airport ground crew: baggage tug, belt loader (top 20 mph, tight turns)
-  tug: { name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 5.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4 },
+  tug: { name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 5.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4, engine: 'electric', horn: 'beep', backup: true },
   // excavators and crawler cranes: 8 mph on tracks, they turn on the spot more than a wheeled thing does
-  tracked: { name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3 },
+  tracked: { name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3, engine: 'tracked', horn: 'deep', backup: true },
 };
 
 /** The spec for a car in the traffic list: by its kind, or by its size for the ones that have none (the LED trucks). */
