@@ -82,6 +82,7 @@ export function ariaMarquee(b: WorldBuilder, z = 253, xIn = -21.2, xOut = -12.6)
   }
   b.collider(cx - W / 2, cx + W / 2, z - D / 2, z + D / 2, gateH, top, true);
   driveLed(b, led, cx, cy, z);
+  led.promises(cx, z, [['CATCH'], ['JAVIER’S'], ['BARDOT']], { JEWEL: ['JEWEL NIGHTCLUB'] }); // and its show slides: Carbone, Jewel ("jewel" is also in "jewellery")
 }
 
 /** Tenant signs over the Crystals storefront bands (wall face at x, facing +x), and CRYSTALS on the drive side. */

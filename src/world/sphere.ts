@@ -698,6 +698,7 @@ function buildPlaza(b: WorldBuilder): void {
   board.position.set(CX - 39.62, 8.4, CZ + 36);
   board.rotation.y = -Math.PI / 2;
   b.scene.add(board);
+  led.promises(CX - 39.62, CZ + 36, [['WIZARD OF OZ', 'SPHERE'], ['SPHERE BOX OFFICE']]);
   b.box(CX - 39, 0, CZ + 36, 1.1, 14.4, 6.2, mat(0x17191f, 0.35, 0.5), true);
   let ledT = 0;
   b.every((dt, t) => {

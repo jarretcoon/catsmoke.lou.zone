@@ -511,6 +511,7 @@ function buildFashionShow(b: WorldBuilder): void {
   under.rotation.x = HALF_PI;
   under.scale.set(rx * 0.98, rz * 0.98, 1);
   b.add(under);
+  cloudLed.promises(cx, cz, [['NORDSTROM'], ['SAKS'], ['NEIMAN MARCUS'], ["MACY'S"]]);
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x9fe0ff });
   const edge = mesh(new THREE.CylinderGeometry(1, 1, 0.45, 48, 1, true), edgeMat, cx, cy + 0.15, cz);
   edge.scale.set(rx + 0.02, 1, rz + 0.02);
@@ -750,6 +751,7 @@ function buildResortsWorld(b: WorldBuilder): void {
   const wallLed = new LedBoard('RESORTS WORLD', ['HILTON • CONRAD • CROCKFORDS', 'ZOUK NIGHTCLUB • TONIGHT', 'FAMOUS FOODS STREET EATS'], ['#d0142c', '#ff7a00', '#b0005a', '#ffb000', '#7a2cff'], 512, 256);
   b.add(part(new THREE.PlaneGeometry(40, 17.5), new THREE.MeshBasicMaterial({ map: wallLed.tex }), -29.7, 11.2, -628, HALF_PI));
   b.add(mesh(new THREE.BoxGeometry(0.4, 18.2, 40.8), mat(0x111114, 0.5, 0.4), -29.95, 11.2, -628));
+  wallLed.promises(-29.7, -628, [['ZOUK'], ['FAMOUS FOODS']]);
   b.every((_dt, t) => wallLed.draw(t + 1));
   for (const z of [-597, -659]) {
     b.add(mesh(new THREE.BoxGeometry(5, 0.4, 9), mat(0x2a1a16, 0.4, 0.6), -27.5, 4.4, z, true));
@@ -758,6 +760,7 @@ function buildResortsWorld(b: WorldBuilder): void {
   }
   const pylonLed = new LedBoard('RESORTS WORLD', ['LAS VEGAS', 'CASINO • HOTELS • DINING', 'ZOUK', '24/7'], ['#e0102a', '#ff6a00', '#b0005a', '#ffb000']);
   ledPylon(b, pylonLed, -21.4, -588, 18, 7, 0x3a1410);
+  pylonLed.promises(-21.4, -588, [['ZOUK']]);
   resortsWorldPylonCrown(b, -21.4, -588, 2.6 + 18, 7); // black crown with the lotus wordmark over the board
 
   // Red lanterns + palms down the plaza

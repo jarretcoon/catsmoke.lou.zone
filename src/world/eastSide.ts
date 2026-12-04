@@ -66,6 +66,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
     m.rotation.y = -Math.PI / 2;
     b.add(m, 20.9, 7.5, z);
     led.at(20.9, 7.5, z); // only redraws while the camera is near
+    if (i === 0) led.promises(20.9, z, [['ABC STORES'], ['PH LIVE']]); // the Miracle Mile board (i = 1) says shops and sales only
     b.every((_dt, t) => led.draw(t + i * 3));
   });
   // the curved LED marquee at the walk, a video ribbon over the shops' doors, and "planet hollywood" in

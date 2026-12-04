@@ -148,6 +148,7 @@ export function caesarsMarquee(b: WorldBuilder, x = -26.5, z = -15.2): void {
   b.add(g, x, 0, z, 0);
   rotatedCollider(b, x, z, 0, 0, 0, 6.2, 3.3, 0, dY + 1.3, true);
   driveLed(b, led, x, cy, z);
+  led.promises(x, z, [["HELL'S KITCHEN"]]); // and its show slides: The Colosseum, Absinthe, Omnia
   // after dark the slab edges and the medallion rim come up; the edges chase red → gold
   const dayEdge = new THREE.Color(0x6a5a48);
   const c = new THREE.Color();
