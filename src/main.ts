@@ -2677,6 +2677,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camYaw = yaw;
       camPitch = pitch;
       camDist = dist;
+      // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
+      // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
+      // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
+      // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
+      const horiz = Math.cos(camPitch) * camDist;
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
     },
     /** Dev-only: run the simulation forward `seconds` at 60 Hz without waiting for frames. */
     advance: (seconds: number) => {
