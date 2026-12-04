@@ -9,6 +9,8 @@
  * Every action stays on its key exactly as before: the context button and the clickable hints just press that key.
  */
 import { PadControls } from './gamepad';
+import { reduceMotion } from './access';
+import { kbdHtml } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
 export interface HudContext {
@@ -220,8 +222,8 @@ export class Hud {
       requestAnimationFrame(spin);
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
-      // A slow turn around Lou and the Welcome sign behind the title card.
-      const d = dt * 0.07;
+      // A slow turn around Lou and the Welcome sign behind the title card (still when motion is reduced).
+      const d = reduceMotion() ? 0 : dt * 0.07;
       drift += d;
       this.hooks.orbit(d, 0);
     };
@@ -250,7 +252,7 @@ export class Hud {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (this.title.hidden || !e.isTrusted || (e.code !== 'Enter' && e.code !== 'NumpadEnter')) return;
+        if (this.title.hidden || !e.isTrusted || (e.code !== 'Enter' && e.code !== 'NumpadEnter') || document.querySelector('dialog[open]')) return;
         const p = primary();
         if (!p) return;
         e.preventDefault();
@@ -321,7 +323,7 @@ export class Hud {
       if (open) {
         renderSettings();
         this.releaseHeld();
-      } else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+      } else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body && !document.activeElement.closest('dialog[open]')) {
         // Closing hands focus back to the Menu button; Space (jump) would then click it open again.
         document.activeElement.blur();
       }
@@ -420,10 +422,10 @@ export class Hud {
     if (!this.touch && this.padActive) {
       return esc(text).replace(/\[([A-Z0-9])\]/g, (m, k: string) => {
         const p = PAD_GLYPHS[k];
-        return p ? `<b class="pad pad--${p[1]}">${p[0]}</b>` : `<kbd>${k}</kbd>`;
+        return p ? `<b class="pad pad--${p[1]}">${p[0]}</b>` : kbdHtml(k);
       });
     }
-    if (!this.touch) return esc(text).replace(/\[([A-Z0-9])\]/g, '<kbd>$1</kbd>');
+    if (!this.touch) return esc(text).replace(/\[([A-Z0-9])\]/g, (_, k: string) => kbdHtml(k));
     const icon = (k: string) => `<span class="pp-icon">${actionForKey(k, { ...this.ctx, prompt: text }).icon}</span>`;
     const html = esc(text)
       .replace(/^Press \[([A-Z0-9])\] — /, (_, k: string) => `${icon(k)} `)

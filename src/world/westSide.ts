@@ -6,7 +6,10 @@ import { buildCasinoFloor } from './casinos';
 import { makeCarpetTexture, makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
 import { barCounter, basic, cypressTree, mat, mesh, neonSign, palmTree, planter } from './props';
+import { cues } from '../sound/cues';
 import { waterJets } from './fountains';
+import { FOUNTAIN_SONGS, SHOW_LENGTH, fountainNow, jetPose } from './fountainShow';
+import { addWater } from './waterSurface';
 import type { JetSpec } from './fountains';
 import { bellagioCasinoRoof, buildBellagioCasinoDressing, buildBellagioLobby } from './grandInteriors';
 import { buildViaBellagio } from './viaBellagio';
@@ -228,6 +231,7 @@ function buildBellagio(b: WorldBuilder): void {
   const lakeZ0 = 32;
   const lakeZ1 = 98;
   const water = new THREE.MeshStandardMaterial({ color: 0x2e8b9a, roughness: 0.06, metalness: 0.55, emissive: 0x0a3040, emissiveIntensity: 0.35 });
+  const lake = addWater(b, water, { rect: [lakeX0, lakeX1, lakeZ0, lakeZ1], lines: [-32, -44, -56] });
   b.floor((lakeX0 + lakeX1) / 2, (lakeZ0 + lakeZ1) / 2, lakeX1 - lakeX0, lakeZ1 - lakeZ0, water, 0.06);
   b.waterZones.push({ name: 'Lake Bellagio', minX: lakeX0, maxX: lakeX1, minZ: lakeZ0, maxZ: lakeZ1, y: 0.06 });
   b.feature({ kind: 'water', x: (lakeX0 + lakeX1) / 2, z: (lakeZ0 + lakeZ1) / 2, w: lakeX1 - lakeX0, d: lakeZ1 - lakeZ0, color: '#2e8b9a' });
@@ -266,28 +270,32 @@ function buildBellagio(b: WorldBuilder): void {
       showClock = home;
     };
   });
+  const pose = { h: 0, tilt: 0 };
   b.every((dt, t, night) => {
     showClock += dt;
+    // a show every 40 s at night (the real lake runs every 15 minutes after 8 pm) and 70 s by day (every 30); each show
+    // is the next song in turn (fountainShow.ts)
     const period = night > 0.5 ? 40 : 70;
     const showT = showClock % period;
-    const onShow = showT < 24;
-    const intensity = onShow ? Math.min(1, showT / 1.5, (24 - showT) / 1.5) : 0;
+    const onShow = showT < SHOW_LENGTH;
+    const intensity = onShow ? Math.min(1, showT / 1.5, (SHOW_LENGTH - showT) / 1.5) : 0;
+    const song = Math.floor(showClock / period);
+    fountainNow.playing = onShow;
+    fountainNow.song = song % FOUNTAIN_SONGS.length;
+    fountainNow.name = FOUNTAIN_SONGS[fountainNow.song];
+    fountainNow.t = showT;
     for (let k = 0; k < jets.length; k++) {
       const j = jets[k];
-      let h: number;
       if (!onShow) {
-        h = 0.05;
-      } else {
-        const wave = Math.sin(t * 2.4 - j.i * 0.42 + j.line * 1.3);
-        const sweep = Math.sin(showT * 0.7 + (j.i / j.n) * Math.PI * 2);
-        const base = j.line === 1 ? 22 : 13;
-        h = Math.max(0.4, (0.5 + 0.5 * wave) * base * (0.55 + 0.45 * sweep));
-        if (showT > 18 && showT < 21) h = (j.line === 1 ? 46 : 30) * (0.8 + 0.2 * Math.sin(j.i));
-        h *= intensity;
+        water3d.set(k, 0.05, 0);
+        continue;
       }
-      water3d.set(k, h, j.line === 1 ? 0 : (j.line === 0 ? -1 : 1) * 0.25 * Math.sin(t * 1.6 + j.i * 0.3) * intensity);
+      jetPose(song, j, showT, pose);
+      water3d.set(k, pose.h * intensity, pose.tilt * intensity);
     }
+    lake.setShow(intensity);
     water3d.commit(t, night, intensity);
+    cues.fountainShow = intensity; // the sound (src/sound/water.ts) swells with the show
     const hue = (t * 0.05) % 1;
     glowA.color.setHSL(hue, 0.8, 0.65);
     glowB.color.setHSL((hue + 0.35) % 1, 0.8, 0.65);
@@ -805,6 +813,7 @@ function buildTreasureIsland(b: WorldBuilder): void {
   const lx1 = -24;
   const lz0 = -394;
   const lz1 = -332;
+  addWater(b, water, { rect: [lx0, lx1, lz0, lz1], calm: 0.9 });
   b.floor((lx0 + lx1) / 2, (lz0 + lz1) / 2, lx1 - lx0, lz1 - lz0, water, 0.05);
   b.waterZones.push({ name: "Sirens' Cove", minX: lx0, maxX: lx1, minZ: lz0, maxZ: lz1, y: 0.05 });
   b.feature({ kind: 'water', x: (lx0 + lx1) / 2, z: (lz0 + lz1) / 2, w: lx1 - lx0, d: lz1 - lz0, color: '#1f6f80' });

@@ -40,7 +40,7 @@ export function surfaceAt(zone: string, x: number, y: number): Surface {
   return 'sidewalk';
 }
 
-const stepKey = (s: Surface, v: number) => `step:${s}:${v}`;
+export const stepKey = (s: Surface, v: number) => `step:${s}:${v}`;
 
 export class Steps {
   private lastPhase = -1;
@@ -130,7 +130,7 @@ export class Steps {
   }
 
   door(dir: 'in' | 'out', shop: boolean): void {
-    bus.play(bus.buffer(`door:${dir}`, (sr) => renderDoor(dir, sr)), { gain: 0.3 });
+    bus.play(bus.buffer(`door:${dir}`, (sr) => renderDoor(dir, sr)), { gain: 0.3, cue: 'door' });
     if (shop) bus.play(bus.buffer('shopBell', renderShopBell), { gain: 0.1, delay: 0.05 });
   }
 }
