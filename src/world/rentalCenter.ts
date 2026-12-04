@@ -7,6 +7,7 @@ import { mat } from './props';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { signBoard } from './westKit';
 import './vacantLotCatalogs';
+import { spawnShuttle } from './rig';
 
 type ChainLink = (b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: number, z1: number, h?: number, barbed?: boolean) => void;
 
@@ -113,6 +114,12 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
 
   // the airport shuttle: a moving bus with a stop on the Strip curb in front of the counters (airportShuttle.ts)
   buildAirportShuttle(b);
+
+  // and a spare one parked nosed in by the north fence, a real vehicle Lou can take (rig.ts); the moving one above is
+  // ridden at its stops, this one is driven
+  const bx = 49;
+  const bzz = 721.6;
+  spawnShuttle(b, bx - 0.2, bzz, Math.PI / 2); // entry door on the lot side (+z), nose to +x
 
   // a pole sign by the north-west corner, readable from the Strip
   mg.beam(mat(0x4a4e56, 0.5, 0.6), v3(23.4, 0, 721.5), v3(23.4, 7.4, 721.5), 0.2, 8, 0.16, true);
