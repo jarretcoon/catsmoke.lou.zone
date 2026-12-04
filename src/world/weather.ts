@@ -55,6 +55,8 @@ const TARGETS: Record<WeatherMood, Target> = {
 };
 
 const KEY = 'smoking-cat-sim.weather';
+/** The player asked their system for less motion: softer lightning, no heat shimmer. */
+export const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isMode = (v: unknown): v is WeatherMode => typeof v === 'string' && (WEATHER_MODES as readonly string[]).includes(v);
 
 export class Weather {
@@ -210,11 +212,13 @@ export class Weather {
       this.nextStrike -= dt;
       if (this.nextStrike <= 0) {
         this.nextStrike = 6 + this.rand() * 14;
-        const n = 1 + Math.floor(this.rand() * 3);
+        // One flash, or two a fifth of a second apart (never more than three in a second, the photosensitivity limit); with
+        // "reduce motion" on, one soft flash.
+        const n = REDUCED_MOTION ? 1 : 1 + Math.floor(this.rand() * 2);
         let at = 0;
         for (let i = 0; i < n; i++) {
-          this.flashes.push(at, 0.5 + this.rand() * 0.5);
-          at += 0.07 + this.rand() * 0.12;
+          this.flashes.push(at, (0.5 + this.rand() * 0.5) * (REDUCED_MOTION ? 0.4 : 1));
+          at += 0.2 + this.rand() * 0.1;
         }
         const near = this.rand();
         // Sound travels at ~1 mile in 5 s: a close one cracks at once, a far one rumbles seconds after.
@@ -228,7 +232,7 @@ export class Weather {
     for (let i = 0; i < this.flashes.length; i += 2) {
       this.flashes[i] -= dt;
       const age = -this.flashes[i];
-      if (age >= 0) flash = Math.max(flash, this.flashes[i + 1] * Math.exp(-age * 14));
+      if (age >= 0) flash = Math.max(flash, this.flashes[i + 1] * Math.exp(-age * (REDUCED_MOTION ? 7 : 14)));
       if (age > 0.5) {
         this.flashes.splice(i, 2);
         i -= 2;
@@ -240,9 +244,9 @@ export class Weather {
 
 /**
  * The moods auto may choose (a mood joins here when everything it needs is built: cloudy needs only the sky; dusty and
- * storm need the particles, the heat shimmer's sibling and the wet ground).
+ * storm need the particles, the wet ground and the sound, all in place now).
  */
-export const ENABLED = new Set<WeatherMood>(['clear', 'cloudy']);
+export const ENABLED = new Set<WeatherMood>(['clear', 'cloudy', 'dusty', 'storm']);
 
 // ------------------------------------------------------------------------------------------------
 // What the weather does to the scene's light and colour (called by vegasWorld's atmosphere pass)
@@ -270,8 +274,8 @@ export function applyWeatherSky(w: WeatherState, top: THREE.Color, horizon: THRE
     horizon.lerp(tmp.copy(GREY_HORIZON).multiplyScalar(0.18 + 0.82 * day), w.overcast * 0.4);
   }
   if (w.dust > 0.001) {
-    top.lerp(tmp.copy(DUST_TOP).multiplyScalar(0.1 + 0.9 * day), w.dust * 0.4);
-    horizon.lerp(tmp.copy(DUST_HORIZON).multiplyScalar(0.14 + 0.86 * day), w.dust * 0.62);
+    top.lerp(tmp.copy(DUST_TOP).multiplyScalar(0.1 + 0.9 * day), w.dust * 0.6);
+    horizon.lerp(tmp.copy(DUST_HORIZON).multiplyScalar(0.14 + 0.86 * day), w.dust * 0.82);
   }
 }
 
@@ -291,5 +295,5 @@ export function applyWeatherLight(w: WeatherState, t: number, sun: THREE.Directi
     sun.intensity += w.lightning * 1.1;
     sun.color.lerp(scratch.setHex(0xc9d4ff), Math.min(1, w.lightning));
   }
-  fog.density *= 1 + w.dust * 2.1 + w.overcast * 0.4 + w.rain * 0.7;
+  fog.density *= 1 + w.dust * 4.2 + w.overcast * 0.4 + w.rain * 0.7;
 }

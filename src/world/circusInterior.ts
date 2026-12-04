@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boothCatalog, boothTitle, cartCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { R as AR, type Rect } from './interiorAtlas';
 import {
@@ -723,6 +724,9 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
   b.scene.add(group);
   const gate: GateBox = { minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R, height: wallH + 4, doors: [{ x: cx + R, z: cz, nx: 1, nz: 0, half: s.doorW / 2 }] };
   let anim: Array<(t: number, dt: number) => void> | null = null;
+  b.prebuild.push(() => {
+    anim ??= layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
+  });
   b.every((dt, t) => {
     if (!anim && catDistance(gate) < 85) anim = layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
     const vis = !!anim && gateOpen(gate);
@@ -1309,6 +1313,10 @@ function layoutBigTop(
     const [bx, bz] = P(17.05, th);
     const ry = rotIn(th);
     const W = 3.6;
+    if (kind !== 'wheel') {
+      const [sx, sz] = P(15.9, th);
+      fixtureSpot(b, { catalog: boothCatalog(kind), label: `Midway ${boothTitle(kind)}`, hint: 'a game, a plush, a prize', x: sx, y: DECK_Y, z: sz, radius: 2.4 });
+    }
     k.at(bx, DECK_Y, bz, ry, () => {
       // back wall + side posts + counter
       k.box(M, 0x2a1440, 0, 1.35, -0.75, W, 2.7, 0.08);
@@ -1470,6 +1478,8 @@ function layoutBigTop(
       cq(k, cGlow(), pop ? C.popcorn : C.candy, 0, 1.82, 0.31, 1.0, 0.25, 0, 0, 0xffffff);
       const seller = k.world(0, 0, -0.75);
       ppl.standing.push({ x: seller.x, y, z: seller.z, rot: k.worldRot(0), shirt: pop ? 0xd0122e : 0xff8ad0, vest: 0xffffff });
+      const front = k.world(0.3, 0, 1.0);
+      fixtureSpot(b, { catalog: cartCatalog(pop), label: pop ? 'Popcorn Cart' : 'Cotton Candy Cart', hint: pop ? 'buttered popcorn, a big bucket' : 'cotton candy, a candy apple', x: front.x, y, z: front.z, radius: 1.8 });
     });
   };
   cart(cx + 9.5, 0, cz + 4.6, -PI / 2 - 0.3, true);
@@ -1586,9 +1596,9 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
     b.collider(x - T / 2, x + T / 2, c0, c1, 0, h, true);
     b.collider(x - T / 2, x + T / 2, dz - dw / 2, dz + dw / 2, 4.2, h, true);
   }
-  // roof: walkable on top, camera slab under the drop ceiling
+  // roof: walkable on top; under it the drop ceiling is a camera slab, and a wall-type one so Lou never counts it as a floor
   b.collider(x0, x1, z0, z1, h - 0.4, h);
-  b.collider(x0 + T, x1 - T, z0 + T, z1 - T, ceilY + 0.2, ceilY + 0.6);
+  b.collider(x0 + T, x1 - T, z0 + T, z1 - T, ceilY + 0.2, ceilY + 0.6, true);
   b.zone('Circus Circus Promenade Shoppes', x0, x1, z0, z1);
   // the glass link to the Adventuredome
   const lz = p.westDoorZ;
@@ -1618,6 +1628,11 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
     ],
   };
   let built = false;
+  b.prebuild.push(() => {
+    if (built) return;
+    built = true;
+    layoutPromenade(group, p, ceilY);
+  });
   b.every(() => {
     if (!built && catDistance(gate) < 70) {
       built = true;

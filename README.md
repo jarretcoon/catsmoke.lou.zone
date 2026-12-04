@@ -115,6 +115,10 @@ and:
    `checks/postcards.d/`: a place, a time of day and a camera each. Every postcard is measured for **draw calls** (the same on any machine, so it catches heavy changes; each has a
    budget, `maxCalls`), triangles, brightness, how much is blown out to white, and whether it came out black. A postcard
    fails when it is over its draw-call budget or comes out black; a mostly white one only warns.
+4. The **usable check** (shard 1, after the views): nothing may look usable and not work. A kit that draws a cabinet, table, cage, ATM,
+   sportsbook or bar says so with `looksUsable(kind, x, z)` (`src/world/usable.ts`), and the check pairs each with a real F spot
+   (`shopSpots`, `gamblingSpots`). Those left over are counted per kind and held to `checks/usable.json`: the count may go down, never
+   up. The summary shows the one number to watch (how many of the things that look usable work).
 
 The postcards are dealt round-robin over 10 machines side by side (`--shard=i/10`); `scripts/merge-check.mjs` joins them into
 one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
@@ -126,6 +130,9 @@ The required check is the joined "Game check" job. Reading a failure: open the f
 - **Add a postcard** for new content by adding an entry to `checks/postcards.d/<your-branch>.json` (one file per branch, so
   pull requests never conflict on the same lines; `checks/postcards.json` holds the original set) (`id`, `label`, `time`, `tp` [x, y, z],
   `cam` [yaw, pitch, distance], `maxCalls`; optional `keys`, `face`, `press`, `settle`). Aim for a view that shows the new thing.
+- **The usable check fails** when a pull request draws something that invites F and gives it no spot. Give it a spot (`gamblingSpots`,
+  `shopSpots`), take the promise out of the art, or say it is scenery on purpose with `decor(kind, x, z, 'why')`. When you make fakes work,
+  `bun run rebaseline-usable check-out/metrics.json` keeps the lower count. A new kit joins by calling `looksUsable` where it draws.
 - A run for a pull request is cancelled when the branch is pushed again. Failures that mention a budget are real, not flakes:
   the draw-call counts don't depend on the machine.
 
