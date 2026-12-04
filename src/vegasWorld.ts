@@ -3,7 +3,7 @@ import type { AtmosphereState } from './look';
 import type { MapFeature, MapMarker } from './minimap';
 import type { CrowdConfig } from './npcs';
 import type { Rideable } from './rides';
-import { buildBackdrop } from './world/backdrop';
+import { buildBackdrop, setMountainsSky } from './world/backdrop';
 import { buildBackOfHouse } from './world/backOfHouse';
 import { buildCrossRoads } from './world/crossRoads';
 import { buildStreetShops } from './world/streetShops';
@@ -16,6 +16,7 @@ import { buildFoodAndShops } from './world/foodAndShops';
 import { buildNorthStrip } from './world/northStrip';
 import { buildSouthStrip } from './world/southStrip';
 import { SkyDome } from './world/sky';
+import type { SkyFrame } from './world/sky';
 import { buildSkyLife } from './world/skyLife';
 import { moonAgeAt, moonDirAt, moonLitFraction, moonPhaseName, sunDirAt } from './world/sunPath';
 import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './world/weather';
@@ -129,6 +130,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
 
   // ---- Lighting & atmosphere ----
   const sky = new SkyDome(900);
+  const skyFrame = {} as SkyFrame; // filled in each frame (below) and handed to the dome and to the mountains
   scene.add(sky.mesh);
   // The PR check pins clear weather and a fixed moon so its views are the same every run.
   const pinned = import.meta.env.MODE === 'check';
@@ -249,7 +251,18 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     moonDirAt(phase, moonAge, moonTrue);
     applyWeatherSky(weather.state, cTop, cHorizon, day);
     sunColor.setHex(0xfff2d0).lerp(tmpC.setHex(0xff7a3a), sunset);
-    sky.set({ top: cTop, horizon: cHorizon, sunDir: sunTrue, sunColor, moonDir: moonTrue, moonAge, night, sunset, time: t, weather: weather.state });
+    skyFrame.top = cTop;
+    skyFrame.horizon = cHorizon;
+    skyFrame.sunDir = sunTrue;
+    skyFrame.sunColor = sunColor;
+    skyFrame.moonDir = moonTrue;
+    skyFrame.moonAge = moonAge;
+    skyFrame.night = night;
+    skyFrame.sunset = sunset;
+    skyFrame.time = t;
+    skyFrame.weather = weather.state;
+    sky.set(skyFrame);
+    setMountainsSky(skyFrame);
     fog.color.copy(cHorizon).lerp(cTop, 0.15);
     fog.density = THREE.MathUtils.lerp(0.0024, 0.0016, day);
 
