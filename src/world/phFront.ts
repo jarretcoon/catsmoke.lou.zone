@@ -58,6 +58,7 @@ export function phMarquee(b: WorldBuilder, xs: number, xb: number, zc: number, y
   const screen = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: led.tex, side: THREE.DoubleSide }));
   b.add(screen);
   driveLed(b, led, (xs + xb) / 2, y0 + h / 2, zc);
+  led.promises((xs + xb) / 2, zc, [['PH LIVE']], { 'BACKSTREET BOYS': ['BACKSTREET BOYS', 'PH LIVE'] });
   // body, bezels, caps, legs
   const body = mat(0x15161c, 0.5, 0.4);
   const bezel = mat(0x2a2c34, 0.35, 0.7);
@@ -86,6 +87,7 @@ export function phRibbon(b: WorldBuilder, x: number, z0: number, z1: number, y0:
   m.rotation.y = -Math.PI / 2;
   b.add(m);
   driveLed(b, led, x, (y0 + y1) / 2, (z0 + z1) / 2);
+  led.promises(x, (z0 + z1) / 2, [['ABC STORES']]);
   b.add(mesh(new THREE.BoxGeometry(0.3, 0.3, z1 - z0 + 0.4), mat(0x2a2c34, 0.35, 0.7), x - 0.1, y0 - 0.15, (z0 + z1) / 2));
   b.add(mesh(new THREE.BoxGeometry(0.3, 0.3, z1 - z0 + 0.4), mat(0x2a2c34, 0.35, 0.7), x - 0.1, y1 + 0.15, (z0 + z1) / 2));
 }

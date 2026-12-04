@@ -50,6 +50,7 @@ function buildBlvd(b: WorldBuilder): void {
   const ledMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshBasicMaterial({ map: led.tex }));
   ledMesh.rotation.y = -Math.PI / 2;
   b.add(ledMesh, x0 - 0.35, 8.8, 280);
+  led.promises(x0, 280, [['ABC STORES']]); // ROOFTOP IN-N-OUT is a restaurant (b.restaurants), not a shop spot
   b.every((_dt, t) => led.draw(t));
   b.add(neonSign('B L V D', '#0a0a0a', '#ffffff', 14, 3, undefined, 0.4), x0 + 0.5, roofY + 2.4, 240, -Math.PI / 2);
 

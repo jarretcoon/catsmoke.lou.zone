@@ -707,6 +707,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   b.add(bandP);
   k.box(k.darkSteel, pX0 - 4.25, 5.95, ez, 0.3, 2.0, 15);
   driveLed(b, band, pX0 - 4.4, 6, ez);
+  band.promises(pX0 - 4.4, ez, [['BAZAAR MEAT'], ['CASBAR']]);
   // signs on the podium: Bazaar Meat and the Casbar on Sahara Ave, 800 Degrees and Beers and Bets to the Strip
   b.add(letters(b, 'BAZAAR MEAT', 11, 1.5, { style: 'slab', fill: '#f2efe8', sub: 'BY JOSÉ ANDRÉS', subFill: '#e0b070' }), 62, 7.8, pZ1 - 0.08, Math.PI);
   b.add(neonPanel(b, 'THE CASBAR LOUNGE', 9, 1.1, { style: 'deco', color: '#ffb35a', fill: '#e8d2b0', depth: 0.1 }), 40, 8.2, pZ1 - 0.1, Math.PI);
@@ -731,6 +732,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   wrapP.rotation.y = -HALF_PI;
   b.add(wrapP);
   driveLed(b, wrap, 43.3, pH + 21, -904.5, 480);
+  wrap.promises(43.3, -904.5, [['BAZAAR MEAT']]);
   const mark = saharaMark(b, 9, 9, true);
   mark.position.set(43.3, pH + 9.5, -904.5);
   mark.rotation.y = -HALF_PI;
@@ -760,6 +762,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   b.add(py, 22.6, 0, -913.6, 0);
   b.collider(20, 25.2, -914.6, -912.6, 0, 17.6, true);
   driveLed(b, pyLed, 22.6, 4.2, -913.6);
+  pyLed.promises(22.6, -913.6, [['BAZAAR MEAT'], ['CASBAR']]);
 
   b.building((pX0 + pX1) / 2, (pZ0 + pZ1) / 2, pX1 - pX0, pZ0 - pZ1, '#e8dccb', 'SAHARA Las Vegas');
   b.building(40, -875, 24, 22, '#d9d2c6');

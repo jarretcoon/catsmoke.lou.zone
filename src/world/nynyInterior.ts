@@ -1215,6 +1215,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
   g.add(back);
   g.add(mesh(new THREE.BoxGeometry(6.6, 4.0, 0.7), dark, 0, ledY, 0));
   g.add(mesh(new THREE.BoxGeometry(6.9, 4.3, 0.5), gold, 0, ledY, 0));
+  led.promises(x, z, [['BAR AT TIMES SQUARE'], ['NEW YORK PIZZA'], ['BROOKLYN BOWL']]); // THE BIG APPLE COASTER is a ride
   b.every((_dt, t) => {
     const dx = viewer.cam.x - x;
     const dz = viewer.cam.z - z;
