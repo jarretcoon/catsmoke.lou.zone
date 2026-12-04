@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildHuman, poseRig, Rig, sitRig, StripCrowdSystem } from './npcs';
-import { burgerProp, RestaurantDef, RestaurantTable } from './world/food';
+import { burgerTray, RestaurantDef, RestaurantTable } from './world/food';
 
 type DinerState = 'queue' | 'waiting' | 'seeking' | 'eating' | 'leaving' | 'sleeping';
 
@@ -88,7 +88,7 @@ export class RestaurantSystem {
     defs: RestaurantDef[],
     private readonly cb: RestaurantCallbacks
   ) {
-    this.burger = burgerProp();
+    this.burger = burgerTray();
     this.burger.scale.setScalar(2.2);
     this.burger.visible = false;
     this.dialog = document.createElement('dialog');
@@ -179,7 +179,7 @@ export class RestaurantSystem {
     const rig = buildHuman(300 + this.seq * 3, 'tourist', this.seq % 4 === 0 ? 'bag' : 'none');
     rig.group.position.copy(at);
     this.scene.add(rig.group);
-    const tray = burgerProp();
+    const tray = burgerTray();
     tray.scale.setScalar(1.8);
     tray.position.set(0, 1.08, 0.32);
     tray.visible = false;
