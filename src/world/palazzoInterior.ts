@@ -387,7 +387,7 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'palazzo-lavo', position: new THREE.Vector3(BAR.x - BAR.w / 2 - 1.1, 0, BAR.z), radius: 2.2, label: 'LAVO Lounge', hint: 'Italian cocktails, meatball sliders' });
 
   // ======== dressing (lazy, door-gated) ========
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sShoppes = sheet.text(640, 110, 'THE SHOPPES AT THE PALAZZO', '#f4e8d0', '#8a1a1a', 'Georgia, serif', 'GRAND CANAL SHOPPES', '#d8b060');
   const sShop = sheet.text(512, 96, 'The Palazzo Shop', '#3a2410', '#f2e6cc', 'Georgia, serif', undefined, '#b08a4a');
   const sKors = sheet.text(512, 96, 'MICHAEL KORS', '#f4f0e8', '#1a1a1a', '"Futura", "Century Gothic", sans-serif');
