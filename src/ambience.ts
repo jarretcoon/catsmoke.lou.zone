@@ -4,9 +4,9 @@
  * - out on the Strip: traffic rumble, a far-off crowd, the odd horn, and a club's bass thump after dark.
  * Quiet by design; [N] turns it off (remembered).
  */
+import { isBackgroundOn, setBackgroundOn } from './audioPrefs';
 import { bus } from './sound/bus';
 
-const KEY = 'catsmoke.ambience';
 /** The beds' own level, under the Effects slider and the master volume. */
 const BED_LEVEL = 0.32;
 // Slot machines are tuned to a happy major pentatonic, so a whole floor of them never clashes.
@@ -19,7 +19,7 @@ export class Ambience {
   private streetBed: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private on: boolean;
-  private indoor = 0;
+  private casino = 0;
   private night = 0;
   private nextChime = 0;
   private nextJackpot = 4;
@@ -29,13 +29,7 @@ export class Ambience {
   private clock = 0;
 
   constructor() {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(KEY);
-    } catch {
-      saved = null;
-    }
-    this.on = saved !== 'off';
+    this.on = isBackgroundOn();
     // The beds start with the player's first touch, click or key (the shared engine, sound/bus.ts, makes the context then).
     bus.whenReady((ctx) => this.start(ctx));
   }
@@ -47,11 +41,7 @@ export class Ambience {
   /** Flip ambience on/off; returns the new state. */
   toggle(): boolean {
     this.on = !this.on;
-    try {
-      localStorage.setItem(KEY, this.on ? 'on' : 'off');
-    } catch {
-      /* private mode: just don't remember */
-    }
+    setBackgroundOn(this.on); // saved, and the place beds and water (sound/) follow it too
     if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.on ? BED_LEVEL : 0, this.ctx.currentTime, 0.2);
     return this.on;
   }
@@ -185,20 +175,23 @@ export class Ambience {
     src.start(at, Math.random() * 1.5, len + 0.02);
   }
 
-  /** `indoor` 0..1 (casino/shop), `night` 0..1. Call every frame. */
-  update(dt: number, indoor: number, night: number): void {
+  /**
+   * `casino` 0..1: how much of a casino floor Lou is on; `street` 0..1: how much of the street bed to hear (both already
+   * smoothed by sound/places.ts, which also plays the other kinds of place); `night` 0..1. Call every frame.
+   */
+  update(dt: number, casino: number, street: number, night: number): void {
     const ctx = this.ctx;
     if (!ctx || !this.casinoBed || !this.streetBed) return;
     this.clock += dt;
-    this.indoor += (indoor - this.indoor) * Math.min(1, dt * 2);
+    this.casino = casino;
     this.night = night;
     const now = ctx.currentTime;
-    this.casinoBed.gain.setTargetAtTime(this.indoor, now, 0.15);
-    this.streetBed.gain.setTargetAtTime((1 - this.indoor) * (0.75 + 0.25 * night), now, 0.15);
+    this.casinoBed.gain.setTargetAtTime(casino, now, 0.15);
+    this.streetBed.gain.setTargetAtTime(street * (0.75 + 0.25 * night), now, 0.15);
     if (!this.on || ctx.state !== 'running' || !bus.audible) return;
 
-    if (this.indoor > 0.3) {
-      const k = this.indoor;
+    if (this.casino > 0.3) {
+      const k = this.casino;
       // A slot somewhere plays its little three- or four-note riff.
       if (this.clock > this.nextChime) {
         this.nextChime = this.clock + 0.25 + Math.random() * 0.9;
@@ -222,8 +215,8 @@ export class Ambience {
         const n = 2 + Math.floor(Math.random() * 3);
         for (let i = 0; i < n; i++) this.burst(now + i * (0.05 + Math.random() * 0.05), 3200 + Math.random() * 1500, 0.035, 0.18 * k, pan, this.casinoBed);
       }
-    } else {
-      const k = 1 - this.indoor;
+    } else if (street > 0.1) {
+      const k = street;
       // A horn down the Boulevard.
       if (this.clock > this.nextHorn) {
         this.nextHorn = this.clock + 7 + Math.random() * 14;

@@ -1,0 +1,7 @@
+[
+  {"id": "south-hampton-lobby-night", "label": "Hampton Inn lobby under its porte-cochere, lit front door, Lou at the lobby spot (night)", "time": "night", "tp": [-264.8, 0.3, 484.5], "cam": [1.57, 0.12, 8], "maxCalls": 326},
+  {"id": "south-motel6-office-night", "label": "Motel 6 office: lit front-desk window under its OFFICE sign, Lou at the desk (night)", "time": "night", "tp": [-256, 0.3, 513.5], "cam": [1.57, 0.12, 7], "maxCalls": 316},
+  {"id": "south-galaxy-desk-night", "label": "Hotel Galaxy front desk: lit door on the Dean Martin face, Lou at the desk (night)", "time": "night", "tp": [-235.5, 0.3, 567], "cam": [1.57, 0.12, 7], "maxCalls": 235},
+  {"id": "south-mcd-window-day", "label": "McDonald's on Tropicana: lit order window under the sign, Lou at the counter (day)", "time": "day", "tp": [-306.5, 0.3, 449.4], "cam": [3.14, 0.15, 7], "maxCalls": 565},
+  {"id": "south-home2-canopy-day", "label": "Home2 Suites lobby with its new dark entrance canopy, Lou at the lobby spot (day)", "time": "day", "tp": [-243, 0.3, 474.5], "cam": [-1.57, 0.15, 8], "maxCalls": 1242}
+]

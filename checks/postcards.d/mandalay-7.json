@@ -1,7 +1,7 @@
 [
   { "id": "mp-skybridge-plaza-day", "label": "The Mandalay Place skybridge stairs on the Mandalay Bay plaza, the gate and the Luxor pyramid beyond (day)", "time": "day", "tp": [-67, 0.3, 643], "cam": [0, 0.2, 20], "maxCalls": 1857 },
   { "id": "mp-skybridge-plaza-night", "label": "The Mandalay Place skybridge stairs on the plaza (night)", "time": "night", "tp": [-67, 0.3, 643], "cam": [0, 0.2, 20], "maxCalls": 1664 },
-  { "id": "mp-skybridge-deck-day", "label": "On the Mandalay Place skybridge deck over Mandalay Bay Rd, looking north to the Luxor doorway (day)", "time": "day", "tp": [-67, 8.3, 606], "cam": [0, 0.1, 14], "maxCalls": 1834 },
+  { "id": "mp-skybridge-deck-day", "label": "On the Mandalay Place skybridge deck over Mandalay Bay Rd, looking north to the blank sandstone porch (day)", "time": "day", "tp": [-67, 8.3, 606], "cam": [0, 0.1, 14], "maxCalls": 1833 },
   { "id": "mp-skybridge-deck-night", "label": "On the Mandalay Place skybridge deck (night)", "time": "night", "tp": [-67, 8.3, 606], "cam": [0, 0.1, 14], "maxCalls": 1588 },
   { "id": "mp-row-day", "label": "The Mandalay Place shop row on the plaza: Libertine Social, Burger Bar, Hussong's Cantina, the gift shop (day)", "time": "day", "tp": [-58, 0.3, 641], "cam": [3.1416, 0.18, 10], "maxCalls": 856 },
   { "id": "mp-row-night", "label": "The Mandalay Place shop row on the plaza (night)", "time": "night", "tp": [-58, 0.3, 641], "cam": [3.1416, 0.18, 10], "maxCalls": 812 },
