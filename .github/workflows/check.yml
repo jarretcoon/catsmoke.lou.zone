@@ -63,7 +63,7 @@ jobs:
         if: matrix.shard == 1
         run: bun scripts/sphere-spec-check.ts
 
-      - name: Sphere lab (the true-size Sphere on its own: draw calls, console errors, the reachability test)
+      - name: Sphere lab (the true-size Sphere on its own, with draw calls, console errors and the reachability test)
         if: matrix.shard == 1
         run: node scripts/sphere-lab.mjs --out=lab-out
 
