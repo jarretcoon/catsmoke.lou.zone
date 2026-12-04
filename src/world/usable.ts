@@ -80,8 +80,8 @@ function works(c: Candidate, b: Spots): boolean {
       const d = g.end ? segDist(c.x, c.z, g.position.x, g.position.z, g.end.x, g.end.z) : Math.hypot(c.x - g.position.x, c.z - g.position.z);
       if (d <= REACH) return true;
     }
-    // a private poker game answers F with a buy-in menu: a shop spot flagged `gaming` counts for a table
-    if (c.kind === 'table') for (const s of b.shopSpots) if (s.gaming && shopDist(c, s) <= REACH) return true;
+    // a private poker game answers F with a buy-in menu: a shop spot flagged `gaming` counts for a table, within the reach the game gives it
+    if (c.kind === 'table') for (const s of b.shopSpots) if (s.gaming && shopDist(c, s) <= s.radius) return true;
     return false;
   }
   for (const s of b.shopSpots) if (shopDist(c, s) <= s.radius + SHOP_EXTRA) return true;
