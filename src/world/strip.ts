@@ -8,8 +8,10 @@ import type { FarCar } from './carPool';
 import { boxTruck, signs } from './backOfHouse';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
+import { lifeSpots } from './lifeSpots';
 import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
+import { addGroundDetail, updateGroundDetail } from './groundDetail';
 import { buildSpanBridges } from './stripBridges';
 import {
   ashUrn,
@@ -265,7 +267,15 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   glow.apply(roadMat, { fill: 0.46, pools: 0.7, sheen: 0.22, lift: 0.015 }); // night asphalt stays dark between the pools; the neon reads in the sheen
   glow.apply(paver, { fill: 0.07, pools: 0.1, sheen: 0.03 });
   glow.apply(band, { fill: 0.12, pools: 0.2, sheen: 0.05, lift: 0.01 });
-  b.every((_dt, _t, night) => glow.update(night));
+  // Worn asphalt, pavers that are not all the same, and the weather's wet streets (groundDetail.ts): same draw calls, the
+  // detail is in the materials' own shaders. The paver slabs are 0.75 m, laid from the plane's south-west corner.
+  addGroundDetail(roadMat, { kind: 'asphalt', wear: 0.8, lanes: [-9.9, -6.5, -3.1, 3.1, 6.5, 9.9] }); // the three lanes each way (lane lines at 4.8, 8.2 and 11.6 from the centre)
+  addGroundDetail(paver, { kind: 'paver', slab: 0.75, origin: [STRIP.flamingoWest, STRIP.south, -1], wear: 0.8 });
+  addGroundDetail(band, { kind: 'paver', wear: 0.6 });
+  b.every((_dt, t, night) => {
+    glow.update(night);
+    updateGroundDetail(t);
+  });
 
   // Curb: concrete face with a pale weathered top edge (the gutter pan is painted into the road)
   const curbMat = mat(0xb4ada1, 0.8);
@@ -527,7 +537,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       else if (k === 1 || k === 5) b.prop(ashUrn(), x, z, 0.24, 0.85, 'urn');
       else if (k === 2) b.prop(newsRack([0xd8352b, 0x2c6bd1]), s * (half + 0.9), z, 0.55, 1.1, 'newsrack', s > 0 ? -Math.PI / 2 : Math.PI / 2);
       else if (k === 3) b.add(fireHydrant(), x, 0, z);
-      else if (k === 4) b.add(bench(), s * (half + 0.8), 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+      else if (k === 4) {
+        b.add(bench(), s * (half + 0.8), 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
+        lifeSpots.benches.push({ x: s * (half + 0.8), y: 0, z, yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2 });
+      }
       else b.add(bollard(), x, 0, z);
     }
   }
@@ -549,6 +562,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.add(mesh(new THREE.BoxGeometry(2.6, 0.12, 5.0), shelterFrame, x, 2.5, stop.z));
     b.collider(x - 1.3, x + 1.3, stop.z - 2.5, stop.z + 2.5, 2.44, 2.56);
     b.add(bench(), x + stop.side * 0.6, 0, stop.z, stop.side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    lifeSpots.benches.push({ x: x + stop.side * 0.6, y: 0, z: stop.z, yaw: stop.side > 0 ? -Math.PI / 2 : Math.PI / 2 });
     // Lit ad panel at the downstream end of the shelter (posters both faces)
     const adZ = stop.z + 2.45;
     b.add(mesh(new THREE.BoxGeometry(1.5, 2.2, 0.16), shelterFrame), x, 1.25, adZ);
@@ -638,7 +652,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   });
 
   // LED billboard trucks circling the Boulevard (middle lane, one each way)
-  const adLed = new LedBoard('TONIGHT', ['MAGIC • 7 & 9 PM', 'POOL PARTY SAT', 'ALL-YOU-CAN-EAT $39', 'FIGHT NIGHT LIVE', 'LOU THE CAT • WANTED'], ['#ff2c8a', '#2de2ff', '#ffd24d', '#7aff47', '#ff7a1a'], 512, 256);
+  const adLed = new LedBoard('LAS VEGAS', ['WELCOME TO THE STRIP', 'LOU THE CAT • WANTED'], ['#ff2c8a', '#2de2ff', '#ffd24d', '#7aff47', '#ff7a1a'], 512, 256);
   const adMat = new THREE.MeshBasicMaterial({ map: adLed.tex, color: 0xd8d8d8 });
   const adTrucks: THREE.Group[] = [];
   for (const [dir, z0] of [
@@ -815,8 +829,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       }
     }
 
+    lifeSpots.busDwell.length = 0;
     for (const bus of buses) {
       if (bus.stopTimer > 0) {
+        lifeSpots.busDwell.push({ z: bus.mesh.position.z, side: Math.sign(bus.laneX) });
         bus.stopTimer -= dt;
         continue;
       }
@@ -894,6 +910,41 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         return ahead ? `Next stop: ${ahead.name}` : 'Next stop: end of the line (loops around)';
       },
     } satisfies Rideable);
+  });
+
+  // The PR check puts the traffic back where it was built before every view (`__game.resetSim`).
+  b.onReset(() => {
+    // taken once the game is up, so it also holds the cars main.ts and rideshare.ts add to this array
+    const carHome = cars.map((c) => ({ c, x: c.mesh.position.x, y: c.mesh.position.y, z: c.mesh.position.z, ry: c.mesh.rotation.y, laneX: c.laneX, speed: c.speed, axis: c.axis, dir: c.dir }));
+    const busHome = buses.map((bus) => ({ bus, x: bus.mesh.position.x, y: bus.mesh.position.y, z: bus.mesh.position.z, ry: bus.mesh.rotation.y, speed: bus.speed, wheels: bus.wheels.map((w) => w.rotation.x) }));
+    return () => {
+      for (const h of carHome) {
+        const c = h.c;
+        c.mesh.position.set(h.x, h.y, h.z);
+        c.mesh.rotation.set(0, h.ry, 0);
+        c.laneX = h.laneX;
+        c.speed = h.speed;
+        c.axis = h.axis;
+        c.dir = h.dir;
+        c.hijacked = false;
+        c.parked = false;
+        c.curbside = false;
+        c.bumped = false;
+        c.latV = 0;
+        c.blockedT = 0;
+        c.shoveT = 0;
+      }
+      for (const h of busHome) {
+        const bus = h.bus;
+        bus.mesh.position.set(h.x, h.y, h.z);
+        bus.mesh.rotation.set(0, h.ry, 0);
+        bus.speed = h.speed;
+        bus.stopTimer = 0;
+        bus.lastStop = NaN;
+        bus.swing = 0;
+        bus.wheels.forEach((w, k) => (w.rotation.x = h.wheels[k]));
+      }
+    };
   });
 
   return { buses, cars };

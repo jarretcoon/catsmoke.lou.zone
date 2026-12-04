@@ -9,15 +9,24 @@
  * Every action stays on its key exactly as before: the context button and the clickable hints just press that key.
  */
 import { PadControls } from './gamepad';
+import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
+import { reduceMotion } from './access';
+import { kbdHtml } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
 export interface HudContext {
   /** The context prompt main.ts shows ('' when none), e.g. "Press [F] — Cosmo Neon Slots". */
   prompt: string;
   riding: boolean;
+  /** Sitting on a bench, lounger or pool edge (a casual seat): the [G] button says "Get up", not "Hop off". */
+  seated?: boolean;
   driving: boolean;
   eating: boolean;
   vape: boolean;
+  /** Lou owns the Neon Vape Mod (so cig <-> vape is on offer). */
+  mod: boolean;
+  /** The vape trick the Trick button does next ('' when not in vape mode). */
+  trick: string;
 }
 
 export interface HudHooks {
@@ -85,7 +94,8 @@ function fAction(p: string): Action {
 function gAction(c: HudContext): Action {
   if (c.driving) return { key: 'KeyG', label: 'Bail', icon: '🚪' };
   if (c.eating) return { key: 'KeyG', label: 'Get up', icon: '🪑' };
-  if (c.riding) return { key: 'KeyG', label: 'Hop off', icon: '👋' };
+  if (c.riding) return c.seated ? { key: 'KeyG', label: 'Get up', icon: '🪑' } : { key: 'KeyG', label: 'Hop off', icon: '👋' };
+  if (/\b(sit|seat|stretch out|flop)\b/i.test(c.prompt)) return { key: 'KeyG', label: 'Sit', icon: '🪑' };
   return { key: 'KeyG', label: 'Ride', icon: '🎢' };
 }
 
@@ -119,23 +129,6 @@ function contextAction(c: HudContext): Action {
   return m ? actionForKey(m[1], c) : smoke(c);
 }
 
-/** Which controller button does each key (src/gamepad.ts), and its chip colour. */
-const PAD_GLYPHS: Record<string, [string, string]> = {
-  E: ['X', 'x'],
-  F: ['Y', 'y'],
-  G: ['B', 'b'],
-  B: ['LB', 'sh'],
-  Q: ['RB', 'sh'],
-  X: ['RT', 'sh'],
-  C: ['LT', 'sh'],
-  H: ['X', 'x'],
-  P: ['⧉', 'sh'],
-  V: ['◀', 'sh'],
-  Z: ['▶', 'sh'],
-  T: ['▲', 'sh'],
-  M: ['▼', 'sh'],
-};
-
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 
 export class Hud {
@@ -147,10 +140,11 @@ export class Hud {
   private readonly hints = $('key-hints');
   private readonly padHints = $('pad-hints');
   private readonly ctxBtn = $<HTMLButtonElement>('hud-context');
+  private readonly quick = $('touch-quick');
   private readonly title = $('title-screen');
   private hintsOn = load(HINTS_KEY) !== 'off';
   private padActive = false;
-  private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false };
+  private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false, mod: false, trick: '' };
   private ctxAction: Action | null = null;
   private heldKey: string | null = null;
 
@@ -162,6 +156,7 @@ export class Hud {
     this.setupMenu();
     this.setupHints();
     this.setupContextButton();
+    this.setupQuickButtons();
     this.setupKeys();
     this.setupFocusAndVisibility();
     new PadControls({
@@ -169,19 +164,43 @@ export class Hud {
       driving: () => this.hooks.context().driving,
       orbit: (y, p) => this.hooks.orbit(y, p),
       openMenu: () => this.openMenu(),
-      onActive: (on) => {
+      onActive: (on, layout) => {
         this.padActive = on;
+        // the hint strip names the buttons by this controller's own labels (setPadLayout tells onPadMapChange below)
+        if (layout && layout !== getPadLayout()) setPadLayout(layout);
         this.root.classList.toggle('input-pad', on);
         this.setHints(this.hintsOn);
         this.promptView.innerHTML = '';
         this.renderPrompt();
       },
     });
+    // A button moved in Settings > Keys & display, or a different kind of pad: the strip and the prompts follow.
+    onPadMapChange(() => {
+      this.refreshPadHints();
+      this.promptView.innerHTML = '';
+      this.renderPrompt();
+    });
+    this.refreshPadHints();
     new MutationObserver(() => this.renderPrompt()).observe(this.prompt, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
     this.decorateKeys($('toast-banner'));
     this.decorateKeys($('goal-tracker'));
     window.setInterval(() => this.refreshContext(), 200);
     this.refreshContext();
+  }
+
+  /** The controller strip: each chip shows the button that does its action now (the player can move them) in this pad's labels. */
+  private refreshPadHints(): void {
+    for (const b of this.padHints.querySelectorAll<HTMLElement>('b.pad')) {
+      const code = b.closest<HTMLElement>('[data-pad]')?.dataset.pad;
+      const chip = code ? padChip(code) : null;
+      if (chip) {
+        b.textContent = chip[0];
+        b.className = `pad pad--${chip[1]}`;
+        continue;
+      }
+      b.dataset.xb ??= b.textContent ?? '';
+      b.textContent = padLabel(b.dataset.xb);
+    }
   }
 
   // ---------------------------------------------------------------- layout
@@ -217,8 +236,8 @@ export class Hud {
       requestAnimationFrame(spin);
       const dt = last ? Math.min(0.05, (t - last) / 1000) : 0;
       last = t;
-      // A slow turn around Lou and the Welcome sign behind the title card.
-      const d = dt * 0.07;
+      // A slow turn around Lou and the Welcome sign behind the title card (still when motion is reduced).
+      const d = reduceMotion() ? 0 : dt * 0.07;
       drift += d;
       this.hooks.orbit(d, 0);
     };
@@ -247,7 +266,7 @@ export class Hud {
     window.addEventListener(
       'keydown',
       (e) => {
-        if (this.title.hidden || !e.isTrusted || (e.code !== 'Enter' && e.code !== 'NumpadEnter')) return;
+        if (this.title.hidden || !e.isTrusted || (e.code !== 'Enter' && e.code !== 'NumpadEnter') || document.querySelector('dialog[open]')) return;
         const p = primary();
         if (!p) return;
         e.preventDefault();
@@ -318,7 +337,10 @@ export class Hud {
       if (open) {
         renderSettings();
         this.releaseHeld();
-      } else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+        // Honk does nothing on foot, and Map size does nothing where the map has moved into Lou's phone (CSS): not offered.
+        const honk = this.menu.querySelector<HTMLElement>('[data-key="KeyH"]');
+        if (honk) honk.hidden = !this.hooks.context().driving;
+      } else if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body && !document.activeElement.closest('dialog[open]')) {
         // Closing hands focus back to the Menu button; Space (jump) would then click it open again.
         document.activeElement.blur();
       }
@@ -376,6 +398,55 @@ export class Hud {
     this.ctxBtn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /**
+   * Touch: the few things the big button is not showing right now (it does Ride beside a car, Shop beside a shop...), so the
+   * goal line's icons always have a button: Beg, Smoke / Vape, Switch (cig <-> vape), the vape Trick, and Honk in a car.
+   */
+  private setupQuickButtons(): void {
+    if (!this.touch) return;
+    this.quick.hidden = false;
+    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH' };
+    for (const b of this.quick.querySelectorAll<HTMLButtonElement>('button[data-quick]')) {
+      const key = KEYS[b.dataset.quick!];
+      const hold = key === 'KeyE'; // like holding E: a vape rip charges while the finger is down
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!this.hooks.started()) return;
+        b.setPointerCapture(e.pointerId);
+        b.classList.add('is-down');
+        if (hold) {
+          this.releaseHeld();
+          this.heldKey = key;
+          pressKey(key, 'down');
+        } else pressKey(key);
+      });
+      const up = () => {
+        b.classList.remove('is-down');
+        if (hold) this.releaseHeld();
+      };
+      b.addEventListener('pointerup', up);
+      b.addEventListener('pointercancel', up);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+  }
+
+  private refreshQuick(c: HudContext, a: Action): void {
+    const onFoot = !c.driving && !c.eating && !c.riding;
+    const show = (id: string, on: boolean, icon?: string, label?: string) => {
+      const b = this.quick.querySelector<HTMLButtonElement>(`[data-quick="${id}"]`);
+      if (!b) return;
+      b.hidden = !on;
+      if (icon) b.querySelector('.tc-icon')!.textContent = icon;
+      if (label) b.querySelector('.tc-label')!.textContent = label;
+      if (label) b.setAttribute('aria-label', label);
+    };
+    show('beg', onFoot && a.key !== 'KeyB');
+    show('smoke', onFoot && a.key !== 'KeyE', c.vape ? '💨' : '🚬', c.vape ? 'Vape' : 'Smoke');
+    show('trick', onFoot && c.vape && c.mod, '✨', c.trick || 'Trick');
+    show('switch', onFoot && c.mod, '🔁', c.vape ? 'To cigs' : 'To vape');
+    show('honk', c.driving);
+  }
+
   private releaseHeld(): void {
     if (this.heldKey) pressKey(this.heldKey, 'up');
     this.heldKey = null;
@@ -387,7 +458,15 @@ export class Hud {
     // The slim phone-screen stat row shows icons instead of labels: an ember for a cig, a cloud for the vape.
     const dev = document.getElementById('device-label')?.parentElement;
     if (dev) dev.dataset.icon = c.vape ? '💨' : '🔥';
-    const same = c.prompt === this.ctx.prompt && c.riding === this.ctx.riding && c.driving === this.ctx.driving && c.eating === this.ctx.eating && c.vape === this.ctx.vape;
+    const same =
+      c.prompt === this.ctx.prompt &&
+      c.riding === this.ctx.riding &&
+      c.seated === this.ctx.seated &&
+      c.driving === this.ctx.driving &&
+      c.eating === this.ctx.eating &&
+      c.vape === this.ctx.vape &&
+      c.mod === this.ctx.mod &&
+      c.trick === this.ctx.trick;
     this.ctx = c;
     if (same && this.ctxAction) return;
     const a = contextAction(c);
@@ -397,6 +476,7 @@ export class Hud {
       this.ctxBtn.querySelector('.hud-context-label')!.textContent = a.label;
       this.ctxBtn.dataset.kind = a.label.toLowerCase().replace(/\s+/g, '-');
       this.ctxBtn.setAttribute('aria-label', a.label);
+      this.refreshQuick(c, a);
     } else {
       const hot = c.prompt ? /\[([A-Z0-9])\]/.exec(c.prompt)?.[1] : undefined;
       for (const b of this.hints.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
@@ -416,11 +496,11 @@ export class Hud {
   private keysToHtml(text: string): string {
     if (!this.touch && this.padActive) {
       return esc(text).replace(/\[([A-Z0-9])\]/g, (m, k: string) => {
-        const p = PAD_GLYPHS[k];
-        return p ? `<b class="pad pad--${p[1]}">${p[0]}</b>` : `<kbd>${k}</kbd>`;
+        const p = padGlyph(k);
+        return p ? `<b class="pad pad--${p[1]}">${p[0]}</b>` : kbdHtml(k);
       });
     }
-    if (!this.touch) return esc(text).replace(/\[([A-Z0-9])\]/g, '<kbd>$1</kbd>');
+    if (!this.touch) return esc(text).replace(/\[([A-Z0-9])\]/g, (_, k: string) => kbdHtml(k));
     const icon = (k: string) => `<span class="pp-icon">${actionForKey(k, { ...this.ctx, prompt: text }).icon}</span>`;
     const html = esc(text)
       .replace(/^Press \[([A-Z0-9])\] — /, (_, k: string) => `${icon(k)} `)

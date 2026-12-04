@@ -724,6 +724,9 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
   b.scene.add(group);
   const gate: GateBox = { minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R, height: wallH + 4, doors: [{ x: cx + R, z: cz, nx: 1, nz: 0, half: s.doorW / 2 }] };
   let anim: Array<(t: number, dt: number) => void> | null = null;
+  b.prebuild.push(() => {
+    anim ??= layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
+  });
   b.every((dt, t) => {
     if (!anim && catDistance(gate) < 85) anim = layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
     const vis = !!anim && gateOpen(gate);
@@ -1625,6 +1628,11 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
     ],
   };
   let built = false;
+  b.prebuild.push(() => {
+    if (built) return;
+    built = true;
+    layoutPromenade(group, p, ceilY);
+  });
   b.every(() => {
     if (!built && catDistance(gate) < 70) {
       built = true;

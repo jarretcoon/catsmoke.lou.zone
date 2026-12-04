@@ -8,8 +8,9 @@ import { signBoard } from './westKit';
  * The Mandalay Place skybridge: the enclosed walkway that links Mandalay Bay to the Luxor pyramid across
  * Mandalay Bay Rd. It starts as a stair run on the Mandalay Bay plaza (Lou climbs it), runs 32 m north over
  * the Boulevard-side road on a deck 8 m up with glass sides and a ribbed gold-edged roof, rests on one pier
- * in the road's raised median, and ends at a sandstone porch on the pyramid's south face with a lit
- * LUXOR doorway (the pyramid itself is only walk-in from its east door, so the porch is sealed).
+ * in the road's raised median, and ends at a blank sandstone porch on the pyramid's south face (the pyramid itself
+ * is only walk-in from its east door, so the porch has no door: the bridge is a lookout, and nothing is painted on
+ * to look like a way in).
  * The fascia boards MANDALAY PLACE read from both ways along the road.
  *
  * Fitted around what is already there: the median palms (x -61.2 and -72.2), the Mandalay gatehouse and its
@@ -36,7 +37,6 @@ export function buildMandalaySkybridge(b: WorldBuilder): void {
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.3, roughness: 0.08 });
   const roofM = mat(0x68758a, 0.45, 0.5);
   const light = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0.3 }), 0.3, 0.5);
-  const doorGlow = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xffeccc, roughness: 0.4, emissive: 0xffc070, emissiveIntensity: 0.5 }), 0.5, 0.9);
 
   // ---- the deck, its girders and the glass sides (a solid parapet below, glass above, walls so nobody falls off)
   b.box(X, DY, zc, W, 0.4, len, deck);
@@ -74,18 +74,13 @@ export function buildMandalaySkybridge(b: WorldBuilder): void {
   mg.box(sandDark, X, DY + 4.5, (PZ0 + PZ1) / 2, 7.0, 0.35, PZ1 - PZ0 + 0.3);
   mg.box(gold, X, DY + 4.76, (PZ0 + PZ1) / 2, 6.6, 0.12, PZ1 - PZ0 + 0.4);
   for (const e of [-1, 1]) mg.box(sandDark, X + e * 2.95, DY + 2.2, PZ1 + 0.05, 0.7, 4.4, 0.4);
-  // the lit doorway in its face, with a gold frame
-  b.add(mesh(new THREE.PlaneGeometry(3.0, 3.1), doorGlow, X, TOP + 1.55, PZ1 + 0.03));
-  mg.box(gold, X, TOP + 3.2, PZ1 + 0.06, 3.4, 0.2, 0.12);
-  for (const e of [-1, 1]) mg.box(gold, X + e * 1.6, TOP + 1.6, PZ1 + 0.06, 0.2, 3.3, 0.12);
-  for (const dx of [-0.75, 0.75]) mg.box(steel, X + dx, TOP + 1.55, PZ1 + 0.08, 0.06, 3.1, 0.06);
-  signBoard(b, 'LUXOR', '#14181e', '#f2c14a', 4.4, 0.9, X, DY + 3.95, PZ1 + 0.1, 0, 'SOUTH ENTRANCE • TO MANDALAY BAY', 0.1);
+  // (no doorway, frame or "entrance" sign: the porch face is plain sandstone under the gold cornice)
 
   // ---- fascia boards along both sides, readable from the road both ways
-  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 10.4, 1.15, X + W / 2 + 0.16, TOP + 0.5, MBR_Z, Math.PI / 2, 'LUXOR  •  MANDALAY BAY', 0.14);
-  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 10.4, 1.15, X - W / 2 - 0.16, TOP + 0.5, MBR_Z, -Math.PI / 2, 'LUXOR  •  MANDALAY BAY', 0.14);
+  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 10.4, 1.15, X + W / 2 + 0.16, TOP + 0.5, MBR_Z, Math.PI / 2, 'OVER MANDALAY BAY RD', 0.14);
+  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 10.4, 1.15, X - W / 2 - 0.16, TOP + 0.5, MBR_Z, -Math.PI / 2, 'OVER MANDALAY BAY RD', 0.14);
   // the name over the stair head, facing the plaza
-  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 3.6, 0.8, X, TOP + 3.75, ZS - 0.15, Math.PI, 'SKYBRIDGE TO LUXOR', 0.1);
+  signBoard(b, 'MANDALAY PLACE', '#10141c', '#f4e9cf', 3.6, 0.8, X, TOP + 3.75, ZS - 0.15, Math.PI, 'SKYBRIDGE VIEWPOINT', 0.1);
 
   // ---- the stair run down to the plaza (steps are platforms the cat climbs; rails are meshes)
   const rise = TOP / STEPS;

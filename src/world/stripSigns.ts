@@ -47,14 +47,14 @@ function place(b: WorldBuilder, g: THREE.Group, x: number, z: number, rotY: numb
 
 // ====================================================================== Harrah's
 const HARRAHS_SHOWS: LedShow[] = [
-  { name: 'THE IMPROV', sub: 'STAND-UP NIGHTLY 8:30PM', color: '#8a1a1a', art: 'comic' },
-  { name: 'MAC KING', sub: 'COMEDY MAGIC • AFTERNOONS', color: '#1a4a8a', art: 'magic' },
-  { name: 'PIANO BAR', sub: 'DUELING PIANOS • FREE ENTRY', color: '#6a2a8a', art: 'band' },
+  { name: 'THE IMPROV', sub: 'HARRAH’S LAS VEGAS', color: '#8a1a1a', art: 'comic' },
+  { name: 'MAC KING', sub: 'HARRAH’S LAS VEGAS', color: '#1a4a8a', art: 'magic' },
+  { name: 'PIANO BAR', sub: 'HARRAH’S LAS VEGAS', color: '#6a2a8a', art: 'band' },
 ];
 
 /** Harrah's: a burgundy and gold marquee with the script logo in a bulb-chased crown; script on the tower. */
 export function harrahsSigns(b: WorldBuilder): void {
-  const led = new LedBoard("HARRAH'S", ['CARNAVAL COURT • LIVE BANDS', 'RUTH’S CHRIS STEAK HOUSE', 'FLAMINGO • LINQ • HARRAH’S', 'CAESARS REWARDS'], ['#9a1a1a', '#c9a04a', '#1a3a6a', '#6a1a4a'], 256, 512).withShows(HARRAHS_SHOWS);
+  const led = new LedBoard("HARRAH'S", ['RUTH’S CHRIS STEAK HOUSE', 'FLAMINGO • LINQ • HARRAH’S', 'CAESARS REWARDS'], ['#9a1a1a', '#c9a04a', '#1a3a6a', '#6a1a4a'], 256, 512).withShows(HARRAHS_SHOWS);
   const frame = mat(0x5a0e14, 0.5, 0.3);
   const gold = mat(0xd9a93e, 0.3, 0.85);
   const crown = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
@@ -98,9 +98,9 @@ export function linqSigns(b: WorldBuilder): void {
 
 // ====================================================================== Venetian / Palazzo
 const VENETIAN_SHOWS: LedShow[] = [
-  { name: 'BLUE MAN GROUP', sub: 'VENETIAN THEATRE • NIGHTLY', color: '#1a3aa8', art: 'band' },
-  { name: 'TAO NIGHTCLUB', sub: 'THURSDAY • FRIDAY • SATURDAY', color: '#8a1a2a', art: 'dj' },
-  { name: 'ATOMIC SALOON SHOW', sub: 'SPIEGELWORLD • 18+', color: '#7a4a1a', art: 'cirque' },
+  { name: 'BLUE MAN GROUP', sub: 'THE VENETIAN', color: '#1a3aa8', art: 'band' },
+  { name: 'TAO NIGHTCLUB', sub: 'THE VENETIAN', color: '#8a1a2a', art: 'dj' },
+  { name: 'ATOMIC SALOON SHOW', sub: 'THE VENETIAN', color: '#7a4a1a', art: 'cirque' },
 ];
 
 function venetianCrown(text: string, sub: string, bg: string): (ctx: CanvasRenderingContext2D, w: number, h: number) => void {
@@ -160,7 +160,7 @@ function lionOfStMark(b: WorldBuilder, two: number): THREE.Object3D {
 export function venetianSigns(b: WorldBuilder): void {
   const stone = mat(0xf0e6d2, 0.6);
   const gold = mat(0xd9a93e, 0.3, 0.85);
-  const led = new LedBoard('THE VENETIAN', ['GRAND CANAL SHOPPES', 'GONDOLA RIDES DAILY', 'SPHERE • NEXT DOOR', 'MADAME TUSSAUDS'], ['#8a1a2a', '#c9a04a', '#1a4a7a', '#4a2a6a'], 256, 512).withShows(VENETIAN_SHOWS);
+  const led = new LedBoard('THE VENETIAN', ['GRAND CANAL SHOPPES', 'GONDOLA RIDES DAILY', 'SPHERE • NEXT DOOR'], ['#8a1a2a', '#c9a04a', '#1a4a7a', '#4a2a6a'], 256, 512).withShows(VENETIAN_SHOWS);
   const { g, top } = marqueePylon(b, { w: 5.4, ledH: 7.4, ledY: 6.2, led, frame: stone, trim: gold, legs: 'twin', legW: 1.0, crownH: 2.4, crownW: 6.6, crown: venetianCrown('THE VENETIAN', 'RESORT • LAS VEGAS', '#5a1020') });
   // Venetian-Gothic cap: pointed gable, the winged lion on top
   g.add(part(pediment(6.8, 1.4, 1.5), stone, 0, top, 0));
@@ -177,8 +177,8 @@ export function venetianSigns(b: WorldBuilder): void {
 }
 
 const PALAZZO_SHOWS: LedShow[] = [
-  { name: 'LAVO', sub: 'ITALIAN • NIGHTCLUB', color: '#5a3a1a', art: 'dj' },
-  { name: 'PALAZZO THEATRE', sub: 'BROADWAY ON THE STRIP', color: '#6a1a2a', art: 'singer' },
+  { name: 'LAVO', sub: 'PALAZZO • LAS VEGAS', color: '#5a3a1a', art: 'dj' },
+  { name: 'PALAZZO THEATRE', sub: 'PALAZZO • LAS VEGAS', color: '#6a1a2a', art: 'singer' },
 ];
 
 export function palazzoSigns(b: WorldBuilder): void {
@@ -352,8 +352,8 @@ export function wynnSignature(b: WorldBuilder, text: string, w: number, h: numbe
 
 // ====================================================================== Excalibur
 const EXCALIBUR_SHOWS: LedShow[] = [
-  { name: 'TOURNAMENT OF KINGS', sub: 'DINNER • JOUSTING • NIGHTLY', color: '#8a1a1a', art: 'band' },
-  { name: 'THUNDER FROM DOWN UNDER', sub: 'THUNDER ROOM • 18+', color: '#1f3f86', art: 'dj' },
+  { name: 'TOURNAMENT OF KINGS', sub: 'EXCALIBUR', color: '#8a1a1a', art: 'band' },
+  { name: 'THUNDER FROM DOWN UNDER', sub: 'EXCALIBUR', color: '#1f3f86', art: 'dj' },
 ];
 
 /** Excalibur: a castle-gate marquee between two round turrets with red / blue / gold cone roofs, battlements and gothic gold lettering. */
@@ -361,7 +361,7 @@ export function excaliburSigns(b: WorldBuilder, x = -23.4, z = 476): void {
   const stone = mat(0xf2efe6, 0.75);
   const roofs = [mat(0xb3121f, 0.55), mat(0x1f3f86, 0.55), mat(0xd4a640, 0.35, 0.6)];
   const gold = mat(0xd9a93e, 0.3, 0.85);
-  const led = new LedBoard('EXCALIBUR', ['FUN DUNGEON MIDWAY', 'ROUND TABLE BUFFET', 'DICK’S LAST RESORT', 'FREE TRAM TO LUXOR & MANDALAY'], ['#b3121f', '#1f3f86', '#d4a640', '#2a7a3a'], 256, 512).withShows(EXCALIBUR_SHOWS);
+  const led = new LedBoard('EXCALIBUR', ['EXCALIBUR HOTEL & CASINO', 'FREE TRAM TO LUXOR & MANDALAY'], ['#b3121f', '#1f3f86', '#d4a640', '#2a7a3a'], 256, 512).withShows(EXCALIBUR_SHOWS);
   const g = new THREE.Group();
   const w = 6.4;
   const ledH = 8;
@@ -427,9 +427,9 @@ export function excaliburTowerLetters(b: WorldBuilder): THREE.Object3D {
 
 // ====================================================================== Luxor
 const LUXOR_SHOWS: LedShow[] = [
-  { name: 'CARROT TOP', sub: 'ATRIUM SHOWROOM • NIGHTLY', color: '#1f3f86', art: 'comic' },
-  { name: 'BLUE MAN GROUP', sub: 'BLUE MAN THEATER', color: '#1a3aa8', art: 'band' },
-  { name: 'FANTASY', sub: 'ATRIUM SHOWROOM • 18+', color: '#7a1c6a', art: 'singer' },
+  { name: 'CARROT TOP', sub: 'LUXOR LAS VEGAS', color: '#1f3f86', art: 'comic' },
+  { name: 'BLUE MAN GROUP', sub: 'LUXOR LAS VEGAS', color: '#1a3aa8', art: 'band' },
+  { name: 'FANTASY', sub: 'LUXOR LAS VEGAS', color: '#7a1c6a', art: 'singer' },
 ];
 
 /** Luxor: a sandstone Egyptian pylon (battered piers, cavetto cornice, winged sun disc) carrying the LED board, LUXOR in gold. */
@@ -437,7 +437,7 @@ export function luxorSigns(b: WorldBuilder, x = -23.4, z = 604): void {
   const sand = mat(0xc9a878, 0.8);
   const dark = mat(0x1a1c2a, 0.5, 0.3);
   const gold = mat(0xe0b04a, 0.3, 0.85);
-  const led = new LedBoard('LUXOR', ['TITANIC: THE ARTIFACT EXHIBITION', 'BODIES… THE EXHIBITION', 'HYDE BELLAGIO • ESPORTS ARENA', 'THE SKY BEAM IS ON'], ['#1f3f86', '#c9a04a', '#7a1c6a', '#0a6a7a'], 256, 512).withShows(LUXOR_SHOWS);
+  const led = new LedBoard('LUXOR', ['LUXOR HOTEL & CASINO', 'THE SKY BEAM IS ON'], ['#1f3f86', '#c9a04a', '#7a1c6a', '#0a6a7a'], 256, 512).withShows(LUXOR_SHOWS);
   const g = new THREE.Group();
   const w = 6.2;
   const ledH = 8.6;
@@ -545,8 +545,8 @@ export function luxorPyramidLetters(b: WorldBuilder): THREE.Object3D {
 
 // ====================================================================== Mandalay Bay
 const MANDALAY_SHOWS: LedShow[] = [
-  { name: 'MICHELOB ULTRA ARENA', sub: 'LIVE • THIS WEEKEND', color: '#7a5a1a', art: 'band' },
-  { name: 'HOUSE OF BLUES', sub: 'GOSPEL BRUNCH • SUNDAYS', color: '#1a2a6a', art: 'singer' },
+  { name: 'MICHELOB ULTRA ARENA', sub: 'MANDALAY BAY', color: '#7a5a1a', art: 'band' },
+  { name: 'HOUSE OF BLUES', sub: 'MANDALAY BAY', color: '#1a2a6a', art: 'singer' },
   { name: 'SHARK REEF', sub: 'AQUARIUM • OPEN DAILY', color: '#0f6a7a', art: 'cirque' },
 ];
 
@@ -554,7 +554,7 @@ const MANDALAY_SHOWS: LedShow[] = [
 export function mandalaySigns(b: WorldBuilder, x = -23.4, z = 650): void {
   const goldLeaf = mat(0xd4a640, 0.25, 0.9);
   const bronze = mat(0x3a2a14, 0.4, 0.6);
-  const led = new LedBoard('MANDALAY BAY', ['MANDALAY BAY BEACH', 'SHARK REEF AQUARIUM', 'FOUR SEASONS • W HOTEL', 'BAYSIDE BUFFET'], ['#c9a04a', '#0f6a7a', '#d0502a', '#2a3a8a'], 256, 512).withShows(MANDALAY_SHOWS);
+  const led = new LedBoard('MANDALAY BAY', ['MANDALAY BAY BEACH', 'SHARK REEF AQUARIUM', 'FOUR SEASONS • W HOTEL'], ['#c9a04a', '#0f6a7a', '#d0502a', '#2a3a8a'], 256, 512).withShows(MANDALAY_SHOWS);
   const crown = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     ctx.fillStyle = '#2a1c0c';
     ctx.fillRect(0, 0, w, h);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { fixtureSpot, sportsbookCatalog } from './walkinFixtures';
+import { fixtureSpot, pokerCatalog, sportsbookCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, pokerTable, ropeLine, vcMat, type GateBox, type PeopleLists, type TableLook } from './interiorKit';
@@ -1090,7 +1090,10 @@ export function mgmFloorSet(b: WorldBuilder, gate: GateBox, look: TableLook): vo
     [px0 + 3.5, pz1 - 2.9],
     [px0 + 8.5, pz1 - 2.9],
   ];
-  for (const [tx, tz] of pokerAt) b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+  pokerAt.forEach(([tx, tz], i) => {
+    b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+    fixtureSpot(b, { catalog: pokerCatalog('MGM Grand'), label: `MGM Grand Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4, gaming: true });
+  });
   b.pickup(bx + barR + 0.9, 1.2, bz, 3, 'Center Bar Tip Jar Pack', true);
   b.pickup(px0 + 6, 0.45, (pz0 + pz1) / 2, 4, 'Poker Room Pack', true);
   b.pickup((sx0 + sx1) / 2, 1.3, rows[2], 2, 'Sportsbook Ticket Pack', true);
@@ -1436,7 +1439,7 @@ export function mgmMarquee(b: WorldBuilder, x: number, z: number): void {
     b.collider(x + s * (W / 2 - 1.2) - 0.65, x + s * (W / 2 - 1.2) + 0.65, z - 0.65, z + 0.65, 0, legH + scrH + bandH + capH, true);
   }
   // video board (both faces)
-  const led = new LedBoard('MGM GRAND', ['KÀ • CIRQUE DU SOLEIL', 'DAVID COPPERFIELD', 'GRAND GARDEN ARENA', 'BetMGM SPORTSBOOK', 'HAKKASAN', 'LION HABITAT • MEET LOU’S COUSINS'], ['#0f6a3a', '#c9a04a', '#7a1c2a', '#1a3a8a', '#101010', '#0f6a3a'], 256, 320);
+  const led = new LedBoard('MGM GRAND', ['WELCOME TO THE CITY OF ENTERTAINMENT', 'LION HABITAT • MEET LOU’S COUSINS'], ['#0f6a3a', '#c9a04a', '#7a1c2a', '#1a3a8a', '#101010', '#0f6a3a'], 256, 320);
   const face = new THREE.MeshBasicMaterial({ map: led.tex });
   facePair(b, face, x, legH + scrH / 2, z, W - 0.6, scrH, (dep - 0.2) / 2 + 0.01);
   b.add(mesh(new THREE.BoxGeometry(W, scrH + 0.5, dep - 0.3), goldM, x, legH + scrH / 2, z));

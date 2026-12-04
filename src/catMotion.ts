@@ -30,7 +30,7 @@ export const CLIP_NAMES = ['Idle', 'Walk', 'Run', 'Jump', 'Puff', 'VapeRip', 'Be
 export type ClipName = (typeof CLIP_NAMES)[number];
 
 /** What Lou is doing this frame, as far as his body is concerned (set by the game each frame). */
-export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat';
+export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'lounge';
 /** The pose the blend settled on (the HUD names it). 'action' = a one-shot (puff, beg, steal...) is playing. */
 export type MotionPose = 'action' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'air' | 'land' | 'walk' | 'run' | 'idle' | 'snack' | 'pounce' | 'sit' | 'flop';
 
@@ -265,6 +265,11 @@ export class CatMotion {
     return !!this.held;
   }
 
+  /** Where the walk cycle is, 0..1 (every clip's left hind paw lands at 0); the footsteps follow it. */
+  get gaitPhase(): number {
+    return this.phase;
+  }
+
   /** Sitting and washing (catLook bends the head down to the chest): a few seconds now and then while he sits. */
   get grooming(): boolean {
     const s = this.idleTime - this.groomAt;
@@ -274,6 +279,18 @@ export class CatMotion {
   /** True while a one-shot holds the body. */
   get locked(): boolean {
     return this.lock > 0;
+  }
+
+  /**
+   * Check build: remember the numbers that carry from frame to frame (idle plan, gait phase, lean, squash); the returned
+   * function puts them back and rewinds every clip, so a view looks the same whatever he did in the ones before it.
+   */
+  captureHome(): () => void {
+    const home = Object.entries(this).filter(([, v]) => v === null || (typeof v !== 'object' && typeof v !== 'function'));
+    return () => {
+      Object.assign(this, Object.fromEntries(home));
+      this.mixer?.setTime(0);
+    };
   }
 
   /** Back to square one on the idle clock (after a dance, say). */
@@ -365,6 +382,7 @@ export class CatMotion {
     else if (mode === 'drive') base = 'drive';
     else if (mode === 'rag') base = 'rag';
     else if (mode === 'seat') base = 'seat';
+    else if (mode === 'lounge') base = 'flop'; // stretched out on a lounger
     else if (mode === 'ride') base = 'ride';
     else if (airborne) base = 'air';
     else if (this.landT > 0 && this.speed < 2.8) base = 'land';

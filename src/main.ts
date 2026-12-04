@@ -1,13 +1,19 @@
 import './firstPaint';
+import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
 import { markAlive, showFatal, watchContext } from './fatal';
 import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { EnvLighting, applyGrade, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
+import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { getBrightness, mountBrightnessSlider } from './brightness';
-import { mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { placeKind } from './sound/places';
+import { cues } from './sound/cues';
+import { soundscape } from './sound/soundscape';
+import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -20,6 +26,7 @@ import { SoundFX } from './audio';
 import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { CatMotion } from './catMotion';
+import { moveCat } from './catPhysics';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
@@ -29,18 +36,26 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
+import { hasPerk, legacyMult } from './legend';
+import { LegendUi } from './legendUi';
+import { AccessUi } from './accessUi';
+import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
-import { GuardNPC, StripCrowdSystem } from './npcs';
+import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { installRideshare } from './rideshare';
+import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { WEATHER_LABELS, type WeatherMode } from './world/weather';
+import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
+import { setGroundDetail } from './world/groundDetail';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { Hud, menuOpen } from './hud';
@@ -61,6 +76,8 @@ const promptEl = $('prompt-pill');
 const toastEl = $('toast-banner');
 const heatMeter = $('heat-meter');
 const heatFill = $('heat-fill');
+const heatPct = $('heat-pct');
+const heatBar = $('heat-bar');
 const titleScreen = $('title-screen');
 const btnContinue = $<HTMLButtonElement>('btn-continue');
 const btnNewGame = $<HTMLButtonElement>('btn-new-game');
@@ -75,6 +92,7 @@ const btnBus = $<HTMLButtonElement>('btn-bus');
 const btnInteract = $<HTMLButtonElement>('btn-interact');
 const btnSound = $<HTMLButtonElement>('btn-sound');
 const btnMood = $<HTMLButtonElement>('btn-mood');
+const btnWeather = $<HTMLButtonElement>('btn-weather');
 const btnResetSave = $<HTMLButtonElement>('btn-reset-save');
 const goalsPopover = $('goals-popover');
 
@@ -110,6 +128,7 @@ const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerH
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = buildVegasStripWorld(scene);
+soundscape.attachWorld(world.waterZones);
 bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
@@ -207,6 +226,7 @@ function applyQuality(): void {
   viewer.crowdScale = tier.crowd;
   setFurQuality(quality);
   anisotropy.set(tier.anisotropy);
+  setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
   composer?.setSize(window.innerWidth, window.innerHeight);
   resizeOutputPass(output, window.innerWidth, window.innerHeight);
@@ -283,6 +303,8 @@ let buzzTimer = 0;
 let performerTipCooldown = 0;
 let toastTimeout: number | undefined;
 let riding: Rideable | null = null;
+/** Sitting on a bench: walking off stands Lou up, but only after the keys he arrived with are let go. */
+let sitArmed = false;
 let waitingStop: { z: number; side: 1 | -1; name: string } | null = null;
 let lastZone = '';
 let wardrobe: CatWardrobe | null = null;
@@ -303,7 +325,7 @@ if (S.vip) world.unlockVip();
 
 const swag = () => swagFor(S.cosmetics.equipped);
 const buff = { tip: 1, speed: 1, t: 0, label: '' };
-const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1);
+const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
 
 // ---------------------------------------------------------------- HUD
 function updateHUD(): void {
@@ -337,15 +359,69 @@ function save(): void {
     S.yaw = catYaw;
   }
   S.timePreset = world.getTimePreset();
+  S.mission = missions.snapshot();
   localSaveBackend.save(S);
 }
 
-const goals = new GoalTracker((g) => {
-  sfx.playJackpot();
-  showToast(`🏆 Goal complete: ${g.title}! +$${g.reward}`, 3600);
-  updateHUD();
+// The end-game (src/legend.ts, src/legendUi.ts): the reward screen, endless Legend goals, the Degen Points perk shop.
+const legend = new LegendUi(sfx, {
+  state: () => S,
+  save,
+  toast: showToast,
+  refresh: () => {
+    updateHUD();
+    degen.render();
+  },
+  newRun: () => startGame(true, { perks: [...S.perks], legacy: S.legacy + 1 }),
+  canShow: () => started && !anyDialogOpen() && !driving.active && !document.querySelector(':popover-open'),
 });
+
+const goals = new GoalTracker(
+  (g, cash) => {
+    sfx.playJackpot();
+    showToast(`🏆 Goal complete: ${g.title}! +$${cash}`, 3600);
+    updateHUD();
+  },
+  {
+    unlocked: (bonus) => {
+      legend.celebrate(bonus);
+      updateHUD();
+      degen.render();
+    },
+    legend: (done) => {
+      sfx.playJackpot();
+      const cash = done.reduce((a, g) => a + g.cash, 0);
+      const pts = done.reduce((a, g) => a + g.points, 0);
+      showToast(`🏅 Legend goal${done.length > 1 ? 's' : ''}: ${done.map((g) => g.title).join(' · ')}! +$${cash}, +${pts.toLocaleString()} Degen Points`, 4200);
+      updateHUD();
+      degen.render();
+    },
+  }
+);
 goals.render(S);
+// the Legend rows show live progress: refresh them whenever the list is opened
+goalsPopover.addEventListener('toggle', (e) => {
+  if ((e as ToggleEvent).newState === 'open') goals.render(S);
+});
+window.addEventListener('catsmoke:legend', () => {
+  if (!started) return;
+  phone.close();
+  legend.open();
+});
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-legend]')) {
+  b.addEventListener('click', () => {
+    if (!started) return;
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    legend.open();
+  });
+}
+// Accessibility & controls: from the pause menu and the title card (keys and display options work before the game starts too).
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-access]')) {
+  b.addEventListener('click', () => {
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    access.open();
+  });
+}
 
 // ---------------------------------------------------------------- shops & casinos
 const casino = new CasinoController(sfx, {
@@ -597,7 +673,8 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen() || phone.busy();
+const access = new AccessUi();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -655,8 +732,9 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
-  const bail = Math.min(S.cash, Math.max(25, Math.floor(S.cash * 0.3)));
-  const lost = Math.min(S.cigStash, 8);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
+  const bail = Math.min(S.cash, Math.floor(Math.max(25, Math.floor(S.cash * 0.3)) * lawyer));
+  const lost = Math.min(S.cigStash, Math.ceil(8 * lawyer));
   S.cash -= bail;
   S.cigStash -= lost;
   wanted.clearAll();
@@ -834,11 +912,16 @@ if (saved) {
 btnNewGame.disabled = true;
 btnContinue.disabled = true;
 
-function startGame(fresh: boolean): void {
+/** `carry`: a new run after a finished one: the Strip starts over, his perks and legacy stay (src/legend.ts). */
+function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }): void {
   if (fresh) {
     missions.abandon();
     localSaveBackend.clear();
     S = defaultState();
+    if (carry) {
+      S.perks = carry.perks;
+      S.legacy = carry.legacy;
+    }
     catHolder.position.copy(world.spawn);
     catYaw = world.spawnYaw;
     camYaw = 0;
@@ -856,7 +939,16 @@ function startGame(fresh: boolean): void {
   sfx.playBusBell();
   updateHUD();
   updateMoodButton();
-  showToast(fresh ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].' : 'Back on the Strip. The hustle never sleeps.', 4200);
+  showToast(
+    carry
+      ? `Run ${carry.legacy + 1}: a fresh Strip. Your perks came along, and goals pay +${Math.round((legacyMult(S) - 1) * 100)}%.`
+      : fresh
+        ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].'
+        : 'Back on the Strip. The hustle never sleeps.',
+    4200
+  );
+  if (!fresh) missions.restore(S.mission); // a mission he was in the middle of
+  degen.render();
   save();
 }
 btnNewGame.addEventListener('click', async () => {
@@ -891,9 +983,23 @@ const TRICKS: Record<VapeTrick, { name: string; points: number }> = {
   tornado: { name: 'Vape Tornado', points: 110 },
 };
 
-function vapeTrick(trick: VapeTrick): void {
-  if (S.deviceMode !== 'vape' || trickCooldown > 0) return;
-  if (S.vapeJuice < 4) return showToast('Not enough juice for tricks. Pods at ABC Stores.');
+const TRICK_ORDER: VapeTrick[] = ['orings', 'french', 'ghost', 'tornado'];
+const TRICK_SHORT: Record<VapeTrick, string> = { orings: 'O-Ring', french: 'French', ghost: 'Ghost', tornado: 'Tornado' };
+/** The trick the touch / controller button does next: each one goes through the four in turn. */
+let nextTrick = 0;
+
+/** True when the trick went off (the touch button only moves on to the next one then). */
+function vapeTrick(trick: VapeTrick): boolean {
+  if (S.deviceMode !== 'vape') {
+    showToast(S.hasVapeMod ? 'Tricks are for the vape: switch with [V].' : 'Tricks need the Neon Vape Mod. ABC Stores sells it.');
+    return false;
+  }
+  if (trickCooldown > 0) return false;
+  if (S.vapeJuice < 4) {
+    showToast('Not enough juice for tricks. Pods at ABC Stores.');
+    return false;
+  }
+  nextTrick = (TRICK_ORDER.indexOf(trick) + 1) % TRICK_ORDER.length;
   S.vapeJuice -= 4;
   trickCooldown = 1.4;
   S.stats.vapeTricks += 1;
@@ -914,6 +1020,7 @@ function vapeTrick(trick: VapeTrick): void {
   showToast(`${TRICKS[trick].name}!${reaction.tips ? ` The crowd tipped $${reaction.tips}.` : ''}`);
   goals.check(S);
   updateHUD();
+  return true;
 }
 
 /** Vape: hold E to charge a bigger rip; release to exhale. Too long = dry hit. */
@@ -948,6 +1055,7 @@ function triggerSmokeOrVape(power = 1): void {
     const tip = getTipWorld(true);
     const forward = new THREE.Vector3(Math.sin(catYaw), 0.16, Math.cos(catYaw)).normalize();
     if (S.upgrades.includes('coil')) power *= 1.35;
+    if (hasPerk(S, 'cloud-whale')) power *= 1.25;
     smokeSystem.spawnVapeCloud(tip, forward, S.vapeFlavor, catVelocity, power);
     // Thick clouds are a smoke screen: Animal Control loses sight of Lou inside
     wanted.addCloud(catHolder.position.x + forward.x * 1.2, catHolder.position.z + forward.z * 1.2, 1.4 + power * 1.7, 3 + power * 2.5);
@@ -1031,6 +1139,16 @@ function triggerDance(): void {
   updateHUD();
 }
 
+/** What each street act says when Lou works the crowd beside them, and the name in the prompt and the toast. */
+const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) => string }> = {
+  elvis: { name: 'Elvis', says: (c) => `Thank you very much! Here's your cut: $${c}` },
+  showgirl: { name: 'showgirl', says: (c) => `Cute! Split the photo tips: $${c}` },
+  slapper: { name: 'card slapper', says: () => '*slap* Here kitty, VIP club card!' },
+  robot: { name: 'robot', says: (c) => `*beep boop* TIP SPLIT: $${c}` },
+  statue: { name: 'living statue', says: (c) => `*slips you $${c} without moving*` },
+  water: { name: 'water seller', says: (c) => `Water money! Your cut: $${c}` },
+};
+
 function triggerBeg(): void {
   sfx.playMeow();
   playOneShot(actions.Beg, 1.35);
@@ -1057,7 +1175,10 @@ function triggerBeg(): void {
     }
   }
 
-  if (!closest) {
+  // the people of the street crowd can be hustled too, when one of them is nearer than any tourist
+  const walker = viewer.life.nearest(catHolder.position.x, catHolder.position.z, closest ? bestD : 4.2);
+  if (walker >= 0) closest = null;
+  if (!closest && walker < 0) {
     if (performer && performerTipCooldown <= 0) {
       performerTipCooldown = 25;
       if (performer.kind === 'slapper') {
@@ -1069,8 +1190,8 @@ function triggerBeg(): void {
         S.stats.tipsEarned += cut;
         emit('tip', { amount: cut });
         sfx.playCash();
-        crowd.showPerformerSpeech(performer, performer.kind === 'elvis' ? `Thank you very much! Here's your cut: $${cut}` : `Cute! Split the photo tips: $${cut}`, 3);
-        showToast(`Worked the crowd with the ${performer.kind === 'elvis' ? 'Elvis' : 'showgirl'} — +$${cut}`);
+        crowd.showPerformerSpeech(performer, PERFORMER_ACT[performer.kind].says(cut), 3);
+        showToast(`Worked the crowd with the ${PERFORMER_ACT[performer.kind].name} — +$${cut}`);
         goals.check(S);
       }
       updateHUD();
@@ -1079,21 +1200,24 @@ function triggerBeg(): void {
     showToast('Meow! Get close to tourists to hustle [B]. Performers draw bigger crowds.');
     return;
   }
-  if (closest.begCooldown > 0) {
-    crowd.showTouristSpeech(closest, 'Already tipped you, kitty!', 2.2);
+  const say = (text: string, secs: number): void => (closest ? crowd.showTouristSpeech(closest, text, secs) : viewer.life.hustle(walker, text, secs));
+  if (closest ? closest.begCooldown > 0 : viewer.life.cooling(walker)) {
+    say('Already tipped you, kitty!', 2.2);
     return;
   }
-  closest.begCooldown = 18;
-  closest.lookAtCat = 1.8;
+  if (closest) {
+    closest.begCooldown = 18;
+    closest.lookAtCat = 1.8;
+  }
   const roll = Math.random();
-  if (closest.hasCamera && roll < 0.75) {
+  if ((closest ? closest.hasCamera : viewer.life.hasCamera(walker)) && roll < 0.75) {
     const tip = Math.round((10 + Math.floor(Math.random() * 3) * 5) * mult);
     S.cash += tip;
     S.stats.tipsEarned += tip;
     S.stats.photoOps += 1;
     emit('tip', { amount: tip });
     sfx.playCash();
-    crowd.showTouristSpeech(closest, `Selfie with the smoking cat! +$${tip}`, 3.2);
+    say(`Selfie with the smoking cat! +$${tip}`, 3.2);
     showToast(`📸 Photo op! +$${tip}`);
   } else if (roll < 0.62 + Math.min(0.2, swag() * 0.03)) {
     const tip = Math.round([5, 10, 15, 20][Math.floor(Math.random() * 4)] * mult);
@@ -1101,15 +1225,15 @@ function triggerBeg(): void {
     S.stats.tipsEarned += tip;
     emit('tip', { amount: tip });
     sfx.playCash();
-    crowd.showTouristSpeech(closest, `OMG a smoking cat! +$${tip}`, 3.2);
+    say(`OMG a smoking cat! +$${tip}`, 3.2);
     showToast(`Tourist tipped $${tip}${mult > 1.01 ? ` (×${mult.toFixed(1)} swag)` : ''}`);
   } else if (roll < 0.84) {
     S.cigStash += 1;
     sfx.playSteal();
-    crowd.showTouristSpeech(closest, 'Respect the hustle. +1 cig', 3.2);
+    say('Respect the hustle. +1 cig', 3.2);
     showToast('Tourist gave you a spare smoke (+1)');
   } else {
-    crowd.showTouristSpeech(closest, ['Lost it all at the craps table…', 'Tipping is voluntary, kitty!', 'I only have chips, sorry'][Math.floor(Math.random() * 3)], 2.6);
+    say(['Lost it all at the craps table…', 'Tipping is voluntary, kitty!', 'I only have chips, sorry'][Math.floor(Math.random() * 3)], 2.6);
   }
   goals.check(S);
   updateHUD();
@@ -1167,10 +1291,12 @@ function triggerSteal(): void {
   showToast('Nothing to swipe here. Look for glowing red packs, ash urns and smokers.');
 }
 
-function nearestRideable(): Rideable | null {
+/** The ride within reach. A casual seat (bench, lounger, pool edge) only counts when `seats` is set: real rides come first. */
+function nearestRideable(seats = false): Rideable | null {
   let best: Rideable | null = null;
   let bestD = Infinity;
   for (const r of world.rideables) {
+    if (r.casual && !seats) continue;
     r.boardPoint(tmpV);
     const d = tmpV.distanceTo(catHolder.position);
     if (d < r.boardRadius && d < bestD) {
@@ -1238,8 +1364,24 @@ function exitRide(msg?: string): void {
   riding = null;
   r.onExit?.();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
-  sfx.playBusBell();
+  if (!r.casual) sfx.playBusBell();
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
+}
+
+/** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
+function takeSeat(r: Rideable): void {
+  riding = r;
+  r.onBoard?.();
+  catVelocity.set(0, 0, 0);
+  sitArmed = false;
+  S.stats.seatsTaken += 1;
+  // which seats he's tried, by where they are (the ids shift whenever someone adds a bench)
+  r.boardPoint(tmpV);
+  const spot = `${Math.round(tmpV.x)},${Math.round(tmpV.z)}`;
+  if (!S.stats.seatsVisited.includes(spot) && S.stats.seatsVisited.length < 399) S.stats.seatsVisited.push(spot);
+  btnBus.innerHTML = 'Get up <kbd>G</kbd>';
+  showToast(r.boardMessage ?? `Lou sits on the ${r.label.toLowerCase()}.`);
+  goals.check(S);
 }
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
@@ -1293,10 +1435,11 @@ function toggleRide(): void {
     const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
-  const r = nearestRideable();
-  if (!r) return showToast('Nothing to ride here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator and Venetian gondolas all take [G] when you stand close.');
+  const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
+  if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
+  if (r.casual) return takeSeat(r);
   riding = r;
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
@@ -1403,8 +1546,9 @@ function triggerInteract(): void {
 }
 
 function onCaught(g: GuardNPC): void {
-  const fine = Math.min(S.cash, Math.max(15, Math.floor(S.cash * 0.25)));
-  const lostCigs = Math.min(S.cigStash, 5);
+  const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the fine, half the smokes
+  const fine = Math.min(S.cash, Math.floor(Math.max(15, Math.floor(S.cash * 0.25)) * lawyer));
+  const lostCigs = Math.min(S.cigStash, Math.ceil(5 * lawyer));
   S.cash -= fine;
   S.cigStash -= lostCigs;
   S.stats.busted += 1;
@@ -1449,6 +1593,9 @@ window.addEventListener('keydown', (e) => {
     case 'Digit4':
       vapeTrick('tornado');
       break;
+    case 'VapeTrick': // the Trick button on a phone (src/hud.ts)
+      vapeTrick(TRICK_ORDER[nextTrick]);
+      break;
     case 'KeyV':
       toggleDevice();
       break;
@@ -1473,6 +1620,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyR':
       resetCat();
       break;
+    case 'KeyU':
+      unstick();
+      break;
     case 'KeyC':
       triggerPounce();
       break;
@@ -1486,7 +1636,7 @@ window.addEventListener('keydown', (e) => {
             if (Math.random() < 0.3) crowd.say(t, ['JEEZ!', 'Is a cat DRIVING?', 'Learn to drive!'][Math.floor(Math.random() * 3)], 2);
           }
         }
-      }
+      } else showToast('Honk is for the car. Steal one with [G].');
       break;
     case 'KeyZ':
       if (rag.active) endRagdoll();
@@ -1503,6 +1653,9 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyJ':
       goalsPopover.togglePopover();
+      break;
+    case 'KeyL':
+      legend.toggle();
       break;
     case 'Slash':
       $('controls-popover').togglePopover();
@@ -1659,6 +1812,24 @@ function resetCat(): void {
   showToast('Back at the Bellagio Fountains');
 }
 
+/**
+ * "Stuck? Get me out" [U], in the pause menu: the way out of any place the world traps Lou in. Gets him out of whatever
+ * he is in or on (seat, ride, car, ragdoll), then puts him on the nearest open street spot (src/unstick.ts).
+ */
+function unstick(): void {
+  if (restaurants.cat.state === 'eating') restaurants.getUp();
+  if (riding) exitRide();
+  if (driving.active) exitCar();
+  endRagdoll();
+  const p = catHolder.position;
+  const spot = nearestSafeSpot(p.x, p.z, world.colliders);
+  catHolder.position.set(spot.x, 0.2, spot.z);
+  catVelocity.set(0, 0, 0);
+  isGrounded = false;
+  jumpQueued = false;
+  showToast(`Unstuck. Lou is back on ${spot.name}.`);
+}
+
 const guard = (fn: () => void) => () => {
   if (started && !anyDialogOpen()) fn();
 };
@@ -1670,9 +1841,25 @@ btnDance.addEventListener('click', guard(triggerDance));
 btnBus.addEventListener('click', guard(toggleRide));
 btnInteract.addEventListener('click', guard(triggerInteract));
 btnMood.addEventListener('click', guard(cycleTimePreset));
+// Weather (world/weather.ts): the menu button steps through the moods; Auto lets the Mojave decide.
+const WEATHER_CYCLE: WeatherMode[] = ['auto', 'clear', 'cloudy', 'dusty', 'storm'];
+function updateWeatherButton(): void {
+  btnWeather.textContent = WEATHER_LABELS[world.weather.getMode()];
+  btnWeather.title = `Weather: ${WEATHER_CYCLE.map((m) => WEATHER_LABELS[m]).join(', ')}`;
+}
+btnWeather.addEventListener('click', () => {
+  const cur = world.weather.getMode();
+  const next = WEATHER_CYCLE[(WEATHER_CYCLE.indexOf(cur) + 1) % WEATHER_CYCLE.length];
+  world.weather.setMode(next);
+  updateWeatherButton();
+  showToast(`Weather: ${WEATHER_LABELS[next]}`);
+});
+updateWeatherButton();
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
+mountEffectsSlider(btnSound.closest('.setting-row'));
+mountMusicSlider(btnSound.closest('.setting-row'));
 btnSound.addEventListener('click', () => {
   sfx.enabled = !sfx.enabled;
   saveSoundOn(sfx.enabled);
@@ -1685,9 +1872,12 @@ new Hud({
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
+    seated: !!riding?.casual,
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
+    mod: S.hasVapeMod,
+    trick: S.deviceMode === 'vape' ? TRICK_SHORT[TRICK_ORDER[nextTrick]] : '',
   }),
   orbit: orbitCamera,
   graphics,
@@ -1751,10 +1941,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------------------------------------------------------------- physics
-const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
-
 function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolean): void {
-  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1);
+  const maxSpeed = (sprinting ? 9.0 : 5.2) * (buff.t > 0 ? buff.speed : 1) * (hasPerk(S, 'zoomies') ? 1.1 : 1);
   const accel = isGrounded ? 24 : 10;
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
@@ -1780,39 +1968,9 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   jumpQueued = false;
   catVelocity.y -= 18.5 * dt;
 
-  const radius = 0.28;
   const pos = catHolder.position;
-  const cols = world.colliders;
-  pos.x += catVelocity.x * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.x > 0) pos.x = box.minX - radius - 0.001;
-        else if (catVelocity.x < 0) pos.x = box.maxX + radius + 0.001;
-        catVelocity.x = 0;
-      }
-    }
-  }
-  pos.z += catVelocity.z * dt;
-  for (const box of cols) {
-    if (pos.y + 0.65 <= box.minY || box.minY > pos.y + 3) continue;
-    if (overlapsXZ(pos.x, pos.z, radius, box)) {
-      const canStep = box.topY <= pos.y + 0.56 && !box.isWall;
-      if (!canStep && pos.y < box.topY - 0.05) {
-        if (catVelocity.z > 0) pos.z = box.minZ - radius - 0.001;
-        else if (catVelocity.z < 0) pos.z = box.maxZ + radius + 0.001;
-        catVelocity.z = 0;
-      }
-    }
-  }
-  let floorY = 0;
-  for (const box of cols) {
-    if (box.isWall) continue;
-    if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - 0.58 && box.topY > floorY) floorY = box.topY;
-  }
-  pos.y += catVelocity.y * dt;
+  // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  const floorY = moveCat(pos, catVelocity, dt, world.colliders);
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -1845,6 +2003,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     else pos.z = wz.maxZ + 0.9;
     pos.y = wz.y + 0.2;
     catVelocity.set(0, 4.5, 0);
+    soundscape.splash();
     sfx.playMeow();
     smokeSystem.spawnWisp(tmpV.copy(pos).setY(wz.y + 0.3), catVelocity, true);
     showToast(`SPLASH! The ${wz.name} — cats don't swim.`);
@@ -1977,12 +2136,26 @@ function updatePrompt(): void {
         }
       }
       if (!text) {
+        // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
+        const seat = nearestRideable(true);
+        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = seat.boardPrompt;
+      }
+      if (!text) {
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 3.8) {
             text = t.hasCamera ? 'Press [B] — pose for a tourist photo (camera = big tips)' : t.hasCig && !t.cigStolen ? 'Press [B] to hustle or [Q] to swipe their cig' : 'Press [B] to hustle this tourist';
             break;
           }
         }
+      }
+      if (!text && performerTipCooldown <= 0) {
+        // A street act pays a cut for working the crowd beside them (triggerBeg); say so, and how.
+        const act = crowd.nearestPerformer(catHolder.position, 6);
+        if (act) text = act.kind === 'slapper' ? 'Press [B] — take a promo card from the card slapper' : `Press [B] — work the crowd with the ${PERFORMER_ACT[act.kind].name} (a cut of the tips)`;
+      }
+      if (!text) {
+        const w = viewer.life.nearest(catHolder.position.x, catHolder.position.z, 3.8);
+        if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
         const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
@@ -2012,6 +2185,15 @@ let isPaused = false;
 let rafId = 0;
 let lastTime = performance.now();
 let elapsed = 0;
+/** Check build only (`__game.freeze`): the real-time loop is stopped and `simNow` is the page clock the world reads. */
+let frozen = false;
+let simNow = 0;
+/** Where `resetSim` puts the page clock (ms) and the game's elapsed seconds. */
+const SIM_T0 = 100000;
+const SIM_E0 = 100;
+/** Check build: every step reseeds Math.random (the check page defines `__reseed`) from its number since the last reset, so what one step rolls does not depend on how much the ones before it drew. */
+let stepSeq = 0;
+const reseed = (): void => (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(++stepSeq);
 let hudTimer = 0;
 let saveTimer = 0;
 let mapTimer = 0;
@@ -2023,7 +2205,7 @@ function pauseLoop(): void {
   cancelAnimationFrame(rafId);
 }
 function resumeLoop(): void {
-  if (!isPaused) return;
+  if (!isPaused || frozen) return;
   isPaused = false;
   lastTime = performance.now();
   rafId = requestAnimationFrame(tick);
@@ -2040,10 +2222,19 @@ const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 
+/** Check build: stop the real-time loop for good; from here the world moves only through the hooks below, and performance.now() reads the sim clock. */
+function freezeSim(): void {
+  if (frozen) return;
+  frozen = true;
+  cancelAnimationFrame(rafId);
+  simNow = lastTime;
+  performance.now = () => simNow;
+}
+
 /** Frames in a row that threw: one logged line per streak, and after a second and a half the game says it's stuck. */
 let frameErrors = 0;
 function tick(now: number): void {
-  if (isPaused) return;
+  if (isPaused || frozen) return;
   rafId = requestAnimationFrame(tick);
   try {
     step(now);
@@ -2058,6 +2249,7 @@ function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
   lastTime = Math.max(lastTime, now);
+  if (frozen) simNow = lastTime;
   elapsed += dt;
 
   if (started) {
@@ -2071,7 +2263,7 @@ function step(now: number, render = true): void {
     if (buzzTimer > 0) buzzTimer = Math.max(0, buzzTimer - dt);
     if (performerTipCooldown > 0) performerTipCooldown -= dt;
     if (S.deviceMode === 'cig' && S.isLit) {
-      S.cigBurn -= dt * 2.0;
+      S.cigBurn -= dt * 2.0 * (hasPerk(S, 'iron-lungs') ? 0.7 : 1);
       if (S.cigBurn <= 0) finishCig();
     }
   }
@@ -2108,7 +2300,7 @@ function step(now: number, render = true): void {
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
     if (res.impact > 2) {
-      camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
         sfx.playHonk(); // the other driver
@@ -2150,6 +2342,16 @@ function step(now: number, render = true): void {
       exitRide();
       catVelocity.y = 6.2;
     }
+    if (riding?.getUpOnMove && !anyDialogOpen()) {
+      // Sitting on a bench: walking off or jumping stands him up (after the keys he arrived with are let go).
+      const walk = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD') || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight') || Math.hypot(stick.x, stick.y) > 0.3;
+      const hop = keys.has('Space') || jumpQueued;
+      if (!walk && !hop) sitArmed = true;
+      else if (sitArmed) {
+        jumpQueued = false;
+        exitRide();
+      }
+    }
   } else {
     let inX = 0;
     let inZ = 0;
@@ -2190,6 +2392,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   if (started) missions.update(dt, elapsed, missionCtx());
+  if (started) legend.update();
   degen.update(dt);
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
@@ -2204,21 +2407,22 @@ function step(now: number, render = true): void {
     inCar: driving.active,
     indoors: INDOOR_ZONE.test(zoneNow),
   });
-  ambience.update(dt, INDOOR_ZONE.test(zoneNow) ? 1 : 0, world.getNight());
+  ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 
   // Animation state (the blends, gait, lean, jumps and idle life are in catMotion.ts)
   if (danceCooldown > 0) danceCooldown -= dt;
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
-  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
     stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
-  } else if (riding) stateEl.textContent = `Riding ${riding.label}`;
+  } else if (riding) stateEl.textContent = riding.stateText ?? `Riding ${riding.label}`;
   else if (pose === 'air' || pose === 'land') stateEl.textContent = 'Leaping';
   else if (pose === 'walk' || pose === 'run') stateEl.textContent = horizSpeed > 6.5 ? 'Sprinting' : 'Prowling';
   else {
@@ -2237,7 +2441,7 @@ function step(now: number, render = true): void {
   const useVape = S.deviceMode === 'vape';
   getTipWorld(useVape, tipPos);
   const isPuffing = puffTimer > 0.2;
-  const flicker = 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
+  const flicker = reduceMotion() ? 0.85 : 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
   const cigActive = S.deviceMode === 'cig' && S.isLit;
   // The glow sits ~40 cm out in front of the tip, small and dim: right at the tip it was 5 cm from Lou's white
   // chest and washed his whole face orange. Out here it still warms the smoke and the sidewalk at night.
@@ -2264,7 +2468,12 @@ function step(now: number, render = true): void {
     updatePrompt();
     const chasing = crowd.anyChasing();
     heatMeter.hidden = !chasing;
-    if (chasing) heatFill.style.width = `${Math.round(crowd.heat(catHolder.position) * 100)}%`;
+    if (chasing) {
+      const heat = Math.round(crowd.heat(catHolder.position) * 100);
+      heatFill.style.width = `${heat}%`;
+      heatPct.textContent = `${heat}%`;
+      heatBar.setAttribute('aria-valuenow', String(heat));
+    }
     if (started && goals.check(S)) save();
   }
   zoneTimer += dt;
@@ -2276,7 +2485,7 @@ function step(now: number, render = true): void {
   if (mapTimer > 0.1) {
     mapTimer = 0;
     const markers: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
-    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', size: g.mode === 'chase' ? 3.4 : 2.2 });
+    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
     minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
@@ -2317,7 +2526,7 @@ function step(now: number, render = true): void {
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
   camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camShake > 0.002) {
+  if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
     camera.position.z += (Math.random() - 0.5) * camShake;
@@ -2333,7 +2542,10 @@ function step(now: number, render = true): void {
     if (composer && bloom) {
       bloom.strength = look.bloomStrength;
       bloom.threshold = look.bloomThreshold;
-      if (grade) applyGrade(grade, world.atmosphere);
+      if (grade) {
+        applyGrade(grade, world.atmosphere);
+        applyShimmer(grade, camera, world.getHeat(), performance.now() / 1000);
+      }
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
       composer.render(dt);
@@ -2352,7 +2564,14 @@ trackZone();
 function drawTarget(): THREE.WebGLRenderTarget | null {
   return composer?.readBuffer ?? null;
 }
+// The PR check (`__game.resetSim`) puts everything that moves back to how it starts: note that once the game is up.
+const restoreCrowd = import.meta.env.DEV || import.meta.env.MODE === 'check' ? crowd.captureHome() : null;
+const restoreDiners = import.meta.env.DEV || import.meta.env.MODE === 'check' ? restaurants.captureHome() : null;
+const restoreMotion = import.meta.env.DEV || import.meta.env.MODE === 'check' ? motion.captureHome() : null;
+if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
+// The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
+if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 warmWorld(renderer, scene, camera, drawTarget()).then(() => {
   if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
 });
@@ -2373,8 +2592,25 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
+    usable: () => {
+      for (const f of world.prebuild) f();
+      return usableReport(world);
+    },
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
+    /**
+     * Dev-only: the walkability check (src/world/walkCheck.ts) over the Sphere, on the world's real colliders and the cat's own
+     * movement function: every spot Lou can stand on that has no way back to the street. The Game check fails on any.
+     */
+    walkCheck: async (opt?: { grid?: number; maxWays?: number }) => {
+      const [{ walkCheck }, { CX, CZ }] = await Promise.all([import('./world/walkCheck'), import('./world/sphere')]);
+      return walkCheck(world.colliders, moveCat, { cx: CX, cz: CZ, ...opt });
+    },
+    /** Dev-only: the unstick spots (src/unstick.ts) that something has been built on. The Game check fails on any. */
+    unstickBlocked: () => SAFE_SPOTS.filter((sp) => !spotIsClear(sp, world.colliders)).map((sp) => `${sp.name} (${sp.x}, ${sp.z})`),
+    /** Dev-only: the shared audio engine and the movement sounds (src/sound/). */
+    sound: { bus, soundscape, sfx, ambience, surfaceAt, placeKind, cues },
     /** Dev-only: the player's driving state and the box-box test the car collisions use. */
     driving,
     obbHit,
@@ -2390,10 +2626,67 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       let t = lastTime;
       for (let i = 0; i < Math.round(seconds * 60); i++) {
         t += 1000 / 60;
+        reseed();
         step(t, false);
       }
     },
     keys,
+    /**
+     * Check-only: stop the real-time loop. From here the world moves only through advance/bench/snap, and
+     * performance.now() (signals, LED boards, the crowd's clock) reads the sim clock, so a view looks the same on every run.
+     */
+    freeze: freezeSim,
+    /** Check-only: the clock, traffic and crowd back to one fixed state, so a view does not depend on the ones before it. */
+    resetSim: () => {
+      // what the reset itself rolls (the idle plan, the smoke) does not depend on how much was drawn before it
+      (window as unknown as { __reseed?: (s: number) => void }).__reseed?.(0);
+      lastTime = SIM_T0;
+      simNow = SIM_T0;
+      elapsed = SIM_E0;
+      stepSeq = 0;
+      // the periodic jobs of a step (the distance culling of moving things, HUD, map) start from nothing, so they fire on the same frames
+      dynCullTimer = 0;
+      hudTimer = 0;
+      zoneTimer = 0;
+      mapTimer = 0;
+      world.resetSim();
+      restoreCrowd?.();
+      restoreDiners?.();
+      rideshare.reset();
+      smokeSystem.reset();
+      // the cat starts every view settled: no puff or pounce half-way through, no idle fidget counting up, not moving
+      puffTimer = 0;
+      idleAutoPuffTimer = 5.5;
+      pounceTimer = 0;
+      trickCooldown = 0;
+      buzzTimer = 0;
+      coyoteTimer = 0;
+      airTime = 0;
+      peakY = 0;
+      vapeChargeStart = -1;
+      performerTipCooldown = 0;
+      danceCooldown = 0;
+      camShake = 0;
+      catVelocity.set(0, 0, 0);
+      restoreMotion?.();
+      // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit
+      const fresh = defaultState();
+      S.cigStash = fresh.cigStash;
+      S.cigBurn = fresh.cigBurn;
+      S.isLit = fresh.isLit;
+      S.deviceMode = fresh.deviceMode;
+      S.vapeJuice = fresh.vapeJuice;
+      // and where the new game starts him, at night, looking the way it looks: a view that names no spot, time or camera gets these
+      catHolder.position.copy(world.spawn);
+      catYaw = world.spawnYaw;
+      catHolder.rotation.y = catYaw;
+      camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
+      camYaw = 0;
+      camPitch = 0.26;
+      camDist = 4.2;
+      camClip = 1;
+      world.setTimePreset('night');
+    },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
     tp: (x: number, y: number, z: number) => {
@@ -2421,6 +2714,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     applyQuality,
     /** Dev-only: render one frame (with bloom when on) and return the canvas as a JPEG data URL. Works in a background tab. */
     snap: (q = 0.86): string => {
+      reseed();
       step(lastTime + 1000 / 60, true);
       return canvas.toDataURL('image/jpeg', q);
     },
@@ -2434,6 +2728,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       for (let i = 0; i < n; i++) {
         renderer.info.reset();
         const t0 = performance.now();
+        reseed();
         step(lastTime + 1000 / 60, true);
         gl.finish();
         ms += performance.now() - t0;

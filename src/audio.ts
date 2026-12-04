@@ -1,26 +1,32 @@
-import { getVolumeGain, onVolumeChange, soundWasOn } from './audioPrefs';
+import { isSoundOn, setSoundOn } from './audioPrefs';
+import { bus } from './sound/bus';
+import { cues } from './sound/cues';
+import { renderCarDoor } from './sound/voices';
 
 export class SoundFX {
   /** The game's one SoundFX, for world ambience (the Sphere's storm) that can't be handed the instance. */
   static current: SoundFX | null = null;
-  private ctx: AudioContext | null = null;
-  public enabled = soundWasOn();
-  private master: GainNode | null = null;
+  /** The game's one AudioContext (sound/bus.ts); null until the first touch, click or key. */
+  private get ctx(): AudioContext | null {
+    return bus.ctx;
+  }
+
+  /** The menu's Sound switch. Off is a real mute: the whole game goes quiet, not only this class. */
+  public get enabled(): boolean {
+    return isSoundOn();
+  }
+
+  public set enabled(on: boolean) {
+    setSoundOn(on);
+  }
 
   constructor() {
     SoundFX.current = this;
   }
 
-  /** Where every sound goes: one gain, the player's volume, in front of the speakers. */
-  private out(ctx: AudioContext): AudioNode {
-    if (!this.master) {
-      const m = ctx.createGain();
-      m.gain.value = getVolumeGain();
-      m.connect(ctx.destination);
-      onVolumeChange(() => m.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.03));
-      this.master = m;
-    }
-    return this.master;
+  /** Where every effect goes: the shared Effects channel, then the player's volume, in front of the speakers. */
+  private out(_ctx: AudioContext): AudioNode {
+    return bus.out('sfx') ?? _ctx.destination;
   }
 
   /** Tab hidden: silence everything (a running car engine would drone on); the next sound resumes it. */
@@ -30,20 +36,21 @@ export class SoundFX {
 
   private ensureCtx(): AudioContext | null {
     if (!this.enabled) return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return null;
-      this.ctx = new AudioCtx();
-    }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
-    }
-    return this.ctx;
+    const ctx = bus.ctx;
+    if (!ctx) return null; // nothing plays before the player's first touch, click or key
+    if (ctx.state === 'suspended' && !document.hidden) void ctx.resume();
+    return ctx;
+  }
+
+  /** A car door shutting (getting in or out). */
+  public playCarDoor(delay = 0): void {
+    bus.play(bus.buffer('carDoor', renderCarDoor), { gain: 0.5, rate: 0.95 + Math.random() * 0.1, delay, cue: 'carDoor' });
   }
 
   public playMeow(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('meow');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -65,6 +72,7 @@ export class SoundFX {
   public playPuff(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('puff');
     const now = ctx.currentTime;
     const bufferSize = Math.floor(ctx.sampleRate * 0.28);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -93,6 +101,7 @@ export class SoundFX {
   public playVapeRip(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('rip');
     const now = ctx.currentTime;
     const bufferSize = Math.floor(ctx.sampleRate * 0.55);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -121,6 +130,7 @@ export class SoundFX {
   public playBusBell(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('busBell');
     const now = ctx.currentTime;
     [660, 880].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -179,6 +189,7 @@ export class SoundFX {
   public playSteal(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('steal');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -196,6 +207,7 @@ export class SoundFX {
   public playCash(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('cash');
     const now = ctx.currentTime;
     [880, 1318].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -214,6 +226,7 @@ export class SoundFX {
   public playJackpot(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('jackpot');
     const now = ctx.currentTime;
     [523, 659, 784, 1046, 1318].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -272,6 +285,7 @@ export class SoundFX {
   public playHonk(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('horn');
     const now = ctx.currentTime;
     for (const f of [392, 494]) {
       const osc = ctx.createOscillator();
@@ -291,6 +305,7 @@ export class SoundFX {
   public playCrash(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('crash');
     const now = ctx.currentTime;
     const len = Math.floor(ctx.sampleRate * 0.4);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -316,6 +331,7 @@ export class SoundFX {
    * and a sub-bass seat rumble. level 0 fades it all out and frees the nodes; call it ~10×/s.
    */
   public setStorm(level: number, wind: number, rumble = 0): void {
+    cues.sphereShow = this.enabled && level > 0.001 ? 1 : 0; // the music dips for the show (sound/music.ts)
     if (!this.enabled || level <= 0.001) {
       if (this.storm && this.ctx) {
         const s = this.storm;
@@ -396,6 +412,7 @@ export class SoundFX {
   public playThunder(intensity = 1, delay = 0): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('thunder');
     const now = ctx.currentTime + delay;
     const len = Math.floor(ctx.sampleRate * 3.2);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -424,6 +441,7 @@ export class SoundFX {
   public playBusted(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('busted');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();

@@ -1,0 +1,87 @@
+[
+  {
+    "id": "flamingo-north-gate-day",
+    "label": "The Flamingo's north doors from the LINQ Promenade: an open gateway under the neon script, the casino floor beyond (day)",
+    "time": "day",
+    "tp": [
+      50,
+      0.3,
+      -100.5
+    ],
+    "face": 0,
+    "cam": [
+      3.1416,
+      0.25,
+      7
+    ],
+    "maxCalls": 1811
+  },
+  {
+    "id": "flamingo-north-gate-night",
+    "label": "The Flamingo's north doors from the LINQ Promenade, lit (night)",
+    "time": "night",
+    "tp": [
+      50,
+      0.3,
+      -100.5
+    ],
+    "face": 0,
+    "cam": [
+      3.1416,
+      0.25,
+      7
+    ],
+    "maxCalls": 1634
+  },
+  {
+    "id": "palazzo-north-wall-day",
+    "label": "The Palazzo atrium's north wall from outside: arched windows, no door onto the waterfall pool (day)",
+    "time": "day",
+    "tp": [
+      34.3,
+      0.3,
+      -396
+    ],
+    "face": 0,
+    "cam": [
+      3.1416,
+      0.2,
+      9
+    ],
+    "maxCalls": 1711
+  },
+  {
+    "id": "palazzo-atrium-escalators-day",
+    "label": "The Palazzo atrium: the west escalator goes up and the east one comes down, treads moving, each with a mezzanine (day)",
+    "time": "day",
+    "tp": [
+      34.3,
+      0.3,
+      -378
+    ],
+    "face": 3.1416,
+    "cam": [
+      0,
+      0.18,
+      8
+    ],
+    "maxCalls": 1324
+  },
+  {
+    "id": "palazzo-atrium-mezzanine-day",
+    "label": "On the Palazzo atrium's west mezzanine, rail along its edge, the atrium floor below (day)",
+    "time": "day",
+    "tp": [
+      27.5,
+      4.55,
+      -388.1
+    ],
+    "face": 0,
+    "cam": [
+      3.1416,
+      0.3,
+      6
+    ],
+    "maxCalls": 1767
+  }
+]

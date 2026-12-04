@@ -5,6 +5,7 @@ import { buildPeople, GUEST_SHIRTS, Walkers, type Person } from './interiorKit';
 import { basic, car, mat, mesh, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { LedBoard } from './textures';
+import './midStripCatalogs';
 import { addBuilding, chainFenceInto, cobraPoleInto, flatRoad, lightPoolMat, ParkedLotBuilder, signBoard, treeClusterInto, WEST_RNG } from './westKit';
 
 /**
@@ -20,9 +21,17 @@ const ARENA_RZ = 26.5; // width radius (wide oval bowl facing plaza)
 
 export function buildTMobileArea(b: WorldBuilder): void {
   const mg = new Merger();
-  extendThePark(b, mg);
-  buildParkMGMPlazaEdge(b, mg);
-  buildNYNYCornerShops(b, mg);
+  const warmGlass = new THREE.MeshStandardMaterial({
+    color: 0x26201a,
+    emissive: 0xffc878,
+    emissiveIntensity: 0.3,
+    roughness: 0.22,
+    metalness: 0.3,
+  });
+  b.nightGlow(warmGlass, 0.25, 1.15);
+  extendThePark(b, mg, warmGlass);
+  buildParkMGMPlazaEdge(b, mg, warmGlass);
+  buildNYNYCornerShops(b, mg, warmGlass);
   buildToshibaPlaza(b, mg);
   buildArenaStructure(b, mg);
   buildFrankSinatraArenaSection(b, mg);
@@ -32,7 +41,7 @@ export function buildTMobileArea(b: WorldBuilder): void {
 
 // ================================================================ The Park & Park MGM Edge
 
-function extendThePark(b: WorldBuilder, mg: Merger): void {
+function extendThePark(b: WorldBuilder, mg: Merger, warmGlass: THREE.Material): void {
   // Continuous desert travertine promenade west from Park MGM (-63.5) across Toshiba Plaza to Arena East
   paving(b, -63.5, -114, 344, 376, '#cbb89c', '#a8957a', 4, L0);
   paving(b, -88, -116, 376, 421, '#b8ab98', '#968976', 4, L0);
@@ -99,14 +108,20 @@ function extendThePark(b: WorldBuilder, mg: Merger): void {
   // Top Round Roast Beef (north edge east of Park MGM tower)
   addBuilding(b, mg, { x: -57.5, z: 345.9, w: 7.4, d: 3.4, h: 4.0, wall: 0xf4f0e8, trim: 0xb82028, label: 'Top Round' });
   mg.box(mat(0xb82028, 0.55), -57.5, 3.05, 347.9, 7.6, 0.25, 1.0);
+  mg.box(warmGlass, -57.5, 1.75, 347.58, 3.4, 1.1, 0.1); // serving window
+  mg.box(mat(0xb82028, 0.55), -57.5, 1.1, 347.8, 3.8, 0.12, 0.5); // counter ledge
   signBoard(b, 'TOP ROUND', '#ffffff', '#c8202e', 6.4, 0.9, -57.5, 3.8, 347.7, 0, 'ROAST BEEF • CUSTARD', 0.12);
   b.zone('Top Round • The Park', -62, -53, 344, 350);
+  b.shopSpots.push({ kind: 'store', catalog: 'top-round', position: new THREE.Vector3(-57.5, 0, 349.5), radius: 2.4, label: 'Top Round', hint: 'roast beef and custard' });
 
   // Luke's Lobster (cedar & navy shack near Strip entry of The Park)
   addBuilding(b, mg, { x: -35.5, z: 345.9, w: 6.4, d: 3.2, h: 3.8, wall: 0x7c5838, trim: 0x163258, label: "Luke's Lobster" });
   mg.box(mat(0x163258, 0.7), -35.5, 2.9, 347.8, 6.5, 0.22, 0.9);
+  mg.box(warmGlass, -35.5, 1.75, 347.48, 3.0, 1.1, 0.1); // serving window
+  mg.box(mat(0x163258, 0.7), -35.5, 1.1, 347.7, 3.4, 0.12, 0.5); // counter ledge
   signBoard(b, "LUKE'S LOBSTER", '#163258', '#f6efe0', 5.8, 0.85, -35.5, 3.65, 347.6, 0, 'MAINE LOBSTER ROLLS', 0.12);
   b.zone("Luke's Lobster • The Park", -39.5, -31.5, 344, 350);
+  b.shopSpots.push({ kind: 'store', catalog: 'lukes-lobster', position: new THREE.Vector3(-35.5, 0, 349.4), radius: 2.4, label: "Luke's Lobster", hint: 'lobster rolls' });
 
   // Hello Kitty Cafe (pink & white pop-up bow kiosk, south half of The Park near Bliss Dance)
   const pink = mat(0xf69ac0, 0.65);
@@ -119,26 +134,21 @@ function extendThePark(b: WorldBuilder, mg: Merger): void {
   mg.box(basic(0xff52a2), -39.5, 4.05, 362.4, 0.36, 0.36, 0.28);
   b.collider(-42.2, -36.8, 362.3, 365.3, 0, 3.6, true);
   signBoard(b, 'HELLO KITTY CAFE', '#ff64aa', '#ffffff', 5.2, 0.85, -39.5, 2.95, 362.2, Math.PI, 'TREATS • COFFEE', 0.1);
+  mg.box(warmGlass, -39.5, 1.5, 362.28, 3.0, 1.1, 0.1); // serving window (park side)
+  mg.box(pink, -39.5, 0.9, 362.1, 3.4, 0.12, 0.5); // counter ledge
   // Strip-facing east counter window & striped pink emblem so Strip visitors see the front as they walk in
   mg.box(basic(0xfff0f6), -36.75, 1.65, 363.8, 0.1, 1.4, 2.0);
   signBoard(b, 'HELLO KITTY', '#ff64aa', '#ffffff', 2.8, 0.72, -36.68, 2.95, 363.8, Math.PI / 2, 'CAFE', 0.08);
   b.zone('Hello Kitty Cafe', -43, -36, 360, 366);
+  b.shopSpots.push({ kind: 'store', catalog: 'hello-kitty-cafe', position: new THREE.Vector3(-39.5, 0, 360.7), radius: 2.4, label: 'Hello Kitty Cafe', hint: 'treats and coffee' });
 
   // Extended zone
   b.zone('The Park', -84, -63.5, 344, 376);
 }
 
-function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger): void {
+function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger, warmGlass: THREE.Material): void {
   // ---- Eataly (Park MGM Strip/Park corner arcade facing south into The Park at z = 344)
   const stone = mat(0xdcd1be, 0.72);
-  const warmGlass = new THREE.MeshStandardMaterial({
-    color: 0x26201a,
-    emissive: 0xffc878,
-    emissiveIntensity: 0.3,
-    roughness: 0.22,
-    metalness: 0.3,
-  });
-  b.nightGlow(warmGlass, 0.25, 1.15);
   const greenAwning = mat(0x1e4d30, 0.75);
   addBuilding(b, mg, { x: -37.5, z: 339.8, w: 19, d: 6.4, h: 7.5, wall: 0xcabaa0, trim: 0x3a2c20, label: 'Eataly' });
   // Arched storefront colonnade facing south (+z)
@@ -155,11 +165,12 @@ function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger): void {
   // Patio bistro tables outside Eataly
   const tableTop = mat(0xebe3d5, 0.55);
   const pole = mat(0x2a2d32, 0.5, 0.7);
-  for (const tx of [-44, -39, -34, -30]) {
+  for (const tx of [-44, -30]) {
     mg.beam(pole, v3(tx, 0, 345.0), v3(tx, 0.74, 345.0), 0.05, 5);
     mg.at(tableTop, new THREE.CylinderGeometry(0.65, 0.65, 0.08, 10), tx, 0.76, 345.0);
   }
   b.zone('Eataly • Park MGM', -47, -28, 336, 346);
+  b.shopSpots.push({ kind: 'store', catalog: 'eataly-park', position: new THREE.Vector3(-42.8, 0, 345.0), radius: 3.0, label: 'Eataly', hint: 'pizza, pasta and gelato' });
 
   // ---- Dolby Live (Park MGM Theater facing south onto Toshiba Plaza)
   const darkMetal = mat(0x1b1d24, 0.45, 0.65);
@@ -187,9 +198,10 @@ function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger): void {
     b.collider(cx - 0.28, cx + 0.28, 359.5, 360.1, 0, 4.6, true);
   }
   signBoard(b, 'DOLBY LIVE', '#120816', '#ff3490', 14, 2.2, -97.5, 6.2, 360.6, 0, 'PARK MGM • 5,200-SEAT THEATER');
-  signBoard(b, 'TONIGHT • RESIDENCY LIVE', '#18101c', '#ffe29c', 5.2, 1.35, -101.5, 2.6, 356.15, 0, 'DOORS 7 PM', 0.12);
-  signBoard(b, 'BOX OFFICE & VIP', '#18101c', '#74e8ff', 5.2, 1.35, -93.5, 2.6, 356.15, 0, 'WILL CALL', 0.12);
+  signBoard(b, 'TONIGHT • RESIDENCY LIVE', '#18101c', '#ffe29c', 5.2, 1.35, -101.5, 2.6, 356.55, 0, 'DOORS 7 PM', 0.12);
+  signBoard(b, 'BOX OFFICE & VIP', '#18101c', '#74e8ff', 5.2, 1.35, -93.5, 2.6, 356.55, 0, 'WILL CALL', 0.12);
   b.zone('Dolby Live (Park MGM)', -117, -78, 344, 361);
+  b.shopSpots.push({ kind: 'store', catalog: 'pmgm-dolby', position: new THREE.Vector3(-93.5, 0, 358.2), radius: 2.4, label: 'Dolby Live Box Office (Will Call)', hint: 'tickets and will call' });
 
   // ---- Beerhaus (south border of The Park west of NYNY north wall, open plaza to north!)
   const brick = mat(0x6e3a2b, 0.85);
@@ -215,21 +227,30 @@ function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger): void {
   signBoard(b, 'BEERHAUS', '#1d140e', '#ffd448', 8.2, 1.35, -73, 4.2, 371.95, Math.PI, 'CRAFT BEER • BRATS • GAMES');
   signBoard(b, 'BEERHAUS', '#1d140e', '#ffd448', 4.4, 1.0, -78.85, 4.2, 374.5, -Math.PI / 2, 'BEER GARDEN', 0.12);
   b.zone('Beerhaus • The Park', -79.5, -66.5, 367, 377);
+  b.shopSpots.push({ kind: 'store', catalog: 'beerhaus-park', position: new THREE.Vector3(-73, 0, 369.9), radius: 2.8, label: 'Beerhaus', hint: 'beer and brats' });
 }
 
-function buildNYNYCornerShops(b: WorldBuilder, mg: Merger): void {
+function buildNYNYCornerShops(b: WorldBuilder, mg: Merger, warmGlass: THREE.Material): void {
   // Shake Shack at NYNY's NE corner facing Strip & The Park (clear of Coaster at x <= -33.5)
   addBuilding(b, mg, { x: -26.5, z: 380.2, w: 7.4, d: 6.4, h: 5.4, wall: 0x2b2e33, trim: 0x4ca64a, label: 'Shake Shack' });
   mg.box(mat(0x7c5a3c, 0.8), -26.5, 3.4, 376.95, 7.2, 1.8, 0.25); // wood siding fascia
   mg.box(mat(0x1f2226, 0.5), -26.5, 3.2, 376.1, 7.6, 0.2, 1.8); // Park canopy
   signBoard(b, 'SHAKE SHACK', '#101c12', '#5ce65a', 6.8, 1.15, -26.5, 4.6, 376.8, Math.PI, 'BURGERS • SHAKES • FRIES');
   signBoard(b, 'SHAKE SHACK', '#101c12', '#5ce65a', 5.6, 1.05, -22.65, 4.6, 380.2, Math.PI / 2, '3790 S LAS VEGAS BLVD');
+  mg.box(warmGlass, -22.74, 1.9, 378.6, 0.12, 1.8, 2.6); // order window
+  mg.box(mat(0x1f2226, 0.5), -22.74, 1.1, 382.2, 0.12, 2.2, 1.3); // door
+  mg.box(mat(0x4ca64a, 0.75), -22.2, 3.0, 380.2, 1.1, 0.18, 6.2); // awning over the window and door
   b.zone('Shake Shack • NYNY', -31, -22, 375, 384);
+  b.shopSpots.push({ kind: 'store', catalog: 'shake-shack-park', position: new THREE.Vector3(-21.2, 0, 380.2), radius: 2.4, label: 'Shake Shack', hint: 'burgers and shakes' });
 
   // Tom's Watch Bar immediately south (north of Brooklyn Bridge 392)
   addBuilding(b, mg, { x: -26.8, z: 387.4, w: 7.0, d: 5.2, h: 6.0, wall: 0x1a263a, trim: 0xd4a440, label: "Tom's Watch Bar" });
   signBoard(b, "TOM'S WATCH BAR", '#0c182c', '#ffd652', 6.4, 1.15, -23.15, 4.8, 387.4, Math.PI / 2, 'ALL SPORTS • 360° SCREENS');
+  mg.box(warmGlass, -23.24, 1.9, 386.0, 0.12, 1.8, 2.6); // lit window
+  mg.box(mat(0x1f2226, 0.5), -23.24, 1.1, 389.0, 0.12, 2.2, 1.3); // door
+  mg.box(mat(0xd4a440, 0.75), -22.7, 3.0, 387.4, 1.1, 0.18, 6.2); // awning over the window and door
   b.zone("Tom's Watch Bar • NYNY", -31, -22, 384, 391);
+  b.shopSpots.push({ kind: 'store', catalog: 'toms-watch-bar', position: new THREE.Vector3(-21.4, 0, 387.4), radius: 2.4, label: "Tom's Watch Bar", hint: 'wings and beer' });
 }
 
 // ================================================================ Toshiba Plaza
@@ -436,39 +457,49 @@ function drawTMobileWordmark(
 }
 
 function makeArenaBronzeTex(): { map: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } {
+  // The real skin is champagne-bronze anodised aluminium in tall vertical fins, tied together by a few ribbed
+  // horizontal bands. No per-panel random shading: that read as brick from across the plaza.
   const map = canvasTex(512, 512, (ctx) => {
     ctx.fillStyle = '#c9ad88';
     ctx.fillRect(0, 0, 512, 512);
-    const cols = 36;
+    const cols = 48;
     const cw = 512 / cols;
-    const rows = 8;
-    const rh = 512 / rows;
     const R = WEST_RNG(717);
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const shade = 0.88 + R() * 0.24;
-        const cr = Math.min(255, Math.round(208 * shade));
-        const cg = Math.min(255, Math.round(180 * shade));
-        const cb = Math.min(255, Math.round(142 * shade));
-        ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-        ctx.fillRect(c * cw, r * rh, cw, rh);
-        // slim vertical metallic fin highlight & dark reveal
-        ctx.fillStyle = 'rgba(255,232,200,0.28)';
-        ctx.fillRect(c * cw + 1, r * rh, 2.2, rh);
-        ctx.fillStyle = 'rgba(42,28,18,0.42)';
-        ctx.fillRect(c * cw, r * rh, 1.4, rh);
-      }
-      ctx.fillStyle = 'rgba(46,32,20,0.34)';
-      ctx.fillRect(0, r * rh, 512, 2);
+    for (let c = 0; c < cols; c++) {
+      // each fin is one long tone; neighbours alternate slightly lighter / darker so the rhythm is vertical
+      const shade = (c % 2 === 0 ? 1.02 : 0.93) + R() * 0.05;
+      const cr = Math.min(255, Math.round(206 * shade));
+      const cg = Math.min(255, Math.round(176 * shade));
+      const cb = Math.min(255, Math.round(136 * shade));
+      ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+      ctx.fillRect(c * cw, 0, cw, 512);
+      // bright champagne edge on the lit side of the fin, dark shadow reveal on the other
+      ctx.fillStyle = 'rgba(255,236,206,0.34)';
+      ctx.fillRect(c * cw + 1, 0, 2.4, 512);
+      ctx.fillStyle = 'rgba(40,26,16,0.5)';
+      ctx.fillRect(c * cw, 0, 1.6, 512);
+    }
+    // four ribbed bands per tile: a thin dark joint, a lighter lip under it, then a soft top-to-bottom fall-off
+    for (let r = 0; r < 4; r++) {
+      const y = r * 128;
+      const fall = ctx.createLinearGradient(0, y, 0, y + 128);
+      fall.addColorStop(0, 'rgba(255,238,210,0.10)');
+      fall.addColorStop(1, 'rgba(60,40,24,0.14)');
+      ctx.fillStyle = fall;
+      ctx.fillRect(0, y, 512, 128);
+      ctx.fillStyle = 'rgba(38,26,16,0.55)';
+      ctx.fillRect(0, y, 512, 3);
+      ctx.fillStyle = 'rgba(255,230,196,0.3)';
+      ctx.fillRect(0, y + 3, 512, 2);
     }
   });
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const roughnessMap = canvasTex(256, 256, (ctx) => {
     ctx.fillStyle = 'rgb(0,82,0)';
     ctx.fillRect(0, 0, 256, 256);
-    for (let c = 0; c < 36; c++) {
+    for (let c = 0; c < 48; c++) {
       ctx.fillStyle = c % 2 === 0 ? 'rgb(0,62,0)' : 'rgb(0,104,0)';
-      ctx.fillRect(c * (256 / 36) + 1, 0, 5, 256);
+      ctx.fillRect(c * (256 / 48) + 1, 0, 3.5, 256);
     }
   });
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;

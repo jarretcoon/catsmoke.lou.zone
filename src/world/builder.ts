@@ -5,6 +5,8 @@ import type { Rideable } from '../rides';
 import type { RestaurantDef } from './food';
 import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
+import { type SeatSpot, seatRideable } from './seats';
+import { resetUsable } from './usable';
 
 export interface PlatformBox {
   minX: number;
@@ -53,6 +55,8 @@ export interface ShopSpot {
   hint?: string;
   /** A long counter: the spot is the segment position..end (F works along the whole desk). */
   end?: THREE.Vector3;
+  /** A gaming table that answers F with a menu (a private poker game): it works for a table that looks usable. */
+  gaming?: boolean;
 }
 
 export interface Zone {
@@ -97,6 +101,19 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /**
+   * The street crowd's people, for Lou's hustle [B] (streetCrowd.ts fills these in): `nearest` is the closest adult within `r` m of a
+   * spot who can be hustled (-1 for nobody), `cooling` says they were hustled lately, `hasCamera` that they would take a photo, and
+   * `hustle` has them stop, turn to Lou and say something (a speech bubble) for `secs` seconds.
+   */
+  life: {
+    nearest: (_x: number, _z: number, _r: number): number => -1,
+    cooling: (_i: number): boolean => false,
+    hasCamera: (_i: number): boolean => false,
+    hustle: (_i: number, _text: string, _secs: number): void => {},
+    /** Somebody drawn within `r` m of a spot, written to `out` when given (the street's animals keep clear of walkers). */
+    walkerNear: (_x: number, _z: number, _r: number, _out?: { x: number; z: number }): boolean => false,
+  },
 };
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. The smallest zone at a spot wins, so a room whose name has none of the words in the first line (a bar, a poker room, a mall) has to be named here too. */
@@ -115,7 +132,13 @@ export class WorldBuilder {
   readonly nightMaterials: NightMaterial[] = [];
   readonly lights: LightAnchor[] = [];
   readonly rideables: Rideable[] = [];
+  /** Every bench, lounger, pool edge and step Lou can sit on (also registered in `rideables`): seats.ts. */
+  readonly seats: SeatSpot[] = [];
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
+  /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
+  readonly resetters: Array<() => () => void> = [];
+  /** Check-only: builds every interior that waits for the cat to come near, so the usable report (usable.ts) sees them all. */
+  readonly prebuild: Array<() => void> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];
@@ -128,6 +151,7 @@ export class WorldBuilder {
 
   constructor(readonly scene: THREE.Scene) {
     scene.add(this.root);
+    resetUsable(); // the "looks usable" list (usable.ts) starts empty with the world
   }
 
   add<T extends THREE.Object3D>(obj: T, x?: number, y?: number, z?: number, rotY?: number): T {
@@ -168,6 +192,13 @@ export class WorldBuilder {
     m.receiveShadow = true;
     this.root.add(m);
     return m;
+  }
+
+  /** Somewhere Lou can sit ([G]): a bench, a lounger, a cabana daybed, a pool edge, steps (seats.ts). */
+  seat(s: SeatSpot): void {
+    s.id = `seat-${s.kind}-${this.seats.length + 1}`;
+    this.seats.push(s);
+    this.rideables.push(seatRideable(s, s.id, this));
   }
 
   zone(name: string, minX: number, maxX: number, minZ: number, maxZ: number): void {
@@ -215,6 +246,14 @@ export class WorldBuilder {
   nightGlow(m: THREE.MeshStandardMaterial, day: number, night: number): THREE.MeshStandardMaterial {
     this.nightMaterials.push({ mat: m, day, night });
     return m;
+  }
+
+  /**
+   * Register a moving thing (traffic, a crowd) for the PR check (`__game.resetSim`). `capture` runs once, when the game
+   * has finished starting up and nothing has moved, and returns the function that puts the thing back to that state.
+   */
+  onReset(capture: () => () => void): void {
+    this.resetters.push(capture);
   }
 
   every(fn: (dt: number, t: number, night: number) => void): void {

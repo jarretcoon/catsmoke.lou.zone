@@ -35,6 +35,18 @@ export interface GameStats {
   vapeTricks: number;
   bigClouds: number;
   missionsDone: string[];
+  /** Times he sat down on a bench, lounger, pool edge or steps (src/world/seats.ts), and which spots ("x,z" metres). */
+  seatsTaken: number;
+  seatsVisited: string[];
+  /** Degen Points spent on Legend perks (src/legend.ts). The rank is the total earned; what he can spend is earned − spent. */
+  degenSpent: number;
+}
+
+/** A mission in progress, so a refresh (or the phone dying) doesn't lose it. */
+export interface MissionSave {
+  id: string;
+  step: number;
+  progress: number;
 }
 
 /**
@@ -61,6 +73,14 @@ export interface GameState {
   position: [number, number, number];
   yaw: number;
   stats: GameStats;
+  /** Legend perks bought with Degen Points; they stay across new runs. */
+  perks: string[];
+  /** Endless Legend goals: how many tiers of each family he has finished, and the stat each started counting from. */
+  legend: Record<string, number>;
+  legendBase: Record<string, number>;
+  /** How many finished runs came before this one (each adds to goal payouts). */
+  legacy: number;
+  mission: MissionSave | null;
   savedAt: number;
 }
 
@@ -72,7 +92,7 @@ export function defaultState(): GameState {
     cigBurn: 100,
     isLit: true,
     deviceMode: 'cig',
-    hasVapeMod: true,
+    hasVapeMod: false, // the Neon Mod is bought at ABC Stores
     vapeJuice: 60,
     vapeFlavor: 'Blue Razz',
     vip: false,
@@ -116,7 +136,15 @@ export function defaultState(): GameState {
       vapeTricks: 0,
       bigClouds: 0,
       missionsDone: [],
+      seatsTaken: 0,
+      seatsVisited: [],
+      degenSpent: 0,
     },
+    perks: [],
+    legend: {},
+    legendBase: {},
+    legacy: 0,
+    mission: null,
     savedAt: 0,
   };
 }
@@ -162,6 +190,19 @@ const num = (v: unknown, fallback: number, min = -Infinity, max = Infinity): num
 const flag = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
 const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length < 64))].slice(0, 400) : []);
+/** A plain { name: number } record (Legend tiers and baselines) with every key and value checked. */
+const record = (v: unknown, min: number, max: number): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  for (const [k, n] of Object.entries(v as Record<string, unknown>).slice(0, 64)) if (k.length < 40 && finite(n)) out[k] = Math.round(Math.min(max, Math.max(min, n)));
+  return out;
+};
+const missionSave = (v: unknown): MissionSave | null => {
+  if (!v || typeof v !== 'object') return null;
+  const m = v as Record<string, unknown>;
+  if (typeof m.id !== 'string' || m.id.length > 64 || !finite(m.step) || !finite(m.progress)) return null;
+  return { id: m.id, step: Math.round(Math.min(50, Math.max(0, m.step))), progress: Math.min(1e9, Math.max(0, m.progress)) };
+};
 const FLAVORS = Object.keys(FLAVOR_COLORS) as VapeFlavor[];
 const TIME_PRESETS: readonly TimePreset[] = ['day', 'sunset', 'night', 'auto'];
 
@@ -201,6 +242,11 @@ function migrate(raw: unknown): GameState | null {
     position: where ? [p[0] as number, p[1] as number, p[2] as number] : base.position,
     yaw: num(r.yaw, base.yaw, -1000, 1000),
     stats: stats as unknown as GameStats,
+    perks: ids(r.perks),
+    legend: record(r.legend, 0, 999),
+    legendBase: record(r.legendBase, 0, 1e12),
+    legacy: Math.round(num(r.legacy, 0, 0, 99)),
+    mission: missionSave(r.mission),
     savedAt: num(r.savedAt, 0, 0),
   };
 }

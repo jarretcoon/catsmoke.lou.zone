@@ -1,18 +1,22 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { lightPool, lotLight } from './backOfHouse';
+import { lightPool, lotLight, parkedCar } from './backOfHouse';
+import { buildAirportShuttle } from './airportShuttle';
+import { noteParkedGroup } from './carPool';
 import { mat } from './props';
 import { L1, Merger, canvasTex, ground, v3 } from './southKit';
 import { signBoard } from './westKit';
+import './vacantLotCatalogs';
 
 type ChainLink = (b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: number, z1: number, h?: number, barbed?: boolean) => void;
 
 /**
  * The Strip Rental Car Center on the north-west corner of the Hacienda lot (x 22…58, z 719…749), behind the lot's
  * Strip fence: a counter building whose lit glass front (Hertz, Avis, Enterprise, National, with agents and a queue)
- * faces the Strip, a fenced yard of rental cars in rows, a white airport shuttle bus nosed in by the north fence, and
- * a pole sign. Lot lights over warm pools carry it at night. (The real centre is off the airport's south side, past
- * the map edge, so the game stands one on the Strip with its shuttle to Terminal 1.)
+ * faces the Strip (each brand's counter sells from its own menu, vacantLotCatalogs.ts), a fenced yard of rental cars
+ * in rows (real parked cars Lou can drive off in), a pole sign, and the stop of the airport shuttle (airportShuttle.ts:
+ * a bus that loops between this curb and Terminal 1's, and Lou can ride). Lot lights over warm pools carry it at night.
+ * (The real centre is off the airport's south side, past the map edge, so the game stands one on the Strip.)
  */
 export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainLink): void {
   const X0 = 22;
@@ -70,7 +74,7 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
     ctx.fillStyle = '#ffe9a0';
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('AIRPORT SHUTTLE EVERY 6 MINUTES  •  RETURNS AT THE REAR GATE', w / 2, h - 8);
+    ctx.fillText('AIRPORT SHUTTLE  •  STOP ON THE STRIP CURB  •  TERMINAL 1', w / 2, h - 8);
   });
   const frontMat = new THREE.MeshStandardMaterial({ map: front, emissiveMap: front, emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.4 });
   b.nightGlow(frontMat, 0.35, 0.8);
@@ -78,36 +82,37 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
   fg.translate(BX0 - 0.04, 2.25, bz);
   mg.add(fg, frontMat);
   signBoard(b, 'RENTAL CAR CENTER', '#1f4a8a', '#ffe9a0', 12, 1.2, BX0 - 0.2, 5.65, bz, -Math.PI / 2, 'ALL THE MAJOR BRANDS • SHUTTLE TO THE AIRPORT', 0.2);
+  // the four brand counters behind the glass, one spot each (they open their own menus)
+  const counters: Array<[string, string, string, string]> = [
+    ['rcc-hertz', 'Hertz counter', 'damage waivers, snacks, keytags', '727.2'],
+    ['rcc-avis', 'Avis counter', 'damage waivers, snacks, mugs', '732.4'],
+    ['rcc-enterprise', 'Enterprise counter', 'damage waivers, snacks, pens', '737.5'],
+    ['rcc-national', 'National counter', 'damage waivers, snacks, keytags', '742.7'],
+  ];
+  for (const [catalog, label, hint, z] of counters) {
+    b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(23.4, 0, Number(z)), radius: 2.7, label, hint });
+  }
 
-  // the yard: four rows of rental cars nosed north-south (every colour a rental fleet has)
-  const palette = [0xf2f2f0, 0x2a2d33, 0x9aa0a8, 0x1f3f7a, 0xb8201e, 0xd9d9d6, 0x6c7078].map((c) => mat(c, 0.45, 0.3));
+  // the yard: four rows of rental cars nosed north-south. They are real parked cars: each can be driven off.
   const glass = mat(0x1d2630, 0.2, 0.4);
   const paint = mat(0xe9e9e4, 0.8);
   let n = 0;
-  for (const zc of [727.5, 733.5, 739.5, 745.2]) {
+  for (const [ri, zc] of [727.5, 733.5, 739.5, 745.2].entries()) {
     for (let k = 0; k <= 8; k++) mg.box(paint, 37.4 + k * 2.5, 0.045, zc, 0.1, 0.01, 4.8);
     for (let k = 0; k < 8; k++) {
       if ((k * 7 + Math.round(zc)) % 11 === 0) continue; // a gap here and there, the cars that are out
       const x = 38.65 + k * 2.5;
-      const body = palette[n++ % palette.length];
-      mg.box(body, x, 0.62, zc, 1.8, 0.7, 4.3, 0, true);
-      mg.box(glass, x, 1.2, zc - 0.1, 1.55, 0.5, 2.4);
-      mg.box(body, x, 1.47, zc - 0.1, 1.5, 0.06, 2.2);
+      const c = parkedCar(2600 + n++);
+      c.position.set(x, 0, zc);
+      c.rotation.y = ri % 2 === 0 ? 0 : Math.PI;
+      b.add(c);
+      const L = (c.userData.park as { length: number }).length;
+      noteParkedGroup(b, c, b.collider(x - 1.0, x + 1.0, zc - L / 2, zc + L / 2, 0, 1.6, true));
     }
-    b.collider(37.4, 57.4, zc - 2.2, zc + 2.2, 0, 1.6, true);
   }
 
-  // the airport shuttle: a white bus nosed in by the north fence
-  const bus = mat(0xf4f4f2, 0.5);
-  const bx = 49;
-  const bzz = 721.6;
-  mg.box(bus, bx, 1.65, bzz, 8.4, 2.5, 2.6, 0, true);
-  mg.box(mat(0x1f4a8a, 0.5), bx, 1.2, bzz, 8.45, 0.5, 2.65);
-  mg.box(glass, bx, 2.1, bzz + 1.33, 7.4, 0.9, 0.06);
-  mg.box(glass, bx, 2.1, bzz - 1.33, 7.4, 0.9, 0.06);
-  for (const wx of [-2.6, 2.6]) for (const wz of [-1.35, 1.35]) mg.box(mat(0x16171a, 0.9), bx + wx, 0.45, bzz + wz, 1.0, 0.9, 0.3);
-  b.collider(bx - 4.2, bx + 4.2, bzz - 1.3, bzz + 1.3, 0, 2.9, true);
-  signBoard(b, 'AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 4.4, 0.8, bx, 3.2, bzz + 1.45, 0, 'HARRY REID TERMINAL 1', 0.1);
+  // the airport shuttle: a moving bus with a stop on the Strip curb in front of the counters (airportShuttle.ts)
+  buildAirportShuttle(b);
 
   // a pole sign by the north-west corner, readable from the Strip
   mg.beam(mat(0x4a4e56, 0.5, 0.6), v3(23.4, 0, 721.5), v3(23.4, 7.4, 721.5), 0.2, 8, 0.16, true);

@@ -4,6 +4,9 @@
 // 2. Serves the check build in dist-check/ (`bun run build:check`, the live build plus the dev hooks),
 //    opens it in headless Chromium with software WebGL (GitHub's machines have no GPU), and checks it
 //    reaches "Ready" with no console errors.
+// 2b. Walkability (shard 1 only): floods the Sphere's real colliders with the cat's own movement function (src/world/walkCheck.ts) and
+//    fails on any spot Lou can stand on that has no way back to the street (the 12-03 trap under the bowl: a cat that stepped off the pit
+//    landed in the glass ring with no way out). Prints every pocket with its bounds, so the fix is a stair, a wall or a floor right there.
 // 3. Starts a new game and takes the fixed postcard snapshots in checks/postcards.json and checks/postcards.d/*.json. Each one is
 //    measured: draw calls (the same on any machine, so it catches heavy changes), how much of the
 //    picture is blown out to white, and whether it came out black.
@@ -16,12 +19,13 @@
 //                       scripts/merge-check.mjs joins them. The size and first-load parts run in shard 1 only.)
 //          --out=dir (write there instead of check-out/)
 //          --list (print the views this run would take, and stop)
+//          --reverse (take the views in the opposite order: the counts must come out the same)
 
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { callsAllowed, parseShard, shardViews, summaryLines } from './check-report.mjs';
+import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards } from './postcards-config.mjs';
 
 const ROOT = process.cwd();
@@ -34,7 +38,9 @@ const OUT = path.resolve(ROOT, arg('out') ?? 'check-out');
 const useGpu = args.includes('--gpu');
 const only = arg('only')?.split(',');
 const shard = parseShard(arg('shard'));
-const views = shardViews(only ? cfg.views.filter((v) => only.includes(v.id)) : cfg.views, shard);
+const picked = shardViews(only ? cfg.views.filter((v) => only.includes(v.id)) : cfg.views, shard);
+// --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
+const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.
 const firstShard = !shard || shard.i === 1;
 
@@ -109,6 +115,26 @@ const browser = await chromium.launch({
   args: [...gpuArgs, '--autoplay-policy=no-user-gesture-required'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+// The same random numbers on every run (the world builds and the sim rolls the same way), and `__reseed` puts the
+// stream back at its start before each view. The page clock is frozen with the game loop (see `__game.freeze`).
+await page.addInitScript(() => {
+  window.__freezeEarly = true; // the game loop never starts: see `__game.freeze`
+  const stream = (s) => {
+    let a = s >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  let next = stream(1);
+  Math.random = () => next();
+  window.__reseed = (s = 1) => {
+    next = stream(s);
+  };
+});
 const errors = [];
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
@@ -118,7 +144,9 @@ page.on('requestfailed', (r) => errors.push(`request failed: ${r.url().replace(u
 
 const t0 = Date.now();
 let loadSeconds = null;
+let usable = null;
 const views_out = [];
+let walkInfo = null;
 try {
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
@@ -131,12 +159,22 @@ try {
   if (!(await page.evaluate(() => !!window.__game))) throw new Error('the check build has no dev hooks (build it with `bun run build:check`)');
   await page.click('#btn-new-game');
   await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });
+  // The intro comic waits for a key: skip it now, so the game has started (Lou at the spawn, camera behind him, the
+  // night) before any view, and none of them is the one that starts it.
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
+  // From here the world moves only when a view steps it: no traffic, crowd or signal drifts between views.
+  await page.evaluate(() => window.__game.freeze());
+
 
   // ---------------------------------------------------------------- 3. postcards
   for (const v of views) {
     const started = Date.now();
-    // [G] and the movement keys only work once the game has started: skip the intro comic first if it's still up.
-    if ((v.ride || v.keys || v.press) && (await page.evaluate(() => document.querySelector('.intro')?.hidden === false))) await page.keyboard.press('Escape');
+    // Every view starts from the same clock, traffic, crowd and random numbers, whatever ran before it.
+    await page.evaluate(() => {
+      window.__game.resetSim();
+      window.__reseed(1);
+    });
     if (v.ride) {
       // Walk up to the ride (first whose id starts with v.ride) and press [G] like a player would.
       await page.evaluate((v) => {
@@ -155,6 +193,11 @@ try {
     const r = await page.evaluate(async (v) => {
       const g = window.__game;
       if (v.time) g.world.setTimePreset(v.time);
+      if (v.weather) {
+        // a weather view (the check is pinned to clear otherwise): jump straight to the mood, undo it after the shot
+        g.world.weather.setMode(v.weather, false);
+        g.world.weather.snapTo(v.weather);
+      }
       if (v.sphereT !== undefined && window.__sphere) window.__sphere.showT = v.sphereT;
       if (v.airT !== undefined && window.__airport) window.__airport.t = v.airT;
       if (v.tp && !v.ride) g.tp(v.tp[0], v.tp[1], v.tp[2]);
@@ -167,7 +210,10 @@ try {
         g.tp(p.x, p.y, p.z); // the follow camera trails a running cat: frame him again
       }
       g.bench(1); // first frame after a move compiles shaders
-      const b = g.bench(2);
+      // measured twice, a frame apart: the sim is frozen, so the two should agree, and the larger counts
+      const b1 = g.bench(2);
+      const b2 = g.bench(2);
+      const b = { calls: Math.max(b1.calls, b2.calls), tris: Math.max(b1.tris, b2.tris), jitter: Math.abs(b1.calls - b2.calls) };
       const shot = g.snap(0.82);
       if (v.keys) g.keys.clear();
       const img = new Image();
@@ -190,8 +236,12 @@ try {
       }
       const n = d.length / 4;
       if (window.__sphere) window.__sphere.showT = -1;
+      if (v.weather) {
+        g.world.weather.setMode('clear', false);
+        g.world.weather.snapTo('clear');
+      }
       const p = g.catHolder.position;
-      return { shot, calls: b.calls, tris: b.tris, mean: sum / n, blownPct: (100 * blown) / n, darkPct: (100 * dark) / n, zone: g.world.getZoneName(p.x, p.z) };
+      return { shot, calls: b.calls, jitter: b.jitter, tris: b.tris, mean: sum / n, blownPct: (100 * blown) / n, darkPct: (100 * dark) / n, zone: g.world.getZoneName(p.x, p.z) };
     }, v);
     if (v.ride) await page.keyboard.press('g'); // get up again
     if (v.press) {
@@ -204,9 +254,65 @@ try {
     const out = { id: v.id, label: v.label, time: v.time, maxCalls: v.maxCalls, ...r, seconds: (Date.now() - started) / 1000 };
     views_out.push(out);
     if (r.mean < 4) failures.push(`${v.label}: the picture came out black`);
-    if (v.maxCalls && r.calls > callsAllowed(v.maxCalls)) failures.push(`${v.label}: ${fmt(r.calls)} draw calls, over its budget of ${fmt(v.maxCalls)} (plus 3% for run-to-run noise)`);
+    if (v.maxCalls && r.calls > callsAllowed(v.maxCalls)) failures.push(`${v.label}: ${fmt(r.calls)} draw calls, over its budget of ${fmt(v.maxCalls)} (plus 3%)`);
     if (r.blownPct > cfg.blownOutWarnPct) warnings.push(`${v.label}: ${fmt(r.blownPct, 1)}% of the picture is blown out to white`);
-    console.log(`${v.id.padEnd(16)} calls ${String(r.calls).padStart(5)}  tris ${fmt(r.tris).padStart(10)}  mean ${fmt(r.mean, 1).padStart(5)}  blown ${fmt(r.blownPct, 2).padStart(5)}%  dark ${fmt(r.darkPct, 1).padStart(4)}%  ${out.seconds.toFixed(1)}s  ${r.zone}`);
+    console.log(`${v.id.padEnd(16)} calls ${String(r.calls).padStart(5)}${r.jitter ? `~${r.jitter}` : '  '}  tris ${fmt(r.tris).padStart(10)}  mean ${fmt(r.mean, 1).padStart(5)}  blown ${fmt(r.blownPct, 2).padStart(5)}%  dark ${fmt(r.darkPct, 1).padStart(4)}%  ${out.seconds.toFixed(1)}s  ${r.zone}`);
+  }
+
+  // ---------------------------------------------------------------- 4. walkability and Stuck? (last: the Stuck? test moves Lou and runs the game on, so every postcard above is taken exactly as it was without this)
+  if (firstShard) {
+    try {
+      const walk = await page.evaluate(() => window.__game.walkCheck({ grid: 0.5 }));
+      walkInfo = { grid: walk.grid, spots: walk.nodes, pockets: walk.pockets.length, shoves: walk.glitches, seconds: +walk.seconds.toFixed(1) };
+      for (const p of walk.pockets) {
+        const at = `x ${p.x[0]}..${p.x[1]}, z ${p.z[0]}..${p.z[1]}, height ${p.y[0]}..${p.y[1]} m from the Sphere's centre`;
+        failures.push(
+          `Walkability: ${p.enterable ? 'Lou can get into' : 'there is'} a pocket at the Sphere that has no way back to the street (${fmt(p.areaM2, 0)} m², ${at}, e.g. world ${p.sample.map((v) => v.toFixed(1)).join(', ')}). ` +
+            `Add a stair, close the way in or take the floor away (src/world/sphere.ts).`
+        );
+      }
+      console.log(`walkability: ${fmt(walk.nodes)} standing spots at ${walk.grid} m, ${walk.pockets.length} pocket${walk.pockets.length === 1 ? '' : 's'} (${walkInfo.seconds} s)`);
+    } catch (e) {
+      failures.push(`the walkability check crashed: ${e.message.split('\n')[0]}`);
+    }
+
+    // "Stuck? Get me out" [U] (src/unstick.ts): every spot it can send Lou to must be open ground, and pressing it
+    // inside the Sphere's bowl must land him on the plaza outside.
+    try {
+      const blocked = await page.evaluate(() => window.__game.unstickBlocked());
+      for (const b of blocked) failures.push(`Unstick: ${b} has been built on (src/unstick.ts SAFE_SPOTS): Lou would land inside it.`);
+      if (await page.evaluate(() => document.querySelector('.intro')?.hidden === false)) await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        const g = window.__game;
+        g.tp(197, 6, -355); // the middle of the Sphere's bowl
+        g.advance(0.3);
+      });
+      await page.keyboard.press('u');
+      const after = await page.evaluate(() => {
+        const g = window.__game;
+        g.advance(0.3);
+        const p = g.catHolder.position;
+        return { x: p.x, y: p.y, z: p.z };
+      });
+      const off = Math.hypot(after.x - 160.6, after.z + 334);
+      if (off > 2 || after.y > 1) failures.push(`Unstick: pressing U in the Sphere's bowl left Lou at ${after.x.toFixed(1)}, ${after.y.toFixed(1)}, ${after.z.toFixed(1)}, not on the Sphere plaza (160.6, -334).`);
+      console.log(`unstick: ${blocked.length} blocked spots, from the bowl to ${after.x.toFixed(1)}, ${after.z.toFixed(1)}`);
+    } catch (e) {
+      failures.push(`the unstick check crashed: ${e.message.split('\n')[0]}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- 5. usable (shard 1 only: it is about the world, not a view)
+  // Everything the kits drew that invites F (a cabinet, a table, a cage, an ATM...) is paired with a real spot (src/world/usable.ts);
+  // the ones left over look usable and are not, and checks/usable.json says how many each kind may still have: never more.
+  // It runs last because it builds every interior that waits for the cat, which a view must not see.
+  if (firstShard) {
+    usable = await page.evaluate(() => window.__game.usable());
+    const baselinePath = path.join(ROOT, 'checks', 'usable.json');
+    const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
+    const u = usableProblems(usable, baseline);
+    failures.push(...u.failures);
+    warnings.push(...u.warnings);
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
@@ -229,6 +335,8 @@ const metrics = {
   firstLoadWireKB: firstShard ? Math.round(firstLoad.wire / 1000) : null,
   totalKB: firstShard ? totalKB : null,
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
+  usable,
+  walk: walkInfo,
   views: views_out.map((v) => ({ ...v, mean: +v.mean.toFixed(1), blownPct: +v.blownPct.toFixed(2), darkPct: +v.darkPct.toFixed(1), seconds: +v.seconds.toFixed(1) })),
   failures,
   warnings,

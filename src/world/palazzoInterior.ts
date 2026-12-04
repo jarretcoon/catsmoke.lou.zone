@@ -191,6 +191,66 @@ function lantern(k: Kit, x: number, y: number, z: number, r: number, color: numb
   k.cyl(glowMat(), color, x, y - r - 0.25, z, 0.02, 0.05, 0.4, 5);
 }
 
+/** Escalator treads: dark steel with ridged steps and a yellow edge, scrolled along the slope. */
+function treadTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#3a3c40';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.fillStyle = '#8a8e94';
+  for (let x = 0; x < 64; x += 4) ctx.fillRect(x, 0, 1, 64);
+  ctx.fillStyle = '#e8c35a';
+  ctx.fillRect(0, 0, 3, 64);
+  ctx.fillRect(61, 0, 3, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/** The two atrium escalators: footprint, rise and the mezzanine they land on (slab top y, its z span). */
+const ESC = { len: 8.6, rise: 4.4, zc: AZ0 + 6.5, wallTop: 5.6, speed: 0.11 };
+const MEZ = { y: 4.5, z0: AZ0 + 0.6, z1: AZ0 + 0.6 + 2.6 };
+
+/**
+ * One rideable escalator: [G] at the foot (up) or on the mezzanine beside it (down) carries Lou along the slope in
+ * about nine seconds and sets him down at the other end, as the Forum Shops' spiral does. The dressing draws its
+ * treads moving the same way.
+ */
+function atriumEscalator(b: WorldBuilder, ex: number, up: boolean, mez: [number, number]): void {
+  const zBot = ESC.zc + ESC.len / 2;
+  const zTop = ESC.zc - ESC.len / 2;
+  const topX = up ? mez[1] - 1.0 : mez[0] + 1.0; // on the slab, beside the head of the escalator
+  const topZ = (MEZ.z0 + MEZ.z1) / 2;
+  let s = up ? 0 : 1; // 0 foot .. 1 head
+  let dir = 0;
+  b.every((dt) => {
+    if (dir === 0) return;
+    s = Math.max(0, Math.min(1, s + dir * dt * ESC.speed));
+    if ((dir > 0 && s >= 1) || (dir < 0 && s <= 0)) dir = 0;
+  });
+  b.rideables.push({
+    id: up ? 'palazzo-escalator-up' : 'palazzo-escalator-down',
+    kind: 'elevator',
+    label: 'Palazzo Atrium Escalator',
+    boardRadius: 1.9,
+    boardPoint: (out) => (up ? out.set(ex, 0, zBot + 1.0) : out.set(topX, MEZ.y, topZ)),
+    seat: (out) => out.set(ex, s * ESC.rise + 0.35, zBot + (zTop - zBot) * s),
+    yaw: () => (up ? Math.PI : 0),
+    exitPoint: (out) => (s > 0.5 ? out.set(topX, MEZ.y + 0.1, topZ) : out.set(ex, 0.2, zBot + 1.3)),
+    canBoard: () => ({ ok: true }),
+    onBoard: () => {
+      s = up ? 0 : 1;
+      dir = up ? 1 : -1;
+    },
+    wantsExit: () => (up ? s >= 1 : s <= 0),
+    boardPrompt: up ? 'Press [G] to ride the escalator up to the mezzanine' : 'Press [G] to ride the escalator down to the atrium',
+    ridingPrompt: up ? 'Up to the mezzanine…' : 'Down to the atrium floor…',
+  });
+}
+
 // ---------------------------------------------------------------- build
 export function buildPalazzoWalkIn(b: WorldBuilder): void {
   // ======== the Waterfall Atrium (north end of the podium) ========
@@ -202,7 +262,8 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
     z1: AZ1,
     h: AH,
     wall: stone,
-    doors: [{ side: 'north', at: DOME.x, width: 6, h: 5 }],
+    // no door in the north wall: the waterfall and its pool stand right behind it (a door there opened onto water), so it is a plain wall
+    doors: [],
     open: ['south'],
     noRoof: true,
   });
@@ -235,10 +296,6 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
   }
   b.zone('Palazzo Waterfall Atrium', AX0, AX1, AZ0, AZ1);
   b.light(0xfff0d8, 16, 30, DOME.x, 7, DOME.z, 0.8);
-  // bronze canopy over the north door
-  const bronze = mat(0x4a3420, 0.45, 0.75);
-  b.add(mesh(new THREE.BoxGeometry(8, 0.3, 2.6), bronze, DOME.x, 5.3, AZ0 - 1.9, true));
-  b.add(mesh(new THREE.BoxGeometry(7.6, 0.05, 2.3), new THREE.MeshBasicMaterial({ color: 0xffe2b0 }), DOME.x, 5.13, AZ0 - 1.9));
   // waterfall pool + escalator colliders + flower bed ring (dressing is lazy)
   const pool: [number, number, number, number] = [DOME.x - 3, DOME.x + 3, AZ0 + 0.6, AZ0 + 3.2];
   b.collider(pool[0] - 0.3, pool[1] + 0.3, pool[3] - 0.15, pool[3] + 0.15, 0, 0.55, true);
@@ -246,7 +303,18 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
   b.collider(pool[1], pool[1] + 0.3, pool[2], pool[3], 0, 0.55, true);
   b.waterZones.push({ name: 'Palazzo Waterfall Pool', minX: pool[0], maxX: pool[1], minZ: pool[2], maxZ: pool[3] - 0.15, y: 0.4 });
   const escX = [DOME.x - 5.0, DOME.x + 5.0];
-  for (const ex of escX) b.collider(ex - 0.75, ex + 0.75, AZ0 + 2.6, AZ0 + 10.4, 0, 1.2, true);
+  // the escalators are solid blocks you ride with [G] (west goes up, east comes down); a mezzanine slab and its rail at the top of each
+  for (const ex of escX) b.collider(ex - 0.75, ex + 0.75, AZ0 + 2.6, AZ0 + 10.4, 0, ESC.wallTop, true);
+  const mezX: Array<[number, number]> = [
+    [AX0 + 0.6, escX[0] - 0.8],
+    [escX[1] + 0.8, AX1 - 0.6],
+  ];
+  for (const [a, c] of mezX) {
+    b.collider(a, c, MEZ.z0, MEZ.z1, MEZ.y - 0.3, MEZ.y, false);
+    b.collider(a, c, MEZ.z1 - 0.15, MEZ.z1 + 0.05, MEZ.y, MEZ.y + 1.1, true);
+  }
+  atriumEscalator(b, escX[0], true, mezX[0]);
+  atriumEscalator(b, escX[1], false, mezX[1]);
   const bed = { x: DOME.x, z: DOME.z + 2.5, r: 3.2 };
   b.collider(bed.x - bed.r, bed.x + bed.r, bed.z - bed.r, bed.z + bed.r, 0, 0.7, true);
   b.shopSpots.push({ kind: 'store', catalog: 'palazzo-shop', position: new THREE.Vector3(AX0 + 2.6, 0, -372.4), radius: 2.0, label: 'The Palazzo Shop', hint: 'Venetian glass, perfume, gelato' });
@@ -307,8 +375,7 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
     const fm = archFacade(b, '#e6d3ab', '#f0e3c6', '#ffe2a8', '#ffc880');
     const corn = mat(0xf0e3c6, 0.65);
     const out = 0.62;
-    facadePlane(b, fm, (AX0 - 0.6 + DOME.x - 4.2) / 2, AZ0 - out, DOME.x - 4.2 - AX0 + 0.6, Math.PI);
-    facadePlane(b, fm, (DOME.x + 4.2 + AX1 + 0.6) / 2, AZ0 - out, AX1 + 0.6 - DOME.x - 4.2, Math.PI);
+    facadePlane(b, fm, (AX0 + AX1) / 2, AZ0 - out, AX1 - AX0 + 1.2, Math.PI);
     facadePlane(b, fm, AX1 + out, (AZ0 + AZ1) / 2, AZ1 - AZ0, Math.PI / 2);
     facadePlane(b, fm, CX1 + out, (CZ0 + STRIP_Z - 5.2) / 2, STRIP_Z - 5.2 - CZ0, Math.PI / 2);
     facadePlane(b, fm, CX1 + out, (STRIP_Z + 5.2 + CZ1) / 2, CZ1 - STRIP_Z - 5.2, Math.PI / 2);
@@ -320,7 +387,7 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'palazzo-lavo', position: new THREE.Vector3(BAR.x - BAR.w / 2 - 1.1, 0, BAR.z), radius: 2.2, label: 'LAVO Lounge', hint: 'Italian cocktails, meatball sliders' });
 
   // ======== dressing (lazy, door-gated) ========
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sShoppes = sheet.text(640, 110, 'THE SHOPPES AT THE PALAZZO', '#f4e8d0', '#8a1a1a', 'Georgia, serif', 'GRAND CANAL SHOPPES', '#d8b060');
   const sShop = sheet.text(512, 96, 'The Palazzo Shop', '#3a2410', '#f2e6cc', 'Georgia, serif', undefined, '#b08a4a');
   const sKors = sheet.text(512, 96, 'MICHAEL KORS', '#f4f0e8', '#1a1a1a', '"Futura", "Century Gothic", sans-serif');
@@ -417,6 +484,28 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
           k.box(glassMat2(), 0xffffff, s * 0.65, rise / 2 + 0.6, 0, 0.04, 0.9, Math.hypot(len, rise), 0, ang);
           k.box(vcMat(0.3), 0x1a1a1a, s * 0.65, rise / 2 + 1.05, 0, 0.08, 0.08, Math.hypot(len, rise), 0, ang);
         }
+      });
+    }
+    // treads running along the slope: the west escalator goes up, the east one comes down
+    {
+      const L = Math.hypot(ESC.len, ESC.rise);
+      const ang = Math.atan2(ESC.rise, ESC.len);
+      const base = treadTexture();
+      escX.forEach((ex, i) => {
+        const tex = base.clone();
+        tex.needsUpdate = true;
+        tex.repeat.set(L / 0.38, 1);
+        const g = new THREE.PlaneGeometry(L, 1.1);
+        g.rotateX(-Math.PI / 2);
+        g.rotateY(Math.PI / 2);
+        g.rotateX(ang);
+        const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.4 }));
+        m.position.set(ex, ESC.rise / 2 + 0.33, ESC.zc);
+        group.add(m);
+        const sgn = i === 0 ? -1 : 1;
+        anim.push((_t, dt) => {
+          tex.offset.x = (tex.offset.x + sgn * dt * 0.8) % 1;
+        });
       });
     }
     for (const [a, c] of [

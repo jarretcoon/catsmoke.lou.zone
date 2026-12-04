@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { deskCatalog, fixtureSpot } from './walkinFixtures';
+import { deskCatalog, fixtureSpot, pokerCatalog } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -128,6 +128,14 @@ function sofa(k: Kit, x: number, z: number, ry: number, len: number, upholstery:
 }
 
 // ---------------------------------------------------------------- build
+/** The poker room's felt tables in a 2 x 2 grid (the fourth place is the Ivey Room's glass cube): drawn below, each one an F spot. */
+const POKER_AT: Array<[number, number]> = [
+  [-99.6, 294.2],
+  [-95.4, 294.2],
+  [-99.6, 298.8],
+  [-95.4, 298.8],
+];
+
 export function buildAriaWalkIn(b: WorldBuilder): void {
   buildCasinoFloor(b, {
     id: 'aria',
@@ -211,6 +219,10 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'aria-lobby-bar', position: new THREE.Vector3(BAR.x, 0, BAR.z + BAR.r + 2.1), radius: 2.4, label: 'Lobby Bar', hint: 'an oval bar under the bronze drums' });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-bardot', position: new THREE.Vector3(ix0 + 8.3, 0, 280), radius: 2.4, label: 'Bardot Brasserie', hint: 'a French brasserie off the casino floor' });
   fixtureSpot(b, { catalog: deskCatalog('Aria'), label: 'Aria Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: -97, z: DESK.z, ex: -71, ez: DESK.z, radius: 2.4 });
+  POKER_AT.forEach(([x, z], i) => {
+    if (i === 2) return; // the Ivey Room's cube stands there
+    fixtureSpot(b, { catalog: pokerCatalog('Aria'), label: `Aria Poker Table ${i < 2 ? i + 1 : 3}`, hint: 'a private game, buy in for a hand', x, z, radius: 2.4, gaming: true });
+  });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-sports', position: new THREE.Vector3(-71.5, 0, 289.6), radius: 2.4, label: 'Sports Book Window', hint: 'bet slips, wings and a pennant' });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-gift', position: new THREE.Vector3(-65.6, 0, 266.4), radius: 2.2, label: 'Aria Gift Shop', hint: 'quiet things in graphite and bronze' });
   b.collider(-81, -80.4, 291.4, iz1 - 0.2, 0, 3, true); // the High Limit glass wall, east side
@@ -363,8 +375,8 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
       // poker: felt tables in a grid, the Ivey Room's glass cube in the corner
       for (let r = 0; r < 2; r++) {
         for (let c = 0; c < 2; c++) {
-          const px = -99.6 + c * 4.2;
-          const pz = 294.2 + r * 4.6;
+          const px = POKER_AT[r * 2 + c][0];
+          const pz = POKER_AT[r * 2 + c][1];
           if (r === 1 && c === 0) continue; // the Ivey Room's cube is there
           k.cyl(vcMat(0.7), 0x2a3a2a, px, 0.78, pz, 1.15, 1.15, 0.12, 18);
           k.cyl(vcMat(0.3, 0.8), 0x4a3020, px, 0.78, pz, 1.25, 1.25, 0.1, 18);

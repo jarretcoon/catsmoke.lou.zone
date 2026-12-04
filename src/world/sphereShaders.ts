@@ -363,14 +363,16 @@ vec3 showCat(vec3 n, vec2 p, float facing, float t) {
 vec3 showById(int id, vec3 n, float t, float ndv) {
   vec2 p = vec2(dot(n, uRight), dot(n, uUp));
   float facing = dot(n, uFront);
-  if (id == 0) return showEye(n, t);
-  if (id == 1) return showEarth(n, t, ndv);
-  if (id == 2) return showOz(n, p, facing, t);
-  if (id == 3) return showMoon(n, t, ndv);
-  if (id == 4) return showBall(n, t);
-  if (id == 5) return showCat(n, p, facing, t);
-  if (id == 6) return showEmoji(n, p, facing, t);
-  return showFireworks(n, t);
+  vec3 c = vec3(0.0);
+  if (id == 0) c = showEye(n, t);
+  else if (id == 1) c = showEarth(n, t, ndv);
+  else if (id == 2) c = showOz(n, p, facing, t);
+  else if (id == 3) c = showMoon(n, t, ndv);
+  else if (id == 4) c = showBall(n, t);
+  else if (id == 5) c = showCat(n, p, facing, t);
+  else if (id == 6) c = showEmoji(n, p, facing, t);
+  else c = showFireworks(n, t);
+  return c;
 }
 
 void main() {

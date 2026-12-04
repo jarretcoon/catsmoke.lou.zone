@@ -1,0 +1,5 @@
+[
+  {"id": "life-sidewalk-day", "label": "Sidewalk: families with children and strollers, couples hand in hand, friends talking, a tour group behind its guide (day)", "time": "day", "tp": [15.5, 0.3, 230], "cam": [1.5708, 0.2, 10], "maxCalls": 968},
+  {"id": "life-taxi-night", "label": "Bellagio taxi stand: a line of people with suitcases and the dispatcher in a hi-vis vest (night)", "time": "night", "tp": [-74, 0.3, 99.3], "cam": [0, 0.15, 6.5], "maxCalls": 1311},
+  {"id": "life-strip-night", "label": "The middle Strip sidewalk after dark: groups, children, photos, conversations (night)", "time": "night", "tp": [15.5, 0.3, -300], "cam": [1.5708, 0.25, 12], "maxCalls": 611}
+]

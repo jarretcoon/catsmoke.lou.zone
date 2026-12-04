@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { airportCheckInCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
-import { getVolumeGain, onVolumeChange } from '../audioPrefs';
+import { bus } from '../sound/bus';
 import { viewer, type WorldBuilder } from './builder';
+import './airportCatalogs';
 import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
 import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
@@ -956,6 +957,11 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
   b.collider(121, 147, 849.5, 857.5, 0, 0.9, true);
   b.crowd.tourists.push({ pts: [[86, 847.8], [100, 848]], prop: 'bag' }, { pts: [[118, 848.4], [146, 848.6]], prop: 'bag' }, { pts: [[106, 844.5], [106, 855], [116, 855]], prop: 'none' });
   b.pickup(110, 0.25, 844.2, 1, 'Under a gate seat', true);
+  // Check-in rows A, B and C (Southwest, Spirit, Allegiant: the CHECK-IN board over the island) and the security checkpoint
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-wn', position: v3(84, 0, 850.8), radius: 2.7, label: 'Southwest check-in (Row A)', hint: 'bags, boarding pass, pet in cabin' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-nk', position: v3(92, 0, 850.8), radius: 2.7, label: 'Spirit check-in (Row B)', hint: 'bags, seats, boarding pass' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-checkin-g4', position: v3(100, 0, 850.8), radius: 2.7, label: 'Allegiant check-in (Row C)', hint: 'bundles, legroom, boarding pass' });
+  b.shopSpots.push({ kind: 'store', catalog: 'ap-tsa', position: v3(86.4, 0, 857.4), radius: 3.4, label: 'TSA security checkpoint', hint: 'PreCheck, bins, clear bags' });
   // A gate bar at the east end: yard drinks before the flight
   b.collider(144.9, 146.1, 856.8, 862.6, 0, 1.15, true);
   b.shopSpots.push({ kind: 'bar', position: v3(143.4, 0, 859.7), radius: 2.4, label: 'Terminal 1 Gate Bar' });
@@ -1598,24 +1604,14 @@ class JetSound {
   private on = true;
 
   constructor() {
-    const begin = () => {
-      this.start();
-      window.removeEventListener('pointerdown', begin);
-      window.removeEventListener('keydown', begin);
-    };
-    window.addEventListener('pointerdown', begin);
-    window.addEventListener('keydown', begin);
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
-    });
+    // Starts with the player's first touch, click or key; the shared engine (sound/bus.ts) owns the context,
+    // the volume and the tab-hidden pause.
+    bus.whenReady((ctx) => this.start(ctx));
   }
 
-  private start(): void {
+  private start(ctx: AudioContext): void {
     if (this.ctx) return;
     try {
-      const ctx = new AudioContext();
       const len = ctx.sampleRate * 2;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = buf.getChannelData(0);
@@ -1646,11 +1642,8 @@ class JetSound {
       whine.gain.value = 0;
       src.connect(lp).connect(gain).connect(pan);
       osc.connect(bp).connect(whine).connect(pan);
-      // the player's volume (audioPrefs.ts), like every other sound
-      const out = ctx.createGain();
-      out.gain.value = getVolumeGain();
-      onVolumeChange(() => out.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.05));
-      pan.connect(out).connect(ctx.destination);
+      // the shared Effects channel (sound/bus.ts), under the player's volume like every other sound
+      pan.connect(bus.out('amb') ?? ctx.destination);
       src.start();
       osc.start();
       this.ctx = ctx;
