@@ -256,7 +256,13 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
       chandeliers: false,
       bar: false,
       columns: false,
-      cashier: true,
+      cashier: false,
+      atm: false,
+      // hand-placed on the west wall: the cage in the long free run between Zouk and the lobby, the ATM at the north end
+      wallFixtures: [
+        { kind: 'cage', side: 'west', u: -621.4, w: 4.6 },
+        { kind: 'atm', side: 'west', u: -642 },
+      ],
       sportsbook: false,
       highLimit: false,
       fill: 1,
