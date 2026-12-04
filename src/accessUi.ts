@@ -39,7 +39,7 @@ export class AccessUi {
   private listeningId: string | null = null;
   private opener: HTMLElement | null = null;
 
-  constructor() {
+  constructor(private readonly opts: { describe?: () => string } = {}) {
     this.dialog.addEventListener('click', (e) => {
       const el = e.target as Element;
       const pref = el.closest<HTMLElement>('[data-pref]');
@@ -99,6 +99,7 @@ export class AccessUi {
 
   private act(act: string, id?: string): void {
     if (act === 'close') return this.close();
+    if (act === 'describe') return this.say(this.opts.describe?.() ?? '');
     if (act === 'change' && id) return this.listen(id);
     if (act === 'reset-one' && id) {
       resetKey(id);
@@ -228,6 +229,11 @@ export class AccessUi {
           <p class="casino-sub">Changes work right away and are remembered on this device.</p>
         </div>
       </div>
+      <section class="access-sec" aria-labelledby="acc-around">
+        <h2 id="acc-around">What is around Lou</h2>
+        <p class="access-help">Says where Lou is, what is within reach, who is near, whether guards are after him, and the next goal. In the game, press <kbd data-nokm>${esc(codeLabel(keyFor('describe')))}</kbd> for the same.</p>
+        <div class="casino-bet-row"><button type="button" class="action-btn action-btn--primary" data-act="describe">Describe my surroundings</button></div>
+      </section>
       <section class="access-sec" aria-labelledby="acc-look">
         <h2 id="acc-look">How the game looks</h2>
         ${this.seg('text', 'Text size', a.text, TEXT, 'Makes the menus, the HUD and the prompts bigger.')}
