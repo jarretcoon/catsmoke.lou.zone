@@ -442,11 +442,36 @@ export class SoundFX {
     src.stop(now + 0.6);
   }
 
-  public playHonk(voice: HornVoice = 'car'): void {
+  private lastFarHonk = 0;
+
+  /**
+   * A horn. `at` puts it in the world (another driver's): panned to where it is and quieter with the distance, silent past 120 m,
+   * and no more than three a second across the whole street.
+   */
+  public playHonk(voice: HornVoice = 'car', at?: { x: number; z: number; dist: number }): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const h = HORN[voice];
-    bus.cue(h.cue);
+    let dest: AudioNode = this.out(ctx);
+    let level = 1;
+    if (at) {
+      level = Math.max(0, 1 - at.dist / 120) ** 1.6;
+      if (level < 0.02 || ctx.currentTime - this.lastFarHonk < 0.33) return;
+      this.lastFarHonk = ctx.currentTime;
+      const panner = ctx.createPanner();
+      panner.panningModel = 'equalpower';
+      panner.distanceModel = 'linear';
+      panner.rolloffFactor = 0; // the loudness is `level` above; the panner only places it left or right
+      panner.maxDistance = 100000;
+      if (panner.positionX) {
+        panner.positionX.value = at.x;
+        panner.positionY.value = 1;
+        panner.positionZ.value = at.z;
+      } else panner.setPosition(at.x, 1, at.z);
+      panner.connect(dest);
+      dest = panner;
+      if (at.dist < 60) bus.cue(h.cue);
+    } else bus.cue(h.cue);
     const now = ctx.currentTime;
     for (let n = 0; n < (h.times ?? 1); n++) {
       const at = now + n * (h.dur + 0.07);
@@ -456,8 +481,8 @@ export class SoundFX {
         osc.type = h.type;
         osc.frequency.setValueAtTime(h.sweep ? h.sweep[0] : f, at);
         if (h.sweep) osc.frequency.exponentialRampToValueAtTime(h.sweep[1], at + h.dur);
-        gain.gain.setValueAtTime(h.gain, at);
-        gain.gain.setValueAtTime(h.gain, at + h.dur * 0.8);
+        gain.gain.setValueAtTime(h.gain * level, at);
+        gain.gain.setValueAtTime(h.gain * level, at + h.dur * 0.8);
         gain.gain.exponentialRampToValueAtTime(0.001, at + h.dur);
         osc.connect(gain);
         if (h.lp) {
@@ -465,8 +490,8 @@ export class SoundFX {
           lp.type = 'lowpass';
           lp.frequency.value = h.lp;
           gain.connect(lp);
-          lp.connect(this.out(ctx));
-        } else gain.connect(this.out(ctx));
+          lp.connect(dest);
+        } else gain.connect(dest);
         osc.start(at);
         osc.stop(at + h.dur + 0.02);
       }

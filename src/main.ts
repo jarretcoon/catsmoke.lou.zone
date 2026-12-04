@@ -56,7 +56,7 @@ import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
-import { STRIP } from './world/strip';
+import { STRIP, trafficHonk } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
 import { setGroundDetail } from './world/groundDetail';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
@@ -278,6 +278,8 @@ const graphics = new GraphicsQuality(
 );
 
 const catHolder = new THREE.Group();
+// the other drivers' horns come from their own cars: panned, and quieter the further off they are
+trafficHonk.fn = (x, z, voice) => sfx.playHonk(voice, { x, z, dist: Math.hypot(x - catHolder.position.x, z - catHolder.position.z) });
 catHolder.position.fromArray(S.position);
 scene.add(catHolder);
 // Waymos and Ubers in traffic; [G] at a RIDESHARE PICKUP sign or the phone's `catsmoke:hail` calls one (rideshare.ts).
@@ -2345,7 +2347,7 @@ function step(now: number, render = true): void {
       if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
-        sfx.playHonk(); // the other driver
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 18)) sfx.playHonk(); // the other driver
       }
     }
     if (res.nearMiss > 0) {
@@ -2355,7 +2357,7 @@ function step(now: number, render = true): void {
       driveFx.pulse(Math.min(1, res.nearMiss / 40));
       if (elapsed - lastBumpHonk > 1.2) {
         lastBumpHonk = elapsed;
-        sfx.playHonk();
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 14)) sfx.playHonk();
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
