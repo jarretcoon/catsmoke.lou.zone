@@ -1,5 +1,6 @@
 import { isSoundOn, setSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
+import { cues } from './sound/cues';
 import { renderCarDoor } from './sound/voices';
 
 export class SoundFX {
@@ -43,12 +44,13 @@ export class SoundFX {
 
   /** A car door shutting (getting in or out). */
   public playCarDoor(delay = 0): void {
-    bus.play(bus.buffer('carDoor', renderCarDoor), { gain: 0.5, rate: 0.95 + Math.random() * 0.1, delay });
+    bus.play(bus.buffer('carDoor', renderCarDoor), { gain: 0.5, rate: 0.95 + Math.random() * 0.1, delay, cue: 'carDoor' });
   }
 
   public playMeow(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('meow');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -70,6 +72,7 @@ export class SoundFX {
   public playPuff(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('puff');
     const now = ctx.currentTime;
     const bufferSize = Math.floor(ctx.sampleRate * 0.28);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -98,6 +101,7 @@ export class SoundFX {
   public playVapeRip(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('rip');
     const now = ctx.currentTime;
     const bufferSize = Math.floor(ctx.sampleRate * 0.55);
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -126,6 +130,7 @@ export class SoundFX {
   public playBusBell(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('busBell');
     const now = ctx.currentTime;
     [660, 880].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -184,6 +189,7 @@ export class SoundFX {
   public playSteal(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('steal');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -201,6 +207,7 @@ export class SoundFX {
   public playCash(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('cash');
     const now = ctx.currentTime;
     [880, 1318].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -219,6 +226,7 @@ export class SoundFX {
   public playJackpot(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('jackpot');
     const now = ctx.currentTime;
     [523, 659, 784, 1046, 1318].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
@@ -277,6 +285,7 @@ export class SoundFX {
   public playHonk(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('horn');
     const now = ctx.currentTime;
     for (const f of [392, 494]) {
       const osc = ctx.createOscillator();
@@ -296,6 +305,7 @@ export class SoundFX {
   public playCrash(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('crash');
     const now = ctx.currentTime;
     const len = Math.floor(ctx.sampleRate * 0.4);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -321,6 +331,7 @@ export class SoundFX {
    * and a sub-bass seat rumble. level 0 fades it all out and frees the nodes; call it ~10×/s.
    */
   public setStorm(level: number, wind: number, rumble = 0): void {
+    cues.sphereShow = this.enabled && level > 0.001 ? 1 : 0; // the music dips for the show (sound/music.ts)
     if (!this.enabled || level <= 0.001) {
       if (this.storm && this.ctx) {
         const s = this.storm;
@@ -401,6 +412,7 @@ export class SoundFX {
   public playThunder(intensity = 1, delay = 0): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('thunder');
     const now = ctx.currentTime + delay;
     const len = Math.floor(ctx.sampleRate * 3.2);
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -429,6 +441,7 @@ export class SoundFX {
   public playBusted(): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    bus.cue('busted');
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();

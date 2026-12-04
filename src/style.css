@@ -1378,6 +1378,146 @@ kbd {
   color: #6ef58f;
 }
 
+.goal--legend strong {
+  color: #ffe14d;
+}
+
+/* ---------- Strip Legend: the end-game screen (src/legendUi.ts) ---------- */
+.legend-dialog {
+  width: min(46rem, 96dvw);
+  max-height: 92dvh;
+  overflow-y: auto;
+  border-color: rgba(255, 210, 77, 0.8);
+  background: radial-gradient(circle at top, #3a2410, #12111c 72%);
+}
+
+.legend-banner {
+  margin: 0 0 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(255, 210, 77, 0.14);
+  border: 1px solid rgba(255, 210, 77, 0.55);
+  font-size: 0.9rem;
+}
+
+.legend-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+
+.legend-stat {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.legend-stat span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-goals {
+  list-style: none;
+  margin: 0 0 0.9rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 0.4rem;
+}
+
+.legend-goal {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+  grid-template-areas: 'icon text count' 'icon bar bar';
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.legend-goal--locked {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: none;
+  grid-column: 1 / -1;
+}
+
+.legend-goal-icon {
+  grid-area: icon;
+  font-size: 1.2rem;
+}
+
+.legend-goal-text {
+  grid-area: text;
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.legend-goal--locked .legend-goal-text {
+  grid-area: auto;
+}
+
+.legend-goal-text strong {
+  font-size: 0.86rem;
+}
+
+.legend-goal-text span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.legend-goal-bar {
+  grid-area: bar;
+  display: block;
+  height: 0.5rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.legend-goal-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffb347, #ffe14d);
+}
+
+.legend-goal-count {
+  grid-area: count;
+  font-size: 0.78rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.legend-perks .legend-perk-icon {
+  font-size: 1.5rem;
+}
+
+.legend-perk--owned {
+  border-color: rgba(110, 245, 143, 0.7);
+  background: rgba(20, 60, 36, 0.7);
+}
+
+.legend-perk--far em {
+  color: var(--text-muted);
+}
+
+.legend-dialog h1:focus {
+  outline: none;
+}
+
+.legend-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+
 /* ---------- Blackjack & craps ---------- */
 .bj-hand {
   margin-bottom: 0.75rem;
@@ -2352,4 +2492,231 @@ kbd {
 
 .gl-lost.is-stuck .gl-lost-reload {
   display: inline-flex;
+}
+
+/* ---------- Accessibility options (src/access.ts, src/accessUi.ts, src/keymap.ts) ---------- */
+/* One clear keyboard focus ring everywhere (the controller's focus uses the same yellow). */
+:is(button, a, select, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid #ffe27a;
+  outline-offset: 2px;
+}
+
+.heat-pct {
+  margin-left: 0.35rem;
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+/* Text size: everything is in rem, so the root size scales the menus, the HUD and the prompts together. */
+html[data-text="large"] {
+  font-size: 19px;
+}
+html[data-text="larger"] {
+  font-size: 22px;
+}
+@media (pointer: fine) {
+  html[data-text="large"] {
+    font-size: clamp(17px, 0.47vw + 11.6px, 23.5px);
+  }
+  html[data-text="larger"] {
+    font-size: clamp(20px, 0.55vw + 13.5px, 27.5px);
+  }
+}
+
+/* High contrast: solid black panels, white edges, pure white text, a heavier shadow on text that sits on the scene. */
+html[data-contrast="high"] {
+  --bg-glass: rgba(0, 0, 0, 0.96);
+  --border-glass: #fff;
+  --text-main: #fff;
+  --text-muted: #f0f0f0;
+  --accent: #ffb27a;
+}
+html[data-contrast="high"] :is(.stat-pill, .toast-banner, .prompt-pill, .hud-menu-btn, .touch-jump, .heat-meter, .degen-hud, .mission-hud, .goal, .legend-goal, .abc-card, .key-hints) {
+  background: #000;
+  color: #fff;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] :is(.casino-dialog, .game-menu, .controls-popover) {
+  background: #000;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] .action-btn {
+  background: #000;
+  color: #fff;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] .action-btn--primary,
+html[data-contrast="high"] .seg button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+html[data-contrast="high"] .seg {
+  border: 2px solid #fff;
+  background: #000;
+}
+html[data-contrast="high"] kbd {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+html[data-contrast="high"] .minimap {
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] :is(.zone-label, .goal-tracker, .wanted-hud, .pop, .stat-label, .hud-brand) {
+  text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 0 #000;
+}
+html[data-contrast="high"] .casino-sub,
+html[data-contrast="high"] .access-help,
+html[data-contrast="high"] .setting-name {
+  color: #f0f0f0;
+}
+
+/* Colour-blind-safe colours: sky blue and orange where green and red used to carry a meaning. The things that matter
+   never rely on colour alone (words, ticks, a shape on the map, the heat number); this just stops the leftovers clashing. */
+html[data-cb="1"] :is(.stat-value--cash, .casino-bank, .abc-card em, .goal--done strong, .craps-point[data-on="true"], .degen-combo, .pop b, .title-save, .mission-hud, .mission-hud b, .lp-w-cash, .lp-goal-pay, .lp-mission-live.is-on, .lp-mission-live.is-on .lp-sub-k) {
+  color: #7fd0ff;
+}
+html[data-cb="1"] .casino-bank-wrap {
+  border-color: rgba(127, 208, 255, 0.5);
+}
+html[data-cb="1"] .degen-hud--combo {
+  border-color: #7fd0ff;
+  box-shadow: 0 0 18px rgba(127, 208, 255, 0.35);
+}
+html[data-cb="1"] :is(.roulette-green, .roulette-badge[data-color="green"]) {
+  background: #0b5f9c;
+}
+html[data-cb="1"] :is(.roulette-red, .roulette-badge[data-color="red"]) {
+  background: #b04a10;
+}
+html[data-cb="1"] .heat-meter {
+  border-color: rgba(244, 116, 59, 0.85);
+}
+html[data-cb="1"] .heat-fill {
+  background: repeating-linear-gradient(135deg, #ffd24d 0 6px, #f4743b 6px 12px);
+}
+html[data-cb="1"] .pad--a {
+  background: #7fd0ff;
+}
+html[data-cb="1"] .pad--b {
+  background: #f4a35b;
+}
+html[data-cb="1"] .hud-context:is([data-kind="beg"], [data-kind="pose"], [data-kind="mission"]) {
+  border-color: rgba(235, 190, 225, 0.85);
+  background: radial-gradient(circle at 35% 28%, rgba(214, 150, 200, 0.97), rgba(120, 52, 112, 0.95));
+}
+html[data-cb="1"] .hud-context[data-kind="steal"] {
+  border-color: rgba(255, 214, 160, 0.85);
+  background: radial-gradient(circle at 35% 28%, rgba(255, 170, 90, 0.97), rgba(176, 82, 16, 0.95));
+}
+html[data-cb="1"] .legend-perk--owned {
+  border-color: rgba(127, 208, 255, 0.7);
+  background: rgba(16, 44, 70, 0.7);
+}
+html[data-cb="1"] .lp-ride-status[data-state="cancelled"],
+html[data-cb="1"] .lp-ride-status[data-state="unavailable"] {
+  border-color: rgba(244, 163, 91, 0.7);
+}
+
+/* Reduced motion, asked for in the game's own settings (the device setting is handled above). */
+html[data-motion="reduce"] :is(.title-card h1, .title-card, .game-menu:popover-open, .prompt-pill) {
+  animation: none;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* The Accessibility & controls dialog. */
+.access-dialog {
+  width: min(46rem, 96dvw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.access-dialog h1:focus {
+  outline: none;
+}
+.access-sec {
+  margin: 1rem 0;
+}
+.access-sec h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--casino-gold);
+}
+/* The options all start at the same left edge, so the controller's D-pad moves straight down the rows. */
+.access-row {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 0.2rem 0.9rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.access-row .access-help {
+  grid-column: 2;
+}
+.access-help {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.access-group {
+  margin: 1rem 0 0.3rem;
+  font-size: 0.9rem;
+}
+.access-keys {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.access-key {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.access-key.is-listening {
+  outline: 2px solid var(--casino-gold);
+  background: rgba(255, 210, 77, 0.14);
+}
+.access-key kbd {
+  min-width: 2.6rem;
+  text-align: center;
+}
+.access-key .action-btn {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+.access-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+@media (max-width: 560px) {
+  .access-row {
+    grid-template-columns: 1fr;
+  }
+  .access-row .access-help {
+    grid-column: 1;
+  }
+  .access-key {
+    grid-template-columns: 1fr auto auto;
+  }
+  .access-key .access-reset {
+    grid-column: 1 / -1;
+  }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MapMarker } from './minimap';
-import type { GameState } from './state';
+import type { GameState, MissionSave } from './state';
 import { beamMaterial } from './world/skyLife';
 
 export type MissionEvent =
@@ -300,6 +300,24 @@ export class MissionManager {
     this.beginStep();
     this.refreshMarkers();
     this.say(`${m.giver}`, m.intro);
+  }
+
+  /** The mission in progress, for the save (null when none). */
+  snapshot(): MissionSave | null {
+    return this.active ? { id: this.active.id, step: this.stepIdx, progress: this.progress } : null;
+  }
+
+  /** Pick a saved mission back up (after a refresh). Returns false when it no longer exists or can't be resumed. */
+  restore(save: MissionSave | null): boolean {
+    const m = save && MISSIONS.find((x) => x.id === save.id);
+    if (!save || !m || save.step >= m.steps.length || this.getState().stats.missionsDone.includes(m.id)) return false;
+    this.active = m;
+    this.stepIdx = save.step;
+    this.beginStep();
+    this.progress = save.progress;
+    this.refreshMarkers();
+    this.onToast(`Mission back on: ${m.title}`);
+    return true;
   }
 
   abandon(): void {

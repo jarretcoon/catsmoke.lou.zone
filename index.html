@@ -38,8 +38,8 @@
       <div class="hud-left">
         <div class="hud-brand">
           <h1 class="sr-only">Smoking Cat Simulator</h1>
-          <p id="zone-label" class="zone-label">Bellagio Fountains</p>
-          <p id="goal-tracker" class="goal-tracker"></p>
+          <p id="zone-label" class="zone-label" aria-live="polite">Bellagio Fountains</p>
+          <p id="goal-tracker" class="goal-tracker" aria-live="polite"></p>
         </div>
       </div>
 
@@ -68,8 +68,8 @@
         </div>
         <div class="hud-map-row">
           <div id="heat-meter" class="heat-meter" hidden>
-            <span class="stat-label">Security Heat</span>
-            <div class="heat-bar"><div id="heat-fill" class="heat-fill"></div></div>
+            <span class="stat-label">Security Heat <b id="heat-pct" class="heat-pct">0%</b></span>
+            <div id="heat-bar" class="heat-bar" role="meter" aria-label="Security heat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="heat-fill" class="heat-fill"></div></div>
           </div>
           <canvas id="minimap" class="minimap" width="200" height="200" aria-label="Strip minimap"></canvas>
         </div>
@@ -135,6 +135,7 @@
         <div class="title-actions">
           <button id="btn-continue" type="button" class="action-btn action-btn--primary" hidden>Continue</button>
           <button id="btn-new-game" type="button" class="action-btn action-btn--casino">New Game</button>
+          <button type="button" class="action-btn" data-open-access>Accessibility</button>
         </div>
         <div class="title-loading-row">
           <span class="title-spinner" aria-hidden="true"></span>
@@ -162,7 +163,7 @@
           <p class="menu-kicker">Paused</p>
           <h2 id="menu-heading">Smoking Cat Simulator</h2>
         </div>
-        <button type="button" class="menu-x" popovertarget="controls-popover" popovertargetaction="hide" aria-label="Close menu">✕</button>
+        <button type="button" class="menu-x" popovertarget="controls-popover" popovertargetaction="hide" aria-label="Close menu" autofocus>✕</button>
       </div>
 
       <div class="menu-grid">
@@ -214,7 +215,9 @@
             <dt><kbd>P</kbd></dt><dd>Lou’s phone: map, goals, camera, rides, texts</dd>
             <dt><kbd>H</kbd></dt><dd>Honk (while driving)</dd>
             <dt><kbd>T</kbd> · <kbd>J</kbd> · <kbd>M</kbd></dt><dd>Time of day · goals · minimap</dd>
+            <dt><kbd>L</kbd></dt><dd>Strip Legend: your run, endless goals, Degen Points perks</dd>
             <dt><kbd>N</kbd> · <kbd>K</kbd> · <kbd>R</kbd></dt><dd>Background sound · key hints · reset spot</dd>
+            <dt><kbd>U</kbd></dt><dd>Stuck? Lou hops to the nearest open street</dd>
             <dt>🎮 Controller</dt><dd>Left stick walk · right stick look · A jump · X smoke · Y use · B ride · LB beg · RB steal · LT pounce · RT dance · View phone · Start menu</dd>
           </dl>
           <p class="controls-tip">
@@ -240,19 +243,32 @@
               <div class="setting-btns">
                 <button id="btn-sound" type="button" class="action-btn">Sound: On</button>
                 <button id="btn-ambience" type="button" class="action-btn">Background: On <kbd>N</kbd></button>
+                <button id="btn-captions" type="button" class="action-btn" aria-pressed="false" title="Show a line of text for each sound you hear">Captions: Off</button>
               </div>
             </div>
             <div class="setting-row">
               <span class="setting-name">Time of day</span>
               <button id="btn-mood" type="button" class="action-btn">Mojave Day <kbd>T</kbd></button>
             </div>
+            <div class="setting-row">
+              <span class="setting-name">Weather</span>
+              <button id="btn-weather" type="button" class="action-btn" title="Weather: Auto, Clear, Cloudy">Auto</button>
+            </div>
             <div class="setting-row setting-row--fine">
               <span class="setting-name">Key hints</span>
               <button id="btn-hints" type="button" class="action-btn">Shown <kbd>K</kbd></button>
             </div>
             <div class="setting-row">
+              <span class="setting-name">Accessibility</span>
+              <button type="button" class="action-btn" data-open-access>Keys &amp; display</button>
+            </div>
+            <div class="setting-row">
               <span class="setting-name">Screen</span>
               <button id="btn-fullscreen" type="button" class="action-btn">Full screen</button>
+            </div>
+            <div class="setting-row">
+              <span class="setting-name">Stuck?</span>
+              <button type="button" class="action-btn" data-key="KeyU" data-close>Get me out <kbd>U</kbd></button>
             </div>
             <div class="setting-row">
               <span class="setting-name">Saved game</span>
@@ -264,6 +280,7 @@
 
       <div class="menu-foot">
         <button type="button" class="action-btn" popovertarget="goals-popover">Goals <kbd>J</kbd></button>
+        <button type="button" class="action-btn" data-open-legend>Legend <kbd>L</kbd></button>
         <button type="button" class="action-btn" data-open-phone>Phone <kbd>P</kbd></button>
         <button type="button" class="action-btn action-btn--primary" popovertarget="controls-popover" popovertargetaction="hide" data-pad-first>Resume <kbd>Esc</kbd></button>
       </div>
@@ -272,6 +289,7 @@
     <section id="goals-popover" popover="auto" class="controls-popover goals-popover" aria-label="Hustle Goals">
       <h2>Hustle Goals</h2>
       <ol id="goals-list" class="goals-list"></ol>
+      <button type="button" class="action-btn" data-open-legend>Strip Legend <kbd>L</kbd></button>
       <button type="button" class="action-btn" popovertarget="goals-popover" popovertargetaction="hide">Close</button>
     </section>
 
@@ -446,6 +464,12 @@
         <button type="submit" class="action-btn">Leave the Shop</button>
       </form>
     </dialog>
+
+    <!-- Strip Legend: the reward for the last hustle goal, the endless goals, the Degen Points perk shop (src/legendUi.ts). -->
+    <dialog id="legend-dialog" closedby="any" class="casino-dialog legend-dialog" aria-labelledby="legend-title"></dialog>
+
+    <!-- Accessibility & controls: key remapping and the display options (src/accessUi.ts, src/keymap.ts, src/access.ts). -->
+    <dialog id="access-dialog" closedby="any" class="casino-dialog access-dialog" aria-labelledby="access-title"></dialog>
   </main>
 
   <!-- The graphics context was lost (src/fatal.ts watchContext): shown until the browser gives it back. -->

@@ -131,7 +131,7 @@ export class PadControls {
       if (edge(B.A)) intro.click();
       for (const i of [B.A, B.B, B.MENU]) if (edge(i)) this.consumed.add(i);
       if (edge(B.B) || edge(B.MENU)) key('keydown', 'Escape');
-    } else if (title && !title.hidden) {
+    } else if (title && !title.hidden && !dialog) {
       this.releaseAll();
       if (edge(B.A) || edge(B.MENU)) {
         this.consumed.add(B.A).add(B.MENU);
