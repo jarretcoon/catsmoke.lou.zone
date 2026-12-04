@@ -540,7 +540,8 @@ function buildCaesars(b: WorldBuilder): void {
   const marble = mat(0xf2efe6, 0.55);
   const water = new THREE.MeshStandardMaterial({ color: 0x3fa6c7, roughness: 0.05, metalness: 0.4, emissive: 0x0d3a4a, emissiveIntensity: 0.4 });
 
-  // Brahma Shrine near the corner (real: just north of the Flamingo corner)
+  // Brahma Shrine near the corner (real: just north of the Flamingo corner), on the forecourt south of Hell's Kitchen
+  // (it stood inside that building's footprint at z -37)
   const shrine = new THREE.Group();
   shrine.add(mesh(new THREE.BoxGeometry(3.4, 0.6, 3.4), marble, 0, 0.3, 0));
   for (const [x, z] of [
@@ -561,9 +562,9 @@ function buildCaesars(b: WorldBuilder): void {
   }
   shrine.add(mesh(new THREE.ConeGeometry(0.22, 2.2, 8), mat(0xf2c14e, 0.25, 0.85), 0, 7.1, 0));
   shrine.add(mesh(new THREE.SphereGeometry(0.55, 12, 10), mat(0xf2c14e, 0.2, 0.9), 0, 1.4, 0));
-  b.add(shrine, -30, 0, -37);
-  b.collider(-31.7, -28.3, -38.7, -35.3, 0, 0.6);
-  b.zone('Brahma Shrine', -34, -26, -41, -33);
+  b.add(shrine, -30, 0, -27.5);
+  b.collider(-31.7, -28.3, -29.2, -25.8, 0, 0.6);
+  b.zone('Brahma Shrine', -34, -26, -31.5, -23.5);
 
   // Fountain pools + statues + cypress rows
   const jetMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.7 });
@@ -700,7 +701,7 @@ function buildCaesars(b: WorldBuilder): void {
     { pts: [[-36, -110], [-28, -40]], prop: 'bag' }
   );
   b.pickup(-26, 0.45, -100, 2, 'Caesars Statue Plaza Pack', false);
-  b.pickup(-30, 0.95, -37, 2, 'Brahma Shrine Offering Pack', false);
+  b.pickup(-30, 0.95, -27.5, 2, 'Brahma Shrine Offering Pack', false);
   b.building(-78, -52, 43, 56, '#e6dfd3', 'Caesars');
   b.building(-68, -150, 44, 60, '#e2d8c4', 'Forum Shops');
   b.building(-120, -50, 20, 46, '#f2efe6');
