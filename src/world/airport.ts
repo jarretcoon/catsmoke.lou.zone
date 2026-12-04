@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
-import { getVolumeGain, onVolumeChange } from '../audioPrefs';
+import { bus } from '../sound/bus';
 import { viewer, type WorldBuilder } from './builder';
 import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
-import { buildSlots, type SlotPlacement } from './interiorKit';
+import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
 import { xFromO, zFromS } from './strip';
@@ -951,6 +951,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
   b.collider(x0 + 0.5, x0 + 2.1, 844.4, 851.6, 0, 1.75, true);
   b.collider(108.4, 114.6, 856.6, 858.4, 0, 1.75, true);
   b.gamblingSpots.push({ id: 'las-airport-slots', casinoName: 'Harry Reid Airport', gameType: 'slots', position: v3(x0 + 3.2, 0, 848), label: 'Airport slots (one last spin before your flight)' });
+  slotBankSpots(b.gamblingSpots, 'Harry Reid Airport', 'Airport slots (one last spin before your flight)', 'las-airport-slots', slots);
   // Check-in counters, the baggage carousel
   b.collider(80, 104, 851.6, 853.4, 0, 1.1, true);
   b.collider(121, 147, 849.5, 857.5, 0, 0.9, true);
@@ -1637,24 +1638,14 @@ class JetSound {
   private on = true;
 
   constructor() {
-    const begin = () => {
-      this.start();
-      window.removeEventListener('pointerdown', begin);
-      window.removeEventListener('keydown', begin);
-    };
-    window.addEventListener('pointerdown', begin);
-    window.addEventListener('keydown', begin);
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) void this.ctx.suspend();
-      else void this.ctx.resume();
-    });
+    // Starts with the player's first touch, click or key; the shared engine (sound/bus.ts) owns the context,
+    // the volume and the tab-hidden pause.
+    bus.whenReady((ctx) => this.start(ctx));
   }
 
-  private start(): void {
+  private start(ctx: AudioContext): void {
     if (this.ctx) return;
     try {
-      const ctx = new AudioContext();
       const len = ctx.sampleRate * 2;
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = buf.getChannelData(0);
@@ -1685,11 +1676,8 @@ class JetSound {
       whine.gain.value = 0;
       src.connect(lp).connect(gain).connect(pan);
       osc.connect(bp).connect(whine).connect(pan);
-      // the player's volume (audioPrefs.ts), like every other sound
-      const out = ctx.createGain();
-      out.gain.value = getVolumeGain();
-      onVolumeChange(() => out.gain.setTargetAtTime(getVolumeGain(), ctx.currentTime, 0.05));
-      pan.connect(out).connect(ctx.destination);
+      // the shared Effects channel (sound/bus.ts), under the player's volume like every other sound
+      pan.connect(bus.out('amb') ?? ctx.destination);
       src.start();
       osc.start();
       this.ctx = ctx;

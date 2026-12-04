@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
@@ -804,6 +805,54 @@ export class StripCrowdSystem {
     return t;
   }
 
+  /**
+   * PR check only (`__game.resetSim`): note where everyone stands and what they are doing once the game is up (nothing
+   * has moved yet); the function it returns puts them all back, and drops whoever was added or chasing since.
+   */
+  public captureHome(): () => void {
+    const people: Array<TouristNPC | PerformerNPC | GuardNPC> = [...this.tourists, ...this.performers, ...this.guards];
+    const homes = people.map((n) => {
+      const scalars: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(n)) if (typeof v !== 'function') scalars[k] = v; // numbers, flags and the references (knock, speechSprite, cigMesh...) as they stand
+      // every bone and attachment as it stands now: the walk, idle and sit poses ease from the last pose, so a view must start them all at rest
+      const nodes: Array<{ o: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; v: boolean }> = [];
+      n.mesh.traverse((o) => nodes.push({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone(), v: o.visible }));
+      return { n, scalars, nodes, keys: new Set(Object.keys(n)), pos: n.mesh.position.clone(), ry: n.mesh.rotation.y };
+    });
+    const known = new Set<unknown>(people);
+    return () => {
+      for (const p of [...this.pursuers]) this.removePursuer(p);
+      for (const list of [this.tourists, this.performers, this.guards] as Array<Array<TouristNPC | PerformerNPC | GuardNPC>>) {
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (known.has(list[i])) continue;
+          this.scene.remove(list[i].mesh); // a bystander added since
+          list.splice(i, 1);
+        }
+      }
+      for (const h of homes) {
+        const holder = h.n;
+        if (holder.speechSprite) {
+          holder.mesh.remove(holder.speechSprite);
+          holder.speechSprite.material.map?.dispose();
+          holder.speechSprite.material.dispose();
+          holder.speechSprite = null;
+        }
+        const rec = h.n as unknown as Record<string, unknown>;
+        for (const k of Object.keys(rec)) if (!h.keys.has(k)) delete rec[k];
+        Object.assign(rec, h.scalars);
+        h.n.mesh.position.copy(h.pos);
+        h.n.mesh.rotation.set(0, h.ry, 0);
+        for (const nd of h.nodes) {
+          nd.o.position.copy(nd.p);
+          nd.o.quaternion.copy(nd.q);
+          nd.o.scale.copy(nd.s);
+          nd.o.visible = nd.v;
+        }
+      }
+      this.hold = false;
+    };
+  }
+
   public removePursuer(p: PursuerNPC): void {
     this.scene.remove(p.mesh);
     const i = this.pursuers.indexOf(p);
@@ -1200,7 +1249,7 @@ export class StripCrowdSystem {
       }
 
       if (g.flashMat) {
-        g.flashMat.color.setHex(g.mode === 'chase' ? (Math.floor(elapsed * 6) % 2 ? 0xff3030 : 0x3060ff) : 0xffe69c);
+        g.flashMat.color.setHex(g.mode === 'chase' ? chaseBeamColor(elapsed) : 0xffe69c);
         g.flashMat.opacity = g.mode === 'chase' ? 0.22 : 0.12;
       }
 

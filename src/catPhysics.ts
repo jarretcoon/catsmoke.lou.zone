@@ -1,0 +1,77 @@
+import type { PlatformBox } from './world/builder';
+
+/**
+ * How Lou moves through the world's boxes: the one place the walls, steps, floors and ceilings are worked out.
+ * main.ts calls it every frame; the walkability check (src/world/walkCheck.ts) calls the very same function,
+ * so the check can never disagree with the game about where the cat can go.
+ * Nothing here touches three.js, the DOM or the game's state, so it also runs in plain Node.
+ */
+
+/** Lou's radius for walls (m). */
+export const CAT_RADIUS = 0.28;
+/** How tall Lou is for ceilings (m): a box whose underside is lower than this above his feet is in his way. */
+export const CAT_HEAD = 0.65;
+/** The tallest step he walks up without jumping (m) for walls; floors snap him up 0.58 m. */
+export const CAT_STEP = 0.56;
+const FLOOR_SNAP = 0.58;
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
+
+/**
+ * Moves `pos` by `vel * dt` against `cols` and returns the height of the floor under Lou afterwards
+ * (0 = street level); the caller lands him when `pos.y <= floor`.
+ *   - walls and boxes taller than a step stop him sideways (x, then z), and cancel that axis' speed;
+ *   - he stands on any non-wall box whose top is within 0.58 m above his feet;
+ *   - a box overhead stops a jump at his head (he used to be shoved out sideways through whatever was next to it,
+ *     which could throw him over a wall and onto a roof he could not leave: the Sphere atrium ceiling, 12-03).
+ */
+export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly PlatformBox[]): number {
+  const radius = CAT_RADIUS;
+  pos.x += vel.x * dt;
+  for (const box of cols) {
+    if (pos.y + CAT_HEAD <= box.minY || box.minY > pos.y + 3) continue;
+    if (overlapsXZ(pos.x, pos.z, radius, box)) {
+      const canStep = box.topY <= pos.y + CAT_STEP && !box.isWall;
+      if (!canStep && pos.y < box.topY - 0.05) {
+        if (vel.x > 0) pos.x = box.minX - radius - 0.001;
+        else if (vel.x < 0) pos.x = box.maxX + radius + 0.001;
+        vel.x = 0;
+      }
+    }
+  }
+  pos.z += vel.z * dt;
+  for (const box of cols) {
+    if (pos.y + CAT_HEAD <= box.minY || box.minY > pos.y + 3) continue;
+    if (overlapsXZ(pos.x, pos.z, radius, box)) {
+      const canStep = box.topY <= pos.y + CAT_STEP && !box.isWall;
+      if (!canStep && pos.y < box.topY - 0.05) {
+        if (vel.z > 0) pos.z = box.minZ - radius - 0.001;
+        else if (vel.z < 0) pos.z = box.maxZ + radius + 0.001;
+        vel.z = 0;
+      }
+    }
+  }
+  let floorY = 0;
+  for (const box of cols) {
+    if (box.isWall) continue;
+    if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - FLOOR_SNAP && box.topY > floorY) floorY = box.topY;
+  }
+  const headBefore = pos.y + CAT_HEAD;
+  pos.y += vel.y * dt;
+  if (vel.y > 0) {
+    // A box that was wholly above his head and that his head now reaches: stop the rise at its underside.
+    for (const box of cols) {
+      if (box.minY >= headBefore - 0.001 && box.minY < pos.y + CAT_HEAD && overlapsXZ(pos.x, pos.z, radius, box)) {
+        pos.y = box.minY - CAT_HEAD;
+        vel.y = 0;
+      }
+    }
+  }
+  return floorY;
+}

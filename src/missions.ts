@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MapMarker } from './minimap';
-import type { GameState } from './state';
+import type { GameState, MissionSave } from './state';
 import { beamMaterial } from './world/skyLife';
 
 export type MissionEvent =
@@ -181,9 +181,12 @@ export const MISSIONS: MissionDef[] = [
     title: 'Cloud Chaser of the Canal',
     giver: 'Showgirl (The Venetian)',
     at: [16.8, -259],
-    intro: '“The gondola tourists want a show. Give ’em four vape tricks — keys 1 to 4 — and make it look effortless, darling.”',
+    intro: '“The gondola tourists want a show. You need the Neon Vape Mod from ABC Stores, then four vape tricks — keys 1 to 4, the Trick button on a phone, R3 and the D-pad on a controller — and make it look effortless, darling.”',
     outro: '“A tornado, a ghost AND O-rings? You’re booked through New Year’s.”',
-    steps: [{ text: 'Pull off 4 vape tricks [1–4 in vape mode]', event: 'vape-trick', need: 4 }],
+    steps: [
+      { text: 'Get the Neon Vape Mod at any ABC Stores (Miracle Mile is on the east side)', check: (c) => c.state.hasVapeMod },
+      { text: 'Pull off 4 vape tricks (in vape mode: keys 1–4 · Trick button · R3 + D-pad)', event: 'vape-trick', need: 4 },
+    ],
     reward: { cash: 120, points: 600 },
   },
   {
@@ -300,6 +303,24 @@ export class MissionManager {
     this.beginStep();
     this.refreshMarkers();
     this.say(`${m.giver}`, m.intro);
+  }
+
+  /** The mission in progress, for the save (null when none). */
+  snapshot(): MissionSave | null {
+    return this.active ? { id: this.active.id, step: this.stepIdx, progress: this.progress } : null;
+  }
+
+  /** Pick a saved mission back up (after a refresh). Returns false when it no longer exists or can't be resumed. */
+  restore(save: MissionSave | null): boolean {
+    const m = save && MISSIONS.find((x) => x.id === save.id);
+    if (!save || !m || save.step >= m.steps.length || this.getState().stats.missionsDone.includes(m.id)) return false;
+    this.active = m;
+    this.stepIdx = save.step;
+    this.beginStep();
+    this.progress = save.progress;
+    this.refreshMarkers();
+    this.onToast(`Mission back on: ${m.title}`);
+    return true;
   }
 
   abandon(): void {

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldBuilder } from './builder';
 import { mat, palmPieces } from './props';
 import { makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
 
 /** Shared helpers for the south Strip modules (southStrip.ts, welcomeSign.ts, southFronts.ts). */
 
@@ -101,7 +102,7 @@ export function paving(b: WorldBuilder, x0: number, x1: number, z0: number, z1: 
   const tex = t.clone();
   tex.needsUpdate = true;
   tex.repeat.set(w / tile, d / tile);
-  b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), y);
+  b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), { kind: 'paver', wear: 0.7 }), y);
 }
 
 export function ground(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, color: number, y = L0, rough = 0.95): void {

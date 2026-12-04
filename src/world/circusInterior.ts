@@ -9,6 +9,7 @@ import {
   blackjack,
   buildPeople,
   buildSlots,
+  slotBankSpots,
   cameraDome,
   catDistance,
   craps,
@@ -665,6 +666,7 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
     position: new THREE.Vector3(firstSlot.x + Math.sin(firstSlot.rot) * 1.4, 0, firstSlot.z + Math.cos(firstSlot.rot) * 1.4),
     label: 'Circus Circus Big Top Slots (penny reels under the trapeze)',
   });
+  slotBankSpots(b.gamblingSpots, 'Circus Circus', 'Circus Circus Big Top Slots (penny reels under the trapeze)', 'circus-slots', slots);
 
   // ---------- tables
   const tables: Array<{ game: 'blackjack' | 'roulette' | 'craps'; th: number; label: string }> = [

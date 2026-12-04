@@ -18,9 +18,9 @@ import { animate, driveLed, fitFont, goldGradient, ledFaces, letterFace, part, p
  */
 
 const SHOWS: LedShow[] = [
-  { name: 'THE COLOSSEUM', sub: 'LIVE • FRI & SAT 8PM', color: '#7a1a2a', art: 'singer' },
-  { name: 'ABSINTHE', sub: 'NIGHTLY IN THE SPIEGELTENT', color: '#5a1a6a', art: 'cirque' },
-  { name: 'OMNIA DAYCLUB', sub: 'SKYBAR • ON THE BOULEVARD', color: '#1a5a5a', art: 'dj' },
+  { name: 'THE COLOSSEUM', sub: 'CAESARS PALACE', color: '#7a1a2a', art: 'singer' },
+  { name: 'ABSINTHE', sub: 'CAESARS PALACE', color: '#5a1a6a', art: 'cirque' },
+  { name: 'OMNIA DAYCLUB', sub: 'CAESARS PALACE', color: '#1a5a5a', art: 'dj' },
 ];
 
 const RED = '#9e1b32';
@@ -119,7 +119,7 @@ export function caesarsMarquee(b: WorldBuilder, x = -26.5, z = -15.2): void {
   const cy = y0 + ledH / 2;
   const depth = 1.6;
   g.add(part(new THREE.BoxGeometry(ledW + 0.5, ledH + 0.5, depth), cream, 0, cy, 0));
-  const led = new LedBoard('CAESARS PALACE', ['THE FORUM SHOPS', 'BACCHANAL BUFFET', "HELL'S KITCHEN", 'NOBU HOTEL', 'GARDEN OF THE GODS'], ['#8a1a1a', '#c9a04a', '#1a2a6a', '#3a1a5a', '#0a5a6a'], 256, 576).withShows(SHOWS);
+  const led = new LedBoard('CAESARS PALACE', ['THE FORUM SHOPS', "HELL'S KITCHEN", 'NOBU HOTEL', 'GARDEN OF THE GODS'], ['#8a1a1a', '#c9a04a', '#1a2a6a', '#3a1a5a', '#0a5a6a'], 256, 576).withShows(SHOWS);
   g.add(placed(ledFaces(led, ledW, ledH, depth), 0, cy, 0));
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x806040 });
   const edges = [-1, 1].map((s) => new THREE.PlaneGeometry(depth - 0.3, ledH).rotateY((s * Math.PI) / 2).translate(s * (ledW / 2 + 0.26), cy, 0));

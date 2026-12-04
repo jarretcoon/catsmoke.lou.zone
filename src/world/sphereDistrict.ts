@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPool, loadingDock, lotLight, oleander, parkedCar, boxTruck, part, transformerBox } from './backOfHouse';
 import { spawnBoxTruck } from './rig';
-import { viewer, type PlatformBox, type WorldBuilder } from './builder';
+import { viewer, type WorldBuilder } from './builder';
 import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
@@ -471,11 +471,10 @@ const paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.
 const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2 });
 
 /** Parked cars collected per lot / garage, then drawn as 6 instanced meshes (3 shapes × paint/trim). */
-export class CarLot {
-  readonly cars: Array<{ x: number; y: number; z: number; r: number; seed: number; color?: number; collider?: PlatformBox }> = [];
-  /** `color` picks the paint (otherwise it comes from the seed); `collider` is the car's standing wall, which goes when Lou takes the car. */
-  add(x: number, y: number, z: number, r: number, seed: number, color?: number, collider?: PlatformBox): void {
-    this.cars.push({ x, y, z, r, seed, color, collider });
+class CarLot {
+  readonly cars: Array<{ x: number; y: number; z: number; r: number; seed: number }> = [];
+  add(x: number, y: number, z: number, r: number, seed: number): void {
+    this.cars.push({ x, y, z, r, seed });
   }
   flush(b: WorldBuilder, cull = 300): void {
     if (!this.cars.length) return;
@@ -507,7 +506,7 @@ export class CarLot {
         pm.setMatrixAt(i, m4);
         tm.setMatrixAt(i, m4);
         const n = Math.abs(c.seed);
-        const color = c.color ?? CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
+        const color = CAR_COLORS[(n * 7 + (n >> 3)) % CAR_COLORS.length];
         pm.setColorAt(i, col.setHex(color));
         const far = makeFarCar(farKind(k, color), color, farSrc, true);
         far.x = c.x;
@@ -519,12 +518,6 @@ export class CarLot {
           tm.setMatrixAt(i, zero);
           pm.instanceMatrix.needsUpdate = true;
           tm.instanceMatrix.needsUpdate = true;
-          const w = c.collider;
-          if (w) {
-            w.minX = w.maxX = w.minZ = w.maxZ = 1e6;
-            w.minY = -2000;
-            w.topY = -1000;
-          }
         };
         farList.push(far);
       });
@@ -1169,8 +1162,8 @@ function buildBridge(b: WorldBuilder): void {
   const deck = mat(0xb8b2a8, 0.7, 0.15);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.3 });
   const pier = mat(0xdcdad4, 0.6);
-  // ---- the Venetian's skywalk (eastSide.ts carries the deck to x 151) turns north there, over the Expo's docks, to a door
-  // in the Expo's south wall (the real Venetian is joined to its Expo by a skywalk)
+  // ---- the Venetian's skywalk (eastSide.ts carries the deck to x 151) turns north there, over the Expo's docks, and ends
+  // in a glass rail at the Expo's south wall (no door: nothing is painted on to look like a way in)
   {
     const sx = 152.8;
     const sz0 = -240;
@@ -1182,8 +1175,7 @@ function buildBridge(b: WorldBuilder): void {
     b.box(sx, BRIDGE.y + 0.4, SKYWALK_Z + 1.7, 3.6, 1.1, 0.12, glass, true, false);
     b.add(mesh(BX(3.6, 1.0, 11.4), mat(0xe9e9e6, 0.5, 0.1)), sx, BRIDGE.y - 0.5, (sz0 + SKYWALK_Z + 1.8) / 2);
     for (const [px, pz] of [[sx - 1.2, -235], [sx + 1.2, -235], [sx + 1.2, SKYWALK_Z + 1.2]]) b.box(px, 0, pz, 1.0, BRIDGE.y - 1.0, 1.0, pier, true);
-    b.add(mesh(BX(2.6, 3.2, 0.12), K.darkSteel), sx, BRIDGE.y + 1.6, sz0 + 0.06);
-    b.add(placed(letters(b, 'EXPO SKYWALK', 2.4, 0.4, { style: 'sans', fill: '#ffffff', bg: '#141820' }), sx, BRIDGE.y + 3.5, sz0 + 0.13));
+    b.box(sx, BRIDGE.y + 0.4, sz0 + 0.06, 3.6, 1.1, 0.12, glass, true, false);
     b.zone('Venetian Skywalk', 83, sx + 1.8, SKYWALK_Z - 2, sz0);
   }
   // ---- the Sphere's bridge: from the Palazzo / Venetian garage's east face (x 140), over Koval Ln, to the Sphere's west
@@ -1197,13 +1189,14 @@ function buildBridge(b: WorldBuilder): void {
   b.add(mesh(BX(x1 - x0, 1.0, BRIDGE.z1 - BRIDGE.z0 + 0.6), mat(0xe9e9e6, 0.5, 0.1)), xm, BRIDGE.y - 0.5, zc);
   for (const z of [BRIDGE.z0 - 0.32, BRIDGE.z1 + 0.32]) b.add(mesh(BX(x1 - x0, 0.12, 0.05), M!.ledViolet), xm, BRIDGE.y - 0.75, z);
   for (const s of [-1, 1]) b.box(xm, BRIDGE.y + 0.4, zc + s * 1.7, x1 - x0, 1.1, 0.12, glass, true, false);
-  // the garage end: a closed glass end and the door sign; the pier stands on the Sphere's side of Koval
+  // the garage end: a closed glass end (the garage has no deck at this height, so the bridge is a Sphere-only crossing);
+  // the pier stands on the Sphere's side of Koval
   b.box(x0 + 0.06, BRIDGE.y + 0.4, zc, 0.12, 1.1, 3.6, glass, true, false);
   b.box(CX - 38.5, 0, zc + 0.5, 1.2, BRIDGE.y - 1.0, 1.2, pier, true);
   // clearance sign over Koval
   b.add(placed(letters(b, 'CLEARANCE 14\'-6"', 3, 0.45, { style: 'road', fill: '#111111', bg: '#f2c230' }), KOVAL_N, BRIDGE.y - 1.25, BRIDGE.z1 + 0.34));
-  b.add(placed(letters(b, 'SPHERE  ◀  THE VENETIAN', 5, 0.55, { style: 'sans', fill: '#ffffff', bg: '#141820' }), KOVAL_N, BRIDGE.y - 0.5, BRIDGE.z1 + 0.33));
-  b.zone('Venetian ↔ Sphere Footbridge', x0, x1, zc - 2, zc + 2);
+  b.add(placed(letters(b, 'THE SPHERE  ▶', 5, 0.55, { style: 'sans', fill: '#ffffff', bg: '#141820' }), KOVAL_N, BRIDGE.y - 0.5, BRIDGE.z1 + 0.33));
+  b.zone('Sphere Footbridge', x0, x1, zc - 2, zc + 2);
   b.feature({ kind: 'plaza', x: (83 + 154.6) / 2, z: SKYWALK_Z, w: 154.6 - 83, d: 3.6, color: '#d8d0c0', label: 'Skywalk' });
   b.feature({ kind: 'plaza', x: xm, z: zc, w: x1 - x0, d: 3.6, color: '#d8d0c0', label: 'Footbridge' });
 }

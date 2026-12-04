@@ -13,8 +13,8 @@ import { driveLed, neonPanel } from './signKit';
 
 const PH_SHOWS: LedShow[] = [
   { name: 'BACKSTREET BOYS', sub: 'PH LIVE AT ZAPPOS • RESIDENCY', color: '#5a1a8a', art: 'band' },
-  { name: 'FANTASY', sub: 'SEXIEST SHOW IN VEGAS • 18+', color: '#8a1a4a', art: 'singer' },
-  { name: 'V THEATER', sub: 'MAGIC • COMEDY • MIRACLE MILE', color: '#1a3a8a', art: 'magic' },
+  { name: 'FANTASY', sub: 'PLANET HOLLYWOOD', color: '#8a1a4a', art: 'singer' },
+  { name: 'V THEATER', sub: 'MIRACLE MILE SHOPS', color: '#1a3a8a', art: 'magic' },
 ];
 
 /**
@@ -24,7 +24,7 @@ const PH_SHOWS: LedShow[] = [
 export function phMarquee(b: WorldBuilder, xs: number, xb: number, zc: number, y0: number, h: number): void {
   const r = 1.15;
   const flat = xb - (xs + r);
-  const led = new LedBoard('PLANET HOLLYWOOD', ['LAS VEGAS', 'MIRACLE MILE SHOPS', 'PH LIVE AT ZAPPOS', 'HAPPY HOUR 2-6'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512).withShows(PH_SHOWS);
+  const led = new LedBoard('PLANET HOLLYWOOD', ['LAS VEGAS', 'MIRACLE MILE SHOPS', 'PH LIVE AT ZAPPOS'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512).withShows(PH_SHOWS);
   led.tex.wrapS = THREE.RepeatWrapping;
   // the screen strip: north face (u 0..1, running −x), the round end (u 1..2), south face (u 2..3, running +x)
   const pts: Array<{ x: number; z: number; nx: number; nz: number; u: number }> = [];
@@ -80,7 +80,7 @@ export function phMarquee(b: WorldBuilder, xs: number, xb: number, zc: number, y
 
 /** A wide LED ribbon on the podium face at x (facing −x), z0…z1, y0…y1. */
 export function phRibbon(b: WorldBuilder, x: number, z0: number, z1: number, y0: number, y1: number): void {
-  const led = new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'ABC STORES • OPEN 24 HOURS', 'V THEATER', 'SALE • SALE • SALE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 512, 128);
+  const led = new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'ABC STORES • OPEN 24 HOURS', 'SALE • SALE • SALE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 512, 128);
   const m = mesh(new THREE.PlaneGeometry(z1 - z0, y1 - y0), new THREE.MeshBasicMaterial({ map: led.tex }), x - 0.02, (y0 + y1) / 2, (z0 + z1) / 2);
   m.rotation.y = -Math.PI / 2;
   b.add(m);

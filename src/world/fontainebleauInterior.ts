@@ -5,6 +5,7 @@ import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedTree } from './walkinKit';
 import './walkinCatalogs2';
+import './walkinCatalogsDoors';
 
 /*
  * Fontainebleau Las Vegas, walk-in (build 6). The resort (opened December 2023) is mid-century modern
@@ -258,13 +259,15 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
   b.collider(BAR.x - BAR.w / 2 - 0.3, BAR.x + BAR.w / 2 + 0.3, BAR.z - BAR.w / 2 - 0.3, BAR.z + BAR.w / 2 + 0.3, 0, 1.15, true);
   // Don's Prime: the host stand at the portal
   b.collider(42.6, 44.0, -772.2 - 3.4, -772.2 - 2.2, 0, 1.2, true);
+  // LIV's door: the bouncer's podium in the foyer answers like the Zouk door
+  b.shopSpots.push({ kind: 'store', catalog: 'fb-liv', position: new THREE.Vector3(ix0 + 1.0, 0, LIV_Z + 0.4), radius: 4.2, label: 'LIV Nightclub (door)', hint: 'the red rope, the bouncer, a wristband' });
   b.shopSpots.push({ kind: 'store', catalog: 'fb-dons-prime', position: new THREE.Vector3(41.2, 0, -780.6), radius: 2.0, label: "Don's Prime (host stand)", hint: 'a steak, a tip, a table by the window' });
   // sofas in the lobby
   b.collider(ix0 + 0.8, ix0 + 2.3, -748.8, -743.2, 0, 0.9, true);
   b.collider(36.0, 38.2, -748, -745, 0, 0.5);
 
   // ---- dressing (lazy, door-gated) ----
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sDesk = sheet.text(512, 100, 'FONTAINEBLEAU', '#f2eee4', '#0c1a33', 'Georgia, "Times New Roman", serif', 'LAS VEGAS • REGISTRATION', '#c9a24a');
   const sDon = sheet.text(512, 110, "DON'S PRIME", '#f2d890', '#1a0e08', 'Georgia, serif', 'STEAKHOUSE', '#c9a24a');
   const sLiv = sheet.add(512, 140, (ctx, w, h) => {

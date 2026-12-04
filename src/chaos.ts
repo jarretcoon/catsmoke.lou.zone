@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import type { PursuerNPC, StripCrowdSystem } from './npcs';
 import { bakeGroup } from './meshBake';
+import { sirenColors } from './motionPref';
 import { basic, mat, mesh } from './world/props';
 import { buildChaseVehicle, chaseSeat } from './world/vehicles';
 import type { TrafficCar } from './world/strip';
@@ -265,7 +266,7 @@ export class WantedSystem {
     if (count('cop') < wantCops) this.spawnVehicle('cop', cat);
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];
-      const flash = Math.floor(t * 8) % 2 === 0;
+      const [red, blue] = sirenColors(t);
       if (v.car.hijacked && v.state !== 'taken') {
         // Lou took it: it is a car of the world now, the officers' siren on while he drives it
         v.state = 'taken';
@@ -276,14 +277,12 @@ export class WantedSystem {
           this.vehicles.splice(i, 1); // it went back to where it came from (ditched far away)
           continue;
         }
-        const on = v.car.hijacked && flash;
-        v.lights[0].color.setHex(on ? 0xff2020 : 0x330505);
-        v.lights[1].color.setHex(on ? 0x050a33 : 0x2050ff);
-        if (!v.car.hijacked) v.lights[1].color.setHex(0x0a1233);
+        v.lights[0].color.setHex(v.car.hijacked ? red : 0x330505);
+        v.lights[1].color.setHex(v.car.hijacked ? blue : 0x0a1233);
         continue;
       }
-      v.lights[0].color.setHex(flash ? 0xff2020 : 0x330505);
-      v.lights[1].color.setHex(flash ? 0x050a33 : 0x2050ff);
+      v.lights[0].color.setHex(red);
+      v.lights[1].color.setHex(blue);
       const pos = v.group.position;
       if (v.state === 'drive') {
         const dz = cat.z - pos.z;

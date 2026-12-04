@@ -183,6 +183,12 @@ export function archPoints(bottomY: number, arches: Array<{ z: number; r: number
   return pts;
 }
 
+/**
+ * Roles whose shadow nobody can tell (glass, chrome, rims, lamps, plates, rails and steps): they do not cast one. A parked
+ * truck is baked into the street by 64 m cell, material and shadow flag, and each of these small roles would otherwise add a
+ * shadow-casting mesh to every cell a truck stands in (two draw calls each, with the shadow pass).
+ */
+const NO_SHADOW = new Set(['glass', 'chrome', 'rim', 'plate', 'lampW', 'lampR', 'lampA', 'steel']);
 /** Build the meshes of a merged kit with a palette: one mesh per role. */
 export function assemble(kit: Map<string, THREE.BufferGeometry>, pal: Palette, shadowRoles: string[] = []): THREE.Group {
   const g = new THREE.Group();
@@ -190,7 +196,7 @@ export function assemble(kit: Map<string, THREE.BufferGeometry>, pal: Palette, s
     const m = pal[role];
     if (!m) throw new Error(`truck role without a material: ${role}`);
     const mesh = new THREE.Mesh(geo, m);
-    mesh.castShadow = shadowRoles.length ? shadowRoles.includes(role) : !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial;
+    mesh.castShadow = shadowRoles.length ? shadowRoles.includes(role) : !(m as THREE.MeshBasicMaterial).isMeshBasicMaterial && !NO_SHADOW.has(role);
     mesh.receiveShadow = true;
     g.add(mesh);
   }

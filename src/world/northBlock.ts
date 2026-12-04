@@ -5,6 +5,7 @@ import { tower } from './buildings';
 import { basic, bench, mat, mesh, palmTree, planter, trashCan } from './props';
 import { bulbPath, bulbRect, letterFace, letters, neonFace, neonStroke, neonText } from './signKit';
 import { makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
 
 /*
  * The real neighbours of Circus Circus and Slots-A-Fun (west side of Las Vegas Blvd, Nov 2026), and
@@ -66,7 +67,7 @@ function boxM(w: number, h: number, d: number, m: THREE.Material, x: number, y: 
 export function paved(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base: string, joint: string, tile = 4): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.85 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.85 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / tile, d / tile);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.012);
 }

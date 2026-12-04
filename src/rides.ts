@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reduceMotion } from './access';
 
 export type RideKind = 'deuce' | 'highroller' | 'gondola' | 'elevator' | 'tram' | 'monorail' | 'coaster' | 'seat' | 'rideshare';
 
@@ -32,6 +33,19 @@ export interface Rideable {
   exitMessage?(): string | undefined;
   /** Live status line while riding (e.g. the next Deuce stop). */
   status?(): string;
+  /**
+   * A bench, a lounger, the edge of a pool (src/world/seats.ts): a seat Lou takes in passing. A real ride, a Deuce stop
+   * or a car to steal wins over it, and it doesn't count as a ride (no bus bell, no "Boarded").
+   */
+  casual?: boolean;
+  /** How Lou sits: on his haunches, or stretched out on his side (a lounger). */
+  pose?: 'sit' | 'lounge';
+  /** Walking off, or jumping, stands him up (once the keys he boarded with are let go). */
+  getUpOnMove?: boolean;
+  /** The toast when he takes the seat (default "Boarded <label>!"). */
+  boardMessage?: string;
+  /** The status line while he's there (default "Riding <label>"). */
+  stateText?: string;
   /**
    * Optional camera framing while riding: the orbit yaw/pitch/dist around the cat the camera eases to
    * (pitch may be negative to look up from below), and an optional world point to look at instead of the cat.
@@ -74,6 +88,6 @@ export function rideLens(camera: THREE.PerspectiveCamera, fov: number | undefine
   if (Math.abs(d) < 0.05) {
     camera.fov = want;
     if (fov === undefined) inLens = false;
-  } else camera.fov += d * Math.min(1, dt * 3);
+  } else camera.fov += d * (reduceMotion() ? 1 : Math.min(1, dt * 3)); // reduced motion: no slow zoom, straight to the new view
   camera.updateProjectionMatrix();
 }

@@ -3,6 +3,8 @@ import type { WorldBuilder } from './builder';
 import { stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { LedBoard, makePaverTexture } from './textures';
+import { addGroundDetail } from './groundDetail';
+import { addWater } from './waterSurface';
 import { buildAbcStore } from './abcStore';
 import { buildVenetianInteriors } from './grandVenetian';
 import { buildSphereVenue } from './sphere';
@@ -40,7 +42,7 @@ export function buildEastSide(b: WorldBuilder): void {
 function plaza(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, base = '#d8ccb4', joint = '#bfb197'): void {
   const w = Math.abs(x1 - x0);
   const d = Math.abs(z1 - z0);
-  const m = new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 });
+  const m = addGroundDetail(new THREE.MeshStandardMaterial({ map: makePaverTexture(base, joint, 4), roughness: 0.8 }), { kind: 'paver', wear: 0.7 });
   m.map!.repeat.set(w / 4, d / 4);
   b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, m, 0.01);
 }
@@ -55,8 +57,8 @@ function buildPlanetHollywood(b: WorldBuilder): void {
 
   // Giant LED screens wrap the Strip front
   const boards = [
-    new LedBoard('PLANET HOLLYWOOD', ['MIRACLE MILE SHOPS', 'ABC STORES INSIDE', 'LIVE • 7 NIGHTS', 'HAPPY HOUR 2–6'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512),
-    new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'SALE • SALE • SALE', 'V THEATER', 'OPEN LATE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 256, 512),
+    new LedBoard('PLANET HOLLYWOOD', ['MIRACLE MILE SHOPS', 'ABC STORES INSIDE', 'LIVE • 7 NIGHTS'], ['#ff2c6a', '#00c2ff', '#ffb000', '#8c2cff'], 256, 512),
+    new LedBoard('MIRACLE MILE', ['170 SHOPS & RESTAURANTS', 'SALE • SALE • SALE', 'OPEN LATE'], ['#00e0a0', '#ff4aa8', '#ffd000', '#3a7bff'], 256, 512),
   ];
   boards.forEach((led, i) => {
     const z = i === 0 ? 130 : 190;
@@ -477,6 +479,10 @@ function buildLinq(b: WorldBuilder): void {
     b.scene.add(g);
     riders.push({ g, lane, t: lane * 0.27 });
   }
+  b.onReset(() => {
+    const home = riders.map((r) => r.t);
+    return () => riders.forEach((r, i) => (r.t = home[i]));
+  });
   b.every((dt) => {
     for (const r of riders) {
       r.t = (r.t + dt * 0.09) % 1.3;
@@ -534,6 +540,12 @@ function buildLinq(b: WorldBuilder): void {
   let rideStart = 0;
   let rideCabin = 0;
   let riding = false;
+  b.onReset(() => {
+    const home = { wheelAngle, rideStart, rideCabin, riding };
+    return () => {
+      ({ wheelAngle, rideStart, rideCabin, riding } = home);
+    };
+  });
   const SPEED = 0.05; // rad/s — a full loop in ~2 minutes (real: 30)
   b.every((dt, _t, night) => {
     wheelAngle += SPEED * dt;
@@ -643,6 +655,7 @@ function buildVenetian(b: WorldBuilder): void {
   const cz0 = -300;
   const cz1 = -248;
   const water = new THREE.MeshStandardMaterial({ color: 0x2a8a9a, roughness: 0.06, metalness: 0.5, emissive: 0x0a3540, emissiveIntensity: 0.35 });
+  addWater(b, water, { rect: [cx0, cx1, cz0, cz1], calm: 0.55, flow: [0, 0.35] });
   b.floor((cx0 + cx1) / 2, (cz0 + cz1) / 2, cx1 - cx0, cz1 - cz0, water, 0.05);
   b.waterZones.push({ name: 'Venetian Canal', minX: cx0, maxX: cx1, minZ: cz0, maxZ: cz1, y: 0.05 });
   b.feature({ kind: 'water', x: (cx0 + cx1) / 2, z: (cz0 + cz1) / 2, w: cx1 - cx0, d: cz1 - cz0, color: '#2a8a9a' });
@@ -766,6 +779,10 @@ function buildVenetian(b: WorldBuilder): void {
     b.scene.add(g);
     gondolas.push({ g, z: g.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: 0 });
   }
+  b.onReset(() => {
+    const home = gondolas.map((gd) => ({ z: gd.z, dir: gd.dir, riding: gd.riding, done: gd.done, dwell: gd.dwell }));
+    return () => gondolas.forEach((gd, i) => Object.assign(gd, home[i]));
+  });
   b.every((dt, t) => {
     for (const gd of gondolas) {
       if (gd.dwell > 0) {

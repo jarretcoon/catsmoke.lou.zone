@@ -350,7 +350,7 @@ export function buildMandalayWalkIn(b: WorldBuilder): void {
   for (const [x, z] of cols) b.collider(x - 0.48, x + 0.48, z - 0.48, z + 0.48, 0, CY, true);
 
   // ---- dressing (lazy, door-gated) ----
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sMB = sheet.text(640, 96, 'MANDALAY BAY', '#f2d28a', '#2a1a10', 'Georgia, serif', undefined, '#d8a83a');
   const sReef = sheet.add(640, 160, (ctx, w, h) => {
     ctx.fillStyle = '#f2ead8';

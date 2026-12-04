@@ -441,7 +441,7 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
   }
 
   // ---- dressing (lazy, door-gated) ----
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sBout = sheet.text(512, 96, 'Encore Boutique', '#6a0a12', '#f4e8d4', '"Brush Script MT", "Segoe Script", cursive', undefined, '#c8a050');
   const sHermes = sheet.text(512, 96, 'HERMÈS', '#f4e8d4', '#c8641e', 'Georgia, serif');
   const sCartier = sheet.text(512, 96, 'Cartier', '#f4e8d4', '#8a0a14', 'Georgia, serif', undefined, '#d8b060');
@@ -548,6 +548,7 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
       pottedPalm(k, ESPX - 1.2, z, 2.4, 0xe8dcc4);
       k.box(vcMat(0.6), 0x3a2414, ESPX + 1.1, 0.42, z, 0.5, 0.08, 1.6);
       k.box(vcMat(0.6), 0xb0101e, ESPX + 1.1, 0.48, z, 0.46, 0.06, 1.5);
+      b.seat({ kind: 'bench', x: ESPX + 1.1, y: 0, z, h: 0.52, yaw: -Math.PI / 2 }); // looking across the walk
       for (const s of [-1, 1]) k.box(vcMat(0.3, 0.85), 0xd8b060, ESPX + 1.1, 0.2, z + s * 0.7, 0.5, 0.4, 0.06);
     }
     // wayfinding at the south door
