@@ -166,7 +166,7 @@ export class SignSheet {
     const r: Px = [this.x, this.y, w, h];
     this.x += w + 2;
     this.row = Math.max(this.row, h);
-    if (this.y + h > this.size[1]) console.warn('SignSheet overflow');
+    if (this.y + h > this.size[1]) console.warn(`SignSheet overflow: ${this.size[0]}x${this.size[1]} sheet needs ${this.y + h} rows for a ${w}x${h} sign`);
     this.jobs.push([r, draw]);
     return r;
   }

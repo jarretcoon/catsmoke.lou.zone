@@ -59,6 +59,7 @@ const metrics = {
   totalKB: first.totalKB ?? null,
   chunks: first.chunks ?? [],
   usable: first.usable ?? null,
+  walk: first.walk ?? null,
   views,
   failures: [...new Set(failures)],
   warnings: [...new Set(warnings)],

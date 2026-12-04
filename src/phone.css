@@ -1442,7 +1442,7 @@
   max-width: min(22rem, calc(100vw - 1.2rem));
 }
 
-.game-root.is-phone :is(.touch-stick, .touch-jump) {
+.game-root.is-phone :is(.touch-stick, .touch-jump, .touch-quick) {
   visibility: hidden;
 }
 
@@ -1456,7 +1456,7 @@
 }
 
 /* ---------- photo mode ---------- */
-.game-root.is-photo :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-phone-btn, .hud-context, .touch-stick, .touch-jump, .toast-banner, .pop-layer, .mission-dialog, .phone-notif) {
+.game-root.is-photo :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-phone-btn, .hud-context, .touch-stick, .touch-jump, .touch-quick, .toast-banner, .pop-layer, .mission-dialog, .phone-notif) {
   visibility: hidden;
 }
 

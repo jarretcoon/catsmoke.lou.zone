@@ -1,5 +1,6 @@
 import type { GameState } from './state';
 import { swagFor } from './cosmetics';
+import { claimLegend, legacyMult, legendGoals, legendUnlocked, nextLegendGoal, unlockLegend, type LegendGoal } from './legend';
 
 export interface GoalDef {
   id: string;
@@ -15,7 +16,7 @@ export const GOALS: GoalDef[] = [
   { id: 'chain', title: 'Chain Smoker', hint: 'Finish 5 cigarettes', reward: 15, done: (s) => s.stats.cigsSmoked >= 5 },
   { id: 'deuce', title: 'Upper Deck', hint: 'Ride The Deuce double-decker [G]', reward: 15, done: (s) => s.stats.deuceRides >= 1 },
   { id: 'five-finger', title: 'Five-Finger Discount', hint: 'Steal smokes 8 times [Q]', reward: 25, done: (s) => s.stats.steals >= 8 },
-  { id: 'clouds', title: 'Cloud Chaser', hint: 'Get 3 tourists to cheer your vape clouds', reward: 25, done: (s) => s.stats.cloudsCheered >= 3 },
+  { id: 'clouds', title: 'Cloud Chaser', hint: 'Get 3 tourists to cheer your vape clouds (the Neon Mod is at ABC Stores)', reward: 25, done: (s) => s.stats.cloudsCheered >= 3 },
   { id: 'photo', title: 'Say Cheese', hint: 'Pose for 3 tourist photos [B near cameras]', reward: 20, done: (s) => s.stats.photoOps >= 3 },
   { id: 'carton', title: 'Bulk Buyer', hint: 'Buy a full carton at ABC Stores', reward: 20, done: (s) => s.stats.cartonsBought >= 1 },
   { id: 'card-sharp', title: 'Card Sharp', hint: 'Win a hand of blackjack', reward: 30, done: (s) => s.stats.blackjackWins >= 1 },
@@ -30,11 +31,21 @@ export const GOALS: GoalDef[] = [
   { id: 'bankroll', title: 'Whale', hint: 'Hold $2,000 cash at once', reward: 250, done: (s) => s.cash >= 2000 },
 ];
 
+/** What the end-game tells the rest of the game (src/legend.ts). */
+export interface GoalHooks {
+  /** The last hustle goal is done: the Legend goals start (and the reward screen opens). */
+  unlocked(bonus: { cash: number; points: number }): void;
+  /** One or more Legend goal rungs were finished. */
+  legend(done: LegendGoal[]): void;
+}
+
 export class GoalTracker {
   private readonly listEl = document.getElementById('goals-list') as HTMLOListElement;
   private readonly trackerEl = document.getElementById('goal-tracker') as HTMLElement;
-
-  constructor(private readonly onComplete: (goal: GoalDef) => void) {}
+  constructor(
+    private readonly onComplete: (goal: GoalDef, cash: number) => void,
+    private readonly hooks?: GoalHooks
+  ) {}
 
   /** Returns true if any goal completed this call (caller saves). */
   check(state: GameState): boolean {
@@ -43,9 +54,22 @@ export class GoalTracker {
       if (state.goalsDone.includes(g.id)) continue;
       if (g.done(state)) {
         state.goalsDone.push(g.id);
-        state.cash += g.reward;
+        const cash = Math.round(g.reward * legacyMult(state));
+        state.cash += cash;
         changed = true;
-        this.onComplete(g);
+        this.onComplete(g, cash);
+      }
+    }
+    if (!legendUnlocked(state) && GOALS.every((g) => state.goalsDone.includes(g.id))) {
+      const bonus = unlockLegend(state);
+      changed = true;
+      this.hooks?.unlocked(bonus);
+    }
+    if (legendUnlocked(state)) {
+      const done = claimLegend(state);
+      if (done.length) {
+        changed = true;
+        this.hooks?.legend(done);
       }
     }
     if (changed) this.render(state);
@@ -54,21 +78,36 @@ export class GoalTracker {
 
   render(state: GameState): void {
     const next = GOALS.filter((g) => !state.goalsDone.includes(g.id)).slice(0, 1)[0];
+    const legend = legendUnlocked(state);
+    const lg = legend ? nextLegendGoal(state) : null;
     this.trackerEl.textContent = next
       ? `Next goal: ${next.title} — ${next.hint} (+$${next.reward})`
-      : 'All hustle goals complete. You own this Strip.';
-    this.listEl.replaceChildren(
-      ...GOALS.map((g) => {
+      : lg
+        ? `Legend goal: ${lg.title} (+$${lg.cash}, +${lg.points.toLocaleString()} Degen Points) [L]`
+        : 'All hustle goals complete. You own this Strip.';
+    const rows = GOALS.map((g) => {
+      const li = document.createElement('li');
+      const done = state.goalsDone.includes(g.id);
+      li.className = done ? 'goal goal--done' : 'goal';
+      const t = document.createElement('strong');
+      t.textContent = `${done ? '✓ ' : ''}${g.title}`;
+      const h = document.createElement('span');
+      h.textContent = `${g.hint} • +$${g.reward}`;
+      li.append(t, h);
+      return li;
+    });
+    if (legend) {
+      for (const g of legendGoals(state)) {
         const li = document.createElement('li');
-        const done = state.goalsDone.includes(g.id);
-        li.className = done ? 'goal goal--done' : 'goal';
+        li.className = 'goal goal--legend';
         const t = document.createElement('strong');
-        t.textContent = `${done ? '✓ ' : ''}${g.title}`;
+        t.textContent = `${g.icon} ${g.title}`;
         const h = document.createElement('span');
-        h.textContent = `${g.hint} • +$${g.reward}`;
+        h.textContent = `${g.have.toLocaleString()} / ${g.target.toLocaleString()} • +$${g.cash}, +${g.points.toLocaleString()} Degen Points`;
         li.append(t, h);
-        return li;
-      })
-    );
+        rows.push(li);
+      }
+    }
+    this.listEl.replaceChildren(...rows);
   }
 }

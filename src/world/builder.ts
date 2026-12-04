@@ -97,6 +97,19 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /**
+   * The street crowd's people, for Lou's hustle [B] (streetCrowd.ts fills these in): `nearest` is the closest adult within `r` m of a
+   * spot who can be hustled (-1 for nobody), `cooling` says they were hustled lately, `hasCamera` that they would take a photo, and
+   * `hustle` has them stop, turn to Lou and say something (a speech bubble) for `secs` seconds.
+   */
+  life: {
+    nearest: (_x: number, _z: number, _r: number): number => -1,
+    cooling: (_i: number): boolean => false,
+    hasCamera: (_i: number): boolean => false,
+    hustle: (_i: number, _text: string, _secs: number): void => {},
+    /** Somebody drawn within `r` m of a spot, written to `out` when given (the street's animals keep clear of walkers). */
+    walkerNear: (_x: number, _z: number, _r: number, _out?: { x: number; z: number }): boolean => false,
+  },
 };
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. The smallest zone at a spot wins, so a room whose name has none of the words in the first line (a bar, a poker room, a mall) has to be named here too. */
