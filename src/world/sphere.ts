@@ -692,7 +692,7 @@ function buildPlaza(b: WorldBuilder): void {
   const mono = neonSign('SPHERE', '#05060a', '#ffffff', 9, 2.2, 'AT THE VENETIAN RESORT', 0.6);
   b.add(mono, CX - 39, 1.6, CZ + 13, -Math.PI / 2);
   b.box(CX - 39, 0, CZ + 13, 0.9, 0.5, 9.6, mat(0x15171c, 0.4, 0.4));
-  const led = new LedBoard('SPHERE', ['THE WIZARD OF OZ AT SPHERE', 'NOW SHOWING DAILY', 'TICKETS AT THE BOX OFFICE', 'SMOKING CAT TAKEOVER TONIGHT'], ['#b07dff', '#ff9a3c', '#2fd1ff', '#ffcf3a'], 256, 512);
+  const led = new LedBoard('SPHERE', ['THE WIZARD OF OZ AT SPHERE', 'NOW SHOWING DAILY', 'TICKETS AT THE BOX OFFICE', 'SMOKING CAT TAKEOVER AFTER DARK'], ['#b07dff', '#ff9a3c', '#2fd1ff', '#ffcf3a'], 256, 512);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 11.2), new THREE.MeshBasicMaterial({ map: led.tex }));
   board.position.set(CX - 39.62, 8.4, CZ + 36);
   board.rotation.y = -Math.PI / 2;
