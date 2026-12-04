@@ -12,18 +12,14 @@
  *   View/Select  Lou's phone (P)                     Menu/Start   pause menu
  *   Driving: left stick steers, RT gas, LT brake, A handbrake, B bail.
  *   Menus, shops, casino tables: D-pad / left stick moves, A presses, B backs out.
+ *   The buttons above are the defaults: each action can be moved in Settings > Keys & display (src/padMap.ts).
  *
  * Polls only while a controller is connected. Under the hood: synthetic KeyboardEvents on window, which is
  * exactly what main.ts listens to.
  */
-/** Which printed labels the controller's buttons carry (the standard mapping is by position: index 0 is the bottom button). */
-export type PadLayout = 'xbox' | 'playstation' | 'switch';
+import { detectLayout, feedPadButton, isListeningPad, padKeysByButton, setPadPresent, stopListeningPad, type PadLayout } from './padMap';
 
-export function detectLayout(id: string): PadLayout {
-  if (/054c|dualshock|dualsense|playstation|ps[3-5]|wireless controller/i.test(id) && !/xbox/i.test(id)) return 'playstation';
-  if (/057e|pro controller|joy-?con|switch/i.test(id)) return 'switch';
-  return 'xbox';
-}
+export { detectLayout, type PadLayout };
 
 export interface PadHooks {
   started(): boolean;
@@ -35,14 +31,26 @@ export interface PadHooks {
 }
 
 const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
-const FOOT: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.X]: 'KeyE', [B.Y]: 'KeyF', [B.LB]: 'KeyB', [B.RB]: 'KeyQ', [B.LT]: 'KeyC', [B.RT]: 'KeyX', [B.LEFT]: 'KeyV', [B.RIGHT]: 'KeyZ', [B.UP]: 'KeyT', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
+/** On foot every button does what src/padMap.ts says (the player can move them). */
+const foot = (): Record<number, string> => padKeysByButton();
 /** Holding R3 turns the D-pad into the four vape tricks (keys 1 to 4). */
 const TRICK_PAD: Record<number, string> = { [B.UP]: 'Digit1', [B.RIGHT]: 'Digit2', [B.DOWN]: 'Digit3', [B.LEFT]: 'Digit4' };
-const CAR: Record<number, string> = { [B.A]: 'Space', [B.B]: 'KeyG', [B.RT]: 'KeyW', [B.LT]: 'KeyS', [B.X]: 'KeyH', [B.DOWN]: 'KeyM', [B.VIEW]: 'KeyP' };
+/** In a car the triggers are gas and brake; handbrake, bail, horn, map and phone follow the buttons the player chose. */
+function carMap(): Record<number, string> {
+  const m = padKeysByButton();
+  const btn = (code: string) => +Object.keys(m).find((k) => m[+k] === code)!;
+  return { [btn('Space')]: 'Space', [btn('KeyG')]: 'KeyG', [btn('KeyE')]: 'KeyH', [btn('KeyM')]: 'KeyM', [btn('KeyP')]: 'KeyP', [B.RT]: 'KeyW', [B.LT]: 'KeyS' };
+}
 
 function key(type: 'keydown' | 'keyup', code: string): void {
   const k = code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code;
   window.dispatchEvent(new KeyboardEvent(type, { code, key: k, bubbles: true, cancelable: true }));
+}
+
+/** A control's identity across a redraw: its data attributes when it has them (the settings dialog), else its tag and text. */
+function sigOf(el: HTMLElement): string {
+  const d = el.dataset;
+  return d.pref || d.act ? `${d.pref ?? ''}|${d.val ?? ''}|${d.act ?? ''}|${d.id ?? ''}` : `${el.tagName}|${el.id}|${(el.textContent ?? '').trim().slice(0, 30)}`;
 }
 
 export class PadControls {
@@ -59,6 +67,8 @@ export class PadControls {
    *  B that closed the menu would also hop on a ride, and the View that put the phone away would take it out again. */
   private consumed = new Set<number>();
   private focused: HTMLElement | null = null;
+  /** What the focused control is, so the same one can be found again after its dialog redraws. */
+  private focusSig = '';
 
   constructor(private readonly hooks: PadHooks) {
     window.addEventListener('gamepadconnected', () => this.start());
@@ -84,6 +94,7 @@ export class PadControls {
   }
 
   private start(): void {
+    setPadPresent(true);
     if (this.raf) return;
     this.last = performance.now();
     const loop = (t: number) => {
@@ -96,6 +107,8 @@ export class PadControls {
   }
 
   private stop(): void {
+    setPadPresent(false);
+    stopListeningPad();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.releaseAll();
@@ -127,6 +140,17 @@ export class PadControls {
     const pressed = p.buttons.map((b) => b.pressed || b.value > 0.5);
     const edge = (i: number) => !!pressed[i] && !this.prevButtons[i];
     for (const i of [...this.consumed]) if (!pressed[i]) this.consumed.delete(i);
+    if (isListeningPad()) {
+      // The settings dialog is waiting for the next button (Change on a controller button): it gets it, the game doesn't.
+      this.releaseAll();
+      pressed.forEach((on, i) => {
+        if (!on) return;
+        this.consumed.add(i);
+        if (edge(i)) feedPadButton(i);
+      });
+      this.prevButtons = pressed;
+      return;
+    }
     const [lx = 0, ly = 0, rx = 0, ry = 0] = p.axes;
     const used = pressed.some(Boolean) || Math.hypot(lx, ly) > 0.3 || Math.hypot(rx, ry) > 0.3;
     if (used) {
@@ -191,7 +215,7 @@ export class PadControls {
       return;
     }
     const car = this.hooks.driving();
-    const map = car ? CAR : FOOT;
+    const map = car ? carMap() : foot();
     const want = new Set<string>();
     const chord = !car && pressed[B.R3] && !this.consumed.has(B.R3);
     for (const [i, code] of Object.entries(map)) {
@@ -231,6 +255,7 @@ export class PadControls {
     this.focused?.classList.remove('pad-focus');
     this.focused = el;
     if (!el) return;
+    this.focusSig = sigOf(el);
     el.classList.add('pad-focus');
     el.focus({ preventScroll: true });
     el.scrollIntoView({ block: 'nearest' });
@@ -239,10 +264,17 @@ export class PadControls {
   private navigate(box: HTMLElement, dt: number, lx: number, ly: number, pressed: boolean[]): void {
     const list = this.focusables(box);
     if (!list.length) return;
-    if (!this.focused || !list.includes(this.focused)) this.setFocus(list.find((el) => el.hasAttribute('data-pad-first')) ?? list[0]);
+    if (!this.focused || !list.includes(this.focused)) {
+      // A dialog that redrew itself (a setting just changed) replaced the focused button with an identical new one: stay on
+      // that one, not back at the top.
+      const same = this.focused && !this.focused.isConnected ? list.find((el) => sigOf(el) === this.focusSig) : undefined;
+      this.setFocus(same ?? list.find((el) => el.hasAttribute('data-pad-first')) ?? list[0]);
+    }
     this.navCooldown -= dt;
-    const dirX = pressed[B.LEFT] || lx < -0.5 ? -1 : pressed[B.RIGHT] || lx > 0.5 ? 1 : 0;
-    const dirY = pressed[B.UP] || ly < -0.5 ? -1 : pressed[B.DOWN] || ly > 0.5 ? 1 : 0;
+    // A D-pad direction that just chose a button for an action (the settings dialog) doesn't also move the menu focus.
+    const held = (i: number) => pressed[i] && !this.consumed.has(i);
+    const dirX = held(B.LEFT) || lx < -0.5 ? -1 : held(B.RIGHT) || lx > 0.5 ? 1 : 0;
+    const dirY = held(B.UP) || ly < -0.5 ? -1 : held(B.DOWN) || ly > 0.5 ? 1 : 0;
     if (!dirX && !dirY) {
       this.navCooldown = 0;
       return;
