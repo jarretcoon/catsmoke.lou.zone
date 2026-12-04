@@ -23,6 +23,7 @@ import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './w
 import { WeatherFx } from './world/weatherFx';
 import { setWeatherSound, thunder } from './world/weatherSound';
 import { setGroundWeather } from './world/groundDetail';
+import { setCarRain } from './world/carRain';
 import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
@@ -338,6 +339,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     applyAtmosphere(focus, elapsed);
     const w = weather.state;
     setGroundWeather(w.wet, w.rain);
+    setCarRain(w.wet * (1 - indoor), w.rain * (1 - indoor), elapsed);
     setWaterRain(w.rain * (1 - indoor));
     fx.update(elapsed, camera, w, 1 - indoor, atmosphere.day);
     // hot, bright, dry, outdoors: the air shimmers over the road (not in the check, which must be the same every run)

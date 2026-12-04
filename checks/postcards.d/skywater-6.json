@@ -1,0 +1,38 @@
+[
+  {
+    "id": "sky-haboob-day",
+    "label": "A haboob: a rolling wall of tan dust standing on the horizon over the Spring Mountains, from the open plaza at the south end (dusty, day)",
+    "time": "day",
+    "weather": "dusty",
+    "tp": [-150, 0.3, 905],
+    "cam": [1.07, 0.04, 14],
+    "maxCalls": 291
+  },
+  {
+    "id": "sky-haboob-sunset",
+    "label": "The haboob at sunset: the wall of dust goes copper, the sun a dull disc over it (dusty, sunset)",
+    "time": "sunset",
+    "weather": "dusty",
+    "tp": [-150, 0.3, 905],
+    "cam": [1.07, 0.04, 14],
+    "maxCalls": 318
+  },
+  {
+    "id": "sky-rain-haze-mountains",
+    "label": "The Sunrise range sunk into a grey rain haze, only its nearer ridges still showing (storm, day)",
+    "time": "day",
+    "weather": "storm",
+    "tp": [-150, 0.3, 905],
+    "cam": [4.94, 0.06, 14],
+    "maxCalls": 600
+  },
+  {
+    "id": "rain-taxi-day",
+    "label": "Rain on the taxis at the Bellagio stand: splash rings and beads of water on the roofs and bonnets, the paint dark and wet (storm, day)",
+    "time": "day",
+    "weather": "storm",
+    "tp": [-74, 0.3, 99.3],
+    "cam": [0, 0.38, 7],
+    "maxCalls": 1354
+  }
+]
