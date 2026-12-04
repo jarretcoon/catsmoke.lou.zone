@@ -45,6 +45,8 @@ export interface VegasWorldContext {
   cigPickups: CigPickup[];
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
+  /** Check-only: builds the interiors that wait for the cat (see WorldBuilder.prebuild). */
+  prebuild: Array<() => void>;
   rideables: Rideable[];
   /** Everywhere Lou can sit (also in `rideables`). */
   seats: SeatSpot[];
@@ -174,6 +176,13 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   b.root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
+    // a mesh can name its own cull sphere (centre x/z, radius, limit): a district's own bit of dressing that should go
+    // once the camera is a bit out, rather than by the size of the one mesh (a sign quad's sphere is its own 13 m)
+    const own = m.userData.cull as { x: number; z: number; r: number; limit: number } | undefined;
+    if (own) {
+      cullables.push({ m, c: new THREE.Vector3(own.x, m.getWorldPosition(new THREE.Vector3()).y, own.z), r: own.r, limit: own.limit });
+      return;
+    }
     m.updateWorldMatrix(true, false);
     if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
     const bs = m.geometry.boundingSphere!;
@@ -335,6 +344,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     cigPickups: b.cigPickups,
     gamblingSpots: b.gamblingSpots,
     shopSpots: b.shopSpots,
+    prebuild: b.prebuild,
     rideables: b.rideables,
     seats: b.seats,
     waterZones: b.waterZones,

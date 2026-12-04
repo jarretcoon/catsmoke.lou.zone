@@ -41,7 +41,7 @@ import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
 import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
-import { GuardNPC, StripCrowdSystem } from './npcs';
+import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
@@ -50,6 +50,7 @@ import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
+import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -982,9 +983,23 @@ const TRICKS: Record<VapeTrick, { name: string; points: number }> = {
   tornado: { name: 'Vape Tornado', points: 110 },
 };
 
-function vapeTrick(trick: VapeTrick): void {
-  if (S.deviceMode !== 'vape' || trickCooldown > 0) return;
-  if (S.vapeJuice < 4) return showToast('Not enough juice for tricks. Pods at ABC Stores.');
+const TRICK_ORDER: VapeTrick[] = ['orings', 'french', 'ghost', 'tornado'];
+const TRICK_SHORT: Record<VapeTrick, string> = { orings: 'O-Ring', french: 'French', ghost: 'Ghost', tornado: 'Tornado' };
+/** The trick the touch / controller button does next: each one goes through the four in turn. */
+let nextTrick = 0;
+
+/** True when the trick went off (the touch button only moves on to the next one then). */
+function vapeTrick(trick: VapeTrick): boolean {
+  if (S.deviceMode !== 'vape') {
+    showToast(S.hasVapeMod ? 'Tricks are for the vape: switch with [V].' : 'Tricks need the Neon Vape Mod. ABC Stores sells it.');
+    return false;
+  }
+  if (trickCooldown > 0) return false;
+  if (S.vapeJuice < 4) {
+    showToast('Not enough juice for tricks. Pods at ABC Stores.');
+    return false;
+  }
+  nextTrick = (TRICK_ORDER.indexOf(trick) + 1) % TRICK_ORDER.length;
   S.vapeJuice -= 4;
   trickCooldown = 1.4;
   S.stats.vapeTricks += 1;
@@ -1005,6 +1020,7 @@ function vapeTrick(trick: VapeTrick): void {
   showToast(`${TRICKS[trick].name}!${reaction.tips ? ` The crowd tipped $${reaction.tips}.` : ''}`);
   goals.check(S);
   updateHUD();
+  return true;
 }
 
 /** Vape: hold E to charge a bigger rip; release to exhale. Too long = dry hit. */
@@ -1123,6 +1139,16 @@ function triggerDance(): void {
   updateHUD();
 }
 
+/** What each street act says when Lou works the crowd beside them, and the name in the prompt and the toast. */
+const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) => string }> = {
+  elvis: { name: 'Elvis', says: (c) => `Thank you very much! Here's your cut: $${c}` },
+  showgirl: { name: 'showgirl', says: (c) => `Cute! Split the photo tips: $${c}` },
+  slapper: { name: 'card slapper', says: () => '*slap* Here kitty, VIP club card!' },
+  robot: { name: 'robot', says: (c) => `*beep boop* TIP SPLIT: $${c}` },
+  statue: { name: 'living statue', says: (c) => `*slips you $${c} without moving*` },
+  water: { name: 'water seller', says: (c) => `Water money! Your cut: $${c}` },
+};
+
 function triggerBeg(): void {
   sfx.playMeow();
   playOneShot(actions.Beg, 1.35);
@@ -1164,8 +1190,8 @@ function triggerBeg(): void {
         S.stats.tipsEarned += cut;
         emit('tip', { amount: cut });
         sfx.playCash();
-        crowd.showPerformerSpeech(performer, performer.kind === 'elvis' ? `Thank you very much! Here's your cut: $${cut}` : `Cute! Split the photo tips: $${cut}`, 3);
-        showToast(`Worked the crowd with the ${performer.kind === 'elvis' ? 'Elvis' : 'showgirl'} — +$${cut}`);
+        crowd.showPerformerSpeech(performer, PERFORMER_ACT[performer.kind].says(cut), 3);
+        showToast(`Worked the crowd with the ${PERFORMER_ACT[performer.kind].name} — +$${cut}`);
         goals.check(S);
       }
       updateHUD();
@@ -1567,6 +1593,9 @@ window.addEventListener('keydown', (e) => {
     case 'Digit4':
       vapeTrick('tornado');
       break;
+    case 'VapeTrick': // the Trick button on a phone (src/hud.ts)
+      vapeTrick(TRICK_ORDER[nextTrick]);
+      break;
     case 'KeyV':
       toggleDevice();
       break;
@@ -1607,7 +1636,7 @@ window.addEventListener('keydown', (e) => {
             if (Math.random() < 0.3) crowd.say(t, ['JEEZ!', 'Is a cat DRIVING?', 'Learn to drive!'][Math.floor(Math.random() * 3)], 2);
           }
         }
-      }
+      } else showToast('Honk is for the car. Steal one with [G].');
       break;
     case 'KeyZ':
       if (rag.active) endRagdoll();
@@ -1847,6 +1876,8 @@ new Hud({
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
+    mod: S.hasVapeMod,
+    trick: S.deviceMode === 'vape' ? TRICK_SHORT[TRICK_ORDER[nextTrick]] : '',
   }),
   orbit: orbitCamera,
   graphics,
@@ -2116,6 +2147,11 @@ function updatePrompt(): void {
             break;
           }
         }
+      }
+      if (!text && performerTipCooldown <= 0) {
+        // A street act pays a cut for working the crowd beside them (triggerBeg); say so, and how.
+        const act = crowd.nearestPerformer(catHolder.position, 6);
+        if (act) text = act.kind === 'slapper' ? 'Press [B] — take a promo card from the card slapper' : `Press [B] — work the crowd with the ${PERFORMER_ACT[act.kind].name} (a cut of the tips)`;
       }
       if (!text) {
         const w = viewer.life.nearest(catHolder.position.x, catHolder.position.z, 3.8);
@@ -2490,7 +2526,7 @@ function step(now: number, render = true): void {
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
   camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camShake > 0.002) {
+  if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
     camera.position.z += (Math.random() - 0.5) * camShake;
@@ -2553,6 +2589,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
+    usable: () => {
+      for (const f of world.prebuild) f();
+      return usableReport(world);
+    },
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**
