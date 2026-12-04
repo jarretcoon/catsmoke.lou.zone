@@ -1422,7 +1422,11 @@ function exitCar(): void {
 function toggleRide(): void {
   if (restaurants.cat.state === 'eating') return restaurants.getUp();
   if (driving.active) return exitCar();
-  if (riding) return exitRide();
+  if (riding) {
+    const can = riding.canExit?.();
+    if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
+    return exitRide();
+  }
   if (!nearestRideable()) {
     const stop = nearestDeuceStop();
     if (stop) {
@@ -2495,7 +2499,7 @@ function step(now: number, render = true): void {
 
   // Camera
   desiredTarget.set(catHolder.position.x, catHolder.position.y + 0.75, catHolder.position.z);
-  camTarget.lerp(desiredTarget, Math.min(1, (riding || driving.active ? 6 : 10) * dt));
+  camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : Math.min(1, (riding || driving.active ? 6 : 10) * dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA
     let diff = driving.heading + Math.PI - camYaw;
