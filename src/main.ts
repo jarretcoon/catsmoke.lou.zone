@@ -2730,6 +2730,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       performerTipCooldown = 0;
       danceCooldown = 0;
       camShake = 0;
+      // a car that knocked Lou down in one view must not leave him a ragdoll in the next (the current then carries him 4x as far as when he stands)
+      endRagdoll();
+      rag.t = 0;
       catVelocity.set(0, 0, 0);
       restoreMotion?.();
       // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit
