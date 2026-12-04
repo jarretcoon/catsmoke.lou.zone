@@ -47,6 +47,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'phone', label: "Lou's phone", group: 'Menus', code: 'KeyP', ui: true },
   { id: 'goals', label: 'Hustle goals', group: 'Menus', code: 'KeyJ' },
   { id: 'legend', label: 'Strip Legend', group: 'Menus', code: 'KeyL' },
+  { id: 'describe', label: 'Describe my surroundings', group: 'Menus', code: 'KeyY' },
   { id: 'help', label: 'Controls help', group: 'Menus', code: 'Slash', ui: true },
   { id: 'time', label: 'Time of day', group: 'Menus', code: 'KeyT' },
   { id: 'map', label: 'Minimap size', group: 'Menus', code: 'KeyM' },

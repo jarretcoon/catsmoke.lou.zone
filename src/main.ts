@@ -42,6 +42,7 @@ import { GoalTracker } from './goals';
 import { hasPerk, legacyMult } from './legend';
 import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
+import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
@@ -677,7 +678,7 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const access = new AccessUi();
+const access = new AccessUi({ describe: () => describeNow() });
 const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
@@ -1693,6 +1694,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyL':
       legend.toggle();
       break;
+    case 'KeyY':
+      showToast(describeNow(), 9000);
+      break;
     case 'Slash':
       $('controls-popover').togglePopover();
       break;
@@ -2139,6 +2143,47 @@ function chaosStep(dt: number, moving: boolean): void {
   }
 }
 
+/** The scene in words (src/describe.ts): the Y key, or "Describe my surroundings" in Settings > Keys & display. */
+function describeNow(): string {
+  const p = catHolder.position;
+  const feet = (m: number) => Math.round(m * 3.28);
+  const inReach: string[] = [];
+  const shop = nearestShop();
+  if (shop) inReach.push(`${shop.label} to shop at`);
+  const game = nearestGame();
+  if (game) inReach.push(`${game.label} to play${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`);
+  const offer = missions.nearbyOffer(p);
+  if (offer) inReach.push(`a mission to start: ${offer.title}`);
+  const ride = nearestRideable();
+  if (ride) inReach.push(`${ride.label} to ride`);
+  const seat = nearestRideable(true);
+  if (seat && seat !== ride) inReach.push(`a ${seat.label.toLowerCase()} to sit on`);
+  for (const q of world.cigPickups) if (q.stolenCooldown === 0 && q.position.distanceTo(p) < 3.2) inReach.push(`${q.label} to swipe`);
+  if (!driving.active && driving.nearestCar(world.trafficVehicles, p)) inReach.push('a car to steal');
+  let nearest: number | null = null;
+  let tourists = 0;
+  for (const t of crowd.tourists) {
+    const d = t.mesh.position.distanceTo(p);
+    if (d < 12) tourists++;
+    if (nearest === null || d < nearest) nearest = d;
+  }
+  const act = crowd.nearestPerformer(p, 12);
+  const doing = driving.active ? `driving a car at ${Math.round(Math.abs(driving.speed) * 2.237)} mph` : riding ? (riding.stateText ?? `on ${riding.label}`).toLowerCase() : restaurants.cat.state === 'eating' ? 'eating' : '';
+  return describeSurroundings({
+    place: `${world.getZoneName(p.x, p.z)}, ${world.getDaylightLabel()}`,
+    doing,
+    inReach,
+    tourists,
+    nearestTouristFeet: nearest !== null && nearest < 40 ? feet(nearest) : null,
+    act: act ? PERFORMER_ACT[act.kind].name : null,
+    chasing: crowd.guards.filter((g) => g.mode === 'chase').length,
+    heat: Math.round(crowd.heat(p) * 100),
+    goal: document.getElementById('goal-tracker')?.textContent ?? '',
+    cash: S.cash,
+    stash: S.cigStash,
+  });
+}
+
 // ---------------------------------------------------------------- context prompt + zones
 function updatePrompt(): void {
   let text = '';
@@ -2175,10 +2220,11 @@ function updatePrompt(): void {
           break;
         }
       }
-      if (!text) {
+      {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
+        // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = seat.boardPrompt;
+        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
