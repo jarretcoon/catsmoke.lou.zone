@@ -723,8 +723,8 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
   }
   maskTint(ctx, R.shield, FELT_RGB);
 
-  sign(ctx, R.wsop, 'WORLD SERIES OF POKER', '#0a0a0a', '#ffd24a', '#ffaa20', 'POKER ROOM • DAILY TOURNAMENTS', undefined, '#c8a040');
-  sign(ctx, R.pokerRoom, 'POKER ROOM', '#1a0204', '#ffffff', '#ff3a3a', 'NO LIMIT HOLD’EM');
+  sign(ctx, R.wsop, 'WORLD SERIES OF POKER', '#0a0a0a', '#ffd24a', '#ffaa20', 'POKER ROOM • PRIVATE GAME', undefined, '#c8a040');
+  sign(ctx, R.pokerRoom, 'POKER ROOM', '#1a0204', '#ffffff', '#ff3a3a', 'PRIVATE GAME');
   {
     const [x, y, w, h] = R.flamingoNeon;
     ctx.fillStyle = '#12030e';

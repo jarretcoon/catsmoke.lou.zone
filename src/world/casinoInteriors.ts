@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
+import { atmCatalog, cageCatalog, fixtureSpot, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
 import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
   GUEST_SHIRTS,
@@ -232,6 +233,9 @@ export function furnishCasino(b: WorldBuilder, s: CasinoSpec): void {
     ),
   };
   let anim: Array<(t: number, dt: number) => void> | null = null;
+  b.prebuild.push(() => {
+    anim ??= layout(b, s, group);
+  });
   b.every((dt, t) => {
     if (!anim && catDistance(gate) < 80) anim = layout(b, s, group);
     const vis = !!anim && gateOpen(gate);
@@ -276,9 +280,18 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     soft.mark(ax, bx, az, bz);
   };
   const inside = (x: number, z: number, m = 0) => x > s.minX - m && x < s.maxX + m && z > s.minZ - m && z < s.maxZ + m;
+  // the casino's own shell walls sit in a band the width of the wall around the room: they are the edge of the floor, not
+  // something on it (counting them with a 0.9 m margin marked every wall strip as taken, so the cashier cage, ATMs,
+  // sportsbook, bar and restroom door never had room and none was ever drawn)
+  const inShellWall = (c: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+    (c.minX >= s.minX - T - 0.1 && c.maxX <= ix0 + 0.05) ||
+    (c.minX >= ix1 - 0.05 && c.maxX <= s.maxX + T + 0.1) ||
+    (c.minZ >= s.minZ - T - 0.1 && c.maxZ <= iz0 + 0.05) ||
+    (c.minZ >= iz1 - 0.05 && c.maxZ <= s.maxZ + T + 0.1);
   for (const c of b.colliders) {
     if (c.maxX < ix0 || c.minX > ix1 || c.maxZ < iz0 || c.minZ > iz1) continue;
     if (c.minY > 2.2 || c.topY < 0.15) continue;
+    if (inShellWall(c)) continue;
     if (c.maxX - c.minX > (ix1 - ix0) * 0.9 && c.maxZ - c.minZ > (iz1 - iz0) * 0.9) continue; // the floor/roof slab itself
     both(c.minX - 0.9, c.maxX + 0.9, c.minZ - 0.9, c.maxZ + 0.9);
   }
@@ -451,7 +464,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
           const u0 = u - w / 2 - 0.4;
           const u1 = u + w / 2 + 0.4;
           if (u0 < f.lo + 0.5 || u1 > f.hi - 0.5) continue;
-          const [ax, bx, az, bz] = wallRect(f, u0, u1, depth);
+          const [ax, bx, az, bz] = wallRect(f, u0, u1, Math.max(0.8, depth - 0.5)); // the slot rows keep 0.5 m of walkway the counter may stand in
           if (!hard.free(ax, bx, az, bz)) continue;
           both(ax, bx, az, bz);
           fn(f, u);
@@ -461,23 +474,57 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     }
     return false;
   };
+  /** Try a fixture at its full width, then at narrower ones, so a tight wall still gets one. */
+  const placeFit = (widths: number[], depth: number, build: (f: Frame, u: number, w: number) => void): boolean => {
+    for (const w of [...new Set(widths.map((x) => Math.round(x * 10) / 10))].sort((p, q) => q - p)) if (place(w, depth, (f, u) => build(f, u, w))) return true;
+    return false;
+  };
   const W = ix1 - ix0;
   const D = iz1 - iz0;
   const big = W * D > 900;
   const dress = (opt: boolean | undefined, dflt: boolean) => (opt === undefined ? dflt : opt);
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
-    place(w, 2.0, (f, u) => onWall(f, u, () => cashierCage(k, 0, 0, 0, w, look, ppl)));
-    place(2.4, 1.0, (f, u) => onWall(f, u, () => atms(k, 0, 0, 0)));
+    placeFit([w, 7, 5], 2.0, (f, u, w) =>
+      onWall(f, u, () => {
+        cashierCage(k, 0, 0, 0, w, look, ppl);
+        // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
+        const a = k.world(-w / 2 + 0.8, 0, 1.4);
+        const e = k.world(w / 2 - 0.8, 0, 1.4);
+        fixtureSpot(b, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.5 });
+      })
+    );
+    place(2.4, 1.0, (f, u) =>
+      onWall(f, u, () => {
+        atms(k, 0, 0, 0);
+        const a = k.world(0, 0, 1.0);
+        fixtureSpot(b, { catalog: atmCatalog(s.casinoName), label: `${s.casinoName} ATM`, hint: 'a cash advance, a mini statement', x: a.x, z: a.z, radius: 1.4 });
+      })
+    );
   }
   if (dress(io.sportsbook, big && th !== 'slotsafun')) {
     const w = Math.min(12, Math.max(7, Math.max(W, D) * 0.28));
-    place(w, 2.4, (f, u) => onWall(f, u, () => sportsbook(k, 0, 0, 0, w, look, ppl, seed)));
+    placeFit([w, 9, 7], 2.4, (f, u, w) =>
+      onWall(f, u, () => {
+        sportsbook(k, 0, 0, 0, w, look, ppl, seed);
+        const a = k.world(-w / 2 + 0.65, 0, 1.9);
+        const e = k.world(w / 2 - 0.65, 0, 1.9);
+        fixtureSpot(b, { catalog: sportsbookCatalog(s.casinoName), label: `${s.casinoName} Sportsbook`, hint: 'a betting slip, a parlay card, wings', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 2.0 });
+      })
+    );
   }
   let barPlaced = th === 'flamingo';
   if (!barPlaced && dress(io.bar, th !== 'slotsafun')) {
     const w = Math.min(10, Math.max(6, Math.max(W, D) * 0.22));
-    barPlaced = place(w, 2.6, (f, u) => onWall(f, u, () => wallBar(k, 0, 0, 0, w, look, ppl, seed)));
+    barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) =>
+      onWall(f, u, () => {
+        wallBar(k, 0, 0, 0, w, look, ppl, seed);
+        // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
+        const a = k.world(-w / 2 + 0.5, 0, 1.7);
+        const e = k.world(w / 2 - 0.5, 0, 1.7);
+        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.8 });
+      })
+    );
   }
   place(2.6, 0.6, (f, u) =>
     onWall(f, u, () => {
@@ -497,13 +544,16 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   // ---------- high-limit room: a roped carousel with a glass partition, far from the main door
   const door = { x: s.entrance.side === 'east' ? s.maxX : s.entrance.side === 'west' ? s.minX : s.entrance.at, z: s.entrance.side === 'north' ? s.minZ : s.entrance.side === 'south' ? s.maxZ : s.entrance.at };
   const freeBoth = (ax: number, bx: number, az: number, bz: number) => hard.free(ax, bx, az, bz) && soft.free(ax, bx, az, bz);
+  const limitSlots = new Set<SlotPlacement>(); // the high-limit carousel: a VIP-only spot, not part of the bank spots
   const carousel = (cx: number, cz: number, theme: number, accent: number, style: 'video' | 'wheel', n = 8) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const x = cx + Math.sin(a) * 1.3;
       const z = cz + Math.cos(a) * 1.3;
       const played = rnd() < 0.35;
-      slots.push({ x, z, rot: a, theme, style, accent, played });
+      const p: SlotPlacement = { x, z, rot: a, theme, style, accent, played };
+      slots.push(p);
+      limitSlots.add(p);
       if (played) seatPlayer(x, z, a);
     }
     k.cyl(vcMat(0.4, 0.5), 0x101014, cx, 1.4, cz, 0.85, 0.95, 2.8, 16);
@@ -534,6 +584,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       const [hx, hz] = best;
       both(hx - R2, hx + R2, hz - R2, hz + R2);
       carousel(hx, hz, 1, 0xffd27a, 'video', 8);
+      b.gamblingSpots.push({ id: `${s.id}-high-limit`, casinoName: s.casinoName, gameType: 'slots', position: new THREE.Vector3(hx, 0, hz), label: `${s.casinoName} High-Limit Slots`, vipOnly: true });
       const r = R2 - 0.4;
       ropeLine(k, hx - r, hz - r, hx + r, hz - r, look.trim);
       ropeLine(k, hx - r, hz + r, hx + r, hz + r, look.trim);
@@ -666,7 +717,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   dbg[s.id] = { slots: slots.length, blocks, seated: ppl.seated.length, standing: ppl.standing.length };
   k.flush(group);
   buildSlots(group, slots, look.seat);
-  slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots); // F works at any cabinet
+  slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots.filter((p) => !limitSlots.has(p))); // F works at any cabinet
   buildFx(group, fx);
   buildPeople(group, 'sit', ppl.seated);
   buildPeople(group, 'stand', ppl.standing);
@@ -1199,6 +1250,7 @@ function horseshoeRoom(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: 
     const tz = (z0 + z1) / 2 + 0.4;
     pokerTable(k, tx, tz, 0, tl, ppl, i * 7);
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
+    fixtureSpot(b, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4, gaming: true });
   }
   // glass partition with a gap toward the floor + WSOP signs
   const cz = z0 + 0.1;
@@ -1216,6 +1268,7 @@ function slotsAFunSet(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look): void 
   const g = s.interior?.giantSlot;
   if (g) {
     const [x, z, ry] = g;
+    b.gamblingSpots.push({ id: `${s.id}-giant-slot`, casinoName: s.casinoName, gameType: 'slots', position: new THREE.Vector3(x + Math.sin(ry) * 1.7 + Math.cos(ry) * 1.4, 0, z + Math.cos(ry) * 1.7 - Math.sin(ry) * 1.4), label: 'The Giant Slot (pull the handle)' });
     k.at(x, 0, z, ry, () => {
       k.box(vcMat(0.35, 0.3), 0xc8141e, 0, 1.0, 0, 2.6, 2.0, 0.9);
       k.box(vcMat(0.35, 0.3), 0xc8141e, 0, 2.55, -0.1, 2.6, 1.1, 0.7);

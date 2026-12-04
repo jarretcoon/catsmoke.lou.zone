@@ -6,6 +6,7 @@ import type { RestaurantDef } from './food';
 import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
 import { type SeatSpot, seatRideable } from './seats';
+import { resetUsable } from './usable';
 
 export interface PlatformBox {
   minX: number;
@@ -52,6 +53,10 @@ export interface ShopSpot {
   catalog?: string;
   /** Short what-they-sell line for the [F] prompt. */
   hint?: string;
+  /** A long counter: the spot is the segment position..end (F works along the whole desk). */
+  end?: THREE.Vector3;
+  /** A gaming table that answers F with a menu (a private poker game): it works for a table that looks usable. */
+  gaming?: boolean;
 }
 
 export interface Zone {
@@ -134,6 +139,8 @@ export class WorldBuilder {
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
   /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
   readonly resetters: Array<() => () => void> = [];
+  /** Check-only: builds every interior that waits for the cat to come near, so the usable report (usable.ts) sees them all. */
+  readonly prebuild: Array<() => void> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];
@@ -146,6 +153,7 @@ export class WorldBuilder {
 
   constructor(readonly scene: THREE.Scene) {
     scene.add(this.root);
+    resetUsable(); // the "looks usable" list (usable.ts) starts empty with the world
   }
 
   add<T extends THREE.Object3D>(obj: T, x?: number, y?: number, z?: number, rotY?: number): T {

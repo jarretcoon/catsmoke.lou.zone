@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -254,11 +255,13 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
   b.collider(52.6, 53.0, -137, -128.6, 0, 3, true); // the Fan Caves' glass fronts
   b.collider(53.0, ix1, -133.4, -133.0, 0, 3, true);
   b.collider(49.6, 50.0, -125.8, -123.6, 0, 3.2, true); // High Limit glass, west side with a door gap at z -123.6..-121.2
+  b.gamblingSpots.push({ id: 'linq-high-limit', casinoName: 'The LINQ', gameType: 'slots', position: new THREE.Vector3(55, 0, -125), end: new THREE.Vector3(55, 0, -119.9), label: 'The LINQ High-Limit Slots', vipOnly: true });
   b.collider(49.6, 50.0, -121.2, iz1 - 0.2, 0, 3.2, true);
   b.collider(49.6, ix1, -126.2, -125.8, 0, 3.2, true);
   b.collider(39.6, 44.6, -120.9, -120.1, 0, 1.15, true); // Chayo's window counter
   b.shopSpots.push({ kind: 'store', catalog: 'linq-bar', position: new THREE.Vector3(BAR.x, 0, BAR.z + BAR.r + 2.1), radius: 2.4, label: 'The LINQ Bar', hint: 'hexagons, neon and a tall cold drink' });
   b.shopSpots.push({ kind: 'store', catalog: 'linq-sports', position: new THREE.Vector3(47.0, 0, -127.2), radius: 2.2, label: 'Caesars Sportsbook Window', hint: 'a lounge, 50 screens, a betting window' });
+  fixtureSpot(b, { catalog: deskCatalog('LINQ Hotel'), label: 'LINQ Hotel Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 30, z: -134.1, ex: 39.6, ez: -134.1, radius: 2.4 });
   b.shopSpots.push({ kind: 'store', catalog: 'chayo', position: new THREE.Vector3(42.0, 0, -122.9), radius: 2.4, label: 'Chayo (casino side)', hint: 'margaritas, tacos, the mechanical bull' });
   b.shopSpots.push({ kind: 'store', catalog: 'linq-gift', position: new THREE.Vector3(35.4, 0, -121.2), radius: 2.0, label: 'The LINQ Shop', hint: 'Fly LINQ pins, hex shades, a ball cap' });
 

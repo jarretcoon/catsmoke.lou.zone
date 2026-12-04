@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import { buildCasinoFloor } from './casinos';
@@ -343,6 +344,7 @@ export function buildMandalayWalkIn(b: WorldBuilder): void {
   b.collider(REEF[0], REEF[1], iz1 - 1.6, iz1, 0, 1.2, true);
   b.shopSpots.push({ kind: 'store', catalog: 'mandalay-shark-reef', position: new THREE.Vector3((REEF[0] + REEF[1]) / 2, 0, iz1 - 3.0), radius: 2.2, label: 'Shark Reef Aquarium', hint: 'tickets, shark plush' });
   b.collider(LOBBY[0] + 1.5, LOBBY[1] - 1.5, iz0 + 2.0, iz0 + 3.0, 0, 1.2, true);
+  fixtureSpot(b, { catalog: deskCatalog('Mandalay Bay'), label: 'Mandalay Bay Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: LOBBY[0] + 2.5, z: iz0 + 2.5, ex: LOBBY[1] - 2.5, ez: iz0 + 2.5, radius: 2.4 });
   b.collider(GARDEN[0], GARDEN[1], GARDEN[2] + 0.4, GARDEN[3] - 0.4, 0, 0.7, true);
   // columns down the promenade edges (colliders now, dressing lazy)
   const cols: Array<[number, number]> = [];

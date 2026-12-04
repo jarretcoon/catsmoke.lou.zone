@@ -52,6 +52,8 @@ export class SkyDome {
     overcast: { value: 0 },
     dust: { value: 0 },
     lightning: { value: 0 },
+    anvil: { value: 0 },
+    anvilAz: { value: 3.46 },
     cloudOff: { value: new THREE.Vector2() },
     octaves: { value: 4 },
   };
@@ -75,6 +77,7 @@ export class SkyDome {
         uniform vec3 moonDir; uniform vec3 moonRight; uniform vec3 moonUp; uniform vec3 moonL; uniform float moonLit;
         uniform float night; uniform float sunset; uniform float time;
         uniform float cover; uniform float overcast; uniform float dust; uniform float lightning;
+        uniform float anvil; uniform float anvilAz;
         uniform vec2 cloudOff; uniform float octaves;
         varying vec3 vDir;
         float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
@@ -95,6 +98,34 @@ export class SkyDome {
         // angle between two unit vectors, accurate for the tiny angles of a sun disc
         float angBetween(vec3 a, vec3 b) { return sqrt(max(2.0 * (1.0 - dot(a, b)), 0.0)); }
 
+        // A thunderhead on the horizon: a cauliflower tower that spreads into a flat anvil at the top of the storm.
+        // d is the view direction, az the cell's bearing, topH its height and spread the anvil's half-width (radians).
+        // Returns the density; vf is this pixel's height as a fraction of the cell's top, rim how near the edge it is, shaft
+        // the rain curtain hanging from the base.
+        float thunderhead(vec3 d, float az, float topH, float spread, out float vf, out float rim, out float shaft, out float lat) {
+          float elev = asin(clamp(d.y, -1.0, 1.0));
+          float du = atan(d.z, d.x) - az;
+          du = mod(du + 3.14159265, 6.2831853) - 3.14159265;
+          du *= cos(elev);
+          vf = elev / topH;
+          rim = 0.0; shaft = 0.0; lat = 0.0;
+          if (vf < -0.02 || vf > 1.2 || abs(du) > spread * 1.4) return 0.0;
+          float f = clamp(vf, 0.0, 1.0);
+          float tower = 0.12 + 0.045 * smoothstep(0.0, 0.7, f);
+          float halfW = mix(tower, spread, smoothstep(0.6, 0.9, f));
+          float billow = fbm(vec2(du * 22.0, elev * 22.0) + vec2(time * 0.012, 0.0));
+          float lump = noise(vec2(du * 55.0, elev * 55.0));
+          float w = halfW * (0.78 + 0.5 * billow) * (0.94 + 0.12 * lump);
+          float side = abs(du) / max(w, 1e-3);
+          rim = smoothstep(0.35, 1.0, side);
+          lat = clamp(du / max(w, 1e-3), -1.0, 1.0);
+          // the rain curtain under the cell: grey streaks hanging from its base, inside the tower's width
+          shaft = (1.0 - smoothstep(0.0, 0.42, f)) * (1.0 - smoothstep(0.75, 1.1, abs(du) / (tower * 1.15)))
+                * (0.35 + 0.65 * noise(vec2(du * 90.0, elev * 5.0 + time * 0.05)));
+          // the flat top: cut off sharply where the storm meets the tropopause
+          return (1.0 - smoothstep(0.7, 1.0, side)) * (1.0 - smoothstep(0.93, 1.0, f + 0.05 * billow)) * smoothstep(-0.02, 0.02, vf);
+        }
+
         void main() {
           vec3 d = normalize(vDir);
           float h = clamp(d.y, -0.2, 1.0);
@@ -107,6 +138,9 @@ export class SkyDome {
           vec3 col = mix(horizon, top, pow(hp, mix(0.55, 0.32, dust)));
           // city glow on the horizon at night (the Strip lights up the haze); a storm deck bounces it back down
           col += night * vec3(0.32, 0.16, 0.28) * pow(1.0 - hp, 6.0) * (1.0 + overcast * 0.6);
+          // a layer of haze lying in the valley: a pale, slightly warm ribbon with a soft top edge, over the feet of the ranges
+          float ribbon = exp(-pow((h - 0.04) / 0.05, 2.0));
+          col = mix(col, horizon * 1.1 + vec3(0.04, 0.025, 0.0), ribbon * (0.3 + 0.4 * dust) * dayAmt * (1.0 - overcast * 0.6));
           // dusk: a warm glow on the sun's side of the horizon, the pink Belt of Venus opposite it
           float horizonBand = exp(-hp * 5.0);
           col += sunColor * pow(max(s, 0.0), 3.0) * horizonBand * sunset * 0.55;
@@ -209,6 +243,41 @@ export class SkyDome {
               cloudCol = mix(cloudCol, stormCol, stormA / max(cloudA + stormA * (1.0 - cloudA), 1e-4));
               cloudA = cloudA + stormA * (1.0 - cloudA);
             }
+            // thunderheads on the horizon: a big cell over the Spring Mountains (the monsoon builds there) and a smaller one far off
+            if (anvil > 0.01) {
+              float vf; float rim; float shaft; float lat;
+              for (int k = 0; k < 2; k++) {
+                float az = anvilAz + (k == 0 ? 0.0 : 2.2);
+                float sz = k == 0 ? 1.0 : 0.55;
+                float hd = thunderhead(d, az, (0.13 + 0.17 * anvil) * sz, (0.2 + 0.2 * anvil) * sz, vf, rim, shaft, lat);
+                float headA = max(hd * min(1.0, anvil * 1.4), shaft * anvil * (0.25 + 0.5 * overcast) * 0.7);
+                if (headA > 0.002) {
+                  float lightF = smoothstep(0.05, 1.0, vf);
+                  float facing = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(sd.xz + 1e-4)); // 1: the cell is toward the sun
+                  // which flank the sun is on: that side of the tower is lit, the other in its own shade
+                  float sdu = mod(atan(sd.z, sd.x) - az + 3.14159265, 6.2831853) - 3.14159265;
+                  float sideLit = 0.5 + 0.5 * lat * (sdu > 0.0 ? 1.0 : -1.0);
+                  float bl = fbm(vec2(atan(d.z, d.x) * 26.0, ph * 26.0 + 7.0));
+                  vec3 headDay = mix(vec3(0.27, 0.29, 0.36), vec3(1.0, 0.98, 0.95) * (1.0 - overcast * 0.25), lightF * (0.65 + 0.35 * (1.0 - facing * 0.6)));
+                  headDay *= (0.82 + 0.3 * bl) * (0.78 + 0.22 * sideLit);
+                  headDay = mix(headDay, vec3(0.2, 0.21, 0.27), overcast * (1.0 - lightF) * 0.7);
+                  headDay += sunColor * pow(rim, 2.0) * facing * facing * 0.35 * lightF;           // the silver edge, sun behind
+                  // dusk: a purple-grey body, a rosy top, and the flank toward the low sun burning orange
+                  vec3 body = mix(vec3(0.19, 0.13, 0.23), vec3(0.46, 0.3, 0.4), lightF);
+                  vec3 sunHit = mix(sunColor, horizon * 1.3, 0.2) * 1.25;
+                  vec3 duskHead = mix(body, sunHit, sideLit * sideLit * (0.25 + 0.75 * lightF) * 0.75) * (0.9 + 0.2 * bl);
+                  duskHead += sunHit * pow(rim, 1.5) * (0.25 + 0.75 * facing) * (0.3 + 0.7 * lightF) * 0.55;   // a bright rim: the cell is backlit
+                  headDay = mix(headDay, duskHead, sunset * 0.88);
+                  vec3 headNight = vec3(0.04, 0.038, 0.06) + vec3(0.2, 0.1, 0.17) * (1.0 - lightF) * 0.8 * (0.5 + 0.5 * bl);
+                  vec3 headCol = mix(headDay, headNight, night);
+                  headCol = mix(headCol, vec3(0.2, 0.22, 0.27) * (1.0 - 0.8 * night), shaft * 0.6);   // the rain curtain
+                  headCol += lightning * vec3(0.6, 0.66, 1.0) * (0.3 + 0.7 * bl) * 1.2;               // lightning inside the cell
+                  headA *= 0.95;
+                  cloudCol = mix(cloudCol, headCol, headA / max(cloudA + headA * (1.0 - cloudA), 1e-4));
+                  cloudA = cloudA + headA * (1.0 - cloudA);
+                }
+              }
+            }
             // lightning flashes light the cloud from inside
             cloudCol += lightning * vec3(0.55, 0.6, 0.95) * (0.35 + 0.65 * fbm(d.xz / (ph + 0.2) * 1.4 + time * 0.3));
             cloudA = min(1.0, cloudA + lightning * 0.25);
@@ -251,6 +320,9 @@ export class SkyDome {
     u.dust.value = w.dust;
     u.lightning.value = w.lightning;
     u.cloudOff.value.copy(w.cloudOffset);
+    // thunderheads build over the Spring Mountains when the sky clouds up: some in a cloudy sky, big ones before and in a storm
+    u.anvil.value = THREE.MathUtils.smoothstep(w.cloud, 0.3, 0.7) * (0.55 + 0.45 * w.overcast);
+    u.anvilAz.value = 3.46 + w.cloudOffset.x * 0.02;
     // the moon's disc frame: right and up across the sky from where it hangs, and the light on it (phase + sun side)
     const md = this.moonDirOut.copy(f.moonDir).normalize();
     u.moonDir.value.copy(md);

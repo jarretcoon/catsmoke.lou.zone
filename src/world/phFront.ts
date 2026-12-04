@@ -67,9 +67,10 @@ export function phMarquee(b: WorldBuilder, xs: number, xb: number, zc: number, y
     b.add(mesh(new THREE.BoxGeometry(flat, 0.5, r * 2 + 0.25), bezel, xs + r + flat / 2, yy, zc));
     b.add(mesh(new THREE.CylinderGeometry(r + 0.125, r + 0.125, 0.5, 18, 1, false, Math.PI, Math.PI), bezel, xs + r, yy, zc));
   }
-  for (const lx of [xs + r + 0.6, xb - 0.8]) {
-    b.add(mesh(new THREE.BoxGeometry(1.0, y0 - 0.5, 1.4), bezel, lx, (y0 - 0.5) / 2, zc, true));
-    b.collider(lx - 0.5, lx + 0.5, zc - 0.7, zc + 0.7, 0, y0, true);
+  // the west leg stands under the round end, not on the walk's middle line (x = 15): Lou holding only forward used to stop dead at it
+  for (const lx of [xs + 0.65, xb - 0.8]) {
+    b.add(mesh(new THREE.BoxGeometry(0.8, y0 - 0.5, 1.4), bezel, lx, (y0 - 0.5) / 2, zc, true));
+    b.collider(lx - 0.4, lx + 0.4, zc - 0.7, zc + 0.7, 0, y0, true);
   }
   // the name on top, both faces: white lower-case with a hot-pink tube
   const top = y0 + h + 0.5;
