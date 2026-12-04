@@ -29,6 +29,8 @@ try {
   for (const v of views) {
     const [w, h] = v.size ?? [1280, 853];
     await lab.page.setViewportSize({ width: w, height: h });
+    // the game resizes its canvas and camera on the next frames: let that happen before the shot (else the picture is stretched)
+    await lab.page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
     const shot = await lab.view({ ...v, time: timeOverride ?? v.time });
     const game = `data:image/jpeg;base64,${shot.jpg.toString('base64')}`;
     const html = `<body style="margin:0;background:#111;color:#ddd;font:14px sans-serif"><div style="display:flex;gap:6px;padding:6px">

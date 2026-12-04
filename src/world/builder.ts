@@ -82,6 +82,8 @@ export interface LightAnchor {
  */
 export const viewer = {
   cam: new THREE.Vector3(),
+  /** A unit vector toward the sun (kept just above the horizon at night): the Sphere's skin is lit by it. */
+  sun: new THREE.Vector3(0, 1, 0),
   cat: new THREE.Vector3(),
   zone: '',
   /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */

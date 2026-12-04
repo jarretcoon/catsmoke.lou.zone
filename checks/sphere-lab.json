@@ -1,9 +1,9 @@
 {
   "_about": "Views for scripts/sphere-lab.mjs (the Sphere lab, ?sphere=lab). at/look = feet from the dome's centre on the plaza (x east, y up, z south); fov = vertical degrees; maxCalls = draw-call budget (measured, +3 %). These are NOT part of the main Game check.",
   "views": [
-    { "id": "lab-west-day", "time": "day", "at": [-900, 6, 0], "look": [0, 150, 0], "fov": 40 },
-    { "id": "lab-west-night", "time": "night", "at": [-900, 6, 0], "look": [0, 150, 0], "fov": 40 },
-    { "id": "lab-south-day", "time": "day", "at": [0, 6, 1100], "look": [0, 160, 0], "fov": 45 },
-    { "id": "lab-aerial-day", "time": "day", "at": [-1400, 700, 900], "look": [0, 100, 0], "fov": 45 }
+    { "id": "lab-west-day", "maxCalls": 55, "time": "day", "at": [-900, 6, 0], "look": [0, 150, 0], "fov": 40 },
+    { "id": "lab-west-night", "maxCalls": 65, "time": "night", "at": [-900, 6, 0], "look": [0, 150, 0], "fov": 40 },
+    { "id": "lab-south-day", "maxCalls": 62, "time": "day", "at": [0, 6, 1100], "look": [0, 160, 0], "fov": 45 },
+    { "id": "lab-aerial-day", "maxCalls": 75, "time": "day", "at": [-1400, 700, 900], "look": [0, 100, 0], "fov": 45 }
   ]
 }

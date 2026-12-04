@@ -348,6 +348,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
       }
     }
     viewer.cam.copy(camera.position);
+    viewer.sun.copy(sunDir);
     viewer.cat.copy(focus);
     for (const fn of b.updaters) fn(dt, elapsed, night);
     for (const p of b.cigPickups) {

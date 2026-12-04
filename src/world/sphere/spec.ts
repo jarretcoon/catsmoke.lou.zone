@@ -31,11 +31,10 @@ export const SHELL = {
   centreY: 108,
   /** The LED skin starts this high; below it the pale base wall. EST (a 40 ft light pole against the wall in the day shot; area check allows 8 to 20 ft) */
   skinFromY: 16,
-  /** The pale grey base wall's radius and the low apron past it. EST: the OSM building outline is a circle of radius 285 ft. */
-  baseWallR: 262,
+  /** The pale grey base wall's radius (nearly flush with the skin's lower ring, as in the day shot) and the low apron past it. EST: the OSM building outline is a circle of radius 285 ft. */
+  baseWallR: 244,
   apronR: 285,
-  /** Skin triangle side (the steel diagrid) and the horizontal ring bands from the base to the equator. PHOTO: about 15 triangles across the day shot */
-  triSide: 35,
+  /** Horizontal ring bands of the steel diagrid from the skin's lower edge over the top (a triangle per half cell: side = band height x 2 / sqrt 3, about 58 ft). PHOTO: about 10 bands, about 14 triangles across the day shot */
   ringBands: 10,
   /** Puck pitch: "8 inches on centre" SRC; 580,000 sq ft over 1.2 million pucks gives 8.3 in, which is what the count uses. */
   puckPitch: 8.3 / 12,
@@ -52,6 +51,11 @@ export const shellRadiusAt = (y: number): number => Math.sqrt(Math.max(0, SHELL.
 export const skinFromR = (): number => shellRadiusAt(SHELL.skinFromY);
 /** Skin area from its lower edge to the top (a spherical zone). */
 export const skinArea = (): number => 2 * Math.PI * SHELL.R * (SHELL.top - SHELL.skinFromY);
+/** The skin's arc from its lower edge over the top, in radians. */
+export const skinArc = (): number => Math.PI / 2 + Math.asin((SHELL.centreY - SHELL.skinFromY) / SHELL.R);
+/** Height of one ring band along the shell, and the triangle side that makes (feet). */
+export const bandHeight = (): number => (skinArc() * SHELL.R) / SHELL.ringBands;
+export const triSide = (): number => (bandHeight() * 2) / Math.sqrt(3);
 /** Pucks around the widest ring. */
 export const pucksAround = (): number => Math.round((2 * Math.PI * SHELL.R) / SHELL.puckPitch);
 /** Pucks from the lower edge over the top. */
@@ -220,7 +224,8 @@ export function checkSpec(): string[] {
   if (SHELL.puckPitch < SHELL.puckPitchNominal || SHELL.puckPitch > SHELL.puckPitchNominal * 1.1) bad.push('pucks: the used pitch strays from the 8 in nominal');
   if (ATRIUM.r + 20 > skinFromR()) bad.push('atrium: wider than the building at its foot');
   if (levelY(ATRIUM.level) + ATRIUM.height > SHELL.top) bad.push('atrium: taller than the shell');
-  if (SHELL.baseWallR < skinFromR()) bad.push('base: the wall must reach the skin');
+  if (SHELL.baseWallR < skinFromR() || SHELL.baseWallR > skinFromR() + 8) bad.push('base: the wall must reach the skin and sit nearly flush with it');
+  if (triSide() < 45 || triSide() > 70) bad.push(`skin: triangle side ${triSide().toFixed(0)} ft, expected about 58 (45 to 70)`);
   return bad;
 }
 

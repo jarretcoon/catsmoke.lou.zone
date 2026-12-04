@@ -111,7 +111,7 @@ async function main() {
     if (spec.length) failures.push(`unstick spots blocked: ${spec.join(', ')}`);
     // the reachability test over every module the rebuild has registered (src/world/sphere/reach.ts): no pocket may stand
     const reach = await lab.page.evaluate(() => window.__game.sphereReach());
-    for (const mod of reach.modules) console.log(`reach ${mod.id} (${mod.stage}): ${mod.spots} spots, ${mod.pockets} pockets, ${mod.ms} ms`);
+    for (const mod of reach.modules) console.log(`reach ${mod.id} (${mod.stage}): ${mod.spots} spots, ${mod.pockets} pockets, ${mod.sealed} sealed voids, ${mod.ms} ms`);
     if (!reach.modules.length) console.log('reach: no modules registered yet');
     for (const f of reach.failures) failures.push(`reach: ${f}`);
     for (const p of reach.planned) console.log(`reach planned: ${p}`);

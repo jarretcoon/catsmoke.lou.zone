@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../builder';
+import { buildBase } from './base';
+import { buildSkin } from './skin';
 import { FT, REAL_CENTRE, SHELL, m, shellRadiusAt } from './spec';
 
 /**
@@ -84,7 +86,10 @@ export function buildSphereLab(b: WorldBuilder): SphereLab {
     b.scene.add(l);
     return l;
   };
-  line(pts, 0x66e0ff);
+  // the real shell (S1): the skin and its base; `?sphere=lab&wire` draws the spec's outline over it
+  buildSkin(b, cx, cz);
+  buildBase(b, cx, cz);
+  if (new URLSearchParams(location.search).has('wire')) line(pts, 0x66e0ff);
   line(groundRings, 0xffd24a);
 
   // Compass posts 700 ft from the centre (so a screenshot's north/east can be read off), the loader's interior radius in yellow.

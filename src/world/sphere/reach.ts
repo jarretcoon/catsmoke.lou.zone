@@ -1,6 +1,7 @@
 import type { moveCat as MoveCat } from '../../catPhysics';
 import type { PlatformBox } from '../builder';
 import { walkCheck, type WalkPocket } from '../walkCheck';
+import { REAL_CENTRE } from './spec';
 
 /**
  * The Sphere's reachability test (sphere-rebuild-plan.md section 6): nothing Lou can stand on may be a place he cannot leave.
@@ -28,8 +29,11 @@ export interface ReachModule {
   grid?: number;
 }
 
-/** What each slice adds: S2 the plaza, S3 the atrium, S4 the concourses, S5 the bowl. S0 and S1 have nothing to walk on yet. */
-export const MODULES: ReachModule[] = [];
+/** What each slice adds: S1 the base ring, S2 the plaza, S3 the atrium, S4 the concourses, S5 the bowl. */
+export const MODULES: ReachModule[] = [
+  // S1: the base wall's ring and the plaza round it (the lab's empty ground): the wall must be sealed, so nothing inside it can be entered
+  { id: 'base-ring', stage: 'street', cx: REAL_CENTRE.x, cz: REAL_CENTRE.z, rmax: 100, rexit: 90, grid: 1 },
+];
 
 /** Checks the plan lists that need geometry that does not exist yet: the slice that builds it turns the line into a real check. */
 export const PLANNED: readonly string[] = [
@@ -41,7 +45,7 @@ export const PLANNED: readonly string[] = [
 ];
 
 export interface ReachResult {
-  modules: Array<{ id: string; stage: Stage; spots: number; pockets: number; ms: number }>;
+  modules: Array<{ id: string; stage: Stage; spots: number; pockets: number; sealed: number; ms: number }>;
   pockets: Array<{ module: string; pocket: WalkPocket }>;
   planned: readonly string[];
   failures: string[];
@@ -51,10 +55,10 @@ export interface ReachResult {
 export function runReach(boxes: readonly PlatformBox[], moveCat: typeof MoveCat, mods: readonly ReachModule[] = MODULES): ReachResult {
   const res: ReachResult = { modules: [], pockets: [], planned: PLANNED, failures: [] };
   for (const mod of mods) {
-    const t0 = performance.now();
     const rep = walkCheck(boxes, moveCat, { cx: mod.cx, cz: mod.cz, rmax: mod.rmax, rexit: mod.rexit, grid: mod.grid });
-    const bad = rep.pockets.filter((p) => p.enterable > 0 || p.cells > 0);
-    res.modules.push({ id: mod.id, stage: mod.stage, spots: rep.nodes, pockets: bad.length, ms: Math.round(performance.now() - t0) });
+    // a pocket that can be jumped or fallen into is a trap; a sealed void (a closed room nobody can get into) is not
+    const bad = rep.pockets.filter((p) => p.enterable > 0);
+    res.modules.push({ id: mod.id, stage: mod.stage, spots: rep.nodes, pockets: bad.length, sealed: rep.pockets.length - bad.length, ms: Math.round(rep.seconds * 1000) });
     for (const p of bad) {
       res.pockets.push({ module: mod.id, pocket: p });
       res.failures.push(`${mod.id}: a pocket of ${p.cells} cells at (${p.sample.map((n) => n.toFixed(1)).join(', ')}), ${p.enterable} enterable`);
