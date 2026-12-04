@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
 import { bakeGroup } from '../meshBake';
@@ -676,6 +677,17 @@ function buildPlaza(b: WorldBuilder): void {
   // Box office and the Sphere Store: rounded kiosks
   kiosk(b, CX - 33, CZ + 18, 'BOX OFFICE', '#ffd27a', 2.2);
   kiosk(b, CX - 24, CZ + 33, 'SPHERE STORE', '#b9a2ff', 2.8);
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('sphere-box-office', 'The Sphere Box Office', 'The Sphere • the 16K bowl • tonight’s show', ['Sphere Ticket (Cat Section)', 'Standing room under the dome, nearest the exit. Collectible.', 85], [
+      { id: 'sph-wristband', cat: 'Merch', name: 'Show Wristband', desc: 'It lights up with the show. Collectible.', price: 12, fx: { collect: true, degen: [3, 'Souvenir Hoarder'] } },
+    ]),
+    label: 'Sphere Box Office',
+    hint: 'tickets, a poster, a wristband',
+    x: CX - 33,
+    z: CZ + 18,
+    radius: 4.2,
+  });
+  fixtureSpot(b, { catalog: sphereStoreCatalog(), label: 'The Sphere Store', hint: 'light-up wristband, snow globe, cap', x: CX - 24, z: CZ + 33, radius: 4.6 });
   // Monument "SPHERE" sign and the LED marquee pylon facing the Strip
   const mono = neonSign('SPHERE', '#05060a', '#ffffff', 9, 2.2, 'AT THE VENETIAN RESORT', 0.6);
   b.add(mono, CX - 39, 1.6, CZ + 13, -Math.PI / 2);

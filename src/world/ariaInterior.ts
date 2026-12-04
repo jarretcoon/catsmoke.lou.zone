@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -209,6 +210,7 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
   b.collider(BAR.x - BAR.r - 0.3, BAR.x + BAR.r + 0.3, BAR.z - BAR.r - 0.3, BAR.z + BAR.r + 0.3, 0, 1.15, true);
   b.shopSpots.push({ kind: 'store', catalog: 'aria-lobby-bar', position: new THREE.Vector3(BAR.x, 0, BAR.z + BAR.r + 2.1), radius: 2.4, label: 'Lobby Bar', hint: 'an oval bar under the bronze drums' });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-bardot', position: new THREE.Vector3(ix0 + 8.3, 0, 280), radius: 2.4, label: 'Bardot Brasserie', hint: 'a French brasserie off the casino floor' });
+  fixtureSpot(b, { catalog: deskCatalog('Aria'), label: 'Aria Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: -97, z: DESK.z, ex: -71, ez: DESK.z, radius: 2.4 });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-sports', position: new THREE.Vector3(-71.5, 0, 289.6), radius: 2.4, label: 'Sports Book Window', hint: 'bet slips, wings and a pennant' });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-gift', position: new THREE.Vector3(-65.6, 0, 266.4), radius: 2.2, label: 'Aria Gift Shop', hint: 'quiet things in graphite and bronze' });
   b.collider(-81, -80.4, 291.4, iz1 - 0.2, 0, 3, true); // the High Limit glass wall, east side
@@ -244,13 +246,13 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
     ctx.font = '28px Georgia, serif';
     ctx.fillText('BRASSERIE  •  MICHAEL MINA', w / 2, 118);
   });
-  const sPoker = sheet.text(512, 90, 'POKER ROOM', '#f0e4cc', '#1a1410', lt, '24 TABLES', '#b08a5a');
+  const sPoker = sheet.text(512, 90, 'POKER ROOM', '#f0e4cc', '#1a1410', lt, 'PRIVATE GAME TONIGHT', '#b08a5a');
   const sIvey = sheet.text(384, 70, 'THE IVEY ROOM', '#f0e4cc', '#10120e', 'Georgia, serif', undefined, '#d4af37');
   const sHigh = sheet.text(512, 90, 'HIGH LIMIT SALON', '#f0e4cc', '#1a1410', lt, 'BY INVITATION', '#b08a5a');
   const sSports = sheet.text(640, 110, 'RACE & SPORTS BOOK', '#ffc600', '#10141c', 'Arial, sans-serif', 'ARIA • LAS VEGAS', '#8a929c');
   const sBar = sheet.text(384, 80, 'LOBBY BAR', '#f0e4cc', '#1a1410', lt, undefined, '#b08a5a');
   const sWay = sheet.text(640, 100, 'BARDOT  •  JAVIER’S  •  CATCH  •  CARBONE', '#f0e4cc', '#14100c', lt, undefined, '#b08a5a');
-  const sWay2 = sheet.text(512, 90, 'POKER  •  SPORTS BOOK', '#f0e4cc', '#14100c', lt, 'HIGH LIMIT', '#b08a5a');
+  const sWay2 = sheet.text(512, 90, 'SPORTS BOOK  •  HIGH LIMIT', '#f0e4cc', '#14100c', lt, 'POKER ROOM: PRIVATE GAME', '#b08a5a');
   const sGift = sheet.text(384, 70, 'ARIA GIFT SHOP', '#f0e4cc', '#1a1410', lt, undefined, '#b08a5a');
   const screens = [0, 1, 2, 0, 1].map((kd) => sheet.add(256, 144, bronzeScreen(kd)));
   const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'east', at: DOOR_Z, width: DOOR_W }]);
