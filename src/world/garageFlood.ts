@@ -323,6 +323,16 @@ export function wadeFactor(p: { x: number; y: number; z: number }): number {
   return 1 - 0.45 * THREE.MathUtils.smoothstep(d, 0.03, 0.3);
 }
 
+/**
+ * A car driven through the water: the speed it keeps after `dt` (the water drags on it, more the deeper it is; at the worst of the
+ * LINQ flood a car cruises through at a wade, not at speed). Dry ground returns the speed as it was.
+ */
+export function wadeCar(p: { x: number; y: number; z: number }, speed: number, dt: number): number {
+  const d = floodDepthAt(p);
+  if (d <= 0.03) return speed;
+  return speed * Math.max(0, 1 - dt * (0.6 + 3 * Math.min(d, 0.5)));
+}
+
 /** The current leans on Lou while he stands in the stream: call after the steering has set his velocity. */
 export function wadeCurrent(p: { x: number; y: number; z: number }, v: { x: number; z: number }, dt: number, grounded: boolean): void {
   if (!grounded) return;

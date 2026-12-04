@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
+import { wadeCar } from './world/garageFlood';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
 
 export interface DriveInput {
@@ -121,7 +122,7 @@ export class PlayerDriving {
       this.speed *= Math.max(0, 1 - dt * 0.7);
     }
     if (input.handbrake) this.speed *= Math.max(0, 1 - dt * 2.5);
-    this.speed = THREE.MathUtils.clamp(this.speed, -9, maxF);
+    this.speed = wadeCar(car.mesh.position, THREE.MathUtils.clamp(this.speed, -9, maxF), dt); // a flooded garage drags on the car
     const grip = input.handbrake ? 2.6 : 1.7;
     const steerRate = input.steer * grip * THREE.MathUtils.clamp(this.speed / 6, -1, 1) * (1 - Math.min(0.55, Math.abs(this.speed) / 70));
     this.heading += steerRate * dt;
