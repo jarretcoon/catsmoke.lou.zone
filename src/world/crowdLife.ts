@@ -52,7 +52,7 @@ export function strollerGeometry(): THREE.BufferGeometry {
   return out;
 }
 
-export function lifeSlots(R: () => number, inStreet: (z: number) => boolean): Slot[] {
+export function lifeSlots(R: () => number, inStreet: (z: number) => boolean, deuceStops: Array<{ z: number; side: 1 | -1 }>): Slot[] {
   const slots: Slot[] = [];
   /** A run of slots that belong together: claimed and let go of as one. */
   const group = (list: Array<Partial<Slot> & { x: number; z: number; yaw: number }>, busy: number): void => {
@@ -182,6 +182,44 @@ export function lifeSlots(R: () => number, inStreet: (z: number) => boolean): Sl
       });
     }
     q++;
+  }
+  // ---- the Deuce stops: a line along the curb, the front at the bus's door; it boards, one by one, only while a bus really stands there
+  for (const st of deuceStops) {
+    const dir = st.side < 0 ? 1 : -1; // the way the bus travels, so the door end is ahead of the stop's mark
+    for (let i = 0; i < 5; i++) {
+      const kidHere = i === 2 && R() < 0.25;
+      slots.push({
+        x: st.side * (STRIP.curb + 1.5 + R() * 0.25),
+        y: 0,
+        z: st.z + dir * (2.6 - i * 0.95) + (R() - 0.5) * 0.2,
+        yaw: (st.side > 0 ? -Math.PI / 2 : Math.PI / 2) + (R() - 0.5) * 0.3,
+        busy: i === 0 ? 0 : 0.15 + i * 0.16,
+        phone: 0.5,
+        kid: kidHere ? 0.35 + R() * 0.5 : undefined,
+        prop: kidHere ? PROP.none : R() < 0.3 ? PROP.suitcase : R() < 0.3 ? PROP.bags : PROP.none,
+        pose: kidHere ? POSE.free : undefined,
+        q,
+        qi: i,
+        stopZ: st.z,
+        stopSide: st.side,
+      });
+    }
+    q++;
+  }
+  // ---- the construction gates: a flagger in a hi-vis vest at the gap in the fence, and two hands talking just inside it
+  // (the Hard Rock site's gate on the west Strip at z -252, the ballpark's on the east at z 500; the fences are in westSide.ts and southStrip.ts)
+  const HIVIS = { top: 0x2a2f38, vest: 0xd8f020 };
+  const ORANGE = { top: 0x3a3f4a, vest: 0xf26a1b };
+  for (const g of [{ side: -1, z: -252 }, { side: 1, z: 500 }]) {
+    const face = g.side < 0 ? Math.PI / 2 : -Math.PI / 2; // out toward the Strip
+    group([{ x: g.side * 19.0, z: g.z - 2.4, yaw: face, uni: HIVIS, pose: POSE.free }], 0.05);
+    group(
+      [
+        { x: g.side * 23.2, z: g.z - 0.45, yaw: 0, uni: ORANGE, pose: POSE.talk, side: 1, prop: PROP.coffee },
+        { x: g.side * 23.2, z: g.z + 0.45, yaw: Math.PI, uni: HIVIS, pose: POSE.talk, side: -1 },
+      ],
+      0.25,
+    );
   }
   return slots;
 }
