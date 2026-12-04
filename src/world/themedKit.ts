@@ -97,6 +97,9 @@ export function lazyInterior(b: WorldBuilder, name: string, gate: GateBox, build
     if (q.x > gate.minX && q.x < gate.maxX && q.z > gate.minZ && q.z < gate.maxZ && q.y < gate.height && p.mesh.parent === b.scene) group.add(p.mesh);
   }
   let anim: Array<(t: number, dt: number) => void> | null = null;
+  b.prebuild.push(() => {
+    anim ??= build(group);
+  });
   b.every((dt, t) => {
     if (!anim && catDistance(gate) < 80) anim = build(group);
     const vis = !!anim && gateOpen(gate);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOfficeCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import { mat, mesh } from './props';
@@ -295,6 +296,14 @@ function buildSharkReef(b: WorldBuilder, mg: Merger): void {
   mg.box(sand, -72, 1.3, 725.6, 2.4, 2.6, 1.6, 0, true);
   mg.box(teal, -72, 2.7, 725.6, 2.8, 0.18, 2.0);
   b.collider(-73.2, -70.8, 724.8, 726.4, 0, 2.6, true);
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('sharkreef-box', 'Shark Reef Tickets', 'Mandalay Bay • the sunken temple, 2,000 sharks and a ray pool', ['Shark Reef Ticket', 'Adult admission, cat free if it does not chase the fish. Collectible.', 30]),
+    label: 'Shark Reef Tickets',
+    hint: 'a ticket, a poster',
+    x: -72,
+    z: 725.6,
+    radius: 3.2,
+  });
   signBoard(b, 'TICKETS', '#06304a', '#eaf6ff', 2.2, 0.5, -72, 2.15, 724.7, Math.PI, undefined, 0.1);
   b.zone('Shark Reef Aquarium', x0, x1, 722.4, z0 + dep);
   b.building((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, '#caa874', 'Shark Reef');

@@ -1,0 +1,6 @@
+[
+  { "id": "bellagio-cage-day", "label": "Bellagio casino: the cashier's cage, a long counter under a brass grille with the tellers behind it, a gold-edged rail at the foot (inside, day)", "time": "day", "tp": [-119.4, 0.3, 45.8], "face": 5.0354, "cam": [1.8938, 0.18, 5.2], "maxCalls": 450 },
+  { "id": "bellagio-sportsbook-day", "label": "Bellagio casino: the race and sports book, the LED board of odds and the live race over a row of recliners and the betting window (inside, day)", "time": "day", "tp": [-119.5, 0.3, 29.4], "face": 4.3065, "cam": [1.1649, 0.18, 5.2], "maxCalls": 432 },
+  { "id": "caesars-casino-bar-day", "label": "Caesars Palace casino: the Casino Bar on its wall, a lit sign over the bottle shelves, bartender and guests at the stools behind a velvet rope (inside, day)", "time": "day", "tp": [-79, 0.3, -29.5], "face": 0.2109, "cam": [-2.9307, 0.18, 5.2], "maxCalls": 1747 },
+  { "id": "excalibur-atm-day", "label": "Excalibur casino: two lit ATMs against the stone wall between the slot rows and the restrooms sign (inside, day)", "time": "day", "tp": [-74.9, 0.3, 489.1], "face": 3.9071, "cam": [0.7655, 0.18, 5.2], "maxCalls": 1122 }
+]

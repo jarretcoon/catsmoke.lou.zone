@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { boxOfficeCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { buildPeople, GUEST_SHIRTS, Walkers, type Person } from './interiorKit';
 import { basic, car, mat, mesh, neonSign } from './props';
@@ -829,15 +830,35 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   boMesh.position.set(boW[0], boW[1], boW[2]);
   boMesh.rotation.y = Math.PI / 2 + ARENA_YAW - 0.72;
   b.add(boMesh);
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('tmobile-box-office', 'T-Mobile Arena Box Office', 'T-Mobile Arena • hockey, boxing, the big tours', ['Arena Ticket (Upper Bowl)', 'Top row, a long way from the ice, a very good view of the roof. Collectible.', 65]),
+    label: 'T-Mobile Arena Box Office',
+    hint: 'tonight’s seats, a poster',
+    x: boW[0],
+    z: boW[2],
+    radius: 4.4,
+  });
 
   // Two bright blue self-service ticket kiosks just right of Box Office
   const kioskBlue = basic(0x1678ff);
+  const kioskAt: Array<[number, number]> = [];
   for (const ka of [0.43, 0.455]) {
     const kp = pt(LOBBY_RX + 2.3, LOBBY_RZ + 2.3, ka);
     const kw = arenaToWorld(kp[0], 0.95, kp[1]);
+    kioskAt.push([kw[0], kw[2]]);
     mg.box(darkMetal, kw[0], 0.95, kw[2], 0.52, 1.9, 0.55, ARENA_YAW - ka, true);
     mg.box(kioskBlue, kw[0] + 0.14, 1.15, kw[2], 0.32, 0.95, 0.48, ARENA_YAW - ka);
   }
+  fixtureSpot(b, {
+    catalog: boxOfficeCatalog('tmobile-kiosk', 'Self-Service Ticket Kiosk', 'T-Mobile Arena • tap, scan, done', ['Print-at-Home Ticket (Cat Section)', 'The kiosk prints it twice, once for the cat. Collectible.', 58]),
+    label: 'Ticket Kiosk',
+    hint: 'a ticket, a poster',
+    x: kioskAt[0][0],
+    z: kioskAt[0][1],
+    ex: kioskAt[1][0],
+    ez: kioskAt[1][1],
+    radius: 2.4,
+  });
 
   // Subtle low dark security bollards across plaza doors (no chunky white poles!)
   for (let a = -0.36; a <= 0.36; a += 0.09) {

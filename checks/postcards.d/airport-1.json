@@ -1,0 +1,9 @@
+[
+  { "id": "ap1-checkin-day", "label": "Terminal 1 check-in: the Southwest, Spirit and Allegiant rows, each a counter you can use (day)", "time": "day", "tp": [92, 0.3, 849.4], "cam": [3.1416, 0.14, 8], "maxCalls": 266 },
+  { "id": "ap1-checkin-night", "label": "Terminal 1 check-in rows (night)", "time": "night", "tp": [92, 0.3, 849.4], "cam": [3.1416, 0.14, 8], "maxCalls": 259 },
+  { "id": "ap1-tsa-day", "label": "The TSA security checkpoint along the gate glass, a counter you can use (day)", "time": "day", "tp": [86.4, 0.3, 855.8], "cam": [3.1416, 0.15, 7], "maxCalls": 267 },
+  { "id": "ap1-shuttle-rcc-day", "label": "The airport shuttle at its stop on the Strip curb in front of the Rental Car Center, doors open (day)", "time": "day", "tp": [14.6, 0.3, 740], "cam": [1.5708, 0.16, 7], "airT": 6, "maxCalls": 770 },
+  { "id": "ap1-shuttle-rcc-night", "label": "The airport shuttle at the Rental Car Center stop (night)", "time": "night", "tp": [14.6, 0.3, 740], "cam": [1.5708, 0.16, 7], "airT": 6, "maxCalls": 716 },
+  { "id": "ap1-shuttle-t1-day", "label": "The airport shuttle at Terminal 1's curb under the SHUTTLES pole, doors open (day)", "time": "day", "tp": [108, 0.3, 834.2], "cam": [0, 0.16, 5], "airT": 72, "maxCalls": 1427 },
+  { "id": "ap1-shuttle-t1-night", "label": "The airport shuttle at Terminal 1's curb (night)", "time": "night", "tp": [108, 0.3, 834.2], "cam": [0, 0.16, 5], "airT": 72, "maxCalls": 1226 }
+]
