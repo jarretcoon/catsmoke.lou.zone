@@ -183,6 +183,8 @@ export interface TrafficCar {
   blockedT?: number;
   /** Seconds left that it coasts (no braking or cruising) after being shoved. */
   shoveT?: number;
+  /** Seconds left that it brakes hard for a crash near it (`panic` below). */
+  panicT?: number;
   /** Its paint (for building the open-cabin body when Lou steals it). */
   color?: number;
   /** Its cabin has been opened up so Lou shows at the wheel. */
@@ -220,6 +222,8 @@ export interface TrafficCar {
 export interface StripResult {
   buses: DeuceState[];
   cars: TrafficCar[];
+  /** A crash at (x, z): the cars near it brake hard for a moment. */
+  panic: (x: number, z: number) => void;
 }
 
 /** Current RTC Deuce: metallic-gold Enviro500 double-decker. */
@@ -852,9 +856,12 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         c.blockedT = 1.5; // look again in a second if no lane was free
         changeLane(c, pos);
       }
+      if (c.panicT) c.panicT = Math.max(0, c.panicT - dt);
       if (c.shoveT) {
         c.shoveT = Math.max(0, c.shoveT - dt);
         c.speed *= Math.max(0, 1 - dt * 0.6);
+      } else if (c.panicT) {
+        c.speed = Math.max(0, c.speed - 13 * dt); // a crash ahead or beside: it stands on the brakes
       } else {
         c.speed = THREE.MathUtils.lerp(c.speed, target, Math.min(1, dt * 2.2));
       }
@@ -1008,6 +1015,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         c.latV = 0;
         c.blockedT = 0;
         c.shoveT = 0;
+        c.panicT = 0;
       }
       for (const h of busHome) {
         const bus = h.bus;
@@ -1022,7 +1030,16 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     };
   });
 
-  return { buses, cars };
+  /** A crash at (x, z): the cars within about 40 m stand on the brakes for a moment (the nearer, the longer), then go on. */
+  const panic = (x: number, z: number): void => {
+    for (const c of cars) {
+      if (c.hijacked || c.parked || c.scripted || c.away) continue;
+      const d = Math.hypot(c.mesh.position.x - x, c.mesh.position.z - z);
+      if (d < 40) c.panicT = Math.max(c.panicT ?? 0, 1.2 + (1 - d / 40) * 1.8);
+    }
+  };
+
+  return { buses, cars, panic };
 }
 
 /**

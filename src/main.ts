@@ -2330,6 +2330,7 @@ function step(now: number, render = true): void {
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
     if (res.crashed) {
       sfx.playCrash();
+      world.panicTraffic(catHolder.position.x, catHolder.position.z);
       degen.add(30, 'Fender Bender');
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }

@@ -58,6 +58,8 @@ export interface VegasWorldContext {
   deuceBuses: DeuceState[];
   deuceStops: Array<{ z: number; side: 1 | -1; name: string }>;
   trafficVehicles: TrafficCar[];
+  /** A crash at (x, z): the traffic near it brakes hard for a moment. */
+  panicTraffic: (x: number, z: number) => void;
   /** New games start at the Welcome sign (3:47 AM). */
   spawn: THREE.Vector3;
   spawnYaw: number;
@@ -355,6 +357,7 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
     deuceBuses: strip.buses,
     deuceStops: DEUCE_STOPS,
     trafficVehicles: strip.cars,
+    panicTraffic: strip.panic,
     spawn: new THREE.Vector3(1.5, 0.3, 919.6),
     spawnYaw: Math.PI,
     resetPoint: new THREE.Vector3(-15, 0.2, 40),
