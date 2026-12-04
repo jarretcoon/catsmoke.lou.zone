@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { airportCheckInCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
@@ -1037,9 +1038,11 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     for (const zz of [845, 852, 859]) add(basic(0xfff6e4), new THREE.BoxGeometry(x1 - x0 - 4, 0.06, 0.8), xm, h - 0.35, zz);
     // Check-in island: counter, back wall in the carrier's blue, kiosks in front
     add(mat(0xe8e6e0, 0.5), new THREE.BoxGeometry(24, 1.05, 1.1), 92, 0.55, 852.5);
+    looksUsable('desk', 92, 850.9); // the check-in counter, customer side (the island faces -z)
     add(mat(0x2d4aa2, 0.55), new THREE.BoxGeometry(24, 3.2, 0.3), 92, 1.6, 853.6);
     add(mat(0xd52b31, 0.55), new THREE.BoxGeometry(24, 0.3, 0.32), 92, 3.05, 853.6);
     for (let x = 82; x <= 102; x += 4) {
+      looksUsable('kiosk', x, 848.7); // a self check-in kiosk, 0.7 m in front of its screen
       add(mat(0x2a2d33, 0.4, 0.4), new THREE.BoxGeometry(0.5, 1.4, 0.4), x, 0.7, 849.6);
       add(basic(0x7ec8ff), new THREE.PlaneGeometry(0.38, 0.3).rotateX(-0.4).rotateY(Math.PI), x, 1.35, 849.38);
       add(mat(0x1a1c20, 0.5, 0.2), new THREE.BoxGeometry(1.0, 0.25, 0.9), x + 1.3, 0.35, 851.6);

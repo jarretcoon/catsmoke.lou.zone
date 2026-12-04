@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { fixtureSpot, valetCatalog } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
@@ -122,6 +123,8 @@ function buildPorteCocheres(b: WorldBuilder): void {
     b.add(clutterAll(valetPodium(b)), x, 0, z, rot);
     b.collider(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 0, 1.2, true);
     fixtureSpot(b, { catalog: valetCatalog(name), label: `${name} Valet`, hint: 'a claim ticket, a mint', x, z, radius: 2.4 });
+    const lou = at(x, z, rot, 0, 1.4); // Lou stands in front of the sign
+    looksUsable('valet', lou.x, lou.z);
     // the valet stands behind the podium (its sign faces +z), looking out at the drive
     lifeSpots.valets.push({ ...at(x, z, rot, -0.2, -0.95), y: 0, yaw: rot });
   };

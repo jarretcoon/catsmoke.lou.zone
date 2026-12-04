@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { stairs } from './buildings';
@@ -208,6 +209,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   const wood = mat(0x4a2a18, 0.45, 0.1);
   k.box(wood, 53, 0.55, -249.6, 12, 1.1, 1.1);
   k.box(marbleWhite(), 53, 1.14, -249.6, 12.3, 0.08, 1.4);
+  looksUsable('desk', 53, -251.4); // the reception desk, guest side (north)
   b.collider(47, 59, -250.3, -248.9, 0, 1.18, true);
   fixtureSpot(b, { catalog: deskCatalog('Venetian'), label: 'Venetian Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 48, z: -249.6, ex: 58, ez: -249.6, radius: 2.4 });
   const { tex: venSigns } = signAtlas(

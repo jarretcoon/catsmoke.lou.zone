@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { viewer, type WorldBuilder } from './builder';
 import { cobbleTexture } from './interiorAtlas';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glowMat, vcMat, type GateBox, type PeopleLists } from './interiorKit';
@@ -918,6 +919,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
       k.box(vcMat(0.7), 0x8a1a1a, 0, 2.0, -d / 2 - 0.45, w + 0.2, 0.05, 0.9, 0, -0.35);
     });
     ppl.standing.push({ x: (nx0 + nx1) / 2 + 0.4, z: nz0 - 0.55, rot: Math.PI, shirt: 0x6a4a2a });
+    looksUsable('kiosk', (nx0 + nx1) / 2, nz0 - 1.4); // the newsstand, counter side
 
     // ---- yellow cabs
     const cab = (x: number, z: number, ry: number, num: string) => {
@@ -1037,6 +1039,8 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
         const umb = new THREE.ConeGeometry(1.1, 0.5, 8, 1, true);
         k.add(umb, vcMat(0.7), 0xe8b020, 0, 2.6, 0);
         quad(A.hotdog, 0, 0.95, 0.41, 1.3, 0.32, 0);
+        const dogFront = k.world(0, 0, 1.4); // the hot-dog cart's serving side
+        looksUsable('kiosk', dogFront.x, dogFront.z);
       });
       ppl.standing.push({ x: px1 + 1.4, z: pz1 - 0.6, rot: Math.PI / 2, shirt: 0xf2f2f2, vest: 0xc8202a });
     }

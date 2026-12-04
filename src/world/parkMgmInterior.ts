@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -401,6 +402,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
     const dxm = (DESK[0] + ix1) / 2;
     const dw = ix1 - DESK[0] - 0.6;
     k.box(wood, 0x4a3220, dxm, 0.55, 321.5, dw, 1.1, 1.2);
+    looksUsable('desk', dxm, 323.2); // the front desk, guest side
     k.box(brass, 0xb08a5a, dxm, 1.13, 321.5, dw + 0.1, 0.06, 1.3);
     k.box(glowMat(), 0x40e0c0, dxm, 0.12, 322.15, dw - 0.4, 0.05, 0.03);
     k.box(vcMat(0.7), 0x16241f, dxm, 3.0, iz0 + 0.45, dw + 1, 5.6, 0.1);

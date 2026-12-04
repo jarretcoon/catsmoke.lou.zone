@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -325,6 +326,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       const dx0 = a + 2.4;
       const dx1 = c - 2.4;
       k.box(vcMat(0.15), 0xd8d4dc, (dx0 + dx1) / 2, 0.6, iz0 + 2.1, dx1 - dx0, 1.2, 1.0);
+      looksUsable('desk', (dx0 + dx1) / 2, iz0 + 3.7); // the lobby front desk, guest side
       k.box(glowMat(), 0x8a4aff, (dx0 + dx1) / 2, 0.55, iz0 + 2.62, dx1 - dx0 - 0.2, 0.9, 0.02);
       k.box(vcMat(0.2, 0.3), 0x2a2a30, (dx0 + dx1) / 2, 1.22, iz0 + 2.1, dx1 - dx0 + 0.1, 0.05, 1.1);
       for (let x = dx0 + 1; x < dx1; x += 2.4) {

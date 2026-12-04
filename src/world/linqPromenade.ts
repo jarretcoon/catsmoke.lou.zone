@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { viewer, type WorldBuilder } from './builder';
 import { bowlShell, brooklynBowlInterior } from './brooklynBowlInterior';
 import { buildInNOut } from './food';
@@ -806,6 +807,7 @@ export function buildLinqPromenade(b: WorldBuilder): void {
     const r = linqRect(sign);
     for (const s of [-1, 1]) aq(k, linqSignMat(b), r, x, 2.35, z + s * 0.82, 2.8, 0.7, s > 0 ? 0 : Math.PI);
     b.collider(x - 1.5, x + 1.5, z - 0.8, z + 0.8, 0, 1.1);
+    looksUsable('kiosk', x, z + 1.9); // the Squeeze cart, serving side
   };
   kiosk(46, ZC, 's:squeeze', 0x1a3a1a);
   b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(46, 0, ZC + 1.5), radius: 2.4, label: 'Squeeze frozen drinks', catalog: 'breeze', hint: 'daiquiris to go (🍹)' });

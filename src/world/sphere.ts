@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
@@ -767,6 +768,7 @@ function kiosk(b: WorldBuilder, x: number, z: number, label: string, fg: string,
   g.add(cyl(r + 0.25, r + 0.25, 0.35, mat(0xeceef2, 0.35, 0.2), 0, 2.58, 0, 24));
   g.add(cyl(r + 0.27, r + 0.27, 0.08, kioskMats.ring, 0, 2.4, 0, 24));
   b.add(g, x, 0, z);
+  looksUsable(label === 'BOX OFFICE' ? 'boxoffice' : 'kiosk', x, z + r + 1.0); // a metre out from the ring
   const sign = neonSign(label, '#06070c', fg, r * 1.9, 0.6, undefined, 0.08);
   b.add(sign, x - r - 0.32, 3.15, z, -Math.PI / 2);
   b.collider(x - r, x + r, z - r, z + r, 0, 2.75, true);

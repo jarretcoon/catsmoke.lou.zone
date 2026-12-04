@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -311,6 +312,7 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
     k.at(ix1 - 0.4, 5.6, -745.8, -Math.PI / 2, () => monolith(k, 7.6, 3.0));
     // desk body: white counter, brass base, blue light line, three clerks
     k.box(vcMat(0.4), 0xf4f1ea, 43.2, 0.58, -745, 1.6, 1.16, 8.8);
+    looksUsable('desk', 41.4, -745); // the front desk, guest side (west)
     k.box(vcMat(0.2, 0.3), 0x16161a, 43.2, 1.19, -745, 1.8, 0.06, 9.0);
     k.box(glowMat(), 0x7ab8ff, 42.38, 0.1, -745, 0.03, 0.06, 8.6);
     k.box(vcMat(0.3, 0.8), 0xc9a24a, 42.4, 0.6, -745, 0.04, 1.0, 8.6);

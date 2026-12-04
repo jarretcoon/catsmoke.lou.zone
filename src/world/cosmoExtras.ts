@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
 import { viewer } from './builder';
@@ -479,6 +480,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   k.add(new THREE.PlaneGeometry(2.3, 0.86), new THREE.MeshBasicMaterial({ map: menuTexture() }), 0xffffff, px0 + 0.02, 2.55, (pz0 + pz1) / 2, Math.PI / 2);
   standing.push({ x: px0 + 0.6, z: pz1 - 0.6, rot: Math.PI / 2, shirt: 0x1a1a1a, vest: 0x8a1a10 });
   b.collider(px0, cnt + 0.4, pz0 - 0.4, pz1 + 0.1, 0, 1.4, true);
+  looksUsable('kiosk', cnt + 1.5, (pz0 + pz1) / 2); // the Secret Pizza counter, stools side
   // pinball machine with a lit backglass, and stools
   const pbx = px0 + 4.2;
   k.box(m5, 0x1a1a2a, pbx, 0.95, pz1 - 0.5, 0.7, 0.3, 1.3, 0, 0.12);

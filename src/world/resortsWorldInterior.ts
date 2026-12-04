@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -444,6 +445,7 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
     });
     sheet.quad(k, sLobby, ix0 + 0.5, 7.9, DOOR_S, 4.6, 0.72, Math.PI / 2);
     k.box(vcMat(0.25, 0.3), 0x16120f, ix0 + 2.15, 0.58, DOOR_S, 1.7, 1.16, 10);
+    looksUsable('desk', ix0 + 4.0, DOOR_S); // the front desk, guest side (east)
     k.box(vcMat(0.3, 0.8), 0xb87333, ix0 + 2.15, 1.19, DOOR_S, 1.9, 0.06, 10.2);
     k.box(glowMat(), 0xff3a4a, ix0 + 3.02, 0.12, DOOR_S, 0.03, 0.06, 9.6);
     for (const z of [-600.2, -597, -593.8]) ppl.standing.push({ x: ix0 + 0.85, z, rot: Math.PI / 2, shirt: 0xf4f4f0, vest: 0x8a1a22 });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogsArena';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, vcMat, type Person } from './interiorKit';
@@ -737,6 +738,8 @@ export function buildGardenArena(b: WorldBuilder): void {
         k.box(glow, 0x9ad8ff, 0.6, 1.2, -0.1, 0.4, 0.25, 0.03);
       });
       staff(th, 23.0, 0x0e6a3a);
+      const [bx, bz] = pol(20.6, th); // the box office windows: Lou stands inside the lobby ring
+      looksUsable('boxoffice', bx, bz);
       const [sx, sz] = pol(RI - 0.08, th);
       sheet.quad(k, sTickets, sx, 3.6, sz, 2.8, 0.58, th + Math.PI);
     }
@@ -749,6 +752,8 @@ export function buildGardenArena(b: WorldBuilder): void {
         k.box(glow, 0x9ad8ff, -0.7, 1.2, -0.1, 0.4, 0.25, 0.03);
       });
       staff(th, 23.0, 0x6a0a1a);
+      const [cx, cz] = pol(20.6, th); // the Arena Store counters
+      looksUsable('kiosk', cx, cz);
     }
     for (const th of [0.3, 0.405, 0.51]) {
       const [x, z] = pol(RI - 0.1, th);
