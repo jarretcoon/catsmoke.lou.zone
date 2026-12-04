@@ -2331,6 +2331,10 @@ function step(now: number, render = true): void {
     if (res.crashed) {
       sfx.playCrash();
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
+      const wreck = driving.car!;
+      wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + Math.min(0.45, (res.impact - 4) * 0.02)); // each hard hit wrecks it a little more
+      const nose = driving.d.forward < 0 ? -1 : 1;
+      driveFx.crash(wreck.mesh.position.x + Math.sin(driving.heading) * wreck.halfLen * 0.8 * nose, wreck.mesh.position.y, wreck.mesh.position.z + Math.cos(driving.heading) * wreck.halfLen * 0.8 * nose, driving.velocity.x, driving.velocity.z, wreck.color ?? 0x9aa0a6);
       degen.add(30, 'Fender Bender');
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }

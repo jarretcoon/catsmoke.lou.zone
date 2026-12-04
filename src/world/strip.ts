@@ -185,6 +185,8 @@ export interface TrafficCar {
   shoveT?: number;
   /** Seconds left that it brakes hard for a crash near it (`panic` below). */
   panicT?: number;
+  /** How wrecked it is, 0..1: it smokes from under the hood while Lou drives it (driveFx.ts). */
+  dmg?: number;
   /** Its paint (for building the open-cabin body when Lou steals it). */
   color?: number;
   /** Its cabin has been opened up so Lou shows at the wheel. */
@@ -1016,6 +1018,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         c.blockedT = 0;
         c.shoveT = 0;
         c.panicT = 0;
+        c.dmg = 0;
       }
       for (const h of busHome) {
         const bus = h.bus;
