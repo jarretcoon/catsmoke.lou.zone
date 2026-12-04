@@ -421,6 +421,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
         for (let j = 0; j < 4; j++) {
           lounger(k, 46.6 + j * 1.8, tz + 0.1, Math.PI, 1.5, i === 1 ? 0xe83aa8 : 0x6a3ad8);
           if ((i + j) % 2 === 0) ppl.seated.push({ x: 46.6 + j * 1.8, y: 0.3 + i * 0.24, z: tz + 0.1, rot: Math.PI, shirt: shirt() });
+          else b.seat({ kind: 'lounger', x: 46.6 + j * 1.8, y: 0.24 * (i + 1), z: tz + 0.1, h: Math.max(0.05, 0.525 - 0.24 * (i + 1)), yaw: Math.PI }); // the empty ones: on the tier, facing the screens
         }
       }
       // the betting window: a counter on the west edge, kiosks beside it
@@ -462,6 +463,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
         k.box(steel, 0x2a1a4a, 55.0, 0.8, sz, 0.8, 1.6, 0.7);
         k.box(glowMat(), 0xe8c060, 54.62, 1.2, sz, 0.04, 0.5, 0.5);
         lounger(k, 53.7, sz, Math.PI / 2, 0.9, 0x2a1a4a);
+        if (i !== 1) b.seat({ kind: 'lounger', x: 53.7, y: 0, z: sz, h: 0.52, yaw: Math.PI / 2 }); // the armchair at sz = -123.3 has a player in it
       }
       lightPool(k, 52.5, -122.4, 3.4, 0x6a4a1a);
       ppl.seated.push({ x: 53.7, y: 0.3, z: -123.3, rot: Math.PI / 2, shirt: 0x1c1030 });
