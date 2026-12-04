@@ -183,6 +183,9 @@ try {
     await page.evaluate(() => {
       window.__game.resetSim();
       window.__reseed(1);
+      // A view that pins the airport clock (airT) must not leave it pinned: every later view in the shard (a jet in the sky, the shuttle,
+      // the boards) would run on that second instead of the reset clock, so its numbers depended on which airport view ran before it.
+      if (window.__airport) window.__airport.t = -1;
     });
     if (v.ride) {
       // Walk up to the ride (first whose id starts with v.ride) and press [G] like a player would.

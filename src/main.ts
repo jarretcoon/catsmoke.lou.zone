@@ -2738,6 +2738,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camYaw = yaw;
       camPitch = pitch;
       camDist = dist;
+      // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
+      // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
+      // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
+      // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
+      const horiz = Math.cos(camPitch) * camDist;
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
     },
     /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
     camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {
@@ -2793,6 +2799,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       performerTipCooldown = 0;
       danceCooldown = 0;
       camShake = 0;
+      // a car that knocked Lou down in one view must not leave him a ragdoll in the next (the current then carries him 4x as far as when he stands)
+      endRagdoll();
+      rag.t = 0;
       catVelocity.set(0, 0, 0);
       restoreMotion?.();
       // the cat's smoke: a cigarette burns for 50 s and he has two more, then he has none (and no smoke), so every view starts with a fresh one lit
