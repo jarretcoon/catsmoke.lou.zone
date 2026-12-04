@@ -357,7 +357,7 @@ export function buildWynnWalkIn(b: WorldBuilder): void {
   b.pickup(58.2, 1.05, AZ1 - 1.2, 2, 'Atrium Flower Bed Pack', true);
 
   // ======== dressing (lazy, door-gated) ========
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sLV = sheet.text(512, 96, 'LOUIS VUITTON', '#f2ead8', '#3a2a1e', 'Georgia, serif', undefined, '#c8a050');
   const sWynn = sheet.text(512, 96, 'Wynn Signature Shop', '#5a2a10', '#f2e6cc', '"Brush Script MT", "Segoe Script", cursive', undefined, '#b08a4a');
   const sChanel = sheet.text(512, 96, 'CHANEL', '#111111', '#f4f2ee', '"Futura", "Century Gothic", sans-serif', undefined, '#1a1a1a');

@@ -77,7 +77,7 @@ body {
 }
 
 /* The title card (and the intro comic) own the screen: no game HUD behind them. */
-.game-root.is-title :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-context, .touch-stick, .touch-jump, .toast-banner, .pop-layer, .mission-dialog) {
+.game-root.is-title :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-context, .touch-stick, .touch-jump, .touch-quick, .toast-banner, .pop-layer, .mission-dialog) {
   visibility: hidden;
 }
 
@@ -146,7 +146,7 @@ body {
 }
 
 .stat-label {
-  font-size: 0.62rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.09em;
   color: var(--text-muted);
@@ -191,7 +191,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 999px;
   pointer-events: auto;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   color: var(--text-muted);
 }
 
@@ -402,6 +402,7 @@ button.kh:hover {
 
 .action-btn {
   appearance: none;
+  font-family: inherit; /* Safari and Firefox buttons otherwise use their own font */
   border: 1px solid var(--border-glass);
   background: var(--bg-glass);
   backdrop-filter: blur(10px);
@@ -449,7 +450,7 @@ button.kh:hover {
 
 kbd {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.75em;
+  font-size: 0.85em;
   padding: 0.1rem 0.35rem;
   border-radius: 5px;
   background: rgba(255, 255, 255, 0.14);
@@ -589,7 +590,7 @@ kbd {
 
 .menu-kicker {
   margin: 0;
-  font-size: 0.7rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -628,7 +629,7 @@ kbd {
 
 .menu-section h3 {
   margin: 0 0 0.6rem;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -796,6 +797,7 @@ kbd {
   position: sticky;
   bottom: -1.2rem;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   margin: 0 -1.4rem -1.2rem;
@@ -1055,7 +1057,7 @@ kbd {
 
 .goal-tracker {
   margin: 0.25rem 0 0;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   line-height: 1.35;
   color: #ffd98a;
 }
@@ -1641,10 +1643,75 @@ kbd {
   background: rgba(255, 140, 59, 0.7);
 }
 
+/* Touch quick buttons: a column above Jump with what the big button isn't doing (Beg, Smoke, Vape trick, Switch, Honk). */
+.touch-quick {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 76px + 10px);
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 6px;
+  z-index: 12;
+  pointer-events: none;
+}
+
+.touch-chip {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 94px;
+  width: max-content;
+  height: 44px;
+  padding: 0 0.45rem;
+  white-space: nowrap;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-radius: 22px;
+  background: rgba(30, 34, 52, 0.8);
+  color: #fff;
+  font: 800 0.8rem/1 system-ui, sans-serif;
+  text-align: left;
+  touch-action: none;
+  transition: transform 0.08s ease, background 0.2s ease;
+}
+
+.touch-chip .tc-icon {
+  flex: none;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.touch-chip.is-down {
+  transform: scale(0.94);
+  background: rgba(255, 140, 59, 0.75);
+}
+
+.touch-chip[data-quick="beg"] {
+  border-color: rgba(180, 255, 200, 0.8);
+}
+
+.touch-chip:is([data-quick="trick"], [data-quick="smoke"]) {
+  border-color: rgba(150, 240, 255, 0.8);
+}
+
+.touch-chip[data-quick="honk"] {
+  border-color: rgba(255, 232, 140, 0.85);
+}
+
 /* Touch layout: the prompt rides above the thumbs, the menu button takes the top-right corner. */
 .hud--touch .hud-bottom {
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 150px);
   width: min(92vw, 30rem);
+}
+
+/* An upright phone: the quick buttons take the right edge above Jump, so the prompt keeps to the left of them. */
+@media (pointer: coarse) and (min-height: 521px) {
+  .hud--touch .hud-bottom {
+    left: max(0.8rem, env(safe-area-inset-left));
+    transform: none;
+    width: min(30rem, calc(100vw - max(0.8rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right)) - 100px));
+  }
 }
 
 .hud--touch .prompt-pill {
@@ -1701,6 +1768,11 @@ kbd {
   .hud--touch .mission-dialog {
     bottom: max(0.8rem, env(safe-area-inset-bottom));
     width: min(calc(100vw - 2 * 230px), 30rem);
+  }
+  /* Between the stick and the buttons, so a toast never covers Ride, Beg or Smoke (it ran across them at Large text). */
+  .hud--touch .toast-banner {
+    max-width: min(calc(100vw - 2 * 230px), 30rem);
+    z-index: 14;
   }
   .hud--touch .minimap {
     width: 6.2rem;
@@ -1773,7 +1845,7 @@ kbd {
     font-size: 0.86rem;
   }
   .goal-tracker {
-    font-size: 0.72rem;
+    font-size: 0.76rem;
   }
   .stat-pill--state {
     display: none;
@@ -1807,7 +1879,7 @@ kbd {
   min-width: 9rem;
 }
 .degen-label {
-  font-size: 0.62rem;
+  font-size: 0.76rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #ff9ad8;
@@ -1817,7 +1889,7 @@ kbd {
   color: #ffd24d;
 }
 .degen-rank {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 .degen-combo {
@@ -2365,17 +2437,23 @@ kbd {
   }
   .hud--touch .goal-tracker {
     margin-top: 0.1rem;
-    font-size: 0.68rem;
+    font-size: 0.78rem;
     line-height: 1.3;
-    white-space: nowrap;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
   }
   .hud--touch .goal-tracker .pp-icon {
     font-size: 0.9em;
   }
   .hud--touch .minimap,
   .hud--touch .hud-left .degen-hud {
+    display: none;
+  }
+  /* The map lives in Lou's phone here, so the menu's Map size has nothing to change. */
+  .hud--touch .menu-actions [data-key="KeyM"] {
     display: none;
   }
   .hud--touch .hud-map-row:not(:has(.heat-meter:not([hidden]))) {
@@ -2492,4 +2570,231 @@ kbd {
 
 .gl-lost.is-stuck .gl-lost-reload {
   display: inline-flex;
+}
+
+/* ---------- Accessibility options (src/access.ts, src/accessUi.ts, src/keymap.ts) ---------- */
+/* One clear keyboard focus ring everywhere (the controller's focus uses the same yellow). */
+:is(button, a, select, input, summary, [tabindex]):focus-visible {
+  outline: 3px solid #ffe27a;
+  outline-offset: 2px;
+}
+
+.heat-pct {
+  margin-left: 0.35rem;
+  color: var(--text-main);
+  font-weight: 800;
+}
+
+/* Text size: everything is in rem, so the root size scales the menus, the HUD and the prompts together. */
+html[data-text="large"] {
+  font-size: 19px;
+}
+html[data-text="larger"] {
+  font-size: 22px;
+}
+@media (pointer: fine) {
+  html[data-text="large"] {
+    font-size: clamp(17px, 0.47vw + 11.6px, 23.5px);
+  }
+  html[data-text="larger"] {
+    font-size: clamp(20px, 0.55vw + 13.5px, 27.5px);
+  }
+}
+
+/* High contrast: solid black panels, white edges, pure white text, a heavier shadow on text that sits on the scene. */
+html[data-contrast="high"] {
+  --bg-glass: rgba(0, 0, 0, 0.96);
+  --border-glass: #fff;
+  --text-main: #fff;
+  --text-muted: #f0f0f0;
+  --accent: #ffb27a;
+}
+html[data-contrast="high"] :is(.stat-pill, .toast-banner, .prompt-pill, .hud-menu-btn, .touch-jump, .heat-meter, .degen-hud, .mission-hud, .goal, .legend-goal, .abc-card, .key-hints) {
+  background: #000;
+  color: #fff;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] :is(.casino-dialog, .game-menu, .controls-popover) {
+  background: #000;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] .action-btn {
+  background: #000;
+  color: #fff;
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] .action-btn--primary,
+html[data-contrast="high"] .seg button[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+html[data-contrast="high"] .seg {
+  border: 2px solid #fff;
+  background: #000;
+}
+html[data-contrast="high"] kbd {
+  background: #fff;
+  color: #000;
+  border-color: #fff;
+}
+html[data-contrast="high"] .minimap {
+  border: 2px solid #fff;
+}
+html[data-contrast="high"] :is(.zone-label, .goal-tracker, .wanted-hud, .pop, .stat-label, .hud-brand) {
+  text-shadow: 0 0 3px #000, 0 0 2px #000, 0 1px 0 #000;
+}
+html[data-contrast="high"] .casino-sub,
+html[data-contrast="high"] .access-help,
+html[data-contrast="high"] .setting-name {
+  color: #f0f0f0;
+}
+
+/* Colour-blind-safe colours: sky blue and orange where green and red used to carry a meaning. The things that matter
+   never rely on colour alone (words, ticks, a shape on the map, the heat number); this just stops the leftovers clashing. */
+html[data-cb="1"] :is(.stat-value--cash, .casino-bank, .abc-card em, .goal--done strong, .craps-point[data-on="true"], .degen-combo, .pop b, .title-save, .mission-hud, .mission-hud b, .lp-w-cash, .lp-goal-pay, .lp-mission-live.is-on, .lp-mission-live.is-on .lp-sub-k) {
+  color: #7fd0ff;
+}
+html[data-cb="1"] .casino-bank-wrap {
+  border-color: rgba(127, 208, 255, 0.5);
+}
+html[data-cb="1"] .degen-hud--combo {
+  border-color: #7fd0ff;
+  box-shadow: 0 0 18px rgba(127, 208, 255, 0.35);
+}
+html[data-cb="1"] :is(.roulette-green, .roulette-badge[data-color="green"]) {
+  background: #0b5f9c;
+}
+html[data-cb="1"] :is(.roulette-red, .roulette-badge[data-color="red"]) {
+  background: #b04a10;
+}
+html[data-cb="1"] .heat-meter {
+  border-color: rgba(244, 116, 59, 0.85);
+}
+html[data-cb="1"] .heat-fill {
+  background: repeating-linear-gradient(135deg, #ffd24d 0 6px, #f4743b 6px 12px);
+}
+html[data-cb="1"] .pad--a {
+  background: #7fd0ff;
+}
+html[data-cb="1"] .pad--b {
+  background: #f4a35b;
+}
+html[data-cb="1"] .hud-context:is([data-kind="beg"], [data-kind="pose"], [data-kind="mission"]) {
+  border-color: rgba(235, 190, 225, 0.85);
+  background: radial-gradient(circle at 35% 28%, rgba(214, 150, 200, 0.97), rgba(120, 52, 112, 0.95));
+}
+html[data-cb="1"] .hud-context[data-kind="steal"] {
+  border-color: rgba(255, 214, 160, 0.85);
+  background: radial-gradient(circle at 35% 28%, rgba(255, 170, 90, 0.97), rgba(176, 82, 16, 0.95));
+}
+html[data-cb="1"] .legend-perk--owned {
+  border-color: rgba(127, 208, 255, 0.7);
+  background: rgba(16, 44, 70, 0.7);
+}
+html[data-cb="1"] .lp-ride-status[data-state="cancelled"],
+html[data-cb="1"] .lp-ride-status[data-state="unavailable"] {
+  border-color: rgba(244, 163, 91, 0.7);
+}
+
+/* Reduced motion, asked for in the game's own settings (the device setting is handled above). */
+html[data-motion="reduce"] :is(.title-card h1, .title-card, .game-menu:popover-open, .prompt-pill) {
+  animation: none;
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* The Accessibility & controls dialog. */
+.access-dialog {
+  width: min(46rem, 96dvw);
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.access-dialog h1:focus {
+  outline: none;
+}
+.access-sec {
+  margin: 1rem 0;
+}
+.access-sec h2 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--casino-gold);
+}
+/* The options all start at the same left edge, so the controller's D-pad moves straight down the rows. */
+.access-row {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  align-items: center;
+  justify-items: start;
+  gap: 0.2rem 0.9rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.access-row .access-help {
+  grid-column: 2;
+}
+.access-help {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.access-group {
+  margin: 1rem 0 0.3rem;
+  font-size: 0.9rem;
+}
+.access-keys {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.access-key {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.access-key.is-listening {
+  outline: 2px solid var(--casino-gold);
+  background: rgba(255, 210, 77, 0.14);
+}
+.access-key kbd {
+  min-width: 2.6rem;
+  text-align: center;
+}
+.access-key .action-btn {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+.access-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+@media (max-width: 560px) {
+  .access-row {
+    grid-template-columns: 1fr;
+  }
+  .access-row .access-help {
+    grid-column: 1;
+  }
+  .access-key {
+    grid-template-columns: 1fr auto auto;
+  }
+  .access-key .access-reset {
+    grid-column: 1 / -1;
+  }
 }

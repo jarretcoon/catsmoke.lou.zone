@@ -1,0 +1,66 @@
+[
+  {
+    "id": "water-lake-day",
+    "label": "Lake Bellagio from above the Boulevard: rippled water, pale shallows and foam at the coping, the shooters standing in it (day)",
+    "time": "day",
+    "tp": [
+      -17,
+      0.3,
+      65
+    ],
+    "cam": [
+      1.5708,
+      0.55,
+      30
+    ],
+    "maxCalls": 748
+  },
+  {
+    "id": "water-lake-night",
+    "label": "Lake Bellagio at night: the city's glow in the water and a fountain show under way (night)",
+    "time": "night",
+    "tp": [
+      -17,
+      0.3,
+      65
+    ],
+    "cam": [
+      1.5708,
+      0.55,
+      30
+    ],
+    "maxCalls": 760
+  },
+  {
+    "id": "water-cove-day",
+    "label": "Sirens' Cove at Treasure Island: rippled water between the ships (day)",
+    "time": "day",
+    "tp": [
+      -21,
+      0.55,
+      -364
+    ],
+    "cam": [
+      1.5708,
+      0.38,
+      16
+    ],
+    "maxCalls": 490
+  },
+  {
+    "id": "water-lake-of-dreams-night",
+    "label": "Wynn's Lake of Dreams at night: rippled cyan water in front of the waterfall wall (night)",
+    "time": "night",
+    "tp": [
+      53,
+      0.3,
+      -450
+    ],
+    "cam": [
+      1.5708,
+      0.14,
+      7
+    ],
+    "maxCalls": 744
+  }
+]

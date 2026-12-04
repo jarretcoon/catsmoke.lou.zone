@@ -16,14 +16,16 @@ menu uses the Popover API). A browser that can't run it gets a card saying why (
 - Beg or pose for photos: `B`. Steal cigs: `Q`. Dance for tips: `X`.
 - Ride: `G`. Gamble, shop or enter the VIP lounge: `F`.
 - Time of day: `T`. Goals: `J`. Minimap: `M`. Background sound: `N`. Reset: `R`.
-- Pounce: `C`. Flop: `Z`. Honk while driving: `H`. Vape tricks: `1`–`4`.
+- Pounce: `C`. Flop: `Z`. Honk while driving: `H`. Vape tricks (in vape mode, with the Neon Mod from ABC Stores): `1`–`4`; on a
+  controller hold `R3` (press the right stick in) and use the D-pad.
 - Camera: drag with the mouse to look around, the wheel zooms.
 - Menu (pauses the game; controls, graphics, sound, full screen): `Esc`. Key hints on/off: `K`.
 - Lou's phone: `P` (View / Select on a controller, the phone button on touch). Map, goals and missions,
   a camera (photo mode: poses, time of day, looks, a selfie, Save photo downloads a JPEG), rides (Waymo or
   Uber), texts, settings. The world keeps going while it's out; Lou stays put with it in his paws.
 - On a phone: the stick walks, drag anywhere to look, pinch to zoom; the big button does whatever fits
-  where Lou is (ride, gamble, shop, beg, smoke…) and the menu button has the rest. The minimap and the
+  where Lou is (ride, gamble, shop, beg, smoke…); the small ones above Jump beg, smoke, switch cig and vape, do vape
+  tricks and honk in a car; the menu button has the rest. The minimap and the
   Degen Points live in the phone there, so the top of the screen stays clear.
 - Graphics start on Auto: the game times its own frames and picks High, Medium or Low (Low and Medium also
   put a smaller crowd on the sidewalks). Pick one in the menu to keep it.

@@ -1,4 +1,5 @@
 import './firstPaint';
+import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
 import { markAlive, showFatal, watchContext } from './fatal';
 import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
@@ -36,8 +37,10 @@ import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmet
 import { GoalTracker } from './goals';
 import { hasPerk, legacyMult } from './legend';
 import { LegendUi } from './legendUi';
+import { AccessUi } from './accessUi';
+import { reduceMotion } from './access';
 import { MapMarker, Minimap } from './minimap';
-import { GuardNPC, StripCrowdSystem } from './npcs';
+import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
@@ -45,6 +48,7 @@ import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP } from './world/strip';
@@ -70,6 +74,8 @@ const promptEl = $('prompt-pill');
 const toastEl = $('toast-banner');
 const heatMeter = $('heat-meter');
 const heatFill = $('heat-fill');
+const heatPct = $('heat-pct');
+const heatBar = $('heat-bar');
 const titleScreen = $('title-screen');
 const btnContinue = $<HTMLButtonElement>('btn-continue');
 const btnNewGame = $<HTMLButtonElement>('btn-new-game');
@@ -84,6 +90,7 @@ const btnBus = $<HTMLButtonElement>('btn-bus');
 const btnInteract = $<HTMLButtonElement>('btn-interact');
 const btnSound = $<HTMLButtonElement>('btn-sound');
 const btnMood = $<HTMLButtonElement>('btn-mood');
+const btnWeather = $<HTMLButtonElement>('btn-weather');
 const btnResetSave = $<HTMLButtonElement>('btn-reset-save');
 const goalsPopover = $('goals-popover');
 
@@ -406,6 +413,13 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-open-legend]')) {
     legend.open();
   });
 }
+// Accessibility & controls: from the pause menu and the title card (keys and display options work before the game starts too).
+for (const b of document.querySelectorAll<HTMLElement>('[data-open-access]')) {
+  b.addEventListener('click', () => {
+    for (const id of ['controls-popover', 'goals-popover']) document.getElementById(id)?.hidePopover();
+    access.open();
+  });
+}
 
 // ---------------------------------------------------------------- shops & casinos
 const casino = new CasinoController(sfx, {
@@ -657,7 +671,8 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || menuOpen() || phone.busy();
+const access = new AccessUi();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -966,9 +981,23 @@ const TRICKS: Record<VapeTrick, { name: string; points: number }> = {
   tornado: { name: 'Vape Tornado', points: 110 },
 };
 
-function vapeTrick(trick: VapeTrick): void {
-  if (S.deviceMode !== 'vape' || trickCooldown > 0) return;
-  if (S.vapeJuice < 4) return showToast('Not enough juice for tricks. Pods at ABC Stores.');
+const TRICK_ORDER: VapeTrick[] = ['orings', 'french', 'ghost', 'tornado'];
+const TRICK_SHORT: Record<VapeTrick, string> = { orings: 'O-Ring', french: 'French', ghost: 'Ghost', tornado: 'Tornado' };
+/** The trick the touch / controller button does next: each one goes through the four in turn. */
+let nextTrick = 0;
+
+/** True when the trick went off (the touch button only moves on to the next one then). */
+function vapeTrick(trick: VapeTrick): boolean {
+  if (S.deviceMode !== 'vape') {
+    showToast(S.hasVapeMod ? 'Tricks are for the vape: switch with [V].' : 'Tricks need the Neon Vape Mod. ABC Stores sells it.');
+    return false;
+  }
+  if (trickCooldown > 0) return false;
+  if (S.vapeJuice < 4) {
+    showToast('Not enough juice for tricks. Pods at ABC Stores.');
+    return false;
+  }
+  nextTrick = (TRICK_ORDER.indexOf(trick) + 1) % TRICK_ORDER.length;
   S.vapeJuice -= 4;
   trickCooldown = 1.4;
   S.stats.vapeTricks += 1;
@@ -989,6 +1018,7 @@ function vapeTrick(trick: VapeTrick): void {
   showToast(`${TRICKS[trick].name}!${reaction.tips ? ` The crowd tipped $${reaction.tips}.` : ''}`);
   goals.check(S);
   updateHUD();
+  return true;
 }
 
 /** Vape: hold E to charge a bigger rip; release to exhale. Too long = dry hit. */
@@ -1107,6 +1137,16 @@ function triggerDance(): void {
   updateHUD();
 }
 
+/** What each street act says when Lou works the crowd beside them, and the name in the prompt and the toast. */
+const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) => string }> = {
+  elvis: { name: 'Elvis', says: (c) => `Thank you very much! Here's your cut: $${c}` },
+  showgirl: { name: 'showgirl', says: (c) => `Cute! Split the photo tips: $${c}` },
+  slapper: { name: 'card slapper', says: () => '*slap* Here kitty, VIP club card!' },
+  robot: { name: 'robot', says: (c) => `*beep boop* TIP SPLIT: $${c}` },
+  statue: { name: 'living statue', says: (c) => `*slips you $${c} without moving*` },
+  water: { name: 'water seller', says: (c) => `Water money! Your cut: $${c}` },
+};
+
 function triggerBeg(): void {
   sfx.playMeow();
   playOneShot(actions.Beg, 1.35);
@@ -1148,8 +1188,8 @@ function triggerBeg(): void {
         S.stats.tipsEarned += cut;
         emit('tip', { amount: cut });
         sfx.playCash();
-        crowd.showPerformerSpeech(performer, performer.kind === 'elvis' ? `Thank you very much! Here's your cut: $${cut}` : `Cute! Split the photo tips: $${cut}`, 3);
-        showToast(`Worked the crowd with the ${performer.kind === 'elvis' ? 'Elvis' : 'showgirl'} — +$${cut}`);
+        crowd.showPerformerSpeech(performer, PERFORMER_ACT[performer.kind].says(cut), 3);
+        showToast(`Worked the crowd with the ${PERFORMER_ACT[performer.kind].name} — +$${cut}`);
         goals.check(S);
       }
       updateHUD();
@@ -1549,6 +1589,9 @@ window.addEventListener('keydown', (e) => {
     case 'Digit4':
       vapeTrick('tornado');
       break;
+    case 'VapeTrick': // the Trick button on a phone (src/hud.ts)
+      vapeTrick(TRICK_ORDER[nextTrick]);
+      break;
     case 'KeyV':
       toggleDevice();
       break;
@@ -1589,7 +1632,7 @@ window.addEventListener('keydown', (e) => {
             if (Math.random() < 0.3) crowd.say(t, ['JEEZ!', 'Is a cat DRIVING?', 'Learn to drive!'][Math.floor(Math.random() * 3)], 2);
           }
         }
-      }
+      } else showToast('Honk is for the car. Steal one with [G].');
       break;
     case 'KeyZ':
       if (rag.active) endRagdoll();
@@ -1794,6 +1837,20 @@ btnDance.addEventListener('click', guard(triggerDance));
 btnBus.addEventListener('click', guard(toggleRide));
 btnInteract.addEventListener('click', guard(triggerInteract));
 btnMood.addEventListener('click', guard(cycleTimePreset));
+// Weather (world/weather.ts): the menu button steps through the moods; Auto lets the Mojave decide.
+const WEATHER_CYCLE: WeatherMode[] = ['auto', 'clear', 'cloudy'];
+function updateWeatherButton(): void {
+  btnWeather.textContent = WEATHER_LABELS[world.weather.getMode()];
+  btnWeather.title = `Weather: ${WEATHER_CYCLE.map((m) => WEATHER_LABELS[m]).join(', ')}`;
+}
+btnWeather.addEventListener('click', () => {
+  const cur = world.weather.getMode();
+  const next = WEATHER_CYCLE[(WEATHER_CYCLE.indexOf(cur) + 1) % WEATHER_CYCLE.length];
+  world.weather.setMode(next);
+  updateWeatherButton();
+  showToast(`Weather: ${WEATHER_LABELS[next]}`);
+});
+updateWeatherButton();
 // The Sound switch and the volume are remembered between visits (src/audioPrefs.ts).
 btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 mountVolumeSlider(btnSound.closest('.setting-row'));
@@ -1815,6 +1872,8 @@ new Hud({
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
+    mod: S.hasVapeMod,
+    trick: S.deviceMode === 'vape' ? TRICK_SHORT[TRICK_ORDER[nextTrick]] : '',
   }),
   orbit: orbitCamera,
   graphics,
@@ -2086,6 +2145,11 @@ function updatePrompt(): void {
           }
         }
       }
+      if (!text && performerTipCooldown <= 0) {
+        // A street act pays a cut for working the crowd beside them (triggerBeg); say so, and how.
+        const act = crowd.nearestPerformer(catHolder.position, 6);
+        if (act) text = act.kind === 'slapper' ? 'Press [B] — take a promo card from the card slapper' : `Press [B] — work the crowd with the ${PERFORMER_ACT[act.kind].name} (a cut of the tips)`;
+      }
       if (!text) {
         const w = viewer.life.nearest(catHolder.position.x, catHolder.position.z, 3.8);
         if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
@@ -2233,7 +2297,7 @@ function step(now: number, render = true): void {
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
     if (res.impact > 2) {
-      camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
         sfx.playHonk(); // the other driver
@@ -2374,7 +2438,7 @@ function step(now: number, render = true): void {
   const useVape = S.deviceMode === 'vape';
   getTipWorld(useVape, tipPos);
   const isPuffing = puffTimer > 0.2;
-  const flicker = 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
+  const flicker = reduceMotion() ? 0.85 : 0.85 + Math.sin(elapsed * 19) * 0.12 + Math.cos(elapsed * 31) * 0.08;
   const cigActive = S.deviceMode === 'cig' && S.isLit;
   // The glow sits ~40 cm out in front of the tip, small and dim: right at the tip it was 5 cm from Lou's white
   // chest and washed his whole face orange. Out here it still warms the smoke and the sidewalk at night.
@@ -2401,7 +2465,12 @@ function step(now: number, render = true): void {
     updatePrompt();
     const chasing = crowd.anyChasing();
     heatMeter.hidden = !chasing;
-    if (chasing) heatFill.style.width = `${Math.round(crowd.heat(catHolder.position) * 100)}%`;
+    if (chasing) {
+      const heat = Math.round(crowd.heat(catHolder.position) * 100);
+      heatFill.style.width = `${heat}%`;
+      heatPct.textContent = `${heat}%`;
+      heatBar.setAttribute('aria-valuenow', String(heat));
+    }
     if (started && goals.check(S)) save();
   }
   zoneTimer += dt;
@@ -2413,7 +2482,7 @@ function step(now: number, render = true): void {
   if (mapTimer > 0.1) {
     mapTimer = 0;
     const markers: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
-    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', size: g.mode === 'chase' ? 3.4 : 2.2 });
+    for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
     minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
@@ -2454,7 +2523,7 @@ function step(now: number, render = true): void {
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
   camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camShake > 0.002) {
+  if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
     camera.position.z += (Math.random() - 0.5) * camShake;
