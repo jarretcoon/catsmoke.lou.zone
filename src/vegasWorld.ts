@@ -172,7 +172,8 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   buildBackdrop(b);
   buildSkyLife(b);
   // `?sphere=lab` (dev and check builds only): the true-size Sphere on its own, at its real-scale position (src/world/sphere/lab.ts)
-  const lab = labRequested() ? buildSphereLab(b) : null;
+  // (the env test is spelled out here so the live build folds it to `null` and drops the lab from the bundle)
+  const lab = import.meta.env.DEV || import.meta.env.MODE === 'check' ? (labRequested() ? buildSphereLab(b) : null) : null;
   // Every bench, lounger and pool edge Lou can sit on (before the batch merges the tagged props away).
   collectSeats(b.scene, (s) => b.seat(s));
   edgeSeats(b, (s) => b.seat(s));
