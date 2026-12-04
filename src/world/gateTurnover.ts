@@ -13,7 +13,7 @@ import type { TrafficCar } from './strip';
  * where the clock says and hides it when it is out of sight; once he has it the script lets go, and when he has left it far
  * away it goes back to its rounds. The suitcases are one instanced mesh and so are the beacons.
  */
-export function buildGateTurnovers(b: WorldBuilder, gates: number[], noseZ: number): void {
+export function buildGateTurnovers(b: WorldBuilder, gates: number[], noseZ: number, terminal: { x0: number; x1: number; z0: number }): void {
   const beacon = new THREE.MeshStandardMaterial({ color: 0xffa000, emissive: 0xffa000, emissiveIntensity: 0.2, roughness: 0.5 });
   const centre = new THREE.Vector3((gates[0] + gates[gates.length - 1]) / 2, 0, noseZ + 18);
   const script: ScriptOpts = { home: centre, far: 260 };
@@ -81,7 +81,8 @@ export function buildGateTurnovers(b: WorldBuilder, gates: number[], noseZ: numb
   const dummy = new THREE.Object3D();
   const hide = new THREE.Matrix4().makeScale(0, 0, 0);
   b.every((_dt, t) => {
-    const near = viewer.cam.distanceToSquared(centre) < 230 * 230;
+    // out on the apron and not behind the terminal: from the curb and the doors the building hides all of it
+    const near = viewer.cam.distanceToSquared(centre) < 230 * 230 && !onLandside(viewer.cam, terminal);
     beacon.emissiveIntensity = Math.sin(t * 8) > 0 ? 2.2 : 0.15;
     beaconMesh.visible = near;
     bagMesh.visible = near;
@@ -119,6 +120,11 @@ export function buildGateTurnovers(b: WorldBuilder, gates: number[], noseZ: numb
     bagMesh.instanceMatrix.needsUpdate = true;
     dummy.rotation.set(0, 0, 0);
   });
+}
+
+/** The camera is on the street side of the terminal (north of its front wall, near its width): the building stands between it and the apron. */
+export function onLandside(cam: THREE.Vector3, t: { x0: number; x1: number; z0: number }): boolean {
+  return cam.z < t.z0 - 4 && cam.x > t.x0 - 15 && cam.x < t.x1 + 15;
 }
 
 /** 0 = parked, 1 = gone: dwell, accelerate away, out of sight, then back in decelerating. */

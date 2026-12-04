@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bakeGroup } from '../meshBake';
 import { bus } from '../sound/bus';
 import { viewer, type WorldBuilder } from './builder';
-import { buildGateTurnovers } from './gateTurnover';
+import { buildGateTurnovers, onLandside } from './gateTurnover';
 import { noteParkedCar } from './carPool';
 import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
@@ -31,7 +31,7 @@ export function buildAirport(b: WorldBuilder): void {
   buildRunways(b, mg);
   buildTerminal1(b, mg);
   buildGates(b, mg);
-  buildGateTurnovers(b, T1_GATES.slice(0, 2), GATE_NOSE_Z);
+  buildGateTurnovers(b, T1_GATES.slice(0, 2), GATE_NOSE_Z, T1);
   buildSignature(b, mg);
   buildFarSide(b, mg);
   mg.flush(b);
@@ -1613,7 +1613,7 @@ function buildTraffic(b: WorldBuilder): void {
     const cam = viewer.cam;
     const tc = airportDebug.t >= 0 ? airportDebug.t : t % CYCLE;
     tugPose(tc, tugAt);
-    tugScript.place(tugAt.x, tugAt.z, tugAt.yaw, cam.distanceToSquared(GATE) > 320 * 320);
+    tugScript.place(tugAt.x, tugAt.z, tugAt.yaw, cam.distanceToSquared(GATE) > 320 * 320 || onLandside(cam, T1));
     const wrap = (x: number) => ((x % CYCLE) + CYCLE) % CYCLE; // the 1R departure and 26L arrival may straddle the cycle
     const vis = [fromGate(jets[0], tc), arrival(jets[1], R8L, 420, tc - ARRIVE_AT, toGate), departure(jets[2], R1R, wrap(tc - 84)), arrival(jets[3], R8R, 420, wrap(tc - 112))];
     setGateParked(tc >= parkedAt);

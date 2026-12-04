@@ -86,6 +86,25 @@ export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolea
   }
 }
 
+/**
+ * Bake a model that never animates its parts (a parked rig, a crew vehicle): the meshes of every nested group are moved up into
+ * `root` (keeping where they stand), then `root` is baked, so a tractor with three carts is a handful of meshes, not one set per group.
+ */
+export function bakeFlat(root: THREE.Object3D, keep?: (m: THREE.Mesh) => boolean): void {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && o.parent !== root) meshes.push(o as THREE.Mesh);
+  });
+  for (const m of meshes) {
+    m.matrix.multiplyMatrices(inv, m.matrixWorld).decompose(m.position, m.quaternion, m.scale);
+    root.add(m);
+  }
+  for (const c of [...root.children]) if (!(c as THREE.Mesh).isMesh) root.remove(c);
+  bakeGroup(root, keep);
+}
+
 /** Bake `root` and every descendant group (each keeps its own transform/animation). */
 export function bakeHierarchy(root: THREE.Object3D, keep?: (m: THREE.Mesh) => boolean): void {
   const groups: THREE.Object3D[] = [];

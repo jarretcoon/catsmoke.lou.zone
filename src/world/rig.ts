@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bakeGroup, bakeHierarchy } from '../meshBake';
+import { bakeFlat, bakeGroup } from '../meshBake';
 import { type PlatformBox, viewer, type WorldBuilder } from './builder';
 import { carveBox } from './carPool';
 import type { TrafficCar } from './strip';
@@ -130,7 +130,7 @@ export function spawnHitched(b: WorldBuilder, h: HitchedSpec, kx: number, kz: nu
   still.position.set(kx, 0, kz);
   still.rotation.y = yaw;
   if (script) {
-    bakeHierarchy(still); // the tractor and the carts are groups of their own: each is merged (a whole train is a few meshes, not eighteen)
+    bakeFlat(still); // the tractor and the carts are groups of their own: all merged into one set (a whole train is three meshes, not eighteen)
     b.scene.add(still);
   } else b.add(still);
   const shadow = shadowWhenNear(still);
@@ -332,7 +332,7 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
   still.position.set(o.x, 0, o.z);
   still.rotation.y = o.yaw;
   if (o.script) {
-    bakeHierarchy(still);
+    bakeFlat(still);
     b.scene.add(still);
   } else b.add(still);
   const shadow = shadowWhenNear(still);
