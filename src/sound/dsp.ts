@@ -139,3 +139,33 @@ export function level(x: Float32Array): { peak: number; rms: number } {
   }
   return { peak, rms: Math.sqrt(sum / Math.max(1, x.length)) };
 }
+
+/**
+ * Make a seamless loop of `n` samples out of `x`, which is `n + f` samples long: the last `f` samples are cross-faded
+ * into the first `f`, so the loop's end runs straight into its start with no click.
+ */
+export function loopFrom(x: Float32Array, n: number): Float32Array {
+  const f = x.length - n;
+  const out = x.slice(0, n);
+  for (let i = 0; i < f && i < n; i++) {
+    const k = i / f;
+    out[i] = x[i] * k + x[n + i] * (1 - k);
+  }
+  return out;
+}
+
+/** `sin(2π · m · i / n + phase)`: a slow wobble that fits the loop exactly (m whole cycles), so it loops with no seam. */
+export function wobble(i: number, n: number, m: number, phase = 0): number {
+  return Math.sin((2 * Math.PI * m * i) / n + phase);
+}
+
+/** Sum of `parts[i]` scaled by `gains[i]`, into a new array. */
+export function mix(parts: Float32Array[], gains: number[]): Float32Array {
+  const out = new Float32Array(parts[0].length);
+  for (let p = 0; p < parts.length; p++) {
+    const a = parts[p];
+    const g = gains[p];
+    for (let i = 0; i < out.length; i++) out[i] += a[i] * g;
+  }
+  return out;
+}

@@ -2412,7 +2412,8 @@ function buildBaliHai(b: WorldBuilder): void {
     [876, 958],
   ]) b.box(-20.4, 0, (a + c) / 2, 0.9, 1.0, c - a, hedge, false, false);
   // Roadside billboards along the course frontage (the south Strip is lined with them)
-  billboard(b, mg, -31, 866, 'HELICOPTER TOURS', 'GRAND CANYON • THE STRIP AT NIGHT', '#0a2a4a', '#ffd23a');
+  // (advertises a real store: the Recharge Zone up the road)
+  billboard(b, mg, -31, 866, 'RECHARGE ZONE', 'ICE • COLD DRINKS • SNACKS • OPEN 24 HOURS', '#0a2a4a', '#ffd23a');
   billboard(b, mg, -31, 918, 'WORLD’S LARGEST GIFT SHOP', 'NORTH STRIP • OPEN 8 AM – MIDNIGHT', '#f2f2ee', '#c8202e');
   // Golf cart: a real one, Lou can take it (rig.ts)
   spawnGolfCart(b, -90, 844, 0.5, { body: 0xf4f4f0, roof: 0xf4f4f0 });

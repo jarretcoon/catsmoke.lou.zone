@@ -3,6 +3,7 @@ import type { WorldBuilder } from './builder';
 import { basic, mat } from './props';
 import { L1, L2, Merger, canvasTex, palmInto, v3 } from './southKit';
 import { signBoard } from './westKit';
+import './mandalayBeachCatalogs';
 
 /**
  * Mandalay Bay Beach: the real 11-acre beach behind the resort (compressed like everything else): a wave pool
@@ -434,7 +435,7 @@ export function buildMandalayBeach(b: WorldBuilder): void {
   // ---- signs: the beach gate (east), the wave pool and the lazy river
   signBoard(b, 'MANDALAY BAY BEACH', '#0a2a30', '#ffd27a', 7.6, 1.2, CX, 3.4, SAND.z0 - 0.3, Math.PI, '11 ACRES • WAVE POOL • LAZY RIVER', 0.14);
   signBoard(b, 'WAVE POOL', '#0a3a4a', '#e8fbff', 3.2, 0.7, CX - POOL_HX - 1.6, 2.35, CZ - 6, -Math.PI / 2, 'SWELLS EVERY 90 SECONDS', 0.1);
-  signBoard(b, 'LAZY RIVER', '#0a3a4a', '#e8fbff', 3.0, 0.7, CX + RIV_HX + 3.6, 1.9, CZ - 7, Math.PI / 2, 'TUBES AT THE BEACH BAR', 0.1);
+  signBoard(b, 'LAZY RIVER', '#0a3a4a', '#e8fbff', 3.0, 0.7, CX + RIV_HX + 3.6, 1.9, CZ - 7, Math.PI / 2, 'COLD DRINKS AT TAILGATE', 0.1);
 
   buildBeachClubs(b, mg);
   mg.flush(b);
@@ -499,6 +500,8 @@ function buildBeachClubs(b: WorldBuilder, mg: Merger): void {
   signBoard(b, 'TAILGATE', '#12301a', '#ffe14a', 3.4, 0.9, -84.1, 2.7, 711, -Math.PI / 2, 'BEACH CLUB', 0.12);
   for (const pz of [709.2, 712.8]) mg.beam(timber, v3(-84.1, 0.2, pz), v3(-84.1, 3.3, pz), 0.1, 6);
   b.zone('Tailgate Beach Club', tx0, tx1, tz0, tz1);
+  // the bar counter runs the width of the deck: one spot in front of it covers every stool
+  b.shopSpots.push({ kind: 'store', catalog: 'mb-tailgate', position: new THREE.Vector3(-73, 0, 705.6), radius: 6.6, label: 'Tailgate Beach Club', hint: 'beer, burgers, wings, nachos' });
 
   // ---- RM Seafood (Rick Moonen): a patio and a blue awning on the casino's south face
   const rx0 = -60.5;
@@ -518,6 +521,7 @@ function buildBeachClubs(b: WorldBuilder, mg: Merger): void {
   }
   signBoard(b, 'RM SEAFOOD', '#0b2f5e', '#f4fbff', 6.8, 1.2, (rx0 + rx1) / 2, 5.4, 699.3, 0, 'RICK MOONEN • SUSTAINABLE SEAFOOD', 0.18);
   b.zone('RM Seafood', rx0, rx1, 699, 710);
+  b.shopSpots.push({ kind: 'store', catalog: 'mb-rm-seafood', position: new THREE.Vector3((rx0 + rx1) / 2, 0, 703.6), radius: 6.0, label: 'RM Seafood', hint: 'oysters, lobster roll, chowder' });
 
   // ---- Four Seasons: Charlie Palmer Steak and Veranda, patios on the beach side and the lagoon side
   const fx0 = -44;
@@ -535,6 +539,9 @@ function buildBeachClubs(b: WorldBuilder, mg: Merger): void {
   signBoard(b, 'VERANDA', '#0e1a14', '#d8e8c8', 4.0, 0.8, fx0 - 0.2, 4.7, 709.6, -Math.PI / 2, 'BREAKFAST • LUNCH • DINNER', 0.12);
   b.zone('Charlie Palmer Steak', fx0 - 4, fx0, fz0 + 0.5, fz0 + 6.5);
   b.zone('Veranda • Four Seasons', fx0 - 4, fx0, fz0 + 6.5, fz0 + 12.5);
+  b.shopSpots.push({ kind: 'store', catalog: 'mb-charlie-palmer', position: new THREE.Vector3(fx0 - 2, 0, 703.4), radius: 3.3, label: 'Charlie Palmer Steak', hint: 'filet, ribeye, wedge salad' });
+  b.shopSpots.push({ kind: 'store', catalog: 'mb-veranda', position: new THREE.Vector3(fx0 - 2, 0, 709.8), radius: 3.3, label: 'Veranda', hint: 'breakfast, lunch, dinner' });
+  b.shopSpots.push({ kind: 'store', catalog: 'mb-veranda', position: new THREE.Vector3(-37, 0, 696.6), radius: 4.6, label: 'Veranda terrace', hint: 'breakfast, lunch, dinner' });
   // terrace on the lagoon side with the Veranda tables under umbrellas
   for (const [x, z] of [[-40, 695.5], [-34, 695.5]] as Array<[number, number]>) {
     mg.beam(steel, v3(x, 0.1, z), v3(x, 0.74, z), 0.05, 5);

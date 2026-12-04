@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
 import { buildInNOut } from './food';
+import './deanMartinCatalogs';
 import { basic, mat } from './props';
 import { flamingoPhase, tropicanaPhase } from './strip';
 import { L0, L1, L2, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
@@ -49,6 +50,23 @@ const DM_FLAM_X = -248;
 const DM_TROP_X = -255;
 const JOEY_X = -219.5;
 const POLARIS_X = -300;
+
+const litGlassCache = new WeakMap<WorldBuilder, THREE.MeshStandardMaterial>();
+/** The warm lit glass of the corridor's storefronts and lobby doors: one material, so one draw call for all of them. */
+function litGlass(b: WorldBuilder): THREE.MeshStandardMaterial {
+  let m = litGlassCache.get(b);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: 0x1e262e, emissive: 0xffe4a8, emissiveIntensity: 0.48, roughness: 0.14 });
+    b.nightGlow(m, 0.35, 1.1);
+    litGlassCache.set(b, m);
+  }
+  return m;
+}
+
+/** A working front: F opens the corridor's own menu (deanMartinCatalogs.ts). */
+function frontSpot(b: WorldBuilder, catalog: string, label: string, hint: string, x: number, z: number, radius = 2.8): void {
+  b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x, 0, z), radius, label, hint });
+}
 
 export function buildDeanMartin(b: WorldBuilder): void {
   const mg = new Merger();
@@ -411,6 +429,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     },
     { depth: 0.2 }
   );
+  frontSpot(b, 'towneplace-lobby', 'TownePlace Suites lobby', 'coffee and the Market', -243.0, 457.5, 3.0);
   b.zone('TownePlace Suites (4920 Dean Martin)', -245, -223, 451, 464);
 
   // 4940 S Dean Martin Dr: Home2 Suites by Hilton (South 5-story suite tower atop 3-story podium, lime green accent blade)
@@ -472,6 +491,8 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     },
     { depth: 0.2 }
   );
+  mg.box(mat(0x282c34, 0.5), -242.0, 3.3, 474.5, 3.4, 0.35, 5.8); // lobby canopy, like TownePlace's
+  frontSpot(b, 'home2-lobby', 'Home2 Suites lobby', 'the Pantry and coffee', -243.0, 474.5, 3.0);
   b.zone('Home2 Suites (4940 Dean Martin)', -245, -223, 465, 484);
 
   // ---- WEST SIDE / SOUTH TROPICANA FRONTAGE (East -> West along W Tropicana Ave, strictly clear west of -265):
@@ -497,8 +518,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     }
   }
   addBuilding(b, mg, { x: -271, z: 462.6, w: 9.2, d: 4.0, h: 3.8, wall: 0xebe6dc, trim: 0x0054a4, roof: 0x56524e, label: 'Chevron ExtraMile' });
-  const qsrLitGlass = new THREE.MeshStandardMaterial({ color: 0x1e262e, emissive: 0xffe4a8, emissiveIntensity: 0.48, roughness: 0.14 });
-  b.nightGlow(qsrLitGlass, 0.35, 1.1);
+  const qsrLitGlass = litGlass(b);
   mg.box(qsrLitGlass, -271, 1.5, 460.56, 5.4, 1.8, 0.12); // Chevron C-store glowing storefront windows
   addCanvasSignBox(
     b,
@@ -555,6 +575,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     { depth: 0.26, twoSided: true }
   );
   b.zone('Chevron (3201 W Tropicana)', -278, -264, 452, 466);
+  frontSpot(b, 'chevron-extramile', 'Chevron ExtraMile', 'snacks, drinks and smokes', -272.5, 459.7);
 
   // 2. 3235 W Tropicana Ave (immediately west of Chevron): Jack in the Box + Drive-Thru
   paving(b, -287, -277, 451, 464, '#505258', '#43454a', 4, L0);
@@ -601,6 +622,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     ctx.fillText('JUMBO JACK   TACOS   CURLY FRIES', 24, 165);
   });
   b.zone('Jack in the Box (3235 W Tropicana)', -287, -277, 451, 464);
+  frontSpot(b, 'jack-in-the-box-trop', 'Jack in the Box', 'burgers, tacos and curly fries', -282.0, 450.8, 2.6);
 
   // 3. 3333 W Tropicana Ave (west of Jack in the Box): Vacant / Dark Former Wendy's Pad
   paving(b, -296, -287, 451, 464, '#565558', '#48474a', 4, L0);
@@ -665,6 +687,8 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     { depth: 0.14 }
   );
   b.zone("McDonald's (3457 W Tropicana)", -310, -304, 449, 463);
+  mg.box(litGlass(b), -306.5, 1.5, 450.64, 4.2, 1.7, 0.12); // lit order window under the sign
+  frontSpot(b, 'mcdonalds-trop', "McDonald's", 'burgers, nuggets and fries', -306.5, 449.4, 2.6);
 
   // ---- WEST SIDE SOUTH OF CHEVRON: 4975 S Dean Martin Dr — Hampton Inn Tropicana (6-story U-courtyard + Pool)
   // Strictly clear WEST of Dean Martin's -264.5 west sidewalk down to z=490!
@@ -756,6 +780,8 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
     ctx.fillText('TROPICANA • 4975', 256, 200);
   }, { twoSided: true });
   lot.bays(-295, -289, 466, 489, 2, 4, Math.PI / 2, 0.72, 4975);
+  mg.box(litGlass(b), -266.42, 1.5, 484.5, 0.1, 2.6, 3.4); // lit lobby door under the porte-cochere
+  frontSpot(b, 'hampton-lobby', 'Hampton Inn lobby', 'warm cookies and coffee', -264.8, 484.5, 3.0);
   b.zone('Hampton Inn Tropicana (4975)', -296, -265, 466, 491);
 }
 
@@ -811,6 +837,9 @@ function buildMotel6AndSouthIndustrial(b: WorldBuilder, mg: Merger, lot: ParkedL
     { depth: 0.34, twoSided: true }
   );
   lot.bays(-245, -238, 511, 521, 2, 2, Math.PI / 2, 0.65, 5085);
+  mg.box(litGlass(b), -257.2, 1.6, 513.5, 0.1, 1.8, 3.6); // lit front-desk window on the spine
+  signBoard(b, 'OFFICE', '#003b71', '#ffffff', 3.0, 0.7, -257.1, 3.4, 513.5, Math.PI / 2, 'FRONT DESK • 24 HRS', 0.1);
+  frontSpot(b, 'motel6-office', 'Motel 6 office', 'the front desk and vending', -256.0, 513.5, 3.2);
   b.zone('Motel 6 Las Vegas I-15 Stadium (5085)', -265, -234, 502, 526);
 
   // ---- 5115 S Dean Martin Dr: Tropicana Industrial Park (J.P. Auto Mechanic, Carl's Cool Cars, StarMotors, American Off-Road)
@@ -854,6 +883,8 @@ function buildMotel6AndSouthIndustrial(b: WorldBuilder, mg: Merger, lot: ParkedL
   // ---- 5201 S Dean Martin Dr (Hotel Galaxy) & South Ali Baba Industrial Complex (z = 562..602)
   addBuilding(b, mg, { x: -245.0, z: 567.0, w: 15.0, d: 11.0, h: 6.6, wall: 0xc2b29a, trim: 0x264668, roof: 0x524e4a, label: 'Hotel Galaxy (5201)' });
   signBoard(b, 'HOTEL GALAXY', '#162c44', '#86e2ff', 8.2, 1.15, -237.35, 5.2, 567.0, Math.PI / 2, '5201 DEAN MARTIN DR', 0.12);
+  mg.box(litGlass(b), -237.42, 1.5, 567.0, 0.1, 2.4, 3.0); // lit front-desk door
+  frontSpot(b, 'hotel-galaxy-desk', 'Hotel Galaxy front desk', 'coffee and a stadium map', -235.5, 567.0, 3.0);
   addBuilding(b, mg, { x: -246.5, z: 586.0, w: 18.0, d: 14.0, h: 6.8, wall: 0xa49b8d, trim: 0x4c525a, roof: 0x524e4a, label: 'Ali Baba Industrial' });
   addBuilding(b, mg, { x: -270.0, z: 576.0, w: 14.0, d: 22.0, h: 6.6, wall: 0x999184, trim: 0x484e56, roof: 0x524e4a, label: 'South Commerce Warehouse' });
   b.zone('5201 Hotel Galaxy & Ali Baba Industrial', -278, -234, 561, 602);
@@ -1106,6 +1137,8 @@ interface RowHotel {
   accent: number;
   /** brand veneer under the windows (m), 0 = none */
   baseH?: number;
+  /** the lobby's menu (deanMartinCatalogs.ts) and its F hint */
+  lobby: { catalog: string; hint: string };
   sign: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 }
 
@@ -1137,6 +1170,7 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
       addr: 5735, name: 'Staybridge Suites', z: 829, w: 24, d: 13, h: 16,
       spec: { wall: '#d9c6a4', mullion: '#a8784e', glass: '#34424e', lit: '#ffdca8', cols: 9, rows: 4, style: 0, seed: 5735 },
       trim: 0x7a4a2a, accent: 0x1d3a6e, baseH: 3.6,
+      lobby: { catalog: 'staybridge-lobby', hint: 'the Sundowner and coffee' },
       sign: brandSign('#ffffff', [['STAYBRIDGE', 'bold 46px Georgia, serif', '#1d3a6e'], ['SUITES', '600 30px "Segoe UI", Arial, sans-serif', '#c7832c']], (ctx, h) => {
         ctx.fillStyle = '#c7832c';
         ctx.beginPath();
@@ -1150,6 +1184,7 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
       addr: 5775, name: 'Fairfield Inn & Suites', z: 851, w: 24, d: 13, h: 17.5,
       spec: { wall: '#e4e1da', mullion: '#7d8a8e', glass: '#2e3c48', lit: '#ffe4b4', cols: 9, rows: 5, style: 1, seed: 5775 },
       trim: 0x2b4a63, accent: 0x6aa5c8,
+      lobby: { catalog: 'fairfield-lobby', hint: 'hot breakfast and coffee' },
       sign: brandSign('#ffffff', [['FAIRFIELD', 'bold 48px "Segoe UI", Arial, sans-serif', '#22384f'], ['BY MARRIOTT', '600 24px "Segoe UI", Arial, sans-serif', '#5b8fae']], (ctx, h) => {
         ctx.strokeStyle = '#e6a531';
         ctx.lineWidth = h * 0.05;
@@ -1166,12 +1201,14 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
       addr: 5845, name: 'Courtyard', z: 873, w: 26, d: 14, h: 19,
       spec: { wall: '#d4d7da', mullion: '#3f8f8a', glass: '#24343e', lit: '#fff0c8', cols: 10, rows: 5, style: 1, seed: 5845 },
       trim: 0x2c6f6a, accent: 0x3f8f8a,
+      lobby: { catalog: 'courtyard-bistro', hint: 'the Bistro: coffee, breakfast, a beer' },
       sign: brandSign('#14313a', [['COURTYARD', 'bold 50px "Segoe UI", Arial, sans-serif', '#ffffff'], ['Marriott', 'italic 26px Georgia, serif', '#8fd2c8']]),
     },
     {
       addr: 5875, name: 'Residence Inn', z: 895, w: 24, d: 13, h: 15,
       spec: { wall: '#d8c3a8', mullion: '#9a3a2e', glass: '#323e48', lit: '#ffdcae', cols: 9, rows: 4, style: 0, seed: 5875 },
       trim: 0x8a2a24, accent: 0xb5332b, baseH: 4.4,
+      lobby: { catalog: 'residence-inn-lobby', hint: 'hot breakfast and the Gatehouse' },
       sign: brandSign('#ffffff', [['Residence Inn', 'bold 44px Georgia, serif', '#a3262a'], ['BY MARRIOTT', '600 22px "Segoe UI", Arial, sans-serif', '#555a60']]),
     },
   ];
@@ -1220,6 +1257,7 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
       ctx.fillText(String(ht.addr), w / 2, h * 0.54);
     }, { depth: 0.12, twoSided: true });
     b.zone(`${ht.name} (${ht.addr} Dean Martin)`, HX - ht.w / 2 - 2, CURB_X, ht.z - 11, ht.z + 11);
+    frontSpot(b, ht.lobby.catalog, `${ht.name} lobby`, ht.lobby.hint, HX + ht.w / 2 + 3.6, ht.z, 3.4);
   }
   // A street light per hotel frontage on the west side
   for (const ht of hotels) cobraPoleInto(mg, b, CURB_X - 0.6, ht.z - 11, Math.PI / 2, 9.2, 2.4);

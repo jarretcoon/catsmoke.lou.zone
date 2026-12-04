@@ -441,7 +441,7 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
   }
 
   // ---- dressing (lazy, door-gated) ----
-  const sheet = new SignSheet([1024, 512]);
+  const sheet = new SignSheet([1024, 768]);
   const sBout = sheet.text(512, 96, 'Encore Boutique', '#6a0a12', '#f4e8d4', '"Brush Script MT", "Segoe Script", cursive', undefined, '#c8a050');
   const sHermes = sheet.text(512, 96, 'HERMÈS', '#f4e8d4', '#c8641e', 'Georgia, serif');
   const sCartier = sheet.text(512, 96, 'Cartier', '#f4e8d4', '#8a0a14', 'Georgia, serif', undefined, '#d8b060');
