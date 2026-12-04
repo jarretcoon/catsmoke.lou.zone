@@ -11,7 +11,7 @@ export function buildBase(b: WorldBuilder, cx: number, cz: number): void {
   const wallR = m(SHELL.baseWallR);
   const apronR = m(SHELL.apronR);
   const h = m(SHELL.skinFromY);
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xa4a6a8, roughness: 0.86, metalness: 0.05 });
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x95979a, roughness: 0.9, metalness: 0.05 });
   const apronMat = new THREE.MeshStandardMaterial({ color: 0x4d4f52, roughness: 0.95, metalness: 0 });
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(wallR, wallR, h, 128, 1, true), wallMat);
   wall.position.set(cx, h / 2, cz);

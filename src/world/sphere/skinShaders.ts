@@ -1,3 +1,4 @@
+import { SKIN_FRAG as OLD_SKIN_FRAG } from '../sphereShaders';
 import { SHELL, bandHeight, m } from './spec';
 
 /**
@@ -17,6 +18,12 @@ const NL = Math.round((2 * Math.PI * R) / m(SHELL.puckPitch));
 
 const f = (n: number): string => n.toFixed(5);
 
+/**
+ * The show library: the old skin shader up to its `main` (uniforms, noise, the eight shows, `showById`). It stays the one copy until the
+ * cutover (slice S8) deletes sphereShaders.ts and moves this text here.
+ */
+const LIB = OLD_SKIN_FRAG.slice(0, OLD_SKIN_FRAG.indexOf('void main()'));
+
 export const SKIN_VERT = /* glsl */ `
 varying vec3 vDir;
 varying vec3 vWPos;
@@ -32,23 +39,16 @@ void main() {
 `;
 
 export const SKIN_FRAG = /* glsl */ `
-uniform float uTime;
-uniform float uDay;
-uniform float uBright;
+${LIB}
 uniform vec3 uSun;
-uniform vec3 uCam;
-varying vec3 vDir;
-varying vec3 vWPos;
-#include <fog_pars_fragment>
 const float PI = 3.14159265359;
-const float TAU = 6.28318530718;
 const float R = ${f(R)};          // the shell's radius (m)
 const float E0 = ${f(E0)};        // the skin's lower edge, as an elevation (rad)
 const float BANDS = ${f(SHELL.ringBands)};
 const float SIDE = ${f(SIDE)};    // the diagrid triangle's side (m)
 const float NL = ${f(NL)};        // pucks around a great circle
-const float RIBW = 0.13;          // half the width of a diagonal steel rib (m)
-const float RINGW = 0.55;         // half the width of a ring member (m): the horizontal rings are the heavy ones
+const float RIBW = 0.40;          // half the width of a diagonal steel rib (m): about 2.6 ft, dark steel between the lit triangles
+const float RINGW = 0.55;         // half the width of a ring member (m)
 
 void main() {
   vec3 n = normalize(vDir);
@@ -100,7 +100,7 @@ void main() {
   float fm2 = abs(fract((u2 - v2) * 0.5 + 0.5) - 0.5);
   float fineAA = fwidth(v2) * 0.9 + 1e-3;
   float fine = (1.0 - smoothstep(0.06, 0.06 + fineAA, min(fm1, fm2))) * (1.0 - smoothstep(0.35, 0.8, fwidth(v2)));
-  float sub = abs(fract(bandF * 3.0 + 0.5) - 0.5) * H / 3.0; // three faint sub-rings in every band
+  float sub = abs(fract(bandF * 7.0 + 0.5) - 0.5) * H / 7.0; // the LED panel rows: seven faint seams in every band
   float subM = (1.0 - smoothstep(0.07, 0.07 + fwidth(sub) * 0.9 + 1e-3, sub)) * (1.0 - smoothstep(0.35, 0.8, fwidth(v2)));
 
   // ---- the surface: dark LED glass in aluminium frames (resolved close up, an average from afar), steel over it
@@ -120,8 +120,19 @@ void main() {
   float spec = pow(max(dot(Rf, V), 0.0), 5.0);
   col += vec3(1.0, 0.96, 0.88) * spec * (0.03 + 0.34 * steelM + 0.1 * fine + 0.04 * subM) * uDay * (0.6 + 0.4 * lit);
 
-  // ---- night: the unlit skin is a faint shape against the sky (S1b lights the pucks)
-  col += surf * 0.12 * (1.0 - uDay);
+  // ---- the show on the pucks (by day it is drowned: uBright is low), seen through the gaps of the steel
+  float lonc = ((floor(uF) + 0.5) / nr - 0.5) * TAU;
+  vec3 nc = vec3(cos(latc) * cos(lonc), sin(latc), cos(latc) * sin(lonc));
+  vec3 ns = normalize(mix(n, nc, vis));
+  vec3 img = showById(uShowA, ns, uTA, ndv);
+  if (uMix > 0.001) img = mix(img, showById(uShowB, ns, uTB, ndv), uMix);
+  img = max(img, vec3(0.0));
+  float fill = mix(1.0, puck * 1.9, vis);
+  // at night the glowing pucks cover the steel behind them (the real dome is one continuous picture after dark; the dark triangles some shows paint are content)
+  float steelN = steelM * uDay;
+  col += img * uBright * fill * (1.0 - steelN);
+  col += img * uBright * 0.05 * steelN; // by day the steel catches a little of the light of the panels beside it
+  col += surf * 0.06 * (1.0 - uDay);
 
   // The glass over the LEDs mirrors the sky at grazing angles (fogColor is the sky tint)
   #ifdef USE_FOG

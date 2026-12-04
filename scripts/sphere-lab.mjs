@@ -3,7 +3,7 @@
 //
 //   bun run build:check && node scripts/sphere-lab.mjs [--views=checks/sphere-lab.json] [--out=lab-out] [--only=id,id] [--gpu]
 //
-// A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, maxCalls? } where at/look are FEET from the dome's centre on the
+// A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, show?, maxCalls? } where at/look are FEET from the dome's centre on the
 // plaza (x east, y up, z south), and fov is the vertical field of view in degrees. The lab is not a postcard of the main Game check: it
 // has its own page load, so the main check's numbers never include it.
 import fs from 'node:fs';
@@ -59,6 +59,7 @@ export async function openLab({ gpu = false, root = process.cwd(), width = 1280,
         const [cx, cz] = window.__sphereLab.centre;
         const F = 0.3048;
         g.resetSim();
+        window.__sphereLab.debug.show = v.show ?? -1; // pin one of the skin's exterior shows (0 eye, 1 Earth, 2 Oz, 3 Moon, 4 ball, 5 cat, 6 Orbi, 7 fireworks)
         if (v.time) g.world.setTimePreset(v.time);
         // Lou goes where the camera stands, so nothing near him is hidden and the distance culling follows the camera
         g.tp(cx + v.at[0] * F, 0.3, cz + v.at[2] * F);

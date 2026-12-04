@@ -87,7 +87,8 @@ export function buildSphereLab(b: WorldBuilder): SphereLab {
     return l;
   };
   // the real shell (S1): the skin and its base; `?sphere=lab&wire` draws the spec's outline over it
-  buildSkin(b, cx, cz);
+  const debug = { show: -1 };
+  buildSkin(b, cx, cz, debug);
   buildBase(b, cx, cz);
   if (new URLSearchParams(location.search).has('wire')) line(pts, 0x66e0ff);
   line(groundRings, 0xffd24a);
@@ -106,7 +107,8 @@ export function buildSphereLab(b: WorldBuilder): SphereLab {
 
   b.zone('Sphere lab', cx - 500, cx + 500, cz - 500, cz + 500);
   // for the lab runner (scripts/sphere-lab.mjs) and the likeness rig (tools/sphere-likeness.mjs): where the dome stands
-  (window as unknown as { __sphereLab?: unknown }).__sphereLab = { centre: [cx, cz] };
+  // (`show` pins one of the skin's exterior shows: 0 eye, 1 Earth, 2 Oz, 3 Moon, 4 ball, 5 cat, 6 Orbi, 7 fireworks; -1 lets the cycle run)
+  (window as unknown as { __sphereLab?: unknown }).__sphereLab = { centre: [cx, cz], debug };
 
   return { spawn: new THREE.Vector3(cx - 130, 0.3, cz), yaw: Math.PI / 2, centre };
 }
