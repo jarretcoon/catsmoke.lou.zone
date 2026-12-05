@@ -15,14 +15,14 @@
     },
     "cage": {
       "dead": 0,
-      "total": 10
+      "total": 13
     },
     "desk": {
       "dead": 0,
       "total": 15
     },
     "door": {
-      "dead": 118,
+      "dead": 107,
       "total": 478
     },
     "escalator": {

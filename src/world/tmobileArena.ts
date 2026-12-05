@@ -735,6 +735,7 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   );
 
   // Vertical mullions & row of double glass entry doors across the front center (a = -0.38 .. +0.42)
+  const gateStands: Array<[number, number]> = [];
   for (let i = 0; i <= 28; i++) {
     const a = -0.88 + (i / 28) * (0.96 + 0.88);
     const [lx, lz] = pt(LOBBY_RX + 0.05, LOBBY_RZ + 0.05, a);
@@ -751,9 +752,20 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
       const [swx, , swz] = arenaToWorld(ox, 0, oz);
       const [twx, , twz] = arenaToWorld(ix, 0, iz);
       looksUsable('door', swx, swz, { to: [twx, twz] });
+      gateStands.push([swx, swz]);
       mg.box(silverFrame, dwx, 1.32, dwz, 0.05, 2.64, 0.05, ARENA_YAW - aMid);
       mg.box(silverFrame, dwx, 1.12, dwz, 0.09, 0.05, 0.68, ARENA_YAW - aMid);
     }
+  }
+  // The doors open on the arena's bowl, which is a solid block (no concourse behind the glass), so F at the glass is the gate steward's
+  // counter instead: three spots along the row (the row bows, so a chord of four doors keeps every door within a metre or two of its spot)
+  const gateCatalog = boxOfficeCatalog('tmobile-gate', 'T-Mobile Arena Main Gate', 'T-Mobile Arena • scanners at the glass, doors open on show nights', ['Gate Entry Ticket (Section 100)', 'The scanner beeps at the cat too. Collectible.', 85], [
+    { id: 'tmobile-gate-finger', cat: 'Merch', name: 'Foam Finger', desc: 'Number one. Lou only has the one claw up. Collectible.', price: 15, fx: { collect: true } },
+    { id: 'tmobile-gate-scarf', cat: 'Merch', name: 'Home-Team Scarf', desc: 'Knitted in the colours of whoever plays tonight. Collectible.', price: 32, fx: { collect: true, degen: [4, 'Season Ticket Cat'] } },
+  ]);
+  for (let g = 0; g < gateStands.length; g += 4) {
+    const last = gateStands[Math.min(g + 3, gateStands.length - 1)];
+    fixtureSpot(b, { catalog: gateCatalog, label: 'T-Mobile Arena Main Gate', hint: 'a scanner, a poster, a foam finger', x: gateStands[g][0], z: gateStands[g][1], ex: last[0], ez: last[1], radius: 2.2 });
   }
   // Horizontal transoms across glass lobby (door header at 2.65 m + upper transom at 4.05 m)
   for (const ty of [2.65, 4.05]) {
