@@ -393,7 +393,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   const crossLen = STRIP.flamingoEast - flamWest;
   const crossMid = (STRIP.flamingoEast + flamWest) / 2;
   // The cross streets catch the frontage glow too (the resorts on the corners light them)
-  const crossGlow = { fill: 0.42, pools: 0, sheen: 0.14, lift: 0.013 };
+  const crossGlow = { fill: 0.42, pools: 0, sheen: 0.14, lift: 0.02, floor: 0.6 };
   const crossMat = new THREE.MeshStandardMaterial({ map: makeCrossStreetTexture(crossLen), roughness: 0.82 });
   glow.apply(crossMat, crossGlow);
   const cross = new THREE.Mesh(new THREE.PlaneGeometry(crossLen, STRIP.flamingoHalf * 2), crossMat);
