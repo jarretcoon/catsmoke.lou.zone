@@ -22,7 +22,7 @@
       "total": 15
     },
     "door": {
-      "dead": 141,
+      "dead": 114,
       "total": 478
     },
     "escalator": {
@@ -54,8 +54,8 @@
       "total": 5
     },
     "vehicle": {
-      "dead": 19,
-      "total": 54
+      "dead": 7,
+      "total": 42
     }
   }
 }
