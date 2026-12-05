@@ -1,10 +1,15 @@
 /**
  * How a car moves when Lou drives it: one velocity vector in the world, a body that points somewhere else when the
- * tyres let go, and a soft body (roll, pitch) hung on springs. Arcade, but with weight: the car launches from a power
- * curve (hard off the line, easing toward its top speed), brakes and coasts like a car, steers by a wheel angle that
- * shrinks with speed, and keeps its grip until the cornering force passes what the tyres give. Past that, or with the
- * handbrake up, the rear lets go and the car slides: the velocity lags the nose, which is what shows as a drift.
+ * tyres let go, and a soft body (roll, pitch) hung on springs. Arcade, but tight: the car launches from a power curve,
+ * brakes hard with a clear stop and engine-brakes the moment he lifts, and steers by a wheel angle that shrinks with speed.
+ * The tyres hold: the nose is never allowed to turn faster than the tyres can follow, so a corner is a clean arc with no
+ * float, however long the key is held. The rear lets go only with the handbrake (or a crash): then the tail comes round to
+ * a slip angle, the car slides, and the moment the handbrake is let go the tyres bite and straighten it.
  * driving.ts keeps the collisions, enter/exit and the abandoned cars; this file is only the physics.
+ *
+ * Every number that sets the feel is in SPEC (per class) and FEEL (all classes), nowhere else. Distances in the notes
+ * are miles, mph and feet; the numbers are m and m/s as everything else in the game. scripts/unit.mjs runs each class
+ * through a stop and a full-lock circle and fails if the 60 to 0 distance or the turn radius leaves its window.
  */
 import type { CarKind } from './world/props';
 
@@ -14,11 +19,11 @@ export interface VehicleSpec {
   vmax: number;
   /** Acceleration from a standstill, m/s^2; it falls away toward `vmax`. */
   acc: number;
-  /** Full-brake deceleration, m/s^2. */
+  /** Full-brake deceleration, m/s^2 (1 g = 9.8). */
   brake: number;
-  /** Cornering force the tyres give before they slide, m/s^2 (1 g = 9.8). */
+  /** Cornering force the tyres give before they let go, m/s^2 (1 g = 9.8). */
   grip: number;
-  /** Front wheel lock at a standstill, radians. */
+  /** Front wheel lock at a standstill, radians: the tightest circle is wheelbase / tan(steer). */
   steer: number;
   wheelbase: number;
   /** Mass in kg: who wins a crash. */
@@ -27,22 +32,61 @@ export interface VehicleSpec {
   lean: number;
   /** Reverse speed limit, m/s. */
   reverse: number;
+  /** How the push falls away toward `vmax`: acc * (1 - (v / vmax) ^ accPow). 2 for a car; 3 for the heavy ones, which keep pulling longer. */
+  accPow: number;
+  /** The speed at which the wheel lock has halved, m/s: steering fades with speed. */
+  fadeV: number;
+  /** How fast the wheel winds on at a standstill, and how fast it comes back or crosses over (full lock per second). */
+  steerOn: number;
+  steerOff: number;
+  /** Handbrake: the tail swings round at up to this rate (rad/s) until the car is this far sideways (rad), the rear keeps this share of its grip, and the brake drags this hard (m/s^2). */
+  hbYaw: number;
+  hbSlip: number;
+  hbGrip: number;
+  hbBrake: number;
 }
 
+/** What every class shares unless it says otherwise (SPEC below spreads one of these in and overrides). */
+export const FEEL = {
+  /** The wheel winds on slower as speed grows: this is the speed (m/s) at which that rate has halved twice over (1 / (1 + (v / x)^2)). */
+  windFade: 28,
+  /** How fast the nose follows the wheel, 1/s (a time constant of 1/16 s: about four frames). */
+  yawGain: 16,
+  /** The tyres swing the nose back toward the way the car is going, 1/s per radian of slip (only when the handbrake is off). */
+  align: 6,
+  /** How long a sideways speed lasts while the tyres hold, s (small: a corner is an arc, not a skate). */
+  slipTau: 0.03,
+  /** The brake pedal: 0 to full in about five frames, off a little quicker (1/s). */
+  brakeOn: 14,
+  brakeOff: 22,
+  /** Engine braking when he lifts off the gas, m/s^2 (before air and rolling drag): lifting off slows the car at once. */
+  coast: 2.8,
+  /** The nose may turn at most this share of what the tyres can follow, so a held key never builds a slide. */
+  capShare: 0.97,
+};
+
+const CAR_FEEL = { accPow: 2, fadeV: 16, steerOn: 12, steerOff: 17, hbYaw: 3, hbSlip: 0.9, hbGrip: 0.3, hbBrake: 2.5 };
+const BIG_FEEL = { accPow: 3, fadeV: 14, steerOn: 8, steerOff: 12, hbYaw: 1.5, hbSlip: 0.6, hbGrip: 0.35, hbBrake: 2.5 };
+const SLOW_FEEL = { accPow: 2, fadeV: 8, steerOn: 10, steerOff: 14, hbYaw: 2, hbSlip: 0.7, hbGrip: 0.4, hbBrake: 3.5 };
+
+// Brake and grip are in m/s^2 (the g in the note); the 60 to 0 stops and circles in the notes come out of scripts/unit.mjs.
 const SPEC: Record<string, VehicleSpec> = {
-  sedan: { name: 'sedan', vmax: 49, acc: 8.8, brake: 15, grip: 9.2, steer: 0.52, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9 },
-  taxi: { name: 'taxi', vmax: 47, acc: 8, brake: 14.5, grip: 8.8, steer: 0.52, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9 },
-  suv: { name: 'SUV', vmax: 46, acc: 7.4, brake: 14, grip: 8.3, steer: 0.5, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9 },
-  sport: { name: 'sports car', vmax: 62, acc: 13, brake: 17, grip: 11.5, steer: 0.55, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9 },
-  limo: { name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 7.2, steer: 0.42, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8 },
-  truck: { name: 'truck', vmax: 31, acc: 3.4, brake: 9.5, grip: 6.5, steer: 0.42, wheelbase: 5, mass: 6500, lean: 2, reverse: 7 },
-  semi: { name: 'semi', vmax: 29, acc: 2.4, brake: 8.5, grip: 5.5, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5 },
-  bus: { name: 'bus', vmax: 25, acc: 2.6, brake: 8, grip: 5, steer: 0.4, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5 },
-  cart: { name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 4.5, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3 },
+  // 110 mph, 1.5 g tyres, 1.4 g brakes: a 60 to 0 stop in about 90 feet, 19 feet round at walking pace
+  sedan: { ...CAR_FEEL, name: 'sedan', vmax: 49, acc: 8.8, brake: 13.5, grip: 15, steer: 0.47, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9 },
+  taxi: { ...CAR_FEEL, name: 'taxi', vmax: 47, acc: 8, brake: 13, grip: 14.5, steer: 0.47, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9 },
+  suv: { ...CAR_FEEL, name: 'SUV', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, hbSlip: 0.75 },
+  sport: { ...CAR_FEEL, name: 'sports car', vmax: 62, acc: 13, brake: 16, grip: 17.5, steer: 0.45, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, fadeV: 18, hbYaw: 2.8 },
+  limo: { ...CAR_FEEL, name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 11.5, steer: 0.5, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, steerOn: 10, hbYaw: 2, hbSlip: 0.65 },
+  // a box truck: 31 m/s is 69 mph; it brakes at 0.8 g and turns on a 30 foot radius
+  truck: { ...BIG_FEEL, name: 'truck', vmax: 31, acc: 4, brake: 8.5, grip: 9.5, steer: 0.5, wheelbase: 5, mass: 6500, lean: 2, reverse: 7 },
+  // a tractor with a trailer: the longest stop and the widest circle (40 feet)
+  semi: { ...BIG_FEEL, name: 'semi', vmax: 29, acc: 2.8, brake: 7, grip: 8, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5, steerOn: 7, steerOff: 11 },
+  bus: { ...BIG_FEEL, name: 'bus', vmax: 25, acc: 3, brake: 7.5, grip: 8, steer: 0.46, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5, steerOn: 7, steerOff: 11 },
+  cart: { ...SLOW_FEEL, name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 6, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3 },
   // airport ground crew: baggage tug, belt loader (top 20 mph, tight turns)
-  tug: { name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 5.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4 },
+  tug: { ...SLOW_FEEL, name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 6.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4 },
   // excavators and crawler cranes: 8 mph on tracks, they turn on the spot more than a wheeled thing does
-  tracked: { name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3 },
+  tracked: { ...SLOW_FEEL, name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3, fadeV: 6, hbYaw: 1, hbSlip: 0.3 },
 };
 
 /** The spec for a car in the traffic list: by its kind, or by its size for the ones that have none (the LED trucks). */
@@ -68,6 +112,32 @@ export interface DriveControls {
   steer: number; // -1..1, positive = left
   handbrake: boolean;
 }
+
+/**
+ * Keys to pedals: W and S (or the pad's triggers, which arrive as the same two keys) can be down together, and then
+ * the one that works against the car's motion wins: rolling forward, S is the brake whatever W says; rolling backward, W is.
+ * (A plain "W minus S" gave zero throttle for the two together, so a brake tap with the gas still held did almost nothing.)
+ */
+export function pedals(gas: boolean, brake: boolean, forward: number): number {
+  if (gas && brake) return forward > 0.5 ? -1 : forward < -0.5 ? 1 : 0;
+  return (gas ? 1 : 0) - (brake ? 1 : 0);
+}
+
+/**
+ * A and D (or the two arrows) down together: the one pressed last steers, so a quick change of direction never has a dead moment.
+ * `held` is the set of keys that are down, in the order they went down (a Set keeps that); +1 is left, -1 is right, 0 is neither.
+ */
+export function steerKeys(held: Iterable<string>, left: readonly string[], right: readonly string[]): number {
+  let out = 0;
+  for (const k of held) {
+    if (left.includes(k)) out = 1;
+    else if (right.includes(k)) out = -1;
+  }
+  return out;
+}
+
+/** The class names, for the unit test and the measuring tools. */
+export const CLASSES: readonly string[] = Object.keys(SPEC);
 
 export class Drivetrain {
   /** World velocity, m/s. */
@@ -97,6 +167,8 @@ export class Drivetrain {
   /** The body on its springs: pitch (+ = nose down) and roll (+ = leaning right), radians. */
   pitch = 0;
   roll = 0;
+  /** How hard the brake pedal is down, 0..1 (it takes a few frames to bite). */
+  brakeAmt = 0;
   private pitchV = 0;
   private rollV = 0;
   private gearTarget = 0;
@@ -118,6 +190,7 @@ export class Drivetrain {
     this.roll = 0;
     this.pitchV = 0;
     this.rollV = 0;
+    this.brakeAmt = 0;
     this.rpm = 0.2;
     this.gear = 1;
     this.load = 0;
@@ -135,24 +208,35 @@ export class Drivetrain {
   step(spec: VehicleSpec, input: DriveControls, dt: number): void {
     const hand = input.handbrake;
     const th = input.throttle;
-    // steering wheel: winds on quickly, comes back quicker
+    const vF0 = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
+    const av = Math.abs(vF0);
+
+    // steering wheel: winds on quickly (a little slower at speed), comes back and crosses over quicker still
     const want = clamp(input.steer, -1, 1);
-    const rate = Math.abs(want) > Math.abs(this.steerPos) ? 6.5 : 10;
+    const windsOn = Math.abs(want) > Math.abs(this.steerPos) && want * this.steerPos >= 0;
+    const rate = windsOn ? spec.steerOn / (1 + (av / FEEL.windFade) ** 2) : spec.steerOff;
     this.steerPos += clamp(want - this.steerPos, -rate * dt, rate * dt);
 
-    // the nose turns: wheel angle shrinks with speed, then the tyres cap it
-    const vF0 = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
-    const delta = (this.steerPos * spec.steer) / (1 + (vF0 / 22) ** 2);
+    // the nose turns: the wheel angle shrinks with speed, then the tyres cap it, so a held key makes a clean arc, never a slide
+    const delta = (this.steerPos * spec.steer) / (1 + (av / spec.fadeV) ** 2);
     let wTarget = (vF0 / spec.wheelbase) * Math.tan(delta);
     const brakeLoad = Math.min(1, Math.abs(this.aLong) / spec.brake);
-    const gripNow = spec.grip * (hand && Math.abs(vF0) > 3 ? 0.35 : 1) * (1 - 0.3 * brakeLoad);
-    if (hand && Math.abs(vF0) > 3) {
-      wTarget = clamp(wTarget * 1.4, -1.9, 1.9); // the locked rears let the tail come round
+    const gripNow = spec.grip * (1 - 0.2 * brakeLoad);
+    let gripTyre = gripNow;
+    const wCap = (FEEL.capShare * gripNow) / Math.max(av, 2.5);
+    if (hand && av > 3) {
+      // the locked rears let go: the tail swings round toward the steered side until the car is hbSlip sideways, and stays there
+      gripTyre = gripNow * spec.hbGrip;
+      const sgn = Math.sign(this.steerPos);
+      const into = -this.slip * sgn * (vF0 < 0 ? -1 : 1);
+      const room = clamp(1 - into / spec.hbSlip, 0, 1);
+      wTarget = this.steerPos * spec.hbYaw * Math.min(1, av / 6) * room;
     } else {
-      const wMax = (1.25 * gripNow) / Math.max(Math.abs(vF0), 2.5);
-      wTarget = clamp(wTarget, -wMax, wMax);
+      wTarget = clamp(wTarget, -wCap, wCap);
+      // the tyres swing the nose back toward where the car is going: a slide straightens itself once they bite again
+      if (vF0 > 2) wTarget += clamp(this.slip * FEEL.align, -2.2, 2.2);
     }
-    this.yawRate += (wTarget - this.yawRate) * Math.min(1, dt * 9);
+    this.yawRate += (wTarget - this.yawRate) * Math.min(1, dt * FEEL.yawGain);
     this.spin *= Math.exp(-2.4 * dt);
     this.heading += (this.yawRate + this.spin) * dt;
 
@@ -162,33 +246,36 @@ export class Drivetrain {
     let vF = this.vx * sn + this.vz * cs;
     let vL = this.vx * cs - this.vz * sn;
 
+    // the brake pedal bites over a few frames; with the car rolling the other way, the gas is the brake
+    const pedalWant = th < 0 && vF > 0.5 ? -th : th > 0 && vF < -0.5 ? th : 0;
+    this.brakeAmt += clamp(pedalWant - this.brakeAmt, -FEEL.brakeOff * dt, FEEL.brakeOn * dt);
     // engine and brakes along the nose
     let aL = 0;
     if (th > 0 && vF > -0.5) {
-      aL = spec.acc * th * Math.max(0, 1 - Math.pow(Math.max(0, vF) / spec.vmax, 2));
+      aL = spec.acc * th * Math.max(0, 1 - Math.pow(Math.max(0, vF) / spec.vmax, spec.accPow));
     } else if (th > 0) {
-      aL = spec.brake * 0.9; // gas while rolling backward: the brakes stop it first
+      aL = spec.brake * this.brakeAmt; // gas while rolling backward: the brakes stop it first
     } else if (th < 0 && vF > 0.5) {
-      aL = -spec.brake * -th;
+      aL = -spec.brake * this.brakeAmt;
     } else if (th < 0) {
       aL = vF > -spec.reverse ? 4.2 * th : 0;
     }
-    const resist = 0.4 + 0.0006 * vF * vF + (th === 0 ? 1 : 0);
+    const resist = 0.4 + 0.0006 * vF * vF + (th === 0 ? FEEL.coast : 0);
     if (vF > 0) aL -= resist;
     else if (vF < 0) aL += resist * 0.6;
     if (vF > spec.vmax) aL -= (vF - spec.vmax) * 2;
-    if (hand && Math.abs(vF) > 0.5) aL -= Math.sign(vF) * 7;
+    if (hand && Math.abs(vF) > 0.5) aL -= Math.sign(vF) * spec.hbBrake;
     const nvF = vF + aL * dt;
     if (th === 0 && vF * nvF < 0) vF = 0;
     else if (th < 0 && vF > 0.5 && nvF < 0) vF = 0; // brakes stop at zero; reverse takes over next step
     else vF = nvF;
 
-    // tyres: pull the sideways speed back to zero, as hard as they can
-    const fr = gripNow * dt;
-    const dv = clamp(vL, -fr, fr);
+    // tyres: pull the sideways speed back to zero, as hard as they can (stiffly: a held corner leaves a degree or two of slip, no more)
+    const fr = gripTyre * dt;
+    const dv = clamp(vL * Math.min(1, dt / FEEL.slipTau), -fr, fr);
     vL -= dv;
     // a slide scrubs speed
-    vF *= 1 - Math.min(0.5, Math.abs(vL) * 0.012) * dt * 4;
+    vF *= 1 - Math.min(0.5, Math.abs(vL) * 0.005) * dt * 4;
 
     this.vx = sn * vF + cs * vL;
     this.vz = cs * vF - sn * vL;
@@ -199,11 +286,12 @@ export class Drivetrain {
     this.aLong += (accLong - this.aLong) * Math.min(1, dt * 9);
     this.aLat += ((this.yawRate + this.spin) * vF - this.aLat) * Math.min(1, dt * 9);
 
-    // smoke and marks: sliding sideways, the handbrake, a launch that spins the wheels
+    // smoke and marks: sliding sideways, the handbrake, a launch that spins the wheels; a squeal (no smoke) when the tyres are pushed to their limit
     let skid = clamp((Math.abs(vL) - 1.4) / 5, 0, 1);
     if (hand && Math.abs(vF) > 5) skid = Math.max(skid, 0.75);
     if (spec.name === 'sports car' && th > 0.9 && vF > 0 && vF < 6) skid = Math.max(skid, 0.45);
     if (th < 0 && vF > 12 && this.aLong < -spec.brake * 0.92) skid = Math.max(skid, 0.3);
+    if (av > 10) skid = Math.max(skid, clamp((Math.abs(this.aLat) / gripNow - 0.88) * 1.8, 0, 0.22));
     this.skid += (skid - this.skid) * Math.min(1, dt * 14);
 
     // body on its springs: leans out of a turn, dives under the brakes, squats on the throttle

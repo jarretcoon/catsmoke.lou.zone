@@ -10,7 +10,7 @@
       "total": 6
     },
     "boxoffice": {
-      "dead": 2,
+      "dead": 0,
       "total": 8
     },
     "cage": {
@@ -22,20 +22,20 @@
       "total": 15
     },
     "door": {
-      "dead": 90,
-      "total": 478
+      "dead": 0,
+      "total": 476
     },
     "escalator": {
-      "dead": 6,
+      "dead": 0,
       "total": 42
     },
     "kiosk": {
-      "dead": 2,
+      "dead": 0,
       "total": 38
     },
     "led": {
       "dead": 0,
-      "total": 40
+      "total": 46
     },
     "slot": {
       "dead": 0,
@@ -54,7 +54,7 @@
       "total": 5
     },
     "vehicle": {
-      "dead": 7,
+      "dead": 0,
       "total": 42
     }
   }
