@@ -21,8 +21,8 @@ const VOICES: Record<'van' | 'cop' | 'heli', { loop: LoopKind; level: number; ra
   heli: { loop: 'rotor', level: 1, range: 190 },
 };
 
-/** A parked van or cruiser keeps its lights going but its siren down; one driving away is fading out of earshot. */
-const STATE_LEVEL = { drive: 1, parked: 0.3, leave: 0.6 } as const;
+/** A parked van or cruiser keeps its lights going but its siren down; one driving away is fading out of earshot; one Lou has taken is an ordinary car now. */
+const STATE_LEVEL = { drive: 1, parked: 0.3, leave: 0.6, taken: 0 } as const;
 
 /** The chase's overall loudness, under the Effects slider and the master volume. */
 const CHASE_LEVEL = 0.55;

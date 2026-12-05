@@ -5,7 +5,7 @@
 /** A van or cruiser in the chase: what it is, what it is doing, and where (chaos.ts publishes these; chase.ts voices them). */
 export interface ChaseSource {
   kind: 'van' | 'cop';
-  state: 'drive' | 'parked' | 'leave';
+  state: 'drive' | 'parked' | 'leave' | 'taken';
   group: { position: { x: number; y: number; z: number } };
 }
 
