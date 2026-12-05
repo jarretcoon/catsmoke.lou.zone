@@ -5,6 +5,7 @@ import { basic, mat, mesh } from './props';
 import { lightPoolMaterial, registerStreetTick } from './streetTextures';
 import { furnishCasino, type InteriorOptions, type InteriorTheme } from './casinoInteriors';
 import { usableDoor } from './interiorKit';
+import { decor } from './usable';
 
 export type { InteriorOptions, InteriorTheme } from './casinoInteriors';
 
@@ -27,6 +28,8 @@ export interface CasinoSpec {
   height: number;
   /** Which wall faces the Strip / gets the doors, and where along it the doorway is centered. */
   entrance: { side: 'east' | 'west' | 'north' | 'south'; at: number; width: number };
+  /** The main entrance is drawn but something else stands across it: say what (the usable check counts it as scenery on purpose, not as a fake). */
+  entranceBlocked?: string;
   /** Extra doorways (e.g. corner entrances). `inner` = an opening into a connected hall (no canopy, doors or runner). */
   extraEntrances?: Array<{ side: 'east' | 'west' | 'north' | 'south'; at: number; width: number; inner?: boolean }>;
   /** Outside faces dressed by other code (street fronts): no pilasters, cornice or accent strip there. */
@@ -159,7 +162,10 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
       // a real entrance (doors swung open, canopy, runner), or an opening on a side the street-front code dresses (the Strip door is
       // that module's arch): Lou stands in front of it and has to be able to walk in. (An opening between two halls is not a door.)
       if (!isInner || s.bare?.includes(side)) {
-        if (along === 'z') usableDoor(fixed, mid, out, 0, 0, t / 2 + 1.5, t / 2 + 2);
+        if (s.entranceBlocked && s.entrance.side === side && Math.abs(s.entrance.at - mid) < 0.01) {
+          // where Lou would stand: the same point usableDoor registers below
+          decor('door', along === 'z' ? fixed + out * (t / 2 + 1.5) : mid, along === 'z' ? mid : fixed + out * (t / 2 + 1.5), s.entranceBlocked);
+        } else if (along === 'z') usableDoor(fixed, mid, out, 0, 0, t / 2 + 1.5, t / 2 + 2);
         else usableDoor(mid, fixed, 0, out, 0, t / 2 + 1.5, t / 2 + 2);
       }
       if (isInner) continue;

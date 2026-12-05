@@ -7,6 +7,7 @@ import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, chandelier, glowMat, vcMat, type DressLook, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, drumPendant, flowerBed, flowerTex, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedPalm, storefront, wrapDraw } from './walkinKit';
+import { storeShop } from './storefrontCatalogs';
 import './walkinCatalogs';
 
 /*
@@ -450,7 +451,7 @@ export function buildMandalayWalkIn(b: WorldBuilder): void {
     }
     // ---- Shark Reef entrance + House of Blues front ----
     storefront(k, sheet, sReef, (REEF[0] + REEF[1]) / 2, iz1, Math.PI, REEF[1] - REEF[0], 6.0, 0xe8dcc4, 0x3ab8e0);
-    storefront(k, sheet, sHob, HOB[0], (HOB[2] + HOB[3]) / 2, Math.PI / 2, HOB[3] - HOB[2], 5.6, 0x3a2a1a, 0xffb870);
+    storefront(k, sheet, sHob, HOB[0], (HOB[2] + HOB[3]) / 2, Math.PI / 2, HOB[3] - HOB[2], 5.6, 0x3a2a1a, 0xffb870, undefined, storeShop(b, 'mandalay-hob'));
     // cream walls with red marble pilasters between the kit's (the entrance hall look) — upper frieze
     for (const [x, z, ry, len] of [
       [(ix0 + ix1) / 2, iz1 - 0.05, Math.PI, ix1 - ix0],

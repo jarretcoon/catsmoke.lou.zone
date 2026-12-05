@@ -21,6 +21,7 @@ import { buildLinqPromenade } from './linqPromenade';
 import { highRollerBase } from './highRollerBase';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { looksUsable } from './usable';
+import { monAmiGabiSpot } from './monAmiGabi';
 
 /**
  * East side of Las Vegas Blvd, south → north:
@@ -169,6 +170,7 @@ function buildParis(b: WorldBuilder): void {
   }
   b.add(neonSign('MON AMI GABI', '#1f3a2a', '#f6e7c8', 6, 0.8, undefined, 0.08), 26.8, 3, 61, -Math.PI / 2);
   b.pickup(21.4, 1.1, 60.6, 2, 'Mon Ami Gabi Patio Pack', false);
+  monAmiGabiSpot(b, 21.0, 60.8); // the counter the Paris balloon's LED page names
 
   // The Montgolfier balloon marquee: NORTH end of the front, beside the Grand Bazaar (parisIcons.ts)
   parisBalloon(b, 25, 52.5);
@@ -194,6 +196,7 @@ function buildParis(b: WorldBuilder): void {
     maxZ: 98,
     height: 12,
     entrance: { side: 'west', at: 92, width: 7 },
+    entranceBlocked: 'Paris main entrance: the Hexx and Alexxa’s boxes (frontageHarmonFlamingo.ts, 11.3 m deep) stand across its 7 m opening, so the casino is entered by its south door; in life the entrance is open under the Beer Park terrace and is rebuilt at real size in the rebuild',
     extraEntrances: [{ side: 'south', at: 66, width: 6 }],
     // Inside it's a Paris street: painted sky, cobbled lanes, the tower's legs landing on the floor,
     // iron street lamps and Le Boulevard's house fronts round the walls.

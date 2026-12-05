@@ -9,7 +9,9 @@ import { bulbPath, driveLed, letterFace, letters, neonFace, neonPanel, neonText,
 import { L0, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { ParkedLotBuilder, buildInstancedTraffic, flatRoad } from './westKit';
 import { stratSign } from './stripSigns';
+import { glowGround } from './streetGlow';
 import { usableDoor } from './interiorKit';
+import './northBlockCatalogs';
 
 /**
  * The north end, Sky Las Vegas → Sahara Ave → Bob Stupak Ave (the foot of the STRAT), built from the OpenStreetMap
@@ -60,6 +62,14 @@ const X_W = STRIP.flamingoWest + 2;
 const X_E = STRIP.flamingoEast - 2;
 const EDGE_N = STRIP.north - 4;
 
+/**
+ * Night light on Sahara Ave's asphalt (the road legs, the intersection box and the drives): the Boulevard's own glow
+ * (streetGlow.ts), with the frontage light kept all along the street, so it reads as a dim lit road and not a black strip.
+ * The street lamps' pools sit on top of it (buildSaharaAve). The light is in the materials' shaders; the asphalt stays its own material
+ * per cell (the static bake would fold it into the shared vertex-coloured one and lose the shader), a handful of draw calls.
+ */
+const SAHARA_GLOW = { fill: 0.9, pools: 0, sheen: 0.12, lift: 0.03, floor: 0.6 };
+
 // =============================================================== shared kit
 /** Shared materials + the static merger for the whole district (one draw per material after the bake). */
 class Kit {
@@ -76,7 +86,7 @@ class Kit {
   readonly shopGlass: THREE.MeshStandardMaterial;
   readonly paint = new THREE.MeshStandardMaterial({ map: makeRoadPaintTexture(), color: 0xd8d6cf, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   readonly yellowPaint = new THREE.MeshStandardMaterial({ color: 0xd8a632, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  readonly asphalt = mat(0x2c2d32, 0.9);
+  readonly asphalt = glowGround(mat(0x2c2d32, 0.9), SAHARA_GLOW);
   readonly lotAsphalt = mat(0x34353a, 0.92);
   readonly dirt = new THREE.MeshStandardMaterial({ map: (() => { const t = makeDesertTexture(); t.repeat.set(8, 8); return t; })(), color: 0xc8b28e, roughness: 1 });
   readonly gravel = mat(0xa59479, 0.97);
@@ -343,7 +353,7 @@ function arrowAt(mg: Merger, m: THREE.Material, kind: number, x: number, z: numb
 function buildSaharaAve(b: WorldBuilder, k: Kit): void {
   const mg = k.mg;
   // --- road surface: west leg, the box, east leg (the box has no lane paint)
-  const roadMat = new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 });
+  const roadMat = glowGround(new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 }), SAHARA_GLOW);
   for (const [x0, x1] of [
     [X_W - 2, -BLVD],
     [BLVD, X_E + 2],
@@ -359,7 +369,7 @@ function buildSaharaAve(b: WorldBuilder, k: Kit): void {
     b.add(m);
     b.feature({ kind: 'road', x: (x0 + x1) / 2, z: Z, w: len, d: SH * 2, color: '#3b3a40', label: x0 < 0 ? 'W Sahara Ave' : 'E Sahara Ave' });
   }
-  const boxM = new THREE.Mesh(new THREE.PlaneGeometry(BLVD * 2, SH * 2), mat(0x2b2c31, 0.88));
+  const boxM = new THREE.Mesh(new THREE.PlaneGeometry(BLVD * 2, SH * 2), glowGround(mat(0x2b2c31, 0.88), SAHARA_GLOW));
   boxM.rotation.x = -HALF_PI;
   boxM.position.set(0, 0.04, Z);
   boxM.receiveShadow = true;
@@ -697,6 +707,8 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   const ez = -902;
   k.box(k.shopGlass, pX0 - 0.08, 2.3, ez, 0.12, 4.4, 12);
   usableDoor(pX0 - 0.08, ez, -1, 0); // the glass front (a pane on the solid podium)
+  // the casino floor is not modeled, so the entrance opens the lobby shop's menu at its glass
+  b.shopSpots.push({ kind: 'store', catalog: 'sahara-lobby', position: new THREE.Vector3(pX0 - 1.6, 0, ez), radius: 3.4, label: 'SAHARA Las Vegas', hint: 'the lobby shop: souvenirs, water, a deck of cards' });
   k.box(k.white, pX0 - 2.2, 4.9, ez, 4.4, 0.5, 15);
   k.box(b.nightGlow(mat(0xffe8c4, 0.4, 0, { emissive: 0xffd7a0, emissiveIntensity: 0.1 }), 0.1, 0.5), pX0 - 2.2, 4.63, ez, 4.2, 0.04, 14.6);
   for (const dz of [-7, 7]) k.mg.beam(latticeCol, v3(pX0 - 4.1, 0, ez + dz), v3(pX0 - 4.1, 4.7, ez + dz), 0.36, 12, 0.36, true);
@@ -797,11 +809,11 @@ function buildSaharaEastBack(b: WorldBuilder, k: Kit): void {
   flatRoad(b, (rx0 + rx1) / 2, (CURB_S - 858) / 2, rx1 - rx0, -858 - CURB_S, 'z', 4, true, 0.034, 'Paradise Rd');
   for (const x of [rx0 - 0.15, rx1 + 0.15]) k.box(k.curb, x, 0.08, (zN - 858) / 2, 0.3, 0.16, -858 - zN);
   k.flat(k.lotAsphalt, rx0, rx1 + 8, -858, -864, 0.02);
-  b.zone('Paradise Rd (SAHARA monorail station)', rx0, rx1, zN, -858);
+  b.zone('Paradise Rd (taxi and rideshare stand)', rx0, rx1, zN, -858);
   // the taxi + rideshare stand under the station
   k.box(k.white, rx1 + 2.2, 3.4, -906, 3.2, 0.25, 12);
   for (const dz of [-5, 5]) k.mg.beam(k.steel, v3(rx1 + 3.4, 0, -906 + dz), v3(rx1 + 3.4, 3.3, -906 + dz), 0.08, 6);
-  b.add(letters(b, 'TAXI • RIDESHARE • MONORAIL ↑', 7, 0.6, { style: 'sans', fill: '#ffffff', bg: '#0b2a5a' }, 0.1), rx1 + 0.9, 3.0, -906, HALF_PI);
+  b.add(letters(b, 'TAXI • RIDESHARE', 5, 0.6, { style: 'sans', fill: '#ffffff', bg: '#0b2a5a' }, 0.1), rx1 + 0.9, 3.0, -906, HALF_PI);
 
   // Turnberry Towers (45 floors, blue-green glass) behind Paradise, south of the monorail curve
   const tb: FacadeSpec = { wall: '#c8d8dc', mullion: '#e8f0f2', glass: '#2d5a66', lit: '#e8f2ff', cols: 10, rows: 34, style: 2, seed: 541 };
@@ -1523,7 +1535,7 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   const z1 = -1480; // on to Fremont St (downtownFront.ts)
   const len = z0 - z1;
   // the Boulevard runs on to the STRAT and downtown (its own road plane: strip.ts stops at the edge)
-  const roadMat = new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 });
+  const roadMat = glowGround(new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 }), SAHARA_GLOW);
   const rg = new THREE.PlaneGeometry(len, BLVD * 2);
   const uv = rg.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * len) / 32);

@@ -64,6 +64,7 @@ import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
+import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
@@ -118,6 +119,8 @@ try {
   throw e;
 }
 watchContext(canvas);
+// a lost context: the canvases given back after upload are drawn again (in slices) before three.js uploads them a second time
+canvas.addEventListener('webglcontextrestored', contextRestored);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -2339,6 +2342,8 @@ function step(now: number, render = true): void {
   lastTime = Math.max(lastTime, now);
   if (frozen) simNow = lastTime;
   elapsed += dt;
+  sweepKeep();
+  pumpRestore(4);
 
   if (started) {
     if (trickCooldown > 0) trickCooldown -= dt;
@@ -2657,7 +2662,7 @@ function step(now: number, render = true): void {
     }
   }
 
-  if (render) {
+  if (render && !restoreBusy()) {
     stripLook(world.atmosphere, look);
     renderer.toneMappingExposure = look.exposure * getBrightness();
     if (composer && bloom) {
@@ -2706,6 +2711,8 @@ startStats({
 
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
 if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
+  // a lost context hands out no extensions: take it while the context is alive
+  const loseExt = renderer.getContext().getExtension('WEBGL_lose_context');
   (window as unknown as { __game: unknown }).__game = {
     renderer,
     scene,
@@ -2722,6 +2729,22 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles }, moveCat);
     },
+    /** Check and dev builds: how many canvas pictures were given back after upload and what is still held (src/world/textureKeep.ts). */
+    textureStats,
+    /** Check and dev builds: draw every opted-in picture again and compare it with the original (zero `bad` = a restored context looks the same). */
+    keepVerify: verifyRegen,
+    /** Check and dev builds: lose and give back the graphics context (WEBGL_lose_context), to test the restore path. */
+    loseContext: () => loseExt?.loseContext(),
+    restoreContext: () => loseExt?.restoreContext(),
+    /** Check and dev builds: one frame drawn now without stepping the sim (a restored context is compared with the same frame). */
+    drawNow: () => (composer ? composer.render(0) : renderer.render(scene, camera)),
+    /** Check and dev builds: one slice of drawing the pictures back after a restored context (the frame loop does this itself, but the check's loop is frozen). */
+    keepPump: () => pumpRestore(4),
+    /** Check and dev builds: true = give every canvas picture back now, false = bring them all back and keep them (the lost-context test compares the two). */
+    keepHold: holdAll,
+    /** Check and dev builds: what drawing the pictures again cost (by where they were opted in), and a way to start counting from now. */
+    keepRevives: reviveReport,
+    keepResetStats: resetReviveStats,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**

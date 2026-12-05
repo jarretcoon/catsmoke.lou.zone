@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { looksUsable } from './usable';
+import { decor, looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
@@ -11,7 +11,7 @@ import { usableDoor } from './interiorKit';
 import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
 import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
 import { buildSphereDistrict } from './sphereDistrict';
-import { LedBoard } from './textures';
+import { CX, CZ } from './sphereSiteLayout';
 
 /**
  * Sphere at the Venetian, game scale (the real one is 157 m wide × 112 m tall; this one is 52 × 37 m,
@@ -29,8 +29,7 @@ import { LedBoard } from './textures';
  * Where OpenStreetMap puts it (map-audit position audit, 2026-12-02): the Sphere's west edge is 25 m east of Koval Ln's jog,
  * a block north-east of the Palazzo's garage and across Sands Ave from the Wynn Golf Club (sphereDistrict.ts).
  */
-export const CX = 197;
-export const CZ = -355;
+export { CX, CZ }; // sphereSiteLayout.ts holds the numbers (the unit tests read them there)
 const R = 30; // the outside skin (the show dome inside it is RI)
 const CY = 11.3;
 const RI = 24;
@@ -691,27 +690,9 @@ function buildPlaza(b: WorldBuilder): void {
     radius: 4.2,
   });
   fixtureSpot(b, { catalog: sphereStoreCatalog(), label: 'The Sphere Store', hint: 'light-up wristband, snow globe, cap', x: CX - 24, z: CZ + 33, radius: 4.6 });
-  // Monument "SPHERE" sign and the LED marquee pylon facing the Strip
-  const mono = neonSign('SPHERE', '#05060a', '#ffffff', 9, 2.2, 'AT THE VENETIAN RESORT', 0.6);
-  b.add(mono, CX - 39, 1.6, CZ + 13, -Math.PI / 2);
-  b.box(CX - 39, 0, CZ + 13, 0.9, 0.5, 9.6, mat(0x15171c, 0.4, 0.4));
-  const led = new LedBoard('SPHERE', ['THE WIZARD OF OZ AT SPHERE', 'NOW SHOWING DAILY', 'TICKETS AT THE BOX OFFICE', 'SMOKING CAT TAKEOVER AFTER DARK'], ['#b07dff', '#ff9a3c', '#2fd1ff', '#ffcf3a'], 256, 512);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 11.2), new THREE.MeshBasicMaterial({ map: led.tex }));
-  board.position.set(CX - 39.62, 8.4, CZ + 36);
-  board.rotation.y = -Math.PI / 2;
-  b.scene.add(board);
-  led.promises(CX - 39.62, CZ + 36, [['WIZARD OF OZ', 'SPHERE'], ['SPHERE BOX OFFICE']]);
-  b.box(CX - 39, 0, CZ + 36, 1.1, 14.4, 6.2, mat(0x17191f, 0.35, 0.5), true);
-  let ledT = 0;
-  b.every((dt, t) => {
-    ledT += dt;
-    const d = Math.hypot(viewer.cam.x - board.position.x, viewer.cam.z - board.position.z);
-    board.visible = d < 420;
-    if (d < 160 && ledT > 0.16) {
-      ledT = 0;
-      led.draw(t);
-    }
-  });
+  // (No monument "SPHERE / AT THE VENETIAN RESORT" and no 14.4 m LED pylon here any more: neither is in the county's sign package for
+  // the property, and the pylon stood in Koval Ln's jog. The real signs, the three freestanding totems on the site's walkways and the
+  // animated wall sign on the Venetian Expo's corner, are sphereSigns.ts; the board's pages and their promises went with them.)
 
   // A little crowd on the plaza and in the atrium
   b.crowd.tourists.push(
@@ -1035,7 +1016,9 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     }
   }
   // Balcony with a glass rail, the Level 200 doors and sign
-  usableDoor(CX + wallX - 0.17, CZ - 14.8, -1, 0, escTop, 1.2, 2);
+  // The dark Level 200 panel on the wall at the top of the escalators: behind it is the bowl's back wall (a solid 1.6 m, then the
+  // stands 17 m up), and the concourse a real Level 200 door opens on is not built. The balcony with its sign is the destination.
+  decor('door', CX + wallX - 0.17 - 1.2, CZ - 14.8, 'Level 200 panel at the top of the atrium escalators: the bowl’s solid back wall is behind it and the Level 200 concourse is not built, so the balcony and its sign are the scenery');
   whites.push(bx(2.8, 0.4, 2.8, white, -14.5, escTop - 0.2, -14.8));
   b.collider(CX - 15.9, CX - 13.1, CZ - 16.2, CZ - 13.4, escTop - 0.4, escTop);
   group.add(bx(0.04, 1.0, 2.8, glassRail, -15.88, escTop + 0.5, -14.8));

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { canvasTex, fitText, mapGlow, mapLit, prng, uvScale, uvTo, type Px } from './themedKit';
+import { fixtureSpotLocal } from './walkinFixtures';
 
 /*
  * Shared pieces for the build-5 walk-ins (Wynn, Encore, Harrah's, Palazzo, Treasure Island, Mandalay
@@ -554,11 +555,20 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
   ppl.standing.push({ x: x + w / 4, z: z + d / 2 - 1.0, rot: 0, shirt: look.bartender[0], vest: look.bartender[1] });
 }
 
+/** The shop behind a storefront's door (storefrontCatalogs.ts storeShop): F one metre out from the glass opens this catalog. */
+export interface StoreShop {
+  b: WorldBuilder;
+  catalog: string;
+  label: string;
+  hint: string;
+}
+
 /**
  * A storefront against a wall (local frame: wall at z = 0, mall side toward +z): pilasters, a lit
  * display window either side of the door, the name sign over the door, a glow strip at the floor.
+ * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
  */
-export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number): void {
+export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop): void {
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6, 0.2), frame, 0, h / 2, 0.05, w, h, 0.1);
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
@@ -578,6 +588,7 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     }
     // the open doorway: a darker lit interior
     kitDoor(k, 0, 0.11);
+    if (shop) fixtureSpotLocal(shop.b, k, { catalog: shop.catalog, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
     k.box(glowMat(), 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
     sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);

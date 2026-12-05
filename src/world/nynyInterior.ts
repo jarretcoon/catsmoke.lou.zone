@@ -5,6 +5,7 @@ import { cobbleTexture } from './interiorAtlas';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glowMat, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { mat, mesh } from './props';
 import { LedBoard } from './textures';
+import './nynyCatalogs';
 import { canvasTex, fitText, lazyInterior, mapGlow, mapLit, prng, puckMaterial, themeClock, tickTheme, uvScale, uvTo, type Px } from './themedKit';
 
 /*
@@ -624,6 +625,8 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
   b.collider(bbx0, bbx1 - 0.4, bbz0, bbz1, 0, 1.15, true);
   b.collider(dx0 + 0.6, dx1 - 0.6, dz1 - 0.95, dz1 - 0.25, 0, 1.15, true);
   b.shopSpots.push({ kind: 'bar', position: new THREE.Vector3(bbx0 - 1.4, 0, (bbz0 + bbz1) / 2), radius: 2.2, label: 'The Bar at Times Square (Dueling Pianos)' });
+  b.shopSpots.push({ kind: 'store', catalog: 'nyny-newsstand', position: new THREE.Vector3((nx0 + nx1) / 2, 0, nz0 - 1.4), radius: 2.4, label: 'Broadway newsstand', hint: 'papers, smokes, an I ♥ NY keychain' }); // the counter side
+  b.shopSpots.push({ kind: 'store', catalog: 'nyny-hotdog', position: new THREE.Vector3(px1, 0, pz1 - 1.6), radius: 2.2, label: 'Central Park hot dog cart', hint: 'hot dogs, one dollar' }); // the cart's serving side
   b.pickup(-77, 1.95, 401.9, 3, 'Yellow Cab Roof Pack', true);
   b.pickup((nx0 + nx1) / 2, 2.75, (nz0 + nz1) / 2, 2, 'Newsstand Pack', true);
   b.pickup(-56, 1.85, (stz0 + stz1) / 2 + 0.3, 4, 'Piano Top Tip Pack', true);
@@ -1210,7 +1213,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
     g.add(fin);
   }
   // LED board, both faces
-  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'THE BAR AT TIMES SQUARE', 'NEW YORK PIZZA • DELI', 'BROOKLYN BOWL ROOM'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
+  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'THE BAR AT TIMES SQUARE'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
   const face = new THREE.MeshBasicMaterial({ map: led.tex });
   const ledY = y + 2.2;
   g.add(mesh(new THREE.PlaneGeometry(6.6, 4.0), face, 0, ledY, 0.36));
@@ -1219,7 +1222,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
   g.add(back);
   g.add(mesh(new THREE.BoxGeometry(6.6, 4.0, 0.7), dark, 0, ledY, 0));
   g.add(mesh(new THREE.BoxGeometry(6.9, 4.3, 0.5), gold, 0, ledY, 0));
-  led.promises(x, z, [['BAR AT TIMES SQUARE'], ['NEW YORK PIZZA'], ['BROOKLYN BOWL']]); // THE BIG APPLE COASTER is a ride
+  led.promises(x, z, [['BAR AT TIMES SQUARE']]); // THE BIG APPLE COASTER is a ride
   b.every((_dt, t) => {
     const dx = viewer.cam.x - x;
     const dz = viewer.cam.z - z;

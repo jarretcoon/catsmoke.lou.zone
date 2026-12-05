@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { font, mixWhite, paintNeonText, type LetterStyle } from './signKit';
 import { prng } from './themedKit';
+import { releaseAfterUpload } from './textureKeep';
 
 /*
  * One 2048×3072 canvas atlas for the whole LINQ Promenade: every storefront sign, blade sign, kiosk
@@ -37,7 +38,17 @@ function build(): void {
   canvas = document.createElement('canvas');
   canvas.width = LINQ_ATLAS;
   canvas.height = LINQ_ATLAS_H;
-  const ctx = canvas.getContext('2d')!;
+  paintInto(canvas);
+  tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  // painted once; the canvas is given back after the GPU has it and drawn again from the same painters if it is ever needed (textureKeep.ts)
+  releaseAfterUpload(tex, paintInto, 'linqAtlas');
+}
+
+/** The packing and painting: the same layout and pixels on any blank LINQ_ATLAS x LINQ_ATLAS_H canvas. */
+function paintInto(c: HTMLCanvasElement): void {
+  const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, LINQ_ATLAS, LINQ_ATLAS_H);
   const list = [...painters.entries()].sort((a, b) => b[1].h - a[1].h);
@@ -78,9 +89,6 @@ function build(): void {
     ctx.restore();
     rects.set(name, [px, py, p.w, p.h]);
   }
-  tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
 }
 
 export function linqTex(): THREE.CanvasTexture {
