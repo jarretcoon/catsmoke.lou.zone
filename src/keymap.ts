@@ -11,6 +11,8 @@
  * Installed as a side effect of importing it, so its capture listener is the first on window.
  */
 
+import { layoutDiffers, layoutLabel, learnKey, mergedLayout, type LayoutMapLike } from './layoutLabel';
+
 export interface ActionDef {
   id: string;
   label: string;
@@ -106,8 +108,17 @@ const NAMES: Record<string, string> = {
   NumpadDecimal: 'Num .',
 };
 
+/** The keyboard's own layout (Chrome and Edge give it whole; every browser gives a key's letter once it is pressed): AZERTY prints Z where the game says W. */
+let apiLayout: LayoutMapLike | null = null;
+const learned = new Map<string, string>();
+let layout: LayoutMapLike | null = null;
+/** Does this keyboard print other letters than the US ones? Then the hints are rewritten even with every key at its default. */
+let layoutOn = false;
+
 /** What a key is called on screen. */
 export function codeLabel(code: string): string {
+  const printed = layoutLabel(code, layout);
+  if (printed && (/^Key[A-Z]$/.test(code) || NAMES[code]?.length === 1)) return printed;
   if (NAMES[code]) return NAMES[code];
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit\d$/.test(code)) return code.slice(5);
@@ -201,6 +212,8 @@ function load(): void {
 export const keyFor = (id: string): string => bound[id] ?? BY_ID.get(id)?.code ?? '';
 export const labelFor = (id: string): string => codeLabel(keyFor(id));
 export const isCustom = (): boolean => ACTIONS.some((a) => bound[a.id] !== a.code);
+/** Do the hints in the game's text need rewriting: a key moved, or the keyboard prints other letters than the ones the text was written with? */
+const hintsRewritten = (): boolean => isCustom() || layoutOn;
 export const isRebound = (id: string): boolean => !!BY_ID.has(id) && bound[id] !== BY_ID.get(id)!.code;
 export function onKeymapChange(fn: () => void): () => void {
   listeners.add(fn);
@@ -291,6 +304,16 @@ function typing(t: EventTarget | null): boolean {
 
 function onKey(e: KeyboardEvent): void {
   if (!e.isTrusted) return; // the touch buttons and the controller press default codes already
+  // What this key is printed as on this keyboard (a Z where the game says W): read before the key is rewritten below.
+  if (e.type === 'keydown' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    const l = learnKey(e.code, e.key);
+    if (l && learned.get(e.code) !== l) {
+      const shown = codeLabel(e.code);
+      learned.set(e.code, l);
+      layout ??= mergedLayout(apiLayout, learned);
+      if (codeLabel(e.code) !== shown) layoutChanged(); // only a key that prints something new redraws the hints (a US keyboard never does)
+    }
+  }
   if (listening && e.type === 'keydown') {
     const l = listening;
     e.preventDefault();
@@ -326,6 +349,31 @@ function onKey(e: KeyboardEvent): void {
   if (to !== undefined && to !== physical) shadow(e, to);
 }
 
+/** The labels, hints and key table follow the keyboard's layout once it is known (or changes). */
+function layoutChanged(): void {
+  layout = mergedLayout(apiLayout, learned);
+  layoutOn = layoutDiffers(layout);
+  retitle();
+  syncHints();
+  for (const fn of listeners) fn();
+}
+
+function watchLayout(): void {
+  const kb = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<LayoutMapLike>; addEventListener?: (type: string, fn: () => void) => void } }).keyboard;
+  if (!kb?.getLayoutMap) return; // Firefox and Safari do not offer it: the letters are learned from key presses instead (onKey)
+  const read = () => {
+    kb.getLayoutMap!().then(
+      (m) => {
+        apiLayout = m;
+        layoutChanged();
+      },
+      () => {},
+    );
+  };
+  read();
+  kb.addEventListener?.('layoutchange', read);
+}
+
 function install(): void {
   load();
   window.addEventListener('keydown', onKey, true);
@@ -335,6 +383,7 @@ function install(): void {
   const start = () => {
     retitle();
     syncHints();
+    watchLayout();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
   else start();
@@ -367,7 +416,7 @@ export function hintLabel(code: string): string {
 /** "<kbd>" for a "[G]" in game text; marked with the default key so it can be updated when the bindings change. */
 export function kbdHtml(letter: string): string {
   const code = defaultCodeOf(letter);
-  if (!code || !isCustom()) return `<kbd>${letter}</kbd>`;
+  if (!code || !hintsRewritten()) return `<kbd>${letter}</kbd>`;
   return `<kbd data-kc="${code}">${hintLabel(code)}</kbd>`;
 }
 
@@ -378,6 +427,23 @@ function rewriteKbd(el: HTMLElement): void {
   if (el.dataset.kc !== code) el.dataset.kc = code;
   const label = hintLabel(code);
   if (el.textContent !== label) el.textContent = label;
+}
+
+/**
+ * An element's text as the game wrote it, with the "[W]" hints still the default letters. The sweep below rewrites hints in place (so a screen reader
+ * hears the real key), and the HUD, which draws its own <kbd> chips from the same text, must start from the original: from "[Z]" it would read the
+ * key where Z sits on a US keyboard.
+ */
+export function sourceText(el: Element): string {
+  let out = '';
+  for (const c of el.childNodes) {
+    if (c.nodeType === Node.TEXT_NODE) {
+      const t = c as Text;
+      const rec = srcText.get(t);
+      out += rec && rec.out === t.data ? rec.src : t.data;
+    } else out += c.textContent ?? '';
+  }
+  return out;
 }
 
 function rewriteText(n: Text): void {
@@ -414,7 +480,7 @@ function sweep(root: Node): void {
 
 /** The dialog's own key table shows the real keys; it opts out. */
 function syncHints(): void {
-  const custom = isCustom();
+  const custom = hintsRewritten();
   if (!hintObserver && !custom && !document.querySelector('kbd[data-kc]')) return;
   if (!hintObserver) {
     hintObserver = new MutationObserver((records) => {

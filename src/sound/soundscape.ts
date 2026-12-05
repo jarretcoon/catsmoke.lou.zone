@@ -2,7 +2,7 @@
  * What Lou's surroundings sound like, in one place: main.ts calls `soundscape.frame(...)` once a frame and this decides
  * the footsteps, take-off and landing, doors and the car door (steps.ts), the sound of the kind of place he is in (a
  * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts), the music (music.ts) and the
- * chase (sirens, the helicopter: chase.ts).
+ * chase (sirens, the helicopter: chase.ts) and the rideshare (chimes, the hum of the cabin: rides.ts).
  * The older one-shot effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
  */
 import { SoundFX } from '../audio';
@@ -11,6 +11,7 @@ import { Captions } from './captions';
 import { Chase } from './chase';
 import { Music } from './music';
 import { Places } from './places';
+import { Rides } from './rides';
 import { Steps } from './steps';
 import { installUiSounds } from './ui';
 import { eventBuffer, warmSounds } from './warm';
@@ -24,6 +25,7 @@ class Soundscape {
   readonly music = new Music();
   readonly captions = new Captions();
   readonly chase = new Chase();
+  readonly rides = new Rides();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;
   private quiet = 0;
@@ -53,6 +55,7 @@ class Soundscape {
     this.music.feed(started, night, this.places); // before the early return: the music plays on in the menu
     if (dt <= 0 || !started || !bus.ctx) {
       this.chase.hold(); // the sirens do not play over a paused game
+      this.rides.hold(); // nor the hum of a ride
       return; // the menu is open (dt 0), the title screen is up, or nothing has been touched yet
     }
     // A little quiet after the game begins, so the spawn teleport and the first frames make no door sound or thud.
@@ -72,6 +75,7 @@ class Soundscape {
     this.places.frame(dt, zone, pos.y, indoors, this.steps.surface, night);
     bus.listen(pos.x, pos.y, pos.z, fx, fz);
     this.chase.frame(dt, pos.x, pos.y, pos.z, indoors);
+    this.rides.frame(dt, mode);
     this.water.frame(dt, this.zones, pos.x, pos.y, pos.z, indoors);
   }
 }
