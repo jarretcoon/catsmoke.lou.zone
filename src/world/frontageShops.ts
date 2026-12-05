@@ -4,6 +4,7 @@ import { buildFrontageHarmonFlamingo } from './frontageHarmonFlamingo';
 import { buildFrontageTropHarmon } from './frontageTropHarmon';
 import { buildMidStrip } from './midStrip';
 import { buildFrontageNorthB } from './frontageNorthB';
+import { buildShowcaseCourt } from './showcaseCourt';
 
 /*
  * The real shops and restaurants on the Strip sidewalk (build 5, map-audit section 3), area by area:
@@ -19,4 +20,5 @@ export function buildFrontageShops(b: WorldBuilder): void {
   buildFrontageFlamingoSpring(b);
   buildMidStrip(b);
   buildFrontageNorthB(b); // Palazzo → Flamingo, east side, and the Caesars Strip side (north-b)
+  buildShowcaseCourt(b); // the Showcase Mall court behind Walgreens and the Polo Towers (south-20)
 }

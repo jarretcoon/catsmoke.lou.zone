@@ -1,0 +1,9 @@
+[
+  {"id": "south-showcase-aerial-day", "label": "Showcase Mall court from above: the six food counters on the Polo Towers / Walgreens wall, the two-sided block and the plaza (day)", "time": "day", "tp": [42, 0.3, 325], "cam": [0, 1.4, 52], "maxCalls": 462},
+  {"id": "south-showcase-counters-day", "label": "Showcase Mall food counters on the Polo Towers / Walgreens rear wall, Sbarro and Raising Cane's, Lou on the promenade (day)", "time": "day", "tp": [31, 0.3, 325.5], "cam": [1.5708, 0.14, 9], "maxCalls": 1169},
+  {"id": "south-showcase-west-face-day", "label": "Showcase Mall block, west face: Burlington and Marshalls on the promenade (day)", "time": "day", "tp": [41, 0.3, 316.5], "cam": [-1.5708, 0.1, 11.5], "maxCalls": 605},
+  {"id": "south-showcase-west-face-south-day", "label": "Showcase Mall block, west face: Skechers and Aerie (day)", "time": "day", "tp": [41, 0.3, 333.5], "cam": [-1.5708, 0.1, 11.5], "maxCalls": 568},
+  {"id": "south-showcase-east-face-night", "label": "Showcase Mall block, east face at night: Hard Rock Cafe and Olive Garden patios on the plaza (night)", "time": "night", "tp": [58.5, 0.3, 322], "cam": [1.5708, 0.2, 9], "maxCalls": 1213},
+  {"id": "south-showcase-east-face-south-night", "label": "Showcase Mall block, east face at night: Olive Garden and Outback (night)", "time": "night", "tp": [58.5, 0.3, 333], "cam": [1.5708, 0.2, 9], "maxCalls": 1218},
+  {"id": "south-showcase-counters-night", "label": "Showcase Mall food counters at night: Del Taco and Popeyes (night)", "time": "night", "tp": [31, 0.3, 313.5], "cam": [1.5708, 0.18, 8], "maxCalls": 1058}
+]
