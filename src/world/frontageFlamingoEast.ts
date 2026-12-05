@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
+import { lifeSpots } from './lifeSpots';
 import { ShopAtlas } from './frontAtlas';
 import { aq, FrontCluster, storefront, type FrontShop } from './frontKit';
 import { glowMat, vcMat, type Kit } from './interiorKit';
@@ -75,6 +76,8 @@ function xMarquee(b: WorldBuilder, k: Kit): void {
 }
 
 export function buildFrontageFlamingoEast(b: WorldBuilder): void {
+  // the box office's line (crowdLife.ts): a few people along the front of the marquee, facing the window
+  lifeSpots.showLines.push({ x: 22.6, y: 0, z: -38.9, yaw: Math.PI / 2, dx: 0, dz: -1, n: 4 });
   const c = new FrontCluster(24, -64, 110);
   for (const s of FRONTS) storefront(b, c.k, A, s, c.pools);
   xMarquee(b, c.k);
