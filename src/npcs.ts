@@ -660,10 +660,24 @@ export class StripCrowdSystem {
   private pursuerSeq = 0;
   private readonly scene: THREE.Scene;
 
-  constructor(scene: THREE.Scene, config: CrowdConfig) {
-    this.scene = scene;
+  private readonly config: CrowdConfig;
 
-    config.tourists.forEach((r, idx) => {
+  /**
+   * Builds the people here, as it always did; `later` leaves that to the caller, who runs {@link buildSteps} (the loading screen draws
+   * between its steps instead of freezing for the second or so the crowd takes).
+   */
+  constructor(scene: THREE.Scene, config: CrowdConfig, later = false) {
+    this.scene = scene;
+    this.config = config;
+    if (!later) for (const step of this.buildSteps()) void step;
+  }
+
+  /** The tourists, the performers and the guards, in that order, with a `yield` after every 6 people. The one way to build them (the constructor runs it to the end unless told `later`). */
+  public *buildSteps(): Generator<void> {
+    const { scene, config } = this;
+    let batch = 0;
+
+    for (const [idx, r] of config.tourists.entries()) {
       const built = buildHuman(idx + 3, 'tourist', r.prop);
       const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
       built.group.position.copy(waypoints[0]);
@@ -687,9 +701,10 @@ export class StripCrowdSystem {
         walkPhase: idx * 1.1,
         lookAtCat: 0,
       });
-    });
+      if (++batch % 6 === 0) yield;
+    }
 
-    config.performers.forEach((p, idx) => {
+    for (const [idx, p] of config.performers.entries()) {
       const built = buildHuman(idx * 7 + 2, p.kind, 'none');
       built.group.position.set(p.x, p.y ?? 0, p.z);
       built.group.rotation.y = p.facing;
@@ -704,9 +719,10 @@ export class StripCrowdSystem {
         speechTimer: 0,
         chatterTimer: 3 + idx * 2.3,
       });
-    });
+      if (++batch % 6 === 0) yield;
+    }
 
-    config.guards.forEach((gr, idx) => {
+    for (const [idx, gr] of config.guards.entries()) {
       const built = buildHuman(idx + 1, 'guard', 'none');
       const waypoints = gr.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
       built.group.position.copy(waypoints[0]);
@@ -726,7 +742,8 @@ export class StripCrowdSystem {
         speechSprite: null,
         speechTimer: 0,
       });
-    });
+      if (++batch % 6 === 0) yield;
+    }
   }
 
   private setSpeech(holder: { mesh: THREE.Group; speechSprite: THREE.Sprite | null; speechTimer: number }, text: string, duration: number, accent?: string): void {
