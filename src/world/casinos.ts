@@ -4,6 +4,7 @@ import { makeCarpetTexture } from './textures';
 import { basic, mat, mesh } from './props';
 import { lightPoolMaterial, registerStreetTick } from './streetTextures';
 import { furnishCasino, type InteriorOptions, type InteriorTheme } from './casinoInteriors';
+import { usableDoor } from './interiorKit';
 
 export type { InteriorOptions, InteriorTheme } from './casinoInteriors';
 
@@ -154,7 +155,14 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
         true
       );
       // An opening into a connected hall: just the lintel
-      if ((s.extraEntrances ?? []).some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01)) continue;
+      const isInner = (s.extraEntrances ?? []).some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01);
+      // a real entrance (doors swung open, canopy, runner), or an opening on a side the street-front code dresses (the Strip door is
+      // that module's arch): Lou stands in front of it and has to be able to walk in. (An opening between two halls is not a door.)
+      if (!isInner || s.bare?.includes(side)) {
+        if (along === 'z') usableDoor(fixed, mid, out, 0, 0, t / 2 + 1.5, t / 2 + 2);
+        else usableDoor(mid, fixed, 0, out, 0, t / 2 + 1.5, t / 2 + 2);
+      }
+      if (isInner) continue;
       // Glowing door frame + a marquee canopy with a lit underside, like every Strip entrance
       const frame = basic(0xffd27a);
       const canopy = mat(0x1c1a20, 0.4, 0.6);

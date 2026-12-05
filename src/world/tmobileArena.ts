@@ -745,6 +745,12 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
       const aMid = a + 0.032;
       const [dx, dz] = pt(LOBBY_RX + 0.12, LOBBY_RZ + 0.12, aMid);
       const [dwx, , dwz] = arenaToWorld(dx, 0, dz);
+      // each double door: Lou stands on the plaza side of the glass and has to be able to walk into the lobby
+      const [ox, oz] = pt(LOBBY_RX + 1.7, LOBBY_RZ + 1.7, aMid);
+      const [ix, iz] = pt(LOBBY_RX - 2.2, LOBBY_RZ - 2.2, aMid);
+      const [swx, , swz] = arenaToWorld(ox, 0, oz);
+      const [twx, , twz] = arenaToWorld(ix, 0, iz);
+      looksUsable('door', swx, swz, { to: [twx, twz] });
       mg.box(silverFrame, dwx, 1.32, dwz, 0.05, 2.64, 0.05, ARENA_YAW - aMid);
       mg.box(silverFrame, dwx, 1.12, dwz, 0.09, 0.05, 0.68, ARENA_YAW - aMid);
     }

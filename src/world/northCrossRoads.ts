@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { crosswalk, layRoad, pathTraffic, signal, stopBar, stripEnd, stripSidePhase, SIDE_CLOCK, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
+import { usableDoor } from './interiorKit';
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
@@ -83,6 +84,7 @@ function buildFashionShowDr(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): 
   sign(b, 'FASHION SHOW', 13, 1.8, -77, 10.2, fz, Math.PI, { style: 'thin', fill: '#ffffff', spacing: 0.22 });
   const glass = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1e2a36, roughness: 0.12, metalness: 0.4, emissive: 0xffe2b0, emissiveIntensity: 0.05 }), 0.05, 0.8);
   mg.box(glass, -86, 2.2, fz + 0.06, 16, 4.0, 0.1);
+  usableDoor(-86, fz, 0, -1, 0, 1.5, 2.5);
   mg.box(mat(0x2a2c30, 0.55, 0.3), -86, 4.5, fz - 1.4, 18, 0.35, 2.8, 0, true); // north-entrance canopy
   for (const x of [-94, -78]) mg.box(mat(0xd8d6d0, 0.6), x, 2.2, fz - 2.6, 0.35, 4.4, 0.35);
   sign(b, 'SELF PARKING • ENTER', 5.4, 0.7, GATE_X + 0.5, 3.1, fz, Math.PI, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.7 });

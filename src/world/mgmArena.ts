@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogsArena';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, vcMat, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, usableGate, vcMat, type Person } from './interiorKit';
 import { mat, mesh } from './props';
 import { L1, Merger, palmInto, paving, v3 } from './southKit';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng, uvTo } from './themedKit';
@@ -435,6 +435,7 @@ export function buildGardenArena(b: WorldBuilder): void {
   buildShell(b);
 
   const gate = gateOf(CX - RI, CX + RI, CZ - RI, CZ + RI, HW + CAP, [{ side: 'south', at: CX, width: 2 * DOOR }]);
+  usableGate(gate);
   const sans = '"Arial Black", Impact, sans-serif';
   const sheet = new SignSheet([2048, 2048]);
   const sTitle = sheet.text(1400, 190, 'MGM GRAND GARDEN ARENA', '#f0cf6a', '#06210f', sans, 'HOME OF WORLD CHAMPIONSHIP BOXING', '#c9a050');

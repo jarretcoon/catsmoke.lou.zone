@@ -5,6 +5,7 @@ import { cofferTexture, paintedSkyMaterial, romanFacadeAtlas, signAtlas } from '
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, statue, texFloor, texMat } from './grandInteriors';
 import { makePaverTexture } from './textures';
 import { looksUsable } from './usable';
+import { usableDoor } from './interiorKit';
 
 /**
  * Caesars Palace, indoors:
@@ -69,6 +70,7 @@ export function buildForumShops(b: WorldBuilder): void {
   b.box((SX0 + SX1) / 2, 0, HZ0 + 0.6, SX1 - SX0, 15, 1.2, wallMat, true); // north end
   b.box((SX0 + SX1) / 2, 0, HZ1 - 0.6, SX1 - SX0, 15, 1.2, wallMat, true); // south end
   b.box(HX1, 10, (CZ0 + CZ1) / 2, 1, 5, CZ1 - CZ0, wallMat, true); // above the lobby doorway
+  usableDoor(HX1, (CZ0 + CZ1) / 2, 1, 0, 0, 2, 2.5);
   // Roofs double as the camera's ceiling (the painted sky hangs just under them)
   b.box((SX0 + SX1) / 2, 13.8, (HZ0 + HZ1) / 2, SX1 - SX0, 1.2, HZ1 - HZ0, wallMat);
   b.box((SX1 + HX1) / 2, 11.3, (CZ0 + CZ1) / 2, HX1 - SX1, 3.7, CZ1 - CZ0, wallMat);
@@ -171,6 +173,7 @@ export function buildForumShops(b: WorldBuilder): void {
     const tx = -nz;
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
+    usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the shop door in the arched front (a solid wall behind it, so it needs an F spot)
     const vv = variant++ % 4;
     const [fx, fz] = P(0, 0.02);
     k.at(facadeM, quad(FW, FH, vv * 0.25, 0, vv * 0.25 + 0.25, 1), fx, FH / 2, fz, ry);

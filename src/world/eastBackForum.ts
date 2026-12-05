@@ -3,7 +3,7 @@ import type { WorldBuilder } from './builder';
 import { lightPool, loadingDock, lotLight } from './backOfHouse';
 import { paintMedallion } from './caesarsFront';
 import { flushKit } from './frontKit';
-import { glowMat, Kit, vcMat } from './interiorKit';
+import { glowMat, Kit, usableDoor, vcMat } from './interiorKit';
 import { mat, palmTree } from './props';
 import { letterFace, letters, placed } from './signKit';
 
@@ -168,6 +168,7 @@ function lobbyWest(b: WorldBuilder, k: Kit): void {
   // four door pairs
   for (let i = 0; i < 4; i++) {
     const z = a0 + ((a1 - a0) * (i + 0.5)) / 4;
+    usableDoor(X0 - 0.35, z, -1, 0, 0, 1.5, 2);
     k.box(METAL(), GOLD, X0 - 0.3, 1.45, z, 0.1, 2.9, 1.9);
     k.box(DARK(), 0x15110a, X0 - 0.31, 1.4, z, 0.08, 2.7, 1.62);
     k.box(METAL(), 0xe8e0cc, X0 - 0.4, 1.35, z - 0.45, 0.06, 0.9, 0.05);
@@ -196,6 +197,7 @@ function entranceSouth(b: WorldBuilder, k: Kit): void {
   for (const y of [3.8, top + 0.3]) k.box(METAL(), 0xc8ccd0, (a0 + a1) / 2, y, Z1 + 0.26, a1 - a0 + 0.2, 0.16, 0.16);
   for (let i = 0; i < 2; i++) {
     const x = a0 + ((a1 - a0) * (i + 0.5)) / 2;
+    usableDoor(x, Z1 + 0.35, 0, 1, 0, 1.5, 2);
     k.box(METAL(), GOLD, x, 1.45, Z1 + 0.3, 1.9, 2.9, 0.1);
     k.box(DARK(), 0x15110a, x, 1.4, Z1 + 0.31, 1.62, 2.7, 0.08);
   }

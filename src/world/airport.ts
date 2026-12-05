@@ -7,7 +7,7 @@ import { viewer, type WorldBuilder } from './builder';
 import './airportCatalogs';
 import { buildGateTurnovers } from './gateTurnover';
 import { noteParkedCar } from './carPool';
-import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
+import { buildSlots, slotBankSpots, usableGate, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
 import { STRIP, xFromO, zFromS } from './strip';
@@ -1038,6 +1038,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     height: h,
     doors: doors.map((dx) => ({ x: dx, z: z0, nx: 0, nz: -1, half: doorW / 2 })),
   };
+  usableGate(gate); // the terminal's doors
   lazyInterior(b, 'Terminal 1 lobby', gate, (group) => {
     const k = new Merger();
     const add = (m: THREE.Material, g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0) => k.at(m, g, x, y, z, ry);

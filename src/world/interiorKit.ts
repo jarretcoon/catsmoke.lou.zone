@@ -571,6 +571,24 @@ function usableAt(k: Kit, kind: UsableKind, x: number, z: number): void {
   looksUsable(kind, p.x, p.z);
 }
 
+/**
+ * A door drawn in a wall at world (x, z) whose outward normal is (nx, nz): Lou stands `out` m in front of it and has to be able to
+ * walk `through` m past it (usable.ts, kind 'door'). `y` is the floor he stands on.
+ */
+export function usableDoor(x: number, z: number, nx: number, nz: number, y = 0, out = 1.5, through = 2): void {
+  looksUsable('door', x + nx * out, z + nz * out, { to: [x - nx * through, z - nz * through], y });
+}
+
+const _door = new THREE.Vector3();
+/** A door drawn in the kit's current frame, in the wall plane z = `z` (default 0) at local `x`, its outside toward local +z. */
+export function kitDoor(k: Kit, x = 0, z = 0, y = 0, out = 1.5, through = 2): void {
+  const p = k.world(x, 0, z, _door);
+  const px = p.x;
+  const pz = p.z;
+  const n = k.world(x, 0, z + 1, _door);
+  usableDoor(px, pz, n.x - px, n.z - pz, y, out, through);
+}
+
 export function buildSlots(group: THREE.Group, list: SlotPlacement[], seat: number): void {
   for (const s of list) looksUsable('slot', s.x, s.z);
   for (const style of ['video', 'wheel'] as SlotStyle[]) {
@@ -1175,6 +1193,10 @@ export interface GateBox {
   maxZ: number;
   height: number;
   doors: Array<{ x: number; z: number; nx: number; nz: number; half: number }>;
+}
+/** Every door of a hand-built gate box (the walls and gaps are hand-made, nothing else registers them). */
+export function usableGate(g: GateBox, y = 0, out = 1.5, through = 2.5): void {
+  for (const d of g.doors) usableDoor(d.x, d.z, d.nx, d.nz, y, out, through);
 }
 /** True while the camera is inside the floor, or outside a doorway looking in. */
 export function gateOpen(g: GateBox): boolean {

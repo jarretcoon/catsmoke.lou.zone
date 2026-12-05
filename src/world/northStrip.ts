@@ -8,6 +8,7 @@ import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import { usableDoor } from './interiorKit';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
@@ -1160,6 +1161,7 @@ function buildAdventuredome(b: WorldBuilder): void {
   const dx = cx + Math.cos(doorA) * rx;
   const dz = cz + Math.sin(doorA) * rz;
   const nYaw = Math.atan2(Math.cos(doorA) / rx, Math.sin(doorA) / rz);
+  usableDoor(dx, dz, Math.sin(nYaw), Math.cos(nYaw), 0, 1.5, 2.5);
   const portal: THREE.Object3D[] = [];
   for (const s of [-1, 1]) portal.push(mesh(new THREE.BoxGeometry(0.6, 5, 0.6), mat(0xe8237a, 0.5), dx + Math.cos(nYaw) * s * 3.2, 2.5, dz - Math.sin(nYaw) * s * 3.2));
   portal.push(part(new THREE.BoxGeometry(7.2, 0.8, 0.8), mat(0xe8237a, 0.5), dx, 5.2, dz, nYaw));
@@ -1698,6 +1700,7 @@ function buildPeppermill(b: WorldBuilder): void {
   const wall = mat(0x2a1838, 0.7);
   const doorZ0 = bcz + 2.5;
   const doorZ1 = bcz - 2.5;
+  usableDoor(bx0, bcz, -1, 0, 0, 1.5, 2.5);
   b.box(bx0 + t / 2, 0, (bzS + doorZ0) / 2, t, H, bzS - doorZ0, wall, true);
   b.box(bx0 + t / 2, 0, (doorZ1 + bzN) / 2, t, H, doorZ1 - bzN, wall, true);
   b.box(bx0 + t / 2, 3.6, bcz, t, H - 3.6, 5, wall, true);
