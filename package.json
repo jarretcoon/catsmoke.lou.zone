@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "build:check": "vite build --mode check --outDir dist-check --emptyOutDir",
     "check": "node scripts/check.mjs",
-    "unit": "node scripts/unit.mjs",
+    "unit": "node scripts/unit.mjs && node --test checks/unit/*.test.mjs",
     "rebaseline": "node scripts/rebaseline-calls.mjs",
     "check:sphere": "bun scripts/sphere-spec-check.ts && node scripts/sphere-lab.mjs",
     "rebaseline-usable": "node scripts/rebaseline-usable.mjs",

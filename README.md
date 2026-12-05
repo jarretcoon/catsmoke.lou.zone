@@ -87,19 +87,59 @@ curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine
 
 The field order is listed at the top of `worker/index.ts`.
 
+## Crash reports
+
+When the game's own code throws, or the game can't start, it sends one small anonymous crash report
+(`public/boot.js` → `POST /api/error` → `worker/index.ts` → Analytics Engine dataset `catsmoke_errors`,
+kept for three months; PR previews write to `catsmoke_errors_preview`). It is the same kind of thing as the stats,
+under the same rules, so the first sign of a broken release is a report and not a message from a player.
+
+**What's sent**: what failed (the error message with any web address cut down to its path, and the first
+three frames as file names and line numbers in the game's own files, like `/assets/index-abc.js:12:345`), which
+kind it was (an uncaught error, an unhandled promise, a frame of the game loop that threw, or the "can't
+start" card and which one), the game version, the kind of device, the browser and system family (like
+"chrome" and "windows", never the user agent itself), the graphics setting, the maker of the graphics card
+(like "nvidia", never the model), and how far the page got (loading, title screen or playing). Cloudflare
+adds the country.
+
+Six of those are extras beyond the error text, the browser family, the system family and the graphics card maker,
+and each is one switch: the game version, the kind of device, the graphics setting, how far the page got and the
+file and line numbers are `EXTRAS` at the top of the reporter in `public/boot.js` (set one to `false` and it is neither
+read nor sent), and the country is `CRASH_COUNTRY` in `worker/index.ts` (`false` stores "XX"). With all of them off a
+report is the error text, the kind of failure, the browser and system family and the graphics card maker. Taking one out
+also means taking its words out of this section and out of `public/privacy.html`.
+
+**What isn't**: no IP address, user agent, cookie or ID, nothing about the visitor beyond the list above.
+Errors from other scripts (browser extensions, other sites) are not reported. At most 5 per page, and the same
+one only once. Do Not Track, Global Privacy Control or `?stats=0` send nothing; dev servers and the PR check
+send nothing unless asked with `?stats=1`.
+
+Reading them (same token as above), for example the most frequent ones of the last day on the live site:
+
+```sh
+curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine/sql" \
+  -H "Authorization: Bearer $TOKEN" \
+  -d "SELECT blob2 AS version, blob3 AS kind, blob5 AS message, blob6 AS src, SUM(_sample_interval * double1) AS reports
+      FROM catsmoke_errors WHERE blob15 = 'live' AND timestamp > NOW() - INTERVAL '1' DAY
+      GROUP BY version, kind, message, src ORDER BY reports DESC LIMIT 20"
+```
+
+The field order is listed above `handleError` in `worker/index.ts`; its tests are `checks/unit/crash-report.test.mjs`
+(`bun run unit`; the check runs them too).
+
 ## Deploying
 
 `main` is protected: changes land only through a pull request whose required checks pass (**Game check**, below, and
 **Workers Builds: catsmoke-lou-zone**), and merging deploys the live site.
 
-- Every pull request gets a preview build from Cloudflare (a link in the PR); previews write their stats to
-  `catsmoke_stats_preview`, never the real numbers.
+- Every pull request gets a preview build from Cloudflare (a link in the PR); previews write their stats and crash reports to
+  `catsmoke_stats_preview` and `catsmoke_errors_preview`, never the real numbers.
 - Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
   under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
   build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
 - To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare
   dashboard (the Worker's Deployments tab) while the revert goes through.
-- Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats dataset (see
+- Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats and crash report datasets (see
   `wrangler.jsonc`).
 
 ## Checks

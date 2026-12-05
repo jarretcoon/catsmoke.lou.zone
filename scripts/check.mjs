@@ -80,6 +80,16 @@ if (firstShard) {
   const unit = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'unit.mjs')], { encoding: 'utf8' });
   process.stdout.write(unit.stdout ?? '');
   if (unit.status !== 0) failures.push(`Unit tests failed:\n${(unit.stderr ?? '').trim() || `exit ${unit.status}`}`);
+
+  // 1c. Newer unit tests are files of their own, checks/unit/*.test.mjs, run by node's own test runner (scripts/unit.mjs is one file that every PR edits).
+  const unitDir = path.join(ROOT, 'checks', 'unit');
+  const unitFiles = fs.existsSync(unitDir) ? fs.readdirSync(unitDir).filter((f) => f.endsWith('.test.mjs')) : [];
+  if (unitFiles.length) {
+    const t = spawnSync(process.execPath, ['--test', ...unitFiles.map((f) => path.join('checks', 'unit', f))], { cwd: ROOT, encoding: 'utf8' });
+    const summary = (t.stdout ?? '').split('\n').filter((l) => /^ℹ (tests|pass|fail) /.test(l)).map((l) => l.replace('ℹ ', '')).join(', ');
+    console.log(`unit tests (checks/unit): ${summary || `exit ${t.status}`}`);
+    if (t.status !== 0) failures.push(`Unit tests (checks/unit) failed:\n${((t.stdout ?? '') + (t.stderr ?? '')).split('\n').filter((l) => /✖|Error|expected|actual/.test(l)).slice(0, 40).join('\n') || `exit ${t.status}`}`);
+  }
 }
 
 // ---------------------------------------------------------------- 2. serve the check build

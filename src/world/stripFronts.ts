@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { cypressTree, mat, mesh, palmTree } from './props';
 import { canvasTex } from './themedKit';
-import { usableDoor } from './interiorKit';
+import { decor } from './usable';
 import { type InteriorKind, interiorCell, interiorMaterial, interiorPaneGeometry, PANE, registerStreetTick } from './streetTextures';
 
 /*
@@ -349,7 +349,7 @@ export function crystalsFront(b: WorldBuilder): void {
   b.add(mesh(new THREE.BoxGeometry(0.9, 0.35, 11.5), steel[0], X + 0.45, 4.78, 246.25));
   // Tall glass entry (the atrium behind) with a slim steel frame
   glassPane(b, 1, X + 0.05, 226.5, 237.5, 0, 8.2, 3.7);
-  usableDoor(X + 0.05, 232, 1, 0); // the glass entry (a pane on the podium wall, nothing behind it)
+  decor('door', X + 0.05 + 1.5, 232, 'The tall glass front of the Crystals podium: a glazed wall with the CRYSTALS name over it, no door in it and nothing behind it in the game (the shops and the atrium are not modeled), so it is scenery, not an entrance.');
   for (const z of [226.6, 237.4]) b.add(mesh(new THREE.BoxGeometry(0.3, 8.4, 0.25), seam, X + 0.15, 4.2, z));
   b.add(mesh(new THREE.BoxGeometry(0.4, 0.3, 11), seam, X + 0.2, 8.35, 232));
 

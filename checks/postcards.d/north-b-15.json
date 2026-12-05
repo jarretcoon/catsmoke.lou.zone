@@ -1,0 +1,20 @@
+[
+  {
+    "id": "gcs-west-shops-day",
+    "label": "Grand Canal Shoppes: the west bank, painted shop fronts with their blade signs, each now answering F with its own shop (day)",
+    "time": "day",
+    "tp": [68, 0.3, -285],
+    "face": -1.5708,
+    "cam": [1.5708, 0.12, 6],
+    "maxCalls": 909
+  },
+  {
+    "id": "gcs-st-marks-day",
+    "label": "Grand Canal Shoppes: St. Mark's Square, the shop fronts on its west side with their blade signs (day)",
+    "time": "day",
+    "tp": [68, 0.3, -309],
+    "face": -1.5708,
+    "cam": [1.5708, 0.12, 6],
+    "maxCalls": 923
+  }
+]
