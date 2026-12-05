@@ -1030,6 +1030,7 @@ function vapeTrick(trick: VapeTrick): boolean {
   smokeSystem.spawnTrick(trick, mouth, forward, S.vapeFlavor);
   degen.add(TRICKS[trick].points, TRICKS[trick].name);
   const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * 1.5);
+  soundscape.crowd.react(reaction.cheers, reaction.coughs);
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
     S.stats.tipsEarned += reaction.tips;
@@ -1083,6 +1084,7 @@ function triggerSmokeOrVape(power = 1): void {
       degen.add(Math.round(40 * power), 'Cloud Chaser');
     }
     const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * (0.7 + power * 0.4));
+    soundscape.crowd.react(reaction.cheers, reaction.coughs);
     if (reaction.tips > 0) {
       S.cash += reaction.tips;
       S.stats.tipsEarned += reaction.tips;
@@ -1147,6 +1149,7 @@ function triggerDance(): void {
   if (danceCooldown > 0) return;
   danceCooldown = 4;
   const reaction = crowd.reactToDance(catHolder.position, tipMultiplier(false));
+  soundscape.crowd.react(reaction.cheers);
   degen.add(reaction.cheers ? 20 + reaction.cheers * 10 : 5, reaction.cheers ? 'Sidewalk Showcat' : 'Dancing Alone');
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
