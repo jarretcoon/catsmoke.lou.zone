@@ -2093,11 +2093,11 @@ function buildMonorail(b: WorldBuilder): void {
       if (state === 'dwell') return `Doors open — departing ${legDir > 0 ? 'northbound' : 'southbound'} in ${Math.max(0, Math.ceil(timer))}s`;
       if (state === 'turn') return 'End of the line — the operator switches ends…';
       if (state === 'back') return 'Next stop: Convention Center';
-      return legDir > 0 ? 'Northbound toward SAHARA Las Vegas' : "Southbound toward Harrah's/The LINQ";
+      return legDir > 0 ? 'Northbound to the end of the line' : 'Southbound back to Convention Center';
     },
   });
 
-  // Decorative continuation to the SAHARA station beyond the north edge
+  // The viaduct runs on past the end of the line toward the Sahara: no train goes there and there is no stop, so no station sign
   const ext = new THREE.CatmullRomCurve3(
     [new THREE.Vector3(beamX, BEAM_TOP, -792), new THREE.Vector3(beamX, BEAM_TOP, -850), new THREE.Vector3(170, BEAM_TOP, -886), new THREE.Vector3(132, BEAM_TOP, -904), new THREE.Vector3(106, BEAM_TOP, -908)],
     false,
@@ -2114,7 +2114,6 @@ function buildMonorail(b: WorldBuilder): void {
   }
   extParts.push(mesh(new THREE.BoxGeometry(10, 0.9, 30), deck, 100, PLAT - 0.45, -908), mesh(new THREE.BoxGeometry(12, 0.4, 32), mat(0xf2f4f6, 0.4, 0.4), 101, PLAT + 4, -908));
   mergeAdd(b, extParts, false);
-  b.add(neonSign('SAHARA LAS VEGAS', '#0b2a5a', '#ffffff', 8, 1.1, 'MONORAIL STATION', 0.1), 100, PLAT + 2.6, -893, 0);
 }
 
 // =============================================================== Fontainebleau (tallest in Nevada)
