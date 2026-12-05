@@ -15,7 +15,7 @@
     },
     "cage": {
       "dead": 0,
-      "total": 10
+      "total": 13
     },
     "desk": {
       "dead": 0,
@@ -34,8 +34,8 @@
       "total": 38
     },
     "led": {
-      "dead": 37,
-      "total": 70
+      "dead": 4,
+      "total": 40
     },
     "slot": {
       "dead": 0,
