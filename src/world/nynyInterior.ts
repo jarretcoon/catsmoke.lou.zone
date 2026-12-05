@@ -1213,7 +1213,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
     g.add(fin);
   }
   // LED board, both faces
-  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'THE BAR AT TIMES SQUARE', 'NEW YORK PIZZA • DELI', 'BROOKLYN BOWL ROOM'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
+  const led = new LedBoard('NEW YORK-NEW YORK', ['THE BIG APPLE COASTER', 'THE BAR AT TIMES SQUARE'], ['#b8282a', '#2a4aa8', '#d4a640', '#101010', '#1f6a3a'], 320, 192);
   const face = new THREE.MeshBasicMaterial({ map: led.tex });
   const ledY = y + 2.2;
   g.add(mesh(new THREE.PlaneGeometry(6.6, 4.0), face, 0, ledY, 0.36));
@@ -1222,7 +1222,7 @@ export function nynyMarquee(b: WorldBuilder, x: number, z: number, ry: number): 
   g.add(back);
   g.add(mesh(new THREE.BoxGeometry(6.6, 4.0, 0.7), dark, 0, ledY, 0));
   g.add(mesh(new THREE.BoxGeometry(6.9, 4.3, 0.5), gold, 0, ledY, 0));
-  led.promises(x, z, [['BAR AT TIMES SQUARE'], ['NEW YORK PIZZA'], ['BROOKLYN BOWL']]); // THE BIG APPLE COASTER is a ride
+  led.promises(x, z, [['BAR AT TIMES SQUARE']]); // THE BIG APPLE COASTER is a ride
   b.every((_dt, t) => {
     const dx = viewer.cam.x - x;
     const dz = viewer.cam.z - z;
