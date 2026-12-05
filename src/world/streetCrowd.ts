@@ -576,6 +576,9 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   });
 
   const WINDOW = 110;
+  /** the places more than 80 m from the Strip's middle (lines at show doors): the crowd runs while Lou is within sight of one of them */
+  const offStrip = slots.filter((p) => Math.abs(p.x) >= 80);
+  const OFF_R2 = 100 * 100;
   let seeded = false;
   const dummy = new THREE.Object3D();
   const NEAR2 = 20 * 20;
@@ -953,7 +956,8 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   b.every((dt, t, night) => {
     const cam = viewer.cam;
     cm.time.value = t; // casino patrons share the material: keep their idle moving too
-    const on = Math.abs(cam.x) < 80 && cam.y < 110;
+    // off the Strip only where somebody stands for a reason: the show doors at the Sphere and Dolby Live (crowdLife.ts)
+    const on = (Math.abs(cam.x) < 80 || offStrip.some((p) => (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 < OFF_R2)) && cam.y < 110;
     for (const m of all) m.visible = on;
     if (!on) {
       viewer.noises.length = 0;

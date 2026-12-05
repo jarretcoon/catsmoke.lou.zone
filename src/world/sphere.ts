@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { decor, looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
+import { lifeSpots } from './lifeSpots';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
 import { bakeGroup } from '../meshBake';
@@ -660,6 +661,24 @@ function buildPlaza(b: WorldBuilder): void {
         bl.userData.clutter = true;
         parts.push(bl);
       }
+    }
+  }
+  // The people in those lines (crowdLife.ts): two columns in the first lane, between the first and second row of belts, each
+  // walking in toward the middle of the doors, an usher where they meet
+  {
+    const laneX = CX + (BASE_R + 6.8) * dir.x;
+    const laneZ = CZ + (BASE_R + 6.8) * dir.y;
+    for (const sg of [-1, 1]) {
+      lifeSpots.showLines.push({
+        x: laneX + sg * 0.9 * tan.x,
+        y: 0,
+        z: laneZ + sg * 0.9 * tan.y,
+        yaw: Math.atan2(-sg * tan.x, -sg * tan.y),
+        dx: sg * tan.x,
+        dz: sg * tan.y,
+        n: 5,
+        usher: sg > 0 ? 0x7a3cc8 : undefined,
+      });
     }
   }
   // Planters
