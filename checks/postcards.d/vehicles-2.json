@@ -1,0 +1,82 @@
+[
+  {
+    "id": "vehicles-airport-apron-day",
+    "label": "Terminal 1 apron, gates 1 and 2: a baggage train, a fuel truck, a belt loader and a catering truck working the parked jets, every one a vehicle Lou can take (day)",
+    "time": "day",
+    "tp": [
+      99,
+      0.3,
+      900
+    ],
+    "cam": [
+      0,
+      0.3,
+      14
+    ],
+    "maxCalls": 1455
+  },
+  {
+    "id": "vehicles-airport-gate3-day",
+    "label": "Terminal 1 gate 3: the pushback tug parked at the nose and a baggage train beside it, both vehicles Lou can take (day)",
+    "time": "day",
+    "tp": [
+      143,
+      0.3,
+      874
+    ],
+    "cam": [
+      0.5,
+      0.25,
+      12
+    ],
+    "maxCalls": 1540
+  },
+  {
+    "id": "vehicles-excavator-dream-day",
+    "label": "A crawler excavator on the Dream hotel site, a machine Lou can take (day)",
+    "time": "day",
+    "tp": [
+      41,
+      0.3,
+      846
+    ],
+    "cam": [
+      0,
+      0.2,
+      14
+    ],
+    "maxCalls": 1688
+  },
+  {
+    "id": "vehicles-crawler-crane-day",
+    "label": "The crawler crane on the Hacienda construction site with its lattice boom, a machine Lou can take (day)",
+    "time": "day",
+    "tp": [
+      60,
+      0.3,
+      502
+    ],
+    "cam": [
+      3.1416,
+      0.45,
+      9
+    ],
+    "maxCalls": 805
+  },
+  {
+    "id": "vehicles-rental-yard-day",
+    "label": "The Rental Car Center's yard: rows of real rental sedans and SUVs, each one a car Lou can take (day)",
+    "time": "day",
+    "tp": [
+      30,
+      0.3,
+      733
+    ],
+    "cam": [
+      1.5708,
+      0.55,
+      26
+    ],
+    "maxCalls": 790
+  }
+]

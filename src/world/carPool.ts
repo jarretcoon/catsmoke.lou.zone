@@ -265,6 +265,12 @@ export function promoteFarCar(far: FarCar): TrafficCar {
 
 /** Lou's car: swap the closed body for one with a see-through cabin (seats, dash, wheel) so he shows at the wheel. */
 export function openUpCar(tc: TrafficCar): void {
+  if (tc.openUp && !tc.opened) {
+    tc.openUp();
+    tc.openUp = undefined;
+    tc.opened = true;
+    return;
+  }
   if (tc.opened || tc.color === undefined || !tc.kind || !canOpenCar(tc.kind)) return;
   const built = buildVehicle(tc.kind, tc.color, true);
   bakeGroup(built.group);
