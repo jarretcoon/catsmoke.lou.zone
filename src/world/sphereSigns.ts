@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { BX, part } from './backOfHouse';
 import type { WorldBuilder } from './builder';
 import { mat, mesh } from './props';
-import { driveLed, fitFont, letterFace, letters, placed } from './signKit';
+import { driveLed, fitFont, letters, placed } from './signKit';
 import { LedBoard } from './textures';
 import { CX, CZ, EXPO_SIGN, KOVAL_CTRL, SANDS_HALF, SANDS_Z, TOTEM, TOTEMS, TOTEM_Y, type Totem } from './sphereSiteLayout';
 
@@ -77,46 +77,94 @@ function paintMap(t: Totem): (ctx: CanvasRenderingContext2D, w: number, h: numbe
       else ctx.moveTo(px, py);
     });
     ctx.stroke();
-    // the Sphere
+    // the Sphere: a disc with its name in the middle
     const [cx, cy] = at(CX, CZ);
     ctx.fillStyle = '#6b4fc0';
     ctx.beginPath();
     ctx.arc(cx, cy, 26 * sx, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.textAlign = 'center';
-    fitFont(ctx, 'SPHERE', 'sans', 40 * sx, h * 0.09, 0.15);
-    ctx.fillText('SPHERE', cx, cy);
-    // the places
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#0a0c13';
-    for (const [name, x, z] of PLACES) {
-      const [px, py] = at(x, z);
-      ctx.fillStyle = '#ffd27a';
-      ctx.fillRect(px - 4, py - 4, 8, 8);
-      const px2 = fitFont(ctx, name, 'sans', 48 * sx, h * 0.062, 0.04);
-      ctx.lineWidth = Math.max(3, px2 * 0.22);
-      ctx.strokeText(name, px, py + h * 0.07);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(name, px, py + h * 0.07);
-    }
-    // you are here
+    // the places and where you stand, as marks under the lettering
     const [hx, hy] = at(t.x, t.z);
+    const dot = Math.max(5, h * 0.03);
+    ctx.fillStyle = '#ffd27a';
+    for (const [, x, z] of PLACES) {
+      const [px, py] = at(x, z);
+      ctx.fillRect(px - 4, py - 4, 8, 8);
+    }
     ctx.fillStyle = '#ff3b3b';
     ctx.beginPath();
-    ctx.arc(hx, hy, Math.max(5, h * 0.035), 0, Math.PI * 2);
+    ctx.arc(hx, hy, dot, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2;
     ctx.stroke();
-    const py2 = fitFont(ctx, 'YOU ARE HERE', 'sans', 60 * sx, h * 0.062, 0.04);
-    ctx.lineWidth = Math.max(3, py2 * 0.22);
-    ctx.strokeText('YOU ARE HERE', hx, hy - h * 0.075);
-    ctx.fillStyle = '#ff9a9a';
-    ctx.fillText('YOU ARE HERE', hx, hy - h * 0.075);
+    // lettering never sits on a mark or on other lettering: each label tries below, above, right and left of its mark, and the first free spot wins
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const spherePx = fitFont(ctx, 'SPHERE', 'sans', 36 * sx, h * 0.075, 0.15);
+    const sw = ctx.measureText('SPHERE').width;
+    ctx.strokeStyle = '#2b1a63';
+    ctx.lineWidth = Math.max(3, spherePx * 0.2);
+    ctx.lineJoin = 'round';
+    ctx.strokeText('SPHERE', cx, cy);
+    ctx.fillText('SPHERE', cx, cy);
+    const taken: Array<[number, number, number, number]> = [[cx - sw / 2, cy - spherePx / 2, cx + sw / 2, cy + spherePx / 2]];
+    const free = (r: [number, number, number, number]) => taken.every((o) => r[2] < o[0] || r[0] > o[2] || r[3] < o[1] || r[1] > o[3]);
+    const label = (text: string, px: number, py: number, fill: string, size: number, maxW: number): void => {
+      ctx.lineJoin = 'round';
+      const fpx = fitFont(ctx, text, 'sans', maxW, size, 0.04);
+      const tw = ctx.measureText(text).width;
+      const gap = Math.max(6, h * 0.035);
+      const spots: Array<[number, number, CanvasTextAlign]> = [
+        [px, py + gap + fpx / 2, 'center'],
+        [px, py - gap - fpx / 2, 'center'],
+        [px + gap + tw / 2, py, 'center'],
+        [px - gap - tw / 2, py, 'center'],
+      ];
+      for (const [lx, ly, al] of spots) {
+        const r: [number, number, number, number] = [lx - tw / 2, ly - fpx / 2, lx + tw / 2, ly + fpx / 2];
+        if (r[0] < pad || r[2] > pad + mw || r[1] < top || r[3] > top + mh || !free(r)) continue;
+        taken.push(r);
+        ctx.textAlign = al;
+        ctx.strokeStyle = '#0a0c13';
+        ctx.lineWidth = Math.max(3, fpx * 0.22);
+        ctx.strokeText(text, lx, ly);
+        ctx.fillStyle = fill;
+        ctx.fillText(text, lx, ly);
+        return;
+      }
+    };
+    // you are here first (it must always show), then the places
+    taken.push([hx - dot, hy - dot, hx + dot, hy + dot]);
+    for (const [, x, z] of PLACES) {
+      const [px, py] = at(x, z);
+      taken.push([px - 4, py - 4, px + 4, py + 4]);
+    }
+    label('YOU ARE HERE', hx, hy, '#ff9a9a', h * 0.06, 90 * sx);
+    for (const [name, x, z] of PLACES) {
+      const [px, py] = at(x, z);
+      label(name, px, py, '#ffffff', h * 0.058, 48 * sx);
+    }
     ctx.restore();
     ctx.letterSpacing = '0px';
   };
+}
+
+/** The map panel: its own 512 px canvas (the sign atlas is 96 px per metre, far too coarse for place names), lit from inside like the board. */
+function mapPanel(t: Totem, y: number, z: number): THREE.Mesh {
+  const pw = 512;
+  const ph = Math.round((pw * TOTEM.mapH) / TOTEM.mapW);
+  const c = document.createElement('canvas');
+  c.width = pw;
+  c.height = ph;
+  paintMap(t)(c.getContext('2d')!, pw, ph);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(TOTEM.mapW, TOTEM.mapH), new THREE.MeshBasicMaterial({ map: tex }));
+  m.position.set(0, y, z);
+  return m;
 }
 
 /** One totem: a slim black satin cabinet with white trim; from the top the Sphere logo, the animated LED board, and (at eye height) the map. */
@@ -150,7 +198,7 @@ function buildTotem(b: WorldBuilder, t: Totem, ledMat: THREE.Material): void {
   // directions and the map, at reading height
   const mapY = TOTEM_Y.mapY0 + TOTEM.mapH / 2;
   frame(0, mapY, TOTEM.mapW, TOTEM.mapH);
-  g.add(placed(letterFace(b, TOTEM.mapW, TOTEM.mapH, paintMap(t)), 0, mapY, z));
+  g.add(mapPanel(t, mapY, z));
   b.add(g, t.x, 0, t.z, t.yaw);
   b.collider(t.x - w / 2, t.x + w / 2, t.z - d / 2, t.z + d / 2, 0, h, true);
 }

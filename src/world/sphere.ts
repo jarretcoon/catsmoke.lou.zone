@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { looksUsable } from './usable';
+import { decor, looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
@@ -1016,7 +1016,9 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     }
   }
   // Balcony with a glass rail, the Level 200 doors and sign
-  usableDoor(CX + wallX - 0.17, CZ - 14.8, -1, 0, escTop, 1.2, 2);
+  // The dark Level 200 panel on the wall at the top of the escalators: behind it is the bowl's back wall (a solid 1.6 m, then the
+  // stands 17 m up), and the concourse a real Level 200 door opens on is not built. The balcony with its sign is the destination.
+  decor('door', CX + wallX - 0.17 - 1.2, CZ - 14.8, 'Level 200 panel at the top of the atrium escalators: the bowl’s solid back wall is behind it and the Level 200 concourse is not built, so the balcony and its sign are the scenery');
   whites.push(bx(2.8, 0.4, 2.8, white, -14.5, escTop - 0.2, -14.8));
   b.collider(CX - 15.9, CX - 13.1, CZ - 16.2, CZ - 13.4, escTop - 0.4, escTop);
   group.add(bx(0.04, 1.0, 2.8, glassRail, -15.88, escTop + 0.5, -14.8));
