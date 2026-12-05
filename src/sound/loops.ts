@@ -26,9 +26,12 @@ export type LoopKind =
   | 'rain' // a steady rain on streets and awnings (the weather system)
   | 'siren' // a Metro cruiser's wail
   | 'chirp' // an Animal Control van's two-tone warble
-  | 'rotor'; // the helicopter's blades
+  | 'rotor' // the helicopter's blades
+  | 'cabin' // inside a car on the road: tyres and air
+  | 'whine' // a Waymo's electric motor
+  | 'idle'; // an Uber's engine at idle, heard from inside
 
-export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club', 'rain', 'siren', 'chirp', 'rotor'];
+export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club', 'rain', 'siren', 'chirp', 'rotor', 'cabin', 'whine', 'idle'];
 
 /** Loops are drawn at this rate whatever the device runs at; the browser resamples them on playback. */
 export const LOOP_RATE = 24000;
@@ -81,6 +84,48 @@ interface Recipe {
 }
 
 const RECIPES: Record<Exclude<LoopKind, 'club'>, Recipe> = {
+  cabin: {
+    seconds: 6,
+    make(n, len, sr, r) {
+      // Inside a car on a road: the low rumble of the tyres, a soft mid hiss of road that breathes, and a little air.
+      const rumble = biquad(brownNoise(len, r), 'lowpass', 240, 0.7, sr);
+      const road = biquad(whiteNoise(len, r), 'bandpass', 650, 0.7, sr);
+      const air = biquad(whiteNoise(len, r), 'lowpass', 2200, 0.7, sr);
+      return sum(part(rumble, 0.8), part(shaped(road, n, (i) => 0.7 + 0.3 * wobble(i, n, 2, 0.5)), 0.35), part(air, 0.12));
+    },
+  },
+  whine: {
+    seconds: 6,
+    make(n, len, sr) {
+      // A Waymo's electric motor: a clean tone and its octaves, two copies a little apart (360 and 366 Hz, whole cycles in the
+      // loop) so the hum beats softly six times a second.
+      const out = new Float32Array(len);
+      for (let i = 0; i < len; i++) {
+        const t = i / sr;
+        out[i] =
+          (Math.sin(2 * Math.PI * 360 * t) + 0.7 * Math.sin(2 * Math.PI * 366 * t + 1) + 0.35 * Math.sin(2 * Math.PI * 720 * t) + 0.12 * Math.sin(2 * Math.PI * 1080 * t)) *
+          (0.88 + 0.12 * wobble(i, n, 1, 0));
+      }
+      return out;
+    },
+  },
+  idle: {
+    seconds: 6,
+    make(n, len, sr) {
+      // A gasoline engine at idle, heard from inside: 25 firings a second (150 in the loop), each a little different.
+      const pulses = 150;
+      const period = n / pulses;
+      const out = new Float32Array(len);
+      for (let k = 0; k * period < len; k++) {
+        const r = rng(7300 + (k % pulses));
+        const at = Math.round(k * period);
+        const thump = ring(Math.floor(0.045 * sr), sr, 78 + r() * 6, 0.012, 0.75 + 0.5 * r(), 0.2, 0.001);
+        for (let i = 0; i < thump.length && at + i < len; i++) out[at + i] += thump[i];
+      }
+      const low = biquad(brownNoise(len, rng(7201)), 'lowpass', 160, 0.7, sr);
+      return sum(part(biquad(out, 'lowpass', 320, 0.7, sr), 0.8), part(low, 0.3));
+    },
+  },
   siren: {
     seconds: 6,
     make(n, len, sr) {
