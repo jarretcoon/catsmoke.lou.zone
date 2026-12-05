@@ -22,7 +22,6 @@ import { canvasTex } from './themedKit';
 
 const ARIA_SHOWS: LedShow[] = [
   { name: 'CARBONE', sub: 'ARIA • LAS VEGAS', color: '#5a1a1a', art: 'singer' },
-  { name: 'JEWEL', sub: 'ARIA • LAS VEGAS', color: '#2a1a6a', art: 'dj' },
 ];
 
 /** The thin rounded "Aria" logotype (white on black, or white cut-out letters with no background). */
@@ -63,7 +62,7 @@ export function ariaMarquee(b: WorldBuilder, z = 253, xIn = -21.2, xOut = -12.6)
   const ledW = W - 1.0;
   const cy = y0 + 0.4 + ledH / 2;
   g.add(part(new THREE.BoxGeometry(W, ledH + 0.8, D), black, 0, cy, 0));
-  const led = new LedBoard('ARIA', ['ARIA RESORT & CASINO', 'THE SHOPS AT CRYSTALS', 'CATCH • JAVIER’S • BARDOT', 'VDARA HOTEL & SPA', 'ARIA POOL & CABANAS'], ['#1a2a4a', '#3a3a46', '#6a1a2a', '#1a4a4a', '#2a2a6a'], 256, 576).withShows(ARIA_SHOWS);
+  const led = new LedBoard('ARIA', ['ARIA RESORT & CASINO', 'THE SHOPS AT CRYSTALS', 'BARDOT • CARBONE', 'VDARA HOTEL & SPA', 'ARIA POOL & CABANAS'], ['#1a2a4a', '#3a3a46', '#6a1a2a', '#1a4a4a', '#2a2a6a'], 256, 576).withShows(ARIA_SHOWS);
   g.add(placed(ledFaces(led, ledW, ledH, D), 0, cy, 0));
   const capY = y0 + ledH + 0.8 + 2.1;
   g.add(part(new THREE.BoxGeometry(W, 4.2, D), black, 0, capY, 0));
@@ -82,7 +81,7 @@ export function ariaMarquee(b: WorldBuilder, z = 253, xIn = -21.2, xOut = -12.6)
   }
   b.collider(cx - W / 2, cx + W / 2, z - D / 2, z + D / 2, gateH, top, true);
   driveLed(b, led, cx, cy, z);
-  led.promises(cx, z, [['CATCH'], ['JAVIER’S'], ['BARDOT']], { JEWEL: ['JEWEL NIGHTCLUB'] }); // and its show slides: Carbone, Jewel ("jewel" is also in "jewellery")
+  led.promises(cx, z, [['BARDOT'], ['CARBONE']]); // and its show slide: Carbone (Catch, Javier's and Jewel have no spot: not on the board)
 }
 
 /** Tenant signs over the Crystals storefront bands (wall face at x, facing +x), and CRYSTALS on the drive side. */

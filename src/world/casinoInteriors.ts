@@ -1266,7 +1266,7 @@ function horseshoeRoom(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: 
     pokerTable(k, tx, tz, 0, tl, ppl, i * 7);
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
     // the spot is the table's own origin: authored in the table's frame, not in world metres
-    k.at(tx, 0, tz, 0, () => fixtureSpotLocal(b, k, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', lx: 0, lz: 0, radius: 2.4, gaming: true }));
+    k.at(tx, 0, tz, 0, () => fixtureSpotLocal(b, k, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'the WSOP room: a private game, buy in for a hand', lx: 0, lz: 0, radius: 2.4, gaming: true }));
   }
   // glass partition with a gap toward the floor + WSOP signs
   const cz = z0 + 0.1;

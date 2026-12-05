@@ -21,6 +21,7 @@ import { buildLinqPromenade } from './linqPromenade';
 import { highRollerBase } from './highRollerBase';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { looksUsable } from './usable';
+import { monAmiGabiSpot } from './monAmiGabi';
 
 /**
  * East side of Las Vegas Blvd, south → north:
@@ -169,6 +170,7 @@ function buildParis(b: WorldBuilder): void {
   }
   b.add(neonSign('MON AMI GABI', '#1f3a2a', '#f6e7c8', 6, 0.8, undefined, 0.08), 26.8, 3, 61, -Math.PI / 2);
   b.pickup(21.4, 1.1, 60.6, 2, 'Mon Ami Gabi Patio Pack', false);
+  monAmiGabiSpot(b, 21.0, 60.8); // the counter the Paris balloon's LED page names
 
   // The Montgolfier balloon marquee: NORTH end of the front, beside the Grand Bazaar (parisIcons.ts)
   parisBalloon(b, 25, 52.5);
