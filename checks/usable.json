@@ -22,7 +22,7 @@
       "total": 15
     },
     "door": {
-      "dead": 117,
+      "dead": 114,
       "total": 478
     },
     "escalator": {
@@ -34,8 +34,8 @@
       "total": 38
     },
     "led": {
-      "dead": 37,
-      "total": 76
+      "dead": 0,
+      "total": 40
     },
     "slot": {
       "dead": 0,

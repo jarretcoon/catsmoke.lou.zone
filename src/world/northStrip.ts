@@ -507,12 +507,12 @@ function buildFashionShow(b: WorldBuilder): void {
   const dome = mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe4e9ee, 0.3, 0.6), cx, cy, cz, true);
   dome.scale.set(rx, 1.9, rz);
   b.add(dome);
-  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', "NORDSTROM • SAKS • NEIMAN MARCUS • MACY'S"], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
+  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', 'ZARA • SEPHORA • NIKE • APPLE'], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
   const under = mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: cloudLed.tex }), cx, cy - 0.03, cz);
   under.rotation.x = HALF_PI;
   under.scale.set(rx * 0.98, rz * 0.98, 1);
   b.add(under);
-  cloudLed.promises(cx, cz, [['NORDSTROM'], ['SAKS'], ['NEIMAN MARCUS'], ["MACY'S"]]);
+  cloudLed.promises(cx, cz, [['ZARA'], ['SEPHORA'], ['NIKE'], ['APPLE']]); // the four department-store anchors are facades with no door: the page names shops that work
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x9fe0ff });
   const edge = mesh(new THREE.CylinderGeometry(1, 1, 0.45, 48, 1, true), edgeMat, cx, cy + 0.15, cz);
   edge.scale.set(rx + 0.02, 1, rz + 0.02);
