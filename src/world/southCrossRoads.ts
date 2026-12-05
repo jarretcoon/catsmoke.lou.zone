@@ -73,7 +73,7 @@ function buildReno(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): void {
       [0, 14],
       [wPts[0][0] - wPts[1][0] - 16, 999],
     ],
-    lights: { every: 17, first: 14 },
+    lights: { every: 17, first: 14, clear: [[23.4, 33.4]] }, // the tram guideway (x -44..-36, s 24.4..32.4 from the curb): the pole at s 31 moves to s 33.4, x -45
     palms: 10,
     zone: 'Reno Ave',
     mapLabel: 'W Reno Ave',

@@ -350,7 +350,9 @@ function buildDeanMartinRoadNetwork(b: WorldBuilder, mg: Merger): void {
   for (let z = -170; z <= 590; z += 32) {
     if (Math.abs(z - I15.harmonZ) < 12 || Math.abs(z - I15.tropZ) < 18 || Math.abs(z - I15.flamingoZ) < 13) continue;
     const cx = dmCenterX(z);
-    cobraPoleInto(mg, b, cx - 9.0, z, Math.PI / 2, 9.0, 2.6);
+    // Business Ln joins on the west side at z 176.3..183.8: the pole there stands just south of its mouth, not in it
+    const pz = z > 176 && z < 184 ? 186.5 : z;
+    cobraPoleInto(mg, b, cx - 9.0, pz, Math.PI / 2, 9.0, 2.6);
     if (z >= 398 && z <= 486 && Math.abs(z - 470) > 10) cobraPoleInto(mg, b, cx + 9.0, z, -Math.PI / 2, 9.0, 2.6);
     const p = new THREE.PlaneGeometry(14, 14);
     p.rotateX(-Math.PI / 2);
