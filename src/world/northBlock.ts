@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
-import { tower } from './buildings';
+import { stairs, tower } from './buildings';
 import { decor } from './usable';
 import './northBlockCatalogs';
 import { basic, bench, mat, mesh, palmTree, planter, trashCan } from './props';
@@ -507,9 +507,14 @@ export function buildNorthNeighbours(b: WorldBuilder, zDr: number, zEnd: number)
   const wingZ = tz1 + 4.5;
   b.box((wingX0 + wingX1) / 2, 0, wingZ, wingX0 - wingX1, 6.2, 9, cream, true);
   objs.push(boxM(wingX0 - wingX1 + 0.6, 0.5, 9.6, roof, (wingX0 + wingX1) / 2, 6.45, wingZ));
-  // second-floor walkway on the drive side + railing, stairs at the west end
+  // second-floor walkway on the drive side + railing, and the exterior stair at the far (east) end that reaches it
   const wz = wingZ + 4.5 + 0.9;
-  objs.push(boxM(wingX0 - wingX1, 0.22, 1.8, mat(0xcfc6b4, 0.85), (wingX0 + wingX1) / 2, 3.1, wz));
+  const deck = mat(0xcfc6b4, 0.85);
+  objs.push(boxM(wingX0 - wingX1, 0.22, 1.8, deck, (wingX0 + wingX1) / 2, 3.1, wz));
+  // the deck is walkable (Lou passes under it to the ground-floor doors): its underside clears his head, its top is the floor of the upper rooms
+  b.collider(wingX1, wingX0, wz - 0.9, wz + 0.9, 2.99, 3.21);
+  // 8 steps of 0.40 m, the last one flush with the deck's east end
+  stairs(b, wingX1 - 4, wz, '+x', 1.5, 3.21, 4, deck);
   objs.push(boxM(wingX0 - wingX1, 0.06, 0.06, rail, (wingX0 + wingX1) / 2, 4.1, wz + 0.88));
   for (let x = wingX1 + 0.5; x <= wingX0 - 0.3; x += 2.4) {
     objs.push(boxM(0.08, 1.0, 0.08, rail, x, 3.7, wz + 0.88));
@@ -519,8 +524,8 @@ export function buildNorthNeighbours(b: WorldBuilder, zDr: number, zEnd: number)
   const lit = shopGlass(b);
   for (let x = wingX1 + 1.6; x < wingX0 - 0.8; x += 3.0) {
     for (const y of [1.1, 4.25]) {
-      // a painted panel: the motel rooms are not modeled, and the upper walkway has no stair
-      decor('door', x, wingZ + 4.56 + 1.5, y > 2 ? 'second-floor room door on a walkway with no stair; the rooms are not modeled' : 'guest-room door, a painted panel; the motel rooms are not modeled');
+      // a painted panel: the motel rooms are not modeled (the walkway the upper ones open onto is real, with its stair)
+      decor('door', x, wingZ + 4.56 + 1.5, y > 2 ? 'second-floor room door on the walkway; the rooms are not modeled' : 'guest-room door, a painted panel; the motel rooms are not modeled');
       objs.push(boxM(0.95, 2.0, 0.06, teal, x, y, wingZ + 4.53));
       objs.push(boxM(1.1, 0.9, 0.06, lit, x + 1.2, y + 0.35, wingZ + 4.53));
     }
