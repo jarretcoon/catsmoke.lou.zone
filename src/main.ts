@@ -2266,7 +2266,7 @@ function trackZone(): void {
     lastZone = z;
     if (z !== 'Las Vegas Boulevard' && !S.stats.zonesVisited.includes(z)) {
       S.stats.zonesVisited.push(z);
-      if (started) showToast(`📍 Discovered: ${z} (${S.stats.zonesVisited.length} spots)`);
+      if (started) showToast(`📍 Discovered: ${z} (${S.stats.zonesVisited.length} ${S.stats.zonesVisited.length === 1 ? 'spot' : 'spots'})`);
       goals.check(S);
     }
   }
