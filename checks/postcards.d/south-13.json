@@ -1,0 +1,5 @@
+[
+  {"id": "south-t1-kiosks-day", "label": "Terminal 1 lobby: the self check-in kiosks in front of the check-in island, Lou at the Spirit kiosk (day)", "time": "day", "tp": [90, 0.3, 848.7], "face": 0, "cam": [3.1416, 0.2, 8], "maxCalls": 285},
+  {"id": "south-nyny-newsstand-day", "label": "New York-New York, Broadway: the newsstand with Lou at its counter (inside, day)", "time": "day", "tp": [-71.3, 0.3, 402.9], "face": 0, "cam": [3.1416, 0.15, 6], "maxCalls": 1170},
+  {"id": "south-nyny-hotdog-day", "label": "New York-New York, Central Park gate: the hot-dog cart with Lou at its serving side (inside, day)", "time": "day", "tp": [-71, 0.3, 417.4], "face": 1.5708, "cam": [-1.5708, 0.2, 6], "maxCalls": 1085}
+]
