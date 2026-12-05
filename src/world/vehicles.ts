@@ -3,6 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/Buff
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
+import { rainOnPaint } from './carRain';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -25,7 +26,7 @@ function std(color: number, roughness: number, metalness = 0): THREE.MeshStandar
   }
   return m;
 }
-const paintMat = (color: number) => std(color, 0.32, 0);
+const paintMat = (color: number) => rainOnPaint(std(color, 0.32, 0));
 const GLASS = () => std(0x1a2330, 0.1, 0.8);
 const BRIGHT = () => std(0xc9cdd4, 0.25, 0.85);
 const TRIM = () => std(0x17181c, 0.85, 0);

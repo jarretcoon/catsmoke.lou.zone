@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { moonLitFraction } from './sunPath';
 import type { WeatherState } from './weather';
+import { HABOOB_GLSL, haboobAmount, haboobBearing } from './haboob';
 
 /** Everything the sky needs to know for one frame. */
 export interface SkyFrame {
@@ -54,6 +55,8 @@ export class SkyDome {
     lightning: { value: 0 },
     anvil: { value: 0 },
     anvilAz: { value: 3.46 },
+    wall: { value: 0 },
+    wallAz: { value: 3.64 },
     cloudOff: { value: new THREE.Vector2() },
     octaves: { value: 4 },
   };
@@ -77,7 +80,7 @@ export class SkyDome {
         uniform vec3 moonDir; uniform vec3 moonRight; uniform vec3 moonUp; uniform vec3 moonL; uniform float moonLit;
         uniform float night; uniform float sunset; uniform float time;
         uniform float cover; uniform float overcast; uniform float dust; uniform float lightning;
-        uniform float anvil; uniform float anvilAz;
+        uniform float anvil; uniform float anvilAz; uniform float wall; uniform float wallAz;
         uniform vec2 cloudOff; uniform float octaves;
         varying vec3 vDir;
         float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
@@ -97,6 +100,8 @@ export class SkyDome {
         }
         // angle between two unit vectors, accurate for the tiny angles of a sun disc
         float angBetween(vec3 a, vec3 b) { return sqrt(max(2.0 * (1.0 - dot(a, b)), 0.0)); }
+
+        ${HABOOB_GLSL}
 
         // A thunderhead on the horizon: a cauliflower tower that spreads into a flat anvil at the top of the storm.
         // d is the view direction, az the cell's bearing, topH its height and spread the anvil's half-width (radians).
@@ -283,6 +288,15 @@ export class SkyDome {
             cloudA = min(1.0, cloudA + lightning * 0.25);
           }
           vec3 outCol = mix(behind, cloudCol, cloudA);
+          // the haboob: a wall of dust on the horizon upwind, in front of everything in the sky
+          if (wall > 0.01) {
+            vec2 hw = haboobWall(d, wallAz, wall, time);
+            if (hw.x > 0.003) {
+              vec3 wallCol = haboobColor(horizon, hw.y, sunColor, sunUp, night);
+              wallCol += lightning * vec3(0.4, 0.4, 0.5) * 0.5;
+              outCol = mix(outCol, wallCol, hw.x);
+            }
+          }
           // behind the cloud the stars and moon dim by the same amount: mix() above did that; add the flash to the open sky too
           outCol += lightning * vec3(0.18, 0.2, 0.3) * smoothstep(-0.05, 0.3, h) * (1.0 - cloudA);
           gl_FragColor = vec4(outCol, 1.0);
@@ -323,6 +337,8 @@ export class SkyDome {
     // thunderheads build over the Spring Mountains when the sky clouds up: some in a cloudy sky, big ones before and in a storm
     u.anvil.value = THREE.MathUtils.smoothstep(w.cloud, 0.3, 0.7) * (0.55 + 0.45 * w.overcast);
     u.anvilAz.value = 3.46 + w.cloudOffset.x * 0.02;
+    u.wall.value = haboobAmount(w);
+    u.wallAz.value = haboobBearing(w);
     // the moon's disc frame: right and up across the sky from where it hangs, and the light on it (phase + sun side)
     const md = this.moonDirOut.copy(f.moonDir).normalize();
     u.moonDir.value.copy(md);
