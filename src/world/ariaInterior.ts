@@ -152,7 +152,13 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
       chandeliers: false,
       bar: false,
       columns: false,
-      cashier: true,
+      cashier: false,
+      atm: false,
+      // hand-placed: the cage on the east wall between the door and the Sports Book, the ATM on the west wall by the lobby
+      wallFixtures: [
+        { kind: 'cage', side: 'east', u: 288.2, w: 5 },
+        { kind: 'atm', side: 'west', u: 270.5 },
+      ],
       sportsbook: false,
       highLimit: false,
       fill: 0.9,

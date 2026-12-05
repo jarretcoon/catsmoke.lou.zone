@@ -149,7 +149,9 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
       chandeliers: false,
       bar: false,
       columns: false,
-      cashier: true,
+      cashier: false,
+      // hand-placed: the cage on the north wall between the front desk and the Sportsbook
+      wallFixtures: [{ kind: 'cage', side: 'north', u: 42.6, w: 3.2 }],
       sportsbook: false,
       highLimit: false,
       fill: 0.9,
