@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { decor, looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
+import { lifeSpots } from './lifeSpots';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
 import { bakeGroup } from '../meshBake';
@@ -9,7 +10,9 @@ import { viewer, type WorldBuilder } from './builder';
 import { stairs } from './buildings';
 import { usableDoor } from './interiorKit';
 import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
-import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
+import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
+import { skinFrag } from './sphere/skinShaders';
+import { SHELL } from './sphere/spec';
 import { buildSphereDistrict } from './sphereDistrict';
 import { CX, CZ } from './sphereSiteLayout';
 
@@ -443,6 +446,17 @@ export function buildSphereVenue(b: WorldBuilder): void {
 }
 
 // ================================================================ exterior
+/**
+ * The skin's steel: the real dome's diagrid (7 rings of triangles from the lower edge to the top, the pucks hanging in it), at today's
+ * size. The look is scale-free (the same 7 bands whatever the radius), so the rib widths are the true ones scaled, a little heavier so
+ * they still read on a dome 2.6 times smaller; the shader is the lab's (sphere/skinShaders.ts).
+ */
+function skinGeom() {
+  const e0 = Math.asin((SKIN_Y0 - SKIN_CY) / R);
+  const bandH = ((Math.PI / 2 - e0) * R) / SHELL.ringBands;
+  return { R, E0: e0, bands: SHELL.ringBands, side: (bandH * 2) / Math.sqrt(3), nl: 640, ribW: 0.22, ringW: 0.3 };
+}
+
 function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number, t: number, night: number, camIn: boolean) => void } {
   // ---- The Exosphere: one ShaderMaterial draw
   const front = new THREE.Vector3(-1, 0.12, 0.25).normalize();
@@ -461,6 +475,7 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
     uBright: { value: 1 },
     uDay: { value: 1 },
     uCam: { value: new THREE.Vector3() },
+    uSun: { value: new THREE.Vector3(0, 1, 0) },
     uFront: { value: front },
     uRight: { value: right },
     uUp: { value: up2 },
@@ -469,7 +484,7 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
   const skinMat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: SKIN_VERT,
-    fragmentShader: SKIN_FRAG,
+    fragmentShader: skinFrag(skinGeom()),
     fog: true,
   });
   Object.assign(skinMat.uniforms, skinU);
@@ -576,6 +591,7 @@ function buildExterior(b: WorldBuilder): { skin: THREE.Mesh; update: (dt: number
     skinU.uBright.value = THREE.MathUtils.lerp(0.14, 0.95, nt);
     skinU.uDay.value = 1 - nt;
     skinU.uCam.value.copy(viewer.cam);
+    skinU.uSun.value.copy(viewer.sun);
     // The eye follows Lou
     lookWant.copy(viewer.cat).setY(viewer.cat.y + 0.6).sub(centre);
     if (!camIn) {
@@ -660,6 +676,24 @@ function buildPlaza(b: WorldBuilder): void {
         bl.userData.clutter = true;
         parts.push(bl);
       }
+    }
+  }
+  // The people in those lines (crowdLife.ts): two columns in the first lane, between the first and second row of belts, each
+  // walking in toward the middle of the doors, an usher where they meet
+  {
+    const laneX = CX + (BASE_R + 6.8) * dir.x;
+    const laneZ = CZ + (BASE_R + 6.8) * dir.y;
+    for (const sg of [-1, 1]) {
+      lifeSpots.showLines.push({
+        x: laneX + sg * 0.9 * tan.x,
+        y: 0,
+        z: laneZ + sg * 0.9 * tan.y,
+        yaw: Math.atan2(-sg * tan.x, -sg * tan.y),
+        dx: sg * tan.x,
+        dz: sg * tan.y,
+        n: 5,
+        usher: sg > 0 ? 0x7a3cc8 : undefined,
+      });
     }
   }
   // Planters
