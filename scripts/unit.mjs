@@ -804,6 +804,35 @@ test('the Expo\'s corner wall sign is 36 ft and 32 ft long, 18.5 ft tall, bottom
   assert.deepEqual(SL.EXPO_SIGN.corner, [SL.EXPO.x0, SL.EXPO.z0], 'it wraps the hall\'s north-west corner');
   assert.ok(SL.EXPO_SIGN.northLen < SL.EXPO.x1 - SL.EXPO.x0 && SL.EXPO_SIGN.westLen < SL.EXPO.z1 - SL.EXPO.z0, 'both walls are long enough for it');
 });
+// street lamps: 12-05 Jarret's phone photo showed a lamp pole standing in Westchester Dr just past the Koval crosswalk (back-of-house's Koval Ln lamps ran
+// from z -282, inside Westchester's lane), and a second stood in the road at Koval's jog (182, -289); neither is allowed again
+test('the district has its street lamps listed (Sands, Manhattan, Koval, Westchester, back-of-house\'s Koval run, the Expo apron)', () => {
+  const lamps = SL.streetLamps();
+  assert.ok(lamps.length >= 30, `${lamps.length} lamps`);
+  for (const on of ['Sands Ave', 'Manhattan St', 'Koval Ln', 'Koval Ln (jog)', 'Westchester Dr', 'Koval Ln (back-of-house run)', 'Expo apron']) {
+    assert.ok(lamps.some((l) => l.on === on), `no lamp on ${on}`);
+  }
+});
+test('no street lamp\'s pole stands on a road lane or a crosswalk', () => {
+  const bad = SL.streetLamps().map((l) => ({ l, why: SL.lampConflict(l) })).filter((e) => e.why);
+  assert.deepEqual(bad.map((e) => `${e.l.on} (${e.l.x.toFixed(1)}, ${e.l.z.toFixed(1)}) on ${e.why}`), []);
+});
+test('the old lamps that stood in the road would fail that test (the lamp past the Koval crosswalk, the jog lamp)', () => {
+  assert.ok(SL.lampConflict({ on: 'old', x: SL.KOVAL_X + 5.4, z: -282, rot: Math.PI }), 'the lamp at (191.4, -282) stood in the road');
+  assert.ok(SL.lampConflict({ on: 'old', x: SL.KOVAL_X - 4, z: SL.KOVAL_JOIN_Z + 6, rot: Math.PI }), 'the jog lamp at (182, -289) stood in the road');
+  assert.match(SL.lampConflict({ on: 'on the zebra', x: SL.KOVAL_X + 7.4, z: SL.WEST_Z + 4, rot: 0 }) ?? '', /Westchester Dr|the crossing Westchester at Koval/);
+});
+test('the crossings are where the paint is: Westchester at Koval covers x 191.8..195 and z -285.7..-274.3; back-of-house\'s Koval lamp at its corner is clear of it', () => {
+  const c = SL.CROSSWALKS.find((e) => e.name === 'Westchester at Koval');
+  const r = SL.crosswalkRect(c);
+  near(r.x0, SL.KOVAL_X + 7.4 - 1.6, 0.01, 'x0');
+  near(r.x1, SL.KOVAL_X + 7.4 + 1.6, 0.01, 'x1');
+  near(r.z0, SL.WEST_Z - 5.7, 0.01, 'z0');
+  near(r.z1, SL.WEST_Z + 5.7, 0.01, 'z1');
+  const corner = SL.kovalEastLamps().find((l) => l.z > SL.WEST_Z && l.z < SL.WEST_Z + 9);
+  assert.ok(corner, 'the junction keeps a lamp at its south-east corner');
+  assert.ok(SL.rectGap({ name: 'foot', x0: corner.x - SL.LAMP_FOOT, x1: corner.x + SL.LAMP_FOOT, z0: corner.z - SL.LAMP_FOOT, z1: corner.z + SL.LAMP_FOOT }, r) > 0.5, 'half a metre off the crossing');
+});
 
 if (failed.length) {
   console.error(`unit: ${failed.length} failed, ${passed} passed`);

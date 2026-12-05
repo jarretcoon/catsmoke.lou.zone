@@ -9,7 +9,7 @@ import { bakeStatic } from './staticBatch';
 import { bench, desertPlantKit, mat, mesh, palmTree, signalLamps, trafficSignal, trashCan } from './props';
 import { CX, CZ } from './sphere';
 import { buildExpoCornerSign, buildSphereTotems } from './sphereSigns';
-import { BAY, EXPO, KOVAL_CTRL, KOVAL_JOIN_Z, KOVAL_N, KOVAL_X, MAN_X, MINOR_HALF, SANDS_HALF, SANDS_Z, WEST_Z } from './sphereSiteLayout';
+import { BAY, CROSSWALKS, EXPO, KOVAL_CTRL, KOVAL_JOIN_Z, KOVAL_N, KOVAL_X, MAN_X, MINOR_HALF, SANDS_HALF, SANDS_Z, WEST_Z, kovalLamps, manhattanLamps, westchesterLamps } from './sphereSiteLayout';
 import { fitFont, letterFace, letters, placed } from './signKit';
 import { streetBlade } from './stripSigns';
 import { parkingLotMaterial, worldPlane } from './streetTextures';
@@ -408,7 +408,8 @@ function makeMaterials(b: WorldBuilder) {
     return b.nightGlow(m, 0.02, 0.8);
   })();
   const blackSteel = mat(0x15171b, 0.5, 0.5);
-  const glassLobby = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.08, metalness: 0.6, emissive: 0xffd9a8, emissiveIntensity: 0.05 }), 0.05, 0.5);
+  // (night 0.5 read as a flat cream wall under bloom from across Westchester Dr: a lit lobby behind glass is dimmer than that)
+  const glassLobby = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.08, metalness: 0.6, emissive: 0xffd9a8, emissiveIntensity: 0.05 }), 0.05, 0.2);
   const ledViolet = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x2a2440, emissive: 0xb07dff, emissiveIntensity: 0.2, roughness: 0.4 }), 0.2, 1.7);
   const tentWhite = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.8, emissive: 0xfff4e0, emissiveIntensity: 0.0, side: THREE.DoubleSide }), 0, 0.35);
   // the same concrete pushed back in depth: the base under lots and plazas, which must never win over them
@@ -850,12 +851,8 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
       layer(m.paint, g);
     }
   };
-  bars(KOVAL_N, SANDS_Z + SANDS_HALF + 2.5, 'x', 8.4); // across Koval at Sands
-  bars(KOVAL_N - 7.5, SANDS_Z - 1.6, 'z', 22); // across Sands, west leg
-  bars(MAN_X, SANDS_Z + SANDS_HALF + 2.5, 'x', 10.8); // across Manhattan
-  bars(MAN_X + 9.5, SANDS_Z, 'z', 22); // across Sands, east leg
-  bars(KOVAL_X + 7.4, WEST_Z, 'z', 10.8); // across Westchester at Koval
-  bars(MAN_X - 9.5, WEST_Z, 'z', 10.8); // across Westchester at Manhattan (the rideshare corner)
+  // (the six crossings are sphereSiteLayout.ts's CROSSWALKS, so the unit test knows where the paint is)
+  for (const c of CROSSWALKS) bars(c.x, c.z, c.along, c.span);
   // stop bars
   for (const [x, z, w, d] of [
     [KOVAL_N + 2.2, SANDS_Z + SANDS_HALF + 5, 4.4, 0.45],
@@ -937,27 +934,29 @@ function buildRoads(b: WorldBuilder, sands: Line, R: () => number): { sandsGo: (
       lightPool(b, x - n[0] * side * 3, z - n[1] * side * 3, 14);
     }
   }
-  for (let z = SANDS_Z + 30; z < BAY.z1 - 5; z += 34) {
+  // (Manhattan, Koval and Westchester's lamps are sphereSiteLayout.ts's: the unit test keeps every pole off the roads and crossings. The jog's one
+  // stands on the Expo apron's sidewalk with its arm over the road; it used to stand on the asphalt)
+  for (const lamp of manhattanLamps()) {
     const l = cobraLight(b);
-    l.position.set(MAN_X + MINOR_HALF + 0.8, 0, z);
-    l.rotation.y = Math.PI;
+    l.position.set(lamp.x, 0, lamp.z);
+    l.rotation.y = lamp.rot;
     b.add(l);
-    lightPool(b, MAN_X + 2, z, 12);
+    lightPool(b, MAN_X + 2, lamp.z, 12);
   }
   // Koval Ln's straight run beside the garage, and its jog (back-of-house's lights start south of the jog)
-  for (const [lx, lz] of [[KOVAL_N + MINOR_HALF + 0.8, SANDS_Z + 34], [KOVAL_N + MINOR_HALF + 0.8, SANDS_Z + 68], [KOVAL_X - 4, KOVAL_JOIN_Z + 6]]) {
+  for (const lamp of kovalLamps()) {
     const l = cobraLight(b);
-    l.position.set(lx, 0, lz);
-    l.rotation.y = Math.PI;
+    l.position.set(lamp.x, 0, lamp.z);
+    l.rotation.y = lamp.rot;
     b.add(l);
-    lightPool(b, lx - 2.5, lz, 12);
+    lightPool(b, lamp.x + Math.cos(lamp.rot) * 2.5, lamp.z, 12); // under the arm: it reaches +x at rot 0, -x at rot PI
   }
-  for (let x = KOVAL_X + 20; x < MAN_X - 10; x += 34) {
+  for (const lamp of westchesterLamps()) {
     const l = cobraLight(b);
-    l.position.set(x, 0, WEST_Z + MINOR_HALF + 0.8);
-    l.rotation.y = Math.PI / 2;
+    l.position.set(lamp.x, 0, lamp.z);
+    l.rotation.y = lamp.rot;
     b.add(l);
-    lightPool(b, x, WEST_Z + 2, 12);
+    lightPool(b, lamp.x, WEST_Z + 2, 12);
   }
   // RTC bus stops: "Eastbound Sands after Koval" and "Southbound Koval after Sands" (real stop names)
   busStop(b, KOVAL_N + 17, SANDS_Z + SANDS_HALF + 2.2, Math.PI, 'SANDS AV & KOVAL LN', R);

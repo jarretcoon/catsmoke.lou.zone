@@ -177,7 +177,8 @@ export interface TowerOpts {
 }
 
 const glowMats = new Map<string, THREE.MeshStandardMaterial>();
-function glowMaterial(b: WorldBuilder, color: number, base: number, day: number, night: number): THREE.MeshStandardMaterial {
+/** One cached night-glowing material per (colour, base, day, night): towers' storefront bands, and a parking garage's tubes (backOfHouse.ts garageGlow). */
+export function glowMaterial(b: WorldBuilder, color: number, base: number, day: number, night: number): THREE.MeshStandardMaterial {
   const key = `${color}|${base}|${day}|${night}`;
   let m = glowMats.get(key);
   if (!m) {

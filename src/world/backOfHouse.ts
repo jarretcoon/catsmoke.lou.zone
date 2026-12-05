@@ -4,12 +4,13 @@ import type { WorldBuilder } from './builder';
 import { noteParkedGroup } from './carPool';
 import { buildBoxTruck } from './trucks';
 import { spawnBoxTruck } from './rig';
-import { stairs } from './buildings';
+import { glowMaterial, stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
 import { decor } from './usable';
 import { CUT } from './i15Cut';
+import { kovalEastLamps } from './sphereSiteLayout';
 import { spawnExcavator } from './worksites';
 
 /**
@@ -104,6 +105,12 @@ export function lampGlow(b: WorldBuilder): THREE.MeshStandardMaterial {
   if (glowMat) return glowMat;
   glowMat = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.1, roughness: 0.3 }), 0.08, 2.6);
   return glowMat;
+}
+/** A parking garage's lit ceiling tubes and its stair-tower window: a warm white that stays under the bloom threshold (0.9). Real garages are dim from the street;
+ *  these were lampGlow's 2.6, which bloomed the whole deck into a white block and the tower's strip into a beam. */
+export const GARAGE_GLOW_NIGHT = 0.6;
+export function garageGlow(b: WorldBuilder): THREE.MeshStandardMaterial {
+  return glowMaterial(b, 0xffd9a0, 0x1c2430, 0.05, GARAGE_GLOW_NIGHT);
 }
 let signGlowRegistered = false;
 export function signs(b: WorldBuilder): THREE.MeshStandardMaterial {
@@ -647,7 +654,7 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
         }
       }
       if (k > 0 || levels > 0) {
-        for (let x = x0 + 6; x < x1 - 5; x += 8) for (let z = z0 + 4; z < z1 - 3; z += 9) part(b.root, BX(1.2, 0.06, 0.14), lampGlow(b), x, y + H - 0.33, z);
+        for (let x = x0 + 6; x < x1 - 5; x += 8) for (let z = z0 + 4; z < z1 - 3; z += 9) part(b.root, BX(1.2, 0.06, 0.14), garageGlow(b), x, y + H - 0.33, z);
       }
     }
     // perimeter parapets (low, walkable-over for a cat) on the decks
@@ -700,7 +707,7 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   const sx = x1 - 2.5;
   const sz = z1 + 2.4;
   b.box(sx, 0, sz, 4.6, top + 3.2, 4.4, K.stucco, true);
-  b.add(new THREE.Mesh(BX(1.2, top + 1.5, 0.08), lampGlow(b)), sx, (top + 1.5) / 2 + 0.6, sz + 2.22);
+  b.add(new THREE.Mesh(BX(0.8, top + 1.5, 0.08), garageGlow(b)), sx, (top + 1.5) / 2 + 0.6, sz + 2.22);
   // walkable stair up the outside of the tower is the ramps; a sign on the street face
   const sign = new THREE.Mesh(signGeometry('garage', 6, 0.72, 0.12), signs(b));
   const cx = (x0 + x1) / 2;
@@ -994,14 +1001,14 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
     [11, 432],
   ]) serviceRoad(b, X - 0.01, z0, X + 0.01, z1, z0 === -296 ? 'Koval Ln' : undefined);
   b.zone('Koval Ln', X - 5, X + 5, -296, 432);
-  for (let z = -282; z < 430; z += 36) {
-    if (Math.abs(z) < 14) continue;
+  // the lamps' spots are sphereSiteLayout.ts's (the unit test keeps every one off the roads and crossings; the first used to stand in Westchester Dr)
+  for (const lamp of kovalEastLamps()) {
     const l = cobraLight(b);
-    l.position.set(X + 5.4, 0, z);
-    l.rotation.y = Math.PI;
+    l.position.set(lamp.x, 0, lamp.z);
+    l.rotation.y = lamp.rot;
     b.add(l);
-    b.collider(X + 5.2, X + 5.6, z - 0.2, z + 0.2, 0, 9, true);
-    lightPool(b, X + 2.6, z, 12);
+    b.collider(lamp.x - 0.2, lamp.x + 0.2, lamp.z - 0.2, lamp.z + 0.2, 0, 9, true);
+    lightPool(b, lamp.x - 2.8, lamp.z, 12);
   }
   utilityLine(b, 199.5, -60, 428, 36);
   streetName(b, 'koval', X - 5.2, -12.5, -Math.PI / 2);

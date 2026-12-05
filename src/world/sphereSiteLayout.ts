@@ -150,6 +150,117 @@ export const BLOCKS: Rect[] = [
  *  this line; the violet ring on the paving is at 33.6. */
 export const SPHERE_FOOT = 25.2;
 
+// ---------------------------------------------------------------- crosswalks and street lamps (no lamp pole stands on a road or a crosswalk)
+/** back-of-house's Koval Ln, from the jog (KOVAL_JOIN_Z) south, is a 9 m service road: its asphalt is this far either side of x KOVAL_X. */
+export const BOH_KOVAL_HALF = 4.5;
+export const LANES_SOUTH: Lane[] = [{ name: 'Koval Ln (back-of-house run)', pts: [[KOVAL_X, KOVAL_JOIN_Z - 1], [KOVAL_X, -180]], half: BOH_KOVAL_HALF }];
+
+/** A zebra crossing: bars 0.6 m wide, 1.2 m apart, `span` metres of them, each 3.2 m long (sphereDistrict.ts bars()). */
+export interface Crosswalk {
+  name: string;
+  x: number;
+  z: number;
+  /** the way the bars are laid side by side */
+  along: 'x' | 'z';
+  span: number;
+}
+export const CROSSWALKS: Crosswalk[] = [
+  { name: 'Koval at Sands', x: KOVAL_N, z: SANDS_Z + SANDS_HALF + 2.5, along: 'x', span: 8.4 },
+  { name: 'Sands, west leg', x: KOVAL_N - 7.5, z: SANDS_Z - 1.6, along: 'z', span: 22 },
+  { name: 'Manhattan at Sands', x: MAN_X, z: SANDS_Z + SANDS_HALF + 2.5, along: 'x', span: 10.8 },
+  { name: 'Sands, east leg', x: MAN_X + 9.5, z: SANDS_Z, along: 'z', span: 22 },
+  { name: 'Westchester at Koval', x: KOVAL_X + 7.4, z: WEST_Z, along: 'z', span: 10.8 },
+  { name: 'Westchester at Manhattan', x: MAN_X - 9.5, z: WEST_Z, along: 'z', span: 10.8 },
+];
+/** The ground a crossing's bars cover. */
+export function crosswalkRect(c: Crosswalk): Rect {
+  const long = Math.floor(c.span / 1.2) * 0.6 + 0.3;
+  return c.along === 'x'
+    ? { name: c.name, x0: c.x - long, x1: c.x + long, z0: c.z - 1.6, z1: c.z + 1.6 }
+    : { name: c.name, x0: c.x - 1.6, x1: c.x + 1.6, z0: c.z - long, z1: c.z + long };
+}
+
+/** Where a street lamp stands (the pole's foot) and which way its arm points (a rotation about y; cobra heads reach +x at 0). */
+export interface Lamp {
+  /** which road it lights, for the notes */
+  on: string;
+  x: number;
+  z: number;
+  rot: number;
+}
+/** How far a cobra pole's foot may reach from its centre (the lot light's 0.6 m plinth is the widest). */
+export const LAMP_FOOT = 0.3;
+/** Sands Ave's lamps stand this far from its centreline: a metre outside the asphalt. */
+export const SANDS_LAMP_OFFSET = SANDS_HALF + 1.0;
+
+/** Sands Ave's lamps: every 34 m along both sides from d 50 (d = metres from the Strip crossing, x 40), skipping 10 m either side of the two side streets. */
+export function sandsLamps(dKoval: number, dMan: number, dEnd: number): Lamp[] {
+  const out: Lamp[] = [];
+  for (let d = 50; d < dEnd; d += 34) {
+    if (Math.abs(d - dKoval) < 10 || Math.abs(d - dMan) < 10) continue;
+    for (const side of [-1, 1]) out.push({ on: 'Sands Ave', x: 40 + d + side * 8, z: SANDS_Z + side * SANDS_LAMP_OFFSET, rot: side * (Math.PI / 2) });
+  }
+  return out;
+}
+/** Manhattan St's lamps: its east verge, every 34 m from 30 m south of Sands. */
+export function manhattanLamps(): Lamp[] {
+  const out: Lamp[] = [];
+  for (let z = SANDS_Z + 30; z < BAY.z1 - 5; z += 34) out.push({ on: 'Manhattan St', x: MAN_X + MINOR_HALF + 0.8, z, rot: Math.PI });
+  return out;
+}
+/** Koval Ln beside the Wynn garage (two on its east verge) and the one at the jog, on the west sidewalk (the Expo's apron), its arm reaching over the road. */
+export function kovalLamps(): Lamp[] {
+  const east = KOVAL_N + MINOR_HALF + 0.8;
+  return [
+    { on: 'Koval Ln', x: east, z: SANDS_Z + 34, rot: Math.PI },
+    { on: 'Koval Ln', x: east, z: SANDS_Z + 68, rot: Math.PI },
+    { on: 'Koval Ln (jog)', x: KOVAL_X - BOH_KOVAL_HALF - 1.9, z: KOVAL_JOIN_Z + 6, rot: 0 },
+  ];
+}
+/** Westchester Dr's lamps: its south verge, every 34 m from 20 m east of Koval. */
+export function westchesterLamps(): Lamp[] {
+  const out: Lamp[] = [];
+  for (let x = KOVAL_X + 20; x < MAN_X - 10; x += 34) out.push({ on: 'Westchester Dr', x, z: WEST_Z + MINOR_HALF + 0.8, rot: Math.PI / 2 });
+  return out;
+}
+/** Back-of-house's Koval Ln lamps (backOfHouse.ts): its east verge every 36 m from z -282 to the south end, none within 14 m of z 0. Westchester Dr crosses the
+ *  road at z -280, so the lamp that fell at z -282 stood in its lane, just past the crossing; it now stands on the corner, on Westchester's south footway
+ *  (clear of the asphalt, the crossing and the kerbs), its arm still reaching over Koval Ln, so the junction keeps its light. */
+export const KOVAL_EAST_LAMP_X = KOVAL_X + 5.4;
+export function kovalEastLampBlocked(z: number): boolean {
+  return Math.abs(z - WEST_Z) < MINOR_HALF + 3.5;
+}
+export function kovalEastLamps(zEnd = 430): Lamp[] {
+  const out: Lamp[] = [];
+  for (let z = -282; z < zEnd; z += 36) {
+    if (Math.abs(z) < 14) continue;
+    out.push({ on: 'Koval Ln (back-of-house run)', x: KOVAL_EAST_LAMP_X, z: kovalEastLampBlocked(z) ? WEST_Z + MINOR_HALF + 0.8 : z, rot: Math.PI });
+  }
+  return out;
+}
+/** The Venetian Expo's apron lights on Koval's west kerb: lot lights every 8 m. */
+export function expoApronLamps(): Lamp[] {
+  const out: Lamp[] = [];
+  for (let z = -276; z < -244; z += 8) out.push({ on: 'Expo apron', x: EXPO.x1 + 2.6, z, rot: 0 });
+  return out;
+}
+/** Every street lamp the district's roads own (the roads run from Sands Ave to the south end of the bay). */
+export function streetLamps(): Lamp[] {
+  const dK = KOVAL_N - 40;
+  const dM = MAN_X - 40;
+  const dEnd = BAY.x1 + 2 - 40;
+  return [...sandsLamps(dK, dM, dEnd), ...manhattanLamps(), ...kovalLamps(), ...westchesterLamps(), ...kovalEastLamps(BAY.z1), ...expoApronLamps()];
+}
+/** What a lamp's foot stands on, if anything bad: a road lane (its asphalt) or a crossing. Null when it stands clear. */
+export function lampConflict(l: Lamp): string | null {
+  for (const lane of [...LANES, ...LANES_SOUTH]) {
+    if (laneGap(lane, l.x, l.z) < LAMP_FOOT) return lane.name;
+  }
+  const foot: Rect = { name: 'lamp', x0: l.x - LAMP_FOOT, x1: l.x + LAMP_FOOT, z0: l.z - LAMP_FOOT, z1: l.z + LAMP_FOOT };
+  for (const c of CROSSWALKS) if (rectGap(foot, crosswalkRect(c)) <= 0) return `the crossing ${c.name}`;
+  return null;
+}
+
 // ---------------------------------------------------------------- the clearance test
 function segDist(px: number, pz: number, a: V2, b: V2): number {
   const dx = b[0] - a[0];
