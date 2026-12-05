@@ -78,6 +78,9 @@ export function skybridgeLift(b: WorldBuilder, s: SkybridgeLiftSpec): void {
         target = top;
         cab.position.y = cabY + CAB_H / 2;
       },
+      onExit: () => {
+        target = g0; // the empty cab goes back down to the foot, so the next rider boards it there
+      },
       wantsExit: () => Math.abs(cabY - top) < 0.05,
       boardPrompt: `Press [G] — ${s.name} up to the skybridge`,
       ridingPrompt: 'Going up to the skybridge…',
@@ -97,6 +100,9 @@ export function skybridgeLift(b: WorldBuilder, s: SkybridgeLiftSpec): void {
         cabY = top;
         target = g0;
         cab.position.y = cabY + CAB_H / 2;
+      },
+      onExit: () => {
+        target = g0;
       },
       wantsExit: () => Math.abs(cabY - g0) < 0.05,
       boardPrompt: `Press [G] — ${s.name} down to the street`,
