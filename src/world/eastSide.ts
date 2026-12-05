@@ -256,7 +256,7 @@ function buildHorseshoe(b: WorldBuilder): void {
   let n = 0;
   for (let x = 29; x <= 47; x += 6) {
     for (let z = 24; z <= 50; z += 6.5) {
-      const open = n % 5 === 0 || n % 7 === 3;
+      const open = n % 5 === 0 || n % 7 === 3 || n === 2; // n 2 = Giordano's (x 29, z 37)
       const c = canopies[n % canopies.length];
       const g = new THREE.Group();
       g.add(mesh(new THREE.BoxGeometry(3.2, 2.2, 3.2), mat(open ? 0x5a4632 : 0x8a8f99, 0.7, open ? 0 : 0.6), 0, 1.1, 0, true));
