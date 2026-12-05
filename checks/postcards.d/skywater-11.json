@@ -1,0 +1,50 @@
+[
+  {
+    "id": "sky-potties-frontier-day",
+    "label": "The six porta-potties at the Frontier Lot load-out, each with a door, a handle and a green VACANT tab (day)",
+    "time": "day",
+    "tp": [
+      -63.7,
+      0.3,
+      -568.2
+    ],
+    "cam": [
+      0,
+      0.2,
+      5
+    ],
+    "maxCalls": 955
+  },
+  {
+    "id": "sky-potties-festival-day",
+    "label": "The ten porta-johns at the Festival Grounds, a column of doors facing the field (day)",
+    "time": "day",
+    "tp": [
+      -64,
+      0.3,
+      -889
+    ],
+    "cam": [
+      1.5708,
+      0.2,
+      5
+    ],
+    "maxCalls": 224
+  },
+  {
+    "id": "sky-potties-ballpark-day",
+    "label": "The four porta-potties on the ballpark site, each with a door (day)",
+    "time": "day",
+    "tp": [
+      93.8,
+      0.3,
+      468
+    ],
+    "cam": [
+      0,
+      0.2,
+      5
+    ],
+    "maxCalls": 1545
+  }
+]
