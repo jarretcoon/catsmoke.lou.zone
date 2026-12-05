@@ -1420,7 +1420,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
   sfx.startEngine(driving.spec.engine);
-  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} W/S gas & brake, A/D steer, Space handbrake, H honk, G to bail.`, 4200);
+  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} [W]/[S] gas & brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail.`, 4200);
   goals.check(S);
 }
 
@@ -2204,7 +2204,7 @@ function updatePrompt(): void {
   let text = '';
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (foodPrompt && !driving.active && !riding) text = foodPrompt;
-  else if (driving.active) text = 'Driving a stolen car — W/S gas/brake, A/D steer, Space handbrake, H honk, G to bail';
+  else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;

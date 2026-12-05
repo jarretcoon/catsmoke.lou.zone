@@ -13,6 +13,7 @@ import { addWater } from './waterSurface';
 import type { JetSpec } from './fountains';
 import { bellagioCasinoRoof, buildBellagioCasinoDressing, buildBellagioLobby } from './grandInteriors';
 import { buildViaBellagio } from './viaBellagio';
+import { buildBellagioPool } from './bellagioPool';
 import { buildCosmoExtras } from './cosmoExtras';
 import { buildAriaSign, buildBellagioGateway, buildCosmoSigns } from './westSigns';
 import { buildCaesarsCasinoDressing, buildForumShops, caesarsCasinoRoof } from './grandCaesars';
@@ -395,6 +396,8 @@ function buildBellagio(b: WorldBuilder): void {
   buildBellagioLobby(b);
   // Via Bellagio: the skylit shopping arcade from the porte-cochère to the Strip (south of the drive)
   buildViaBellagio(b);
+  // The pool courtyard behind the lobby, inside the arc of the tower (bellagioPool.ts)
+  buildBellagioPool(b);
 
   // Conservatory & Botanical Gardens — "Postcards From Christmas" (Nov 13 2026 – Jan 2 2027)
   buildConservatory(b);

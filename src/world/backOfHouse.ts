@@ -788,9 +788,13 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   b.pickup(x0 + 3, top + 0.4, z1 - 3, 3, `${label} Roof Pack`, false);
 }
 
-/** Resort pool deck: pools, coping, loungers in rows, umbrellas, cabanas, palms, a bar hut. */
-function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, pools: Array<[number, number, number, number]>, name: string, seed: number): void {
+/** Resort pool deck: pools, coping, loungers in rows, umbrellas, cabanas, palms, a bar hut.
+ *  opts (all optional, the defaults are the Caesars and MGM decks): bar = where the bar hut stands (x, z), cabanas = false for none,
+ *  palms = false for none. */
+export function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, pools: Array<[number, number, number, number]>, name: string, seed: number, opts: { bar?: [number, number]; cabanas?: boolean; palms?: boolean } = {}): void {
   const R = rng(seed);
+  const barX = opts.bar ? opts.bar[0] : x1 - 3;
+  const barZ = opts.bar ? opts.bar[1] : z1 - 4;
   b.add(new THREE.Mesh(worldPlane(x1 - x0, z1 - z0, (x0 + x1) / 2, 0.045, (z0 + z1) / 2, 1, 1), K.travertine));
   for (const [px, pz, w, d] of pools) {
     const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), K.water);
@@ -832,7 +836,7 @@ function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: numbe
     }
   }
   // cabanas along the deck edge (posts, roof, curtains)
-  for (let x = x0 + 3; x < x1 - 3; x += 5) {
+  for (let x = x0 + 3; opts.cabanas !== false && x < x1 - 3; x += 5) {
     const c = new THREE.Group();
     for (const cx of [-1.6, 1.6]) for (const cz of [-1.4, 1.4]) part(c, BX(0.12, 2.6, 0.12), K.white, cx, 1.3, cz);
     part(c, BX(3.6, 0.2, 3.2), K.canvasWhite, 0, 2.7, 0);
@@ -843,11 +847,11 @@ function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: numbe
     b.seat({ kind: 'cabana', x, y: 0.045, z: z0 + 2 - 0.6, h: 0.5, yaw: 0 }); // the daybed under the awning
   }
   // palms around the edges
-  for (let i = 0; i < 6; i++) b.add(palmTree(7 + R() * 2, false, seed + i), i % 2 ? x1 - 1.2 : x0 + 1.2, 0, z0 + 6 + (i >> 1) * ((z1 - z0 - 10) / 2));
+  for (let i = 0; opts.palms !== false && i < 6; i++) b.add(palmTree(7 + R() * 2, false, seed + i), i % 2 ? x1 - 1.2 : x0 + 1.2, 0, z0 + 6 + (i >> 1) * ((z1 - z0 - 10) / 2));
   // pool bar hut
-  b.box(x1 - 3, 0, z1 - 4, 4, 1.15, 2, mat(0x6a4a2e, 0.7), false);
+  b.box(barX, 0, barZ, 4, 1.15, 2, mat(0x6a4a2e, 0.7), false);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.4, 4), mat(0xc8a46a, 0.95));
-  roof.position.set(x1 - 3, 3.4, z1 - 4);
+  roof.position.set(barX, 3.4, barZ);
   roof.rotation.y = Math.PI / 4;
   b.add(roof);
   for (const [cx, cz] of [
@@ -856,8 +860,8 @@ function poolDeck(b: WorldBuilder, x0: number, x1: number, z0: number, z1: numbe
     [-1.8, 0.8],
     [1.8, 0.8],
   ])
-    b.add(new THREE.Mesh(CY(0.08, 0.08, 2.7, 6), K.wood), x1 - 3 + cx, 1.35, z1 - 4 + cz);
-  b.shopSpots.push({ kind: 'bar', position: new THREE.Vector3(x1 - 3, 0, z1 - 5.5), radius: 2.5, label: `${name} Bar` });
+    b.add(new THREE.Mesh(CY(0.08, 0.08, 2.7, 6), K.wood), barX + cx, 1.35, barZ + cz);
+  b.shopSpots.push({ kind: 'bar', position: new THREE.Vector3(barX, 0, barZ - 1.5), radius: 2.5, label: `${name} Bar` });
   b.zone(name, x0, x1, z0, z1);
   b.feature({ kind: 'plaza', x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, color: '#7fd4e8' });
 }
