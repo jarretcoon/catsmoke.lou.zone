@@ -13,7 +13,6 @@ import { driveLed, neonPanel } from './signKit';
 
 const PH_SHOWS: LedShow[] = [
   { name: 'BACKSTREET BOYS', sub: 'PH LIVE AT ZAPPOS • RESIDENCY', color: '#5a1a8a', art: 'band' },
-  { name: 'FANTASY', sub: 'PLANET HOLLYWOOD', color: '#8a1a4a', art: 'singer' },
   { name: 'V THEATER', sub: 'MIRACLE MILE SHOPS', color: '#1a3a8a', art: 'magic' },
 ];
 
