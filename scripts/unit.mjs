@@ -6,8 +6,10 @@ import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
+import * as SL from '../src/world/sphereSiteLayout.ts';
 
 let passed = 0;
 const failed = [];
@@ -451,6 +453,96 @@ test('2,000 random places on the old map all land on the real one', () => {
   assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
 });
 
+// ---------------------------------------------------------------- missions as data, and the goal line (6b-4)
+test('the missions: ids, order and step counts are pinned (a saved mission is only valid while they hold)', () => {
+  assert.deepEqual(
+    D.MISSIONS.map((m) => [m.id, m.steps.length]),
+    [['welcome', 2], ['first-hustle', 3], ['double-double', 2], ['whataburger-pity', 1], ['table-wars', 1], ['slots-a-fun', 1], ['card-sharp', 1], ['smoke-screen', 2], ['grand-theft-uber', 2], ['high-roller-smoke', 1], ['vape-god', 2], ['the-whale', 2]]
+  );
+  assert.deepEqual(D.MISSION_STEPS, Object.fromEntries(D.MISSIONS.map((m) => [m.id, m.steps.length])));
+});
+test('the missions are well formed', () => {
+  const ids = new Set(D.MISSIONS.map((m) => m.id));
+  assert.equal(ids.size, D.MISSIONS.length, 'unique ids');
+  for (const m of D.MISSIONS) {
+    assert.ok(m.at.length === 2 && m.at.every(Number.isFinite), `${m.id} offer position`);
+    assert.ok(m.reward.cash > 0 && m.reward.points > 0 && m.steps.length > 0, m.id);
+    if (m.after) assert.ok(ids.has(m.after) && m.after !== m.id, `${m.id} comes after a real mission`);
+    for (const s of m.steps) {
+      if (s.target) assert.ok(s.target.length === 3 && s.target.every(Number.isFinite), `${m.id} target`);
+      if (s.timeLimit) assert.ok(s.target && s.timeLimit > 0, `${m.id}: a timed step needs somewhere to go`);
+      if (s.requireDriving) assert.ok(s.target && s.timeLimit, `${m.id}: a driving step needs a target and a time limit`);
+    }
+    let a = m;
+    for (let hops = 0; a.after; hops++) {
+      a = D.MISSIONS.find((x) => x.id === a.after);
+      assert.ok(hops < D.MISSIONS.length, `${m.id}: the chain of "after" loops`);
+    }
+  }
+});
+test('every mission in the table survives the move at its own last step and is dropped one past the end', () => {
+  for (const m of D.MISSIONS) {
+    const at = (step) => S.migrateToReal(fullSave({ mission: { id: m.id, step, progress: 0 } }), TABLE, { missionSteps: D.MISSION_STEPS }).save.mission;
+    assert.deepEqual(at(m.steps.length - 1), { id: m.id, step: m.steps.length - 1, progress: 0 }, m.id);
+    assert.equal(at(m.steps.length), null, m.id);
+  }
+});
+test('legs on the compressed map: one is over half a mile, and it is the first (Welcome sign to the Bellagio fountains)', () => {
+  const long = [];
+  for (const m of D.MISSIONS) {
+    let prev = m.at;
+    m.steps.forEach((s, i) => {
+      if (!s.target) return;
+      const d = Math.hypot(s.target[0] - prev[0], s.target[2] - prev[1]);
+      if (d > T.LONG_LEG_METERS) long.push(`${m.id}:${i}`);
+      assert.ok(d < 900, `${m.id} step ${i} is ${Math.round(d)} m: a re-lay moved the story`);
+      prev = [s.target[0], s.target[2]];
+    });
+  }
+  assert.deepEqual(long, ['welcome:1']);
+});
+test('the goal line says what it always said on the compressed map', () => {
+  const old = (d) => ` • ${Math.round(d)} m`;
+  for (let i = 0; i < 1000; i++) {
+    const d = (i * 7.31) % 1500;
+    assert.equal(T.legLine(d), old(d));
+    assert.equal(T.legLine(d, T.LEG_STYLE_COMPRESSED), old(d));
+  }
+  assert.equal(T.formatDistance(275.4), '275 m');
+});
+test('distances at real size: feet under 1,000, miles after', () => {
+  const f = (m) => T.formatDistance(m, 'imperial');
+  assert.equal(f(0), '0 ft');
+  assert.equal(f(137), '450 ft');
+  assert.equal(f(300), '980 ft');
+  assert.equal(f(305), '0.2 mi');
+  assert.equal(f(1448), '0.9 mi');
+  assert.equal(f(3460), '2.1 mi');
+  assert.equal(f(7081), '4.4 mi');
+  assert.equal(f(-5), '0 ft');
+});
+test('durations on the goal line', () => {
+  assert.equal(T.formatDuration(0), '0 s');
+  assert.equal(T.formatDuration(32.6), '33 s');
+  assert.equal(T.formatDuration(89), '89 s');
+  assert.equal(T.formatDuration(90), '2 min');
+  assert.equal(T.formatDuration(665), '11 min');
+});
+test('a long leg gets its times, a short one does not', () => {
+  const real = { units: 'imperial', etas: true };
+  assert.equal(T.legLine(3460, real), ' • 2.1 mi · walk 11 min · sprint 6 min · ride 33 s', 'Welcome sign to Bellagio at real size');
+  assert.equal(T.legLine(800, real), ' • 0.5 mi', 'just under half a mile');
+  assert.equal(T.legLine(810, real).includes('walk'), true, 'just over');
+  assert.equal(T.legLine(137, real), ' • 450 ft');
+  const e = T.legEtas(7081);
+  near(e.walkSec / 60, 22.7, 0.05);
+  near(e.sprintSec / 60, 13.1, 0.05);
+  near(e.rideSec, 40, 0.001, 'the whole Strip');
+  assert.equal(e.rideFare, 23.25);
+  assert.equal(e.long, true);
+  assert.equal(T.legEtas(0).long, false);
+});
+
 // ---------------------------------------------------------------- the speed governor (6b-3)
 test('the cap at the plan\'s worked examples', () => {
   const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);
@@ -602,7 +694,7 @@ test('closed loop: a flat-out sport car on a straight road never reaches the unb
 });
 
 // ---------------------------------------------------------------- the usable check (src/world/usable.ts)
-const box = (minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
+const box =(minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
 const wall = (minX, maxX, minZ, maxZ) => box(minX, maxX, minZ, maxZ, 3, true);
 test('a door Lou can walk through works; a painted one does not', () => {
   // a wall along z = 10 with a 1.2 m gap at x -0.6..0.6
@@ -655,6 +747,62 @@ test('the report pairs each kind with something real and counts scenery apart', 
   assert.equal(r.decor, 1);
   assert.deepEqual(k.boxoffice.examples, [[8, 0]]);
   U.resetUsable();
+});
+
+// ---------------------------------------------------------------- the Sphere's signs (Clark County UC-23-0501; src/world/sphereSiteLayout.ts)
+test('the Sphere has the county\'s three freestanding signs, one in each portion it names', () => {
+  assert.deepEqual(SL.TOTEMS.map((t) => t.area).sort(), ['east-central', 'north', 'northwest']);
+});
+test('a totem is the county\'s size and its parts stack inside it: 18.5 x 3.8 ft, board 8.5 x 3.5, map 2.5, logo 0.5', () => {
+  const ft = (m) => m / SL.FT;
+  near(ft(SL.TOTEM.h), 18.5, 0.01, 'height ft');
+  near(ft(SL.TOTEM.w), 3.8, 0.01, 'width ft');
+  near(ft(SL.TOTEM.boardH), 8.5, 0.01, 'board height ft');
+  near(ft(SL.TOTEM.boardW), 3.5, 0.01, 'board width ft');
+  near(ft(SL.TOTEM.mapH), 2.5, 0.01, 'map height ft');
+  near(ft(SL.TOTEM.logoH), 0.5, 0.01, 'logo height ft');
+  assert.ok(SL.TOTEM_Y.mapY0 + SL.TOTEM.mapH <= SL.TOTEM_Y.boardY0, 'the map is under the board');
+  assert.ok(SL.TOTEM_Y.boardY0 + SL.TOTEM.boardH <= SL.TOTEM_Y.logoY0, 'the logo is over the board');
+  assert.ok(SL.TOTEM_Y.logoY0 + SL.TOTEM.logoH <= SL.TOTEM.h, 'the logo is inside the cabinet');
+  assert.ok(SL.TOTEM.mapW <= SL.TOTEM.w && SL.TOTEM.boardW <= SL.TOTEM.w, 'the panels fit the cabinet');
+});
+test('every totem stands more than 60 ft (18.3 m) back from the Sands Ave curb', () => {
+  for (const t of SL.TOTEMS) {
+    const back = t.z - (SL.SANDS_Z + SL.SANDS_HALF);
+    assert.ok(back >= SL.TOTEM.minFromSands, `${t.id} is ${back.toFixed(1)} m from the curb`);
+  }
+});
+test('no totem is within 3 m of a road lane, a lot\'s drive, the garage, the Plaza Entry, the tents or the Sphere (1 m is the hard line)', () => {
+  for (const t of SL.TOTEMS) {
+    const c = SL.totemClearance(t);
+    assert.ok(c.gap >= 3, `${t.id} is ${c.gap.toFixed(2)} m from ${c.what}`);
+  }
+});
+test('the check sees what it is for: the old LED pylon stood inside Koval Ln\'s jog', () => {
+  const koval = SL.LANES.find((l) => l.name === 'Koval Ln');
+  assert.ok(SL.laneGap(koval, SL.CX - 39.62, SL.CZ + 36) < -1, 'the old pylon spot is inside Koval\'s lane');
+  assert.ok(SL.laneGap(koval, SL.CX - 39, SL.CZ + 13) > 0, 'the old monument was beside it');
+});
+test('the totems are spread out, not bunched: at least 40 m apart', () => {
+  for (let i = 0; i < SL.TOTEMS.length; i++) {
+    for (let j = i + 1; j < SL.TOTEMS.length; j++) {
+      const a = SL.TOTEMS[i];
+      const b = SL.TOTEMS[j];
+      const d = Math.hypot(a.x - b.x, a.z - b.z);
+      assert.ok(d >= 40, `${a.id} and ${b.id} are ${d.toFixed(1)} m apart`);
+    }
+  }
+});
+test('the Expo\'s corner wall sign is 36 ft and 32 ft long, 18.5 ft tall, bottom 12.3 ft up (top 30.8 ft), under the hall\'s roof', () => {
+  const ft = (m) => m / SL.FT;
+  near(ft(SL.EXPO_SIGN.northLen), 36, 0.01, 'north wall ft');
+  near(ft(SL.EXPO_SIGN.westLen), 32, 0.01, 'west wall ft');
+  near(ft(SL.EXPO_SIGN.h), 18.5, 0.01, 'height ft');
+  near(ft(SL.EXPO_SIGN.bottom), 12.3, 0.01, 'bottom ft');
+  near(ft(SL.EXPO_SIGN.bottom + SL.EXPO_SIGN.h), 30.8, 0.01, 'top ft');
+  assert.ok(SL.EXPO_SIGN.bottom + SL.EXPO_SIGN.h < SL.EXPO.h, 'it is below the roof');
+  assert.deepEqual(SL.EXPO_SIGN.corner, [SL.EXPO.x0, SL.EXPO.z0], 'it wraps the hall\'s north-west corner');
+  assert.ok(SL.EXPO_SIGN.northLen < SL.EXPO.x1 - SL.EXPO.x0 && SL.EXPO_SIGN.westLen < SL.EXPO.z1 - SL.EXPO.z0, 'both walls are long enough for it');
 });
 
 if (failed.length) {
