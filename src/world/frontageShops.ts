@@ -20,5 +20,5 @@ export function buildFrontageShops(b: WorldBuilder): void {
   buildFrontageFlamingoSpring(b);
   buildMidStrip(b);
   buildFrontageNorthB(b); // Palazzo → Flamingo, east side, and the Caesars Strip side (north-b)
-  buildShowcaseCourt(b); // the Showcase Mall court behind Walgreens and the Polo Towers (south-20)
+  buildShowcaseCourt(b); // the Showcase Mall's tenants on the Showcase block and ABC Stores' back wall (south-20)
 }

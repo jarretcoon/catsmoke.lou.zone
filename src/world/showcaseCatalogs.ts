@@ -2,10 +2,10 @@ import type { AbcItem } from '../abcShop';
 import { CATALOGS } from '../shopCatalogs';
 
 /*
- * Menus for the Showcase Mall court (showcaseCourt.ts): the tenants the Strip's directory board lists for the Showcase
- * Mall at 3785 S Las Vegas Blvd (midStripDirectories.ts), checked against their own sites 12-05: Del Taco, Popeyes,
+ * Menus for the Showcase Mall tenants (showcaseCourt.ts): the tenants the Strip's directory board lists for the Showcase
+ * Mall at 3785 S Las Vegas Blvd (midStripDirectories.ts): Del Taco, Popeyes,
  * Sbarro, Raising Cane's, Happy Lemon and Rock N' Potato (#207) as food counters, and Burlington, Marshalls, Skechers,
- * Aerie, BrewDog, Hard Rock Cafe, Olive Garden and Outback Steakhouse as the shops and restaurants of the two-sided block.
+ * Aerie, BrewDog, Hard Rock Cafe, Olive Garden and Outback Steakhouse as the shops and restaurants of the Showcase block.
  * Same shop dialog and economy as the other Strip shops; prices are rounded 2026 Strip prices, the effects are cat logic.
  */
 

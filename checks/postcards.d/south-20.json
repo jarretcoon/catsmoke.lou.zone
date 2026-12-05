@@ -1,9 +1,9 @@
 [
-  {"id": "south-showcase-aerial-day", "label": "Showcase Mall court from above: the six food counters on the Polo Towers / Walgreens wall, the two-sided block and the plaza (day)", "time": "day", "tp": [42, 0.3, 325], "cam": [0, 1.4, 52], "maxCalls": 462},
-  {"id": "south-showcase-counters-day", "label": "Showcase Mall food counters on the Polo Towers / Walgreens rear wall, Sbarro and Raising Cane's, Lou on the promenade (day)", "time": "day", "tp": [31, 0.3, 325.5], "cam": [1.5708, 0.14, 9], "maxCalls": 1169},
-  {"id": "south-showcase-west-face-day", "label": "Showcase Mall block, west face: Burlington and Marshalls on the promenade (day)", "time": "day", "tp": [41, 0.3, 316.5], "cam": [-1.5708, 0.1, 11.5], "maxCalls": 605},
-  {"id": "south-showcase-west-face-south-day", "label": "Showcase Mall block, west face: Skechers and Aerie (day)", "time": "day", "tp": [41, 0.3, 333.5], "cam": [-1.5708, 0.1, 11.5], "maxCalls": 568},
-  {"id": "south-showcase-east-face-night", "label": "Showcase Mall block, east face at night: Hard Rock Cafe and Olive Garden patios on the plaza (night)", "time": "night", "tp": [58.5, 0.3, 322], "cam": [1.5708, 0.2, 9], "maxCalls": 1213},
-  {"id": "south-showcase-east-face-south-night", "label": "Showcase Mall block, east face at night: Olive Garden and Outback (night)", "time": "night", "tp": [58.5, 0.3, 333], "cam": [1.5708, 0.2, 9], "maxCalls": 1218},
-  {"id": "south-showcase-counters-night", "label": "Showcase Mall food counters at night: Del Taco and Popeyes (night)", "time": "night", "tp": [31, 0.3, 313.5], "cam": [1.5708, 0.18, 8], "maxCalls": 1058}
+  {"id": "south-showcase-east-north-day", "label": "Showcase block, east face north end: Olive Garden and BrewDog with patios on the lot (day)", "time": "day", "tp": [73.6, 0.3, 349], "cam": [1.5708, 0.14, 6], "maxCalls": 1309},
+  {"id": "south-showcase-east-south-day", "label": "Showcase block, east face south end: Burlington, Hard Rock Cafe and Outback (day)", "time": "day", "tp": [75, 0.3, 366], "cam": [1.5708, 0.14, 10], "maxCalls": 1344},
+  {"id": "south-showcase-east-night", "label": "Showcase block, east face at night: the lit fronts and patios (night)", "time": "night", "tp": [75, 0.3, 356], "cam": [1.5708, 0.14, 12], "maxCalls": 1268},
+  {"id": "south-showcase-walk-day", "label": "The walkway behind ABC Stores from its north end: Marshalls, Skechers and Aerie on the right, the food counters on the left (day)", "time": "day", "tp": [43.4, 0.3, 349], "cam": [3.14, 0.14, 8], "maxCalls": 1196},
+  {"id": "south-showcase-walk-night", "label": "The walkway behind ABC Stores at night (night)", "time": "night", "tp": [43.4, 0.3, 349], "cam": [3.14, 0.14, 8], "maxCalls": 1143},
+  {"id": "south-showcase-counters-day", "label": "Showcase food counters on ABC's east wall: Del Taco, Popeyes and Sbarro from the walkway (day)", "time": "day", "tp": [42.6, 0.3, 352.5], "cam": [2.9, 0.12, 4], "maxCalls": 1238},
+  {"id": "south-showcase-north-end-day", "label": "From the lot north of the Showcase block: the east face and the walkway mouth (day)", "time": "day", "tp": [60, 0.3, 336], "cam": [3.14, 0.16, 12], "maxCalls": 1178}
 ]
