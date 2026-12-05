@@ -51,8 +51,12 @@ bun run preview  # serve dist/ on http://localhost:5181
   (until then phones get the full model). Both are loaded with a content hash in the URL, so they can
   be cached for a year.
 - Loading (`src/loading.ts`): Lou's model and the Draco decoder start downloading before the Strip is
-  built, and the shaders of the opening view compile while Lou's model is parsed, with progress on the
-  title screen.
+  built. The Strip is built in steps (`buildVegasStripSteps` in `src/vegasWorld.ts`: the Strip itself, 17
+  districts, the seats, the batching; `BUILD_STEPS`), and `buildInStages` gives the browser a turn between them,
+  so the title screen shows "Building the Strip… 7 of 20 (31%)" and a bar (the bar is the build's steps, Lou's
+  download and the shaders, the build being 45% of it) instead of a frozen page; the title buttons are
+  disabled until "Ready". Then the shaders of the opening view compile while Lou's model is parsed. The check
+  waits for the "Ready" text only; a check build run with `?build=sync` builds in one piece, to compare the two.
 - Hosting: a Cloudflare Worker serving static assets (`wrangler.jsonc`). Merging to `main` deploys
   the live site, and every pull request gets a preview link. The Worker's own code (`worker/index.ts`)
   only runs for `/api/*`: today that's the anonymous game stats below.

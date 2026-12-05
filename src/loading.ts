@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { BuildStep } from './vegasWorld';
 
 // Getting from the link to "Ready" fast. Everything here starts the moment the game's code runs, before the
 // Strip is built: Lou's model (a lighter one on phones) and the Draco decoder start downloading. Once the
@@ -26,8 +27,10 @@ const louModel = __LOU_MODELS__[louPick === 'full' || louPick === 'lite' ? louPi
 const louUrl = new URL(`${import.meta.env.BASE_URL}${louModel.url}`, location.href).href;
 
 // ---------------------------------------------------------------- progress on the title screen
-const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false, done: false, shown: 0, note: '' };
+const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false, done: false, shown: 0, note: '', building: true, step: 0, steps: 0 };
 const LOU_PROGRAMS_GUESS = 8; // until his model is parsed, count his shaders as this many
+/** The share of the bar that is the Strip's build: about 12 of the 26 seconds of a cold load on a real GPU. The rest is Lou's download and the shaders. */
+const BUILD_WEIGHT = 0.45;
 let shownAt = 0;
 function showProgress(force = false): void {
   if (progress.done) return;
@@ -39,9 +42,16 @@ function showProgress(force = false): void {
   const lou = Math.min(1, progress.bytes / Math.max(1, louModel.bytes));
   const total = progress.shaders + (progress.louShadersKnown ? 0 : LOU_PROGRAMS_GUESS);
   const shaders = total ? progress.shadersDone / total : 0;
+  const built = progress.steps ? progress.step / progress.steps : 0;
   // Never step backwards (Lou's real shader count replaces the guess).
-  progress.shown = Math.max(progress.shown, Math.min(99, Math.round(100 * (0.4 * lou + 0.6 * shaders))));
-  el.textContent = progress.note || `Loading the Strip… ${progress.shown}%`;
+  progress.shown = Math.max(progress.shown, Math.min(99, Math.round(100 * (BUILD_WEIGHT * built + (1 - BUILD_WEIGHT) * (0.4 * lou + 0.6 * shaders)))));
+  const text = progress.building ? (progress.steps ? `Building the Strip… ${progress.step} of ${progress.steps} (${progress.shown}%)` : 'Building the Strip…') : `Loading the Strip… ${progress.shown}%`;
+  el.textContent = progress.note || text;
+  const fill = document.getElementById('title-bar-fill');
+  if (fill) {
+    fill.style.width = `${progress.shown}%`;
+    fill.parentElement?.setAttribute('aria-valuenow', String(progress.shown));
+  }
 }
 
 // ---------------------------------------------------------------- Lou's download
@@ -108,6 +118,56 @@ louBytes.then(
 );
 // Fetch and compile the Draco decoder now too, while the Strip builds.
 const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG).preload();
+
+// ---------------------------------------------------------------- the Strip's build, step by step
+/** The browser's next turn with a frame drawn (a background tab draws none: do not wait on one for long). */
+const nextPaint = () =>
+  new Promise<void>((resolve) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 100);
+  });
+
+/**
+ * Runs the Strip's build (src/vegasWorld.ts, buildVegasStripSteps) one step at a time and gives the browser a turn between steps,
+ * so the title screen draws its progress ("Building the Strip… 7 of 20 (31%)", the bar) instead of freezing for the 12 seconds
+ * the build takes. The steps run in the same order with the same code as the one-piece build, so the world is the same. A turn is
+ * taken only when 40 ms of work have gone by (several small steps share one) and never in a hidden tab, where timers are slowed
+ * to one a second and the build would take 20 times as long. The check (`?build=sync`, check builds only) can run it in one
+ * piece to compare the two. The title buttons stay disabled until "Ready" (index.html; main.ts enables them with Ready).
+ */
+export async function buildInStages<T>(steps: Generator<BuildStep, T, void>): Promise<T> {
+  const oneGo = import.meta.env.MODE === 'check' && new URLSearchParams(location.search).get('build') === 'sync';
+  let last: BuildStep | null = null;
+  let turnAt = performance.now();
+  let turns = 0;
+  for (;;) {
+    const r = steps.next();
+    if (r.done) {
+      if (last && last.k !== last.n) console.error(`The Strip's build reported ${last.k} of ${last.n} steps`);
+      progress.building = false;
+      showProgress(true);
+      // A window resized during a gap reached no listener (main.ts adds its own after this): say so once more, when it has them.
+      if (turns) setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
+      return r.value;
+    }
+    last = r.value;
+    progress.step = last.k;
+    progress.steps = last.n;
+    performance.mark(`build-step-${last.k}`);
+    showProgress(true);
+    if (!oneGo && !document.hidden && performance.now() - turnAt > 40) {
+      turns++;
+      await nextPaint();
+      turnAt = performance.now();
+    }
+  }
+}
 
 /** Lou's glTF, parsed (Draco geometry decodes in workers, WebP textures decode off the main thread). */
 export function loadLou(): Promise<GLTF> {

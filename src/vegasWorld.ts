@@ -131,8 +131,51 @@ const DEUCE_STOPS: Array<{ z: number; side: 1 | -1; name: string }> = [
   { z: -966, side: 1, name: 'SAHARA • THE STRAT' },
 ];
 
-export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
+/** One finished step of the Strip's build: the title screen shows "k of n" (src/loading.ts, buildInStages). */
+export interface BuildStep {
+  name: string;
+  k: number;
+  n: number;
+}
+
+/**
+ * The districts in the order they are built. The order is the world (a later district reads what an earlier one placed, and the
+ * check's seeded random numbers are drawn in this order), so it must not change when a step is added. Each one is a step of the
+ * title screen's progress bar.
+ */
+const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) => unknown]> = [
+  ['West side', buildWestSide],
+  ['East side', buildEastSide],
+  ['North Strip', buildNorthStrip],
+  ['South Strip', buildSouthStrip],
+  ['Food and shops', buildFoodAndShops],
+  ['Back of house', buildBackOfHouse],
+  ['Garage floods', buildGarageFloods],
+  ['Cross roads', buildCrossRoads], // the real cross streets off the Boulevard: Harmon, Reno, Mandalay Bay Rd, Fashion Show Dr, …
+  ['T-Mobile area', buildTMobileArea],
+  ['Interstate', buildInterstate],
+  ['Dean Martin', buildDeanMartin],
+  ['Walk-ins', buildWalkIns],
+  ['Street shops', buildStreetShops],
+  ['Frontage shops', buildFrontageShops], // the real frontage shops and restaurants (map-audit section 3)
+  ['Street life', buildStreetLife],
+  ['Backdrop', buildBackdrop],
+  ['Sky life', buildSkyLife],
+];
+
+/** Steps of the build: the Strip itself, every district, the seats, and the batching. */
+export const BUILD_STEPS = 1 + DISTRICTS.length + 2;
+
+/**
+ * The Strip, built in steps: it yields after each one so the title screen can draw its progress (src/loading.ts runs it step by
+ * step, a browser turn in between; drained back to back it is the old one-piece build). Nothing in a step depends on having been
+ * paused: the order, the objects and the random numbers drawn (the check pins that stream) are the same either way, and nothing
+ * else may draw from it in a gap (Lou's model is parsed only after the build: main.ts calls loadLou() after it).
+ */
+export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, VegasWorldContext, void> {
   const b = new WorldBuilder(scene);
+  let stepNo = 0;
+  const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
 
   // ---- Lighting & atmosphere ----
   const sky = new SkyDome(900);
@@ -162,23 +205,11 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
 
   // ---- Build the Strip ----
   const strip = buildStrip(b, DEUCE_STOPS);
-  buildWestSide(b);
-  buildEastSide(b);
-  buildNorthStrip(b);
-  buildSouthStrip(b);
-  buildFoodAndShops(b);
-  buildBackOfHouse(b);
-  buildGarageFloods(b);
-  buildCrossRoads(b); // the real cross streets off the Boulevard: Harmon, Reno, Mandalay Bay Rd, Fashion Show Dr, …
-  buildTMobileArea(b);
-  buildInterstate(b);
-  buildDeanMartin(b);
-  buildWalkIns(b);
-  buildStreetShops(b);
-  buildFrontageShops(b); // the real frontage shops and restaurants (map-audit section 3)
-  buildStreetLife(b);
-  buildBackdrop(b);
-  buildSkyLife(b);
+  yield stepDone('Strip');
+  for (const [name, build] of DISTRICTS) {
+    build(b);
+    yield stepDone(name);
+  }
   // `?sphere=lab` (dev and check builds only): the true-size Sphere on its own, at its real-scale position (src/world/sphere/lab.ts)
   // (the env test is spelled out here so the live build folds it to `null` and drops the lab from the bundle)
   const lab = import.meta.env.DEV || import.meta.env.MODE === 'check' ? (labRequested() ? buildSphereLab(b) : null) : null;
@@ -186,7 +217,9 @@ export function buildVegasStripWorld(scene: THREE.Scene): VegasWorldContext {
   collectSeats(b.scene, (s) => b.seat(s));
   edgeSeats(b, (s) => b.seat(s));
   pruneSeats(b); // no seat Lou couldn't stand up from
+  yield stepDone('Seats');
   const baked = bakeStatic(b.root, 64, new Set<THREE.Material>(b.nightMaterials.map((n) => n.mat)));
+  yield stepDone('Batching');
   // Distance culling for a 1.8 km Strip: small clutter fades out past ~380 m, towers past ~650 m.
   const cullables: Array<{ m: THREE.Object3D; c: THREE.Vector3; r: number; limit: number }> = [];
   b.root.traverse((o) => {
