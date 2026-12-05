@@ -4,6 +4,7 @@ import type { WorldBuilder } from './builder';
 import { mat, palmPieces } from './props';
 import { makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
+import { releaseAfterUpload } from './textureKeep';
 
 /** Shared helpers for the south Strip modules (southStrip.ts, welcomeSign.ts, southFronts.ts). */
 
@@ -117,7 +118,8 @@ export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingConte
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return t;
+  // painted once: the canvas is given back after the GPU has it and drawn again from `draw` if it is ever needed (textureKeep.ts)
+  return releaseAfterUpload(t, (cv) => draw(cv.getContext('2d')!, w, h), 'southKit canvasTex');
 }
 
 /** A palm into a merger (shared palm pieces: ringed trunk, alpha-tested frond crown, dates). */

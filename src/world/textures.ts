@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseAfterUpload } from './textureKeep';
 import { looksUsable } from './usable';
 
 let texDetail = 1;
@@ -18,6 +19,21 @@ function canvas(w: number, h: number, detail = texDetail): [HTMLCanvasElement, C
   const ctx = c.getContext('2d')!;
   if (detail !== 1) ctx.scale(c.width / w, c.height / h);
   return [c, ctx];
+}
+
+/**
+ * A texture painted once and then only sampled: `paint` draws in the texture's own pixel units (w x h; the context is pre-scaled for
+ * the texture detail). Its canvas is given back after the GPU has the picture and painted again from `paint` if it is ever needed
+ * (src/world/textureKeep.ts), so `paint` must draw the same pixels every time (no Math.random: use `rng`).
+ */
+function paintedTexture(w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void, repeat?: [number, number], srgb = true): THREE.CanvasTexture {
+  const [c, ctx] = canvas(w, h);
+  paint(ctx);
+  return releaseAfterUpload(finish(c, repeat, srgb), (cv) => {
+    const x = cv.getContext('2d')!;
+    if (cv.width !== w) x.scale(cv.width / w, cv.height / h);
+    paint(x);
+  });
 }
 
 function finish(c: HTMLCanvasElement, repeat?: [number, number], srgb = true): THREE.CanvasTexture {
@@ -569,19 +585,19 @@ function facadeRoughness(cols: number, rows: number, style: number): THREE.Canva
   let t = roughFacade.get(key);
   if (t) return t;
   const S = 256;
-  const [c, ctx] = canvas(S, S);
-  ctx.fillStyle = style === 2 ? rm(0.42, 0.75) : rm(0.88, 0);
-  ctx.fillRect(0, 0, S, S);
-  const cw = S / cols;
-  const rh = S / rows;
-  for (const w of facadeLayout(S, cols, rows, style)) {
-    ctx.fillStyle = rm(0.06, 1);
-    ctx.fillRect(w.x, w.y, w.w, w.h);
-  }
-  ctx.fillStyle = rm(0.35, 0.9);
-  for (let col = 0; col <= cols; col++) ctx.fillRect(col * cw - 1, 0, 2, S);
-  if (style !== 0) for (let row = 0; row <= rows; row++) ctx.fillRect(0, row * rh + rh * 0.2 - 1, S, 2);
-  t = finish(c, undefined, false);
+  t = paintedTexture(S, S, (ctx) => {
+    ctx.fillStyle = style === 2 ? rm(0.42, 0.75) : rm(0.88, 0);
+    ctx.fillRect(0, 0, S, S);
+    const cw = S / cols;
+    const rh = S / rows;
+    for (const w of facadeLayout(S, cols, rows, style)) {
+      ctx.fillStyle = rm(0.06, 1);
+      ctx.fillRect(w.x, w.y, w.w, w.h);
+    }
+    ctx.fillStyle = rm(0.35, 0.9);
+    for (let col = 0; col <= cols; col++) ctx.fillRect(col * cw - 1, 0, 2, S);
+    if (style !== 0) for (let row = 0; row <= rows; row++) ctx.fillRect(0, row * rh + rh * 0.2 - 1, S, 2);
+  }, undefined, false);
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   roughFacade.set(key, t);
@@ -598,6 +614,28 @@ export function makeFacadeTextures(spec: FacadeSpec): { map: THREE.CanvasTexture
   const ES = 256;
   const [c, ctx] = canvas(S, S);
   const [e, ectx] = canvas(ES, ES);
+  paintFacade(spec, S, ES, ctx, ectx);
+  const style = spec.style ?? 0;
+  const map = finish(c);
+  const emissiveMap = finish(e);
+  for (const t of [map, emissiveMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+  }
+  // painted once: the canvases are given back after upload; either one is painted again with the other's drawing going to a scratch canvas
+  const scratch = (): CanvasRenderingContext2D => document.createElement('canvas').getContext('2d')!;
+  const prep = (cv: HTMLCanvasElement, base: number): CanvasRenderingContext2D => {
+    const x = cv.getContext('2d')!;
+    if (cv.width !== base) x.scale(cv.width / base, cv.height / base);
+    return x;
+  };
+  releaseAfterUpload(map, (cv) => paintFacade(spec, S, ES, prep(cv, S), scratch()), 'facade albedo');
+  releaseAfterUpload(emissiveMap, (cv) => paintFacade(spec, S, ES, scratch(), prep(cv, ES)), 'facade lit rooms');
+  return { map, emissiveMap, roughnessMap: facadeRoughness(spec.cols, spec.rows, style) };
+}
+
+/** Paint a tower skin: the albedo into `ctx` (S x S) and the lit-rooms map into `ectx` (ES x ES). The same pixels every time (the dice are seeded here). */
+function paintFacade(spec: FacadeSpec, S: number, ES: number, ctx: CanvasRenderingContext2D, ectx: CanvasRenderingContext2D): void {
   ectx.scale(ES / S, ES / S);
   const seed = spec.seed ?? 7;
   const style = spec.style ?? 0;
@@ -730,13 +768,6 @@ export function makeFacadeTextures(spec: FacadeSpec): { map: THREE.CanvasTexture
     for (let row = 0; row <= spec.rows; row++) ctx.fillRect(0, row * rh + rh * 0.2 - 1, S, 2);
   }
 
-  const map = finish(c);
-  const emissiveMap = finish(e);
-  for (const t of [map, emissiveMap]) {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-  }
-  return { map, emissiveMap, roughnessMap: facadeRoughness(spec.cols, spec.rows, style) };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1252,52 +1283,52 @@ export function makeBalloonTexture(): THREE.CanvasTexture {
 
 /** Neon-tube sign face: glowing double tube border, tube-lettered title with a hot white core. */
 export function makeSignTexture(text: string, bg: string, fg: string, subtext?: string, font = 'Georgia, system-ui, sans-serif'): THREE.CanvasTexture {
-  const [c, ctx] = canvas(640, 160);
-  // Backing with a soft vignette so the tubes pop
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 640, 160);
-  const v = ctx.createRadialGradient(320, 80, 40, 320, 80, 360);
-  v.addColorStop(0, 'rgba(255,255,255,0.05)');
-  v.addColorStop(1, 'rgba(0,0,0,0.35)');
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, 640, 160);
-  // Neon tube border (outer + inner), each with a glow and a pale core
-  const tube = (x: number, y: number, w: number, h: number, r: number, width: number) => {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
+  return paintedTexture(640, 160, (ctx) => {
+    // Backing with a soft vignette so the tubes pop
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 640, 160);
+    const v = ctx.createRadialGradient(320, 80, 40, 320, 80, 360);
+    v.addColorStop(0, 'rgba(255,255,255,0.05)');
+    v.addColorStop(1, 'rgba(0,0,0,0.35)');
+    ctx.fillStyle = v;
+    ctx.fillRect(0, 0, 640, 160);
+    // Neon tube border (outer + inner), each with a glow and a pale core
+    const tube = (x: number, y: number, w: number, h: number, r: number, width: number) => {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.shadowColor = fg;
+      ctx.shadowBlur = 16;
+      ctx.strokeStyle = fg;
+      ctx.lineWidth = width;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = Math.max(1, width * 0.35);
+      ctx.stroke();
+    };
+    tube(9, 9, 622, 142, 16, 5);
+    tube(19, 19, 602, 122, 10, 2.5);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `bold 62px ${font}`;
+    const ty = subtext ? 62 : 82;
     ctx.shadowColor = fg;
-    ctx.shadowBlur = 16;
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = width;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = Math.max(1, width * 0.35);
-    ctx.stroke();
-  };
-  tube(9, 9, 622, 142, 16, 5);
-  tube(19, 19, 602, 122, 10, 2.5);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold 62px ${font}`;
-  const ty = subtext ? 62 : 82;
-  ctx.shadowColor = fg;
-  ctx.shadowBlur = 22;
-  ctx.fillStyle = fg;
-  ctx.fillText(text, 320, ty, 580);
-  ctx.shadowBlur = 0;
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-  ctx.strokeText(text, 320, ty, 580);
-  if (subtext) {
-    ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.shadowColor = fg;
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = 22;
     ctx.fillStyle = fg;
-    ctx.fillText(subtext, 320, 122, 580);
+    ctx.fillText(text, 320, ty, 580);
     ctx.shadowBlur = 0;
-  }
-  return finish(c);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.strokeText(text, 320, ty, 580);
+    if (subtext) {
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.shadowColor = fg;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = fg;
+      ctx.fillText(subtext, 320, 122, 580);
+      ctx.shadowBlur = 0;
+    }
+  });
 }
 
 let ledGrid: HTMLCanvasElement | null = null;

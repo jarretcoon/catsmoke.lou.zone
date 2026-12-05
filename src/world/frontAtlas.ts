@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { glowText, INTERIORS, interiorPainter, paintSign, text, type Painter, type Rect, type SignSpec } from './linqAtlas';
 import { prng } from './themedKit';
+import { releaseAfterUpload } from './textureKeep';
 
 /*
  * A canvas atlas for one stretch of Strip frontage shops (frontageShops*.ts): every storefront sign,
@@ -72,6 +73,17 @@ export class ShopAtlas {
     const c = document.createElement('canvas');
     c.width = this.W;
     c.height = this.H;
+    this.paintInto(c);
+    this.canvas = c;
+    this.t = new THREE.CanvasTexture(c);
+    this.t.colorSpace = THREE.SRGBColorSpace;
+    this.t.anisotropy = 8;
+    // painted once; the canvas is given back after the GPU has it and drawn again from the same painters if it is ever needed
+    releaseAfterUpload(this.t, (cv) => this.paintInto(cv), `ShopAtlas ${this.name}`);
+  }
+
+  /** Pack every painter into `c` (a blank canvas of W x H): the same layout and pixels every time. */
+  private paintInto(c: HTMLCanvasElement): void {
     const ctx = c.getContext('2d')!;
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, this.W, this.H);
@@ -112,10 +124,6 @@ export class ShopAtlas {
       ctx.restore();
       this.rects.set(name, [px, py, p.w, p.h]);
     }
-    this.canvas = c;
-    this.t = new THREE.CanvasTexture(c);
-    this.t.colorSpace = THREE.SRGBColorSpace;
-    this.t.anisotropy = 8;
   }
 
   tex(): THREE.CanvasTexture {

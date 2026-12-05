@@ -65,6 +65,12 @@ export function usableProblems(usable, baseline) {
   return { failures, warnings };
 }
 
+function textureLine(t) {
+  const redraw = `${fmt(t.verified)} canvas pictures redraw as drawn${t.minorDiffs ? ` (${fmt(t.minorDiffs)} with a few anti-aliasing pixels apart)` : ''}`;
+  const loss = t.differing == null ? '' : `; after a lost graphics context ${fmt(t.restored)} of ${fmt(t.held)} held-back pictures (${fmt(t.heldMB, 0)} MB) were drawn again in slices of at most ${fmt(t.worstSliceMs, 0)} ms and the same view differs in ${fmt(t.differing)} of ${fmt(t.of)} pixels`;
+  return `**Textures: ${redraw}${loss}.**`;
+}
+
 function usableLines(u) {
   if (!u) return [];
   const kinds = Object.entries(u.kinds);
@@ -102,6 +108,7 @@ export function summaryLines(m) {
     ...failures.map((f) => `- ❌ ${f}`),
     ...warnings.map((w) => `- ⚠️ ${w}`),
     '',
+    ...(m.textures ? [textureLine(m.textures), ''] : []),
     ...usableLines(m.usable),
     '| View | Draw calls | Triangles | Brightness | Blown out | Black |',
     '|---|---:|---:|---:|---:|---:|',
