@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import { viewer, type WorldBuilder } from './builder';
 import { basic, mat, mesh, neonSign } from './props';
+import { scripts, spawnVehicle } from './rig';
 import { signBoard } from './westKit';
 
 /*
@@ -11,6 +12,11 @@ import { signBoard } from './westKit';
  * under the SHUTTLES pole, out the west end onto Russell Rd (westbound) and back up the Boulevard to the Rental Car
  * Center. It stops at each curb for 14 s with the doors open; [G] at either stop gets Lou on (free), and the bus
  * drops him at the other stop. The clock is the world clock, so every view of it agrees.
+ *
+ * It is also a real vehicle (rig.ts scripted vehicles, the way the airport crew's tugs are): riding it, [F] takes the wheel and
+ * Lou drives it like the Deuce (the 'bus' feel); [G] next to it anywhere else on its loop steals it, moving or not. Once he
+ * has taken it the loop lets go of it for good; when he has left it and is far from the airport it goes back to its rounds,
+ * at the place the clock has it, out of sight.
  */
 
 type Pt = [number, number];
@@ -76,6 +82,8 @@ const CRUISE = 6.8; // average m/s over a leg, easing in and out of each stop
 const EASE_EXTRA = 3;
 const LEN = 9.2;
 const WID = 2.6;
+/** Where the driver sits, in the bus's own frame: behind the driver's wall, y = where a rider's seat top is. */
+const DRIVER = new THREE.Vector3(0.6, 1.12, 3.95);
 
 interface Stop {
   id: 0 | 1;
@@ -101,6 +109,13 @@ function buildBus(night: THREE.MeshStandardMaterial): THREE.Group {
   for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.08, 1.8, 0.12), white, s * (hw - 0.02), 1.72, k * 1.25));
   for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.5, 0.32, LEN - 2.8), seatM, s * 0.8, 0.98, -0.5));
   g.add(mesh(new THREE.BoxGeometry(WID - 0.1, 1.8, 0.1), white, 0, 1.72, LEN / 2 - 1.1));
+  // the driver's seat and wheel behind the windscreen, on the left (+x) like every car in the game
+  g.add(mesh(new THREE.BoxGeometry(0.5, 0.3, 0.5), seatM, DRIVER.x, 0.95, DRIVER.z - 0.05));
+  g.add(mesh(new THREE.BoxGeometry(0.5, 0.62, 0.1), seatM, DRIVER.x, 1.4, DRIVER.z - 0.32));
+  const wheel = mesh(new THREE.TorusGeometry(0.2, 0.028, 6, 14), dark, DRIVER.x, 1.62, DRIVER.z + 0.5);
+  wheel.rotation.x = 0.9; // a bus wheel lies nearly flat, its face turned up toward the driver
+  g.add(wheel);
+  g.add(mesh(new THREE.BoxGeometry(0.07, 0.55, 0.07), dark, DRIVER.x, 1.28, DRIVER.z + 0.58));
   // wheels
   for (const wz of [-3.1, 3.1]) for (const wx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.3, 0.95, 0.95), dark, wx * (hw - 0.1), 0.48, wz));
   // glass: the side bands and the windscreen
@@ -161,9 +176,25 @@ export function buildAirportShuttle(b: WorldBuilder): void {
   const cycle = 2 * DWELL + durAB + durBA;
 
   const night = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, emissive: 0xffe9b0, emissiveIntensity: 0.4 }), 0.0, 0.9);
-  const bus = buildBus(night);
-  bus.visible = false;
-  b.scene.add(bus);
+  // the bus is a scripted vehicle: the loop below stands it (rig.ts `place`), and Lou can take it
+  const car = spawnVehicle(b, {
+    build: () => buildBus(night),
+    x: STOP_A[0],
+    z: STOP_A[1],
+    yaw: 0,
+    cz: 0,
+    halfLen: LEN / 2 + 0.3,
+    halfWidth: WID / 2,
+    height: 3,
+    spec: 'bus',
+    label: 'Airport shuttle',
+    seat: DRIVER,
+    script: { home: new THREE.Vector3(72, 0, 773), far: 520 },
+  });
+  const sc = scripts.get(car)!;
+  // a bus Lou has left goes back to its rounds once he is 300 m from where he left it and from where the clock has it
+  // (it vanishes and reappears out of sight, never in view): never sooner, 40 s at the least (driving.ts tickAbandoned)
+  car.restoreWhen = (cat) => Math.hypot(cat.x - car.mesh.position.x, cat.z - car.mesh.position.z) > 300 && Math.hypot(cat.x - state.x, cat.z - state.z) > 300;
 
   const stops: Stop[] = [
     { id: 0, name: 'the Rental Car Center', curb: new THREE.Vector3(14.6, 0.2, 738) },
@@ -212,16 +243,17 @@ export function buildAirportShuttle(b: WorldBuilder): void {
   const hook = dbg();
   if (hook) hook.shuttle = { cycle, atA: 0, atB: DWELL + durAB, dwell: DWELL };
   let clock = 0;
-  b.every((_dt, t) => {
+  b.every((dt, t) => {
     const pin = dbg()?.t ?? -1;
     clock = pin >= 0 ? pin : t;
+    const px = state.x;
+    const pz = state.z;
     at(clock);
     const near = Math.hypot(viewer.cam.x - state.x, viewer.cam.z - state.z) < 420;
-    bus.visible = near;
-    if (near) {
-      bus.position.set(state.x, 0, state.z);
-      bus.rotation.y = state.yaw;
-    }
+    sc.place(state.x, state.z, state.yaw, !near);
+    // how fast the loop is moving it, so a bus Lou steals on the move keeps rolling (a pinned clock can jump: that is not speed)
+    const v = dt > 0 ? Math.hypot(state.x - px, state.z - pz) / dt : 0;
+    if (!sc.taken) car.speed = v < 14 ? v : 0;
   });
 
   // riding
@@ -244,6 +276,7 @@ export function buildAirportShuttle(b: WorldBuilder): void {
       yaw: () => state.yaw,
       exitPoint: (out) => out.copy(rider === 0 ? stops[1].curb : rider === 1 ? stops[0].curb : stop.curb),
       canBoard: () => {
+        if (sc.taken) return { ok: false, reason: 'The airport shuttle is off its loop: it goes back to its rounds once Lou is well away from it.' };
         const eta = etaTo(stop.id, clock);
         return eta === 0 ? { ok: true } : { ok: false, reason: `The airport shuttle is out on its loop: back at ${stop.name} in about ${Math.ceil(eta)} s.` };
       },
@@ -256,7 +289,9 @@ export function buildAirportShuttle(b: WorldBuilder): void {
       // the doors open at the other stop and the bus holds there: Lou gets off
       wantsExit: () => rider >= 0 && state.dwell === 1 - rider,
       boardPrompt: `Press [G] to ride the airport shuttle to ${other.name} (free)`,
-      ridingPrompt: `Riding the airport shuttle to ${other.name}`,
+      ridingPrompt: `Riding the airport shuttle to ${other.name} • [F] take the wheel`,
+      // [F]: the bus is Lou's now (main.ts lets go of the ride and puts him at the wheel)
+      takeWheel: () => (sc.taken || car.hijacked ? null : car),
       exitMessage: () => `Doors open: ${other.name}.`,
       status: () => (state.dwell >= 0 ? `Doors open at ${stops[state.dwell].name}` : `Next stop: ${other.name}`),
       view: () => ({ yaw: state.yaw + Math.PI / 2 + 0.5, pitch: 0.22, dist: 7.5 }),

@@ -5,7 +5,7 @@ import { mat, signalLamps, trafficSignal } from './props';
 import { letters, placed } from './signKit';
 import { Merger, canvasTex, palmInto, v3 } from './southKit';
 import { streetBlade } from './stripSigns';
-import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
 
 /**
@@ -704,7 +704,7 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
     for (let i = 0; i < path.count; i++) {
       const kind = R() < 0.12 ? 2 : R() < 0.45 ? 1 : 0;
       const color = R() < 0.14 ? 0xf2c230 : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
-      const c: Car = { lane, s: ((i + 0.3 + R() * 0.4) / path.count) * lane.len, v: path.speed, kind, batchIdx: kindLists[kind].length, hidden: false, far: makeFarCar(farKind(kind, color), color, farSrc) };
+      const c: Car = { lane, s: ((i + 0.3 + R() * 0.4) / path.count) * lane.len, v: path.speed, kind, batchIdx: kindLists[kind].length, hidden: false, far: makeFarCar(farKindShared(kind, color), color, farSrc) };
       kindLists[kind].push(c);
       colors[kind].push(color);
       lane.cars.push(c);
