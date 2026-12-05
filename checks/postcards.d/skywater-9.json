@@ -13,7 +13,7 @@
       0.18,
       9
     ],
-    "maxCalls": 1508
+    "maxCalls": 1525
   },
   {
     "id": "sky-encore-pool-bar-night",
@@ -29,7 +29,7 @@
       0.18,
       9
     ],
-    "maxCalls": 1359
+    "maxCalls": 1378
   },
   {
     "id": "sky-hardrock-potties-day",
@@ -45,7 +45,7 @@
       0.2,
       5
     ],
-    "maxCalls": 1363
+    "maxCalls": 1366
   },
   {
     "id": "sky-garage-gate-shut-day",
@@ -61,7 +61,7 @@
       0.2,
       8
     ],
-    "maxCalls": 1639
+    "maxCalls": 1645
   },
   {
     "id": "sky-garage-gate-open-day",
@@ -77,6 +77,6 @@
       0.2,
       8
     ],
-    "maxCalls": 1674
+    "maxCalls": 1680
   }
 ]

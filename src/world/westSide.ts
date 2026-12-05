@@ -26,6 +26,7 @@ import { buildGuitarHotel, hardRockBanner } from './guitarHotel';
 import { crystalsFront, forumPlanting, forumWall } from './stripFronts';
 import { squashZ } from './harmonAve';
 import { spawnExcavator } from './worksites';
+import { decor } from './usable';
 
 /**
  * West side of Las Vegas Blvd, south → north:
@@ -798,6 +799,7 @@ function buildHardRockSite(b: WorldBuilder): void {
     b.add(mesh(new THREE.BoxGeometry(0.06, 0.2, 0.05), pottyDark, px + 0.3, 1.05, -299.34));
     b.add(mesh(new THREE.BoxGeometry(0.18, 0.1, 0.05), pottyVacant, px + 0.3, 1.32, -299.34));
     b.add(mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), pottyDark, px, 1.76, -299.36));
+    decor('door', px, -298.4, 'porta-potty door: a painted panel on a solid cabin, the VACANT tab never turns; nobody goes in');
   }
   for (let i = 0; i < 10; i++) {
     const cone = new THREE.Group();
