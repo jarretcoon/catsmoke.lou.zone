@@ -9,6 +9,7 @@ import { bulbPath, driveLed, letterFace, letters, neonFace, neonPanel, neonText,
 import { L0, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { ParkedLotBuilder, buildInstancedTraffic, flatRoad } from './westKit';
 import { stratSign } from './stripSigns';
+import { glowGround } from './streetGlow';
 import { usableDoor } from './interiorKit';
 
 /**
@@ -60,6 +61,14 @@ const X_W = STRIP.flamingoWest + 2;
 const X_E = STRIP.flamingoEast - 2;
 const EDGE_N = STRIP.north - 4;
 
+/**
+ * Night light on Sahara Ave's asphalt (the road legs, the intersection box and the drives): the Boulevard's own glow
+ * (streetGlow.ts), with the frontage light kept all along the street, so it reads as a dim lit road and not a black strip.
+ * The street lamps' pools sit on top of it (buildSaharaAve). The light is in the materials' shaders; the asphalt stays its own material
+ * per cell (the static bake would fold it into the shared vertex-coloured one and lose the shader), a handful of draw calls.
+ */
+const SAHARA_GLOW = { fill: 0.9, pools: 0, sheen: 0.12, lift: 0.03, floor: 0.6 };
+
 // =============================================================== shared kit
 /** Shared materials + the static merger for the whole district (one draw per material after the bake). */
 class Kit {
@@ -76,7 +85,7 @@ class Kit {
   readonly shopGlass: THREE.MeshStandardMaterial;
   readonly paint = new THREE.MeshStandardMaterial({ map: makeRoadPaintTexture(), color: 0xd8d6cf, roughness: 0.62, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   readonly yellowPaint = new THREE.MeshStandardMaterial({ color: 0xd8a632, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  readonly asphalt = mat(0x2c2d32, 0.9);
+  readonly asphalt = glowGround(mat(0x2c2d32, 0.9), SAHARA_GLOW);
   readonly lotAsphalt = mat(0x34353a, 0.92);
   readonly dirt = new THREE.MeshStandardMaterial({ map: (() => { const t = makeDesertTexture(); t.repeat.set(8, 8); return t; })(), color: 0xc8b28e, roughness: 1 });
   readonly gravel = mat(0xa59479, 0.97);
@@ -343,7 +352,7 @@ function arrowAt(mg: Merger, m: THREE.Material, kind: number, x: number, z: numb
 function buildSaharaAve(b: WorldBuilder, k: Kit): void {
   const mg = k.mg;
   // --- road surface: west leg, the box, east leg (the box has no lane paint)
-  const roadMat = new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 });
+  const roadMat = glowGround(new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 }), SAHARA_GLOW);
   for (const [x0, x1] of [
     [X_W - 2, -BLVD],
     [BLVD, X_E + 2],
@@ -359,7 +368,7 @@ function buildSaharaAve(b: WorldBuilder, k: Kit): void {
     b.add(m);
     b.feature({ kind: 'road', x: (x0 + x1) / 2, z: Z, w: len, d: SH * 2, color: '#3b3a40', label: x0 < 0 ? 'W Sahara Ave' : 'E Sahara Ave' });
   }
-  const boxM = new THREE.Mesh(new THREE.PlaneGeometry(BLVD * 2, SH * 2), mat(0x2b2c31, 0.88));
+  const boxM = new THREE.Mesh(new THREE.PlaneGeometry(BLVD * 2, SH * 2), glowGround(mat(0x2b2c31, 0.88), SAHARA_GLOW));
   boxM.rotation.x = -HALF_PI;
   boxM.position.set(0, 0.04, Z);
   boxM.receiveShadow = true;
@@ -1523,7 +1532,7 @@ function buildBeyondTheEdge(b: WorldBuilder, k: Kit): void {
   const z1 = -1480; // on to Fremont St (downtownFront.ts)
   const len = z0 - z1;
   // the Boulevard runs on to the STRAT and downtown (its own road plane: strip.ts stops at the edge)
-  const roadMat = new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 });
+  const roadMat = glowGround(new THREE.MeshStandardMaterial({ map: saharaRoadTexture(), roughness: 0.86 }), SAHARA_GLOW);
   const rg = new THREE.PlaneGeometry(len, BLVD * 2);
   const uv = rg.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * len) / 32);
