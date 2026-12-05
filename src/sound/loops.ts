@@ -1,10 +1,11 @@
 /**
- * The looping beds: water, and the sound of a place (a mall's hush, a kitchen, the airport hall, wind). Each is drawn
+ * The looping beds: water, the sound of a place (a mall's hush, a kitchen, the airport hall, wind) and the chase (a
+ * cruiser's siren, a van's warble, the helicopter's rotor). Each is drawn
  * once, in code, into a few seconds of seamless sound at a low sample rate (24 kHz: water and rooms have nothing above
  * 10 kHz worth keeping, and it halves the work), then looped by the engine. No audio files. Nothing here touches the
  * Web Audio graph, so the sound tests render every loop in Node and check its level and its seam.
  */
-import { biquad, brownNoise, loopFrom, ring, rng, whiteNoise, wobble } from './dsp';
+import { biquad, brownNoise, envelope, loopFrom, ring, rng, whiteNoise, wobble } from './dsp';
 
 export type LoopKind =
   | 'lap' // lakes, ponds, pools: slow lapping
@@ -22,9 +23,12 @@ export type LoopKind =
   | 'wind' // open desert, a rooftop
   | 'neon' // the Strip's electrical buzz after dark
   | 'club' // a nightclub through a wall
-  | 'rain'; // a steady rain on streets and awnings (the weather system)
+  | 'rain' // a steady rain on streets and awnings (the weather system)
+  | 'siren' // a Metro cruiser's wail
+  | 'chirp' // an Animal Control van's two-tone warble
+  | 'rotor'; // the helicopter's blades
 
-export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club', 'rain'];
+export const LOOP_KINDS: LoopKind[] = ['lap', 'flow', 'fountain', 'fall', 'wave', 'hush', 'food', 'deck', 'airport', 'aquarium', 'hall', 'garage', 'wind', 'neon', 'club', 'rain', 'siren', 'chirp', 'rotor'];
 
 /** Loops are drawn at this rate whatever the device runs at; the browser resamples them on playback. */
 export const LOOP_RATE = 24000;
@@ -77,6 +81,55 @@ interface Recipe {
 }
 
 const RECIPES: Record<Exclude<LoopKind, 'club'>, Recipe> = {
+  siren: {
+    seconds: 6,
+    make(n, len, sr) {
+      // A cruiser's wail: a bright horn tone that sweeps up and down three times in the loop. The sweep adds up to whole
+      // cycles, so the pitch and the phase meet exactly at the seam.
+      const out = new Float32Array(len);
+      let phase = 0;
+      for (let i = 0; i < len; i++) {
+        phase += (2 * Math.PI * (1000 + 380 * wobble(i, n, 3, -Math.PI / 2))) / sr;
+        out[i] = Math.tanh(1.2 * (Math.sin(phase) + 0.5 * Math.sin(2 * phase) + 0.28 * Math.sin(3 * phase) + 0.12 * Math.sin(4 * phase)));
+      }
+      return out;
+    },
+  },
+  chirp: {
+    seconds: 6,
+    make(n, len, sr) {
+      // An Animal Control van's warble: a square-ish beep that hops between two notes (ten hops a loop), a little comic.
+      const out = new Float32Array(len);
+      let phase = 0;
+      for (let i = 0; i < len; i++) {
+        phase += (2 * Math.PI * (1040 + 180 * Math.tanh(6 * wobble(i, n, 10, 0)))) / sr;
+        out[i] = Math.sin(phase) + Math.sin(3 * phase) / 3 + Math.sin(5 * phase) / 5;
+      }
+      return out;
+    },
+  },
+  rotor: {
+    seconds: 6,
+    make(n, len, sr) {
+      // Blade slap eleven times a second (66 in the loop, an exact fit): a low thump and a slap of air, a turbine whine
+      // above it and a rumble below. Each blade is drawn from its own seed (k mod 66), so the seam repeats it exactly.
+      const pulses = 66;
+      const period = n / pulses;
+      const slap = new Float32Array(len);
+      for (let k = 0; k * period < len; k++) {
+        const r = rng(7100 + (k % pulses));
+        const body = ring(Math.floor(0.11 * sr), sr, 58 + r() * 8, 0.035, 1, 0.35, 0.002);
+        const air = envelope(biquad(whiteNoise(Math.floor(0.11 * sr), r), 'bandpass', 480 + r() * 160, 0.9, sr), sr, 0.002, 0.014, 0.9);
+        const gain = 0.8 + 0.4 * r();
+        const at = Math.round(k * period);
+        for (let i = 0; i < body.length && at + i < len; i++) slap[at + i] += (body[i] + air[i]) * gain;
+      }
+      const whine = new Float32Array(len);
+      for (let i = 0; i < len; i++) whine[i] = Math.sin((2 * Math.PI * 820 * i) / sr) + 0.4 * Math.sin((2 * Math.PI * 1640 * i) / sr);
+      const rumble = biquad(brownNoise(len, rng(7001)), 'lowpass', 180, 0.7, sr);
+      return sum(part(slap, 0.8), part(whine, 0.09), part(rumble, 0.3));
+    },
+  },
   rain: {
     seconds: 6,
     make(n, len, sr, r) {

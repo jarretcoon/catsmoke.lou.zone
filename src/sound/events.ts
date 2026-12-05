@@ -5,7 +5,7 @@
  */
 import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
 
-export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge';
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped';
 
 export const MURMUR_VARIANTS = 4;
 
@@ -126,6 +126,42 @@ function renderPlunge(sr: number): Float32Array {
   return fadeTail(normalise(out, 0.9), sr, 0.03);
 }
 
+/** The pitches of a star-up run, in semitones above 740 Hz (a minor-pentatonic climb). */
+const RISE = [0, 3, 5, 7, 10, 12];
+
+/** A star goes up: a run of bright radio blips, one more for each star, ending higher each time, with an alarm thump under three or more. */
+function renderStarUp(variant: number, sr: number): Float32Array {
+  const notes = Math.min(RISE.length, variant + 2);
+  const step = 0.085;
+  const out = new Float32Array(N(sr, step * notes + 0.55));
+  for (let k = 0; k < notes; k++) {
+    const f = 740 * 2 ** (RISE[k] / 12);
+    const last = k === notes - 1;
+    const len = N(sr, last ? 0.5 : 0.18);
+    const tau = last ? 0.16 : 0.05;
+    const tone = ring(len, sr, f, tau, 0.7, 0, 0.001);
+    mixInto(tone, ring(len, sr, f * 2.01, tau * 0.6, 0.25, 0, 0.001), sr);
+    mixInto(tone, ring(len, sr, f * 3.02, tau * 0.35, 0.1, 0, 0.001), sr);
+    mixInto(out, tone, sr, k * step);
+  }
+  if (variant >= 2) mixInto(out, ring(N(sr, 0.4), sr, 96, 0.12, 0.5, 0.002), sr, 0, 0.5 + 0.1 * variant);
+  return fadeTail(normalise(out, 0.9), sr, 0.03);
+}
+
+/** Lou shook the heat: four rising notes that settle (D G B D), and a long soft breath out under them. */
+function renderEscaped(sr: number): Float32Array {
+  const r = rng(4701);
+  const out = new Float32Array(N(sr, 1.7));
+  [587.33, 783.99, 987.77, 1174.66].forEach((f, k) => {
+    const len = N(sr, 1.3);
+    const tone = ring(len, sr, f, 0.22 + 0.04 * k, 0.6, 0, 0.003);
+    mixInto(tone, ring(len, sr, f * 2, 0.14, 0.18, 0, 0.003), sr);
+    mixInto(out, tone, sr, k * 0.09);
+  });
+  mixInto(out, envelope(biquad(whiteNoise(out.length, r), 'bandpass', 1100, 0.5, sr), sr, 0.12, 0.3, 0.45), sr, 0.04);
+  return fadeTail(normalise(out, 0.9), sr, 0.05);
+}
+
 /** Draw one event sound. `variant` varies the timing and tone so no two in a row are alike. */
 export function renderEvent(kind: EventKind, variant: number, sr: number): Float32Array {
   switch (kind) {
@@ -147,5 +183,9 @@ export function renderEvent(kind: EventKind, variant: number, sr: number): Float
       return renderSqueak(variant, sr);
     case 'plunge':
       return renderPlunge(sr);
+    case 'starUp':
+      return renderStarUp(variant, sr);
+    case 'escaped':
+      return renderEscaped(sr);
   }
 }
