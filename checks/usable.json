@@ -10,7 +10,7 @@
       "total": 6
     },
     "boxoffice": {
-      "dead": 2,
+      "dead": 0,
       "total": 8
     },
     "cage": {
@@ -22,7 +22,7 @@
       "total": 15
     },
     "door": {
-      "dead": 107,
+      "dead": 102,
       "total": 478
     },
     "escalator": {
