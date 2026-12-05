@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
 import { viewer } from './builder';
 import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
@@ -398,6 +398,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   const mxc = (mx0 + mx1) / 2;
   k.box(shiny, BLACK_GLASS, mxc, 3.3, MZ - 0.2, mx1 - mx0, 6.6, 0.4);
   k.box(shiny, 0x020203, mxc, 1.75, MZ - 0.42, 3.6, 3.5, 0.06); // doors
+  usableDoor(mxc, MZ - 0.42, 0, -1); // (the door answers F like Zouk's: the shop spot below)
   k.box(met, 0xd8d8e0, mxc - 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   k.box(met, 0xd8d8e0, mxc + 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   const signG = new THREE.PlaneGeometry(7.4, 1.39);

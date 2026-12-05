@@ -6,6 +6,7 @@ import { buildCasinoFloor } from './casinos';
 import { mat, mesh } from './props';
 import { canopyStripeTexture, frescoCeilingTexture, paintedSkyMaterial, signAtlas, venetianFacadeAtlas, venetianFloorTexture } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, rand, statue, texFloor, texMat } from './grandInteriors';
+import { usableDoor } from './interiorKit';
 
 /**
  * The Venetian, indoors: the lobby (frescoed ceiling, gold armillary-sphere fountain, tumbling-block
@@ -36,6 +37,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   b.box(X0, 0, (ZL + -279) / 2, 1.2, H, -279 - ZL, pink, true);
   b.box(X0, 0, (-273 + Z1) / 2, 1.2, H, Z1 - -273, pink, true);
   b.box(X0, 5, -276, 1.2, H - 5, 6, pink, true);
+  usableDoor(X0, -276, -1, 0, 0, 1.8, 2.5); // the main doors from the Strip
   b.box((X0 + X1) / 2, 0, Z1, X1 - X0 + 1.2, H, 1.2, pink, true); // south
   b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
   b.box((XM + X1) / 2, 0, Z0, X1 - XM, H, 1.2, pink, true); // north (square)
@@ -296,6 +298,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
     const [fx, fz] = P(0, 0.02);
+    if (portal < 0) usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the painted shop door (a solid wall behind it, so it needs an F spot)
     k.at(facadeM, quad(6, 12, variant * 0.25, 0, variant * 0.25 + 0.25, 1), fx, 6, fz, ry);
     // string courses + cornice
     for (const [y, h, d] of [
@@ -307,7 +310,8 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
       k.box(stone, sx, y, sz, 6.04, h, d, ry);
     }
     if (portal >= 0) {
-      // A grand archway in this unit (a real doorway behind it)
+      // A grand archway in this unit (a real doorway behind it); 16 is the casino's east door, which buildCasinoFloor registers
+      if (portal !== 16) usableDoor(wx, wz, nx, nz, 0, 1.5, 2);
       const [px, pz] = P(0, 0.12);
       k.box(stone, px, 6.6, pz, ph * 2 + 1.2, 0.6, 0.3, ry);
       for (const s of [-1, 1]) {

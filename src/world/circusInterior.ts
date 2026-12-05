@@ -19,6 +19,7 @@ import {
   glassMat,
   glowMat,
   roulette,
+  usableGate,
   vcMat,
   type GateBox,
   type PeopleLists,
@@ -723,6 +724,7 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
   group.visible = false;
   b.scene.add(group);
   const gate: GateBox = { minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R, height: wallH + 4, doors: [{ x: cx + R, z: cz, nx: 1, nz: 0, half: s.doorW / 2 }] };
+  usableGate(gate); // the Big Top's door
   let anim: Array<(t: number, dt: number) => void> | null = null;
   b.prebuild.push(() => {
     anim ??= layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
@@ -1627,6 +1629,7 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
       { x: p.domeX, z: lz, nx: -1, nz: 0, half: 2 },
     ],
   };
+  usableGate(gate); // the Strip door and the link to the Adventuredome
   let built = false;
   b.prebuild.push(() => {
     if (built) return;

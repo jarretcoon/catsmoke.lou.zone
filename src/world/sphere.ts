@@ -6,6 +6,7 @@ import { bakeGroup } from '../meshBake';
 import type { Rideable } from '../rides';
 import { viewer, type WorldBuilder } from './builder';
 import { stairs } from './buildings';
+import { usableDoor } from './interiorKit';
 import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
 import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
 import { buildSphereDistrict } from './sphereDistrict';
@@ -402,6 +403,7 @@ export function buildSphereVenue(b: WorldBuilder): void {
 
   const doorX = CX + BASE_R * Math.cos(DOOR_A);
   const doorZ = CZ + BASE_R * Math.sin(DOOR_A);
+  usableDoor(doorX, doorZ, Math.cos(DOOR_A), Math.sin(DOOR_A), 0, 1.5, 2.5);
   let hidden = -1;
   b.every((dt, t, nt) => {
     const cam = viewer.cam;
@@ -1029,6 +1031,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     }
   }
   // Balcony with a glass rail, the Level 200 doors and sign
+  usableDoor(CX + wallX - 0.17, CZ - 14.8, -1, 0, escTop, 1.2, 2);
   whites.push(bx(2.8, 0.4, 2.8, white, -14.5, escTop - 0.2, -14.8));
   b.collider(CX - 15.9, CX - 13.1, CZ - 16.2, CZ - 13.4, escTop - 0.4, escTop);
   group.add(bx(0.04, 1.0, 2.8, glassRail, -15.88, escTop + 0.5, -14.8));

@@ -9,6 +9,7 @@ import { bulbPath, driveLed, letterFace, letters, neonFace, neonPanel, neonText,
 import { L0, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { ParkedLotBuilder, buildInstancedTraffic, flatRoad } from './westKit';
 import { stratSign } from './stripSigns';
+import { usableDoor } from './interiorKit';
 
 /**
  * The north end, Sky Las Vegas → Sahara Ave → Bob Stupak Ave (the foot of the STRAT), built from the OpenStreetMap
@@ -695,6 +696,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   // main Strip entrance: glass, a deep canopy with a glowing soffit, lattice columns
   const ez = -902;
   k.box(k.shopGlass, pX0 - 0.08, 2.3, ez, 0.12, 4.4, 12);
+  usableDoor(pX0 - 0.08, ez, -1, 0); // the glass front (a pane on the solid podium)
   k.box(k.white, pX0 - 2.2, 4.9, ez, 4.4, 0.5, 15);
   k.box(b.nightGlow(mat(0xffe8c4, 0.4, 0, { emissive: 0xffd7a0, emissiveIntensity: 0.1 }), 0.1, 0.5), pX0 - 2.2, 4.63, ez, 4.2, 0.04, 14.6);
   for (const dz of [-7, 7]) k.mg.beam(latticeCol, v3(pX0 - 4.1, 0, ez + dz), v3(pX0 - 4.1, 4.7, ez + dz), 0.36, 12, 0.36, true);

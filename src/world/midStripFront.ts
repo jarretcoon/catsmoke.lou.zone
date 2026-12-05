@@ -3,7 +3,7 @@ import type { ShopKind, WorldBuilder } from './builder';
 import type { FrontInterior, ShopAtlas, SignSpec } from './frontAtlas';
 import type { Interior } from './linqAtlas';
 import { aq, patioTable, stringLights, type Pools } from './frontKit';
-import { glowMat, Kit, vcMat } from './interiorKit';
+import { glowMat, Kit, kitDoor, vcMat } from './interiorKit';
 
 /*
  * Shopfronts for the south half of the Strip (Flamingo → Tropicana), the sibling of frontKit.ts'
@@ -124,6 +124,7 @@ export function shopFront(b: WorldBuilder, k: Kit, A: ShopAtlas, s: SFront, pool
     const glassTop = style === 'glass' ? groundH - 0.25 : Math.min(3.9, groundH - 0.3);
     for (let i = 0; i < panes; i++) {
       const px = -glassW / 2 + pw * (i + 0.5);
+      if (i === door) kitDoor(k, px, 0, 0, s.patio ? s.patio + 1 : 1.5, 2);
       if (i === door && style === 'glass') {
         aq(k, A, WM, `win:${s.win}`, px, glassTop / 2, 0.04, pw - 0.15, glassTop - 0.1, 0, 0, 0xc8c8c8);
         const dw = Math.min(1.9, pw - 0.3);

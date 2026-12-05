@@ -3,7 +3,7 @@ import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogs';
 import { fishParts, placed } from './forumAtlantis';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, usableGate, vcMat, type PeopleLists } from './interiorKit';
 import { aquariumTexture } from './mandalayConvention';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, gateOf, vcDouble } from './walkinKit';
@@ -199,6 +199,7 @@ function school(parent: THREE.Group, cx: number, cz: number, n: number, len: num
 // ---------------------------------------------------------------- the hall
 export function buildSharkReefWalkIn(b: WorldBuilder): void {
   const gate = gateOf(HX0, HX1, HZ0, HZ1, CEIL + 0.5, [{ side: 'north', at: DX, width: 6 }]);
+  usableGate(gate);
   const serif = 'Georgia, "Times New Roman", serif';
   const sheet = new SignSheet([2048, 1024]);
   const sTitle = sheet.text(1280, 230, 'THE SUNKEN TEMPLE', '#e8f6f8', '#0b2a34', serif, 'Shark Reef Aquarium • Mandalay Bay', '#3ad0d8');

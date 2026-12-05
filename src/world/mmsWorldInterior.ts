@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import './walkinCatalogsMM';
-import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, usableGate, vcMat, type PeopleLists } from './interiorKit';
 import { mat } from './props';
 import { Merger } from './southKit';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
@@ -264,6 +264,7 @@ function candyFigure(k: Kit, x: number, z: number, ry: number, color: number, s:
 // ---------------------------------------------------------------- the room
 export function buildMMsWorldWalkIn(b: WorldBuilder): void {
   const gate = gateOf(IX0, IX1, IZ0, IZ1, CEIL + 0.5, [{ side: 'west', at: DZ, width: DW }]);
+  usableGate(gate);
   const sans = '"Arial Black", Impact, sans-serif';
   const sheet = new SignSheet([2048, 1024]);
   const sTitle = sheet.text(1400, 210, "M&M'S WORLD", '#ffd400', '#3a1a0a', sans, 'LAS VEGAS • FOUR FLOORS OF CHOCOLATE', '#d8202e');

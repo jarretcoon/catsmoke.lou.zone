@@ -8,6 +8,7 @@ import { Merger, palmInto } from './southKit';
 import { CROSSWALKS, crosswalkPhase, ELVIS_PRESLEY_Z, STRIP } from './strip';
 import { FB } from './fontainebleauInterior';
 import { fontainebleauSign, streetBlade } from './stripSigns';
+import { decor } from './usable';
 
 /**
  * Elvis Presley Blvd (OSM way "Elvis Presley Boulevard"; map data © OpenStreetMap contributors): the street
@@ -88,7 +89,10 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
 
   // ---- the Fontainebleau's south face (north side): its name, the service doors
   b.add(fontainebleauSign(b, 12, 2.2), 38, 10.9, FB_FACE, 0); // above the upper blue band (northStrip.ts)
-  for (const x of [32.8, 43.2]) mg.box(dark, x, 1.7, FB_FACE - 0.01, 5.2, 3.4, 0.1);
+  for (const x of [32.8, 43.2]) {
+    mg.box(dark, x, 1.7, FB_FACE - 0.01, 5.2, 3.4, 0.1);
+    decor('door', x, FB_FACE + 1.5, 'Fontainebleau service and delivery doors: back of house, not a way in');
+  }
   sign(b, 'SERVICE • DELIVERIES', 4.4, 0.7, 38, 3.2, FB_FACE - 0.01, 0, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   for (const x of [26, 49, 58, 70, 82, 92]) palmInto(mg, x, EP_Z - 8.8, 7.4, 735 + x, 0);
 

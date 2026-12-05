@@ -3,7 +3,7 @@ import { viewer, type WorldBuilder } from './builder';
 import { bowlShell, brooklynBowlInterior } from './brooklynBowlInterior';
 import { buildInNOut } from './food';
 import { INO_H, INO_X0, INO_X1, inNOutFront } from './linqInNOut';
-import { Kit, glowMat, vcMat } from './interiorKit';
+import { Kit, glowMat, kitDoor, usableDoor, vcMat } from './interiorKit';
 import { LINQ_ATLAS, LINQ_ATLAS_H, linqRect, linqSignMat, linqTex, linqWindowMat, signRegion, type Interior, type Rect } from './linqAtlas';
 import { makePaverTexture } from './textures';
 import { lazyInterior, mapGlow, uvTo } from './themedKit';
@@ -273,6 +273,7 @@ function storefront(b: WorldBuilder, k: Kit, t: Tenant): void {
       k.box(wall, t.wall, 0, t.h / 2, -t.d + 0.15, w, t.h, 0.3);
       for (const s of [-1, 1]) k.box(wall, t.wall, s * (w / 2 - 0.15), t.h / 2, -t.d / 2, 0.3, t.h, t.d);
       k.box(wall, t.wall, 0, t.h - 0.15, -t.d / 2, w, 0.3, t.d);
+      kitDoor(k, 0, 0, 0, 1.5, 2); // the walk-in's open doorway (its own walls leave the gap)
       // the glass shopfront either side of the door (the walls behind are open to the interior)
       for (const s of [-1, 1]) {
         k.box(dark, 0x1a1a1e, s * (doorW / 2 + side / 2), 0.25, -0.15, side, 0.5, 0.3);
@@ -289,6 +290,7 @@ function storefront(b: WorldBuilder, k: Kit, t: Tenant): void {
         const px = -glassW / 2 + pw * (i + 0.5);
         const isDoor = Math.abs(px - doorX) < pw / 2;
         if (isDoor) {
+          kitDoor(k, px, 0.02, 0, t.patio ? t.patio + 1 : 1.5, 2); // (behind a patio the walk-up spot stands at the patio gate)
           k.box(dark, 0x101014, px, 1.35, 0.02, Math.min(1.8, pw - 0.2), 2.7, 0.08);
           k.box(dark, 0xc8a24a, px + 0.35, 1.2, 0.08, 0.04, 0.6, 0.04);
           aq(k, WM, linqRect(`win:${t.win}`), px, 3.4, 0.04, pw - 0.15, 1.0, 0, 0, 0xb0b0b0);
@@ -461,6 +463,7 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
     const x = x0 + 6 + i * 2.6;
     if (i === 1) {
       // the doorway: red jambs and lintel round the open door (the walk-in's entrance)
+      usableDoor(x, zf, 0, -1, 0, 1.5, 2.5);
       for (const s of [-1, 1]) k.box(wall, 0xc8202a, x + s * 1.35, 2.1, zf - 0.05, 0.3, 4.2, 0.2);
       k.box(wall, 0xc8202a, x, 4.35, zf - 0.05, 3.0, 0.3, 0.2);
       continue;

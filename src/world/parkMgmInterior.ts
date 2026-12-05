@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
-import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glowMat, usableDoor, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, pottedPalm } from './walkinKit';
 import './walkinCatalogs3';
@@ -441,6 +441,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
     sheet.quad(k, sLib, -57, 5.55, iz0 + 0.56, 3.6, 0.7, 0);
 
     // ---- ON THE RECORD: a black door, a neon sign, a rope and a bouncer
+    usableDoor(-45.2, iz0 + 0.5, 0, 1); // the black door
     k.box(vcMat(0.4), 0x0c0810, -45.2, 1.4, iz0 + 0.5, 2.6, 2.8, 0.12);
     k.box(glowMat(), 0xff3a9a, -45.2, 2.9, iz0 + 0.44, 2.7, 0.06, 0.04);
     k.box(vcMat(0.4, 0.5), 0x0c0810, -45.2, 4.2, iz0 + 0.5, 3.6, 1.2, 0.1);
@@ -476,6 +477,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
       }
 
       // Dolby Live: a black portal with a blue-white LED edge
+      usableDoor(-47.2, iz1 - 0.35, 0, -1); // the Dolby Live portal
       k.box(vcMat(0.4), 0x06080e, -47.2, 2.0, iz1 - 0.35, 4.6, 4.0, 0.12);
       k.box(glowMat(), 0x4aa8ff, -47.2, 4.04, iz1 - 0.4, 4.7, 0.07, 0.04);
       for (const sx of [-2.3, 2.3]) k.box(glowMat(), 0x4aa8ff, -47.2 + sx, 2.0, iz1 - 0.4, 0.06, 4.0, 0.04);
@@ -486,6 +488,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
 
       // Bavette's: a brass frame, warm windows, red leather banquettes, a host stand
       const bx = (BAVETTE[0] + BAVETTE[1]) / 2;
+      usableDoor(bx, iz1 - 0.35, 0, -1); // Bavette's door
       k.box(vcMat(0.6), 0x2a1210, bx, 2.0, iz1 - 0.35, 9.4, 4.0, 0.12);
       for (const wx of [bx - 3, bx, bx + 3]) {
         k.box(glowMat(), 0xc88a48, wx, 1.9, iz1 - 0.42, 2.2, 2.6, 0.02);
