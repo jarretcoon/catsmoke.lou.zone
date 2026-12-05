@@ -38,6 +38,21 @@ export function fixtureSpot(
   });
 }
 
+/**
+ * The same spot, authored in the fixture's own frame: lx/lz (and lex/lez) are metres in the local frame of `k` (the counter,
+ * table or door the fixture hangs on, inside a `k.at(...)`), not world metres. The one conversion to world happens here, so
+ * re-fitting a building (moving, turning or scaling the frame) carries its spots with it.
+ */
+export function fixtureSpotLocal(
+  b: { shopSpots: ShopSpot[] },
+  k: { world(x: number, y: number, z: number): { x: number; z: number } },
+  s: { kind?: ShopKind; catalog: string; label: string; hint?: string; lx: number; lz: number; lex?: number; lez?: number; radius: number; gaming?: boolean }
+): void {
+  const a = k.world(s.lx, 0, s.lz);
+  const e = s.lex === undefined || s.lez === undefined ? undefined : k.world(s.lex, 0, s.lez);
+  fixtureSpot(b, { kind: s.kind, catalog: s.catalog, label: s.label, hint: s.hint, x: a.x, z: a.z, ex: e?.x, ez: e?.z, radius: s.radius, gaming: s.gaming });
+}
+
 // ---------------------------------------------------------------- casino fixtures
 export function cageCatalog(name: string): string {
   return reg(`cage-${slug(name)}`, {
