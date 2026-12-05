@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
 import { mat } from './props';
@@ -214,6 +215,7 @@ export function buildFashionMall(b: WorldBuilder): void {
     // cart kiosks
     for (let i = 0; i < KIOSKS.length; i++) {
       const kk = KIOSKS[i];
+      looksUsable('kiosk', kk.x, kk.z + (kk.z < DOOR_Z ? -1.9 : 1.9)); // a mall cart kiosk, aisle side
       k.box(vcMat(0.6), 0xd8d2c4, kk.x, 0.55, kk.z, 2.4, 1.1, 1.2);
       k.box(vcMat(0.4), kk.col, kk.x, 1.12, kk.z, 2.5, 0.08, 1.3);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(vcMat(0.4, 0.6), 0x2a2a30, kk.x + sx * 1.15, 1.9, kk.z + sz * 0.55, 0.06, 1.6, 0.06);

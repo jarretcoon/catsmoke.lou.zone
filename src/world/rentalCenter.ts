@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { lightPool, lotLight, parkedCar } from './backOfHouse';
 import { buildAirportShuttle } from './airportShuttle';
@@ -91,6 +92,7 @@ export function buildRentalCenter(b: WorldBuilder, mg: Merger, chainLink: ChainL
     ['rcc-national', 'National counter', 'damage waivers, snacks, keytags', '742.7'],
   ];
   for (const [catalog, label, hint, z] of counters) {
+    looksUsable('desk', 23.6, Number(z)); // a rental counter behind the glass front
     b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(23.4, 0, Number(z)), radius: 2.7, label, hint });
   }
 

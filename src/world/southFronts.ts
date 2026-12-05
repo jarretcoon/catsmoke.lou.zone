@@ -5,6 +5,7 @@ import { noteParkedCar } from './carPool';
 import { car, mat } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, ground, v3 } from './southKit';
+import { looksUsable } from './usable';
 
 /**
  * The real east-side frontage of the south Strip, Welcome sign → Mandalay Bay Rd (Nov 2026), on canvas, all in one
@@ -803,6 +804,7 @@ function dreamSite(b: WorldBuilder, atlas: Atlas, mg: Merger): void {
   mg.beam(yellow, v3(ex + 4.0, 3.6, ez + 0.4), v3(ex + 5.2, 0.9, ez + 0.4), 0.18, 6);
   mg.box(dark, ex + 5.3, 0.5, ez + 0.4, 0.9, 0.8, 1.1);
   b.collider(ex - 2.1, ex + 1.6, ez - 1.5, ez + 1.5, 0, 2.1);
+  looksUsable('vehicle', ex, ez); // Lou can walk up to it (the site is open from the Boulevard)
   // site trailer
   const trailer = atlas.slot(420, 130, (p) => {
     rect(p, 0, 0, p.w, p.h, '#eeeeea');

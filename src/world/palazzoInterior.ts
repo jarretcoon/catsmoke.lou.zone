@@ -6,6 +6,7 @@ import { mat, mesh } from './props';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, archFacade, cable, ceilRect, facadePlane, flowerBed, flowerTex, floorRect, gateOf, glowDouble, hallShell, islandBar, lightPool, paintMarble, pile, pottedTree, storefront, wrapDraw } from './walkinKit';
 import './walkinCatalogs';
+import { looksUsable } from './usable';
 
 /*
  * The Palazzo, walk-in (build 5). Reference: Wikimedia Commons photos of the Palazzo casino (a gold
@@ -231,6 +232,9 @@ function atriumEscalator(b: WorldBuilder, ex: number, up: boolean, mez: [number,
     s = Math.max(0, Math.min(1, s + dir * dt * ESC.speed));
     if ((dir > 0 && s >= 1) || (dir < 0 && s <= 0)) dir = 0;
   });
+  // the escalator: [G] at the foot (up) or on the mezzanine (down)
+  if (up) looksUsable('escalator', ex, zBot + 1.0, { to: [topX, topZ], y: 0, toY: MEZ.y });
+  else looksUsable('escalator', topX, topZ, { to: [ex, zBot + 1.3], y: MEZ.y, toY: 0 });
   b.rideables.push({
     id: up ? 'palazzo-escalator-up' : 'palazzo-escalator-down',
     kind: 'elevator',

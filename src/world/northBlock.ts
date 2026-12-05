@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { tower } from './buildings';
+import { usableDoor } from './interiorKit';
 import { basic, bench, mat, mesh, palmTree, planter, trashCan } from './props';
 import { bulbPath, bulbRect, letterFace, letters, neonFace, neonStroke, neonText } from './signKit';
 import { makePaverTexture } from './textures';
@@ -515,6 +516,7 @@ export function buildNorthNeighbours(b: WorldBuilder, zDr: number, zEnd: number)
   const lit = shopGlass(b);
   for (let x = wingX1 + 1.6; x < wingX0 - 0.8; x += 3.0) {
     for (const y of [1.1, 4.25]) {
+      usableDoor(x, wingZ + 4.56, 0, 1, y > 2 ? 3.2 : 0, 1.5, 2);
       objs.push(boxM(0.95, 2.0, 0.06, teal, x, y, wingZ + 4.53));
       objs.push(boxM(1.1, 0.9, 0.06, lit, x + 1.2, y + 0.35, wingZ + 4.53));
     }
@@ -691,6 +693,7 @@ export function porteCochereWall(b: WorldBuilder, ex: number, cz: number): void 
   const dz = cz + 7.9;
   objs.push(boxM(0.08, 2.6, 2.2, mat(0x101418, 0.15, 0.5), x + 0.22, 1.3, dz));
   objs.push(boxM(0.2, 0.25, 2.6, mat(0xd8a838, 0.3, 0.85), x + 0.25, 2.7, dz));
+  usableDoor(x + 0.26, dz, 1, 0, 0, 1.5, 2);
   merge(b, objs, false);
   // intersecting bulb arches across the whole screen (one chase-bulb mesh, facing the Strip)
   const arches = new THREE.Group();

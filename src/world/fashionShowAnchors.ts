@@ -2,6 +2,7 @@ import type { WorldBuilder } from './builder';
 import { Kit, vcMat } from './interiorKit';
 import { neonSign } from './props';
 import { rng } from './textures';
+import { decor } from './usable';
 
 /*
  * The Fashion Show's five anchor stores (north-a). northStrip.ts raises the solid boxes behind the mall
@@ -124,6 +125,8 @@ function rooftopDeck(k: Kit, a: Anchor, seed: number): void {
   k.box(P, a.deck!.tower, tx, deckY + 1.8, north + 1.7, 5.0, 3.6, 3.0);
   k.box(P, 0xe8e4dc, tx, deckY + 3.7, north + 1.7, 5.4, 0.25, 3.4);
   k.box(vcMat(0.3, 0.4), 0x182028, tx, deckY + 1.1, north + 3.22, 1.4, 2.2, 0.06);
+  const deckDoor = k.world(tx, 0, north + 4.7);
+  decor('door', deckDoor.x, deckDoor.z, 'stair-tower door on a rooftop parking deck 16 to 18 m up: no way onto the roof, a skyline detail');
   k.box(vcMat(0.4), 0x1d4a9a, tx + 1.5, deckY + 2.5, north + 3.23, 1.0, 1.0, 0.05);
   {
     const cx = tx + 1.5;

@@ -25,6 +25,7 @@ import { ariaMarquee, crystalsTenants, veerTowers } from './cityCenterFront';
 import { buildGuitarHotel, hardRockBanner } from './guitarHotel';
 import { crystalsFront, forumPlanting, forumWall } from './stripFronts';
 import { squashZ } from './harmonAve';
+import { looksUsable } from './usable';
 
 /**
  * West side of Las Vegas Blvd, south → north:
@@ -785,6 +786,7 @@ function buildHardRockSite(b: WorldBuilder): void {
   exc.add(arm);
   b.add(exc, -78, 0, -300, 0.7);
   b.collider(-80, -76, -303, -297, 0, 3, true);
+  looksUsable('vehicle', -78, -300); // the site excavator: Lou can walk up to it
   for (const [x, z, r] of [
     [-90, -200, 6],
     [-60, -310, 5],

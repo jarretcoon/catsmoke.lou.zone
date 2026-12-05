@@ -5,6 +5,7 @@ import { FrontCluster } from './frontKit';
 import { glowMat, vcMat } from './interiorKit';
 import { paintSign, type SignSpec } from './linqAtlas';
 import { canvasTex } from './themedKit';
+import { decor } from './usable';
 
 /*
  * The Bellagio's service side on Frank Sinatra Dr. The hotel is a six-segment arc (westSide.ts curvedTower at
@@ -164,6 +165,8 @@ export function buildMidStripService(b: WorldBuilder): void {
     }
     for (const s of [-1, 1]) k.box(dark, 0x161618, x + s * 1.3, 0.95, Z + 0.17, 0.3, 0.5, 0.18); // bumpers
     plate(`dock${n}`, x, DH + 0.65, 0.9, 0.45);
+    const dp = k.world(x, 0, Z + 1.5);
+    decor('door', dp.x, dp.z, 'service-dock bay: back of house, the deliveries come in here and nobody walks in');
   };
 
   const employee = (x: number): void => {
@@ -178,6 +181,7 @@ export function buildMidStripService(b: WorldBuilder): void {
     k.box(lamp, 0x30ff60, x + 0.95, 1.38, Z + 0.16, 0.06, 0.06, 0.02);
     plate('employees', x, 3.5, 2.6, 0.54);
     const p = k.world(x, 0, Z + 2.0);
+    decor('door', p.x, p.z, 'employee entrance: back of house, staff only');
     lightPool(b, p.x, p.z, 7);
   };
 

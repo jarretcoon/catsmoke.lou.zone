@@ -9,6 +9,7 @@ import { bulbPath, driveLed, letterFace, letters, neonFace, neonPanel, neonText,
 import { L0, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
 import { ParkedLotBuilder, buildInstancedTraffic, flatRoad } from './westKit';
 import { stratSign } from './stripSigns';
+import { usableDoor } from './interiorKit';
 
 /**
  * The north end, Sky Las Vegas → Sahara Ave → Bob Stupak Ave (the foot of the STRAT), built from the OpenStreetMap
@@ -695,6 +696,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   // main Strip entrance: glass, a deep canopy with a glowing soffit, lattice columns
   const ez = -902;
   k.box(k.shopGlass, pX0 - 0.08, 2.3, ez, 0.12, 4.4, 12);
+  usableDoor(pX0 - 0.08, ez, -1, 0); // the glass front (a pane on the solid podium)
   k.box(k.white, pX0 - 2.2, 4.9, ez, 4.4, 0.5, 15);
   k.box(b.nightGlow(mat(0xffe8c4, 0.4, 0, { emissive: 0xffd7a0, emissiveIntensity: 0.1 }), 0.1, 0.5), pX0 - 2.2, 4.63, ez, 4.2, 0.04, 14.6);
   for (const dz of [-7, 7]) k.mg.beam(latticeCol, v3(pX0 - 4.1, 0, ez + dz), v3(pX0 - 4.1, 4.7, ez + dz), 0.36, 12, 0.36, true);
@@ -707,6 +709,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   b.add(bandP);
   k.box(k.darkSteel, pX0 - 4.25, 5.95, ez, 0.3, 2.0, 15);
   driveLed(b, band, pX0 - 4.4, 6, ez);
+  band.promises(pX0 - 4.4, ez, [['BAZAAR MEAT'], ['CASBAR']]);
   // signs on the podium: Bazaar Meat and the Casbar on Sahara Ave, 800 Degrees and Beers and Bets to the Strip
   b.add(letters(b, 'BAZAAR MEAT', 11, 1.5, { style: 'slab', fill: '#f2efe8', sub: 'BY JOSÉ ANDRÉS', subFill: '#e0b070' }), 62, 7.8, pZ1 - 0.08, Math.PI);
   b.add(neonPanel(b, 'THE CASBAR LOUNGE', 9, 1.1, { style: 'deco', color: '#ffb35a', fill: '#e8d2b0', depth: 0.1 }), 40, 8.2, pZ1 - 0.1, Math.PI);
@@ -731,6 +734,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   wrapP.rotation.y = -HALF_PI;
   b.add(wrapP);
   driveLed(b, wrap, 43.3, pH + 21, -904.5, 480);
+  wrap.promises(43.3, -904.5, [['BAZAAR MEAT']]);
   const mark = saharaMark(b, 9, 9, true);
   mark.position.set(43.3, pH + 9.5, -904.5);
   mark.rotation.y = -HALF_PI;
@@ -760,6 +764,7 @@ function buildSahara(b: WorldBuilder, k: Kit): void {
   b.add(py, 22.6, 0, -913.6, 0);
   b.collider(20, 25.2, -914.6, -912.6, 0, 17.6, true);
   driveLed(b, pyLed, 22.6, 4.2, -913.6);
+  pyLed.promises(22.6, -913.6, [['BAZAAR MEAT'], ['CASBAR']]);
 
   b.building((pX0 + pX1) / 2, (pZ0 + pZ1) / 2, pX1 - pX0, pZ0 - pZ1, '#e8dccb', 'SAHARA Las Vegas');
   b.building(40, -875, 24, 22, '#d9d2c6');

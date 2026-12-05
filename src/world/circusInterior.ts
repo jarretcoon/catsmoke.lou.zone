@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { boothCatalog, boothTitle, cartCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { R as AR, type Rect } from './interiorAtlas';
@@ -19,6 +20,7 @@ import {
   glassMat,
   glowMat,
   roulette,
+  usableGate,
   vcMat,
   type GateBox,
   type PeopleLists,
@@ -723,6 +725,7 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
   group.visible = false;
   b.scene.add(group);
   const gate: GateBox = { minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R, height: wallH + 4, doors: [{ x: cx + R, z: cz, nx: 1, nz: 0, half: s.doorW / 2 }] };
+  usableGate(gate); // the Big Top's door
   let anim: Array<(t: number, dt: number) => void> | null = null;
   b.prebuild.push(() => {
     anim ??= layoutBigTop(b, s, group, slots, tables, barX, barZ, wheelTh);
@@ -1316,6 +1319,8 @@ function layoutBigTop(
     if (kind !== 'wheel') {
       const [sx, sz] = P(15.9, th);
       fixtureSpot(b, { catalog: boothCatalog(kind), label: `Midway ${boothTitle(kind)}`, hint: 'a game, a plush, a prize', x: sx, y: DECK_Y, z: sz, radius: 2.4 });
+      const [ux, uz] = P(15.6, th); // a Midway booth: Lou stands at the counter
+      looksUsable('kiosk', ux, uz);
     }
     k.at(bx, DECK_Y, bz, ry, () => {
       // back wall + side posts + counter
@@ -1480,6 +1485,8 @@ function layoutBigTop(
       ppl.standing.push({ x: seller.x, y, z: seller.z, rot: k.worldRot(0), shirt: pop ? 0xd0122e : 0xff8ad0, vest: 0xffffff });
       const front = k.world(0.3, 0, 1.0);
       fixtureSpot(b, { catalog: cartCatalog(pop), label: pop ? 'Popcorn Cart' : 'Cotton Candy Cart', hint: pop ? 'buttered popcorn, a big bucket' : 'cotton candy, a candy apple', x: front.x, y, z: front.z, radius: 1.8 });
+      const cartFront = k.world(0.3, 0, 1.3); // the cart's serving side
+      looksUsable('kiosk', cartFront.x, cartFront.z);
     });
   };
   cart(cx + 9.5, 0, cz + 4.6, -PI / 2 - 0.3, true);
@@ -1627,6 +1634,7 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
       { x: p.domeX, z: lz, nx: -1, nz: 0, half: 2 },
     ],
   };
+  usableGate(gate); // the Strip door and the link to the Adventuredome
   let built = false;
   b.prebuild.push(() => {
     if (built) return;

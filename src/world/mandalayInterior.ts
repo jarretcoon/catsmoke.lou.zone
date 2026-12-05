@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
@@ -410,6 +411,7 @@ export function buildMandalayWalkIn(b: WorldBuilder): void {
       k.box(vcMat(0.3, 0.85), 0xd8a83a, (a + c) / 2, 1.72, iz0 + 0.1, W + 0.3, 0.16, 0.12);
       for (const s of [-1, 1]) k.box(vcMat(0.3, 0.85), 0xd8a83a, (a + c) / 2 + s * (W / 2 + 0.08), 3.4, iz0 + 0.1, 0.16, 3.5, 0.12);
       k.box(vcMat(0.25), 0x8a3a22, (a + c) / 2, 0.6, iz0 + 2.5, c - a - 3, 1.2, 1.0);
+      looksUsable('desk', (a + c) / 2, iz0 + 4.1); // the hotel desk, guest side
       k.box(vcMat(0.3, 0.85), 0xd8a83a, (a + c) / 2, 1.22, iz0 + 2.5, c - a - 2.9, 0.06, 1.1);
       for (let x = a + 2.5; x < c - 1.5; x += 2.4) ppl.standing.push({ x, z: iz0 + 1.6, rot: 0, shirt: 0xf4f4f0, vest: 0x2a1a10 });
       sheet.quad(k, sDesk, (a + c) / 2, 6.0, iz0 + 0.08, 4.4, 0.82);

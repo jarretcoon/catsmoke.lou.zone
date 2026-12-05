@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { Kit, vcMat } from './interiorKit';
 import { FrontCluster2, glowText, sg, sgPaint, text, type NFront } from './northFront';
@@ -182,6 +183,7 @@ function starbucksKiosk(b: WorldBuilder): void {
     m.receiveShadow = true;
   }
   b.collider(x - 0.85, x + 0.85, z - 1.6, z + 1.6, y, y + 2.8, true);
+  looksUsable('kiosk', x - 1.9, z); // the Starbucks kiosk, boardwalk side
   // the name on the awning's lip and on the Strip-facing board
   b.add(neonSign('STARBUCKS', '#00704a', '#ffffff', 2.8, 0.55, 'COFFEE • STRIP LEVEL', 0.08), x - 0.9, y + 2.2, z, -HALF_PI);
   b.add(neonSign('STARBUCKS', '#00704a', '#ffffff', 2.8, 0.55, undefined, 0.08), x + 0.9, y + 2.2, z, HALF_PI);
