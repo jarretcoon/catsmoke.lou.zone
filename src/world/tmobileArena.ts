@@ -1420,10 +1420,12 @@ function buildFrankSinatraArenaSection(b: WorldBuilder, mg: Merger): void {
   const pools = new Merger();
   for (let z = 362; z <= 532; z += 34) {
     if (Math.abs(z - 442.7) < 16) continue;
-    cobraPoleInto(mg, b, FS_X + 6.2, z, -Math.PI / 2, 9.2, 2.4);
+    // W Reno Ave meets Sinatra Dr at z 526.8..541.2 (its signals at 525.8 and 542.2): the last pole stands north of the mouth, not in it
+    const pz = z > 526 ? 520.5 : z;
+    cobraPoleInto(mg, b, FS_X + 6.2, pz, -Math.PI / 2, 9.2, 2.4);
     const p = new THREE.PlaneGeometry(11, 11);
     p.rotateX(-Math.PI / 2);
-    p.translate(FS_X, L1 + 0.015, z);
+    p.translate(FS_X, L1 + 0.015, pz);
     pools.add(p, poolMat);
   }
   pools.flush(b);

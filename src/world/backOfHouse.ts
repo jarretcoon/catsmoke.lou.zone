@@ -390,9 +390,14 @@ function constructionFence(b: WorldBuilder, x0: number, z0: number, x1: number, 
   b.collider(Math.min(x0, x1) - (alongX ? 0 : 0.1), Math.max(x0, x1) + (alongX ? 0 : 0.1), Math.min(z0, z1) - (alongX ? 0.1 : 0), Math.max(z0, z1) + (alongX ? 0.1 : 0), 0, h, true);
 }
 /** Wooden utility poles with crossarms and sagging three-wire spans, from (x,z0) to (x,z1). */
-function utilityLine(b: WorldBuilder, x: number, z0: number, z1: number, span = 32): void {
+/** `clear`: z ranges (a cross street's mouth) a pole must not stand in: it moves to the nearer end of the range and the wires span the longer gap. */
+function utilityLine(b: WorldBuilder, x: number, z0: number, z1: number, span = 32, clear: Array<[number, number]> = []): void {
   const zs: number[] = [];
-  for (let z = z0; z <= z1 + 0.1; z += span) zs.push(z);
+  for (let z = z0; z <= z1 + 0.1; z += span) {
+    let pz = z;
+    for (const [a, c] of clear) if (pz > a && pz < c) pz = pz - a < c - pz ? a : c;
+    zs.push(pz);
+  }
   const wire = K.rubber;
   for (let i = 0; i < zs.length; i++) {
     const z = zs[i];
@@ -941,12 +946,14 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
   b.add(new THREE.Mesh(worldPlane(2.0, 343, X + 5.8, 0.04, 182.5, 1, 1), K.concrete));
   for (let z = -390; z < 350; z += 38) {
     if (Math.abs(z) < 16 || Math.abs(z - 221) < 14) continue;
+    // the Caesars service road leaves Sinatra Dr at z -127..-118: the pole there stands just north of its mouth, not in it
+    const pz = z > -127 && z < -118 ? -127.8 : z;
     const l = cobraLight(b);
-    l.position.set(X + 5.4, 0, z);
+    l.position.set(X + 5.4, 0, pz);
     l.rotation.y = Math.PI;
     b.add(l);
-    b.collider(X + 5.2, X + 5.6, z - 0.2, z + 0.2, 0, 9, true);
-    lightPool(b, X + 2.6, z, 12);
+    b.collider(X + 5.2, X + 5.6, pz - 0.2, pz + 0.2, 0, 9, true);
+    lightPool(b, X + 2.6, pz, 12);
   }
   // (the sound wall stops where I-15 drops into its trench: interstate.ts gives that its own retaining wall and fence)
   for (const [z0, z1] of [[-402, CUT.zA - 4]]) {
@@ -961,7 +968,7 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
   berm(b, X + 7.7, -396, -335, 11);
   berm(b, X + 7.7, 125, 180, 13);
   berm(b, X + 7.7, 232, 298, 14);
-  utilityLine(b, -171.6, -380, 380, 38);
+  utilityLine(b, -171.6, -380, 380, 38, [[-10.6, 10.6]]); // not in Flamingo Rd (z -9.8..9.8)
 
   // ---- TI back lot
   surfaceLot(b, -156, -133, -398, -330, 101, 0.55, 'TI Self-Park');

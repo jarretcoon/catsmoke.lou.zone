@@ -310,7 +310,7 @@ export interface RoadSpec {
   /** arc-length ranges where the raised median is cut (left-turn openings, the ends) */
   medianCuts?: Array<[number, number]>;
   /** street lights every n metres (alternating sides), from s = first */
-  lights?: { every: number; first?: number; h?: number; pool?: number };
+  lights?: { every: number; first?: number; h?: number; pool?: number; clear?: Array<[number, number]> };
   /** palms on the raised median every n metres */
   palms?: number;
   zone?: string;
@@ -420,7 +420,10 @@ export function layRoad(b: WorldBuilder, mg: Merger, spec: RoadSpec): BuiltRoad 
   if (spec.lights) {
     const pool = lightPoolMat(true);
     let k = 0;
-    for (let s = spec.lights.first ?? 8; s < len - 4; s += spec.lights.every) {
+    for (let s0 = spec.lights.first ?? 8; s0 < len - 4; s0 += spec.lights.every) {
+      // `clear`: arc ranges a pole must not stand in (a guideway, a path): it moves to the nearer end of the range, keeping its side
+      let s = s0;
+      for (const [a, c] of spec.lights.clear ?? []) if (s > a && s < c) s = s - a < c - s ? a : c;
       const side = (k++ % 2 === 0 ? 1 : -1) as -1 | 1;
       if (inGap(spec, s, side)) continue;
       const p = at(fr, s);
