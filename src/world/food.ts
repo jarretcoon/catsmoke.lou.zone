@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
+import { innoutQuad, innoutRegion } from './innoutAtlas';
 import { usableDoor } from './interiorKit';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
 
@@ -26,6 +27,8 @@ export interface RestaurantDef {
   workers: THREE.Vector3[];
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   busy: number; // 0..1 crowd level
+  /** How many stand in the line when the game starts (the rest of the people sit; the line refills as they leave). Default 9. */
+  lineAtStart?: number;
   numberBoard?: { set: (n: number) => void };
 }
 
@@ -82,11 +85,11 @@ function checkerTexture(a: string, b: string, n = 8): THREE.CanvasTexture {
   return t;
 }
 
-function textPlate(text: string, w: number, h: number, bg: string, fg: string, font: string, sub?: string): THREE.Mesh {
-  const tex = canvasTex(1024, Math.round((1024 * h) / w), (ctx) => {
-    const H = ctx.canvas.height;
+/** The picture on a plate: the text centred on `bg`, drawn over a 1024 x `H` area. */
+function plateArt(text: string, bg: string, fg: string, font: string, sub?: string): (ctx: CanvasRenderingContext2D, W: number, H: number) => void {
+  return (ctx, W, H) => {
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 1024, H);
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = fg;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -96,8 +99,20 @@ function textPlate(text: string, w: number, h: number, bg: string, fg: string, f
       ctx.font = `bold ${Math.round(H * 0.22)}px system-ui, sans-serif`;
       ctx.fillText(sub, 512, H * 0.82, 980);
     }
-  });
+  };
+}
+
+function textPlate(text: string, w: number, h: number, bg: string, fg: string, font: string, sub?: string): THREE.Mesh {
+  const H = Math.round((1024 * h) / w);
+  const art = plateArt(text, bg, fg, font, sub);
+  const tex = canvasTex(1024, H, (ctx) => art(ctx, 1024, H));
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: bg === 'transparent' }));
+}
+
+/** The same plate for an In-N-Out sign: its picture lives in the shared atlas (innoutAtlas.ts), so every sign of every store is one draw call per cell. */
+function innoutPlate(region: string, text: string, w: number, h: number, bg: string, fg: string, font: string, sub?: string): THREE.Mesh {
+  innoutRegion(region, Math.round((1024 * h) / w), plateArt(text, bg, fg, font, sub));
+  return innoutQuad(region, w, h);
 }
 
 function table(top: number, legs: number, seats: number, seatColor: number): THREE.Group {
@@ -331,7 +346,7 @@ function vegasShell(b: WorldBuilder, f: Frame, W: number, D: number, H: number, 
   const logoMat = new THREE.MeshStandardMaterial({ map: inNOutLogo(), transparent: true, roughness: 0.45, emissive: 0xffffff, emissiveMap: inNOutLogo(), emissiveIntensity: 0.1 });
   b.nightGlow(logoMat, 0.1, 1.1);
   f.add(b, new THREE.Mesh(new THREE.PlaneGeometry(4.2, 3.15), logoMat), 0, H + 1.85, D / 2 + 0.47);
-  if (address) f.add(b, textPlate(address, 1.4, 0.42, '#f6f2ea', '#b8141f', 'bold'), 0, 3.35, tz + 0.47);
+  if (address) f.add(b, innoutPlate(`address ${address}`, address, 1.4, 0.42, '#f6f2ea', '#b8141f', 'bold'), 0, 3.35, tz + 0.47);
 
   // Back-corner tower with its own tile roof and a second logo facing the side (the bridge, here).
   const bx = W / 2 - 2.2;
@@ -403,7 +418,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
     f.add(b, mesh(new THREE.BoxGeometry(0.25, 1.1, D + 1.2), red), s * (W / 2 + 0.42), H + 0.6, 0);
     f.add(b, mesh(new THREE.BoxGeometry(0.27, 0.16, D + 1.22), yellow), s * (W / 2 + 0.42), H + 0.12, 0);
   }
-  if (opts.look !== 'vegas' && !opts.inLine) f.add(b, textPlate('In-N-Out Burger', 9, 1.0, '#d81e2a', '#ffffff', 'italic bold'), 0, H + 0.6, D / 2 + 0.56);
+  if (opts.look !== 'vegas' && !opts.inLine) f.add(b, innoutPlate('fascia', 'In-N-Out Burger', 9, 1.0, '#d81e2a', '#ffffff', 'italic bold'), 0, H + 0.6, D / 2 + 0.56);
 
   // Counter, registers, kitchen with grill + fryers, menu board, number board
   const counterZ = -D / 2 + 4.2;
@@ -421,7 +436,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
   f.add(b, mesh(new THREE.BoxGeometry(2, 1.1, 0.9), steel), 0.5, 0.55, -D / 2 + 1.0);
   f.add(b, mesh(new THREE.BoxGeometry(1.6, 0.05, 0.6), mat(0xffc93a, 0.2)), 0.5, 1.12, -D / 2 + 1.0);
   f.add(b, mesh(new THREE.BoxGeometry(2.4, 1.6, 0.8), mat(0xf2f2f2, 0.4)), 4, 0.8, -D / 2 + 0.8);
-  const menu = canvasTex(1024, 384, (ctx) => {
+  innoutRegion('menu', 384, (ctx) => {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, 1024, 384);
     ctx.fillStyle = '#d81e2a';
@@ -457,7 +472,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
       ctx.fillText(price, 860, y);
     });
   });
-  const menuMesh = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.25), new THREE.MeshBasicMaterial({ map: menu }));
+  const menuMesh = innoutQuad('menu', 6, 2.25);
   f.add(b, menuMesh, -2, 3.0, counterZ - 0.5);
   const numCanvas = document.createElement('canvas');
   numCanvas.width = 256;
@@ -480,7 +495,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
   f.add(b, new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.7), new THREE.MeshBasicMaterial({ map: numTex })), 4.6, 2.7, counterZ - 0.5);
   // Pickup counter on the right
   f.box(b, 5.4, 0, counterZ, 3, 1.05, 0.9, red);
-  f.add(b, textPlate('PICK UP', 1.6, 0.4, '#ffc72c', '#d81e2a', 'bold'), 5.4, 1.5, counterZ + 0.48);
+  f.add(b, innoutPlate('pickup', 'PICK UP', 1.6, 0.4, '#ffc72c', '#d81e2a', 'bold'), 5.4, 1.5, counterZ + 0.48);
 
   // Dining room: tables + red booth benches along the left wall
   const tables: RestaurantTable[] = [];
@@ -526,7 +541,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
   arrow.position.set(0, 9.2, -0.15);
   arrow.rotation.z = -0.25;
   sign.add(arrow);
-  const signPlate = textPlate('In-N-Out Burger', 5, 1.3, '#ffffff', '#d81e2a', 'italic bold');
+  const signPlate = innoutPlate('sign', 'In-N-Out Burger', 5, 1.3, '#ffffff', '#d81e2a', 'italic bold');
   signPlate.position.set(-0.2, 11.2, 0);
   sign.add(signPlate);
   const back = signPlate.clone();
@@ -569,7 +584,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
       f.add(b, c.group, W / 2 + 3, 0, D / 2 - 1 - i * 5.4, Math.PI);
       noteParkedCar(b, c.group, kind, colors[i % colors.length], c.length, b.collider(...aabb(f.p(W / 2 + 3, D / 2 - 1 - i * 5.4), 1.0, 2.4), 0, 1.6, true));
     }
-    f.add(b, textPlate('DRIVE THRU ➜', 2.4, 0.6, '#d81e2a', '#ffffff', 'bold'), W / 2 + 0.6, 2.2, -D / 2 + 1, Math.PI / 2);
+    f.add(b, innoutPlate('drive', 'DRIVE THRU ➜', 2.4, 0.6, '#d81e2a', '#ffffff', 'bold'), W / 2 + 0.6, 2.2, -D / 2 + 1, Math.PI / 2);
   }
 
   const queue: THREE.Vector3[] = [];
@@ -590,6 +605,8 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
     workers: [f.p(-4, -D / 2 + 2.1), f.p(0.5, -D / 2 + 2.1), f.p(-2, counterZ - 0.9), f.p(4, -D / 2 + 2.0)],
     bounds: boundsOf([all[0], all[1]]),
     busy: 1,
+    // the rooftop one is the big one; the other stores start with a shorter line (fewer people to draw, the same busy room)
+    lineAtStart: W >= 22 ? 9 : 6,
     numberBoard: { set: setNumber },
   };
 }
