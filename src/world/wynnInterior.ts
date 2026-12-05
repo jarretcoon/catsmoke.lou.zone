@@ -6,6 +6,7 @@ import { mat, mesh } from './props';
 import { wynnSignature } from './stripSigns';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, ceilRect, drumPendant, flowerBall, flowerBed, flowerTex, floorRect, gateOf, hallShell, islandBar, lightPool, paintFlower, paintMarble, parasol, pile, pottedTree, storefront, wrapDraw } from './walkinKit';
+import { storeShop } from './storefrontCatalogs';
 import './walkinCatalogs';
 
 /*
@@ -414,12 +415,13 @@ export function buildWynnWalkIn(b: WorldBuilder): void {
       k.cyl(vcMat(0.8), 0x5a4030, x + 2.6, 1.0, bedZ, 0.05, 0.06, 0.6, 5);
     }
     // north side: the boutiques
-    const fronts: Array<[typeof sLV, number, number, number]> = [
-      [sLV, 58.4, 0x3a2a1e, 0xfff0d8],
+    // Louis Vuitton and Chanel answer F at their doors; the Wynn front is the Wynn Signature Shop (its own spot)
+    const fronts: Array<[typeof sLV, number, number, number, string?]> = [
+      [sLV, 58.4, 0x3a2a1e, 0xfff0d8, 'wynn-lv'],
       [sWynn, 65.2, 0xc8a878, 0xfff4e0],
-      [sChanel, 72.0, 0xf2f0ea, 0xfff8f0],
+      [sChanel, 72.0, 0xf2f0ea, 0xfff8f0, 'wynn-chanel'],
     ];
-    for (const [r, x, frame, glow] of fronts) storefront(k, sheet, r, x, iz0, 0, 6.4, 5.6, frame, glow);
+    for (const [r, x, frame, glow, shop] of fronts) storefront(k, sheet, r, x, iz0, 0, 6.4, 5.6, frame, glow, undefined, shop ? storeShop(b, shop) : undefined);
     // hanging flower balls down the middle, and a flower hot-air balloon
     const balls: Array<[number, number, number, THREE.CanvasTexture]> = [
       [57.5, 6.2, 0.75, flowersMix],

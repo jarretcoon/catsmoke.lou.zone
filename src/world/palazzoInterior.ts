@@ -5,6 +5,7 @@ import { GUEST_SHIRTS, Kit, buildPeople, chandelier, glowMat, vcMat, type DressL
 import { mat, mesh } from './props';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, archFacade, cable, ceilRect, facadePlane, flowerBed, flowerTex, floorRect, gateOf, glowDouble, hallShell, islandBar, lightPool, paintMarble, pile, pottedTree, storefront, wrapDraw } from './walkinKit';
+import { storeShop } from './storefrontCatalogs';
 import './walkinCatalogs';
 import { looksUsable } from './usable';
 
@@ -547,13 +548,14 @@ export function buildPalazzoWalkIn(b: WorldBuilder): void {
     sheet.quad(k, sShoppes, DOME.x, 7.6, iz1 - 0.3, 6.4, 1.1, Math.PI);
     k.box(vcMat(0.4, 0.5), 0x8a1a1a, DOME.x, 7.6, iz1 - 0.24, 6.6, 1.2, 0.06);
     for (const s of [-1, 1]) cable(k, DOME.x + s * 3, 8.2, iz1 - 0.27, top, 0xd8b060);
-    const fronts: Array<[typeof sShop, number, number, number, number]> = [
+    // the Palazzo Shop has its own spot; Michael Kors, Tory Burch and Kate Spade answer F at their doors
+    const fronts: Array<[typeof sShop, number, number, number, number, string?]> = [
       [sShop, ix0, -372.4, Math.PI / 2, 0xc8a878],
-      [sKors, ix0, -383.2, Math.PI / 2, 0x1a1a1a],
-      [sTory, ix1, -383.2, -Math.PI / 2, 0x14284a],
-      [sKate, ix1, -372.4, -Math.PI / 2, 0xf2eee8],
+      [sKors, ix0, -383.2, Math.PI / 2, 0x1a1a1a, 'palazzo-kors'],
+      [sTory, ix1, -383.2, -Math.PI / 2, 0x14284a, 'palazzo-tory'],
+      [sKate, ix1, -372.4, -Math.PI / 2, 0xf2eee8, 'palazzo-kate'],
     ];
-    for (const [r, x, z, ry, frame] of fronts) storefront(k, sheet, r, x, z, ry, 6.6, 4.2, frame, 0xfff2dc);
+    for (const [r, x, z, ry, frame, shop] of fronts) storefront(k, sheet, r, x, z, ry, 6.6, 4.2, frame, 0xfff2dc, undefined, shop ? storeShop(b, shop) : undefined);
     // shoppers
     const rnd = prng(96);
     for (let i = 0; i < 8; i++) ppl.standing.push({ x: ix0 + 3 + rnd() * (ix1 - ix0 - 6), z: iz0 + 9 + rnd() * (iz1 - iz0 - 10), rot: rnd() * 6.28, shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
