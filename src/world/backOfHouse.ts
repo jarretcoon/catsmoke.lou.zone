@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { WorldBuilder } from './builder';
+import { viewer, type WorldBuilder } from './builder';
 import { noteParkedGroup } from './carPool';
 import { buildBoxTruck } from './trucks';
 import { spawnBoxTruck } from './rig';
@@ -607,6 +607,60 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
   b.pickup(sx, 0.4, sz, 3, 'Break-Room Pack', false);
 }
 
+/**
+ * A garage's entrance arm: it lifts when Lou walks up to it or a car he is driving pulls up, and drops again behind him.
+ * One updater runs all the arms; each arm is its own mesh (userData.dynamic keeps the static bake from merging it into the wall).
+ */
+interface GateArm {
+  arm: THREE.Mesh;
+  x: number;
+  z: number;
+  open: number;
+}
+const gateArms = new WeakMap<WorldBuilder, GateArm[]>();
+const GATE_ARM_LEN = 3.4;
+function gateArm(b: WorldBuilder, px: number, pz: number): void {
+  const geo = new THREE.BoxGeometry(GATE_ARM_LEN, 0.08, 0.08);
+  geo.translate(GATE_ARM_LEN / 2, 0, 0); // hinged at the post end
+  const arm = new THREE.Mesh(geo, mat(0xf2f2f0, 0.5));
+  arm.position.set(px, 1.0, pz);
+  arm.castShadow = false;
+  arm.receiveShadow = true;
+  arm.userData.dynamic = true;
+  b.add(arm);
+  let list = gateArms.get(b);
+  if (!list) {
+    const arms: GateArm[] = [];
+    list = arms;
+    gateArms.set(b, arms);
+    b.every((dt) => {
+      for (const g of arms) {
+        // Lou on foot at street level within 4 m, or the car he drives pulling up to the post
+        const cx = viewer.cat.x - g.x;
+        const cz = viewer.cat.z - g.z;
+        let want = cx * cx + cz * cz < 16 && viewer.cat.y < 2.5;
+        if (!want && viewer.car.on && viewer.car.y < 2.5) {
+          const dx = viewer.car.x - g.x;
+          const dz = viewer.car.z - g.z;
+          const r = 3 + viewer.car.hl;
+          want = dx * dx + dz * dz < r * r;
+        }
+        const target = want ? 1 : 0;
+        if (g.open === target) continue;
+        g.open = Math.max(0, Math.min(1, g.open + (target > g.open ? dt : -dt) / 0.7));
+        g.arm.rotation.z = g.open * g.open * (3 - 2 * g.open) * 1.45;
+      }
+    });
+    b.onReset(() => () => {
+      for (const g of arms) {
+        g.open = 0;
+        g.arm.rotation.z = 0;
+      }
+    });
+  }
+  list.push({ arm, x: px, z: pz, open: 0 });
+}
+
 /** Open parking garage with walkable decks, alternating ramps, stair tower, cars, lights and signage. */
 export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, levels: number, label: string, signFace: '+x' | '-x' | '+z' | '-z', seed: number): void {
   const H = 3.2;
@@ -714,9 +768,9 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   // entrance arm gate + ticket booth at the ramp foot
   const gate = new THREE.Group();
   part(gate, BX(0.5, 1.1, 0.5), K.yellow, 0, 0.55, 0);
-  part(gate, BX(3.4, 0.08, 0.08), mat(0xf2f2f0, 0.5), 1.8, 1.0, 0);
   gate.position.set(bayW[0] - 0.1, 0, zA - 1.5);
   b.add(clutter(gate));
+  gateArm(b, bayW[0], zA - 1.5);
   b.building(cx, cz, x1 - x0, z1 - z0, '#9a958c', label);
   b.zone(label, x0, x1, z0, z1 + 4.6);
   b.pickup(x0 + 3, top + 0.4, z1 - 3, 3, `${label} Roof Pack`, false);

@@ -1,0 +1,82 @@
+[
+  {
+    "id": "sky-encore-pool-bar-day",
+    "label": "The Encore Beach Club's pool bar from the pool deck: a long counter under a red canopy, stools, a back shelf of bottles and a POOL BAR sign (day)",
+    "time": "day",
+    "tp": [
+      91,
+      0.3,
+      -546.6
+    ],
+    "cam": [
+      3.1416,
+      0.18,
+      9
+    ],
+    "maxCalls": 1508
+  },
+  {
+    "id": "sky-encore-pool-bar-night",
+    "label": "The Encore Beach Club's pool bar at night: the neon POOL BAR sign over the counter (night)",
+    "time": "night",
+    "tp": [
+      91,
+      0.3,
+      -546.6
+    ],
+    "cam": [
+      3.1416,
+      0.18,
+      9
+    ],
+    "maxCalls": 1359
+  },
+  {
+    "id": "sky-hardrock-potties-day",
+    "label": "The four porta-potties on the Hard Rock site: solid blue cabins, each with a door, a handle, a green VACANT tab and a white vent cap (day)",
+    "time": "day",
+    "tp": [
+      -29,
+      0.3,
+      -296
+    ],
+    "cam": [
+      0,
+      0.2,
+      5
+    ],
+    "maxCalls": 1363
+  },
+  {
+    "id": "sky-garage-gate-shut-day",
+    "label": "The LINQ garage entrance from the street, Lou out of reach: the arm gate is down across the ramp foot (day)",
+    "time": "day",
+    "tp": [
+      101,
+      0.3,
+      -165.5
+    ],
+    "cam": [
+      3.1416,
+      0.2,
+      8
+    ],
+    "maxCalls": 1639
+  },
+  {
+    "id": "sky-garage-gate-open-day",
+    "label": "The same entrance with Lou walking up to it: the arm gate has swung up to let him in (day)",
+    "time": "day",
+    "tp": [
+      99,
+      0.3,
+      -158.6
+    ],
+    "cam": [
+      3.1416,
+      0.2,
+      8
+    ],
+    "maxCalls": 1674
+  }
+]

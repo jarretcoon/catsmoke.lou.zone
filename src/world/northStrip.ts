@@ -20,6 +20,7 @@ import type { CarKind } from './props';
 import { ELVIS_PRESLEY_Z, STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
+import './northStripCatalogs';
 import { buildSaharaDistrict } from './saharaDistrict';
 import { buildSaharaFront } from './saharaFront';
 import { buildFashionShowFront } from './fashionShowFront';
@@ -1584,7 +1585,44 @@ function buildEncore(b: WorldBuilder): void {
   }
   mergeAdd(b, ebc);
   b.add(neonSign('ENCORE BEACH CLUB', '#1a0606', '#ff6a5a', 9, 1.4, undefined, 0.15), px0 - 2.9, 3.4, (pz0 + pz1) / 2, -HALF_PI);
-  b.zone('Encore Beach Club', px0 - 4, px1 + 3, pz0 - 4, pz1 + 4);
+  // the cabanas are solid
+  for (let i = 0; i < 3; i++) b.collider(px0 + 3 + i * 5.5 - 1.5, px0 + 3 + i * 5.5 + 1.5, pz0 - 2.5 - 1.5, pz0 - 2.5 + 1.5, 0, 2.6, true);
+  // the pool bar on the plaza south of the pool: a long counter with a back shelf under a red canopy, stools on the pool side, and F for a menu
+  {
+    const bx = (px0 + px1) / 2;
+    const bz = pz1 + 5.5;
+    const wood = mat(0x6a4a2e, 0.7);
+    const top = mat(0xe8dfcf, 0.45);
+    const canopy = mat(0xc4141c, 0.7);
+    b.box(bx, 0, bz, 7, 1.1, 1.5, wood, true);
+    const bar: THREE.Object3D[] = [
+      mesh(new THREE.BoxGeometry(7.4, 0.08, 1.9), top, bx, 1.14, bz),
+      mesh(new THREE.BoxGeometry(7, 1.7, 0.6), mat(0x2a2320, 0.8), bx, 0.85, bz + 1.6),
+      mesh(new THREE.BoxGeometry(8.4, 0.22, 5), canopy, bx, 3.0, bz + 0.5),
+    ];
+    for (const [dx, dz] of [
+      [-3.9, -1.3],
+      [3.9, -1.3],
+      [-3.9, 2.3],
+      [3.9, 2.3],
+    ]) bar.push(mesh(new THREE.CylinderGeometry(0.08, 0.08, 3, 6), mat(0xb9b3a6, 0.5), bx + dx, 1.5, bz + dz));
+    // bottles on the back shelf, a row of stools
+    const bottle = [0x2f8f4a, 0xe8d9a8, 0x6a2a7a, 0xd8892a, 0x2a6ac4];
+    for (let i = 0; i < 12; i++) bar.push(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.32, 6), mat(bottle[i % bottle.length], 0.3), bx - 3.1 + i * 0.56, 1.85, bz + 1.55));
+    for (let i = 0; i < 5; i++) bar.push(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.7, 8), mat(0xc4141c, 0.6), bx - 2.8 + i * 1.4, 0.35, bz - 1.5));
+    mergeAdd(b, bar);
+    b.add(neonSign('POOL BAR', '#1a0606', '#ff6a5a', 3.4, 0.7, undefined, 0.1), bx, 3.35, bz - 1.4, Math.PI);
+    b.shopSpots.push({
+      kind: 'bar',
+      position: new THREE.Vector3(bx - 3, 0, bz - 1.6),
+      end: new THREE.Vector3(bx + 3, 0, bz - 1.6),
+      radius: 2.2,
+      label: 'Encore Beach Club Bar',
+      catalog: 'ebc-pool-bar',
+      hint: 'frosé, a bucket of beers, wagyu sliders',
+    });
+  }
+  b.zone('Encore Beach Club', px0 - 4, px1 + 3, pz0 - 4, pz1 + 9);
 
   // Self-park garage at the north end (stays clear of Convention Center Dr)
   const gz0 = -566;
