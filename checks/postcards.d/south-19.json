@@ -1,0 +1,9 @@
+[
+  {"id": "south-nyny-shops-west", "label": "New York-New York Village: the west wall's lit Starbucks and Stupidiotic signs, Greenberg's Deli counter at the left, Lou in front of Starbucks (night)", "time": "night", "tp": [-81.5, 0.3, 383.4], "cam": [1.5708, 0.12, 4.6], "maxCalls": 702},
+  {"id": "south-nyny-shops-north", "label": "New York-New York Village: Gallagher's Steakhouse on the north wall and the Greenberg's Deli sign, Lou at Gallagher's door (night)", "time": "night", "tp": [-72.6, 0.3, 382.6], "cam": [0, 0.12, 5], "maxCalls": 1676},
+  {"id": "south-nyny-shops-east", "label": "New York-New York Village: Coyote Ugly and Nathan's on the east wall, Lou between them (night)", "time": "night", "tp": [-50.5, 0.3, 383.2], "cam": [-1.5708, 0.12, 4.6], "maxCalls": 965},
+  {"id": "south-nyny-shops-south", "label": "New York-New York Village: 48th & Crepe and Gonzalez y Gonzalez on the south wall (night)", "time": "night", "tp": [-81.0, 0.3, 419], "cam": [3.14, 0.14, 4.5], "maxCalls": 1011},
+  {"id": "south-pmgm-windows-day", "label": "The Park, the pocket west of Eataly: the Best Friend and La La Noodle serving windows on the casino's south wall (day)", "time": "day", "tp": [-56.3, 0.3, 337.7], "cam": [0, 0.1, 6.2], "maxCalls": 1789},
+  {"id": "south-pmgm-windows-night", "label": "The Park, the pocket west of Eataly: the two serving windows lit on the casino's south wall (night)", "time": "night", "tp": [-56.3, 0.3, 337.7], "cam": [0, 0.1, 6.2], "maxCalls": 1626},
+  {"id": "south-eataly-west-night", "label": "Eataly's west face: Toscana Ristorante & Bar and La Pizza e La Pasta, lit windows and signs (night)", "time": "night", "tp": [-50.4, 0.3, 339.9], "cam": [-1.5708, 0.1, 9], "maxCalls": 1016}
+]

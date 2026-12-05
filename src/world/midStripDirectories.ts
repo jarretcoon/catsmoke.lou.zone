@@ -11,7 +11,7 @@ import { canvasTex } from './themedKit';
  * New York-New York's Greenwich Village (west). Each is a lit freestanding sign like the ones the real
  * malls put at their entrances: black frame, a double-faced panel listing the tenants, a lit cap. They glow
  * after dark and carry the names the Strip is expected to have (Olive Garden, Burlington, Marshalls,
- * UA Showcase 8, Toscana, La Pizza e La Pasta, Coyote Ugly, Gallagher's, Nathan's ...).
+ * Burlington, Toscana, La Pizza e La Pasta, Coyote Ugly, Gallagher's, Nathan's ...).
  */
 
 interface Dir {
@@ -47,7 +47,7 @@ const DIRS: Dir[] = [
     kicker: 'THE',
     title: 'SHOWCASE MALL',
     sub: 'FOOD • SHOPS • MOVIES',
-    names: ['UA SHOWCASE 8', 'OLIVE GARDEN', 'BURLINGTON', 'MARSHALLS', 'OUTBACK STEAKHOUSE', 'SKECHERS', 'ADIDAS', 'AERIE', "RAISING CANE'S", 'SBARRO', 'POPEYES', 'HAPPY LEMON', "ROCK N' POTATO", 'HARD ROCK CAFE', 'BREWDOG', 'DEL TACO'],
+    names: ['OLIVE GARDEN', 'BURLINGTON', 'MARSHALLS', 'OUTBACK STEAKHOUSE', 'SKECHERS', 'AERIE', "RAISING CANE'S", 'SBARRO', 'POPEYES', 'HAPPY LEMON', "ROCK N' POTATO", 'HARD ROCK CAFE', 'BREWDOG', 'DEL TACO'],
     footer: "M&M'S WORLD • COCA-COLA STORE • ABC STORES",
     accent: '#ffb23c',
     top: '#102a5a',
@@ -65,7 +65,7 @@ const DIRS: Dir[] = [
     kicker: 'PARK MGM',
     title: 'THE PARK',
     sub: 'DINING • DRINKS • T-MOBILE ARENA',
-    names: ['EATALY', 'LA PIZZA E LA PASTA', 'TOSCANA', 'LA LA NOODLE', 'THE CRACK SHACK', 'BEERHAUS', 'MONEYLINE BAR', 'TWIST', 'PINKBERRY', 'STARBUCKS'],
+    names: ['EATALY', 'LA PIZZA E LA PASTA', 'TOSCANA', 'LA LA NOODLE', 'THE CRACK SHACK', 'BEERHAUS', 'BETMGM SPORTSBOOK', 'TWIST', 'BEST FRIEND', 'STARBUCKS'],
     footer: 'PARK MGM • LAS VEGAS',
     accent: '#e8c070',
     top: '#1a1e24',

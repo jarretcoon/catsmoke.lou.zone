@@ -17,7 +17,10 @@ import './northBCatalogs';
  *  - The Venetian's arcade (x 43.3, z -300..-252): the Doge's Palace colonnade lined with Zio Gelato,
  *    Black Tap, Spirits & Spice, Imagine Exhibitions (Da Vinci), Fat Tuesday, and, across the doors,
  *    The Coffee Bean & Tea Leaf, Città delle Luci, Starbucks, Venetzia and Tumi, with a Grand Canal
- *    Shoppes directory for what is inside (Rockhouse, the Bourbon Room, Juliet, CHICA, Buddy V's...).
+ *    Shoppes directory for what is inside (Buddy V's, Rockhouse, Animazing Gallery, Gol Art, Laterra Gems, with
+ *    CHICA, Juliet and Noodle Asia on the casino level). The directory lists only what is open (checked 2026-12-05):
+ *    the Bourbon Room closed in 2016, Carlo's Bakery is shut until spring, Vegas Royalty is at Miracle Mile and
+ *    Marshall Rousso is not in the mall's own directory.
  *  - The campanile's LED wrap: four faces of slides scrolling round the brick shaft.
  */
 
@@ -69,16 +72,14 @@ A.reg('vn:directory', 512, 768, (ctx, w, h) => {
   ctx.fillRect(w * 0.12, 190, w * 0.76, 4);
   const rows: Array<[string, string]> = [
     ['LEVEL ONE', ''],
-    ["BUDDY V'S RISTORANTE", ''],
-    ['THE BOURBON ROOM', ''],
     ['ROCKHOUSE BAR', ''],
     ['CHICA • JULIET COCKTAIL ROOM', ''],
-    ['NOODLE ASIA • CARLO’S BAKERY', ''],
+    ['NOODLE ASIA', ''],
     ['TAO • LAVO • MIZNON', ''],
     ['LEVEL TWO', ''],
+    ["BUDDY V'S RISTORANTE", ''],
     ['ANIMAZING GALLERY • GOL ART', ''],
-    ['LATERRA GEMS • VEGAS ROYALTY', ''],
-    ['MARSHALL ROUSSO • CLUB TATTOO', ''],
+    ['LATERRA GEMS • CLUB TATTOO', ''],
     ['MADAME TUSSAUDS', ''],
     ['GONDOLA RIDES • ST. MARK’S SQUARE', ''],
   ];
