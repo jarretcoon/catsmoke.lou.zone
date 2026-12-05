@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogsArena';
+import { fixtureSpot } from './walkinFixtures';
+import { DOOR_SHOPS } from './doorOddsCatalogs';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, usableGate, vcMat, type Person } from './interiorKit';
 import { mat, mesh } from './props';
 import { L1, Merger, palmInto, paving, v3 } from './southKit';
@@ -509,6 +511,11 @@ export function buildGardenArena(b: WorldBuilder): void {
   b.staticMarkers.push({ x: CX, z: CZ, color: '#e8c262', glyph: '🥊', size: 2.2 });
   const [shx, shz] = pol(19.8, 0.44);
   b.shopSpots.push({ kind: 'store', catalog: 'mgm-garden-arena', position: new THREE.Vector3(shx, 0, shz), radius: 3.2, label: 'Arena Store & Concessions', hint: 'snacks, a gold chain, gloves, the fight poster' });
+  // the two box office windows on the lobby ring (TW below): one spot from window to window, authored in the ring's own polar frame
+  const [bo0x, bo0z] = pol(20.6, -0.33);
+  const [bo1x, bo1z] = pol(20.6, -0.5);
+  const box = DOOR_SHOPS['do-mgm-box'];
+  fixtureSpot(b, { catalog: box.id, label: box.label, hint: box.hint, x: bo0x, z: bo0z, ex: bo1x, ez: bo1z, radius: 2.4 });
   b.crowd.tourists.push({ pts: [pol(14.5, -0.3), pol(14.5, 0.3), pol(19, 0.18), pol(19, -0.18)], prop: 'camera' });
 
   lazyInterior(b, 'interior:garden-arena', gate, (group) => {
