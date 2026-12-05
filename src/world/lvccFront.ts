@@ -9,8 +9,9 @@ import './northBlockCatalogs';
  * z −766…−686) and its name sign; this gives it the face a person standing on the Diamond Lot forecourt sees:
  * a glass entrance lobby bulging out of the middle (five door bays, mullions and transoms, a folded-plate white
  * canopy on slim columns), two panelled wings with joints and reveals and an LED screen each (CES, SEMA), a
- * cyan light ribbon along the roofline, a parapet and rooftop plant, forecourt light poles and the LVCC Loop
- * West Station stair with its canopy and sign. Everything static is merged by material (about four draw calls).
+ * cyan light ribbon along the roofline, a parapet and rooftop plant, and four forecourt light poles (the LVCC Loop West
+ * Station stair and canopy that stood here were removed in #142: they led nowhere). Everything static is merged by
+ * material (about four draw calls).
  */
 
 const HALF_PI = Math.PI / 2;
@@ -92,7 +93,7 @@ export function buildLvccFront(b: WorldBuilder): void {
   for (const z of [ZS - 0.25, ZN + 0.25]) k.box(panel, 0xeef0f2, (X0 + 170) / 2, 19.5, z, 62, 1.0, 0.5);
   for (const [x, z, w, d] of [[118, -698, 7, 5], [126, -726, 9, 6], [140, -744, 7, 5], [150, -705, 6, 4], [158, -730, 8, 5], [122, -758, 6, 4]] as const) k.box(metal, 0x9aa0a8, x, 20.5, z, w, 2.4, d);
 
-  // ---- the forecourt: four light poles, and the Loop's West Station stair with its canopy
+  // ---- the forecourt: four light poles
   for (const z of [-692, -697, -753, -765]) {
     k.cyl(metal, 0x2a2c30, 102.6, 3.6, z, 0.09, 0.13, 7.2, 8);
     k.box(metal, 0x2a2c30, 102.6, 7.25, z, 0.5, 0.12, 0.2);
