@@ -173,26 +173,62 @@ let louParsedDone: () => void = () => {};
 const louParsed = new Promise<void>((r) => (louParsedDone = r));
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** What decides which GPU program a mesh needs: the same signature, the same program (finer than three.js's own key only costs a little time; coarser would miss one). */
+function programSig(o: THREE.Object3D, m: THREE.Material): string {
+  const L = m as unknown as Record<string, unknown>;
+  const O = o as unknown as Record<string, unknown>;
+  const a = ((o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined)?.attributes ?? {};
+  const slots = ['map', 'alphaMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'lightMap', 'bumpMap', 'displacementMap', 'envMap', 'specularMap', 'gradientMap', 'matcap'].map((k) => (L[k] ? 1 : 0)).join('');
+  const attrs = ['uv', 'uv1', 'color', 'normal', 'tangent', 'skinIndex'].map((k) => (a[k] ? 1 : 0)).join('');
+  const obj = [O.isInstancedMesh, O.instanceColor, O.isSkinnedMesh, O.isPoints, O.isLine, O.isSprite, O.receiveShadow, (O.morphTargetInfluences as unknown[] | undefined)?.length].map((v) => (v ? 1 : 0)).join('');
+  const own = (m as THREE.ShaderMaterial).isShaderMaterial ? m.id : 0;
+  return [m.type, own, m.side, m.alphaTest > 0 ? 1 : 0, m.transparent ? 1 : 0, m.toneMapped ? 1 : 0, m.dithering ? 1 : 0, m.premultipliedAlpha ? 1 : 0, L.vertexColors ? 1 : 0, L.flatShading ? 1 : 0, L.fog === false ? 0 : 1, L.wireframe ? 1 : 0, slots, attrs, obj, m.customProgramCacheKey()].join('|');
+}
+
+/**
+ * The three big shaders (about 117,000 characters of GLSL each; three.js waits 1.3 to 2.7 s on the GPU for each of
+ * them the first time) that the title screen draws within its first seconds but the opening view does not
+ * contain: when the warm-up runs, their objects are switched off by distance culling or out of view. They used to
+ * compile after "Ready", back to back, as one freeze of 4.2 to 5.8 s (measured on a real GPU). Found by logging
+ * every program the page links and which object drew it, not by guessing:
+ *  1. alpha-tested, double-sided standard material (leaves and the like): USE_ALPHATEST, DOUBLE_SIDED
+ *  2. vertex-coloured standard material with an onBeforeCompile patch (its program key is long)
+ *  3. transparent, double-sided standard material (glass): three draws it as a back pass and a front pass
+ * Material kinds, not objects: a new material of one of these kinds is warmed too, and a kind nothing uses any
+ * more costs nothing. Emissive-map leaves are left out on purpose (not drawn in those seconds).
+ */
+const lateKind = (m: THREE.MeshStandardMaterial): boolean => (m.alphaTest > 0 && m.side === THREE.DoubleSide && !m.emissiveMap) || (m.vertexColors && m.customProgramCacheKey().length > 100) || (m.transparent && m.side === THREE.DoubleSide);
+
 /**
  * What the first frame will draw: switched on (after the first frame's distance culling) and in the camera's
- * view. One object per material, gathered under a stand-in parent that doesn't re-parent them. Everything
- * else compiles when it first shows up, as before; only the opening view waits on its shaders.
+ * view, plus the three late kinds above wherever they sit. One object per GPU program (not per material: one
+ * material can need two programs, for an object with vertex colours or without, shadowed or not), gathered
+ * under a stand-in parent that doesn't re-parent them. Everything else compiles when it first shows up, as
+ * before; only the opening view (and those three) waits on its shaders.
  */
 function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const seen = new Set<THREE.Material>();
+  const sigs = new Set<string>();
   const picks: THREE.Object3D[] = [];
+  const take = (o: THREE.Object3D, keep: (m: THREE.Material) => boolean): void => {
+    const mat = (o as THREE.Mesh).material;
+    const mats = Array.isArray(mat) ? mat : [mat];
+    const fresh = mats.filter(keep).map((m) => programSig(o, m)).filter((s) => !sigs.has(s));
+    if (!fresh.length) return;
+    for (const s of fresh) sigs.add(s);
+    picks.push(o);
+  };
   scene.traverseVisible((o) => {
     const r = o as THREE.Mesh;
     const sprite = (o as THREE.Sprite).isSprite;
     if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) || !r.material) return;
     if (o.frustumCulled && !(sprite ? frustum.intersectsSprite(o as THREE.Sprite) : frustum.intersectsObject(o))) return;
-    const mats = Array.isArray(r.material) ? r.material : [r.material];
-    if (mats.every((m) => seen.has(m))) return;
-    for (const m of mats) seen.add(m);
-    picks.push(o);
+    take(o, () => true);
+  });
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material) take(o, (m) => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && lateKind(m as THREE.MeshStandardMaterial));
   });
   const stand = new THREE.Group();
   stand.children = picks; // traversal only: their real parent stays as it is

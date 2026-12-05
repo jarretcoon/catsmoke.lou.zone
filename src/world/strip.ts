@@ -107,22 +107,23 @@ export function inMouth(z: number, s: -1 | 1, pad = 0): boolean {
  */
 export const ELVIS_PRESLEY_Z = -725.3;
 export const CROSSWALKS: StripCrossing[] = [
-  { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west' },
+  // Where a cross street meets the crosswalk head-on (no mouth), its 14 m road covers cw.z ± 7 right up to the pole line (x ±12.5): the default poles (cw.z ∓ 3.4) stood in its first metre, so these rows put the pole on the far side, 1.2 m past the road edge (cw.z ± 8.2)
+  { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west', poles: [-788.8, -800.4] },
   // Circus Circus's main entrance drive (west stub, z -735.3) and Elvis Presley Blvd (east, ELVIS_PRESLEY_Z, elvisPresley.ts) are an offset four-way (legs 10 m apart, like Mandalay Bay Rd / Hacienda); the crosswalk is on the east road's south leg
   { z: -715.2, name: 'Circus Circus main entrance', offset: 3, road: 'west', roadZ: -735.3, mouth: [-731.7, -718.9], mouthSide: 'east', stop: [-744.6, -712.6], poles: [-712.4, -745] },
   // Resorts World Ave and Fashion Show Dr (west only): roads by northCrossRoads.ts
   { z: -666.4, name: 'Resorts World Ave', offset: 12, mouth: [-682.9, -670.1], mouthSide: 'west', stop: [-685.2, -663.8], poles: [-663.2, -686.2] },
-  { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east' },
+  { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east', poles: [-611.9, -623.5] },
   { z: -573.1, name: 'Genting Blvd', offset: 8 },
   { z: -494.4, name: 'Fashion Show Dr', offset: 4, mouth: [-490.4, -477.6], mouthSide: 'west', stop: [-496.8, -475.2], poles: [-474.6, -497.2] },
-  { z: -407, name: 'Spring Mountain Rd / Sands Ave', offset: 10, road: 'both', bridged: true, eastStub: 40 },
+  { z: -407, name: 'Spring Mountain Rd / Sands Ave', offset: 10, road: 'both', bridged: true, eastStub: 40, poles: [-398.8, -415.2] },
   // Harmon: the crosswalk is on the south leg (the 2012 bridge carries the north one); the road is crossRoads.ts's
   { z: 226, name: 'Harmon Ave', offset: 3, mouth: [207.8, 221.8], stop: [205.6, 230.4], poles: [229.6, 223.3] },
   // Reno and Mandalay Bay Rd / Hacienda: roads by southCrossRoads.ts, crosswalks on the south legs; both are offset crossings
   { z: 545.4, name: 'Reno Ave', offset: 7, mouth: [526.6, 541.4], mouthEast: [525.5, 538.5], stop: [523.4, 549.8], poles: [549.2, 542.6] },
   { z: 635.4, name: 'Mandalay Bay Rd / Hacienda', offset: 13, mouth: [605.1, 619.9], mouthEast: [618.5, 631.5], stop: [602.9, 639.8], poles: [639.2, 632.8] },
   { z: 716.2, name: 'Four Seasons Dr', offset: 5 },
-  { z: 806.7, name: 'Russell Rd', offset: 9, road: 'both' },
+  { z: 806.7, name: 'Russell Rd', offset: 9, road: 'both', poles: [814.9, 798.5] },
   { z: 100, name: 'Bellagio Dr / Paris', offset: 9 },
   { z: -94, name: 'Caesars / LINQ', offset: 14 },
   { z: -181, name: "Harrah's / Hard Rock", offset: 5 },
