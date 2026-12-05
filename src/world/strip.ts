@@ -871,6 +871,35 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           }
         }
       }
+      // the cat's car on a collision course with this one (head-on in its lane, or across it at a crossing): it stands on the brakes
+      // and honks, and the oncoming one pulls into a free lane. The cars he comes up behind in their own direction are the block above.
+      if (hot && c.speed > 1 && Math.abs(hot.speed) > 6) {
+        const hp = hot.mesh.position;
+        const cp = c.mesh.position;
+        const hy = hot.mesh.rotation.y;
+        const hvx = Math.sin(hy) * hot.speed;
+        const hvz = Math.cos(hy) * hot.speed;
+        const cvx = c.axis === 'x' ? c.dir * c.speed : 0;
+        const cvz = c.axis === 'z' ? c.dir * c.speed : 0;
+        if (cvx * hvx + cvz * hvz < 0.35 * c.speed * Math.abs(hot.speed)) {
+          const rx = cp.x - hp.x;
+          const rz = cp.z - hp.z;
+          const vx = cvx - hvx;
+          const vz = cvz - hvz;
+          const vv = vx * vx + vz * vz;
+          const tca = vv > 4 ? -(rx * vx + rz * vz) / vv : -1; // seconds until the two are closest
+          if (tca > 0.1 && tca < 2.8 && Math.hypot(rx + vx * tca, rz + vz * tca) < 2.4 + (c.halfLen + hot.halfLen) * 0.35) {
+            c.panicT = Math.max(c.panicT ?? 0, 0.8);
+            if (!c.honkIn && !(c.honkCool! > 0)) c.honkIn = 0.05 + Math.random() * 0.3;
+            if (c.axis === 'z' && Math.abs(cp.x - hp.x) < 2.6 && t - (yieldAt.get(c) ?? -9) > 1.2) {
+              yieldAt.set(c, t);
+              const was = c.laneX;
+              changeLane(c, cp.z);
+              if (c.laneX !== was) c.latV = Math.sign(c.laneX - cp.x) * 3.5;
+            }
+          }
+        }
+      }
       // stuck behind a stopped car (an abandoned one, or the one the cat is sitting in): wait a moment, then go round it
       if (c.axis === 'z' && lead && (lead.parked || lead.hijacked) && leadGap < 9 && c.speed < 2.5) c.blockedT = (c.blockedT ?? 0) + dt;
       else c.blockedT = 0;
