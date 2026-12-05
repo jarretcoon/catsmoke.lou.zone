@@ -1043,10 +1043,16 @@ export function canOpenCar(kind: CarKind): boolean {
   return kind === 'sedan' || kind === 'taxi' || kind === 'suv';
 }
 
-/** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. */
-export function buildChaseVehicle(kind: 'van' | 'cop'): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
+/** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
+export function chaseSeat(kind: 'van' | 'cop'): THREE.Vector3 {
   const s = SPECS[kind];
-  const g = kind === 'cop' ? assemble('cop', 0x111318, 0xf4f4f2) : assemble('van', 0xf2f2f0);
+  return V(0.42, s.belt - 0.3, kind === 'cop' ? s.posts[0] + 0.45 : s.ws0 - 0.83);
+}
+
+/** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. `open` leaves the cabin see-through, for when Lou takes it. */
+export function buildChaseVehicle(kind: 'van' | 'cop', open = false): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
+  const s = SPECS[kind];
+  const g = kind === 'cop' ? assemble('cop', 0x111318, 0xf4f4f2, open) : assemble('van', 0xf2f2f0, undefined, open);
   const lightA = new THREE.MeshBasicMaterial({ color: 0xff2020 });
   const lightB = new THREE.MeshBasicMaterial({ color: 0x2050ff });
   const z = kind === 'cop' ? -0.2 : (s.ws1 + s.rw1) / 2;

@@ -4,7 +4,8 @@ import type { PursuerNPC, StripCrowdSystem } from './npcs';
 import { bakeGroup } from './meshBake';
 import { sirenColors } from './motionPref';
 import { basic, mat, mesh } from './world/props';
-import { buildChaseVehicle } from './world/vehicles';
+import { buildChaseVehicle, chaseSeat } from './world/vehicles';
+import type { TrafficCar } from './world/strip';
 
 // ============================================================ Degen Points (Goat-Simulator style score)
 const RANKS: Array<[number, string]> = [
@@ -110,9 +111,12 @@ interface ChaseVehicle {
   kind: 'van' | 'cop';
   laneX: number;
   dir: 1 | -1;
-  state: 'drive' | 'parked' | 'leave';
+  /** 'taken': Lou has it (or ditched it); it is an ordinary car of the world now, and the wanted level lets go of it. */
+  state: 'drive' | 'parked' | 'leave' | 'taken';
   lights: THREE.MeshBasicMaterial[];
   travelled: number;
+  /** The car-system entry: Lou can take the cruiser or the truck like any car (it is in the world's traffic list). */
+  car: TrafficCar;
 }
 
 export interface WantedCallbacks {
@@ -121,9 +125,9 @@ export interface WantedCallbacks {
   onStarsChanged: (stars: number) => void;
 }
 
-function chaseVehicle(kind: 'van' | 'cop'): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
+function chaseVehicle(kind: 'van' | 'cop', open = false): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
   // Shaped Metro cruiser / Animal Control truck with light bars; plain parts merge to a few draw calls.
-  const built = buildChaseVehicle(kind);
+  const built = buildChaseVehicle(kind, open);
   bakeGroup(built.group);
   return built;
 }
@@ -146,7 +150,9 @@ export class WantedSystem {
     private readonly scene: THREE.Scene,
     private readonly crowd: StripCrowdSystem,
     private readonly laneCenters: number[],
-    private readonly cb: WantedCallbacks
+    private readonly cb: WantedCallbacks,
+    /** The world's traffic list: the chase vehicles are cars in it, so Lou can take one. */
+    private readonly traffic: () => TrafficCar[] = () => []
   ) {
     this.hud = document.createElement('div');
     this.hud.className = 'wanted-hud';
@@ -183,8 +189,9 @@ export class WantedSystem {
     this.heat = 0;
     this.unseen = 0;
     for (const p of [...this.crowd.pursuers]) this.crowd.removePursuer(p);
-    for (const v of this.vehicles) this.scene.remove(v.group);
-    this.vehicles = [];
+    // a cruiser Lou is driving (or left standing) stays in the world as an ordinary car; the rest go
+    for (const v of this.vehicles) if (v.state !== 'taken') this.drop(v);
+    this.vehicles = this.vehicles.filter((v) => v.state === 'taken');
     if (this.heli) {
       this.scene.remove(this.heli);
       this.heli = null;
@@ -260,6 +267,20 @@ export class WantedSystem {
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];
       const [red, blue] = sirenColors(t);
+      if (v.car.hijacked && v.state !== 'taken') {
+        // Lou took it: it is a car of the world now, the officers' siren on while he drives it
+        v.state = 'taken';
+        v.car.scripted = false;
+      }
+      if (v.state === 'taken') {
+        if (!this.traffic().includes(v.car)) {
+          this.vehicles.splice(i, 1); // it went back to where it came from (ditched far away)
+          continue;
+        }
+        v.lights[0].color.setHex(v.car.hijacked ? red : 0x330505);
+        v.lights[1].color.setHex(v.car.hijacked ? blue : 0x0a1233);
+        continue;
+      }
       v.lights[0].color.setHex(red);
       v.lights[1].color.setHex(blue);
       const pos = v.group.position;
@@ -268,9 +289,16 @@ export class WantedSystem {
         if (Math.abs(dz) < 12) {
           v.state = 'parked';
           pos.x = Math.sign(v.laneX) * 10.6;
+          // the officers get out and the car stands at the kerb, empty: Lou can take it
+          v.car.scripted = false;
+          v.car.parked = true;
+          v.car.empty = true;
+          v.car.speed = 0;
+          v.car.laneX = pos.x;
           for (let k = 0; k < (v.kind === 'van' ? 2 : 1); k++) this.crowd.spawnPursuer(v.kind === 'van' ? 'ac' : 'cop', pos.x - Math.sign(pos.x) * 2.2, pos.z + (k - 0.5) * 2);
         } else {
           v.dir = dz > 0 ? 1 : -1;
+          v.car.dir = v.dir;
           v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
           pos.z += v.dir * 19 * dt;
           v.travelled += 19 * dt;
@@ -280,7 +308,7 @@ export class WantedSystem {
         pos.z += v.dir * 22 * dt;
         v.travelled += 22 * dt;
         if (v.travelled > 520 || pos.distanceTo(cat) > 160) {
-          this.scene.remove(v.group);
+          this.drop(v);
           this.vehicles.splice(i, 1);
         }
       }
@@ -316,10 +344,45 @@ export class WantedSystem {
     const built = chaseVehicle(kind);
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
     const laneX = (dir === 1 ? -1 : 1) * this.laneCenters[1];
-    built.group.position.set(laneX, 0, cat.z - dir * 95);
+    built.group.position.set(laneX, 0, cat.z - dir * (95 + 16 * this.vehicles.length)); // one behind the other, not in the same place
     built.group.rotation.y = dir === 1 ? 0 : Math.PI;
     this.scene.add(built.group);
-    this.vehicles.push({ group: built.group, kind, laneX, dir, state: 'drive', lights: built.lights, travelled: 0 });
+    // a real car of the world: the traffic list holds it, the wanted level drives it until Lou takes it (or it parks at the kerb, empty)
+    const car: TrafficCar = {
+      mesh: built.group,
+      laneX,
+      dir,
+      speed: 19,
+      cruise: 19,
+      halfLen: kind === 'cop' ? 2.75 : 3.1,
+      axis: 'z',
+      scripted: true,
+      spec: kind === 'cop' ? 'sedan' : 'suv',
+      halfWidth: kind === 'cop' ? 0.95 : 1.03,
+      label: kind === 'cop' ? 'Metro cruiser' : 'Animal Control truck',
+      seatAt: chaseSeat(kind),
+      homeLane: NaN, // ditched, it stays where it is left and goes when Lou is far away
+    };
+    const v: ChaseVehicle = { group: built.group, kind, laneX, dir, state: 'drive', lights: built.lights, travelled: 0, car };
+    car.openUp = () => {
+      // Lou takes it: the see-through cabin goes in, so he shows at the wheel
+      const o = chaseVehicle(kind, true);
+      while (v.group.children.length) v.group.remove(v.group.children[0]);
+      while (o.group.children.length) v.group.add(o.group.children[0]);
+      v.lights = o.lights;
+    };
+    car.restoreWhen = () => true;
+    car.restore = () => this.drop(v);
+    this.traffic().push(car);
+    this.vehicles.push(v);
+  }
+
+  /** Takes a chase vehicle out of the world (the scene and the traffic list). */
+  private drop(v: ChaseVehicle): void {
+    this.scene.remove(v.group);
+    const list = this.traffic();
+    const i = list.indexOf(v.car);
+    if (i >= 0) list.splice(i, 1);
   }
 
   private spawnHeli(cat: THREE.Vector3): void {
