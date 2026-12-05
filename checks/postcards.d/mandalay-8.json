@@ -10,6 +10,6 @@
   { "id": "m8-skybridge-end-day", "label": "The Mandalay Place skybridge ends in a blank sandstone porch: no painted door (day)", "time": "day", "tp": [-67, 8.3, 603], "cam": [0, 0.12, 9], "maxCalls": 1811 },
   { "id": "m8-skybridge-end-night", "label": "The Mandalay Place skybridge's blank porch end (night)", "time": "night", "tp": [-67, 8.3, 603], "cam": [0, 0.12, 9], "maxCalls": 1572 },
   { "id": "m8-luxor-inclinator-day", "label": "Inside the Luxor: an inclinator cab on its corner track, boardable at the base (day)", "time": "day", "tp": [-64.1, 0.3, 588.6], "cam": [-2.356, 0.3, 12], "maxCalls": 918 },
-  { "id": "m8-expo-skywalk-end-day", "label": "The Venetian Expo skywalk ends in a glass rail at the Expo wall: no door, no sign (day)", "time": "day", "tp": [152.8, 8.5, -233], "cam": [0, 0.12, 8], "maxCalls": 1070 },
+  { "id": "m8-expo-skywalk-end-day", "label": "The Venetian Expo skywalk ends in a glass rail at the Expo wall: no door, no sign (day)", "time": "day", "tp": [152.8, 8.5, -233], "cam": [0, 0.12, 8], "maxCalls": 1100 },
   { "id": "m8-sphere-bridge-end-day", "label": "The Sphere footbridge's closed garage end, looking west from the bridge (day)", "time": "day", "tp": [150, 8.5, -355], "cam": [1.5708, 0.12, 8], "maxCalls": 1077 }
 ]

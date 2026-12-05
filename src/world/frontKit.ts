@@ -57,6 +57,8 @@ export interface FrontShop {
   softSign?: boolean;
   /** World z of the door (default: the middle pane). */
   doorAt?: number;
+  /** How many shopfront panes (default: one per ~2.8 m). An odd count puts the door pane in the middle of the lot. */
+  panes?: number;
 }
 
 const M = () => vcMat(0.8);
@@ -138,7 +140,7 @@ export function storefront(b: WorldBuilder, k: Kit, A: ShopAtlas, s: FrontShop, 
     // ground floor: glass panes with the painted interior, a door in the middle
     const glassW = w - 0.9;
     const paneTarget = style === 'glass' ? 3.4 : 2.8;
-    const panes = Math.max(1, Math.round(glassW / paneTarget));
+    const panes = s.panes ?? Math.max(1, Math.round(glassW / paneTarget));
     const pw = glassW / panes;
     const doorLocal = s.doorAt === undefined ? 0 : s.side === 'W' ? -(s.doorAt - f.z) : s.doorAt - f.z;
     const door = Math.max(0, Math.min(panes - 1, Math.floor((doorLocal + glassW / 2) / pw)));

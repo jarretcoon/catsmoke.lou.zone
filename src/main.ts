@@ -37,6 +37,7 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
+import { toMph } from './driveGovernor';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
 import { GoalTracker } from './goals';
@@ -64,6 +65,7 @@ import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
+import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
@@ -118,6 +120,8 @@ try {
   throw e;
 }
 watchContext(canvas);
+// a lost context: the canvases given back after upload are drawn again (in slices) before three.js uploads them a second time
+canvas.addEventListener('webglcontextrestored', contextRestored);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -707,7 +711,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   onStarsChanged: (n) => {
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
-});
+}, () => world.trafficVehicles);
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -1543,6 +1547,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -2341,6 +2346,8 @@ function step(now: number, render = true): void {
   lastTime = Math.max(lastTime, now);
   if (frozen) simNow = lastTime;
   elapsed += dt;
+  sweepKeep();
+  pumpRestore(4);
 
   if (started) {
     if (trickCooldown > 0) trickCooldown -= dt;
@@ -2384,6 +2391,7 @@ function step(now: number, render = true): void {
     const throttle = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
     const steer = started && !anyDialogOpen() ? (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - stick.x : 0;
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
+    if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
       sfx.playCrash();
       degen.add(30, 'Fender Bender');
@@ -2431,6 +2439,11 @@ function step(now: number, render = true): void {
       degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
     }
   } else if (riding) {
+    if (riding.controls?.taken()) {
+      // Lou has the tram: W/S are its throttle
+      const thr = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
+      riding.controls.step(THREE.MathUtils.clamp(thr, -1, 1), dt);
+    }
     riding.seat(catHolder.position);
     catYaw = riding.yaw();
     catVelocity.set(0, 0, 0);
@@ -2520,7 +2533,7 @@ function step(now: number, render = true): void {
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
-  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}`;
+  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
@@ -2653,7 +2666,7 @@ function step(now: number, render = true): void {
     }
   }
 
-  if (render) {
+  if (render && !restoreBusy()) {
     stripLook(world.atmosphere, look);
     renderer.toneMappingExposure = look.exposure * getBrightness();
     if (composer && bloom) {
@@ -2703,6 +2716,8 @@ startStats({
 
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
 if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
+  // a lost context hands out no extensions: take it while the context is alive
+  const loseExt = renderer.getContext().getExtension('WEBGL_lose_context');
   (window as unknown as { __game: unknown }).__game = {
     renderer,
     scene,
@@ -2710,6 +2725,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
+    wanted,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
       for (const f of world.prebuild) f();
@@ -2717,6 +2734,22 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles }, moveCat);
     },
+    /** Check and dev builds: how many canvas pictures were given back after upload and what is still held (src/world/textureKeep.ts). */
+    textureStats,
+    /** Check and dev builds: draw every opted-in picture again and compare it with the original (zero `bad` = a restored context looks the same). */
+    keepVerify: verifyRegen,
+    /** Check and dev builds: lose and give back the graphics context (WEBGL_lose_context), to test the restore path. */
+    loseContext: () => loseExt?.loseContext(),
+    restoreContext: () => loseExt?.restoreContext(),
+    /** Check and dev builds: one frame drawn now without stepping the sim (a restored context is compared with the same frame). */
+    drawNow: () => (composer ? composer.render(0) : renderer.render(scene, camera)),
+    /** Check and dev builds: one slice of drawing the pictures back after a restored context (the frame loop does this itself, but the check's loop is frozen). */
+    keepPump: () => pumpRestore(4),
+    /** Check and dev builds: true = give every canvas picture back now, false = bring them all back and keep them (the lost-context test compares the two). */
+    keepHold: holdAll,
+    /** Check and dev builds: what drawing the pictures again cost (by where they were opted in), and a way to start counting from now. */
+    keepRevives: reviveReport,
+    keepResetStats: resetReviveStats,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**
