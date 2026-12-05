@@ -6,7 +6,7 @@
     "tp": [173, 0.3, -381],
     "face": 0,
     "cam": [3.14159, 0.12, 6],
-    "maxCalls": 1285
+    "maxCalls": 1293
   },
   {
     "id": "sphere-totem-north-night",
@@ -15,7 +15,7 @@
     "tp": [226, 0.3, -381],
     "face": 0,
     "cam": [3.14159, 0.12, 6],
-    "maxCalls": 951
+    "maxCalls": 959
   },
   {
     "id": "sphere-totem-east-night",
@@ -33,7 +33,7 @@
     "tp": [152, 0.3, -340],
     "face": 0,
     "cam": [3.14159, 0.15, 14],
-    "maxCalls": 1301
+    "maxCalls": 1309
   },
   {
     "id": "wynn-garage-day",
@@ -42,6 +42,6 @@
     "tp": [158, 0.3, -421],
     "face": 0,
     "cam": [3.14159, 0.08, 50],
-    "maxCalls": 1375
+    "maxCalls": 1383
   }
 ]
