@@ -8,8 +8,8 @@ import { CATALOGS } from '../shopCatalogs';
  * restaurants buff tips and sprint). Casa Fuente and Bucherer already have menus in caesarsCatalogs.ts and are reused.
  */
 
-/** Item ids are prefixed `fs-` so none can collide with another shop's (the souvenir counts are keyed by id). */
-const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id: `fs-${id}`, cat, name, desc, price, fx, tag });
+/** Item ids are prefixed `frm-` so none can collide with another shop's (the souvenir counts are keyed by id). */
+const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id: `frm-${id}`, cat, name, desc, price, fx, tag });
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
 const drink = (id: string, name: string, desc: string, price: number, buzz: number, tag?: string) => item(id, 'Drinks', name, desc, price, { buzz }, tag);
 const keep = (id: string, cat: string, name: string, desc: string, price: number, degen: [number, string], tag?: string) => item(id, cat, name, desc, price, { collect: true, degen }, tag);
