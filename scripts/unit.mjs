@@ -6,6 +6,7 @@ import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import * as P from '../src/padRead.ts';
 import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
@@ -451,6 +452,101 @@ test('2,000 random places on the old map all land on the real one', () => {
     }
   }
   assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
+});
+
+// ---------------------------------------------------------------- reading a controller (src/padRead.ts)
+// A pad that does not report the standard layout puts its D-pad on a hat (axis 9) or on axes 6 and 7; the sticks and triggers are analog.
+const fakePad = (over = {}) => ({ mapping: 'standard', buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0], ...over });
+const buttons = (n, on = []) => Array.from({ length: n }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 }));
+const HAT = (n) => -1 + (2 * n) / 7; // the eight positions of a hat on one axis: 0 up, then clockwise
+const dirString = (d) => ['up', 'down', 'left', 'right'].filter((k) => d[k]).join('+') || 'none';
+test('a hat switch on one axis reads all eight positions, and rests at none', () => {
+  const want = ['up', 'up+right', 'right', 'down+right', 'down', 'down+left', 'left', 'up+left'];
+  const names = [['up'], ['up', 'right'], ['right'], ['down', 'right'], ['down'], ['down', 'left'], ['left'], ['up', 'left']];
+  want.forEach((w, n) => {
+    const d = P.hatDirs(HAT(n));
+    assert.deepEqual(['up', 'down', 'left', 'right'].filter((k) => d[k]).sort(), [...names[n]].sort(), `position ${n} (${w}) read as ${dirString(d)}`);
+  });
+  for (const rest of [1.2857, 3.2857, 1.1, NaN, -1.5, 0.5 * 0 + 0]) assert.equal(dirString(P.hatDirs(rest)), 'none', `${rest} is a hat at rest`);
+});
+test('two axes (6 and 7) read as a D-pad, with a dead zone', () => {
+  assert.equal(dirString(P.axisDirs(-1, 0)), 'left');
+  assert.equal(dirString(P.axisDirs(1, -1)), 'up+right');
+  assert.equal(dirString(P.axisDirs(0.3, -0.3)), 'none');
+});
+test('a standard pad is read as it is: the buttons it says, nothing from the axes', () => {
+  const p = fakePad({ buttons: buttons(17, [0, 12]), axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, HAT(4)] });
+  const pr = P.padPressed(p);
+  assert.equal(pr.length, 17);
+  assert.deepEqual([pr[0], pr[12], pr[13], pr[15]], [true, true, false, false], 'the hat axis of a standard pad is not a D-pad');
+});
+test('a pad with no D-pad buttons gets one from its hat or its axes', () => {
+  const hat = P.padPressed(fakePad({ mapping: '', buttons: buttons(12, [1]), axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, HAT(2)] }));
+  assert.equal(hat.length, 16);
+  assert.deepEqual([hat[1], hat[P.PAD_RIGHT], hat[P.PAD_UP], hat[P.PAD_LEFT]], [true, true, false, false], 'hat at right');
+  const rest = P.padPressed(fakePad({ mapping: '', buttons: buttons(12), axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3.2857] }));
+  assert.ok(rest.every((b) => !b), 'a hat at rest presses nothing');
+  const ax = P.padPressed(fakePad({ mapping: '', buttons: buttons(12), axes: [0, 0, 0, 0, 0, 0, 0, 1] }));
+  assert.equal(ax[P.PAD_DOWN], true, 'axis 7 pushed down');
+  assert.equal(P.padPressed(fakePad({ mapping: '', buttons: buttons(12), axes: [0, 0, 0, 0, 0, 0, 0, 1] }), false)[P.PAD_DOWN], false, 'a pad whose axes 6 and 7 rest at -1 (a trigger or throttle) is not read as a D-pad');
+  const real = P.padPressed(fakePad({ mapping: '', buttons: buttons(17, [P.PAD_UP]), axes: [0, 0, 0, 0, 0, 0, 1, 1] }));
+  assert.deepEqual([real[P.PAD_UP], real[P.PAD_DOWN], real[P.PAD_RIGHT]], [true, false, false], 'with D-pad buttons of its own it keeps them');
+});
+test('axes 6 and 7 can be a D-pad only if they rest at zero', () => {
+  assert.equal(P.axesRestAtZero(fakePad({ axes: [0, 0, 0, 0, 0, 0, 0, 0] })), true);
+  assert.equal(P.axesRestAtZero(fakePad({ axes: [0, 0, 0, 0, 0, 0, -1, -1] })), false);
+  assert.equal(P.axesRestAtZero(fakePad({ axes: [0, 0, 0, 0] })), true, 'a pad with fewer axes has nothing to look at');
+});
+test('the stick for steering: a dead zone, full at the stop, half a push is a gentle turn', () => {
+  assert.equal(P.shapeStick(0.08), 0);
+  assert.equal(P.shapeStick(-0.08), 0);
+  near(P.shapeStick(1), 1, 1e-9, 'full right');
+  near(P.shapeStick(-1), -1, 1e-9, 'full left');
+  const half = P.shapeStick(0.55);
+  assert.ok(half > 0.3 && half < 0.5, `a half push is ${half.toFixed(2)} of the lock`);
+  let prev = -1;
+  for (let v = 0; v <= 1.0001; v += 0.05) {
+    const s = P.shapeStick(v);
+    assert.ok(s >= prev - 1e-12, `it never goes back at ${v.toFixed(2)}`);
+    prev = s;
+  }
+  assert.ok(P.shapeStick(0.5, 0.35) < P.shapeStick(0.5), 'a bigger dead zone asks for a bigger push');
+});
+test('a trigger is its own analog value, or all on when the pad only says pressed', () => {
+  assert.equal(P.triggerValue(undefined), 0);
+  assert.equal(P.triggerValue({ pressed: false, value: 0.03 }), 0, 'a resting trigger that reads a little');
+  assert.equal(P.triggerValue({ pressed: true, value: 1 }), 1);
+  assert.equal(P.triggerValue({ pressed: true, value: 0 }), 1, 'a trigger that is only a button');
+  near(P.triggerValue({ pressed: false, value: 0.5 }), 0.468, 0.001, 'half a pull');
+});
+test('gas and brake together: the one against the car wins, and a stopped car goes nowhere', () => {
+  assert.equal(P.padPedals(1, 0, 0), 1);
+  near(P.padPedals(0, 0.5, 0), -0.5, 1e-9, 'half brake');
+  near(P.padPedals(0.7, 0.4, 10), -0.4, 1e-9, 'rolling forward: the brake wins');
+  near(P.padPedals(0.7, 0.4, -10), 0.7, 1e-9, 'rolling back: the gas wins');
+  assert.equal(P.padPedals(0.7, 0.4, 0), 0, 'stopped: they cancel');
+  assert.equal(P.padPedals(0.02, 0, 0), 0.02);
+});
+test('the car answers half a push with half the wheel: every class turns wider at half, and the wheel goes where it is told', () => {
+  for (const name of M.CLASSES) {
+    const spec = M.specOf({ spec: name, halfLen: 2.5 });
+    const turn = (steer) => {
+      const d = new M.Drivetrain();
+      d.reset(0, 8);
+      let h = d.heading;
+      let w = 0;
+      for (let i = 0; i < 180; i++) {
+        d.step(spec, { throttle: Math.max(-1, Math.min(1, (8 - Math.hypot(d.vx, d.vz)) * 1.5)), steer, handbrake: false }, 1 / 60);
+        if (i >= 90) w += Math.abs(Math.atan2(Math.sin(d.heading - h), Math.cos(d.heading - h)));
+        h = d.heading;
+      }
+      return { w, pos: d.steerPos };
+    };
+    const full = turn(1);
+    const half = turn(0.5);
+    near(half.pos, 0.5, 1e-6, `${name} wheel at half`);
+    assert.ok(half.w > 0.2 * full.w && half.w < 0.8 * full.w, `${name}: half a push turns ${((half.w / full.w) * 100).toFixed(0)} % as fast as full lock`);
+  }
 });
 
 // ---------------------------------------------------------------- missions as data, and the goal line (6b-4)
