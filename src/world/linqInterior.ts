@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -149,7 +150,9 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
       chandeliers: false,
       bar: false,
       columns: false,
-      cashier: true,
+      cashier: false,
+      // hand-placed: the cage on the north wall between the front desk and the Sportsbook
+      wallFixtures: [{ kind: 'cage', side: 'north', u: 42.6, w: 3.2 }],
       sportsbook: false,
       highLimit: false,
       fill: 0.9,
@@ -379,6 +382,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     k.box(vcMat(0.7), 0x1c1030, dxm, 3.0, iz0 + 0.45, dw, 6.0, 0.1);
     sheet.quad(k, sHex, dxm, 3.2, iz0 + 0.52, dw - 0.2, (dw - 0.2) * (336 / 768), 0);
     k.box(gloss, 0xf0ecf8, dxm, 0.55, -134.1, dw - 0.4, 1.1, 1.0);
+    looksUsable('desk', dxm, -132.4); // the front desk, guest side
     k.box(glowMat(), 0xb060ff, dxm, 0.1, -133.55, dw - 0.6, 0.05, 0.03);
     k.box(glowMat(), 0xe83aa8, dxm, 1.12, -133.62, dw - 0.4, 0.03, 0.03);
     for (let x = DESK[0] + 1.6; x < DESK[1] - 1; x += 3.2) {

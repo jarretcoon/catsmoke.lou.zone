@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
@@ -406,6 +407,7 @@ export function buildTIWalkIn(b: WorldBuilder): void {
       const g = new THREE.PlaneGeometry(1.6, 2.4);
       for (const s of [-1, 1]) k.add(g.clone(), mapLit(posterTex(), 0.6), 0xffffff, BOX[0] + 0.5, 1.7, pz + s * 2.4, Math.PI / 2);
       k.box(vcMat(0.4), 0x0a1a4a, BOX[0] + 0.7, 0.55, pz, 0.8, 1.1, 2.0);
+      looksUsable('boxoffice', BOX[0] + 2.2, pz); // the Mystère window
       ppl.standing.push({ x: BOX[0] + 0.4, z: pz, rot: Math.PI / 2, shirt: 0x0a1a4a });
     }
     // a few guests on the deck walks

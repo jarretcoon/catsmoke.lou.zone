@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
 import { viewer } from './builder';
 import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
@@ -398,6 +399,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   const mxc = (mx0 + mx1) / 2;
   k.box(shiny, BLACK_GLASS, mxc, 3.3, MZ - 0.2, mx1 - mx0, 6.6, 0.4);
   k.box(shiny, 0x020203, mxc, 1.75, MZ - 0.42, 3.6, 3.5, 0.06); // doors
+  usableDoor(mxc, MZ - 0.42, 0, -1); // (the door answers F like Zouk's: the shop spot below)
   k.box(met, 0xd8d8e0, mxc - 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   k.box(met, 0xd8d8e0, mxc + 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   const signG = new THREE.PlaneGeometry(7.4, 1.39);
@@ -479,6 +481,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   k.add(new THREE.PlaneGeometry(2.3, 0.86), new THREE.MeshBasicMaterial({ map: menuTexture() }), 0xffffff, px0 + 0.02, 2.55, (pz0 + pz1) / 2, Math.PI / 2);
   standing.push({ x: px0 + 0.6, z: pz1 - 0.6, rot: Math.PI / 2, shirt: 0x1a1a1a, vest: 0x8a1a10 });
   b.collider(px0, cnt + 0.4, pz0 - 0.4, pz1 + 0.1, 0, 1.4, true);
+  looksUsable('kiosk', cnt + 1.5, (pz0 + pz1) / 2); // the Secret Pizza counter, stools side
   // pinball machine with a lit backglass, and stools
   const pbx = px0 + 4.2;
   k.box(m5, 0x1a1a2a, pbx, 0.95, pz1 - 0.5, 0.7, 0.3, 1.3, 0, 0.12);

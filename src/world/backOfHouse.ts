@@ -8,6 +8,7 @@ import { stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
+import { decor } from './usable';
 import { CUT } from './i15Cut';
 import { spawnExcavator } from './worksites';
 
@@ -511,6 +512,7 @@ export function loadingDock(b: WorldBuilder, x0: number, x1: number, z0: number,
     else g.position.set(faceC, 0, a);
     g.rotation.y = rot;
     b.add(clutter(g));
+    decor('door', g.position.x + Math.sin(rot) * 1.5, g.position.z + Math.cos(rot) * 1.5, 'loading-dock roll-up door: back of house, a truck backs into it, nobody walks in');
     if (trucks.includes(i)) {
       const ci = Math.floor(R() * 4);
       const si = Math.floor(R() * 4);
@@ -577,6 +579,7 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   b.add(clutter(g));
+  decor('door', x + Math.sin(rot) * 1.5, z + Math.cos(rot) * 1.5, 'employee entrance: back of house, staff only (the smoking area beside it is the scenery)');
   lightPool(b, x + Math.sin(rot) * 2, z + Math.cos(rot) * 2, 6);
   // smoking area: concrete pad, bench, two urns, a sign, butts on the ground, two smokers pacing
   const sx = x + smokeDx;

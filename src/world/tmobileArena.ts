@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { buildPeople, GUEST_SHIRTS, Walkers, type Person } from './interiorKit';
@@ -202,6 +203,7 @@ function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger, warmGlass: THREE.Mat
   signBoard(b, 'DOLBY LIVE', '#120816', '#ff3490', 14, 2.2, -97.5, 6.2, 360.6, 0, 'PARK MGM • 5,200-SEAT THEATER');
   signBoard(b, 'TONIGHT • RESIDENCY LIVE', '#18101c', '#ffe29c', 5.2, 1.35, -101.5, 2.6, 356.55, 0, 'DOORS 7 PM', 0.12);
   signBoard(b, 'BOX OFFICE & VIP', '#18101c', '#74e8ff', 5.2, 1.35, -93.5, 2.6, 356.55, 0, 'WILL CALL', 0.12);
+  looksUsable('boxoffice', -93.5, 358.0); // the will-call window under the sign
   b.zone('Dolby Live (Park MGM)', -117, -78, 344, 361);
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-dolby', position: new THREE.Vector3(-93.5, 0, 358.2), radius: 2.4, label: 'Dolby Live Box Office (Will Call)', hint: 'tickets and will call' });
 
@@ -743,6 +745,12 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
       const aMid = a + 0.032;
       const [dx, dz] = pt(LOBBY_RX + 0.12, LOBBY_RZ + 0.12, aMid);
       const [dwx, , dwz] = arenaToWorld(dx, 0, dz);
+      // each double door: Lou stands on the plaza side of the glass and has to be able to walk into the lobby
+      const [ox, oz] = pt(LOBBY_RX + 1.7, LOBBY_RZ + 1.7, aMid);
+      const [ix, iz] = pt(LOBBY_RX - 2.2, LOBBY_RZ - 2.2, aMid);
+      const [swx, , swz] = arenaToWorld(ox, 0, oz);
+      const [twx, , twz] = arenaToWorld(ix, 0, iz);
+      looksUsable('door', swx, swz, { to: [twx, twz] });
       mg.box(silverFrame, dwx, 1.32, dwz, 0.05, 2.64, 0.05, ARENA_YAW - aMid);
       mg.box(silverFrame, dwx, 1.12, dwz, 0.09, 0.05, 0.68, ARENA_YAW - aMid);
     }
@@ -830,6 +838,9 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   boMesh.position.set(boW[0], boW[1], boW[2]);
   boMesh.rotation.y = Math.PI / 2 + ARENA_YAW - 0.72;
   b.add(boMesh);
+  const boOut = pt(LOBBY_RX + 3.9, LOBBY_RZ + 3.9, 0.72); // Lou stands a metre out from the teller windows
+  const boStand = arenaToWorld(boOut[0], 0, boOut[1]);
+  looksUsable('boxoffice', boStand[0], boStand[2]);
   fixtureSpot(b, {
     catalog: boxOfficeCatalog('tmobile-box-office', 'T-Mobile Arena Box Office', 'T-Mobile Arena • hockey, boxing, the big tours', ['Arena Ticket (Upper Bowl)', 'Top row, a long way from the ice, a very good view of the roof. Collectible.', 65]),
     label: 'T-Mobile Arena Box Office',
@@ -846,6 +857,9 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
     const kp = pt(LOBBY_RX + 2.3, LOBBY_RZ + 2.3, ka);
     const kw = arenaToWorld(kp[0], 0.95, kp[1]);
     kioskAt.push([kw[0], kw[2]]);
+    const kOut = pt(LOBBY_RX + 3.3, LOBBY_RZ + 3.3, ka); // a metre in front of the kiosk
+    const kStand = arenaToWorld(kOut[0], 0, kOut[1]);
+    looksUsable('kiosk', kStand[0], kStand[2]);
     mg.box(darkMetal, kw[0], 0.95, kw[2], 0.52, 1.9, 0.55, ARENA_YAW - ka, true);
     mg.box(kioskBlue, kw[0] + 0.14, 1.15, kw[2], 0.32, 0.95, 0.48, ARENA_YAW - ka);
   }

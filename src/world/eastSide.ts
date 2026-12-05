@@ -20,6 +20,7 @@ import { casinoRoyaleFront, dogesPalaceFront, palazzoFront, parisFront } from '.
 import { buildLinqPromenade } from './linqPromenade';
 import { highRollerBase } from './highRollerBase';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { looksUsable } from './usable';
 
 /**
  * East side of Las Vegas Blvd, south → north:
@@ -66,6 +67,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
     m.rotation.y = -Math.PI / 2;
     b.add(m, 20.9, 7.5, z);
     led.at(20.9, 7.5, z); // only redraws while the camera is near
+    if (i === 0) led.promises(20.9, z, [['ABC STORES'], ['PH LIVE']]); // the Miracle Mile board (i = 1) says shops and sales only
     b.every((_dt, t) => led.draw(t + i * 3));
   });
   // the curved LED marquee at the walk, a video ribbon over the shops' doors, and "planet hollywood" in
@@ -113,6 +115,7 @@ function buildParis(b: WorldBuilder): void {
     cab.position.y = cabY + 1.2;
   });
   const topY = deckY;
+  looksUsable('escalator', tx, tz, { to: [tx - 2.2, tz], y: 0, toY: topY }); // the glass elevator: a lift boards at its foot
   b.rideables.push({
     id: 'eiffel-up',
     kind: 'elevator',

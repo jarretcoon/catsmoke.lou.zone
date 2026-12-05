@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { fixtureSpot, pokerCatalog, sportsbookCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, pokerTable, ropeLine, vcMat, type GateBox, type PeopleLists, type TableLook } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, pokerTable, ropeLine, usableDoor, vcMat, type GateBox, type PeopleLists, type TableLook } from './interiorKit';
 import { basic, mat, mesh } from './props';
 import { LedBoard } from './textures';
 import { canvasTex, fitText, lazyInterior, mapGlow, mapLit, prng, puckMaterial, themeClock, tickTheme, uvScale, uvTo, type Px } from './themedKit';
@@ -848,6 +848,7 @@ export function buildMGMRotunda(b: WorldBuilder, wallMat: THREE.Material): void 
       { x: x1, z: MGM.door, nx: 1, nz: 0, half: MGM.innerDoorW / 2 },
     ],
   };
+  usableDoor(x0, MGM.door, -1, 0, 0, 1.5, 2.5); // the Strip doors (the inner door is the casino's west entrance, registered by its floor)
   lazyInterior(b, 'interior:mgm-rotunda', gate, (group) => {
     const k = new Kit();
     const ix0 = x0 + 0.6;
