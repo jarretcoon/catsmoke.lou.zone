@@ -243,6 +243,30 @@ diffuseColor.rgb *= mix(0.84, 1.06, sqrt(vFurH)) * furTint;
 diffuseColor.a = furCov;
 `;
 
+/**
+ * Night rim and fill for the coat. Under street lights and neon he reads fine; in the dark between them his flanks and
+ * legs fell to a flat near-black brown and the silhouette sank into the ground. The weaker the light he already has,
+ * the more of this is added: a cool/warm edge glow (cool on the camera's left, warm on its right, a little stronger
+ * on top, as if from the glowing sky and the lit city round him) tinted by his own coat so the stripes stay, and a
+ * faint fill of the same colour. Nothing is added by day (uRimNight is 0) and nothing is added to his eyes.
+ */
+const RIM_FRAG_PARS = /* glsl */ `
+uniform float uRimNight;
+`;
+const RIM_FRAG = /* glsl */ `
+{
+  float louLum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+  float louDark = 1.0 - smoothstep(0.04, 0.30, louLum);
+  float louFre = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 2.2);
+  vec3 louUp = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  float louTop = 0.55 + 0.45 * clamp(dot(normal, louUp), -1.0, 1.0);
+  vec3 louRim = mix(vec3(0.52, 0.56, 1.0), vec3(1.0, 0.66, 0.40), smoothstep(-0.7, 0.7, normal.x));
+  float louK = uRimNight * mix(0.35, 1.0, louDark);
+  outgoingLight += louK * (louRim * louFre * louTop * (diffuseColor.rgb * 2.2 + 0.05) * 0.9 + diffuseColor.rgb * 0.06 * louDark);
+}
+#include <opaque_fragment>
+`;
+
 const EYE_FRAG_PUPIL = /* glsl */ `
 #include <map_fragment>
 float louHalo = 1.0;
@@ -338,6 +362,7 @@ export class CatLook {
     uFurDensity: { value: 1 / 0.0019 },
   };
   private readonly eyeUniforms = { uPupil: { value: 0 } };
+  private readonly rimUniforms = { uRimNight: { value: 0 } };
 
   private readonly lids: LidInfo[] = [];
   private head: BoneLayer | null = null;
@@ -420,6 +445,12 @@ export class CatLook {
           mat.sheen = Math.min(mat.sheen, 0.35);
         }
         mat.envMapIntensity = 0.75;
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uRimNight = this.rimUniforms.uRimNight;
+          shader.fragmentShader = RIM_FRAG_PARS + shader.fragmentShader.replace('#include <opaque_fragment>', RIM_FRAG);
+        };
+        mat.customProgramCacheKey = () => 'lou-fur-rim';
+        mat.needsUpdate = true;
         break;
       case 'CatEye':
         // a wet cornea over the iris: mirror-sharp coat, stronger reflections than anything else on him. The iris
@@ -546,13 +577,14 @@ export class CatLook {
       envMapIntensity: 0.75,
     });
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.furUniforms);
+      Object.assign(shader.uniforms, this.furUniforms, this.rimUniforms);
       shader.vertexShader = FUR_VERT_PARS + shader.vertexShader.replace('#include <skinning_vertex>', FUR_VERT);
-      shader.fragmentShader = FUR_FRAG_PARS + shader.fragmentShader
+      shader.fragmentShader = RIM_FRAG_PARS + FUR_FRAG_PARS + shader.fragmentShader
         .replace('#include <clipping_planes_fragment>', FUR_FRAG_CUT)
-        .replace('#include <map_fragment>', FUR_FRAG_COLOUR);
+        .replace('#include <map_fragment>', FUR_FRAG_COLOUR)
+        .replace('#include <opaque_fragment>', RIM_FRAG);
     };
-    mat.customProgramCacheKey = () => 'lou-fur-shells';
+    mat.customProgramCacheKey = () => 'lou-fur-shells-rim';
 
     let shell: THREE.SkinnedMesh;
     if (src) {
@@ -631,6 +663,7 @@ export class CatLook {
     // pupils: ease toward the light level (cats take a second or two)
     this.pupil += (THREE.MathUtils.clamp(f.night, 0, 1) - this.pupil) * Math.min(1, dt * 1.2);
     this.eyeUniforms.uPupil.value = this.pupil;
+    this.rimUniforms.uRimNight.value = sstep(0.25, 0.85, f.night);
 
     // fur gravity in the shell mesh's own space
     if (this.shell?.visible) {
