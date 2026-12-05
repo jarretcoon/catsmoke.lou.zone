@@ -7,6 +7,7 @@ import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedPalm } from './walkinKit';
 import './walkinCatalogs2';
+import { sofaSeats } from './seats';
 
 /*
  * Resorts World Las Vegas, walk-in (build 6). The old solid podium behind the LED wall is a hall now:
@@ -317,6 +318,8 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'rw-lotus-shop', position: new THREE.Vector3(-57, 0, iz1 - 3.2), radius: 2.2, label: 'Lotus Gift Shop', hint: 'robes, pins and a lucky cat' });
   b.collider(-60.6, -55.4, -605.4, -603.6, 0, 0.9, true); // lobby sofas
   b.collider(-40.6, -35.4, -605.4, -603.6, 0, 0.9, true);
+  sofaSeats(b, -58, -604.5, 0, 5.2, 0.49, [-0.9, 0, 0.9]); // the lounge sofas are seats (three guests on the first, two on the second)
+  sofaSeats(b, -38, -604.5, 0, 5.2, 0.49, [-0.45, 0.45]);
   // RedTail: a long bar against the west wall
   b.collider(ix0 + 1.0, ix0 + 3.0, REDTAIL.z - 2.9, REDTAIL.z + 2.9, 0, 1.15, true);
   b.collider(ix0 + 3.1, ix0 + 3.5, ZOUK_Z - 3.2, ZOUK_Z + 3.2, 0, 1.0, true); // Zouk's velvet rope

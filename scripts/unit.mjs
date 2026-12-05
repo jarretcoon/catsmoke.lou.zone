@@ -11,6 +11,7 @@ import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
 import * as SL from '../src/world/sphereSiteLayout.ts';
+import * as SE from '../src/world/seats.ts';
 
 let passed = 0;
 const failed = [];
@@ -787,6 +788,33 @@ test('closed loop: a flat-out sport car on a straight road never reaches the unb
   // which is the pessimistic case: a loader that looks further ahead at speed gives the car more road and so a higher cap.
   const desk = drive(true, 482, 8);
   assert.ok(desk.minRoad > 0 && desk.top > 25, `desktop, governed: ${desk.minRoad.toFixed(0)} m to spare, top ${desk.top.toFixed(1)} m/s`);
+});
+
+// ---------------------------------------------------------------- sofas as seats (src/world/seats.ts)
+test('sofaSlots: a free sofa gets up to three seats clear of the arms, spread out', () => {
+  assert.deepEqual(SE.sofaSlots(5.2), [-2.15, 0, 2.15]);
+  assert.deepEqual(SE.sofaSlots(2.8), [-0.95, 0.95]);
+  assert.deepEqual(SE.sofaSlots(0.8), [], 'too short for a cat between two arms');
+  for (const len of [2.8, 3.2, 4.4, 5.2, 5.4]) for (const u of SE.sofaSlots(len)) assert.ok(Math.abs(u) <= len / 2 - 0.45 + 1e-9, `${len}: ${u} is on an arm`);
+});
+test('sofaSlots: nobody sits on somebody (0.8 m from every guest already there)', () => {
+  assert.deepEqual(SE.sofaSlots(2.8, [0]), [-0.88, 0.88], 'one guest in the middle: a seat each side');
+  assert.deepEqual(SE.sofaSlots(2.8, [-0.7]), [0.53], 'one guest at the left end: the free stretch is 0.1 to 0.95, a seat in the middle of it');
+  for (const [len, taken] of [[5.4, [-0.9, 0, 0.9]], [5.2, [-0.45, 0.45]], [4.4, [1.0]], [2.8, [-0.7]], [2.8, [0]], [5.2, []]]) {
+    for (const u of SE.sofaSlots(len, taken)) for (const t of taken) assert.ok(Math.abs(u - t) >= 0.8 - 1e-9, `${len}: seat ${u} is on the guest at ${t}`);
+  }
+  assert.equal(SE.sofaSlots(5.4, [-0.9, 0, 0.9]).length, 2, 'three guests on a 5.4 m sofa leave a seat at each end');
+});
+test('sofaSeats registers one bench seat per free slot, yawed like the sofa and marked as furniture', () => {
+  const got = [];
+  const n = SE.sofaSeats({ seat: (s) => got.push(s) }, 10, 20, Math.PI / 2, 5.2, 0.49);
+  assert.equal(n, 3);
+  assert.deepEqual(got.map((s) => s.kind), ['bench', 'bench', 'bench']);
+  assert.ok(got.every((s) => s.furniture && s.h === 0.49 && s.yaw === Math.PI / 2 && s.y === 0));
+  // a sofa turned a quarter lies along z: the seats keep x and spread over z, centred on the sofa
+  near(got[0].x, 10, 1e-9, 'x');
+  near(got.reduce((a, s) => a + s.z, 0) / 3, 20, 1e-9, 'centred');
+  near(Math.abs(got[2].z - got[0].z), 4.3, 1e-9, 'spread');
 });
 
 // ---------------------------------------------------------------- how a stolen car feels (src/driveModel.ts)

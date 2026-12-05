@@ -31,6 +31,10 @@ export interface SeatSpot {
   h: number;
   /** Which way Lou faces: rotation about Y, 0 = south (+z), the same as the prop's own rotation.y. */
   yaw: number;
+  /** The seat is a cushion inside a solid piece of furniture (a sofa with its own collider): it is not "buried in a wall". */
+  furniture?: boolean;
+  /** How far from the seat Lou can still press [G] (metres); the kind's own reach when not set. A sofa's collider holds him off. */
+  reach?: number;
 }
 
 /** What `bench()` and friends put in `userData.seat`. */
@@ -141,8 +145,45 @@ export function exitFor(s: SeatSpot, world: SeatWorld): { x: number; z: number; 
   return { x: s.x + tries[0][0], z: s.z + tries[0][1], clear: false };
 }
 
+/**
+ * Where along a sofa a cat can sit: offsets from the sofa's centre (metres, along its length), clear of the arms and at
+ * least 0.8 m from anyone already on it (`taken`, the same offsets), spread about 1.4 m apart, three at most.
+ */
+export function sofaSlots(len: number, taken: readonly number[] = []): number[] {
+  const half = len / 2 - 0.45;
+  let spans: Array<[number, number]> = half > 0 ? [[-half, half]] : [];
+  for (const t of taken) {
+    const next: Array<[number, number]> = [];
+    for (const [a, b] of spans) {
+      if (Math.min(b, t - 0.8) > a) next.push([a, Math.min(b, t - 0.8)]);
+      if (Math.max(a, t + 0.8) < b) next.push([Math.max(a, t + 0.8), b]);
+    }
+    spans = next;
+  }
+  const out: number[] = [];
+  for (const [a, b] of spans) {
+    const n = Math.min(3, Math.floor((b - a) / 1.4) + 1);
+    for (let i = 0; i < n; i++) {
+      const u = n === 1 ? (a + b) / 2 : a + ((b - a) * i) / (n - 1);
+      out.push(Math.sign(u) * Math.round(Math.abs(u) * 100) / 100 || 0); // to the centimetre, the same either side of the middle
+    }
+  }
+  return out;
+}
+
+/**
+ * Make a sofa a place to sit: a seat for each free slot along it (sofa at (x, z), turned `ry` and facing local +z like
+ * every sofa the kits draw, `len` long, cushion top `h`). `taken` is where the drawn guests already sit.
+ */
+export function sofaSeats(b: { seat(s: SeatSpot): void }, x: number, z: number, ry: number, len: number, h: number, taken: readonly number[] = []): number {
+  const slots = sofaSlots(len, taken);
+  for (const u of slots) b.seat({ kind: 'bench', x: x + Math.cos(ry) * u, y: 0, z: z - Math.sin(ry) * u, h, yaw: ry, furniture: true, reach: 1.75 });
+  return slots.length;
+}
+
 /** Is the seat itself buried in a wall? (Cabana daybeds and the like are low, solid boxes that are meant to be lain on.) */
 function buriedInWall(world: SeatWorld, s: SeatSpot): boolean {
+  if (s.furniture) return false;
   const y = s.y + s.h + 0.1;
   for (const c of world.colliders) {
     if (c.isWall && s.x >= c.minX && s.x <= c.maxX && s.z >= c.minZ && s.z <= c.maxZ && y > c.minY && y < c.topY) return true;
@@ -181,7 +222,7 @@ export function seatRideable(s: SeatSpot, id: string, world: SeatWorld): Rideabl
     pose: lie ? 'lounge' : 'sit',
     getUpOnMove: true,
     label: t.label,
-    boardRadius: t.radius,
+    boardRadius: s.reach ?? t.radius,
     boardPoint: (out) => out.set(s.x, s.y, s.z),
     seat: (out) => out.set(sx, s.y + s.h, sz),
     yaw: () => s.yaw,

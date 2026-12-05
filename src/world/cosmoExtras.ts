@@ -7,6 +7,7 @@ import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
 import './walkinCatalogsDoors';
 import './walkinCatalogsResidual';
+import { sofaSeats } from './seats';
 
 /**
  * The Cosmopolitan's casino, finished: the Chandelier as a three-storey curtain of crystal strands
@@ -523,6 +524,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   sofa(-60.6, 198, Math.PI / 2, 4.4);
   b.collider(-61.2, -60.0, 163.8, 168.2, 0, 0.5);
   b.collider(-61.2, -60.0, 195.8, 200.2, 0, 0.5);
+  for (const z of [166, 198]) sofaSeats(b, -60.6, z, Math.PI / 2, 4.4, 0.47, [1.0]); // the VIP sofas are seats (one guest on each already)
   for (const z of [166, 198]) {
     k.cyl(met, BRASS, -58.8, 0.2, z, 0.5, 0.5, 0.04, 20);
     k.cyl(shiny, BLACK_GLASS, -58.8, 0.42, z, 0.55, 0.55, 0.04, 20);

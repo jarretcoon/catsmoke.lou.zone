@@ -8,6 +8,7 @@ import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedTree } from './walkinKit';
 import './walkinCatalogs2';
 import './walkinCatalogsDoors';
+import { sofaSeats } from './seats';
 
 /*
  * Fontainebleau Las Vegas, walk-in (build 6). The resort (opened December 2023) is mid-century modern
@@ -268,6 +269,8 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
   // sofas in the lobby
   b.collider(ix0 + 0.8, ix0 + 2.3, -748.8, -743.2, 0, 0.9, true);
   b.collider(36.0, 38.2, -748, -745, 0, 0.5);
+  sofaSeats(b, ix0 + 1.5, -746, Math.PI / 2, 5.4, 0.49, [-0.9, 0, 0.9]); // the lobby sofas are seats (three guests on the first)
+  sofaSeats(b, 33.5, -741.6, Math.PI, 3.2, 0.49);
 
   // ---- dressing (lazy, door-gated) ----
   const sheet = new SignSheet([1024, 768]);
