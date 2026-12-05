@@ -3,7 +3,7 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, reportCrash, showFatal, watchContext } from './fatal';
-import { loadingDone, loadingFailed, loadLou, loadSeconds, warmLou, warmWorld } from './loading';
+import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -56,7 +56,7 @@ import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
-import { buildVegasStripWorld, PlatformBox, TimePreset } from './vegasWorld';
+import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
@@ -140,7 +140,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
 const sfx = new SoundFX();
 const ambience = new Ambience();
-const world = buildVegasStripWorld(scene);
+const world = await buildInStages(buildVegasStripSteps(scene));
 soundscape.attachWorld(world.waterZones);
 bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.

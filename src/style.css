@@ -1351,6 +1351,28 @@ kbd {
   display: none;
 }
 
+/* The load's progress: the Strip's build steps, Lou's download and the shaders (src/loading.ts). */
+.title-bar {
+  width: min(16rem, 70%);
+  height: 4px;
+  margin: 0.5rem auto 0;
+  border-radius: 2px;
+  background: rgba(255, 196, 120, 0.2);
+  overflow: hidden;
+}
+
+.title-bar > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #ffb347;
+}
+
+.title-screen.is-ready .title-bar,
+.title-screen.is-failed .title-bar {
+  display: none;
+}
+
 /* ---------- Goals ---------- */
 .goals-popover {
   max-width: min(34rem, 94dvw);
