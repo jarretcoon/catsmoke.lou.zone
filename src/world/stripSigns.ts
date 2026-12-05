@@ -47,8 +47,6 @@ function place(b: WorldBuilder, g: THREE.Group, x: number, z: number, rotY: numb
 
 // ====================================================================== Harrah's
 const HARRAHS_SHOWS: LedShow[] = [
-  { name: 'THE IMPROV', sub: 'HARRAH’S LAS VEGAS', color: '#8a1a1a', art: 'comic' },
-  { name: 'MAC KING', sub: 'HARRAH’S LAS VEGAS', color: '#1a4a8a', art: 'magic' },
   { name: 'PIANO BAR', sub: 'HARRAH’S LAS VEGAS', color: '#6a2a8a', art: 'band' },
 ];
 
@@ -83,7 +81,7 @@ export function harrahsSigns(b: WorldBuilder): void {
   const z = -176;
   place(b, g, x, z, 0, [7.6, 1.6], top + 1.6);
   driveLed(b, led, x, 10, z);
-  led.promises(x, z, [['RUTH’S CHRIS']]); // and its show slides: The Improv, Mac King, Piano Bar
+  led.promises(x, z, [['RUTH’S CHRIS']]); // and its show slide: Piano Bar (The Improv and Mac King have no box office yet)
   // tower crown script (west face at x = 61)
   b.add(neonPanel(b, "Harrah's", 16, 4.2, { style: 'script', color: '#ffd24d', fill: '#f2c14e', bg: 0x6a0e16, depth: 0.4, size: 0.84 }), 60.75, 31.5, -165, -Math.PI / 2);
 }
@@ -98,12 +96,6 @@ export function linqSigns(b: WorldBuilder): void {
 }
 
 // ====================================================================== Venetian / Palazzo
-const VENETIAN_SHOWS: LedShow[] = [
-  { name: 'BLUE MAN GROUP', sub: 'THE VENETIAN', color: '#1a3aa8', art: 'band' },
-  { name: 'TAO NIGHTCLUB', sub: 'THE VENETIAN', color: '#8a1a2a', art: 'dj' },
-  { name: 'ATOMIC SALOON SHOW', sub: 'THE VENETIAN', color: '#7a4a1a', art: 'cirque' },
-];
-
 function venetianCrown(text: string, sub: string, bg: string): (ctx: CanvasRenderingContext2D, w: number, h: number) => void {
   return (ctx, w, h) => {
     ctx.fillStyle = bg;
@@ -161,7 +153,7 @@ function lionOfStMark(b: WorldBuilder, two: number): THREE.Object3D {
 export function venetianSigns(b: WorldBuilder): void {
   const stone = mat(0xf0e6d2, 0.6);
   const gold = mat(0xd9a93e, 0.3, 0.85);
-  const led = new LedBoard('THE VENETIAN', ['GRAND CANAL SHOPPES', 'GONDOLA RIDES DAILY', 'SPHERE • NEXT DOOR'], ['#8a1a2a', '#c9a04a', '#1a4a7a', '#4a2a6a'], 256, 512).withShows(VENETIAN_SHOWS);
+  const led = new LedBoard('THE VENETIAN', ['GRAND CANAL SHOPPES', 'GONDOLA RIDES DAILY', 'SPHERE • NEXT DOOR'], ['#8a1a2a', '#c9a04a', '#1a4a7a', '#4a2a6a'], 256, 512);
   const { g, top } = marqueePylon(b, { w: 5.4, ledH: 7.4, ledY: 6.2, led, frame: stone, trim: gold, legs: 'twin', legW: 1.0, crownH: 2.4, crownW: 6.6, crown: venetianCrown('THE VENETIAN', 'RESORT • LAS VEGAS', '#5a1020') });
   // Venetian-Gothic cap: pointed gable, the winged lion on top
   g.add(part(pediment(6.8, 1.4, 1.5), stone, 0, top, 0));
@@ -172,7 +164,7 @@ export function venetianSigns(b: WorldBuilder): void {
   const z = -244.6;
   place(b, g, x, z, 0, [5.6, 1.2], top + 3);
   driveLed(b, led, x, 10, z);
-  led.promises(x, z, [['SPHERE']]); // and its show slides: Blue Man Group, Tao, Atomic Saloon (the gondolas are a ride)
+  led.promises(x, z, [['SPHERE']]); // no show slides: nothing here sells Blue Man Group, Tao or the Atomic Saloon Show yet (the gondolas are a ride)
   // facade + tower lettering: gold Roman letters
   b.add(letters(b, 'THE VENETIAN', 13, 2.0, { style: 'roman', fill: 'gold', edge: '#3a2608', spacing: 0.08 }), 38.7, 9.6, -276, -Math.PI / 2);
   b.add(letters(b, 'THE VENETIAN', 16, 2.6, { style: 'roman', fill: 'gold', edge: '#3a2608', spacing: 0.06 }), 87.5, 39.6, -266, -Math.PI / 2);
@@ -180,13 +172,12 @@ export function venetianSigns(b: WorldBuilder): void {
 
 const PALAZZO_SHOWS: LedShow[] = [
   { name: 'LAVO', sub: 'PALAZZO • LAS VEGAS', color: '#5a3a1a', art: 'dj' },
-  { name: 'PALAZZO THEATRE', sub: 'PALAZZO • LAS VEGAS', color: '#6a1a2a', art: 'singer' },
 ];
 
 export function palazzoSigns(b: WorldBuilder): void {
   const bronze = mat(0x3a2a18, 0.45, 0.6);
   const gold = mat(0xd9a93e, 0.3, 0.85);
-  const led = new LedBoard('THE PALAZZO', ['SHOPPES AT THE PALAZZO', 'BOUTIQUES • DINING', 'ALL-SUITE RESORT', 'CUT BY WOLFGANG PUCK'], ['#7a5a2a', '#2a1a10', '#c9a04a', '#5a2a1a'], 256, 512).withShows(PALAZZO_SHOWS);
+  const led = new LedBoard('THE PALAZZO', ['SHOPPES AT THE PALAZZO', 'BOUTIQUES • DINING', 'ALL-SUITE RESORT'], ['#7a5a2a', '#2a1a10', '#c9a04a', '#5a2a1a'], 256, 512).withShows(PALAZZO_SHOWS);
   const crown = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     ctx.fillStyle = '#1d150a';
     ctx.fillRect(0, 0, w, h);
@@ -209,7 +200,7 @@ export function palazzoSigns(b: WorldBuilder): void {
   const z = -308;
   place(b, g, x, z, 0, [1.6, 1.6], top + 1);
   driveLed(b, led, x, 10, z);
-  led.promises(x, z, [['WOLFGANG PUCK']]); // and its show slides: Lavo, Palazzo Theatre
+  led.promises(x, z, []); // and its show slide: Lavo (Cut by Wolfgang Puck and the Palazzo Theatre have no spot: not on the board)
   b.add(letters(b, 'THE PALAZZO', 12, 1.8, { style: 'deco', fill: 'gold', edge: '#2a1a08', spacing: 0.1 }), 20.85, 7.2, -340, -Math.PI / 2);
   b.add(letters(b, 'PALAZZO', 16, 3.0, { style: 'deco', fill: 'gold', edge: '#2a1a08', spacing: 0.14 }), 57.85, 54, -350, -Math.PI / 2);
 }
@@ -354,17 +345,12 @@ export function wynnSignature(b: WorldBuilder, text: string, w: number, h: numbe
 }
 
 // ====================================================================== Excalibur
-const EXCALIBUR_SHOWS: LedShow[] = [
-  { name: 'TOURNAMENT OF KINGS', sub: 'EXCALIBUR', color: '#8a1a1a', art: 'band' },
-  { name: 'THUNDER FROM DOWN UNDER', sub: 'EXCALIBUR', color: '#1f3f86', art: 'dj' },
-];
-
 /** Excalibur: a castle-gate marquee between two round turrets with red / blue / gold cone roofs, battlements and gothic gold lettering. */
 export function excaliburSigns(b: WorldBuilder, x = -23.4, z = 476): void {
   const stone = mat(0xf2efe6, 0.75);
   const roofs = [mat(0xb3121f, 0.55), mat(0x1f3f86, 0.55), mat(0xd4a640, 0.35, 0.6)];
   const gold = mat(0xd9a93e, 0.3, 0.85);
-  const led = new LedBoard('EXCALIBUR', ['EXCALIBUR HOTEL & CASINO', 'FREE TRAM TO LUXOR & MANDALAY'], ['#b3121f', '#1f3f86', '#d4a640', '#2a7a3a'], 256, 512).withShows(EXCALIBUR_SHOWS);
+  const led = new LedBoard('EXCALIBUR', ['EXCALIBUR HOTEL & CASINO', 'FREE TRAM TO LUXOR & MANDALAY'], ['#b3121f', '#1f3f86', '#d4a640', '#2a7a3a'], 256, 512);
   const g = new THREE.Group();
   const w = 6.4;
   const ledH = 8;
@@ -421,7 +407,7 @@ export function excaliburSigns(b: WorldBuilder, x = -23.4, z = 476): void {
   b.add(g, x, 0, z);
   b.collider(x - tx - 1.05, x + tx + 1.05, z - 1.05, z + 1.05, 0, crownY + crownH / 2 + 1.6, true);
   driveLed(b, led, x, ledY + ledH / 2, z);
-  led.promises(x, z); // the show slides: Tournament of Kings, Thunder From Down Under (the free tram is a ride)
+  led.promises(x, z); // no show slides: nothing here sells Tournament of Kings or Thunder From Down Under yet (the free tram is a ride)
 }
 
 /** Gold gothic Excalibur letters for the tower face. */
@@ -430,18 +416,12 @@ export function excaliburTowerLetters(b: WorldBuilder): THREE.Object3D {
 }
 
 // ====================================================================== Luxor
-const LUXOR_SHOWS: LedShow[] = [
-  { name: 'CARROT TOP', sub: 'LUXOR LAS VEGAS', color: '#1f3f86', art: 'comic' },
-  { name: 'BLUE MAN GROUP', sub: 'LUXOR LAS VEGAS', color: '#1a3aa8', art: 'band' },
-  { name: 'FANTASY', sub: 'LUXOR LAS VEGAS', color: '#7a1c6a', art: 'singer' },
-];
-
 /** Luxor: a sandstone Egyptian pylon (battered piers, cavetto cornice, winged sun disc) carrying the LED board, LUXOR in gold. */
 export function luxorSigns(b: WorldBuilder, x = -23.4, z = 604): void {
   const sand = mat(0xc9a878, 0.8);
   const dark = mat(0x1a1c2a, 0.5, 0.3);
   const gold = mat(0xe0b04a, 0.3, 0.85);
-  const led = new LedBoard('LUXOR', ['LUXOR HOTEL & CASINO', 'THE SKY BEAM IS ON'], ['#1f3f86', '#c9a04a', '#7a1c6a', '#0a6a7a'], 256, 512).withShows(LUXOR_SHOWS);
+  const led = new LedBoard('LUXOR', ['LUXOR HOTEL & CASINO', 'THE SKY BEAM IS ON'], ['#1f3f86', '#c9a04a', '#7a1c6a', '#0a6a7a'], 256, 512);
   const g = new THREE.Group();
   const w = 6.2;
   const ledH = 8.6;
@@ -532,7 +512,7 @@ export function luxorSigns(b: WorldBuilder, x = -23.4, z = 604): void {
   b.add(g, x, 0, z);
   b.collider(x - w / 2 - 2.1, x + w / 2 + 2.1, z - 1.2, z + 1.2, 0, cy + 3, true);
   driveLed(b, led, x, ledY + ledH / 2, z);
-  led.promises(x, z); // the show slides: Carrot Top, Blue Man Group, Fantasy
+  led.promises(x, z); // no show slides: nothing here sells Carrot Top, Blue Man Group or Fantasy tickets yet
 }
 
 function rngSigns(seed: number): () => number {
@@ -550,7 +530,6 @@ export function luxorPyramidLetters(b: WorldBuilder): THREE.Object3D {
 
 // ====================================================================== Mandalay Bay
 const MANDALAY_SHOWS: LedShow[] = [
-  { name: 'MICHELOB ULTRA ARENA', sub: 'MANDALAY BAY', color: '#7a5a1a', art: 'band' },
   { name: 'HOUSE OF BLUES', sub: 'MANDALAY BAY', color: '#1a2a6a', art: 'singer' },
   { name: 'SHARK REEF', sub: 'AQUARIUM • OPEN DAILY', color: '#0f6a7a', art: 'cirque' },
 ];
@@ -586,7 +565,7 @@ export function mandalaySigns(b: WorldBuilder, x = -23.4, z = 650): void {
   g.add(part(new THREE.SphereGeometry(0.3, 10, 8), goldLeaf, 0, top + 1.6, 0));
   place(b, g, x, z, 0, [4.6, 1.2], top + 2);
   driveLed(b, led, x, 10, z);
-  led.promises(x, z, [['SHARK REEF']]); // and its show slides: Michelob Ultra Arena, House of Blues, Shark Reef
+  led.promises(x, z, [['SHARK REEF']]); // and its show slides: House of Blues, Shark Reef (the Michelob Ultra Arena has no box office yet)
 }
 
 /** Gold MANDALAY BAY letters for a tower wing (faces +z). */

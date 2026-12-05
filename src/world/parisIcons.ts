@@ -380,8 +380,6 @@ function eiffelSparkle(tx: number, tz: number): { points: THREE.Points; set: (t:
 // ---------------------------------------------------------------- the balloon marquee
 
 const PARIS_SHOWS: LedShow[] = [
-  { name: 'MJ THE MUSICAL', sub: 'PARIS LAS VEGAS', color: '#5a1a6a', art: 'singer' },
-  { name: 'GORDON RAMSAY STEAK', sub: 'PARIS LAS VEGAS', color: '#7a1a1a', art: 'singer' },
   { name: 'EIFFEL TOWER VIEWING DECK', sub: '46 STORIES UP • OPEN LATE', color: '#1a3a7a', art: 'band' },
 ];
 
