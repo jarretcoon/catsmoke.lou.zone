@@ -121,7 +121,11 @@ const gpuArgs = useGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swift
 const browser = await chromium.launch({
   // On GitHub, Playwright's own Chromium (installed by the workflow). Here, the installed Chrome.
   channel: process.env.CI ? 'chromium' : 'chrome',
-  args: [...gpuArgs, '--autoplay-policy=no-user-gesture-required'],
+  // Canvas 2D is rasterised in software, always: the "redraw as drawn" textures check draws a picture, reads it back, gives it back and draws it
+  // again, and the browser rasterises a canvas on the GPU path for one drawing and in software after a read-back, so a letter's edge came out a few
+  // pixels apart (86 of 4,194,304 on one sign page in CI, 15,000 on a machine with a real GPU) with no sign drawn differently (465 sign jobs drawn
+  // three times each came out identical). One path makes that compare exact: 0 differing pictures where there were 30.
+  args: [...gpuArgs, '--disable-accelerated-2d-canvas', '--autoplay-policy=no-user-gesture-required'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 // The same random numbers on every run (the world builds and the sim rolls the same way), and `__reseed` puts the
