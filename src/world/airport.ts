@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { looksUsable } from './usable';
 import { airportCheckInCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';

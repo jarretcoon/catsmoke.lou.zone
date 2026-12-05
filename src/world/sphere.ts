@@ -11,7 +11,6 @@ import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
 import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
 import { buildSphereDistrict } from './sphereDistrict';
 import { LedBoard } from './textures';
-import { looksUsable } from './usable';
 
 /**
  * Sphere at the Venetian, game scale (the real one is 157 m wide × 112 m tall; this one is 52 × 37 m,
