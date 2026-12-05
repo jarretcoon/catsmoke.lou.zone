@@ -62,7 +62,7 @@ import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
-import { STRIP } from './world/strip';
+import { STRIP, trafficHonk } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
 import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
@@ -288,6 +288,8 @@ const graphics = new GraphicsQuality(
 );
 
 const catHolder = new THREE.Group();
+// the other drivers' horns come from their own cars: panned, and quieter the further off they are
+trafficHonk.fn = (x, z, voice) => sfx.playHonk(voice, { x, z, dist: Math.hypot(x - catHolder.position.x, z - catHolder.position.z) });
 catHolder.position.fromArray(S.position);
 scene.add(catHolder);
 // Waymos and Ubers in traffic; [G] at a RIDESHARE PICKUP sign or the phone's `catsmoke:hail` calls one (rideshare.ts).
@@ -1417,7 +1419,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   }
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
-  sfx.startEngine();
+  sfx.startEngine(driving.spec.engine);
   showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} [W]/[S] gas & brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail.`, 4200);
   goals.check(S);
 }
@@ -1678,7 +1680,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyH':
       if (driving.active) {
-        sfx.playHonk();
+        sfx.playHonk(driving.spec.horn);
         viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'horn' });
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 14 && !t.knock) {
@@ -2403,6 +2405,11 @@ function step(now: number, render = true): void {
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
       sfx.playCrash();
+      world.panicTraffic(catHolder.position.x, catHolder.position.z);
+      const wreck = driving.car!;
+      wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + Math.min(0.45, (res.impact - 4) * 0.02)); // each hard hit wrecks it a little more
+      const nose = driving.d.forward < 0 ? -1 : 1;
+      driveFx.crash(wreck.mesh.position.x + Math.sin(driving.heading) * wreck.halfLen * 0.8 * nose, wreck.mesh.position.y, wreck.mesh.position.z + Math.cos(driving.heading) * wreck.halfLen * 0.8 * nose, driving.velocity.x, driving.velocity.z, wreck.color ?? 0x9aa0a6);
       degen.add(30, 'Fender Bender');
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
@@ -2410,7 +2417,7 @@ function step(now: number, render = true): void {
       if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
-        sfx.playHonk(); // the other driver
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 18)) sfx.playHonk(); // the other driver
       }
     }
     if (res.nearMiss > 0) {
@@ -2420,14 +2427,15 @@ function step(now: number, render = true): void {
       driveFx.pulse(Math.min(1, res.nearMiss / 40));
       if (elapsed - lastBumpHonk > 1.2) {
         lastBumpHonk = elapsed;
-        sfx.playHonk();
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 14)) sfx.playHonk();
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
-    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid);
+    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid, !!driving.spec.backup && driving.d.forward < -0.6);
+    sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     if (Math.abs(driving.speed) > 4) {

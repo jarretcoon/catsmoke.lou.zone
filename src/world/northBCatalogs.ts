@@ -97,10 +97,6 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     drink('ss-miniature', 'Whiskey Miniature', 'Tiny bottle, big attitude. 🍹 for 90 s.', 6, 90),
     keep('ss-spice', 'Gifts', 'Desert Spice Rub', 'Smoked paprika and a lot of salt. Lou’s eyes water. Collectible.', 14, [4, 'Pantry Cat']),
   ]),
-  'marshall-rousso': cat('Marshall Rousso', 'Menswear • Venetian arcade', 'Welcome. Every jacket is cut slim. Lou is built wide.', 'Thank you, sir', [
-    keep('mr-blazer', 'Menswear', 'Navy Blazer', 'Lou wears it as a tent. Collectible.', 495, [18, 'Dapper']),
-    keep('mr-pocket', 'Menswear', 'Silk Pocket Square', 'A pocket square. A cat pillow. Collectible.', 45, [6, 'Dapper']),
-  ]),
   'citta-luci': cat('Città delle Luci', 'Murano glass and Venetian gifts • Venetian arcade', 'Benvenuti! Every glass piece is blown on the island of Murano. Please do not swat.', 'Arrivederci', [
     keep('cl-glass', 'Glass', 'Murano Glass Gondola', 'A tiny gondola, blown by hand. Lou nudges it toward the edge of the shelf. Collectible.', 220, [14, 'Glass Slayer'], 'MURANO'),
     keep('cl-mask', 'Masks', 'Carnevale Mask', 'Gold, feathered, from the wall. Collectible.', 95, [10, 'Carnevale']),
@@ -119,10 +115,6 @@ export const NORTH_B_CATALOGS: Record<string, ShopCatalog> = {
     keep('tu-carryon', 'Luggage', 'Alpha 3 International Carry-On', 'A hard-sided case. Lou naps in it, at a cost. Collectible.', 895, [22, 'Frequent Flyer'], 'ICON'),
     keep('tu-tag', 'Luggage', 'Leather Luggage Tag', 'Collectible.', 55, [6, 'Frequent Flyer']),
     keep('tu-backpack', 'Luggage', 'Voyageur Backpack', 'Collectible.', 295, [14, 'Frequent Flyer']),
-  ]),
-  animazing: cat('Animazing Gallery', 'Pop art, anime and Disney collectibles • Grand Canal Shoppes', 'Welcome! Original cels, limited-edition prints and a very large Mickey.', 'Keep creating', [
-    keep('an-cel', 'Art', 'Original Animation Cel', 'Hand-painted on acetate. Lou presses his nose to the frame. Collectible.', 1200, [24, 'Art Cat']),
-    keep('an-print', 'Art', 'Limited-Edition Pop Print', 'Collectible.', 450, [14, 'Art Cat']),
   ]),
   'imagine-davinci': cat('Imagine Exhibitions • Da Vinci', 'Gallery • Da Vinci: The Exhibition • Grand Canal Shoppes', 'Welcome to Da Vinci. Fifty working machines, built from his notebooks. Please do not wind them.', 'Arrivederci', [
     keep('dv-ticket', 'Tickets', 'Da Vinci Exhibition Ticket', 'The Vitruvian Man, the flying machine, the catapult. Lou watches the pigeon. Collectible.', 29, [12, 'Renaissance Cat']),

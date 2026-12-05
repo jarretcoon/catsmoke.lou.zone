@@ -7,6 +7,7 @@ import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, hallShell, lightPool, pottedPalm, storefront, type Door } from './walkinKit';
 import { storeShop } from './storefrontCatalogs';
 import './fashionMallCatalogs';
+import { fashionMallRows } from './fashionMallRows';
 
 /*
  * The Fashion Show mall, walk-in (north-a). Until now the mall was one solid white box behind the restaurant
@@ -18,6 +19,7 @@ import './fashionMallCatalogs';
  * and people eating. Every tenant is a working shop: the eight on the south wall (Zara, H&M, Sephora, Nike, Apple, Lululemon,
  * Uniqlo, Aritzia), the four on the north wall (Michael Kors, Coach, Kate Spade, Swarovski), all four cart kiosks and all six food
  * counters. Only the five department-store portals on the west wall are still painted (they wait for the anchors' own interiors).
+ * More shops from the mall's directory (a second food court, east-wall shops, a shop island: fashionMallRows.ts) join the same build.
  * The shell goes up with the street (walls, roof, colliders); the dressing is built lazily when the cat
  * is near the door and drawn only while she is inside (themedKit.ts lazyInterior).
  */
@@ -180,6 +182,9 @@ export function buildFashionMall(b: WorldBuilder): void {
     if (kk.catalog) spot(kk.catalog, kk.x, kk.z + (kk.z < DOOR_Z ? -1.8 : 1.8), title(kk.name), kk.hint ?? '');
   }
 
+  // more shops from the directory (the second food court on an island, then east-wall shops and a shop island): their F spots and colliders go up now, their fronts join the build below
+  const dressRows = fashionMallRows(b);
+
   // ---- dressing (lazy, door-gated)
   const sheet = new SignSheet([2048, 1536]);
   const sSouth = SOUTH.map((t) => sheet.text(512, 110, t.name, t.fg, t.bg, t.font, t.sub));
@@ -278,6 +283,7 @@ export function buildFashionMall(b: WorldBuilder): void {
       const z = south ? IZ1 - 3.2 - rnd() * 1.4 : i % 5 === 1 ? IZ0 + 26 + rnd() * 6 : DOOR_Z - 3.6 + rnd() * 7.2;
       ppl.standing.push({ x, z, rot: rnd() * Math.PI * 2, shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
     }
+    dressRows(k, ppl);
     // light on the floor under the skylight and at each counter and entrance
     lightPool(k, -84, DOOR_Z, 7.5, 0x2a2418);
     lightPool(k, IX1 - 3, DOOR_Z, 4.5, 0x2a2418);
