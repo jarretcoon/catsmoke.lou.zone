@@ -8,6 +8,7 @@ import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, pottedPalm } from './walkinKit';
 import { DOOR_SHOPS } from './doorOddsCatalogs';
 import './walkinCatalogs3';
+import { buildParkMgmShops } from './parkMgmShops';
 
 /*
  * PARK MGM, walk-in (build 6). The open ground between the Strip fronts and the tower (x -62..-30, z 319..336)
@@ -223,7 +224,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
   b.zone('Park MGM Casino', ix0, ix1, iz0, iz1);
   b.zone('The Library (Park MGM)', LIBRARY[0], LIBRARY[1], LIBRARY[2], LIBRARY[3]);
   b.zone('Park MGM Front Desk', DESK[0], DESK[1], DESK[2], DESK[3]);
-  b.zone('Sports Bar (Park MGM)', SPORTS[0], SPORTS[1], SPORTS[2], SPORTS[3]);
+  b.zone('BetMGM Sportsbook & Bar (Park MGM)', SPORTS[0], SPORTS[1], SPORTS[2], SPORTS[3]);
   b.zone('Bavette’s Steakhouse (Park MGM)', BAVETTE[0], BAVETTE[1], BAVETTE[2], BAVETTE[3]);
   b.zone('Park MGM Street Entrance', WALK.x0 - 0.6, -20, WALK.z0, WALK.z1);
 
@@ -272,8 +273,9 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
   b.collider(ix0 + 0.1, ix0 + 0.7, iz0, 327.4, 0, 4.8, true); // the library's west bookcases
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-library', position: new THREE.Vector3(-55.6, 0, 325.4), radius: 2.5, label: 'The Library', hint: 'books to the ceiling, a fire, a quiet bar' });
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-bavette', position: new THREE.Vector3(-38.4, 0, 330.9), radius: 2.3, label: 'Bavette’s', hint: 'a Chicago steakhouse in red leather' });
-  b.shopSpots.push({ kind: 'store', catalog: 'pmgm-sports', position: new THREE.Vector3(-56.4, 0, 330.2), radius: 2.5, label: 'Sports Bar', hint: 'the sports book dressed as a bar' });
+  b.shopSpots.push({ kind: 'store', catalog: 'pmgm-sports', position: new THREE.Vector3(-56.4, 0, 330.2), radius: 2.5, label: 'BetMGM Sportsbook & Bar', hint: 'the sports book dressed as a bar' });
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-dolby', position: new THREE.Vector3(-47.2, 0, 331.0), radius: 2.2, label: 'Dolby Live Box Office', hint: '5,200 seats, tickets, a poster' });
+  buildParkMgmShops(b); // Best Friend, La La Noodle, Toscana and La Pizza e La Pasta: the four restaurants outside the casino (parkMgmShops.ts)
 
   // ---- dressing (lazy, door-gated)
   const sheet = new SignSheet([1024, 2048]);

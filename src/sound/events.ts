@@ -5,7 +5,7 @@
  */
 import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
 
-export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped';
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride';
 
 export const MURMUR_VARIANTS = 4;
 
@@ -162,6 +162,46 @@ function renderEscaped(sr: number): Float32Array {
   return fadeTail(normalise(out, 0.9), sr, 0.05);
 }
 
+/** A bell-ish note for the ride chimes: the tone, its octave and a touch of a bright partial. */
+function chimeNote(sr: number, f: number, seconds: number, tau: number, gain: number): Float32Array {
+  const n = N(sr, seconds);
+  const out = ring(n, sr, f, tau, gain, 0, 0.003);
+  mixInto(out, ring(n, sr, f * 2, tau * 0.5, gain * 0.25, 0, 0.003), sr);
+  mixInto(out, ring(n, sr, f * 3.01, tau * 0.3, gain * 0.08, 0, 0.003), sr);
+  return out;
+}
+
+/**
+ * The rideshare's small sounds: 0 a Waymo pulls up (a soft rising two-tone chime), 1 an Uber pulls up (two quick pings),
+ * 2 a Waymo ride ends (the two tones, falling), 3 a ride is booked (a quick rising blip), 4 there is no ride (a low double blip).
+ */
+function renderRide(variant: number, sr: number): Float32Array {
+  const out = new Float32Array(N(sr, 1));
+  const at = (x: Float32Array, t: number) => mixInto(out, x, sr, t);
+  switch (variant) {
+    case 0:
+      at(chimeNote(sr, 659.25, 0.7, 0.2, 0.7), 0);
+      at(chimeNote(sr, 987.77, 0.7, 0.25, 0.7), 0.16);
+      break;
+    case 1:
+      at(chimeNote(sr, 1318.5, 0.3, 0.05, 0.8), 0);
+      at(chimeNote(sr, 1318.5, 0.3, 0.05, 0.8), 0.12);
+      break;
+    case 2:
+      at(chimeNote(sr, 987.77, 0.7, 0.2, 0.7), 0);
+      at(chimeNote(sr, 659.25, 0.8, 0.28, 0.7), 0.16);
+      break;
+    case 3:
+      at(chimeNote(sr, 880, 0.25, 0.04, 0.7), 0);
+      at(chimeNote(sr, 1318.5, 0.3, 0.05, 0.7), 0.07);
+      break;
+    default:
+      at(ring(N(sr, 0.3), sr, 330, 0.08, 0.8, 0, 0.003), 0);
+      at(ring(N(sr, 0.35), sr, 247, 0.1, 0.8, 0, 0.003), 0.11);
+  }
+  return fadeTail(normalise(out, 0.9), sr, 0.04);
+}
+
 /** Draw one event sound. `variant` varies the timing and tone so no two in a row are alike. */
 export function renderEvent(kind: EventKind, variant: number, sr: number): Float32Array {
   switch (kind) {
@@ -187,5 +227,7 @@ export function renderEvent(kind: EventKind, variant: number, sr: number): Float
       return renderStarUp(variant, sr);
     case 'escaped':
       return renderEscaped(sr);
+    case 'ride':
+      return renderRide(variant, sr);
   }
 }
