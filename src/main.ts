@@ -1,8 +1,9 @@
 import './firstPaint';
 import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
-import { markAlive, showFatal, watchContext } from './fatal';
-import { loadingDone, loadingFailed, loadLou, warmLou, warmWorld } from './loading';
+import { installCrashContext } from './crashContext';
+import { markAlive, reportCrash, showFatal, watchContext } from './fatal';
+import { loadingDone, loadingFailed, loadLou, loadSeconds, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -2326,7 +2327,10 @@ function tick(now: number): void {
     step(now);
     frameErrors = 0;
   } catch (e) {
-    if (frameErrors++ === 0) console.error('Frame error:', e);
+    if (frameErrors++ === 0) {
+      console.error('Frame error:', e);
+      reportCrash('frame', e);
+    }
     if (frameErrors === 90) showFatal('crash', e instanceof Error ? e.message : String(e));
   }
 }
@@ -2688,6 +2692,7 @@ if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: 
 warmWorld(renderer, scene, camera, drawTarget()).then(() => {
   if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
 });
+installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
   quality: () => quality,

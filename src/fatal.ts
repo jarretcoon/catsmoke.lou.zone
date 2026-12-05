@@ -9,6 +9,19 @@ declare global {
   interface Window {
     __showFatal?: (kind: FatalKind, detail?: string) => void;
     __catAlive?: boolean;
+    /** public/boot.js: send an anonymous crash report (README "Crash reports"). */
+    __catReport?: (kind: 'frame', err: unknown) => void;
+    /** src/crashContext.ts: what a crash report says about the game's state when boot.js sends one. */
+    __catCtx?: () => { q: string; phase: string; gpu: string };
+  }
+}
+
+/** An error the game caught and logged (a frame that threw) still goes in the crash reports; boot.js decides if one is sent. */
+export function reportCrash(kind: 'frame', err: unknown): void {
+  try {
+    window.__catReport?.(kind, err);
+  } catch {
+    /* reporting must never break the game */
   }
 }
 

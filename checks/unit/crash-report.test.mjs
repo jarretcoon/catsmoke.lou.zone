@@ -1,0 +1,270 @@
+// Crash reports (README "Crash reports"): the Worker's POST /api/error, public/boot.js's side of it, and the graphics-maker bucket.
+// Plain node --test, no browser, no network: node scripts/check.mjs runs it in shard 1, `bun run unit` runs it by hand.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import worker from '../../worker/index.ts';
+import { gpuMaker } from '../../src/crashContext.ts';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// ---------------------------------------------------------------- the Worker
+function fakeEnv() {
+  const points = { errors: [], stats: [] };
+  return {
+    points,
+    env: {
+      ERRORS: { writeDataPoint: (p) => points.errors.push(p) },
+      STATS: { writeDataPoint: (p) => points.stats.push(p) },
+      ASSETS: { fetch: async () => new Response('asset') },
+    },
+  };
+}
+const post = (body, url = 'https://catsmoke.lou.zone/api/error', init = {}) =>
+  new Request(url, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), ...init });
+const good = { s: 1, k: 'js', f: '', msg: 'x is not a function', src: '/assets/index-abc123.js:12:345', stack: '/assets/index-abc123.js:12:345 < /assets/districts-def.js:1:2', ver: 'a1b2c3d', dev: 'desktop', br: 'chrome', os: 'windows', q: 'high', phase: 'playing', gpu: 'nvidia', n: 1 };
+
+test('a good report is written as one data point and answered 204', async () => {
+  const { env, points } = fakeEnv();
+  const res = await worker.fetch(post(good), env);
+  assert.equal(res.status, 204);
+  assert.equal(points.errors.length, 1);
+  const p = points.errors[0];
+  assert.deepEqual(p.indexes, ['js']);
+  assert.deepEqual(p.blobs, ['e1', 'a1b2c3d', 'js', '', 'x is not a function', '/assets/index-abc123.js:12:345', '/assets/index-abc123.js:12:345 < /assets/districts-def.js:1:2', 'desktop', 'high', 'playing', 'chrome', 'windows', 'nvidia', 'XX', 'live']);
+  assert.deepEqual(p.doubles, [1, 1]);
+  assert.equal(points.stats.length, 0);
+});
+
+test('a fatal report keeps its card kind; other kinds drop it', async () => {
+  const { env, points } = fakeEnv();
+  await worker.fetch(post({ ...good, k: 'fatal', f: 'files', msg: '/assets/index-abc.js' }), env);
+  await worker.fetch(post({ ...good, k: 'frame', f: 'files' }), env);
+  assert.deepEqual(points.errors[0].indexes, ['fatal:files']);
+  assert.equal(points.errors[0].blobs[3], 'files');
+  assert.deepEqual(points.errors[1].indexes, ['frame']);
+  assert.equal(points.errors[1].blobs[3], '');
+});
+
+test('preview hosts are marked preview, the live host live', async () => {
+  const { env, points } = fakeEnv();
+  await worker.fetch(post(good, 'https://abc-catsmoke.workers.dev/api/error'), env);
+  await worker.fetch(post(good), env);
+  assert.equal(points.errors[0].blobs[14], 'preview');
+  assert.equal(points.errors[1].blobs[14], 'live');
+});
+
+test('bad requests are refused', async () => {
+  const { env, points } = fakeEnv();
+  assert.equal((await worker.fetch(new Request('https://catsmoke.lou.zone/api/error'), env)).status, 405);
+  assert.equal((await worker.fetch(post('not json'), env)).status, 400);
+  assert.equal((await worker.fetch(post('[1,2]'), env)).status, 400);
+  assert.equal((await worker.fetch(post({ ...good, s: 2 }), env)).status, 400);
+  assert.equal((await worker.fetch(post({ ...good, k: 'boom' }), env)).status, 400);
+  assert.equal((await worker.fetch(post({ ...good, msg: 'x'.repeat(5000) }), env)).status, 413);
+  assert.equal(points.errors.length, 0);
+});
+
+test('a missing binding drops the report quietly', async () => {
+  const res = await worker.fetch(post(good), { ASSETS: { fetch: async () => new Response('asset') } });
+  assert.equal(res.status, 204);
+});
+
+test('hostile fields are cleaned or emptied, never stored as sent', async () => {
+  const { env, points } = fakeEnv();
+  const hostile = {
+    ...good,
+    msg: 'Failed at https://catsmoke.lou.zone/assets/a.js?token=SECRET#frag for jarret@example.com\u0000\n\tnext line ' + 'z'.repeat(400),
+    src: 'https://evil.example/x.js:1:2',
+    stack: '/assets/ok.js:1:2 < ../../etc/passwd:1:1 < /assets/two.js:3:4 < /assets/three.js:5:6 < /assets/four.js:7:8',
+    ver: 'x y z',
+    dev: 'toaster',
+    br: 'netscape',
+    os: 'beos',
+    q: 'ludicrous',
+    phase: 'never',
+    gpu: 'voodoo',
+    n: 99,
+  };
+  await worker.fetch(post(hostile), env);
+  const b = points.errors[0].blobs;
+  assert.ok(b[4].startsWith('Failed at /assets/a.js for [address] next line z'), b[4]);
+  assert.ok(b[4].length <= 200);
+  assert.ok(!/SECRET|example\.com|\u0000/.test(b[4]));
+  assert.equal(b[5], '');
+  assert.equal(b[6], '/assets/ok.js:1:2 < /assets/two.js:3:4', 'only the good frames of the first three');
+  assert.deepEqual([b[1], b[7], b[8], b[9], b[10], b[11], b[12]], ['', '', '', '', '', '', '']);
+  assert.equal(points.errors[0].doubles[1], 5);
+});
+
+test('the stats endpoint and the 404 still work next to it', async () => {
+  const { env, points } = fakeEnv();
+  const res = await worker.fetch(post({ s: 1, ver: 'a1b2c3d', dev: 'desktop', q: 'high', play: 1, seq: 1 }, 'https://catsmoke.lou.zone/api/stats'), env);
+  assert.equal(res.status, 204);
+  assert.equal(points.stats.length, 1);
+  assert.equal(points.errors.length, 0);
+  assert.equal((await worker.fetch(new Request('https://catsmoke.lou.zone/api/nope'), env)).status, 404);
+});
+
+// ---------------------------------------------------------------- the graphics maker
+test('graphics cards are told apart by maker only', () => {
+  const cases = [
+    ['ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'nvidia'],
+    ['ANGLE (AMD, AMD Radeon RX 7800 XT Direct3D11 vs_5_0 ps_5_0, D3D11)', 'amd'],
+    ['ANGLE (Intel, Intel(R) UHD Graphics 630 Direct3D11 vs_5_0 ps_5_0, D3D11)', 'intel'],
+    ['Apple M2', 'apple'],
+    ['Adreno (TM) 740', 'qualcomm'],
+    ['Mali-G78', 'arm'],
+    ['Google SwiftShader', 'software'],
+    ['llvmpipe (LLVM 15.0.7, 256 bits)', 'software'],
+    ['Something Else 9000', 'other'],
+    ['', 'other'],
+  ];
+  for (const [name, want] of cases) assert.equal(gpuMaker(name), want, name);
+});
+
+// ---------------------------------------------------------------- public/boot.js
+const BOOT = fs.readFileSync(path.join(ROOT, 'public', 'boot.js'), 'utf8');
+
+/** Runs boot.js in a stub page. Returns what it sent, and a way to fire the page's events. */
+function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', search = '', dnt = false, ctx } = {}) {
+  const sent = [];
+  const handlers = {};
+  const sandbox = {
+    console,
+    URL,
+    URLSearchParams,
+    JSON,
+    Math,
+    String,
+    Object,
+    setTimeout,
+    navigator: { userAgent: ua, onLine: true, doNotTrack: dnt ? '1' : null, sendBeacon: (url, body) => (sent.push({ url, body: JSON.parse(body) }), true) },
+    location: { hostname: host, search, reload() {} },
+    screen: { width: 1920, height: 1080 },
+    matchMedia: (q) => ({ matches: /any-pointer: fine/.test(q) }),
+    sessionStorage: { getItem: () => null, setItem() {} },
+    HTMLElement: { prototype: { showPopover() {} } },
+    document: {
+      currentScript: { src: `https://${host}/boot.js` },
+      querySelector: (sel) => (/cs-version/.test(sel) ? { content: 'a1b2c3d' } : null),
+      getElementById: () => null,
+      addEventListener() {},
+    },
+    addEventListener: (type, fn) => (handlers[type] ??= []).push(fn),
+  };
+  sandbox.window = sandbox;
+  if (ctx) sandbox.__catCtx = ctx;
+  vm.createContext(sandbox);
+  vm.runInContext(BOOT, sandbox);
+  const fire = (type, ev) => (handlers[type] ?? []).forEach((fn) => fn(ev));
+  return { sent, fire, win: sandbox };
+}
+const errEvent = (message, file, line = 1, col = 2, stack = `Error: ${message}\n    at f (${file}:${line}:${col})`) => ({ message, filename: file, lineno: line, colno: col, error: { message, stack }, target: null });
+
+test('boot.js: an error in the game\'s own file is reported once, with the version and families', () => {
+  const { sent, fire } = bootPage();
+  fire('error', errEvent('x is not a function at https://catsmoke.lou.zone/assets/a.js?v=1', 'https://catsmoke.lou.zone/assets/index-abc.js?x=1', 12, 345));
+  fire('error', errEvent('x is not a function at https://catsmoke.lou.zone/assets/a.js?v=1', 'https://catsmoke.lou.zone/assets/index-abc.js?x=1', 12, 345));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].url, 'https://catsmoke.lou.zone/api/error');
+  const r = sent[0].body;
+  assert.equal(r.s, 1);
+  assert.equal(r.k, 'js');
+  assert.equal(r.msg, 'x is not a function at /assets/a.js');
+  assert.equal(r.src, '/assets/index-abc.js:12:345');
+  assert.equal(r.stack, '/assets/index-abc.js:12:345');
+  assert.equal(r.ver, 'a1b2c3d');
+  assert.deepEqual([r.dev, r.br, r.os, r.phase, r.q, r.gpu, r.n], ['desktop', 'chrome', 'windows', 'boot', '', '', 1]);
+  assert.ok(JSON.stringify(r).length < 1500);
+});
+
+test('boot.js: an e-mail address in a message never leaves the page', () => {
+  const { sent, fire } = bootPage();
+  fire('error', errEvent('failed for me@example.com at https://catsmoke.lou.zone/assets/a.js?token=abc', 'https://catsmoke.lou.zone/assets/index-abc.js', 1, 2));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.msg, 'failed for [address] at /assets/a.js');
+});
+
+test('boot.js: errors from other scripts (extensions, other sites) are not ours', () => {
+  const { sent, fire } = bootPage();
+  fire('error', errEvent('boom', 'chrome-extension://abc/content.js'));
+  fire('error', errEvent('Script error.', ''));
+  fire('error', errEvent('boom', 'https://static.cloudflareinsights.com/beacon.min.js'));
+  assert.equal(sent.length, 0);
+});
+
+test('boot.js: at most 5 reports a page, each different one once', () => {
+  const { sent, fire } = bootPage();
+  for (let i = 0; i < 9; i++) fire('error', errEvent(`bad ${i}`, 'https://catsmoke.lou.zone/assets/index-abc.js', i + 1, 1));
+  assert.equal(sent.length, 5);
+  assert.deepEqual(sent.map((s) => s.body.n), [1, 2, 3, 4, 5]);
+});
+
+test('boot.js: Do Not Track, ?stats=0 and a local server send nothing; ?stats=1 on a local server does', () => {
+  const e = errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js');
+  const local = errEvent('boom', 'http://localhost:5180/src/main.ts');
+  for (const opt of [{ dnt: true }, { search: '?stats=0' }]) {
+    const p = bootPage(opt);
+    p.fire('error', e);
+    assert.equal(p.sent.length, 0, JSON.stringify(opt));
+  }
+  const quiet = bootPage({ host: 'localhost' });
+  quiet.fire('error', local);
+  assert.equal(quiet.sent.length, 0);
+  const asked = bootPage({ host: '127.0.0.1', search: '?stats=1' });
+  asked.fire('error', errEvent('boom', 'http://127.0.0.1:5180/src/main.ts', 3, 4));
+  assert.equal(asked.sent.length, 1);
+  assert.equal(asked.sent[0].body.src, '/src/main.ts:3:4');
+});
+
+test('boot.js: an unhandled rejection counts only when the game\'s own files are in its stack', () => {
+  const { sent, fire } = bootPage();
+  fire('unhandledrejection', { reason: { message: 'nope', stack: 'Error: nope\n    at x (file:///opt/other/thing.js:1:1)' } }); // none of the game's own files: not ours
+  fire('unhandledrejection', { reason: 'just a string' });
+  const ours = { message: 'fetch failed', stack: 'TypeError: fetch failed\n    at load (https://catsmoke.lou.zone/assets/districts-x.js:5:6)\n    at https://catsmoke.lou.zone/assets/index-abc.js:7:8' };
+  fire('unhandledrejection', { reason: ours });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.k, 'promise');
+  assert.equal(sent[0].body.stack, '/assets/districts-x.js:5:6 < /assets/index-abc.js:7:8');
+});
+
+test('boot.js: the "can\'t start" card is reported with its kind, and a crash already reported as an error is not said twice', () => {
+  const { sent, fire, win } = bootPage();
+  win.__showFatal('files', 'https://catsmoke.lou.zone/assets/index-abc.js?v=2');
+  win.__showFatal('webgl', 'no context');
+  assert.deepEqual(sent.map((s) => [s.body.k, s.body.f]), [['fatal', 'files'], ['fatal', 'webgl']]);
+  assert.equal(sent[0].body.msg, '/assets/index-abc.js');
+  const p = bootPage();
+  p.fire('error', errEvent('TypeError: a is undefined', 'https://catsmoke.lou.zone/assets/index-abc.js', 9, 9));
+  p.win.__showFatal('crash', 'TypeError: a is undefined');
+  assert.deepEqual(p.sent.map((s) => s.body.k), ['js']);
+});
+
+test('boot.js: the game can report a frame that threw, and says where it is and what it is running on', () => {
+  const { sent, win } = bootPage({ ctx: () => ({ q: 'high', phase: 'playing', gpu: 'nvidia' }) });
+  win.__catReport('frame', { message: 'Cannot read properties of undefined', stack: 'TypeError\n    at step (https://catsmoke.lou.zone/assets/index-abc.js:100:5)' });
+  assert.equal(sent.length, 1);
+  const r = sent[0].body;
+  assert.deepEqual([r.k, r.q, r.phase, r.gpu, r.src], ['frame', 'high', 'playing', 'nvidia', '/assets/index-abc.js:100:5']);
+});
+
+test('boot.js: browser and system families, nothing finer', () => {
+  const uas = [
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Edg/130.0.0.0 Safari/537.36', 'edge', 'windows'],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Safari/605.1.15', 'safari', 'mac'],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0 Mobile/15E148 Safari/604.1', 'chrome', 'ios'],
+    ['Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0', 'firefox', 'linux'],
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36', 'chrome', 'android'],
+    ['SomethingOdd/1.0', 'other', 'other'],
+  ];
+  for (const [ua, br, os] of uas) {
+    const p = bootPage({ ua });
+    p.fire('error', errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js'));
+    assert.deepEqual([p.sent[0].body.br, p.sent[0].body.os], [br, os], ua);
+    assert.ok(!JSON.stringify(p.sent[0].body).includes('Mozilla'));
+  }
+});
