@@ -1,5 +1,6 @@
 import type { WorldBuilder } from './builder';
 import type { Kit, PeopleLists } from './interiorKit';
+import { shopIsland } from './fashionMallIsland';
 import { foodIsland } from './fashionMallFood';
 
 /*
@@ -14,6 +15,7 @@ export type MallDressing = (k: Kit, ppl: PeopleLists) => void;
 
 export function fashionMallRows(b: WorldBuilder): MallDressing {
   const rows: MallDressing[] = [
+    shopIsland(b),
     foodIsland(b),
   ];
   return (k, ppl) => {

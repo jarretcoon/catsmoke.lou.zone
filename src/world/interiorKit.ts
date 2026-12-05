@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
-import { looksUsable, type UsableKind } from './usable';
+import { decor, looksUsable, type UsableKind } from './usable';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
 /*
@@ -580,13 +580,17 @@ export function usableDoor(x: number, z: number, nx: number, nz: number, y = 0, 
 }
 
 const _door = new THREE.Vector3();
-/** A door drawn in the kit's current frame, in the wall plane z = `z` (default 0) at local `x`, its outside toward local +z. */
-export function kitDoor(k: Kit, x = 0, z = 0, y = 0, out = 1.5, through = 2): void {
+/**
+ * A door drawn in the kit's current frame, in the wall plane z = `z` (default 0) at local `x`, its outside toward local +z.
+ * `closed`: the door is shut for good (the store is gone), say why and it is scenery on purpose (usable.ts decor) instead of a door to walk through.
+ */
+export function kitDoor(k: Kit, x = 0, z = 0, y = 0, out = 1.5, through = 2, closed?: string): void {
   const p = k.world(x, 0, z, _door);
   const px = p.x;
   const pz = p.z;
   const n = k.world(x, 0, z + 1, _door);
-  usableDoor(px, pz, n.x - px, n.z - pz, y, out, through);
+  if (closed) decor('door', px + (n.x - px) * out, pz + (n.z - pz) * out, closed);
+  else usableDoor(px, pz, n.x - px, n.z - pz, y, out, through);
 }
 
 export function buildSlots(group: THREE.Group, list: SlotPlacement[], seat: number): void {

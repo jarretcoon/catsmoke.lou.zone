@@ -567,8 +567,9 @@ export interface StoreShop {
  * A storefront against a wall (local frame: wall at z = 0, mall side toward +z): pilasters, a lit
  * display window either side of the door, the name sign over the door, a glow strip at the floor.
  * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
+ * With `closed` (the reason) the store is shut for good: the glass and the doorway go dark and the door is scenery on purpose (usable.ts decor).
  */
-export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop): void {
+export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string): void {
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6, 0.2), frame, 0, h / 2, 0.05, w, h, 0.1);
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
@@ -576,7 +577,7 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     const winW = (w - 2.4) / 2;
     for (const s of [-1, 1]) {
       const cx = s * (1.2 + winW / 2);
-      k.box(glowMat(), glass, cx, 1.55, 0.12, winW, 2.3, 0.02);
+      k.box(glowMat(), closed ? 0x2a2622 : glass, cx, 1.55, 0.12, winW, 2.3, 0.02);
       k.box(glassMat(), 0xffffff, cx, 1.55, 0.3, winW, 2.4, 0.02);
       // mannequin / display plinths
       for (let i = 0; i < 2; i++) {
@@ -587,12 +588,12 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
       }
     }
     // the open doorway: a darker lit interior
-    kitDoor(k, 0, 0.11);
+    kitDoor(k, 0, 0.11, 0, 1.5, 2, closed);
     if (shop) fixtureSpotLocal(shop.b, k, { catalog: shop.catalog, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
-    k.box(glowMat(), 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
+    k.box(glowMat(), closed ? 0x1c1a16 : 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
     sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
-    k.box(glowMat(), 0xffe8c0, 0, 0.04, 0.42, w - 0.4, 0.04, 0.04);
+    k.box(glowMat(), closed ? 0x3a352c : 0xffe8c0, 0, 0.04, 0.42, w - 0.4, 0.04, 0.04);
   });
 }
 

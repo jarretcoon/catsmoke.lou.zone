@@ -83,9 +83,10 @@ const NORTH: Array<Tenant & { x: number }> = [
 ];
 // the five anchors' west-wall portals, at the centres of their slices (fashionShowAnchors.ts), south to north
 // (each portal answers F with its store's own small menu: storefrontCatalogs.ts)
-const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number; shop: string }> = [
+const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number; shop?: string; closed?: string }> = [
   { z: -425.85, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620, shop: 'fashion-neiman' },
-  { z: -436.85, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e, shop: 'fashion-saks' },
+  // Saks closed here in May 2026 (a WARN notice, Review-Journal and Las Vegas Sun) and is not on the mall's directory: a dark front, no shop behind it
+  { z: -436.85, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e, closed: 'Saks Fifth Avenue closed at Fashion Show in May 2026 (not on the mall directory): a dark front, nobody goes in' },
   { z: -447.9, name: 'NORDSTROM', fg: '#ffffff', bg: '#0e0e10', frame: 0x34383e, shop: 'fashion-nordstrom' },
   { z: -459, name: 'MACY’S', fg: '#ffffff', bg: '#c8102e', frame: 0x8a0c20, shop: 'fashion-macys' },
   { z: -469.85, name: 'DILLARD’S', fg: '#f0e4c4', bg: '#16382e', frame: 0x1c2e28, shop: 'fashion-dillards' },
@@ -226,7 +227,7 @@ export function buildFashionMall(b: WorldBuilder): void {
     NORTH.forEach((t, i) => storefront(k, sheet, sNorth[i], t.x, IZ0, 0, 6.2, 6.4, t.frame, t.glass));
     COUNTERS.forEach((c, i) => counter(k, sheet, sCounter[i], cx0 + cw * (i + 0.5), cw, c));
     // the department stores' west-wall entrances: tall dark portals with a gilt name
-    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 9, 6.4, a.frame, 0xe8dcc0, 0x2a2420, storeShop(b, a.shop)));
+    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 9, 6.4, a.frame, 0xe8dcc0, 0x2a2420, a.shop ? storeShop(b, a.shop) : undefined, a.closed));
     // the mall's own name over the atrium doors, and a directory by them
     sheet.quad(k, sWelcome, IX1 - 0.12, 6.9, DOOR_Z, 6.4, 1.2, -HALF_PI);
     k.box(vcMat(0.5), 0x3a3a40, IX1 - 1.4, 0.8, DOOR_Z + 6.2, 0.12, 1.6, 2.0);
