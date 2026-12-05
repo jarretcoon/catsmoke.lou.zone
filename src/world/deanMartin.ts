@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { buildInNOut } from './food';
 import './deanMartinCatalogs';
@@ -126,16 +127,24 @@ function addCanvasSignBox(
     metalness: 0.08,
   });
   if (lit) b.nightGlow(faceMat, 0.24, 1.05);
-  const sideMat = mat(backing, 0.55, 0.45);
-  const mats = twoSided
-    ? [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
-    : [sideMat, sideMat, sideMat, sideMat, faceMat, sideMat];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mats);
-  m.position.set(x, y, z);
-  m.rotation.y = rotY;
-  // opts.cull: the sign is street clutter, gone beyond that many metres (an unbaked six-face box is six draw calls, far away too)
-  if (cull) m.userData.cull = { x, z, r: Math.max(w, h) / 2, limit: cull };
-  b.add(m);
+  // One draw call a sign (it was six: a box with a material per face). The backing is a plain one-colour box, which the bake folds into
+  // the district's merged geometry, and the lit face is one mesh: a plane, or two back to back when it reads from both sides. The face
+  // stays its own mesh (`dynamic`: the bake would merge it and lose its cull sphere), pulled a hair toward the viewer so it never fights the box.
+  faceMat.polygonOffset = true;
+  faceMat.polygonOffsetFactor = -1;
+  faceMat.polygonOffsetUnits = -1;
+  const lift = depth / 2 + 0.006;
+  const front = new THREE.PlaneGeometry(w, h).translate(0, 0, lift);
+  const faceGeo = twoSided ? mergeGeometries([front, new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, 0, -lift)], false) : front;
+  const face = new THREE.Mesh(faceGeo, faceMat);
+  face.userData.dynamic = true;
+  // opts.cull: the sign is street clutter, gone beyond that many metres
+  if (cull) face.userData.cull = { x, z, r: Math.max(w, h) / 2, limit: cull };
+  const sign = new THREE.Group();
+  sign.position.set(x, y, z);
+  sign.rotation.y = rotY;
+  sign.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mat(backing, 0.55, 0.45)), face);
+  b.add(sign);
 }
 
 function drawChevronLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number): void {
