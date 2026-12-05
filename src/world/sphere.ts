@@ -797,81 +797,209 @@ interface Robot {
   arm: THREE.Group;
   phase: number;
 }
+/** A dark plinth for an Aura: round, a hand high, speaker grilles on its rim and a white ring of light round the figure's feet (the real ones stand at a column's foot). */
+function auraPlinth(root: THREE.Group): void {
+  const body = mat(0x23262d, 0.35, 0.5);
+  const top = mat(0x15171c, 0.3, 0.6);
+  const grille = mat(0x0b0c0f, 0.6, 0.3);
+  root.add(cyl(0.88, 0.94, 0.26, body, 0, 0.13, 0, 36));
+  root.add(cyl(0.74, 0.78, 0.04, top, 0, 0.28, 0, 36));
+  for (const a of [0.8, 2.37, 3.94, 5.5]) root.add(cyl(0.11, 0.11, 0.02, grille, Math.cos(a) * 0.78, 0.275, Math.sin(a) * 0.78, 14));
+}
+
 function auraRobot(parent: THREE.Group, x: number, z: number, yaw: number, phase: number): Robot {
-  const white = mat(0xf2f4f7, 0.22, 0.05);
-  const grey = mat(0xaab0ba, 0.3, 0.6);
-  const visor = mat(0x06070a, 0.06, 0.9);
+  // The real Aura: a silver-white humanoid, grey skin on the head and a round speaker in the chest, knees that glow cyan, shoulders on exposed struts
+  const white = mat(0xe9edf2, 0.24, 0.1);
+  const silver = mat(0xb9c0cb, 0.3, 0.55);
+  const dark = mat(0x3b4048, 0.4, 0.6);
+  const skin = mat(0x8e98a6, 0.42, 0.08);
+  const glow = mat(0x58e8ff, 0.4, 0.1);
   const eyes = basic(0x7ff0ff);
   const root = new THREE.Group();
   root.position.set(x, 0, z);
   root.rotation.y = yaw;
-  root.add(cyl(0.55, 0.62, 0.22, grey, 0, 0.11, 0, 28));
-  root.add(cyl(0.5, 0.5, 0.03, basic(0x7ff0ff), 0, 0.235, 0, 28));
+  auraPlinth(root);
+  root.add(cyl(0.52, 0.52, 0.03, eyes, 0, 0.335, 0, 36)); // the ring of light (keeps its own material so it shines)
+  root.add(cyl(0.34, 0.34, 0.04, dark, 0, 0.34, 0, 24)); // the dark disc the feet stand on, inside the ring of light
+  // legs: a tapering thigh and shin each, a cyan knee between them, a silver foot
   for (const s of [-1, 1]) {
-    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.72, 4, 10), white);
-    leg.position.set(0, 0.72, s * 0.12);
-    root.add(leg);
+    root.add(cyl(0.1, 0.075, 0.4, white, 0, 0.965, s * 0.12, 14)); // thigh
+    root.add(cyl(0.075, 0.05, 0.38, white, 0, 0.6, s * 0.12, 14)); // shin
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), glow);
+    knee.scale.set(0.6, 1, 1);
+    knee.position.set(0.055, 0.78, s * 0.12);
+    root.add(knee);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), silver);
+    foot.scale.set(1.9, 0.5, 0.8);
+    foot.position.set(0.07, 0.405, s * 0.12);
+    root.add(foot);
   }
-  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), grey);
-  hips.scale.set(0.9, 0.6, 1.2);
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 10), dark);
+  hips.scale.set(0.8, 0.55, 1.25);
   hips.position.set(0, 1.18, 0);
   root.add(hips);
   const torso = new THREE.Mesh(
     new THREE.LatheGeometry(
       [
         [0.13, 0],
-        [0.17, 0.12],
-        [0.22, 0.42],
-        [0.25, 0.6],
-        [0.18, 0.7],
-        [0.05, 0.74],
+        [0.15, 0.1],
+        [0.2, 0.38],
+        [0.24, 0.58],
+        [0.19, 0.7],
+        [0.06, 0.74],
       ].map(([r, y]) => new THREE.Vector2(r, y)),
-      18
+      20
     ),
     white
   );
-  torso.position.set(0, 1.22, 0);
-  torso.scale.set(0.8, 1, 1.15);
+  torso.position.set(0, 1.2, 0);
+  torso.scale.set(0.78, 1, 1.2);
   root.add(torso);
-  const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.58, 4, 8), white);
-  leftArm.position.set(0, 1.55, -0.33);
-  leftArm.rotation.x = -0.12;
-  root.add(leftArm);
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), grey);
-    sh.position.set(0, 1.86, s * 0.3);
-    root.add(sh);
+  const speaker = cyl(0.05, 0.05, 0.02, dark, 0.178, 1.7, 0, 16); // the round speaker in the chest
+  speaker.rotation.z = Math.PI / 2;
+  root.add(speaker);
+  for (const y of [1.42, 1.5, 1.58]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.012, 6, 20), silver); // the ribs of the belly plate
+    band.scale.set(0.78, 1.2, 1);
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0, y, 0);
+    root.add(band);
   }
+  for (const s of [-1, 1]) {
+    const sh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), silver);
+    sh.position.set(0, 1.86, s * 0.28);
+    root.add(sh);
+    const strut = rod(new THREE.Vector3(-0.02, 1.9, s * 0.1), new THREE.Vector3(-0.02, 1.84, s * 0.28), 0.014, dark); // the shoulder strut
+    root.add(strut);
+  }
+  // the resting arm hangs a little away from the body, palm forward
+  const hang = (side: number): THREE.Group => {
+    const g = new THREE.Group();
+    g.position.set(0, 1.86, side * 0.28);
+    g.add(cyl(0.052, 0.045, 0.34, white, 0, -0.19, 0, 12));
+    g.add(cyl(0.045, 0.034, 0.3, white, 0, -0.52, 0.0, 12));
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), silver);
+    hand.scale.set(0.6, 1.2, 0.9);
+    hand.position.set(0.0, -0.73, 0);
+    g.add(hand);
+    return g;
+  };
+  const rest = hang(-1);
+  rest.rotation.x = 0.1;
+  bakeGroup(rest);
+  root.add(rest);
   const head = new THREE.Group();
   head.position.set(0, 2.0, 0);
-  head.add(cyl(0.05, 0.06, 0.14, grey, 0, 0.02, 0, 10));
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 14), white);
-  skull.scale.set(1, 1.15, 0.95);
+  head.add(cyl(0.05, 0.06, 0.14, silver, 0, 0.02, 0, 10));
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 14), skin);
+  skull.scale.set(0.95, 1.2, 0.9);
   skull.position.y = 0.2;
   head.add(skull);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 12), visor);
-  face.scale.set(0.55, 0.85, 0.85);
-  face.position.set(0.075, 0.2, 0);
-  head.add(face);
-  head.add(bx(0.03, 0.025, 0.17, eyes, 0.158, 0.23, 0));
+  head.add(bx(0.03, 0.025, 0.17, eyes, 0.14, 0.235, 0));
   bakeGroup(head, (m) => m.material === eyes);
   root.add(head);
-  const arm = new THREE.Group();
-  arm.position.set(0, 1.86, 0.3);
-  const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.32, 4, 8), white);
-  upper.position.set(0, 0.2, 0.06);
-  arm.add(upper);
-  const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.28, 4, 8), white);
-  fore.position.set(0.0, 0.55, 0.12);
-  arm.add(fore);
-  const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), grey);
-  hand.position.set(0, 0.76, 0.14);
-  arm.add(hand);
+  const arm = hang(1); // the waving arm
+  arm.rotation.x = -0.1;
   bakeGroup(arm);
   root.add(arm);
   bakeGroup(root, (m) => m.material === eyes);
   parent.add(root);
   return { root, head, arm, phase };
+}
+
+/** The Earth, painted once: seas, a handful of continents, white caps, a few cloud streaks (the globe by an Aura spins it). */
+function earthTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const sea = g.createLinearGradient(0, 0, 0, H);
+  sea.addColorStop(0, '#2b6fd0');
+  sea.addColorStop(0.5, '#1b5fc0');
+  sea.addColorStop(1, '#2b6fd0');
+  g.fillStyle = sea;
+  g.fillRect(0, 0, W, H);
+  let seed = 4242;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 16; i++) {
+    const cx = rnd() * W;
+    const cy = 22 + rnd() * (H - 44);
+    const r = 9 + rnd() * 17;
+    g.fillStyle = rnd() < 0.7 ? '#3f9a4a' : '#9a8a4a';
+    g.beginPath();
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const rr = r * (0.55 + rnd() * 0.7);
+      g.lineTo(cx + Math.cos(a) * rr * 1.5, cy + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+  }
+  g.fillStyle = '#eef6ff';
+  g.fillRect(0, 0, W, 7);
+  g.fillRect(0, H - 8, W, 8);
+  g.strokeStyle = 'rgba(255,255,255,0.3)';
+  g.lineWidth = 1.6;
+  for (let i = 0; i < 7; i++) {
+    const y = 20 + rnd() * (H - 40);
+    g.beginPath();
+    g.moveTo(rnd() * W, y);
+    g.bezierCurveTo(rnd() * W, y - 10, rnd() * W, y + 10, rnd() * W, y);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
+/** The Sphere's own Eye, painted once: the second globe by an Aura carries it (the iris faces the middle of the texture). */
+function eyeTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#f2eeea';
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(190,70,70,0.45)';
+  g.lineWidth = 1.4;
+  let seed = 777;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 26; i++) {
+    let x = rnd() * W;
+    let y = rnd() * H;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) g.lineTo((x += (rnd() - 0.5) * 30), (y += (rnd() - 0.5) * 24));
+    g.stroke();
+  }
+  const cx = W * 0.5;
+  const cy = H * 0.5;
+  const iris = g.createRadialGradient(cx, cy, 6, cx, cy, 36);
+  iris.addColorStop(0, '#1c2b3a');
+  iris.addColorStop(0.35, '#3f89b8');
+  iris.addColorStop(0.8, '#8fc4e0');
+  iris.addColorStop(1, '#2d5a7a');
+  g.fillStyle = iris;
+  g.beginPath();
+  g.arc(cx, cy, 36, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#05070a';
+  g.beginPath();
+  g.arc(cx, cy, 14, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.85)';
+  g.beginPath();
+  g.arc(cx - 12, cy - 12, 5, 0, Math.PI * 2);
+  g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
 }
 
 function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number, t: number) => void } {
@@ -884,8 +1012,10 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   const xIn = WALL_X - 0.6;
   // White curves: lit by the LED ceiling at night (counters the violet night ambient), calmer by day
   const white = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xe2e2e0, roughness: 0.32, metalness: 0.05, emissive: 0xe8f2ff, emissiveIntensity: 0.0 }), 0.0, 0.2);
-  const floorMat = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xd2d0cc, roughness: 0.3, metalness: 0.05, emissive: 0xeef4ff, emissiveIntensity: 0.0 }), 0.0, 0.12);
+  // The floor is glossy black terrazzo, not white (the real atrium's floor mirrors the cyan light of its balconies)
+  const floorMat = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x0b0d12, roughness: 0.1, metalness: 0.6, emissive: 0x2a8fd0, emissiveIntensity: 0.0 }), 0.02, 0.05);
   const whites: THREE.Mesh[] = [];
+  const lights: THREE.Mesh[] = []; // the bands and rings of light (basic materials, merged per colour)
   whites.push(new THREE.Mesh(fan(dOutline(BASE_R - 0.05, xIn), 0.025, true), floorMat));
   // LED ceiling
   const ceilU = { uTime: { value: 0 } };
@@ -896,8 +1026,18 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   const wallG = arcWall(BASE_R - 0.05, aA, Math.PI * 2 - aA, SKIN_Y0 - 0.02, ATRIUM_CEIL, 40, true);
   whites.push(new THREE.Mesh(wallG, white));
   const cove = basic(0xd8f4ff);
-  group.add(new THREE.Mesh(arcWall(BASE_R - 0.12, aA, Math.PI * 2 - aA, ATRIUM_CEIL - 0.4, ATRIUM_CEIL - 0.25, 40, true), cove));
-  group.add(new THREE.Mesh(arcWall(BASE_R - 0.12, aA, Math.PI * 2 - aA, SKIN_Y0 + 0.05, SKIN_Y0 + 0.16, 40, true), cove));
+  lights.push(new THREE.Mesh(arcWall(BASE_R - 0.12, aA, Math.PI * 2 - aA, ATRIUM_CEIL - 0.4, ATRIUM_CEIL - 0.25, 40, true), cove));
+  lights.push(new THREE.Mesh(arcWall(BASE_R - 0.12, aA, Math.PI * 2 - aA, SKIN_Y0 + 0.05, SKIN_Y0 + 0.16, 40, true), cove));
+  // The balconies' light: a soft blue-teal wash on the curved wall above each tier, a bright cyan lip along its edge (two tiers, like the real atrium's overlapping balconies)
+  const wash = basic(0x15689c);
+  const lip = basic(0x8ff6ff);
+  for (const [y0, y1] of [
+    [7.5, 9.1],
+    [10.3, 11.4],
+  ]) {
+    lights.push(new THREE.Mesh(arcWall(BASE_R - 0.1, aA, Math.PI * 2 - aA, y0, y1, 40, true), wash));
+    lights.push(new THREE.Mesh(arcWall(BASE_R - 0.11, aA, Math.PI * 2 - aA, y0, y0 + 0.16, 40, true), lip));
+  }
   // East wall (the back of the bowl) with the portal
   const zW = Math.sqrt(BASE_R * BASE_R - xIn * xIn);
   const wallX = xIn + 0.15;
@@ -936,6 +1076,10 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     const c = new THREE.Mesh(colGeo, white);
     c.position.set(x, 0, z);
     whites.push(c);
+    const capRing = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.055, 8, 28), lip); // the glowing cap ring of a real column
+    capRing.rotation.x = Math.PI / 2;
+    capRing.position.set(x, 5.6, z);
+    lights.push(capRing);
     b.collider(CX + x - 0.45, CX + x + 0.45, CZ + z - 0.45, CZ + z + 0.45, 0, ATRIUM_CEIL, true);
   }
   // Ticket scanners at the doors
@@ -1023,6 +1167,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   b.collider(CX - 15.9, CX - 13.1, CZ - 16.2, CZ - 13.4, escTop - 0.4, escTop);
   group.add(bx(0.04, 1.0, 2.8, glassRail, -15.88, escTop + 0.5, -14.8));
   group.add(bx(0.06, 0.05, 2.8, railGlow, -15.88, escTop + 1.02, -14.8));
+  lights.push(bx(0.06, 0.07, 2.8, lip, -15.93, escTop - 0.42, -14.8)); // the cyan lip under the balcony edge
   b.collider(CX - 16.0, CX - 15.8, CZ - 16.2, CZ - 13.4, escTop, escTop + 1.1, true);
   statics.add(bx(0.06, 2.8, 2.0, mat(0x0c0e12, 0.2, 0.6), wallX - 0.17, escTop + 1.4, -14.8));
   const lvl = neonSign('LEVEL 200', '#06070c', '#8fe8ff', 2.4, 0.55, 'SECTIONS 200–400', 0.06);
@@ -1032,7 +1177,32 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
 
   // Aura robots greeting guests
   const robots = [auraRobot(statics, -17.2, 7.6, -2.16, 0), auraRobot(statics, -15.2, -2.9, -2.76, 1.7), auraRobot(statics, -19.4, 3.6, -0.46, 3.1), auraRobot(statics, -17.8, -8.2, -1.03, 4.4)];
-  for (const r of robots) b.collider(CX + r.root.position.x - 0.6, CX + r.root.position.x + 0.6, CZ + r.root.position.z - 0.6, CZ + r.root.position.z + 0.6, 0, 2.3, true);
+  for (const r of robots) b.collider(CX + r.root.position.x - 0.9, CX + r.root.position.x + 0.9, CZ + r.root.position.z - 0.9, CZ + r.root.position.z + 0.9, 0, 2.3, true); // the plinth is 1.8 m across
+  // Two globes on black pedestals flank the Aura by the bar, as at the real ones: the Earth on one side, the Sphere's own Eye on the other
+  const earth = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 16), new THREE.MeshBasicMaterial({ map: earthTexture() }));
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 16), new THREE.MeshBasicMaterial({ map: eyeTexture() }));
+  const globeGlass = new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false });
+  const pedestal = mat(0x07080b, 0.15, 0.6);
+  const collar = mat(0x9aa3b0, 0.3, 0.7);
+  const auraAt = robots[2].root;
+  const sideX = Math.sin(auraAt.rotation.y);
+  const sideZ = Math.cos(auraAt.rotation.y);
+  for (const [k, ball] of [
+    [-1, earth],
+    [1, eye],
+  ] as Array<[number, THREE.Mesh]>) {
+    const gx = auraAt.position.x + k * 2.3 * sideX;
+    const gz = auraAt.position.z + k * 2.3 * sideZ;
+    statics.add(bx(0.9, 0.95, 0.9, pedestal, gx, 0.475, gz, auraAt.rotation.y));
+    statics.add(cyl(0.5, 0.52, 0.08, collar, gx, 0.99, gz, 24));
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(0.58, 24, 16), globeGlass);
+    glass.position.set(gx, 1.6, gz);
+    whites.push(glass);
+    ball.position.set(gx, 1.6, gz);
+    ball.rotation.y = auraAt.rotation.y;
+    group.add(ball);
+    b.collider(CX + gx - 0.5, CX + gx + 0.5, CZ + gz - 0.5, CZ + gz + 0.5, 0, 1.0, true);
+  }
   // Pull robots out of `statics` before it bakes (they animate)
   for (const r of robots) {
     statics.remove(r.root);
@@ -1040,6 +1210,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   }
   bakeGroup(statics);
   for (const m of mergeByMaterial(whites)) group.add(m);
+  for (const m of mergeByMaterial(lights)) group.add(m);
 
   // Colliders: ceiling slab (camera), the east wall around the portal, the ledge above
   b.collider(CX - BASE_R - 1, CX + wallX + 0.15, CZ - 19, CZ + 19, ATRIUM_CEIL, ATRIUM_CEIL + 0.4, true); // a ceiling, not a floor: a cat that gets on top of it can never get down (12-03)
@@ -1048,9 +1219,12 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
   b.collider(CX + wallX - 0.15, CX + WALL_X, CZ - VOM, CZ + VOM, 3.4, 21.3, true);
 
   const tmp = new THREE.Vector3();
-  const update = (_dt: number, t: number): void => {
+  const eyeYaw = eye.rotation.y;
+  const update = (dt: number, t: number): void => {
     ceilU.uTime.value = t;
     portalU.setHSL((0.5 + 0.12 * Math.sin(t * 0.8)) % 1, 0.9, 0.62);
+    earth.rotation.y += dt * 0.3;
+    eye.rotation.y = eyeYaw + 0.45 * Math.sin(t * 0.5);
     for (const r of robots) {
       tmp.set(viewer.cat.x - CX - r.root.position.x, 0, viewer.cat.z - CZ - r.root.position.z);
       const near = tmp.lengthSq() < 14 * 14;
@@ -1063,8 +1237,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
       } else want = Math.sin(t * 0.4 + r.phase) * 0.5;
       r.head.rotation.y += (want - r.head.rotation.y) * 0.08;
       r.head.rotation.z = near ? -0.12 : 0.04 * Math.sin(t * 0.7 + r.phase);
-      r.arm.rotation.x = near ? -0.35 + 0.45 * Math.sin(t * 6 + r.phase) : -0.15 + 0.08 * Math.sin(t * 1.2 + r.phase);
-      r.arm.rotation.z = near ? 0.25 : 0.05;
+      r.arm.rotation.x = near ? -2.3 + 0.3 * Math.sin(t * 6 + r.phase) : -0.1 + 0.04 * Math.sin(t * 1.2 + r.phase); // the arm hangs a little away from the body; near Lou it goes up and waves
     }
   };
   return { group, update };
