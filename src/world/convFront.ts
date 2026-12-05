@@ -3,6 +3,7 @@ import { Kit, vcMat } from './interiorKit';
 import { FrontCluster2, glowText, sg, sgPaint, text, type NFront } from './northFront';
 import { neonSign } from './props';
 import './convFrontCatalogs';
+import { buildNorthStreetShops } from './northStreetShops';
 
 /*
  * The Convention Center Dr strip row (north-a). The Encore's self-park (x 28…70, z −566…−604) turns a blank
@@ -165,4 +166,7 @@ export function buildConvFront(b: WorldBuilder): void {
   b.add(neonSign('SIEGEL SUITES', '#10306a', '#ffd23a', 4.2, 1.3, 'EXTENDED STAY • WEEKLY', 0.15), px - 0.38, 7.9, pz, -HALF_PI);
   b.add(neonSign('RITA SUITES', '#5a1042', '#ffe0f2', 4.2, 1.1, 'WEEKLY RATES • FREE WI-FI', 0.15), px - 0.38, 6.3, pz, -HALF_PI);
   b.zone('Convention Center Dr row (Tacos El Gordo, Strip Liquor, Luna Lounge)', 19, 28, -604, -566);
+
+  // the Big Bus stop's tickets and the LIV Beach ticket window, farther north on the Strip (northStreetShops.ts)
+  buildNorthStreetShops(b);
 }
