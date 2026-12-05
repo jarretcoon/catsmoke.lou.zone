@@ -9,6 +9,7 @@ import * as T from '../src/travel.ts';
 import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
+import * as SL from '../src/world/sphereSiteLayout.ts';
 
 let passed = 0;
 const failed = [];
@@ -746,6 +747,62 @@ test('the report pairs each kind with something real and counts scenery apart', 
   assert.equal(r.decor, 1);
   assert.deepEqual(k.boxoffice.examples, [[8, 0]]);
   U.resetUsable();
+});
+
+// ---------------------------------------------------------------- the Sphere's signs (Clark County UC-23-0501; src/world/sphereSiteLayout.ts)
+test('the Sphere has the county\'s three freestanding signs, one in each portion it names', () => {
+  assert.deepEqual(SL.TOTEMS.map((t) => t.area).sort(), ['east-central', 'north', 'northwest']);
+});
+test('a totem is the county\'s size and its parts stack inside it: 18.5 x 3.8 ft, board 8.5 x 3.5, map 2.5, logo 0.5', () => {
+  const ft = (m) => m / SL.FT;
+  near(ft(SL.TOTEM.h), 18.5, 0.01, 'height ft');
+  near(ft(SL.TOTEM.w), 3.8, 0.01, 'width ft');
+  near(ft(SL.TOTEM.boardH), 8.5, 0.01, 'board height ft');
+  near(ft(SL.TOTEM.boardW), 3.5, 0.01, 'board width ft');
+  near(ft(SL.TOTEM.mapH), 2.5, 0.01, 'map height ft');
+  near(ft(SL.TOTEM.logoH), 0.5, 0.01, 'logo height ft');
+  assert.ok(SL.TOTEM_Y.mapY0 + SL.TOTEM.mapH <= SL.TOTEM_Y.boardY0, 'the map is under the board');
+  assert.ok(SL.TOTEM_Y.boardY0 + SL.TOTEM.boardH <= SL.TOTEM_Y.logoY0, 'the logo is over the board');
+  assert.ok(SL.TOTEM_Y.logoY0 + SL.TOTEM.logoH <= SL.TOTEM.h, 'the logo is inside the cabinet');
+  assert.ok(SL.TOTEM.mapW <= SL.TOTEM.w && SL.TOTEM.boardW <= SL.TOTEM.w, 'the panels fit the cabinet');
+});
+test('every totem stands more than 60 ft (18.3 m) back from the Sands Ave curb', () => {
+  for (const t of SL.TOTEMS) {
+    const back = t.z - (SL.SANDS_Z + SL.SANDS_HALF);
+    assert.ok(back >= SL.TOTEM.minFromSands, `${t.id} is ${back.toFixed(1)} m from the curb`);
+  }
+});
+test('no totem is within 3 m of a road lane, a lot\'s drive, the garage, the Plaza Entry, the tents or the Sphere (1 m is the hard line)', () => {
+  for (const t of SL.TOTEMS) {
+    const c = SL.totemClearance(t);
+    assert.ok(c.gap >= 3, `${t.id} is ${c.gap.toFixed(2)} m from ${c.what}`);
+  }
+});
+test('the check sees what it is for: the old LED pylon stood inside Koval Ln\'s jog', () => {
+  const koval = SL.LANES.find((l) => l.name === 'Koval Ln');
+  assert.ok(SL.laneGap(koval, SL.CX - 39.62, SL.CZ + 36) < -1, 'the old pylon spot is inside Koval\'s lane');
+  assert.ok(SL.laneGap(koval, SL.CX - 39, SL.CZ + 13) > 0, 'the old monument was beside it');
+});
+test('the totems are spread out, not bunched: at least 40 m apart', () => {
+  for (let i = 0; i < SL.TOTEMS.length; i++) {
+    for (let j = i + 1; j < SL.TOTEMS.length; j++) {
+      const a = SL.TOTEMS[i];
+      const b = SL.TOTEMS[j];
+      const d = Math.hypot(a.x - b.x, a.z - b.z);
+      assert.ok(d >= 40, `${a.id} and ${b.id} are ${d.toFixed(1)} m apart`);
+    }
+  }
+});
+test('the Expo\'s corner wall sign is 36 ft and 32 ft long, 18.5 ft tall, bottom 12.3 ft up (top 30.8 ft), under the hall\'s roof', () => {
+  const ft = (m) => m / SL.FT;
+  near(ft(SL.EXPO_SIGN.northLen), 36, 0.01, 'north wall ft');
+  near(ft(SL.EXPO_SIGN.westLen), 32, 0.01, 'west wall ft');
+  near(ft(SL.EXPO_SIGN.h), 18.5, 0.01, 'height ft');
+  near(ft(SL.EXPO_SIGN.bottom), 12.3, 0.01, 'bottom ft');
+  near(ft(SL.EXPO_SIGN.bottom + SL.EXPO_SIGN.h), 30.8, 0.01, 'top ft');
+  assert.ok(SL.EXPO_SIGN.bottom + SL.EXPO_SIGN.h < SL.EXPO.h, 'it is below the roof');
+  assert.deepEqual(SL.EXPO_SIGN.corner, [SL.EXPO.x0, SL.EXPO.z0], 'it wraps the hall\'s north-west corner');
+  assert.ok(SL.EXPO_SIGN.northLen < SL.EXPO.x1 - SL.EXPO.x0 && SL.EXPO_SIGN.westLen < SL.EXPO.z1 - SL.EXPO.z0, 'both walls are long enough for it');
 });
 
 if (failed.length) {
