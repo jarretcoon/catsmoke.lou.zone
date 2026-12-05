@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { looksUsable } from './usable';
-import { boothCatalog, boothTitle, cartCatalog, fixtureSpot } from './walkinFixtures';
+import { boothCatalog, boothTitle, cartCatalog, fixtureSpot, fixtureSpotLocal } from './walkinFixtures';
+import { PROMENADE_SHOPS } from './circusPromenadeCatalogs';
 import { viewer, type WorldBuilder } from './builder';
 import { R as AR, type Rect } from './interiorAtlas';
 import {
@@ -1639,18 +1640,18 @@ export function buildPromenade(b: WorldBuilder, p: PromenadeSpec): void {
   b.prebuild.push(() => {
     if (built) return;
     built = true;
-    layoutPromenade(group, p, ceilY);
+    layoutPromenade(b, group, p, ceilY);
   });
   b.every(() => {
     if (!built && catDistance(gate) < 70) {
       built = true;
-      layoutPromenade(group, p, ceilY);
+      layoutPromenade(b, group, p, ceilY);
     }
     group.visible = built && gateOpen(gate);
   });
 }
 
-function layoutPromenade(group: THREE.Group, p: PromenadeSpec, ceilY: number): void {
+function layoutPromenade(b: WorldBuilder, group: THREE.Group, p: PromenadeSpec, ceilY: number): void {
   const { x0, x1, z0, z1 } = p;
   const k = new Kit();
   const M = vcMat(0.6);
@@ -1700,6 +1701,9 @@ function layoutPromenade(group: THREE.Group, p: PromenadeSpec, ceilY: number): v
         region(awn, awns[i]);
         k.add(awn, cLit(), 0xffffff, 0, 3.55, 0.55, 0, -1.0);
         cq(k, cGlow(), shops[i], 0, 4.4, 0.13, 4.4, 0.8, 0, 0, 0xe8e8e8);
+        // F at the window answers with the shop on the sign: the spot stands 1.6 m out from the glass, on its centre line (the front's own frame)
+        const ps = PROMENADE_SHOPS[i];
+        fixtureSpotLocal(b, k, { catalog: ps.id, label: ps.label, hint: ps.hint, lx: 0, lz: 1.6, radius: 2.4 });
         if (i === 0) for (let q = 0; q < 10; q++) k.add(new THREE.SphereGeometry(0.16, 8, 6), vcMat(0.4), PLUSH[q % PLUSH.length], -2.5 + q * 0.55, 1.1, 0.3);
         else if (i === 1) for (let q = 0; q < 9; q++) plush(k, -2.4 + q * 0.6, 0.9, 0.3, 0, PLUSH[(q + 3) % PLUSH.length], 1.1);
         else if (i === 2) {
