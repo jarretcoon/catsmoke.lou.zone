@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { tower } from './buildings';
-import { usableDoor } from './interiorKit';
+import { decor } from './usable';
+import './northBlockCatalogs';
 import { basic, bench, mat, mesh, palmTree, planter, trashCan } from './props';
 import { bulbPath, bulbRect, letterFace, letters, neonFace, neonStroke, neonText } from './signKit';
 import { makePaverTexture } from './textures';
@@ -460,6 +461,8 @@ function buildMcDonalds(b: WorldBuilder, objs: THREE.Object3D[], zS: number, zN:
   );
   b.add(cab, -20.6, py + 1.4, zN + 1.4, 0);
   b.collider(-20.85, -20.35, zN + 1.15, zN + 1.65, 0, py, true);
+  // counter service at the Strip glass (the drive-thru is for cars)
+  b.shopSpots.push({ kind: 'store', catalog: 'cc-mcdonalds', position: new THREE.Vector3(-22.9, 0, mz - 0.5), radius: 3.4, label: "McDonald's", hint: 'fries, nuggets, a Big Mac, open 24 hours' });
   merge(b, objs, false);
   b.building((mx0 + mx1) / 2, mz, mx0 - mx1, md, '#da291c', "McDonald's");
   b.zone("McDonald's (Circus Circus)", -44, -19, zN, lotN);
@@ -516,13 +519,16 @@ export function buildNorthNeighbours(b: WorldBuilder, zDr: number, zEnd: number)
   const lit = shopGlass(b);
   for (let x = wingX1 + 1.6; x < wingX0 - 0.8; x += 3.0) {
     for (const y of [1.1, 4.25]) {
-      usableDoor(x, wingZ + 4.56, 0, 1, y > 2 ? 3.2 : 0, 1.5, 2);
+      // a painted panel: the motel rooms are not modeled, and the upper walkway has no stair
+      decor('door', x, wingZ + 4.56 + 1.5, y > 2 ? 'second-floor room door on a walkway with no stair; the rooms are not modeled' : 'guest-room door, a painted panel; the motel rooms are not modeled');
       objs.push(boxM(0.95, 2.0, 0.06, teal, x, y, wingZ + 4.53));
       objs.push(boxM(1.1, 0.9, 0.06, lit, x + 1.2, y + 0.35, wingZ + 4.53));
     }
   }
   // lobby
   b.box(-24.5, 0, tz1 + 6.5, 7, 4.6, 11, cream, true);
+  // the front desk behind the lobby glass: F at the glass opens the desk's menu (the rooms are not modeled)
+  b.shopSpots.push({ kind: 'store', catalog: 'travelodge-desk', position: new THREE.Vector3(-19.8, 0, tz1 + 8.2), radius: 3.2, label: 'Travelodge Front Desk', hint: 'ice, coffee, a key card' });
   objs.push(boxM(0.08, 2.6, 8, lit, -20.95, 1.5, tz1 + 6.5));
   objs.push(boxM(2.6, 0.3, 4.5, teal, -19.9, 3.2, tz1 + 8.2));
   // motel lot in front of the rooms
@@ -566,6 +572,7 @@ export function buildNorthNeighbours(b: WorldBuilder, zDr: number, zEnd: number)
   objs.push(boxM(0.4, 1.0, kz0 - kz1 - 1, mat(0xcc0000, 0.5), -21.3, 4.3, kzc));
   const cvs = letters(b, 'CVS pharmacy', 6.4, 0.9, { style: 'sans', fill: '#ffffff' });
   b.add(cvs, -21.07, 4.3, kzc, HALF_PI);
+  b.shopSpots.push({ kind: 'store', catalog: 'cvs-sky', position: new THREE.Vector3(-19.8, 0, kzc), radius: 3.6, label: 'CVS Pharmacy', hint: 'water, snacks, sunscreen, a phone charger' });
   const cvsBlade = letters(b, 'CVS', 1.4, 0.8, { style: 'block', fill: '#ffffff', bg: '#cc0000' }, 0.2);
   b.add(cvsBlade, -20.4, 3.4, kz0 - 1.2, 0);
   objs.push(boxM(0.06, 0.06, 0.8, mat(0x8a8a8a, 0.4, 0.6), -20.4, 3.95, kz0 - 1.2 + 0.0));
@@ -673,8 +680,8 @@ export function buildEastStripMall(b: WorldBuilder, zS: number, zN: number): voi
 
 /**
  * The wall behind the porte-cochère: a red screen across the front of the big top with narrow,
- * intersecting bulb arches rising nearly to the roof, the door opening between the pink pylons, and a
- * side door on the south with a neon clown over it. ex = the big top's front (door) x, cz = door axis.
+ * intersecting bulb arches rising nearly to the roof and the door opening between the pink pylons (the Big Top's
+ * only doorway). ex = the big top's front (door) x, cz = door axis.
  */
 export function porteCochereWall(b: WorldBuilder, ex: number, cz: number): void {
   const x = ex + 0.45;
@@ -689,11 +696,8 @@ export function porteCochereWall(b: WorldBuilder, ex: number, cz: number): void 
     b.collider(x - 0.2, x + 0.2, Math.min(zc - (half - open) / 2, zc + (half - open) / 2), Math.max(zc - (half - open) / 2, zc + (half - open) / 2), 0, H, true);
   }
   objs.push(boxM(0.4, H - 7.4, open * 2, red, x, 7.4 + (H - 7.4) / 2, cz));
-  // south side door (dark glass) under the neon clown
+  // the neon clown face hangs on the screen wall south of the doorway (the painted side door that was under it is gone: the Big Top has the one doorway, between the pylons)
   const dz = cz + 7.9;
-  objs.push(boxM(0.08, 2.6, 2.2, mat(0x101418, 0.15, 0.5), x + 0.22, 1.3, dz));
-  objs.push(boxM(0.2, 0.25, 2.6, mat(0xd8a838, 0.3, 0.85), x + 0.25, 2.7, dz));
-  usableDoor(x + 0.26, dz, 1, 0, 0, 1.5, 2);
   merge(b, objs, false);
   // intersecting bulb arches across the whole screen (one chase-bulb mesh, facing the Strip)
   const arches = new THREE.Group();

@@ -1,0 +1,7 @@
+[
+  { "id": "travelodge-doors-day", "label": "Travelodge, 2830 Las Vegas Blvd S: the room doors on the lot side, the walkway above (day)", "time": "day", "tp": [-40, 0.3, -806], "cam": [0, 0.2, 9], "maxCalls": 648 },
+  { "id": "travelodge-lobby-day", "label": "Travelodge lobby glass from the Strip sidewalk: F opens the front desk (day)", "time": "day", "tp": [-18.4, 0.3, -813.8], "cam": [1.5708, 0.2, 9], "maxCalls": 377 },
+  { "id": "mcd-strip-day", "label": "McDonald's beside Circus Circus from the Strip patio: counter service at the glass (day)", "time": "day", "tp": [-21, 0.3, -691.6], "cam": [1.5708, 0.2, 9], "maxCalls": 481 },
+  { "id": "cvs-sky-day", "label": "CVS under Sky Las Vegas from the sidewalk (day)", "time": "day", "tp": [-18.6, 0.3, -843.3], "cam": [1.5708, 0.2, 9], "maxCalls": 335 },
+  { "id": "sahara-entrance-day", "label": "SAHARA Las Vegas Strip entrance: the glass front and canopy, F opens the lobby shop (day)", "time": "day", "tp": [25.4, 0.3, -902], "cam": [-1.5708, 0.15, 9], "maxCalls": 367 }
+]
