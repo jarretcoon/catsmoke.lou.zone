@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { mat, mesh } from './props';
 import { STRIP } from './strip';
+import { skybridgeLift } from './skybridgeLift';
 import { bridgeFascia } from './stripSigns';
 import { looksUsable } from './usable';
 
@@ -45,11 +46,11 @@ export function buildSpanBridges(b: WorldBuilder): void {
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.32, roughness: 0.08 });
   const steel = mat(0x5b6068, 0.35, 0.7);
   const escRail = mat(0x111114, 0.4, 0.2);
-  const cab = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.4, emissive: 0xffd9a0, emissiveIntensity: 0.35 }), 0.25, 0.6);
   const wDeck = 4;
   const X = SPAN_X;
   for (const br of SPAN_BRIDGES) {
     const z = br.z;
+    const place = br.name === 'HARMON AVE' ? 'Harmon' : br.name === 'SANDS AVE' ? 'Fashion Show–Wynn' : 'Treasure Island–Venetian';
     // deck, glass sides, canopy
     b.box(0, y, z, X * 2 + wDeck, 0.4, wDeck, deck);
     for (const e of [-1, 1]) b.box(0, y + 0.4, z + e * (wDeck / 2 - 0.1), X * 2 - 1, 1.15, 0.12, glass, true, false);
@@ -97,7 +98,16 @@ export function buildSpanBridges(b: WorldBuilder): void {
       }
       // glass elevator rising from the sidewalk to the deck, on the street side of the landing
       const exX = s * 16.4;
-      looksUsable('escalator', exX, z); // a cab on a solid tower: no lift rides it
+      // a real lift (skybridgeLift.ts): board on the sidewalk by the tower or on the deck over the street, the cab runs between
+      skybridgeLift(b, {
+        id: `skybridge-${z}-${s < 0 ? 'w' : 'e'}`,
+        name: `${place} Skybridge Glass Lift`,
+        x: exX,
+        z,
+        deckY: y + 0.4,
+        groundAt: [exX - s * 1.9, z],
+        deckAt: [exX - s * 2.4, z],
+      });
       b.box(exX, 0, z, 2.2, y + 0.4, 2.2, glass, true, false);
       for (const [px, pz] of [
         [-1.05, -1.05],
@@ -105,9 +115,8 @@ export function buildSpanBridges(b: WorldBuilder): void {
         [-1.05, 1.05],
         [1.05, 1.05],
       ]) b.add(mesh(new THREE.BoxGeometry(0.12, y + 0.5, 0.12), steel, exX + px, (y + 0.5) / 2, z + pz));
-      b.add(mesh(new THREE.BoxGeometry(1.6, 2.2, 1.6), cab, exX, (br.z * 7) % 2 > 1 ? 1.2 : y - 1.3, z));
     }
-    b.zone(`${br.name === 'HARMON AVE' ? 'Harmon' : br.name === 'SANDS AVE' ? 'Fashion Show–Wynn' : 'Treasure Island–Venetian'} Skybridge`, -X - 2, X + 2, z - 2, z + 2);
+    b.zone(`${place} Skybridge`, -X - 2, X + 2, z - 2, z + 2);
     b.feature({ kind: 'plaza', x: 0, z, w: X * 2 + wDeck, d: wDeck, color: '#d8d0c0' });
   }
 }
