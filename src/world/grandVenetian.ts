@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
-import { GCS_SHOPS, GCS_TENANTS } from './grandCanalCatalogs';
+import { GCS_SHOPS, GCS_TENANTS, RESTAURANT_ROW } from './grandCanalCatalogs';
 import type { WorldBuilder } from './builder';
 import { stairs } from './buildings';
 import { buildCasinoFloor } from './casinos';
@@ -21,6 +21,8 @@ import { usableDoor } from './interiorKit';
  *   Canal hall  x 62…88, z −300…−246     (canal x 71…79, z −300…−250)
  *   St. Mark's  x 62…88, z −318…−300
  *   Casino      x 44…62, z −318…−292     (doors: Strip side z −305, lobby x 53, square z −310)
+ *   Restaurant Row: CHICA, Juliet Cocktail Room and Noodle Asia (3355 S Las Vegas Blvd, the casino level) have their doors
+ *   on the lobby's Strip wall between the main doors and the casino, because they are not in the Shoppes.
  */
 export function buildVenetianInteriors(b: WorldBuilder): void {
   const X0 = 44;
@@ -215,11 +217,17 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   looksUsable('desk', 53, -251.4); // the reception desk, guest side (north)
   b.collider(47, 59, -250.3, -248.9, 0, 1.18, true);
   fixtureSpot(b, { catalog: deskCatalog('Venetian'), label: 'Venetian Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 48, z: -249.6, ex: 58, ez: -249.6, radius: 2.4 });
+  // Sign atlas cells: 0 the resort, 1 the Shoppes, 2… the tenants (one list with their shops), then the casino and lobby portals,
+  // then Restaurant Row.
+  const NT = GCS_TENANTS.length;
+  const CASINO_SIGN = NT + 2;
+  const LOBBY_SIGN = NT + 3;
+  const ROW_SIGN = NT + 4;
   const { tex: venSigns } = signAtlas(
-    ['THE VENETIAN', 'GRAND CANAL SHOPPES', ...GCS_TENANTS, 'CASINO', 'TO THE LOBBY'],
+    ['THE VENETIAN', 'GRAND CANAL SHOPPES', ...GCS_TENANTS, 'CASINO', 'TO THE LOBBY', ...RESTAURANT_ROW.map((r) => r.tenant)],
     'venetian'
   );
-  const NS = 18;
+  const NS = ROW_SIGN + RESTAURANT_ROW.length;
   const sv = (i: number): [number, number] => [1 - (i + 1) / NS, 1 - i / NS];
   const signM = texMat('ven-sign', () => new THREE.MeshBasicMaterial({ map: venSigns }));
   const signQuad = (i: number, w: number, h: number) => {
@@ -228,7 +236,21 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   };
   k.at(signM, signQuad(0, 6, 0.75), 53, 4.2, Z1 - 0.7, Math.PI);
   k.at(signM, signQuad(1, 6, 0.75).rotateY(-Math.PI / 2), XM - 0.68, 7.4, -276);
-  k.at(signM, signQuad(16, 4, 0.6), 53, 6.6, ZL + 0.75);
+  k.at(signM, signQuad(CASINO_SIGN, 4, 0.6), 53, 6.6, ZL + 0.75);
+
+  // ---------- Restaurant Row (the casino-level restaurants, off the lobby's Strip wall) ----------
+  // Three dark doors with gilt frames and a name board each, between the casino wall (z −291.4) and the main doors (z −279…−273),
+  // clear of the pilaster columns (x 46.2 at z −287.4 and −282.2). Each answers F with its own menu.
+  const rowWallX = X0 + 0.7;
+  RESTAURANT_ROW.forEach((rw, i) => {
+    const rz = [-289.6, -284.8, -280.35][i];
+    k.box(wood, rowWallX + 0.16, 1.3, rz, 0.12, 2.6, 1.6);
+    k.box(gilt, rowWallX + 0.2, 2.68, rz, 0.14, 0.12, 1.9);
+    for (const s of [-1, 1]) k.box(gilt, rowWallX + 0.2, 1.3, rz + s * 0.9, 0.14, 2.6, 0.1);
+    k.at(signM, signQuad(ROW_SIGN + i, 2.4, 0.4).rotateY(Math.PI / 2), rowWallX + 0.3, 3.15, rz);
+    usableDoor(rowWallX, rz, 1, 0, 0, 2.4, 2); // stands clear of the columns
+    fixtureSpot(b, { catalog: rw.id, label: rw.label, hint: rw.hint, x: rowWallX + 2.2, z: rz, radius: 2.3 });
+  });
 
   // ---------- Grand Canal hall ----------
   const hallW = X1 - XM;
@@ -313,8 +335,8 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
       k.box(stone, sx, y, sz, 6.04, h, d, ry);
     }
     if (portal >= 0) {
-      // A grand archway in this unit (a real doorway behind it); 16 is the casino's east door, which buildCasinoFloor registers
-      if (portal !== 16) usableDoor(wx, wz, nx, nz, 0, 1.5, 2);
+      // A grand archway in this unit (a real doorway behind it); CASINO_SIGN is the casino's east door, which buildCasinoFloor registers
+      if (portal !== CASINO_SIGN) usableDoor(wx, wz, nx, nz, 0, 1.5, 2);
       const [px, pz] = P(0, 0.12);
       k.box(stone, px, 6.6, pz, ph * 2 + 1.2, 0.6, 0.3, ry);
       for (const s of [-1, 1]) {
@@ -360,7 +382,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
       const [qx, qz] = P(0, 1.0);
       fixtureSpot(b, { catalog: gs.id, label: gs.label, hint: gs.hint, x: qx, z: qz, radius: 2.1 });
     }
-    shop = shop >= 15 ? 2 : shop + 1;
+    shop = shop >= NT + 1 ? 2 : shop + 1;
     // Striped awning over one shop window
     if (r() > 0.35) {
       const [awx, awz] = P(-side * 1.5, 0.6);
@@ -374,7 +396,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   // West bank (wall at x 62, facing +x): 8 units centred on the lobby doors (z −276 and −252)
   for (let i = 0; i < 8; i++) {
     const z = -294 + W * i;
-    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? 17 : -1, z === -276 ? 4 : 3);
+    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? LOBBY_SIGN : -1, z === -276 ? 4 : 3);
   }
   // East bank (x 88, facing −x)
   for (let i = 0; i < 9; i++) unit(X1 - 0.6, SQ + W * (i + 0.5), -1, 0, v++ % 4);
@@ -383,7 +405,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   // St. Mark's: west (casino doors at z −310), east, north
   for (let i = 0; i < 3; i++) {
     const z = Z0 + W * (i + 0.5);
-    unit(XM + 0.6, z, 1, 0, v++ % 4, Math.abs(z + 309) < 3.1 ? 16 : -1);
+    unit(XM + 0.6, z, 1, 0, v++ % 4, Math.abs(z + 309) < 3.1 ? CASINO_SIGN : -1);
     unit(X1 - 0.6, z, -1, 0, v++ % 4);
   }
   for (let i = 0; i < 4; i++) unit(XM + 1 + W * (i + 0.5), Z0 + 0.6, 0, 1, v++ % 4);
