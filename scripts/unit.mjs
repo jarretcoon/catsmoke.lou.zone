@@ -693,6 +693,191 @@ test('closed loop: a flat-out sport car on a straight road never reaches the unb
   assert.ok(desk.minRoad > 0 && desk.top > 25, `desktop, governed: ${desk.minRoad.toFixed(0)} m to spare, top ${desk.top.toFixed(1)} m/s`);
 });
 
+// ---------------------------------------------------------------- how a stolen car feels (src/driveModel.ts)
+// Every class goes through the same drills, in feet and mph. The windows are wide on purpose (arcade is firmer than a real car) but a mushy
+// brake, a float, a slow wheel or a slide that never grips again falls out of them. Real cars for scale: a sedan stops from 60 mph in
+// 120 to 135 ft and turns on an 18 to 20 ft radius; here it stops in about 85 and turns on 20.
+const FT = 3.28084;
+const MPH = 2.23694;
+const FRAME = 1 / 60;
+const holdGas = (target, d) => Math.max(-1, Math.min(1, (target - Math.hypot(d.vx, d.vz)) * 1.5)); // the gas a player balances to hold a speed
+const driveSpec = (name) => M.specOf({ spec: name, halfLen: 2.5 });
+/** Full brake from `mph` (or 90 % of the top speed where that is less): feet to a standstill. */
+const stopFeet = (spec, mph, dt = FRAME, brake = -1) => {
+  const d = new M.Drivetrain();
+  const v0 = Math.min(mph / MPH, spec.vmax * 0.9);
+  d.reset(0, v0);
+  let x = 0;
+  for (let i = 0; i < 60 / dt && d.forward > 0.05; i++) {
+    d.step(spec, { throttle: brake, steer: 0, handbrake: false }, dt);
+    x += d.forward * dt;
+  }
+  return x * FT;
+};
+/** Hold `mph` with the gas, full lock left for `secs`: the radius of the path in feet (from the turning of the velocity), the slip in degrees and the speed at the end in mph. */
+const circle = (spec, mph, secs = 5, dt = FRAME) => {
+  const d = new M.Drivetrain();
+  const v = mph / MPH;
+  d.reset(0, v);
+  let acc = 0;
+  let prev = 0;
+  let slip = 0;
+  let sp = 0;
+  const n = Math.round(secs / dt);
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  for (let i = 0; i < n; i++) {
+    d.step(spec, { throttle: holdGas(v, d), steer: 1, handbrake: false }, dt);
+    const c = Math.atan2(d.vx, d.vz);
+    if (i > n - 2 / dt) {
+      acc += wrap(c - prev);
+      slip = Math.max(slip, Math.abs(d.slip));
+      sp = Math.hypot(d.vx, d.vz);
+    }
+    prev = c;
+  }
+  const rate = Math.abs(acc) / 2;
+  return { ft: (sp / rate) * FT, slipDeg: (slip * 180) / Math.PI, mph: sp * MPH };
+};
+const FEEL_CLASSES = M.CLASSES;
+const CARS = ['sedan', 'taxi', 'suv', 'sport', 'limo'];
+// [stop from 60 mph (feet), circle at 5 mph (feet), circle at 30 mph (feet) or null where the vehicle is too slow for it]
+const FEEL_WINDOW = {
+  sedan: [[60, 140], [15, 26], [30, 75]],
+  taxi: [[60, 140], [15, 26], [30, 75]],
+  suv: [[65, 150], [17, 28], [32, 80]],
+  sport: [[55, 130], [15, 26], [28, 70]],
+  limo: [[75, 170], [22, 34], [40, 90]],
+  truck: [[90, 220], [27, 40], [50, 110]],
+  semi: [[100, 260], [37, 52], [60, 130]],
+  bus: [[70, 200], [37, 52], [60, 130]],
+  cart: [[2, 40], [6, 13], null],
+  tug: [[4, 40], [6, 13], null],
+  tracked: [[1, 20], [4, 10], null],
+};
+test('every vehicle class has a window in the feel test (a new class has to be added here)', () => {
+  assert.deepEqual([...FEEL_CLASSES].sort(), Object.keys(FEEL_WINDOW).sort());
+});
+test('every class stops from 60 mph (or 90 % of its top speed) in a sane distance: firm brakes, no mush', () => {
+  for (const name of FEEL_CLASSES) {
+    const [lo, hi] = FEEL_WINDOW[name][0];
+    const ft = stopFeet(driveSpec(name), 60);
+    assert.ok(ft >= lo && ft <= hi, `${name} stops in ${ft.toFixed(0)} ft, window ${lo}-${hi}`);
+  }
+});
+test('every class turns inside a sane circle at walking pace and at 30 mph', () => {
+  for (const name of FEEL_CLASSES) {
+    const spec = driveSpec(name);
+    const [lo, hi] = FEEL_WINDOW[name][1];
+    const slow = circle(spec, 5);
+    assert.ok(slow.ft >= lo && slow.ft <= hi, `${name} circles at 5 mph on ${slow.ft.toFixed(0)} ft, window ${lo}-${hi}`);
+    const w = FEEL_WINDOW[name][2];
+    if (!w) continue;
+    const fast = circle(spec, 30);
+    assert.ok(fast.ft >= w[0] && fast.ft <= w[1], `${name} circles at 30 mph on ${fast.ft.toFixed(0)} ft, window ${w[0]}-${w[1]}`);
+  }
+});
+test('a held key never floats: at 30 mph full lock draws a clean arc (slip under 4 degrees, speed held)', () => {
+  for (const name of FEEL_CLASSES) {
+    const spec = driveSpec(name);
+    if (!FEEL_WINDOW[name][2]) continue;
+    const c = circle(spec, 30, 6);
+    assert.ok(c.slipDeg < 4, `${name} slides ${c.slipDeg.toFixed(1)} degrees in a held corner`);
+    assert.ok(c.mph > 28.5, `${name} bleeds to ${c.mph.toFixed(1)} mph in a held corner`);
+  }
+});
+test('the wheel answers fast: full lock inside 12 frames and the nose at 90 % of its turn inside 0.3 s, and it lets go as fast', () => {
+  for (const name of FEEL_CLASSES) {
+    const spec = driveSpec(name);
+    const v = Math.min(30 / MPH, spec.vmax * 0.6);
+    const probe = new M.Drivetrain();
+    probe.reset(0, v);
+    for (let i = 0; i < 300; i++) probe.step(spec, { throttle: holdGas(v, probe), steer: 1, handbrake: false }, FRAME);
+    const final = probe.yawRate;
+    const d = new M.Drivetrain();
+    d.reset(0, v);
+    let lock = 0;
+    let y90 = 0;
+    for (let i = 0; i < 90; i++) {
+      d.step(spec, { throttle: holdGas(v, d), steer: 1, handbrake: false }, FRAME);
+      if (!lock && d.steerPos >= 0.999) lock = i + 1;
+      if (!y90 && d.yawRate >= 0.9 * final) y90 = (i + 1) * FRAME;
+    }
+    assert.ok(lock > 0 && lock <= 12, `${name} takes ${lock} frames to full lock`);
+    assert.ok(y90 > 0 && y90 <= 0.3, `${name} takes ${(y90 * 1000).toFixed(0)} ms to 90 % of its turn`);
+    let back = 0;
+    for (let i = 0; i < 60; i++) {
+      d.step(spec, { throttle: holdGas(v, d), steer: 0, handbrake: false }, FRAME);
+      if (!back && Math.abs(d.yawRate) <= 0.1 * Math.abs(final)) back = (i + 1) * FRAME;
+    }
+    assert.ok(back > 0 && back <= 0.3, `${name} takes ${(back * 1000).toFixed(0)} ms to stop turning`);
+  }
+});
+test('steering fades with speed: the same key turns a car slower at 60 mph than at 30', () => {
+  for (const name of CARS) {
+    const spec = driveSpec(name);
+    assert.ok(circle(spec, 60, 5).ft > 1.6 * circle(spec, 30, 5).ft, `${name} does not fade`);
+  }
+});
+test('the handbrake slides a car, and the tyres straighten it inside a second of letting go', () => {
+  for (const name of CARS) {
+    const spec = driveSpec(name);
+    const v = 45 / MPH;
+    const d = new M.Drivetrain();
+    d.reset(0, v);
+    let peak = 0;
+    let regrip = -1;
+    for (let i = 0; i < 6 * 60; i++) {
+      const on = i >= 30 && i < 90;
+      d.step(spec, { throttle: on ? 1 : holdGas(v, d), steer: i >= 30 ? 1 : 0, handbrake: on }, FRAME); // gas held through the slide, the way a handbrake turn is driven
+      peak = Math.max(peak, Math.abs(d.slip));
+      if (i >= 90 && regrip < 0 && Math.abs(d.slip) < 0.087) regrip = (i - 90) * FRAME;
+    }
+    assert.ok(peak > 0.45 && peak < 1.25, `${name} slides to ${((peak * 180) / Math.PI).toFixed(0)} degrees`);
+    assert.ok(regrip >= 0 && regrip < 1, `${name} takes ${regrip.toFixed(1)} s to grip again`);
+  }
+});
+test('lifting off the gas slows a car at once: 60 to 30 mph coasting takes 2 to 6 seconds', () => {
+  for (const name of CARS) {
+    const spec = driveSpec(name);
+    const d = new M.Drivetrain();
+    d.reset(0, 60 / MPH);
+    let t = 0;
+    while (d.forward > 30 / MPH && t < 30) {
+      d.step(spec, { throttle: 0, steer: 0, handbrake: false }, FRAME);
+      t += FRAME;
+    }
+    assert.ok(t >= 2 && t <= 6, `${name} coasts 60 to 30 in ${t.toFixed(1)} s`);
+  }
+});
+test('the feel does not depend on the frame rate: stops and circles agree between 60 and 30 frames a second', () => {
+  for (const name of FEEL_CLASSES) {
+    const spec = driveSpec(name);
+    const a = stopFeet(spec, 60, 1 / 60);
+    const b = stopFeet(spec, 60, 1 / 30);
+    assert.ok(Math.abs(a - b) <= 0.08 * a + 1, `${name} stops in ${a.toFixed(0)} ft at 60 fps and ${b.toFixed(0)} ft at 30`);
+    if (!FEEL_WINDOW[name][2]) continue;
+    const ca = circle(spec, 30, 5, 1 / 60).ft;
+    const cb = circle(spec, 30, 5, 1 / 30).ft;
+    assert.ok(Math.abs(ca - cb) <= 0.1 * ca, `${name} circles on ${ca.toFixed(0)} ft at 60 fps and ${cb.toFixed(0)} ft at 30`);
+  }
+});
+test('the brake beats the gas, and the key pressed last steers', () => {
+  assert.equal(M.pedals(true, false, 10), 1);
+  assert.equal(M.pedals(false, true, 10), -1);
+  assert.equal(M.pedals(true, true, 10), -1, 'rolling forward, S brakes whatever W says');
+  assert.equal(M.pedals(true, true, -10), 1, 'rolling backward, W brakes');
+  assert.equal(M.pedals(true, true, 0), 0);
+  assert.equal(M.pedals(false, false, 10), 0);
+  const L = ['KeyA', 'ArrowLeft'];
+  const R = ['KeyD', 'ArrowRight'];
+  assert.equal(M.steerKeys(new Set(['KeyA']), L, R), 1);
+  assert.equal(M.steerKeys(new Set(['KeyD']), L, R), -1);
+  assert.equal(M.steerKeys(new Set(['KeyA', 'KeyD']), L, R), -1, 'D went down last');
+  assert.equal(M.steerKeys(new Set(['KeyD', 'KeyA']), L, R), 1, 'A went down last');
+  assert.equal(M.steerKeys(new Set(['KeyW', 'KeyD', 'ArrowLeft']), L, R), 1);
+  assert.equal(M.steerKeys(new Set(['KeyW']), L, R), 0);
+});
+
 // ---------------------------------------------------------------- the usable check (src/world/usable.ts)
 const box =(minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
 const wall = (minX, maxX, minZ, maxZ) => box(minX, maxX, minZ, maxZ, 3, true);
