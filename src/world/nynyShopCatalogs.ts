@@ -38,7 +38,7 @@ Object.assign(CATALOGS, {
       drink('cu-shot', 'Tequila Shot', 'With a salt rim and a lime wedge. 🍹 for 2 min.', 12, 120),
       drink('cu-jackcoke', 'Jack & Coke', 'Tall and strong. 🍹 for 3 min.', 14, 180),
       drink('cu-bucket', 'Bucket of Beers', 'Five bottles on ice. 🍹 for 4 min, sprint −5% (the floor is sticky).', 36, 240, { speed: 0.95, secs: 240, icon: '🍺' }),
-      gear('cu-tee', 'Souvenirs', 'Coyote Ugly Tank Top', 'Black, with the howling coyote. Collectible.', 28, [5, 'Souvenir Hoarder']),
+      gear('cu-tank', 'Souvenirs', 'Coyote Ugly Tank Top', 'Black, with the howling coyote. Collectible.', 28, [5, 'Souvenir Hoarder']),
     ],
   },
   'nyny-nathans': {
