@@ -5,17 +5,21 @@
 import * as THREE from 'three';
 import type { PlayerDriving } from './driving';
 
-const SMOKE_N = 64;
+const SMOKE_N = 96;
+const DEBRIS_N = 28; // bits of a crash: glass, chrome, plastic, paint
 const MARK_N = 260; // quads in the ring
 const MARK_LIFE = 40; // seconds a mark stays
 
 const smokeVert = `
 attribute float aSize;
 attribute float aAlpha;
+attribute float aTone;
 varying float vAlpha;
+varying float vTone;
 uniform float uScale;
 void main() {
   vAlpha = aAlpha;
+  vTone = aTone;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = max(1.0, aSize * uScale / max(0.5, -mv.z));
   gl_Position = projectionMatrix * mv;
@@ -23,12 +27,13 @@ void main() {
 const smokeFrag = `
 uniform vec3 uColor;
 varying float vAlpha;
+varying float vTone;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float d = length(c) * 2.0;
   float a = smoothstep(1.0, 0.15, d) * vAlpha;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(uColor, a);
+  gl_FragColor = vec4(mix(uColor, vec3(0.09, 0.09, 0.1), vTone), a);
 }`;
 
 export class DriveFx {
@@ -37,12 +42,22 @@ export class DriveFx {
   private readonly sPos = new Float32Array(SMOKE_N * 3);
   private readonly sSize = new Float32Array(SMOKE_N);
   private readonly sAlpha = new Float32Array(SMOKE_N);
+  /** 0 = pale tyre smoke, 1 = dark engine smoke from a wrecked car. */
+  private readonly sTone = new Float32Array(SMOKE_N);
   private readonly sA0 = new Float32Array(SMOKE_N);
   private readonly sVel = new Float32Array(SMOKE_N * 3);
   private readonly sAge = new Float32Array(SMOKE_N).fill(99);
   private readonly sLife = new Float32Array(SMOKE_N).fill(1);
   private sHead = 0;
   private sCarry = 0;
+  private eCarry = 0;
+
+  private readonly debris: THREE.Points;
+  private readonly dPos = new Float32Array(DEBRIS_N * 3);
+  private readonly dCol = new Float32Array(DEBRIS_N * 3);
+  private readonly dVel = new Float32Array(DEBRIS_N * 3);
+  private readonly dAge = new Float32Array(DEBRIS_N).fill(99);
+  private dHead = 0;
 
   private readonly marks: THREE.Mesh;
   private readonly mPos = new Float32Array(MARK_N * 4 * 3);
@@ -66,6 +81,7 @@ export class DriveFx {
     sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3));
     sg.setAttribute('aSize', new THREE.BufferAttribute(this.sSize, 1));
     sg.setAttribute('aAlpha', new THREE.BufferAttribute(this.sAlpha, 1));
+    sg.setAttribute('aTone', new THREE.BufferAttribute(this.sTone, 1));
     this.smokeMat = new THREE.ShaderMaterial({
       vertexShader: smokeVert,
       fragmentShader: smokeFrag,
@@ -78,6 +94,14 @@ export class DriveFx {
     this.smoke.visible = false;
     this.smoke.renderOrder = 6;
     scene.add(this.smoke);
+
+    const dg = new THREE.BufferGeometry();
+    dg.setAttribute('position', new THREE.BufferAttribute(this.dPos, 3));
+    dg.setAttribute('color', new THREE.BufferAttribute(this.dCol, 3));
+    this.debris = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.26, sizeAttenuation: true, vertexColors: true }));
+    this.debris.frustumCulled = false;
+    this.debris.visible = false;
+    scene.add(this.debris);
 
     const mg = new THREE.BufferGeometry();
     mg.setAttribute('position', new THREE.BufferAttribute(this.mPos, 3));
@@ -104,6 +128,52 @@ export class DriveFx {
     } else this.lines = null;
   }
 
+  /** A crash at (x, y, z): a burst of glass, chrome, plastic and bits of the car's paint thrown the way it was going (vx, vz m/s). */
+  crash(x: number, y: number, z: number, vx: number, vz: number, paint: number): void {
+    const c = new THREE.Color(paint);
+    const bits: Array<[number, number, number]> = [[c.r, c.g, c.b], [0.82, 0.9, 0.95], [0.62, 0.64, 0.66], [0.1, 0.1, 0.11]];
+    const n = 16;
+    for (let k = 0; k < n; k++) {
+      const i = this.dHead;
+      this.dHead = (this.dHead + 1) % DEBRIS_N;
+      this.dPos[i * 3] = x + (Math.random() - 0.5) * 0.9;
+      this.dPos[i * 3 + 1] = y + 0.4 + Math.random() * 0.5;
+      this.dPos[i * 3 + 2] = z + (Math.random() - 0.5) * 0.9;
+      this.dVel[i * 3] = vx * 0.6 + (Math.random() - 0.5) * 7;
+      this.dVel[i * 3 + 1] = 2 + Math.random() * 4.5;
+      this.dVel[i * 3 + 2] = vz * 0.6 + (Math.random() - 0.5) * 7;
+      this.dAge[i] = 0;
+      this.dCol.set(bits[k % 4], i * 3);
+    }
+    this.debris.visible = true;
+    (this.debris.geometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
+  }
+
+  private stepDebris(dt: number): void {
+    if (!this.debris.visible) return;
+    let live = 0;
+    for (let i = 0; i < DEBRIS_N; i++) {
+      if (this.dAge[i] >= 3.2) {
+        this.dPos[i * 3 + 1] = -50;
+        continue;
+      }
+      live++;
+      this.dAge[i] += dt;
+      this.dVel[i * 3 + 1] -= 14 * dt;
+      this.dPos[i * 3] += this.dVel[i * 3] * dt;
+      this.dPos[i * 3 + 1] += this.dVel[i * 3 + 1] * dt;
+      this.dPos[i * 3 + 2] += this.dVel[i * 3 + 2] * dt;
+      if (this.dPos[i * 3 + 1] < 0.06) {
+        this.dPos[i * 3 + 1] = 0.06;
+        this.dVel[i * 3 + 1] = Math.abs(this.dVel[i * 3 + 1]) * 0.25; // a small bounce, then it skids to a stop
+        this.dVel[i * 3] *= 0.7;
+        this.dVel[i * 3 + 2] *= 0.7;
+      }
+    }
+    this.debris.visible = live > 0;
+    (this.debris.geometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+  }
+
   /** A flash of the streaks for a close call (0..1). */
   pulse(v: number): void {
     this.pulseV = Math.max(this.pulseV, v);
@@ -119,6 +189,7 @@ export class DriveFx {
     want = Math.max(want, this.pulseV);
     this.pulseV = Math.max(0, this.pulseV - dt * 2.4);
     this.linesOn += (want - this.linesOn) * Math.min(1, dt * 6);
+    this.stepDebris(dt);
     if (this.lines) {
       const o = this.linesOn < 0.02 ? 0 : this.linesOn;
       this.lines.style.opacity = o.toFixed(2);
@@ -183,6 +254,30 @@ export class DriveFx {
         this.sSize[i] = 0.7;
         this.sA0[i] = 0.5 * Math.min(1, d.skid * 1.4);
         this.sAlpha[i] = this.sA0[i];
+        this.sTone[i] = 0;
+      }
+    }
+    // a wrecked car (hit hard a few times) smokes from under the hood, darker the worse it is
+    const dmg = car.dmg ?? 0;
+    if (dmg > 0.3) {
+      this.eCarry += dt * (5 + dmg * 16);
+      while (this.eCarry >= 1) {
+        this.eCarry -= 1;
+        const i = this.sHead;
+        this.sHead = (this.sHead + 1) % SMOKE_N;
+        const nose = car.halfLen * 0.55 * (d.forward < -1 ? -1 : 1);
+        this.sPos[i * 3] = p.x + sn * nose + (Math.random() - 0.5) * 0.5;
+        this.sPos[i * 3 + 1] = p.y + 0.95;
+        this.sPos[i * 3 + 2] = p.z + cs * nose + (Math.random() - 0.5) * 0.5;
+        this.sVel[i * 3] = d.vx * 0.15 + (Math.random() - 0.5) * 0.5;
+        this.sVel[i * 3 + 1] = 1.1 + Math.random() * 0.9;
+        this.sVel[i * 3 + 2] = d.vz * 0.15 + (Math.random() - 0.5) * 0.5;
+        this.sAge[i] = 0;
+        this.sLife[i] = 1.1 + Math.random() * 0.9;
+        this.sSize[i] = 0.5;
+        this.sA0[i] = 0.25 + dmg * 0.4;
+        this.sAlpha[i] = this.sA0[i];
+        this.sTone[i] = 0.55 + dmg * 0.45;
       }
     }
     let live = 0;
@@ -207,6 +302,7 @@ export class DriveFx {
     (g.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
     (g.getAttribute('aSize') as THREE.BufferAttribute).needsUpdate = true;
     (g.getAttribute('aAlpha') as THREE.BufferAttribute).needsUpdate = true;
+    (g.getAttribute('aTone') as THREE.BufferAttribute).needsUpdate = true;
     this.fadeMarks(dt);
   }
 
