@@ -9,6 +9,7 @@ import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { usableDoor } from './interiorKit';
+import { arcSlots } from './seats';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
@@ -17,6 +18,7 @@ import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
+import { pottyDoor } from './pottyDoors';
 import { ELVIS_PRESLEY_Z, STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
@@ -704,6 +706,7 @@ function buildFrontierLot(b: WorldBuilder): void {
   for (let i = 0; i < 6; i++) {
     bits.push(mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), mat(0x2a66cc, 0.6), -60 - i * 1.4, 1.15, -571.5));
     bits.push(mesh(new THREE.BoxGeometry(1.25, 0.12, 1.25), mat(0xeeeeee, 0.6), -60 - i * 1.4, 2.36, -571.5));
+    pottyDoor(b, -60 - i * 1.4, -571.5, '+z'); // the lot's side
   }
   b.collider(-67.8, -59.4, -572.1, -570.9, 0, 2.4, true);
   for (const [x, z, o] of [
@@ -1787,6 +1790,8 @@ function buildPeppermill(b: WorldBuilder): void {
   const fz = bcz - 5.2;
   room.push(mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.4, 32), mat(0x2a2a30, 0.4, 0.3), fx, 0.2, fz), mesh(new THREE.CylinderGeometry(0.8, 0.9, 0.5, 16), mat(0x3a3a40, 0.5, 0.3), fx, 0.45, fz));
   room.push(part(new THREE.TorusGeometry(3.5, 0.45, 8, 40, Math.PI * 1.7), mat(0x3a1640, 0.7), fx, 0.45, fz, 0, HALF_PI, -0.85 * Math.PI));
+  // the velvet couch is somewhere to sit: seats round the ring (radius 3.5, from -0.85 to +0.85 pi; the gap faces -x), looking at the fire. Own id prefix: seat-sofa-
+  for (const s of arcSlots(fx, fz, 3.5, -0.85 * Math.PI, 0.85 * Math.PI, 1.9)) b.seat({ kind: 'bench', x: s.x, y: 0, z: s.z, h: 0.9, yaw: s.yaw, furniture: true, exitBack: true });
   mergeAdd(b, room);
   const poolMat = new THREE.MeshBasicMaterial({ color: 0x0d2a55 });
   b.add(mesh(new THREE.CylinderGeometry(2.12, 2.12, 0.02, 32), poolMat, fx, 0.41, fz));

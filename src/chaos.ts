@@ -360,7 +360,7 @@ export class WantedSystem {
       halfLen: kind === 'cop' ? 2.75 : 3.1,
       axis: 'z',
       scripted: true,
-      spec: kind === 'cop' ? 'sedan' : 'suv',
+      spec: kind === 'cop' ? 'cruiser' : 'animal',
       halfWidth: kind === 'cop' ? 0.95 : 1.03,
       label: kind === 'cop' ? 'Metro cruiser' : 'Animal Control truck',
       seatAt: chaseSeat(kind),

@@ -11,7 +11,7 @@
 import { PadControls } from './gamepad';
 import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
 import { reduceMotion } from './access';
-import { kbdHtml } from './keymap';
+import { kbdHtml, sourceText } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
 export interface HudContext {
@@ -144,6 +144,8 @@ export class Hud {
   private readonly title = $('title-screen');
   private hintsOn = load(HINTS_KEY) !== 'off';
   private padActive = false;
+  /** The elements whose "[B]" hints are drawn as chips (decorateKeys). */
+  private readonly decorated: HTMLElement[] = [];
   private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false, mod: false, trick: '' };
   private ctxAction: Action | null = null;
   private heldKey: string | null = null;
@@ -172,6 +174,7 @@ export class Hud {
         this.setHints(this.hintsOn);
         this.promptView.innerHTML = '';
         this.renderPrompt();
+        this.redecorateKeys();
       },
     });
     // A button moved in Settings > Keys & display, or a different kind of pad: the strip and the prompts follow.
@@ -179,6 +182,7 @@ export class Hud {
       this.refreshPadHints();
       this.promptView.innerHTML = '';
       this.renderPrompt();
+      this.redecorateKeys();
     });
     this.refreshPadHints();
     new MutationObserver(() => this.renderPrompt()).observe(this.prompt, { attributes: true, attributeFilter: ['hidden'], childList: true, characterData: true, subtree: true });
@@ -511,7 +515,7 @@ export class Hud {
 
   /** Mirror main.ts's prompt through keysToHtml (main.ts compares its own text, so it keeps its plain copy). */
   private renderPrompt(): void {
-    const text = this.prompt.hidden ? '' : (this.prompt.textContent ?? '');
+    const text = this.prompt.hidden ? '' : sourceText(this.prompt);
     this.promptView.hidden = !text;
     if (!text) return;
     const html = this.touch && this.ctx.driving ? 'Driving a stolen car — the stick is gas and steering' : this.keysToHtml(text);
@@ -521,12 +525,21 @@ export class Hud {
   /** Toasts and the goal line mention keys too ("Beg [B], steal [Q]…"): same treatment, in place. */
   private decorateKeys(el: HTMLElement | null): void {
     if (!el) return;
+    this.decorated.push(el);
     const run = () => {
-      const t = el.textContent ?? '';
-      if (/\[[A-Z0-9]\]/.test(t) && !el.querySelector('kbd, .pp-icon')) el.innerHTML = this.keysToHtml(t);
+      const t = sourceText(el);
+      if (/\[[A-Z0-9]\]/.test(t) && !el.querySelector('kbd, .pp-icon')) {
+        el.dataset.keys = t; // as the game wrote it, so a controller picked up (or put down) later can redraw the chips
+        el.innerHTML = this.keysToHtml(t);
+      } else if (!el.querySelector('kbd, .pp-icon, b.pad')) delete el.dataset.keys;
     };
     new MutationObserver(run).observe(el, { childList: true, characterData: true, subtree: true });
     run();
+  }
+
+  /** The goal line and a toast on screen now: draw their key chips again (a controller was picked up or put down, or its buttons were moved). */
+  private redecorateKeys(): void {
+    for (const el of this.decorated) if (el.dataset.keys) el.innerHTML = this.keysToHtml(el.dataset.keys);
   }
 
   // ---------------------------------------------------------------- keys

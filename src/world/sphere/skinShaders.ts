@@ -38,17 +38,36 @@ void main() {
 }
 `;
 
-export const SKIN_FRAG = /* glsl */ `
+/** What the skin shader needs to know about the dome: everything else is computed from the direction from its centre. */
+export interface SkinGeom {
+  /** The dome's radius (m). */
+  R: number;
+  /** The skin's lower edge as an elevation (rad, negative). */
+  E0: number;
+  /** Rings of triangles from the lower edge to the top. */
+  bands: number;
+  /** The diagrid triangle's side (m). */
+  side: number;
+  /** Pucks around a great circle. */
+  nl: number;
+  /** Half the width of a diagonal rib and of a ring member (m). */
+  ribW: number;
+  ringW: number;
+}
+
+/** The Exosphere's fragment shader for a dome of this size: the true-size one is `SKIN_FRAG`; today's smaller dome (sphere.ts) calls this with its own radius. */
+export function skinFrag(g: SkinGeom): string {
+  return /* glsl */ `
 ${LIB}
 uniform vec3 uSun;
 const float PI = 3.14159265359;
-const float R = ${f(R)};          // the shell's radius (m)
-const float E0 = ${f(E0)};        // the skin's lower edge, as an elevation (rad)
-const float BANDS = ${f(SHELL.ringBands)};
-const float SIDE = ${f(SIDE)};    // the diagrid triangle's side (m)
-const float NL = ${f(NL)};        // pucks around a great circle
-const float RIBW = 0.40;          // half the width of a diagonal steel rib (m): about 2.6 ft, dark steel between the lit triangles
-const float RINGW = 0.55;         // half the width of a ring member (m)
+const float R = ${f(g.R)};          // the shell's radius (m)
+const float E0 = ${f(g.E0)};        // the skin's lower edge, as an elevation (rad)
+const float BANDS = ${f(g.bands)};
+const float SIDE = ${f(g.side)};    // the diagrid triangle's side (m)
+const float NL = ${f(g.nl)};        // pucks around a great circle
+const float RIBW = ${f(g.ribW)};          // half the width of a diagonal steel rib (m): dark steel between the lit triangles
+const float RINGW = ${f(g.ringW)};         // half the width of a ring member (m)
 
 void main() {
   vec3 n = normalize(vDir);
@@ -109,16 +128,17 @@ void main() {
   vec3 surf = mix(frame, pk, puck);
   surf = mix(mix(frame, pk, 0.64), surf, vis);
   surf = mix(surf, surf * 1.6 + 0.015, max(fine * 0.4, subM * 0.3));
-  vec3 steel = mix(vec3(0.10, 0.105, 0.115), vec3(0.125, 0.13, 0.14), seam);
+  vec3 steel = mix(vec3(0.20, 0.21, 0.225), vec3(0.25, 0.26, 0.28), seam);
+  vec3 glass = surf; // the dark LED glass alone
   surf = mix(surf, steel, steelM);
 
-  // ---- daylight: the sun on a sphere, sky from above, streaks of sun on the ribs
+  // ---- daylight: the sun on a sphere, sky from above, streaks of sun on the ribs. The glass stays gloss black (it mirrors the sky only at the rim); the steel is what the sun shows
   float lit = max(dot(n, uSun), 0.0);
   float sky = 0.38 + 0.62 * (0.5 + 0.5 * n.y);
-  vec3 col = surf * (0.20 + 1.25 * lit) * sky * uDay;
+  vec3 col = mix(glass * (0.05 + 0.26 * lit), steel * (0.40 + 1.30 * lit), steelM) * sky * uDay;
   vec3 Rf = reflect(-uSun, n);
   float spec = pow(max(dot(Rf, V), 0.0), 5.0);
-  col += vec3(1.0, 0.96, 0.88) * spec * (0.03 + 0.34 * steelM + 0.1 * fine + 0.04 * subM) * uDay * (0.6 + 0.4 * lit);
+  col += vec3(1.0, 0.96, 0.88) * spec * (0.01 + 0.30 * steelM + 0.05 * fine + 0.02 * subM) * uDay * (0.6 + 0.4 * lit);
 
   // ---- the show on the pucks (by day it is drowned: uBright is low), seen through the gaps of the steel
   float lonc = ((floor(uF) + 0.5) / nr - 0.5) * TAU;
@@ -150,3 +170,7 @@ void main() {
   #include <colorspace_fragment>
 }
 `;
+}
+
+/** The true-size skin (the lab). */
+export const SKIN_FRAG = skinFrag({ R, E0, bands: SHELL.ringBands, side: SIDE, nl: NL, ribW: 0.4, ringW: 0.55 });

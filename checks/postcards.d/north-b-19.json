@@ -1,0 +1,36 @@
+[
+  {
+    "id": "venetian-restaurant-row-day",
+    "label": "The Venetian lobby's Strip wall: Restaurant Row, CHICA, Juliet Cocktail Room and Noodle Asia each with its own door and name board, each answering F with its menu (inside, day)",
+    "time": "day",
+    "tp": [
+      50,
+      0.3,
+      -285
+    ],
+    "face": -1.5708,
+    "cam": [
+      1.5708,
+      0.12,
+      6
+    ],
+    "maxCalls": 816
+  },
+  {
+    "id": "gcs-south-wall-day",
+    "label": "Grand Canal Shoppes: the south wall, Rockhouse, Animazing Gallery, Gol Art and Laterra Gems, real tenants with their own blade signs, each answering F (day)",
+    "time": "day",
+    "tp": [
+      82,
+      0.3,
+      -252.5
+    ],
+    "face": -2.356,
+    "cam": [
+      2.356,
+      0.2,
+      4.5
+    ],
+    "maxCalls": 1567
+  }
+]

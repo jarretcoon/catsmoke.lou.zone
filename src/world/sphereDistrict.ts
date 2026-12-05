@@ -374,9 +374,9 @@ function makeMaterials(b: WorldBuilder) {
   const resort = (() => {
     const [c, ctx] = canvas(256, 256);
     const H = 256 / 9;
-    ctx.fillStyle = '#d9b48c';
+    ctx.fillStyle = '#ece2d0'; // white stucco, the real resort's
     ctx.fillRect(0, 0, 256, 256);
-    noise(ctx, 256, 256, 2000, 170, 220, 0.25, 59);
+    noise(ctx, 256, 256, 2000, 170, 220, 0.18, 59);
     for (let f = 0; f < 3; f++) {
       const y0 = 256 - (f + 1) * 3 * H;
       for (let x = 10; x < 256; x += 64) {
@@ -387,8 +387,8 @@ function makeMaterials(b: WorldBuilder) {
         ctx.fillStyle = '#8c5a3c';
         ctx.fillRect(x + 44, y0 + 0.7 * H, 6, 1.6 * H); // shutter
       }
-      ctx.fillStyle = '#c49a72';
-      ctx.fillRect(0, y0 + 2.9 * H, 256, 0.1 * H);
+      ctx.fillStyle = f === 2 ? '#2f6fb0' : '#e08a3a'; // blue under the eaves, orange between the floors
+      ctx.fillRect(0, y0 + 2.8 * H, 256, 0.22 * H);
     }
     const map = tex(c);
     const [e, ex] = canvas(256, 256);
@@ -1565,9 +1565,9 @@ function buildSouth(b: WorldBuilder, R: () => number): void {
     b.add(me);
     b.collider(x0, x1, a, c, 0, 9, true);
     // terracotta tile roof
-    const roof = mesh(new THREE.ConeGeometry(Math.hypot(w, d) / 2, 2.4, 4), mat(0xa4553a, 0.85), (x0 + x1) / 2, 10.2, (a + c) / 2);
-    roof.rotation.y = Math.PI / 4;
-    roof.scale.set(w / Math.hypot(w, d) * 1.414, 1, d / Math.hypot(w, d) * 1.414);
+    // (the pyramid is turned in its geometry, before it is stretched to the block's footprint: stretched first and then turned, its base became a rhombus that overhung the walls by a block's width)
+    const roof = mesh(new THREE.ConeGeometry(Math.hypot(w, d) / 2, 2.6, 4).rotateY(Math.PI / 4), mat(0xa4553a, 0.85), (x0 + x1) / 2, 10.3, (a + c) / 2);
+    roof.scale.set((w / Math.hypot(w, d)) * 1.414 * 1.04, 1, (d / Math.hypot(w, d)) * 1.414 * 1.04);
     b.add(roof);
   }
   // pool court
