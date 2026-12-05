@@ -237,6 +237,35 @@ Object.assign(CATALOGS, {
       food('ax-frites', 'Truffle Frites', 'Tips ×1.15 for 90 s.', 12, 1.15, 1, 90, '🍟'),
     ],
   },
+  'beer-park': {
+    title: 'Beer Park',
+    sub: 'Paris Las Vegas • the rooftop sports bar over the Strip',
+    greeting: 'Welcome to Beer Park, America’s Greatest Tailgate. A hundred beers on tap, sixty screens, and the best seat in the house.',
+    bye: 'Game day, every day',
+    items: [
+      food('bp-pretzel', 'Giant Bavarian Pretzel', 'Warm and soft, with beer cheese fondue. Sprint +10% for 90 s.', 13, 1, 1.1, 90, '🥨'),
+      food('bp-wings', 'Crispy Chicken Wings (1 lb)', 'A pound with carrots and celery: Original Buffalo, Hickory BBQ, Sweet & Spicy or Garlic-Parmesan. Tips ×1.25 for 2 min.', 21, 1.25, 1, 120, '🍗'),
+      food('bp-pickles', 'Fried Pickles', 'Golden, dusted with parmesan, chipotle ranch and tartar sauce. Tips ×1.15 for 90 s.', 14, 1.15, 1, 90, '🥒'),
+      food('bp-sliders', 'Smoked Brisket Sliders', 'Crispy onions and jalapeño slaw on brioche. Tips ×1.2, sprint +10% for 2 min.', 15, 1.2, 1.1, 120, '🍔'),
+      food('bp-ceviche', 'Shrimp Ceviche', 'Guacamole, cucumber and lime on tostadas. Sprint +20% for 90 s.', 17, 1, 1.2, 90, '🦐'),
+      food('bp-guac', 'Dips & Chips: Guacamole', 'Fresh guacamole and chips, one of four dips on the list. Tips ×1.1 for 90 s.', 15, 1.1, 1, 90, '🥑'),
+    ],
+  },
+  'candy-martini-bar': {
+    title: 'Candy Martini Bar',
+    sub: 'The LINQ Promenade • upstairs at I Love Sugar',
+    greeting: 'Share one. A giant candy martini takes two or three people.',
+    bye: 'Stay sweet',
+    items: [
+      drink('cm-watermelon', 'Watermelon Sugar (giant, for 2–3)', 'A giant candy martini for the table. 🍹 for 4 min.', 45, 240, { degen: [10, 'Sugar Daddy'] }, 'SHARE'),
+      drink('cm-gummy', 'Thee Gummy Bear (giant, for 2–3)', 'Gummy bears on a stick in a giant glass. 🍹 for 4 min.', 45, 240, {}, 'SHARE'),
+      drink('cm-mule', 'Cotton Candy Mule (giant, for 2–3)', 'Cotton candy melts into the mule. 🍹 for 3 min.', 42, 180, {}, 'SHARE'),
+      drink('cm-margarita', 'High Roller Margarita (giant, for 2–3)', 'The biggest one on the list. 🍹 for 4 min.', 45, 240, { degen: [8, 'High Roller'] }),
+      drink('cm-cocktail', 'Candy Cocktail', 'One glass, one person. 🍹 for 2 min.', 19, 120),
+      drink('cm-bears', 'Drunkin’ Bears', 'Gummy bears soaked in vodka, by the cup. 🍹 for 90 s.', 14, 90),
+      drink('cm-shots', 'Sugar Shots', 'Candy-flavored shots. 🍹 for 60 s.', 14, 60),
+    ],
+  },
   'wahlburgers': {
     title: 'Wahlburgers',
     sub: 'Grand Bazaar Shops • burgers, tots, a full bar',
@@ -266,6 +295,20 @@ Object.assign(CATALOGS, {
     items: [
       item('is-bear', 'Candy', 'Five-Pound Gummy Bear', 'Bigger than Lou’s head. Collectible.', 40, { collect: true, degen: [10, 'Sugar Rush'] }, 'GIANT'),
       item('is-mix', 'Candy', 'Pick & Mix Bag', 'Sprint +25% for 60 s.', 9, { speed: 1.25, secs: 60, icon: '🍬' }),
+    ],
+  },
+  'giordanos': {
+    title: "Giordano's",
+    sub: 'Grand Bazaar Shops • Chicago-style deep dish',
+    greeting: 'Welcome to Giordano’s. A deep dish bakes about 45 minutes. Worth the wait.',
+    bye: 'Mangia, mangia',
+    items: [
+      food('gd-individual', 'Cheese Deep Dish, 6" Individual', 'A Chicago deep dish all to yourself. Tips ×1.2 for 2 min.', 12, 1.2, 1, 120, '🍕'),
+      food('gd-small', 'Cheese Deep Dish, Small', 'Serves two. Lou eats the cheese pull. Tips ×1.3 for 3 min.', 22, 1.3, 1, 180, '🍕'),
+      food('gd-large', 'Cheese Deep Dish, Large', 'Serves four, and Lou naps on the box. Tips ×1.4 for 3 min.', 32, 1.4, 1, 180, '🍕', 'SHARE'),
+      food('gd-mozz', 'Mozzarella Triangles', 'Fried mozzarella and marinara. Sprint +15% for 90 s.', 12, 1, 1.15, 90, '🧀'),
+      food('gd-beef', 'Classic Italian Beef', 'Thin-sliced beef on Italian bread, dipped in the jus. Tips ×1.15, sprint +10% for 2 min.', 17, 1.15, 1.1, 120, '🥖'),
+      food('gd-cookie', 'Oversized Skillet Cookie', 'Warm, from the skillet. Sprint +20% for 60 s.', 10, 1, 1.2, 60, '🍪'),
     ],
   },
   'duck-donuts': {
