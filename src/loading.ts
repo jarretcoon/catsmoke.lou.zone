@@ -31,6 +31,8 @@ const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false,
 const LOU_PROGRAMS_GUESS = 8; // until his model is parsed, count his shaders as this many
 /** The share of the bar that is the Strip's build: about 12 of the 26 seconds of a cold load on a real GPU. The rest is Lou's download and the shaders. */
 const BUILD_WEIGHT = 0.45;
+/** The steps main.ts takes after the Strip's own, one `await tailStep()` each (the lighting, the crowd, the restaurants): the bar counts them with the build's. warmWorld checks the count. */
+const TAIL_STEPS = 3;
 let shownAt = 0;
 function showProgress(force = false): void {
   if (progress.done) return;
@@ -133,39 +135,53 @@ const nextPaint = () =>
     setTimeout(go, 100);
   });
 
+/** The check (`?build=sync`, check builds only) can run the whole build in one piece, to compare it with the staged one. */
+const oneGo = import.meta.env.MODE === 'check' && new URLSearchParams(location.search).get('build') === 'sync';
+let turnAt = performance.now();
+let turns = 0;
+
+/**
+ * A turn for the browser (a frame drawn) once 40 ms of work have gone by since the last one, so the title screen keeps moving through the
+ * parts of the load that used to hold the page for seconds. Never in a hidden tab (timers there run once a second) or in the one-piece mode.
+ * Nothing but plain code may run in a gap before `loadLou()` is called (main.ts): his parse draws from Math.random.
+ */
+export async function stageGap(): Promise<void> {
+  if (oneGo || document.hidden || performance.now() - turnAt <= 40) return;
+  turns++;
+  await nextPaint();
+  turnAt = performance.now();
+}
+
+/** One more step of the build, the part main.ts does after the Strip itself: counted on the bar and in the timeline (`build-step-21`…), then a turn. */
+export async function tailStep(): Promise<void> {
+  progress.step++;
+  performance.mark(`build-step-${progress.step}`);
+  showProgress(true);
+  await stageGap();
+}
+
 /**
  * Runs the Strip's build (src/vegasWorld.ts, buildVegasStripSteps) one step at a time and gives the browser a turn between steps,
  * so the title screen draws its progress ("Building the Strip… 7 of 20 (31%)", the bar) instead of freezing for the 12 seconds
  * the build takes. The steps run in the same order with the same code as the one-piece build, so the world is the same. A turn is
- * taken only when 40 ms of work have gone by (several small steps share one) and never in a hidden tab, where timers are slowed
- * to one a second and the build would take 20 times as long. The check (`?build=sync`, check builds only) can run it in one
- * piece to compare the two. The title buttons stay disabled until "Ready" (index.html; main.ts enables them with Ready).
+ * taken only when 40 ms of work have gone by (several small steps share one, see {@link stageGap}). The build's last step is not the
+ * end of the work: main.ts goes on with {@link tailStep}s until `warmWorld`. The title buttons stay disabled until "Ready"
+ * (index.html; main.ts enables them with Ready).
  */
 export async function buildInStages<T>(steps: Generator<BuildStep, T, void>): Promise<T> {
-  const oneGo = import.meta.env.MODE === 'check' && new URLSearchParams(location.search).get('build') === 'sync';
   let last: BuildStep | null = null;
-  let turnAt = performance.now();
-  let turns = 0;
   for (;;) {
     const r = steps.next();
     if (r.done) {
       if (last && last.k !== last.n) console.error(`The Strip's build reported ${last.k} of ${last.n} steps`);
-      progress.building = false;
-      showProgress(true);
-      // A window resized during a gap reached no listener (main.ts adds its own after this): say so once more, when it has them.
-      if (turns) setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
       return r.value;
     }
     last = r.value;
     progress.step = last.k;
-    progress.steps = last.n;
+    progress.steps = last.n + TAIL_STEPS;
     performance.mark(`build-step-${last.k}`);
     showProgress(true);
-    if (!oneGo && !document.hidden && performance.now() - turnAt > 40) {
-      turns++;
-      await nextPaint();
-      turnAt = performance.now();
-    }
+    await stageGap();
   }
 }
 
@@ -187,20 +203,31 @@ type ProgramLike = { isReady?: () => boolean };
  * is ready can wait for everything queued before it, so the asking starts only once `askAfter` settles (Lou's
  * model parses on the main thread meanwhile).
  */
-export function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, scene?: THREE.Scene, askAfter: Promise<unknown> = Promise.resolve()): Promise<void> {
+export async function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, scene?: THREE.Scene, askAfter: Promise<unknown> = Promise.resolve(), batch = 0): Promise<void> {
   const prev = renderer.getRenderTarget();
-  let materials: Set<THREE.Material>;
+  const materials = new Set<THREE.Material>();
   // three r18x draws PCFSoftShadowMap as PCFShadowMap, switching on the first shadow render; switch now so
   // the shaders compiled here are the ones that frame uses (the shadow type is part of every lit shader).
   if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap;
-  try {
-    renderer.setRenderTarget(target);
-    materials = renderer.compile(root, camera, scene ?? (root as THREE.Scene));
-  } catch (e) {
-    console.warn('Shader warm-up skipped:', e);
-    return Promise.resolve();
-  } finally {
-    renderer.setRenderTarget(prev);
+  // `batch`: hand the objects to the GPU that many at a time with a turn for the browser between (sending about 60 programs of 117,000
+  // characters of GLSL in one go held the page for 2.5 s or more). Only for a stand-in parent whose children are the objects (inFirstFrame):
+  // it holds one slice at a time (traversal only: their real parent stays as it is) and gets them all back. No new object is made, since
+  // every one draws four numbers from Math.random for its UUID, and the check's pinned stream counts them.
+  const all = root.children;
+  const slices = batch > 0 && all.length > batch ? Math.ceil(all.length / batch) : 1;
+  for (let i = 0; i < slices; i++) {
+    try {
+      renderer.setRenderTarget(target);
+      if (slices > 1) root.children = all.slice(i * batch, (i + 1) * batch);
+      for (const m of renderer.compile(root, camera, scene ?? (root as THREE.Scene))) materials.add(m);
+    } catch (e) {
+      console.warn('Shader warm-up skipped:', e);
+      return;
+    } finally {
+      root.children = all;
+      renderer.setRenderTarget(prev);
+    }
+    if (i < slices - 1) await stageGap();
   }
   // Many materials share one GPU program; wait on (and count progress in) programs.
   const programs = new Set<ProgramLike>();
@@ -210,7 +237,8 @@ export function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Object3D,
   }
   progress.shaders += programs.size;
   const started = performance.now();
-  return askAfter.then(() => new Promise<void>((resolve) => {
+  await askAfter;
+  await new Promise<void>((resolve) => {
     const check = () => {
       for (const p of programs) {
         if (!p.isReady || p.isReady()) {
@@ -224,7 +252,7 @@ export function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Object3D,
       else setTimeout(check, 16);
     };
     check();
-  }));
+  });
 }
 
 let worldWarmDone: () => void = () => {};
@@ -298,10 +326,16 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D 
 /** Warm the shaders of the Strip's opening view once it's built (call before the first frame). */
 export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null): Promise<void> {
   performance.mark('strip-built');
+  // The build is over (main.ts took all its steps, and has its listeners by now): the text turns to "Loading the Strip…".
+  if (progress.step !== progress.steps) console.error(`The Strip's build took ${progress.step} of ${progress.steps} steps`);
+  progress.building = false;
+  showProgress(true);
+  // A window resized during a gap reached no listener: say so once more, when main.ts has them (this runs at the end of its module, the timer after it).
+  if (turns) setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
   // Lou parses while the GPU compiles the Strip. If he's still downloading after 2.5 s (a slow link), don't
   // hold the Strip back for him; if he's here and parsing, give him up to 5 s more.
   const askAfter = Promise.race([louParsed, sleep(2500).then(() => (louArrived ? Promise.race([louParsed, sleep(5000)]) : undefined))]);
-  warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter).then(() => {
+  warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter, 6).then(() => {
     performance.mark('strip-shaders-ready');
     worldWarmDone();
   });
