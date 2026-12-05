@@ -698,12 +698,13 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
     S.stats.wantedEscapes += 1;
     emit('wanted-escaped', { stars });
     degen.add(150 * stars, `Shook ${stars} star heat`);
-    sfx.playSteal();
+    soundscape.chase.escaped();
     showToast(stars >= 3 ? 'Animal Control lost the trail. They are telling everyone it was a raccoon.' : 'Animal Control gave up. Lou is a free cat again.');
     goals.check(S);
     save();
   },
   onStarsChanged: (n) => {
+    soundscape.chase.stars(n);
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
 });

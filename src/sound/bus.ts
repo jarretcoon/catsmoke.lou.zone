@@ -45,6 +45,8 @@ export interface Loop {
   at(x: number, y: number, z: number): void;
   /** The lowpass cutoff in Hz (only for a filtered loop): a wall between the sound and Lou muffles it. */
   cutoff(hz: number, tc?: number): void;
+  /** Play faster or slower (1 = as drawn): a siren passing by drops in pitch. */
+  rate(r: number, tc?: number): void;
   /** Fade out over about this many seconds, then stop and free it. */
   stop(fade?: number): void;
 }
@@ -401,6 +403,9 @@ class AudioBus {
       },
       cutoff: (hz, tc = 0.2) => {
         if (filter && !done) filter.frequency.setTargetAtTime(hz, ctx.currentTime, tc);
+      },
+      rate: (r, tc = 0.25) => {
+        if (!done) src.playbackRate.setTargetAtTime(r, ctx.currentTime, tc);
       },
       stop: (fade = 0.4) => {
         if (done) return;

@@ -1,12 +1,14 @@
 /**
  * What Lou's surroundings sound like, in one place: main.ts calls `soundscape.frame(...)` once a frame and this decides
  * the footsteps, take-off and landing, doors and the car door (steps.ts), the sound of the kind of place he is in (a
- * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts) and the music (music.ts).
+ * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts), the music (music.ts) and the
+ * chase (sirens, the helicopter: chase.ts).
  * The older one-shot effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
  */
 import { SoundFX } from '../audio';
 import { bus } from './bus';
 import { Captions } from './captions';
+import { Chase } from './chase';
 import { Music } from './music';
 import { Places } from './places';
 import { Steps } from './steps';
@@ -21,6 +23,7 @@ class Soundscape {
   readonly water = new Water();
   readonly music = new Music();
   readonly captions = new Captions();
+  readonly chase = new Chase();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;
   private quiet = 0;
@@ -48,7 +51,10 @@ class Soundscape {
    */
   frame(dt: number, started: boolean, mode: string, grounded: boolean, vel: { x: number; y: number; z: number }, pos: { x: number; y: number; z: number }, zone: string, indoors: boolean, gaitPhase: number, night: number, fx: number, fz: number): void {
     this.music.feed(started, night, this.places); // before the early return: the music plays on in the menu
-    if (dt <= 0 || !started || !bus.ctx) return; // the menu is open (dt 0), the title screen is up, or nothing has been touched yet
+    if (dt <= 0 || !started || !bus.ctx) {
+      this.chase.hold(); // the sirens do not play over a paused game
+      return; // the menu is open (dt 0), the title screen is up, or nothing has been touched yet
+    }
     // A little quiet after the game begins, so the spawn teleport and the first frames make no door sound or thud.
     const live = this.quiet >= 1 && bus.audible;
     if (this.quiet < 1) this.quiet += dt;
@@ -65,6 +71,7 @@ class Soundscape {
     }
     this.places.frame(dt, zone, pos.y, indoors, this.steps.surface, night);
     bus.listen(pos.x, pos.y, pos.z, fx, fz);
+    this.chase.frame(dt, pos.x, pos.y, pos.z, indoors);
     this.water.frame(dt, this.zones, pos.x, pos.y, pos.z, indoors);
   }
 }
