@@ -6,6 +6,7 @@ import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, 
 import { makePaverTexture } from './textures';
 import { looksUsable } from './usable';
 import { usableDoor } from './interiorKit';
+import { FORUM_FRONTS } from './forumShopsCatalogs';
 
 /**
  * Caesars Palace, indoors:
@@ -191,6 +192,10 @@ export function buildForumShops(b: WorldBuilder): void {
     k.box(stoneM, dx, FH - 0.55, dz, FW, 0.18, 0.4, ry);
     const [sx, sz] = P(0, 0.09);
     const tn = shop;
+    // the F walk-up at the door: each front sells what its gilt plate says (forumShopsCatalogs.ts)
+    const front = FORUM_FRONTS[TENANTS[tn]];
+    const [spx, spz] = P(0, 1.5);
+    b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(spx, 0, spz), radius: 2.6, label: front.label, catalog: front.catalog, hint: front.hint });
     k.at(signM, signQ(shop, 4.2, 0.52), sx, 5.73, sz, ry);
     shop = (shop + 1) % TENANTS.length;
     const [bx, bz] = P(0, 0.35);
