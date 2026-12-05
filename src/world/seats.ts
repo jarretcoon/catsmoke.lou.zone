@@ -33,6 +33,8 @@ export interface SeatSpot {
   yaw: number;
   /** The seat is a cushion inside a solid piece of furniture (a sofa with its own collider): it is not "buried in a wall". */
   furniture?: boolean;
+  /** He gets up behind the seat first, not in front (a couch round a fire pit: the front is the pit's rim). */
+  exitBack?: boolean;
   /** How far from the seat Lou can still press [G] (metres); the kind's own reach when not set. A sofa's collider holds him off. */
   reach?: number;
 }
@@ -132,7 +134,7 @@ export function exitFor(s: SeatSpot, world: SeatWorld): { x: number; z: number; 
   const right: [number, number] = [-fz * sideReach, fx * sideReach];
   const rear: [number, number] = [-fx * reach, -fz * reach];
   // a pool's edge looks at the water: step off to the side first
-  const tries = s.kind === 'edge' ? [left, right, rear, front] : [front, left, right, rear];
+  const tries = s.kind === 'edge' ? [left, right, rear, front] : s.exitBack ? [rear, left, right, front] : [front, left, right, rear];
   const steps = s.kind === 'cabana' ? [1, 1.7, 2.3] : [1, 1.6];
   for (const k of steps) {
     for (const [dx, dz] of tries) {
@@ -179,6 +181,24 @@ export function sofaSeats(b: { seat(s: SeatSpot): void }, x: number, z: number, 
   const slots = sofaSlots(len, taken);
   for (const u of slots) b.seat({ kind: 'bench', x: x + Math.cos(ry) * u, y: 0, z: z - Math.sin(ry) * u, h, yaw: ry, furniture: true, reach: 1.75 });
   return slots.length;
+}
+
+/**
+ * Where to sit on a curved couch: slots evenly along the arc of `radius` round (cx, cz) from angle a0 to a1 (radians; an angle a is the point
+ * (cx + r cos a, cz + r sin a)), about `spacing` metres apart, `margin` metres in from each end, each facing the centre. Pure.
+ */
+export function arcSlots(cx: number, cz: number, radius: number, a0: number, a1: number, spacing: number, margin = 0.5): Array<{ x: number; z: number; yaw: number }> {
+  const lo = Math.min(a0, a1) + margin / radius;
+  const hi = Math.max(a0, a1) - margin / radius;
+  const len = (hi - lo) * radius;
+  if (len < 0) return [];
+  const n = Math.max(1, Math.floor(len / spacing) + 1);
+  const out: Array<{ x: number; z: number; yaw: number }> = [];
+  for (let i = 0; i < n; i++) {
+    const a = n === 1 ? (lo + hi) / 2 : lo + ((hi - lo) * i) / (n - 1);
+    out.push({ x: cx + radius * Math.cos(a), z: cz + radius * Math.sin(a), yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+  }
+  return out;
 }
 
 /** Is the seat itself buried in a wall? (Cabana daybeds and the like are low, solid boxes that are meant to be lain on.) */
