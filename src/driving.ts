@@ -5,6 +5,7 @@ import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReac
 import { wadeCar } from './world/garageFlood';
 import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
+import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './driveGovernor';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
 
 export interface DriveInput {
@@ -39,6 +40,11 @@ export class PlayerDriving {
   /** The trailer of the rig Lou is driving. */
   private readonly boxT: Obb = { x: 0, z: 0, yaw: 0, hl: 7, hw: 1.3 };
   private readonly steerIn: DriveInput = { throttle: 0, steer: 0, handbrake: false };
+  /** The loader's answer to "how much road is built ahead". null (the compressed map, and the real one until streaming lands) leaves the governor off. */
+  roadSource: RoadAheadSource | null = null;
+  /** "The road ahead is the limit" (driveGovernor.ts): what the status line and the toast read. */
+  readonly governor = new DriveGovernor();
+  private readonly govIn: DriveInput = { throttle: 0, steer: 0, handbrake: false };
   /** Closing speed of the hardest hit this step (m/s), for the crash sound and the camera shake. */
   impact = 0;
   readonly velocity = new THREE.Vector3();
@@ -108,6 +114,7 @@ export class PlayerDriving {
     car.homeLane ??= car.laneX; // traffic judges a hijacked or ditched car by where it is, so it queues behind it
     this.spec = specOf(car);
     this.d.reset(car.mesh.rotation.y, car.speed * 0.5);
+    this.governor.reset();
     this.slopePitch = 0;
     const i = this.abandoned.findIndex((a) => a.car === car);
     if (i >= 0) this.abandoned.splice(i, 1);
@@ -159,8 +166,27 @@ export class PlayerDriving {
       this.steerIn.handbrake = input.handbrake;
       input = this.steerIn;
     }
+    // The road ahead is the limit: with a loader attached, throttle fades out at the speed that still lets the road be built (and the car stopped) in time.
+    const src = this.roadSource;
+    const build = src ? src.buildSeconds() : 0;
+    const gov = src ? this.governor.update(dt, { throttle: input.throttle, speed: d.forward, vmax: spec.vmax, roadAhead: src.residentAhead(car.mesh.position.x, car.mesh.position.z, d.heading, lookAhead(spec.vmax, build)), buildSeconds: build }) : null;
+    if (gov) {
+      this.govIn.throttle = gov.throttle;
+      this.govIn.steer = input.steer;
+      this.govIn.handbrake = input.handbrake;
+      input = this.govIn;
+    }
     d.step(spec, input, dt);
-    const wade = wadeCar(car.mesh.position, 1, dt); // a flooded garage drags on the car (1 on dry ground)
+    if (gov && gov.drag > 0) {
+      const nf = dragged(d.forward, gov.cap, gov.drag, dt);
+      if (nf !== d.forward) {
+        const k = nf / d.forward;
+        d.vx *= k;
+        d.vz *= k;
+        d.forward = nf;
+      }
+    }
+    const wade =wadeCar(car.mesh.position, 1, dt); // a flooded garage drags on the car (1 on dry ground)
     if (wade < 1) {
       d.vx *= wade;
       d.vz *= wade;
