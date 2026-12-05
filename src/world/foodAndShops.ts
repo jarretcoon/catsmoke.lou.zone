@@ -5,6 +5,7 @@ import { stairs } from './buildings';
 import { buildInNOut, buildWhataburger } from './food';
 import { basic, mat, mesh, neonSign, palmTree, planter } from './props';
 import { LedBoard, makePaverTexture } from './textures';
+import { looksUsable } from './usable';
 
 /**
  * Real Strip food + ABC Stores (Nov 2026):
@@ -50,6 +51,7 @@ function buildBlvd(b: WorldBuilder): void {
   const ledMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshBasicMaterial({ map: led.tex }));
   ledMesh.rotation.y = -Math.PI / 2;
   b.add(ledMesh, x0 - 0.35, 8.8, 280);
+  led.promises(x0, 280, [['ABC STORES']]); // ROOFTOP IN-N-OUT is a restaurant (b.restaurants), not a shop spot
   b.every((_dt, t) => led.draw(t));
   b.add(neonSign('B L V D', '#0a0a0a', '#ffffff', 14, 3, undefined, 0.4), x0 + 0.5, roofY + 2.4, 240, -Math.PI / 2);
 
@@ -121,6 +123,7 @@ function buildBlvd(b: WorldBuilder): void {
     cab.position.y = cabY + 1.3;
   });
   const top = roofY + 0.6;
+  looksUsable('escalator', 22, 307.5, { to: [24, 297], y: 0, toY: top }); // the glass elevator to the rooftop (the grand stair beside it is just stairs)
   b.rideables.push(
     {
       id: 'blvd-up',

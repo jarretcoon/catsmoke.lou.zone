@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, vcMat, type GateBox, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { canvasTex, fitText, mapGlow, mapLit, prng, uvScale, uvTo, type Px } from './themedKit';
 
 /*
@@ -58,6 +58,10 @@ export function hallShell(b: WorldBuilder, s: HallSpec): GateBox {
     for (const d of ds) {
       const g0 = d.at - d.width / 2;
       const g1 = d.at + d.width / 2;
+      // a doorway: Lou stands outside it (the wall's outward normal) and has to be able to walk through
+      const nx = side === 'east' ? 1 : side === 'west' ? -1 : 0;
+      const nz = side === 'south' ? 1 : side === 'north' ? -1 : 0;
+      usableDoor(alongZ ? fixed : d.at, alongZ ? d.at : fixed, nx, nz, 0, t / 2 + 1.5, t / 2 + 2);
       seg(cur, g0, 0, s.h);
       seg(g0, g1, d.h ?? 4.6, s.h);
       cur = g1;
@@ -573,6 +577,7 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
       }
     }
     // the open doorway: a darker lit interior
+    kitDoor(k, 0, 0.11);
     k.box(glowMat(), 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
     sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);

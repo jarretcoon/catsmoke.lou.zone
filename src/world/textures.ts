@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { releaseAfterUpload } from './textureKeep';
+import { looksUsable } from './usable';
 
 let texDetail = 1;
 /**
@@ -1377,6 +1378,24 @@ export class LedBoard {
   /** Add headliner slides (a performer silhouette in a spotlight, the name, the dates). */
   withShows(shows: LedShow[]): this {
     this.showList = shows;
+    return this;
+  }
+
+  /**
+   * What the pages of this board promise (the usable check, src/world/usable.ts, kind 'led'): where Lou stands to read it (x, z, world
+   * metres) and, per headline page that names something to go to (a show, a club, a restaurant, a store, a box office), the names it
+   * carries: a shop spot near it has to carry one of them, or the page looks usable and is not. A page with a brand, a greeting, a mall,
+   * a hotel, a price or a time promises nothing: leave it out. A page that lists several venues is one entry each.
+   * Every show slide says TICKETS ON SALE, so each one is a promise too, under its own name. `shows` (by slide name) gives the names a
+   * slide goes by instead (a headliner at a theater: the theater too; a name that would match the wrong spot), or `false` for a slide that
+   * is not a ticketed venue (a hotel, a pool, a ride).
+   */
+  promises(x: number, z: number, pages: string[][] = [], shows: Record<string, string[] | false> = {}): this {
+    for (const names of pages) looksUsable('led', x, z, { names });
+    for (const s of this.showList) {
+      const names = shows[s.name];
+      if (names !== false) looksUsable('led', x, z, { names: names ?? [s.name] });
+    }
     return this;
   }
 

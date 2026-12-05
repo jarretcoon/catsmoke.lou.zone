@@ -26,7 +26,22 @@ export function shardViews(views, shard) {
 }
 
 /** The Markdown summary (job summary and console) for a metrics.json object. */
-const USABLE_NAMES = { slot: 'slot cabinets', table: 'gaming tables', cage: 'cashier cages', atm: 'ATMs', sportsbook: 'sportsbook walls', bar: 'casino bars' };
+const USABLE_NAMES = {
+  slot: 'slot cabinets',
+  table: 'gaming tables',
+  cage: 'cashier cages',
+  atm: 'ATMs',
+  sportsbook: 'sportsbook walls',
+  bar: 'casino bars',
+  desk: 'hotel and service desks',
+  boxoffice: 'box offices',
+  valet: 'valet stands',
+  kiosk: 'kiosks',
+  door: 'doors',
+  escalator: 'escalators and lifts',
+  vehicle: 'vehicles',
+  led: 'LED pages',
+};
 const usableName = (kind) => USABLE_NAMES[kind] ?? kind;
 
 /**

@@ -4,6 +4,7 @@ import { viewer, type WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { facadeMaterial, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import { usableDoor } from './interiorKit';
 import { LedBoard } from './textures';
 import type { FacadeSpec } from './textures';
 import { basic, car, mat, mesh, neonSign, planter } from './props';
@@ -24,6 +25,7 @@ import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
 import { spawnGolfCart } from './rig';
+import { looksUsable } from './usable';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -1322,6 +1324,7 @@ function buildLuxor(b: WorldBuilder): void {
   const sand = mat(0xd2b48a, 0.85);
   const sandDark = mat(0xb39669, 0.85);
   // Walk-in doorway through the pavilion into the pyramid (z pz ± 3.1, 4.6 m tall)
+  usableDoor(-46, pz, 1, 0, 0, 1.5, 5);
   b.box(-49, 0, pz - 5.05, 6, 5.4, 3.9, sand, true);
   b.box(-49, 0, pz + 5.05, 6, 5.4, 3.9, sand, true);
   b.box(-49, 4.6, pz, 6, 0.8, 6.2, sand, true);
@@ -2131,6 +2134,7 @@ function buildBallpark(b: WorldBuilder): void {
   mg.beam(mat(0x222222, 0.5), boomB, v3(54, 14, 504), 0.03, 3);
   mg.beam(steel, v3(48.6, 13.4, 504), v3(59.4, 13.4, 504), 0.2, 5);
   b.collider(57.5, 62.5, 512.5, 519.5, 0, 3.2, true);
+  looksUsable('vehicle', 60, 516); // the crawler crane: Lou can walk up to it
 
   // Site dressing: trailers, porta-johns, steel stacks, light towers, cones
   b.box(30, 0, 518, 10, 3.2, 3.4, mat(0xeeeeee, 0.6), true);

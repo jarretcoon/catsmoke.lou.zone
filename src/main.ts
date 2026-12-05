@@ -2715,7 +2715,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
       for (const f of world.prebuild) f();
-      return usableReport(world);
+      // everything Lou can steal with [G]: the traffic and the far (instanced or parked) cars
+      const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
+      return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles }, moveCat);
     },
     /** Check and dev builds: how many canvas pictures were given back after upload and what is still held (src/world/textureKeep.ts). */
     textureStats,

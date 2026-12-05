@@ -8,7 +8,9 @@ import { stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
+import { decor } from './usable';
 import { CUT } from './i15Cut';
+import { looksUsable } from './usable';
 
 /**
  * Back of house: what's behind the resorts on the real Strip.
@@ -510,6 +512,7 @@ export function loadingDock(b: WorldBuilder, x0: number, x1: number, z0: number,
     else g.position.set(faceC, 0, a);
     g.rotation.y = rot;
     b.add(clutter(g));
+    decor('door', g.position.x + Math.sin(rot) * 1.5, g.position.z + Math.cos(rot) * 1.5, 'loading-dock roll-up door: back of house, a truck backs into it, nobody walks in');
     if (trucks.includes(i)) {
       const ci = Math.floor(R() * 4);
       const si = Math.floor(R() * 4);
@@ -576,6 +579,7 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   b.add(clutter(g));
+  decor('door', x + Math.sin(rot) * 1.5, z + Math.cos(rot) * 1.5, 'employee entrance: back of house, staff only (the smoking area beside it is the scenery)');
   lightPool(b, x + Math.sin(rot) * 2, z + Math.cos(rot) * 2, 6);
   // smoking area: concrete pad, bench, two urns, a sign, butts on the ground, two smokers pacing
   const sx = x + smokeDx;
@@ -1100,6 +1104,7 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   ex.rotation.y = 0.6;
   b.add(ex);
   b.collider(147, 153, 318, 326, 0, 3.4, true);
+  looksUsable('vehicle', 150, 322); // the lot's east side is open: Lou can walk up to it
   for (let i = 0; i < 4; i++) {
     const pile = new THREE.Mesh(new THREE.ConeGeometry(3 + i, 2 + i * 0.4, 9), mat(0xa88a62, 0.98));
     pile.position.set(140 + i * 8, 1 + i * 0.2, 345 - (i % 2) * 18);

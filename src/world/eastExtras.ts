@@ -46,6 +46,7 @@ export function horseshoeLedTower(b: WorldBuilder, x: number, z: number): void {
   core.rotation.y = Math.PI / 3 + Math.PI / 2;
   b.add(core);
   driveLed(b, led, x, y0 + fh / 2, z);
+  led.promises(x, z); // the show slides: WSOP, Ole Red, Jubilee!
   // base and legs
   b.add(mesh(new THREE.CylinderGeometry(apo * 2 + 0.15, apo * 2 + 0.25, y0, 3), frame, x, y0 / 2, z, true)).rotation.y = Math.PI / 3 + Math.PI / 2;
   b.collider(x - apo * 2, x + apo * 2, z - apo * 2, z + apo * 2, 0, y0 + fh, true);
@@ -182,6 +183,7 @@ export function vanderpumpFront(b: WorldBuilder, x0: number, x1: number, z0: num
   const south = mesh(new THREE.PlaneGeometry(10, lh), m, x0 + 5.2, y0 + lh / 2, z1 + 0.42);
   b.add(south);
   driveLed(b, led, x0, y0 + lh / 2, z1);
+  led.promises(x0, z1, [['GIADA']], { VANDERPUMP: false, 'SOLEIA BEACH': false }); // the hotel and its pool are places, not tickets
   const black = mat(0x141416, 0.45, 0.4);
   const gold = mat(0xb8903c, 0.3, 0.85);
   b.add(mesh(new THREE.BoxGeometry(0.6, lh + 0.5, 10.6), black, x0 - 0.12, y0 + lh / 2, z1 - 5.2));
@@ -222,6 +224,7 @@ export function linqPylon(b: WorldBuilder, x: number, z: number): void {
     b.add(placed(neonPanel(b, 'LINQ', w + 0.2, 1.3, { style: 'sans', color: '#2fe0e6', fill: '#eaffff', depth: 0.1, size: 0.8, spacing: 0.1 }), x, y0 + h + 1.4, z + s * 0.48, s > 0 ? 0 : Math.PI));
   }
   driveLed(b, led, x, y0 + h / 2, z);
+  led.promises(x, z, [["O'SHEAS"]]); // HIGH ROLLER is a ride, IN-N-OUT a restaurant: neither is a shop spot
 }
 
 /** Hexagon-tiled box (mauve and grey on white) with THE LINQ in thin white letters; magenta at night. */

@@ -4,6 +4,7 @@ import { makeCarpetTexture } from './textures';
 import { barCounter, blackjackTable, crapsTable, mat, mesh, rouletteTable, slotMachine } from './props';
 import { canopyStripeTexture, hieroglyphTexture, luxorCorridorAtlas, pyramidGlassTexture, signAtlas } from './grandTextures';
 import { gated, gold, Kit, kitAddObject, quad, texFloor, texMat } from './grandInteriors';
+import { decor, looksUsable } from './usable';
 
 /**
  * Inside the Luxor pyramid: the open atrium with the casino on its floor, a colonnade of papyrus
@@ -209,6 +210,8 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
       const [dx, dz] = P(rd);
       const len = 2 * rd;
       k.at(doorM, quad(len, step, 0, 0, len / 12, 1), dx + s.nx * 0.01, y + step / 2, dz + s.nz * 0.01, ry);
+      const [sx0, sz0] = P(rd - 1.2);
+      decor('door', sx0, sz0, 'hotel-room doors painted on the corridor wall texture: no rooms behind them, the floors are the pyramid scenery');
       // colliders: walkable slab, rail, door wall
       if (s.nz !== 0) {
         const z0 = s.nz > 0 ? pz - rb : pz + rr;
@@ -441,6 +444,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
     const topLanding = (out: THREE.Vector3) => out.set(top.x + sx * 0.9, yB + 0.05, top.z + sz * 0.9);
     const baseLanding = (out: THREE.Vector3) => out.set(base.x - sx * 1.6, 0.2, base.z - sz * 1.6);
     const facing = Math.atan2(sx, sz); // looking in along the corner diagonal
+    looksUsable('escalator', base.x, base.z, { to: [top.x + sx * 0.9, top.z + sz * 0.9], y: 0.2, toY: yB }); // an inclinator: ridden with [G]
     const sfx = i === 0 ? '' : `-${i + 1}`;
     b.rideables.push({
       id: `luxor-inclinator-up${sfx}`,

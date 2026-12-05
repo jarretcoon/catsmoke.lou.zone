@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { Kit, glowMat, vcMat } from './interiorKit';
 import { canvasTex } from './southKit';
@@ -323,4 +324,5 @@ export function inNOutFront(b: WorldBuilder, k: Kit): void {
   const store = glowPlane(storeSignTexture(), 1.9, 0.6);
   b.add(store, kx, 3.55, kz - 0.5, Math.PI);
   b.collider(kx - 1.15, kx + 1.15, kz - 0.6, kz + 0.6, 0, 3.3, true);
+  looksUsable('kiosk', kx, kz - 1.6); // the Company Store kiosk, window on its promenade (-z) face
 }

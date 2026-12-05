@@ -83,6 +83,7 @@ export function harrahsSigns(b: WorldBuilder): void {
   const z = -176;
   place(b, g, x, z, 0, [7.6, 1.6], top + 1.6);
   driveLed(b, led, x, 10, z);
+  led.promises(x, z, [['RUTH’S CHRIS']]); // and its show slides: The Improv, Mac King, Piano Bar
   // tower crown script (west face at x = 61)
   b.add(neonPanel(b, "Harrah's", 16, 4.2, { style: 'script', color: '#ffd24d', fill: '#f2c14e', bg: 0x6a0e16, depth: 0.4, size: 0.84 }), 60.75, 31.5, -165, -Math.PI / 2);
 }
@@ -171,6 +172,7 @@ export function venetianSigns(b: WorldBuilder): void {
   const z = -244.6;
   place(b, g, x, z, 0, [5.6, 1.2], top + 3);
   driveLed(b, led, x, 10, z);
+  led.promises(x, z, [['SPHERE']]); // and its show slides: Blue Man Group, Tao, Atomic Saloon (the gondolas are a ride)
   // facade + tower lettering: gold Roman letters
   b.add(letters(b, 'THE VENETIAN', 13, 2.0, { style: 'roman', fill: 'gold', edge: '#3a2608', spacing: 0.08 }), 38.7, 9.6, -276, -Math.PI / 2);
   b.add(letters(b, 'THE VENETIAN', 16, 2.6, { style: 'roman', fill: 'gold', edge: '#3a2608', spacing: 0.06 }), 87.5, 39.6, -266, -Math.PI / 2);
@@ -207,6 +209,7 @@ export function palazzoSigns(b: WorldBuilder): void {
   const z = -308;
   place(b, g, x, z, 0, [1.6, 1.6], top + 1);
   driveLed(b, led, x, 10, z);
+  led.promises(x, z, [['WOLFGANG PUCK']]); // and its show slides: Lavo, Palazzo Theatre
   b.add(letters(b, 'THE PALAZZO', 12, 1.8, { style: 'deco', fill: 'gold', edge: '#2a1a08', spacing: 0.1 }), 20.85, 7.2, -340, -Math.PI / 2);
   b.add(letters(b, 'PALAZZO', 16, 3.0, { style: 'deco', fill: 'gold', edge: '#2a1a08', spacing: 0.14 }), 57.85, 54, -350, -Math.PI / 2);
 }
@@ -418,6 +421,7 @@ export function excaliburSigns(b: WorldBuilder, x = -23.4, z = 476): void {
   b.add(g, x, 0, z);
   b.collider(x - tx - 1.05, x + tx + 1.05, z - 1.05, z + 1.05, 0, crownY + crownH / 2 + 1.6, true);
   driveLed(b, led, x, ledY + ledH / 2, z);
+  led.promises(x, z); // the show slides: Tournament of Kings, Thunder From Down Under (the free tram is a ride)
 }
 
 /** Gold gothic Excalibur letters for the tower face. */
@@ -528,6 +532,7 @@ export function luxorSigns(b: WorldBuilder, x = -23.4, z = 604): void {
   b.add(g, x, 0, z);
   b.collider(x - w / 2 - 2.1, x + w / 2 + 2.1, z - 1.2, z + 1.2, 0, cy + 3, true);
   driveLed(b, led, x, ledY + ledH / 2, z);
+  led.promises(x, z); // the show slides: Carrot Top, Blue Man Group, Fantasy
 }
 
 function rngSigns(seed: number): () => number {
@@ -581,6 +586,7 @@ export function mandalaySigns(b: WorldBuilder, x = -23.4, z = 650): void {
   g.add(part(new THREE.SphereGeometry(0.3, 10, 8), goldLeaf, 0, top + 1.6, 0));
   place(b, g, x, z, 0, [4.6, 1.2], top + 2);
   driveLed(b, led, x, 10, z);
+  led.promises(x, z, [['SHARK REEF']]); // and its show slides: Michelob Ultra Arena, House of Blues, Shark Reef
 }
 
 /** Gold MANDALAY BAY letters for a tower wing (faces +z). */

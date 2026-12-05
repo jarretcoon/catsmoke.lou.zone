@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { eventParkingCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { layRoad, pathTraffic, stripEnd, stripSidePhase, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
@@ -8,6 +9,7 @@ import { Merger, palmInto } from './southKit';
 import { CROSSWALKS, crosswalkPhase, ELVIS_PRESLEY_Z, STRIP } from './strip';
 import { FB } from './fontainebleauInterior';
 import { fontainebleauSign, streetBlade } from './stripSigns';
+import { decor } from './usable';
 
 /**
  * Elvis Presley Blvd (OSM way "Elvis Presley Boulevard"; map data © OpenStreetMap contributors): the street
@@ -74,6 +76,7 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
   // ---- the Diamond Lot's event entrance (south side): a ticket booth, the sign, a stop bar and the arrows
   const booth = mat(0xe9e6df, 0.55);
   b.box(LOT_X + 3.6, 0, EP_Z + 10.2, 1.7, 2.5, 2.1, booth, true);
+  looksUsable('boxoffice', LOT_X + 1.6, EP_Z + 10.2); // the event-parking booth, window on its west face
   fixtureSpot(b, { catalog: eventParkingCatalog(), label: 'Diamond Lot Event Parking', hint: 'an event pass, a hi-vis vest', x: LOT_X + 3.6, z: EP_Z + 10.2, radius: 3.2 });
   mg.box(dark, LOT_X + 3.6, 2.62, EP_Z + 10.2, 2.4, 0.24, 2.8, 0, true);
   mg.box(mat(0x16324f, 0.4, 0.4), LOT_X + 2.74, 1.55, EP_Z + 10.2, 0.06, 0.9, 1.3);
@@ -88,7 +91,10 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
 
   // ---- the Fontainebleau's south face (north side): its name, the service doors
   b.add(fontainebleauSign(b, 12, 2.2), 38, 10.9, FB_FACE, 0); // above the upper blue band (northStrip.ts)
-  for (const x of [32.8, 43.2]) mg.box(dark, x, 1.7, FB_FACE - 0.01, 5.2, 3.4, 0.1);
+  for (const x of [32.8, 43.2]) {
+    mg.box(dark, x, 1.7, FB_FACE - 0.01, 5.2, 3.4, 0.1);
+    decor('door', x, FB_FACE + 1.5, 'Fontainebleau service and delivery doors: back of house, not a way in');
+  }
   sign(b, 'SERVICE • DELIVERIES', 4.4, 0.7, 38, 3.2, FB_FACE - 0.01, 0, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   for (const x of [26, 49, 58, 70, 82, 92]) palmInto(mg, x, EP_Z - 8.8, 7.4, 735 + x, 0);
 
