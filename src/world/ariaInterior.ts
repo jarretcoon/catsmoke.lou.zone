@@ -7,6 +7,7 @@ import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLi
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pottedPalm } from './walkinKit';
 import './walkinCatalogs3';
+import { sofaSeats } from './seats';
 
 /*
  * ARIA, walk-in (build 6). The empty court under the crescent tower (x -104..-62, z 256..304) is the casino now:
@@ -235,6 +236,11 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'aria-gift', position: new THREE.Vector3(-65.6, 0, 266.4), radius: 2.2, label: 'Aria Gift Shop', hint: 'quiet things in graphite and bronze' });
   b.collider(-81, -80.4, 291.4, iz1 - 0.2, 0, 3, true); // the High Limit glass wall, east side
   b.collider(-91.6, -91, 291.4, iz1 - 0.2, 0, 3, true); // ... west side (the room opens onto the casino at z 291)
+
+  // the lobby sofas and the High Limit one are seats (registered here, not in the lazy dressing below, so pruneSeats sees them; 0.52 = cushion top)
+  sofaSeats(b, -90, 265.8, 0, 2.8, 0.52, [-0.7]);
+  sofaSeats(b, -80, 265.8, 0, 2.8, 0.52, [0]);
+  sofaSeats(b, -85.5, 302.6, Math.PI, 5.2, 0.52);
 
   // ---- dressing (lazy, door-gated)
   const sheet = new SignSheet([1024, 2048]);
