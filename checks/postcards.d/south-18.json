@@ -1,0 +1,5 @@
+[
+  {"id": "south-polaris-absolute-day", "label": "Absolute Amusements, 4630 Polaris Ave: the sign on the warehouse office's Polaris face, seen from the road (day)", "time": "day", "tp": [-296, 0.3, 304], "cam": [-1.57, 0.2, 10], "maxCalls": 1302},
+  {"id": "south-polaris-absolute-night", "label": "Absolute Amusements, 4630 Polaris Ave, at night (night)", "time": "night", "tp": [-296, 0.3, 304], "cam": [-1.57, 0.2, 10], "maxCalls": 1259},
+  {"id": "south-polaris-plaza-day", "label": "Polaris Business Plaza, 4625 Polaris Ave: the monument sign on the west verge facing the road (day)", "time": "day", "tp": [-298, 0.3, 297], "cam": [1.57, 0.2, 9], "maxCalls": 219}
+]

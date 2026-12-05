@@ -6,6 +6,7 @@ import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import * as LL from '../src/layoutLabel.ts';
 import * as P from '../src/padRead.ts';
 import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
@@ -640,6 +641,47 @@ test('a long leg gets its times, a short one does not', () => {
   assert.equal(T.legEtas(0).long, false);
 });
 
+// ---------------------------------------------------------------- what a key is called on this keyboard (src/layoutLabel.ts)
+// The game binds keys by position (KeyW), so on AZERTY the key it calls W is printed Z, and on Dvorak it is a comma.
+const makeLayout = (o) => new Map(Object.entries(o));
+const QWERTY_MAP = makeLayout(Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz'].map((c) => [`Key${c.toUpperCase()}`, c])));
+const AZERTY_MAP = makeLayout({ ...Object.fromEntries(QWERTY_MAP), KeyA: 'q', KeyQ: 'a', KeyW: 'z', KeyZ: 'w', KeyM: ',', Semicolon: 'm', Comma: ';' });
+const DVORAK_MAP = makeLayout({ ...Object.fromEntries(QWERTY_MAP), KeyW: ',', KeyE: '.', KeyR: 'p', KeyS: 'o', KeyD: 'e', KeyF: 'u', KeyG: 'i', KeyA: 'a', KeyQ: "'" });
+test('a US keyboard prints the letters the game was written with', () => {
+  assert.equal(LL.layoutDiffers(QWERTY_MAP), false);
+  assert.equal(LL.layoutLabel('KeyW', QWERTY_MAP), 'W');
+  assert.equal(LL.layoutDiffers(null), false, 'no layout known: the default names stay');
+});
+test('AZERTY and Dvorak are told apart, key by key', () => {
+  assert.equal(LL.layoutDiffers(AZERTY_MAP), true);
+  assert.equal(LL.layoutDiffers(DVORAK_MAP), true);
+  assert.deepEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => LL.layoutLabel(c, AZERTY_MAP)), ['Z', 'Q', 'S', 'D'], 'AZERTY: Z Q S D where the game says W A S D');
+  assert.deepEqual(['KeyW', 'KeyA', 'KeyS', 'KeyD'].map((c) => LL.layoutLabel(c, DVORAK_MAP)), [',', 'A', 'O', 'E'], 'Dvorak');
+  assert.equal(LL.layoutLabel('KeyM', AZERTY_MAP), ',', 'a mark is shown as it is printed');
+});
+test('only letters and marks follow the layout: Space, Shift, arrows, digits and dead keys do not', () => {
+  for (const c of ['Space', 'ShiftLeft', 'ArrowUp', 'Digit1', 'Enter', 'Tab']) assert.equal(LL.layoutLabel(c, AZERTY_MAP), null, c);
+  assert.equal(LL.layoutLabel('KeyA', makeLayout({ KeyA: '' })), null, 'no answer');
+  assert.equal(LL.layoutLabel('KeyA', makeLayout({ KeyA: 'ab' })), null, 'a dead key or a string is not one printed character');
+  assert.equal(LL.layoutLabel('KeyW', makeLayout({ KeyW: 'ц' })), 'Ц', 'Cyrillic is shown as printed');
+});
+test('a key press teaches a label: a letter or a mark only', () => {
+  assert.equal(LL.learnKey('KeyW', 'z'), 'Z');
+  assert.equal(LL.learnKey('KeyW', 'Z'), 'Z', 'shifted or caps lock');
+  assert.equal(LL.learnKey('KeyQ', 'a'), 'A');
+  assert.equal(LL.learnKey('Comma', ';'), ';');
+  for (const [c, k] of [['KeyW', 'Dead'], ['KeyW', 'Process'], ['KeyW', '1'], ['KeyW', ' '], ['KeyW', ''], ['Space', ' '], ['Digit1', '&'], ['ArrowUp', 'ArrowUp'], ['Enter', 'Enter']]) assert.equal(LL.learnKey(c, k), null, `${c} ${JSON.stringify(k)}`);
+});
+test('learned letters lay over the keyboard API, and the API fills what has not been pressed', () => {
+  const learnt = new Map([['KeyW', 'Z']]);
+  const m = LL.mergedLayout(DVORAK_MAP, learnt);
+  assert.equal(m.get('KeyW'), 'Z', 'a pressed key is what it said');
+  assert.equal(m.get('KeyS'), 'o', 'an unpressed key comes from the API');
+  assert.equal(LL.mergedLayout(null, new Map()).get('KeyW'), undefined);
+  assert.equal(LL.layoutDiffers(LL.mergedLayout(null, new Map([['KeyW', 'W'], ['KeyA', 'A']]))), false, 'pressing keys on a US keyboard changes nothing');
+  assert.equal(LL.layoutDiffers(LL.mergedLayout(null, new Map([['KeyW', 'Z']]))), true, 'one AZERTY key is enough to know');
+});
+
 // ---------------------------------------------------------------- the speed governor (6b-3)
 test('the cap at the plan\'s worked examples', () => {
   const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);
@@ -863,7 +905,7 @@ const circle = (spec, mph, secs = 5, dt = FRAME) => {
   return { ft: (sp / rate) * FT, slipDeg: (slip * 180) / Math.PI, mph: sp * MPH };
 };
 const FEEL_CLASSES = M.CLASSES;
-const CARS = ['sedan', 'taxi', 'suv', 'sport', 'limo'];
+const CARS = ['sedan', 'taxi', 'suv', 'sport', 'limo', 'cruiser', 'animal'];
 // [stop from 60 mph (feet), circle at 5 mph (feet), circle at 30 mph (feet) or null where the vehicle is too slow for it]
 const FEEL_WINDOW = {
   sedan: [[60, 140], [15, 26], [30, 75]],
@@ -871,6 +913,9 @@ const FEEL_WINDOW = {
   suv: [[65, 150], [17, 28], [32, 80]],
   sport: [[55, 130], [15, 26], [28, 70]],
   limo: [[75, 170], [22, 34], [40, 90]],
+  // the chase vehicles: the Metro cruiser is a quick sedan, the Animal Control van an SUV
+  cruiser: [[55, 135], [15, 26], [28, 72]],
+  animal: [[65, 150], [17, 28], [32, 80]],
   truck: [[90, 220], [27, 40], [50, 110]],
   semi: [[100, 260], [37, 52], [60, 130]],
   bus: [[70, 200], [37, 52], [60, 130]],

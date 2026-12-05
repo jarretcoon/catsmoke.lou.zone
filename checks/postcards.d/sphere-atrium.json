@@ -1,0 +1,10 @@
+[
+  {
+    "id": "sphere-atrium-aura-night",
+    "label": "Sphere atrium: an Aura on its plinth between the Earth and the Eye globes, glossy black floor, cyan balcony bands (night)",
+    "time": "night",
+    "tp": [182, 0.3, -351.4],
+    "cam": [1.5708, 0.15, 4.2],
+    "maxCalls": 1170
+  }
+]
