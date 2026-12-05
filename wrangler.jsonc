@@ -16,9 +16,16 @@
   },
   // Anonymous game stats (Workers Analytics Engine, switched on for the account 11/26). The live site writes
   // to catsmoke_stats; PR previews write to their own dataset so they never touch the real numbers.
-  "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "catsmoke_stats" }],
+  "analytics_engine_datasets": [
+    { "binding": "STATS", "dataset": "catsmoke_stats" },
+    // Anonymous crash reports (public/boot.js -> POST /api/error, README "Crash reports"); previews write to their own dataset.
+    { "binding": "ERRORS", "dataset": "catsmoke_errors" }
+  ],
   // `wrangler preview` (the PR preview builds) needs this block; Preview bindings come from here.
   "previews": {
-    "analytics_engine_datasets": [{ "binding": "STATS", "dataset": "catsmoke_stats_preview" }]
+    "analytics_engine_datasets": [
+      { "binding": "STATS", "dataset": "catsmoke_stats_preview" },
+      { "binding": "ERRORS", "dataset": "catsmoke_errors_preview" }
+    ]
   }
 }

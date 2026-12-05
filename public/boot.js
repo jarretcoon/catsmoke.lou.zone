@@ -42,6 +42,7 @@
   }
 
   window.__showFatal = function (kind, detail) {
+    crashReport('fatal', kind, detail, '', '');
     var card = $('fatal');
     if (!card || shown) return;
     shown = true;
@@ -77,6 +78,137 @@
     }
   });
 
+  // ---- Crash reports (README "Crash reports", worker/index.ts). When the game's own code throws or the game can't start,
+  // one small anonymous report goes to /api/error: what failed (the message, and the first frames as file paths and line
+  // numbers), the game version, the kind of device, the browser and system family (like "chrome" and "windows", not the
+  // user agent), the graphics setting, the graphics card maker and where in the load the page was. No IP address, ID or
+  // cookie is stored. Same rules as the stats: Do Not Track, Global Privacy Control or ?stats=0 send nothing, a local
+  // server (the dev server, the PR check) sends nothing unless asked with ?stats=1. At most 5 per page; the same one once.
+  var REPORT_URL = '/api/error';
+  try {
+    REPORT_URL = new URL('api/error', document.currentScript.src).href;
+  } catch (e) {}
+  var GAME_VERSION = '';
+  try {
+    GAME_VERSION = document.querySelector('meta[name="cs-version"]').content;
+  } catch (e) {}
+  var reportsSent = 0;
+  var reportsSeen = {};
+  var lastJsMessage = '';
+  // Besides the error text, the browser family, the system family and the graphics card maker, a report carries these five extras. Each one is a
+  // switch: false and it is neither read nor sent. README "Crash reports" and public/privacy.html list the same ones; the Worker adds the country
+  // (CRASH_COUNTRY in worker/index.ts).
+  var EXTRAS = { version: true, device: true, quality: true, phase: true, frames: true };
+
+  function reportingOn() {
+    try {
+      var n = navigator;
+      if (n.doNotTrack === '1' || window.doNotTrack === '1' || n.msDoNotTrack === '1' || n.globalPrivacyControl === true) return false;
+      if (typeof n.sendBeacon !== 'function') return false;
+      var force = new URLSearchParams(location.search).get('stats');
+      if (force === '0') return false;
+      if (/^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname)) return force === '1';
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** A message with web addresses cut down to their path (no host, no query), e-mail-like text gone, control characters gone, at most n characters. */
+  function scrub(s, n) {
+    s = String(s === null || s === undefined ? '' : s)
+      .replace(/https?:\/\/[^\s'")]+/g, function (u) {
+        var m = /^https?:\/\/[^\/]+(\/[^?#]*)/.exec(u);
+        return m ? m[1] : '';
+      })
+      .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, '[address]')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .replace(/^ | $/g, '');
+    return s.slice(0, n);
+  }
+
+  /** The first three frames in the game's own files, as /assets/index-abc.js:12:345 (functions and hosts left out). */
+  function framesOf(stack) {
+    var out = [];
+    var lines = String(stack || '').split('\n');
+    for (var i = 0; i < lines.length && out.length < 3; i++) {
+      var m = /(\/(?:assets|src)\/[^\s)?#:]+)(?:\?[^\s):]*)?:(\d+):(\d+)/.exec(lines[i]);
+      if (m) out.push(m[1] + ':' + m[2] + ':' + m[3]);
+    }
+    return out;
+  }
+
+  /** Browser and system family, nothing finer (the user agent itself is neither kept nor sent). */
+  function family() {
+    var u = navigator.userAgent || '';
+    var b = /Edg\//.test(u) ? 'edge' : /OPR\/|Opera/.test(u) ? 'other' : /Firefox\/|FxiOS\//.test(u) ? 'firefox' : /Chrome\/|CriOS\//.test(u) ? 'chrome' : /Safari\//.test(u) ? 'safari' : 'other';
+    var o = /Windows/.test(u) ? 'windows' : /iPhone|iPad|iPod/.test(u) ? 'ios' : /Android/.test(u) ? 'android' : /CrOS/.test(u) ? 'chromeos' : /Mac OS X|Macintosh/.test(u) ? 'mac' : /Linux/.test(u) ? 'linux' : 'other';
+    return [b, o];
+  }
+
+  function deviceClass() {
+    try {
+      var mq = function (q) {
+        return typeof matchMedia === 'function' && matchMedia(q).matches;
+      };
+      if (mq('(any-pointer: fine)') || !mq('(any-pointer: coarse)')) return 'desktop';
+      return Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /** kind: js | promise | frame | fatal. For a fatal, `fatal` is the card's kind (files, webgl, old, model, crash). */
+  function crashReport(kind, fatal, message, where, stack) {
+    try {
+      if (reportsSent >= 5 || !reportingOn()) return;
+      var frames = framesOf(stack);
+      if (kind === 'promise' && !frames.length) return; // a rejection that never touched the game's own files is not ours
+      var msg = scrub(message, 200);
+      if (kind === 'js') lastJsMessage = msg;
+      if (kind === 'fatal' && fatal === 'crash' && msg === lastJsMessage) return; // the error event already said it
+      var site = where || frames[0] || '';
+      var key = kind + '|' + fatal + '|' + msg + '|' + site;
+      if (reportsSeen[key]) return;
+      reportsSeen[key] = 1;
+      var ctx = {};
+      try {
+        ctx = (typeof window.__catCtx === 'function' && window.__catCtx()) || {};
+      } catch (e) {}
+      var fam = family();
+      reportsSent++;
+      navigator.sendBeacon(
+        REPORT_URL,
+        JSON.stringify({
+          s: 1,
+          k: kind,
+          f: fatal || '',
+          msg: msg,
+          src: EXTRAS.frames ? site : '',
+          stack: EXTRAS.frames ? frames.join(' < ') : '',
+          ver: EXTRAS.version ? GAME_VERSION : '',
+          dev: EXTRAS.device ? deviceClass() : '',
+          br: fam[0],
+          os: fam[1],
+          q: EXTRAS.quality ? ctx.q || '' : '',
+          phase: EXTRAS.phase ? ctx.phase || (window.__catAlive ? 'title' : 'boot') : '',
+          gpu: ctx.gpu || '',
+        })
+      );
+    } catch (e) {}
+  }
+
+  /** For the game's own code (src/fatal.ts reportCrash): an error it caught and logged, like a frame that threw. */
+  window.__catReport = function (kind, err) {
+    crashReport(kind, '', err && err.message ? err.message : err, '', err && err.stack);
+  };
+
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason;
+    crashReport('promise', '', r && r.message ? r.message : r, '', r && r.stack);
+  });
+
   // A file of the game didn't download (or came back as the wrong type): reload once by itself (a deploy replaces the
   // hashed files, so a page that was open across one needs the new page), then say so.
   function filesFailed(url) {
@@ -101,8 +233,13 @@
         if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet/.test(t.rel))) filesFailed(t.src || t.href);
         return;
       }
+      var file = e.filename || '';
+      if (/\/(assets|src)\//.test(file)) {
+        var p = /^https?:\/\/[^\/]+(\/[^?#]*)/.exec(file);
+        crashReport('js', '', e.message, (p ? p[1] : '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0), e.error && e.error.stack);
+      }
       // The game's own code threw while the page was still starting up.
-      if (!window.__catAlive && /\/(assets|src)\//.test(e.filename || '')) window.__showFatal('crash', e.message);
+      if (!window.__catAlive && /\/(assets|src)\//.test(file)) window.__showFatal('crash', e.message);
     },
     true
   );
