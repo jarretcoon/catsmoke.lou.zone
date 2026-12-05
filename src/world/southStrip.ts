@@ -24,6 +24,7 @@ import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
 import { spawnGolfCart } from './rig';
+import { looksUsable } from './usable';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -2131,6 +2132,7 @@ function buildBallpark(b: WorldBuilder): void {
   mg.beam(mat(0x222222, 0.5), boomB, v3(54, 14, 504), 0.03, 3);
   mg.beam(steel, v3(48.6, 13.4, 504), v3(59.4, 13.4, 504), 0.2, 5);
   b.collider(57.5, 62.5, 512.5, 519.5, 0, 3.2, true);
+  looksUsable('vehicle', 60, 516); // the crawler crane: Lou can walk up to it
 
   // Site dressing: trailers, porta-johns, steel stacks, light towers, cones
   b.box(30, 0, 518, 10, 3.2, 3.4, mat(0xeeeeee, 0.6), true);

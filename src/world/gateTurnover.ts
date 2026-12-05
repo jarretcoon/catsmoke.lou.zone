@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import { viewer, type WorldBuilder } from './builder';
 import { mat } from './props';
+import { looksUsable } from './usable';
 
 /**
  * Gate turnovers at Terminal 1's first two gates. Between flights the ground crew works the parked jet: a baggage
@@ -43,6 +44,10 @@ export function buildGateTurnovers(b: WorldBuilder, gates: number[], noseZ: numb
     const truck = fuelTruck();
     b.scene.add(truck);
     movers.push({ g: truck, x: gx - 10.2, z: noseZ + 23, run: 20, period: 64, offset: 20 + i * 27, dwell: 30, out: 8, gone: 10, bx: 0, by: 2.7, bz: 2.6 });
+
+    // the usable check: the two vehicles at the spots they stand in (they drive off on the clock)
+    looksUsable('vehicle', gx + 5.5, noseZ + 21.6);
+    looksUsable('vehicle', gx - 10.2, noseZ + 23);
 
     belts.push({ x: gx + 2.2, phase: i * 0.17 });
   }

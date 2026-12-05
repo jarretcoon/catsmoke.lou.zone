@@ -10,6 +10,7 @@ import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
 import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
 import { buildSphereDistrict } from './sphereDistrict';
 import { LedBoard } from './textures';
+import { looksUsable } from './usable';
 
 /**
  * Sphere at the Venetian, game scale (the real one is 157 m wide × 112 m tall; this one is 52 × 37 m,
@@ -1013,6 +1014,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     for (const [x0, x1] of flights) statics.add(bx(x1 - x0, 0.12, escRun, stepMat, (x0 + x1) / 2, top - 0.06, za - escRun / 2));
     b.collider(CX - 15.5, CX - 13.35, CZ + za - escRun, CZ + za, 0, top);
   }
+  for (const [x0, x1] of flights) looksUsable('escalator', CX + (x0 + x1) / 2, CZ + escZ0 + 0.2, { to: [CX - 14.5, CZ - 14.8], y: 0, toY: escTop }); // both climb the stepped collider (a greeter robot stands a metre ahead of the left one's mouth)
   const escLen = Math.hypot(escZ0 - escZ1, escTop);
   const escAng = Math.atan2(escTop, escZ0 - escZ1);
   for (const [x0, x1] of flights) {
