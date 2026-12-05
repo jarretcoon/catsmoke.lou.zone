@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { crosswalk, layRoad, pathTraffic, signal, stopBar, stripEnd, stripSidePhase, SIDE_CLOCK, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
-import { usableDoor } from './interiorKit';
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
@@ -79,13 +78,16 @@ function buildFashionShowDr(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): 
   // where it meets Spring Mountain Rd behind the mall
   crosswalk(mg, road, road.len - 4.2);
 
-  // ---- Fashion Show's north face (z −475.3): the mall's name and the north entrance, the garage ramp (Dillard's name is on its own north face, fashionShowAnchors.ts)
+  // ---- Fashion Show's north face (z −475.3): the mall's name, the food court's windows, the garage ramp (Dillard's name is on its own north face, fashionShowAnchors.ts)
   const fz = -475.35;
   sign(b, 'FASHION SHOW', 13, 1.8, -77, 10.2, fz, Math.PI, { style: 'thin', fill: '#ffffff', spacing: 0.22 });
   const glass = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1e2a36, roughness: 0.12, metalness: 0.4, emissive: 0xffe2b0, emissiveIntensity: 0.05 }), 0.05, 0.8);
-  mg.box(glass, -86, 2.2, fz + 0.06, 16, 4.0, 0.1);
-  usableDoor(-86, fz, 0, -1, 0, 1.5, 2.5);
-  mg.box(mat(0x2a2c30, 0.55, 0.3), -86, 4.5, fz - 1.4, 18, 0.35, 2.8, 0, true); // north-entrance canopy
+  // the food court's windows: the counters stand right behind this glass, so it is not a door (a sill, panes from 1.2 m, a mullion every 2 m, an awning over them)
+  const frame = mat(0x2a2c30, 0.5, 0.4);
+  mg.box(glass, -86, 2.7, fz + 0.06, 16, 3.0, 0.1);
+  mg.box(frame, -86, 1.1, fz - 0.04, 16.4, 0.2, 0.3);
+  for (let i = 0; i <= 8; i++) mg.box(frame, -94 + i * 2, 2.7, fz - 0.04, 0.12, 3.0, 0.14);
+  mg.box(mat(0x2a2c30, 0.55, 0.3), -86, 4.5, fz - 1.4, 18, 0.35, 2.8, 0, true); // awning over the windows
   for (const x of [-94, -78]) mg.box(mat(0xd8d6d0, 0.6), x, 2.2, fz - 2.6, 0.35, 4.4, 0.35);
   sign(b, 'SELF PARKING • ENTER', 5.4, 0.7, GATE_X + 0.5, 3.1, fz, Math.PI, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.7 });
   mg.box(mat(0x2a2c30, 0.8), GATE_X + 0.5, 1.6, fz + 0.04, 6, 3.2, 0.1);

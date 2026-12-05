@@ -508,12 +508,12 @@ function buildFashionShow(b: WorldBuilder): void {
   const dome = mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe4e9ee, 0.3, 0.6), cx, cy, cz, true);
   dome.scale.set(rx, 1.9, rz);
   b.add(dome);
-  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', "NORDSTROM • SAKS • NEIMAN MARCUS • MACY'S"], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
+  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', 'ZARA • SEPHORA • NIKE • APPLE'], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
   const under = mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: cloudLed.tex }), cx, cy - 0.03, cz);
   under.rotation.x = HALF_PI;
   under.scale.set(rx * 0.98, rz * 0.98, 1);
   b.add(under);
-  cloudLed.promises(cx, cz, [['NORDSTROM'], ['SAKS'], ['NEIMAN MARCUS'], ["MACY'S"]]);
+  cloudLed.promises(cx, cz, [['ZARA'], ['SEPHORA'], ['NIKE'], ['APPLE']]); // the four department-store anchors are facades with no door: the page names shops that work
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x9fe0ff });
   const edge = mesh(new THREE.CylinderGeometry(1, 1, 0.45, 48, 1, true), edgeMat, cx, cy + 0.15, cz);
   edge.scale.set(rx + 0.02, 1, rz + 0.02);
@@ -2131,11 +2131,11 @@ function buildMonorail(b: WorldBuilder): void {
       if (state === 'dwell') return `Doors open — departing ${legDir > 0 ? 'northbound' : 'southbound'} in ${Math.max(0, Math.ceil(timer))}s`;
       if (state === 'turn') return 'End of the line — the operator switches ends…';
       if (state === 'back') return 'Next stop: Convention Center';
-      return legDir > 0 ? 'Northbound toward SAHARA Las Vegas' : "Southbound toward Harrah's/The LINQ";
+      return legDir > 0 ? 'Northbound to the end of the line' : 'Southbound back to Convention Center';
     },
   });
 
-  // Decorative continuation to the SAHARA station beyond the north edge
+  // The viaduct runs on past the end of the line toward the Sahara: no train goes there and there is no stop, so no station sign
   const ext = new THREE.CatmullRomCurve3(
     [new THREE.Vector3(beamX, BEAM_TOP, -792), new THREE.Vector3(beamX, BEAM_TOP, -850), new THREE.Vector3(170, BEAM_TOP, -886), new THREE.Vector3(132, BEAM_TOP, -904), new THREE.Vector3(106, BEAM_TOP, -908)],
     false,
@@ -2152,7 +2152,6 @@ function buildMonorail(b: WorldBuilder): void {
   }
   extParts.push(mesh(new THREE.BoxGeometry(10, 0.9, 30), deck, 100, PLAT - 0.45, -908), mesh(new THREE.BoxGeometry(12, 0.4, 32), mat(0xf2f4f6, 0.4, 0.4), 101, PLAT + 4, -908));
   mergeAdd(b, extParts, false);
-  b.add(neonSign('SAHARA LAS VEGAS', '#0b2a5a', '#ffffff', 8, 1.1, 'MONORAIL STATION', 0.1), 100, PLAT + 2.6, -893, 0);
 }
 
 // =============================================================== Fontainebleau (tallest in Nevada)

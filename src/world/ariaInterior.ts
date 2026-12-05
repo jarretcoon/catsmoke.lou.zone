@@ -227,8 +227,9 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'aria-bardot', position: new THREE.Vector3(ix0 + 8.3, 0, 280), radius: 2.4, label: 'Bardot Brasserie', hint: 'a French brasserie off the casino floor' });
   fixtureSpot(b, { catalog: deskCatalog('Aria'), label: 'Aria Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: -97, z: DESK.z, ex: -71, ez: DESK.z, radius: 2.4 });
   POKER_AT.forEach(([x, z], i) => {
-    if (i === 2) return; // the Ivey Room's cube stands there
-    fixtureSpot(b, { catalog: pokerCatalog('Aria'), label: `Aria Poker Table ${i < 2 ? i + 1 : 3}`, hint: 'a private game, buy in for a hand', x, z, radius: 2.4, gaming: true });
+    // the Ivey Room's glass cube stands at the third place: one private game, the same buy-in (so the sign over it is not a lie)
+    const ivey = i === 2;
+    fixtureSpot(b, { catalog: pokerCatalog('Aria'), label: ivey ? 'The Ivey Room (private game)' : `Aria Poker Table ${i < 2 ? i + 1 : 3}`, hint: ivey ? 'a glass cube, one seat open' : 'a private game, buy in for a hand', x, z, radius: 2.4, gaming: true });
   });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-sports', position: new THREE.Vector3(-71.5, 0, 289.6), radius: 2.4, label: 'Sports Book Window', hint: 'bet slips, wings and a pennant' });
   b.shopSpots.push({ kind: 'store', catalog: 'aria-gift', position: new THREE.Vector3(-65.6, 0, 266.4), radius: 2.2, label: 'Aria Gift Shop', hint: 'quiet things in graphite and bronze' });

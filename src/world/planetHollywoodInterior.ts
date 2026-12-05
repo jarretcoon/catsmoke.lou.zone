@@ -4,6 +4,8 @@ import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitDoor, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, pile } from './walkinKit';
+import { fixtureSpotLocal } from './walkinFixtures';
+import { storeShop } from './storefrontCatalogs';
 import './walkinCatalogsPH';
 
 /*
@@ -558,6 +560,8 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
     // ---- PH Live: a gold portal in the east wall, posters either side
     k.at(ix1 - 0.3, 0, LIVE_Z, -Math.PI / 2, () => {
       kitDoor(k, 0, 0.05); // the portal
+      const live = storeShop(b, 'ph-live'); // F at the portal: the box office's menu, a metre out from the gold frame
+      fixtureSpotLocal(b, k, { catalog: live.catalog, label: live.label, hint: live.hint, lx: 0, lz: 1.0, radius: 2.1 });
       k.box(vcMat(0.3, 0.4), 0x0a0612, 0, 3.2, 0.05, 8.6, 6.4, 0.1);
       for (const s of [-1, 1]) k.box(vcMat(0.3, 0.8), 0xd4af37, s * 4.3, 3.2, 0.12, 0.28, 6.4, 0.2);
       k.box(vcMat(0.3, 0.8), 0xd4af37, 0, 6.5, 0.12, 8.9, 0.3, 0.22);

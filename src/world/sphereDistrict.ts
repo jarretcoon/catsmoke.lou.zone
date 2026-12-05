@@ -8,6 +8,8 @@ import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
 import { bench, desertPlantKit, mat, mesh, palmTree, signalLamps, trafficSignal, trashCan } from './props';
 import { CX, CZ } from './sphere';
+import { buildExpoCornerSign, buildSphereTotems } from './sphereSigns';
+import { BAY, EXPO, KOVAL_CTRL, KOVAL_JOIN_Z, KOVAL_N, KOVAL_X, MAN_X, MINOR_HALF, SANDS_HALF, SANDS_Z, WEST_Z } from './sphereSiteLayout';
 import { fitFont, letterFace, letters, placed } from './signKit';
 import { streetBlade } from './stripSigns';
 import { parkingLotMaterial, worldPlane } from './streetTextures';
@@ -39,18 +41,10 @@ import { makeGravelTexture, makeRoadPaintTexture, rng } from './textures';
 // ---------------------------------------------------------------- layout (game metres)
 // The Sphere stands where OpenStreetMap puts it (centre 197, -355: sphere.ts) and the roads, lots and the bay move with it.
 // Koval Ln jogs: KOVAL_N down the Sphere's west side, KOVAL_X (back-of-house's Koval Ln) from the Expo south.
-const KOVAL_X = 186;
-const KOVAL_N = 147;
-const SANDS_Z = -407;
-const SANDS_HALF = 12;
-const MAN_X = 291;
-const WEST_Z = -280;
-const MINOR_HALF = 6;
-const BAY = { x0: 203, x1: 333, z0: -550, z1: -180 };
+// (the numbers live in sphereSiteLayout.ts, where the unit tests read them too: KOVAL_X, KOVAL_N, SANDS_Z, SANDS_HALF, MAN_X, WEST_Z,
+// MINOR_HALF, BAY, KOVAL_JOIN_Z and Koval's control points)
 /** The footbridge (sphere.ts: the landing at CZ -355): deck z range. */
 const BRIDGE = { y: 8, z0: -356.8, z1: -353.2 };
-/** Koval Ln: back-of-house's road takes over at this z. */
-const KOVAL_JOIN_Z = -295;
 /** The Venetian's skywalk (eastSide.ts, deck at 8 m) runs along this z to x 151, beside the Expo's docks. */
 const SKYWALK_Z = -230;
 /** The Wynn Golf Club's own course (northStrip.ts / wynnGolf.ts) ends at this x; the district's turf carries on east of it. */
@@ -760,17 +754,7 @@ function sandsLine(): Line {
  * straight south down back-of-house's Koval Ln (KOVAL_X).
  */
 function kovalLine(): Line {
-  const ctrl: V2[] = [
-    [KOVAL_N, SANDS_Z + SANDS_HALF - 1],
-    [KOVAL_N, -338],
-    [KOVAL_N + 4, -326],
-    [KOVAL_N + 14, -317],
-    [KOVAL_N + 26, -309],
-    [KOVAL_N + 35, -302],
-    [KOVAL_X, KOVAL_JOIN_Z],
-    [KOVAL_X, -280],
-  ];
-  const curve = new THREE.CatmullRomCurve3(ctrl.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
+  const curve = new THREE.CatmullRomCurve3(KOVAL_CTRL.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal');
   const pts: V2[] = [];
   const N = Math.ceil(curve.getLength() / 2);
   for (let i = 0; i <= N; i++) {
@@ -1104,11 +1088,7 @@ function buildGolfClub(b: WorldBuilder, sands: Line, R: () => number): void {
 // ---------------------------------------------------------------- the Venetian Expo
 function buildExpo(b: WorldBuilder, sands: Line, R: () => number): void {
   const m = M!;
-  const X0 = 142;
-  const X1 = 176;
-  const Z1 = -240;
-  const Z0 = -292; // the north face, south of Koval's jog
-  const H = 16;
+  const { x0: X0, x1: X1, z1: Z1, z0: Z0, h: H } = EXPO; // Z0 is the north face, south of Koval's jog
   const north: V2[] = [[X0, Z0], [X1, Z0]];
   const outline: V2[] = [...north, [X1, Z1], [X0, Z1]];
   const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -1153,6 +1133,8 @@ function buildExpo(b: WorldBuilder, sands: Line, R: () => number): void {
     lp.position.set(X1 + 2.6, 0, z);
     b.add(lp);
   }
+  // the animated wall sign on the north-west corner (the real one wraps the corner where the pedestrian bridge meets the Expo)
+  buildExpoCornerSign(b);
   b.zone('Venetian Expo', X0, X1 + 5, Z0, Z1 + 10);
   b.building((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0, Z1 - Z0, '#d6c19e', 'Venetian Expo');
 }
@@ -1360,6 +1342,9 @@ function buildSphereSite(b: WorldBuilder, R: () => number): void {
   lotSign(b, KOVAL_X + 13, WEST_Z + MINOR_HALF + 4.5, 0, 'SPHERE', 'EVENT PARKING  LOT D', '#b07dff');
   b.zone('Sphere Event Parking', KOVAL_X + 12, MAN_X - 32, WEST_Z + MINOR_HALF + 4, -245);
 
+  // ---- the county's three freestanding signs: totems on the site's walkways, well back from Sands (sphereSigns.ts)
+  buildSphereTotems(b);
+
   cars.flush(b);
   // plaza ground under the whole site so nothing shows the desert through the gaps
   layer(m.base, worldPlane(MAN_X - MINOR_HALF - (KOVAL_N + 4.8) - 4, WEST_Z - MINOR_HALF - (SANDS_Z + SANDS_HALF) - 3.5, (MAN_X - MINOR_HALF + KOVAL_N + 4.8) / 2 - 2, 0.008, (WEST_Z - MINOR_HALF + SANDS_Z + SANDS_HALF - 3.5) / 2 + 2, 8, 8));
@@ -1393,7 +1378,19 @@ function deckGarage(b: WorldBuilder, cars: CarLot, x0: number, x1: number, z0: n
   }
   // decks you can stand on (roof) + slabs, columns
   for (let k = 1; k <= levels; k++) b.box(cx, k * H - 0.3, cz, w - 0.2, 0.3, d - 0.2, K.concrete);
-  b.box(cx, top, cz, w, 1.1, 0.25, K.concreteDark, true);
+  // The roof's edge parapet, inset 0.1 m inside the faces: nothing here shares a plane with a face (two surfaces on one plane flicker in
+  // diagonal stripes at a distance). The old one ran across the middle of the roof, full width, its ends on the east and west faces' planes.
+  // It stops at the stair tower's footprint, where the tower's own walls stand. Butt joints: the runs meet, none overlaps another.
+  const TW = 4.8; // the stair tower's side
+  const OUT = 0.15; // how far the tower stands out past the north and east faces
+  const PT = 0.25;
+  const PH = 1.1;
+  const INS = 0.1;
+  const dark = K.concreteDark;
+  b.box(x0 + INS + PT / 2, top, cz, PT, PH, d - INS * 2, dark, true); // west
+  b.box((x0 + INS + PT + x1 - TW) / 2, top, z0 + INS + PT / 2, x1 - TW - (x0 + INS + PT), PH, PT, dark, true); // north, up to the tower
+  b.box((x0 + INS + PT + x1 - INS - PT) / 2, top, z1 - INS - PT / 2, x1 - INS - PT - (x0 + INS + PT), PH, PT, dark, true); // south
+  b.box(x1 - INS - PT / 2, top, (z0 + TW + z1 - INS) / 2, PT, PH, z1 - INS - (z0 + TW), dark, true); // east, from the tower
   b.collider(x0, x1, z0, z1, 0, top - 0.3, true);
   // roof: lot lights, parked cars, stair tower with the sign
   for (const [lx, lz] of [
@@ -1412,8 +1409,10 @@ function deckGarage(b: WorldBuilder, cars: CarLot, x0: number, x1: number, z0: n
       ] as Array<[number, number]>) if (R() < (k === levels ? 0.45 : 0.8)) cars.add(x, k * H + 0.02, z, r, Math.floor(x * 7 + z * 3 + k * 13));
     }
   }
-  b.box(x1 - 2.4, 0, z0 + 2.4, 4.8, top + 3.4, 4.8, mat(0xd2ccbf, 0.8), true);
-  b.add(placed(letters(b, title, 4.4, 0.9, { style: 'sans', fill: '#ffffff', bg: '#1a1a1e', sub, subFill: '#d9c39a' }), x1 - 2.4, top + 1.6, z0 - 0.02, Math.PI));
+  // the stair tower, its north and east walls standing OUT 0.15 m past the faces (they used to be on the faces' planes: the flicker), the
+  // crown sign 0.03 m out from the tower's north wall
+  b.box(x1 - TW / 2 + OUT / 2, 0, z0 + TW / 2 - OUT / 2, TW + OUT, top + 3.4, TW + OUT, mat(0xd2ccbf, 0.8), true);
+  b.add(placed(letters(b, title, 4.4, 0.9, { style: 'sans', fill: '#ffffff', bg: '#1a1a1e', sub, subFill: '#d9c39a' }), x1 - TW / 2 + OUT / 2, top + 1.6, z0 - OUT - 0.03, Math.PI));
   b.zone(`${title} ${sub}`.replace('|', '•'), x0, x1, z0, z1);
   b.building(cx, cz, w, d, '#9a958c', title === 'HUGHES CENTER' ? 'Hughes Center Garage' : 'Wynn Employee Garage');
 }

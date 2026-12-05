@@ -6,6 +6,7 @@ import { buildCasinoFloor } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, usableDoor, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, pottedPalm } from './walkinKit';
+import { DOOR_SHOPS } from './doorOddsCatalogs';
 import './walkinCatalogs3';
 
 /*
@@ -444,6 +445,8 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
 
     // ---- ON THE RECORD: a black door, a neon sign, a rope and a bouncer
     usableDoor(-45.2, iz0 + 0.5, 0, 1); // the black door
+    const otr = DOOR_SHOPS['do-otr']; // F at the rope: the door, a metre out on its centre line
+    fixtureSpot(b, { catalog: otr.id, label: otr.label, hint: otr.hint, x: -45.2, z: iz0 + 1.5, radius: 2.1 });
     k.box(vcMat(0.4), 0x0c0810, -45.2, 1.4, iz0 + 0.5, 2.6, 2.8, 0.12);
     k.box(glowMat(), 0xff3a9a, -45.2, 2.9, iz0 + 0.44, 2.7, 0.06, 0.04);
     k.box(vcMat(0.4, 0.5), 0x0c0810, -45.2, 4.2, iz0 + 0.5, 3.6, 1.2, 0.1);
