@@ -209,6 +209,14 @@ export interface TrafficCar {
   rig?: TrailerRig;
   /** Ditched and far from the cat: hand the vehicle back to whatever ran it (it takes the traffic list so it can drop itself out), instead of respawning in a lane. */
   restore?: (traffic: TrafficCar[]) => void;
+  /** With `restore`: true once the cat is far enough from where the vehicle belongs for it to go back unseen (the airport crew's rounds); it replaces the Strip-lane test. */
+  restoreWhen?: (cat: THREE.Vector3) => boolean;
+  /** A script has it out of sight: nobody can take it and nothing hits it. */
+  away?: boolean;
+  /** A script moves it (the wanted level's cruisers and trucks): the traffic loop leaves it alone, and the other cars treat it as a moving car in its lane. */
+  scripted?: boolean;
+  /** Swaps in the see-through cabin when Lou takes it (for a body that has no car `kind` to open by). */
+  openUp?: () => void;
 }
 
 export interface StripResult {
@@ -738,6 +746,18 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           break;
         }
       }
+      // a ditched or towed semi's trailer (it can lie across lanes) is in the way too
+      for (const o of clear ? cars : []) {
+        const rig = o.rig;
+        if (!rig || !rig.live || !(o.parked || o.hijacked)) continue;
+        const sn = Math.sin(rig.psi);
+        const cs = Math.cos(rig.psi);
+        const across = Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw;
+        if (Math.abs(rig.kx + sn * rig.mid - x) - across > 1.9) continue;
+        const along = (rig.kz + cs * rig.mid - pos) * c.dir;
+        const half = Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw;
+        if (along > -(c.halfLen + half + 2) && along < c.halfLen + half + 26) clear = false;
+      }
       for (const bus of clear ? buses : []) {
         if (Math.abs(bus.mesh.position.x - x) > 2.4) continue;
         const along = (bus.mesh.position.z - pos) * c.dir;
@@ -757,7 +777,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     const t = clock();
     const hot = cars.find((o) => o.hijacked); // the car the cat is driving
     for (const c of cars) {
-      if (c.hijacked || c.parked) continue;
+      if (c.hijacked || c.parked || c.scripted) continue;
       const pos = c.axis === 'z' ? c.mesh.position.z : c.mesh.position.x;
       let target = c.cruise;
       if (c.axis === 'z') {
@@ -780,6 +800,25 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         const gap = (op - pos) * c.dir - o.halfLen - c.halfLen;
         if (gap < leadGap && gap > -1.2 && (op - pos) * c.dir > 0) {
           lead = o;
+          leadGap = gap;
+        }
+        if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
+      }
+      // the trailer of a semi that is parked (or that Lou is towing) hangs behind its tractor and is no car of this list: it is just as solid, so stop behind it and then go round
+      for (const o of cars) {
+        const rig = o.rig;
+        if (!rig || !rig.live || !(o.parked || o.hijacked)) continue;
+        const sn = Math.sin(rig.psi);
+        const cs = Math.cos(rig.psi);
+        const cx = rig.kx + sn * rig.mid;
+        const cz = rig.kz + cs * rig.mid;
+        const along = c.axis === 'z' ? Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw : Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw;
+        const across = c.axis === 'z' ? Math.abs(sn) * rig.hl + Math.abs(cs) * rig.hw : Math.abs(cs) * rig.hl + Math.abs(sn) * rig.hw;
+        if (Math.abs((c.axis === 'z' ? cx : cz) - c.laneX) - across > 1.9) continue;
+        const op = c.axis === 'z' ? cz : cx;
+        const gap = (op - pos) * c.dir - along - c.halfLen;
+        if (gap < leadGap && gap > -1.2 && (op - pos) * c.dir > 0) {
+          lead = o; // the tractor stands in for it: parked, or the car the cat is driving
           leadGap = gap;
         }
         if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));

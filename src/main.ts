@@ -707,7 +707,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   onStarsChanged: (n) => {
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
-});
+}, () => world.trafficVehicles);
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -1543,6 +1543,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -2429,6 +2430,11 @@ function step(now: number, render = true): void {
       degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
     }
   } else if (riding) {
+    if (riding.controls?.taken()) {
+      // Lou has the tram: W/S are its throttle
+      const thr = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
+      riding.controls.step(THREE.MathUtils.clamp(thr, -1, 1), dt);
+    }
     riding.seat(catHolder.position);
     catYaw = riding.yaw();
     catVelocity.set(0, 0, 0);
@@ -2707,6 +2713,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     catHolder,
     world,
     crowd,
+    /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
+    wanted,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
       for (const f of world.prebuild) f();
