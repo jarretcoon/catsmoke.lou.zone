@@ -10,7 +10,7 @@ import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, par
 import { rng } from './textures';
 import { decor } from './usable';
 import { CUT } from './i15Cut';
-import { looksUsable } from './usable';
+import { spawnExcavator } from './worksites';
 
 /**
  * Back of house: what's behind the resorts on the real Strip.
@@ -1095,16 +1095,7 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   constructionFence(b, 130, 360, 176, 360);
   b.add(new THREE.Mesh(BX(44, 0.06, 58), K.sand), 153, 0.03, 330);
   // equipment on the dirt: an excavator-ish block and spoil piles
-  const ex = new THREE.Group();
-  part(ex, BX(3.2, 1.2, 4.6), mat(0xe8b923, 0.6), 0, 1.2, 0, 0, 0, 0, true);
-  part(ex, BX(2.4, 1.6, 2.2), mat(0xe8b923, 0.6), -0.3, 2.6, 0.6);
-  part(ex, BX(0.5, 0.5, 5.5), mat(0xe8b923, 0.6), 0.9, 3.2, 3.0, 0, -0.5);
-  part(ex, BX(3.6, 0.8, 5.0), K.rubber, 0, 0.4, 0);
-  ex.position.set(150, 0, 322);
-  ex.rotation.y = 0.6;
-  b.add(ex);
-  b.collider(147, 153, 318, 326, 0, 3.4, true);
-  looksUsable('vehicle', 150, 322); // the lot's east side is open: Lou can walk up to it
+  spawnExcavator(b, 150, 322, 0.6); // a real one: Lou can take it (worksites.ts)
   for (let i = 0; i < 4; i++) {
     const pile = new THREE.Mesh(new THREE.ConeGeometry(3 + i, 2 + i * 0.4, 9), mat(0xa88a62, 0.98));
     pile.position.set(140 + i * 8, 1 + i * 0.2, 345 - (i % 2) * 18);

@@ -2,8 +2,11 @@
 // Node strips the types as it imports the .ts files, so a module under test must use plain syntax (no enums, no parameter properties)
 // and import nothing that needs the browser. The Game check runs this in shard 1 (scripts/check.mjs), `bun run unit` runs it by hand.
 import assert from 'node:assert/strict';
+import * as G from '../src/driveGovernor.ts';
+import * as M from '../src/driveModel.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
 
@@ -449,8 +452,248 @@ test('2,000 random places on the old map all land on the real one', () => {
   assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
 });
 
+// ---------------------------------------------------------------- missions as data, and the goal line (6b-4)
+test('the missions: ids, order and step counts are pinned (a saved mission is only valid while they hold)', () => {
+  assert.deepEqual(
+    D.MISSIONS.map((m) => [m.id, m.steps.length]),
+    [['welcome', 2], ['first-hustle', 3], ['double-double', 2], ['whataburger-pity', 1], ['table-wars', 1], ['slots-a-fun', 1], ['card-sharp', 1], ['smoke-screen', 2], ['grand-theft-uber', 2], ['high-roller-smoke', 1], ['vape-god', 2], ['the-whale', 2]]
+  );
+  assert.deepEqual(D.MISSION_STEPS, Object.fromEntries(D.MISSIONS.map((m) => [m.id, m.steps.length])));
+});
+test('the missions are well formed', () => {
+  const ids = new Set(D.MISSIONS.map((m) => m.id));
+  assert.equal(ids.size, D.MISSIONS.length, 'unique ids');
+  for (const m of D.MISSIONS) {
+    assert.ok(m.at.length === 2 && m.at.every(Number.isFinite), `${m.id} offer position`);
+    assert.ok(m.reward.cash > 0 && m.reward.points > 0 && m.steps.length > 0, m.id);
+    if (m.after) assert.ok(ids.has(m.after) && m.after !== m.id, `${m.id} comes after a real mission`);
+    for (const s of m.steps) {
+      if (s.target) assert.ok(s.target.length === 3 && s.target.every(Number.isFinite), `${m.id} target`);
+      if (s.timeLimit) assert.ok(s.target && s.timeLimit > 0, `${m.id}: a timed step needs somewhere to go`);
+      if (s.requireDriving) assert.ok(s.target && s.timeLimit, `${m.id}: a driving step needs a target and a time limit`);
+    }
+    let a = m;
+    for (let hops = 0; a.after; hops++) {
+      a = D.MISSIONS.find((x) => x.id === a.after);
+      assert.ok(hops < D.MISSIONS.length, `${m.id}: the chain of "after" loops`);
+    }
+  }
+});
+test('every mission in the table survives the move at its own last step and is dropped one past the end', () => {
+  for (const m of D.MISSIONS) {
+    const at = (step) => S.migrateToReal(fullSave({ mission: { id: m.id, step, progress: 0 } }), TABLE, { missionSteps: D.MISSION_STEPS }).save.mission;
+    assert.deepEqual(at(m.steps.length - 1), { id: m.id, step: m.steps.length - 1, progress: 0 }, m.id);
+    assert.equal(at(m.steps.length), null, m.id);
+  }
+});
+test('legs on the compressed map: one is over half a mile, and it is the first (Welcome sign to the Bellagio fountains)', () => {
+  const long = [];
+  for (const m of D.MISSIONS) {
+    let prev = m.at;
+    m.steps.forEach((s, i) => {
+      if (!s.target) return;
+      const d = Math.hypot(s.target[0] - prev[0], s.target[2] - prev[1]);
+      if (d > T.LONG_LEG_METERS) long.push(`${m.id}:${i}`);
+      assert.ok(d < 900, `${m.id} step ${i} is ${Math.round(d)} m: a re-lay moved the story`);
+      prev = [s.target[0], s.target[2]];
+    });
+  }
+  assert.deepEqual(long, ['welcome:1']);
+});
+test('the goal line says what it always said on the compressed map', () => {
+  const old = (d) => ` • ${Math.round(d)} m`;
+  for (let i = 0; i < 1000; i++) {
+    const d = (i * 7.31) % 1500;
+    assert.equal(T.legLine(d), old(d));
+    assert.equal(T.legLine(d, T.LEG_STYLE_COMPRESSED), old(d));
+  }
+  assert.equal(T.formatDistance(275.4), '275 m');
+});
+test('distances at real size: feet under 1,000, miles after', () => {
+  const f = (m) => T.formatDistance(m, 'imperial');
+  assert.equal(f(0), '0 ft');
+  assert.equal(f(137), '450 ft');
+  assert.equal(f(300), '980 ft');
+  assert.equal(f(305), '0.2 mi');
+  assert.equal(f(1448), '0.9 mi');
+  assert.equal(f(3460), '2.1 mi');
+  assert.equal(f(7081), '4.4 mi');
+  assert.equal(f(-5), '0 ft');
+});
+test('durations on the goal line', () => {
+  assert.equal(T.formatDuration(0), '0 s');
+  assert.equal(T.formatDuration(32.6), '33 s');
+  assert.equal(T.formatDuration(89), '89 s');
+  assert.equal(T.formatDuration(90), '2 min');
+  assert.equal(T.formatDuration(665), '11 min');
+});
+test('a long leg gets its times, a short one does not', () => {
+  const real = { units: 'imperial', etas: true };
+  assert.equal(T.legLine(3460, real), ' • 2.1 mi · walk 11 min · sprint 6 min · ride 33 s', 'Welcome sign to Bellagio at real size');
+  assert.equal(T.legLine(800, real), ' • 0.5 mi', 'just under half a mile');
+  assert.equal(T.legLine(810, real).includes('walk'), true, 'just over');
+  assert.equal(T.legLine(137, real), ' • 450 ft');
+  const e = T.legEtas(7081);
+  near(e.walkSec / 60, 22.7, 0.05);
+  near(e.sprintSec / 60, 13.1, 0.05);
+  near(e.rideSec, 40, 0.001, 'the whole Strip');
+  assert.equal(e.rideFare, 23.25);
+  assert.equal(e.long, true);
+  assert.equal(T.legEtas(0).long, false);
+});
+
+// ---------------------------------------------------------------- the speed governor (6b-3)
+test('the cap at the plan\'s worked examples', () => {
+  const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);
+  near(c(482, 8), 43.4, 0.3, 'desktop, street stage only');
+  assert.equal(G.toMph(c(482, 8)), 97);
+  near(c(800, 8), 62, 1e-9, 'route kept 0.5 mi: the sport car is not limited');
+  near(c(400, 20), 18.8, 0.3, 'phone');
+  assert.equal(G.toMph(c(400, 20)), 42);
+  near(c(150, 8), 16.4, 0.3, 'loader behind');
+  assert.equal(c(60, 8), G.GOV_FLOOR, 'the floor');
+  assert.equal(c(0, 8), G.GOV_FLOOR);
+});
+test('the cap is exactly the speed that builds, then stops in time', () => {
+  for (const Tb of [4, 8, 20]) {
+    let last = 0;
+    for (let L = 100; L <= 2000; L += 50) {
+      const v = G.speedCap(L, Tb, 1e9);
+      if (v > G.GOV_FLOOR) near(v * Tb + (v * v) / (2 * G.GOV_BRAKE), L, 1e-6, `Tb ${Tb} L ${L}`);
+      assert.ok(v >= last, 'more road never means slower');
+      last = v;
+    }
+  }
+  for (let L = 200; L <= 2000; L += 200) assert.ok(G.speedCap(L, 20, 1e9) <= G.speedCap(L, 8, 1e9) && G.speedCap(L, 8, 1e9) <= G.speedCap(L, 4, 1e9), 'a slower loader never means faster');
+});
+test('lookAhead is the road that makes a vehicle free', () => {
+  near(G.lookAhead(62, 8), 771, 1, 'sport car on a desktop');
+  for (const [v, Tb] of [[62, 8], [49, 8], [47, 20], [46, 12]]) {
+    const L = G.lookAhead(v, Tb);
+    near(G.speedCap(L, Tb, v), v, 1e-9);
+    assert.ok(G.speedCap(L - 1, Tb, v) < v, 'one metre less and it binds');
+  }
+});
+test('no loader, a broken loader and slow vehicles', () => {
+  for (const none of [undefined, null, Infinity]) assert.equal(G.speedCap(none, 8, 62), 62);
+  for (const bad of [NaN, -5, -Infinity]) assert.equal(G.speedCap(bad, 8, 62), G.GOV_FLOOR, String(bad));
+  assert.equal(G.speedCap(500, NaN, 62), G.GOV_FLOOR);
+  assert.equal(G.speedCap(500, -1, 62), G.GOV_FLOOR);
+  assert.equal(G.speedCap(0, 8, 7), 7, 'a golf cart is never limited');
+  assert.equal(G.speedCap(0, 8, 8), 8);
+});
+test('throttle fades over the last 15 % and nothing else is touched', () => {
+  assert.equal(G.governThrottle(1, 0, 40), 1);
+  assert.equal(G.governThrottle(1, 34, 40), 1, 'at 85 % nothing yet');
+  near(G.governThrottle(1, 37, 40), 0.5, 1e-9, 'half way through the fade');
+  assert.equal(G.governThrottle(1, 40, 40), 0);
+  assert.equal(G.governThrottle(1, 55, 40), 0);
+  near(G.governThrottle(0.6, 37, 40), 0.3, 1e-9, 'scaled, not replaced');
+  let last = 1;
+  for (let v = 30; v <= 45; v += 0.5) {
+    const t = G.governThrottle(1, v, 40);
+    assert.ok(t <= last + 1e-12 && t >= 0 && t <= 1, `v ${v}`);
+    last = t;
+  }
+  assert.equal(G.governThrottle(-1, 50, 40), -1, 'brakes are the player\'s');
+  assert.equal(G.governThrottle(0, 50, 40), 0);
+  assert.equal(G.governThrottle(1, -6, 40), 1, 'going backwards is not what the limit is about');
+  assert.equal(G.governThrottle(1, 50, Infinity), 1);
+});
+test('the drag only works above the cap and stops at it', () => {
+  assert.equal(G.dragged(30, 40, G.GOV_DRAG, 1 / 60), 30);
+  assert.equal(G.dragged(50, 40, 0, 1 / 60), 50);
+  near(G.dragged(50, 40, G.GOV_DRAG, 0.5), 49, 1e-12);
+  assert.equal(G.dragged(40.01, 40, G.GOV_DRAG, 1), 40);
+});
+test('the chip: off with no loader, once per episode, held so it does not flicker', () => {
+  const none = new G.DriveGovernor();
+  for (let i = 0; i < 600; i++) {
+    const r = none.update(1 / 60, { throttle: 1, speed: 55, vmax: 62, roadAhead: undefined, buildSeconds: 8 });
+    assert.ok(!r.binding && !r.show && !r.announce && r.throttle === 1 && r.drag === 0 && r.cap === 62);
+  }
+  const g = new G.DriveGovernor();
+  const run = (secs, speed, road = 150) => {
+    let announces = 0;
+    let last;
+    for (let i = 0; i < secs * 60; i++) {
+      last = g.update(1 / 60, { throttle: 1, speed, vmax: 62, roadAhead: road, buildSeconds: 8 });
+      if (last.announce) announces++;
+    }
+    return { announces, last };
+  };
+  let r = run(2, 10); // cap 16.4: 10 m/s is well under 85 % of it
+  assert.ok(!r.last.binding && !r.last.show && r.announces === 0);
+  r = run(1, 20); // over the cap
+  assert.ok(r.last.binding && r.last.show && r.announces === 1 && r.last.drag === G.GOV_DRAG);
+  r = run(1, 10);
+  assert.ok(!r.last.binding && r.last.show && r.announces === 0, 'the chip lingers 1.5 s');
+  r = run(1, 10);
+  assert.ok(!r.last.show, 'and goes');
+  r = run(1, 20); // bound again 2 s after the last time: the same episode, no second announcement
+  assert.equal(r.announces, 0);
+  run(7, 10); // quiet for longer than an episode
+  r = run(1, 20);
+  assert.equal(r.announces, 1, 'a new episode announces again');
+  g.reset();
+  assert.ok(!g.update(1 / 60, { throttle: 0, speed: 0, vmax: 62, roadAhead: 150, buildSeconds: 8 }).show, 'a new car starts clean');
+});
+test('closed loop: a flat-out sport car on a straight road never reaches the unbuilt edge', () => {
+  // The loader builds `R` metres ahead of wherever the car was `Tb` seconds ago, so a car faster than R/Tb runs off the built road.
+  const spec = M.specOf({ halfLen: 2.2 });
+  assert.equal(spec.name, 'sports car');
+  const drive = (governed, R, Tb) => {
+    const d = new M.Drivetrain();
+    d.reset(0, 0);
+    const gov = new G.DriveGovernor();
+    const dt = 1 / 60;
+    const xs = [0];
+    let x = 0;
+    let t = 0;
+    let minRoad = Infinity;
+    let top = 0;
+    for (let i = 0; i < 180 * 60; i++) {
+      t += dt;
+      const lag = xs[Math.max(0, xs.length - 1 - Math.round(Tb / dt))];
+      const road = lag + R - x;
+      let th = 1;
+      let drag = 0;
+      let cap = Infinity;
+      if (governed) {
+        const r = gov.update(dt, { throttle: 1, speed: d.forward, vmax: spec.vmax, roadAhead: road, buildSeconds: Tb });
+        th = r.throttle;
+        drag = r.drag;
+        cap = r.cap;
+      }
+      d.step(spec, { throttle: th, steer: 0, handbrake: false }, dt);
+      const nf = G.dragged(d.forward, cap, drag, dt);
+      if (nf !== d.forward) {
+        const k = nf / d.forward;
+        d.vx *= k;
+        d.vz *= k;
+        d.forward = nf;
+      }
+      x += d.vz * dt;
+      xs.push(x);
+      if (t > 20) minRoad = Math.min(minRoad, road);
+      top = Math.max(top, d.forward);
+      if (governed) assert.ok((d.forward * d.forward) / (2 * G.GOV_BRAKE) <= Math.max(road, 0) + 1, `can stop: t ${t.toFixed(1)} v ${d.forward.toFixed(1)} road ${road.toFixed(1)}`);
+    }
+    return { minRoad, top };
+  };
+  // a phone: street stage 400 m, 20 s to build (the sport car really tops out near 56 m/s, 126 mph: 1,100 m of road in 20 s)
+  const free = drive(false, 400, 20);
+  assert.ok(free.minRoad < 0, `without the governor the sport car outruns the road (${free.minRoad.toFixed(0)} m)`);
+  const phone = drive(true, 400, 20);
+  assert.ok(phone.minRoad > 0 && phone.top > 12 && phone.top < 30, `phone, governed: ${phone.minRoad.toFixed(0)} m to spare, top ${phone.top.toFixed(1)} m/s`);
+  // a desktop: street stage 482 m (0.3 mi), 8 s to build. Here the road ahead shrinks as the car speeds up (a loader with a fixed radius),
+  // which is the pessimistic case: a loader that looks further ahead at speed gives the car more road and so a higher cap.
+  const desk = drive(true, 482, 8);
+  assert.ok(desk.minRoad > 0 && desk.top > 25, `desktop, governed: ${desk.minRoad.toFixed(0)} m to spare, top ${desk.top.toFixed(1)} m/s`);
+});
+
 // ---------------------------------------------------------------- the usable check (src/world/usable.ts)
-const box = (minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
+const box =(minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
 const wall = (minX, maxX, minZ, maxZ) => box(minX, maxX, minZ, maxZ, 3, true);
 test('a door Lou can walk through works; a painted one does not', () => {
   // a wall along z = 10 with a 1.2 m gap at x -0.6..0.6

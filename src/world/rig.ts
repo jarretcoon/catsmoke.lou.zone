@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bakeGroup } from '../meshBake';
-import type { PlatformBox, WorldBuilder } from './builder';
+import { bakeFlat, bakeGroup } from '../meshBake';
+import { type PlatformBox, viewer, type WorldBuilder } from './builder';
 import { carveBox } from './carPool';
 import type { TrafficCar } from './strip';
 import { buildBoxTruck, buildSemi, type SemiOpts } from './trucks';
@@ -11,7 +11,8 @@ import { buildGolfCart, buildShuttle, type GolfCartOpts } from './trucks2';
  * trailer hangs on it at the fifth wheel. The trailer is kinematic: it turns about the fifth wheel the way a real one does
  * (its axles can only roll along its own length), so it cuts corners, swings wide on a reverse and jackknifes when the
  * tractor turns too hard; the jackknife limit stops that short of the cab. driving.ts keeps the collisions and the steering
- * limit, this file keeps the geometry.
+ * limit, this file keeps the geometry. The same hitch carries anything with a tractor and a trailer: the airport's baggage
+ * train is one (spawnHitched).
  */
 
 export interface TrailerRig {
@@ -52,20 +53,87 @@ export function takeQueuedRigs(): TrafficCar[] {
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
- * A parked tractor-trailer that is a real vehicle: Lou can take it, drive it, back it up and ditch it. (kx, kz) is where
- * the fifth wheel stands and `yaw` where the cab points (0 = +z, PI / 2 = +x).
+ * A vehicle that a script runs until Lou takes it (the airport crew's rounds, gateTurnover.ts): the script calls `place` every
+ * frame, which stands the model and the car-system entry where the script has them and hides both when the vehicle is out of
+ * sight (nothing can take or hit it then). When Lou takes it the script lets go for good; once he has left it far away it
+ * goes back to the script.
  */
-export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, yaw: number): TrafficCar {
-  const sleeper = o.sleeper ?? true;
-  const TL = o.trailerLength ?? 16.15;
-  const frontZ = sleeper ? 7.15 : 6.55; // the bumper, from the fifth wheel
-  const rearZ = -2.4;
-  const kp = (frontZ + rearZ) / 2;
+export interface Scripted {
+  /** The model the script moves; it is hidden while Lou has the vehicle. */
+  still: THREE.Group;
+  /** Lou has it: the script keeps its hands off. */
+  taken: boolean;
+  /** Stand it with its origin (for a rig, the hitch) at (x, z), nose toward `yaw`; `away` = out of sight. */
+  place: (x: number, z: number, yaw: number, away: boolean) => void;
+}
+export const scripts = new WeakMap<TrafficCar, Scripted>();
+
+/**
+ * A scripted vehicle casts its shadow only when the camera is near it (45 m): across the apron nobody can see that shadow,
+ * and each shadowing mesh is another draw call in the shadow pass. Call it with the vehicle's spot every frame.
+ */
+function shadowWhenNear(still: THREE.Object3D): (x: number, z: number) => void {
+  const casters: THREE.Mesh[] = [];
+  still.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.castShadow) casters.push(m);
+  });
+  let on = true;
+  return (x, z) => {
+    const near = (viewer.cam.x - x) ** 2 + (viewer.cam.z - z) ** 2 < 45 * 45;
+    if (near === on) return;
+    on = near;
+    for (const m of casters) m.castShadow = near;
+  };
+}
+
+export interface ScriptOpts {
+  /** Where the vehicle belongs, and how far Lou has to be from it before a ditched vehicle goes back on its rounds. */
+  home: THREE.Vector3;
+  far: number;
+}
+
+/** A tractor and a trailer on a hitch: what each is, how big and where they join (the origin of all three models is the hitch). */
+export interface HitchedSpec {
+  /** The whole rig, as one static model (origin at the hitch), and its two parts for when Lou takes it. */
+  whole: () => THREE.Group;
+  tractor: () => THREE.Group;
+  trailer: () => THREE.Group;
+  /** The tractor's body: its middle ahead of the hitch, half length, half width and height, m. */
+  kp: number;
+  hl: number;
+  hw: number;
+  height: number;
+  /** The trailer's body: its middle behind the hitch (negative), half length, half width and height, m. */
+  mid: number;
+  tl: number;
+  thw: number;
+  theight: number;
+  /** Hitch to the middle of the trailer's axles, m, and the most the trailer can fold. */
+  L: number;
+  max: number;
+  /** The drive spec, the name in the steal prompt and where Lou sits (relative to the hitch). */
+  spec: string;
+  label: string;
+  seat: THREE.Vector3;
+}
+
+/**
+ * A parked rig that is a real vehicle: Lou can take it, drive it, back it up and ditch it. (kx, kz) is where the hitch stands
+ * and `yaw` where the cab points (0 = +z, PI / 2 = +x). With `script` it is a mover instead: the script stands it somewhere new
+ * every frame (see `scripts`) and it only becomes a car-system vehicle when Lou takes it.
+ */
+export function spawnHitched(b: WorldBuilder, h: HitchedSpec, kx: number, kz: number, yaw: number, script?: ScriptOpts): TrafficCar {
+  const kp = h.kp;
   // until Lou takes it the rig is just part of the baked street (no extra draw calls): the same whole-rig model as ever
-  const still = buildSemi(o);
+  const still = h.whole();
   still.position.set(kx, 0, kz);
   still.rotation.y = yaw;
-  b.add(still);
+  if (script) {
+    bakeFlat(still); // the tractor and the carts are groups of their own: all merged into one set (a whole train is three meshes, not eighteen)
+    b.scene.add(still);
+  } else b.add(still);
+  const shadow = shadowWhenNear(still);
   const mesh = new THREE.Group();
   const trailer = new THREE.Group();
   b.scene.add(mesh);
@@ -75,16 +143,15 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
   const cs = Math.cos(yaw);
   mesh.position.set(kx + sn * kp, 0, kz + cs * kp);
   mesh.rotation.y = yaw;
-  const tail = 0.9 - TL;
   const rig: TrailerRig = {
     trailer,
     psi: yaw,
     kp,
-    L: -(tail + 2.85),
-    mid: (0.9 + tail) / 2,
-    hl: TL / 2 - 0.2,
-    hw: 1.3,
-    max: 1.2,
+    L: h.L,
+    mid: h.mid,
+    hl: h.tl - 0.2,
+    hw: h.thw,
+    max: h.max,
     kx,
     kz,
     ready: true,
@@ -95,18 +162,46 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
   trailer.position.set(kx, 0, kz);
   trailer.rotation.y = yaw;
 
-  const hl = (frontZ - rearZ) / 2;
+  const sc: Scripted | null = script
+    ? {
+        still,
+        taken: false,
+        place: (x, z, ya, away) => {
+          if (sc!.taken) return;
+          const s = Math.sin(ya);
+          const c = Math.cos(ya);
+          still.position.set(x, 0, z);
+          still.rotation.y = ya;
+          still.visible = !away;
+          shadow(x, z);
+          car.away = away;
+          mesh.position.set(x + s * kp, 0, z + c * kp);
+          mesh.rotation.y = ya;
+          rig.kx = x;
+          rig.kz = z;
+          rig.psi = ya;
+          trailer.position.set(x, 0, z);
+          trailer.rotation.y = ya;
+        },
+      }
+    : null;
+
   rig.activate = () => {
     if (rig.live) return;
     rig.live = true;
-    // the baked copies go first (the cut skips nothing it finds in the scene, so the moving ones are added after): they stand exactly where those were
-    carveBox(b.scene, mesh.position.x, 0, mesh.position.z, yaw, hl + 0.2, 1.5, 4.6);
-    carveBox(b.scene, kx + sn * rig.mid, 0, kz + cs * rig.mid, yaw, TL / 2 + 0.2, 1.5, 4.4);
-    const tractor = buildSemi({ ...o, part: 'tractor' });
+    if (sc) {
+      sc.taken = true;
+      still.visible = false;
+    } else {
+      // the baked copies go first (the cut skips nothing it finds in the scene, so the moving ones are added after): they stand exactly where those were
+      carveBox(b.scene, mesh.position.x, 0, mesh.position.z, yaw, h.hl + 0.2, h.hw + 0.2, h.height + 0.4);
+      carveBox(b.scene, kx + sn * h.mid, 0, kz + cs * h.mid, yaw, h.tl + 0.2, h.thw + 0.2, h.theight + 0.3);
+    }
+    const tractor = h.tractor();
     bakeGroup(tractor);
     tractor.position.z = -kp;
     mesh.add(tractor);
-    const body = buildSemi({ ...o, part: 'trailer' });
+    const body = h.trailer();
     bakeGroup(body);
     trailer.add(body);
     rig.ready = false;
@@ -117,35 +212,92 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
     dir: 1,
     speed: 0,
     cruise: 0,
-    halfLen: hl,
+    halfLen: h.hl,
     axis: 'z',
     parked: true,
-    spec: 'semi',
-    halfWidth: 1.3,
-    label: 'semi truck',
+    spec: h.spec,
+    halfWidth: h.hw,
+    label: h.label,
     empty: true,
     homeLane: NaN, // it stays where it is left; no respawn into a lane
-    seatAt: new THREE.Vector3(0.5, 1.56, (sleeper ? 3.3 : 2.8) - kp),
+    seatAt: new THREE.Vector3(h.seat.x, h.seat.y, h.seat.z - kp),
     rig,
   };
 
-  // standing colliders (cat on foot): the two bodies, axis-aligned boxes round them
-  const box = (cx: number, cz: number, bl: number, bw: number, h: number): PlatformBox => {
-    const ex = Math.abs(sn) * bl + Math.abs(cs) * bw;
-    const ez = Math.abs(cs) * bl + Math.abs(sn) * bw;
-    return b.collider(cx - ex, cx + ex, cz - ez, cz + ez, 0, h, true);
-  };
-  rig.colliders.push(box(mesh.position.x, mesh.position.z, hl, 1.3, 4.2));
-  rig.colliders.push(box(kx + sn * rig.mid, kz + cs * rig.mid, TL / 2, 1.3, 4.1));
+  if (sc) {
+    scripts.set(car, sc);
+    car.restoreWhen = (cat) => cat.distanceTo(script!.home) > script!.far;
+    car.restore = () => {
+      // back to its rounds: the moving meshes go and the script's model comes back
+      rig.live = false;
+      rig.ready = true;
+      for (const g of [mesh, trailer]) while (g.children.length) g.remove(g.children[0]);
+      sc.taken = false;
+      still.visible = true;
+      car.hijacked = false;
+      car.parked = true;
+      car.empty = true;
+      car.speed = 0;
+      mesh.rotation.set(0, mesh.rotation.y, 0);
+      mesh.position.y = 0;
+    };
+  } else {
+    // standing colliders (cat on foot): the two bodies, axis-aligned boxes round them
+    const box = (cx: number, cz: number, bl: number, bw: number, ht: number): PlatformBox => {
+      const ex = Math.abs(sn) * bl + Math.abs(cs) * bw;
+      const ez = Math.abs(cs) * bl + Math.abs(sn) * bw;
+      return b.collider(cx - ex, cx + ex, cz - ez, cz + ez, 0, ht, true);
+    };
+    rig.colliders.push(box(mesh.position.x, mesh.position.z, h.hl, h.hw, h.height));
+    rig.colliders.push(box(kx + sn * h.mid, kz + cs * h.mid, h.tl, h.thw, h.theight));
+  }
 
   queue.push(car);
   rigs.push(car);
   return car;
 }
 
+/**
+ * A parked tractor-trailer that is a real vehicle: Lou can take it, drive it, back it up and ditch it. (kx, kz) is where
+ * the fifth wheel stands and `yaw` where the cab points (0 = +z, PI / 2 = +x).
+ */
+export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, yaw: number): TrafficCar {
+  const sleeper = o.sleeper ?? true;
+  const TL = o.trailerLength ?? 16.15;
+  const frontZ = sleeper ? 7.15 : 6.55; // the bumper, from the fifth wheel
+  const rearZ = -2.4;
+  const tail = 0.9 - TL;
+  return spawnHitched(
+    b,
+    {
+      whole: () => buildSemi(o),
+      tractor: () => buildSemi({ ...o, part: 'tractor' }),
+      trailer: () => buildSemi({ ...o, part: 'trailer' }),
+      kp: (frontZ + rearZ) / 2,
+      hl: (frontZ - rearZ) / 2,
+      hw: 1.3,
+      height: 4.2,
+      mid: (0.9 + tail) / 2,
+      tl: TL / 2,
+      thw: 1.3,
+      theight: 4.1,
+      L: -(tail + 2.85),
+      max: 1.2,
+      spec: 'semi',
+      label: 'semi truck',
+      seat: new THREE.Vector3(0.5, 1.56, sleeper ? 3.3 : 2.8),
+    },
+    kx,
+    kz,
+    yaw,
+  );
+}
+
 export interface VehicleSpawn {
   /** A fresh model of the vehicle: faces +z, wheels on y = 0, origin wherever the model has it. */
   build: () => THREE.Group;
+  /** The model that stands in its place once Lou has taken it, when that is not the one that stood there (a catering truck lowers its box). */
+  live?: () => THREE.Group;
   /** Where the model's origin stands and where it points (0 = +z, PI / 2 = +x). */
   x: number;
   z: number;
@@ -161,6 +313,8 @@ export interface VehicleSpawn {
   seat: THREE.Vector3;
   /** A solid wall for the cat on foot (default) or a platform he can jump onto. */
   wall?: boolean;
+  /** A script runs it until Lou takes it (see `scripts`); it then has no standing collider and is not part of the baked street. */
+  script?: ScriptOpts;
 }
 
 /** What is still to do for a vehicle that is part of the baked street until Lou takes it. */
@@ -177,16 +331,22 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
   const still = o.build();
   still.position.set(o.x, 0, o.z);
   still.rotation.y = o.yaw;
-  b.add(still);
+  if (o.script) {
+    bakeFlat(still);
+    b.scene.add(still);
+  } else b.add(still);
+  const shadow = shadowWhenNear(still);
   const mesh = new THREE.Group();
   mesh.position.set(o.x + sn * o.cz, 0, o.z + cs * o.cz);
   mesh.rotation.y = o.yaw;
   b.scene.add(mesh);
   const colliders: PlatformBox[] = [];
   const hl = o.halfLen - 0.3;
-  const ex = Math.abs(sn) * hl + Math.abs(cs) * o.halfWidth;
-  const ez = Math.abs(cs) * hl + Math.abs(sn) * o.halfWidth;
-  colliders.push(b.collider(mesh.position.x - ex, mesh.position.x + ex, mesh.position.z - ez, mesh.position.z + ez, 0, o.height, o.wall ?? true));
+  if (!o.script) {
+    const ex = Math.abs(sn) * hl + Math.abs(cs) * o.halfWidth;
+    const ez = Math.abs(cs) * hl + Math.abs(sn) * o.halfWidth;
+    colliders.push(b.collider(mesh.position.x - ex, mesh.position.x + ex, mesh.position.z - ez, mesh.position.z + ez, 0, o.height, o.wall ?? true));
+  }
   const car: TrafficCar = {
     mesh,
     laneX: mesh.position.x,
@@ -204,18 +364,58 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
     homeLane: NaN, // it stays where it is left; no respawn into a lane
     seatAt: new THREE.Vector3(o.seat.x, o.seat.y, o.seat.z - o.cz),
   };
-  sleeping.set(car, {
-    colliders,
-    activate: () => {
+  const activate = (): void => {
+    if (sc) {
+      sc.taken = true;
+      still.visible = false;
+    } else {
       // the baked copy goes first (the cut also takes the triangles of anything already in the scene), then the moving one stands in its place
       carveBox(b.scene, mesh.position.x, 0, mesh.position.z, o.yaw, hl + 0.35, o.halfWidth + 0.45, o.height + 0.3);
-      const model = o.build();
-      bakeGroup(model);
-      model.position.z = -o.cz;
-      mesh.add(model);
-      car.baked = false;
-    },
-  });
+    }
+    const model = (o.live ?? o.build)();
+    bakeGroup(model);
+    model.position.z = -o.cz;
+    mesh.add(model);
+    car.baked = false;
+  };
+  const sc: Scripted | null = o.script
+    ? {
+        still,
+        taken: false,
+        place: (x, z, ya, away) => {
+          if (sc!.taken) return;
+          const s = Math.sin(ya);
+          const c = Math.cos(ya);
+          still.position.set(x, 0, z);
+          still.rotation.y = ya;
+          still.visible = !away;
+          shadow(x, z);
+          car.away = away;
+          mesh.position.set(x + s * o.cz, 0, z + c * o.cz);
+          mesh.rotation.y = ya;
+        },
+      }
+    : null;
+  sleeping.set(car, { colliders, activate });
+  if (sc && o.script) {
+    const home = o.script.home;
+    const far = o.script.far;
+    scripts.set(car, sc);
+    car.restoreWhen = (cat) => cat.distanceTo(home) > far;
+    car.restore = () => {
+      while (mesh.children.length) mesh.remove(mesh.children[0]);
+      sc.taken = false;
+      still.visible = true;
+      car.baked = true;
+      car.hijacked = false;
+      car.parked = true;
+      car.empty = true;
+      car.speed = 0;
+      mesh.rotation.set(0, mesh.rotation.y, 0);
+      mesh.position.y = 0;
+      sleeping.set(car, { colliders: [], activate });
+    };
+  }
   queue.push(car);
   return car;
 }
