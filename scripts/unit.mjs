@@ -6,6 +6,7 @@ import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import * as D from '../src/missionDefs.ts';
 import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
 import * as SL from '../src/world/sphereSiteLayout.ts';
@@ -452,6 +453,96 @@ test('2,000 random places on the old map all land on the real one', () => {
   assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
 });
 
+// ---------------------------------------------------------------- missions as data, and the goal line (6b-4)
+test('the missions: ids, order and step counts are pinned (a saved mission is only valid while they hold)', () => {
+  assert.deepEqual(
+    D.MISSIONS.map((m) => [m.id, m.steps.length]),
+    [['welcome', 2], ['first-hustle', 3], ['double-double', 2], ['whataburger-pity', 1], ['table-wars', 1], ['slots-a-fun', 1], ['card-sharp', 1], ['smoke-screen', 2], ['grand-theft-uber', 2], ['high-roller-smoke', 1], ['vape-god', 2], ['the-whale', 2]]
+  );
+  assert.deepEqual(D.MISSION_STEPS, Object.fromEntries(D.MISSIONS.map((m) => [m.id, m.steps.length])));
+});
+test('the missions are well formed', () => {
+  const ids = new Set(D.MISSIONS.map((m) => m.id));
+  assert.equal(ids.size, D.MISSIONS.length, 'unique ids');
+  for (const m of D.MISSIONS) {
+    assert.ok(m.at.length === 2 && m.at.every(Number.isFinite), `${m.id} offer position`);
+    assert.ok(m.reward.cash > 0 && m.reward.points > 0 && m.steps.length > 0, m.id);
+    if (m.after) assert.ok(ids.has(m.after) && m.after !== m.id, `${m.id} comes after a real mission`);
+    for (const s of m.steps) {
+      if (s.target) assert.ok(s.target.length === 3 && s.target.every(Number.isFinite), `${m.id} target`);
+      if (s.timeLimit) assert.ok(s.target && s.timeLimit > 0, `${m.id}: a timed step needs somewhere to go`);
+      if (s.requireDriving) assert.ok(s.target && s.timeLimit, `${m.id}: a driving step needs a target and a time limit`);
+    }
+    let a = m;
+    for (let hops = 0; a.after; hops++) {
+      a = D.MISSIONS.find((x) => x.id === a.after);
+      assert.ok(hops < D.MISSIONS.length, `${m.id}: the chain of "after" loops`);
+    }
+  }
+});
+test('every mission in the table survives the move at its own last step and is dropped one past the end', () => {
+  for (const m of D.MISSIONS) {
+    const at = (step) => S.migrateToReal(fullSave({ mission: { id: m.id, step, progress: 0 } }), TABLE, { missionSteps: D.MISSION_STEPS }).save.mission;
+    assert.deepEqual(at(m.steps.length - 1), { id: m.id, step: m.steps.length - 1, progress: 0 }, m.id);
+    assert.equal(at(m.steps.length), null, m.id);
+  }
+});
+test('legs on the compressed map: one is over half a mile, and it is the first (Welcome sign to the Bellagio fountains)', () => {
+  const long = [];
+  for (const m of D.MISSIONS) {
+    let prev = m.at;
+    m.steps.forEach((s, i) => {
+      if (!s.target) return;
+      const d = Math.hypot(s.target[0] - prev[0], s.target[2] - prev[1]);
+      if (d > T.LONG_LEG_METERS) long.push(`${m.id}:${i}`);
+      assert.ok(d < 900, `${m.id} step ${i} is ${Math.round(d)} m: a re-lay moved the story`);
+      prev = [s.target[0], s.target[2]];
+    });
+  }
+  assert.deepEqual(long, ['welcome:1']);
+});
+test('the goal line says what it always said on the compressed map', () => {
+  const old = (d) => ` • ${Math.round(d)} m`;
+  for (let i = 0; i < 1000; i++) {
+    const d = (i * 7.31) % 1500;
+    assert.equal(T.legLine(d), old(d));
+    assert.equal(T.legLine(d, T.LEG_STYLE_COMPRESSED), old(d));
+  }
+  assert.equal(T.formatDistance(275.4), '275 m');
+});
+test('distances at real size: feet under 1,000, miles after', () => {
+  const f = (m) => T.formatDistance(m, 'imperial');
+  assert.equal(f(0), '0 ft');
+  assert.equal(f(137), '450 ft');
+  assert.equal(f(300), '980 ft');
+  assert.equal(f(305), '0.2 mi');
+  assert.equal(f(1448), '0.9 mi');
+  assert.equal(f(3460), '2.1 mi');
+  assert.equal(f(7081), '4.4 mi');
+  assert.equal(f(-5), '0 ft');
+});
+test('durations on the goal line', () => {
+  assert.equal(T.formatDuration(0), '0 s');
+  assert.equal(T.formatDuration(32.6), '33 s');
+  assert.equal(T.formatDuration(89), '89 s');
+  assert.equal(T.formatDuration(90), '2 min');
+  assert.equal(T.formatDuration(665), '11 min');
+});
+test('a long leg gets its times, a short one does not', () => {
+  const real = { units: 'imperial', etas: true };
+  assert.equal(T.legLine(3460, real), ' • 2.1 mi · walk 11 min · sprint 6 min · ride 33 s', 'Welcome sign to Bellagio at real size');
+  assert.equal(T.legLine(800, real), ' • 0.5 mi', 'just under half a mile');
+  assert.equal(T.legLine(810, real).includes('walk'), true, 'just over');
+  assert.equal(T.legLine(137, real), ' • 450 ft');
+  const e = T.legEtas(7081);
+  near(e.walkSec / 60, 22.7, 0.05);
+  near(e.sprintSec / 60, 13.1, 0.05);
+  near(e.rideSec, 40, 0.001, 'the whole Strip');
+  assert.equal(e.rideFare, 23.25);
+  assert.equal(e.long, true);
+  assert.equal(T.legEtas(0).long, false);
+});
+
 // ---------------------------------------------------------------- the speed governor (6b-3)
 test('the cap at the plan\'s worked examples', () => {
   const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);
@@ -603,7 +694,7 @@ test('closed loop: a flat-out sport car on a straight road never reaches the unb
 });
 
 // ---------------------------------------------------------------- the usable check (src/world/usable.ts)
-const box = (minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
+const box =(minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
 const wall = (minX, maxX, minZ, maxZ) => box(minX, maxX, minZ, maxZ, 3, true);
 test('a door Lou can walk through works; a painted one does not', () => {
   // a wall along z = 10 with a 1.2 m gap at x -0.6..0.6

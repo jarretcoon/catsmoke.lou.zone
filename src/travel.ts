@@ -71,6 +71,65 @@ export function driveTimeLimit(routeMeters: number): number {
   return Math.ceil(Math.max(0, routeMeters) / 16) + 25;
 }
 
+// ------------------------------------------------------------------------------------------------ the goal line
+
+/** A leg longer than this (0.5 mi) is worth a ride: the goal line shows how long each way takes. */
+export const LONG_LEG_METERS = 0.5 * METERS_PER_MILE;
+
+export type DistanceUnits = 'metric' | 'imperial';
+
+/**
+ * A distance for the goal line. Metric is what the game has always said ("275 m"); imperial is for the real-size Strip:
+ * feet to the nearest 10 under 1,000 ft ("450 ft"), then miles to a tenth ("0.9 mi", "2.2 mi").
+ */
+export function formatDistance(meters: number, units: DistanceUnits = 'metric'): string {
+  const m = Math.max(0, meters);
+  if (units === 'metric') return `${Math.round(m)} m`;
+  const ft = m * 3.280839895;
+  if (ft < 995) return `${Math.round(ft / 10) * 10} ft`;
+  return `${(m / METERS_PER_MILE).toFixed(1)} mi`;
+}
+
+/** A time for the goal line: seconds under 1.5 minutes ("33 s"), whole minutes after ("11 min"). */
+export function formatDuration(seconds: number): string {
+  const s = Math.max(0, seconds);
+  return s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
+}
+
+export interface LegEtas {
+  /** Longer than half a mile: show the times, and a ride is worth offering. */
+  long: boolean;
+  walkSec: number;
+  sprintSec: number;
+  /** In the car, hail to hop-out, not counting the wait for the pickup. */
+  rideSec: number;
+  /** What an Uber costs (a Waymo is free). */
+  rideFare: number;
+}
+
+/** How long a leg of `meters` (real distance, along the route) takes each way. */
+export function legEtas(meters: number): LegEtas {
+  const d = Math.max(0, meters);
+  return { long: d > LONG_LEG_METERS, walkSec: walkSeconds(d), sprintSec: sprintSeconds(d), rideSec: rideActs(d).totalSec, rideFare: uberFare(d) };
+}
+
+export interface LegStyle {
+  units: DistanceUnits;
+  /** Add the times for a long leg. Off on the compressed map (its legs are short and its Deuce is not on the timetable). */
+  etas: boolean;
+}
+
+/** The compressed map's goal line, unchanged: " • 275 m". The flip PR switches to `{ units: 'imperial', etas: true }`. */
+export const LEG_STYLE_COMPRESSED: LegStyle = { units: 'metric', etas: false };
+
+/** The tail of the mission line for a leg: " • 2.2 mi" and, for a long leg, " · walk 11 min · sprint 6 min · ride 33 s". */
+export function legLine(meters: number, style: LegStyle = LEG_STYLE_COMPRESSED): string {
+  const base = ` • ${formatDistance(meters, style.units)}`;
+  if (!style.etas) return base;
+  const e = legEtas(meters);
+  return e.long ? `${base} · walk ${formatDuration(e.walkSec)} · sprint ${formatDuration(e.sprintSec)} · ride ${formatDuration(e.rideSec)}` : base;
+}
+
 // ------------------------------------------------------------------------------------------------ timetables
 
 export interface LoopConfig {
