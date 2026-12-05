@@ -190,7 +190,10 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
 //   blob8    device class; blob9 graphics quality; blob10 phase: boot | loading | title | playing
 //   blob11   browser family; blob12 system family; blob13 graphics card maker (nvidia, amd, intel, apple, ...)
 //   blob14   country (ISO code from Cloudflare, "XX" if unknown); blob15 site: live | preview
-//   double1  1 (count with SUM(_sample_interval * double1)); double2  report number within the page visit (1-5)
+//   double1  1 (count with SUM(_sample_interval * double1))
+// The country is the one extra the Worker adds itself (Cloudflare knows it; the page never sends it): CRASH_COUNTRY false stores "XX". The other
+// extras (version, device, graphics setting, phase, frames) are switches in public/boot.js (EXTRAS): off there and they arrive empty.
+const CRASH_COUNTRY = true;
 async function handleError(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
   const text = await readSmallBody(request);
@@ -228,10 +231,10 @@ async function handleError(request: Request, env: Env): Promise<Response> {
       pick(r.br, ERROR_ENUMS.br),
       pick(r.os, ERROR_ENUMS.os),
       pick(r.gpu, ERROR_ENUMS.gpu),
-      typeof country === 'string' && /^[A-Z0-9]{2}$/.test(country) ? country : 'XX',
+      CRASH_COUNTRY && typeof country === 'string' && /^[A-Z0-9]{2}$/.test(country) ? country : 'XX',
       host === LIVE_HOST ? 'live' : 'preview',
     ],
-    doubles: [1, Math.round(num(r.n, 1, 5))],
+    doubles: [1],
   });
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }

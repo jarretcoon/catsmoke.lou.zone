@@ -35,7 +35,7 @@ test('a good report is written as one data point and answered 204', async () => 
   const p = points.errors[0];
   assert.deepEqual(p.indexes, ['js']);
   assert.deepEqual(p.blobs, ['e1', 'a1b2c3d', 'js', '', 'x is not a function', '/assets/index-abc123.js:12:345', '/assets/index-abc123.js:12:345 < /assets/districts-def.js:1:2', 'desktop', 'high', 'playing', 'chrome', 'windows', 'nvidia', 'XX', 'live']);
-  assert.deepEqual(p.doubles, [1, 1]);
+  assert.deepEqual(p.doubles, [1]);
   assert.equal(points.stats.length, 0);
 });
 
@@ -89,6 +89,7 @@ test('hostile fields are cleaned or emptied, never stored as sent', async () => 
     gpu: 'voodoo',
     n: 99,
   };
+  // (a counter field from an older page is ignored)
   await worker.fetch(post(hostile), env);
   const b = points.errors[0].blobs;
   assert.ok(b[4].startsWith('Failed at /assets/a.js for [address] next line z'), b[4]);
@@ -97,7 +98,7 @@ test('hostile fields are cleaned or emptied, never stored as sent', async () => 
   assert.equal(b[5], '');
   assert.equal(b[6], '/assets/ok.js:1:2 < /assets/two.js:3:4', 'only the good frames of the first three');
   assert.deepEqual([b[1], b[7], b[8], b[9], b[10], b[11], b[12]], ['', '', '', '', '', '', '']);
-  assert.equal(points.errors[0].doubles[1], 5);
+  assert.deepEqual(points.errors[0].doubles, [1]);
 });
 
 test('the stats endpoint and the 404 still work next to it', async () => {
@@ -130,7 +131,7 @@ test('graphics cards are told apart by maker only', () => {
 const BOOT = fs.readFileSync(path.join(ROOT, 'public', 'boot.js'), 'utf8');
 
 /** Runs boot.js in a stub page. Returns what it sent, and a way to fire the page's events. */
-function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', search = '', dnt = false, ctx } = {}) {
+function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', search = '', dnt = false, ctx, boot = BOOT } = {}) {
   const sent = [];
   const handlers = {};
   const sandbox = {
@@ -159,7 +160,7 @@ function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
   sandbox.window = sandbox;
   if (ctx) sandbox.__catCtx = ctx;
   vm.createContext(sandbox);
-  vm.runInContext(BOOT, sandbox);
+  vm.runInContext(boot, sandbox);
   const fire = (type, ev) => (handlers[type] ?? []).forEach((fn) => fn(ev));
   return { sent, fire, win: sandbox };
 }
@@ -178,7 +179,8 @@ test('boot.js: an error in the game\'s own file is reported once, with the versi
   assert.equal(r.src, '/assets/index-abc.js:12:345');
   assert.equal(r.stack, '/assets/index-abc.js:12:345');
   assert.equal(r.ver, 'a1b2c3d');
-  assert.deepEqual([r.dev, r.br, r.os, r.phase, r.q, r.gpu, r.n], ['desktop', 'chrome', 'windows', 'boot', '', '', 1]);
+  assert.deepEqual([r.dev, r.br, r.os, r.phase, r.q, r.gpu], ['desktop', 'chrome', 'windows', 'boot', '', '']);
+  assert.ok(!('n' in r), 'no counter is sent');
   assert.ok(JSON.stringify(r).length < 1500);
 });
 
@@ -201,7 +203,23 @@ test('boot.js: at most 5 reports a page, each different one once', () => {
   const { sent, fire } = bootPage();
   for (let i = 0; i < 9; i++) fire('error', errEvent(`bad ${i}`, 'https://catsmoke.lou.zone/assets/index-abc.js', i + 1, 1));
   assert.equal(sent.length, 5);
-  assert.deepEqual(sent.map((s) => s.body.n), [1, 2, 3, 4, 5]);
+  assert.deepEqual(sent.map((s) => s.body.msg), ['bad 0', 'bad 1', 'bad 2', 'bad 3', 'bad 4']);
+});
+
+test('boot.js: every extra is one switch; with all of them off a report is the error text, the families and the card maker only', () => {
+  const on = 'var EXTRAS = { version: true, device: true, quality: true, phase: true, frames: true };';
+  assert.ok(BOOT.includes(on), 'the EXTRAS line is where the test expects it');
+  const off = BOOT.replace(on, 'var EXTRAS = { version: false, device: false, quality: false, phase: false, frames: false };');
+  const ctx = () => ({ q: 'high', phase: 'playing', gpu: 'nvidia' });
+  const full = bootPage({ ctx });
+  full.fire('error', errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js', 12, 345));
+  assert.deepEqual([full.sent[0].body.ver, full.sent[0].body.dev, full.sent[0].body.q, full.sent[0].body.phase, full.sent[0].body.src, full.sent[0].body.stack], ['a1b2c3d', 'desktop', 'high', 'playing', '/assets/index-abc.js:12:345', '/assets/index-abc.js:12:345']);
+  const bare = bootPage({ ctx, boot: off });
+  bare.fire('error', errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js', 12, 345));
+  assert.equal(bare.sent.length, 1);
+  const r = bare.sent[0].body;
+  assert.deepEqual([r.ver, r.dev, r.q, r.phase, r.src, r.stack], ['', '', '', '', '', '']);
+  assert.deepEqual([r.k, r.msg, r.br, r.os, r.gpu], ['js', 'boom', 'chrome', 'windows', 'nvidia']);
 });
 
 test('boot.js: Do Not Track, ?stats=0 and a local server send nothing; ?stats=1 on a local server does', () => {

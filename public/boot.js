@@ -95,6 +95,10 @@
   var reportsSent = 0;
   var reportsSeen = {};
   var lastJsMessage = '';
+  // Besides the error text, the browser family, the system family and the graphics card maker, a report carries these five extras. Each one is a
+  // switch: false and it is neither read nor sent. README "Crash reports" and public/privacy.html list the same ones; the Worker adds the country
+  // (CRASH_COUNTRY in worker/index.ts).
+  var EXTRAS = { version: true, device: true, quality: true, phase: true, frames: true };
 
   function reportingOn() {
     try {
@@ -181,16 +185,15 @@
           k: kind,
           f: fatal || '',
           msg: msg,
-          src: site,
-          stack: frames.join(' < '),
-          ver: GAME_VERSION,
-          dev: deviceClass(),
+          src: EXTRAS.frames ? site : '',
+          stack: EXTRAS.frames ? frames.join(' < ') : '',
+          ver: EXTRAS.version ? GAME_VERSION : '',
+          dev: EXTRAS.device ? deviceClass() : '',
           br: fam[0],
           os: fam[1],
-          q: ctx.q || '',
-          phase: ctx.phase || (window.__catAlive ? 'title' : 'boot'),
+          q: EXTRAS.quality ? ctx.q || '' : '',
+          phase: EXTRAS.phase ? ctx.phase || (window.__catAlive ? 'title' : 'boot') : '',
           gpu: ctx.gpu || '',
-          n: reportsSent,
         })
       );
     } catch (e) {}

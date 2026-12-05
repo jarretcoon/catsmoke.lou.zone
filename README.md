@@ -102,6 +102,13 @@ start" card and which one), the game version, the kind of device, the browser an
 (like "nvidia", never the model), and how far the page got (loading, title screen or playing). Cloudflare
 adds the country.
 
+Six of those are extras beyond the error text, the browser family, the system family and the graphics card maker,
+and each is one switch: the game version, the kind of device, the graphics setting, how far the page got and the
+file and line numbers are `EXTRAS` at the top of the reporter in `public/boot.js` (set one to `false` and it is neither
+read nor sent), and the country is `CRASH_COUNTRY` in `worker/index.ts` (`false` stores "XX"). With all of them off a
+report is the error text, the kind of failure, the browser and system family and the graphics card maker. Taking one out
+also means taking its words out of this section and out of `public/privacy.html`.
+
 **What isn't**: no IP address, user agent, cookie or ID, nothing about the visitor beyond the list above.
 Errors from other scripts (browser extensions, other sites) are not reported. At most 5 per page, and the same
 one only once. Do Not Track, Global Privacy Control or `?stats=0` send nothing; dev servers and the PR check
