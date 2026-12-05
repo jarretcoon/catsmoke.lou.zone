@@ -201,9 +201,10 @@ function flatStrip(a: THREE.Vector3, c: THREE.Vector3, w: number, y: number, vLe
   return g;
 }
 
-/** Chain-link fence run between two points (posts, rails, barbed top, translucent mesh) + an isWall collider. */
+/** Chain-link fence run between two points (posts, rails, barbed top, translucent mesh) + an isWall collider. `colTop` is the collider's top
+ * (default a hand above the wire): it is raised where a roof close by would otherwise let Lou jump onto the wire's far side. */
 const linkMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, transparent: true, opacity: 0.32, metalness: 0.7, roughness: 0.5, side: THREE.DoubleSide, depthWrite: false });
-function chainLink(b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: number, z1: number, h = 3): void {
+function chainLink(b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: number, z1: number, h = 3, colTop = h + 0.4): void {
   const post = mat(0x8c9196, 0.45, 0.7);
   const len = Math.hypot(x1 - x0, z1 - z0);
   const ang = Math.atan2(x1 - x0, z1 - z0);
@@ -222,7 +223,7 @@ function chainLink(b: WorldBuilder, mg: Merger, x0: number, z0: number, x1: numb
   panel.rotateY(ang + Math.PI / 2);
   panel.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
   mg.add(panel, linkMat);
-  b.collider(Math.min(x0, x1) - 0.12, Math.max(x0, x1) + 0.12, Math.min(z0, z1) - 0.12, Math.max(z0, z1) + 0.12, 0, h + 0.4, true);
+  b.collider(Math.min(x0, x1) - 0.12, Math.max(x0, x1) + 0.12, Math.min(z0, z1) - 0.12, Math.max(z0, z1) + 0.12, 0, colTop, true);
 }
 
 function sign(b: WorldBuilder, text: string, bg: string, fg: string, w: number, h: number, x: number, y: number, z: number, rotY: number, sub?: string, depth = 0.28): THREE.Mesh {
@@ -334,8 +335,13 @@ function buildFenceAndGround(b: WorldBuilder, mg: Merger): void {
   chainLink(b, mg, 156, RUSSELL_S + 0.6, 156, T1.z1);
   chainLink(b, mg, 150, T1.z1, 156, T1.z1);
   chainLink(b, mg, 70, RUSSELL_S + 0.6, 70, fz1);
+  // the wire meets the terminal's north-west corner (T1's west wall stands 2 m inside the wire: without this the 1.6 m lane between them is
+  // a way from the landside to the apron)
+  chainLink(b, mg, 70, T1.z0, T1.x0, T1.z0);
   chainLink(b, mg, 70, fz1, FX, fz1);
-  chainLink(b, mg, FX, fz1, FX, 959.5);
+  // the Boulevard's bus shelter roofs are 2.6 m up and a cat's jump clears the 3.4 m wire from one of them: the wire's collider stands
+  // 6.4 m (the airfield is a closed box, the reach flood in notes/vehicles-12-04 proves it)
+  chainLink(b, mg, FX, fz1, FX, 959.5, 3, 6.4);
   for (let z = 885; z < 955; z += 30) sign(b, 'HARRY REID INTERNATIONAL AIRPORT', '#0a1a3a', '#ffffff', 7.4, 1.0, FX - 0.08, 1.6, z, -Math.PI / 2, 'AIR OPERATIONS AREA • NO TRESPASSING', 0.05);
 
   // Airfield ground: tan desert infield inside the map and out to the far fences
@@ -665,11 +671,12 @@ function buildParked(b: WorldBuilder): void {
     accent.setColorAt(i, _col.setHex(p.liv.accent));
   });
   // the usable check: a parked jet is a prop vehicle Lou might try to board. Terminal 1's third gate is the boardable one (its flight is the
-  // podium's seat rideable), so it is left out; the ramp jets are reachable (the airfield fence ends 3.8 m short of the map edge); the far piers,
-  // the D gates, Terminal 3 and the Tropicana hangar stand past the east map edge, where Lou cannot walk.
+  // podium's seat rideable), so it is left out; the other gate jets and the ramp jets stand inside the closed airfield fence (no walk or jump
+  // gets Lou onto the apron: the reach flood of the real colliders, notes/vehicles-12-04, found nothing within 16 m of any of them); the far
+  // piers, the D gates, Terminal 3 and the Tropicana hangar stand past the east map edge, where Lou cannot walk.
   parked.forEach((p, i) => {
     if (i === gateSlot) return;
-    if (p.x < STRIP.flamingoEast - 2) looksUsable('vehicle', p.x, p.z);
+    if (p.x < STRIP.flamingoEast - 2) decor('vehicle', p.x, p.z, 'inside the closed airfield fence (Boulevard wire, Russell Rd wire, the terminal wall): no walk or jump reaches the apron, like every airliner behind a fence');
     else decor('vehicle', p.x, p.z, 'past the east map edge (backdrop.ts walls x > flamingoEast - 2): scenery Lou cannot reach');
   });
   parkedMeshes = [body, accent, fixed, gear];
@@ -1318,7 +1325,7 @@ function buildSignature(b: WorldBuilder, mg: Merger): void {
   for (const [x, z, yaw, liv] of jets) parked.push({ x, z, yaw, liv, scale: 0.52 });
   mg.box(mat(0xf2c400, 0.6), 92, 1.2, 958, 2.4, 2.0, 6.0);
   mg.beam(mat(0xb8bcc2, 0.4, 0.6), v3(90.8, 1.6, 955), v3(90.8, 1.6, 961), 0.9, 12);
-  looksUsable('vehicle', 92, 958); // the fuel truck
+  decor('vehicle', 92, 958, 'the private terminal fuel truck stands on the ramp inside the closed airfield fence: no walk or jump reaches it'); // an impostor, like the jets beside it
   for (const x of [62, 110]) {
     mg.beam(mat(0x8a9096, 0.5, 0.5), v3(x, 0, 962), v3(x, 12, 962), 0.2, 8, 0.14);
     lights.add(v3(x, 12, 961.6), C_SODIUM, 1.2, 1.2);
