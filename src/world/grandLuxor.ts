@@ -449,7 +449,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
       kind: 'elevator',
       label: `Luxor Inclinator (${corners[i]} corner)`,
       boardRadius: 2.6,
-      boardPoint: (out) => out.set(base.x, base.y, base.z),
+      boardPoint: (out) => out.copy(base),
       seat: (out) => cabAt(c.s, sx, sz, out).setY(yA + (yB - yA) * c.s + 0.05),
       yaw: () => facing + Math.PI / 2,
       exitPoint: (out) => (c.s > 0.97 ? topLanding(out) : baseLanding(out)),

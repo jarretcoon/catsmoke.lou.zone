@@ -90,10 +90,19 @@ function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz:
   return Math.hypot(ax + dx * t - px, az + dz * t - pz);
 }
 
+/** A scratch point with the bits of a THREE.Vector3 a rideable's `boardPoint` uses. */
+interface ScratchPoint {
+  x: number;
+  y: number;
+  z: number;
+  set(x: number, y: number, z: number): unknown;
+  copy(v: { x: number; y: number; z: number }): unknown;
+}
+
 /** What the report needs of the world (the VegasWorld has all of it). */
 export interface UsableWorld extends Pick<WorldBuilder, 'gamblingSpots' | 'shopSpots'> {
   colliders: readonly PlatformBox[];
-  rideables: ReadonlyArray<{ kind: string; boardPoint(out: { x: number; y: number; z: number; set(x: number, y: number, z: number): unknown }): unknown }>;
+  rideables: ReadonlyArray<{ kind: string; boardPoint(out: ScratchPoint): unknown }>;
   /** Every car Lou can take with [G]: the traffic, the far (instanced or parked) cars, a rideshare pickup: world x, z. */
   vehicles: ReadonlyArray<{ x: number; z: number }>;
 }
@@ -169,7 +178,20 @@ function works(c: Candidate, b: UsableWorld, moveCat: MoveCat): boolean {
   }
   if (k === 'escalator') {
     const to = c.opts?.to;
-    const tmp = { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } };
+    const tmp: ScratchPoint = {
+      x: 0,
+      y: 0,
+      z: 0,
+      set(x, y, z) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+        return this;
+      },
+      copy(v) {
+        return this.set(v.x, v.y, v.z);
+      },
+    };
     for (const r of b.rideables) {
       if (r.kind !== 'elevator') continue;
       r.boardPoint(tmp);
