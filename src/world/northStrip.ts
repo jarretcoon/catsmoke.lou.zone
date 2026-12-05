@@ -9,7 +9,7 @@ import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { usableDoor } from './interiorKit';
-import { arcSlots } from './seats';
+import { addStool, arcSlots } from './seats';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
@@ -1610,7 +1610,10 @@ function buildEncore(b: WorldBuilder): void {
     // bottles on the back shelf, a row of stools
     const bottle = [0x2f8f4a, 0xe8d9a8, 0x6a2a7a, 0xd8892a, 0x2a6ac4];
     for (let i = 0; i < 12; i++) bar.push(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.32, 6), mat(bottle[i % bottle.length], 0.3), bx - 3.1 + i * 0.56, 1.85, bz + 1.55));
-    for (let i = 0; i < 5; i++) bar.push(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.7, 8), mat(0xc4141c, 0.6), bx - 2.8 + i * 1.4, 0.35, bz - 1.5));
+    for (let i = 0; i < 5; i++) {
+      bar.push(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.7, 8), mat(0xc4141c, 0.6), bx - 2.8 + i * 1.4, 0.35, bz - 1.5));
+      addStool({ x: bx - 2.8 + i * 1.4, y: 0, z: bz - 1.5, h: 0.7, yaw: 0 }); // Lou sits on it ([G]), looking at the bar
+    }
     mergeAdd(b, bar);
     b.add(neonSign('POOL BAR', '#1a0606', '#ff6a5a', 3.4, 0.7, undefined, 0.1), bx, 3.35, bz - 1.4, Math.PI);
     b.shopSpots.push({

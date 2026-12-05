@@ -3,7 +3,7 @@ import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { ShopAtlas } from './frontAtlas';
 import { aq, FrontCluster, storefront, type FrontShop } from './frontKit';
-import { glowMat, vcMat, type Kit } from './interiorKit';
+import { glowMat, kitSeat, vcMat, type Kit } from './interiorKit';
 import './frontageCatalogs';
 import './northBCatalogs';
 
@@ -132,6 +132,7 @@ function dunkinKiosk(b: WorldBuilder, k: Kit, c: FrontCluster): void {
   // the counter stools and a menu board
   for (const dx of [-1, 0, 1]) {
     k.cyl(MET(), 0x2a2a30, x + dx * 0.9, 0.55, z - d / 2 - 0.9, 0.2, 0.2, 0.06, 8);
+    kitSeat(k, 'stool', x + dx * 0.9, z - d / 2 - 0.9, 0.58, 0); // Lou sits on it ([G]), looking at the counter
     k.cyl(MET(), 0x8a8a8a, x + dx * 0.9, 0.27, z - d / 2 - 0.9, 0.03, 0.03, 0.54, 5);
   }
   b.collider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, 3.3, true);

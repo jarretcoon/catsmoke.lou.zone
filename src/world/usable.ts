@@ -3,7 +3,7 @@ import type { PlatformBox, WorldBuilder } from './builder';
 /*
  * "Nothing in the game is decoration that pretends to work." Whatever a kit draws that invites a verb (a slot
  * cabinet, a table, a cashier cage, an ATM, a sportsbook window, a bar, a desk, a box office, a valet stand, a kiosk,
- * a door, an escalator, a car, an LED page that sells something) says so here with `looksUsable`, at the spot where
+ * a door, an escalator, a car, a stool or chair, an LED page that sells something) says so here with `looksUsable`, at the spot where
  * Lou would stand. Once the world is built, `usableReport` pairs each one with something real: an F spot in
  * `shopSpots` or `gamblingSpots`, a walk through the real colliders (a door, an escalator), a car he can steal,
  * a lift he can ride. Paired = it works, unpaired = it looks usable and is not. A thing that is meant to stay
@@ -19,10 +19,11 @@ import type { PlatformBox, WorldBuilder } from './builder';
  *   door                    a shopSpot reaches it (the F walk-up) or Lou can walk from (x, z) to opts.to on the real colliders
  *   escalator               a lift (rideable 'elevator') boards within 3 m of either end, or Lou walks from (x, z) at opts.y up to opts.toY at opts.to
  *   vehicle                 a traffic car, a far car or a rideshare pickup stands within 3 m (he can steal it with [G])
+ *   stool                   a registered seat (seats.ts addStool) within 0.3 m: [G] sits on it. A stool a drawn guest sits on is `decor`
  *   led                     a page that names a venue (opts.names): a shopSpot label, hint or catalog name carries the name (whole words) within 300 m
  */
 
-export type UsableKind = 'slot' | 'table' | 'cage' | 'atm' | 'sportsbook' | 'bar' | 'desk' | 'boxoffice' | 'valet' | 'kiosk' | 'door' | 'escalator' | 'vehicle' | 'led';
+export type UsableKind = 'slot' | 'table' | 'cage' | 'atm' | 'sportsbook' | 'bar' | 'desk' | 'boxoffice' | 'valet' | 'kiosk' | 'door' | 'escalator' | 'vehicle' | 'stool' | 'led';
 
 export interface UsableOpts {
   /** door, escalator: where Lou has to be able to walk to (world metres): through the door, up to the landing. */
@@ -59,6 +60,18 @@ export function looksUsable(kind: UsableKind, x: number, z: number, opts?: Usabl
 /** A thing that looks usable and is meant to stay scenery: say why, and it is counted apart, not as a fake. */
 export function decor(kind: UsableKind, x: number, z: number, why: string): void {
   list.push({ kind, x, z, why });
+}
+
+/** Something already said to look usable at (x, z) turns out to be scenery on purpose (a stool a drawn guest sits on): it is counted apart from now on. */
+export function decorNear(kind: UsableKind, x: number, z: number, why: string, r = 0.05): number {
+  let n = 0;
+  for (const c of list) {
+    if (c.kind === kind && !c.why && Math.abs(c.x - x) <= r && Math.abs(c.z - z) <= r) {
+      c.why = why;
+      n++;
+    }
+  }
+  return n;
 }
 
 export interface UsableKindReport {
@@ -105,6 +118,8 @@ export interface UsableWorld extends Pick<WorldBuilder, 'gamblingSpots' | 'shopS
   rideables: ReadonlyArray<{ kind: string; boardPoint(out: ScratchPoint): unknown }>;
   /** Every car Lou can take with [G]: the traffic, the far (instanced or parked) cars, a rideshare pickup: world x, z. */
   vehicles: ReadonlyArray<{ x: number; z: number }>;
+  /** Is a stool or chair Lou can sit on registered within `r` metres of (x, z)? (seats.ts stoolAt) */
+  stoolAt?: (x: number, z: number, r: number) => boolean;
 }
 
 type MoveCat = (pos: { x: number; y: number; z: number }, vel: { x: number; y: number; z: number }, dt: number, cols: readonly PlatformBox[]) => number;
@@ -165,6 +180,7 @@ function works(c: Candidate, b: UsableWorld, moveCat: MoveCat): boolean {
     if (k === 'table') for (const s of b.shopSpots) if (s.gaming && shopDist(c, s) <= s.radius) return true;
     return false;
   }
+  if (k === 'stool') return !!b.stoolAt?.(c.x, c.z, 0.3);
   if (k === 'vehicle') return b.vehicles.some((v) => Math.hypot(v.x - c.x, v.z - c.z) <= CAR_REACH);
   if (k === 'led') {
     const names = (c.opts?.names ?? []).map(words).filter((n) => n.trim().length >= 3);

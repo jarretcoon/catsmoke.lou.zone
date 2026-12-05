@@ -3,7 +3,7 @@ import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
-import { GUEST_SHIRTS, Kit, buildPeople, glowMat, usableDoor, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitSeat, usableDoor, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, pottedPalm } from './walkinKit';
 import { DOOR_SHOPS } from './doorOddsCatalogs';
@@ -150,9 +150,11 @@ function bookshelves(ctx: CanvasRenderingContext2D, w: number, h: number): void 
   }
 }
 
-function stool(k: Kit, x: number, z: number, seat: number): void {
+/** A bar stool; Lou can sit on it ([G]), looking toward `face` (the bar it is drawn at). */
+function stool(k: Kit, x: number, z: number, seat: number, face: [number, number]): void {
   k.cyl(vcMat(0.3, 0.7), 0xb08a5a, x, 0.3, z, 0.03, 0.03, 0.6, 5);
   k.cyl(vcMat(0.5), seat, x, 0.62, z, 0.2, 0.2, 0.08, 10);
+  kitSeat(k, 'stool', x, z, 0.66, face);
 }
 /** A weathered-steel "tree" canopy pendant (like the shade trees in The Park): a hex plate with an amber underside. */
 function canopyLamp(k: Kit, x: number, y: number, z: number, r: number, cy: number): void {
@@ -471,7 +473,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
       k.box(brass, 0xb08a5a, -57.2, 1.13, 331.9, 7.5, 0.05, 0.9);
       k.box(glowMat(), 0x40e0c0, -57.2, 0.1, 332.35, 7.0, 0.05, 0.03);
       for (let i = 0; i < 6; i++) {
-        stool(k, -60.2 + i * 1.2, 330.9, 0x2a6a5a);
+        stool(k, -60.2 + i * 1.2, 330.9, 0x2a6a5a, [-60.2 + i * 1.2, 331.9]);
         if (i % 2 === 0) ppl.seated.push({ x: -60.2 + i * 1.2, y: 0.15, z: 330.9, rot: 0, shirt: GUEST_SHIRTS[(i * 3 + 2) % GUEST_SHIRTS.length] });
       }
       ppl.standing.push({ x: -57.4, z: 333.2, rot: Math.PI, shirt: 0xf4f4f0, vest: 0x16241f });

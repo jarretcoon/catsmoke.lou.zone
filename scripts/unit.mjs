@@ -702,6 +702,78 @@ test('a short arc gets one seat in the middle, a too-short one none, and the ord
   assert.equal(SE.arcSlots(0, 0, 3, 1, 0, 1).length, SE.arcSlots(0, 0, 3, 0, 1, 1).length);
 });
 
+// ---------------------------------------------------------------- stools and chairs (src/world/seats.ts addStool)
+test('a stool is found by the nearest, across cell borders and negative coordinates, and only within its own reach', () => {
+  SE.resetStools();
+  U.resetUsable();
+  const a = SE.addStool({ x: 3.9, y: 0, z: 3.9, h: 0.7, yaw: 0 });
+  const b = SE.addStool({ x: 4.6, y: 0, z: 3.9, h: 0.7, yaw: 0 }); // the next cell over
+  const c = SE.addStool({ x: -40.3, y: 0, z: -12.1, h: 0.87, yaw: 1, kind: 'chair' });
+  assert.equal(SE.allStools().length, 3);
+  assert.equal(SE.nearestStool(4.0, 0, 3.9).seat, a, 'a 0.1 m step from the first');
+  assert.equal(SE.nearestStool(4.4, 0, 3.9).seat, b, 'across the cell border, the closer one wins');
+  near(SE.nearestStool(4.4, 0, 3.9).d, 0.2, 1e-9);
+  assert.equal(SE.nearestStool(-40.0, 0, -12.0).seat, c, 'negative coordinates');
+  assert.equal(SE.nearestStool(10, 0, 10), null, 'nothing within reach');
+  assert.equal(SE.nearestStool(4.0, 3, 3.9), null, 'a floor up is out of reach');
+  assert.equal(c.kind, 'chair');
+  assert.ok(a.id.startsWith('seat-stool-') && c.id.startsWith('seat-chair-'), 'their own id prefixes: never the first bench the postcard walks to');
+  assert.ok(a.furniture && a.exitBack, 'no wall test, and he gets up behind the seat');
+});
+test('the same stool drawn twice is one seat; a drawn guest on it takes the seat and makes it scenery for the usable check', () => {
+  SE.resetStools();
+  U.resetUsable();
+  SE.watchStools({ added: (x, z) => U.looksUsable('stool', x, z), taken: (x, z) => U.decorNear('stool', x, z, 'a drawn guest is sitting on it') });
+  const a = SE.addStool({ x: 20, y: 0, z: 20, h: 0.7, yaw: 0 });
+  assert.equal(SE.addStool({ x: 20.01, y: 0, z: 20.02, h: 0.7, yaw: 0 }), a);
+  SE.addStool({ x: 22, y: 0, z: 20, h: 0.7, yaw: 0 });
+  assert.equal(SE.stoolAt(20, 20), true);
+  assert.equal(SE.occupyStools([{ x: 20.1, z: 20.1 }, { x: 90, z: 90 }]), 1, 'one guest on one stool; the other guest is not on any');
+  assert.equal(SE.stoolAt(20, 20), false);
+  assert.equal(SE.nearestStool(20, 0, 20), null, 'a taken stool is not offered');
+  assert.equal(SE.allStools().length, 1);
+  const rep = U.usableReport({ gamblingSpots: [], shopSpots: [], colliders: [], rideables: [], vehicles: [], stoolAt: (x, z, r) => SE.stoolAt(x, z, r) }, moveCat);
+  assert.deepEqual([rep.kinds.stool.total, rep.kinds.stool.works, rep.kinds.stool.dead, rep.kinds.stool.decor], [2, 1, 0, 1]);
+  SE.watchStools(null);
+  SE.resetStools();
+});
+test('a stool that is drawn but not registered shows up as one that looks usable and is not', () => {
+  U.resetUsable();
+  U.looksUsable('stool', 5, 5);
+  const rep = U.usableReport({ gamblingSpots: [], shopSpots: [], colliders: [], rideables: [], vehicles: [], stoolAt: () => false }, moveCat);
+  assert.equal(rep.kinds.stool.dead, 1);
+});
+test('a stool is a rideable that sits Lou at the seat height, facing the way it was drawn, and its exits come out the back', () => {
+  SE.resetStools();
+  U.resetUsable();
+  const s = SE.addStool({ x: 10, y: 0.2, z: 5, h: 0.72, yaw: Math.PI });
+  const r = SE.stoolRideable(s, { colliders: [], waterZones: [] });
+  assert.equal(SE.stoolRideable(s, { colliders: [], waterZones: [] }), r, 'made once');
+  assert.equal(r.casual, true);
+  assert.equal(r.kind, 'seat');
+  const v = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } };
+  r.seat(v);
+  assert.deepEqual([v.x, +v.y.toFixed(2), v.z], [10, 0.92, 5]);
+  near(r.yaw(), Math.PI, 1e-9);
+  r.exitPoint(v);
+  near(v.z, 5 + 1.05, 1e-9, 'facing -z (yaw pi): behind him is +z');
+  assert.ok(/stool/.test(r.boardPrompt) && /sit/.test(r.boardPrompt), 'the touch button says Sit');
+  SE.resetStools();
+});
+test('a seat on a moving bar is read live: its place and its way round change with the bar', () => {
+  let turn = 0;
+  const s = { kind: 'stool', y: 0, h: 0.89, furniture: true, exitBack: true, get x() { return 50 + 3.25 * Math.cos(turn); }, get z() { return 20 - 3.25 * Math.sin(turn); }, get yaw() { return Math.atan2(50 - this.x, 20 - this.z); } };
+  const r = SE.seatRideable(s, 'seat-carousel-0', { colliders: [], waterZones: [] });
+  const v = { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } };
+  r.seat(v);
+  near(v.x, 53.25, 1e-9);
+  turn = Math.PI / 2;
+  r.seat(v);
+  near(v.x, 50, 1e-9);
+  near(v.z, 16.75, 1e-9);
+  near(r.yaw(), 0, 1e-9, 'a quarter turn on, he looks south at the middle of the bar');
+});
+
 // ---------------------------------------------------------------- the speed governor (6b-3)
 test('the cap at the plan\'s worked examples', () => {
   const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);

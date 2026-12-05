@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { basic, mat } from './props';
+import { addStool } from './seats';
 import { L1, L2, Merger, canvasTex, palmInto, v3 } from './southKit';
 import { signBoard } from './westKit';
 import './mandalayBeachCatalogs';
@@ -494,7 +495,11 @@ function buildBeachClubs(b: WorldBuilder, mg: Merger): void {
   for (const [x, z] of [[-80, 709], [-76, 709], [-70, 709], [-66, 709], [-80, 718.6], [-66, 718.6]] as Array<[number, number]>) {
     mg.beam(steel, v3(x, 0.2, z), v3(x, 1.05, z), 0.06, 6);
     mg.at(white, new THREE.CylinderGeometry(0.55, 0.55, 0.07, 10), x, 1.08, z);
-    for (const a of [0.4, 2.5, 4.6]) mg.beam(steel, v3(x + Math.cos(a) * 0.85, 0.2, z + Math.sin(a) * 0.85), v3(x + Math.cos(a) * 0.85, 0.78, z + Math.sin(a) * 0.85), 0.05, 5);
+    for (const a of [0.4, 2.5, 4.6]) {
+      mg.beam(steel, v3(x + Math.cos(a) * 0.85, 0.2, z + Math.sin(a) * 0.85), v3(x + Math.cos(a) * 0.85, 0.78, z + Math.sin(a) * 0.85), 0.05, 5);
+      // Lou sits on the post-top, looking at the table; the deck is 0.22 m up
+      addStool({ x: x + Math.cos(a) * 0.85, y: 0.22, z: z + Math.sin(a) * 0.85, h: 0.56, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) });
+    }
   }
   signBoard(b, 'TAILGATE BEACH CLUB', '#12301a', '#ffe14a', 8.4, 1.5, -73, 5.9, 702.2, 0, 'BEER • BURGERS • EVERY GAME ON THE SAND', 0.2);
   signBoard(b, 'TAILGATE', '#12301a', '#ffe14a', 3.4, 0.9, -84.1, 2.7, 711, -Math.PI / 2, 'BEACH CLUB', 0.12);

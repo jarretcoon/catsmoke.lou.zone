@@ -8,6 +8,7 @@ import './airportCatalogs';
 import { buildGateTurnovers, onLandside } from './gateTurnover';
 import { noteParkedCar } from './carPool';
 import { buildSlots, slotBankSpots, usableGate, type SlotPlacement } from './interiorKit';
+import { addStool } from './seats';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
 import { STRIP, xFromO, zFromS } from './strip';
@@ -1175,6 +1176,7 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     for (let i = 0; i < 4; i++) {
       add(mat(0x1a1c20, 0.4, 0.6), new THREE.CylinderGeometry(0.05, 0.05, 0.75, 6), 144.3, 0.38, 857.8 + i * 1.3);
       add(mat(0xb8202e, 0.6), new THREE.CylinderGeometry(0.24, 0.24, 0.1, 10), 144.3, 0.8, 857.8 + i * 1.3);
+      addStool({ x: 144.3, y: 0, z: 857.8 + i * 1.3, h: 0.85, yaw: Math.PI / 2 }); // Lou sits on it ([G]), looking at the gate bar's counter
     }
     add(mat(0x2a1c16, 0.7), new THREE.BoxGeometry(0.5, 2.4, 5.6), x1 - 0.6, 1.2, 859.7);
     for (let r = 0; r < 3; r++)
