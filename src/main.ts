@@ -33,6 +33,8 @@ import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { pedals, steerKeys } from './driveModel';
+import { padDrive } from './padDrive';
+import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { freeRig, stepRigs } from './world/rig';
@@ -362,6 +364,9 @@ function showToast(msg: string, ms = 2800): void {
   window.clearTimeout(toastTimeout);
   toastTimeout = window.setTimeout(() => toastEl.classList.remove('is-visible'), ms);
 }
+
+// A controller that does not report the standard layout (src/gamepad.ts says so once): its D-pad is read as well as it can be, a button may not match its label.
+window.addEventListener('smokingcat:pad-nonstandard', () => showToast('Not a standard controller: a button may not match its label. Remap in Accessibility & controls.', 5200));
 
 function save(): void {
   if (!started) return;
@@ -2391,8 +2396,9 @@ function step(now: number, render = true): void {
     catVelocity.set(0, 0, 0);
   } else if (driving.active) {
     // gas and brake together: the one against the motion wins; left and right together: the one pressed last steers (driveModel.ts)
-    const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y : 0;
-    const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x : 0;
+    const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y + (started && !anyDialogOpen() ? padPedals(padDrive.gas, padDrive.brake, driving.speed) : 0) : 0;
+    // the controller's stick and triggers are analog (half a push, half a turn): src/padDrive.ts, added to the keys and the touch stick here, so driveModel.ts is as it was
+    const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
