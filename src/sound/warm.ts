@@ -24,10 +24,11 @@ const EVENTS: Array<[EventKind, number]> = [
   ['squeak', 4],
   ['starUp', 5],
   ['escaped', 1],
+  ['ride', 5],
 ];
 
 /** Bells and a plunge have nothing above a few kHz: drawn at a lower rate they cost half as much to compute. */
-const EVENT_RATE: Partial<Record<EventKind, number>> = { chime: 22050, ding: 22050, plunge: 32000, starUp: 22050, escaped: 22050 };
+const EVENT_RATE: Partial<Record<EventKind, number>> = { chime: 22050, ding: 22050, plunge: 32000, starUp: 22050, escaped: 22050, ride: 22050 };
 
 /** The buffer for a one-off of a place (drawn on first use if warm-up has not got to it yet). */
 export function eventBuffer(name: EventKind, variant: number): AudioBuffer | null {

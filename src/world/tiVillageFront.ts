@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
+import { lifeSpots } from './lifeSpots';
 import { Kit, vcMat } from './interiorKit';
 import { FrontCluster2, glowText, sg, sgPaint, text, type NFront } from './northFront';
 import { mesh, neonSign } from './props';
@@ -191,6 +192,8 @@ function starbucksKiosk(b: WorldBuilder): void {
 }
 
 export function buildTiVillageFront(b: WorldBuilder): void {
+  // the Mystère box office's line (crowdLife.ts): three people along the terrace in front of it, facing the window
+  lifeSpots.showLines.push({ x: -71.2, y: 0, z: -379.15, yaw: -HALF_PI, dx: 0, dz: -1, n: 3 });
   const c = new FrontCluster2(-72, -364, 200);
   for (const s of FRONTS) c.add(b, s);
   c.flush(b);

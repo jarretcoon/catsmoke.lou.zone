@@ -11,7 +11,7 @@
 import { PadControls } from './gamepad';
 import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
 import { reduceMotion } from './access';
-import { kbdHtml } from './keymap';
+import { kbdHtml, sourceText } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
 export interface HudContext {
@@ -511,7 +511,7 @@ export class Hud {
 
   /** Mirror main.ts's prompt through keysToHtml (main.ts compares its own text, so it keeps its plain copy). */
   private renderPrompt(): void {
-    const text = this.prompt.hidden ? '' : (this.prompt.textContent ?? '');
+    const text = this.prompt.hidden ? '' : sourceText(this.prompt);
     this.promptView.hidden = !text;
     if (!text) return;
     const html = this.touch && this.ctx.driving ? 'Driving a stolen car — the stick is gas and steering' : this.keysToHtml(text);
@@ -522,7 +522,7 @@ export class Hud {
   private decorateKeys(el: HTMLElement | null): void {
     if (!el) return;
     const run = () => {
-      const t = el.textContent ?? '';
+      const t = sourceText(el);
       if (/\[[A-Z0-9]\]/.test(t) && !el.querySelector('kbd, .pp-icon')) el.innerHTML = this.keysToHtml(t);
     };
     new MutationObserver(run).observe(el, { childList: true, characterData: true, subtree: true });

@@ -32,6 +32,13 @@ export interface VehicleSpec {
   lean: number;
   /** Reverse speed limit, m/s. */
   reverse: number;
+  /** How the engine sounds, and the horn (audio.ts). */
+  engine: EngineVoice;
+  horn: HornVoice;
+  /** A backup alarm beeps while it reverses. */
+  backup?: boolean;
+  /** A siren wails while Lou drives it. */
+  siren?: boolean;
   /** How the push falls away toward `vmax`: acc * (1 - (v / vmax) ^ accPow). 2 for a car; 3 for the heavy ones, which keep pulling longer. */
   accPow: number;
   /** The speed at which the wheel lock has halved, m/s: steering fades with speed. */
@@ -45,6 +52,9 @@ export interface VehicleSpec {
   hbGrip: number;
   hbBrake: number;
 }
+
+export type EngineVoice = 'car' | 'sport' | 'diesel' | 'electric' | 'tracked';
+export type HornVoice = 'car' | 'sport' | 'air' | 'bus' | 'beep' | 'police' | 'deep';
 
 /** What every class shares unless it says otherwise (SPEC below spreads one of these in and overrides). */
 export const FEEL = {
@@ -72,21 +82,24 @@ const SLOW_FEEL = { accPow: 2, fadeV: 8, steerOn: 10, steerOff: 14, hbYaw: 2, hb
 // Brake and grip are in m/s^2 (the g in the note); the 60 to 0 stops and circles in the notes come out of scripts/unit.mjs.
 const SPEC: Record<string, VehicleSpec> = {
   // 110 mph, 1.5 g tyres, 1.4 g brakes: a 60 to 0 stop in about 90 feet, 19 feet round at walking pace
-  sedan: { ...CAR_FEEL, name: 'sedan', vmax: 49, acc: 8.8, brake: 13.5, grip: 15, steer: 0.47, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9 },
-  taxi: { ...CAR_FEEL, name: 'taxi', vmax: 47, acc: 8, brake: 13, grip: 14.5, steer: 0.47, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9 },
-  suv: { ...CAR_FEEL, name: 'SUV', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, hbSlip: 0.75 },
-  sport: { ...CAR_FEEL, name: 'sports car', vmax: 62, acc: 13, brake: 16, grip: 17.5, steer: 0.45, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, fadeV: 18, hbYaw: 2.8 },
-  limo: { ...CAR_FEEL, name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 11.5, steer: 0.5, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, steerOn: 10, hbYaw: 2, hbSlip: 0.65 },
+  sedan: { ...CAR_FEEL, name: 'sedan', vmax: 49, acc: 8.8, brake: 13.5, grip: 15, steer: 0.47, wheelbase: 2.8, mass: 1500, lean: 1, reverse: 9, engine: 'car', horn: 'car' },
+  taxi: { ...CAR_FEEL, name: 'taxi', vmax: 47, acc: 8, brake: 13, grip: 14.5, steer: 0.47, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9, engine: 'car', horn: 'car' },
+  suv: { ...CAR_FEEL, name: 'SUV', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'car' },
+  sport: { ...CAR_FEEL, name: 'sports car', vmax: 62, acc: 13, brake: 16, grip: 17.5, steer: 0.45, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, fadeV: 18, hbYaw: 2.8, engine: 'sport', horn: 'sport' },
+  limo: { ...CAR_FEEL, name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 11.5, steer: 0.5, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, steerOn: 10, hbYaw: 2, hbSlip: 0.65, engine: 'car', horn: 'car' },
+  // the chase vehicles: the Metro cruiser is quicker than a sedan, the Animal Control van is an SUV; both wail a siren while Lou drives them
+  cruiser: { ...CAR_FEEL, name: 'Metro cruiser', vmax: 55, acc: 10.5, brake: 15, grip: 16, steer: 0.46, wheelbase: 2.9, mass: 1900, lean: 1.1, reverse: 9, engine: 'sport', horn: 'police', siren: true },
+  animal: { ...CAR_FEEL, name: 'Animal Control van', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2400, lean: 1.35, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'police', siren: true },
   // a box truck: 31 m/s is 69 mph; it brakes at 0.8 g and turns on a 30 foot radius
-  truck: { ...BIG_FEEL, name: 'truck', vmax: 31, acc: 4, brake: 8.5, grip: 9.5, steer: 0.5, wheelbase: 5, mass: 6500, lean: 2, reverse: 7 },
+  truck: { ...BIG_FEEL, name: 'truck', vmax: 31, acc: 4, brake: 8.5, grip: 9.5, steer: 0.5, wheelbase: 5, mass: 6500, lean: 2, reverse: 7, engine: 'diesel', horn: 'air', backup: true },
   // a tractor with a trailer: the longest stop and the widest circle (40 feet)
-  semi: { ...BIG_FEEL, name: 'semi', vmax: 29, acc: 2.8, brake: 7, grip: 8, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5, steerOn: 7, steerOff: 11 },
-  bus: { ...BIG_FEEL, name: 'bus', vmax: 25, acc: 3, brake: 7.5, grip: 8, steer: 0.46, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5, steerOn: 7, steerOff: 11 },
-  cart: { ...SLOW_FEEL, name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 6, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3 },
+  semi: { ...BIG_FEEL, name: 'semi', vmax: 29, acc: 2.8, brake: 7, grip: 8, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5, steerOn: 7, steerOff: 11, engine: 'diesel', horn: 'air', backup: true },
+  bus: { ...BIG_FEEL, name: 'bus', vmax: 25, acc: 3, brake: 7.5, grip: 8, steer: 0.46, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5, steerOn: 7, steerOff: 11, engine: 'diesel', horn: 'bus', backup: true },
+  cart: { ...SLOW_FEEL, name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 6, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3, engine: 'electric', horn: 'beep' },
   // airport ground crew: baggage tug, belt loader (top 20 mph, tight turns)
-  tug: { ...SLOW_FEEL, name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 6.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4 },
+  tug: { ...SLOW_FEEL, name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 6.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4, engine: 'electric', horn: 'beep', backup: true },
   // excavators and crawler cranes: 8 mph on tracks, they turn on the spot more than a wheeled thing does
-  tracked: { ...SLOW_FEEL, name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3, fadeV: 6, hbYaw: 1, hbSlip: 0.3 },
+  tracked: { ...SLOW_FEEL, name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3, fadeV: 6, hbYaw: 1, hbSlip: 0.3, engine: 'tracked', horn: 'deep', backup: true },
 };
 
 /** The spec for a car in the traffic list: by its kind, or by its size for the ones that have none (the LED trucks). */

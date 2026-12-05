@@ -1,7 +1,28 @@
 import { isSoundOn, setSoundOn } from './audioPrefs';
+import type { EngineVoice, HornVoice } from './driveModel';
 import { bus } from './sound/bus';
 import { cues } from './sound/cues';
 import { renderCarDoor } from './sound/voices';
+
+/** How each kind of engine sounds: the two oscillators' waves, the pitch and filter and volume against a car, the second one's pitch against the first, and the chug (a slow wobble of the volume: a diesel's beat, a track's clank). */
+const ENGINE: Record<EngineVoice, { t1: OscillatorType; t2: OscillatorType; pitch: number; sub: number; lp: number; gain: number; chug: number; chugHz: number; chugRpm: number }> = {
+  car: { t1: 'sawtooth', t2: 'square', pitch: 1, sub: 0.5, lp: 1, gain: 1, chug: 0, chugHz: 0, chugRpm: 0 },
+  sport: { t1: 'sawtooth', t2: 'sawtooth', pitch: 1.32, sub: 0.5, lp: 1.4, gain: 1.1, chug: 0, chugHz: 0, chugRpm: 0 },
+  diesel: { t1: 'sawtooth', t2: 'square', pitch: 0.62, sub: 0.5, lp: 0.62, gain: 1.3, chug: 0.4, chugHz: 7, chugRpm: 12 },
+  electric: { t1: 'sine', t2: 'triangle', pitch: 3.4, sub: 1.5, lp: 1.8, gain: 0.55, chug: 0, chugHz: 0, chugRpm: 0 },
+  tracked: { t1: 'sawtooth', t2: 'square', pitch: 0.42, sub: 0.5, lp: 0.5, gain: 1.5, chug: 0.7, chugHz: 3.5, chugRpm: 6 },
+};
+
+/** Each horn: its notes, the wave, how long it sounds, the volume, a low-pass, an optional sweep (the police whoop), how many times it sounds, and the caption it raises. */
+const HORN: Record<HornVoice, { f: number[]; type: OscillatorType; dur: number; gain: number; lp?: number; sweep?: [number, number]; times?: number; cue: 'horn' | 'truckHorn' | 'cartBeep' }> = {
+  car: { f: [392, 494], type: 'square', dur: 0.4, gain: 0.06, cue: 'horn' },
+  sport: { f: [440, 554], type: 'square', dur: 0.3, gain: 0.055, cue: 'horn' },
+  air: { f: [138, 185, 233], type: 'sawtooth', dur: 0.95, gain: 0.07, lp: 900, cue: 'truckHorn' },
+  bus: { f: [311, 392], type: 'sawtooth', dur: 0.55, gain: 0.06, lp: 1400, cue: 'truckHorn' },
+  beep: { f: [1175], type: 'sine', dur: 0.1, gain: 0.07, times: 2, cue: 'cartBeep' },
+  police: { f: [700], type: 'sawtooth', dur: 0.55, gain: 0.05, lp: 2400, sweep: [560, 1250], cue: 'horn' },
+  deep: { f: [98, 110], type: 'square', dur: 0.4, gain: 0.07, lp: 500, cue: 'truckHorn' },
+};
 
 export class SoundFX {
   /** The game's one SoundFX, for world ambience (the Sphere's storm) that can't be handed the instance. */
@@ -243,37 +264,48 @@ export class SoundFX {
     });
   }
 
-  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
+  private engine: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode; v: (typeof ENGINE)[EngineVoice] } | null = null;
+  private siren: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+  private nextBeep = 0;
   private tyre: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
 
-  public startEngine(): void {
+  public startEngine(voice: EngineVoice = 'car'): void {
     const ctx = this.ensureCtx();
     if (!ctx || this.engine) return;
+    const v = ENGINE[voice];
     const osc = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
-    osc.type = 'sawtooth';
-    osc2.type = 'square';
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    osc.type = v.t1;
+    osc2.type = v.t2;
     filter.type = 'lowpass';
-    filter.frequency.value = 520;
-    gain.gain.value = 0.035;
+    filter.frequency.value = 520 * v.lp;
+    gain.gain.value = 0.035 * v.gain;
+    lfo.frequency.value = v.chugHz || 1;
+    depth.gain.value = v.chug * 0.016; // the chug: the volume beats around where it sits
     osc.connect(filter);
     osc2.connect(filter);
     filter.connect(gain);
+    lfo.connect(depth);
+    depth.connect(gain.gain);
     gain.connect(this.out(ctx));
     osc.start();
     osc2.start();
-    this.engine = { osc, osc2, gain, filter };
+    lfo.start();
+    this.engine = { osc, osc2, gain, filter, lfo, v };
     this.setEngine(0);
   }
 
   public setEngine(speed: number): void {
     if (!this.engine || !this.ctx) return;
-    const f = 38 + Math.abs(speed) * 3.2;
+    const v = this.engine.v;
+    const f = (38 + Math.abs(speed) * 3.2) * v.pitch;
     this.engine.osc.frequency.setTargetAtTime(f, this.ctx.currentTime, 0.08);
-    this.engine.osc2.frequency.setTargetAtTime(f * 0.5, this.ctx.currentTime, 0.08);
-    this.engine.gain.gain.setTargetAtTime(this.enabled ? 0.03 + Math.min(0.04, Math.abs(speed) * 0.0015) : 0, this.ctx.currentTime, 0.1);
+    this.engine.osc2.frequency.setTargetAtTime(f * v.sub, this.ctx.currentTime, 0.08);
+    this.engine.gain.gain.setTargetAtTime(this.enabled ? (0.03 + Math.min(0.04, Math.abs(speed) * 0.0015)) * v.gain : 0, this.ctx.currentTime, 0.1);
   }
 
   public stopEngine(): void {
@@ -281,24 +313,84 @@ export class SoundFX {
       this.tyre.src.stop();
       this.tyre = null;
     }
+    this.setSiren(false);
+    this.nextBeep = 0;
     if (!this.engine) return;
     this.engine.osc.stop();
     this.engine.osc2.stop();
+    this.engine.lfo.stop();
     this.engine = null;
+  }
+
+  /** A police car's wail while Lou drives it (and a beat of quiet when it stands): a triangle wave sweeping 620 to 1380 Hz every 3.5 s. */
+  public setSiren(on: boolean): void {
+    if (!on) {
+      if (!this.siren) return;
+      this.siren.osc.stop();
+      this.siren.lfo.stop();
+      this.siren = null;
+      return;
+    }
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    if (!this.siren) {
+      const osc = ctx.createOscillator();
+      const lfo = ctx.createOscillator();
+      const sweep = ctx.createGain();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 1000;
+      lfo.frequency.value = 0.29;
+      sweep.gain.value = 380;
+      gain.gain.value = 0;
+      lfo.connect(sweep);
+      sweep.connect(osc.frequency);
+      osc.connect(gain);
+      gain.connect(this.out(ctx));
+      osc.start();
+      lfo.start();
+      this.siren = { osc, lfo, gain };
+      bus.cue('driveSiren');
+    }
+    this.siren.gain.gain.setTargetAtTime(this.enabled ? 0.03 : 0, ctx.currentTime, 0.12);
+  }
+
+  /** The backup alarm of a truck, bus or tug in reverse: one short beep, called every frame it reverses and spaced by itself. */
+  private backupBeep(): void {
+    const ctx = this.ctx;
+    if (!ctx || ctx.currentTime < this.nextBeep) return;
+    this.nextBeep = ctx.currentTime + 0.9;
+    bus.cue('backup');
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = 1050;
+    gain.gain.setValueAtTime(this.enabled ? 0.03 : 0, now);
+    gain.gain.setValueAtTime(this.enabled ? 0.03 : 0, now + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
+    osc.connect(gain);
+    gain.connect(this.out(ctx));
+    osc.start(now);
+    osc.stop(now + 0.36);
   }
 
   /**
    * The engine of a car with gears: `rpm` 0..1 inside the current gear, `load` 0..1 (coasting .. flat out), `skid`
    * 0..1 how hard the tyres are sliding (a squeal). Replaces `setEngine`'s one rising pitch.
    */
-  public setDrive(speed: number, rpm: number, load: number, skid: number): void {
+  public setDrive(speed: number, rpm: number, load: number, skid: number, reversing = false): void {
     if (!this.engine || !this.ctx) return;
     const t = this.ctx.currentTime;
-    const f = 32 + rpm * 74 + Math.min(1, Math.abs(speed) / 45) * 26;
+    const v = this.engine.v;
+    const f = (32 + rpm * 74 + Math.min(1, Math.abs(speed) / 45) * 26) * v.pitch;
     this.engine.osc.frequency.setTargetAtTime(f, t, 0.04);
-    this.engine.osc2.frequency.setTargetAtTime(f * 0.5, t, 0.04);
-    this.engine.filter.frequency.setTargetAtTime(380 + load * 520 + rpm * 260, t, 0.06);
-    this.engine.gain.gain.setTargetAtTime(this.enabled ? 0.026 + load * 0.03 + rpm * 0.012 : 0, t, 0.08);
+    this.engine.osc2.frequency.setTargetAtTime(f * v.sub, t, 0.04);
+    this.engine.filter.frequency.setTargetAtTime((380 + load * 520 + rpm * 260) * v.lp, t, 0.06);
+    this.engine.gain.gain.setTargetAtTime(this.enabled ? (0.026 + load * 0.03 + rpm * 0.012) * v.gain : 0, t, 0.08);
+    if (v.chug) this.engine.lfo.frequency.setTargetAtTime(v.chugHz + rpm * v.chugRpm, t, 0.1);
+    if (reversing) this.backupBeep();
+    else this.nextBeep = 0;
     if (!this.tyre && skid > 0.05) {
       const ctx = this.ctx;
       const len = Math.floor(ctx.sampleRate * 1.2);
@@ -350,23 +442,59 @@ export class SoundFX {
     src.stop(now + 0.6);
   }
 
-  public playHonk(): void {
+  private lastFarHonk = 0;
+
+  /**
+   * A horn. `at` puts it in the world (another driver's): panned to where it is and quieter with the distance, silent past 120 m,
+   * and no more than three a second across the whole street.
+   */
+  public playHonk(voice: HornVoice = 'car', at?: { x: number; z: number; dist: number }): void {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    bus.cue('horn');
+    const h = HORN[voice];
+    let dest: AudioNode = this.out(ctx);
+    let level = 1;
+    if (at) {
+      level = Math.max(0, 1 - at.dist / 120) ** 1.6;
+      if (level < 0.02 || ctx.currentTime - this.lastFarHonk < 0.33) return;
+      this.lastFarHonk = ctx.currentTime;
+      const panner = ctx.createPanner();
+      panner.panningModel = 'equalpower';
+      panner.distanceModel = 'linear';
+      panner.rolloffFactor = 0; // the loudness is `level` above; the panner only places it left or right
+      panner.maxDistance = 100000;
+      if (panner.positionX) {
+        panner.positionX.value = at.x;
+        panner.positionY.value = 1;
+        panner.positionZ.value = at.z;
+      } else panner.setPosition(at.x, 1, at.z);
+      panner.connect(dest);
+      dest = panner;
+      if (at.dist < 60) bus.cue(h.cue);
+    } else bus.cue(h.cue);
     const now = ctx.currentTime;
-    for (const f of [392, 494]) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'square';
-      osc.frequency.value = f;
-      gain.gain.setValueAtTime(0.06, now);
-      gain.gain.setValueAtTime(0.06, now + 0.32);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      osc.connect(gain);
-      gain.connect(this.out(ctx));
-      osc.start(now);
-      osc.stop(now + 0.42);
+    for (let n = 0; n < (h.times ?? 1); n++) {
+      const at = now + n * (h.dur + 0.07);
+      for (const f of h.f) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = h.type;
+        osc.frequency.setValueAtTime(h.sweep ? h.sweep[0] : f, at);
+        if (h.sweep) osc.frequency.exponentialRampToValueAtTime(h.sweep[1], at + h.dur);
+        gain.gain.setValueAtTime(h.gain * level, at);
+        gain.gain.setValueAtTime(h.gain * level, at + h.dur * 0.8);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + h.dur);
+        osc.connect(gain);
+        if (h.lp) {
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = h.lp;
+          gain.connect(lp);
+          lp.connect(dest);
+        } else gain.connect(dest);
+        osc.start(at);
+        osc.stop(at + h.dur + 0.02);
+      }
     }
   }
 
