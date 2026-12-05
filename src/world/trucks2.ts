@@ -241,11 +241,14 @@ export function buildFoodTruck(o: FoodOpts = {}): THREE.Group {
 export interface ShuttleOpts {
   body?: number;
   stripe?: number;
+  /** The model that stands in once Lou has taken the shuttle: see-through glass and a hollow cab, so he and the seat show. */
+  open?: boolean;
 }
 
 /** 9.4 m long (z -4.5..+4.9), 2.4 m wide, 3.4 m high; entry door on the -x side. */
 export function buildShuttle(o: ShuttleOpts = {}): THREE.Group {
-  const kit = cached('shuttle', (k) => {
+  const open = !!o.open;
+  const kit = cached(open ? 'shuttle|open' : 'shuttle', (k) => {
     const fz = 3.4;
     const rz = -1.9;
     for (const s of SIDES) k.box('dark', 0.14, 0.24, 9.3, s * 0.5, 0.74, 0.2);
@@ -289,18 +292,26 @@ export function buildShuttle(o: ShuttleOpts = {}): THREE.Group {
     // ---- cutaway cab and bonnet
     const cab = archPoints(0.5, [{ z: fz, r: 0.52 }], 2.2, 4.85);
     cab.push([2.2, 2.25], [3.3, 2.28], [3.9, 1.55], [4.1, 1.5], [4.8, 1.4], [4.85, 1.3], [4.85, 0.7]);
-    k.add('body', profile(cab, 2.1, 0.08));
-    k.quad('glass', V(-0.95, 1.62, 3.855), V(0.95, 1.62, 3.855), V(0.95, 2.2, 3.381), V(-0.95, 2.2, 3.381));
+    const SILL = 1.4; // the open cab: belt line and head of the glass
+    const HEAD = 2.14;
+    if (open) {
+      k.cabShell('body', cab, 2.1, 0.08, SILL, HEAD, { floor: 0.9, cowlFrom: 3.55, cowlTop: 1.55 });
+      k.quad('glass', V(-0.95, 1.55, 3.913), V(0.95, 1.55, 3.913), V(0.95, HEAD, 3.428), V(-0.95, HEAD, 3.428));
+    } else {
+      k.add('body', profile(cab, 2.1, 0.08));
+      k.quad('glass', V(-0.95, 1.62, 3.855), V(0.95, 1.62, 3.855), V(0.95, 2.2, 3.381), V(-0.95, 2.2, 3.381));
+    }
     // the driver's seat (left side), dash and wheel: Lou sits here when he takes the shuttle
-    k.rbox('dark', 0.5, 0.18, 0.5, 0.45, 1.0, 2.8, 0.04, 1);
-    k.rbox('dark', 0.5, 0.6, 0.12, 0.45, 1.4, 2.5, 0.04, 1);
+    const seat = open ? 'seat' : 'dark';
+    k.rbox(seat, 0.5, 0.18, 0.5, 0.45, 1.0, 2.8, 0.04, 1);
+    k.rbox(seat, 0.5, 0.6, 0.12, 0.45, 1.4, 2.5, 0.04, 1);
     k.rbox('dark', 1.8, 0.3, 0.34, 0, 1.38, 3.72, 0.05, 1);
     k.cyl('dark', 0.19, 0.19, 0.04, 0.45, 1.58, 3.4, 14, -1.0);
     k.box('dark', 0.05, 0.36, 0.05, 0.45, 1.42, 3.55, -0.45);
     k.box('dark', 1.0, 0.3, 0.05, 0, 1.0, 4.86); // grille
     k.box('chrome', 0.22, 0.1, 0.03, 0, 1.2, 4.88);
     for (const s of SIDES) {
-      k.sideQuad('glass', s, s * 1.056, 2.4, 3.3, 1.55, 2.2);
+      if (!open) k.sideQuad('glass', s, s * 1.056, 2.4, 3.3, 1.55, 2.2);
       k.box('dark', 0.03, 1.4, 0.03, s * 1.054, 1.45, 2.3);
       k.box('chrome', 0.05, 0.05, 0.18, s * 1.07, 1.4, 3.15);
       k.box('lampW', 0.3, 0.2, 0.05, s * 0.78, 1.0, 4.86);
@@ -310,7 +321,7 @@ export function buildShuttle(o: ShuttleOpts = {}): THREE.Group {
     k.rbox('dark', 2.15, 0.22, 0.26, 0, 0.62, 4.9, 0.04, 1);
     k.box('lampA', 1.2, 0.18, 0.04, 0, 2.95, 2.32); // destination sign over the windscreen
   });
-  const pal = palette({ body: o.body ?? 0xf1f1ee, stripe: o.stripe ?? 0x1f4a8a }, 0.45, 0.1);
+  const pal = palette({ body: o.body ?? 0xf1f1ee, stripe: o.stripe ?? 0x1f4a8a }, 0.45, 0.1, open);
   return done(kit, pal);
 }
 

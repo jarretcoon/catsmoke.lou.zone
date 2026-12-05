@@ -271,7 +271,7 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
     b,
     {
       whole: () => buildSemi(o),
-      tractor: () => buildSemi({ ...o, part: 'tractor' }),
+      tractor: () => buildSemi({ ...o, part: 'tractor', open: true }),
       trailer: () => buildSemi({ ...o, part: 'trailer' }),
       kp: (frontZ + rearZ) / 2,
       hl: (frontZ - rearZ) / 2,
@@ -424,6 +424,7 @@ export function spawnVehicle(b: WorldBuilder, o: VehicleSpawn): TrafficCar {
 export function spawnBoxTruck(b: WorldBuilder, livery: number, x: number, z: number, yaw: number, wall = true): TrafficCar {
   return spawnVehicle(b, {
     build: () => buildBoxTruck({ livery }),
+    live: () => buildBoxTruck({ livery, open: true }),
     x,
     z,
     yaw,
@@ -442,6 +443,7 @@ export function spawnBoxTruck(b: WorldBuilder, livery: number, x: number, z: num
 export function spawnShuttle(b: WorldBuilder, x: number, z: number, yaw: number): TrafficCar {
   return spawnVehicle(b, {
     build: () => buildShuttle(),
+    live: () => buildShuttle({ open: true }),
     x,
     z,
     yaw,
