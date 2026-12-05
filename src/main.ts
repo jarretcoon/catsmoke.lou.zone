@@ -1443,6 +1443,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'limo') return 'limo';
   if (kind === 'sport') return 'sports car';
   if (kind === 'suv') return 'SUV';
+  if (kind === 'van') return 'van';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
@@ -1455,6 +1456,17 @@ function takeDeuceWheel(): void {
   riding = null;
   r.onExit?.();
   driveDeuce(bus);
+}
+
+/** Riding a vehicle that is a real car too (the airport shuttle) and Lou asks for the wheel: the ride lets go and he drives it. */
+function takeRideWheel(): void {
+  const r = riding;
+  const car = r?.takeWheel?.();
+  if (!r || !car) return;
+  riding = null;
+  r.onExit?.();
+  if (!world.trafficVehicles.includes(car)) world.trafficVehicles.push(car);
+  enterCar(car);
 }
 
 function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
@@ -1570,6 +1582,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {

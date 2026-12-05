@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
+import { buildFarCarGeos } from './farCars';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -1029,7 +1030,47 @@ function assemble(kind: BodyKind, color: number, color2?: number, open = false):
 
 /** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). */
 export function buildCar(kind: CarKind, color: number, open = false): { group: THREE.Group; length: number } {
+  if (kind === 'van') return buildCargoVan(color);
   return { group: assemble(kind, color, undefined, open), length: SPECS[kind].L };
+}
+
+let cargoVanGeo: { paint: THREE.BufferGeometry; trim: THREE.BufferGeometry; lamps: THREE.BufferGeometry } | null = null;
+const CARGO_VAN_LENGTH = 5.3;
+
+/**
+ * The cargo van of the lots and the far roads (farCars.ts model 2), as a full car Lou can take: the very body that stood there, so a van
+ * he steals is still a van (it used to turn into an SUV). Closed cabin, like the limo and the sports car. Faces +z, wheels on y = 0.
+ * (The Animal Control truck is the 'van' SPECS body, built by buildChaseVehicle: a different vehicle.)
+ */
+export function buildCargoVan(color: number): { group: THREE.Group; length: number } {
+  if (!cargoVanGeo) {
+    const far = buildFarCarGeos();
+    // headlamps white, tail lamps red, in one vertex-coloured geometry (one draw call)
+    const parts: THREE.BufferGeometry[] = [];
+    const lamp = (x: number, y: number, z: number, w: number, h: number, c: number) => {
+      const geo = new THREE.BoxGeometry(w, h, 0.07).toNonIndexed();
+      geo.deleteAttribute('uv');
+      geo.translate(x, y, z);
+      const col = new THREE.Color(c);
+      const n = geo.attributes.position.count;
+      const arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.toArray(arr, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      parts.push(geo);
+    };
+    for (const s of [-1, 1]) {
+      lamp(s * 0.74, 0.92, 2.665, 0.34, 0.16, 0xfff1c4);
+      lamp(s * 0.8, 0.95, -2.665, 0.3, 0.2, 0xff2a20);
+    }
+    const lamps = mergeGeometries(parts, false)!;
+    for (const p of parts) p.dispose();
+    cargoVanGeo = { paint: far.paint[2], trim: far.trim[2], lamps };
+  }
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(cargoVanGeo.paint, paintMat(color)));
+  group.add(new THREE.Mesh(cargoVanGeo.trim, TRIM()));
+  group.add(new THREE.Mesh(cargoVanGeo.lamps, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  return { group, length: CARGO_VAN_LENGTH };
 }
 
 /** Where Lou stands at the wheel of an open-cabin car (car space): the driver's side, sunk into the seat well so the head and shoulders show, between the seat back and the wheel. */
