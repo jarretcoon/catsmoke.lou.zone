@@ -6,6 +6,7 @@ import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glowMat, vcMat, type GateB
 import { mat, mesh } from './props';
 import { LedBoard } from './textures';
 import './nynyCatalogs';
+import { nynyVillageShops } from './nynyShops';
 import { canvasTex, fitText, lazyInterior, mapGlow, mapLit, prng, puckMaterial, themeClock, tickTheme, uvScale, uvTo, type Px } from './themedKit';
 
 /*
@@ -201,7 +202,7 @@ function atlas(): THREE.CanvasTexture {
       ctx.fillStyle = fg;
       fitText(ctx, s, x + w / 2, y + h / 2 + 1, h * 0.55, w - 24, font);
     };
-    shop(A.deli, '#1a1a1a', '#ffd27a', 'VILLAGE DELI • SINCE 1997', serif);
+    shop(A.deli, '#1a1a1a', '#ffd27a', "GREENBERG'S DELI • SINCE 1997", serif);
     shop(A.pizza, '#1f5a2a', '#ffffff', 'NEW YORK PIZZA', sans);
     shop(A.bagels, '#7a1a1a', '#ffe0b0', 'BLEECKER BAGELS', serif);
     shop(A.bodega, '#f2c21b', '#1a1a1a', 'BODEGA • ATM', sans);
@@ -627,6 +628,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
   b.shopSpots.push({ kind: 'bar', position: new THREE.Vector3(bbx0 - 1.4, 0, (bbz0 + bbz1) / 2), radius: 2.2, label: 'The Bar at Times Square (Dueling Pianos)' });
   b.shopSpots.push({ kind: 'store', catalog: 'nyny-newsstand', position: new THREE.Vector3((nx0 + nx1) / 2, 0, nz0 - 1.4), radius: 2.4, label: 'Broadway newsstand', hint: 'papers, smokes, an I ♥ NY keychain' }); // the counter side
   b.shopSpots.push({ kind: 'store', catalog: 'nyny-hotdog', position: new THREE.Vector3(px1, 0, pz1 - 1.6), radius: 2.2, label: 'Central Park hot dog cart', hint: 'hot dogs, one dollar' }); // the cart's serving side
+  nynyVillageShops(b, gate, NY); // the eight brick storefronts and Greenberg's Deli are named, working shops (nynyShops.ts)
   b.pickup(-77, 1.95, 401.9, 3, 'Yellow Cab Roof Pack', true);
   b.pickup((nx0 + nx1) / 2, 2.75, (nz0 + nz1) / 2, 2, 'Newsstand Pack', true);
   b.pickup(-56, 1.85, (stz0 + stz1) / 2 + 0.3, 4, 'Piano Top Tip Pack', true);
