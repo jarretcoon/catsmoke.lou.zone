@@ -4,6 +4,7 @@ import { tower } from './buildings';
 import type { FacadeSpec } from './textures';
 import { LedBoard, makeDesertTexture, makeRoadPaintTexture } from './textures';
 import { basic, mat, mesh } from './props';
+import { pottyDoor } from './pottyDoors';
 import { STRIP, saharaPhase } from './strip';
 import { bulbPath, driveLed, letterFace, letters, neonFace, neonPanel, neonText, part, placed } from './signKit';
 import { L0, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
@@ -997,7 +998,10 @@ function buildFestivalGrounds(b: WorldBuilder, k: Kit): void {
   }
   k.solid(mat(0xe8e6e0, 0.8), -96, -88, -862, -854, 3.2);
   const john = mat(0x2c6ab8, 0.7);
-  for (let i = 0; i < 10; i++) k.solid(john, -70, -68.6, -884 - i * 1.6, -885.4 - i * 1.6, 2.3);
+  for (let i = 0; i < 10; i++) {
+    k.solid(john, -70, -68.6, -884 - i * 1.6, -885.4 - i * 1.6, 2.3);
+    pottyDoor(b, -69.3, -884.7 - i * 1.6, '+x', 0.7); // the field's side
+  }
   const cont = [mat(0x8a3a2a, 0.8, 0.3), mat(0x2a5a7a, 0.8, 0.3), mat(0xb0b0a8, 0.8, 0.3)];
   for (let i = 0; i < 5; i++) k.solid(cont[i % 3], -130 + i * 3, -127.6 + i * 3, -905, -913, 2.6);
   b.zone('Las Vegas Festival Grounds', X_W, xE, -800, zN);

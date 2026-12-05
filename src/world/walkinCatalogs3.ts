@@ -87,7 +87,7 @@ Object.assign(CATALOGS, {
     ],
   },
   'pmgm-sports': {
-    title: 'Sports Bar',
+    title: 'BetMGM Sportsbook & Bar',
     sub: 'The sports book, dressed as a bar • Park MGM',
     greeting: 'Who are you rooting for?',
     bye: 'Go team',

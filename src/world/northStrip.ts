@@ -18,6 +18,7 @@ import { addGroundDetail } from './groundDetail';
 import type { FacadeSpec } from './textures';
 import { ashUrn, barCounter, basic, bench, car, cypressTree, mat, mesh, neonSign, newsRack, palmTree, planter } from './props';
 import type { CarKind } from './props';
+import { pottyDoor } from './pottyDoors';
 import { ELVIS_PRESLEY_Z, STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
@@ -705,6 +706,7 @@ function buildFrontierLot(b: WorldBuilder): void {
   for (let i = 0; i < 6; i++) {
     bits.push(mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), mat(0x2a66cc, 0.6), -60 - i * 1.4, 1.15, -571.5));
     bits.push(mesh(new THREE.BoxGeometry(1.25, 0.12, 1.25), mat(0xeeeeee, 0.6), -60 - i * 1.4, 2.36, -571.5));
+    pottyDoor(b, -60 - i * 1.4, -571.5, '+z'); // the lot's side
   }
   b.collider(-67.8, -59.4, -572.1, -570.9, 0, 2.4, true);
   for (const [x, z, o] of [

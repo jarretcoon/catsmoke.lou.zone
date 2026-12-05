@@ -1026,6 +1026,13 @@ function buildCityCenterWestRow(b: WorldBuilder, mg: Merger, lot: ParkedLotBuild
   addBuilding(b, mg, { x: -272, z: 304, w: 14, d: 24, h: 10.5, wall: 0x9c988e, trim: 0x6c665c, label: 'Homewood Garage' });
   addBuilding(b, mg, { x: -282, z: 304, w: 8, d: 11, h: 5.5, wall: 0xb6ad9e, trim: 0x3b4858, label: 'Absolute Amusements (4630)' });
   signBoard(b, 'HOMEWOOD SUITES', '#183022', '#ffe090', 9.2, 1.35, -236.8, 15.0, 296, Math.PI / 2, '4625 DEAN MARTIN • BY HILTON');
+  // 4630 Polaris Ave, Absolute Amusements (party and arcade-game rental): a plain warehouse office, so a sign on its Polaris face and no door.
+  // The box is x -286..-278, z 298.5..309.5; its west face looks at Polaris Ave (x -300).
+  signBoard(b, 'ABSOLUTE AMUSEMENTS', '#241848', '#ffd23a', 7.6, 1.3, -286.12, 4.1, 304, -Math.PI / 2, '4630 POLARIS AVE • PARTY & GAME RENTALS');
+  // 4625 Polaris Ave, Polaris Business Plaza (flex and warehouse units; the tilt-up warehouses behind the wall on the west side of the road are
+  // its units): a ground monument sign on the west verge facing the road, across from 4630. Nothing is built for it, so it promises nothing.
+  for (const pz of [294.5, 299.5]) b.box(-306.5, 0, pz, 0.3, 2.0, 0.3, mat(0x4a4a50, 0.6), true);
+  signBoard(b, 'POLARIS BUSINESS PLAZA', '#1c2c44', '#f2f2f2', 6.2, 1.5, -306.4, 2.6, 297, Math.PI / 2, '4625 POLARIS AVE • FLEX & WAREHOUSE UNITS');
   lot.bays(-258, -237, 306, 315, 4, 2, 0, 0.65, 4625);
   b.zone('Homewood Suites (4625 Dean Martin)', -284, -234, 286, 315);
 

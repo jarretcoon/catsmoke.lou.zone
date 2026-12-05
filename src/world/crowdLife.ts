@@ -183,6 +183,30 @@ export function lifeSlots(R: () => number, inStreet: (z: number) => boolean, deu
     }
     q++;
   }
+  // ---- the show doors: people waiting to go in, most of them with a phone out for the marquee, an usher ahead of the front
+  for (const t of lifeSpots.showLines) {
+    if (t.usher !== undefined) {
+      const gStart = slots.length;
+      slots.push({ x: t.x + Math.sin(t.yaw) * 1.5, y: 0, z: t.z + Math.cos(t.yaw) * 1.5, yaw: t.yaw + Math.PI, busy: 0.05, phone: 0, uni: { top: 0x15151c, vest: t.usher }, pose: POSE.free, gStart, gSize: 1 });
+    }
+    for (let i = 0; i < t.n; i++) {
+      const kidHere = i === 3 && R() < 0.25;
+      slots.push({
+        x: t.x + t.dx * i * 0.95,
+        y: 0,
+        z: t.z + t.dz * i * 0.95,
+        yaw: t.yaw + (R() - 0.5) * 0.3,
+        busy: i === 0 ? 0.1 : 0.15 + i * 0.14,
+        phone: 0.6,
+        kid: kidHere ? 0.35 + R() * 0.5 : undefined,
+        prop: kidHere ? PROP.none : R() < 0.25 ? PROP.bags : PROP.none,
+        pose: kidHere ? POSE.free : undefined,
+        q,
+        qi: i,
+      });
+    }
+    q++;
+  }
   // ---- the Deuce stops: a line along the curb, the front at the bus's door; it boards, one by one, only while a bus really stands there
   for (const st of deuceStops) {
     const dir = st.side < 0 ? 1 : -1; // the way the bus travels, so the door end is ahead of the stop's mark
