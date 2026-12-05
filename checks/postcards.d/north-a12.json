@@ -1,0 +1,5 @@
+[
+  { "id": "mall-north-day", "label": "Fashion Show mall: the north wall's Coach, Kate Spade and Swarovski, each with a shop spot at its door (day)", "time": "day", "tp": [-60.4, 0.3, -466], "cam": [0, 0.3, 9], "maxCalls": 1060 },
+  { "id": "mall-north-night", "label": "Fashion Show mall: the north wall's Coach, Kate Spade and Swarovski (night)", "time": "night", "tp": [-60.4, 0.3, -466], "cam": [0, 0.3, 9], "maxCalls": 995 },
+  { "id": "mall-kors-day", "label": "Fashion Show mall: Michael Kors at the west end of the north wall (day)", "time": "day", "tp": [-99.6, 0.3, -467], "cam": [0, 0.3, 9], "maxCalls": 925 }
+]

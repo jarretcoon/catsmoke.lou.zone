@@ -318,9 +318,10 @@ function buildHarmonFrontage(b: WorldBuilder, mg: Merger): void {
   for (let x = 21.5; x <= 61.6; x += 2.5) mg.box(mull, x, 6, hcz + 0.12, 0.12, 12, 0.14);
   // (the ground floor's shopfronts and their signs: midStripPH.ts)
   // the corner video screen (wraps nothing: it faces Harmon), driven like the Strip's boards
-  const led = new LedBoard('HARMON CORNER', ['TACO BELL CANTINA', 'BUBBA GUMP • UPSTAIRS', 'SUGAR FACTORY', 'NACHO DADDY', 'HAPPY HOUR 3-6'], ['#7a2cff', '#ff2c8a', '#20d0ff', '#ffb000', '#2cff9a'], 512, 256);
+  const led = new LedBoard('HARMON CORNER', ['TACO BELL CANTINA', 'HAPPY HOUR 3-6'], ['#7a2cff', '#ff2c8a', '#20d0ff', '#ffb000', '#2cff9a'], 512, 256);
   b.add(placed(ledFaces(led, 8, 4.2, 0.3, false), 26, 9.8, hcz + 0.4));
   driveLed(b, led, 26, 9.8, hcz + 0.4, 260);
+  led.promises(26, hcz + 0.4, [['TACO BELL']]); // Bubba Gump, Sugar Factory and Nacho Daddy are upstairs signs with no door: not on the board
   // tenants: ground floor west → east, upstairs, and the rooftop names
   sign(b, 'TACO BELL', 7.5, 1.3, 33, 6.6, hcz + 0.42, S_FACE, { style: 'block', fill: '#ffffff', edge: '#2a0a3a', sub: 'cantina', subStyle: 'serif', subFill: '#ffffff' });
   sign(b, "McDonald's", 4.0, 1.0, 44, 6.6, hcz + 0.42, S_FACE, { style: 'sans', fill: '#ffc72c', bg: '#da291c', scale: 0.7 });

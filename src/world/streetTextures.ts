@@ -593,7 +593,7 @@ export const SIGNS: Record<string, SignSpec> = {
   boutique: { text: 'BOUTIQUE', sub: 'RESORT WEAR • SWIM', bg: '#f2ece2', fg: '#3a2a1a', font: 'Georgia, serif' },
   employees: { text: 'TEAM MEMBER ENTRANCE', sub: 'ID REQUIRED • CLOCK IN HERE', bg: '#1e2a3a', fg: '#ffffff' },
   dock: { text: 'RECEIVING • DOCKS 1–6', sub: 'DELIVERIES 5AM–2PM • NO PARKING', bg: '#f2c230', fg: '#111111' },
-  garage: { text: 'SELF PARKING', sub: 'ALL LEVELS • EV CHARGING ↑', bg: '#12306a', fg: '#ffffff' },
+  garage: { text: 'SELF PARKING', sub: 'ALL LEVELS ↑', bg: '#12306a', fg: '#ffffff' },
   fireLane: { text: 'FIRE LANE', sub: 'NO PARKING • TOW AWAY ZONE', bg: '#c8102e', fg: '#ffffff' },
   koval: { text: 'KOVAL LN', bg: '#0e6a3a', fg: '#ffffff' },
   sinatra: { text: 'FRANK SINATRA DR', bg: '#0e6a3a', fg: '#ffffff' },

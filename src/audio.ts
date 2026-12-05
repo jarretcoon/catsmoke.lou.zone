@@ -350,7 +350,7 @@ export class SoundFX {
       osc.start();
       lfo.start();
       this.siren = { osc, lfo, gain };
-      bus.cue('siren');
+      bus.cue('driveSiren');
     }
     this.siren.gain.gain.setTargetAtTime(this.enabled ? 0.03 : 0, ctx.currentTime, 0.12);
   }

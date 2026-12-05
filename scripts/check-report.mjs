@@ -26,7 +26,22 @@ export function shardViews(views, shard) {
 }
 
 /** The Markdown summary (job summary and console) for a metrics.json object. */
-const USABLE_NAMES = { slot: 'slot cabinets', table: 'gaming tables', cage: 'cashier cages', atm: 'ATMs', sportsbook: 'sportsbook walls', bar: 'casino bars' };
+const USABLE_NAMES = {
+  slot: 'slot cabinets',
+  table: 'gaming tables',
+  cage: 'cashier cages',
+  atm: 'ATMs',
+  sportsbook: 'sportsbook walls',
+  bar: 'casino bars',
+  desk: 'hotel and service desks',
+  boxoffice: 'box offices',
+  valet: 'valet stands',
+  kiosk: 'kiosks',
+  door: 'doors',
+  escalator: 'escalators and lifts',
+  vehicle: 'vehicles',
+  led: 'LED pages',
+};
 const usableName = (kind) => USABLE_NAMES[kind] ?? kind;
 
 /**
@@ -48,6 +63,12 @@ export function usableProblems(usable, baseline) {
     }
   }
   return { failures, warnings };
+}
+
+function textureLine(t) {
+  const redraw = `${fmt(t.verified)} canvas pictures redraw as drawn${t.minorDiffs ? ` (${fmt(t.minorDiffs)} with a few anti-aliasing pixels apart)` : ''}`;
+  const loss = t.differing == null ? '' : `; after a lost graphics context ${fmt(t.restored)} of ${fmt(t.held)} held-back pictures (${fmt(t.heldMB, 0)} MB) were drawn again in slices of at most ${fmt(t.worstSliceMs, 0)} ms and the same view differs in ${fmt(t.differing)} of ${fmt(t.of)} pixels`;
+  return `**Textures: ${redraw}${loss}.**`;
 }
 
 function usableLines(u) {
@@ -87,6 +108,7 @@ export function summaryLines(m) {
     ...failures.map((f) => `- ❌ ${f}`),
     ...warnings.map((w) => `- ⚠️ ${w}`),
     '',
+    ...(m.textures ? [textureLine(m.textures), ''] : []),
     ...usableLines(m.usable),
     '| View | Draw calls | Triangles | Brightness | Blown out | Black |',
     '|---|---:|---:|---:|---:|---:|',

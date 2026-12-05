@@ -5,6 +5,7 @@ import { stairs } from './buildings';
 import { buildInNOut, buildWhataburger } from './food';
 import { basic, mat, mesh, neonSign, palmTree, planter } from './props';
 import { LedBoard, makePaverTexture } from './textures';
+import { looksUsable } from './usable';
 
 /**
  * Real Strip food + ABC Stores (Nov 2026):
@@ -18,7 +19,8 @@ import { LedBoard, makePaverTexture } from './textures';
 export function buildFoodAndShops(b: WorldBuilder): void {
   buildBlvd(b);
   b.restaurants.push(buildWhataburger(b, -40, 303, Math.PI / 2, 'Whataburger (3752 S Las Vegas Blvd)'));
-  b.restaurants.push(buildInNOut(b, -150, 819, Math.PI / 2, { name: 'In-N-Out (Russell Rd, across from Allegiant)', standalone: true }));
+  // 3397 W Russell Rd: south of Russell, across the road from Allegiant Stadium, west of the Russell hotel row; the lane and its queue run south
+  b.restaurants.push(buildInNOut(b, -292, 830, Math.PI, { name: 'In-N-Out (3397 W Russell Rd, across from Allegiant)', standalone: true }));
   buildAbcStore(b, 32, 361, -Math.PI / 2, { label: 'ABC Stores #104 (Showcase)', w: 22, d: 17 });
   buildAbcStore(b, -33, -423, Math.PI / 2, { label: 'ABC Stores #102 (Fashion Show)', w: 17, d: 18 });
 }
@@ -49,6 +51,7 @@ function buildBlvd(b: WorldBuilder): void {
   const ledMesh = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshBasicMaterial({ map: led.tex }));
   ledMesh.rotation.y = -Math.PI / 2;
   b.add(ledMesh, x0 - 0.35, 8.8, 280);
+  led.promises(x0, 280, [['ABC STORES']]); // ROOFTOP IN-N-OUT is a restaurant (b.restaurants), not a shop spot
   b.every((_dt, t) => led.draw(t));
   b.add(neonSign('B L V D', '#0a0a0a', '#ffffff', 14, 3, undefined, 0.4), x0 + 0.5, roofY + 2.4, 240, -Math.PI / 2);
 
@@ -120,6 +123,7 @@ function buildBlvd(b: WorldBuilder): void {
     cab.position.y = cabY + 1.3;
   });
   const top = roofY + 0.6;
+  looksUsable('escalator', 22, 307.5, { to: [24, 297], y: 0, toY: top }); // the glass elevator to the rooftop (the grand stair beside it is just stairs)
   b.rideables.push(
     {
       id: 'blvd-up',

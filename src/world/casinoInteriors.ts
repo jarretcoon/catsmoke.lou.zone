@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
-import { atmCatalog, cageCatalog, fixtureSpot, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
+import { atmCatalog, cageCatalog, fixtureSpotLocal, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
 import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
   GUEST_SHIRTS,
@@ -66,9 +66,18 @@ export interface InteriorOptions {
   /** Floor rectangles [minX, maxX, minZ, maxZ] kept clear of auto-placed dressing. */
   keepOut?: Array<[number, number, number, number]>;
   cashier?: boolean;
+  /** The generic ATM pair (default: with the cashier cage). A hand-authored casino that places its own sets this to false. */
+  atm?: boolean;
   bar?: boolean;
   sportsbook?: boolean;
   highLimit?: boolean;
+  /**
+   * Fixtures a hand-authored casino places itself, each ANCHORED to a wall: `side` is the wall it hangs on and `u` the distance
+   * along it (world x for north/south, world z for east/west, the same axis the auto-placer uses), `w` the width in metres.
+   * They are built and wired exactly like the auto-placed ones (same builders, same spot lines in the fixture's own frame),
+   * after them and before the slot fill, and they claim their floor so nothing is stacked on them.
+   */
+  wallFixtures?: Array<{ kind: 'cage' | 'atm' | 'sportsbook' | 'bar'; side: 'north' | 'south' | 'east' | 'west'; u: number; w?: number }>;
   columns?: boolean;
   chandeliers?: boolean;
   /** Horseshoe: the WSOP poker room rectangle. */
@@ -483,48 +492,54 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   const D = iz1 - iz0;
   const big = W * D > 900;
   const dress = (opt: boolean | undefined, dflt: boolean) => (opt === undefined ? dflt : opt);
+  // each fixture is drawn and wired in its own frame (the wall it hangs on): the spot lines are local metres, converted once
+  const dressCage = (f: Frame, u: number, w: number) =>
+    onWall(f, u, () => {
+      cashierCage(k, 0, 0, 0, w, look, ppl);
+      // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
+      fixtureSpotLocal(b, k, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', lx: -w / 2 + 0.8, lz: 1.4, lex: w / 2 - 0.8, lez: 1.4, radius: 1.5 });
+    });
+  const dressAtm = (f: Frame, u: number) =>
+    onWall(f, u, () => {
+      atms(k, 0, 0, 0);
+      fixtureSpotLocal(b, k, { catalog: atmCatalog(s.casinoName), label: `${s.casinoName} ATM`, hint: 'a cash advance, a mini statement', lx: 0, lz: 1.0, radius: 1.4 });
+    });
+  const dressBook = (f: Frame, u: number, w: number) =>
+    onWall(f, u, () => {
+      sportsbook(k, 0, 0, 0, w, look, ppl, seed);
+      fixtureSpotLocal(b, k, { catalog: sportsbookCatalog(s.casinoName), label: `${s.casinoName} Sportsbook`, hint: 'a betting slip, a parlay card, wings', lx: -w / 2 + 0.65, lz: 1.9, lex: w / 2 - 0.65, lez: 1.9, radius: 2.0 });
+    });
+  const dressBar = (f: Frame, u: number, w: number) =>
+    onWall(f, u, () => {
+      wallBar(k, 0, 0, 0, w, look, ppl, seed);
+      // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
+      fixtureSpotLocal(b, k, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', lx: -w / 2 + 0.5, lz: 1.7, lex: w / 2 - 0.5, lez: 1.7, radius: 1.8 });
+    });
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
-    placeFit([w, 7, 5], 2.0, (f, u, w) =>
-      onWall(f, u, () => {
-        cashierCage(k, 0, 0, 0, w, look, ppl);
-        // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
-        const a = k.world(-w / 2 + 0.8, 0, 1.4);
-        const e = k.world(w / 2 - 0.8, 0, 1.4);
-        fixtureSpot(b, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.5 });
-      })
-    );
-    place(2.4, 1.0, (f, u) =>
-      onWall(f, u, () => {
-        atms(k, 0, 0, 0);
-        const a = k.world(0, 0, 1.0);
-        fixtureSpot(b, { catalog: atmCatalog(s.casinoName), label: `${s.casinoName} ATM`, hint: 'a cash advance, a mini statement', x: a.x, z: a.z, radius: 1.4 });
-      })
-    );
+    placeFit([w, 7, 5], 2.0, (f, u, w) => dressCage(f, u, w));
   }
+  if (dress(io.atm ?? io.cashier, big)) place(2.4, 1.0, (f, u) => dressAtm(f, u));
   if (dress(io.sportsbook, big && th !== 'slotsafun')) {
     const w = Math.min(12, Math.max(7, Math.max(W, D) * 0.28));
-    placeFit([w, 9, 7], 2.4, (f, u, w) =>
-      onWall(f, u, () => {
-        sportsbook(k, 0, 0, 0, w, look, ppl, seed);
-        const a = k.world(-w / 2 + 0.65, 0, 1.9);
-        const e = k.world(w / 2 - 0.65, 0, 1.9);
-        fixtureSpot(b, { catalog: sportsbookCatalog(s.casinoName), label: `${s.casinoName} Sportsbook`, hint: 'a betting slip, a parlay card, wings', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 2.0 });
-      })
-    );
+    placeFit([w, 9, 7], 2.4, (f, u, w) => dressBook(f, u, w));
   }
   let barPlaced = th === 'flamingo';
   if (!barPlaced && dress(io.bar, th !== 'slotsafun')) {
     const w = Math.min(10, Math.max(6, Math.max(W, D) * 0.22));
-    barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) =>
-      onWall(f, u, () => {
-        wallBar(k, 0, 0, 0, w, look, ppl, seed);
-        // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
-        const a = k.world(-w / 2 + 0.5, 0, 1.7);
-        const e = k.world(w / 2 - 0.5, 0, 1.7);
-        fixtureSpot(b, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', x: a.x, z: a.z, ex: e.x, ez: e.z, radius: 1.8 });
-      })
-    );
+    barPlaced = placeFit([w, 8, 6], 2.6, (f, u, w) => dressBar(f, u, w));
+  }
+  // hand-placed (the hand-authored casinos): anchored to a wall side and a distance along it, same builders, claimed floor
+  for (const hf of io.wallFixtures ?? []) {
+    const f = frames.find((x) => x.side === hf.side)!;
+    const w = hf.w ?? { cage: 5, atm: 2.4, sportsbook: 7, bar: 6 }[hf.kind];
+    const depth = { cage: 2.0, atm: 1.0, sportsbook: 2.4, bar: 2.6 }[hf.kind];
+    const [ax, bx, az, bz] = wallRect(f, hf.u - w / 2 - 0.2, hf.u + w / 2 + 0.2, Math.max(0.8, depth - 0.5));
+    both(ax, bx, az, bz);
+    if (hf.kind === 'cage') dressCage(f, hf.u, w);
+    else if (hf.kind === 'atm') dressAtm(f, hf.u);
+    else if (hf.kind === 'sportsbook') dressBook(f, hf.u, w);
+    else dressBar(f, hf.u, w);
   }
   place(2.6, 0.6, (f, u) =>
     onWall(f, u, () => {
@@ -1250,7 +1265,8 @@ function horseshoeRoom(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: 
     const tz = (z0 + z1) / 2 + 0.4;
     pokerTable(k, tx, tz, 0, tl, ppl, i * 7);
     b.collider(tx - 1.5, tx + 1.5, tz - 0.85, tz + 0.85, 0, 0.95);
-    fixtureSpot(b, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'a private game, buy in for a hand', x: tx, z: tz, radius: 2.4, gaming: true });
+    // the spot is the table's own origin: authored in the table's frame, not in world metres
+    k.at(tx, 0, tz, 0, () => fixtureSpotLocal(b, k, { catalog: pokerCatalog(s.casinoName), label: `${s.casinoName} Poker Table ${i + 1}`, hint: 'the WSOP room: a private game, buy in for a hand', lx: 0, lz: 0, radius: 2.4, gaming: true }));
   }
   // glass partition with a gap toward the floor + WSOP signs
   const cz = z0 + 0.1;

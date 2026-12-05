@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildHuman, poseRig, Rig, sitRig, StripCrowdSystem } from './npcs';
-import { burgerProp, RestaurantDef, RestaurantTable } from './world/food';
+import { burgerTray, RestaurantDef, RestaurantTable } from './world/food';
 
 type DinerState = 'queue' | 'waiting' | 'seeking' | 'eating' | 'leaving' | 'sleeping';
 
@@ -88,7 +88,7 @@ export class RestaurantSystem {
     defs: RestaurantDef[],
     private readonly cb: RestaurantCallbacks
   ) {
-    this.burger = burgerProp();
+    this.burger = burgerTray();
     this.burger.scale.setScalar(2.2);
     this.burger.visible = false;
     this.dialog = document.createElement('dialog');
@@ -154,7 +154,7 @@ export class RestaurantSystem {
         this.seat(d, t);
         d.timer = 4 + Math.random() * 30;
       });
-      for (let i = 0; i < Math.min(9, def.queue.length); i++) {
+      for (let i = 0; i < Math.min(def.lineAtStart ?? 9, def.queue.length); i++) {
         const d = this.newDiner(place, def.queue[i]);
         d.state = 'queue';
         d.target.copy(def.queue[i]);
@@ -179,7 +179,7 @@ export class RestaurantSystem {
     const rig = buildHuman(300 + this.seq * 3, 'tourist', this.seq % 4 === 0 ? 'bag' : 'none');
     rig.group.position.copy(at);
     this.scene.add(rig.group);
-    const tray = burgerProp();
+    const tray = burgerTray();
     tray.scale.setScalar(1.8);
     tray.position.set(0, 1.08, 0.32);
     tray.visible = false;
@@ -322,10 +322,13 @@ export class RestaurantSystem {
   /** Per-frame. Returns the seat to pin Lou to while eating, else null. */
   update(dt: number, t: number, catPos: THREE.Vector3): { pos: THREE.Vector3; yaw: number } | null {
     for (const place of this.places) {
-      const near = place.def.door.distanceTo(catPos) < 90;
-      const show = place.def.door.distanceTo(catPos) < 160;
+      const away = place.def.door.distanceTo(catPos);
+      const near = away < 90;
+      // the staff behind the counter show out to 160 m; the diners, small by 70 m and mostly behind glass, are drawn only that far
+      const show = away < 160;
+      const showDiners = away < 70;
       for (const w of place.workers) w.mesh.visible = show;
-      for (const d of place.diners) d.mesh.visible = show;
+      for (const d of place.diners) d.mesh.visible = showDiners;
       for (const w of place.workers) {
         this.crowd.tickSpeech(w, dt);
         w.rightArm.rotation.x = -0.6 + Math.sin(t * 6 + w.mesh.position.x) * 0.3;

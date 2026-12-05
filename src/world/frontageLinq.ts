@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { ShopAtlas } from './frontAtlas';
 import { aq, FrontCluster, storefront, type FrontShop } from './frontKit';
@@ -134,6 +135,7 @@ function dunkinKiosk(b: WorldBuilder, k: Kit, c: FrontCluster): void {
     k.cyl(MET(), 0x8a8a8a, x + dx * 0.9, 0.27, z - d / 2 - 0.9, 0.03, 0.03, 0.54, 5);
   }
   b.collider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0, 3.3, true);
+  looksUsable('kiosk', x, z - d / 2 - 1.5); // the Dunkin' window, stools side
   c.pools.add(x, z - d / 2 - 1.3, 3.4, 4.2, 0xffa060);
   b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(x, 0, z - d / 2 - 1.3), radius: 2.3, label: 'Dunkin’ (LINQ Promenade)', catalog: 'dunkin', hint: 'iced coffee and a glazed' });
   b.zone('Dunkin’ (LINQ Promenade)', x - 3, x + 3, z - d / 2 - 2.2, z + d / 2);

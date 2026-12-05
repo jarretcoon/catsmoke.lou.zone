@@ -6,6 +6,7 @@ import { basic, mat, mesh } from './props';
 import { wynnSignature } from './stripSigns';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, glowDouble, islandBar, latticeVault, lightPool, paintButterfly, paintMarble, pile, pottedPalm, storefront, wrapDraw } from './walkinKit';
+import { storeShop } from './storefrontCatalogs';
 import './walkinCatalogs';
 
 /*
@@ -535,14 +536,15 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
       lightPool(k, ESPX, z, 2.2, 0x2a1a20);
     }
     // boutiques along the tower wall
-    const fronts: Array<[typeof sBout, number, number, number]> = [
-      [sHermes, -540.5, 0xc8641e, 0xfff0d8],
-      [sCartier, -531.2, 0x8a0a14, 0xfff0e0],
+    // each boutique but the Encore Boutique (its own spot, below) answers F at its door with its own shop
+    const fronts: Array<[typeof sBout, number, number, number, string?]> = [
+      [sHermes, -540.5, 0xc8641e, 0xfff0d8, 'encore-hermes'],
+      [sCartier, -531.2, 0x8a0a14, 0xfff0e0, 'encore-cartier'],
       [sBout, -514.5, 0xd8c09a, 0xfff4e0],
-      [sRolex, -523.4, 0x0a4a2a, 0xfff4d8],
-      [sDior, -505.6, 0xece6dc, 0xfff8f0],
+      [sRolex, -523.4, 0x0a4a2a, 0xfff4d8, 'encore-rolex'],
+      [sDior, -505.6, 0xece6dc, 0xfff8f0, 'encore-dior'],
     ];
-    for (const [r, z, frame, glow] of fronts) storefront(k, sheet, r, ix1 - 0.2, z, -Math.PI / 2, 6.6, 5.2, frame, glow);
+    for (const [r, z, frame, glow, shop] of fronts) storefront(k, sheet, r, ix1 - 0.2, z, -Math.PI / 2, 6.6, 5.2, frame, glow, undefined, shop ? storeShop(b, shop) : undefined);
     // benches + palms down the middle of the Esplanade
     for (let z = iz0 + 9; z < iz1 - 4; z += 9) {
       pottedPalm(k, ESPX - 1.2, z, 2.4, 0xe8dcc4);

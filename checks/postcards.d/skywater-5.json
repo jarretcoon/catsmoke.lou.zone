@@ -15,7 +15,7 @@
     "weather": "storm",
     "tp": [-150, 0.3, 905],
     "cam": [1.0, 0.04, 14],
-    "maxCalls": 331
+    "maxCalls": 335
   },
   {
     "id": "sky-mountains-day",
@@ -23,7 +23,7 @@
     "time": "day",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 341
+    "maxCalls": 371
   },
   {
     "id": "sky-alpenglow-sunset",
@@ -31,6 +31,6 @@
     "time": "sunset",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 350
+    "maxCalls": 383
   }
 ]

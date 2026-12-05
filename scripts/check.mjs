@@ -1,6 +1,7 @@
 // Game check (runs on every pull request, and locally with `bun run check`).
 //
 // 1. Checks the live build in dist/: no file over Cloudflare's 25 MiB static-asset limit (sizes are only reported).
+// 1b. Unit tests of the pure modules (shard 1 only): scripts/unit.mjs, plain Node, no browser (`bun run unit` runs it by hand).
 // 2. Serves the check build in dist-check/ (`bun run build:check`, the live build plus the dev hooks),
 //    opens it in headless Chromium with software WebGL (GitHub's machines have no GPU), and checks it
 //    reaches "Ready" with no console errors.
@@ -21,6 +22,7 @@
 //          --list (print the views this run would take, and stop)
 //          --reverse (take the views in the opposite order: the counts must come out the same)
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -73,6 +75,23 @@ const totalKB = liveFiles.reduce((s, f) => s + f.kb, 0);
 const CF_MAX_FILE_KB = (25 * 1024 * 1024) / 1000;
 for (const f of liveFiles) if (f.kb > CF_MAX_FILE_KB) failures.push(`${f.name} is ${fmt(f.kb / 1000, 1)} MB, over Cloudflare's 25 MiB per-file limit for static assets (split it, or serve it from R2)`);
 
+// 1b. The pure modules (no three.js, no DOM) have their numbers pinned in Node, no browser: scripts/unit.mjs. Shard 1 runs them once.
+if (firstShard) {
+  const unit = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'unit.mjs')], { encoding: 'utf8' });
+  process.stdout.write(unit.stdout ?? '');
+  if (unit.status !== 0) failures.push(`Unit tests failed:\n${(unit.stderr ?? '').trim() || `exit ${unit.status}`}`);
+
+  // 1c. Newer unit tests are files of their own, checks/unit/*.test.mjs, run by node's own test runner (scripts/unit.mjs is one file that every PR edits).
+  const unitDir = path.join(ROOT, 'checks', 'unit');
+  const unitFiles = fs.existsSync(unitDir) ? fs.readdirSync(unitDir).filter((f) => f.endsWith('.test.mjs')) : [];
+  if (unitFiles.length) {
+    const t = spawnSync(process.execPath, ['--test', ...unitFiles.map((f) => path.join('checks', 'unit', f))], { cwd: ROOT, encoding: 'utf8' });
+    const summary = (t.stdout ?? '').split('\n').filter((l) => /^ℹ (tests|pass|fail) /.test(l)).map((l) => l.replace('ℹ ', '')).join(', ');
+    console.log(`unit tests (checks/unit): ${summary || `exit ${t.status}`}`);
+    if (t.status !== 0) failures.push(`Unit tests (checks/unit) failed:\n${((t.stdout ?? '') + (t.stderr ?? '')).split('\n').filter((l) => /✖|Error|expected|actual/.test(l)).slice(0, 40).join('\n') || `exit ${t.status}`}`);
+  }
+}
+
 // ---------------------------------------------------------------- 2. serve the check build
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -112,7 +131,11 @@ const gpuArgs = useGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swift
 const browser = await chromium.launch({
   // On GitHub, Playwright's own Chromium (installed by the workflow). Here, the installed Chrome.
   channel: process.env.CI ? 'chromium' : 'chrome',
-  args: [...gpuArgs, '--autoplay-policy=no-user-gesture-required'],
+  // Canvas 2D is rasterised in software, always: the "redraw as drawn" textures check draws a picture, reads it back, gives it back and draws it
+  // again, and the browser rasterises a canvas on the GPU path for one drawing and in software after a read-back, so a letter's edge came out a few
+  // pixels apart (86 of 4,194,304 on one sign page in CI, 15,000 on a machine with a real GPU) with no sign drawn differently (465 sign jobs drawn
+  // three times each came out identical). One path makes that compare exact: 0 differing pictures where there were 30.
+  args: [...gpuArgs, '--disable-accelerated-2d-canvas', '--autoplay-policy=no-user-gesture-required'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 // The same random numbers on every run (the world builds and the sim rolls the same way), and `__reseed` puts the
@@ -145,6 +168,7 @@ page.on('requestfailed', (r) => errors.push(`request failed: ${r.url().replace(u
 const t0 = Date.now();
 let loadSeconds = null;
 let usable = null;
+let textures = null;
 const views_out = [];
 let walkInfo = null;
 try {
@@ -166,6 +190,17 @@ try {
   // From here the world moves only when a view steps it: no traffic, crowd or signal drifts between views.
   await page.evaluate(() => window.__game.freeze());
 
+  // ---------------------------------------------------------------- 2c. canvas pictures (shard 1 only)
+  // A canvas texture gives its canvas back once the GPU has the picture (src/world/textureKeep.ts) and draws it again from its `regen` if
+  // anything needs it. Before any view: every picture drawn again must come back as it was (the first reads in the views below then
+  // redraw them, so the postcards run on redrawn pictures). A few anti-aliasing pixels may differ (GPU or software raster); more is a failure.
+  if (firstShard) {
+    const v = await page.evaluate(() => window.__game.keepVerify());
+    textures = { verified: v.checked, minorDiffs: v.minor.length, bad: v.bad };
+    for (const b of v.bad.slice(0, 5)) failures.push(`Canvas pictures: "${b.label}" (${b.w} x ${b.h}) is drawn differently the second time (${b.loud} pixels more than 8 levels apart, within x ${b.box[0]}-${b.box[2]}, y ${b.box[1]}-${b.box[3]}): its regen must draw the same picture (seeded dice, no Math.random, no state kept between draws).`);
+    if (v.bad.length > 5) failures.push(`Canvas pictures: ${v.bad.length - 5} more drawn differently the second time.`);
+  }
+
 
   // ---------------------------------------------------------------- 3. postcards
   for (const v of views) {
@@ -174,6 +209,9 @@ try {
     await page.evaluate(() => {
       window.__game.resetSim();
       window.__reseed(1);
+      // A view that pins the airport clock (airT) must not leave it pinned: every later view in the shard (a jet in the sky, the shuttle,
+      // the boards) would run on that second instead of the reset clock, so its numbers depended on which airport view ran before it.
+      if (window.__airport) window.__airport.t = -1;
     });
     if (v.ride) {
       // Walk up to the ride (first whose id starts with v.ride) and press [G] like a player would.
@@ -313,6 +351,95 @@ try {
     const u = usableProblems(usable, baseline);
     failures.push(...u.failures);
     warnings.push(...u.warnings);
+
+    // the lazy interiors the usable step just built have canvases too: draw those again and compare as well
+    {
+      const v = await page.evaluate(() => window.__game.keepVerify());
+      textures = { ...textures, verified: (textures?.verified ?? 0) + v.checked, minorDiffs: (textures?.minorDiffs ?? 0) + v.minor.length, bad: [...(textures?.bad ?? []), ...v.bad] };
+      for (const b of v.bad.slice(0, 5)) failures.push(`Canvas pictures: "${b.label}" (${b.w} x ${b.h}) is drawn differently the second time (${b.loud} pixels more than 8 levels apart): its regen must draw the same picture.`);
+    }
+
+    // ---------------------------------------------------------------- 6. a lost graphics context (shard 1 only)
+    // The context is lost and handed back (a driver reset, a laptop changing cards): every released canvas is drawn again, three.js uploads
+    // them again, and the view comes back. The same view is restored twice from the same sim frame: once with every picture held at full
+    // size (what a restore looks like without the policy) and once with every picture given back; the two must match. (Comparing with the
+    // frame before the loss would also count what the game itself rebuilds, shadows and lights.) Runs after the usable step, so the lazy
+    // interiors' canvases are in it too.
+    try {
+      await page.evaluate(() => {
+        const g = window.__game;
+        g.resetSim();
+        window.__reseed(1);
+        g.tp(15, 0.3, 800);
+        g.cam(0, 0.25, 6);
+        g.advance(2.5);
+        g.bench(1);
+      });
+      const restoreAndShoot = async (held) => {
+        const started = Date.now();
+        await page.evaluate((h) => window.__game.keepHold(h), held);
+        const before = await page.evaluate(() => window.__game.textureStats());
+        await page.evaluate(() => window.__game.loseContext());
+        await page.waitForTimeout(300);
+        await page.evaluate(() => window.__game.restoreContext());
+        // software WebGL draws every shader and texture again here: 25 to 45 s on a busy machine, so the limit is generous (a stuck page still fails)
+        await page.waitForFunction(() => document.getElementById('gl-lost')?.hidden === true, null, { timeout: 180000, polling: 100 });
+        let slices = 0;
+        for (; slices < 20000; slices++) {
+          const queued = await page.evaluate(() => {
+            window.__game.keepPump();
+            return window.__game.textureStats().queued;
+          });
+          if (!queued) break;
+        }
+        const stats = await page.evaluate(() => window.__game.textureStats());
+        // the first frame after a restore builds what the browser took (shadow maps, render targets); the second is the one compared. The picture is
+        // read from the game's canvas in the same task as that second draw: a page screenshot waits for several more whole frames, which on software
+        // WebGL took 45 to 50 s (30 s timed out in CI), and it adds nothing here (the page around the canvas does not depend on the context).
+        const png = await page.evaluate(() => {
+          window.__game.drawNow();
+          window.__game.drawNow();
+          return document.getElementById('game-canvas').toDataURL('image/png').split(',')[1];
+        });
+        return { before, stats, slices, shot: Buffer.from(png, 'base64'), seconds: (Date.now() - started) / 1000 };
+      };
+      const control = await restoreAndShoot(false);
+      const test = await restoreAndShoot(true);
+      const diff = await page.evaluate(
+        async ([x, y]) => {
+          const load = async (b64) => {
+            const bm = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob());
+            const c = new OffscreenCanvas(bm.width, bm.height);
+            const g = c.getContext('2d');
+            g.drawImage(bm, 0, 0);
+            return g.getImageData(0, 0, bm.width, bm.height).data;
+          };
+          const A = await load(x);
+          const B = await load(y);
+          let n = 0;
+          for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > 16) n++;
+          return { differing: n, total: A.length / 4 };
+        },
+        [control.shot.toString('base64'), test.shot.toString('base64')]
+      );
+      const after = test.stats;
+      textures = { ...textures, held: test.before.released, heldMB: test.before.releasedMB, restored: after.restored, worstSliceMs: after.worstSliceMs, slices: test.slices, differing: diff.differing, of: diff.total };
+      const bad = diff.differing > diff.total * 0.001;
+      if (bad) {
+        fs.writeFileSync(path.join(OUT, 'snaps', 'restore-held.png'), control.shot);
+        fs.writeFileSync(path.join(OUT, 'snaps', 'restore-released.png'), test.shot);
+      }
+      if (after.restored === 0 && test.before.released > 0) failures.push('Canvas pictures: the graphics context came back but no released picture was drawn again.');
+      // a picture uploaded as 1 x 1 shows as a big flat patch (thousands of pixels)
+      if (bad) failures.push(`Canvas pictures: after a lost graphics context the view restored from given-back pictures differs from the one restored with every picture held in ${diff.differing} of ${diff.total} pixels (more than 0.1%; see snaps/restore-held.png and restore-released.png).`);
+      // one slice is one picture (a 2048 x 2048 page of signs is the biggest): the frame is not drawn while they come back, so this is a pause, not a hitch
+      if (after.worstSliceMs > 1000) failures.push(`Canvas pictures: one picture took ${after.worstSliceMs} ms to draw again after a lost graphics context (limit 1000 ms).`);
+      else if (after.worstSliceMs > 250) warnings.push(`Canvas pictures: one picture took ${after.worstSliceMs} ms to draw again after a lost graphics context (warns over 250 ms).`);
+      console.log(`lost-context check: the two restores took ${control.seconds.toFixed(0)} s and ${test.seconds.toFixed(0)} s`);
+      console.log(`textures: ${test.before.released} pictures held back (${test.before.releasedMB} MB), ${after.restored} drawn again after the lost context in ${test.slices} slices (worst ${after.worstSliceMs} ms), ${diff.differing} of ${diff.total} pixels differ from a restore with every picture held`);
+    } catch (e) {
+      failures.push(`the lost-context check crashed: ${e.message.split('\n')[0]}`);
+    }
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
@@ -336,6 +463,7 @@ const metrics = {
   totalKB: firstShard ? totalKB : null,
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
   usable,
+  textures,
   walk: walkInfo,
   views: views_out.map((v) => ({ ...v, mean: +v.mean.toFixed(1), blownPct: +v.blownPct.toFixed(2), darkPct: +v.darkPct.toFixed(1), seconds: +v.seconds.toFixed(1) })),
   failures,

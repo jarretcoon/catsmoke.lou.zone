@@ -3,9 +3,10 @@ import type { WorldBuilder } from './builder';
 import { lightPool, loadingDock, lotLight } from './backOfHouse';
 import { paintMedallion } from './caesarsFront';
 import { flushKit } from './frontKit';
-import { glowMat, Kit, vcMat } from './interiorKit';
+import { glowMat, Kit, usableDoor, vcMat } from './interiorKit';
 import { mat, palmTree } from './props';
 import { letterFace, letters, placed } from './signKit';
+import './walkinCatalogsResidual';
 
 /*
  * Caesars Forum (north-b, slice 6): the convention hall that really stands between the LINQ garage and Koval Ln
@@ -165,9 +166,20 @@ function lobbyWest(b: WorldBuilder, k: Kit): void {
   const n = 8;
   for (let i = 0; i <= n; i++) k.box(METAL(), 0xc8ccd0, X0 - 0.26, top / 2 + 0.3, a0 + ((a1 - a0) * i) / n, 0.14, top, 0.16);
   for (const y of [4.2, 8.6, top + 0.3]) k.box(METAL(), 0xc8ccd0, X0 - 0.26, y, zc, 0.16, 0.16, a1 - a0 + 0.2);
+  // the four door pairs are one registration front, like the Convention Center's: F along the glass opens the badge-pickup menu (the hall itself is not modeled)
+  b.shopSpots.push({
+    kind: 'store',
+    catalog: 'forum-registration',
+    position: new THREE.Vector3(X0 - 1.5, 0, a0 + 2),
+    end: new THREE.Vector3(X0 - 1.5, 0, a1 - 2),
+    radius: 2.6,
+    label: 'Caesars Forum Registration',
+    hint: 'badge pickup, show guides, a lanyard',
+  });
   // four door pairs
   for (let i = 0; i < 4; i++) {
     const z = a0 + ((a1 - a0) * (i + 0.5)) / 4;
+    usableDoor(X0 - 0.35, z, -1, 0, 0, 1.5, 2);
     k.box(METAL(), GOLD, X0 - 0.3, 1.45, z, 0.1, 2.9, 1.9);
     k.box(DARK(), 0x15110a, X0 - 0.31, 1.4, z, 0.08, 2.7, 1.62);
     k.box(METAL(), 0xe8e0cc, X0 - 0.4, 1.35, z - 0.45, 0.06, 0.9, 0.05);
@@ -194,8 +206,19 @@ function entranceSouth(b: WorldBuilder, k: Kit): void {
   const n = 4;
   for (let i = 0; i <= n; i++) k.box(METAL(), 0xc8ccd0, a0 + ((a1 - a0) * i) / n, top / 2 + 0.3, Z1 + 0.26, 0.16, top, 0.14);
   for (const y of [3.8, top + 0.3]) k.box(METAL(), 0xc8ccd0, (a0 + a1) / 2, y, Z1 + 0.26, a1 - a0 + 0.2, 0.16, 0.16);
+  // the two doors share one registration desk along the glass, as at the west lobby
+  b.shopSpots.push({
+    kind: 'store',
+    catalog: 'forum-registration',
+    position: new THREE.Vector3(a0 + 3, 0, Z1 + 1.5),
+    end: new THREE.Vector3(a1 - 3, 0, Z1 + 1.5),
+    radius: 2.6,
+    label: 'Caesars Forum Registration (south entrance)',
+    hint: 'badge pickup, show guides, a lanyard',
+  });
   for (let i = 0; i < 2; i++) {
     const x = a0 + ((a1 - a0) * (i + 0.5)) / 2;
+    usableDoor(x, Z1 + 0.35, 0, 1, 0, 1.5, 2);
     k.box(METAL(), GOLD, x, 1.45, Z1 + 0.3, 1.9, 2.9, 0.1);
     k.box(DARK(), 0x15110a, x, 1.4, Z1 + 0.31, 1.62, 2.7, 0.08);
   }

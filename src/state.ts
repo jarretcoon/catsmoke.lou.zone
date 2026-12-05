@@ -1,3 +1,4 @@
+import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld } from './saveMigrate';
 import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
 import type { TimePreset } from './vegasWorld';
 
@@ -82,6 +83,10 @@ export interface GameState {
   legacy: number;
   mission: MissionSave | null;
   savedAt: number;
+  /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
+  world?: 2;
+  /** Where the save stood before it moved. */
+  migratedFrom?: MigratedFrom;
 }
 
 export function defaultState(): GameState {
@@ -221,7 +226,11 @@ function migrate(raw: unknown): GameState | null {
   const stats: Record<string, number | string[]> = {};
   for (const [k, d] of Object.entries(base.stats)) stats[k] = Array.isArray(d) ? ids(rs[k]) : num(rs[k], d as number, 0, 1e12);
   const p = Array.isArray(r.position) ? r.position : [];
-  const where = finite(p[0]) && finite(p[1]) && finite(p[2]) && Math.abs(p[0]) < 1500 && Math.abs(p[2]) < 1500 && p[1] > -3 && p[1] < 300;
+  // The map the save is on decides how far from the middle a position may be (1.5 km compressed, 120 km real).
+  const world = readWorld(r.world);
+  const lim = positionLimit(world);
+  const moved = world === 2 ? readMigratedFrom(r.migratedFrom) : undefined;
+  const where = finite(p[0]) && finite(p[1]) && finite(p[2]) && Math.abs(p[0]) < lim && Math.abs(p[2]) < lim && p[1] > -3 && p[1] < 300;
   const cos = r.cosmetics && typeof r.cosmetics === 'object' ? (r.cosmetics as Record<string, unknown>) : {};
   return {
     version: 1,
@@ -248,5 +257,7 @@ function migrate(raw: unknown): GameState | null {
     legacy: Math.round(num(r.legacy, 0, 0, 99)),
     mission: missionSave(r.mission),
     savedAt: num(r.savedAt, 0, 0),
+    ...(world === 2 ? { world: 2 as const } : {}),
+    ...(moved ? { migratedFrom: moved } : {}),
   };
 }

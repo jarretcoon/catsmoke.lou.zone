@@ -213,10 +213,10 @@ const bay = (id: string, z0: number, z1: number, o: Partial<FrontShop> & Pick<Fr
 
 const ROYALE: FrontShop[] = [
   bay('mcdonalds-royale', -194.6, -189.4, { sign: 'cr:mcd', win: 'diner', wall: 0xd98a4e, trim: 0xf8f0e0, pool: 0xffc050, shop: { kind: 'store', catalog: 'mcdonalds-royale', label: 'McDonald’s (Casino Royale)', hint: 'fries, always' } }),
-  bay('casino-royale', -201.4, -194.8, { sign: 'cr:door', win: 'casino', wall: 0x5a1a30, trim: 0xe9c46a, signH: 0.9, pool: 0xff7ac8, label: 'Casino Royale', doorAt: -198.1 }),
+  bay('casino-royale', -201.4, -194.8, { sign: 'cr:door', win: 'casino', wall: 0x5a1a30, trim: 0xe9c46a, signH: 0.9, pool: 0xff7ac8, shop: { kind: 'store', catalog: 'casino-royale', label: 'Casino Royale', hint: 'a pull on the penny slots, a jumbo margarita' }, doorAt: -198.1 }),
   bay('chipotle', -204.8, -201.6, { sign: 'cr:chipotle', win: 'diner', wall: 0xe0b46a, trim: 0xb0302a, pool: 0xffa070, awning: 'awn:brown', shop: { kind: 'store', catalog: 'chipotle', label: 'Chipotle', hint: 'a bowl, hold the cat' } }),
   bay('outback', -210.6, -205.2, { sign: 'cr:outback', win: 'bar', wall: 0xe48fb4, trim: 0xfaf4ee, pool: 0xff8a7a, awning: 'awn:red', shop: { kind: 'store', catalog: 'outback', label: 'Outback Steakhouse', hint: 'Bloomin’ Onion, no rules' } }),
-  bay('best-western-lobby', -215.6, -210.8, { sign: 'cr:bw', win: 'lobby', wall: 0x6b8fd0, trim: 0xf4efe6, pool: 0xa8c8ff, label: 'Best Western Plus Casino Royale' }),
+  bay('best-western-lobby', -215.6, -210.8, { sign: 'cr:bw', win: 'lobby', wall: 0x6b8fd0, trim: 0xf4efe6, pool: 0xa8c8ff, shop: { kind: 'store', catalog: 'best-western-royale', label: 'Best Western Plus Casino Royale', hint: 'the front desk: free waffle, free coffee' } }),
   bay('walgreens-royale', -222.4, -215.8, { sign: 'cr:walgreens', win: 'pharmacy', wall: 0xe6e2da, trim: 0xe31837, softSign: true, pool: 0xffe0e0, shop: { kind: 'store', catalog: 'walgreens-polo', label: 'Walgreens (Casino Royale)', hint: 'pharmacy, open 24 hours' } }),
   // Five Guys on the plaza, against the block's north wall
   { id: 'five-guys', side: 'E', xf: 19.7, z0: -229.4, z1: -223.2, d: 5, h: 5.4, wall: 0xf2efe8, trim: 0xc8102e, sign: 'cr:fiveguys', signH: 0.85, groundH: GH, win: 'diner', style: 'stucco', pool: 0xff9080, shop: { kind: 'store', catalog: 'five-guys', label: 'Five Guys', hint: 'burgers and fries, peanuts on the floor' } },

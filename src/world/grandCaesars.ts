@@ -4,6 +4,9 @@ import { mat, mesh } from './props';
 import { cofferTexture, paintedSkyMaterial, romanFacadeAtlas, signAtlas } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, statue, texFloor, texMat } from './grandInteriors';
 import { makePaverTexture } from './textures';
+import { looksUsable } from './usable';
+import { usableDoor } from './interiorKit';
+import { FORUM_FRONTS } from './forumShopsCatalogs';
 
 /**
  * Caesars Palace, indoors:
@@ -68,6 +71,7 @@ export function buildForumShops(b: WorldBuilder): void {
   b.box((SX0 + SX1) / 2, 0, HZ0 + 0.6, SX1 - SX0, 15, 1.2, wallMat, true); // north end
   b.box((SX0 + SX1) / 2, 0, HZ1 - 0.6, SX1 - SX0, 15, 1.2, wallMat, true); // south end
   b.box(HX1, 10, (CZ0 + CZ1) / 2, 1, 5, CZ1 - CZ0, wallMat, true); // above the lobby doorway
+  usableDoor(HX1, (CZ0 + CZ1) / 2, 1, 0, 0, 2, 2.5);
   // Roofs double as the camera's ceiling (the painted sky hangs just under them)
   b.box((SX0 + SX1) / 2, 13.8, (HZ0 + HZ1) / 2, SX1 - SX0, 1.2, HZ1 - HZ0, wallMat);
   b.box((SX1 + HX1) / 2, 11.3, (CZ0 + CZ1) / 2, HX1 - SX1, 3.7, CZ1 - CZ0, wallMat);
@@ -170,6 +174,7 @@ export function buildForumShops(b: WorldBuilder): void {
     const tx = -nz;
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
+    usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the shop door in the arched front (a solid wall behind it, so it needs an F spot)
     const vv = variant++ % 4;
     const [fx, fz] = P(0, 0.02);
     k.at(facadeM, quad(FW, FH, vv * 0.25, 0, vv * 0.25 + 0.25, 1), fx, FH / 2, fz, ry);
@@ -187,6 +192,10 @@ export function buildForumShops(b: WorldBuilder): void {
     k.box(stoneM, dx, FH - 0.55, dz, FW, 0.18, 0.4, ry);
     const [sx, sz] = P(0, 0.09);
     const tn = shop;
+    // the F walk-up at the door: each front sells what its gilt plate says (forumShopsCatalogs.ts)
+    const front = FORUM_FRONTS[TENANTS[tn]];
+    const [spx, spz] = P(0, 1.5);
+    b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(spx, 0, spz), radius: 2.6, label: front.label, catalog: front.catalog, hint: front.hint });
     k.at(signM, signQ(shop, 4.2, 0.52), sx, 5.73, sz, ry);
     shop = (shop + 1) % TENANTS.length;
     const [bx, bz] = P(0, 0.35);
@@ -361,6 +370,7 @@ export function buildForumShops(b: WorldBuilder): void {
     return Math.atan2(-Math.sin(a), Math.cos(a));
   };
   const bottom = helix(0, (rIn + rOut) / 2);
+  looksUsable('escalator', bottom.x, bottom.z + 1, { to: [ex, (landZ0 + landZ1) / 2], y: 0, toY: topY }); // the spiral: ridden with [G] (a lift boards at the foot)
   b.rideables.push({
     id: 'forum-spiral-up',
     kind: 'elevator',

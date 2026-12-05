@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildHuman } from '../npcs';
 import type { WorldBuilder } from './builder';
+import { usableDoor } from './interiorKit';
 import { basic, mat, mesh, neonSign } from './props';
 
 const PRODUCT = [0xff5978, 0x35d0ff, 0xffd23f, 0x52e07a, 0xff8a3d, 0xb874ff, 0xf2f2f2, 0x2a66cc, 0xd9362b];
@@ -57,6 +58,9 @@ export function buildAbcStore(b: WorldBuilder, x: number, z: number, rotY: numbe
   const c = Math.round(Math.cos(rotY));
   const s = Math.round(Math.sin(rotY));
   const P = (lx: number, lz: number) => new THREE.Vector3(x + lx * c + lz * s, y0, z - lx * s + lz * c);
+  const door = P(0, D / 2);
+  const doorOut = P(0, D / 2 + 1);
+  usableDoor(door.x, door.z, doorOut.x - door.x, doorOut.z - door.z, y0, 1.5, 2.5);
   const root = new THREE.Group();
   root.position.set(x, y0, z);
   root.rotation.y = rotY;

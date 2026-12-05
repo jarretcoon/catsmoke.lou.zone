@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogsArena';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, vcMat, type Person } from './interiorKit';
+import { fixtureSpot } from './walkinFixtures';
+import { DOOR_SHOPS } from './doorOddsCatalogs';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, ropeLine, usableGate, vcMat, type Person } from './interiorKit';
 import { mat, mesh } from './props';
 import { L1, Merger, palmInto, paving, v3 } from './southKit';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng, uvTo } from './themedKit';
@@ -434,6 +437,7 @@ export function buildGardenArena(b: WorldBuilder): void {
   buildShell(b);
 
   const gate = gateOf(CX - RI, CX + RI, CZ - RI, CZ + RI, HW + CAP, [{ side: 'south', at: CX, width: 2 * DOOR }]);
+  usableGate(gate);
   const sans = '"Arial Black", Impact, sans-serif';
   const sheet = new SignSheet([2048, 2048]);
   const sTitle = sheet.text(1400, 190, 'MGM GRAND GARDEN ARENA', '#f0cf6a', '#06210f', sans, 'HOME OF WORLD CHAMPIONSHIP BOXING', '#c9a050');
@@ -507,6 +511,11 @@ export function buildGardenArena(b: WorldBuilder): void {
   b.staticMarkers.push({ x: CX, z: CZ, color: '#e8c262', glyph: '🥊', size: 2.2 });
   const [shx, shz] = pol(19.8, 0.44);
   b.shopSpots.push({ kind: 'store', catalog: 'mgm-garden-arena', position: new THREE.Vector3(shx, 0, shz), radius: 3.2, label: 'Arena Store & Concessions', hint: 'snacks, a gold chain, gloves, the fight poster' });
+  // the two box office windows on the lobby ring (TW below): one spot from window to window, authored in the ring's own polar frame
+  const [bo0x, bo0z] = pol(20.6, -0.33);
+  const [bo1x, bo1z] = pol(20.6, -0.5);
+  const box = DOOR_SHOPS['do-mgm-box'];
+  fixtureSpot(b, { catalog: box.id, label: box.label, hint: box.hint, x: bo0x, z: bo0z, ex: bo1x, ez: bo1z, radius: 2.4 });
   b.crowd.tourists.push({ pts: [pol(14.5, -0.3), pol(14.5, 0.3), pol(19, 0.18), pol(19, -0.18)], prop: 'camera' });
 
   lazyInterior(b, 'interior:garden-arena', gate, (group) => {
@@ -737,6 +746,8 @@ export function buildGardenArena(b: WorldBuilder): void {
         k.box(glow, 0x9ad8ff, 0.6, 1.2, -0.1, 0.4, 0.25, 0.03);
       });
       staff(th, 23.0, 0x0e6a3a);
+      const [bx, bz] = pol(20.6, th); // the box office windows: Lou stands inside the lobby ring
+      looksUsable('boxoffice', bx, bz);
       const [sx, sz] = pol(RI - 0.08, th);
       sheet.quad(k, sTickets, sx, 3.6, sz, 2.8, 0.58, th + Math.PI);
     }
@@ -749,6 +760,8 @@ export function buildGardenArena(b: WorldBuilder): void {
         k.box(glow, 0x9ad8ff, -0.7, 1.2, -0.1, 0.4, 0.25, 0.03);
       });
       staff(th, 23.0, 0x6a0a1a);
+      const [cx, cz] = pol(20.6, th); // the Arena Store counters
+      looksUsable('kiosk', cx, cz);
     }
     for (const th of [0.3, 0.405, 0.51]) {
       const [x, z] = pol(RI - 0.1, th);

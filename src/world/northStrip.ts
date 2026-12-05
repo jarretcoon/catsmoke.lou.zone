@@ -8,6 +8,7 @@ import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import { usableDoor } from './interiorKit';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
@@ -19,6 +20,7 @@ import type { CarKind } from './props';
 import { ELVIS_PRESLEY_Z, STRIP, xFromO, zFromS } from './strip';
 import { buildEastStripMall, buildNorthNeighbours, buildPorteCochere, porteCochereWall, buildSouthNeighbours, bulbLetters, casinoEntranceClown, paved, redNeonGlow, towerValance } from './northBlock';
 import { fontainebleauSign, peppermillSign, resortsWorldPylonCrown, resortsWorldTowerSign, wynnSignature } from './stripSigns';
+import './northStripCatalogs';
 import { buildSaharaDistrict } from './saharaDistrict';
 import { buildSaharaFront } from './saharaFront';
 import { buildFashionShowFront } from './fashionShowFront';
@@ -506,11 +508,12 @@ function buildFashionShow(b: WorldBuilder): void {
   const dome = mesh(new THREE.SphereGeometry(1, 40, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe4e9ee, 0.3, 0.6), cx, cy, cz, true);
   dome.scale.set(rx, 1.9, rz);
   b.add(dome);
-  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', "NORDSTROM • SAKS • NEIMAN MARCUS • MACY'S"], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
+  const cloudLed = new LedBoard('THE CLOUD', ['FASHION SHOW LAS VEGAS', 'HOLIDAYS AT THE CLOUD', 'ZARA • SEPHORA • NIKE • APPLE'], ['#2f7bff', '#ff4fb0', '#7a3cff', '#00c2c7'], 512, 256);
   const under = mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ map: cloudLed.tex }), cx, cy - 0.03, cz);
   under.rotation.x = HALF_PI;
   under.scale.set(rx * 0.98, rz * 0.98, 1);
   b.add(under);
+  cloudLed.promises(cx, cz, [['ZARA'], ['SEPHORA'], ['NIKE'], ['APPLE']]); // the four department-store anchors are facades with no door: the page names shops that work
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x9fe0ff });
   const edge = mesh(new THREE.CylinderGeometry(1, 1, 0.45, 48, 1, true), edgeMat, cx, cy + 0.15, cz);
   edge.scale.set(rx + 0.02, 1, rz + 0.02);
@@ -750,6 +753,7 @@ function buildResortsWorld(b: WorldBuilder): void {
   const wallLed = new LedBoard('RESORTS WORLD', ['HILTON • CONRAD • CROCKFORDS', 'ZOUK NIGHTCLUB • TONIGHT', 'FAMOUS FOODS STREET EATS'], ['#d0142c', '#ff7a00', '#b0005a', '#ffb000', '#7a2cff'], 512, 256);
   b.add(part(new THREE.PlaneGeometry(40, 17.5), new THREE.MeshBasicMaterial({ map: wallLed.tex }), -29.7, 11.2, -628, HALF_PI));
   b.add(mesh(new THREE.BoxGeometry(0.4, 18.2, 40.8), mat(0x111114, 0.5, 0.4), -29.95, 11.2, -628));
+  wallLed.promises(-29.7, -628, [['ZOUK'], ['FAMOUS FOODS']]);
   b.every((_dt, t) => wallLed.draw(t + 1));
   for (const z of [-597, -659]) {
     b.add(mesh(new THREE.BoxGeometry(5, 0.4, 9), mat(0x2a1a16, 0.4, 0.6), -27.5, 4.4, z, true));
@@ -758,6 +762,7 @@ function buildResortsWorld(b: WorldBuilder): void {
   }
   const pylonLed = new LedBoard('RESORTS WORLD', ['LAS VEGAS', 'CASINO • HOTELS • DINING', 'ZOUK', '24/7'], ['#e0102a', '#ff6a00', '#b0005a', '#ffb000']);
   ledPylon(b, pylonLed, -21.4, -588, 18, 7, 0x3a1410);
+  pylonLed.promises(-21.4, -588, [['ZOUK']]);
   resortsWorldPylonCrown(b, -21.4, -588, 2.6 + 18, 7); // black crown with the lotus wordmark over the board
 
   // Red lanterns + palms down the plaza
@@ -1157,6 +1162,7 @@ function buildAdventuredome(b: WorldBuilder): void {
   const dx = cx + Math.cos(doorA) * rx;
   const dz = cz + Math.sin(doorA) * rz;
   const nYaw = Math.atan2(Math.cos(doorA) / rx, Math.sin(doorA) / rz);
+  usableDoor(dx, dz, Math.sin(nYaw), Math.cos(nYaw), 0, 1.5, 2.5);
   const portal: THREE.Object3D[] = [];
   for (const s of [-1, 1]) portal.push(mesh(new THREE.BoxGeometry(0.6, 5, 0.6), mat(0xe8237a, 0.5), dx + Math.cos(nYaw) * s * 3.2, 2.5, dz - Math.sin(nYaw) * s * 3.2));
   portal.push(part(new THREE.BoxGeometry(7.2, 0.8, 0.8), mat(0xe8237a, 0.5), dx, 5.2, dz, nYaw));
@@ -1579,7 +1585,44 @@ function buildEncore(b: WorldBuilder): void {
   }
   mergeAdd(b, ebc);
   b.add(neonSign('ENCORE BEACH CLUB', '#1a0606', '#ff6a5a', 9, 1.4, undefined, 0.15), px0 - 2.9, 3.4, (pz0 + pz1) / 2, -HALF_PI);
-  b.zone('Encore Beach Club', px0 - 4, px1 + 3, pz0 - 4, pz1 + 4);
+  // the cabanas are solid
+  for (let i = 0; i < 3; i++) b.collider(px0 + 3 + i * 5.5 - 1.5, px0 + 3 + i * 5.5 + 1.5, pz0 - 2.5 - 1.5, pz0 - 2.5 + 1.5, 0, 2.6, true);
+  // the pool bar on the plaza south of the pool: a long counter with a back shelf under a red canopy, stools on the pool side, and F for a menu
+  {
+    const bx = (px0 + px1) / 2;
+    const bz = pz1 + 5.5;
+    const wood = mat(0x6a4a2e, 0.7);
+    const top = mat(0xe8dfcf, 0.45);
+    const canopy = mat(0xc4141c, 0.7);
+    b.box(bx, 0, bz, 7, 1.1, 1.5, wood, true);
+    const bar: THREE.Object3D[] = [
+      mesh(new THREE.BoxGeometry(7.4, 0.08, 1.9), top, bx, 1.14, bz),
+      mesh(new THREE.BoxGeometry(7, 1.7, 0.6), mat(0x2a2320, 0.8), bx, 0.85, bz + 1.6),
+      mesh(new THREE.BoxGeometry(8.4, 0.22, 5), canopy, bx, 3.0, bz + 0.5),
+    ];
+    for (const [dx, dz] of [
+      [-3.9, -1.3],
+      [3.9, -1.3],
+      [-3.9, 2.3],
+      [3.9, 2.3],
+    ]) bar.push(mesh(new THREE.CylinderGeometry(0.08, 0.08, 3, 6), mat(0xb9b3a6, 0.5), bx + dx, 1.5, bz + dz));
+    // bottles on the back shelf, a row of stools
+    const bottle = [0x2f8f4a, 0xe8d9a8, 0x6a2a7a, 0xd8892a, 0x2a6ac4];
+    for (let i = 0; i < 12; i++) bar.push(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.32, 6), mat(bottle[i % bottle.length], 0.3), bx - 3.1 + i * 0.56, 1.85, bz + 1.55));
+    for (let i = 0; i < 5; i++) bar.push(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.7, 8), mat(0xc4141c, 0.6), bx - 2.8 + i * 1.4, 0.35, bz - 1.5));
+    mergeAdd(b, bar);
+    b.add(neonSign('POOL BAR', '#1a0606', '#ff6a5a', 3.4, 0.7, undefined, 0.1), bx, 3.35, bz - 1.4, Math.PI);
+    b.shopSpots.push({
+      kind: 'bar',
+      position: new THREE.Vector3(bx - 3, 0, bz - 1.6),
+      end: new THREE.Vector3(bx + 3, 0, bz - 1.6),
+      radius: 2.2,
+      label: 'Encore Beach Club Bar',
+      catalog: 'ebc-pool-bar',
+      hint: 'frosé, a bucket of beers, wagyu sliders',
+    });
+  }
+  b.zone('Encore Beach Club', px0 - 4, px1 + 3, pz0 - 4, pz1 + 9);
 
   // Self-park garage at the north end (stays clear of Convention Center Dr)
   const gz0 = -566;
@@ -1695,6 +1738,7 @@ function buildPeppermill(b: WorldBuilder): void {
   const wall = mat(0x2a1838, 0.7);
   const doorZ0 = bcz + 2.5;
   const doorZ1 = bcz - 2.5;
+  usableDoor(bx0, bcz, -1, 0, 0, 1.5, 2.5);
   b.box(bx0 + t / 2, 0, (bzS + doorZ0) / 2, t, H, bzS - doorZ0, wall, true);
   b.box(bx0 + t / 2, 0, (doorZ1 + bzN) / 2, t, H, doorZ1 - bzN, wall, true);
   b.box(bx0 + t / 2, 3.6, bcz, t, H - 3.6, 5, wall, true);
@@ -2087,11 +2131,11 @@ function buildMonorail(b: WorldBuilder): void {
       if (state === 'dwell') return `Doors open — departing ${legDir > 0 ? 'northbound' : 'southbound'} in ${Math.max(0, Math.ceil(timer))}s`;
       if (state === 'turn') return 'End of the line — the operator switches ends…';
       if (state === 'back') return 'Next stop: Convention Center';
-      return legDir > 0 ? 'Northbound toward SAHARA Las Vegas' : "Southbound toward Harrah's/The LINQ";
+      return legDir > 0 ? 'Northbound to the end of the line' : 'Southbound back to Convention Center';
     },
   });
 
-  // Decorative continuation to the SAHARA station beyond the north edge
+  // The viaduct runs on past the end of the line toward the Sahara: no train goes there and there is no stop, so no station sign
   const ext = new THREE.CatmullRomCurve3(
     [new THREE.Vector3(beamX, BEAM_TOP, -792), new THREE.Vector3(beamX, BEAM_TOP, -850), new THREE.Vector3(170, BEAM_TOP, -886), new THREE.Vector3(132, BEAM_TOP, -904), new THREE.Vector3(106, BEAM_TOP, -908)],
     false,
@@ -2108,7 +2152,6 @@ function buildMonorail(b: WorldBuilder): void {
   }
   extParts.push(mesh(new THREE.BoxGeometry(10, 0.9, 30), deck, 100, PLAT - 0.45, -908), mesh(new THREE.BoxGeometry(12, 0.4, 32), mat(0xf2f4f6, 0.4, 0.4), 101, PLAT + 4, -908));
   mergeAdd(b, extParts, false);
-  b.add(neonSign('SAHARA LAS VEGAS', '#0b2a5a', '#ffffff', 8, 1.1, 'MONORAIL STATION', 0.1), 100, PLAT + 2.6, -893, 0);
 }
 
 // =============================================================== Fontainebleau (tallest in Nevada)

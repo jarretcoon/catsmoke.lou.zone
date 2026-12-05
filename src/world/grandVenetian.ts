@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
+import { GCS_SHOPS, GCS_TENANTS } from './grandCanalCatalogs';
 import type { WorldBuilder } from './builder';
 import { stairs } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { mat, mesh } from './props';
 import { canopyStripeTexture, frescoCeilingTexture, paintedSkyMaterial, signAtlas, venetianFacadeAtlas, venetianFloorTexture } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, rand, statue, texFloor, texMat } from './grandInteriors';
+import { usableDoor } from './interiorKit';
 
 /**
  * The Venetian, indoors: the lobby (frescoed ceiling, gold armillary-sphere fountain, tumbling-block
@@ -36,6 +39,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   b.box(X0, 0, (ZL + -279) / 2, 1.2, H, -279 - ZL, pink, true);
   b.box(X0, 0, (-273 + Z1) / 2, 1.2, H, Z1 - -273, pink, true);
   b.box(X0, 5, -276, 1.2, H - 5, 6, pink, true);
+  usableDoor(X0, -276, -1, 0, 0, 1.8, 2.5); // the main doors from the Strip
   b.box((X0 + X1) / 2, 0, Z1, X1 - X0 + 1.2, H, 1.2, pink, true); // south
   b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
   b.box((XM + X1) / 2, 0, Z0, X1 - XM, H, 1.2, pink, true); // north (square)
@@ -208,10 +212,11 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   const wood = mat(0x4a2a18, 0.45, 0.1);
   k.box(wood, 53, 0.55, -249.6, 12, 1.1, 1.1);
   k.box(marbleWhite(), 53, 1.14, -249.6, 12.3, 0.08, 1.4);
+  looksUsable('desk', 53, -251.4); // the reception desk, guest side (north)
   b.collider(47, 59, -250.3, -248.9, 0, 1.18, true);
   fixtureSpot(b, { catalog: deskCatalog('Venetian'), label: 'Venetian Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 48, z: -249.6, ex: 58, ez: -249.6, radius: 2.4 });
   const { tex: venSigns } = signAtlas(
-    ['THE VENETIAN', 'GRAND CANAL SHOPPES', 'BURBERRY', 'SEPHORA', 'MICHAEL KORS', 'TAG HEUER', 'MASCHERE DI VENEZIA', 'GELATERIA', 'GRAND LUX CAFE', 'KATE SPADE', 'TIFFANY & CO.', 'ROLEX', 'CAFFÈ FLORIAN', 'VERSACE', 'MURANO GLASS', 'GONDOLA GIFTS', 'CASINO', 'TO THE LOBBY'],
+    ['THE VENETIAN', 'GRAND CANAL SHOPPES', ...GCS_TENANTS, 'CASINO', 'TO THE LOBBY'],
     'venetian'
   );
   const NS = 18;
@@ -296,6 +301,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
     const [fx, fz] = P(0, 0.02);
+    if (portal < 0) usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the painted shop door (a solid wall behind it, so it needs an F spot)
     k.at(facadeM, quad(6, 12, variant * 0.25, 0, variant * 0.25 + 0.25, 1), fx, 6, fz, ry);
     // string courses + cornice
     for (const [y, h, d] of [
@@ -307,7 +313,8 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
       k.box(stone, sx, y, sz, 6.04, h, d, ry);
     }
     if (portal >= 0) {
-      // A grand archway in this unit (a real doorway behind it)
+      // A grand archway in this unit (a real doorway behind it); 16 is the casino's east door, which buildCasinoFloor registers
+      if (portal !== 16) usableDoor(wx, wz, nx, nz, 0, 1.5, 2);
       const [px, pz] = P(0, 0.12);
       k.box(stone, px, 6.6, pz, ph * 2 + 1.2, 0.6, 0.3, ry);
       for (const s of [-1, 1]) {
@@ -347,6 +354,12 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
     const blade = signQuad(shop, 1.6, 0.45);
     k.at(signM, blade, bsx, 3.45, bsz, ry + Math.PI / 2);
     k.at(signM, signQuad(shop, 1.6, 0.45), bsx, 3.45, bsz, ry - Math.PI / 2);
+    // F at the door opens the shop named on the blade sign: the spot stands 1 m out from the door, on its centre line (P is this front's own frame)
+    const gs = GCS_SHOPS[shop - 2];
+    if (gs) {
+      const [qx, qz] = P(0, 1.0);
+      fixtureSpot(b, { catalog: gs.id, label: gs.label, hint: gs.hint, x: qx, z: qz, radius: 2.1 });
+    }
     shop = shop >= 15 ? 2 : shop + 1;
     // Striped awning over one shop window
     if (r() > 0.35) {

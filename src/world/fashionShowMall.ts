@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
 import { mat } from './props';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, hallShell, lightPool, pottedPalm, storefront, type Door } from './walkinKit';
+import { storeShop } from './storefrontCatalogs';
 import './fashionMallCatalogs';
 
 /*
@@ -13,7 +15,9 @@ import './fashionMallCatalogs';
  * south walls (Zara, H&M, Sephora, Nike, Apple, Lululemon, … Coach, Kate Spade), the three department stores'
  * entrances on the west wall (Neiman Marcus, Saks Fifth Avenue, Nordstrom), four cart kiosks, planters, benches,
  * and a food court of six counters (Panda Express, Sbarro, Cinnabon, Auntie Anne's, Charley's, Jamba) with tables
- * and people eating. Zara, H&M, Sephora, Nike, Apple, Lululemon, Uniqlo and Aritzia, all four cart kiosks and all six food counters are working shops.
+ * and people eating. Every tenant is a working shop: the eight on the south wall (Zara, H&M, Sephora, Nike, Apple, Lululemon,
+ * Uniqlo, Aritzia), the four on the north wall (Michael Kors, Coach, Kate Spade, Swarovski), all four cart kiosks and all six food
+ * counters. Only the five department-store portals on the west wall are still painted (they wait for the anchors' own interiors).
  * The shell goes up with the street (walls, roof, colliders); the dressing is built lazily when the cat
  * is near the door and drawn only while she is inside (themedKit.ts lazyInterior).
  */
@@ -52,11 +56,13 @@ const SOUTH: Tenant[] = [
   { name: 'UNIQLO', fg: '#ffffff', bg: '#ee1c25', frame: 0xc8141c, font: 'Arial, sans-serif', catalog: 'fm-uniqlo', hint: 'a tee, a fleece, Heattech socks' },
   { name: 'ARITZIA', fg: '#e8dcc8', bg: '#2a2622', frame: 0x4a4038, font: 'Georgia, serif', catalog: 'fm-aritzia', hint: 'sweatpants, a blazer, a tote' },
 ];
-const NORTH_W: Tenant[] = [{ name: 'MICHAEL KORS', fg: '#f4e6c0', bg: '#181410', frame: 0x2a2418, font: 'Georgia, serif' }];
+const NORTH_W: Tenant[] = [
+  { name: 'MICHAEL KORS', fg: '#f4e6c0', bg: '#181410', frame: 0x2a2418, font: 'Georgia, serif', catalog: 'fm-kors', hint: 'a tote, a gold watch, a wallet' },
+];
 const NORTH_E: Tenant[] = [
-  { name: 'COACH', fg: '#f6e6c4', bg: '#6a3a1e', frame: 0x4a2814, font: 'Georgia, serif' },
-  { name: 'KATE SPADE', fg: '#ffffff', bg: '#e8368f', frame: 0xc02a76, font: 'Georgia, serif' },
-  { name: 'SWAROVSKI', sub: 'CRYSTAL', fg: '#ffffff', bg: '#101820', frame: 0x1c2832, font: 'Georgia, serif' },
+  { name: 'COACH', fg: '#f6e6c4', bg: '#6a3a1e', frame: 0x4a2814, font: 'Georgia, serif', catalog: 'fm-coach', hint: 'a Tabby bag, a card case, gloves' },
+  { name: 'KATE SPADE', fg: '#ffffff', bg: '#e8368f', frame: 0xc02a76, font: 'Georgia, serif', catalog: 'fm-kate-spade', hint: 'a polka-dot tote, a coin purse, flats' },
+  { name: 'SWAROVSKI', sub: 'CRYSTAL', fg: '#ffffff', bg: '#101820', frame: 0x1c2832, font: 'Georgia, serif', catalog: 'fm-swarovski', hint: 'a crystal swan, a bracelet, a hair clip' },
 ];
 const COUNTERS: Array<{ name: string; sub: string; fg: string; bg: string; wall: number; catalog?: string; hint?: string }> = [
   { name: 'PANDA EXPRESS', sub: 'ORANGE CHICKEN • CHOW MEIN', fg: '#ffffff', bg: '#c8102e', wall: 0xc8102e, catalog: 'fm-panda', hint: 'orange chicken bowl' },
@@ -66,13 +72,21 @@ const COUNTERS: Array<{ name: string; sub: string; fg: string; bg: string; wall:
   { name: 'CHARLEY’S', sub: 'PHILLY STEAKS', fg: '#fff0d0', bg: '#1a1a1e', wall: 0xc8a060, catalog: 'fm-charleys', hint: 'a cheesesteak, fries' },
   { name: 'JAMBA', sub: 'SMOOTHIES & JUICE', fg: '#ffffff', bg: '#e8681a', wall: 0xf4a030, catalog: 'fm-jamba', hint: 'a strawberry smoothie' },
 ];
+const CW = 4.4; // food-court counter width
+const CX0 = IX0 + 6.4; // the counters' west edge
+/** The north wall's tenants, west to east. The door's x is the one number its storefront and its shop spot both come from. */
+const NORTH: Array<Tenant & { x: number }> = [
+  ...NORTH_W.map((t, i) => ({ ...t, x: IX0 + 3.2 + i * 6.4 })),
+  ...NORTH_E.map((t, i) => ({ ...t, x: CX0 + CW * COUNTERS.length + 3.2 + i * 6.4 })),
+];
 // the five anchors' west-wall portals, at the centres of their slices (fashionShowAnchors.ts), south to north
-const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number }> = [
-  { z: -425.85, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620 },
-  { z: -436.85, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e },
-  { z: -447.9, name: 'NORDSTROM', fg: '#ffffff', bg: '#0e0e10', frame: 0x34383e },
-  { z: -459, name: 'MACY’S', fg: '#ffffff', bg: '#c8102e', frame: 0x8a0c20 },
-  { z: -469.85, name: 'DILLARD’S', fg: '#f0e4c4', bg: '#16382e', frame: 0x1c2e28 },
+// (each portal answers F with its store's own small menu: storefrontCatalogs.ts)
+const ANCHORS: Array<{ z: number; name: string; fg: string; bg: string; frame: number; shop: string }> = [
+  { z: -425.85, name: 'NEIMAN MARCUS', fg: '#f0e4cc', bg: '#1c1916', frame: 0x2a2620, shop: 'fashion-neiman' },
+  { z: -436.85, name: 'SAKS FIFTH AVENUE', fg: '#ffffff', bg: '#101010', frame: 0x1c1c1e, shop: 'fashion-saks' },
+  { z: -447.9, name: 'NORDSTROM', fg: '#ffffff', bg: '#0e0e10', frame: 0x34383e, shop: 'fashion-nordstrom' },
+  { z: -459, name: 'MACY’S', fg: '#ffffff', bg: '#c8102e', frame: 0x8a0c20, shop: 'fashion-macys' },
+  { z: -469.85, name: 'DILLARD’S', fg: '#f0e4c4', bg: '#16382e', frame: 0x1c2e28, shop: 'fashion-dillards' },
 ];
 const KIOSKS: Array<{ x: number; z: number; name: string; col: number; catalog?: string; hint?: string }> = [
   { x: -61, z: -451.8, name: 'SUNGLASS HUT', col: 0xf2c230, catalog: 'fm-sunglass', hint: 'aviators, wayfarers, a lens cloth' },
@@ -150,8 +164,12 @@ export function buildFashionMall(b: WorldBuilder): void {
   SOUTH.forEach((t, i) => {
     if (t.catalog) spot(t.catalog, IX0 + tw * (i + 0.5), IZ1 - 2.2, title(t.name), t.hint ?? '');
   });
-  const cw = 4.4;
-  const cx0 = IX0 + 6.4;
+  // the north wall's tenants: the spot stands 2.2 m in from the tenant's door, as the south wall's do
+  NORTH.forEach((t) => {
+    if (t.catalog) spot(t.catalog, t.x, IZ0 + 2.2, title(t.name), t.hint ?? '');
+  });
+  const cw = CW;
+  const cx0 = CX0;
   COUNTERS.forEach((c, i) => {
     const x = cx0 + cw * (i + 0.5);
     b.collider(x - cw / 2 + 0.05, x + cw / 2 - 0.05, IZ0, IZ0 + 2.2, 0, 1.2, true);
@@ -165,8 +183,7 @@ export function buildFashionMall(b: WorldBuilder): void {
   // ---- dressing (lazy, door-gated)
   const sheet = new SignSheet([2048, 1536]);
   const sSouth = SOUTH.map((t) => sheet.text(512, 110, t.name, t.fg, t.bg, t.font, t.sub));
-  const sNorthW = NORTH_W.map((t) => sheet.text(512, 110, t.name, t.fg, t.bg, t.font, t.sub));
-  const sNorthE = NORTH_E.map((t) => sheet.text(512, 110, t.name, t.fg, t.bg, t.font, t.sub));
+  const sNorth = NORTH.map((t) => sheet.text(512, 110, t.name, t.fg, t.bg, t.font, t.sub));
   const sCounter = COUNTERS.map((c) => sheet.text(512, 130, c.name, c.fg, c.bg, 'Arial, sans-serif', c.sub, '#ffffff'));
   const sAnchor = ANCHORS.map((a) => sheet.text(512, 110, a.name, a.fg, a.bg, 'Georgia, serif', undefined, '#c8a860'));
   const sKiosk = KIOSKS.map((kk) => sheet.text(256, 60, kk.name, '#ffffff', '#' + kk.col.toString(16).padStart(6, '0'), 'Arial, sans-serif'));
@@ -201,11 +218,10 @@ export function buildFashionMall(b: WorldBuilder): void {
 
     // tenants: the south wall (facing north) and the north wall either side of the food court
     SOUTH.forEach((t, i) => storefront(k, sheet, sSouth[i], IX0 + tw * (i + 0.5), IZ1, Math.PI, tw - 0.25, 6.4, t.frame, t.glass));
-    NORTH_W.forEach((t, i) => storefront(k, sheet, sNorthW[i], IX0 + 3.2 + i * 6.4, IZ0, 0, 6.2, 6.4, t.frame, t.glass));
-    NORTH_E.forEach((t, i) => storefront(k, sheet, sNorthE[i], cx0 + cw * COUNTERS.length + 3.2 + i * 6.4, IZ0, 0, 6.2, 6.4, t.frame, t.glass));
+    NORTH.forEach((t, i) => storefront(k, sheet, sNorth[i], t.x, IZ0, 0, 6.2, 6.4, t.frame, t.glass));
     COUNTERS.forEach((c, i) => counter(k, sheet, sCounter[i], cx0 + cw * (i + 0.5), cw, c));
     // the department stores' west-wall entrances: tall dark portals with a gilt name
-    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 9, 6.4, a.frame, 0xe8dcc0, 0x2a2420));
+    ANCHORS.forEach((a, i) => storefront(k, sheet, sAnchor[i], IX0, a.z, HALF_PI, 9, 6.4, a.frame, 0xe8dcc0, 0x2a2420, storeShop(b, a.shop)));
     // the mall's own name over the atrium doors, and a directory by them
     sheet.quad(k, sWelcome, IX1 - 0.12, 6.9, DOOR_Z, 6.4, 1.2, -HALF_PI);
     k.box(vcMat(0.5), 0x3a3a40, IX1 - 1.4, 0.8, DOOR_Z + 6.2, 0.12, 1.6, 2.0);
@@ -214,6 +230,7 @@ export function buildFashionMall(b: WorldBuilder): void {
     // cart kiosks
     for (let i = 0; i < KIOSKS.length; i++) {
       const kk = KIOSKS[i];
+      looksUsable('kiosk', kk.x, kk.z + (kk.z < DOOR_Z ? -1.9 : 1.9)); // a mall cart kiosk, aisle side
       k.box(vcMat(0.6), 0xd8d2c4, kk.x, 0.55, kk.z, 2.4, 1.1, 1.2);
       k.box(vcMat(0.4), kk.col, kk.x, 1.12, kk.z, 2.5, 0.08, 1.3);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box(vcMat(0.4, 0.6), 0x2a2a30, kk.x + sx * 1.15, 1.9, kk.z + sz * 0.55, 0.06, 1.6, 0.06);

@@ -14,7 +14,8 @@ export function buildSouthStreetLights(b: WorldBuilder): void {
   const Z = STRIP.tropicanaZ;
   const half = STRIP.flamingoHalf;
   let k = 0;
-  for (let x = 30; x <= 190; x += 16) {
+  // (the loop stops at 174: the next pole, x 190, stood on Koval Ln's mouth 2 m from midStripBack's own lamp at 192)
+  for (let x = 30; x <= 174; x += 16) {
     const north = k++ % 2 === 0;
     const pz = north ? Z - half - 1.4 : Z + half + 1.4;
     const l = cobraLight(b);

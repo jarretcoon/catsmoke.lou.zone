@@ -40,6 +40,15 @@ function gameVersion(): string {
   }
 }
 
+/** The game version as a <meta> in the page head: public/boot.js is a classic script and can't see the bundle's defines, and its crash reports carry the version. */
+function versionMeta(): Plugin {
+  const version = gameVersion();
+  return {
+    name: 'version-meta',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { name: 'cs-version', content: version }, injectTo: 'head-prepend' as const }],
+  };
+}
+
 /**
  * three's DRACOLoader names three decoder builds; the game only uses the glTF WebAssembly one
  * (DRACO_GLTF_CONFIG). Drop the URLs of the other two so ~1 MB of unused decoder files stay out of dist/.
@@ -67,7 +76,7 @@ function onlyGltfDraco(): Plugin {
 export default defineConfig({
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true },
-  plugins: [onlyGltfDraco()],
+  plugins: [onlyGltfDraco(), versionMeta()],
   define: {
     __LOU_MODELS__: JSON.stringify(louModels()),
     __GAME_VERSION__: JSON.stringify(gameVersion()),

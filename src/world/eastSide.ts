@@ -20,6 +20,8 @@ import { casinoRoyaleFront, dogesPalaceFront, palazzoFront, parisFront } from '.
 import { buildLinqPromenade } from './linqPromenade';
 import { highRollerBase } from './highRollerBase';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { looksUsable } from './usable';
+import { monAmiGabiSpot } from './monAmiGabi';
 
 /**
  * East side of Las Vegas Blvd, south → north:
@@ -66,6 +68,7 @@ function buildPlanetHollywood(b: WorldBuilder): void {
     m.rotation.y = -Math.PI / 2;
     b.add(m, 20.9, 7.5, z);
     led.at(20.9, 7.5, z); // only redraws while the camera is near
+    if (i === 0) led.promises(20.9, z, [['ABC STORES'], ['PH LIVE']]); // the Miracle Mile board (i = 1) says shops and sales only
     b.every((_dt, t) => led.draw(t + i * 3));
   });
   // the curved LED marquee at the walk, a video ribbon over the shops' doors, and "planet hollywood" in
@@ -113,6 +116,7 @@ function buildParis(b: WorldBuilder): void {
     cab.position.y = cabY + 1.2;
   });
   const topY = deckY;
+  looksUsable('escalator', tx, tz, { to: [tx - 2.2, tz], y: 0, toY: topY }); // the glass elevator: a lift boards at its foot
   b.rideables.push({
     id: 'eiffel-up',
     kind: 'elevator',
@@ -166,6 +170,7 @@ function buildParis(b: WorldBuilder): void {
   }
   b.add(neonSign('MON AMI GABI', '#1f3a2a', '#f6e7c8', 6, 0.8, undefined, 0.08), 26.8, 3, 61, -Math.PI / 2);
   b.pickup(21.4, 1.1, 60.6, 2, 'Mon Ami Gabi Patio Pack', false);
+  monAmiGabiSpot(b, 21.0, 60.8); // the counter the Paris balloon's LED page names
 
   // The Montgolfier balloon marquee: NORTH end of the front, beside the Grand Bazaar (parisIcons.ts)
   parisBalloon(b, 25, 52.5);
@@ -191,6 +196,7 @@ function buildParis(b: WorldBuilder): void {
     maxZ: 98,
     height: 12,
     entrance: { side: 'west', at: 92, width: 7 },
+    entranceBlocked: 'Paris main entrance: the Hexx and Alexxa’s boxes (frontageHarmonFlamingo.ts, 11.3 m deep) stand across its 7 m opening, so the casino is entered by its south door; in life the entrance is open under the Beer Park terrace and is rebuilt at real size in the rebuild',
     extraEntrances: [{ side: 'south', at: 66, width: 6 }],
     // Inside it's a Paris street: painted sky, cobbled lanes, the tower's legs landing on the floor,
     // iron street lamps and Le Boulevard's house fronts round the walls.
@@ -491,6 +497,49 @@ function buildLinq(b: WorldBuilder): void {
       r.g.position.set(LX + 1.8 + (140 - LX - 1.8) * k, LH + 0.6 + (6.8 - LH - 0.6) * k, zc - 1.5 + r.lane);
     }
   });
+  // The ride itself: [G] at the foot of the launch tower lifts Lou to the launch deck, then he rides the wire east to the
+  // landing tower and steps off at its foot (one way). Same wire as the riders overhead (lane 1).
+  {
+    const ZIP = { lift: 3.2, run: 11, z: zc - 0.5, x0: LX + 1.8, y0: LH + 0.6, x1: 140, y1: 6.8, hang: 1.0 };
+    const zip = { t: 0, on: false };
+    b.every((dt) => {
+      if (zip.on) zip.t += dt;
+    });
+    b.onReset(() => () => {
+      zip.t = 0;
+      zip.on = false;
+    });
+    const ease = (k: number) => k * k * (3 - 2 * k);
+    b.rideables.push({
+      id: 'fly-linq-zipline',
+      kind: 'elevator',
+      label: 'Fly LINQ zipline',
+      boardRadius: 2.8,
+      boardPoint: (out) => out.set(LX - 4.2, 0, zc),
+      seat: (out) => {
+        if (zip.t < ZIP.lift) {
+          const k = ease(zip.t / ZIP.lift);
+          return out.set(LX + (ZIP.x0 - LX) * k, 0.4 + (ZIP.y0 - ZIP.hang - 0.4) * k, zc + (ZIP.z - zc) * k);
+        }
+        const k = Math.min(1, (zip.t - ZIP.lift) / ZIP.run);
+        return out.set(ZIP.x0 + (ZIP.x1 - ZIP.x0) * k, ZIP.y0 + (ZIP.y1 - ZIP.y0) * k - ZIP.hang, ZIP.z);
+      },
+      yaw: () => Math.PI / 2,
+      exitPoint: (out) => out.set(136.5, 0.2, zc),
+      canBoard: () => ({ ok: true }),
+      onBoard: () => {
+        zip.t = 0;
+        zip.on = true;
+      },
+      onExit: () => {
+        zip.on = false;
+      },
+      wantsExit: () => zip.t >= ZIP.lift + ZIP.run,
+      exitMessage: () => 'Smooth landing at the High Roller end of the promenade!',
+      boardPrompt: 'Press [G] to ride the Fly LINQ zipline (up the tower, then down the wire to the wheel)',
+      ridingPrompt: 'Zipping down the promenade… (you step off at the wheel end)',
+    });
+  }
   for (const s of [-1, 1]) b.add(neonSign('FLY LINQ', '#eaf6ff', '#1a6ad8', 3.9, 0.9, 'ZIPLINE', 0.06), LX, LH + 1.45, zc + s * 2.15, s > 0 ? 0 : Math.PI);
   b.add(neonSign('FLY LINQ', '#eaf6ff', '#1a6ad8', 3.9, 0.9, 'ZIPLINE', 0.06), LX - 2.15, LH + 1.45, zc, -Math.PI / 2);
   // the slim cyan LINQ pylon at the promenade mouth (eastExtras.ts)
@@ -843,7 +892,7 @@ function buildVenetian(b: WorldBuilder): void {
   b.box(117, 8, -230, 68, 0.4, 3.6, deck);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.3 });
   for (const s of [-1, 1]) b.box(117, 8.4, -230 + s * 1.7, 66, 1.1, 0.12, glass, true, false);
-  b.zone('Venetian ↔ Sphere Footbridge', 83, 151, -232, -228);
+  b.zone('Venetian Skywalk', 83, 151, -232, -228); // the first leg of the skywalk (sphereDistrict.ts carries it on to the Sphere footbridge)
 
   b.building(53, -282, 18, 72, '#e8c4b4', 'Venetian');
   b.building(98, -266, 20, 60, '#d9b98a');

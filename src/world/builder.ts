@@ -87,6 +87,8 @@ export interface LightAnchor {
  */
 export const viewer = {
   cam: new THREE.Vector3(),
+  /** A unit vector toward the sun (kept just above the horizon at night): the Sphere's skin is lit by it. */
+  sun: new THREE.Vector3(0, 1, 0),
   cat: new THREE.Vector3(),
   zone: '',
   /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */
@@ -196,7 +198,8 @@ export class WorldBuilder {
 
   /** Somewhere Lou can sit ([G]): a bench, a lounger, a cabana daybed, a pool edge, steps (seats.ts). */
   seat(s: SeatSpot): void {
-    s.id = `seat-${s.kind}-${this.seats.length + 1}`;
+    // a sofa is a bench for sitting but not 'the first bench in the world' (the sit-bench-day postcard walks to the first seat-bench-): its own prefix
+    s.id = `seat-${s.furniture ? 'sofa' : s.kind}-${this.seats.length + 1}`;
     this.seats.push(s);
     this.rideables.push(seatRideable(s, s.id, this));
   }

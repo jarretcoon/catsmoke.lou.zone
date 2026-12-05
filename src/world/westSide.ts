@@ -26,6 +26,7 @@ import { buildGuitarHotel, hardRockBanner } from './guitarHotel';
 import { crystalsFront, forumPlanting, forumWall } from './stripFronts';
 import { squashZ } from './harmonAve';
 import { spawnExcavator } from './worksites';
+import { decor } from './usable';
 
 /**
  * West side of Las Vegas Blvd, south → north:
@@ -541,7 +542,8 @@ function buildCaesars(b: WorldBuilder): void {
   const marble = mat(0xf2efe6, 0.55);
   const water = new THREE.MeshStandardMaterial({ color: 0x3fa6c7, roughness: 0.05, metalness: 0.4, emissive: 0x0d3a4a, emissiveIntensity: 0.4 });
 
-  // Brahma Shrine near the corner (real: just north of the Flamingo corner)
+  // Brahma Shrine near the corner (real: just north of the Flamingo corner), on the forecourt south of Hell's Kitchen
+  // (it stood inside that building's footprint at z -37)
   const shrine = new THREE.Group();
   shrine.add(mesh(new THREE.BoxGeometry(3.4, 0.6, 3.4), marble, 0, 0.3, 0));
   for (const [x, z] of [
@@ -562,9 +564,9 @@ function buildCaesars(b: WorldBuilder): void {
   }
   shrine.add(mesh(new THREE.ConeGeometry(0.22, 2.2, 8), mat(0xf2c14e, 0.25, 0.85), 0, 7.1, 0));
   shrine.add(mesh(new THREE.SphereGeometry(0.55, 12, 10), mat(0xf2c14e, 0.2, 0.9), 0, 1.4, 0));
-  b.add(shrine, -30, 0, -37);
-  b.collider(-31.7, -28.3, -38.7, -35.3, 0, 0.6);
-  b.zone('Brahma Shrine', -34, -26, -41, -33);
+  b.add(shrine, -30, 0, -27.5);
+  b.collider(-31.7, -28.3, -29.2, -25.8, 0, 0.6);
+  b.zone('Brahma Shrine', -34, -26, -31.5, -23.5);
 
   // Fountain pools + statues + cypress rows
   const jetMat = new THREE.MeshBasicMaterial({ color: 0xe6fbff, transparent: true, opacity: 0.7 });
@@ -701,7 +703,7 @@ function buildCaesars(b: WorldBuilder): void {
     { pts: [[-36, -110], [-28, -40]], prop: 'bag' }
   );
   b.pickup(-26, 0.45, -100, 2, 'Caesars Statue Plaza Pack', false);
-  b.pickup(-30, 0.95, -37, 2, 'Brahma Shrine Offering Pack', false);
+  b.pickup(-30, 0.95, -27.5, 2, 'Brahma Shrine Offering Pack', false);
   b.building(-78, -52, 43, 56, '#e6dfd3', 'Caesars');
   b.building(-68, -150, 44, 60, '#e2d8c4', 'Forum Shops');
   b.building(-120, -50, 20, 46, '#f2efe6');
@@ -783,7 +785,22 @@ function buildHardRockSite(b: WorldBuilder): void {
     [-60, -310, 5],
     [-130, -300, 7],
   ]) b.add(mesh(new THREE.ConeGeometry(r, r * 0.6, 10), dirt, x, r * 0.3, z, true));
-  for (let i = 0; i < 4; i++) b.add(mesh(new THREE.BoxGeometry(1.2, 2.3, 1.2), mat(0x2a66cc, 0.6), -26 - i * 1.4, 1.15, -300, true));
+  // porta-potties: solid, each with a door (a lighter panel and handle on the south face), a vent cap and its green VACANT tab
+  const pottyBlue = mat(0x2a66cc, 0.6);
+  const pottyDoor = mat(0x4f86e0, 0.55);
+  const pottyCap = mat(0xdfe6f2, 0.7);
+  const pottyDark = mat(0x1a2a44, 0.5);
+  const pottyVacant = mat(0x2fbf55, 0.5);
+  for (let i = 0; i < 4; i++) {
+    const px = -26 - i * 1.4;
+    b.box(px, 0, -300, 1.2, 2.3, 1.2, pottyBlue, true);
+    b.add(mesh(new THREE.BoxGeometry(1.3, 0.1, 1.3), pottyCap, px, 2.35, -300));
+    b.add(mesh(new THREE.BoxGeometry(0.86, 1.8, 0.04), pottyDoor, px, 1.0, -299.38));
+    b.add(mesh(new THREE.BoxGeometry(0.06, 0.2, 0.05), pottyDark, px + 0.3, 1.05, -299.34));
+    b.add(mesh(new THREE.BoxGeometry(0.18, 0.1, 0.05), pottyVacant, px + 0.3, 1.32, -299.34));
+    b.add(mesh(new THREE.BoxGeometry(0.5, 0.05, 0.05), pottyDark, px, 1.76, -299.36));
+    decor('door', px, -298.4, 'porta-potty door: a painted panel on a solid cabin, the VACANT tab never turns; nobody goes in');
+  }
   for (let i = 0; i < 10; i++) {
     const cone = new THREE.Group();
     cone.add(mesh(new THREE.ConeGeometry(0.2, 0.7, 8), mat(0xff6a00, 0.6), 0, 0.35, 0));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { releaseAfterUpload } from './textureKeep';
 
 /**
  * One shared 2048² canvas atlas for every casino interior: slot-game art (8 themes: screen, topper,
@@ -795,6 +796,16 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
   sign(ctx, R.roundTable, 'THE ROUND TABLE', '#2a0a0a', '#ffd24a', '#ff8a20', 'TOURNAMENT OF KINGS', 'Georgia, serif', '#ffd24a');
 }
 
+/** Paint the whole atlas onto a blank ATLAS x ATLAS canvas: the same pixels every time. */
+function paintAtlas(c: HTMLCanvasElement): void {
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, ATLAS, ATLAS);
+  for (let k = 0; k < THEME_COUNT; k++) drawTheme(ctx, k);
+  drawFelts(ctx);
+  drawSigns(ctx);
+}
+
 let atlasTex: THREE.CanvasTexture | null = null;
 /** The shared interior atlas (built once, on first use). */
 export function interiorAtlas(): THREE.CanvasTexture {
@@ -802,16 +813,13 @@ export function interiorAtlas(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = ATLAS;
   c.height = ATLAS;
-  const ctx = c.getContext('2d', { willReadFrequently: true })!;
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, ATLAS, ATLAS);
-  for (let k = 0; k < THEME_COUNT; k++) drawTheme(ctx, k);
-  drawFelts(ctx);
-  drawSigns(ctx);
+  paintAtlas(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   t.premultiplyAlpha = false;
+  // painted once; the canvas is given back after the GPU has it and drawn again if it is ever needed (textureKeep.ts)
+  releaseAfterUpload(t, paintAtlas, 'interiorAtlas');
   atlasTex = t;
   return t;
 }

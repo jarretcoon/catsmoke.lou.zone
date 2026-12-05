@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, kitDoor, usableGate, vcMat, type GateBox, type Person } from './interiorKit';
 import { gatedDoors } from './grandInteriors';
+import { fixtureSpotLocal } from './walkinFixtures';
+import { VIA_SHOPS } from './viaBellagioCatalogs';
 
 /**
  * Via Bellagio: the Bellagio's skylit luxury arcade. A long marble promenade under a glass barrel
@@ -398,7 +400,7 @@ export function buildViaBellagio(b: WorldBuilder): void {
     const W = bay.c - bay.a;
     const xc = (bay.a + bay.c) / 2;
     const zf = bay.north ? ZN + BAY_D : ZS - BAY_D;
-    k.at(xc, 0, zf, bay.north ? 0 : Math.PI, () => storefront(k, br, i, W, r));
+    k.at(xc, 0, zf, bay.north ? 0 : Math.PI, () => storefront(b, k, br, i, W, r));
     // the cat stops at the glass
     if (bay.north) b.collider(bay.a, bay.c, ZN, zf + 0.06, 0, CEIL, true);
     else b.collider(bay.a, bay.c, zf - 0.06, ZS, 0, CEIL, true);
@@ -541,6 +543,7 @@ export function buildViaBellagio(b: WorldBuilder): void {
       { x: X1 + T, z: ZC, nx: 1, nz: 0, half: (eastDoor[1] - eastDoor[0]) / 2 },
     ],
   };
+  usableGate(gate);
   gatedDoors(b, group, gate, (t) => walkers.update(t));
   b.light(0xffe2b0, 14, 30, -95, 6.2, ZC, 0.2);
   b.light(0xffe2b0, 14, 30, -50, 6.2, ZC, 0.2);
@@ -556,7 +559,7 @@ export function buildViaBellagio(b: WorldBuilder): void {
 }
 
 /** One boutique front in its local frame: storefront glass on z = 0, the shop behind it (z < 0). */
-function storefront(k: Kit, br: Brand, row: number, W: number, r: () => number): void {
+function storefront(b: WorldBuilder, k: Kit, br: Brand, row: number, W: number, r: () => number): void {
   const m6 = vcMat(0.6);
   const m8 = vcMat(0.8);
   const met = vcMat(0.3, 0.85);
@@ -574,6 +577,10 @@ function storefront(k: Kit, br: Brand, row: number, W: number, r: () => number):
   k.box(m6, br.frame, 0, 0.16, 0.04, W - 0.5, 0.32, 0.12);
   k.quad(glassMat(), 0xffffff, 0, 2.15, 0.03, W - 0.6, 3.6);
   for (const x of [-0.95, 0.95, -hw + 0.4, hw - 0.4]) k.box(met, BRONZE, x, 2.1, 0.05, 0.07, 3.8, 0.1);
+  kitDoor(k, 0, 0.05); // the glass doors between the two gold pulls
+  // F at the door opens the shop: the spot stands 1 m out from the glass, in this front's own frame (CHANEL and SAINT LAURENT are the Via's two Boutique spots, below)
+  const shop = VIA_SHOPS[br.name];
+  if (shop) fixtureSpotLocal(b, k, { catalog: shop.id, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
   for (const x of [-0.12, 0.12]) k.box(met, GOLD, x, 1.25, 0.1, 0.04, 0.7, 0.04);
   k.box(met, BRONZE, 0, 0.36, 0.05, W - 0.6, 0.06, 0.1);
   k.box(m6, br.frame, 0, 4.5, 0.09, W - 0.4, 1.0, 0.16);

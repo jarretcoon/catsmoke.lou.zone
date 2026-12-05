@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { buildInNOut } from './food';
 import './deanMartinCatalogs';
+import { usableDoor } from './interiorKit';
 import { basic, mat } from './props';
 import { flamingoPhase, tropicanaPhase } from './strip';
 import { L0, L1, L2, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
@@ -63,6 +65,18 @@ function litGlass(b: WorldBuilder): THREE.MeshStandardMaterial {
   return m;
 }
 
+const chevronGlowCache = new WeakMap<WorldBuilder, THREE.MeshStandardMaterial>();
+/** The glowing underside of a Chevron canopy: one material for the Tropicana station and the Russell Rd one. */
+function chevronGlow(b: WorldBuilder): THREE.MeshStandardMaterial {
+  let m = chevronGlowCache.get(b);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: 0xf5f8ff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.35 });
+    b.nightGlow(m, 0.35, 1.35);
+    chevronGlowCache.set(b, m);
+  }
+  return m;
+}
+
 /** A working front: F opens the corridor's own menu (deanMartinCatalogs.ts). */
 function frontSpot(b: WorldBuilder, catalog: string, label: string, hint: string, x: number, z: number, radius = 2.8): void {
   b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x, 0, z), radius, label, hint });
@@ -100,9 +114,9 @@ function addCanvasSignBox(
   z: number,
   rotY: number,
   draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void,
-  opts: { lit?: boolean; depth?: number; backing?: number; twoSided?: boolean } = {}
+  opts: { lit?: boolean; depth?: number; backing?: number; twoSided?: boolean; cull?: number } = {}
 ): void {
-  const { lit = true, depth = 0.24, backing = 0x1e2228, twoSided = false } = opts;
+  const { lit = true, depth = 0.24, backing = 0x1e2228, twoSided = false, cull } = opts;
   const tex = canvasTex(512, Math.max(128, Math.round((512 * h) / w)), draw);
   const faceMat = new THREE.MeshStandardMaterial({
     map: tex,
@@ -113,14 +127,24 @@ function addCanvasSignBox(
     metalness: 0.08,
   });
   if (lit) b.nightGlow(faceMat, 0.24, 1.05);
-  const sideMat = mat(backing, 0.55, 0.45);
-  const mats = twoSided
-    ? [sideMat, sideMat, sideMat, sideMat, faceMat, faceMat]
-    : [sideMat, sideMat, sideMat, sideMat, faceMat, sideMat];
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mats);
-  m.position.set(x, y, z);
-  m.rotation.y = rotY;
-  b.add(m);
+  // One draw call a sign (it was six: a box with a material per face). The backing is a plain one-colour box, which the bake folds into
+  // the district's merged geometry, and the lit face is one mesh: a plane, or two back to back when it reads from both sides. The face
+  // stays its own mesh (`dynamic`: the bake would merge it and lose its cull sphere), pulled a hair toward the viewer so it never fights the box.
+  faceMat.polygonOffset = true;
+  faceMat.polygonOffsetFactor = -1;
+  faceMat.polygonOffsetUnits = -1;
+  const lift = depth / 2 + 0.006;
+  const front = new THREE.PlaneGeometry(w, h).translate(0, 0, lift);
+  const faceGeo = twoSided ? mergeGeometries([front, new THREE.PlaneGeometry(w, h).rotateY(Math.PI).translate(0, 0, -lift)], false) : front;
+  const face = new THREE.Mesh(faceGeo, faceMat);
+  face.userData.dynamic = true;
+  // opts.cull: the sign is street clutter, gone beyond that many metres
+  if (cull) face.userData.cull = { x, z, r: Math.max(w, h) / 2, limit: cull };
+  const sign = new THREE.Group();
+  sign.position.set(x, y, z);
+  sign.rotation.y = rotY;
+  sign.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), mat(backing, 0.55, 0.45)), face);
+  b.add(sign);
 }
 
 function drawChevronLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number): void {
@@ -326,7 +350,9 @@ function buildDeanMartinRoadNetwork(b: WorldBuilder, mg: Merger): void {
   for (let z = -170; z <= 590; z += 32) {
     if (Math.abs(z - I15.harmonZ) < 12 || Math.abs(z - I15.tropZ) < 18 || Math.abs(z - I15.flamingoZ) < 13) continue;
     const cx = dmCenterX(z);
-    cobraPoleInto(mg, b, cx - 9.0, z, Math.PI / 2, 9.0, 2.6);
+    // Business Ln joins on the west side at z 176.3..183.8: the pole there stands just south of its mouth, not in it
+    const pz = z > 176 && z < 184 ? 186.5 : z;
+    cobraPoleInto(mg, b, cx - 9.0, pz, Math.PI / 2, 9.0, 2.6);
     if (z >= 398 && z <= 486 && Math.abs(z - 470) > 10) cobraPoleInto(mg, b, cx + 9.0, z, -Math.PI / 2, 9.0, 2.6);
     const p = new THREE.PlaneGeometry(14, 14);
     p.rotateX(-Math.PI / 2);
@@ -506,9 +532,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
   mg.box(chevRed, -271, 5.18, 460.0, 9.05, 0.24, 0.14);
   mg.box(chevBlue, -271, 5.42, 453.6, 9.05, 0.24, 0.14);
   mg.box(chevRed, -271, 5.18, 453.6, 9.05, 0.24, 0.14);
-  const canopyGlow = new THREE.MeshStandardMaterial({ color: 0xf5f8ff, emissive: 0xffffff, emissiveIntensity: 0.45, roughness: 0.35 });
-  b.nightGlow(canopyGlow, 0.35, 1.35);
-  mg.box(canopyGlow, -271, 4.82, 456.8, 8.2, 0.06, 5.2);
+  mg.box(chevronGlow(b), -271, 4.82, 456.8, 8.2, 0.06, 5.2);
   for (const px of [-274.0, -271.0, -268.0]) {
     for (const pz of [455.2, 458.4]) {
       mg.box(chevWhite, px, 2.5, pz, 0.4, 4.8, 0.4);
@@ -781,6 +805,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
   }, { twoSided: true });
   lot.bays(-295, -289, 466, 489, 2, 4, Math.PI / 2, 0.72, 4975);
   mg.box(litGlass(b), -266.42, 1.5, 484.5, 0.1, 2.6, 3.4); // lit lobby door under the porte-cochere
+  usableDoor(-266.37, 484.5, 1, 0, 0, 1.5, 2);
   frontSpot(b, 'hampton-lobby', 'Hampton Inn lobby', 'warm cookies and coffee', -264.8, 484.5, 3.0);
   b.zone('Hampton Inn Tropicana (4975)', -296, -265, 466, 491);
 }
@@ -884,6 +909,7 @@ function buildMotel6AndSouthIndustrial(b: WorldBuilder, mg: Merger, lot: ParkedL
   addBuilding(b, mg, { x: -245.0, z: 567.0, w: 15.0, d: 11.0, h: 6.6, wall: 0xc2b29a, trim: 0x264668, roof: 0x524e4a, label: 'Hotel Galaxy (5201)' });
   signBoard(b, 'HOTEL GALAXY', '#162c44', '#86e2ff', 8.2, 1.15, -237.35, 5.2, 567.0, Math.PI / 2, '5201 DEAN MARTIN DR', 0.12);
   mg.box(litGlass(b), -237.42, 1.5, 567.0, 0.1, 2.4, 3.0); // lit front-desk door
+  usableDoor(-237.37, 567.0, 1, 0, 0, 1.5, 2);
   frontSpot(b, 'hotel-galaxy-desk', 'Hotel Galaxy front desk', 'coffee and a stadium map', -235.5, 567.0, 3.0);
   addBuilding(b, mg, { x: -246.5, z: 586.0, w: 18.0, d: 14.0, h: 6.8, wall: 0xa49b8d, trim: 0x4c525a, roof: 0x524e4a, label: 'Ali Baba Industrial' });
   addBuilding(b, mg, { x: -270.0, z: 576.0, w: 14.0, d: 22.0, h: 6.6, wall: 0x999184, trim: 0x484e56, roof: 0x524e4a, label: 'South Commerce Warehouse' });
@@ -1121,6 +1147,7 @@ function buildVisualSouthExtension(b: WorldBuilder, mg: Merger): void {
   angledRoadSeg(b, -215, -260, -222, -196, 16.4, 5, true);
 
   buildRussellHotelRow(b, mg);
+  buildRussellChevron(b, mg);
 }
 
 // ================================================================ South of Russell Rd: the stadium-area hotel row (west side)
@@ -1233,6 +1260,7 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
     // Brand accent: a full-height entry tower on the street face
     mg.box(accent, HX + ht.w / 2 + 0.35, ht.h / 2 + 0.6, ht.z, 0.7, ht.h + 1.2, 4.6, 0, true);
     mg.box(glassDoor, HX + ht.w / 2 + 0.72, 1.5, ht.z, 0.06, 2.6, 3.4);
+    usableDoor(HX + ht.w / 2 + 0.75, ht.z, 1, 0, 0, 1.5, 2);
     // Porte-cochère over the drop-off
     mg.box(canopyMat, HX + ht.w / 2 + 3.6, 4.3, ht.z, 6.4, 0.45, 6.4, 0, true);
     for (const dz of [-2.8, 2.8]) mg.box(accent, HX + ht.w / 2 + 6.4, 2.1, ht.z + dz, 0.45, 4.2, 0.45);
@@ -1261,7 +1289,149 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
   }
   // A street light per hotel frontage on the west side
   for (const ht of hotels) cobraPoleInto(mg, b, CURB_X - 0.6, ht.z - 11, Math.PI / 2, 9.2, 2.4);
+  buildHolidayInnExpress(b, mg, lot);
   lot.emit(b, -250, 862, 260);
+}
+
+// ================================================================ W Russell Rd: the Chevron and Holiday Inn Express (5760 Polaris Ave)
+
+/**
+ * The Chevron ExtraMile on the north side of W Russell Rd (OSM: 3440 / 3475 W Russell, west of the I-15 ramps). The Tropicana station
+ * turned round: its store stands on the north side and the pumps face the road.
+ */
+function buildRussellChevron(b: WorldBuilder, mg: Merger): void {
+  const cx = -272;
+  const zc = 788; // canopy centre: the store is 5.8 m north of it, Russell Rd's north kerb 10 m south
+  const white = mat(0xf4f4f0, 0.5);
+  const blue = mat(0x0054a4, 0.45);
+  const red = mat(0xed1c24, 0.45);
+  paving(b, cx - 6, cx + 6, zc - 9.2, zc + 4.8, '#484a50', '#3a3c42', 4, L0);
+  mg.box(white, cx, 5.2, zc, 9.0, 0.7, 6.2, 0, true);
+  for (const dz of [-3.2, 3.2]) {
+    mg.box(blue, cx, 5.42, zc + dz, 9.05, 0.24, 0.14);
+    mg.box(red, cx, 5.18, zc + dz, 9.05, 0.24, 0.14);
+  }
+  mg.box(chevronGlow(b), cx, 4.82, zc, 8.2, 0.06, 5.2);
+  for (const dx of [-3, 0, 3]) {
+    for (const dz of [-1.6, 1.6]) {
+      const px = cx + dx;
+      const pz = zc + dz;
+      mg.box(white, px, 2.5, pz, 0.4, 4.8, 0.4);
+      mg.box(blue, px, 0.78, pz, 0.62, 1.45, 0.5);
+      mg.box(red, px, 1.56, pz, 0.64, 0.16, 0.52);
+      b.collider(px - 0.35, px + 0.35, pz - 0.3, pz + 0.3, 0, 4.8, true);
+    }
+  }
+  addBuilding(b, mg, { x: cx, z: zc - 5.8, w: 9.2, d: 4.0, h: 3.8, wall: 0xebe6dc, trim: 0x0054a4, roof: 0x56524e, label: 'Chevron ExtraMile (W Russell Rd)' });
+  mg.box(litGlass(b), cx, 1.5, zc - 3.76, 5.4, 1.8, 0.12); // the glowing storefront, facing the pumps
+  addCanvasSignBox(
+    b,
+    7.6,
+    1.15,
+    cx,
+    3.25,
+    zc - 3.7,
+    0,
+    (ctx) => {
+      ctx.fillStyle = '#004282';
+      ctx.fillRect(0, 0, 512, 78);
+      drawChevronLogo(ctx, 44, 39, 24);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 30px system-ui, sans-serif';
+      ctx.fillText('Chevron', 84, 30);
+      ctx.fillStyle = '#ffd84a';
+      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.fillText('ExtraMile CONVENIENCE • W RUSSELL RD', 84, 58);
+    },
+    { depth: 0.14, cull: 230 }
+  );
+  // The fuel price pylon at the road corner, turned a little toward the Strip side
+  mg.beam(mat(0x3a3e44, 0.5, 0.7), v3(cx + 4.6, 0, zc + 5.6), v3(cx + 4.6, 7.6, zc + 5.6), 0.2, 6);
+  addCanvasSignBox(
+    b,
+    3.4,
+    2.6,
+    cx + 4.6,
+    6.2,
+    zc + 5.6,
+    0.45,
+    (ctx) => {
+      ctx.fillStyle = '#0a2d62';
+      ctx.fillRect(0, 0, 512, 392);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 512, 130);
+      drawChevronLogo(ctx, 90, 66, 42);
+      ctx.fillStyle = '#004282';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 56px system-ui, sans-serif';
+      ctx.fillText('Chevron', 152, 70);
+      ctx.fillStyle = '#ff3838';
+      ctx.font = 'bold 40px monospace';
+      ctx.fillText('REGULAR $4.19', 34, 195);
+      ctx.fillStyle = '#ffd84a';
+      ctx.fillText('PREMIUM $4.59', 34, 265);
+      ctx.fillStyle = '#62e078';
+      ctx.fillText('DIESEL  $4.49', 34, 335);
+    },
+    { depth: 0.26, twoSided: true, cull: 230 }
+  );
+  b.zone('Chevron (W Russell Rd)', cx - 7, cx + 7, zc - 10, zc + 6);
+  frontSpot(b, 'chevron-extramile', 'Chevron ExtraMile (W Russell Rd)', 'snacks, drinks and smokes', cx - 1.5, zc - 2.9);
+}
+
+/**
+ * 5760 Polaris Ave: Holiday Inn Express & Suites, behind the Russell hotel row to the west (OSM). Long axis north-south, the lobby
+ * and its porte-cochère on the east face, parked cars between it and the row (they share the row's parked-car builder).
+ */
+function buildHolidayInnExpress(b: WorldBuilder, mg: Merger, lot: ParkedLotBuilder): void {
+  const x = -299;
+  const z = 866;
+  const w = 13;
+  const d = 26;
+  const h = 15.5;
+  const E = x + w / 2; // the east face, where the lobby is
+  const green = mat(0x00693e, 0.55);
+  const lime = mat(0xa6ce39, 0.55);
+  addBuilding(b, mg, {
+    x,
+    z,
+    w,
+    d,
+    h,
+    wall: { wall: '#e2d6bd', mullion: '#00693e', glass: '#2f3e4a', lit: '#ffe0ac', cols: 10, rows: 5, style: 0, seed: 5760 },
+    trim: 0x00693e,
+    roof: 0x5a5650,
+    label: 'Holiday Inn Express (5760 Polaris Ave)',
+  });
+  // Green belt over the ground floor, a deep cornice with a lime line under it
+  mg.box(green, x, 3.4, z, w + 0.34, 0.4, d + 0.34);
+  mg.box(green, x, h - 0.5, z, w + 0.34, 0.9, d + 0.34);
+  mg.box(lime, x, h - 1.2, z, w + 0.38, 0.14, d + 0.38);
+  // Full-height entry tower on the east face, the lit lobby door and its sign
+  mg.box(green, E + 0.35, h / 2 + 0.6, z, 0.7, h + 1.2, 4.6, 0, true);
+  mg.box(litGlass(b), E + 0.72, 1.5, z, 0.06, 2.6, 3.4);
+  usableDoor(E + 0.75, z, 1, 0, 0, 1.5, 2);
+  const sign = brandSign('#00613f', [
+    ['Holiday Inn', 'bold 46px "Segoe UI", Arial, sans-serif', '#ffffff'],
+    ['Express & Suites', 'italic bold 30px "Segoe UI", Arial, sans-serif', '#a6ce39'],
+  ]);
+  addCanvasSignBox(b, 4.4, 1.5, E + 0.78, h - 3.2, z, Math.PI / 2, sign, { depth: 0.14, cull: 230 });
+  // Porte-cochère over the drop-off
+  mg.box(mat(0xece6da, 0.6), E + 3.6, 4.3, z, 6.4, 0.45, 6.4, 0, true);
+  for (const dz of [-2.8, 2.8]) mg.box(green, E + 6.4, 2.1, z + dz, 0.45, 4.2, 0.45);
+  // The parking field between it and the row (its far edge stops short of the Fairfield / Courtyard belts)
+  paving(b, E + 0.2, -280.5, z - 12.5, z + 12.5, '#55575c', '#4a4c51', 4, L0);
+  lot.bays(E + 8.5, -282, z - 10.5, z + 5, 2, 4, Math.PI / 2, 0.7, 5760);
+  palmInto(mg, E + 1.8, z - 9.5, 7.2, 5760);
+  palmInto(mg, E + 1.8, z + 9.5, 6.8, 5761);
+  // A lit pole sign at the north corner of the field, facing the Russell Rd side
+  mg.box(mat(0x3a3c42, 0.5, 0.5), -283, 2.8, z - 12.2, 0.35, 5.6, 0.35);
+  addCanvasSignBox(b, 4.2, 1.6, -283, 6.3, z - 12.2, 0, sign, { depth: 0.3, twoSided: true, backing: 0x2a2c30, cull: 230 });
+  b.zone('Holiday Inn Express & Suites (5760 Polaris Ave)', x - w / 2 - 4, -279, z - 14, z + 14);
+  frontSpot(b, 'hie-lobby', 'Holiday Inn Express lobby', 'the Express Start breakfast and coffee', E + 3.6, z, 3.2);
 }
 
 // ================================================================ Freeway Billboards & Real Traffic Signals

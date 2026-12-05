@@ -15,6 +15,8 @@ import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
 import { addGroundDetail, updateGroundDetail } from './groundDetail';
 import { buildSpanBridges } from './stripBridges';
+import { looksUsable } from './usable';
+import { skybridgeLift } from './skybridgeLift';
 import {
   ashUrn,
   basic,
@@ -106,22 +108,23 @@ export function inMouth(z: number, s: -1 | 1, pad = 0): boolean {
  */
 export const ELVIS_PRESLEY_Z = -725.3;
 export const CROSSWALKS: StripCrossing[] = [
-  { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west' },
+  // Where a cross street meets the crosswalk head-on (no mouth), its 14 m road covers cw.z ± 7 right up to the pole line (x ±12.5): the default poles (cw.z ∓ 3.4) stood in its first metre, so these rows put the pole on the far side, 1.2 m past the road edge (cw.z ± 8.2)
+  { z: -797, name: 'Circus Circus Dr', offset: 6, road: 'west', poles: [-788.8, -800.4] },
   // Circus Circus's main entrance drive (west stub, z -735.3) and Elvis Presley Blvd (east, ELVIS_PRESLEY_Z, elvisPresley.ts) are an offset four-way (legs 10 m apart, like Mandalay Bay Rd / Hacienda); the crosswalk is on the east road's south leg
   { z: -715.2, name: 'Circus Circus main entrance', offset: 3, road: 'west', roadZ: -735.3, mouth: [-731.7, -718.9], mouthSide: 'east', stop: [-744.6, -712.6], poles: [-712.4, -745] },
   // Resorts World Ave and Fashion Show Dr (west only): roads by northCrossRoads.ts
   { z: -666.4, name: 'Resorts World Ave', offset: 12, mouth: [-682.9, -670.1], mouthSide: 'west', stop: [-685.2, -663.8], poles: [-663.2, -686.2] },
-  { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east' },
+  { z: -615.3, name: 'Convention Center Dr', offset: 2, road: 'east', poles: [-611.9, -623.5] },
   { z: -573.1, name: 'Genting Blvd', offset: 8 },
   { z: -494.4, name: 'Fashion Show Dr', offset: 4, mouth: [-490.4, -477.6], mouthSide: 'west', stop: [-496.8, -475.2], poles: [-474.6, -497.2] },
-  { z: -407, name: 'Spring Mountain Rd / Sands Ave', offset: 10, road: 'both', bridged: true, eastStub: 40 },
+  { z: -407, name: 'Spring Mountain Rd / Sands Ave', offset: 10, road: 'both', bridged: true, eastStub: 40, poles: [-398.8, -415.2] },
   // Harmon: the crosswalk is on the south leg (the 2012 bridge carries the north one); the road is crossRoads.ts's
   { z: 226, name: 'Harmon Ave', offset: 3, mouth: [207.8, 221.8], stop: [205.6, 230.4], poles: [229.6, 223.3] },
   // Reno and Mandalay Bay Rd / Hacienda: roads by southCrossRoads.ts, crosswalks on the south legs; both are offset crossings
   { z: 545.4, name: 'Reno Ave', offset: 7, mouth: [526.6, 541.4], mouthEast: [525.5, 538.5], stop: [523.4, 549.8], poles: [549.2, 542.6] },
   { z: 635.4, name: 'Mandalay Bay Rd / Hacienda', offset: 13, mouth: [605.1, 619.9], mouthEast: [618.5, 631.5], stop: [602.9, 639.8], poles: [639.2, 632.8] },
   { z: 716.2, name: 'Four Seasons Dr', offset: 5 },
-  { z: 806.7, name: 'Russell Rd', offset: 9, road: 'both' },
+  { z: 806.7, name: 'Russell Rd', offset: 9, road: 'both', poles: [814.9, 798.5] },
   { z: 100, name: 'Bellagio Dr / Paris', offset: 9 },
   { z: -94, name: 'Caesars / LINQ', offset: 14 },
   { z: -181, name: "Harrah's / Hard Rock", offset: 5 },
@@ -407,7 +410,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   const crossLen = STRIP.flamingoEast - flamWest;
   const crossMid = (STRIP.flamingoEast + flamWest) / 2;
   // The cross streets catch the frontage glow too (the resorts on the corners light them)
-  const crossGlow = { fill: 0.42, pools: 0, sheen: 0.14, lift: 0.013 };
+  const crossGlow = { fill: 0.42, pools: 0, sheen: 0.14, lift: 0.02, floor: 0.6 };
   const crossMat = new THREE.MeshStandardMaterial({ map: makeCrossStreetTexture(crossLen), roughness: 0.82 });
   glow.apply(crossMat, crossGlow);
   const cross = new THREE.Mesh(new THREE.PlaneGeometry(crossLen, STRIP.flamingoHalf * 2), crossMat);
@@ -1173,7 +1176,6 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, transparent: true, opacity: 0.32, roughness: 0.08 });
   const steel = mat(0x5b6068, 0.35, 0.7);
   const escRail = mat(0x111114, 0.4, 0.2);
-  const escCab = mat(0xfff1d6, 0.4, 0, { emissive: 0xffd9a0, emissiveIntensity: 0.35 });
   const X = STRIP.bridgeX;
   const Z = STRIP.bridgeZ;
   const wDeck = 4;
@@ -1221,6 +1223,7 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
         const z = cz + sz * (wDeck / 2 + 0.35 + i * 0.7);
         b.box(cx + sx * 0.4, 0, z, 2.6, top, 0.72, deck, false, false);
       }
+      looksUsable('escalator', cx + sx * 0.4, cz + sz * (wDeck / 2 + 0.35 + (steps - 2) * 0.7), { to: [cx + sx * 0.4, cz], y: 0, toY: y + 0.4 }); // a flight of stairs on real colliders: Lou walks up it
       // Escalator dressing over the stair run: glass balustrades, black handrails, steel skirts
       const runLen = steps * 0.7;
       const zMid = cz + sz * (wDeck / 2 + 0.35 + runLen / 2 - 0.35);
@@ -1238,8 +1241,17 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
         skirt.rotation.x = slope;
         b.add(skirt);
       }
-      // Glass elevator tower on the street side of each corner landing (looks only)
+      // Glass elevator tower on the street side of each corner landing: a real lift (skybridgeLift.ts)
       const exX = sx * 18.9;
+      skybridgeLift(b, {
+        id: `${zoneName.toLowerCase().replace(/ /g, '-')}-${sx < 0 ? 'w' : 'e'}${sz < 0 ? 'n' : 's'}`,
+        name: `${zoneName} Glass Lift`,
+        x: exX,
+        z: cz,
+        deckY: y + 0.4,
+        groundAt: [exX - sx * 1.9, cz],
+        deckAt: [sx * 21.6, cz],
+      });
       b.box(exX, 0, cz, 2.4, y + 3.9, 2.4, glass, true, false);
       for (const [px, pz] of [
         [-1.15, -1.15],
@@ -1248,7 +1260,6 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
         [1.15, 1.15],
       ]) b.add(mesh(new THREE.BoxGeometry(0.14, y + 4.0, 0.14), steel, exX + px, (y + 4.0) / 2, cz + pz));
       b.add(mesh(new THREE.BoxGeometry(2.6, 0.3, 2.6), steel, exX, y + 4.05, cz));
-      b.add(mesh(new THREE.BoxGeometry(1.7, 2.3, 1.7), escCab, exX, sx * sz > 0 ? 1.25 : y + 1.6, cz));
     }
   }
   b.zone(zoneName, -X - 2, X + 2, zc - Z - 2, zc - Z + 2);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { Kit, vcMat } from './interiorKit';
+import { Kit, usableDoor, vcMat } from './interiorKit';
 import { mesh, neonSign } from './props';
+import './northBlockCatalogs';
 
 /*
  * The LVCC West Hall's west face (north-a). northStrip.ts still raises the 62 x 80 x 19 m hall box (x 108…170,
@@ -37,9 +38,20 @@ export function buildLvccFront(b: WorldBuilder): void {
   for (const y of [3.6, 7.4, LOB_H]) k.box(metal, 0xeceff2, LOB_X - 0.1, y, lobZc, 0.22, 0.22, lobLen + 0.3);
   // return mullions on the two glass flanks
   for (const z of [LOB_S, LOB_N]) for (let x = LOB_X + 1; x < X0; x += 1) k.box(metal, 0xeceff2, x, LOB_H / 2, z, 0.2, LOB_H, 0.2);
+  // the five door bays are one registration front: F along the whole glass opens the badge-pickup menu (the hall itself is not modeled)
+  b.shopSpots.push({
+    kind: 'store',
+    catalog: 'lvcc-registration',
+    position: new THREE.Vector3(LOB_X - 1.5, 0, lobZc - 16),
+    end: new THREE.Vector3(LOB_X - 1.5, 0, lobZc + 16),
+    radius: 2.6,
+    label: 'LVCC West Hall Registration',
+    hint: 'badge pickup, show guides, a lanyard',
+  });
   // five door bays: a dark frame, the door glass, a white header and pull bars
   for (let i = -2; i <= 2; i++) {
     const z = lobZc + i * 8;
+    usableDoor(LOB_X, z, -1, 0, 0, 1.5, 2); // a door bay on the glass block
     k.box(dark, 0x0c1218, LOB_X - 0.25, 1.65, z, 0.1, 3.3, 3.8);
     k.box(metal, 0x3a5870, LOB_X - 0.32, 1.6, z, 0.06, 3.1, 3.4);
     k.box(metal, 0xeceff2, LOB_X - 0.37, 1.6, z, 0.05, 3.2, 0.1);

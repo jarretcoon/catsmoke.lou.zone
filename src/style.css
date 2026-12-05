@@ -1117,6 +1117,9 @@ kbd {
   inset: 0;
   display: grid;
   place-items: center;
+  /* A short screen at big text (568 x 320 at Extra large) is shorter than the card: scroll it, and start it at the top, never centred above the top edge. */
+  align-items: safe center;
+  overflow-y: auto;
   padding: 1rem;
   background:
     radial-gradient(ellipse at 50% 42%, rgba(20, 8, 30, 0.2), rgba(6, 7, 16, 0.82) 72%),
@@ -1345,6 +1348,28 @@ kbd {
 
 .title-screen.is-ready .title-spinner,
 .title-screen.is-failed .title-spinner {
+  display: none;
+}
+
+/* The load's progress: the Strip's build steps, Lou's download and the shaders (src/loading.ts). */
+.title-bar {
+  width: min(16rem, 70%);
+  height: 4px;
+  margin: 0.5rem auto 0;
+  border-radius: 2px;
+  background: rgba(255, 196, 120, 0.2);
+  overflow: hidden;
+}
+
+.title-bar > span {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: #ffb347;
+}
+
+.title-screen.is-ready .title-bar,
+.title-screen.is-failed .title-bar {
   display: none;
 }
 
@@ -1769,10 +1794,17 @@ kbd {
     bottom: max(0.8rem, env(safe-area-inset-bottom));
     width: min(calc(100vw - 2 * 230px), 30rem);
   }
-  /* Between the stick and the buttons, so a toast never covers Ride, Beg or Smoke (it ran across them at Large text). */
+  /* The toast rides the top row, over the stats for its few seconds. The lane between the thumbs belongs to the prompt: a toast
+     squeezed into it ran across Ride, Beg and Smoke at Large text and, at Extra large, grew tall enough to cover the prompt. */
   .hud--touch .toast-banner {
-    max-width: min(calc(100vw - 2 * 230px), 30rem);
+    top: max(0.4rem, env(safe-area-inset-top));
+    left: max(0.6rem, env(safe-area-inset-left));
+    max-width: min(calc(100vw - max(0.6rem, env(safe-area-inset-left)) - 7.2rem - max(0.6rem, env(safe-area-inset-right))), 36rem);
+    transform: translateY(-8px);
     z-index: 14;
+  }
+  .hud--touch .toast-banner.is-visible {
+    transform: translateY(0);
   }
   .hud--touch .minimap {
     width: 6.2rem;

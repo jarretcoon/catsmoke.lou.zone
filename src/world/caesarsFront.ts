@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { WorldBuilder } from './builder';
 import { mat } from './props';
 import { LedBoard } from './textures';
-import type { LedShow } from './textures';
 import { animate, driveLed, fitFont, goldGradient, ledFaces, letterFace, part, placed, rotatedCollider } from './signKit';
 
 /**
@@ -16,12 +15,6 @@ import { animate, driveLed, fitFont, goldGradient, ledFaces, letterFace, part, p
  *    entrance and on the Palace Tower's pedimented crown (the letters are red, not gold);
  *  - on the drive: Winged Victory on her column in the fountain and rearing white horses.
  */
-
-const SHOWS: LedShow[] = [
-  { name: 'THE COLOSSEUM', sub: 'CAESARS PALACE', color: '#7a1a2a', art: 'singer' },
-  { name: 'ABSINTHE', sub: 'CAESARS PALACE', color: '#5a1a6a', art: 'cirque' },
-  { name: 'OMNIA DAYCLUB', sub: 'CAESARS PALACE', color: '#1a5a5a', art: 'dj' },
-];
 
 const RED = '#9e1b32';
 
@@ -119,7 +112,7 @@ export function caesarsMarquee(b: WorldBuilder, x = -26.5, z = -15.2): void {
   const cy = y0 + ledH / 2;
   const depth = 1.6;
   g.add(part(new THREE.BoxGeometry(ledW + 0.5, ledH + 0.5, depth), cream, 0, cy, 0));
-  const led = new LedBoard('CAESARS PALACE', ['THE FORUM SHOPS', "HELL'S KITCHEN", 'NOBU HOTEL', 'GARDEN OF THE GODS'], ['#8a1a1a', '#c9a04a', '#1a2a6a', '#3a1a5a', '#0a5a6a'], 256, 576).withShows(SHOWS);
+  const led = new LedBoard('CAESARS PALACE', ['THE FORUM SHOPS', "HELL'S KITCHEN", 'NOBU HOTEL', 'GARDEN OF THE GODS'], ['#8a1a1a', '#c9a04a', '#1a2a6a', '#3a1a5a', '#0a5a6a'], 256, 576);
   g.add(placed(ledFaces(led, ledW, ledH, depth), 0, cy, 0));
   const edgeMat = new THREE.MeshBasicMaterial({ color: 0x806040 });
   const edges = [-1, 1].map((s) => new THREE.PlaneGeometry(depth - 0.3, ledH).rotateY((s * Math.PI) / 2).translate(s * (ledW / 2 + 0.26), cy, 0));
@@ -148,6 +141,7 @@ export function caesarsMarquee(b: WorldBuilder, x = -26.5, z = -15.2): void {
   b.add(g, x, 0, z, 0);
   rotatedCollider(b, x, z, 0, 0, 0, 6.2, 3.3, 0, dY + 1.3, true);
   driveLed(b, led, x, cy, z);
+  led.promises(x, z, [["HELL'S KITCHEN"]]); // no show slides: nothing here sells The Colosseum, Absinthe or Omnia tickets
   // after dark the slab edges and the medallion rim come up; the edges chase red → gold
   const dayEdge = new THREE.Color(0x6a5a48);
   const c = new THREE.Color();

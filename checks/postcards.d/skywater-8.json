@@ -1,0 +1,66 @@
+[
+  {
+    "id": "sky-spring-mountain-night",
+    "label": "Spring Mountain Road looking west at night: the cross street's asphalt takes the frontage glow so the lanes read instead of a black hole (night)",
+    "time": "night",
+    "tp": [
+      -90,
+      0.3,
+      -407
+    ],
+    "cam": [
+      1.5708,
+      0.22,
+      14
+    ],
+    "maxCalls": 301
+  },
+  {
+    "id": "sky-convention-night",
+    "label": "Convention Center Drive looking east at night: the stub of road lit by the frontage glow and lamp light (night)",
+    "time": "night",
+    "tp": [
+      90,
+      0.3,
+      -615.3
+    ],
+    "cam": [
+      1.5708,
+      0.22,
+      14
+    ],
+    "maxCalls": 836
+  },
+  {
+    "id": "sky-sahara-liset-night",
+    "label": "The Liset Way drive beside the Sahara wall at night: the asphalt takes the Boulevard's glow instead of going black (night)",
+    "time": "night",
+    "tp": [
+      28,
+      0.3,
+      -886
+    ],
+    "cam": [
+      1.5708,
+      0.1,
+      12
+    ],
+    "maxCalls": 501
+  },
+  {
+    "id": "sky-sahara-box-night",
+    "label": "Straight down into the Sahara Avenue crossing at night: the junction box and both road legs lit, lane markings readable (night)",
+    "time": "night",
+    "tp": [
+      -6.5,
+      0.3,
+      -928
+    ],
+    "cam": [
+      0,
+      0.5,
+      12
+    ],
+    "maxCalls": 444
+  }
+]

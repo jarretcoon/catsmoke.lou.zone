@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { rainOnPaint } from './world/carRain';
 
 const vcMaterials = new Map<string, THREE.MeshStandardMaterial>();
 
-function vertexColorMaterial(roughBucket: number, metalBucket: number): THREE.MeshStandardMaterial {
-  const key = `${roughBucket}|${metalBucket}`;
+function vertexColorMaterial(roughBucket: number, metalBucket: number, carPaint = false): THREE.MeshStandardMaterial {
+  const key = `${roughBucket}|${metalBucket}${carPaint ? '|car' : ''}`;
   let m = vcMaterials.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
@@ -12,6 +13,7 @@ function vertexColorMaterial(roughBucket: number, metalBucket: number): THREE.Me
       roughness: [0.3, 0.75][roughBucket],
       metalness: [0, 0.8][metalBucket],
     });
+    if (carPaint) rainOnPaint(m); // car paint stays wet and splashed in the rain even once it is baked into vertex colours
     vcMaterials.set(key, m);
   }
   return m;
@@ -29,7 +31,7 @@ const bucketMetal = (m: number) => (m < 0.5 ? 0 : 1);
  * nested groups (limbs, heads) should be baked separately so they can still move.
  */
 export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolean = () => false): void {
-  const buckets = new Map<string, { geos: THREE.BufferGeometry[]; cast: boolean; rb: number; mb: number }>();
+  const buckets = new Map<string, { geos: THREE.BufferGeometry[]; cast: boolean; rb: number; mb: number; car: boolean }>();
   const toRemove: THREE.Mesh[] = [];
 
   group.updateMatrix();
@@ -62,10 +64,11 @@ export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolea
 
     const rb = bucketRough(mat.roughness);
     const mb = bucketMetal(mat.metalness);
-    const key = `${rb}|${mb}`;
+    const car = !!mat.userData.carRain;
+    const key = `${rb}|${mb}|${car ? 1 : 0}`;
     let b = buckets.get(key);
     if (!b) {
-      b = { geos: [], cast: false, rb, mb };
+      b = { geos: [], cast: false, rb, mb, car };
       buckets.set(key, b);
     }
     b.cast ||= mesh.castShadow;
@@ -79,7 +82,7 @@ export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolea
     for (const g of b.geos) g.dispose();
     if (!merged) continue;
     merged.computeBoundingSphere();
-    const mesh = new THREE.Mesh(merged, vertexColorMaterial(b.rb, b.mb));
+    const mesh = new THREE.Mesh(merged, vertexColorMaterial(b.rb, b.mb, b.car));
     mesh.castShadow = b.cast;
     mesh.receiveShadow = true;
     group.add(mesh);

@@ -3,6 +3,7 @@ import type { PlatformBox } from './world/builder';
 import type { PursuerNPC, StripCrowdSystem } from './npcs';
 import { bakeGroup } from './meshBake';
 import { sirenColors } from './motionPref';
+import { cues } from './sound/cues';
 import { basic, mat, mesh } from './world/props';
 import { buildChaseVehicle, chaseSeat } from './world/vehicles';
 import type { TrafficCar } from './world/strip';
@@ -200,6 +201,8 @@ export class WantedSystem {
   }
 
   update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean }): void {
+    cues.chaseVehicles = this.vehicles; // for the sound (sound/chase.ts): the sirens follow these
+    cues.chaseHeli = this.heli;
     for (let i = this.clouds.length - 1; i >= 0; i--) {
       this.clouds[i].t -= dt;
       if (this.clouds[i].t <= 0) this.clouds.splice(i, 1);

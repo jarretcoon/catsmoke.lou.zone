@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -6,6 +7,7 @@ import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedPalm } from './walkinKit';
 import './walkinCatalogs2';
+import { sofaSeats } from './seats';
 
 /*
  * Resorts World Las Vegas, walk-in (build 6). The old solid podium behind the LED wall is a hall now:
@@ -256,7 +258,13 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
       chandeliers: false,
       bar: false,
       columns: false,
-      cashier: true,
+      cashier: false,
+      atm: false,
+      // hand-placed on the west wall: the cage in the long free run between Zouk and the lobby, the ATM at the north end
+      wallFixtures: [
+        { kind: 'cage', side: 'west', u: -621.4, w: 4.6 },
+        { kind: 'atm', side: 'west', u: -642 },
+      ],
       sportsbook: false,
       highLimit: false,
       fill: 1,
@@ -310,6 +318,8 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'rw-lotus-shop', position: new THREE.Vector3(-57, 0, iz1 - 3.2), radius: 2.2, label: 'Lotus Gift Shop', hint: 'robes, pins and a lucky cat' });
   b.collider(-60.6, -55.4, -605.4, -603.6, 0, 0.9, true); // lobby sofas
   b.collider(-40.6, -35.4, -605.4, -603.6, 0, 0.9, true);
+  sofaSeats(b, -58, -604.5, 0, 5.2, 0.49, [-0.9, 0, 0.9]); // the lounge sofas are seats (three guests on the first, two on the second)
+  sofaSeats(b, -38, -604.5, 0, 5.2, 0.49, [-0.45, 0.45]);
   // RedTail: a long bar against the west wall
   b.collider(ix0 + 1.0, ix0 + 3.0, REDTAIL.z - 2.9, REDTAIL.z + 2.9, 0, 1.15, true);
   b.collider(ix0 + 3.1, ix0 + 3.5, ZOUK_Z - 3.2, ZOUK_Z + 3.2, 0, 1.0, true); // Zouk's velvet rope
@@ -444,6 +454,7 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
     });
     sheet.quad(k, sLobby, ix0 + 0.5, 7.9, DOOR_S, 4.6, 0.72, Math.PI / 2);
     k.box(vcMat(0.25, 0.3), 0x16120f, ix0 + 2.15, 0.58, DOOR_S, 1.7, 1.16, 10);
+    looksUsable('desk', ix0 + 4.0, DOOR_S); // the front desk, guest side (east)
     k.box(vcMat(0.3, 0.8), 0xb87333, ix0 + 2.15, 1.19, DOOR_S, 1.9, 0.06, 10.2);
     k.box(glowMat(), 0xff3a4a, ix0 + 3.02, 0.12, DOOR_S, 0.03, 0.06, 9.6);
     for (const z of [-600.2, -597, -593.8]) ppl.standing.push({ x: ix0 + 0.85, z, rot: Math.PI / 2, shirt: 0xf4f4f0, vest: 0x8a1a22 });

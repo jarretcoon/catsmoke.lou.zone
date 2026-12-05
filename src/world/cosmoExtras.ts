@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
 import { viewer } from './builder';
 import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
 import './walkinCatalogsDoors';
+import './walkinCatalogsResidual';
+import { sofaSeats } from './seats';
 
 /**
  * The Cosmopolitan's casino, finished: the Chandelier as a three-storey curtain of crystal strands
@@ -398,6 +401,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   const mxc = (mx0 + mx1) / 2;
   k.box(shiny, BLACK_GLASS, mxc, 3.3, MZ - 0.2, mx1 - mx0, 6.6, 0.4);
   k.box(shiny, 0x020203, mxc, 1.75, MZ - 0.42, 3.6, 3.5, 0.06); // doors
+  usableDoor(mxc, MZ - 0.42, 0, -1); // (the door answers F like Zouk's: the shop spot below)
   k.box(met, 0xd8d8e0, mxc - 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   k.box(met, 0xd8d8e0, mxc + 0.25, 1.4, MZ - 0.47, 0.04, 1.2, 0.05);
   const signG = new THREE.PlaneGeometry(7.4, 1.39);
@@ -479,6 +483,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   k.add(new THREE.PlaneGeometry(2.3, 0.86), new THREE.MeshBasicMaterial({ map: menuTexture() }), 0xffffff, px0 + 0.02, 2.55, (pz0 + pz1) / 2, Math.PI / 2);
   standing.push({ x: px0 + 0.6, z: pz1 - 0.6, rot: Math.PI / 2, shirt: 0x1a1a1a, vest: 0x8a1a10 });
   b.collider(px0, cnt + 0.4, pz0 - 0.4, pz1 + 0.1, 0, 1.4, true);
+  looksUsable('kiosk', cnt + 1.5, (pz0 + pz1) / 2); // the Secret Pizza counter, stools side
   // pinball machine with a lit backglass, and stools
   const pbx = px0 + 4.2;
   k.box(m5, 0x1a1a2a, pbx, 0.95, pz1 - 0.5, 0.7, 0.3, 1.3, 0, 0.12);
@@ -519,6 +524,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   sofa(-60.6, 198, Math.PI / 2, 4.4);
   b.collider(-61.2, -60.0, 163.8, 168.2, 0, 0.5);
   b.collider(-61.2, -60.0, 195.8, 200.2, 0, 0.5);
+  for (const z of [166, 198]) sofaSeats(b, -60.6, z, Math.PI / 2, 4.4, 0.47, [1.0]); // the VIP sofas are seats (one guest on each already)
   for (const z of [166, 198]) {
     k.cyl(met, BRASS, -58.8, 0.2, z, 0.5, 0.5, 0.04, 20);
     k.cyl(shiny, BLACK_GLASS, -58.8, 0.42, z, 0.55, 0.55, 0.04, 20);
@@ -575,6 +581,8 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   b.zone('Marquee Nightclub • Cosmopolitan Casino', mx0, mx1, 199.5, MZ);
   // the door answers like Zouk's: the line, the bouncer, a wristband
   b.shopSpots.push({ kind: 'store', catalog: 'cosmo-marquee', position: new THREE.Vector3(-38.6, 0, 199.4), radius: 2.6, label: 'Marquee Nightclub (door)', hint: 'the line, the bouncer, a wristband' });
+  // the counter answers F from the stool side with the four slices on the wall menu (the pickup below is the box of smokes)
+  b.shopSpots.push({ kind: 'store', catalog: 'secret-pizza', position: new THREE.Vector3(cnt + 1.5, 0, (pz0 + pz1) / 2), radius: 2, label: 'Secret Pizza', hint: 'slices at the counter, a soda' });
   b.pickup(cnt + 1.6, 0.45, (pz0 + pz1) / 2, 4, 'Secret Pizza Slice-Box Smokes', true);
   b.pickup(-44, 0.45, 199.2, 3, 'Marquee Line Smokes', true);
 }

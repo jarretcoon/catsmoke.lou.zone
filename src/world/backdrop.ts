@@ -7,6 +7,7 @@ import { STRIP } from './strip';
 import { CUT } from './i15Cut';
 import { moonLitFraction } from './sunPath';
 import type { SkyFrame } from './sky';
+import { HABOOB_GLSL, haboobAmount, haboobBearing } from './haboob';
 
 /** What the mountains need of the sky each frame (shared with the ranges' shader): the real sun and moon. */
 const mountainSky = {
@@ -15,6 +16,11 @@ const mountainSky = {
   uSunset: { value: 0 },
   uMoonDir: { value: new THREE.Vector3(0, -1, 0) },
   uMoonLit: { value: 0 },
+  uDust: { value: 0 },
+  uRain: { value: 0 },
+  uWall: { value: 0 },
+  uWallAz: { value: 3.64 },
+  uTime: { value: 0 },
 };
 
 /** Light the ranges from the sky's own sun and moon (call with the frame handed to the dome). */
@@ -24,6 +30,13 @@ export function setMountainsSky(f: SkyFrame): void {
   mountainSky.uSunset.value = f.sunset;
   mountainSky.uMoonDir.value.copy(f.moonDir).normalize();
   mountainSky.uMoonLit.value = moonLitFraction(f.moonAge);
+  // dust and rain thicken the air between here and the ranges; a haboob wall stands over the ones in its bearing
+  const w = f.weather;
+  mountainSky.uDust.value = w.dust;
+  mountainSky.uRain.value = Math.max(w.rain, w.overcast * 0.5);
+  mountainSky.uWall.value = haboobAmount(w);
+  mountainSky.uWallAz.value = haboobBearing(w);
+  mountainSky.uTime.value = f.time;
 }
 
 /** A size x size ground plane centred on the origin, lying flat, with a rectangular hole; UVs match PlaneGeometry's. */
@@ -279,11 +292,13 @@ function buildMountains(b: WorldBuilder): void {
       varying vec3 vN;
       varying float vHaze;
       varying float vY;
+      varying vec3 vP;
       void main() {
         vCol = color;
         vN = normal;
         vHaze = haze;
         vY = position.y;
+        vP = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -292,10 +307,13 @@ function buildMountains(b: WorldBuilder): void {
       uniform vec3 uNightCol;
       uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uSunset;
       uniform vec3 uMoonDir; uniform float uMoonLit;
+      uniform float uDust; uniform float uRain; uniform float uWall; uniform float uWallAz; uniform float uTime;
+      ${HABOOB_GLSL}
       varying vec3 vCol;
       varying vec3 vN;
       varying float vHaze;
       varying float vY;
+      varying vec3 vP;
       void main() {
         vec3 n = normalize(vN);
         float lum = dot(vCol, vec3(0.3, 0.5, 0.2));
@@ -309,12 +327,25 @@ function buildMountains(b: WorldBuilder): void {
         // a haze band lying in the valley: the feet of the ranges melt into it, the crests stand clear above
         float band = (1.0 - smoothstep(-10.0, 105.0, vY)) * 0.26;
         float hz = clamp(vHaze + band, 0.0, 0.95);
+        // dust and rain in the air: the ranges sink into it (the nearer ones last)
+        hz = hz + (1.0 - hz) * clamp(uDust * 0.62 + uRain * 0.5, 0.0, 0.92);
         vec3 hazeCol = uHaze + uSunCol * pow(lit, 2.0) * 0.06;
         vec3 day = mix(rock, hazeCol, hz);
+        // the haboob wall: the ranges in its bearing stand behind it (the peaks above its crest stay clear)
+        if (uWall > 0.01) {
+          vec3 wd = normalize(vec3(vP.x, vP.y - cameraPosition.y, vP.z));
+          vec2 hw = haboobWall(wd, uWallAz, uWall, uTime);
+          day = mix(day, haboobColor(uHaze, hw.y, uSunCol, sunUp, 0.0), hw.x);
+        }
         // night: a dark silhouette; a moon above the horizon edges the faces that look toward it
         float moonUp = smoothstep(-0.02, 0.16, uMoonDir.y);
         float ml = max(dot(n, uMoonDir), 0.0) * moonUp * uMoonLit;
         vec3 night = uNightCol * (0.7 + 1.6 * lum) + uHaze * hz * 0.12 + vec3(0.2, 0.23, 0.34) * ml * (0.25 + lum * 1.6);
+        if (uWall > 0.01) {
+          vec3 wd = normalize(vec3(vP.x, vP.y - cameraPosition.y, vP.z));
+          vec2 hw = haboobWall(wd, uWallAz, uWall, uTime);
+          night = mix(night, haboobColor(uHaze, hw.y, uSunCol, 0.0, 1.0), hw.x);
+        }
         gl_FragColor = vec4(mix(day, night, uNight), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

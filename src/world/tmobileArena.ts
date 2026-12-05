@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot } from './walkinFixtures';
 import { viewer, type WorldBuilder } from './builder';
 import { buildPeople, GUEST_SHIRTS, Walkers, type Person } from './interiorKit';
@@ -202,6 +203,7 @@ function buildParkMGMPlazaEdge(b: WorldBuilder, mg: Merger, warmGlass: THREE.Mat
   signBoard(b, 'DOLBY LIVE', '#120816', '#ff3490', 14, 2.2, -97.5, 6.2, 360.6, 0, 'PARK MGM • 5,200-SEAT THEATER');
   signBoard(b, 'TONIGHT • RESIDENCY LIVE', '#18101c', '#ffe29c', 5.2, 1.35, -101.5, 2.6, 356.55, 0, 'DOORS 7 PM', 0.12);
   signBoard(b, 'BOX OFFICE & VIP', '#18101c', '#74e8ff', 5.2, 1.35, -93.5, 2.6, 356.55, 0, 'WILL CALL', 0.12);
+  looksUsable('boxoffice', -93.5, 358.0); // the will-call window under the sign
   b.zone('Dolby Live (Park MGM)', -117, -78, 344, 361);
   b.shopSpots.push({ kind: 'store', catalog: 'pmgm-dolby', position: new THREE.Vector3(-93.5, 0, 358.2), radius: 2.4, label: 'Dolby Live Box Office (Will Call)', hint: 'tickets and will call' });
 
@@ -733,6 +735,7 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   );
 
   // Vertical mullions & row of double glass entry doors across the front center (a = -0.38 .. +0.42)
+  const gateStands: Array<[number, number]> = [];
   for (let i = 0; i <= 28; i++) {
     const a = -0.88 + (i / 28) * (0.96 + 0.88);
     const [lx, lz] = pt(LOBBY_RX + 0.05, LOBBY_RZ + 0.05, a);
@@ -743,9 +746,26 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
       const aMid = a + 0.032;
       const [dx, dz] = pt(LOBBY_RX + 0.12, LOBBY_RZ + 0.12, aMid);
       const [dwx, , dwz] = arenaToWorld(dx, 0, dz);
+      // each double door: Lou stands on the plaza side of the glass and has to be able to walk into the lobby
+      const [ox, oz] = pt(LOBBY_RX + 1.7, LOBBY_RZ + 1.7, aMid);
+      const [ix, iz] = pt(LOBBY_RX - 2.2, LOBBY_RZ - 2.2, aMid);
+      const [swx, , swz] = arenaToWorld(ox, 0, oz);
+      const [twx, , twz] = arenaToWorld(ix, 0, iz);
+      looksUsable('door', swx, swz, { to: [twx, twz] });
+      gateStands.push([swx, swz]);
       mg.box(silverFrame, dwx, 1.32, dwz, 0.05, 2.64, 0.05, ARENA_YAW - aMid);
       mg.box(silverFrame, dwx, 1.12, dwz, 0.09, 0.05, 0.68, ARENA_YAW - aMid);
     }
+  }
+  // The doors open on the arena's bowl, which is a solid block (no concourse behind the glass), so F at the glass is the gate steward's
+  // counter instead: three spots along the row (the row bows, so a chord of four doors keeps every door within a metre or two of its spot)
+  const gateCatalog = boxOfficeCatalog('tmobile-gate', 'T-Mobile Arena Main Gate', 'T-Mobile Arena • scanners at the glass, doors open on show nights', ['Gate Entry Ticket (Section 100)', 'The scanner beeps at the cat too. Collectible.', 85], [
+    { id: 'tmobile-gate-finger', cat: 'Merch', name: 'Foam Finger', desc: 'Number one. Lou only has the one claw up. Collectible.', price: 15, fx: { collect: true } },
+    { id: 'tmobile-gate-scarf', cat: 'Merch', name: 'Home-Team Scarf', desc: 'Knitted in the colours of whoever plays tonight. Collectible.', price: 32, fx: { collect: true, degen: [4, 'Season Ticket Cat'] } },
+  ]);
+  for (let g = 0; g < gateStands.length; g += 4) {
+    const last = gateStands[Math.min(g + 3, gateStands.length - 1)];
+    fixtureSpot(b, { catalog: gateCatalog, label: 'T-Mobile Arena Main Gate', hint: 'a scanner, a poster, a foam finger', x: gateStands[g][0], z: gateStands[g][1], ex: last[0], ez: last[1], radius: 2.2 });
   }
   // Horizontal transoms across glass lobby (door header at 2.65 m + upper transom at 4.05 m)
   for (const ty of [2.65, 4.05]) {
@@ -830,6 +850,9 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
   boMesh.position.set(boW[0], boW[1], boW[2]);
   boMesh.rotation.y = Math.PI / 2 + ARENA_YAW - 0.72;
   b.add(boMesh);
+  const boOut = pt(LOBBY_RX + 3.9, LOBBY_RZ + 3.9, 0.72); // Lou stands a metre out from the teller windows
+  const boStand = arenaToWorld(boOut[0], 0, boOut[1]);
+  looksUsable('boxoffice', boStand[0], boStand[2]);
   fixtureSpot(b, {
     catalog: boxOfficeCatalog('tmobile-box-office', 'T-Mobile Arena Box Office', 'T-Mobile Arena • hockey, boxing, the big tours', ['Arena Ticket (Upper Bowl)', 'Top row, a long way from the ice, a very good view of the roof. Collectible.', 65]),
     label: 'T-Mobile Arena Box Office',
@@ -846,6 +869,9 @@ function buildArenaStructure(b: WorldBuilder, mg: Merger): void {
     const kp = pt(LOBBY_RX + 2.3, LOBBY_RZ + 2.3, ka);
     const kw = arenaToWorld(kp[0], 0.95, kp[1]);
     kioskAt.push([kw[0], kw[2]]);
+    const kOut = pt(LOBBY_RX + 3.3, LOBBY_RZ + 3.3, ka); // a metre in front of the kiosk
+    const kStand = arenaToWorld(kOut[0], 0, kOut[1]);
+    looksUsable('kiosk', kStand[0], kStand[2]);
     mg.box(darkMetal, kw[0], 0.95, kw[2], 0.52, 1.9, 0.55, ARENA_YAW - ka, true);
     mg.box(kioskBlue, kw[0] + 0.14, 1.15, kw[2], 0.32, 0.95, 0.48, ARENA_YAW - ka);
   }
@@ -1394,10 +1420,12 @@ function buildFrankSinatraArenaSection(b: WorldBuilder, mg: Merger): void {
   const pools = new Merger();
   for (let z = 362; z <= 532; z += 34) {
     if (Math.abs(z - 442.7) < 16) continue;
-    cobraPoleInto(mg, b, FS_X + 6.2, z, -Math.PI / 2, 9.2, 2.4);
+    // W Reno Ave meets Sinatra Dr at z 526.8..541.2 (its signals at 525.8 and 542.2): the last pole stands north of the mouth, not in it
+    const pz = z > 526 ? 520.5 : z;
+    cobraPoleInto(mg, b, FS_X + 6.2, pz, -Math.PI / 2, 9.2, 2.4);
     const p = new THREE.PlaneGeometry(11, 11);
     p.rotateX(-Math.PI / 2);
-    p.translate(FS_X, L1 + 0.015, z);
+    p.translate(FS_X, L1 + 0.015, pz);
     pools.add(p, poolMat);
   }
   pools.flush(b);

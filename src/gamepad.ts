@@ -10,7 +10,8 @@
  *   D-pad        ← cig/vape  → flop  ↑ time of day  ↓ map size
  *   Vape tricks  hold R3 (press the right stick in) and use the D-pad: ↑ O-Rings  → French  ↓ Ghost  ← Tornado
  *   View/Select  Lou's phone (P)                     Menu/Start   pause menu
- *   Driving: left stick steers, RT gas, LT brake, A handbrake, B bail.
+ *   Driving: left stick steers, RT gas, LT brake, A handbrake, B bail. Steering, gas and brake are analog: half a push is a gentle turn (src/padDrive.ts).
+ *   A pad that does not report the standard layout is read as well as it can be: a D-pad on a hat or on axes 6 and 7 works (src/padRead.ts).
  *   Menus, shops, casino tables: D-pad / left stick moves, A presses, B backs out.
  *   The buttons above are the defaults: each action can be moved in Settings > Keys & display (src/padMap.ts).
  *
@@ -18,6 +19,8 @@
  * exactly what main.ts listens to.
  */
 import { detectLayout, feedPadButton, isListeningPad, padKeysByButton, setPadPresent, stopListeningPad, type PadLayout } from './padMap';
+import { setPadDrive } from './padDrive';
+import { axesRestAtZero, isStandardPad, padPressed, shapeStick, triggerValue } from './padRead';
 
 export { detectLayout, type PadLayout };
 
@@ -39,7 +42,8 @@ const TRICK_PAD: Record<number, string> = { [B.UP]: 'Digit1', [B.RIGHT]: 'Digit2
 function carMap(): Record<number, string> {
   const m = padKeysByButton();
   const btn = (code: string) => +Object.keys(m).find((k) => m[+k] === code)!;
-  return { [btn('Space')]: 'Space', [btn('KeyG')]: 'KeyG', [btn('KeyE')]: 'KeyH', [btn('KeyM')]: 'KeyM', [btn('KeyP')]: 'KeyP', [B.RT]: 'KeyW', [B.LT]: 'KeyS' };
+  // (gas, brake and steering are not keys here: they are analog, see padDrive)
+  return { [btn('Space')]: 'Space', [btn('KeyG')]: 'KeyG', [btn('KeyE')]: 'KeyH', [btn('KeyM')]: 'KeyM', [btn('KeyP')]: 'KeyP' };
 }
 
 function key(type: 'keydown' | 'keyup', code: string): void {
@@ -59,6 +63,10 @@ export class PadControls {
   /** Keys this controller is holding down right now. */
   private held = new Set<string>();
   private prevButtons: boolean[] = [];
+  /** Per controller id: do its axes 6 and 7 rest at zero (so they can be a D-pad)? Looked at the first time it is read. */
+  private axesOk = new Map<string, boolean>();
+  /** Controller ids already told about being non-standard. */
+  private warned = new Set<string>();
   private navCooldown = 0;
   private active = false;
   /** The id of the controller whose layout the HUD is showing. */
@@ -132,12 +140,14 @@ export class PadControls {
 
   private releaseAll(): void {
     for (const c of [...this.held]) this.hold(c, false);
+    setPadDrive(0, 0, 0);
   }
 
   private poll(dt: number): void {
     const p = this.pad();
     if (!p) return;
-    const pressed = p.buttons.map((b) => b.pressed || b.value > 0.5);
+    if (!this.axesOk.has(p.id)) this.axesOk.set(p.id, axesRestAtZero(p));
+    const pressed = padPressed(p, this.axesOk.get(p.id));
     const edge = (i: number) => !!pressed[i] && !this.prevButtons[i];
     for (const i of [...this.consumed]) if (!pressed[i]) this.consumed.delete(i);
     if (isListeningPad()) {
@@ -203,12 +213,17 @@ export class PadControls {
       }
       if (edge(B.VIEW) && (popover?.id === 'goals-popover' || popover?.id === 'lou-phone')) popover.hidePopover();
     } else if (this.hooks.started()) {
-      this.play(dt, pressed, edge, lx, ly, rx, ry);
+      // Not the standard layout: a button may not be where its label says. Said once per controller, in the game (main.ts shows it).
+      if (!isStandardPad(p) && !this.warned.has(p.id)) {
+        this.warned.add(p.id);
+        window.dispatchEvent(new CustomEvent('smokingcat:pad-nonstandard', { detail: { id: p.id } }));
+      }
+      this.play(dt, pressed, edge, lx, ly, rx, ry, triggerValue(p.buttons[B.RT]), triggerValue(p.buttons[B.LT]));
     }
     this.prevButtons = pressed;
   }
 
-  private play(dt: number, pressed: boolean[], edge: (i: number) => boolean, lx: number, ly: number, rx: number, ry: number): void {
+  private play(dt: number, pressed: boolean[], edge: (i: number) => boolean, lx: number, ly: number, rx: number, ry: number, rt: number, lt: number): void {
     if (edge(B.MENU)) {
       this.releaseAll();
       this.hooks.openMenu();
@@ -222,12 +237,18 @@ export class PadControls {
       if (pressed[+i] && !this.consumed.has(+i) && !(chord && +i in TRICK_PAD)) want.add(code);
     }
     if (chord) for (const [i, code] of Object.entries(TRICK_PAD)) if (pressed[+i]) want.add(code);
-    // Left stick: four keys (the game normalizes the diagonal); all the way out sprints.
+    // In a car the left stick steers and the triggers (or the stick up and down) are gas and brake: all analog, so half a push is half.
+    // The stick's up and down need a bigger push (a thumb steering hard sideways drifts a little up or down).
+    if (car) {
+      const sy = shapeStick(ly, 0.35);
+      setPadDrive(shapeStick(lx), Math.max(rt, Math.max(0, -sy)), Math.max(lt, Math.max(0, sy)));
+    } else setPadDrive(0, 0, 0);
+    // On foot the left stick is four keys (the game normalizes the diagonal); all the way out sprints.
     const dead = 0.38;
-    if (lx < -dead) want.add('KeyA');
-    if (lx > dead) want.add('KeyD');
-    if (ly < -dead) want.add('KeyW');
-    if (ly > dead) want.add('KeyS');
+    if (!car && lx < -dead) want.add('KeyA');
+    if (!car && lx > dead) want.add('KeyD');
+    if (!car && ly < -dead) want.add('KeyW');
+    if (!car && ly > dead) want.add('KeyS');
     if (!car && Math.hypot(lx, ly) > 0.92) want.add('ShiftLeft');
     if (pressed[B.L3]) want.add('ShiftLeft');
     for (const c of [...this.held]) if (!want.has(c)) this.hold(c, false);

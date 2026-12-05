@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
+import { animate } from './signKit';
 
 /*
  * Lucky the Clown (YESCO, 1976): the classic Circus Circus roadside sign, rebuilt procedurally.
@@ -15,8 +16,9 @@ import { viewer, type WorldBuilder } from './builder';
  *
  * Built as layered 2.5D cabinets: every piece is an extruded silhouette whose two faces (south and
  * north, like the real double-faced pylon) sample one two-face painted atlas (the art) and one glow
- * atlas (the night emissive), so the whole sign is two draw calls, plus one instanced mesh for ~600
- * chasing bulbs and a pulsing neon overlay on both sides of the lollipop.
+ * atlas (the night emissive), so the painted sign is two draw calls, plus one instanced mesh for ~600
+ * chasing bulbs, a pulsing neon overlay on both sides of the lollipop, and one small canvas over the reader
+ * board's text field that cycles the board's messages (a left-to-right wipe between pages, both faces).
  * Art coordinates are in "photo px" (372 × 537, y down); s converts to metres.
  */
 
@@ -595,6 +597,96 @@ const b0x = (h: Pt[]) => h[0][0];
 const b1x = (h: Pt[]) => h[1][0];
 
 // ------------------------------------------------------------------------------------------------
+// The reader board's changing messages
+// ------------------------------------------------------------------------------------------------
+/** The text field of the reader board (photo px), inside the gold frame and above the buffet block. */
+const FIELD: [number, number, number, number] = [91, 279, 297, 351];
+const FIELD_K = 4; // canvas px per photo px
+const WIPE_SECS = 0.6;
+interface ReaderLine {
+  t: string;
+  y: number;
+  size: number;
+  col: string;
+  font: string;
+  weight?: string;
+}
+const R_RED = '#d0102a';
+const R_INK = '#141414';
+const R_SANS = 'Arial, sans-serif';
+const R_BLACK = 'Arial Black, Arial, sans-serif';
+const R_SCRIPT = '"Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive';
+/** The painted board's own four lines come first and stay up longest; the rest are plain house messages (nothing here points Lou at a place). */
+const READER_PAGES: Array<{ secs: number; lines: ReaderLine[] }> = [
+  {
+    secs: 7,
+    lines: [
+      { t: 'FREE CIRCUS ACTS', y: 14, size: 20, col: R_RED, font: SLAB, weight: '900' },
+      { t: '11 AM TO MIDNIGHT', y: 32, size: 11, col: R_INK, font: R_SANS, weight: 'bold' },
+      { t: 'ROOMS AVAILABLE', y: 47, size: 15, col: R_INK, font: R_BLACK, weight: '900' },
+      { t: "If not, we'll place you!", y: 64, size: 14, col: R_RED, font: R_SCRIPT, weight: 'italic' },
+    ],
+  },
+  {
+    secs: 4,
+    lines: [
+      { t: 'WELCOME TO', y: 13, size: 12, col: R_INK, font: R_SANS, weight: 'bold' },
+      { t: 'CIRCUS CIRCUS', y: 33, size: 25, col: R_RED, font: SLAB, weight: '900' },
+      { t: "THE WORLD'S LARGEST", y: 52, size: 11, col: R_INK, font: R_SANS, weight: 'bold' },
+      { t: 'PERMANENT CIRCUS', y: 64, size: 11, col: R_INK, font: R_SANS, weight: 'bold' },
+    ],
+  },
+  {
+    secs: 4,
+    lines: [
+      { t: 'FREE CIRCUS ACTS', y: 18, size: 23, col: R_RED, font: SLAB, weight: '900' },
+      { t: 'EVERY DAY', y: 42, size: 17, col: R_INK, font: R_BLACK, weight: '900' },
+      { t: '11 AM TO MIDNIGHT', y: 62, size: 13, col: R_INK, font: R_SANS, weight: 'bold' },
+    ],
+  },
+  {
+    secs: 4,
+    lines: [
+      { t: 'HOTEL', y: 17, size: 19, col: R_INK, font: R_BLACK, weight: '900' },
+      { t: 'CASINO', y: 38, size: 19, col: R_RED, font: R_BLACK, weight: '900' },
+      { t: 'DINING', y: 59, size: 19, col: R_INK, font: R_BLACK, weight: '900' },
+    ],
+  },
+  {
+    secs: 4,
+    lines: [
+      { t: 'ROOMS AVAILABLE', y: 22, size: 21, col: R_INK, font: R_BLACK, weight: '900' },
+      { t: "If not, we'll place you!", y: 50, size: 20, col: R_RED, font: R_SCRIPT, weight: 'italic' },
+    ],
+  },
+];
+const READER_CYCLE = READER_PAGES.reduce((a, p) => a + p.secs, 0);
+
+function drawReaderPage(ctx: CanvasRenderingContext2D, lines: ReaderLine[]): void {
+  const [x0, , x1] = FIELD;
+  const w = x1 - x0;
+  ctx.fillStyle = '#fbfaf2';
+  ctx.fillRect(0, 0, w, FIELD[3] - FIELD[1]);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const l of lines) {
+    ctx.fillStyle = l.col;
+    ctx.font = `${l.weight ?? 'normal'} ${l.size}px ${l.font}`;
+    ctx.fillText(l.t, w / 2, l.y, w - 10);
+  }
+}
+
+/** The board's page at time t: which one, and how far through the wipe from the one before it (1 = settled). */
+function readerAt(t: number): { page: number; wipe: number } {
+  let local = ((t % READER_CYCLE) + READER_CYCLE) % READER_CYCLE;
+  for (let i = 0; i < READER_PAGES.length; i++) {
+    if (local < READER_PAGES[i].secs) return { page: i, wipe: Math.min(1, local / WIPE_SECS) };
+    local -= READER_PAGES[i].secs;
+  }
+  return { page: 0, wipe: 1 };
+}
+
+// ------------------------------------------------------------------------------------------------
 // Geometry
 // ------------------------------------------------------------------------------------------------
 interface Buf {
@@ -698,6 +790,68 @@ export function buildLuckySign(b: WorldBuilder, lx: number, lz: number, yaw = 0)
   fm.receiveShadow = rm.receiveShadow = true;
   b.add(fm);
   b.add(rm);
+
+  // the reader board's text field changes: one small canvas over the painted field on both faces (one mesh, one draw call), a left-to-right wipe between pages
+  {
+    const [fx0, fy0, fx1, fy1] = FIELD;
+    const fw = fx1 - fx0;
+    const fh = fy1 - fy0;
+    const c = document.createElement('canvas');
+    c.width = fw * FIELD_K;
+    c.height = fh * FIELD_K;
+    const ctx = c.getContext('2d')!;
+    ctx.scale(FIELD_K, FIELD_K);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    const xl = X(fx0);
+    const xr = X(fx1);
+    const yt = Yw(fy0);
+    const yb = Yw(fy1);
+    const zf = 0.672; // just proud of the reader board's face (0.66), polygon-offset against it
+    // front quad faces +z (u runs +x); the back quad faces -z with u running -x, so the lettering reads left to right from behind too
+    const pos = [xl, yb, zf, xr, yb, zf, xr, yt, zf, xl, yt, zf, xr, yb, -zf, xl, yb, -zf, xl, yt, -zf, xr, yt, -zf];
+    const uv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1];
+    const nrm = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1];
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    rg.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    rg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    rg.applyMatrix4(rot);
+    rg.computeBoundingSphere();
+    const readerM = new THREE.MeshBasicMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    b.add(new THREE.Mesh(rg, readerM));
+    drawReaderPage(ctx, READER_PAGES[0].lines);
+    let drawn = 0; // page * 1000 + wipe step: redraw only when the picture changes
+    animate(b, (t, n) => {
+      // backlit white field: as bright as the sunlit paint by day, as dim as the painted field's night glow after dark
+      readerM.color.setScalar(THREE.MathUtils.lerp(0.96, 0.68, n));
+      const dx = viewer.cam.x - lx;
+      const dz = viewer.cam.z - lz;
+      if (dx * dx + dz * dz > 300 * 300) return;
+      const { page, wipe } = readerAt(t);
+      const step = wipe < 1 ? Math.floor(wipe * 24) : 99;
+      const key = page * 1000 + step;
+      if (key === drawn) return;
+      drawn = key;
+      if (wipe >= 1) drawReaderPage(ctx, READER_PAGES[page].lines);
+      else {
+        const prev = (page + READER_PAGES.length - 1) % READER_PAGES.length;
+        drawReaderPage(ctx, READER_PAGES[prev].lines);
+        const edge = wipe * fw;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, edge, fh);
+        ctx.clip();
+        drawReaderPage(ctx, READER_PAGES[page].lines);
+        ctx.restore();
+        ctx.fillStyle = '#ffd23a'; // the bulb row riding the wipe
+        ctx.fillRect(Math.min(fw - 2, edge), 0, 2, fh);
+      }
+      tex.needsUpdate = true;
+    });
+  }
 
   // the 3D nose ball
   const noseM = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xe0101e, roughness: 0.25, metalness: 0.1, emissive: 0xff2030, emissiveIntensity: 0.05 }), 0.05, 0.65);

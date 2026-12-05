@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import './walkinCatalogsMM';
-import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, usableGate, vcMat, type PeopleLists } from './interiorKit';
 import { mat } from './props';
 import { Merger } from './southKit';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, gateOf } from './walkinKit';
+import { looksUsable } from './usable';
 
 /*
  * M&M'S WORLD, the walk-in (Showcase Mall, east side of the Strip, next to the MGM Grand). The old solid block is now a
@@ -48,6 +49,42 @@ const PD = 5.5; // depth of the north and south balconies
 const PW = 4.7; // width of the west balcony
 const SZ0 = IZ1 - PD; // 398.7
 const NZ1 = IZ0 + PD; // 381.5
+
+// the three escalator flights: from (xa, ya) up to (xb, yb) along z; ground -> level 2 -> 3 -> 4
+const FLIGHTS: Array<[number, number, number, number, number]> = [
+  [34.4, 0.1, 45, LV[0], 382.4],
+  [45, LV[0], 35.2, LV[1], 384.0],
+  [35.2, LV[1], 45, LV[2], 385.6],
+];
+/** An edge from a0 to a1 with the gaps (where an escalator lands) cut out. */
+function railSegs(a0: number, a1: number, gaps: Array<[number, number]>): Array<[number, number]> {
+  let cur = a0;
+  const segs: Array<[number, number]> = [];
+  for (const [g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) {
+    if (g0 > cur) segs.push([cur, Math.min(g0, a1)]);
+    cur = Math.max(cur, g1);
+  }
+  if (cur < a1) segs.push([cur, a1]);
+  return segs;
+}
+const RAIL_GAPS: Array<Array<[number, number]>> = [[[44, 47.4]], [], [[44, 47.4]]];
+type Rail = ['x' | 'z', number, number, number, Array<[number, number]>];
+/** Every glass rail on level `li`: the balcony edges and the open sides of the escalator landings. */
+function railsFor(li: number): Rail[] {
+  const r: Rail[] = [
+    ['x', NZ1, IX0 + PW, PX1, RAIL_GAPS[li]],
+    ['x', SZ0, IX0 + PW, PX1, []],
+    ['z', PX1, IZ0, NZ1, []],
+    ['z', PX1, SZ0, IZ1, []],
+    ['z', IX0 + PW, NZ1, SZ0, li === 1 ? [[NZ1, 387.2]] : []],
+  ];
+  if (li === 1) r.push(['z', 36.4, NZ1, 383.3, []], ['z', 36.4, 386.3, 387.2, []], ['x', 387.2, IX0 + PW, 36.4, []]);
+  else {
+    const zEnd = li === 0 ? 385 : 386.4;
+    r.push(['z', 47.4, NZ1, zEnd, []], ['x', zEnd, 44, 47.4, []]);
+  }
+  return r;
+}
 
 const CANDY = [0xd8202e, 0xf2781e, 0xf4c21b, 0x2a9a4a, 0x2a6ad8, 0x6a3a1e];
 const face = (x: number, z: number, tx: number, tz: number): number => Math.atan2(tx - x, tz - z);
@@ -228,6 +265,7 @@ function candyFigure(k: Kit, x: number, z: number, ry: number, color: number, s:
 // ---------------------------------------------------------------- the room
 export function buildMMsWorldWalkIn(b: WorldBuilder): void {
   const gate = gateOf(IX0, IX1, IZ0, IZ1, CEIL + 0.5, [{ side: 'west', at: DZ, width: DW }]);
+  usableGate(gate);
   const sans = '"Arial Black", Impact, sans-serif';
   const sheet = new SignSheet([2048, 1024]);
   const sTitle = sheet.text(1400, 210, "M&M'S WORLD", '#ffd400', '#3a1a0a', sans, 'LAS VEGAS • FOUR FLOORS OF CHOCOLATE', '#d8202e');
@@ -254,7 +292,40 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
   statue(33.9, 398.8, 0.9, 3.2); // Blue
   statue(57.8, 378.6, 0.9, 3.2); // Orange
   statue(57.8, 401.4, 0.9, 3.2); // Brown
-  b.collider(34, 39.5, 381.7, 383.1, 0, 2.4, true); // the foot of the first escalator
+  // the balconies, their glass rails and the three escalator flights are real: Lou rides up (stairs, both ways) to levels 2, 3 and 4
+  LV.forEach((L, li) => {
+    b.collider(IX0, PX1, IZ0, NZ1, L - PLATE, L);
+    b.collider(IX0, PX1, SZ0, IZ1, L - PLATE, L);
+    b.collider(IX0, IX0 + PW, NZ1, SZ0, L - PLATE, L);
+    if (li === 0) b.collider(44, 47.4, NZ1, 385, L - PLATE, L);
+    if (li === 1) b.collider(IX0 + PW - 1.6, 36.4, NZ1, 387.2, L - PLATE, L);
+    if (li === 2) b.collider(44, 47.4, NZ1, 386.4, L - PLATE, L);
+    for (const [axis, fixed, a0, a1, gaps] of railsFor(li)) {
+      for (const [s0, s1] of railSegs(a0, a1, gaps)) {
+        if (axis === 'x') b.collider(s0, s1, fixed - 0.05, fixed + 0.05, L, L + 1.1, true);
+        else b.collider(fixed - 0.05, fixed + 0.05, s0, s1, L, L + 1.1, true);
+      }
+    }
+  });
+  FLIGHTS.forEach(([xa, ya, xb, yb, z], fi) => {
+    const n = Math.ceil((yb - ya) / 0.38);
+    const dx = (xb - xa) / n;
+    looksUsable('escalator', xa, z, { to: [xb, z], y: ya, toY: yb }); // a flight of stepped colliders: Lou walks up it
+    const topOf = (i: number) => ya + ((yb - ya) * (i + 1)) / n;
+    for (let i = 0; i < n; i++) {
+      const x0 = xa + dx * i;
+      const x1 = x0 + dx;
+      // the first flight is solid from the floor; the other two hang in the air so Lou can walk under them
+      b.collider(Math.min(x0, x1), Math.max(x0, x1), z - 0.62, z + 0.62, fi === 0 ? 0 : topOf(i) - 0.45, topOf(i));
+    }
+    // the glass sides: stepped walls so Lou stays on the flight
+    for (let i = 0; i < n; i += 3) {
+      const j = Math.min(n - 1, i + 2);
+      const xa2 = xa + dx * i;
+      const xb2 = xa + dx * (j + 1);
+      for (const sz of [-0.68, 0.68]) b.collider(Math.min(xa2, xb2), Math.max(xa2, xb2), z + sz - 0.03, z + sz + 0.03, topOf(i) - 0.3, topOf(j) + 0.9, true);
+    }
+  });
   b.collider(47.4, 52.6, 378, 379.8, 0, 2.2, true); // the MY M&M'S station
   b.collider(35.5, 38.5, 399.9, 401.1, 0, 0.9, true); // the tee table
   b.collider(40.7, 42.3, 399.6, 401.2, 0, 1.6, true); // the round racks
@@ -371,7 +442,6 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
 
     // ---- balconies: three levels in a U round the atrium, glass rails, a coloured edge light
     const railCols = [0xd8202e, 0xf4c21b, 0x2a6ad8];
-    const gapsN: Array<Array<[number, number]>> = [[[44, 47.4]], [], [[44, 47.4]]];
     LV.forEach((L, li) => {
       const slab = (x0: number, x1: number, z0: number, z1: number) => {
         k.box(body, 0xd8d0e0, (x0 + x1) / 2, L - PLATE / 2, (z0 + z1) / 2, x1 - x0, PLATE, z1 - z0);
@@ -381,18 +451,12 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
       slab(IX0, PX1, SZ0, IZ1);
       slab(IX0, IX0 + PW, NZ1, SZ0);
       // the landings where the escalators come out
-      if (li === 0 || li === 2) slab(44, 47.4, NZ1, 385);
+      if (li === 0) slab(44, 47.4, NZ1, 385);
+      if (li === 2) slab(44, 47.4, NZ1, 386.4);
       if (li === 1) slab(IX0 + PW - 1.6, 36.4, NZ1, 387.2);
       const edge = railCols[li];
       const rail = (axis: 'x' | 'z', fixed: number, a0: number, a1: number, gaps: Array<[number, number]> = []) => {
-        let cur = a0;
-        const segs: Array<[number, number]> = [];
-        for (const [g0, g1] of [...gaps].sort((p, q) => p[0] - q[0])) {
-          if (g0 > cur) segs.push([cur, Math.min(g0, a1)]);
-          cur = Math.max(cur, g1);
-        }
-        if (cur < a1) segs.push([cur, a1]);
-        for (const [s0, s1] of segs) {
+        for (const [s0, s1] of railSegs(a0, a1, gaps)) {
           const len = s1 - s0;
           if (len < 0.1) continue;
           const mid = (s0 + s1) / 2;
@@ -407,11 +471,7 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
           }
         }
       };
-      rail('x', NZ1, IX0 + PW, PX1, gapsN[li]);
-      rail('x', SZ0, IX0 + PW, PX1);
-      rail('z', PX1, IZ0, NZ1);
-      rail('z', PX1, SZ0, IZ1);
-      rail('z', IX0 + PW, NZ1, SZ0, li === 1 ? [[NZ1, 387.2]] : []);
+      for (const [axis, fixed, a0, a1, gaps] of railsFor(li)) rail(axis, fixed, a0, a1, gaps);
     });
     // escalators: three flights, ground → 2 → 3 → 4
     const escalator = (xa: number, ya: number, xb: number, yb: number, z: number) => {
@@ -432,9 +492,7 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
         k.box(glow, 0x2a2a30, cx, cy + 0.98, z + sz, len, 0.08, 0.1, 0, 0, rz);
       }
     };
-    escalator(34.4, 0.1, 45, LV[0], 382.4);
-    escalator(45, LV[0], 35.2, LV[1], 384.0);
-    escalator(35.2, LV[1], 45, LV[2], 385.6);
+    for (const [xa, ya, xb, yb, z] of FLIGHTS) escalator(xa, ya, xb, yb, z);
 
     // ---- the hanging mobile of giant candies (turns slowly)
     const mobile = new THREE.Group();

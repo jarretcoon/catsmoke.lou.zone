@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { WorldBuilder } from './builder';
+import { viewer, type WorldBuilder } from './builder';
 import { noteParkedGroup } from './carPool';
 import { buildBoxTruck } from './trucks';
 import { spawnBoxTruck } from './rig';
-import { stairs } from './buildings';
+import { glowMaterial, stairs } from './buildings';
 import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
+import { decor } from './usable';
 import { CUT } from './i15Cut';
+import { kovalEastLamps } from './sphereSiteLayout';
 import { spawnExcavator } from './worksites';
 
 /**
@@ -103,6 +105,12 @@ export function lampGlow(b: WorldBuilder): THREE.MeshStandardMaterial {
   if (glowMat) return glowMat;
   glowMat = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0.1, roughness: 0.3 }), 0.08, 2.6);
   return glowMat;
+}
+/** A parking garage's lit ceiling tubes and its stair-tower window: a warm white that stays under the bloom threshold (0.9). Real garages are dim from the street;
+ *  these were lampGlow's 2.6, which bloomed the whole deck into a white block and the tower's strip into a beam. */
+export const GARAGE_GLOW_NIGHT = 0.6;
+export function garageGlow(b: WorldBuilder): THREE.MeshStandardMaterial {
+  return glowMaterial(b, 0xffd9a0, 0x1c2430, 0.05, GARAGE_GLOW_NIGHT);
 }
 let signGlowRegistered = false;
 export function signs(b: WorldBuilder): THREE.MeshStandardMaterial {
@@ -389,9 +397,14 @@ function constructionFence(b: WorldBuilder, x0: number, z0: number, x1: number, 
   b.collider(Math.min(x0, x1) - (alongX ? 0 : 0.1), Math.max(x0, x1) + (alongX ? 0 : 0.1), Math.min(z0, z1) - (alongX ? 0.1 : 0), Math.max(z0, z1) + (alongX ? 0.1 : 0), 0, h, true);
 }
 /** Wooden utility poles with crossarms and sagging three-wire spans, from (x,z0) to (x,z1). */
-function utilityLine(b: WorldBuilder, x: number, z0: number, z1: number, span = 32): void {
+/** `clear`: z ranges (a cross street's mouth) a pole must not stand in: it moves to the nearer end of the range and the wires span the longer gap. */
+function utilityLine(b: WorldBuilder, x: number, z0: number, z1: number, span = 32, clear: Array<[number, number]> = []): void {
   const zs: number[] = [];
-  for (let z = z0; z <= z1 + 0.1; z += span) zs.push(z);
+  for (let z = z0; z <= z1 + 0.1; z += span) {
+    let pz = z;
+    for (const [a, c] of clear) if (pz > a && pz < c) pz = pz - a < c - pz ? a : c;
+    zs.push(pz);
+  }
   const wire = K.rubber;
   for (let i = 0; i < zs.length; i++) {
     const z = zs[i];
@@ -511,6 +524,7 @@ export function loadingDock(b: WorldBuilder, x0: number, x1: number, z0: number,
     else g.position.set(faceC, 0, a);
     g.rotation.y = rot;
     b.add(clutter(g));
+    decor('door', g.position.x + Math.sin(rot) * 1.5, g.position.z + Math.cos(rot) * 1.5, 'loading-dock roll-up door: back of house, a truck backs into it, nobody walks in');
     if (trucks.includes(i)) {
       const ci = Math.floor(R() * 4);
       const si = Math.floor(R() * 4);
@@ -577,6 +591,7 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
   g.position.set(x, 0, z);
   g.rotation.y = rot;
   b.add(clutter(g));
+  decor('door', x + Math.sin(rot) * 1.5, z + Math.cos(rot) * 1.5, 'employee entrance: back of house, staff only (the smoking area beside it is the scenery)');
   lightPool(b, x + Math.sin(rot) * 2, z + Math.cos(rot) * 2, 6);
   // smoking area: concrete pad, bench, two urns, a sign, butts on the ground, two smokers pacing
   const sx = x + smokeDx;
@@ -602,6 +617,60 @@ export function employeeEntrance(b: WorldBuilder, x: number, z: number, rot: num
   }
   b.crowd.tourists.push({ pts: [[sx - 1.5, sz], [sx + 1.2, sz - 0.3]], prop: 'cig' }, { pts: [[sx + 0.5, sz + 1.0], [sx - 0.8, sz + 1.2], [sx, sz - 0.5]], prop: 'cig' });
   b.pickup(sx, 0.4, sz, 3, 'Break-Room Pack', false);
+}
+
+/**
+ * A garage's entrance arm: it lifts when Lou walks up to it or a car he is driving pulls up, and drops again behind him.
+ * One updater runs all the arms; each arm is its own mesh (userData.dynamic keeps the static bake from merging it into the wall).
+ */
+interface GateArm {
+  arm: THREE.Mesh;
+  x: number;
+  z: number;
+  open: number;
+}
+const gateArms = new WeakMap<WorldBuilder, GateArm[]>();
+const GATE_ARM_LEN = 3.4;
+function gateArm(b: WorldBuilder, px: number, pz: number): void {
+  const geo = new THREE.BoxGeometry(GATE_ARM_LEN, 0.08, 0.08);
+  geo.translate(GATE_ARM_LEN / 2, 0, 0); // hinged at the post end
+  const arm = new THREE.Mesh(geo, mat(0xf2f2f0, 0.5));
+  arm.position.set(px, 1.0, pz);
+  arm.castShadow = false;
+  arm.receiveShadow = true;
+  arm.userData.dynamic = true;
+  b.add(arm);
+  let list = gateArms.get(b);
+  if (!list) {
+    const arms: GateArm[] = [];
+    list = arms;
+    gateArms.set(b, arms);
+    b.every((dt) => {
+      for (const g of arms) {
+        // Lou on foot at street level within 4 m, or the car he drives pulling up to the post
+        const cx = viewer.cat.x - g.x;
+        const cz = viewer.cat.z - g.z;
+        let want = cx * cx + cz * cz < 16 && viewer.cat.y < 2.5;
+        if (!want && viewer.car.on && viewer.car.y < 2.5) {
+          const dx = viewer.car.x - g.x;
+          const dz = viewer.car.z - g.z;
+          const r = 3 + viewer.car.hl;
+          want = dx * dx + dz * dz < r * r;
+        }
+        const target = want ? 1 : 0;
+        if (g.open === target) continue;
+        g.open = Math.max(0, Math.min(1, g.open + (target > g.open ? dt : -dt) / 0.7));
+        g.arm.rotation.z = g.open * g.open * (3 - 2 * g.open) * 1.45;
+      }
+    });
+    b.onReset(() => () => {
+      for (const g of arms) {
+        g.open = 0;
+        g.arm.rotation.z = 0;
+      }
+    });
+  }
+  list.push({ arm, x: px, z: pz, open: 0 });
 }
 
 /** Open parking garage with walkable decks, alternating ramps, stair tower, cars, lights and signage. */
@@ -644,7 +713,7 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
         }
       }
       if (k > 0 || levels > 0) {
-        for (let x = x0 + 6; x < x1 - 5; x += 8) for (let z = z0 + 4; z < z1 - 3; z += 9) part(b.root, BX(1.2, 0.06, 0.14), lampGlow(b), x, y + H - 0.33, z);
+        for (let x = x0 + 6; x < x1 - 5; x += 8) for (let z = z0 + 4; z < z1 - 3; z += 9) part(b.root, BX(1.2, 0.06, 0.14), garageGlow(b), x, y + H - 0.33, z);
       }
     }
     // perimeter parapets (low, walkable-over for a cat) on the decks
@@ -697,7 +766,7 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   const sx = x1 - 2.5;
   const sz = z1 + 2.4;
   b.box(sx, 0, sz, 4.6, top + 3.2, 4.4, K.stucco, true);
-  b.add(new THREE.Mesh(BX(1.2, top + 1.5, 0.08), lampGlow(b)), sx, (top + 1.5) / 2 + 0.6, sz + 2.22);
+  b.add(new THREE.Mesh(BX(0.8, top + 1.5, 0.08), garageGlow(b)), sx, (top + 1.5) / 2 + 0.6, sz + 2.22);
   // walkable stair up the outside of the tower is the ramps; a sign on the street face
   const sign = new THREE.Mesh(signGeometry('garage', 6, 0.72, 0.12), signs(b));
   const cx = (x0 + x1) / 2;
@@ -711,9 +780,9 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   // entrance arm gate + ticket booth at the ramp foot
   const gate = new THREE.Group();
   part(gate, BX(0.5, 1.1, 0.5), K.yellow, 0, 0.55, 0);
-  part(gate, BX(3.4, 0.08, 0.08), mat(0xf2f2f0, 0.5), 1.8, 1.0, 0);
   gate.position.set(bayW[0] - 0.1, 0, zA - 1.5);
   b.add(clutter(gate));
+  gateArm(b, bayW[0], zA - 1.5);
   b.building(cx, cz, x1 - x0, z1 - z0, '#9a958c', label);
   b.zone(label, x0, x1, z0, z1 + 4.6);
   b.pickup(x0 + 3, top + 0.4, z1 - 3, 3, `${label} Roof Pack`, false);
@@ -884,12 +953,14 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
   b.add(new THREE.Mesh(worldPlane(2.0, 343, X + 5.8, 0.04, 182.5, 1, 1), K.concrete));
   for (let z = -390; z < 350; z += 38) {
     if (Math.abs(z) < 16 || Math.abs(z - 221) < 14) continue;
+    // the Caesars service road leaves Sinatra Dr at z -127..-118: the pole there stands just north of its mouth, not in it
+    const pz = z > -127 && z < -118 ? -127.8 : z;
     const l = cobraLight(b);
-    l.position.set(X + 5.4, 0, z);
+    l.position.set(X + 5.4, 0, pz);
     l.rotation.y = Math.PI;
     b.add(l);
-    b.collider(X + 5.2, X + 5.6, z - 0.2, z + 0.2, 0, 9, true);
-    lightPool(b, X + 2.6, z, 12);
+    b.collider(X + 5.2, X + 5.6, pz - 0.2, pz + 0.2, 0, 9, true);
+    lightPool(b, X + 2.6, pz, 12);
   }
   // (the sound wall stops where I-15 drops into its trench: interstate.ts gives that its own retaining wall and fence)
   for (const [z0, z1] of [[-402, CUT.zA - 4]]) {
@@ -904,7 +975,7 @@ function buildWestBack(b: WorldBuilder, R: () => number): void {
   berm(b, X + 7.7, -396, -335, 11);
   berm(b, X + 7.7, 125, 180, 13);
   berm(b, X + 7.7, 232, 298, 14);
-  utilityLine(b, -171.6, -380, 380, 38);
+  utilityLine(b, -171.6, -380, 380, 38, [[-10.6, 10.6]]); // not in Flamingo Rd (z -9.8..9.8)
 
   // ---- TI back lot
   surfaceLot(b, -156, -133, -398, -330, 101, 0.55, 'TI Self-Park');
@@ -991,14 +1062,14 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
     [11, 432],
   ]) serviceRoad(b, X - 0.01, z0, X + 0.01, z1, z0 === -296 ? 'Koval Ln' : undefined);
   b.zone('Koval Ln', X - 5, X + 5, -296, 432);
-  for (let z = -282; z < 430; z += 36) {
-    if (Math.abs(z) < 14) continue;
+  // the lamps' spots are sphereSiteLayout.ts's (the unit test keeps every one off the roads and crossings; the first used to stand in Westchester Dr)
+  for (const lamp of kovalEastLamps()) {
     const l = cobraLight(b);
-    l.position.set(X + 5.4, 0, z);
-    l.rotation.y = Math.PI;
+    l.position.set(lamp.x, 0, lamp.z);
+    l.rotation.y = lamp.rot;
     b.add(l);
-    b.collider(X + 5.2, X + 5.6, z - 0.2, z + 0.2, 0, 9, true);
-    lightPool(b, X + 2.6, z, 12);
+    b.collider(lamp.x - 0.2, lamp.x + 0.2, lamp.z - 0.2, lamp.z + 0.2, 0, 9, true);
+    lightPool(b, lamp.x - 2.8, lamp.z, 12);
   }
   utilityLine(b, 199.5, -60, 428, 36);
   streetName(b, 'koval', X - 5.2, -12.5, -Math.PI / 2);

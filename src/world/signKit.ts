@@ -3,6 +3,7 @@ import { viewer } from './builder';
 import type { WorldBuilder } from './builder';
 import { LedBoard } from './textures';
 import { chaseBulbMaterial, mat } from './props';
+import { releaseAfterUpload, reviveCanvas } from './textureKeep';
 
 /**
  * Shared kit for the Strip's landmark signs. Everything static is drawn into two 2048² atlases so
@@ -47,6 +48,8 @@ interface Page {
   x: number;
   y: number;
   rowH: number;
+  /** What was drawn into the page, in order: the page is painted again from this if its canvas was given back (textureKeep.ts). */
+  jobs: Array<[Region, (ctx: CanvasRenderingContext2D, w: number, h: number) => void]>;
 }
 
 export interface Region {
@@ -76,8 +79,10 @@ class Atlas {
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
-    const p: Page = { canvas, ctx, tex, mat: this.makeMat(tex), x: PAD, y: PAD, rowH: 0 };
+    const p: Page = { canvas, ctx, tex, mat: this.makeMat(tex), x: PAD, y: PAD, rowH: 0, jobs: [] };
     this.pages.push(p);
+    // the signs are painted at build time and only sampled after that: the canvas is given back once the GPU has the page
+    releaseAfterUpload(tex, (cv) => this.replay(p, cv), 'signKit atlas page');
     return p;
   }
 
@@ -99,7 +104,13 @@ class Atlas {
 
   /** Draw into a region (clipped, origin at the region's top-left) and flag the page for upload. */
   draw(r: Region, fn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): void {
-    const { ctx } = r.page;
+    reviveCanvas(r.page.tex); // a page whose canvas was given back gets its picture first
+    this.paint(r.page.ctx, r, fn);
+    r.page.jobs.push([r, fn]);
+    r.page.tex.needsUpdate = true;
+  }
+
+  private paint(ctx: CanvasRenderingContext2D, r: Region, fn: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): void {
     ctx.save();
     ctx.beginPath();
     ctx.rect(r.x, r.y, r.w, r.h);
@@ -107,7 +118,16 @@ class Atlas {
     ctx.translate(r.x, r.y);
     fn(ctx, r.w, r.h);
     ctx.restore();
-    r.page.tex.needsUpdate = true;
+  }
+
+  /** Paint a page again from everything drawn into it (a blank canvas of S x S). */
+  private replay(p: Page, canvas: HTMLCanvasElement): void {
+    const ctx = canvas.getContext('2d')!;
+    if (this.clear) {
+      ctx.fillStyle = this.clear;
+      ctx.fillRect(0, 0, S, S);
+    }
+    for (const [r, fn] of p.jobs) this.paint(ctx, r, fn);
   }
 }
 

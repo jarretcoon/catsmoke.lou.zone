@@ -20,8 +20,6 @@ import { driveLed, fitFont, goldGradient, letterFace, letters, neonPanel, placed
 
 const HORSESHOE_SHOWS: LedShow[] = [
   { name: 'WSOP', sub: 'HORSESHOE • LAS VEGAS', color: '#7a0a10', art: 'magic' },
-  { name: 'OLE RED', sub: 'HORSESHOE • LAS VEGAS', color: '#8a1a1a', art: 'band' },
-  { name: 'JUBILEE!', sub: 'HORSESHOE • LAS VEGAS', color: '#5a1a6a', art: 'singer' },
 ];
 
 /** The Horseshoe corner tower: three LED faces round a core, a red crown with the gold horseshoe and name. */
@@ -46,6 +44,7 @@ export function horseshoeLedTower(b: WorldBuilder, x: number, z: number): void {
   core.rotation.y = Math.PI / 3 + Math.PI / 2;
   b.add(core);
   driveLed(b, led, x, y0 + fh / 2, z);
+  led.promises(x, z); // the show slide: WSOP (the poker room's tables answer to it)
   // base and legs
   b.add(mesh(new THREE.CylinderGeometry(apo * 2 + 0.15, apo * 2 + 0.25, y0, 3), frame, x, y0 / 2, z, true)).rotation.y = Math.PI / 3 + Math.PI / 2;
   b.collider(x - apo * 2, x + apo * 2, z - apo * 2, z + apo * 2, 0, y0 + fh, true);
@@ -163,7 +162,6 @@ function crest(ctx: CanvasRenderingContext2D, w: number, h: number): void {
 const VANDERPUMP_SHOWS: LedShow[] = [
   { name: 'VANDERPUMP', sub: 'HOTEL • CASINO • LAS VEGAS', color: '#7a4b65', art: 'singer' },
   { name: 'SOLEIA BEACH', sub: 'ROOFTOP POOL • DAYLIFE', color: '#a41b32', art: 'dj' },
-  { name: "GIADA", sub: 'THE CROMWELL • LAS VEGAS', color: '#2a1a2a', art: 'singer' },
 ];
 
 /**
@@ -172,7 +170,7 @@ const VANDERPUMP_SHOWS: LedShow[] = [
  * awnings with gold trim on the Strip face.
  */
 export function vanderpumpFront(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, h: number): void {
-  const led = new LedBoard('THE VANDERPUMP', ['HOTEL • CASINO', "GIADA • ON THE CORNER", 'SOLEIA BEACH ROOFTOP', 'CAESARS REWARDS'], ['#7a4b65', '#e6037b', '#a41b32', '#1e1e20'], 512, 192).withShows(VANDERPUMP_SHOWS);
+  const led = new LedBoard('THE VANDERPUMP', ['HOTEL • CASINO', 'SOLEIA BEACH ROOFTOP', 'CAESARS REWARDS'], ['#7a4b65', '#e6037b', '#a41b32', '#1e1e20'], 512, 192).withShows(VANDERPUMP_SHOWS);
   const m = new THREE.MeshBasicMaterial({ map: led.tex });
   const y0 = 3.8;
   const lh = 3.2;
@@ -182,6 +180,7 @@ export function vanderpumpFront(b: WorldBuilder, x0: number, x1: number, z0: num
   const south = mesh(new THREE.PlaneGeometry(10, lh), m, x0 + 5.2, y0 + lh / 2, z1 + 0.42);
   b.add(south);
   driveLed(b, led, x0, y0 + lh / 2, z1);
+  led.promises(x0, z1, [], { VANDERPUMP: false, 'SOLEIA BEACH': false }); // the hotel and its pool are places, not tickets
   const black = mat(0x141416, 0.45, 0.4);
   const gold = mat(0xb8903c, 0.3, 0.85);
   b.add(mesh(new THREE.BoxGeometry(0.6, lh + 0.5, 10.6), black, x0 - 0.12, y0 + lh / 2, z1 - 5.2));
@@ -222,6 +221,7 @@ export function linqPylon(b: WorldBuilder, x: number, z: number): void {
     b.add(placed(neonPanel(b, 'LINQ', w + 0.2, 1.3, { style: 'sans', color: '#2fe0e6', fill: '#eaffff', depth: 0.1, size: 0.8, spacing: 0.1 }), x, y0 + h + 1.4, z + s * 0.48, s > 0 ? 0 : Math.PI));
   }
   driveLed(b, led, x, y0 + h / 2, z);
+  led.promises(x, z, [["O'SHEAS"]]); // HIGH ROLLER is a ride, IN-N-OUT a restaurant: neither is a shop spot
 }
 
 /** Hexagon-tiled box (mauve and grey on white) with THE LINQ in thin white letters; magenta at night. */

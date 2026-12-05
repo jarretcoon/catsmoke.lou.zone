@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -7,6 +8,7 @@ import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedTree } from './walkinKit';
 import './walkinCatalogs2';
 import './walkinCatalogsDoors';
+import { sofaSeats } from './seats';
 
 /*
  * Fontainebleau Las Vegas, walk-in (build 6). The resort (opened December 2023) is mid-century modern
@@ -267,6 +269,8 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
   // sofas in the lobby
   b.collider(ix0 + 0.8, ix0 + 2.3, -748.8, -743.2, 0, 0.9, true);
   b.collider(36.0, 38.2, -748, -745, 0, 0.5);
+  sofaSeats(b, ix0 + 1.5, -746, Math.PI / 2, 5.4, 0.49, [-0.9, 0, 0.9]); // the lobby sofas are seats (three guests on the first)
+  sofaSeats(b, 33.5, -741.6, Math.PI, 3.2, 0.49);
 
   // ---- dressing (lazy, door-gated) ----
   const sheet = new SignSheet([1024, 768]);
@@ -311,6 +315,7 @@ export function buildFontainebleauWalkIn(b: WorldBuilder): void {
     k.at(ix1 - 0.4, 5.6, -745.8, -Math.PI / 2, () => monolith(k, 7.6, 3.0));
     // desk body: white counter, brass base, blue light line, three clerks
     k.box(vcMat(0.4), 0xf4f1ea, 43.2, 0.58, -745, 1.6, 1.16, 8.8);
+    looksUsable('desk', 41.4, -745); // the front desk, guest side (west)
     k.box(vcMat(0.2, 0.3), 0x16161a, 43.2, 1.19, -745, 1.8, 0.06, 9.0);
     k.box(glowMat(), 0x7ab8ff, 42.38, 0.1, -745, 0.03, 0.06, 8.6);
     k.box(vcMat(0.3, 0.8), 0xc9a24a, 42.4, 0.6, -745, 0.04, 1.0, 8.6);

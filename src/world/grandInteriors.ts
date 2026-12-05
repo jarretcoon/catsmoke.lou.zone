@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer } from './builder';
 import type { WorldBuilder } from './builder';
 import { makeCarpetTexture } from './textures';
 import { basic, mat, mesh } from './props';
+import { sofaSeats } from './seats';
 import { gateOpen, type GateBox } from './interiorKit';
 import {
   bellagioMarbleTexture,
@@ -535,6 +537,7 @@ export function buildBellagioLobby(b: WorldBuilder): void {
   k.box(marbleWhite(), deskX, 1.14, 81, 1.5, 0.08, 18.3);
   k.box(gilt, deskX + 0.62, 0.95, 81, 0.04, 0.08, 18);
   k.box(gilt, deskX + 0.62, 0.15, 81, 0.04, 0.1, 18);
+  looksUsable('desk', deskX + 1.8, 81); // the front desk, guest side
   b.collider(deskX - 0.75, deskX + 0.75, 72, 90, 0, 1.18, true);
   fixtureSpot(b, { catalog: deskCatalog('Bellagio'), label: 'Bellagio Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: deskX, z: 73, ex: deskX, ez: 89, radius: 2.4 });
   const panel = mat(0x5a3a22, 0.5, 0.1);
@@ -576,6 +579,7 @@ export function buildBellagioLobby(b: WorldBuilder): void {
     k.box(velvet, -115.5, 0.3, z, 1.0, 0.6, 3.2);
     k.box(velvet, -115.05, 0.75, z, 0.25, 0.9, 3.2);
     b.collider(-116, -114.9, z - 1.6, z + 1.6, 0, 0.6);
+    sofaSeats(b, -115.5, z, -Math.PI / 2, 3.2, 0.6); // a settee: the back is on the east side, so Lou faces west
   }
 
   // ---- Fiori di Como: ~2,000 glass blossoms and trumpets (two instanced draws) ----
