@@ -36,6 +36,8 @@ interface Front {
  */
 const FRONTS: Front[] = [
   // ---- west side, north → south
+  { z0: -990, z1: -952, side: -1, color: 0xffc070, k: 0.7 }, // Bonanza Gift Shop, Allure, the motel signs north of Sahara Ave
+  { z0: -918, z1: -860, side: -1, color: 0xc8d0ff, k: 0.45 }, // the Festival Grounds and the Hilton Grand Vacations tower: cool white
   { z0: -470, z1: -412, side: -1, color: 0xa8c8ff, k: 0.7 }, // Fashion Show: white LED + The Cloud screen
   { z0: -404, z1: -330, side: -1, color: 0xffb04a, k: 0.85 }, // Treasure Island: amber sign, Sirens' Cove
   { z0: -326, z1: -186, side: -1, color: 0xc89070, k: 0.18 }, // Hard Rock site (ex-Mirage): mostly dark
@@ -52,6 +54,8 @@ const FRONTS: Front[] = [
   { z0: 372, z1: 428, side: -1, color: 0xff7a52, k: 0.9 }, // New York-New York
   { z0: 456, z1: 560, side: -1, color: 0xff6a5a, k: 0.85 }, // Excalibur
   // ---- east side, north → south
+  { z0: -990, z1: -952, side: 1, color: 0xffe0a0, k: 0.7 }, // Walgreens, McDonald's, the chapels north of Sahara Ave
+  { z0: -918, z1: -850, side: 1, color: 0xffb060, k: 0.9 }, // SAHARA Las Vegas: the gold porte-cochère and the LED-wrapped tower
   { z0: -470, z1: -424, side: 1, color: 0xffb878, k: 0.45 }, // Wynn (behind its mountain)
   { z0: -404, z1: -306, side: 1, color: 0xffd8a0, k: 0.8 }, // The Palazzo
   { z0: -304, z1: -226, side: 1, color: 0xffc070, k: 0.95 }, // The Venetian
@@ -82,6 +86,11 @@ export interface StreetGlowOptions {
   sheen: number;
   /** Extra diffuse response added to the albedo (dark asphalt still shows light it receives). */
   lift?: number;
+  /**
+   * How much of the frontage glow still reaches the surface far from the Boulevard (0 = it dies away with distance, the Boulevard's own
+   * asphalt; 0.6 = a cross street keeps the city's glow all the way along, so it is a dim road and not a black strip).
+   */
+  floor?: number;
 }
 
 export class StreetGlow {
@@ -113,6 +122,7 @@ export class StreetGlow {
     this.shared.uSgZ0.value = z0;
     this.shared.uSgZLen.value = z1 - z0;
     this.shared.uSgPoleX.value = poleX;
+    boulevardGlow = this;
   }
 
   /** Curb poles stand on a regular grid (first at `z0`, every `step` m) with some skipped near crossings. */
@@ -224,6 +234,7 @@ export class StreetGlow {
       uSgPools: { value: opts.pools },
       uSgSheen: { value: opts.sheen },
       uSgLift: { value: opts.lift ?? 0 },
+      uSgFloor: { value: opts.floor ?? 0 },
     };
     const shared = this.shared;
     mat.onBeforeCompile = (shader) => {
@@ -235,16 +246,26 @@ export class StreetGlow {
         .replace('#include <common>', `#include <common>\n${GLOW_PARS}`)
         .replace('#include <opaque_fragment>', `${GLOW_MAIN}\n#include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey = () => 'street-glow-1';
+    mat.userData.streetGlow = true; // the static bake folds plain colours into one shared vertex-coloured material, which would drop this shader
+    mat.customProgramCacheKey = () => 'street-glow-2';
     mat.needsUpdate = true;
   }
+}
+
+/** The Boulevard's glow (strip.ts makes it first): other districts' roads borrow it so their asphalt is lit the same way. */
+let boulevardGlow: StreetGlow | null = null;
+
+/** Give a road or lot material (flat, y up) the Boulevard's night glow. Does nothing when no Boulevard glow exists (a lab scene). */
+export function glowGround(mat: THREE.MeshStandardMaterial, opts: StreetGlowOptions): THREE.MeshStandardMaterial {
+  boulevardGlow?.apply(mat, opts);
+  return mat;
 }
 
 const GLOW_PARS = /* glsl */ `
 varying vec3 vSgWorld;
 uniform sampler2D uSgTex;
 uniform float uSgNight, uSgZ0, uSgZLen, uSgPole0, uSgPoleStep, uSgPoleX, uSgFront;
-uniform float uSgFill, uSgPools, uSgSheen, uSgLift;
+uniform float uSgFill, uSgPools, uSgSheen, uSgLift, uSgFloor;
 vec3 sgRow(float z, float row) {
   return texture2D(uSgTex, vec2(clamp((z - uSgZ0) / uSgZLen, 0.0, 1.0), (row + 0.5) / 4.0)).rgb * 2.0;
 }
@@ -274,7 +295,7 @@ if (uSgNight > 0.001) {
   // frontage spill: blurred frontage colour, falling off away from each side
   float dW = abs(sgP.x + uSgFront);
   float dE = abs(uSgFront - sgP.x);
-  vec3 sgFill = sgRow(sgP.z, 2.0) / (1.0 + dW * dW * 0.006) + sgRow(sgP.z, 3.0) / (1.0 + dE * dE * 0.006);
+  vec3 sgFill = sgRow(sgP.z, 2.0) * max(1.0 / (1.0 + dW * dW * 0.006), uSgFloor) + sgRow(sgP.z, 3.0) * max(1.0 / (1.0 + dE * dE * 0.006), uSgFloor);
   // street-lamp pools: the two nearest pole rows on each curb (twin lanterns 1.55 m either side of the pole)
   float sgK = floor((sgP.z - uSgPole0) / uSgPoleStep + 0.5);
   float sgPools = 0.0;
