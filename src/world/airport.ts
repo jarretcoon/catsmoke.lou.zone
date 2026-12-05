@@ -11,8 +11,9 @@ import { noteParkedCar } from './carPool';
 import { buildSlots, slotBankSpots, type SlotPlacement } from './interiorKit';
 import { basic, car, mat, mesh, neonSign, palmPieces } from './props';
 import type { CarKind } from './props';
-import { xFromO, zFromS } from './strip';
+import { STRIP, xFromO, zFromS } from './strip';
 import { lazyInterior } from './themedKit';
+import { decor, looksUsable } from './usable';
 
 /**
  * Harry Reid International Airport (LAS), just east and south-east of the Welcome sign.
@@ -662,6 +663,14 @@ function buildParked(b: WorldBuilder): void {
     body.setColorAt(i, _col.setHex(p.liv.body));
     accent.setColorAt(i, _col.setHex(p.liv.accent));
   });
+  // the usable check: a parked jet is a prop vehicle Lou might try to board. Terminal 1's third gate is the boardable one (its flight is the
+  // podium's seat rideable), so it is left out; the ramp jets are reachable (the airfield fence ends 3.8 m short of the map edge); the far piers,
+  // the D gates, Terminal 3 and the Tropicana hangar stand past the east map edge, where Lou cannot walk.
+  parked.forEach((p, i) => {
+    if (i === gateSlot) return;
+    if (p.x < STRIP.flamingoEast - 2) looksUsable('vehicle', p.x, p.z);
+    else decor('vehicle', p.x, p.z, 'past the east map edge (backdrop.ts walls x > flamingoEast - 2): scenery Lou cannot reach');
+  });
   parkedMeshes = [body, accent, fixed, gear];
   for (const im of [body, accent, fixed, gear]) {
     im.computeBoundingSphere();
@@ -1269,6 +1278,7 @@ function buildGates(b: WorldBuilder, mg: Merger): void {
     // Ground crew kit: tug + baggage carts, belt loader, catering truck (gates 1-2 get the live turnover: gateTurnover.ts)
     const tz = GATE_NOSE_Z + 19;
     if (i >= 2) mg.box(mat(0x2a6ad8, 0.5), gx + 5.5, 0.6, tz, 1.4, 1.0, 2.2);
+    if (i >= 2) looksUsable('vehicle', gx + 5.5, tz); // the tug
     if (i >= 2) mg.box(mat(0x2a2d33, 0.4), gx + 5.5, 1.35, tz - 0.4, 1.2, 0.6, 1.0);
     for (let c = 0; c < (i >= 2 ? 3 : 0); c++) {
       mg.box(mat(0x5a6068, 0.6), gx + 5.5, 0.55, tz + 2.6 + c * 2.6, 1.4, 0.3, 2.2);
@@ -1280,10 +1290,12 @@ function buildGates(b: WorldBuilder, mg: Merger): void {
       belt.rotateX(0.32);
       mg.at(mat(0x1a1c20, 0.7), belt, gx + 2.2, 1.6, GATE_NOSE_Z + 6.5);
       mg.box(mat(0xf2c400, 0.6), gx + 2.2, 0.5, GATE_NOSE_Z + 8.6, 1.4, 0.8, 3.0);
+      looksUsable('vehicle', gx + 2.2, GATE_NOSE_Z + 8.6); // the belt loader
     }
     if (i === 0) {
       mg.box(mat(0xf4f4f2, 0.5), gx + 3.4, 1.0, GATE_NOSE_Z + 1.6, 2.2, 1.6, 4.0);
       mg.box(mat(0xf4f4f2, 0.5), gx + 3.4, 2.9, GATE_NOSE_Z + 2.2, 2.3, 2.0, 3.0);
+      looksUsable('vehicle', gx + 3.4, GATE_NOSE_Z + 2.2); // the catering truck
     }
     // Wing-walker cones
     for (const s of [-1, 1]) mg.add(new THREE.ConeGeometry(0.2, 0.6, 8).translate(gx + s * 10.5, 0.3, GATE_NOSE_Z + 16), mat(0xff6a00, 0.6));
@@ -1323,6 +1335,7 @@ function buildSignature(b: WorldBuilder, mg: Merger): void {
   for (const [x, z, yaw, liv] of jets) parked.push({ x, z, yaw, liv, scale: 0.52 });
   mg.box(mat(0xf2c400, 0.6), 92, 1.2, 958, 2.4, 2.0, 6.0);
   mg.beam(mat(0xb8bcc2, 0.4, 0.6), v3(90.8, 1.6, 955), v3(90.8, 1.6, 961), 0.9, 12);
+  looksUsable('vehicle', 92, 958); // the fuel truck
   for (const x of [62, 110]) {
     mg.beam(mat(0x8a9096, 0.5, 0.5), v3(x, 0, 962), v3(x, 12, 962), 0.2, 8, 0.14);
     lights.add(v3(x, 12, 961.6), C_SODIUM, 1.2, 1.2);

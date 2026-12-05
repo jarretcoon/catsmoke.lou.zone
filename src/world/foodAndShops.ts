@@ -5,6 +5,7 @@ import { stairs } from './buildings';
 import { buildInNOut, buildWhataburger } from './food';
 import { basic, mat, mesh, neonSign, palmTree, planter } from './props';
 import { LedBoard, makePaverTexture } from './textures';
+import { looksUsable } from './usable';
 
 /**
  * Real Strip food + ABC Stores (Nov 2026):
@@ -122,6 +123,7 @@ function buildBlvd(b: WorldBuilder): void {
     cab.position.y = cabY + 1.3;
   });
   const top = roofY + 0.6;
+  looksUsable('escalator', 22, 307.5, { to: [24, 297], y: 0, toY: top }); // the glass elevator to the rooftop (the grand stair beside it is just stairs)
   b.rideables.push(
     {
       id: 'blvd-up',

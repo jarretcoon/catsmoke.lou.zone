@@ -9,6 +9,7 @@ import { ashUrn, bench, desertPlantKit, mat, palmTree } from './props';
 import { asphaltMaterial, lightPoolMaterial, litterGeometry, litterMaterial, parkingLotMaterial, registerStreetTick, roadStripGeometry, serviceRoadMaterial, signGeometry, signMaterial, worldPlane } from './streetTextures';
 import { rng } from './textures';
 import { CUT } from './i15Cut';
+import { looksUsable } from './usable';
 
 /**
  * Back of house: what's behind the resorts on the real Strip.
@@ -1100,6 +1101,7 @@ function buildEastBack(b: WorldBuilder, R: () => number): void {
   ex.rotation.y = 0.6;
   b.add(ex);
   b.collider(147, 153, 318, 326, 0, 3.4, true);
+  looksUsable('vehicle', 150, 322); // the lot's east side is open: Lou can walk up to it
   for (let i = 0; i < 4; i++) {
     const pile = new THREE.Mesh(new THREE.ConeGeometry(3 + i, 2 + i * 0.4, 9), mat(0xa88a62, 0.98));
     pile.position.set(140 + i * 8, 1 + i * 0.2, 345 - (i % 2) * 18);

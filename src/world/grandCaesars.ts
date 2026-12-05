@@ -4,6 +4,7 @@ import { mat, mesh } from './props';
 import { cofferTexture, paintedSkyMaterial, romanFacadeAtlas, signAtlas } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, statue, texFloor, texMat } from './grandInteriors';
 import { makePaverTexture } from './textures';
+import { looksUsable } from './usable';
 
 /**
  * Caesars Palace, indoors:
@@ -361,6 +362,7 @@ export function buildForumShops(b: WorldBuilder): void {
     return Math.atan2(-Math.sin(a), Math.cos(a));
   };
   const bottom = helix(0, (rIn + rOut) / 2);
+  looksUsable('escalator', bottom.x, bottom.z + 1, { to: [ex, (landZ0 + landZ1) / 2], y: 0, toY: topY }); // the spiral: ridden with [G] (a lift boards at the foot)
   b.rideables.push({
     id: 'forum-spiral-up',
     kind: 'elevator',

@@ -7,6 +7,7 @@ import { mat } from './props';
 import { Merger } from './southKit';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, gateOf } from './walkinKit';
+import { looksUsable } from './usable';
 
 /*
  * M&M'S WORLD, the walk-in (Showcase Mall, east side of the Strip, next to the MGM Grand). The old solid block is now a
@@ -308,6 +309,7 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
   FLIGHTS.forEach(([xa, ya, xb, yb, z], fi) => {
     const n = Math.ceil((yb - ya) / 0.38);
     const dx = (xb - xa) / n;
+    looksUsable('escalator', xa, z, { to: [xb, z], y: ya, toY: yb }); // a flight of stepped colliders: Lou walks up it
     const topOf = (i: number) => ya + ((yb - ya) * (i + 1)) / n;
     for (let i = 0; i < n; i++) {
       const x0 = xa + dx * i;

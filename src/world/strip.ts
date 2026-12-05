@@ -14,6 +14,7 @@ import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
 import { addGroundDetail, updateGroundDetail } from './groundDetail';
 import { buildSpanBridges } from './stripBridges';
+import { looksUsable } from './usable';
 import {
   ashUrn,
   basic,
@@ -1122,6 +1123,7 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
         const z = cz + sz * (wDeck / 2 + 0.35 + i * 0.7);
         b.box(cx + sx * 0.4, 0, z, 2.6, top, 0.72, deck, false, false);
       }
+      looksUsable('escalator', cx + sx * 0.4, cz + sz * (wDeck / 2 + 0.35 + (steps - 2) * 0.7), { to: [cx + sx * 0.4, cz], y: 0, toY: y + 0.4 }); // a flight of stairs on real colliders: Lou walks up it
       // Escalator dressing over the stair run: glass balustrades, black handrails, steel skirts
       const runLen = steps * 0.7;
       const zMid = cz + sz * (wDeck / 2 + 0.35 + runLen / 2 - 0.35);
@@ -1141,6 +1143,7 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
       }
       // Glass elevator tower on the street side of each corner landing (looks only)
       const exX = sx * 18.9;
+      looksUsable('escalator', exX, cz); // a cab on a solid tower: no lift rides it
       b.box(exX, 0, cz, 2.4, y + 3.9, 2.4, glass, true, false);
       for (const [px, pz] of [
         [-1.15, -1.15],

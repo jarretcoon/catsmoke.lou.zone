@@ -3,6 +3,7 @@ import type { WorldBuilder } from './builder';
 import { mat, mesh } from './props';
 import { STRIP } from './strip';
 import { bridgeFascia } from './stripSigns';
+import { looksUsable } from './usable';
 
 /**
  * Single-span pedestrian bridges over the Boulevard in the middle Strip (the four-corner rings at
@@ -76,6 +77,8 @@ export function buildSpanBridges(b: WorldBuilder): void {
         if (top <= 0.05) break;
         b.box(sxC, 0, z + run * (wDeck / 2 + 0.35 + i * 0.7), 2.6, top, 0.72, deck, false, false);
       }
+      // the run is a flight of stairs on real colliders: Lou walks up it to the deck (on the landing's centreline: the glass rails end at x = +-SPAN_X)
+      looksUsable('escalator', s * X, z + run * (wDeck / 2 + 0.35 + (br.steps - 2) * 0.7), { to: [s * X, z], y: 0, toY: y + 0.4 });
       const runLen = br.steps * 0.7;
       const zMid = z + run * (wDeck / 2 + 0.35 + runLen / 2 - 0.35);
       const slope = Math.atan2(y + 0.4, runLen) * run;
@@ -94,6 +97,7 @@ export function buildSpanBridges(b: WorldBuilder): void {
       }
       // glass elevator rising from the sidewalk to the deck, on the street side of the landing
       const exX = s * 16.4;
+      looksUsable('escalator', exX, z); // a cab on a solid tower: no lift rides it
       b.box(exX, 0, z, 2.2, y + 0.4, 2.2, glass, true, false);
       for (const [px, pz] of [
         [-1.05, -1.05],
