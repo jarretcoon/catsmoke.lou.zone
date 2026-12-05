@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { crosswalk, layRoad, pathTraffic, signal, stopBar, stripEnd, stripSidePhase, SIDE_CLOCK, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
+import { CROSS_ROAD_GLOW, crosswalk, layRoad, pathTraffic, signal, stopBar, stripEnd, stripSidePhase, SIDE_CLOCK, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
@@ -61,6 +61,7 @@ function buildFashionShowDr(b: WorldBuilder, mg: Merger, paths: TrafficPath[]): 
     lanes: LANES,
     walk: [2.2, 1.6],
     lights: { every: 27, first: 20 },
+    glow: CROSS_ROAD_GLOW,
     zone: 'Fashion Show Dr',
     mapLabel: 'Fashion Show Dr',
   });
@@ -112,6 +113,7 @@ function buildResortsWorldAve(b: WorldBuilder, mg: Merger, paths: TrafficPath[])
     lanes: LANES,
     walk: [2.0, 1.4],
     lights: { every: 24, first: 18 },
+    glow: CROSS_ROAD_GLOW,
     zone: 'Resorts World Ave',
     mapLabel: 'Resorts World Ave',
   });

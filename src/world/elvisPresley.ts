@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { looksUsable } from './usable';
 import { eventParkingCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
-import { layRoad, pathTraffic, stripEnd, stripSidePhase, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
+import { CROSS_ROAD_GLOW, layRoad, pathTraffic, stripEnd, stripSidePhase, type LaneLayout, type P, type Phase, type TrafficPath } from './crossRoadKit';
 import { mat } from './props';
 import { letters } from './signKit';
 import { Merger, palmInto } from './southKit';
@@ -56,6 +56,7 @@ export function buildElvisPresleyBlvd(b: WorldBuilder): void {
     // the Diamond Lot's entrance: no kerb or sidewalk on the south side over its apron
     gaps: [[LOT_X - CURB - 5, LOT_X - CURB + 5, 1]],
     lights: { every: 26, first: 20 },
+    glow: CROSS_ROAD_GLOW,
     zone: 'Elvis Presley Blvd',
     mapLabel: 'Elvis Presley Blvd',
   });
