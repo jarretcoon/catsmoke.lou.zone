@@ -194,6 +194,7 @@ function buildParis(b: WorldBuilder): void {
     maxZ: 98,
     height: 12,
     entrance: { side: 'west', at: 92, width: 7 },
+    entranceBlocked: 'Paris main entrance: the Hexx and Alexxa’s boxes (frontageHarmonFlamingo.ts, 11.3 m deep) stand across its 7 m opening, so the casino is entered by its south door; in life the entrance is open under the Beer Park terrace and is rebuilt at real size in the rebuild',
     extraEntrances: [{ side: 'south', at: 66, width: 6 }],
     // Inside it's a Paris street: painted sky, cobbled lanes, the tower's legs landing on the floor,
     // iron street lamps and Le Boulevard's house fronts round the walls.
