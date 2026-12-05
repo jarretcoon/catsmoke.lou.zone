@@ -1,0 +1,47 @@
+[
+  {
+    "id": "sphere-totem-nw-day",
+    "label": "Sphere: the north-west freestanding sign, a slim black satin totem with the animated LED board and a map panel, on the walkway between the Wynn garage and the Sphere plaza (day)",
+    "time": "day",
+    "tp": [173, 0.3, -381],
+    "face": 0,
+    "cam": [3.14159, 0.12, 6],
+    "maxCalls": 1000
+  },
+  {
+    "id": "sphere-totem-north-night",
+    "label": "Sphere: the north freestanding sign on the Plaza Entry approach, lit at night, the Sphere's skin behind it (night)",
+    "time": "night",
+    "tp": [226, 0.3, -381],
+    "face": 0,
+    "cam": [3.14159, 0.12, 6],
+    "maxCalls": 1000
+  },
+  {
+    "id": "sphere-totem-east-night",
+    "label": "Sphere: the east-central freestanding sign beside Lot A and the rideshare lot, facing the walkway (night)",
+    "time": "night",
+    "tp": [247, 0.3, -327],
+    "face": 3.14159,
+    "cam": [0, 0.12, 6],
+    "maxCalls": 1000
+  },
+  {
+    "id": "koval-expo-corner-sign-day",
+    "label": "Koval Ln's curve beside the Venetian Expo: no sign in the road now, the animated wall sign wrapping the hall's north-west corner (day)",
+    "time": "day",
+    "tp": [152, 0.3, -340],
+    "face": 0,
+    "cam": [3.14159, 0.15, 14],
+    "maxCalls": 1000
+  },
+  {
+    "id": "wynn-garage-day",
+    "label": "Sands Ave: the Wynn employee garage on Koval Ln, its stair tower and crown sign standing out from the face, the Sphere's skin at left (day)",
+    "time": "day",
+    "tp": [158, 0.3, -421],
+    "face": 0,
+    "cam": [3.14159, 0.08, 50],
+    "maxCalls": 1000
+  }
+]
