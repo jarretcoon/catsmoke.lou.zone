@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glowMat, usableGate, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, flowerBed, flowerTex, floorRect, gateOf, paintMarble } from './walkinKit';
 
@@ -313,6 +313,7 @@ export function buildConservatoryWalkIn(b: WorldBuilder): void {
     { side: 'south', at: -83, width: 4 },
     { side: 'east', at: 82, width: 6 },
   ]);
+  usableGate(gate);
   const serif = 'Georgia, "Times New Roman", serif';
   const sheet = new SignSheet([1536, 1536]);
   const sTitle = sheet.text(900, 200, 'POSTCARDS FROM CHRISTMAS', '#fff2d0', '#0f3a22', serif, 'Bellagio Conservatory & Botanical Gardens • Nov 13 – Jan 2', '#d8b050');

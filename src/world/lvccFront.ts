@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { Kit, vcMat } from './interiorKit';
+import { Kit, usableDoor, vcMat } from './interiorKit';
 import { mesh, neonSign } from './props';
 
 /*
@@ -40,6 +40,7 @@ export function buildLvccFront(b: WorldBuilder): void {
   // five door bays: a dark frame, the door glass, a white header and pull bars
   for (let i = -2; i <= 2; i++) {
     const z = lobZc + i * 8;
+    usableDoor(LOB_X, z, -1, 0, 0, 1.5, 2); // a door bay on the glass block
     k.box(dark, 0x0c1218, LOB_X - 0.25, 1.65, z, 0.1, 3.3, 3.8);
     k.box(metal, 0x3a5870, LOB_X - 0.32, 1.6, z, 0.06, 3.1, 3.4);
     k.box(metal, 0xeceff2, LOB_X - 0.37, 1.6, z, 0.05, 3.2, 0.1);

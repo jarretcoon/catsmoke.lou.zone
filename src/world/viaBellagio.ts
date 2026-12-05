@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, kitDoor, usableGate, vcMat, type GateBox, type Person } from './interiorKit';
 import { gatedDoors } from './grandInteriors';
 
 /**
@@ -541,6 +541,7 @@ export function buildViaBellagio(b: WorldBuilder): void {
       { x: X1 + T, z: ZC, nx: 1, nz: 0, half: (eastDoor[1] - eastDoor[0]) / 2 },
     ],
   };
+  usableGate(gate);
   gatedDoors(b, group, gate, (t) => walkers.update(t));
   b.light(0xffe2b0, 14, 30, -95, 6.2, ZC, 0.2);
   b.light(0xffe2b0, 14, 30, -50, 6.2, ZC, 0.2);
@@ -574,6 +575,7 @@ function storefront(k: Kit, br: Brand, row: number, W: number, r: () => number):
   k.box(m6, br.frame, 0, 0.16, 0.04, W - 0.5, 0.32, 0.12);
   k.quad(glassMat(), 0xffffff, 0, 2.15, 0.03, W - 0.6, 3.6);
   for (const x of [-0.95, 0.95, -hw + 0.4, hw - 0.4]) k.box(met, BRONZE, x, 2.1, 0.05, 0.07, 3.8, 0.1);
+  kitDoor(k, 0, 0.05); // the glass doors between the two gold pulls
   for (const x of [-0.12, 0.12]) k.box(met, GOLD, x, 1.25, 0.1, 0.04, 0.7, 0.04);
   k.box(met, BRONZE, 0, 0.36, 0.05, W - 0.6, 0.06, 0.1);
   k.box(m6, br.frame, 0, 4.5, 0.09, W - 0.4, 1.0, 0.16);

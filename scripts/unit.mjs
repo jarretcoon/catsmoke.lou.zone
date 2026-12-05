@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
+import { moveCat } from '../src/catPhysics.ts';
+import * as U from '../src/world/usable.ts';
 
 let passed = 0;
 const failed = [];
@@ -445,6 +447,62 @@ test('2,000 random places on the old map all land on the real one', () => {
     }
   }
   assert.ok(seen.zone > 0 && seen.spine > 100 && seen.welcome > 100, JSON.stringify(seen));
+});
+
+// ---------------------------------------------------------------- the usable check (src/world/usable.ts)
+const box = (minX, maxX, minZ, maxZ, topY, isWall = false) => ({ minX, maxX, minZ, maxZ, minY: 0, topY, isWall });
+const wall = (minX, maxX, minZ, maxZ) => box(minX, maxX, minZ, maxZ, 3, true);
+test('a door Lou can walk through works; a painted one does not', () => {
+  // a wall along z = 10 with a 1.2 m gap at x -0.6..0.6
+  const cols = [wall(-10, -0.6, 10, 10.4), wall(0.6, 10, 10, 10.4)];
+  assert.equal(U.walks(cols, moveCat, 0, 0, 7, 0, 13), true, 'through the gap');
+  assert.equal(U.walks(cols, moveCat, 5, 0, 7, 5, 13), false, 'into the wall');
+  assert.equal(U.walks(cols, moveCat, 0, 0, 7, 0, 13, 0), true, 'and he is on the ground when he gets there');
+});
+test('a flight of stairs works when every riser is a step; a ledge does not', () => {
+  const stairs = [];
+  for (let i = 0; i < 10; i++) stairs.push(box(-1, 1, 10 + i * 0.4, 10.4 + i * 0.4, 0.4 * (i + 1)));
+  assert.equal(U.walks(stairs, moveCat, 0, 0, 8, 0, 14, 4), true, 'ten 0.4 m risers up to 4 m');
+  const ledge = [box(-1, 1, 10, 14, 1.2)];
+  assert.equal(U.walks(ledge, moveCat, 0, 0, 8, 0, 12, 1.2), false, 'a 1.2 m ledge is a jump, not a walk');
+});
+test('the report pairs each kind with something real and counts scenery apart', () => {
+  U.resetUsable();
+  const v3 = (x, y, z) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+  const world = {
+    gamblingSpots: [],
+    shopSpots: [
+      { kind: 'store', position: v3(0, 0, 0), radius: 2, label: 'Mystere Box Office', hint: 'Tickets', catalog: 'x' },
+      { kind: 'store', position: v3(30, 0, 0), end: v3(36, 0, 0), radius: 1.5, label: 'Front Desk', catalog: 'y' },
+    ],
+    colliders: [wall(-10, -0.6, 110, 110.4), wall(0.6, 10, 110, 110.4)],
+    rideables: [{ kind: 'elevator', boardPoint: (o) => o.set(200, 0, 200) }],
+    vehicles: [{ x: 50, z: 50 }],
+  };
+  U.looksUsable('boxoffice', 1, 0); // reached by a spot
+  U.looksUsable('boxoffice', 8, 0); // nothing near
+  U.looksUsable('desk', 33, 1); // along the counter segment
+  U.looksUsable('door', 3, 3); // no spot, no opts: dead
+  U.looksUsable('door', 0, 107, { to: [0, 113] }); // walks through the gap
+  U.looksUsable('door', 5, 107, { to: [5, 113] }); // a painted door in a solid wall
+  U.looksUsable('escalator', 201, 200, { to: [201, 205], toY: 4 }); // a lift beside it
+  U.looksUsable('escalator', 0, 300, { to: [0, 305], y: 0, toY: 4 }); // nothing leads up
+  U.looksUsable('vehicle', 51, 50); // a car stands there
+  U.looksUsable('vehicle', 90, 90); // a prop car
+  U.decor('vehicle', 120, 120, 'fenced airside jet'); // scenery on purpose
+  U.looksUsable('led', 2, 2, { names: ['Mystère'] });
+  U.looksUsable('led', 2, 2, { names: ['Absinthe'] });
+  const r = U.usableReport(world, moveCat);
+  const k = r.kinds;
+  assert.deepEqual([k.boxoffice.works, k.boxoffice.dead], [1, 1]);
+  assert.deepEqual([k.desk.works, k.desk.dead], [1, 0]);
+  assert.deepEqual([k.door.works, k.door.dead], [1, 2]);
+  assert.deepEqual([k.escalator.works, k.escalator.dead], [1, 1]);
+  assert.deepEqual([k.vehicle.works, k.vehicle.dead, k.vehicle.decor], [1, 1, 1]);
+  assert.deepEqual([k.led.works, k.led.dead], [1, 1]);
+  assert.equal(r.decor, 1);
+  assert.deepEqual(k.boxoffice.examples, [[8, 0]]);
+  U.resetUsable();
 });
 
 if (failed.length) {

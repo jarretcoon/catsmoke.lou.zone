@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
+import { usableDoor } from './interiorKit';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
 
 export type RestaurantKind = 'innout' | 'whataburger';
@@ -49,6 +50,13 @@ function frame(ox: number, oz: number, rotY: number, y0 = 0) {
     },
     yaw: (localYaw: number) => rotY + localYaw,
   };
+}
+
+/** The open door gap in the front wall (local +z, 4 m wide): Lou walks in (usable.ts). */
+function frontDoor(f: ReturnType<typeof frame>, D: number): void {
+  const p = f.p(0, D / 2);
+  const q = f.p(0, D / 2 + 1);
+  usableDoor(p.x, p.z, q.x - p.x, q.z - p.z, p.y, 1.5, 1.5); // only 1.5 m in: a table stands 2 m inside the small shops' door
 }
 
 function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
@@ -351,6 +359,7 @@ export function buildInNOut(b: WorldBuilder, x: number, z: number, rotY: number,
   const f = frame(x, z, rotY, y0);
   const W = opts.w ?? 18;
   const D = opts.d ?? 13;
+  frontDoor(f, D);
   const H = 4.4;
   const white = mat(0xf7f5f0, 0.6);
   const red = mat(0xd81e2a, 0.45);
@@ -592,6 +601,7 @@ export function buildWhataburger(b: WorldBuilder, x: number, z: number, rotY: nu
   const f = frame(x, z, rotY);
   const W = 15;
   const D = 11;
+  frontDoor(f, D);
   const H = 3.2;
   const fadedOrange = mat(0xc98a4a, 0.85);
   const dingyWhite = mat(0xd8d2c4, 0.9);

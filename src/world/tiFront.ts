@@ -168,6 +168,7 @@ export function buildTiSign(b: WorldBuilder, x = -23.6, z = -399.5): void {
   b.add(g, x, 0, z, 0);
   rotatedCollider(b, x, z, 0, 0, 0, 9.6, 2.8, 0, sailY + sailH + 2.4, true);
   driveLed(b, led, x, by, z);
+  led.promises(x, z, [["SIRENS' COVE"]]); // and its show slides: Mystère, Gilley's
   // the LED outline runs blue → violet → green after dark and reads as a pale glint by day
   const day = new THREE.Color(0x404858);
   const hue = new THREE.Color();

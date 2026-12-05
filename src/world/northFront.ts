@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { viewer, type ShopKind, type WorldBuilder } from './builder';
 import { glowText, ShopAtlas, text, type FrontInterior } from './frontAtlas';
 import { aq, patioTable, Pools, stringLights } from './frontKit';
-import { glowMat, Kit, vcMat } from './interiorKit';
+import { glowMat, Kit, kitDoor, vcMat } from './interiorKit';
 import './northFrontCatalogs';
 
 /*
@@ -117,6 +117,7 @@ export function nFront(b: WorldBuilder, k: Kit, s: NFront, pools?: Pools): void 
     if (!s.blank) {
       for (let i = 0; i < panes; i++) {
         const px = -glassW / 2 + pw * (i + 0.5);
+        if (i === door) kitDoor(k, px, 0, 0, s.patio ? s.patio + 1 : 1.5, 2);
         if (i === door && style === 'glass') {
           aq(k, A, WM, `win:${s.win}`, px, glassTop / 2, 0.04, pw - 0.15, glassTop - 0.1, 0, 0, 0xc8c8c8);
           const dw = Math.min(1.9, pw - 0.3);

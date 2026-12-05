@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { viewer, type ShopKind, type WorldBuilder } from './builder';
 import type { FrontInterior, ShopAtlas } from './frontAtlas';
-import { glowMat, Kit, vcMat } from './interiorKit';
+import { glowMat, Kit, usableDoor, vcMat } from './interiorKit';
 import { lightPoolMaterial } from './streetTextures';
 import { uvTo } from './themedKit';
 
@@ -132,6 +132,7 @@ export function storefront(b: WorldBuilder, k: Kit, A: ShopAtlas, s: FrontShop, 
     if (s.side === 'W') b.collider(-xf - s.d, -xf, s.z0, s.z1, 0, s.h, true);
     else b.collider(xf, xf + s.d, s.z0, s.z1, 0, s.h, true);
   }
+  let doorX = 0;
   k.at(f.x, 0, f.z, f.ry, () => {
     k.box(wall, s.wall, 0, s.h / 2, -s.d / 2, w, s.h, s.d);
     // ground floor: glass panes with the painted interior, a door in the middle
@@ -144,6 +145,7 @@ export function storefront(b: WorldBuilder, k: Kit, A: ShopAtlas, s: FrontShop, 
     const glassTop = style === 'glass' ? groundH - 0.25 : Math.min(3.9, groundH - 0.3);
     for (let i = 0; i < panes; i++) {
       const px = -glassW / 2 + pw * (i + 0.5);
+      if (i === door) doorX = px;
       if (i === door && style === 'glass') {
         // a glass door: the shop shows through, a frame and push bars
         aq(k, A, WM, `win:${s.win}`, px, glassTop / 2, 0.04, pw - 0.15, glassTop - 0.1, 0, 0, 0xc8c8c8);
@@ -250,6 +252,9 @@ export function storefront(b: WorldBuilder, k: Kit, A: ShopAtlas, s: FrontShop, 
       for (const sd of [-1, 1]) k.cyl(rail, 0x141416, sd * (pw2 / 2), 1.1, pz, 0.04, 0.04, 2.2, 5);
     }
   });
+  // the door (local +x runs toward world -z on the W side, +z on the E side): usable when an F spot reaches it or there is a gap
+  // (behind a patio the walk-up spot stands at the patio gate, so that is where Lou meets the door)
+  usableDoor(f.x, f.z + (s.side === 'W' ? -doorX : doorX), f.out, 0, 0, s.patio ? s.patio + 1 : 1.5, 2);
   const sx = f.x + f.out * (s.patio ? s.patio + 1 : 1.3);
   const sz = s.doorAt ?? f.z;
   if (s.patio) {

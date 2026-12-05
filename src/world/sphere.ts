@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SoundFX } from '../audio';
@@ -6,6 +7,7 @@ import { bakeGroup } from '../meshBake';
 import type { Rideable } from '../rides';
 import { viewer, type WorldBuilder } from './builder';
 import { stairs } from './buildings';
+import { usableDoor } from './interiorKit';
 import { barCounter, basic, bollard, mat, neonSign, planter } from './props';
 import { CEIL_FRAG, CEIL_VERT, LIT_FRAG, LIT_VERT, SHOW_FRAG, SHOW_VERT, SKIN_FRAG, SKIN_VERT, WIND_FRAG, WIND_VERT } from './sphereShaders';
 import { buildSphereDistrict } from './sphereDistrict';
@@ -402,6 +404,7 @@ export function buildSphereVenue(b: WorldBuilder): void {
 
   const doorX = CX + BASE_R * Math.cos(DOOR_A);
   const doorZ = CZ + BASE_R * Math.sin(DOOR_A);
+  usableDoor(doorX, doorZ, Math.cos(DOOR_A), Math.sin(DOOR_A), 0, 1.5, 2.5);
   let hidden = -1;
   b.every((dt, t, nt) => {
     const cam = viewer.cam;
@@ -697,6 +700,7 @@ function buildPlaza(b: WorldBuilder): void {
   board.position.set(CX - 39.62, 8.4, CZ + 36);
   board.rotation.y = -Math.PI / 2;
   b.scene.add(board);
+  led.promises(CX - 39.62, CZ + 36, [['WIZARD OF OZ', 'SPHERE'], ['SPHERE BOX OFFICE']]);
   b.box(CX - 39, 0, CZ + 36, 1.1, 14.4, 6.2, mat(0x17191f, 0.35, 0.5), true);
   let ledT = 0;
   b.every((dt, t) => {
@@ -767,6 +771,7 @@ function kiosk(b: WorldBuilder, x: number, z: number, label: string, fg: string,
   g.add(cyl(r + 0.25, r + 0.25, 0.35, mat(0xeceef2, 0.35, 0.2), 0, 2.58, 0, 24));
   g.add(cyl(r + 0.27, r + 0.27, 0.08, kioskMats.ring, 0, 2.4, 0, 24));
   b.add(g, x, 0, z);
+  looksUsable(label === 'BOX OFFICE' ? 'boxoffice' : 'kiosk', x, z + r + 1.0); // a metre out from the ring
   const sign = neonSign(label, '#06070c', fg, r * 1.9, 0.6, undefined, 0.08);
   b.add(sign, x - r - 0.32, 3.15, z, -Math.PI / 2);
   b.collider(x - r, x + r, z - r, z + r, 0, 2.75, true);
@@ -1013,6 +1018,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     for (const [x0, x1] of flights) statics.add(bx(x1 - x0, 0.12, escRun, stepMat, (x0 + x1) / 2, top - 0.06, za - escRun / 2));
     b.collider(CX - 15.5, CX - 13.35, CZ + za - escRun, CZ + za, 0, top);
   }
+  for (const [x0, x1] of flights) looksUsable('escalator', CX + (x0 + x1) / 2, CZ + escZ0 + 0.2, { to: [CX - 14.5, CZ - 14.8], y: 0, toY: escTop }); // both climb the stepped collider (a greeter robot stands a metre ahead of the left one's mouth)
   const escLen = Math.hypot(escZ0 - escZ1, escTop);
   const escAng = Math.atan2(escTop, escZ0 - escZ1);
   for (const [x0, x1] of flights) {
@@ -1029,6 +1035,7 @@ function buildAtrium(b: WorldBuilder): { group: THREE.Group; update: (dt: number
     }
   }
   // Balcony with a glass rail, the Level 200 doors and sign
+  usableDoor(CX + wallX - 0.17, CZ - 14.8, -1, 0, escTop, 1.2, 2);
   whites.push(bx(2.8, 0.4, 2.8, white, -14.5, escTop - 0.2, -14.8));
   b.collider(CX - 15.9, CX - 13.1, CZ - 16.2, CZ - 13.4, escTop - 0.4, escTop);
   group.add(bx(0.04, 1.0, 2.8, glassRail, -15.88, escTop + 0.5, -14.8));

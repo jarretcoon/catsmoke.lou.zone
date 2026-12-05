@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { viewer, type WorldBuilder } from './builder';
 import { buildInNOut } from './food';
 import './deanMartinCatalogs';
+import { usableDoor } from './interiorKit';
 import { basic, mat } from './props';
 import { flamingoPhase, tropicanaPhase } from './strip';
 import { L0, L1, L2, Merger, canvasTex, palmInto, paving, v3 } from './southKit';
@@ -793,6 +794,7 @@ function buildTropicanaCornersSouth(b: WorldBuilder, mg: Merger, lot: ParkedLotB
   }, { twoSided: true });
   lot.bays(-295, -289, 466, 489, 2, 4, Math.PI / 2, 0.72, 4975);
   mg.box(litGlass(b), -266.42, 1.5, 484.5, 0.1, 2.6, 3.4); // lit lobby door under the porte-cochere
+  usableDoor(-266.37, 484.5, 1, 0, 0, 1.5, 2);
   frontSpot(b, 'hampton-lobby', 'Hampton Inn lobby', 'warm cookies and coffee', -264.8, 484.5, 3.0);
   b.zone('Hampton Inn Tropicana (4975)', -296, -265, 466, 491);
 }
@@ -896,6 +898,7 @@ function buildMotel6AndSouthIndustrial(b: WorldBuilder, mg: Merger, lot: ParkedL
   addBuilding(b, mg, { x: -245.0, z: 567.0, w: 15.0, d: 11.0, h: 6.6, wall: 0xc2b29a, trim: 0x264668, roof: 0x524e4a, label: 'Hotel Galaxy (5201)' });
   signBoard(b, 'HOTEL GALAXY', '#162c44', '#86e2ff', 8.2, 1.15, -237.35, 5.2, 567.0, Math.PI / 2, '5201 DEAN MARTIN DR', 0.12);
   mg.box(litGlass(b), -237.42, 1.5, 567.0, 0.1, 2.4, 3.0); // lit front-desk door
+  usableDoor(-237.37, 567.0, 1, 0, 0, 1.5, 2);
   frontSpot(b, 'hotel-galaxy-desk', 'Hotel Galaxy front desk', 'coffee and a stadium map', -235.5, 567.0, 3.0);
   addBuilding(b, mg, { x: -246.5, z: 586.0, w: 18.0, d: 14.0, h: 6.8, wall: 0xa49b8d, trim: 0x4c525a, roof: 0x524e4a, label: 'Ali Baba Industrial' });
   addBuilding(b, mg, { x: -270.0, z: 576.0, w: 14.0, d: 22.0, h: 6.6, wall: 0x999184, trim: 0x484e56, roof: 0x524e4a, label: 'South Commerce Warehouse' });
@@ -1246,6 +1249,7 @@ function buildRussellHotelRow(b: WorldBuilder, mg: Merger): void {
     // Brand accent: a full-height entry tower on the street face
     mg.box(accent, HX + ht.w / 2 + 0.35, ht.h / 2 + 0.6, ht.z, 0.7, ht.h + 1.2, 4.6, 0, true);
     mg.box(glassDoor, HX + ht.w / 2 + 0.72, 1.5, ht.z, 0.06, 2.6, 3.4);
+    usableDoor(HX + ht.w / 2 + 0.75, ht.z, 1, 0, 0, 1.5, 2);
     // Porte-cochère over the drop-off
     mg.box(canopyMat, HX + ht.w / 2 + 3.6, 4.3, ht.z, 6.4, 0.45, 6.4, 0, true);
     for (const dz of [-2.8, 2.8]) mg.box(accent, HX + ht.w / 2 + 6.4, 2.1, ht.z + dz, 0.45, 4.2, 0.45);
@@ -1398,6 +1402,7 @@ function buildHolidayInnExpress(b: WorldBuilder, mg: Merger, lot: ParkedLotBuild
   // Full-height entry tower on the east face, the lit lobby door and its sign
   mg.box(green, E + 0.35, h / 2 + 0.6, z, 0.7, h + 1.2, 4.6, 0, true);
   mg.box(litGlass(b), E + 0.72, 1.5, z, 0.06, 2.6, 3.4);
+  usableDoor(E + 0.75, z, 1, 0, 0, 1.5, 2);
   const sign = brandSign('#00613f', [
     ['Holiday Inn', 'bold 46px "Segoe UI", Arial, sans-serif', '#ffffff'],
     ['Express & Suites', 'italic bold 30px "Segoe UI", Arial, sans-serif', '#a6ce39'],

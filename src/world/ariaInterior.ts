@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot, pokerCatalog } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
@@ -297,6 +298,7 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
     const dx = (DESK.x0 + DESK.x1) / 2;
     const dw = DESK.x1 - DESK.x0;
     k.box(wood, 0x4a3020, dx, 0.55, DESK.z, dw, 1.1, 1.4);
+    looksUsable('desk', dx, DESK.z + 1.8); // the registration desk: Lou stands on the guest side
     k.box(vcMat(0.25, 0.8), 0xb08a5a, dx, 1.13, DESK.z, dw + 0.1, 0.06, 1.55);
     k.box(glowMat(), 0xffb860, dx, 0.12, DESK.z + 0.72, dw - 0.4, 0.05, 0.03);
     for (let x = DESK.x0 + 1.6; x < DESK.x1 - 1; x += 3.4) {

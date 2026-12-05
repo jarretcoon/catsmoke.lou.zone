@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import './walkinCatalogs';
 import { fishParts, placed } from './forumAtlantis';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, glassMat, glowMat, usableGate, vcMat, type PeopleLists } from './interiorKit';
 import { aquariumTexture } from './mandalayConvention';
 import { canvasTex, lazyInterior, mapGlow, mapLit, prng } from './themedKit';
 import { SignSheet, ceilRect, floorRect, gateOf, vcDouble } from './walkinKit';
@@ -199,6 +200,7 @@ function school(parent: THREE.Group, cx: number, cz: number, n: number, len: num
 // ---------------------------------------------------------------- the hall
 export function buildSharkReefWalkIn(b: WorldBuilder): void {
   const gate = gateOf(HX0, HX1, HZ0, HZ1, CEIL + 0.5, [{ side: 'north', at: DX, width: 6 }]);
+  usableGate(gate);
   const serif = 'Georgia, "Times New Roman", serif';
   const sheet = new SignSheet([2048, 1024]);
   const sTitle = sheet.text(1280, 230, 'THE SUNKEN TEMPLE', '#e8f6f8', '#0b2a34', serif, 'Shark Reef Aquarium • Mandalay Bay', '#3ad0d8');
@@ -290,6 +292,7 @@ export function buildSharkReefWalkIn(b: WorldBuilder): void {
     sheet.quad(k, sWayS, DX, 6.3, 744.4, 3.4, 0.64, Math.PI);
     // the ranger's desk
     k.box(stone, 0x2a3a40, -71, 0.55, 737.6, 2.4, 1.1, 1.0);
+    looksUsable('desk', -73.0, 737.6); // the ranger's desk
     k.box(brass, 0xc8a850, -71, 1.12, 737.6, 2.5, 0.06, 1.1);
     ppl.standing.push({ x: -71, z: 738.5, rot: Math.PI, shirt: 0x0f7f94, vest: 0xe8d8a0 });
 

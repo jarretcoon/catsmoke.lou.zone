@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { BX, CY, K, lampGlow, part, signs } from './backOfHouse';
+import { usableDoor } from './interiorKit';
 import { mat } from './props';
 import { ELVIS_PRESLEY_Z } from './strip';
 import { InteriorKind, interiorCell, interiorMaterial, interiorPaneGeometry, lightPoolMaterial, litterGeometry, litterMaterial, PANE, POSTER_COUNT, posterGeometry, registerStreetTick, signGeometry } from './streetTextures';
@@ -98,6 +99,7 @@ function shopRow(b: WorldBuilder, side: 1 | -1, z0: number, shops: ShopDef[], op
       part(group, BX(0.12, PANE.h + 0.1, 0.12), K.darkSteel, fx + out * 0.06, 0.5 + PANE.h / 2, pz - PANE.w / 2 - 0.06);
       if (i === doorAt) {
         // door: frame, push bar, threshold
+        usableDoor(fx, pz, out, 0, 0, 1.5, 2);
         part(group, BX(0.1, 2.3, 0.08), K.darkSteel, fx + out * 0.08, 1.65, pz - 0.6);
         part(group, BX(0.1, 2.3, 0.08), K.darkSteel, fx + out * 0.08, 1.65, pz + 0.6);
         part(group, BX(0.1, 0.08, 1.2), K.darkSteel, fx + out * 0.08, 2.82, pz);
