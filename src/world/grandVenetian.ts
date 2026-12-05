@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
+import { GCS_SHOPS, GCS_TENANTS } from './grandCanalCatalogs';
 import type { WorldBuilder } from './builder';
 import { stairs } from './buildings';
 import { buildCasinoFloor } from './casinos';
@@ -215,7 +216,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   b.collider(47, 59, -250.3, -248.9, 0, 1.18, true);
   fixtureSpot(b, { catalog: deskCatalog('Venetian'), label: 'Venetian Front Desk', hint: 'a map, mints, a Do Not Disturb sign', x: 48, z: -249.6, ex: 58, ez: -249.6, radius: 2.4 });
   const { tex: venSigns } = signAtlas(
-    ['THE VENETIAN', 'GRAND CANAL SHOPPES', 'BURBERRY', 'SEPHORA', 'MICHAEL KORS', 'TAG HEUER', 'MASCHERE DI VENEZIA', 'GELATERIA', 'GRAND LUX CAFE', 'KATE SPADE', 'TIFFANY & CO.', 'ROLEX', 'CAFFÈ FLORIAN', 'VERSACE', 'MURANO GLASS', 'GONDOLA GIFTS', 'CASINO', 'TO THE LOBBY'],
+    ['THE VENETIAN', 'GRAND CANAL SHOPPES', ...GCS_TENANTS, 'CASINO', 'TO THE LOBBY'],
     'venetian'
   );
   const NS = 18;
@@ -353,6 +354,12 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
     const blade = signQuad(shop, 1.6, 0.45);
     k.at(signM, blade, bsx, 3.45, bsz, ry + Math.PI / 2);
     k.at(signM, signQuad(shop, 1.6, 0.45), bsx, 3.45, bsz, ry - Math.PI / 2);
+    // F at the door opens the shop named on the blade sign: the spot stands 1 m out from the door, on its centre line (P is this front's own frame)
+    const gs = GCS_SHOPS[shop - 2];
+    if (gs) {
+      const [qx, qz] = P(0, 1.0);
+      fixtureSpot(b, { catalog: gs.id, label: gs.label, hint: gs.hint, x: qx, z: qz, radius: 2.1 });
+    }
     shop = shop >= 15 ? 2 : shop + 1;
     // Striped awning over one shop window
     if (r() > 0.35) {
