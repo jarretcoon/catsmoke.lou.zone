@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { catDistance, gateOpen, type GateBox } from './interiorKit';
 import { gated } from './grandInteriors';
+import { releaseAfterUpload } from './textureKeep';
 
 /*
  * Small shared helpers for the MGM Grand and New York-New York interiors: canvas textures, atlas
@@ -25,7 +26,8 @@ export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingConte
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
   }
-  return t;
+  // painted once: the canvas is given back after the GPU has it and drawn again from `draw` if it is ever needed (textureKeep.ts)
+  return releaseAfterUpload(t, (cv) => draw(cv.getContext('2d')!, w, h), 'themedKit canvasTex');
 }
 
 /** Remap a geometry's 0..1 UVs into a canvas-pixel rect of a `size` texture. */
