@@ -198,7 +198,8 @@ export class WorldBuilder {
 
   /** Somewhere Lou can sit ([G]): a bench, a lounger, a cabana daybed, a pool edge, steps (seats.ts). */
   seat(s: SeatSpot): void {
-    s.id = `seat-${s.kind}-${this.seats.length + 1}`;
+    // a sofa is a bench for sitting but not 'the first bench in the world' (the sit-bench-day postcard walks to the first seat-bench-): its own prefix
+    s.id = `seat-${s.furniture ? 'sofa' : s.kind}-${this.seats.length + 1}`;
     this.seats.push(s);
     this.rideables.push(seatRideable(s, s.id, this));
   }
