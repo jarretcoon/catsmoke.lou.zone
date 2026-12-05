@@ -15,6 +15,10 @@ export interface QueueSpot extends Spot {
   dz: number;
   n: number;
 }
+/** A waiting line at a show door; `usher` (a vest colour) puts a person in uniform just ahead of the front. */
+export interface ShowLine extends QueueSpot {
+  usher?: number;
+}
 export const lifeSpots = {
   /** a bench's centre and the way a person sitting on it faces */
   benches: [] as Spot[],
@@ -23,6 +27,8 @@ export const lifeSpots = {
   bellhops: [] as Spot[],
   /** the waiting line at a taxi stand */
   taxiLines: [] as QueueSpot[],
+  /** the waiting line at a show or box-office door: the front goes in now and then, the rest step up */
+  showLines: [] as ShowLine[],
   /** Runtime, rewritten every frame by strip.ts: the Deuce buses standing at a stop right now (the line there boards) and the side of the Strip they are on (-1 west, 1 east). */
   busDwell: [] as Array<{ z: number; side: number }>,
 };

@@ -7,6 +7,7 @@ import { Merger, canvasTex, palmInto, v3 } from './southKit';
 import { streetBlade } from './stripSigns';
 import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
+import { glowGround, type StreetGlowOptions } from './streetGlow';
 
 /**
  * Kit for the real cross streets off the Boulevard (crossRoads.ts and the per-road files): a road ribbon
@@ -150,9 +151,14 @@ export function roadWidth(l: LaneLayout): number {
 }
 
 const roadMats = new Map<string, THREE.MeshStandardMaterial>();
-/** Asphalt with the lane paint for a layout: u across the full curb-to-curb width, v = 12 m per tile. */
-export function laneMaterial(l: LaneLayout): THREE.MeshStandardMaterial {
-  const key = `${l.each}|${l.laneW ?? 3.3}|${l.median}|${l.medianW ?? ''}`;
+/**
+ * The night light the Boulevard's cross streets share (the frontage fill from the resorts on the corners, kept up with a floor so the
+ * asphalt far from the Strip is not black). A road opts in with `glow: CROSS_ROAD_GLOW`; the others keep their plain asphalt.
+ */
+export const CROSS_ROAD_GLOW: StreetGlowOptions = { fill: 0.42, pools: 0, sheen: 0.14, lift: 0.02, floor: 0.6 };
+/** Asphalt with the lane paint for a layout: u across the full curb-to-curb width, v = 12 m per tile. `glow` gives the road its own asphalt with night light. */
+export function laneMaterial(l: LaneLayout, glow?: StreetGlowOptions): THREE.MeshStandardMaterial {
+  const key = `${l.each}|${l.laneW ?? 3.3}|${l.median}|${l.medianW ?? ''}${glow ? `|glow${glow.fill}-${glow.floor ?? 0}` : ''}`;
   let m = roadMats.get(key);
   if (m) return m;
   const W = roadWidth(l);
@@ -237,7 +243,9 @@ export function laneMaterial(l: LaneLayout): THREE.MeshStandardMaterial {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 8;
-  m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.02 }), { kind: 'asphalt', wear: 0.9 });
+  const base = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.86, metalness: 0.02 });
+  if (glow) glowGround(base, glow); // before the ground detail: that chains onto whatever shader patch is already there
+  m = addGroundDetail(base, { kind: 'asphalt', wear: 0.9 });
   roadMats.set(key, m);
   return m;
 }
@@ -311,6 +319,8 @@ export interface RoadSpec {
   medianCuts?: Array<[number, number]>;
   /** street lights every n metres (alternating sides), from s = first */
   lights?: { every: number; first?: number; h?: number; pool?: number; clear?: Array<[number, number]> };
+  /** night light on the asphalt (CROSS_ROAD_GLOW): for the roads that fade to black away from the Strip */
+  glow?: StreetGlowOptions;
   /** palms on the raised median every n metres */
   palms?: number;
   zone?: string;
@@ -337,7 +347,7 @@ export function layRoad(b: WorldBuilder, mg: Merger, spec: RoadSpec): BuiltRoad 
   const half = W / 2;
   const laneW = spec.lanes.laneW ?? 3.3;
   // surface
-  const surf = new THREE.Mesh(ribbon(fr, -half, half, 0, 12), laneMaterial(spec.lanes));
+  const surf = new THREE.Mesh(ribbon(fr, -half, half, 0, 12), laneMaterial(spec.lanes, spec.glow));
   surf.position.y = 0.036;
   surf.receiveShadow = true;
   b.add(surf);

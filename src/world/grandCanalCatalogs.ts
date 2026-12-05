@@ -3,10 +3,13 @@ import { CATALOGS } from '../shopCatalogs';
 
 /*
  * The shops behind the Grand Canal Shoppes' painted fronts (grandVenetian.ts). Every painted front draws a door, a blade
- * sign with the tenant's name and a window, so every front answers F with that tenant's own small menu in the shared shop
- * dialog. The signs cycle through these fourteen tenants down both banks and round St. Mark's Square, so each tenant has
- * two doors. GCS_TENANTS is the one list: grandVenetian.ts builds its sign atlas from it, so a sign and its shop cannot drift.
- * Prices are rounded to what a window like this asks; the effects are cat logic.
+ * sign with the tenant's name and a window, so every front answers F with that tenant's own menu in the shared shop
+ * dialog. The signs cycle through these tenants down both banks and round St. Mark's Square: the fourteen mall brands
+ * first (so the doors that come round twice are brands), then the five real directory tenants (Buddy V's, Rockhouse,
+ * Animazing Gallery, Gol Art, Laterra Gems), each on one door. GCS_TENANTS is the one list: grandVenetian.ts builds its sign
+ * atlas from it, so a sign and its shop cannot drift. The Venetian's casino-level restaurants (CHICA, Juliet, Noodle Asia)
+ * are not in the Shoppes: RESTAURANT_ROW below holds them, on their own doors off the lobby.
+ * Prices are what each venue's own site, menu or window asked in 2025-26, rounded to whole dollars; the effects are cat logic.
  */
 
 const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
@@ -14,6 +17,8 @@ const gear = (id: string, cat: string, name: string, desc: string, price: number
 const wear = (id: string, cat: string, name: string, desc: string, price: number, key: string, tag?: string) => item(id, cat, name, desc, price, { wear: key }, tag);
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
 const drink = (id: string, name: string, desc: string, price: number, buzz: number, extra: AbcItem['fx'] = {}) => item(id, 'Drinks', name, desc, price, { buzz, ...extra });
+/** A drink with a menu tag (the shop dialog shows it as a badge). */
+const tdrink = (id: string, name: string, desc: string, price: number, buzz: number, tag: string) => item(id, 'Drinks', name, desc, price, { buzz }, tag);
 
 export interface GcsShop {
   /** The catalog id (CATALOGS). */
@@ -234,6 +239,151 @@ const DEFS: Def[] = [
       gear('gcs-gifts-shirt', 'Souvenirs', 'Striped Gondolier Shirt', 'Blue and white. Lou is a very small gondolier. Collectible.', 28, [4, 'Gondolier Cat']),
     ],
   },
+  // ---- the real directory tenants (grandcanalshoppes.com/en/directory, checked 2026-12-05), one door each
+  {
+    tenant: 'BUDDY V’S RISTORANTE',
+    id: 'gcs-buddy-vs',
+    title: 'Buddy V’s Ristorante',
+    hint: 'Buddy Valastro’s family Italian',
+    sub: `${GCS} • Level 2 • 3327 S Las Vegas Blvd • family-recipe Italian`,
+    greeting: 'It’s home cooking, just like Buddy cooks for his own family. Lou has been seated by the canal.',
+    bye: 'Buon appetito',
+    items: [
+      food('gcs-bv-meatballs', 'Grandma’s Meatballs', 'The family recipe, in red sauce. Tips ×1.2 for 2 min.', 18, 1.2, 1, 120, '🍝', 'LOU’S PICK'),
+      food('gcs-bv-eggplant', 'My Wife’s Eggplant Parm', 'Breaded, baked and buried in cheese. Tips ×1.2 for 2 min.', 17, 1.2, 1, 120, '🍆'),
+      food('gcs-bv-margherita', 'Margherita Pizza', 'Basil, mozzarella, a thin crisp crust. Sprint +15% for 2 min.', 19, 1, 1.15, 120, '🍕'),
+      food('gcs-bv-alfredo', 'Fettuccine Alfredo', 'Cream, butter, parmesan, a lot of all three. Tips ×1.25 for 2 min.', 26, 1.25, 1, 120, '🍝'),
+      food('gcs-bv-lasagna', 'Nonna’s 7 Layer Lasagna', 'Seven layers. Lou counts them twice. Tips ×1.4 for 3 min.', 35, 1.4, 1, 180, '🍝', 'SIGNATURE'),
+      item('gcs-bv-cannoli', 'Dessert', 'Cannoli', 'Crisp shell, sweet ricotta. Sprint +20% for 60 s.', 14, { speed: 1.2, secs: 60, icon: '🍰' }),
+    ],
+  },
+  {
+    tenant: 'ROCKHOUSE BAR',
+    id: 'gcs-rockhouse',
+    title: 'Rockhouse',
+    hint: 'sports bar by day, party bar by night',
+    sub: `${GCS} • 3377 S Las Vegas Blvd • 80 TVs, three bars and a DJ`,
+    greeting: 'Eat. Drink. Rock. The game is on every screen and the bass is on the floor. Lou is at the bar, under a TV.',
+    bye: 'Rock on',
+    items: [
+      food('gcs-rh-burger', 'Classic Burger', 'Plain, hot and big. Tips ×1.2 for 2 min.', 13, 1.2, 1, 120, '🍔'),
+      food('gcs-rh-mac', 'Mac Burger', 'A burger with the mac and cheese on top. Tips ×1.25 for 2 min.', 15, 1.25, 1, 120, '🍔', 'LOU’S PICK'),
+      food('gcs-rh-wings', '10-Piece Wings', 'Ten wings, sauce on the whiskers. Sprint +15% for 2 min.', 16, 1, 1.15, 120, '🍗'),
+      food('gcs-rh-tots', 'Loaded Tater Tots', 'Cheese, bacon and a sour cream hat. Sprint +10% for 90 s.', 10, 1, 1.1, 90, '🥔'),
+      food('gcs-rh-nachos', 'Seared Tuna Wonton Nachos', 'Raw tuna on a fried wonton. Lou stares at the tuna. Tips ×1.3 for 3 min.', 23, 1.3, 1, 180, '🍣'),
+      drink('gcs-rh-rocktail', 'Rocktail (16 oz)', 'The house cocktail, in a very large cup. 🍹 for 3 min.', 16, 180),
+    ],
+  },
+  {
+    tenant: 'ANIMAZING GALLERY',
+    id: 'gcs-animazing',
+    title: 'Animazing Gallery',
+    hint: 'Dr. Seuss, Peanuts and animation art',
+    sub: `${GCS} • Retail Level 2 • 3377 S Las Vegas Blvd • original illustration and animation art`,
+    greeting: 'Welcome. Museum-quiet in here, please. The gallery hunts for art with the perfect line. Lou has found a very good line on the floor.',
+    bye: 'Keep drawing',
+    items: [
+      gear('gcs-an-sleep', 'Originals', 'Dr. Seuss Original: “The Sleep Book”', 'Ink and watercolour, the real one. Lou yawns at it. Collectible.', 9750, [40, 'Seuss Cat']),
+      gear('gcs-an-box', 'Originals', 'Dr. Seuss Original: “Would You Eat Them in a Box?”', 'In a box, with a fox. Lou approves of the box. Collectible.', 9700, [38, 'Seuss Cat']),
+      gear('gcs-an-peanuts', 'Peanuts', 'Peanuts 3D Decoupage', 'A Great Pumpkin, in layers. Collectible.', 1295, [18, 'Art Cat']),
+      gear('gcs-an-rhiannon', 'Music', 'Stevie Nicks “Rhiannon” Limited Edition', 'Shawl, gold, and a long moon. Collectible.', 725, [14, 'Art Cat']),
+      gear('gcs-an-trunk', 'Seuss', 'Framed Seuss: “And a Trunk Just Like This”', 'An elephant, framed. Lou tests the trunk. Collectible.', 525),
+      gear('gcs-an-etching', 'Prints', 'Framed Etching', 'One careful line, behind glass. Collectible.', 250),
+    ],
+  },
+  {
+    tenant: 'GOL ART',
+    id: 'gcs-gol-art',
+    title: 'Gol Art',
+    hint: 'contemporary and pop fine art',
+    sub: `${GCS} • Ste 2065 • 3377 S Las Vegas Blvd • contemporary art with a certificate on every piece`,
+    greeting: 'Welcome to Gol Art. Contemporary art, curated with integrity and a collector’s eye. Every piece has a certificate. Lou has asked for one.',
+    bye: 'Thank you, collector',
+    items: [
+      gear('gcs-ga-brainwash', 'Sculpture', 'Mr. Brainwash “Art Is Not a Crime” Resin', 'A resin sculpture, signed edition on the wall. Collectible.', 2688, [24, 'Art Cat']),
+      gear('gcs-ga-pino', 'Prints', 'Pino “Elegant Seduction” Giclée', 'Hand-embellished. Lou admires her eyes. Collectible.', 7000, [32, 'Art Cat']),
+      gear('gcs-ga-kostabi', 'Originals', 'Kostabi “Electric Emotions” Original', 'Mixed media, a lot of little faces. Collectible.', 6800, [30, 'Art Cat']),
+      gear('gcs-ga-britto', 'Sculpture', 'Romero Britto “Deeply in Love” Resin', 'Bright, bold and heart-shaped. Collectible.', 850, [12, 'Pop Cat']),
+      gear('gcs-ga-grandprix', 'Woodcuts', 'Govezensky Las Vegas Grand Prix 3D Woodcut', 'Cars, in layers of wood. Lou tries to drive it. Collectible.', 790),
+      gear('gcs-ga-brushstrokes', 'Woodcuts', 'Govezensky “Brushstrokes of Speed”', 'A woodcut in motion. Collectible.', 590),
+    ],
+  },
+  {
+    tenant: 'LATERRA GEMS',
+    id: 'gcs-laterra-gems',
+    title: 'Laterra Gems',
+    hint: 'crystals, geodes and an aura photo',
+    sub: `${GCS} • Ste 2055 • 3377 S Las Vegas Blvd • crystals, gemstones, home decor and jewelry`,
+    greeting: 'Welcome in. Bring the earth’s natural energy home. Lou’s aura is orange. He says it is the cat food.',
+    bye: 'Stay grounded',
+    items: [
+      gear('gcs-lg-bonsai', 'Decor', 'Golden Tiger Eye Bonsai Tree', 'A tiny tree of gold-brown stone. Collectible.', 70),
+      gear('gcs-lg-aquamarine', 'Jewelry', 'Aquamarine Bracelet', 'Pale blue and cool on the wrist. Collectible.', 100),
+      gear('gcs-lg-amethyst', 'Geodes', 'Amethyst Geode Sphere', 'A purple ball with a secret inside. Lou rolls it. Collectible.', 350, [10, 'Crystal Cat']),
+      gear('gcs-lg-ganesha', 'Carvings', 'Labradorite Ganesha', 'Grey stone that flashes blue in the light. Collectible.', 140),
+      gear('gcs-lg-shungite', 'Spheres', 'Grounding Shungite Sphere', 'Black, smooth and a little heavy. Collectible.', 120),
+      gear('gcs-lg-redstring', 'Jewelry', 'Red-String Bracelet', 'A knot for luck. Lou chews the knot. Collectible.', 15),
+      gear('gcs-lg-chakra', 'Jewelry', 'Chakra Pendant', 'Seven colours on one chain. Collectible.', 20),
+    ],
+  },
+];
+
+/**
+ * Restaurant Row: the Venetian's casino-level restaurants and bars at 3355 S Las Vegas Blvd, which sit off the lobby, not in the
+ * Shoppes. grandVenetian.ts gives each its own door on the lobby's Strip wall; the sign atlas takes the names from here.
+ */
+const ROW_DEFS: Def[] = [
+  {
+    tenant: 'CHICA',
+    id: 'row-chica',
+    title: 'CHICA',
+    hint: 'Lorena Garcia’s Latin fusion',
+    sub: 'The Venetian • Ste 106 • 3355 S Las Vegas Blvd • wood-fire Latin fusion',
+    greeting: 'Bold taste defines the menu at CHICA. The wood fire is going and the DJ is warming up. Lou is by the grill.',
+    bye: 'Hasta luego',
+    items: [
+      food('row-chica-guac', 'Guacamole & Salsa', 'Made at the table, a chip at a time. Sprint +10% for 90 s.', 26, 1, 1.1, 90, '🥑'),
+      food('row-chica-empanadas', 'Quesa Birria Empanadas', 'Crisp, cheesy and dunked in the broth. Tips ×1.2 for 2 min.', 22, 1.2, 1, 120, '🥟'),
+      food('row-chica-arepas', 'Asado Arepas', 'Grilled corn cakes, stuffed. Tips ×1.2 for 2 min.', 22, 1.2, 1, 120, '🫓'),
+      food('row-chica-ceviche', 'Peruvian Sea Bass Ceviche', 'Lime, chile and cold fish. Lou stares at the fish. Sprint +15% for 2 min.', 26, 1, 1.15, 120, '🐟', 'LOU’S PICK'),
+      food('row-chica-parrillada', 'Wood Fire Parrillada (serves 2–3)', 'A whole grill on a board. Tips ×1.5 for 4 min.', 195, 1.5, 1, 240, '🥩', 'WHALE'),
+      drink('row-chica-rita', 'CHICA-Rita', 'The house margarita. 🍹 for 2 min.', 21, 120),
+    ],
+  },
+  {
+    tenant: 'JULIET COCKTAIL ROOM',
+    id: 'row-juliet',
+    title: 'Juliet Cocktail Room',
+    hint: 'a piano, a drummer and a very good cocktail',
+    sub: 'The Venetian • casino floor • 3355 S Las Vegas Blvd • luxury cocktail lounge (menu prices as printed in 2023)',
+    greeting: 'Voted Best Lounge by Las Vegas Weekly. A baby grand and a drummer play every night. Lou is on the piano.',
+    bye: 'Goodnight, darling',
+    items: [
+      tdrink('row-juliet-oak', 'Oak and Orange', 'Bourbon, blood orange, ginger beer. 🍹 for 2 min.', 23, 120, 'LOU’S PICK'),
+      drink('row-juliet-flamingo', 'Spicy Flamingo', 'Pink, hot and a little loud. 🍹 for 2 min.', 23, 120),
+      drink('row-juliet-cherried', 'Cherried Treasure', 'Dark cherry, deep and sweet. 🍹 for 3 min.', 25, 180),
+      tdrink('row-juliet-diamonds', 'Diamonds Are Forever (for two)', 'A shared glass for two. Lou counts one cat as two. 🍹 for 4 min.', 60, 240, 'SIGNATURE'),
+      tdrink('row-juliet-godfather', 'Ghost of the Godfather', 'The one at the back of the menu. 🍹 for 5 min.', 250, 300, 'WHALE'),
+      drink('row-juliet-beer', 'Draft Beer', 'Cold and plain. 🍹 for 90 s.', 11, 90),
+    ],
+  },
+  {
+    tenant: 'NOODLE ASIA',
+    id: 'row-noodle-asia',
+    title: 'Noodle Asia',
+    hint: 'noodles, pho and dumplings, late',
+    sub: 'The Venetian • casino level • 3355 S Las Vegas Blvd • casual Chinese and pan-Asian noodles',
+    greeting: 'Extravagant flavor meets budget-friendly meals. Open late, noodles hot. Lou is at the counter, slurping.',
+    bye: 'Xie xie',
+    items: [
+      food('row-na-szechwan', 'Szechwan Beef Noodle', 'The signature dish: beef, chile oil, a long noodle. Tips ×1.3 for 3 min.', 24, 1.3, 1, 180, '🍜', 'SIGNATURE'),
+      food('row-na-pho', 'Special Combination Pho', 'Rare beef, brisket and tripe in clear broth. Tips ×1.25 for 2 min.', 25, 1.25, 1, 120, '🍜'),
+      food('row-na-wonton', 'Hong Kong Won Ton Noodle', 'Shrimp wontons in a light broth. Sprint +15% for 2 min.', 21, 1, 1.15, 120, '🍜'),
+      food('row-na-dandan', 'Dan Dan Noodle', 'Sesame, chile and minced pork. Sprint +10% for 90 s.', 19, 1, 1.1, 90, '🍜', 'LOU’S PICK'),
+      food('row-na-mala', 'Mala Crispy Beef', 'Crisp beef in numbing pepper. Tips ×1.3 for 3 min.', 29, 1.3, 1, 180, '🥩'),
+      food('row-na-xlb', 'Xiao Long Bao (6)', 'Six soup dumplings. Lou burns his tongue. Tips ×1.15 for 90 s.', 16, 1.15, 1, 90, '🥟'),
+    ],
+  },
 ];
 
 /** The tenants in sign order: the Grand Canal's blade signs cycle through this list (grandVenetian.ts builds its sign atlas from it). */
@@ -242,4 +392,7 @@ export const GCS_TENANTS: string[] = DEFS.map((d) => d.tenant);
 /** The shop behind the n-th painted front (the signs cycle through the tenants, so each has several doors). */
 export const GCS_SHOPS: GcsShop[] = DEFS.map((d) => ({ id: d.id, label: d.title, hint: d.hint }));
 
-for (const d of DEFS) CATALOGS[d.id] = { title: d.title, sub: d.sub, greeting: d.greeting, bye: d.bye, items: d.items };
+/** Restaurant Row in door order, north to south along the lobby's Strip wall (the sign atlas follows this list). */
+export const RESTAURANT_ROW: Array<GcsShop & { tenant: string }> = ROW_DEFS.map((d) => ({ tenant: d.tenant, id: d.id, label: d.title, hint: d.hint }));
+
+for (const d of [...DEFS, ...ROW_DEFS]) CATALOGS[d.id] = { title: d.title, sub: d.sub, greeting: d.greeting, bye: d.bye, items: d.items };

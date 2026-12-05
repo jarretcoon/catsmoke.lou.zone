@@ -1,0 +1,114 @@
+[
+  {
+    "id": "sky-harmon-east-night",
+    "label": "East Harmon Ave from 90 m out, looking east along the lit lanes (night)",
+    "time": "night",
+    "tp": [
+      90,
+      0.3,
+      216.6
+    ],
+    "cam": [
+      4.7124,
+      0.2,
+      14
+    ],
+    "maxCalls": 473
+  },
+  {
+    "id": "sky-harmon-west-night",
+    "label": "West Harmon Ave from 70 m out, looking west toward the I-15 crossing (night)",
+    "time": "night",
+    "tp": [
+      -70,
+      0.3,
+      216.4
+    ],
+    "cam": [
+      1.5708,
+      0.2,
+      14
+    ],
+    "maxCalls": 496
+  },
+  {
+    "id": "sky-elvis-east-night",
+    "label": "Elvis Presley Blvd toward the Diamond Lot, looking east (night)",
+    "time": "night",
+    "tp": [
+      60,
+      0.3,
+      -723.3
+    ],
+    "cam": [
+      4.7124,
+      0.2,
+      14
+    ],
+    "maxCalls": 404
+  },
+  {
+    "id": "sky-fashion-west-night",
+    "label": "Fashion Show Dr west of the Strip, looking west (night)",
+    "time": "night",
+    "tp": [
+      -90,
+      0.3,
+      -482
+    ],
+    "cam": [
+      1.5708,
+      0.2,
+      14
+    ],
+    "maxCalls": 245
+  },
+  {
+    "id": "sky-resorts-world-night",
+    "label": "Resorts World Ave west of the Strip, looking west (night)",
+    "time": "night",
+    "tp": [
+      -35,
+      0.3,
+      -674.5
+    ],
+    "cam": [
+      1.5708,
+      0.2,
+      14
+    ],
+    "maxCalls": 363
+  },
+  {
+    "id": "sky-flamingo-east-night",
+    "label": "Flamingo Rd east of the Strip, looking east (night)",
+    "time": "night",
+    "tp": [
+      100,
+      0.3,
+      2
+    ],
+    "cam": [
+      4.7124,
+      0.2,
+      14
+    ],
+    "maxCalls": 362
+  },
+  {
+    "id": "sky-tropicana-west-night",
+    "label": "Tropicana Ave west of the Strip, looking west (night)",
+    "time": "night",
+    "tp": [
+      -80,
+      0.3,
+      444.7
+    ],
+    "cam": [
+      1.5708,
+      0.2,
+      14
+    ],
+    "maxCalls": 622
+  }
+]

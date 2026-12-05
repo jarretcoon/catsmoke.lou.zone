@@ -9,6 +9,7 @@ import { LedBoard } from './textures';
 import type { FacadeSpec } from './textures';
 import { basic, car, mat, mesh, neonSign, planter } from './props';
 import type { CarKind } from './props';
+import { pottyDoor } from './pottyDoors';
 import { beamMaterial } from './skyLife';
 import { buildLuxorAtrium, luxorColliders, luxorSkinGeometry } from './grandLuxor';
 import { buildSouthFronts } from './southFronts';
@@ -2226,7 +2227,10 @@ function buildBallpark(b: WorldBuilder): void {
   b.box(30, 0, 518, 10, 3.2, 3.4, mat(0xeeeeee, 0.6), true);
   sign(b, 'FIELD OFFICE', '#ffffff', '#1a1a1a', 3.4, 0.6, 30, 2.4, 516.2, Math.PI, undefined, 0.05);
   b.box(30, 0, 512.5, 10, 3.2, 3.4, mat(0xd8d8d0, 0.6), true);
-  for (let i = 0; i < 4; i++) mg.box(mat(0x2a66cc, 0.6), 96 - i * 1.4, 1.15, 464, 1.2, 2.3, 1.2, 0, true);
+  for (let i = 0; i < 4; i++) {
+    mg.box(mat(0x2a66cc, 0.6), 96 - i * 1.4, 1.15, 464, 1.2, 2.3, 1.2, 0, true);
+    pottyDoor(b, 96 - i * 1.4, 464, '+z'); // the site's side
+  }
   b.collider(91, 97, 463.2, 464.8, 0, 2.3, true);
   for (let i = 0; i < 6; i++) mg.box(mat(0x6b7480, 0.5, 0.6), 40, 0.2 + i * 0.36, 516 + (i % 2) * 0.25, 7, 0.32, 0.5);
   b.collider(36.4, 43.6, 515.5, 516.8, 0, 2.2);
