@@ -362,12 +362,14 @@ try {
         g.bench(1);
       });
       const restoreAndShoot = async (held) => {
+        const started = Date.now();
         await page.evaluate((h) => window.__game.keepHold(h), held);
         const before = await page.evaluate(() => window.__game.textureStats());
         await page.evaluate(() => window.__game.loseContext());
         await page.waitForTimeout(300);
         await page.evaluate(() => window.__game.restoreContext());
-        await page.waitForFunction(() => document.getElementById('gl-lost')?.hidden === true, null, { timeout: 30000, polling: 100 });
+        // software WebGL draws every shader and texture again here: 25 to 45 s on a busy machine, so the limit is generous (a stuck page still fails)
+        await page.waitForFunction(() => document.getElementById('gl-lost')?.hidden === true, null, { timeout: 180000, polling: 100 });
         let slices = 0;
         for (; slices < 20000; slices++) {
           const queued = await page.evaluate(() => {
@@ -377,12 +379,15 @@ try {
           if (!queued) break;
         }
         const stats = await page.evaluate(() => window.__game.textureStats());
-        // the first frame after a restore builds what the browser took (shadow maps, render targets); the second is the one compared
-        await page.evaluate(() => {
+        // the first frame after a restore builds what the browser took (shadow maps, render targets); the second is the one compared. The picture is
+        // read from the game's canvas in the same task as that second draw: a page screenshot waits for several more whole frames, which on software
+        // WebGL took 45 to 50 s (30 s timed out in CI), and it adds nothing here (the page around the canvas does not depend on the context).
+        const png = await page.evaluate(() => {
           window.__game.drawNow();
           window.__game.drawNow();
+          return document.getElementById('game-canvas').toDataURL('image/png').split(',')[1];
         });
-        return { before, stats, slices, shot: await page.screenshot({ type: 'png' }) };
+        return { before, stats, slices, shot: Buffer.from(png, 'base64'), seconds: (Date.now() - started) / 1000 };
       };
       const control = await restoreAndShoot(false);
       const test = await restoreAndShoot(true);
@@ -416,6 +421,7 @@ try {
       // one slice is one picture (a 2048 x 2048 page of signs is the biggest): the frame is not drawn while they come back, so this is a pause, not a hitch
       if (after.worstSliceMs > 1000) failures.push(`Canvas pictures: one picture took ${after.worstSliceMs} ms to draw again after a lost graphics context (limit 1000 ms).`);
       else if (after.worstSliceMs > 250) warnings.push(`Canvas pictures: one picture took ${after.worstSliceMs} ms to draw again after a lost graphics context (warns over 250 ms).`);
+      console.log(`lost-context check: the two restores took ${control.seconds.toFixed(0)} s and ${test.seconds.toFixed(0)} s`);
       console.log(`textures: ${test.before.released} pictures held back (${test.before.releasedMB} MB), ${after.restored} drawn again after the lost context in ${test.slices} slices (worst ${after.worstSliceMs} ms), ${diff.differing} of ${diff.total} pixels differ from a restore with every picture held`);
     } catch (e) {
       failures.push(`the lost-context check crashed: ${e.message.split('\n')[0]}`);
