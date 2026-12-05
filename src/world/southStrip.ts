@@ -25,7 +25,7 @@ import { buildMMsWorldShell } from './mmsWorldInterior';
 import { buildVacantLots } from './vacantLots';
 import { buildSouthStreetLights } from './southStreetLights';
 import { spawnGolfCart } from './rig';
-import { looksUsable } from './usable';
+import { spawnCrawlerCrane } from './worksites';
 
 /**
  * South Strip, north → south: Park MGM & The Park · New York-New York (Big Apple Coaster) ·
@@ -1133,6 +1133,10 @@ function buildTram(b: WorldBuilder): void {
     boardStop: number;
     done: boolean;
     name: string;
+    /** Lou has the controls (rides.ts `controls`): the timetable leaves it alone and W/S drive it along the guideway. */
+    driven: boolean;
+    /** Speed along z, m/s (signed). */
+    vz: number;
   }
   const trains: TramTrain[] = [
     { x: -38.2, platX: -34.5, seq: [0, 1, 2, 1], k: 0, name: 'Local', dwell: 8 },
@@ -1142,7 +1146,7 @@ function buildTram(b: WorldBuilder): void {
     b.scene.add(g);
     const z = stations[d.seq[d.k]].z;
     g.position.set(d.x, deckTop, z);
-    return { ...d, g, z, from: z, to: z, t: 0, dur: 1, riding: false, boardStop: -1, done: false };
+    return { ...d, g, z, from: z, to: z, t: 0, dur: 1, riding: false, boardStop: -1, done: false, driven: false, vz: 0 };
   });
   b.onReset(() => {
     const home = trains.map((tr) => ({ k: tr.k, z: tr.z, from: tr.from, to: tr.to, t: tr.t, dur: tr.dur, dwell: tr.dwell, riding: tr.riding, boardStop: tr.boardStop, done: tr.done }));
@@ -1150,6 +1154,11 @@ function buildTram(b: WorldBuilder): void {
   });
   b.every((dt) => {
     for (const tr of trains) {
+      if (tr.driven) {
+        tr.g.position.z = tr.z;
+        continue;
+      }
+      const z0Frame = tr.z;
       if (tr.dwell > 0) {
         tr.dwell -= dt;
         if (tr.dwell <= 0) {
@@ -1170,9 +1179,58 @@ function buildTram(b: WorldBuilder): void {
         }
       }
       tr.g.position.z = tr.z;
+      tr.vz = dt > 0 ? (tr.z - z0Frame) / dt : 0;
     }
   });
+  const nearestStation = (z: number): { k: number; d: number } => {
+    let k = 0;
+    for (let i = 1; i < stations.length; i++) if (Math.abs(stations[i].z - z) < Math.abs(stations[k].z - z)) k = i;
+    return { k, d: Math.abs(stations[k].z - z) };
+  };
+  // the guideway's ends: the train stops against the buffers
+  const zMin = Math.min(...stations.map((s) => s.z)) - 7;
+  const zMax = Math.max(...stations.map((s) => s.z)) + 7;
+  const VMAX = 13; // m/s, 29 mph
   for (const tr of trains) {
+    /** Which way Lou faces on the roof while he drives: with the train's last direction of travel. */
+    let face = 0;
+    /** Lou lets go: it carries on with its rounds from where it stands (at a station it opens its doors). */
+    const handBack = (): string => {
+      tr.driven = false;
+      const near = nearestStation(tr.z);
+      const at = tr.seq[tr.k] === near.k ? tr.k : tr.seq.indexOf(near.k); // the Express doesn't call at Luxor
+      if (near.d < 4 && Math.abs(tr.vz) < 1.5 && at >= 0) {
+        // standing at a station: the doors open and the timetable resumes from here
+        tr.k = at;
+        tr.z = stations[near.k].z;
+        tr.from = tr.to = tr.z;
+        tr.dwell = 15;
+        tr.boardStop = tr.seq[tr.k];
+        tr.done = false;
+        tr.g.position.z = tr.z;
+        return `The ${tr.name} is back on its timetable. Doors open at ${stations[near.k].name}.`;
+      }
+      // between stations: on to the next one in the direction it was going
+      const dir = Math.abs(tr.vz) > 0.6 ? Math.sign(tr.vz) : 0;
+      let best = 0;
+      let bestScore = Infinity;
+      for (let i = 0; i < tr.seq.length; i++) {
+        const dz = stations[tr.seq[i]].z - tr.z;
+        const score = Math.abs(dz) + (dir !== 0 && dz * dir < -2 ? 1e4 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          best = i;
+        }
+      }
+      tr.k = best;
+      tr.from = tr.z;
+      tr.to = stations[tr.seq[best]].z;
+      tr.dur = Math.abs(tr.to - tr.from) / 7.5 + 4;
+      tr.t = 0;
+      tr.dwell = 0;
+      tr.done = false;
+      return `The ${tr.name} carries on to ${stations[tr.seq[best]].name}.`;
+    };
     b.rideables.push({
       id: `tram-${tr.name.toLowerCase()}`,
       kind: 'tram',
@@ -1180,7 +1238,7 @@ function buildTram(b: WorldBuilder): void {
       boardRadius: 6.5,
       boardPoint: (out) => out.set(tr.platX, deckTop, tr.z),
       seat: (out) => out.set(tr.x, deckTop + 3.02, tr.z + 3),
-      yaw: () => (tr.to >= tr.from ? 0 : Math.PI),
+      yaw: () => (tr.driven ? face : tr.to >= tr.from ? 0 : Math.PI),
       exitPoint: (out) => out.set(tr.platX, deckTop + 0.05, tr.z),
       canBoard: () => (tr.dwell > 1.5 ? { ok: true } : { ok: false, reason: 'Doors are closed — catch it at the next station' }),
       onBoard: () => {
@@ -1191,11 +1249,49 @@ function buildTram(b: WorldBuilder): void {
       onExit: () => {
         tr.riding = false;
         tr.done = false;
+        if (tr.driven) handBack();
       },
       wantsExit: () => tr.done,
       boardPrompt: `Press [G] to surf the ${tr.name} Mandalay Bay Tram (free, station to station)`,
-      ridingPrompt: 'Tram-surfing on the Mandalay Bay Tram roof — [E] smoke • [G] hop off',
-      status: () => (tr.dwell > 0 ? `Doors open — ${stations[tr.seq[tr.k]].name}` : `Next station: ${stations[tr.seq[tr.k]].name}`),
+      ridingPrompt: 'Tram-surfing on the Mandalay Bay Tram roof — [E] smoke • [F] take the controls • [G] hop off',
+      status: () =>
+        tr.driven
+          ? `At the controls: W/S speed up and brake, F lets go • ${Math.abs(tr.vz * 2.237).toFixed(0)} mph`
+          : tr.dwell > 0
+            ? `Doors open — ${stations[tr.seq[tr.k]].name}`
+            : `Next station: ${stations[tr.seq[tr.k]].name}`,
+      controls: {
+        taken: () => tr.driven,
+        take: () => {
+          tr.driven = true;
+          face = tr.to >= tr.from ? 0 : Math.PI;
+          tr.done = false;
+          tr.dwell = Math.max(0, tr.dwell);
+          if (tr.dwell > 0) tr.vz = 0; // standing at a station
+          return `Lou has the ${tr.name}'s controls. W speeds it up, S brakes and backs it, F lets go. Stop at a station to hop off.`;
+        },
+        release: handBack,
+        step: (throttle, dt) => {
+          // it speeds up gently, brakes harder, and rolls to a stop on its own when nobody holds the throttle
+          const target = throttle * VMAX;
+          const braking = Math.abs(target) < Math.abs(tr.vz) || Math.sign(target) !== Math.sign(tr.vz);
+          const rate = (throttle === 0 ? 1.4 : braking ? 4.5 : 2.4) * dt;
+          tr.vz += THREE.MathUtils.clamp(target - tr.vz, -rate, rate);
+          if (Math.abs(tr.vz) > 0.3) face = tr.vz >= 0 ? 0 : Math.PI;
+          let z = tr.z + tr.vz * dt;
+          if (z < zMin || z > zMax) {
+            z = THREE.MathUtils.clamp(z, zMin, zMax);
+            tr.vz = 0; // against the buffers
+          }
+          tr.z = z;
+          tr.g.position.z = z;
+          tr.dwell = nearestStation(z).d < 4 && Math.abs(tr.vz) < 1 ? 15 : 0;
+        },
+      },
+      canExit: () => {
+        if (!tr.driven) return { ok: true };
+        return nearestStation(tr.z).d < 6 && Math.abs(tr.vz) < 1.5 ? { ok: true } : { ok: false, reason: 'Stop at a station to hop off: it is a long way down.' };
+      },
     });
   }
   b.pickup(-34.6, deckTop + 0.45, stations[2].z + 9, 2, 'Tram Platform Pack', false);
@@ -2124,17 +2220,7 @@ function buildBallpark(b: WorldBuilder): void {
   // Cranes: two slewing tower cranes and a crawler crane lifting a truss segment
   towerCrane(b, mg, 36, 472, 52, 44, 0xf2c230, 0.4, 0.045);
   towerCrane(b, mg, 98, 512, 46, 38, 0xd8302a, 2.4, 0.06);
-  const crawler = mat(0xe86a1a, 0.5, 0.4);
-  mg.box(mat(0x2a2a2a, 0.8), 60, 0.6, 516, 4.2, 1.2, 6.2);
-  mg.box(crawler, 60, 2.2, 516, 3.4, 2.0, 4.4, 0, true);
-  const boomA = v3(60, 3.2, 514);
-  const boomB = v3(54, 30, 504);
-  for (const s of [-0.6, 0.6]) mg.beam(crawler, boomA.clone().add(v3(s, 0, 0)), boomB.clone().add(v3(s * 0.4, 0, 0)), 0.12, 4);
-  for (let k = 0; k < 10; k++) mg.beam(crawler, boomA.clone().lerp(boomB, k / 10).add(v3(-0.6, 0, 0)), boomA.clone().lerp(boomB, (k + 1) / 10).add(v3(0.6, 0, 0)), 0.05, 3);
-  mg.beam(mat(0x222222, 0.5), boomB, v3(54, 14, 504), 0.03, 3);
-  mg.beam(steel, v3(48.6, 13.4, 504), v3(59.4, 13.4, 504), 0.2, 5);
-  b.collider(57.5, 62.5, 512.5, 519.5, 0, 3.2, true);
-  looksUsable('vehicle', 60, 516); // the crawler crane: Lou can walk up to it
+  spawnCrawlerCrane(b, 60, 516, Math.PI); // a real crawler crane: Lou can take it (worksites.ts)
 
   // Site dressing: trailers, porta-johns, steel stacks, light towers, cones
   b.box(30, 0, 518, 10, 3.2, 3.4, mat(0xeeeeee, 0.6), true);

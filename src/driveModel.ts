@@ -39,6 +39,10 @@ const SPEC: Record<string, VehicleSpec> = {
   semi: { name: 'semi', vmax: 29, acc: 2.4, brake: 8.5, grip: 5.5, steer: 0.5, wheelbase: 6.6, mass: 22000, lean: 2.4, reverse: 5 },
   bus: { name: 'bus', vmax: 25, acc: 2.6, brake: 8, grip: 5, steer: 0.4, wheelbase: 6.2, mass: 14000, lean: 2.2, reverse: 5 },
   cart: { name: 'cart', vmax: 7, acc: 2.2, brake: 6, grip: 4.5, steer: 0.6, wheelbase: 1.7, mass: 450, lean: 1.2, reverse: 3 },
+  // airport ground crew: baggage tug, belt loader (top 20 mph, tight turns)
+  tug: { name: 'tug', vmax: 9, acc: 2.6, brake: 7, grip: 5.5, steer: 0.62, wheelbase: 1.9, mass: 2200, lean: 1.1, reverse: 4 },
+  // excavators and crawler cranes: 8 mph on tracks, they turn on the spot more than a wheeled thing does
+  tracked: { name: 'tracked machine', vmax: 3.8, acc: 1.5, brake: 5, grip: 7, steer: 0.95, wheelbase: 2.6, mass: 24000, lean: 0.4, reverse: 3 },
 };
 
 /** The spec for a car in the traffic list: by its kind, or by its size for the ones that have none (the LED trucks). */
