@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { rainOnPaint } from './carRain';
 
 const vcMats = new Map<string, THREE.MeshStandardMaterial>();
-function vcMaterial(rb: number, mb: number): THREE.MeshStandardMaterial {
-  const key = `${rb}|${mb}`;
+function vcMaterial(rb: number, mb: number, carPaint = false): THREE.MeshStandardMaterial {
+  const key = `${rb}|${mb}${carPaint ? '|car' : ''}`;
   let m = vcMats.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: [0.25, 0.55, 0.9][rb], metalness: [0, 0.75][mb] });
+    if (carPaint) rainOnPaint(m); // parked cars stay wet and splashed in the rain once they are folded into the cell
     vcMats.set(key, m);
   }
   return m;
@@ -59,7 +61,8 @@ export function bakeStatic(root: THREE.Object3D, cell: number, keepMaterials: Se
     if (foldable) {
       const rb = mat.roughness < 0.4 ? 0 : mat.roughness < 0.75 ? 1 : 2;
       const mb = mat.metalness < 0.5 ? 0 : 1;
-      material = vcMaterial(rb, mb);
+      const carPaint = !!mat.userData.carRain;
+      material = vcMaterial(rb, mb, carPaint);
       const n = geo.attributes.position.count;
       const colors = new Float32Array(n * 3);
       const c = mat.color.clone();
@@ -70,7 +73,7 @@ export function bakeStatic(root: THREE.Object3D, cell: number, keepMaterials: Se
         colors[i * 3 + 2] = c.b;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      key = `vc|${rb}|${mb}|${m.castShadow ? 1 : 0}|${m.renderOrder}|${cellKey}`;
+      key = `vc|${rb}|${mb}|${carPaint ? 'car' : ''}|${m.castShadow ? 1 : 0}|${m.renderOrder}|${cellKey}`;
     } else {
       material = mat;
       key = `${mat.uuid}|${m.castShadow ? 1 : 0}|${m.renderOrder}|${cellKey}`;

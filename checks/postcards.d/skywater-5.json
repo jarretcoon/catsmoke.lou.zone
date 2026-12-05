@@ -23,7 +23,7 @@
     "time": "day",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 353
+    "maxCalls": 371
   },
   {
     "id": "sky-alpenglow-sunset",
@@ -31,6 +31,6 @@
     "time": "sunset",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 362
+    "maxCalls": 383
   }
 ]

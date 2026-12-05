@@ -3,6 +3,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/Buff
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
+import { rainOnPaint } from './carRain';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -25,7 +26,7 @@ function std(color: number, roughness: number, metalness = 0): THREE.MeshStandar
   }
   return m;
 }
-const paintMat = (color: number) => std(color, 0.32, 0);
+const paintMat = (color: number) => rainOnPaint(std(color, 0.32, 0));
 const GLASS = () => std(0x1a2330, 0.1, 0.8);
 const BRIGHT = () => std(0xc9cdd4, 0.25, 0.85);
 const TRIM = () => std(0x17181c, 0.85, 0);
@@ -1042,10 +1043,16 @@ export function canOpenCar(kind: CarKind): boolean {
   return kind === 'sedan' || kind === 'taxi' || kind === 'suv';
 }
 
-/** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. */
-export function buildChaseVehicle(kind: 'van' | 'cop'): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
+/** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
+export function chaseSeat(kind: 'van' | 'cop'): THREE.Vector3 {
   const s = SPECS[kind];
-  const g = kind === 'cop' ? assemble('cop', 0x111318, 0xf4f4f2) : assemble('van', 0xf2f2f0);
+  return V(0.42, s.belt - 0.3, kind === 'cop' ? s.posts[0] + 0.45 : s.ws0 - 0.83);
+}
+
+/** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. `open` leaves the cabin see-through, for when Lou takes it. */
+export function buildChaseVehicle(kind: 'van' | 'cop', open = false): { group: THREE.Group; lights: THREE.MeshBasicMaterial[] } {
+  const s = SPECS[kind];
+  const g = kind === 'cop' ? assemble('cop', 0x111318, 0xf4f4f2, open) : assemble('van', 0xf2f2f0, undefined, open);
   const lightA = new THREE.MeshBasicMaterial({ color: 0xff2020 });
   const lightB = new THREE.MeshBasicMaterial({ color: 0x2050ff });
   const z = kind === 'cop' ? -0.2 : (s.ws1 + s.rw1) / 2;
