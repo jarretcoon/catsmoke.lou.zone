@@ -27,6 +27,8 @@ export interface Rideable {
   canExit?(): { ok: boolean; reason?: string };
   boardPrompt: string;
   ridingPrompt: string;
+  /** A ride that can be driven (the tram): [F] takes the controls (and says what to do), W/S work the throttle each frame until [F] lets go (and says what happens). */
+  controls?: { taken(): boolean; take(): string; release(): string; step(throttle: number, dt: number): void };
   /** What the toast says when the cat gets out (read after onExit; e.g. the fare). */
   exitMessage?(): string | undefined;
   /** Live status line while riding (e.g. the next Deuce stop). */
