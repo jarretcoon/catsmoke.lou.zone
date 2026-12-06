@@ -239,7 +239,7 @@ Object.assign(CATALOGS, {
   },
   'beer-park': {
     title: 'Beer Park',
-    sub: 'Paris Las Vegas • the rooftop sports bar over the Strip',
+    sub: 'Paris Las Vegas • 3655 S Las Vegas Blvd • the rooftop sports bar over the Strip',
     greeting: 'Welcome to Beer Park, America’s Greatest Tailgate. A hundred beers on tap, sixty screens, and the best seat in the house.',
     bye: 'Game day, every day',
     items: [
@@ -253,7 +253,7 @@ Object.assign(CATALOGS, {
   },
   'candy-martini-bar': {
     title: 'Candy Martini Bar',
-    sub: 'The LINQ Promenade • upstairs at I Love Sugar',
+    sub: 'The LINQ Promenade • Ste L28 • 3545 S Las Vegas Blvd • upstairs at I Love Sugar',
     greeting: 'Share one. A giant candy martini takes two or three people.',
     bye: 'Stay sweet',
     items: [
@@ -299,7 +299,7 @@ Object.assign(CATALOGS, {
   },
   'giordanos': {
     title: "Giordano's",
-    sub: 'Grand Bazaar Shops • Chicago-style deep dish',
+    sub: 'Grand Bazaar Shops • Ste 200 • 3619 S Las Vegas Blvd • Chicago-style deep dish',
     greeting: 'Welcome to Giordano’s. A deep dish bakes about 45 minutes. Worth the wait.',
     bye: 'Mangia, mangia',
     items: [
