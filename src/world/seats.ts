@@ -11,13 +11,16 @@
  *    the static batch merges them, so every bench built the usual way is sit-able with no per-site code.
  *  - Loungers, cabanas and the benches the interior kits draw themselves call `b.seat({...})` where they are built.
  *  - Pool and fountain edges come from the water zones (`edgeSeats`), with a walkability test.
+ * Stools and table chairs (a slot cabinet's stool, a bar stool, a gaming-table chair) are drawn by the thousand, so they
+ * do not go in `rideables`: the kit that draws one calls `addStool` and the game finds the nearest in a small grid
+ * (`nearestStool`). A stool with a drawn guest on it is taken (`occupyStools`).
  * Anything new that invites "sit" must do one of these (the census rule: nothing decoration that pretends to work).
  */
 import * as THREE from 'three';
 import type { Rideable } from '../rides';
 import type { PlatformBox } from './builder';
 
-export type SeatKind = 'bench' | 'lounger' | 'cabana' | 'edge' | 'step';
+export type SeatKind = 'bench' | 'lounger' | 'cabana' | 'edge' | 'step' | 'stool' | 'chair';
 
 export interface SeatSpot {
   /** The rideable's id, set by `WorldBuilder.seat` (so a seat that turns out unusable can be taken back out). */
@@ -37,6 +40,8 @@ export interface SeatSpot {
   exitBack?: boolean;
   /** How far from the seat Lou can still press [G] (metres); the kind's own reach when not set. A sofa's collider holds him off. */
   reach?: number;
+  /** The label of the shop spot this seat belongs to (a stool on a revolving bar): [F] reaches it from the seat wherever it has gone. */
+  serves?: string;
 }
 
 /** What `bench()` and friends put in `userData.seat`. */
@@ -87,6 +92,24 @@ const TEXT: Record<SeatKind, { label: string; radius: number; boardPrompt: strin
     off: 'Lou gets up from the water’s edge.',
     state: 'Watching the water',
   },
+  stool: {
+    label: 'Stool',
+    radius: 1.2,
+    boardPrompt: 'Press [G] — sit on the stool',
+    ridingPrompt: '🪑 Sitting on the stool — [G] or walk off to get down',
+    board: 'Lou hops up on the stool and gives it a spin.',
+    off: 'Lou hops down off the stool.',
+    state: 'Perched on a stool',
+  },
+  chair: {
+    label: 'Chair',
+    radius: 1.2,
+    boardPrompt: 'Press [G] — sit in the chair',
+    ridingPrompt: '🪑 Sitting in the chair — [G] or walk off to get up',
+    board: 'Lou takes the chair. Deal him in.',
+    off: 'Lou pushes the chair back and stands.',
+    state: 'Seated at the table',
+  },
   step: {
     label: 'Steps',
     radius: 1.2,
@@ -135,7 +158,12 @@ export function exitFor(s: SeatSpot, world: SeatWorld): { x: number; z: number; 
   const rear: [number, number] = [-fx * reach, -fz * reach];
   // a pool's edge looks at the water: step off to the side first
   const tries = s.kind === 'edge' ? [left, right, rear, front] : s.exitBack ? [rear, left, right, front] : [front, left, right, rear];
-  const steps = s.kind === 'cabana' ? [1, 1.7, 2.3] : [1, 1.6];
+  // a stool or chair in a crowded floor: the diagonals too, last
+  if (s.kind === 'stool' || s.kind === 'chair') {
+    const d = 0.72;
+    tries.push([(-fx + fz) * d, (-fz - fx) * d], [(-fx - fz) * d, (-fz + fx) * d], [(fx + fz) * d, (fz - fx) * d], [(fx - fz) * d, (fz + fx) * d]);
+  }
+  const steps = s.kind === 'cabana' ? [1, 1.7, 2.3] : s.kind === 'stool' || s.kind === 'chair' ? [1, 1.6, 2.4] : [1, 1.6]; // a stool wedged between a bar and a wall gets up a little farther out
   for (const k of steps) {
     for (const [dx, dz] of tries) {
       const x = s.x + dx * k;
@@ -226,25 +254,152 @@ export function pruneSeats(w: SeatWorld & { seats: SeatSpot[]; rideables: Rideab
   return bad.size;
 }
 
+// ---------------------------------------------------------------- stools and chairs
+// A casino has a slot stool for every cabinet and the world has a thousand cabinets: one Rideable each, searched every frame, is too many.
+// Seats are kept in a grid of CELL-metre squares instead, and a Rideable is made for the one Lou reaches for.
+
+const CELL = 4; // wider than any seat's reach (1.2 m), so the 3 x 3 cells round Lou hold every seat he can sit on
+const cellOf = (v: number): number => Math.floor(v / CELL);
+const cellKey = (cx: number, cz: number): number => (cx + 2048) * 4096 + (cz + 2048);
+const grid = new Map<number, SeatSpot[]>();
+const rides = new WeakMap<SeatSpot, Rideable>();
+let stoolsMade = 0;
+
+/** Who wants to know when a stool is registered or taken (the world builder hooks the usable check up to it: seats.ts stays free of it). */
+export interface StoolWatch {
+  added(x: number, z: number): void;
+  taken(x: number, z: number): void;
+}
+let watch: StoolWatch | null = null;
+export function watchStools(w: StoolWatch | null): void {
+  watch = w;
+}
+
+/** The world is being built again from nothing (the WorldBuilder constructor calls this). */
+export function resetStools(): void {
+  grid.clear();
+  stoolsMade = 0;
+}
+
+export interface StoolSpec {
+  kind?: 'stool' | 'chair';
+  /** The floor under the seat (x, y, z), world metres. */
+  x: number;
+  y: number;
+  z: number;
+  /** The top of the seat above the floor, metres. */
+  h: number;
+  /** Which way Lou faces, rotation about Y (0 = south, +z). */
+  yaw: number;
+}
+
+/** A stool or chair Lou can sit on (the watch hears of it: one that looks sittable has to be). Returns the seat; a second call at the same spot returns the first. */
+export function addStool(spec: StoolSpec): SeatSpot {
+  const cx = cellOf(spec.x);
+  const cz = cellOf(spec.z);
+  const key = cellKey(cx, cz);
+  let list = grid.get(key);
+  if (!list) grid.set(key, (list = []));
+  for (const o of list) if (Math.abs(o.x - spec.x) < 0.05 && Math.abs(o.z - spec.z) < 0.05 && Math.abs(o.y - spec.y) < 0.3) return o;
+  const kind = spec.kind ?? 'stool';
+  const s: SeatSpot = { id: `seat-${kind}-${++stoolsMade}`, kind, x: spec.x, y: spec.y, z: spec.z, h: spec.h, yaw: spec.yaw, furniture: true, exitBack: true };
+  list.push(s);
+  watch?.added(s.x, s.z);
+  return s;
+}
+
+/** The stool or chair nearest to (x, y, z) that Lou can reach with [G], and how far it is; null when there is none. */
+export function nearestStool(x: number, y: number, z: number): { seat: SeatSpot; d: number } | null {
+  const cx = cellOf(x);
+  const cz = cellOf(z);
+  let best: SeatSpot | null = null;
+  let bestD = Infinity;
+  for (let i = cx - 1; i <= cx + 1; i++) {
+    for (let j = cz - 1; j <= cz + 1; j++) {
+      const list = grid.get(cellKey(i, j));
+      if (!list) continue;
+      for (const s of list) {
+        const d = Math.hypot(s.x - x, s.y - y, s.z - z);
+        if (d < TEXT[s.kind].radius && d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+    }
+  }
+  return best ? { seat: best, d: bestD } : null;
+}
+
+/** Is there a registered stool or chair within `r` metres of (x, z) (floor ignored)? */
+export function stoolAt(x: number, z: number, r = 0.3): boolean {
+  const cx = cellOf(x);
+  const cz = cellOf(z);
+  for (let i = cx - 1; i <= cx + 1; i++) {
+    for (let j = cz - 1; j <= cz + 1; j++) {
+      const list = grid.get(cellKey(i, j));
+      if (list) for (const s of list) if (Math.hypot(s.x - x, s.z - z) <= r) return true;
+    }
+  }
+  return false;
+}
+
+/** Every stool and chair registered so far (tests, the check). */
+export function allStools(): SeatSpot[] {
+  const out: SeatSpot[] = [];
+  for (const list of grid.values()) out.push(...list);
+  return out;
+}
+
+/**
+ * Drawn guests are sitting on these spots (x, z, world metres): their stools are taken. Each is counted as scenery on purpose,
+ * not as a seat that looks usable and is not. Returns how many seats were taken.
+ */
+export function occupyStools(guests: ReadonlyArray<{ x: number; z: number }>, r = 0.4): number {
+  let n = 0;
+  for (const g of guests) {
+    const cx = cellOf(g.x);
+    const cz = cellOf(g.z);
+    for (let i = cx - 1; i <= cx + 1; i++) {
+      for (let j = cz - 1; j <= cz + 1; j++) {
+        const list = grid.get(cellKey(i, j));
+        if (!list) continue;
+        for (let k = list.length - 1; k >= 0; k--) {
+          const s = list[k];
+          if (Math.hypot(s.x - g.x, s.z - g.z) > r) continue;
+          list.splice(k, 1);
+          watch?.taken(s.x, s.z);
+          n++;
+        }
+      }
+    }
+  }
+  return n;
+}
+
+/** The Rideable for a stool or chair, made the first time Lou reaches for it. */
+export function stoolRideable(s: SeatSpot, world: SeatWorld): Rideable {
+  let r = rides.get(s);
+  if (!r) rides.set(s, (r = seatRideable(s, s.id ?? 'seat-stool', world)));
+  return r;
+}
+
 export function seatRideable(s: SeatSpot, id: string, world: SeatWorld): Rideable {
   const t = TEXT[s.kind];
   const lie = s.kind === 'lounger' || s.kind === 'cabana';
-  const fx = Math.sin(s.yaw);
-  const fz = Math.cos(s.yaw);
   // a lounger is long: Lou lies on it a little toward the head end, looking out over the pool
+  // (read from `s` each time: a seat on a revolving bar has x, z and yaw that move)
   const back = lie ? 0.12 : 0;
-  const sx = s.x - fx * back;
-  const sz = s.z - fz * back;
   return {
     id,
     kind: 'seat',
     casual: true,
+    serves: s.serves,
     pose: lie ? 'lounge' : 'sit',
     getUpOnMove: true,
     label: t.label,
     boardRadius: s.reach ?? t.radius,
     boardPoint: (out) => out.set(s.x, s.y, s.z),
-    seat: (out) => out.set(sx, s.y + s.h, sz),
+    seat: (out) => out.set(s.x - Math.sin(s.yaw) * back, s.y + s.h, s.z - Math.cos(s.yaw) * back),
     yaw: () => s.yaw,
     exitPoint: (out) => {
       const e = exitFor(s, world);

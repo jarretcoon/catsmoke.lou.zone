@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { glowText, ShopAtlas, text } from './frontAtlas';
 import { aq, FrontCluster, frontFrame, patioTable, storefront, type FrontShop } from './frontKit';
-import { glowMat, vcMat } from './interiorKit';
+import { glowMat, kitSeat, vcMat } from './interiorKit';
 import './frontageCatalogs';
 
 /*
@@ -106,6 +106,7 @@ function mojitoHut(b: WorldBuilder, c: FrontCluster): void {
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     k.cyl(M, 0x2a2a2a, x + Math.cos(a) * 2.2, 0.4, z + Math.sin(a) * 1.8, 0.2, 0.18, 0.08, 8);
+    kitSeat(k, 'stool', x + Math.cos(a) * 2.2, z + Math.sin(a) * 1.8, 0.44, [x, z]); // Lou sits on it ([G]), looking at the bar
     k.cyl(M, 0x8a8a8a, x + Math.cos(a) * 2.2, 0.2, z + Math.sin(a) * 1.8, 0.03, 0.03, 0.4, 5);
   }
   k.at(x + 1.78, 0, z, Math.PI / 2, () => {

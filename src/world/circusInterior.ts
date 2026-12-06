@@ -30,6 +30,7 @@ import {
   type TableLook,
 } from './interiorKit';
 import { gated } from './grandInteriors';
+import { seatRideable } from './seats';
 
 /*
  * Circus Circus, walk-in: the 1968 big top as a round casino under a pink-and-white striped tent,
@@ -1226,6 +1227,32 @@ function layoutBigTop(
       const z = Math.sin(a) * 3.25;
       ck.cyl(MET, 0x8a8e96, x, 0.4, z, 0.04, 0.05, 0.8, 6);
       ck.cyl(M, i % 2 ? 0xd0122e : 0xffd23a, x, 0.84, z, 0.23, 0.21, 0.1, 12);
+      // Lou can sit on it ([G]) and goes round with the bar: the seat reads the carousel's turn each frame
+      b.rideables.push(
+        seatRideable(
+          {
+            kind: 'stool',
+            y: 0,
+            h: 0.89,
+            furniture: true,
+            exitBack: true,
+            serves: 'Cat-A-Round Carousel Bar',
+            get x() {
+              const r = carousel.rotation.y;
+              return barX + x * Math.cos(r) + z * Math.sin(r);
+            },
+            get z() {
+              const r = carousel.rotation.y;
+              return barZ - x * Math.sin(r) + z * Math.cos(r);
+            },
+            get yaw() {
+              return Math.atan2(barX - this.x, barZ - this.z); // facing the back bar in the middle
+            },
+          },
+          `seat-carousel-${i}`,
+          b
+        )
+      );
     }
     ck.flush(carousel);
   }

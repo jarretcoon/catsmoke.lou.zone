@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, kitSeat, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { canvasTex, fitText, mapGlow, mapLit, prng, uvScale, uvTo, type Px } from './themedKit';
 import { fixtureSpotLocal } from './walkinFixtures';
 
@@ -515,6 +515,7 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
       const sz = z + Math.sin(a) * (r + 0.55);
       k.cyl(vcMat(0.3, 0.8), 0xb8a070, sx, 0.4, sz, 0.035, 0.05, 0.8, 6);
       k.cyl(vcMat(0.6), look.stool, sx, 0.82, sz, 0.22, 0.2, 0.1, 10);
+      kitSeat(k, 'stool', sx, sz, 0.87, [x, z]); // faces the bar
       if (rnd() < 0.45) ppl.seated.push({ x: sx, y: 0.15, z: sz, rot: Math.atan2(x - sx, z - sz), shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
     }
     for (let i = 0; i < 2; i++) {
@@ -548,6 +549,7 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
       const sz = z + s * (d / 2 + 0.5);
       k.cyl(vcMat(0.3, 0.8), 0xb8a070, sx, 0.4, sz, 0.035, 0.05, 0.8, 6);
       k.cyl(vcMat(0.6), look.stool, sx, 0.82, sz, 0.22, 0.2, 0.1, 10);
+      kitSeat(k, 'stool', sx, sz, 0.87, [sx, z]); // faces the bar
       if (rnd() < 0.45) ppl.seated.push({ x: sx, y: 0.15, z: sz, rot: s > 0 ? Math.PI : 0, shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
     }
   }

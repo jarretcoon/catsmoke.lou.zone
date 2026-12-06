@@ -40,6 +40,7 @@ const USABLE_NAMES = {
   door: 'doors',
   escalator: 'escalators and lifts',
   vehicle: 'vehicles',
+  stool: 'stools and chairs',
   led: 'LED pages',
 };
 const usableName = (kind) => USABLE_NAMES[kind] ?? kind;
