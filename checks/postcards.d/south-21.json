@@ -1,0 +1,5 @@
+[
+  {"id": "south-garage-tower-parkmgm-night", "label": "The Park MGM and NYNY garage's stair tower from the street corner: lit slot windows up its faces (night)", "time": "night", "tp": [-112, 0.3, 366], "cam": [0.6, 0.2, 10], "maxCalls": 844},
+  {"id": "south-garage-tower-ph-night", "label": "The Planet Hollywood garage's stair tower from the lot behind it (night)", "time": "night", "tp": [186, 0.3, 224], "cam": [0.55, 0.18, 14], "maxCalls": 1299},
+  {"id": "south-ph-corner-night", "label": "Planet Hollywood's north-west corner from the Strip walk: the LED board and the pilaster beside it (night)", "time": "night", "tp": [8, 0.3, 123], "cam": [-1.5708, 0.1, 34], "maxCalls": 865}
+]
