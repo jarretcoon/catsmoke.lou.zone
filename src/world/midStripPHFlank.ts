@@ -156,5 +156,14 @@ export function buildMidStripPHFlank(b: WorldBuilder): void {
   k.at((X0 + X1) / 2, 0, Z, Math.PI, () => {
     k.add(new THREE.PlaneGeometry(W, H), sm, 0xffffff, 0, (Y0 + Y1) / 2, 0);
   });
+  // the 2 m of wall at the north-west corner (z 116..118), between the corner and the Strip LED board: a pilaster in the banners'
+  // own paint (the left pilaster of the canvas: the violet cornice, the warm uplight), in the same mesh, so no extra draw call
+  const SW = 1.9;
+  const stub = new THREE.PlaneGeometry(SW, H);
+  const uv = stub.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * ((1.2 * 0.9) / W)); // inside the first pilaster
+  k.at(20.88, 0, 117, -Math.PI / 2, () => {
+    k.add(stub, sm, 0xffffff, 0, (Y0 + Y1) / 2, 0);
+  });
   c.flush(b);
 }
