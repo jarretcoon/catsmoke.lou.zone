@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rainOnPaint } from './carRain';
+import { carPaintMaterial } from './carPaint';
 
 const vcMats = new Map<string, THREE.MeshStandardMaterial>();
 function vcMaterial(rb: number, mb: number, carPaint = false): THREE.MeshStandardMaterial {
   const key = `${rb}|${mb}${carPaint ? '|car' : ''}`;
   let m = vcMats.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: [0.25, 0.55, 0.9][rb], metalness: [0, 0.75][mb] });
-    if (carPaint) rainOnPaint(m); // parked cars stay wet and splashed in the rain once they are folded into the cell
+    const params = { vertexColors: true, roughness: [0.25, 0.55, 0.9][rb], metalness: [0, 0.75][mb] };
+    // parked cars keep their clear coat and stay wet and splashed in the rain once they are folded into the cell
+    m = carPaint ? rainOnPaint(carPaintMaterial(params)) : new THREE.MeshStandardMaterial(params);
     vcMats.set(key, m);
   }
   return m;
@@ -41,7 +43,7 @@ export function bakeStatic(root: THREE.Object3D, cell: number, keepMaterials: Se
     const mat = m.material as THREE.MeshStandardMaterial;
     const glow = mat.emissive ? Math.max(mat.emissive.r, mat.emissive.g, mat.emissive.b) * (mat.emissiveIntensity ?? 0) : 0;
     const foldable =
-      mat.type === 'MeshStandardMaterial' && !mat.map && !mat.transparent && !mat.vertexColors && !mat.wireframe && mat.side === THREE.FrontSide && glow < 0.12 && !keepMaterials.has(mat) && !mat.userData.streetGlow;
+      (mat.type === 'MeshStandardMaterial' || (mat.type === 'MeshPhysicalMaterial' && mat.userData.carRain)) && !mat.map && !mat.transparent && !mat.vertexColors && !mat.wireframe && mat.side === THREE.FrontSide && glow < 0.12 && !keepMaterials.has(mat) && !mat.userData.streetGlow;
 
     const geo = src.clone();
     if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i));

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { viewer, type WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { carPaintMaterial } from './carPaint';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
 import { buildFarCarGeos } from './farCars';
@@ -397,7 +398,7 @@ export class ParkedLotBuilder {
   emit(b: WorldBuilder, cx: number, cz: number, cullDist = 360): void {
     if (!this.items.length) return;
     const geos = getCarGeos();
-    const paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 });
+    const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 });
     const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 });
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -491,7 +492,7 @@ export function buildInstancedTraffic(
   if (!cars.length) return;
   registerFarCars(b, cars.map((c) => c.far));
   const geos = getCarGeos();
-  const paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
+  const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2cc });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2c22 });
