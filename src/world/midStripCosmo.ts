@@ -4,6 +4,8 @@ import { aq, FrontCluster } from './frontKit';
 import { glowMat, vcMat } from './interiorKit';
 import { registerSigns, shopFront, type SFront } from './midStripFront';
 import './midStripCatalogs';
+import './crystalsCatalogs';
+import { fixtureSpot } from './walkinFixtures';
 
 /*
  * The Cosmopolitan's Strip face (z 161..204) and the tenant boards of The Shops at Crystals.
@@ -19,7 +21,8 @@ import './midStripCatalogs';
  * Crystals' Strip face is two small glass bands and the glass entry; the watch houses and ready-to-wear brands
  * that live inside (Alexander McQueen, Audemars Piguet, Canada Goose, Golden Goose, Hublot, Moncler, Richard
  * Mille, Vacheron Constantin, Zegna) are listed on two lit tenant directories flanking the entry, the way the
- * mall's own entrances list them.
+ * mall's own entrances list them. The shops open off the mall's atrium, which the game does not model, so each board
+ * answers F: the tenant list as one tab per shop (crystalsCatalogs.ts), The Shops at Crystals, 3720 S Las Vegas Blvd.
  */
 
 const A = new ShopAtlas('midCosmo', 2048, 2048);
@@ -112,7 +115,7 @@ for (const p of [...NORTH_PLATES, ...SOUTH_PLATES]) A.reg(plateId(p), PLATE_W, P
 
 // ---- Crystals' tenant directories
 const DIR_A = ['ALEXANDER McQUEEN', 'AUDEMARS PIGUET', 'CANADA GOOSE', 'GOLDEN GOOSE', 'HUBLOT'];
-const DIR_B = ['MONCLER', 'RICHARD MILLE', 'VACHERON CONSTANTIN', 'ZEGNA'];
+const DIR_B = ['MONCLER', 'RICHARD MILLE', 'VACHERON CONSTANTIN', 'VAN CLEEF & ARPELS', 'ZEGNA'];
 const DIR_W = 320;
 const DIR_H = 640;
 function paintDirectory(names: string[]): (ctx: CanvasRenderingContext2D, w: number, h: number) => void {
@@ -177,8 +180,8 @@ function plates(c: FrontCluster, b: WorldBuilder, z0: number, z1: number, list: 
   }
 }
 
-/** A freestanding lit tenant directory: black frame, the list on its Strip face. */
-function directory(c: FrontCluster, b: WorldBuilder, region: string, x: number, z: number): void {
+/** A freestanding lit tenant directory: black frame, the list on its Strip face; F opens the tenants' menu (`catalog`). */
+function directory(c: FrontCluster, b: WorldBuilder, region: string, x: number, z: number, catalog: string, hint: string): void {
   const k = c.k;
   const SM = A.signMat(b);
   const steel = vcMat(0.45, 0.5);
@@ -193,6 +196,7 @@ function directory(c: FrontCluster, b: WorldBuilder, region: string, x: number, 
     k.box(glowMat(), 0xffe6b0, 0, H + 0.5, 0.0, W + 0.18, 0.05, 0.3); // lit cap
   });
   b.collider(x - 0.4, x + 0.4, z - W / 2 - 0.25, z + W / 2 + 0.25, 0, H + 0.5, true);
+  fixtureSpot(b, { catalog, label: 'The Shops at Crystals', hint, x, z, radius: 2.6 });
 }
 
 export function buildMidStripCosmo(b: WorldBuilder): void {
@@ -203,7 +207,7 @@ export function buildMidStripCosmo(b: WorldBuilder): void {
   c.flush(b);
 
   const d = new FrontCluster(-19, 239, 110);
-  directory(d, b, 'dir:a', -18.7, 234.3);
-  directory(d, b, 'dir:b', -18.7, 243.2);
+  directory(d, b, 'dir:a', -18.7, 234.3, 'crystals-board-a', 'McQueen, Audemars Piguet, Canada Goose, Golden Goose, Hublot');
+  directory(d, b, 'dir:b', -18.7, 243.2, 'crystals-board-b', 'Moncler, Richard Mille, Vacheron, Van Cleef, Zegna');
   d.flush(b);
 }
