@@ -22,7 +22,7 @@ jobs:
     # Read-only: it never writes to the repo. Shard 1 also checks the build's file sizes and first download.
     name: Game check (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # ~35 postcards at 15-30 s each on software WebGL, plus the build and the load (was 40: slow runners cancelled shards at 40:15 on 12-02)
+    timeout-minutes: 90 # ~35 postcards at 15-30 s each on software WebGL, plus the build and the load (was 40: slow runners cancelled shards at 40:15 on 12-02; 12-06: shard 1 reached 60 minutes after the canvas keepVerify groups grew, so 90)
     strategy:
       fail-fast: false # let every shard finish, so one run shows every problem
       matrix:
