@@ -682,6 +682,26 @@ test('learned letters lay over the keyboard API, and the API fills what has not 
   assert.equal(LL.layoutDiffers(LL.mergedLayout(null, new Map([['KeyW', 'Z']]))), true, 'one AZERTY key is enough to know');
 });
 
+// ---------------------------------------------------------------- a curved couch (src/world/seats.ts arcSlots)
+test('seats along a curved couch: evenly spaced, in from the ends, on the arc, facing the middle', () => {
+  const R = 3.5;
+  const s = SE.arcSlots(10, -20, R, -0.85 * Math.PI, 0.85 * Math.PI, 1.9);
+  assert.equal(s.length, 10, 'the Peppermill ring seats ten');
+  for (const p of s) {
+    near(Math.hypot(p.x - 10, p.z + 20), R, 1e-9, 'on the ring');
+    const toMiddle = [(10 - p.x) / R, (-20 - p.z) / R];
+    near(Math.sin(p.yaw) * toMiddle[0] + Math.cos(p.yaw) * toMiddle[1], 1, 1e-9, 'facing the middle');
+  }
+  for (let i = 1; i < s.length; i++) assert.ok(Math.hypot(s[i].x - s[i - 1].x, s[i].z - s[i - 1].z) >= 1.7, `seats ${i - 1} and ${i} are a cat's length and more apart`);
+  const ends = [s[0], s[s.length - 1]].map((p) => Math.atan2(p.z + 20, p.x - 10));
+  assert.ok(ends[0] > -0.85 * Math.PI + 0.1 && ends[1] < 0.85 * Math.PI - 0.1, 'in from the ends of the couch');
+});
+test('a short arc gets one seat in the middle, a too-short one none, and the order of the angles does not matter', () => {
+  assert.equal(SE.arcSlots(0, 0, 3, 0, 1.0, 5).length, 1);
+  assert.equal(SE.arcSlots(0, 0, 3, 0, 0.2, 5).length, 0, 'shorter than the margins');
+  assert.equal(SE.arcSlots(0, 0, 3, 1, 0, 1).length, SE.arcSlots(0, 0, 3, 0, 1, 1).length);
+});
+
 // ---------------------------------------------------------------- the speed governor (6b-3)
 test('the cap at the plan\'s worked examples', () => {
   const c = (L, Tb, vmax = 62) => G.speedCap(L, Tb, vmax);
@@ -905,12 +925,13 @@ const circle = (spec, mph, secs = 5, dt = FRAME) => {
   return { ft: (sp / rate) * FT, slipDeg: (slip * 180) / Math.PI, mph: sp * MPH };
 };
 const FEEL_CLASSES = M.CLASSES;
-const CARS = ['sedan', 'taxi', 'suv', 'sport', 'limo', 'cruiser', 'animal'];
+const CARS = ['sedan', 'taxi', 'suv', 'van', 'sport', 'limo', 'cruiser', 'animal'];
 // [stop from 60 mph (feet), circle at 5 mph (feet), circle at 30 mph (feet) or null where the vehicle is too slow for it]
 const FEEL_WINDOW = {
   sedan: [[60, 140], [15, 26], [30, 75]],
   taxi: [[60, 140], [15, 26], [30, 75]],
   suv: [[65, 150], [17, 28], [32, 80]],
+  van: [[70, 165], [19, 30], [34, 85]],
   sport: [[55, 130], [15, 26], [28, 70]],
   limo: [[75, 170], [22, 34], [40, 90]],
   // the chase vehicles: the Metro cruiser is a quick sedan, the Animal Control van an SUV

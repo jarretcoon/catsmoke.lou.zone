@@ -2,13 +2,15 @@
  * What Lou's surroundings sound like, in one place: main.ts calls `soundscape.frame(...)` once a frame and this decides
  * the footsteps, take-off and landing, doors and the car door (steps.ts), the sound of the kind of place he is in (a
  * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts), the music (music.ts) and the
- * chase (sirens, the helicopter: chase.ts) and the rideshare (chimes, the hum of the cabin: rides.ts).
+ * chase (sirens, the helicopter: chase.ts), the crowd's cheers and coughs (crowd.ts) and the rideshare (chimes, the
+ * hum of the cabin: rides.ts).
  * The older one-shot effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
  */
 import { SoundFX } from '../audio';
 import { bus } from './bus';
 import { Captions } from './captions';
 import { Chase } from './chase';
+import { CrowdReact } from './crowd';
 import { Music } from './music';
 import { Places } from './places';
 import { Rides } from './rides';
@@ -25,6 +27,7 @@ class Soundscape {
   readonly music = new Music();
   readonly captions = new Captions();
   readonly chase = new Chase();
+  readonly crowd = new CrowdReact();
   readonly rides = new Rides();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;

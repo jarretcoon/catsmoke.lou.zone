@@ -71,6 +71,27 @@ export function aq(k: Kit, A: ShopAtlas, m: THREE.Material, r: string, x: number
   k.add(g, m, color, x, y, z, ry, rx);
 }
 
+/**
+ * A host stand on the sidewalk: a dark lectern with a brass top and a sign board on two posts over it. It faces `ry`
+ * (0 south, π north, −π/2 west, π/2 east). Returns where Lou stands to use it, 1.3 m in front of the lectern.
+ */
+export function hostStand(b: WorldBuilder, k: Kit, A: ShopAtlas, SM: THREE.Material, sign: string, x: number, z: number, ry: number, boardW: number, boardH: number): { x: number; z: number } {
+  const M = vcMat(0.8);
+  const yb = 2.25;
+  const top = yb + boardH / 2 + 0.05;
+  k.at(x, 0, z, ry, () => {
+    k.box(M, 0x1a1a1e, 0, 0.575, 0, 0.9, 1.15, 0.55);
+    k.box(vcMat(0.45, 0.5), 0xc8a24a, 0, 1.18, 0, 1.0, 0.05, 0.65);
+    for (const s of [-1, 1]) k.box(M, 0x141416, s * (boardW / 2 - 0.05), (1.15 + top) / 2, 0, 0.06, top - 1.15, 0.06);
+    k.box(M, 0x101012, 0, yb, 0, boardW + 0.12, boardH + 0.12, 0.1);
+    aq(k, A, SM, sign, 0, yb, 0.07, boardW, boardH);
+  });
+  const hx = 0.45 * Math.abs(Math.cos(ry)) + 0.275 * Math.abs(Math.sin(ry));
+  const hz = 0.45 * Math.abs(Math.sin(ry)) + 0.275 * Math.abs(Math.cos(ry));
+  b.collider(x - hx, x + hx, z - hz, z + hz, 0, 1.2, true);
+  return { x: x + Math.sin(ry) * 1.3, z: z + Math.cos(ry) * 1.3 };
+}
+
 /** Bulbs hung on a sagging line from a to c. */
 export function stringLights(k: Kit, a: THREE.Vector3, c: THREE.Vector3, sag: number, spacing = 0.7, color = 0xffd9a0): void {
   const n = Math.max(2, Math.round(a.distanceTo(c) / spacing));

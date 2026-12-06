@@ -5,7 +5,7 @@
  */
 import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
 
-export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride';
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride' | 'cheer' | 'cough';
 
 export const MURMUR_VARIANTS = 4;
 
@@ -162,6 +162,64 @@ function renderEscaped(sr: number): Float32Array {
   return fadeTail(normalise(out, 0.9), sr, 0.05);
 }
 
+/** A whoop: a voice that glides up and eases off, with a little vibrato (a tourist who liked the cloud). */
+function whoop(sr: number, f0: number): Float32Array {
+  const n = N(sr, 0.55);
+  const out = new Float32Array(n);
+  let phase = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr;
+    const glide = 1 + 0.6 * Math.min(1, t / 0.16) - 0.18 * Math.max(0, (t - 0.28) / 0.25);
+    phase += (2 * Math.PI * f0 * glide * (1 + 0.015 * Math.sin(2 * Math.PI * 6 * t))) / sr;
+    let s = 0;
+    for (let h = 1; h <= 8; h++) s += Math.sin(h * phase) / h;
+    out[i] = s * Math.min(1, t / 0.025) * Math.exp(-Math.max(0, t - 0.2) / 0.16);
+  }
+  return biquad(out, 'lowpass', 2600, 0.7, sr);
+}
+
+/** One hand clap: a burst of noise through a band, snapped off. */
+function clap(sr: number, r: () => number): Float32Array {
+  return envelope(biquad(whiteNoise(N(sr, 0.06), r), 'bandpass', 1400 + r() * 1800, 0.8, sr), sr, 0.0004, 0.011);
+}
+
+/** `count` claps scattered between `from` and `to` seconds, thickest in the middle (a crowd taking a moment to start and stop). */
+function claps(out: Float32Array, sr: number, r: () => number, from: number, to: number, count: number): void {
+  for (let k = 0; k < count; k++) mixInto(out, clap(sr, r), sr, from + (to - from) * (0.5 + 0.5 * (r() + r() - 1)), 0.35 + 0.65 * r());
+}
+
+/**
+ * Tourists cheering. variant = level * 2 + take: level 0 is one whoop and a few claps, 1 is two whoops and a patter of
+ * claps, 2 is three whoops and applause that swells and dies away over two seconds.
+ */
+function renderCheer(variant: number, sr: number): Float32Array {
+  const level = Math.floor(variant / 2);
+  const r = rng(4800 + variant * 37);
+  const out = new Float32Array(N(sr, level === 2 ? 2.7 : level === 1 ? 1.7 : 1.1));
+  const f = (a: number) => a * (0.94 + 0.12 * r());
+  mixInto(out, whoop(sr, f(340)), sr, 0);
+  if (level >= 1) mixInto(out, whoop(sr, f(430)), sr, 0.12, 0.8);
+  if (level >= 2) mixInto(out, whoop(sr, f(500)), sr, 0.22, 0.7);
+  claps(out, sr, r, 0.1, level === 2 ? 2.4 : level === 1 ? 1.4 : 0.8, level === 2 ? 46 : level === 1 ? 14 : 4);
+  return fadeTail(normalise(out, 0.9), sr, 0.05);
+}
+
+/** A tourist coughing at the smoke: two or three short, rough bursts with a little voice in them. */
+function renderCough(variant: number, sr: number): Float32Array {
+  const r = rng(4900 + variant * 29);
+  const out = new Float32Array(N(sr, 0.6));
+  let t = 0;
+  for (let k = 0; k < 2 + (variant % 2); k++) {
+    const len = 0.1 - k * 0.015;
+    const n = N(sr, len);
+    const rough = envelope(biquad(whiteNoise(n, r), 'bandpass', 700 + r() * 350, 1.1, sr), sr, 0.004, 0.035);
+    mixInto(rough, ring(n, sr, 170 + r() * 50, 0.05, 0.5, 0.25, 0.003), sr);
+    mixInto(out, rough, sr, t, 1 - k * 0.15);
+    t += 0.15 + r() * 0.06;
+  }
+  return fadeTail(normalise(out, 0.9), sr, 0.03);
+}
+
 /** A bell-ish note for the ride chimes: the tone, its octave and a touch of a bright partial. */
 function chimeNote(sr: number, f: number, seconds: number, tau: number, gain: number): Float32Array {
   const n = N(sr, seconds);
@@ -229,5 +287,9 @@ export function renderEvent(kind: EventKind, variant: number, sr: number): Float
       return renderEscaped(sr);
     case 'ride':
       return renderRide(variant, sr);
+    case 'cheer':
+      return renderCheer(variant, sr);
+    case 'cough':
+      return renderCough(variant, sr);
   }
 }

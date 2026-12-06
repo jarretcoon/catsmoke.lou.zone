@@ -86,6 +86,8 @@ const SPEC: Record<string, VehicleSpec> = {
   taxi: { ...CAR_FEEL, name: 'taxi', vmax: 47, acc: 8, brake: 13, grip: 14.5, steer: 0.47, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9, engine: 'car', horn: 'car' },
   suv: { ...CAR_FEEL, name: 'SUV', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'car' },
   sport: { ...CAR_FEEL, name: 'sports car', vmax: 62, acc: 13, brake: 16, grip: 17.5, steer: 0.45, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, fadeV: 18, hbYaw: 2.8, engine: 'sport', horn: 'sport' },
+  // a cargo van: an SUV's brakes and grip, a longer wheelbase and a heavier, taller body
+  van: { ...CAR_FEEL, name: 'van', vmax: 44, acc: 6.4, brake: 11.5, grip: 12.5, steer: 0.46, wheelbase: 3.4, mass: 2900, lean: 1.7, reverse: 8, hbSlip: 0.7, engine: 'car', horn: 'car' },
   limo: { ...CAR_FEEL, name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 11.5, steer: 0.5, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, steerOn: 10, hbYaw: 2, hbSlip: 0.65, engine: 'car', horn: 'car' },
   // the chase vehicles: the Metro cruiser is quicker than a sedan, the Animal Control van is an SUV; both wail a siren while Lou drives them
   cruiser: { ...CAR_FEEL, name: 'Metro cruiser', vmax: 55, acc: 10.5, brake: 15, grip: 16, steer: 0.46, wheelbase: 2.9, mass: 1900, lean: 1.1, reverse: 9, engine: 'sport', horn: 'police', siren: true },

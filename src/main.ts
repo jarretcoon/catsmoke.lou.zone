@@ -3,7 +3,7 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, warmLou, warmWorld } from './loading';
+import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -146,7 +146,15 @@ bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
 envLighting.update(world.atmosphere);
-const crowd = new StripCrowdSystem(scene, world.crowd);
+// The rest of the setup goes on in steps too, so the title screen keeps drawing (the crowd alone is a second and more). Only plain code runs
+// in these gaps: loadLou() below must not be called before the last of them (his parse draws from Math.random), and the key and pointer handlers are added after them all.
+await tailStep();
+const crowd = new StripCrowdSystem(scene, world.crowd, true);
+for (const step of crowd.buildSteps()) {
+  void step;
+  await stageGap();
+}
+await tailStep();
 const smokeSystem = new SmokeSystem(scene);
 const minimap = new Minimap(world.mapFeatures);
 const props = new PropPhysics();
@@ -681,6 +689,7 @@ const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   sfxCash: () => sfx.playCash(),
   sfxBad: () => sfx.playBusted(),
 });
+await tailStep();
 const bowling = new BowlingGame(sfx, {
   getCash: () => S.cash,
   addCash: (n) => {
@@ -908,6 +917,7 @@ loadLou().then(
     updateHUD();
     // Lou's shaders compile in the background too, and the Strip's must be done: no stall on the first frames.
     await warmLou(renderer, model, camera, drawTarget(), scene);
+    startLoop();
     loadingDone();
     titleLoading.textContent = 'Ready. Tip: tourists pay more when your Swag is up.';
     btnNewGame.disabled = false;
@@ -916,6 +926,7 @@ loadLou().then(
   (err) => {
     console.error('Failed to load tabby_cat.glb:', err);
     loadingFailed();
+    stripWarm.then(startLoop);
     titleLoading.textContent = 'Could not load the cat model.';
     showFatal('model', err instanceof Error ? err.message : String(err));
   }
@@ -1030,6 +1041,7 @@ function vapeTrick(trick: VapeTrick): boolean {
   smokeSystem.spawnTrick(trick, mouth, forward, S.vapeFlavor);
   degen.add(TRICKS[trick].points, TRICKS[trick].name);
   const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * 1.5);
+  soundscape.crowd.react(reaction.cheers, reaction.coughs);
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
     S.stats.tipsEarned += reaction.tips;
@@ -1083,6 +1095,7 @@ function triggerSmokeOrVape(power = 1): void {
       degen.add(Math.round(40 * power), 'Cloud Chaser');
     }
     const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * (0.7 + power * 0.4));
+    soundscape.crowd.react(reaction.cheers, reaction.coughs);
     if (reaction.tips > 0) {
       S.cash += reaction.tips;
       S.stats.tipsEarned += reaction.tips;
@@ -1147,6 +1160,7 @@ function triggerDance(): void {
   if (danceCooldown > 0) return;
   danceCooldown = 4;
   const reaction = crowd.reactToDance(catHolder.position, tipMultiplier(false));
+  soundscape.crowd.react(reaction.cheers);
   degen.add(reaction.cheers ? 20 + reaction.cheers * 10 : 5, reaction.cheers ? 'Sidewalk Showcat' : 'Dancing Alone');
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
@@ -1429,6 +1443,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'limo') return 'limo';
   if (kind === 'sport') return 'sports car';
   if (kind === 'suv') return 'SUV';
+  if (kind === 'van') return 'van';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
@@ -1441,6 +1456,17 @@ function takeDeuceWheel(): void {
   riding = null;
   r.onExit?.();
   driveDeuce(bus);
+}
+
+/** Riding a vehicle that is a real car too (the airport shuttle) and Lou asks for the wheel: the ride lets go and he drives it. */
+function takeRideWheel(): void {
+  const r = riding;
+  const car = r?.takeWheel?.();
+  if (!r || !car) return;
+  riding = null;
+  r.onExit?.();
+  if (!world.trafficVehicles.includes(car)) world.trafficVehicles.push(car);
+  enterCar(car);
 }
 
 function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
@@ -1556,6 +1582,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
@@ -2305,6 +2332,15 @@ function pauseLoop(): void {
   isPaused = true;
   cancelAnimationFrame(rafId);
 }
+/**
+ * The loop starts once the Strip's shaders and Lou's are both linked (the Lou block calls this after warmLou). A frame drawn while the GPU was
+ * still linking Lou's waited for it inside the render call: 2.6 to 5 seconds in which the page drew nothing at all, now spent drawing the
+ * title screen's progress instead. The Strip behind the title card appears with "Ready" (before, it appeared when that waiting frame ended,
+ * just before Ready).
+ */
+function startLoop(): void {
+  if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
+}
 function resumeLoop(): void {
   if (!isPaused || frozen) return;
   isPaused = false;
@@ -2719,9 +2755,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
 // The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
-warmWorld(renderer, scene, camera, drawTarget()).then(() => {
-  if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
-});
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
