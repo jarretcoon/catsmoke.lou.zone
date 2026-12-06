@@ -1,6 +1,6 @@
 [
   {"id": "ap2-podium-day", "label": "The Gate 3 podium in the lobby: NOW BOARDING on its board, the jet parked on the apron behind the glass (day)", "time": "day", "tp": [130.5, 0.3, 860.6], "cam": [4.0416, 0.08, 7], "airT": 145, "maxCalls": 235},
   {"id": "ap2-podium-night", "label": "The Gate 3 podium and its board (night)", "time": "night", "tp": [130.5, 0.3, 860.6], "cam": [3.7416, 0.06, 5.6], "airT": 145, "maxCalls": 232},
-  {"id": "ap2-board-dep-day", "label": "The departures board over the lobby doors: Gate 3 says when it boards next, gates 1 and 2 are parked (day)", "time": "day", "tp": [96, 0.3, 855], "cam": [0, 0.04, 9], "airT": 100, "maxCalls": 1475},
-  {"id": "ap2-board-arr-night", "label": "The arrivals board, with the Gate 3 jet on final for 26R, and the baggage carousel (night)", "time": "night", "tp": [124, 0.3, 856], "cam": [0, 0.04, 8], "airT": 40, "maxCalls": 1166}
+  {"id": "ap2-board-dep-day", "label": "The departures board over the lobby doors: Gate 3 says when it boards next, gates 1 and 2 are parked (day)", "time": "day", "tp": [96, 0.3, 855], "cam": [0, 0.04, 9], "airT": 100, "maxCalls": 1521},
+  {"id": "ap2-board-arr-night", "label": "The arrivals board, with the Gate 3 jet on final for 26R, and the baggage carousel (night)", "time": "night", "tp": [124, 0.3, 856], "cam": [0, 0.04, 8], "airT": 40, "maxCalls": 1202}
 ]

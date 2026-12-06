@@ -5,6 +5,7 @@ import { noteParkedCar } from './carPool';
 import { innoutQuad, innoutRegion } from './innoutAtlas';
 import { usableDoor } from './interiorKit';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
+import { releaseAfterUpload } from './textureKeep';
 
 export type RestaurantKind = 'innout' | 'whataburger';
 
@@ -70,7 +71,8 @@ function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) =
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return t;
+  // painted once, then only sampled: the canvas is given back once the GPU has it (src/world/textureKeep.ts)
+  return releaseAfterUpload(t, (cv) => draw(cv.getContext('2d')!), 'food canvasTex');
 }
 
 function checkerTexture(a: string, b: string, n = 8): THREE.CanvasTexture {

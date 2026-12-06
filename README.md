@@ -59,7 +59,8 @@ bun run preview  # serve dist/ on http://localhost:5181
   disabled until "Ready". The setup in `src/main.ts` after the Strip (the lighting, the crowd, the restaurants) goes on in three
   more counted steps (`tailStep`, `TAIL_STEPS`) with a turn between them and inside the crowd's build (`stageGap`);
   nothing may call `loadLou()` before the last of them (his parse draws from `Math.random`). The render loop starts only
-  when the Strip's shaders and Lou's are both linked (a frame drawn earlier waits on the GPU inside the render call).
+  when the Strip's shaders and Lou's are both linked (a frame drawn earlier waits on the GPU inside the render call), and "Ready"
+  waits for that first frame to be drawn (`firstFrameDrawn`, at most 4 s; not in a hidden tab or the check's frozen loop).
   Then the shaders of the opening view compile while Lou's model is parsed. The check
   waits for the "Ready" text only; a check build run with `?build=sync` builds in one piece, to compare the two.
 - Hosting: a Cloudflare Worker serving static assets (`wrangler.jsonc`). Merging to `main` deploys

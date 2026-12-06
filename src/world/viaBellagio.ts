@@ -5,6 +5,7 @@ import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, kitDoor, us
 import { gatedDoors } from './grandInteriors';
 import { fixtureSpotLocal } from './walkinFixtures';
 import { VIA_SHOPS } from './viaBellagioCatalogs';
+import { releaseAfterUpload } from './textureKeep';
 
 /**
  * Via Bellagio: the Bellagio's skylit luxury arcade. A long marble promenade under a glass barrel
@@ -85,31 +86,34 @@ function brandSigns(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 2048;
-  const ctx = c.getContext('2d')!;
-  BRANDS.forEach((br, i) => {
-    const y = i * ROW;
-    ctx.fillStyle = br.bg;
-    ctx.fillRect(0, y, 1024, ROW);
-    ctx.fillStyle = br.fg;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const size = br.name.length > 11 ? 40 : 50;
-    ctx.font = `${br.font === SANS ? '500' : 'bold'} ${size}px ${br.font}`;
-    (ctx as unknown as { letterSpacing: string }).letterSpacing = `${br.spacing}px`;
-    ctx.fillText(br.name, 512 + br.spacing / 2, y + ROW / 2 + 3, 940);
-  });
-  // last row: VIA BELLAGIO in bronze on stone (gable plaques)
-  const y = BRANDS.length * ROW;
-  ctx.fillStyle = '#e6d8bb';
-  ctx.fillRect(0, y, 1024, ROW * 2);
-  ctx.fillStyle = '#4a3418';
-  ctx.font = `bold 86px ${SERIF}`;
-  (ctx as unknown as { letterSpacing: string }).letterSpacing = '26px';
-  ctx.fillText('VIA BELLAGIO', 525, y + ROW + 6, 980);
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    BRANDS.forEach((br, i) => {
+      const y = i * ROW;
+      ctx.fillStyle = br.bg;
+      ctx.fillRect(0, y, 1024, ROW);
+      ctx.fillStyle = br.fg;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const size = br.name.length > 11 ? 40 : 50;
+      ctx.font = `${br.font === SANS ? '500' : 'bold'} ${size}px ${br.font}`;
+      (ctx as unknown as { letterSpacing: string }).letterSpacing = `${br.spacing}px`;
+      ctx.fillText(br.name, 512 + br.spacing / 2, y + ROW / 2 + 3, 940);
+    });
+    // last row: VIA BELLAGIO in bronze on stone (gable plaques)
+    const y = BRANDS.length * ROW;
+    ctx.fillStyle = '#e6d8bb';
+    ctx.fillRect(0, y, 1024, ROW * 2);
+    ctx.fillStyle = '#4a3418';
+    ctx.font = `bold 86px ${SERIF}`;
+    (ctx as unknown as { letterSpacing: string }).letterSpacing = '26px';
+    ctx.fillText('VIA BELLAGIO', 525, y + ROW + 6, 980);
+  };
+  draw(c);
   signTex = new THREE.CanvasTexture(c);
   signTex.colorSpace = THREE.SRGBColorSpace;
   signTex.anisotropy = 8;
-  return signTex;
+  return releaseAfterUpload(signTex, draw, 'viaBellagio brand signs');
 }
 let signMatCache: THREE.MeshBasicMaterial | null = null;
 function signMaterial(): THREE.MeshBasicMaterial {
@@ -130,58 +134,61 @@ function marbleFloor(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#efe6d4';
-  ctx.fillRect(0, 0, 512, 512);
-  let s = 9;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  ctx.strokeStyle = '#bba888';
-  for (let i = 0; i < 50; i++) {
-    ctx.globalAlpha = 0.15 + r() * 0.3;
-    ctx.lineWidth = 0.6 + r() * 1.6;
-    ctx.beginPath();
-    let x = r() * 512;
-    let y = r() * 512;
-    ctx.moveTo(x, y);
-    for (let k = 0; k < 6; k++) {
-      x += (r() - 0.5) * 120;
-      y += (r() - 0.5) * 120;
-      ctx.lineTo(x, y);
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = '#efe6d4';
+    ctx.fillRect(0, 0, 512, 512);
+    let s = 9;
+    const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    ctx.strokeStyle = '#bba888';
+    for (let i = 0; i < 50; i++) {
+      ctx.globalAlpha = 0.15 + r() * 0.3;
+      ctx.lineWidth = 0.6 + r() * 1.6;
+      ctx.beginPath();
+      let x = r() * 512;
+      let y = r() * 512;
+      ctx.moveTo(x, y);
+      for (let k = 0; k < 6; k++) {
+        x += (r() - 0.5) * 120;
+        y += (r() - 0.5) * 120;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
-  }
-  ctx.globalAlpha = 1;
-  const diamond = (cx: number, cy: number, rx: number, ry: number, fill: string) => {
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - ry);
-    ctx.lineTo(cx + rx, cy);
-    ctx.lineTo(cx, cy + ry);
-    ctx.lineTo(cx - rx, cy);
-    ctx.closePath();
-    ctx.fill();
+    ctx.globalAlpha = 1;
+    const diamond = (cx: number, cy: number, rx: number, ry: number, fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - ry);
+      ctx.lineTo(cx + rx, cy);
+      ctx.lineTo(cx, cy + ry);
+      ctx.lineTo(cx - rx, cy);
+      ctx.closePath();
+      ctx.fill();
+    };
+    diamond(256, 256, 150, 150, '#8a8478');
+    diamond(256, 256, 126, 126, '#efe6d4');
+    diamond(256, 256, 70, 70, '#7a2e1e');
+    diamond(256, 256, 18, 18, '#c9a24a');
+    for (const [x, y] of [
+      [0, 0],
+      [512, 0],
+      [0, 512],
+      [512, 512],
+    ]) {
+      diamond(x, y, 60, 60, '#7a2e1e');
+      diamond(x, y, 40, 40, '#efe6d4');
+    }
+    ctx.strokeStyle = '#c9a24a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(1.5, 1.5, 509, 509);
   };
-  diamond(256, 256, 150, 150, '#8a8478');
-  diamond(256, 256, 126, 126, '#efe6d4');
-  diamond(256, 256, 70, 70, '#7a2e1e');
-  diamond(256, 256, 18, 18, '#c9a24a');
-  for (const [x, y] of [
-    [0, 0],
-    [512, 0],
-    [0, 512],
-    [512, 512],
-  ]) {
-    diamond(x, y, 60, 60, '#7a2e1e');
-    diamond(x, y, 40, 40, '#efe6d4');
-  }
-  ctx.strokeStyle = '#c9a24a';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, 509, 509);
+  draw(c);
   floorTex = new THREE.CanvasTexture(c);
   floorTex.colorSpace = THREE.SRGBColorSpace;
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
   floorTex.anisotropy = 8;
-  return floorTex;
+  return releaseAfterUpload(floorTex, draw, 'viaBellagio floor');
 }
 
 /** Elliptical barrel vault along x (glass), springing at y0, half-width R, rise H. */

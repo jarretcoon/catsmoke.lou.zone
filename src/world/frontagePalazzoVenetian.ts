@@ -4,6 +4,7 @@ import type { WorldBuilder } from './builder';
 import { glowText, ShopAtlas, text, type FrontInterior } from './frontAtlas';
 import { aq, FrontCluster, storefront, type FrontShop } from './frontKit';
 import { glowMat, vcMat } from './interiorKit';
+import { releaseAfterUpload } from './textureKeep';
 import './frontageCatalogs';
 import './northBCatalogs';
 
@@ -97,42 +98,45 @@ function ledWrapTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 2048;
   c.height = 512;
-  const ctx = c.getContext('2d')!;
-  const slides: Array<[string, string, string, string]> = [
-    ['THE VENETIAN', 'RESORT • LAS VEGAS', '#7a1020', '#f2d68a'],
-    ['GONDOLA RIDES', 'THE GRAND CANAL', '#0b4a7a', '#ffffff'],
-    ['GRAND CANAL', 'SHOPPES • DINING', '#2a1a5a', '#ffd86b'],
-    ['SPHERE', 'NEXT DOOR • TONIGHT', '#050a1c', '#6ad8ff'],
-  ];
-  slides.forEach(([t, sub, bg, fg], i) => {
-    const x0 = i * 512;
-    const g = ctx.createLinearGradient(x0, 0, x0, 512);
-    g.addColorStop(0, bg);
-    g.addColorStop(1, '#05030a');
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, 0, 512, 512);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x0, 0, 512, 512);
-    ctx.clip();
-    const words = t.split(' ');
-    glowText(ctx, words[0], x0 + 256, 190, 'deco', 108, 440, fg, fg);
-    if (words[1]) glowText(ctx, words[1], x0 + 256, 300, 'deco', 96, 440, fg, fg);
-    text(ctx, sub, x0 + 256, 420, 'sans', 34, 450, '#ffffff');
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(x0 + 12, 12, 488, 488);
-    ctx.restore();
-  });
-  // the LED grid
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
-  for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 2048, 1);
-  for (let x = 0; x < 2048; x += 4) ctx.fillRect(x, 0, 1, 512);
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    const slides: Array<[string, string, string, string]> = [
+      ['THE VENETIAN', 'RESORT • LAS VEGAS', '#7a1020', '#f2d68a'],
+      ['GONDOLA RIDES', 'THE GRAND CANAL', '#0b4a7a', '#ffffff'],
+      ['GRAND CANAL', 'SHOPPES • DINING', '#2a1a5a', '#ffd86b'],
+      ['SPHERE', 'NEXT DOOR • TONIGHT', '#050a1c', '#6ad8ff'],
+    ];
+    slides.forEach(([t, sub, bg, fg], i) => {
+      const x0 = i * 512;
+      const g = ctx.createLinearGradient(x0, 0, x0, 512);
+      g.addColorStop(0, bg);
+      g.addColorStop(1, '#05030a');
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, 0, 512, 512);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, 0, 512, 512);
+      ctx.clip();
+      const words = t.split(' ');
+      glowText(ctx, words[0], x0 + 256, 190, 'deco', 108, 440, fg, fg);
+      if (words[1]) glowText(ctx, words[1], x0 + 256, 300, 'deco', 96, 440, fg, fg);
+      text(ctx, sub, x0 + 256, 420, 'sans', 34, 450, '#ffffff');
+      ctx.strokeStyle = fg;
+      ctx.lineWidth = 6;
+      ctx.strokeRect(x0 + 12, 12, 488, 488);
+      ctx.restore();
+    });
+    // the LED grid
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    for (let y = 0; y < 512; y += 4) ctx.fillRect(0, y, 2048, 1);
+    for (let x = 0; x < 2048; x += 4) ctx.fillRect(x, 0, 1, 512);
+  };
+  draw(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
   t.anisotropy = 8;
-  return t;
+  return releaseAfterUpload(t, draw, 'campanile LED wrap');
 }
 
 // ------------------------------------------------------------------ the Palazzo's arcade (stripFronts.palazzoFront)

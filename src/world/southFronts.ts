@@ -5,6 +5,7 @@ import { noteParkedCar } from './carPool';
 import { car, mat } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, ground, v3 } from './southKit';
+import { releaseAfterUpload } from './textureKeep';
 import { spawnExcavator } from './worksites';
 
 /**
@@ -32,6 +33,8 @@ type Painter = {
   stroke: (day: string, night?: string) => void;
 };
 type Slot = { mat: THREE.MeshStandardMaterial; u0: number; v0: number; u1: number; v1: number };
+/** One painted slot, kept so a page whose canvas was given back can be drawn again (src/world/textureKeep.ts). */
+type Job = { sx: number; sy: number; w: number; h: number; draw: (p: Painter) => void };
 
 /**
  * Shelf-packed canvas pages (2048 x 2048, night-glow mask at half size; a new page opens if one fills up).
@@ -39,7 +42,7 @@ type Slot = { mat: THREE.MeshStandardMaterial; u0: number; v0: number; u1: numbe
  * whole frontage fits one page (one material, ~21 MB) instead of four.
  */
 class Atlas {
-  private page!: { color: HTMLCanvasElement; glow: HTMLCanvasElement; mat: THREE.MeshStandardMaterial };
+  private page!: { color: HTMLCanvasElement; glow: HTMLCanvasElement; mat: THREE.MeshStandardMaterial; jobs: Job[] };
   private x = 0;
   private y = 0;
   private rowH = 0;
@@ -68,7 +71,11 @@ class Atlas {
     const gl = new THREE.CanvasTexture(glow);
     gl.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: gl, emissive: 0xffffff, emissiveIntensity: 0, alphaTest: 0.5, roughness: 0.72 });
-    this.page = { color, glow, mat };
+    const jobs: Job[] = [];
+    this.page = { color, glow, mat, jobs };
+    // painted at build time and only sampled after that: the canvases are given back once the GPU has them, and the slots painted again if needed
+    releaseAfterUpload(map, (cv) => this.replay(jobs, cv, false), 'southFronts atlas');
+    releaseAfterUpload(gl, (cv) => this.replay(jobs, cv, true), 'southFronts atlas glow');
     this.materials.push(mat);
     this.x = this.y = this.rowH = 0;
   }
@@ -86,27 +93,38 @@ class Atlas {
     const sy = this.y;
     this.x += pw + 4;
     this.rowH = Math.max(this.rowH, ph);
-    for (const glow of [false, true]) {
-      const ctx = (glow ? this.page.glow : this.page.color).getContext('2d')!;
-      ctx.save();
-      if (glow) ctx.scale(this.glowScale, this.glowScale);
-      ctx.translate(sx, sy);
-      ctx.scale(this.k, this.k);
-      ctx.beginPath();
-      ctx.rect(0, 0, w, h);
-      ctx.clip();
-      const p: Painter = {
-        ctx,
-        w,
-        h,
-        glow,
-        fill: (d, n) => (ctx.fillStyle = glow ? (n ?? '#000') : d),
-        stroke: (d, n) => (ctx.strokeStyle = glow ? (n ?? '#000') : d),
-      };
-      draw(p);
-      ctx.restore();
-    }
+    const job: Job = { sx, sy, w, h, draw };
+    this.page.jobs.push(job);
+    for (const glow of [false, true]) this.paint((glow ? this.page.glow : this.page.color).getContext('2d')!, job, glow);
     return { mat: this.page.mat, u0: sx / this.W, u1: (sx + pw) / this.W, v0: 1 - (sy + ph) / this.H, v1: 1 - sy / this.H };
+  }
+  private paint(ctx: CanvasRenderingContext2D, { sx, sy, w, h, draw }: Job, glow: boolean): void {
+    ctx.save();
+    if (glow) ctx.scale(this.glowScale, this.glowScale);
+    ctx.translate(sx, sy);
+    ctx.scale(this.k, this.k);
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+    const p: Painter = {
+      ctx,
+      w,
+      h,
+      glow,
+      fill: (d, n) => (ctx.fillStyle = glow ? (n ?? '#000') : d),
+      stroke: (d, n) => (ctx.strokeStyle = glow ? (n ?? '#000') : d),
+    };
+    draw(p);
+    ctx.restore();
+  }
+  /** A page's canvas drawn again from its slots (the glow mask starts black, as newPage made it). */
+  private replay(jobs: Job[], cv: HTMLCanvasElement, glow: boolean): void {
+    const ctx = cv.getContext('2d')!;
+    if (glow) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    }
+    for (const job of jobs) this.paint(ctx, job, glow);
   }
   /** A w×h plane showing a slot (faces +z before rotY). */
   plane(s: Slot, w: number, h: number): THREE.PlaneGeometry {

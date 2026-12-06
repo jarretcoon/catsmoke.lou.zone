@@ -3,7 +3,7 @@
  * the footsteps, take-off and landing, doors and the car door (steps.ts), the sound of the kind of place he is in (a
  * mall, a kitchen, the airport hall, the wind: places.ts), the water around him (water.ts), the music (music.ts) and the
  * chase (sirens, the helicopter: chase.ts), the crowd's cheers and coughs (crowd.ts) and the rideshare (chimes, the
- * hum of the cabin: rides.ts).
+ * hum of the cabin: rides.ts) and public transport (a bus's air brakes, the tram's bell: transit.ts).
  * The older one-shot effects live in audio.ts, the casino and street beds in ambience.ts, all on the shared engine in bus.ts.
  */
 import { SoundFX } from '../audio';
@@ -15,6 +15,7 @@ import { Music } from './music';
 import { Places } from './places';
 import { Rides } from './rides';
 import { Steps } from './steps';
+import { Transit } from './transit';
 import { installUiSounds } from './ui';
 import { eventBuffer, warmSounds } from './warm';
 import { Water } from './water';
@@ -29,6 +30,7 @@ class Soundscape {
   readonly chase = new Chase();
   readonly crowd = new CrowdReact();
   readonly rides = new Rides();
+  readonly transit = new Transit();
   private zones: readonly WaterBox[] = [];
   private wasDriving = false;
   private quiet = 0;
@@ -79,6 +81,7 @@ class Soundscape {
     bus.listen(pos.x, pos.y, pos.z, fx, fz);
     this.chase.frame(dt, pos.x, pos.y, pos.z, indoors);
     this.rides.frame(dt, mode);
+    this.transit.frame(dt, pos.x, pos.z, fx, fz, indoors);
     this.water.frame(dt, this.zones, pos.x, pos.y, pos.z, indoors);
   }
 }
