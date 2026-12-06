@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { releaseAfterUpload } from './textureKeep';
 
 /*
  * Truck kit: the helpers every shaped truck (box truck, semi, garbage, tow, food truck, shuttle) is built from.
@@ -324,114 +325,117 @@ function liveryAtlas(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = LIVERY_W;
   c.height = LIVERY_H;
-  const ctx = c.getContext('2d')!;
-  const fill = (r: Rect, col: string) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    const fill = (r: Rect, col: string) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    };
+    const text = (s: string, x: number, y: number, size: number, col: string, w: number, align: CanvasTextAlign = 'left', font = 'system-ui, Segoe UI, sans-serif', weight = 'bold') => {
+      ctx.fillStyle = col;
+      ctx.font = `${weight} ${size}px ${font}`;
+      ctx.textAlign = align;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(s, x, y, w);
+    };
+    fill([0, 0, LIVERY_W, LIVERY_H], '#eeece6');
+    const [b0, b1, b2, b3, b4, b5] = BOX_PANELS;
+    // 0 Silver State Linen: white box, blue swoosh
+    fill(b0, '#f1f1ee');
+    ctx.fillStyle = '#1f4f9a';
+    ctx.beginPath();
+    ctx.moveTo(b0[0], b0[1] + 118);
+    ctx.quadraticCurveTo(b0[0] + 250, b0[1] + 70, b0[2], b0[1] + 110);
+    ctx.lineTo(b0[2], b0[3]);
+    ctx.lineTo(b0[0], b0[3]);
+    ctx.fill();
+    text('SILVER STATE', b0[0] + 26, b0[1] + 46, 54, '#1f4f9a', 330, 'left', 'Georgia, serif');
+    text('LINEN SUPPLY', b0[0] + 26, b0[1] + 100, 34, '#3a3d44', 300);
+    text('Hotel • Casino • Hospital', b0[0] + 256, b0[1] + 140, 22, '#ffffff', 300, 'center', undefined, '600');
+    // 1 Desert Bloom Produce: green
+    fill(b1, '#fbfaf0');
+    fill([b1[0], b1[1], b1[2], b1[1] + 34], '#2e7d3a');
+    fill([b1[0], b1[3] - 30, b1[2], b1[3]], '#2e7d3a');
+    ctx.fillStyle = '#e6572a';
+    ctx.beginPath();
+    ctx.arc(b1[0] + 70, b1[1] + 88, 38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3b9a48';
+    ctx.fillRect(b1[0] + 62, b1[1] + 38, 16, 20);
+    text('DESERT BLOOM', b1[0] + 130, b1[1] + 78, 52, '#2e7d3a', 360, 'left', 'Georgia, serif');
+    text('FRESH PRODUCE • DAILY', b1[0] + 130, b1[1] + 120, 26, '#444', 360, 'left', undefined, '600');
+    // 2 Neon City Beverage: purple / pink
+    fill(b2, '#1c1233');
+    fill([b2[0], b2[1] + 110, b2[2], b2[1] + 122], '#ff3d9a');
+    fill([b2[0], b2[1] + 126, b2[2], b2[1] + 134], '#2de2ff');
+    text('NEON CITY', b2[0] + 256, b2[1] + 52, 62, '#ff7ac0', 460, 'center');
+    text('BEVERAGE CO.', b2[0] + 256, b2[1] + 98, 38, '#ffffff', 420, 'center');
+    text('Cold • Local • Loud', b2[0] + 256, b2[1] + 148, 22, '#2de2ff', 400, 'center', undefined, '600');
+    // 3 Lucky Seven Foodservice: red / gold
+    fill(b3, '#f6efe0');
+    fill([b3[0], b3[1], b3[0] + 120, b3[3]], '#b3261e');
+    text('7', b3[0] + 60, b3[1] + 84, 118, '#ffd24d', 100, 'center', 'Georgia, serif');
+    text('LUCKY SEVEN', b3[0] + 140, b3[1] + 56, 56, '#b3261e', 360, 'left', 'Georgia, serif');
+    text('FOODSERVICE', b3[0] + 142, b3[1] + 106, 40, '#3a3d44', 350);
+    text('Strip kitchens since 1987', b3[0] + 142, b3[1] + 142, 22, '#7a5a1a', 350, 'left', undefined, '600');
+    // 4 Red Rock Ice: teal / white
+    fill(b4, '#e8f4f6');
+    fill([b4[0], b4[1] + 120, b4[2], b4[3]], '#157a8a');
+    text('RED ROCK ICE', b4[0] + 256, b4[1] + 56, 66, '#157a8a', 470, 'center');
+    text('& COLD STORAGE', b4[0] + 256, b4[1] + 108, 34, '#3a3d44', 400, 'center');
+    text('PACKAGED ICE • 24/7', b4[0] + 256, b4[1] + 142, 24, '#ffffff', 400, 'center', undefined, '600');
+    // 5 Mojave Fresh Bakery: cream / brown
+    fill(b5, '#f7ecd2');
+    fill([b5[0], b5[1], b5[2], b5[1] + 26], '#7a4a24');
+    fill([b5[0], b5[3] - 26, b5[2], b5[3]], '#7a4a24');
+    text('MOJAVE FRESH', b5[0] + 256, b5[1] + 70, 60, '#7a4a24', 460, 'center', 'Georgia, serif');
+    text('BAKERY & BREADS', b5[0] + 256, b5[1] + 116, 34, '#a8672f', 420, 'center');
+    // food trucks
+    const [f0, f1] = FOOD_PANELS;
+    fill(f0, '#ff7a1a');
+    fill([f0[0], f0[1], f0[2], f0[1] + 36], '#1b7f6b');
+    fill([f0[0], f0[3] - 30, f0[2], f0[3]], '#1b7f6b');
+    text('EL GATO', f0[0] + 256, f0[1] + 92, 80, '#ffffff', 470, 'center');
+    text('TACOS', f0[0] + 256, f0[1] + 150, 56, '#1b1c20', 400, 'center');
+    fill(f1, '#1b1c20');
+    fill([f1[0], f1[1], f1[2], f1[1] + 30], '#d9302a');
+    fill([f1[0], f1[3] - 30, f1[2], f1[3]], '#d9302a');
+    text('SMOKEHOUSE', f1[0] + 256, f1[1] + 88, 66, '#ffd24d', 470, 'center');
+    text('BBQ', f1[0] + 256, f1[1] + 152, 62, '#ffffff', 300, 'center');
+    // trailers
+    const [t0, t1, t2] = TRAILER_PANELS;
+    fill(t0, '#f4f4f1');
+    fill([t0[0], t0[3] - 22, t0[2], t0[3]], '#c8202c');
+    text('SILVER STATE FREIGHT LINES', t0[0] + 512, t0[1] + 44, 64, '#1f4f9a', 960, 'center');
+    fill(t1, '#15161a');
+    fill([t1[0], t1[3] - 18, t1[2], t1[3]], '#e5b54a');
+    text('NEON LIGHT PRODUCTIONS', t1[0] + 512, t1[1] + 40, 60, '#e5b54a', 900, 'center');
+    text('TOUR LOGISTICS • LIVE EVENTS', t1[0] + 512, t1[1] + 80, 22, '#ffffff', 700, 'center', undefined, '600');
+    fill(t2, '#f4f4f1');
+    fill([t2[0], t2[3] - 22, t2[2], t2[3]], '#2e7d3a');
+    text('HIGH DESERT TRANSPORT', t2[0] + 512, t2[1] + 44, 64, '#2e7d3a', 960, 'center');
+    // garbage truck: Silver State Disposal
+    fill(GARBAGE_PANEL, '#f1f1ee');
+    fill([GARBAGE_PANEL[0], GARBAGE_PANEL[1], GARBAGE_PANEL[2], GARBAGE_PANEL[1] + 24], '#1f7a3a');
+    text('SILVER STATE', GARBAGE_PANEL[0] + 256, GARBAGE_PANEL[1] + 76, 62, '#1f7a3a', 460, 'center', 'Georgia, serif');
+    text('DISPOSAL', GARBAGE_PANEL[0] + 256, GARBAGE_PANEL[1] + 124, 42, '#3a3d44', 400, 'center');
+    // shuttle
+    fill(SHUTTLE_PANEL, '#f1f1ee');
+    fill([SHUTTLE_PANEL[0], SHUTTLE_PANEL[1] + 58, SHUTTLE_PANEL[2], SHUTTLE_PANEL[1] + 100], '#1f4a8a');
+    text('RENTAL CAR SHUTTLE', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 30, 40, '#1f4a8a', 470, 'center');
+    text('TERMINAL 1 • EVERY 10 MIN', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 80, 30, '#ffffff', 470, 'center');
+    text('FREE', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 130, 34, '#1f4a8a', 200, 'center');
+    // tow truck door decal
+    fill(TOW_PANEL, '#15161a');
+    text('STRIP TOWING', TOW_PANEL[0] + 256, TOW_PANEL[1] + 52, 56, '#ffd24d', 460, 'center');
+    text('24 HR • (702) 555-0142', TOW_PANEL[0] + 256, TOW_PANEL[1] + 104, 30, '#ffffff', 460, 'center', undefined, '600');
+    fill(SOLID_WHITE, '#f0eee8');
   };
-  const text = (s: string, x: number, y: number, size: number, col: string, w: number, align: CanvasTextAlign = 'left', font = 'system-ui, Segoe UI, sans-serif', weight = 'bold') => {
-    ctx.fillStyle = col;
-    ctx.font = `${weight} ${size}px ${font}`;
-    ctx.textAlign = align;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s, x, y, w);
-  };
-  fill([0, 0, LIVERY_W, LIVERY_H], '#eeece6');
-  const [b0, b1, b2, b3, b4, b5] = BOX_PANELS;
-  // 0 Silver State Linen: white box, blue swoosh
-  fill(b0, '#f1f1ee');
-  ctx.fillStyle = '#1f4f9a';
-  ctx.beginPath();
-  ctx.moveTo(b0[0], b0[1] + 118);
-  ctx.quadraticCurveTo(b0[0] + 250, b0[1] + 70, b0[2], b0[1] + 110);
-  ctx.lineTo(b0[2], b0[3]);
-  ctx.lineTo(b0[0], b0[3]);
-  ctx.fill();
-  text('SILVER STATE', b0[0] + 26, b0[1] + 46, 54, '#1f4f9a', 330, 'left', 'Georgia, serif');
-  text('LINEN SUPPLY', b0[0] + 26, b0[1] + 100, 34, '#3a3d44', 300);
-  text('Hotel • Casino • Hospital', b0[0] + 256, b0[1] + 140, 22, '#ffffff', 300, 'center', undefined, '600');
-  // 1 Desert Bloom Produce: green
-  fill(b1, '#fbfaf0');
-  fill([b1[0], b1[1], b1[2], b1[1] + 34], '#2e7d3a');
-  fill([b1[0], b1[3] - 30, b1[2], b1[3]], '#2e7d3a');
-  ctx.fillStyle = '#e6572a';
-  ctx.beginPath();
-  ctx.arc(b1[0] + 70, b1[1] + 88, 38, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#3b9a48';
-  ctx.fillRect(b1[0] + 62, b1[1] + 38, 16, 20);
-  text('DESERT BLOOM', b1[0] + 130, b1[1] + 78, 52, '#2e7d3a', 360, 'left', 'Georgia, serif');
-  text('FRESH PRODUCE • DAILY', b1[0] + 130, b1[1] + 120, 26, '#444', 360, 'left', undefined, '600');
-  // 2 Neon City Beverage: purple / pink
-  fill(b2, '#1c1233');
-  fill([b2[0], b2[1] + 110, b2[2], b2[1] + 122], '#ff3d9a');
-  fill([b2[0], b2[1] + 126, b2[2], b2[1] + 134], '#2de2ff');
-  text('NEON CITY', b2[0] + 256, b2[1] + 52, 62, '#ff7ac0', 460, 'center');
-  text('BEVERAGE CO.', b2[0] + 256, b2[1] + 98, 38, '#ffffff', 420, 'center');
-  text('Cold • Local • Loud', b2[0] + 256, b2[1] + 148, 22, '#2de2ff', 400, 'center', undefined, '600');
-  // 3 Lucky Seven Foodservice: red / gold
-  fill(b3, '#f6efe0');
-  fill([b3[0], b3[1], b3[0] + 120, b3[3]], '#b3261e');
-  text('7', b3[0] + 60, b3[1] + 84, 118, '#ffd24d', 100, 'center', 'Georgia, serif');
-  text('LUCKY SEVEN', b3[0] + 140, b3[1] + 56, 56, '#b3261e', 360, 'left', 'Georgia, serif');
-  text('FOODSERVICE', b3[0] + 142, b3[1] + 106, 40, '#3a3d44', 350);
-  text('Strip kitchens since 1987', b3[0] + 142, b3[1] + 142, 22, '#7a5a1a', 350, 'left', undefined, '600');
-  // 4 Red Rock Ice: teal / white
-  fill(b4, '#e8f4f6');
-  fill([b4[0], b4[1] + 120, b4[2], b4[3]], '#157a8a');
-  text('RED ROCK ICE', b4[0] + 256, b4[1] + 56, 66, '#157a8a', 470, 'center');
-  text('& COLD STORAGE', b4[0] + 256, b4[1] + 108, 34, '#3a3d44', 400, 'center');
-  text('PACKAGED ICE • 24/7', b4[0] + 256, b4[1] + 142, 24, '#ffffff', 400, 'center', undefined, '600');
-  // 5 Mojave Fresh Bakery: cream / brown
-  fill(b5, '#f7ecd2');
-  fill([b5[0], b5[1], b5[2], b5[1] + 26], '#7a4a24');
-  fill([b5[0], b5[3] - 26, b5[2], b5[3]], '#7a4a24');
-  text('MOJAVE FRESH', b5[0] + 256, b5[1] + 70, 60, '#7a4a24', 460, 'center', 'Georgia, serif');
-  text('BAKERY & BREADS', b5[0] + 256, b5[1] + 116, 34, '#a8672f', 420, 'center');
-  // food trucks
-  const [f0, f1] = FOOD_PANELS;
-  fill(f0, '#ff7a1a');
-  fill([f0[0], f0[1], f0[2], f0[1] + 36], '#1b7f6b');
-  fill([f0[0], f0[3] - 30, f0[2], f0[3]], '#1b7f6b');
-  text('EL GATO', f0[0] + 256, f0[1] + 92, 80, '#ffffff', 470, 'center');
-  text('TACOS', f0[0] + 256, f0[1] + 150, 56, '#1b1c20', 400, 'center');
-  fill(f1, '#1b1c20');
-  fill([f1[0], f1[1], f1[2], f1[1] + 30], '#d9302a');
-  fill([f1[0], f1[3] - 30, f1[2], f1[3]], '#d9302a');
-  text('SMOKEHOUSE', f1[0] + 256, f1[1] + 88, 66, '#ffd24d', 470, 'center');
-  text('BBQ', f1[0] + 256, f1[1] + 152, 62, '#ffffff', 300, 'center');
-  // trailers
-  const [t0, t1, t2] = TRAILER_PANELS;
-  fill(t0, '#f4f4f1');
-  fill([t0[0], t0[3] - 22, t0[2], t0[3]], '#c8202c');
-  text('SILVER STATE FREIGHT LINES', t0[0] + 512, t0[1] + 44, 64, '#1f4f9a', 960, 'center');
-  fill(t1, '#15161a');
-  fill([t1[0], t1[3] - 18, t1[2], t1[3]], '#e5b54a');
-  text('NEON LIGHT PRODUCTIONS', t1[0] + 512, t1[1] + 40, 60, '#e5b54a', 900, 'center');
-  text('TOUR LOGISTICS • LIVE EVENTS', t1[0] + 512, t1[1] + 80, 22, '#ffffff', 700, 'center', undefined, '600');
-  fill(t2, '#f4f4f1');
-  fill([t2[0], t2[3] - 22, t2[2], t2[3]], '#2e7d3a');
-  text('HIGH DESERT TRANSPORT', t2[0] + 512, t2[1] + 44, 64, '#2e7d3a', 960, 'center');
-  // garbage truck: Silver State Disposal
-  fill(GARBAGE_PANEL, '#f1f1ee');
-  fill([GARBAGE_PANEL[0], GARBAGE_PANEL[1], GARBAGE_PANEL[2], GARBAGE_PANEL[1] + 24], '#1f7a3a');
-  text('SILVER STATE', GARBAGE_PANEL[0] + 256, GARBAGE_PANEL[1] + 76, 62, '#1f7a3a', 460, 'center', 'Georgia, serif');
-  text('DISPOSAL', GARBAGE_PANEL[0] + 256, GARBAGE_PANEL[1] + 124, 42, '#3a3d44', 400, 'center');
-  // shuttle
-  fill(SHUTTLE_PANEL, '#f1f1ee');
-  fill([SHUTTLE_PANEL[0], SHUTTLE_PANEL[1] + 58, SHUTTLE_PANEL[2], SHUTTLE_PANEL[1] + 100], '#1f4a8a');
-  text('RENTAL CAR SHUTTLE', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 30, 40, '#1f4a8a', 470, 'center');
-  text('TERMINAL 1 • EVERY 10 MIN', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 80, 30, '#ffffff', 470, 'center');
-  text('FREE', SHUTTLE_PANEL[0] + 256, SHUTTLE_PANEL[1] + 130, 34, '#1f4a8a', 200, 'center');
-  // tow truck door decal
-  fill(TOW_PANEL, '#15161a');
-  text('STRIP TOWING', TOW_PANEL[0] + 256, TOW_PANEL[1] + 52, 56, '#ffd24d', 460, 'center');
-  text('24 HR • (702) 555-0142', TOW_PANEL[0] + 256, TOW_PANEL[1] + 104, 30, '#ffffff', 460, 'center', undefined, '600');
-  fill(SOLID_WHITE, '#f0eee8');
+  draw(c);
   atlasTex = new THREE.CanvasTexture(c);
   atlasTex.colorSpace = THREE.SRGBColorSpace;
   atlasTex.anisotropy = 4;
-  return atlasTex;
+  return releaseAfterUpload(atlasTex, draw, 'truck liveries');
 }
 let liveryMatShared: THREE.MeshStandardMaterial | null = null;
 /** Lit atlas material for the painted-on names (shared by every truck). */
