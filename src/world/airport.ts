@@ -940,7 +940,8 @@ function buildTerminal1(b: WorldBuilder, mg: Merger): void {
     b.add(neonSign(text, bg, fg, 2.8, 0.9, sub, 0.12), x, 3.6, z, Math.PI);
   };
   pole(147, canZ0 + 2.6, 'TAXI', 'LINE STARTS HERE', '#f2c400', '#111111');
-  pole(82, canZ0 + 2.6, 'RIDESHARE', 'PICKUP • ZONE A', '#0e7a5a');
+  // a sign for the waiting lane (the white self-driving SUV below stands in it and can be taken); the ride app has no pickup at the airport, so the pole does not promise one
+  pole(82, canZ0 + 2.6, 'RIDESHARE', 'WAITING • ZONE A', '#0e7a5a');
   pole(108, canZ0 + 2.6, 'SHUTTLES', 'HOTELS • RENT-A-CAR', '#243b70');
   // Monument sign at the drive in from Russell
   sign(b, 'TERMINAL 1', '#16233f', '#ffffff', 5.2, 1.3, 147.5, 1.2, RUSSELL_S + 1.6, Math.PI, 'DEPARTURES • ARRIVALS', 0.4);

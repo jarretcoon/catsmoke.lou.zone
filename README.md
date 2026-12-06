@@ -53,9 +53,13 @@ bun run preview  # serve dist/ on http://localhost:5181
 - Loading (`src/loading.ts`): Lou's model and the Draco decoder start downloading before the Strip is
   built. The Strip is built in steps (`buildVegasStripSteps` in `src/vegasWorld.ts`: the Strip itself, 17
   districts, the seats, the batching; `BUILD_STEPS`), and `buildInStages` gives the browser a turn between them,
-  so the title screen shows "Building the Strip… 7 of 20 (31%)" and a bar (the bar is the build's steps, Lou's
+  so the title screen shows "Building the Strip… 7 of 23 (31%)" and a bar (the bar is the build's steps, Lou's
   download and the shaders, the build being 45% of it) instead of a frozen page; the title buttons are
-  disabled until "Ready". Then the shaders of the opening view compile while Lou's model is parsed. The check
+  disabled until "Ready". The setup in `src/main.ts` after the Strip (the lighting, the crowd, the restaurants) goes on in three
+  more counted steps (`tailStep`, `TAIL_STEPS`) with a turn between them and inside the crowd's build (`stageGap`);
+  nothing may call `loadLou()` before the last of them (his parse draws from `Math.random`). The render loop starts only
+  when the Strip's shaders and Lou's are both linked (a frame drawn earlier waits on the GPU inside the render call).
+  Then the shaders of the opening view compile while Lou's model is parsed. The check
   waits for the "Ready" text only; a check build run with `?build=sync` builds in one piece, to compare the two.
 - Hosting: a Cloudflare Worker serving static assets (`wrangler.jsonc`). Merging to `main` deploys
   the live site, and every pull request gets a preview link. The Worker's own code (`worker/index.ts`)

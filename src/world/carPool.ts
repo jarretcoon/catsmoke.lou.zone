@@ -52,7 +52,7 @@ export interface FarCar {
 }
 
 /** A full car's length (props.car) by kind; the far models are close enough that reach and the prompt use these. */
-const LENGTH: Record<CarKind, number> = { sedan: 4.7, suv: 5.0, taxi: 4.75, limo: 7.6, sport: 4.45 };
+const LENGTH: Record<CarKind, number> = { sedan: 4.7, suv: 5.0, taxi: 4.75, limo: 7.6, sport: 4.45, van: 5.3 };
 
 export const farCars: FarCar[] = [];
 
@@ -115,10 +115,16 @@ export function easeFarCar(f: FarCar, dt: number): void {
   f.lat += (latGoal - f.lat) * Math.min(1, dt * (latGoal ? 1.6 : 1.2));
 }
 
-/** The instanced box models: 0 sedan, 1 SUV, anything bigger a van (built as an SUV); taxi yellow stays a taxi. */
+/** The instanced box models: 0 sedan, 1 SUV, anything bigger a van (built as an SUV); taxi yellow stays a taxi. For a district with models of its own (the Sphere's). */
 export function farKind(model: number, color: number): CarKind {
   if (color === 0xf2c230 || color === 0xf4c430) return 'taxi';
   return model === 0 ? 'sedan' : 'suv';
+}
+
+/** The shared far models (westKit.getCarGeos, farCars.ts): 0 sedan, 1 SUV, 2 cargo van, which is a full van when Lou takes it; taxi yellow stays a taxi. */
+export function farKindShared(model: number, color: number): CarKind {
+  if (color === 0xf2c230 || color === 0xf4c430) return 'taxi';
+  return model === 0 ? 'sedan' : model === 1 ? 'suv' : 'van';
 }
 
 /** Steal reach: the same rule for every car, full or far. */

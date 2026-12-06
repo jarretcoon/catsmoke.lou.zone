@@ -1,0 +1,53 @@
+[
+  {
+    "id": "paris-beer-park-stand-day",
+    "label": "Paris, north of Hexx: the Beer Park host stand by the Eiffel Tower planter, answering F with the rooftop menu (day)",
+    "time": "day",
+    "tp": [
+      18.2,
+      0.3,
+      88
+    ],
+    "face": 1.5708,
+    "cam": [
+      -1.5708,
+      0.18,
+      5
+    ],
+    "maxCalls": 697
+  },
+  {
+    "id": "linq-candy-martini-stand-day",
+    "label": "LINQ Promenade: the Candy Martini Bar host stand beside I Love Sugar, answering F with the giant martinis (day)",
+    "time": "day",
+    "tp": [
+      60.9,
+      0.3,
+      -100
+    ],
+    "face": 0,
+    "cam": [
+      2.6416,
+      0.15,
+      4.2
+    ],
+    "maxCalls": 1804
+  },
+  {
+    "id": "bazaar-giordanos-day",
+    "label": "Grand Bazaar: Giordano's opens the stall at x 29, z 37, with its sign and counter, answering F with the deep dish menu (day)",
+    "time": "day",
+    "tp": [
+      24.5,
+      0.3,
+      37
+    ],
+    "face": 1.5708,
+    "cam": [
+      -1.5708,
+      0.2,
+      6
+    ],
+    "maxCalls": 674
+  }
+]

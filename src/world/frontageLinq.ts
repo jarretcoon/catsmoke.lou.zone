@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { ShopAtlas } from './frontAtlas';
-import { aq, FrontCluster, storefront, type FrontShop } from './frontKit';
+import { aq, FrontCluster, hostStand, storefront, type FrontShop } from './frontKit';
 import { glowMat, kitSeat, vcMat, type Kit } from './interiorKit';
 import './frontageCatalogs';
 import './northBCatalogs';
@@ -12,8 +12,9 @@ import './northBCatalogs';
  *
  * On the Strip, south of Guy Fieri's (frontageFlamingoSpring.ts): The LINQ Wine & Spirits and a Dunkin' on the
  * hotel's ground floor, then Hash House A Go Go in the low glass pavilion at the promenade mouth, under the
- * LINQ's silver wave canopy (reference/linq/03). TAG Sports Bar's sign and screens sit above the pavilion.
- * On the promenade: a second Dunkin' kiosk in front of Nectar, and the Candy Martini Bar's sign over I Love Sugar.
+ * LINQ's silver wave canopy (reference/linq/03). A band of screens sits above the pavilion.
+ * On the promenade: a second Dunkin' kiosk in front of Nectar, and the Candy Martini Bar's sign over I Love Sugar,
+ * with its host stand on the pavement below (the bar is upstairs, I Love Sugar's own door is next to it).
  */
 
 const A = new ShopAtlas('frontLinq', 2048, 2048);
@@ -25,7 +26,6 @@ sg('lq:wine', { text: 'WINE & SPIRITS', sub: 'THE LINQ', style: 'sans', fg: '#ff
 sg('lq:dunkin', { text: 'DUNKIN’', sub: 'DONUTS • COFFEE', style: 'block', fg: '#ff671f', bg: '#ffffff', look: 'panel', border: '#da1884', w: 512, h: 128 });
 sg('lq:dunkin2', { text: 'DUNKIN’', sub: 'COFFEE', style: 'block', fg: '#ff671f', bg: '#ffffff', look: 'panel', border: '#da1884', w: 384, h: 192 });
 sg('lq:hash', { text: 'HASH HOUSE A GO GO', sub: 'GO BIG OR GO HOME', style: 'slab', fg: '#ffd23a', bg: '#141414', look: 'panel', border: '#d62a2a', w: 768, h: 128 });
-sg('lq:tag', { text: 'TAG SPORTS BAR', sub: 'EVERY GAME • EVERY SCREEN', style: 'block', fg: '#ffffff', bg: '#0a1a3a', look: 'neon', border: '#35e0ff', w: 768, h: 128 });
 sg('lq:candy', { text: 'Candy Martini Bar', sub: 'UPSTAIRS • I LOVE SUGAR', style: 'script', fg: '#ff8ad8', bg: '#1a0a1a', look: 'neon', border: '#ffe0f4', w: 768, h: 128 });
 
 const LIP = 5.4; // the canopy lip's height at its front edge
@@ -98,15 +98,13 @@ function waveCanopy(b: WorldBuilder, k: Kit): void {
   }
 }
 
-/** TAG Sports Bar's sign and its rows of screens on the building above the pavilion. */
-function tagSportsBar(b: WorldBuilder, k: Kit): void {
+/** The rows of screens on the building above the pavilion (TAG Sports Bar's sign came down: it is not on the LINQ's 2026 list). */
+function pavilionScreens(b: WorldBuilder, k: Kit): void {
   const WM = A.winMat(b);
-  const SM = A.signMat(b);
   const x = 26.52;
   const zc = (PZ0 + PZ1) / 2;
   k.box(MET(), 0x0a0c12, x + 0.02, 10.2, zc, 0.12, 3.4, PZ1 - PZ0 - 0.2);
   aq(k, A, WM, 'win:bar', x - 0.03, 10.9, zc, PZ1 - PZ0 - 0.7, 1.7, -Math.PI / 2, 0, 0xd0d0d0);
-  aq(k, A, SM, 'lq:tag', x - 0.06, 9.05, zc, 5.2, 0.87, -Math.PI / 2);
   for (const s of [-1, 1]) k.box(MET(), 0x35e0ff, x - 0.02, 10.2, zc + s * ((PZ1 - PZ0) / 2 - 0.05), 0.06, 3.4, 0.06);
 }
 
@@ -142,13 +140,22 @@ function dunkinKiosk(b: WorldBuilder, k: Kit, c: FrontCluster): void {
   b.zone('Dunkin’ (LINQ Promenade)', x - 3, x + 3, z - d / 2 - 2.2, z + d / 2);
 }
 
+/** The Candy Martini Bar's host stand on the promenade, east of I Love Sugar's door: the bar is upstairs. */
+function candyMartiniStand(b: WorldBuilder, c: FrontCluster): void {
+  const spot = hostStand(b, c.k, A, A.signMat(b), 'lq:candy', 60.9, -98.7, Math.PI, 2.4, 0.4);
+  looksUsable('desk', spot.x, spot.z);
+  c.pools.add(spot.x, spot.z, 3.2, 3.2, 0xff9ad8);
+  b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(spot.x, 0, spot.z), radius: 2.0, label: 'Candy Martini Bar (upstairs, I Love Sugar)', catalog: 'candy-martini-bar', hint: 'giant candy martinis for two or three' });
+}
+
 export function buildFrontageLinq(b: WorldBuilder): void {
   const c = new FrontCluster(40, -108, 300);
   for (const s of FRONTS) storefront(b, c.k, A, s, c.pools);
   waveCanopy(b, c.k);
-  tagSportsBar(b, c.k);
+  pavilionScreens(b, c.k);
   dunkinKiosk(b, c.k, c);
   // the Candy Martini Bar's sign, up on I Love Sugar's front facing the promenade
   aq(c.k, A, A.signMat(b), 'lq:candy', 57.5, 7.6, -97.14, 6.0, 1.0, Math.PI);
+  candyMartiniStand(b, c);
   c.flush(b);
 }

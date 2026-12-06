@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { ShopAtlas } from './frontAtlas';
-import { aq, FrontCluster, patioTable, storefront, type FrontShop } from './frontKit';
+import { aq, FrontCluster, hostStand, patioTable, storefront, type FrontShop } from './frontKit';
+import { looksUsable } from './usable';
 import { vcMat } from './interiorKit';
 import './frontageCatalogs';
 
@@ -36,6 +37,7 @@ A.sign('fs:duck', { text: 'DUCK DONUTS', style: 'sans', fg: '#0a3a6a', bg: '#ffd
 A.sign('fs:happylemon', { text: 'HAPPY LEMON', style: 'sans', fg: '#3a2a00', bg: '#ffe23a', look: 'panel', w: 384, h: 96 });
 A.sign('fs:katanaya', { text: 'KATANAYA', sub: 'RAMEN', style: 'serif', fg: '#ffffff', bg: '#141414', look: 'channel', border: '#d81e2a', w: 384, h: 96 });
 A.sign('fs:fattuesday', { text: 'FAT TUESDAY', style: 'block', fg: '#ffd24d', bg: '#2a0a3a', look: 'neon', w: 384, h: 96 });
+A.sign('fs:giordanos', { text: "GIORDANO'S", sub: 'CHICAGO PIZZA', style: 'block', fg: '#ffffff', bg: '#a8141a', look: 'panel', w: 384, h: 96 });
 A.sign('fs:daves', { text: "DAVE'S HOT CHICKEN", style: 'block', fg: '#ffffff', bg: '#e8202a', look: 'panel', w: 448, h: 96 });
 
 // Planet Hollywood's video walls come down to y 1.5 (eastSide.ts): the shopfronts stand in front of
@@ -62,6 +64,7 @@ const STALLS: Array<{ x: number; z: number; sign: string; catalog: string; label
   { x: 41, z: 24, sign: 'fs:happylemon', catalog: 'happy-lemon', label: 'Happy Lemon (Grand Bazaar)', hint: 'cheese-foam tea' },
   { x: 47, z: 24, sign: 'fs:katanaya', catalog: 'katanaya', label: 'Katanaya Ramen (Grand Bazaar)', hint: 'tonkotsu ramen' },
   { x: 29, z: 43.5, sign: 'fs:fattuesday', catalog: 'fat-tuesday', label: 'Fat Tuesday (Grand Bazaar)', hint: 'frozen daiquiris (🍹)' },
+  { x: 29, z: 37, sign: 'fs:giordanos', catalog: 'giordanos', label: "Giordano's (Grand Bazaar)", hint: 'Chicago deep dish pizza' },
   { x: 47, z: 37, sign: 'fs:daves', catalog: 'daves-hot-chicken', label: "Dave's Hot Chicken (Grand Bazaar)", hint: 'Nashville hot tenders' },
 ];
 
@@ -103,6 +106,14 @@ function beerPark(b: WorldBuilder, c: FrontCluster): void {
   b.zone('Beer Park (rooftop, Paris)', 24, 35.3, z0, z1);
 }
 
+/** Beer Park's host stand on the Strip, next to the Eiffel Tower's planter: the way up to the roof deck over Hexx and Alexxa's. */
+function beerParkStand(b: WorldBuilder, c: FrontCluster): void {
+  const spot = hostStand(b, c.k, A, A.signMat(b), 'fs:beerpark', 20.95, 88, -Math.PI / 2, 2.8, 0.56);
+  looksUsable('desk', spot.x, spot.z);
+  c.pools.add(spot.x, spot.z, 3.4, 3.4, 0xffd8a8);
+  b.shopSpots.push({ kind: 'store', position: new THREE.Vector3(spot.x, 0, spot.z), radius: 2.3, label: 'Beer Park (rooftop, Paris)', catalog: 'beer-park', hint: 'wings, brisket sliders, 100+ beers on the roof' });
+}
+
 export function buildFrontageHarmonFlamingo(b: WorldBuilder): void {
   const ph = new FrontCluster(24, 165);
   const paris = new FrontCluster(26, 93);
@@ -112,6 +123,7 @@ export function buildFrontageHarmonFlamingo(b: WorldBuilder): void {
     storefront(b, c.k, A, s, c.pools);
   }
   beerPark(b, paris);
+  beerParkStand(b, paris);
   bazaarStalls(b, bazaar);
   for (const c of [ph, paris, bazaar]) c.flush(b);
 }

@@ -3,7 +3,7 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, warmLou, warmWorld } from './loading';
+import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -63,7 +63,7 @@ import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
-import { STRIP } from './world/strip';
+import { STRIP, trafficHonk } from './world/strip';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
 import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
@@ -147,7 +147,15 @@ bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
 envLighting.update(world.atmosphere);
-const crowd = new StripCrowdSystem(scene, world.crowd);
+// The rest of the setup goes on in steps too, so the title screen keeps drawing (the crowd alone is a second and more). Only plain code runs
+// in these gaps: loadLou() below must not be called before the last of them (his parse draws from Math.random), and the key and pointer handlers are added after them all.
+await tailStep();
+const crowd = new StripCrowdSystem(scene, world.crowd, true);
+for (const step of crowd.buildSteps()) {
+  void step;
+  await stageGap();
+}
+await tailStep();
 const smokeSystem = new SmokeSystem(scene);
 const minimap = new Minimap(world.mapFeatures);
 const props = new PropPhysics();
@@ -289,6 +297,8 @@ const graphics = new GraphicsQuality(
 );
 
 const catHolder = new THREE.Group();
+// the other drivers' horns come from their own cars: panned, and quieter the further off they are
+trafficHonk.fn = (x, z, voice) => sfx.playHonk(voice, { x, z, dist: Math.hypot(x - catHolder.position.x, z - catHolder.position.z) });
 catHolder.position.fromArray(S.position);
 scene.add(catHolder);
 // Waymos and Ubers in traffic; [G] at a RIDESHARE PICKUP sign or the phone's `catsmoke:hail` calls one (rideshare.ts).
@@ -682,6 +692,7 @@ const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   sfxCash: () => sfx.playCash(),
   sfxBad: () => sfx.playBusted(),
 });
+await tailStep();
 const bowling = new BowlingGame(sfx, {
   getCash: () => S.cash,
   addCash: (n) => {
@@ -909,6 +920,7 @@ loadLou().then(
     updateHUD();
     // Lou's shaders compile in the background too, and the Strip's must be done: no stall on the first frames.
     await warmLou(renderer, model, camera, drawTarget(), scene);
+    startLoop();
     loadingDone();
     titleLoading.textContent = 'Ready. Tip: tourists pay more when your Swag is up.';
     btnNewGame.disabled = false;
@@ -917,6 +929,7 @@ loadLou().then(
   (err) => {
     console.error('Failed to load tabby_cat.glb:', err);
     loadingFailed();
+    stripWarm.then(startLoop);
     titleLoading.textContent = 'Could not load the cat model.';
     showFatal('model', err instanceof Error ? err.message : String(err));
   }
@@ -1031,6 +1044,7 @@ function vapeTrick(trick: VapeTrick): boolean {
   smokeSystem.spawnTrick(trick, mouth, forward, S.vapeFlavor);
   degen.add(TRICKS[trick].points, TRICKS[trick].name);
   const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * 1.5);
+  soundscape.crowd.react(reaction.cheers, reaction.coughs);
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
     S.stats.tipsEarned += reaction.tips;
@@ -1084,6 +1098,7 @@ function triggerSmokeOrVape(power = 1): void {
       degen.add(Math.round(40 * power), 'Cloud Chaser');
     }
     const reaction = crowd.reactToCloud(catHolder.position, tipMultiplier(false) * (0.7 + power * 0.4));
+    soundscape.crowd.react(reaction.cheers, reaction.coughs);
     if (reaction.tips > 0) {
       S.cash += reaction.tips;
       S.stats.tipsEarned += reaction.tips;
@@ -1148,6 +1163,7 @@ function triggerDance(): void {
   if (danceCooldown > 0) return;
   danceCooldown = 4;
   const reaction = crowd.reactToDance(catHolder.position, tipMultiplier(false));
+  soundscape.crowd.react(reaction.cheers);
   degen.add(reaction.cheers ? 20 + reaction.cheers * 10 : 5, reaction.cheers ? 'Sidewalk Showcat' : 'Dancing Alone');
   if (reaction.tips > 0) {
     S.cash += reaction.tips;
@@ -1427,7 +1443,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   }
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
-  sfx.startEngine();
+  sfx.startEngine(driving.spec.engine);
   showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} [W]/[S] gas & brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail.`, 4200);
   goals.check(S);
 }
@@ -1437,6 +1453,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'limo') return 'limo';
   if (kind === 'sport') return 'sports car';
   if (kind === 'suv') return 'SUV';
+  if (kind === 'van') return 'van';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
@@ -1449,6 +1466,17 @@ function takeDeuceWheel(): void {
   riding = null;
   r.onExit?.();
   driveDeuce(bus);
+}
+
+/** Riding a vehicle that is a real car too (the airport shuttle) and Lou asks for the wheel: the ride lets go and he drives it. */
+function takeRideWheel(): void {
+  const r = riding;
+  const car = r?.takeWheel?.();
+  if (!r || !car) return;
+  riding = null;
+  r.onExit?.();
+  if (!world.trafficVehicles.includes(car)) world.trafficVehicles.push(car);
+  enterCar(car);
 }
 
 function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
@@ -1579,6 +1607,7 @@ function vipProgress(): string {
 
 function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
+  if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
@@ -1703,7 +1732,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyH':
       if (driving.active) {
-        sfx.playHonk();
+        sfx.playHonk(driving.spec.horn);
         viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'horn' });
         for (const t of crowd.tourists) {
           if (t.mesh.position.distanceTo(catHolder.position) < 14 && !t.knock) {
@@ -2341,6 +2370,15 @@ function pauseLoop(): void {
   isPaused = true;
   cancelAnimationFrame(rafId);
 }
+/**
+ * The loop starts once the Strip's shaders and Lou's are both linked (the Lou block calls this after warmLou). A frame drawn while the GPU was
+ * still linking Lou's waited for it inside the render call: 2.6 to 5 seconds in which the page drew nothing at all, now spent drawing the
+ * title screen's progress instead. The Strip behind the title card appears with "Ready" (before, it appeared when that waiting frame ended,
+ * just before Ready).
+ */
+function startLoop(): void {
+  if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
+}
 function resumeLoop(): void {
   if (!isPaused || frozen) return;
   isPaused = false;
@@ -2441,6 +2479,11 @@ function step(now: number, render = true): void {
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
       sfx.playCrash();
+      world.panicTraffic(catHolder.position.x, catHolder.position.z);
+      const wreck = driving.car!;
+      wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + Math.min(0.45, (res.impact - 4) * 0.02)); // each hard hit wrecks it a little more
+      const nose = driving.d.forward < 0 ? -1 : 1;
+      driveFx.crash(wreck.mesh.position.x + Math.sin(driving.heading) * wreck.halfLen * 0.8 * nose, wreck.mesh.position.y, wreck.mesh.position.z + Math.cos(driving.heading) * wreck.halfLen * 0.8 * nose, driving.velocity.x, driving.velocity.z, wreck.color ?? 0x9aa0a6);
       degen.add(30, 'Fender Bender');
       viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
     }
@@ -2448,7 +2491,7 @@ function step(now: number, render = true): void {
       if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.45, res.impact * 0.035)); // a knock, scaled by how hard
       if (res.impact > 4 && elapsed - lastBumpHonk > 1.6) {
         lastBumpHonk = elapsed;
-        sfx.playHonk(); // the other driver
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 18)) sfx.playHonk(); // the other driver
       }
     }
     if (res.nearMiss > 0) {
@@ -2458,14 +2501,15 @@ function step(now: number, render = true): void {
       driveFx.pulse(Math.min(1, res.nearMiss / 40));
       if (elapsed - lastBumpHonk > 1.2) {
         lastBumpHonk = elapsed;
-        sfx.playHonk();
+        if (!world.honkTraffic(catHolder.position.x, catHolder.position.z, 14)) sfx.playHonk();
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
-    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid);
+    sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid, !!driving.spec.backup && driving.d.forward < -0.6);
+    sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     if (Math.abs(driving.speed) > 4) {
@@ -2749,9 +2793,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
 // The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
-warmWorld(renderer, scene, camera, drawTarget()).then(() => {
-  if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
-});
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,

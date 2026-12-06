@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
-import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
 import { buildFarCarGeos } from './farCars';
@@ -420,7 +420,7 @@ export class ParkedLotBuilder {
         tm.setMatrixAt(i, m4);
         pm.setColorAt(i, col.setHex(it.color));
         // a parked car Lou can steal: its instance goes when the full car takes its place
-        const far = makeFarCar(farKind(k, it.color), it.color, farSrc, true);
+        const far = makeFarCar(farKindShared(k, it.color), it.color, farSrc, true);
         far.x = it.x;
         far.y = it.y;
         far.z = it.z;
@@ -485,7 +485,7 @@ export function buildInstancedTraffic(
     for (let i = 0; i < lane.count; i++) {
       const kind = R() < 0.14 ? 2 : R() < 0.45 ? 1 : 0;
       const color = R() < 0.12 ? 0xf2c230 : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
-      cars.push({ lane, pos: lane.min + ((i + R() * 0.45) / lane.count) * span, kind, color, far: makeFarCar(farKind(kind, color), color, farSrc) });
+      cars.push({ lane, pos: lane.min + ((i + R() * 0.45) / lane.count) * span, kind, color, far: makeFarCar(farKindShared(kind, color), color, farSrc) });
     }
   }
   if (!cars.length) return;

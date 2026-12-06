@@ -5,6 +5,7 @@ import type { TrailerRig } from './rig';
 import type { WorldBuilder } from './builder';
 import { LedBoard, makeBoulevardMaps, makeCrossStreetTexture, makeGlowTexture, makeGravelTexture, makePaverTexture, makeRoadPaintTexture, rng } from './textures';
 import { viewer } from './builder';
+import { specOf, type HornVoice } from '../driveModel';
 import type { FarCar } from './carPool';
 import { boxTruck, signs } from './backOfHouse';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
@@ -186,6 +187,14 @@ export interface TrafficCar {
   blockedT?: number;
   /** Seconds left that it coasts (no braking or cruising) after being shoved. */
   shoveT?: number;
+  /** Seconds left that it brakes hard for a crash near it (`panic` below). */
+  panicT?: number;
+  /** Seconds until it leans on its horn (set by a crash near it, or by being stuck behind a stopped car); 0 = not planning to. */
+  honkIn?: number;
+  /** Seconds before it may honk again. */
+  honkCool?: number;
+  /** How wrecked it is, 0..1: it smokes from under the hood while Lou drives it (driveFx.ts). */
+  dmg?: number;
   /** Its paint (for building the open-cabin body when Lou steals it). */
   color?: number;
   /** Its cabin has been opened up so Lou shows at the wheel. */
@@ -220,9 +229,16 @@ export interface TrafficCar {
   openUp?: () => void;
 }
 
+/** Where the other drivers' horns go: main.ts plays them from the car, panned and quieter with the distance. */
+export const trafficHonk: { fn: ((x: number, z: number, voice: HornVoice) => void) | null } = { fn: null };
+
 export interface StripResult {
   buses: DeuceState[];
   cars: TrafficCar[];
+  /** The car nearest (x, z) within `range` metres leans on its horn right away (a crash, a close call); false if none was near. */
+  honkNear: (x: number, z: number, range?: number) => boolean;
+  /** A crash at (x, z): the cars near it brake hard for a moment. */
+  panic: (x: number, z: number) => void;
 }
 
 /** Current RTC Deuce: metallic-gold Enviro500 double-decker. */
@@ -774,6 +790,13 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   };
 
   const yieldAt = new WeakMap<TrafficCar, number>();
+  const honk = (c: TrafficCar): boolean => {
+    if (!trafficHonk.fn || (c.honkCool ?? 0) > 0) return false;
+    c.honkCool = 5;
+    c.honkIn = 0;
+    trafficHonk.fn(c.mesh.position.x, c.mesh.position.z, specOf(c).horn);
+    return true;
+  };
   b.every((dt) => {
     const t = clock();
     const hot = cars.find((o) => o.hijacked); // the car the cat is driving
@@ -848,16 +871,54 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           }
         }
       }
+      // the cat's car on a collision course with this one (head-on in its lane, or across it at a crossing): it stands on the brakes
+      // and honks, and the oncoming one pulls into a free lane. The cars he comes up behind in their own direction are the block above.
+      if (hot && c.speed > 1 && Math.abs(hot.speed) > 6) {
+        const hp = hot.mesh.position;
+        const cp = c.mesh.position;
+        const hy = hot.mesh.rotation.y;
+        const hvx = Math.sin(hy) * hot.speed;
+        const hvz = Math.cos(hy) * hot.speed;
+        const cvx = c.axis === 'x' ? c.dir * c.speed : 0;
+        const cvz = c.axis === 'z' ? c.dir * c.speed : 0;
+        if (cvx * hvx + cvz * hvz < 0.35 * c.speed * Math.abs(hot.speed)) {
+          const rx = cp.x - hp.x;
+          const rz = cp.z - hp.z;
+          const vx = cvx - hvx;
+          const vz = cvz - hvz;
+          const vv = vx * vx + vz * vz;
+          const tca = vv > 4 ? -(rx * vx + rz * vz) / vv : -1; // seconds until the two are closest
+          if (tca > 0.1 && tca < 2.8 && Math.hypot(rx + vx * tca, rz + vz * tca) < 2.4 + (c.halfLen + hot.halfLen) * 0.35) {
+            c.panicT = Math.max(c.panicT ?? 0, 0.8);
+            if (!c.honkIn && !(c.honkCool! > 0)) c.honkIn = 0.05 + Math.random() * 0.3;
+            if (c.axis === 'z' && Math.abs(cp.x - hp.x) < 2.6 && t - (yieldAt.get(c) ?? -9) > 1.2) {
+              yieldAt.set(c, t);
+              const was = c.laneX;
+              changeLane(c, cp.z);
+              if (c.laneX !== was) c.latV = Math.sign(c.laneX - cp.x) * 3.5;
+            }
+          }
+        }
+      }
       // stuck behind a stopped car (an abandoned one, or the one the cat is sitting in): wait a moment, then go round it
       if (c.axis === 'z' && lead && (lead.parked || lead.hijacked) && leadGap < 9 && c.speed < 2.5) c.blockedT = (c.blockedT ?? 0) + dt;
       else c.blockedT = 0;
+      if (c.blockedT! > 1.2 && c.blockedT! - dt <= 1.2 && lead?.hijacked) c.honkIn = 0.1 + Math.random() * 0.5; // stuck behind the cat's stopped car: a toot
       if (c.blockedT! > 2.5) {
         c.blockedT = 1.5; // look again in a second if no lane was free
         changeLane(c, pos);
       }
+      if (c.honkCool) c.honkCool = Math.max(0, c.honkCool - dt);
+      if (c.honkIn) {
+        c.honkIn -= dt;
+        if (c.honkIn <= 0) honk(c);
+      }
+      if (c.panicT) c.panicT = Math.max(0, c.panicT - dt);
       if (c.shoveT) {
         c.shoveT = Math.max(0, c.shoveT - dt);
         c.speed *= Math.max(0, 1 - dt * 0.6);
+      } else if (c.panicT) {
+        c.speed = Math.max(0, c.speed - 13 * dt); // a crash ahead or beside: it stands on the brakes
       } else {
         c.speed = THREE.MathUtils.lerp(c.speed, target, Math.min(1, dt * 2.2));
       }
@@ -1013,6 +1074,10 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         c.latV = 0;
         c.blockedT = 0;
         c.shoveT = 0;
+        c.panicT = 0;
+        c.honkIn = 0;
+        c.honkCool = 0;
+        c.dmg = 0;
       }
       for (const h of busHome) {
         const bus = h.bus;
@@ -1027,7 +1092,31 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     };
   });
 
-  return { buses, cars };
+  /** A crash at (x, z): the cars within about 40 m stand on the brakes for a moment (the nearer, the longer), then go on. */
+  const panic = (x: number, z: number): void => {
+    for (const c of cars) {
+      if (c.hijacked || c.parked || c.scripted || c.away) continue;
+      const d = Math.hypot(c.mesh.position.x - x, c.mesh.position.z - z);
+      if (d < 40) c.panicT = Math.max(c.panicT ?? 0, 1.2 + (1 - d / 40) * 1.8);
+      if (d < 26 && Math.random() < 0.55) c.honkIn = 0.3 + Math.random() * 1.1; // and some lean on the horn a moment later
+    }
+  };
+
+  const honkNear = (x: number, z: number, range = 14): boolean => {
+    let best: TrafficCar | null = null;
+    let bd = range;
+    for (const c of cars) {
+      if (c.hijacked || c.parked || c.scripted || c.away || c.halfLen > 7) continue;
+      const d = Math.hypot(c.mesh.position.x - x, c.mesh.position.z - z);
+      if (d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return !!best && honk(best);
+  };
+
+  return { buses, cars, panic, honkNear };
 }
 
 /**

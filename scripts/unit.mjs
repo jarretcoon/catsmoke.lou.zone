@@ -997,14 +997,18 @@ const circle = (spec, mph, secs = 5, dt = FRAME) => {
   return { ft: (sp / rate) * FT, slipDeg: (slip * 180) / Math.PI, mph: sp * MPH };
 };
 const FEEL_CLASSES = M.CLASSES;
-const CARS = ['sedan', 'taxi', 'suv', 'sport', 'limo'];
+const CARS = ['sedan', 'taxi', 'suv', 'van', 'sport', 'limo', 'cruiser', 'animal'];
 // [stop from 60 mph (feet), circle at 5 mph (feet), circle at 30 mph (feet) or null where the vehicle is too slow for it]
 const FEEL_WINDOW = {
   sedan: [[60, 140], [15, 26], [30, 75]],
   taxi: [[60, 140], [15, 26], [30, 75]],
   suv: [[65, 150], [17, 28], [32, 80]],
+  van: [[70, 165], [19, 30], [34, 85]],
   sport: [[55, 130], [15, 26], [28, 70]],
   limo: [[75, 170], [22, 34], [40, 90]],
+  // the chase vehicles: the Metro cruiser is a quick sedan, the Animal Control van an SUV
+  cruiser: [[55, 135], [15, 26], [28, 72]],
+  animal: [[65, 150], [17, 28], [32, 80]],
   truck: [[90, 220], [27, 40], [50, 110]],
   semi: [[100, 260], [37, 52], [60, 130]],
   bus: [[70, 200], [37, 52], [60, 130]],
