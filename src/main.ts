@@ -920,6 +920,7 @@ loadLou().then(
     // Lou's shaders compile in the background too, and the Strip's must be done: no stall on the first frames.
     await warmLou(renderer, model, camera, drawTarget(), scene);
     startLoop();
+    await firstFrameDrawn(); // the Strip's first frame (about a second of uploads) is drawn behind the title card, not right after "Ready"
     loadingDone();
     titleLoading.textContent = 'Ready. Tip: tourists pay more when your Swag is up.';
     btnNewGame.disabled = false;
@@ -2343,6 +2344,25 @@ function pauseLoop(): void {
 function startLoop(): void {
   if (!isPaused && rafId === 0) rafId = requestAnimationFrame(tick);
 }
+/** Called once by the first tick that has finished drawing (see firstFrameDrawn). */
+let onFirstFrame: (() => void) | null = null;
+/**
+ * Resolves when the loop has drawn its first frame, so "Ready" is not announced just before a stretch of about a second in which the
+ * page draws nothing (the first frame builds the GPU buffers and uploads the textures the title camera sees). It does not wait when no
+ * frame is coming (a hidden or paused tab, the check's frozen loop), and gives up after 4 s so a stuck GPU can never hold the title card.
+ */
+function firstFrameDrawn(): Promise<void> {
+  if (isPaused || frozen || document.hidden || rafId === 0) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = (): void => {
+      window.clearTimeout(timer);
+      onFirstFrame = null;
+      resolve();
+    };
+    const timer = window.setTimeout(done, 4000);
+    onFirstFrame = done;
+  });
+}
 function resumeLoop(): void {
   if (!isPaused || frozen) return;
   isPaused = false;
@@ -2385,6 +2405,7 @@ function tick(now: number): void {
     }
     if (frameErrors === 90) showFatal('crash', e instanceof Error ? e.message : String(e));
   }
+  onFirstFrame?.();
 }
 
 function step(now: number, render = true): void {
