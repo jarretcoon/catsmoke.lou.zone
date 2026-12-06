@@ -32,6 +32,10 @@ const MOTION: Choice<AccessPrefs['motion']>[] = [
   { value: 'auto', label: 'Follow my device' },
   { value: 'reduce', label: 'Reduce' },
 ];
+const HAND: Choice<AccessPrefs['hand']>[] = [
+  { value: 'right', label: 'Stick left, buttons right' },
+  { value: 'left', label: 'Stick right, buttons left' },
+];
 
 export class AccessUi {
   private readonly dialog = document.getElementById('access-dialog') as HTMLDialogElement;
@@ -99,6 +103,7 @@ export class AccessUi {
       contrast: raw === 'high' ? 'High contrast on.' : 'Standard contrast.',
       colorSafe: raw === 'true' ? 'Blue and orange colours on.' : 'Standard colours.',
       motion: raw === 'reduce' ? 'Reduced motion on.' : 'Motion follows your device.',
+      hand: raw === 'left' ? 'Left-handed layout: the stick is on the right and the buttons are on the left.' : 'The stick is on the left and the buttons are on the right.',
     };
     this.say(said[key] ?? '');
   }
@@ -324,6 +329,14 @@ export class AccessUi {
         ${this.seg('colorSafe', 'Colours', a.colorSafe, COLORS, 'Blue and orange instead of green and red. Guards on the map also change shape, and the heat meter says its number.')}
         ${this.seg('motion', 'Motion', a.motion, MOTION, 'Less screen shake, no field-of-view kicks, no flicker, a still title screen.')}
       </section>
+      ${
+        matchMedia('(pointer: coarse)').matches
+          ? `<section class="access-sec" aria-labelledby="acc-touch">
+        <h2 id="acc-touch">Touch buttons</h2>
+        ${this.seg('hand', 'Layout', a.hand, HAND, 'Moves the walking stick, Jump, the big button and the small ones to the other side, for a left thumb. Dragging anywhere to look stays as it is.')}
+      </section>`
+          : ''
+      }
       <section class="access-sec" aria-labelledby="acc-keys">
         <h2 id="acc-keys">Keyboard keys</h2>
         ${
