@@ -11,9 +11,10 @@ import './midStripCatalogs';
  * The Cosmopolitan's podium wall (casinos.ts) is a black slab with grey pilasters, an 8 m entrance at z 182 and
  * the LED band above it (westSigns.ts). Its ground-floor tenants on the Strip side get real fronts here: Eggslut,
  * Milk Bar and Momofuku north of the doors, Starbucks south of the Harmon stairs; the restaurants on the upper
- * levels (Scarpetta, The Henry, Beauty & Essex, The Barbershop, Jaleo, China Poblano, Zuma, LPM, Amaya, STK,
- * Block 16) are named on a row of lit plates between the shop signs and the LED band, so every name reads from
- * the sidewalk by day and glows after dark. The stretch z 185..199 holds the Harmon stairs and is left alone.
+ * levels (Scarpetta, The Henry, Beauty & Essex, The Barbershop, Jaleo, China Poblano, Zuma, Amaya, STK, Block 16;
+ * LPM closed in March 2026 and its plate is gone) are named on a row of lit plates between the shop signs and the LED
+ * band, so every name reads from the sidewalk by day and glows after dark. Their menus are at the host stand inside
+ * the doors (cosmoDining.ts), the way up to them not being modeled. The stretch z 185..199 holds the Harmon stairs and is left alone.
  *
  * Crystals' Strip face is two small glass bands and the glass entry; the watch houses and ready-to-wear brands
  * that live inside (Alexander McQueen, Audemars Piguet, Canada Goose, Golden Goose, Hublot, Moncler, Richard
@@ -50,7 +51,6 @@ const NORTH_PLATES: Plate[] = [
   { name: 'JALEO', fg: '#ff8a5a' },
   { name: 'CHINA POBLANO', fg: '#ff6a6a' },
   { name: 'ZUMA', fg: '#e8eef4' },
-  { name: 'LPM', fg: '#bfe6ff' },
   { name: 'AMAYA', fg: '#ffd27a' },
 ];
 const SOUTH_PLATES: Plate[] = [
