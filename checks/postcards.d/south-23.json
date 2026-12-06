@@ -1,0 +1,50 @@
+[
+ {
+  "id": "south-vdara-face-night",
+  "label": "Vdara's podium on Harmon Ave: the lit glass lobby under the canopy, the VDARA monolith in front (night)",
+  "time": "night",
+  "tp": [
+   -113,
+   0.3,
+   212
+  ],
+  "cam": [
+   0,
+   0.15,
+   6
+  ],
+  "maxCalls": 1315
+ },
+ {
+  "id": "south-vdara-face-day",
+  "label": "Vdara's podium on Harmon Ave: the glass lobby under the canopy (day)",
+  "time": "day",
+  "tp": [
+   -113,
+   0.3,
+   212
+  ],
+  "cam": [
+   0,
+   0.15,
+   6
+  ],
+  "maxCalls": 1472
+ },
+ {
+  "id": "south-vdara-harmon-night",
+  "label": "Harmon Ave looking up the north side to Vdara's podium and the ARIA / Vdara garage tower (night)",
+  "time": "night",
+  "tp": [
+   -125,
+   0.3,
+   215
+  ],
+  "cam": [
+   0,
+   0.2,
+   9
+  ],
+  "maxCalls": 1270
+ }
+]

@@ -23,6 +23,7 @@ import {
 import { mat } from './props';
 import { driveLed, ledFaces, letters, placed } from './signKit';
 import { parkingGarage } from './backOfHouse';
+import { buildVdaraFace } from './vdaraFace';
 import { Merger, palmInto } from './southKit';
 import { CROSSWALKS, crosswalkPhase, STRIP } from './strip';
 import { LedBoard } from './textures';
@@ -490,6 +491,7 @@ function buildHarmonFrontage(b: WorldBuilder, mg: Merger): void {
   sign(b, 'ARIA • VDARA  SELF PARKING', 11.4, 1.0, -145, 13.6, 199.73, S_FACE, { style: 'sans', fill: '#ffffff', bg: '#20262e', scale: 0.62 });
   sign(b, 'VDARA', 4.6, 1.1, -113, 2.6, 205.4, S_FACE, { style: 'thin', fill: '#f0f2f4', bg: '#30343a', spacing: 0.3, scale: 0.6 });
   mg.box(dark, -113, 1.3, 205.1, 5, 2.6, 0.5);
+  buildVdaraFace(b); // the glass lobby painted on the podium's Harmon face (vdaraFace.ts)
   b.zone('Vdara Hotel & Spa', -124, -104, 160, 206);
 
   // ---- west side, south: Crystals' Harmon face (ARTE MUSEUM, inside since 2024) — the podium is squeezed to 225.5 (westSide.ts)
