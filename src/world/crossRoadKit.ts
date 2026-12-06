@@ -6,6 +6,7 @@ import { letters, placed } from './signKit';
 import { Merger, canvasTex, palmInto, v3 } from './southKit';
 import { streetBlade } from './stripSigns';
 import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { carPaintMaterial } from './carPaint';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
 import { glowGround, type StreetGlowOptions } from './streetGlow';
 
@@ -724,7 +725,7 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
   if (!all.length) return;
   registerFarCars(b, all.map((c) => c.far));
   const geos = getCarGeos();
-  const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
+  const paint = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
   const head = new THREE.MeshBasicMaterial({ color: 0xfff2cc });
   const tail = new THREE.MeshBasicMaterial({ color: 0xff2c22 });

@@ -4,6 +4,7 @@ import { BX, CY, K, chainFence, cobraLight, dumpster, jersey, lampGlow, lightPoo
 import { spawnBoxTruck } from './rig';
 import { viewer, type WorldBuilder } from './builder';
 import { easeFarCar, farKind, makeFarCar, registerFarCars, type FarCar, type FarSource } from './carPool';
+import { carPaintMaterial } from './carPaint';
 import { tower } from './buildings';
 import { bakeStatic } from './staticBatch';
 import { bench, desertPlantKit, mat, mesh, palmTree, signalLamps, trafficSignal, trashCan } from './props';
@@ -462,7 +463,7 @@ function getCarKit(): CarKit {
   carKit = kit;
   return kit;
 }
-const paintMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.3 });
+const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.3 });
 const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.2 });
 
 /** Parked cars collected per lot / garage, then drawn as 6 instanced meshes (3 shapes × paint/trim). */

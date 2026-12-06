@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
+import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 
 /*
@@ -27,7 +28,16 @@ function std(color: number, roughness: number, metalness = 0): THREE.MeshStandar
   }
   return m;
 }
-const paintMat = (color: number) => rainOnPaint(std(color, 0.32, 0));
+const paintCache = new Map<number, THREE.MeshPhysicalMaterial>();
+/** A car's paint: its colour under a clear coat (carPaint.ts), wet in the rain (carRain.ts). One material per colour. */
+const paintMat = (color: number) => {
+  let m = paintCache.get(color);
+  if (!m) {
+    m = carPaintMaterial({ color, roughness: 0.32, metalness: 0 });
+    paintCache.set(color, m);
+  }
+  return rainOnPaint(m);
+};
 const GLASS = () => std(0x1a2330, 0.1, 0.8);
 const BRIGHT = () => std(0xc9cdd4, 0.25, 0.85);
 const TRIM = () => std(0x17181c, 0.85, 0);
