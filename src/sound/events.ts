@@ -5,7 +5,7 @@
  */
 import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
 
-export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride' | 'cheer' | 'cough';
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride' | 'cheer' | 'cough' | 'transit';
 
 export const MURMUR_VARIANTS = 4;
 
@@ -260,6 +260,47 @@ function renderRide(variant: number, sr: number): Float32Array {
   return fadeTail(normalise(out, 0.9), sr, 0.04);
 }
 
+/**
+ * A bus's air brakes. Variants 0 and 1 are the pssht as it comes to rest (two takes: a sharp release of air that dies
+ * away, a soft valve thump under it and a little sputter of air after); variant 2 is the shorter, quieter tsst as the
+ * brakes come off and it pulls away.
+ */
+function renderAirBrake(variant: number, sr: number): Float32Array {
+  const r = rng(5400 + variant);
+  const release = variant === 2;
+  const out = new Float32Array(N(sr, release ? 0.55 : 1.1));
+  const hiss = (seconds: number, tau: number, lo: number, hi: number, gain: number, at: number): void => {
+    const air = biquad(biquad(whiteNoise(N(sr, seconds), r), 'highpass', lo, 0.7, sr), 'lowpass', hi, 0.7, sr);
+    mixInto(out, envelope(air, sr, 0.006, tau, gain), sr, at);
+  };
+  if (release) {
+    hiss(0.45, 0.07, 2000, 7200, 1, 0);
+    mixInto(out, ring(N(sr, 0.1), sr, 120, 0.025, 0.3, 0.3, 0.002), sr, 0);
+  } else {
+    hiss(1.0, 0.24 + 0.04 * variant, 1600 + 300 * variant, 6800 + 400 * variant, 1, 0);
+    hiss(0.45, 0.09, 2400, 7400, 0.35, 0.42 + 0.06 * variant); // the sputter as the last of it goes
+    mixInto(out, ring(N(sr, 0.14), sr, 110 + 14 * variant, 0.03, 0.35, 0.002), sr, 0, 0.7);
+  }
+  return fadeTail(normalise(out, 0.9), sr, 0.03);
+}
+
+/** One strike of a small tram bell at `f` Hz: the note and its inharmonic overtones, the way a bell is, ringing and dying. */
+function bellStrike(sr: number, f: number, seconds: number, tau: number): Float32Array {
+  const n = N(sr, seconds);
+  const out = ring(n, sr, f, tau, 1, 0, 0.0008);
+  for (const [ratio, gain, k] of [[2.76, 0.5, 0.6], [5.4, 0.28, 0.35]]) mixInto(out, ring(n, sr, f * ratio, tau * k, gain, 0, 0.0008), sr);
+  return out;
+}
+
+/** The tram's bell: variant 3 is the quick ding-ding as the doors close and it leaves; variant 4 one softer, lower ding as it pulls in. */
+function renderTramBell(variant: number, sr: number): Float32Array {
+  if (variant === 4) return fadeTail(normalise(bellStrike(sr, 988, 1.1, 0.3), 0.9), sr, 0.04);
+  const out = new Float32Array(N(sr, 1.15));
+  mixInto(out, bellStrike(sr, 1320, 0.8, 0.22), sr, 0);
+  mixInto(out, bellStrike(sr, 1320, 0.8, 0.22), sr, 0.2, 0.9);
+  return fadeTail(normalise(out, 0.9), sr, 0.04);
+}
+
 /** Draw one event sound. `variant` varies the timing and tone so no two in a row are alike. */
 export function renderEvent(kind: EventKind, variant: number, sr: number): Float32Array {
   switch (kind) {
@@ -291,5 +332,7 @@ export function renderEvent(kind: EventKind, variant: number, sr: number): Float
       return renderCheer(variant, sr);
     case 'cough':
       return renderCough(variant, sr);
+    case 'transit':
+      return variant >= 3 ? renderTramBell(variant, sr) : renderAirBrake(variant, sr);
   }
 }

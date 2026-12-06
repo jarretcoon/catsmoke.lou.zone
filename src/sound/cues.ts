@@ -9,6 +9,26 @@ export interface ChaseSource {
   group: { position: { x: number; y: number; z: number } };
 }
 
+/** A point the sound can be handed to fill in (a THREE.Vector3 fits). */
+export interface TransitPoint {
+  x: number;
+  y: number;
+  z: number;
+  set(x: number, y: number, z: number): unknown;
+}
+
+/** A Deuce bus: where it is (transit.ts hears it come to rest and pull away). */
+export interface TransitBus {
+  mesh: { position: { x: number; z: number } };
+}
+
+/** Anything Lou can ride (the world's own list): transit.ts rings the bell of the trams among them. */
+export interface TransitRide {
+  kind: string;
+  canBoard?(): { ok: boolean };
+  boardPoint(out: TransitPoint): unknown;
+}
+
 export const cues = {
   /** 0 when the Bellagio fountains are resting, up to 1 at the full show. */
   fountainShow: 0,
@@ -20,4 +40,7 @@ export const cues = {
   chaseVehicles: [] as readonly ChaseSource[],
   /** The helicopter, or null while there is none. */
   chaseHeli: null as { position: { x: number; y: number; z: number } } | null,
+  /** The Deuce's buses and everything Lou can ride (main.ts hands over the world's live lists once it is built). */
+  transitBuses: [] as readonly TransitBus[],
+  transitRides: [] as readonly TransitRide[],
 };

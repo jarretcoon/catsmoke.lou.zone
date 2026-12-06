@@ -36,6 +36,8 @@ export const CAPTIONS = {
   rideDone: '[Ride over: a falling chime]',
   rideNope: '[No ride: a low double blip]',
   rideHum: '[The hum of the ride]',
+  airBrake: '[Air brakes hiss]',
+  tramBell: '[Tram bell]',
   busBell: '[Bus bell]',
   steal: '[A sneaky swipe]',
   puff: '[A puff of smoke]',
