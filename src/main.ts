@@ -142,6 +142,8 @@ const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = await buildInStages(buildVegasStripSteps(scene));
 soundscape.attachWorld(world.waterZones);
+cues.transitBuses = world.deuceBuses; // the Deuce's air brakes and the tram's bell (sound/transit.ts) watch these
+cues.transitRides = world.rideables;
 bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
