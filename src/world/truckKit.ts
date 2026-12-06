@@ -46,7 +46,9 @@ const FIXED: Record<string, [number, number, number]> = {
   chrome: [0xc9cdd4, 0.25, 0.85],
   dark: [0x1b1c20, 0.8, 0.15], // chassis, bumpers, trim
   rubber: [0x131417, 0.92, 0],
-  glass: [0x182231, 0.1, 0.8],
+  glass: [0x3d5a78, 0.12, 0.2], // tinted, not black: a lighter blue-grey that still reads as glass
+  tint: [0x182231, 0.1, 0.8], // dark opaque glass (a sleeper window over a solid wall)
+  seat: [0x4a4d57, 0.9, 0], // the driver's seat: a shade up from the dark trim, so it shows through the glass
   lampW: [0xf4f1e6, 0.3, 0],
   lampR: [0xb01418, 0.4, 0],
   lampA: [0xe9a21a, 0.4, 0],
@@ -54,12 +56,57 @@ const FIXED: Record<string, [number, number, number]> = {
   rim: [0xc3c7ce, 0.3, 0.8],
 };
 export type Palette = Record<string, THREE.Material>;
-/** Fixed roles plus the paint roles of this truck: `paint: { box: 0xdcdad4, band: 0xd8352b }`. */
-export function palette(paint: Record<string, number>, rough = 0.4, metal = 0.1): Palette {
+
+let clearGlassMat: THREE.MeshStandardMaterial | null = null;
+/** See-through tinted glass (one shared transparent material) for the cab of a truck Lou is driving. */
+export function clearGlass(): THREE.MeshStandardMaterial {
+  return (clearGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x4a6078, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.42, depthWrite: false }));
+}
+
+/** Fixed roles plus the paint roles of this truck: `paint: { box: 0xdcdad4, band: 0xd8352b }`. With `open` the glass is see-through (the cab has to be built with `cabShell`). */
+export function palette(paint: Record<string, number>, rough = 0.4, metal = 0.1, open = false): Palette {
   const p: Palette = {};
   for (const [role, [c, r, m]] of Object.entries(FIXED)) p[role] = std(c, r, m);
   for (const [role, c] of Object.entries(paint)) p[role] = std(c, rough, metal);
+  if (open) p.glass = clearGlass();
   return p;
+}
+
+type Pts = Array<[number, number]>;
+/** Sutherland-Hodgman: the part of a closed outline [z, y] on one side of a cut at height `y` (axis 1) or at z (axis 0). */
+function clipAxis(pts: Pts, axis: 0 | 1, keep: 'below' | 'above', v: number): Pts {
+  const inside = (p: [number, number]) => (keep === 'below' ? p[axis] <= v : p[axis] >= v);
+  const cut = (a: [number, number], b: [number, number]): [number, number] => {
+    const t = (v - a[axis]) / (b[axis] - a[axis]);
+    const o: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    o[axis] = v;
+    return o;
+  };
+  const out: Pts = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    if (inside(a) && inside(b)) out.push(b);
+    else if (inside(a)) out.push(cut(a, b));
+    else if (inside(b)) out.push(cut(a, b), b);
+  }
+  return out;
+}
+/** The part of an outline [z, y] at or below (or at or above) height `y`. */
+export const clipY = (pts: Pts, keep: 'below' | 'above', y: number): Pts => clipAxis(pts, 1, keep, y);
+/** The part of an outline [z, y] behind (below) or ahead of (above) `z`. */
+export const clipZ = (pts: Pts, keep: 'below' | 'above', z: number): Pts => clipAxis(pts, 0, keep, z);
+/** The furthest forward (max) or rearmost (min) z of an outline at height `y`. */
+export function edgeZ(pts: Pts, y: number, pick: 'max' | 'min'): number {
+  let best = pick === 'max' ? -Infinity : Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    if ((a[1] - y) * (b[1] - y) > 0 || a[1] === b[1]) continue;
+    const z = a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]);
+    best = pick === 'max' ? Math.max(best, z) : Math.min(best, z);
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------- kit: parts per role, merged
@@ -116,6 +163,59 @@ export class Kit {
   sideQuad(role: string, s: number, x: number, z0: number, z1: number, y0: number, y1: number, rect?: Rect): void {
     if (s > 0) this.quad(role, V(x, y0, z1), V(x, y0, z0), V(x, y1, z0), V(x, y1, z1), rect);
     else this.quad(role, V(x, y0, z0), V(x, y0, z1), V(x, y1, z1), V(x, y1, z0), rect);
+  }
+  /** A bar of cross-section w (x) by d (y) from a to b. */
+  strut(role: string, a: THREE.Vector3, b: THREE.Vector3, w: number, d: number): void {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    const g = norm(new THREE.BoxGeometry(w, d, len));
+    tmpQ.setFromUnitVectors(V(0, 0, 1), dir.normalize());
+    tmpM.compose(a.clone().add(b).multiplyScalar(0.5), tmpQ, V(1, 1, 1));
+    g.applyMatrix4(tmpM);
+    this.raw(role, g);
+  }
+  /**
+   * A cab Lou can be seen in. The closed model's cab is one solid block, so a driver and a seat inside it can never show. Here
+   * the outline is cut at the sill (belt line) and at the head of the glass: below the sill are two thin door panels, ahead of
+   * `cowlFrom` a solid cowl up to `cowlTop` (the bonnet and the base of the windscreen), a bulkhead behind the seat at `from`
+   * and a floor (the seat and the wheel stand inside); above the head is the roof slab; between them are the pillars and the
+   * tinted side glass. Behind `from` (a sleeper) the cab stays one solid block. Built only for the truck Lou has taken; the
+   * windscreen is the caller's.
+   */
+  cabShell(role: string, pts: Pts, width: number, bevel: number, sill: number, head: number, o: { posts?: number[]; floor?: number; from?: number; cowlFrom: number; cowlTop?: number }): void {
+    const floor = o.floor ?? 1.1;
+    const cowlTop = o.cowlTop ?? sill;
+    const from = o.from ?? Math.min(...pts.map((p) => p[0]));
+    const zLen = (g: Pts) => (g.length > 2 ? Math.max(...g.map((p) => p[0])) - Math.min(...g.map((p) => p[0])) : 0);
+    const body = clipZ(pts, 'above', from);
+    const solid = clipZ(pts, 'below', from);
+    if (zLen(solid) > 0.15) this.add(role, profile(solid, width, bevel));
+    const hw = width / 2;
+    const mid = (sill + head) / 2;
+    const zf = (y: number) => edgeZ(pts, y, 'max');
+    const sides = clipY(clipZ(body, 'below', o.cowlFrom), 'below', sill);
+    for (const s of [-1, 1]) this.add(role, profile(sides, 0.1, 0.03), s * (hw - 0.05));
+    this.add(role, profile(clipY(clipZ(body, 'above', o.cowlFrom), 'below', cowlTop), width, bevel)); // the bonnet and cowl
+    this.box(role, width - 0.16, head - floor, 0.1, 0, (head + floor) / 2, from + 0.07); // the bulkhead behind the seat
+    this.box('dark', width - 0.16, 0.05, o.cowlFrom - from - 0.1, 0, floor - 0.025, (o.cowlFrom + from) / 2); // the floor
+    this.add(role, profile(clipY(body, 'above', head), width, Math.min(bevel, 0.03)));
+    const gx = hw + 0.008;
+    for (const s of [-1, 1]) {
+      const yz = Math.max(sill, cowlTop);
+      this.strut(role, V(s * (hw - 0.09), yz, zf(yz) - 0.05), V(s * (hw - 0.09), head, zf(head) - 0.05), 0.14, 0.1);
+      for (const z of [from + 0.08, ...(o.posts ?? [])]) this.box(role, 0.08, head - sill, 0.08, s * (hw - 0.03), mid, z);
+      // the side glass: one pane, or (a cowl higher than the sill) the door pane and a smaller one ahead of it
+      if (cowlTop <= sill + 0.001) this.sideTrap('glass', s, s * gx, from + 0.12, zf(sill) - 0.12, zf(head) - 0.12, sill, head);
+      else {
+        this.sideTrap('glass', s, s * gx, from + 0.12, o.cowlFrom, o.cowlFrom, sill, head);
+        this.sideTrap('glass', s, s * gx, o.cowlFrom, zf(cowlTop) - 0.12, zf(head) - 0.12, cowlTop, head);
+      }
+    }
+  }
+  /** A trapezoid on a side wall: z0 at the rear edge, z1lo / z1hi the front edge at y0 / y1 (a raked A-pillar). */
+  sideTrap(role: string, s: number, x: number, z0: number, z1lo: number, z1hi: number, y0: number, y1: number): void {
+    if (s > 0) this.quad(role, V(x, y0, z1lo), V(x, y0, z0), V(x, y1, z0), V(x, y1, z1hi));
+    else this.quad(role, V(x, y0, z0), V(x, y0, z1lo), V(x, y1, z1hi), V(x, y1, z0));
   }
   /** A quad on the front (+z) wall: x0..x1, y0..y1, at z. */
   frontQuad(role: string, z: number, x0: number, x1: number, y0: number, y1: number, rect?: Rect): void {
