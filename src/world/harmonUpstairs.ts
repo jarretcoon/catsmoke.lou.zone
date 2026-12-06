@@ -51,7 +51,9 @@ export function buildHarmonUpstairs(b: WorldBuilder): void {
   const c = new FrontCluster(45, 207, 95);
   const k = c.k;
   const SM = A.signMat(b);
-  const yb = 2.2;
+  // the board hangs below the awning valances of the Taco Bell and Pizza d'Italia fronts (valance 2.20..2.54 m, 1.1 m out from the wall,
+  // midStripFront.ts): at 2.2 m their lower edge hid the top half of the Rainforest and Sugar Factory names from the street
+  const yb = 1.66; // frame 1.34..1.98 m, 0.13 m over the lectern's brass top
   const top = yb + BOARD_H / 2 + 0.05;
   for (const v of VENUES) {
     k.at(v.x, 0, ZC, 0, () => {
