@@ -5,6 +5,7 @@ import { buildFrontageTropHarmon } from './frontageTropHarmon';
 import { buildMidStrip } from './midStrip';
 import { buildFrontageNorthB } from './frontageNorthB';
 import { buildShowcaseCourt } from './showcaseCourt';
+import { buildHarmonUpstairs } from './harmonUpstairs';
 
 /*
  * The real shops and restaurants on the Strip sidewalk (build 5, map-audit section 3), area by area:
@@ -21,4 +22,5 @@ export function buildFrontageShops(b: WorldBuilder): void {
   buildMidStrip(b);
   buildFrontageNorthB(b); // Palazzo → Flamingo, east side, and the Caesars Strip side (north-b)
   buildShowcaseCourt(b); // the Showcase Mall's tenants on the Showcase block and ABC Stores' back wall (south-20)
+  buildHarmonUpstairs(b); // Rainforest Cafe, Bubba Gump, Sugar Factory and Nacho Daddy: host stands under their Harmon Corner signs (south-22)
 }

@@ -16,7 +16,8 @@ import './midStripCatalogs';
  * sidewalk, so those fronts are shallow: no patios, awnings under a metre.
  */
 
-const A = new ShopAtlas('southPH', 2048, 2048);
+/** The sign atlas of Harmon Corner and the Planet Hollywood fronts; the upstairs host stands (harmonUpstairs.ts) add their boards to it. */
+export const A = new ShopAtlas('southPH', 2048, 2048);
 
 const sg = (text: string, fg: string, bg: string, style: SignSpec['style'], o: Partial<SignSpec> = {}): SignSpec => ({ text, fg, bg, style, look: 'panel', w: 512, h: 128, ...o });
 

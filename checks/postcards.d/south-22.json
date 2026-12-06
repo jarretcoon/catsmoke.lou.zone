@@ -1,0 +1,66 @@
+[
+ {
+  "id": "south-upstairs-names-night",
+  "label": "Harmon Corner from across Harmon Ave: the upstairs names over the ground-floor fronts and their host stands (night)",
+  "time": "night",
+  "tp": [
+   41,
+   0.3,
+   222
+  ],
+  "cam": [
+   0,
+   0.15,
+   13
+  ],
+  "maxCalls": 1586
+ },
+ {
+  "id": "south-upstairs-walk-day",
+  "label": "Harmon Corner's sidewalk, looking east past the Rainforest Cafe and Bubba Gump host stands (day)",
+  "time": "day",
+  "tp": [
+   26,
+   0.3,
+   207.2
+  ],
+  "cam": [
+   1.5708,
+   0.12,
+   6
+  ],
+  "maxCalls": 1087
+ },
+ {
+  "id": "south-upstairs-sugar-night",
+  "label": "Sugar Factory's host stand on the Harmon sidewalk, from the curb (night)",
+  "time": "night",
+  "tp": [
+   47,
+   0.3,
+   207.75
+  ],
+  "cam": [
+   0,
+   0.12,
+   4.5
+  ],
+  "maxCalls": 1586
+ },
+ {
+  "id": "south-upstairs-nacho-day",
+  "label": "Nacho Daddy's host stand on the Harmon sidewalk, from the curb (day)",
+  "time": "day",
+  "tp": [
+   57.9,
+   0.3,
+   207.75
+  ],
+  "cam": [
+   0,
+   0.12,
+   4.5
+  ],
+  "maxCalls": 1703
+ }
+]
