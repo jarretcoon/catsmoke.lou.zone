@@ -767,6 +767,8 @@ export function parkingGarage(b: WorldBuilder, x0: number, x1: number, z0: numbe
   const sz = z1 + 2.4;
   b.box(sx, 0, sz, 4.6, top + 3.2, 4.4, K.stucco, true);
   b.add(new THREE.Mesh(BX(0.8, top + 1.5, 0.08), garageGlow(b)), sx, (top + 1.5) / 2 + 0.6, sz + 2.22);
+  // the same lit slot on its two side faces: seen from the street or the lot beside a garage, the tower was a blank beige block at night
+  for (const dx of [2.32, -2.32]) b.add(new THREE.Mesh(BX(0.08, top + 1.5, 0.8), garageGlow(b)), sx + dx, (top + 1.5) / 2 + 0.6, sz);
   // walkable stair up the outside of the tower is the ramps; a sign on the street face
   const sign = new THREE.Mesh(signGeometry('garage', 6, 0.72, 0.12), signs(b));
   const cx = (x0 + x1) / 2;
