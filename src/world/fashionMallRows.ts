@@ -1,6 +1,7 @@
 import type { WorldBuilder } from './builder';
 import type { Kit, PeopleLists } from './interiorKit';
 import { foodIsland } from './fashionMallFood';
+import { eastWall } from './fashionMallEast';
 
 /*
  * The shop groups added to the Fashion Show mall after its first sixteen tenants (north-a): the second food court's six counters on an island,
@@ -15,6 +16,7 @@ export type MallDressing = (k: Kit, ppl: PeopleLists) => void;
 export function fashionMallRows(b: WorldBuilder): MallDressing {
   const rows: MallDressing[] = [
     foodIsland(b),
+    eastWall(b),
   ];
   return (k, ppl) => {
     for (const row of rows) row(k, ppl);

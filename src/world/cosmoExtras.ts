@@ -8,6 +8,7 @@ import { ArtCanvas } from './cosmoArt';
 import './walkinCatalogsDoors';
 import './walkinCatalogsResidual';
 import { sofaSeats } from './seats';
+import { buildCosmoDining } from './cosmoDining';
 
 /**
  * The Cosmopolitan's casino, finished: the Chandelier as a three-storey curtain of crystal strands
@@ -561,6 +562,8 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   anim.push((t) => {
     beadMat.color.setHSL(0.76 + Math.sin(t * 0.12) * 0.07, 0.55, 0.62 + 0.08 * Math.sin(t * 1.3));
   });
+  // the restaurant host stand by the doors: the upper-level restaurants' menus (cosmoDining.ts)
+  buildCosmoDining(b, group);
   // Drawn from inside, or looking in through the Strip doors from the sidewalk (not from across the Boulevard)
   const gate: GateBox = { minX: -62, maxX: -24, minZ: 160, maxZ: 204, height: 12, doors: [{ x: -24, z: 182, nx: 1, nz: 0, half: 4 }] };
   gatedDoors(
