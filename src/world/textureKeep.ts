@@ -125,6 +125,43 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
 }
 
 /**
+ * For a module whose texture functions are `canvas()` ... paint from seeds ... `finish()`: the painting runs again, unchanged, to give a
+ * canvas its picture back. The module's `canvas()` takes `rp.take() ?? document.createElement('canvas')` and its `finish()` returns
+ * early while `rp.repainting` (no texture is made then, so nothing draws from Math.random); `rp.kept(() => someTexture(...), name)`
+ * opts the made texture in. Only for functions that make exactly one canvas and paint it from fixed seeds.
+ */
+export function repainter(): {
+  take(): HTMLCanvasElement | null;
+  readonly repainting: boolean;
+  kept<T extends THREE.CanvasTexture>(make: () => T, name: string): T;
+} {
+  let into: HTMLCanvasElement | null = null;
+  let on = false;
+  return {
+    take() {
+      const c = into;
+      into = null;
+      return c;
+    },
+    get repainting() {
+      return on;
+    },
+    kept(make, name) {
+      return releaseAfterUpload(make(), (cv) => {
+        into = cv;
+        on = true;
+        try {
+          make();
+        } finally {
+          into = null;
+          on = false;
+        }
+      }, name);
+    },
+  };
+}
+
+/**
  * Check and dev builds (the lost-context test): every picture back at full size and kept that way, or every picture given back right now
  * (and the policy on again). The test restores a lost context once with everything held and once with everything released, and compares.
  */
