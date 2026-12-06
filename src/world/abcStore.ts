@@ -3,6 +3,7 @@ import { buildHuman } from '../npcs';
 import type { WorldBuilder } from './builder';
 import { usableDoor } from './interiorKit';
 import { basic, mat, mesh, neonSign } from './props';
+import { releaseAfterUpload } from './textureKeep';
 
 const PRODUCT = [0xff5978, 0x35d0ff, 0xffd23f, 0x52e07a, 0xff8a3d, 0xb874ff, 0xf2f2f2, 0x2a66cc, 0xd9362b];
 
@@ -10,19 +11,22 @@ function signTexture(lines: string[], bg: string, fg: string, w = 512, h = 256):
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = fg;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  lines.forEach((l, i) => {
-    ctx.font = `bold ${i === 0 ? Math.round(h * 0.3) : Math.round(h * 0.16)}px system-ui, sans-serif`;
-    ctx.fillText(l, w / 2, (h / (lines.length + 1)) * (i + 1), w * 0.92);
-  });
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    lines.forEach((l, i) => {
+      ctx.font = `bold ${i === 0 ? Math.round(h * 0.3) : Math.round(h * 0.16)}px system-ui, sans-serif`;
+      ctx.fillText(l, w / 2, (h / (lines.length + 1)) * (i + 1), w * 0.92);
+    });
+  };
+  draw(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return releaseAfterUpload(t, draw, 'abcStore sign');
 }
 
 function plate(lines: string[], w: number, h: number, bg: string, fg: string): THREE.Mesh {

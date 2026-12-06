@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
 import { animate } from './signKit';
+import { releaseAfterUpload } from './textureKeep';
 
 /*
  * Lucky the Clown (YESCO, 1976): the classic Circus Circus roadside sign, rebuilt procedurally.
@@ -227,24 +228,28 @@ function paint(glow: boolean): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 2048;
   c.height = CAN_H;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = glow ? '#000000' : '#c8306a';
-  ctx.fillRect(0, 0, 2048, CAN_H);
-  for (const back of [false, true]) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(back ? 1024 : 0, 0, 1024, CAN_H);
-    ctx.clip();
-    ctx.translate(back ? 1024 : 0, 0);
-    MIRROR = back;
-    paintFace(ctx, glow);
-    MIRROR = false;
-    ctx.restore();
-  }
+  const draw = (cv: HTMLCanvasElement): void => {
+    const ctx = cv.getContext('2d')!;
+    ctx.fillStyle = glow ? '#000000' : '#c8306a';
+    ctx.fillRect(0, 0, 2048, CAN_H);
+    for (const back of [false, true]) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(back ? 1024 : 0, 0, 1024, CAN_H);
+      ctx.clip();
+      ctx.translate(back ? 1024 : 0, 0);
+      MIRROR = back;
+      paintFace(ctx, glow);
+      MIRROR = false;
+      ctx.restore();
+    }
+  };
+  draw(c);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  return t;
+  // painted once, then only sampled: the canvas is given back once the GPU has it (the sign is drawn again if anything reads it later)
+  return releaseAfterUpload(t, draw, glow ? 'luckySign glow' : 'luckySign');
 }
 
 function paintFace(ctx: CanvasRenderingContext2D, glow: boolean): void {

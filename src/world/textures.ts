@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { releaseAfterUpload } from './textureKeep';
+import { releaseAfterUpload, repainter } from './textureKeep';
 import { looksUsable } from './usable';
 
 let texDetail = 1;
@@ -12,8 +12,11 @@ export function setTextureDetail(k: number): void {
   texDetail = Math.max(1, Math.min(4, k));
 }
 
+/** The pictures drawn by `canvas()` ... `finish()` that opt in with `rp.kept` (see repainter in textureKeep.ts). */
+const rp = repainter();
+
 function canvas(w: number, h: number, detail = texDetail): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
+  const c = rp.take() ?? document.createElement('canvas');
   c.width = Math.round(w * detail);
   c.height = Math.round(h * detail);
   const ctx = c.getContext('2d')!;
@@ -37,6 +40,7 @@ function paintedTexture(w: number, h: number, paint: (ctx: CanvasRenderingContex
 }
 
 function finish(c: HTMLCanvasElement, repeat?: [number, number], srgb = true): THREE.CanvasTexture {
+  if (rp.repainting) return null as unknown as THREE.CanvasTexture;
   const tex = new THREE.CanvasTexture(c);
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -420,6 +424,10 @@ let crossBase: THREE.CanvasTexture | null = null;
  * `pattern` 'running' lays them as offset rows; 'band' adds a darker accent course every 4th row.
  */
 export function makePaverTexture(base = '#8d8478', joint = '#6d655b', tiles = 8, size = 256, pattern: 'grid' | 'running' | 'band' = 'grid'): THREE.CanvasTexture {
+  return rp.kept(() => paverTexture(base, joint, tiles, size, pattern), 'pavers');
+}
+
+function paverTexture(base: string, joint: string, tiles: number, size: number, pattern: 'grid' | 'running' | 'band'): THREE.CanvasTexture {
   const S = size;
   const [c, ctx] = canvas(S, S);
   const R = rng(base.length * 131 + tiles * 17 + parseInt(base.slice(1), 16) % 9973);
@@ -477,6 +485,10 @@ export function makePaverTexture(base = '#8d8478', joint = '#6d655b', tiles = 8,
 }
 
 export function makeDesertTexture(): THREE.CanvasTexture {
+  return rp.kept(desertTexture, 'desert');
+}
+
+function desertTexture(): THREE.CanvasTexture {
   const [c, ctx] = canvas(512, 512);
   const R = rng(88);
   ctx.fillStyle = '#a88e6c';
@@ -935,6 +947,10 @@ export type CarpetStyle = 'grid' | 'scroll' | 'damask' | 'deco' | 'confetti' | '
  * the plain grid.
  */
 export function makeCarpetTexture(primary: string, accent: string, accent2?: string, style?: CarpetStyle): THREE.CanvasTexture {
+  return rp.kept(() => carpetTexture(primary, accent, accent2, style), 'carpets');
+}
+
+function carpetTexture(primary: string, accent: string, accent2: string | undefined, style: CarpetStyle | undefined): THREE.CanvasTexture {
   const S = 512;
   const [c, ctx] = canvas(S, S);
   const known: Record<string, CarpetStyle> = {

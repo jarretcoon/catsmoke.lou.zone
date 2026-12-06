@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { rng } from './textures';
+import { repainter } from './textureKeep';
 
 /**
  * Canvas textures and shaders for the grand resort interiors (Bellagio lobby, Forum Shops,
@@ -7,15 +8,18 @@ import { rng } from './textures';
  */
 
 const cache = new Map<string, THREE.Texture>();
+/** Every texture here is made by `cached(key, () => { canvas() ... return finish(c) })` from fixed seeds: see repainter in textureKeep.ts. */
+const rp = repainter();
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
+  const c = rp.take() ?? document.createElement('canvas');
   c.width = w;
   c.height = h;
   return [c, c.getContext('2d')!];
 }
 
 function finish(c: HTMLCanvasElement, wrap = true, srgb = true): THREE.CanvasTexture {
+  if (rp.repainting) return null as unknown as THREE.CanvasTexture;
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -26,7 +30,8 @@ function finish(c: HTMLCanvasElement, wrap = true, srgb = true): THREE.CanvasTex
 function cached<T extends THREE.Texture>(key: string, make: () => T): T {
   let t = cache.get(key) as T | undefined;
   if (!t) {
-    t = make();
+    // painted once, then only sampled: the canvas is given back once the GPU has it
+    t = rp.kept(make as unknown as () => THREE.CanvasTexture, key) as unknown as T;
     cache.set(key, t);
   }
   return t;

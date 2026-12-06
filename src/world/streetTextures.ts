@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeGlowTexture, rng } from './textures';
 import { addGroundDetail } from './groundDetail';
+import { repainter } from './textureKeep';
 
 /**
  * Shared street-level textures and materials (one material per look, so the static bake merges
@@ -11,13 +12,17 @@ import { addGroundDetail } from './groundDetail';
  * - ground decals: warm light pools (additive), litter/gum/flyer specks, wet sheen.
  */
 
+/** The atlases drawn by `canvas()` ... `finish()` that opt in with `rp.kept` (see repainter in textureKeep.ts). */
+const rp = repainter();
+
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
+  const c = rp.take() ?? document.createElement('canvas');
   c.width = w;
   c.height = h;
   return [c, c.getContext('2d')!];
 }
 function finish(c: HTMLCanvasElement, srgb = true): THREE.CanvasTexture {
+  if (rp.repainting) return null as unknown as THREE.CanvasTexture;
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -415,6 +420,12 @@ function paintInterior(ctx: CanvasRenderingContext2D, kind: InteriorKind, v: num
 let interiorTex: THREE.CanvasTexture | null = null;
 function interiorAtlas(): THREE.CanvasTexture {
   if (interiorTex) return interiorTex;
+  interiorTex = rp.kept(paintInteriorAtlas, 'street interior atlas');
+  interiorTex.generateMipmaps = true;
+  interiorTex.minFilter = THREE.LinearMipmapLinearFilter;
+  return interiorTex;
+}
+function paintInteriorAtlas(): THREE.CanvasTexture {
   const [c, ctx] = canvas(CELL * INTERIOR_GRID.cols, CELL * INTERIOR_GRID.rows);
   const R = rng(4242);
   for (let i = 0; i < INTERIOR_GRID.cols * INTERIOR_GRID.rows; i++) {
@@ -428,10 +439,7 @@ function interiorAtlas(): THREE.CanvasTexture {
     paintInterior(ctx, KINDS[i % 16], i >= 16 ? 1 : 0, R);
     ctx.restore();
   }
-  interiorTex = finish(c);
-  interiorTex.generateMipmaps = true;
-  interiorTex.minFilter = THREE.LinearMipmapLinearFilter;
-  return interiorTex;
+  return finish(c);
 }
 
 /** Standard display-window pane (metres): every pane uses this size so one shader fits them all. */
@@ -620,6 +628,10 @@ const POSTERS: Array<{ title: string; sub: string; bg: [string, string]; fg: str
 let signTex: THREE.CanvasTexture | null = null;
 function signAtlas(): THREE.CanvasTexture {
   if (signTex) return signTex;
+  signTex = rp.kept(paintSignAtlas, 'street sign atlas');
+  return signTex;
+}
+function paintSignAtlas(): THREE.CanvasTexture {
   const [c, ctx] = canvas(ATLAS, ATLAS);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, ATLAS, ATLAS);
@@ -708,8 +720,7 @@ function signAtlas(): THREE.CanvasTexture {
     ctx.strokeRect(x + 10, y + 10, POSTER_W - 20, POSTER_H - 20);
   });
   // Flyer/litter area: small cards at (0..1536, 1536..1536)? (posters fill the bottom row fully; flyers live in the litter atlas)
-  signTex = finish(c);
-  return signTex;
+  return finish(c);
 }
 
 let signMat: THREE.MeshStandardMaterial | null = null;
