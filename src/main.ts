@@ -801,8 +801,23 @@ function endRagdoll(): void {
   catModel?.rotation.set(0, 0, 0);
 }
 
+/**
+ * A key that cannot do its thing in the state Lou is in says so in one line, so no key is a silent no-op (the key-by-state table is
+ * in the notes: pounce, dance and flop were the ones that did nothing at all while riding, driving, mid-flop or at a table).
+ */
+function notNow(what: string): void {
+  showToast(
+    driving.active ? `Can't ${what} in a car. [G] to bail out.`
+    : restaurants.cat.state === 'eating' ? `Can't ${what} mid-meal. [G] to get up.`
+    : riding?.casual ? `Can't ${what} while sitting. [G] to get up.`
+    : riding ? `Can't ${what} while riding. [G] to hop off.`
+    : rag.active ? `Lou is mid-flop. Give him a second to get up.`
+    : `Can't ${what} in the air.`
+  );
+}
+
 function triggerPounce(): void {
-  if (riding || rag.active || !isGrounded) return;
+  if (driving.active || riding || rag.active || !isGrounded) return notNow('pounce');
   pounceTimer = 0.6;
   catVelocity.x = Math.sin(catYaw) * 10.5;
   catVelocity.z = Math.cos(catYaw) * 10.5;
@@ -1155,7 +1170,7 @@ function finishCig(): void {
 
 let danceCooldown = 0;
 function triggerDance(): void {
-  if (riding || driving.active || rag.active || restaurants.cat.state === 'eating') return;
+  if (riding || driving.active || rag.active || restaurants.cat.state === 'eating') return notNow('dance');
   motion.resetIdle();
   playOneShot(actions.Dance ?? actions.Beg, 3);
   if (actions.Dance) {
@@ -1747,14 +1762,19 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyZ':
       if (rag.active) endRagdoll();
+      else if (driving.active || riding || restaurants.cat.state === 'eating') notNow('flop');
       else {
         startRagdoll(new THREE.Vector3(catVelocity.x, Math.max(catVelocity.y, 2.5), catVelocity.z));
         degen.add(10, 'Dramatic Flop');
       }
       break;
-    case 'KeyM':
-      showToast(minimap.cycle());
+    case 'KeyM': {
+      const label = minimap.cycle();
+      const map = $('minimap');
+      // on a portrait phone the map lives in Lou's phone (CSS hides the radar): say so instead of naming a size nobody can see
+      showToast(!map.hidden && getComputedStyle(map).display === 'none' ? "The map is in Lou's phone here. Tap Phone (top right)." : label);
       break;
+    }
     case 'KeyN':
       showToast(ambience.toggle() ? '🔊 Background sound on' : '🔇 Background sound off');
       break;
