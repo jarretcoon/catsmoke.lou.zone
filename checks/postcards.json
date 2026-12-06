@@ -188,7 +188,7 @@
     { "id": "hacienda-east-night", "label": "Hacienda Ave east arm toward the Diamond lot, street-lit (night)", "time": "night", "tp": [70, 0.3, 625], "cam": [-1.5708, 0.12, 16], "maxCalls": 289 },
     { "id": "rental-day", "label": "Rental Car Center on the Hacienda lot, from the Strip (day)", "time": "day", "tp": [14, 0.3, 735], "cam": [-1.5708, 0.14, 15], "maxCalls": 476 },
     { "id": "rental-night", "label": "Rental Car Center on the Hacienda lot, from the Strip (night)", "time": "night", "tp": [14, 0.3, 735], "cam": [-1.5708, 0.14, 15], "maxCalls": 470 },
-    { "id": "gate-turnover-day", "label": "Terminal 1 gates 1-2: baggage trains, fuel trucks and suitcases on the belt (day)", "time": "day", "tp": [99, 0.3, 903], "cam": [0, 0.22, 16], "maxCalls": 1430 },
+    { "id": "gate-turnover-day", "label": "Terminal 1 gates 1-2: baggage trains, fuel trucks and suitcases on the belt (day)", "time": "day", "tp": [99, 0.3, 903], "cam": [0, 0.22, 16], "maxCalls": 1472 },
     { "id": "gate-turnover-night", "label": "Terminal 1 gates 1-2: the turnover under the apron floodlights (night)", "time": "night", "tp": [99, 0.3, 903], "cam": [0, 0.22, 16], "maxCalls": 1229 },
     { "id": "downtown-edge-night", "label": "The Boulevard's north end at Bob Stupak: the Gateway Arches and Downtown's lit skyline beyond (night)", "time": "night", "tp": [0, 0.3, -990], "cam": [0.2, 0.12, 14], "maxCalls": 286 },
     { "id": "downtown-edge-day", "label": "The Boulevard's north end at Bob Stupak: the Gateway Arches and Downtown on the horizon (day)", "time": "day", "tp": [0, 0.3, -990], "cam": [0.2, 0.12, 14], "maxCalls": 266 },

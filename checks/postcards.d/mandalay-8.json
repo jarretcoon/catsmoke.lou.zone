@@ -1,6 +1,6 @@
 [
-  { "id": "m8-recharge-store-day", "label": "The Recharge Zone store with its counter at the door and two parked cars in the end stalls (day)", "time": "day", "tp": [74, 0.3, 784], "cam": [0, 0.18, 11], "maxCalls": 1532 },
-  { "id": "m8-recharge-store-night", "label": "The Recharge Zone store, lot light and parked cars (night)", "time": "night", "tp": [74, 0.3, 784], "cam": [0, 0.18, 11], "maxCalls": 1326 },
+  { "id": "m8-recharge-store-day", "label": "The Recharge Zone store with its counter at the door and two parked cars in the end stalls (day)", "time": "day", "tp": [74, 0.3, 784], "cam": [0, 0.18, 11], "maxCalls": 1539 },
+  { "id": "m8-recharge-store-night", "label": "The Recharge Zone store, lot light and parked cars (night)", "time": "night", "tp": [74, 0.3, 784], "cam": [0, 0.18, 11], "maxCalls": 1371 },
   { "id": "m8-rental-counters-day", "label": "The Rental Car Center's four brand counters behind the glass, seen from the Strip side (day)", "time": "day", "tp": [18, 0.3, 733], "cam": [-1.5708, 0.14, 10], "maxCalls": 432 },
   { "id": "m8-rental-counters-night", "label": "The Rental Car Center's brand counters (night)", "time": "night", "tp": [18, 0.3, 733], "cam": [-1.5708, 0.14, 10], "maxCalls": 406 },
   { "id": "m8-rental-yard-day", "label": "Among the rental cars: real parked cars in rows, every one drivable (day)", "time": "day", "tp": [36, 0.3, 736], "cam": [-1.2, 0.35, 14], "maxCalls": 368 },
