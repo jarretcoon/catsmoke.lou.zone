@@ -3,7 +3,7 @@ import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot, pokerCatalog } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
-import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, kitSeat, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pottedPalm } from './walkinKit';
 import './walkinCatalogs3';
@@ -110,9 +110,11 @@ function bronzeScreen(kind: number): (ctx: CanvasRenderingContext2D, w: number, 
   };
 }
 
-function stool(k: Kit, x: number, z: number, seat: number): void {
+/** A bar stool; Lou can sit on it ([G]), looking toward `face` (the table or bar it is drawn at). */
+function stool(k: Kit, x: number, z: number, seat: number, face: [number, number]): void {
   k.cyl(vcMat(0.3, 0.7), 0xb08a5a, x, 0.3, z, 0.03, 0.03, 0.6, 5);
   k.cyl(vcMat(0.5), seat, x, 0.62, z, 0.2, 0.2, 0.08, 10);
+  kitSeat(k, 'stool', x, z, 0.66, face);
 }
 /** A bronze drum pendant: a glowing disc in a bronze rim on one cable. */
 function drumLamp(k: Kit, x: number, y: number, z: number, r: number, cy: number): void {
@@ -372,8 +374,8 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
         k.cyl(vcMat(0.4), 0x2a1a10, ix0 + 3.4, 0.7, tz, 0.5, 0.5, 0.05, 14);
         k.cyl(vcMat(0.3, 0.6), 0x2a2a2a, ix0 + 3.4, 0.35, tz, 0.04, 0.04, 0.7, 5);
         ppl.seated.push({ x: ix0 + 4.3, y: 0.15, z: tz, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[(i * 4 + 3) % GUEST_SHIRTS.length] });
-        stool(k, ix0 + 4.3, tz, 0x8a1a1a);
-        stool(k, ix0 + 2.5, tz, 0x8a1a1a);
+        stool(k, ix0 + 4.3, tz, 0x8a1a1a, [ix0 + 3.4, tz]);
+        stool(k, ix0 + 2.5, tz, 0x8a1a1a, [ix0 + 3.4, tz]);
       }
       for (const z of [277.2, 282.8]) ppl.standing.push({ x: ix0 + 1.6, z, rot: Math.PI / 2, shirt: 0xf4f4f0, vest: 0x14161c });
     }
@@ -401,7 +403,7 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
             const a = (i / 6) * Math.PI * 2 + 0.3;
             const sx = px + Math.cos(a) * 1.55;
             const sz = pz + Math.sin(a) * 1.55;
-            stool(k, sx, sz, 0x3a2a1e);
+            stool(k, sx, sz, 0x3a2a1e, [px, pz]);
             ppl.seated.push({ x: sx, y: 0.15, z: sz, rot: Math.atan2(px - sx, pz - sz), shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
           }
         }
@@ -414,7 +416,7 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
       k.cyl(vcMat(0.3, 0.8), 0x4a3020, -101.2, 0.78, 300.6, 1.25, 1.25, 0.1, 18);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
-        stool(k, -101.2 + Math.cos(a) * 1.5, 300.6 + Math.sin(a) * 1.5, 0x3a2a1e);
+        stool(k, -101.2 + Math.cos(a) * 1.5, 300.6 + Math.sin(a) * 1.5, 0x3a2a1e, [-101.2, 300.6]);
         if (i % 2 === 0) ppl.seated.push({ x: -101.2 + Math.cos(a) * 1.5, y: 0.15, z: 300.6 + Math.sin(a) * 1.5, rot: Math.atan2(-Math.cos(a), -Math.sin(a)), shirt: GUEST_SHIRTS[(i * 3 + 1) % GUEST_SHIRTS.length] });
       }
       k.box(vcMat(0.4, 0.5), 0x10120e, -100.6, 3.55, 297.8, 2.6, 0.5, 0.08);

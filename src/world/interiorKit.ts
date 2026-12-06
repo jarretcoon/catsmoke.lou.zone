@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
+import { addStool, occupyStools } from './seats';
 import { decor, looksUsable, type UsableKind } from './usable';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
@@ -571,6 +572,17 @@ function usableAt(k: Kit, kind: UsableKind, x: number, z: number): void {
   looksUsable(kind, p.x, p.z);
 }
 
+const _ks = new THREE.Vector3();
+/**
+ * A stool or chair the kit drew at (x, z) in its current frame, `h` m to the top of the seat: Lou can sit on it ([G]; seats.ts).
+ * `facing` is the way he looks: a local yaw (0 = local +z), or the local point he faces (the bar, the machine, the table).
+ */
+export function kitSeat(k: Kit, kind: 'stool' | 'chair', x: number, z: number, h: number, facing: number | [number, number]): void {
+  const p = k.world(x, 0, z, _ks);
+  const yaw = typeof facing === 'number' ? k.worldRot(facing) : k.worldRot(Math.atan2(facing[0] - x, facing[1] - z));
+  addStool({ kind, x: p.x, y: p.y, z: p.z, h, yaw });
+}
+
 /**
  * A door drawn in a wall at world (x, z) whose outward normal is (nx, nz): Lou stands `out` m in front of it and has to be able to
  * walk `through` m past it (usable.ts, kind 'door'). `y` is the floor he stands on.
@@ -594,7 +606,11 @@ export function kitDoor(k: Kit, x = 0, z = 0, y = 0, out = 1.5, through = 2, clo
 }
 
 export function buildSlots(group: THREE.Group, list: SlotPlacement[], seat: number): void {
-  for (const s of list) looksUsable('slot', s.x, s.z);
+  for (const s of list) {
+    looksUsable('slot', s.x, s.z);
+    // the stool 0.86 m out in front of the cabinet (slotBodyGeo), its seat 0.72 m up, Lou facing the screen
+    addStool({ x: s.x + Math.sin(s.rot) * 0.86, y: 0, z: s.z + Math.cos(s.rot) * 0.86, h: 0.72, yaw: s.rot + Math.PI });
+  }
   for (const style of ['video', 'wheel'] as SlotStyle[]) {
     const items = list.filter((s) => s.style === style);
     if (!items.length) continue;
@@ -742,6 +758,7 @@ function fillPeople(batch: CrowdBatch, list: Person[], pose: Pose): void {
 
 export function buildPeople(group: THREE.Group, pose: Pose, list: Person[]): THREE.InstancedMesh | null {
   if (!list.length) return null;
+  if (pose === 'sit') occupyStools(list); // a stool or chair with a drawn guest on it is taken
   const batch = new CrowdBatch(1, list.length);
   fillPeople(batch, list, pose);
   batch.mesh.computeBoundingSphere();
@@ -824,6 +841,7 @@ function chair(k: Kit, x: number, z: number, ry: number, seat: number): void {
     k.cyl(vcMat(0.6), seat, 0, 0.68, 0, 0.26, 0.24, 0.12, 12);
     k.box(vcMat(0.6), seat, 0, 0.98, -0.24, 0.46, 0.46, 0.08, 0, -0.1);
     k.cyl(vcMat(0.4), 0x2a2a30, 0, 0.02, 0, 0.24, 0.26, 0.04, 12);
+    kitSeat(k, 'chair', 0, 0, 0.74, 0); // faces the table, +z in the chair's own frame
   });
 }
 
@@ -1064,6 +1082,7 @@ export function wallBar(k: Kit, x: number, z: number, rot: number, w: number, lo
       k.quad(atlasGlow(), 0xd8d8d8, cx, 1.16, 1.62, 0.34, 0.26, 0, R.videoPoker, -1.2);
       k.cyl(vcMat(0.3, 0.8), 0x8a8e96, cx, 0.4, 2.15, 0.035, 0.05, 0.8, 8);
       k.cyl(vcMat(0.6), look.seat, cx, 0.82, 2.15, 0.22, 0.2, 0.1, 12);
+      kitSeat(k, 'stool', cx, 2.15, 0.87, [cx, 1.5]); // looks at the video-poker bar top
       if (rnd() < 0.4) {
         const p = k.world(cx, 0.15, 2.12);
         ppl.seated.push({ x: p.x, y: 0.15, z: p.z, rot: k.worldRot(Math.PI), shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });

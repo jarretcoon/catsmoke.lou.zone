@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rainOnPaint } from './world/carRain';
+import { carPaintMaterial } from './world/carPaint';
 
 const vcMaterials = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -8,12 +9,9 @@ function vertexColorMaterial(roughBucket: number, metalBucket: number, carPaint 
   const key = `${roughBucket}|${metalBucket}${carPaint ? '|car' : ''}`;
   let m = vcMaterials.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: [0.3, 0.75][roughBucket],
-      metalness: [0, 0.8][metalBucket],
-    });
-    if (carPaint) rainOnPaint(m); // car paint stays wet and splashed in the rain even once it is baked into vertex colours
+    const params = { vertexColors: true, roughness: [0.3, 0.75][roughBucket], metalness: [0, 0.8][metalBucket] };
+    // car paint keeps its clear coat and stays wet and splashed in the rain even once it is baked into vertex colours
+    m = carPaint ? rainOnPaint(carPaintMaterial(params)) : new THREE.MeshStandardMaterial(params);
     vcMaterials.set(key, m);
   }
   return m;
@@ -39,7 +37,7 @@ export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolea
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh || (mesh as unknown as THREE.SkinnedMesh).isSkinnedMesh || keep(mesh)) continue;
     const mat = mesh.material as THREE.MeshStandardMaterial;
-    if (Array.isArray(mat) || !mat || mat.type !== 'MeshStandardMaterial') continue;
+    if (Array.isArray(mat) || !mat || !(mat.type === 'MeshStandardMaterial' || (mat.type === 'MeshPhysicalMaterial' && mat.userData.carRain))) continue; // plain paint, or car paint under its clear coat
     if (mat.map || mat.transparent || mat.wireframe || mat.side !== THREE.FrontSide || mat.vertexColors) continue;
     const glow = mat.emissive ? Math.max(mat.emissive.r, mat.emissive.g, mat.emissive.b) * mat.emissiveIntensity : 0;
     if (glow > 0.12) continue;

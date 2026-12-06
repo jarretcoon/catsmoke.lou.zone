@@ -47,6 +47,8 @@ export interface Rideable {
   pose?: 'sit' | 'lounge';
   /** Walking off, or jumping, stands him up (once the keys he boarded with are let go). */
   getUpOnMove?: boolean;
+  /** The label of the shop spot this seat belongs to (a stool at a bar): [F] reaches it from the seat, wherever the seat is. */
+  serves?: string;
   /** The toast when he takes the seat (default "Boarded <label>!"). */
   boardMessage?: string;
   /** The status line while he's there (default "Riding <label>"). */

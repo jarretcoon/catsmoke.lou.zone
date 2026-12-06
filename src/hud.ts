@@ -11,6 +11,7 @@
 import { PadControls } from './gamepad';
 import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
 import { reduceMotion } from './access';
+import { guardTouchOpen } from './dialogGuard';
 import { kbdHtml, sourceText } from './keymap';
 import type { GraphicsQuality, QualityChoice } from './quality';
 
@@ -408,8 +409,9 @@ export class Hud {
    */
   private setupQuickButtons(): void {
     if (!this.touch) return;
+    guardTouchOpen(); // a dialog a button press opens must not close at the finger lift (src/dialogGuard.ts)
     this.quick.hidden = false;
-    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH' };
+    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH', use: 'KeyF' };
     for (const b of this.quick.querySelectorAll<HTMLButtonElement>('button[data-quick]')) {
       const key = KEYS[b.dataset.quick!];
       const hold = key === 'KeyE'; // like holding E: a vape rip charges while the finger is down
@@ -449,6 +451,9 @@ export class Hud {
     show('trick', onFoot && c.vape && c.mod, '✨', c.trick || 'Trick');
     show('switch', onFoot && c.mod, '🔁', c.vape ? 'To cigs' : 'To vape');
     show('honk', c.driving);
+    // Sitting at a slot, a bar or a table, the big button is Get up: [F] (play, order) gets its own chip while the seat reaches something
+    const f = c.seated && /[F]/.test(c.prompt) ? fAction(c.prompt) : null;
+    show('use', !!f, f?.icon, f?.label);
   }
 
   private releaseHeld(): void {

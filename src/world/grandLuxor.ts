@@ -4,6 +4,7 @@ import { makeCarpetTexture } from './textures';
 import { barCounter, blackjackTable, crapsTable, mat, mesh, rouletteTable, slotMachine } from './props';
 import { canopyStripeTexture, hieroglyphTexture, luxorCorridorAtlas, pyramidGlassTexture, signAtlas } from './grandTextures';
 import { gated, gold, Kit, kitAddObject, quad, texFloor, texMat } from './grandInteriors';
+import { addStool } from './seats';
 import { decor, looksUsable } from './usable';
 
 /**
@@ -327,6 +328,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
       const sx2 = along === 'x' ? x + off : x;
       const sz2 = along === 'z' ? z + off : z;
       kitAddObject(k, slotMachine('#e8c35a', 0x3a7aff), sx2, 0, sz2, facing);
+      addStool({ x: sx2 + Math.sin(facing) * 1.05, y: 0, z: sz2 + Math.cos(facing) * 1.05, h: 0.69, yaw: facing + Math.PI }); // the prop's stool: Lou sits on it ([G]) facing the machine
       b.collider(sx2 - 0.55, sx2 + 0.55, sz2 - 0.5, sz2 + 0.5, 0, 1.75, true);
       const stand = new THREE.Vector3(sx2 + Math.sin(facing) * 1.6, 0, sz2 + Math.cos(facing) * 1.6);
       if (!first) first = stand;

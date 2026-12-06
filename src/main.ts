@@ -60,6 +60,7 @@ import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
+import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
 import { STRIP, trafficHonk } from './world/strip';
@@ -330,6 +331,8 @@ let toastTimeout: number | undefined;
 let riding: Rideable | null = null;
 /** Sitting on a bench: walking off stands Lou up, but only after the keys he arrived with are let go. */
 let sitArmed = false;
+/** The bar or counter a stool belongs to: sitting round the far side of a ring bar, [F] still reaches it (its spot is on the near side). */
+let seatShop: (typeof world.shopSpots)[number] | null = null;
 let waitingStop: { z: number; side: 1 | -1; name: string } | null = null;
 let lastZone = '';
 let wardrobe: CatWardrobe | null = null;
@@ -1340,6 +1343,11 @@ function nearestRideable(seats = false): Rideable | null {
       best = r;
     }
   }
+  // a slot cabinet's stool, a bar stool, a table chair: kept in a grid, not in the list above (seats.ts)
+  if (seats) {
+    const st = nearestStool(catHolder.position.x, catHolder.position.y, catHolder.position.z);
+    if (st && st.d < bestD) best = stoolRideable(st.seat, world);
+  }
   return best;
 }
 
@@ -1398,6 +1406,7 @@ function exitRide(msg?: string): void {
   catHolder.position.copy(tmpV);
   catVelocity.set(0, 0, 0);
   riding = null;
+  seatShop = null;
   r.onExit?.();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
   if (!r.casual) sfx.playBusBell();
@@ -1410,6 +1419,7 @@ function takeSeat(r: Rideable): void {
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
   sitArmed = false;
+  seatShop = r.serves ? (world.shopSpots.find((s) => s.label === r.serves) ?? null) : r.id.startsWith('seat-stool') ? shopForSeat() : null;
   S.stats.seatsTaken += 1;
   // which seats he's tried, by where they are (the ids shift whenever someone adds a bench)
   r.boardPoint(tmpV);
@@ -1531,12 +1541,27 @@ function toggleRide(): void {
   goals.check(S);
 }
 
+/** The shop spot a stool at Lou's feet belongs to: the one whose reach is nearest, within 9.5 m of it (a bar's spot, a counter's), else none. */
+function shopForSeat(): (typeof world.shopSpots)[number] | null {
+  let best = null as (typeof world.shopSpots)[number] | null;
+  let bestOver = 9.5;
+  for (const s of world.shopSpots) {
+    if (s.kind === 'abc' || s.kind === 'vip-host' || s.kind === 'boutique') continue;
+    const over = spotDistance(s, catHolder.position) - s.radius;
+    if (over < bestOver) {
+      bestOver = over;
+      best = s;
+    }
+  }
+  return best;
+}
+
 function nearestShop() {
   let best = null as (typeof world.shopSpots)[number] | null;
   let bestD = Infinity;
   for (const s of world.shopSpots) {
     const d = spotDistance(s, catHolder.position);
-    if (d < s.radius && d < bestD) {
+    if ((d < s.radius || (s === seatShop && riding)) && d < bestD) {
       bestD = d;
       best = s;
     }
@@ -2230,32 +2255,45 @@ function describeNow(): string {
 }
 
 // ---------------------------------------------------------------- context prompt + zones
+/** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
+function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
+  if (shop) {
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
+      ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
+      : shop.kind === 'abc'
+        ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
+        : shop.kind === 'boutique'
+          ? `Press [F] — ${shop.label} (swag = bigger tips)`
+          : shop.kind === 'vip-host'
+            ? S.vip
+              ? 'VIP Lounge — you’re on the list'
+              : `Press [F] — VIP Host (${vipProgress()})`
+            : `Press [F] — ${shop.label}`;
+  }
+  if (game) return `Press [F] — ${game.label}${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`;
+  return '';
+}
+
 function updatePrompt(): void {
   let text = '';
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (foodPrompt && !driving.active && !riding) text = foodPrompt;
   else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
-  else if (riding) text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
+  else if (riding) {
+    text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
+    if (riding.casual) {
+      // sitting at a slot, a bar or a table: [F] still plays it from the seat
+      const { shop, game } = pickInteract();
+      if (shop || game) text = `${text} · ${interactPrompt(shop, game)}`;
+    }
+  }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
   else {
     const { shop, game } = pickInteract();
     const ride = nearestRideable();
-    if (shop) {
-      text =
-        shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
-          ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
-          : shop.kind === 'abc'
-          ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
-          : shop.kind === 'boutique'
-            ? `Press [F] — ${shop.label} (swag = bigger tips)`
-            : shop.kind === 'vip-host'
-              ? S.vip
-                ? 'VIP Lounge — you’re on the list'
-                : `Press [F] — VIP Host (${vipProgress()})`
-              : `Press [F] — ${shop.label}`;
-    } else if (game) {
-      text = `Press [F] — ${game.label}${game.vipOnly && !S.vip ? ' (VIP only)' : ''}`;
+    if (shop || game) {
+      text = interactPrompt(shop, game);
     } else if (ride) {
       text = ride.boardPrompt;
     } else {
@@ -2806,8 +2844,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       for (const f of world.prebuild) f();
       // everything Lou can steal with [G]: the traffic and the far (instanced or parked) cars
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
-      return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles }, moveCat);
+      return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
+    /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
+    stools: () => allStools(),
+    /** Check and dev builds: where Lou lands getting up from each stool, and whether that spot is clear (seats.ts exitFor). */
+    stoolExits: () => allStools().map((s) => ({ id: s.id, kind: s.kind, x: s.x, y: s.y, z: s.z, exit: exitFor(s, world) })),
     /** Check and dev builds: how many canvas pictures were given back after upload and what is still held (src/world/textureKeep.ts). */
     textureStats,
     /** Check and dev builds: draw every opted-in picture again and compare it with the original (zero `bad` = a restored context looks the same). */

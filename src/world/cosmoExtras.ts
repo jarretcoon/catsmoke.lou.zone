@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
+import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, kitSeat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
 import { viewer } from './builder';
 import { gatedDoors } from './grandInteriors';
 import { ArtCanvas } from './cosmoArt';
@@ -501,6 +501,7 @@ export function buildCosmoExtras(b: WorldBuilder): void {
   for (const z of [pz0 + 0.5, pz0 + 1.3]) {
     k.cyl(met, 0x8a8a90, cnt + 1.0, 0.38, z, 0.03, 0.1, 0.76, 8);
     k.cyl(m8, 0xc8141e, cnt + 1.0, 0.79, z, 0.2, 0.2, 0.08, 12);
+    kitSeat(k, 'stool', cnt + 1.0, z, 0.83, -Math.PI / 2); // Lou sits on it ([G]), looking at the counter (a drawn guest has the first)
   }
   seated.push({ x: cnt + 1.05, y: 0.04, z: pz0 + 0.5, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[3] });
   standing.push({ x: pbx + 0.1, z: pz1 - 1.5, rot: 0, shirt: GUEST_SHIRTS[7] });

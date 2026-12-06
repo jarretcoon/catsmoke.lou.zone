@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
-import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitDoor, vcMat, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitDoor, kitSeat, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, pile } from './walkinKit';
 import { fixtureSpotLocal } from './walkinFixtures';
@@ -195,9 +195,10 @@ function reelLamp(k: Kit, x: number, y: number, z: number, r: number, cy: number
 }
 
 /** A bar stool: pole, copper rim and a coloured seat. */
-function stool(k: Kit, x: number, z: number, seat: number): void {
+function stool(k: Kit, x: number, z: number, seat: number, face: [number, number]): void {
   k.cyl(vcMat(0.3, 0.7), 0x8a8a90, x, 0.3, z, 0.03, 0.03, 0.6, 5);
   k.cyl(vcMat(0.5), seat, x, 0.62, z, 0.2, 0.2, 0.08, 10);
+  kitSeat(k, 'stool', x, z, 0.66, face); // Lou can sit on it ([G]), looking at the bar
 }
 
 /** A glass display case with a prop inside: 0 Oscar, 1 clapperboard, 2 top hat and cane, 3 film reel. */
@@ -497,7 +498,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
       sheet.quad(k, sZebra, mx, 4.4, iz0 + 0.36, 4.0, 1.0, 0);
       for (const x of [mx - 2, mx + 2]) ppl.standing.push({ x, z: 119.2, rot: 0, shirt: 0x2a1038, vest: 0xb04aff });
       for (let i = 0; i < 5; i++) {
-        stool(k, x0 + 0.9 + i * 1.7, 122.1, 0x9a3ae0);
+        stool(k, x0 + 0.9 + i * 1.7, 122.1, 0x9a3ae0, [x0 + 0.9 + i * 1.7, 120.75]);
         if (i % 2 === 1) ppl.seated.push({ x: x0 + 0.9 + i * 1.7, y: 0.15, z: 122.1, rot: Math.PI, shirt: GUEST_SHIRTS[(i * 2 + 1) % GUEST_SHIRTS.length] });
       }
     }
@@ -524,7 +525,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
       sheet.quad(k, sGlass, mx, 6.2, iz0 + 0.36, 4.0, 1.0, 0);
       for (const x of [mx - 2.5, mx + 2.5]) ppl.standing.push({ x, z: 119.2, rot: 0, shirt: 0x16161a, vest: 0x2a6ae0 });
       for (let i = 0; i < 5; i++) {
-        stool(k, x0 + 0.9 + i * 1.9, 122.1, 0x2a6ae0);
+        stool(k, x0 + 0.9 + i * 1.9, 122.1, 0x2a6ae0, [x0 + 0.9 + i * 1.9, 120.75]);
         if (i % 2 === 0) ppl.seated.push({ x: x0 + 0.9 + i * 1.9, y: 0.15, z: 122.1, rot: Math.PI, shirt: GUEST_SHIRTS[(i * 3 + 5) % GUEST_SHIRTS.length] });
       }
     }
@@ -547,7 +548,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
       sheet.quad(k, sRinger, mx, 6.0, iz0 + 0.36, 4.0, 0.86, 0);
       for (const x of [mx - 3, mx + 3]) ppl.standing.push({ x, z: 119.2, rot: 0, shirt: 0x16161a, vest: 0xffc600 });
       for (let i = 0; i < 5; i++) {
-        stool(k, x0 + 0.9 + i * 1.9, 122.1, 0xffc600);
+        stool(k, x0 + 0.9 + i * 1.9, 122.1, 0xffc600, [x0 + 0.9 + i * 1.9, 120.75]);
         if (i % 2 === 1) ppl.seated.push({ x: x0 + 0.9 + i * 1.9, y: 0.15, z: 122.1, rot: Math.PI, shirt: GUEST_SHIRTS[(i * 4) % GUEST_SHIRTS.length] });
       }
       for (const [tx, tz] of [[49.6, 123.8], [55.2, 123.8]]) {

@@ -5,8 +5,8 @@ import type { Rideable } from '../rides';
 import type { RestaurantDef } from './food';
 import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
-import { type SeatSpot, seatRideable } from './seats';
-import { resetUsable } from './usable';
+import { type SeatSpot, resetStools, seatRideable, watchStools } from './seats';
+import { decorNear, looksUsable, resetUsable } from './usable';
 
 export interface PlatformBox {
   minX: number;
@@ -154,6 +154,8 @@ export class WorldBuilder {
   constructor(readonly scene: THREE.Scene) {
     scene.add(this.root);
     resetUsable(); // the "looks usable" list (usable.ts) starts empty with the world
+    resetStools(); // so does the grid of stools and chairs (seats.ts), which tells the usable check what it draws and which stools a drawn guest sits on
+    watchStools({ added: (x, z) => looksUsable('stool', x, z), taken: (x, z) => decorNear('stool', x, z, 'a drawn guest is sitting on it') });
   }
 
   add<T extends THREE.Object3D>(obj: T, x?: number, y?: number, z?: number, rotY?: number): T {
