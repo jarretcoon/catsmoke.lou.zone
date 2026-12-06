@@ -26,7 +26,8 @@ menu uses the Popover API). A browser that can't run it gets a card saying why (
 - On a phone: the stick walks, drag anywhere to look, pinch to zoom; the big button does whatever fits
   where Lou is (ride, gamble, shop, beg, smoke…); the small ones above Jump beg, smoke, switch cig and vape, do vape
   tricks and honk in a car; the menu button has the rest. The minimap and the
-  Degen Points live in the phone there, so the top of the screen stays clear.
+  Degen Points live in the phone there, so the top of the screen stays clear. Left-handed: Accessibility & controls >
+  Touch buttons puts the stick on the right and the buttons on the left.
 - Graphics start on Auto: the game times its own frames and picks High, Medium or Low (Low and Medium also
   put a smaller crowd on the sidewalks). Pick one in the menu to keep it.
 

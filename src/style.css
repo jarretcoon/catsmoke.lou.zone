@@ -1724,6 +1724,30 @@ kbd {
   border-color: rgba(255, 232, 140, 0.85);
 }
 
+/* Left-handed (Accessibility & controls > Touch buttons, html[data-hand="left"] from src/access.ts): the same layout mirrored, so
+   the stick takes the right corner and Jump, the big button and the quick buttons take the left. Every number is the right-handed
+   one with left and right swapped; the look-drag, the prompt lane and the top row are untouched. */
+html[data-hand="left"] .touch-stick {
+  left: auto;
+  right: max(1.1rem, env(safe-area-inset-right));
+}
+
+html[data-hand="left"] .touch-jump {
+  right: auto;
+  left: max(1rem, env(safe-area-inset-left));
+}
+
+html[data-hand="left"] .hud-context {
+  right: auto;
+  left: calc(max(1rem, env(safe-area-inset-left)) + 92px);
+}
+
+html[data-hand="left"] .touch-quick {
+  right: auto;
+  left: max(1rem, env(safe-area-inset-left));
+  align-items: flex-start;
+}
+
 /* Touch layout: the prompt rides above the thumbs, the menu button takes the top-right corner. */
 .hud--touch .hud-bottom {
   bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 150px);
@@ -1736,6 +1760,37 @@ kbd {
     left: max(0.8rem, env(safe-area-inset-left));
     transform: none;
     width: min(30rem, calc(100vw - max(0.8rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right)) - 100px));
+  }
+}
+
+/* A phone held sideways, left-handed: the quick buttons climb the LEFT edge, where the zone line and Degen Points sit (right-handed they
+   climb under the menu button, which is one button wide). With four showing (Beg, Smoke, Trick, To vape) the top one met the
+   Degen Points box, so four are drawn a little tighter: 36 px tall, 4 px apart. Three or fewer keep their full size. */
+@media (pointer: coarse) and (max-height: 520px) {
+  html[data-hand="left"] .touch-quick:has(.touch-chip:not([hidden]) ~ .touch-chip:not([hidden]) ~ .touch-chip:not([hidden]) ~ .touch-chip:not([hidden])) {
+    gap: 4px;
+  }
+
+  html[data-hand="left"] .touch-quick:has(.touch-chip:not([hidden]) ~ .touch-chip:not([hidden]) ~ .touch-chip:not([hidden]) ~ .touch-chip:not([hidden])) .touch-chip {
+    height: 36px;
+    border-radius: 18px;
+  }
+}
+
+/* The title screen's touch line names the walking thumb: "Left" until the layout is mirrored. */
+.title-touch .hand-l,
+html[data-hand="left"] .title-touch .hand-r {
+  display: none;
+}
+
+html[data-hand="left"] .title-touch .hand-l {
+  display: inline;
+}
+
+/* ...and the 100 px the prompt keeps clear of the quick buttons moves to the left edge with them. */
+@media (pointer: coarse) and (min-height: 521px) {
+  html[data-hand="left"] .hud--touch .hud-bottom {
+    left: calc(max(0.8rem, env(safe-area-inset-left)) + 100px);
   }
 }
 
