@@ -75,87 +75,105 @@ test('densityAt: dense inside the dense radius (the edge included), light out to
   assert.equal(B.densityAt(b.denseRadiusM + 1, B.budgetFor('mid')), 'dense', 'a bigger class builds the same place dense');
 });
 
+/** Feeds `n` frames of `ms`; returns [frame number (1-based), class] for each change. */
 const feed = (g, ms, n) => {
   const changes = [];
   for (let i = 0; i < n; i++) {
     const c = g.frame(ms);
-    if (c) changes.push([i, c]);
+    if (c) changes.push([i + 1, c]);
   }
   return changes;
 };
 
-test('governor: steady 60 fps never changes the class; one spike does not step down; bad samples are no evidence', () => {
-  const g = B.createGovernor('mid');
-  assert.deepEqual(feed(g, 16.7, 20000), []);
-  assert.equal(g.cls, 'mid');
+test('governor: steady 60 fps never changes the class; a hitch every 1.5 s does not step down; a bad sample counts for nothing, not even towards the warm-up', () => {
+  for (const cls of ['mid', 'high']) {
+    const g = B.createGovernor(cls);
+    assert.deepEqual(feed(g, 16.7, 30000), []);
+    assert.equal(g.cls, cls);
+  }
   const g2 = B.createGovernor('high');
-  for (let i = 0; i < 5000; i++) assert.equal(g2.frame(i % 90 === 0 ? 400 : 16), null, 'a hitch every 1.5 s is not a slow phone');
-  const g3 = B.createGovernor('mid');
-  for (const bad of [NaN, -5, Infinity, undefined]) assert.equal(g3.frame(bad), null);
-  assert.deepEqual(feed(g3, 25, 179), [], 'the window is not full yet');
-  assert.equal(g3.cls, 'mid');
+  for (let i = 0; i < 20000; i++) assert.equal(g2.frame(i % 90 === 0 ? 400 : 16), null);
+  const g3 = B.createGovernor('high');
+  for (let i = 0; i < 1000; i++) for (const bad of [NaN, -5, Infinity, undefined]) assert.equal(g3.frame(bad), null);
+  assert.deepEqual(feed(g3, 40, 659), [], 'the warm-up is 600 real frames: bad samples did not use any of it up');
+  assert.equal(g3.cls, 'high');
 });
 
-test('governor: slow frames step down one class a full window later, then again, and stop at low', () => {
-  const g = B.createGovernor('high');
-  assert.deepEqual(feed(g, 25, 179), []);
-  assert.equal(g.frame(25), 'mid', 'the 180th slow frame');
-  assert.equal(g.cls, 'mid');
-  assert.deepEqual(feed(g, 25, 179), [], 'the window starts again after a step');
-  assert.equal(g.frame(25), 'low');
-  assert.deepEqual(feed(g, 25, 5000), [], 'nothing below low');
-  assert.equal(g.cls, 'low');
+test('governor: the first 600 frames count for nothing; then very slow frames step down after one second, slow ones after three, one class at a time, never below low', () => {
+  const severe = B.createGovernor('high');
+  assert.deepEqual(feed(severe, 40, 659), [], 'under 30 fps all through the warm-up and after it: no look yet');
+  assert.deepEqual(feed(severe, 40, 1), [[1, 'mid']], 'frame 660: 60 very slow frames after the warm-up');
+  assert.deepEqual(feed(severe, 40, 59), []);
+  assert.deepEqual(feed(severe, 40, 1), [[1, 'low']], 'another 60 frames on the new class');
+  assert.deepEqual(feed(severe, 40, 5000), [], 'nothing below low');
+  assert.equal(severe.cls, 'low');
+  assert.equal(severe.ceiling, 'low');
+  const slow = B.createGovernor('high');
+  assert.deepEqual(feed(slow, 25, 779), [], 'under 50 fps but over 30: a full span of 180 frames after the warm-up');
+  assert.deepEqual(feed(slow, 25, 1), [[1, 'mid']]);
+  assert.deepEqual(feed(slow, 25, 179), []);
+  assert.deepEqual(feed(slow, 25, 1), [[1, 'low']]);
   const edge = B.createGovernor('mid');
-  assert.deepEqual(feed(edge, 20, 1000), [], 'a median of exactly 20 ms is not slow');
+  assert.deepEqual(feed(edge, 20, 5000), [], 'a median of exactly 20 ms is not slow');
+  const edge2 = B.createGovernor('mid');
+  assert.deepEqual(feed(edge2, 33, 779), [], 'exactly 33 ms is not very slow, so there is no step after one second');
+  assert.deepEqual(feed(edge2, 33, 1), [[1, 'low']], 'it is slow, so it steps down after the span of 180 frames');
 });
 
-test('governor: a fast display steps up only after the hold and the run, never above the ceiling; a step that is taken back lowers the ceiling for good', () => {
+test('governor: a step down is for good: the class it left is out for the rest of the session, however fast the frames get', () => {
+  const g = B.createGovernor('high', { ceiling: 'high' });
+  assert.deepEqual(feed(g, 40, 660), [[660, 'mid']]);
+  assert.equal(g.ceiling, 'mid');
+  assert.deepEqual(feed(g, 8, 200000), [], 'a fast display, for as long as you like');
+  assert.equal(g.cls, 'mid');
+  // heat: frames that get slow after a long good run step it down, and it stays down
+  const hot = B.createGovernor('low', { ceiling: 'high' });
+  const first = feed(hot, 8, 3000);
+  assert.deepEqual(first.map((x) => x[1]), ['mid']);
+  assert.equal(hot.ceiling, 'high');
+  assert.deepEqual(feed(hot, 25, 180).map((x) => x[1]), ['low'], 'it went up, could not stay, and is not allowed back');
+  assert.equal(hot.ceiling, 'low');
+  assert.deepEqual(feed(hot, 8, 200000), []);
+});
+
+test('governor: a step up needs 30 s of fast frames after the warm-up and the span, 2 minutes since the last step, and a ceiling above the class', () => {
   const g = B.createGovernor('low', { ceiling: 'high' });
-  assert.deepEqual(feed(g, 8, 778), [], 'the span fills at frame 180, and it takes 600 fast medians from there');
-  assert.equal(g.frame(8), 'mid', 'the 779th fast frame (a fresh governor has nothing to hold)');
-  assert.deepEqual(feed(g, 8, 3000), [], 'held for 3,600 frames after a step');
-  const up = feed(g, 8, 1000);
-  assert.deepEqual(up.map((x) => x[1]), ['high']);
-  assert.deepEqual(feed(g, 8, 20000), [], 'at the ceiling');
-  // 60 Hz is 16.7 ms: no headroom can be seen, so a phone that stepped down does not climb back
-  const sixty = B.createGovernor('high');
-  assert.deepEqual(feed(sixty, 25, 180).map((x) => x[1]), ['mid']);
-  assert.deepEqual(feed(sixty, 16.7, 30000), []);
-  assert.equal(sixty.cls, 'mid');
-  // up, then slow within the hold: that class is out for the rest of the session
-  const flap = B.createGovernor('mid', { ceiling: 'high' });
-  assert.deepEqual(feed(flap, 8, 779).map((x) => x[1]), ['high']);
-  assert.equal(flap.ceiling, 'high');
-  assert.deepEqual(feed(flap, 25, 180).map((x) => x[1]), ['mid']);
-  assert.equal(flap.ceiling, 'mid', 'it went up, could not stay, and is not allowed back');
-  assert.deepEqual(feed(flap, 8, 40000), [], 'however fast it gets afterwards');
-  // a step up that held for longer than the hold is not held against the phone
-  const calm = B.createGovernor('mid', { ceiling: 'high' });
-  feed(calm, 8, 779);
-  feed(calm, 16.7, 4000);
-  assert.deepEqual(feed(calm, 25, 180).map((x) => x[1]), ['mid']);
-  assert.equal(calm.ceiling, 'high');
+  assert.deepEqual(feed(g, 8, 2569), [], '600 warm-up, 180 to fill the span, then 1,800 frames of fast medians');
+  assert.deepEqual(feed(g, 8, 1), [[1, 'mid']], 'frame 2570');
+  assert.deepEqual(feed(g, 8, 7199), [], '7,200 frames since the last step must pass first');
+  assert.deepEqual(feed(g, 8, 1), [[1, 'high']]);
+  assert.deepEqual(feed(g, 8, 50000), [], 'at the ceiling');
+  // the default ceiling is the start class: a phone that starts mid is never pushed to high
+  const mid = B.createGovernor('mid');
+  assert.deepEqual(feed(mid, 8, 50000), []);
+  // 60 Hz is 16.7 ms: no headroom can be seen, so nothing steps up on such a display
+  const sixty = B.createGovernor('low', { ceiling: 'high' });
+  assert.deepEqual(feed(sixty, 16.7, 60000), []);
+  const edge = B.createGovernor('low', { ceiling: 'high' });
+  assert.deepEqual(feed(edge, 13, 60000), [], 'a median of exactly 13 ms is not fast');
+  // a fast spell that is broken is not added to the next one: 20 s fast, a stretch at 60 Hz, 20 s fast
+  const broken = B.createGovernor('low', { ceiling: 'high' });
+  assert.deepEqual(feed(broken, 8, 1800), []);
+  assert.deepEqual(feed(broken, 16.7, 300), []);
+  assert.deepEqual(feed(broken, 8, 1800), []);
+  assert.equal(broken.cls, 'low');
 });
 
-test('governor: fast spells are not added together, and a step starts the count again', () => {
-  // 500 fast frames, a stretch at 60 fps (no headroom), then 300 more fast ones: neither spell is 600 long, so it never steps up
-  const broken = B.createGovernor('low', { ceiling: 'high' });
-  assert.deepEqual(feed(broken, 8, 500), []);
-  assert.deepEqual(feed(broken, 16.7, 300), []);
-  assert.deepEqual(feed(broken, 8, 300), []);
-  assert.equal(broken.cls, 'low');
-  // with no hold at all, the second step up still waits for its own full span and its own 600 fast frames
-  const quick = B.createGovernor('low', { ceiling: 'high', holdFrames: 0 });
-  assert.deepEqual(feed(quick, 8, 778), []);
-  assert.equal(quick.frame(8), 'mid');
-  assert.deepEqual(feed(quick, 8, 778), []);
-  assert.equal(quick.frame(8), 'high');
+test('governor: after a step with no hold at all the next step up still waits for its own span and its own 30 s', () => {
+  const quick = B.createGovernor('low', { ceiling: 'high', holdFrames: 0, warmupFrames: 0 });
+  assert.deepEqual(feed(quick, 8, 1969), []);
+  assert.deepEqual(feed(quick, 8, 1), [[1, 'mid']], 'the span fills at 180 and 1,800 frames of fast medians follow');
+  assert.deepEqual(feed(quick, 8, 1969), []);
+  assert.deepEqual(feed(quick, 8, 1), [[1, 'high']]);
 });
 
 test('governor: bad options are refused; a ceiling below the start is raised to it', () => {
   assert.throws(() => B.createGovernor('mid', { span: 2 }), /bad options/);
   assert.throws(() => B.createGovernor('mid', { slowMs: 10, fastMs: 13 }), /bad options/);
   assert.throws(() => B.createGovernor('mid', { upFrames: 10 }), /bad options/);
+  assert.throws(() => B.createGovernor('mid', { severeFrames: 500 }), /bad options/);
+  assert.throws(() => B.createGovernor('mid', { severeMs: 10 }), /bad options/);
+  assert.throws(() => B.createGovernor('mid', { warmupFrames: -1 }), /bad options/);
   assert.equal(B.createGovernor('high', { ceiling: 'low' }).ceiling, 'high');
   assert.equal(B.createGovernor('mid').ceiling, 'mid');
 });

@@ -11,6 +11,10 @@
 //   - 2 and 4 dense tiles a frame while streaming peaked at 20.4 and 19.0 ms; the 58.4 ms at 1 a frame was the first use of the material (compile it ahead).
 // So the budget counts tiles in dense-tile equivalents (DTE: a dense tile is 1, a light tile 0.16) and keeps a phone's total near a fifth of its frame.
 // The class numbers below are first guesses, to be tuned on the phones; the governor corrects a wrong first guess while the game runs.
+//
+// The governor is built never to push a phone: it steps down fast (3 seconds of slow frames, 1 second of very slow ones) and for good, and steps up only
+// after a long run of fast frames, a long hold, and only below a ceiling the caller set above the start class. A phone that overheats slows down and
+// is stepped down; nothing here ever brings it back.
 
 /** How many bytes of GPU memory a building and a road cost in a tile mesh (fitted to the two probe tiles above). */
 export const GPU_KB_PER_BUILDING = 0.75;
@@ -100,16 +104,22 @@ export function densityAt(distanceM: number, budget: TileBudget): TileDensity {
 }
 
 export interface GovernorOptions {
+  /** Frames at the start that count for nothing (10 s at 60 fps): the world is loading, shaders are compiling, tiles are arriving. */
+  warmupFrames?: number;
   /** Frames the median is taken over (3 s at 60 fps). */
   span?: number;
-  /** Median over the window above this steps the class down (ms): under 50 fps. */
+  /** Median over the span above this steps the class down (ms): under 50 fps. */
   slowMs?: number;
-  /** Median under this for `upFrames` frames (after a full span) steps it up (ms): only a display faster than 60 Hz with room to spare gets there. */
+  /** Median over the last `severeFrames` above this steps it down at once (ms): under 30 fps. */
+  severeMs?: number;
+  severeFrames?: number;
+  /** Median under this (ms) is a fast frame: only a display faster than 60 Hz with room to spare gets there. */
   fastMs?: number;
+  /** Frames of fast medians in a row before a step up (30 s at 60 fps). */
   upFrames?: number;
-  /** After a step down, no step up for this many frames (about a minute). */
+  /** After any step, no step up for this many frames (2 minutes at 60 fps). */
   holdFrames?: number;
-  /** The class it may never go above (the start class unless told otherwise). */
+  /** The class it may step up to (the start class unless told otherwise: then it never steps up). A step down lowers it to the class it stepped down to. */
   ceiling?: DeviceClass;
 }
 
@@ -121,35 +131,51 @@ export interface Governor {
 }
 
 const rank = (c: DeviceClass): number => DEVICE_CLASSES.indexOf(c);
+/** The median is looked at every this many frames: it is a sort of the whole span, and the class is not a per-frame decision. */
+const LOOK_EVERY = 10;
 
 /**
- * Steps a class down when the frames are slow and up when they are fast, with a hold and a ceiling so that it cannot flap: a step up that is taken back
- * (a step down within the hold) lowers the ceiling for good, so a phone that cannot hold a class settles one below it.
+ * Steps a class down when the frames are slow and up when they are fast, and is slow to the second: down after 3 s of slow frames or 1 s of very slow
+ * ones, and the class it left is out for the rest of the session (a phone that cannot hold it, or that has got hot, is not asked again); up only after
+ * 30 s of fast frames, 2 minutes since the last step, and below the ceiling.
  */
 export function createGovernor(start: DeviceClass, options: GovernorOptions = {}): Governor {
+  const warmup = options.warmupFrames ?? 600;
   const span = options.span ?? 180;
   const slowMs = options.slowMs ?? 20;
+  const severeMs = options.severeMs ?? 33;
+  const severeFrames = options.severeFrames ?? 60;
   const fastMs = options.fastMs ?? 13;
-  const upFrames = options.upFrames ?? 600;
-  const holdFrames = options.holdFrames ?? 3600;
-  if (!(span >= 3) || !(slowMs > fastMs) || !(upFrames >= span) || !(holdFrames >= 0)) throw new Error('createGovernor: bad options');
+  const upFrames = options.upFrames ?? 1800;
+  const holdFrames = options.holdFrames ?? 7200;
+  if (!(warmup >= 0) || !(span >= 3) || !(severeFrames >= 3) || !(severeFrames <= span) || !(slowMs > fastMs) || !(severeMs >= slowMs) || !(upFrames >= span) || !(holdFrames >= 0)) {
+    throw new Error('createGovernor: bad options');
+  }
   let cls = start;
   let ceiling: DeviceClass = options.ceiling ?? start;
   if (rank(ceiling) < rank(cls)) ceiling = cls;
   const ring = new Float64Array(span);
+  const scratch = new Float64Array(span);
+  let seen = 0; // frames since the warm-up
   let filled = 0;
   let at = 0;
-  let sinceStep = holdFrames; // a fresh governor may step down at once; it may step up only after `holdFrames` of its own
+  let sinceStep = holdFrames; // a fresh governor has no step to hold off from
   let fastRun = 0;
-  let lastWasUpAt = -1; // frames since the last step up, -1 when the last step was down or there was none
-  const median = (): number => {
-    const a = Array.from(ring.subarray(0, filled)).sort((p, q) => p - q);
-    return a[a.length >> 1];
+  let frames = 0;
+  /** Median of the newest `n` samples of the ring (n <= filled). */
+  const medianOfNewest = (n: number): number => {
+    for (let i = 0; i < n; i++) scratch[i] = ring[(at - 1 - i + span * 2) % span];
+    const part = scratch.subarray(0, n);
+    part.sort();
+    return part[n >> 1];
   };
-  const reset = (): void => {
+  const stepTo = (next: DeviceClass): DeviceClass => {
+    cls = next;
+    sinceStep = 0;
     filled = 0;
     at = 0;
     fastRun = 0;
+    return cls;
   };
   return {
     get cls() {
@@ -160,30 +186,26 @@ export function createGovernor(start: DeviceClass, options: GovernorOptions = {}
     },
     frame(ms: number): DeviceClass | null {
       if (!(ms >= 0) || !Number.isFinite(ms)) return null; // a bad sample is no evidence either way
+      frames++;
+      if (frames <= warmup) return null;
       ring[at] = ms;
       at = (at + 1) % span;
       if (filled < span) filled++;
+      seen++;
       sinceStep++;
-      if (lastWasUpAt >= 0) lastWasUpAt++;
+      if (seen % LOOK_EVERY !== 0) return null;
+      if (rank(cls) > 0) {
+        const slow = filled >= span && medianOfNewest(span) > slowMs;
+        const severe = filled >= severeFrames && medianOfNewest(severeFrames) > severeMs;
+        if (slow || severe) {
+          ceiling = DEVICE_CLASSES[rank(cls) - 1];
+          return stepTo(ceiling);
+        }
+      }
       if (filled < span) return null;
-      const med = median();
-      if (med > slowMs && rank(cls) > 0) {
-        if (lastWasUpAt >= 0 && lastWasUpAt <= holdFrames) ceiling = DEVICE_CLASSES[rank(cls) - 1]; // it went up and could not stay: that class is out
-        cls = DEVICE_CLASSES[rank(cls) - 1];
-        sinceStep = 0;
-        lastWasUpAt = -1;
-        reset();
-        return cls;
-      }
-      if (med < fastMs) fastRun++;
+      if (medianOfNewest(span) < fastMs) fastRun += LOOK_EVERY;
       else fastRun = 0;
-      if (fastRun >= upFrames && sinceStep >= holdFrames && rank(cls) < rank(ceiling)) {
-        cls = DEVICE_CLASSES[rank(cls) + 1];
-        sinceStep = 0;
-        lastWasUpAt = 0;
-        reset();
-        return cls;
-      }
+      if (fastRun >= upFrames && sinceStep >= holdFrames && rank(cls) < rank(ceiling)) return stepTo(DEVICE_CLASSES[rank(cls) + 1]);
       return null;
     },
   };
