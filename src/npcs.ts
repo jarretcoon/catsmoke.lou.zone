@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
-export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water';
-/** Street performers. robot/statue are generic costumed acts; water = a bottled-water seller with a cooler. */
-export type PerformerKind = 'elvis' | 'showgirl' | 'slapper' | 'robot' | 'statue' | 'water';
+export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water' | 'drummer';
+/** Street performers. robot/statue are generic costumed acts; water = a bottled-water seller with a cooler; drummer = a bucket drummer on a milk crate. */
+export type PerformerKind = 'elvis' | 'showgirl' | 'slapper' | 'robot' | 'statue' | 'water' | 'drummer';
 
 export interface TouristRoute {
   pts: Array<[number, number]>;
@@ -60,6 +61,9 @@ export interface Rig {
   leftShin: THREE.Object3D;
   rightShin: THREE.Object3D;
   cigMesh: THREE.Object3D | null;
+  /** A street act's tip bucket (a drummer's whole kit): moves with the group, pulses when a tip lands. `tipMouth` is the bucket's mouth in the group's frame. */
+  tipMesh?: THREE.Mesh | null;
+  tipMouth?: THREE.Vector3;
 }
 
 export interface TouristNPC extends Rig {
@@ -90,6 +94,10 @@ export interface PerformerNPC extends Rig {
   speechSprite: THREE.Sprite | null;
   speechTimer: number;
   chatterTimer: number;
+  /** seconds until the next passer-by drops something in the bucket */
+  tipTimer: number;
+  /** counts down from 1 after a tip lands: the bucket bumps and the act nods thanks */
+  thanks: number;
 }
 
 export interface GuardNPC extends Rig {
@@ -137,7 +145,106 @@ const PERFORMER_LINES: Record<PerformerKind, string[]> = {
   robot: ['*beep boop* PHOTO: $5', 'DANCE MODE: ENGAGED', 'I AM NOT A ROBOT. TIPS.', '*servo whirr*'],
   statue: ['…', '*blinks*', '(does not move)', '*winks at the cat*'],
   water: ['Water! One dollar! Ice cold!', 'Stay hydrated, kitty', 'Water, water, water!', 'Gatorade three bucks!'],
+  drummer: ['*ba-da-boom ba-da-bap*', 'Bucket beats! Tips are love', 'Free show, kitty. Tips keep the sticks coming', '*rim shot*'],
 };
+
+// ---------------------------------------------------------------- the acts' own props: a tip bucket, a bucket drum kit
+// Built once each as one vertex-coloured mesh, so a street act costs one draw call for its props.
+interface ActPart { g: THREE.BufferGeometry; col: number; p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number] }
+const actM = new THREE.Matrix4();
+const actQ = new THREE.Quaternion();
+const actE = new THREE.Euler();
+const actV = new THREE.Vector3();
+const actS = new THREE.Vector3();
+function mergeAct(parts: ActPart[]): THREE.BufferGeometry {
+  const list = parts.map(({ g, col, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1] }) => {
+    const out = g.index ? g.toNonIndexed() : g.clone();
+    for (const n of Object.keys(out.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'color') out.deleteAttribute(n);
+    out.applyMatrix4(actM.compose(actV.set(p[0], p[1], p[2]), actQ.setFromEuler(actE.set(r[0], r[1], r[2])), actS.set(s[0], s[1], s[2])));
+    if (!out.attributes.color) {
+      const c = new THREE.Color(col);
+      const n = out.attributes.position.count;
+      const a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        a[i * 3] = c.r;
+        a[i * 3 + 1] = c.g;
+        a[i * 3 + 2] = c.b;
+      }
+      out.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    }
+    return out;
+  });
+  const merged = mergeGeometries(list, false)!;
+  for (const g of list) g.dispose();
+  return merged;
+}
+const GLYPH: Record<string, string[]> = { T: ['111', '010', '010', '010', '010'], I: ['111', '010', '010', '010', '111'], P: ['111', '101', '111', '100', '100'], S: ['111', '100', '111', '001', '111'] };
+/** A cardboard sign with TIPS in block letters, in its own frame (centre at the origin, facing +z). */
+function tipSign(): THREE.BufferGeometry {
+  const c = 0.0155;
+  const parts: ActPart[] = [{ g: new THREE.BoxGeometry(0.3, 0.17, 0.012), col: 0xefe6c8 }];
+  let x0 = -((4 * 3 + 3) * c) / 2 + c / 2;
+  for (const ch of 'TIPS') {
+    GLYPH[ch].forEach((row, j) => {
+      for (let i = 0; i < 3; i++) if (row[i] === '1') parts.push({ g: new THREE.BoxGeometry(c * 1.02, c * 1.02, 0.006), col: 0x1d1d22, p: [x0 + i * c, (2 - j) * c, 0.008] });
+    });
+    x0 += 4 * c;
+  }
+  return mergeAct(parts);
+}
+const actGeo = new Map<string, THREE.BufferGeometry>();
+function tipBucketGeo(): THREE.BufferGeometry {
+  let g = actGeo.get('tips');
+  if (!g) {
+    const bill = (x: number, y: number, z: number, ry: number, rz: number, col: number): ActPart => ({ g: new THREE.BoxGeometry(0.115, 0.003, 0.05), col, p: [x, y, z], r: [0.1, ry, rz] });
+    g = mergeAct([
+      { g: new THREE.CylinderGeometry(0.14, 0.108, 0.3, 16), col: 0xd02a22, p: [0, 0.15, 0] },
+      { g: new THREE.TorusGeometry(0.14, 0.009, 5, 18), col: 0xa81f19, p: [0, 0.3, 0], r: [Math.PI / 2, 0, 0] },
+      { g: new THREE.TorusGeometry(0.075, 0.005, 4, 10, Math.PI), col: 0x3a3a40, p: [0.138, 0.27, 0], r: [0, Math.PI / 2, 0], s: [1, 1.2, 1] },
+      { g: new THREE.CylinderGeometry(0.128, 0.118, 0.07, 16, 1, true), col: 0xf0efe6, p: [0, 0.13, 0] },
+      // the tips: bills and coins sticking out of the top
+      bill(-0.04, 0.325, 0.02, 0.5, 0.25, 0x74b45e),
+      bill(0.045, 0.32, -0.025, -0.7, -0.3, 0xdde8d0),
+      bill(0.0, 0.335, 0.05, 2.2, 0.15, 0x74b45e),
+      bill(-0.02, 0.318, -0.045, 1.2, -0.2, 0xdde8d0),
+      bill(0.05, 0.33, 0.045, -1.8, 0.3, 0x74b45e),
+      { g: tipSign(), col: 0, p: [0, 0.105, 0.205], r: [-0.28, 0, 0] },
+    ]);
+    actGeo.set('tips', g);
+  }
+  return g;
+}
+/** Bucket drummer's kit: the milk crate he sits on, three upside-down buckets, a spare stack and a tip bucket. Local frame: the drummer faces +z. */
+function drumKitGeo(): THREE.BufferGeometry {
+  let g = actGeo.get('kit');
+  if (!g) {
+    const drum = (x: number, z: number, col: number, h = 0.34): ActPart[] => [
+      { g: new THREE.CylinderGeometry(0.124, 0.152, h, 18), col, p: [x, h / 2, z] },
+      { g: new THREE.TorusGeometry(0.124, 0.007, 4, 18), col: 0xd8d8d0, p: [x, h + 0.001, z], r: [Math.PI / 2, 0, 0] },
+      { g: new THREE.CylinderGeometry(0.152, 0.152, 0.02, 18), col: 0xbdbdb4, p: [x, 0.01, z] },
+    ];
+    const tb = tipBucketGeo();
+    g = mergeAct([
+      { g: new THREE.BoxGeometry(0.36, 0.3, 0.34), col: 0xc22a24, p: [0, 0.15, -0.03] },
+      { g: new THREE.BoxGeometry(0.37, 0.016, 0.35), col: 0x9a1f1a, p: [0, 0.305, -0.03] },
+      ...[-0.09, 0.09].map((x): ActPart => ({ g: new THREE.BoxGeometry(0.1, 0.1, 0.006), col: 0x2a0d0b, p: [x, 0.15, 0.143] })),
+      ...drum(0, 0.64, 0xf1f1ea),
+      ...drum(-0.34, 0.52, 0xe9731c),
+      ...drum(0.34, 0.52, 0xf1f1ea),
+      { g: tb, col: 0, p: [0.9, 0, 0.35], r: [0, -0.5, 0] },
+    ]);
+    actGeo.set('kit', g);
+  }
+  return g;
+}
+let actMaterial: THREE.MeshStandardMaterial | null = null;
+function actMat(): THREE.MeshStandardMaterial {
+  return (actMaterial ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 }));
+}
+/** The two bills in flight when a street act is tipped (reused; at most two at once). */
+const billGeo = new THREE.BoxGeometry(0.17, 0.004, 0.08);
+let billMat: THREE.MeshStandardMaterial | null = null;
+const billMaterial = (): THREE.MeshStandardMaterial => (billMat ??= new THREE.MeshStandardMaterial({ color: 0x8fc47a, roughness: 0.8 }));
 
 function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -218,7 +325,7 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
   const R = personRng(seed * 31 + outfit.length);
   const tourist = outfit === 'tourist';
   const female = outfit === 'showgirl' || (tourist && seed % 2 === 1) || (outfit === 'worker' && seed % 2 === 1);
-  const painted = outfit === 'robot' ? 0xc4c8d0 : outfit === 'statue' ? 0xc8a24a : 0;
+  const painted = outfit === 'robot' ? 0xc4c8d0 : outfit === 'statue' ? (seed % 2 ? 0x6fae9d : 0xc8a24a) : 0;
   const skin = painted || SKIN_TONES[seed % SKIN_TONES.length];
   const hairCol = painted || (outfit === 'elvis' ? 0x0b0b10 : HAIR_COLORS[(seed * 3) % HAIR_COLORS.length]);
   const r: Recipe = { female, legs: 'pants', arms: 'short', skirt: 'none', hair: 'short', hat: 'none', collar: false, jacket: false, bag: 'none', phone: false, heft: 1, shoe: 'sneaker' };
@@ -251,17 +358,24 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
     paint.print = PRINT.sequins;
     paint.printAcc = 0xf4c44e;
   } else if (outfit === 'showgirl') {
-    Object.assign(pal, { top: 0xff3fa4, bottom: 0xe0a080, shoe: 0xffd34d });
-    Object.assign(r, { arms: 'bare', legs: 'bare', hair: 'bun', shoe: 'heel', heft: 0.94 });
+    // red and purple (as on the Strip) or pink and white: a corset top, short black bottoms and knee boots (outfitExtras)
+    const red = seed % 2 === 0;
+    Object.assign(pal, { top: red ? 0xb80f2a : 0xff3fa4, bottom: 0x14141a, shoe: 0x14141a });
+    Object.assign(r, { arms: 'bare', legs: 'bare', hair: 'bun', shoe: 'boot', heft: 0.94 });
     paint.face = FACE.lipstick | FACE.lashes;
     paint.print = PRINT.sequins;
-    paint.printAcc = 0xffd0f0;
+    paint.printAcc = red ? 0xffd34d : 0xffd0f0;
   } else if (outfit === 'slapper') {
     Object.assign(pal, { top: 0x8cff3a, bottom: 0x1c1f2a, shoe: 0x0c0d12 });
     Object.assign(r, { hat: 'cap', hair: 'short' });
     hatCol = 0x111111;
     paint.print = PRINT.logo;
     paint.printAcc = 0x111111;
+  } else if (outfit === 'drummer') {
+    Object.assign(pal, { top: [0xe8486b, 0x2ec4ff, 0xf2f0eb, 0xffc83d][seed % 4], bottom: 0x3b4d6b, shoe: 0xe9e6de });
+    Object.assign(r, { arms: 'short', legs: 'pants', hair: 'short', hat: seed % 2 ? 'cap' : 'none' });
+    hatCol = 0x1e1e24;
+    paint.face = FACE.stubble;
   } else if (outfit === 'water') {
     Object.assign(pal, { top: 0xf4f4f0, bottom: 0x2a3a5a, shoe: 0xe9e6de });
     Object.assign(r, { hat: 'cap', hair: 'short', heft: 1.1 });
@@ -395,36 +509,72 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     b.fixed(new THREE.BoxGeometry(0.2, 0.07, 0.15), Hd, 0xffffff, 0, hy + 0.095, hz - 0.005, -0.1); // paper hat
     b.fixed(new THREE.BoxGeometry(0.205, 0.02, 0.155), Hd, 0xd81e2a, 0, hy + 0.07, hz - 0.002, -0.1);
   } else if (o === 'elvis') {
-    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.1, 0.15, 0.025), S, 0xf4f1ea, s * 0.075, 1.48, 0.05, 0, 0, s * 0.35); // the high collar
+    // the jumpsuit of the Strip Elvises: white, a high flared collar, stones down the arms and legs, a wide jewelled belt, bell bottoms
+    const blue = 0x2a5ac8;
+    const red = 0xd0202a;
+    const gem = (bone: number, x: number, y: number, z: number, c: number, rad = 0.0125) => b.fixed(new THREE.SphereGeometry(rad, 6, 4), bone, c, x, y, z);
+    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.1, 0.17, 0.025), S, 0xf4f1ea, s * 0.075, 1.48, 0.05, 0, 0, s * 0.35); // the high collar
     b.fixed(new THREE.ConeGeometry(0.045, 0.2, 3), S, L.pal.skin, 0, 1.37, chestZ + 0.002, Math.PI, 0, 0, 1, 1, 0.25); // the deep V
     for (let i = 0; i < 10; i++) b.fixed(new THREE.SphereGeometry(0.011, 5, 4), S, gold, (i % 2 ? 1 : -1) * (0.05 + (i % 4) * 0.012), 1.08 + i * 0.03, chestZ + 0.006);
-    b.fixed(new THREE.CylinderGeometry(0.172, 0.172, 0.06, 14, 1, true), BONE.hips, gold, 0, 1.0, 0, 0, 0, 0, 1, 1, 0.72); // the belt
-    b.fixed(new THREE.BoxGeometry(0.14, 0.08, 0.02), BONE.hips, gold, 0, 1.0, 0.125);
-    b.fixed(new THREE.BoxGeometry(0.44, 0.6, 0.016), S, 0xf4f1ea, 0, 1.13, -0.13, 0.08); // the cape
-    b.fixed(new THREE.BoxGeometry(0.46, 0.03, 0.02), S, gold, 0, 1.42, -0.12);
+    const stones = near ? 6 : 3;
     for (const s of [-1, 1]) {
+      const up = s > 0 ? BONE.armL : BONE.armR;
+      const fore = s > 0 ? BONE.foreL : BONE.foreR;
+      const th = s > 0 ? BONE.legL : BONE.legR;
       const sh = s > 0 ? BONE.shinL : BONE.shinR;
       const [kx] = JOINT[sh];
+      for (let i = 0; i < stones; i++) {
+        const c = [blue, gold, red][i % 3];
+        gem(up, s * 0.262, 1.36 - i * (near ? 0.04 : 0.08), 0, c);
+        gem(fore, s * 0.255, 1.07 - i * (near ? 0.036 : 0.07), 0, c);
+        gem(th, s * 0.172, 0.86 - i * (near ? 0.06 : 0.12), 0, c);
+      }
+      for (let i = 0; i < stones - 2; i++) gem(sh, kx + s * 0.067, 0.45 - i * (near ? 0.045 : 0.09), 0, [gold, blue, red][i % 3]);
       b.fixed(new THREE.CylinderGeometry(0.058, 0.1, 0.22, 10, 1, true), sh, 0xf4f1ea, kx, 0.2, 0); // bell bottoms
+      if (near) gem(sh, kx + s * 0.095, 0.18, 0, gold, 0.016);
     }
-    b.fixed(new THREE.SphereGeometry(1, 12, 8), Hd, 0x0b0b10, 0, hy + 0.09, hz + 0.045, 0, 0, 0, 0.085, 0.05, 0.09); // the pompadour
-    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.014, 0.075, 0.035), Hd, 0x0b0b10, s * 0.08, hy - 0.03, hz + 0.03); // sideburns
+    b.fixed(new THREE.CylinderGeometry(0.173, 0.173, 0.075, 16, 1, true), BONE.hips, gold, 0, 1.0, 0, 0, 0, 0, 1, 1, 0.72); // the belt
+    b.fixed(new THREE.BoxGeometry(0.15, 0.1, 0.02), BONE.hips, gold, 0, 1.0, 0.127); // the buckle
+    gem(BONE.hips, 0, 1.0, 0.14, blue, 0.024);
+    if (near) for (let i = -3; i <= 3; i++) if (i) gem(BONE.hips, Math.sin(i * 0.3) * 0.176, 1.0, Math.cos(i * 0.3) * 0.127, i % 2 ? red : blue, 0.011);
+    b.fixed(new THREE.BoxGeometry(0.44, 0.6, 0.016), S, 0xf4f1ea, 0, 1.13, -0.13, 0.08); // the cape
+    b.fixed(new THREE.BoxGeometry(0.46, 0.03, 0.02), S, gold, 0, 1.42, -0.12);
+    if (seed % 2) b.fixed(new THREE.TorusGeometry(0.07, 0.017, 6, 14), S, 0xd02030, 0, 1.44, 0.012, Math.PI / 2 - 0.15); // a red lei, as at the Welcome sign
+    else {
+      b.fixed(new THREE.TorusGeometry(0.066, 0.017, 6, 14), S, 0x2fb5b0, 0, 1.465, 0.01, Math.PI / 2 - 0.2); // the teal scarf
+      b.fixed(new THREE.BoxGeometry(0.05, 0.22, 0.012), S, 0x2fb5b0, 0.03, 1.36, chestZ + 0.012, 0, 0, 0.1);
+    }
+    b.fixed(new THREE.SphereGeometry(1, 12, 8), Hd, 0x0b0b10, 0, hy + 0.1, hz + 0.05, 0, 0, 0, 0.092, 0.072, 0.105); // the pompadour
+    b.fixed(new THREE.SphereGeometry(1, 10, 6), Hd, 0x0b0b10, 0, hy + 0.1, hz + 0.115, 0, 0, 0, 0.065, 0.04, 0.045); // the front roll
+    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.016, 0.11, 0.04), Hd, 0x0b0b10, s * 0.082, hy - 0.035, hz + 0.025); // long sideburns
   } else if (o === 'showgirl') {
-    for (let i = 0; i < 9; i++) {
-      const a = -1.1 + i * 0.275;
-      b.fixed(new THREE.ConeGeometry(0.08, 0.95, 5), S, i % 2 ? 0xff5fb6 : 0xfff0f8, Math.sin(a) * 0.42, 1.42 + Math.cos(a) * 0.4, -0.18, 0, 0, -a);
-    }
-    b.fixed(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 14, 1, true), BONE.hips, gold, 0, 0.98, 0, 0, 0, 0, 1, 1, 0.72);
-    b.fixed(new THREE.CylinderGeometry(0.11, 0.1, 0.05, 14), Hd, gold, 0, hy + 0.09, hz, -0.15);
-    for (let i = 0; i < 7; i++) {
-      const a = -0.9 + i * 0.3;
-      b.fixed(new THREE.ConeGeometry(0.032, 0.5, 5), Hd, i % 2 ? 0xff5fb6 : 0xfff0f8, Math.sin(a) * 0.17, hy + 0.33 + Math.cos(a) * 0.1, hz - 0.02, 0, 0, -a * 0.8);
-    }
+    // a feathered back-piece and headpiece (red and purple, or pink and white), a corset, short black bottoms, knee boots
+    const red = L.pal.top === 0xb80f2a;
+    const c1 = red ? 0xc4102a : 0xff5fb6;
+    const c2 = red ? 0x6a2a9a : 0xfff0f8;
+    const c3 = red ? 0xe0344c : 0xffa8dc;
+    const feather = (bone: number, px: number, py: number, pz: number, len: number, wid: number, a: number, col: number): void => {
+      b.fixed(new THREE.SphereGeometry(1, near ? 10 : 6, near ? 7 : 4), bone, col, px + Math.sin(a) * len * 0.9, py + Math.cos(a) * len * 0.9, pz, 0, 0, -a, wid, len, 0.02);
+    };
+    for (let i = 0; i < 9; i++) feather(S, 0, 1.25, -0.2 - (i % 2) * 0.014, 0.5, 0.13, -1.2 + i * 0.3, i % 3 === 1 ? c3 : c1);
+    for (let i = 0; i < 8; i++) feather(S, 0, 1.25, -0.17, 0.36, 0.11, -1.0 + i * 0.285, i % 2 ? c3 : c2);
+    b.fixed(new THREE.CylinderGeometry(0.176, 0.176, 0.045, 14, 1, true), BONE.hips, gold, 0, 1.0, 0, 0, 0, 0, 1, 1, 0.74);
+    b.fixed(new THREE.CylinderGeometry(0.172, 0.178, 0.17, 16, 1, true), BONE.hips, 0x14141a, 0, 0.925, 0, 0, 0, 0, 1, 1, 0.8); // short black bottoms
     for (const s of [-1, 1]) {
+      const th = s > 0 ? BONE.legL : BONE.legR;
+      const sh = s > 0 ? BONE.shinL : BONE.shinR;
+      const [kx] = JOINT[sh];
+      b.fixed(new THREE.CylinderGeometry(0.095, 0.097, 0.1, 12, 1, true), th, 0x14141a, kx, 0.865, 0.0);
+      b.fixed(new THREE.CylinderGeometry(0.083, 0.066, 0.42, 14, 1, true), sh, 0x14141a, kx, 0.27, 0.0); // the knee boot
+      b.fixed(new THREE.CylinderGeometry(0.086, 0.086, 0.025, 14, 1, true), sh, gold, kx, 0.485, 0.0);
       const f = s > 0 ? BONE.foreL : BONE.foreR;
       const [ex, ey, ez] = JOINT[f];
       b.fixed(new THREE.CylinderGeometry(0.036, 0.036, 0.04, 8, 1, true), f, gold, ex, ey - 0.22, ez);
     }
+    if (near) for (let i = 0; i < 5; i++) b.fixed(new THREE.BoxGeometry(0.05, 0.008, 0.008), S, gold, 0, 1.15 + i * 0.04, chestZ + 0.004); // the corset lacing
+    b.fixed(new THREE.CylinderGeometry(0.11, 0.1, 0.05, 14), Hd, gold, 0, hy + 0.09, hz, -0.15);
+    b.fixed(new THREE.IcosahedronGeometry(0.075, near ? 2 : 1), Hd, c2, 0, hy + 0.175, hz - 0.012); // the pom-pom
+    for (let i = 0; i < 5; i++) feather(Hd, 0, hy + 0.1, hz - 0.03, 0.2, 0.04, -0.8 + i * 0.4, i % 2 ? c3 : c1);
   } else if (o === 'slapper') {
     const [ex, ey, ez] = JOINT[BONE.foreR];
     b.fixed(new THREE.BoxGeometry(0.012, 0.09, 0.13), BONE.foreR, 0xffffff, ex - 0.03, ey - 0.33, ez + 0.05, 0.3); // the cards
@@ -433,13 +583,64 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     b.fixed(new THREE.CylinderGeometry(0.032, 0.032, 0.21, 8), BONE.foreR, 0xdff2ff, ex, ey - 0.34, ez + 0.05);
     b.fixed(new THREE.CylinderGeometry(0.016, 0.016, 0.03, 8), BONE.foreR, 0x1e5fb8, ex, ey - 0.22, ez + 0.05);
   } else if (o === 'robot') {
+    // a silver box robot, as the Strip's costume acts are built: a boxy helmet with a lit visor and an antenna, a chest plate with
+    // buttons and a dial, ring joints at the shoulders, elbows and knees, box mitts and box boots
+    const steel = 0x8d939e;
+    const dark = 0x5d636e;
     b.fixed(new THREE.BoxGeometry(0.28, 0.3, 0.28), Hd, 0xb8bcc6, 0, hy + 0.01, hz);
     b.fixed(new THREE.BoxGeometry(0.21, 0.07, 0.02), Hd, 0x30e0ff, 0, hy + 0.02, hz + 0.145);
     b.fixed(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 5), Hd, 0x9aa0aa, 0, hy + 0.24, hz);
     b.fixed(new THREE.SphereGeometry(0.03, 6, 4), Hd, 0xff3030, 0, hy + 0.34, hz);
-    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.13, 0.13, 0.13), s > 0 ? BONE.armL : BONE.armR, 0x9aa0aa, s * 0.2, 1.33, 0);
+    for (const s of [-1, 1]) b.fixed(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), Hd, dark, s * 0.15, hy + 0.01, hz, 0, 0, Math.PI / 2); // ear discs
+    b.fixed(new THREE.CylinderGeometry(0.06, 0.065, 0.05, 10), Hd, dark, 0, 1.5, 0.004); // the neck ring
+    b.fixed(new THREE.BoxGeometry(0.32, 0.34, 0.1), S, steel, 0, 1.24, chestZ + 0.03); // the chest plate
+    for (let i = 0; i < 4; i++) b.fixed(new THREE.SphereGeometry(0.018, 8, 6), S, [0xff3b30, 0x34c759, 0x2f80ff, 0xffd60a][i], -0.105 + i * 0.07, 1.33, chestZ + 0.09);
+    b.fixed(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 14), S, dark, -0.08, 1.2, chestZ + 0.085, Math.PI / 2);
+    b.fixed(new THREE.BoxGeometry(0.14, 0.05, 0.015), S, 0x30e0ff, 0.07, 1.2, chestZ + 0.082);
+    for (let i = 0; i < 3; i++) b.fixed(new THREE.BoxGeometry(0.2, 0.01, 0.012), S, dark, 0, 1.12 - i * 0.025, chestZ + 0.082);
+    b.fixed(new THREE.BoxGeometry(0.34, 0.09, 0.22), BONE.hips, dark, 0, 0.98, 0.0); // the belt box
+    for (const s of [-1, 1]) {
+      const up = s > 0 ? BONE.armL : BONE.armR;
+      const fore = s > 0 ? BONE.foreL : BONE.foreR;
+      const sh = s > 0 ? BONE.shinL : BONE.shinR;
+      const [ex, ey, ez] = JOINT[fore];
+      const [kx] = JOINT[sh];
+      b.fixed(new THREE.BoxGeometry(0.13, 0.13, 0.13), up, steel, s * 0.2, 1.33, 0); // shoulder blocks
+      b.fixed(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 10), fore, dark, ex, ey, ez, 0, 0, Math.PI / 2);
+      b.fixed(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 10), fore, dark, ex, ey - 0.2, ez); // wrist ring
+      b.fixed(new THREE.BoxGeometry(0.085, 0.1, 0.095), fore, steel, ex + s * 0.006, ey - 0.3, ez + 0.006); // the mitt
+      b.fixed(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 10), sh, dark, kx, 0.49, 0.008, 0, 0, Math.PI / 2); // the knee ring
+      b.fixed(new THREE.BoxGeometry(0.115, 0.075, 0.3), sh, dark, kx, 0.04, 0.06); // the boot
+    }
   } else if (o === 'statue') {
-    b.fixed(new THREE.TorusGeometry(0.1, 0.016, 5, 14), Hd, 0xa8822a, 0, hy + 0.05, hz - 0.01, Math.PI / 2 - 0.2);
+    // a living Statue of Liberty (verdigris green, or gold): a spiked crown, a draped toga with a sash, the torch held high, a tablet
+    const verd = L.pal.top === 0x6fae9d;
+    const cloth = verd ? 0x8fc9b6 : 0xe6cf8a;
+    const trim = verd ? 0x4f8f80 : 0xa8822a;
+    const flame = 0xffa626;
+    b.fixed(new THREE.TorusGeometry(0.098, 0.014, 5, 14), Hd, trim, 0, hy + 0.075, hz - 0.005, Math.PI / 2 - 0.08);
+    const rays = near ? 7 : 5;
+    for (let i = 0; i < rays; i++) {
+      const a = (-0.5 + i / (rays - 1)) * 2.5 + Math.PI; // across the back and sides of the crown, as the real one
+      const tilt = 0.7;
+      b.fixed(new THREE.ConeGeometry(0.014, 0.15, 5), Hd, trim, Math.sin(a) * 0.12, hy + 0.12, hz - 0.005 + Math.cos(a) * 0.12, 0, a - Math.PI / 2, -tilt);
+    }
+    b.fixed(new THREE.CylinderGeometry(0.175, 0.23, 0.56, 16, 1, true), BONE.hips, cloth, 0, 0.7, 0, 0, 0, 0, 1, 1, 0.8); // the toga skirt
+    b.fixed(new THREE.CylinderGeometry(0.178, 0.178, 0.03, 16, 1, true), BONE.hips, trim, 0, 0.995, 0, 0, 0, 0, 1, 1, 0.74);
+    b.fixed(new THREE.BoxGeometry(0.09, 0.6, 0.014), S, cloth, 0.02, 1.22, chestZ + 0.014, 0, 0, 0.62); // the sash
+    b.fixed(new THREE.SphereGeometry(1, 10, 6), S, cloth, 0.17, 1.38, 0.0, 0, 0, 0, 0.1, 0.07, 0.11); // the drape over the shoulder
+    const [fx, fy, fz] = JOINT[BONE.foreR];
+    b.fixed(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8), BONE.foreR, trim, fx, fy - 0.39, fz + 0.02); // the torch
+    b.fixed(new THREE.CylinderGeometry(0.048, 0.024, 0.06, 10), BONE.foreR, verd ? 0x7ab8a5 : 0xc8a24a, fx, fy - 0.58, fz + 0.02);
+    b.fixed(new THREE.ConeGeometry(0.04, 0.15, 8), BONE.foreR, flame, fx, fy - 0.68, fz + 0.02, Math.PI);
+    const [tx, ty, tz] = JOINT[BONE.foreL];
+    b.fixed(new THREE.BoxGeometry(0.2, 0.27, 0.035), BONE.foreL, trim, tx - 0.01, ty - 0.2, tz + 0.09, -0.35); // the tablet
+    b.fixed(new THREE.BoxGeometry(0.16, 0.22, 0.04), BONE.foreL, cloth, tx - 0.01, ty - 0.2, tz + 0.092, -0.35);
+  } else if (o === 'drummer') {
+    for (const f of [BONE.foreL, BONE.foreR]) {
+      const [ex, ey, ez] = JOINT[f];
+      b.fixed(new THREE.CylinderGeometry(0.0085, 0.0065, 0.38, 6), f, 0xd9b27c, ex, ey - 0.43, ez + 0.02); // the sticks
+    }
   }
   if (L.camera) {
     b.fixed(new THREE.BoxGeometry(0.13, 0.085, 0.065), S, 0x1c1f28, 0, 1.16, chestZ + 0.045);
@@ -587,7 +788,25 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   }
   if (isAC) rightArm.rotation.x = -1.1;
 
-  return { group: g, leftArm, rightArm, leftLeg, rightLeg, head, hips, spine, leftFore, rightFore, leftShin, rightShin, cigMesh, flashMat };
+  // a street act's tip bucket (the drummer's whole kit), standing on the pavement in front of them
+  let tipMesh: THREE.Mesh | null = null;
+  const tipMouth = new THREE.Vector3();
+  if (outfit === 'drummer') {
+    tipMesh = new THREE.Mesh(drumKitGeo(), actMat());
+    tipMouth.set(0.9, 0.33, 0.35);
+  } else if (outfit === 'elvis' || outfit === 'showgirl' || outfit === 'robot' || outfit === 'statue') {
+    tipMesh = new THREE.Mesh(tipBucketGeo(), actMat());
+    const side = seed % 2 ? 1 : -1;
+    tipMesh.position.set(side * 0.62, outfit === 'statue' ? -0.5 : 0, outfit === 'statue' ? 0.95 : 0.55);
+    tipMesh.rotation.y = side * -0.5;
+    tipMouth.set(tipMesh.position.x, tipMesh.position.y + 0.32, tipMesh.position.z);
+  }
+  if (tipMesh) {
+    tipMesh.castShadow = true;
+    g.add(tipMesh);
+  }
+
+  return { group: g, leftArm, rightArm, leftLeg, rightLeg, head, hips, spine, leftFore, rightFore, leftShin, rightShin, cigMesh, flashMat, tipMesh, tipMouth };
 }
 
 /** A driver for a car seat: seated, leaning back a little, both hands up on the wheel. */
@@ -658,6 +877,8 @@ export class StripCrowdSystem {
    */
   public hold = false;
   private pursuerSeq = 0;
+  /** Dollar bills in flight into a street act's bucket (a few at most; the meshes are reused). */
+  private readonly bills: Array<{ m: THREE.Mesh; p: PerformerNPC | null; t: number; from: THREE.Vector3; to: THREE.Vector3; spin: number }> = [];
   private readonly scene: THREE.Scene;
 
   private readonly config: CrowdConfig;
@@ -718,6 +939,8 @@ export class StripCrowdSystem {
         speechSprite: null,
         speechTimer: 0,
         chatterTimer: 3 + idx * 2.3,
+        tipTimer: 5 + ((idx * 3.7) % 9),
+        thanks: 0,
       });
       if (++batch % 6 === 0) yield;
     }
@@ -1018,6 +1241,33 @@ export class StripCrowdSystem {
     this.setSpeech(tourist, text, duration);
   }
 
+  /** Bills float into the act's bucket from the street side (the passers-by tipping; also how a tip shows when Lou works the crowd). */
+  public tipPerformer(p: PerformerNPC, n = 1): void {
+    if (!p.tipMesh || !p.tipMouth) return;
+    for (let k = 0; k < n; k++) {
+      let b = this.bills.find((x) => x.t >= 1 && !x.m.visible);
+      if (!b) {
+        if (this.bills.length >= 6) return;
+        const m = new THREE.Mesh(billGeo, billMaterial());
+        m.visible = false;
+        this.scene.add(m);
+        this.bills.push((b = { m, p: null, t: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), spin: 0 }));
+      }
+      p.mesh.updateWorldMatrix(true, false);
+      b.to.copy(p.tipMouth).applyMatrix4(p.mesh.matrixWorld);
+      // from a passer-by's hand: out on the street side (the act faces its audience), a little to the side, about waist height
+      const a = (Math.random() - 0.5) * 1.4;
+      const r = 1.5 + Math.random() * 1.1;
+      tmpV.set(Math.sin(a) * r, 0, Math.cos(a) * r).applyQuaternion(p.mesh.quaternion);
+      b.from.copy(p.mesh.position).add(tmpV);
+      b.from.y = p.mesh.position.y + 1.05;
+      b.p = p;
+      b.t = 0 - k * 0.22;
+      b.spin = (Math.random() - 0.5) * 9;
+      b.m.visible = false;
+    }
+  }
+
   public showPerformerSpeech(p: PerformerNPC, text: string, duration = 3.0): void {
     this.setSpeech(p, text, duration, '#ff7ac8');
   }
@@ -1187,17 +1437,27 @@ export class StripCrowdSystem {
       const near = p.mesh.position.distanceToSquared(catPos) < 90 * 90;
       p.mesh.visible = near;
       if (!near) continue;
-      if (p.kind !== 'statue' && p.kind !== 'robot') idleRig(p, elapsed * 1.4, p.id + 5, dt);
+      if (p.kind !== 'statue' && p.kind !== 'robot' && p.kind !== 'drummer') idleRig(p, elapsed * 1.4, p.id + 5, dt);
+      p.tipTimer -= dt;
+      if (p.tipTimer <= 0) {
+        p.tipTimer = 7 + Math.random() * 11;
+        if (p.mesh.position.distanceToSquared(catPos) < 30 * 30) this.tipPerformer(p);
+      }
       // Idle performance loops
       if (p.kind === 'elvis') {
         p.rightArm.rotation.x = -1.4 + Math.sin(elapsed * 3 + p.id) * 0.5;
         p.rightArm.rotation.z = -0.3;
         p.leftLeg.rotation.z = Math.max(0, Math.sin(elapsed * 6 + p.id)) * 0.25;
-        p.mesh.position.y = Math.abs(Math.sin(elapsed * 6)) * 0.02;
+        p.hips.position.y += Math.abs(Math.sin(elapsed * 6)) * 0.02;
       } else if (p.kind === 'showgirl') {
-        p.leftArm.rotation.z = 0.9 + Math.sin(elapsed * 1.6 + p.id) * 0.15;
-        p.rightArm.rotation.z = -0.9 - Math.sin(elapsed * 1.6 + p.id) * 0.15;
-        p.head.rotation.y = Math.sin(elapsed * 0.8 + p.id) * 0.3;
+        // arms wide and up as for a photo, the hips swaying: the plumes move with her
+        const w = Math.sin(elapsed * 1.3 + p.id);
+        p.leftArm.rotation.z = 1.25 + w * 0.3;
+        p.rightArm.rotation.z = -1.25 + w * 0.3;
+        p.leftFore.rotation.x = p.rightFore.rotation.x = -0.35;
+        p.hips.rotation.z = w * 0.07;
+        p.spine.rotation.z = -w * 0.05;
+        p.head.rotation.set(0, Math.sin(elapsed * 0.8 + p.id) * 0.3, w * 0.06);
       } else if (p.kind === 'robot') {
         // jerky robot dance: arms snap between poses on a beat
         const beat = Math.floor(elapsed * 2.5 + p.id) % 4;
@@ -1208,10 +1468,31 @@ export class StripCrowdSystem {
         p.head.rotation.y = [0.4, -0.4, 0, 0][beat];
       } else if (p.kind === 'statue') {
         // frozen pose; every ~9 s a tiny bow
-        p.rightArm.rotation.x = -1.2;
-        p.leftArm.rotation.z = 0.3;
+        p.rightArm.rotation.set(-2.85, 0, -0.18);
+        p.rightFore.rotation.x = -0.12;
+        p.leftArm.rotation.set(-0.6, 0, 0.12);
+        p.leftFore.rotation.x = -1.35;
         const c = (elapsed + p.id * 3) % 9;
         p.head.rotation.x = c < 0.8 ? Math.sin((c / 0.8) * Math.PI) * 0.35 : 0;
+      } else if (p.kind === 'drummer') {
+        // on the crate, knees up, sticks going on the three buckets (left, left, right, a break, then the pair)
+        const t = elapsed * 5.2 + p.id * 1.7;
+        const beat = Math.floor(t) % 8;
+        const ph = t % 1;
+        const hit = (n: number) => (beat === n ? Math.max(0, 1 - ph * 2.6) : 0); // the stick is up right after a strike and comes down
+        const l = hit(0) + hit(1) + hit(4) * 0.6 + hit(6) * 0.6 + hit(7) * 0.6;
+        const r = hit(2) + hit(3) * 0.7 + hit(5) + hit(6) * 0.6 + hit(7) * 0.6;
+        p.hips.position.set(0, 0.385, -0.03);
+        p.hips.rotation.set(0, 0, 0);
+        p.leftLeg.rotation.set(-1.79, 0.1, 0);
+        p.rightLeg.rotation.set(-1.79, -0.1, 0);
+        p.leftShin.rotation.x = p.rightShin.rotation.x = 1.5;
+        p.spine.rotation.set(0.28 + Math.sin(t * 2) * 0.02, Math.sin(elapsed * 0.9 + p.id) * 0.1, 0);
+        p.leftArm.rotation.set(-0.62 - l * 0.38, 0, 0.2 + l * 0.05);
+        p.rightArm.rotation.set(-0.62 - r * 0.38, 0, -0.2 - r * 0.05);
+        p.leftFore.rotation.x = -0.5 - l * 0.55;
+        p.rightFore.rotation.x = -0.5 - r * 0.55;
+        p.head.rotation.set(0.12 + Math.sin(t * 2) * 0.05, Math.sin(elapsed * 0.6 + p.id) * 0.4, Math.sin(t) * 0.04);
       } else if (p.kind === 'water') {
         p.rightArm.rotation.x = -1.2 - Math.max(0, Math.sin(elapsed * 2.2 + p.id)) * 1.1;
         p.head.rotation.y = Math.sin(elapsed * 0.9 + p.id) * 0.6;
@@ -1220,12 +1501,42 @@ export class StripCrowdSystem {
         p.rightArm.rotation.x = -0.9 + slap * 0.5;
         p.head.rotation.y = Math.sin(elapsed * 1.3 + p.id) * 0.5;
       }
+      if (p.thanks > 0) {
+        p.thanks = Math.max(0, p.thanks - dt * 1.4);
+        const k = Math.sin((1 - p.thanks) * Math.PI);
+        if (p.kind === 'elvis') p.leftArm.rotation.set(-0.5 * k, 0, 0.35 * k + 0.07); // a hand to the heart
+        if (p.kind !== 'drummer') p.head.rotation.x += 0.38 * k; // a nod of thanks
+        if (p.kind === 'statue') p.leftArm.rotation.z = 0.12 + 0.5 * k; // the one flicker of life
+      }
+      if (p.tipMesh && p.kind !== 'drummer') {
+        const s = 1 + 0.07 * Math.max(0, Math.sin(Math.min(1, p.thanks * 1.6) * Math.PI));
+        p.tipMesh.scale.set(s, 1 / s ** 0.5, s);
+      }
       p.chatterTimer -= dt;
       if (p.chatterTimer <= 0 && p.mesh.position.distanceTo(catPos) < 26) {
         p.chatterTimer = 9 + Math.random() * 8;
         const lines = PERFORMER_LINES[p.kind];
         this.setSpeech(p, lines[Math.floor(Math.random() * lines.length)], 2.8, '#ff7ac8');
       }
+    }
+
+    for (const b of this.bills) {
+      if (b.t >= 1 || !b.p) {
+        b.m.visible = false;
+        continue;
+      }
+      b.t += dt / 0.75;
+      if (b.t < 0) continue;
+      if (b.t >= 1) {
+        b.m.visible = false;
+        b.p.thanks = 1;
+        continue;
+      }
+      const u = b.t;
+      b.m.visible = b.p.mesh.visible;
+      b.m.position.lerpVectors(b.from, b.to, u);
+      b.m.position.y += Math.sin(u * Math.PI) * 0.45; // a little toss
+      b.m.rotation.set(u * b.spin * 0.5, u * b.spin, u * b.spin * 0.7);
     }
 
     for (const g of this.guards) {

@@ -1201,6 +1201,7 @@ const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) =
   robot: { name: 'robot', says: (c) => `*beep boop* TIP SPLIT: $${c}` },
   statue: { name: 'living statue', says: (c) => `*slips you $${c} without moving*` },
   water: { name: 'water seller', says: (c) => `Water money! Your cut: $${c}` },
+  drummer: { name: 'bucket drummer', says: (c) => `*ba-da-boom* Bucket money! Your cut: $${c}` },
 };
 
 function triggerBeg(): void {
@@ -1245,6 +1246,7 @@ function triggerBeg(): void {
         emit('tip', { amount: cut });
         sfx.playCash();
         crowd.showPerformerSpeech(performer, PERFORMER_ACT[performer.kind].says(cut), 3);
+        crowd.tipPerformer(performer, 3); // the crowd Lou worked drops bills in the bucket
         showToast(`Worked the crowd with the ${PERFORMER_ACT[performer.kind].name} — +$${cut}`);
         goals.check(S);
       }
