@@ -2438,6 +2438,10 @@ const camRight = new THREE.Vector3();
 const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
+/** The chase camera follows its target at 6 per second (a lag of speed / 6 metres); aim ahead by 85% of that lag. */
+const CHASE_LEAD = 0.85 / 6;
+/** Extra distance (m) the chase camera pulls back at top speed. */
+const CHASE_PULLBACK = 2.2;
 
 /** Check build: stop the real-time loop for good; from here the world moves only through the hooks below, and performance.now() reads the sim clock. */
 function freezeSim(): void {
@@ -2750,7 +2754,9 @@ function step(now: number, render = true): void {
   const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
   const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
-  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam);
+  // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
+  const camLead = driving.active ? CHASE_LEAD : 0;
+  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
   camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : Math.min(1, (riding || driving.active ? 6 : 10) * dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
@@ -2771,7 +2777,7 @@ function step(now: number, render = true): void {
     camYaw += dy * Math.min(1, dt * 3);
     camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, Math.min(1, dt * 3));
   }
-  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * 3.5 : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
   const horiz = Math.cos(camPitch) * dist;
   camWant.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * dist), camTarget.z + Math.cos(camYaw) * horiz);
   // Keep the camera on the cat's side of walls and under ceilings; ease back out once clear.
