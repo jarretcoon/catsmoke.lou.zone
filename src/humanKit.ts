@@ -92,6 +92,9 @@ export interface Recipe {
   arms: ArmWear;
   skirt: 'none' | 'skirt' | 'dress';
   hair: HairStyle;
+  /** hair length factor (a bob 0.5 … long 1.2) and fullness (0.95 … 1.07), as the crowd shader draws them; 1 = as built */
+  hairLen?: number;
+  hairWid?: number;
   hat: Hat;
   collar: boolean;
   jacket: boolean;
@@ -138,6 +141,8 @@ const limb = (r1: number, rm: number, r2: number, len: number, mid: number, seg:
     pts.push(new THREE.Vector2(1e-4, r1 * 0.75));
     return new THREE.LatheGeometry(pts, seg);
   });
+/** A lock of hair: a tapered strand hanging down from y = 0 (round at the root, a point at the tip); flatten it with the part's z scale. */
+const lockG = (w: number, len: number, seg: number) => limb(w, w * 1.08, w * 0.4, len, 0.35, seg);
 /** Pick by level of detail: near, mid, far. */
 const Q = (b: Body, near: number, mid: number, far: number) => (b.lod === 0 ? near : b.lod === 1 ? mid : far);
 
@@ -174,9 +179,9 @@ function headGeo(lod: number): THREE.BufferGeometry {
   });
 }
 /** A hair cap that follows the head, cut at a hairline (front high, low at the nape). */
-function hairCap(lod: number, puff: number, line: number): THREE.BufferGeometry {
-  return prim(`cap${lod}|${puff}|${line}`, () => {
-    const g = new THREE.SphereGeometry(1, [24, 11, 8][lod], [12, 5, 3][lod], 0, Math.PI * 2, 0, Math.PI * line);
+function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, phiLen = Math.PI * 2): THREE.BufferGeometry {
+  return prim(`cap${lod}|${puff}|${line}|${from}|${phi0}|${phiLen}`, () => {
+    const g = new THREE.SphereGeometry(1, [24, 11, 8][lod], [12, 5, 3][lod], phi0, phiLen, Math.PI * from, Math.PI * (line - from));
     g.rotateX(-0.42);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -185,7 +190,9 @@ function hairCap(lod: number, puff: number, line: number): THREE.BufferGeometry 
       let z = p.getZ(i);
       if (z < 0) z *= 1.1;
       if (Math.abs(x) > 0.75) x = Math.sign(x) * (0.75 + (Math.abs(x) - 0.75) * 0.8);
-      p.setXYZ(i, x * HEAD_R[0] * puff, y * HEAD_R[1] * (puff * 0.5 + 0.5), z * HEAD_R[2] * puff);
+      // a lumpy surface and an uneven rim: hair is never a perfect dome
+      const k = 1 + 0.03 * Math.sin(x * 9.3 + 1.7) * Math.sin(z * 8.1 - y * 4.7) + 0.02 * Math.sin(y * 11 + x * 3.7);
+      p.setXYZ(i, x * HEAD_R[0] * puff * k, y * HEAD_R[1] * (puff * 0.5 + 0.5) * k, z * HEAD_R[2] * puff * k);
     }
     g.computeVertexNormals();
     g.translate(HEAD_C[0], HEAD_C[1] + 0.006, HEAD_C[2] - 0.006);
@@ -217,6 +224,8 @@ const _s = new THREE.Vector3();
 
 export class Body {
   readonly parts: Part[] = [];
+  /** NPC hair length and fullness (see Recipe) */
+  hairK: [number, number] | null = null;
   opt = 0;
   prop = 0;
   constructor(readonly lod: number) {}
@@ -320,30 +329,69 @@ const capOf = (style: HairStyle) => (style === 'buzz' ? [1.035, 0.5] : [1.085, 0
 /** The cap of hair most styles share. */
 function hairBase(b: Body, style: HairStyle): void {
   if (style === 'bald') {
-    b.add(torus(0.082, 0.016, Math.PI, Q(b, 5, 3, 3), Q(b, 12, 6, 5)), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] - 0.005, HEAD_C[2] - 0.01, -Math.PI / 2, 0, 0, 1, 1.18, 1);
+    // bald on top, with a band of hair round the sides and back
+    if (b.lod < 2) b.add(hairCap(b.lod, 1.06, 0.64, 0.44, Math.PI / 2 + 1.15, Math.PI * 2 - 2.3), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
     return;
   }
   if (style === 'curly') {
-    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.022, 0, 0, 0, HEAD_R[0] * 1.32, HEAD_R[1] * 0.98, HEAD_R[2] * 1.28);
+    // a core and a ring of curls round it (a smooth ball looked like a helmet)
+    const k = b.lod === 2 ? 1 : 0.94;
+    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
+    const n = Q(b, 24, 7, 0);
+    for (let i = 0; i < n; i++) {
+      const ny = 0.96 - 1.3 * ((i + 0.5) / n);
+      const rh = Math.sqrt(1 - ny * ny);
+      const az = i * 2.39996;
+      const px = rh * Math.sin(az);
+      const pz = rh * Math.cos(az);
+      if (pz > 0.1 && ny < 0.74) continue; // the face stays clear
+      const r = (b.lod === 0 ? 0.027 : 0.038) + 0.008 * Math.abs(Math.sin(i * 2.7));
+      b.add(ell(r, r * 0.95, r, Q(b, 6, 5, 4), Q(b, 4, 4, 3)), BONE.head, SLOT.hair, WHITE, px * HEAD_R[0] * 1.27, HEAD_C[1] + 0.035 + ny * HEAD_R[1] * 1.05, HEAD_C[2] - 0.022 + pz * HEAD_R[2] * 1.3);
+    }
     return;
   }
   const [puff, line] = capOf(style);
   b.add(hairCap(b.lod, puff, line), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
 }
-/** What a style adds on top of the cap: a fringe, long hair, a ponytail, a bun. */
+/** What a style adds on top of the cap: a fringe, locks of long hair, a ponytail, a bun. */
 function hairStyle(b: Body, style: HairStyle): void {
   const near = b.lod === 0;
   const H = SLOT.hair;
   const [cx, cy, cz] = HEAD_C;
-  if (style === 'side') b.add(ell(0.07, 0.025, 0.05, Q(b, 10, 5, 4), Q(b, 6, 3, 3)), BONE.head, H, WHITE, 0.02, cy + 0.095, cz + 0.06, -0.5, 0, -0.25);
-  else if (style === 'short' && near) b.add(ell(0.06, 0.02, 0.04, 10, 5), BONE.head, H, WHITE, -0.01, cy + 0.098, cz + 0.055, -0.6, 0, 0.1);
-  else if (style === 'long') {
-    b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 7, 5), Q(b, 8, 4, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
-    if (b.lod < 2) for (const s of [-1, 1]) b.add(ell(0.022, 0.1, 0.05, Q(b, 8, 5, 4), Q(b, 6, 3, 3)), BONE.head, H, WHITE, s * 0.08, cy - 0.06, cz - 0.01, 0, 0, s * 0.08);
+  if (style === 'side') {
+    b.add(ell(0.078, 0.03, 0.056, Q(b, 10, 5, 4), Q(b, 6, 3, 3)), BONE.head, H, WHITE, 0.02, cy + 0.097, cz + 0.06, -0.5, 0, -0.25);
+    if (near) for (const s of [-1, 1]) b.add(lockG(0.014, 0.075, 6), BONE.head, H, WHITE, s * 0.087, cy + 0.03, cz - 0.01, 0, 0, s * 0.04, 1, 1, 0.5); // sideburns
+  } else if (style === 'short' && near) {
+    // a fringe of five short locks and a tapered nape
+    for (let i = 0; i < 5; i++) {
+      const t = (i - 2) / 2;
+      b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
+    }
+    b.add(ell(0.07, 0.028, 0.024, 10, 5), BONE.head, H, WHITE, 0, cy - 0.07, cz - 0.075);
+    for (const s of [-1, 1]) b.add(lockG(0.013, 0.06, 6), BONE.head, H, WHITE, s * 0.088, cy + 0.03, cz - 0.008, 0, 0, s * 0.03, 1, 1, 0.5);
+  } else if (style === 'long') {
+    if (near) {
+      // seven locks across the back, flaring a little, and a lock each side of the face, tucked behind the ears
+      b.add(ell(HEAD_R[0] * 1.08, 0.14, 0.05, 10, 6), BONE.head, H, 0xcfcfcf, cx, cy - 0.05, cz - 0.07);
+      for (let i = 0; i < 7; i++) {
+        const t = (i - 3) / 3;
+        b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), 7), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
+      }
+      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, 7), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
+    } else {
+      b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 8, 5), Q(b, 8, 5, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
+      if (b.lod < 2) for (const s of [-1, 1]) b.add(ell(0.022, 0.1, 0.05, 6, 4), BONE.head, H, WHITE, s * 0.08, cy - 0.06, cz - 0.01, 0, 0, s * 0.08);
+    }
   } else if (style === 'pony') {
-    b.add(ell(0.035, 0.1, 0.038, Q(b, 10, 5, 4), Q(b, 7, 4, 3)), BONE.head, H, WHITE, 0, cy - 0.04, cz - 0.13, 0.35);
-    if (near) b.fixed(torus(0.022, 0.007, Math.PI * 2, 4, 10), BONE.head, 0xe84a7a, 0, cy + 0.03, cz - 0.112, 1.2);
-  } else if (style === 'bun') b.add(ell(0.045, 0.04, 0.045, Q(b, 10, 5, 4), Q(b, 7, 4, 3)), BONE.head, H, WHITE, 0, cy + 0.1, cz - 0.075);
+    // a high tail: out from the band, then falling in a fan
+    b.add(lockG(0.04, 0.085, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.065, cz - 0.1, 1.2, 0, 0, 1, 1, 0.85);
+    b.add(lockG(0.046, 0.24, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.05, cz - 0.165, 0.12, 0, 0, 1, 1, 0.8);
+    if (near) for (const s of [-1, 1]) b.add(lockG(0.03, 0.21, 7), BONE.head, H, WHITE, s * 0.026, cy + 0.052, cz - 0.165, 0.18, 0, s * 0.16, 1, 1, 0.75);
+    if (near) b.fixed(torus(0.03, 0.008, Math.PI * 2, 4, 10), BONE.head, 0xe84a7a, 0, cy + 0.058, cz - 0.128, 1.2);
+  } else if (style === 'bun') {
+    b.add(ell(0.054, 0.047, 0.054, Q(b, 10, 6, 5), Q(b, 7, 4, 3)), BONE.head, H, WHITE, 0, cy + 0.106, cz - 0.07);
+    if (near) b.fixed(torus(0.044, 0.006, Math.PI * 2, 4, 12), BONE.head, 0xe84a7a, 0, cy + 0.088, cz - 0.072, Math.PI / 2);
+  }
 }
 function hair(b: Body, style: HairStyle): void {
   hairBase(b, style);
@@ -679,7 +727,8 @@ export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number):
   const belly = r.female ? 0 : Math.min(1, Math.max(0, (r.heft - 1.1) / 0.16));
   core(b, r.female, belly);
   neckAndHead(b);
-  hair(b, r.hat !== 'none' && (r.hair === 'bun' || r.hair === 'curly') ? 'short' : r.hair);
+  if (r.hairLen !== undefined) b.hairK = [r.hairLen, r.hairWid ?? 1];
+  hair(b, r.hat !== 'none' && r.hair !== 'long' && r.hair !== 'pony' && r.hair !== 'bald' ? 'buzz' : r.hair);
   hat(b, r.hat, SLOT.fixed, hatCol);
   for (const s of [-1, 1]) {
     leg(b, s, r.skirt !== 'none' ? 'bare' : r.legs, r.shoe);
@@ -773,6 +822,14 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
   const list = b.parts.map((p) => {
     const g = p.g.clone().applyMatrix4(p.m);
     const n = g.attributes.position.count;
+    if (pal && b.hairK && p.slot === SLOT.hair && p.bone === BONE.head) {
+      const [len, wid] = b.hairK;
+      const pos = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < n; i++) {
+        const dy = pos.getY(i) - HEAD_C[1];
+        pos.setXYZ(i, pos.getX(i) * wid, dy < -0.03 ? HEAD_C[1] - 0.03 + (dy + 0.03) * len : pos.getY(i), HEAD_C[2] + (pos.getZ(i) - HEAD_C[2]) * (0.96 + 0.08 * (wid - 0.95) / 0.12));
+      }
+    }
     const aw = p.bone2 >= 0 ? (g.attributes.aW?.array as Float32Array | undefined) : undefined;
     g.deleteAttribute('aW');
     const col = new Float32Array(n * 3);
@@ -790,6 +847,7 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
       const alt = new Float32Array(n * 3);
       const isFace = p.flag === FLAG.face;
       const isPrint = p.flag === FLAG.print && p.slot === SLOT.top && (paint?.print ?? 0) > 0;
+      const isHair = p.slot === SLOT.hair && p.bone === BONE.head;
       _c2.setHex(isFace ? (paint?.brow ?? 0x2a1a10) : (paint?.printAcc ?? 0xffffff));
       for (let i = 0; i < n; i++) {
         si[i * 4] = p.bone;
@@ -799,7 +857,7 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
           sw[i * 4] = 1 - aw[i];
           sw[i * 4 + 1] = aw[i];
         }
-        pa[i * 4] = isFace ? 1 : isPrint ? 2 : 0;
+        pa[i * 4] = isFace ? 1 : isPrint ? 2 : isHair ? 3 : 0;
         pa[i * 4 + 1] = isFace ? (paint?.face ?? 0) : isPrint ? paint!.print : 0;
         alt.set([_c2.r, _c2.g, _c2.b], i * 3);
       }
@@ -938,6 +996,15 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   }
   return c;
 }
+// hair: fine light and dark strands that fan out from the crown and hang straight down, a little darker underneath
+vec3 pplHair(vec3 base, vec3 rest) {
+  vec3 q = (rest - vec3(${HEAD_C.join(', ')})) / vec3(${HEAD_R.join(', ')});
+  float a = atan(q.x, q.z + 0.0001);
+  float s = 0.5 * sin(a * 34.0 + sin(q.y * 26.0) * 0.6) + 0.5 * sin(a * 71.0 + q.y * 14.0);
+  float under = smoothstep(-1.4, 0.2, q.y);
+  float sheen = smoothstep(0.55, 1.0, q.y) * 0.08;
+  return base * (0.9 + 0.1 * s) * (0.8 + 0.2 * under) + sheen;
+}
 vec3 pplPrint(vec3 base, vec3 acc, vec3 rest, float kind) {
   float k = floor(kind + 0.5);
   if (k < 0.5) return base;
@@ -997,6 +1064,7 @@ export function npcMaterial(): THREE.MeshStandardMaterial {
         '#include <color_fragment>',
         `#include <color_fragment>
         if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
+        else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
         else if (vPaint.x > 1.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);`
       );
   };
@@ -1256,6 +1324,16 @@ void pplPose(inout vec3 p, inout vec3 n) {
   int pm = int(aPart.z + 0.5);
   if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
   if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
+  if (bi == 2 && aPart.y > 4.5 && aPart.y < 5.5) {
+    // hair has its own length (a bob to long) and fullness
+    float h1 = fract(sin(iStyle.y * 78.233 + iColA.w * 0.00007 + iColA.z * 0.000011) * 43758.5453);
+    float h2 = fract(h1 * 17.3);
+    float lenS = pplOn(${OPT.hLong}.0) ? 0.5 + 0.7 * h1 : pplOn(${OPT.hPony}.0) ? 0.75 + 0.5 * h1 : 0.92 + 0.16 * h1;
+    float dy = p.y - ${HEAD_C[1]};
+    if (dy < -0.03) p.y = ${HEAD_C[1]} - 0.03 + (dy + 0.03) * lenS;
+    p.x *= 0.95 + 0.12 * h2;
+    p.z = ${HEAD_C[2]} + (p.z - ${HEAD_C[2]}) * (0.96 + 0.08 * h2);
+  }
   float kid = iExtra.x;
   if (kid > 0.001 && bi == 2) {
     // a child's head is big for the body (the instance scale makes the height): grow it about the neck
@@ -1322,7 +1400,8 @@ export function crowdMaterial(): CrowdMaterial {
         vRest = position;
         bool pface = aPart.w > 0.5 && aPart.w < 1.5;
         bool pprint = aPart.w > 1.5 && ((pslot > 1.5 && pslot < 2.5) || pslot > 8.5);
-        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : 0.0, pface ? iStyle.y : iColB.w, 0.0, 0.0);
+        bool phair = pslot > 4.5 && pslot < 5.5 && aPart.x > 1.5 && aPart.x < 2.5;
+        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, 0.0, 0.0);
         vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -1335,6 +1414,7 @@ export function crowdMaterial(): CrowdMaterial {
         else {
           diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.025, 0.0, vRest.y - vCut);
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
+          else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
           else if (vPaint.x > 1.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
         }`
       )
@@ -1555,7 +1635,7 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   if (hr < 0.17) opts |= bit(OPT.capHat);
   else if (hr < 0.24) opts |= bit(OPT.wideHat);
   if (opts & (bit(OPT.capHat) | bit(OPT.wideHat))) {
-    if (opts & (bit(OPT.hBun) | bit(OPT.hCurly))) opts = (opts & ~(bit(OPT.hBun) | bit(OPT.hCurly))) | bit(OPT.hShort);
+    if (opts & (bit(OPT.hBun) | bit(OPT.hCurly) | bit(OPT.hShort))) opts = (opts & ~(bit(OPT.hBun) | bit(OPT.hCurly) | bit(OPT.hShort))) | bit(OPT.hBuzz);
     if (!(opts & bit(OPT.bag))) acc = pick(opts & bit(OPT.wideHat) ? [0xd8c49a, 0x2a2018, 0xf2efe6, 0xe6cf98] : CROWD_ACC);
   }
   if (R() < 0.22) face |= FACE.shades;
