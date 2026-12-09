@@ -231,7 +231,8 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
     const arm = -side * 1.2;
     box(m, x + l[0] * arm, y + height - 0.3, z + l[1] * arm, 0.2, 0.2, 2.6, yaw);
     box(m, x + l[0] * arm * 2, y + height - 0.45, z + l[1] * arm * 2, 0.7, 0.2, 0.4, yaw);
-    out.entity({ id: eid, kind: 'pole', prim: 'P16', role: 'solid', lit: true, height, at: [x, y, z] });
+    // the lamp head's centre and the way the pole runs: the district puts the glow and the light there (a lamp that is lit is drawn lit)
+    out.entity({ id: eid, kind: 'pole', prim: 'P16', role: 'solid', lit: true, height, yaw, lamp: [x + l[0] * arm * 2, y + height - 0.45, z + l[1] * arm * 2], at: [x, y, z] });
     out.collide(eid, 'pole', 0, 'box', [x - out.ox, y, z - out.oz, 0.3, height, 0.3]);
     (out.dressing['pole.phase'] ??= []).push(dress01(eid, seed));
   }
@@ -257,8 +258,15 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const m = out.mesh(eid, 'signal');
     const yaw = Math.atan2(d[1], d[0]);
     box(m, x, y, z, 0.25, 6.0, 0.25, yaw);
-    box(m, x + l[0] * hw * 0.9, y + 5.2, z + l[1] * hw * 0.9, 0.35, 0.9, 0.3, yaw);
-    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', at: [x, y, z] });
+    // a mast arm over the lanes with a head over every third of it (40 ft arms are what a six-lane boulevard has)
+    box(m, x + l[0] * hw * 0.5, y + 5.95, z + l[1] * hw * 0.5, 0.18, 0.18, hw + 0.2, yaw);
+    const heads: [number, number, number][] = [];
+    for (const f of [0.35, 0.65, 0.95]) {
+      box(m, x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f, 0.35, 0.9, 0.3, yaw);
+      heads.push([x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f]);
+    }
+    // the heads' centres, and the unit vector they face (back along the approach); `phase` says which street they serve: 0 runs east-west, 1 north-south
+    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: Math.abs(d[0]) >= Math.abs(d[1]) ? 0 : 1, at: [x, y, z] });
     out.collide(eid, 'signal', 0, 'box', [x - out.ox, y, z - out.oz, 0.25, 6.0, 0.25]);
   }
 }
