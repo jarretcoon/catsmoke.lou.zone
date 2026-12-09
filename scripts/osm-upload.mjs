@@ -60,7 +60,8 @@ const md5 = (buf) => crypto.createHash('md5').update(buf).digest('hex');
 
 async function send(creds, endpoint, method, key, body, type) {
   const { url, headers } = objectRequest({ creds, endpoint, method, key, body });
-  const h = { ...headers, 'user-agent': UA };
+  // Cloudflare compresses XML for a client that allows it, and then HEAD shows the compressed size and a weak ETag: ask for the stored bytes.
+  const h = { ...headers, 'user-agent': UA, 'accept-encoding': 'identity' };
   if (body) h['content-type'] = type;
   let last;
   for (let attempt = 1; attempt <= 4; attempt++) {

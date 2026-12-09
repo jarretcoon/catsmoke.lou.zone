@@ -38,7 +38,7 @@ async function bucket(seed = new Map()) {
       const h = req.headers;
       const m = /^AWS4-HMAC-SHA256 Credential=([^/]+)\/(\d{8})\/auto\/s3\/aws4_request, SignedHeaders=([^,]+), Signature=([0-9a-f]{64})$/.exec(h.authorization ?? '');
       const expected = m && sigv4({ method: req.method, canonicalUri: req.url, headers: Object.fromEntries(m[3].split(';').map((n) => [n, h[n]])), payloadHash: h['x-amz-content-sha256'], accessKeyId: FAKE.accessKeyId, secretAccessKey: FAKE.secretAccessKey, region: 'auto', service: 's3', amzDate: h['x-amz-date'] });
-      const entry = { method: req.method, url: req.url, signed: Boolean(m) && m[3] === 'host;x-amz-content-sha256;x-amz-date', valid: Boolean(m) && expected.endsWith(m[4]) && m[1] === FAKE.accessKeyId, bodyOk: req.method !== 'PUT' || hex(body) === h['x-amz-content-sha256'] };
+      const entry = { method: req.method, url: req.url, signed: Boolean(m) && m[3] === 'host;x-amz-content-sha256;x-amz-date', valid: Boolean(m) && expected.endsWith(m[4]) && m[1] === FAKE.accessKeyId, bodyOk: req.method !== 'PUT' || hex(body) === h['x-amz-content-sha256'], identity: h['accept-encoding'] === 'identity' };
       log.push(entry);
       if (!entry.valid) {
         res.writeHead(403).end();
@@ -159,6 +159,7 @@ test('U4 upload: HEAD then PUT only what is missing, every request signed and in
     for (const r of b.log) {
       assert.ok(['HEAD', 'PUT'].includes(r.method), `method ${r.method}`);
       assert.ok(r.signed && r.valid && r.bodyOk, `${r.method} ${r.url}: signed ${r.signed}, valid ${r.valid}, body ${r.bodyOk}`);
+      assert.ok(r.identity, `${r.method} ${r.url}: must ask for the stored bytes (accept-encoding: identity): R2 compresses XML otherwise and HEAD then shows another size and a weak ETag`);
       assert.match(r.url, /^\/smoking-cat\/osm-raw\/2026-12-08\//);
     }
     assert.deepEqual(b.log.map((r) => r.method).sort(), ['HEAD', 'HEAD', 'PUT', 'PUT']);
