@@ -340,6 +340,11 @@ export interface WelcomeSignOptions {
    * Strip keeps them (default true).
    */
   people?: boolean;
+  /**
+   * The three palms on the walk's centreline at its ends (the compressed Strip's dressing). The real walk is clear down the middle, so the real-scale sign
+   * (districts/s1Boulevard) leaves them out and plants the two tall palms that flank the sign itself (districts/s1Welcome); the Strip keeps them (default true).
+   */
+  centrePalms?: boolean;
 }
 
 export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {}): void {
@@ -417,9 +422,11 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
       noteParkedCar(b, cc.group, k, c, cc.length, b.collider(-1.2, 0.7, z - cc.length / 2, z + cc.length / 2, 0, 1.55));
     }
   }
-  palmInto(mg, 0, zLot1 + 4.2, 6.6, 304);
-  palmInto(mg, 0, zIsl1 - 2.2, 6.8, 303);
-  palmInto(mg, 0.2, zIsl0 + 1.6, 6.4, 301);
+  if (opts.centrePalms !== false) {
+    palmInto(mg, 0, zLot1 + 4.2, 6.6, 304);
+    palmInto(mg, 0, zIsl1 - 2.2, 6.8, 303);
+    palmInto(mg, 0.2, zIsl0 + 1.6, 6.4, 301);
+  }
 
   // ---------------------------------------------------------------- the sign
   const signG = new THREE.Group();

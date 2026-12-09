@@ -256,6 +256,8 @@ export interface Furniture {
   meshes: THREE.Mesh[];
   /** Lamp head positions (district-local): the district hangs a light on each. */
   lamps: [number, number, number][];
+  /** The ground under each lamp head (district-local x, the pole's base height, z): where the district puts a pool of light. */
+  pools: [number, number, number][];
   /** The materials that glow at night (register with `b.nightGlow`). */
   glowing: THREE.MeshStandardMaterial[];
   /** Sets every lens for time t (the district calls it from `b.every`). */
@@ -284,6 +286,7 @@ function lensQuad(q: Quads, cx: number, cy: number, cz: number, fx: number, fz: 
 export function createFurniture(d: District, res: ResourceScope): Furniture {
   const lamp: Quads = { pos: [], idx: [] };
   const lamps: [number, number, number][] = [];
+  const pools: [number, number, number][] = [];
   const lens = new Map<string, Quads>();
   const heads: { phase: 0 | 1 }[] = [];
   for (const e of d.entities) {
@@ -298,6 +301,8 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
       for (const [px, pz] of p) lamp.pos.push(px, y - 0.04, pz);
       lamp.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       lamps.push([x - d.origin.x, y - 0.3, z - d.origin.z]);
+      const at = Array.isArray(e.at) ? (e.at as [number, number, number]) : null;
+      pools.push([x - d.origin.x, at ? at[1] : y - ((e.height as number) ?? 9), z - d.origin.z]);
     } else if (e.kind === 'signal' && Array.isArray(e.heads)) {
       const [fx, fz] = e.face as [number, number];
       const phase = (e.phase as 0 | 1) ?? 0;
@@ -340,6 +345,7 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
   return {
     meshes,
     lamps,
+    pools,
     glowing,
     update(t) {
       for (const [key, m] of lensMats) {

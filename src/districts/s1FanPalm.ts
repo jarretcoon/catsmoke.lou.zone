@@ -12,10 +12,35 @@ export interface FanPalmMats {
   frond: THREE.Material[];
 }
 
+/** Metres of trunk one picture covers (the picture holds about eleven leaf-base rings). */
+const TRUNK_TILE_M = 1.6;
+
+/** A Washingtonia trunk: grey-tan, with the closely spaced ring scars where old fronds fell and long vertical cracks (the plain prism the look check found read as a toy). */
+function trunkTexture(b: DistrictBuilder): THREE.CanvasTexture {
+  const c = b.res.canvas(64, 128);
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = '#9a8d75';
+  g.fillRect(0, 0, 64, 128);
+  for (let y = 0; y < 128; y += 12) {
+    g.fillStyle = 'rgba(70,58,42,0.55)';
+    g.fillRect(0, y, 64, 2);
+    g.fillStyle = 'rgba(196,184,158,0.35)';
+    g.fillRect(0, y + 3, 64, 2);
+  }
+  for (let i = 0; i < 70; i++) {
+    g.fillStyle = i % 2 ? 'rgba(80,68,50,0.35)' : 'rgba(176,164,136,0.3)';
+    g.fillRect((i * 29) % 64, (i * 53) % 128, 1, 10 + (i % 5) * 4);
+  }
+  const t = b.res.texture(new THREE.CanvasTexture(c));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 /** The materials of a fan palm, owned by the district's resource scope. */
 export function fanPalmMats(b: DistrictBuilder): FanPalmMats {
   return {
-    trunk: b.res.material(new THREE.MeshStandardMaterial({ color: 0x9c9078, roughness: 1, flatShading: true })),
+    trunk: b.res.material(new THREE.MeshStandardMaterial({ map: trunkTexture(b), roughness: 1 })),
     skirt: b.res.material(new THREE.MeshStandardMaterial({ color: 0xa8925f, roughness: 1, flatShading: true, side: THREE.DoubleSide })),
     frond: [0x6f9a48, 0x628c3f, 0x7ba350].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, side: THREE.DoubleSide }))),
   };
@@ -67,7 +92,10 @@ export function fanPalmInto(mg: Merger, m: FanPalmMats, x: number, z: number, h:
   const s = Math.abs(seed | 0);
   const trunkH = h * 0.86;
   // a slender trunk, a little fatter at the foot
-  mg.add(new THREE.CylinderGeometry(0.17, 0.27, trunkH, 8).translate(x, y0 + trunkH / 2, z), m.trunk, true);
+  const trunk = new THREE.CylinderGeometry(0.17, 0.27, trunkH, 12, 1, true);
+  const uv = trunk.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * (trunkH / TRUNK_TILE_M));
+  mg.add(trunk.translate(x, y0 + trunkH / 2, z), m.trunk, true);
   const top = y0 + trunkH;
   // the skirt: two rings of dead fronds hanging from the crown, the second ring longer and offset half a step
   const skirtLen = Math.min(3.2, h * 0.28);

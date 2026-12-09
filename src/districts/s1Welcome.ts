@@ -11,12 +11,12 @@ import type { Rect } from './s1Median.ts';
 
 /** Metres either side of the sign and north and south of it that median palms keep out of: the park, the walk and the lot are the sign file's own. */
 export const SIGN_PARK_HALF_X = 11;
-export const SIGN_PARK_NORTH = 14;
-export const SIGN_PARK_SOUTH = 40;
+export const SIGN_PARK_NORTH = 22; // the island runs 16.7 m north of the sign (look check 12-09: a palm and a pole stood on the paved walk 8-17 m north of it)
+export const SIGN_PARK_SOUTH = 46; // and 44.1 m south
 
 /** The generator's lamp poles that stand on the sign's walk and lot (the median's own row runs straight through it): a narrow strip, not the whole park. */
 export function signWalkKeepOut(sx: number, sz: number): Rect {
-  return { x0: sx - 3.5, x1: sx + 3.5, z0: sz - 8, z1: sz + 40 };
+  return { x0: sx - 3.5, x1: sx + 3.5, z0: sz - 22, z1: sz + 45 };
 }
 
 export function signParkKeepOut(sx: number, sz: number): Rect {

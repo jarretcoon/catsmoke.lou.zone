@@ -14,6 +14,7 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
+import { plantLightPools } from './s1Pools.ts';
 import { shifted } from './shifted.ts';
 import { withOwner } from '../world/ownership.ts';
 import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
@@ -104,6 +105,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   for (const m of furn.meshes) b.add(m);
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
+  plantLightPools(b, furn.pools, { radius: 14, glow: 0.7, lift: 0.22 });
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
@@ -136,10 +138,10 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
     // low turf mounds between the palms of a row, on the crushed rock
     const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x4c7a33, roughness: 1, flatShading: true }));
     for (const l of medianLawns(palms)) {
-      const g = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.2, 0.95 + (l.seed % 5) * 0.08);
+      const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08); // a gentle berm 0.35 m above the crushed rock (0.13 m read as a flat sliver in the look check)
       g.rotateY(-Math.atan2(l.tz, l.tx));
-      g.translate(l.x, MEDIAN_TOP - 0.07, l.z);
+      g.translate(l.x, MEDIAN_TOP - 0.1, l.z);
       mg.add(g, turf, false);
     }
     adopt(b, mg.flush(b));
@@ -150,7 +152,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
-    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false }));
+    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false }));
     yield 'welcome sign';
   }
 }
