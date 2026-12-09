@@ -476,7 +476,8 @@ const SPECS: Record<BodyKind, Spec> = {
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
   taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
-  limo: { L: 7.6, W: 1.92, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 2.45, ws1: 1.72, rw1: -2.4, rw0: -2.95, wr: 0.35, wf: 2.9, wb: -2.85, tumble: 0.07, posts: [1.05, -0.35, -1.75], taper: 0.12 },
+  // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
+  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
@@ -673,24 +674,31 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
     p.add(trim, new THREE.BoxGeometry(0.1, 0.03, 0.05), side * (hw + 0.01), s.belt + 0.05, s.ws0 - 0.12);
   }
   // door shut lines + handles
-  const doorLines = kind === 'van' ? [s.rw0 + 0.05, s.ws0 - 0.1] : kind === 'limo' ? [s.ws0 - 0.12, s.posts[0], s.posts[2], s.rw0 + 0.3] : kind === 'sport' ? [s.ws0 - 0.1, s.posts[0] - 0.05] : [s.ws0 - 0.12, s.posts[0] ?? 0, s.rw0 + 0.3];
+  const doorLines = kind === 'van' ? [s.rw0 + 0.05, s.ws0 - 0.1] : kind === 'limo' ? [s.ws0 - 0.12, s.posts[3], s.posts[2] - 0.55, s.rw0 + 0.3] : kind === 'sport' ? [s.ws0 - 0.1, s.posts[0] - 0.05] : [s.ws0 - 0.12, s.posts[0] ?? 0, s.rw0 + 0.3];
   for (const side of [-1, 1]) {
     for (const z of doorLines) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.2, 0.018), side * (hw + 0.002), (s.belt + s.clear) / 2 + 0.04, z);
   }
 
   // ---- lamps + plates (one atlas mesh)
-  const hlY = s.nose - 0.15;
-  const hlW = sportish ? 0.2 : 0.17;
+  const stretch = kind === 'limo'; // the Escalade's headlamps are tall and narrow, at the grille's corners
+  const hlY = stretch ? s.nose - 0.3 : s.nose - 0.15;
+  const hlW = stretch ? 0.1 : sportish ? 0.2 : 0.17;
+  const hlH = stretch ? 0.14 : sportish ? 0.045 : 0.06;
   for (const side of [-1, 1]) {
-    const hx = side * (hw - 0.3);
-    p.raw(lamps, aquad(V(hx, hlY, fz + 0.018), ...FRONT(hlW, sportish ? 0.045 : 0.06), R.head));
+    const hx = side * (stretch ? hw - 0.2 : hw - 0.3);
+    p.raw(lamps, aquad(V(hx, hlY, fz + 0.018), ...FRONT(hlW, hlH), R.head));
     p.raw(lamps, aquad(V(side * (hw + 0.004), hlY - 0.02, fz - 0.24), ...SIDE(side, 0.07, 0.035), R.amber));
     const tlY = s.deck - 0.16;
-    p.raw(lamps, aquad(V(side * (hw - 0.27), tlY, rz - 0.032), ...BACK(sportish ? 0.24 : 0.2, 0.06), R.tail));
+    const tall = kind === 'limo'; // the Escalade's tail lamps are tall strips up the corner pillars
+    const tlX = tall ? hw - 0.1 : hw - 0.27;
+    const tlW = tall ? 0.06 : sportish ? 0.24 : 0.2;
+    const tlH = tall ? 0.3 : 0.06;
+    const tlC = tall ? s.deck - 0.1 : tlY;
+    p.raw(lamps, aquad(V(side * tlX, tlC, rz - 0.032), ...BACK(tlW, tlH), R.tail));
     p.raw(lamps, aquad(V(side * (hw + 0.004), tlY, rz + 0.24), ...SIDE(side, 0.07, 0.045), R.tail));
     // lamp housings (dark lens rims), remain when parked cars drop their lamps
-    p.add(trim, new THREE.BoxGeometry(hlW * 2 + 0.05, (sportish ? 0.09 : 0.12) + 0.04, 0.03), hx, hlY, fz - 0.005);
-    p.add(trim, new THREE.BoxGeometry((sportish ? 0.48 : 0.4) + 0.04, 0.16, 0.03), side * (hw - 0.27), tlY, rz - 0.003);
+    p.add(trim, new THREE.BoxGeometry(hlW * 2 + 0.05, hlH * 2 + 0.04, 0.03), hx, hlY, fz - 0.005);
+    p.add(trim, new THREE.BoxGeometry(tlW * 2 + 0.04, tlH * 2 + 0.04, 0.03), side * tlX, tlC, rz - 0.003);
   }
   p.raw(lamps, aquad(V(0, s.clear + 0.34, rz - 0.035), ...BACK(0.15, 0.075), R.plate));
   p.raw(lamps, aquad(V(0, s.clear + 0.1, fz + 0.075), ...FRONT(0.15, 0.075), R.plate));
@@ -1216,8 +1224,15 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
       }
     }
   } else if (kind === 'limo') {
-    // chrome belt trim along the stretch
-    for (const side of [-1, 1]) p.add(bright, new THREE.BoxGeometry(0.015, 0.025, s.L * 0.8), side * (hw + 0.004), s.belt - 0.06, -0.1);
+    // Escalade details: the chrome strip through the doors, running boards, chrome roof rails, and the big barred grille
+    for (const side of [-1, 1]) {
+      p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.004), s.belt - 0.34, -0.2);
+      p.add(trim, new RoundedBoxGeometry(0.16, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.02), s.clear + 0.02, (s.wf + s.wb) / 2);
+      p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 5.4), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -0.7);
+    }
+    p.add(trim, new RoundedBoxGeometry(0.98, 0.5, 0.06, 1, 0.03), 0, s.nose - 0.33, fz + 0.01);
+    for (let i = 0; i < 5; i++) p.add(bright, new THREE.BoxGeometry(0.98, 0.025, 0.07), 0, s.nose - 0.56 + i * 0.115, fz + 0.016);
+    for (const x of [-0.49, 0.49]) p.add(bright, new THREE.BoxGeometry(0.025, 0.5, 0.07), x, s.nose - 0.33, fz + 0.016);
   } else if (kind === 'suv') {
     // roof rails, black arch flares, a rear spoiler lip
     for (const side of [-1, 1]) {
