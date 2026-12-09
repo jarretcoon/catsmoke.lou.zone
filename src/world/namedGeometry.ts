@@ -1,0 +1,311 @@
+// The geometry of the rank B named places (namedPlaces.ts): wall signs and pole signs as `Sign` data, steel poles and a gable and steeple as Parts.
+// Pure, like the rest of buildingGen: the same ring gives the same bytes. Metres, district-local; x east, z south, y up.
+//
+// Which wall is the front: the edge of the footprint that faces the Boulevard most (longest, and turned toward the street's centre line). All three places in
+// S1 face it; a place that does not (an airport terminal facing its ramp) names its front when it is added.
+import { addBox, centroid, lin, part } from './buildingGen.ts';
+import type { Box, Look, Parts, Ring } from './buildingGen.ts';
+import type { HallmarkId, Sign } from './namedPlaces.ts';
+
+export interface HallmarkOut {
+  signs: Sign[];
+  colliders: { box: Box; top: number }[];
+}
+
+interface Edge {
+  /** Midpoint. */
+  mx: number;
+  mz: number;
+  /** Outward unit normal. */
+  nx: number;
+  nz: number;
+  /** Unit direction along the wall and its length. */
+  ux: number;
+  uz: number;
+  len: number;
+}
+
+/** The wall that faces the street's centre line (x = `streetX`) the most: longest edge, weighted by how squarely it faces. Outer rings run positive, so (dz, -dx) points out. */
+export function streetEdge(o: Ring, streetX: number): Edge {
+  const [cx] = centroid(o);
+  const toward = Math.sign(streetX - cx) || 1;
+  let best: Edge | null = null;
+  let bestScore = -1;
+  for (let i = 0; i < o.length; i++) {
+    const a = o[i];
+    const b = o[(i + 1) % o.length];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const len = Math.hypot(dx, dz);
+    if (len < 1) continue;
+    const nx = dz / len;
+    const nz = -dx / len;
+    const score = len * Math.max(0, nx * toward);
+    if (score > bestScore) {
+      bestScore = score;
+      best = { mx: (a[0] + b[0]) / 2, mz: (a[1] + b[1]) / 2, nx, nz, ux: dx / len, uz: dz / len, len };
+    }
+  }
+  if (!best) throw new Error('namedGeometry: a building with no edge');
+  return best;
+}
+
+type V3 = [number, number, number];
+
+/** One flat triangle into `p`, its normal turned away from `inside` (so a roof or a spire is solid whichever way the corners were listed). */
+function tri(p: ReturnType<typeof part>, a: V3, b: V3, c: V3, col: [number, number, number], inside: V3): void {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy;
+  let ny = uz * vx - ux * vz;
+  let nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz) || 1;
+  nx /= l;
+  ny /= l;
+  nz /= l;
+  const cx = (a[0] + b[0] + c[0]) / 3 - inside[0];
+  const cy = (a[1] + b[1] + c[1]) / 3 - inside[1];
+  const cz = (a[2] + b[2] + c[2]) / 3 - inside[2];
+  const flip = nx * cx + ny * cy + nz * cz < 0;
+  const base = p.pos.length / 3;
+  const order = flip ? [a, c, b] : [a, b, c];
+  for (const v of order) {
+    p.pos.push(v[0], v[1], v[2]);
+    p.nrm.push(flip ? -nx : nx, flip ? -ny : ny, flip ? -nz : nz);
+    p.uv.push(0, 0);
+    p.col.push(col[0], col[1], col[2]);
+  }
+  p.idx.push(base, base + 1, base + 2);
+}
+
+/** A gable roof over an oriented rectangle: ridge along `u` (the long way), steep slopes, a small overhang. */
+function addGable(p: ReturnType<typeof part>, cx: number, cz: number, ux: number, uz: number, len: number, depth: number, eaveY: number, rise: number, over: number, col: [number, number, number], endCol: [number, number, number] = col): void {
+  const vx = -uz;
+  const vz = ux;
+  const L = len / 2 + over;
+  const D = depth / 2 + over;
+  const at = (su: number, sv: number, y: number): V3 => [cx + ux * su + vx * sv, y, cz + uz * su + vz * sv];
+  const inside: V3 = [cx, eaveY + rise * 0.3, cz];
+  const rN = at(-L, 0, eaveY + rise);
+  const rP = at(L, 0, eaveY + rise);
+  const e = (su: number, sv: number) => at(su, sv, eaveY);
+  // the two slopes
+  tri(p, e(-L, D), e(L, D), rP, col, inside);
+  tri(p, e(-L, D), rP, rN, col, inside);
+  tri(p, e(-L, -D), rN, rP, col, inside);
+  tri(p, e(-L, -D), rP, e(L, -D), col, inside);
+  // the gable ends (inside the overhang, flush with the wall's ends)
+  const Le = len / 2;
+  const De = depth / 2;
+  tri(p, at(Le, -De, eaveY), at(Le, De, eaveY), at(Le, 0, eaveY + rise * (De / D)), endCol, inside);
+  tri(p, at(-Le, -De, eaveY), at(-Le, De, eaveY), at(-Le, 0, eaveY + rise * (De / D)), endCol, inside);
+}
+
+/** A four-sided spire. */
+function addSpire(p: ReturnType<typeof part>, cx: number, cz: number, w: number, y0: number, h: number, col: [number, number, number]): void {
+  const k = w / 2;
+  const apex: V3 = [cx, y0 + h, cz];
+  const c: V3[] = [[cx - k, y0, cz - k], [cx + k, y0, cz - k], [cx + k, y0, cz + k], [cx - k, y0, cz + k]];
+  const inside: V3 = [cx, y0 + h * 0.2, cz];
+  for (let i = 0; i < 4; i++) tri(p, c[i], c[(i + 1) % 4], apex, col, inside);
+}
+
+const poleBox = (parts: Parts, x: number, z: number, w: number, h: number, hex: number): void => addBox(part(parts, 'paint'), x, 0, z, w, h, w, 0, lin(hex));
+
+/**
+ * What a named place adds to its building. `o` is the footprint ring in local metres; `look` is the place's look (its height is the eave for a gable);
+ * `streetX` is the Boulevard's centre line in the same frame.
+ */
+export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, streetX: number): HallmarkOut {
+  const out: HallmarkOut = { signs: [], colliders: [] };
+  const e = streetEdge(o, streetX);
+  const at = (alongU: number, alongN: number): [number, number] => [e.mx + e.ux * alongU + e.nx * alongN, e.mz + e.uz * alongU + e.nz * alongN];
+  const yaw = Math.atan2(e.uz, e.ux);
+  // a point out by the road: `offset` metres from the street's centre line on this side (the sidewalk's outer edge is about 15), `alongU` along the wall from its middle.
+  // A place set back from the road puts its pole sign here (the Pinball Hall's building is 170 m from the Boulevard; its sign stands at the kerb).
+  const [cxo] = centroid(o);
+  const side = -(Math.sign(streetX - cxo) || 1);
+  const road = (alongU: number, offset: number): [number, number] => {
+    // straight out to the kerb in x, whatever angle the wall is at; `alongU` slides it north or south along the road
+    return [streetX + side * offset, e.mz + alongU * Math.sign(e.uz || 1)];
+  };
+  const pole = (x: number, z: number, h: number, w: number, hex: number): void => {
+    poleBox(parts, x, z, w, h, hex);
+    out.colliders.push({ box: [x - w / 2, x + w / 2, z - w / 2, z + w / 2], top: h });
+  };
+  /** A wall sign faces out of its wall; a pole sign (`toRoad`) faces the street squarely, whichever way the building is turned. */
+  const sign = (art: string, x: number, z: number, y: number, w: number, h: number, sides: 1 | 2, glow: number, toRoad = false): void => {
+    // a pole sign hangs 0.45 m toward the street from its poles, so the poles are behind the picture
+    out.signs.push({ art, x: toRoad ? x - side * 0.45 : x, y, z, nx: toRoad ? -side : e.nx, nz: toRoad ? 0 : e.nz, w, h, sides, glow });
+  };
+
+  if (id === 'pinball') {
+    // a dark olive ground floor under the white slab, the giant red letters across the slab, and the pole sign out by the road
+    const [bx, bz] = at(0, 0.16);
+    addBox(part(parts, 'paint'), bx, 0, bz, e.len, 4.6, 0.3, yaw, lin(0x5d5b45));
+    const h = Math.min(look.height - 5.4, (e.len * 0.9) / 3.1);
+    const [sx, sz] = at(0, 0.22);
+    sign('pinball-wall', sx, sz, look.height - 0.7 - h, e.len * 0.96, h, 1, 0); // the letters run the slab's whole width (photo 02)
+    const [px, pz] = road(e.len * 0.3, 24);
+    pole(px, pz, 13.6, 0.7, 0x3a5a8a);
+    sign('pinball-pole', px, pz, 6.4, 5.6, 7.2, 2, 1.3, true);
+  } else if (id === 'harley') {
+    // the Welcome-sign-shaped wall sign and the shield on the pale wall, the gold letters in the yard, the shield on twin poles by the road
+    const [wx, wz] = at(-e.len * 0.22, 0.12);
+    sign('hd-welcome', wx, wz, Math.max(2.6, look.height - 6.2), 6.4, 4.9, 1, 1.0);
+    const [hx, hz] = at(e.len * 0.2, 0.12);
+    sign('hd-shield', hx, hz, 2.6, 3.4, 2.9, 1, 1.0);
+    const [lx, lz] = at(0, 11);
+    sign('hd-letters', lx, lz, 0.25, 24, 2.4, 2, 1.4);
+    out.colliders.push({ box: [Math.min(lx - e.ux * 12, lx + e.ux * 12) - 0.4, Math.max(lx - e.ux * 12, lx + e.ux * 12) + 0.4, Math.min(lz - e.uz * 12, lz + e.uz * 12) - 0.4, Math.max(lz - e.uz * 12, lz + e.uz * 12) + 0.4], top: 2.6 });
+    const [tx, tz] = road(e.len * 0.36, 22);
+    for (const s of [-1, 1]) pole(tx + e.ux * 1.6 * s, tz + e.uz * 1.6 * s, 13.8, 0.5, 0x2c2e33);
+    sign('hd-shield', tx, tz, 8.2, 6.4, 5.4, 2, 1.2, true);
+  } else if (id === 'diamond') {
+    // a teal fascia round the roof edge, the open upper walkway (slab, white rail, an end stair) and a carport on the front wall, the pole sign and a chain-link fence by the road
+    const teal = lin(0x1f7f86);
+    const white = lin(0xf1efe8);
+    const paint = part(parts, 'paint');
+    for (let i = 0; i < o.length; i++) {
+      const a = o[i];
+      const b = o[(i + 1) % o.length];
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const l = Math.hypot(dx, dz);
+      if (l < 3) continue;
+      addBox(paint, (a[0] + b[0]) / 2 + (dz / l) * 0.2, look.height - 0.2, (a[1] + b[1]) / 2 - (dx / l) * 0.2, l, 0.8, 0.5, Math.atan2(dz, dx), teal);
+    }
+    const walk = Math.min(e.len, 60);
+    const [wx, wz] = at(0, 0.95);
+    addBox(paint, wx, 3.25, wz, walk, 0.22, 1.9, yaw, lin(0xcfc9bd));
+    const [rx, rz] = at(0, 1.85);
+    addBox(paint, rx, 4.2, rz, walk, 0.07, 0.07, yaw, white);
+    addBox(paint, rx, 3.5, rz, walk, 0.05, 0.05, yaw, white);
+    for (let u = -walk / 2 + 0.3; u <= walk / 2; u += 1.5) {
+      const [px, pz] = at(u, 1.85);
+      addBox(paint, px, 3.4, pz, 0.07, 0.85, 0.07, 0, white);
+    }
+    // the stair at the north end of the walkway: seventeen steps going out from the wall, each a solid block
+    const su = -walk / 2 + 0.9;
+    for (let k = 0; k < 17; k++) {
+      const [sx, sz] = at(su, 2.2 + k * 0.27);
+      const top = 3.25 - k * 0.19;
+      addBox(paint, sx, 0, sz, 1.1, top, 0.27, yaw, lin(0xbdb7ab));
+      out.colliders.push({ box: [sx - 0.6, sx + 0.6, sz - 0.2, sz + 0.2], top });
+    }
+    const [cx0, cz0] = at(0, 0.95);
+    out.colliders.push({ box: [cx0 - (Math.abs(e.ux) * walk) / 2 - Math.abs(e.nx) * 0.95, cx0 + (Math.abs(e.ux) * walk) / 2 + Math.abs(e.nx) * 0.95, cz0 - (Math.abs(e.uz) * walk) / 2 - Math.abs(e.nz) * 0.95, cz0 + (Math.abs(e.uz) * walk) / 2 + Math.abs(e.nz) * 0.95], top: 3.47 });
+    // the carport: a flat teal roof on canted white posts, along the front of the walkway's south half
+    const cl = Math.min(e.len * 0.45, 24);
+    const [kx, kz] = at(e.len * 0.5 - cl / 2 - 1, 6.0);
+    addBox(paint, kx, 2.7, kz, cl, 0.25, 6.4, yaw, teal);
+    for (let u = -cl / 2 + 0.6; u <= cl / 2; u += 4.4) {
+      const [px, pz] = [kx + e.ux * u + e.nx * 2.9, kz + e.uz * u + e.nz * 2.9];
+      addBox(paint, px, 0, pz, 0.22, 2.7, 0.22, yaw, white);
+      out.colliders.push({ box: [px - 0.12, px + 0.12, pz - 0.12, pz + 0.12], top: 2.7 });
+    }
+    // the pole sign by the road and the chain-link fence of a closed lot (posts and rails: the wire is thin enough not to draw)
+    const [tx, tz] = road(e.len * 0.1, 17);
+    pole(tx, tz, 9.0, 0.35, 0x4a4f55);
+    sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
+    const [f0x, f0z] = at(-e.len / 2, 12);
+    const [f1x, f1z] = at(e.len / 2, 12);
+    const fl = Math.hypot(f1x - f0x, f1z - f0z);
+    const steel = lin(0x8b9096);
+    addBox(paint, (f0x + f1x) / 2, 1.9, (f0z + f1z) / 2, fl, 0.05, 0.05, yaw, steel);
+    addBox(paint, (f0x + f1x) / 2, 0.08, (f0z + f1z) / 2, fl, 0.04, 0.04, yaw, steel);
+    for (let u = 0; u <= fl + 0.01; u += 3) addBox(paint, f0x + e.ux * u, 0, f0z + e.uz * u, 0.07, 2.0, 0.07, 0, steel);
+    out.colliders.push({ box: [Math.min(f0x, f1x) - 0.1, Math.max(f0x, f1x) + 0.1, Math.min(f0z, f1z) - 0.1, Math.max(f0z, f1z) + 0.1], top: 2.0 });
+  } else if (id === 'chapel') {
+    // a steep shingled gable over the oriented box of the footprint, a square steeple at the street end, the log-post sign by the road
+    const edge = longestEdge(o);
+    const ax = edge.ux;
+    const az = edge.uz;
+    const vx = -az;
+    const vz = ax;
+    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const [px, pz] of o) {
+      const u = px * ax + pz * az;
+      const v = px * vx + pz * vz;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    const len = u1 - u0;
+    const depth = v1 - v0;
+    const cu = (u0 + u1) / 2;
+    const cv = (v0 + v1) / 2;
+    const cx = cu * ax + cv * vx;
+    const cz = cu * az + cv * vz;
+    const roof = lin(look.roof);
+    const wall = lin(look.wall);
+    const dark = lin(0x2e1c12);
+    const glass = lin(0xc78b2a);
+    const paint = part(parts, 'paint');
+    // a steep (about 50 degree) shingled gable; its end walls are the board walls, not roof
+    addGable(paint, cx, cz, ax, az, len, depth, look.height, depth * 0.6, 0.5, roof, wall);
+    // the front is the end nearer the street; the tower stands at one corner of it, the nave door at the other
+    const fe = (cx + ax * len * 0.5 - streetX) ** 2 < (cx - ax * len * 0.5 - streetX) ** 2 ? 1 : -1;
+    const yawU = Math.atan2(az, ax);
+    const yawV = Math.atan2(vz, vx);
+    const at2 = (u: number, v: number): [number, number] => [cx + ax * u * fe + vx * v, cz + az * u * fe + vz * v];
+    const towerV = depth / 2 - 1.4;
+    const [tx, tz] = at2(len / 2 - 1.2, towerV);
+    // the bell tower: board walls to a flared shingle cap, a belfry with three dark arched openings, a tall shingle spire
+    addBox(paint, tx, 0, tz, 2.4, 7.0, 2.4, yawU, wall);
+    addSpire(paint, tx, tz, 3.1, 7.0, 0.8, roof);
+    addBox(paint, tx, 7.7, tz, 1.7, 2.0, 1.7, yawU, wall);
+    for (const s of [-1, 0, 1]) {
+      const [ox, oz] = at2(len / 2 - 1.2 + 0.86, towerV + s * 0.5);
+      addBox(paint, ox, 8.1, oz, 0.34, 1.1, 0.06, yawV, dark);
+    }
+    addSpire(paint, tx, tz, 2.1, 9.7, 6.0, roof);
+    // the two doors, a shingle awning over each on its brackets, the pointed stained-glass windows
+    const door = (v: number, w: number, h: number): void => {
+      const [dx, dz] = at2(len / 2 + 0.03, v);
+      addBox(paint, dx, 0, dz, w, h, 0.08, yawV, lin(0x3b2418));
+      const [px, pz] = at2(len / 2 + 0.5, v);
+      addBox(paint, px, h + 0.25, pz, w + 1.2, 0.14, 1.1, yawV, roof);
+    };
+    door(towerV, 1.1, 2.2);
+    door(-1.2, 2.3, 2.6);
+    const win = (u: number, v: number, y: number, w: number, h: number): void => {
+      const [wx, wz] = at2(u, v);
+      addBox(paint, wx, y, wz, w, h, 0.06, yawV, glass);
+    };
+    win(len / 2 + 0.03, towerV, 4.2, 0.5, 1.6);
+    win(len / 2 + 0.03, -1.2, 4.6, 0.7, 1.7);
+    win(len / 2 + 0.03, -2.6, 4.6, 0.5, 1.3);
+    // clipped hedges beside the doors
+    for (const v of [towerV - 2.4, -3.1, 0.7]) {
+      const [hx, hz] = at2(len / 2 + 0.6, v);
+      addBox(paint, hx, 0, hz, 1.3, 0.9, 0.9, yawV, lin(0x3f6b35));
+    }
+    // the tall pole sign by the road: dark post on a white base, the cream shield, a small bell cupola on top (look check: the old board was too small to read)
+    const [px, pz] = road(Math.min(e.len * 0.3, 4), 19);
+    pole(px, pz, 8.0, 0.5, 0x3b2a22);
+    addBox(paint, px, 0, pz, 1.3, 0.8, 1.3, 0, lin(0xe9e6df));
+    sign('church-sign', px, pz, 3.0, 3.4, 4.2, 2, 0.5, true);
+    addBox(paint, px, 7.2, pz, 0.9, 1.0, 0.9, 0, lin(0x5a3b2a));
+    addSpire(paint, px, pz, 1.2, 8.2, 0.9, roof);
+  }
+  return out;
+}
+
+function longestEdge(o: Ring): { ux: number; uz: number } {
+  let best = 0;
+  let ux = 1;
+  let uz = 0;
+  for (let i = 0; i < o.length; i++) {
+    const p = o[i];
+    const q = o[(i + 1) % o.length];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l > best) {
+      best = l;
+      ux = (q[0] - p[0]) / l;
+      uz = (q[1] - p[1]) / l;
+    }
+  }
+  return { ux, uz };
+}

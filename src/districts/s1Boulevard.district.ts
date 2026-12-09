@@ -12,17 +12,24 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
-import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
+import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { frontageOf, splitCartPaths } from './s1Frontage.ts';
+import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
 import { plantLightPools } from './s1Pools.ts';
+import { treesIn } from './s1TreeSelect.ts';
+import { plantTrees } from './s1Trees.ts';
+import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
+import { plantPins, plantStops } from './s1Stops.ts';
+import { lotLampsIn } from './s1LotSelect.ts';
+import { plantLotLamps } from './s1LotLights.ts';
 import { shifted } from './shifted.ts';
 import { withOwner } from '../world/ownership.ts';
 import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
-
-/** The district floor is pushed this far behind everything painted on it (polygon offset units): the road meshes and, in the next slice, the ground cover and buildings. */
-const GROUND_FLOOR_OFFSET = 3;
+import type { CartPath } from './s1Frontage.ts';
+import type { AreaChunk } from './s1Frontage.ts';
 
 /** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -36,13 +43,19 @@ const MEDIAN_TOP = 0.2;
 export const WELCOME_SIGN_AT = { x: -8, z: 3644 } as const;
 export const S1_IDS = ['s1-boulevard-1', 's1-boulevard-2', 's1-boulevard-3', 's1-boulevard-4'] as const;
 
+/** The same six cells of buildings and ground cover (scripts/osm-areas.mjs). */
+const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+
 export interface S1Data {
   roads: Chunk[];
+  areas: AreaChunk[];
+  /** Golf cart paths: private service ways inside a golf course. They are paths (2.4 m of concrete), not roads, so the road generator never sees them. */
+  paths: CartPath[];
 }
 
 let loaded: Promise<S1Data> | null = null;
 function chunks(): Promise<S1Data> {
-  loaded ??= Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())).then((roads) => ({ roads }));
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ ...splitCartPaths(roads, areas), areas }));
   return loaded;
 }
 
@@ -122,6 +135,21 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
+  const onRoad = onRoadSurface(roads); // built once: the ground cover under the road, then the trees off it
+  const front = frontageOf({ x0: S1_X[0], x1: S1_X[1], z0, z1 }, { x: cx, z: cz }, data.areas, data.paths, undefined, onRoad);
+  yield 'frontage';
+  const mats = createFrontageMaterials(b.res);
+  for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.7 : 2.2);
+  const tile = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
+  const stops = stopsIn(tile, { x: cx, z: cz }, data.areas, data.roads);
+  const sg = signMeshes([...front.signs, ...stopSigns(stops)], b.res);
+  for (const m of sg.meshes) b.add(m);
+  for (const g of sg.glowing) b.nightGlow(g.material, 0, g.glow);
+  yield 'frontage meshes';
+  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
+  yield 'frontage colliders';
+
   // palms down the planted median, one every 16 m: six in ten California fan palms (s1FanPalm.ts), the rest the Strip's Canary-style palm; each solid
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
@@ -147,6 +175,19 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
     adopt(b, mg.flush(b));
   }
   yield 'palms';
+
+  // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
+  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad));
+  yield 'trees';
+
+  // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
+  plantStops(b, stops);
+  plantPins(b, pinsIn(tile, { x: cx, z: cz }, data.areas));
+  yield 'stops';
+
+  // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas));
+  yield 'lot lamps';
 
   if (hasSign) {
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
