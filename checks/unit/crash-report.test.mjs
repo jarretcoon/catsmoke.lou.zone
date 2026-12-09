@@ -321,6 +321,13 @@ test('boot.js: every extra is one switch; with all of them off a report is the e
   const r = bare.sent[0].body;
   assert.deepEqual([r.ver, r.dev, r.q, r.phase, r.src, r.stack], ['', '', '', '', '', '']);
   assert.deepEqual([r.k, r.msg, r.br, r.os, r.gpu], ['js', 'boom', 'chrome', 'windows', 'nvidia']);
+  // the loading-stage breadcrumb is part of "how far the page got": with that switch off nothing is kept in storage and no lost-page report is made
+  const store = {};
+  const a = bootPage({ store, boot: off });
+  a.win.__catStage('strip-7');
+  assert.deepEqual(Object.keys(store), [], 'nothing written to session storage');
+  const b = bootPage({ store: { 'cs-stage': 'strip-7', 'cs-clean': '0' }, boot: off });
+  assert.equal(b.sent.length, 0);
 });
 
 test('boot.js: Do Not Track, ?stats=0 and a local server send nothing; ?stats=1 on a local server does', () => {
