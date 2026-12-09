@@ -1664,8 +1664,20 @@ kbd {
   z-index: 12;
 }
 
-.touch-jump:active {
+.touch-jump:active,
+.touch-jump.is-down {
   background: rgba(255, 140, 59, 0.7);
+}
+
+/* In a car the round button is the handbrake (main.ts syncTouchJump): held like Space, red-edged so it is not mistaken for Jump. */
+.touch-jump.is-brake {
+  border-color: rgba(255, 160, 140, 0.9);
+  background: rgba(120, 28, 36, 0.78);
+}
+
+.touch-jump.is-brake:active,
+.touch-jump.is-brake.is-down {
+  background: rgba(230, 60, 50, 0.85);
 }
 
 /* Touch quick buttons: a column above Jump with what the big button isn't doing (Beg, Smoke, Vape trick, Switch, Honk). */
