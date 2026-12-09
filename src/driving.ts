@@ -24,6 +24,7 @@ const DRIVE_WEST = -307;
 const DRIVE_EAST = 341;
 
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 /** Arcade GTA-style driving for a hijacked traffic car (the physics is in driveModel.ts; the crashes are here). */
 export class PlayerDriving {
@@ -141,7 +142,9 @@ export class PlayerDriving {
   /** Seat position + yaw for the cat while driving. */
   seat(out: THREE.Vector3): THREE.Vector3 {
     const car = this.car!;
-    const local = (openSeat(car) ?? car.seatAt ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.d.heading);
+    const local = (openSeat(car) ?? car.seatAt ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone();
+    if (this.spec.rollMax) local.applyAxisAngle(Z_AXIS, this.d.roll); // a bike leans into the turn and takes its rider with it
+    local.applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.d.heading);
     return out.copy(car.mesh.position).add(local);
   }
 
