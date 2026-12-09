@@ -464,12 +464,14 @@ interface Spec {
   tumble: number; // cabin inset per side
   posts: number[]; // window split positions (B / C / limo pillars)
   taper: number; // cabin narrows toward the roof
+  seatR?: number; // where the rear bench sits when the cabin is open (default: just ahead of the rear window; a wagon's falls short of that)
 }
 
 const SPECS: Record<BodyKind, Spec> = {
   sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
-  taxi: { L: 4.75, W: 1.85, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.5, ws0: 0.98, ws1: 0.2, rw1: -0.9, rw0: -1.45, wr: 0.34, wf: 1.45, wb: -1.45, tumble: 0.07, posts: [-0.32], taper: 0.13 },
+  // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
+  taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
   limo: { L: 7.6, W: 1.92, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 2.45, ws1: 1.72, rw1: -2.4, rw0: -2.95, wr: 0.35, wf: 2.9, wb: -2.85, tumble: 0.07, posts: [1.05, -0.35, -1.75], taper: 0.12 },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
@@ -737,7 +739,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
   const zF = s.posts[0];
-  const zR = rwAt(s, s.belt) + 0.42;
+  const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   for (const x of [-0.42, 0.42]) {
     p.add(seat, new THREE.BoxGeometry(0.5, 0.62, 0.12), x, s.belt + 0.08, zF - 0.06, -0.16);
@@ -1153,7 +1155,12 @@ export function hasTurningWheels(kind: CarKind): boolean {
 }
 
 /** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). `apart` fits wheels that steer and turn (the car Lou drives). */
+/** Yellow Cab's real paint is a warm orange-yellow; the street's plain taxi yellows (0xf4c430 and kin) are built in it. */
+const CAB_YELLOWS = new Set([0xf4c430, 0xf2c230, 0xf2c400]);
+const CAB_PAINT = 0xf0ac1c;
+
 export function buildCar(kind: CarKind, color: number, open = false, apart = false): { group: THREE.Group; length: number } {
+  if (kind === 'taxi' && CAB_YELLOWS.has(color)) color = CAB_PAINT;
   if (kind === 'van') return buildCargoVan(color);
   return { group: assemble(kind, color, undefined, open, apart && hasTurningWheels(kind)), length: SPECS[kind].L };
 }
