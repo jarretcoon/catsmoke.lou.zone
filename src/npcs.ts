@@ -349,7 +349,7 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
       r.hat = 'wide'; // a cowboy hat, or a sun hat
       hatCol = female ? 0xe6cf98 : [0xd8c49a, 0x2a2018, 0xf2efe6][seed % 3];
     }
-    if (r.bag === 'none' && seed % 6 === 5) r.bag = 'fanny';
+    if (r.bag === 'none' && seed % 17 === 5) r.bag = 'fanny'; // about one in seventeen (one in six before), a dark belt bag
     else if (r.bag === 'none' && R() < 0.08) r.bag = 'backpack';
     camera = prop === 'camera';
   }

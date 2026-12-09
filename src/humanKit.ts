@@ -247,13 +247,17 @@ const PELVIS_M: Array<[number, number]> = [[0, 0.885], [0.06, 0.888], [0.115, 0.
 const PELVIS_F: Array<[number, number]> = [[0, 0.885], [0.065, 0.888], [0.13, 0.9], [0.16, 0.93], [0.16, 0.97], [0.13, 1.02]];
 const lowRes = (pts: Array<[number, number]>) => pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1);
 
-/** Torso (with print flag) and pelvis: one gender's core. */
-function core(b: Body, female: boolean): void {
+/**
+ * Torso (with print flag) and pelvis: one gender's core. `belly` (0..1, NPC men of a heavier build) fills the torso itself out
+ * round the belt (up to 3.5 cm of radius, a soft curve that carries on from the shirt), instead of sticking an egg on the front.
+ */
+function core(b: Body, female: boolean, belly = 0): void {
   const seg = Q(b, 16, 8, 6);
   const far = b.lod === 2;
-  const t = female ? TORSO_F : TORSO_M;
+  let t = female ? TORSO_F : TORSO_M;
+  if (belly > 0) t = t.map(([r, y]) => [r + belly * 0.035 * Math.exp(-(((y - 1.06) / 0.1) ** 2)), y] as [number, number]);
   const pv = female ? PELVIS_F : PELVIS_M;
-  b.add(lathe(`t${female}${far}`, far ? lowRes(t) : t, seg), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.64, FLAG.print);
+  b.add(lathe(`t${female}${far}${belly.toFixed(2)}`, far ? lowRes(t) : t, seg), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.64, FLAG.print);
   b.add(lathe(`p${female}${far}`, far ? lowRes(pv) : pv, seg), BONE.hips, SLOT.bottom, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.62);
   if (female && !far) for (const s of [-1, 1]) b.add(ell(0.075, 0.068, 0.024, Q(b, 10, 6, 4), Q(b, 7, 4, 3)), BONE.spine, SLOT.top, WHITE, s * 0.05, 1.256, 0.078, 0, s * 0.25, 0, 1, 1, 1, FLAG.print);
 }
@@ -387,7 +391,7 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd'): void {
 }
 
 /** Everything else a passer-by might carry or wear (crowd options and NPC choices). */
-function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'>, accSlot: number, accCol: number): void {
+function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number }, accSlot: number, accCol: number): void {
   const near = b.lod === 0;
   if (r.collar && b.lod < 2) b.add(torus(0.062, 0.016, Math.PI * 2, Q(b, 4, 3, 3), Q(b, 14, 7, 6)), BONE.spine, SLOT.top, 0xe8e8e8, 0, 1.465, 0.012, Math.PI / 2 - 0.25, 0, 0, 1, 1.05, 1);
   if (r.jacket) {
@@ -407,8 +411,20 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
     b.add(box(0.27, 0.36, 0.13), BONE.spine, accSlot, accCol, 0, 1.22, -0.165);
     if (near) b.add(box(0.2, 0.15, 0.04), BONE.spine, accSlot, 0xb0b0b0, 0, 1.13, -0.24);
     if (b.lod < 2) for (const s of [-1, 1]) b.add(box(0.032, 0.24, 0.016), BONE.spine, accSlot, 0x6a6a6a, s * 0.095, 1.27, r.female ? 0.108 : 0.112, -0.3, 0, 0);
-  } else if (r.bag === 'fanny') {
-    b.add(ell(0.1, 0.045, 0.04, Q(b, 10, 6, 4), Q(b, 6, 3, 2)), BONE.hips, accSlot, accCol, 0.03, 0.99, 0.12, 0, 0.1, 0);
+  } else if (r.bag === 'fanny' && b.lod < 2) {
+    // A belt bag as people really wear one on the Strip: a thin dark belt all the way round the waist (the shirt shows
+    // above and below it) and a small black zip pouch sitting on the belt at the front of the right hip, turned to follow
+    // the body. It was one bare, bright, belt-less oval in the middle of the belly, which read as a bump. The colours are
+    // fixed (belts and pouches are black or charcoal), so it never turns the shirt's accent colour into a belly.
+    // The torso is 0.64 as deep as it is wide (core), and the belt ring follows that.
+    // a belly (core) pushes the belt out with it: 2 cm of radius at the belt line at most
+    const bl = (r.belly ?? 0) * 0.0215;
+    b.fixed(cyl(0.167 + bl, 0.167 + bl, 0.03, Q(b, 18, 10, 6), true), BONE.hips, 0x1a1b1f, 0, 0.99, 0, 0, 0, 0, 1, 1, 0.655);
+    b.fixed(box(0.15, 0.082, 0.046), BONE.hips, 0x24262c, -0.088 - bl * 0.5, 0.985, 0.099 + bl * 0.64, 0, -0.5, 0);
+    if (near) {
+      b.fixed(box(0.152, 0.005, 0.048), BONE.hips, 0x9a9da6, -0.088 - bl * 0.5, 1.006, 0.0998 + bl * 0.64, 0, -0.5, 0); // the zip
+      b.fixed(box(0.03, 0.03, 0.01), BONE.hips, 0xb4b7be, 0, 0.99, 0.109 + bl * 0.64, 0, 0, 0); // the buckle
+    }
   }
   if (r.phone && b.lod < 2) {
     // in the right hand, screen toward the face when the arm comes up
@@ -488,7 +504,8 @@ function props(b: Body): void {
 /** A whole person to a recipe (NPCs). `acc` is the accessory colour (bags, the shirt under a jacket). */
 export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number): Body {
   const b = new Body(lod);
-  core(b, r.female);
+  const belly = r.female ? 0 : Math.min(1, Math.max(0, (r.heft - 1.1) / 0.16));
+  core(b, r.female, belly);
   neckAndHead(b);
   hair(b, r.hat !== 'none' && (r.hair === 'bun' || r.hair === 'curly') ? 'short' : r.hair);
   hat(b, r.hat, SLOT.fixed, hatCol);
@@ -496,8 +513,10 @@ export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number):
     leg(b, s, r.skirt !== 'none' ? 'bare' : r.legs, r.shoe);
     arm(b, s, r.arms);
   }
-  extras(b, r, SLOT.fixed, acc);
-  if (r.heft > 1.06) b.add(ell(0.13, 0.13, 0.08, Q(b, 12, 6, 5), Q(b, 8, 4, 3)), BONE.spine, SLOT.top, WHITE, 0, 1.13, 0.05 + (r.heft - 1) * 0.12, 0, 0, 0, 1, 1, 1, FLAG.print);
+  extras(b, { ...r, belly }, SLOT.fixed, acc);
+  // (A heavier man's belly is in the torso itself, see core(): it used to be one big round egg stuck on every heavy build, women
+  // included, 5 to 7 cm out of a narrow waist, which read as a pregnant belly. A heavier woman is wider and deeper through the
+  // torso (applyHeft) and that is all.)
   return b;
 }
 
@@ -1236,7 +1255,7 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   if (R() < 0.15 && baseSkin === 0xf6d3b8) face |= FACE.blueEyes;
   const br = R();
   if (br < 0.1) opts |= bit(OPT.backpack);
-  else if (br < 0.16) opts |= bit(OPT.fanny);
+  else if (br < 0.135) opts |= bit(OPT.fanny); // a belt bag: about one person in thirty (one in sixteen before)
   if (legs === OPT.legShorts && R() < 0.3) bottom = pick([0xd6cbb8, 0x5a6f8a, 0x2b3c5c, 0x8a7a5a]);
   if (top === bottom) top = 0xf2f0eb;
   if (o.top !== undefined) top = o.top;
