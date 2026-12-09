@@ -14,6 +14,7 @@ import { createDistrictHost, realNow } from './districtHost.ts';
 import type { DeviceFacts } from './budget.ts';
 import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
+import { createJumps } from './jumps.ts';
 import { createLoader } from './loader.ts';
 import type { DistrictLoader, FocusPoint, LoaderConfig } from './loader.ts';
 import { createMapLayer, createMapPyramid } from './mapPyramid.ts';
@@ -101,9 +102,13 @@ export interface Streaming {
   /**
    * For a jump (a ride, Continue, a map tap): fetches the meta of the tiles within `radiusM` (default 800 m) of world (x, z) first in the queue
    * and answers when each is in or has failed. Answers at once when nothing is missing (no districts, no tiles, or all loaded), so a caller
-   * can ask every time. (Building the districts there is the loader's job and lands with the first real district.)
+   * can ask every time. With tile data set (`hasTileData()`) it also makes the generated tiles within `radiusM` of that point wanted, as if the
+   * player stood there, and answers once each is built, has failed, or 900 updates have passed (the answer is never an error); the point is let
+   * go when it answers, so a caller that must keep the tiles has to ask again or arrive. Hero districts are the loader's (`loader.ensureLoaded`).
    */
   ensureLoaded(x: number, z: number, radiusM?: number): Promise<EnsureReport>;
+  /** True from `setTileData` with rows and a `blob` until the data is taken away: the game's jump sites only call `ensureLoaded` while it is. */
+  hasTileData(): boolean;
   /**
    * Gives the streaming code the game's renderer: from then on a district's textures are uploaded a few at a time and its shaders compiled
    * (while the game keeps drawing) before it appears, inside the loader's millisecond budget. Without it (a test, a game that has none) a
@@ -196,13 +201,21 @@ export function createStreaming(o: StreamingOptions): Streaming {
       ...d.tiles,
     });
   };
+  let tileData = false;
   const setTileData = (d: TileData | null): void => {
+    releaseJumps(); // whoever waits for tiles of the old data is let go
+    tileData = !!(d?.rows && d.blob);
     meta.setRows(d?.rows ?? null);
     meta.setFetcher(d?.fetchMeta);
     pyramid.setGrid(d?.rows?.grid ?? null);
     pyramid.setFetcher(d?.fetchMapTile);
     stopTiles();
-    if (d?.rows && d.blob) startTiles({ ...d, rows: d.rows, blob: d.blob }).catch((e: unknown) => console.warn('Streaming: the tile layer could not start:', e));
+    if (d?.rows && d.blob) {
+      startTiles({ ...d, rows: d.rows, blob: d.blob }).catch((e: unknown) => {
+        console.warn('Streaming: the tile layer could not start:', e);
+        releaseJumps();
+      });
+    }
   };
   /** The meta of every district that has one, as the registry gave it (so a district whose row is unchanged is not checked again). */
   let heroSrc = new Map<string, DistrictMeta>();
@@ -220,6 +233,17 @@ export function createStreaming(o: StreamingOptions): Streaming {
   };
   const focus: FocusPoint = { id: 'cat', x: 0, z: 0, vx: 0, vz: 0 };
   const focuses: FocusPoint[] = [focus];
+  // Jumps (ensureLoaded with tile data set): each is one more focus point until the tiles around it are built (jumps.ts). Every wanted tile near the point
+  // is built (the loader holds it) or has failed; a point with no tiles near it is ready at once.
+  const jumps = createJumps({
+    focuses,
+    ready: (x, z, radiusM) =>
+      tileLayer !== null &&
+      tileLayer.source.near(x, z, radiusM).every((t) => t.state === 'failed' || (t.state === 'registered' && ['loaded', 'failed'].includes(loader.state(t.id)))),
+  });
+  function releaseJumps(): void {
+    jumps.releaseAll();
+  }
   let started = false;
   let gpu: GpuHandle | null = null;
   let ticks: () => number = () => 0;
@@ -270,15 +294,22 @@ export function createStreaming(o: StreamingOptions): Streaming {
       if (!meta.idle()) meta.setFocus(focuses);
       if (tileLayer) tileLayer.update(dt * 1000, focuses); // the tiles it registers are the loader's to build, in this same frame
       loader.update(focuses);
+      if (jumps.size) jumps.settle(dt);
     },
     reset() {
+      releaseJumps();
       if (tileLayer) tileLayer.reset();
       loader.unloadAll();
       meta.reset();
       pyramid.reset();
       started = false;
     },
-    ensureLoaded: (x, z, radiusM = 800) => meta.ensureLoaded(x, z, radiusM),
+    ensureLoaded(x, z, radiusM = 800) {
+      const metaDone = meta.ensureLoaded(x, z, radiusM);
+      if (!tileData) return metaDone;
+      return Promise.all([metaDone, jumps.add(x, z, radiusM)]).then(([report]) => report);
+    },
+    hasTileData: () => tileData,
     attach(handle) {
       gpu = handle;
       host.attach(handle);

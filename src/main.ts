@@ -779,6 +779,7 @@ function impound(kind: 'ac' | 'cop'): void {
   if (driving.active) exitCar();
   endRagdoll();
   catHolder.position.copy(world.resetPoint);
+  landedAt(catHolder.position.x, catHolder.position.z);
   catVelocity.set(0, 0, 0);
   sfx.playBusted();
   showToast(
@@ -978,6 +979,7 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.legacy = carry.legacy;
     }
     catHolder.position.copy(world.spawn);
+    landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
     camYaw = 0;
     world.setTimePreset('night');
@@ -1682,6 +1684,7 @@ function onCaught(g: GuardNPC): void {
   S.stats.busted += 1;
   if (riding) exitRide();
   catHolder.position.set(g.kickPoint.x, 0.2, g.kickPoint.z);
+  landedAt(g.kickPoint.x, g.kickPoint.z);
   catVelocity.set(0, 0, 0);
   sfx.playBusted();
   showToast(`BUSTED by ${g.casinoName} Security! Fined $${fine}, ${lostCigs} smokes confiscated, tossed out the door.`, 4200);
@@ -1977,10 +1980,19 @@ function cycleTimePreset(): void {
   showToast(`Time of day: ${TIME_LABELS[next]}`);
 }
 
+/**
+ * The cat was put somewhere else (a reset, a bust, a new run): with a tile pack set (`?tilepack=`) the tiles around that spot are first in line, and the
+ * meta there is fetched first (streaming.ensureLoaded). Nothing happens, and no promise is made, without tile data. Not waited for: the game goes on.
+ */
+function landedAt(x: number, z: number): void {
+  if (world.streaming.hasTileData()) void world.streaming.ensureLoaded(x, z);
+}
+
 function resetCat(): void {
   if (riding) exitRide();
   if (driving.active) exitCar();
   catHolder.position.copy(world.resetPoint);
+  landedAt(catHolder.position.x, catHolder.position.z);
   catVelocity.set(0, 0, 0);
   showToast('Back at the Bellagio Fountains');
 }

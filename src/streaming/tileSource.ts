@@ -81,6 +81,12 @@ export interface TileSourceStats {
   capped: number;
 }
 
+/** How far a wanted tile has come: `registered` (the district is in the registry), `failed` (given up on for now) or `pending` (still being fetched or waiting to be added). */
+export interface TileNear {
+  id: string;
+  state: 'registered' | 'failed' | 'pending';
+}
+
 export interface TileSource {
   /** Once a frame with the focus points. */
   update(focuses: ReadonlyArray<FocusPoint>): void;
@@ -93,6 +99,11 @@ export interface TileSource {
   ids(): string[];
   /** The density a registered tile is built at, or undefined. */
   densityOf(id: string): BuiltDensity | undefined;
+  /**
+   * The WANTED tiles (the cap applied) whose bounds come within `radiusM` of world (x, z), in the order they are wanted (nearest a focus point first), and how far each has come: what a jump
+   * (`streaming.ensureLoaded`) waits on. A tile the cap left out is not here; a point with no tiles near it gives an empty list.
+   */
+  near(x: number, z: number, radiusM: number): TileNear[];
   /** True when it holds no tile and has no fetch running (the caller may skip `update` when nothing else needs it). */
   idle(): boolean;
   stats(): TileSourceStats;
@@ -312,6 +323,14 @@ export function createTileSource<Ctx>(o: TileSourceOptions<Ctx>): TileSource {
     radii: () => ({ loadM: budget.lightRadiusM, keepM: budget.lightRadiusM + H }),
     ids: () => [...tiles.values()].filter((t) => t.registered !== null).map((t) => t.id).sort(),
     densityOf: (id) => tiles.get(id)?.registered ?? undefined,
+    near(x, z, radiusM) {
+      const out: TileNear[] = [];
+      for (const t of order) {
+        if (distanceToBounds(tileBounds(grid, t.row), x, z) > radiusM) continue;
+        out.push({ id: t.id, state: t.status === 'registered' ? 'registered' : t.status === 'failed' ? 'failed' : 'pending' });
+      }
+      return out;
+    },
     idle: () => tiles.size === 0 && inFlight === 0,
     stats() {
       let registered = 0;
