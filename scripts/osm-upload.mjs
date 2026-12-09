@@ -13,7 +13,8 @@
 // per capture date, osm-raw/<date>/manifest.json (that date's entries, same text as data/osm/manifest.json would give). Nothing
 // else, and never a delete: this script has no code path that removes or overwrites an object.
 // Bucket and prefixes are the one constant in scripts/osm/r2.mjs. Credentials: a JSON file outside the repo (CATSMOKE_R2_CREDENTIALS,
-// --credentials, or ~/.catsmoke/r2-smoking-cat.json) with accountId, accessKeyId, secretAccessKey. They are never printed.
+// --credentials, or ~/.catsmoke/r2-smoking-cat.json) with accountId, accessKeyId, secretAccessKey, or an env file with R2_ACCESS_KEY_ID,
+// R2_SECRET_ACCESS_KEY, R2_ENDPOINT (what Cloudflare's token page gives). They are never printed.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';

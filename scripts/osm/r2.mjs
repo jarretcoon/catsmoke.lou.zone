@@ -52,17 +52,44 @@ const inside = (child, parent) => {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 };
 
-/** Reads { accountId, accessKeyId, secretAccessKey } from a JSON file. Refuses a file inside the repo and a file that names another bucket. */
+/** KEY=value lines (an optional `export `, optional quotes, `#` comments). No error here ever carries a value. */
+export function parseEnvText(text) {
+  const out = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(raw);
+    if (!m || raw.trim().startsWith('#')) continue;
+    out[m[1]] = m[2].replace(/^(["'])(.*)\1$/, '$2');
+  }
+  return out;
+}
+
+/** The credentials as JSON ({ accountId, accessKeyId, secretAccessKey }) or as the env file Cloudflare's token page gives (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT = https://<accountId>.r2.cloudflarestorage.com). */
+function readCredentialFields(text, p) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const e = parseEnvText(text);
+    if (!('R2_ACCESS_KEY_ID' in e) && !('R2_SECRET_ACCESS_KEY' in e)) throw new Error(`credentials file ${p} is not JSON and not an env file with R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_ENDPOINT`);
+    let accountId = e.R2_ACCOUNT_ID;
+    if (!accountId && e.R2_ENDPOINT) {
+      try {
+        accountId = /^([0-9a-f]{32})\.r2\.cloudflarestorage\.com$/.exec(new URL(e.R2_ENDPOINT).hostname)?.[1];
+      } catch {
+        accountId = undefined;
+      }
+      if (!accountId) throw new Error(`credentials file ${p}: R2_ENDPOINT is not https://<32-character account id>.r2.cloudflarestorage.com`);
+    }
+    return { accountId, accessKeyId: e.R2_ACCESS_KEY_ID, secretAccessKey: e.R2_SECRET_ACCESS_KEY, ...(e.R2_BUCKET ? { bucket: e.R2_BUCKET } : {}) };
+  }
+}
+
+/** Reads { accountId, accessKeyId, secretAccessKey } from a JSON or env file. Refuses a file inside the repo and a file that names another bucket. */
 export function loadCredentials(file, repoRoot) {
   const p = path.resolve(file);
   if (inside(p, repoRoot)) throw new Error('the credentials file must live outside the repo (it would be one `git add` from a commit)');
   if (!fs.existsSync(p)) throw new Error(`credentials file not found: ${p} (set ${CREDENTIALS_ENV} or pass --credentials)`);
-  let j;
-  try {
-    j = JSON.parse(fs.readFileSync(p, 'utf8'));
-  } catch {
-    throw new Error(`credentials file ${p} is not JSON`);
-  }
+  const j = readCredentialFields(fs.readFileSync(p, 'utf8'), p);
+  if (!j || typeof j !== 'object') throw new Error(`credentials file ${p} is not a JSON object`);
   for (const k of ['accountId', 'accessKeyId', 'secretAccessKey']) if (typeof j[k] !== 'string' || !j[k]) throw new Error(`credentials file ${p} lacks "${k}"`);
   if ('bucket' in j && j.bucket !== R2.bucket) throw new Error(`credentials file ${p} is for another bucket than ${R2.bucket}`);
   if (!/^[0-9a-f]{32}$/.test(j.accountId)) throw new Error(`credentials file ${p}: accountId is not a 32-character hex id`);

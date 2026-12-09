@@ -228,6 +228,28 @@ test('U5 credentials: a file inside the repo, one for another bucket, or an odd 
   assert.equal(endpointFor(FAKE, {}), `https://${FAKE.accountId}.r2.cloudflarestorage.com`);
   assert.equal(endpointFor(FAKE, { CATSMOKE_R2_TEST_ENDPOINT: 'http://127.0.0.1:8123' }), 'http://127.0.0.1:8123');
   for (const e of ['http://example.com:80', 'https://127.0.0.1:8123', 'http://127.0.0.1.evil.test:80', 'http://localhost:8123', 'http://127.0.0.1:8123/x']) assert.throws(() => endpointFor(FAKE, { CATSMOKE_R2_TEST_ENDPOINT: e }), /may only name/);
+  // The env-file format of Cloudflare's token page gives the same credentials, and no error ever carries a value.
+  const envDir = tmp();
+  const envFile = path.join(envDir, 'r2.env');
+  const body = (extra = '') => `# comment\nexport R2_ACCESS_KEY_ID="${FAKE.accessKeyId}"\r\nR2_SECRET_ACCESS_KEY=${FAKE.secretAccessKey}\nR2_ENDPOINT='https://${FAKE.accountId}.r2.cloudflarestorage.com'\n${extra}`;
+  fs.writeFileSync(envFile, body());
+  assert.deepEqual(loadCredentials(envFile, ROOT), FAKE);
+  fs.writeFileSync(envFile, body('R2_BUCKET=smoking-cat\n'));
+  assert.deepEqual(loadCredentials(envFile, ROOT), FAKE);
+  fs.writeFileSync(envFile, body('R2_BUCKET=ambi-apps\n'));
+  assert.throws(() => loadCredentials(envFile, ROOT), /another bucket/);
+  const noLeak = (e) => !e.message.includes(FAKE.secretAccessKey) && !e.message.includes(FAKE.accessKeyId) && !e.message.includes(FAKE.accountId);
+  for (const [text, re] of [
+    [`R2_ACCESS_KEY_ID=${FAKE.accessKeyId}\nR2_SECRET_ACCESS_KEY=${FAKE.secretAccessKey}\nR2_ENDPOINT=https://${FAKE.accountId}.example.com\n`, /R2_ENDPOINT is not/],
+    [`R2_ACCESS_KEY_ID=${FAKE.accessKeyId}\nR2_SECRET_ACCESS_KEY=${FAKE.secretAccessKey}\nR2_ENDPOINT=not a url ${FAKE.secretAccessKey}\n`, /R2_ENDPOINT is not/],
+    [`R2_ACCESS_KEY_ID=${FAKE.accessKeyId}\nR2_ENDPOINT=https://${FAKE.accountId}.r2.cloudflarestorage.com\n`, /secretAccessKey/],
+    [`R2_ACCESS_KEY_ID=${FAKE.accessKeyId}\nR2_SECRET_ACCESS_KEY=${FAKE.secretAccessKey}\n`, /accountId/],
+    ['null', /not a JSON object/],
+  ]) {
+    fs.writeFileSync(envFile, text);
+    assert.throws(() => loadCredentials(envFile, ROOT), (e) => re.test(e.message) && noLeak(e), text.slice(0, 40));
+  }
+  fs.rmSync(envDir, { recursive: true, force: true });
   // End to end: a credentials file inside the repo stops the script before any request.
   const inRepo = path.join(ROOT, 'checks', 'unit', 'lib', 'r2-credentials.tmp.json');
   fs.writeFileSync(inRepo, JSON.stringify(FAKE));
