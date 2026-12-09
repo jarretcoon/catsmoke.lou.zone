@@ -206,6 +206,7 @@ These work on the live site too, for testing (nothing is saved):
 - `?quality=low|medium|high|ultra|auto`: pick the graphics level for this page load. `?autoq`: let Auto adjust even under automation.
 - `?stats=0` sends no stats; `?stats=1` forces them on a dev server.
 - `?lightpool=1` (or `?lightpool=N`, 2 to 64): the light pool (`src/streaming/lightPool.ts`). The point lights stop being scene lights and N real lights (20 for `=1`) are lent to the ones the camera sees, so the shaders are written for 20 lights instead of 49. Off unless asked for; `scripts/probes/lightpool-compare.mjs` measures what it changes in the picture.
+- `?district=test`: registers four small test districts about 9 miles north-east of the Welcome sign (`src/streaming/testDistrict.ts`) so the streaming loader (`src/streaming/loader.ts`) has something to load: walk or `__game.tp` there and they appear, walk away and they are freed. Nothing else is registered yet, so without the flag the loader does nothing. `node scripts/streaming-probe.mjs` (after `bun run build:check`; add `--lightpool` to run with the pool on) loads and unloads them 20 times and checks nothing leaks.
 
 `bun run dev` and the check build also expose `window.__game` (`tp(x, y, z)`, `cam(yaw, pitch, dist)`, `advance(seconds)`,
 `snap()`, `bench(n)`, `driveAt(...)`, the renderer, scene and world) and `window.__tiers` (the graphics levels, editable live). They

@@ -37,6 +37,7 @@ import { buildTMobileArea } from './world/tmobileArena';
 import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
+import { createStreaming, type Streaming } from './streaming/streaming';
 
 export type { CigPickup, GamblingSpot, PlatformBox, ShopSpot } from './world/builder';
 export type TimePreset = 'day' | 'sunset' | 'night' | 'auto';
@@ -106,6 +107,8 @@ export interface VegasWorldContext {
   resetSim: () => void;
   /** The light pool (`?lightpool=1`, src/streaming/lightPool.ts), null when off. */
   lightPool: LightPool | null;
+  /** Streamed districts (src/streaming/streaming.ts): the registry, the loader and the host. Nothing is registered unless `?district=test`. */
+  streaming: Streaming;
 }
 
 /** Real Deuce stops on this stretch (+ the two ends of the map). side −1 = west curb (southbound). */
@@ -185,6 +188,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const poolSize = poolSizeFromSearch(location.search);
   b.pooledLights = poolSize > 0;
   const lightPool = poolSize > 0 ? createLightPool(scene, b.lights, poolSize) : null;
+  // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
+  const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights });
+  if (new URLSearchParams(location.search).get('district') === 'test') void streaming.registerTestField();
   let stepNo = 0;
   const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
 
@@ -426,6 +432,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
         p.mesh.position.y = p.position.y + Math.sin(elapsed * 2.6 + p.id) * 0.08;
       }
     }
+    streaming.update(dt, focus); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
 
@@ -488,7 +495,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       for (const restore of restores) restore();
       cullTimer = 0;
       lightPool?.reset();
+      streaming.reset();
     },
     lightPool,
+    streaming,
   };
 }

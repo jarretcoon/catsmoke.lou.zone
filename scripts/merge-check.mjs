@@ -60,6 +60,7 @@ const metrics = {
   chunks: first.chunks ?? [],
   usable: first.usable ?? null,
   textures: first.textures ?? null,
+  streaming: first.streaming ?? null,
   walk: first.walk ?? null,
   views,
   failures: [...new Set(failures)],

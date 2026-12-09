@@ -12,6 +12,11 @@
 //    measured: draw calls (the same on any machine, so it catches heavy changes), how much of the
 //    picture is blown out to white, and whether it came out black.
 //
+// 7. Streamed districts (shard 1 only): scripts/streaming-probe.mjs registers four test districts far out in the desert and loads and unloads them
+//    20 times: the renderer's geometries, textures and programs and the heap must not grow, the district's records must leave the world's lists
+//    exactly, building must not touch the shared random stream, and building every district twice with Math.random and the clock poisoned must give the
+//    same hash (and the check must fail for a district that cheats). Runs last: it leaves the page as it found it.
+//
 // Writes check-out/metrics.json, check-out/summary.md and check-out/snaps/*.jpg. Exits 1 on a problem.
 //
 // Options: --gpu (use this machine's GPU instead of software WebGL; faster, numbers differ slightly)
@@ -29,6 +34,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards } from './postcards-config.mjs';
+import { runStreamingProbe } from './streaming-probe.mjs';
 
 const ROOT = process.cwd();
 const SITE = path.join(ROOT, 'dist-check');
@@ -169,6 +175,7 @@ const t0 = Date.now();
 let loadSeconds = null;
 let usable = null;
 let textures = null;
+let streaming = null;
 const views_out = [];
 let walkInfo = null;
 try {
@@ -440,6 +447,16 @@ try {
     } catch (e) {
       failures.push(`the lost-context check crashed: ${e.message.split('\n')[0]}`);
     }
+
+    // ---------------------------------------------------------------- 7. streamed districts (shard 1 only)
+    try {
+      const probe = await runStreamingProbe(page, { cycles: 20 });
+      streaming = probe.report;
+      for (const p of probe.problems) failures.push(`Streaming: ${p}`);
+      console.log(`streaming: ${probe.problems.length ? `${probe.problems.length} problem(s)` : 'ok'}; ${probe.report.cycles} load/unload cycles, renderer ${JSON.stringify(probe.report.afterFirstCycle?.renderer)} -> ${JSON.stringify(probe.report.afterLastCycle?.renderer)}, idle update ${probe.report.idleUpdateMicros} us`);
+    } catch (e) {
+      failures.push(`the streaming check crashed: ${e.message.split('\n')[0]}`);
+    }
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
@@ -464,6 +481,7 @@ const metrics = {
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
   usable,
   textures,
+  streaming,
   walk: walkInfo,
   views: views_out.map((v) => ({ ...v, mean: +v.mean.toFixed(1), blownPct: +v.blownPct.toFixed(2), darkPct: +v.darkPct.toFixed(1), seconds: +v.seconds.toFixed(1) })),
   failures,

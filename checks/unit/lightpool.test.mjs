@@ -203,6 +203,38 @@ test('reset() takes every light back; the next update hands them out fresh', () 
   assert.ok(poolLights(scene).filter((l) => l.intensity > 0).every((l) => l.intensity === 10));
 });
 
+test('rebind(): anchors removed from the middle of the array (an unloaded district) darken their light and the rest keep theirs, by object not by position', () => {
+  const scene = new THREE.Scene();
+  const a = anchor(0, 5, -20, 30, 11);
+  const b = anchor(3, 5, -30, 30, 12);
+  const c = anchor(-3, 5, -40, 30, 13);
+  const anchors = [a, b, c];
+  const pool = createLightPool(scene, anchors, 4);
+  settle(pool, [camAt(0, 2, 0)]);
+  assert.equal(pool.stats().lent, 3);
+  const before = new Map(poolLights(scene).filter((l) => l.intensity > 0).map((l) => [l.intensity, l]));
+  anchors.splice(1, 1); // b goes: c moves from index 2 to index 1
+  pool.rebind();
+  assert.equal(pool.stats().lent, 2, 'the light that lit b is free');
+  assert.deepEqual([...pool.lent()].sort(), [0, 1], 'a and c are held at their new indices');
+  assert.equal(before.get(12).intensity, 0, 'b\'s light went dark at once');
+  // nothing was handed over: the other two keep the very same real lights, still at full brightness
+  pool.update(1 / 60, [camAt(0, 2, 0)]);
+  assert.equal(before.get(11).intensity, 11);
+  assert.equal(before.get(13).intensity, 13);
+  assert.ok(pool.stats().swaps === 3, 'no new handover happened (3 were made in the beginning)');
+  // an anchor added at the end is picked up at the next re-ranking without any call
+  anchors.push(anchor(0, 5, -50, 30, 14));
+  settle(pool, [camAt(0, 2, 0)], 0.5);
+  assert.equal(pool.stats().lent, 3);
+  // removing every anchor leaves every light free and the pool still works
+  anchors.length = 0;
+  pool.rebind();
+  assert.equal(pool.stats().lent, 0);
+  settle(pool, [camAt(0, 2, 0)], 0.5);
+  assert.equal(pool.stats().lent, 0);
+});
+
 test('reference(true) puts the anchors in the scene and silences the pool; reference(false) undoes it', () => {
   const scene = new THREE.Scene();
   const spot = new THREE.SpotLight(0xffffff, 30, 50, 0.5, 0.6, 1.3);

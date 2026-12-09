@@ -1,0 +1,435 @@
+// The district loader (streaming PR 2; plan section 2, section 3, section 5 "How the light pool and the loader work", section 0.2).
+//
+// The loader decides WHICH districts are in the world and runs their builds; it does not know what a district is made of. It is
+// given a registry (what exists), a host (how a district is opened, finished, taken out of the world and thrown away: districtBuilder.ts
+// is the three.js one, the unit tests use a fake) and, every frame, a SET of focus points (plan rule 0.2.1: the single-player game passes
+// the cat, a server later passes every player).
+//
+//   - Wanted: a district is wanted when its bounds come within `loadM` of any focus point or of the path that point travels in the next
+//     `lookAheadS` seconds (position plus velocity times time: the plan's 8 s of look-ahead; PR 6 swaps the straight line for the road
+//     ahead). It is KEPT, once loaded, until it is farther than `keepM` (hysteresis, the plan's +0.15 mile), so walking along an edge does
+//     not load and unload the same district every few frames.
+//   - Order: nearest first (ties by id), one build at a time. A build is a generator the loader steps `stepsPerUpdate` times per update
+//     (PR 3 turns the step count into a millisecond budget and adds the hitch gate); a district that is no longer kept is aborted.
+//   - Budget: the loaded districts' measured cost may not pass `cap` (vertices, geometry MB, canvas MB: plan section 8). To make room the
+//     loader unloads the least recently needed district that is not wanted right now; if there is none, the build waits (and `deferred` counts).
+//   - Cost: the wanted set is recomputed only when a focus point (or the end of its look-ahead path) enters another `cellM` cell, when
+//     the registry changes, or when something asks (plan section 5: 66 microseconds at 1.5 miles, 6 ms at 16 focus points when it runs
+//     on every frame, so it must not).
+//   - `ensureLoaded(x, z)` returns a promise for the districts that hold a point (teleports, rides, Continue): they are demanded ahead of
+//     everything else and held for `demandHoldTicks` updates once loaded so the focus can arrive.
+//
+// Rules for everything under src/streaming/* (plan section 0.2): a SET of focus points; deterministic (no Math.random, no clock: time is
+// the update count, ties break by id); no player singleton; erasable TypeScript only.
+
+import type { DistrictDef, DistrictRegistry, ResidentCost } from './registry.ts';
+import { distanceToBounds } from './tiles.ts';
+
+/** Where somebody is and where they are going, world metres and metres per second (z grows south). The loader reads these every update. */
+export interface FocusPoint {
+  id: string;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+}
+
+/** How districts get in and out of the world. The loader owns the order and the timing; the host owns the objects. */
+export interface DistrictHost<Ctx> {
+  /** A fresh, empty build context for this district (not yet in the world). */
+  open(def: DistrictDef<Ctx>): Ctx;
+  /** The build finished: put the district in the world and report what it really costs. */
+  finish(def: DistrictDef<Ctx>, ctx: Ctx): ResidentCost;
+  /** The build did not finish (aborted or threw): throw the half-made district away. */
+  abort(def: DistrictDef<Ctx>, ctx: Ctx): void;
+  /** Optional: run one resumption of the build and say whether it is done (the three.js host keeps the world's random stream out of it). */
+  step?(def: DistrictDef<Ctx>, ctx: Ctx, gen: Generator<unknown, void, void>): boolean;
+  /** Take a loaded district out of the world and free everything it made. */
+  unload(def: DistrictDef<Ctx>, ctx: Ctx): void;
+}
+
+export interface LoaderConfig {
+  /** A district within this many metres of a focus (or its path) is wanted. */
+  loadM: number;
+  /** A loaded district stays until it is farther than this: loadM plus the hysteresis. */
+  keepM: number;
+  /** Seconds of travel along each focus point's velocity that count as "where it is going". */
+  lookAheadS: number;
+  /** Build steps (generator resumptions) per update. */
+  stepsPerUpdate: number;
+  /** Districts taken out of the world per update (disposing is not free). */
+  unloadsPerUpdate: number;
+  /** The wanted set is recomputed when a focus point enters another cell of this size (metres). */
+  cellM: number;
+  /** The most the loaded districts may cost together. */
+  cap: ResidentCost;
+  /** How many updates a district asked for by `ensureLoaded` is held after it loads. */
+  demandHoldTicks: number;
+}
+
+export type DistrictState = 'unloaded' | 'building' | 'loaded' | 'failed';
+
+export interface LoaderStats {
+  loads: number;
+  unloads: number;
+  /** Unloads made to fit the budget (a subset of `unloads`). */
+  evictions: number;
+  aborts: number;
+  failures: number;
+  /** Generator resumptions run. */
+  steps: number;
+  /** Updates on which the next district could not start because the budget had no room. */
+  deferred: number;
+  /** Times the wanted set was recomputed. */
+  recomputes: number;
+}
+
+export interface DistrictLoader {
+  /** One frame: `focuses` is where the players are now. */
+  update(focuses: ReadonlyArray<FocusPoint>): void;
+  /** Resolves when every district holding world (x, z) is loaded; rejects if one fails to build. Resolves at once if none holds it. */
+  ensureLoaded(x: number, z: number): Promise<void>;
+  state(id: string): DistrictState;
+  /** The loaded districts, in id order. */
+  loadedIds(): string[];
+  /** The district being built right now, or null. */
+  buildingId(): string | null;
+  /** The measured cost of everything loaded. */
+  resident(): ResidentCost;
+  /** The same plus the estimate of the build in progress: what the budget compares with `cap`. */
+  committed(): ResidentCost;
+  /** The ids the last recompute wanted, nearest first. */
+  wantedIds(): string[];
+  /** The reason the last build of this district failed, if it did. */
+  error(id: string): string | null;
+  stats(): LoaderStats;
+  /** True when nothing is loaded, building, waited for or held. With an empty registry `update` then does nothing, so the caller may skip it. */
+  idle(): boolean;
+  /** Forget what was computed: the next update recomputes (call it after changing the config in place). */
+  invalidate(): void;
+  /** Abort the build and unload everything (the PR check's reset, a flag turned off). */
+  unloadAll(): void;
+}
+
+/** A foot in metres, exactly (the definition of the international foot); distances below are written in feet so no mile constant is copied here. */
+const FOOT_M = 0.3048;
+
+export const DEFAULT_LOADER: LoaderConfig = Object.freeze({
+  loadM: 1584 * FOOT_M, // 0.3 mile: the street band (plan section 5)
+  keepM: 2376 * FOOT_M, // 0.45 mile: loadM + the 0.15 mile hysteresis
+  lookAheadS: 8,
+  stepsPerUpdate: 8,
+  unloadsPerUpdate: 1,
+  cellM: 128,
+  cap: Object.freeze({ vertices: 6.5e6, geometryMB: 330, canvasMB: 1500 }), // no more than today's whole Strip (plan section 8)
+  demandHoldTicks: 600,
+});
+
+interface Entry<Ctx> {
+  state: DistrictState;
+  def: DistrictDef<Ctx>;
+  ctx: Ctx | null;
+  cost: ResidentCost;
+  lastNeeded: number;
+  error: string | null;
+}
+
+interface Current<Ctx> {
+  def: DistrictDef<Ctx>;
+  ctx: Ctx;
+  gen: Generator<unknown, void, void>;
+  reserved: ResidentCost;
+}
+
+interface Waiter {
+  ids: string[];
+  resolve: () => void;
+  reject: (e: Error) => void;
+}
+
+const ZERO: ResidentCost = Object.freeze({ vertices: 0, geometryMB: 0, canvasMB: 0 });
+const add = (a: ResidentCost, b: ResidentCost): ResidentCost => ({ vertices: a.vertices + b.vertices, geometryMB: a.geometryMB + b.geometryMB, canvasMB: a.canvasMB + b.canvasMB });
+const sub = (a: ResidentCost, b: ResidentCost): ResidentCost => ({ vertices: a.vertices - b.vertices, geometryMB: a.geometryMB - b.geometryMB, canvasMB: a.canvasMB - b.canvasMB });
+const fits = (c: ResidentCost, cap: ResidentCost): boolean => c.vertices <= cap.vertices && c.geometryMB <= cap.geometryMB && c.canvasMB <= cap.canvasMB;
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: DistrictHost<Ctx>, config: Partial<LoaderConfig> = {}): DistrictLoader {
+  const cfg: LoaderConfig = { ...DEFAULT_LOADER, ...config };
+  if (!(cfg.keepM >= cfg.loadM && cfg.loadM > 0)) throw new Error('loader: keepM must be at least loadM, and loadM above 0');
+  if (!(cfg.stepsPerUpdate >= 1 && cfg.unloadsPerUpdate >= 1 && cfg.cellM > 0 && cfg.lookAheadS >= 0)) throw new Error('loader: stepsPerUpdate, unloadsPerUpdate and cellM must be positive');
+
+  const entries = new Map<string, Entry<Ctx>>();
+  const demanded = new Map<string, number>(); // id -> update number it expires at (Infinity until loaded)
+  const waiters: Waiter[] = [];
+  let current: Current<Ctx> | null = null;
+  let resident: ResidentCost = ZERO;
+  let wanted: string[] = [];
+  let wantedSet = new Set<string>();
+  let keepSet = new Set<string>();
+  let signature: number[] = [];
+  let seenVersion = -1;
+  let dirty = true;
+  let tick = 0;
+  const stats: LoaderStats = { loads: 0, unloads: 0, evictions: 0, aborts: 0, failures: 0, steps: 0, deferred: 0, recomputes: 0 };
+
+  /** How many points to test along a focus point's path: one every half load distance at most, so even a fast mover cannot step over a district. */
+  const samplesFor = (f: FocusPoint): number => {
+    const len = Math.hypot(f.vx, f.vz) * cfg.lookAheadS;
+    return Math.min(65, Math.max(2, Math.ceil(len / (cfg.loadM * 0.5)) + 1));
+  };
+
+  /** The cells the focus points and the ends of their paths are in: the wanted set only changes when one of these does. */
+  const sign = (focuses: ReadonlyArray<FocusPoint>): number[] => {
+    const s: number[] = [focuses.length];
+    for (const f of focuses) {
+      s.push(Math.floor(f.x / cfg.cellM), Math.floor(f.z / cfg.cellM), Math.floor((f.x + f.vx * cfg.lookAheadS) / cfg.cellM), Math.floor((f.z + f.vz * cfg.lookAheadS) / cfg.cellM));
+    }
+    return s;
+  };
+
+  const recompute = (focuses: ReadonlyArray<FocusPoint>): void => {
+    stats.recomputes++;
+    const dist = new Map<string, number>();
+    for (const f of focuses) {
+      const samples = samplesFor(f);
+      for (let i = 0; i < samples; i++) {
+        const t = (i / (samples - 1)) * cfg.lookAheadS;
+        const x = f.x + f.vx * t;
+        const z = f.z + f.vz * t;
+        for (const d of registry.within(x, z, cfg.keepM)) {
+          const dd = distanceToBounds(d.bounds, x, z);
+          const old = dist.get(d.id);
+          if (old === undefined || dd < old) dist.set(d.id, dd);
+        }
+      }
+    }
+    for (const id of demanded.keys()) if (registry.has(id)) dist.set(id, -1); // asked for by ensureLoaded: first in line, and kept
+    const keep: string[] = [];
+    const want: Array<[string, number]> = [];
+    for (const [id, d] of dist) {
+      keep.push(id);
+      if (d <= cfg.loadM) want.push([id, d]);
+    }
+    want.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    wanted = want.map((w) => w[0]);
+    wantedSet = new Set(wanted);
+    keepSet = new Set(keep);
+  };
+
+  const failEntry = (def: DistrictDef<Ctx>, error: string): void => {
+    const e = entries.get(def.id);
+    entries.set(def.id, { state: 'failed', def, ctx: null, cost: ZERO, lastNeeded: e?.lastNeeded ?? tick, error });
+    stats.failures++;
+  };
+
+  const unload = (e: Entry<Ctx>, eviction: boolean): void => {
+    try {
+      host.unload(e.def, e.ctx as Ctx);
+    } finally {
+      resident = sub(resident, e.cost);
+      entries.delete(e.def.id);
+      stats.unloads++;
+      if (eviction) stats.evictions++;
+      dirty = true; // what it frees may let a deferred build start
+    }
+  };
+
+  const abortCurrent = (): void => {
+    if (!current) return;
+    const c = current;
+    current = null;
+    try {
+      c.gen.return();
+    } catch {
+      // a generator that throws while being closed has nothing left to free that the host does not
+    }
+    host.abort(c.def, c.ctx);
+    stats.aborts++;
+  };
+
+  const settleWaiters = (): void => {
+    for (let i = waiters.length - 1; i >= 0; i--) {
+      const w = waiters[i];
+      let failed: string | null = null;
+      let all = true;
+      for (const id of w.ids) {
+        const e = entries.get(id);
+        if (!registry.has(id)) continue; // removed meanwhile: nothing to wait for
+        if (e?.state === 'failed') failed = id;
+        else if (e?.state !== 'loaded') all = false;
+      }
+      if (failed !== null) {
+        waiters.splice(i, 1);
+        w.reject(new Error(`loader: ${failed} failed to build: ${entries.get(failed)?.error}`));
+      } else if (all) {
+        waiters.splice(i, 1);
+        w.resolve();
+      }
+    }
+  };
+
+  /** Make room for `need`: unload the least recently wanted loaded district that is not wanted now. False when there is none to unload. */
+  const makeRoom = (need: ResidentCost): boolean => {
+    while (!fits(add(add(resident, current?.reserved ?? ZERO), need), cfg.cap)) {
+      let victim: Entry<Ctx> | null = null;
+      for (const e of entries.values()) {
+        if (e.state !== 'loaded' || wantedSet.has(e.def.id) || demanded.has(e.def.id)) continue;
+        if (!victim || e.lastNeeded < victim.lastNeeded || (e.lastNeeded === victim.lastNeeded && e.def.id < victim.def.id)) victim = e;
+      }
+      if (!victim) return false;
+      unload(victim, true);
+    }
+    return true;
+  };
+
+  const startNext = (): boolean => {
+    for (const id of wanted) {
+      const e = entries.get(id);
+      if (e) continue; // loaded, or failed (stays failed until asked for again)
+      const def = registry.get(id);
+      if (!def) continue;
+      if (!fits(def.estimate, cfg.cap)) {
+        failEntry(def, 'its estimated cost alone is over the resident cap'); // waiting would never help
+        continue;
+      }
+      if (!makeRoom(def.estimate)) {
+        stats.deferred++;
+        return false;
+      }
+      let ctx: Ctx;
+      try {
+        ctx = host.open(def);
+      } catch (err) {
+        failEntry(def, messageOf(err));
+        continue;
+      }
+      let gen: Generator<unknown, void, void>;
+      try {
+        gen = def.build(ctx);
+      } catch (err) {
+        host.abort(def, ctx);
+        failEntry(def, messageOf(err));
+        continue;
+      }
+      entries.set(id, { state: 'building', def, ctx, cost: ZERO, lastNeeded: tick, error: null });
+      current = { def, ctx, gen, reserved: def.estimate };
+      return true;
+    }
+    return false;
+  };
+
+  const step = (): void => {
+    const c = current as Current<Ctx>;
+    stats.steps++;
+    let done = false;
+    try {
+      done = host.step ? host.step(c.def, c.ctx, c.gen) : c.gen.next().done === true;
+    } catch (err) {
+      current = null;
+      host.abort(c.def, c.ctx);
+      failEntry(c.def, messageOf(err));
+      return;
+    }
+    if (!done) return;
+    current = null;
+    let cost: ResidentCost;
+    try {
+      cost = host.finish(c.def, c.ctx);
+    } catch (err) {
+      host.abort(c.def, c.ctx);
+      failEntry(c.def, messageOf(err));
+      return;
+    }
+    entries.set(c.def.id, { state: 'loaded', def: c.def, ctx: c.ctx, cost, lastNeeded: tick, error: null });
+    resident = add(resident, cost);
+    stats.loads++;
+    if (demanded.has(c.def.id)) demanded.set(c.def.id, tick + cfg.demandHoldTicks);
+  };
+
+  return {
+    update(focuses) {
+      tick++;
+      for (const [id, until] of demanded) {
+        if (until < tick) {
+          demanded.delete(id);
+          dirty = true;
+        }
+      }
+      if (registry.version !== seenVersion) {
+        seenVersion = registry.version;
+        dirty = true;
+      }
+      const sig = sign(focuses);
+      if (dirty || sig.length !== signature.length || sig.some((v, i) => v !== signature[i])) {
+        signature = sig;
+        dirty = false;
+        recompute(focuses);
+      }
+      // "needed" means wanted (inside the load distance): a district that is only kept by the hysteresis does not get younger
+      for (const id of wantedSet) {
+        const e = entries.get(id);
+        if (e) e.lastNeeded = tick;
+      }
+
+      // districts that were removed from the registry, or are no longer kept, leave (a few per update)
+      let budget = cfg.unloadsPerUpdate;
+      const leaving: Entry<Ctx>[] = [];
+      for (const e of entries.values()) if (e.state === 'loaded' && (!registry.has(e.def.id) || !keepSet.has(e.def.id))) leaving.push(e);
+      leaving.sort((a, b) => a.lastNeeded - b.lastNeeded || (a.def.id < b.def.id ? -1 : 1));
+      for (const e of leaving) {
+        if (budget-- <= 0) break;
+        unload(e, false);
+      }
+      for (const [id, e] of [...entries]) if (e.state === 'failed' && !keepSet.has(id)) entries.delete(id); // forget a failure once nobody is near
+      if (current && (!registry.has(current.def.id) || !keepSet.has(current.def.id))) {
+        entries.delete(current.def.id);
+        abortCurrent();
+      }
+
+      // builds
+      let steps = cfg.stepsPerUpdate;
+      while (steps > 0) {
+        if (!current && !startNext()) break;
+        step();
+        steps--;
+      }
+      settleWaiters();
+    },
+
+    ensureLoaded(x, z) {
+      const ids = registry.at(x, z).map((d) => d.id);
+      if (ids.length === 0) return Promise.resolve();
+      for (const id of ids) {
+        const e = entries.get(id);
+        if (e?.state === 'failed') entries.delete(id); // asking again is a retry
+        demanded.set(id, e?.state === 'loaded' ? tick + cfg.demandHoldTicks : Infinity);
+      }
+      dirty = true;
+      if (ids.every((id) => entries.get(id)?.state === 'loaded')) return Promise.resolve();
+      return new Promise<void>((resolve, reject) => waiters.push({ ids, resolve, reject }));
+    },
+
+    state: (id) => entries.get(id)?.state ?? 'unloaded',
+    loadedIds: () => [...entries.values()].filter((e) => e.state === 'loaded').map((e) => e.def.id).sort(),
+    buildingId: () => current?.def.id ?? null,
+    resident: () => resident,
+    committed: () => add(resident, current?.reserved ?? ZERO),
+    wantedIds: () => [...wanted],
+    error: (id) => entries.get(id)?.error ?? null,
+    stats: () => ({ ...stats }),
+    idle: () => entries.size === 0 && current === null && waiters.length === 0 && demanded.size === 0,
+    invalidate() {
+      dirty = true;
+    },
+    unloadAll() {
+      abortCurrent();
+      for (const e of [...entries.values()]) {
+        if (e.state === 'loaded') unload(e, false);
+        else entries.delete(e.def.id);
+      }
+      demanded.clear();
+      for (const w of waiters.splice(0)) w.reject(new Error('loader: everything was unloaded'));
+      dirty = true;
+    },
+  };
+}
