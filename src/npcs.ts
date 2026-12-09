@@ -393,7 +393,18 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
     pal.shoe = [0xe9e6de, 0x2a2b30, 0x8a5a34, 0xd23b3b, 0xf4f4f4, 0x1a1a1e][(seed * 11) % 6];
     pal.acc = pick(R, [0x2b2b33, 0xe8486b, 0x2e7bd8, 0xc8a070, 0x1a1a1e, 0xf2efe6]);
     r.heft = pick(R, [0.92, 1, 1, 1, 1.08, 1.16, 1.26]);
-    r.hair = (female ? FEMALE_HAIR : MALE_HAIR)[(seed * 7 + 3) % (female ? FEMALE_HAIR.length : MALE_HAIR.length)];
+    {
+      // (seed * 7 + 3) % 7 is always 3: every man was bald and every woman had the same curls. Hash the seed instead.
+      const list = female ? FEMALE_HAIR : MALE_HAIR;
+      r.hair = list[(Math.imul(seed + 17, 2654435761) >>> 12) % list.length];
+    }
+    {
+      // each person's own hair length and fullness (the crowd's shader draws the same ranges)
+      const hk = personRng(seed * 13 + 9);
+      const h1 = hk();
+      r.hairLen = r.hair === 'long' ? 0.5 + 0.7 * h1 : r.hair === 'pony' ? 0.75 + 0.5 * h1 : 0.92 + 0.16 * h1;
+      r.hairWid = 0.95 + 0.12 * hk();
+    }
     if (female) {
       const k = R();
       if (k < 0.2) {
