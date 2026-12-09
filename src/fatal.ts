@@ -11,6 +11,8 @@ declare global {
     __catAlive?: boolean;
     /** public/boot.js: send an anonymous crash report (README "Crash reports"). */
     __catReport?: (kind: 'frame', err: unknown) => void;
+    /** public/boot.js: keeps the loading stage reached, so the next load can say where a page that was killed stopped. */
+    __catStage?: (name: string) => void;
     /** src/crashContext.ts: what a crash report says about the game's state when boot.js sends one. */
     __catCtx?: () => { q: string; phase: string; gpu: string };
   }
@@ -22,6 +24,15 @@ export function reportCrash(kind: 'frame', err: unknown): void {
     window.__catReport?.(kind, err);
   } catch {
     /* reporting must never break the game */
+  }
+}
+
+/** The load has reached `name` (kept for the next page load: public/boot.js reports a page lost while loading, with its last stage). */
+export function markStage(name: string): void {
+  try {
+    window.__catStage?.(name);
+  } catch {
+    /* a stage mark must never break the game */
   }
 }
 

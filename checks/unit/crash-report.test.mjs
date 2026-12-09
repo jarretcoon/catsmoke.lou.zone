@@ -131,10 +131,9 @@ test('graphics cards are told apart by maker only', () => {
 const BOOT = fs.readFileSync(path.join(ROOT, 'public', 'boot.js'), 'utf8');
 
 /** Runs boot.js in a stub page. Returns what it sent, and a way to fire the page's events. */
-function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
+function bootPage({ store = {}, ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
   const sent = [];
   const handlers = {};
-  const store = {};
   let reloads = 0;
   const sandbox = {
     console,
@@ -244,6 +243,61 @@ test('boot.js: an error thrown by a third-party /assets/ or /src/ script is not 
   assert.equal(sent.length, 0);
   fire('error', errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js', 3, 4));
   assert.ok(sent.some((r) => r.body.k === 'js'), 'the game\'s own file is still reported (and its card shown: the fatal says the same thing, so it is not sent twice)');
+});
+
+// ---------------------------------------------------------------- where a page that was killed while loading stopped
+test('boot.js: a page lost while loading is reported by the next load, with the stage it had reached', () => {
+  const store = {};
+  const first = bootPage({ store });
+  assert.equal(first.sent.length, 0, 'the first load of a tab has no past');
+  first.win.__catStage('renderer');
+  first.win.__catStage('strip-7'); // ...and the process is killed: no pagehide
+  const next = bootPage({ store });
+  assert.equal(next.sent.length, 1);
+  const r = next.sent[0].body;
+  assert.deepEqual([r.k, r.f], ['fatal', 'crash']);
+  assert.equal(r.msg, 'the page was lost while loading, after: strip-7');
+  assert.equal(r.phase, 'boot');
+  assert.ok(!('stage' in r), 'no new field: the stage is in the message');
+});
+
+test('boot.js: a load that was left normally (pagehide), one that reached ready, and a first load say nothing', () => {
+  for (const make of [
+    (store) => {
+      const p = bootPage({ store });
+      p.win.__catStage('strip-3');
+      p.fire('pagehide', {});
+    },
+    (store) => {
+      const p = bootPage({ store });
+      p.win.__catStage('ready');
+    },
+  ]) {
+    const store = {};
+    make(store);
+    assert.equal(bootPage({ store }).sent.length, 0);
+  }
+});
+
+test('boot.js: a page killed before the game\'s code ran is "after: html"; each load is reported once, and a clean one resets it', () => {
+  const store = {};
+  bootPage({ store });
+  const again = bootPage({ store });
+  assert.equal(again.sent.length, 1);
+  assert.equal(again.sent[0].body.msg, 'the page was lost while loading, after: html');
+  const third = bootPage({ store }); // the previous one was also killed at once: reported again (a new page, a new count)
+  assert.equal(third.sent.length, 1);
+  third.fire('pagehide', {});
+  assert.equal(bootPage({ store }).sent.length, 0);
+});
+
+test('boot.js: the stage label is short and cannot carry anything but what the game wrote', () => {
+  const store = {};
+  const p = bootPage({ store });
+  p.win.__catStage('x'.repeat(500));
+  assert.ok(store['cs-stage'].length <= 24);
+  p.win.__catStage({ toString: () => 'strip-9' });
+  assert.equal(store['cs-stage'], 'strip-9');
 });
 
 test('boot.js: at most 5 reports a page, each different one once', () => {
