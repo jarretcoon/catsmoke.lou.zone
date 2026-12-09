@@ -24,6 +24,8 @@ import { rng } from './textures';
  *   side; a few at each performer ring, at the fountain rail and on the bridges are browsers who stroll about a metre
  *   or two and linger, instead of standing like statues;
  * - bridge walkers cross the Flamingo and Tropicana skybridges;
+ * - walkers go round the street acts (the body and the props: tip bucket, drum kit) and anybody standing still: a smooth sidestep from a few
+ *   metres ahead, back into their lane after, to the side they are already on (sidestep/clear below; the lane `a.x` stays, `a.avoid` is the swing);
  * - phones: walkers look down at theirs, and at the shows people hold them up to film (the screen a small
  *   cool glow after dark);
  * - they notice things (the `viewer` object carries Lou, the player's car and queued noises from main.ts): people
@@ -1245,7 +1247,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         // go round the street acts, their props and anybody standing in the way (smoothly, a few metres ahead), instead of through them
         let xd = x;
         let lean = 0;
-        if (d2cam < 70 * 70 && !downNow && !running) {
+        if (d2cam < 100 * 100 && !downNow && !running) {
           sUp = 0;
           sDn = 0;
           for (let k = 0; k < actBlock.length; k += 3) clear(i, x, x + a.avoid, a.z, a.dir, actBlock[k], actBlock[k + 1], actBlock[k + 2]);
@@ -1505,6 +1507,8 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           .filter((o) => o.vis > 0.5 && Math.hypot(o.x - x, o.z - z) < r),
       /** The street acts' blocked circles (x, z, r) the walkers go round. */
       blockers: () => actBlock.slice(),
+      /** Where the crowd thinks the camera is (x, z). */
+      camAt: () => [viewer.cam.x, viewer.cam.z],
       /** The parties (leaders with their followers) and the people in places, as counts and the first few indexes. */
       life: () => {
         const parties = agents.filter((a) => a.mode === 'walk' && a.lead < 0 && agents.some((o) => o.lead === agents.indexOf(a)));
