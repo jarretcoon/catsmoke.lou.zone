@@ -1,7 +1,7 @@
 // Cross-sections: from a way's tags (and its dual-carriageway or couplet partner) to the Band lists the ribbon sweeps.
 // The per-segment values (lanes, median, width) are arrays aligned to the way's original segments, so a straight span is the
 // two-node case and a bend with three nodes just has two values (the test list C1 and C3).
-import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
 import type { Band } from './mesh.ts';
 import type { Net } from './network.ts';
 import { isUnderground } from './network.ts';
@@ -122,7 +122,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
   else {
     bands.push({ o0: a, y0: 0, o1: a, y1: CURB_H, mat: 'curb', wall: true });
-    if (prim === 'P9' && s.median > 0) bands.push(top(a, a + s.median / 2, CURB_H, 'median'));
+    if (prim === 'P9' && s.median > 0) bands.push(top(a, a + s.median / 2 + MEDIAN_LAP_M, CURB_H, 'median'));
     else if (s.sidewalkL) bands.push(top(a, a + SIDEWALK_M, CURB_H, 'sidewalk'));
   }
   if (prim === 'P14') bands.push(top(-a + 0.5, -a - 4.5, 4.5, 'canopy'), top(-a - 4.5, -a + 0.5, 4.9, 'canopy'));
