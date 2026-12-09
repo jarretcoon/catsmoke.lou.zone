@@ -1,0 +1,5 @@
+# Raw captures, generated OSM chunks, the pinned query texts and the test fixture are hashed (sha256) byte for byte:
+# never convert their line endings (core.autocrlf on Windows would change the bytes and the hashes).
+data/osm/** -text
+scripts/osm/queries/** -text
+checks/unit/fixtures/** -text

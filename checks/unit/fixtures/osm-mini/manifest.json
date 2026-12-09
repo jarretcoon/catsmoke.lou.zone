@@ -1,0 +1,7 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "version": 1,
+  "files": [
+    {"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983","size":338104,"bbox":[36.0479438,-115.2094605,36.1478416,-115.1228496],"kind":"extract","area":"mini","query":{"name":"osm-fixture","sha256":"f816e7016e916f6f5d1e7354e8d2f15669feedae3adca129651465b77ebcd32e"},"date":"2026-12-08","endpoint":"extract of the south and landmarks captures (scripts/osm-fixture.mjs)","osm_base":null}
+  ]
+}

@@ -1,0 +1,264 @@
+// The road network of a district: topology from OSM node ids, heights above ground at every node (bridges, approaches, ramps,
+// trenches), carriageway pairing (median and couplet widths) and which primitive each way is. All of it is computed on whole
+// ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
+import { DECK_PER_LAYER_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
+import { arcLengths, dir, dist } from './geom.ts';
+import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
+
+export interface Net {
+  ways: ChunkWay[];
+  byId: Map<number, ChunkWay>;
+  nodeWays: Map<number, number[]>;
+  feats: Map<number, ChunkNode>;
+  /** Height above ground at each original node (negative below), by node id, for road ways. */
+  h: Map<number, number>;
+  /** The same for rail ways: a road and a rail way that meet at a node (a level crossing) never lift each other. */
+  hr: Map<number, number>;
+  /** Dual carriageway partner (same name, opposite direction): way id and per-segment centre-to-centre distance. */
+  pair: Map<number, { id: number; gap: number[] }>;
+  /** Couplet partner (a one-way arterial of another name running the other way alongside). */
+  couplet: Map<number, { id: number; gap: number[] }>;
+}
+
+export const layerOf = (w: ChunkWay): number => {
+  const l = Number(w.tags.layer);
+  return Number.isFinite(l) ? l : 0;
+};
+const yes = (v: string | undefined): boolean => v !== undefined && v !== 'no';
+export const isBridge = (w: ChunkWay): boolean => yes(w.tags.bridge) && (layerOf(w) >= 1 || w.tags.bridge !== undefined);
+export const isUnderground = (w: ChunkWay): boolean => w.tags.tunnel === 'yes' || w.tags.tunnel === 'culvert' || w.tags.cutting === 'yes';
+export const isPassage = (w: ChunkWay): boolean => w.tags.tunnel === 'building_passage';
+export const isLink = (w: ChunkWay): boolean => w.cls.endsWith('_link');
+/** Height of a deck above ground, per OSM layer step. */
+export const deckHeight = (w: ChunkWay): number => Math.max(1, layerOf(w)) * DECK_PER_LAYER_M;
+export const trenchDepth = (w: ChunkWay): number => Math.max(1, Math.abs(layerOf(w))) * TRENCH_DEPTH_M;
+/** An elevated deck: a bridge, or a terminal roadway on an upper level passing through a building. */
+export const isDeck = (w: ChunkWay): boolean => isBridge(w) || (isPassage(w) && layerOf(w) >= 1);
+
+const chord = (w: ChunkWay): XZ => dir(w.pts[0], w.pts[w.pts.length - 1]);
+
+function minDistToPolyline(p: XZ, pts: XZ[]): number {
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const l2 = dx * dx + dz * dz;
+    const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2));
+    best = Math.min(best, Math.hypot(p[0] - (a[0] + dx * t), p[1] - (a[1] + dz * t)));
+  }
+  return best;
+}
+
+const mid = (a: XZ, b: XZ): XZ => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+function pairGaps(a: ChunkWay, b: ChunkWay, maxGap: number): number[] | null {
+  if (a.pts.length < 2 || b.pts.length < 2) return null;
+  const gaps: number[] = [];
+  let near = 0;
+  for (let i = 0; i < a.pts.length - 1; i++) {
+    const g = minDistToPolyline(mid(a.pts[i], a.pts[i + 1]), b.pts);
+    gaps.push(g);
+    if (g <= maxGap) near++;
+  }
+  return near === gaps.length ? gaps : null;
+}
+
+export function buildNet(ways: ChunkWay[], feats: ChunkNode[]): Net {
+  const sorted = [...ways].sort((a, b) => a.id - b.id);
+  const byId = new Map(sorted.map((w) => [w.id, w]));
+  const nodeWays = new Map<number, number[]>();
+  for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
+  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map() };
+  solveHeights(net);
+  findPairs(net);
+  return net;
+}
+
+// ---------------------------------------------------------------- heights
+
+/** Steepest allowed grade of a way: ramps 6 percent, other roads 5, rail 1.2. */
+const gradeOf = (w: ChunkWay): number => (w.k === 'rail' ? RAIL_APPROACH_GRADE : isLink(w) ? MAX_RAMP_GRADE : MAX_APPROACH_GRADE);
+
+interface Edge {
+  to: number;
+  len: number;
+  grade: number;
+}
+
+/**
+ * How far a deck (sign +1) or a trench (sign -1) reaches into the ways that join it. Every node of a deck way is a source at the
+ * deck height; the height falls by the grade times the distance along any way that is neither a deck nor underground, and not
+ * below ground. Each node takes the highest value any source gives (a max-plus Dijkstra), so every such way is at most as steep
+ * as its grade whatever the layout, and a short connection never has a step in it. Roads and rail never lift each other.
+ */
+function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1): Map<number, number> {
+  const adj = new Map<number, Edge[]>();
+  const link = (a: number, b: number, len: number, grade: number): void => {
+    (adj.get(a) ?? adj.set(a, []).get(a)!).push({ to: b, len, grade });
+  };
+  for (const w of net.ways) {
+    if (w.k !== k || isDeck(w) || isUnderground(w)) continue;
+    const g = gradeOf(w);
+    for (let i = 0; i < w.nodes.length - 1; i++) {
+      const len = dist(w.pts[i], w.pts[i + 1]);
+      link(w.nodes[i], w.nodes[i + 1], len, g);
+      link(w.nodes[i + 1], w.nodes[i], len, g);
+    }
+  }
+  const best = new Map<number, number>();
+  const heap: Array<[number, number]> = []; // [reach, node], largest reach first, ties by the smaller node id
+  const before = (x: [number, number], y: [number, number]): boolean => x[0] > y[0] || (x[0] === y[0] && x[1] < y[1]);
+  const push = (item: [number, number]): void => {
+    heap.push(item);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!before(heap[i], heap[p])) break;
+      [heap[i], heap[p]] = [heap[p], heap[i]];
+      i = p;
+    }
+  };
+  const pop = (): [number, number] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < heap.length && before(heap[l], heap[m])) m = l;
+        if (r < heap.length && before(heap[r], heap[m])) m = r;
+        if (m === i) break;
+        [heap[i], heap[m]] = [heap[m], heap[i]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  for (const w of net.ways) {
+    if (w.k !== k || !(sign > 0 ? isDeck(w) : isUnderground(w))) continue;
+    const reach = sign > 0 ? deckHeight(w) : trenchDepth(w);
+    for (const n of w.nodes) {
+      if (reach > (best.get(n) ?? 0)) {
+        best.set(n, reach);
+        push([reach, n]);
+      }
+    }
+  }
+  while (heap.length) {
+    const [reach, n] = pop();
+    if (reach < (best.get(n) ?? 0)) continue;
+    for (const e of adj.get(n) ?? []) {
+      const r = reach - e.grade * e.len;
+      if (r > (best.get(e.to) ?? 0)) {
+        best.set(e.to, r);
+        push([r, e.to]);
+      }
+    }
+  }
+  return best;
+}
+
+function solveHeights(net: Net): void {
+  for (const k of ['road', 'rail'] as const) {
+    const up = spread(net, k, 1);
+    const down = spread(net, k, -1);
+    const into = k === 'road' ? net.h : net.hr;
+    // The net of the two reaches: where a deck and a trench both reach a node (they are within about 130 m of each other) the
+    // heights still change smoothly, at most twice the grade; everywhere else the grade limit holds exactly.
+    for (const n of [...new Set([...up.keys(), ...down.keys()])].sort((a, b) => a - b)) into.set(n, (up.get(n) ?? 0) - (down.get(n) ?? 0));
+  }
+}
+
+/** Heights of a way's own nodes. */
+export const heightsOf = (net: Net, w: ChunkWay): number[] => {
+  if (isDeck(w)) return w.nodes.map(() => deckHeight(w));
+  if (isUnderground(w)) return w.nodes.map(() => -trenchDepth(w));
+  const m = w.k === 'rail' ? net.hr : net.h;
+  return w.nodes.map((n) => m.get(n) ?? 0);
+};
+
+// ---------------------------------------------------------------- pairs
+
+const ARTERIAL = new Set(['primary', 'secondary', 'tertiary', 'trunk']);
+export const MAX_MEDIAN_PAIR_M = 120;
+export const MAX_COUPLET_PAIR_M = 260;
+
+function findPairs(net: Net): void {
+  const oneWay = net.ways.filter((w) => w.k === 'road' && w.tags.oneway === 'yes' && !isLink(w) && !isUnderground(w) && w.pts.length >= 2 && (ARTERIAL.has(w.cls) || w.cls === 'motorway'));
+  for (const a of oneWay) {
+    let bestSame: { id: number; gap: number[]; mean: number } | undefined;
+    let bestOther: { id: number; gap: number[]; mean: number } | undefined;
+    for (const b of oneWay) {
+      if (b.id === a.id) continue;
+      const ca = chord(a);
+      const cb = chord(b);
+      if (ca[0] * cb[0] + ca[1] * cb[1] > -0.5) continue;
+      const sameName = !!a.tags.name && a.tags.name === b.tags.name;
+      const maxGap = sameName ? MAX_MEDIAN_PAIR_M : MAX_COUPLET_PAIR_M;
+      if (!sameName && (!a.tags.name || !b.tags.name || a.cls === 'motorway')) continue;
+      const g = pairGaps(a, b, maxGap);
+      if (!g) continue;
+      const mean = g.reduce((u, v) => u + v, 0) / g.length;
+      const slot = sameName ? bestSame : bestOther;
+      if (!slot || mean < slot.mean || (mean === slot.mean && b.id < slot.id)) {
+        if (sameName) bestSame = { id: b.id, gap: g, mean };
+        else bestOther = { id: b.id, gap: g, mean };
+      }
+    }
+    if (bestSame) net.pair.set(a.id, { id: bestSame.id, gap: bestSame.gap });
+    else if (bestOther && ARTERIAL.has(a.cls)) net.couplet.set(a.id, { id: bestOther.id, gap: bestOther.gap });
+  }
+}
+
+// ---------------------------------------------------------------- which primitive
+
+const TERMINAL_RE = /(departures|arrivals|terminal\b|curb)/i;
+
+/** Total turning of a way in degrees. */
+export function totalTurnDeg(w: ChunkWay): number {
+  let total = 0;
+  for (let i = 1; i < w.pts.length - 1; i++) {
+    const a = dir(w.pts[i - 1], w.pts[i]);
+    const b = dir(w.pts[i], w.pts[i + 1]);
+    total += Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1])));
+  }
+  return (total * 180) / Math.PI;
+}
+
+export const LOOP_MIN_TURN_DEG = 150;
+export const LOOP_MAX_LEN_M = 900;
+export const BRAIDED_MIN_LEN_M = 600;
+
+/** P7 flyover (a ramp on a deck), P6 loop (turns 150 degrees or more inside 900 m), P4 diamond ramp (signalised terminal), P8 braided (600 m or more between two mainline nodes), else P5. */
+function linkPrim(w: ChunkWay, net: Net, deck: boolean): Prim {
+  if (deck) return 'P7';
+  const len = arcLengths(w.pts)[w.pts.length - 1];
+  if (totalTurnDeg(w) >= LOOP_MIN_TURN_DEG && len <= LOOP_MAX_LEN_M) return 'P6';
+  const ends = [w.nodes[0], w.nodes[w.nodes.length - 1]];
+  if (ends.some((n) => net.feats.get(n)?.tags.highway === 'traffic_signals')) return 'P4';
+  const onMain = (n: number): boolean => (net.nodeWays.get(n) ?? []).some((id) => {
+    const o = net.byId.get(id)!;
+    return o.id !== w.id && (o.cls === 'motorway' || o.cls === 'trunk');
+  });
+  if (len >= BRAIDED_MIN_LEN_M && ends.every(onMain)) return 'P8';
+  return 'P5';
+}
+
+export function primOf(w: ChunkWay, net: Net): Prim {
+  if (w.k === 'rail') return 'P20';
+  const deck = isDeck(w);
+  if (isUnderground(w)) return 'P13';
+  if (isLink(w)) return linkPrim(w, net, deck);
+  if (w.cls === 'motorway' || w.cls === 'trunk') return deck ? 'P2' : 'P1';
+  if (w.tags.name && TERMINAL_RE.test(w.tags.name) && (isPassage(w) || deck || w.cls !== 'residential')) return 'P14';
+  if (deck && (w.cls === 'primary' || w.cls === 'secondary' || w.cls === 'tertiary' || w.cls === 'unclassified' || w.cls === 'residential')) return 'P3';
+  if (net.pair.has(w.id)) return 'P9';
+  if (net.couplet.has(w.id)) return 'P12';
+  if ((w.cls === 'primary' || w.cls === 'secondary') && w.tags.oneway !== 'yes') return 'P10';
+  return 'P11';
+}

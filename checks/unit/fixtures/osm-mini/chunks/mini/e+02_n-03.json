@@ -1,0 +1,18 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":2,"n":-3,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [3189.78,6868.91,3413.34,7428.8],
+  "ways": [
+    {"id":25649195,"k":"road","cls":"motorway","tags":{"lanes":"5","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"asphalt","turn:lanes":"none|none|none|none|slight_right"},"nodes":[279597592,137698570,137698572,137698575,137193645],"pts":[[3336.72,7178.63],[3302.85,7097.21],[3254.71,6992.19],[3239.36,6961.89],[3189.78,6868.91]]},
+    {"id":25649196,"k":"road","cls":"motorway","tags":{"bridge":"yes","lanes":"5","layer":"1","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"concrete"},"nodes":[279597582,279597563],"pts":[[3309.78,7178.49],[3334.25,7238.12]]},
+    {"id":25649197,"k":"road","cls":"motorway","tags":{"bridge":"yes","lanes":"5","layer":"1","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"concrete"},"nodes":[279597574,279597592],"pts":[[3358.56,7235.64],[3336.72,7178.63]]},
+    {"id":25649198,"k":"road","cls":"motorway","tags":{"lanes":"5","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"asphalt"},"nodes":[279597563,137698665,137698669],"pts":[[3334.25,7238.12],[3349.72,7282.77],[3391.96,7428.8]]},
+    {"id":25649199,"k":"road","cls":"motorway","tags":{"lanes":"5","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"asphalt"},"nodes":[137698564,137698567,279597574],"pts":[[3413.34,7411.47],[3383.42,7306.87],[3358.56,7235.64]]}
+  ],
+  "nodes": [
+
+  ]
+}

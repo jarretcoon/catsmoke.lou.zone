@@ -1,0 +1,39 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":0,"n":0,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-8.41,2039.72,199.81,3544.97],
+  "ways": [
+    {"id":233930842,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","surface":"asphalt"},"nodes":[1307215335,5851309552,2810328401],"pts":[[-2.06,3190.37],[-2.08,3170.29],[-2.46,3142.68]]},
+    {"id":256407480,"k":"road","cls":"secondary","tags":{"lanes":"3","name":"East Mandalay Bay Road","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt","turn:lanes":"||right"},"nodes":[5145547235,1307215325,6222356694,12807879866],"pts":[[40.12,2356.53],[11.68,2354.58],[6.43,2354.24],[-8.41,2353.21]]},
+    {"id":423683493,"k":"road","cls":"primary","tags":{"lanes":"5","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt","turn:lanes":"left|left|||"},"nodes":[12278253351,11606780020,9079721215,2810328397],"pts":[[1.11,3402.95],[0.81,3381.5],[0.21,3337.05],[-0.41,3309.28]]},
+    {"id":523558697,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[2810328397,11606780030,11606780063,2810328382,1307215335],"pts":[[-0.41,3309.28],[-1.29,3228.11],[-1.34,3224.51],[-1.49,3213.64],[-2.06,3190.37]]},
+    {"id":529740869,"k":"road","cls":"secondary","tags":{"lanes":"5","lanes:backward":"2","lanes:both_ways":"1","lanes:forward":"2","name":"East Mandalay Bay Road","oneway":"no","surface":"asphalt"},"nodes":[191200741,5780529952,247494450,247494451,247494452],"pts":[[125.48,2366.94],[136.99,2366.11],[147.84,2363.49],[163.56,2356.36],[170.66,2352.44]]},
+    {"id":594495322,"k":"road","cls":"secondary","tags":{"lanes":"2","name":"East Mandalay Bay Road","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[191200741,5668832774,5668832772,5145547235],"pts":[[125.48,2366.94],[106.36,2360.99],[68.81,2358.84],[40.12,2356.53]]},
+    {"id":606836652,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[2810328401,5521156674,5521156670,530533315,9498163295],"pts":[[-2.46,3142.68],[-3.24,3060.46],[-3.73,3026.16],[-3.69,3000.62],[-5.24,2835.4]]},
+    {"id":665219860,"k":"road","cls":"secondary","tags":{"lanes":"5","lanes:backward":"2","lanes:both_ways":"1","lanes:forward":"2","name":"Giles Street","oneway":"no","surface":"asphalt"},"nodes":[9800633385,10941132766,10941132765,247494507,10941132764,247494506,10941132763,247494504,5145519025,137629344,2146256564,6226330201],"pts":[[175.88,2348.61],[180.98,2343.93],[184.82,2339.23],[191.06,2329.09],[195.25,2319.59],[197.77,2310.65],[199.31,2302.32],[199.81,2293.91],[197.58,2233.7],[197.65,2158.91],[196.86,2091.05],[196.69,2039.72]]},
+    {"id":847469540,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","surface":"asphalt"},"nodes":[530533316,6222356687,5509252029],"pts":[[-5.52,2787.42],[-5.4,2776.71],[-5.46,2743.61]]},
+    {"id":847469541,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[5509252029,5509252033,5146390343,5509252039,5509252050,5509252054,4022928040],"pts":[[-5.46,2743.61],[-5.99,2699.6],[-6.15,2676.19],[-6.14,2631.88],[-6.18,2604.43],[-6.48,2587.83],[-6.69,2542.83]]},
+    {"id":1012756551,"k":"road","cls":"primary","tags":{"lanes":"6","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt","turn:lanes":"left|left|none|none|none|none"},"nodes":[9497907926,5668832775,6222356691,13154585515],"pts":[[-7.26,2479.57],[-8.07,2390.08],[-8.12,2384.53],[-8.23,2373.3]]},
+    {"id":1030356626,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[4022928040,9497907926],"pts":[[-6.69,2542.83],[-7.26,2479.57]]},
+    {"id":1030386884,"k":"road","cls":"primary","tags":{"lanes":"6","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","surface":"asphalt","turn:lanes":"left|left|none|none|none|none"},"nodes":[9498163295,7399633416,13090516847,5780529931,530533316],"pts":[[-5.24,2835.4],[-5.35,2816.15],[-5.42,2805.04],[-5.46,2797.8],[-5.52,2787.42]]},
+    {"id":1032842619,"k":"road","cls":"secondary","tags":{"lanes":"3","name":"East Mandalay Bay Road","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[5780529926,5668832773,191200741],"pts":[[91.32,2372.42],[105.56,2372.46],[125.48,2366.94]]},
+    {"id":1130914837,"k":"road","cls":"secondary","tags":{"lanes":"4","name":"East Mandalay Bay Road","oneway":"no","surface":"asphalt"},"nodes":[247494452,9800633385],"pts":[[170.66,2352.44],[175.88,2348.61]]},
+    {"id":1248707187,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[9049596589,5521156289,1590308919],"pts":[[4.47,3509.01],[2.12,3458.91],[1.96,3452.22]]},
+    {"id":1327190481,"k":"road","cls":"primary","tags":{"lanes":"4","lit":"yes","maxspeed":"45 mph","name":"South Las Vegas Boulevard","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[1590308919,12278253351],"pts":[[1.96,3452.22],[1.11,3402.95]]}
+  ],
+  "nodes": [
+    {"id":1307215325,"x":11.68,"z":2354.58,"tags":{"highway":"traffic_signals","traffic_signals":"traffic_lights"}},
+    {"id":4232363463,"x":5.18,"z":3544.97,"tags":{"highway":"traffic_signals","traffic_signals":"emergency"}},
+    {"id":5780529931,"x":-5.46,"z":2797.8,"tags":{"crossing":"traffic_signals","crossing:signals":"yes","highway":"crossing"}},
+    {"id":5851309552,"x":-2.08,"z":3170.29,"tags":{"highway":"traffic_signals","traffic_signals":"traffic_lights"}},
+    {"id":6222356687,"x":-5.4,"z":2776.71,"tags":{"crossing":"traffic_signals","crossing:signals":"yes","highway":"crossing"}},
+    {"id":6222356694,"x":6.43,"z":2354.24,"tags":{"crossing":"traffic_signals","crossing:signals":"yes","highway":"crossing"}},
+    {"id":6222356695,"x":6.81,"z":2373.36,"tags":{"crossing":"traffic_signals","crossing:signals":"yes","highway":"crossing"}},
+    {"id":11606780030,"x":-1.29,"z":3228.11,"tags":{"highway":"traffic_signals","traffic_signals":"traffic_lights"}},
+    {"id":11606780063,"x":-1.34,"z":3224.51,"tags":{"crossing":"traffic_signals","crossing:signals":"yes","highway":"crossing"}},
+    {"id":13090516847,"x":-5.42,"z":2805.04,"tags":{"highway":"traffic_signals","traffic_signals":"traffic_lights"}}
+  ]
+}

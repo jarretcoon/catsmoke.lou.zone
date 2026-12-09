@@ -1,0 +1,15 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":-2,"n":0,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-2510.68,3168.86,-2144.11,3176.94],
+  "ways": [
+    {"id":601503804,"k":"road","cls":"primary","tags":{"lanes":"3","maxspeed":"45 mph","name":"West Russell Road","oneway":"yes","surface":"asphalt"},"nodes":[5716731564,6222337732,305100854,5716731560,5516671046],"pts":[[-2388.14,3176.26],[-2373.85,3176.23],[-2255.17,3176],[-2154.34,3176.94],[-2144.11,3170.14]]},
+    {"id":1034720053,"k":"road","cls":"primary","tags":{"lanes":"3","maxspeed":"45 mph","name":"West Russell Road","oneway":"yes","surface":"asphalt"},"nodes":[5716731563,5716731555,5514904035,9531747318],"pts":[[-2510.68,3168.86],[-2492.17,3175.84],[-2456.94,3176.13],[-2446.8,3176.14]]}
+  ],
+  "nodes": [
+    {"id":6222337732,"x":-2373.85,"z":3176.23,"tags":{"crossing":"traffic_signals;marked","highway":"crossing"}}
+  ]
+}

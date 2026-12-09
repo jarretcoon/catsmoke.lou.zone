@@ -1,0 +1,18 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":-1,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-693.9,3372.05,-22.73,3892.65],
+  "ways": [
+    {"id":619152543,"k":"road","cls":"motorway_link","tags":{"destination":"Tropicana Avenue","destination:ref":"I 15 North","lanes":"2","lit":"yes","maxspeed":"65 mph","oneway":"yes","surface":"asphalt"},"nodes":[1725403865,5780876106,1961530856,1961530851,1961530833],"pts":[[-693.9,3892.65],[-692.4,3832.63],[-686.53,3721.76],[-672,3574.75],[-665.97,3444.09]]},
+    {"id":619152929,"k":"road","cls":"motorway_link","tags":{"destination":"Russell Road","lanes":"2","oneway":"yes","surface":"asphalt"},"nodes":[137208679,5780876103,137208681,137208685,10284371117],"pts":[[-666.98,3731.61],[-664.85,3710.86],[-638.44,3498.74],[-628.19,3424.82],[-616.23,3372.05]]}
+  ],
+  "nodes": [
+    {"id":137208679,"x":-666.98,"z":3731.61,"tags":{"highway":"motorway_junction"}},
+    {"id":1725403865,"x":-693.9,"z":3892.65,"tags":{"highway":"motorway_junction"}},
+    {"id":7667586131,"x":-22.73,"z":3688.77,"tags":{"crossing":"traffic_signals","highway":"crossing","traffic_signals":"pedestrian_crossing"}},
+    {"id":13088526455,"x":-23.6,"z":3651.08,"tags":{"highway":"traffic_signals","traffic_signals":"pedestrian_crossing"}}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":-3,"n":0,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-3312.23,3176.29,-3289.79,3183.29],
+  "ways": [
+    {"id":1042635188,"k":"road","cls":"primary","tags":{"lanes":"4","maxspeed":"45 mph","name":"West Russell Road","oneway":"yes","surface":"asphalt"},"nodes":[4840801819,4840802132,9597363173],"pts":[[-3312.23,3176.29],[-3295.79,3183.29],[-3289.79,3182.85]]}
+  ],
+  "nodes": [
+
+  ]
+}
