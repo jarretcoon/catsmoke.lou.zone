@@ -28,6 +28,7 @@ export const DECK_THICK_M = 1.4; // girder and slab
 export const DECK_PER_LAYER_M = CLEARANCE_M + DECK_THICK_M + 0.1; // deck surface height per OSM layer step: 6.53 m
 export const MAX_APPROACH_GRADE = 0.05; // road approach to a deck (estimate; arterial 5 percent)
 export const MAX_RAMP_GRADE = 0.06; // ramps (6 percent)
+export const LOW_BRIDGE_MAX_M = 60; // a bridge structure up to this long with nothing beneath it is a channel crossing at grade, not a deck (network.ts: bridgesOverNothing); 61 of the 62 such structures in the south data fit
 export const RAIL_APPROACH_GRADE = 0.012; // railroad approach (estimate: mainline rail rarely exceeds 1 to 2 percent)
 export const TRENCH_DEPTH_M = 7.0; // road surface below ground in a trench or cut-and-cover tunnel (estimate: 16.5 ft clear plus roof slab)
 export const TUBE_CLEAR_M = 5.2; // clear height inside a tunnel tube (estimate)

@@ -1,5 +1,7 @@
 // S0 roadgen fix: a stub ramp that ends mid-air at the side of a through road must not lift that road (East Dewey Drive, 12-09), and a real
 // overpass approach must keep lifting what it always lifted. Synthetic cases are exact; the Dewey case is also read from the committed chunks.
+// (Since the bridge rule, a bridge is only a deck where something passes beneath it: every scene here has a road under its deck. The 15 m bridge
+// east of East Dewey Drive spans a flood channel, so in the committed chunks it is a plain road: R4 and roadgen-bridges.test.mjs.)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +18,8 @@ function scene(len, { continues = false } = {}) {
   const connector = way(2, [[0, 0], [0, len]], {}, 'service', 'road', [100, 101]);
   const bridge = way(3, [[0, len], [0, len + 15]], { bridge: 'yes', layer: '1' }, 'service', 'road', [101, 102]);
   const far = way(4, [[0, len + 15], [0, len + 15 + 283]], {}, 'service', 'road', [102, 103]);
-  const ways = [drive, connector, bridge, far];
+  const under = way(6, [[-60, len + 7.5], [60, len + 7.5]], { name: 'Under Rd' }, 'service', 'road', [110, 111]); // what the deck clears
+  const ways = [drive, connector, bridge, far, under];
   // A way that goes on from the foot of the connector (both end at node 100): the connector is then a link in a longer approach, not a stub.
   if (continues) ways.push(way(5, [[0, 0], [0, -150]], {}, 'service', 'road', [100, 105]));
   return { ways, drive, connector, bridge, far };
@@ -61,15 +64,14 @@ test('R3 the rule is the same however the network is cut: ids and results do not
   assert.deepEqual([...a.flat], [...b.flat]);
 });
 
-test('R4 the committed chunks: East Dewey Drive (way 14309086) is level, its 9 m connector (529712061) is on the ground, the deck (529712068) is at 6.53 m, the road beyond it (529712067) comes down from it', () => {
+test('R4 the committed chunks: East Dewey Drive (way 14309086) is level and so is everything round the 15 m bridge (529712068) over the Dewey drain: nothing is lifted', () => {
   const dir = path.join(ROOT, 'data', 'osm', 'chunks', 'south');
   const ways = new Map();
   for (const f of ['e+00_n+00.json', 'e-01_n+00.json']) for (const w of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).ways) ways.set(w.id, w);
   const net = buildNet([...ways.values()], []);
-  const h = (id) => heightsOf(net, ways.get(id));
+  const h = (id) => heightsOf(net, net.byId.get(id)); // the net holds the ways as it reads them (a bridge over nothing without its tags)
   assert.equal(Math.max(...h(14309086)), 0, 'East Dewey Drive');
-  assert.equal(Math.max(...h(529712061)), 0, 'the connector');
-  assert.ok(h(529712068).every((v) => Math.abs(v - DECK) < 1e-9), 'the deck stays');
-  assert.ok(Math.abs(h(529712067)[0] - DECK) < 1e-9 && Math.min(...h(529712067)) === 0, 'the road beyond comes down from the deck to the ground');
-  assert.ok(net.flat.has(529712061));
+  for (const id of [529712061, 529712068, 529712067]) assert.equal(Math.max(...h(id)), 0, `way ${id} is on the ground`);
+  assert.ok(net.atGrade.has(529712068), 'the bridge clears nothing: it is a plain road');
+  assert.equal(net.flat.size, 0, 'no stub is left to cut: the ramp rule has nothing to do here');
 });

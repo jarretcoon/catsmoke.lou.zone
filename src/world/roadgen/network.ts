@@ -1,7 +1,7 @@
 // The road network of a district: topology from OSM node ids, heights above ground at every node (bridges, approaches, ramps,
 // trenches), carriageway pairing (median and couplet widths) and which primitive each way is. All of it is computed on whole
 // ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
-import { DECK_PER_LAYER_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
+import { DECK_PER_LAYER_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { arcLengths, dir, dist } from './geom.ts';
 import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
 
@@ -20,6 +20,8 @@ export interface Net {
   couplet: Map<number, { id: number; gap: number[] }>;
   /** Ways left on the ground because they are ramps that end in mid-air against a through road (see `unlanded`). */
   flat: Set<number>;
+  /** Bridge ways that clear nothing (see `bridgesOverNothing`): the net holds them as plain roads, without the bridge and layer tags. */
+  atGrade: Set<number>;
 }
 
 export const layerOf = (w: ChunkWay): number => {
@@ -67,12 +69,95 @@ function pairGaps(a: ChunkWay, b: ChunkWay, maxGap: number): number[] | null {
   return near === gaps.length ? gaps : null;
 }
 
-export function buildNet(ways: ChunkWay[], feats: ChunkNode[]): Net {
+/** What a bridge level means for the way beneath: a bridge is at least layer 1, anything else is its own layer tag. */
+const levelOf = (w: ChunkWay): number => (isBridge(w) ? Math.max(1, layerOf(w)) : layerOf(w));
+const touchesBox = (a: number[], b: number[]): boolean => !(a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]);
+const side = (p: XZ, q: XZ, r: XZ): number => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+const segmentsCross = (a: XZ, b: XZ, c: XZ, d: XZ): boolean => side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+const crossesInPlan = (a: ChunkWay, b: ChunkWay): boolean => {
+  for (let i = 1; i < a.pts.length; i++) for (let j = 1; j < b.pts.length; j++) if (segmentsCross(a.pts[i - 1], a.pts[i], b.pts[j - 1], b.pts[j])) return true;
+  return false;
+};
+const boxOf = (w: ChunkWay): number[] => {
+  const box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of w.pts) {
+    box[0] = Math.min(box[0], x);
+    box[1] = Math.min(box[1], z);
+    box[2] = Math.max(box[2], x);
+    box[3] = Math.max(box[3], z);
+  }
+  return box;
+};
+
+/**
+ * Bridges that clear nothing, which are drawn as plain roads at grade. OpenStreetMap tags every crossing of a wash, a drainage channel or a culvert
+ * as `bridge=yes layer=1`, and in the Las Vegas valley those are low slabs over a concrete channel set into the ground (the 15 m service bridge east
+ * of East Dewey Drive spans the Dewey drain at the height of the lot beside it); lifting them to an overpass of 6.53 m lifted the whole road that
+ * leads to them (the length of the bridge is no guide: the 15 m West Russell Road bridges over the I-215 ramps are overpasses). A bridge is a
+ * deck only if some road or rail way passes beneath it in plan view (crosses it without sharing a node, and is at a lower level: not a bridge of
+ * the same or a higher layer). A viaduct is cut into several ways at the piers, so the test is made on a whole structure: bridge ways that share
+ * a node stand or fall together. Only a short structure is judged this way (`LOW_BRIDGE_MAX_M`): of the 200 bridge structures in the south data,
+ * 61 of the 62 that clear nothing are 60 m or shorter, and a longer one with nothing under it is more likely a viaduct whose cross street is
+ * outside the chunks it was built from than a channel crossing, so it keeps its deck.
+ */
+export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
+  const bridges = ways.filter(isBridge);
+  const out = new Set<number>();
+  if (!bridges.length) return out;
+  const parent = new Map<number, number>(bridges.map((w) => [w.id, w.id]));
+  const find = (id: number): number => {
+    let r = id;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    for (let c = id; c !== r; ) {
+      const nx = parent.get(c)!;
+      parent.set(c, r);
+      c = nx;
+    }
+    return r;
+  };
+  const owner = new Map<number, number>(); // node id -> a bridge way that has it
+  for (const w of bridges) {
+    for (const n of w.nodes) {
+      const o = owner.get(n);
+      if (o === undefined) owner.set(n, w.id);
+      else {
+        const [a, b] = [find(o), find(w.id)];
+        if (a !== b) parent.set(Math.max(a, b), Math.min(a, b));
+      }
+    }
+  }
+  const boxes = new Map<number, number[]>(ways.map((w) => [w.id, boxOf(w)]));
+  const spans = new Set<number>(); // structures (by root way id) with something beneath them
+  for (const w of bridges) {
+    const root = find(w.id);
+    if (spans.has(root)) continue;
+    const mine = new Set(w.nodes);
+    const level = levelOf(w);
+    for (const o of ways) {
+      if (o.id === w.id || levelOf(o) >= level || o.nodes.some((n) => mine.has(n)) || !touchesBox(boxes.get(w.id)!, boxes.get(o.id)!)) continue;
+      if (crossesInPlan(w, o)) {
+        spans.add(root);
+        break;
+      }
+    }
+  }
+  const length = new Map<number, number>(); // structure (root way id) -> total length
+  for (const w of bridges) length.set(find(w.id), (length.get(find(w.id)) ?? 0) + arcLengths(w.pts)[w.pts.length - 1]);
+  for (const w of bridges) if (!spans.has(find(w.id)) && length.get(find(w.id))! <= LOW_BRIDGE_MAX_M) out.add(w.id);
+  return out;
+}
+
+const STRUCTURE_TAGS = ['bridge', 'bridge:structure', 'layer'];
+const withoutStructure = (w: ChunkWay): ChunkWay => ({ ...w, tags: Object.fromEntries(Object.entries(w.tags).filter(([k]) => !STRUCTURE_TAGS.includes(k))) });
+
+export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
+  const atGrade = bridgesOverNothing(rawWays);
+  const ways = atGrade.size ? rawWays.map((w) => (atGrade.has(w.id) ? withoutStructure(w) : w)) : rawWays;
   const sorted = [...ways].sort((a, b) => a.id - b.id);
   const byId = new Map(sorted.map((w) => [w.id, w]));
   const nodeWays = new Map<number, number[]>();
   for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
-  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), flat: new Set() };
+  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), flat: new Set(), atGrade };
   solveHeights(net);
   findPairs(net);
   return net;
