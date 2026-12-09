@@ -468,6 +468,7 @@ interface Spec {
   posts: number[]; // window split positions (B / C / limo pillars)
   taper: number; // cabin narrows toward the roof
   seatR?: number; // where the rear bench sits when the cabin is open (default: just ahead of the rear window; a wagon's falls short of that)
+  bed?: number; // a pickup: the height of the bed rails; a box truck: the top of the box (`deck` is then the bed floor / chassis top)
   seat?: [number, number, number]; // where Lou sits at the wheel when the body is not a car's (a bus's driver seat)
 }
 
@@ -476,7 +477,12 @@ const SPECS: Record<BodyKind, Spec> = {
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
   taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
-  limo: { L: 7.6, W: 1.92, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 2.45, ws1: 1.72, rw1: -2.4, rw0: -2.95, wr: 0.35, wf: 2.9, wb: -2.85, tumble: 0.07, posts: [1.05, -0.35, -1.75], taper: 0.12 },
+  // Ford F-150 SuperCrew: a long hood, a four-door cab with an upright back, a 5.5 ft bed (deck = bed floor, bed = rail top)
+  pickup: { L: 5.85, W: 2.03, clear: 0.3, nose: 1.2, belt: 1.38, deck: 1.0, bed: 1.45, roof: 1.95, ws0: 1.4, ws1: 0.62, rw1: -1.28, rw0: -1.34, wr: 0.43, wf: 1.95, wb: -1.74, tumble: 0.07, posts: [0.3], taper: 0.1 },
+  // Isuzu NPR-style cab-over delivery truck: a tall flat cab, a box on the chassis behind it (deck = chassis top, bed = top of the box)
+  truck: { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04, seat: [0.45, 1.42, 2.55], seatR: 1.65 },
+  // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
+  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
@@ -500,6 +506,7 @@ function bodyShape(s: Spec): THREE.Shape {
   sh.quadraticCurveTo(fz - 0.02, s.nose, fz - 0.24, s.nose + 0.01);
   sh.quadraticCurveTo(lerp(fz, s.ws0, 0.55), s.belt + 0.02, s.ws0, s.belt);
   sh.lineTo(s.rw0, s.belt);
+  if (s.bed !== undefined) sh.lineTo(s.rw0, s.deck); // a pickup's cab ends in a wall and the bed is a floor behind it
   if (s.rw0 > rz + 0.32) sh.lineTo(rz + 0.26, s.deck);
   sh.quadraticCurveTo(rz, s.deck, rz - 0.01, s.deck - 0.18);
   sh.lineTo(rz - 0.02, s.clear + 0.16);
@@ -653,8 +660,8 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   const bumperH = 0.2;
   const bump = new RoundedBoxGeometry(s.W - 0.04, bumperH, 0.24, 1, 0.08);
   const sportish = kind === 'sport';
-  p.add(kind === 'suv' || kind === 'van' ? trim : paint, bump, 0, s.clear + 0.1, fz - 0.06);
-  p.add(kind === 'suv' || kind === 'van' ? trim : paint, bump, 0, s.clear + 0.1, rz + 0.06);
+  p.add(kind === 'suv' || kind === 'van' || kind === 'pickup' ? trim : paint, bump, 0, s.clear + 0.1, fz - 0.06);
+  p.add(kind === 'suv' || kind === 'van' || kind === 'pickup' ? trim : paint, bump, 0, s.clear + 0.1, rz + 0.06);
   // lower intake / diffuser
   p.add(trim, new THREE.BoxGeometry(s.W * 0.62, 0.08, 0.1), 0, s.clear + 0.05, fz + 0.04);
   p.add(trim, new THREE.BoxGeometry(s.W * 0.7, 0.07, 0.1), 0, s.clear + 0.04, rz - 0.04);
@@ -673,24 +680,31 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
     p.add(trim, new THREE.BoxGeometry(0.1, 0.03, 0.05), side * (hw + 0.01), s.belt + 0.05, s.ws0 - 0.12);
   }
   // door shut lines + handles
-  const doorLines = kind === 'van' ? [s.rw0 + 0.05, s.ws0 - 0.1] : kind === 'limo' ? [s.ws0 - 0.12, s.posts[0], s.posts[2], s.rw0 + 0.3] : kind === 'sport' ? [s.ws0 - 0.1, s.posts[0] - 0.05] : [s.ws0 - 0.12, s.posts[0] ?? 0, s.rw0 + 0.3];
+  const doorLines = kind === 'van' ? [s.rw0 + 0.05, s.ws0 - 0.1] : kind === 'truck' ? [s.ws0 - 0.12, s.rw0 + 0.05] : kind === 'limo' ? [s.ws0 - 0.12, s.posts[3], s.posts[2] - 0.55, s.rw0 + 0.3] : kind === 'sport' ? [s.ws0 - 0.1, s.posts[0] - 0.05] : [s.ws0 - 0.12, s.posts[0] ?? 0, s.rw0 + 0.3];
   for (const side of [-1, 1]) {
     for (const z of doorLines) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.2, 0.018), side * (hw + 0.002), (s.belt + s.clear) / 2 + 0.04, z);
   }
 
   // ---- lamps + plates (one atlas mesh)
-  const hlY = s.nose - 0.15;
-  const hlW = sportish ? 0.2 : 0.17;
+  const stretch = kind === 'limo' || kind === 'pickup' || kind === 'truck'; // the Escalade's headlamps are tall and narrow, at the grille's corners
+  const hlY = stretch ? s.nose - 0.3 : s.nose - 0.15;
+  const hlW = stretch ? 0.1 : sportish ? 0.2 : 0.17;
+  const hlH = stretch ? 0.14 : sportish ? 0.045 : 0.06;
   for (const side of [-1, 1]) {
-    const hx = side * (hw - 0.3);
-    p.raw(lamps, aquad(V(hx, hlY, fz + 0.018), ...FRONT(hlW, sportish ? 0.045 : 0.06), R.head));
+    const hx = side * (stretch ? hw - 0.2 : hw - 0.3);
+    p.raw(lamps, aquad(V(hx, hlY, fz + 0.018), ...FRONT(hlW, hlH), R.head));
     p.raw(lamps, aquad(V(side * (hw + 0.004), hlY - 0.02, fz - 0.24), ...SIDE(side, 0.07, 0.035), R.amber));
-    const tlY = s.deck - 0.16;
-    p.raw(lamps, aquad(V(side * (hw - 0.27), tlY, rz - 0.032), ...BACK(sportish ? 0.24 : 0.2, 0.06), R.tail));
+    const tlY = kind === 'truck' ? s.deck + 0.4 : s.bed !== undefined ? s.bed - 0.3 : s.deck - 0.16;
+    const tall = kind === 'limo' || kind === 'pickup' || kind === 'truck'; // tall tail lamps up the corner pillars (the pickup's sit at the tailgate corners)
+    const tlX = tall ? hw - 0.1 : hw - 0.27;
+    const tlW = tall ? 0.06 : sportish ? 0.24 : 0.2;
+    const tlH = kind === 'pickup' ? 0.17 : kind === 'truck' ? 0.14 : tall ? 0.3 : 0.06;
+    const tlC = kind === 'pickup' || kind === 'truck' ? tlY : tall ? s.deck - 0.1 : tlY;
+    p.raw(lamps, aquad(V(side * tlX, tlC, rz - 0.032), ...BACK(tlW, tlH), R.tail));
     p.raw(lamps, aquad(V(side * (hw + 0.004), tlY, rz + 0.24), ...SIDE(side, 0.07, 0.045), R.tail));
     // lamp housings (dark lens rims), remain when parked cars drop their lamps
-    p.add(trim, new THREE.BoxGeometry(hlW * 2 + 0.05, (sportish ? 0.09 : 0.12) + 0.04, 0.03), hx, hlY, fz - 0.005);
-    p.add(trim, new THREE.BoxGeometry((sportish ? 0.48 : 0.4) + 0.04, 0.16, 0.03), side * (hw - 0.27), tlY, rz - 0.003);
+    p.add(trim, new THREE.BoxGeometry(hlW * 2 + 0.05, hlH * 2 + 0.04, 0.03), hx, hlY, fz - 0.005);
+    p.add(trim, new THREE.BoxGeometry(tlW * 2 + 0.04, tlH * 2 + 0.04, 0.03), side * tlX, tlC, rz - 0.003);
   }
   p.raw(lamps, aquad(V(0, s.clear + 0.34, rz - 0.035), ...BACK(0.15, 0.075), R.plate));
   p.raw(lamps, aquad(V(0, s.clear + 0.1, fz + 0.075), ...FRONT(0.15, 0.075), R.plate));
@@ -744,7 +758,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
-  const zF = s.posts[0];
+  const zF = s.posts[0] ?? (s.seat ? s.seat[2] - 0.45 : 0);
   const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   for (const x of [-0.42, 0.42]) {
@@ -1188,6 +1202,14 @@ function fitBusWheels(group: THREE.Group, s: Spec): void {
   group.userData.wheelRig = rig;
 }
 
+/** The Escalade's and the F-150's big front: a black block in a chrome frame, with bars across it. */
+function bigGrille(p: Parts, s: Spec, trim: THREE.Material, bright: THREE.Material): void {
+  const fz = s.L / 2;
+  p.add(trim, new RoundedBoxGeometry(0.98, 0.5, 0.06, 1, 0.03), 0, s.nose - 0.33, fz + 0.01);
+  for (let i = 0; i < 5; i++) p.add(bright, new THREE.BoxGeometry(0.98, 0.025, 0.07), 0, s.nose - 0.56 + i * 0.115, fz + 0.016);
+  for (const x of [-0.49, 0.49]) p.add(bright, new THREE.BoxGeometry(0.025, 0.5, 0.07), x, s.nose - 0.33, fz + 0.016);
+}
+
 const carGeoCache = new Map<string, CarGeo>();
 
 function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
@@ -1216,8 +1238,58 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
       }
     }
   } else if (kind === 'limo') {
-    // chrome belt trim along the stretch
-    for (const side of [-1, 1]) p.add(bright, new THREE.BoxGeometry(0.015, 0.025, s.L * 0.8), side * (hw + 0.004), s.belt - 0.06, -0.1);
+    // Escalade details: the chrome strip through the doors, running boards, chrome roof rails, and the big barred grille
+    for (const side of [-1, 1]) {
+      p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.004), s.belt - 0.34, -0.2);
+      p.add(trim, new RoundedBoxGeometry(0.16, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.02), s.clear + 0.02, (s.wf + s.wb) / 2);
+      p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 5.4), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -0.7);
+    }
+    bigGrille(p, s, trim, bright);
+  } else if (kind === 'truck') {
+    // the box on the chassis: rounded white box wider than the cab, corner rails, ribs, rear doors, marker lights, tall arm mirrors
+    const bw = 2.4;
+    const bz0 = s.rw0 - 0.16;
+    const bz1 = -fz;
+    const bl = bz0 - bz1;
+    const by0 = s.deck + 0.03;
+    const bh = s.bed! - by0;
+    p.add(paint, new RoundedBoxGeometry(bw, bh, bl, 1, 0.1), 0, by0 + bh / 2, (bz0 + bz1) / 2);
+    p.add(trim, new THREE.BoxGeometry(bw - 0.3, 0.1, bl - 0.2), 0, by0 - 0.02, (bz0 + bz1) / 2);
+    for (const side of [-1, 1]) {
+      const x = side * (bw / 2 + 0.018);
+      p.add(bright, new THREE.BoxGeometry(0.03, 0.05, bl - 0.1), x, by0 + 0.12, (bz0 + bz1) / 2);
+      p.add(bright, new THREE.BoxGeometry(0.02, 0.03, bl - 0.1), x, by0 + bh * 0.62, (bz0 + bz1) / 2);
+      for (let i = 1; i <= 4; i++) p.add(bright, new THREE.BoxGeometry(0.03, bh - 0.3, 0.03), x, by0 + bh / 2, bz1 + (bl * i) / 5);
+      p.add(bright, new THREE.BoxGeometry(0.07, bh - 0.1, 0.07), side * (bw / 2 - 0.03), by0 + bh / 2, bz1 + 0.04);
+      for (let i = 0; i < 3; i++) p.raw(lamps, aquad(V(x + side * 0.003, by0 + 0.12, bz1 + 0.5 + i * (bl - 1) / 2), ...SIDE(side, 0.1, 0.03), R.amber));
+      p.add(trim, new THREE.BoxGeometry(0.03, 0.34, 0.3), side * (hw - 0.05), s.clear + 0.1, s.wb - 0.55); // mud flap
+      p.add(trim, new THREE.BoxGeometry(0.03, 0.8, 0.05), side * (hw + 0.1), 1.95, fz - 0.35); // tall arm mirror
+      p.add(trim, new RoundedBoxGeometry(0.1, 0.42, 0.14, 1, 0.03), side * (hw + 0.16), 1.9, fz - 0.4);
+    }
+    // rear doors: a centre line, handles, a bright sill rail
+    p.add(trim, new THREE.BoxGeometry(0.025, bh - 0.3, 0.03), 0, by0 + bh / 2, bz1 - 0.02);
+    for (const x of [-0.1, 0.1]) p.add(bright, new THREE.BoxGeometry(0.03, 0.5, 0.04), x, by0 + bh * 0.4, bz1 - 0.02);
+    p.add(bright, new THREE.BoxGeometry(bw - 0.1, 0.07, 0.05), 0, by0 + 0.06, bz1 - 0.02);
+    for (const x of [-1.1, 1.1]) p.raw(lamps, aquad(V(x, by0 + 0.15, bz1 - 0.03), ...BACK(0.06, 0.05), R.tail));
+    // amber marker lights on the cab roof
+    for (const x of [-0.35, 0, 0.35]) p.raw(lamps, aquad(V(x, s.roof - 0.06, wsAt(s, s.roof - 0.06) + 0.03), ...FRONT(0.07, 0.035), R.amber));
+    bigGrille(p, s, trim, bright);
+  } else if (kind === 'pickup') {
+    // the bed: rails and a tailgate in body colour, a dark liner on the floor, the wheel wells; a big grille, running boards, tow hitch
+    const bz0 = s.rw0 - 0.03;
+    const bz1 = -fz + 0.04;
+    const bl = bz0 - bz1;
+    const rail = s.bed! - s.deck;
+    for (const side of [-1, 1]) {
+      p.add(paint, new RoundedBoxGeometry(0.11, rail, bl, 1, 0.04), side * (hw - 0.055), (s.deck + s.bed!) / 2, (bz0 + bz1) / 2);
+      p.add(trim, new RoundedBoxGeometry(0.3, 0.22, 0.95, 1, 0.07), side * (hw - 0.3), s.deck + 0.1, s.wb);
+      p.add(trim, new RoundedBoxGeometry(0.16, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.02), s.clear + 0.02, (s.wf + s.wb) / 2);
+    }
+    p.add(trim, new THREE.BoxGeometry(s.W - 0.24, 0.03, bl - 0.1), 0, s.deck + 0.016, (bz0 + bz1) / 2);
+    p.add(paint, new RoundedBoxGeometry(s.W - 0.12, rail + 0.06, 0.08, 1, 0.03), 0, (s.deck + s.bed!) / 2 + 0.01, bz1 + 0.02);
+    p.add(trim, new THREE.BoxGeometry(s.W - 0.4, 0.025, 0.04), 0, s.bed! - 0.05, bz1 - 0.025);
+    p.add(trim, new THREE.BoxGeometry(0.1, 0.1, 0.18), 0, s.clear + 0.06, -fz - 0.04);
+    bigGrille(p, s, trim, bright);
   } else if (kind === 'suv') {
     // roof rails, black arch flares, a rear spoiler lip
     for (const side of [-1, 1]) {
@@ -1430,7 +1502,7 @@ export function driverSeat(kind: CarKind): THREE.Vector3 {
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
 export function canOpenCar(kind: CarKind): boolean {
-  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus';
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck';
 }
 
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
