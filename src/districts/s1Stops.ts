@@ -21,6 +21,27 @@ function solid(b: DistrictBuilder, s: Stop, lx: number, lz: number, halfAlong: n
   }
 }
 
+/** A small advertising poster: a deep blue field, a warm sun disc, a red band and a white caption bar. No text (there is none to read at a bus stop's distance). */
+function poster(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#1b3f78';
+  g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#f2b632';
+  g.beginPath();
+  g.arc(64, 92, 46, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#d8343e';
+  g.fillRect(0, 150, 128, 46);
+  g.fillStyle = '#f4f1e6';
+  g.fillRect(14, 208, 100, 26);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 export function plantStops(b: DistrictBuilder, stops: readonly Stop[]): void {
   if (!stops.length) return;
   const mg = new Merger();
@@ -28,7 +49,9 @@ export function plantStops(b: DistrictBuilder, stops: readonly Stop[]): void {
   const roof = b.res.material(new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.5, metalness: 0.3 }));
   const glass = b.res.material(new THREE.MeshStandardMaterial({ color: 0xaed1e0, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false }));
   const seat = b.res.material(new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.7 }));
-  const panel = b.res.material(new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.6, emissive: 0xfff2cf, emissiveIntensity: 0 }));
+  // the lit panel carries an advertising poster (a blank white box was the look check's complaint): flat colour blocks, lit in its own colours at night
+  const posterTex = poster();
+  const panel = b.res.material(new THREE.MeshStandardMaterial({ color: 0xffffff, map: posterTex, roughness: 0.6, emissive: 0xffffff, emissiveMap: posterTex, emissiveIntensity: 0 }));
   const basket = b.res.material(new THREE.MeshStandardMaterial({ color: 0x55595f, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide, wireframe: false }));
   b.nightGlow(panel, 0, 0.9);
   for (const s of stops) {

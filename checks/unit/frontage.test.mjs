@@ -312,8 +312,9 @@ test('F15 S1 on the committed chunks: the Pinball Hall, the Harley-Davidson deal
     signs.push(...f.signs.map((s) => ({ ...s, tile: i })));
   }
   assert.deepEqual(seen, { 'pinball-hall-of-fame': 1, 'harley-davidson-dealer': 1, 'little-church-of-the-west': 1, 'diamond-inn-motel': 1 });
-  assert.equal(signs.length, 8);
+  assert.equal(signs.length, 9);
   assert.ok(signs.some((s) => s.art === 'diamond-pole'), 'the Diamond Inn pole sign is drawn');
+  assert.ok(signs.some((s) => s.art === 'diamond-board'), 'the Diamond Inn ROOMS AVAILABLE board is drawn');
   for (const s of signs) assert.ok(Math.abs(s.x) < 600 && Math.abs(s.z) < 500, 'local metres inside the district');
 });
 

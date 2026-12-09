@@ -154,6 +154,13 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     // a dark olive ground floor under the white slab, the giant red letters across the slab, and the pole sign out by the road
     const [bx, bz] = at(0, 0.16);
     addBox(part(parts, 'paint'), bx, 0, bz, e.len, 4.6, 0.3, yaw, lin(0x5d5b45));
+    // the glass entrance: a tinted bay with a pale frame, two door leaves, and the asphalt apron in front of the building (photo 05)
+    const [gx, gz] = at(-e.len * 0.18, 0.34);
+    addBox(part(parts, 'paint'), gx, 0.1, gz, Math.min(e.len * 0.3, 14), 3.5, 0.12, yaw, lin(0x274552));
+    addBox(part(parts, 'paint'), gx, 0.1, gz, 0.2, 3.5, 0.2, yaw, lin(0xd9d6cc));
+    addBox(part(parts, 'paint'), gx, 3.55, gz, Math.min(e.len * 0.3, 14) + 0.4, 0.2, 0.22, yaw, lin(0xd9d6cc));
+    const [ax, az] = at(0, 8.5);
+    addBox(part(parts, 'paint'), ax, 0, az, e.len * 0.98, 0.05, 16, yaw, lin(0x3d3e42));
     const h = Math.min(look.height - 5.4, (e.len * 0.9) / 3.1);
     const [sx, sz] = at(0, 0.22);
     sign('pinball-wall', sx, sz, look.height - 0.7 - h, e.len * 0.96, h, 1, 0.4); // the letters run the slab's whole width (photo 02)
@@ -162,6 +169,9 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     sign('pinball-pole', px, pz, 6.4, 5.6, 7.2, 2, 1.3, true);
   } else if (id === 'harley') {
     // the Welcome-sign-shaped wall sign and the shield on the pale wall, the gold letters in the yard, the shield on twin poles by the road
+    const [bnx, bnz] = at(0, 0.2);
+    addBox(part(parts, 'paint'), bnx, look.height - 2.3, bnz, e.len, 0.8, 0.3, yaw, lin(0xe4691a));
+    addBox(part(parts, 'paint'), bnx, look.height - 3.2, bnz, e.len, 0.55, 0.3, yaw, lin(0xf0bf2e));
     const [wx, wz] = at(-e.len * 0.22, 0.12);
     sign('hd-welcome', wx, wz, Math.max(2.6, look.height - 6.2), 6.4, 4.9, 1, 1.0);
     const [hx, hz] = at(e.len * 0.2, 0.12);
@@ -219,6 +229,9 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const [tx, tz] = road(e.len * 0.1, 23);
     pole(tx, tz, 9.0, 0.35, 0xe8e6df);
     sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
+    const [bdx, bdz] = road(e.len * 0.1 - 16, 22);
+    for (const k of [-1, 1]) pole(bdx, bdz + k * 2.1, 3.7, 0.32, 0xf4f2ea);
+    sign('diamond-board', bdx, bdz, 3.7, 5.6, 3.6, 2, 0.8, true);
     // the pink elephant by the sign: concrete, dusty pink, 13.5 ft (4.1 m) to the ear tops, trunk raised, white tusks, in a ring of hedge
     // (Highsmith photo, Library of Congress: notes look/references/S1/diamond-inn); it faces the Boulevard here
     const [elx, elz] = road(e.len * 0.1 + 8, 21);
