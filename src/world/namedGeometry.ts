@@ -219,19 +219,27 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const [tx, tz] = road(e.len * 0.1, 17);
     pole(tx, tz, 9.0, 0.35, 0x4a4f55);
     sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
-    // the pink fibreglass elephant on the lawn beside the sign (1964; about 3 m to the top of the head), facing the Boulevard
-    const [elx, elz] = road(e.len * 0.1 + 7, 15);
+    // the pink elephant by the sign: concrete, dusty pink, 13.5 ft (4.1 m) to the ear tops, trunk raised, white tusks, in a ring of hedge
+    // (Highsmith photo, Library of Congress: notes look/references/S1/diamond-inn); it faces the Boulevard here
+    const [elx, elz] = road(e.len * 0.1 + 8, 15);
     const face = -side;
-    const pink = lin(0xe58bb0);
-    const pinkDark = lin(0xcf6f98);
-    addBlob(paint, elx, 1.75, elz, 1.55, 1.0, pink, 0.95); // the body, long in x
-    for (const [lx2, lz2] of [[-0.95, -0.5], [-0.95, 0.5], [0.95, -0.5], [0.95, 0.5]]) addBox(paint, elx + lx2, 0, elz + lz2, 0.5, 1.2, 0.5, 0, pinkDark);
-    addBlob(paint, elx + face * 1.6, 2.15, elz, 0.8, 0.75, pink, 0.75); // the head
-    addBox(paint, elx + face * 2.3, 0.7, elz, 0.34, 1.7, 0.34, 0, pinkDark); // the trunk, hanging
-    addBox(paint, elx + face * 2.3, 0.28, elz, 0.5, 0.4, 0.5, 0, pinkDark);
-    for (const s2 of [-1, 1]) addBlob(paint, elx + face * 1.3, 2.25, elz + s2 * 0.85, 0.12, 0.7, pinkDark, 0.55); // the ears, wide and flat
-    addBlob(paint, elx - face * 1.55, 1.95, elz, 0.14, 0.4, pinkDark, 0.14); // the tail
-    out.colliders.push({ box: [elx - 1.5, elx + 1.5, elz - 0.8, elz + 0.8], top: 2.7 });
+    const pink = lin(0xc9929f);
+    const pinkDark = lin(0xb5808d);
+    const ivory = lin(0xe9e4d6);
+    addBlob(paint, elx, 2.35, elz, 2.0, 1.35, pink, 1.25); // the body, long in x
+    for (const [lx2, lz2] of [[-1.2, -0.65], [-1.2, 0.65], [1.2, -0.65], [1.2, 0.65]]) addBox(paint, elx + lx2, 0, elz + lz2, 0.65, 1.7, 0.65, 0, pinkDark);
+    addBlob(paint, elx + face * 2.0, 2.95, elz, 1.0, 1.0, pink, 0.95); // the head
+    addBox(paint, elx + face * 2.75, 1.95, elz, 0.5, 0.7, 0.5, 0, pinkDark); // the trunk: out of the face, then up, ending above the head
+    addBox(paint, elx + face * 3.15, 2.1, elz, 0.45, 1.9, 0.45, 0, pinkDark);
+    addBox(paint, elx + face * 2.95, 3.9, elz, 0.8, 0.4, 0.4, 0, pinkDark);
+    for (const s2 of [-1, 1]) {
+      addBlob(paint, elx + face * 1.55, 3.0, elz + s2 * 1.15, 0.16, 1.1, pinkDark, 0.8); // the ears, broad and flat
+      addBox(paint, elx + face * 2.7, 1.75, elz + s2 * 0.42, 1.2, 0.1, 0.1, 0, ivory); // the tusks
+    }
+    addBlob(paint, elx - face * 2.0, 2.3, elz, 0.16, 0.6, pinkDark, 0.16); // the tail
+    const hedge = lin(0x3f6b35);
+    for (const [hx2, hz2] of [[-2.6, -1.9], [0.2, -2.2], [2.8, -1.8], [-2.8, 1.9], [0.3, 2.3], [2.9, 1.9]]) addBlob(paint, elx + hx2, 0.55, elz + hz2, 0.95, 0.6, hedge);
+    out.colliders.push({ box: [elx - 2.2, elx + 2.2, elz - 1.3, elz + 1.3], top: 3.2 });
     const [f0x, f0z] = at(-e.len / 2, 12);
     const [f1x, f1z] = at(e.len / 2, 12);
     const fl = Math.hypot(f1x - f0x, f1z - f0z);
