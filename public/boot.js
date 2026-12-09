@@ -209,6 +209,17 @@
     crashReport('promise', '', r && r.message ? r.message : r, '', r && r.stack);
   });
 
+  // Only a file of this page's own origin is the game's (its scripts and its stylesheet). Cloudflare injects its Web Analytics beacon
+  // (static.cloudflareinsights.com) into every page, and a content blocker, Private Relay, Lockdown Mode or a blip makes it fail: that says
+  // nothing about the game, and must not show "The game didn't finish loading" (12-09, an iPhone).
+  function ownFile(url) {
+    try {
+      return new URL(url, location.href).origin === location.origin;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // A file of the game didn't download (or came back as the wrong type): reload once by itself (a deploy replaces the
   // hashed files, so a page that was open across one needs the new page), then say so.
   function filesFailed(url) {
@@ -229,17 +240,18 @@
       var t = e.target;
       if (t && t !== window && t.tagName) {
         // A resource failed. Only the game's own scripts and its stylesheet matter here (a failed preload hint is
-        // followed by the real import, which reports itself).
-        if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet/.test(t.rel))) filesFailed(t.src || t.href);
+        // followed by the real import, which reports itself), and only those of this origin (not the analytics beacon).
+        if ((t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /stylesheet/.test(t.rel))) && ownFile(t.src || t.href)) filesFailed(t.src || t.href);
         return;
       }
       var file = e.filename || '';
-      if (/\/(assets|src)\//.test(file)) {
+      var ours = ownFile(file) && /\/(assets|src)\//.test(file);
+      if (ours) {
         var p = /^https?:\/\/[^\/]+(\/[^?#]*)/.exec(file);
         crashReport('js', '', e.message, (p ? p[1] : '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0), e.error && e.error.stack);
       }
       // The game's own code threw while the page was still starting up.
-      if (!window.__catAlive && /\/(assets|src)\//.test(file)) window.__showFatal('crash', e.message);
+      if (!window.__catAlive && ours) window.__showFatal('crash', e.message);
     },
     true
   );

@@ -131,9 +131,11 @@ test('graphics cards are told apart by maker only', () => {
 const BOOT = fs.readFileSync(path.join(ROOT, 'public', 'boot.js'), 'utf8');
 
 /** Runs boot.js in a stub page. Returns what it sent, and a way to fire the page's events. */
-function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', search = '', dnt = false, ctx, boot = BOOT } = {}) {
+function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
   const sent = [];
   const handlers = {};
+  const store = {};
+  let reloads = 0;
   const sandbox = {
     console,
     URL,
@@ -144,10 +146,10 @@ function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
     Object,
     setTimeout,
     navigator: { userAgent: ua, onLine: true, doNotTrack: dnt ? '1' : null, sendBeacon: (url, body) => (sent.push({ url, body: JSON.parse(body) }), true) },
-    location: { hostname: host, search, reload() {} },
+    location: { hostname: host, origin, href: `${origin}/${search}`, search, reload: () => reloads++ },
     screen: { width: 1920, height: 1080 },
     matchMedia: (q) => ({ matches: /any-pointer: fine/.test(q) }),
-    sessionStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)) },
     HTMLElement: { prototype: { showPopover() {} } },
     document: {
       currentScript: { src: `https://${host}/boot.js` },
@@ -162,7 +164,7 @@ function bootPage({ ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
   vm.createContext(sandbox);
   vm.runInContext(boot, sandbox);
   const fire = (type, ev) => (handlers[type] ?? []).forEach((fn) => fn(ev));
-  return { sent, fire, win: sandbox };
+  return { sent, fire, win: sandbox, reloads: () => reloads };
 }
 const errEvent = (message, file, line = 1, col = 2, stack = `Error: ${message}\n    at f (${file}:${line}:${col})`) => ({ message, filename: file, lineno: line, colno: col, error: { message, stack }, target: null });
 
@@ -199,6 +201,51 @@ test('boot.js: errors from other scripts (extensions, other sites) are not ours'
   assert.equal(sent.length, 0);
 });
 
+/** A resource that failed to load: the error event the page gets on a <script> or <link>. */
+const resourceError = (tagName, url) => ({ target: { tagName, rel: tagName === 'LINK' ? 'stylesheet' : undefined, src: tagName === 'SCRIPT' ? url : undefined, href: tagName === 'LINK' ? url : undefined } });
+
+test('boot.js: a failed third-party script (Cloudflare\'s analytics beacon, an extension) is not the game\'s files failing: no reload, no card, no report', () => {
+  const { sent, fire, reloads } = bootPage();
+  fire('error', resourceError('SCRIPT', 'https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c43ab8e0fbb1c3a0a0b01'));
+  fire('error', resourceError('SCRIPT', 'https://static.cloudflareinsights.com/beacon.min.js'));
+  fire('error', resourceError('LINK', 'https://fonts.example.com/x.css'));
+  fire('error', resourceError('SCRIPT', 'chrome-extension://abc/content.js'));
+  fire('error', resourceError('SCRIPT', 'https://catsmoke.lou.zone.evil.example/assets/index-abc.js'));
+  fire('error', resourceError('SCRIPT', 'http://catsmoke.lou.zone/assets/index-abc.js')); // another scheme is another origin
+  assert.equal(reloads(), 0, 'the page did not reload itself');
+  assert.equal(sent.length, 0, 'nothing was reported, no card was shown');
+});
+
+test('boot.js: a failed script or stylesheet of the page\'s own origin still reloads once, then shows the card and reports it', () => {
+  const { sent, fire, reloads } = bootPage();
+  fire('error', resourceError('SCRIPT', 'https://catsmoke.lou.zone/assets/index-abc.js'));
+  assert.equal(reloads(), 1, 'the first failure reloads the page by itself');
+  assert.equal(sent.length, 0);
+  fire('error', resourceError('LINK', 'https://catsmoke.lou.zone/assets/index-abc.css'));
+  assert.equal(reloads(), 1, 'but only once');
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0].body.k, sent[0].body.f], ['fatal', 'files']);
+  assert.ok(/\/assets\/index-abc\.css$/.test(sent[0].body.msg), `the card names the file: ${sent[0].body.msg}`);
+});
+
+test('boot.js: a relative script address resolves against the page (same origin)', () => {
+  const { sent, fire, reloads } = bootPage();
+  fire('error', resourceError('SCRIPT', '/assets/index-abc.js'));
+  assert.equal(reloads(), 1);
+  fire('error', resourceError('SCRIPT', '/assets/districts-abc.js'));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.f, 'files');
+});
+
+test('boot.js: an error thrown by a third-party /assets/ or /src/ script is not "the game broke" while starting up', () => {
+  const { sent, fire } = bootPage();
+  fire('error', errEvent('boom', 'https://thirdparty.example/assets/widget.js'));
+  fire('error', errEvent('boom', 'https://thirdparty.example/src/widget.js'));
+  assert.equal(sent.length, 0);
+  fire('error', errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js', 3, 4));
+  assert.ok(sent.some((r) => r.body.k === 'js'), 'the game\'s own file is still reported (and its card shown: the fatal says the same thing, so it is not sent twice)');
+});
+
 test('boot.js: at most 5 reports a page, each different one once', () => {
   const { sent, fire } = bootPage();
   for (let i = 0; i < 9; i++) fire('error', errEvent(`bad ${i}`, 'https://catsmoke.lou.zone/assets/index-abc.js', i + 1, 1));
@@ -230,10 +277,10 @@ test('boot.js: Do Not Track, ?stats=0 and a local server send nothing; ?stats=1 
     p.fire('error', e);
     assert.equal(p.sent.length, 0, JSON.stringify(opt));
   }
-  const quiet = bootPage({ host: 'localhost' });
+  const quiet = bootPage({ host: 'localhost', origin: 'http://localhost:5180' });
   quiet.fire('error', local);
   assert.equal(quiet.sent.length, 0);
-  const asked = bootPage({ host: '127.0.0.1', search: '?stats=1' });
+  const asked = bootPage({ host: '127.0.0.1', origin: 'http://127.0.0.1:5180', search: '?stats=1' });
   asked.fire('error', errEvent('boom', 'http://127.0.0.1:5180/src/main.ts', 3, 4));
   assert.equal(asked.sent.length, 1);
   assert.equal(asked.sent[0].body.src, '/src/main.ts:3:4');
