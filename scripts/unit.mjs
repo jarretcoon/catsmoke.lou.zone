@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
+import * as CD from '../src/carDent.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
 import * as LL from '../src/layoutLabel.ts';
@@ -27,6 +28,63 @@ function test(name, fn) {
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what ?? ''} ${a} is not within ${tol} of ${b}`);
 
 const STRIP = 4.4 * T.METERS_PER_MILE; // Welcome sign to the STRAT: 7,081 m
+
+// ---------------------------------------------------------------- crash dents
+test('a hit from the front crumples the nose inward and leaves the tail alone', () => {
+  // a grid of body points, 4.5 m long and 1.9 wide, 0.2 to 1.3 m high
+  const pts = [];
+  for (let z = -2.2; z <= 2.2; z += 0.25) for (let x = -0.95; x <= 0.95; x += 0.3) for (let y = 0.3; y <= 1.3; y += 0.2) pts.push(x, y, z);
+  const pos = new Float32Array(pts);
+  const before = Float32Array.from(pos);
+  const hit = CD.hitFromImpulse(0, -20, 0, 2.2, 0.95, 28); // heading +z, slammed backward: the front took it
+  near(hit.z, 2.2, 1e-6, 'contact z');
+  near(hit.dz, -1, 1e-6, 'push z');
+  assert.equal(hit.s, 1);
+  const moved = new Uint8Array(pos.length / 3);
+  const n = CD.crumple(pos, null, hit, moved);
+  assert.ok(n > 20, `${n} moved`);
+  let tail = 0;
+  for (let i = 0; i < moved.length; i++) {
+    if (pos[i * 3 + 2] < 0 && moved[i]) tail++;
+    if (moved[i] && before[i * 3 + 2] > 1.5) assert.ok(pos[i * 3 + 2] < before[i * 3 + 2] + 1e-6, 'nose vertices move back, not forward');
+  }
+  assert.equal(tail, 0, 'the tail did not move');
+});
+test('a rear-end shove dents the back, a side hit dents the side', () => {
+  const back = CD.hitFromImpulse(0, 15, 0, 2.2, 0.95, 20); // pushed forward: struck from behind
+  near(back.z, -2.2, 1e-6, 'rear contact');
+  // heading +x (sin h = 1): the car's left is world -z, so a push toward +z shoves it to its right and the other thing was on its left flank (+x)
+  const side = CD.hitFromImpulse(0, 12, Math.PI / 2, 2.2, 0.95, 15);
+  near(side.x, 0.95, 1e-6, 'contact on the left flank');
+  near(side.dx, -1, 1e-6, 'pushed to the right');
+});
+test('the same hit twice dents deeper, the same position moves the same way', () => {
+  const mk = () => new Float32Array([0, 0.7, 2, 0.4, 0.7, 2.1, -0.4, 0.8, 1.9]);
+  const hit = CD.hitFromImpulse(0, -20, 0, 2.2, 0.95, 28);
+  const one = mk();
+  CD.crumple(one, null, hit);
+  const two = mk();
+  CD.crumple(two, null, hit);
+  CD.crumple(two, null, hit);
+  for (let i = 0; i < 3; i++) assert.ok(two[i * 3 + 2] < one[i * 3 + 2] - 0.01, 'second hit pushes further');
+  const again = mk();
+  CD.crumple(again, null, hit);
+  assert.deepEqual(Array.from(again), Array.from(one));
+});
+test('paint scuffs dark, glass goes milky, and nothing outside the dent is recoloured', () => {
+  const pos = new Float32Array([0, 0.8, 2.1, 0, 0.8, 2.15, 0, 0.8, -2, 0.1, 0.8, 2.1, 0.12, 0.8, 2.12]);
+  const col = new Float32Array([0.8, 0.1, 0.1, 0.0103, 0.0168, 0.0296, 0.8, 0.1, 0.1, 0.012, 0.02, 0.04, 0.012, 0.02, 0.04]);
+  const hit = CD.hitFromImpulse(0, -20, 0, 2.2, 0.95, 28);
+  CD.crumple(pos, col, hit);
+  assert.ok(col[0] < 0.8 || col[1] < 0.1, 'paint changed');
+  assert.ok(col[3] > 0.05 && col[5] > 0.05, 'glass whitened');
+  assert.deepEqual(Array.from(col.slice(6, 9)), [0.8, 0.1, 0.1].map((v) => Math.fround(v)));
+  assert.ok(col[10] < 0.1 && col[13] < 0.1, 'a dark navy paint is not whitened like glass');
+});
+test('a dead-on tie (no push) falls back to a frontal hit', () => {
+  const h = CD.hitFromImpulse(0, 0, 0.7, 2.2, 0.95, 10);
+  assert.ok(Math.abs(Math.hypot(h.dx, h.dz) - 1) < 1e-6);
+});
 
 // ---------------------------------------------------------------- on foot
 test('walking and sprinting the Strip end to end', () => {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
+import { repairCar } from '../carDamage';
 import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
 import { buildCar as buildVehicle, canOpenCar, driverSeat, hasTurningWheels } from './vehicles';
@@ -300,6 +301,7 @@ export function releaseFarCar(tc: TrafficCar): void {
   const far = tc.far;
   if (!far) return;
   tc.mesh.parent?.remove(tc.mesh);
+  repairCar(tc.mesh); // a dented car hands back its own geometry first, so it is disposed with the rest
   tc.mesh.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.isMesh) m.geometry.dispose();
