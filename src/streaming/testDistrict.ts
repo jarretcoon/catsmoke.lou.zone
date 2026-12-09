@@ -12,6 +12,12 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import type { DistrictRegistry } from './registry.ts';
+import type { MetaInput } from './meta.ts';
+import { bakePyramid } from './mapPyramid.ts';
+import type { MapTileInput } from './mapPyramid.ts';
+import { packRows, ROW_GENERATED } from './rows.ts';
+import type { TileRow } from './rows.ts';
+import type { TileData } from './streaming.ts';
 import { makeGrid, tileBounds, tileId } from './tiles.ts';
 
 const FOOT_M = 0.3048;
@@ -167,6 +173,97 @@ export function registerHeavyField(registry: DistrictRegistry<DistrictBuilder>, 
   return [...HEAVY_IDS];
 }
 
+/** The meta field (`registerMetaField`): generated tiles with rows and fine meta and no network, for the meta probe and its unit tests. */
+export const META_GRID = makeGrid(TEST_TILE_M, { originX: -22000, originZ: -22000 });
+/** Tiles per side of the meta field. */
+export const META_SIDE = 24;
+export const metaFieldStats = { fetches: 0, mapFetches: 0 };
+
+/** A deterministic whole number from a tile's position (no Math.random: a district's data is a function of where it is). */
+const mix = (x: number, z: number, k: number): number => {
+  let h = (Math.imul(x + 4001, 374761393) + Math.imul(z + 7001, 668265263) + Math.imul(k, 2147483647)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+
+/** The rows of the meta field's tiles. */
+export function metaFieldRows(): TileRow[] {
+  const rows: TileRow[] = [];
+  for (let z = 0; z < META_SIDE; z++) {
+    for (let x = 0; x < META_SIDE; x++) {
+      rows.push({
+        level: 0,
+        x,
+        z,
+        version: 1,
+        kind: ROW_GENERATED,
+        buildings: 20 + (mix(x, z, 1) % 80),
+        roads: 10 + (mix(x, z, 2) % 40),
+        heightM: 4 + (mix(x, z, 3) % 60),
+        packOffset: (z * META_SIDE + x) * 2000,
+        packLength: 2000,
+      });
+    }
+  }
+  return rows;
+}
+
+/** The fine meta of one tile of the meta field: a zone, three map shapes, a stop. */
+export function metaFieldTile(id: string): MetaInput {
+  const [, x, z] = id.split('/').map(Number);
+  const b = tileBounds(META_GRID, { level: 0, x, z });
+  const cx = (b.minX + b.maxX) / 2;
+  const cz = (b.minZ + b.maxZ) / 2;
+  return {
+    id,
+    bounds: b,
+    zones: [{ name: `Meta tile ${id}`, ...b }],
+    features: [
+      { kind: 'road', x: cx, z: cz, w: 12, d: TEST_TILE_M, color: '#555555' },
+      { kind: 'building', x: cx + 60, z: cz - 40, w: 30 + (mix(x, z, 4) % 20), d: 40, color: '#8a7a5a', label: `Block ${x},${z}` },
+      { kind: 'park', x: cx - 90, z: cz + 70, w: 80, d: 60, color: '#4a6a3a' },
+    ],
+    stops: [{ id: `bus ${id}`, name: `Stop ${x},${z}`, kind: 'bus', x: cx, z: cz }],
+    markers: [{ x: cx, z: cz, color: '#ff8a2a', size: 2 }],
+  };
+}
+
+let mapField: Map<string, MapTileInput> | null = null;
+/** The meta field's map pyramid, baked once from every tile's shapes: what a server would hold as files. */
+function metaFieldPyramid(): Map<string, MapTileInput> {
+  if (!mapField) {
+    const feats = [];
+    const marks = [];
+    for (const r of metaFieldRows()) {
+      const t = metaFieldTile(tileId(0, r.x, r.z));
+      feats.push(...t.features!);
+      marks.push(...t.markers!);
+    }
+    mapField = bakePyramid(META_GRID, feats, marks);
+  }
+  return mapField;
+}
+
+/**
+ * Gives the streaming code the meta field's rows, a fine-meta fetcher that answers from `metaFieldTile` and a map-pyramid fetcher that answers
+ * from the baked pyramid (no network), and returns the field's tile ids and centre.
+ */
+export function registerMetaField(target: { setTileData(d: TileData): void }): { ids: string[]; centre: { x: number; z: number } } {
+  target.setTileData({
+    rows: packRows(META_GRID, metaFieldRows()),
+    fetchMeta: (id) => {
+      metaFieldStats.fetches++;
+      return Promise.resolve(metaFieldTile(id));
+    },
+    fetchMapTile: (id) => {
+      metaFieldStats.mapFetches++;
+      return Promise.resolve(metaFieldPyramid().get(id) ?? {});
+    },
+  });
+  const half = (META_SIDE * TEST_TILE_M) / 2;
+  return { ids: metaFieldRows().map((r) => tileId(0, r.x, r.z)), centre: { x: META_GRID.originX + half, z: META_GRID.originZ + half } };
+}
+
 /** The four test tiles' ids. */
 export const TEST_IDS = [tileId(0, 0, 0), tileId(0, 1, 0), tileId(0, 0, 1), tileId(0, 1, 1)];
 
@@ -178,13 +275,22 @@ export function registerTestField(registry: DistrictRegistry<DistrictBuilder>, o
   for (const id of TEST_IDS) {
     if (registry.has(id)) continue;
     const [, x, z] = id.split('/').map(Number);
+    const bounds = tileBounds(TEST_GRID, { level: 0, x, z });
+    const cx = (bounds.minX + bounds.maxX) / 2;
+    const cz = (bounds.minZ + bounds.maxZ) / 2;
     registry.add({
       id,
-      bounds: tileBounds(TEST_GRID, { level: 0, x, z }),
+      bounds,
       version: 1,
       seed: 7,
       estimate: { vertices: 640, geometryMB: 0.06, canvasMB: 0.07 },
       build: buildTestTile,
+      // the always-on meta: the zone name, the map plaza and a stop are there whether the tile is built or not
+      meta: {
+        zones: [{ name: `Test field ${id}`, ...bounds }],
+        features: [{ kind: 'plaza', x: cx, z: cz, w: TEST_TILE_M, d: TEST_TILE_M, color: '#9a8a68' }],
+        stops: [{ id: `stop ${id}`, name: `Test stop ${id}`, kind: 'ride', x: cx, z: cz }],
+      },
     });
   }
   if (!opts.spot) return [...TEST_IDS];

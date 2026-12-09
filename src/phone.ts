@@ -7,6 +7,7 @@ import type { MapFeature, MapMarker } from './minimap';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
 import { type CatPin, StripMap } from './phoneMap';
+import type { MapLayer } from './streaming/mapPyramid';
 import { PhoneProp } from './phoneProp';
 import { CONTACTS, contactFor, MOM_REPLIES, QUICK_REPLIES, RIDE_RECEIPTS, TRIGGERS } from './phoneTexts';
 import type { GameState } from './state';
@@ -31,6 +32,8 @@ export interface PhoneHooks {
   daylight(): string;
   cat(): CatPin;
   features: MapFeature[];
+  /** The streamed valley beyond the Strip (hero districts and the tile pyramid): idle, and so free, until something is registered. */
+  mapLayer?: MapLayer;
   /** Everything the minimap shows (shops, missions, the Deuce…). */
   markers(): MapMarker[];
   stars(): number;
@@ -658,7 +661,7 @@ export class Phone {
 
   private renderHome(): void {
     const canvas = this.el.querySelector<HTMLCanvasElement>('.lp-mini')!;
-    this.widgetMap ??= new StripMap(canvas, this.hooks.features);
+    this.widgetMap ??= new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
     this.widgetMap.mpp = 0.9;
     this.widgetMap.follow = true;
     requestAnimationFrame(() => {
@@ -731,7 +734,7 @@ export class Phone {
       <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span></div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
-    this.map = new StripMap(canvas, this.hooks.features);
+    this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
     if (prev) {
       this.map.mpp = prev.mpp;
       this.map.follow = prev.follow;

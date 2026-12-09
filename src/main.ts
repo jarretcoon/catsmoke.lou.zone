@@ -2062,6 +2062,7 @@ const phone = new Phone({
   daylight: () => world.getDaylightLabel(),
   cat: () => ({ x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw }),
   features: world.mapFeatures,
+  mapLayer: world.streaming.mapLayer,
   markers: () => {
     const out: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });

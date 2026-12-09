@@ -15,6 +15,12 @@ import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import { createLoader } from './loader.ts';
 import type { DistrictLoader, FocusPoint, LoaderConfig } from './loader.ts';
+import { createMapLayer, createMapPyramid } from './mapPyramid.ts';
+import type { MapLayer, MapPyramid, MapPyramidStats, MapTileInput } from './mapPyramid.ts';
+import { createMetaStore } from './metaStore.ts';
+import type { EnsureReport, MetaStore, MetaStoreStats } from './metaStore.ts';
+import type { DistrictMeta, MetaInput } from './meta.ts';
+import type { PackedRows, TileRow } from './rows.ts';
 import { createRegistry } from './registry.ts';
 import type { DistrictRegistry, ResidentCost } from './registry.ts';
 
@@ -39,6 +45,19 @@ export interface StreamingStats {
   loader: ReturnType<DistrictLoader['stats']>;
   /** Texture uploads and shader compiles done before districts appeared (zero until a renderer is attached and a district loads). */
   prep: PrepStats;
+  /** The meta store: hero meta held, fine meta loaded, how often the ring was recomputed. */
+  meta: MetaStoreStats;
+  /** The map tile pyramid: tiles held, fetches running. */
+  map: MapPyramidStats;
+}
+
+/** What PR 5's tile-data loader gives the game once it has the pack's index: the tile rows and the two ways to fetch a tile's data. */
+export interface TileData {
+  rows: PackedRows | null;
+  /** Fetches a generated tile's fine meta (zones, stops, map shapes). Without it nothing is range-loaded. */
+  fetchMeta?: (id: string, row: TileRow) => Promise<MetaInput>;
+  /** Fetches a tile of the map pyramid. Without it the map shows only the hero districts. */
+  fetchMapTile?: (id: string) => Promise<MapTileInput>;
 }
 
 export interface PurityRow {
@@ -52,10 +71,27 @@ export interface Streaming {
   readonly registry: DistrictRegistry<DistrictBuilder>;
   readonly loader: DistrictLoader;
   readonly host: DistrictHostApi;
+  /**
+   * The always-on meta of every district and the range-loaded meta of the tiles around the player (meta.ts, metaStore.ts): zone names, map
+   * shapes, stops and markers, whether the district is built or not.
+   */
+  readonly meta: MetaStore;
+  /** The map tile pyramid (mapPyramid.ts): the shapes of the valley by level, loaded by view. */
+  readonly pyramid: MapPyramid;
+  /** What the phone map reads beyond the Strip's own shapes: hero meta always, pyramid tiles by view. Idle (and free) while there is neither. */
+  readonly mapLayer: MapLayer;
+  /** The tile data of the valley: sets the meta store's rows and fetcher and the pyramid's grid and fetcher, or takes them away with null. */
+  setTileData(d: TileData | null): void;
   /** Once a frame: `focus` is where the player is (world metres). Does nothing while nothing is registered or loaded. */
   update(dt: number, focus: THREE.Vector3): void;
   /** The PR check's reset: everything unloaded. */
   reset(): void;
+  /**
+   * For a jump (a ride, Continue, a map tap): fetches the meta of the tiles within `radiusM` (default 800 m) of world (x, z) first in the queue
+   * and answers when each is in or has failed. Answers at once when nothing is missing (no districts, no tiles, or all loaded), so a caller
+   * can ask every time. (Building the districts there is the loader's job and lands with the first real district.)
+   */
+  ensureLoaded(x: number, z: number, radiusM?: number): Promise<EnsureReport>;
   /**
    * Gives the streaming code the game's renderer: from then on a district's textures are uploaded a few at a time and its shaders compiled
    * (while the game keeps drawing) before it appears, inside the loader's millisecond budget. Without it (a test, a game that has none) a
@@ -69,6 +105,8 @@ export interface Streaming {
   stats(): StreamingStats;
   /** Check and dev builds: registers the four test districts (testDistrict.ts, loaded on demand); returns their ids. */
   registerTestField(opts?: { spot?: boolean; heavy?: boolean; shape?: Partial<import('./testDistrict.ts').HeavyShape> }): Promise<string[]>;
+  /** Check and dev builds: registers a patch of generated tiles with rows and fine meta that needs no network (testDistrict.ts), for the meta probe. */
+  registerMetaField(): Promise<{ ids: string[]; centre: { x: number; z: number } }>;
   /** Check and dev builds: how many times the test districts' `every` updater has run (0 until the test field is registered). */
   testTicks(): number;
   /**
@@ -91,6 +129,41 @@ export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
   const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool });
   const loader = createLoader(registry, host, o.config, o.clock ?? realNow);
+  const meta = createMetaStore({});
+  const pyramid = createMapPyramid({});
+  const mapLayer = createMapLayer({
+    pyramid,
+    heroFeatures: (b) => meta.heroFeaturesWithin(b),
+    heroMarkers: (b) => meta.heroMarkersWithin(b),
+    noHeroes: () => meta.stats().heroes === 0,
+    extent() {
+      const r = meta.rows?.extent ?? null;
+      const h = meta.heroBounds();
+      if (!r) return h;
+      if (!h) return r;
+      return { minX: Math.min(r.minX, h.minX), maxX: Math.max(r.maxX, h.maxX), minZ: Math.min(r.minZ, h.minZ), maxZ: Math.max(r.maxZ, h.maxZ) };
+    },
+  });
+  const setTileData = (d: TileData | null): void => {
+    meta.setRows(d?.rows ?? null);
+    meta.setFetcher(d?.fetchMeta);
+    pyramid.setGrid(d?.rows?.grid ?? null);
+    pyramid.setFetcher(d?.fetchMapTile);
+  };
+  /** The meta of every district that has one, as the registry gave it (so a district whose row is unchanged is not checked again). */
+  let heroSrc = new Map<string, DistrictMeta>();
+  let metaSynced = -1;
+  const syncMeta = (): void => {
+    metaSynced = registry.version;
+    const seen = new Map<string, DistrictMeta>();
+    for (const d of registry.all()) {
+      if (!d.meta) continue;
+      seen.set(d.id, d.meta);
+      if (heroSrc.get(d.id) !== d.meta) meta.setHero(d.meta);
+    }
+    for (const id of heroSrc.keys()) if (!seen.has(id)) meta.removeHero(id);
+    heroSrc = seen;
+  };
   const focus: FocusPoint = { id: 'cat', x: 0, z: 0, vx: 0, vz: 0 };
   const focuses: FocusPoint[] = [focus];
   let started = false;
@@ -114,8 +187,13 @@ export function createStreaming(o: StreamingOptions): Streaming {
     registry,
     loader,
     host,
+    meta,
+    pyramid,
+    mapLayer,
+    setTileData,
     update(dt, p) {
-      if (registry.size === 0 && loader.idle()) {
+      if (registry.version !== metaSynced) syncMeta();
+      if (registry.size === 0 && loader.idle() && meta.idle()) {
         started = false;
         return;
       }
@@ -135,12 +213,16 @@ export function createStreaming(o: StreamingOptions): Streaming {
       }
       focus.x = p.x;
       focus.z = p.z;
+      if (!meta.idle()) meta.setFocus(focuses);
       loader.update(focuses);
     },
     reset() {
       loader.unloadAll();
+      meta.reset();
+      pyramid.reset();
       started = false;
     },
+    ensureLoaded: (x, z, radiusM = 800) => meta.ensureLoaded(x, z, radiusM),
     attach(handle) {
       gpu = handle;
       host.attach(handle);
@@ -158,12 +240,18 @@ export function createStreaming(o: StreamingOptions): Streaming {
       resident: loader.resident(),
       loader: loader.stats(),
       prep: host.prepStats(),
+      meta: meta.stats(),
+      map: pyramid.stats(),
     }),
     async registerTestField(opts) {
       const m = await import('./testDistrict.ts');
       ticks = () => m.testFieldStats.ticks;
       if (opts?.heavy) return m.registerHeavyField(registry, opts.shape);
       return m.registerTestField(registry, opts);
+    },
+    async registerMetaField() {
+      const m = await import('./testDistrict.ts');
+      return m.registerMetaField({ setTileData: (d) => setTileData(d) });
     },
     testTicks: () => ticks(),
     purity(ids = registry.all().map((d) => d.id)) {
