@@ -1148,6 +1148,10 @@ mat3 pplRZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c
 bool pplOn(float id) { int b = int(id + 0.5) - 1; return ((int(iStyle.x + 0.5) >> b) & 1) == 1; }
 // the animation of the moment, worked out once per vertex and then applied by each bone the vertex follows
 float tL, tR, kL, kR, aLx, aRx, aLz, aRz, fL, fR, twist, roll, sway, bob, lean, ctw, croll, hy, hx, fa, fdrop;
+// each person's own way of walking and standing is seeded by their colours (nothing extra to upload; salt 3.7, the tailoring's is 7.1)
+float pplGaitHash() {
+  return fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 3.7) * 43758.5453);
+}
 void pplAnim() {
   float kid = iExtra.x;
   // the stride (phase, amount) and the idle weight shift
@@ -1161,25 +1165,34 @@ void pplAnim() {
   float idle = 1.0 - clamp(w * 3.0, 0.0, 1.0);
   float ws = sin(uTime * 0.5 + seed * 17.0);
   float sk = (pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0)) ? 0.8 : 1.0; // a skirt shortens the stride (the legs went through it)
-  tL = -0.44 * w * s * sk;
-  tR = 0.44 * w * s * sk;
-  kL = w * (0.06 + 0.8 * pow(max(c, 0.0), 2.0)) + idle * 0.16 * max(-ws, 0.0);
-  kR = w * (0.06 + 0.8 * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
+  // their own gait: how big the arm swing, how high the knees lift, how far the hips and shoulders turn, upright or plodding, a long or short stride
+  float gh = pplGaitHash();
+  float gArm = 0.45 + 0.85 * fract(gh * 13.7 + 0.21);
+  float gKnee = 0.8 + 0.4 * fract(gh * 29.3 + 0.67);
+  float gHip = 0.6 + 0.9 * fract(gh * 47.9 + 0.41);
+  float gLean = 0.5 + 1.1 * fract(gh * 71.1 + 0.13);
+  float gLen = 0.9 + 0.2 * fract(gh * 103.3 + 0.55);
+  float gSt = fract(gh * 157.7 + 0.31);
+  float gSt2 = fract(gh * 211.3 + 0.77);
+  tL = -0.44 * w * s * sk * gLen;
+  tR = 0.44 * w * s * sk * gLen;
+  kL = w * (0.06 + 0.8 * gKnee * pow(max(c, 0.0), 2.0)) + idle * 0.16 * max(-ws, 0.0);
+  kR = w * (0.06 + 0.8 * gKnee * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
   tL -= idle * 0.08 * max(-ws, 0.0);
   tR -= idle * 0.08 * max(ws, 0.0);
-  aLx = 0.36 * w * s;
-  aRx = -0.36 * w * s;
+  aLx = 0.36 * w * s * gArm;
+  aRx = -0.36 * w * s * gArm;
   aLz = 0.07 + idle * 0.02;
   aRz = -0.07 - idle * 0.02;
-  fL = -0.15 - 0.32 * w * max(-s, 0.0);
-  fR = -0.15 - 0.32 * w * max(s, 0.0);
-  twist = -0.1 * w * s;
-  roll = -0.045 * w * c + idle * 0.05 * ws;
+  fL = -0.15 - 0.32 * w * gArm * max(-s, 0.0);
+  fR = -0.15 - 0.32 * w * gArm * max(s, 0.0);
+  twist = -0.1 * w * s * gHip;
+  roll = -0.045 * w * c * gHip + idle * 0.05 * ws;
   sway = idle * 0.022 * ws;
   bob = w * (0.022 * abs(c) - 0.011);
-  lean = 0.05 * w + 0.06 * max(w - 1.2, 0.0);
-  ctw = 0.17 * w * s;
-  croll = 0.035 * w * c - idle * 0.035 * ws;
+  lean = (0.05 * w + 0.06 * max(w - 1.2, 0.0)) * gLean;
+  ctw = 0.17 * w * s * gHip;
+  croll = 0.035 * w * c * gHip - idle * 0.035 * ws;
   hy = -0.08 * w * s + idle * 0.5 * sin(uTime * 0.21 + seed * 9.0) * smoothstep(0.1, 0.7, sin(uTime * 0.13 + seed * 3.0));
   hx = 0.0;
   if (pose > 0.5 && pose < 1.5) { aRx = -0.62; aRz = -0.14; fR = -1.45; hx = 0.38; hy *= 0.2; aLx *= 0.6; }
@@ -1245,6 +1258,21 @@ void pplAnim() {
       float jy = sin(uTime * 7.0 + seed * 4.0);
       aLx = -2.4 + 0.3 * jy; aRx = -2.4 - 0.3 * jy; aLz = 0.3; aRz = -0.3; fL = -0.2; fR = -0.2;
       bob = 0.06 * abs(jy); hx = -0.15;
+    }
+  }
+  // free hands: about one walker in seven has them in the pockets; the idle have an easy stance of their own
+  if (pose < 0.5 && iExtra.y < 0.5) {
+    if (w > 0.25) {
+      if (gSt < 0.14) { aLx = 0.12 + aLx * 0.3; aRx = 0.12 + aRx * 0.3; fL = -0.45; fR = -0.45; aLz = 0.05; aRz = -0.05; }
+    } else {
+      float sd = gSt < 0.5 ? -1.0 : 1.0; // which leg takes the weight
+      float rest = idle * smoothstep(0.0, 0.4, 0.4 - w);
+      roll += rest * 0.04 * sd;
+      if (sd > 0.0) { kR += rest * 0.16; tR -= rest * 0.1; } else { kL += rest * 0.16; tL -= rest * 0.1; }
+      if (gSt2 < 0.18) { aLx = mix(aLx, 0.12, rest); aRx = mix(aRx, 0.12, rest); fL = mix(fL, -0.45, rest); fR = mix(fR, -0.45, rest); aLz = mix(aLz, 0.05, rest); aRz = mix(aRz, -0.05, rest); }
+      else if (gSt2 < 0.38) { aLx = mix(aLx, -0.3, rest); aRx = mix(aRx, -0.3, rest); aLz = mix(aLz, -0.18, rest); aRz = mix(aRz, 0.18, rest); fL = mix(fL, -2.1, rest); fR = mix(fR, -2.1, rest); }
+      else if (gSt2 < 0.54) { aRx = mix(aRx, 0.45, rest); aRz = mix(aRz, -0.55, rest); fR = mix(fR, -1.45, rest); }
+      else if (gSt2 < 0.7) { aLx = mix(aLx, 0.5, rest); aRx = mix(aRx, 0.5, rest); fL = mix(fL, -0.45, rest); fR = mix(fR, -0.45, rest); aLz = mix(aLz, -0.06, rest); aRz = mix(aRz, 0.06, rest); }
     }
   }
   // reactions (streetCrowd.ts): a head turn toward something, a flinch, and the fall
