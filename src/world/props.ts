@@ -729,7 +729,7 @@ export function flamingoBird(phase: number): THREE.Group {
 
 // ---------- vehicles ----------
 // Shaped bodies live in ./vehicles; these wrappers keep the old entry points.
-export type CarKind = 'taxi' | 'limo' | 'suv' | 'sedan' | 'sport' | 'van';
+export type CarKind = 'taxi' | 'limo' | 'suv' | 'sedan' | 'sport' | 'van' | 'bus';
 
 export function car(kind: CarKind, color: number): { group: THREE.Group; length: number } {
   return buildCar(kind, color);
