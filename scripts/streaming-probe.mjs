@@ -726,8 +726,16 @@ export async function streamingPageProbe(opts) {
     expect(!!refused, 'tiles: no tile to refuse');
     field.failNext(refused);
     const removes0 = layer.stats().removes;
-    const ticks2 = await settle(there.x, there.z, () => settledAfterMove(there) && layer.stats().failures >= 1, 6000);
-    expect(ticks2 > 0, `tiles: the field after the jump did not finish loading (${JSON.stringify(layer.stats())})`);
+    // The far tiles leave at the loader's unloadsPerUpdate (one an update), so after a jump that unregistered over a hundred tiles the near ones can all
+    // be built while some far ones are still loaded: how many updates the near ones take depends on how fast the machine builds (software GL is slow, a real
+    // GPU fast: on one the check failed with 41 of 121 far tiles not yet gone). The jump is settled when the near tiles are built, the refused one is
+    // retried AND every loaded tile is one the source still registers: the far tiles must go, and they may take their updates.
+    const orphans = () => {
+      const registered = new Set(layer.source.ids());
+      return loadedTiles().filter((id) => !registered.has(id));
+    };
+    const ticks2 = await settle(there.x, there.z, () => settledAfterMove(there) && layer.stats().failures >= 1 && orphans().length === 0, 6000);
+    expect(ticks2 > 0, `tiles: the field after the jump did not finish loading, or its far tiles did not leave (${orphans().length} still built but no longer registered; ${JSON.stringify(layer.stats())})`);
     sameAsOracle(there, 'after the jump', true);
     expect(field.failed() === 1 && layer.stats().failures === 1 && s.loader.state(refused) === 'loaded', `tiles: the refused tile ${refused} was not retried (${field.failed()} refused, state ${s.loader.state(refused)})`);
     expect(layer.stats().removes > removes0 && tileMeshes().length === loadedTiles().length, `tiles: the far tiles did not go after the jump (${layer.stats().removes - removes0} removed, ${tileMeshes().length} meshes)`);
