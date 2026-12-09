@@ -17,6 +17,7 @@ import { bakePyramid } from './mapPyramid.ts';
 import type { MapTileInput } from './mapPyramid.ts';
 import { packRows, ROW_GENERATED } from './rows.ts';
 import type { TileRow } from './rows.ts';
+import { synthRows, synthTileBytes } from './synthTile.ts';
 import type { TileData } from './streaming.ts';
 import { makeGrid, tileBounds, tileId } from './tiles.ts';
 
@@ -262,6 +263,52 @@ export function registerMetaField(target: { setTileData(d: TileData): void }): {
   });
   const half = (META_SIDE * TEST_TILE_M) / 2;
   return { ids: metaFieldRows().map((r) => tileId(0, r.x, r.z)), centre: { x: META_GRID.originX + half, z: META_GRID.originZ + half } };
+}
+
+/** The tile field (`registerTileField`): generated tiles in the pack format with rows and a blob fetcher and no network, for the tile layer's probe. */
+export const TILE_FIELD_GRID = makeGrid(TEST_TILE_M, { originX: 30000, originZ: -30000 });
+/** What the tile field's fetcher did: blobs asked for, and the ones the probe told it to fail. */
+const tileFieldStats = { blobs: 0, failed: 0 };
+/** Tile ids the tile field's fetcher refuses (a probe puts some in to see the layer retry). */
+const tileFieldFail = new Set<string>();
+
+/**
+ * Gives the streaming code a `side` x `side` block (20 x 20 = 400 tiles, 5 miles square, by default) of made-up generated tiles (synthTile.ts): the rows
+ * and a blob fetcher that answers from memory with the same bytes every time. Returns where the block is.
+ */
+export function registerTileField(
+  target: { setTileData(d: TileData): void },
+  opts: { side?: number; seed?: number; tiles?: TileData['tiles'] } = {},
+): { side: number; tileM: number; centre: { x: number; z: number }; origin: { x: number; z: number }; failNext(id: string): void; blobs(): number; failed(): number } {
+  const side = opts.side ?? 20;
+  const seed = opts.seed ?? 0;
+  tileFieldStats.blobs = 0;
+  tileFieldStats.failed = 0;
+  tileFieldFail.clear();
+  target.setTileData({
+    rows: packRows(TILE_FIELD_GRID, synthRows(side, TEST_TILE_M, seed)),
+    blob: (row) => {
+      tileFieldStats.blobs++;
+      const id = tileId(row.level, row.x, row.z);
+      if (tileFieldFail.has(id)) {
+        tileFieldFail.delete(id);
+        tileFieldStats.failed++;
+        return Promise.reject(new Error(`the tile field refused ${id}`));
+      }
+      return Promise.resolve(synthTileBytes(TILE_FIELD_GRID, row.level, row.x, row.z, seed));
+    },
+    ...(opts.tiles ? { tiles: opts.tiles } : {}),
+  });
+  const half = (side * TEST_TILE_M) / 2;
+  return {
+    side,
+    tileM: TEST_TILE_M,
+    centre: { x: TILE_FIELD_GRID.originX + half, z: TILE_FIELD_GRID.originZ + half },
+    origin: { x: TILE_FIELD_GRID.originX, z: TILE_FIELD_GRID.originZ },
+    failNext: (id) => void tileFieldFail.add(id),
+    blobs: () => tileFieldStats.blobs,
+    failed: () => tileFieldStats.failed,
+  };
 }
 
 /** The four test tiles' ids. */

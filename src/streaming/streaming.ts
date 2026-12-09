@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import { hashDistrict } from './districtHash.ts';
 import { createDistrictHost, realNow } from './districtHost.ts';
+import type { DeviceFacts } from './budget.ts';
 import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import { createLoader } from './loader.ts';
@@ -21,6 +22,8 @@ import { createMetaStore } from './metaStore.ts';
 import type { EnsureReport, MetaStore, MetaStoreStats } from './metaStore.ts';
 import type { DistrictMeta, MetaInput } from './meta.ts';
 import type { PackedRows, TileRow } from './rows.ts';
+import type { TileKit } from './tileBuild.ts';
+import type { TileLayer, TileLayerOptions, TileLayerStats } from './tileLayer.ts';
 import { createRegistry } from './registry.ts';
 import type { DistrictRegistry, ResidentCost } from './registry.ts';
 
@@ -49,6 +52,8 @@ export interface StreamingStats {
   meta: MetaStoreStats;
   /** The map tile pyramid: tiles held, fetches running. */
   map: MapPyramidStats;
+  /** The generated-tile layer (tileLayer.ts): null until tile data with a `blob` is set and the layer's chunk has loaded. */
+  tiles: TileLayerStats | null;
 }
 
 /** What PR 5's tile-data loader gives the game once it has the pack's index: the tile rows and the two ways to fetch a tile's data. */
@@ -58,6 +63,13 @@ export interface TileData {
   fetchMeta?: (id: string, row: TileRow) => Promise<MetaInput>;
   /** Fetches a tile of the map pyramid. Without it the map shows only the hero districts. */
   fetchMapTile?: (id: string) => Promise<MapTileInput>;
+  /**
+   * The bytes of a generated tile (packClient.ts `blob`). With `rows` and this, the tiles around the player are built as districts (tileLayer.ts); the
+   * code for that is a chunk of its own, loaded when this is first set. Without it nothing is built from the rows.
+   */
+  blob?: (row: TileRow) => Promise<Uint8Array>;
+  /** For a check or a flag: the class the tile layer starts in, the class its governor may step up to, its governor's settings (false = a fixed class) and the tile source's. */
+  tiles?: Pick<TileLayerOptions<unknown>, 'cls' | 'ceiling' | 'governor' | 'source'>;
 }
 
 export interface PurityRow {
@@ -107,6 +119,13 @@ export interface Streaming {
   registerTestField(opts?: { spot?: boolean; heavy?: boolean; shape?: Partial<import('./testDistrict.ts').HeavyShape> }): Promise<string[]>;
   /** Check and dev builds: registers a patch of generated tiles with rows and fine meta that needs no network (testDistrict.ts), for the meta probe. */
   registerMetaField(): Promise<{ ids: string[]; centre: { x: number; z: number } }>;
+  /**
+   * Check and dev builds: gives the streaming code a block of generated tiles (rows and a blob fetcher that make the same bytes every time and need no
+   * network, synthTile.ts) far out in the desert, which the tile layer then builds around the player; returns where it is.
+   */
+  registerTileField(opts?: { side?: number; seed?: number; tiles?: TileData['tiles'] }): Promise<{ side: number; tileM: number; centre: { x: number; z: number }; origin: { x: number; z: number }; failNext(id: string): void; blobs(): number; failed(): number }>;
+  /** The generated-tile layer (tileLayer.ts), or null until tile data with a `blob` is set and the layer's chunk has loaded. */
+  tiles(): TileLayer | null;
   /** Check and dev builds: how many times the test districts' `every` updater has run (0 until the test field is registered). */
   testTicks(): number;
   /**
@@ -116,6 +135,12 @@ export interface Streaming {
   purity(ids?: string[]): PurityRow[];
   /** The hash of one district built once (detached, not in the world). */
   hash(id: string): string;
+}
+
+/** What the browser says about this device (any of it may be hidden): the tile layer's starting class follows. */
+function deviceFacts(): DeviceFacts {
+  if (typeof navigator === 'undefined') return {};
+  return { cores: navigator.hardwareConcurrency, memoryGB: (navigator as { deviceMemory?: number }).deviceMemory };
 }
 
 /** Real entropy that does not go through Math.random (the purity check replaces that). */
@@ -144,11 +169,40 @@ export function createStreaming(o: StreamingOptions): Streaming {
       return { minX: Math.min(r.minX, h.minX), maxX: Math.max(r.maxX, h.maxX), minZ: Math.min(r.minZ, h.minZ), maxZ: Math.max(r.maxZ, h.maxZ) };
     },
   });
+  // The generated tiles: made when tile data with a `blob` is set, from chunks that are downloaded then and not before (a visit without them pays nothing).
+  let tileLayer: TileLayer | null = null;
+  let tileKit: TileKit | null = null;
+  let tileToken = 0;
+  const stopTiles = (): void => {
+    tileToken++; // a start that is still waiting for its chunks gives up
+    if (tileLayer) tileLayer.reset();
+    tileLayer = null;
+    loader.setTileRadii(null);
+  };
+  const startTiles = async (d: TileData & { rows: PackedRows; blob: NonNullable<TileData['blob']> }): Promise<void> => {
+    const token = ++tileToken;
+    const [layerMod, buildMod] = await Promise.all([import('./tileLayer.ts'), import('./tileBuild.ts')]);
+    if (token !== tileToken) return;
+    // one material and one window atlas for every tile, kept for the session (a quarter megabyte): tiles still being unloaded are drawing with it
+    const kit = (tileKit ??= buildMod.createTileKit());
+    const grid = d.rows.grid;
+    tileLayer = layerMod.createTileLayer({
+      registry,
+      loader,
+      rows: d.rows,
+      blob: d.blob,
+      makeInput: (row, bytes, density) => buildMod.tileDistrictInput(row, bytes, density, grid, kit),
+      facts: deviceFacts(),
+      ...d.tiles,
+    });
+  };
   const setTileData = (d: TileData | null): void => {
     meta.setRows(d?.rows ?? null);
     meta.setFetcher(d?.fetchMeta);
     pyramid.setGrid(d?.rows?.grid ?? null);
     pyramid.setFetcher(d?.fetchMapTile);
+    stopTiles();
+    if (d?.rows && d.blob) startTiles({ ...d, rows: d.rows, blob: d.blob }).catch((e: unknown) => console.warn('Streaming: the tile layer could not start:', e));
   };
   /** The meta of every district that has one, as the registry gave it (so a district whose row is unchanged is not checked again). */
   let heroSrc = new Map<string, DistrictMeta>();
@@ -193,7 +247,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
     setTileData,
     update(dt, p) {
       if (registry.version !== metaSynced) syncMeta();
-      if (registry.size === 0 && loader.idle() && meta.idle()) {
+      if (!tileLayer && registry.size === 0 && loader.idle() && meta.idle()) {
         started = false;
         return;
       }
@@ -214,9 +268,11 @@ export function createStreaming(o: StreamingOptions): Streaming {
       focus.x = p.x;
       focus.z = p.z;
       if (!meta.idle()) meta.setFocus(focuses);
+      if (tileLayer) tileLayer.update(dt * 1000, focuses); // the tiles it registers are the loader's to build, in this same frame
       loader.update(focuses);
     },
     reset() {
+      if (tileLayer) tileLayer.reset();
       loader.unloadAll();
       meta.reset();
       pyramid.reset();
@@ -242,12 +298,18 @@ export function createStreaming(o: StreamingOptions): Streaming {
       prep: host.prepStats(),
       meta: meta.stats(),
       map: pyramid.stats(),
+      tiles: tileLayer ? tileLayer.stats() : null,
     }),
     async registerTestField(opts) {
       const m = await import('./testDistrict.ts');
       ticks = () => m.testFieldStats.ticks;
       if (opts?.heavy) return m.registerHeavyField(registry, opts.shape);
       return m.registerTestField(registry, opts);
+    },
+    tiles: () => tileLayer,
+    async registerTileField(opts) {
+      const m = await import('./testDistrict.ts');
+      return m.registerTileField({ setTileData: (d) => setTileData(d) }, opts);
     },
     async registerMetaField() {
       const m = await import('./testDistrict.ts');
