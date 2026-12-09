@@ -2,7 +2,7 @@
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
 import { arcLengths, atT, clipPolyline, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
-import { box, Out, panel, sweep, type Band } from './mesh.ts';
+import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
@@ -227,7 +227,7 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
     const eid = `${id}/pole#${k}`;
     const m = out.mesh(eid, 'pole');
     const yaw = Math.atan2(p.d[1], p.d[0]);
-    box(m, x, y, z, 0.3, height, 0.3, yaw);
+    post(m, x, y, z, 0.17, 0.09, height); // a round tapered steel tube (the look check: square poles are wrong)
     const arm = -side * 1.2;
     box(m, x + l[0] * arm, y + height - 0.3, z + l[1] * arm, 0.2, 0.2, 2.6, yaw);
     box(m, x + l[0] * arm * 2, y + height - 0.45, z + l[1] * arm * 2, 0.7, 0.2, 0.4, yaw);
