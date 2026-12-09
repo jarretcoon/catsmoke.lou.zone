@@ -13,7 +13,7 @@
 //     the tile while it is wanted (a change of density needs no second fetch); a fetch cannot be called off, so one for a tile nobody wants any
 //     more keeps its place in the pipe until it answers, and its answer is dropped.
 //   - Register: a tile with its bytes is added to the registry (the given `makeInput` makes the district: tileBuild.ts is the three.js one), at
-//     most `addsPerUpdate` a frame (every add makes the loader look again at what it wants). A tile whose density changed is REMOVED and added
+//     most `addsPerUpdate` a frame (the budget's `uploadPerFrame` unless given; every add makes the loader look again at what it wants). A tile whose density changed is REMOVED and added
 //     again, and only once the loader has let go of the old build (`gone(id)`): the loader keys its builds by id and would keep the old density.
 //   - A tile that fails (no bytes, or `makeInput` threw) is left alone for `retryAfterUpdates` updates and tried again if it is still wanted.
 //   - A new budget (the governor stepped a class) is applied at once and without the hysteresis: a phone that was too slow for its class must not
@@ -52,7 +52,7 @@ export interface TileSourceOptions<Ctx> {
   hysteresisM?: number;
   /** The wanted set is recomputed when a focus point enters another cell of this size (metres). Default 64. */
   cellM?: number;
-  /** Districts added per update. Default 4. */
+  /** Districts added per update. Default: the budget's `uploadPerFrame` (1, 2 or 4 by class), so a class step changes the pace. */
   addsPerUpdate?: number;
   /** Updates before a failed tile is tried again. Default 600 (ten seconds at 60 fps). */
   retryAfterUpdates?: number;
@@ -116,10 +116,10 @@ interface Tile {
 
 export function createTileSource<Ctx>(o: TileSourceOptions<Ctx>): TileSource {
   const H = o.hysteresisM ?? DEFAULT_HYSTERESIS_M;
-  const addsPerUpdate = o.addsPerUpdate ?? 4;
   const retryAfter = o.retryAfterUpdates ?? 600;
   const cellM = o.cellM ?? 64;
-  if (!(H >= 0 && addsPerUpdate >= 1 && retryAfter >= 1 && cellM > 0)) throw new Error('tileSource: hysteresisM must be 0 or more, cellM above 0, addsPerUpdate and retryAfterUpdates at least 1');
+  if (!(H >= 0 && (o.addsPerUpdate === undefined || o.addsPerUpdate >= 1) && retryAfter >= 1 && cellM > 0)) throw new Error('tileSource: hysteresisM must be 0 or more, cellM above 0, addsPerUpdate and retryAfterUpdates at least 1');
+  const addsPerUpdate = (): number => o.addsPerUpdate ?? budget.uploadPerFrame;
   const gone = o.gone ?? (() => true);
   const grid = o.rows.grid;
   const tiles = new Map<string, Tile>();
@@ -264,7 +264,7 @@ export function createTileSource<Ctx>(o: TileSourceOptions<Ctx>): TileSource {
         continue;
       }
       if (t.status === 'ready') {
-        if (adds >= addsPerUpdate || !gone(t.id)) {
+        if (adds >= addsPerUpdate() || !gone(t.id)) {
           allIn = false;
           continue;
         }

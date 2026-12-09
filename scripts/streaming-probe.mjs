@@ -17,6 +17,9 @@
 //   - (PR 4) the meta layer: a district's zone name is answered before the district is built, the meta of the tiles around the player is
 //     fetched in range (nearest first, only when the player enters another tile), a jump (ensureLoaded) fetches the place it lands on, and
 //     the layer is inert and gives everything back when it has nothing;
+//   - (PR 5a-3) the tile layer: a block of made-up generated tiles streams in around the player under a class's budget (dense near, light farther, one mesh
+//     each on one shared material, no collider), a jump drops the far ones and retries a refused fetch, a governor step turns dense tiles into light ones, and
+//     taking the data away gives the renderer, the scene and the world's lists back;
 //   - (PR 4b) the map layer: hero meta and the tile pyramid answer for the phone map by view and by level (finer shapes near, only roads and parks
 //     far), fetched once, and the layer is idle again when the tile data is taken away.
 //
@@ -578,6 +581,199 @@ export async function streamingPageProbe(opts) {
     expect(ring().fine === 0 && ring().loading === 0, 'meta: fine meta or a fetch is left after the reset');
     expect(world.getZoneName(a.x, a.z) === DEFAULT_ZONE, 'meta: a zone name is left after the reset');
     expect(world.getZoneName(tcx, tcz) === `Test field ${ids[0]}`, 'meta: the always-on meta went with the reset');
+  }
+
+  mark('11');
+  // ---- 11. the tile layer (streaming PR 5a-3) ---------------------------------------------------------------------------------
+  // A block of made-up generated tiles far out in the desert (20 x 20 tiles of 402 m), a blob fetcher that answers from memory. Proves, on the real
+  // loader, host and renderer: the layer does not exist until tile data with a blob is set; the tiles around the player are the ones the class's budget
+  // says (dense near, light farther), one mesh each on ONE shared material, local geometry under the tile's frame, no collider or map shape; the atlas is
+  // uploaded once for the whole valley; a jump drops the far tiles and builds the near ones; a failed fetch is retried; a governor stepping down turns
+  // dense tiles into light ones; and taking the data away gives the renderer, the scene and the world's lists back (the kit's atlas stays, and is reused).
+  {
+    const MILE = 1609.344;
+    const isTileId = (id) => /^\d+\/\d+\/\d+$/.test(id);
+    const loadedTiles = () => s.loader.loadedIds().filter(isTileId);
+    const tileMeshes = () => {
+      const out = [];
+      g.scene.traverse((o) => {
+        if (o.isMesh && typeof o.name === 'string' && o.name.startsWith('tile:')) out.push(o);
+      });
+      return out;
+    };
+    const drawAt = (x, z) => {
+      g.camera.position.set(x, 140, z + 380);
+      g.camera.lookAt(x, 10, z - 250);
+      g.camera.updateMatrixWorld(true);
+      frame();
+    };
+    // the game draws through a composer, several passes a frame: the renderer's counters reset at every pass unless told not to, so a whole frame is counted by hand
+    const callsOfAFrame = (x, z) => {
+      r.info.autoReset = false;
+      try {
+        r.info.reset();
+        drawAt(x, z);
+        return { calls: r.info.render.calls, triangles: r.info.render.triangles };
+      } finally {
+        r.info.autoReset = true;
+      }
+    };
+    expect(s.tiles() === null && s.stats().tiles === null, 'tiles: a layer exists although no tile data with a blob was ever set');
+    expect(tileMeshes().length === 0 && loadedTiles().length === 0, 'tiles: tile meshes before the field');
+    const worstKeep = worstUpdateMs;
+    worstUpdateMs = 0;
+    const spot = { x: 30000 + 4000, z: -30000 + 4000 };
+    drawAt(spot.x, spot.z); // whatever the world uploads for this view is not the tiles' doing
+    const baseFrame = callsOfAFrame(spot.x, spot.z);
+    const base = { ...info(), lists: lists(), calls: baseFrame.calls, triangles: baseFrame.triangles };
+
+    const QUICK = { warmupFrames: 0, span: 10, severeFrames: 5, upFrames: 10, holdFrames: 0 };
+    const field = await s.registerTileField({ tiles: { cls: 'mid', governor: QUICK, source: { retryAfterUpdates: 20 } } });
+    for (let i = 0; i < 2000 && !s.tiles(); i++) await sleep();
+    const layer = s.tiles();
+    expect(!!layer && layer.cls === 'mid', `tiles: the layer did not start in the class asked for (${layer && layer.cls})`);
+    const T = field.tileM;
+    const dist = (x, z, f) => {
+      const dx = Math.max(field.origin.x + x * T - f.x, 0, f.x - (field.origin.x + (x + 1) * T));
+      const dz = Math.max(field.origin.z + z * T - f.z, 0, f.z - (field.origin.z + (z + 1) * T));
+      return Math.hypot(dx, dz);
+    };
+    /** The tiles a focus wants under the layer's current budget: id -> density, worked out here from distances alone. */
+    const oracle = (f, margin = 0) => {
+      const b = layer.source.budget;
+      const want = new Map();
+      for (let z = 0; z < field.side; z++) {
+        for (let x = 0; x < field.side; x++) {
+          const d = dist(x, z, f);
+          if (d <= b.denseRadiusM + margin) want.set(`0/${x}/${z}`, 'dense');
+          else if (d <= b.lightRadiusM + margin) want.set(`0/${x}/${z}`, 'light');
+        }
+      }
+      return want;
+    };
+    // Tiles that were wanted before a move stay while they are inside the radius plus this margin (tileSource.ts, 0.15 mile): the registered set is then
+    // somewhere between the strict set and the strict set grown by the margin.
+    const HYSTERESIS_M = 0.15 * MILE + 1;
+    const settled = () => {
+      const st = layer.stats();
+      return st.wanted > 0 && st.registered === st.wanted && st.inFlight === 0 && loadedTiles().length === st.registered && s.loader.buildingId() === null;
+    };
+    const sameAsOracle = (f, label, afterMove = false) => {
+      const want = oracle(f);
+      const have = new Map(layer.source.ids().map((id) => [id, layer.source.densityOf(id)]));
+      let wrong;
+      if (!afterMove) {
+        wrong = [...want].filter(([id, d]) => have.get(id) !== d).length + [...have.keys()].filter((id) => !want.has(id)).length;
+      } else {
+        const outer = oracle(f, HYSTERESIS_M);
+        wrong = [...want].filter(([id, d]) => !have.has(id) || (d === 'dense' && have.get(id) !== 'dense')).length;
+        wrong += [...have].filter(([id, d]) => !outer.has(id) || (d === 'dense' && outer.get(id) !== 'dense')).length;
+      }
+      expect(wrong === 0, `tiles (${label}): ${wrong} tiles differ from the ones the budget wants (${want.size} wanted, ${have.size} registered)`);
+      return want;
+    };
+    // after a move, a tile that stayed only for the margin is not built (the loader builds within the light radius and keeps what it has built): what must be
+    // loaded is everything inside the radius
+    const settledAfterMove = (f) => layer.stats().inFlight === 0 && s.loader.buildingId() === null && [...oracle(f).keys()].every((id) => s.loader.state(id) === 'loaded');
+
+    // 1. stand in the field: the tiles around the player stream in
+    const here = { x: field.centre.x + 100, z: field.centre.z + 150 };
+    const ticks1 = await settle(here.x, here.z, settled, 6000);
+    expect(ticks1 > 0, `tiles: the field around the player did not finish loading (${JSON.stringify(layer.stats())})`);
+    const want1 = sameAsOracle(here, 'at the middle');
+    const dense1 = [...want1.values()].filter((d) => d === 'dense').length;
+    expect(dense1 >= 20 && dense1 <= 70 && want1.size - dense1 >= 40, `tiles: ${dense1} dense and ${want1.size - dense1} light tiles around the player at mid`);
+    expect(layer.stats().residentDTE <= layer.source.budget.maxResidentDTE, `tiles: ${layer.stats().residentDTE} dense-tile equivalents over the cap`);
+    const meshes = tileMeshes();
+    expect(meshes.length === loadedTiles().length && meshes.length === want1.size, `tiles: ${meshes.length} tile meshes for ${loadedTiles().length} loaded tiles`);
+    expect(new Set(meshes.map((m) => m.material)).size === 1, 'tiles: the tiles do not share one material');
+    let badPlace = 0;
+    for (const m of meshes) {
+      const id = m.name.slice(5);
+      const d = s.registry.get(id);
+      m.updateWorldMatrix(true, false);
+      const w = m.getWorldPosition(m.position.clone());
+      if (Math.abs(w.x - d.frame.x) > 0.01 || Math.abs(w.z - d.frame.z) > 0.01) badPlace++;
+      const sp = m.geometry.boundingSphere;
+      if (!sp || Math.hypot(sp.center.x, sp.center.z) > T / 2 + 1) badPlace++;
+    }
+    expect(badPlace === 0, `tiles: ${badPlace} tiles are not at their frame or their geometry is not local to it`);
+    const l1 = lists();
+    expect(l1.colliders === base.lists.colliders && l1.mapFeatures === base.lists.mapFeatures && l1.waterZones === base.lists.waterZones, 'tiles: tiles added colliders, map shapes or water');
+    drawAt(here.x, here.z);
+    const frame1 = callsOfAFrame(here.x, here.z);
+    const calls1 = frame1.calls - base.calls;
+    const info1 = info();
+    expect(info1.textures - base.textures === 1, `tiles: ${info1.textures - base.textures} textures for ${meshes.length} tiles (the one atlas is shared)`);
+    expect(calls1 >= 1 && calls1 <= meshes.length, `tiles: ${calls1} draw calls for ${meshes.length} tile meshes`);
+    expect(info1.programs - base.programs <= 3, `tiles: ${info1.programs - base.programs} new shader programs for the tile material`);
+    // a stationary player costs next to nothing
+    const rec = layer.stats().recomputes;
+    const c0 = clock();
+    for (let i = 0; i < 1000; i++) {
+      focus.set(here.x + (i % 50) * 0.1, 1, here.z + (i % 30) * 0.1);
+      s.update(1 / 60, focus);
+    }
+    const perUpdateMicros = ((clock() - c0) / 1000) * 1000;
+    expect(layer.stats().recomputes === rec, 'tiles: staying inside one cell recomputed the wanted set');
+    expect(perUpdateMicros < 500, `tiles: an update inside one cell costs ${perUpdateMicros.toFixed(1)} microseconds`);
+    expect(layer.cls === 'mid' && layer.stats().classChanges === 0, 'tiles: 60 fps frames stepped the class');
+    report.tiles = { dense: dense1, light: want1.size - dense1, ticksToLoad: ticks1, residentDTE: +layer.stats().residentDTE.toFixed(1), drawCalls: calls1, triangles: frame1.triangles - base.triangles, newTextures: info1.textures - base.textures, newPrograms: info1.programs - base.programs, perUpdateMicros: +perUpdateMicros.toFixed(1), fetches: field.blobs() };
+
+    // 2. a jump of two miles, with one tile that refuses its first fetch: the far tiles go, the near ones come, the refused one is retried
+    const there = { x: here.x + 2 * MILE, z: here.z - 0.5 * MILE };
+    const refused = [...oracle(there)].filter(([id, d]) => d === 'dense' && !want1.has(id)).map(([id]) => id)[0];
+    expect(!!refused, 'tiles: no tile to refuse');
+    field.failNext(refused);
+    const removes0 = layer.stats().removes;
+    const ticks2 = await settle(there.x, there.z, () => settledAfterMove(there) && layer.stats().failures >= 1, 6000);
+    expect(ticks2 > 0, `tiles: the field after the jump did not finish loading (${JSON.stringify(layer.stats())})`);
+    sameAsOracle(there, 'after the jump', true);
+    expect(field.failed() === 1 && layer.stats().failures === 1 && s.loader.state(refused) === 'loaded', `tiles: the refused tile ${refused} was not retried (${field.failed()} refused, state ${s.loader.state(refused)})`);
+    expect(layer.stats().removes > removes0 && tileMeshes().length === loadedTiles().length, `tiles: the far tiles did not go after the jump (${layer.stats().removes - removes0} removed, ${tileMeshes().length} meshes)`);
+    expect(loadedTiles().every((id) => layer.source.ids().includes(id)), 'tiles: a tile is built that the source no longer registers');
+
+    // 3. the governor: slow frames (50 ms; the governor looks every tenth frame, so thirty are sure to be looked at) step the class down, and dense tiles become light ones
+    const swaps0 = layer.stats().swaps;
+    for (let i = 0; i < 30; i++) s.update(0.05, focus.set(there.x, 1, there.z));
+    expect(layer.cls === 'low' && layer.stats().classChanges === 1 && layer.stats().ceiling === 'low', `tiles: thirty slow frames left the class at ${layer.cls} (${JSON.stringify(layer.stats().classes)})`);
+    const ticks3 = await settle(there.x, there.z, settled, 6000);
+    expect(ticks3 > 0, `tiles: the field did not settle after the class stepped down (${JSON.stringify(layer.stats())})`);
+    const want3 = sameAsOracle(there, 'after the step down');
+    expect([...want3.values()].filter((d) => d === 'dense').length < dense1, 'tiles: low has as many dense tiles as mid');
+    expect(layer.stats().swaps > swaps0, 'tiles: no dense tile was swapped for a light one');
+    expect(tileMeshes().length === loadedTiles().length && tileMeshes().length === want3.size, `tiles: ${tileMeshes().length} meshes for ${want3.size} wanted tiles after the swap`);
+    report.tiles.afterStepDown = { cls: layer.cls, swaps: layer.stats().swaps - swaps0, tiles: want3.size };
+    report.tiles.worstUpdateMs = +worstUpdateMs.toFixed(1);
+    expect(worstUpdateMs < 100, `tiles: an update took ${worstUpdateMs.toFixed(1)} ms while tiles streamed in`);
+
+    // 4. the data goes away: everything is given back, and a second visit reuses the kit's atlas
+    const giveBack = async (label) => {
+      s.setTileData(null);
+      expect(s.tiles() === null && s.stats().tiles === null, `tiles (${label}): the layer is still there after the tile data was taken away`);
+      const t = await settle(0, 0, () => loadedTiles().length === 0 && s.loader.buildingId() === null, 4000);
+      expect(t > 0 && tileMeshes().length === 0, `tiles (${label}): ${loadedTiles().length} tiles or ${tileMeshes().length} meshes are left`);
+      drawAt(30000 + 4000, -30000 + 4000);
+      const back = { ...info(), lists: lists() };
+      expect(eq(back.lists, base.lists), `tiles (${label}): the scene or the world's lists did not come back: ${JSON.stringify(back.lists)} against ${JSON.stringify(base.lists)}`);
+      expect(back.geometries === base.geometries, `tiles (${label}): ${back.geometries - base.geometries} geometries are left in the renderer`);
+      expect(back.textures - base.textures <= 1, `tiles (${label}): ${back.textures - base.textures} textures are left (only the kit's atlas may stay)`);
+      return back;
+    };
+    const back1 = await giveBack('first visit');
+    const field2 = await s.registerTileField({ tiles: { cls: 'low', governor: false } });
+    for (let i = 0; i < 2000 && !s.tiles(); i++) await sleep();
+    expect(!!s.tiles() && s.tiles().cls === 'low', 'tiles: the second visit did not start');
+    const ticks4 = await settle(field2.centre.x, field2.centre.z, () => {
+      const st = s.tiles().stats();
+      return st.wanted > 0 && st.registered === st.wanted && st.inFlight === 0 && loadedTiles().length === st.registered && s.loader.buildingId() === null;
+    }, 6000);
+    expect(ticks4 > 0 && tileMeshes().length > 10, 'tiles: the second visit did not load');
+    drawAt(field2.centre.x, field2.centre.z);
+    const back2 = await giveBack('second visit');
+    expect(back2.textures === back1.textures && back2.geometries === back1.geometries, `tiles: the second visit left ${back2.textures - back1.textures} more textures and ${back2.geometries - back1.geometries} more geometries`);
+    report.tiles.afterGiveBack = { geometries: back2.geometries - base.geometries, textures: back2.textures - base.textures, programs: back2.programs - base.programs };
+    worstUpdateMs = Math.max(worstUpdateMs, worstKeep);
   }
 
   g.camera.position.copy(camKeep.p);
