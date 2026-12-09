@@ -26,13 +26,15 @@ const settle = (pool, cams, seconds = 1, dt = 1 / 60) => {
   for (let t = 0; t < seconds; t += dt) pool.update(dt, cams);
 };
 
-test('?lightpool= reads: absent and 0 are off, 1 is the default size, a number is that many (2 to 64)', () => {
-  assert.equal(poolSizeFromSearch(''), 0);
-  assert.equal(poolSizeFromSearch('?foo=1'), 0);
+test('?lightpool= reads: the pool is on by default, 0 or off turns it off, a number is that many (2 to 64)', () => {
+  assert.equal(poolSizeFromSearch(''), DEFAULT_POOL_SIZE);
+  assert.equal(poolSizeFromSearch('?foo=1'), DEFAULT_POOL_SIZE);
+  assert.equal(poolSizeFromSearch('?lightpool='), DEFAULT_POOL_SIZE);
+  assert.equal(poolSizeFromSearch('?lightpool=banana'), DEFAULT_POOL_SIZE);
   assert.equal(poolSizeFromSearch('?lightpool=0'), 0);
   assert.equal(poolSizeFromSearch('?lightpool=off'), 0);
-  assert.equal(poolSizeFromSearch('?lightpool='), 0);
-  assert.equal(poolSizeFromSearch('?lightpool=banana'), 0);
+  assert.equal(poolSizeFromSearch('?lightpool=false'), 0);
+  assert.equal(poolSizeFromSearch('?lightpool=-3'), 0);
   assert.equal(poolSizeFromSearch('?lightpool=1'), DEFAULT_POOL_SIZE);
   assert.equal(poolSizeFromSearch('?lightpool=on'), DEFAULT_POOL_SIZE);
   assert.equal(poolSizeFromSearch('?a=b&lightpool=16'), 16);
