@@ -481,6 +481,8 @@ const SPECS: Record<BodyKind, Spec> = {
   pickup: { L: 5.85, W: 2.03, clear: 0.3, nose: 1.2, belt: 1.38, deck: 1.0, bed: 1.45, roof: 1.95, ws0: 1.4, ws1: 0.62, rw1: -1.28, rw0: -1.34, wr: 0.43, wf: 1.95, wb: -1.74, tumble: 0.07, posts: [0.3], taper: 0.1 },
   // Isuzu NPR-style cab-over delivery truck: a tall flat cab, a box on the chassis behind it (deck = chassis top, bed = top of the box)
   truck: { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04, seat: [0.45, 1.42, 2.55], seatR: 1.65 },
+  // a cruiser motorcycle (Harley Sportster size): the width is the handlebar, the seat is where Lou sits
+  moto: { L: 2.35, W: 0.84, clear: 0.15, nose: 1.0, belt: 0.95, deck: 0.8, roof: 1.1, ws0: 0.6, ws1: 0.5, rw1: -0.9, rw0: -0.95, wr: 0.34, wf: 0.82, wb: -0.78, tumble: 0, posts: [0.1], taper: 0, seat: [0, 0.74, -0.36] },
   // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
   limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
@@ -1202,6 +1204,195 @@ function fitBusWheels(group: THREE.Group, s: Spec): void {
   group.userData.wheelRig = rig;
 }
 
+// ---------------------------------------------------------------- the cruiser motorcycle
+/** The steering head: the front fork turns about a vertical axis through here (z), so the handlebars swing the right way. */
+const MOTO_HEAD_Z = 0.6;
+
+/** A sector of a ring in the side view (shape x is world z, y is world y): a mudguard over a wheel. */
+function arcShape(cz: number, cy: number, r0: number, r1: number, a0: number, a1: number): THREE.Shape {
+  const sh = new THREE.Shape();
+  sh.moveTo(cz + r1 * Math.cos(a0), cy + r1 * Math.sin(a0));
+  sh.absarc(cz, cy, r1, a0, a1, false);
+  sh.lineTo(cz + r0 * Math.cos(a1), cy + r0 * Math.sin(a1));
+  sh.absarc(cz, cy, r0, a1, a0, true);
+  sh.closePath();
+  return sh;
+}
+
+/** One thin tube between two points (a box whose long axis runs a to b). */
+function tubeGeo(a: THREE.Vector3, b: THREE.Vector3, w: number, d = w): THREE.BufferGeometry {
+  const dir = b.clone().sub(a);
+  const g = norm(new THREE.BoxGeometry(w, d, dir.length()));
+  tmpQ.setFromUnitVectors(V(0, 0, 1), dir.normalize());
+  tmpM.compose(a.clone().add(b).multiplyScalar(0.5), tmpQ, V(1, 1, 1));
+  g.applyMatrix4(tmpM);
+  return g;
+}
+
+/** A cylinder lying along z (exhaust, muffler) or x (grips, bars): radius, length, centre. */
+function pipeGeo(r: number, len: number, cx: number, cy: number, cz: number, axis: 'z' | 'x', seg = 8): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(r, r, len, seg);
+  g.rotateZ(axis === 'x' ? Math.PI / 2 : 0);
+  if (axis === 'z') g.rotateX(Math.PI / 2);
+  g.translate(cx, cy, cz);
+  return norm(g);
+}
+
+/** The front end that steers: fork tubes, the yoke, the chrome mudguard, the handlebar with its risers and grips. Each piece comes with the part it is made of. */
+function motoFront(s: Spec): Array<['bright' | 'trim', THREE.BufferGeometry]> {
+  const out: Array<['bright' | 'trim', THREE.BufferGeometry]> = [];
+  const top = V(0, 1.0, MOTO_HEAD_Z - 0.16);
+  for (const x of [-0.09, 0.09]) out.push(['bright', tubeGeo(V(x, s.wr, s.wf), V(x, 1.0, top.z), 0.042)]);
+  for (const x of [-0.09, 0.09]) out.push(['trim', tubeGeo(V(x, 0.42, s.wf - 0.1), V(x, 0.8, top.z + 0.1), 0.06)]); // the dark sliders
+  out.push(['trim', norm(new RoundedBoxGeometry(0.3, 0.06, 0.11, 1, 0.02).translate(0, 1.0, top.z))]);
+  for (const x of [-1, 1]) {
+    out.push(['bright', tubeGeo(V(x * 0.06, 1.02, top.z), V(x * 0.17, 1.14, top.z - 0.07), 0.03)]);
+    out.push(['bright', tubeGeo(V(x * 0.17, 1.14, top.z - 0.07), V(x * 0.36, 1.1, top.z + 0.02), 0.028)]);
+    out.push(['trim', pipeGeo(0.022, 0.14, x * 0.4, 1.1, top.z + 0.04, 'x', 6)]);
+    out.push(['bright', tubeGeo(V(x * 0.36, 1.12, top.z), V(x * 0.4, 1.2, top.z - 0.06), 0.012)]); // the mirror stem
+    out.push(['trim', norm(new THREE.BoxGeometry(0.1, 0.06, 0.012).translate(x * 0.43, 1.22, top.z - 0.07))]);
+  }
+  const fender = extrudeSide(arcShape(s.wf, s.wr, s.wr + 0.03, s.wr + 0.07, (30 * Math.PI) / 180, (150 * Math.PI) / 180), 0.15, 0.012, 1, 8);
+  out.push(['bright', fender]);
+  return out;
+}
+
+/** The two wheel tyres and rims when baked into the body (traffic): a tyre and a bright disc each side. */
+function motoBakedWheels(p: Parts, s: Spec, trim: THREE.Material, bright: THREE.Material): void {
+  for (const [wz, w] of [[s.wf, 0.13], [s.wb, 0.18]] as const) {
+    p.add(trim, tyreGeo(s.wr, w, 14), 0, s.wr, wz);
+    p.add(bright, rimGeo(s.wr * 0.62, w + 0.012, 12), 0, s.wr, wz);
+    p.add(trim, rimGeo(s.wr * 0.16, w + 0.03, 8), 0, s.wr, wz);
+  }
+}
+
+/** A bike wheel: the tyre, a bright rim and dark spokes on both faces, one vertex-coloured mesh. Axle along x, centred on the origin. */
+const bikeWheelCache = new Map<string, THREE.BufferGeometry>();
+function bikeWheelGeo(r: number, w: number): THREE.BufferGeometry {
+  const key = `${r}|${w}`;
+  const hit = bikeWheelCache.get(key);
+  if (hit) return hit;
+  const parts: THREE.BufferGeometry[] = [colored(tyreGeo(r, w, 16), 0x141518)];
+  for (const side of [-1, 1]) {
+    parts.push(colored(rimGeo(r * 0.62, 0.02, 14).translate(side * (w / 2 - 0.004), 0, 0), 0xc9ccd2));
+    for (let i = 0; i < 6; i++) {
+      const spoke = new THREE.BoxGeometry(0.012, r * 0.46, r * 0.1);
+      spoke.translate(0, r * 0.3, 0);
+      spoke.rotateX((i / 6) * Math.PI * 2);
+      spoke.translate(side * (w / 2 + 0.008), 0, 0);
+      parts.push(colored(spoke, 0x2a2c31));
+    }
+    parts.push(colored(rimGeo(r * 0.14, 0.04, 8).translate(side * (w / 2 + 0.01), 0, 0), 0x55585e));
+  }
+  const geo = mergeGeometries(parts, false)!;
+  for (const g of parts) g.dispose();
+  bikeWheelCache.set(key, geo);
+  return geo;
+}
+
+/** The rider of a traffic bike (the open build, the bike Lou drives, has none): boots, jeans, jacket, gloves, a helmet with a visor. */
+function motoRider(p: Parts, glass: THREE.Material): void {
+  const jeans = std(0x2a3550, 0.85, 0);
+  const jacket = std(0x1c1d22, 0.8, 0);
+  const boots = std(0x121316, 0.8, 0);
+  const helmet = std(0x1a1b20, 0.28, 0.25);
+  for (const x of [-1, 1]) {
+    p.raw(jeans, tubeGeo(V(x * 0.13, 0.86, -0.3), V(x * 0.19, 0.8, 0.1), 0.16, 0.18));
+    p.raw(jeans, tubeGeo(V(x * 0.19, 0.8, 0.1), V(x * 0.21, 0.36, 0.26), 0.13, 0.13));
+    p.add(boots, new RoundedBoxGeometry(0.11, 0.1, 0.27, 1, 0.03), x * 0.21, 0.3, 0.33);
+    p.raw(jacket, tubeGeo(V(x * 0.2, 1.38, -0.15), V(x * 0.36, 1.12, 0.34), 0.1, 0.1));
+    p.add(boots, new RoundedBoxGeometry(0.09, 0.09, 0.12, 1, 0.03), x * 0.38, 1.1, 0.4);
+  }
+  p.raw(jacket, tubeGeo(V(0, 0.9, -0.34), V(0, 1.43, -0.12), 0.34, 0.2));
+  p.add(jacket, new RoundedBoxGeometry(0.4, 0.14, 0.2, 1, 0.05), 0, 1.4, -0.12, 0.3); // the shoulders
+  p.add(helmet, new THREE.SphereGeometry(0.14, 12, 9), 0, 1.57, -0.04, 0, 0, 0, 1, 1.05, 1.1);
+  p.add(glass, new THREE.BoxGeometry(0.19, 0.07, 0.1), 0, 1.57, 0.07);
+}
+
+/** The cruiser motorcycle: a V-twin on a cradle frame, tank and chrome pipes, a rear mudguard with its lamp and plate. A rider in the closed build; the open build is empty for Lou. */
+function buildMotoBody(s: Spec, open: boolean, apart: boolean): Parts {
+  const p = new Parts();
+  const paint = paintMat(0xffffff); // swapped per bike
+  const glass = open ? clearGlass() : GLASS();
+  const bright = BRIGHT();
+  const trim = TRIM();
+  const lamps = lampMat();
+  const rz = s.wb - (s.wr + 0.04);
+  // wheels and the front end are parts when the bike is driven (they steer and turn: fitMotoWheels), baked into the body in traffic
+  if (!apart) {
+    motoBakedWheels(p, s, trim, bright);
+    for (const [part, g] of motoFront(s)) p.raw(part === 'bright' ? bright : trim, g);
+  }
+  // frame, engine, pipes
+  p.add(trim, new RoundedBoxGeometry(0.3, 0.38, 0.46, 1, 0.05), 0, 0.46, 0.06);
+  for (const [z, rx] of [[0.27, -0.5], [-0.17, 0.5]] as const) p.add(trim, new RoundedBoxGeometry(0.24, 0.27, 0.15, 1, 0.03), 0, 0.72, z, rx);
+  p.add(bright, new THREE.CylinderGeometry(0.1, 0.1, 0.12, 12).rotateZ(Math.PI / 2), 0.2, 0.6, -0.06);
+  p.raw(trim, tubeGeo(V(0, 0.96, MOTO_HEAD_Z - 0.2), V(0, 0.34, 0.3), 0.06));
+  p.add(trim, new RoundedBoxGeometry(0.18, 0.08, 0.95, 1, 0.03), 0, 0.28, 0.02);
+  for (const x of [-1, 1]) {
+    p.raw(trim, tubeGeo(V(x * 0.11, 0.64, -0.05), V(x * 0.11, s.wr + 0.1, s.wb), 0.04));
+    p.raw(trim, tubeGeo(V(x * 0.13, 0.38, -0.2), V(x * 0.13, s.wr, s.wb), 0.05, 0.08)); // the swing arm
+    p.raw(bright, tubeGeo(V(x * 0.16, 0.74, -0.56), V(x * 0.15, 0.38, s.wb + 0.05), 0.035)); // the shock
+    p.raw(bright, pipeGeo(0.04, 1.0, x * 0.2, 0.3, -0.12, 'z'));
+    p.raw(bright, pipeGeo(0.062, 0.62, x * 0.22, 0.34, -0.62, 'z', 10));
+    p.add(trim, new THREE.BoxGeometry(0.11, 0.03, 0.05), x * 0.29, 0.3, 0.27); // the foot pegs
+    p.add(paint, new RoundedBoxGeometry(0.1, 0.22, 0.38, 1, 0.04), x * 0.18, 0.62, -0.4); // side covers
+  }
+  // tank, seat, mudguard
+  p.add(paint, new THREE.SphereGeometry(1, 14, 10), 0, 0.9, 0.2, 0, 0, 0, 0.17, 0.125, 0.31);
+  p.add(trim, new RoundedBoxGeometry(0.3, 0.09, 0.64, 1, 0.04), 0, 0.72, -0.4);
+  p.add(trim, new THREE.BoxGeometry(0.18, 0.18, 0.5), 0, 0.6, -0.4);
+  p.add(paint, extrudeSide(arcShape(s.wb, s.wr, s.wr + 0.03, s.wr + 0.075, (20 * Math.PI) / 180, (165 * Math.PI) / 180), 0.2, 0.014, 1, 8));
+  // sissy bar and a pad for a passenger
+  p.add(bright, new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), -0.14, 1.02, -0.72);
+  p.add(bright, new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), 0.14, 1.02, -0.72);
+  p.add(trim, new RoundedBoxGeometry(0.26, 0.12, 0.05, 1, 0.02), 0, 1.0, -0.74);
+  // lights: the headlamp in its bucket, the tail lamp and plate on the mudguard
+  p.add(paint, new THREE.SphereGeometry(1, 12, 9), 0, 0.98, MOTO_HEAD_Z + 0.04, 0, 0, 0, 0.13, 0.13, 0.1);
+  p.raw(lamps, aquad(V(0, 0.98, MOTO_HEAD_Z + 0.14), ...FRONT(0.075, 0.075), R.head));
+  p.raw(lamps, aquad(V(0, 0.62, rz - 0.005), ...BACK(0.07, 0.035), R.tail));
+  p.raw(lamps, aquad(V(0, 0.55, rz - 0.01), ...BACK(0.07, 0.025), R.brake));
+  p.raw(lamps, aquad(V(0, 0.45, rz - 0.01), ...BACK(0.13, 0.065), R.plate));
+  // a small flyscreen over the bars
+  p.add(glass, new THREE.BoxGeometry(0.34, 0.2, 0.012), 0, 1.16, MOTO_HEAD_Z + 0.14, -0.35);
+  if (!open) motoRider(p, glass);
+  return p;
+}
+
+/** The bike's wheels and front end on pivots: the front pivot steers (fork, bars, mudguard and wheel together, the wheel inside it spinning), the rear one only turns. */
+function fitMotoWheels(group: THREE.Group, s: Spec): void {
+  wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.2 });
+  const rig: WheelRig = { radius: s.wr, front: [], rear: [] };
+  const front = new THREE.Group();
+  front.position.set(0, 0, MOTO_HEAD_Z);
+  const spinF = new THREE.Group();
+  spinF.position.set(0, s.wr, s.wf - MOTO_HEAD_Z);
+  spinF.add(new THREE.Mesh(bikeWheelGeo(s.wr, 0.13), wheelMat));
+  front.add(spinF);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [part, g] of motoFront(s)) {
+    g.translate(0, 0, -MOTO_HEAD_Z);
+    parts.push(colored(g, part === 'bright' ? 0xc9ccd2 : 0x1b1c20));
+  }
+  const fork = new THREE.Mesh(mergeGeometries(parts, false)!, wheelMat);
+  fork.castShadow = true;
+  front.add(fork);
+  group.add(front);
+  rig.front.push(front);
+  const rear = new THREE.Group();
+  rear.position.set(0, s.wr, s.wb);
+  const spinR = new THREE.Group();
+  spinR.add(new THREE.Mesh(bikeWheelGeo(s.wr, 0.18), wheelMat));
+  rear.add(spinR);
+  group.add(rear);
+  rig.rear.push(rear);
+  group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) m.castShadow = true;
+  });
+  group.userData.wheelRig = rig;
+}
+
 /** The Escalade's and the F-150's big front: a black block in a chrome frame, with bars across it. */
 function bigGrille(p: Parts, s: Spec, trim: THREE.Material, bright: THREE.Material): void {
   const fz = s.L / 2;
@@ -1217,8 +1408,8 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const cached = carGeoCache.get(key);
   if (cached) return cached;
   const s = SPECS[kind];
-  const p = kind === 'bus' ? buildBusBody(s, open, apart) : buildBody(s, kind, open, apart);
-  if (open && kind !== 'bus') cabinInterior(p, s, 'uber');
+  const p = kind === 'bus' ? buildBusBody(s, open, apart) : kind === 'moto' ? buildMotoBody(s, open, apart) : buildBody(s, kind, open, apart);
+  if (open && kind !== 'bus' && kind !== 'moto') cabinInterior(p, s, 'uber');
   const extra = new Parts();
   const paint = paintMat(0xffffff);
   const trim = TRIM();
@@ -1354,7 +1545,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const glassMat = open ? clearGlass() : GLASS();
   const known = new Set<THREE.Material>([paint, glassMat, bright, trim, lamps, decalMat()]);
   const geo: CarGeo = {
-    others: open || kind === 'bus' ? merged.filter(([m]) => !known.has(m)) : [],
+    others: open || kind === 'bus' || kind === 'moto' ? merged.filter(([m]) => !known.has(m)) : [],
     paint: parts.get(paint)!,
     glass: parts.get(glassMat)!,
     bright: parts.get(bright)!,
@@ -1381,7 +1572,7 @@ function assemble(kind: BodyKind, color: number, color2?: number, open = false, 
   if (g.decal) list.push([decalMat(), g.decal]);
   for (const o of g.others) list.push(o);
   addMeshes(group, list);
-  if (apart) (kind === 'bus' ? fitBusWheels : fitWheels)(group, SPECS[kind]);
+  if (apart) (kind === 'bus' ? fitBusWheels : kind === 'moto' ? fitMotoWheels : fitWheels)(group, SPECS[kind]);
   return group;
 }
 
@@ -1502,7 +1693,7 @@ export function driverSeat(kind: CarKind): THREE.Vector3 {
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
 export function canOpenCar(kind: CarKind): boolean {
-  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck';
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck' || kind === 'moto';
 }
 
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
