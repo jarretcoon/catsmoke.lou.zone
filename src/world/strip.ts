@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Rideable } from '../rides';
 import { bakeGroup } from '../meshBake';
+import { repairCar } from '../carDamage';
 import type { TrailerRig } from './rig';
 import type { WorldBuilder } from './builder';
 import { LedBoard, makeBoulevardMaps, makeCrossStreetTexture, makeGlowTexture, makeGravelTexture, makePaverTexture, makeRoadPaintTexture, rng } from './textures';
@@ -1077,6 +1078,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         c.panicT = 0;
         c.honkIn = 0;
         c.honkCool = 0;
+        if (c.dmg) repairCar(c.mesh);
         c.dmg = 0;
       }
       for (const h of busHome) {
