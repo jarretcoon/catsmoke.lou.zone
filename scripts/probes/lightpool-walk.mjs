@@ -1,7 +1,7 @@
 // Light pool walk probe (streaming PR 1 pool, src/streaming/lightPool.ts): does a light pop while Lou walks down the Strip, and what does the pool do to the
 // frame time of a slow phone?
 //
-//   node scripts/probes/lightpool-walk.mjs --mode=pops     [--site=dist-check] [--gpu] [--hz=20] [--speed=walk|sprint] [--segments=8] [--seconds=12] [--times=day,night] [--out=walk-pops.json] [--shots=2]
+//   node scripts/probes/lightpool-walk.mjs --mode=pops     [--site=dist-check] [--gpu] [--hz=20] [--speed=walk|sprint] [--dir=north|south] [--segments=8] [--seconds=12] [--times=day,night] [--skip=2] [--only=3] [--out=walk-pops.json] [--shots=2]
 //   node scripts/probes/lightpool-walk.mjs --mode=realtime [--site=dist-check] [--gpu] [--throttle=6] [--segments=6] [--seconds=12] [--times=day,night] [--size=0] [--out=walk-rt.json]
 //
 // POPS: the frozen check build walks Lou north along the Strip (Welcome sign to Harmon Ave, or back with --dir=south), `segments` stretches of `seconds` each, spread
@@ -34,6 +34,11 @@ const times = arg('times', 'day,night').split(',');
 const size = arg('size', null);
 const throttle = Number(arg('throttle', 6));
 const shots = Number(arg('shots', 2));
+// Frames at the start of a stretch that do not count. The stretch starts with a teleport, and the pool reads the camera one step before the camera has moved, so frame 0 is
+// lit for the place Lou just left and frame 1 is right: the change between them is an artefact of the test's teleport, not a hand-over (the game never teleports).
+const skip = Number(arg('skip', 2));
+// `--only=3` or `--only=2,4`: run just those stretches (numbered from 0 in walking order), to look at one place again.
+const only = arg('only', null)?.split(',').map(Number) ?? null;
 const OUT = path.resolve(ROOT, arg('out', mode === 'pops' ? 'walk-pops.json' : 'walk-rt.json'));
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' };
@@ -103,14 +108,15 @@ const YAW = dir === 'north' ? 0 : Math.PI;
 const pool = await page.evaluate(() => window.__game.world.lightPool?.stats() ?? null);
 console.log(`${mode}: Ready in ${readySeconds.toFixed(1)} s, pool ${pool ? `size ${pool.size}` : 'off'}, ${segments} stretches of ${seconds} s, ${times.join('+')}`);
 
-const result = { mode, site: path.basename(SITE), size: pool?.size ?? 0, readySeconds, hz, speed, dir, segments, seconds, throttle: mode === 'realtime' ? throttle : null, runs: [], errors };
+const result = { mode, site: path.basename(SITE), size: pool?.size ?? 0, readySeconds, hz, speed, dir, segments, seconds, skip, throttle: mode === 'realtime' ? throttle : null, runs: [], errors };
 
 if (mode === 'pops') {
   for (const time of times) {
     for (let k = 0; k < segments; k++) {
+      if (only && !only.includes(k)) continue;
       const z0 = startZ(k);
       const run = await page.evaluate(
-        async ({ time, x, z0, yaw, seconds, hz, sprint, wantTrace }) => {
+        async ({ time, x, z0, yaw, seconds, hz, sprint, skip }) => {
           const g = window.__game;
           const gl = g.renderer.getContext();
           const canvas = document.getElementById('game-canvas');
@@ -174,8 +180,8 @@ if (mode === 'pops') {
             for (let j = 0; j < P.length; j++) {
               const e = P[j] - A[j];
               const ae = Math.abs(e);
-              if (ae > err) err = ae;
-              if (have) {
+              if (ae > err && i >= skip) err = ae;
+              if (have && i >= skip) {
                 const d = Math.abs(e - Eprev[j]);
                 if (d > pop) {
                   pop = d;
@@ -192,7 +198,7 @@ if (mode === 'pops') {
           const end = g.catHolder.position;
           return { moved: Math.hypot(end.x - startPos.x, end.z - startPos.z), frames, W, H, bw, bh };
         },
-        { time, x: X, z0, yaw: YAW, seconds, hz, sprint: speed === 'sprint' },
+        { time, x: X, z0, yaw: YAW, seconds, hz, sprint: speed === 'sprint', skip },
       );
       const pops = run.frames.map((f) => f[0]);
       const sorted = [...pops].sort((a, b) => a - b);
