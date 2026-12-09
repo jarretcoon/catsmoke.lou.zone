@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { markStage } from './fatal';
+import { sweepKeep } from './world/textureKeep';
 import type { BuildStep } from './vegasWorld';
 
 // Getting from the link to "Ready" fast. Everything here starts the moment the game's code runs, before the
@@ -147,6 +148,7 @@ let turns = 0;
  * Nothing but plain code may run in a gap before `loadLou()` is called (main.ts): his parse draws from Math.random.
  */
 export async function stageGap(): Promise<void> {
+  sweepKeep(); // phones: the pictures the last step painted go back before the next step paints more (textureKeep.ts, setEagerKeep)
   if (oneGo || document.hidden || performance.now() - turnAt <= 40) return;
   turns++;
   await nextPaint();
