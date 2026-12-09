@@ -1462,7 +1462,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
   sfx.startEngine(driving.spec.engine);
-  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} [W]/[S] gas & brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail.`, 4200);
+  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} ${touchUi ? 'The stick is gas, brake and steering, Brake is the handbrake,' : '[W]/[S] gas & brake, [A]/[D] steer, Space handbrake,'} [H] honk, [G] to bail.`, 4200);
   goals.check(S);
 }
 
@@ -1884,10 +1884,28 @@ installMouseCamera(canvas, {
 
 // Touch: virtual stick + jump for phones/tablets
 const stick = { x: 0, y: 0, id: -1 };
-if (window.matchMedia('(pointer: coarse)').matches) {
+const touchUi = window.matchMedia('(pointer: coarse)').matches;
+/** Touch: the round button on the thumb's corner is Jump on foot and the handbrake (held, like Space) in a car. */
+let touchJump: HTMLButtonElement | null = null;
+let touchBrakeHeld = false;
+function syncTouchJump(): void {
+  if (!touchJump) return;
+  const brake = driving.active;
+  if (touchJump.classList.contains('is-brake') === brake) return;
+  touchJump.classList.toggle('is-brake', brake);
+  touchJump.textContent = brake ? 'Brake' : 'Jump';
+  touchJump.setAttribute('aria-label', brake ? 'Handbrake (hold)' : 'Jump');
+  if (!brake && touchBrakeHeld) {
+    touchBrakeHeld = false;
+    touchJump.classList.remove('is-down');
+    keys.delete('Space');
+  }
+}
+if (touchUi) {
   const stickEl = $('touch-stick');
   const knob = $('touch-knob');
   const jumpBtn = $<HTMLButtonElement>('touch-jump');
+  touchJump = jumpBtn;
   stickEl.hidden = false;
   jumpBtn.hidden = false;
   const move = (e: PointerEvent) => {
@@ -1921,8 +1939,22 @@ if (window.matchMedia('(pointer: coarse)').matches) {
   stickEl.addEventListener('pointercancel', end);
   jumpBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    jumpQueued = true;
+    if (driving.active) {
+      jumpBtn.setPointerCapture(e.pointerId); // the lift is heard even if the thumb slid off
+      jumpBtn.classList.add('is-down');
+      touchBrakeHeld = true;
+      keys.add('Space');
+    } else jumpQueued = true;
   });
+  const brakeUp = () => {
+    if (!touchBrakeHeld) return;
+    touchBrakeHeld = false;
+    jumpBtn.classList.remove('is-down');
+    keys.delete('Space');
+  };
+  jumpBtn.addEventListener('pointerup', brakeUp);
+  jumpBtn.addEventListener('pointercancel', brakeUp);
+  jumpBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 const TIME_ORDER: TimePreset[] = ['day', 'sunset', 'night', 'auto'];
@@ -2750,6 +2782,7 @@ function step(now: number, render = true): void {
     save();
   }
 
+  syncTouchJump();
   // Camera
   const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens

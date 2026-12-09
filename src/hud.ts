@@ -523,7 +523,7 @@ export class Hud {
     const text = this.prompt.hidden ? '' : sourceText(this.prompt);
     this.promptView.hidden = !text;
     if (!text) return;
-    const html = this.touch && this.ctx.driving ? 'Driving a stolen car — the stick is gas and steering' : this.keysToHtml(text);
+    const html = this.touch && this.ctx.driving ? 'Driving a stolen car — the stick is gas and steering, Brake is the handbrake' : this.keysToHtml(text);
     if (this.promptView.innerHTML !== html) this.promptView.innerHTML = html;
   }
 
