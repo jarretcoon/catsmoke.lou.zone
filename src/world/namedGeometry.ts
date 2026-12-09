@@ -216,12 +216,12 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
       out.colliders.push({ box: [px - 0.12, px + 0.12, pz - 0.12, pz + 0.12], top: 2.7 });
     }
     // the pole sign by the road and the chain-link fence of a closed lot (posts and rails: the wire is thin enough not to draw)
-    const [tx, tz] = road(e.len * 0.1, 17);
-    pole(tx, tz, 9.0, 0.35, 0x4a4f55);
+    const [tx, tz] = road(e.len * 0.1, 23);
+    pole(tx, tz, 9.0, 0.35, 0xe8e6df);
     sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
     // the pink elephant by the sign: concrete, dusty pink, 13.5 ft (4.1 m) to the ear tops, trunk raised, white tusks, in a ring of hedge
     // (Highsmith photo, Library of Congress: notes look/references/S1/diamond-inn); it faces the Boulevard here
-    const [elx, elz] = road(e.len * 0.1 + 8, 15);
+    const [elx, elz] = road(e.len * 0.1 + 8, 21);
     const face = -side;
     const pink = lin(0xc9929f);
     const pinkDark = lin(0xb5808d);
@@ -240,18 +240,34 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const hedge = lin(0x3f6b35);
     for (const [hx2, hz2] of [[-2.6, -1.9], [0.2, -2.2], [2.8, -1.8], [-2.8, 1.9], [0.3, 2.3], [2.9, 1.9]]) addBlob(paint, elx + hx2, 0.55, elz + hz2, 0.95, 0.6, hedge);
     out.colliders.push({ box: [elx - 2.2, elx + 2.2, elz - 1.3, elz + 1.3], top: 3.2 });
-    const [f0x, f0z] = at(-e.len / 2, 12);
-    const [f1x, f1z] = at(e.len / 2, 12);
-    const fl = Math.hypot(f1x - f0x, f1z - f0z);
+    // the closed lot is fenced all round the frontage (RJ photos 2023: chain-link panels with dark green screening about head height): a screen along the whole
+    // Boulevard side of the property and a return to the building at each end; the sign and the elephant stand inside it
+    let zLo = Infinity, zHi = -Infinity, xNear = Infinity;
+    for (const [px, pz] of o) {
+      zLo = Math.min(zLo, pz);
+      zHi = Math.max(zHi, pz);
+      xNear = Math.min(xNear, Math.abs(px - streetX));
+    }
     const steel = lin(0x8b9096);
-    addBox(paint, (f0x + f1x) / 2, 1.9, (f0z + f1z) / 2, fl, 0.05, 0.05, yaw, steel);
-    addBox(paint, (f0x + f1x) / 2, 0.08, (f0z + f1z) / 2, fl, 0.04, 0.04, yaw, steel);
-    for (let u = 0; u <= fl + 0.01; u += 3) addBox(paint, f0x + e.ux * u, 0, f0z + e.uz * u, 0.12, 2.0, 0.12, 0, steel);
-    addBox(paint, (f0x + f1x) / 2, 1.0, (f0z + f1z) / 2, fl, 0.05, 0.05, yaw, steel);
-    // the wire: a bar every 0.45 m reads as chain link from the road (the wire itself is too thin to draw)
-    const wire = lin(0xaeb4ba);
-    for (let u = 0.2; u <= fl; u += 0.45) addBox(paint, f0x + e.ux * u, 0.1, f0z + e.uz * u, 0.025, 1.8, 0.025, 0, wire);
-    out.colliders.push({ box: [Math.min(f0x, f1x) - 0.1, Math.max(f0x, f1x) + 0.1, Math.min(f0z, f1z) - 0.1, Math.max(f0z, f1z) + 0.1], top: 2.0 });
+    const screen = lin(0x365f40);
+    const fenceX = streetX + side * 16.5;
+    const fenceRun = (x0: number, z0: number, x1: number, z1: number): void => {
+      const l = Math.hypot(x1 - x0, z1 - z0);
+      if (l < 1) return;
+      const ux = (x1 - x0) / l;
+      const uz = (z1 - z0) / l;
+      const yawF = Math.atan2(z1 - z0, x1 - x0);
+      addBox(paint, (x0 + x1) / 2, 0.15, (z0 + z1) / 2, l, 1.85, 0.07, yawF, screen);
+      addBox(paint, (x0 + x1) / 2, 2.0, (z0 + z1) / 2, l, 0.07, 0.09, yawF, steel);
+      for (let u = 0; u <= l + 0.01; u += 3) addBox(paint, x0 + ux * u, 0, z0 + uz * u, 0.14, 2.1, 0.14, 0, steel);
+      out.colliders.push({ box: [Math.min(x0, x1) - 0.1, Math.max(x0, x1) + 0.1, Math.min(z0, z1) - 0.1, Math.max(z0, z1) + 0.1], top: 2.1 });
+    };
+    const zA = zLo - 4;
+    const zB = zHi + 4;
+    fenceRun(fenceX, zA, fenceX, zB);
+    const legX = streetX + side * Math.max(xNear, 20);
+    fenceRun(fenceX, zA, legX, zA);
+    fenceRun(fenceX, zB, legX, zB);
   } else if (id === 'chapel') {
     // a steep shingled gable over the oriented box of the footprint, a square steeple at the street end, the log-post sign by the road
     const edge = longestEdge(o);
@@ -318,20 +334,27 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
       const [hx, hz] = at2(len / 2 + 0.6, v);
       addBlob(paint, hx, 0.5, hz, 0.75, 0.55, lin(0x3f6b35));
     }
+    // a clipped hedge row along both long walls
+    for (const sv of [-1, 1]) for (let u = -len / 2 + 2.5; u <= len / 2 - 2; u += 2.0) {
+      const [hx, hz] = at2(u, sv * (depth / 2 + 0.7));
+      addBlob(paint, hx, 0.55, hz, 0.85, 0.6, lin(0x3f6b35));
+    }
     // the lawn it stands on (the real chapel sits in a garden), and the big shade trees round it
     addBox(paint, cx, 0, cz, len + 14, 0.05, depth + 14, yawU, lin(0x62833d));
-    for (const [tu, tv, th] of [[len / 2 + 5, -depth / 2 - 4.5, 7.5], [len / 2 + 6.5, depth / 2 + 5, 6.5], [-len / 2 - 4, depth / 2 + 4, 7.0], [-len / 2 - 3.5, -depth / 2 - 3.5, 6.0]] as [number, number, number][]) {
+    for (const [tu, tv, th] of [[len / 2 + 5, -depth / 2 - 4.5, 11.5], [len / 2 + 6.5, depth / 2 + 5, 10.0], [-len / 2 - 4, depth / 2 + 4, 11.0], [-len / 2 - 3.5, -depth / 2 - 3.5, 9.5]] as [number, number, number][]) {
       const [trx, trz] = at2(tu, tv);
       addBox(paint, trx, 0, trz, 0.4, th * 0.5, 0.4, 0, lin(0x6b5238));
-      addBlob(paint, trx, th * 0.72, trz, th * 0.42, th * 0.3, lin(0x5f8a3f));
-      addBlob(paint, trx + 0.6, th * 0.9, trz - 0.4, th * 0.3, th * 0.22, lin(0x74984a));
+      addBlob(paint, trx, th * 0.7, trz, th * 0.4, th * 0.26, lin(0x5f8a3f));
+      addBlob(paint, trx + 1.4, th * 0.82, trz - 1.0, th * 0.3, th * 0.2, lin(0x74984a));
+      addBlob(paint, trx - 1.2, th * 0.86, trz + 1.1, th * 0.28, th * 0.2, lin(0x6a9444));
+      addBlob(paint, trx + 0.2, th * 0.97, trz + 0.3, th * 0.24, th * 0.16, lin(0x7ea24f));
       out.colliders.push({ box: [trx - 0.3, trx + 0.3, trz - 0.3, trz + 0.3], top: th * 0.6 });
     }
     // the tall pole sign by the road: dark post on a white base, the cream shield, a small bell cupola on top (look check: the old board was too small to read)
     const [px, pz] = road(Math.min(e.len * 0.3, 4), 19);
     pole(px, pz, 8.0, 0.5, 0x3b2a22);
     addBox(paint, px, 0, pz, 1.3, 0.8, 1.3, 0, lin(0xe9e6df));
-    sign('church-sign', px, pz, 3.0, 3.4, 4.2, 2, 0.5, true);
+    sign('church-sign', px, pz, 3.0, 3.4, 4.2, 2, 1.1, true);
     addBox(paint, px, 7.2, pz, 0.9, 1.0, 0.9, 0, lin(0x5a3b2a));
     addSpire(paint, px, pz, 1.2, 8.2, 0.9, roof);
   }

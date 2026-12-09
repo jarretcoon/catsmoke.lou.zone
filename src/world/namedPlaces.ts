@@ -25,7 +25,7 @@ export function hallmarkOf(a: Area): Hallmark | null {
   // the closed Diamond Inn Motel (look check 12-09, photos at abandonedonline.net and diamondinnlv.com): pink stucco, a teal fascia, an open upper walkway with a white rail and a stair, a carport, the pole sign, a chain-link fence round the lot
   if (name === 'diamond inn motel' || name === 'diamond inn') return { id: 'diamond', look: { name: 'diamond-inn-motel', facade: 'stucco', height: 6.8, heightFrom: 'estimate', wall: 0xd98f8a, roof: 0xb4aea2, lit: 0, gear: 2, boarded: true } };
   if (name === 'little church of the west wedding chapel' || name === 'little church of the west') {
-    return { id: 'chapel', look: { name: 'little-church-of-the-west', facade: 'board', height: 3.0, heightFrom: 'estimate', wall: 0x7a5233, roof: 0x6d5a47, lit: 0, gear: 0, gable: true } };
+    return { id: 'chapel', look: { name: 'little-church-of-the-west', facade: 'board', height: 3.0, heightFrom: 'estimate', wall: 0x8a5a38, roof: 0x4a3626, lit: 0, gear: 0, gable: true } };
   }
   return null;
 }

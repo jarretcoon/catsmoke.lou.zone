@@ -346,7 +346,7 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
     g.save();
     g.translate(w / 2, h * 0.93);
     g.scale((w * 0.97) / natural, 1);
-    g.fillStyle = '#d4202b';
+    g.fillStyle = '#e8242d';
     g.fillText('PINBALL', 0, 0);
     g.restore();
     g.textBaseline = 'middle';
