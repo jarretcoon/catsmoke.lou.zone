@@ -68,7 +68,7 @@ const gpuArgs = arg('gpu') ? [] : ['--use-angle=swiftshader', '--enable-unsafe-s
 const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: [...gpuArgs, '--disable-accelerated-2d-canvas', '--autoplay-policy=no-user-gesture-required'] });
 
 /** One visit: loads the game with `query`, starts a new run, waits (up to `waitMs`) for `until` to be true in the page, and answers what the page and the server saw. */
-async function visit(label, query, until, waitMs = 120000) {
+async function visit(label, query, until, waitMs = 240000) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const errors = [];
@@ -87,8 +87,19 @@ async function visit(label, query, until, waitMs = 120000) {
   await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
+  // the page's own loop runs at a few frames a second on software GL, so the simulation is also driven by hand (`advance`: 60 Hz steps with no drawing)
   let waited = true;
-  if (until) waited = await page.waitForFunction(until, null, { timeout: waitMs, polling: 500 }).then(() => true, () => false);
+  if (until) {
+    waited = false;
+    for (const end = Date.now() + waitMs; Date.now() < end; ) {
+      if (await page.evaluate(until)) {
+        waited = true;
+        break;
+      }
+      await page.evaluate(() => window.__game.advance(1));
+      await page.waitForTimeout(100);
+    }
+  }
   const state = await page.evaluate(() => {
     const s = window.__game.world.streaming;
     const meshes = [];
@@ -156,7 +167,7 @@ try {
 
   // 4. a pack from somewhere it must not come from
   const evil = await visit('refused', '?tilepack=https%3A%2F%2Fevil.example%2Ftiles%2F', null);
-  expect(evil.packRequests.length === 0 && !evil.requestedPaths.some((u) => u.includes('evil.example')), 'refused: a request went to the pack or to evil.example');
+  expect(evil.packRequests.length === 0 && !evil.requestedPaths.some((u) => new URL(u).hostname === 'evil.example'), 'refused: a request went to the pack or to evil.example');
   expect(evil.state.layer === false && evil.state.hasTileData === false, 'refused: tile data was set');
   expect(evil.warnings.some((w) => /tilepack may come from/.test(w)), `refused: no warning that says so (${evil.warnings.join(' | ').slice(0, 200)})`);
   expect(evil.errors.length === 0, `refused: console errors: ${evil.errors.join(' | ').slice(0, 300)}`);

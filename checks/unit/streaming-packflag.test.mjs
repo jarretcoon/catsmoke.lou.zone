@@ -109,6 +109,21 @@ test('starting a pack reads the index and gives the streaming code the rows, a m
   assert.equal(client.stats().requests, 2);
 });
 
+test('every tile of a ring around the player is fetched once even when its meta and its build are asked for far apart', async () => {
+  const pack = Y.buildSynthPack({ side: 12, originX: -100, originZ: -100 }); // 144 tiles: more than the client default holds, fewer than the ring
+  const { fetch, seen } = server(new Map([['http://localhost:1/p/index.bin', pack.index], ['http://localhost:1/p/tiles.bin', pack.tiles]]));
+  const given = [];
+  const client = await F.startTilePack({ setTileData: (d) => given.push(d) }, { base: 'http://localhost:1/p/' }, { fetch, sleep: async () => {} });
+  const d = given[0];
+  const rows = Array.from({ length: d.rows.count }, (_, i) => d.rows.row(i));
+  for (const r of rows) await d.fetchMeta(`0/${r.x}/${r.z}`, r); // the meta ring, all of it, at once
+  for (const r of rows) await d.blob(r); // the build, much later
+  assert.equal(rows.length, 144);
+  assert.equal(seen.filter((s) => s.range !== null).length, 144, 'one range request a tile: the build found the blob the meta fetch left');
+  assert.equal(client.stats().requests, 145, 'the index and 144 tiles');
+  assert.ok(F.BLOB_CACHE >= 136, 'the cache holds the whole meta ring (about 136 tiles within a mile and a half)');
+});
+
 test('a missing or bad index hands nothing over and rejects', async () => {
   const given = [];
   await assert.rejects(F.startTilePack({ setTileData: (d) => given.push(d) }, { base: 'http://localhost:1/none/' }, { fetch: server(new Map()).fetch, sleep: async () => {} }));

@@ -52,6 +52,14 @@ export function parseTilePackFlag(search: string, here: { origin: string }): Pac
   return { base, tiles: { cls, ceiling: cls, governor: false } };
 }
 
+/**
+ * Tile blobs the client keeps. The meta layer reads a tile's fine meta from the tile's blob for every tile within a mile and a half (about 136 tiles, in
+ * a few seconds), and the tile source asks for the same blobs again when it builds them, which on a slow phone is minutes later: with the client's
+ * default of 8 nearly every blob in range was fetched twice (252 range requests for 132 tiles in the browser check). 192 holds the whole ring. A blob
+ * is 1 to 5 KB in a real pack (65,535 B at the most the format allows), so this is about a megabyte in practice.
+ */
+export const BLOB_CACHE = 192;
+
 export interface StartOptions {
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
@@ -68,6 +76,7 @@ export async function startTilePack(streaming: Pick<Streaming, 'setTileData'>, f
     base: flag.base,
     fetch: ((url, init) => doFetch(url, init)) as PackFetch,
     sleep: o.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms))),
+    blobCache: BLOB_CACHE,
   });
   const data = await client.open();
   streaming.setTileData({ rows: data.rows, fetchMeta: data.fetchMeta, blob: client.blob, tiles: flag.tiles });
