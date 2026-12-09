@@ -1281,6 +1281,26 @@ test('the crossings are where the paint is: Westchester at Koval covers x 191.8.
   assert.ok(SL.rectGap({ name: 'foot', x0: corner.x - SL.LAMP_FOOT, x1: corner.x + SL.LAMP_FOOT, z0: corner.z - SL.LAMP_FOOT, z1: corner.z + SL.LAMP_FOOT }, r) > 0.5, 'half a metre off the crossing');
 });
 
+// ---------------------------------------------------------------- brake lamps (src/driveLights.ts reads brakeAmt and handOn)
+test('the brake lamps have something to follow: the pedal while rolling, the handbrake, and nothing on the gas', () => {
+  const spec = driveSpec('sedan');
+  const d = new M.Drivetrain();
+  d.reset(0, 20);
+  for (let i = 0; i < 6; i++) d.step(spec, { throttle: 0.5, steer: 0, handbrake: false }, FRAME);
+  assert.ok(d.brakeAmt < 0.05 && !d.handOn, 'no lamps on the gas');
+  for (let i = 0; i < 12; i++) d.step(spec, { throttle: -1, steer: 0, handbrake: false }, FRAME);
+  assert.ok(d.brakeAmt > 0.1, `the pedal lights the lamps within 12 frames (${d.brakeAmt.toFixed(2)})`);
+  d.reset(0, 20);
+  d.step(spec, { throttle: 0, steer: 0, handbrake: true }, FRAME);
+  assert.ok(d.handOn, 'the handbrake lights them');
+  d.step(spec, { throttle: 0, steer: 0, handbrake: false }, FRAME);
+  assert.ok(!d.handOn, 'and letting it go puts them out');
+  const r = new M.Drivetrain();
+  r.reset(0, -3);
+  for (let i = 0; i < 6; i++) r.step(spec, { throttle: -1, steer: 0, handbrake: false }, FRAME);
+  assert.ok(r.forward < -0.6 && r.brakeAmt < 0.05, 'reversing on the gas (the S key) is not braking: the white lamps, not the red');
+});
+
 if (failed.length) {
   console.error(`unit: ${failed.length} failed, ${passed} passed`);
   for (const f of failed) console.error(`  FAIL ${f}`);
