@@ -39,7 +39,7 @@ export const HEAD_R: [number, number, number] = [0.084, 0.117, 0.101];
 // ---------------------------------------------------------------- colour slots, part flags, crowd options
 /** 0 = fixed colour (the part's own), else the person's colour for that slot. leg/sleeve: crowd only (trousers or skin, sleeve or skin, by the shader). */
 export const SLOT = { fixed: 0, skin: 1, top: 2, bottom: 3, shoe: 4, hair: 5, acc: 6, screen: 7, leg: 8, sleeve: 9 } as const;
-export const FLAG = { none: 0, face: 1, print: 2 } as const;
+export const FLAG = { none: 0, face: 1, print: 2, sole: 3 } as const;
 /** Optional parts of the crowd body: each person turns a set of these on (bit = id - 1). */
 export const OPT = {
   torsoM: 1,
@@ -95,6 +95,8 @@ export interface Recipe {
   /** hair length factor (a bob 0.5 … long 1.2) and fullness (0.95 … 1.07), as the crowd shader draws them; 1 = as built */
   hairLen?: number;
   hairWid?: number;
+  /** each person's own tailoring, as the crowd shader draws it: trouser or shorts looseness, shirt looseness, shorts hem and sleeve hem (heights), dress length factor */
+  fit?: Fit;
   hat: Hat;
   collar: boolean;
   jacket: boolean;
@@ -105,6 +107,13 @@ export interface Recipe {
   shoe: Shoe;
 }
 export type Shoe = 'sneaker' | 'heel' | 'boot' | 'sandal';
+export interface Fit {
+  leg: number;
+  shirt: number;
+  hem: number;
+  sleeve: number;
+  dress: number;
+}
 
 // ---------------------------------------------------------------- primitives (indexed, position + normal only)
 const primCache = new Map<string, THREE.BufferGeometry>();
@@ -179,9 +188,9 @@ function headGeo(lod: number): THREE.BufferGeometry {
   });
 }
 /** A hair cap that follows the head, cut at a hairline (front high, low at the nape). */
-function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, phiLen = Math.PI * 2): THREE.BufferGeometry {
-  return prim(`cap${lod}|${puff}|${line}|${from}|${phi0}|${phiLen}`, () => {
-    const g = new THREE.SphereGeometry(1, [24, 11, 8][lod], [12, 5, 3][lod], phi0, phiLen, Math.PI * from, Math.PI * (line - from));
+function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, phiLen = Math.PI * 2, coarse = 0): THREE.BufferGeometry {
+  return prim(`cap${lod}|${puff}|${line}|${from}|${phi0}|${phiLen}|${coarse}`, () => {
+    const g = new THREE.SphereGeometry(1, [[24, 11, 8], [20, 11, 8], [16, 11, 8]][coarse][lod], [[12, 5, 3], [10, 5, 3], [8, 5, 3]][coarse][lod], phi0, phiLen, Math.PI * from, Math.PI * (line - from));
     g.rotateX(-0.42);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -301,13 +310,15 @@ function torsoGeo(key: string, pts: Array<[number, number]>, seg: number, female
     return g;
   });
 }
-function core(b: Body, female: boolean, belly = 0): void {
+function core(b: Body, female: boolean, belly = 0, tuck = false, shirt = 0): void {
   const seg = Q(b, 16, 8, 6);
   const far = b.lod === 2;
   let t = female ? TORSO_F : TORSO_M;
   if (belly > 0) t = t.map(([r, y]) => [r + belly * 0.035 * Math.exp(-(((y - 1.06) / 0.1) ** 2)), y] as [number, number]);
+  // room in the shirt (a relaxed fit), and the hips pulled in under a skirt (the hem stuck out of it): as the crowd shader does
+  if (tuck || shirt !== 0) t = t.map(([r, y]) => [r * (1 + shirt * sstep(1.34, 1.1, y) * (0.3 + 0.7 * sstep(0.9, 1.05, y))) * (tuck ? 1 - 0.18 * sstep(1.08, 0.9, y) : 1), y] as [number, number]);
   const pv = female ? PELVIS_F : PELVIS_M;
-  b.add(torsoGeo(`t${female}${far}${belly.toFixed(2)}`, far ? lowRes(t) : t, seg, female, !far), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
+  b.add(torsoGeo(`t${female}${far}${belly.toFixed(2)}|${tuck}|${shirt.toFixed(2)}`, far ? lowRes(t) : t, seg, female, !far), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   b.add(lathe(`p${female}${far}`, far ? lowRes(pv) : pv, seg), BONE.hips, SLOT.bottom, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.62);
 }
 
@@ -330,13 +341,13 @@ const capOf = (style: HairStyle) => (style === 'buzz' ? [1.035, 0.5] : [1.085, 0
 function hairBase(b: Body, style: HairStyle): void {
   if (style === 'bald') {
     // bald on top, with a band of hair round the sides and back
-    if (b.lod < 2) b.add(hairCap(b.lod, 1.06, 0.64, 0.44, Math.PI / 2 + 1.15, Math.PI * 2 - 2.3), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
+    if (b.lod < 2) b.add(hairCap(b.lod, 1.06, 0.64, 0.44, Math.PI / 2 + 1.15, Math.PI * 2 - 2.3, b.opt ? 1 : 0), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
     return;
   }
   if (style === 'curly') {
     // a core and a ring of curls round it (a smooth ball looked like a helmet)
     const k = b.lod === 2 ? 1 : 0.94;
-    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
+    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, b.opt ? 1 : 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
     const n = Q(b, 24, 7, 0);
     for (let i = 0; i < n; i++) {
       const ny = 0.96 - 1.3 * ((i + 0.5) / n);
@@ -351,11 +362,12 @@ function hairBase(b: Body, style: HairStyle): void {
     return;
   }
   const [puff, line] = capOf(style);
-  b.add(hairCap(b.lod, puff, line), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
+  b.add(hairCap(b.lod, puff, line, 0, 0, Math.PI * 2, b.opt ? (style === 'buzz' ? 2 : 1) : 0), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
 }
 /** What a style adds on top of the cap: a fringe, locks of long hair, a ponytail, a bun. */
 function hairStyle(b: Body, style: HairStyle): void {
   const near = b.lod === 0;
+  const lk = b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
   const H = SLOT.hair;
   const [cx, cy, cz] = HEAD_C;
   if (style === 'side') {
@@ -365,28 +377,28 @@ function hairStyle(b: Body, style: HairStyle): void {
     // a fringe of five short locks and a tapered nape
     for (let i = 0; i < 5; i++) {
       const t = (i - 2) / 2;
-      b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
+      b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), b.opt ? 5 : 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
     }
     b.add(ell(0.07, 0.028, 0.024, 10, 5), BONE.head, H, WHITE, 0, cy - 0.07, cz - 0.075);
-    for (const s of [-1, 1]) b.add(lockG(0.013, 0.06, 6), BONE.head, H, WHITE, s * 0.088, cy + 0.03, cz - 0.008, 0, 0, s * 0.03, 1, 1, 0.5);
+    for (const s of [-1, 1]) b.add(lockG(0.013, 0.06, b.opt ? 5 : 6), BONE.head, H, WHITE, s * 0.088, cy + 0.03, cz - 0.008, 0, 0, s * 0.03, 1, 1, 0.5);
   } else if (style === 'long') {
     if (near) {
       // seven locks across the back, flaring a little, and a lock each side of the face, tucked behind the ears
       b.add(ell(HEAD_R[0] * 1.08, 0.14, 0.05, 10, 6), BONE.head, H, 0xcfcfcf, cx, cy - 0.05, cz - 0.07);
       for (let i = 0; i < 7; i++) {
         const t = (i - 3) / 3;
-        b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), 7), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
+        b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), lk), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
       }
-      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, 7), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
+      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, lk), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
     } else {
       b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 8, 5), Q(b, 8, 5, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
       if (b.lod < 2) for (const s of [-1, 1]) b.add(ell(0.022, 0.1, 0.05, 6, 4), BONE.head, H, WHITE, s * 0.08, cy - 0.06, cz - 0.01, 0, 0, s * 0.08);
     }
   } else if (style === 'pony') {
     // a high tail: out from the band, then falling in a fan
-    b.add(lockG(0.04, 0.085, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.065, cz - 0.1, 1.2, 0, 0, 1, 1, 0.85);
-    b.add(lockG(0.046, 0.24, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.05, cz - 0.165, 0.12, 0, 0, 1, 1, 0.8);
-    if (near) for (const s of [-1, 1]) b.add(lockG(0.03, 0.21, 7), BONE.head, H, WHITE, s * 0.026, cy + 0.052, cz - 0.165, 0.18, 0, s * 0.16, 1, 1, 0.75);
+    b.add(lockG(0.04, 0.085, Q(b, b.opt ? 6 : 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.065, cz - 0.1, 1.2, 0, 0, 1, 1, 0.85);
+    b.add(lockG(0.046, 0.24, Q(b, b.opt ? 6 : 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.05, cz - 0.165, 0.12, 0, 0, 1, 1, 0.8);
+    if (near) for (const s of [-1, 1]) b.add(lockG(0.03, 0.21, lk), BONE.head, H, WHITE, s * 0.026, cy + 0.052, cz - 0.165, 0.18, 0, s * 0.16, 1, 1, 0.75);
     if (near) b.fixed(torus(0.03, 0.008, Math.PI * 2, 4, 10), BONE.head, 0xe84a7a, 0, cy + 0.058, cz - 0.128, 1.2);
   } else if (style === 'bun') {
     b.add(ell(0.054, 0.047, 0.054, Q(b, 10, 6, 5), Q(b, 7, 4, 3)), BONE.head, H, WHITE, 0, cy + 0.106, cz - 0.07);
@@ -501,7 +513,7 @@ function limbRings(list: Array<[number, number]>, from: [number, number, number]
  * One leg: a thigh and a shin of one smooth tube each, meeting at the knee (the two bend together there), then the foot.
  * `wear` 'crowd' paints it with the crowd's leg slot, which the shader turns into trousers, shorts or bare legs per person.
  */
-function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneaker'): void {
+function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneaker', fit?: Fit): void {
   const near = b.lod === 0;
   const seg = Q(b, 10, 6, 4);
   const thigh = side > 0 ? BONE.legL : BONE.legR;
@@ -511,7 +523,7 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   const crowd = wear === 'crowd';
   const thighSlot = crowd ? SLOT.leg : wear === 'pants' ? SLOT.bottom : SLOT.skin;
   const shinSlot = crowd ? SLOT.leg : wear === 'pants' ? SLOT.bottom : SLOT.skin;
-  const loose = wear === 'pants' ? 1.06 : 1;
+  const loose = wear === 'pants' ? 1 + (fit ? fit.leg : 0.06) : 1;
   if (b.lod === 2) {
     b.add(limb(0.084 * loose, 0.07 * loose, 0.057 * loose, hy - ky, 0.5, seg), thigh, thighSlot, WHITE, hx, hy, hz, 0, 0, side * -0.01);
     b.add(limb(0.056 * loose, 0.06 * loose, 0.037 * loose, ky - 0.1, 0.3, seg), shin, shinSlot, WHITE, kx, ky, kz, 0, 0, 0);
@@ -530,9 +542,11 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
     b.addBlend(ringTube(`shin${k}`, sRings, seg + 2, false, true, (y) => 1 - belowJoint(ky)(y), 1, 'top'), shin, thigh, shinSlot, 0);
     if (wear === 'shorts') {
       // shorts over the thigh: a hem a hand above the knee, a touch wider than the leg so no skin shows through
-      const hem = ky + 0.1;
-      const sh = limbRings([[hy - 0.01, 0.079], [0.8, 0.082], [0.695, 0.075], [0.62, 0.0685], [hem, 0.0675]], [hx, hy, hz], [kx, ky, kz]);
-      b.add(ringTube(`shorts${k}`, sh, seg + 2, true, false), thigh, SLOT.bottom, WHITE, 0, 0, 0);
+      const hem = fit ? fit.hem : ky + 0.1;
+      const wide = 1 + (fit ? fit.leg : 0);
+      const rows: Array<[number, number]> = [[hy - 0.01, 0.079], [0.8, 0.082], [0.695, 0.075], [0.62, 0.0685], [0.56, 0.0675], [0.49, 0.0665], [0.43, 0.0655]];
+      const sh = limbRings([...rows.filter(([y]) => y > hem + 0.01), [hem, hem > 0.56 ? 0.0685 : 0.0675]].map(([y, r]) => [y, r * wide] as [number, number]), [hx, hy, hz], [kx, ky, kz]);
+      b.add(ringTube(`shorts${k}|${hem.toFixed(2)}|${wide.toFixed(2)}`, sh, seg + 2, true, false), thigh, SLOT.bottom, WHITE, 0, 0, 0);
     }
   }
   if (wear === 'pants' && near) b.add(cyl(0.05, 0.052, 0.05, seg, true), shin, SLOT.bottom, 0xe0e0e0, kx, 0.14, kz - 0.004);
@@ -551,14 +565,14 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   b.add(ell(0.047 * big, 0.05 * big, 0.13, seg, Q(b, 7, 4, 3), Math.PI / 2), shin, SLOT.shoe, WHITE, kx, 0.034, fz, 0, 0, 0);
   if (shoe === 'boot') b.add(cyl(0.05, 0.052, 0.16, seg), shin, SLOT.shoe, WHITE, kx, 0.1, kz - 0.005);
   if (shoe === 'sandal') b.fixed(box(0.09, 0.018, 0.26), shin, 0x3a2a1e, kx, 0.009, fz);
-  else b.fixed(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135);
+  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135, wear === 'crowd' ? FLAG.sole : 0);
 }
 
 /**
  * One arm: an upper arm and a forearm of one smooth tube each, meeting at the elbow, a shoulder that is the round top of the
  * upper arm (it was a big separate ball, which read as a puffed sleeve), and a hand. 'crowd': sleeves by shader.
  */
-function arm(b: Body, side: number, wear: ArmWear | 'crowd'): void {
+function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
   const near = b.lod === 0;
   const seg = Q(b, 10, 6, 4);
   const up = side > 0 ? BONE.armL : BONE.armR;
@@ -591,8 +605,14 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd'): void {
   b.addBlend(ringTube(`farm${k}`, fRings, seg + 2, false, true, (y) => 1 - belowJoint(ey)(y), 1, 'top'), fore, up, foreSlot, foreFlag);
   if (wear === 'short') {
     // a short sleeve over the upper arm: it takes the round of the shoulder, hangs to a hem a hand above the elbow
-    const sl = limbRings([[sy - 0.015, 0.057], [1.355, 0.0585], [1.29, 0.0565], [1.25, 0.056]], [sx, sy, sz], [ex, ey, ez]);
-    b.add(ringTube(`sleeve${k}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
+    const hemS = fit ? fit.sleeve : 1.25;
+    const roomS = 1 + (fit ? Math.max(fit.shirt, 0) * 0.6 : 0);
+    const rowsS: Array<[number, number]> = [[sy - 0.015, 0.057]];
+    if (hemS < 1.34) rowsS.push([1.355, 0.0585]);
+    if (hemS < 1.28) rowsS.push([1.29, 0.0565 * (1 + (roomS - 1) * 0.5)]);
+    rowsS.push([hemS, 0.056 * roomS]);
+    const sl = limbRings(rowsS, [sx, sy, sz], [ex, ey, ez]);
+    b.add(ringTube(`sleeve${k}|${hemS.toFixed(2)}|${roomS.toFixed(2)}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   }
   if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
   // the hand: a flat palm that narrows to fingers curled a little forward, and a thumb in front
@@ -611,7 +631,7 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd'): void {
 }
 
 /** Everything else a passer-by might carry or wear (crowd options and NPC choices). */
-function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number }, accSlot: number, accCol: number): void {
+function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number; dress?: number }, accSlot: number, accCol: number): void {
   const near = b.lod === 0;
   if (r.collar && b.lod < 2) b.add(torus(0.062, 0.016, Math.PI * 2, Q(b, 4, 3, 3), Q(b, 14, 7, 6)), BONE.spine, SLOT.top, 0xe8e8e8, 0, 1.465, 0.012, Math.PI / 2 - 0.25, 0, 0, 1, 1.05, 1);
   if (r.jacket) {
@@ -621,8 +641,12 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
   }
   if (r.skirt !== 'none') {
     const dress = r.skirt === 'dress';
-    b.add(cyl(0.155, dress ? 0.235 : 0.22, dress ? 0.46 : 0.34, Q(b, 16, 8, 6), true), BONE.hips, dress ? SLOT.top : SLOT.bottom, WHITE, 0, dress ? 0.79 : 0.84, 0, 0, 0, 0, 1, 1, 0.78, dress ? FLAG.print : 0);
-    if (near) b.add(prim('skirtIn', () => new THREE.CylinderGeometry(0.15, 0.215, 0.33, 16, 1, true).scale(-1, 1, 1)), BONE.hips, dress ? SLOT.top : SLOT.bottom, 0x9a9a9a, 0, dress ? 0.79 : 0.84, 0, 0, 0, 0, 1, dress ? 1.38 : 1, 0.76);
+    // (its length: the top stays at the waist, the hem moves; the crowd shader stretches the same way)
+    const dl = r.dress ?? 1;
+    const hh = (dress ? 0.46 : 0.34) * dl;
+    const yc = 1.02 - hh / 2;
+    b.add(cyl(0.155, dress ? 0.235 : 0.22, hh, Q(b, 16, 8, 6), true), BONE.hips, dress ? SLOT.top : SLOT.bottom, WHITE, 0, yc, 0, 0, 0, 0, 1, 1, 0.88, dress ? FLAG.print : 0);
+    if (near) b.add(prim('skirtIn', () => new THREE.CylinderGeometry(0.15, 0.215, 0.33, 16, 1, true).scale(-1, 1, 1)), BONE.hips, dress ? SLOT.top : SLOT.bottom, 0x9a9a9a, 0, yc, 0, 0, 0, 0, 1, (hh - 0.008) / 0.33, 0.86);
   }
   if (r.bag === 'shoulder') {
     b.add(box(0.026, 0.5, 0.01), BONE.spine, accSlot, 0x7a7a7a, 0.0, 1.21, r.female ? 0.116 : 0.114, 0, 0, 0.62);
@@ -725,16 +749,16 @@ function props(b: Body): void {
 export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number): Body {
   const b = new Body(lod);
   const belly = r.female ? 0 : Math.min(1, Math.max(0, (r.heft - 1.1) / 0.16));
-  core(b, r.female, belly);
+  core(b, r.female, belly, r.skirt !== 'none', r.fit ? r.fit.shirt : 0);
   neckAndHead(b);
   if (r.hairLen !== undefined) b.hairK = [r.hairLen, r.hairWid ?? 1];
   hair(b, r.hat !== 'none' && r.hair !== 'long' && r.hair !== 'pony' && r.hair !== 'bald' ? 'buzz' : r.hair);
   hat(b, r.hat, SLOT.fixed, hatCol);
   for (const s of [-1, 1]) {
-    leg(b, s, r.skirt !== 'none' ? 'bare' : r.legs, r.shoe);
-    arm(b, s, r.arms);
+    leg(b, s, r.skirt !== 'none' ? 'bare' : r.legs, r.shoe, r.fit);
+    arm(b, s, r.arms, r.fit);
   }
-  extras(b, { ...r, belly }, SLOT.fixed, acc);
+  extras(b, { ...r, belly, dress: r.fit ? r.fit.dress : 1 }, SLOT.fixed, acc);
   // (A heavier man's belly is in the torso itself, see core(): it used to be one big round egg stuck on every heavy build, women
   // included, 5 to 7 cm out of a narrow waist, which read as a pregnant belly. A heavier woman is wider and deeper through the
   // torso (applyHeft) and that is all.)
@@ -775,8 +799,10 @@ export function crowdBody(lod: number): Body {
   b.option(OPT.torsoF, () => core(b, true));
   neckAndHead(b);
   // one cap for every capped style (the buzz cut is tighter), then what each style adds
-  b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun], () => hairBase(b, 'short'));
-  b.option(OPT.hBuzz, () => hairBase(b, b.lod === 2 ? 'short' : 'buzz'));
+  if (b.lod === 0) {
+    b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun], () => hairBase(b, 'short'));
+    b.option(OPT.hBuzz, () => hairBase(b, 'buzz'));
+  } else b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun, OPT.hBuzz], () => hairBase(b, 'short'));
   b.option(OPT.hCurly, () => hairBase(b, 'curly'));
   b.option(OPT.hShort, () => hairStyle(b, 'short'));
   b.option(OPT.hLong, () => hairStyle(b, 'long'));
@@ -1108,6 +1134,8 @@ varying vec3 vAlt;
 varying float vEmit;
 varying float vCut;
 varying vec3 vSkin;
+varying vec3 vBot;
+varying vec4 vHem;
 varying float vFade;
 vec3 pplUnpack(float f) {
   float v = floor(f + 0.5);
@@ -1132,8 +1160,9 @@ void pplAnim() {
   float c = cos(ph);
   float idle = 1.0 - clamp(w * 3.0, 0.0, 1.0);
   float ws = sin(uTime * 0.5 + seed * 17.0);
-  tL = -0.44 * w * s;
-  tR = 0.44 * w * s;
+  float sk = (pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0)) ? 0.8 : 1.0; // a skirt shortens the stride (the legs went through it)
+  tL = -0.44 * w * s * sk;
+  tR = 0.44 * w * s * sk;
   kL = w * (0.06 + 0.8 * pow(max(c, 0.0), 2.0)) + idle * 0.16 * max(-ws, 0.0);
   kR = w * (0.06 + 0.8 * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
   tL -= idle * 0.08 * max(-ws, 0.0);
@@ -1319,6 +1348,41 @@ void pplBone(int bi, inout vec3 p, inout vec3 n) {
   p = Rh * (p - jh) + jh + vec3(sway, bob, 0.0); n = Rh * n;
   if (fa != 0.0 || fdrop != 0.0) { mat3 Rf = pplRX(fa); p = Rf * (p - jh) + jh + vec3(0.0, fdrop, 0.0); n = Rf * n; }
 }
+// A person's own cut of clothes, from a hash of their colours (so no roll of the crowd's look moves).
+// x = trouser or shorts looseness, y = shirt looseness, z = shorts hem (height), w = sleeve hem (height)
+vec4 pplTailor() {
+  bool fem = pplOn(${OPT.torsoF}.0);
+  bool sh = pplOn(${OPT.legShorts}.0);
+  float f1 = fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 7.1) * 43758.5453);
+  float f2 = fract(f1 * 17.31 + 0.37);
+  float f3 = fract(f1 * 41.7 + 0.11);
+  float f4 = fract(f1 * 93.3 + 0.53);
+  float lk = sh ? (fem ? 0.07 * f2 : 0.06 + 0.2 * f2) : (fem ? 0.18 * f2 * f2 : 0.03 + 0.17 * f2);
+  float tk = fem ? -0.04 + 0.11 * f3 : 0.26 * f3 * f3;
+  float hem = fem ? 0.6 + 0.16 * f4 : 0.42 + 0.17 * f4;
+  float sl = fem ? 1.27 + 0.09 * f2 : 1.19 + 0.14 * f3;
+  return vec4(lk, tk, hem, sl);
+}
+// x = how the shirt ends (0 hangs, 1 tucked in at a belt, 2 a short top over a bare waist), y = neckline (0 crew, 1 V, 2 scoop),
+// z = how deep it goes, w = how high a white sock comes (0 none)
+vec4 pplTailor2() {
+  bool fem = pplOn(${OPT.torsoF}.0);
+  bool dressy = pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0);
+  float f1 = fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 7.1) * 43758.5453);
+  float f5 = fract(f1 * 131.7 + 0.77);
+  float f6 = fract(f1 * 271.3 + 0.29);
+  float f7 = fract(f1 * 593.9 + 0.43);
+  float tuck = 0.0;
+  if (!dressy && iExtra.x < 0.001) tuck = fem ? (f5 < 0.18 ? 1.0 : f5 < 0.38 ? 2.0 : 0.0) : (f5 < 0.26 ? 1.0 : 0.0);
+  float nt = f6 < (fem ? 0.45 : 0.62) ? 0.0 : (f6 < (fem ? 0.72 : 0.85) ? 1.0 : 2.0);
+  float sock = (!pplOn(${OPT.legPants}.0) && f7 < 0.4) ? 0.17 : 0.0;
+  return vec4(tuck, nt, 0.032 + 0.045 * f7, sock);
+}
+// flip-flops: about three in ten of the people in shorts, skirts, dresses or bare legs
+float pplSandal() {
+  float f1 = fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 7.1) * 43758.5453);
+  return (!pplOn(${OPT.legPants}.0) && fract(f1 * 733.7 + 0.19) < 0.3) ? 1.0 : 0.0;
+}
 void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
@@ -1343,6 +1407,36 @@ void pplPose(inout vec3 p, inout vec3 n) {
     float hv = fract(sin(iStyle.y * 12.9898 + iColA.w * 0.000013 + iColA.x * 0.000007) * 43758.5453);
     vec3 hs = vec3(0.94 + 0.15 * hv, 0.96 + 0.1 * fract(hv * 13.7), 0.97 + 0.06 * fract(hv * 5.3));
     p = vec3(0.0, 1.52, 0.0) + (p - vec3(0.0, 1.52, 0.0)) * hs;
+  }
+  {
+    // tailoring: trousers and shorts loose or fitted, shirts and sleeves with room in them, a dress short or long
+    float ps = aPart.y;
+    vec4 td = pplTailor();
+    if (ps > 7.5 && ps < 8.5) {
+      bool sh = pplOn(${OPT.legShorts}.0);
+      if (sh || pplOn(${OPT.legPants}.0)) {
+        float cx = bi <= 8 ? 0.093 : -0.093;
+        float s = 1.0 + td.x * (sh ? smoothstep(td.z - 0.03, td.z + 0.004, p.y) : 0.85 + 0.15 * smoothstep(0.3, 0.9, p.y));
+        p.x = cx + (p.x - cx) * s;
+        p.z = 0.004 + (p.z - 0.004) * s;
+      }
+    } else if (ps > 8.5 && ps < 9.5) {
+      bool lng = pplOn(${OPT.armLong}.0);
+      if (lng || pplOn(${OPT.armShort}.0)) {
+        float t = clamp((1.405 - p.y) / 0.29, 0.0, 1.0);
+        float cx = (bi <= 4 ? 1.0 : -1.0) * (0.19 + 0.015 * t);
+        float s = 1.0 + max(td.y, 0.0) * 0.6 * smoothstep(1.38, 1.3, p.y) * (lng ? 1.0 : smoothstep(td.w - 0.03, td.w + 0.004, p.y));
+        p.x = cx + (p.x - cx) * s;
+        p.z = -0.01 * t + (p.z + 0.01 * t) * s;
+      }
+    } else if (bi == 1 && ps > 1.5 && ps < 2.5 && aPart.w > 1.5) {
+      float s = 1.0 + td.y * smoothstep(1.34, 1.1, p.y) * mix(0.3, 1.0, smoothstep(0.9, 1.05, p.y));
+      if (pplTailor2().x > 0.5 || pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0)) s *= mix(1.0, 0.82, smoothstep(1.08, 0.9, p.y));
+      p.x *= s;
+      p.z *= s;
+    } else if (pm == ${bit(OPT.skirt)} || pm == ${bit(OPT.dress)}) {
+      p.y = 1.02 - (1.02 - p.y) * (0.82 + 0.3 * fract(td.z * 31.7 + td.w * 13.1));
+    }
   }
   pplAnim();
   if (aBlend.y > 0.001) {
@@ -1390,8 +1484,27 @@ export function crowdMaterial(): CrowdMaterial {
         else if (pslot > 6.5 && pslot < 7.5) sc = vec3(0.04);
         // legs and sleeves: cloth above the cut, skin below (trousers / shorts / bare; long / short / no sleeves)
         float cut = -10.0;
-        if (pslot > 7.5 && pslot < 8.5) { sc = pplUnpack(iColA.z); cut = pplOn(${OPT.legPants}.0) ? -10.0 : pplOn(${OPT.legShorts}.0) ? 0.56 : 10.0; }
-        else if (pslot > 8.5) { sc = pplUnpack(iColA.y); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? 1.25 : 10.0; }
+        vec4 ptd = pplTailor();
+        if (pslot > 7.5 && pslot < 8.5) { sc = pplUnpack(iColA.z); cut = pplOn(${OPT.legPants}.0) ? -10.0 : pplOn(${OPT.legShorts}.0) ? ptd.z : 10.0; }
+        else if (pslot > 8.5) { sc = pplUnpack(iColA.y); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? ptd.w : 10.0; }
+        vec4 pt2 = pplTailor2();
+        vHem = vec4(0.0);
+        vBot = pplUnpack(iColA.z);
+        if (pslot > 1.5 && pslot < 2.5 && aPart.x > 0.5 && aPart.x < 1.5 && aPart.w > 1.5) {
+          // the shirt: tucked in at a belt, or a short top over a bare waist, and its neckline
+          if (pt2.x > 0.5) vHem.x = 1.0;
+          if (pt2.x > 1.5) cut = 1.12;
+          if (!pplOn(${OPT.collar}.0)) vHem.yz = vec2(pt2.z, pt2.y);
+        }
+        float sand = pplSandal();
+        if (pslot > 7.5 && pslot < 8.5) vHem.w = sand > 0.5 ? 0.0 : pt2.w;
+        // no sleeves: a tank top, with armholes and straps (the strap's half width in vHem.w, one above 1)
+        if (pslot > 1.5 && pslot < 2.5 && aPart.x > 0.5 && aPart.x < 1.5 && aPart.w > 1.5 && !pplOn(${OPT.armLong}.0) && !pplOn(${OPT.armShort}.0)) vHem.w = 1.0 + (pplOn(${OPT.torsoF}.0) ? 0.1 : 0.125) + 0.03 * fract(pt2.z * 37.0);
+        float pstrap = 0.0;
+        if (sand > 0.5) {
+          if (pslot > 3.5 && pslot < 4.5) { sc = pplUnpack(iColA.x); pstrap = 1.0; vBot = pplUnpack(iColB.y); }
+          else if (pslot < 0.5 && aPart.w > 2.5) sc = pplUnpack(iColB.y);
+        }
         vCut = cut;
         vFade = floor(iAnim.w) / 9.0;
         vSkin = pplUnpack(iColA.x);
@@ -1401,21 +1514,34 @@ export function crowdMaterial(): CrowdMaterial {
         bool pface = aPart.w > 0.5 && aPart.w < 1.5;
         bool pprint = aPart.w > 1.5 && ((pslot > 1.5 && pslot < 2.5) || pslot > 8.5);
         bool phair = pslot > 4.5 && pslot < 5.5 && aPart.x > 1.5 && aPart.x < 2.5;
-        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, 0.0, 0.0);
+        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, pstrap, 0.0);
         vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);`
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         if (vFade > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFade) discard;
-        if (vRest.y < vCut) diffuseColor.rgb = vSkin;
+        if (vHem.x > 0.5 && vRest.y < vHem.x) diffuseColor.rgb = vRest.y > vHem.x - 0.016 ? vBot * 0.18 : vBot;
+        else if (vRest.y < vCut) diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
         else {
+          bool bare = false;
+          if (vHem.z > 0.5 && vRest.z > 0.0 && vRest.y > 1.4) {
+            float nx = abs(vRest.x);
+            float ny = vHem.y;
+            bool open = vHem.z < 1.5 ? vRest.y > 1.455 - ny + nx * 1.1 : (nx < 0.07 && vRest.y > 1.455 - ny * sqrt(1.0 - (nx / 0.07) * (nx / 0.07)));
+            if (open) { diffuseColor.rgb = vSkin; bare = true; }
+          }
+          if (vHem.w > 0.99) {
+            float ax = abs(vRest.x);
+            if (ax > vHem.w - 1.0 && vRest.y > 1.255 + (0.19 - ax) * 0.9) { diffuseColor.rgb = vSkin; bare = true; }
+          }
+          if (vPaint.z > 0.5 && abs(vRest.z - 0.1) < 0.012) diffuseColor.rgb = vBot;
           diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.025, 0.0, vRest.y - vCut);
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
           else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
-          else if (vPaint.x > 1.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
+          else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
         }`
       )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmit * uScreen;');
