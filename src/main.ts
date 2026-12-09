@@ -41,6 +41,8 @@ import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
 import { DriveLights } from './driveLights';
+import { dentCar } from './carDamage';
+import { hitFromImpulse } from './carDent';
 import { TrafficBrakeLights } from './trafficBrakeLights';
 import { toMph } from './driveGovernor';
 import { RestaurantSystem } from './restaurants';
@@ -2561,6 +2563,8 @@ function step(now: number, render = true): void {
     const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y + (started && !anyDialogOpen() ? padPedals(padDrive.gas, padDrive.brake, driving.speed) : 0) : 0;
     // the controller's stick and triggers are analog (half a push, half a turn): src/padDrive.ts, added to the keys and the touch stick here, so driveModel.ts is as it was
     const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
+    const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
+    const vBeforeZ = driving.velocity.z;
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
@@ -2568,6 +2572,7 @@ function step(now: number, render = true): void {
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
       const wreck = driving.car!;
       wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + Math.min(0.45, (res.impact - 4) * 0.02)); // each hard hit wrecks it a little more
+      dentCar(wreck.mesh, hitFromImpulse(driving.velocity.x - vBeforeX, driving.velocity.z - vBeforeZ, driving.heading, wreck.halfLen, 0.95, res.impact)); // and the body shows it
       const nose = driving.d.forward < 0 ? -1 : 1;
       driveFx.crash(wreck.mesh.position.x + Math.sin(driving.heading) * wreck.halfLen * 0.8 * nose, wreck.mesh.position.y, wreck.mesh.position.z + Math.cos(driving.heading) * wreck.halfLen * 0.8 * nose, driving.velocity.x, driving.velocity.z, wreck.color ?? 0x9aa0a6);
       degen.add(30, 'Fender Bender');
