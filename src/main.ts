@@ -78,6 +78,7 @@ import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
 
+markStage('main'); // every module has run; main.ts's own code starts
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game-canvas');
 const gameRoot = $('game-root');
@@ -119,6 +120,7 @@ let started = false;
 
 // ---------------------------------------------------------------- renderer / scene
 let renderer: THREE.WebGLRenderer;
+markStage('gl'); // the graphics context is about to be made
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 } catch (e) {

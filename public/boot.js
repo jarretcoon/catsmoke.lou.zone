@@ -206,7 +206,7 @@
 
   // Where the last load stopped. A phone that kills the page's web process (out of memory, a graphics crash) says nothing before it dies, and
   // the next load of the page is the only chance to tell: the game keeps the stage it has reached (window.__catStage, our own labels:
-  // html, main, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
+  // html, first, main, gl, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
   // (pagehide) while still loading is reported by the next one as lost, with that stage. After "ready" nothing is reported.
   window.__catStage = function (name) {
     if (!EXTRAS.phase) return;
