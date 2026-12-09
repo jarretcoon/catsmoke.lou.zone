@@ -1,0 +1,4 @@
+# osm-fixture: the recipe of this extract (scripts/osm-fixture.mjs). Capture date 2026-12-08: cut from the raw captures of 2026-12-04 and 2026-12-08.
+# Windows (world metres x0,z0,x1,z1; classes): diamond [-1100,2950,-350,3500] motorway/motorway_link/trunk/primary/primary_link/secondary; connector [1100,4650,2650,5350] motorway/motorway_link/trunk/primary/secondary/tertiary/rail + every tunnel=yes way; paradise-couplet [2250,2100,2600,2800] primary/secondary/tertiary/primary_link; hidden-well [0,5500,1250,5900] motorway/motorway_link/primary/primary_link/secondary/tertiary; boulevard [-250,2200,250,3600] primary/secondary/tertiary; diagonal [2650,5400,6800,7300] motorway.
+# Extra ways: 1042635188, 601503804, 1034720053.
+# Landmarks: welcome-sign, mandalay-bay, luxor, terminal-1, allegiant-stadium, bellagio-fountains, caesars-palace, venetian, wynn, strat (the OSM node, or the first node of the named building way, nearest the point).

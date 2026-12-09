@@ -1,0 +1,24 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":1,"digest":"da0ee404bcea440bcc5cbd901418fc10229d4e5a60fc92d69addd0a6d085398d"},
+  "format": 1,
+  "area": "mini",
+  "cell_miles": 1,
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "totals": {"ways":330,"nodes":150,"by_class":{"motorway":34,"motorway_link":38,"primary":142,"primary_link":9,"rail":4,"secondary":63,"service":2,"tertiary":38},"incomplete_ways_dropped":0},
+  "cells": [
+    {"file":"e+00_n+00.json","e":0,"n":0,"bounds":[-8.41,2039.72,199.81,3544.97],"ways":17,"nodes":10,"by_class":{"primary":11,"secondary":6},"bytes":7491,"sha256":"43ce857993bcafd443987b816a4c0bb5d42cb988c892dc7d29382058c05e1fb4"},
+    {"file":"e+00_n-01.json","e":0,"n":-1,"bounds":[4.47,3509.01,2254.5,5230.64],"ways":8,"nodes":7,"by_class":{"tertiary":1,"rail":1,"primary":6},"bytes":5478,"sha256":"1a3010a4e371c4f923c817a72b5b2e5b3df797fd0059232758150d977c0a3c16"},
+    {"file":"e+00_n-02.json","e":0,"n":-2,"bounds":[-16.41,5435.69,2052.75,6430.52],"ways":67,"nodes":35,"by_class":{"motorway_link":8,"primary":32,"primary_link":3,"motorway":6,"tertiary":1,"secondary":17},"bytes":27095,"sha256":"4c4a82a4d0723f3aaab39e882820593ad0aa64a6793abaa6bb421601fc4dd8b1"},
+    {"file":"e+01_n+00.json","e":1,"n":0,"bounds":[2186.16,1966.51,2770.87,3035],"ways":42,"nodes":16,"by_class":{"primary_link":5,"secondary":8,"tertiary":12,"primary":17},"bytes":16574,"sha256":"45e43ec3ac3a5c2956e83d7c54ad8f960f4e1b98d35395ce2a094d3b0ef6a9d0"},
+    {"file":"e+01_n-01.json","e":1,"n":-1,"bounds":[1608.72,3959.67,4489.81,5898.31],"ways":51,"nodes":22,"by_class":{"motorway":9,"motorway_link":6,"tertiary":22,"rail":3,"primary":9,"service":2},"bytes":19995,"sha256":"acf6ec58d9091197702d35f25e772246bfd6b345b01617a01a9516ff0dc1ebf2"},
+    {"file":"e+01_n-02.json","e":1,"n":-2,"bounds":[1034.29,4914.92,3309.78,7178.49],"ways":15,"nodes":6,"by_class":{"motorway":12,"tertiary":2,"primary":1},"bytes":7944,"sha256":"8da7caf9b9dac0e37e2267f43ad151963a36c32f7a5d7c0011ab9a1cfdb34caa"},
+    {"file":"e+01_n-03.json","e":1,"n":-3,"bounds":[2955.52,6429.97,3189.78,6868.91],"ways":1,"nodes":1,"by_class":{"motorway":1},"bytes":834,"sha256":"2f2fe78854bb29530296864629f4361648ecc023114f28e1b291ba6d07c1d58c"},
+    {"file":"e+02_n-03.json","e":2,"n":-3,"bounds":[3189.78,6868.91,3413.34,7428.8],"ways":5,"nodes":0,"by_class":{"motorway":5},"bytes":1934,"sha256":"246cef5daac1bb65658f3c46433f0d7fe31a4725ac87d6ada9d7368c49b27703"},
+    {"file":"e-01_n+00.json","e":-1,"n":0,"bounds":[-1158.99,2162.36,91.32,3823.65],"ways":117,"nodes":47,"by_class":{"motorway_link":20,"secondary":32,"primary":63,"primary_link":1,"motorway":1},"bytes":46385,"sha256":"0b7d2e280f1efc8d0ab76c380cf5d98eace8ae2da4a3583eade8c43f7318d9e3"},
+    {"file":"e-01_n-01.json","e":-1,"n":-1,"bounds":[-693.9,3372.05,-22.73,3892.65],"ways":2,"nodes":4,"by_class":{"motorway_link":2},"bytes":1568,"sha256":"665b75d79b2beafbfbc403828a0c4081a7281a994f3a759b5e3091017cf9e100"},
+    {"file":"e-01_n-02.json","e":-1,"n":-2,"bounds":[-18.72,5810,17.58,5843.36],"ways":2,"nodes":1,"by_class":{"motorway_link":2},"bytes":1219,"sha256":"8f4aa3b33fedcb2e991767ec0e40527bdc9383d23ba01d9b791d4f0415ba3c06"},
+    {"file":"e-02_n+00.json","e":-2,"n":0,"bounds":[-2510.68,3168.86,-2144.11,3176.94],"ways":2,"nodes":1,"by_class":{"primary":2},"bytes":1187,"sha256":"5cb075900fb521c07515ef503eb41b3a46cdd4d2f6e98e1b977c21265911dc0b"},
+    {"file":"e-03_n+00.json","e":-3,"n":0,"bounds":[-3312.23,3176.29,-3289.79,3183.29],"ways":1,"nodes":0,"by_class":{"primary":1},"bytes":730,"sha256":"bad0e1f71649987d1179c5ad2dccce10192d7a138c39e941339342a8cdef01c3"}
+  ]
+}

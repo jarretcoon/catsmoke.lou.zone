@@ -1,0 +1,84 @@
+{
+ "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+ "landmarks": [
+  {
+   "id": "welcome-sign",
+   "osm": "node/1485974042",
+   "name": "Welcome to Fabulous Las Vegas Sign",
+   "lon": -115.1727735,
+   "lat": 36.0820593
+  },
+  {
+   "id": "mandalay-bay",
+   "osm": "node/13692000015",
+   "name": "Kalologie | Mandalay Bay | IV Therapy & More",
+   "node": 13692000015,
+   "lon": -115.1754223,
+   "lat": 36.0918
+  },
+  {
+   "id": "luxor",
+   "osm": "node/4017094171",
+   "name": "Luxor Food Court",
+   "node": 4017094171,
+   "lon": -115.1764721,
+   "lat": 36.0954508
+  },
+  {
+   "id": "terminal-1",
+   "osm": "node/6574983486",
+   "name": "Terminal 1",
+   "node": 6574983486,
+   "lon": -115.1490155,
+   "lat": 36.0845711
+  },
+  {
+   "id": "allegiant-stadium",
+   "osm": "way/691478555 (first node 7837839347)",
+   "name": "Allegiant Stadium",
+   "node": 7837839347,
+   "lon": -115.1832801,
+   "lat": 36.0920139
+  },
+  {
+   "id": "bellagio-fountains",
+   "osm": "way/22971030 (first node 247493184)",
+   "name": "Fountains of Bellagio",
+   "node": 247493184,
+   "lon": -115.1733323,
+   "lat": 36.1114761
+  },
+  {
+   "id": "caesars-palace",
+   "osm": "way/115672893 (first node 389482445)",
+   "name": "Caesars Palace Hotel and Casino",
+   "node": 389482445,
+   "lon": -115.1753101,
+   "lat": 36.1178379
+  },
+  {
+   "id": "venetian",
+   "osm": "way/30618090 (first node 338580645)",
+   "name": "Venetian Tower",
+   "node": 338580645,
+   "lon": -115.1701742,
+   "lat": 36.121686
+  },
+  {
+   "id": "wynn",
+   "osm": "node/3623467361",
+   "name": "Wynn Las Vegas Casino",
+   "node": 3623467361,
+   "lon": -115.165818,
+   "lat": 36.1263781
+  },
+  {
+   "id": "strat",
+   "osm": "node/13113989188",
+   "name": "The Strat",
+   "node": 13113989188,
+   "lon": -115.1571988,
+   "lat": 36.1478416
+  }
+ ]
+}

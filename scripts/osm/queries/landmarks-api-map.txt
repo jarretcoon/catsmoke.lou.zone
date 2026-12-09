@@ -1,0 +1,7 @@
+# landmarks-api-map: the pinned request behind the raw files of area "landmarks" (S0 test fixture sources).
+#
+# Kind:      api-map (the OpenStreetMap editing API's map call, OSM XML 0.6), as south-api-map.txt, but 0.002 degree boxes
+#            (about 220 m) because the Strip tiles of 0.008 degrees exceed the API's 50,000 node limit.
+# Endpoint:  https://api.openstreetmap.org/api/0.6/map?bbox=<minlon>,<minlat>,<maxlon>,<maxlat>
+# Area:      the five Strip landmarks north of the cached south area: Bellagio fountains, Caesars Palace, the Venetian, Wynn, the STRAT.
+# Rate:      one request every 1.5 seconds, manual runs only (scripts/osm-fetch.mjs). Capture date 2026-12-08.

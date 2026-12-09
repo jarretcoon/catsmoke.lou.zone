@@ -1,0 +1,14 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":1,"n":-3,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [2955.52,6429.97,3189.78,6868.91],
+  "ways": [
+    {"id":831116477,"k":"road","cls":"motorway","tags":{"lanes":"4","maxspeed":"65 mph","name":"Bruce Woodbury Beltway","oneway":"yes","ref":"I 215","surface":"asphalt"},"nodes":[137193645,137698578,279582794],"pts":[[3189.78,6868.91],[3088.09,6676.33],[2955.52,6429.97]]}
+  ],
+  "nodes": [
+    {"id":137193645,"x":3189.78,"z":6868.91,"tags":{"highway":"motorway_junction","ref":"9"}}
+  ]
+}
