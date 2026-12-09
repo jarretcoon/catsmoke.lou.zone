@@ -1480,6 +1480,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'van') return 'van';
   if (kind === 'bus') return 'bus';
   if (kind === 'pickup') return 'pickup';
+  if (kind === 'truck') return 'delivery truck';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
