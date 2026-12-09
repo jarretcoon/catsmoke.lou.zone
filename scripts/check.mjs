@@ -17,7 +17,7 @@
 //    exactly, building must not touch the shared random stream, and building every district twice with Math.random and the clock poisoned must give the
 //    same hash (and the check must fail for a district that cheats). The hitch gate loads a heavy field with the loader's 4 ms budget and with
 //    none: no build step or update may pass its limit, and the unsliced run must be several times worse (so the gate can fail); whole frames are
-//    measured on a real GPU by `node scripts/streaming-probe.mjs --gpu --frames --lightpool`. Runs last: it leaves the page as it found it.
+//    measured on a real GPU by `node scripts/streaming-probe.mjs --gpu --frames`. Runs last: it leaves the page as it found it.
 //
 // Writes check-out/metrics.json, check-out/summary.md and check-out/snaps/*.jpg. Exits 1 on a problem.
 //

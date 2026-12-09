@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 
 /**
- * How many real point lights the pool owns when `?lightpool=1` does not name a number: the smallest size at which every postcard of
+ * How many real point lights the pool owns when `?lightpool=` does not name a number (and when it is absent: the pool is on by default): the smallest size at which every postcard of
  * checks/postcards*.json matches the all-lights picture to within 5 levels of 255 (scripts/probes/lightpool-compare.mjs; the table is in the PR).
  * At 16 one view loses a few pixels by up to 36 levels, at 12 a view loses a whole lit wall.
  */
@@ -47,14 +47,17 @@ const JUMP_M = 30;
 const MIN_INTENSITY = 1e-3;
 
 /**
- * `?lightpool=1` turns the pool on at the default size, `?lightpool=N` (2 to 64) at N lights, anything else (absent, 0, off) leaves
- * the world exactly as it was. Returns the size, 0 for off.
+ * The pool is on by default: no `?lightpool=`, `?lightpool=1` (or on, true, or any word that is not a number) gives the default size, and
+ * `?lightpool=N` (2 to 64) gives N lights. `?lightpool=0` (or off, false, or a negative number) turns it off: every point light is an
+ * ordinary scene child again, exactly as the game was before the pool. Returns the size, 0 for off.
  */
 export function poolSizeFromSearch(search: string): number {
   const v = new URLSearchParams(search).get('lightpool');
-  if (v === null || v === '' || v === '0' || v === 'off' || v === 'false') return 0;
+  if (v === null || v === '') return DEFAULT_POOL_SIZE;
+  if (v === '0' || v === 'off' || v === 'false') return 0;
   const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0) return v === 'on' || v === 'true' ? DEFAULT_POOL_SIZE : 0;
+  if (!Number.isFinite(n)) return DEFAULT_POOL_SIZE;
+  if (n <= 0) return 0;
   if (n === 1) return DEFAULT_POOL_SIZE;
   return Math.min(MAX_POOL_SIZE, Math.floor(n));
 }

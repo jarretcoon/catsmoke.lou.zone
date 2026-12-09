@@ -105,7 +105,7 @@ export interface VegasWorldContext {
   /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
   captureSim: () => void;
   resetSim: () => void;
-  /** The light pool (`?lightpool=1`, src/streaming/lightPool.ts), null when off. */
+  /** The light pool (on by default, `?lightpool=0` turns it off; src/streaming/lightPool.ts), null when off. */
   lightPool: LightPool | null;
   /** Streamed districts (src/streaming/streaming.ts): the registry, the loader and the host. Nothing is registered unless `?district=test`. */
   streaming: Streaming;
@@ -184,7 +184,7 @@ export const BUILD_STEPS = 1 + DISTRICTS.length + 2;
  */
 export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, VegasWorldContext, void> {
   const b = new WorldBuilder(scene);
-  // `?lightpool=1`: the point lights become data and a small pool of real ones follows the camera (src/streaming/lightPool.ts); off = as before
+  // the point lights are data and a small pool of real ones follows the camera (src/streaming/lightPool.ts); `?lightpool=0` = every light a scene child, as before the pool
   const poolSize = poolSizeFromSearch(location.search);
   b.pooledLights = poolSize > 0;
   const lightPool = poolSize > 0 ? createLightPool(scene, b.lights, poolSize) : null;

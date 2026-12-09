@@ -1,7 +1,7 @@
 // The browser check of streamed districts (streaming PR 2; plan section 9, REBUILD-PLAN item 6).
 //
 // scripts/check.mjs runs `runStreamingProbe(page)` last in shard 1; `node scripts/streaming-probe.mjs` runs it alone against dist-check
-// (build it first: `bun run build:check`; add --lightpool to run with the light pool on, --cycles=N, --gpu for the real GPU).
+// (build it first: `bun run build:check`; add --no-lightpool to run with the light pool off, --cycles=N, --gpu for the real GPU).
 //
 // It registers the four test districts (src/streaming/testDistrict.ts, far out in the desert so their group origin is not 0) and proves,
 // on real three.js objects:
@@ -460,7 +460,7 @@ export async function streamingPageProbe(opts) {
     expect(unsliced.worstBuildUpdateMs >= 3 * sliced.worstBuildUpdateMs, `hitch: the gate cannot fail: the unsliced run's worst update (${unsliced.worstBuildUpdateMs} ms of building) is not 3 times the sliced one's (${sliced.worstBuildUpdateMs} ms)`);
     if (opts?.frames) {
       const grew = sliced.rendererLoaded.programs - sliced.rendererBefore.programs;
-      const why = grew > 20 ? ` (the renderer built ${grew} more shader programs: a light entered the scene and every shader was rewritten for it; run with --lightpool)` : '';
+      const why = grew > 20 ? ` (the renderer built ${grew} more shader programs: a light entered the scene and every shader was rewritten for it; run without --no-lightpool)` : '';
       expect(sliced.frames.max <= 100 && sliced.frames.p99 <= 50, `hitch: frames while the heavy field loaded: max ${sliced.frames.max} ms (limit 100), p99 ${sliced.frames.p99} ms (limit 50)${why}`);
       expect(unsliced.frames.max >= 2 * sliced.frames.max, `hitch: the frame gate cannot fail: the unsliced run's worst frame (${unsliced.frames.max} ms) is not twice the sliced one's (${sliced.frames.max} ms)`);
     }
@@ -479,7 +479,7 @@ export async function runStreamingProbe(page, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// standalone: node scripts/streaming-probe.mjs [--lightpool] [--cycles=20] [--gpu] [--frames] [--cam-strip] [--dist=dist-check]
+// standalone: node scripts/streaming-probe.mjs [--no-lightpool] [--cycles=20] [--gpu] [--frames] [--cam-strip] [--dist=dist-check]
 // (--frames draws a frame after every update while the heavy field loads and gates the whole frame; use it with --gpu: software GL is too slow)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { chromium } = await import('playwright');
@@ -523,7 +523,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   page.on('pageerror', (e) => errors.push(String(e)));
   let code = 1;
   try {
-    await page.goto(base + (arg('lightpool') ? '?lightpool=1' : ''), { waitUntil: 'load' });
+    await page.goto(base + (arg('no-lightpool') ? '?lightpool=0' : ''), { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 500 });
     await page.click('#btn-new-game');
     await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });

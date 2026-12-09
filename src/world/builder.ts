@@ -235,7 +235,7 @@ export class WorldBuilder {
     this.cigPickups.push({ id: this.cigPickups.length, mesh: g, position: new THREE.Vector3(x, y, z), amount, label, insideCasino: inside, stolenCooldown: 0 });
   }
 
-  /** `?lightpool=1` (src/streaming/lightPool.ts): a point light is only a record here, never a scene child; the pool lends real lights to the camera. */
+  /** The light pool is on (the default; `?lightpool=0` turns it off; src/streaming/lightPool.ts): a point light is only a record here, never a scene child; the pool lends real lights to the camera. */
   pooledLights = false;
 
   light(color: number, intensity: number, distance: number, x: number, y: number, z: number, dayScale = 1): THREE.PointLight {
