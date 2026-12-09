@@ -32,7 +32,7 @@ interface Rig {
 const WARM = new THREE.Color(1, 0.93, 0.78);
 
 let glowTex: THREE.CanvasTexture | null = null;
-function glowTexture(): THREE.CanvasTexture {
+export function glowTexture(): THREE.CanvasTexture {
   if (glowTex) return glowTex;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
