@@ -575,6 +575,10 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   const p = new Parts();
   const paint = paintMat(0xffffff); // placeholder key, swapped per car
   const glass = open ? clearGlass() : GLASS();
+  // the open limo is glazed like a real stretch Escalade: a clear windshield, lightly smoked front door glass, dark privacy glass over the passenger area
+  const limoOpen = open && kind === 'limo';
+  const smoke = limoOpen ? smokedGlass() : glass;
+  const privacy = limoOpen ? privacyGlass() : glass;
   const bright = BRIGHT();
   const trim = TRIM();
   const lamps = lampMat();
@@ -618,7 +622,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
       const offr = nr.clone().multiplyScalar(0.012);
       const ry0 = kind === 'suv' ? s.belt + 0.1 : s.belt + 0.04;
       const ptsR = [V(-(cabinHalf(s, ry0) - 0.08), ry0, rwZ(ry0)), V(cabinHalf(s, ry0) - 0.08, ry0, rwZ(ry0)), V(cabinHalf(s, y1) - 0.12, y1, rwZ(y1)), V(-(cabinHalf(s, y1) - 0.12), y1, rwZ(y1))].map((q) => q.add(offr));
-      p.raw(glass, planar(ptsR, nr));
+      p.raw(privacy, planar(ptsR, nr));
     }
   }
   const frontEdge = (y: number) => wsZ(y) - 0.11;
@@ -638,7 +642,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
       const pts = [V(x(yb), yb, zb0), V(x(yb), yb, zb1), V(x(yt), yt, zt1), V(x(yt), yt, zt0)];
       const n = V(side, (cabinHalf(s, yb) - cabinHalf(s, yt)) / (yt - yb), 0).normalize();
       void nx;
-      p.raw(glass, planar(pts, n));
+      p.raw(i === cuts.length - 2 ? smoke : privacy, planar(pts, n));
     }
   }
 
@@ -717,6 +721,16 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
 
 // ---------------------------------------------------------------- rideshare cars (Waymo, Uber, Lyft)
 let clearGlassMat: THREE.MeshStandardMaterial | null = null;
+let smokedGlassMat: THREE.MeshStandardMaterial | null = null;
+let privacyGlassMat: THREE.MeshStandardMaterial | null = null;
+/** Lightly smoked glass (the front doors of a stretch limo): you still see the driver. */
+function smokedGlass(): THREE.MeshStandardMaterial {
+  return (smokedGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x2b3a4a, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.68, depthWrite: false }));
+}
+/** Dark privacy glass over a limo's passenger area. */
+function privacyGlass(): THREE.MeshStandardMaterial {
+  return (privacyGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x090c11, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.95, depthWrite: false }));
+}
 /** See-through tinted glass for the open-cabin rideshare cars (one shared transparent material). */
 function clearGlass(): THREE.MeshStandardMaterial {
   return (clearGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x4a6078, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.5, depthWrite: false }));
