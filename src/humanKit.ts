@@ -1199,6 +1199,17 @@ float pplHood() {
   float want = mix(0.3, 0.85, clamp(iExtra.w, 0.0, 1.0));
   return clamp((want - fract(pplGaitHash() * 317.9 + 0.43)) / 0.1, 0.0, 1.0);
 }
+// a night out: some of the bright tops are dark ones at night (dressier, the same lean as the hoodies' own): about a third of them by midnight,
+// picked by the person's own hash and darkened a few percent of night at a time, so nobody changes colour in one frame. Not children, jackets and
+// waistcoats (uniforms stay as issued), sequins or sashes. Rooms never set iExtra.w, so nobody indoors changes.
+vec3 pplNightTop(vec3 c) {
+  if (iExtra.x > 0.001 || pplOn(${OPT.jacket}.0) || (iColB.w > 3.5 && iColB.w < 5.5)) return c;
+  vec3 g = pow(c, vec3(0.4545));
+  float mx = max(g.r, max(g.g, g.b));
+  float vivid = smoothstep(0.45, 0.6, (mx - min(g.r, min(g.g, g.b))) / max(mx, 0.001)) * smoothstep(0.45, 0.62, mx);
+  float want = 0.45 * clamp(iExtra.w, 0.0, 1.0);
+  return mix(c, c * 0.16, vivid * clamp((want - fract(pplGaitHash() * 173.3 + 0.61)) / 0.1, 0.0, 1.0));
+}
 void pplAnim() {
   float kid = iExtra.x;
   // the stride (phase, amount) and the idle weight shift
@@ -1556,7 +1567,7 @@ export function crowdMaterial(): CrowdMaterial {
         float pslot = aPart.y;
         vec3 sc = vec3(1.0);
         if (pslot > 0.5 && pslot < 1.5) sc = pplUnpack(iColA.x);
-        else if (pslot > 1.5 && pslot < 2.5) sc = pplUnpack(iColA.y);
+        else if (pslot > 1.5 && pslot < 2.5) sc = pplNightTop(pplUnpack(iColA.y));
         else if (pslot > 2.5 && pslot < 3.5) sc = pplUnpack(iColA.z);
         else if (pslot > 3.5 && pslot < 4.5) sc = pplUnpack(iColB.y);
         else if (pslot > 4.5 && pslot < 5.5) sc = pplUnpack(iColA.w);
@@ -1566,7 +1577,7 @@ export function crowdMaterial(): CrowdMaterial {
         float cut = -10.0;
         vec4 ptd = pplTailor();
         if (pslot > 7.5 && pslot < 8.5) { sc = pplUnpack(iColA.z); cut = pplOn(${OPT.legPants}.0) ? -10.0 : pplOn(${OPT.legShorts}.0) ? ptd.z : 10.0; }
-        else if (pslot > 8.5) { sc = pplUnpack(iColA.y); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? ptd.w : 10.0; }
+        else if (pslot > 8.5) { sc = pplNightTop(pplUnpack(iColA.y)); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? ptd.w : 10.0; }
         vec4 pt2 = pplTailor2();
         vHem = vec4(0.0);
         vBot = pplUnpack(iColA.z);
@@ -1703,8 +1714,28 @@ function varySkin(hex: number, R: () => number): number {
   const c = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
   return (c(r) << 16) | (c(g) << 8) | c(b);
 }
-const CROWD_TOP = [0xff5a7a, 0x2ec4ff, 0xffc83d, 0x4de088, 0xb874ff, 0xff7b3b, 0xf2f0eb, 0x26354d, 0x111111, 0xd8352b, 0xf4f4f4, 0x1e8c5a, 0x0f0f12, 0xe8486b, 0xf4e04a, 0x6a2a8a, 0x7fb8e0, 0x8a5a3a, 0x2b3c5c, 0xc8c0a8];
-const CROWD_BOTTOM = [0x2b3c5c, 0x3b4d6b, 0x5a6f8a, 0x1a1a1e, 0x2c2b30, 0xd6cbb8, 0x8a7a5a, 0x453b31, 0x111114, 0x6a6a70, 0xf2f0eb];
+/**
+ * What the crowd wears on top, weighted like the Strip in photos: mostly black, grey, white, navy, denim, olive and khaki
+ * (about four in five), and a bright minority (about one in five, more in the June heat shots). It was a flat pick from twenty
+ * colours, eleven of them saturated primaries and none of them grey, so more than a third of the street wore a toy colour.
+ */
+const CROWD_TOP_W: ReadonlyArray<readonly [number, number]> = [
+  [0x111111, 7], [0x0f0f12, 6], // black
+  [0x2f3136, 6], [0x3d3f45, 4], // charcoal
+  [0x8c9096, 5], [0xa9adb3, 4], [0x6b6f76, 3], // heather and mid grey
+  [0xf4f4f4, 7], [0xf2f0eb, 5], [0xe8dfc8, 2], // white, off-white, cream
+  [0x26354d, 5], [0x2b3c5c, 3], // navy
+  [0x4a6a8f, 4], [0x7fb8e0, 3], // denim blue, light blue
+  [0x5b6140, 3], [0xc8c0a8, 3], [0x8a5a3a, 2], [0x6b2a30, 3], // olive, stone, brown, maroon
+  [0x2f7a78, 2], [0x7fa89a, 2], // teal, sage
+  [0xe8b4bc, 2.5], [0xc8b8e8, 1.5], // dusty pink, lavender
+  [0xd8352b, 4], [0xe8486b, 2], [0xff5a7a, 2], // red, pinks
+  [0x2e7bd8, 4], [0x2ec4ff, 1.5], // royal blue, cyan
+  [0xff7b3b, 3], [0xffc83d, 2], [0xf4e04a, 1.5], // orange, yellows
+  [0x1e8c5a, 2.5], [0x4de088, 1.5], // greens
+  [0xb874ff, 1.5], [0x6a2a8a, 1.5], // violet, purple
+];
+const CROWD_BOTTOM = [0x2b3c5c, 0x3b4d6b, 0x5a6f8a, 0x1a1a1e, 0x2c2b30, 0xd6cbb8, 0x8a7a5a, 0x453b31, 0x111114, 0x6a6a70, 0xf2f0eb, 0x4a5f7a, 0x6f7f95, 0x5b6140, 0x8c9096];
 const CROWD_SHOE = [0xe9e6de, 0xf4f4f4, 0x2a2b30, 0x111111, 0x8a5a34, 0xd23b3b, 0x3a5a9a];
 const CROWD_ACC = [0x2b2b33, 0xe8486b, 0x2e7bd8, 0xc8a070, 0x1a1a1e, 0xf2efe6, 0xd9362b, 0x28995a, 0xffffff];
 
@@ -1770,7 +1801,7 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   const baseSkin = weighted(R, CROWD_SKIN);
   let skin = varySkin(baseSkin, R);
   let hair = weighted(R, CROWD_HAIR);
-  let top = pick(CROWD_TOP);
+  let top = weighted(R, CROWD_TOP_W);
   let bottom = pick(CROWD_BOTTOM);
   let acc = pick(CROWD_ACC);
   let print: number = PRINT.plain;
@@ -1820,20 +1851,28 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
     if (R() < 0.4) face |= FACE.stubble;
   }
   if (!print) {
+    // One draw for the print, and a second for the half of everyone who might wear one: as many draws as the old mix took (a
+    // print in one person in two), so every roll after this one, and everything the crowd's stream builds after the looks, is as it
+    // was. Most of that half are plain tees now: floral 5%, stripes 8%, plaid 5% (men), logo 16% (21% of women) of everyone.
     const pr = R();
-    if (pr < 0.2) {
-      print = PRINT.floral; // Hawaiian shirts, a Strip staple
-      acc = pick([0xffe066, 0xff6b9e, 0x63f5b8, 0xffffff]);
-      if (arms === OPT.armBare) arms = OPT.armShort;
-    } else if (pr < 0.3) {
-      print = PRINT.stripes;
-      acc = pick([0xffffff, 0x111111, 0x26354d]);
-    } else if (pr < 0.36 && !female) {
-      print = PRINT.plaid;
-      acc = pick([0x111111, 0xd8352b, 0xf2f0eb]);
-    } else if (pr < 0.5) {
-      print = PRINT.logo;
-      acc = pick([0xffffff, 0x111111, 0xffc83d, 0xd8352b]);
+    if (pr < 0.5) {
+      const ar = R();
+      const ap = (a: readonly number[]) => a[Math.floor(ar * a.length) % a.length];
+      const u = pr * 2;
+      if (u < 0.1) {
+        print = PRINT.floral; // Hawaiian shirts, a Strip staple (one in twenty)
+        acc = ap([0xffe066, 0xff6b9e, 0x63f5b8, 0xffffff]);
+        if (arms === OPT.armBare) arms = OPT.armShort;
+      } else if (u < 0.26) {
+        print = PRINT.stripes;
+        acc = ap([0xffffff, 0x111111, 0x26354d]);
+      } else if (u < 0.36 && !female) {
+        print = PRINT.plaid;
+        acc = ap([0x111111, 0xd8352b, 0xf2f0eb]);
+      } else if (u < 0.68) {
+        print = PRINT.logo;
+        acc = ap([0xffffff, 0x111111, 0xffc83d, 0xd8352b]);
+      }
     }
   }
   opts |= bit(legs) | bit(arms);
