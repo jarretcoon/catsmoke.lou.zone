@@ -481,3 +481,76 @@ test('setBudget changes the limits of the next update; resetTimings zeroes only 
   run(w.loader, [at(450)]);
   assert.deepEqual(w.loader.loadedIds(), ids(2, 3, 4, 5, 6), 'no limit: everything builds in one update');
 });
+
+test('setTileRadii: tiles load and stay at their own distances, other districts keep the street band, null puts it back', () => {
+  const w = world({ cfg: { lookAheadS: 0 } });
+  // a hero district 200 m from the focus: outside the 150 m load distance, as a tile there would be
+  w.registry.add({
+    id: 'hero-far',
+    bounds: { minX: 650, maxX: 700, minZ: 0, maxZ: 100 },
+    build: function* (ctx) {
+      ctx.steps += STEPS;
+      yield 0;
+    },
+  });
+  w.loader.setTileRadii({ loadM: 350, keepM: 450 });
+  run(w.loader, [at(450)]);
+  assert.deepEqual(w.loader.wantedIds().filter((i) => i === 'hero-far'), [], 'the hero district stays under the street band');
+  assert.deepEqual(w.loader.wantedIds().slice(0, 5), ids(4, 3, 5, 2, 6), 'nearest first, as before');
+  assert.deepEqual([...w.loader.wantedIds()].sort(), ids(0, 1, 2, 3, 4, 5, 6, 7, 8).sort(), 'every tile within 350 m of the focus (tile 9 is 450 m away: kept, not wanted)');
+  w.loader.setTileRadii(null);
+  run(w.loader, [at(450)]);
+  assert.deepEqual(w.loader.wantedIds(), ids(4, 3, 5, 2, 6), 'null is the street band again, at once');
+  assert.throws(() => w.loader.setTileRadii({ loadM: 0, keepM: 10 }), /tile radii/);
+  assert.throws(() => w.loader.setTileRadii({ loadM: 100, keepM: 50 }), /tile radii/);
+  assert.throws(() => w.loader.setTileRadii({ loadM: 100, keepM: Infinity }), /tile radii/);
+});
+
+test('setTileRadii: a district that is not a tile is still let go of at the keep distance of the street band', () => {
+  const w = world({ cfg: { lookAheadS: 0, stepsPerUpdate: 1000, unloadsPerUpdate: 100 } });
+  w.registry.add({
+    id: 'hero-near',
+    bounds: { minX: 450, maxX: 480, minZ: 0, maxZ: 100 },
+    build: function* (ctx) {
+      ctx.steps += STEPS;
+      yield 0;
+    },
+  });
+  w.loader.setTileRadii({ loadM: 400, keepM: 450 });
+  run(w.loader, [at(460)], 3);
+  assert.equal(w.loader.state('hero-near'), 'loaded');
+  // 320 m away: past the street band's keep distance (250 m) and inside the tiles' (450 m)
+  run(w.loader, [at(800)], 3);
+  assert.equal(w.loader.state('hero-near'), 'unloaded', 'the hero district went');
+  assert.ok(w.loader.loadedIds().includes(tid(5)), 'the tile 200 m away stays');
+  assert.ok(w.loader.loadedIds().includes(tid(4)), 'and the tile 300 m away is kept too');
+});
+
+test('setTileRadii: tiles are kept out to their keep distance and unloaded beyond it; the look-ahead does not pull tiles in', () => {
+  const w = world({ n: 10, cfg: { lookAheadS: 8, stepsPerUpdate: 1000, unloadsPerUpdate: 100 } });
+  w.loader.setTileRadii({ loadM: 150, keepM: 250 });
+  // standing still at 450 m: tiles 2..6 (within 150 m) load
+  run(w.loader, [at(450)], 3);
+  assert.deepEqual(w.loader.loadedIds(), ids(2, 3, 4, 5, 6));
+  // moving east at 100 m/s would reach 1,250 m in 8 s: a district with a look-ahead path would pull in tiles 7 to 9; tiles are measured from the focus only
+  run(w.loader, [at(450, 100)], 3);
+  assert.deepEqual(w.loader.wantedIds(), ids(4, 3, 5, 2, 6), 'wanted is what is near the focus, not along its path');
+  // walk west to 150 m: tile 6 (600 m) is 450 m away, past the keep distance of 250: gone; tile 5 (500 m) is 350 m away: gone; tile 4 (400 m) is 250 m: kept
+  run(w.loader, [at(150)], 3);
+  assert.ok(!w.loader.loadedIds().includes(tid(6)) && !w.loader.loadedIds().includes(tid(5)));
+  assert.ok(w.loader.loadedIds().includes(tid(4)), 'exactly at the keep distance: kept');
+  assert.ok(w.loader.loadedIds().includes(tid(0)) && w.loader.loadedIds().includes(tid(1)) && w.loader.loadedIds().includes(tid(2)) && w.loader.loadedIds().includes(tid(3)));
+});
+
+test('without setTileRadii the loader does exactly what it did before: tiles and other districts share the load and keep distances', () => {
+  const a = world({ cfg: { lookAheadS: 8 } });
+  const b = world({ cfg: { lookAheadS: 8 } });
+  b.loader.setTileRadii({ loadM: 150, keepM: 250 });
+  b.loader.setTileRadii(null);
+  for (const f of [at(450, 40), at(500, 40), at(700, 0), at(120, -30)]) {
+    run(a.loader, [f], 6);
+    run(b.loader, [f], 6);
+  }
+  assert.deepEqual(b.log, a.log);
+  assert.equal(b.loader.stats().recomputes, a.loader.stats().recomputes);
+});

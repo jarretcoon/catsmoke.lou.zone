@@ -129,6 +129,13 @@ export interface DistrictLoader {
   resetTimings(): void;
   /** Change how much work an update does (the hitch gate runs the same field with no limit to show the gate can fail). Validated like the config. */
   setBudget(b: Partial<Pick<LoaderConfig, 'budgetMs' | 'stepsPerUpdate'>>): void;
+  /**
+   * The distances GENERATED TILE districts (kind 'tile') are loaded and kept at, in place of `loadM` and `keepM`, which keep applying to every other district
+   * (the street band stays 0.3 mile; the tiles reach out to the light radius of the device class). A tile's distance is measured from the focus points
+   * only, not along their look-ahead path (the tile source registers only what it wants, and a path of samples over a thousand tiles would cost milliseconds).
+   * `null` puts tiles back under `loadM` and `keepM`, which is how a loader starts. Validated like the config; the next update recomputes.
+   */
+  setTileRadii(r: { loadM: number; keepM: number } | null): void;
   /** Abort the build and unload everything (the PR check's reset, a flag turned off). */
   unloadAll(): void;
 }
@@ -195,6 +202,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   let keepSet = new Set<string>();
   let signature: number[] = [];
   let seenVersion = -1;
+  let tileRadii: { loadM: number; keepM: number } | null = null;
   let dirty = true;
   let tick = 0;
   const stats: LoaderStats = { loads: 0, unloads: 0, evictions: 0, aborts: 0, failures: 0, steps: 0, deferred: 0, recomputes: 0, waits: 0, buildMs: 0, longestStepMs: 0, longestUpdateMs: 0 };
@@ -224,7 +232,18 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
         const x = f.x + f.vx * t;
         const z = f.z + f.vz * t;
         for (const d of registry.within(x, z, cfg.keepM)) {
+          if (tileRadii && d.kind === 'tile') continue; // measured below, with the tile radii
           const dd = distanceToBounds(d.bounds, x, z);
+          const old = dist.get(d.id);
+          if (old === undefined || dd < old) dist.set(d.id, dd);
+        }
+      }
+    }
+    if (tileRadii) {
+      for (const f of focuses) {
+        for (const d of registry.within(f.x, f.z, tileRadii.keepM)) {
+          if (d.kind !== 'tile') continue;
+          const dd = distanceToBounds(d.bounds, f.x, f.z);
           const old = dist.get(d.id);
           if (old === undefined || dd < old) dist.set(d.id, dd);
         }
@@ -235,7 +254,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     const want: Array<[string, number]> = [];
     for (const [id, d] of dist) {
       keep.push(id);
-      if (d <= cfg.loadM) want.push([id, d]);
+      if (d <= (tileRadii && registry.get(id)?.kind === 'tile' ? tileRadii.loadM : cfg.loadM)) want.push([id, d]);
     }
     want.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
     wanted = want.map((w) => w[0]);
@@ -474,6 +493,11 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       if (!(next.budgetMs >= 0) || !(next.stepsPerUpdate >= 1)) throw new Error('loader: budgetMs must be 0 or more and stepsPerUpdate 1 or more');
       cfg.budgetMs = next.budgetMs;
       cfg.stepsPerUpdate = next.stepsPerUpdate;
+    },
+    setTileRadii(r) {
+      if (r !== null && !(r.loadM > 0 && r.keepM >= r.loadM && Number.isFinite(r.keepM))) throw new Error('loader: tile radii need loadM above 0 and keepM at least loadM');
+      tileRadii = r ? { loadM: r.loadM, keepM: r.keepM } : null;
+      dirty = true;
     },
     resetTimings() {
       stats.buildMs = 0;
