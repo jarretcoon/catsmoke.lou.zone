@@ -26,5 +26,5 @@ export function plantLotLamps(b: DistrictBuilder, lamps: readonly Lamp[]): void 
     b.collider(l.x - 0.18, l.x + 0.18, l.z - 0.18, l.z + 0.18, 0, POLE_H, true);
   }
   adopt(b, mg.flush(b));
-  plantLightPools(b, lamps.map((l) => [l.x, 0, l.z] as const), { radius: POOL_RADIUS_M, glow: 0.55, lift: 0.07 });
+  plantLightPools(b, lamps.map((l) => [l.x, 0, l.z] as const), { radius: POOL_RADIUS_M, glow: 1.4, lift: 0.07 });
 }

@@ -101,6 +101,17 @@ function addGable(p: ReturnType<typeof part>, cx: number, cz: number, ux: number
   tri(p, at(-Le, -De, eaveY), at(-Le, De, eaveY), at(-Le, 0, eaveY + rise * (De / D)), endCol, inside);
 }
 
+/** A rounded bush or tree crown: a stretched icosahedron (20 triangles). */
+function addBlob(p: ReturnType<typeof part>, cx: number, cy: number, cz: number, rxz: number, ry: number, col: [number, number, number], rz = rxz): void {
+  const t = (1 + Math.sqrt(5)) / 2;
+  const n = Math.hypot(1, t);
+  const base: V3[] = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
+  const v = base.map(([x, y, z]): V3 => [cx + (x / n) * rxz, cy + (y / n) * ry, cz + (z / n) * rz]);
+  const f = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+  const inside: V3 = [cx, cy, cz];
+  for (const [a, b, c] of f) tri(p, v[a], v[b], v[c], col, inside);
+}
+
 /** A four-sided spire. */
 function addSpire(p: ReturnType<typeof part>, cx: number, cz: number, w: number, y0: number, h: number, col: [number, number, number]): void {
   const k = w / 2;
@@ -145,7 +156,7 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     addBox(part(parts, 'paint'), bx, 0, bz, e.len, 4.6, 0.3, yaw, lin(0x5d5b45));
     const h = Math.min(look.height - 5.4, (e.len * 0.9) / 3.1);
     const [sx, sz] = at(0, 0.22);
-    sign('pinball-wall', sx, sz, look.height - 0.7 - h, e.len * 0.96, h, 1, 0); // the letters run the slab's whole width (photo 02)
+    sign('pinball-wall', sx, sz, look.height - 0.7 - h, e.len * 0.96, h, 1, 0.4); // the letters run the slab's whole width (photo 02)
     const [px, pz] = road(e.len * 0.3, 24);
     pole(px, pz, 13.6, 0.7, 0x3a5a8a);
     sign('pinball-pole', px, pz, 6.4, 5.6, 7.2, 2, 1.3, true);
@@ -155,9 +166,9 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     sign('hd-welcome', wx, wz, Math.max(2.6, look.height - 6.2), 6.4, 4.9, 1, 1.0);
     const [hx, hz] = at(e.len * 0.2, 0.12);
     sign('hd-shield', hx, hz, 2.6, 3.4, 2.9, 1, 1.0);
-    const [lx, lz] = at(0, 11);
-    sign('hd-letters', lx, lz, 0.25, 24, 2.4, 2, 1.4);
-    out.colliders.push({ box: [Math.min(lx - e.ux * 12, lx + e.ux * 12) - 0.4, Math.max(lx - e.ux * 12, lx + e.ux * 12) + 0.4, Math.min(lz - e.uz * 12, lz + e.uz * 12) - 0.4, Math.max(lz - e.uz * 12, lz + e.uz * 12) + 0.4], top: 2.6 });
+    const [lx, lz] = at(-e.len * 0.16, 11);
+    sign('hd-letters', lx, lz, 0.25, 32, 2.2, 2, 1.4);
+    out.colliders.push({ box: [Math.min(lx - e.ux * 16, lx + e.ux * 16) - 0.4, Math.max(lx - e.ux * 16, lx + e.ux * 16) + 0.4, Math.min(lz - e.uz * 16, lz + e.uz * 16) - 0.4, Math.max(lz - e.uz * 16, lz + e.uz * 16) + 0.4], top: 2.6 });
     const [tx, tz] = road(e.len * 0.36, 22);
     for (const s of [-1, 1]) pole(tx + e.ux * 1.6 * s, tz + e.uz * 1.6 * s, 13.8, 0.5, 0x2c2e33);
     sign('hd-shield', tx, tz, 8.2, 6.4, 5.4, 2, 1.2, true);
@@ -208,13 +219,30 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const [tx, tz] = road(e.len * 0.1, 17);
     pole(tx, tz, 9.0, 0.35, 0x4a4f55);
     sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
+    // the pink fibreglass elephant on the lawn beside the sign (1964; about 3 m to the top of the head), facing the Boulevard
+    const [elx, elz] = road(e.len * 0.1 + 7, 15);
+    const face = -side;
+    const pink = lin(0xe58bb0);
+    const pinkDark = lin(0xcf6f98);
+    addBlob(paint, elx, 1.75, elz, 1.55, 1.0, pink, 0.95); // the body, long in x
+    for (const [lx2, lz2] of [[-0.95, -0.5], [-0.95, 0.5], [0.95, -0.5], [0.95, 0.5]]) addBox(paint, elx + lx2, 0, elz + lz2, 0.5, 1.2, 0.5, 0, pinkDark);
+    addBlob(paint, elx + face * 1.6, 2.15, elz, 0.8, 0.75, pink, 0.75); // the head
+    addBox(paint, elx + face * 2.3, 0.7, elz, 0.34, 1.7, 0.34, 0, pinkDark); // the trunk, hanging
+    addBox(paint, elx + face * 2.3, 0.28, elz, 0.5, 0.4, 0.5, 0, pinkDark);
+    for (const s2 of [-1, 1]) addBlob(paint, elx + face * 1.3, 2.25, elz + s2 * 0.85, 0.12, 0.7, pinkDark, 0.55); // the ears, wide and flat
+    addBlob(paint, elx - face * 1.55, 1.95, elz, 0.14, 0.4, pinkDark, 0.14); // the tail
+    out.colliders.push({ box: [elx - 1.5, elx + 1.5, elz - 0.8, elz + 0.8], top: 2.7 });
     const [f0x, f0z] = at(-e.len / 2, 12);
     const [f1x, f1z] = at(e.len / 2, 12);
     const fl = Math.hypot(f1x - f0x, f1z - f0z);
     const steel = lin(0x8b9096);
     addBox(paint, (f0x + f1x) / 2, 1.9, (f0z + f1z) / 2, fl, 0.05, 0.05, yaw, steel);
     addBox(paint, (f0x + f1x) / 2, 0.08, (f0z + f1z) / 2, fl, 0.04, 0.04, yaw, steel);
-    for (let u = 0; u <= fl + 0.01; u += 3) addBox(paint, f0x + e.ux * u, 0, f0z + e.uz * u, 0.07, 2.0, 0.07, 0, steel);
+    for (let u = 0; u <= fl + 0.01; u += 3) addBox(paint, f0x + e.ux * u, 0, f0z + e.uz * u, 0.12, 2.0, 0.12, 0, steel);
+    addBox(paint, (f0x + f1x) / 2, 1.0, (f0z + f1z) / 2, fl, 0.05, 0.05, yaw, steel);
+    // the wire: a bar every 0.45 m reads as chain link from the road (the wire itself is too thin to draw)
+    const wire = lin(0xaeb4ba);
+    for (let u = 0.2; u <= fl; u += 0.45) addBox(paint, f0x + e.ux * u, 0.1, f0z + e.uz * u, 0.025, 1.8, 0.025, 0, wire);
     out.colliders.push({ box: [Math.min(f0x, f1x) - 0.1, Math.max(f0x, f1x) + 0.1, Math.min(f0z, f1z) - 0.1, Math.max(f0z, f1z) + 0.1], top: 2.0 });
   } else if (id === 'chapel') {
     // a steep shingled gable over the oriented box of the footprint, a square steeple at the street end, the log-post sign by the road
@@ -280,7 +308,16 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     // clipped hedges beside the doors
     for (const v of [towerV - 2.4, -3.1, 0.7]) {
       const [hx, hz] = at2(len / 2 + 0.6, v);
-      addBox(paint, hx, 0, hz, 1.3, 0.9, 0.9, yawV, lin(0x3f6b35));
+      addBlob(paint, hx, 0.5, hz, 0.75, 0.55, lin(0x3f6b35));
+    }
+    // the lawn it stands on (the real chapel sits in a garden), and the big shade trees round it
+    addBox(paint, cx, 0, cz, len + 14, 0.05, depth + 14, yawU, lin(0x62833d));
+    for (const [tu, tv, th] of [[len / 2 + 5, -depth / 2 - 4.5, 7.5], [len / 2 + 6.5, depth / 2 + 5, 6.5], [-len / 2 - 4, depth / 2 + 4, 7.0], [-len / 2 - 3.5, -depth / 2 - 3.5, 6.0]] as [number, number, number][]) {
+      const [trx, trz] = at2(tu, tv);
+      addBox(paint, trx, 0, trz, 0.4, th * 0.5, 0.4, 0, lin(0x6b5238));
+      addBlob(paint, trx, th * 0.72, trz, th * 0.42, th * 0.3, lin(0x5f8a3f));
+      addBlob(paint, trx + 0.6, th * 0.9, trz - 0.4, th * 0.3, th * 0.22, lin(0x74984a));
+      out.colliders.push({ box: [trx - 0.3, trx + 0.3, trz - 0.3, trz + 0.3], top: th * 0.6 });
     }
     // the tall pole sign by the road: dark post on a white base, the cream shield, a small bell cupola on top (look check: the old board was too small to read)
     const [px, pz] = road(Math.min(e.len * 0.3, 4), 19);

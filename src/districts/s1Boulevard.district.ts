@@ -140,7 +140,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   yield 'frontage';
   const mats = createFrontageMaterials(b.res);
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
-  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.7 : 2.2);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
   const tile = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
   const stops = stopsIn(tile, { x: cx, z: cz }, data.areas, data.roads);
   const sg = signMeshes([...front.signs, ...stopSigns(stops)], b.res);

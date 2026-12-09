@@ -350,7 +350,7 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
     g.fillText('PINBALL', 0, 0);
     g.restore();
     g.textBaseline = 'middle';
-    line('4925', w * 0.93, h * 0.055, w * 0.07, h * 0.06, '#202020');
+    line('4925', w * 0.9, h * 0.07, w * 0.11, h * 0.085, '#202020');
     return;
   }
   if (art === 'pinball-pole') {
@@ -450,12 +450,12 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
   if (art === 'hd-letters') {
     // references\S12\las-vegas-harley-davidson photo 08: gold block letters in the yard, lit from below at night
     const font = (px: number) => `900 ${px}px Arial, Helvetica, sans-serif`;
-    const px = fit('HARLEY-DAVIDSON', font, w * 0.98, h * 0.95);
+    const px = fit('LAS VEGAS HARLEY-DAVIDSON', font, w * 0.98, h * 0.95);
     g.font = font(px);
     g.fillStyle = '#6e5420';
-    g.fillText('HARLEY-DAVIDSON', w / 2 + px * 0.03, h / 2 + px * 0.04);
+    g.fillText('LAS VEGAS HARLEY-DAVIDSON', w / 2 + px * 0.03, h / 2 + px * 0.04);
     g.fillStyle = '#d2ae52';
-    g.fillText('HARLEY-DAVIDSON', w / 2, h / 2);
+    g.fillText('LAS VEGAS HARLEY-DAVIDSON', w / 2, h / 2);
     return;
   }
   if (art === 'church-sign') {

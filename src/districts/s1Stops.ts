@@ -30,7 +30,7 @@ export function plantStops(b: DistrictBuilder, stops: readonly Stop[]): void {
   const seat = b.res.material(new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.7 }));
   const panel = b.res.material(new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.6, emissive: 0xfff2cf, emissiveIntensity: 0 }));
   const basket = b.res.material(new THREE.MeshStandardMaterial({ color: 0x55595f, roughness: 0.6, metalness: 0.5, side: THREE.DoubleSide, wireframe: false }));
-  b.nightGlow(panel, 0, 1.6);
+  b.nightGlow(panel, 0, 0.9);
   for (const s of stops) {
     const yaw = Math.atan2(s.nx, s.nz);
     const [tx, tz] = tangentOf(s);
