@@ -78,7 +78,7 @@ export const PROP = { none: 0, coffee: 1, yard: 2, bags: 3, balloon: 4, iceCream
 /** Prints a shirt can carry (FLAG.print parts). */
 export const PRINT = { plain: 0, floral: 1, stripes: 2, plaid: 3, sequins: 4, sash: 5, logo: 6 } as const;
 /** Face style bits. */
-export const FACE = { shades: 1, lipstick: 2, stubble: 4, blueEyes: 8, lashes: 16 } as const;
+export const FACE = { shades: 1, lipstick: 2, stubble: 4, blueEyes: 8, lashes: 16, glasses: 32, moustache: 64, beard: 128, goatee: 256, smile: 512, grin: 1024, aged: 2048, browThick: 4096 } as const;
 
 export type HairStyle = 'short' | 'side' | 'long' | 'pony' | 'bun' | 'bald' | 'curly' | 'buzz';
 export type Hat = 'none' | 'cap' | 'wide';
@@ -152,13 +152,20 @@ function headGeo(lod: number): THREE.BufferGeometry {
       let z = p.getZ(i);
       if (y < 0) {
         const t = -y;
-        x *= 1 - 0.2 * t * t; // a jaw, not a point
+        x *= 1 - 0.15 * t * t; // a jaw, not a point (a little squarer than before)
         z *= 1 - 0.1 * t * t;
         if (z > 0) z += 0.1 * t * t * z; // the chin comes forward
       }
       if (z < 0) z *= 1.1 - 0.12 * Math.max(0, -y); // fuller back of the skull, a nape
       if (z > 0.55) z = 0.55 + (z - 0.55) * 0.72; // a flatter face
       if (Math.abs(x) > 0.75) x = Math.sign(x) * (0.75 + (Math.abs(x) - 0.75) * 0.8); // flatter temples
+      if (z > 0.3) {
+        // a brow ridge above the eyes and cheekbones under them, so the face has relief and not just paint
+        const brow = Math.max(0, 1 - Math.abs(y - 0.3) / 0.15);
+        z += 0.07 * brow * (z - 0.3);
+        const cheek = Math.max(0, 1 - Math.abs(y + 0.18) / 0.2) * Math.min(1, Math.abs(x) / 0.5);
+        x *= 1 + 0.05 * cheek * (z - 0.3);
+      }
       p.setXYZ(i, x * HEAD_R[0], y * HEAD_R[1], z * HEAD_R[2]);
     }
     g.computeVertexNormals();
@@ -296,13 +303,16 @@ function core(b: Body, female: boolean, belly = 0): void {
 }
 
 function neckAndHead(b: Body): void {
-  b.add(cyl(0.051, 0.058, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
+  b.add(cyl(0.055, 0.063, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
   b.add(headGeo(b.lod), BONE.head, SLOT.skin, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.face);
   if (b.lod === 0) {
-    // nose: bridge and tip; ears
-    b.add(ell(0.013, 0.03, 0.016, 8, 6), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.012, HEAD_C[2] + HEAD_R[2] * 0.66, -0.32);
-    b.add(ell(0.017, 0.012, 0.014, 8, 5), BONE.head, SLOT.skin, 0xf2e2dc, 0, HEAD_C[1] - 0.04, HEAD_C[2] + HEAD_R[2] * 0.74);
-    for (const s of [-1, 1]) b.add(ell(0.011, 0.027, 0.019, 8, 6), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.083, HEAD_C[1] - 0.008, HEAD_C[2] - 0.012, 0, s * 0.35, 0);
+    // nose: bridge, tip and two wings; ears
+    b.add(ell(0.0135, 0.03, 0.017, 8, 6), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.004, HEAD_C[2] + HEAD_R[2] * 0.66, -0.32);
+    b.add(ell(0.0175, 0.0125, 0.0165, 8, 5), BONE.head, SLOT.skin, 0xf2e2dc, 0, HEAD_C[1] - 0.031, HEAD_C[2] + HEAD_R[2] * 0.76);
+    for (const s of [-1, 1]) {
+      b.add(ell(0.0095, 0.009, 0.012, 6, 4), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0155, HEAD_C[1] - 0.029, HEAD_C[2] + HEAD_R[2] * 0.67);
+      b.add(ell(0.012, 0.031, 0.02, 8, 6), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.083, HEAD_C[1] - 0.008, HEAD_C[2] - 0.012, 0, s * 0.35, 0);
+    }
   } else if (b.lod === 1) b.add(ell(0.014, 0.03, 0.02, 5, 4), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.02, HEAD_C[2] + HEAD_R[2] * 0.68, -0.32);
 }
 
@@ -821,36 +831,80 @@ float pplHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.545
 float pplAA(float d) { float w = max(fwidth(d), 1e-4); return 1.0 - smoothstep(-w, w, d); }
 // d < 0 inside an ellipse of radii r around c
 float pplEll(vec2 p, vec2 c, vec2 r) { vec2 q = (p - c) / r; return (length(q) - 1.0) * min(r.x, r.y); }
+bool pplBit(float st, float n) { return mod(floor(st / n), 2.0) > 0.5; }
+// a rounded box: d < 0 inside (half sizes h, corner radius r)
+float pplBox(vec2 p, vec2 h, float r) { vec2 d = abs(p) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
 vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   vec3 q = (rest - vec3(${HEAD_C.join(', ')})) / vec3(${HEAD_R.join(', ')});
   if (q.z < 0.2) return base;
   float sx = abs(q.x);
   vec2 p = vec2(sx, q.y);
   float st = floor(style + 0.5);
-  bool shades = mod(st, 2.0) > 0.5;
-  bool lipstick = mod(floor(st / 2.0), 2.0) > 0.5;
-  bool stubble = mod(floor(st / 4.0), 2.0) > 0.5;
-  bool blue = mod(floor(st / 8.0), 2.0) > 0.5;
-  bool lashes = mod(floor(st / 16.0), 2.0) > 0.5;
+  bool shades = pplBit(st, 1.0);
+  bool lipstick = pplBit(st, 2.0);
+  bool stubble = pplBit(st, 4.0);
+  bool blue = pplBit(st, 8.0);
+  bool lashes = pplBit(st, 16.0);
+  bool glasses = pplBit(st, 32.0);
+  bool moustache = pplBit(st, 64.0);
+  bool beard = pplBit(st, 128.0);
+  bool goatee = pplBit(st, 256.0);
+  bool smile = pplBit(st, 512.0);
+  bool grin = pplBit(st, 1024.0);
+  bool aged = pplBit(st, 2048.0);
+  bool thick = pplBit(st, 4096.0);
+  vec3 hairc = aged ? mix(brow, vec3(0.7, 0.7, 0.72), 0.4) : brow;
   vec3 c = base;
-  // soft shading: sockets under the brow, cheeks, a shadow under the nose and the lower lip
-  c *= 1.0 - 0.13 * pplAA(pplEll(p, vec2(0.36, 0.1), vec2(0.24, 0.14)) + 0.04);
-  c *= 1.0 - 0.18 * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.29), vec2(0.13, 0.045)));
-  c = mix(c, c * vec3(1.06, 0.95, 0.93), 0.5 * pplAA(pplEll(p, vec2(0.5, -0.22), vec2(0.2, 0.13))));
+  // soft shading: sockets under the brow, cheeks, the sides of the nose, a shadow under the nose and the lower lip
+  c *= 1.0 - 0.15 * pplAA(pplEll(p, vec2(0.38, 0.12), vec2(0.27, 0.15)) + 0.04);
+  c *= 1.0 - 0.09 * pplAA(pplEll(p, vec2(0.17, -0.1), vec2(0.055, 0.2)) + 0.01);
+  c *= 1.0 - 0.2 * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.37), vec2(0.12, 0.035)));
+  c *= 1.0 - 0.4 * pplAA(pplEll(p, vec2(0.075, -0.3), vec2(0.032, 0.02)));
+  c *= 1.0 - 0.08 * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.62), vec2(0.16, 0.05)));
+  c = mix(c, c * vec3(1.06, 0.95, 0.93), 0.5 * pplAA(pplEll(p, vec2(0.52, -0.22), vec2(0.22, 0.14))));
   if (stubble) c = mix(c, brow * 0.9 + base * 0.1, 0.42 * smoothstep(-0.12, -0.32, q.y) * smoothstep(0.98, 0.7, sx * 1.1) * (1.0 - pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.46), vec2(0.28, 0.08)))));
-  // the mouth: a dark line, the lips around it
+  // beard, moustache and goatee in the hair colour: a beard runs from the sideburn along the jaw round the mouth
+  float tex = 0.93 + 0.12 * pplHash(floor(q.xy * 55.0));
+  if (beard) {
+    float edge = -0.3 + 0.62 * sx * sx;
+    float m = smoothstep(edge + 0.035, edge - 0.035, q.y) * smoothstep(1.06, 0.9, sx);
+    c = mix(c, hairc * tex * 0.92, m * 0.96);
+  }
+  if (goatee) c = mix(c, hairc * tex * 0.92, pplAA(pplEll(vec2(q.x, q.y + 0.66), vec2(0.0), vec2(0.16, 0.12))) * 0.95);
+  if (moustache || goatee) {
+    float mo = min(pplEll(vec2(q.x, q.y + 0.375), vec2(0.0), vec2(0.27, 0.06)), pplEll(vec2(sx, q.y + 0.41), vec2(0.17, 0.0), vec2(0.15, 0.06)));
+    c = mix(c, hairc * tex * 0.92, pplAA(mo) * 0.96);
+  }
+  // the mouth: lips (lipstick or a darker skin), a dark line that curves up in a smile, teeth in a grin
   vec2 mq = vec2(q.x, q.y + 0.46);
-  float lipW = 0.27;
-  float lips = pplAA(pplEll(mq, vec2(0.0, -0.005), vec2(lipW, lipstick ? 0.085 : 0.06)));
-  c = mix(c, lipstick ? vec3(0.42, 0.04, 0.08) : c * vec3(0.78, 0.58, 0.55), lips * (lipstick ? 0.92 : 0.75));
-  c = mix(c, vec3(0.12, 0.03, 0.03), pplAA(abs(mq.y + 0.003 * (1.0 - mq.x * mq.x * 12.0)) - 0.012 * (1.0 - smoothstep(0.17, lipW, abs(mq.x)))) * 0.9 * (1.0 - smoothstep(0.2, lipW, abs(mq.x))));
-  // brows in the hair colour, arched
-  float bx = (sx - 0.37) / 0.23;
-  float by = 0.3 + 0.045 * (1.0 - bx * bx) - 0.03 * smoothstep(-0.6, -1.0, bx);
-  float browD = max(abs(q.y - by) - 0.032 * (1.0 - 0.45 * max(bx, 0.0)), abs(bx) - 1.0);
-  c = mix(c, brow * 0.85, pplAA(browD * 0.25) * 0.95);
+  float lipW = 0.28;
+  float lips = pplAA(pplEll(mq, vec2(0.0, -0.005), vec2(lipW, lipstick ? 0.09 : 0.065)));
+  c = mix(c, lipstick ? vec3(0.42, 0.04, 0.08) : c * vec3(0.76, 0.54, 0.52), lips * (lipstick ? 0.92 : 0.8));
+  float ml = smile ? 0.05 * (mq.x / lipW) * (mq.x / lipW) - 0.014 : 0.0;
+  if (grin) {
+    float open = pplAA(pplEll(vec2(mq.x, mq.y - ml * 0.8), vec2(0.0, -0.012), vec2(0.2, 0.05)));
+    c = mix(c, vec3(0.16, 0.04, 0.05), open);
+    c = mix(c, vec3(0.93, 0.92, 0.88), open * pplAA(-(mq.y - ml * 0.8 + 0.016)) * 0.95);
+  }
+  c = mix(c, vec3(0.12, 0.03, 0.03), pplAA(abs(mq.y - ml + 0.003 * (1.0 - mq.x * mq.x * 12.0)) - 0.013 * (1.0 - smoothstep(0.17, lipW, abs(mq.x)))) * 0.9 * (1.0 - smoothstep(0.2, lipW, abs(mq.x))));
+  // brows in the hair colour, arched, down close over the eye
+  float bx = (sx - 0.38) / 0.25;
+  float by = 0.265 + 0.05 * (1.0 - bx * bx) - 0.032 * smoothstep(-0.6, -1.0, bx);
+  float bth = (thick ? 0.052 : 0.036) * (1.0 - 0.4 * max(bx, 0.0));
+  float browD = max(abs(q.y - by) - bth, abs(bx) - 1.0);
+  c = mix(c, hairc * 0.72, pplAA(browD * 0.25) * 0.96);
+  if (aged) {
+    // crow's feet, the folds from the nose to the mouth, forehead lines, bags under the eyes
+    float cf = min(min(abs(q.y - 0.085 - 0.3 * (sx - 0.6)), abs(q.y - 0.085)), abs(q.y - 0.085 + 0.3 * (sx - 0.6)));
+    c *= 1.0 - 0.2 * pplAA(max(cf - 0.006, max(0.6 - sx, sx - 0.78)));
+    float nl = abs(sx - (0.2 + (-0.28 - q.y) * 0.72));
+    c *= 1.0 - 0.26 * pplAA(max(nl - 0.01, max(abs(q.y + 0.4) - 0.12, 0.0)));
+    c *= 1.0 - 0.18 * pplAA(max(abs(q.y - 0.56 - 0.04 * q.x * q.x) - 0.008, sx - 0.5));
+    c *= 1.0 - 0.18 * pplAA(max(abs(q.y - 0.7 - 0.04 * q.x * q.x) - 0.008, sx - 0.4));
+    c *= 1.0 - 0.12 * pplAA(pplEll(p, vec2(0.38, -0.02), vec2(0.16, 0.035)));
+  }
   if (shades) {
-    vec2 lq = (p - vec2(0.37, 0.1)) / vec2(0.27, 0.15);
+    vec2 lq = (p - vec2(0.38, 0.1)) / vec2(0.28, 0.16);
     float lens = (pow(clamp(abs(lq.x), 0.0, 4.0), 3.0) + pow(clamp(abs(lq.y), 0.0, 4.0), 3.0)) - 1.0;
     float rim = pplAA(lens * 0.12 - 0.012);
     c = mix(c, vec3(0.025, 0.025, 0.03), rim);
@@ -858,18 +912,30 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
     c = mix(c, vec3(0.025), pplAA(max(abs(q.y - 0.16) - 0.022, sx - 0.12)));
     return c;
   }
-  // eyes: the white, an iris, a pupil, the lid line on top
-  vec2 eq = p - vec2(0.37, 0.085);
-  float eye = pplEll(eq, vec2(0.0), vec2(0.13, 0.056));
+  // eyes: the white, an iris, a pupil, a lid crease above, the lid line on top
+  vec2 eq = p - vec2(0.38, 0.088);
+  float eye = pplEll(eq, vec2(0.0), vec2(0.17, 0.072));
   float inEye = pplAA(eye);
-  c = mix(c, mix(base, vec3(0.8, 0.77, 0.72), 0.8), inEye);
-  vec3 iris = blue ? vec3(0.16, 0.3, 0.46) : vec3(0.2, 0.11, 0.05);
-  c = mix(c, iris, inEye * pplAA(length(eq - vec2(-0.01, -0.004)) - 0.052));
-  c = mix(c, vec3(0.02), inEye * pplAA(length(eq - vec2(-0.01, -0.004)) - 0.024));
-  c = mix(c, vec3(0.95), inEye * pplAA(length(eq - vec2(-0.028, 0.016)) - 0.01) * 0.7);
-  float lid = abs(eye + 0.004) - (lashes ? 0.011 : 0.006);
-  c = mix(c, vec3(0.05, 0.03, 0.03), pplAA(lid) * step(-0.012, eq.y) * 0.95);
-  if (lashes) c = mix(c, vec3(0.04, 0.02, 0.02), pplAA(max(abs(eq.y - 0.03 - eq.x * 0.25) - 0.012, abs(eq.x - 0.15) - 0.025)) * 0.9);
+  c *= 1.0 - 0.2 * pplAA(abs(pplEll(eq, vec2(0.0, 0.012), vec2(0.18, 0.1))) - 0.007) * step(0.02, eq.y);
+  c = mix(c, mix(base, vec3(0.86, 0.84, 0.8), 0.85), inEye);
+  vec3 iris = blue ? vec3(0.16, 0.32, 0.5) : vec3(0.24, 0.13, 0.06);
+  vec2 ic = eq - vec2(-0.012, -0.002);
+  c = mix(c, iris, inEye * pplAA(length(ic) - 0.064));
+  c = mix(c, iris * 0.55, inEye * pplAA(abs(length(ic) - 0.062) - 0.007));
+  c = mix(c, vec3(0.02), inEye * pplAA(length(ic) - 0.03));
+  c = mix(c, vec3(0.97), inEye * pplAA(length(eq - vec2(-0.034, 0.02)) - 0.011) * 0.8);
+  float lid = abs(eye + 0.004) - (lashes ? 0.013 : 0.008);
+  c = mix(c, vec3(0.05, 0.03, 0.03), pplAA(lid) * step(-0.014, eq.y) * 0.95);
+  if (lashes) c = mix(c, vec3(0.04, 0.02, 0.02), pplAA(max(abs(eq.y - 0.036 - eq.x * 0.28) - 0.013, abs(eq.x - 0.17) - 0.03)) * 0.9);
+  if (glasses) {
+    vec2 gq = p - vec2(0.4, 0.085);
+    float sd = pplBox(gq, vec2(0.22, 0.135), 0.05);
+    vec3 frame = vec3(0.06, 0.05, 0.05);
+    c = mix(c, c * 0.94 + vec3(0.035), pplAA(sd) * 0.7);
+    c = mix(c, frame, pplAA(abs(sd) - 0.015));
+    c = mix(c, frame, pplAA(max(abs(q.y - 0.12) - 0.014, sx - 0.2)));
+    c = mix(c, frame, pplAA(max(abs(q.y - 0.11) - 0.013, 0.62 - sx)));
+  }
   return c;
 }
 vec3 pplPrint(vec3 base, vec3 acc, vec3 rest, float kind) {
@@ -1195,6 +1261,11 @@ void pplPose(inout vec3 p, inout vec3 n) {
     // a child's head is big for the body (the instance scale makes the height): grow it about the neck
     p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
   }
+  if (bi == 2) {
+    float hv = fract(sin(iStyle.y * 12.9898 + iColA.w * 0.000013 + iColA.x * 0.000007) * 43758.5453);
+    vec3 hs = vec3(0.94 + 0.15 * hv, 0.96 + 0.1 * fract(hv * 13.7), 0.97 + 0.06 * fract(hv * 5.3));
+    p = vec3(0.0, 1.52, 0.0) + (p - vec3(0.0, 1.52, 0.0)) * hs;
+  }
   pplAnim();
   if (aBlend.y > 0.001) {
     // a limb's skin near a joint follows both bones (the same weights as a skinned NPC's)
@@ -1359,6 +1430,52 @@ export interface LookOverride {
   skin?: number;
   hair?: number;
 }
+/**
+ * Face features chosen from the look itself (a hash of its colours and options), so adding them leaves every other roll of a look as it was:
+ * a smile or a grin, glasses, thick brows, a beard, a goatee or a moustache on some men, and for one in seven an older face (lines, and grey
+ * hair for most of them).
+ */
+export function faceExtras(key: number, o: { female: boolean; kid?: boolean; shades: boolean }): { bits: number; grey: number } {
+  let s = (Math.imul(key | 0, 0x9e3779b1) ^ 0x85ebca6b) >>> 0 || 1;
+  const R = () => {
+    s ^= s << 13;
+    s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    s >>>= 0;
+    return s / 4294967296;
+  };
+  R();
+  R();
+  let bits = 0;
+  let grey = 0;
+  if (o.kid) {
+    if (R() < 0.55) bits |= FACE.smile;
+    if (R() < 0.25) bits |= FACE.smile | FACE.grin;
+    if (R() < 0.06 && !o.shades) bits |= FACE.glasses;
+    return { bits, grey };
+  }
+  const male = !o.female;
+  const aged = R() < 0.14;
+  if (aged) {
+    bits |= FACE.aged;
+    if (R() < 0.75) grey = [0xb8b8bc, 0xd8d8dc, 0x9a9aa0][Math.floor(R() * 3) % 3];
+  }
+  const sm = R();
+  if (sm < 0.12) bits |= FACE.smile | FACE.grin;
+  else if (sm < 0.42) bits |= FACE.smile;
+  if (!o.shades && R() < (aged ? 0.3 : 0.16)) bits |= FACE.glasses;
+  if (R() < (male ? 0.35 : 0.15)) bits |= FACE.browThick;
+  if (male) {
+    const b = R();
+    if (b < 0.1) bits |= FACE.beard;
+    else if (b < 0.17) bits |= FACE.goatee;
+    else if (b < 0.25) bits |= FACE.moustache;
+  }
+  return { bits, grey };
+}
+/** The key a look's extras are drawn from. */
+export const faceKey = (...v: number[]): number => v.reduce((a, x) => (Math.imul(a, 31) + Math.round(x * 1000)) | 0, 17);
 /** One passer-by's look: 12 floats (colours A, colours B + build + print, option bits, face bits, two spare). */
 export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length) % a.length];
@@ -1462,6 +1579,10 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
     opts |= bit(OPT.legPants) | bit(OPT.armLong) | bit(OPT.jacket);
     face = (face | FACE.shades) ^ FACE.shades;
   }
+  const fx = faceExtras(faceKey(skin, top, bottom, hair, acc, heft, opts), { female, shades: (face & FACE.shades) !== 0 });
+  face |= fx.bits;
+  if (fx.bits & (FACE.beard | FACE.goatee | FACE.moustache)) face &= ~FACE.stubble;
+  if (fx.grey && o.hair === undefined) hair = fx.grey;
   return [packHex(skin), packHex(top), packHex(bottom), packHex(hair), packHex(acc), packHex(pick(CROWD_SHOE)), heft, print, opts, face, 0, 0];
 }
 
@@ -1514,6 +1635,7 @@ export function kidLook(R: () => number): number[] {
   if (R() < 0.15 && skin > 0xe0c0a0) face |= FACE.blueEyes;
   if (top === bottom) top = 0xf2f0eb;
   opts |= bit(legs) | bit(arms);
+  face |= faceExtras(faceKey(skin, top, bottom, hair, acc, opts), { female: girl, kid: true, shades: (face & FACE.shades) !== 0 }).bits;
   return [packHex(skin), packHex(top), packHex(bottom), packHex(hair), packHex(acc), packHex(pick(KID_SHOE)), 0.88 + R() * 0.1, print, opts, face, 0, 0];
 }
 
