@@ -472,7 +472,7 @@ function npcGeometry(L: Look, seed: number, lod: number): THREE.BufferGeometry {
         for (let i = 0; i < p.g.attributes.position.count; i++) idx.push(i);
         p.g.setIndex(idx);
       }
-      for (const n of Object.keys(p.g.attributes)) if (n !== 'position' && n !== 'normal') p.g.deleteAttribute(n);
+      for (const n of Object.keys(p.g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'aW') p.g.deleteAttribute(n);
     }
     g = prepGeo(bodyGeometry(b, L.pal, L.paint));
     npcGeoCache.set(key, g);
