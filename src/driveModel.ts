@@ -28,8 +28,10 @@ export interface VehicleSpec {
   wheelbase: number;
   /** Mass in kg: who wins a crash. */
   mass: number;
-  /** How far the body leans and dives (1 = a sedan). */
+  /** How far the body leans and dives (1 = a sedan); negative leans into a turn instead of out of it (a motorcycle). */
   lean: number;
+  /** The most the body may roll, radians (0.09 unless it says otherwise: a motorcycle leans much further). */
+  rollMax?: number;
   /** Reverse speed limit, m/s. */
   reverse: number;
   /** How the engine sounds, and the horn (audio.ts). */
@@ -90,6 +92,8 @@ const SPEC: Record<string, VehicleSpec> = {
   van: { ...CAR_FEEL, name: 'van', vmax: 44, acc: 6.4, brake: 11.5, grip: 12.5, steer: 0.46, wheelbase: 3.4, mass: 2900, lean: 1.7, reverse: 8, hbSlip: 0.7, engine: 'car', horn: 'car' },
   // a full-size crew-cab pickup: an SUV's grip, more weight, a longer wheelbase
   pickup: { ...CAR_FEEL, name: 'pickup', vmax: 45, acc: 7, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 3.7, mass: 2600, lean: 1.5, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'car' },
+  // a cruiser motorcycle: light, quick, brakes at 1.1 g, steers tightly and leans into the turn (about 14 degrees at the most)
+  moto: { ...CAR_FEEL, name: 'motorcycle', vmax: 50, acc: 10, brake: 11, grip: 13, steer: 0.45, wheelbase: 1.6, mass: 330, lean: -3.2, rollMax: 0.25, reverse: 3, hbSlip: 0.8, engine: 'sport', horn: 'beep' },
   limo: { ...CAR_FEEL, name: 'limo', vmax: 38, acc: 5, brake: 11, grip: 11.5, steer: 0.5, wheelbase: 4.4, mass: 2800, lean: 1.4, reverse: 8, steerOn: 10, hbYaw: 2, hbSlip: 0.65, engine: 'car', horn: 'car' },
   // the chase vehicles: the Metro cruiser is quicker than a sedan, the Animal Control van is an SUV; both wail a siren while Lou drives them
   cruiser: { ...CAR_FEEL, name: 'Metro cruiser', vmax: 55, acc: 10.5, brake: 15, grip: 16, steer: 0.46, wheelbase: 2.9, mass: 1900, lean: 1.1, reverse: 9, engine: 'sport', horn: 'police', siren: true },
@@ -319,7 +323,8 @@ export class Drivetrain {
     this.skid += (skid - this.skid) * Math.min(1, dt * 14);
 
     // body on its springs: leans out of a turn, dives under the brakes, squats on the throttle
-    const rollT = clamp(this.aLat * 0.0075 * spec.lean, -0.09, 0.09);
+    const rollLim = spec.rollMax ?? 0.09;
+    const rollT = clamp(this.aLat * 0.0075 * spec.lean, -rollLim, rollLim);
     const pitchT = clamp(-this.aLong * 0.0034 * spec.lean, -0.07, 0.07);
     this.rollV += (80 * (rollT - this.roll) - 9 * this.rollV) * dt;
     this.roll += this.rollV * dt;

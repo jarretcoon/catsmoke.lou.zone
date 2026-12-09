@@ -1481,6 +1481,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'bus') return 'bus';
   if (kind === 'pickup') return 'pickup';
   if (kind === 'truck') return 'delivery truck';
+  if (kind === 'moto') return 'motorcycle';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
@@ -2674,6 +2675,7 @@ function step(now: number, render = true): void {
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
   catHolder.rotation.y = catYaw;
+  catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
   props.update(dt, world.colliders);
   rideshare.update(dt);
   // Moving things live outside the baked world, so the world's distance culling never sees them.
