@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { markStage } from './fatal';
 import type { BuildStep } from './vegasWorld';
 
 // Getting from the link to "Ready" fast. Everything here starts the moment the game's code runs, before the
@@ -155,6 +156,7 @@ export async function stageGap(): Promise<void> {
 /** One more step of the build, the part main.ts does after the Strip itself: counted on the bar and in the timeline (`build-step-21`…), then a turn. */
 export async function tailStep(): Promise<void> {
   progress.step++;
+  markStage(`tail-${progress.step}`);
   performance.mark(`build-step-${progress.step}`);
   showProgress(true);
   await stageGap();
@@ -179,6 +181,7 @@ export async function buildInStages<T>(steps: Generator<BuildStep, T, void>): Pr
     last = r.value;
     progress.step = last.k;
     progress.steps = last.n + TAIL_STEPS;
+    markStage(`strip-${last.k}`);
     performance.mark(`build-step-${last.k}`);
     showProgress(true);
     await stageGap();
@@ -357,6 +360,7 @@ let readyAt: number | null = null;
 export function loadingDone(): void {
   if (readyAt !== null) return;
   progress.done = true;
+  markStage('ready');
   readyAt = performance.now() / 1000;
   performance.mark('game-ready');
   document.getElementById('title-screen')?.classList.add('is-ready');
@@ -365,6 +369,7 @@ export function loadingDone(): void {
 /** Loading can't finish (Lou's model wouldn't download or parse): the progress text must stop overwriting the message. */
 export function loadingFailed(): void {
   progress.done = true;
+  markStage('ready'); // the card says what failed: the next load is not "lost"
   document.getElementById('title-screen')?.classList.add('is-failed');
 }
 

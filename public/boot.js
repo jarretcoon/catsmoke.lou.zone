@@ -204,6 +204,30 @@
     crashReport(kind, '', err && err.message ? err.message : err, '', err && err.stack);
   };
 
+  // Where the last load stopped. A phone that kills the page's web process (out of memory, a graphics crash) says nothing before it dies, and
+  // the next load of the page is the only chance to tell: the game keeps the stage it has reached (window.__catStage, our own labels:
+  // html, first, main, gl, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
+  // (pagehide) while still loading is reported by the next one as lost, with that stage. After "ready" nothing is reported.
+  window.__catStage = function (name) {
+    if (!EXTRAS.phase) return;
+    try {
+      sessionStorage.setItem('cs-stage', String(name).slice(0, 24));
+    } catch (e) {}
+  };
+  if (EXTRAS.phase) try {
+    var prevStage = sessionStorage.getItem('cs-stage');
+    var prevClean = sessionStorage.getItem('cs-clean');
+    sessionStorage.setItem('cs-clean', '0');
+    sessionStorage.setItem('cs-stage', 'html');
+    if (prevStage && prevStage !== 'ready' && prevClean !== '1') crashReport('fatal', 'crash', 'the page was lost while loading, after: ' + prevStage, '', '');
+  } catch (e) {}
+  window.addEventListener('pagehide', function () {
+    if (!EXTRAS.phase) return;
+    try {
+      sessionStorage.setItem('cs-clean', '1');
+    } catch (e) {}
+  });
+
   window.addEventListener('unhandledrejection', function (e) {
     var r = e.reason;
     crashReport('promise', '', r && r.message ? r.message : r, '', r && r.stack);

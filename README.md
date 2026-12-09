@@ -110,7 +110,11 @@ kind it was (an uncaught error, an unhandled promise, a frame of the game loop t
 start" card and which one), the game version, the kind of device, the browser and system family (like
 "chrome" and "windows", never the user agent itself), the graphics setting, the maker of the graphics card
 (like "nvidia", never the model), and how far the page got (loading, title screen or playing). Cloudflare
-adds the country.
+adds the country. A page the browser kills while it loads (an out-of-memory or graphics crash on a phone says nothing
+as it goes) is reported by the next load of the same tab: the game keeps the loading step it has reached (`markStage` in
+`src/fatal.ts`, a few labels of our own like `strip-7`, in this tab's session storage) and `public/boot.js` sends
+"the page was lost while loading, after: strip-7" as a `crash` report, once, if the last load was not left normally and
+had not reached "Ready". It is the same "how far the page got" switch.
 
 Six of those are extras beyond the error text, the browser family, the system family and the graphics card maker,
 and each is one switch: the game version, the kind of device, the graphics setting, how far the page got and the

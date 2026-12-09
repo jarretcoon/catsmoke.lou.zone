@@ -2,7 +2,7 @@ import './firstPaint';
 import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
-import { markAlive, reportCrash, showFatal, watchContext } from './fatal';
+import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
 import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -78,6 +78,7 @@ import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
 
+markStage('main'); // every module has run; main.ts's own code starts
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game-canvas');
 const gameRoot = $('game-root');
@@ -119,6 +120,7 @@ let started = false;
 
 // ---------------------------------------------------------------- renderer / scene
 let renderer: THREE.WebGLRenderer;
+markStage('gl'); // the graphics context is about to be made
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 } catch (e) {
@@ -127,6 +129,7 @@ try {
   showFatal('webgl', e instanceof Error ? e.message : String(e));
   throw e;
 }
+markStage('renderer');
 watchContext(canvas);
 // a lost context: the canvases given back after upload are drawn again (in slices) before three.js uploads them a second time
 canvas.addEventListener('webglcontextrestored', contextRestored);
@@ -2908,6 +2911,7 @@ step(performance.now(), false);
 // The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
+markStage('warm');
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
@@ -3129,4 +3133,5 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
 }
 
 // The module ran to its end: public/boot.js stops treating a stray error as "the game couldn't start".
+markStage('alive');
 markAlive();
