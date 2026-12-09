@@ -205,6 +205,7 @@ These work on the live site too, for testing (nothing is saved):
 
 - `?quality=low|medium|high|ultra|auto`: pick the graphics level for this page load. `?autoq`: let Auto adjust even under automation.
 - `?stats=0` sends no stats; `?stats=1` forces them on a dev server.
+- `?lightpool=1` (or `?lightpool=N`, 2 to 64): the light pool (`src/streaming/lightPool.ts`). The point lights stop being scene lights and N real lights (20 for `=1`) are lent to the ones the camera sees, so the shaders are written for 20 lights instead of 49. Off unless asked for; `scripts/probes/lightpool-compare.mjs` measures what it changes in the picture.
 
 `bun run dev` and the check build also expose `window.__game` (`tp(x, y, z)`, `cam(yaw, pitch, dist)`, `advance(seconds)`,
 `snap()`, `bench(n)`, `driveAt(...)`, the renderer, scene and world) and `window.__tiers` (the graphics levels, editable live). They

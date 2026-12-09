@@ -227,10 +227,13 @@ export class WorldBuilder {
     this.cigPickups.push({ id: this.cigPickups.length, mesh: g, position: new THREE.Vector3(x, y, z), amount, label, insideCasino: inside, stolenCooldown: 0 });
   }
 
+  /** `?lightpool=1` (src/streaming/lightPool.ts): a point light is only a record here, never a scene child; the pool lends real lights to the camera. */
+  pooledLights = false;
+
   light(color: number, intensity: number, distance: number, x: number, y: number, z: number, dayScale = 1): THREE.PointLight {
     const l = new THREE.PointLight(color, intensity, distance, 1.3);
     l.position.set(x, y, z);
-    this.scene.add(l);
+    if (!this.pooledLights) this.scene.add(l);
     this.lights.push({ light: l, day: intensity * dayScale, night: intensity });
     return l;
   }

@@ -36,6 +36,7 @@ import { buildInterstate } from './world/interstate';
 import { buildTMobileArea } from './world/tmobileArena';
 import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
+import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
 
 export type { CigPickup, GamblingSpot, PlatformBox, ShopSpot } from './world/builder';
 export type TimePreset = 'day' | 'sunset' | 'night' | 'auto';
@@ -103,6 +104,8 @@ export interface VegasWorldContext {
   /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
   captureSim: () => void;
   resetSim: () => void;
+  /** The light pool (`?lightpool=1`, src/streaming/lightPool.ts), null when off. */
+  lightPool: LightPool | null;
 }
 
 /** Real Deuce stops on this stretch (+ the two ends of the map). side −1 = west curb (southbound). */
@@ -178,6 +181,10 @@ export const BUILD_STEPS = 1 + DISTRICTS.length + 2;
  */
 export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, VegasWorldContext, void> {
   const b = new WorldBuilder(scene);
+  // `?lightpool=1`: the point lights become data and a small pool of real ones follows the camera (src/streaming/lightPool.ts); off = as before
+  const poolSize = poolSizeFromSearch(location.search);
+  b.pooledLights = poolSize > 0;
+  const lightPool = poolSize > 0 ? createLightPool(scene, b.lights, poolSize) : null;
   let stepNo = 0;
   const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
 
@@ -419,6 +426,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
         p.mesh.position.y = p.position.y + Math.sin(elapsed * 2.6 + p.id) * 0.08;
       }
     }
+    lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
 
   applyAtmosphere(new THREE.Vector3(), 0);
@@ -479,6 +487,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     resetSim: () => {
       for (const restore of restores) restore();
       cullTimer = 0;
+      lightPool?.reset();
     },
+    lightPool,
   };
 }
