@@ -486,6 +486,22 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
     }
     if (r.bag === 'none' && seed % 17 === 5) r.bag = 'fanny'; // about one in seventeen (one in six before), a dark belt bag
     else if (r.bag === 'none' && R() < 0.08) r.bag = 'backpack';
+    {
+      // each person's own cut of clothes (looseness, hems, dress length): the same ranges as the crowd shader draws
+      const fk = personRng(seed * 29 + 5);
+      const f1 = fk();
+      const f2 = fk();
+      const f3 = fk();
+      const q = (v: number, st = 0.02) => Math.round(v / st) * st;
+      const sh = r.legs === 'shorts';
+      r.fit = {
+        leg: q(sh ? (female ? 0.07 * f1 : 0.06 + 0.2 * f1) : female ? 0.18 * f1 * f1 : 0.03 + 0.17 * f1),
+        shirt: q(female ? -0.04 + 0.11 * f2 : 0.26 * f2 * f2),
+        hem: q(female ? 0.6 + 0.16 * f3 : 0.47 + 0.12 * f3),
+        sleeve: q(female ? 1.27 + 0.09 * f1 : 1.19 + 0.14 * f2),
+        dress: q(0.82 + 0.3 * f3),
+      };
+    }
     camera = prop === 'camera';
   }
   return { recipe: r, pal, paint, hatCol, outfit, prop, camera };
