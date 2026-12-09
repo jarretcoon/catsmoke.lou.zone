@@ -193,6 +193,19 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const districtFlag = new URLSearchParams(location.search).get('district');
   if (districtFlag === 'test') void streaming.registerTestField();
   else if (districtFlag === 'heavy') void streaming.registerTestField({ heavy: true });
+  // `?district=<name>`: the hero district file src/districts/<name>.district.ts (a lazy chunk, heroChunks.ts); none exist yet, so today this only says so
+  else if (districtFlag) void import('./streaming/heroChunks').then((m) => m.createHeroes(streaming.registry).load(districtFlag)).catch((e: unknown) => console.warn(`Streaming: ?district=${districtFlag}:`, e));
+  // `?tilepack=<folder>` (or `synth`): generated tiles from a tile pack, built around the player (packFlag.ts, a chunk that is downloaded only with the flag)
+  if (new URLSearchParams(location.search).has('tilepack')) {
+    void import('./streaming/packFlag')
+      .then(async (m) => {
+        const flag = m.parseTilePackFlag(location.search, location);
+        if (flag === null) return;
+        if ('error' in flag) console.warn(`Streaming: ${flag.error}`);
+        else await m.startTilePack(streaming, flag);
+      })
+      .catch((e: unknown) => console.warn('Streaming: the tile pack could not be read:', e));
+  }
   let stepNo = 0;
   const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
 

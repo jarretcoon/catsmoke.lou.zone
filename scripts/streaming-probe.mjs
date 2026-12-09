@@ -776,6 +776,117 @@ export async function streamingPageProbe(opts) {
     worstUpdateMs = Math.max(worstUpdateMs, worstKeep);
   }
 
+  mark('12');
+  // ---- 12. jumps (streaming PR 5b) --------------------------------------------------------------------------------------------------
+  // `ensureLoaded(x, z)` with tile data set: the place is one more focus point until the tiles around it are built, so a player far from every tile
+  // still gets the tiles of the place they are about to be at. Proves, on the real loader and host: without tile data it answers at once and adds nothing;
+  // with it, the answer comes only when the tiles within the radius are in the registry AND built, and they are the tiles near the place (not near the
+  // player); the point is let go when it answers (a player who stays away has nothing wanted at the next update) and a player who arrives at the place in
+  // the same frame keeps every one of those tiles (nothing is dropped and built again); a second ask for a place whose tiles are held is answered by the
+  // next update; a place with no tiles is answered by the next update; and taking the tile data away answers a jump that is waiting.
+  {
+    const isTileId = (id) => /^\d+\/\d+\/\d+$/.test(id);
+    const loadedTiles = () => s.loader.loadedIds().filter(isTileId);
+    const registered0 = s.registry.size; // the test field's districts have tile-like ids too: count them out
+    expect(s.hasTileData() === false, 'jumps: hasTileData before any tile data');
+    let answeredEarly = false;
+    s.ensureLoaded(1000, 1000, 800).then(() => (answeredEarly = true));
+    await sleep();
+    await sleep();
+    expect(answeredEarly, 'jumps: ensureLoaded without tile data did not answer at once');
+
+    const field = await s.registerTileField({ tiles: { cls: 'mid', governor: false } });
+    for (let i = 0; i < 2000 && !s.tiles(); i++) await sleep();
+    const layer = s.tiles();
+    expect(!!layer && s.hasTileData() === true, 'jumps: the layer did not start, or hasTileData is false with tile data set');
+    const player = { x: field.origin.x - 6000, z: field.centre.z }; // 6 km west of the field: farther than any class's light radius from every tile
+    const place = { x: field.centre.x + 300, z: field.centre.z - 200 };
+    const dist = (id, f) => {
+      const [, x, z] = id.split('/').map(Number);
+      const dx = Math.max(field.origin.x + x * field.tileM - f.x, 0, f.x - (field.origin.x + (x + 1) * field.tileM));
+      const dz = Math.max(field.origin.z + z * field.tileM - f.z, 0, f.z - (field.origin.z + (z + 1) * field.tileM));
+      return Math.hypot(dx, dz);
+    };
+    // the player alone wants nothing
+    await settle(player.x, player.z, () => false, 5);
+    expect(layer.stats().wanted === 0 && loadedTiles().length === 0, `jumps: tiles are wanted near a player who is 6 km from the field (${JSON.stringify(layer.stats())})`);
+
+    /**
+     * Asks for the place and updates (the player at `at`) until it answers; what the tiles near the place were at the moment of the answer is kept. With
+     * `arrive` the player is at the place from the very next update, as the game would have it (the answer is a promise: the code that moves the player runs
+     * before the next frame).
+     */
+    const jump = async (at, arrive = false) => {
+      let snap = null;
+      const t0 = clock();
+      s.ensureLoaded(place.x, place.z, 800).then(() => {
+        snap = layer.source.near(place.x, place.z, 800).map((t) => ({ ...t, loader: s.loader.state(t.id) }));
+      });
+      await sleep();
+      expect(snap === null, 'jumps: ensureLoaded answered before any update ran');
+      let ticks = 0;
+      let where = at;
+      for (let i = 0; i < 6000 && ticks === 0; i++) {
+        const u0 = clock();
+        s.update(1 / 60, focus.set(where.x, 1, where.z));
+        worstUpdateMs = Math.max(worstUpdateMs, clock() - u0);
+        totalUpdates++;
+        await sleep();
+        if (snap !== null) {
+          ticks = i + 1;
+          if (arrive) where = place;
+        }
+      }
+      return { ticks, snap, ms: +(clock() - t0).toFixed(0) };
+    };
+
+    // 1. a jump while the player stays 6 km away
+    const j1 = await jump(player);
+    expect(j1.ticks > 0 && j1.snap !== null, `jumps: the jump never answered (${JSON.stringify(layer.stats())})`);
+    const near1 = j1.snap || [];
+    expect(near1.length >= 4, `jumps: ${near1.length} tiles within 800 m of the place`);
+    expect(near1.every((t) => t.state === 'registered' && t.loader === 'loaded'), `jumps: it answered with tiles near the place not built: ${JSON.stringify(near1.filter((t) => t.state !== 'registered' || t.loader !== 'loaded').slice(0, 3))}`);
+    const b = layer.source.budget;
+    expect(loadedTiles().every((id) => dist(id, place) <= b.lightRadiusM), 'jumps: a tile was built that is not near the place');
+    // the point is let go: the next update with the player still away wants nothing
+    s.update(1 / 60, focus.set(player.x, 1, player.z));
+    expect(layer.stats().wanted === 0 && layer.source.near(place.x, place.z, 1e6).length === 0, `jumps: the place is still wanted after the answer (${layer.stats().wanted} tiles)`);
+    const gone1 = await settle(player.x, player.z, () => loadedTiles().length === 0 && s.loader.buildingId() === null, 6000);
+    expect(gone1 > 0, `jumps: the tiles of a finished jump are still built (${loadedTiles().length})`);
+    report.jumps = { ticksToAnswer: j1.ticks, tilesNear800m: near1.length, ms: j1.ms };
+
+    // 2. the same jump, and the player arrives before the next update after the answer: not one tile is dropped
+    const j2 = await jump(player, true);
+    expect(j2.ticks > 0 && j2.snap !== null && j2.snap.every((t) => t.state === 'registered' && t.loader === 'loaded'), 'jumps: the second jump did not answer with its tiles built');
+    const removes = layer.stats().removes;
+    const held = (j2.snap || []).map((t) => t.id);
+    await settle(place.x, place.z, () => false, 10);
+    expect(layer.stats().removes === removes, `jumps: ${layer.stats().removes - removes} tiles were dropped when the player arrived`);
+    expect(held.every((id) => s.loader.state(id) === 'loaded'), 'jumps: a tile the jump built was not kept when the player arrived');
+
+    // 3. asked again with the player at the place: answered by the next update
+    let again = false;
+    s.ensureLoaded(place.x, place.z, 800).then(() => (again = true));
+    await settle(place.x, place.z, () => again, 3);
+    expect(again, 'jumps: a second ask for a place whose tiles are held was not answered by the next update');
+
+    // 4. a place with no tiles near it is answered by the next update
+    let empty = false;
+    s.ensureLoaded(place.x - 50000, place.z, 800).then(() => (empty = true));
+    await settle(place.x, place.z, () => empty, 3);
+    expect(empty, 'jumps: a place with no tiles near it was not answered by the next update');
+
+    // 5. tile data taken away while a jump waits: it is answered without another update, and nothing of the tiles is left
+    let gone = false;
+    s.ensureLoaded(place.x + 3000, place.z, 800).then(() => (gone = true));
+    s.setTileData(null);
+    await sleep();
+    await sleep();
+    expect(gone && s.hasTileData() === false, 'jumps: a jump that was waiting when the tile data was taken away was not answered');
+    await settle(place.x, place.z, () => loadedTiles().length === 0 && s.loader.buildingId() === null, 2000);
+    expect(s.tiles() === null && loadedTiles().length === 0 && s.registry.size === registered0, `jumps: tiles are left after the data was taken away (${loadedTiles().length} built, ${s.registry.size - registered0} registered)`);
+  }
+
   g.camera.position.copy(camKeep.p);
   g.camera.quaternion.copy(camKeep.q);
   g.camera.updateMatrixWorld(true);

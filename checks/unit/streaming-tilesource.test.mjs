@@ -456,6 +456,58 @@ test('bad options are refused', () => {
   assert.deepEqual(s.radii(), { loadM: 350, keepM: 350 + S.DEFAULT_HYSTERESIS_M });
 });
 
+test('near() lists the wanted tiles within a radius of a point, nearest first, and says how far each has come', async () => {
+  const w = world({ budget: mid({ maxInFlight: 8 }), addsPerUpdate: 2 });
+  assert.deepEqual(w.source.near(50, 50, 500), [], 'before the first update nothing is wanted');
+  w.frame(at(50, 50));
+  const all = w.source.near(50, 50, 1e9);
+  assert.equal(all.length, 17, 'every wanted tile');
+  assert.ok(all.every((t) => t.state === 'pending'), 'bytes are asked for but none has answered');
+  assert.deepEqual(w.source.near(50, 50, 0).map((t) => t.id), [tid(0, 0)], 'radius 0 is the tile the point is in');
+  assert.deepEqual(w.source.near(50, 50, 120).map((t) => t.id), [tid(0, 0), tid(0, 1), tid(1, 0), tid(1, 1)], 'the tile itself (0 m), its two edge neighbours (50 m) and the corner (71 m): in the order they are wanted');
+  assert.deepEqual(w.source.near(50, 50, 50).map((t) => t.id), [tid(0, 0), tid(0, 1), tid(1, 0)], 'a tile exactly at the radius is in');
+  assert.deepEqual(w.source.near(50, 50, 49.9).map((t) => t.id), [tid(0, 0)]);
+  assert.deepEqual(w.source.near(900, 900, 100), [], 'a point far from the focus has no wanted tiles near it');
+  await w.answer();
+  w.frame(at(50, 50));
+  const some = w.source.near(50, 50, 1e9);
+  assert.equal(some.filter((t) => t.state === 'registered').length, 2, 'bytes are in for eight tiles, and the first frame adds two (addsPerUpdate)');
+  assert.equal(some.filter((t) => t.state === 'pending').length, 15, 'six more have their bytes but are not in the registry yet, the rest are being fetched: all pending');
+  assert.deepEqual(some.filter((t) => t.state === 'registered').map((t) => t.id).sort(), w.source.ids());
+  await w.run([at(50, 50)], 12);
+  assert.ok(w.source.near(50, 50, 1e9).every((t) => t.state === 'registered'), 'all in');
+  assert.deepEqual(w.source.near(50, 50, 1e9).map((t) => t.id).sort(), w.source.ids());
+});
+
+test('near() measures from the point it is given: x and z are not swapped', () => {
+  const w = world();
+  w.frame(at(50, 450));
+  assert.deepEqual(w.source.near(50, 450, 0).map((t) => t.id), [tid(0, 4)]);
+  assert.deepEqual(w.source.near(450, 50, 0), [], 'the mirror image of the focus is not wanted');
+});
+
+test('near() reports a tile that failed as failed, not as pending', async () => {
+  const w = world();
+  w.frame(at(50, 50));
+  const first = w.pending.splice(0, 1)[0];
+  first.no();
+  await w.answer();
+  const n = w.source.near(50, 50, 0);
+  assert.deepEqual(n, [{ id: tid(0, 0), state: 'failed' }]);
+  await w.run([at(50, 50)], 6); // the retry is asked again after 5 updates, answered
+  assert.deepEqual(w.source.near(50, 50, 0), [{ id: tid(0, 0), state: 'registered' }]);
+});
+
+test('near() counts several focus points: a tile wanted for either is listed', async () => {
+  const w = world();
+  w.frame(at(50, 50), at(850, 850, 'demand'));
+  const far = w.source.near(850, 850, 0);
+  assert.deepEqual(far.map((t) => t.id), [tid(8, 8)]);
+  await w.run([at(50, 50), at(850, 850, 'demand')], 14);
+  assert.equal(w.source.near(850, 850, 150).every((t) => t.state === 'registered'), true);
+  assert.ok(w.source.near(850, 850, 150).length >= 4);
+});
+
 test('the tile source stays pure: no clock, no random, no browser, and its only imports are its siblings', async () => {
   const fs = await import('node:fs');
   for (const f of ['tileSource', 'tileShape']) {
