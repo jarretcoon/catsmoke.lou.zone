@@ -1,0 +1,17 @@
+{ "_note": "S2 (Town Square) views for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Town Square's Main Street runs north-south at x -380; North Street z 5088-5110, South Street z 5271, Market Place (the oval) x -352..-183, z 5161-5214. `?district=s2` registers S1 too (the streets east of x -460 are S1's).", "views": [ 
+  {"id": "s2-aerial-site", "time": "day", "at": [ -250, 230, 5640 ], "look": [ -400, 0, 5230 ], "fov": 60 }, 
+  {"id": "s2-aerial-west", "time": "day", "at": [ -560, 200, 5600 ], "look": [ -470, 0, 5200 ], "fov": 60 }, 
+  {"id": "s2-market-north-east", "time": "day", "at": [ -337, 2.4, 5161 ], "look": [ -250, 6, 5175 ], "fov": 62 }, 
+  {"id": "s2-main-north-south", "time": "day", "at": [ -378, 2.4, 4905 ], "look": [ -380, 6, 5090 ], "fov": 62 }, 
+  {"id": "s2-north-street-east", "time": "day", "at": [ -567, 2.4, 5088 ], "look": [ -480, 6, 5088 ], "fov": 62 }, 
+  {"id": "s2-east-street-north", "time": "day", "at": [ -352, 2.4, 5206 ], "look": [ -353, 6, 5115 ], "fov": 62 }, 
+  {"id": "s2-west-street-south", "time": "day", "at": [ -415, 2.4, 5120 ], "look": [ -414, 6, 5260 ], "fov": 62 }, 
+  {"id": "s2-south-street-east", "time": "day", "at": [ -656, 2.4, 5271 ], "look": [ -540, 5, 5271 ], "fov": 62 }, 
+  {"id": "s2-south-main-north", "time": "day", "at": [ -383, 2.4, 5373 ], "look": [ -382, 6, 5280 ], "fov": 62 }, 
+  {"id": "s2-main-north-night", "time": "night", "at": [ -378, 2.4, 4905 ], "look": [ -380, 6, 5090 ], "fov": 62 }, 
+  {"id": "s2-market-night", "time": "night", "at": [ -337, 2.4, 5161 ], "look": [ -250, 6, 5175 ], "fov": 62 }, 
+  {"id": "s2-tower-north", "time": "day", "at": [ -338, 2.4, 5132 ], "look": [ -378, 9, 5095 ], "fov": 55 },
+  {"id": "s2-tower-night", "time": "night", "at": [ -338, 2.4, 5132 ], "look": [ -378, 9, 5095 ], "fov": 55 },
+  {"id": "s2-seam-west", "time": "day", "at": [ -500, 45, 5300 ], "look": [ -400, 0, 5200 ], "fov": 60 }
+ ]
+}

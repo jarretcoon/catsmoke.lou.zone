@@ -39,7 +39,13 @@ const areaOf = (r: Ring): number => {
 };
 
 /** The lot lamps of the tile (world metres, half-open) around `origin`. A lot belongs to the tile that holds its first vertex, like a building. */
-export function lotLampsIn(tile: { x0: number; x1: number; z0: number; z1: number }, origin: { x: number; z: number }, chunks: readonly AreaChunk[]): Lamp[] {
+export function lotLampsIn(
+  tile: { x0: number; x1: number; z0: number; z1: number },
+  origin: { x: number; z: number },
+  chunks: readonly AreaChunk[],
+  /** Which lots to light (the lot's centroid): the default is every lot S1 builds; S2 passes the Town Square test to light exactly the lots S1 leaves out. */
+  keep?: (a: Area, cx: number, cz: number) => boolean,
+): Lamp[] {
   const all = new Map<string, Area>();
   for (const c of chunks) for (const a of c.areas) all.set(a.id, a);
   const areas = [...all.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
@@ -55,7 +61,7 @@ export function lotLampsIn(tile: { x0: number; x1: number; z0: number; z1: numbe
       let sx = 0;
       let sz = 0;
       for (const [x, z] of p.o) { sx += x; sz += z; }
-      if (S1_EXCLUDE.some((e) => e.test(a, sx / p.o.length, sz / p.o.length))) continue;
+      if (keep ? !keep(a, sx / p.o.length, sz / p.o.length) : S1_EXCLUDE.some((e) => e.test(a, sx / p.o.length, sz / p.o.length))) continue;
       const x0 = Math.min(...p.o.map((q) => q[0]));
       const x1 = Math.max(...p.o.map((q) => q[0]));
       const z0 = Math.min(...p.o.map((q) => q[1]));

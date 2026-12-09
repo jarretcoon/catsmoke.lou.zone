@@ -5,7 +5,7 @@
 // sand, water) is drawn by every district it touches, because a golf course is bigger than a district; the polygons are identical, so the overlap shows nothing.
 // Ground is emitted in painter's order: layer, then biggest first, then id. A `building:part` stands in for the outline it lies in (OSM's own rule).
 import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
-import type { Area, AreaPoly, Box, Parts } from '../world/buildingGen.ts';
+import type { Area, AreaPoly, Box, Look, Parts } from '../world/buildingGen.ts';
 import { addHallmark } from '../world/namedGeometry.ts';
 import type { Sign } from '../world/namedPlaces.ts';
 
@@ -62,8 +62,11 @@ export interface Exclusion {
   test(a: Area, cx: number, cz: number): boolean;
 }
 
-const SOLID = new Set(['building', 'part', 'parking', 'water', 'golf', 'pitch']);
+export const SOLID = new Set(['building', 'part', 'parking', 'water', 'golf', 'pitch']);
 const NAME = (a: Area): string => (a.tags.name ?? '').toLowerCase();
+
+/** Town Square and the free-standing buildings south of it: S2's (src/districts/s2TownSquare.district.ts draws exactly the areas S1 leaves out here). Tested on the centroid. */
+export const isTownSquare = (a: Area, cx: number, cz: number): boolean => cx < 5 && cz > 4880 && cz < 5760 && SOLID.has(a.k);
 
 export const S1_EXCLUDE: Exclusion[] = [
   {
@@ -74,7 +77,7 @@ export const S1_EXCLUDE: Exclusion[] = [
   {
     name: 'town-square-s2',
     why: 'Town Square and the free-standing buildings south of it (Broken Yolk, Total Wine, Sleep Number) are S2.',
-    test: (a, cx, cz) => cx < 5 && cz > 4880 && cz < 5760 && SOLID.has(a.k),
+    test: isTownSquare,
   },
   {
     name: 'airport-east-fence-s12',
@@ -146,7 +149,17 @@ export function mostlyOnRoad(a: Area, o: [number, number], onRoad: (x: number, z
   return n >= 3 && on / n >= ROAD_COVER_SHARE;
 }
 
-export function frontageOf(tile: FrontageTile, origin: { x: number; z: number }, chunks: AreaChunk[], paths: CartPath[] = [], exclude: Exclusion[] = S1_EXCLUDE, onRoad?: (x: number, z: number) => boolean): Frontage {
+/** How a district other than the Boulevard's dresses its frontage (S2: the Mediterranean kit). Every hook is optional; S1 passes none. */
+export interface FrontageStyle {
+  /** Draws only the areas this says yes to (centroid in world metres), on top of `exclude`. */
+  include?(a: Area, cx: number, cz: number): boolean;
+  /** The look of a building that has no hallmark of its own, from the generic archetype `base`. */
+  look?(a: Area, base: Look, rnd: () => number, area: number): Look;
+  /** Extra geometry for a building the style dressed: `ring` is the outline in district-local metres. */
+  dress?(parts: Parts, ring: [number, number][], look: Look, area: number, rnd: () => number): void;
+}
+
+export function frontageOf(tile: FrontageTile, origin: { x: number; z: number }, chunks: AreaChunk[], paths: CartPath[] = [], exclude: Exclusion[] = S1_EXCLUDE, onRoad?: (x: number, z: number) => boolean, style?: FrontageStyle): Frontage {
   const all = new Map<string, Area>();
   for (const c of chunks) for (const a of c.areas) all.set(a.id, a);
   const areas = [...all.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
@@ -171,6 +184,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       if (cx >= tile.x0 && cx < tile.x1 && cz >= tile.z0 && cz < tile.z1) stats.excluded++;
       continue;
     }
+    if (style?.include && !style.include(a, cx, cz)) continue;
     if (a.k === 'building' || a.k === 'part') {
       if (cx < tile.x0 || cx >= tile.x1 || cz < tile.z0 || cz >= tile.z1) continue;
       if (superseded(a)) {
@@ -180,13 +194,16 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       const rnd = rng(hash32(a.id));
       const area = a.polys.reduce((s, p) => s + polyArea(p), 0);
       const base = lookOf(a, area, elongation(a.polys[0].o), rnd);
-      const look = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
+      const plain = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
+      const look = style?.look && !plain.hallmark ? style.look(a, plain, rnd, area) : plain;
       const posts = addBuilding(parts, a, o, look, rnd);
       if (look.hallmark) {
         const ring = a.polys[0].o.map(([x, z]): [number, number] => [x - o[0], z - o[1]]);
         const hm = addHallmark(look.hallmark, parts, ring, look, BOULEVARD_X - o[0]);
         signs.push(...hm.signs);
         colliders.push(...hm.colliders);
+      } else if (style?.dress && look !== plain) {
+        style.dress(parts, a.polys[0].o.map(([x, z]): [number, number] => [x - o[0], z - o[1]]), look, area, rnd);
       }
       stats.buildings++;
       stats.byLook[look.name] = (stats.byLook[look.name] ?? 0) + 1;
