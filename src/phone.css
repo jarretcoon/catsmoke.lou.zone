@@ -1442,6 +1442,29 @@
   max-width: min(22rem, calc(100vw - 1.2rem));
 }
 
+/*
+ * Phone held sideways: the right-hand column is the touch buttons (Bail / Brake / Honk / Jump) and the left one is the stick, so the
+ * pill sits between them, under the toasts' spot. It used to sit on the buttons and swallow the tap for the five seconds it showed.
+ * 9.6rem clears the stick, 23rem is the stick's column plus the buttons' column (206px) and the gaps.
+ */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud--touch .phone-notif {
+    right: auto;
+    left: calc(9.6rem + env(safe-area-inset-left));
+    max-width: min(22rem, calc(100vw - 23rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+  .hud--touch .phone-notif.is-in {
+    animation-name: lp-slide-pill-left;
+  }
+}
+
+@keyframes lp-slide-pill-left {
+  from {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+}
+
 .game-root.is-phone :is(.touch-stick, .touch-jump, .touch-quick) {
   visibility: hidden;
 }
