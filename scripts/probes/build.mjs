@@ -26,7 +26,12 @@ const depth = await bundle('depth-probe.js');
 const tile = await bundle('tile-probe.js');
 fs.writeFileSync(
   path.join(outDir, 'depth.html'),
-  wrap('Smoking Cat probe 1: depth at distance', 'Runs by itself (about 10 seconds). When it says DONE, tap "Copy result" and paste it into the chat. Nothing is stored or sent anywhere.', '', depth),
+  wrap(
+    'Smoking Cat probe 1: depth at distance, and what the far ring costs',
+    'Runs by itself (about 40 seconds, the phone may get warm; keep the screen on and the page in front). When it says DONE, tap "Copy result" and paste it into the chat: the first line says SEND THIS TO THE LEAD. Nothing is stored or sent anywhere.',
+    '',
+    depth,
+  ),
 );
 fs.writeFileSync(
   path.join(outDir, 'tile.html'),
