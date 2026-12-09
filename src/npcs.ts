@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chaseBeamColor } from './motionPref';
-import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
+import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
 export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water' | 'drummer';
@@ -456,6 +456,16 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
     }
     if (seed % 4 === 0) paint.face |= FACE.shades;
     if (R() < 0.2 && skin === 0xf6d3b8) paint.face |= FACE.blueEyes;
+    {
+      // smiles, glasses, thick brows, beards, older faces: drawn from the look, so no other roll moves
+      const fx = faceExtras(faceKey(seed, skin, hairCol), { female, shades: (paint.face & FACE.shades) !== 0 });
+      paint.face |= fx.bits;
+      if (fx.bits & (FACE.beard | FACE.goatee | FACE.moustache)) paint.face &= ~FACE.stubble;
+      if (fx.grey) {
+        pal.hair = fx.grey;
+        paint.brow = fx.grey;
+      }
+    }
     if (seed % 4 === 1) {
       r.hat = 'cap';
       hatCol = [0xd9362b, 0x2665d8, 0x28995a, 0xf2f2f0, 0x111111][seed % 5];
@@ -806,6 +816,11 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
     g.add(tipMesh);
   }
 
+  if (outfit === 'tourist') {
+    // head width, height and depth vary from person to person (the crowd's shader does the same)
+    const hv = personRng(seed * 7 + 3);
+    head.scale.set(0.94 + 0.15 * hv(), 0.96 + 0.1 * hv(), 0.97 + 0.06 * hv());
+  }
   return { group: g, leftArm, rightArm, leftLeg, rightLeg, head, hips, spine, leftFore, rightFore, leftShin, rightShin, cigMesh, flashMat, tipMesh, tipMouth };
 }
 
