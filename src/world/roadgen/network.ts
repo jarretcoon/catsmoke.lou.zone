@@ -18,6 +18,8 @@ export interface Net {
   pair: Map<number, { id: number; gap: number[] }>;
   /** Couplet partner (a one-way arterial of another name running the other way alongside). */
   couplet: Map<number, { id: number; gap: number[] }>;
+  /** Ways left on the ground because they are ramps that end in mid-air against a through road (see `unlanded`). */
+  flat: Set<number>;
 }
 
 export const layerOf = (w: ChunkWay): number => {
@@ -70,7 +72,7 @@ export function buildNet(ways: ChunkWay[], feats: ChunkNode[]): Net {
   const byId = new Map(sorted.map((w) => [w.id, w]));
   const nodeWays = new Map<number, number[]>();
   for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
-  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map() };
+  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), flat: new Set() };
   solveHeights(net);
   findPairs(net);
   return net;
@@ -93,13 +95,13 @@ interface Edge {
  * below ground. Each node takes the highest value any source gives (a max-plus Dijkstra), so every such way is at most as steep
  * as its grade whatever the layout, and a short connection never has a step in it. Roads and rail never lift each other.
  */
-function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1): Map<number, number> {
+function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<number>): Map<number, number> {
   const adj = new Map<number, Edge[]>();
   const link = (a: number, b: number, len: number, grade: number): void => {
     (adj.get(a) ?? adj.set(a, []).get(a)!).push({ to: b, len, grade });
   };
   for (const w of net.ways) {
-    if (w.k !== k || isDeck(w) || isUnderground(w)) continue;
+    if (w.k !== k || isDeck(w) || isUnderground(w) || blocked.has(w.id)) continue;
     const g = gradeOf(w);
     for (let i = 0; i < w.nodes.length - 1; i++) {
       const len = dist(w.pts[i], w.pts[i + 1]);
@@ -163,10 +165,60 @@ function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1): Map<number, number> {
   return best;
 }
 
+/** A road that meets a through road still higher than this (metres) has not landed there. */
+export const LANDING_TOLERANCE_M = 0.5;
+/** Only a stub counts: a connector whose end is still this share of its highest point (it covers a fifth or less of the climb), not a ramp that is a little short. */
+export const SHORT_RAMP_SHARE = 0.8;
+
+/**
+ * Roads that carry a deck's lift into the side of a through road without having come near the ground: a connector far too short for the deck at
+ * its grade, ending mid-air at a road that passes by (a 9 m service connector between East Dewey Drive and a 6.5 m deck lifted the drive by 6 m and
+ * let it down over the next 120 m). The deck stays; the connector is left on the ground, unconnected, and the through road does not move. All of
+ * these must hold, so a real overpass is untouched: the road ends in the middle of a through road that is not a ramp, and nothing else ends there (a
+ * road that continues it, or a side street at the foot of an abutment, keeps the lift going); it reaches that node still above `LANDING_TOLERANCE_M`
+ * and at least `SHORT_RAMP_SHARE` as high as its highest node; the lift reaches the node through this road. Roads only: rail (a 1.2 percent grade)
+ * and trenches keep what they had.
+ */
+function unlanded(net: Net, k: ChunkWay['k'], reach: Map<number, number>, blocked: ReadonlySet<number>): number[] {
+  const through = new Map<number, number[]>(); // node -> ways that pass through it (not as an end), not ramps, not decks
+  for (const w of net.ways) {
+    if (w.k !== k || isDeck(w) || isUnderground(w) || isLink(w) || blocked.has(w.id)) continue;
+    for (let i = 1; i < w.nodes.length - 1; i++) (through.get(w.nodes[i]) ?? through.set(w.nodes[i], []).get(w.nodes[i])!).push(w.id);
+  }
+  const out: number[] = [];
+  for (const w of net.ways) {
+    if (w.k !== k || isDeck(w) || isUnderground(w) || blocked.has(w.id) || w.nodes.length < 2) continue;
+    const g = gradeOf(w);
+    for (const end of [0, w.nodes.length - 1]) {
+      const j = w.nodes[end];
+      const r = reach.get(j) ?? 0;
+      if (r <= LANDING_TOLERANCE_M || r < SHORT_RAMP_SHARE * Math.max(...w.nodes.map((n) => reach.get(n) ?? 0))) continue;
+      const nb = end === 0 ? 1 : w.nodes.length - 2;
+      const seg = dist(w.pts[end], w.pts[nb]);
+      if (Math.abs((reach.get(w.nodes[nb]) ?? 0) - g * seg - r) > 1e-6) continue; // the lift reaches this node by another way
+      const here = through.get(j) ?? [];
+      if (here.length > 0 && (net.nodeWays.get(j) ?? []).every((id) => id === w.id || here.includes(id))) {
+        out.push(w.id);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function solveHeights(net: Net): void {
   for (const k of ['road', 'rail'] as const) {
-    const up = spread(net, k, 1);
-    const down = spread(net, k, -1);
+    const blocked = new Set<number>();
+    let up: Map<number, number>;
+    let down: Map<number, number>;
+    for (;;) {
+      up = spread(net, k, 1, blocked);
+      down = spread(net, k, -1, blocked);
+      const more = k === 'road' ? unlanded(net, k, up, blocked) : [];
+      if (!more.length) break;
+      for (const id of more) blocked.add(id);
+    }
+    for (const id of [...blocked].sort((a, b) => a - b)) net.flat.add(id);
     const into = k === 'road' ? net.h : net.hr;
     // The net of the two reaches: where a deck and a trench both reach a node (they are within about 130 m of each other) the
     // heights still change smoothly, at most twice the grade; everywhere else the grade limit holds exactly.
@@ -176,6 +228,7 @@ function solveHeights(net: Net): void {
 
 /** Heights of a way's own nodes. */
 export const heightsOf = (net: Net, w: ChunkWay): number[] => {
+  if (net.flat.has(w.id)) return w.nodes.map(() => 0);
   if (isDeck(w)) return w.nodes.map(() => deckHeight(w));
   if (isUnderground(w)) return w.nodes.map(() => -trenchDepth(w));
   const m = w.k === 'rail' ? net.hr : net.h;

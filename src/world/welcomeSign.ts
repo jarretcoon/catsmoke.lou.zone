@@ -5,7 +5,13 @@ import { noteParkedCar } from './carPool';
 import { car, mat, mesh, neonSign } from './props';
 import type { CarKind } from './props';
 import { L1, L2, Merger, canvasTex, ground, palmInto, paving, v3 } from './southKit';
+import { ownMat, ownTex } from './ownership';
 import { zFromS } from './strip';
+
+// A streamed district (districts/s1Boulevard) frees what the sign makes when it unloads: every texture and material below is made through these two (ownership.ts),
+// which hand it back untouched on the compressed Strip. A new one made with `new` or `canvasTex` directly would leak there; checks/unit/ownership.test.mjs reads this file for that.
+const ownedTex = (w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void): THREE.CanvasTexture => ownTex(canvasTex(w, h, draw));
+const ownedStd = (p?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => ownMat(new THREE.MeshStandardMaterial(p));
 
 /**
  * The "Welcome to Fabulous Las Vegas" sign (Betty Willis, Western Neon, 1959; owned by YESCO, leased to Clark
@@ -120,7 +126,7 @@ function spacedText(ctx: CanvasRenderingContext2D, text: string, cx: number, cy:
 function faceTexture(back: boolean): THREE.CanvasTexture {
   const cw = 1536;
   const ch = Math.round((cw * SIGN_H) / SIGN_W);
-  return canvasTex(cw, ch, (ctx, w, h) => {
+  return ownedTex(cw, ch, (ctx, w, h) => {
     const toPx = (p: THREE.Vector2) => [(p.x / SIGN_W + 0.5) * w, (0.5 - p.y / SIGN_H) * h] as const;
     const path = (pts: THREE.Vector2[]) => {
       ctx.beginPath();
@@ -207,7 +213,7 @@ function faceTexture(back: boolean): THREE.CanvasTexture {
 function coinAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   const S = 256;
   const draw = (glow: boolean) =>
-    canvasTex(S * 7, S, (ctx) => {
+    ownedTex(S * 7, S, (ctx) => {
       'WELCOME'.split('').forEach((ch, i) => {
         const cx = i * S + S / 2;
         const cy = S / 2;
@@ -327,7 +333,22 @@ function starOutline(): THREE.Vector2[] {
   return pts;
 }
 
-export function buildWelcomeSign(b: WorldBuilder): void {
+export interface WelcomeSignOptions {
+  /**
+   * The people and the things that need the world's own lists: the three parked photo-stop cars, the selfie pack, the two performers and the photo queue.
+   * A streamed district refuses those lists for now (districtBuilder.ts), so the real-scale sign (districts/s1Boulevard) builds without them; the compressed
+   * Strip keeps them (default true).
+   */
+  people?: boolean;
+  /**
+   * The three palms on the walk's centreline at its ends (the compressed Strip's dressing). The real walk is clear down the middle, so the real-scale sign
+   * (districts/s1Boulevard) leaves them out and plants the two tall palms that flank the sign itself (districts/s1Welcome); the Strip keeps them (default true).
+   */
+  centrePalms?: boolean;
+}
+
+export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {}): void {
+  const people = opts.people !== false;
   const zSign = zFromS(-3635); // 907.3
   const zLot0 = zFromS(-3687); // 918.9
   const zLot1 = zFromS(-3804); // 944.9
@@ -349,13 +370,13 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   b.box(0, 0, zIsl0 + 0.12, ISLAND * 2, 0.2, 0.24, curb, false, false);
   b.box(0, 0, zIsl1 - 0.12, ISLAND * 2, 0.2, 0.24, curb, false, false);
   b.box(0, 0, zLot0 - 1.2, ISLAND * 2 - 0.4, 0.15, 0.24, curb, false, false);
-  paving(b, -ISLAND + 0.24, ISLAND - 0.24, zIsl0 + 0.24, zLot0 - 1.3, '#c99878', '#a87a5c', 1.6, L1);
+  paving(b, -ISLAND + 0.24, ISLAND - 0.24, zIsl0 + 0.24, zLot0 - 1.3, '#a85a3c', '#8f4a31', 1.6, L1); // rust crushed rock (reference photo 01), not pink brick
   ground(b, -ISLAND + 0.24, ISLAND - 0.24, zLot0 - 1.1, zLot1 + 0.4, 0x2e2e33, L1, 0.85);
   ground(b, -ISLAND + 0.24, ISLAND - 0.24, zLot1 + 0.6, zIsl1 - 0.24, 0x5f7d45, L1, 0.95);
   for (let z = zLot0 + 1; z <= zLot1; z += 6.2) b.floor(-0.2, z, ISLAND * 2 - 0.8, 0.12, mat(0xdedcd4, 0.85), L2);
   // Artificial turf (2007): an oval lawn the poles stand in, edged with a low concrete band
-  const turfTex = canvasTex(128, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#4c9a34';
+  const turfTex = ownedTex(128, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#5c8a3a';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 900; i++) {
       ctx.fillStyle = i % 3 ? 'rgba(120,190,80,0.35)' : 'rgba(30,90,30,0.35)';
@@ -367,7 +388,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   const turfGeo = new THREE.CircleGeometry(1, 40);
   turfGeo.rotateX(-Math.PI / 2);
   turfGeo.scale(ISLAND - 0.36, 1, 5.4);
-  b.add(mesh(turfGeo, new THREE.MeshStandardMaterial({ map: turfTex, roughness: 0.95 }), 0, L2 + 0.012, zSign + 0.9));
+  b.add(mesh(turfGeo, ownedStd({ map: turfTex, roughness: 0.95 }), 0, L2 + 0.012, zSign + 0.9));
   const edge = new THREE.CircleGeometry(1, 40);
   edge.rotateX(-Math.PI / 2);
   edge.scale(ISLAND - 0.2, 1, 5.6);
@@ -393,15 +414,19 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     ['suv', 0x1d1f24, zLot0 + 10.2],
     ['limo', 0xf4f4f4, zLot0 + 17.6],
   ];
-  for (const [k, c, z] of parked) {
-    const cc = car(k, c);
-    bakeGroup(cc.group);
-    b.add(cc.group, -0.25, 0, z, 0);
-    noteParkedCar(b, cc.group, k, c, cc.length, b.collider(-1.2, 0.7, z - cc.length / 2, z + cc.length / 2, 0, 1.55));
+  if (people) {
+    for (const [k, c, z] of parked) {
+      const cc = car(k, c);
+      bakeGroup(cc.group);
+      b.add(cc.group, -0.25, 0, z, 0);
+      noteParkedCar(b, cc.group, k, c, cc.length, b.collider(-1.2, 0.7, z - cc.length / 2, z + cc.length / 2, 0, 1.55));
+    }
   }
-  palmInto(mg, 0, zLot1 + 4.2, 6.6, 304);
-  palmInto(mg, 0, zIsl1 - 2.2, 6.8, 303);
-  palmInto(mg, 0.2, zIsl0 + 1.6, 6.4, 301);
+  if (opts.centrePalms !== false) {
+    palmInto(mg, 0, zLot1 + 4.2, 6.6, 304);
+    palmInto(mg, 0, zIsl1 - 2.2, 6.8, 303);
+    palmInto(mg, 0.2, zIsl0 + 1.6, 6.4, 301);
+  }
 
   // ---------------------------------------------------------------- the sign
   const signG = new THREE.Group();
@@ -421,7 +446,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   const faceMat = (back: boolean) => {
     const t = faceTexture(back);
     t.anisotropy = 8;
-    const m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.55 });
+    const m = ownedStd({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.55 });
     b.nightGlow(m, 0.0, 0.5);
     return m;
   };
@@ -437,9 +462,9 @@ export function buildWelcomeSign(b: WorldBuilder): void {
 
   // Seven silver dollars across the top (front face only; from the north you see the backs of the outer ones)
   const atlas = coinAtlas();
-  const coinFace = new THREE.MeshStandardMaterial({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35, metalness: 0.25 });
+  const coinFace = ownedStd({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35, metalness: 0.25 });
   b.nightGlow(coinFace, 0.0, 1.25);
-  const reed = canvasTex(256, 8, (ctx, w, h) => {
+  const reed = ownedTex(256, 8, (ctx, w, h) => {
     for (let x = 0; x < w; x += 4) {
       ctx.fillStyle = (x / 4) % 2 ? '#7d8087' : '#d6d8dc';
       ctx.fillRect(x, 0, 4, h);
@@ -447,7 +472,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   });
   reed.wrapS = THREE.RepeatWrapping;
   reed.repeat.set(6, 1);
-  const coinRim = new THREE.MeshStandardMaterial({ map: reed, roughness: 0.3, metalness: 0.7 });
+  const coinRim = ownedStd({ map: reed, roughness: 0.3, metalness: 0.7 });
   const coinBack = mat(0xa9acb2, 0.4, 0.6);
   const R = 0.345;
   const coinZ = SIGN_D / 2 + 0.11;
@@ -515,10 +540,10 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   }
 
   // The star: red-painted metal, ridged rays, yellow neon tube around it, front and back
-  const starMat = new THREE.MeshStandardMaterial({ color: 0xe0441c, roughness: 0.5, metalness: 0.15, flatShading: true, emissive: 0xff3a10, emissiveIntensity: 0 });
+  const starMat = ownedStd({ color: 0xe0441c, roughness: 0.5, metalness: 0.15, flatShading: true, emissive: 0xff3a10, emissiveIntensity: 0 });
   b.nightGlow(starMat, 0.0, 0.32);
   signG.add(mesh(starGeometry(), starMat, FRAME_X, STAR_Y - SIGN_CY, 0, true));
-  const neonY = new THREE.MeshStandardMaterial({ color: 0xffd22a, emissive: 0xffd84a, emissiveIntensity: 0.15, roughness: 0.4 });
+  const neonY = ownedStd({ color: 0xff8a3c, emissive: 0xff6a20, emissiveIntensity: 0.15, roughness: 0.4 });
   b.nightGlow(neonY, 0.15, 1.6);
   const so = starOutline();
   for (const fz of [0.065, -0.065]) {
@@ -534,7 +559,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   b.collider(-SIGN_W / 2, SIGN_W / 2, zSign - SIGN_D / 2, zSign + SIGN_D / 2, SIGN_CY - SIGN_H / 2, SIGN_CY + SIGN_H / 2, true);
 
   // ~89 chasing bulbs ringing each face, just outside the yellow band
-  const bulbMats = [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ color: 0x4a6ad8, roughness: 0.15, metalness: 0.1, emissive: 0xffd468, emissiveIntensity: 0 }));
+  const bulbMats = [0xffc860, 0xff4a30, 0xffc860].map((glow) => ownedStd({ color: 0xf0d890, roughness: 0.15, metalness: 0.1, emissive: glow, emissiveIntensity: 0 }));
   const ring = offsetPoly(outline, 0.075);
   const bulbs = alongPerimeter(ring, 89, 0.25);
   const stalk = mat(0xb8bcc4, 0.4, 0.7);
@@ -549,7 +574,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     const k = Math.floor(t * 6) % 3;
     bulbMats.forEach((m, i) => {
       m.emissiveIntensity = night < 0.3 ? 0 : i === k ? 0.35 : 1.7;
-      m.color.setHex(night < 0.3 ? 0x4a6ad8 : 0xffe2a0);
+      m.color.setHex(night < 0.3 ? 0xf0d890 : 0xffe2a0);
     });
   });
 
@@ -559,7 +584,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   b.spot(0xfff2d8, 6, 14, new THREE.Vector3(0, 0.25, zSign + 3.4), new THREE.Vector3(0, SIGN_CY + 0.3, zSign), 0.42, 0.55, 0);
 
   // Nevada State Historical Marker beside the walk
-  const plaque = canvasTex(256, 192, (ctx, w, h) => {
+  const plaque = ownedTex(256, 192, (ctx, w, h) => {
     ctx.fillStyle = '#3a2a1a';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#c8a860';
@@ -573,13 +598,13 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     ctx.font = '13px Georgia, serif';
     ['Designed by Betty Willis', 'Erected 1959 by Western Neon', 'National Register of', 'Historic Places 2009'].forEach((l, i) => ctx.fillText(l, w / 2, 100 + i * 18));
   });
-  const plaqueM = new THREE.MeshStandardMaterial({ map: plaque, roughness: 0.6, metalness: 0.3 });
+  const plaqueM = ownedStd({ map: plaque, roughness: 0.6, metalness: 0.3 });
   b.add(mesh(new THREE.PlaneGeometry(0.62, 0.46), plaqueM, -1.62, 1.0, zSign - 2.6).rotateY(Math.PI));
   mg.beam(mat(0x3a3a3c, 0.5, 0.5), v3(-1.62, 0, zSign - 2.58), v3(-1.62, 0.8, zSign - 2.58), 0.04, 6);
 
   // Three solar trees (2014) along the walk south of the sign: a pole and one big square panel tilted to the sun
   // (kept off the east edge between z 915 and the spawn point so they never block a new game's first view)
-  const panelTex = canvasTex(64, 64, (ctx, w, h) => {
+  const panelTex = ownedTex(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#16244a';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#7d8fb4';
@@ -593,7 +618,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
       ctx.stroke();
     }
   });
-  const panel = new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.25, metalness: 0.5 });
+  const panel = ownedStd({ map: panelTex, roughness: 0.25, metalness: 0.5 });
   const steel = mat(0x9aa0a8, 0.45, 0.6);
   for (const [x, z, h] of [
     [1.62, zSign + 6.9, 4.7],
@@ -612,8 +637,8 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     mg.at(steel, pb, cx, h + 0.16, z);
     b.collider(x - 0.14, x + 0.14, z - 0.14, z + 0.14, 0, h, true);
   }
-  // Black ornamental iron fence along both edges of the walk (keeps the photo line off the traffic lanes)
-  const iron = mat(0x1a1a1c, 0.5, 0.6);
+  // Green scalloped metal railing (the real one is green, reference photo 01) along both edges of the walk (keeps the photo line off the traffic lanes)
+  const iron = mat(0x2f5a4c, 0.5, 0.3);
   for (const sx of [-1.93, 1.93]) {
     const z0 = zSign + 3.4;
     const z1 = zLot0 - 1.35;
@@ -627,7 +652,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
   }
 
   // The old McCarran Field gate pillars (1941, moved here 1948): rubble-stone posts just south of the sign, east side
-  const rubble = canvasTex(64, 128, (ctx, w, h) => {
+  const rubble = ownedTex(64, 128, (ctx, w, h) => {
     ctx.fillStyle = '#8a7a66';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 120; i++) {
@@ -639,7 +664,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
       ctx.fill();
     }
   });
-  const stoneM = new THREE.MeshStandardMaterial({ map: rubble, roughness: 0.95 });
+  const stoneM = ownedStd({ map: rubble, roughness: 0.95 });
   for (const pz of [zSign + 14.2, zSign + 19.4]) {
     const g = new THREE.BoxGeometry(1.05, 3.1, 1.05);
     mg.at(stoneM, g, 20.15, 1.55, pz, 0, true);
@@ -647,7 +672,7 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     mg.add(new THREE.SphereGeometry(0.28, 12, 8).translate(20.15, 3.58, pz), mat(0xf4ecd8, 0.4));
     b.collider(19.62, 20.68, pz - 0.53, pz + 0.53, 0, 3.3, true);
   }
-  const marker = canvasTex(256, 128, (ctx, w, h) => {
+  const marker = ownedTex(256, 128, (ctx, w, h) => {
     ctx.fillStyle = '#5a4a2a';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#c8a860';
@@ -661,13 +686,14 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     ctx.fillText('Gate pillars, 1941', w / 2, 74);
     ctx.fillText('Las Vegas Army Air Field', w / 2, 98);
   });
-  b.add(mesh(new THREE.PlaneGeometry(0.62, 0.31), new THREE.MeshStandardMaterial({ map: marker, roughness: 0.5, metalness: 0.4 }), 19.615, 1.7, zSign + 14.2).rotateY(-Math.PI / 2));
+  b.add(mesh(new THREE.PlaneGeometry(0.62, 0.31), ownedStd({ map: marker, roughness: 0.5, metalness: 0.4 }), 19.615, 1.7, zSign + 14.2).rotateY(-Math.PI / 2));
   mg.flush(b);
 
   b.zone('Welcome to Fabulous Las Vegas Sign', -ISLAND - 0.6, ISLAND + 0.6, zIsl0, zLot0 - 1.2);
   b.zone('Welcome Sign Parking Lot', -ISLAND - 0.6, ISLAND + 0.6, zLot0 - 1.2, zIsl1);
   b.zone('McCarran Field Gate Pillars', 19.2, 21.2, zSign + 12.5, zSign + 21);
   b.staticMarkers.push({ x: 0, z: zSign, color: '#ff3b3b', glyph: '★', size: 3.2 });
+  if (!people) return;
   b.pickup(1.3, 0.95, zSign + 1.2, 3, 'Welcome Sign Selfie Pack', false);
   // The regulars posing out front for tips, and the photo line waiting its turn along the west side of the walk
   // (the east side is the welcome mission's marker)
@@ -680,3 +706,6 @@ export function buildWelcomeSign(b: WorldBuilder): void {
     b.crowd.tourists.push({ pts: [[x, z], [x, z + 0.25]], prop });
   });
 }
+
+/** Where the sign stands in the compressed Strip's own metres: the shifted real-scale mount subtracts it. */
+export const WELCOME_SIGN_STRIP_Z = zFromS(-3635);

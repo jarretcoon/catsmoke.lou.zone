@@ -190,7 +190,7 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   const [zr0, zr1] = range([...vertices(d, road)].filter((v) => v[0] < 150).map((v) => v[2]));
   assert.ok(Math.abs(zr1 - zr0 - 2 * C.LANE_M) < 1e-3, `carriageway width ${zr1 - zr0}`);
   const [zm0] = range([...vertices(d, med)].filter((v) => v[0] < 150).map((v) => v[2]));
-  assert.ok(Math.abs(zm0 - 20) < 1e-3, `the median of the first segment reaches the middle of the gap (z ${zm0})`);
+  assert.ok(Math.abs(zm0 - (20 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
   const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 220).map((v) => v[2]));
   assert.ok(zm1 > zm0 + 0.5, `the second segment, where the carriageways drift apart, draws a different median (z ${zm1} against ${zm0})`);
 });

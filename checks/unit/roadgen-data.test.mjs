@@ -302,7 +302,9 @@ function staticGraph(entry) {
 }
 
 test('E2 the game is unchanged: no module outside the generator imports roadGen or the tool, and the app entry reaches none of it statically', () => {
-  const ALLOWED_IMPORTERS = []; // S1 (the first slice that draws a district) names its loader here; it must load roadGen with import() behind ?map=real
+  // S1 (the first slice that draws a district) names its loader and its paint here. The loader is only ever reached by import() behind a flag
+  // (?district=s1 now, ?map=real once streaming PR 5b lands); the next assertions check that the app entry reaches none of it statically.
+  const ALLOWED_IMPORTERS = ['src/districts/s1Boulevard.district.ts', 'src/districts/s1Median.ts', 'src/world/roadKit.ts'];
   const importers = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {

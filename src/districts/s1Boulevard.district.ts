@@ -1,0 +1,178 @@
+// S1: Las Vegas Boulevard South from Mandalay Bay Rd to the I-215 crossing, 2.1 miles, built at true scale from OpenStreetMap by the shared road
+// generator (src/world/roadGen.ts), painted by the road kit (src/world/roadKit.ts). World frame: FRAMES.md (x = -8 + E mi, z = 3,644 - N mi).
+//
+// Four districts of about half a mile each, one group at each district's own origin, so every float32 vertex is a small number (address.ts).
+// A district is a pure function of (id, version, seed) and the committed OSM chunks; the generator reads no clock and no random stream.
+//
+// Lab entry until the real-map flag lands (streaming PR 5b): `?district=s1` registers them. They are far from the compressed Strip, so a
+// normal visit loads nothing and no existing view changes.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import { buildDistrict } from '../world/roadGen.ts';
+import type { Chunk, District } from '../world/roadGen.ts';
+import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
+import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
+import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
+import { plantLightPools } from './s1Pools.ts';
+import { shifted } from './shifted.ts';
+import { withOwner } from '../world/ownership.ts';
+import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
+import { Merger, palmInto } from '../world/southKit.ts';
+import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
+
+/** The district floor is pushed this far behind everything painted on it (polygon offset units): the road meshes and, in the next slice, the ground cover and buildings. */
+const GROUND_FLOOR_OFFSET = 3;
+
+/** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
+const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+
+/** x runs -460 to 440 (the Boulevard is at -8; side streets, lots and the frontage depth), z in these bands: Mandalay Bay Rd to just north of I-215. */
+export const S1_X: [number, number] = [-460, 440];
+export const S1_Z = [2300, 3165, 4030, 4895, 5700] as const;
+/** The Welcome sign stands in the Boulevard's median at (-8, 3644) (FRAMES.md); it belongs to the third district. */
+/** Height of the planted median above the carriageways (roadgen's curb), which everything standing in it is lifted by. */
+const MEDIAN_TOP = 0.2;
+export const WELCOME_SIGN_AT = { x: -8, z: 3644 } as const;
+export const S1_IDS = ['s1-boulevard-1', 's1-boulevard-2', 's1-boulevard-3', 's1-boulevard-4'] as const;
+
+export interface S1Data {
+  roads: Chunk[];
+}
+
+let loaded: Promise<S1Data> | null = null;
+function chunks(): Promise<S1Data> {
+  loaded ??= Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())).then((roads) => ({ roads }));
+  return loaded;
+}
+
+/** The generated road data of one S1 district (no three.js: the lab and the tests read it too). */
+export function roadsOf(index: number, sets: Chunk[]): District {
+  const z0 = S1_Z[index];
+  const z1 = S1_Z[index + 1];
+  const cx = (S1_X[0] + S1_X[1]) / 2;
+  const cz = (z0 + z1) / 2;
+  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+}
+
+/** Tan desert under the district until the terrain PR (streaming PR 11) brings the real ground: a flat quad, grain from a hash, not Math.random. */
+function desertTexture(b: DistrictBuilder): THREE.Texture {
+  const canvas = b.res.canvas(256, 256);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      let h = (Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca6b)) >>> 0;
+      h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+      const n = ((h ^ (h >>> 13)) >>> 0) / 4294967296;
+      const i = (y * 256 + x) * 4;
+      img.data[i] = 176 + (n - 0.5) * 26;
+      img.data[i + 1] = 158 + (n - 0.5) * 24;
+      img.data[i + 2] = 124 + (n - 0.5) * 20;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Generator<string, void, void> {
+  const w = S1_X[1] - S1_X[0];
+  const d = S1_Z[index + 1] - S1_Z[index];
+  const ground = desertTexture(b);
+  ground.repeat.set(w / 12, d / 12);
+  b.floor(0, 0, w, d, b.res.material(new THREE.MeshStandardMaterial({ map: ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
+  b.zone('Las Vegas Boulevard South', -w / 2, w / 2, -d / 2, d / 2);
+  yield 'ground';
+
+  const cx0 = (S1_X[0] + S1_X[1]) / 2;
+  const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
+  const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
+  const generated = roadsOf(index, data.roads);
+  // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
+  const roads = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
+  yield 'roads';
+
+  const kit = createRoadKit(b.res);
+  for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+  yield 'meshes';
+
+  // lit furniture: the glowing lamp heads (and a light on each, off by day) and the signals, which cycle
+  const furn = createFurniture(roads, b.res);
+  for (const m of furn.meshes) b.add(m);
+  for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
+  for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
+  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+  b.every((_dt, t) => furn.update(t));
+  yield 'furniture';
+
+  // Poles and signal posts are solid; flat bands (road, curb, sidewalk) are the ground and need no collider.
+  const placed = new Set(roads.parts.map((p) => p.id));
+  for (const c of roads.colliders) {
+    if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
+    const [x, y, z, bw, bh, bd] = c.box;
+    b.collider(x - bw / 2, x + bw / 2, z - bd / 2, z + bd / 2, y, y + bh, bh > 1.5);
+  }
+  yield 'colliders';
+
+  const z0 = S1_Z[index];
+  const z1 = S1_Z[index + 1];
+  const cx = (S1_X[0] + S1_X[1]) / 2;
+  const cz = (z0 + z1) / 2;
+  // palms down the planted median, one every 16 m: six in ten California fan palms (s1FanPalm.ts), the rest the Strip's Canary-style palm; each solid
+  const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
+  const sx = WELCOME_SIGN_AT.x - cx;
+  const sz = WELCOME_SIGN_AT.z - cz;
+  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []);
+  if (palms.length) {
+    const mg = new Merger();
+    const fans = fanPalmMats(b);
+    for (const p of palms) {
+      if (p.seed % 10 < 6) fanPalmInto(mg, fans, p.x, p.z, p.h + 2, p.seed, 0.2);
+      else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);
+      b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
+    }
+    // low turf mounds between the palms of a row, on the crushed rock
+    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
+    for (const l of medianLawns(palms)) {
+      const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08); // a gentle berm 0.35 m above the crushed rock (0.13 m read as a flat sliver in the look check)
+      g.rotateY(-Math.atan2(l.tz, l.tx));
+      g.translate(l.x, MEDIAN_TOP - 0.1, l.z);
+      mg.add(g, turf, false);
+    }
+    adopt(b, mg.flush(b));
+  }
+  yield 'palms';
+
+  if (hasSign) {
+    // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
+    yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
+    // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
+    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false }));
+    yield 'welcome sign';
+  }
+}
+
+/** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s1` finds this file by its name prefix): registers the four S1 districts. Loads the twelve chunk files first (about 1.5 MB of JSON), so the builds themselves are synchronous. */
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const data = await chunks();
+  const ids: string[] = [];
+  for (let i = 0; i < S1_IDS.length; i++) {
+    const z0 = S1_Z[i];
+    const z1 = S1_Z[i + 1];
+    registry.add({
+      id: S1_IDS[i],
+      bounds: { minX: S1_X[0], maxX: S1_X[1], minZ: z0, maxZ: z1 },
+      origin: { x: (S1_X[0] + S1_X[1]) / 2, z: (z0 + z1) / 2 },
+      version: 1,
+      estimate: { vertices: 25000, geometryMB: 2, canvasMB: 1 },
+      build: (b) => buildBoulevard(b, i, data),
+    });
+    ids.push(S1_IDS[i]);
+  }
+  return ids;
+}

@@ -152,6 +152,29 @@ export function box(m: Mesh, cx: number, y0: number, cz: number, w: number, h: n
   m.quad(t[0], t[3], t[2], t[1]);
 }
 
+/**
+ * An upright tapered round post: an eight-sided frustum from radius `r0` at the base to `r1` at the top, capped, base centre (cx, y0, cz). Eight sides read round at street
+ * distance for 16 vertices and 22 triangles (the box it replaces was 20 and 10); a street lamp pole is steel tube, not a square column.
+ */
+export function post(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1: number, h: number): void {
+  const N = 8;
+  const y1 = y0 + h;
+  const lo: number[] = [];
+  const hi: number[] = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    lo.push(m.v(cx + r0 * c, y0, cz + r0 * s, i / N, 0));
+    hi.push(m.v(cx + r1 * c, y1, cz + r1 * s, i / N, h));
+  }
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    m.quad(lo[i], hi[i], hi[j], lo[j]);
+  }
+  for (let i = 1; i < N - 1; i++) m.tri(hi[0], hi[i + 1], hi[i]); // the cap shares the ring's vertices: 16 vertices a post, not 24
+}
+
 /** A flat panel facing +normal side, centred at (cx, cy, cz), width along the panel's own x, height along y, with a UV rectangle. */
 export function panel(m: Mesh, cx: number, cy: number, cz: number, w: number, h: number, yaw: number, uv: [number, number, number, number], flip = false): void {
   const c = Math.cos(yaw);
