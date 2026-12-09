@@ -67,6 +67,7 @@ const R = {
   screen: [256, 416, 384, 480],
   screenMap: [384, 416, 512, 480],
   zoox: [0, 464, 256, 512],
+  route: [256, 480, 512, 512], // the RTC route bus's LED sign
 } as const satisfies Record<string, Rect>;
 
 /** A rounded "W" in Waymo's teal-to-blue (drawn, not copied): three strokes meeting in two valleys. */
@@ -243,6 +244,8 @@ function atlas(): THREE.CanvasTexture {
   text(R.animal, 'ANIMAL CONTROL', '#2d5a2d', 'bold 44px system-ui, sans-serif', -4);
   fill(R.rtc, '#101114');
   text(R.rtc, 'DEUCE', '#e5b54a', 'italic bold 44px Georgia, serif');
+  fill(R.route, '#07080a');
+  text(R.route, 'RTC  •  DOWNTOWN', '#ffb21c', 'bold 22px "Courier New", monospace');
   paintRideshare(ctx, fill, text);
   atlasTex = new THREE.CanvasTexture(c);
   atlasTex.colorSpace = THREE.SRGBColorSpace;
@@ -464,12 +467,15 @@ interface Spec {
   tumble: number; // cabin inset per side
   posts: number[]; // window split positions (B / C / limo pillars)
   taper: number; // cabin narrows toward the roof
+  seatR?: number; // where the rear bench sits when the cabin is open (default: just ahead of the rear window; a wagon's falls short of that)
+  seat?: [number, number, number]; // where Lou sits at the wheel when the body is not a car's (a bus's driver seat)
 }
 
 const SPECS: Record<BodyKind, Spec> = {
   sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
-  taxi: { L: 4.75, W: 1.85, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.5, ws0: 0.98, ws1: 0.2, rw1: -0.9, rw0: -1.45, wr: 0.34, wf: 1.45, wb: -1.45, tumble: 0.07, posts: [-0.32], taper: 0.13 },
+  // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
+  taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
   limo: { L: 7.6, W: 1.92, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 2.45, ws1: 1.72, rw1: -2.4, rw0: -2.95, wr: 0.35, wf: 2.9, wb: -2.85, tumble: 0.07, posts: [1.05, -0.35, -1.75], taper: 0.12 },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
@@ -478,6 +484,8 @@ const SPECS: Record<BodyKind, Spec> = {
   ipace: { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -1.42, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 },
   // Waymo Ojai (the Zeekr-built minivan on the Strip since 2026): tall glass box, stubby nose, upright tail
   ojai: { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05 },
+  // RTC route bus (a rigid 40-footer): flat nose, window band to the roof header, rear engine; the driver sits front left
+  bus: { L: 12.2, W: 2.6, clear: 0.3, nose: 1.0, belt: 1.22, deck: 1.22, roof: 3.3, ws0: 5.9, ws1: 5.9, rw1: -5.9, rw0: -5.9, wr: 0.56, wf: 3.9, wb: -3.34, tumble: 0.04, posts: [4.6], taper: 0, seat: [0.74, 1.22, 4.85] },
 };
 
 const lerp = THREE.MathUtils.lerp;
@@ -737,7 +745,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
   const zF = s.posts[0];
-  const zR = rwAt(s, s.belt) + 0.42;
+  const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   for (const x of [-0.42, 0.42]) {
     p.add(seat, new THREE.BoxGeometry(0.5, 0.62, 0.12), x, s.belt + 0.08, zF - 0.06, -0.16);
@@ -969,6 +977,217 @@ export function buildRideshareCar(model: RideModel, brand: RideBrand, color: num
   return { group, length: s.L, lidar, hazard, led, seat: geo.seat.clone() };
 }
 
+// ---------------------------------------------------------------- RTC route bus (a rigid 40-footer: New Flyer / Gillig style)
+/** A wavy band along one side: flat underneath, a sine crest on top (the blue wave of the RTC livery). */
+function waveBand(side: number, z0: number, z1: number, yBase: number, yTop: number, amp: number, waves: number): THREE.BufferGeometry {
+  const pts: THREE.Vector3[] = [V(side, yBase, z0), V(side, yBase, z1)];
+  const n = 24;
+  for (let i = n; i >= 0; i--) {
+    const z = lerp(z0, z1, i / n);
+    pts.push(V(side, yTop + Math.sin((i / n) * waves * Math.PI * 2) * amp, z));
+  }
+  return planar(pts, V(Math.sign(side), 0, 0));
+}
+
+/**
+ * The bus: white body, black window band, blue wave and a red band under the roof, doors on the curb (right) side,
+ * rear engine grille and the radiator box on the roof. `open` hollows the window band (pillars, clear glass, seats and a
+ * driver's cab) for the bus Lou drives; `apart` leaves the wheels out (fitBusWheels).
+ */
+function buildBusBody(s: Spec, open: boolean, apart: boolean): Parts {
+  const p = new Parts();
+  const paint = paintMat(0xffffff); // swapped per bus
+  const blue = paintMat(0x1d5aa8);
+  const red = paintMat(0xc72733);
+  const glass = open ? clearGlass() : GLASS();
+  const panes = open ? glass : std(0x6f89a6, 0.1, 0.5); // the side windows: a lighter tint than the windscreen, so the band reads as glass
+  const trim = TRIM();
+  const bright = BRIGHT();
+  const lamps = lampMat();
+  const hl = s.L / 2;
+  const hw = s.W / 2;
+  const belt = s.belt;
+  const top = 2.78; // the window band ends here; the header (white, with the livery) takes it to the roof
+  const sx = hw - 0.04; // the window band's outer face
+
+  // ---- lower body with the wheel arches
+  const sh = new THREE.Shape();
+  sh.moveTo(hl - 0.3, s.clear);
+  sh.quadraticCurveTo(hl + 0.02, s.clear, hl + 0.02, s.clear + 0.3);
+  sh.lineTo(hl + 0.02, belt - 0.15);
+  sh.quadraticCurveTo(hl + 0.02, belt, hl - 0.15, belt);
+  sh.lineTo(-hl + 0.15, belt);
+  sh.quadraticCurveTo(-hl - 0.02, belt, -hl - 0.02, belt - 0.15);
+  sh.lineTo(-hl - 0.02, s.clear + 0.3);
+  sh.quadraticCurveTo(-hl - 0.02, s.clear, -hl + 0.3, s.clear);
+  const arch = (cz: number) => {
+    const ra = s.wr + 0.1;
+    sh.lineTo(cz - ra, s.clear);
+    sh.lineTo(cz - ra, s.wr);
+    for (let i = 1; i <= 8; i++) {
+      const a = Math.PI - (i / 8) * Math.PI;
+      sh.lineTo(cz + Math.cos(a) * ra, s.wr + Math.sin(a) * ra);
+    }
+    sh.lineTo(cz + ra, s.clear);
+  };
+  arch(s.wb);
+  arch(s.wf);
+  sh.closePath();
+  p.raw(paint, smooth(extrudeSide(sh, s.W, 0.08, 2, 4)));
+  // black rocker panel and bumpers
+  for (const side of [-1, 1]) p.add(trim, new THREE.BoxGeometry(0.03, 0.1, s.wf - s.wb - 2 * (s.wr + 0.2)), side * (hw + 0.002), s.clear + 0.1, (s.wf + s.wb) / 2);
+  p.add(trim, new RoundedBoxGeometry(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, hl - 0.03);
+  p.add(trim, new RoundedBoxGeometry(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, -hl + 0.03);
+
+  // ---- header: the white band under the roof that carries the livery
+  p.add(paint, new RoundedBoxGeometry(s.W - 0.02, s.roof - top, s.L - 0.24, 2, 0.12), 0, (top + s.roof) / 2, 0);
+  for (const side of [-1, 1]) {
+    const x = side * (hw - 0.01 + 0.006);
+    p.raw(blue, waveBand(x, -5.5, 5.5, s.roof - 0.27, s.roof - 0.12, 0.05, 5));
+    p.raw(red, planar([V(x, top + 0.13, -5.7), V(x, top + 0.13, 5.7), V(x, top + 0.25, 5.7), V(x, top + 0.25, -5.7)], V(side, 0, 0)));
+  }
+  // front header: the same blue wave across the nose, the route sign under it
+  p.raw(blue, planar([V(-hw + 0.3, s.roof - 0.22, hl - 0.11), V(hw - 0.3, s.roof - 0.22, hl - 0.11), V(hw - 0.3, s.roof - 0.1, hl - 0.11), V(-hw + 0.3, s.roof - 0.1, hl - 0.11)], V(0, 0, 1)));
+  p.raw(lamps, aquad(V(0, top + 0.17, hl - 0.108), ...FRONT(0.85, 0.11), R.route));
+
+  // ---- window band: solid black with dark glass over it, or hollow with pillars and clear glass
+  const doors: Array<[number, number]> = [[4.3, 5.4], [-1.0, 0.1]]; // front door (ahead of the front axle) and the middle door, on the curb side (-x)
+  const zs = [-5.75, -4.55, -3.35, -2.15, -1.0, 0.1, 1.1, 2.3, 3.5, 4.3, 5.4, 5.75]; // pillars; the panes run between them
+  const pillar = new THREE.BoxGeometry(0.07, top - belt - 0.02, 0.12);
+  if (!open) {
+    p.add(trim, new THREE.BoxGeometry(2 * sx, top - belt, s.L - 0.5), 0, (belt + top) / 2, 0);
+  } else {
+    // hollow: pillars carry the roof, the rear wall is solid
+    p.add(trim, new THREE.BoxGeometry(2 * sx, top - belt, 0.12), 0, (belt + top) / 2, -hl + 0.12);
+  }
+  for (const side of [-1, 1]) {
+    const x = side * (sx + (open ? 0.015 : 0.006));
+    for (const z of zs) p.add(paint, pillar, side * (sx - 0.02), (belt + top) / 2, z);
+    // panes between the pillars (the curb side skips the doors)
+    for (let i = 0; i < zs.length - 1; i++) {
+      const a = zs[i] + 0.04;
+      const b = zs[i + 1] - 0.04;
+      if (side < 0 && doors.some(([d0, d1]) => Math.abs(zs[i] - d0) < 1e-6 && Math.abs(zs[i + 1] - d1) < 1e-6)) continue;
+      p.raw(panes, planar([V(x, belt + 0.1, a), V(x, belt + 0.1, b), V(x, top - 0.08, b), V(x, top - 0.08, a)], V(side, 0, 0)));
+    }
+  }
+  // curb-side doors: two glass leaves, black frame, a bright centre post
+  for (const [z0, z1] of doors) {
+    const x = -(hw + 0.008);
+    const zm = (z0 + z1) / 2;
+    // frame: header and sill bars and a post at each edge (the closed build's black band shows between them, the open one is see-through)
+    p.add(trim, new THREE.BoxGeometry(0.04, 0.1, z1 - z0 + 0.1), x, top - 0.05, zm);
+    p.add(trim, new THREE.BoxGeometry(0.04, 0.12, z1 - z0 + 0.1), x, 0.58, zm);
+    for (const z of [z0, z1]) p.add(trim, new THREE.BoxGeometry(0.04, top - 0.55, 0.07), x, (top + 0.55) / 2, z);
+    for (const [a, b] of [[z0 + 0.04, zm - 0.02], [zm + 0.02, z1 - 0.04]] as const) {
+      p.raw(panes, planar([V(x, 0.62, a), V(x, 0.62, b), V(x, top - 0.1, b), V(x, top - 0.1, a)], V(-1, 0, 0)));
+    }
+    p.add(bright, new THREE.BoxGeometry(0.025, top - 0.7, 0.025), x - 0.02, (top + 0.62) / 2, zm);
+  }
+  // windscreen (one big pane across the nose) and the rear wall
+  p.raw(glass, planar([V(-sx + 0.1, belt + 0.1, hl - 0.2), V(sx - 0.1, belt + 0.1, hl - 0.2), V(sx - 0.1, top - 0.06, hl - 0.2), V(-sx + 0.1, top - 0.06, hl - 0.2)], V(0, 0, 1)));
+  p.add(trim, new THREE.BoxGeometry(0.06, top - belt, 0.06), 0, (belt + top) / 2, hl - 0.2);
+  p.add(paint, new THREE.BoxGeometry(2 * sx, top - belt, 0.16), 0, (belt + top) / 2, -hl + 0.04);
+  // rear engine grille, high on the tail
+  p.add(trim, new RoundedBoxGeometry(1.7, 1.0, 0.05, 1, 0.03), -0.1, 1.95, -hl - 0.02);
+  for (let i = 0; i < 6; i++) p.add(bright, new THREE.BoxGeometry(1.56, 0.03, 0.04), -0.1, 1.55 + i * 0.16, -hl - 0.045);
+  p.add(trim, new RoundedBoxGeometry(1.5, 0.42, 0.05, 1, 0.03), -0.1, 0.9, -hl - 0.02);
+
+  // ---- roof: the radiator box over the engine, two fans
+  p.add(paint, new RoundedBoxGeometry(2.0, 0.34, 2.1, 1, 0.08), 0, s.roof + 0.15, -4.3);
+  for (const fz of [-3.85, -4.75]) p.add(trim, new THREE.CylinderGeometry(0.4, 0.4, 0.06, 14), 0, s.roof + 0.35, fz);
+  p.add(paint, new RoundedBoxGeometry(0.9, 0.12, 0.7, 1, 0.04), 0, s.roof + 0.06, 1.2);
+
+  // ---- front: lamps, a small lower grille, two tall arm mirrors
+  for (const side of [-1, 1]) {
+    p.raw(lamps, aquad(V(side * 0.98, 0.88, hl + 0.026), ...FRONT(0.2, 0.09), R.head));
+    p.raw(lamps, aquad(V(side * 1.17, 0.88, hl + 0.022), ...FRONT(0.07, 0.07), R.amber));
+    p.add(trim, new THREE.BoxGeometry(0.5, 0.26, 0.03), side * 1.0, 0.88, hl + 0.005);
+    p.add(trim, new THREE.BoxGeometry(0.03, 0.62, 0.05), side * (hw + 0.14), 2.3, hl - 0.25);
+    p.add(trim, new RoundedBoxGeometry(0.1, 0.46, 0.1, 1, 0.03), side * (hw + 0.2), 2.3, hl - 0.3);
+    p.add(trim, new THREE.BoxGeometry(0.17, 0.03, 0.04), side * (hw + 0.07), 2.52, hl - 0.28);
+  }
+  p.add(trim, new THREE.BoxGeometry(0.9, 0.14, 0.03), 0, 0.5, hl + 0.01);
+  p.raw(lamps, aquad(V(0, 0.64, hl + 0.025), ...FRONT(0.2, 0.1), R.plate));
+
+  // ---- rear lamps, stacked on each corner, a high brake lamp and the sign
+  for (const side of [-1, 1]) {
+    p.raw(lamps, aquad(V(side * 1.14, 1.34, -hl - 0.032), ...BACK(0.07, 0.12), R.tail));
+    p.raw(lamps, aquad(V(side * 1.14, 1.04, -hl - 0.032), ...BACK(0.07, 0.1), R.tail));
+    p.raw(lamps, aquad(V(side * 1.14, 1.64, -hl - 0.032), ...BACK(0.07, 0.07), R.amber));
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 1.0, -hl + 0.25), ...SIDE(side, 0.07, 0.08), R.tail));
+    p.add(trim, new THREE.BoxGeometry(0.2, 0.95, 0.03), side * 1.14, 1.34, -hl - 0.008);
+  }
+  p.raw(lamps, aquad(V(0, 2.95, -hl - 0.012), ...BACK(0.3, 0.025), R.brake));
+  p.raw(lamps, aquad(V(0.2, 2.62, -hl - 0.034), ...BACK(0.3, 0.07), R.route));
+  p.raw(lamps, aquad(V(0, 0.62, -hl - 0.06), ...BACK(0.18, 0.09), R.plate));
+
+  // ---- wheels: baked into the body, or left out for the bus Lou drives (fitBusWheels); the rear ones are doubled (a wide tyre)
+  if (!apart) {
+    for (const wz of [s.wf, s.wb]) {
+      const w = wz === s.wf ? 0.3 : 0.5;
+      const tyre = tyreGeo(s.wr, w, 12);
+      for (const side of [-1, 1]) {
+        const wx = side * (hw - 0.1 - w / 2);
+        p.add(trim, tyre, wx, s.wr, wz);
+        const rim = new THREE.CircleGeometry(s.wr * 0.62, 10).rotateY(side > 0 ? Math.PI / 2 : -Math.PI / 2);
+        p.add(bright, rim, wx + side * (w / 2 + 0.005), s.wr, wz);
+        const hub = new THREE.CircleGeometry(s.wr * 0.2, 6).rotateY(side > 0 ? Math.PI / 2 : -Math.PI / 2);
+        p.add(trim, hub, wx + side * (w / 2 + 0.01), s.wr, wz);
+      }
+    }
+  }
+
+  // ---- inside (the open build): floor, seats, poles, the driver's cab (Lou sits at s.seat)
+  if (open) {
+    const floorMat = std(0x3a3d44, 0.85, 0);
+    const seatMat = std(0x1c458c, 0.8, 0);
+    const cushion = new THREE.BoxGeometry(0.62, 0.12, 0.42);
+    const back = new THREE.BoxGeometry(0.62, 0.46, 0.08);
+    const pedestal = new THREE.BoxGeometry(0.5, 0.3, 0.34);
+    p.add(floorMat, new THREE.BoxGeometry(2 * sx - 0.06, 0.06, s.L - 0.6), 0, 0.64, 0);
+    for (let z = -5.1; z <= 3.5; z += 0.92) {
+      if (z > -1.35 && z < 0.55) continue; // the middle door well
+      for (const x of [-0.8, 0.8]) {
+        p.add(floorMat, pedestal, x, 0.86, z);
+        p.add(seatMat, cushion, x, 1.02, z);
+        p.add(seatMat, back, x, 1.3, z - 0.2);
+      }
+    }
+    for (const z of [-0.7, 3.3]) p.add(bright, new THREE.CylinderGeometry(0.025, 0.025, top - 0.7, 6), -0.9, (top + 0.7) / 2, z);
+    for (const z of [4.4, 5.2]) p.add(bright, new THREE.CylinderGeometry(0.025, 0.025, 1.8, 6), -0.9, 1.5, z);
+    const [dx, dy, dz] = s.seat ?? [0.74, 1.2, 4.85];
+    p.add(seatMat, new THREE.BoxGeometry(0.5, 0.14, 0.5), dx, dy - 0.2, dz);
+    p.add(seatMat, new THREE.BoxGeometry(0.5, 0.62, 0.1), dx, dy + 0.14, dz - 0.27);
+    p.add(floorMat, new RoundedBoxGeometry(1.5, 0.36, 0.4, 1, 0.05), dx - 0.2, 1.08, hl - 0.45);
+    p.add(trim, new THREE.CylinderGeometry(0.22, 0.22, 0.04, 14), dx, dy + 0.06, dz + 0.62, -0.95);
+    p.add(trim, new THREE.BoxGeometry(0.05, 0.4, 0.05), dx, dy - 0.15, dz + 0.74, -0.4);
+    p.add(trim, new THREE.BoxGeometry(0.03, 0.5, 1.0), dx - 0.46, 1.0, dz); // the driver's barrier (low, so the cat shows from the curb side)
+  }
+  return p;
+}
+
+/** The bus's four wheels on pivots (steering ones in front, the rear ones doubled by a wide tyre); the rig is on `group.userData.wheelRig`. */
+function fitBusWheels(group: THREE.Group, s: Spec): void {
+  wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  const rig: WheelRig = { radius: s.wr, front: [], rear: [] };
+  for (const wz of [s.wf, s.wb]) {
+    const w = wz === s.wf ? 0.3 : 0.5;
+    for (const side of [-1, 1] as const) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * (s.W / 2 - 0.1 - w / 2), s.wr, wz);
+      const spin = new THREE.Group();
+      const m = new THREE.Mesh(carWheelGeo(s.wr, side), wheelMat);
+      m.scale.x = w / 0.24;
+      spin.add(m);
+      pivot.add(spin);
+      group.add(pivot);
+      (wz === s.wf ? rig.front : rig.rear).push(pivot);
+    }
+  }
+  group.userData.wheelRig = rig;
+}
+
 const carGeoCache = new Map<string, CarGeo>();
 
 function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
@@ -976,8 +1195,8 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const cached = carGeoCache.get(key);
   if (cached) return cached;
   const s = SPECS[kind];
-  const p = buildBody(s, kind, open, apart);
-  if (open) cabinInterior(p, s, 'uber');
+  const p = kind === 'bus' ? buildBusBody(s, open, apart) : buildBody(s, kind, open, apart);
+  if (open && kind !== 'bus') cabinInterior(p, s, 'uber');
   const extra = new Parts();
   const paint = paintMat(0xffffff);
   const trim = TRIM();
@@ -1063,7 +1282,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const glassMat = open ? clearGlass() : GLASS();
   const known = new Set<THREE.Material>([paint, glassMat, bright, trim, lamps, decalMat()]);
   const geo: CarGeo = {
-    others: open ? merged.filter(([m]) => !known.has(m)) : [],
+    others: open || kind === 'bus' ? merged.filter(([m]) => !known.has(m)) : [],
     paint: parts.get(paint)!,
     glass: parts.get(glassMat)!,
     bright: parts.get(bright)!,
@@ -1090,7 +1309,7 @@ function assemble(kind: BodyKind, color: number, color2?: number, open = false, 
   if (g.decal) list.push([decalMat(), g.decal]);
   for (const o of g.others) list.push(o);
   addMeshes(group, list);
-  if (apart) fitWheels(group, SPECS[kind]);
+  if (apart) (kind === 'bus' ? fitBusWheels : fitWheels)(group, SPECS[kind]);
   return group;
 }
 
@@ -1153,7 +1372,12 @@ export function hasTurningWheels(kind: CarKind): boolean {
 }
 
 /** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). `apart` fits wheels that steer and turn (the car Lou drives). */
+/** Yellow Cab's real paint is a warm orange-yellow; the street's plain taxi yellows (0xf4c430 and kin) are built in it. */
+const CAB_YELLOWS = new Set([0xf4c430, 0xf2c230, 0xf2c400]);
+const CAB_PAINT = 0xf0ac1c;
+
 export function buildCar(kind: CarKind, color: number, open = false, apart = false): { group: THREE.Group; length: number } {
+  if (kind === 'taxi' && CAB_YELLOWS.has(color)) color = CAB_PAINT;
   if (kind === 'van') return buildCargoVan(color);
   return { group: assemble(kind, color, undefined, open, apart && hasTurningWheels(kind)), length: SPECS[kind].L };
 }
@@ -1200,12 +1424,13 @@ export function buildCargoVan(color: number): { group: THREE.Group; length: numb
 /** Where Lou stands at the wheel of an open-cabin car (car space): the driver's side, sunk into the seat well so the head and shoulders show, between the seat back and the wheel. */
 export function driverSeat(kind: CarKind): THREE.Vector3 {
   const s = SPECS[kind];
+  if (s.seat) return V(...s.seat);
   return V(0.42, s.belt - 0.3, s.posts[0] + 0.45);
 }
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
 export function canOpenCar(kind: CarKind): boolean {
-  return kind === 'sedan' || kind === 'taxi' || kind === 'suv';
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus';
 }
 
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
