@@ -1793,6 +1793,26 @@ export function faceExtras(key: number, o: { female: boolean; kid?: boolean; sha
 }
 /** The key a look's extras are drawn from. */
 export const faceKey = (...v: number[]): number => v.reduce((a, x) => (Math.imul(a, 31) + Math.round(x * 1000)) | 0, 17);
+/**
+ * Builds as the real crowd has them: US adults' body mass index at the 5th, 10th, 15th, 25th, 50th, 75th, 85th, 90th and 95th percentile
+ * (NHANES, August 2021 to August 2023, NCHS Vital and Health Statistics Series 3 No. 50, table 10, men and women 20 and over), with a
+ * floor and a ceiling at the ends. One draw picks a place on the curve, as the old pick of one build did, and `heftOfBmi` turns the BMI
+ * into the shader's build: 1.0 is a BMI of 22 (the middle of the normal range) and the torso's cross-section (its width times its depth,
+ * as the shader scales them) grows with the BMI, so the median adult (28) is 1.16, a BMI of 35 is 1.31 and 42 is 1.45. Everyone beyond
+ * is drawn at 1.45: wider and the shoulders turn into a block.
+ */
+const BMI_AT = [0, 5, 10, 15, 25, 50, 75, 85, 90, 95, 100];
+const BMI_M = [18, 20.9, 22.3, 23.4, 24.9, 28.2, 32.6, 35.1, 37.8, 42.1, 48];
+const BMI_F = [17.5, 19.7, 21.5, 22.4, 24.1, 28.3, 34.4, 38.4, 40.9, 44.9, 52];
+const heftOfBmi = (bmi: number) => Math.min(1.45, Math.max(0.9, (-0.3 + Math.sqrt(0.09 + (2.8 * bmi) / 22)) / 1.4));
+function crowdBuild(female: boolean, u: number): number {
+  const bmi = female ? BMI_F : BMI_M;
+  const p = u * 100;
+  let i = 1;
+  while (i < BMI_AT.length - 1 && p > BMI_AT[i]) i++;
+  const t = (p - BMI_AT[i - 1]) / (BMI_AT[i] - BMI_AT[i - 1]);
+  return heftOfBmi(bmi[i - 1] + (bmi[i] - bmi[i - 1]) * t);
+}
 /** One passer-by's look: 12 floats (colours A, colours B + build + print, option bits, face bits, two spare). */
 export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length) % a.length];
@@ -1806,7 +1826,10 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   let acc = pick(CROWD_ACC);
   let print: number = PRINT.plain;
   let face = 0;
-  const heft = pick([0.9, 0.95, 1, 1, 1, 1.06, 1.12, 1.2, 1.28]);
+  const hu = R();
+  const heft = crowdBuild(female, hu);
+  // (a person's glasses, beard and grey hair are drawn from the build they had before the real-crowd builds: nobody's face changes)
+  const faceHeft = [0.9, 0.95, 1, 1, 1, 1.06, 1.12, 1.2, 1.28][Math.floor(hu * 9) % 9];
   const k = R();
   // what they're wearing below the waist, and the sleeves
   let legs: number = OPT.legPants;
@@ -1905,7 +1928,7 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
     opts |= bit(OPT.legPants) | bit(OPT.armLong) | bit(OPT.jacket);
     face = (face | FACE.shades) ^ FACE.shades;
   }
-  const fx = faceExtras(faceKey(skin, top, bottom, hair, acc, heft, opts), { female, shades: (face & FACE.shades) !== 0 });
+  const fx = faceExtras(faceKey(skin, top, bottom, hair, acc, faceHeft, opts), { female, shades: (face & FACE.shades) !== 0 });
   face |= fx.bits;
   if (fx.bits & (FACE.beard | FACE.goatee | FACE.moustache)) face &= ~FACE.stubble;
   if (fx.grey && o.hair === undefined) hair = fx.grey;
