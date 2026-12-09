@@ -1,5 +1,5 @@
 // S0 PR 1, group A: the frame. The OSM tool and the road generator use the world frame's constants and nothing else.
-// Until prod's src/world/realScale.ts lands, scripts/osm/realScale.stub.mjs (same exports, same numbers) stands in for it.
+// The frame is prod's src/world/realScale.ts (streaming PR 7a); the throwaway stub that stood in for it is gone.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,7 +66,9 @@ function vincenty(lon1, lat1, lon2, lat2) {
   return b * A * (sig - dSig);
 }
 
-test('A0 the frame module carries the numbers of FRAMES.md (stub until realScale.ts lands) and rejects a module without them', async () => {
+test('A0 the frame module is src/world/realScale.ts, carries the numbers of FRAMES.md and a module without them is rejected', async () => {
+  assert.ok(!fs.existsSync(path.join(ROOT, 'scripts', 'osm', 'realScale.stub.mjs')), 'the stub is gone: the tool reads the real file');
+  assert.ok(fs.existsSync(path.join(ROOT, 'src', 'world', 'realScale.ts')));
   assert.equal(frame.WELCOME_X, -8);
   assert.equal(frame.WELCOME_Z, 3644);
   assert.equal(frame.MILE_M, 1609.34);
