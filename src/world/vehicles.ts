@@ -553,7 +553,7 @@ interface CarGeo {
  * `open` (rideshare cars) leaves the cabin hollow: roof, pillars and see-through glass over an interior,
  * so the empty driver's seat of a Waymo, an Uber driver and Lou in the back all show through the windows.
  */
-function buildBody(s: Spec, kind: BodyKind, open = false): Parts {
+function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts {
   const p = new Parts();
   const paint = paintMat(0xffffff); // placeholder key, swapped per car
   const glass = open ? clearGlass() : GLASS();
@@ -624,18 +624,20 @@ function buildBody(s: Spec, kind: BodyKind, open = false): Parts {
     }
   }
 
-  // ---- wheels (static: traffic never spins them)
-  const tyre = tyreGeo(s.wr, 0.24, 10);
-  const rimR = new THREE.CircleGeometry(s.wr * 0.62, 10).rotateY(Math.PI / 2);
-  const rimL = new THREE.CircleGeometry(s.wr * 0.62, 10).rotateY(-Math.PI / 2);
-  const hubR = new THREE.CircleGeometry(s.wr * 0.2, 6).rotateY(Math.PI / 2);
-  const hubL = new THREE.CircleGeometry(s.wr * 0.2, 6).rotateY(-Math.PI / 2);
-  for (const wz of [s.wf, s.wb]) {
-    for (const side of [-1, 1]) {
-      const wx = side * (hw - 0.14);
-      p.add(trim, tyre, wx, s.wr, wz);
-      p.add(bright, side > 0 ? rimR : rimL, wx + side * 0.09, s.wr, wz);
-      p.add(trim, side > 0 ? hubR : hubL, wx + side * 0.1, s.wr, wz);
+  // ---- wheels: baked into the body (traffic never spins them), or left out for the car Lou drives, which fits turning ones (fitWheels)
+  if (!apart) {
+    const tyre = tyreGeo(s.wr, 0.24, 10);
+    const rimR = new THREE.CircleGeometry(s.wr * 0.62, 10).rotateY(Math.PI / 2);
+    const rimL = new THREE.CircleGeometry(s.wr * 0.62, 10).rotateY(-Math.PI / 2);
+    const hubR = new THREE.CircleGeometry(s.wr * 0.2, 6).rotateY(Math.PI / 2);
+    const hubL = new THREE.CircleGeometry(s.wr * 0.2, 6).rotateY(-Math.PI / 2);
+    for (const wz of [s.wf, s.wb]) {
+      for (const side of [-1, 1]) {
+        const wx = side * (hw - 0.14);
+        p.add(trim, tyre, wx, s.wr, wz);
+        p.add(bright, side > 0 ? rimR : rimL, wx + side * 0.09, s.wr, wz);
+        p.add(trim, side > 0 ? hubR : hubL, wx + side * 0.1, s.wr, wz);
+      }
     }
   }
 
@@ -969,12 +971,12 @@ export function buildRideshareCar(model: RideModel, brand: RideBrand, color: num
 
 const carGeoCache = new Map<string, CarGeo>();
 
-function geoFor(kind: BodyKind, open = false): CarGeo {
-  const key = open ? `${kind}|open` : kind;
+function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
+  const key = `${kind}${open ? '|open' : ''}${apart ? '|apart' : ''}`;
   const cached = carGeoCache.get(key);
   if (cached) return cached;
   const s = SPECS[kind];
-  const p = buildBody(s, kind, open);
+  const p = buildBody(s, kind, open, apart);
   if (open) cabinInterior(p, s, 'uber');
   const extra = new Parts();
   const paint = paintMat(0xffffff);
@@ -1074,8 +1076,8 @@ function geoFor(kind: BodyKind, open = false): CarGeo {
   return geo;
 }
 
-function assemble(kind: BodyKind, color: number, color2?: number, open = false): THREE.Group {
-  const g = geoFor(kind, open);
+function assemble(kind: BodyKind, color: number, color2?: number, open = false, apart = false): THREE.Group {
+  const g = geoFor(kind, open, apart);
   const group = new THREE.Group();
   const list: Array<[THREE.Material, THREE.BufferGeometry]> = [
     [paintMat(color), g.paint],
@@ -1088,13 +1090,72 @@ function assemble(kind: BodyKind, color: number, color2?: number, open = false):
   if (g.decal) list.push([decalMat(), g.decal]);
   for (const o of g.others) list.push(o);
   addMeshes(group, list);
+  if (apart) fitWheels(group, SPECS[kind]);
   return group;
 }
 
-/** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). */
-export function buildCar(kind: CarKind, color: number, open = false): { group: THREE.Group; length: number } {
+/** One wheel: tyre, rim, hub and five dark spokes, so a turning wheel shows it turns. Axle along x, centred on the origin, the outer face toward `side`. One vertex-coloured mesh. */
+const wheelGeoCache = new Map<string, THREE.BufferGeometry>();
+function carWheelGeo(r: number, side: 1 | -1): THREE.BufferGeometry {
+  const key = `${r}|${side}`;
+  const hit = wheelGeoCache.get(key);
+  if (hit) return hit;
+  const parts: THREE.BufferGeometry[] = [];
+  parts.push(colored(tyreGeo(r, 0.24, 16), 0x141518));
+  const rim = rimGeo(r * 0.62, 0.05, 14);
+  rim.translate(0.095, 0, 0);
+  parts.push(colored(rim, 0xc9ccd2));
+  for (let i = 0; i < 5; i++) {
+    const spoke = new THREE.BoxGeometry(0.02, r * 0.46, r * 0.17);
+    spoke.translate(0, r * 0.3, 0);
+    spoke.rotateX((i / 5) * Math.PI * 2);
+    spoke.translate(0.12, 0, 0);
+    parts.push(colored(spoke, 0x2a2c31));
+  }
+  const hub = rimGeo(r * 0.16, 0.07, 8);
+  hub.translate(0.115, 0, 0);
+  parts.push(colored(hub, 0x55585e));
+  const geo = mergeGeometries(parts, false)!;
+  for (const g of parts) g.dispose();
+  if (side < 0) geo.rotateY(Math.PI);
+  wheelGeoCache.set(key, geo);
+  return geo;
+}
+
+/** The wheels of the car Lou drives, as parts that move (src/driveWheels.ts): each is a steering pivot holding a spinning mesh. */
+export interface WheelRig {
+  radius: number;
+  front: THREE.Object3D[];
+  rear: THREE.Object3D[];
+}
+
+/** Four wheels on pivots where the baked ones would have been; the rig is on `group.userData.wheelRig`. */
+function fitWheels(group: THREE.Group, s: Spec): void {
+  wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  const rig: WheelRig = { radius: s.wr, front: [], rear: [] };
+  for (const wz of [s.wf, s.wb]) {
+    for (const side of [-1, 1] as const) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * (s.W / 2 - 0.14), s.wr, wz);
+      const spin = new THREE.Group();
+      spin.add(new THREE.Mesh(carWheelGeo(s.wr, side), wheelMat));
+      pivot.add(spin);
+      group.add(pivot);
+      (wz === s.wf ? rig.front : rig.rear).push(pivot);
+    }
+  }
+  group.userData.wheelRig = rig;
+}
+
+/** The kinds built from the shared body (src/world/vehicles.ts assemble) can take turning wheels; the cargo van is another build. */
+export function hasTurningWheels(kind: CarKind): boolean {
+  return kind !== 'van';
+}
+
+/** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). `apart` fits wheels that steer and turn (the car Lou drives). */
+export function buildCar(kind: CarKind, color: number, open = false, apart = false): { group: THREE.Group; length: number } {
   if (kind === 'van') return buildCargoVan(color);
-  return { group: assemble(kind, color, undefined, open), length: SPECS[kind].L };
+  return { group: assemble(kind, color, undefined, open, apart && hasTurningWheels(kind)), length: SPECS[kind].L };
 }
 
 let cargoVanGeo: { paint: THREE.BufferGeometry; trim: THREE.BufferGeometry; lamps: THREE.BufferGeometry } | null = null;
