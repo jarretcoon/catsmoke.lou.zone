@@ -1,0 +1,18 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":42,"digest":"702f9bddc9c97bd456c473fca428e2c64c8bfb79e5bc8ca156cdd93afc855016"},
+  "format": 1,
+  "kind": "areas",
+  "area": "south",
+  "cell_miles": 1,
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "totals": {"areas":2084,"trees":1052,"stops":85,"pins":18,"by_kind":{"building":1193,"dirt":9,"golf":283,"grass":264,"parking":165,"part":61,"pitch":4,"sand":38,"scrub":24,"water":43},"unassembled_relations_dropped":1},
+  "cells": [
+    {"file":"e+00_n+00.json","e":0,"n":0,"bounds":[2.77,1964.59,1483.06,3630.05],"areas":96,"trees":24,"stops":2,"pins":0,"by_kind":{"building":74,"dirt":7,"grass":1,"parking":10,"scrub":1,"water":3},"bytes":34137,"sha256":"501d7b17c0b33bab71b324d72317089b57bc9ea169fcce93d092667d557bab9b"},
+    {"file":"e+00_n-01.json","e":0,"n":-1,"bounds":[13.99,3620.5,1604.51,5624.96],"areas":174,"trees":13,"stops":28,"pins":0,"by_kind":{"building":60,"golf":100,"grass":1,"parking":5,"part":6,"pitch":1,"sand":1},"bytes":115496,"sha256":"22b33cb3f41f3b4c7a0c02533ea624e1818d64504e52906b863ae8c8eae7175d"},
+    {"file":"e+00_n-02.json","e":0,"n":-2,"bounds":[-679.45,4869.97,1627.49,7092.07],"areas":401,"trees":0,"stops":30,"pins":0,"by_kind":{"building":360,"dirt":2,"golf":1,"parking":29,"part":2,"sand":1,"water":6},"bytes":113006,"sha256":"bc9a0e246a670d4b760cf16576368e91ad0e9f921f1e7fe5cb5461d46dacda46"},
+    {"file":"e-01_n+00.json","e":-1,"n":0,"bounds":[-1636.39,1968.76,-3.76,4455.1],"areas":772,"trees":1008,"stops":14,"pins":4,"by_kind":{"building":250,"golf":42,"grass":255,"parking":100,"part":52,"pitch":2,"sand":34,"scrub":7,"water":30},"bytes":372723,"sha256":"8f796d5f25a3e4101fc014b210d5744b01eb039dd85f361bf1d07c99792325ca"},
+    {"file":"e-01_n-01.json","e":-1,"n":-1,"bounds":[-1708.51,3622.77,1.4,5387.82],"areas":361,"trees":7,"stops":7,"pins":14,"by_kind":{"building":183,"golf":140,"grass":6,"parking":13,"sand":1,"scrub":16,"water":2},"bytes":180353,"sha256":"e10a67f2d2977dddd8ae749e0dafc4419cdb3f58592b965c15cbc0c275acd1f9"},
+    {"file":"e-01_n-02.json","e":-1,"n":-2,"bounds":[-1644.62,5205.84,-15.64,6998.18],"areas":280,"trees":0,"stops":4,"pins":0,"by_kind":{"building":266,"grass":1,"parking":8,"part":1,"pitch":1,"sand":1,"water":2},"bytes":73058,"sha256":"d7fdc4aa7d65505e026a4d3958b9d96300db464b19a87c53b6a38297776f32ca"}
+  ]
+}

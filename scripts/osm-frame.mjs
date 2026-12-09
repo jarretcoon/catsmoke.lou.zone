@@ -49,16 +49,18 @@ function attrsOf(s) {
   return o;
 }
 
-/** -> { nodes: Map id -> {lat, lon, version, tags}, ways: Map id -> {id, version, nodes: [ids], tags} } */
+/** -> { nodes: Map id -> {lat, lon, version, tags}, ways: Map id -> {id, version, nodes: [ids], tags}, relations: Map id -> {id, version, tags, members: [{type, ref, role}]} } */
 export function parseOsm(text) {
   const nodes = new Map();
   const ways = new Map();
+  const relations = new Map();
   if (text.trimStart().startsWith('{')) {
     for (const el of JSON.parse(text).elements ?? []) {
       if (el.type === 'node') nodes.set(el.id, { lat: el.lat, lon: el.lon, version: el.version ?? 0, tags: el.tags ?? null });
       else if (el.type === 'way' && el.nodes) ways.set(el.id, { id: el.id, version: el.version ?? 0, nodes: el.nodes, tags: el.tags ?? {} });
+      else if (el.type === 'relation' && el.members) relations.set(el.id, { id: el.id, version: el.version ?? 0, tags: el.tags ?? {}, members: el.members.map((m) => ({ type: m.type, ref: m.ref, role: m.role ?? '' })) });
     }
-    return { nodes, ways };
+    return { nodes, ways, relations };
   }
   let cur = null;
   TAG_RE.lastIndex = 0;
@@ -79,15 +81,23 @@ export function parseOsm(text) {
       const w = { id: Number(a.id), version: Number(a.version ?? 0), nodes: [], tags: {} };
       ways.set(w.id, w);
       cur = selfClose ? null : { kind: 'way', w };
-    } else if (name === 'relation') cur = { kind: 'relation' };
-    else if (name === 'nd' && cur?.kind === 'way') cur.w.nodes.push(Number(attrsOf(rest).ref));
-    else if (name === 'tag' && cur && cur.kind !== 'relation') {
+    } else if (name === 'relation') {
+      const a = attrsOf(rest);
+      const r = { id: Number(a.id), version: Number(a.version ?? 0), tags: {}, members: [] };
+      relations.set(r.id, r);
+      cur = selfClose ? null : { kind: 'relation', r };
+    } else if (name === 'member' && cur?.kind === 'relation') {
+      const a = attrsOf(rest);
+      cur.r.members.push({ type: a.type, ref: Number(a.ref), role: a.role ?? '' });
+    } else if (name === 'nd' && cur?.kind === 'way') cur.w.nodes.push(Number(attrsOf(rest).ref));
+    else if (name === 'tag' && cur) {
       const a = attrsOf(rest);
       if (cur.kind === 'way') cur.w.tags[a.k] = a.v;
+      else if (cur.kind === 'relation') cur.r.tags[a.k] = a.v;
       else (cur.n.tags ??= {})[a.k] = a.v;
     }
   }
-  return { nodes, ways };
+  return { nodes, ways, relations };
 }
 
 // ---------------------------------------------------------------- what S0 keeps
