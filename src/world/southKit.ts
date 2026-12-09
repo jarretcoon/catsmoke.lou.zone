@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
+import { ownMat, ownTex } from './ownership';
 import { mat, palmPieces } from './props';
 import { makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
@@ -100,10 +101,10 @@ export function paving(b: WorldBuilder, x0: number, x1: number, z0: number, z1: 
     t = makePaverTexture(base, joint, 4);
     paverTex.set(base + joint, t);
   }
-  const tex = t.clone();
+  const tex = ownTex(t.clone()); // the clone is this call's own: a streamed district frees it on unload (ownership.ts); the base picture stays in the cache above
   tex.needsUpdate = true;
   tex.repeat.set(w / tile, d / tile);
-  b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), { kind: 'paver', wear: 0.7 }), y);
+  b.floor((x0 + x1) / 2, (z0 + z1) / 2, w, d, ownMat(addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85 }), { kind: 'paver', wear: 0.7 })), y);
 }
 
 export function ground(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, color: number, y = L0, rough = 0.95): void {
