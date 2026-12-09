@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { PlayerDriving } from './driving';
+import { DriveWheels } from './driveWheels';
 
 const SMOKE_N = 96;
 const DEBRIS_N = 28; // bits of a crash: glass, chrome, plastic, paint
@@ -37,6 +38,7 @@ void main() {
 }`;
 
 export class DriveFx {
+  private readonly wheels = new DriveWheels();
   private readonly smoke: THREE.Points;
   private readonly smokeMat: THREE.ShaderMaterial;
   private readonly sPos = new Float32Array(SMOKE_N * 3);
@@ -181,6 +183,7 @@ export class DriveFx {
 
   update(dt: number, driving: PlayerDriving, camera: THREE.PerspectiveCamera, scene: THREE.Scene): void {
     this.clock += dt;
+    this.wheels.update(dt, driving);
     const d = driving.d;
     const car = driving.car;
     // speed streaks: from about 55 % of the car's top speed, strongest flat out

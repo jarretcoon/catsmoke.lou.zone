@@ -1301,6 +1301,23 @@ test('the brake lamps have something to follow: the pedal while rolling, the han
   assert.ok(r.forward < -0.6 && r.brakeAmt < 0.05, 'reversing on the gas (the S key) is not braking: the white lamps, not the red');
 });
 
+// ---------------------------------------------------------------- the wheels (src/driveWheels.ts steers the front ones by wheelAngle)
+test('the front wheels follow the steering: left is positive, right negative, and the angle shrinks as the speed grows', () => {
+  const spec = driveSpec('sedan');
+  const run = (mph, steer) => {
+    const d = new M.Drivetrain();
+    d.reset(0, mph / MPH);
+    for (let i = 0; i < 30; i++) d.step(spec, { throttle: holdGas(mph / MPH, d), steer, handbrake: false }, FRAME);
+    return d.wheelAngle;
+  };
+  const slow = run(8, 1);
+  const fast = run(60, 1);
+  assert.ok(slow > 0.35 && slow <= spec.steer + 1e-6, `full lock at walking pace is nearly the car's lock (${slow.toFixed(2)} rad of ${spec.steer})`);
+  assert.ok(fast > 0 && fast < slow * 0.4, `at 60 mph the wheels turn far less (${fast.toFixed(2)} rad)`);
+  near(run(8, -1), -slow, 0.02, 'right is the mirror of left');
+  assert.equal(run(8, 0), 0, 'a straight wheel is a straight angle');
+});
+
 if (failed.length) {
   console.error(`unit: ${failed.length} failed, ${passed} passed`);
   for (const f of failed) console.error(`  FAIL ${f}`);
