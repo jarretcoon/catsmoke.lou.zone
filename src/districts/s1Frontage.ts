@@ -160,6 +160,10 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   const partCentres = areas.filter((a) => a.k === 'part').map((a) => centroid(a.polys[0].o));
   const superseded = (a: Area): boolean => a.k === 'building' && partCentres.some((c) => a.polys.some((p: AreaPoly) => inRing(c, p.o)));
 
+  // the small buildings on the lot of a closed place (the Diamond Inn Motel's office) are closed too: boarded, no lit glass, no always-on storefront
+  const closedLots = areas.filter((a) => a.k === 'building' && /diamond inn/i.test(a.tags.name ?? '')).map((a) => centroid(a.polys[0].o));
+  const onClosedLot = (a: Area, cx: number, cz: number, area: number): boolean => area < 400 && !a.tags.name && closedLots.some(([x, z]) => Math.hypot(cx - x, cz - z) < 60);
+
   const ground: { a: Area; area: number }[] = [];
   for (const a of areas) {
     const [cx, cz] = centroid(a.polys[0].o);
@@ -175,7 +179,8 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       }
       const rnd = rng(hash32(a.id));
       const area = a.polys.reduce((s, p) => s + polyArea(p), 0);
-      const look = lookOf(a, area, elongation(a.polys[0].o), rnd);
+      const base = lookOf(a, area, elongation(a.polys[0].o), rnd);
+      const look = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
       const posts = addBuilding(parts, a, o, look, rnd);
       if (look.hallmark) {
         const ring = a.polys[0].o.map(([x, z]): [number, number] => [x - o[0], z - o[1]]);

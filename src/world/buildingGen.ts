@@ -488,7 +488,9 @@ export function groundLook(a: Area): GroundLook | null {
       if (c === 'tee') return { layer: 3, color: 0x7fc04a };
       if (c === 'bunker') return { layer: 3, color: 0xf2f0e8 };
       if (c === 'water_hazard' || c === 'lateral_water_hazard') return { layer: 3, color: 0x4f94b8 };
-      return c === 'golf_course' ? { layer: 1, color: 0x5f8f3e } : { layer: 2, color: 0x6fa844 };
+      // the Las Vegas Golf Center is mapped as one 43-acre golf_course polygon; the real lot is tan dirt and sand with a small green par-3 patch (look check 12-09, aerial in referencesS1las-vegas-golf-center)
+      if (c === 'golf_course') return /golf center/i.test(a.tags.name ?? '') ? { layer: 1, color: 0xb9a37b } : { layer: 1, color: 0x5f8f3e };
+      return { layer: 2, color: 0x6fa844 };
     case 'grass':
       return { layer: 1, color: 0x7a9a55 };
     case 'sand':
