@@ -27,6 +27,8 @@ export interface ResourceScope {
   canvas(width: number, height: number): HTMLCanvasElement;
   /** The canvases made through the scope, in the order they were made (the purity check hashes what was painted on them). */
   canvases(): ReadonlyArray<HTMLCanvasElement>;
+  /** The textures made through the scope, in the order they were made (the host uploads them to the GPU a few at a time before the district appears). */
+  textures(): ReadonlyArray<THREE.Texture>;
   /** Says this object belongs to everyone (a module-level cache): unload leaves it alone. Returns it. */
   shared<T extends object>(o: T): T;
   isShared(o: object): boolean;
@@ -63,6 +65,7 @@ export function createResourceScope(): ResourceScope {
       return c;
     },
     canvases: () => canvasList,
+    textures: () => [...textures],
     shared: (o) => (shared.add(o), o),
     isShared: (o) => shared.has(o),
     owns: (o) => geometries.has(o as THREE.BufferGeometry) || materials.has(o as THREE.Material) || textures.has(o as THREE.Texture),

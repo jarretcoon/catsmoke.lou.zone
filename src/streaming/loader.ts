@@ -9,8 +9,11 @@
 //     `lookAheadS` seconds (position plus velocity times time: the plan's 8 s of look-ahead; PR 6 swaps the straight line for the road
 //     ahead). It is KEPT, once loaded, until it is farther than `keepM` (hysteresis, the plan's +0.15 mile), so walking along an edge does
 //     not load and unload the same district every few frames.
-//   - Order: nearest first (ties by id), one build at a time. A build is a generator the loader steps `stepsPerUpdate` times per update
-//     (PR 3 turns the step count into a millisecond budget and adds the hitch gate); a district that is no longer kept is aborted.
+//   - Order: nearest first (ties by id), one build at a time. A build is a generator the loader steps until the update's `budgetMs` is
+//     spent (PR 3; the plan's 4 ms) or `stepsPerUpdate` steps have run, whichever comes first, and always at least one step so a build
+//     cannot starve. The time comes from a `clock` the caller injects (performance.now): this file reads no clock itself, so with no clock
+//     only the step count limits an update and every unit test is deterministic. A host step may answer 'wait' (the GPU is compiling):
+//     the loader stops stepping for this update and asks again on the next. A district that is no longer kept is aborted.
 //   - Budget: the loaded districts' measured cost may not pass `cap` (vertices, geometry MB, canvas MB: plan section 8). To make room the
 //     loader unloads the least recently needed district that is not wanted right now; if there is none, the build waits (and `deferred` counts).
 //   - Cost: the wanted set is recomputed only when a focus point (or the end of its look-ahead path) enters another `cellM` cell, when
@@ -42,8 +45,12 @@ export interface DistrictHost<Ctx> {
   finish(def: DistrictDef<Ctx>, ctx: Ctx): ResidentCost;
   /** The build did not finish (aborted or threw): throw the half-made district away. */
   abort(def: DistrictDef<Ctx>, ctx: Ctx): void;
-  /** Optional: run one resumption of the build and say whether it is done (the three.js host keeps the world's random stream out of it). */
-  step?(def: DistrictDef<Ctx>, ctx: Ctx, gen: Generator<unknown, void, void>): boolean;
+  /**
+   * Optional: run one resumption of the build and say whether it is done (the three.js host keeps the world's random stream out of it).
+   * `true` = done, `false` = more to do, `'wait'` = nothing to do until something outside finishes (the GPU linking a shader): the
+   * loader ends this update's stepping and asks again on the next one.
+   */
+  step?(def: DistrictDef<Ctx>, ctx: Ctx, gen: Generator<unknown, void, void>): boolean | 'wait';
   /** Take a loaded district out of the world and free everything it made. */
   unload(def: DistrictDef<Ctx>, ctx: Ctx): void;
 }
@@ -55,8 +62,13 @@ export interface LoaderConfig {
   keepM: number;
   /** Seconds of travel along each focus point's velocity that count as "where it is going". */
   lookAheadS: number;
-  /** Build steps (generator resumptions) per update. */
+  /** The most build steps (generator resumptions) one update runs, however fast they are. */
   stepsPerUpdate: number;
+  /**
+   * Milliseconds of work per update (a step that starts before the budget is spent runs to its end, so one atomic step can overshoot).
+   * Counted with the injected clock; ignored without one. Infinity = only `stepsPerUpdate` limits an update.
+   */
+  budgetMs: number;
   /** Districts taken out of the world per update (disposing is not free). */
   unloadsPerUpdate: number;
   /** The wanted set is recomputed when a focus point enters another cell of this size (metres). */
@@ -82,6 +94,12 @@ export interface LoaderStats {
   deferred: number;
   /** Times the wanted set was recomputed. */
   recomputes: number;
+  /** Steps that answered 'wait'. */
+  waits: number;
+  /** With a clock: milliseconds spent inside build steps (all districts), the longest single step, and the longest whole update. */
+  buildMs: number;
+  longestStepMs: number;
+  longestUpdateMs: number;
 }
 
 export interface DistrictLoader {
@@ -107,6 +125,10 @@ export interface DistrictLoader {
   idle(): boolean;
   /** Forget what was computed: the next update recomputes (call it after changing the config in place). */
   invalidate(): void;
+  /** Zero the timing numbers in `stats()` (buildMs, longestStepMs, longestUpdateMs): a gate measures one stretch of play at a time. */
+  resetTimings(): void;
+  /** Change how much work an update does (the hitch gate runs the same field with no limit to show the gate can fail). Validated like the config. */
+  setBudget(b: Partial<Pick<LoaderConfig, 'budgetMs' | 'stepsPerUpdate'>>): void;
   /** Abort the build and unload everything (the PR check's reset, a flag turned off). */
   unloadAll(): void;
 }
@@ -118,7 +140,8 @@ export const DEFAULT_LOADER: LoaderConfig = Object.freeze({
   loadM: 1584 * FOOT_M, // 0.3 mile: the street band (plan section 5)
   keepM: 2376 * FOOT_M, // 0.45 mile: loadM + the 0.15 mile hysteresis
   lookAheadS: 8,
-  stepsPerUpdate: 8,
+  stepsPerUpdate: 64,
+  budgetMs: 4, // the plan's build budget per frame (section 3, PR 3)
   unloadsPerUpdate: 1,
   cellM: 128,
   cap: Object.freeze({ vertices: 6.5e6, geometryMB: 330, canvasMB: 1500 }), // no more than today's whole Strip (plan section 8)
@@ -153,10 +176,14 @@ const sub = (a: ResidentCost, b: ResidentCost): ResidentCost => ({ vertices: a.v
 const fits = (c: ResidentCost, cap: ResidentCost): boolean => c.vertices <= cap.vertices && c.geometryMB <= cap.geometryMB && c.canvasMB <= cap.canvasMB;
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: DistrictHost<Ctx>, config: Partial<LoaderConfig> = {}): DistrictLoader {
+/** Milliseconds, from any monotonic source (performance.now). Injected so this file reads no clock. */
+export type LoaderClock = () => number;
+
+export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: DistrictHost<Ctx>, config: Partial<LoaderConfig> = {}, clock?: LoaderClock): DistrictLoader {
   const cfg: LoaderConfig = { ...DEFAULT_LOADER, ...config };
   if (!(cfg.keepM >= cfg.loadM && cfg.loadM > 0)) throw new Error('loader: keepM must be at least loadM, and loadM above 0');
   if (!(cfg.stepsPerUpdate >= 1 && cfg.unloadsPerUpdate >= 1 && cfg.cellM > 0 && cfg.lookAheadS >= 0)) throw new Error('loader: stepsPerUpdate, unloadsPerUpdate and cellM must be positive');
+  if (!(cfg.budgetMs >= 0)) throw new Error('loader: budgetMs must be 0 or more (Infinity for no time limit)');
 
   const entries = new Map<string, Entry<Ctx>>();
   const demanded = new Map<string, number>(); // id -> update number it expires at (Infinity until loaded)
@@ -170,7 +197,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   let seenVersion = -1;
   let dirty = true;
   let tick = 0;
-  const stats: LoaderStats = { loads: 0, unloads: 0, evictions: 0, aborts: 0, failures: 0, steps: 0, deferred: 0, recomputes: 0 };
+  const stats: LoaderStats = { loads: 0, unloads: 0, evictions: 0, aborts: 0, failures: 0, steps: 0, deferred: 0, recomputes: 0, waits: 0, buildMs: 0, longestStepMs: 0, longestUpdateMs: 0 };
 
   /** How many points to test along a focus point's path: one every half load distance at most, so even a fast mover cannot step over a district. */
   const samplesFor = (f: FocusPoint): number => {
@@ -318,19 +345,24 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return false;
   };
 
-  const step = (): void => {
+  /** One step of the current build (and, when it ends, the host's `finish`). Returns true when the host asked to wait. */
+  const step = (): boolean => {
     const c = current as Current<Ctx>;
     stats.steps++;
-    let done = false;
+    let done: boolean | 'wait' = false;
     try {
       done = host.step ? host.step(c.def, c.ctx, c.gen) : c.gen.next().done === true;
     } catch (err) {
       current = null;
       host.abort(c.def, c.ctx);
       failEntry(c.def, messageOf(err));
-      return;
+      return false;
     }
-    if (!done) return;
+    if (done === 'wait') {
+      stats.waits++;
+      return true;
+    }
+    if (!done) return false;
     current = null;
     let cost: ResidentCost;
     try {
@@ -338,17 +370,19 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     } catch (err) {
       host.abort(c.def, c.ctx);
       failEntry(c.def, messageOf(err));
-      return;
+      return false;
     }
     entries.set(c.def.id, { state: 'loaded', def: c.def, ctx: c.ctx, cost, lastNeeded: tick, error: null });
     resident = add(resident, cost);
     stats.loads++;
     if (demanded.has(c.def.id)) demanded.set(c.def.id, tick + cfg.demandHoldTicks);
+    return false;
   };
 
   return {
     update(focuses) {
       tick++;
+      const t0 = clock ? clock() : 0;
       for (const [id, until] of demanded) {
         if (until < tick) {
           demanded.delete(id);
@@ -386,14 +420,28 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
         abortCurrent();
       }
 
-      // builds
+      // builds: until the budget is spent, the step cap is reached, or the host says wait. The budget is checked AFTER a step, so every
+      // update that has a build to run runs at least one step (a long unload or recompute above cannot starve the build).
       let steps = cfg.stepsPerUpdate;
       while (steps > 0) {
         if (!current && !startNext()) break;
-        step();
+        const s0 = clock ? clock() : 0;
+        const waiting = step();
         steps--;
+        if (clock) {
+          const now = clock();
+          const took = now - s0;
+          stats.buildMs += took;
+          if (took > stats.longestStepMs) stats.longestStepMs = took;
+          if (now - t0 >= cfg.budgetMs) break;
+        }
+        if (waiting) break;
       }
       settleWaiters();
+      if (clock) {
+        const took = clock() - t0;
+        if (took > stats.longestUpdateMs) stats.longestUpdateMs = took;
+      }
     },
 
     ensureLoaded(x, z) {
@@ -420,6 +468,17 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     idle: () => entries.size === 0 && current === null && waiters.length === 0 && demanded.size === 0,
     invalidate() {
       dirty = true;
+    },
+    setBudget(b) {
+      const next = { budgetMs: b.budgetMs ?? cfg.budgetMs, stepsPerUpdate: b.stepsPerUpdate ?? cfg.stepsPerUpdate };
+      if (!(next.budgetMs >= 0) || !(next.stepsPerUpdate >= 1)) throw new Error('loader: budgetMs must be 0 or more and stepsPerUpdate 1 or more');
+      cfg.budgetMs = next.budgetMs;
+      cfg.stepsPerUpdate = next.stepsPerUpdate;
+    },
+    resetTimings() {
+      stats.buildMs = 0;
+      stats.longestStepMs = 0;
+      stats.longestUpdateMs = 0;
     },
     unloadAll() {
       abortCurrent();

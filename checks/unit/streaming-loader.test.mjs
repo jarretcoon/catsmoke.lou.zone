@@ -5,6 +5,7 @@
 // resolves once the districts under a point are in; a build that throws or is left behind is cleaned up and nothing leaks; the work to
 // find what is wanted runs only when a focus point changes cell; two runs of the same script do exactly the same calls.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import * as L from '../../src/streaming/loader.ts';
 import * as G from '../../src/streaming/registry.ts';
@@ -12,7 +13,7 @@ import * as G from '../../src/streaming/registry.ts';
 const STEPS = 3; // a build yields 3 times, so it takes 4 resumptions to finish
 const tid = (i) => `0/${i}/0`;
 /** Tiles 0..n-1 in a row, each 100 m wide: tile i covers x from 100 i to 100 (i + 1), z from 0 to 100. */
-function world({ n = 10, cfg = {}, vertices = 100, actual = vertices, throwAt = {} } = {}) {
+function world({ n = 10, cfg = {}, vertices = 100, actual = vertices, throwAt = {}, clock, hostExtra = {} } = {}) {
   const registry = G.createRegistry();
   const log = [];
   const live = new Set();
@@ -53,9 +54,10 @@ function world({ n = 10, cfg = {}, vertices = 100, actual = vertices, throwAt = 
       log.push(`unload ${def.id}`);
       live.delete(def.id);
     },
+    ...hostExtra,
   };
   const config = { loadM: 150, keepM: 250, lookAheadS: 0, stepsPerUpdate: STEPS + 1, cellM: 50, ...cfg };
-  const loader = L.createLoader(registry, host, config);
+  const loader = L.createLoader(registry, host, config, clock);
   return { registry, host, log, live, loader };
 }
 const at = (x, vx = 0, id = 'cat') => ({ id, x, z: 50, vx, vz: 0 });
@@ -343,4 +345,139 @@ test('the config is checked', () => {
   assert.ok(Math.abs(L.DEFAULT_LOADER.keepM - L.DEFAULT_LOADER.loadM - 792 * 0.3048) < 1e-9, 'the default hysteresis is 0.15 mile (792 ft)');
   assert.ok(Math.abs(L.DEFAULT_LOADER.loadM - 1584 * 0.3048) < 1e-9, 'the default load distance is 0.3 mile (1,584 ft)');
   assert.ok(Object.isFrozen(L.DEFAULT_LOADER));
+});
+
+// ---- PR 3: a millisecond budget per update, an injected clock, and a host that can say "wait" ----------------------------------------
+
+/** A clock the test moves: every host step costs `cost(stepNumber)` milliseconds. */
+function timed({ cost = 1, cfg = {}, wait = () => false, n = 10 } = {}) {
+  const t = { now: 0, steps: 0 };
+  const hostExtra = {
+    step(def, ctx, gen) {
+      t.steps++;
+      t.now += typeof cost === 'function' ? cost(t.steps) : cost;
+      if (wait(t.steps)) return 'wait';
+      return gen.next().done === true;
+    },
+  };
+  const w = world({ n, cfg: { stepsPerUpdate: 1000, ...cfg }, clock: () => t.now, hostExtra });
+  return { ...w, t };
+}
+
+test('budget: an update runs build steps until the budget is spent, then stops (checked after each step)', () => {
+  const a = timed({ cost: 1, cfg: { budgetMs: 3 } });
+  run(a.loader, [at(450)]);
+  assert.equal(a.loader.stats().steps, 3, '1 ms a step, 3 ms of budget: 3 steps');
+  const b = timed({ cost: 1, cfg: { budgetMs: 2.5 } });
+  run(b.loader, [at(450)]);
+  assert.equal(b.loader.stats().steps, 3, 'the step that starts before the budget is spent runs: 3 steps for 2.5 ms');
+  const c = timed({ cost: 1, cfg: { budgetMs: 1000 } });
+  run(c.loader, [at(450)]);
+  assert.deepEqual(c.loader.loadedIds(), ids(2, 3, 4, 5, 6), 'a big budget builds everything in one update');
+});
+
+test('budget: at least one step an update, even with a budget of 0, so a build cannot starve', () => {
+  const w = timed({ cost: 5, cfg: { budgetMs: 0 } });
+  for (let i = 0; i < 4; i++) {
+    run(w.loader, [at(450)]);
+    assert.equal(w.loader.stats().steps, i + 1, 'one step each update');
+  }
+  assert.deepEqual(w.loader.loadedIds(), ids(4), 'four steps finish one district');
+  assert.equal(w.t.steps, 4);
+});
+
+test('budget: the clock is read by the loader only; without one the step count alone limits an update', () => {
+  const w = world({ cfg: { stepsPerUpdate: 2, budgetMs: 0 } }); // no clock injected
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 2, 'budgetMs does nothing without a clock');
+  assert.equal(w.loader.stats().buildMs, 0);
+  assert.equal(w.loader.stats().longestUpdateMs, 0);
+  const src = loaderSource();
+  assert.ok(!/performance\.now|Date\.now|new Date|hrtime/.test(src), 'loader.ts never names a clock: it is handed one');
+});
+
+test('budget: the step cap still applies under a big budget, and the numbers a gate needs are kept', () => {
+  const w = timed({ cost: (i) => (i === 2 ? 9 : 0.5), cfg: { budgetMs: Infinity, stepsPerUpdate: 5 } });
+  run(w.loader, [at(450)]);
+  const st = w.loader.stats();
+  assert.equal(st.steps, 5);
+  assert.equal(st.longestStepMs, 9, 'the slowest single step');
+  assert.equal(st.buildMs, 0.5 * 4 + 9);
+  assert.equal(st.longestUpdateMs, 0.5 * 4 + 9, 'the whole update, steps included');
+  run(w.loader, [at(450)]);
+  assert.ok(w.loader.stats().longestUpdateMs >= 11, 'the longest update only ever grows');
+});
+
+test('budget: one step that costs more than the whole budget still runs, then the update ends', () => {
+  const w = timed({ cost: 10, cfg: { budgetMs: 4 } });
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 1);
+  assert.equal(w.loader.stats().longestStepMs, 10);
+  assert.equal(w.loader.stats().longestUpdateMs, 10);
+});
+
+test("a host that answers 'wait' ends the update's stepping and is asked again next update; the district finishes after the waiting", () => {
+  const waitSteps = new Set([2, 3, 4]); // the 2nd, 3rd and 4th host steps wait
+  const w = timed({ cost: 0.1, cfg: { budgetMs: 100 }, wait: (i) => waitSteps.has(i) });
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 2, 'one real step, then a wait: the update stops');
+  assert.equal(w.loader.stats().waits, 1);
+  assert.equal(w.loader.state(tid(4)), 'building');
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 3, 'asked once, waited again');
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 4);
+  assert.equal(w.loader.stats().waits, 3);
+  run(w.loader, [at(450)]);
+  assert.ok(w.loader.stats().steps > 4, 'out of waits: the build moves on again');
+  run(w.loader, [at(450)], 20);
+  assert.deepEqual(w.loader.loadedIds(), ids(2, 3, 4, 5, 6));
+});
+
+test('a district that is waiting is aborted cleanly when its focus leaves, and never finishes', () => {
+  const w = timed({ cost: 0.1, cfg: { budgetMs: 100 }, wait: (i) => i >= 2 }); // waits for ever from the second step
+  run(w.loader, [at(450)], 3);
+  assert.equal(w.loader.buildingId(), tid(4));
+  run(w.loader, [at(1450)], 2); // far away: nothing is kept
+  assert.equal(w.loader.buildingId(), null);
+  assert.ok(w.log.includes('abort ' + tid(4)));
+  assert.ok(!w.log.includes('finish ' + tid(4)));
+  assert.equal(w.live.size, 0, 'nothing left open');
+});
+
+test('budgetMs must be 0 or more', () => {
+  const w = world();
+  assert.throws(() => L.createLoader(w.registry, w.host, { budgetMs: -1 }), /budgetMs/);
+  assert.throws(() => L.createLoader(w.registry, w.host, { budgetMs: NaN }), /budgetMs/);
+  assert.doesNotThrow(() => L.createLoader(w.registry, w.host, { budgetMs: Infinity }));
+  assert.equal(L.DEFAULT_LOADER.budgetMs, 4, 'the plan\'s 4 ms');
+});
+
+function loaderSource() {
+  const raw = fs.readFileSync(new URL('../../src/streaming/loader.ts', import.meta.url), 'utf8');
+  return raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+}
+
+test('setBudget changes the limits of the next update; resetTimings zeroes only the timing numbers', () => {
+  const w = timed({ cost: 1, cfg: { budgetMs: 2 } });
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 2, 'budget 2 ms: 2 steps');
+  w.loader.setBudget({ budgetMs: 4 });
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 6, 'budget 4 ms: 4 more steps');
+  w.loader.setBudget({ stepsPerUpdate: 1 });
+  run(w.loader, [at(450)]);
+  assert.equal(w.loader.stats().steps, 7, 'the step cap of 1 wins over the budget');
+  const before = w.loader.stats();
+  assert.ok(before.buildMs > 0 && before.longestStepMs > 0 && before.longestUpdateMs > 0);
+  w.loader.resetTimings();
+  const after = w.loader.stats();
+  assert.deepEqual([after.buildMs, after.longestStepMs, after.longestUpdateMs], [0, 0, 0]);
+  assert.equal(after.steps, before.steps, 'counts are kept');
+  assert.equal(after.loads, before.loads);
+  assert.throws(() => w.loader.setBudget({ budgetMs: -1 }), /budgetMs/);
+  assert.throws(() => w.loader.setBudget({ stepsPerUpdate: 0 }), /stepsPerUpdate/);
+  w.loader.setBudget({ budgetMs: Infinity, stepsPerUpdate: 1000 });
+  run(w.loader, [at(450)]);
+  assert.deepEqual(w.loader.loadedIds(), ids(2, 3, 4, 5, 6), 'no limit: everything builds in one update');
 });

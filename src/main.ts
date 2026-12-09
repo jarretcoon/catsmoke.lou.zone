@@ -2880,6 +2880,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') world.captureSim();
 step(performance.now(), false);
 // The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
+world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({

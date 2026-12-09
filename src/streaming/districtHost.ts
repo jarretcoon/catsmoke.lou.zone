@@ -3,13 +3,22 @@
 // scene and for the lists the rest of the game reads.
 //
 //   open    a fresh DistrictBuilder (its group is not in the scene yet)
-//   step    one resumption of the build, with three.js's uuid draws kept off the world's random stream (isolation.ts)
+//   step    one resumption of the build, with three.js's uuid draws kept off the world's random stream (isolation.ts). Once the build
+//           itself is over, and when a renderer is attached (`attach`; the game does it, a node test does not), the same call carries on
+//           with the two things that used to land in the first frame that drew the district (streaming PR 3):
+//             uploads   the district's textures go to the GPU one per step (`renderer.initTexture`), so the loader's millisecond budget
+//                       spreads them over frames instead of one frame uploading every canvas the district painted;
+//             compile   `renderer.compileAsync` builds the shader programs the district's materials need while the game keeps drawing; the
+//                       step answers 'wait' until the GPU says they are linked, so no frame ever stands waiting for a link.
 //   finish  adds the group and the district's lights to the scene, appends the district's records to the world's own lists
 //           (`world.colliders` and the rest, the arrays the cat, the cars and the minimap read), tells the light pool, measures the cost
 //   unload  takes all of that out again, exactly (by object, never by position in a list), and disposes what the district owns
-//   abort   disposes a build that never finished
+//   abort   disposes a build that never finished (a compile still running is told to stop caring)
 //
 // Nothing here runs unless a district is registered: with an empty registry the loader never calls the host.
+//
+// Not covered, on purpose: three.js has no way to upload a geometry ahead of its first draw, so the vertex buffers of a district go up in
+// the first frame that sees it (spread by frustum culling, and measured by the hitch gate in scripts/streaming-probe.mjs).
 
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
@@ -30,7 +39,44 @@ export interface HostOptions {
   lightPool: () => { rebind(): void } | null;
 }
 
+/** What the host needs of the game's renderer to prepare a district before it appears. */
+export interface GpuHandle {
+  renderer: THREE.WebGLRenderer;
+  camera: THREE.Camera;
+  /** The target the game draws into (the bloom composer's buffer) or null for the screen: shaders must be compiled for the one that will be used. */
+  target(): THREE.WebGLRenderTarget | null;
+}
+
+/** Totals over every district prepared since the last reset: what the hitch gate and the PR report read. */
+export interface PrepStats {
+  districts: number;
+  /** Resumptions of a district's own build function, the time in them, and the longest one (the part of a step the district's author controls). */
+  buildSteps: number;
+  buildMs: number;
+  longestBuildStepMs: number;
+  /** `finish`: putting the district into the scene and the world's lists. */
+  finishMs: number;
+  longestFinishMs: number;
+  textures: number;
+  uploadMs: number;
+  longestUploadMs: number;
+  compiles: number;
+  /** The part of `compileAsync` that runs at once on the main thread (building the programs' source and handing it to the driver). */
+  compileSyncMs: number;
+  longestCompileSyncMs: number;
+  /** Updates a district spent waiting for the GPU to link its shaders. */
+  waits: number;
+  /** Compiles that gave up waiting (a driver that never says ready) and carried on. */
+  timeouts: number;
+  /** Compiles that threw (reported to the console, the district carries on). */
+  failures: number;
+}
+
 export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
+  /** The game's renderer: from now on a district's textures are uploaded and its shaders compiled before it appears. null turns that off. */
+  attach(gpu: GpuHandle | null): void;
+  prepStats(): PrepStats;
+  resetPrepStats(): void;
   /** Districts that are in the world right now. */
   mountedCount(): number;
   /** Builds a district to the end without putting it in the world (the purity check); the caller frees it with `abort`. */
@@ -41,19 +87,149 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
 
 type Merged = Map<MergedList, Set<unknown>>;
 
+/** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
+interface Prep {
+  phase: 'build' | 'uploads' | 'compile' | 'linking' | 'ready';
+  queue: THREE.Texture[];
+  /** Set by `abort`: a compile that comes back later finds nobody waiting. */
+  cancelled: boolean;
+  linked: boolean;
+  startedAt: number;
+}
+
+/** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
+const LINK_TIMEOUT_MS = 8000;
+
+/** The real clock. The PR check replaces `performance.now` with a frozen sim clock (`__game.freeze`); the prototype's is still the real one. */
+export const realNow = (): number => Performance.prototype.now.call(performance);
+
 function removeAll(list: unknown[], gone: Set<unknown>): void {
   let j = 0;
   for (let i = 0; i < list.length; i++) if (!gone.has(list[i])) list[j++] = list[i];
   list.length = j;
 }
 
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, Merged>();
+  const preps = new WeakMap<DistrictBuilder, Prep>();
+  let gpu: GpuHandle | null = null;
+  let prep: PrepStats = emptyPrep();
   const idCounter = counterRandom(0x51ab);
   let random: (() => number) | null = null;
   const draw = (): number => (random ? random() : idCounter());
 
+  /** True when the GPU already holds this texture's current pixels. */
+  const uploaded = (t: THREE.Texture): boolean => {
+    const p = (gpu as GpuHandle).renderer.properties.get(t) as { __webglTexture?: unknown; __version?: number };
+    return p.__webglTexture !== undefined && p.__version === t.version;
+  };
+
+  /** Every texture the district's materials or its resource scope hold that is not on the GPU yet, biggest picture last (small ones first lets more fit in a budget). */
+  const pendingTextures = (b: DistrictBuilder): THREE.Texture[] => {
+    const seen = new Set<THREE.Texture>(b.res.textures());
+    b.mount.traverse((obj) => {
+      const m = (obj as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      for (const x of Array.isArray(m) ? m : [m]) {
+        for (const v of Object.values(x)) if ((v as THREE.Texture | null)?.isTexture === true) seen.add(v as THREE.Texture);
+      }
+    });
+    const size = (t: THREE.Texture): number => {
+      const img = t.image as { width?: number; height?: number } | null;
+      return (img?.width ?? 0) * (img?.height ?? 0);
+    };
+    return [...seen].filter((t) => t.version > 0 && !uploaded(t)).sort((a, b2) => size(a) - size(b2));
+  };
+
+  /** Start compiling the district's shaders for the target the game draws into; the sync part runs here, the linking in the GPU process. */
+  const startCompile = (b: DistrictBuilder, p: Prep): void => {
+    const g = gpu as GpuHandle;
+    const t0 = realNow();
+    // The district's own point lights are real scene lights when the pool is off: they change how many lights every shader is written for,
+    // so they go into what is compiled (compile() reads the lights of the object it is given). They are re-parented to the scene by `finish`.
+    const bundle = withRandom(draw, () => {
+      const group = new THREE.Group();
+      group.add(b.mount);
+      for (const obj of b.worldObjects) group.add(obj);
+      return group;
+    });
+    const prevTarget = g.renderer.getRenderTarget();
+    try {
+      g.renderer.setRenderTarget(g.target());
+      withRandom(draw, () =>
+        g.renderer.compileAsync(bundle, g.camera, o.scene).then(
+          () => {
+            p.linked = true;
+          },
+          (e: unknown) => {
+            console.warn('District shader compile failed:', e);
+            prep.failures++;
+            p.linked = true;
+          },
+        ),
+      );
+    } catch (e) {
+      console.warn('District shader compile failed:', e);
+      prep.failures++;
+      p.linked = true;
+    } finally {
+      g.renderer.setRenderTarget(prevTarget);
+      // leave the group: `finish` (or `abort`) puts each object where it belongs
+      bundle.clear();
+    }
+    const took = realNow() - t0;
+    prep.compiles++;
+    prep.compileSyncMs += took;
+    if (took > prep.longestCompileSyncMs) prep.longestCompileSyncMs = took;
+    p.startedAt = realNow();
+  };
+
+  /** The build is over: upload, compile, wait. True when the district is ready for `finish`. */
+  const prepareStep = (b: DistrictBuilder, p: Prep): boolean | 'wait' => {
+    const g = gpu as GpuHandle;
+    if (p.phase === 'uploads') {
+      const t = p.queue.shift();
+      if (t) {
+        const t0 = realNow();
+        g.renderer.initTexture(t);
+        const took = realNow() - t0;
+        prep.textures++;
+        prep.uploadMs += took;
+        if (took > prep.longestUploadMs) prep.longestUploadMs = took;
+        return false;
+      }
+      p.phase = 'compile';
+    }
+    if (p.phase === 'compile') {
+      startCompile(b, p);
+      p.phase = 'linking';
+      if (!p.linked) return 'wait';
+    }
+    if (p.phase === 'linking') {
+      if (!p.linked && realNow() - p.startedAt > LINK_TIMEOUT_MS) {
+        console.warn(`District ${b.def.id}: the GPU did not report its shaders ready in ${LINK_TIMEOUT_MS / 1000} s; showing it anyway`);
+        prep.timeouts++;
+        p.linked = true;
+      }
+      if (!p.linked) {
+        prep.waits++;
+        return 'wait';
+      }
+      p.phase = 'ready';
+      prep.districts++;
+    }
+    return true;
+  };
+
+  /** One resumption of the build alone (no uploads, no compile): what the detached purity builds run. */
+  const buildStep = (gen: Generator<unknown, void, void>): boolean => withRandom(draw, () => gen.next().done === true);
+
   const free = (b: DistrictBuilder): void => {
+    const p = preps.get(b);
+    if (p) p.cancelled = true;
+    preps.delete(b);
     for (const g of b.ownedGeometries()) g.dispose();
     b.res.dispose();
     b.mount.removeFromParent();
@@ -63,8 +239,26 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
 
   const api: DistrictHostApi = {
     open: (def) => withRandom(draw, () => new DistrictBuilder(o.scene, def, o.pooledLights())),
-    step: (_def, _b, gen) => withRandom(draw, () => gen.next().done === true),
+    step(_def, b, gen) {
+      let p = preps.get(b);
+      if (!p) preps.set(b, (p = { phase: 'build', queue: [], cancelled: false, linked: false, startedAt: 0 }));
+      if (p.phase === 'build') {
+        const t0 = realNow();
+        const done = buildStep(gen);
+        const took = realNow() - t0;
+        prep.buildSteps++;
+        prep.buildMs += took;
+        if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
+        if (!done) return false;
+        if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
+        p.phase = 'uploads';
+        p.queue = pendingTextures(b);
+        return false;
+      }
+      return prepareStep(b, p);
+    },
     finish(def, b) {
+      const t0 = realNow();
       b.assertSupported();
       const merged: Merged = new Map();
       withRandom(draw, () => {
@@ -80,7 +274,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       });
       mounted.set(def.id, merged);
       o.lightPool()?.rebind();
-      return b.measure() satisfies ResidentCost;
+      const cost = b.measure() satisfies ResidentCost;
+      const took = realNow() - t0;
+      prep.finishMs += took;
+      if (took > prep.longestFinishMs) prep.longestFinishMs = took;
+      return cost;
     },
     abort(_def, b) {
       free(b);
@@ -97,12 +295,19 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     mountedCount: () => mounted.size,
+    attach(handle) {
+      gpu = handle;
+    },
+    prepStats: () => ({ ...prep }),
+    resetPrepStats() {
+      prep = emptyPrep();
+    },
     buildDetached(def) {
       const b = api.open(def);
       try {
         const gen = def.build(b);
-        while (!api.step!(def, b, gen)) {
-          // every step of the build, back to back
+        while (!buildStep(gen)) {
+          // every step of the build, back to back (no uploads, no compile: nothing is shown)
         }
         b.assertSupported();
       } catch (e) {
