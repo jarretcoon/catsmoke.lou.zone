@@ -679,6 +679,21 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
 }
 
 /**
+ * A hoodie with the hood down (crowd only, shown on the long-sleeved whom the shader dresses in one, see pplHood): the hood
+ * bunched into a thick cowl round the neck and hanging between the shoulder blades, and a pair of drawstrings down the front.
+ * (A pouch pocket was tried and dropped: the shirt's hem and looseness differ per person, so a fixed box ended up half inside the
+ * shirt on some and below the hem on others.) The hood takes the shirt's colour. These parts are on the spine bone with the
+ * armLong option alone, which is how the shader finds them.
+ */
+function hood(b: Body): void {
+  if (b.lod > 1) return; // far away it is a speck of shirt colour: nothing
+  const near = b.lod === 0;
+  b.add(torus(0.088, 0.03, Math.PI * 2, 3, Q(b, 12, 7, 7)), BONE.spine, SLOT.top, WHITE, 0, 1.452, -0.01, Math.PI / 2 - 0.1, 0, 0, 1, 1.1, 1);
+  b.add(ell(0.082, 0.075, 0.046, Q(b, 8, 5, 5), Q(b, 5, 3, 3)), BONE.spine, SLOT.top, WHITE, 0, 1.4, -0.088, -0.3, 0, 0);
+  if (near) for (const s of [-1, 1]) b.add(box(0.008, 0.11, 0.008), BONE.spine, SLOT.fixed, 0xe9e6dc, s * 0.04, 1.352, 0.124, -0.1, 0, s * 0.04);
+}
+
+/**
  * What a passer-by can carry (the crowd's PROP ids; each set of parts shows only on the people who have it). Model
  * coordinates are the rest pose: the right hand hangs at (-0.211, 0.82), the left at (+0.211, 0.82). The parasol and the
  * guide's paddle are held by the right forearm raised straight up (crowd pose 17), so they are modelled hanging from the
@@ -823,6 +838,7 @@ export function crowdBody(lod: number): Body {
   b.option(OPT.backpack, () => extras(b, { ...none, bag: 'backpack' }, SLOT.acc, WHITE));
   b.option(OPT.fanny, () => extras(b, { ...none, bag: 'fanny' }, SLOT.acc, WHITE));
   b.option(OPT.phone, () => extras(b, { ...none, phone: true }, SLOT.acc, WHITE));
+  b.option(OPT.armLong, () => hood(b));
   props(b);
   return b;
 }
@@ -1152,6 +1168,10 @@ float tL, tR, kL, kR, aLx, aRx, aLz, aRz, fL, fR, twist, roll, sway, bob, lean, 
 float pplGaitHash() {
   return fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 3.7) * 43758.5453);
 }
+// a hoodie (hood down) on about six in ten of the long-sleeved in a plain shirt or one with a logo (a print would stop at the hood), not in a jacket
+float pplHood() {
+  return (pplOn(${OPT.armLong}.0) && !pplOn(${OPT.jacket}.0) && (iColB.w < 0.5 || iColB.w > 5.5) && fract(pplGaitHash() * 317.9 + 0.43) < 0.6) ? 1.0 : 0.0;
+}
 void pplAnim() {
   float kid = iExtra.x;
   // the stride (phase, amount) and the idle weight shift
@@ -1415,6 +1435,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
   if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
+  if (bi == 1 && pm == ${bit(OPT.armLong)} && pplHood() < 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
   if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
   if (bi == 2 && aPart.y > 4.5 && aPart.y < 5.5) {
     // hair has its own length (a bob to long) and fullness
@@ -1761,6 +1782,9 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
       arms = OPT.armLong;
       legs = OPT.legPants;
       acc = pick([0xf2f0eb, 0x111111, 0x9ab8d8]);
+    } else if (R() < 0.15) {
+      arms = OPT.armLong; // a long-sleeved shirt or a hoodie
+      legs = OPT.legPants;
     } else if (R() < 0.22) opts |= bit(OPT.collar);
     const hb = R(); // one in ten: bald
     if (hb < 0.9) opts |= bit(pick([OPT.hShort, OPT.hShort, OPT.hBuzz, OPT.hCurly, OPT.hShort]));
