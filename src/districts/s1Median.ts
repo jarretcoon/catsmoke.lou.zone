@@ -1,0 +1,134 @@
+// Palms down the Boulevard's planted median. Pure: the positions come from the generator's own median bands (pairs of vertices, left and right edge at
+// each section), so a palm stands on the middle of the band it is in, never on a carriageway. Seeds come from the way's id, not from a stream.
+import type { District } from '../world/roadGen.ts';
+import { hash32 } from '../world/hash.ts';
+
+/** Metres, district-local: no palm stands inside it (a landmark builds its own). */
+export interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export interface Palm {
+  x: number;
+  z: number;
+  h: number;
+  seed: number;
+  /** Unit direction of the band here (the way the next palm lies). */
+  tx: number;
+  tz: number;
+}
+
+/** The turf between two palms of one row: its centre, direction and length (metres, district-local). */
+export interface Lawn {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+  len: number;
+  seed: number;
+}
+
+/** A low turf mound between each palm and the next in its row (the real median has curved lawn strips in the red crushed rock): only where the next palm is one spacing ahead along the band, so none runs off a band's end. */
+export function medianLawns(palms: readonly Palm[], spacing = 16): Lawn[] {
+  const out: Lawn[] = [];
+  for (const p of palms) {
+    const nx = p.x + p.tx * spacing;
+    const nz = p.z + p.tz * spacing;
+    if (!palms.some((q) => q !== p && Math.hypot(q.x - nx, q.z - nz) < 3)) continue;
+    out.push({ x: p.x + p.tx * spacing * 0.5, z: p.z + p.tz * spacing * 0.5, tx: p.tx, tz: p.tz, len: spacing * 0.6, seed: p.seed });
+  }
+  return out;
+}
+
+/** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side). */
+export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = []): Palm[] {
+  const out: Palm[] = [];
+  const bands = d.parts.filter((p) => p.material === 'median').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const p of bands) {
+    const v = p.positions;
+    const n = Math.floor(v.length / 6); // sections: 2 vertices each
+    let run = 0;
+    let next = spacing / 2;
+    let k = 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const ax = (v[i * 6] + v[i * 6 + 3]) / 2;
+      const az = (v[i * 6 + 2] + v[i * 6 + 5]) / 2;
+      const bx = (v[(i + 1) * 6] + v[(i + 1) * 6 + 3]) / 2;
+      const bz = (v[(i + 1) * 6 + 2] + v[(i + 1) * 6 + 5]) / 2;
+      const len = Math.hypot(bx - ax, bz - az);
+      while (len > 0 && run + len >= next) {
+        const f = (next - run) / len;
+        const w0 = Math.hypot(v[i * 6] - v[i * 6 + 3], v[i * 6 + 2] - v[i * 6 + 5]);
+        const w1 = Math.hypot(v[(i + 1) * 6] - v[(i + 1) * 6 + 3], v[(i + 1) * 6 + 2] - v[(i + 1) * 6 + 5]);
+        const px = ax + (bx - ax) * f;
+        const pz = az + (bz - az) * f;
+        if (w0 + (w1 - w0) * f >= minWidth && !keepOut.some((r) => px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1)) {
+          const seed = hash32(`${p.id}#${k}`);
+          out.push({ x: px, z: pz, h: 8 + ((seed >>> 8) % 400) / 100, seed: seed % 1000, tx: (bx - ax) / len, tz: (bz - az) / len });
+        }
+        k++;
+        next += spacing;
+      }
+      run += len;
+    }
+  }
+  return out;
+}
+
+/**
+ * The district with the generator's poles and signal posts inside `rect` left out (a landmark that stands where the generator put a lamp, like the Welcome sign's
+ * walk). `rect` is district-local; entities carry world metres, so `origin` (the district's) converts. The parts of a removed entity go with it, and so do their
+ * colliders (the district only builds colliders for parts it still has).
+ */
+export function withoutPolesIn(d: District, rect: Rect, origin: { x: number; z: number }): District {
+  const gone = new Set<string>();
+  for (const e of d.entities) {
+    const at = e.at as [number, number, number] | undefined;
+    if (!at || (e.kind !== 'pole' && e.kind !== 'signal')) continue;
+    const x = at[0] - origin.x;
+    const z = at[2] - origin.z;
+    if (x >= rect.x0 && x <= rect.x1 && z >= rect.z0 && z <= rect.z1) gone.add(e.id as string);
+  }
+  if (!gone.size) return d;
+  return { ...d, entities: d.entities.filter((e) => !gone.has(e.id as string)), parts: d.parts.filter((p) => !(p.entity && gone.has(p.entity))) };
+}
+
+/** Parts a mapped tree must not stand on: the planted median (the road data plants its own palms there), the carriageways, shoulders and bridge decks. */
+const surfaceOf = (material: string): boolean => material === 'median' || material.startsWith('road/') || material === 'shoulder' || material === 'deck';
+
+/**
+ * A test of whether a district-local point lies on one of those surfaces (point in triangle over the generator's own parts). Built once per district; a part whose box
+ * misses the point is skipped, so a few hundred trees cost a few thousand triangle tests.
+ */
+export function onRoadSurface(d: District): (x: number, z: number) => boolean {
+  const tris: { x0: number; x1: number; z0: number; z1: number; t: number[] }[] = [];
+  for (const p of d.parts) {
+    if (!surfaceOf(p.material)) continue;
+    const v = p.positions;
+    const ix = p.indices;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < v.length; i += 3) {
+      x0 = Math.min(x0, v[i]); x1 = Math.max(x1, v[i]);
+      z0 = Math.min(z0, v[i + 2]); z1 = Math.max(z1, v[i + 2]);
+    }
+    const t: number[] = [];
+    for (let i = 0; i + 2 < ix.length; i += 3) for (let k = 0; k < 3; k++) t.push(v[ix[i + k] * 3], v[ix[i + k] * 3 + 2]);
+    tris.push({ x0, x1, z0, z1, t });
+  }
+  return (x, z) => {
+    for (const p of tris) {
+      if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
+      for (let i = 0; i < p.t.length; i += 6) {
+        const ax = p.t[i], az = p.t[i + 1], bx = p.t[i + 2], bz = p.t[i + 3], cx = p.t[i + 4], cz = p.t[i + 5];
+        const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+        const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
+        const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+      }
+    }
+    return false;
+  };
+}

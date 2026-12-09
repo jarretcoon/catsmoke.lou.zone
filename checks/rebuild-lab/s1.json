@@ -1,0 +1,18 @@
+{
+  "_note": "S1 views for scripts/rebuild-lab.mjs: world metres (x east, y up, z south); the Welcome sign is at (-8, 3644).",
+  "views": [
+    {"id":"s1-aerial-sign","time":"day","at":[-8,150,3250],"look":[-8,0,3700],"fov":60},
+    {"id":"s1-street-sign-south","time":"day","at":[-14,2.4,3540],"look":[-8,2.5,3700],"fov":62},
+    {"id":"s1-aerial-mandalay-rd","time":"day","at":[-8,140,2250],"look":[-8,0,2700],"fov":60},
+    {"id":"s1-aerial-sunset-rd","time":"day","at":[-8,140,4700],"look":[-8,0,5150],"fov":60},
+    {"id":"s1-street-night","time":"night","at":[-14,2.4,3540],"look":[-8,2.5,3700],"fov":62},
+    {"id":"s1-street-russell-night","time":"night","at":[-14,3,3120],"look":[-8,5,3260],"fov":62},
+    {"id":"s1-street-russell-day","time":"day","at":[-14,3,3120],"look":[-8,5,3260],"fov":62},
+    {"id":"s1-sign-south-day","time":"day","at":[-8,1.7,3660],"look":[-8,4.6,3644],"fov":42},
+    {"id":"s1-sign-south-night","time":"night","at":[-8,1.7,3660],"look":[-8,4.6,3644],"fov":42},
+    {"id":"s1-sign-aerial","time":"day","at":[-60,70,3720],"look":[-8,0,3640],"fov":60},
+    {"id":"s1-greenline-top-day","time":"day","at":[-8,60,3125],"look":[-8,0,3240],"fov":55},
+    {"id":"s1-dewey-day","time":"day","at":[100,22,2965],"look":[134,3,3012],"fov":60},
+    {"id":"s1-fanpalm-day","time":"day","at":[-30,2,3150],"look":[-8,7,3195],"fov":50}
+  ]
+}

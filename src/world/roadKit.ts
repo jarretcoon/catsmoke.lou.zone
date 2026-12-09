@@ -1,0 +1,352 @@
+// The road kit (S1): what a district made by the shared road generator (src/world/roadGen.ts) looks like in three.js. The generator gives
+// plain data (MeshPart: positions, uvs, indices, a material NAME); this file gives the names their paint and merges the parts of one
+// material into one mesh, so a district costs about twenty draw calls however many ways it has.
+//
+// UV convention of the generator (mesh.ts sweep): u = arc length along the way in metres, v = offset from the way's centreline in metres
+// (positive to the left of travel) on every flat band, and height on walls. So a road's lane paint is a texture that repeats along u and
+// is laid on v in metres: nothing here reads a world position, and a road anywhere in the world gets the same paint (rebuild rule 4).
+//
+// Paint is the US standard (MUTCD): a 10 ft dash in a 40 ft cycle; yellow for the line that separates opposing traffic or sits on the
+// median side of a one-way carriageway, white between lanes going the same way; no edge line against a curb.
+//
+// Deterministic: the asphalt grain comes from a small hash of the pixel and the material name, never Math.random.
+import * as THREE from 'three';
+import type { District, MeshPart } from './roadGen.ts';
+import { C } from './roadGen.ts';
+import type { ResourceScope } from '../streaming/resources.ts';
+
+/** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD), in metres. */
+const CYCLE_M = 12.192;
+const DASH_M = 3.048;
+const LINE_W = 0.125; // a 5 in line
+const PX_M = 10; // texture pixels per metre
+const CYCLE_PX = Math.round(CYCLE_M * PX_M);
+
+const WHITE = '#e9e7df';
+const YELLOW = '#e2b523';
+
+/** FNV-style hash of a string and two integers to [0, 1): the asphalt grain. */
+function grain(seed: number, x: number, y: number): number {
+  let h = (seed ^ Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+
+const seedOf = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+};
+
+interface RoadKey {
+  prim: string;
+  kind: 'one' | 'two' | 'two-turn';
+  lanes: number;
+}
+
+/** `road/P9/one/3` to its parts. */
+export function parseRoadKey(name: string): RoadKey | null {
+  const m = /^road\/(P\d+)\/(one|two|two-turn)\/(\d+)$/.exec(name);
+  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
+}
+
+/** Half the width the texture covers, metres: a road is never wider than the paint plus its asphalt (wider roads repeat the edge pixel, plain asphalt). */
+export const halfCover = (lanes: number): number => Math.max(5.5, (lanes * C.LANE_M) / 2 + 0.8);
+
+interface Line {
+  /** Centre of the line, metres from the way's centreline (left positive). */
+  o: number;
+  colour: string;
+  dashed: boolean;
+}
+
+/** The paint of one road section: which lines, where. Pure, so a test can read it without a canvas. */
+export function linesOf(k: RoadKey): Line[] {
+  const out: Line[] = [];
+  const a = (k.lanes * C.LANE_M) / 2;
+  const freeway = k.prim === 'P1' || k.prim === 'P2' || k.prim === 'P4' || k.prim === 'P5' || k.prim === 'P6' || k.prim === 'P7' || k.prim === 'P8';
+  const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
+  if (!marked || k.prim === 'P13' || k.prim === 'P14') return out;
+  if (k.kind === 'one') {
+    for (let i = 1; i < k.lanes; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });
+    if (freeway) {
+      out.push({ o: a - LINE_W, colour: YELLOW, dashed: false }, { o: -a + LINE_W, colour: WHITE, dashed: false });
+    } else if (k.prim === 'P9' || k.prim === 'P3') {
+      out.push({ o: a - LINE_W, colour: YELLOW, dashed: false }); // the median side of a divided road
+    }
+    return out;
+  }
+  if (k.kind === 'two-turn') {
+    // two solid yellow on the outside of the centre turn lane, a dashed one inside each
+    const t = C.CENTRE_TURN_M / 2;
+    out.push({ o: t, colour: YELLOW, dashed: false }, { o: -t, colour: YELLOW, dashed: false }, { o: t - 0.3, colour: YELLOW, dashed: true }, { o: -t + 0.3, colour: YELLOW, dashed: true });
+    const each = Math.max(0, Math.round((k.lanes - 1) / 2));
+    for (let i = 1; i < each; i++) out.push({ o: t + i * C.LANE_M, colour: WHITE, dashed: true }, { o: -t - i * C.LANE_M, colour: WHITE, dashed: true });
+    return out;
+  }
+  // two-way: the double yellow, white dashes between lanes going the same way
+  if (k.lanes >= 2 && k.lanes % 2 === 0) {
+    out.push({ o: 0.11, colour: YELLOW, dashed: false }, { o: -0.11, colour: YELLOW, dashed: false });
+    for (let i = 1; i < k.lanes / 2; i++) out.push({ o: i * C.LANE_M, colour: WHITE, dashed: true }, { o: -i * C.LANE_M, colour: WHITE, dashed: true });
+  } else if (k.lanes >= 3) {
+    out.push({ o: 0, colour: YELLOW, dashed: false });
+  }
+  return out;
+}
+
+function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
+  const half = halfCover(k.lanes);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const w = canvas.width;
+  const h = canvas.height;
+  const seed = seedOf(name);
+  const img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    // asphalt: dark grey with a coarse and a fine grain, and a faint wheel-path polish in the lanes
+    const o = (y / h) * 2 * half - half;
+    const lane = Math.abs(((o % C.LANE_M) + C.LANE_M) % C.LANE_M - C.LANE_M / 2);
+    const polish = lane < 0.9 ? 6 : 0;
+    for (let x = 0; x < w; x++) {
+      const v = 54 + polish + (grain(seed, x, y) - 0.5) * 16 + (grain(seed ^ 0x55, x >> 2, y >> 2) - 0.5) * 8;
+      const i = (y * w + x) * 4;
+      img.data[i] = v;
+      img.data[i + 1] = v;
+      img.data[i + 2] = v + 2;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  for (const l of linesOf(k)) {
+    g.fillStyle = l.colour;
+    const y0 = Math.round(((l.o + half - LINE_W / 2) / (2 * half)) * h);
+    const lh = Math.max(1, Math.round((LINE_W / (2 * half)) * h));
+    if (l.dashed) g.fillRect(0, y0, Math.round(DASH_M * PX_M), lh);
+    else g.fillRect(0, y0, w, lh);
+  }
+}
+
+const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
+  shoulder: { color: 0x4d4d50, rough: 0.95 },
+  sidewalk: { color: 0xd0ccc3, rough: 0.92 },
+  curb: { color: 0xbcb8ae, rough: 0.9 },
+  median: { color: 0xa0583c, rough: 1 }, // terracotta crushed rock (the Boulevard's planted median, references photo 01)
+  deck: { color: 0x8c8c8e, rough: 0.9 },
+  barrier: { color: 0xcfcfcc, rough: 0.9 },
+  parapet: { color: 0xd2d0ca, rough: 0.9 },
+  pier: { color: 0x9b958d, rough: 0.92 },
+  abutment: { color: 0x9b958d, rough: 0.92 },
+  ballast: { color: 0x8a7f72, rough: 1 },
+  tie: { color: 0x4a3b2e, rough: 0.95 },
+  rail: { color: 0xc9c9cd, rough: 0.5, metal: 0.8 },
+  pole: { color: 0xa4a8ab, rough: 0.55, metal: 0.12 },
+  signal: { color: 0x26272a, rough: 0.7 },
+  gate: { color: 0xf0f0f0, rough: 0.7 },
+  steel: { color: 0x7d8791, rough: 0.55, metal: 0.6 },
+  sign: { color: 0x0f7a49, rough: 0.6 },
+  wall: { color: 0x968c82, rough: 0.95 },
+  ceiling: { color: 0x5a5a60, rough: 0.95 },
+  canopy: { color: 0xbcbcc6, rough: 0.8 },
+};
+
+export interface RoadKit {
+  /** The material for a generator material name, made once per kit. */
+  material(name: string): THREE.Material;
+}
+
+/** A kit that makes every texture and material through the district's resource scope, so unload frees them. */
+export function createRoadKit(res: ResourceScope): RoadKit {
+  const made = new Map<string, THREE.Material>();
+  return {
+    material(name) {
+      const hit = made.get(name);
+      if (hit) return hit;
+      let m: THREE.Material;
+      const k = parseRoadKey(name);
+      if (k) {
+        const half = halfCover(k.lanes);
+        const canvas = res.canvas(CYCLE_PX, Math.round(2 * half * PX_M));
+        paintRoad(canvas, name, k);
+        const tex = res.texture(new THREE.CanvasTexture(canvas));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.flipY = false;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.anisotropy = 8;
+        tex.generateMipmaps = true;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        // u = arc metres: one image is one dash cycle; v = offset metres from the centreline: the image spans [-half, half]
+        tex.repeat.set(1 / CYCLE_M, 1 / (2 * half));
+        tex.offset.set(0, 0.5);
+        tex.updateMatrix();
+        m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
+      } else {
+        const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
+        m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
+      }
+      res.material(m);
+      made.set(name, m);
+      return m;
+    },
+  };
+}
+
+/** Parts of one material merged into one geometry (parts are already sorted by id, so the merge is deterministic). */
+function merge(parts: MeshPart[]): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } {
+  let v = 0;
+  let i = 0;
+  for (const p of parts) {
+    v += p.positions.length / 3;
+    i += p.indices.length;
+  }
+  const positions = new Float32Array(v * 3);
+  const uvs = new Float32Array(v * 2);
+  const indices = new Uint32Array(i);
+  let vo = 0;
+  let io = 0;
+  for (const p of parts) {
+    positions.set(p.positions, vo * 3);
+    uvs.set(p.uvs, vo * 2);
+    for (let k = 0; k < p.indices.length; k++) indices[io + k] = p.indices[k] + vo;
+    vo += p.positions.length / 3;
+    io += p.indices.length;
+  }
+  return { positions, uvs, indices };
+}
+
+/** One mesh per material name: the district's road, kerb, sidewalk, poles and signals. Geometry is district-local (the group sits at the origin). */
+export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE.Mesh[] {
+  const byMaterial = new Map<string, MeshPart[]>();
+  for (const p of d.parts) {
+    const list = byMaterial.get(p.material);
+    if (list) list.push(p);
+    else byMaterial.set(p.material, [p]);
+  }
+  const out: THREE.Mesh[] = [];
+  for (const name of [...byMaterial.keys()].sort()) {
+    const { positions, uvs, indices } = merge(byMaterial.get(name) as MeshPart[]);
+    const g = res.geometry(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex(new THREE.BufferAttribute(indices, 1));
+    g.computeVertexNormals();
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, kit.material(name));
+    mesh.name = `road:${name}`;
+    mesh.receiveShadow = true;
+    mesh.castShadow = name === 'pole' || name === 'signal' || name === 'steel' || name === 'barrier';
+    out.push(mesh);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- lit furniture: lamp heads and signal lenses
+
+/** Signal timing, seconds: one 60 s cycle, east-west and north-south never green together (3 s yellow, 3 s all red). Cars in the game do not read it yet. */
+export const SIGNAL_CYCLE_S = 60;
+/** 'g' | 'y' | 'r' for a street (0 east-west, 1 north-south) at time t. */
+export function signalState(phase: 0 | 1, t: number): 'g' | 'y' | 'r' {
+  const c = (((t + (phase === 0 ? 0 : 30)) % SIGNAL_CYCLE_S) + SIGNAL_CYCLE_S) % SIGNAL_CYCLE_S;
+  if (c < 24) return 'g';
+  if (c < 27) return 'y';
+  return 'r';
+}
+
+export interface Furniture {
+  meshes: THREE.Mesh[];
+  /** Lamp head positions (district-local): the district hangs a light on each. */
+  lamps: [number, number, number][];
+  /** The materials that glow at night (register with `b.nightGlow`). */
+  glowing: THREE.MeshStandardMaterial[];
+  /** Sets every lens for time t (the district calls it from `b.every`). */
+  update(t: number): void;
+}
+
+const LENS = { r: { on: 0xff3b30, off: 0x2a0b09 }, y: { on: 0xffc21a, off: 0x2b2205 }, g: { on: 0x2bff6a, off: 0x07260f } } as const;
+
+interface Quads {
+  pos: number[];
+  idx: number[];
+}
+function lensQuad(q: Quads, cx: number, cy: number, cz: number, fx: number, fz: number, s: number): void {
+  const rx = -fz * s;
+  const rz = fx * s;
+  const b = q.pos.length / 3;
+  q.pos.push(cx - rx, cy - s, cz - rz, cx + rx, cy - s, cz + rz, cx + rx, cy + s, cz + rz, cx - rx, cy + s, cz - rz);
+  q.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+}
+
+/**
+ * The parts of a district that have to be lit: a glowing lamp head under every street-light arm, and three lenses (red over yellow over green) on every
+ * signal head, facing the approach. The lamp glow is a night material; the lenses are six materials (three colours, two streets) whose brightness
+ * follows `signalState`, so a red really is on while the other street has its green.
+ */
+export function createFurniture(d: District, res: ResourceScope): Furniture {
+  const lamp: Quads = { pos: [], idx: [] };
+  const lamps: [number, number, number][] = [];
+  const lens = new Map<string, Quads>();
+  const heads: { phase: 0 | 1 }[] = [];
+  for (const e of d.entities) {
+    if (e.kind === 'pole' && Array.isArray(e.lamp)) {
+      const [x, y, z] = e.lamp as [number, number, number];
+      const yaw = (e.yaw as number) ?? 0;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      const corner = (a: number, b: number): [number, number] => [x - d.origin.x + a * c - b * s, z - d.origin.z + a * s + b * c];
+      const p = [corner(-0.3, -0.15), corner(0.3, -0.15), corner(0.3, 0.15), corner(-0.3, 0.15)];
+      const base = lamp.pos.length / 3;
+      for (const [px, pz] of p) lamp.pos.push(px, y - 0.04, pz);
+      lamp.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      lamps.push([x - d.origin.x, y - 0.3, z - d.origin.z]);
+    } else if (e.kind === 'signal' && Array.isArray(e.heads)) {
+      const [fx, fz] = e.face as [number, number];
+      const phase = (e.phase as 0 | 1) ?? 0;
+      for (const h of e.heads as [number, number, number][]) {
+        const x = h[0] - d.origin.x + fx * 0.17;
+        const z = h[2] - d.origin.z + fz * 0.17;
+        heads.push({ phase });
+        for (const [c, dy] of [['r', 0.75], ['y', 0.45], ['g', 0.15]] as const) {
+          const key = `${c}${phase}`;
+          let q = lens.get(key);
+          if (!q) lens.set(key, (q = { pos: [], idx: [] }));
+          lensQuad(q, x, h[1] + dy, z, fx, fz, 0.11);
+        }
+      }
+    }
+  }
+  const mk = (q: Quads, m: THREE.Material, name: string): THREE.Mesh | null => {
+    if (!q.idx.length) return null;
+    const g = res.geometry(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.pos), 3));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(q.idx), 1));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, m);
+    mesh.name = name;
+    return mesh;
+  };
+  const meshes: THREE.Mesh[] = [];
+  const glowing: THREE.MeshStandardMaterial[] = [];
+  const lampMat = res.material(new THREE.MeshStandardMaterial({ color: 0x555555, emissive: 0xfff0d0, emissiveIntensity: 0.1, roughness: 0.6 }));
+  glowing.push(lampMat);
+  const lm = mk(lamp, lampMat, 'road:lamp');
+  if (lm) meshes.push(lm);
+  const lensMats = new Map<string, THREE.MeshBasicMaterial>();
+  for (const key of [...lens.keys()].sort()) {
+    const m = res.material(new THREE.MeshBasicMaterial({ color: LENS[key[0] as 'r' | 'y' | 'g'].off, side: THREE.DoubleSide }));
+    lensMats.set(key, m);
+    const mesh = mk(lens.get(key) as Quads, m, `road:lens:${key}`);
+    if (mesh) meshes.push(mesh);
+  }
+  return {
+    meshes,
+    lamps,
+    glowing,
+    update(t) {
+      for (const [key, m] of lensMats) {
+        const c = key[0] as 'r' | 'y' | 'g';
+        const on = signalState(Number(key[1]) as 0 | 1, t) === c;
+        m.color.setHex(on ? LENS[c].on : LENS[c].off);
+      }
+    },
+  };
+}
