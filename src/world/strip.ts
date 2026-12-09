@@ -10,6 +10,7 @@ import { specOf, type HornVoice } from '../driveModel';
 import type { FarCar } from './carPool';
 import { boxTruck, signs } from './backOfHouse';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
+import { zFromS, xFromO } from './realScale';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
 import { lifeSpots } from './lifeSpots';
 import { placed } from './signKit';
@@ -1304,19 +1305,6 @@ function buildSkybridges(b: WorldBuilder, zc: number, labels: [string, string, s
   b.feature({ kind: 'plaza', x: X, z: zc, w: wDeck, d: Z * 2, color: '#d8d0c0' });
 }
 
-/**
- * Real Strip position → game z. `s` = real meters NORTH of Flamingo along the Blvd.
- * Core (Park MGM → TI) is compressed 1:3.2; the far south (to the Welcome sign) and the far
- * north (to Circus Circus) are compressed 1:4.5 so the whole Strip stays explorable.
- */
-export function zFromS(s: number): number {
-  if (s >= 1265) return -(412 + (s - 1265) / 4.5);
-  if (s <= -1100) return 344 + (-1100 - s) / 4.5;
-  return -s / 3.2;
-}
-
-/** Real lateral offset (meters east of the Blvd centreline) → game x for the extension districts. */
-export function xFromO(o: number): number {
-  const a = Math.abs(o);
-  return Math.sign(o) * (a <= 19 ? a : 19 + (a - 19) / 4.5);
-}
+// zFromS (real meters north of Flamingo → game z) and xFromO (real lateral offset → game x) live in realScale.ts now, with the rest of the world
+// frame; they are exported from here too so no call site changes.
+export { zFromS, xFromO };

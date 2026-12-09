@@ -6,7 +6,7 @@
 //
 // <dir> is the raw archive root (interim catsmoke-notes\osm-raw, later a bucket download, same names, same check). This script
 // never touches the network (test D1): only scripts/osm-fetch.mjs does, by hand.
-// The frame comes from ONE module (prod's realScale, streaming PR 7). Until it lands the throwaway stub next to this file stands in.
+// The frame comes from ONE module (prod's realScale, streaming PR 7a).
 // Nothing here owns a projection or a constant of the frame: every coordinate is project(lon, lat), then the module's own
 // origin and mile, then rounded to 1 cm (QUANTUM) so a chunk is short text. Chunks are the Derived Database (ODbL): the
 // licence line and the raw files they came from are the first two keys of every chunk.
@@ -19,16 +19,15 @@ import { LICENSE, cmp, readManifest, readVerified, sha256 } from './osm/manifest
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const FRAME_FILE = path.join(ROOT, 'src', 'world', 'realScale.ts');
-const FRAME_STUB = path.join(HERE, 'osm', 'realScale.stub.mjs');
 
 export const QUANTUM = 0.01;
 export const CELL_MILES = 1;
 export const FORMAT = 1;
 export const DEFAULT_MANIFEST_LABEL = 'data/osm/manifest.json';
 
-/** The frame module: the real one when it exists, else the stub. Every chunk records which numbers it used. */
+/** The frame module (a file path in tests). Every chunk records which numbers it used. */
 export async function loadFrame(file) {
-  const f = file ?? (fs.existsSync(FRAME_FILE) ? FRAME_FILE : FRAME_STUB);
+  const f = file ?? FRAME_FILE;
   const R = await import(pathToFileURL(f).href);
   for (const k of ['WELCOME_X', 'WELCOME_Z', 'MILE_M', 'project']) if (!(k in R)) throw new Error(`${f} does not export ${k}`);
   return R;
