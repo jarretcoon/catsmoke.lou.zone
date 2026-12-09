@@ -105,7 +105,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   for (const m of furn.meshes) b.add(m);
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
-  plantLightPools(b, furn.pools, { radius: 14, glow: 0.7, lift: 0.22 });
+  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
@@ -136,7 +136,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
     // low turf mounds between the palms of a row, on the crushed rock
-    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x4c7a33, roughness: 1, flatShading: true }));
+    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
     for (const l of medianLawns(palms)) {
       const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
       g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08); // a gentle berm 0.35 m above the crushed rock (0.13 m read as a flat sliver in the look check)

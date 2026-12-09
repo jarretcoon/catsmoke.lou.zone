@@ -29,8 +29,9 @@ export function plantLightPools(b: DistrictBuilder, pts: readonly (readonly [num
   map.colorSpace = THREE.SRGBColorSpace;
   // black base colour: by day the additive disc adds nothing; at night only the emissive gradient adds the warm pool. No specular and no environment reflection:
   // a plain standard material still adds a pale sky reflection when seen from above (the blue-grey discs the look check found on every lot by day).
+  // And no fog: fog mixes the output towards the fog colour, which an additive disc then ADDS, so every disc showed as a milky white ellipse by day in the aerials (second look check).
   const pool = b.res.material(
-    new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffc27a, emissiveMap: map, emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, roughness: 1, metalness: 0, specularIntensity: 0, envMapIntensity: 0 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: 0xffc27a, emissiveMap: map, emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, roughness: 1, metalness: 0, specularIntensity: 0, envMapIntensity: 0, fog: false }),
   );
   b.nightGlow(pool, 0, opt.glow);
   const discs: THREE.BufferGeometry[] = [];

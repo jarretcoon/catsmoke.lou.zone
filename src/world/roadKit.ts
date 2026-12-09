@@ -130,7 +130,7 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   shoulder: { color: 0x4d4d50, rough: 0.95 },
   sidewalk: { color: 0xd0ccc3, rough: 0.92 },
   curb: { color: 0xbcb8ae, rough: 0.9 },
-  median: { color: 0xa0583c, rough: 1 }, // terracotta crushed rock (the Boulevard's planted median, references photo 01)
+  median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
   deck: { color: 0x8c8c8e, rough: 0.9 },
   barrier: { color: 0xcfcfcc, rough: 0.9 },
   parapet: { color: 0xd2d0ca, rough: 0.9 },
