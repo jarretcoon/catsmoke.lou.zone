@@ -17,7 +17,9 @@
 #                       strict script-src would silently switch it off; the game has no inline scripts of its own
 #   img-src/connect-src blob:/data:  textures inside Lou's .glb and the canvas-made sign textures
 #   cloudflareinsights.com  Cloudflare's Web Analytics beacon (cookieless page-load counts): the script, and where it reports
+#   catsmoke-tiles.lou.zone  the tile pack bucket (R2): `?tilepack=` fetches index.bin and tiles.bin from it (src/streaming/packFlag.ts TILE_HOST);
+#                       nothing is fetched from it unless that flag is on. A test pins this host to the flag's.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://lou.zone https://*.lou.zone
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data: https://catsmoke-tiles.lou.zone https://cloudflareinsights.com https://static.cloudflareinsights.com; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://lou.zone https://*.lou.zone
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=()
