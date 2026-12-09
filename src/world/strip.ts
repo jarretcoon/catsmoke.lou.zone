@@ -651,7 +651,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
   const palette: Array<[CarKind, number]> = [
     ['taxi', 0xf4c430], ['limo', 0x11131c], ['suv', 0x1d1f24], ['sedan', 0xe8e8ea],
     ['sport', 0xc4161c], ['sedan', 0x2d4f8c], ['taxi', 0x2a2a2a], ['suv', 0xf2f2f0],
-    ['sedan', 0x6b6f76], ['limo', 0xf4f4f4], ['sport', 0x1e8c5a], ['taxi', 0xf4c430],
+    ['bus', 0xe9edf0], ['limo', 0xf4f4f4], ['sport', 0x1e8c5a], ['taxi', 0xf4c430],
     ['suv', 0x8a1c1c], ['sedan', 0x111111], ['taxi', 0xf4c430], ['sport', 0xf2a516],
     ['taxi', 0xf4c430], ['sedan', 0x3a5a3a], ['limo', 0x111111], ['suv', 0xd9d9d9],
     ['sport', 0x2a66cc], ['sedan', 0x8a6a4a], ['taxi', 0x2a2a2a], ['suv', 0x1d1f24],
@@ -667,7 +667,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     c.group.position.set(x, 0, STRIP.north + 20 + ((i * 89) % (len - 40)));
     c.group.rotation.y = dir === 1 ? 0 : Math.PI;
     const cruise = 11 + (i % 4) * 1.6;
-    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z', kind, color });
+    cars.push({ mesh: c.group, laneX: x, dir, speed: cruise, cruise, halfLen: c.length / 2 + 0.3, axis: 'z', kind, color, ...(kind === 'bus' ? { halfWidth: 1.35 } : {}) });
   });
   const crossPalette: Array<[CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x23262c], ['sedan', 0xd9d9d9]];
   [...crossPalette, ...crossPalette].forEach(([kind, color], i) => {
@@ -683,7 +683,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     cars.push({ mesh: c.group, laneX: z, dir, speed: 10, cruise: 10 + i, halfLen: c.length / 2 + 0.3, axis: 'x', kind, color });
   });
   // Sahara Ave: three through lanes each way (eastbound on the south half)
-  const sahPalette: Array<[CarKind, number]> = [['suv', 0xd9d9d9], ['sedan', 0x2d4f8c], ['taxi', 0xf4c430], ['sedan', 0x111111], ['suv', 0x8a1c1c], ['sedan', 0x6b6f76], ['sport', 0xf2f2f0], ['taxi', 0x2a2a2a]];
+  const sahPalette: Array<[CarKind, number]> = [['suv', 0xd9d9d9], ['sedan', 0x2d4f8c], ['taxi', 0xf4c430], ['sedan', 0x111111], ['suv', 0x8a1c1c], ['bus', 0xe9edf0], ['sport', 0xf2f2f0], ['taxi', 0x2a2a2a]];
   sahPalette.forEach(([kind, color], i) => {
     const dir: 1 | -1 = i % 2 === 0 ? 1 : -1;
     const lane = [3.3, 6.6, 10.0][(i >> 1) % 3]; // saharaDistrict.ts paints the lanes
@@ -694,7 +694,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     b.scene.add(c.group);
     c.group.position.set(-150 + i * 41, 0, z);
     c.group.rotation.y = dir === 1 ? Math.PI / 2 : -Math.PI / 2;
-    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x', kind, color });
+    cars.push({ mesh: c.group, laneX: z, dir, speed: 11, cruise: 11 + (i % 3), halfLen: c.length / 2 + 0.3, axis: 'x', kind, color, ...(kind === 'bus' ? { halfWidth: 1.35 } : {}) });
   });
 
   // LED billboard trucks circling the Boulevard (middle lane, one each way)

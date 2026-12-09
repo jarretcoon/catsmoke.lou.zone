@@ -1476,6 +1476,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'sport') return 'sports car';
   if (kind === 'suv') return 'SUV';
   if (kind === 'van') return 'van';
+  if (kind === 'bus') return 'bus';
   return kind ? 'car' : halfLen > 3.6 ? 'limo' : 'car';
 }
 
@@ -3064,8 +3065,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       catHolder.rotation.y = yaw;
     },
     /** Dev-only: put Lou behind the wheel of a traffic car at (x, z) facing `yaw` (0 = south, π/2 = east, -π/2 = west). */
-    driveAt: (x: number, z: number, yaw: number) => {
-      const car = world.trafficVehicles.find((c) => !c.hijacked && c.halfLen >= 2.5 && c.halfLen <= 3.6) ?? world.trafficVehicles[0];
+    driveAt: (x: number, z: number, yaw: number, kind?: string) => {
+      const car = world.trafficVehicles.find((c) => !c.hijacked && (kind ? c.kind === kind : c.halfLen >= 2.5 && c.halfLen <= 3.6)) ?? world.trafficVehicles[0];
       if (driving.active) driving.exit(tmpV);
       car.mesh.position.set(x, 0, z);
       car.mesh.rotation.set(0, yaw, 0);
