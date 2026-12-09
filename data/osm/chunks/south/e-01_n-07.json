@@ -1,0 +1,14 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-04/south/t_36.0000_-115.1830.xml","sha256":"937bb93789dbb1e8a11d4ee544828bfd7c9a88d538f780975d36a168797f777f"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":-7,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-719.47,12277.08,-692.02,13481.35],
+  "ways": [
+    {"id":619101590,"k":"road","cls":"motorway","tags":{"lanes":"5","maxspeed":"65 mph","name":"Las Vegas Freeway","oneway":"yes","ref":"I 15","surface":"asphalt"},"nodes":[1577812154,2074893001],"pts":[[-719.47,13481.35],[-692.02,12277.08]]}
+  ],
+  "nodes": [
+    {"id":1577812154,"x":-719.47,"z":13481.35,"tags":{"highway":"motorway_junction","ref":"30"}}
+  ]
+}

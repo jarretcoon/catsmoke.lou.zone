@@ -1,0 +1,15 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-08/south/t_36.0160_-115.0790.xml","sha256":"1f5f8798cf31cef01e5e080d90941b78a9c62e2ba5fb923195e3851071d6c7a6"}]},
+  "format": 1,
+  "cell": {"e":6,"n":-5,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [9935.38,10112.5,9951.24,10117.24],
+  "ways": [
+
+  ],
+  "nodes": [
+    {"id":137434981,"x":9951.24,"z":10112.5,"tags":{"highway":"traffic_signals","traffic_signals":"traffic_lights"}},
+    {"id":2125993862,"x":9935.38,"z":10117.24,"tags":{"crossing":"marked","highway":"crossing"}}
+  ]
+}

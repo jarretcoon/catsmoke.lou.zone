@@ -1,0 +1,357 @@
+// buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
+// the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
+import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
+import { arcLengths, atT, clipPolyline, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
+import { box, Out, panel, sweep, type Band } from './mesh.ts';
+import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
+import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
+import { cellUV, normRef, rowsFor } from './signs.ts';
+import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, XZ } from './types.ts';
+
+export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
+
+function hash32(s: string, seed: number): number {
+  let h = (2166136261 ^ seed) >>> 0;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+}
+/** A number in [0, 1) that depends only on (seed, id): the seeded dressing, never geometry. */
+const dress01 = (id: string, seed: number): number => hash32(id, seed) / 4294967296;
+
+/** Flattens the chunk sets; one way (or tagged node) may be carried by exactly one chunk of exactly one set. */
+export function gather(sets: BuildInput['sets']): { ways: ChunkWay[]; feats: ChunkNode[] } {
+  const ways: ChunkWay[] = [];
+  const feats: ChunkNode[] = [];
+  const wayOwner = new Map<number, string>();
+  const nodeOwner = new Map<number, string>();
+  for (const set of sets) {
+    set.chunks.forEach((c, ci) => {
+      const who = `${set.id}#${ci}`;
+      for (const w of c.ways) {
+        const prev = wayOwner.get(w.id);
+        if (prev !== undefined) throw new Error(`way/${w.id} is carried twice: by chunk set ${prev} and by chunk set ${who} (one way, one owner)`);
+        wayOwner.set(w.id, who);
+        ways.push(w);
+      }
+      for (const n of c.nodes) {
+        const prev = nodeOwner.get(n.id);
+        if (prev !== undefined) throw new Error(`node/${n.id} is carried twice: by chunk set ${prev} and by chunk set ${who} (one node, one owner)`);
+        nodeOwner.set(n.id, who);
+        feats.push(n);
+      }
+    });
+  }
+  return { ways, feats };
+}
+
+const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+export function buildDistrict(input: BuildInput): District {
+  const { ways, feats } = gather(input.sets);
+  const net = buildNet(ways, feats);
+  const seed = input.seed ?? 0;
+  const first = net.ways[0]?.pts[0] ?? [0, 0];
+  const origin = input.origin ?? (input.cut ? { x: (input.cut[0] + input.cut[2]) / 2, z: (input.cut[1] + input.cut[3]) / 2 } : { x: first[0], z: first[1] });
+  const out = new Out(origin.x, origin.z, input.ground);
+  let pieces = 0;
+  let built = 0;
+  for (const w of net.ways) {
+    if (w.pts.length < 2) continue;
+    const clipped: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
+    if (!clipped.length) continue;
+    built++;
+    for (const piece of clipped) {
+      pieces++;
+      buildPiece(out, net, w, piece, seed);
+    }
+  }
+  const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
+  buildSignals(out, net, seed, inCut);
+  buildCrossings(out, net, seed, inCut);
+  buildExitSigns(out, net, seed, inCut);
+  const parts = [...out.meshes.values()].filter((m) => m.idx.length > 0).sort((a, b) => cmpStr(a.id, b.id)).map((m) => m.toPart());
+  const partIds = new Set(parts.map((p) => p.id));
+  const colliders = out.colliders.filter((c) => partIds.has(c.part)).sort((a, b) => cmpStr(a.id, b.id));
+  const entities = [...out.entities].sort((a, b) => cmpStr(a.id, b.id));
+  let vertices = 0;
+  let triangles = 0;
+  for (const p of parts) {
+    vertices += p.positions.length / 3;
+    triangles += p.indices.length / 3;
+  }
+  return { id: input.id, seed, origin, parts, entities, colliders, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
+}
+
+// ---------------------------------------------------------------- one way, one piece
+
+function leftTurning(w: ChunkWay): boolean {
+  let cross = 0;
+  for (let i = 1; i < w.pts.length - 1; i++) {
+    const a = dir(w.pts[i - 1], w.pts[i]);
+    const b = dir(w.pts[i], w.pts[i + 1]);
+    cross += a[0] * b[1] - a[1] * b[0];
+  }
+  return cross < 0;
+}
+
+function buildPiece(out: Out, net: Net, w: ChunkWay, piece: Piece, seed: number): void {
+  const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
+  const prim = primOf(w, net);
+  const specs = specsOf(w, prim, net);
+  const hsAll = heightsOf(net, w);
+  const hs = piece.t.map((t) => atT(hsAll, t));
+  const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
+  const rows = rowsOf(piece.pts);
+  const deck = isDeck(w);
+  const bands = (j: number): Band[] => {
+    const b = bandsOf(prim, segSpec(j), w);
+    return deck ? [...b, ...deckBands(b)] : b;
+  };
+  const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
+  sweep(out, id, rows, bands, hs, tilt);
+  const s = arcLengths(piece.pts);
+  const centre: number[][] = piece.pts.map((p, j) => [p[0], out.ground.y(p[0], p[1]) + hs[j], p[1]]);
+  const spec0 = specs[0];
+  const ent: Entity = {
+    id,
+    kind: w.k === 'rail' ? 'rail' : 'road',
+    prim,
+    role: w.k === 'rail' ? 'rail' : 'road',
+    way: w.id,
+    cls: w.cls,
+    name: w.tags.name ?? '',
+    ref: w.tags.ref ?? '',
+    lanes: spec0.lanes,
+    width: spec0.width,
+    oneway: spec0.oneway,
+    deck,
+    underground: isUnderground(w),
+    length: s[s.length - 1],
+    centre,
+  };
+  out.entity(ent);
+  const [lo, hi] = extent(bandsOf(prim, spec0, w));
+  // Colliders: only what stands above the ground. Surfaces at grade are the ground's job.
+  if (deck) {
+    out.collide(id, 'deck', 0);
+    for (const m of out.meshes.values()) if (m.entity === id && (m.material.startsWith('road/') || m.material === 'ballast')) out.collide(id, m.material, 1);
+    addSupports(out, id, piece, hs, lo, hi, s);
+    addEdgeWalls(out, id, rows, segSpec, hs, prim, 'parapet', lo, hi);
+  } else if (prim === 'P1') {
+    addEdgeWalls(out, id, rows, segSpec, hs, prim, 'barrier', lo, hi);
+  } else if (prim === 'P13') {
+    out.collide(id, 'wall', 0);
+    out.collide(id, 'ceiling', 1);
+  }
+  if (prim === 'P14') out.collide(id, 'canopy', 2);
+  if (w.k === 'rail') addTies(out, id, piece, hs, s);
+  if (w.tags.lit === 'yes' && w.k === 'road' && !isUnderground(w)) addPoles(out, id, w, prim, piece, hs, s, segSpec, seed);
+}
+
+function addEdgeWalls(out: Out, id: string, rows: ReturnType<typeof rowsOf>, segSpec: (j: number) => SegSpec, hs: number[], prim: Prim, kind: 'barrier' | 'parapet', lo: number, hi: number): void {
+  const wall = (j: number): Band[] => {
+    if (kind === 'barrier') return wallBands(segSpec(j).width / 2 + SHOULDER_IN_M + BARRIER_W / 2, 'barrier');
+    return [...wallBands(hi - PARAPET_W / 2, 'parapet'), ...wallBands(lo + PARAPET_W / 2, 'parapet')];
+  };
+  void prim;
+  const eid = `${id}/${kind}`;
+  sweep(out, eid, rows, wall, hs, 0);
+  out.entity({ id: eid, kind, prim: 'P17', role: 'solid', way: Number(id.split('/')[1].split('#')[0]) });
+  out.collide(eid, kind, 0);
+}
+
+function addSupports(out: Out, id: string, piece: Piece, hs: number[], lo: number, hi: number, s: number[]): void {
+  const len = s[s.length - 1];
+  const interior = Math.max(0, Math.ceil(len / PIER_SPACING_M) - 1);
+  const at: number[] = [0, len];
+  for (let k = 1; k <= interior; k++) at.push((len * k) / (interior + 1));
+  at.sort((a, b) => a - b);
+  at.forEach((sa, k) => {
+    const p = pointAt(piece.pts, s, sa);
+    const t = p.seg + (s[p.seg + 1] > s[p.seg] ? (sa - s[p.seg]) / (s[p.seg + 1] - s[p.seg]) : 0);
+    const h = atT(hs, t);
+    const ground = out.ground.y(p.p[0], p.p[1]);
+    const underside = h - DECK_THICK_M;
+    const yaw = Math.atan2(p.d[1], p.d[0]);
+    const end = k === 0 || k === at.length - 1;
+    const eid = `${id}/${end ? 'abutment' : 'pier'}#${k}`;
+    const m = out.mesh(eid, end ? 'abutment' : 'pier');
+    const mid = (lo + hi) / 2;
+    const lat = left(p.d);
+    const cx = p.p[0] + lat[0] * mid;
+    const cz = p.p[1] + lat[1] * mid;
+    if (end) box(m, cx, ground, cz, 1.6, Math.max(0.5, underside), hi - lo + 0.6, yaw);
+    else {
+      for (const side of [-0.5, 0.5]) box(m, cx + lat[0] * (hi - lo) * side * 0.6, ground, cz + lat[1] * (hi - lo) * side * 0.6, PIER_W, Math.max(0.5, underside), PIER_W, yaw);
+    }
+    out.entity({ id: eid, kind: end ? 'abutment' : 'pier', prim: 'P2', role: 'solid', at: [p.p[0], ground, p.p[1]] });
+    out.collide(eid, end ? 'abutment' : 'pier', 0);
+  });
+}
+
+function addTies(out: Out, id: string, piece: Piece, hs: number[], s: number[]): void {
+  const m = out.mesh(id, 'tie');
+  const len = s[s.length - 1];
+  for (let at = TIE_SPACING_M / 2; at < len; at += TIE_SPACING_M) {
+    const p = pointAt(piece.pts, s, at);
+    const t = p.seg + (s[p.seg + 1] > s[p.seg] ? (at - s[p.seg]) / (s[p.seg + 1] - s[p.seg]) : 0);
+    const y = out.ground.y(p.p[0], p.p[1]) + atT(hs, t) + BALLAST_H + 0.02;
+    const l = left(p.d);
+    const hl = TIE_L / 2;
+    const hw = TIE_W / 2;
+    const a = m.v(p.p[0] - p.d[0] * hw + l[0] * hl, y, p.p[1] - p.d[1] * hw + l[1] * hl, 0, 0);
+    const b = m.v(p.p[0] + p.d[0] * hw + l[0] * hl, y, p.p[1] + p.d[1] * hw + l[1] * hl, 1, 0);
+    const c = m.v(p.p[0] + p.d[0] * hw - l[0] * hl, y, p.p[1] + p.d[1] * hw - l[1] * hl, 1, 1);
+    const d = m.v(p.p[0] - p.d[0] * hw - l[0] * hl, y, p.p[1] - p.d[1] * hw - l[1] * hl, 0, 1);
+    m.quad(a, b, c, d);
+  }
+}
+
+function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, hs: number[], s: number[], segSpec: (j: number) => SegSpec, seed: number): void {
+  const spacing = POLE_SPACING_M[w.cls] ?? POLE_SPACING_M.default;
+  const height = POLE_H_M[w.cls] ?? POLE_H_M.default;
+  const len = s[s.length - 1];
+  const median = prim === 'P1' || prim === 'P2' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8' || prim === 'P9';
+  let k = 0;
+  for (let at = spacing / 2; at < len; at += spacing, k++) {
+    const p = pointAt(piece.pts, s, at);
+    const t = p.seg + (s[p.seg + 1] > s[p.seg] ? (at - s[p.seg]) / (s[p.seg + 1] - s[p.seg]) : 0);
+    const sp = segSpec(p.seg);
+    const a = sp.width / 2;
+    const side = median ? 1 : k % 2 === 0 ? -1 : 1;
+    const o = side > 0 ? a + (prim === 'P9' ? Math.max(1, sp.median / 2) : SHOULDER_IN_M + BARRIER_W / 2) : -(a + (prim === 'P1' ? SHOULDER_OUT_M : 1.5) + 0.4);
+    const l = left(p.d);
+    const x = p.p[0] + l[0] * o;
+    const z = p.p[1] + l[1] * o;
+    const y = out.ground.y(x, z) + atT(hs, t);
+    const eid = `${id}/pole#${k}`;
+    const m = out.mesh(eid, 'pole');
+    const yaw = Math.atan2(p.d[1], p.d[0]);
+    box(m, x, y, z, 0.3, height, 0.3, yaw);
+    const arm = -side * 1.2;
+    box(m, x + l[0] * arm, y + height - 0.3, z + l[1] * arm, 0.2, 0.2, 2.6, yaw);
+    box(m, x + l[0] * arm * 2, y + height - 0.45, z + l[1] * arm * 2, 0.7, 0.2, 0.4, yaw);
+    out.entity({ id: eid, kind: 'pole', prim: 'P16', role: 'solid', lit: true, height, at: [x, y, z] });
+    out.collide(eid, 'pole', 0, 'box', [x - out.ox, y, z - out.oz, 0.3, height, 0.3]);
+    (out.dressing['pole.phase'] ??= []).push(dress01(eid, seed));
+  }
+}
+
+// ---------------------------------------------------------------- features
+
+function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
+  void seed;
+  for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
+    if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;
+    const ways = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).filter((w) => w.k === 'road');
+    if (!ways.length) continue;
+    const w = ways[0];
+    const i = w.nodes.indexOf(f.id);
+    const d = i < w.pts.length - 1 ? dir(w.pts[i], w.pts[i + 1]) : dir(w.pts[i - 1], w.pts[i]);
+    const l = left(d);
+    const hw = (specsOf(w, primOf(w, net), net)[0]?.width ?? 7) / 2 + 1.2;
+    const x = f.x + l[0] * -hw;
+    const z = f.z + l[1] * -hw;
+    const y = out.ground.y(x, z) + (net.h.get(f.id) ?? 0);
+    const eid = `node/${f.id}/signal`;
+    const m = out.mesh(eid, 'signal');
+    const yaw = Math.atan2(d[1], d[0]);
+    box(m, x, y, z, 0.25, 6.0, 0.25, yaw);
+    box(m, x + l[0] * hw * 0.9, y + 5.2, z + l[1] * hw * 0.9, 0.35, 0.9, 0.3, yaw);
+    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', at: [x, y, z] });
+    out.collide(eid, 'signal', 0, 'box', [x - out.ox, y, z - out.oz, 0.25, 6.0, 0.25]);
+  }
+}
+
+/** A level crossing (P20): a gate and a signal on each side of the track, at the node where a road and a rail way meet. */
+function buildCrossings(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
+  void seed;
+  for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
+    if (f.tags.railway !== 'level_crossing' || !inCut(f.x, f.z)) continue;
+    const ws = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!);
+    const rail = ws.find((w) => w.k === 'rail');
+    const road = ws.find((w) => w.k === 'road');
+    if (!rail || !road) continue;
+    const ri = rail.nodes.indexOf(f.id);
+    const rd = ri < rail.pts.length - 1 ? dir(rail.pts[ri], rail.pts[ri + 1]) : dir(rail.pts[ri - 1], rail.pts[ri]);
+    const oi = road.nodes.indexOf(f.id);
+    const od = oi < road.pts.length - 1 ? dir(road.pts[oi], road.pts[oi + 1]) : dir(road.pts[oi - 1], road.pts[oi]);
+    const half = (specsOf(road, primOf(road, net), net)[0]?.width ?? 7) / 2 + 1.0;
+    const cid = `node/${f.id}`;
+    out.entity({ id: cid, kind: 'level-crossing', prim: 'P20', role: 'decor', rail: rail.id, road: road.id, at: [f.x, out.ground.y(f.x, f.z), f.z] });
+    for (const side of [0, 1]) {
+      const sgn = side === 0 ? 1 : -1;
+      const l = left(od);
+      const x = f.x + rd[0] * CROSSING_GATE_OFFSET_M * sgn + l[0] * half * sgn;
+      const z = f.z + rd[1] * CROSSING_GATE_OFFSET_M * sgn + l[1] * half * sgn;
+      const y = out.ground.y(x, z);
+      const yaw = Math.atan2(rd[1], rd[0]);
+      const gid = `node/${f.id}/gate#${side}`;
+      const gm = out.mesh(gid, 'gate');
+      box(gm, x, y, z, 0.3, 2.6, 0.3, yaw);
+      box(gm, x, y + 2.6, z, 0.7, 0.7, 0.35, yaw);
+      out.entity({ id: gid, kind: 'gate', prim: 'P20', role: 'solid', arm: 'up', at: [x, y, z] });
+      out.collide(gid, 'gate', 0, 'box', [x - out.ox, y, z - out.oz, 0.3, 2.6, 0.3]);
+      const sid = `node/${f.id}/signal#${side}`;
+      const sm = out.mesh(sid, 'signal');
+      box(sm, x + od[0] * 1.0, y, z + od[1] * 1.0, 0.25, 3.4, 0.25, yaw);
+      out.entity({ id: sid, kind: 'crossing-signal', prim: 'P20', role: 'solid', at: [x + od[0], y, z + od[1]] });
+      out.collide(sid, 'signal', 0, 'box', [x + od[0] - out.ox, y, z + od[1] - out.oz, 0.25, 3.4, 0.25]);
+    }
+  }
+}
+
+/** P15: exit signs from the motorway_junction nodes whose road and exit number have a row in the sign atlas. */
+function buildExitSigns(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
+  const used = new Set<string>();
+  for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
+    if (f.tags.highway !== 'motorway_junction' || !f.tags.ref || !inCut(f.x, f.z)) continue;
+    const road = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).find((w) => w.cls === 'motorway');
+    if (!road) continue;
+    const rows = rowsFor(normRef(road.tags.ref), f.tags.ref);
+    const i = road.nodes.indexOf(f.id);
+    const s = arcLengths(road.pts);
+    for (const row of rows) {
+      if (used.has(row.id)) continue;
+      const at = row.kind === 'adv1' ? s[i] - ADV_SIGN_1_M : row.kind === 'adv12' ? s[i] - ADV_SIGN_HALF_M : s[i];
+      if (at < 0) continue;
+      used.add(row.id);
+      const p = pointAt(road.pts, s, at);
+      const a = (specsOf(road, 'P1', net)[0]?.width ?? 3 * LANE_M) / 2;
+      const eid = `node/${f.id}/sign/${row.kind}`;
+      const gantry = row.kind === 'adv1' || row.kind === 'adv12';
+      const l = left(p.d);
+      const yaw = Math.atan2(p.d[1], p.d[0]);
+      const m = out.mesh(eid, 'steel');
+      const pm = out.mesh(eid, 'sign');
+      const uv = cellUV(row.cell);
+      const hRef = net.h.get(f.id) ?? 0;
+      if (gantry) {
+        for (const side of [-1, 1]) {
+          const o = side > 0 ? a + SHOULDER_IN_M + 0.8 : -(a + SHOULDER_OUT_M + 0.8);
+          const x = p.p[0] + l[0] * o;
+          const z = p.p[1] + l[1] * o;
+          box(m, x, out.ground.y(x, z) + hRef, z, 0.6, GANTRY_H_M + 1.0, 0.6, yaw);
+        }
+        const oL = a + SHOULDER_IN_M + 0.8;
+        const oR = -(a + SHOULDER_OUT_M + 0.8);
+        const cx = p.p[0] + l[0] * ((oL + oR) / 2);
+        const cz = p.p[1] + l[1] * ((oL + oR) / 2);
+        const y0 = out.ground.y(cx, cz) + hRef;
+        box(m, cx, y0 + GANTRY_H_M, cz, oL - oR + 0.6, 0.7, 0.5, Math.atan2(l[1], l[0]));
+        panel(pm, cx - p.d[0] * 0.4, y0 + GANTRY_H_M + 1.2 + SIGN_PANEL_H_M / 2, cz - p.d[1] * 0.4, 6.4, SIGN_PANEL_H_M, Math.atan2(l[1], l[0]), uv);
+      } else {
+        const o = -(a + SHOULDER_OUT_M + 2.2);
+        const x = p.p[0] + l[0] * o;
+        const z = p.p[1] + l[1] * o;
+        const y0 = out.ground.y(x, z) + hRef;
+        box(m, x, y0, z, 0.3, 3.2, 0.3, yaw);
+        panel(pm, x - p.d[0] * 0.25, y0 + 3.2 + 0.9, z - p.d[1] * 0.25, 3.6, 1.8, Math.atan2(l[1], l[0]), uv);
+      }
+      out.entity({ id: eid, kind: gantry ? 'gantry' : 'exit-sign', prim: 'P15', role: 'solid', row: row.id, at: [p.p[0], out.ground.y(p.p[0], p.p[1]) + hRef, p.p[1]] });
+      out.collide(eid, 'steel', 0);
+      (out.dressing['sign.wear'] ??= []).push(dress01(eid, seed));
+    }
+  }
+  void dist;
+}

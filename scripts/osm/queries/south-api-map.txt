@@ -1,0 +1,14 @@
+# south-api-map: the pinned request behind every raw file of area "south".
+#
+# Kind:      api-map (the OpenStreetMap editing API's map call, OSM XML 0.6). Overpass was down on 2026-12-04 and 2026-12-08
+#            (every mirror answered 406 / 502 / "open64: 2 No such file or directory"), so the study and S0 used this call.
+# Endpoint:  https://api.openstreetmap.org/api/0.6/map?bbox=<minlon>,<minlat>,<maxlon>,<maxlat>
+# Tiles:     0.008 degrees square (about 0.45 x 0.55 miles; the API limit is 0.25 square degrees and 50,000 nodes).
+#            Grid origin lat 36.0000, lon -115.2150, row-major; the file name is t_<west-lat>_<west-lon>.xml with the south-west corner.
+# Area:      lat 36.0000 to 36.1120, lon -115.2150 to -115.0710 (E -2.4 to +5.7 miles, N -5.66 to +2.0 miles of the Welcome sign).
+# Rate:      one request every 1.5 seconds, manual runs only (scripts/osm-fetch.mjs), never CI, never a build.
+# Pin:       this call serves the live database, so a capture is pinned by its date, by the sha256 of every file in
+#            data/osm/manifest.json and by the immutable copy in the raw archive (private R2 bucket smoking-cat, keys
+#            osm-raw/<date>/..., interim catsmoke-notes\osm-raw\<date>\). `osm_base` is null for this kind. An Overpass capture instead carries
+#            [date:"<YYYY-MM-DD>T00:00:00Z"] in its .overpassql header and records osm3s.timestamp_osm_base.
+# Capture dates: 2026-12-04 (the first 108 tiles, lat 36.0000 to 36.0960, lon -115.2150 to -115.1430) and 2026-12-08 (the rest).

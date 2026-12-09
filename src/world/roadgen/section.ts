@@ -1,0 +1,191 @@
+// Cross-sections: from a way's tags (and its dual-carriageway or couplet partner) to the Band lists the ribbon sweeps.
+// The per-segment values (lanes, median, width) are arrays aligned to the way's original segments, so a straight span is the
+// two-node case and a bend with three nodes just has two values (the test list C1 and C3).
+import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import type { Band } from './mesh.ts';
+import type { Net } from './network.ts';
+import { isUnderground } from './network.ts';
+import type { ChunkWay, Prim } from './types.ts';
+
+export interface SegSpec {
+  lanes: number;
+  /** Asphalt width in metres (all lanes, parking and turn lane included). */
+  width: number;
+  /** Space between this carriageway's left curb and the partner's, 0 when there is none. */
+  median: number;
+  oneway: boolean;
+  centreTurn: boolean;
+  sidewalkL: boolean;
+  sidewalkR: boolean;
+}
+
+const num = (v: string | undefined): number | undefined => {
+  if (v === undefined) return undefined;
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+export function lanesOf(w: ChunkWay): number {
+  const t = num(w.tags.lanes);
+  if (t !== undefined && t >= 1) return Math.round(t);
+  const f = num(w.tags['lanes:forward']);
+  const b = num(w.tags['lanes:backward']);
+  if (f !== undefined || b !== undefined) return (f ?? 0) + (b ?? 0) + (num(w.tags['lanes:both_ways']) ?? 0) || 2;
+  const base = w.cls.replace('_link', '');
+  const d = DEFAULT_LANES[base] ?? 2;
+  return w.tags.oneway === 'yes' ? Math.max(1, Math.ceil(d / (w.cls === 'residential' ? 2 : 1))) : d;
+}
+
+function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
+  const tagged = num(w.tags.width);
+  if (tagged !== undefined && tagged > 2) return tagged;
+  switch (prim) {
+    case 'P1':
+    case 'P2':
+    case 'P4':
+    case 'P5':
+    case 'P6':
+    case 'P7':
+    case 'P8':
+      return Math.max(lanes * LANE_M, 4.9);
+    case 'P9':
+    case 'P10':
+    case 'P12':
+    case 'P14':
+    case 'P3':
+      return lanes * LANE_M;
+    case 'P13':
+      return lanes * LANE_M;
+    default:
+      if (w.cls === 'service') return w.tags.lanes ? lanes * LOCAL_LANE_M : SERVICE_W;
+      if (w.cls === 'residential' || w.cls === 'living_street') return w.tags.lanes ? lanes * LOCAL_LANE_M + 2 * PARKING_M : RESIDENTIAL_W;
+      return Math.max(lanes * LANE_M, 2 * LOCAL_LANE_M) + (lanes <= 2 ? 2 * PARKING_M : 0);
+  }
+}
+
+function sidewalks(w: ChunkWay, prim: Prim): [boolean, boolean] {
+  if (prim !== 'P3' && prim !== 'P9' && prim !== 'P10' && prim !== 'P11' && prim !== 'P12' && prim !== 'P14') return [false, false];
+  const s = w.tags.sidewalk;
+  if (s === 'no' || s === 'none' || s === 'separate') return [false, false];
+  if (s === 'left') return [true, false];
+  if (s === 'right') return [false, true];
+  if (s === 'both' || s === 'yes') return [true, true];
+  if (w.tags['sidewalk:left'] || w.tags['sidewalk:right']) return [w.tags['sidewalk:left'] === 'yes', w.tags['sidewalk:right'] === 'yes'];
+  if (w.cls === 'service') return [false, false];
+  return [true, true];
+}
+
+/** One SegSpec per original segment of the way. */
+export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
+  const lanes = lanesOf(w);
+  const width = widthOf(w, prim, lanes);
+  const [sl, sr] = sidewalks(w, prim);
+  const oneway = w.tags.oneway === 'yes' || prim === 'P1' || prim === 'P2' || w.cls.endsWith('_link');
+  const pair = prim === 'P9' ? net.pair.get(w.id) : undefined;
+  const partner = pair ? net.byId.get(pair.id) : undefined;
+  const pw = partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
+  const out: SegSpec[] = [];
+  for (let i = 0; i < w.pts.length - 1; i++) {
+    let median = 0;
+    if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + pw) / 2);
+    else if (prim === 'P9') median = MEDIAN_DEFAULT_M;
+    out.push({ lanes, width, median, oneway, centreTurn: w.tags['lanes:both_ways'] === '1', sidewalkL: sl, sidewalkR: sr });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- bands
+
+const top = (o0: number, o1: number, y: number, mat: string): Band => ({ o0, y0: y, o1, y1: y, mat });
+const roadMat = (s: SegSpec, prim: Prim): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}`;
+
+/** The cross-section of one segment, left to right is increasing o, in the order the windings need (see mesh.ts sweep). */
+export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
+  const a = s.width / 2;
+  const bands: Band[] = [];
+  const freeway = prim === 'P1' || prim === 'P2' || prim === 'P4' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8';
+  if (prim === 'P20') return railBands(w);
+  if (prim === 'P13') return tubeBands(s, a, isUnderground(w) && w.tags.cutting === 'yes' && w.tags.tunnel !== 'yes');
+  // right side (negative offsets)
+  if (freeway) {
+    const so = prim === 'P5' || prim === 'P6' || prim === 'P8' ? SHOULDER_IN_M + 0.6 : SHOULDER_OUT_M;
+    bands.push(top(-a - so, -a, 0, 'shoulder'));
+  } else if (s.sidewalkR) {
+    const sw = prim === 'P14' ? SIDEWALK_M * 2 : SIDEWALK_M;
+    bands.push(top(-a - sw, -a, CURB_H, 'sidewalk'));
+    bands.push({ o0: -a, y0: CURB_H, o1: -a, y1: 0, mat: 'curb', wall: true });
+  } else {
+    bands.push({ o0: -a, y0: CURB_H, o1: -a, y1: 0, mat: 'curb', wall: true });
+  }
+  bands.push(top(-a, a, 0, roadMat(s, prim)));
+  // left side (positive offsets)
+  if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
+  else {
+    bands.push({ o0: a, y0: 0, o1: a, y1: CURB_H, mat: 'curb', wall: true });
+    if (prim === 'P9' && s.median > 0) bands.push(top(a, a + s.median / 2, CURB_H, 'median'));
+    else if (s.sidewalkL) bands.push(top(a, a + SIDEWALK_M, CURB_H, 'sidewalk'));
+  }
+  if (prim === 'P14') bands.push(top(-a + 0.5, -a - 4.5, 4.5, 'canopy'), top(-a - 4.5, -a + 0.5, 4.9, 'canopy'));
+  return bands;
+}
+
+export function extent(bands: Band[]): [number, number] {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const b of bands) {
+    if (b.mat === 'canopy') continue;
+    lo = Math.min(lo, b.o0, b.o1);
+    hi = Math.max(hi, b.o0, b.o1);
+  }
+  return [lo, hi];
+}
+
+/** The faces and underside that turn a surface into a deck (outward faces, then the bottom facing down). */
+export function deckBands(bands: Band[]): Band[] {
+  const [lo, hi] = extent(bands);
+  return [
+    { o0: hi, y0: 0, o1: hi, y1: -DECK_THICK_M, mat: 'deck', wall: true },
+    { o0: lo, y0: -DECK_THICK_M, o1: lo, y1: 0, mat: 'deck', wall: true },
+    { o0: hi, y0: -DECK_THICK_M, o1: lo, y1: -DECK_THICK_M, mat: 'deck' },
+  ];
+}
+
+/** A tunnel tube (road, two inner walls, ceiling) or an open trench (road and retaining walls that reach the ground). */
+function tubeBands(s: SegSpec, a: number, trench: boolean): Band[] {
+  const mat = `road/P13/${s.oneway ? 'one' : 'two'}/${s.lanes}`;
+  const out: Band[] = [top(-a, a, 0, mat)];
+  if (trench) {
+    out.push({ o0: a, y0: 0, o1: a, y1: 0, mat: 'wall', toGround: true, wall: true }, { o0: -a, y0: 0, o1: -a, y1: 0, mat: 'wall', toGround: true, wall: true });
+    return out;
+  }
+  out.push({ o0: a, y0: 0, o1: a, y1: TUBE_CLEAR_M, mat: 'wall', wall: true }, { o0: -a, y0: TUBE_CLEAR_M, o1: -a, y1: 0, mat: 'wall', wall: true }, { o0: a, y0: TUBE_CLEAR_M, o1: -a, y1: TUBE_CLEAR_M, mat: 'ceiling' });
+  return out;
+}
+
+function railBands(_w: ChunkWay): Band[] {
+  const b = BALLAST_BASE_W / 2;
+  const t = BALLAST_TOP_W / 2;
+  const bands: Band[] = [
+    { o0: -b, y0: 0, o1: -t, y1: BALLAST_H, mat: 'ballast' },
+    top(-t, t, BALLAST_H, 'ballast'),
+    { o0: t, y0: BALLAST_H, o1: b, y1: 0, mat: 'ballast' },
+  ];
+  for (const side of [-1, 1]) {
+    const c = side * (GAUGE_M / 2 + RAIL_HEAD_W / 2);
+    const y0 = BALLAST_H + 0.02;
+    bands.push({ o0: c - RAIL_HEAD_W / 2, y0, o1: c - RAIL_HEAD_W / 2, y1: y0 + RAIL_H, mat: 'rail', wall: true }, top(c - RAIL_HEAD_W / 2, c + RAIL_HEAD_W / 2, y0 + RAIL_H, 'rail'), { o0: c + RAIL_HEAD_W / 2, y0: y0 + RAIL_H, o1: c + RAIL_HEAD_W / 2, y1: y0, mat: 'rail', wall: true });
+  }
+  return bands;
+}
+
+/** Cross-section of a free-standing wall: barrier (P17) or bridge parapet, centred on offset c. */
+export function wallBands(c: number, kind: 'barrier' | 'parapet'): Band[] {
+  const hw = (kind === 'barrier' ? BARRIER_W : PARAPET_W) / 2;
+  const h = kind === 'barrier' ? BARRIER_H : PARAPET_H;
+  const mat = kind === 'barrier' ? 'barrier' : 'parapet';
+  return [
+    { o0: c - hw, y0: 0, o1: c - hw, y1: h, mat, wall: true },
+    { o0: c - hw, y0: h, o1: c + hw, y1: h, mat },
+    { o0: c + hw, y0: h, o1: c + hw, y1: 0, mat, wall: true },
+  ];
+}

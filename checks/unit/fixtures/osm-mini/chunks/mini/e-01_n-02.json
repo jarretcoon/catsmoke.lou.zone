@@ -1,0 +1,15 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"manifest.json","files":[{"file":"osm/2026-12-08/mini/mini.osm","sha256":"f88b96b8cc203c1760a0cd5b560ff1fbff1d75785531427def01d0fca8cbc983"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":-2,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-18.72,5810,17.58,5843.36],
+  "ways": [
+    {"id":346478041,"k":"road","cls":"motorway_link","tags":{"destination":"South Las Vegas Boulevard","lanes":"1","lit":"yes","oneway":"yes","surface":"asphalt"},"nodes":[3529988993,3529982794,6228611157,6228611159,3529989093,3529989094],"pts":[[-18.72,5810],[-1.71,5816.8],[4.7,5821.4],[8.77,5824.47],[12.71,5830.07],[17.58,5843.36]]},
+    {"id":619147073,"k":"road","cls":"motorway_link","tags":{"destination":"South Las Vegas Boulevard;Rental Car Return","lanes":"2","lit":"yes","oneway":"yes","surface":"asphalt","turn:lanes":"left|left;through"},"nodes":[3529988993,12737783589,6228611158,12697852202],"pts":[[-18.72,5810],[6.7,5810.05],[9.91,5810.06],[17.36,5810.08]]}
+  ],
+  "nodes": [
+    {"id":3529988993,"x":-18.72,"z":5810,"tags":{"highway":"motorway_junction"}}
+  ]
+}
