@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as CD from '../src/carDent.ts';
+import * as TS from '../src/turnSignal.ts';
 import * as S from '../src/saveMigrate.ts';
 import * as T from '../src/travel.ts';
 import * as LL from '../src/layoutLabel.ts';
@@ -1376,6 +1377,57 @@ test('the front wheels follow the steering: left is positive, right negative, an
   assert.ok(fast > 0 && fast < slow * 0.4, `at 60 mph the wheels turn far less (${fast.toFixed(2)} rad)`);
   near(run(8, -1), -slow, 0.02, 'right is the mirror of left');
   assert.equal(run(8, 0), 0, 'a straight wheel is a straight angle');
+});
+
+// ---- traffic turn signals (src/turnSignal.ts)
+test('a car steering into the lane on its left flashes left, and the other way right', () => {
+  // heading +z (yaw 0): car-space +x (left) is world +x
+  const s = TS.newSignal(-1.75, 0, 0);
+  TS.stepSignal(s, 0.016, 1.75, -1.75, 0, 1, 0, true);
+  assert.equal(s.side, 1, 'toward +x while heading +z is left');
+  const t = TS.newSignal(1.75, 0, 0);
+  TS.stepSignal(t, 0.016, -1.75, 1.75, 0, 1, 0, true);
+  assert.equal(t.side, -1, 'toward -x while heading +z is right');
+  // heading -z (yaw pi): the same world move is the other hand
+  const u = TS.newSignal(-1.75, 0, 0);
+  TS.stepSignal(u, 0.016, 1.75, -1.75, 0, -1, Math.PI, true);
+  assert.equal(u.side, -1, 'toward +x while heading -z is right');
+  // a lane of the cross street (x-axis lane, lat = world z), heading +x (yaw pi/2): world +z is the car's right
+  const v = TS.newSignal(-1.75, 0, 0);
+  TS.stepSignal(v, 0.016, 1.75, -1.75, 1, 0, Math.PI / 2, false);
+  assert.equal(v.side, -1, 'toward +z while heading +x is right');
+});
+test('it flashes at 1.5 Hz from its first lit moment, and goes out a moment after it reaches the lane', () => {
+  const s = TS.newSignal(-1.75, 0, 0);
+  let lat = -1.75;
+  const step = (dt) => {
+    lat = Math.min(1.75, lat + dt * 3.5);
+    TS.stepSignal(s, dt, 1.75, lat, 0, 0.2, 0, true);
+  };
+  step(0.016); // the lane changed this step
+  assert.ok(TS.signalLit(s), 'lit as it starts');
+  let lit = 0;
+  let steps = 0;
+  while (s.side !== 0 && steps < 2000) {
+    step(0.016);
+    if (TS.signalLit(s)) lit++;
+    steps++;
+  }
+  assert.ok(s.side === 0, 'the signal ends');
+  const seconds = steps * 0.016;
+  assert.ok(seconds > 1.5 && seconds < 2.2, `across in 0.9 s and a moment more (0.8 s): ${seconds.toFixed(2)} s`);
+  assert.ok(Math.abs(lit / steps - 0.5) < 0.12, `lit about half the time (${(lit / steps).toFixed(2)})`);
+});
+test('a crash that knocks a car sideways does not signal, and neither does a jump back to the start of its lane', () => {
+  const s = TS.newSignal(-1.75, 0, 0);
+  for (let i = 0; i < 60; i++) TS.stepSignal(s, 0.016, -1.75, -1.75 + 3 * Math.sin(i / 10), 0, i * 0.2, 0, true); // lane unchanged, body slides across
+  assert.equal(s.side, 0);
+  const j = TS.newSignal(-1.75, 0, 300);
+  TS.stepSignal(j, 0.016, 1.75, -1.75, 0, -300, 0, true); // put back 600 m away in another lane
+  assert.equal(j.side, 0, 'a respawn is not a lane change');
+  const small = TS.newSignal(-1.75, 0, 0);
+  TS.stepSignal(small, 0.016, -1.4, -1.75, 0, 0, 0, true); // a lane shift of 0.35 m is not a change
+  assert.equal(small.side, 0);
 });
 
 if (failed.length) {
