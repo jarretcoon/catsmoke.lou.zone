@@ -52,7 +52,7 @@ export interface FarCar {
 }
 
 /** A full car's length (props.car) by kind; the far models are close enough that reach and the prompt use these. */
-const LENGTH: Record<CarKind, number> = { sedan: 4.7, suv: 5.0, taxi: 4.75, limo: 7.6, sport: 4.45, van: 5.3, bus: 12.2, pickup: 5.85 };
+const LENGTH: Record<CarKind, number> = { sedan: 4.7, suv: 5.0, taxi: 4.75, limo: 7.6, sport: 4.45, van: 5.3, bus: 12.2, pickup: 5.85, truck: 6.9 };
 
 export const farCars: FarCar[] = [];
 
