@@ -151,7 +151,15 @@ export class WorldBuilder {
   /** Colliders that disappear when the player earns VIP. */
   readonly vipColliders: PlatformBox[] = [];
 
-  constructor(readonly scene: THREE.Scene) {
+  readonly scene: THREE.Scene;
+
+  /**
+   * `world` false is a streamed district's builder (src/streaming/districtBuilder.ts): it must not start the world's global lists
+   * again (the usable list and the grid of stools belong to the whole game, and a district loads while the game is running).
+   */
+  constructor(scene: THREE.Scene, world = true) {
+    this.scene = scene;
+    if (!world) return; // a district's group is mounted by its host when the district has finished building, not before
     scene.add(this.root);
     resetUsable(); // the "looks usable" list (usable.ts) starts empty with the world
     resetStools(); // so does the grid of stools and chairs (seats.ts), which tells the usable check what it draws and which stools a drawn guest sits on

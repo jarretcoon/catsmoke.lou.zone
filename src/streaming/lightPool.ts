@@ -96,6 +96,12 @@ export interface LightPool {
   update(dt: number, views: ReadonlyArray<THREE.Camera>): void;
   /** Forget who holds what; the next update hands the lights out fresh (the PR check calls this with the rest of resetSim). */
   reset(): void;
+  /**
+   * The anchors array had anchors added or REMOVED (a streamed district was mounted or unloaded, src/streaming/districtHost.ts): the lights
+   * are held by position in that array, so find each held anchor again (by object) and drop the lights whose anchor is gone. Adding at the
+   * end needs no call (the pool reads the array live); removing from the middle does.
+   */
+  rebind(): void;
   stats(): PoolStats;
   /** Indices (into the anchors array) of the anchors that hold a real light right now, in slot order. */
   lent(): number[];
@@ -114,6 +120,8 @@ interface Slot {
   fade: number;
   /** The anchor lost its place: fade out, then free the slot. */
   leaving: boolean;
+  /** The anchor object itself (the index above moves when anchors are removed from the array); null when free. */
+  ref: object | null;
 }
 
 interface View {
@@ -132,7 +140,7 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
     const light = withoutSharedRandom(() => new THREE.PointLight(0xffffff, 0, 1, 1.3));
     light.name = `pool-light-${i}`;
     scene.add(light);
-    slots.push({ light, anchor: -1, fade: 0, leaving: false });
+    slots.push({ light, anchor: -1, fade: 0, leaving: false, ref: null });
   }
   const held = new Map<number, Slot>();
   const views: View[] = [];
@@ -194,6 +202,7 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
   const free = (s: Slot): void => {
     if (s.anchor >= 0) held.delete(s.anchor);
     s.anchor = -1;
+    s.ref = null;
     s.fade = 0;
     s.leaving = false;
     s.light.intensity = 0;
@@ -231,6 +240,7 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
       if (next >= n) break; // every slot is busy fading out: the next re-ranking hands this one a light
       const s = slots[next];
       s.anchor = i;
+      s.ref = anchors[i];
       s.fade = snap ? 1 : 0;
       s.leaving = false;
       held.set(i, s);
@@ -283,6 +293,26 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
       lastPos.length = 0;
       started = false;
       acc = 0;
+    },
+    rebind() {
+      const index = new Map<object, number>();
+      for (let i = 0; i < anchors.length; i++) index.set(anchors[i], i);
+      held.clear();
+      for (const s of slots) {
+        if (s.anchor < 0) continue;
+        const j = s.ref ? index.get(s.ref) : undefined;
+        if (j === undefined) {
+          // its anchor was removed: the light goes dark now (the area it lit has just been unloaded) and the slot is free
+          s.anchor = -1;
+          s.ref = null;
+          s.fade = 0;
+          s.leaving = false;
+          s.light.intensity = 0;
+        } else {
+          s.anchor = j;
+          held.set(j, s);
+        }
+      }
     },
     stats() {
       let lent = 0;
