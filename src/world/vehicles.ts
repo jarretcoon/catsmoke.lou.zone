@@ -468,6 +468,7 @@ interface Spec {
   posts: number[]; // window split positions (B / C / limo pillars)
   taper: number; // cabin narrows toward the roof
   seatR?: number; // where the rear bench sits when the cabin is open (default: just ahead of the rear window; a wagon's falls short of that)
+  seatMore?: number[]; // more benches behind the front seats in the open cabin (a stretch's third row)
   bed?: number; // a pickup: the height of the bed rails; a box truck: the top of the box (`deck` is then the bed floor / chassis top)
   seat?: [number, number, number]; // where Lou sits at the wheel when the body is not a car's (a bus's driver seat)
 }
@@ -484,7 +485,7 @@ const SPECS: Record<BodyKind, Spec> = {
   // a cruiser motorcycle (Harley Sportster size): the width is the handlebar, the seat is where Lou sits
   moto: { L: 2.35, W: 0.84, clear: 0.15, nose: 1.0, belt: 0.95, deck: 0.8, roof: 1.1, ws0: 0.6, ws1: 0.5, rw1: -0.9, rw0: -0.95, wr: 0.34, wf: 0.82, wb: -0.78, tumble: 0, posts: [0.1], taper: 0, seat: [0, 0.74, -0.36] },
   // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
-  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 },
+  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6] },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
@@ -574,6 +575,10 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   const p = new Parts();
   const paint = paintMat(0xffffff); // placeholder key, swapped per car
   const glass = open ? clearGlass() : GLASS();
+  // the open limo is glazed like a real stretch Escalade: a clear windshield, lightly smoked front door glass, dark privacy glass over the passenger area
+  const limoOpen = open && kind === 'limo';
+  const smoke = limoOpen ? smokedGlass() : glass;
+  const privacy = limoOpen ? privacyGlass() : glass;
   const bright = BRIGHT();
   const trim = TRIM();
   const lamps = lampMat();
@@ -617,7 +622,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
       const offr = nr.clone().multiplyScalar(0.012);
       const ry0 = kind === 'suv' ? s.belt + 0.1 : s.belt + 0.04;
       const ptsR = [V(-(cabinHalf(s, ry0) - 0.08), ry0, rwZ(ry0)), V(cabinHalf(s, ry0) - 0.08, ry0, rwZ(ry0)), V(cabinHalf(s, y1) - 0.12, y1, rwZ(y1)), V(-(cabinHalf(s, y1) - 0.12), y1, rwZ(y1))].map((q) => q.add(offr));
-      p.raw(glass, planar(ptsR, nr));
+      p.raw(privacy, planar(ptsR, nr));
     }
   }
   const frontEdge = (y: number) => wsZ(y) - 0.11;
@@ -637,7 +642,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
       const pts = [V(x(yb), yb, zb0), V(x(yb), yb, zb1), V(x(yt), yt, zt1), V(x(yt), yt, zt0)];
       const n = V(side, (cabinHalf(s, yb) - cabinHalf(s, yt)) / (yt - yb), 0).normalize();
       void nx;
-      p.raw(glass, planar(pts, n));
+      p.raw(i === cuts.length - 2 ? smoke : privacy, planar(pts, n));
     }
   }
 
@@ -716,6 +721,16 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
 
 // ---------------------------------------------------------------- rideshare cars (Waymo, Uber, Lyft)
 let clearGlassMat: THREE.MeshStandardMaterial | null = null;
+let smokedGlassMat: THREE.MeshStandardMaterial | null = null;
+let privacyGlassMat: THREE.MeshStandardMaterial | null = null;
+/** Lightly smoked glass (the front doors of a stretch limo): you still see the driver. */
+function smokedGlass(): THREE.MeshStandardMaterial {
+  return (smokedGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x2b3a4a, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.68, depthWrite: false }));
+}
+/** Dark privacy glass over a limo's passenger area. */
+function privacyGlass(): THREE.MeshStandardMaterial {
+  return (privacyGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x090c11, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.95, depthWrite: false }));
+}
 /** See-through tinted glass for the open-cabin rideshare cars (one shared transparent material). */
 function clearGlass(): THREE.MeshStandardMaterial {
   return (clearGlassMat ??= new THREE.MeshStandardMaterial({ color: 0x4a6078, roughness: 0.04, metalness: 0.6, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -760,7 +775,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
-  const zF = s.posts[0] ?? (s.seat ? s.seat[2] - 0.45 : 0);
+  const zF = s.seat ? s.seat[2] - 0.45 : (s.posts[0] ?? 0);
   const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   for (const x of [-0.42, 0.42]) {
@@ -768,8 +783,10 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
     p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, s.belt + 0.48, zF - 0.14);
     if (brand === 'waymo') p.raw(lamps, aquad(V(x, s.belt + 0.26, zF - 0.135), ...BACK(0.13, 0.075), R.screen));
   }
-  p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56, 0.13), 0, s.belt + 0.05, zR, -0.2);
-  for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, s.belt + 0.42, zR - 0.08);
+  for (const z of [zR, ...(s.seatMore ?? [])]) {
+    p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56, 0.13), 0, s.belt + 0.05, z, -0.2);
+    for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, s.belt + 0.42, z - 0.08);
+  }
   const zd = wsAt(s, s.belt) - 0.2;
   p.add(dark, new THREE.BoxGeometry(halfIn * 2, 0.14, 0.4), 0, s.belt + 0.05, zd);
   p.raw(lamps, aquad(V(0, s.belt + 0.17, zd - 0.205), ...BACK(0.15, 0.075), R.screenMap));
@@ -1693,7 +1710,7 @@ export function driverSeat(kind: CarKind): THREE.Vector3 {
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
 export function canOpenCar(kind: CarKind): boolean {
-  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck' || kind === 'moto';
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck' || kind === 'moto' || kind === 'limo';
 }
 
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
