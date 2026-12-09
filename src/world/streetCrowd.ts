@@ -96,6 +96,8 @@ interface Agent {
   knocks: number;
   /** standers: how far round they have turned from their slot's facing to look at something */
   yawOff: number;
+  /** walkers: how far they have swung sideways of their lane to go round an act, its props or somebody standing */
+  avoid: number;
   /** a crosswalk waiter crossing the Boulevard on the walk signal: 0 no, 1 yes; `cx` is how far across they are from their slot, `cxTo` where they are going */
   crossing: number;
   cx: number;
@@ -344,6 +346,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       yaw0: 0,
       knocks: 0,
       yawOff: 0,
+      avoid: 0,
       crossing: 0,
       cx: 0,
       cxTo: 0,
@@ -576,6 +579,47 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   });
 
   const WINDOW = 110;
+  // ---- what a walker must not walk through: every street act (its body and its props, as circles of x, z, radius) and everybody standing still
+  const actBlock: number[] = [];
+  for (const p of b.crowd.performers) {
+    if (Math.abs(p.x) < 11 || Math.abs(p.x) > 21) continue;
+    const sn = Math.sin(p.facing);
+    const cs = Math.cos(p.facing);
+    // a point `sd` m to the act's left and `fw` m in front of them, in world x, z (the act's own frame faces +z)
+    const at = (sd: number, fw: number, r: number) => actBlock.push(p.x + sd * cs + fw * sn, p.z - sd * sn + fw * cs, r);
+    at(0, 0, p.kind === 'drummer' ? 0.7 : 0.55);
+    if (p.kind === 'drummer') at(0.7, 0.3, 1.1); // the crate, the buckets and the tip bucket
+    else if (p.kind === 'elvis' || p.kind === 'showgirl' || p.kind === 'robot' || p.kind === 'statue') at(0, p.kind === 'statue' ? 0.9 : 0.5, 0.95); // the tip bucket and the photo spot beside it
+  }
+  /** the people standing still near the camera this frame (x, z pairs) */
+  const stillB = new Float32Array(N * 2);
+  let nStill = 0;
+  let sUp = 0;
+  let sDn = 0;
+  const WALK_R = 0.34;
+  const smooth01 = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  /** How far a walker on lane x, going `dir` along z, has to swing sideways (sUp to +x, sDn to -x) to clear one blocker: the push eases in over the last few metres and out again after they pass. */
+  const clear = (i: number, x: number, xs: number, z: number, dir: number, bx: number, bz: number, r: number) => {
+    const u = (bz - z) * dir; // how far ahead of them (+) or behind (-)
+    if (u > 3.6 || u < -1.8) return;
+    const c = r + WALK_R;
+    const lx = x - bx;
+    if (Math.abs(lx) >= c) return;
+    const w = u > 0.9 ? 1 - smooth01((u - 0.9) / 2.7) : u > -0.3 ? 1 : 1 - smooth01((-0.3 - u) / 1.5);
+    // the side they are already swinging to (xs = where they are drawn), so somebody right on the line does not flip from side to side
+    const ls = xs - bx;
+    let sg = ls >= 0 ? 1 : -1;
+    if (Math.abs(ls) < 0.05) sg = hash(i, 31) < 0.5 ? 1 : -1;
+    let tx = bx + sg * c;
+    // not out into the road or into the frontage: go the other way round
+    if (Math.abs(tx) < SIDE_MIN - 0.3 || Math.abs(tx) > SIDE_MAX + 0.4) {
+      sg = -sg;
+      tx = bx + sg * c;
+    }
+    const push = (tx - x) * w;
+    if (push > 0) sUp = Math.max(sUp, push);
+    else sDn = Math.min(sDn, push);
+  };
   /** the places more than 80 m from the Strip's middle (lines at show doors): the crowd runs while Lou is within sight of one of them */
   const offStrip = slots.filter((p) => Math.abs(p.x) >= 80);
   const OFF_R2 = 100 * 100;
@@ -1123,6 +1167,17 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     nb = 0;
     nightNow = night;
     strollerLive.fill(0);
+    nStill = 0;
+    for (let i = 0; i < N; i++) {
+      const s = agents[i];
+      if (s.mode !== 'stand' || s.slot === undefined || s.vis < 0.5 || s.crossing !== 0) continue;
+      const sx = s.x - cam.x;
+      const sz = s.z - cam.z;
+      if (sx * sx + sz * sz > 45 * 45) continue;
+      stillB[nStill * 2] = s.x;
+      stillB[nStill * 2 + 1] = s.z;
+      nStill++;
+    }
     for (let i = 0; i < N; i++) {
       const a = agents[i];
       const dcx = a.x - cam.x;
@@ -1185,7 +1240,22 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         if (inStreet(a.z)) continue;
         // squeeze past the bridge elevator towers and escalator runs
         const nearRing = Math.abs(a.z) < 20 || Math.abs(a.z - STRIP.tropicanaZ) < 20;
-        const x = Math.sign(a.x) * Math.min(Math.abs(a.x), nearRing ? 17.2 : 99, bridgePinch(a.z));
+        const cap = Math.min(nearRing ? 17.2 : 99, bridgePinch(a.z));
+        const x = Math.sign(a.x) * Math.min(Math.abs(a.x), cap);
+        // go round the street acts, their props and anybody standing in the way (smoothly, a few metres ahead), instead of through them
+        let xd = x;
+        let lean = 0;
+        if (d2cam < 70 * 70 && !downNow && !running) {
+          sUp = 0;
+          sDn = 0;
+          for (let k = 0; k < actBlock.length; k += 3) clear(i, x, x + a.avoid, a.z, a.dir, actBlock[k], actBlock[k + 1], actBlock[k + 2]);
+          if (d2cam < 45 * 45) for (let k = 0; k < nStill; k++) clear(i, x, x + a.avoid, a.z, a.dir, stillB[k * 2], stillB[k * 2 + 1], 0.35);
+          const prev = a.avoid;
+          a.avoid += (sUp + sDn - a.avoid) * Math.min(1, dt * 4);
+          if (Math.abs(a.avoid) < 0.002) a.avoid = 0;
+          xd = Math.sign(x) * Math.min(Math.max(Math.abs(x + a.avoid), 12.2), cap);
+          if (dt > 1e-4) lean = (a.avoid - prev) / dt;
+        } else a.avoid = 0;
         let yaw: number;
         if (downNow) {
           yaw = downYaw(a);
@@ -1199,19 +1269,21 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           a.faceYaw += wrapPi(to - a.faceYaw) * Math.min(1, dt * 6);
           yaw = a.faceYaw;
         }
-        if (!downNow && d2cam < 40 * 40) react(i, a, x, a.z, yaw, dt);
+        // turn a little toward the way they are swinging
+        if (!downNow && !running && lean !== 0) yaw += THREE.MathUtils.clamp(Math.atan2(lean, a.speed) * a.dir, -0.5, 0.5);
+        if (!downNow && d2cam < 40 * 40) react(i, a, xd, a.z, yaw, dt);
         else if (downNow) a.look = 0;
         // phone users look down at it as they walk (more of them after dark); a party walks talking, hand in hand, pushing a stroller…
         const phonePose = a.phone && (night > 0.3 || i % 3 === 0) && !running ? POSE.phone : POSE.free;
         const pose = running ? POSE.free : a.wpose !== POSE.free ? a.wpose : phonePose;
         const base = 0.6 + a.speed * 0.32;
         const walk = running ? 1.9 : a.moveT > 0 ? Math.max(1.2, base) : !moving ? 0 : hurry ? Math.max(1.5, base) : a.dart > 0 ? Math.max(1.0, base) : base;
-        place(i, a, x, a.y, a.z, yaw, walk, pose);
+        place(i, a, xd, a.y, a.z, yaw, walk, pose);
         const si = strollerOf[i];
         if (si >= 0) {
           // the stroller rides ahead of its parent (it stays where it was while they are down)
           if (!downNow) {
-            strollerPos[si * 3] = x + Math.sin(yaw) * 0.92 * a.scale;
+            strollerPos[si * 3] = xd + Math.sin(yaw) * 0.92 * a.scale;
             strollerPos[si * 3 + 1] = a.z + Math.cos(yaw) * 0.92 * a.scale;
             strollerPos[si * 3 + 2] = yaw;
           }
@@ -1429,8 +1501,10 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       /** Everybody drawn within `r` m of (x, z): index, mode, position and state. */
       near: (x: number, z: number, r = 8) =>
         agents
-          .map((a, i) => ({ i, mode: a.mode, x: +a.x.toFixed(2), y: a.y, z: +a.z.toFixed(2), vis: +a.vis.toFixed(2), down: +a.down.toFixed(2), startle: +a.startle.toFixed(2), look: +a.look.toFixed(2), kid: +a.kid.toFixed(2), prop: a.prop, pose: a.mode === 'walk' ? a.wpose : a.pose, lead: a.lead, stroller: a.stroller }))
+          .map((a, i) => ({ i, mode: a.mode, x: +(a.x + a.avoid).toFixed(2), av: +a.avoid.toFixed(2), run: a.run, dart: +a.dart.toFixed(2), y: a.y, z: +a.z.toFixed(2), vis: +a.vis.toFixed(2), down: +a.down.toFixed(2), startle: +a.startle.toFixed(2), look: +a.look.toFixed(2), kid: +a.kid.toFixed(2), prop: a.prop, pose: a.mode === 'walk' ? a.wpose : a.pose, lead: a.lead, stroller: a.stroller }))
           .filter((o) => o.vis > 0.5 && Math.hypot(o.x - x, o.z - z) < r),
+      /** The street acts' blocked circles (x, z, r) the walkers go round. */
+      blockers: () => actBlock.slice(),
       /** The parties (leaders with their followers) and the people in places, as counts and the first few indexes. */
       life: () => {
         const parties = agents.filter((a) => a.mode === 'walk' && a.lead < 0 && agents.some((o) => o.lead === agents.indexOf(a)));
