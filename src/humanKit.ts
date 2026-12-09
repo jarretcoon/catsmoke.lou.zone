@@ -39,7 +39,7 @@ export const HEAD_R: [number, number, number] = [0.084, 0.117, 0.101];
 // ---------------------------------------------------------------- colour slots, part flags, crowd options
 /** 0 = fixed colour (the part's own), else the person's colour for that slot. leg/sleeve: crowd only (trousers or skin, sleeve or skin, by the shader). */
 export const SLOT = { fixed: 0, skin: 1, top: 2, bottom: 3, shoe: 4, hair: 5, acc: 6, screen: 7, leg: 8, sleeve: 9 } as const;
-export const FLAG = { none: 0, face: 1, print: 2 } as const;
+export const FLAG = { none: 0, face: 1, print: 2, sole: 3 } as const;
 /** Optional parts of the crowd body: each person turns a set of these on (bit = id - 1). */
 export const OPT = {
   torsoM: 1,
@@ -188,9 +188,9 @@ function headGeo(lod: number): THREE.BufferGeometry {
   });
 }
 /** A hair cap that follows the head, cut at a hairline (front high, low at the nape). */
-function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, phiLen = Math.PI * 2): THREE.BufferGeometry {
-  return prim(`cap${lod}|${puff}|${line}|${from}|${phi0}|${phiLen}`, () => {
-    const g = new THREE.SphereGeometry(1, [24, 11, 8][lod], [12, 5, 3][lod], phi0, phiLen, Math.PI * from, Math.PI * (line - from));
+function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, phiLen = Math.PI * 2, coarse = 0): THREE.BufferGeometry {
+  return prim(`cap${lod}|${puff}|${line}|${from}|${phi0}|${phiLen}|${coarse}`, () => {
+    const g = new THREE.SphereGeometry(1, [[24, 11, 8], [20, 11, 8], [16, 11, 8]][coarse][lod], [[12, 5, 3], [10, 5, 3], [8, 5, 3]][coarse][lod], phi0, phiLen, Math.PI * from, Math.PI * (line - from));
     g.rotateX(-0.42);
     const p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
@@ -341,13 +341,13 @@ const capOf = (style: HairStyle) => (style === 'buzz' ? [1.035, 0.5] : [1.085, 0
 function hairBase(b: Body, style: HairStyle): void {
   if (style === 'bald') {
     // bald on top, with a band of hair round the sides and back
-    if (b.lod < 2) b.add(hairCap(b.lod, 1.06, 0.64, 0.44, Math.PI / 2 + 1.15, Math.PI * 2 - 2.3), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
+    if (b.lod < 2) b.add(hairCap(b.lod, 1.06, 0.64, 0.44, Math.PI / 2 + 1.15, Math.PI * 2 - 2.3, b.opt ? 1 : 0), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
     return;
   }
   if (style === 'curly') {
     // a core and a ring of curls round it (a smooth ball looked like a helmet)
     const k = b.lod === 2 ? 1 : 0.94;
-    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
+    b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, b.opt ? 1 : 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
     const n = Q(b, 24, 7, 0);
     for (let i = 0; i < n; i++) {
       const ny = 0.96 - 1.3 * ((i + 0.5) / n);
@@ -362,11 +362,12 @@ function hairBase(b: Body, style: HairStyle): void {
     return;
   }
   const [puff, line] = capOf(style);
-  b.add(hairCap(b.lod, puff, line), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
+  b.add(hairCap(b.lod, puff, line, 0, 0, Math.PI * 2, b.opt ? (style === 'buzz' ? 2 : 1) : 0), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
 }
 /** What a style adds on top of the cap: a fringe, locks of long hair, a ponytail, a bun. */
 function hairStyle(b: Body, style: HairStyle): void {
   const near = b.lod === 0;
+  const lk = b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
   const H = SLOT.hair;
   const [cx, cy, cz] = HEAD_C;
   if (style === 'side') {
@@ -376,28 +377,28 @@ function hairStyle(b: Body, style: HairStyle): void {
     // a fringe of five short locks and a tapered nape
     for (let i = 0; i < 5; i++) {
       const t = (i - 2) / 2;
-      b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
+      b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), b.opt ? 5 : 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
     }
     b.add(ell(0.07, 0.028, 0.024, 10, 5), BONE.head, H, WHITE, 0, cy - 0.07, cz - 0.075);
-    for (const s of [-1, 1]) b.add(lockG(0.013, 0.06, 6), BONE.head, H, WHITE, s * 0.088, cy + 0.03, cz - 0.008, 0, 0, s * 0.03, 1, 1, 0.5);
+    for (const s of [-1, 1]) b.add(lockG(0.013, 0.06, b.opt ? 5 : 6), BONE.head, H, WHITE, s * 0.088, cy + 0.03, cz - 0.008, 0, 0, s * 0.03, 1, 1, 0.5);
   } else if (style === 'long') {
     if (near) {
       // seven locks across the back, flaring a little, and a lock each side of the face, tucked behind the ears
       b.add(ell(HEAD_R[0] * 1.08, 0.14, 0.05, 10, 6), BONE.head, H, 0xcfcfcf, cx, cy - 0.05, cz - 0.07);
       for (let i = 0; i < 7; i++) {
         const t = (i - 3) / 3;
-        b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), 7), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
+        b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), lk), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
       }
-      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, 7), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
+      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, lk), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
     } else {
       b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 8, 5), Q(b, 8, 5, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
       if (b.lod < 2) for (const s of [-1, 1]) b.add(ell(0.022, 0.1, 0.05, 6, 4), BONE.head, H, WHITE, s * 0.08, cy - 0.06, cz - 0.01, 0, 0, s * 0.08);
     }
   } else if (style === 'pony') {
     // a high tail: out from the band, then falling in a fan
-    b.add(lockG(0.04, 0.085, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.065, cz - 0.1, 1.2, 0, 0, 1, 1, 0.85);
-    b.add(lockG(0.046, 0.24, Q(b, 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.05, cz - 0.165, 0.12, 0, 0, 1, 1, 0.8);
-    if (near) for (const s of [-1, 1]) b.add(lockG(0.03, 0.21, 7), BONE.head, H, WHITE, s * 0.026, cy + 0.052, cz - 0.165, 0.18, 0, s * 0.16, 1, 1, 0.75);
+    b.add(lockG(0.04, 0.085, Q(b, b.opt ? 6 : 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.065, cz - 0.1, 1.2, 0, 0, 1, 1, 0.85);
+    b.add(lockG(0.046, 0.24, Q(b, b.opt ? 6 : 8, 5, 4)), BONE.head, H, WHITE, 0, cy + 0.05, cz - 0.165, 0.12, 0, 0, 1, 1, 0.8);
+    if (near) for (const s of [-1, 1]) b.add(lockG(0.03, 0.21, lk), BONE.head, H, WHITE, s * 0.026, cy + 0.052, cz - 0.165, 0.18, 0, s * 0.16, 1, 1, 0.75);
     if (near) b.fixed(torus(0.03, 0.008, Math.PI * 2, 4, 10), BONE.head, 0xe84a7a, 0, cy + 0.058, cz - 0.128, 1.2);
   } else if (style === 'bun') {
     b.add(ell(0.054, 0.047, 0.054, Q(b, 10, 6, 5), Q(b, 7, 4, 3)), BONE.head, H, WHITE, 0, cy + 0.106, cz - 0.07);
@@ -564,7 +565,7 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   b.add(ell(0.047 * big, 0.05 * big, 0.13, seg, Q(b, 7, 4, 3), Math.PI / 2), shin, SLOT.shoe, WHITE, kx, 0.034, fz, 0, 0, 0);
   if (shoe === 'boot') b.add(cyl(0.05, 0.052, 0.16, seg), shin, SLOT.shoe, WHITE, kx, 0.1, kz - 0.005);
   if (shoe === 'sandal') b.fixed(box(0.09, 0.018, 0.26), shin, 0x3a2a1e, kx, 0.009, fz);
-  else b.fixed(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135);
+  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135, wear === 'crowd' ? FLAG.sole : 0);
 }
 
 /**
@@ -798,8 +799,10 @@ export function crowdBody(lod: number): Body {
   b.option(OPT.torsoF, () => core(b, true));
   neckAndHead(b);
   // one cap for every capped style (the buzz cut is tighter), then what each style adds
-  b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun], () => hairBase(b, 'short'));
-  b.option(OPT.hBuzz, () => hairBase(b, b.lod === 2 ? 'short' : 'buzz'));
+  if (b.lod === 0) {
+    b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun], () => hairBase(b, 'short'));
+    b.option(OPT.hBuzz, () => hairBase(b, 'buzz'));
+  } else b.option([OPT.hShort, OPT.hLong, OPT.hPony, OPT.hBun, OPT.hBuzz], () => hairBase(b, 'short'));
   b.option(OPT.hCurly, () => hairBase(b, 'curly'));
   b.option(OPT.hShort, () => hairStyle(b, 'short'));
   b.option(OPT.hLong, () => hairStyle(b, 'long'));
@@ -1375,6 +1378,11 @@ vec4 pplTailor2() {
   float sock = (!pplOn(${OPT.legPants}.0) && f7 < 0.4) ? 0.17 : 0.0;
   return vec4(tuck, nt, 0.032 + 0.045 * f7, sock);
 }
+// flip-flops: about three in ten of the people in shorts, skirts, dresses or bare legs
+float pplSandal() {
+  float f1 = fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 7.1) * 43758.5453);
+  return (!pplOn(${OPT.legPants}.0) && fract(f1 * 733.7 + 0.19) < 0.3) ? 1.0 : 0.0;
+}
 void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
@@ -1488,7 +1496,15 @@ export function crowdMaterial(): CrowdMaterial {
           if (pt2.x > 1.5) cut = 1.12;
           if (!pplOn(${OPT.collar}.0)) vHem.yz = vec2(pt2.z, pt2.y);
         }
-        if (pslot > 7.5 && pslot < 8.5) vHem.w = pt2.w;
+        float sand = pplSandal();
+        if (pslot > 7.5 && pslot < 8.5) vHem.w = sand > 0.5 ? 0.0 : pt2.w;
+        // no sleeves: a tank top, with armholes and straps (the strap's half width in vHem.w, one above 1)
+        if (pslot > 1.5 && pslot < 2.5 && aPart.x > 0.5 && aPart.x < 1.5 && aPart.w > 1.5 && !pplOn(${OPT.armLong}.0) && !pplOn(${OPT.armShort}.0)) vHem.w = 1.0 + (pplOn(${OPT.torsoF}.0) ? 0.1 : 0.125) + 0.03 * fract(pt2.z * 37.0);
+        float pstrap = 0.0;
+        if (sand > 0.5) {
+          if (pslot > 3.5 && pslot < 4.5) { sc = pplUnpack(iColA.x); pstrap = 1.0; vBot = pplUnpack(iColB.y); }
+          else if (pslot < 0.5 && aPart.w > 2.5) sc = pplUnpack(iColB.y);
+        }
         vCut = cut;
         vFade = floor(iAnim.w) / 9.0;
         vSkin = pplUnpack(iColA.x);
@@ -1498,7 +1514,7 @@ export function crowdMaterial(): CrowdMaterial {
         bool pface = aPart.w > 0.5 && aPart.w < 1.5;
         bool pprint = aPart.w > 1.5 && ((pslot > 1.5 && pslot < 2.5) || pslot > 8.5);
         bool phair = pslot > 4.5 && pslot < 5.5 && aPart.x > 1.5 && aPart.x < 2.5;
-        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, 0.0, 0.0);
+        vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, pstrap, 0.0);
         vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);`
       );
     sh.fragmentShader = sh.fragmentShader
@@ -1510,16 +1526,22 @@ export function crowdMaterial(): CrowdMaterial {
         if (vHem.x > 0.5 && vRest.y < vHem.x) diffuseColor.rgb = vRest.y > vHem.x - 0.016 ? vBot * 0.18 : vBot;
         else if (vRest.y < vCut) diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
         else {
+          bool bare = false;
           if (vHem.z > 0.5 && vRest.z > 0.0 && vRest.y > 1.4) {
             float nx = abs(vRest.x);
             float ny = vHem.y;
             bool open = vHem.z < 1.5 ? vRest.y > 1.455 - ny + nx * 1.1 : (nx < 0.07 && vRest.y > 1.455 - ny * sqrt(1.0 - (nx / 0.07) * (nx / 0.07)));
-            if (open) diffuseColor.rgb = vSkin;
+            if (open) { diffuseColor.rgb = vSkin; bare = true; }
           }
+          if (vHem.w > 0.99) {
+            float ax = abs(vRest.x);
+            if (ax > vHem.w - 1.0 && vRest.y > 1.255 + (0.19 - ax) * 0.9) { diffuseColor.rgb = vSkin; bare = true; }
+          }
+          if (vPaint.z > 0.5 && abs(vRest.z - 0.1) < 0.012) diffuseColor.rgb = vBot;
           diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.025, 0.0, vRest.y - vCut);
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
           else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
-          else if (vPaint.x > 1.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
+          else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
         }`
       )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmit * uScreen;');
