@@ -40,6 +40,7 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
+import { DriveLights } from './driveLights';
 import { toMph } from './driveGovernor';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
@@ -1462,7 +1463,7 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
   sfx.playCrash();
   sfx.startEngine(driving.spec.engine);
-  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} [W]/[S] gas & brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail.`, 4200);
+  showToast(`${parked ? (car.rig ? `Lou climbed up into the ${car.label}. The trailer cuts corners: swing wide.` : car.label ? `Lou climbed into the ${car.label}.` : 'Lou popped the lock on a parked car.') : 'Lou yanked the driver out.'} ${touchUi ? 'The stick is gas, brake and steering, Brake is the handbrake,' : '[W]/[S] gas & brake, [A]/[D] steer, Space handbrake,'} [H] honk, [G] to bail.`, 4200);
   goals.check(S);
 }
 
@@ -1810,6 +1811,7 @@ let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = n
 /** Camera knock from a car crash (metres of jitter, fading fast). */
 let camShake = 0;
 const driveFx = new DriveFx(scene);
+const driveLights = new DriveLights();
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -1884,10 +1886,28 @@ installMouseCamera(canvas, {
 
 // Touch: virtual stick + jump for phones/tablets
 const stick = { x: 0, y: 0, id: -1 };
-if (window.matchMedia('(pointer: coarse)').matches) {
+const touchUi = window.matchMedia('(pointer: coarse)').matches;
+/** Touch: the round button on the thumb's corner is Jump on foot and the handbrake (held, like Space) in a car. */
+let touchJump: HTMLButtonElement | null = null;
+let touchBrakeHeld = false;
+function syncTouchJump(): void {
+  if (!touchJump) return;
+  const brake = driving.active;
+  if (touchJump.classList.contains('is-brake') === brake) return;
+  touchJump.classList.toggle('is-brake', brake);
+  touchJump.textContent = brake ? 'Brake' : 'Jump';
+  touchJump.setAttribute('aria-label', brake ? 'Handbrake (hold)' : 'Jump');
+  if (!brake && touchBrakeHeld) {
+    touchBrakeHeld = false;
+    touchJump.classList.remove('is-down');
+    keys.delete('Space');
+  }
+}
+if (touchUi) {
   const stickEl = $('touch-stick');
   const knob = $('touch-knob');
   const jumpBtn = $<HTMLButtonElement>('touch-jump');
+  touchJump = jumpBtn;
   stickEl.hidden = false;
   jumpBtn.hidden = false;
   const move = (e: PointerEvent) => {
@@ -1921,8 +1941,22 @@ if (window.matchMedia('(pointer: coarse)').matches) {
   stickEl.addEventListener('pointercancel', end);
   jumpBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    jumpQueued = true;
+    if (driving.active) {
+      jumpBtn.setPointerCapture(e.pointerId); // the lift is heard even if the thumb slid off
+      jumpBtn.classList.add('is-down');
+      touchBrakeHeld = true;
+      keys.add('Space');
+    } else jumpQueued = true;
   });
+  const brakeUp = () => {
+    if (!touchBrakeHeld) return;
+    touchBrakeHeld = false;
+    jumpBtn.classList.remove('is-down');
+    keys.delete('Space');
+  };
+  jumpBtn.addEventListener('pointerup', brakeUp);
+  jumpBtn.addEventListener('pointercancel', brakeUp);
+  jumpBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 const TIME_ORDER: TimePreset[] = ['day', 'sunset', 'night', 'auto'];
@@ -2438,6 +2472,10 @@ const camRight = new THREE.Vector3();
 const moveDir = new THREE.Vector3();
 const tipPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
+/** The chase camera follows its target at 6 per second (a lag of speed / 6 metres); aim ahead by 85% of that lag. */
+const CHASE_LEAD = 0.85 / 6;
+/** Extra distance (m) the chase camera pulls back at top speed. */
+const CHASE_PULLBACK = 2.2;
 
 /** Check build: stop the real-time loop for good; from here the world moves only through the hooks below, and performance.now() reads the sim clock. */
 function freezeSim(): void {
@@ -2639,6 +2677,7 @@ function step(now: number, render = true): void {
   }
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
+  driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
   if (started) missions.update(dt, elapsed, missionCtx());
@@ -2746,11 +2785,14 @@ function step(now: number, render = true): void {
     save();
   }
 
+  syncTouchJump();
   // Camera
   const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
   const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
-  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam);
+  // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
+  const camLead = driving.active ? CHASE_LEAD : 0;
+  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
   camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : Math.min(1, (riding || driving.active ? 6 : 10) * dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
@@ -2771,7 +2813,7 @@ function step(now: number, render = true): void {
     camYaw += dy * Math.min(1, dt * 3);
     camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, Math.min(1, dt * 3));
   }
-  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * 3.5 : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
   const horiz = Math.cos(camPitch) * dist;
   camWant.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * dist), camTarget.z + Math.cos(camYaw) * horiz);
   // Keep the camera on the cat's side of walls and under ceilings; ease back out once clear.
@@ -2860,6 +2902,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crowd,
     /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
     wanted,
+    /** Dev-only: the lights on the car Lou drives (`enabled = false` puts the car back as it was, for before and after shots). */
+    driveLights,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
       for (const f of world.prebuild) f();

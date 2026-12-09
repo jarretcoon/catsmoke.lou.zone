@@ -184,6 +184,8 @@ export class Drivetrain {
   roll = 0;
   /** How hard the brake pedal is down, 0..1 (it takes a few frames to bite). */
   brakeAmt = 0;
+  /** The handbrake is on (the brake lamps light with the pedal and with this). */
+  handOn = false;
   private pitchV = 0;
   private rollV = 0;
   private gearTarget = 0;
@@ -222,6 +224,7 @@ export class Drivetrain {
 
   step(spec: VehicleSpec, input: DriveControls, dt: number): void {
     const hand = input.handbrake;
+    this.handOn = hand;
     const th = input.throttle;
     const vF0 = this.vx * Math.sin(this.heading) + this.vz * Math.cos(this.heading);
     const av = Math.abs(vF0);

@@ -254,6 +254,59 @@ let lampMatShared: THREE.MeshBasicMaterial | null = null;
 function lampMat(): THREE.MeshBasicMaterial {
   return (lampMatShared ??= new THREE.MeshBasicMaterial({ map: atlas() }));
 }
+
+/** One lamp quad of a car, in the car's own space (+z is the nose): its centre and half sizes. */
+export interface LampSpot {
+  x: number;
+  y: number;
+  z: number;
+  w: number;
+  h: number;
+}
+
+/** The lamp mesh of a car (the one that samples the lamp atlas), or null for a body that draws its lamps another way. */
+export function lampMeshOf(root: THREE.Object3D): THREE.Mesh | null {
+  for (const c of root.children) if ((c as THREE.Mesh).isMesh && (c as THREE.Mesh).material === lampMatShared && lampMatShared) return c as THREE.Mesh;
+  return null;
+}
+
+const inRect = (r: Rect, u: number, v: number): boolean => {
+  const px = u * ATLAS;
+  const py = (1 - v) * ATLAS;
+  return px >= r[0] && px <= r[2] && py >= r[1] && py <= r[3];
+};
+
+/**
+ * Where a body's headlamps, tail lamps and high brake lamp are, read back from the quads it baked into its lamp mesh (6 vertices
+ * a quad, the atlas rectangle tells which lamp it is, the normal says front or back). src/driveLights.ts lights them while Lou drives.
+ */
+export function lampSpots(mesh: THREE.Mesh): { head: LampSpot[]; tail: LampSpot[]; brake: LampSpot[] } {
+  const out = { head: [] as LampSpot[], tail: [] as LampSpot[], brake: [] as LampSpot[] };
+  const g = mesh.geometry;
+  const pos = g.getAttribute('position');
+  const uv = g.getAttribute('uv');
+  const nor = g.getAttribute('normal');
+  if (!pos || !uv || !nor || g.index) return out;
+  for (let i = 0; i + 5 < pos.count; i += 6) {
+    const u = (uv.getX(i) + uv.getX(i + 2)) / 2;
+    const v = (uv.getY(i) + uv.getY(i + 4)) / 2;
+    const nz = nor.getZ(i);
+    if (Math.abs(nz) < 0.9) continue;
+    const list = inRect(R.head, u, v) ? (nz > 0 ? out.head : null) : inRect(R.tail, u, v) ? (nz < 0 ? out.tail : null) : inRect(R.brake, u, v) ? (nz < 0 ? out.brake : null) : null;
+    if (!list) continue;
+    // the quad is bl, br, tr, bl, tr, tl: its box is the lamp
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, zs = 0;
+    for (let k = 0; k < 6; k++) {
+      x0 = Math.min(x0, pos.getX(i + k));
+      x1 = Math.max(x1, pos.getX(i + k));
+      y0 = Math.min(y0, pos.getY(i + k));
+      y1 = Math.max(y1, pos.getY(i + k));
+      zs += pos.getZ(i + k) / 6;
+    }
+    list.push({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: zs, w: (x1 - x0) / 2, h: (y1 - y0) / 2 });
+  }
+  return out;
+}
 let decalMatShared: THREE.MeshStandardMaterial | null = null;
 /** Lit atlas material: painted-on livery (door decals, the Deuce side logo). */
 function decalMat(): THREE.MeshStandardMaterial {
