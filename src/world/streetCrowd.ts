@@ -662,7 +662,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     ex[k * 4] = a.kid;
     ex[k * 4 + 1] = a.prop === PROP.parasol && nightNow > 0.35 ? PROP.none : a.prop; // nobody holds a parasol up in the dark
     ex[k * 4 + 2] = a.side;
-    ex[k * 4 + 3] = 0;
+    ex[k * 4 + 3] = nightNow; // how much like night it is: hoodies are more likely at night than in the heat of the day
     const an = L.anim.array as Float32Array;
     an[k * 4] = a.phase;
     an[k * 4 + 1] = downNow ? 0 : walk;

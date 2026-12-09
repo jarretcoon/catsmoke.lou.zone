@@ -1131,7 +1131,7 @@ const J = (i: number) => `vec3(${JOINT[i].map((v) => v.toFixed(4)).join(', ')})`
  *   stroller, towing a suitcase, holding a parasol or paddle up, jumping for joy.
  * - iExtra = (kid 0 adult … 1 toddler: the head grows to a child's proportions, the instance scale does the height;
  *   the prop they carry (PROP, 0 none); the side their partner is on for the talk and hand-hold poses: +1 left, -1 right,
- *   0 both or neither; spare). A geometry without the attribute reads (0, 0, 0, 1): an adult carrying nothing.
+ *   0 both or neither; the crowd's night 0 day … 1 night, which decides how many wear a hoodie). A geometry without the attribute reads (0, 0, 0, 1): an adult carrying nothing, at night.
  * The pose math matches `poseRig` in npcs.ts.
  */
 const CROWD_VERT_HEAD = /* glsl */ `
@@ -1168,9 +1168,13 @@ float tL, tR, kL, kR, aLx, aRx, aLz, aRz, fL, fR, twist, roll, sway, bob, lean, 
 float pplGaitHash() {
   return fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 3.7) * 43758.5453);
 }
-// a hoodie (hood down) on about six in ten of the long-sleeved in a plain shirt or one with a logo (a print would stop at the hood), not in a jacket
+// a hoodie (hood down) on some of the long-sleeved in a plain shirt or one with a logo (a print would stop at the hood), not in a jacket:
+// three in ten of them in the heat of the day, more than eight in ten at night (iExtra.w is the crowd's night, 0 day … 1 night). Returns how far
+// the hood is grown (0 none … 1 all of it), so it swells in over a few percent of night instead of popping on.
 float pplHood() {
-  return (pplOn(${OPT.armLong}.0) && !pplOn(${OPT.jacket}.0) && (iColB.w < 0.5 || iColB.w > 5.5) && fract(pplGaitHash() * 317.9 + 0.43) < 0.6) ? 1.0 : 0.0;
+  if (!pplOn(${OPT.armLong}.0) || pplOn(${OPT.jacket}.0) || (iColB.w > 0.5 && iColB.w < 5.5)) return 0.0;
+  float want = mix(0.3, 0.85, clamp(iExtra.w, 0.0, 1.0));
+  return clamp((want - fract(pplGaitHash() * 317.9 + 0.43)) / 0.1, 0.0, 1.0);
 }
 void pplAnim() {
   float kid = iExtra.x;
@@ -1435,7 +1439,11 @@ void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
   if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
-  if (bi == 1 && pm == ${bit(OPT.armLong)} && pplHood() < 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
+  if (bi == 1 && pm == ${bit(OPT.armLong)}) {
+    float hg = pplHood();
+    if (hg < 0.02) { p = vec3(0.0, -50.0, 0.0); return; }
+    p = vec3(0.0, 1.45, -0.03) + (p - vec3(0.0, 1.45, -0.03)) * hg; // grows out of the neck
+  }
   if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
   if (bi == 2 && aPart.y > 4.5 && aPart.y < 5.5) {
     // hair has its own length (a bob to long) and fullness
@@ -1782,10 +1790,8 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
       arms = OPT.armLong;
       legs = OPT.legPants;
       acc = pick([0xf2f0eb, 0x111111, 0x9ab8d8]);
-    } else if (R() < 0.15) {
-      arms = OPT.armLong; // a long-sleeved shirt or a hoodie
-      legs = OPT.legPants;
-    } else if (R() < 0.22) opts |= bit(OPT.collar);
+    } else if (R() < 0.09) arms = OPT.armLong; // a long-sleeved shirt or a hoodie (whatever they have on below)
+    else if (R() < 0.22) opts |= bit(OPT.collar);
     const hb = R(); // one in ten: bald
     if (hb < 0.9) opts |= bit(pick([OPT.hShort, OPT.hShort, OPT.hBuzz, OPT.hCurly, OPT.hShort]));
     if (R() < 0.4) face |= FACE.stubble;
