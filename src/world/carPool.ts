@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
-import { buildCar as buildVehicle, canOpenCar, driverSeat } from './vehicles';
+import { buildCar as buildVehicle, canOpenCar, driverSeat, hasTurningWheels } from './vehicles';
 import type { TrafficCar } from './strip';
 
 /**
@@ -277,12 +277,17 @@ export function openUpCar(tc: TrafficCar): void {
     tc.opened = true;
     return;
   }
-  if (tc.opened || tc.color === undefined || !tc.kind || !canOpenCar(tc.kind)) return;
-  const built = buildVehicle(tc.kind, tc.color, true);
+  if (tc.color === undefined || !tc.kind || tc.mesh.userData.wheelRig) return;
+  // the cabin: sedans, taxis and SUVs open up so he shows at the wheel; every kind of the shared body also gets wheels that steer and turn
+  const open = !tc.opened && canOpenCar(tc.kind);
+  const apart = hasTurningWheels(tc.kind);
+  if (!open && !apart) return;
+  const built = buildVehicle(tc.kind, tc.color, open || tc.opened === true, apart);
   bakeGroup(built.group);
   for (const ch of [...tc.mesh.children]) tc.mesh.remove(ch);
   for (const ch of [...built.group.children]) tc.mesh.add(ch);
-  tc.opened = true;
+  tc.mesh.userData.wheelRig = built.group.userData.wheelRig;
+  if (open) tc.opened = true;
 }
 
 /** Where Lou stands in a car with an open cabin, or null when its body is closed. */

@@ -164,6 +164,8 @@ export class Drivetrain {
   yawRate = 0;
   spin = 0;
   steerPos = 0;
+  /** The angle of the front wheels, radians (+ = left): the steering wheel's position, shrunk at speed. */
+  wheelAngle = 0;
   /** Speed along the nose (negative in reverse): the number on the dash. */
   forward = 0;
   /** Sideways speed relative to the nose: what a drift is. */
@@ -197,6 +199,7 @@ export class Drivetrain {
     this.yawRate = 0;
     this.spin = 0;
     this.steerPos = 0;
+    this.wheelAngle = 0;
     this.forward = speed;
     this.lateral = 0;
     this.slip = 0;
@@ -237,6 +240,7 @@ export class Drivetrain {
 
     // the nose turns: the wheel angle shrinks with speed, then the tyres cap it, so a held key makes a clean arc, never a slide
     const delta = (this.steerPos * spec.steer) / (1 + (av / spec.fadeV) ** 2);
+    this.wheelAngle = delta;
     let wTarget = (vF0 / spec.wheelbase) * Math.tan(delta);
     const brakeLoad = Math.min(1, Math.abs(this.aLong) / spec.brake);
     const gripNow = spec.grip * (1 - 0.2 * brakeLoad);
