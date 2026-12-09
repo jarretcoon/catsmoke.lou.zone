@@ -4,6 +4,7 @@
 // the class with no governor; starting the pack reads index.bin and hands the streaming code rows, a meta fetcher and a blob fetcher, and nothing
 // is handed over when the index is bad.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import * as F from '../../src/streaming/packFlag.ts';
 import * as P from '../../src/streaming/pack.ts';
@@ -122,6 +123,20 @@ test('every tile of a ring around the player is fetched once even when its meta 
   assert.equal(seen.filter((s) => s.range !== null).length, 144, 'one range request a tile: the build found the blob the meta fetch left');
   assert.equal(client.stats().requests, 145, 'the index and 144 tiles');
   assert.ok(F.BLOB_CACHE >= 136, 'the cache holds the whole meta ring (about 136 tiles within a mile and a half)');
+});
+
+test('the Content-Security-Policy of the page lets it reach the tile host, and no connect-src host but that and the two it already had', () => {
+  const headers = fs.readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8').split('\r\n').join('\n');
+  const csp = /^\s*Content-Security-Policy:\s*(.+)$/m.exec(headers)?.[1];
+  assert.ok(csp, 'the policy is in public/_headers');
+  const connect = csp.split(';').map((d) => d.trim()).find((d) => d.startsWith('connect-src '));
+  assert.ok(connect, 'there is a connect-src');
+  const hosts = connect.split(/\s+/).slice(1);
+  assert.ok(hosts.includes(`https://${F.TILE_HOST}`), `connect-src names the tile host (${F.TILE_HOST}): the flag's fetch is blocked without it`);
+  assert.deepEqual(hosts.filter((h) => h.startsWith('https://')).sort(), [`https://${F.TILE_HOST}`, 'https://cloudflareinsights.com', 'https://static.cloudflareinsights.com'], 'no other host can be connected to');
+  assert.ok(!hosts.includes('*') && !hosts.includes('https:') && !hosts.includes('http:'), 'no wildcard or scheme-wide source');
+  // the synthetic pack is on that host, so the flag's own address passes the same policy
+  assert.equal(new URL(F.SYNTH_PACK).hostname, F.TILE_HOST);
 });
 
 test('a missing or bad index hands nothing over and rejects', async () => {
