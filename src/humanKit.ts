@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
  * People, shared by the Strip's NPCs (npcs.ts, skinned: one draw call per person) and the instanced sidewalk crowd
@@ -109,7 +109,7 @@ function prim(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeomet
   let g = primCache.get(key);
   if (!g) {
     g = make();
-    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal') g.deleteAttribute(n);
+    for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'aW') g.deleteAttribute(n);
     if (!g.index) {
       const idx: number[] = [];
       for (let i = 0; i < g.attributes.position.count; i++) idx.push(i);
@@ -152,7 +152,7 @@ function headGeo(lod: number): THREE.BufferGeometry {
       let z = p.getZ(i);
       if (y < 0) {
         const t = -y;
-        x *= 1 - 0.3 * t * t;
+        x *= 1 - 0.2 * t * t; // a jaw, not a point
         z *= 1 - 0.1 * t * t;
         if (z > 0) z += 0.1 * t * t * z; // the chin comes forward
       }
@@ -199,6 +199,8 @@ export interface Part {
   /** crowd: the carried prop that switches this part on (a PROP id, 0 = always there) */
   prop: number;
   m: THREE.Matrix4;
+  /** a second bone this part's skin blends toward (with the geometry's `aW` weights), -1 = none: a limb that bends smoothly */
+  bone2: number;
 }
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -213,7 +215,12 @@ export class Body {
   constructor(readonly lod: number) {}
   add(g: THREE.BufferGeometry, bone: number, slot: number, col: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, flag = 0): void {
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
-    this.parts.push({ g, bone, slot, col, flag, opt: this.opt, prop: this.prop, m: _m.clone() });
+    this.parts.push({ g, bone, slot, col, flag, opt: this.opt, prop: this.prop, m: _m.clone(), bone2: -1 });
+  }
+  /** A part in model-space coordinates (see ringTube) whose skin blends from `bone` to `bone2` by the geometry's `aW`. */
+  addBlend(g: THREE.BufferGeometry, bone: number, bone2: number, slot: number, flag = 0): void {
+    this.add(g, bone, slot, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, flag);
+    this.parts[this.parts.length - 1].bone2 = bone2;
   }
   /** Run `fn` with every part it adds shown only on the people who carry prop `id` (crowd only). */
   withProp(id: number, fn: () => void): void {
@@ -238,32 +245,58 @@ export class Body {
 const WHITE = 0xffffff;
 
 // ---------------------------------------------------------------- the body recipe
-const TORSO_M: Array<[number, number]> = [[0.173, 0.895], [0.169, 0.93], [0.164, 0.97], [0.158, 1.03], [0.156, 1.08], [0.166, 1.16], [0.18, 1.25], [0.184, 1.31], [0.176, 1.37], [0.15, 1.42], [0.1, 1.46], [0.06, 1.48], [0, 1.49]];
-const TORSO_F: Array<[number, number]> = [[0.179, 0.895], [0.173, 0.93], [0.158, 0.98], [0.142, 1.035], [0.132, 1.09], [0.142, 1.16], [0.158, 1.24], [0.16, 1.3], [0.152, 1.36], [0.13, 1.41], [0.09, 1.45], [0.055, 1.47], [0, 1.48]];
+const TORSO_M: Array<[number, number]> = [[0.195, 0.885], [0.184, 0.92], [0.168, 0.97], [0.158, 1.03], [0.156, 1.08], [0.166, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.18, 1.395], [0.15, 1.428], [0.105, 1.452], [0.06, 1.475], [0, 1.49]];
+const TORSO_F: Array<[number, number]> = [[0.197, 0.885], [0.186, 0.92], [0.162, 0.98], [0.142, 1.035], [0.132, 1.09], [0.142, 1.16], [0.158, 1.24], [0.162, 1.3], [0.165, 1.345], [0.16, 1.385], [0.135, 1.418], [0.095, 1.445], [0.055, 1.468], [0, 1.48]];
 // The pelvis stops at the crotch line (0.885), where the thigh tops meet: nothing of it shows below or in front of
 // the thighs in any pose, and it stays inside the shirt hem (narrower and shallower than the hem), so trousers,
 // shorts and skirts keep a clean, neutral shape.
-const PELVIS_M: Array<[number, number]> = [[0, 0.885], [0.06, 0.888], [0.115, 0.9], [0.148, 0.93], [0.152, 0.97], [0.14, 1.02]];
-const PELVIS_F: Array<[number, number]> = [[0, 0.885], [0.065, 0.888], [0.13, 0.9], [0.16, 0.93], [0.16, 0.97], [0.13, 1.02]];
+const PELVIS_M: Array<[number, number]> = [[0, 0.885], [0.06, 0.888], [0.11, 0.9], [0.138, 0.93], [0.14, 0.97], [0.128, 1.02]];
+const PELVIS_F: Array<[number, number]> = [[0, 0.885], [0.065, 0.888], [0.125, 0.9], [0.15, 0.93], [0.15, 0.97], [0.122, 1.02]];
 const lowRes = (pts: Array<[number, number]>) => pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1);
 
 /**
  * Torso (with print flag) and pelvis: one gender's core. `belly` (0..1, NPC men of a heavier build) fills the torso itself out
  * round the belt (up to 3.5 cm of radius, a soft curve that carries on from the shirt), instead of sticking an egg on the front.
  */
+/**
+ * The torso as one shaped surface: a lathe profile (as before), a third as deep as wide, with the chest worked into the front
+ * itself (a soft rise on a woman, a hint of one on a man) rather than two ellipsoids stuck on, which looked like clouds.
+ */
+function torsoGeo(key: string, pts: Array<[number, number]>, seg: number, female: boolean, shaped: boolean): THREE.BufferGeometry {
+  return prim(`${key}|${seg}|${shaped}`, () => {
+    let g: THREE.BufferGeometry = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 1e-4), y)), seg);
+    g.deleteAttribute('uv');
+    g.deleteAttribute('normal');
+    g = mergeVertices(g, 1e-5);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      let z = p.getZ(i) * 0.64;
+      if (shaped && z > 0) {
+        const bump = female
+          ? 0.024 * Math.exp(-(((Math.abs(x) - 0.053) / 0.055) ** 2) - ((y - 1.25) / 0.058) ** 2)
+          : 0.007 * Math.exp(-(((Math.abs(x) - 0.07) / 0.075) ** 2) - ((y - 1.3) / 0.06) ** 2);
+        z += bump * sstep(0, 0.05, z);
+      }
+      p.setXYZ(i, x, y, z);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+}
 function core(b: Body, female: boolean, belly = 0): void {
   const seg = Q(b, 16, 8, 6);
   const far = b.lod === 2;
   let t = female ? TORSO_F : TORSO_M;
   if (belly > 0) t = t.map(([r, y]) => [r + belly * 0.035 * Math.exp(-(((y - 1.06) / 0.1) ** 2)), y] as [number, number]);
   const pv = female ? PELVIS_F : PELVIS_M;
-  b.add(lathe(`t${female}${far}${belly.toFixed(2)}`, far ? lowRes(t) : t, seg), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.64, FLAG.print);
+  b.add(torsoGeo(`t${female}${far}${belly.toFixed(2)}`, far ? lowRes(t) : t, seg, female, !far), BONE.spine, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   b.add(lathe(`p${female}${far}`, far ? lowRes(pv) : pv, seg), BONE.hips, SLOT.bottom, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 0.62);
-  if (female && !far) for (const s of [-1, 1]) b.add(ell(0.075, 0.068, 0.024, Q(b, 10, 6, 4), Q(b, 7, 4, 3)), BONE.spine, SLOT.top, WHITE, s * 0.05, 1.256, 0.078, 0, s * 0.25, 0, 1, 1, 1, FLAG.print);
 }
 
 function neckAndHead(b: Body): void {
-  b.add(cyl(0.047, 0.054, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
+  b.add(cyl(0.051, 0.058, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
   b.add(headGeo(b.lod), BONE.head, SLOT.skin, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.face);
   if (b.lod === 0) {
     // nose: bridge and tip; ears
@@ -320,9 +353,95 @@ function hat(b: Body, kind: Hat, slot: number, col: number): void {
   }
 }
 
+// ---------------------------------------------------------------- smooth limbs
+/** One ring of a tube: a circle or an ellipse (rx across, rz front to back) at (cx, y, cz), model space. */
+interface Ring {
+  y: number;
+  rx: number;
+  rz?: number;
+  cx?: number;
+  cz?: number;
+}
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** How far a joint's bend reaches up and down the limb (m): across this zone the two bones share the skin. */
+const BLEND = 0.065;
+/** The weight of the bone below the joint at height y: 0 well above it, 0.5 at the joint, 1 well below. */
+const belowJoint = (yJ: number) => (y: number) => sstep(yJ + BLEND, yJ - BLEND, y);
+
 /**
- * One leg (thigh on the hip bone, knee, shin and foot on the knee). `wear` 'crowd' paints it with the crowd's
- * leg slot, which the shader turns into trousers, shorts or bare legs per person.
+ * A smooth tube through rings, top to bottom (model-space coordinates, so it is added with no placement), round or open at
+ * the ends. `w` gives each ring a weight toward a second bone (the `aW` attribute): a limb made of two such tubes that meet
+ * at the joint with weights 0.5 / 0.5 and share the skin across `BLEND` bends smoothly at the elbow or knee, with no ball
+ * stuck on the joint (that ball, with a seam of another colour round it, is what made them look like wooden mannequins).
+ */
+function ringTube(key: string, rings: Ring[], seg: number, capTop: boolean, capBot: boolean, w?: (y: number) => number, capH = 1, joint?: 'top' | 'bottom'): THREE.BufferGeometry {
+  return prim(key, () => {
+    const rmax = (r: Ring) => Math.max(r.rx, r.rz ?? r.rx);
+    const cap = (r: Ring, dir: number, list: Array<[number, number]>): Ring[] =>
+      list.map(([d, k]) => ({ y: r.y + dir * rmax(r) * capH * d, rx: Math.max(r.rx * k, 1e-4), rz: Math.max((r.rz ?? r.rx) * k, 1e-4), cx: r.cx, cz: r.cz }));
+    const rs: Ring[] = [
+      ...(capTop ? cap(rings[0], 1, [[0.92, 0], [0.7, 0.45], [0.35, 0.85]]) : []),
+      ...rings,
+      ...(capBot ? cap(rings[rings.length - 1], -1, [[0.35, 0.85], [0.7, 0.45], [0.92, 0]]) : []),
+    ];
+    const cols = seg + 1;
+    const pos = new Float32Array(rs.length * cols * 3);
+    const aw = new Float32Array(rs.length * cols);
+    rs.forEach((r, i) => {
+      for (let j = 0; j < cols; j++) {
+        const th = (j / seg) * Math.PI * 2;
+        pos.set([(r.cx ?? 0) + r.rx * Math.sin(th), r.y, (r.cz ?? 0) + (r.rz ?? r.rx) * Math.cos(th)], (i * cols + j) * 3);
+        aw[i * cols + j] = w ? w(r.y) : 0;
+      }
+    });
+    const idx: number[] = [];
+    for (let i = 0; i < rs.length - 1; i++) {
+      for (let j = 0; j < seg; j++) {
+        const a = i * cols + j;
+        const b2 = (i + 1) * cols + j;
+        idx.push(a, b2, b2 + 1, a, b2 + 1, a + 1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const nrm = g.attributes.normal as THREE.BufferAttribute;
+    for (let i = 0; i < rs.length; i++) {
+      // the seam: one normal for the two vertices that share a place
+      const a = i * cols;
+      const z = a + seg;
+      _p.set(nrm.getX(a) + nrm.getX(z), nrm.getY(a) + nrm.getY(z), nrm.getZ(a) + nrm.getZ(z)).normalize();
+      nrm.setXYZ(a, _p.x, _p.y, _p.z);
+      nrm.setXYZ(z, _p.x, _p.y, _p.z);
+    }
+    if (joint) {
+      // the ring that meets the next tube: a plain outward normal (the average of the two slopes), the same on both sides
+      const i = joint === 'top' ? (capTop ? 3 : 0) : rs.length - 1 - (capBot ? 3 : 0);
+      for (let j = 0; j < cols; j++) {
+        const th = (j / seg) * Math.PI * 2;
+        _p.set(Math.sin(th) / rs[i].rx, 0, Math.cos(th) / (rs[i].rz ?? rs[i].rx)).normalize();
+        nrm.setXYZ(i * cols + j, _p.x, _p.y, _p.z);
+      }
+    }
+    g.setAttribute('aW', new THREE.BufferAttribute(aw, 1));
+    return g;
+  });
+}
+/** Rings for a limb from a list of [y, radius], the centre moving in a straight line from `from` to `to` (x, y, z) as y goes down. */
+function limbRings(list: Array<[number, number]>, from: [number, number, number], to: [number, number, number], k = 1): Ring[] {
+  return list.map(([y, r]) => {
+    const t = from[1] === to[1] ? 0 : Math.min(1, Math.max(0, (from[1] - y) / (from[1] - to[1])));
+    return { y, rx: r * k, cx: from[0] + (to[0] - from[0]) * t, cz: from[2] + (to[2] - from[2]) * t };
+  });
+}
+
+/**
+ * One leg: a thigh and a shin of one smooth tube each, meeting at the knee (the two bend together there), then the foot.
+ * `wear` 'crowd' paints it with the crowd's leg slot, which the shader turns into trousers, shorts or bare legs per person.
  */
 function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneaker'): void {
   const near = b.lod === 0;
@@ -332,13 +451,32 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   const [hx, hy, hz] = JOINT[thigh];
   const [kx, ky, kz] = JOINT[shin];
   const crowd = wear === 'crowd';
-  const thighSlot = crowd ? SLOT.leg : wear === 'bare' ? SLOT.skin : SLOT.bottom;
+  const thighSlot = crowd ? SLOT.leg : wear === 'pants' ? SLOT.bottom : SLOT.skin;
   const shinSlot = crowd ? SLOT.leg : wear === 'pants' ? SLOT.bottom : SLOT.skin;
   const loose = wear === 'pants' ? 1.06 : 1;
-  b.add(limb(0.084 * loose, 0.07 * loose, 0.057 * loose, hy - ky, 0.5, seg), thigh, thighSlot, WHITE, hx, hy, hz, 0, 0, side * -0.01);
-  if (wear === 'shorts') b.add(limb(0.06, 0.062, 0.058, 0.06, 0.5, seg), thigh, SLOT.skin, WHITE, kx, ky + 0.1, kz - 0.002); // bare knee above the joint
-  if (b.lod < 2) b.add(ell(0.047 * loose, 0.05, 0.048 * loose, seg, Q(b, 6, 3, 3)), shin, shinSlot, WHITE, kx, ky, kz);
-  b.add(limb(0.056 * loose, 0.06 * loose, 0.037 * loose, ky - 0.1, 0.3, seg), shin, shinSlot, WHITE, kx, ky, kz, 0, 0, 0);
+  if (b.lod === 2) {
+    b.add(limb(0.084 * loose, 0.07 * loose, 0.057 * loose, hy - ky, 0.5, seg), thigh, thighSlot, WHITE, hx, hy, hz, 0, 0, side * -0.01);
+    b.add(limb(0.056 * loose, 0.06 * loose, 0.037 * loose, ky - 0.1, 0.3, seg), shin, shinSlot, WHITE, kx, ky, kz, 0, 0, 0);
+  } else {
+    const rn = near ? 1 : 0;
+    const tList: Array<[number, number]> = near
+      ? [[hy - 0.01, 0.074], [0.8, 0.077], [0.695, 0.07], [0.62, 0.0635], [0.56, 0.059], [0.525, 0.0565], [ky, 0.055]]
+      : [[hy - 0.01, 0.074], [0.695, 0.07], [0.56, 0.059], [ky, 0.055]];
+    const sList: Array<[number, number]> = near
+      ? [[ky, 0.055], [0.455, 0.0585], [0.42, 0.0595], [0.373, 0.06], [0.3, 0.054], [0.2, 0.045], [0.13, 0.039], [0.1, 0.037]]
+      : [[ky, 0.055], [0.42, 0.0595], [0.3, 0.054], [0.1, 0.037]];
+    const tRings = limbRings(tList, [hx, hy, hz], [kx, ky, kz], loose);
+    const sRings = limbRings(sList, [kx, ky, kz], [kx, ky, kz], loose);
+    const k = `${side}|${loose}|${rn}`;
+    b.addBlend(ringTube(`thigh${k}`, tRings, seg + 2, true, false, belowJoint(ky), 0.5, 'bottom'), thigh, shin, thighSlot, 0);
+    b.addBlend(ringTube(`shin${k}`, sRings, seg + 2, false, true, (y) => 1 - belowJoint(ky)(y), 1, 'top'), shin, thigh, shinSlot, 0);
+    if (wear === 'shorts') {
+      // shorts over the thigh: a hem a hand above the knee, a touch wider than the leg so no skin shows through
+      const hem = ky + 0.1;
+      const sh = limbRings([[hy - 0.01, 0.079], [0.8, 0.082], [0.695, 0.075], [0.62, 0.0685], [hem, 0.0675]], [hx, hy, hz], [kx, ky, kz]);
+      b.add(ringTube(`shorts${k}`, sh, seg + 2, true, false), thigh, SLOT.bottom, WHITE, 0, 0, 0);
+    }
+  }
   if (wear === 'pants' && near) b.add(cyl(0.05, 0.052, 0.05, seg, true), shin, SLOT.bottom, 0xe0e0e0, kx, 0.14, kz - 0.004);
   // the foot
   const fz = kz + 0.045;
@@ -358,36 +496,60 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   else b.fixed(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135);
 }
 
-/** One arm: deltoid + upper arm on the shoulder, elbow + forearm + hand on the elbow ('crowd': sleeves by shader). */
+/**
+ * One arm: an upper arm and a forearm of one smooth tube each, meeting at the elbow, a shoulder that is the round top of the
+ * upper arm (it was a big separate ball, which read as a puffed sleeve), and a hand. 'crowd': sleeves by shader.
+ */
 function arm(b: Body, side: number, wear: ArmWear | 'crowd'): void {
   const near = b.lod === 0;
-  const seg = Q(b, 9, 6, 4);
+  const seg = Q(b, 10, 6, 4);
   const up = side > 0 ? BONE.armL : BONE.armR;
   const fore = side > 0 ? BONE.foreL : BONE.foreR;
   const [sx, sy, sz] = JOINT[up];
   const [ex, ey, ez] = JOINT[fore];
   const crowd = wear === 'crowd';
-  const upSlot = crowd ? SLOT.sleeve : wear === 'bare' ? SLOT.skin : SLOT.top;
+  const upSlot = crowd ? SLOT.sleeve : wear === 'bare' || wear === 'short' ? SLOT.skin : SLOT.top;
   const foreSlot = crowd ? SLOT.sleeve : wear === 'long' ? SLOT.top : SLOT.skin;
   const upFlag = upSlot === SLOT.skin ? 0 : FLAG.print;
-  if (b.lod < 2) b.add(ell(0.05, 0.058, 0.052, seg, Q(b, 6, 4, 3)), up, upSlot, WHITE, sx - side * 0.012, sy - 0.016, sz, 0, 0, 0, 1, 1, 1, upFlag);
-  if (wear === 'short') {
-    b.add(limb(0.056, 0.056, 0.05, 0.13, 0.5, seg), up, SLOT.top, WHITE, sx, sy - 0.02, sz, 0, 0, side * 0.06, 1, 1, 1, FLAG.print);
-    b.add(limb(0.046, 0.044, 0.04, sy - ey - 0.02, 0.5, seg), up, SLOT.skin, WHITE, sx, sy - 0.04, sz, 0, 0, side * 0.05);
-  } else b.add(limb(wear === 'long' ? 0.054 : 0.05, 0.048, 0.042, sy - ey, 0.4, seg), up, upSlot, WHITE, sx, sy - 0.01, sz, 0, 0, side * 0.05, 1, 1, 1, upFlag);
-  const loose = wear === 'long' ? 1.12 : 1;
-  if (b.lod < 2) b.add(ell(0.035 * loose, 0.04, 0.035 * loose, seg, Q(b, 5, 3, 3)), fore, foreSlot, WHITE, ex, ey, ez);
-  b.add(limb(0.041 * loose, 0.039 * loose, 0.029 * loose, 0.235, 0.3, seg), fore, foreSlot, WHITE, ex, ey, ez, 0, 0, 0, 1, 1, 1, foreSlot === SLOT.skin ? 0 : FLAG.print);
-  if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
-  // the hand: palm (thin toward the body), fingers curled a little forward, a thumb in front
+  const foreFlag = foreSlot === SLOT.skin ? 0 : FLAG.print;
+  const loose = wear === 'long' ? 1.1 : 1;
   const hx = ex + side * 0.006;
-  const hy = ey - 0.265;
+  if (b.lod === 2) {
+    b.add(limb(0.05, 0.048, 0.042, sy - ey, 0.4, seg), up, upSlot, WHITE, sx, sy - 0.01, sz, 0, 0, side * 0.05, 1, 1, 1, upFlag);
+    b.add(limb(0.041, 0.039, 0.029, 0.235, 0.3, seg), fore, foreSlot, WHITE, ex, ey, ez, 0, 0, 0, 1, 1, 1, foreFlag);
+    b.add(box(0.035, 0.11, 0.07), fore, SLOT.skin, WHITE, hx, ey - 0.305, ez + 0.006);
+    return;
+  }
+  const uList: Array<[number, number]> = near
+    ? [[sy - 0.015, 0.05], [1.355, 0.0525], [1.29, 0.0485], [1.2, 0.0425], [1.16, 0.0405], [ey, 0.039]]
+    : [[sy - 0.015, 0.05], [1.29, 0.0485], [1.16, 0.0405], [ey, 0.039]];
+  const fList: Array<[number, number]> = near
+    ? [[ey, 0.039], [1.075, 0.04], [1.045, 0.039], [0.98, 0.034], [0.93, 0.03], [ey - 0.235, 0.0275]]
+    : [[ey, 0.039], [1.045, 0.039], [ey - 0.235, 0.0275]];
+  const k = `${side}|${wear === 'long' ? 1 : 0}|${near ? 1 : 0}`;
+  const uRings = limbRings(uList, [sx, sy, sz], [ex, ey, ez], wear === 'long' ? 1.08 : 1);
+  const fRings = limbRings(fList, [ex, ey, ez], [ex, ey, ez], loose);
+  b.addBlend(ringTube(`uarm${k}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
+  b.addBlend(ringTube(`farm${k}`, fRings, seg + 2, false, true, (y) => 1 - belowJoint(ey)(y), 1, 'top'), fore, up, foreSlot, foreFlag);
+  if (wear === 'short') {
+    // a short sleeve over the upper arm: it takes the round of the shoulder, hangs to a hem a hand above the elbow
+    const sl = limbRings([[sy - 0.015, 0.057], [1.355, 0.0585], [1.29, 0.0565], [1.25, 0.056]], [sx, sy, sz], [ex, ey, ez]);
+    b.add(ringTube(`sleeve${k}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
+  }
+  if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
+  // the hand: a flat palm that narrows to fingers curled a little forward, and a thumb in front
   if (near) {
-    b.add(ell(0.02, 0.045, 0.04, 10, 7), fore, SLOT.skin, WHITE, hx, hy - 0.03, ez + 0.004);
-    b.add(ell(0.018, 0.04, 0.036, 10, 6), fore, SLOT.skin, WHITE, hx - side * 0.002, hy - 0.08, ez + 0.012, 0.25);
-    b.add(ell(0.012, 0.03, 0.012, 7, 5), fore, SLOT.skin, WHITE, hx - side * 0.012, hy - 0.035, ez + 0.038, 0.4, 0, side * 0.35);
-  } else if (b.lod === 1) b.add(ell(0.022, 0.065, 0.04, 6, 4), fore, SLOT.skin, WHITE, hx, hy - 0.05, ez + 0.006);
-  else b.add(box(0.035, 0.11, 0.07), fore, SLOT.skin, WHITE, hx, hy - 0.04, ez + 0.006);
+    const hand: Ring[] = [
+      { y: 0.88, rx: 0.026, rz: 0.021, cx: hx, cz: ez },
+      { y: 0.855, rx: 0.03, rz: 0.0205, cx: hx, cz: ez },
+      { y: 0.82, rx: 0.0345, rz: 0.0195, cx: hx, cz: ez + 0.004 },
+      { y: 0.79, rx: 0.0355, rz: 0.0185, cx: hx, cz: ez + 0.007 },
+      { y: 0.755, rx: 0.031, rz: 0.016, cx: hx, cz: ez + 0.014 },
+      { y: 0.72, rx: 0.0235, rz: 0.0125, cx: hx, cz: ez + 0.022 },
+    ];
+    b.add(ringTube(`hand${side}`, hand, 8, false, true, undefined, 0.8), fore, SLOT.skin, WHITE, 0, 0, 0);
+    b.add(ell(0.012, 0.03, 0.012, 7, 5), fore, SLOT.skin, WHITE, hx - side * 0.026, 0.81, ez + 0.022, 0.4, 0, side * 0.3);
+  } else b.add(ell(0.022, 0.065, 0.04, 6, 4), fore, SLOT.skin, WHITE, hx, ey - 0.315, ez + 0.006);
 }
 
 /** Everything else a passer-by might carry or wear (crowd options and NPC choices). */
@@ -406,11 +568,11 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
   }
   if (r.bag === 'shoulder') {
     b.add(box(0.026, 0.5, 0.01), BONE.spine, accSlot, 0x7a7a7a, 0.0, 1.21, r.female ? 0.116 : 0.114, 0, 0, 0.62);
-    b.add(box(0.2, 0.16, 0.07), BONE.hips, accSlot, accCol, -0.205, 0.95, 0.04, 0, 0.3, 0);
+    b.add(ell(0.08, 0.068, 0.032, Q(b, 12, 8, 5), Q(b, 8, 5, 3)), BONE.hips, accSlot, accCol, -0.185, 0.97, 0.03, 0, 0.12, 0.05);
   } else if (r.bag === 'backpack') {
     b.add(box(0.27, 0.36, 0.13), BONE.spine, accSlot, accCol, 0, 1.22, -0.165);
     if (near) b.add(box(0.2, 0.15, 0.04), BONE.spine, accSlot, 0xb0b0b0, 0, 1.13, -0.24);
-    if (b.lod < 2) for (const s of [-1, 1]) b.add(box(0.032, 0.24, 0.016), BONE.spine, accSlot, 0x6a6a6a, s * 0.095, 1.27, r.female ? 0.108 : 0.112, -0.3, 0, 0);
+    if (b.lod < 2) for (const s of [-1, 1]) b.add(box(0.032, 0.29, 0.012), BONE.spine, accSlot, 0x6a6a6a, s * 0.095, 1.28, r.female ? 0.098 : 0.102, -0.3, 0, 0);
   } else if (r.bag === 'fanny' && b.lod < 2) {
     // A belt bag as people really wear one on the Strip: a thin dark belt all the way round the waist (the shirt shows
     // above and below it) and a small black zip pouch sitting on the belt at the front of the right hip, turned to follow
@@ -601,6 +763,8 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
   const list = b.parts.map((p) => {
     const g = p.g.clone().applyMatrix4(p.m);
     const n = g.attributes.position.count;
+    const aw = p.bone2 >= 0 ? (g.attributes.aW?.array as Float32Array | undefined) : undefined;
+    g.deleteAttribute('aW');
     const col = new Float32Array(n * 3);
     const slotHex = pal ? [p.col, pal.skin, pal.top, pal.bottom, pal.shoe, pal.hair, pal.acc, 0x9ab8d8][p.slot] : 0xffffff;
     _c.setHex(p.col);
@@ -620,6 +784,11 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
       for (let i = 0; i < n; i++) {
         si[i * 4] = p.bone;
         sw[i * 4] = 1;
+        if (aw) {
+          si[i * 4 + 1] = p.bone2;
+          sw[i * 4] = 1 - aw[i];
+          sw[i * 4 + 1] = aw[i];
+        }
         pa[i * 4] = isFace ? 1 : isPrint ? 2 : 0;
         pa[i * 4 + 1] = isFace ? (paint?.face ?? 0) : isPrint ? paint!.print : 0;
         alt.set([_c2.r, _c2.g, _c2.b], i * 3);
@@ -633,6 +802,9 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
       for (let i = 0; i < n; i++) part.set([p.bone, p.slot, p.opt, p.flag], i * 4);
       g.setAttribute('aPart', new THREE.BufferAttribute(part, 4));
       g.setAttribute('aProp', new THREE.BufferAttribute(new Float32Array(n).fill(p.prop), 1));
+      const ab = new Float32Array(n * 2);
+      if (aw) for (let i = 0; i < n; i++) ab.set([p.bone2, aw[i]], i * 2);
+      g.setAttribute('aBlend', new THREE.BufferAttribute(ab, 2));
     }
     return g;
   });
@@ -671,7 +843,7 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   float lipW = 0.27;
   float lips = pplAA(pplEll(mq, vec2(0.0, -0.005), vec2(lipW, lipstick ? 0.085 : 0.06)));
   c = mix(c, lipstick ? vec3(0.42, 0.04, 0.08) : c * vec3(0.78, 0.58, 0.55), lips * (lipstick ? 0.92 : 0.75));
-  c = mix(c, vec3(0.12, 0.03, 0.03), pplAA(abs(mq.y + 0.003 * (1.0 - mq.x * mq.x * 12.0)) - 0.012 * (1.0 - smoothstep(0.17, lipW, abs(mq.x)))) * 0.9);
+  c = mix(c, vec3(0.12, 0.03, 0.03), pplAA(abs(mq.y + 0.003 * (1.0 - mq.x * mq.x * 12.0)) - 0.012 * (1.0 - smoothstep(0.17, lipW, abs(mq.x)))) * 0.9 * (1.0 - smoothstep(0.2, lipW, abs(mq.x))));
   // brows in the hair colour, arched
   float bx = (sx - 0.37) / 0.23;
   float by = 0.3 + 0.045 * (1.0 - bx * bx) - 0.03 * smoothstep(-0.6, -1.0, bx);
@@ -788,6 +960,7 @@ const J = (i: number) => `vec3(${JOINT[i].map((v) => v.toFixed(4)).join(', ')})`
  */
 const CROWD_VERT_HEAD = /* glsl */ `
 attribute vec4 aPart;
+attribute vec2 aBlend;
 attribute float aProp;
 attribute vec4 iColA;
 attribute vec4 iColB;
@@ -811,30 +984,10 @@ mat3 pplRX(float a) { float c = cos(a), s = sin(a); return mat3(1.0, 0.0, 0.0, 0
 mat3 pplRY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c); }
 mat3 pplRZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0.0, -s, c, 0.0, 0.0, 0.0, 1.0); }
 bool pplOn(float id) { int b = int(id + 0.5) - 1; return ((int(iStyle.x + 0.5) >> b) & 1) == 1; }
-void pplPose(inout vec3 p, inout vec3 n) {
-  int bi = int(aPart.x + 0.5);
-  int pm = int(aPart.z + 0.5);
-  if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
-  if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
+// the animation of the moment, worked out once per vertex and then applied by each bone the vertex follows
+float tL, tR, kL, kR, aLx, aRx, aLz, aRz, fL, fR, twist, roll, sway, bob, lean, ctw, croll, hy, hx, fa, fdrop;
+void pplAnim() {
   float kid = iExtra.x;
-  if (kid > 0.001 && bi == 2) {
-    // a child's head is big for the body (the instance scale makes the height): grow it about the neck
-    p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
-  }
-  float heft = iColB.z;
-  bool fem = pplOn(${OPT.torsoF}.0);
-  // the build: girth and how far apart the limbs hang (as applyHeft does for NPCs)
-  float side = (bi == 3 || bi == 4 || bi == 7 || bi == 8) ? 1.0 : -1.0;
-  float shift = 0.0;
-  if (bi >= 3 && bi <= 6) shift = side * ((heft - 1.0) * 0.14 - (fem ? 0.016 : 0.0));
-  else if (bi >= 7) shift = side * (heft - 1.0) * 0.05;
-  if (bi <= 1) { p.x *= heft; p.z *= 0.3 + 0.7 * heft; }
-  else if (bi >= 3) {
-    float g = 1.0 + (heft - 1.0) * 0.75;
-    vec3 j = bi == 3 ? ${J(3)} : bi == 4 ? ${J(4)} : bi == 5 ? ${J(5)} : bi == 6 ? ${J(6)} : bi == 7 ? ${J(7)} : bi == 8 ? ${J(8)} : bi == 9 ? ${J(9)} : ${J(10)};
-    p.xz = j.xz + (p.xz - j.xz) * g;
-    p.x += shift;
-  }
   // the stride (phase, amount) and the idle weight shift
   float ph = iAnim.x;
   float w = iAnim.y;
@@ -845,27 +998,27 @@ void pplPose(inout vec3 p, inout vec3 n) {
   float c = cos(ph);
   float idle = 1.0 - clamp(w * 3.0, 0.0, 1.0);
   float ws = sin(uTime * 0.5 + seed * 17.0);
-  float tL = -0.44 * w * s;
-  float tR = 0.44 * w * s;
-  float kL = w * (0.06 + 0.8 * pow(max(c, 0.0), 2.0)) + idle * 0.16 * max(-ws, 0.0);
-  float kR = w * (0.06 + 0.8 * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
+  tL = -0.44 * w * s;
+  tR = 0.44 * w * s;
+  kL = w * (0.06 + 0.8 * pow(max(c, 0.0), 2.0)) + idle * 0.16 * max(-ws, 0.0);
+  kR = w * (0.06 + 0.8 * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
   tL -= idle * 0.08 * max(-ws, 0.0);
   tR -= idle * 0.08 * max(ws, 0.0);
-  float aLx = 0.36 * w * s;
-  float aRx = -0.36 * w * s;
-  float aLz = 0.07 + idle * 0.02;
-  float aRz = -0.07 - idle * 0.02;
-  float fL = -0.15 - 0.32 * w * max(-s, 0.0);
-  float fR = -0.15 - 0.32 * w * max(s, 0.0);
-  float twist = -0.1 * w * s;
-  float roll = -0.045 * w * c + idle * 0.05 * ws;
-  float sway = idle * 0.022 * ws;
-  float bob = w * (0.022 * abs(c) - 0.011);
-  float lean = 0.05 * w + 0.06 * max(w - 1.2, 0.0);
-  float ctw = 0.17 * w * s;
-  float croll = 0.035 * w * c - idle * 0.035 * ws;
-  float hy = -0.08 * w * s + idle * 0.5 * sin(uTime * 0.21 + seed * 9.0) * smoothstep(0.1, 0.7, sin(uTime * 0.13 + seed * 3.0));
-  float hx = 0.0;
+  aLx = 0.36 * w * s;
+  aRx = -0.36 * w * s;
+  aLz = 0.07 + idle * 0.02;
+  aRz = -0.07 - idle * 0.02;
+  fL = -0.15 - 0.32 * w * max(-s, 0.0);
+  fR = -0.15 - 0.32 * w * max(s, 0.0);
+  twist = -0.1 * w * s;
+  roll = -0.045 * w * c + idle * 0.05 * ws;
+  sway = idle * 0.022 * ws;
+  bob = w * (0.022 * abs(c) - 0.011);
+  lean = 0.05 * w + 0.06 * max(w - 1.2, 0.0);
+  ctw = 0.17 * w * s;
+  croll = 0.035 * w * c - idle * 0.035 * ws;
+  hy = -0.08 * w * s + idle * 0.5 * sin(uTime * 0.21 + seed * 9.0) * smoothstep(0.1, 0.7, sin(uTime * 0.13 + seed * 3.0));
+  hx = 0.0;
   if (pose > 0.5 && pose < 1.5) { aRx = -0.62; aRz = -0.14; fR = -1.45; hx = 0.38; hy *= 0.2; aLx *= 0.6; }
   else if (pose > 1.5 && pose < 2.5) { aRx = -1.3; aRz = -0.18; fR = -0.5; hx = -0.06; hy *= 0.2; }
   else if (pose > 2.5 && pose < 3.5) { aLx = 0.12 + aLx * 0.3; aRx = 0.12 + aRx * 0.3; fL = -0.45; fR = -0.45; aLz = 0.05; aRz = -0.05; }
@@ -932,8 +1085,8 @@ void pplPose(inout vec3 p, inout vec3 n) {
     }
   }
   // reactions (streetCrowd.ts): a head turn toward something, a flinch, and the fall
-  float fa = 0.0;
-  float fdrop = 0.0;
+  fa = 0.0;
+  fdrop = 0.0;
   if (pose < 20.0) {
     float st = iStyle.w;
     if (st > 0.002) {
@@ -987,6 +1140,22 @@ void pplPose(inout vec3 p, inout vec3 n) {
     roll *= 1.0 - lie; sway *= 1.0 - lie; twist *= 1.0 - lie; ctw *= 1.0 - lie; croll *= 1.0 - lie;
     bob *= 1.0 - lie; lean = mix(lean, 0.0, lie);
   }
+}
+void pplBone(int bi, inout vec3 p, inout vec3 n) {
+  float heft = iColB.z;
+  bool fem = pplOn(${OPT.torsoF}.0);
+  // the build: girth and how far apart the limbs hang (as applyHeft does for NPCs)
+  float side = (bi == 3 || bi == 4 || bi == 7 || bi == 8) ? 1.0 : -1.0;
+  float shift = 0.0;
+  if (bi >= 3 && bi <= 6) shift = side * ((heft - 1.0) * 0.14 - (fem ? 0.016 : 0.0));
+  else if (bi >= 7) shift = side * (heft - 1.0) * 0.05;
+  if (bi <= 1) { p.x *= heft; p.z *= 0.3 + 0.7 * heft; }
+  else if (bi >= 3) {
+    float g = 1.0 + (heft - 1.0) * 0.75;
+    vec3 j = bi == 3 ? ${J(3)} : bi == 4 ? ${J(4)} : bi == 5 ? ${J(5)} : bi == 6 ? ${J(6)} : bi == 7 ? ${J(7)} : bi == 8 ? ${J(8)} : bi == 9 ? ${J(9)} : ${J(10)};
+    p.xz = j.xz + (p.xz - j.xz) * g;
+    p.x += shift;
+  }
   // the chain, leaf to root
   if (bi == 4 || bi == 6) {
     vec3 j = (bi == 4 ? ${J(4)} : ${J(6)}) + vec3(shift, 0.0, 0.0);
@@ -1015,6 +1184,27 @@ void pplPose(inout vec3 p, inout vec3 n) {
   mat3 Rh = pplRY(twist) * pplRZ(roll);
   p = Rh * (p - jh) + jh + vec3(sway, bob, 0.0); n = Rh * n;
   if (fa != 0.0 || fdrop != 0.0) { mat3 Rf = pplRX(fa); p = Rf * (p - jh) + jh + vec3(0.0, fdrop, 0.0); n = Rf * n; }
+}
+void pplPose(inout vec3 p, inout vec3 n) {
+  int bi = int(aPart.x + 0.5);
+  int pm = int(aPart.z + 0.5);
+  if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
+  if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
+  float kid = iExtra.x;
+  if (kid > 0.001 && bi == 2) {
+    // a child's head is big for the body (the instance scale makes the height): grow it about the neck
+    p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
+  }
+  pplAnim();
+  if (aBlend.y > 0.001) {
+    // a limb's skin near a joint follows both bones (the same weights as a skinned NPC's)
+    vec3 p1 = p;
+    vec3 n1 = n;
+    pplBone(int(aBlend.x + 0.5), p1, n1);
+    pplBone(bi, p, n);
+    p = mix(p, p1, aBlend.y);
+    n = normalize(mix(n, n1, aBlend.y));
+  } else pplBone(bi, p, n);
 }
 `;
 
