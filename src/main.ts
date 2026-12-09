@@ -2697,6 +2697,7 @@ function step(now: number, render = true): void {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active,
     indoors: INDOOR_ZONE.test(zoneNow),
+    dark: world.getNight(),
   });
   ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 

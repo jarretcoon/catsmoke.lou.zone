@@ -200,7 +200,7 @@ export class WantedSystem {
     this.renderHud(false);
   }
 
-  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean }): void {
+  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean; dark: number }): void {
     cues.chaseVehicles = this.vehicles; // for the sound (sound/chase.ts): the sirens follow these
     cues.chaseHeli = this.heli;
     for (let i = this.clouds.length - 1; i >= 0; i--) {
@@ -337,7 +337,8 @@ export class WantedSystem {
         beam.lookAt(cat.x, cat.y, cat.z);
         beam.scale.set(1, 1, len);
       }
-      if (this.beamMat) this.beamMat.opacity = opts.indoors || inCloud ? 0.04 : 0.16;
+      // a search light shows against the dark: a clear cone at night, a trace of one by day (it was a beige slab across the road at noon)
+      if (this.beamMat) this.beamMat.opacity = opts.indoors || inCloud ? 0.04 * (0.3 + 0.7 * opts.dark) : 0.012 + 0.15 * opts.dark;
     }
 
     this.renderHud(!seen && this.unseen > 1);
