@@ -14,6 +14,10 @@ export const MED_WALLS = [0xece0c4, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xe9dc9c, 0xf1
 export const MED_FLAT_ROOFS = [0xd9d4c8, 0xcfc9ba, 0xe0dcd2] as const;
 /** Barrel tile: terracotta, three shades. */
 export const MED_TILES = [0xb4532d, 0xa8492a, 0xbf5d33] as const;
+/** The street fronts of Town Square change colour every few bays (the photos: white, cream, butter, peach, ochre, brown, with sage only now and then). */
+export const MED_UNIT_COLOURS = [0xf4efe3, 0xeadfbc, 0xe9d28f, 0xf0d9b8, 0xd9a860, 0xe0ae8c, 0xeedfb0, 0xbf8f6d, 0xc3c9ae] as const;
+/** Shutter colours: slate blue, bottle green, brown. */
+export const MED_SHUTTERS = [0x4d5c6a, 0x3f5546, 0x6a4a3c] as const;
 export const MED_TRIM = 0xf0e6cf;
 export const MED_COPPER = 0xb47a48;
 export const MED_IRON = 0x2a2a2c;
@@ -228,6 +232,11 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
         rim.push(pt(uc + Math.cos(a) * (ow / 2), ARCH_SPRING_M + Math.sin(a) * (ow / 2)));
       }
       fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
+      // the shop front in the arch: a centre mullion and a transom bar (dark iron), so the glass reads as a window and not a blank panel
+      const sb = part(parts, 'steel');
+      const ic = lin(MED_IRON);
+      quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + ow / 2, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + ow / 2, off + 0.015)], n, ic);
+      quad(sb, [pt(u0, 2.3, off + 0.015), pt(u1, 2.3, off + 0.015), pt(u1, 2.38, off + 0.015), pt(u0, 2.38, off + 0.015)], n, ic);
       // the moulded ring round the arch
       for (let s = 0; s < 8; s++) {
         const a0 = Math.PI * (s / 8);
@@ -249,14 +258,78 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
   }
 }
 
+/**
+ * Facade units: each arcaded front is cut into units of 12 to 24 m, each with its own wall colour (an overlay of the shared stucco picture, a hair proud of the wall, laid so that the
+ * picture's windows sit over the middle of the arches) and a wide pier between units. A third of the units get shutters on their upper windows. Flat colour on the existing picture:
+ * nothing is painted, so no memory is added. Returns nothing.
+ */
+function units(parts: Parts, edges: Edge[], H: number, base: [number, number, number], trim: [number, number, number], rnd: () => number): void {
+  const wall = part(parts, 'wall/stucco');
+  const paint = part(parts, 'paint');
+  const off = 0.03;
+  let last = -1;
+  for (const e of edges) {
+    if (!e.front || e.len < ARCADE_MIN_EDGE_M || H < 7) continue;
+    const margin = 1.2;
+    const nb = Math.max(2, Math.floor((e.len - 2 * margin) / ARCADE_BAY_M));
+    const bw = (e.len - 2 * margin) / nb;
+    const n: V3 = [e.nx, 0, e.nz];
+    const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    const pt = (u: number, y: number, o: number): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+    let k0 = 0;
+    while (k0 < nb) {
+      // unit widths of 3, 4, 5 or 6 bays (12 to 24 m); a short remainder joins the last unit
+      let w = 3 + Math.floor(rnd() * 4);
+      if (nb - k0 - w < 3) w = nb - k0;
+      const k1 = k0 + w;
+      const u0 = k0 === 0 ? 0 : margin + bw * k0;
+      const u1 = k1 === nb ? e.len : margin + bw * k1;
+      let pick = Math.floor(rnd() * MED_UNIT_COLOURS.length);
+      if (pick === last) pick = (pick + 1) % MED_UNIT_COLOURS.length;
+      last = pick;
+      const col = lin(MED_UNIT_COLOURS[pick]);
+      // the picture repeats every 12 m with a window centred 2.05 m into each 4 m: scale so a bay is exactly 4 m of picture
+      const uv = (u: number): number => (u - margin) * (4 / bw) / 12;
+      const b = wall.pos.length / 3;
+      for (const [u, y] of [[u0, 0], [u1, 0], [u1, H], [u0, H]] as const) {
+        const q = pt(u, y, off);
+        wall.pos.push(q[0], q[1], q[2]);
+        wall.nrm.push(n[0], n[1], n[2]);
+        wall.col.push(col[0], col[1], col[2]);
+      }
+      wall.uv.push(uv(u0), 0, uv(u1), 0, uv(u1), H / 6.8, uv(u0), H / 6.8);
+      wall.idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+      // a wide pier between units
+      if (k1 < nb) addBox(paint, e.ax + e.tx * u1 + e.nx * 0.18, 0, e.az + e.tz * u1 + e.nz * 0.18, 0.9, H, 0.36, yaw, trim);
+      // shutters on a third of the units: both sides of each upper window
+      if (rnd() < 0.34) {
+        const sh = lin(MED_SHUTTERS[Math.floor(rnd() * MED_SHUTTERS.length) % MED_SHUTTERS.length]);
+        for (let f = 1; f * 3.4 + 2.9 <= H; f++) {
+          for (let k = k0; k < k1; k++) {
+            const uc = margin + bw * (k + 0.5);
+            for (const side of [-1, 1]) {
+              const ua = uc + side * 1.2;
+              quad(paint, [pt(ua - 0.27, f * 3.4 + 1.0, off + 0.04), pt(ua + 0.27, f * 3.4 + 1.0, off + 0.04), pt(ua + 0.27, f * 3.4 + 2.7, off + 0.04), pt(ua - 0.27, f * 3.4 + 2.7, off + 0.04)], n, sh);
+            }
+          }
+        }
+      }
+      k0 = k1;
+    }
+  }
+  void base;
+}
+
 /** A tile pent roof over the arcade (the other dressing of a front in the photos, instead of balconies): three courses of barrel tile sloping up to the wall above the arches. */
 function pentRoof(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
   if (H < BALCONY_MIN_HEIGHT_M) return;
   const roof = part(parts, 'roof');
   const y0 = ARCADE_FLOOR_M + 0.35;
   const y1 = ARCADE_FLOOR_M + 1.25;
-  const out0 = 1.7;
+  const out0 = 1.1;
   const rows = 3;
+  const paint = part(parts, 'paint');
+  const yaw0 = (e: Edge): number => Math.atan2(e.bz - e.az, e.bx - e.ax);
   for (const e of edges) {
     if (!e.front || e.len < ARCADE_MIN_EDGE_M) continue;
     const at = (k: number, end: 0 | 1): V3 => {
@@ -266,6 +339,17 @@ function pentRoof(parts: Parts, edges: Edge[], H: number, tile: [number, number,
     };
     const sl = Math.hypot(out0, y1 - y0);
     for (let r = 0; r < rows; r++) quad(roof, [at(r / rows, 0), at(r / rows, 1), at((r + 1) / rows, 1), at((r + 1) / rows, 0)], [(e.nx * (y1 - y0)) / sl, out0 / sl, (e.nz * (y1 - y0)) / sl], shade(tile, r % 2 ? 1.07 : 0.93));
+    // the fascia at the eave, and a corbel under it on every pilaster so the roof is carried
+    const f0 = at(0, 0);
+    const f1 = at(0, 1);
+    quad(roof, [[f0[0], f0[1] - 0.22, f0[2]], [f1[0], f1[1] - 0.22, f1[2]], f1, f0], [e.nx, 0, e.nz], shade(tile, 0.7));
+    const margin = 1.2;
+    const nb = Math.max(2, Math.floor((e.len - 2 * margin) / ARCADE_BAY_M));
+    const bw = (e.len - 2 * margin) / nb;
+    for (let k = 0; k <= nb; k++) {
+      const u = margin + bw * k;
+      addBox(paint, e.ax + e.tx * u + e.nx * 0.55, y0 - 0.5, e.az + e.tz * u + e.nz * 0.55, 0.3, 0.5, 1.1, yaw0(e), lin(MED_TRIM));
+    }
   }
 }
 
@@ -360,31 +444,47 @@ function towers(parts: Parts, ring: Ring, edges: Edge[], H: number, area: number
     const cx = c.x + c.ix * (half * 0.9);
     const cz = c.z + c.iz * (half * 0.9);
     const base = H + 0.2;
-    const top = H + 7.4;
-    addBox(paint, cx, base, cz, half * 2, top - base, half * 2, c.yaw, wall);
-    addBox(paint, cx, top, cz, half * 2 + 0.7, 0.45, half * 2 + 0.7, c.yaw, trim);
-    // bell openings: a round-topped dark window on each of the four faces, high in the tower
+    const shaftTop = H + 5.6;
+    const beltTop = shaftTop + 0.5;
+    const top = beltTop + 3.4; // top of the belfry
+    const light = lin(0xeee2c4);
+    addBox(paint, cx, base, cz, half * 2, shaftTop - base, half * 2, c.yaw, wall); // the shaft
+    addBox(paint, cx, shaftTop, cz, half * 2 + 0.7, 0.5, half * 2 + 0.7, c.yaw, trim); // the belt course
+    addBox(paint, cx, beltTop, cz, half * 1.76, top - beltTop, half * 1.76, c.yaw, light); // the lighter belfry
+    addBox(paint, cx, top, cz, half * 2 + 0.9, 0.5, half * 2 + 0.9, c.yaw, trim); // the crowning cornice
+    // a narrow arched slit in each face of the shaft, and a round-topped bell opening (with a pale surround) on each face of the belfry
     for (let f = 0; f < 4; f++) {
       const a = c.yaw + (f * Math.PI) / 2;
       const fx = Math.cos(a);
       const fz = Math.sin(a);
-      // outward normal of face f is the face's direction turned a quarter
       const nx = fz;
       const nz = -fx;
-      const px = cx + nx * (half + 0.05);
-      const pz = cz + nz * (half + 0.05);
-      const wy = top - 3.6;
-      const o = (u: number, y: number): V3 => [px + fx * u, y, pz + fz * u];
-      quad(gear, [o(-0.7, wy), o(0.7, wy), o(0.7, wy + 1.5), o(-0.7, wy + 1.5)], [nx, 0, nz], hole);
-      const rim: V3[] = [];
-      for (let s = 0; s <= 6; s++) {
-        const ang = Math.PI * (s / 6);
-        rim.push(o(Math.cos(ang) * 0.7, wy + 1.5 + Math.sin(ang) * 0.7));
-      }
-      fan(gear, o(0, wy + 1.5), rim, [nx, 0, nz], hole);
+      const slit = (hw: number, y0: number, y1: number, d: number): void => {
+        const px = cx + nx * (d + 0.04);
+        const pz = cz + nz * (d + 0.04);
+        const o = (u: number, y: number): V3 => [px + fx * u, y, pz + fz * u];
+        quad(gear, [o(-hw, y0), o(hw, y0), o(hw, y1), o(-hw, y1)], [nx, 0, nz], hole);
+        const rim: V3[] = [];
+        for (let q = 0; q <= 6; q++) {
+          const ang = Math.PI * (q / 6);
+          rim.push(o(Math.cos(ang) * hw, y1 + Math.sin(ang) * hw));
+        }
+        fan(gear, o(0, y1), rim, [nx, 0, nz], hole);
+      };
+      slit(0.35, base + 1.8, base + 3.6, half);
+      slit(0.75, beltTop + 0.7, beltTop + 2.2, half * 0.88);
     }
-    dome(roof, cx, top + 0.45, cz, half * 1.05, copper);
-    addBox(paint, cx, top + 0.45 + half * 1.1, cz, 0.18, 1.1, 0.18, c.yaw, trim); // finial
+    // finials on the four corners of the crowning cornice
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const ox = (half + 0.35) * sx;
+      const oz = (half + 0.35) * sz;
+      const cc = Math.cos(c.yaw);
+      const ss = Math.sin(c.yaw);
+      addBox(paint, cx + ox * cc - oz * ss, top + 0.5, cz + ox * ss + oz * cc, 0.4, 0.9, 0.4, c.yaw, trim);
+    }
+    dome(roof, cx, top + 0.5, cz, half * 0.95, copper);
+    addBox(gear, cx, top + 0.5 + half * 1.0, cz, 0.5, 0.9, 0.5, c.yaw, lin(0xc9a24a)); // the gold lantern
+    addBox(paint, cx, top + 0.5 + half * 1.0 + 0.9, cz, 0.16, 1.3, 0.16, c.yaw, trim); // finial
   }
   return used.map((c) => [c.x, c.z]);
 }
@@ -410,6 +510,7 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   tileSkirt(parts, edges, H, tile);
   cornice(parts, edges, H, trim);
   arcade(parts, edges, H, trim);
+  units(parts, edges, H, lin(look.wall), trim, rnd);
   // two ways to dress an arcaded front (both in the photos): iron balconies on the upper floor, or a tile pent roof over the arches
   if (rnd() < 0.5) balconies(parts, edges, H, trim);
   else pentRoof(parts, edges, H, tile);

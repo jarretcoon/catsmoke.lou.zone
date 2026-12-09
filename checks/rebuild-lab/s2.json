@@ -1,6 +1,6 @@
 { "_note": "S2 (Town Square) views for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Town Square's Main Street runs north-south at x -380; North Street z 5088-5110, South Street z 5271, Market Place (the oval) x -352..-183, z 5161-5214. `?district=s2` registers S1 too (the streets east of x -460 are S1's).", "views": [ 
   {"id": "s2-aerial-site", "time": "day", "at": [ -250, 230, 5640 ], "look": [ -400, 0, 5230 ], "fov": 60 }, 
-  {"id": "s2-aerial-west", "time": "day", "at": [ -560, 200, 5600 ], "look": [ -470, 0, 5200 ], "fov": 60 }, 
+  {"id": "s2-aerial-west", "time": "day", "at": [ -700, 200, 5560 ], "look": [ -450, 0, 5200 ], "fov": 60 }, 
   {"id": "s2-market-north-east", "time": "day", "at": [ -337, 2.4, 5161 ], "look": [ -250, 6, 5175 ], "fov": 62 }, 
   {"id": "s2-main-north-south", "time": "day", "at": [ -378, 2.4, 4905 ], "look": [ -380, 6, 5090 ], "fov": 62 }, 
   {"id": "s2-north-street-east", "time": "day", "at": [ -567, 2.4, 5088 ], "look": [ -480, 6, 5088 ], "fov": 62 }, 

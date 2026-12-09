@@ -130,7 +130,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       bounds: { minX: t.x0, maxX: t.x1, minZ: S2_Z[0], maxZ: S2_Z[1] },
       origin: { x: (t.x0 + t.x1) / 2, z: (S2_Z[0] + S2_Z[1]) / 2 },
       version: 1,
-      estimate: { vertices: 40000, geometryMB: 3, canvasMB: 0.5 },
+      // measured 12-09 (loader.resident() after each district loads, canvases counted as they are made): district 1 = 262,000 vertices, 9.6 MB of geometry, 8 canvases / 0.46 MB (six road strips and two lamp-pool discs); district 2 = 80,000, 3.1 MB, 1 canvas / 0.06 MB
+      estimate: i === 0 ? { vertices: 265000, geometryMB: 9.8, canvasMB: 0.5 } : { vertices: 82000, geometryMB: 3.2, canvasMB: 0.1 },
       build: (b) => buildTownSquare(b, i, data),
     });
     ids.push(S2_IDS[i]);

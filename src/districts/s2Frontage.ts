@@ -3,7 +3,7 @@
 //
 // S2 is the hole S1 leaves (s1Frontage.ts `isTownSquare`: strip-side areas with the centroid west of x 5 and between z 4880 and 5760). S2 draws exactly those areas, plus the roads, trees and ground
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
-import { addRibbon, centroid, hash32, inRing } from '../world/buildingGen.ts';
+import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
 import { MED_PAVER, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
@@ -66,9 +66,38 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
   };
 }
 
-/** The pavement of the shopping core: a 36 m ribbon of concrete and a 22 m ribbon of brick-red along each street (vertex colour, no picture) that the roads cover where they run. */
-export const PLAZA_HALF_WIDTH_M = 18;
-export const PAVEMENT_HALF_WIDTH_M = 11;
+/** The pavement of the shopping core: a 60 m ribbon of concrete and a 28 m ribbon of brick-red along each street (vertex colour, no picture) that the roads cover where they run. */
+export const PLAZA_HALF_WIDTH_M = 30;
+export const PAVEMENT_HALF_WIDTH_M = 14;
+/** A flat ribbon of constant width along a polyline (buildingGen `addRibbon`), but with the quads of a bend overlapped by at most 2 m instead of half the width: a 9 m half width would stick a spike out of every street end. */
+function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number): void {
+  const p = part(parts, 'ground/1');
+  const col = lin(color);
+  const ext = Math.min(half * 0.5, 2);
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const ax = pts[i][0] - origin.x;
+    const az = pts[i][1] - origin.z;
+    const bx = pts[i + 1][0] - origin.x;
+    const bz = pts[i + 1][1] - origin.z;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.05) continue;
+    const nx = ((bz - az) / len) * half;
+    const nz = (-(bx - ax) / len) * half;
+    const ex = ((bx - ax) / len) * ext;
+    const ez = ((bz - az) / len) * ext;
+    const base = p.pos.length / 3;
+    p.pos.push(ax - ex + nx, y, az - ez + nz, bx + ex + nx, y, bz + ez + nz, bx + ex - nx, y, bz + ez - nz, ax - ex - nx, y, az - ez - nz);
+    for (let k = 0; k < 4; k++) {
+      p.nrm.push(0, 1, 0);
+      p.col.push(col[0], col[1], col[2]);
+      p.uv.push(0, 0);
+    }
+    const up = (bz - az) * (bx + ex + nx - (ax - ex + nx)) - (bx - ax) * (bz + ez + nz - (az - ez + nz));
+    if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+}
+
 export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }): number {
   const here = streetWays(chunks, SHOPPING_STREETS).filter((w) => {
     const xs = w.pts.map((p) => p[0]);
@@ -76,8 +105,8 @@ export function addPavement(parts: Parts, chunks: readonly { ways: readonly Name
     return !(Math.max(...xs) < tile.x0 || Math.min(...xs) > tile.x1 || Math.max(...zs) < tile.z0 || Math.min(...zs) > tile.z1);
   });
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
-  for (const w of here) addRibbon(parts, 'ground/1', w.pts, [origin.x, origin.z], PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
-  for (const w of here) addRibbon(parts, 'ground/1', w.pts, [origin.x, origin.z], PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) paveRibbon(parts, w.pts, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
+  for (const w of here) paveRibbon(parts, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
   return here.length;
 }
 
