@@ -1,0 +1,5 @@
+[
+  { "id": "people-act-drummer-day", "label": "A bucket drummer on a milk crate, three upturned buckets and a TIPS bucket, seen from above the onlookers (day)", "time": "day", "tp": [17, 0.3, -58.4], "cam": [-0.8, 0.8, 4.2], "maxCalls": 490 },
+  { "id": "people-act-elvis-day", "label": "Elvis in his white jumpsuit with a TIPS bucket on the west sidewalk (day)", "time": "day", "tp": [-13.2, 0.3, 60], "cam": [1.5708, 0.38, 3], "maxCalls": 845 },
+  { "id": "people-act-statue-day", "label": "A living Statue of Liberty on her pedestal with a TIPS bucket (day)", "time": "day", "tp": [13.9, 0.3, 30], "cam": [-1.5708, 0.22, 3], "maxCalls": 822 }
+]

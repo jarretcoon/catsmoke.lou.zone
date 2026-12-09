@@ -247,7 +247,6 @@ function buildSidewalkTrade(b: WorldBuilder, R: () => number): void {
     const side = Math.sign(x);
     if (kind === 'statue') {
       b.box(x, 0, z, 0.9, 0.5, 0.9, mat(0x2a2a30, 0.5, 0.4), false, false);
-      b.add(clutterAll(new THREE.Group().add(new THREE.Mesh(BX(0.5, 0.25, 0.35), mat(0x8a6a3a, 0.6)))), x - side * 0.9, 0.12, z + 0.8);
     }
     b.crowd.performers.push({ kind, x, z, facing: side > 0 ? -Math.PI / 2 : Math.PI / 2, y: kind === 'statue' ? 0.5 : 0 });
   }
@@ -257,7 +256,11 @@ function buildSidewalkTrade(b: WorldBuilder, R: () => number): void {
     { kind: 'showgirl', x: -16.3, z: 171.5, facing: Math.PI / 2 },
     { kind: 'showgirl', x: -16.9, z: 174.2, facing: Math.PI / 2 + 0.3 },
     { kind: 'elvis', x: 16.4, z: 222, facing: -Math.PI / 2 },
-    { kind: 'robot', x: 16.2, z: -99, facing: -Math.PI / 2 }
+    { kind: 'robot', x: 16.2, z: -99, facing: -Math.PI / 2 },
+    // bucket drummers: a milk crate, three upturned buckets and a TIPS bucket, on the busy sidewalks
+    { kind: 'drummer', x: 18.4, z: 118, facing: -Math.PI / 2 },
+    { kind: 'drummer', x: -18.4, z: 385, facing: Math.PI / 2 },
+    { kind: 'drummer', x: 18.4, z: -60, facing: -Math.PI / 2 }
   );
   // Flyer litter round every card slapper
   const lm = litterMaterial();
