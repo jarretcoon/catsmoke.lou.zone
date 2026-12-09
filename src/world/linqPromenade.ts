@@ -866,6 +866,7 @@ export function buildLinqPromenade(b: WorldBuilder): void {
     { kind: 'robot', x: 136, z: ZC - 2.5, facing: -Math.PI / 2 },
     { kind: 'elvis', x: 88, z: ZC + 3.2, facing: Math.PI }
   );
+  b.collider(64 - 0.36, 64 + 0.36, ZC + 0.2 - 0.36, ZC + 0.2 + 0.36, 0, 0.26, true); // the living statue's plinth (npcs.ts STATUE_STAND)
   b.crowd.tourists.push(
     { pts: [[22, ZC - 2.5], [144, ZC - 2.5]], prop: 'yard-drink' },
     { pts: [[144, ZC + 2.5], [22, ZC + 2.5]], prop: 'yard-drink' },

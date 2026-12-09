@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chaseBeamColor } from './motionPref';
-import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, type HairStyle, type Palette, type Recipe } from './humanKit';
+import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, FLAG, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, setNpcClock, SLOT, type HairStyle, type Palette, type Recipe } from './humanKit';
+/** How high a living statue stands: its plinth is part of the figure, so the act is lifted by this much (the worlds add a matching solid box). */
+export const STATUE_STAND = 0.26;
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
 export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water' | 'drummer';
@@ -583,7 +585,10 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     }
     b.fixed(new THREE.SphereGeometry(1, 12, 8), Hd, 0x0b0b10, 0, hy + 0.1, hz + 0.05, 0, 0, 0, 0.092, 0.072, 0.105); // the pompadour
     b.fixed(new THREE.SphereGeometry(1, 10, 6), Hd, 0x0b0b10, 0, hy + 0.1, hz + 0.115, 0, 0, 0, 0.065, 0.04, 0.045); // the front roll
-    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.016, 0.11, 0.04), Hd, 0x0b0b10, s * 0.082, hy - 0.035, hz + 0.025); // long sideburns
+    for (const s of [-1, 1]) {
+      b.fixed(new THREE.BoxGeometry(0.03, 0.13, 0.05), Hd, 0x0b0b10, s * 0.085, hy - 0.045, hz + 0.02, 0, 0, s * 0.1); // mutton-chop sideburns, down to the jaw
+      if (near) b.fixed(new THREE.BoxGeometry(0.044, 0.03, 0.052), Hd, 0x0b0b10, s * 0.092, hy - 0.115, hz + 0.022, 0, 0, s * 0.16); // flaring at the bottom
+    }
   } else if (o === 'showgirl') {
     // a feathered back-piece and headpiece (red and purple, or pink and white), a corset, short black bottoms, knee boots
     const red = L.pal.top === 0xb80f2a;
@@ -612,6 +617,12 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     b.fixed(new THREE.CylinderGeometry(0.11, 0.1, 0.05, 14), Hd, gold, 0, hy + 0.09, hz, -0.15);
     b.fixed(new THREE.IcosahedronGeometry(0.075, near ? 2 : 1), Hd, c2, 0, hy + 0.175, hz - 0.012); // the pom-pom
     for (let i = 0; i < 5; i++) feather(Hd, 0, hy + 0.1, hz - 0.03, 0.2, 0.04, -0.8 + i * 0.4, i % 2 ? c3 : c1);
+    for (const f of [BONE.foreL, BONE.foreR]) {
+      // a small fan of feathers in each hand, as the Strip showgirls carry: it trails the arm as she sways
+      const [fx, fy, fz] = JOINT[f];
+      const n = near ? 4 : 2;
+      for (let i = 0; i < n; i++) feather(f, fx, fy - 0.28, fz, 0.17, 0.045, Math.PI + (i - (n - 1) / 2) * 0.4, i % 2 ? c3 : c1);
+    }
   } else if (o === 'slapper') {
     const [ex, ey, ez] = JOINT[BONE.foreR];
     b.fixed(new THREE.BoxGeometry(0.012, 0.09, 0.13), BONE.foreR, 0xffffff, ex - 0.03, ey - 0.33, ez + 0.05, 0.3); // the cards
@@ -624,16 +635,17 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     // buttons and a dial, ring joints at the shoulders, elbows and knees, box mitts and box boots
     const steel = 0x8d939e;
     const dark = 0x5d636e;
+    const lamp = (g: THREE.BufferGeometry, bone: number, col: number, x: number, y: number, z: number, pattern: number): void => b.add(g, bone, SLOT.fixed, col, x, y, z, 0, 0, 0, 1, 1, 1, FLAG.lamp + pattern);
     b.fixed(new THREE.BoxGeometry(0.28, 0.3, 0.28), Hd, 0xb8bcc6, 0, hy + 0.01, hz);
-    b.fixed(new THREE.BoxGeometry(0.21, 0.07, 0.02), Hd, 0x30e0ff, 0, hy + 0.02, hz + 0.145);
+    lamp(new THREE.BoxGeometry(0.21, 0.07, 0.02), Hd, 0x30e0ff, 0, hy + 0.02, hz + 0.145, 0); // the visor: a glow that breathes
     b.fixed(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 5), Hd, 0x9aa0aa, 0, hy + 0.24, hz);
-    b.fixed(new THREE.SphereGeometry(0.03, 6, 4), Hd, 0xff3030, 0, hy + 0.34, hz);
+    lamp(new THREE.SphereGeometry(0.034, near ? 8 : 6, near ? 6 : 4), Hd, 0xff3030, 0, hy + 0.34, hz, 1); // the beacon: one slow flash
     for (const s of [-1, 1]) b.fixed(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10), Hd, dark, s * 0.15, hy + 0.01, hz, 0, 0, Math.PI / 2); // ear discs
     b.fixed(new THREE.CylinderGeometry(0.06, 0.065, 0.05, 10), Hd, dark, 0, 1.5, 0.004); // the neck ring
     b.fixed(new THREE.BoxGeometry(0.32, 0.34, 0.1), S, steel, 0, 1.24, chestZ + 0.03); // the chest plate
-    for (let i = 0; i < 4; i++) b.fixed(new THREE.SphereGeometry(0.018, 8, 6), S, [0xff3b30, 0x34c759, 0x2f80ff, 0xffd60a][i], -0.105 + i * 0.07, 1.33, chestZ + 0.09);
+    for (let i = 0; i < 4; i++) lamp(new THREE.SphereGeometry(0.018, 8, 6), S, [0xff3b30, 0x34c759, 0x2f80ff, 0xffd60a][i], -0.105 + i * 0.07, 1.33, chestZ + 0.09, 2); // four lamps chasing
     b.fixed(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 14), S, dark, -0.08, 1.2, chestZ + 0.085, Math.PI / 2);
-    b.fixed(new THREE.BoxGeometry(0.14, 0.05, 0.015), S, 0x30e0ff, 0.07, 1.2, chestZ + 0.082);
+    lamp(new THREE.BoxGeometry(0.14, 0.05, 0.015), S, 0x30e0ff, 0.07, 1.2, chestZ + 0.082, 3); // the display: on and off
     for (let i = 0; i < 3; i++) b.fixed(new THREE.BoxGeometry(0.2, 0.01, 0.012), S, dark, 0, 1.12 - i * 0.025, chestZ + 0.082);
     b.fixed(new THREE.BoxGeometry(0.34, 0.09, 0.22), BONE.hips, dark, 0, 0.98, 0.0); // the belt box
     for (const s of [-1, 1]) {
@@ -655,6 +667,11 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     const cloth = verd ? 0x8fc9b6 : 0xe6cf8a;
     const trim = verd ? 0x4f8f80 : 0xa8822a;
     const flame = 0xffa626;
+    // the box a living statue stands on (so the figure is lifted by STATUE_STAND): a base, the block, a cap slab in the statue's trim colour
+    const stone = verd ? 0x3d434b : 0x2a2a30;
+    b.fixed(new THREE.BoxGeometry(0.6, 0.03, 0.6), BONE.hips, trim, 0, -0.245, 0);
+    b.fixed(new THREE.BoxGeometry(0.52, 0.2, 0.52), BONE.hips, stone, 0, -0.13, 0);
+    b.fixed(new THREE.BoxGeometry(0.6, 0.03, 0.6), BONE.hips, trim, 0, -0.015, 0);
     b.fixed(new THREE.TorusGeometry(0.098, 0.014, 5, 14), Hd, trim, 0, hy + 0.075, hz - 0.005, Math.PI / 2 - 0.08);
     const rays = near ? 7 : 5;
     for (let i = 0; i < rays; i++) {
@@ -834,7 +851,7 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   } else if (outfit === 'elvis' || outfit === 'showgirl' || outfit === 'robot' || outfit === 'statue') {
     tipMesh = new THREE.Mesh(tipBucketGeo(), actMat());
     const side = seed % 2 ? 1 : -1;
-    tipMesh.position.set(side * 0.62, outfit === 'statue' ? -0.5 : 0, outfit === 'statue' ? 0.95 : 0.55);
+    tipMesh.position.set(side * 0.62, outfit === 'statue' ? -STATUE_STAND : 0, outfit === 'statue' ? 0.95 : 0.55); // a statue's bucket stands on the pavement beside the plinth
     tipMesh.rotation.y = side * -0.5;
     tipMouth.set(tipMesh.position.x, tipMesh.position.y + 0.32, tipMesh.position.z);
   }
@@ -897,6 +914,102 @@ export function idleRig(r: Rig, t: number, seed: number, dt: number): void {
   r.hips.rotation.set(0, 0, 0.05 * ws);
   r.hips.position.set(0.022 * ws, HIPS_Y, 0);
   r.spine.rotation.set(0, 0, -0.035 * ws);
+}
+/**
+ * What each street act is doing at time `t` (seconds); `n` keeps two of a kind apart. Shared by the game and the people lab. Each reads apart
+ * at street distance by motion alone: Elvis swivels his hips and now and then kicks, the showgirl sways in long slow waves, the robot snaps
+ * between poses on a beat with no easing, the statue never moves, the drummer's sticks go.
+ */
+export function actRig(kind: PerformerKind, p: Rig, t: number, n: number): void {
+  if (kind === 'elvis') {
+    // the hip swivel (knees soft and rolling, the shoulders turning the other way), one hand pointing at the crowd, the other swinging;
+    // every 8 seconds the karate kick of the Welcome-sign photos
+    const sw = t * 4.2 + n;
+    const s = Math.sin(sw);
+    const u = (t + n * 2.3) % 8;
+    const kick = u < 1 ? Math.sin(u * Math.PI) : 0;
+    p.hips.rotation.set(0, s * 0.34 * (1 - kick), s * 0.07);
+    p.hips.position.set(s * 0.03, HIPS_Y - 0.022, 0);
+    p.spine.rotation.set(0.04 - kick * 0.2, -s * 0.22 * (1 - kick), -s * 0.05);
+    p.leftLeg.rotation.set(-0.22 - kick * 1.1, 0, 0.04);
+    p.leftShin.rotation.x = 0.44 * (1 - kick);
+    p.rightLeg.rotation.set(-0.22 + kick * 0.15, 0, -0.04);
+    p.rightShin.rotation.x = 0.44;
+    p.rightArm.rotation.set(-1.4 + Math.sin(t * 3 + n) * 0.5 - kick * 0.8, 0, -0.3);
+    p.rightFore.rotation.x = -0.25;
+    p.leftArm.rotation.set(-0.2 + Math.sin(sw + 1.2) * 0.3 - kick * 0.3, 0, 0.35 + kick * 0.6);
+    p.leftFore.rotation.x = -0.5;
+    p.head.rotation.set(0.05, Math.sin(t * 0.7 + n) * 0.25, 0);
+  } else if (kind === 'showgirl') {
+    // the sway: weight rolls from hip to hip, the free knee gives, the shoulders answer the hips, the arms rise and fall in long waves
+    // (the fans on the hands trail them) and now and then comes a flourish: arms high, chin up
+    const ph = t * 1.7 + n * 2.1;
+    const w = Math.sin(ph);
+    const fl = Math.max(0, Math.sin(t * 0.35 + n * 1.3) - 0.55) / 0.45;
+    p.hips.rotation.set(0, w * 0.22, w * 0.16);
+    p.hips.position.set(w * 0.09, HIPS_Y - 0.01 - Math.abs(w) * 0.01, 0);
+    p.spine.rotation.set(-0.03 - fl * 0.12, -w * 0.18, -w * 0.2);
+    p.leftLeg.rotation.set(-0.1 * Math.max(-w, 0), 0, 0);
+    p.leftShin.rotation.x = 0.2 * Math.max(-w, 0);
+    p.rightLeg.rotation.set(-0.1 * Math.max(w, 0), 0, 0);
+    p.rightShin.rotation.x = 0.2 * Math.max(w, 0);
+    p.leftArm.rotation.set(Math.sin(ph + 1) * 0.18, 0, 1.15 + 0.3 * Math.sin(ph + 0.5) + fl * 0.4);
+    p.rightArm.rotation.set(Math.sin(ph + 2.4) * 0.18, 0, -(1.15 + 0.3 * Math.sin(ph + 2.1) + fl * 0.4));
+    p.leftFore.rotation.x = -0.3 - 0.2 * Math.sin(ph + 1.6);
+    p.rightFore.rotation.x = -0.3 - 0.2 * Math.sin(ph + 3);
+    p.head.rotation.set(-fl * 0.25, Math.sin(t * 0.8 + n) * 0.3, w * 0.1);
+  } else if (kind === 'robot') {
+    // no easing at all: on each beat the body snaps to the next of eight poses (arms up in right angles, the box head and the torso turning in jumps,
+    // a step to the side, a dip at the knees on the off-beats)
+    const beat = Math.floor(t * 2.5 + n) % 8;
+    const a = beat % 4;
+    p.leftArm.rotation.set([-1.5, 0, -1.5, -0.8][a], 0, a === 3 ? 0.6 : 0);
+    p.rightArm.rotation.set([0, -1.5, -1.5, -0.8][a], 0, a === 3 ? -0.6 : 0);
+    p.leftFore.rotation.x = [-1.2, -0.15, -1.2, -0.6][a];
+    p.rightFore.rotation.x = [-0.15, -1.2, -1.2, -0.6][a];
+    p.head.rotation.set(0, [0.4, -0.4, 0, 0][a], 0);
+    p.spine.rotation.set(0, [0.3, 0.3, -0.3, -0.3, 0, 0.3, -0.3, 0][beat], 0);
+    const dip = beat % 2;
+    p.hips.rotation.set(0, 0, 0);
+    p.hips.position.set([0, 0.05, 0, -0.05][a], HIPS_Y - dip * 0.014, 0);
+    p.leftLeg.rotation.set(-0.17 * dip, 0, 0);
+    p.rightLeg.rotation.set(-0.17 * dip, 0, 0);
+    p.leftShin.rotation.x = p.rightShin.rotation.x = 0.34 * dip;
+  } else if (kind === 'statue') {
+    // frozen pose; every ~9 s a tiny bow
+    p.rightArm.rotation.set(-2.85, 0, -0.18);
+    p.rightFore.rotation.x = -0.12;
+    p.leftArm.rotation.set(-0.6, 0, 0.12);
+    p.leftFore.rotation.x = -1.35;
+    const c = (t + n * 3) % 9;
+    p.head.rotation.x = c < 0.8 ? Math.sin((c / 0.8) * Math.PI) * 0.35 : 0;
+  } else if (kind === 'drummer') {
+    // on the crate, knees up, sticks going on the three buckets (left, left, right, a break, then the pair)
+    const tt = t * 5.2 + n * 1.7;
+    const beat = Math.floor(tt) % 8;
+    const ph = tt % 1;
+    const hit = (k: number) => (beat === k ? Math.max(0, 1 - ph * 2.6) : 0); // the stick is up right after a strike and comes down
+    const l = hit(0) + hit(1) + hit(4) * 0.6 + hit(6) * 0.6 + hit(7) * 0.6;
+    const r = hit(2) + hit(3) * 0.7 + hit(5) + hit(6) * 0.6 + hit(7) * 0.6;
+    p.hips.position.set(0, 0.385, -0.03);
+    p.hips.rotation.set(0, 0, 0);
+    p.leftLeg.rotation.set(-1.79, 0.1, 0);
+    p.rightLeg.rotation.set(-1.79, -0.1, 0);
+    p.leftShin.rotation.x = p.rightShin.rotation.x = 1.5;
+    p.spine.rotation.set(0.28 + Math.sin(tt * 2) * 0.02, Math.sin(t * 0.9 + n) * 0.1, 0);
+    p.leftArm.rotation.set(-0.62 - l * 0.38, 0, 0.2 + l * 0.05);
+    p.rightArm.rotation.set(-0.62 - r * 0.38, 0, -0.2 - r * 0.05);
+    p.leftFore.rotation.x = -0.5 - l * 0.55;
+    p.rightFore.rotation.x = -0.5 - r * 0.55;
+    p.head.rotation.set(0.12 + Math.sin(tt * 2) * 0.05, Math.sin(t * 0.6 + n) * 0.4, Math.sin(tt) * 0.04);
+  } else if (kind === 'water') {
+    p.rightArm.rotation.x = -1.2 - Math.max(0, Math.sin(t * 2.2 + n)) * 1.1;
+    p.head.rotation.y = Math.sin(t * 0.9 + n) * 0.6;
+  } else {
+    const slap = Math.max(0, Math.sin(t * 7 + n * 3));
+    p.rightArm.rotation.x = -0.9 + slap * 0.5;
+    p.head.rotation.y = Math.sin(t * 1.3 + n) * 0.5;
+  }
 }
 /** Seated: thighs forward, shins down. */
 export function sitRig(r: Rig, on: boolean): void {
@@ -969,7 +1082,7 @@ export class StripCrowdSystem {
 
     for (const [idx, p] of config.performers.entries()) {
       const built = buildHuman(idx * 7 + 2, p.kind, 'none');
-      built.group.position.set(p.x, p.y ?? 0, p.z);
+      built.group.position.set(p.x, (p.y ?? 0) + (p.kind === 'statue' ? STATUE_STAND : 0), p.z);
       built.group.rotation.y = p.facing;
       scene.add(built.group);
       this.performers.push({
@@ -1479,70 +1592,14 @@ export class StripCrowdSystem {
       const near = p.mesh.position.distanceToSquared(catPos) < 90 * 90;
       p.mesh.visible = near;
       if (!near) continue;
+      setNpcClock(elapsed);
       if (p.kind !== 'statue' && p.kind !== 'robot' && p.kind !== 'drummer') idleRig(p, elapsed * 1.4, p.id + 5, dt);
       p.tipTimer -= dt;
       if (p.tipTimer <= 0) {
         p.tipTimer = 7 + Math.random() * 11;
         if (p.mesh.position.distanceToSquared(catPos) < 30 * 30) this.tipPerformer(p);
       }
-      // Idle performance loops
-      if (p.kind === 'elvis') {
-        p.rightArm.rotation.x = -1.4 + Math.sin(elapsed * 3 + p.id) * 0.5;
-        p.rightArm.rotation.z = -0.3;
-        p.leftLeg.rotation.z = Math.max(0, Math.sin(elapsed * 6 + p.id)) * 0.25;
-        p.hips.position.y += Math.abs(Math.sin(elapsed * 6)) * 0.02;
-      } else if (p.kind === 'showgirl') {
-        // arms wide and up as for a photo, the hips swaying: the plumes move with her
-        const w = Math.sin(elapsed * 1.3 + p.id);
-        p.leftArm.rotation.z = 1.25 + w * 0.3;
-        p.rightArm.rotation.z = -1.25 + w * 0.3;
-        p.leftFore.rotation.x = p.rightFore.rotation.x = -0.35;
-        p.hips.rotation.z = w * 0.07;
-        p.spine.rotation.z = -w * 0.05;
-        p.head.rotation.set(0, Math.sin(elapsed * 0.8 + p.id) * 0.3, w * 0.06);
-      } else if (p.kind === 'robot') {
-        // jerky robot dance: arms snap between poses on a beat
-        const beat = Math.floor(elapsed * 2.5 + p.id) % 4;
-        p.leftArm.rotation.x = [-1.5, 0, -1.5, -0.8][beat];
-        p.rightArm.rotation.x = [0, -1.5, -1.5, -0.8][beat];
-        p.leftArm.rotation.z = beat === 3 ? 0.6 : 0;
-        p.rightArm.rotation.z = beat === 3 ? -0.6 : 0;
-        p.head.rotation.y = [0.4, -0.4, 0, 0][beat];
-      } else if (p.kind === 'statue') {
-        // frozen pose; every ~9 s a tiny bow
-        p.rightArm.rotation.set(-2.85, 0, -0.18);
-        p.rightFore.rotation.x = -0.12;
-        p.leftArm.rotation.set(-0.6, 0, 0.12);
-        p.leftFore.rotation.x = -1.35;
-        const c = (elapsed + p.id * 3) % 9;
-        p.head.rotation.x = c < 0.8 ? Math.sin((c / 0.8) * Math.PI) * 0.35 : 0;
-      } else if (p.kind === 'drummer') {
-        // on the crate, knees up, sticks going on the three buckets (left, left, right, a break, then the pair)
-        const t = elapsed * 5.2 + p.id * 1.7;
-        const beat = Math.floor(t) % 8;
-        const ph = t % 1;
-        const hit = (n: number) => (beat === n ? Math.max(0, 1 - ph * 2.6) : 0); // the stick is up right after a strike and comes down
-        const l = hit(0) + hit(1) + hit(4) * 0.6 + hit(6) * 0.6 + hit(7) * 0.6;
-        const r = hit(2) + hit(3) * 0.7 + hit(5) + hit(6) * 0.6 + hit(7) * 0.6;
-        p.hips.position.set(0, 0.385, -0.03);
-        p.hips.rotation.set(0, 0, 0);
-        p.leftLeg.rotation.set(-1.79, 0.1, 0);
-        p.rightLeg.rotation.set(-1.79, -0.1, 0);
-        p.leftShin.rotation.x = p.rightShin.rotation.x = 1.5;
-        p.spine.rotation.set(0.28 + Math.sin(t * 2) * 0.02, Math.sin(elapsed * 0.9 + p.id) * 0.1, 0);
-        p.leftArm.rotation.set(-0.62 - l * 0.38, 0, 0.2 + l * 0.05);
-        p.rightArm.rotation.set(-0.62 - r * 0.38, 0, -0.2 - r * 0.05);
-        p.leftFore.rotation.x = -0.5 - l * 0.55;
-        p.rightFore.rotation.x = -0.5 - r * 0.55;
-        p.head.rotation.set(0.12 + Math.sin(t * 2) * 0.05, Math.sin(elapsed * 0.6 + p.id) * 0.4, Math.sin(t) * 0.04);
-      } else if (p.kind === 'water') {
-        p.rightArm.rotation.x = -1.2 - Math.max(0, Math.sin(elapsed * 2.2 + p.id)) * 1.1;
-        p.head.rotation.y = Math.sin(elapsed * 0.9 + p.id) * 0.6;
-      } else {
-        const slap = Math.max(0, Math.sin(elapsed * 7 + p.id * 3));
-        p.rightArm.rotation.x = -0.9 + slap * 0.5;
-        p.head.rotation.y = Math.sin(elapsed * 1.3 + p.id) * 0.5;
-      }
+      actRig(p.kind, p, elapsed, p.id);
       if (p.thanks > 0) {
         p.thanks = Math.max(0, p.thanks - dt * 1.4);
         const k = Math.sin((1 - p.thanks) * Math.PI);

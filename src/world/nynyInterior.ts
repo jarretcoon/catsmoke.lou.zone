@@ -635,6 +635,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
   b.pickup((px0 + px1) / 2, 0.45, pz1 - 0.9, 2, 'Central Park Bench Pack', true);
   b.pickup((dx0 + dx1) / 2, 1.6, dz1 - 0.6, 2, 'Village Deli Counter Pack', true);
   b.crowd.performers.push({ kind: 'statue', x: (px0 + px1) / 2 - 1.5, z: (pz0 + pz1) / 2 - 2.2, facing: Math.PI / 2, y: 0.5 });
+  b.collider((px0 + px1) / 2 - 1.5 - 0.36, (px0 + px1) / 2 - 1.5 + 0.36, (pz0 + pz1) / 2 - 2.2 - 0.36, (pz0 + pz1) / 2 - 2.2 + 0.36, 0.5, 0.76, true); // the living statue's plinth (npcs.ts STATUE_STAND)
   b.crowd.performers.push({ kind: 'robot', x: -48.6, z: 391.5, facing: -Math.PI / 2 });
 
   lazyInterior(b, 'interior:nyny-village', gate, (group) => {
