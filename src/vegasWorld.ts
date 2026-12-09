@@ -190,7 +190,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const lightPool = poolSize > 0 ? createLightPool(scene, b.lights, poolSize) : null;
   // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
   const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights });
-  if (new URLSearchParams(location.search).get('district') === 'test') void streaming.registerTestField();
+  const districtFlag = new URLSearchParams(location.search).get('district');
+  if (districtFlag === 'test') void streaming.registerTestField();
+  else if (districtFlag === 'heavy') void streaming.registerTestField({ heavy: true });
   let stepNo = 0;
   const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
 

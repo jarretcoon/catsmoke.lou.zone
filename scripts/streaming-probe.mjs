@@ -25,6 +25,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Runs in the page. Returns { problems: string[], report: object }. */
 export async function streamingPageProbe(opts) {
   const cycles = opts?.cycles ?? 20;
+  const startedAt = Date.now();
+  const marks = {};
+  const mark = (name) => (marks[name] = +((Date.now() - startedAt) / 1000).toFixed(1)); // seconds into the probe when each section started
   const g = window.__game;
   const world = g.world;
   const s = world.streaming;
@@ -38,16 +41,29 @@ export async function streamingPageProbe(opts) {
   const lists = () => ({ colliders: world.colliders.length, mapFeatures: world.mapFeatures.length, waterZones: world.waterZones.length, scene: g.scene.children.length });
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const focus = g.catHolder.position.clone();
+  // The check freezes the page's clock (`__game.freeze` makes performance.now a constant): every duration measured with it is 0. The
+  // real clock is still on the prototype.
+  const clock = () => Performance.prototype.now.call(performance);
   let worstUpdateMs = 0;
   let totalUpdates = 0;
-  const settle = (x, z, done, maxTicks = 4000) => {
+  const sleep = () => new Promise((r) => setTimeout(r, 0));
+  // one frame, drawn and waited for (the standalone --frames run measures whole frames; the PR check never draws here)
+  const gl = r.getContext();
+  const frame = () => {
+    g.drawNow();
+    gl.finish();
+  };
+  // Updates until `done()`, with a turn for the event loop between them: a district is only shown once the GPU has linked its shaders, and
+  // the promise that says so cannot settle inside a loop that never yields.
+  const settle = async (x, z, done, maxTicks = 4000) => {
     focus.set(x, 1, z);
     for (let i = 0; i < maxTicks; i++) {
-      const t0 = performance.now();
+      const t0 = clock();
       s.update(1 / 60, focus);
-      worstUpdateMs = Math.max(worstUpdateMs, performance.now() - t0);
+      worstUpdateMs = Math.max(worstUpdateMs, clock() - t0);
       totalUpdates++;
       if (done()) return i + 1;
+      await sleep();
     }
     return -1;
   };
@@ -61,15 +77,17 @@ export async function streamingPageProbe(opts) {
   };
   const camKeep = { p: g.camera.position.clone(), q: g.camera.quaternion.clone() };
 
+  mark('1');
   // ---- 1. nothing registered: nothing runs ------------------------------------------------------------------------------------
   expect(s.stats().districts === 0, 'districts were registered before the test field');
   {
-    const t0 = performance.now();
+    const t0 = clock();
     for (let i = 0; i < 20000; i++) s.update(1 / 60, focus);
-    report.idleUpdateMicros = +(((performance.now() - t0) / 20000) * 1000).toFixed(3);
+    report.idleUpdateMicros = +(((clock() - t0) / 20000) * 1000).toFixed(3);
     expect(s.loader.stats().recomputes === 0 && s.stats().mounted === 0, 'an update with nothing registered did work');
   }
 
+  mark('2');
   // ---- 2. register the test field ------------------------------------------------------------------------------------------
   const ids = await s.registerTestField();
   expect(ids.length === 4 && s.registry.size === 4, 'the test field did not register four districts');
@@ -79,18 +97,20 @@ export async function streamingPageProbe(opts) {
   report.field = { x: +cx.toFixed(1), z: +cz.toFixed(1), originMilesFromZero: +(Math.hypot(cx, cz) / 1609.344).toFixed(1) };
   expect(Math.hypot(cx, cz) > 5000, 'the test field is not far from the origin, so it does not test the local-geometry contract');
 
+  mark('3');
   // ---- 3. the shared random stream -----------------------------------------------------------------------------------------
   if (typeof window.__reseed === 'function') {
     window.__reseed(5);
     const a = Math.random();
     window.__reseed(5);
-    settle(cx, cz, () => loaded() === 4);
+    await settle(cx, cz, () => loaded() === 4);
     const b = Math.random();
     expect(a === b, 'building districts drew from the shared Math.random stream (the check pins it)');
-    settle(0, 0, () => loaded() === 0);
+    await settle(0, 0, () => loaded() === 0);
     report.randomStreamUntouched = a === b;
   }
 
+  mark('4');
   // ---- 4. baseline, then churn -----------------------------------------------------------------------------------------------
   const look = () => {
     g.camera.position.set(cx, 90, cz + 200);
@@ -106,7 +126,7 @@ export async function streamingPageProbe(opts) {
   let first = null;
   let last = null;
   for (let k = 1; k <= cycles; k++) {
-    const steps = settle(cx, cz, () => loaded() === 4);
+    const steps = await settle(cx, cz, () => loaded() === 4);
     expect(steps > 0, `cycle ${k}: the four districts did not finish loading`);
     look();
     if (k === 1) {
@@ -140,7 +160,7 @@ export async function streamingPageProbe(opts) {
         expect(now.renderer.programs - base.renderer.programs <= 2, `with the light pool on, loading the districts added ${now.renderer.programs - base.renderer.programs} programs (their own materials may add one or two)`);
       }
     }
-    const gone = settle(0, 0, () => loaded() === 0);
+    const gone = await settle(0, 0, () => loaded() === 0);
     expect(gone > 0, `cycle ${k}: the districts did not unload`);
     g.drawNow();
     if (k === 1) first = { renderer: info(), lists: lists(), heap: heap() };
@@ -170,6 +190,7 @@ export async function streamingPageProbe(opts) {
   expect(report.loader.loads === 4 * (cycles + (typeof window.__reseed === 'function' ? 1 : 0)) && report.loader.unloads === report.loader.loads, `loads ${report.loader.loads} / unloads ${report.loader.unloads} do not match`);
   expect(report.loader.failures === 0 && report.loader.aborts === 0, `the loader reported ${report.loader.failures} failures and ${report.loader.aborts} aborts`);
 
+  mark('5');
   // ---- 5. what one district costs, and that it owns everything it made -------------------------------------------------------
   {
     const def = s.registry.get(ids[0]);
@@ -181,6 +202,7 @@ export async function streamingPageProbe(opts) {
     expect(eq(lists(), before), 'a detached build changed the world');
   }
 
+  mark('6');
   // ---- 6. purity: the same district every time, and a check that can fail ------------------------------------------------------
   report.purity = s.purity();
   for (const row of report.purity) expect(row.same, `purity: ${row.id} built differently the second time (${row.first} vs ${row.second})`);
@@ -211,6 +233,7 @@ export async function streamingPageProbe(opts) {
     for (const id of Object.keys(bad)) s.registry.remove(id);
   }
 
+  mark('7');
   // ---- 7. refusals by name, and nothing left behind ------------------------------------------------------------------------
   {
     const before = { lists: lists(), renderer: info() };
@@ -249,13 +272,31 @@ export async function streamingPageProbe(opts) {
     expect(eq(lists(), before.lists) && eq(info(), before.renderer), 'a refused build left something behind');
   }
 
+  mark('8');
   // ---- 8. a spot light is a real scene light with a target, at world numbers, and both come out again -------------------------
   {
     const all = await s.registerTestField({ spot: true });
     const spotId = all[4];
     const d = s.registry.get(spotId);
     const before = lists();
-    settle(d.frame.x, d.frame.z, () => s.loader.state(spotId) === 'loaded' && s.loader.buildingId() === null);
+    if (opts?.frames) frame(); // the world's own shaders and buffers for this camera, before the baseline
+    const spotProgramsBefore = info().programs;
+    const spotFrames = [];
+    focus.set(d.frame.x, 1, d.frame.z);
+    for (let i = 0; i < 4000; i++) {
+      const t0 = clock();
+      s.update(1 / 60, focus);
+      if (opts?.frames) {
+        frame();
+        spotFrames.push(clock() - t0);
+      }
+      if (s.loader.state(spotId) === 'loaded' && s.loader.buildingId() === null) break;
+      await sleep();
+    }
+    if (opts?.frames) {
+      frame();
+      report.spotFrames = { n: spotFrames.length, max: +Math.max(0, ...spotFrames).toFixed(1), programsBefore: spotProgramsBefore, programsAfter: info().programs };
+    }
     expect(s.loader.state(spotId) === 'loaded', 'the spot district did not load');
     const spots = [];
     g.scene.traverse((o) => o.isSpotLight && spots.push(o));
@@ -263,7 +304,7 @@ export async function streamingPageProbe(opts) {
     const mine = spots.find((o) => at(o, d.frame.x, 14, d.frame.z - 20));
     expect(!!mine, 'the spot light of the district is not in the scene at its world position');
     expect(!!mine && at(mine.target, d.frame.x, 0, d.frame.z + 10) && !!mine.target.parent, 'the target of the spot light is not in the scene at its world position');
-    settle(0, 0, () => loaded() === 0 && s.loader.buildingId() === null);
+    await settle(0, 0, () => loaded() === 0 && s.loader.buildingId() === null);
     const stillThere = [];
     g.scene.traverse((o) => o.isSpotLight && at(o, d.frame.x, 14, d.frame.z - 20) && stillThere.push(o));
     expect(stillThere.length === 0, 'the spot light is still in the scene after its district was unloaded');
@@ -272,9 +313,164 @@ export async function streamingPageProbe(opts) {
     report.spotLight = { loaded: !!mine, goneAfterUnload: stillThere.length === 0 };
   }
 
+  mark('9');
+  // ---- 9. the hitch gate (streaming PR 3): a heavy district loads without holding the page up ---------------------------------
+  // The heavy field (four districts of eight painted 1,024-pixel canvases and about 150,000 vertices each, built in about 50 steps) is loaded
+  // twice from nothing: once with the loader's 4 ms budget per update, once with no limit (the whole build in a single update). The gate:
+  //   - sliced: no update longer than the budget plus the longest single step, and no single step over STEP_LIMIT_MS;
+  //   - the field is heavy enough to matter: the unsliced run's worst update is several times the sliced one's (so the gate can fail);
+  //   - every texture was uploaded and every shader compile finished before the district appeared (none timed out, none failed);
+  //   - freeing the field gives the renderer back every geometry and texture.
+  // With `opts.frames` (the standalone run on a real GPU) it also draws a frame after every update and measures the whole frame, update
+  // plus draw plus the GPU finishing: no frame over 100 ms and a 99th percentile of 50 ms (plan section 8, "Frame hitch while a district loads").
+  {
+    const BUDGET_MS = 4;
+    const STEP_LIMIT_MS = opts?.stepLimitMs ?? 40;
+    // Full size (eight 1,024-pixel canvases a district) when frames are measured on a real GPU; in the PR check, on software GL, where
+    // uploading a canvas means rasterising it, 256-pixel canvases: the same shapes painted, so the same build work, a fraction of the upload.
+    const heavy = await s.registerTestField({ heavy: true, shape: opts?.frames ? {} : { canvasPx: 256 } });
+    const d0 = s.registry.get(heavy[0]);
+    const cx = d0.bounds.maxX; // the corner the four heavy districts share
+    const cz = d0.bounds.maxZ;
+    const pct = (xs, q) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(q * xs.length))] : 0);
+    // Where the camera is while the field loads (the loader follows `focus`, which is separate): by default at the field, so the first frame
+    // that draws it is measured; with opts.camStrip where the probe found it (the Strip), so the frames draw the WORLD's shaders, which is
+    // where a light-count change (the light pool off) shows as a stall.
+    const place = () => {
+      if (opts?.camStrip) {
+        g.camera.position.copy(camKeep.p);
+        g.camera.quaternion.copy(camKeep.q);
+      } else {
+        g.camera.position.set(cx, 18, cz + 90);
+        g.camera.lookAt(cx, 0, cz);
+      }
+      g.camera.updateMatrixWorld(true);
+    };
+    const run = async (label, limits) => {
+      s.reset();
+      s.loader.setBudget(limits);
+      place();
+      frame(); // the world's own geometries upload when this camera first sees them: that is not the field's doing, so it goes before the baseline
+      s.resetTimings();
+      const before = info();
+      const updates = [];
+      const cpuUpdates = [];
+      const frames = [];
+      focus.set(cx, 1, cz);
+      let ticks = 0;
+      let gpuSoFar = 0;
+      for (; ticks < 4000; ticks++) {
+        const t0 = clock();
+        s.update(1 / 60, focus);
+        const t1 = clock();
+        updates.push(t1 - t0);
+        // what the update spent on the GPU-bound steps (texture uploads, handing shaders to the driver) is taken out: those cost
+        // very different amounts on software GL, where uploading a canvas rasterises it, and on a real GPU (that is what --frames measures)
+        const pp = s.stats().prep;
+        const gpu = pp.uploadMs + pp.compileSyncMs;
+        cpuUpdates.push(Math.max(0, t1 - t0 - (gpu - gpuSoFar)));
+        gpuSoFar = gpu;
+        if (opts?.frames) {
+          frame();
+          frames.push(clock() - t0);
+        }
+        if (s.loader.loadedIds().length === 4 && s.loader.buildingId() === null) break;
+        await sleep();
+      }
+      const stats = s.loader.stats();
+      const prep = s.stats().prep;
+      const loaded = s.loader.loadedIds().length;
+      // the first frame that draws the finished field (vertex buffers go up here: three.js cannot do it earlier)
+      const f0 = clock();
+      frame();
+      const firstDrawMs = clock() - f0;
+      const row = {
+        label,
+        ticks: ticks + 1,
+        loaded,
+        worstUpdateMs: +Math.max(0, ...updates).toFixed(2),
+        p95UpdateMs: +pct(updates, 0.95).toFixed(2),
+        worstBuildUpdateMs: +Math.max(0, ...cpuUpdates).toFixed(2),
+        longestStepMs: +stats.longestStepMs.toFixed(2),
+        buildMs: +stats.buildMs.toFixed(1),
+        waits: stats.waits,
+        steps: stats.steps,
+        firstDrawMs: +firstDrawMs.toFixed(1),
+        prep: {
+          ...prep,
+          buildMs: +prep.buildMs.toFixed(1),
+          longestBuildStepMs: +prep.longestBuildStepMs.toFixed(2),
+          finishMs: +prep.finishMs.toFixed(1),
+          longestFinishMs: +prep.longestFinishMs.toFixed(2),
+          uploadMs: +prep.uploadMs.toFixed(1),
+          longestUploadMs: +prep.longestUploadMs.toFixed(2),
+          compileSyncMs: +prep.compileSyncMs.toFixed(1),
+          longestCompileSyncMs: +prep.longestCompileSyncMs.toFixed(2),
+        },
+        failures: stats.failures,
+        aborts: stats.aborts,
+      };
+      if (opts?.frames) {
+        row.frames = { n: frames.length, p50: +pct(frames, 0.5).toFixed(1), p99: +pct(frames, 0.99).toFixed(1), max: +Math.max(0, ...frames).toFixed(1), over50: frames.filter((f) => f > 50).length, over100: frames.filter((f) => f > 100).length };
+      }
+      row.rendererBefore = before;
+      row.rendererLoaded = info();
+      s.reset(); // everything out again
+      row.rendererAfter = info();
+      return row;
+    };
+    // A timing limit is a statement about the code, not about one moment on a shared machine: a garbage collection or another process can
+    // stretch one step to 40 ms once. So a sliced run that breaks a limit (or is not 3 times better than the unsliced one) is run again
+    // (up to 3 times in all) and only a violation that comes back every time fails; a step that is really too big is too big every time.
+    const unsliced = await run('unsliced', { budgetMs: Infinity, stepsPerUpdate: 1e9 });
+    const timingOk = (row) =>
+      row.prep.longestBuildStepMs <= STEP_LIMIT_MS &&
+      row.prep.longestFinishMs <= STEP_LIMIT_MS &&
+      row.worstBuildUpdateMs <= BUDGET_MS + Math.max(row.prep.longestBuildStepMs, row.prep.longestFinishMs) + 3 &&
+      unsliced.worstBuildUpdateMs >= 3 * row.worstBuildUpdateMs &&
+      (!row.frames || (row.frames.max <= 100 && row.frames.p99 <= 50 && unsliced.frames.max >= 2 * row.frames.max));
+    let sliced = await run('sliced', { budgetMs: BUDGET_MS, stepsPerUpdate: 64 });
+    let attempts = 1;
+    while (!timingOk(sliced) && attempts < 3) {
+      attempts++;
+      sliced = await run('sliced', { budgetMs: BUDGET_MS, stepsPerUpdate: 64 });
+    }
+    // what the upload drip and the shader compile save: the same sliced build, with the textures left to upload and the shaders to link in the first frame that draws the field
+    let noPrep = null;
+    if (opts?.frames) {
+      s.setPrepare(false);
+      try {
+        noPrep = await run('sliced, no upload drip or compile', { budgetMs: BUDGET_MS, stepsPerUpdate: 64 });
+      } finally {
+        s.setPrepare(true);
+      }
+    }
+    s.loader.setBudget({ budgetMs: BUDGET_MS, stepsPerUpdate: 64 });
+    report.hitch = { budgetMs: BUDGET_MS, stepLimitMs: STEP_LIMIT_MS, slicedAttempts: attempts, sliced, unsliced, ...(noPrep ? { noPrep } : {}) };
+    for (const row of [sliced, unsliced]) {
+      expect(row.loaded === 4 && row.failures === 0 && row.aborts === 0, `hitch: the ${row.label} run loaded ${row.loaded} of 4 heavy districts (${row.failures} failures, ${row.aborts} aborts)`);
+      expect(row.prep.textures === 32 && row.prep.compiles === 4 && row.prep.districts === 4, `hitch: the ${row.label} run uploaded ${row.prep.textures} textures (want 32) and compiled ${row.prep.compiles} times (want 4)`);
+      expect(row.prep.timeouts === 0 && row.prep.failures === 0, `hitch: the ${row.label} run had ${row.prep.timeouts} shader link timeouts and ${row.prep.failures} compile failures`);
+      expect(row.rendererAfter.geometries === row.rendererBefore.geometries && row.rendererAfter.textures === row.rendererBefore.textures, `hitch: the ${row.label} run did not give the renderer back its geometries and textures: ${JSON.stringify(row.rendererBefore)} -> ${JSON.stringify(row.rendererAfter)}`);
+    }
+    // What the district's author controls: the build steps (and `finish`). Uploads and shader links are the GPU's, measured whole in --frames.
+    expect(sliced.prep.longestBuildStepMs <= STEP_LIMIT_MS, `hitch: one build step took ${sliced.prep.longestBuildStepMs} ms (limit ${STEP_LIMIT_MS}): a step is atomic, so it must be small`);
+    expect(sliced.prep.longestFinishMs <= STEP_LIMIT_MS, `hitch: putting a district into the world took ${sliced.prep.longestFinishMs} ms (limit ${STEP_LIMIT_MS})`);
+    expect(sliced.worstBuildUpdateMs <= BUDGET_MS + Math.max(sliced.prep.longestBuildStepMs, sliced.prep.longestFinishMs) + 3, `hitch: the worst sliced update spent ${sliced.worstBuildUpdateMs} ms building (not counting uploads and shader links), more than the ${BUDGET_MS} ms budget plus the longest step (${sliced.prep.longestBuildStepMs} ms)`);
+    expect(unsliced.worstBuildUpdateMs >= 3 * sliced.worstBuildUpdateMs, `hitch: the gate cannot fail: the unsliced run's worst update (${unsliced.worstBuildUpdateMs} ms of building) is not 3 times the sliced one's (${sliced.worstBuildUpdateMs} ms)`);
+    if (opts?.frames) {
+      const grew = sliced.rendererLoaded.programs - sliced.rendererBefore.programs;
+      const why = grew > 20 ? ` (the renderer built ${grew} more shader programs: a light entered the scene and every shader was rewritten for it; run with --lightpool)` : '';
+      expect(sliced.frames.max <= 100 && sliced.frames.p99 <= 50, `hitch: frames while the heavy field loaded: max ${sliced.frames.max} ms (limit 100), p99 ${sliced.frames.p99} ms (limit 50)${why}`);
+      expect(unsliced.frames.max >= 2 * sliced.frames.max, `hitch: the frame gate cannot fail: the unsliced run's worst frame (${unsliced.frames.max} ms) is not twice the sliced one's (${sliced.frames.max} ms)`);
+    }
+  }
+
   g.camera.position.copy(camKeep.p);
   g.camera.quaternion.copy(camKeep.q);
   g.camera.updateMatrixWorld(true);
+  report.sectionStartsAtSeconds = marks;
+  report.probeSeconds = +((Date.now() - startedAt) / 1000).toFixed(1);
   return { problems, report };
 }
 
@@ -283,7 +479,8 @@ export async function runStreamingProbe(page, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// standalone: node scripts/streaming-probe.mjs [--lightpool] [--cycles=20] [--gpu] [--dist=dist-check]
+// standalone: node scripts/streaming-probe.mjs [--lightpool] [--cycles=20] [--gpu] [--frames] [--cam-strip] [--dist=dist-check]
+// (--frames draws a frame after every update while the heavy field loads and gates the whole frame; use it with --gpu: software GL is too slow)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { chromium } = await import('playwright');
   const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -333,7 +530,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
     await page.evaluate(() => window.__game.freeze());
-    const res = await runStreamingProbe(page, { cycles: Number(arg('cycles') ?? 20) });
+    const res = await runStreamingProbe(page, { cycles: Number(arg('cycles') ?? 20), frames: !!arg('frames'), camStrip: !!arg('cam-strip') });
     console.log(JSON.stringify(res.report, null, 2));
     for (const e of [...new Set(errors)]) res.problems.push(`console error: ${e.slice(0, 300)}`);
     console.log(res.problems.length ? `\nPROBLEMS:\n- ${res.problems.join('\n- ')}` : '\nstreaming probe: all good');

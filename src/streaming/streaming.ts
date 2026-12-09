@@ -10,8 +10,8 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import { hashDistrict } from './districtHash.ts';
-import { createDistrictHost } from './districtHost.ts';
-import type { DistrictHostApi } from './districtHost.ts';
+import { createDistrictHost, realNow } from './districtHost.ts';
+import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import { createLoader } from './loader.ts';
 import type { DistrictLoader, FocusPoint, LoaderConfig } from './loader.ts';
@@ -26,6 +26,8 @@ export interface StreamingOptions {
   /** Read live: whether the world's point lights are records only. */
   pooledLights: () => boolean;
   config?: Partial<LoaderConfig>;
+  /** Milliseconds, for the loader's build budget. Default: the real clock (not the check's frozen one). */
+  clock?: () => number;
 }
 
 export interface StreamingStats {
@@ -35,6 +37,8 @@ export interface StreamingStats {
   mounted: number;
   resident: ResidentCost;
   loader: ReturnType<DistrictLoader['stats']>;
+  /** Texture uploads and shader compiles done before districts appeared (zero until a renderer is attached and a district loads). */
+  prep: PrepStats;
 }
 
 export interface PurityRow {
@@ -52,9 +56,19 @@ export interface Streaming {
   update(dt: number, focus: THREE.Vector3): void;
   /** The PR check's reset: everything unloaded. */
   reset(): void;
+  /**
+   * Gives the streaming code the game's renderer: from then on a district's textures are uploaded a few at a time and its shaders compiled
+   * (while the game keeps drawing) before it appears, inside the loader's millisecond budget. Without it (a test, a game that has none) a
+   * district's textures upload in the first frame that draws it, as before.
+   */
+  attach(gpu: GpuHandle | null): void;
+  /** Turns the upload drip and the shader compile off and on again (the hitch gate runs the same field without them to show what they save). */
+  setPrepare(on: boolean): void;
+  /** Zeroes the timing numbers (the loader's longest step and update, the host's upload and compile totals). */
+  resetTimings(): void;
   stats(): StreamingStats;
   /** Check and dev builds: registers the four test districts (testDistrict.ts, loaded on demand); returns their ids. */
-  registerTestField(opts?: { spot?: boolean }): Promise<string[]>;
+  registerTestField(opts?: { spot?: boolean; heavy?: boolean; shape?: Partial<import('./testDistrict.ts').HeavyShape> }): Promise<string[]>;
   /** Check and dev builds: how many times the test districts' `every` updater has run (0 until the test field is registered). */
   testTicks(): number;
   /**
@@ -76,10 +90,11 @@ function entropy(): number {
 export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
   const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool });
-  const loader = createLoader(registry, host, o.config);
+  const loader = createLoader(registry, host, o.config, o.clock ?? realNow);
   const focus: FocusPoint = { id: 'cat', x: 0, z: 0, vx: 0, vz: 0 };
   const focuses: FocusPoint[] = [focus];
   let started = false;
+  let gpu: GpuHandle | null = null;
   let ticks: () => number = () => 0;
   /** A jump this far in one frame is a teleport (a ride, Continue): the velocity it implies is nonsense. */
   const TELEPORT_M = 30;
@@ -126,6 +141,15 @@ export function createStreaming(o: StreamingOptions): Streaming {
       loader.unloadAll();
       started = false;
     },
+    attach(handle) {
+      gpu = handle;
+      host.attach(handle);
+    },
+    setPrepare: (on) => host.attach(on ? gpu : null),
+    resetTimings() {
+      loader.resetTimings();
+      host.resetPrepStats();
+    },
     stats: () => ({
       districts: registry.size,
       loaded: loader.loadedIds(),
@@ -133,10 +157,12 @@ export function createStreaming(o: StreamingOptions): Streaming {
       mounted: host.mountedCount(),
       resident: loader.resident(),
       loader: loader.stats(),
+      prep: host.prepStats(),
     }),
     async registerTestField(opts) {
       const m = await import('./testDistrict.ts');
       ticks = () => m.testFieldStats.ticks;
+      if (opts?.heavy) return m.registerHeavyField(registry, opts.shape);
       return m.registerTestField(registry, opts);
     },
     testTicks: () => ticks(),
