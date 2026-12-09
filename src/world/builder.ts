@@ -122,6 +122,9 @@ export const viewer = {
 export const INDOOR_ZONE = /Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Shark Reef (?!Aquarium)|Garden Arena •/;
 
 /** Shared state every district writes into while the world is assembled. */
+/** The zone name where no zone matches (a streamed district's meta is only asked when this comes back). */
+export const DEFAULT_ZONE_NAME = 'Las Vegas Boulevard';
+
 export class WorldBuilder {
   readonly root = new THREE.Group();
   readonly colliders: PlatformBox[] = [];
@@ -282,6 +285,6 @@ export class WorldBuilder {
       if (x < zn.minX || x > zn.maxX || z < zn.minZ || z > zn.maxZ) continue;
       if (!best || zn.area < best.area) best = zn;
     }
-    return best ? best.name : 'Las Vegas Boulevard';
+    return best ? best.name : DEFAULT_ZONE_NAME;
   }
 }

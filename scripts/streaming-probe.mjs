@@ -13,7 +13,12 @@
 //   - the `every` updater of a district stops when it is unloaded;
 //   - building every district twice, with Math.random and the clock poisoned and the order reversed, gives the same hash; and the
 //     check CAN fail: a district that uses Math.random, one that reads the clock and one that keeps a counter each give different hashes;
-//   - a district that claims one entity id twice, or uses a thing that is not supported yet (a prop), is refused by name, and nothing leaks.
+//   - a district that claims one entity id twice, or uses a thing that is not supported yet (a prop), is refused by name, and nothing leaks;
+//   - (PR 4) the meta layer: a district's zone name is answered before the district is built, the meta of the tiles around the player is
+//     fetched in range (nearest first, only when the player enters another tile), a jump (ensureLoaded) fetches the place it lands on, and
+//     the layer is inert and gives everything back when it has nothing;
+//   - (PR 4b) the map layer: hero meta and the tile pyramid answer for the phone map by view and by level (finer shapes near, only roads and parks
+//     far), fetched once, and the layer is idle again when the tile data is taken away.
 //
 // The page function is self-contained (it is serialised into the page by Playwright).
 
@@ -464,6 +469,115 @@ export async function streamingPageProbe(opts) {
       expect(sliced.frames.max <= 100 && sliced.frames.p99 <= 50, `hitch: frames while the heavy field loaded: max ${sliced.frames.max} ms (limit 100), p99 ${sliced.frames.p99} ms (limit 50)${why}`);
       expect(unsliced.frames.max >= 2 * sliced.frames.max, `hitch: the frame gate cannot fail: the unsliced run's worst frame (${unsliced.frames.max} ms) is not twice the sliced one's (${sliced.frames.max} ms)`);
     }
+  }
+
+  mark('10');
+  // ---- 10. the meta layer (streaming PR 4) ------------------------------------------------------------------------------------
+  {
+    const DEFAULT_ZONE = 'Las Vegas Boulevard';
+    // always-on meta: the test tiles carry a zone, a shape and a stop; none of them is built (the focus is at the origin), the name is there
+    await settle(0, 0, () => loaded() === 0 && s.loader.buildingId() === null);
+    const t0d = s.registry.get(ids[0]);
+    const tcx = (t0d.bounds.minX + t0d.bounds.maxX) / 2;
+    const tcz = (t0d.bounds.minZ + t0d.bounds.maxZ) / 2;
+    expect(s.loader.state(ids[0]) !== 'loaded', 'meta check: the first test tile is still built');
+    expect(world.getZoneName(tcx, tcz) === `Test field ${ids[0]}`, `meta: the zone of an unbuilt tile is ${JSON.stringify(world.getZoneName(tcx, tcz))}, not its name`);
+    expect(world.getZoneName(9e6, 9e6) === DEFAULT_ZONE, 'meta: a place with no zone anywhere does not have the default name');
+    expect(s.meta.stopsNear(tcx, tcz, 5).length === 1 && s.meta.featuresWithin(t0d.bounds).length === 1, 'meta: the unbuilt tile has no stop or no map shape');
+    report.alwaysOn = { zone: world.getZoneName(tcx, tcz), heroes: s.meta.stats().heroes };
+
+    // range-loaded meta: a field of 24 x 24 generated tiles with rows and a fetcher that needs no network
+    const field = await s.registerMetaField();
+    const ring = () => s.meta.stats();
+    const stepTo = async (x, z, n = 400) => {
+      focus.set(x, 1, z);
+      for (let i = 0; i < n; i++) {
+        s.update(1 / 60, focus);
+        await sleep();
+        const m = ring();
+        if (m.loading === 0 && m.loads + m.failures >= m.wanted) return i + 1;
+      }
+      return -1;
+    };
+    expect(s.meta.rows && s.meta.rows.count === 576, 'meta: the field did not give 576 rows');
+    expect(s.meta.stats().fine === 0, 'meta: fine meta was loaded before anyone was near it');
+    const tile = 402.336;
+    const a = { x: field.centre.x + 5, z: field.centre.z + 5 };
+    const updatesA = await stepTo(a.x, a.z);
+    const m1 = ring();
+    expect(updatesA > 0 && m1.fine > 0 && m1.fine === m1.wanted && m1.failures === 0, `meta: the ring around the player did not load (${JSON.stringify(m1)})`);
+    expect(m1.wanted > 40 && m1.wanted < 140, `meta: a ring of ${m1.wanted} tiles for a mile and a half`);
+    expect(world.getZoneName(a.x, a.z).startsWith('Meta tile 0/'), `meta: the zone under the player is ${JSON.stringify(world.getZoneName(a.x, a.z))}`);
+    expect(s.meta.stopsNear(a.x, a.z, tile).length >= 1, 'meta: no stop near the player');
+    const far = { x: field.centre.x + 8 * tile, z: field.centre.z + 8 * tile };
+    expect(world.getZoneName(far.x, far.z) === DEFAULT_ZONE, 'meta: a tile 8 tiles away has fine meta already');
+    // a thousand frames inside one tile ask for nothing and cost next to nothing
+    const recomputes = m1.recomputes;
+    const requests = m1.requests;
+    const c0 = clock();
+    for (let i = 0; i < 1000; i++) {
+      focus.set(a.x + (i % 100) * 0.1, 1, a.z + (i % 70) * 0.1);
+      s.update(1 / 60, focus);
+    }
+    const perUpdateMicros = ((clock() - c0) / 1000) * 1000;
+    expect(ring().recomputes === recomputes && ring().requests === requests, 'meta: staying inside one tile recomputed the ring or fetched again');
+    // one tile east: a new ring, and only the new tiles are fetched
+    focus.set(a.x + tile, 1, a.z);
+    await stepTo(a.x + tile, a.z);
+    const m2 = ring();
+    expect(m2.recomputes === recomputes + 1, `meta: one tile east made ${m2.recomputes - recomputes} recomputes`);
+    expect(m2.requests - requests < m1.wanted / 2, `meta: one tile east fetched ${m2.requests - requests} tiles again (a ring is ${m1.wanted})`);
+    // a jump: ensureLoaded answers when the place it lands on is in
+    const dest = { x: field.centre.x - 9 * tile, z: field.centre.z - 9 * tile };
+    expect(s.meta.needs(dest.x, dest.z, 300) >= 1, 'meta: the jump target was in already');
+    const rep = await s.ensureLoaded(dest.x, dest.z, 300);
+    expect(rep.wanted >= 1 && rep.loaded === rep.wanted && rep.failed === 0, `meta: ensureLoaded answered ${JSON.stringify(rep)}`);
+    expect(world.getZoneName(dest.x, dest.z).startsWith('Meta tile 0/'), 'meta: the zone at the jump target is not known after ensureLoaded');
+    const again = await s.ensureLoaded(dest.x, dest.z, 300);
+    expect(again.loaded === again.wanted, 'meta: a second ensureLoaded did not answer at once');
+    report.meta = { ring: m1.wanted, fineAfterJump: ring().fine, requests: ring().requests, recomputes: ring().recomputes, perUpdateMicros: +perUpdateMicros.toFixed(1), rowsBytes: s.meta.rows.byteLength };
+    expect(perUpdateMicros < 500, `meta: an update inside one tile costs ${perUpdateMicros.toFixed(1)} microseconds`);
+
+    // the map layer (the phone map's source beyond the Strip): hero meta always, the pyramid's tiles by view and level
+    const layer = s.mapLayer;
+    const mview = (cx, cz, wPx, hPx, mpp) => ({ minX: cx - (wPx / 2) * mpp, maxX: cx + (wPx / 2) * mpp, minZ: cz - (hPx / 2) * mpp, maxZ: cz + (hPx / 2) * mpp, mpp });
+    expect(!layer.idle(), 'map: the layer is idle although the field has tile data');
+    const lb = layer.bounds();
+    // (the heavy field's hero districts are still registered, so the layer also reaches them: it has to hold the whole 24 x 24 field)
+    expect(!!lb && lb.minX <= -22000 && lb.minZ <= -22000 && lb.maxX >= -22000 + 24 * tile - 1 && lb.maxZ >= -22000 + 24 * tile - 1, `map: the layer reaches ${JSON.stringify(lb)}, not the 24 x 24 tiles of the field`);
+    const close = mview(field.centre.x + 60, field.centre.z + 60, 400, 300, 1);
+    expect(layer.features(close).length === 0 && s.pyramid.query(close).level === 0, 'map: shapes before their tiles arrived, or the zoom did not read level 0');
+    for (let i = 0; i < 200 && s.pyramid.stats().loading + s.pyramid.stats().queued > 0 || i === 0; i++) {
+      layer.features(close);
+      await sleep();
+    }
+    const closeShapes = layer.features(close);
+    expect(closeShapes.length >= 3 && closeShapes.some((f) => f.kind === 'building') && closeShapes.some((f) => f.kind === 'road') && closeShapes.some((f) => f.kind === 'park'), `map: the close view has ${closeShapes.length} shapes (needs road, building and park)`);
+    expect(layer.markers(close).length >= 1, 'map: no marker in the close view');
+    const fetchesClose = s.pyramid.stats().requests;
+    layer.features(close);
+    expect(s.pyramid.stats().requests === fetchesClose, 'map: a second look at the same view asked for tiles again');
+    expect(layer.features(close) === closeShapes, 'map: the same view gave a new array although nothing changed');
+    const wide = mview(field.centre.x, field.centre.z, 400, 300, 60);
+    expect(s.pyramid.query(wide).level === 2, `map: a view at 60 metres a pixel reads level ${s.pyramid.query(wide).level}, not 2`);
+    for (let i = 0; i < 200 && s.pyramid.stats().loading + s.pyramid.stats().queued > 0 || i === 0; i++) {
+      layer.features(wide);
+      await sleep();
+    }
+    const wideShapes = layer.features(wide);
+    expect(wideShapes.length > 100 && wideShapes.every((f) => f.kind !== 'building'), `map: the wide view has ${wideShapes.length} shapes, buildings among them: ${wideShapes.some((f) => f.kind === 'building')}`);
+    expect(wideShapes.length < 576 * 3, 'map: the wide view kept every shape of every tile');
+    report.map = { closeShapes: closeShapes.length, wideShapes: wideShapes.length, pyramid: s.pyramid.stats() };
+
+    // it gives everything back: no rows, no fetcher, nothing loaded, and the update is idle again
+    s.setTileData(null);
+    s.meta.reset();
+    const hb = s.meta.heroBounds();
+    expect(layer.features(close).length === 0 && JSON.stringify(layer.bounds()) === JSON.stringify(hb) && layer.idle() === (hb === null), 'map: after the tile data was taken away the layer holds more than the hero districts that are still registered');
+    expect(s.pyramid.stats().tiles === 0 && s.pyramid.stats().loading === 0, 'map: pyramid tiles are left after the tile data was taken away');
+    expect(ring().fine === 0 && ring().loading === 0, 'meta: fine meta or a fetch is left after the reset');
+    expect(world.getZoneName(a.x, a.z) === DEFAULT_ZONE, 'meta: a zone name is left after the reset');
+    expect(world.getZoneName(tcx, tcz) === `Test field ${ids[0]}`, 'meta: the always-on meta went with the reset');
   }
 
   g.camera.position.copy(camKeep.p);

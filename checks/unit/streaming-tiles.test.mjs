@@ -183,7 +183,7 @@ test('entity state: ids are stable names, deltas come back in id order, a snapsh
 });
 
 test('rule 0.2: the pure streaming modules have no Math.random, no clock, no player singleton, no browser global, and only erasable TypeScript', () => {
-  for (const f of ['tiles', 'rng', 'sample', 'entityState', 'registry', 'loader']) {
+  for (const f of ['tiles', 'rng', 'sample', 'entityState', 'registry', 'loader', 'meta', 'rows', 'coarse', 'metaStore', 'mapPyramid', 'budget']) {
     const raw = fs.readFileSync(new URL(`../../src/streaming/${f}.ts`, import.meta.url), 'utf8');
     const code = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
     assert.ok(!/Math\.random|Date\.now|new Date|performance\.|\bsetTimeout\b|\bsetInterval\b|requestAnimationFrame/.test(code), `${f}: no random, no clock`);

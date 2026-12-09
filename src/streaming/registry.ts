@@ -14,6 +14,8 @@
 
 import type { DistrictFrame } from './address.ts';
 import { makeFrame } from './address.ts';
+import { checkMeta } from './meta.ts';
+import type { DistrictMeta, MetaInput } from './meta.ts';
 import { parseTileId, distanceToBounds } from './tiles.ts';
 import type { Bounds } from './tiles.ts';
 
@@ -42,6 +44,8 @@ export interface DistrictDef<Ctx = unknown> {
   readonly estimate: ResidentCost;
   /** Makes the district into `ctx`, yielding between steps (one building, one texture). Must be a pure function of (id, version, seed). */
   readonly build: (ctx: Ctx) => Generator<BuildStepResult, void, void>;
+  /** The district's always-on meta (zones, map shapes, stops, markers; meta.ts): read by the map and the zone name whether it is built or not. */
+  readonly meta?: DistrictMeta;
 }
 
 /** What `add` takes: only `id`, `bounds` and `build` are required. */
@@ -56,6 +60,8 @@ export interface DistrictInput<Ctx = unknown> {
   version?: number;
   seed?: number;
   estimate?: Partial<ResidentCost>;
+  /** Its meta; the id and the bounds default to the district's (the id has to be the district's if given). */
+  meta?: Omit<MetaInput, 'id' | 'bounds'> & { id?: string; bounds?: Bounds };
 }
 
 export interface DistrictRegistry<Ctx = unknown> {
@@ -100,7 +106,8 @@ export function makeDef<Ctx>(input: DistrictInput<Ctx>): DistrictDef<Ctx> {
   const frame = makeFrame(id, num(`${id} origin x`, o ? o.x : (bounds.minX + bounds.maxX) / 2), num(`${id} origin y`, o?.y ?? 0), num(`${id} origin z`, o ? o.z : (bounds.minZ + bounds.maxZ) / 2));
   const e = input.estimate ?? {};
   const estimate: ResidentCost = Object.freeze({ vertices: num(`${id} estimate vertices`, e.vertices ?? 0, 0), geometryMB: num(`${id} estimate geometryMB`, e.geometryMB ?? 0, 0), canvasMB: num(`${id} estimate canvasMB`, e.canvasMB ?? 0, 0) });
-  return Object.freeze({ id, kind, bounds, frame, version, seed, estimate, build: input.build });
+  const meta = input.meta ? checkMeta({ ...input.meta, id: input.meta.id ?? id, bounds: input.meta.bounds ?? bounds }, id) : undefined;
+  return Object.freeze({ id, kind, bounds, frame, version, seed, estimate, build: input.build, ...(meta ? { meta } : {}) });
 }
 
 export function createRegistry<Ctx = unknown>(): DistrictRegistry<Ctx> {

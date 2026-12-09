@@ -9,7 +9,7 @@ import { buildCrossRoads } from './world/crossRoads';
 import { buildStreetShops } from './world/streetShops';
 import { buildFrontageShops } from './world/frontageShops';
 import { buildStreetLife } from './world/streetLife';
-import { CigPickup, GamblingSpot, INDOOR_ZONE, PlatformBox, ShopSpot, viewer, WorldBuilder } from './world/builder';
+import { CigPickup, DEFAULT_ZONE_NAME, GamblingSpot, INDOOR_ZONE, PlatformBox, ShopSpot, viewer, WorldBuilder } from './world/builder';
 import { buildEastSide } from './world/eastSide';
 import type { RestaurantDef } from './world/food';
 import { buildFoodAndShops } from './world/foodAndShops';
@@ -480,7 +480,11 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       moonAge = days;
     },
     skyBodies: () => ({ sun: sunTrue, moon: moonTrue }),
-    getZoneName: (x, z) => b.zoneAt(x, z),
+    getZoneName: (x, z) => {
+      const name = b.zoneAt(x, z);
+      // where the Strip's own zones say nothing, a streamed district's meta may (always on for hero districts, range-loaded for tiles)
+      return name === DEFAULT_ZONE_NAME && !streaming.meta.idle() ? (streaming.meta.zoneAt(x, z) ?? name) : name;
+    },
     unlockVip,
     setDrawDistance: (s) => {
       drawScale = s;

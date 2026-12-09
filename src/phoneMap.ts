@@ -1,4 +1,5 @@
 import type { MapFeature, MapMarker } from './minimap';
+import type { MapLayer } from './streaming/mapPyramid';
 
 /**
  * The phone's Strip map: the same features the minimap uses, drawn as vectors (crisp at every zoom, no big
@@ -17,6 +18,8 @@ const KIND_ORDER: MapFeature['kind'][] = ['plaza', 'park', 'water', 'road', 'bui
 /** Metres per CSS pixel: zoomed all the way in, and all the way out. */
 const MIN_MPP = 0.12;
 const MAX_MPP = 6;
+/** Zoomed all the way out when a layer shows the valley beyond the Strip (a phone screen then shows about 50 km). */
+const MAX_MPP_LAYER = 120;
 
 export class StripMap {
   /** Centre of the view (world metres) and the zoom (metres per CSS pixel). */
@@ -33,9 +36,14 @@ export class StripMap {
   private h = 0;
   private dpr = 1;
 
+  /**
+   * `layer`: what the map shows beyond the shapes it was given (the streamed valley: hero districts and the tile pyramid, streaming/mapPyramid.ts).
+   * Drawn under the Strip's own shapes. While it is idle (nothing is registered) the map is exactly what it was without one.
+   */
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    features: MapFeature[]
+    features: MapFeature[],
+    private readonly layer: MapLayer | null = null
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.sorted = KIND_ORDER.flatMap((k) => features.filter((f) => f.kind === k));
@@ -70,7 +78,7 @@ export class StripMap {
   zoomAt(factor: number, sx = this.w / 2, sy = this.h / 2): void {
     const wx = this.cx + (sx - this.w / 2) * this.mpp;
     const wz = this.cz + (sy - this.h / 2) * this.mpp;
-    this.mpp = Math.min(MAX_MPP, Math.max(MIN_MPP, this.mpp * factor));
+    this.mpp = Math.min(this.maxMpp(), Math.max(MIN_MPP, this.mpp * factor));
     this.cx = wx - (sx - this.w / 2) * this.mpp;
     this.cz = wz - (sy - this.h / 2) * this.mpp;
     this.clamp();
@@ -86,7 +94,7 @@ export class StripMap {
   centerOn(x: number, z: number, mpp?: number): void {
     this.cx = x;
     this.cz = z;
-    if (mpp) this.mpp = Math.min(MAX_MPP, Math.max(MIN_MPP, mpp));
+    if (mpp) this.mpp = Math.min(this.maxMpp(), Math.max(MIN_MPP, mpp));
     this.clamp();
   }
 
@@ -97,8 +105,19 @@ export class StripMap {
     this.centerOn((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, Math.max((b.maxX - b.minX) / Math.max(1, this.w), (b.maxZ - b.minZ) / Math.max(1, this.h)) * 1.04);
   }
 
+  /** The layer, while it has something to show. */
+  private activeLayer(): MapLayer | null {
+    return this.layer && !this.layer.idle() ? this.layer : null;
+  }
+
+  private maxMpp(): number {
+    return this.activeLayer()?.bounds() ? MAX_MPP_LAYER : MAX_MPP;
+  }
+
   private clamp(): void {
-    const b = this.bounds;
+    const own = this.bounds;
+    const lb = this.activeLayer()?.bounds();
+    const b = lb ? { minX: Math.min(own.minX, lb.minX), maxX: Math.max(own.maxX, lb.maxX), minZ: Math.min(own.minZ, lb.minZ), maxZ: Math.max(own.maxZ, lb.maxZ) } : own;
     this.cx = Math.min(b.maxX, Math.max(b.minX, this.cx));
     this.cz = Math.min(b.maxZ, Math.max(b.minZ, this.cz));
   }
@@ -139,8 +158,8 @@ export class StripMap {
     const z0 = this.cz - (this.h / 2) * this.mpp;
     const z1 = this.cz + (this.h / 2) * this.mpp;
     const outline = k > 1.2;
-    for (const f of this.sorted) {
-      if (f.x + f.w / 2 < x0 || f.x - f.w / 2 > x1 || f.z + f.d / 2 < z0 || f.z - f.d / 2 > z1) continue;
+    const paint = (f: MapFeature): void => {
+      if (f.x + f.w / 2 < x0 || f.x - f.w / 2 > x1 || f.z + f.d / 2 < z0 || f.z - f.d / 2 > z1) return;
       const sx = ox + (f.x - f.w / 2) * k;
       const sy = oz + (f.z - f.d / 2) * k;
       const sw = Math.max(1, f.w * k);
@@ -152,7 +171,20 @@ export class StripMap {
         g.lineWidth = 1;
         g.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
       }
+    };
+    // beyond the Strip: the streamed valley, under the Strip's own shapes (nothing here while the layer is idle)
+    const layer = this.activeLayer();
+    let labels = this.labelled;
+    let layerMarkers: ReadonlyArray<MapMarker> = [];
+    if (layer) {
+      const view = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, mpp: this.mpp };
+      const extra = layer.features(view);
+      for (const kind of KIND_ORDER) for (const f of extra) if (f.kind === kind) paint(f);
+      const named = extra.filter((f) => f.label);
+      if (named.length) labels = this.labelled.concat(named.slice().sort((a, b) => b.w * b.d - a.w * a.d));
+      layerMarkers = layer.markers(view);
     }
+    for (const f of this.sorted) paint(f);
 
     // names, biggest first, never on top of each other
     if (!opts.compact || k > 0.6) {
@@ -162,7 +194,7 @@ export class StripMap {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineJoin = 'round';
-      for (const f of this.labelled) {
+      for (const f of labels) {
         const px = ox + f.x * k;
         const py = oz + f.z * k;
         if (px < -40 || py < -10 || px > this.w + 40 || py > this.h + 10) continue;
@@ -180,7 +212,7 @@ export class StripMap {
 
     // markers: a fixed size on screen whatever the zoom
     const scale = opts.compact ? 0.8 : 1.15;
-    for (const m of markers) {
+    for (const m of layerMarkers.length ? [...layerMarkers, ...markers] : markers) {
       const px = ox + m.x * k;
       const py = oz + m.z * k;
       if (px < -12 || py < -12 || px > this.w + 12 || py > this.h + 12) continue;
