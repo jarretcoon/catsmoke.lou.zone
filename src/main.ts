@@ -41,6 +41,7 @@ import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
 import { DriveLights } from './driveLights';
+import { TrafficBrakeLights } from './trafficBrakeLights';
 import { toMph } from './driveGovernor';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
@@ -1812,6 +1813,7 @@ let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = n
 let camShake = 0;
 const driveFx = new DriveFx(scene);
 const driveLights = new DriveLights();
+const trafficBrakes = new TrafficBrakeLights(scene);
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -2642,6 +2644,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
+  trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
   if (started) missions.update(dt, elapsed, missionCtx());
