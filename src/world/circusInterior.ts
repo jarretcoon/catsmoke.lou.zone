@@ -717,6 +717,7 @@ export function buildBigTopInterior(b: WorldBuilder, s: BigTopSpec): void {
     { pts: [[cx + R + 4, cz + 2], [cx + 6.8, cz + 1.4], ...aisle(5.8, 6, PI / 2).slice(0, 4), [cx + 6.8, cz + 0.4]], prop: 'bag' }
   );
   b.crowd.performers.push({ kind: 'statue', x: cx + 7.6, z: cz - 3.3, facing: rotIn(-0.4) + PI * 0 });
+  b.collider(cx + 7.6 - 0.36, cx + 7.6 + 0.36, cz - 3.3 - 0.36, cz - 3.3 + 0.36, 0, 0.26, true); // the living statue's plinth (npcs.ts STATUE_STAND)
 
   // Hide tourists/guards inside from the street (registers the interior box with grandInteriors)
   gated(b, new THREE.Group(), cx - R, cx + R, cz - R, cz + R, 4);

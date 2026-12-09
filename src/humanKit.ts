@@ -39,7 +39,8 @@ export const HEAD_R: [number, number, number] = [0.084, 0.117, 0.101];
 // ---------------------------------------------------------------- colour slots, part flags, crowd options
 /** 0 = fixed colour (the part's own), else the person's colour for that slot. leg/sleeve: crowd only (trousers or skin, sleeve or skin, by the shader). */
 export const SLOT = { fixed: 0, skin: 1, top: 2, bottom: 3, shoe: 4, hair: 5, acc: 6, screen: 7, leg: 8, sleeve: 9 } as const;
-export const FLAG = { none: 0, face: 1, print: 2, sole: 3 } as const;
+// `lamp` + n (n = 0…7) is a lit part: it glows by its own colour and blinks in pattern n (NPC material only, see npcMaterial)
+export const FLAG = { none: 0, face: 1, print: 2, sole: 3, lamp: 4 } as const;
 /** Optional parts of the crowd body: each person turns a set of these on (bit = id - 1). */
 export const OPT = {
   torsoM: 1,
@@ -890,6 +891,7 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
       const isFace = p.flag === FLAG.face;
       const isPrint = p.flag === FLAG.print && p.slot === SLOT.top && (paint?.print ?? 0) > 0;
       const isHair = p.slot === SLOT.hair && p.bone === BONE.head;
+      const isLamp = p.flag >= FLAG.lamp;
       _c2.setHex(isFace ? (paint?.brow ?? 0x2a1a10) : (paint?.printAcc ?? 0xffffff));
       for (let i = 0; i < n; i++) {
         si[i * 4] = p.bone;
@@ -899,8 +901,8 @@ export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; pri
           sw[i * 4] = 1 - aw[i];
           sw[i * 4 + 1] = aw[i];
         }
-        pa[i * 4] = isFace ? 1 : isPrint ? 2 : isHair ? 3 : 0;
-        pa[i * 4 + 1] = isFace ? (paint?.face ?? 0) : isPrint ? paint!.print : 0;
+        pa[i * 4] = isFace ? 1 : isPrint ? 2 : isHair ? 3 : isLamp ? 4 : 0;
+        pa[i * 4 + 1] = isFace ? (paint?.face ?? 0) : isPrint ? paint!.print : isLamp ? p.flag - FLAG.lamp : 0;
         alt.set([_c2.r, _c2.g, _c2.b], i * 3);
       }
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -1091,23 +1093,44 @@ vec3 pplPrint(vec3 base, vec3 acc, vec3 rest, float kind) {
 `;
 
 // ---------------------------------------------------------------- NPC material (skinned, colours baked)
+const npcClock = { value: 0 };
+/** The clock the lit parts of the street acts blink by (seconds); the crowd system sets it each frame. */
+export function setNpcClock(t: number): void {
+  npcClock.value = t;
+}
 let npcMat: THREE.MeshStandardMaterial | null = null;
 /** The one material every skinned NPC shares: vertex colours, painted faces and prints. */
 export function npcMaterial(): THREE.MeshStandardMaterial {
   if (npcMat) return npcMat;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.0 });
   m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNpcT = npcClock;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aPaint;\nattribute vec3 aAlt;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvPaint = aPaint;\nvAlt = aAlt;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\n' + PEOPLE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float uNpcT;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\n' + PEOPLE_GLSL)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
-        else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
-        else if (vPaint.x > 1.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);`
+        else if (vPaint.x > 2.5 && vPaint.x < 3.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
+        else if (vPaint.x > 1.5 && vPaint.x < 2.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        if (vPaint.x > 3.5) {
+          // a lit part (the robot's lamps): it glows by its own colour and blinks in the pattern vPaint.y names
+          float k = vPaint.y;
+          float lit = 1.0;
+          if (k < 0.5) lit = 0.75 + 0.25 * sin(uNpcT * 3.0); // a glow that breathes
+          else if (k < 1.5) lit = step(fract(uNpcT * 1.1), 0.35); // one slow flash
+          else if (k < 2.5) lit = step(fract(uNpcT * 1.4 - floor(vRest.x * 14.0) * 0.25), 0.3); // a row of lamps chasing
+          else lit = step(0.55, fract(uNpcT * 1.9)); // on and off
+          diffuseColor.rgb *= mix(0.3, 1.0, lit);
+          totalEmissiveRadiance += diffuseColor.rgb * lit * 1.4;
+        }`
       );
   };
   m.customProgramCacheKey = () => 'pplNpc';
