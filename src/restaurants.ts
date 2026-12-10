@@ -89,7 +89,7 @@ export class RestaurantSystem {
     private readonly cb: RestaurantCallbacks
   ) {
     this.burger = burgerTray();
-    this.burger.scale.setScalar(2.2);
+    this.burger.scale.setScalar(1.6);
     this.burger.visible = false;
     this.dialog = document.createElement('dialog');
     this.dialog.className = 'casino-dialog food-dialog';

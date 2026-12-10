@@ -944,7 +944,7 @@ loadLou().then(
     catModel = model;
     // shell fur, matte coat, wet eyes with light-following pupils, blinks/twitches/glances
     catLook = new CatLook(model);
-    restaurants.burger.position.set(0, 0.68, 0.58);
+    restaurants.burger.position.set(0, 0.5, 0.76); // in front of his muzzle, low: his face stays in view from the side and from behind
     catHolder.add(restaurants.burger);
     wardrobe = new CatWardrobe(model);
     wardrobe.apply(S.cosmetics.equipped);
@@ -2954,6 +2954,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     scene,
     camera,
     catHolder,
+    /** Dev-only: what Lou wears (CatWardrobe.apply([ids])), for the shop wearables' close-ups. */
+    wardrobe: () => wardrobe,
+    /** Dev-only: the burger Lou holds while he eats (its parent is catHolder). */
+    burger: restaurants.burger,
+    /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
+    restaurants,
     world,
     crowd,
     /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
