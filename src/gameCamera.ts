@@ -56,6 +56,48 @@ export function tiltAim(out: THREE.Vector3, camPos: THREE.Vector3, target: THREE
   return out.set(Math.sin(az) * c * len, Math.sin(el) * len, Math.cos(az) * c * len).add(camPos);
 }
 
+/** The boom's pitch while it swings: a hair above the street up to about 66 degrees (past that the cat is a speck seen from above). */
+export const SWING_PITCH_MIN = 0.04;
+export const SWING_PITCH_MAX = 1.15;
+/** A boom that is at least this much clear is good enough: nothing more to do for it. */
+export const SWING_GOOD = 0.85;
+/** The least a swing must clear to be worth it when none gets to SWING_GOOD, and how much better than not swinging it must be. */
+const SWING_WORTH = 0.45;
+const SWING_GAIN = 0.15;
+/** Swings to try, in radians added to the player's pitch, smallest first: up over a wall, down under a ceiling. */
+const SWING_STEPS = [0.15, 0.3, 0.45, 0.6, 0.8, 1.0];
+
+/**
+ * A wall (or a ceiling) in the boom's way used to push the camera in to the cat, so it showed his flank and nothing else.
+ * This picks the smallest SWING of the boom instead, the camera going up over the wall (or down under the ceiling) at the
+ * same distance: the first swing whose boom is at least SWING_GOOD clear. When none is, the swing with the clearest boom,
+ * if that is clearly better than not swinging; with a wall right at his back (no swing within the limits gets far) it
+ * stays 0, and the camera comes in close as it always did. `clearAt(pitch)` = the clear share 0..1 of the boom at that
+ * pitch. `prefer` = the swing already in use: on equal steps its side is tried first, so the camera does not flip up
+ * and down along a wall.
+ */
+export function chooseSwing(pitch: number, prefer: number, clearAt: (pitch: number) => number): number {
+  const at = (d: number): number => Math.min(SWING_PITCH_MAX, Math.max(SWING_PITCH_MIN, pitch + d));
+  const c0 = clearAt(at(0));
+  if (c0 >= SWING_GOOD) return 0;
+  let best = 0;
+  let bestClear = c0;
+  const up = prefer >= 0 ? 1 : -1;
+  for (const step of SWING_STEPS) {
+    for (const sign of [up, -up]) {
+      const d = step * sign;
+      if (at(d) === at(0)) continue; // against a pitch limit: the same boom again
+      const c = clearAt(at(d));
+      if (c >= SWING_GOOD) return d;
+      if (c > bestClear + 0.03) {
+        best = d;
+        bestClear = c;
+      }
+    }
+  }
+  return bestClear >= SWING_WORTH && bestClear >= c0 + SWING_GAIN ? best : 0;
+}
+
 /** Seconds a mode change takes to settle (into a car, onto a ride, back out). */
 const BLEND_SECONDS = 0.8;
 const smooth = (t: number): number => t * t * (3 - 2 * t);

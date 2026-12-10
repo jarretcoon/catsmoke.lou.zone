@@ -120,6 +120,44 @@ test('BlendVec: the same for the aim point', () => {
   assert.ok(b.step('foot', a, 1 / 60, false, out).equals(a));
 });
 
+test('chooseSwing: clear boom = no swing; a wall behind swings up the least that clears; a ceiling swings down; a wall at his back stays close', () => {
+  const pitch = 0.26;
+  // a clear boom needs no swing
+  assert.equal(C.chooseSwing(pitch, 0, () => 1), 0);
+  assert.equal(C.chooseSwing(pitch, 0.4, () => C.SWING_GOOD), 0, 'exactly good enough is good');
+  // a wall 2.4 m behind him (boom 4.2 m): the boom's horizontal reach is cos(pitch) * 4.2, clear once that is under the wall
+  const wallAt = (w) => (p) => Math.min(1, w / (Math.cos(p) * 4.2));
+  const wall = wallAt(2.4);
+  const up = C.chooseSwing(pitch, 0, wall);
+  assert.ok(up > 0, 'up over the wall');
+  assert.ok(wall(pitch + up) >= C.SWING_GOOD, 'and that clears it');
+  for (const d of [0.15, 0.3, 0.45, 0.6, 0.8, 1.0].filter((d) => d < up)) assert.ok(wall(pitch + d) < C.SWING_GOOD, `a smaller swing (${d}) would not have cleared it`);
+  // a wall right at his back: no swing within the limits gets far, so no swing at all (the close camera, as before)
+  assert.equal(C.chooseSwing(pitch, 0, wallAt(0.7)), 0);
+  // a wall that a long swing only half clears is still worth it; one it barely helps is not
+  const half = C.chooseSwing(pitch, 0, wallAt(1.9));
+  assert.ok(half > 0 && wallAt(1.9)(pitch + half) >= 0.45, 'a clear gain: swing');
+  // a low ceiling above him: the boom going up is blocked, going down is not
+  const ceiling = (p) => (p > 0.3 ? 0.4 : 1);
+  assert.ok(C.chooseSwing(0.5, 0, ceiling) < 0, 'down under the ceiling');
+  assert.ok(0.5 + C.chooseSwing(0.5, 0, ceiling) <= 0.3 + 1e-9, 'to a pitch whose boom is clear');
+  assert.equal(C.chooseSwing(0.2, 0, () => 0.3), 0, 'blocked the same everywhere: stay put');
+  // the player's pitch is never pushed past the boom limits
+  assert.ok(C.chooseSwing(1.0, 0, wall) + 1.0 <= C.SWING_PITCH_MAX + 1e-9);
+  assert.ok(C.chooseSwing(C.SWING_PITCH_MIN, 0, () => 0.1) + C.SWING_PITCH_MIN >= C.SWING_PITCH_MIN - 1e-9);
+  // against the top limit a swing up is the same boom again and is skipped: the swing goes the other way or stays
+  const atTop = C.chooseSwing(C.SWING_PITCH_MAX, 0, (p) => (p < C.SWING_PITCH_MAX - 0.25 ? 1 : 0.2));
+  assert.ok(atTop <= -0.3 + 1e-9, 'down from the top');
+});
+
+test('chooseSwing: the swing already in use is tried first, so the camera does not flip along a wall', () => {
+  // both ways clear equally: the side in use wins
+  const sym = (p) => (Math.abs(p - 0.4) < 0.14 ? 0.3 : 1);
+  assert.ok(C.chooseSwing(0.4, 0.3, sym) > 0);
+  assert.ok(C.chooseSwing(0.4, -0.3, sym) < 0);
+  assert.equal(C.chooseSwing(0.4, 0, () => 0.5), 0);
+});
+
 test('gameCamera.ts keeps the rules of a unit-tested module: no random, no clock', async () => {
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../../src/gameCamera.ts', import.meta.url), 'utf8');
