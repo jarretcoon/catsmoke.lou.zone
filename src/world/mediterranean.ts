@@ -414,6 +414,99 @@ function balconies(parts: Parts, edges: Edge[], H: number, trim: [number, number
   }
 }
 
+/**
+ * Roofline pavilions on the street fronts (the photos: a tile gable over a unit here, a Mission-style curved parapet there, every 20 to 40 m): one every ~32 m of a long front, kept clear of the corners
+ * where the towers stand. A gable is 8 m wide with a 3.2 m rise, tile on both slopes, a ridge cap and pale bargeboards; a parapet is 7 m wide with a half-round top and a ball finial. Both stand on the cornice.
+ */
+function pavilions(parts: Parts, edges: Edge[], H: number, wall: [number, number, number], trim: [number, number, number], tile: [number, number, number], rnd: () => number): number {
+  const paint = part(parts, 'paint');
+  const roof = part(parts, 'roof');
+  let made = 0;
+  for (const e of edges) {
+    if (!e.front || e.len < 26 || H < 7) continue;
+    const n = Math.max(1, Math.floor((e.len - 16) / 32));
+    for (let k = 0; k < n; k++) {
+      const uc = 8 + ((e.len - 16) * (k + 0.5)) / n;
+      const gable = rnd() < 0.6;
+      const pt = (u: number, y: number, o: number): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+      const y0 = H + 0.7;
+      const nf: V3 = [e.nx, 0, e.nz];
+      const nb: V3 = [-e.nx, 0, -e.nz];
+      if (gable) {
+        const w = 8;
+        const rise = 3.2;
+        const depth = 6.5;
+        const o0 = 0.1;
+        const o1 = o0 - depth;
+        // the gable face and its back
+        quad(paint, [pt(uc - w / 2, y0, o0), pt(uc + w / 2, y0, o0), pt(uc, y0 + rise, o0), pt(uc, y0 + rise, o0)], nf, wall);
+        quad(paint, [pt(uc - w / 2, y0, o1), pt(uc + w / 2, y0, o1), pt(uc, y0 + rise, o1), pt(uc, y0 + rise, o1)], nb, wall);
+        // a round window in the gable
+        const wc: V3 = pt(uc, y0 + 1.15, o0 + 0.03);
+        const rim: V3[] = [];
+        for (let s = 0; s <= 10; s++) {
+          const a = (2 * Math.PI * s) / 10;
+          rim.push([wc[0] + e.tx * Math.cos(a) * 0.55, wc[1] + Math.sin(a) * 0.55, wc[2] + e.tz * Math.cos(a) * 0.55]);
+        }
+        fan(part(parts, 'gear'), wc, rim, nf, lin(0x2b2018));
+        // the two tile slopes
+        const sl = Math.hypot(rise, w / 2);
+        for (const side of [-1, 1] as const) {
+          const nn: V3 = [(e.tx * side * rise) / sl, (w / 2) / sl, (e.tz * side * rise) / sl];
+          for (let r = 0; r < 4; r++) {
+            const a0 = r / 4;
+            const a1 = (r + 1) / 4;
+            const col = shade(tile, r % 2 ? 1.07 : 0.93);
+            // course r spans eave (a=0) to ridge (a=1): u moves from the eave edge to the centre, y rises
+            const eu = uc + side * (w / 2 + 0.25);
+            const P = (a: number, o: number): V3 => pt(eu - side * (w / 2 + 0.25) * a, y0 - 0.2 + (rise + 0.2) * a, o);
+            quad(roof, [P(a0, o0 + 0.35), P(a0, o1), P(a1, o1), P(a1, o0 + 0.35)], nn, col);
+          }
+          // the bargeboard along the front edge of the slope
+          const pa = pt(uc + side * (w / 2 + 0.25), y0 - 0.2, o0 + 0.35);
+          const pb = pt(uc, y0 + rise + 0.05, o0 + 0.35);
+          quad(paint, [pa, pb, [pb[0], pb[1] - 0.26, pb[2]], [pa[0], pa[1] - 0.26, pa[2]]], nf, trim);
+        }
+        // the ridge cap
+        addBox(roof, (pt(uc, 0, o0 + 0.35)[0] + pt(uc, 0, o1)[0]) / 2, y0 + rise - 0.02, (pt(uc, 0, o0 + 0.35)[2] + pt(uc, 0, o1)[2]) / 2, 0.32, 0.22, depth + 0.35, Math.atan2(e.tz, e.tx), shade(tile, 0.8));
+      } else {
+        const w = 7;
+        const h0 = 0.7;
+        const arch = 1.3;
+        const o0 = 0.1;
+        const th = 0.45;
+        const pts: V3[] = [];
+        for (let s = 0; s <= 12; s++) {
+          const a = Math.PI * (s / 12);
+          pts.push(pt(uc + Math.cos(Math.PI - a) * (w / 2) * -1, y0 + h0 + Math.sin(a) * arch, o0));
+        }
+        // front and back faces: the base rectangle is a fan from the base centre over the arc
+        const base: V3 = pt(uc, y0, o0);
+        fan(paint, base, [pt(uc - w / 2, y0, o0), pt(uc + w / 2, y0, o0), ...pts, pt(uc - w / 2, y0, o0)], nf, wall);
+        const baseB: V3 = pt(uc, y0, o0 - th);
+        const ptsB: V3[] = pts.map((q) => [q[0] - e.nx * th, q[1], q[2] - e.nz * th]);
+        fan(paint, baseB, [pt(uc - w / 2, y0, o0 - th), pt(uc + w / 2, y0, o0 - th), ...ptsB, pt(uc - w / 2, y0, o0 - th)], nb, wall);
+        // the cap over the arc
+        for (let s = 0; s + 1 < pts.length; s++) {
+          const a = pts[s];
+          const b = pts[s + 1];
+          const c: V3 = [b[0] - e.nx * th, b[1], b[2] - e.nz * th];
+          const d: V3 = [a[0] - e.nx * th, a[1], a[2] - e.nz * th];
+          quad(paint, [a, b, c, d], [0, 1, 0], trim);
+        }
+        // a ball finial on top
+        const top = pts[6];
+        addBox(paint, top[0] - e.nx * (th / 2), top[1], top[2] - e.nz * (th / 2), 0.4, 0.5, 0.4, Math.atan2(e.tz, e.tx), trim);
+        addBox(paint, top[0] - e.nx * (th / 2), top[1] + 0.5, top[2] - e.nz * (th / 2), 0.26, 0.26, 0.26, Math.atan2(e.tz, e.tx), trim);
+        // a pale ledge under it where it meets the cornice
+        addBox(paint, base[0], y0, base[2] - e.nx * 0, w + 0.5, 0.12, th + 0.2, Math.atan2(e.tz, e.tx), trim);
+      }
+      made++;
+    }
+  }
+  return made;
+}
+
 /** A dome: a hemisphere of `lon` x `lat` quads at (cx, y, cz), smooth normals, one colour. */
 function dome(p: Part, cx: number, y: number, cz: number, r: number, col: [number, number, number], lon = 12, lat = 4): void {
   const base = p.pos.length / 3;
@@ -565,5 +658,6 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   if (rnd() < 0.5) balconies(parts, edges, H, trim);
   else pentRoof(parts, edges, H, tile);
   const t = towers(parts, r, edges, H, area, lin(look.wall), trim, Math.floor(rnd() * 65536));
+  pavilions(parts, edges, H, lin(look.wall), trim, tile, rnd);
   return { edges: edges.length, fronts: edges.filter((e) => e.front).length, towers: t.length, towerCorners: t };
 }
