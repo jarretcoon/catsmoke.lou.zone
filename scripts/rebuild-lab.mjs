@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
 /** Serve the check build, open `?district=<flag>`, start a new game and freeze the loop. Returns { page, view, errors, close }. */
-export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), width = 1280, height = 720 } = {}) {
+export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), width = 1280, height = 720, extra = '' } = {}) {
   const SITE = path.join(root, 'dist-check');
   if (!fs.existsSync(SITE)) throw new Error('dist-check/ is missing: run `bun run build:check` first');
   const server = http.createServer((req, res) => {
@@ -27,7 +27,7 @@ export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), 
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  const url = `http://127.0.0.1:${server.address().port}/?district=${encodeURIComponent(flag)}`;
+  const url = `http://127.0.0.1:${server.address().port}/?district=${encodeURIComponent(flag)}${extra ? `&${extra}` : ''}`;
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({
     channel: process.env.CI ? 'chromium' : 'chrome',
@@ -75,11 +75,14 @@ export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), 
         g.advance(0.6);
         const b = g.bench(2);
         const data = g.snap(quality);
-        return { data, calls: b.calls, tris: b.tris, loaded: s.stats().loaded };
+        // what each loaded district's people and cars drew on the last frame (world/districtLife.ts keeps it in the mount's userData)
+        const life = {};
+        for (const o of g.scene.children) if (o.name?.startsWith('district:') && o.userData.life) life[o.name.slice(9)] = { ...o.userData.life };
+        return { data, calls: b.calls, tris: b.tris, loaded: s.stats().loaded, life };
       },
       { v, quality },
     );
-    return { jpg: Buffer.from(r.data.split(',')[1], 'base64'), calls: r.calls, tris: r.tris, loaded: r.loaded };
+    return { jpg: Buffer.from(r.data.split(',')[1], 'base64'), calls: r.calls, tris: r.tris, loaded: r.loaded, life: r.life };
   };
   return {
     page,
@@ -102,7 +105,8 @@ async function main() {
   const only = arg('only')?.split(',');
   const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).views.filter((v) => !only || only.includes(v.id));
   fs.mkdirSync(out, { recursive: true });
-  const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu') });
+  const life = arg('life'); // on (default) | off | stress: the people and cars of the district (world/districtLife.ts)
+  const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: life ? `life=${life}` : '' });
   const failures = [];
   const rows = [];
   try {
@@ -112,8 +116,9 @@ async function main() {
       fs.writeFileSync(path.join(out, `${v.id}.jpg`), r.jpg);
       const over = v.maxCalls && r.calls > v.maxCalls * 1.03;
       if (over) failures.push(`${v.id}: ${r.calls} draw calls, budget ${v.maxCalls} (+3 %)`);
-      rows.push({ id: v.id, calls: r.calls, tris: r.tris, loaded: r.loaded, ms: Date.now() - t0 });
+      rows.push({ id: v.id, calls: r.calls, tris: r.tris, loaded: r.loaded, ms: Date.now() - t0, life: r.life });
       console.log(`${v.id}: ${r.calls} calls, ${(r.tris / 1e6).toFixed(2)} M triangles, loaded ${r.loaded.join(' ')}${over ? '  OVER BUDGET' : ''}`);
+      for (const [d, l] of Object.entries(r.life ?? {})) if (l.walkers + l.cars > 0) console.log(`    life ${d}: ${l.walkers} people + ${l.cars} cars drawn (of ${l.walkerSlots} + ${l.carSlots} slots): ${l.calls} calls, ${(l.tris / 1e3).toFixed(0)} k triangles, ${l.ms.toFixed(2)} ms`);
     }
   } finally {
     const errs = [...new Set(lab.errors)];

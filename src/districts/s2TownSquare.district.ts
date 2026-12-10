@@ -14,6 +14,9 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
+import { plantLife } from '../world/districtLife.ts';
+import { pathsOf } from '../world/roadgen/paths.ts';
+import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -64,6 +67,13 @@ export function roadsOf(sets: Chunk[]): District {
   return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
 }
 
+/** The walkways and lanes of the strip west of S1 (district 1 only): the same ways and the same cut as `roadsOf`. */
+export function lifeOf(sets: Chunk[]): LifePaths {
+  const t = tileOf(0);
+  const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+  return pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 } });
+}
+
 function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Generator<string, void, void> {
   const t = tileOf(index);
   const w = t.x1 - t.x0;
@@ -106,6 +116,8 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
     }
     onRoad = onRoadSurface(roads);
     yield 'colliders';
+    plantLife(b, () => lifeOf(data.roads)); // people on its sidewalks, cars in its lanes (world/districtLife.ts)
+    yield 'life';
   }
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });

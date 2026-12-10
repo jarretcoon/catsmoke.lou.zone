@@ -116,37 +116,66 @@ export function carSlots(l: MetaLane): number {
   return Math.round((l.length / 100) * l.density);
 }
 
-/** Walker `index` of walkway `w` of district `districtId` at `time` seconds, for `seed`. */
-export function walkerAt(districtId: string, w: MetaWalkway, index: number, time: number, seed: number): AgentPose {
+/** What one walker is, fixed by (district, walkway, index, seed): worked out once and kept by a renderer that draws the same walker every frame. */
+export interface WalkerParams {
+  /** Metres from the first point at time 0. */
+  readonly phase: number;
+  /** m/s. */
+  readonly pace: number;
+  /** -0.5 to 0.5: which side of the walkway's middle, as a share of the room it has. */
+  readonly side: number;
+  readonly dir: 1 | -1;
+}
+
+export function walkerParams(districtId: string, w: MetaWalkway, index: number, seed: number): WalkerParams {
   const r = makeRng(hashString(`${districtId}|walker|${w.id}|${index}|${seed}`));
   const phase = r() * w.length;
   const pace = WALK_MIN + r() * WALK_SPAN;
   const side = r() - 0.5;
   const pick = r();
   const dir: 1 | -1 = w.flow !== 0 ? w.flow : pick < 0.5 ? 1 : -1;
-  const s = wrap(phase + dir * pace * time, w.length);
+  return { phase, pace, side, dir };
+}
+
+/** Where the walker with these parameters is on walkway `w` at `time` seconds. */
+export function walkerPose(w: MetaWalkway, k: WalkerParams, time: number): AgentPose {
+  const s = wrap(k.phase + k.dir * k.pace * time, w.length);
   const p = pointAlong(w.points, s);
   const room = Math.max(0, w.width - 2 * EDGE_M);
-  const off = side * room;
+  const off = k.side * room;
   return {
     x: p.x - p.dz * off,
     y: w.y,
     z: p.z + p.dx * off,
-    heading: Math.atan2(dir * p.dx, dir * p.dz),
-    dir,
+    heading: Math.atan2(k.dir * p.dx, k.dir * p.dz),
+    dir: k.dir,
     s,
     fade: fadeAt(s, w.length),
   };
 }
 
-/** Car `index` of lane `l` of district `districtId` at `time` seconds, for `seed`. It drives along the points on the centreline. */
-export function carAt(districtId: string, l: MetaLane, index: number, time: number, seed: number): AgentPose {
+/** Walker `index` of walkway `w` of district `districtId` at `time` seconds, for `seed`. */
+export function walkerAt(districtId: string, w: MetaWalkway, index: number, time: number, seed: number): AgentPose {
+  return walkerPose(w, walkerParams(districtId, w, index, seed), time);
+}
+
+/** Where a car is on its lane at time 0, in metres from the first point (fixed by (district, lane, index, seed)). */
+export function carStart(districtId: string, l: MetaLane, index: number, seed: number): number {
   const slots = Math.max(1, carSlots(l));
   const spacing = l.length / slots;
   const r = makeRng(hashString(`${districtId}|car|${l.id}|${index}|${seed}`));
   const jitter = (r() - 0.5) * 0.5;
-  const s0 = (index % slots + 0.5 + jitter) * spacing;
+  return ((index % slots) + 0.5 + jitter) * spacing;
+}
+
+/** Where the car that starts `s0` metres along lane `l` is at `time` seconds. It drives along the points on the centreline. */
+export function carPose(l: MetaLane, s0: number, time: number): AgentPose {
   const s = wrap(s0 + l.speed * time, l.length);
   const p = pointAlong(l.points, s);
   return { x: p.x, y: l.y, z: p.z, heading: Math.atan2(p.dx, p.dz), dir: 1, s, fade: fadeAt(s, l.length) };
+}
+
+/** Car `index` of lane `l` of district `districtId` at `time` seconds, for `seed`. */
+export function carAt(districtId: string, l: MetaLane, index: number, time: number, seed: number): AgentPose {
+  return carPose(l, carStart(districtId, l, index, seed), time);
 }

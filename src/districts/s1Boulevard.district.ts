@@ -12,6 +12,9 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
+import { plantLife } from '../world/districtLife.ts';
+import { pathsOf } from '../world/roadgen/paths.ts';
+import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
@@ -66,6 +69,11 @@ export function roadsOf(index: number, sets: Chunk[]): District {
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
   return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+}
+
+/** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
+export function lifeOf(index: number, sets: Chunk[]): LifePaths {
+  return pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: () => 0 } });
 }
 
 /** Tan desert under the district until the terrain PR (streaming PR 11) brings the real ground: a flat quad, grain from a hash, not Math.random. */
@@ -188,6 +196,10 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
   plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas));
   yield 'lot lamps';
+
+  // people on the sidewalks and cars in the lanes, as pure functions of time (world/districtLife.ts; `?life=off` leaves them out)
+  plantLife(b, () => lifeOf(index, data.roads));
+  yield 'life';
 
   if (hasSign) {
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)

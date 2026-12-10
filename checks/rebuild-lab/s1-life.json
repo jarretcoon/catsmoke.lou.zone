@@ -1,0 +1,8 @@
+{ "_note": "S1 views for the people and cars (world/districtLife.ts), for scripts/rebuild-lab.mjs: run once with --life=off, once as is and once with --life=stress; the difference in calls and triangles is what the life costs. World metres (x east, y up, z south).", "views": [
+  {"id":"s1-life-side-street","time":"day","at":[-384.7,2.2,4540],"look":[-384.7,1.6,4700],"fov":62},
+  {"id":"s1-life-boulevard","time":"day","at":[14,2.4,4330],"look":[21,1.8,4200],"fov":62},
+  {"id":"s1-life-aerial-sunset-rd","time":"day","at":[-8,140,4700],"look":[-8,0,5150],"fov":60},
+  {"id":"s1-life-aerial-sunset-rd-night","time":"night","at":[-8,140,4700],"look":[-8,0,5150],"fov":60},
+  {"id":"s1-life-aerial-sign","time":"day","at":[-8,150,3250],"look":[-8,0,3700],"fov":60},
+  {"id":"s1-life-aerial-mandalay-rd","time":"day","at":[-8,140,2250],"look":[-8,0,2700],"fov":60}
+] }
