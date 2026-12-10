@@ -41,6 +41,11 @@ export const HEAD_R: [number, number, number] = [0.084, 0.117, 0.101];
 /** 0 = fixed colour (the part's own), else the person's colour for that slot. leg/sleeve: crowd only (trousers or skin, sleeve or skin, by the shader). */
 export const SLOT = { fixed: 0, skin: 1, top: 2, bottom: 3, shoe: 4, hair: 5, acc: 6, screen: 7, leg: 8, sleeve: 9 } as const;
 // `lamp` + n (n = 0…7) is a lit part: it glows by its own colour and blinks in pattern n (NPC material only, see npcMaterial)
+/**
+ * Crowd parts shown only on the people the shader's jewellery hash picks. No person has an option bit this high, so the vertex shader
+ * reads a part mask at or above 2^24 as which piece it is (a chain with a pendant, hoops, studs) instead of as option bits.
+ */
+export const JEWEL = { neck: 1 << 24, hoop: 1 << 25, stud: 1 << 26 } as const;
 export const FLAG = { none: 0, face: 1, print: 2, sole: 3, lamp: 4 } as const;
 /** Optional parts of the crowd body: each person turns a set of these on (bit = id - 1). */
 export const OPT = {
@@ -708,6 +713,25 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
   } else b.add(ell(0.022, 0.065, 0.04, 6, 4), fore, SLOT.skin, WHITE, hx, ey - 0.315, ez + 0.006);
 }
 
+/**
+ * Jewellery, near and mid only: a thin chain lying on the neckline (it follows the top of the shirt, so it is scaled with the torso)
+ * with a small pendant, gold hoops and studs in the ears. The shader's hash decides who wears which, gold or silver.
+ */
+function jewellery(b: Body): void {
+  if (b.lod > 1) return;
+  const was = b.opt;
+  const half: Array<[number, number, number]> = [[0, 1.424, 0.115], [0.035, 1.43, 0.107], [0.068, 1.447, 0.074], [0.08, 1.462, 0.034], [0.068, 1.472, -0.012], [0.045, 1.474, -0.05]];
+  const loop: Array<[number, number, number]> = [...half, [0, 1.475, -0.068], ...half.slice(1).reverse().map(([x, y, z]): [number, number, number] => [-x, y, z])];
+  b.opt = JEWEL.neck;
+  b.fixed(prim(`chain${b.lod}`, () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(loop.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'catmullrom', 0.5), Q(b, 40, 18, 0), 0.0032, Q(b, 4, 3, 3), true)), BONE.spine, 0xe2b13c, 0, 0, 0);
+  if (b.lod === 0) b.fixed(cyl(0.0125, 0.0125, 0.004, 10), BONE.spine, 0xe2b13c, 0, 1.409, 0.1235, Math.PI / 2 - 0.32);
+  b.opt = JEWEL.hoop;
+  if (b.lod === 0) for (const sd of [-1, 1]) b.fixed(torus(0.011, 0.0022, Math.PI * 2, 4, 14), BONE.head, 0xe2b13c, sd * 0.0885, HEAD_C[1] - 0.047, HEAD_C[2] - 0.012, 0, Math.PI / 2, 0);
+  b.opt = JEWEL.stud;
+  if (b.lod === 0) for (const sd of [-1, 1]) b.fixed(ell(0.0052, 0.0052, 0.0052, 7, 5), BONE.head, 0xe2b13c, sd * 0.0935, HEAD_C[1] - 0.034, HEAD_C[2] - 0.01);
+  b.opt = was;
+}
+
 /** One point of a shirt collar: a thin triangle, tip down, its inner edge at the middle of the neck. */
 function collarPoint(side: number): THREE.BufferGeometry {
   return prim(`collar${side}`, () => {
@@ -966,6 +990,7 @@ export function crowdBody(lod: number): Body {
   b.option(OPT.fanny, () => extras(b, { ...none, bag: 'fanny' }, SLOT.acc, WHITE));
   b.option(OPT.phone, () => extras(b, { ...none, phone: true }, SLOT.acc, WHITE));
   b.option(OPT.armLong, () => hood(b));
+  jewellery(b);
   props(b);
   return b;
 }
@@ -1621,6 +1646,26 @@ float pplWeave(vec3 rest, float fab) {
  */
 const CROWD_FOLD_GLSL = /* glsl */ `
 varying vec4 vFold;
+varying float vTat;
+// Tattoos, on the skin of an arm: kind 1 bands round the forearm, 2 a patterned patch on the upper arm, 3 a dense forearm sleeve,
+// 4 two rings round the upper arm. The ink is a dark blue-black laid over the skin tone (it shows less on dark skin, as it does).
+vec3 pplTattoo(vec3 skin, vec3 r, float v) {
+  float kind = floor(v + 0.01);
+  float sd = fract(v + 0.01);
+  if (sd > 0.2 && sd < 0.3 && r.x < 0.0) return skin;
+  if (sd > 0.45 && sd < 0.55 && r.x > 0.0) return skin;
+  float a = atan(r.z, abs(r.x) - 0.2);
+  float m = 0.0;
+  if (kind < 1.5) m = step(abs(fract((r.y - 0.84) * 21.0) - 0.5), 0.17) * step(0.84, r.y) * step(r.y, 1.04);
+  else if (kind < 2.5) {
+    // a zigzag armband between two rings
+    float zz = abs(fract(a * 1.9099) - 0.5);
+    m = max(step(abs(r.y - (1.265 + 0.034 * zz)), 0.0065), max(step(abs(r.y - 1.222), 0.0045), step(abs(r.y - 1.325), 0.0045)));
+  }
+  else if (kind < 3.5) m = step(0.7, fract(r.y * 31.0 + 0.4 * sin(a * 2.0 + r.y * 17.0))) * step(0.85, r.y) * step(r.y, 1.1);
+  else m = max(step(abs(r.y - 1.2), 0.007), step(abs(r.y - 1.238), 0.011));
+  return mix(skin, skin * vec3(0.3, 0.34, 0.46), 0.82 * clamp(m, 0.0, 1.0));
+}
 float pplFoldH(vec3 r, vec4 fo) {
   float k = fo.x;
   float sd = fo.w;
@@ -1686,6 +1731,7 @@ varying vec3 vBot;
 varying vec4 vHem;
 varying float vFade;
 varying vec4 vFold;
+varying float vTat;
 vec3 pplUnpack(float f) {
   float v = floor(f + 0.5);
   vec3 s = vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
@@ -1908,17 +1954,91 @@ void pplAnim() {
     bob *= 1.0 - lie; lean = mix(lean, 0.0, lie);
   }
 }
+// A person's own physique (the kind of body, not only how heavy), from a hash of their colours like the tailoring (so no roll of the
+// crowd's look moves): a = (shoulders, waist, hips, neck) and c = (arms, legs, jaw, gym), each 1.0 where the build alone puts them.
+// Men run lean, regular, athletic (broad shoulders, narrow waist), gym (thick neck and traps, big arms, a wide jaw) and soft (a rounder
+// middle); women run slim, hourglass, pear, athletic and apple. A heavy build never draws lean, a slight one never draws gym.
+void pplBody(out vec4 a, out vec4 c) {
+  a = vec4(1.0);
+  c = vec4(1.0);
+  if (iExtra.x > 0.001) return;
+  float f0 = fract(sin(iColA.y * 0.0000611 + iColA.z * 0.0001303 + iColA.x * 0.0000457 + 13.7) * 43758.5453);
+  float j1 = (fract(f0 * 211.3 + 0.37) - 0.5) * 0.06;
+  float j2 = (fract(f0 * 397.1 + 0.61) - 0.5) * 0.06;
+  float j3 = (fract(f0 * 571.9 + 0.13) - 0.5) * 0.06;
+  float h = iColB.z;
+  if (pplOn(${OPT.torsoF}.0)) {
+    float k = f0;
+    if (h > 1.22 && k < 0.24) k += 0.24;
+    if (k < 0.24) { a = vec4(0.96, 0.95, 0.97, 0.93); c = vec4(0.9, 0.92, 0.97, 0.0); }
+    else if (k < 0.48) { a = vec4(1.0, 0.87, 1.12, 0.98); c = vec4(1.0, 1.04, 1.0, 0.0); }
+    else if (k < 0.66) { a = vec4(0.95, 0.96, 1.2, 0.98); c = vec4(1.0, 1.14, 1.0, 0.0); }
+    else if (k < 0.86) { a = vec4(1.05, 1.0, 1.0, 1.04); c = vec4(1.08, 1.04, 1.0, 0.0); }
+    else { a = vec4(1.0, 1.1, 1.02, 1.0); c = vec4(1.04, 1.0, 1.0, 0.0); }
+  } else {
+    float k = f0;
+    if (h > 1.22 && k < 0.22) k += 0.22;
+    if (h < 1.0 && k > 0.77 && k < 0.85) k -= 0.1;
+    if (k < 0.22) { a = vec4(0.96, 0.95, 0.98, 0.92); c = vec4(0.9, 0.94, 0.97, 0.0); }
+    else if (k < 0.55) { a = vec4(1.0); c = vec4(1.0, 1.0, 1.0, 0.0); }
+    else if (k < 0.77) { a = vec4(1.11, 0.94, 0.98, 1.08); c = vec4(1.15, 1.05, 1.0, 0.0); }
+    else if (k < 0.85) { a = vec4(1.2, 1.0, 1.0, 1.38); c = vec4(1.4, 1.14, 1.12, 1.0); }
+    else { a = vec4(0.98, 1.09, 1.04, 1.04); c = vec4(1.0, 1.0, 1.0, 0.0); }
+  }
+  a.xyz += vec3(j1, j2, j3);
+  c.xy += vec2(j2, j3);
+}
+// Who wears what, from a hash of their colours (no random draws): x = a chain and pendant, y = hoop earrings, z = studs, w = silver, not gold.
+// About one man in eight and one woman in four wears a chain, one in thirty men and a quarter of women hoops, one in fourteen men and
+// a quarter of women studs (never hoops and studs together). Nobody under a teenager's height (iExtra.x) wears any.
+vec4 pplJewel() {
+  if (iExtra.x > 0.001) return vec4(0.0);
+  bool fem = pplOn(${OPT.torsoF}.0);
+  float g0 = fract(sin(iColA.y * 0.0000533 + iColA.z * 0.0001021 + iColA.x * 0.0000717 + 21.1) * 43758.5453);
+  float g1 = fract(g0 * 113.7 + 0.19);
+  float g2 = fract(g0 * 271.3 + 0.53);
+  float g3 = fract(g0 * 457.1 + 0.07);
+  vec4 r = vec4(0.0);
+  r.x = g1 < (fem ? 0.24 : 0.12) ? 1.0 : 0.0;
+  float e = fem ? 0.5 : 0.1;
+  if (g2 < e) r.y = g2 < e * (fem ? 0.5 : 0.3) ? 1.0 : 0.0;
+  if (g2 < e && r.y < 0.5) r.z = 1.0;
+  r.w = g3 < 0.38 ? 1.0 : 0.0;
+  return r;
+}
+// Tattoos: x = which (0 none, 1 to 4) plus where (0 both arms, 0.25 right arm only, 0.5 left arm only). More often on the men who train.
+float pplTat() {
+  if (iExtra.x > 0.001) return 0.0;
+  bool fem = pplOn(${OPT.torsoF}.0);
+  float t0 = fract(sin(iColA.y * 0.0000467 + iColA.z * 0.0000903 + iColA.x * 0.0001181 + 31.7) * 43758.5453);
+  float t1 = fract(t0 * 173.3 + 0.41);
+  float t2 = fract(t0 * 331.9 + 0.83);
+  vec4 pa, pc;
+  pplBody(pa, pc);
+  float pr = fem ? 0.07 : (pc.w > 0.5 ? 0.4 : 0.14);
+  if (t0 >= pr) return 0.0;
+  float kind = floor(t1 * 4.0) + 1.0;
+  return kind + (t2 < 0.45 ? 0.0 : t2 < 0.72 ? 0.25 : 0.5);
+}
 void pplBone(int bi, inout vec3 p, inout vec3 n) {
   float heft = iColB.z;
+  vec4 pa, pc;
+  pplBody(pa, pc);
   bool fem = pplOn(${OPT.torsoF}.0);
   // the build: girth and how far apart the limbs hang (as applyHeft does for NPCs)
   float side = (bi == 3 || bi == 4 || bi == 7 || bi == 8) ? 1.0 : -1.0;
   float shift = 0.0;
-  if (bi >= 3 && bi <= 6) shift = side * ((heft - 1.0) * 0.14 - (fem ? 0.016 : 0.0));
-  else if (bi >= 7) shift = side * (heft - 1.0) * 0.05;
-  if (bi <= 1) { p.x *= heft; p.z *= 0.3 + 0.7 * heft; }
+  if (bi >= 3 && bi <= 6) shift = side * ((heft - 1.0) * 0.14 - (fem ? 0.016 : 0.0) + (pa.x - 1.0) * 0.12);
+  else if (bi >= 7) shift = side * ((heft - 1.0) * 0.05 + (pa.z - 1.0) * 0.08);
+  if (bi <= 1) {
+    p.x *= heft; p.z *= 0.3 + 0.7 * heft;
+    // the physique: shoulders and the traps above them, the waist, the hips (one curve down both the torso and the pelvis, so they meet)
+    float sx = 1.0 + (pa.x - 1.0) * smoothstep(1.12, 1.36, p.y) + (pa.y - 1.0) * exp(-pow((p.y - 1.06) / 0.08, 2.0)) + (pa.z - 1.0) * smoothstep(1.05, 0.93, p.y) + (pa.w - 1.0) * 0.6 * smoothstep(1.36, 1.44, p.y);
+    p.x *= sx;
+    p.z *= 1.0 + (sx - 1.0) * 0.7;
+  }
   else if (bi >= 3) {
-    float g = 1.0 + (heft - 1.0) * 0.75;
+    float g = (1.0 + (heft - 1.0) * 0.75) * (bi <= 6 ? pc.x : pc.y);
     vec3 j = bi == 3 ? ${J(3)} : bi == 4 ? ${J(4)} : bi == 5 ? ${J(5)} : bi == 6 ? ${J(6)} : bi == 7 ? ${J(7)} : bi == 8 ? ${J(8)} : bi == 9 ? ${J(9)} : ${J(10)};
     p.xz = j.xz + (p.xz - j.xz) * g;
     p.x += shift;
@@ -1963,6 +2083,7 @@ vec4 pplTailor() {
   float f4 = fract(f1 * 93.3 + 0.53);
   float lk = sh ? (fem ? 0.07 * f2 : 0.06 + 0.2 * f2) : (fem ? 0.18 * f2 * f2 : 0.03 + 0.17 * f2);
   float tk = fem ? -0.04 + 0.11 * f3 : 0.26 * f3 * f3;
+  if (!fem && iExtra.x < 0.001) { vec4 pa3, pc3; pplBody(pa3, pc3); if (pc3.w > 0.5) tk = -0.03; }
   float hem = fem ? 0.6 + 0.16 * f4 : 0.42 + 0.17 * f4;
   float sl = fem ? 1.27 + 0.09 * f2 : 1.19 + 0.14 * f3;
   return vec4(lk, tk, hem, sl);
@@ -1990,6 +2111,12 @@ float pplSandal() {
 void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
+  if (pm >= 16777216) {
+    // jewellery: shown on the people the hash picks (JEWEL)
+    vec4 jw = pplJewel();
+    if ((pm == 16777216 && jw.x < 0.5) || (pm == 33554432 && jw.y < 0.5) || (pm == 67108864 && jw.z < 0.5)) { p = vec3(0.0, -50.0, 0.0); return; }
+    pm = 0;
+  }
   if (pm != 0 && (pm & int(iStyle.x + 0.5)) == 0) { p = vec3(0.0, -50.0, 0.0); return; }
   if (bi == 1 && pm == ${bit(OPT.armLong)}) {
     float hg = pplHood();
@@ -2011,6 +2138,16 @@ void pplPose(inout vec3 p, inout vec3 n) {
   if (kid > 0.001 && bi == 2) {
     // a child's head is big for the body (the instance scale makes the height): grow it about the neck
     p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
+  }
+  if (bi == 2 && iExtra.x < 0.001) {
+    // a thicker or slighter neck (its lower part: the skin that is not the face or an ear), and a wider or narrower jaw
+    vec4 pa2, pc2;
+    pplBody(pa2, pc2);
+    if (aPart.y > 0.5 && aPart.y < 1.5 && aPart.w < 0.5 && p.y < 1.5) {
+      float tn = smoothstep(1.5, 1.455, p.y);
+      p.xz = vec2(0.0, 0.004) + (p.xz - vec2(0.0, 0.004)) * (1.0 + (pa2.w - 1.0) * tn);
+    }
+    if (aPart.y > 0.5 && aPart.y < 1.5 && aPart.w > 0.5 && aPart.w < 1.5) p.x *= 1.0 + (pc2.z - 1.0) * smoothstep(${HEAD_C[1] - 0.025}, ${HEAD_C[1] - 0.09}, p.y);
   }
   if (bi == 2) {
     float hv = fract(sin(iStyle.y * 12.9898 + iColA.w * 0.000013 + iColA.x * 0.000007) * 43758.5453);
@@ -2100,6 +2237,7 @@ export function crowdMaterial(): CrowdMaterial {
         else if (pslot > 4.5 && pslot < 5.5) sc = pplUnpack(iColA.w);
         else if (pslot > 5.5 && pslot < 6.5) sc = pplUnpack(iColB.x);
         else if (pslot > 6.5 && pslot < 7.5) sc = vec3(0.04);
+        if (aPart.z > 16777000.0 && pplJewel().w > 0.5) sc = vec3(0.78, 1.0, 3.0);
         // legs and sleeves: cloth above the cut, skin below (trousers / shorts / bare; long / short / no sleeves)
         float cut = -10.0;
         vec4 ptd = pplTailor();
@@ -2143,7 +2281,8 @@ export function crowdMaterial(): CrowdMaterial {
         bool plft = position.x > 0.0;
         float pb1 = pfab > 2.5 && pfab < 3.5 ? (plft ? kL : kR) : pfab > 1.5 && pfab < 2.5 ? -(plft ? fL : fR) : 0.0;
         float pb2 = pfab > 2.5 && pfab < 3.5 ? max(-(plft ? tL : tR), 0.0) : pfab > 1.5 && pfab < 2.5 ? abs(plft ? aLx : aRx) : 0.0;
-        vFold = vec4(pfab, pb1, pb2, fract(sin(iStyle.y * 12.9898 + iColA.y * 0.000013 + iColA.z * 0.0000071) * 43758.5453));`
+        vFold = vec4(pfab, pb1, pb2, fract(sin(iStyle.y * 12.9898 + iColA.y * 0.000013 + iColA.z * 0.0000071) * 43758.5453));
+        vTat = pslot > 8.5 ? pplTat() : 0.0;`
       );
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL + CROWD_FOLD_GLSL + (printAtlas ? CROWD_PRINT_GLSL : ''))
@@ -2154,7 +2293,10 @@ export function crowdMaterial(): CrowdMaterial {
         float pfw = 1.0;
         if (vFade > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFade) discard;
         if (vHem.x > 0.5 && vRest.y < vHem.x) diffuseColor.rgb = vRest.y > vHem.x - 0.016 ? vBot * 0.18 : vBot;
-        else if (vRest.y < vCut) diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
+        else if (vRest.y < vCut) {
+          diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
+          if (vTat > 0.5) diffuseColor.rgb = pplTattoo(diffuseColor.rgb, vRest, vTat);
+        }
         else {
           bool bare = false;
           if (vHem.z > 0.2 && vRest.z > 0.0 && vRest.y > 1.4) {
