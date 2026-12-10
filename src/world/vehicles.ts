@@ -1006,13 +1006,42 @@ function roofAtZ(s: Spec, z: number): number {
   return s.roof;
 }
 
+/**
+ * Lou at the wheel (his Drive clip measured in car space, from the seat point he is placed at): ears 0.89 above it, the head centre 0.70 up and
+ * 0.21 ahead, the front paws 0.46 up and 0.33 ahead. He sits as far forward as the old seat did, then as far back as it takes for the head and
+ * ears to be under the roof with a hand's width to spare (a raked screen starts well behind the old seat, and his head went through it), and
+ * no lower than keeps his face above the door sill.
+ */
+const LOU_EARS = 0.89;
+const LOU_HEAD_Y = 0.7;
+const LOU_HEAD_FRONT = 0.34;
+function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
+  const yMax = s.roof - 0.03 - LOU_EARS; // ears just under the roof
+  const yWant = Math.min(y0, yMax);
+  let best: THREE.Vector3 | null = null;
+  for (let z = z0; z > z0 - 1.4; z -= 0.02) {
+    const y = Math.min(y0, roofAtZ(s, z + LOU_HEAD_FRONT) - 0.03 - LOU_EARS);
+    if (y + LOU_HEAD_Y < s.belt + 0.12) continue; // the face has to clear the sill
+    if (y >= yWant - 0.05) return V(0.42, y, z);
+    best ??= V(0.42, y, z);
+  }
+  return best ?? V(0.42, y0, z0);
+}
+/** Where a kind's driver sits before the roof is taken into account: the old seat. */
+function louBase(s: Spec, kind: BodyKind): [number, number] {
+  if (s.seat) return [s.seat[1], s.seat[2]];
+  if (kind === 'van') return [s.belt - 0.3, s.ws0 - 0.83];
+  return [s.belt - 0.3, (s.posts[0] ?? 0) + 0.45];
+}
+
 /** Seats, dash, wheel (and a Waymo's rider screens); returns where a back-seat rider sits (rear right). */
-function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
+function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THREE.Vector3 {
   const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
-  const zF = s.seat ? s.seat[2] - 0.45 : (s.posts[0] ?? 0);
+  const lou = louSeatAt(s, ...louBase(s, kind));
   const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
+  const zF = Math.max(lou.z - 0.45, zR + 0.55); // the front seats, the driver's under Lou
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   // nothing of the interior may come through the roof or the rear glass of a low or sloped body
   const headY = (y: number, h: number, z: number) => Math.min(y, roofAtZ(s, z) - 0.06 - h / 2);
@@ -1026,16 +1055,18 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
     p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56 * ks, 0.13), 0, s.belt + 0.33 * ks - 0.28 * ks, z, -0.2);
     for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, headY(s.belt + 0.42, 0.17, z - 0.08), z - 0.08);
   }
-  // the dash must stay under the glass: its front edge goes where the raked screen is 0.14 above the belt, never further forward than before
+  // the wheel is where his paws land (0.46 up, 0.33 ahead of the seat point); its rim, tilted back, may not touch the glass above it
+  const zw = lou.z + 0.36;
+  const yw = Math.min(lou.y + 0.41, roofAtZ(s, zw + 0.1) - 0.03 - 0.17);
+  // the dash sits ahead of the wheel and stays under the glass: its front edge goes where the raked screen is 0.14 above the belt
   const zStar = s.ws0 - (0.14 / Math.max(0.1, s.roof - s.belt)) * (s.ws0 - s.ws1);
-  const zd = Math.min(wsAt(s, s.belt) - 0.2, zStar - 0.2);
+  const zd = Math.max(Math.min(wsAt(s, s.belt) - 0.2, zStar - 0.2), zw + 0.13);
   p.add(dark, new THREE.BoxGeometry(halfIn * 2, 0.14, 0.4), 0, s.belt + 0.05, zd);
   p.raw(lamps, aquad(V(0, s.belt + 0.17, zd - 0.205), ...BACK(0.15, 0.075), R.screenMap));
-  // the wheel: its rim, tilted back, may not touch the glass above it
-  const zw = zd - 0.32;
-  const yw = Math.min(s.belt + 0.22, roofAtZ(s, zw + 0.09) - 0.03 - 0.19);
-  p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.42, yw, zw, 0.38);
-  p.add(dark, new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), 0.42, (s.belt + 0.1 + yw) / 2, zd - 0.17, 1.2);
+  if (kind !== 'ojai') {
+    p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.4, yw, zw, 0.38);
+    strut(p, dark, V(0.4, s.belt + 0.08, zd - 0.2), V(0.4, yw - 0.02, zw + 0.02), 0.045, 0.045);
+  }
   return V(-0.42, s.belt - 0.14, (zF + zR) / 2 - 0.04);
 }
 
@@ -1125,7 +1156,7 @@ function rideGeo(model: RideModel, brand: RideBrand): RideGeo {
   if (hit) return hit;
   const s = SPECS[model];
   const p = buildBody(s, model, true);
-  const seat = cabinInterior(p, s, brand);
+  const seat = cabinInterior(p, s, brand, model);
   let kit: ReturnType<typeof waymoKit> | null = null;
   if (brand === 'waymo') kit = waymoKit(p, s, paintMat(0xffffff));
   else tradeDress(p, s, brand);
@@ -1670,7 +1701,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   if (cached) return cached;
   const s = SPECS[kind];
   const p = kind === 'bus' ? buildBusBody(s, open, apart) : kind === 'moto' ? buildMotoBody(s, open, apart) : buildBody(s, kind, open, apart);
-  if (open && kind !== 'bus' && kind !== 'moto') cabinInterior(p, s, 'uber');
+  if (open && kind !== 'bus' && kind !== 'moto') cabinInterior(p, s, 'uber', kind);
   const extra = new Parts();
   const paint = paintMat(0xffffff);
   const trim = TRIM();
@@ -1962,8 +1993,8 @@ export function buildCargoVan(color: number): { group: THREE.Group; length: numb
 /** Where Lou stands at the wheel of an open-cabin car (car space): the driver's side, sunk into the seat well so the head and shoulders show, between the seat back and the wheel. */
 export function driverSeat(kind: CarKind): THREE.Vector3 {
   const s = SPECS[kind];
-  if (s.seat) return V(...s.seat);
-  return V(0.42, s.belt - 0.3, s.posts[0] + 0.45);
+  if (kind === 'moto' || kind === 'bus') return V(...s.seat!); // no roof over a rider; the bus has its own cab
+  return louSeatAt(s, ...louBase(s, kind));
 }
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
@@ -1974,7 +2005,7 @@ export function canOpenCar(kind: CarKind): boolean {
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
 export function chaseSeat(kind: 'van' | 'cop'): THREE.Vector3 {
   const s = SPECS[kind];
-  return V(0.42, s.belt - 0.3, kind === 'cop' ? s.posts[0] + 0.45 : s.ws0 - 0.83);
+  return louSeatAt(s, ...louBase(s, kind));
 }
 
 /** Metro cruiser (black & white, light bar) or the Animal Control truck; `lights` flash red / blue. `open` leaves the cabin see-through, for when Lou takes it. */
