@@ -48,7 +48,7 @@ export interface PlaceLook {
 /** Per OSM footprint (or traced id). Colours and heights from the reference photos in notes look/references/S2 (estimates, said so in the PR). */
 export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // AMC Town Square 18: a big cinema box, dark grey louvre and mesh wall (the photo in notes look/references/S2/amc-town-square-18; its colour-block glass corners are not built)
-  'way/172739681': { modern: true, facade: 'panel', wall: 0x74777c, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
+  'way/172739681': { modern: true, facade: 'panel', wall: 0xaeb3b9, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
   // Whole Foods: light warm-grey concrete panels (the photo in notes look/references/S2/whole-foods-market), a taller curved entrance, dark teal glazing
   'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xdcdcda, height: 11, lit: 0.15, plain: true },
   // Saks Off 5th, permanently closed in 2026: smooth cream wall, black coping, dark front, nothing lit
@@ -60,7 +60,7 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // Tommy Bahama's: stacked-stone front, rust brown, dark flat canopy
   'way/206891029': { modern: true, facade: 'shop', wall: 0x8a5b45, roof: 0x4a4a4c, height: 5.2, lit: 0.6 },
   // Broken Yolk: dark brown vertical boards, white fascia
-  'way/1126369523': { modern: true, facade: 'panel', wall: 0x59402f, roof: 0xe8e8e4, height: 6, lit: 0.6, plain: true },
+  'way/1126369523': { modern: true, facade: 'panel', wall: 0x7b5a40, roof: 0xe8e8e4, height: 6, lit: 0.6, plain: true },
   // Total Wine: sand stucco box
   'way/603129565': { modern: true, facade: 'panel', wall: 0xd2b891, roof: 0xe8e4da, height: 8, lit: 0.4, plain: true },
   // Sleep Number and Verizon: small modern retail pads on the east lot (building=hotel in OSM for the first: a shop, so a flat-roofed box with shop glass)
@@ -104,7 +104,7 @@ export const PLACES: S2Place[] = [
   { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 8, h: 2, y: 9.5, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
   { id: 'element', name: 'Element by Marriott Las Vegas Airport', way: 'traced/element', x: -510, z: 5079, face: 'S', art: 'element', w: 6, h: 1.5, y: 14.2, door: { w: 8, h: 3.6, color: 0x2e3a44 }, src: 'Google Maps point 6575' },
   { id: 'popstroke', name: 'PopStroke', way: 'traced/popstroke', x: -420, z: 5390, face: 'N', art: 'popstroke', w: 6.4, h: 1.6, y: 5.6, src: 'OSM way 1316169081; Google Maps point 6617' },
-  { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 5.6, h: 1.4, y: 3.5, src: 'OSM way 206891029' },
+  { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 9, h: 2.25, y: 3.5, src: 'OSM way 206891029' },
   { id: 'raiders', name: 'Raiders Preview Center', way: 'way/206891033', x: -329, z: 5182, face: 'auto', art: 'raiders', w: 4.8, h: 1.2, y: 4.7, src: 'OSM way 206891033' },
   { id: 'brio', name: 'Brio Tuscan Grille', way: 'way/206891043', x: -295, z: 5190, face: 'auto', art: 'brio', w: 4.4, h: 1.1, y: 4.7, src: 'OSM way 206891043' },
   { id: 'texas', name: 'Texas de Brazil', way: 'way/206891067', x: -241, z: 4968, face: 'S', art: 'texas', w: 6, h: 1.5, y: 6.6, src: 'OSM way 206891067' },

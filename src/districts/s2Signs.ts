@@ -131,7 +131,7 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
       return;
     }
     case 'ulta': // the orange wordmark
-      line('ULTA BEAUTY', w / 2, h / 2, w * 0.92, h * 0.74, '#f26b21');
+      line('ULTA BEAUTY', w / 2, h / 2, w * 0.92, h * 0.74, '#ff7417');
       return;
     case 'totalwine': { // red serif Total Wine around purple grapes, blue SPIRITS - BEER & MORE under it (S2/total-wine)
       line('Total', w * 0.235, h * 0.36, w * 0.34, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
@@ -146,7 +146,7 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
       return;
     }
     case 'brokenyolk': { // an orange-red egg with a blue wave, 'Broken Yolk Cafe' in blue rounded capitals (S2/broken-yolk-cafe)
-      g.fillStyle = '#e4572e';
+      g.fillStyle = '#ff6a2e';
       g.beginPath();
       g.ellipse(h * 0.52, h * 0.46, h * 0.3, h * 0.38, 0, 0, Math.PI * 2);
       g.fill();
@@ -162,7 +162,7 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     }
     case 'verizon': { // white board, red lowercase verizon and a check mark
       board('#ffffff', '#d9d9d9');
-      line('verizon', w * 0.46, h / 2, w * 0.7, h * 0.56, '#cd040b', 'bold');
+      line('verizon', w * 0.46, h / 2, w * 0.7, h * 0.56, '#111111', 'bold');
       g.strokeStyle = '#cd040b';
       g.lineWidth = Math.max(3, h * 0.1);
       g.lineJoin = 'round';
