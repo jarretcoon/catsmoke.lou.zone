@@ -1681,25 +1681,43 @@ def build_lids(lid_mat, rim_mat):
 
 
 def build_nose():
-    leather = make_mat("NoseLeather", srgb_to_lin((0.69, 0.44, 0.40)), roughness=0.36, spec=0.6)   # brick pink
+    leather = make_mat("NoseLeather", srgb_to_lin((0.66, 0.41, 0.38)), roughness=0.24, spec=0.8)   # brick pink, wet (12-10: a little darker and glossier, as in the photo)
     nostril = make_mat("Nostril", srgb_to_lin((0.09, 0.05, 0.05)), roughness=0.5)
     rim = make_mat("NoseRim", srgb_to_lin((0.12, 0.08, 0.07)), roughness=0.45)
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1.0)
+    bmesh.ops.create_uvsphere(bm, u_segments=40, v_segments=28, radius=1.0)
     for v in bm.verts:
         u = v.co.copy()
         wf = 0.34 + 0.66 * ((u.z + 1.0) / 2.0) ** 0.65   # a wide top tapering to a point (his photo)
         p = Vector((0.0222 * u.x * wf, 0.0105 * u.y, 0.0138 * u.z))
+        front = 1.0 if u.y < 0 else 0.0
         # philtrum notch at the bottom centre
         p.y += 0.0025 * math.exp(-((u.x / 0.18) ** 2 + ((u.z + 0.95) / 0.25) ** 2))
-        for sx in (1, -1):
-            g = math.exp(-(((u.x - 0.60 * sx) / 0.22) ** 2 + ((u.z + 0.30) / 0.26) ** 2)) * (1.0 if u.y < 0 else 0.0)
-            p.y += 0.0050 * g
-            v.tag = v.tag or g > 0.22
+        # 12-10 (nose): the groove down the middle that splits his nose into two lobes at the bottom (photo), deepest low down
+        p.y += 0.0024 * front * math.exp(-(u.x / 0.06) ** 2) * (0.35 + 0.65 * smooth01(0.6, -0.9, u.z))
         v.co = p
-    for f in bm.faces:
-        if all(v.tag for v in f.verts):
+    # 12-10 (nose): the nostrils are flat dark ellipsoids sunk into the leather, so their edges are smooth curves (the old ones were
+    # a few quads of the sphere tagged black, which read as saw teeth up close). Each is a slanted slit, high and wide, curling down
+    # towards the centre; plus a thin dark wedge at the bottom tip, as in the photo
+    def surf(ux, uz):
+        uy = -math.sqrt(max(0.0, 1.0 - ux * ux - uz * uz))
+        wf = 0.34 + 0.66 * ((uz + 1.0) / 2.0) ** 0.65
+        return Vector((0.0222 * ux * wf, 0.0105 * uy, 0.0138 * uz))
+    pieces = []
+    for sx in (1, -1):
+        pieces.append((surf(0.50 * sx, -0.20), (0.0072, 0.0016, 0.0026), Matrix.Rotation(math.radians(-34.0 * sx), 4, "Y")))
+    pieces.append((surf(0.0, -0.80), (0.0012, 0.0016, 0.0034), Matrix.Identity(4)))
+    for c, (ra, rb, rc), rot in pieces:
+        bm3 = bmesh.new()
+        bmesh.ops.create_uvsphere(bm3, u_segments=16, v_segments=10, radius=1.0)
+        for v3 in bm3.verts:
+            q = rot @ Vector((v3.co.x * ra, v3.co.y * rb, v3.co.z * rc))
+            v3.co = q + c + Vector((0.0, 0.0005, 0.0))
+        nmap = [bm.verts.new(v3.co) for v3 in bm3.verts]
+        for f3 in bm3.faces:
+            f = bm.faces.new([nmap[v3.index] for v3 in f3.verts])
             f.material_index = 1
+        bm3.free()
     mw = Matrix.Translation(NOSE_C) @ Euler((math.radians(NOSE_TILT), 0, 0)).to_matrix().to_4x4()
     bmesh.ops.transform(bm, matrix=mw, verts=bm.verts)
     # dark outline: a slightly larger shell behind the leather
