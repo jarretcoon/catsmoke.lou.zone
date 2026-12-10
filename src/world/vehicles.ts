@@ -6,6 +6,8 @@ import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
+import { buildKitBody } from './carKit';
+import { limoKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -586,7 +588,20 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   const rz = -s.L / 2;
   const hw = s.W / 2;
 
+  // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
+  const kit = kind === 'limo';
+  if (kit) {
+    const k = buildKitBody(limoKit(s), open);
+    for (const g of k.paint) p.raw(paint, g);
+    for (const g of k.glass) p.raw(open ? smoke : glass, g);
+    for (const g of k.trim) p.raw(trim, g);
+    for (const g of k.bright) p.raw(bright, g);
+    for (const g of k.dark) p.raw(std(0x1d1e22, 0.92), g);
+  }
   // Body shell (with real wheel arches) and the cabin (tapered for tumblehome)
+  if (kit) {
+    // built above
+  } else {
   p.raw(paint, smooth(extrudeSide(bodyShape(s), s.W, 0.07)));
   if (open) {
     openCabin(p, s, paint, trim, kind === 'ojai');
@@ -604,13 +619,14 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
     const cab = extrudeSide(cabinShape(s), s.W - 2 * s.tumble, 0.08);
     p.raw(paint, smooth(cab));
   }
+  }
 
   // ---- glass: windshield, rear window, side windows split at the pillars
   const yb = s.belt + 0.05;
   const yt = s.roof - 0.09;
   const wsZ = (y: number) => lerp(s.ws0, s.ws1, (y - s.belt) / (s.roof - s.belt));
   const rwZ = (y: number) => lerp(s.rw0, s.rw1, (y - s.belt) / (s.roof - s.belt));
-  {
+  if (!kit) {
     const n = V(0, s.ws0 - s.ws1, s.roof - s.belt).normalize();
     const off = n.clone().multiplyScalar(0.012);
     const y0 = s.belt + 0.03;
@@ -628,7 +644,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   const frontEdge = (y: number) => wsZ(y) - 0.11;
   const rearEdge = (y: number) => (kind === 'van' ? s.rw0 + 0.12 : rwZ(y) + 0.11);
   const cuts = [-Infinity, ...s.posts, Infinity];
-  for (const side of [-1, 1]) {
+  for (const side of kit ? [] : [-1, 1]) {
     const nx = V(side, 0, 0);
     for (let i = 0; i < cuts.length - 1; i++) {
       const a = cuts[i] + (i === 0 ? 0 : 0.07);
