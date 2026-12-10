@@ -33,6 +33,7 @@ export function pchip(tbl: Table): (x: number) => number {
   const n = tbl.length;
   const xs = tbl.map((p) => p[0]);
   const ys = tbl.map((p) => p[1]);
+  for (let i = 1; i < n; i++) if (!(xs[i] > xs[i - 1])) throw new Error(`pchip: table x must ascend (${xs[i - 1]} then ${xs[i]})`);
   if (n === 1) return () => ys[0];
   const d: number[] = [];
   const m: number[] = new Array(n).fill(0);
