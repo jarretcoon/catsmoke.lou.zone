@@ -149,7 +149,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 // The same random numbers on every run (the world builds and the sim rolls the same way), and `__reseed` puts the
 // stream back at its start before each view. The page clock is frozen with the game loop (see `__game.freeze`).
-await page.addInitScript(() => {
+const pinnedPage = () => {
   window.__freezeEarly = true; // the game loop never starts: see `__game.freeze`
   const stream = (s) => {
     let a = s >>> 0;
@@ -166,7 +166,8 @@ await page.addInitScript(() => {
   window.__reseed = (s = 1) => {
     next = stream(s);
   };
-});
+};
+await page.addInitScript(pinnedPage);
 const errors = [];
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
@@ -400,22 +401,39 @@ try {
 
     // Lou inside (scripts/louInside.mjs): he takes every kind of vehicle the world offers with a real G, and the top of his head (ear tips and all, as drawn)
     // must have a roof over it: each vertex of it is ray-cast straight up against the vehicle's own triangles. A bike has no roof and is left out.
+    // In a page of its own that is never reset: in a page that `resetSim` has been through, Lou's Drive pose measured 4 cm higher (a sedan's ear came out
+    // through its roof in the check and in no live page; the cause was not chased), and what the views leave behind has no place in a measure of how he sits.
+    // The same random stream and frozen clock as the views, one load more (about a minute of shard 1).
+    let lp = null;
     try {
-      const names = await page.evaluate(louInsideNames);
+      lp = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+      await lp.addInitScript(pinnedPage);
+      lp.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+      });
+      lp.on('pageerror', (e) => errors.push(String(e)));
+      await lp.goto(url, { waitUntil: 'load' });
+      await lp.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
+        timeout: cfg.maxLoadSeconds * 1000,
+        polling: 500,
+      });
+      await lp.click('#btn-new-game');
+      await lp.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });
+      await lp.keyboard.press('Escape');
+      await lp.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
+      await lp.evaluate(() => window.__game.freeze());
+      const names = await lp.evaluate(louInsideNames);
       let inside = 0;
-      // the first G of a page takes longer to settle into Lou's Drive pose (the first car is built and compiled behind it): take it once for nothing
-      if (names.length) await page.evaluate(louInsideOne, names[0]);
       for (const name of names) {
-        const r = await page.evaluate(louInsideOne, name);
-        // a WARNING for now: in this frozen page Lou's hop into some seats (a sedan's, a tug's) has not finished when the picture is taken, which no run of the same
-        // measure in a live page shows (scripts/louInside.mjs passes there for every kind, and fails every car kind on the old seat); it becomes a failure once the hop is understood
-        for (const pr of r.problems) warnings.push(`Lou inside: the ${name} ${pr}. Lou must sit completely inside every vehicle he drives (src/world/vehicles.ts louSeatAt, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
+        const r = await lp.evaluate(louInsideOne, name);
+        for (const pr of r.problems) failures.push(`Lou inside: the ${name} ${pr}. Lou must sit completely inside every vehicle he drives (src/world/vehicles.ts louSeatAt, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
         if (!r.problems.length) inside++;
       }
-      await page.evaluate(() => window.__game.resetSim());
       console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof`);
     } catch (e) {
-      warnings.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
+      failures.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
+    } finally {
+      await lp?.close().catch(() => {});
     }
   }
 
