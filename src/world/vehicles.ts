@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
-import { limoKit, suvKit, sedanKit, pickupKit, truckKit, taxiKit, ipaceKit, ojaiKit } from './carKitSpecs';
+import { limoKit, suvKit, sedanKit, pickupKit, sportKit, truckKit, taxiKit, ipaceKit, ojaiKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -499,7 +499,7 @@ const SPECS: Record<BodyKind, Spec> = {
   limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.55, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.4, -1.3, -0.2, 0.85], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6], kit: true },
   // Chevrolet Tahoe: a tall hood, a raked screen, a squared-off tail with an upright liftgate
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08, kit: true },
-  sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.27, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
+  sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.27, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16, kit: true },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
   ipace: { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14, kit: true, wheel: 'dark' },
@@ -601,7 +601,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
   const kit = s.kit === true;
   if (kit) {
-    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' || kind === 'cop' ? sedanKit(s) : kind === 'taxi' ? taxiKit(s) : kind === 'pickup' ? pickupKit(s) : kind === 'truck' ? truckKit(s) : kind === 'ipace' ? ipaceKit(s) : kind === 'ojai' ? ojaiKit(s) : limoKit(s), open);
+    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' || kind === 'cop' ? sedanKit(s) : kind === 'taxi' ? taxiKit(s) : kind === 'pickup' ? pickupKit(s) : kind === 'truck' ? truckKit(s) : kind === 'sport' ? sportKit(s) : kind === 'ipace' ? ipaceKit(s) : kind === 'ojai' ? ojaiKit(s) : limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
     for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
@@ -1038,6 +1038,33 @@ function pickupFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   p.raw(lamps, aquad(V(0, 0.5, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
 }
 
+/** The sports coupé's face: slim swept lamps with a bright DRL, a wide black intake with a bar, side vents, a splitter. */
+function sportFace(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  for (const side of [-1, 1]) {
+    const a = side * 0.2;
+    p.add(trim, new THREE.BoxGeometry(0.5, 0.06, 0.06), side * 0.62, 0.5, fz - 0.03, 0, 0, a);
+    p.raw(lamps, aquad(V(side * 0.62, 0.502, fz + 0.002), ...tiltFront(0.22, 0.02, a), R.head));
+    p.raw(lamps, aquad(V(side * 0.6, 0.47, fz + 0.002), ...tiltFront(0.18, 0.005, a), R.white));
+    p.add(trim, trapPrism(0.22, 0.16, 0.12, 0.05), side * 0.78, 0.33, fz - 0.03);
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.5, fz - 0.3), ...SIDE(side, 0.05, 0.02), R.amber));
+  }
+  p.add(trim, trapPrism(0.86, 0.74, 0.14, 0.07), 0, 0.36, fz - 0.016);
+  p.add(bright, new THREE.BoxGeometry(0.74, 0.01, 0.03), 0, 0.37, fz + 0.026);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.34, 0.045, 0.2, 1, 0.02), 0, 0.27, fz - 0.07);
+  p.raw(lamps, aquad(V(0, 0.4, fz + 0.026), ...FRONT(0.15, 0.06), R.plate));
+}
+
+/** The coupé's tail: one thin lamp bar across the deck, a black diffuser with the plate, the exhaust tips are in the extras. */
+function sportRear(p: Parts, s: Spec, trim: THREE.Material, lamps: THREE.Material): void {
+  const rz = -s.L / 2;
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.34, 0.09, 0.06, 1, 0.025), 0, s.deck - 0.1, rz + 0.01);
+  p.raw(lamps, aquad(V(0, s.deck - 0.1, rz - 0.024), ...BACK((s.W - 0.4) / 2, 0.03), R.tail));
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.45, 0.16, 0.12, 1, 0.04), 0, 0.42, rz + 0.01);
+  p.raw(lamps, aquad(V(0, 0.6, rz - 0.01), ...BACK(0.15, 0.075), R.plate));
+}
+
 /** The box truck's flat cab-over face: square lamps at the corners, the barred grille between them, a black bumper with the plate. */
 function truckFace(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
   const fz = s.L / 2;
@@ -1100,6 +1127,12 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   if (kind === 'truck') {
     truckFace(p, s, bright, trim, lamps);
     kitSides(p, s, paint, bright, trim, lamps, { handles: [s.ws0 - 0.55], shuts: [s.ws0 - 0.1, s.rw0 + 0.1], mirrorZ: s.ws0, noMirror: true, flare: { r: 0.07, w: 0.06 } });
+    return;
+  }
+  if (kind === 'sport') {
+    sportFace(p, s, bright, trim, lamps);
+    sportRear(p, s, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [-0.5], shuts: [s.ws0 - 0.08, -0.9], mirrorZ: s.ws0 - 0.05, mirror: { w: 0.11, h: 0.1, d: 0.2 }, flare: { r: 0.04, w: 0.03 } });
     return;
   }
   if (kind === 'pickup') {
