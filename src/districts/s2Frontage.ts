@@ -5,7 +5,7 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, addStoneBlock, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
@@ -72,7 +72,11 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
       if (look.name.startsWith(MODERN_PREFIX)) {
         // the plain boxes (no window picture) get the cladding-panel dressing; the ones with a picture of their own keep it
         if (look.name.endsWith('traced/element')) addPanelHotel(parts, ring, look.height, 5);
-        else if (look.plain) addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+        else if (look.plain) {
+          addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+          // the north 55 m of the AMC block is the Guitar Center: cream stone panels (photo notes look/references/S2/guitar-center)
+          if (look.name === `${MODERN_PREFIX}-way/172739681`) addStoneBlock(parts, ring, look.height, GUITAR_CENTER_NORTH_M, GUITAR_CENTER_WALL);
+        }
         // the retail pads (shop glass, no tile) get the flat bronze canopy over the walk
         else if (look.facade === 'shop') {
           addPadCanopy(parts, ring, look.height, streets);
@@ -80,10 +84,15 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
         }
         return;
       }
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true });
+      // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033' });
     },
   };
 }
+
+/** The Guitar Center is the north end of the AMC block (OSM way 172739681): 55 m of it, in the cream limestone-coloured panels of its photo. */
+export const GUITAR_CENTER_NORTH_M = 55;
+export const GUITAR_CENTER_WALL = 0xe6d3a6;
 
 /** The pavement of the shopping core: a 60 m ribbon of concrete and a 28 m ribbon of brick-red along each street (vertex colour, no picture) that the roads cover where they run. */
 export const PLAZA_HALF_WIDTH_M = 30;

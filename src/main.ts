@@ -5,7 +5,7 @@ import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
 import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
-import { startStats } from './stats';
+import { startStats, statsNote } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
@@ -28,8 +28,10 @@ import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
 import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
+import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
 import { moveCat } from './catPhysics';
+import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
@@ -58,7 +60,7 @@ import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
-import { mountLookSettings } from './lookSettings';
+import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -272,7 +274,7 @@ function applyQuality(): void {
   world.setFarTraffic(deviceClass() === 'desktop' ? tier.farCars : 0); // the Boulevard's traffic stream: desktop-class devices only, none on a phone or tablet at any level
   dynCullScale = tier.dynCull;
   viewer.crowdScale = tier.crowd;
-  setFurQuality(quality);
+  setFurQuality(furQualityFor(quality, deviceClass())); // shell fur: desktop-class devices only for now (src/furGate.ts)
   anisotropy.set(tier.anisotropy);
   setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
@@ -366,7 +368,8 @@ let vapeChargeStart = -1;
 let trickCooldown = 0;
 let airTime = 0;
 let peakY = 0;
-const rag = { active: false, t: 0, spin: new THREE.Vector3(), lastVy: 0 };
+/** A hit (car, bus) tumbles Lou as a ragdoll; the Z key is a 'flop': he drops onto his side and rests until he is moved (kind). */
+const rag = { active: false, kind: 'hit' as 'hit' | 'flop', t: 0, spin: new THREE.Vector3(), lastVy: 0, thud: 0 };
 const cigMeshes: THREE.Mesh[] = [];
 const vapeMeshes: THREE.Mesh[] = [];
 const tmpV = new THREE.Vector3();
@@ -786,6 +789,7 @@ function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }
 function emit(event: MissionEvent, data: Record<string, unknown> = {}): void {
+  if (event === 'abc-buy') statsNote('ev', 'shop'); // the stats count it (src/stats.ts); the cosmetics bought come from the save's own counts
   missions.emit(event, data, missionCtx());
 }
 
@@ -823,18 +827,32 @@ function impound(kind: 'ac' | 'cop'): void {
 function startRagdoll(launch?: THREE.Vector3): void {
   if (riding) return;
   rag.active = true;
+  rag.kind = 'hit';
   rag.t = 0;
   if (launch) catVelocity.copy(launch);
   rag.spin.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
   isGrounded = false;
 }
+/** The Z key: a dramatic flop. No launch and no spin: the Flop clip is the whole thing (a hop, a roll onto his side, a thud, then he breathes and swishes his tail). */
+function startFlop(): void {
+  if (riding) return;
+  rag.active = true;
+  rag.kind = 'flop';
+  rag.t = 0;
+  rag.thud = 0.4; // the clip lands on its side about here: a soft thump
+  rag.spin.set(0, 0, 0);
+  catVelocity.x *= 0.3;
+  catVelocity.z *= 0.3;
+}
 function endRagdoll(): void {
   if (!rag.active) return;
   rag.active = false;
+  rag.kind = 'hit';
+  rag.thud = 0;
   if (catModel) {
     catModel.rotation.set(0, 0, 0);
-    // the flop lifts his body 0.12 m while he lies there: every way out of it puts that back, not only the one that waits for him to stop (getting up
-    // with [Z] left it, and he sat 0.12 m high for good: on foot unnoticed, in a car with his head through the roof)
+    // a hit or a flop can lift his body 0.12 m while he lies there: every way out of it puts that back, not only the one that waits for him to stop
+    // (getting up early left him 0.12 m high for good: on foot unnoticed, in a car with his head through the roof)
     catModel.position.y = 0;
   }
 }
@@ -1833,11 +1851,12 @@ window.addEventListener('keydown', (e) => {
       if (rag.active) endRagdoll();
       else if (driving.active || riding || restaurants.cat.state === 'eating') notNow('flop');
       else {
-        startRagdoll(new THREE.Vector3(catVelocity.x, Math.max(catVelocity.y, 2.5), catVelocity.z));
+        startFlop();
         degen.add(10, 'Dramatic Flop');
       }
       break;
     case 'KeyM': {
+      statsNote('feat', 'map');
       const label = minimap.cycle();
       const map = $('minimap');
       // on a portrait phone the map lives in Lou's phone (CSS hides the radar): say so instead of naming a size nobody can see
@@ -1845,9 +1864,11 @@ window.addEventListener('keydown', (e) => {
       break;
     }
     case 'KeyN':
+      statsNote('feat', 'sound');
       showToast(ambience.toggle() ? '🔊 Background sound on' : '🔇 Background sound off');
       break;
     case 'KeyJ':
+      statsNote('feat', 'goals');
       goalsPopover.togglePopover();
       break;
     case 'KeyL':
@@ -2223,7 +2244,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
     if (isGrounded) {
-      const f = Math.max(0, 1 - dt * (rag.active ? 2.5 : 6));
+      const f = Math.max(0, 1 - dt * (rag.active && rag.kind === 'hit' ? 2.5 : 6));
       catVelocity.x *= f;
       catVelocity.z *= f;
     }
@@ -2247,7 +2268,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders);
+  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2331,7 +2352,8 @@ function chaosStep(dt: number, moving: boolean): void {
     rag.t += dt;
     const speed = Math.hypot(catVelocity.x, catVelocity.z);
     if (speed > 5) pounceHits();
-    if (catModel) {
+    if (rag.thud > 0 && (rag.thud -= dt) <= 0) soundscape.steps.land(soundscape.steps.surface, 0.25);
+    if (catModel && rag.kind === 'hit') {
       if (!isGrounded) {
         catModel.rotation.x += rag.spin.x * dt;
         catModel.rotation.y += rag.spin.y * dt;
@@ -2343,7 +2365,8 @@ function chaosStep(dt: number, moving: boolean): void {
         catModel.position.y = THREE.MathUtils.lerp(catModel.position.y, 0.12, dt * 6);
       }
     }
-    if ((rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6) {
+    // a hit ends on its own after a few seconds; a flop lasts until he is moved (or Z again): he rolls up (catMotion's GetUp)
+    if (rag.kind === 'flop' ? rag.t > 1.2 && moving : (rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6) {
       endRagdoll();
       if (catModel) catModel.position.y = 0;
     }
@@ -2767,7 +2790,7 @@ function step(now: number, render = true): void {
     moveDir.set(0, 0, 0).addScaledVector(camForward, -inZ).addScaledVector(camRight, inX);
     if (moveDir.lengthSq() > 1) moveDir.normalize();
     const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
-    if (rag.active) moveDir.set(0, 0, 0);
+    if (rag.active || motion.gettingUp) moveDir.set(0, 0, 0);
     resolveCatPhysics(dt, moveDir, sprinting);
     vehicleBumps();
     deuceAutoBoard();
@@ -2818,7 +2841,7 @@ function step(now: number, render = true): void {
   if (danceCooldown > 0) danceCooldown -= dt;
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
-  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
@@ -2826,7 +2849,7 @@ function step(now: number, render = true): void {
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
-    stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
+    stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : cur === actions.GetUp && actions.GetUp ? 'Getting up' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
   } else if (riding) stateEl.textContent = riding.stateText ?? `Riding ${riding.label}`;
   else if (pose === 'air' || pose === 'land') stateEl.textContent = 'Leaping';
   else if (pose === 'walk' || pose === 'run') stateEl.textContent = horizSpeed > 6.5 ? 'Sprinting' : 'Prowling';
@@ -3057,6 +3080,29 @@ startStats({
   zone: () => world.getZoneName(catHolder.position.x, catHolder.position.z),
   goalsDone: () => S.goalsDone,
   missionsDone: () => S.stats.missionsDone,
+  // schema s2 (src/stats.ts): read-only views of what the game already knows
+  qualityChoice: () => graphics.choice,
+  mission: () => missions.snapshot()?.id ?? '',
+  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : INDOOR_ZONE.test(world.getZoneName(catHolder.position.x, catHolder.position.z)) ? 'interior' : 'foot'),
+  position: () => (driving.active && driving.car ? driving.car.mesh.position : catHolder.position),
+  driving: () => driving.active,
+  stars: () => wanted.stars,
+  counters: () => ({ ...(S.stats as unknown as Record<string, number>), cosmeticsOwned: S.cosmetics.owned.length }),
+  wearing: () => S.cosmetics.equipped,
+  features: () => {
+    const f: string[] = [];
+    if (menuOpen()) f.push('menu');
+    if (abcShop.isOpen() || boutique.isOpen()) f.push('shop');
+    if (phone.isOpen()) f.push('phone');
+    if (legend.isOpen()) f.push('legend');
+    if (casino.isOpen()) f.push('casino');
+    if (bowling.isOpen()) f.push('bowling');
+    if (restaurants.isOpen()) f.push('food');
+    if (access.isOpen()) f.push('access');
+    if (getLookSens() !== 1) f.push('mouselook');
+    if (getLookInvert()) f.push('invert');
+    return f;
+  },
 });
 
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
