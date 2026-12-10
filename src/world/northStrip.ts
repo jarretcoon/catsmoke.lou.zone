@@ -12,6 +12,7 @@ import { usableDoor } from './interiorKit';
 import { addStool, arcSlots } from './seats';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
+import { monorailCar, MONO_CAR } from './monorailCar';
 import { LedBoard, makeBoulevardTexture, makePaverTexture, makeSignTexture, rng } from './textures';
 import { addWater } from './waterSurface';
 import { addGroundDetail } from './groundDetail';
@@ -1900,37 +1901,7 @@ function buildWestHall(b: WorldBuilder): void {
 }
 
 // =============================================================== Las Vegas Monorail (behind the east-side resorts)
-const MONO_CAR = 9;
 const MONO_CARS = 4;
-
-function monorailCar(endDir: number, cabGlass: THREE.Material, winGlow: THREE.Material, livery: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const L = MONO_CAR;
-  const white = mat(0xf2f4f6, 0.35, 0.3);
-  const dark = mat(0x23262c, 0.6, 0.3);
-  const teal = mat(0x0f7fb8, 0.35, 0.3);
-  g.add(mesh(new THREE.BoxGeometry(2.5, 0.4, L - 0.4), dark, 0, 0.32, 0));
-  for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.16, 1.25, L - 0.8), dark, s * 0.66, -0.5, 0));
-  if (endDir !== 0) {
-    g.add(mesh(new THREE.BoxGeometry(2.9, 0.6, L), white, 0, 0.8, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.92, 0.16, L), teal, 0, 1.06, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.94, 1.6, L - 0.4), cabGlass, 0, 1.92, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.9, 0.12, L - 0.2), cabGlass, 0, 2.78, 0));
-    g.add(mesh(new THREE.BoxGeometry(1.4, 0.3, 0.9), mat(0x1c458c, 0.7), 0, 0.95, endDir * (L / 2 - 1.7)));
-    g.add(part(new THREE.BoxGeometry(2.8, 1.9, 1.3), white, 0, 1.45, endDir * (L / 2 + 0.45), 0, endDir * 0.42));
-    g.add(part(new THREE.BoxGeometry(2.4, 0.9, 0.05), basic(0x14202c), 0, 2.0, endDir * (L / 2 + 0.75), 0, endDir * 0.42));
-    for (const s of [-1, 1]) g.add(mesh(new THREE.SphereGeometry(0.13, 8, 6), basic(0xfff6d8), s * 0.95, 0.85, endDir * (L / 2 + 1.05)));
-  } else {
-    g.add(mesh(new THREE.BoxGeometry(2.9, 1.2, L), white, 0, 1.1, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.92, 0.16, L), teal, 0, 1.62, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.94, 0.95, L - 1.2), winGlow, 0, 2.15, 0));
-    g.add(mesh(new THREE.BoxGeometry(2.8, 0.4, L - 0.3), white, 0, 2.8, 0));
-    g.add(mesh(new THREE.BoxGeometry(1.4, 0.4, 2.2), mat(0xb8bcc6, 0.5, 0.5), 0, 3.15, 0));
-  }
-  for (const s of [-1, 1]) g.add(part(new THREE.PlaneGeometry(6, 0.42), livery, s * 1.48, endDir !== 0 ? 0.78 : 0.95, 0, s * HALF_PI));
-  bakeGroup(g, (m) => m.material === winGlow);
-  return g;
-}
 
 function buildMonorail(b: WorldBuilder): void {
   const BEAM_TOP = 8.6;
@@ -2009,12 +1980,12 @@ function buildMonorail(b: WorldBuilder): void {
   b.zone('Monorail • Convention Center Station', stX0 - 1, beamX + 2, stZN - 22, stZS);
 
   // ---- The train ----
-  const cabGlass = new THREE.MeshStandardMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.3 });
-  const winGlow = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x1b2633, roughness: 0.1, metalness: 0.5, emissive: 0xfff0d0, emissiveIntensity: 0.05 }), 0.05, 1.1);
+  // tinted glass you can see through: the rider and the front seat show through the windows and the windscreen, lit warm at night
+  const winGlow = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.4, metalness: 0.1, emissive: 0xffd9a0, emissiveIntensity: 0.05, transparent: true, opacity: 0.6, depthWrite: false }), 0.05, 0.7);
   const livery = new THREE.MeshStandardMaterial({ map: makeSignTexture('LAS VEGAS MONORAIL', '#f2f4f6', '#0f7fb8', undefined, 'system-ui, Arial, sans-serif'), roughness: 0.4 });
   const cars: THREE.Group[] = [];
   for (let i = 0; i < MONO_CARS; i++) {
-    const g = monorailCar(i === 0 ? -1 : i === MONO_CARS - 1 ? 1 : 0, cabGlass, winGlow, livery);
+    const g = monorailCar(i === 0 ? -1 : i === MONO_CARS - 1 ? 1 : 0, winGlow, livery);
     b.scene.add(g);
     cars.push(g);
   }
