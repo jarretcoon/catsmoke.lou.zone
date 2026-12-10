@@ -230,6 +230,9 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     const p = preps.get(b);
     if (p) p.cancelled = true;
     preps.delete(b);
+    b.mount.traverse((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
+    });
     for (const g of b.ownedGeometries()) g.dispose();
     b.res.dispose();
     b.mount.removeFromParent();

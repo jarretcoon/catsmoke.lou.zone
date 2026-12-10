@@ -1,0 +1,167 @@
+// The walkways and lanes of a generated district (streaming PR 6b): where people can walk and where cars can drive, as meta paths
+// (src/streaming/paths.ts), worked out from the same chunks, the same network and the same cross-sections the road generator draws
+// (section.ts), so a person on a sidewalk is on the sidewalk the ribbon built and a car in a lane is in a lane of the asphalt. Pure
+// function of (chunks, cut), doubles in world metres, no clock and no random stream (rebuild rules 2 and 3). Erasable TypeScript only.
+//
+// What becomes a path:
+// - every road way (not rail, not underground) clipped to the district rectangle, cut again wherever its cross-section changes;
+// - LANES: a one-way road has `lanes` lanes all along the way; a two-way road has half of them each way, the forward ones on the right
+//   of the way's direction (the right-hand rule: `left` is the positive offset, section.ts), the others against it; every lane is one path
+//   of its own at the middle of its lane, so a car never straddles two;
+// - WALKWAYS: the sidewalk band of each side that has one (section.ts `bandsOf`), at the middle of the band.
+// What does not: a stretch whose surface rises or falls more than half a metre (a ramp: a path has one height), a stretch shorter than
+// MIN_PATH_M, and anything with no lanes or no sidewalk flag. Crossings and plazas are not here yet (they come with the districts that draw them).
+//
+// Ids come from the OSM way (`way/123`, or `way/123#4` for the piece that starts at node 4 of a clipped way), the cut of the cross-section
+// and the lane: stable, never creation order (plan section 0.2 rule 3).
+
+import { CURB_H, SIDEWALK_M } from './consts.ts';
+import { clipPolyline, miter } from './geom.ts';
+import type { Piece } from './geom.ts';
+import { gather } from './build.ts';
+import { buildNet, heightsOf, isUnderground, primOf } from './network.ts';
+import { specsOf } from './section.ts';
+import type { SegSpec } from './section.ts';
+import type { BuildInput, ChunkWay, Rect, XZ } from './types.ts';
+import type { MetaLaneInput, MetaWalkwayInput } from '../../streaming/paths.ts';
+
+/** A path shorter than this is dropped: nobody walks or drives a stub. */
+export const MIN_PATH_M = 6;
+/** A stretch whose surface differs more than this in height is a ramp, and has no path. */
+export const MAX_RISE_M = 0.5;
+
+/** Cruising speed in m/s by OSM class (estimate: the posted limit in town, 35 mph on an arterial); a `maxspeed` tag in mph or km/h wins. */
+const SPEED: Record<string, number> = { motorway: 29, trunk: 22, primary: 15.6, secondary: 13.4, tertiary: 12.5, unclassified: 11.2, residential: 11.2, living_street: 4.5, service: 4.5 };
+/**
+ * Vehicles an hour in one lane at the busiest hour (estimate: an urban arterial lane carries 800 to 1,000 an hour at its busiest, a freeway lane up to 1,800,
+ * a side street a few hundred). The density of a lane, in cars per 100 m, follows from it and the lane's speed: flow / speed.
+ */
+const PEAK_FLOW: Record<string, number> = { motorway: 1800, trunk: 1500, primary: 900, secondary: 600, tertiary: 400, unclassified: 250, residential: 150, living_street: 40, service: 80 };
+const carsPer100m = (cls: string, speed: number): number => Math.max(0.1, Math.round(((PEAK_FLOW[cls] ?? 150) / 3600 / speed) * 10000) / 100);
+/** People per 100 m of sidewalk at the busiest hour (estimate: a tourist boulevard is a person every 12 m on each side, a side street one in 40; the look lane tunes these against photographs). */
+const PEOPLE: Record<string, number> = { primary: 8, secondary: 6, tertiary: 4, unclassified: 3, residential: 2.5, living_street: 2, service: 0.5 };
+
+function speedOf(w: ChunkWay): number {
+  const tag = w.tags.maxspeed;
+  if (tag) {
+    const n = parseFloat(tag);
+    if (Number.isFinite(n) && n > 0) return /mph/i.test(tag) ? n * 0.44704 : n / 3.6;
+  }
+  return SPEED[w.cls.replace('_link', '')] ?? 11.2;
+}
+
+const baseClass = (w: ChunkWay): string => w.cls.replace('_link', '');
+
+const sameSpec = (a: SegSpec, b: SegSpec): boolean =>
+  a.lanes === b.lanes && a.width === b.width && a.median === b.median && a.oneway === b.oneway && a.centreTurn === b.centreTurn && a.sidewalkL === b.sidewalkL && a.sidewalkR === b.sidewalkR;
+
+export interface LifePaths {
+  walkways: MetaWalkwayInput[];
+  lanes: MetaLaneInput[];
+}
+
+/** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. */
+function offsetFlat(pts: XZ[], ms: XZ[], from: number, to: number, o: number, reverse: boolean): number[] {
+  const out: number[] = [];
+  for (let i = from; i <= to; i++) out.push(pts[i][0] + ms[i][0] * o, pts[i][1] + ms[i][1] * o);
+  if (!reverse) return out;
+  const rev: number[] = [];
+  for (let i = out.length - 2; i >= 0; i -= 2) rev.push(out[i], out[i + 1]);
+  return rev;
+}
+
+/** Drops points that sit on top of their neighbour (a tight miter can fold two together); keeps at least the two ends. */
+function dedupe(flat: number[]): number[] {
+  const out: number[] = [flat[0], flat[1]];
+  for (let i = 2; i < flat.length; i += 2) {
+    if (Math.hypot(flat[i] - out[out.length - 2], flat[i + 1] - out[out.length - 1]) > 1e-6) out.push(flat[i], flat[i + 1]);
+  }
+  return out;
+}
+
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+const lengthOf = (flat: number[]): number => {
+  let l = 0;
+  for (let i = 2; i < flat.length; i += 2) l += Math.hypot(flat[i] - flat[i - 2], flat[i + 1] - flat[i - 1]);
+  return l;
+};
+
+/** The paths of the district `input` describes (the same `sets` and `cut` as `buildDistrict`; the ground is only asked for its height). */
+export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rect }): LifePaths {
+  const { ways, feats } = gather(input.sets);
+  const net = buildNet(ways, feats);
+  const walkways: MetaWalkwayInput[] = [];
+  const lanes: MetaLaneInput[] = [];
+  for (const w of net.ways) {
+    if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
+    const pieces: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
+    if (!pieces.length) continue;
+    const prim = primOf(w, net);
+    const specs = specsOf(w, prim, net);
+    const hsAll = heightsOf(net, w);
+    for (const piece of pieces) {
+      const base = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
+      const pts = piece.pts;
+      const ms = pts.map((_, i) => miter(pts, i));
+      const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
+      // runs of segments with one cross-section
+      let j0 = 0;
+      for (let j = 1; j <= pts.length - 1; j++) {
+        if (j < pts.length - 1 && sameSpec(segSpec(j), segSpec(j0))) continue;
+        const s = segSpec(j0);
+        const nodeFrom = j0;
+        const nodeTo = j; // the run covers nodes j0..j
+        j0 = j;
+        // one height for the run; a ramp has none
+        let lo = Infinity;
+        let hi = -Infinity;
+        for (let i = nodeFrom; i <= nodeTo; i++) {
+          const hn = hsAll[Math.min(hsAll.length - 1, Math.round(piece.t[i]))] ?? 0;
+          if (hn < lo) lo = hn;
+          if (hn > hi) hi = hn;
+        }
+        if (hi - lo > MAX_RISE_M) continue;
+        const mid = pts[Math.floor((nodeFrom + nodeTo) / 2)];
+        const y = round3(input.ground.y(mid[0], mid[1]) + (lo + hi) / 2);
+        const id = nodeFrom === 0 && nodeTo === pts.length - 1 ? base : `${base}@${nodeFrom}`;
+        const cls = baseClass(w);
+        // lanes: `lanes` lanes of `width / lanes` each, side by side across the carriageway, which is centred on the way; lane i (0 = the
+        // rightmost) is at -a + (i + 0.5) laneW. A one-way road drives them all forward; a two-way road drives the rightmost half forward and
+        // the leftmost half back, and keeps a centre turn lane (centreTurn) out of both.
+        const n = s.lanes;
+        const laneW = s.width / n;
+        const a = s.width / 2;
+        const turn = !s.oneway && s.centreTurn && n >= 3 ? 1 : 0;
+        const forward = s.oneway ? n : Math.max(1, Math.floor((n - turn) / 2));
+        const back = s.oneway ? 0 : n - turn - forward;
+        const speed = speedOf(w);
+        const cars = carsPer100m(cls, speed);
+        const laneAt = (i: number): number => -a + (i + 0.5) * laneW;
+        for (let k = 0; k < forward; k++) {
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, laneAt(k), false));
+          if (flat.length < 4 || lengthOf(flat) < MIN_PATH_M) continue;
+          lanes.push({ id: `${id}/lane+${k}`, kind: 'drive', points: flat.map(round3), width: round3(laneW), speed: round3(speed), y, density: cars });
+        }
+        for (let k = 0; k < back; k++) {
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, laneAt(n - 1 - k), true));
+          if (flat.length < 4 || lengthOf(flat) < MIN_PATH_M) continue;
+          lanes.push({ id: `${id}/lane-${k}`, kind: 'drive', points: flat.map(round3), width: round3(laneW), speed: round3(speed), y, density: cars });
+        }
+        // sidewalks: the bands of bandsOf, curb side of each carriageway
+        const sw = prim === 'P14' ? SIDEWALK_M * 2 : SIDEWALK_M;
+        const people = PEOPLE[cls] ?? 1.5;
+        if (s.sidewalkR) {
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, -a - sw / 2, false));
+          if (flat.length >= 4 && lengthOf(flat) >= MIN_PATH_M) walkways.push({ id: `${id}/walk-right`, kind: 'sidewalk', points: flat.map(round3), width: round3(sw), y: round3(y + CURB_H), density: people, flow: 0 });
+        }
+        if (s.sidewalkL && !(prim === 'P9' && s.median > 0)) {
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, a + SIDEWALK_M / 2, false));
+          if (flat.length >= 4 && lengthOf(flat) >= MIN_PATH_M) walkways.push({ id: `${id}/walk-left`, kind: 'sidewalk', points: flat.map(round3), width: round3(SIDEWALK_M), y: round3(y + CURB_H), density: people, flow: 0 });
+        }
+      }
+    }
+  }
+  lanes.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  walkways.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  return { walkways, lanes };
+}
