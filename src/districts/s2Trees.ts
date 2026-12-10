@@ -1,0 +1,85 @@
+// S2-D7: the street trees of Town Square, the planting half (the choosing half is s2Frontage.ts `streetTrees`). Palms are the Strip's own palm builder, as in S1.
+// The shade trees are not S1's flat-shaded clumps (Jarret's verdict on the Town Square look: faceted blobs): they are evergreen shade trees as the photos show them (olive, mesquite, Texas ebony: a short
+// curving trunk, four limbs, a dense rounded crown), the crown made of eight smooth overlapping lobes in four greens, lighter toward the top, smooth-shaded so no facet shows.
+// No picture, no canvas: one trunk material and four leaf materials for every tree. About 700 triangles a tree.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { Merger, palmInto } from '../world/southKit.ts';
+import { adopt } from './s1Welcome.ts';
+import type { Tree } from './s1TreeSelect.ts';
+
+const GREENS = [0x3f5f33, 0x4d7339, 0x5b8441, 0x6b9449] as const;
+
+/** A limb: a tapering cylinder from a to c. */
+function limb(mg: Merger, m: THREE.Material, a: THREE.Vector3, c: THREE.Vector3, r0: number, r1: number): void {
+  const d = new THREE.Vector3().subVectors(c, a);
+  const len = d.length();
+  const g = new THREE.CylinderGeometry(r1, r0, len, 6);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+  g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
+  mg.add(g, m, true);
+}
+
+/** The deterministic 0..1 stream of a tree's seed. */
+function stream(seed: number): () => number {
+  let s = (seed * 2654435761) >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Plants the street trees: palms from the Strip's palm builder, shade trees as above; each is solid (trunk width). */
+export function plantStreetTrees(b: DistrictBuilder, trees: readonly Tree[]): void {
+  if (!trees.length) return;
+  const mg = new Merger();
+  const trunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x5a4331, roughness: 1 }));
+  const leaf = GREENS.map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1 })));
+  for (const t of trees) {
+    if (t.palm) palmInto(mg, t.x, t.z, t.h, t.seed, 0);
+    else shadeInto(mg, trunk, leaf, t);
+    b.collider(t.x - 0.3, t.x + 0.3, t.z - 0.3, t.z + 0.3, 0, t.h, true);
+  }
+  adopt(b, mg.flush(b));
+}
+
+function shadeInto(mg: Merger, trunk: THREE.Material, leaf: THREE.Material[], t: Tree): void {
+  const r = stream(t.seed + 11);
+  const h = t.h;
+  const trunkH = h * 0.38;
+  const lean = (r() - 0.5) * 0.9;
+  const lean2 = (r() - 0.5) * 0.9;
+  const base = new THREE.Vector3(t.x, 0, t.z);
+  const mid = new THREE.Vector3(t.x + lean * 0.4, trunkH * 0.55, t.z + lean2 * 0.4);
+  const top = new THREE.Vector3(t.x + lean, trunkH, t.z + lean2);
+  limb(mg, trunk, base, mid, 0.3, 0.24);
+  limb(mg, trunk, mid, top, 0.24, 0.18);
+  // four limbs from the top of the trunk into the crown
+  const crownR = h * 0.34;
+  const cy = trunkH + h * 0.27;
+  const a0 = r() * 6.28;
+  for (let k = 0; k < 4; k++) {
+    const a = a0 + (k * Math.PI) / 2 + (r() - 0.5) * 0.4;
+    const reach = crownR * (0.45 + r() * 0.25);
+    const tip = new THREE.Vector3(top.x + Math.cos(a) * reach, cy + (r() - 0.3) * h * 0.1, top.z + Math.sin(a) * reach);
+    limb(mg, trunk, new THREE.Vector3(top.x, trunkH * 0.95, top.z), tip, 0.13, 0.06);
+  }
+  // the crown: eight lobes, one on top, three low and wide, four around; lighter greens higher up
+  const lobes: [number, number, number, number][] = [[0, 0.55, 0, 0.62]];
+  for (let k = 0; k < 4; k++) {
+    const a = a0 + (k * Math.PI) / 2 + 0.6;
+    lobes.push([Math.cos(a) * crownR * 0.62, 0.15 + (r() - 0.5) * 0.12, Math.sin(a) * crownR * 0.62, 0.52 + r() * 0.1]);
+  }
+  for (let k = 0; k < 3; k++) {
+    const a = a0 + (k * 2 * Math.PI) / 3 + 1.1;
+    lobes.push([Math.cos(a) * crownR * 0.42, 0.62 + r() * 0.12, Math.sin(a) * crownR * 0.42, 0.46 + r() * 0.1]);
+  }
+  for (const [lx, ly, lz, lr] of lobes) {
+    const rad = crownR * lr * 1.25;
+    const g = new THREE.SphereGeometry(rad, 8, 6);
+    g.scale(1.12, 0.78, 1.12);
+    const tone = Math.min(3, Math.max(0, Math.round(ly * 3.2 + (r() - 0.5) * 1.4)));
+    g.translate(top.x + lx, cy + ly * crownR, top.z + lz);
+    mg.add(g, leaf[tone], true);
+  }
+}

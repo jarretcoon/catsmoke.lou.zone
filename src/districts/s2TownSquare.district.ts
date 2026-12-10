@@ -19,7 +19,7 @@ import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
-import { plantTrees } from './s1Trees.ts';
+import { plantStreetTrees } from './s2Trees.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
@@ -120,7 +120,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'signs';
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
-  plantTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns)));
+  plantStreetTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns)));
   yield 'trees';
   plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
   yield 'lanterns';
