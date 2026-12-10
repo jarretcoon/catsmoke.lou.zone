@@ -145,7 +145,7 @@ interface Edge {
   front: boolean;
 }
 
-function edgesOf(ring: Ring, streets: readonly Street[]): Edge[] {
+function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M): Edge[] {
   const out: Edge[] = [];
   for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i];
@@ -159,7 +159,7 @@ function edgesOf(ring: Ring, streets: readonly Street[]): Edge[] {
     const mx = (ax + bx) / 2;
     const mz = (az + bz) / 2;
     const s = toStreet(mx, mz, streets);
-    out.push({ ax, az, bx, bz, len, tx: dx / len, tz: dz / len, nx, nz, front: s.d < FRONT_REACH_M && s.ux * nx + s.uz * nz > 0.3 });
+    out.push({ ax, az, bx, bz, len, tx: dx / len, tz: dz / len, nx, nz, front: s.d < reach && s.ux * nx + s.uz * nz > 0.3 });
   }
   return out;
 }
@@ -692,7 +692,8 @@ export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: reado
   const bronze = lin(0x4a4038);
   const under = lin(0xe6e0d2);
   let n = 0;
-  for (const e of edgesOf(ring, streets)) {
+  // a pad faces the plaza or the car park as often as a street: the wall counts as a front when a street is within 45 m on its outward side
+  for (const e of edgesOf(ring, streets, 45)) {
     if (!e.front || e.len < 6) continue;
     const y0 = Math.min(3.6, H - 1.2);
     const y1 = y0 + 0.5;

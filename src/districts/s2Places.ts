@@ -3,7 +3,7 @@
 //
 // Every assignment below is in the S2-B risk table (notes mandalay-12-08/S2B-RISK-TABLE-12-09.md): the place's OSM node (Overpass 12-10) or Google Maps point lies inside the footprint named
 // here, the footprint's size matches the building in the 2025 aerial, and where it does not (the Element hotel, the PopStroke clubhouse) the footprint is traced and says so.
-import { hash32, inRing } from '../world/buildingGen.ts';
+import { centroid, hash32, inRing } from '../world/buildingGen.ts';
 import type { Area, FacadeKind, Look } from '../world/buildingGen.ts';
 
 export type Ring = [number, number][];
@@ -133,6 +133,11 @@ export interface PlacedSign {
   nz: number;
   w: number;
   h: number;
+  /**
+   * World x of the centroid of the building the sign hangs on: a building is drawn by the district its centroid is in, so its signs are planted by that district too (a sign planted by
+   * another one would hang in the air while the building's district is not loaded). Unset: the sign's own x.
+   */
+  home?: number;
   /** The entrance: centre on the wall plane (world metres), width, height, glass colour. */
   door?: { x: number; z: number; w: number; h: number; color: number; canopy: boolean; sill: number };
 }
@@ -271,7 +276,7 @@ export function placeSigns(areas: readonly Area[], places: readonly S2Place[], s
         door = { x: e.ax + ux * da, z: e.az + uz * da, w: dw, h: p.door.h, color: p.door.color, canopy: p.door.canopy !== false, sill: p.door.sill ?? 0.15 };
       }
     }
-    out.push({ id: p.id, art: p.art, x: e.ax + ux * along + e.nx * 0.12, y: p.y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, door });
+    out.push({ id: p.id, art: p.art, x: e.ax + ux * along + e.nx * 0.12, y: p.y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, home: centroid(a.polys[0].o)[0], door });
   }
   return out;
 }

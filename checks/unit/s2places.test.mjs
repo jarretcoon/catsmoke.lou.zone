@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 import { inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
 import { townSquareStyle, streetWays, streetTrees, FRONT_STREETS, SIGN_CLEAR_M, tileOf } from '../../src/districts/s2Frontage.ts';
 import { MODERN_PREFIX, PLACES, PLACE_LOOKS, POPSTROKE_COURSE, TRACED_AREAS, isHotelShop, outerOf, pickEdge, placeLook, placeSigns, signFronts, withTraced } from '../../src/districts/s2Places.ts';
-import { ATLAS_COLS, CELL_H, CELL_W, artsOf, atlasSize, cellUV, paintArt, plantSigns } from '../../src/districts/s2Signs.ts';
+import { ATLAS_COLS, CELL_H, CELL_W, MAX_PAGES, PAGE_CELLS, artsOf, atlasSize, cellUV, paintArt, plantSigns } from '../../src/districts/s2Signs.ts';
+import { TENANTS } from '../../src/districts/s2Tenants.ts';
+import { FIND_BUILDING_M, MAX_W_M, MIN_W_M, placeTenants, signable } from '../../src/districts/s2TenantSigns.ts';
+import { tenantArt, tenantStyle, tenantSub, tenantText } from '../../src/districts/s2TenantArt.ts';
+import { monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -140,13 +144,13 @@ test('S2B-6 the style: a hotel-tagged shop is a retail pad, the modern places sk
   for (const id of Object.keys(PLACE_LOOKS)) assert.ok(byId.has(id), `a look for ${id} is a look for a footprint that exists`);
 });
 
-test('S2B-7 the atlas: 256 x 64 cells, four to a row, no cell touches another, the pixels stay tiny', () => {
+test('S2B-7 the atlas: 512 x 128 cells, four to a row, a page of at most 32 in 2048 x 1024, no cell touches another', () => {
   const arts = artsOf(PLACES.map((p) => ({ art: p.art })));
   assert.equal(arts.length, new Set(PLACES.map((p) => p.art)).size);
   const { w, h } = atlasSize(arts.length);
   assert.equal(w, CELL_W * ATLAS_COLS);
   assert.ok(h >= Math.ceil(arts.length / ATLAS_COLS) * CELL_H && (h & (h - 1)) === 0, `height ${h} is a power of two that holds ${arts.length} cells`);
-  assert.ok(w * h <= 1024 * 256, `${w * h} px: one atlas of 1024 x 256 at most`);
+  assert.ok(w * h <= 2048 * 1024 && arts.length <= PAGE_CELLS, `${w * h} px: one page of 2048 x 1024 at most`);
   const seen = [];
   for (let i = 0; i < arts.length; i++) {
     const [u0, v0, u1, v1] = cellUV(i, arts.length);
@@ -168,7 +172,84 @@ test('S2B-8 every art id has a picture (the unknown-art fallback magenta never a
   assert.ok(unknown.colours.includes('#ff00ff'), 'the fallback is loud, so a missing art cannot pass');
 });
 
-test('S2B-9 a district\'s signs make exactly ONE canvas and ONE mesh, and a district without signs makes none', () => {
+test('S2D3-1 the tenants: every shop with a front gets a fascia sign on a wall of the building it is in, none touches another sign, all are inside the site and inside their wall', () => {
+  const placed = placeSigns(osmAreas, PLACES, streets);
+  const mon = monumentsOf(osmAreas).flatMap(monumentSigns);
+  const signs = placeTenants(osmAreas, TENANTS, [...placed, ...mon], streets);
+  const want = TENANTS.filter(signable);
+  assert.ok(signs.length >= want.length * 0.75, `${signs.length} of ${want.length} shops placed`);
+  assert.deepEqual(signs, placeTenants(osmAreas, TENANTS, [...placed, ...mon], streets), 'deterministic');
+  const ids = new Set(signs.map((s) => s.id));
+  assert.equal(ids.size, signs.length, 'one sign a shop');
+  for (const s of signs) {
+    assert.ok(s.w >= MIN_W_M - 1e-9 && s.w <= MAX_W_M + 1e-9 && Math.abs(s.w / s.h - 4) < 1e-9, `${s.id}: ${s.w} m wide, 4:1`);
+    assert.ok(Math.abs(Math.hypot(s.nx, s.nz) - 1) < 1e-9, 'a unit normal');
+    assert.ok(s.y >= 3 && s.y + s.h <= 14, `${s.id}: height ${s.y}`);
+    // on a wall: its centre 0.12 m out from the footprint's edge, and no building in front of it within 0.5 m
+    const near = osmAreas.filter((a) => a.k === 'building' || a.k === 'part').some((a) => a.polys.some((p) => ringDistance(p.o, s.x, s.z) < 0.3));
+    assert.ok(near, `${s.id}: on a wall`);
+  }
+  for (let i = 0; i < signs.length; i++) {
+    for (const o of [...placed, ...mon, ...signs.slice(i + 1)]) {
+      if (o.nx * signs[i].nx + o.nz * signs[i].nz < 0.7 || Math.abs(o.y - signs[i].y) > 1.7) continue;
+      const along = Math.abs((o.x - signs[i].x) * signs[i].nz - (o.z - signs[i].z) * signs[i].nx);
+      const across = Math.abs((o.x - signs[i].x) * signs[i].nx + (o.z - signs[i].z) * signs[i].nz);
+      assert.ok(across >= 1.5 || along >= (o.w + signs[i].w) / 2 + 0.3 - 1e-9, `${signs[i].id} and ${o.id} overlap`);
+    }
+  }
+  assert.ok(!signs.some((s) => /sleep number|total wine|verizon/i.test(TENANTS.find((t) => `tenant/${t.id}` === s.id)?.name ?? '')), 'the named places keep their own signs');
+  assert.ok(FIND_BUILDING_M > 0);
+});
+
+test('S2D3-2 every tenant style draws (never the magenta fallback), a branded sign is lettered as its brand, and the long names go on two lines', () => {
+  for (const t of TENANTS.filter(signable)) {
+    const r = recorder();
+    paintArt(r.ctx, tenantArt(t.kind, t.name), CELL_W - 12, CELL_H - 12);
+    assert.ok(!r.colours.includes('#ff00ff'), `${t.name}: has a picture`);
+    assert.ok(r.calls.some(([k]) => k === 'fillText'), `${t.name}: draws letters`);
+  }
+  assert.equal(tenantStyle('Gap', 'clothes').board, '#0c2c5c', 'the Gap is white on navy');
+  assert.equal(tenantStyle('Banana Republic', 'clothes').face, 'serif');
+  assert.equal(tenantText('Sephora', tenantStyle('Sephora', 'cosmetics')), 'S E P H O R A');
+  assert.equal(tenantText('Gap', tenantStyle('Gap', 'clothes')), 'Gap');
+  assert.equal(tenantSub('California Pizza Kitchen', tenantStyle('California Pizza Kitchen', 'restaurant')), 'PIZZA KITCHEN');
+  assert.equal(tenantStyle('Some Unknown Diner', 'restaurant').face, 'slab', 'an unknown restaurant falls back on its kind');
+  assert.equal(tenantArt('clothes', 'Gap'), 'tenant:clothes:Gap');
+});
+
+test('S2D3-3 each district\'s signs fit its atlas budget: at most four pages, and the whole site stays under the lead\'s 32 MB of canvas a district', () => {
+  const placed = placeSigns(osmAreas, PLACES, streets);
+  const mon = monumentsOf(osmAreas).flatMap(monumentSigns);
+  const signs = [...placed, ...mon, ...placeTenants(osmAreas, TENANTS, [...placed, ...mon], streets)];
+  for (let i = 0; i < 2; i++) {
+    const t = tileOf(i);
+    const here = signs.filter((s) => s.x >= t.x0 && s.x < t.x1);
+    const arts = artsOf(here);
+    assert.ok(arts.length <= PAGE_CELLS * MAX_PAGES, `district ${i}: ${arts.length} pictures`);
+    let px = 0;
+    for (let p = 0; p * PAGE_CELLS < arts.length; p++) {
+      const { w, h } = atlasSize(Math.min(PAGE_CELLS, arts.length - p * PAGE_CELLS));
+      px += w * h;
+    }
+    assert.ok(px * 4 <= 32 * 1024 * 1024, `district ${i}: ${(px * 4 / 1048576).toFixed(1)} MB of canvas`);
+  }
+});
+
+test('S2D3-4 a sign is planted by the district that draws its building (the centroid of the building), so no sign hangs in the air', () => {
+  const placed = placeSigns(osmAreas, PLACES, streets);
+  const signs = [...placed, ...placeTenants(osmAreas, TENANTS, placed, streets)];
+  const home = (s) => s.home ?? s.x;
+  assert.ok(signs.every((s) => Number.isFinite(home(s))), 'every sign knows its building');
+  let moved = 0;
+  for (const s of signs) {
+    const owners = [0, 1].filter((i) => home(s) >= tileOf(i).x0 && home(s) < tileOf(i).x1);
+    assert.ok(owners.length <= 1, `${s.id}: one owner at most`);
+    if (s.x < -290 !== home(s) < -290) moved++;
+  }
+  assert.ok(moved >= 1, 'at least one sign hangs on a building the other district draws (Banana Republic and Sephora on the long block)');
+});
+
+test('S2B-9 a district\'s signs make one canvas and one mesh a page of 32 pictures (never one a sign), and a district without signs makes none', () => {
   const made = { canvases: [], meshes: 0, textures: 0, glow: 0 };
   const r = recorder();
   const b = {
@@ -187,13 +268,13 @@ test('S2B-9 a district\'s signs make exactly ONE canvas and ONE mesh, and a dist
     const here = signs.filter((s) => s.x >= t.x0 && s.x < t.x1);
     const before = made.canvases.length;
     plantSigns(b, here, { x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2 });
-    assert.equal(made.canvases.length - before, here.length ? 1 : 0, `district ${i}: one canvas for ${here.length} signs`);
+    const pages = Math.ceil(artsOf(here).length / PAGE_CELLS);
+    assert.equal(made.canvases.length - before, pages, `district ${i}: ${pages} canvas(es) for ${here.length} signs`);
   }
-  assert.equal(made.canvases.length, 2, 'two districts, two canvases');
-  assert.equal(made.meshes, 2);
-  assert.equal(made.glow, 2);
+  assert.equal(made.canvases.length, made.meshes, 'a mesh a canvas');
+  assert.equal(made.glow, made.meshes);
   const px = made.canvases.reduce((s, [w, h]) => s + w * h, 0);
-  assert.ok(px <= 2 * 1024 * 256, `${px} px in all`);
+  assert.ok(px <= 2 * MAX_PAGES * 2048 * 1024, `${px} px in all`);
   const none = made.canvases.length;
   plantSigns(b, [], { x: 0, z: 0 });
   assert.equal(made.canvases.length, none, 'no signs, no canvas');

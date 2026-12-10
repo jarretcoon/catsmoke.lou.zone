@@ -98,7 +98,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -280,7 +280,7 @@ test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of f
     assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
     const all = [p.trunk, p.fronds, p.skirt];
     const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
-    assert.ok(verts < 320, `${verts} vertices`);
+    assert.ok(verts < 400, `${verts} vertices`);
     assert.equal(p.fronds.attributes.position.count, FRONDS * (RIM_POINTS + 1), 'a hub and a rim a frond');
     for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
     p.trunk.computeBoundingBox();
@@ -288,7 +288,7 @@ test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of f
     assert.ok(Math.abs(p.trunk.boundingBox.max.y - p.crownY) < 1e-6 && p.trunk.boundingBox.min.y === 0, 'the trunk runs from the ground to the crown');
     assert.ok(Math.abs(p.crownY - h * 0.88) < 1e-9);
     const reach = Math.max(p.fronds.boundingBox.max.x - p.fronds.boundingBox.min.x, p.fronds.boundingBox.max.z - p.fronds.boundingBox.min.z);
-    assert.ok(reach > 4 && reach < 8, `the crown is ${reach.toFixed(1)} m across`);
+    assert.ok(reach > 4.5 && reach < 11, `the crown is ${reach.toFixed(1)} m across`);
     assert.ok(p.fronds.boundingBox.max.y < h + 1.5, 'the crown does not tower over the tree height');
   }
 });

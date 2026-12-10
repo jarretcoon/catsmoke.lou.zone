@@ -24,7 +24,7 @@ export interface FanPalm {
 
 /** Fronds in the crown, and the points of a frond's rim (one more than its fan triangles). */
 export const FRONDS = 15;
-export const RIM_POINTS = 9;
+export const RIM_POINTS = 13;
 
 function build(pos: number[], idx: number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -42,7 +42,7 @@ export function fanPalm(h: number, seed: number): FanPalm {
   const lean = (r() - 0.5) * 0.7;
   const leanZ = (r() - 0.5) * 0.7;
   const sides = 10;
-  const rings: [number, number][] = [[0, 0.4], [crownY * 0.12, 0.31], [crownY * 0.55, 0.27], [crownY, 0.25]];
+  const rings: [number, number][] = [[0, 0.48], [crownY * 0.1, 0.36], [crownY * 0.55, 0.31], [crownY, 0.29]];
   const tp: number[] = [];
   const ti: number[] = [];
   for (const [y, rad] of rings) {
@@ -74,18 +74,18 @@ export function fanPalm(h: number, seed: number): FanPalm {
     const hz = Math.sin(a);
     const fwd = new THREE.Vector3(hx * Math.cos(elev), Math.sin(elev), hz * Math.cos(elev));
     const side = new THREE.Vector3(-hz, 0, hx);
-    const stalk = 0.95 + r() * 0.25;
+    const stalk = 0.8 + r() * 0.3;
     const hub = top.clone().addScaledVector(fwd, stalk);
     hub.y -= 0.12 * Math.max(0, -Math.sin(elev)) + 0.05;
-    const R = 1.55 + r() * 0.35;
+    const R = 2.05 + r() * 0.45;
     const base = fp.length / 3;
     fp.push(hub.x, hub.y, hub.z);
     for (let k = 0; k < RIM_POINTS; k++) {
       const u = k / (RIM_POINTS - 1) - 0.5; // -0.5..0.5
-      const ang = u * 2.1;
-      const jag = k % 2 === 0 ? 1 : 0.8;
+      const ang = u * 2.3;
+      const jag = k % 2 === 0 ? 1 : 0.88;
       const rad = R * jag;
-      const droop = (0.25 + 1.5 * Math.abs(u)) * R * 0.32;
+      const droop = (0.2 + 1.9 * Math.abs(u) + (elev < 0.3 ? 0.9 : 0.35)) * R * 0.3;
       const p = hub.clone().addScaledVector(fwd, Math.cos(ang) * rad).addScaledVector(side, Math.sin(ang) * rad);
       p.y -= droop;
       fp.push(p.x, p.y, p.z);
