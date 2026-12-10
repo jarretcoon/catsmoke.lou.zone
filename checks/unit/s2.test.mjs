@@ -7,7 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, addPanelHotel, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
@@ -256,6 +256,21 @@ test('S2-13 plain modern boxes get cladding-panel dressing: reveals and joints o
   const p = banded.get('paint');
   assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
   assert.equal(addModernPanels(new Map(), [[0, 0], [5, 0], [5, 5], [0, 5]], 0xaeb3b9, 13, null), 0, 'a short wall gets none');
+});
+
+test('S2-16 the Element hotel gets a plinth and, on each upper storey, a recess band of windows beside louvre panels: flat colour, glass in the lit part, long walls only', () => {
+  const ring = [[0, 0], [40, 0], [40, 30], [0, 30]];
+  const parts = new Map();
+  const n = addPanelHotel(parts, ring, 17.6, 5);
+  assert.deepEqual([...parts.keys()].sort(), ['paint', 'shopglass']);
+  assert.ok(n >= 4 * (2 + 4 * 3), `${n} quads`);
+  const glass = parts.get('shopglass');
+  const rows = new Set();
+  for (let i = 1; i < glass.pos.length; i += 12) rows.add(Math.round(glass.pos[i] * 10));
+  assert.equal(rows.size, 4, 'one row of windows on each of the four upper storeys');
+  assert.ok(glass.pos.every(Number.isFinite) && glass.uv.every((v) => v === 0), 'no picture coordinates');
+  assert.ok(Math.max(...glass.pos.filter((_, i) => i % 3 === 1)) < 17.6, 'no window above the roof');
+  assert.equal(addPanelHotel(new Map(), [[0, 0], [6, 0], [6, 6], [0, 6]], 17.6, 5), 0, 'a short wall gets none');
 });
 
 test('S2-14 a retail pad gets a flat canopy over each wall long enough for a shop front, and none over a short jog', () => {

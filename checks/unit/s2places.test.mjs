@@ -97,7 +97,7 @@ test('S2B-3 every sign hangs flush on a wall of its own footprint, facing out, n
     assert.ok(!inRing([s.x + s.nx * 1.5, s.z + s.nz * 1.5], ring), `${s.id}: 1.5 m out is outside the building`);
     assert.ok(Math.abs(Math.hypot(s.nx, s.nz) - 1) < 1e-6, 'unit normal');
     assert.ok(s.w >= 1.5 && s.w <= p.w + 1e-9 && s.h <= p.h + 1e-9, `${s.id}: size ${s.w.toFixed(1)} x ${s.h.toFixed(2)}`);
-    assert.ok(s.y >= 3 && s.y + s.h <= 16, `${s.id}: height ${s.y}`);
+    assert.ok(s.y >= 3 && s.y + s.h <= 17.6, `${s.id}: height ${s.y}`); // the tallest place is the 17.6 m Element: its sign sits on the parapet
   }
   assert.deepEqual(placeSigns(all, PLACES, streets), signs, 'deterministic');
 });
