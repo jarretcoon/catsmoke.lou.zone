@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Smoking Cat probe 2: graphics context and memory</title>
+<title>Smoking Cat probe 4: graphics context and memory</title>
 <style>
   body { font: 14px/1.35 system-ui, sans-serif; margin: 12px; background: #111; color: #eee; }
   h1 { font-size: 18px; margin: 0 0 6px; }
@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<h1>Probe 2: graphics context and memory</h1>
+<h1>Probe 4: graphics context and memory</h1>
 <p>Nothing leaves this phone. Every step is written to this page's own storage <b>before</b> it runs, so if the page is killed, open it again: the top box says which step it died in.</p>
 <h2>What happened last time</h2>
 <pre id="prev">(first visit)</pre>
@@ -26,6 +26,10 @@
 <div id="safe"></div>
 <h2>Ladders (these can kill the page on purpose: that is the answer)</h2>
 <div id="ladders"></div>
+<h2>The game itself, one change at a time</h2>
+<p style="color:#aaa;margin:2px 0 6px"><b>trace=1</b> shows the loading stage on the screen and keeps it, so after a kill the next load says where the last ones ended. <b>aa=0</b> no antialiasing. <b>dpr=N</b> caps the pixel ratio. <b>q=low|medium|high</b> graphics level (low = no post chain and no shadows). <b>keep=off</b> keeps every painted picture in memory (the old behaviour). <b>lightpool=0</b> no light pool.</p>
+<div id="links"></div>
+<p><a href="/probes/renderer" style="color:#fc5">Probe 3: the game's renderer start-up with three.js, no world (page)</a></p>
 <div><button id="all">Run all safe steps</button> <button id="copy">Copy log</button> <button id="clear">Clear log</button></div>
 <h2>Log</h2>
 <pre id="log"></pre>
@@ -57,7 +61,8 @@ function log(s, m) {
   var dead = last && last.s === 'START';
   $('prev').innerHTML = (dead ? '<span class="bad">THE PAGE DIED DURING THIS STEP: ' + esc(last.m) + '</span>\n' : '<span class="ok">the last step finished (' + esc(last.s) + ')</span>\n') + 'visits so far: ' + loads + '\nlast lines:\n' + esc(tail);
 })();
-log('LOAD', 'page opened');
+var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+log('LOAD', 'page opened, script ran ' + Math.round(performance.now()) + ' ms after navigation start' + (nav ? ' (response end ' + Math.round(nav.responseEnd) + ' ms, DOM ready ' + Math.round(nav.domInteractive) + ' ms)' : ''));
 
 // ---------------------------------------------------------------- the device
 function mq(q) { return typeof matchMedia === 'function' && matchMedia(q).matches; }
@@ -139,6 +144,41 @@ function shadowMap(gl, n) {
   return 'shadow map ' + n + 'x' + n + ' depth24: status ' + (st === gl.FRAMEBUFFER_COMPLETE ? 'complete' : st) + ', error ' + gl.getError();
 }
 
+function floatCheck(gl) {
+  var names = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', 'OES_texture_half_float_linear', 'EXT_clip_control', 'KHR_parallel_shader_compile', 'EXT_texture_filter_anisotropic'];
+  var have = names.map(function (n) { return n.replace(/^(EXT|OES|KHR)_/, '') + '=' + (gl.getExtension(n) ? 'yes' : 'no'); }).join(' ');
+  var out = [];
+  [['RGBA16F', gl.RGBA16F, gl.HALF_FLOAT], ['RGBA32F', gl.RGBA32F, gl.FLOAT]].forEach(function (f) {
+    var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, f[1], 256, 256);
+    var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    out.push(f[0] + ' renderable: ' + (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE));
+  });
+  return 'max texture ' + gl.getParameter(gl.MAX_TEXTURE_SIZE) + ', max renderbuffer ' + gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) + ', ' + out.join(', ') + ' | ' + have;
+}
+function depth32(gl, w, h) {
+  var s = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
+  var col = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, col);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.RGBA8, w, h);
+  var dep = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, dep);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.DEPTH_COMPONENT32F, w, h);
+  var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, col);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dep);
+  var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.finish();
+  return 'MSAA x' + s + ' RGBA8 + DEPTH_COMPONENT32F ' + w + 'x' + h + ': status ' + (st === gl.FRAMEBUFFER_COMPLETE ? 'complete' : st) + ', error ' + gl.getError();
+}
+function bigTexture(gl) {
+  var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 12, gl.RGBA8, 2048, 4096);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2048, 4096, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(2048 * 4096 * 4));
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.finish();
+  return '2048x4096 RGBA8 with mipmaps uploaded (about 43 MB), error ' + gl.getError();
+}
+
 var SAFE = [
   ['A. the game as built: aa on, pixel ratio min(dpr,2)', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1]); }],
   ['B. same size, antialias OFF', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(false), s[0], s[1]); }],
@@ -147,7 +187,10 @@ var SAFE = [
   ['E. phone default tier (Medium): pixel ratio 1.25, aa on', function () { var s = sz(1.25); return makeCtx(attrs(true), s[0], s[1]); }],
   ['F. Medium composer target: 1.25 ratio, RGBA16F, 2x MSAA', function () { var s = sz(1.25); return makeCtx(attrs(true), s[0], s[1], function (gl) { return composerTarget(gl, s[0], s[1], 2); }); }],
   ['G. High composer target: ratio 2, RGBA16F, 4x MSAA', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1], function (gl) { return composerTarget(gl, s[0], s[1], 4); }); }],
-  ['H. shadow maps 1024 then 2048', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1], function (gl) { return shadowMap(gl, 1024) + ' / ' + shadowMap(gl, 2048); }); }]
+  ['H. shadow maps 1024 then 2048', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1], function (gl) { return shadowMap(gl, 1024) + ' / ' + shadowMap(gl, 2048); }); }],
+  ['I. float and half-float renderability, extensions, limits', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1], floatCheck); }],
+  ['J. 32-bit float depth + 4x MSAA at the 2x size (reversed-depth style)', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1], function (gl) { return depth32(gl, s[0], s[1]); }); }],
+  ['K. a 2048x4096 texture upload with mipmaps', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1], bigTexture); }]
 ];
 
 // A ladder runs until it dies or reaches its top; every rung is logged BEFORE it is taken.
@@ -203,8 +246,8 @@ function canvasLadder() {
   })();
 }
 var LADDERS = [
-  ['I. GPU texture ladder: up to 1.5 GB in 64 MB rungs', gpuLadder],
-  ['J. 2D canvas ladder: up to 1.5 GB in 64 MB rungs', canvasLadder]
+  ['L. GPU texture ladder: up to 1.5 GB in 64 MB rungs', gpuLadder],
+  ['M. 2D canvas ladder: up to 1.5 GB in 64 MB rungs', canvasLadder]
 ];
 
 async function runStep(name, fn) {
@@ -225,6 +268,8 @@ function addButtons(id, list, danger) {
     $(id).appendChild(b);
   });
 }
+var LINKS = [['the game', '/?trace=1'], ['aa=0', '/?trace=1&aa=0'], ['dpr=1', '/?trace=1&dpr=1'], ['dpr=2', '/?trace=1&dpr=2'], ['q=low', '/?trace=1&q=low'], ['q=medium', '/?trace=1&q=medium'], ['q=high', '/?trace=1&q=high'], ['keep=off', '/?trace=1&keep=off'], ['lightpool=0', '/?trace=1&lightpool=0'], ['aa=0 + dpr=1 + q=low', '/?trace=1&aa=0&dpr=1&q=low']];
+LINKS.forEach(function (l) { var a = document.createElement('a'); a.href = l[1]; a.textContent = l[0]; a.style.cssText = 'display:inline-block;margin:3px 6px 3px 0;padding:8px 10px;border:1px solid #fc5;border-radius:8px;color:#fc5;text-decoration:none'; $('links').appendChild(a); });
 addButtons('safe', SAFE, false);
 addButtons('ladders', LADDERS, true);
 $('all').onclick = async function () {

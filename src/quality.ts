@@ -96,7 +96,8 @@ function rememberedAuto(): AutoMemory | null {
 }
 const coarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
 const urlChoice = (): QualityChoice | null => {
-  const q = new URLSearchParams(location.search).get('quality');
+  const p = new URLSearchParams(location.search);
+  const q = p.get('quality') ?? p.get('q'); // `?q=` is the short form for the phone tests
   return q === 'auto' || isQuality(q) ? q : null;
 };
 
