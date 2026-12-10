@@ -26,11 +26,11 @@ import * as THREE from 'three';
  * Nothing here allocates per frame.
  */
 
-export const CLIP_NAMES = ['Idle', 'Walk', 'Run', 'Jump', 'Puff', 'VapeRip', 'Beg', 'Steal', 'Pounce', 'Sit', 'Eat', 'Drive', 'Flop', 'Dance', 'Trot'] as const;
+export const CLIP_NAMES = ['Idle', 'Walk', 'Run', 'Jump', 'Puff', 'VapeRip', 'Beg', 'Steal', 'Pounce', 'Sit', 'Eat', 'Drive', 'Flop', 'Dance', 'Trot', 'GetUp'] as const;
 export type ClipName = (typeof CLIP_NAMES)[number];
 
 /** What Lou is doing this frame, as far as his body is concerned (set by the game each frame). */
-export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'lounge';
+export type MotionMode = 'free' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'lounge' | 'flop';
 /** The pose the blend settled on (the HUD names it). 'action' = a one-shot (puff, beg, steal...) is playing. */
 export type MotionPose = 'action' | 'eat' | 'drive' | 'rag' | 'ride' | 'seat' | 'air' | 'land' | 'walk' | 'run' | 'idle' | 'snack' | 'pounce' | 'sit' | 'flop';
 
@@ -54,6 +54,13 @@ const UPPER = new Set(['Neck', 'Head', 'Jaw', 'Lid_L', 'Lid_R', 'Ear_L', 'Ear_R'
 const MASKABLE: ReadonlySet<ClipName> = new Set<ClipName>(['Puff', 'VapeRip']);
 /** How much the head-only clip outweighs the body pose under it (the mixer averages by weight). */
 const UPPER_WEIGHT = 6;
+/**
+ * The Flop clip is a 6 s drop (a hop, a roll onto his side, a bounce) then a 4.5 s rest he stays in: from this many seconds in it loops back
+ * to here instead of to the start (blender/build_tabby_cat.py FLOP_LOOP0). An older GLB's 2 s Flop is a plain loop (from 0).
+ */
+const FLOP_LOOP_FROM = 1.5;
+/** Seconds into the GetUp clip before he can walk off (the roll up onto his front legs). */
+const GETUP_HOLD = 0.55;
 
 const FADE_IN: Record<MotionPose, number> = {
   action: 0.12,
@@ -70,7 +77,7 @@ const FADE_IN: Record<MotionPose, number> = {
   snack: 0.35,
   pounce: 0.18,
   sit: 0.7,
-  flop: 1.1,
+  flop: 0.12, // the Flop clip is the drop itself (a hop and a roll in its first second), so it must not be blended in slowly
 };
 const FADE_OUT: Partial<Record<MotionPose, number>> = { action: 0.22, rag: 0.3, flop: 0.35, sit: 0.25, snack: 0.25, eat: 0.25, drive: 0.25, seat: 0.35 };
 
@@ -111,6 +118,7 @@ export class CatMotion {
     Drive: null,
     Flop: null,
     Dance: null,
+    GetUp: null,
   };
   /** The one-shot playing now (puff, beg, steal, pounce, dance...), while it holds the body. */
   current: THREE.AnimationAction | null = null;
@@ -153,6 +161,9 @@ export class CatMotion {
   private sitAt = 0;
   private groomAt = 0;
   private flopAt = 0;
+  private lastMode: MotionMode = 'free';
+  /** Set when the Z flop starts, so the drop plays even if a one-shot was holding the body. */
+  private flopFresh = false;
   // procedural body pose
   private pitch = 0;
   private bank = 0;
@@ -199,7 +210,7 @@ export class CatMotion {
     }
     // the gait clips run on our own phase, not the mixer's clock
     for (const a of [this.actions.Walk, this.actions.Trot, this.actions.Run]) if (a) a.timeScale = 0;
-    for (const a of [this.actions.Pounce]) if (a) this.oneShotSetup(a);
+    for (const a of [this.actions.Pounce, this.actions.GetUp]) if (a) this.oneShotSetup(a);
     const idle = this.actions.Idle && this.slotOf.get(this.actions.Idle);
     if (idle) idle.w = idle.target = 1;
     // bones still in their rest pose here: find each one's local axis for the model's up
@@ -279,6 +290,18 @@ export class CatMotion {
   /** True while a one-shot holds the body. */
   get locked(): boolean {
     return this.lock > 0;
+  }
+
+  /** True while he rolls up out of a flop, for the first half second of it (the game holds his legs still: he is not on his feet yet). */
+  get gettingUp(): boolean {
+    const g = this.actions.GetUp;
+    return this.lock > 0 && g !== null && this.current === g && g.time < GETUP_HOLD;
+  }
+
+  /** Where the Flop clip's rest loop starts (0 for an older GLB whose Flop is a plain 2 s loop). */
+  private flopLoopFrom(): number {
+    const f = this.actions.Flop;
+    return f && f.getClip().duration > FLOP_LOOP_FROM * 2 ? FLOP_LOOP_FROM : 0;
   }
 
   /**
@@ -382,7 +405,7 @@ export class CatMotion {
     else if (mode === 'drive') base = 'drive';
     else if (mode === 'rag') base = 'rag';
     else if (mode === 'seat') base = 'seat';
-    else if (mode === 'lounge') base = 'flop'; // stretched out on a lounger
+    else if (mode === 'lounge' || mode === 'flop') base = 'flop'; // stretched out on a lounger, or the Z flop
     else if (mode === 'ride') base = 'ride';
     else if (airborne) base = 'air';
     else if (this.landT > 0 && this.speed < 2.8) base = 'land';
@@ -402,6 +425,13 @@ export class CatMotion {
     // a rest pose survives a one-shot (a puff while sitting stays sitting)
     if (this.lock > 0 && base === 'idle') base = this.idleTime >= this.flopAt ? 'flop' : this.idleTime >= this.sitAt ? 'sit' : 'idle';
 
+    if (mode === 'flop' && this.lastMode !== 'flop') this.flopFresh = true;
+    this.lastMode = mode;
+    // getting up out of a flop (the nap, a lounger or the Z flop): roll up and shake it off instead of snapping to his feet
+    if (this.pose === 'flop' && base !== 'flop' && base !== 'air' && free && grounded && !this.held && this.lock <= 0 && this.actions.GetUp) {
+      this.play(this.actions.GetUp, this.actions.GetUp.getClip().duration * 0.92);
+    }
+
     // a held pose (phone, photo mode) owns the body while he's on foot
     const hold = this.held && mode === 'free' ? this.held.act : null;
     if (hold) this.idleTime = 0;
@@ -417,6 +447,15 @@ export class CatMotion {
       if (pose === 'pounce' && this.actions.Pounce) {
         this.actions.Pounce.reset();
         this.actions.Pounce.play();
+      }
+      if (pose === 'flop' && this.actions.Flop && (this.pose !== 'action' || this.flopFresh)) {
+        // every flop starts with the drop (a lounger starts him already lying; a one-shot that ends back into a nap does not restart it)
+        this.flopFresh = false;
+        this.actions.Flop.reset();
+        this.actions.Flop.timeScale = mode === 'flop' ? 1 : 0.8; // a nap lies down a little slower than the dramatic flop
+        this.actions.Flop.time = mode === 'lounge' ? this.flopLoopFrom() : 0;
+        this.actions.Flop.play();
+        if (mode === 'lounge') this.fade = 1.1;
       }
       this.pose = pose;
     }
@@ -437,6 +476,11 @@ export class CatMotion {
         break;
       case 'rag':
         this.want(A.Flop, 1, A.Idle);
+        if (A.Flop) {
+          // hit by a car: the limp rest pose of the Flop clip, held still under the tumble
+          A.Flop.timeScale = 0;
+          if (this.flopLoopFrom() > 0) A.Flop.time = this.flopLoopFrom() + 0.5;
+        }
         break;
       case 'seat':
         this.want(A.Sit, 1, A.Idle);
@@ -512,6 +556,13 @@ export class CatMotion {
       if (u.w > 0) u.act.time = Math.min(full.time, u.act.getClip().duration);
     }
 
+    // the Flop clip loops its rest (from 1.5 s), not the drop: wrap it ahead of the mixer so no frame shows the standing start
+    const flop = A.Flop;
+    const loopFrom = this.flopLoopFrom();
+    if (flop && loopFrom > 0 && flop.timeScale > 0) {
+      const end = flop.getClip().duration;
+      if (flop.time + dt * flop.timeScale >= end) flop.time -= end - loopFrom;
+    }
     this.mixer?.update(dt);
     this.bendIntoTurn(dt, mode, pose);
     this.bodyPose(dt, mode, pose, vel);
