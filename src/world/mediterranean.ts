@@ -36,6 +36,8 @@ const SKIRT_RUN_M = 3.2;
 const SKIRT_RISE_M = 1.75;
 const SKIRT_ROWS = 6;
 const ARCADE_MIN_EDGE_M = 14;
+/** With bays on, a front wall of 8 m or more gets its arcade and its bays (a shorter wall is a corner return). */
+const BAY_MIN_EDGE_M = 8;
 /** The stucco picture (buildingKit.ts) has floors 3.4 m apart with their windows from 1.0 to 2.7 m: the arcade fills the ground floor below the second-floor sills (4.4 m) and the balconies sit on them. */
 const ARCADE_BAY_M = 4.0;
 const ARCADE_FLOOR_M = 4.2;
@@ -240,12 +242,12 @@ function awning(parts: Parts, e: Edge, uc: number, w: number, pair: [number, num
 const SHOP_INTERIORS = [0x8a6f52, 0xa38a68, 0x6d7a84, 0x7a5a45, 0xb09a7a, 0x5c4a3d] as const;
 const SHOP_UPPER = 0x46545d;
 
-function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number): void {
+function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M): void {
   const glass = part(parts, 'shopglass');
   const paint = part(parts, 'paint');
   const dark = lin(SHOP_UPPER);
   for (const e of edges) {
-    if (!e.front || e.len < ARCADE_MIN_EDGE_M || H < 7) continue;
+    if (!e.front || e.len < minEdge || H < 7) continue;
     const margin = 1.2;
     const nb = Math.max(2, Math.floor((e.len - 2 * margin) / ARCADE_BAY_M));
     const bw = (e.len - 2 * margin) / nb;
@@ -755,6 +757,8 @@ export interface MediterraneanStats {
   edges: number;
   fronts: number;
   towers: number;
+  /** Bays drawn on the street fronts (0 when bays are off or no front qualifies). */
+  bays: number;
   /** The corners (district-local metres) the towers stand at, for the tests and the lab cameras. */
   towerCorners: [number, number][];
 }
@@ -791,7 +795,7 @@ const hash01 = (a: number, b: number): number => {
  * mullion crosses, and iron balconies, corbels, a stepped gable or a mansard where the type has them. A third of the windows are lit at night (the lit `shopglass` part), by place. Flat colour and
  * quads, no picture memory. Returns the number of bays drawn.
  */
-function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): number {
+function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, placeWall?: number): number {
   const paint = part(parts, 'paint');
   const glass = part(parts, 'shopglass');
   const steel = part(parts, 'steel');
@@ -800,7 +804,7 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): n
   const dark = lin(SHOP_UPPER);
   let nBays = 0;
   for (const e of edges) {
-    if (!e.front || e.len < ARCADE_MIN_EDGE_M || H < 8) continue;
+    if (!e.front || e.len < BAY_MIN_EDGE_M || H < 7) continue;
     const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
     const n: V3 = [e.nx, 0, e.nz];
     const P = (u: number, y: number, o: number): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
@@ -809,7 +813,7 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): n
     for (const b of bays) {
       const u1 = u0 + b.w;
       const L = BAY_LOOK[b.type];
-      const wall = lin(L.walls[b.tint]);
+      const wall = placeWall === undefined ? lin(L.walls[b.tint]) : shade(lin(placeWall), [1, 0.94, 1.05][b.tint]);
       const trim = lin(L.trim);
       const acc = lin(L.accent);
       const w = b.w;
@@ -938,6 +942,84 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): n
   return nBays;
 }
 
+/** Shop sign boards of the pads (the photos: black, navy, burgundy, green, brown), one per bay by its place. */
+const PAD_SIGNS = [0x1c1c1e, 0x23395f, 0x6d2432, 0x2f5a3a, 0x4a3426] as const;
+
+/**
+ * The low street fronts (S2-E, one storey, 3.5 to 7 m: the retail pads, restaurants and shops that are not under the two- and three-storey rows): each front wall of 6 m or more
+ * is cut into bays of 6 to 14 m by `planBays` (a curved-eave front or a Mission-parapet front), each with its own wall tint, a pier on its left, a storefront (lit shop glass under a dark
+ * transom, mullions every 1.5 m, a cream surround), a sign board above it in one of five colours, an awning on some, and its roofline: a deep cornice cap, or a stepped parapet with a
+ * half-round top and a round window. Flat colour and quads, no picture memory. Returns the number of bays drawn.
+ */
+function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, placeWall?: number): number {
+  const paint = part(parts, 'paint');
+  const glass = part(parts, 'shopglass');
+  const steel = part(parts, 'steel');
+  const iron = lin(MED_IRON);
+  const dark = lin(SHOP_UPPER);
+  let nBays = 0;
+  for (const e of edges) {
+    if (!e.front || e.len < 6 || H < 3.5) continue;
+    const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    const n: V3 = [e.nx, 0, e.nz];
+    const P = (u: number, y: number, o: number): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+    let u0 = 0;
+    for (const b of planBays(e.len, rnd, ['curved-eave', 'mission-parapet'])) {
+      const u1 = u0 + b.w;
+      const uc = (u0 + u1) / 2;
+      const L = BAY_LOOK[b.type];
+      const wall = placeWall === undefined ? lin(L.walls[b.tint]) : shade(lin(placeWall), [1, 0.94, 1.05][b.tint]);
+      const trim = lin(L.trim);
+      const acc = lin(L.accent);
+      nBays++;
+      quad(paint, [P(u0, 0, 0.03), P(u1, 0, 0.03), P(u1, H, 0.03), P(u0, H, 0.03)], n, wall);
+      quad(paint, [P(u0, 0, 0.07), P(u0 + 0.4, 0, 0.07), P(u0 + 0.4, H, 0.07), P(u0, H, 0.07)], n, shade(trim, 0.92));
+      // the storefront
+      const g0 = u0 + 0.9;
+      const g1 = u1 - 0.9;
+      const gh = Math.min(H - 1.3, 3.4);
+      const tone = lin(SHOP_INTERIORS[Math.floor(hash01(e.ax + e.tx * uc, e.az + e.tz * uc) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]);
+      quad(glass, [P(g0, 0.15, 0.06), P(g1, 0.15, 0.06), P(g1, gh * 0.64, 0.06), P(g0, gh * 0.64, 0.06)], n, tone);
+      quad(glass, [P(g0, gh * 0.64, 0.06), P(g1, gh * 0.64, 0.06), P(g1, gh, 0.06), P(g0, gh, 0.06)], n, dark);
+      const nm = Math.max(1, Math.round((g1 - g0) / 1.5));
+      for (let k = 0; k <= nm; k++) {
+        const um = g0 + ((g1 - g0) * k) / nm;
+        quad(steel, [P(um - 0.04, 0.15, 0.08), P(um + 0.04, 0.15, 0.08), P(um + 0.04, gh, 0.08), P(um - 0.04, gh, 0.08)], n, iron);
+      }
+      quad(steel, [P(g0, gh * 0.64, 0.08), P(g1, gh * 0.64, 0.08), P(g1, gh * 0.64 + 0.07, 0.08), P(g0, gh * 0.64 + 0.07, 0.08)], n, iron);
+      // the cream surround: jambs and lintel
+      quad(paint, [P(g0 - 0.3, 0, 0.075), P(g0, 0, 0.075), P(g0, gh + 0.15, 0.075), P(g0 - 0.3, gh + 0.15, 0.075)], n, trim);
+      quad(paint, [P(g1, 0, 0.075), P(g1 + 0.3, 0, 0.075), P(g1 + 0.3, gh + 0.15, 0.075), P(g1, gh + 0.15, 0.075)], n, trim);
+      quad(paint, [P(g0 - 0.3, gh, 0.075), P(g1 + 0.3, gh, 0.075), P(g1 + 0.3, gh + 0.2, 0.075), P(g0 - 0.3, gh + 0.2, 0.075)], n, trim);
+      // the sign board
+      const sg = lin(PAD_SIGNS[Math.floor(hash01(uc * 3.1 + e.ax, e.az - uc) * PAD_SIGNS.length) % PAD_SIGNS.length]);
+      if (H >= gh + 1.0) quad(paint, [P(g0, gh + 0.3, 0.085), P(g1, gh + 0.3, 0.085), P(g1, gh + 0.85, 0.085), P(g0, gh + 0.85, 0.085)], n, sg);
+      if (hash01(uc, e.ax * 0.37 + e.az) < 0.45) awning(parts, e, uc, (g1 - g0) * 0.92, AWNING_PAIRS[Math.floor(hash01(e.az, uc) * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
+      // the roofline
+      if (b.type === 'curved-eave') {
+        addBox(paint, P(uc, 0, 0.3)[0], H - 0.45, P(uc, 0, 0.3)[2], b.w + 0.3, 0.45, 0.7, yaw, trim);
+      } else {
+        const r = Math.min(b.w * 0.26, 1.9);
+        addBox(paint, P(uc, 0, 0.12)[0], H, P(uc, 0, 0.12)[2], b.w * 0.78, 0.6, 0.45, yaw, wall);
+        const rim = (o: number): V3[] => Array.from({ length: 9 }, (_, s) => P(uc + Math.cos(Math.PI * (s / 8)) * r, H + 0.6 + Math.sin(Math.PI * (s / 8)) * r, o));
+        fan(paint, P(uc, H + 0.6, 0.36), rim(0.36), n, wall);
+        fan(paint, P(uc, H + 0.6, -0.1), rim(-0.1), [-e.nx, 0, -e.nz], wall);
+        addBox(paint, P(uc, 0, 0.12)[0], H + 0.52, P(uc, 0, 0.12)[2], b.w * 0.8, 0.1, 0.55, yaw, trim);
+        if (H >= 4.8) {
+          const cy = gh + 0.85 + (H - gh - 0.85) / 2;
+          if (cy + 0.35 < H) {
+            const ring = (rr: number, o: number): V3[] => Array.from({ length: 11 }, (_, s) => P(uc + Math.cos((s / 10) * 2 * Math.PI) * rr, cy + Math.sin((s / 10) * 2 * Math.PI) * rr, o));
+            fan(paint, P(uc, cy, 0.09), ring(0.42, 0.09), n, trim);
+            fan(glass, P(uc, cy, 0.1), ring(0.3, 0.1), n, dark);
+          }
+        }
+      }
+      u0 = u1;
+    }
+  }
+  return nBays;
+}
+
 export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
@@ -946,9 +1028,13 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   const tile = lin(MED_TILES[Math.floor(rnd() * MED_TILES.length) % MED_TILES.length]);
   tileSkirt(parts, edges, H, tile);
   cornice(parts, edges, H, trim);
-  arcade(parts, edges, H, trim, rnd);
-  if (opts.bays && H >= 8) bayFronts(parts, edges, H, rnd);
-  else {
+  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M);
+  let bays = 0;
+  // a place with a look of its own (Brio's peach, the Raiders centre's ochre) keeps its wall colour; the bays only change tint a little
+  const placeWall = look.name.startsWith('s2-spanish') ? look.wall : undefined;
+  if (opts.bays && H >= 7) bays = bayFronts(parts, edges, H, rnd, placeWall);
+  else if (opts.bays && H < 7) bays = padFronts(parts, edges, H, rnd, placeWall);
+  if (!bays) {
     units(parts, edges, H, lin(look.wall), trim, rnd);
     // two ways to dress an arcaded front (both in the photos): iron balconies on the upper floor, or a tile pent roof over the arches
     if (rnd() < 0.5) balconies(parts, edges, H, trim);
@@ -956,5 +1042,5 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   }
   const t = towers(parts, r, edges, H, area, lin(look.wall), trim, Math.floor(rnd() * 65536));
   pavilions(parts, edges, H, lin(look.wall), trim, tile, rnd);
-  return { edges: edges.length, fronts: edges.filter((e) => e.front).length, towers: t.length, towerCorners: t };
+  return { edges: edges.length, fronts: edges.filter((e) => e.front).length, towers: t.length, bays, towerCorners: t };
 }
