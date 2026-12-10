@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
 import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, includeArea, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -46,7 +47,7 @@ test('S2-2 S2 draws exactly the solid areas S1 leaves out (and no area twice)', 
     for (const a of c.areas) {
       const [cx, cz] = centroid(a.polys[0].o);
       if (SOLID.has(a.k)) {
-        assert.equal(includeArea(a, cx, cz), isTownSquare(a, cx, cz), `${a.id}: S2 includes a solid area exactly when it is Town Square's`);
+        assert.equal(includeArea(a, cx, cz), isTownSquare(a, cx, cz) && !isGazebo(a), `${a.id}: S2 includes a solid area exactly when it is Town Square's (the gazebo is the plaza's)`);
         if (isTownSquare(a, cx, cz)) {
           n++;
           assert.ok(S1_EXCLUDE.some((e) => e.test(a, cx, cz)), `${a.id}: S1 leaves it out`);
@@ -64,7 +65,7 @@ test('S2-2 S2 draws exactly the solid areas S1 leaves out (and no area twice)', 
   for (const a of seen.values()) {
     if (a.k !== 'building' && a.k !== 'part') continue;
     const [cx, cz] = centroid(a.polys[0].o);
-    if (isTownSquare(a, cx, cz) && cx >= S2_X[0] && cx < S2_X[S2_X.length - 1] && cz >= S2_Z[0] && cz < S2_Z[1]) want++;
+    if (isTownSquare(a, cx, cz) && !isGazebo(a) && cx >= S2_X[0] && cx < S2_X[S2_X.length - 1] && cz >= S2_Z[0] && cz < S2_Z[1]) want++;
   }
   let got = 0;
   for (let i = 0; i < S2_IDS.length; i++) {
@@ -94,7 +95,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -166,4 +167,32 @@ test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only
   assert.equal(style.look({}, garage, rng(1), 8000), garage, 'a garage is left as it is');
   assert.equal(hash32('x'), hash32('x'));
   assert.ok(MED_TILES.length === 3);
+});
+
+test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pad, the water and the gazebo, and is deterministic', () => {
+  const all = areas.flatMap((c) => c.areas);
+  const plan = plazaPlan(all);
+  assert.ok(plan, 'the park, the lawn, the gazebo and the splash pad are all in the map');
+  const again = plazaPlan(all);
+  assert.deepEqual(plan, again, 'the plan is a pure function of the areas');
+  const { park, pad, gazebo } = plan;
+  const water = all.filter((a) => a.k === 'water' && a.polys[0].o.every(([x, z]) => x >= park.x0 && x <= park.x1 && z >= park.z0 && z <= park.z1)).map((a) => {
+    const xs = a.polys[0].o.map((p) => p[0]);
+    const zs = a.polys[0].o.map((p) => p[1]);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  });
+  const inPark = (x, z, r) => x - r >= park.x0 && x + r <= park.x1 && z - r >= park.z0 && z + r <= park.z1;
+  assert.ok(plan.sets.length >= 6, `${plan.sets.length} tables`);
+  assert.ok(plan.benches.length >= 2, `${plan.benches.length} benches`);
+  for (const s of plan.sets) {
+    assert.ok(inPark(s.x, s.z, 1.5), 'a table is inside the park');
+    assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, pad), 'a table is off the splash pad');
+    for (const w of water) assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, w), 'a table is out of the water');
+    assert.ok(Math.hypot(s.x - gazebo.x, s.z - gazebo.z) > gazebo.r + 1.5, 'a table is clear of the gazebo');
+  }
+  for (const b of plan.benches) assert.ok(inPark(b.x, b.z, 0.9) && Math.abs(Math.hypot(b.fx, b.fz) - 1) < 1e-9, 'a bench is in the park and faces a unit direction');
+  assert.ok(plan.balustrade.x1 > plan.balustrade.x0, 'the balustrade has a length');
+  for (const w of water) assert.ok(plan.balustrade.x1 <= w.x0 || plan.balustrade.z < w.z0 - 0.4 || plan.balustrade.z > w.z1, 'the balustrade stops short of the water');
+  // the other district has no park: no plan
+  assert.equal(plazaPlan(all.filter((a) => a.tags.leisure !== 'park')), null);
 });

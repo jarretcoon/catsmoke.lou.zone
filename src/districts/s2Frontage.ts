@@ -50,8 +50,11 @@ export function frontStreets(chunks: readonly { ways: readonly NamedWay[] }[], o
   return streetWays(chunks, FRONT_STREETS).map((w) => ({ pts: w.pts.map(([x, z]): [number, number] => [x - origin.x, z - origin.z]) }));
 }
 
-/** Which areas S2 draws: the solid ones S1 leaves out, and the ground cover west of S1's edge (S1 draws the rest). */
-export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) : cx < S2_WEST_EDGE);
+/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the plaza module (s2PlazaBuild.ts) draws, not a walled block with windows. */
+export const isGazebo = (a: Area): boolean => a.k === 'building' && a.cls === 'gazebo';
+
+/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the plaza draws), and the ground cover west of S1's edge (S1 draws the rest). */
+export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) && !isGazebo(a) : cx < S2_WEST_EDGE);
 
 /** The Mediterranean style: stucco, tile, arcades, balconies, towers on every building that is not a garage or a canopy (those keep the generic look until their own PR). */
 export function townSquareStyle(streets: readonly Street[]): FrontageStyle {

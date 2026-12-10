@@ -27,6 +27,8 @@ import { plantLanterns } from './s2Lanterns.ts';
 import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
+import { plazaPlan } from './s2Plaza.ts';
+import { plantPlaza } from './s2PlazaBuild.ts';
 import { plantSigns } from './s2Signs.ts';
 
 /** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
@@ -122,6 +124,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'trees';
   plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
   yield 'lanterns';
+  // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
+  const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
+  if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
+  yield 'plaza';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
   plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
