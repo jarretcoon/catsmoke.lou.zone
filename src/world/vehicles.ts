@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
-import { limoKit, suvKit, sedanKit } from './carKitSpecs';
+import { limoKit, suvKit, sedanKit, ipaceKit, ojaiKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -474,6 +474,7 @@ interface Spec {
   bed?: number; // a pickup: the height of the bed rails; a box truck: the top of the box (`deck` is then the bed floor / chassis top)
   seat?: [number, number, number]; // where Lou sits at the wheel when the body is not a car's (a bus's driver seat)
   kit?: boolean; // built from the lofted body kit (carKit.ts, carKitSpecs.ts) with its own front, rear, wheels and arches
+  wheel?: 'dark' | 'disc'; // a kit body's wheels: black five-spoke (the I-PACE's), or black covered discs (the Ojai's)
 }
 
 const SPECS: Record<BodyKind, Spec> = {
@@ -494,9 +495,9 @@ const SPECS: Record<BodyKind, Spec> = {
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
-  ipace: { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -1.42, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 },
+  ipace: { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14, kit: true, wheel: 'dark' },
   // Waymo Ojai (the Zeekr-built minivan on the Strip since 2026): tall glass box, stubby nose, upright tail
-  ojai: { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05 },
+  ojai: { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05, kit: true, wheel: 'disc' },
   // RTC route bus (a rigid 40-footer): flat nose, window band to the roof header, rear engine; the driver sits front left
   bus: { L: 12.2, W: 2.6, clear: 0.3, nose: 1.0, belt: 1.22, deck: 1.22, roof: 3.3, ws0: 5.9, ws1: 5.9, rw1: -5.9, rw0: -5.9, wr: 0.56, wf: 3.9, wb: -3.34, tumble: 0.04, posts: [4.6], taper: 0, seat: [0.74, 1.22, 4.85] },
 };
@@ -593,7 +594,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
   const kit = s.kit === true;
   if (kit) {
-    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' ? sedanKit(s) : limoKit(s), open);
+    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' ? sedanKit(s) : kind === 'ipace' ? ipaceKit(s) : kind === 'ojai' ? ojaiKit(s) : limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
     for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
@@ -668,10 +669,10 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   if (!apart && kit) {
     for (const wz of [s.wf, s.wb]) {
       for (const side of [-1, 1] as const) {
-        const wp = wheelParts(s.wr, 0.27, side);
+        const wp = kitWheelParts(s, side);
         const wx = side * (hw - 0.15);
         for (const g of wp.trim) p.add(trim, g, wx, s.wr, wz);
-        for (const g of wp.bright) p.add(bright, g, wx, s.wr, wz);
+        for (const g of wp.bright) p.add(s.wheel ? trim : bright, g, wx, s.wr, wz);
       }
     }
   }
@@ -881,6 +882,77 @@ function sedanRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materi
   p.raw(lamps, aquad(V(0, s.deck + 0.02, rz + 0.105), ...BACK(0.28, 0.012), R.brake));
 }
 
+/** The I-PACE's face: slim swept headlamps with a hooked light signature, a wide black mesh grille low in the nose, corner intakes, a splitter. */
+function ipaceFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void paint;
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  for (const side of [-1, 1]) {
+    const a = side * 0.12;
+    p.add(trim, new THREE.BoxGeometry(0.46, 0.065, 0.06), side * 0.6, 0.77, fz - 0.02, 0, 0, a);
+    p.raw(lamps, aquad(V(side * 0.6, 0.772, fz + 0.012), ...tiltFront(0.2, 0.022, a), R.head));
+    p.raw(lamps, aquad(V(side * 0.58, 0.74, fz + 0.012), ...tiltFront(0.17, 0.006, a), R.white));
+    p.add(trim, trapPrism(0.2, 0.14, 0.14, 0.05), side * 0.8, 0.44, fz - 0.02);
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.76, fz - 0.3), ...SIDE(side, 0.05, 0.02), R.amber));
+  }
+  p.add(trim, trapPrism(0.98, 0.86, 0.26, 0.07), 0, 0.6, fz - 0.012);
+  for (let i = 0; i < 2; i++) p.add(bright, new THREE.BoxGeometry(0.88 - i * 0.02, 0.01, 0.03), 0, 0.57 + i * 0.07, fz + 0.026);
+  p.add(bright, new RoundedBoxGeometry(0.08, 0.055, 0.04, 1, 0.02), 0, 0.7, fz + 0.03);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.07, 0.1, 1, 0.025), 0, 0.34, fz - 0.045);
+  p.raw(lamps, aquad(V(0, 0.4, fz + 0.026), ...FRONT(0.15, 0.075), R.plate));
+}
+
+/** The I-PACE's tail: slim lamps wrapped round the corners of the hatch, the roof lip with the high brake lamp, the plate, a black diffuser. */
+function ipaceRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void bright;
+  const rz = -s.L / 2;
+  for (const side of [-1, 1]) {
+    const a = side * 0.05;
+    p.add(trim, new THREE.BoxGeometry(0.52, 0.085, 0.05), side * 0.6, s.deck - 0.1, rz + 0.012, 0, 0, a);
+    p.raw(lamps, aquad(V(side * 0.6, s.deck - 0.1, rz - 0.016), ...tiltBack(0.24, 0.026, a), R.tail));
+  }
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.16, 0.1, 1, 0.04), 0, 0.48, rz + 0.01);
+  p.raw(lamps, aquad(V(0, 0.84, rz - 0.016), ...BACK(0.15, 0.075), R.plate));
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.7, 0.03, 0.12, 1, 0.012), 0, s.deck + 0.02, rz + 0.17);
+  p.raw(lamps, aquad(V(0, s.deck + 0.02, rz + 0.105), ...BACK(0.28, 0.012), R.brake));
+}
+
+/** The Ojai's face: a blunt rounded-square nose, wide-set lamp units with a white LED block, a dark centre panel, a black lower fascia with a vertical sensor capsule, a sensor pod on each lower corner. */
+function ojaiFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void paint;
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  p.add(trim, new RoundedBoxGeometry(0.9, 0.12, 0.05, 1, 0.03), 0, s.nose - 0.1, fz - 0.016);
+  for (const side of [-1, 1]) {
+    p.add(trim, new RoundedBoxGeometry(0.44, 0.15, 0.07, 1, 0.045), side * 0.68, 0.8, fz - 0.025);
+    p.raw(lamps, aquad(V(side * 0.68, 0.805, fz + 0.012), ...FRONT(0.17, 0.045), R.head));
+    p.raw(lamps, aquad(V(side * 0.68, 0.75, fz + 0.012), ...FRONT(0.12, 0.007), R.white));
+    // the sensor pod on the lower corner: a black block with a round lens
+    p.add(trim, new RoundedBoxGeometry(0.2, 0.22, 0.2, 1, 0.07), side * (hw - 0.11), 0.74, fz - 0.1);
+    p.add(bright, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), side * (hw - 0.17), 0.74, fz - 0.005, Math.PI / 2);
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.76, fz - 0.28), ...SIDE(side, 0.05, 0.02), R.amber));
+  }
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.22, 0.3, 0.11, 1, 0.07), 0, 0.46, fz - 0.05);
+  p.add(trim, new RoundedBoxGeometry(0.08, 0.3, 0.08, 1, 0.035), 0, 0.68, fz - 0.005);
+  p.raw(lamps, aquad(V(0, 0.44, fz + 0.01), ...FRONT(0.15, 0.075), R.plate));
+}
+
+/** The Ojai's tail: a wide thin lamp bar with a tall lamp at each corner, the plate on a black lower fascia, a camera pod on each lower corner. */
+function ojaiRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void bright;
+  const rz = -s.L / 2;
+  const hw = s.W / 2;
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.06, 0.05, 1, 0.02), 0, s.deck - 0.14, rz + 0.01);
+  p.raw(lamps, aquad(V(0, s.deck - 0.14, rz - 0.016), ...BACK(s.W / 2 - 0.3, 0.014), R.tail));
+  for (const side of [-1, 1]) {
+    p.add(trim, new RoundedBoxGeometry(0.12, 0.44, 0.05, 1, 0.03), side * (hw - 0.14), s.deck - 0.36, rz + 0.012);
+    p.raw(lamps, aquad(V(side * (hw - 0.14), s.deck - 0.36, rz - 0.017), ...BACK(0.03, 0.2), R.tail));
+    p.add(trim, new RoundedBoxGeometry(0.18, 0.2, 0.16, 1, 0.06), side * (hw - 0.1), 0.62, rz + 0.08);
+  }
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.22, 0.28, 0.11, 1, 0.07), 0, 0.46, rz + 0.05);
+  p.raw(lamps, aquad(V(0, 0.5, rz - 0.012), ...BACK(0.15, 0.075), R.plate));
+}
+
 /** The Tahoe's face: slim LED headlamps on the hood edge, a wide chrome-barred grille below, a black lower intake, fog pods, the plate. */
 function suvFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
   void paint;
@@ -934,6 +1006,18 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
     sedanFace(p, s, paint, bright, trim, lamps);
     sedanRear(p, s, bright, trim, lamps);
     kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.15, s.rw0 + 0.3], shuts: [s.ws0 - 0.06, s.posts[0], s.rw0 + 0.18], mirrorZ: s.ws0 - 0.1, mirror: { w: 0.1, h: 0.12, d: 0.22 }, flare: { r: 0.05, w: 0.03 }, ridges: [{ y: 0.8, z0: s.wb - 0.55, z1: s.wf + 0.2, h: 0.07, d: 0.03 }, { y: 0.55, z0: s.wb + 0.5, z1: s.wf - 0.5, h: 0.06, d: 0.02 }] });
+    return;
+  }
+  if (kind === 'ipace') {
+    ipaceFace(p, s, paint, bright, trim, lamps);
+    ipaceRear(p, s, bright, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.15, s.rw0 + 0.55], shuts: [s.ws0 - 0.08, s.posts[0], s.rw0 + 0.35], mirrorZ: s.ws0 - 0.1, mirror: { w: 0.1, h: 0.12, d: 0.22 }, flare: { r: 0.04, w: 0.03 }, ridges: [{ y: 0.78, z0: s.wb - 0.5, z1: s.wf + 0.3, h: 0.07, d: 0.03 }] });
+    return;
+  }
+  if (kind === 'ojai') {
+    ojaiFace(p, s, paint, bright, trim, lamps);
+    ojaiRear(p, s, bright, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [0.55, -0.75], shuts: [s.ws0 - 0.08, s.posts[0], -0.95], mirrorZ: s.ws0 - 0.12, mirror: { w: 0.1, h: 0.14, d: 0.2 }, flare: { r: 0.05, w: 0.04 } });
     return;
   }
   if (kind === 'suv') {
@@ -1070,34 +1154,50 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
     p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.4, yw, zw, 0.38);
     strut(p, dark, V(0.4, s.belt + 0.08, zd - 0.2), V(0.4, yw - 0.02, zw + 0.02), 0.045, 0.045);
   }
-  return V(-0.42, s.belt - 0.14, (zF + zR) / 2 - 0.04);
+  // the rider's seat point; on a low or sloping roof he sits lower so his ears stay under the glass (the Drive clip's 0.89 is the tall case)
+  const sz = (zF + zR) / 2 - 0.04;
+  return V(-0.42, Math.max(s.clear + 0.1, Math.min(s.belt - 0.14, roofAtZ(s, sz + 0.2) - 0.03 - LOU_EARS)), sz);
 }
 
 /** Waymo Driver hardware: roof hat + camera ring (the lidar on top spins separately), corner pods, nose and tail units, door wordmarks. */
-function waymoKit(p: Parts, s: Spec, paint: THREE.Material): { lidar: THREE.BufferGeometry; led: THREE.BufferGeometry; lidarAt: THREE.Vector3 } {
+function waymoKit(p: Parts, s: Spec, paint: THREE.Material, model: RideModel): { lidar: THREE.BufferGeometry; led: THREE.BufferGeometry; lidarAt: THREE.Vector3 } {
   const trim = std(0x0d0f12, 0.22, 0.2); // glossy black sensor glass
   const lamps = lampMat();
   const fz = s.L / 2;
   const rz = -s.L / 2;
   const hw = s.W / 2;
-  const zc = lerp(rwAt(s, s.roof), wsAt(s, s.roof), 0.62);
+  const ojai = model === 'ojai';
+  // the I-PACE carries a tray over the middle of the roof with the dome on it; the Ojai a wide visor over the screen header with the dome at its centre
+  const zc = ojai ? s.ws1 - 0.02 : lerp(rwAt(s, s.roof), wsAt(s, s.roof), 0.62);
   const y0 = s.roof;
-  p.add(paint, new RoundedBoxGeometry(0.8, 0.1, 0.92, 2, 0.04), 0, y0 + 0.05, zc);
-  p.add(trim, new THREE.CylinderGeometry(0.31, 0.34, 0.18, 20), 0, y0 + 0.19, zc);
-  p.add(paint, new THREE.CylinderGeometry(0.3, 0.31, 0.04, 20), 0, y0 + 0.3, zc);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.1, 0.07, 0.1, 1, 0.02), sx * 0.36, y0 + 0.1, zc + sz * 0.4);
+  if (ojai) {
+    p.add(paint, new RoundedBoxGeometry(1.34, 0.1, 0.74, 2, 0.05), 0, y0 + 0.05, zc - 0.05);
+    p.add(trim, new RoundedBoxGeometry(1.3, 0.07, 0.05, 1, 0.02), 0, y0 + 0.07, zc + 0.33);
+    for (const sx of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.14, 0.11, 0.14, 1, 0.04), sx * 0.58, y0 + 0.11, zc + 0.25);
+    p.add(trim, new THREE.CylinderGeometry(0.31, 0.34, 0.14, 20), 0, y0 + 0.17, zc);
+    p.add(paint, new THREE.CylinderGeometry(0.3, 0.31, 0.04, 20), 0, y0 + 0.26, zc);
+  } else {
+    p.add(paint, new RoundedBoxGeometry(0.8, 0.1, 0.92, 2, 0.04), 0, y0 + 0.05, zc);
+    p.add(trim, new THREE.CylinderGeometry(0.31, 0.34, 0.18, 20), 0, y0 + 0.19, zc);
+    p.add(paint, new THREE.CylinderGeometry(0.3, 0.31, 0.04, 20), 0, y0 + 0.3, zc);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.1, 0.07, 0.1, 1, 0.02), sx * 0.36, y0 + 0.1, zc + sz * 0.4);
+  }
   // the dome's LED panel when idle (a dim W); the rider's initials sit just outside it on their own mesh
   for (const f of [1, -1]) p.raw(lamps, aquad(V(0, y0 + 0.19, zc + f * 0.338), ...(f > 0 ? FRONT(0.13, 0.05) : BACK(0.13, 0.05)), R.domeIdle));
   const ledParts: THREE.BufferGeometry[] = [];
   for (const f of [1, -1]) ledParts.push(aquad(V(0, y0 + 0.19, zc + f * 0.343), ...(f > 0 ? FRONT(0.13, 0.05) : BACK(0.13, 0.05)), R.lou));
   // perimeter pods on the front fenders and rear quarters, the nose unit, the tail unit
   for (const side of [-1, 1]) {
-    p.add(trim, new RoundedBoxGeometry(0.12, 0.15, 0.17, 1, 0.045), side * (hw + 0.02), s.belt + 0.07, Math.min(s.ws0 + 0.3, fz - 0.45));
-    p.add(trim, new RoundedBoxGeometry(0.1, 0.12, 0.14, 1, 0.04), side * (hw + 0.01), s.deck - 0.04, rz + 0.45);
-    p.raw(decalMat(), aquad(V(side * (hw + 0.009), s.belt - 0.27, (s.ws0 - 0.12 + s.posts[0]) / 2), ...SIDE(side, 0.3, 0.06), R.waymo));
+    if (!ojai) {
+      p.add(trim, new RoundedBoxGeometry(0.14, 0.18, 0.26, 1, 0.055), side * (hw + 0.03), s.belt + 0.04, Math.min(s.ws0 + 0.3, fz - 0.45));
+      p.add(trim, new RoundedBoxGeometry(0.1, 0.12, 0.14, 1, 0.04), side * (hw + 0.01), s.deck - 0.04, rz + 0.45);
+    }
+    p.raw(decalMat(), aquad(V(side * (hw + 0.009), s.belt - 0.27, (s.ws0 - 0.12 + s.posts[0]) / 2 - (ojai ? 0.3 : 0)), ...SIDE(side, 0.3, 0.06), R.waymo));
   }
-  p.add(trim, new RoundedBoxGeometry(0.28, 0.1, 0.07, 1, 0.02), 0, s.clear + 0.32, fz + 0.05);
-  p.add(trim, new RoundedBoxGeometry(0.26, 0.09, 0.06, 1, 0.02), 0, s.deck - 0.07, rz - 0.04);
+  if (!ojai) {
+    p.add(trim, new RoundedBoxGeometry(0.28, 0.1, 0.07, 1, 0.02), 0, s.clear + 0.32, fz + 0.05);
+    p.add(trim, new RoundedBoxGeometry(0.26, 0.09, 0.06, 1, 0.02), 0, s.deck - 0.07, rz - 0.04);
+  }
   // spinning lidar: dark drum, three bright window strips (so the spin reads), white cap
   const parts: THREE.BufferGeometry[] = [colored(new THREE.CylinderGeometry(0.2, 0.21, 0.2, 18), 0x1a1d22)];
   for (let i = 0; i < 3; i++) {
@@ -1111,7 +1211,7 @@ function waymoKit(p: Parts, s: Spec, paint: THREE.Material): { lidar: THREE.Buff
   cap.scale(1, 0.42, 1);
   cap.translate(0, 0.1, 0);
   parts.push(colored(cap, 0xeef0f2));
-  return { lidar: mergeGeometries(parts, false)!, led: mergeGeometries(ledParts.map(norm), false)!, lidarAt: V(0, y0 + 0.42, zc) };
+  return { lidar: mergeGeometries(parts, false)!, led: mergeGeometries(ledParts.map(norm), false)!, lidarAt: V(0, y0 + (ojai ? 0.36 : 0.42), zc) };
 }
 
 /** Rideshare trade dress in the windscreen and rear window, lower passenger side (as Nevada asks). */
@@ -1161,14 +1261,8 @@ function rideGeo(model: RideModel, brand: RideBrand): RideGeo {
   const p = buildBody(s, model, true);
   const seat = cabinInterior(p, s, brand, model);
   let kit: ReturnType<typeof waymoKit> | null = null;
-  if (brand === 'waymo') kit = waymoKit(p, s, paintMat(0xffffff));
+  if (brand === 'waymo') kit = waymoKit(p, s, paintMat(0xffffff), model);
   else tradeDress(p, s, brand);
-  if (model === 'ojai') {
-    // the Ojai's face: a full-width light bar across the nose and a black lower fascia band
-    const fz = s.L / 2;
-    p.raw(lampMat(), aquad(V(0, s.nose - 0.11, fz + 0.028), ...FRONT(s.W / 2 - 0.16, 0.022), R.head));
-    p.add(std(0x0d0f12, 0.3, 0.2), new THREE.BoxGeometry(s.W - 0.3, 0.12, 0.04), 0, s.clear + 0.26, fz + 0.02);
-  }
   if (model === 'suv' && !s.kit) {
     // roof rails like the traffic SUV (a kit SUV has its own)
     for (const side of [-1, 1]) p.add(TRIM(), new RoundedBoxGeometry(0.06, 0.06, 2.6, 1, 0.025), side * (cabinHalf(s, s.roof) - 0.12), s.roof + 0.05, -0.85);
@@ -1262,7 +1356,11 @@ export function buildRideshareCar(model: RideModel, brand: RideBrand, color: num
   if (driver) {
     // a seated person (npcs.ts), hands on the wheel, head where the old bust's was
     const d = buildDriver(Math.round(driver.skin / 7 + driver.shirt / 13) & 1023, driver);
-    d.position.set(0.42, s.belt + 0.55 - 1.64, s.posts[0] + 0.06);
+    // the figure is 1.77 tall from its seat point: on a low roof he is a little smaller rather than through it (a Camry's roof is 1.42)
+    const oy = s.belt + 0.55 - 1.64;
+    const oz = s.posts[0] + 0.06;
+    d.position.set(0.42, oy, oz);
+    d.scale.setScalar(Math.min(1, (roofAtZ(s, oz + 0.06) - 0.03 - oy) / 1.77));
     group.add(d);
   }
   let lidar: THREE.Mesh | null = null;
@@ -1901,12 +1999,28 @@ function carWheelGeo(r: number, side: 1 | -1): THREE.BufferGeometry {
 
 /** The kit's wheel as one vertex-coloured geometry (tyre, brake disc, chrome rim, spokes, hub). */
 const kitWheelCache = new Map<string, THREE.BufferGeometry>();
-function kitWheelGeo(r: number, side: 1 | -1): THREE.BufferGeometry {
-  const key = `${r}|${side}`;
+/** A kit body's wheel parts: chrome spokes by default; the I-PACE's are five black spokes, the Ojai's black covered discs. */
+function kitWheelParts(s: Spec, side: 1 | -1): ReturnType<typeof wheelParts> {
+  const wp = wheelParts(s.wr, 0.27, side, s.wheel === 'dark' ? 5 : 10);
+  if (s.wheel === 'disc') {
+    // a flat cover over the rim: a turbine-ish disc with a hub cap
+    const cover = new THREE.CircleGeometry(s.wr * 0.66, 24);
+    cover.rotateY(Math.PI / 2);
+    cover.translate(0.27 / 2 * 0.84, 0, 0);
+    const cap = new THREE.CylinderGeometry(s.wr * 0.16, s.wr * 0.16, 0.03, 14);
+    cap.rotateZ(-Math.PI / 2);
+    cap.translate(0.27 / 2 * 0.86, 0, 0);
+    if (side < 0) for (const g of [cover, cap]) g.rotateY(Math.PI);
+    wp.bright.push(cover, cap);
+  }
+  return wp;
+}
+function kitWheelGeo(s: Spec, side: 1 | -1): THREE.BufferGeometry {
+  const key = `${s.wr}|${side}|${s.wheel ?? ''}`;
   const hit = kitWheelCache.get(key);
   if (hit) return hit;
-  const wp = wheelParts(r, 0.27, side);
-  const parts = [...wp.trim.map((g) => colored(g, 0x141518)), ...wp.bright.map((g) => colored(g, 0xc4c8ce))];
+  const wp = kitWheelParts(s, side);
+  const parts = [...wp.trim.map((g) => colored(g, 0x141518)), ...wp.bright.map((g) => colored(g, s.wheel ? 0x2a2c31 : 0xc4c8ce))];
   const geo = mergeGeometries(parts, false)!;
   for (const g of parts) g.dispose();
   kitWheelCache.set(key, geo);
@@ -1929,7 +2043,7 @@ function fitWheels(group: THREE.Group, s: Spec): void {
       const pivot = new THREE.Group();
       pivot.position.set(side * (s.W / 2 - 0.14), s.wr, wz);
       const spin = new THREE.Group();
-      spin.add(new THREE.Mesh(s.kit ? kitWheelGeo(s.wr, side) : carWheelGeo(s.wr, side), wheelMat));
+      spin.add(new THREE.Mesh(s.kit ? kitWheelGeo(s, side) : carWheelGeo(s.wr, side), wheelMat));
       pivot.add(spin);
       group.add(pivot);
       (wz === s.wf ? rig.front : rig.rear).push(pivot);
