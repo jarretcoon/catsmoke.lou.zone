@@ -1,0 +1,168 @@
+// "Lou inside": the Game check's measure of whether Lou is completely in the vehicle he drives, taken from the RENDERED geometry, not from a table of
+// numbers: it steals the vehicle with a real [G], takes the top slice of Lou's own skinned mesh in the seated pose (ear tips and head top, in world space)
+// and ray-casts every one of those vertices straight up against the vehicle's triangles as they are drawn. A vertex with nothing of the vehicle above it
+// is a vertex sticking out through the roof (the first version of the seat compared Lou's ear BONES to a spec number, which looked fine on paper while the
+// head mesh stood 0.14 m past the bones, out of every roof). Both functions are self-contained: Playwright serialises them into the page (window.__game).
+
+/** Every kind of vehicle the world offers, by the name the check steals it under: its label, else its car kind (the Strip's buses have neither). */
+export function louInsideNames() {
+  const names = [];
+  for (const c of window.__game.world.trafficVehicles) {
+    if (c.hijacked) continue;
+    const n = c.label ?? c.kind ?? 'unlabeled vehicle';
+    if (!names.includes(n)) names.push(n);
+  }
+  return names;
+}
+
+/** Steal one vehicle (by name) and measure Lou's head against its roof. Resolves { name, problems: [string], ... }; no problems = he is inside. */
+export function louInsideOne(name) {
+  const OPEN = ['moto']; // a rider on a bike has no roof to be under
+  const SLICE = 0.14; // the top slice of his mesh: the ear tips and the head
+  const g = window.__game;
+  g.camFree(null);
+  g.world.setTimePreset('day');
+  g.wanted?.clearAll?.();
+  g.world.setFarTraffic?.(0);
+  const key = (code) => {
+    const k = code === 'KeyG' ? 'g' : 'f';
+    window.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code, key: k, bubbles: true }));
+  };
+  if (g.driving.car) {
+    key('KeyG');
+    g.advance(0.5);
+  }
+  const tc = g.world.trafficVehicles.find((c) => (c.label ?? c.kind ?? 'unlabeled vehicle') === name && !c.hijacked);
+  if (!tc) return { name, problems: ['is not in the world any more'] };
+  if (tc.kind) {
+    // a car of the street: move it to a quiet stretch of the Boulevard with the other cars out of the way
+    for (const o of g.world.trafficVehicles) {
+      if (o !== tc && o.kind) {
+        o.mesh.position.y = -50;
+        o.speed = 0;
+        o.parked = true;
+      }
+    }
+    tc.mesh.position.set(-6.5, 0, -800);
+    tc.mesh.rotation.set(0, 0, 0);
+    tc.laneX = -6.5;
+    tc.homeLane = -6.5;
+    tc.speed = 0;
+  }
+  // walk up to it from each side in turn, looking at where it stands now each time (the airport crew's vehicles are on rounds until Lou is near)
+  const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  let near = null;
+  for (let k = 0; k < 8 && near !== tc; k++) {
+    const p = tc.mesh.position;
+    const h = tc.mesh.rotation.y;
+    const side = (tc.halfWidth ?? 1) + 1.1;
+    const ahead = (tc.halfLen ?? 2) + 1.4;
+    const [sx, fz] = spots[k % 4];
+    g.tp(p.x + Math.cos(h) * side * sx + Math.sin(h) * ahead * fz, 0.3, p.z - Math.sin(h) * side * sx + Math.cos(h) * ahead * fz);
+    g.advance(k < 4 ? 2 : 1);
+    near = g.driving.nearestCar(g.world.trafficVehicles, g.catHolder.position);
+  }
+  if (near !== tc) return { name, problems: [`could not be walked up to (the nearest vehicle was ${near ? (near.label ?? near.kind ?? 'unlabeled') : 'none'})`] };
+  key('KeyG');
+  g.advance(1.2);
+  if (!g.driving.car && name === 'Airport shuttle') {
+    key('KeyF'); // the scripted shuttle is boarded with G, driven with F
+    g.advance(1.2);
+  }
+  const car = g.driving.car;
+  if (!car) return { name, problems: ['pressing G did not put Lou at its wheel'] };
+  const cp = car.mesh.position;
+  const V3 = g.catHolder.position.constructor;
+  // the check build's loop is stopped and advance() steps without drawing, while Lou's hop into the seat, the bounce of landing in it and his Drive pose
+  // come from drawn frames: draw a second and a half of them (a fixed count, so the pose is the same on every run), then measure
+  g.bench(90);
+  // the vehicle's triangles in world space
+  const tris = [];
+  const a = new V3();
+  const b = new V3();
+  const c = new V3();
+  car.mesh.updateMatrixWorld(true);
+  car.mesh.traverse((m) => {
+    if (!m.isMesh || !m.visible || !m.geometry?.attributes.position || m.name === 'beam') return;
+    const pos = m.geometry.attributes.position;
+    const idx = m.geometry.index;
+    const n = idx ? idx.count : pos.count;
+    for (let i = 0; i < n; i += 3) {
+      a.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m.matrixWorld);
+      b.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).applyMatrix4(m.matrixWorld);
+      c.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).applyMatrix4(m.matrixWorld);
+      tris.push([a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z]);
+    }
+  });
+  // the first surface straight above a world point (a ray going +y), as a world height; null = open sky
+  const above = (px, py, pz) => {
+    let best = null;
+    for (const t of tris) {
+      const e1x = t[3] - t[0];
+      const e1y = t[4] - t[1];
+      const e1z = t[5] - t[2];
+      const e2x = t[6] - t[0];
+      const e2y = t[7] - t[1];
+      const e2z = t[8] - t[2];
+      const pvx = e2z; // d x e2 for d = (0, 1, 0)
+      const pvz = -e2x;
+      const det = e1x * pvx + e1z * pvz;
+      if (Math.abs(det) < 1e-9) continue;
+      const tx = px - t[0];
+      const ty = py - t[1];
+      const tz = pz - t[2];
+      const u = (tx * pvx + tz * pvz) / det;
+      if (u < -1e-5 || u > 1 + 1e-5) continue;
+      const qx = ty * e1z - tz * e1y;
+      const qy = tz * e1x - tx * e1z;
+      const qz = tx * e1y - ty * e1x;
+      const v = qy / det;
+      if (v < -1e-5 || u + v > 1 + 1e-5) continue;
+      const tt = (e2x * qx + e2y * qy + e2z * qz) / det;
+      if (tt <= 0.002) continue;
+      const y = py + tt;
+      if (best === null || y < best) best = y;
+    }
+    return best;
+  };
+  // Lou's skinned mesh, as drawn
+  const verts = [];
+  g.catHolder.updateMatrixWorld(true);
+  g.catHolder.traverse((m) => {
+    if (!m.isSkinnedMesh || !m.visible || !m.geometry?.attributes.position) return;
+    const n = m.geometry.attributes.position.count;
+    for (let i = 0; i < n; i++) {
+      const v = new V3();
+      m.getVertexPosition(i, v);
+      verts.push(v.applyMatrix4(m.matrixWorld));
+    }
+  });
+  if (!verts.length) return { name, problems: ['Lou has no skinned mesh to measure'] };
+  let maxY = -Infinity;
+  for (const v of verts) if (v.y > maxY) maxY = v.y;
+  const slice = verts.filter((v) => v.y > maxY - SLICE);
+  const step = Math.max(1, Math.floor(slice.length / 80));
+  let sampled = 0;
+  let open = 0;
+  let gap = Infinity;
+  let first = null;
+  for (let i = 0; i < slice.length; i += step) {
+    const v = slice[i];
+    const hit = above(v.x, v.y, v.z);
+    sampled++;
+    if (hit === null) {
+      open++;
+      first ??= [+(v.x - cp.x).toFixed(2), +(v.y - cp.y).toFixed(2), +(v.z - cp.z).toFixed(2)];
+    } else gap = Math.min(gap, hit - v.y);
+  }
+  const problems = [];
+  if (!OPEN.includes(name) && open > 0) {
+    problems.push(`${open} of ${sampled} vertices of the top of Lou's head stand out through the roof (first at ${first.join(', ')} from the vehicle's origin; his head top is ${(maxY - cp.y).toFixed(2)} m up)`);
+  }
+  const hp = g.catHolder.position;
+  const res = { name, problems, seat: [+(hp.x - cp.x).toFixed(2), +(hp.y - cp.y).toFixed(2), +(hp.z - cp.z).toFixed(2)], headTop: +(maxY - cp.y).toFixed(2), sampled, open, gap: gap === Infinity ? null : +gap.toFixed(3) };
+  key('KeyG'); // out again, ready for the next one
+  g.advance(0.5);
+  return res;
+}

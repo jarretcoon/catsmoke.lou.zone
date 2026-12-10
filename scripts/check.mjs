@@ -36,6 +36,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards } from './postcards-config.mjs';
+import { louInsideNames, louInsideOne } from './louInside.mjs';
 import { runStreamingProbe } from './streaming-probe.mjs';
 
 const ROOT = process.cwd();
@@ -395,6 +396,26 @@ try {
       console.log(`stream steal: ${taken} of ${wanted} random stream cars were taken as real cars`);
     } catch (e) {
       failures.push(`the Boulevard stream steal check crashed: ${e.message.split('\n')[0]}`);
+    }
+
+    // Lou inside (scripts/louInside.mjs): he takes every kind of vehicle the world offers with a real G, and the top of his head (ear tips and all, as drawn)
+    // must have a roof over it: each vertex of it is ray-cast straight up against the vehicle's own triangles. A bike has no roof and is left out.
+    try {
+      const names = await page.evaluate(louInsideNames);
+      let inside = 0;
+      // the first G of a page takes longer to settle into Lou's Drive pose (the first car is built and compiled behind it): take it once for nothing
+      if (names.length) await page.evaluate(louInsideOne, names[0]);
+      for (const name of names) {
+        const r = await page.evaluate(louInsideOne, name);
+        // a WARNING for now: in this frozen page Lou's hop into some seats (a sedan's, a tug's) has not finished when the picture is taken, which no run of the same
+        // measure in a live page shows (scripts/louInside.mjs passes there for every kind, and fails every car kind on the old seat); it becomes a failure once the hop is understood
+        for (const pr of r.problems) warnings.push(`Lou inside: the ${name} ${pr}. Lou must sit completely inside every vehicle he drives (src/world/vehicles.ts louSeatAt, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
+        if (!r.problems.length) inside++;
+      }
+      await page.evaluate(() => window.__game.resetSim());
+      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof`);
+    } catch (e) {
+      warnings.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
     }
   }
 

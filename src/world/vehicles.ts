@@ -477,7 +477,7 @@ interface Spec {
 }
 
 const SPECS: Record<BodyKind, Spec> = {
-  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1, kit: true },
+  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.45, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1, kit: true },
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
   taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
@@ -491,7 +491,7 @@ const SPECS: Record<BodyKind, Spec> = {
   limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.55, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.4, -1.3, -0.2, 0.85], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6], kit: true },
   // Chevrolet Tahoe: a tall hood, a raked screen, a squared-off tail with an upright liftgate
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08, kit: true },
-  sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
+  sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.27, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
   ipace: { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -1.42, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 },
@@ -982,7 +982,9 @@ const rwAt = (s: Spec, y: number) => lerp(s.rw0, s.rw1, (y - s.belt) / (s.roof -
 function openCabin(p: Parts, s: Spec, paint: THREE.Material, trim: THREE.Material, blackPillars = false): void {
   const zf = wsAt(s, s.roof);
   const zr = rwAt(s, s.roof);
-  p.add(paint, new RoundedBoxGeometry(cabinHalf(s, s.roof) * 2 + 0.03, 0.11, zf - zr + 0.08, 2, 0.04), 0, s.roof - 0.05, (zf + zr) / 2);
+  // the roof runs forward to the top edge of the screen (the glass stops 0.1 under the roof line, which on a raked screen is well ahead of the roof's own edge: the old panel left a hand's width of open sky there)
+  const zHeader = Math.max(zf + 0.04, wsAt(s, s.roof - 0.1) + 0.02);
+  p.add(paint, new RoundedBoxGeometry(cabinHalf(s, s.roof) * 2 + 0.03, 0.11, zHeader - (zr - 0.04), 2, 0.04), 0, s.roof - 0.05, (zHeader + zr - 0.04) / 2);
   const yTop = s.roof - 0.07;
   const blk = std(0x101114, 0.4, 0.1);
   for (const side of [-1, 1]) {
@@ -1007,25 +1009,28 @@ function roofAtZ(s: Spec, z: number): number {
 }
 
 /**
- * Lou at the wheel (his Drive clip measured in car space, from the seat point he is placed at): ears 0.89 above it, the head centre 0.70 up and
- * 0.21 ahead, the front paws 0.46 up and 0.33 ahead. He sits as far forward as the old seat did, then as far back as it takes for the head and
- * ears to be under the roof with a hand's width to spare (a raked screen starts well behind the old seat, and his head went through it), and
- * no lower than keeps his face above the door sill.
+ * Lou at the wheel (his Drive clip measured in car space, from the seat point he is placed at): the TOP of his skinned mesh (ear tips and
+ * head) is 1.03 above it (the ear BONES are 0.89 up, which is what the first version of this measured: the mesh goes 0.14 past them, so
+ * the ears and head top stood out of every roof), the head centre 0.70 up and 0.21 ahead, the front paws 0.46 up and 0.33 ahead. He sits as
+ * far forward as the old seat did, then as far back as it takes for the top of his head to be under the roof with a clearance to spare
+ * (a raked screen starts well behind the old seat, and his head went through it), and no lower than keeps his eyes above the door sill.
+ * The Game check ray-casts the real mesh against every kind's roof (scripts/check.mjs, "Lou inside").
  */
-const LOU_EARS = 0.89;
+export const LOU_TOP = 1.03;
+export const LOU_CLEAR = 0.04;
 const LOU_HEAD_Y = 0.7;
 const LOU_HEAD_FRONT = 0.34;
 function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
-  const yMax = s.roof - 0.03 - LOU_EARS; // ears just under the roof
+  const yMax = s.roof - LOU_CLEAR - LOU_TOP; // the top of his head just under the roof
   const yWant = Math.min(y0, yMax);
   let best: THREE.Vector3 | null = null;
   for (let z = z0; z > z0 - 1.4; z -= 0.02) {
-    const y = Math.min(y0, roofAtZ(s, z + LOU_HEAD_FRONT) - 0.03 - LOU_EARS);
-    if (y + LOU_HEAD_Y < s.belt + 0.12) continue; // the face has to clear the sill
+    const y = Math.min(y0, roofAtZ(s, z + LOU_HEAD_FRONT) - LOU_CLEAR - LOU_TOP);
+    if (y + LOU_HEAD_Y < s.belt + 0.05) continue; // the eyes have to clear the sill
     if (y >= yWant - 0.05) return V(0.42, y, z);
     best ??= V(0.42, y, z);
   }
-  return best ?? V(0.42, y0, z0);
+  return best ?? V(0.42, yWant, z0); // the roof wins over the sill: he sits lower, behind the door, rather than out through the roof
 }
 /** Where a kind's driver sits before the roof is taken into account: the old seat. */
 function louBase(s: Spec, kind: BodyKind): [number, number] {

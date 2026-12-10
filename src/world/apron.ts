@@ -24,14 +24,14 @@ export function buildBaggageTug(): THREE.Group {
     k.rbox('dark', 1.55, 0.2, 0.25, 0, 0.45, -0.22, 0.04, 1);
     // the open cab: floor, four posts, a roof and a windscreen, so Lou shows in it
     k.box('dark', 1.3, 0.05, 1.0, 0, 1.12, 0.65);
-    for (const px of [-0.64, 0.64]) for (const pz of [0.15, 1.2]) k.box('dark', 0.05, 1.1, 0.05, px, 1.7, pz);
-    k.rbox('paint', 1.45, 0.07, 1.3, 0, 2.28, 0.68, 0.03, 1);
-    k.frontQuad('glass', 1.2, -0.62, 0.62, 1.4, 2.2);
+    for (const px of [-0.64, 0.64]) for (const pz of [0.15, 1.2]) k.box('dark', 0.05, 1.3, 0.05, px, 1.8, pz);
+    k.rbox('paint', 1.45, 0.07, 1.3, 0, 2.48, 0.68, 0.03, 1);
+    k.frontQuad('glass', 1.2, -0.62, 0.62, 1.4, 2.4);
     k.rbox('rubber', 0.55, 0.14, 0.5, 0, 1.3, 0.55, 0.04, 1); // seat
     k.rbox('rubber', 0.55, 0.6, 0.1, 0, 1.64, 0.28, 0.04, 1);
     k.cyl('dark', 0.17, 0.17, 0.03, 0, 1.58, 1.0, 12, -1.0);
     k.box('dark', 0.04, 0.4, 0.04, 0, 1.4, 1.1, -1.0);
-    k.box('lampA', 0.2, 0.14, 0.2, 0, 2.4, 0.68); // beacon
+    k.box('lampA', 0.2, 0.14, 0.2, 0, 2.6, 0.68); // beacon
     for (const s of SIDES) {
       k.box('lampW', 0.2, 0.1, 0.04, s * 0.5, 0.85, 2.72);
       k.box('lampR', 0.16, 0.08, 0.04, s * 0.55, 0.8, -0.3);
@@ -75,7 +75,7 @@ export const BAGGAGE_TRAIN: HitchedSpec = {
   kp: 1.25,
   hl: 1.5,
   hw: 0.8,
-  height: 2.4,
+  height: 2.6,
   mid: -4.1,
   tl: 4.1,
   thw: 0.8,
@@ -154,13 +154,13 @@ export function buildPushbackTug(): THREE.Group {
     k.rbox('dark', 2.3, 0.22, 0.3, 0, 0.55, 2.2, 0.04, 1); // bumper
     // the cab, an open frame on the left front so Lou shows in it
     k.box('dark', 1.1, 0.05, 1.3, 0.55, 1.42, 1.0);
-    for (const px of [0.0, 1.1]) for (const pz of [0.4, 1.6]) k.box('dark', 0.06, 1.15, 0.06, px, 2.0, pz);
-    k.rbox('paint', 1.25, 0.08, 1.5, 0.55, 2.58, 1.0, 0.03, 1);
-    k.frontQuad('glass', 1.62, 0.0, 1.1, 1.65, 2.5);
+    for (const px of [0.0, 1.1]) for (const pz of [0.4, 1.6]) k.box('dark', 0.06, 1.35, 0.06, px, 2.1, pz);
+    k.rbox('paint', 1.25, 0.08, 1.5, 0.55, 2.78, 1.0, 0.03, 1);
+    k.frontQuad('glass', 1.62, 0.0, 1.1, 1.65, 2.7);
     k.rbox('rubber', 0.5, 0.14, 0.5, 0.55, 1.58, 0.85, 0.04, 1);
     k.rbox('rubber', 0.5, 0.6, 0.1, 0.55, 1.9, 0.6, 0.04, 1);
     k.cyl('dark', 0.17, 0.17, 0.03, 0.55, 1.9, 1.25, 12, -1.0);
-    k.box('lampA', 0.22, 0.14, 0.22, 0.55, 2.7, 1.0); // beacon
+    k.box('lampA', 0.22, 0.14, 0.22, 0.55, 2.9, 1.0); // beacon
     for (const s of SIDES) {
       k.box('lampW', 0.24, 0.1, 0.04, s * 0.85, 0.95, 2.12);
       k.box('lampR', 0.2, 0.08, 0.04, s * 0.85, 0.9, -2.12);
@@ -182,7 +182,7 @@ export function spawnPushbackTug(b: WorldBuilder, x: number, z: number, yaw: num
     cz: 0,
     halfLen: 2.5,
     halfWidth: 1.25,
-    height: 2.8,
+    height: 3.0,
     spec: 'tug',
     label: 'pushback tug',
     seat: new THREE.Vector3(0.55, 1.68, 0.85),
@@ -211,13 +211,13 @@ export function buildBeltLoader(): THREE.Group {
     k.rbox('paint', 1.4, 0.16, 0.5, 0, 1.0, 1.4, 0.03, 1);
     // the operator's cab, left front: a frame with a roof and a screen
     k.box('dark', 0.9, 0.05, 1.0, 0.9, 1.3, 0.75);
-    for (const px of [0.5, 1.3]) for (const pz of [0.3, 1.2]) k.box('dark', 0.05, 1.0, 0.05, px, 1.8, pz);
-    k.rbox('paint', 1.0, 0.07, 1.25, 0.9, 2.33, 0.75, 0.03, 1);
-    k.frontQuad('glass', 1.22, 0.5, 1.3, 1.5, 2.28);
+    for (const px of [0.5, 1.3]) for (const pz of [0.3, 1.2]) k.box('dark', 0.05, 1.3, 0.05, px, 1.95, pz);
+    k.rbox('paint', 1.0, 0.07, 1.25, 0.9, 2.63, 0.75, 0.03, 1);
+    k.frontQuad('glass', 1.22, 0.5, 1.3, 1.5, 2.58);
     k.rbox('rubber', 0.5, 0.14, 0.5, 0.9, 1.45, 0.65, 0.04, 1);
     k.rbox('rubber', 0.5, 0.55, 0.1, 0.9, 1.78, 0.42, 0.04, 1);
     k.cyl('dark', 0.16, 0.16, 0.03, 0.9, 1.75, 1.0, 12, -1.0);
-    k.box('lampA', 0.2, 0.14, 0.2, 0.9, 2.45, 0.75);
+    k.box('lampA', 0.2, 0.14, 0.2, 0.9, 2.75, 0.75);
     for (const s of SIDES) {
       k.wheel(s * 0.74, 1.05, 0.34, 0.24, s, 12);
       k.wheel(s * 0.74, -1.05, 0.34, 0.24, s, 12);
@@ -236,7 +236,7 @@ export function spawnBeltLoader(b: WorldBuilder, x: number, z: number, yaw: numb
     cz: 0,
     halfLen: 1.9,
     halfWidth: 0.85,
-    height: 2.4,
+    height: 2.7,
     spec: 'tug',
     label: 'belt loader',
     seat: new THREE.Vector3(0.9, 1.55, 0.65),
@@ -268,10 +268,10 @@ export function buildCateringTruck(raised = true): THREE.Group {
     // the cab: open under the window line
     k.box('dark', 2.0, 0.06, 1.6, 0, 1.0, 2.5);
     k.rbox('white', 2.2, 0.9, 0.14, 0, 1.4, 3.28, 0.05, 1);
-    for (const px of [-1.04, 1.04]) for (const pz of [1.8, 3.1]) k.box('dark', 0.07, 1.1, 0.07, px, 1.65, pz);
+    for (const px of [-1.04, 1.04]) for (const pz of [1.8, 3.1]) k.box('dark', 0.07, 1.3, 0.07, px, 1.75, pz);
     for (const s of SIDES) k.rbox('white', 0.08, 0.55, 1.4, s * 1.08, 1.3, 2.45, 0.02, 1);
-    k.rbox('white', 2.25, 0.1, 1.7, 0, 2.28, 2.5, 0.04, 1);
-    k.frontQuad('glass', 3.26, -1.0, 1.0, 1.9, 2.22);
+    k.rbox('white', 2.25, 0.1, 1.7, 0, 2.48, 2.5, 0.04, 1);
+    k.frontQuad('glass', 3.26, -1.0, 1.0, 1.9, 2.42);
     k.rbox('rubber', 0.55, 0.15, 0.55, 0.5, 1.2, 2.35, 0.04, 1);
     k.rbox('rubber', 0.55, 0.7, 0.12, 0.5, 1.62, 2.05, 0.04, 1);
     k.cyl('dark', 0.19, 0.19, 0.03, 0.5, 1.6, 2.9, 12, -1.0);
