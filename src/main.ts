@@ -27,6 +27,7 @@ import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
 import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
+import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
 import { moveCat } from './catPhysics';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
@@ -265,7 +266,7 @@ function applyQuality(): void {
   world.setFarTraffic(deviceClass() === 'desktop' ? tier.farCars : 0); // the Boulevard's traffic stream: desktop-class devices only, none on a phone or tablet at any level
   dynCullScale = tier.dynCull;
   viewer.crowdScale = tier.crowd;
-  setFurQuality(quality);
+  setFurQuality(furQualityFor(quality, deviceClass())); // shell fur: desktop-class devices only for now (src/furGate.ts)
   anisotropy.set(tier.anisotropy);
   setGroundDetail(quality !== 'low');
   composer?.setPixelRatio(renderer.getPixelRatio() * composerSuper);
