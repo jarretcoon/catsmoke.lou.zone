@@ -1,0 +1,141 @@
+// S2: Town Square Las Vegas, built at true scale from OpenStreetMap: the lifestyle centre west of the Boulevard (x -690 to 100, z 4860 to 5760: 0.49 by 0.56 miles), dressed
+// in the Mediterranean kit (src/world/mediterranean.ts). Two districts across the site. World frame: FRAMES.md (x = -8 + E mi, z = 3,644 - N mi).
+//
+// What S2 draws that S1 does not: the buildings, car parks and water of the site (S1 leaves them out: s1Frontage.ts `isTownSquare`), and the roads, trees and ground cover of the strip
+// west of S1's edge (x -460). Everything east of x -460 (the Boulevard, the side streets, Town Square's own streets) is S1's: load `?district=s1,s2` for the whole picture.
+//
+// No picture memory: this file makes no canvas of its own. The Mediterranean walls use the shared `stucco` facade picture; the ground is plain colour; the brick pavement is vertex
+// colour. (The road kit paints one small canvas per road material per district; the strip west of S1 has about five road materials: the PR body reports the count.)
+//
+// Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import { buildDistrict } from '../world/roadGen.ts';
+import type { Chunk, District } from '../world/roadGen.ts';
+import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
+import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { frontageOf, isTownSquare } from './s1Frontage.ts';
+import type { AreaChunk } from './s1Frontage.ts';
+import { onRoadSurface } from './s1Median.ts';
+import { plantLightPools } from './s1Pools.ts';
+import { plantTrees } from './s1Trees.ts';
+import { lotLampsIn } from './s1LotSelect.ts';
+import { plantLotLamps } from './s1LotLights.ts';
+import { register as registerS1 } from './s1Boulevard.district.ts';
+import { plantLanterns } from './s2Lanterns.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, tileOf, townSquareStyle } from './s2Frontage.ts';
+
+/** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
+const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+
+export interface S2Data {
+  roads: Chunk[];
+  areas: AreaChunk[];
+}
+
+let loaded: Promise<S2Data> | null = null;
+function chunks(): Promise<S2Data> {
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas }));
+  return loaded;
+}
+
+/**
+ * The roads of the strip west of S1 (district 1 only): every road but the freeway, its ramps and the bridges. I-15 and the Sunset Road viaduct over it are the freeway slice's (S6): a
+ * viaduct cut at the district edge would end in the air, and the new bridge rule (roadgen/network.ts) lowers a bridge with nothing beneath it, so none is drawn here.
+ */
+export function roadsOf(sets: Chunk[]): District {
+  const t = tileOf(0);
+  const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+  const cx = (t.x0 + t.x1) / 2;
+  const cz = (t.z0 + t.z1) / 2;
+  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+}
+
+function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Generator<string, void, void> {
+  const t = tileOf(index);
+  const w = t.x1 - t.x0;
+  const d = t.z1 - t.z0;
+  const cx = (t.x0 + t.x1) / 2;
+  const cz = (t.z0 + t.z1) / 2;
+  b.zone('Town Square', -w / 2, w / 2, -d / 2, d / 2);
+  const west = index === 0; // the strip west of S1's edge belongs to the first district
+
+  let onRoad: ((x: number, z: number) => boolean) | undefined;
+  if (west) {
+    // plain colour desert under the strip (S1 grains its own with a canvas; a flat colour costs no picture and matches its mean)
+    const fx = (t.x0 + S2_WEST_EDGE) / 2 - cx;
+    const fw = S2_WEST_EDGE - t.x0;
+    b.floor(fx, 0, fw, d, b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
+    yield 'ground';
+
+    const roads = roadsOf(data.roads);
+    yield 'roads';
+    const kit = createRoadKit(b.res);
+    for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+    yield 'meshes';
+    const furn = createFurniture(roads, b.res);
+    for (const m of furn.meshes) b.add(m);
+    for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
+    for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
+    plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+    b.every((_dt, tt) => furn.update(tt));
+    yield 'furniture';
+    const placed = new Set(roads.parts.map((p) => p.id));
+    for (const c of roads.colliders) {
+      if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
+      const [x, y, z, bw, bh, bd] = c.box;
+      b.collider(x - bw / 2, x + bw / 2, z - bd / 2, z + bd / 2, y, y + bh, bh > 1.5);
+    }
+    onRoad = onRoadSurface(roads);
+    yield 'colliders';
+  }
+
+  const streets = frontStreets(data.roads, { x: cx, z: cz });
+  const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets));
+  addPavement(front.parts, data.roads, t, { x: cx, z: cz });
+  yield 'frontage';
+  const kitMats = createFrontageMaterials(b.res);
+  // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
+  const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0x46545d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
+  b.nightGlow(shopGlass, 0, 0.55);
+  const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
+  for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  yield 'frontage meshes';
+  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
+  yield 'frontage colliders';
+
+  // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
+  plantTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads));
+  yield 'trees';
+  plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
+  yield 'lanterns';
+
+  // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
+  plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
+  yield 'lot lamps';
+}
+
+/** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s2` finds this file by its name prefix): registers the two Town Square districts. */
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const data = await chunks();
+  // S2 needs S1 for the streets east of x -460 (Town Square's own streets and the Boulevard): register it too, once
+  const ids: string[] = registry.has('s1-boulevard-1') ? [] : await registerS1(registry);
+  for (let i = 0; i < S2_IDS.length; i++) {
+    const t = tileOf(i);
+    registry.add({
+      id: S2_IDS[i],
+      bounds: { minX: t.x0, maxX: t.x1, minZ: S2_Z[0], maxZ: S2_Z[1] },
+      origin: { x: (t.x0 + t.x1) / 2, z: (S2_Z[0] + S2_Z[1]) / 2 },
+      version: 1,
+      // measured 12-09 (loader.resident() after each district loads, canvases counted as they are made): district 1 = 262,000 vertices, 9.6 MB of geometry, 8 canvases / 0.46 MB (six road strips and two lamp-pool discs); district 2 = 80,000, 3.1 MB, 1 canvas / 0.06 MB
+      estimate: i === 0 ? { vertices: 265000, geometryMB: 9.8, canvasMB: 0.5 } : { vertices: 82000, geometryMB: 3.2, canvasMB: 0.1 },
+      build: (b) => buildTownSquare(b, i, data),
+    });
+    ids.push(S2_IDS[i]);
+  }
+  return ids;
+}
+

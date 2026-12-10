@@ -200,6 +200,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
 
 /** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s1` finds this file by its name prefix): registers the four S1 districts. Loads the twelve chunk files first (about 1.5 MB of JSON), so the builds themselves are synchronous. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(S1_IDS[0])) return [...S1_IDS]; // S2 registers S1 too (it needs the streets east of x -460)
   const data = await chunks();
   const ids: string[] = [];
   for (let i = 0; i < S1_IDS.length; i++) {

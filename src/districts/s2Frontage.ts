@@ -1,0 +1,215 @@
+// S2 (Town Square Las Vegas) as data: the districts, which OpenStreetMap areas they draw, the shopping streets, and the Mediterranean style the frontage takes.
+// Pure (no DOM, no three.js beyond earcut), so checks/unit/s2.test.mjs and the lab read it too.
+//
+// S2 is the hole S1 leaves (s1Frontage.ts `isTownSquare`: strip-side areas with the centroid west of x 5 and between z 4880 and 5760). S2 draws exactly those areas, plus the roads, trees and ground
+// cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
+import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
+import type { Area, Look, Parts } from '../world/buildingGen.ts';
+import { MED_PAVER, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
+import type { Street } from '../world/mediterranean.ts';
+import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
+import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
+import type { Tree } from './s1TreeSelect.ts';
+
+/** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
+export const S2_X = [-690, -290, 100] as const;
+export const S2_Z: [number, number] = [4860, 5760];
+export const S2_IDS = ['s2-town-square-1', 's2-town-square-2'] as const;
+/** S1 draws everything from here east (its S1_X[0], which the test holds this equal to): S2 draws the roads, trees and ground cover of the strip west of it. */
+export const S2_WEST_EDGE = -460;
+
+export interface S2Tile {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+export const tileOf = (index: number): S2Tile => ({ x0: S2_X[index], x1: S2_X[index + 1], z0: S2_Z[0], z1: S2_Z[1] });
+
+/** The streets inside the site, by their OpenStreetMap names (the shopping streets get the brick pavement and the arcaded fronts; the ring road is a street a front may face too). */
+export const SHOPPING_STREETS = new Set(['Market Place North', 'Market Place South', 'North Main Street', 'South Main Street', 'Town Square East', 'Town Square West', 'North Street', 'South Street', 'Windy Road']);
+export const FRONT_STREETS = new Set([...SHOPPING_STREETS, 'Town Square Parkway', 'North Drive', 'South Drive']);
+
+interface NamedWay {
+  id: number;
+  tags: Record<string, string>;
+  pts: [number, number][];
+}
+
+/** The ways of the named streets, once each, in id order (world metres). */
+export function streetWays(chunks: readonly { ways: readonly NamedWay[] }[], names: ReadonlySet<string>): NamedWay[] {
+  const seen = new Map<number, NamedWay>();
+  for (const c of chunks) for (const w of c.ways) if (names.has(w.tags.name ?? '') && !seen.has(w.id)) seen.set(w.id, w);
+  return [...seen.values()].sort((a, b) => a.id - b.id);
+}
+
+/** The fronts' streets as the kit wants them: district-local polylines. */
+export function frontStreets(chunks: readonly { ways: readonly NamedWay[] }[], origin: { x: number; z: number }): Street[] {
+  return streetWays(chunks, FRONT_STREETS).map((w) => ({ pts: w.pts.map(([x, z]): [number, number] => [x - origin.x, z - origin.z]) }));
+}
+
+/** Which areas S2 draws: the solid ones S1 leaves out, and the ground cover west of S1's edge (S1 draws the rest). */
+export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) : cx < S2_WEST_EDGE);
+
+/** The Mediterranean style: stucco, tile, arcades, balconies, towers on every building that is not a garage or a canopy (those keep the generic look until their own PR). */
+export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
+  return {
+    include: includeArea,
+    look(_a: Area, base: Look, rnd: () => number, area: number): Look {
+      if (base.facade === 'garage' || base.canopy) return base;
+      return mediterraneanLook(base, rnd, area);
+    },
+    dress(parts: Parts, ring, look, area, rnd) {
+      addMediterranean(parts, ring, look, area, streets, rnd);
+    },
+  };
+}
+
+/** The pavement of the shopping core: a 60 m ribbon of concrete and a 28 m ribbon of brick-red along each street (vertex colour, no picture) that the roads cover where they run. */
+export const PLAZA_HALF_WIDTH_M = 30;
+export const PAVEMENT_HALF_WIDTH_M = 14;
+/** A flat ribbon of constant width along a polyline (buildingGen `addRibbon`), but with the quads of a bend overlapped by at most 2 m instead of half the width: a 9 m half width would stick a spike out of every street end. */
+function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number): void {
+  const p = part(parts, 'ground/1');
+  const col = lin(color);
+  const ext = Math.min(half * 0.5, 2);
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const ax = pts[i][0] - origin.x;
+    const az = pts[i][1] - origin.z;
+    const bx = pts[i + 1][0] - origin.x;
+    const bz = pts[i + 1][1] - origin.z;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.05) continue;
+    const nx = ((bz - az) / len) * half;
+    const nz = (-(bx - ax) / len) * half;
+    const ex = ((bx - ax) / len) * ext;
+    const ez = ((bz - az) / len) * ext;
+    const base = p.pos.length / 3;
+    p.pos.push(ax - ex + nx, y, az - ez + nz, bx + ex + nx, y, bz + ez + nz, bx + ex - nx, y, bz + ez - nz, ax - ex - nx, y, az - ez - nz);
+    for (let k = 0; k < 4; k++) {
+      p.nrm.push(0, 1, 0);
+      p.col.push(col[0], col[1], col[2]);
+      p.uv.push(0, 0);
+    }
+    const up = (bz - az) * (bx + ex + nx - (ax - ex + nx)) - (bx - ax) * (bz + ez + nz - (az - ez + nz));
+    if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+}
+
+export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }): number {
+  const here = streetWays(chunks, SHOPPING_STREETS).filter((w) => {
+    const xs = w.pts.map((p) => p[0]);
+    const zs = w.pts.map((p) => p[1]);
+    return !(Math.max(...xs) < tile.x0 || Math.min(...xs) > tile.x1 || Math.max(...zs) < tile.z0 || Math.min(...zs) > tile.z1);
+  });
+  // concrete first, brick on top of every street's concrete (painter's order inside the layer)
+  for (const w of here) paveRibbon(parts, w.pts, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
+  for (const w of here) paveRibbon(parts, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  return here.length;
+}
+
+// ---------------------------------------------------------------- street trees and lanterns (OpenStreetMap has no tree nodes in Town Square: these are placed by rule)
+
+type Pt = [number, number];
+
+/** The outlines of the site's buildings, world metres (the ground the trees and lanterns keep off). */
+export function buildingRings(chunks: readonly AreaChunk[]): Pt[][] {
+  const out: Pt[][] = [];
+  const seen = new Set<string>();
+  for (const c of chunks) {
+    for (const a of c.areas) {
+      if ((a.k !== 'building' && a.k !== 'part') || seen.has(a.id)) continue;
+      seen.add(a.id);
+      const [cx, cz] = centroid(a.polys[0].o);
+      if (isTownSquare(a, cx, cz)) for (const p of a.polys) out.push(p.o);
+    }
+  }
+  return out;
+}
+
+const edgeDist = (r: Pt[], x: number, z: number): number => {
+  let best = Infinity;
+  for (let i = 0; i < r.length; i++) {
+    const [ax, az] = r[i];
+    const [bx, bz] = r[(i + 1) % r.length];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const l2 = dx * dx + dz * dz;
+    const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+    best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z));
+  }
+  return best;
+};
+
+/** A point is free when it is outside every building and at least `margin` m from its walls. */
+const free = (rings: readonly Pt[][], x: number, z: number, margin: number): boolean => !rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) < margin);
+
+/** Points every `step` m along a polyline, `off` m to one side (+1 left of the direction of travel, -1 right), with their unit direction. Deterministic: the phase comes from `seed`. */
+function alongSide(pts: readonly Pt[], step: number, off: number, side: 1 | -1, seed: number, each: (x: number, z: number, tx: number, tz: number) => void): void {
+  let carry = (seed % 1000) / 1000 * step;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.5) continue;
+    const tx = (bx - ax) / len;
+    const tz = (bz - az) / len;
+    for (let d = carry; d < len; d += step) each(ax + tx * d + tz * off * side, az + tz * d - tx * off * side, tx, tz);
+    carry = (carry + Math.ceil((len - carry) / step) * step) - len;
+    if (carry >= step) carry -= step;
+  }
+}
+
+export const STREET_TREE_STEP_M = 15;
+export const STREET_TREE_OFFSET_M = 7.4;
+
+/** The street trees of a tile: palms (six in ten) and broadleaf trees along both sides of the shopping streets, off the buildings and each other. District-local. */
+export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[]): Tree[] {
+  const rings = buildingRings(areas);
+  const out: Tree[] = [];
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      alongSide(w.pts, STREET_TREE_STEP_M, STREET_TREE_OFFSET_M, side, hash32(`st${w.id}/${side}`), (x, z) => {
+        if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return;
+        if (!free(rings, x, z, 2.5)) return;
+        if (out.some((o) => Math.hypot(o.x + origin.x - x, o.z + origin.z - z) < 5)) return;
+        const seed = hash32(`tree@${Math.round(x)},${Math.round(z)}`);
+        const u = ((seed >>> 8) % 1000) / 1000;
+        const palm = seed % 10 < 6;
+        out.push({ x: x - origin.x, z: z - origin.z, palm, h: palm ? 8 + u * 4 : 5 + u * 2.5, seed: seed % 1000 });
+      });
+    }
+  }
+  out.sort((a, b) => a.z - b.z || a.x - b.x);
+  return out;
+}
+
+export interface Lantern {
+  /** District-local metres. */
+  x: number;
+  z: number;
+  /** Which way the arm reaches (radians, toward the street). */
+  yaw: number;
+}
+
+export const LANTERN_STEP_M = 22;
+export const LANTERN_OFFSET_M = 5.8;
+
+/** The wrought-iron lantern poles of the shopping streets (every 22 m, alternating sides), off the buildings. */
+export function lanternsOf(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[]): Lantern[] {
+  const rings = buildingRings(areas);
+  const out: Lantern[] = [];
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      alongSide(w.pts, LANTERN_STEP_M * 2, LANTERN_OFFSET_M, side, hash32(`ln${w.id}/${side}`) + (side === 1 ? 0 : 500), (x, z, tx, tz) => {
+        if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return;
+        if (!free(rings, x, z, 1.2)) return;
+        out.push({ x: x - origin.x, z: z - origin.z, yaw: Math.atan2(tx * side, -tz * side) });
+      });
+    }
+  }
+  out.sort((a, b) => a.z - b.z || a.x - b.x);
+  return out;
+}

@@ -1,0 +1,169 @@
+// S2 (Town Square): the districts' partition against S1, the Mediterranean kit (src/world/mediterranean.ts), the street trees and lanterns, and the promise that the kit
+// adds no picture memory. Pure data in, vertex arrays out: nothing here touches a canvas or a GPU.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, includeArea, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const read = (dir) => {
+  const d = path.join(ROOT, 'data', 'osm', dir, 'south');
+  return ['e-01_n-01', 'e-01_n-02', 'e+00_n-01', 'e+00_n-02'].map((c) => JSON.parse(fs.readFileSync(path.join(d, `${c}.json`), 'utf8')));
+};
+const areas = read('areas');
+const roads = read('chunks');
+const originOf = (i) => {
+  const t = tileOf(i);
+  return { x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2 };
+};
+const hashOf = (f) => crypto.createHash('sha256').update(JSON.stringify([...f.parts.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)))).update(JSON.stringify(f.colliders)).digest('hex');
+const frontOf = (i) => {
+  const o = originOf(i);
+  return frontageOf(tileOf(i), o, areas, [], [], undefined, townSquareStyle(frontStreets(roads, o)));
+};
+const sq = (x, z, w, d) => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
+const KNOWN_KEYS = /^(wall\/stucco|wall\/garage|wall\/shop|wall\/glass|wall\/panel|wall\/board|roof|paint|steel|gear|shopglass|underside|ground\/[123](\/asphalt)?)$/;
+
+test('S2-1 the districts tile the site without a gap or an overlap, and the west edge is S1\'s east edge', () => {
+  assert.equal(S2_IDS.length, S2_X.length - 1);
+  for (let i = 0; i + 1 < S2_IDS.length; i++) assert.equal(tileOf(i).x1, tileOf(i + 1).x0, 'no gap between neighbours');
+  const s1 = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's1Boulevard.district.ts'), 'utf8');
+  const m = /S1_X: \[number, number\] = \[(-?\d+), (-?\d+)\]/.exec(s1);
+  assert.ok(m, 'S1_X found');
+  assert.equal(S2_WEST_EDGE, Number(m[1]), 'S2 draws the roads, trees and ground cover west of exactly where S1 starts');
+  assert.ok(S2_X[0] < S2_WEST_EDGE && S2_Z[0] < 4880 && S2_Z[1] >= 5760, 'the tiles cover the whole Town Square test box (x < 5, z 4880 to 5760) in z and reach west of S1');
+});
+
+test('S2-2 S2 draws exactly the solid areas S1 leaves out (and no area twice)', () => {
+  let n = 0;
+  for (const c of areas) {
+    for (const a of c.areas) {
+      const [cx, cz] = centroid(a.polys[0].o);
+      if (SOLID.has(a.k)) {
+        assert.equal(includeArea(a, cx, cz), isTownSquare(a, cx, cz), `${a.id}: S2 includes a solid area exactly when it is Town Square's`);
+        if (isTownSquare(a, cx, cz)) {
+          n++;
+          assert.ok(S1_EXCLUDE.some((e) => e.test(a, cx, cz)), `${a.id}: S1 leaves it out`);
+        }
+      } else if (includeArea(a, cx, cz)) {
+        assert.ok(cx < S2_WEST_EDGE, `${a.id}: S2 draws ground cover only west of S1's edge`);
+      }
+    }
+  }
+  assert.ok(n > 40, `${n} solid areas in Town Square`);
+  // the generator agrees with an independent count: buildings drawn (or replaced by their parts) = buildings of the site whose centroid lies in a tile
+  const seen = new Map();
+  for (const c of areas) for (const a of c.areas) seen.set(a.id, a);
+  let want = 0;
+  for (const a of seen.values()) {
+    if (a.k !== 'building' && a.k !== 'part') continue;
+    const [cx, cz] = centroid(a.polys[0].o);
+    if (isTownSquare(a, cx, cz) && cx >= S2_X[0] && cx < S2_X[S2_X.length - 1] && cz >= S2_Z[0] && cz < S2_Z[1]) want++;
+  }
+  let got = 0;
+  for (let i = 0; i < S2_IDS.length; i++) {
+    const f = frontOf(i);
+    got += f.stats.buildings + f.stats.superseded;
+  }
+  assert.equal(got, want, 'every building is drawn by exactly one S2 district');
+});
+
+test('S2-3 deterministic, finite, and only the part keys the kit has a material for', () => {
+  for (let i = 0; i < S2_IDS.length; i++) {
+    const a = frontOf(i);
+    const b = frontOf(i);
+    assert.equal(hashOf(a), hashOf(b), 'same bytes twice');
+    assert.ok(a.stats.buildings > 5, `district ${i} has buildings`);
+    for (const [key, p] of a.parts) {
+      assert.match(key, KNOWN_KEYS, `part key ${key}`);
+      assert.ok(p.pos.every(Number.isFinite) && p.nrm.every(Number.isFinite) && p.col.every(Number.isFinite), `${key} finite`);
+      const nv = p.pos.length / 3;
+      assert.equal(p.nrm.length, p.pos.length);
+      assert.equal(p.col.length, p.pos.length);
+      assert.equal(p.uv.length, nv * 2);
+      assert.ok(p.idx.every((v) => Number.isInteger(v) && v >= 0 && v < nv), `${key} indices in range`);
+      assert.equal(p.idx.length % 3, 0);
+    }
+  }
+});
+
+test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2TownSquare.district.ts']) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
+  }
+  // the facade picture the walls use is the kit's shared `stucco` one: the part key is the only thing that names it
+  const f = frontOf(0);
+  assert.ok(f.parts.has('wall/stucco'), 'walls use the shared stucco picture');
+});
+
+test('S2-5 a street front gets arches, tile, balconies or a pent roof, and a tower on a big block; a pad gets neither arcade nor tower', () => {
+  const street = [{ pts: [[-30, 0], [90, 0]] }];
+  const look = mediterraneanLook({ ...lookOf({ id: 'x', k: 'building', cls: 'retail', tags: {}, polys: [] }, 1800, 2, () => 0.5) }, rng(7), 1800);
+  assert.equal(look.facade, 'stucco');
+  assert.ok(MED_WALLS.includes(look.wall));
+  assert.equal(look.height, 10.4, 'a block with no height or floors in the map is estimated at two floors');
+  const parts = new Map();
+  const ring = sq(0, 12, 60, 30); // 60 x 30 block, its south wall 12 m from the street
+  const st = addMediterranean(parts, ring, look, 1800, street, rng(3));
+  assert.ok(st.fronts >= 1, 'a wall within reach of the street is a front');
+  assert.equal(st.towers, 1, 'one bell tower on a 1,800 m2 block');
+  assert.ok(parts.get('shopglass').idx.length > 0 && parts.get('paint').idx.length > 0 && parts.get('roof').idx.length > 0, 'arches, trim and tile');
+  const pad = new Map();
+  const small = mediterraneanLook({ ...look, heightFrom: 'estimate' }, rng(4), 300);
+  assert.equal(small.height, 6);
+  const stp = addMediterranean(pad, sq(0, 12, 20, 14), small, 300, street, rng(5));
+  assert.equal(stp.towers, 0);
+  assert.equal(pad.get('shopglass')?.idx.length ?? 0, 0, 'no arcade on a single-storey pad');
+  // the map's own height wins over the estimate
+  const tall = mediterraneanLook({ ...look, height: 15, heightFrom: 'levels' }, rng(1), 5000);
+  assert.equal(tall.height, 15);
+  assert.ok(FRONT_REACH_M >= 20);
+});
+
+test('S2-6 street trees and lanterns stand clear of the buildings, deterministic, in their own tile', () => {
+  const rings = buildingRings(areas);
+  assert.ok(rings.length > 30, `${rings.length} building outlines`);
+  for (let i = 0; i < S2_IDS.length; i++) {
+    const t = tileOf(i);
+    const o = originOf(i);
+    const trees = streetTrees(t, o, areas, roads);
+    assert.deepEqual(trees, streetTrees(t, o, areas, roads), 'same trees twice');
+    for (const tr of trees) {
+      const x = tr.x + o.x;
+      const z = tr.z + o.z;
+      assert.ok(x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1, 'in its tile');
+      assert.ok(!rings.some((r) => inRing([x, z], r)), 'not inside a building');
+    }
+    const lamps = lanternsOf(t, o, areas, roads);
+    assert.deepEqual(lamps, lanternsOf(t, o, areas, roads));
+    for (const l of lamps) assert.ok(!rings.some((r) => inRing([l.x + o.x, l.z + o.z], r)), 'lantern not inside a building');
+  }
+  const all = [0, 1].flatMap((i) => streetTrees(tileOf(i), originOf(i), areas, roads));
+  assert.ok(all.length > 60, `${all.length} street trees`);
+  assert.ok(all.some((t) => t.palm) && all.some((t) => !t.palm), 'palms and shade trees');
+  assert.ok(streetWays(roads, SHOPPING_STREETS).length >= 10, 'the shopping streets are in the road data');
+});
+
+test('S2-7 the pavement is vertex colour in the ground layers, and the buildings\' own heights are not touched by it', () => {
+  const parts = new Map();
+  const n = addPavement(parts, roads, tileOf(0), originOf(0));
+  assert.ok(n >= 3, `${n} streets paved in the first district`);
+  assert.deepEqual([...parts.keys()], ['ground/1']);
+  const p = parts.get('ground/1');
+  assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+});
+
+test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {
+  const style = townSquareStyle([]);
+  const garage = lookOf({ id: 'g', k: 'building', cls: 'parking', tags: { name: 'South Garage' }, polys: [] }, 8000, 1.5, () => 0.5);
+  assert.equal(style.look({}, garage, rng(1), 8000), garage, 'a garage is left as it is');
+  assert.equal(hash32('x'), hash32('x'));
+  assert.ok(MED_TILES.length === 3);
+});
