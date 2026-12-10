@@ -366,6 +366,9 @@ try {
       for (let k = 0; k < wanted; k++) {
         const pick = await page.evaluate((r) => {
           const g = window.__game;
+          // Eight steals in a row raise the wanted level to the helicopter, and Animal Control or Metro can catch him between two of them (he is
+          // taken to the shelter): this step is about the cars, so every try starts with a clean slate.
+          g.wanted.clearAll();
           const cars = g.farCars.filter((f) => f.src.live && !f.hidden && !f.taken && Math.abs(f.x) < 12 && f.speed < 40);
           // a car of the stream: it sits in one of the four through lanes
           const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
@@ -373,13 +376,17 @@ try {
           const f = lanes[Math.floor(r * lanes.length)];
           g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
           g.advance(0.02);
+          // [G] in the same turn as the walk: the game's own key handler, with no frame in between, so a slow frame on a busy machine (the car
+          // keeps moving in real time) cannot carry the car out of his reach before the press
+          const down = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g', bubbles: true }));
+          down('keydown');
+          down('keyup');
           return { x: f.x, z: f.z, kind: f.kind };
         }, rnd());
         if (!pick) {
           lost.push(`#${k + 1}: no stream car to walk to`);
           continue;
         }
-        await page.keyboard.press('g');
         const res = await page.evaluate(() => {
           const g = window.__game;
           const car = g.world.trafficVehicles.find((c) => c.hijacked);
