@@ -21,6 +21,7 @@ import { onRoadSurface } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
+import { plantAmc } from './s2Amc.ts';
 import { monumentPalms, monumentSign, monumentsOf } from './s2Monument.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
@@ -122,6 +123,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   const monuments = monumentsOf(data.areas.flatMap((c) => c.areas)).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
   plantSigns(b, [...here, ...monuments.map(monumentSign)], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
+  plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
   yield 'signs';
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
