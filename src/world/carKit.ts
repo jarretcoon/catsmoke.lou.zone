@@ -531,3 +531,87 @@ export function buildKitBody(spec: KitSpec, open = false): KitOut {
   gh.finish(out);
   return out;
 }
+
+// ---------------------------------------------------------------- wheels and arch trim
+export interface WheelParts {
+  /** tyre, brake disc */
+  trim: THREE.BufferGeometry[];
+  /** rim lip, spokes, hub */
+  bright: THREE.BufferGeometry[];
+}
+
+/** Reverse a geometry's faces (and its normals): the inside of a tube seen from its axis. */
+export function flipFaces(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = g.index ? g.toNonIndexed() : g.clone();
+  const pos = out.attributes.position;
+  const nor = out.attributes.normal;
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    for (const a of [pos, nor, out.attributes.uv]) {
+      if (!a) continue;
+      for (let c = 0; c < a.itemSize; c++) {
+        const t = a.getComponent(i + 1, c);
+        a.setComponent(i + 1, c, a.getComponent(i + 2, c));
+        a.setComponent(i + 2, c, t);
+      }
+    }
+  }
+  if (nor) for (let i = 0; i < nor.count; i++) nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
+  return out;
+}
+
+/**
+ * One wheel, axle along x, centred on the origin, the outer face toward +x (`side` -1 turns it round): a tyre with a bulging sidewall and
+ * a rounded tread shoulder, a chrome rim lip, `spokes` spokes in a dish, a dark brake disc behind them and a hub cap.
+ */
+export function wheelParts(r: number, w: number, side: 1 | -1 = 1, spokes = 10): WheelParts {
+  const hw = w / 2;
+  const rb = r * 0.64; // the rim's radius
+  const out: WheelParts = { trim: [], bright: [] };
+  const tyreProfile: Array<[number, number]> = [[rb, -hw * 0.8], [rb + 0.025, -hw * 0.96], [r * 0.9, -hw], [r * 0.975, -hw * 0.84], [r, -hw * 0.5], [r, hw * 0.5], [r * 0.975, hw * 0.84], [r * 0.9, hw], [rb + 0.025, hw * 0.96], [rb, hw * 0.8]];
+  const tyre = new THREE.LatheGeometry(tyreProfile.map(([x, y]) => new THREE.Vector2(x, y)), 26);
+  tyre.rotateZ(-Math.PI / 2);
+  out.trim.push(tyre);
+  // brake disc behind the spokes
+  const disc = new THREE.CylinderGeometry(rb * 0.92, rb * 0.92, 0.02, 20);
+  disc.rotateZ(-Math.PI / 2);
+  disc.translate(hw * 0.35, 0, 0);
+  out.trim.push(disc);
+  // rim lip (a short open barrel at the outer edge)
+  const lip = new THREE.CylinderGeometry(rb + 0.004, rb + 0.004, 0.05, 26, 1, true);
+  lip.rotateZ(-Math.PI / 2);
+  lip.translate(hw * 0.78, 0, 0);
+  out.bright.push(lip);
+  const ring = new THREE.RingGeometry(rb * 0.9, rb + 0.004, 26);
+  ring.rotateY(Math.PI / 2);
+  ring.translate(hw * 0.805, 0, 0);
+  out.bright.push(ring);
+  // spokes: tapered boxes from the hub to the rim, set in the dish
+  for (let i = 0; i < spokes; i++) {
+    const len = rb * 0.9 - r * 0.15;
+    const sp = new THREE.BoxGeometry(0.03, len, rb * 0.17);
+    sp.translate(0, r * 0.15 + len / 2, 0);
+    sp.rotateX((i / spokes) * Math.PI * 2);
+    sp.translate(hw * 0.62, 0, 0);
+    out.bright.push(sp);
+  }
+  const hub = new THREE.CylinderGeometry(r * 0.17, r * 0.19, 0.07, 14);
+  hub.rotateZ(-Math.PI / 2);
+  hub.translate(hw * 0.7, 0, 0);
+  out.bright.push(hub);
+  if (side < 0) for (const g of [...out.trim, ...out.bright]) g.rotateY(Math.PI);
+  return out;
+}
+
+/** A half ring of black flare round a wheel arch, on the body side: in the plane x = 0 facing +x (side -1 faces -x), centred on the wheel centre. */
+export function archFlare(ra: number, width: number, side: 1 | -1): THREE.BufferGeometry {
+  const g = new THREE.RingGeometry(ra, ra + width, 22, 1, 0, Math.PI);
+  g.rotateY(side * (Math.PI / 2));
+  return g;
+}
+
+/** The inside of a wheel well: a half tube over the wheel, its faces turned to the wheel. Axis along x, centred on the wheel centre. */
+export function wellLiner(ra: number, depth: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(ra, ra, depth, 22, 1, true, 0, Math.PI);
+  g.rotateZ(Math.PI / 2);
+  return flipFaces(g);
+}
