@@ -158,6 +158,39 @@ test('chooseSwing: the swing already in use is tried first, so the camera does n
   assert.equal(C.chooseSwing(0.4, 0, () => 0.5), 0);
 });
 
+test('scaleLook: 100% and not inverted is exactly the old turn; sensitivity scales it; invert flips only the vertical; limits hold', () => {
+  const same = C.scaleLook(-0.0062 * 13, 0.0048 * -7, 1, false);
+  assert.equal(same.yaw, -0.0062 * 13);
+  assert.equal(same.pitch, 0.0048 * -7);
+  const fast = C.scaleLook(0.1, 0.05, 2, false);
+  near(fast.yaw, 0.2);
+  near(fast.pitch, 0.1);
+  const inv = C.scaleLook(0.1, 0.05, 1, true);
+  assert.equal(inv.yaw, 0.1);
+  assert.equal(inv.pitch, -0.05);
+  assert.equal(C.clampSens(100), C.LOOK_SENS_MAX);
+  assert.equal(C.clampSens(0), C.LOOK_SENS_MIN);
+  assert.equal(C.clampSens(NaN), 1);
+});
+
+test('lookAhead and sprintFov: nothing at a stroll, most at a full run, capped, smooth and rising', () => {
+  assert.equal(C.lookAhead(0), 0);
+  assert.equal(C.lookAhead(1.5), 0);
+  near(C.lookAhead(4), 0.4);
+  assert.equal(C.lookAhead(30), C.LOOK_AHEAD_MAX);
+  let prev = -1;
+  for (let v = 0; v <= 12; v += 0.25) {
+    const a = C.lookAhead(v);
+    assert.ok(a >= prev, 'rises with speed');
+    prev = a;
+  }
+  assert.equal(C.sprintFov(0), C.FOV_BASE);
+  assert.equal(C.sprintFov(5.5), C.FOV_BASE);
+  assert.ok(C.sprintFov(7) > C.FOV_BASE && C.sprintFov(7) < C.sprintFov(9));
+  near(C.sprintFov(9), C.FOV_BASE + 5);
+  near(C.sprintFov(40), C.FOV_BASE + 5);
+});
+
 test('gameCamera.ts keeps the rules of a unit-tested module: no random, no clock', async () => {
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../../src/gameCamera.ts', import.meta.url), 'utf8');

@@ -98,6 +98,30 @@ export function chooseSwing(pitch: number, prefer: number, clearAt: (pitch: numb
   return bestClear >= SWING_WORTH && bestClear >= c0 + SWING_GAIN ? best : 0;
 }
 
+/** Mouse look: the sensitivity the player may set (1 = the turn per pixel the game always had) and the invert switch. */
+export const LOOK_SENS_MIN = 0.4;
+export const LOOK_SENS_MAX = 2.5;
+export const clampSens = (v: number): number => (Number.isFinite(v) ? Math.min(LOOK_SENS_MAX, Math.max(LOOK_SENS_MIN, v)) : 1);
+/** A mouse drag's turn (yaw, pitch in radians) with the player's sensitivity and the invert-vertical switch; 1 and false leave it exactly as it was. */
+export function scaleLook(dYaw: number, dPitch: number, sens: number, invertY: boolean): { yaw: number; pitch: number } {
+  const k = clampSens(sens);
+  return { yaw: dYaw * k, pitch: invertY ? -(dPitch * k) : dPitch * k };
+}
+
+/** The usual lens (degrees) the game opens with, and how much wider a sprint makes it. */
+export const FOV_BASE = 56;
+const FOV_SPRINT_GAIN = 5;
+/** On foot: how far ahead of Lou (metres) the view aims at this speed (m/s): nothing at a stroll, the most at a full run, so the street ahead is in the picture instead of the road behind. */
+export const LOOK_AHEAD_MAX = 1.0;
+export function lookAhead(speed: number): number {
+  return Math.min(LOOK_AHEAD_MAX, Math.max(0, speed - 1.5) * 0.16);
+}
+/** The lens (degrees) for a sprint at this speed: the usual lens up to a jog, FOV_SPRINT_GAIN degrees wider at a full run (smooth between). */
+export function sprintFov(speed: number): number {
+  const t = Math.min(1, Math.max(0, (speed - 5.5) / 3.5));
+  return FOV_BASE + FOV_SPRINT_GAIN * t * t * (3 - 2 * t);
+}
+
 /** Seconds a mode change takes to settle (into a car, onto a ride, back out). */
 const BLEND_SECONDS = 0.8;
 const smooth = (t: number): number => t * t * (3 - 2 * t);

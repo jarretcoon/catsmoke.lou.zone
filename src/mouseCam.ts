@@ -5,6 +5,9 @@
  *   mouse wheels and trackpads both feel right);
  * - two fingers pinch to zoom on a touch screen.
  */
+import { scaleLook } from './gameCamera';
+import { getLookInvert, getLookSens } from './lookSettings';
+
 export interface MouseCamHooks {
   /** Turn the camera: yaw and pitch in radians (screen right/down are positive drags). */
   orbit(dYaw: number, dPitch: number): void;
@@ -74,7 +77,12 @@ export function installMouseCamera(canvas: HTMLCanvasElement, hooks: MouseCamHoo
     }
     // Touch drags cover fewer pixels than a mouse sweep for the same turn: give fingers a bit more.
     const k = e.pointerType === 'touch' ? 1.35 : 1;
-    hooks.orbit(-dx * 0.0062 * k, dy * 0.0048 * k);
+    if (e.pointerType === 'touch') hooks.orbit(-dx * 0.0062 * k, dy * 0.0048 * k);
+    else {
+      // a mouse or pen: the player's sensitivity and invert setting (src/lookSettings.ts); at 100% and not inverted this is the same turn as before
+      const t = scaleLook(-dx * 0.0062 * k, dy * 0.0048 * k, getLookSens(), getLookInvert());
+      hooks.orbit(t.yaw, t.pitch);
+    }
   });
   const end = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return;
