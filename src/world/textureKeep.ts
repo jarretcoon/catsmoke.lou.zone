@@ -27,6 +27,8 @@ interface Group {
   /** Where it was opted in (check and dev builds: the call site). */
   readonly label: string;
   released: boolean;
+  /** A worker is drawing it (src/paint): the canvas is blank and given back until the picture arrives, and a read before that draws it here. */
+  pending: boolean;
   /** `verifyRegen` has drawn it again and compared. */
   verified: boolean;
   /** When three.js last read the picture (an upload is happening, or just did). */
@@ -73,6 +75,7 @@ function release(g: Group): void {
 /** Give a released canvas its picture back. */
 function revive(g: Group): void {
   if (!g.released) return;
+  g.pending = false; // read before the worker's picture came: drawn here, the worker's is dropped when it arrives
   g.canvas.width = g.w;
   g.canvas.height = g.h;
   g.released = false;
@@ -103,7 +106,7 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
   let g = groups.get(canvas);
   if (!g) {
     const label = import.meta.env.DEV || import.meta.env.MODE === 'check' ? `${name} @ ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '(')).join(' < ')}` : '';
-    g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, verified: false, readAt: 0, queued: false };
+    g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, pending: false, verified: false, readAt: 0, queued: false };
     groups.set(canvas, g);
   }
   if (bySource.has(src)) return tex;
@@ -125,6 +128,30 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
 }
 
 /**
+ * A worker is going to draw this opted-in picture (src/paint/offload.ts): its canvas is given back now, and `arrive` draws what the
+ * worker made. False if the texture is not opted in or is already given back (then nothing is handed over).
+ */
+export function handOff(tex: THREE.CanvasTexture): boolean {
+  const g = bySource.get(tex.source);
+  if (!g || g.released) return false;
+  release(g);
+  g.pending = true;
+  return true;
+}
+
+/** The worker's picture for a handed-over texture: drawn into its canvas unless the page drew it first (a read), then it is dropped. */
+export function arrive(tex: THREE.CanvasTexture, bitmap: ImageBitmap): boolean {
+  const g = bySource.get(tex.source);
+  if (!g || !g.pending) return false;
+  g.pending = false;
+  g.canvas.width = g.w;
+  g.canvas.height = g.h;
+  g.canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+  g.released = false;
+  return true;
+}
+
+/**
  * For a module whose texture functions are `canvas()` ... paint from seeds ... `finish()`: the painting runs again, unchanged, to give a
  * canvas its picture back. The module's `canvas()` takes `rp.take() ?? document.createElement('canvas')` and its `finish()` returns
  * early while `rp.repainting` (no texture is made then, so nothing draws from Math.random); `rp.kept(() => someTexture(...), name)`
@@ -133,10 +160,13 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
 export function repainter(): {
   take(): HTMLCanvasElement | null;
   readonly repainting: boolean;
-  kept<T extends THREE.CanvasTexture>(make: () => T, name: string): T;
+  /** True while `kept(..., true)` runs `make`: a worker draws the picture, so `make` makes the canvas and the texture and does not draw. */
+  readonly deferred: boolean;
+  kept<T extends THREE.CanvasTexture>(make: () => T, name: string, deferred?: boolean): T;
 } {
   let into: HTMLCanvasElement | null = null;
   let on = false;
+  let deferring = false;
   return {
     take() {
       const c = into;
@@ -146,8 +176,18 @@ export function repainter(): {
     get repainting() {
       return on;
     },
-    kept(make, name) {
-      return releaseAfterUpload(make(), (cv) => {
+    get deferred() {
+      return deferring;
+    },
+    kept(make, name, deferred = false) {
+      deferring = deferred;
+      let tex: ReturnType<typeof make>;
+      try {
+        tex = make();
+      } finally {
+        deferring = false;
+      }
+      return releaseAfterUpload(tex, (cv) => {
         into = cv;
         on = true;
         try {

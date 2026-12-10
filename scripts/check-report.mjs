@@ -69,7 +69,9 @@ export function usableProblems(usable, baseline) {
 function textureLine(t) {
   const redraw = `${fmt(t.verified)} canvas pictures redraw as drawn${t.minorDiffs ? ` (${fmt(t.minorDiffs)} with a few anti-aliasing pixels apart)` : ''}`;
   const loss = t.differing == null ? '' : `; after a lost graphics context ${fmt(t.restored)} of ${fmt(t.held)} held-back pictures (${fmt(t.heldMB, 0)} MB) were drawn again in slices of at most ${fmt(t.worstSliceMs, 0)} ms and the same view differs in ${fmt(t.differing)} of ${fmt(t.of)} pixels`;
-  return `**Textures: ${redraw}${loss}.**`;
+  const p = t.paint;
+  const paint = p ? `; the paint worker drew ${fmt(p.jobs)} pictures (the sign atlas and the tower skins) in ${fmt(p.workerMs, 0)} ms off the main thread, the page spent ${fmt(p.pageMs, 0)} ms taking them and waited ${fmt(p.waitedMs, 0)} ms before the first frame, and ${fmt(p.verified)} of them match the page's own drawing${p.bad ? ` (${fmt(p.bad)} do not)` : ''}` : '';
+  return `**Textures: ${redraw}${loss}${paint}.**`;
 }
 
 function usableLines(u) {

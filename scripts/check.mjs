@@ -208,6 +208,15 @@ try {
     textures = { verified: v.checked, minorDiffs: v.minor.length, bad: v.bad };
     for (const b of v.bad.slice(0, 5)) failures.push(`Canvas pictures: "${b.label}" (${b.w} x ${b.h}) is drawn differently the second time (${b.loud} pixels more than 8 levels apart, within x ${b.box[0]}-${b.box[2]}, y ${b.box[1]}-${b.box[3]}): its regen must draw the same picture (seeded dice, no Math.random, no state kept between draws).`);
     if (v.bad.length > 5) failures.push(`Canvas pictures: ${v.bad.length - 5} more drawn differently the second time.`);
+    // The paint worker (src/paint) drew the sign atlas and the tower skins while the Strip built: every one of them is drawn again on the
+    // page and compared (text included: a worker that finds other fonts shows up here). The load must have used the worker, whole and in time.
+    const ps = await page.evaluate(() => window.__game.paintStats());
+    const pv = await page.evaluate(() => window.__game.paintVerify());
+    textures.paint = { ...ps, verified: pv.checked, bad: pv.bad.length, worst: pv.worst };
+    if (!ps.jobs) failures.push('Paint worker: the load drew no picture on the worker (it should draw the sign atlas and the tower skins).');
+    if (ps.failed || ps.abandoned) failures.push(`Paint worker: ${ps.failed} job(s) failed and ${ps.abandoned} were not done by the first frame.`);
+    for (const b of pv.bad.slice(0, 5)) failures.push(`Paint worker: "${b.label}" (${b.w} x ${b.h}) differs from the page's own drawing (${b.loud} pixels more than 8 levels apart, at most ${b.maxDelta}).`);
+    if (pv.bad.length > 5) failures.push(`Paint worker: ${pv.bad.length - 5} more pictures differ from the page's own drawing.`);
   }
 
 

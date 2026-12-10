@@ -74,6 +74,8 @@ import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
+import { enablePaintWorker, paintStats } from './paint/client';
+import { paintVerify } from './paint/verify';
 import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
@@ -149,6 +151,8 @@ if (rollPointLights(deviceClass(), location.search)) rollPointLightLoop();
 softShadowFilter();
 // Ultra draws the generated textures (roads, pavers, facades, signs) at twice the resolution; decided at load.
 setTextureDetail(startingQuality() === 'ultra' ? 2 : 1);
+// the sign atlas and the tower skins are drawn by a worker while the Strip builds, on a desktop only (src/paint; `?paint=main` keeps them on this thread)
+enablePaintWorker(deviceClass() === 'desktop' && !/[?&]paint=main(&|$)/.test(location.search));
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
@@ -2960,6 +2964,10 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     textureStats,
     /** Check and dev builds: draw every opted-in picture again and compare it with the original (zero `bad` = a restored context looks the same). */
     keepVerify: verifyRegen,
+    /** Check and dev builds: what the paint worker did (jobs, its own ms, the page's ms receiving them, the wait before the first frame). */
+    paintStats: () => ({ ...paintStats }),
+    /** Check and dev builds: every picture the paint worker drew, drawn again on the page and compared (zero `bad` = the worker's fonts and pixels are the page's). */
+    paintVerify,
     /** Check and dev builds: lose and give back the graphics context (WEBGL_lose_context), to test the restore path. */
     loseContext: () => loseExt?.loseContext(),
     restoreContext: () => loseExt?.restoreContext(),

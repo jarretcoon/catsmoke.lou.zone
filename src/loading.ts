@@ -3,6 +3,7 @@ import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACO
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { markStage } from './fatal';
 import type { BuildStep } from './vegasWorld';
+import { finishPainting } from './paint/client';
 
 // Getting from the link to "Ready" fast. Everything here starts the moment the game's code runs, before the
 // Strip is built: Lou's model (a lighter one on phones) and the Draco decoder start downloading. Once the
@@ -338,7 +339,12 @@ export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   // Lou parses while the GPU compiles the Strip. If he's still downloading after 2.5 s (a slow link), don't
   // hold the Strip back for him; if he's here and parsing, give him up to 5 s more.
   const askAfter = Promise.race([louParsed, sleep(2500).then(() => (louArrived ? Promise.race([louParsed, sleep(5000)]) : undefined))]);
-  warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter, 6).then(() => {
+  // The paint worker (src/paint) may still be drawing a picture or two (the build is over, so no more are asked for): every picture is in
+  // before the first frame uploads any, so nothing is drawn after Play. Pictures made later are drawn on this thread, as before.
+  finishPainting().then(() => {
+    performance.mark('paint-settled');
+    return warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter, 6);
+  }).then(() => {
     performance.mark('strip-shaders-ready');
     worldWarmDone();
   });
