@@ -74,24 +74,24 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     case 'amc': // big red rounded lowercase letters, no board (reference S2/amc-town-square-18)
       line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#e5322d', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
       return;
-    case 'element': { // charcoal panel, a green leaf disc and white lowercase letters (S2/element-las-vegas-airport)
-      board('#3b3c3e', '#3b3c3e');
+    case 'element': { // dark-grey lowercase letters, a green leaf disc, small BY WESTIN, straight on the white wall (S2/element-las-vegas-airport)
       g.fillStyle = '#7ab800';
       g.beginPath();
-      g.arc(h * 0.62, h / 2, h * 0.34, 0, Math.PI * 2);
+      g.arc(h * 0.5, h * 0.48, h * 0.4, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = '#ffffff';
       g.beginPath();
-      g.moveTo(h * 0.46, h * 0.64);
-      g.quadraticCurveTo(h * 0.5, h * 0.3, h * 0.78, h * 0.32);
-      g.quadraticCurveTo(h * 0.74, h * 0.62, h * 0.46, h * 0.64);
+      g.moveTo(h * 0.3, h * 0.66);
+      g.quadraticCurveTo(h * 0.34, h * 0.28, h * 0.7, h * 0.3);
+      g.quadraticCurveTo(h * 0.66, h * 0.64, h * 0.3, h * 0.66);
       g.fill();
-      line('element', w * 0.6, h / 2, w * 0.62, h * 0.62, '#ffffff', '600');
+      line('element', w * 0.6, h * 0.42, w * 0.7, h * 1.3, '#46474a', '600');
+      line('BY WESTIN', w * 0.6, h * 0.84, w * 0.34, h * 0.2, '#46474a', 'normal');
       return;
     }
     case 'popstroke': // POP in royal blue, STROKE in silver, a blue plaque under it (S2/popstroke)
-      line('POP', w * 0.2, h * 0.36, w * 0.3, h * 0.66, '#2250b8', 'bold', FACE, false, '#ffffff');
-      line('STROKE', w * 0.63, h * 0.36, w * 0.66, h * 0.66, '#c9ced4', 'bold', FACE, false, '#4a4f58');
+      line('POP', w * 0.17, h * 0.36, w * 0.24, h * 0.66, '#2250b8', 'bold', FACE, false, '#ffffff');
+      line('STROKE', w * 0.65, h * 0.36, w * 0.58, h * 0.66, '#c9ced4', 'bold', FACE, false, '#4a4f58');
       g.fillStyle = '#2250b8';
       g.fillRect(w * 0.18, h * 0.72, w * 0.64, h * 0.24);
       line('EAT. PUTT. DRINK.', w / 2, h * 0.84, w * 0.6, h * 0.2, '#ffffff');
@@ -133,10 +133,18 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     case 'ulta': // the orange wordmark
       line('ULTA BEAUTY', w / 2, h / 2, w * 0.92, h * 0.74, '#f26b21');
       return;
-    case 'totalwine': // the red wordmark, teal '& MORE' (S2/total-wine)
-      line('TOTAL WINE', w / 2, h * 0.38, w * 0.9, h * 0.6, '#c8102e');
-      line('& MORE', w / 2, h * 0.8, w * 0.4, h * 0.3, '#00897b');
+    case 'totalwine': { // red serif Total Wine around purple grapes, blue SPIRITS - BEER & MORE under it (S2/total-wine)
+      line('Total', w * 0.27, h * 0.36, w * 0.4, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
+      line('Wine', w * 0.73, h * 0.36, w * 0.4, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
+      g.fillStyle = '#5b2d86';
+      for (const [gx, gy] of [[0.5, 0.2], [0.465, 0.35], [0.535, 0.35], [0.5, 0.5]] as const) {
+        g.beginPath();
+        g.arc(w * gx, h * gy + h * 0.1, h * 0.11, 0, Math.PI * 2);
+        g.fill();
+      }
+      line('SPIRITS · BEER & MORE', w / 2, h * 0.84, w * 0.78, h * 0.26, '#3f8fc5');
       return;
+    }
     case 'brokenyolk': { // an orange-red egg with a blue wave, 'Broken Yolk Cafe' in blue rounded capitals (S2/broken-yolk-cafe)
       g.fillStyle = '#e4572e';
       g.beginPath();

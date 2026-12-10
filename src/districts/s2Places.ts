@@ -47,14 +47,14 @@ export interface PlaceLook {
 
 /** Per OSM footprint (or traced id). Colours and heights from the reference photos in notes look/references/S2 (estimates, said so in the PR). */
 export const PLACE_LOOKS: Record<string, PlaceLook> = {
-  // AMC Town Square 18: a big cinema box, beige stucco with the modern glass and louvre front (colour-block panels on the corners)
-  'way/172739681': { modern: true, facade: 'panel', wall: 0xd9c9a6, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
+  // AMC Town Square 18: a big cinema box, dark grey louvre and mesh wall (the photo in notes look/references/S2/amc-town-square-18; its colour-block glass corners are not built)
+  'way/172739681': { modern: true, facade: 'panel', wall: 0x5d6066, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
   // Whole Foods: light warm-grey concrete panels (the photo in notes look/references/S2/whole-foods-market), a taller curved entrance, dark teal glazing
   'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xdcdcda, height: 11, lit: 0.15, plain: true },
   // Saks Off 5th, permanently closed in 2026: smooth cream wall, black coping, dark front, nothing lit
   'way/172739683': { modern: true, facade: 'panel', wall: 0xefebe0, roof: 0xeeeeea, height: 9, lit: 0, plain: true },
-  // Element: smooth light-grey panels, 5 storeys
-  'traced/element': { modern: true, facade: 'panel', wall: 0xd8d8d4, roof: 0x8c8c8e, height: 17.6, lit: 0.35 },
+  // Element: cream-grey panels with darker bands, 5 storeys (the single wall colour is the mean of the two)
+  'traced/element': { modern: true, facade: 'panel', wall: 0xc4c4c1, roof: 0x8c8c8e, height: 17.6, lit: 0.35 },
   // PopStroke clubhouse: white-grey stucco entrance block, dark wood-slat wings
   'traced/popstroke': { modern: true, facade: 'panel', wall: 0xe4e4e1, roof: 0x9a9a98, height: 8, lit: 0.3 },
   // Tommy Bahama's: stacked-stone front, rust brown, dark flat canopy
@@ -271,6 +271,9 @@ export function placeSigns(areas: readonly Area[], places: readonly S2Place[], s
   }
   return out;
 }
+
+/** Points on the line out from each sign (3, 6 and 9 m from the wall, world metres): street trees keep clear of them so no sign is hidden behind a trunk. */
+export const signFronts = (signs: readonly PlacedSign[]): { x: number; z: number }[] => signs.flatMap((s) => [3, 6, 9].map((d) => ({ x: s.x + s.nx * d, z: s.z + s.nz * d })));
 
 /** The areas S2 draws: the OSM ones plus the traced ones. */
 export const withTraced = (areas: readonly Area[]): Area[] => [...areas, ...TRACED_AREAS.map((t) => t.area), tracedPopStroke(), tracedCourse()];

@@ -6,8 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { townSquareStyle, streetWays, FRONT_STREETS, tileOf } from '../../src/districts/s2Frontage.ts';
-import { MODERN_PREFIX, PLACES, PLACE_LOOKS, POPSTROKE_COURSE, TRACED_AREAS, isHotelShop, outerOf, pickEdge, placeLook, placeSigns, withTraced } from '../../src/districts/s2Places.ts';
+import { townSquareStyle, streetWays, streetTrees, FRONT_STREETS, SIGN_CLEAR_M, tileOf } from '../../src/districts/s2Frontage.ts';
+import { MODERN_PREFIX, PLACES, PLACE_LOOKS, POPSTROKE_COURSE, TRACED_AREAS, isHotelShop, outerOf, pickEdge, placeLook, placeSigns, signFronts, withTraced } from '../../src/districts/s2Places.ts';
 import { ATLAS_COLS, CELL_H, CELL_W, artsOf, atlasSize, cellUV, paintArt, plantSigns } from '../../src/districts/s2Signs.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -16,7 +16,8 @@ const read = (dir) => {
   return ['e-01_n-01', 'e-01_n-02', 'e+00_n-01', 'e+00_n-02'].map((c) => JSON.parse(fs.readFileSync(path.join(d, `${c}.json`), 'utf8')));
 };
 const roadChunks = read('chunks');
-const osmAreas = read('areas').flatMap((c) => c.areas);
+const areasChunks = read('areas');
+const osmAreas = areasChunks.flatMap((c) => c.areas);
 const all = withTraced(osmAreas);
 const byId = new Map(all.map((a) => [a.id, a]));
 const streets = streetWays(roadChunks, FRONT_STREETS).map((w) => w.pts);
@@ -219,5 +220,20 @@ test('S2B-11 an entrance sits on its sign\'s wall, inside the wall, wide enough 
     const ux = s.nz;
     const uz = -s.nx;
     for (const k of [-0.5, 0.5]) assert.ok(ringDistance(ring, s.door.x + ux * s.door.w * k, s.door.z + uz * s.door.w * k) < 0.6, `${s.id}: the door end ${k} stays on the wall`);
+  }
+});
+
+test('S2B-12 no street tree stands in front of a wall sign (the line 3 to 9 m out from it), and without signs the trees are exactly as before', () => {
+  const signs = placeSigns(all, PLACES, streets);
+  const fronts = signFronts(signs);
+  assert.equal(fronts.length, signs.length * 3);
+  for (let i = 0; i < 2; i++) {
+    const t = tileOf(i);
+    const o = { x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2 };
+    const trees = streetTrees(t, o, areasChunks, roadChunks, fronts);
+    for (const tr of trees) for (const f of fronts) assert.ok(Math.hypot(tr.x + o.x - f.x, tr.z + o.z - f.z) >= SIGN_CLEAR_M - 1e-9, `a tree ${Math.hypot(tr.x + o.x - f.x, tr.z + o.z - f.z).toFixed(1)} m from a sign front`);
+    const plain = streetTrees(t, o, areasChunks, roadChunks);
+    assert.ok(plain.length >= trees.length && plain.length - trees.length <= 6, `${plain.length - trees.length} trees dropped for signs in district ${i}`);
+    assert.deepEqual(plain, streetTrees(t, o, areasChunks, roadChunks, []), 'an empty keep-clear list changes nothing');
   }
 });
