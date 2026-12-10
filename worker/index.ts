@@ -42,6 +42,7 @@ interface Fetcher {
 interface Env {
   STATS?: AnalyticsEngineDataset;
   ERRORS?: AnalyticsEngineDataset;
+  DIAG?: AnalyticsEngineDataset;
   ASSETS: Fetcher;
 }
 
@@ -114,9 +115,9 @@ function num(v: unknown, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
-async function readSmallBody(request: Request): Promise<string | null> {
+async function readSmallBody(request: Request, max = MAX_BODY): Promise<string | null> {
   const declared = Number(request.headers.get('content-length') ?? '0');
-  if (declared > MAX_BODY || !request.body) return declared > MAX_BODY ? null : '';
+  if (declared > max || !request.body) return declared > max ? null : '';
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -124,7 +125,7 @@ async function readSmallBody(request: Request): Promise<string | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) {
+    if (size > max) {
       await reader.cancel();
       return null;
     }
@@ -239,11 +240,48 @@ async function handleError(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }
 
+// THROWAWAY test builds only (the iPhone crash hunt, 12-09): POST /api/diag takes the step-by-step trace of a diagnostic page the owner opens on his own
+// phone (public/probes/ctx.html, and the game with ?trace=1) and writes it to the dataset "catsmoke_diag" (previews: "catsmoke_diag_preview"). It answers 404 on
+// the live site and on anything but a *.workers.dev preview, so nothing can reach it from the real game. What a page sends here is whatever the owner's
+// own test page chose to say about his phone (user agent, graphics strings, limits): it is NOT the visitor stats and not the crash reports, and the
+// Worker adds nothing (no IP, no country, no ids). The run code is a random label for one page load.
+//   index1   run code
+//   blob1    "d1"; blob2 run code; blob3 event: start | done | info | fail | hb; blob4 step name; blob5 detail text; blob6 game version
+//   double1  event number within the run (1, 2, 3 ...); double2 ms since the page started; double3 a number the page cares about (MB reached, programs left ...);
+//   double4  the phone's clock, ms since 1970 (a queued event that is sent by the NEXT load carries the time it happened)
+const DIAG_EVENTS = ['start', 'done', 'info', 'fail', 'hb'] as const;
+const diagText = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, max) : '');
+async function handleDiag(request: Request, env: Env): Promise<Response> {
+  const host = new URL(request.url).hostname;
+  if (host === LIVE_HOST || !host.endsWith('.workers.dev')) return new Response('Not found', { status: 404 });
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  const text = await readSmallBody(request, 4096);
+  if (text === null) return new Response(null, { status: 413 });
+  let r: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    r = parsed as Record<string, unknown>;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const run = typeof r.run === 'string' && /^[A-Z0-9]{4,8}$/.test(r.run) ? r.run : '';
+  const ev = pick(r.ev, DIAG_EVENTS);
+  if (r.s !== 1 || !run || !ev) return new Response(null, { status: 400 });
+  env.DIAG?.writeDataPoint({
+    indexes: [run],
+    blobs: ['d1', run, ev, diagText(r.st, 80), diagText(r.d, 1500), diagText(r.ver, 16)],
+    doubles: [Math.round(num(r.n, 0, 99999)), Math.round(num(r.ms, 0, 86400000)), Math.round(num(r.v, -1e9, 1e9) * 100) / 100, Math.round(num(r.at, 0, 4e12))],
+  });
+  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/stats') return handleStats(request, env);
     if (pathname === '/api/error') return handleError(request, env);
+    if (pathname === '/api/diag') return handleDiag(request, env);
     if (pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     // Only /api/* is routed here, but if anything else ever arrives, serve it exactly as the assets would.
     return env.ASSETS.fetch(request);

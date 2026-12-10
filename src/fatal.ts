@@ -13,6 +13,8 @@ declare global {
     __catReport?: (kind: 'frame', err: unknown) => void;
     /** public/boot.js: keeps the loading stage reached, so the next load can say where a page that was killed stopped. */
     __catStage?: (name: string) => void;
+    /** public/boot.js, `?trace=1` on a preview address only: the finer step-by-step trace of the iPhone crash hunt (sent to /api/diag). */
+    __catDiag?: ((ev: 'start' | 'done' | 'info' | 'fail', step: string, detail?: string, value?: number) => void) | null;
     /** src/crashContext.ts: what a crash report says about the game's state when boot.js sends one. */
     __catCtx?: () => { q: string; phase: string; gpu: string };
   }
@@ -33,6 +35,15 @@ export function markStage(name: string): void {
     window.__catStage?.(name);
   } catch {
     /* a stage mark must never break the game */
+  }
+}
+
+/** THROWAWAY (the iPhone crash hunt): one step of the trace of a `?trace=1` load on a preview address (public/boot.js sends it); nothing happens anywhere else. */
+export function diag(ev: 'start' | 'done' | 'info' | 'fail', step: string, detail = '', value = 0): void {
+  try {
+    window.__catDiag?.(ev, step, detail, value);
+  } catch {
+    /* a trace must never break the game */
   }
 }
 

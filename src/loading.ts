@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { markStage } from './fatal';
+import { diag, markStage } from './fatal';
 import { sweepKeep } from './world/textureKeep';
 import type { BuildStep } from './vegasWorld';
 
@@ -117,10 +117,14 @@ async function downloadOnce(url: string): Promise<ArrayBuffer> {
 const louBytes = download(louUrl);
 let louArrived = false;
 louBytes.then(
-  () => (louArrived = true),
+  () => {
+    louArrived = true;
+    diag('done', 'lou-download');
+  },
   () => {},
 );
 // Fetch and compile the Draco decoder now too, while the Strip builds.
+diag('start', 'draco-preload');
 const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG).preload();
 
 // ---------------------------------------------------------------- the Strip's build, step by step
@@ -194,7 +198,21 @@ export async function buildInStages<T>(steps: Generator<BuildStep, T, void>): Pr
 export function loadLou(): Promise<GLTF> {
   return louBytes.then((buf) => {
     performance.mark('lou-downloaded');
-    return new Promise<GLTF>((resolve, reject) => new GLTFLoader().setDRACOLoader(draco).parse(buf, '', resolve, reject));
+    diag('start', 'lou-parse', `${buf.byteLength} bytes`);
+    return new Promise<GLTF>((resolve, reject) =>
+      new GLTFLoader().setDRACOLoader(draco).parse(
+        buf,
+        '',
+        (g) => {
+          diag('done', 'lou-parse');
+          resolve(g);
+        },
+        (e) => {
+          diag('fail', 'lou-parse', e instanceof Error ? e.message : String(e));
+          reject(e);
+        },
+      ),
+    );
   });
 }
 
@@ -211,6 +229,17 @@ type ProgramLike = { isReady?: () => boolean };
 export async function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Object3D, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, scene?: THREE.Scene, askAfter: Promise<unknown> = Promise.resolve(), batch = 0): Promise<void> {
   const prev = renderer.getRenderTarget();
   const materials = new Set<THREE.Material>();
+  // Test builds (the iPhone crash hunt): `?warm=off` skips the warm-up, `?serial=1` waits for each slice's programs before the next, `?batch=N` sets the slice size;
+  // with `?trace=1` the slices are one object each and every one is named in the trace before it compiles.
+  const dq = new URLSearchParams(location.search);
+  const traced = !!window.__catDiag;
+  const forLou = batch === 0;
+  if (dq.get('warm') === 'off') {
+    diag('info', forLou ? 'warm-lou-skipped' : 'warm-skipped', '?warm=off');
+    return;
+  }
+  if (traced && !forLou) batch = Number(dq.get('batch')) > 0 ? Number(dq.get('batch')) : 1;
+  const serial = dq.get('serial') === '1';
   // three r18x draws PCFSoftShadowMap as PCFShadowMap, switching on the first shadow render; switch now so
   // the shaders compiled here are the ones that frame uses (the shadow type is part of every lit shader).
   if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -220,18 +249,27 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Obj
   // every one draws four numbers from Math.random for its UUID, and the check's pinned stream counts them.
   const all = root.children;
   const slices = batch > 0 && all.length > batch ? Math.ceil(all.length / batch) : 1;
+  const label = (i: number): string => (forLou ? 'compile-lou' : `compile-${i + 1}/${slices}`);
   for (let i = 0; i < slices; i++) {
+    const sliceMats = new Set<THREE.Material>();
     try {
       renderer.setRenderTarget(target);
       if (slices > 1) root.children = all.slice(i * batch, (i + 1) * batch);
-      for (const m of renderer.compile(root, camera, scene ?? (root as THREE.Scene))) materials.add(m);
+      if (traced) diag('start', label(i), kindsOf(root.children));
+      for (const m of renderer.compile(root, camera, scene ?? (root as THREE.Scene))) {
+        materials.add(m);
+        sliceMats.add(m);
+      }
+      if (traced) diag('done', label(i), `${renderer.info.programs?.length ?? '?'} programs so far`, renderer.info.programs?.length ?? 0);
     } catch (e) {
       console.warn('Shader warm-up skipped:', e);
+      diag('fail', label(i), e instanceof Error ? e.message : String(e));
       return;
     } finally {
       root.children = all;
       renderer.setRenderTarget(prev);
     }
+    if (serial) await settle(renderer, sliceMats, `settle-${label(i)}`);
     if (i < slices - 1) await stageGap();
   }
   // Many materials share one GPU program; wait on (and count progress in) programs.
@@ -242,9 +280,17 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Obj
   }
   progress.shaders += programs.size;
   const started = performance.now();
+  const total = programs.size;
+  let lastNote = 0;
+  diag('start', forLou ? 'lou-wait' : 'ask-wait', `${total} programs to wait for`);
   await askAfter;
+  diag('done', forLou ? 'lou-wait' : 'ask-wait');
   await new Promise<void>((resolve) => {
     const check = () => {
+      if (traced && performance.now() - lastNote > 500) {
+        lastNote = performance.now();
+        diag('info', forLou ? 'lou-poll' : 'poll', `${programs.size} of ${total} programs not ready yet, ${Math.round(performance.now() - started)} ms`, programs.size);
+      }
       for (const p of programs) {
         if (!p.isReady || p.isReady()) {
           programs.delete(p);
@@ -253,11 +299,42 @@ export async function warmShaders(renderer: THREE.WebGLRenderer, root: THREE.Obj
       }
       showProgress();
       // A driver that never reports "ready" can't hold the game hostage: draw anyway after 90 s.
-      if (programs.size === 0 || performance.now() - started > 90000) resolve();
-      else setTimeout(check, 16);
+      if (programs.size === 0 || performance.now() - started > 90000) {
+        diag('done', forLou ? 'lou-programs-ready' : 'programs-ready', `${programs.size} left after ${Math.round(performance.now() - started)} ms`);
+        resolve();
+      } else setTimeout(check, 16);
     };
     check();
   });
+}
+
+/** The trace's short name for what an object draws with (kind, flags): "MeshStandardMaterial+at+ds+map road-12". */
+function kindsOf(objs: THREE.Object3D[]): string {
+  return objs
+    .map((o) => {
+      const mm = (o as THREE.Mesh).material;
+      const m = (Array.isArray(mm) ? mm[0] : mm) as (THREE.Material & { map?: unknown; vertexColors?: boolean; customProgramCacheKey?: () => string }) | undefined;
+      const O = o as unknown as Record<string, unknown>;
+      const flags = m
+        ? [m.type, m.alphaTest > 0 ? 'at' : '', m.side === THREE.DoubleSide ? 'ds' : '', m.transparent ? 'tr' : '', m.vertexColors ? 'vc' : '', m.map ? 'map' : '', m.customProgramCacheKey && m.customProgramCacheKey().length > 100 ? 'custom' : '', O.isInstancedMesh ? 'inst' : '', O.isSkinnedMesh ? 'skin' : '', O.receiveShadow ? 'rs' : '']
+        : [o.type];
+      return `${flags.filter(Boolean).join('+')} ${o.name.slice(0, 18)}`.trim();
+    })
+    .join(' | ')
+    .slice(0, 700);
+}
+
+/** `?serial=1`: wait until the programs of one slice are linked (at most 20 s) before the next slice goes to the GPU, naming how long each took. */
+async function settle(renderer: THREE.WebGLRenderer, mats: Set<THREE.Material>, name: string): Promise<void> {
+  const programs: ProgramLike[] = [];
+  for (const m of mats) {
+    const p = (renderer.properties.get(m) as { currentProgram?: ProgramLike }).currentProgram;
+    if (p && !programs.includes(p)) programs.push(p);
+  }
+  const t0 = performance.now();
+  diag('start', name, `${programs.length} programs`);
+  while (programs.some((p) => p.isReady && !p.isReady()) && performance.now() - t0 < 20000) await sleep(8);
+  diag('done', name, `${Math.round(performance.now() - t0)} ms`, Math.round(performance.now() - t0));
 }
 
 let worldWarmDone: () => void = () => {};

@@ -17,7 +17,8 @@
 </head>
 <body>
 <h1>Probe 4: graphics context and memory</h1>
-<p>Nothing leaves this phone. Every step is written to this page's own storage <b>before</b> it runs, so if the page is killed, open it again: the top box says which step it died in.</p>
+<p>Run code: <b id="run" style="font-size:24px;color:#fc5"></b> &nbsp; <span id="sent" style="color:#aaa"></span></p>
+<p>On this test address the page sends its own trace to the server by itself (the step it is about to run, and what it found), so you only have to open it: <b>?auto=1</b> runs everything without a tap. Only this page's own findings about the phone are sent. Every step is also written to this page's own storage <b>before</b> it runs, so if the page is killed, open it again: the top box says which step it died in.</p>
 <h2>What happened last time</h2>
 <pre id="prev">(first visit)</pre>
 <h2>This device</h2>
@@ -39,15 +40,54 @@ var KEY = 'cs-ctx-probe';
 var $ = function (id) { return document.getElementById(id); };
 var T0 = Date.now();
 var runs = [];
+var prevDiedAt = '';
 try { runs = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { runs = []; }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(runs.slice(-120))); } catch (e) {} }
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
 function line(r) { return '[' + ((r.t / 1000) | 0) + 's] ' + r.s + ' ' + r.m; }
+// ---------------------------------------------------------------- the trace is sent by itself (preview addresses only)
+// THROWAWAY (the iPhone crash hunt, 12-09): on a *-catsmoke-lou-zone.*.workers.dev address every log line is also posted to the Worker (POST /api/diag),
+// "start" lines BEFORE the step runs, and kept in localStorage until the server confirms them (the next visit sends what is left). So when iOS kills the
+// page the server still shows the last step that started and never finished. Same event format as public/boot.js.
+var DIAG = /-catsmoke-lou-zone\.[a-z0-9-]+\.workers\.dev$/.test(location.hostname);
+var diagRun = Date.now().toString(36).toUpperCase().slice(-5);
+var diagN = 0;
+var diagQ = [];
+var diagSent = 0;
+function diagSave() { try { localStorage.setItem('cs-diag-q', JSON.stringify(diagQ.slice(-250))); } catch (e) {} }
+function diagSend(rec) {
+  var body = JSON.stringify(rec);
+  try {
+    fetch('/api/diag', { method: 'POST', body: body, keepalive: true, headers: { 'content-type': 'text/plain' } }).then(function (r) {
+      if (!r || !r.ok) return;
+      diagSent++;
+      var i = diagQ.indexOf(rec);
+      if (i >= 0) { diagQ.splice(i, 1); diagSave(); }
+      var el = document.getElementById('sent'); if (el) el.textContent = diagSent + ' sent, ' + diagQ.length + ' waiting';
+    }, function () {});
+  } catch (e) { try { navigator.sendBeacon('/api/diag', body); } catch (e2) {} }
+}
+function diagEmit(ev, st, d, v) {
+  if (!DIAG) return;
+  try {
+    var m = document.querySelector('meta[name="cs-version"]');
+    var rec = { s: 1, run: diagRun, n: ++diagN, ev: ev, st: String(st).slice(0, 80), d: d ? String(d).slice(0, 1500) : '', ms: Date.now() - T0, v: v || 0, at: Date.now(), ver: m ? m.getAttribute('content') || '' : 'ctx' };
+    diagQ.push(rec);
+    diagSave();
+    diagSend(rec);
+  } catch (e) {}
+}
+if (DIAG) {
+  try { diagQ = JSON.parse(localStorage.getItem('cs-diag-q') || '[]').slice(-120); diagQ.slice().forEach(diagSend); } catch (e) {}
+}
 function log(s, m) {
   var r = { t: Date.now() - T0, s: s, m: m };
   r.at = Date.now();
   runs.push(r);
   save(); // synchronous: it is on disk before whatever comes next
+  if (s === 'START') diagEmit('start', m);
+  else if (s === 'OK' || s === 'FAIL') { var cut = String(m).indexOf(' -> '); diagEmit(s === 'OK' ? 'done' : 'fail', cut > 0 ? String(m).slice(0, cut) : m, cut > 0 ? String(m).slice(cut + 4) : ''); }
+  else diagEmit('info', s, m);
   var cls = s === 'OK' ? 'ok' : s === 'FAIL' ? 'bad' : s === 'START' ? 'warn' : '';
   $('log').insertAdjacentHTML('beforeend', '<span class="' + cls + '">' + esc(line(r)) + '</span>\n');
 }
@@ -59,6 +99,7 @@ function log(s, m) {
   var loads = runs.filter(function (r) { return r.s === 'LOAD'; }).length;
   var tail = runs.slice(-6).map(line).join('\n');
   var dead = last && last.s === 'START';
+  prevDiedAt = dead ? last.m : '';
   $('prev').innerHTML = (dead ? '<span class="bad">THE PAGE DIED DURING THIS STEP: ' + esc(last.m) + '</span>\n' : '<span class="ok">the last step finished (' + esc(last.s) + ')</span>\n') + 'visits so far: ' + loads + '\nlast lines:\n' + esc(tail);
 })();
 var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
@@ -78,6 +119,9 @@ var env = [
   'webgl2: ' + (typeof WebGL2RenderingContext) + '   OffscreenCanvas: ' + (typeof OffscreenCanvas)
 ].join('\n');
 $('env').textContent = env;
+$('run').textContent = diagRun;
+if (DIAG) $('sent').textContent = '0 sent, ' + diagQ.length + ' waiting';
+diagEmit('info', 'facts-page', env);
 log('NOTE', 'device says ' + gameClass + ', dpr ' + dpr + ', window ' + innerWidth + 'x' + innerHeight);
 
 // ---------------------------------------------------------------- steps
@@ -178,6 +222,97 @@ function bigTexture(gl) {
   gl.finish();
   return '2048x4096 RGBA8 with mipmaps uploaded (about 43 MB), error ' + gl.getError();
 }
+
+// What this phone's graphics stack says about itself (sent as facts: renderer and vendor strings, limits, the extension list).
+function glFacts() {
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  var gl = c.getContext('webgl2', attrs(false));
+  if (!gl) throw new Error('no webgl2');
+  var dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  var P = function (n) { return gl.getParameter(n); };
+  var facts = {
+    renderer: dbg ? P(dbg.UNMASKED_RENDERER_WEBGL) : null, vendor: dbg ? P(dbg.UNMASKED_VENDOR_WEBGL) : null, version: P(gl.VERSION), glsl: P(gl.SHADING_LANGUAGE_VERSION),
+    maxTexture: P(gl.MAX_TEXTURE_SIZE), maxRenderbuffer: P(gl.MAX_RENDERBUFFER_SIZE), maxCubeMap: P(gl.MAX_CUBE_MAP_TEXTURE_SIZE), maxTextureUnits: P(gl.MAX_TEXTURE_IMAGE_UNITS),
+    maxVertexTextureUnits: P(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), maxCombinedTextureUnits: P(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS), maxVertexUniformVectors: P(gl.MAX_VERTEX_UNIFORM_VECTORS),
+    maxFragmentUniformVectors: P(gl.MAX_FRAGMENT_UNIFORM_VECTORS), maxVaryingVectors: P(gl.MAX_VARYING_VECTORS), maxVertexAttribs: P(gl.MAX_VERTEX_ATTRIBS), maxSamples: P(gl.MAX_SAMPLES),
+    maxDrawBuffers: P(gl.MAX_DRAW_BUFFERS), maxColorAttachments: P(gl.MAX_COLOR_ATTACHMENTS), maxUniformBlockSize: P(gl.MAX_UNIFORM_BLOCK_SIZE)
+  };
+  var exts = (gl.getSupportedExtensions() || []).map(function (e) { return e.replace(/^(WEBGL|EXT|OES|KHR)_/, '$1:'); });
+  var half = Math.ceil(exts.length / 2);
+  diagEmit('info', 'facts-gl', JSON.stringify(facts));
+  diagEmit('info', 'facts-ext-1', exts.slice(0, half).join(' '));
+  diagEmit('info', 'facts-ext-2', exts.slice(half).join(' '));
+  release(gl, c);
+  return 'renderer ' + facts.renderer + ', ' + exts.length + ' extensions';
+}
+
+// A fragment shader of about `chars` characters of GLSL (the game has three programs of about 117,000 characters each): compile, link, draw once, read a pixel.
+function bigShader(chars) {
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  var gl = c.getContext('webgl2', attrs(false));
+  if (!gl) throw new Error('no webgl2');
+  var vs = '#version 300 es\nin vec2 p;\nvoid main() { gl_Position = vec4(p, 0.0, 1.0); }\n';
+  var body = '';
+  for (var i = 0; body.length < chars; i++) {
+    body += '  c = c * 0.9993 + vec3(sin(c.y * ' + (i % 97 + 1) + '.1 + ' + i + '.0), cos(c.z * ' + (i % 89 + 2) + '.3) * 0.001, fract(c.x * 3.7 + u));\n';
+  }
+  var fs = '#version 300 es\nprecision highp float;\nuniform float u;\nout vec4 o;\nvoid main() {\n  vec3 c = vec3(u, u * 0.5, 0.25);\n' + body + '  o = vec4(c, 1.0);\n}\n';
+  var t0 = performance.now();
+  var prog = gl.createProgram();
+  [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].forEach(function (s) {
+    var sh = gl.createShader(s[0]); gl.shaderSource(sh, s[1]); gl.compileShader(sh); gl.attachShader(prog, sh);
+  });
+  gl.bindAttribLocation(prog, 0, 'p');
+  gl.linkProgram(prog);
+  var ok = gl.getProgramParameter(prog, gl.LINK_STATUS);
+  var tLink = Math.round(performance.now() - t0);
+  var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.useProgram(prog); gl.uniform1f(gl.getUniformLocation(prog, 'u'), 0.5);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  var px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  var tDraw = Math.round(performance.now() - t0);
+  var err = gl.getError();
+  release(gl, c);
+  return fs.length + ' characters of GLSL: linked ' + ok + ' in ' + tLink + ' ms, first draw done at ' + tDraw + ' ms, error ' + err;
+}
+
+// Canvases shaped like the game's: painted, read back a little, uploaded to the GPU as textures, given back (the game's eager give-back on phones).
+function gameCanvases() {
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  var gl = c.getContext('webgl2', attrs(false));
+  if (!gl) throw new Error('no webgl2');
+  var uploadedMB = 0;
+  return (async function () {
+    for (var i = 0; i < 80; i++) {
+      if (i % 10 === 0) log('START', 'game-shaped canvases: number ' + (i + 1) + ' of 80 (' + Math.round(uploadedMB) + ' MB uploaded so far)');
+      var w = i % 8 === 0 ? 2048 : 1024, h = i % 8 === 0 ? 2048 : 1024;
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      var x = cv.getContext('2d');
+      var g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, 'rgb(' + (i * 3 % 255) + ',40,90)'); g.addColorStop(1, '#c93');
+      x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff'; x.font = 'bold 64px sans-serif'; x.fillText('SIGN ' + i, 40, 120);
+      x.getImageData(0, 0, 16, 16);
+      var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.finish();
+      uploadedMB += w * h * 4 / 1048576;
+      cv.width = 1; cv.height = 1;
+      if (i % 10 === 9) { log('OK', 'game-shaped canvases: ' + (i + 1) + ' done, ' + Math.round(uploadedMB) + ' MB uploaded, error ' + gl.getError()); await new Promise(function (r) { setTimeout(r, 60); }); }
+    }
+    release(gl, c);
+    return '80 canvases painted, read back, uploaded and given back (' + Math.round(uploadedMB) + ' MB passed through)';
+  })();
+}
+
+var BIG = [
+  ['N1. one 20,000-character fragment shader: compile, link, draw', function () { return bigShader(20000); }],
+  ['N2. one 60,000-character fragment shader: compile, link, draw', function () { return bigShader(60000); }],
+  ['N3. one 117,000-character fragment shader (the size of the game\'s biggest three)', function () { return bigShader(117000); }],
+  ['P. 80 game-shaped canvases: paint, read back, upload as textures, give back', gameCanvases]
+];
 
 var SAFE = [
   ['A. the game as built: aa on, pixel ratio min(dpr,2)', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1]); }],
@@ -280,6 +415,16 @@ $('copy').onclick = function () {
   var txt = env + '\n\n' + runs.map(line).join('\n');
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { log('NOTE', 'copied'); }, function () { log('NOTE', 'copy refused'); });
 };
+if (/[?&]auto=1/.test(location.search)) {
+  (async function () {
+    if (prevDiedAt && !/[?&]force=1/.test(location.search)) { log('NOTE', 'the last visit died during "' + prevDiedAt + '": not running by itself again (open the page with &force=1 to run anyway)'); return; }
+    log('NOTE', 'auto run: starts in 1 second');
+    await new Promise(function (r) { setTimeout(r, 1000); });
+    var list = [['facts: what this phone says about its graphics', glFacts]].concat(SAFE, BIG, [LADDERS[1]]);
+    for (var i = 0; i < list.length; i++) { await runStep(list[i][0], list[i][1]); await new Promise(function (r) { setTimeout(r, 250); }); }
+    log('NOTE', 'auto run finished: every step done');
+  })();
+}
 $('clear').onclick = function () { runs = []; save(); $('log').textContent = ''; $('prev').textContent = '(cleared)'; };
 </script>
 </body>

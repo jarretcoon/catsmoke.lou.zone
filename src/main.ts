@@ -2,7 +2,7 @@ import './firstPaint';
 import './keymap'; // first: its key listener must run before every other one (remapped keys)
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
-import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
+import { diag, markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
 import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -124,6 +124,9 @@ let renderer: THREE.WebGLRenderer;
 const diagQ = new URLSearchParams(location.search);
 const diagAA = diagQ.get('aa') !== '0';
 const diagDpr = Number(diagQ.get('dpr')) > 0 ? Number(diagQ.get('dpr')) : Infinity;
+/** `?render=off`: the loop runs but nothing is drawn after the first build (finds out whether drawing is what kills the page). */
+const diagRenderOff = diagQ.get('render') === 'off';
+let diagFrames = 0;
 markStage('gl'); // the graphics context is about to be made
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: diagAA, powerPreference: 'high-performance' });
@@ -134,6 +137,46 @@ try {
   throw e;
 }
 markStage('renderer');
+if (window.__catDiag) {
+  // The graphics facts of the owner's phone, for the trace of a test build (sent once, in pieces of about a kilobyte).
+  try {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const P = (n: number): unknown => gl.getParameter(n);
+    diag(
+      'info',
+      'facts-gl',
+      JSON.stringify({
+        renderer: dbg ? P(dbg.UNMASKED_RENDERER_WEBGL) : null,
+        vendor: dbg ? P(dbg.UNMASKED_VENDOR_WEBGL) : null,
+        version: P(gl.VERSION),
+        glsl: P(gl.SHADING_LANGUAGE_VERSION),
+        maxTexture: P(gl.MAX_TEXTURE_SIZE),
+        maxRenderbuffer: P(gl.MAX_RENDERBUFFER_SIZE),
+        maxCubeMap: P(gl.MAX_CUBE_MAP_TEXTURE_SIZE),
+        maxTextureUnits: P(gl.MAX_TEXTURE_IMAGE_UNITS),
+        maxVertexTextureUnits: P(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS),
+        maxCombinedTextureUnits: P(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS),
+        maxVertexUniformVectors: P(gl.MAX_VERTEX_UNIFORM_VECTORS),
+        maxFragmentUniformVectors: P(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+        maxVaryingVectors: P(gl.MAX_VARYING_VECTORS),
+        maxVertexAttribs: P(gl.MAX_VERTEX_ATTRIBS),
+        maxSamples: P(gl.MAX_SAMPLES),
+        maxDrawBuffers: P(gl.MAX_DRAW_BUFFERS),
+        maxColorAttachments: P(gl.MAX_COLOR_ATTACHMENTS),
+        maxUniformBlockSize: P(gl.MAX_UNIFORM_BLOCK_SIZE),
+        antialias: gl.getContextAttributes()?.antialias ?? null,
+        drawingBuffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
+      }),
+    );
+    const exts = (gl.getSupportedExtensions() ?? []).map((e) => e.replace(/^(WEBGL|EXT|OES|KHR)_/, '$1:'));
+    const half = Math.ceil(exts.length / 2);
+    diag('info', 'facts-ext-1', exts.slice(0, half).join(' '));
+    diag('info', 'facts-ext-2', exts.slice(half).join(' '));
+  } catch (e) {
+    diag('fail', 'facts-gl', e instanceof Error ? e.message : String(e));
+  }
+}
 watchContext(canvas);
 // a lost context: the canvases given back after upload are drawn again (in slices) before three.js uploads them a second time
 canvas.addEventListener('webglcontextrestored', contextRestored);
@@ -952,9 +995,14 @@ loadLou().then(
     motion.attach(model, gltf.animations);
     updateHUD();
     // Lou's shaders compile in the background too, and the Strip's must be done: no stall on the first frames.
+    diag('start', 'lou-warm');
     await warmLou(renderer, model, camera, drawTarget(), scene);
+    diag('done', 'lou-warm');
+    diag('start', 'loop-start');
     startLoop();
+    diag('start', 'first-frame-wait');
     await firstFrameDrawn(); // the Strip's first frame (about a second of uploads) is drawn behind the title card, not right after "Ready"
+    diag('done', 'first-frame-wait');
     loadingDone();
     titleLoading.textContent = 'Ready. Tip: tourists pay more when your Swag is up.';
     btnNewGame.disabled = false;
@@ -2882,7 +2930,9 @@ function step(now: number, render = true): void {
     }
   }
 
-  if (render && !restoreBusy()) {
+  if (render && !restoreBusy() && !diagRenderOff) {
+    const fr = window.__catDiag && diagFrames < 4 ? ++diagFrames : 0;
+    if (fr) diag('start', `frame-${fr}`, `programs ${renderer.info.programs?.length ?? '?'}, textures ${renderer.info.memory.textures}, geometries ${renderer.info.memory.geometries}`);
     stripLook(world.atmosphere, look);
     renderer.toneMappingExposure = look.exposure * getBrightness();
     if (composer && bloom) {
@@ -2898,6 +2948,7 @@ function step(now: number, render = true): void {
     } else {
       renderer.render(scene, camera);
     }
+    if (fr) diag('done', `frame-${fr}`, `calls ${renderer.info.render.calls}, triangles ${renderer.info.render.triangles}, programs ${renderer.info.programs?.length ?? '?'}`);
   }
 }
 
@@ -2920,6 +2971,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 closeKeep(); // the build is over: no owner draws into a held picture any more
+diag('info', 'facts-game', JSON.stringify({ quality, device: deviceClass(), pixelRatio: renderer.getPixelRatio(), canvas: [canvas.width, canvas.height], composer: !!composer, memory: renderer.info.memory, programs: renderer.info.programs?.length ?? null }));
 markStage('warm');
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });

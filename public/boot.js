@@ -225,8 +225,93 @@
       traceEl.textContent = text;
     } catch (e) {}
   }
-  function traceNote(stage) {
+  // THROWAWAY (the iPhone crash hunt, 12-09), test builds only: `?trace=1` on a preview address (*-catsmoke-lou-zone.*.workers.dev, never the real site)
+  // ALSO sends the trace of this load to the Worker (POST /api/diag, worker/index.ts handleDiag), because a phone that kills the page leaves nothing to copy.
+  // Every step is written to localStorage and sent BEFORE it runs ("start"), and "done" after: the server shows where the process died. What is sent
+  // is whatever this test page chose to say about the owner's own phone (user agent, screen, graphics strings, limits); a short random run code tells loads apart.
+  // An event the page could not confirm as received stays in the queue and is sent again by the next load.
+  var DIAG = TRACE && /-catsmoke-lou-zone\.[a-z0-9-]+\.workers\.dev$/.test(location.hostname);
+  var diagRun = '';
+  var diagN = 0;
+  var diagQ = [];
+  var diagVer = '';
+  var diagStage = 'html';
+  var diagBeats = 0;
+  function diagSave() {
+    try {
+      localStorage.setItem('cs-diag-q', JSON.stringify(diagQ.slice(-250)));
+    } catch (e) {}
+  }
+  function diagSend(rec, queued) {
+    var body = JSON.stringify(rec);
+    try {
+      if (window.fetch) {
+        fetch('/api/diag', { method: 'POST', body: body, keepalive: true, headers: { 'content-type': 'text/plain' } }).then(
+          function (r) {
+            if (!queued || !r || !r.ok) return;
+            var i = diagQ.indexOf(rec);
+            if (i >= 0) {
+              diagQ.splice(i, 1);
+              diagSave();
+            }
+          },
+          function () {}
+        );
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (navigator.sendBeacon) navigator.sendBeacon('/api/diag', body);
+    } catch (e) {}
+  }
+  function diagEmit(ev, st, d, v, volatile) {
+    if (!DIAG) return;
+    try {
+      if (!diagVer) {
+        var m = document.querySelector('meta[name="cs-version"]');
+        diagVer = m ? m.getAttribute('content') || '' : '';
+      }
+      var rec = { s: 1, run: diagRun, n: ++diagN, ev: ev, st: String(st).slice(0, 80), d: d ? String(d).slice(0, 1500) : '', ms: Date.now() - traceT0, v: v || 0, at: Date.now(), ver: diagVer };
+      if (!volatile) {
+        diagQ.push(rec);
+        diagSave();
+      }
+      diagSend(rec, !volatile);
+    } catch (e) {}
+  }
+  if (DIAG) {
+    try {
+      diagRun = Date.now().toString(36).toUpperCase().slice(-5);
+      diagQ = JSON.parse(localStorage.getItem('cs-diag-q') || '[]').slice(-120);
+      diagQ.slice().forEach(function (r) { diagSend(r, true); }); // what the last load could not confirm
+    } catch (e) {}
+    // One beat a second (not kept): a gap in them says the page's main thread was stuck, the last one says how far it got.
+    setInterval(function () {
+      if (++diagBeats > 240) return;
+      diagEmit('hb', diagStage, '', 0, true);
+    }, 1000);
+  }
+  function diagFacts() {
+    var mq = function (q) {
+      try {
+        return matchMedia(q).matches ? 1 : 0;
+      } catch (e) {
+        return -1;
+      }
+    };
+    var c = navigator.connection || {};
+    diagEmit('info', 'facts-page', JSON.stringify({
+      ua: navigator.userAgent, platform: navigator.platform, vendor: navigator.vendor, touch: navigator.maxTouchPoints, mem: navigator.deviceMemory || null, cores: navigator.hardwareConcurrency || null,
+      screen: [screen.width, screen.height], win: [innerWidth, innerHeight], dpr: devicePixelRatio, standalone: navigator.standalone === true,
+      anyFine: mq('(any-pointer: fine)'), anyCoarse: mq('(any-pointer: coarse)'), ptrCoarse: mq('(pointer: coarse)'), hover: mq('(hover: hover)'), reduceMotion: mq('(prefers-reduced-motion: reduce)'),
+      net: c.effectiveType || null, saveData: c.saveData || null, search: location.search, offscreen: typeof OffscreenCanvas, webgl2: typeof WebGL2RenderingContext,
+    }));
+  }
+  if (DIAG) diagFacts();
+  function traceNote(stage, detail) {
     if (!TRACE) return;
+    diagStage = String(stage);
+    diagEmit('start', stage, detail);
     try {
       var cur = traceLog.length ? traceLog[0] : null;
       var ms = Date.now() - traceT0;
@@ -236,7 +321,7 @@
         cur.clean = stage === 'ready';
         localStorage.setItem('cs-trace', JSON.stringify(traceLog.slice(0, 8)));
       }
-      var head = '#' + (cur ? cur.n : '?') + ' ' + stage + ' ' + (ms / 1000).toFixed(1) + 's';
+      var head = '#' + (cur ? cur.n : '?') + ' ' + stage + ' ' + (ms / 1000).toFixed(1) + 's' + (DIAG ? '   run ' + diagRun : '');
       var earlier = traceLog.slice(1, 6).map(function (r) { return '#' + r.n + ': ' + (r.clean ? 'reached ready' : 'ended after ' + r.stage) + ' at ' + (r.ms / 1000).toFixed(1) + 's'; });
       traceShow(head + (earlier.length ? '\nearlier loads (newest first): ' + earlier.join('; ') : ''), earlier.length > 0 && !traceLog[1].clean);
     } catch (e) {}
@@ -246,6 +331,13 @@
     traceLog = [{ n: (prevTrace.length ? prevTrace[0].n : 0) + 1, stage: 'html', ms: 0, clean: false }].concat(prevTrace);
     traceNote('html');
   } catch (e) {}
+  // The game's own finer steps (src/fatal.ts diag): a start is a stage too (shown, kept, sent), a done/info/fail is only sent.
+  window.__catDiag = DIAG
+    ? function (ev, st, d, v) {
+        if (ev === 'start') traceNote(st, d);
+        else diagEmit(ev, st, d, v);
+      }
+    : null;
   window.__catStage = function (name) {
     traceNote(name);
     if (!EXTRAS.phase) return;
