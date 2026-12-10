@@ -817,6 +817,10 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): n
       // the colour of the whole bay, and a pier on its left side
       quad(paint, [P(u0, 0, 0.03), P(u1, 0, 0.03), P(u1, H, 0.03), P(u0, H, 0.03)], n, wall);
       quad(paint, [P(u0, 0, 0.07), P(u0 + 0.45, 0, 0.07), P(u0 + 0.45, H, 0.07), P(u0, H, 0.07)], n, shade(trim, 0.92));
+      // the pale vertical strips between the windows of the cream fronts (the photo: a panelled wall)
+      if (b.type === 'relief-cream') {
+        for (let q = 1; q * 1.05 < w; q++) quad(paint, [P(u0 + q * 1.05 - 0.03, ARCADE_FLOOR_M + 0.5, 0.045), P(u0 + q * 1.05 + 0.03, ARCADE_FLOOR_M + 0.5, 0.045), P(u0 + q * 1.05 + 0.03, H - 0.4, 0.045), P(u0 + q * 1.05 - 0.03, H - 0.4, 0.045)], n, shade(wall, 0.9));
+      }
       // the upper storeys
       const tall = b.type === 'stepped-gable' || b.type === 'brown-carved';
       const wide = b.type === 'green-mansard';
@@ -858,7 +862,14 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): n
           // the sill, and a mullion cross
           quad(paint, [P(a - ft - 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.02, 0.11), P(a - ft - 0.1, yb - 0.02, 0.11)], n, trim);
           quad(steel, [P(uc - 0.03, yb, 0.08), P(uc + 0.03, yb, 0.08), P(uc + 0.03, yt - (tall ? ww / 2 : 0), 0.08), P(uc - 0.03, yt - (tall ? ww / 2 : 0), 0.08)], n, iron);
-          if (!tall) quad(steel, [P(a, yb + wh * 0.55, 0.08), P(c, yb + wh * 0.55, 0.08), P(c, yb + wh * 0.55 + 0.06, 0.08), P(a, yb + wh * 0.55 + 0.06, 0.08)], n, iron);
+          for (const f of tall ? [0.3, 0.6] : [0.25, 0.5, 0.75]) quad(steel, [P(a, yb + wh * f, 0.08), P(c, yb + wh * f, 0.08), P(c, yb + wh * f + 0.05, 0.08), P(a, yb + wh * f + 0.05, 0.08)], n, iron);
+          // a rosette on the pier between this window and the one above it (the scroll reliefs of the photos), on the relief and carved fronts
+          if ((b.type === 'relief-cream' || b.type === 'brown-carved') && yb + wh + ROW_M < H) {
+            const cy = yb + wh + (ROW_M - wh) / 2 + 0.05;
+            const circle = (r: number, o: number): V3[] => Array.from({ length: 11 }, (_, s) => P(uc + Math.cos((s / 10) * 2 * Math.PI) * r, cy + Math.sin((s / 10) * 2 * Math.PI) * r, o));
+            fan(paint, P(uc, cy, 0.09), circle(0.42, 0.09), n, shade(trim, b.type === 'relief-cream' ? 0.97 : 0.8));
+            fan(paint, P(uc, cy, 0.1), circle(0.24, 0.1), n, shade(trim, b.type === 'relief-cream' ? 0.82 : 0.6));
+          }
           // blue-grey shutters on the cream fronts
           if (b.type === 'relief-cream') {
             for (const s of [-1, 1] as const) {
