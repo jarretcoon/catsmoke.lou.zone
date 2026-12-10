@@ -3,6 +3,7 @@
 Run:  blender --background --python blender/build_tabby_cat.py
 Env:  LOU_FAST=1      1024 textures, fewer AO samples, quick preview (for iteration)
       LOU_NO_RENDER=1 skip the Cycles preview render
+      LOU_PAW_PREVIEW=<dir>  render the paws + pads in the workbench after the body is built, then stop (10 s instead of 5 min)
 
 Writes blender/tabby_cat.blend, public/models/tabby_cat.glb (WebP textures + Draco) and
 blender/preview.png.
@@ -90,6 +91,11 @@ def pad_rot(s):
 
 FRONT_X = 0.085
 HIND_X = 0.092
+# 12-10 (L2b): where the toe lobes sit on every paw (x offsets from the paw's middle; y of the lobes' centres, front and hind). The paw pads below follow them.
+PAW_TOE_DX = (-0.0293, -0.0098, 0.0098, 0.0293)
+PAW_PAD_DX = (-0.0255, -0.0100, 0.0100, 0.0255)  # the toe beans sit a little inside the toe lobes: the sole curves up at the paw's flank
+PAW_TOE_Y_FRONT = -0.2565
+PAW_TOE_Y_HIND = 0.1255
 # joints per leg: (top, mid, low, paw-end), sole contact point and toe tip
 LEG_GEO = {}
 for _s, _lab in ((1, "L"), (-1, "R")):
@@ -363,17 +369,18 @@ def build_body_parts():
         if g["front"]:
             pts = [g["top"], g["mid"], g["low"], Vector((g["top"].x, -0.204, 0.027))]
             rad = [0.058, 0.046, 0.037, 0.038]
-            toe_y = -0.250
         else:
             pts = [g["top"], g["mid"], g["low"], Vector((g["paw"].x, 0.190, 0.027))]
             rad = [0.077, 0.054, 0.038, 0.039]
-            toe_y = 0.130
         parts.append(create_tube(f"Leg_{key}", pts, rad, segs=16))
-        parts.append(E(f"Paw_{key}", g["paw"], (0.042, 0.048, 0.024), 16, 12))
-        for i, dx in enumerate((-0.024, -0.008, 0.008, 0.024)):
-            outer = abs(dx) > 0.01
-            parts.append(E(f"Toe_{key}_{i}", (g["paw"].x + dx, toe_y + (0.007 if outer else 0.0), 0.0165),
-                           (0.0115, 0.0150, 0.0135), 12, 8))
+        # 12-10 (L2b): a smaller paw block and four toe lobes set further forward (PAW_TOE_Y) and spread (PAW_TOE_DX): the lobes stand out of the
+        # paw's outline instead of melting into it in the remesh, so the front of each paw reads as toes
+        parts.append(E(f"Paw_{key}", g["paw"], (0.039, 0.044, 0.023), 16, 12))
+        toe_y = PAW_TOE_Y_FRONT if g["front"] else PAW_TOE_Y_HIND
+        for i, dx in enumerate(PAW_TOE_DX):
+            outer = abs(dx) > 0.02
+            parts.append(E(f"Toe_{key}_{i}", (g["paw"].x + dx, toe_y + (0.007 if outer else 0.0), 0.0160),
+                           (0.0100, 0.0150, 0.0125), 12, 8))
     parts.append(create_tube("Tail", TAIL_PTS, TAIL_RAD, segs=16))
     return parts
 
@@ -447,6 +454,66 @@ def create_ear(name, s):
     return obj, mw
 
 
+def _paw_preview(body, out_dir):
+    """LOU_PAW_PREVIEW=<dir>: render the four paws of the decimated body in the workbench (a few seconds) and stop, so the toes can be judged without a full build."""
+    scn = bpy.context.scene
+    scn.render.engine = "BLENDER_WORKBENCH"
+    scn.display.shading.light = "STUDIO"
+    scn.display.shading.color_type = "OBJECT"
+    body.color = (0.82, 0.74, 0.62, 1.0)
+    pads = build_paw_pads(body)
+    pads.color = (0.03, 0.03, 0.03, 1.0)
+    scn.render.resolution_x, scn.render.resolution_y = 640, 480
+    cam_data = bpy.data.cameras.new("pv")
+    cam_data.lens = 70
+    cam = bpy.data.objects.new("pv", cam_data)
+    scn.collection.objects.link(cam)
+    scn.camera = cam
+    for key in ("FL", "BL"):
+        g = LEG_GEO[key]
+        tgt = Vector((g["paw"].x, (PAW_TOE_Y_FRONT if g["front"] else PAW_TOE_Y_HIND) + 0.012, 0.014))
+        sx = 1.0 if key.endswith("L") else -1.0
+        for name, off in (("top", (0.0, -0.05, 0.42)), ("front", (0.0, -0.40, 0.10)), ("front34", (0.22 * sx, -0.30, 0.18)), ("side", (0.40 * sx, 0.0, 0.08)), ("under", (0.0, -0.06, -0.34)), ("under34", (0.18 * sx, -0.18, -0.28))):
+            cam.location = tgt + Vector(off)
+            cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+            scn.render.filepath = os.path.join(out_dir, f"pv-{key}-{name}.png")
+            bpy.ops.render.render(write_still=True)
+    log("paw preview written", out_dir)
+
+
+def carve_toes(body):
+    """12-10 (L2b): the voxel remesh and smoothing round the four toe lobes of every paw into one stump. Cut a short groove between
+    neighbouring toes (three per paw, running back from the tip of the paw) so each paw reads as four toes. Done on the remeshed skin so the
+    grooves are as sharp as the voxels allow; the decimation then spares the paws (PawKeep) so they survive."""
+    bm = bmesh.new()
+    bm.from_mesh(body.data)
+    bm.normal_update()
+    sig, depth = 0.0030, 0.0034
+    moves = {}
+    for key, g in LEG_GEO.items():
+        px = g["paw"].x
+        toe_y = PAW_TOE_Y_FRONT if g["front"] else PAW_TOE_Y_HIND
+        grooves = [(px + (PAW_TOE_DX[i] + PAW_TOE_DX[i + 1]) / 2.0, toe_y + (0.0035 if i != 1 else 0.0)) for i in range(3)]
+        for v in bm.verts:
+            if not (0.003 < v.co.z < 0.040) or abs(v.co.x - px) > 0.05 or abs(v.co.y - toe_y) > 0.05:
+                continue
+            for gx, gy in grooves:
+                w = math.exp(-((v.co.x - gx) / sig) ** 2)
+                if w < 0.02:
+                    continue
+                ramp = 1.0 - smooth01(gy - 0.002, gy + 0.008, v.co.y)  # full toward the toe tips, gone 8 mm behind them
+                up = smooth01(0.040, 0.028, v.co.z)                      # gone above the toes
+                dn = smooth01(0.003, 0.009, v.co.z)                      # leave the sole alone
+                d = depth * w * ramp * up * dn
+                if d > 1e-5:
+                    moves[v] = moves.get(v, Vector((0.0, 0.0, 0.0))) - v.normal * d
+    for v, m in moves.items():
+        v.co += m
+    bm.to_mesh(body.data)
+    bm.free()
+    log("toes carved", len(moves))
+
+
 def build_body():
     parts = build_body_parts()
     body = join(parts, "CatBody")
@@ -469,6 +536,7 @@ def build_body():
     sm.iterations = 2
     apply_mod(body, sm)
     log("remeshed", len(body.data.polygons))
+    carve_toes(body)
 
     # cut the almond-shaped lid openings out of the eye mounds: only the opening between the lid
     # edges (plus a few degrees so the dark lid rims show) is removed, the lids stay under the fur
@@ -490,12 +558,23 @@ def build_body():
     bpy.data.objects.remove(cutter)
     log("eye openings cut", len(body.data.polygons))
 
-    target_tris = 15000 if FAST else 30000
+    # 12-10 (L2b): a few more triangles (30,000 -> 31,500) and the decimation spares the paws (a vertex group within 8 cm of each paw, below 6.5 cm, is kept), so
+    # the toe lobes keep their shape instead of being collapsed into the paw
+    target_tris = 15750 if FAST else 31500
+    keep = body.vertex_groups.new(name="PawKeep")
+    paw_xy = [Vector((g["paw"].x, g["paw"].y, 0.0)) for g in LEG_GEO.values()]
+    for v in body.data.vertices:
+        if v.co.z < 0.065 and min((Vector((v.co.x, v.co.y, 0.0)) - c).length for c in paw_xy) < 0.08:
+            keep.add([v.index], 1.0, "REPLACE")
     dec = body.modifiers.new("Dec", "DECIMATE")
     dec.decimate_type = "COLLAPSE"
     dec.ratio = min(1.0, target_tris / (2.0 * len(body.data.polygons)))
     dec.use_collapse_triangulate = True
+    dec.vertex_group = "PawKeep"
+    dec.invert_vertex_group = True  # the group marks what to keep: everything else is collapsed
     apply_mod(body, dec)
+    if "PawKeep" in body.vertex_groups:  # the apply may already have dropped it
+        body.vertex_groups.remove(body.vertex_groups["PawKeep"])
     bm = bmesh.new()
     bm.from_mesh(body.data)
     bmesh.ops.triangulate(bm, faces=bm.faces)
@@ -506,6 +585,9 @@ def build_body():
     for d in attr.data:
         d.color = (0.0, 0.0, 0.0, 1.0)
     log("decimated", len(body.data.polygons))
+    if os.environ.get("LOU_PAW_PREVIEW"):
+        _paw_preview(body, os.environ["LOU_PAW_PREVIEW"])
+        raise SystemExit
 
     ears = {}
     ear_objs = []
@@ -1591,17 +1673,30 @@ def build_paw_pads(body=None):
     bm = bmesh.new()
     spans = {}
     for key, g in LEG_GEO.items():
-        px, py = g["paw"].x, g["paw"].y
-        main_y = py + (0.006 if g["front"] else 0.010)
-        res = bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1.0)
-        for v in res["verts"]:
-            v.co = Vector((px + v.co.x * 0.0175 * (1.0 - 0.25 * max(0.0, v.co.y)), main_y + v.co.y * 0.0135, 0.0047 + v.co.z * 0.0044))
-        toe_y = (-0.243 if g["front"] else 0.137)
-        for i, dx in enumerate((-0.024, -0.008, 0.008, 0.024)):
-            outer = abs(dx) > 0.01
-            res = bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=1.0)
+        # 12-10 (L2b), from cat paw anatomy: four digital pads, one under each toe (the two outer ones a little behind and to the side, so the
+        # four make an arc), and ONE large metacarpal / metatarsal pad behind them with a flat back edge and three lobes along its front edge
+        # (the front pad is the wider, rounder one, the hind pad smaller and more triangular). A gap about a third of a toe pad separates them.
+        px = g["paw"].x
+        ty = PAW_TOE_Y_FRONT if g["front"] else PAW_TOE_Y_HIND          # the toe lobes' centre line
+        for i, dx in enumerate(PAW_PAD_DX):
+            outer = abs(dx) > 0.02
+            res = bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0)
             for v in res["verts"]:
-                v.co = Vector((px + dx + v.co.x * 0.0062, toe_y + (0.007 if outer else 0.0) + v.co.y * 0.0074, 0.0042 + v.co.z * 0.0038))
+                v.co = Vector((px + dx + v.co.x * 0.0080, ty + 0.004 + (0.007 if outer else 0.0) + v.co.y * 0.0072, 0.0042 + v.co.z * 0.0040))
+        rx, ry, taper = (0.0195, 0.0125, 0.12) if g["front"] else (0.0170, 0.0120, 0.30)
+        my = ty + 0.031 + ry * 0.0
+        res = bmesh.ops.create_uvsphere(bm, u_segments=18, v_segments=10, radius=1.0)
+        for v in res["verts"]:
+            ux, uy = v.co.x, v.co.y
+            if uy < 0.0:  # forward half: three lobes along the front edge (left, middle, right)
+                a = math.atan2(uy, ux)
+                lobes = sum(math.exp(-(((a - (-math.pi / 2 + k)) / 0.30) ** 2)) for k in (-0.72, 0.0, 0.72))
+                r = 1.0 + 0.30 * min(1.0, lobes) * min(1.0, -uy * 1.6)
+                ux, uy = ux * r, uy * r
+            else:         # back half: flatter, and narrower toward the heel (more so on the hind pad)
+                uy *= 0.75
+                ux *= 1.0 - taper * uy
+            v.co = Vector((px + ux * rx, my + uy * ry, 0.0047 + v.co.z * 0.0044))
     if body is not None:
         # drape every pad onto the sole: its underside at most 0.8 mm proud of the fur skin, the rest buried in the
         # paw, so it reads as a pad on the sole from any angle and never as a black bead hanging under the foot
@@ -1616,10 +1711,15 @@ def build_paw_pads(body=None):
                 if hit is not None and hit.z < 0.03:
                     hits[v] = hit.z
             fallback = sum(hits.values()) / len(hits) if hits else 0.0
+            # 12-10 (L2b): the sole under a toe is curved and slightly lumpy, so follow it through two smoothing passes (a clean pad outline,
+            # not a ragged one), then stand the pad proud of the skin (its underside 1.2 mm below it)
+            hs = {v: hits.get(v, fallback) for v in comp}
+            for _ in range(2):
+                hs = {v: 0.5 * hs[v] + 0.5 * (sum(hs[e.other_vert(v)] for e in v.link_edges) / max(1, len(v.link_edges))) for v in comp}
             for v in comp:
                 t = (v.co.z - z0) / max(z1 - z0, 1e-6)
-                lift = -0.0008 + 0.0020 * t if t <= 0.5 else 0.0002 + 0.008 * (t - 0.5)
-                v.co.z = hits.get(v, fallback) + lift
+                lift = -0.0012 + 0.0020 * t if t <= 0.5 else -0.0002 + 0.008 * (t - 0.5)  # underside 1.2 mm below the skin: the pad stands proud of the sole
+                v.co.z = hs[v] + lift
     obj = mesh_obj("PawPads", bm)
     obj.data.materials.append(mat)
     # bmesh primitive ops don't keep creation order, so bind each vertex to its nearest paw
