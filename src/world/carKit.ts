@@ -578,10 +578,40 @@ export function flipFaces(g: THREE.BufferGeometry): THREE.BufferGeometry {
  * One wheel, axle along x, centred on the origin, the outer face toward +x (`side` -1 turns it round): a tyre with a bulging sidewall and
  * a rounded tread shoulder, a chrome rim lip, `spokes` spokes in a dish, a dark brake disc behind them and a hub cap.
  */
-export function wheelParts(r: number, w: number, side: 1 | -1 = 1, spokes = 10): WheelParts {
+export function wheelParts(r: number, w: number, side: 1 | -1 = 1, spokes = 10, lite = false): WheelParts {
   const hw = w / 2;
   const rb = r * 0.64; // the rim's radius
   const out: WheelParts = { trim: [], bright: [] };
+  if (lite) {
+    // the wheels baked into a traffic car: a 14-sided tyre, one dark disc, a ring, flat spokes and a cap; about a quarter of the full wheel's triangles
+    const prof: Array<[number, number]> = [[rb, -hw * 0.8], [r * 0.9, -hw], [r, -hw * 0.5], [r, hw * 0.5], [r * 0.9, hw], [rb, hw * 0.8]];
+    const tyreL = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 14);
+    tyreL.rotateZ(-Math.PI / 2);
+    out.trim.push(tyreL);
+    const discL = new THREE.CircleGeometry(rb * 0.92, 12);
+    discL.rotateY(Math.PI / 2);
+    discL.translate(hw * 0.4, 0, 0);
+    out.trim.push(discL);
+    const ringL = new THREE.RingGeometry(rb * 0.9, rb + 0.004, 14);
+    ringL.rotateY(Math.PI / 2);
+    ringL.translate(hw * 0.805, 0, 0);
+    out.bright.push(ringL);
+    const len = rb * 0.9 - r * 0.15;
+    for (let i = 0; i < spokes; i++) {
+      const sp = new THREE.PlaneGeometry(rb * 0.17, len);
+      sp.rotateY(Math.PI / 2);
+      sp.translate(0, r * 0.15 + len / 2, 0);
+      sp.rotateX((i / spokes) * Math.PI * 2);
+      sp.translate(hw * 0.7, 0, 0);
+      out.bright.push(sp);
+    }
+    const capL = new THREE.CircleGeometry(r * 0.18, 8);
+    capL.rotateY(Math.PI / 2);
+    capL.translate(hw * 0.72, 0, 0);
+    out.bright.push(capL);
+    if (side < 0) for (const g of [...out.trim, ...out.bright]) g.rotateY(Math.PI);
+    return out;
+  }
   const tyreProfile: Array<[number, number]> = [[rb, -hw * 0.8], [rb + 0.025, -hw * 0.96], [r * 0.9, -hw], [r * 0.975, -hw * 0.84], [r, -hw * 0.5], [r, hw * 0.5], [r * 0.975, hw * 0.84], [r * 0.9, hw], [rb + 0.025, hw * 0.96], [rb, hw * 0.8]];
   const tyre = new THREE.LatheGeometry(tyreProfile.map(([x, y]) => new THREE.Vector2(x, y)), 26);
   tyre.rotateZ(-Math.PI / 2);
