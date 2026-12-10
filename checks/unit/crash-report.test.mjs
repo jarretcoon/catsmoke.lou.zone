@@ -169,6 +169,13 @@ test("a failed ping (the \"can't start\" card) is stored with its event", async 
   assert.deepEqual([points.loads[0].blobs[2], points.loads[0].blobs[6]], ['failed', '10-20s']);
 });
 
+test('a loop ping (the "keeps closing" card was shown, the game did not start) is stored with its event and no time', async () => {
+  const { env, points } = fakeEnv();
+  assert.equal((await worker.fetch(postLoad({ ...ping, ev: 'loop', t: '40s+' }), env)).status, 204);
+  assert.deepEqual(points.loads[0].indexes, ['loop']);
+  assert.deepEqual([points.loads[0].blobs[2], points.loads[0].blobs[3], points.loads[0].blobs[6]], ['loop', 'phone', '']);
+});
+
 test('load pings: preview hosts are marked preview, the live host live', async () => {
   const { env, points } = fakeEnv();
   await worker.fetch(postLoad(ping, 'https://abc-catsmoke.workers.dev/api/load'), env);
@@ -227,13 +234,18 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
  * `ls` is the local storage and `store` the session storage (shared between pages to make "the next load of the page"); `locks` is a makeLocks()
  * shared the same way (null: a browser without Web Locks); `kill()` is the page's process dying (its locks go, no pagehide).
  */
-function bootPage({ store = {}, ls = {}, locks = makeLocks(), ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
+function bootPage({ store = {}, ls = {}, locks = makeLocks(), phone = false, readyState = 'complete', ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
   const sent = [];
   const loads = [];
   const handlers = {};
   let reloads = 0;
   let counter = 0;
   let randomCalls = 0;
+  const timers = new Map();
+  let timerId = 0;
+  // the page's fatal card (#fatal in index.html), as far as boot.js touches it
+  const el = () => ({ textContent: '', hidden: true, focus() {}, classList: { add() {} }, addEventListener(type, fn) { (this.on ??= {})[type] = fn; }, click() { this.on?.click?.(); } });
+  const dom = Object.fromEntries(['fatal', 'fatal-title', 'fatal-text', 'fatal-detail', 'fatal-reload', 'fatal-reset', 'title-screen'].map((id) => [id, el()]));
   const pageNo = ++pageCounter; // two pages that share a storage must not share an id: the real ones read different random bytes
   const page = locks ? locks.pageApi() : null;
   const sandbox = {
@@ -246,7 +258,10 @@ function bootPage({ store = {}, ls = {}, locks = makeLocks(), ua = 'Mozilla/5.0 
     Object,
     Date,
     Uint8Array,
-    setTimeout,
+    // the page's timers are the test's: runTimers() lets every one that was not cancelled go off
+    setTimeout: (fn) => (timers.set(++timerId, fn), timerId),
+    clearTimeout: (id) => timers.delete(id),
+    Promise,
     // different bytes on every call, like the real thing (the page reads six of them for a load's id)
     crypto: { getRandomValues: (a) => (a.forEach((_, i) => (a[i] = (++counter * 37 + i * 11 + pageNo * 53) & 255)), a) },
     navigator: {
@@ -257,17 +272,19 @@ function bootPage({ store = {}, ls = {}, locks = makeLocks(), ua = 'Mozilla/5.0 
       sendBeacon: (url, body) => ((/\/api\/load$/.test(url) ? loads : sent).push({ url, body: JSON.parse(body) }), true),
     },
     location: { hostname: host, origin, href: `${origin}/${search}`, search, reload: () => reloads++ },
-    screen: { width: 1920, height: 1080 },
-    matchMedia: (q) => ({ matches: /any-pointer: fine/.test(q) }),
+    screen: phone ? { width: 390, height: 844 } : { width: 1920, height: 1080 },
+    matchMedia: (q) => ({ matches: phone ? /any-pointer: coarse/.test(q) : /any-pointer: fine/.test(q) }),
     sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)) },
-    localStorage: { getItem: (k) => ls[k] ?? null, setItem: (k, v) => (ls[k] = String(v)) },
+    localStorage: { getItem: (k) => ls[k] ?? null, setItem: (k, v) => (ls[k] = String(v)), removeItem: (k) => delete ls[k] },
     HTMLElement: { prototype: { showPopover() {} } },
     document: {
       currentScript: { src: `https://${host}/boot.js` },
       querySelector: (sel) => (/cs-version/.test(sel) ? { content: 'a1b2c3d' } : null),
-      getElementById: () => null,
+      getElementById: (id) => dom[id] ?? null,
       addEventListener: (type, fn) => (handlers['doc:' + type] ??= []).push(fn),
+      removeEventListener: (type, fn) => (handlers['doc:' + type] = (handlers['doc:' + type] ?? []).filter((h) => h !== fn)),
       visibilityState: 'visible',
+      readyState,
     },
     addEventListener: (type, fn) => (handlers[type] ??= []).push(fn),
   };
@@ -289,6 +306,11 @@ function bootPage({ store = {}, ls = {}, locks = makeLocks(), ua = 'Mozilla/5.0 
     },
     records: () => JSON.parse(ls['cs-loads'] ?? '[]'),
     randomCalls: () => randomCalls,
+    dom,
+    gate: () => sandbox.__catGate,
+    runTimers: () => [...timers.values()].forEach((fn) => fn()),
+    fireDoc: (type) => [...(handlers['doc:' + type] ?? [])].forEach((fn) => fn({})),
+    setReady: (state) => (sandbox.document.readyState = state),
   };
 }
 const errEvent = (message, file, line = 1, col = 2, stack = `Error: ${message}\n    at f (${file}:${line}:${col})`) => ({ message, filename: file, lineno: line, colno: col, error: { message, stack }, target: null });
@@ -686,3 +708,288 @@ test('boot.js: browser and system families, nothing finer', () => {
     assert.ok(!JSON.stringify(p.sent[0].body).includes('Mozilla'));
   }
 });
+
+// ---------------------------------------------------------------- the "keeps closing" card (a device that dies while loading, again and again)
+/** A load that dies: it reached `stage`, then the process was killed (no pagehide, its lock goes). */
+function die(shared, stage = 'alive', opts = {}) {
+  const p = bootPage({ ...shared, ...opts });
+  p.win.__catStage(stage);
+  p.kill();
+  return p;
+}
+/** Has the gate (the game's start) opened? Asked after the page's own timers have all gone off. */
+async function gateOpened(p) {
+  let opened = false;
+  p.gate()?.then(() => (opened = true));
+  await settle();
+  p.runTimers();
+  await settle();
+  return opened;
+}
+const cardShown = (p) => !p.dom.fatal.hidden;
+
+test('loop card: die, die, load shows the card instead of starting the game, and says so in the load stats', async () => {
+  const shared = { ls: {}, locks: makeLocks() };
+  die(shared);
+  const second = die(shared);
+  await settle();
+  assert.equal(cardShown(second), false, 'the second load is only the second death: it still starts');
+  assert.equal(await gateOpened(second), true);
+  const third = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(third), true, 'the third load shows the card');
+  assert.equal(await gateOpened(third), false, 'the game does not start: not even when the page\'s timers go off');
+  assert.equal(third.dom['fatal-title'].textContent, "This browser can't run Smoking Cat yet");
+  assert.equal(third.dom['fatal-text'].textContent, 'The game keeps closing in this browser. Try another browser, or update your graphics driver.');
+  assert.equal(third.dom['fatal-reload'].textContent, 'Try anyway');
+  assert.equal(third.dom['fatal-reset'].hidden, true);
+  assert.deepEqual(third.loads.map((l) => l.body.ev), ['start', 'loop']);
+  assert.equal(third.loads[1].body.t, '', 'no time to Ready for a load that did not start the game');
+  assert.ok(third.sent.every((r) => r.body.msg.startsWith('the page was lost while loading')), 'the card is not a crash report of its own');
+  assert.ok(!JSON.stringify(third.loads).includes(third.records()[0].id), 'no id in the ping');
+  assert.deepEqual([third.records()[0].st, third.records()[0].ok], ['loop', 1], 'the card load is finished, not a death');
+  third.fire('pagehide', {});
+  assert.deepEqual(third.loads.map((l) => l.body.ev), ['start', 'loop'], 'and leaving it is not "left"');
+  // the modules that run before the game's own code still mark their stages ('first', 'main'): that must not turn the card's load back into an open one
+  third.win.__catStage('first');
+  third.win.__catStage('main');
+  third.win.__catStage('ready');
+  assert.deepEqual([third.records()[0].st, third.records()[0].ok], ['loop', 1]);
+  assert.deepEqual(third.loads.map((l) => l.body.ev), ['start', 'loop'], 'and it is not a Ready either');
+  third.kill();
+  const after = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(after), false, 'one death behind the card is not a loop: the card load does not count');
+  assert.equal(after.sent.length, 0, 'and it is not reported as lost');
+});
+
+test('loop card: a phone or tablet is told the game is built for computers', async () => {
+  const shared = { ls: {}, locks: makeLocks(), phone: true };
+  die(shared);
+  die(shared);
+  const third = bootPage(shared);
+  await settle();
+  assert.equal(third.dom['fatal-title'].textContent, "This device can't run Smoking Cat yet");
+  assert.equal(third.dom['fatal-text'].textContent, 'The game keeps closing on this device. Smoking Cat is built for computers: open catsmoke.lou.zone on a desktop or laptop (Chrome, Edge, Firefox or Safari).');
+  assert.equal(third.loads[1].body.dev, 'phone');
+});
+
+test('loop card: die, clean, load shows nothing; a load that reached Ready or was left normally ends the run', async () => {
+  for (const clean of [(p) => p.fire('pagehide', {}), (p) => p.win.__catStage('ready'), (p) => p.win.__catStage('failed')]) {
+    const shared = { ls: {}, locks: makeLocks() };
+    die(shared);
+    const ok = bootPage(shared);
+    clean(ok);
+    ok.kill();
+    const third = bootPage(shared);
+    await settle();
+    assert.equal(cardShown(third), false);
+    assert.equal(await gateOpened(third), true);
+  }
+  // die, clean, die, load: one death after the clean load is not a loop
+  const shared = { ls: {}, locks: makeLocks() };
+  die(shared);
+  const ok = bootPage(shared);
+  ok.fire('pagehide', {});
+  die(shared);
+  const next = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(next), false);
+});
+
+test('loop card: another tab that is still loading is not a death, the load that is running now never counts', async () => {
+  const shared = { ls: {}, locks: makeLocks() };
+  die(shared);
+  const slow = bootPage(shared); // still loading: its lock is held
+  slow.win.__catStage('strip-9');
+  const third = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(third), false, 'one death and a tab that is alive');
+  assert.equal(cardShown(slow), false, 'and the slow load itself was never judged by the loads after it');
+  // an hour of slow loading in one tab does not make a loop either
+  const again = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(again), false);
+  // the current load is not counted: a first load, and a second load after one death, both start
+  const fresh = { ls: {}, locks: makeLocks() };
+  const first = bootPage(fresh);
+  await settle();
+  assert.equal(cardShown(first), false);
+  first.kill();
+  const second = bootPage(fresh);
+  await settle();
+  assert.equal(cardShown(second), false);
+});
+
+test('loop card: a load that died in the background, one older than five minutes, or one of another game version are not part of a loop', async () => {
+  const hidden = { ls: {}, locks: makeLocks() };
+  for (let i = 0; i < 2; i++) {
+    const p = bootPage(hidden);
+    p.win.__catStage('strip-3');
+    p.hide();
+    p.kill();
+  }
+  const afterHidden = bootPage(hidden);
+  await settle();
+  assert.equal(cardShown(afterHidden), false, 'two deaths in the background');
+  assert.equal(afterHidden.sent[0].body.msg.endsWith('(the page was in the background)'), true, '(still reported as lost, with the note)');
+
+  const now = Date.now();
+  const rec = (o) => ({ id: 'abc123', st: 'alive', ok: 0, hid: 0, t: now - 1000, v: 'a1b2c3d', tr: 0, ...o });
+  const run = async (records) => {
+    const p = bootPage({ ls: { 'cs-loads': JSON.stringify(records) }, locks: makeLocks() });
+    await settle();
+    return cardShown(p);
+  };
+  assert.equal(await run([rec({}), rec({ id: 'abc124' })]), true, 'control: two recent deaths');
+  assert.equal(await run([rec({}), rec({ id: 'abc124', t: now - 301000 })]), false, 'the second died more than five minutes ago');
+  assert.equal(await run([rec({ t: now - 301000 }), rec({ id: 'abc124', t: now - 302000 })]), false, 'both are old');
+  assert.equal(await run([rec({}), rec({ id: 'abc124', v: 'ffffff0' })]), false, 'the second is another version');
+  assert.equal(await run([rec({ v: '' }), rec({ id: 'abc124' })]), false, 'a record with no version is not this version');
+  assert.equal(await run([rec({}), rec({ id: 'abc124', ok: 1 })]), false, 'the second finished');
+  assert.equal(await run([rec({}), rec({ id: 'abc124', ok: 2 })]), true, 'one already reported as lost still counts as a death');
+  assert.equal(await run([rec({}), rec({ id: 'abc125', hid: 1 }), rec({ id: 'abc124' })]), true, 'a background load between them is skipped');
+  assert.equal(await run([rec({}), rec({ id: 'abc125', ok: 1 }), rec({ id: 'abc124' })]), false, 'a finished load between them ends the run');
+});
+
+test('loop card: Try anyway loads once more, and if that load dies too the card is back at once', async () => {
+  const ls = {};
+  const locks = makeLocks();
+  const shared = { ls, locks };
+  die(shared);
+  die(shared);
+  const card = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(card), true);
+  card.fireDoc('DOMContentLoaded');
+  card.dom['fatal-reload'].click();
+  assert.equal(card.reloads(), 1);
+  assert.ok(Number(ls['cs-loop-try']) > 0, 'the choice is remembered for the next load only');
+  card.kill();
+  const tried = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(tried), false, 'the game is started');
+  assert.equal(await gateOpened(tried), true);
+  assert.equal(ls['cs-loop-try'], undefined, 'and the choice is used up');
+  assert.equal(tried.records()[0].tr, 1);
+  tried.kill(); // it dies again
+  const back = bootPage(shared);
+  await settle();
+  assert.equal(cardShown(back), true, 'one more death and the card is back');
+  back.kill();
+  // a Try anyway that is not followed by a reload at once (an hour old) is forgotten
+  const old = { 'cs-loop-try': String(Date.now() - 3600000) };
+  const stale = bootPage({ ls: { ...old }, locks: makeLocks() });
+  await settle();
+  assert.equal(stale.records()[0].tr, 0);
+  // and a Try anyway that works leaves nothing behind
+  const fine = { ls: {}, locks: makeLocks() };
+  die(fine);
+  die(fine);
+  const c2 = bootPage(fine);
+  await settle();
+  c2.fireDoc('DOMContentLoaded');
+  c2.dom['fatal-reload'].click();
+  c2.kill();
+  const ok = bootPage(fine);
+  await settle();
+  ok.win.__catStage('ready');
+  ok.kill();
+  const after = bootPage(fine);
+  await settle();
+  assert.equal(cardShown(after), false);
+});
+
+test('loop card: a card that waits for the page (the HTML is still arriving) is shown when the parser gets there', async () => {
+  const shared = { ls: {}, locks: makeLocks() };
+  die(shared);
+  die(shared);
+  const third = bootPage({ ...shared, readyState: 'loading' });
+  await settle();
+  assert.equal(cardShown(third), false, 'the card is not in the page yet');
+  third.setReady('interactive');
+  third.fireDoc('readystatechange');
+  assert.equal(cardShown(third), true);
+  assert.equal(await gateOpened(third), false);
+  third.fireDoc('readystatechange'); // (once)
+  assert.equal(third.dom['fatal-title'].textContent, "This browser can't run Smoking Cat yet");
+});
+
+test('loop card: with no decision in 2 seconds the game starts anyway (the gate never holds a healthy device back)', async () => {
+  const p = bootPage({ locks: { pageApi: () => ({ kill() {}, api: { request: () => Promise.resolve(), query: () => new Promise(() => {}) } }) } });
+  let opened = false;
+  p.gate().then(() => (opened = true));
+  await settle();
+  assert.equal(opened, false, 'still waiting for the lock query');
+  p.runTimers();
+  await settle();
+  assert.equal(opened, true);
+});
+
+test('loop card: off on a local server unless asked with ?loop=1; Do Not Track and ?stats=0 still get it and send nothing', async () => {
+  const local = { host: 'localhost', origin: 'http://localhost:5180' };
+  const a = { ls: {}, locks: makeLocks(), ...local };
+  die(a);
+  die(a);
+  const quiet = bootPage(a);
+  await settle();
+  assert.equal(cardShown(quiet), false, 'the dev server and the PR check never see it');
+  assert.equal(await gateOpened(quiet), true);
+  const b = { ls: {}, locks: makeLocks(), ...local, search: '?loop=1' };
+  die(b);
+  die(b);
+  const forced = bootPage(b);
+  await settle();
+  assert.equal(cardShown(forced), true);
+  for (const opt of [{ dnt: true }, { search: '?stats=0' }]) {
+    const c = { ls: {}, locks: makeLocks(), ...opt };
+    die(c);
+    die(c);
+    const p = bootPage(c);
+    await settle();
+    assert.equal(cardShown(p), true, JSON.stringify(opt));
+    assert.equal(p.loads.length + p.sent.length, 0, 'nothing is sent');
+  }
+});
+
+test('loop card: without Web Locks a death is a load that has been silent for 30 seconds; with the how-far-it-got switch off there is no card', async () => {
+  const now = Date.now();
+  const rec = (o) => ({ id: 'abc123', st: 'alive', ok: 0, hid: 0, t: now - 40000, v: 'a1b2c3d', tr: 0, ...o });
+  const quiet = bootPage({ locks: null, ls: { 'cs-loads': JSON.stringify([rec({}), rec({ id: 'abc124', t: now - 50000 })]) } });
+  await settle();
+  assert.equal(cardShown(quiet), true);
+  const fresh = bootPage({ locks: null, ls: { 'cs-loads': JSON.stringify([rec({ t: now - 2000 }), rec({ id: 'abc124', t: now - 3000 })]) } });
+  await settle();
+  assert.equal(cardShown(fresh), false, 'loads that wrote 2 seconds ago may still be running');
+  const on = 'var EXTRAS = { version: true, device: true, quality: true, phase: true, frames: true };';
+  const off = BOOT.replace(on, 'var EXTRAS = { version: false, device: false, quality: false, phase: false, frames: false };');
+  const nothing = bootPage({ boot: off, locks: makeLocks(), ls: { 'cs-loads': JSON.stringify([rec({ t: now - 1000 }), rec({ id: 'abc124', t: now - 2000 })]) } });
+  await settle();
+  assert.equal(cardShown(nothing), false);
+  let opened = false;
+  nothing.gate().then(() => (opened = true));
+  await settle();
+  assert.equal(opened, true, 'with nothing to judge by the game starts at once, not after the 2 s timer');
+});
+
+test('loop card: a load id never draws from the game\'s random stream, even when the browser has no crypto', async () => {
+  const noCrypto = BOOT.replace('crypto.getRandomValues(a);', 'throw new Error("no crypto");');
+  assert.notEqual(noCrypto, BOOT);
+  const p = bootPage({ boot: noCrypto });
+  await settle();
+  assert.equal(p.randomCalls(), 0);
+  assert.match(p.records()[0].id, /^[0-9a-f]+$/);
+});
+
+test('loop card: the game\'s main module waits for the gate before anything else; junk in the stored records is no loop', async () => {
+  const main = fs.readFileSync(path.join(ROOT, 'src', 'main.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const gate = main.indexOf('if (window.__catGate) await window.__catGate;');
+  assert.ok(gate > 0, 'main.ts waits for window.__catGate');
+  assert.ok(gate < main.indexOf("markStage('main');"), 'before it marks the stage or builds anything');
+  for (const junk of ['not json', '[]', '{}', '[null,5,"x"]', JSON.stringify([{ id: 'zz', st: 'alive', ok: 0, t: Date.now() }, { id: 'zy', st: 'alive', ok: 0, t: Date.now() }])]) {
+    const p = bootPage({ ls: { 'cs-loads': junk }, locks: makeLocks() });
+    await settle();
+    assert.equal(cardShown(p), false, junk);
+  }
+});
+

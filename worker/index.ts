@@ -244,16 +244,16 @@ async function handleError(request: Request, env: Env): Promise<Response> {
 }
 
 // Load pings (public/boot.js loadPing; README "Load counts"): one tiny anonymous ping when a load of the page starts, one when it reaches Ready (or shows
-// the "can't start" card: failed) and one when it is left before either, so the loads a phone killed (it says nothing as it dies) are the starts that sent
+// the "can't start" card: failed, or the "keeps closing" card: loop) and one when it is left before any of those, so the loads a phone killed (it says nothing as it dies) are the starts that sent
 // none of the other three. Same rules as the
 // crash reports: every field is checked against what boot.js sends, nothing about the visitor is stored (no IP, no user agent, no IDs).
-//   index1   event: start | ready | failed | left
+//   index1   event: start | ready | failed | left | loop (the "keeps closing" card was shown instead of starting the game)
 //   blob1    schema "l1"; blob2 game version; blob3 event; blob4 device class; blob5 browser family; blob6 system family
 //   blob7    time since the link: 0-3s | 3-6s | 6-10s | 10-20s | 20-40s | 40s+ ("" for a start)
 //   blob8    country (ISO code from Cloudflare, "XX" if unknown: LOAD_COUNTRY false stores "XX"); blob9 site: live | preview
 //   double1  1 (count with SUM(_sample_interval * double1))
 const LOAD_COUNTRY = true;
-const LOAD_EVENTS = ['start', 'ready', 'failed', 'left'] as const;
+const LOAD_EVENTS = ['start', 'ready', 'failed', 'left', 'loop'] as const;
 const LOAD_TIMES = ['0-3s', '3-6s', '6-10s', '10-20s', '20-40s', '40s+'] as const;
 async function handleLoad(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -281,7 +281,7 @@ async function handleLoad(request: Request, env: Env): Promise<Response> {
       pick(r.dev, ENUMS.dev),
       pick(r.br, ERROR_ENUMS.br),
       pick(r.os, ERROR_ENUMS.os),
-      ev === 'start' ? '' : pick(r.t, LOAD_TIMES),
+      ev === 'start' || ev === 'loop' ? '' : pick(r.t, LOAD_TIMES),
       LOAD_COUNTRY && typeof country === 'string' && /^[A-Z0-9]{2}$/.test(country) ? country : 'XX',
       host === LIVE_HOST ? 'live' : 'preview',
     ],

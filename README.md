@@ -102,10 +102,10 @@ The field order is listed at the top of `worker/index.ts`.
 To know how many loads of the game work, `public/boot.js` sends up to two tiny anonymous pings per load of the page
 (`POST /api/load` → `worker/index.ts` `handleLoad` → Analytics Engine dataset `catsmoke_loads`, kept for three months; PR
 previews write to `catsmoke_loads_preview`): `start` when the load starts, and one of `ready` (the load reached "Ready"; this is
-the stats' "time to Ready" moment), `failed` (it showed the "can't start" card) or `left` (the page was left before either).
-A load of a phone that the browser killed sends nothing as it dies, so it is the `start` with no second ping: **lost = started
-- ready - failed - left** (and the next load of that page also reports it, with the step it had reached, as a crash report
-below).
+the stats' "time to Ready" moment), `failed` (it showed the "can't start" card), `loop` (it showed the "keeps closing" card below
+instead of starting the game) or `left` (the page was left before any of those). A load of a phone that the browser killed
+sends nothing as it dies, so it is the `start` with no second ping: **lost = started - ready - failed - loop - left** (and the
+next load of that page also reports it, with the step it had reached, as a crash report below).
 
 **What's sent** per ping: the event, the game version, the kind of device (desktop, phone or tablet), the browser and system
 family (like "safari" and "ios", never the user agent), for `ready`, `failed` and `left` roughly how long the load took (in
@@ -116,8 +116,24 @@ switches as the crash reports below; the country is `LOAD_COUNTRY` in `worker/in
 or `?stats=0` send nothing; dev servers and the PR check send nothing unless asked with `?stats=1`. The field order is listed
 above `handleLoad` in `worker/index.ts`; its tests are in `checks/unit/crash-report.test.mjs`.
 
+**The "keeps closing" card.** A device whose page dies while it loads (an iPhone whose web process is killed, a desktop whose graphics
+driver crashes) reloads and dies again in a loop that the browser ends only with its own "a problem repeatedly occurred" page. So
+`public/boot.js` keeps a small record of each load in local storage (the same one the lost-load report above reads: a random id,
+the step reached, the game version, the time) and, on the third load, shows a card instead of starting the game: *"This device
+can't run Smoking Cat yet. The game keeps closing on this device. Smoking Cat is built for computers…"* (a desktop or laptop is
+told *"The game keeps closing in this browser. Try another browser, or update your graphics driver."* instead). It is loop
+detection, not a browser block: only a device that has just died twice in a row sees it. A load counts as a death when it never
+reached Ready, was not left normally (`pagehide`: a reload, a navigation and closing a tab all fire it; a killed process does
+not), was not in the background, and its page is gone (its Web Lock is released: another tab that is still loading is not a
+death); both deaths must be on this game version and within five minutes, and the current load is never counted. **Try anyway**
+loads once more (that load counts double, so if it dies too the card is back at once). It reads and writes local storage only;
+the only thing sent is the `loop` ping above (no id), and it follows the same rules as the other pings (Do Not Track and
+`?stats=0` still show the card, they only send nothing). The dev server and the PR check never see it unless asked with
+`?loop=1`. The game's `main.ts` waits for `window.__catGate` (opened by `boot.js` as soon as it has judged, or after 2 s at the
+most, so a slow browser is never held back) before it builds anything; the tests are in `checks/unit/crash-report.test.mjs`.
+
 Reading the numbers (the API token with **Account Analytics Read** as above) is one command that prints, for the last day or
-any number of hours or days, the loads that started, reached Ready, failed, were left and were lost, the lost loads by the step
+any number of hours or days, the loads that started, reached Ready, failed, looped, were left and were lost, the lost loads by the step
 they stopped at, and the crash cards by kind, per game version and device class:
 
 ```sh

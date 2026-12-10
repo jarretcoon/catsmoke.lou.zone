@@ -1,4 +1,4 @@
-// scripts/crash-summary.mjs (README "Load counts"): the span and site checks, the three queries, the arithmetic (lost = started - ready - failed - left),
+// scripts/crash-summary.mjs (README "Load counts"): the span and site checks, the three queries, the arithmetic (lost = started - ready - failed - loop - left),
 // the order of the steps, and the command with a fake Cloudflare. Plain node --test, no network.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -27,6 +27,7 @@ const loadRows = [
   { ver: 'abc1234', dev: 'phone', ev: 'start', n: 100 },
   { ver: 'abc1234', dev: 'phone', ev: 'ready', n: 60 },
   { ver: 'abc1234', dev: 'phone', ev: 'failed', n: 3 },
+  { ver: 'abc1234', dev: 'phone', ev: 'loop', n: 8 }, // the "keeps closing" card: a start that did not become a lost load
   { ver: 'abc1234', dev: 'phone', ev: 'left', n: 17 },
   { ver: 'abc1234', dev: 'desktop', ev: 'start', n: 400 },
   { ver: 'abc1234', dev: 'desktop', ev: 'ready', n: 395 },
@@ -37,14 +38,15 @@ const loadRows = [
   { ver: 'abc1234', dev: 'phone', ev: 'nonsense', n: 999 },
 ];
 
-test('lost = started - ready - failed - left, never below zero, per version and device, with an "all" row', () => {
+test('lost = started - ready - failed - loop - left, never below zero, per version and device, with an "all" row', () => {
   const s = summarize({ loads: loadRows });
   const row = (ver, dev) => s.versions.find((v) => v.ver === ver && v.dev === dev);
-  assert.equal(row('abc1234', 'phone').lost, 20);
+  assert.equal(row('abc1234', 'phone').lost, 12);
+  assert.equal(row('abc1234', 'phone').loop, 8);
   assert.equal(row('abc1234', 'desktop').lost, 0);
   assert.equal(row('def5678', 'phone').lost, 0);
   assert.equal(row('?', '?').lost, 2);
-  assert.deepEqual([s.total.start, s.total.ready, s.total.failed, s.total.left, s.total.lost], [514.4, 467, 3, 23, 22]);
+  assert.deepEqual([s.total.start, s.total.ready, s.total.failed, s.total.loop, s.total.left, s.total.lost], [514.4, 467, 3, 8, 23, 14]);
   assert.deepEqual(s.versions.map((v) => v.start), [400, 100, 12.4, 2], 'the busiest first');
 });
 
@@ -84,9 +86,10 @@ test('the report names every part and says when there is nothing', () => {
   const span = parseSpan('24h');
   const text = render(summarize({ loads: loadRows, lost: [{ ver: 'a', dev: 'phone', msg: 'the page was lost while loading, after: alive', n: 5 }], cards: [{ ver: 'a', dev: 'phone', card: 'crash', n: 5 }] }), { span, site: 'live', now });
   assert.match(text, /^Smoking Cat Simulator: loads and crashes, live site, last 24h \(to 2026-12-09 20:15 UTC\)/);
-  assert.match(text, /started = ready \+ failed/);
-  assert.match(text, /abc1234\s+phone\s+100\s+60\s+3\s+17\s+20\s+60\.0%\s+20\.0%/);
-  assert.match(text, /all\s+all\s+514\s+467\s+3\s+23\s+22/);
+  assert.match(text, /started = ready \+ failed .* \+ loop /);
+  assert.match(text, /version\s+device\s+started\s+ready\s+failed\s+loop\s+left\s+lost/);
+  assert.match(text, /abc1234\s+phone\s+100\s+60\s+3\s+8\s+17\s+12\s+60\.0%\s+12\.0%/);
+  assert.match(text, /all\s+all\s+514\s+467\s+3\s+8\s+23\s+14/);
   assert.match(text, /alive\s+0\s+5\s+0\s+5\s+0/);
   assert.match(text, /crash\s+5/);
   const empty = render(summarize({}), { span, site: 'preview', now });
@@ -123,7 +126,7 @@ test('the command: asks Cloudflare three times with the token, prints the report
   const json = [];
   assert.equal(await run({ argv: ['--json', '--site=preview'], env: { CLOUDFLARE_ACCOUNT_ID: 'a', CLOUDFLARE_API_TOKEN: 't' }, fetchImpl: cf.fetchImpl, out: (s) => json.push(s) }), 0);
   const parsed = JSON.parse(json[0]);
-  assert.deepEqual([parsed.span, parsed.site, parsed.total.lost], ['24h', 'preview', 22]);
+  assert.deepEqual([parsed.span, parsed.site, parsed.total.lost], ['24h', 'preview', 14]);
   assert.match(String(cf.calls.at(-1).init.body), /catsmoke_(loads|errors)_preview/);
 });
 

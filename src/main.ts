@@ -78,6 +78,9 @@ import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
 
+// public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
+// never opens this gate: the game does not start); every other load goes straight on.
+if (window.__catGate) await window.__catGate;
 markStage('main'); // every module has run; main.ts's own code starts
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('game-canvas');
