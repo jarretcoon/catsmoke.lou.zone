@@ -80,10 +80,36 @@ took to load (in buckets like "3-6s"), the typical frame rate (in buckets), how 
 buckets), the three places on the Strip where Lou spent the most time, which missions and goals were
 just finished, and the game version. Cloudflare adds the country.
 
+Schema **s2** (`src/statsCollect.ts` counts it, `worker/index.ts` lays it out and checks every field)
+adds, per report (the numbers since the last one):
+
+- **how smooth it ran**: every frame drawn while playing, counted in six frame-time buckets (up to 17 ms,
+  17-25, 25-34, 34-50, 50-100, over 100), so a percentile or the share of hitches over any set of reports
+  is exact; and Auto-quality's step downs and ups;
+- **what he did**: seconds on foot, driving, inside an interior and in a menu; miles walked and driven
+  (jumps and teleports are not counted); cars taken, times busted, the highest wanted level; counts of
+  steals, begs, items bought, interiors entered, knockdowns, props smashed, smokes, rides and seats;
+- **what was used**: the menus (menu, shop, phone, legend, casino, bowling, food, access), the map, sound
+  and goals keys, mouse-look changed or inverted, a pinned or changed graphics setting, and whether a
+  gamepad or a touch screen was used (input type); and what Lou was wearing when it changed;
+- **where it ended**: the zone and the mission in progress when the report was sent;
+- **the machine, once** (the visit's first report only): screen S/M/L/XL, memory 2/4/8+ GB or unknown,
+  cores 1-4/5-8/9-16/17+, and the graphics maker. All bands, never a model or a size to the pixel; one switch,
+  `HARDWARE_BANDS` in `src/stats.ts`, turns the line off. It is on by default, and it is the nearest thing in the
+  report to a fingerprint input (a coarse one, in the first report of a visit only): that is why it is one switch and why `public/privacy.html` says so.
+
+Every field is a count, a bucket or an item from a fixed list the Worker checks; a field outside its list
+is dropped. A tab still open from before a deploy sends s1 reports, which the Worker still takes.
+
 **What isn't**: no IP address, no user agent, no cookies, no IDs of any kind, nothing stored on your
 device for the stats, no fingerprinting, nothing that could tie two reports to the same person. If your browser
-sends Do Not Track or Global Privacy Control, nothing is sent at all. Dev servers and the PR check
-send nothing (add `?stats=1` to try it).
+sends Do Not Track or Global Privacy Control, nothing is sent at all. Dev servers, the PR check and
+a browser driven by a test tool (`navigator.webdriver`: Playwright, Puppeteer, Selenium) send nothing, for stats, load
+pings and crash reports alike, so the numbers are real players'. To try it (or to send from a live check on
+purpose) add `?stats=1`.
+
+Cloudflare's own Web Analytics beacon (`beacon.min.js`) is not the game: an error from it is dropped,
+in `public/boot.js` and again in the Worker.
 
 Reading the numbers needs an API token with **Account Analytics Read**; for example:
 
@@ -95,7 +121,9 @@ curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine
       GROUP BY device, load ORDER BY reports DESC"
 ```
 
-The field order is listed at the top of `worker/index.ts`.
+The field order is listed at the top of `worker/index.ts` (and pinned by `checks/unit/stats-s2.test.mjs`:
+20 blobs, 20 doubles; blobs 1-16 and doubles 1-3 are s1's, in the same places). `node scripts/stats-summary.mjs`
+prints the usual tables; with `--sql` it prints the queries instead, ready to paste.
 
 ## Load counts
 

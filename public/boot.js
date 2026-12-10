@@ -120,6 +120,8 @@
       if (typeof n.sendBeacon !== 'function') return false;
       var force = new URLSearchParams(location.search).get('stats');
       if (force === '0') return false;
+      // a browser driven by a test tool (Playwright, Puppeteer, Selenium) is not a player: it sends nothing unless asked (?stats=1), so the numbers are real players'
+      if (n.webdriver === true) return force === '1';
       if (/^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname)) return force === '1';
       return true;
     } catch (e) {
@@ -179,6 +181,8 @@
       var frames = framesOf(stack);
       if (kind === 'promise' && !frames.length) return; // a rejection that never touched the game's own files is not ours
       var msg = scrub(message, 200);
+      // Cloudflare's Web Analytics beacon (static.cloudflareinsights.com/beacon.min.js) is not the game: a blocked or failed one says nothing about it
+      if (/beacon\.min\.js|cloudflareinsights/i.test(msg + ' ' + (where || '') + ' ' + String(stack || ''))) return;
       if (kind === 'js') lastJsMessage = msg;
       if (kind === 'fatal' && fatal === 'crash' && msg === lastJsMessage) return; // the error event already said it
       var site = where || frames[0] || '';

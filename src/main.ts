@@ -5,7 +5,7 @@ import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
 import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
-import { startStats } from './stats';
+import { startStats, statsNote } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
@@ -60,7 +60,7 @@ import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
-import { mountLookSettings } from './lookSettings';
+import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -789,6 +789,7 @@ function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }
 function emit(event: MissionEvent, data: Record<string, unknown> = {}): void {
+  if (event === 'abc-buy') statsNote('ev', 'shop'); // the stats count it (src/stats.ts); the cosmetics bought come from the save's own counts
   missions.emit(event, data, missionCtx());
 }
 
@@ -1847,6 +1848,7 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyM': {
+      statsNote('feat', 'map');
       const label = minimap.cycle();
       const map = $('minimap');
       // on a portrait phone the map lives in Lou's phone (CSS hides the radar): say so instead of naming a size nobody can see
@@ -1854,9 +1856,11 @@ window.addEventListener('keydown', (e) => {
       break;
     }
     case 'KeyN':
+      statsNote('feat', 'sound');
       showToast(ambience.toggle() ? '🔊 Background sound on' : '🔇 Background sound off');
       break;
     case 'KeyJ':
+      statsNote('feat', 'goals');
       goalsPopover.togglePopover();
       break;
     case 'KeyL':
@@ -3068,6 +3072,29 @@ startStats({
   zone: () => world.getZoneName(catHolder.position.x, catHolder.position.z),
   goalsDone: () => S.goalsDone,
   missionsDone: () => S.stats.missionsDone,
+  // schema s2 (src/stats.ts): read-only views of what the game already knows
+  qualityChoice: () => graphics.choice,
+  mission: () => missions.snapshot()?.id ?? '',
+  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : INDOOR_ZONE.test(world.getZoneName(catHolder.position.x, catHolder.position.z)) ? 'interior' : 'foot'),
+  position: () => (driving.active && driving.car ? driving.car.mesh.position : catHolder.position),
+  driving: () => driving.active,
+  stars: () => wanted.stars,
+  counters: () => ({ ...(S.stats as unknown as Record<string, number>), cosmeticsOwned: S.cosmetics.owned.length }),
+  wearing: () => S.cosmetics.equipped,
+  features: () => {
+    const f: string[] = [];
+    if (menuOpen()) f.push('menu');
+    if (abcShop.isOpen() || boutique.isOpen()) f.push('shop');
+    if (phone.isOpen()) f.push('phone');
+    if (legend.isOpen()) f.push('legend');
+    if (casino.isOpen()) f.push('casino');
+    if (bowling.isOpen()) f.push('bowling');
+    if (restaurants.isOpen()) f.push('food');
+    if (access.isOpen()) f.push('access');
+    if (getLookSens() !== 1) f.push('mouselook');
+    if (getLookInvert()) f.push('invert');
+    return f;
+  },
 });
 
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
