@@ -80,7 +80,8 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
         }
         return;
       }
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true });
+      // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033' });
     },
   };
 }

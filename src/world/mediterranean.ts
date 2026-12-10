@@ -242,79 +242,148 @@ function awning(parts: Parts, e: Edge, uc: number, w: number, pair: [number, num
 const SHOP_INTERIORS = [0x8a6f52, 0xa38a68, 0x6d7a84, 0x7a5a45, 0xb09a7a, 0x5c4a3d] as const;
 const SHOP_UPPER = 0x46545d;
 
-function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M): void {
+/** What hangs in a shop window: apparel in a few clear colours. */
+const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a] as const;
+
+/** The black of a Raiders dome awning (photo S2/raiders-preview-center/04). */
+const DOME_BLACK = 0x17171a;
+
+/** A six-sided column shaft: one flat quad a side, outward normals, no caps (the base and the capital hide the ends). */
+function column(p: Part, cx: number, cz: number, r: number, y0: number, y1: number, col: [number, number, number]): void {
+  const SIDES = 6;
+  for (let i = 0; i < SIDES; i++) {
+    const a0 = (Math.PI * 2 * i) / SIDES;
+    const a1 = (Math.PI * 2 * (i + 1)) / SIDES;
+    const am = (a0 + a1) / 2;
+    quad(p, [[cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r], [cx + Math.cos(a1) * r, y1, cz + Math.sin(a1) * r], [cx + Math.cos(a0) * r, y1, cz + Math.sin(a0) * r]], [Math.cos(am), 0, Math.sin(am)], col);
+  }
+}
+
+/** The widths of the bays of an arcade: each 0.8 to 1.2 of an even share, scaled to fill the span exactly (a place's hash, not the random stream). */
+function arcadeWidths(e: Edge, nb: number, span: number): number[] {
+  const raw: number[] = [];
+  for (let k = 0; k < nb; k++) raw.push(0.8 + 0.4 * hash01(e.ax * 1.3 + k * 2.7, e.az * 0.7 + k * 5.1));
+  const sum = raw.reduce((s, v) => s + v, 0);
+  return raw.map((v) => (v * span) / sum);
+}
+
+function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M, place: { wall?: number; dome?: boolean } = {}): void {
   const glass = part(parts, 'shopglass');
   const paint = part(parts, 'paint');
   const dark = lin(SHOP_UPPER);
+  const colour = place.wall !== undefined ? lin(place.wall) : trim;
+  const capital = shade(colour, 0.78);
   for (const e of edges) {
     if (!e.front || e.len < minEdge || H < 7) continue;
     const margin = 1.2;
     const nb = Math.max(2, Math.floor((e.len - 2 * margin) / ARCADE_BAY_M));
-    const bw = (e.len - 2 * margin) / nb;
-    const ow = bw * 0.74;
+    const bws = arcadeWidths(e, nb, e.len - 2 * margin);
     const off = 0.06;
     const pt = (u: number, y: number, o = off): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
     const n: V3 = [e.nx, 0, e.nz];
+    let at0 = margin;
     for (let k = 0; k < nb; k++) {
-      const uc = margin + bw * (k + 0.5);
+      const bw = bws[k];
+      const uc = at0 + bw / 2;
+      at0 += bw;
+      const ow = bw * 0.74;
       const u0 = uc - ow / 2;
       const u1 = uc + ow / 2;
+      // the head of the opening: most are round, a quarter are segmental (a flatter arch), one in seven is nearly square (a lintel); never taller than the band over the arcade
+      const kind = hash01(e.ax + e.tx * uc, e.az + e.tz * uc + 3.3);
+      const rf = kind < 0.6 ? 1 : kind < 0.86 ? 0.55 : 0.14;
+      const rise = Math.min(ARCADE_FLOOR_M - 0.15 - ARCH_SPRING_M - 0.3, (ow / 2) * rf);
+      const arch = (s: number, rx: number, ry: number, o: number): V3 => {
+        const a = Math.PI * (s / 8);
+        return pt(uc + Math.cos(a) * rx, ARCH_SPRING_M + Math.sin(a) * ry, o);
+      };
       // the lower half shows a lit interior (a tone picked from the bay's place, not from the random stream), the upper half is reflective slate
       const tone = lin(SHOP_INTERIORS[Math.floor(Math.abs(Math.sin((e.ax + uc * e.tx) * 12.9898 + (e.az + uc * e.tz) * 78.233)) * 1000) % SHOP_INTERIORS.length]);
       quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, 2.3), pt(u0, 2.3)], n, tone);
       quad(glass, [pt(u0, 2.3), pt(u1, 2.3), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
       const rim: V3[] = [];
-      for (let s = 0; s <= 8; s++) {
-        const a = Math.PI * (s / 8);
-        rim.push(pt(uc + Math.cos(a) * (ow / 2), ARCH_SPRING_M + Math.sin(a) * (ow / 2)));
-      }
+      for (let s = 0; s <= 8; s++) rim.push(arch(s, ow / 2, rise, off));
       fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
       // the shop front in the arch: a centre mullion and a transom bar (dark iron), so the glass reads as a window and not a blank panel
       const sb = part(parts, 'steel');
       const ic = lin(MED_IRON);
-      quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + ow / 2, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + ow / 2, off + 0.015)], n, ic);
+      quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + rise, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + rise, off + 0.015)], n, ic);
       quad(sb, [pt(u0, 2.3, off + 0.015), pt(u1, 2.3, off + 0.015), pt(u1, 2.38, off + 0.015), pt(u0, 2.38, off + 0.015)], n, ic);
-      // the shop's own character: a sign board in the arch head with two cream lines of lettering, and a door on one side of the glass (a frame, a lit pane, a handle)
+      // the shop's own character: a sign board in the arch head with two cream lines of lettering (a round or segmental head only; the Raiders centre has none), and a door on one side of the glass
       const hv = hash01(e.ax + e.tx * uc, e.az + e.tz * uc);
-      const board = lin(PAD_SIGNS[Math.floor(hv * PAD_SIGNS.length) % PAD_SIGNS.length]);
-      const sw = Math.min(ow * 0.62, 2.0);
-      const cream = lin(0xf0e9d6);
-      quad(paint, [pt(uc - sw / 2, 3.25, off + 0.03), pt(uc + sw / 2, 3.25, off + 0.03), pt(uc + sw / 2, 3.8, off + 0.03), pt(uc - sw / 2, 3.8, off + 0.03)], n, board);
-      quad(paint, [pt(uc - sw * 0.38, 3.53, off + 0.04), pt(uc + sw * 0.38, 3.53, off + 0.04), pt(uc + sw * 0.38, 3.65, off + 0.04), pt(uc - sw * 0.38, 3.65, off + 0.04)], n, cream);
-      quad(paint, [pt(uc - sw * 0.24, 3.37, off + 0.04), pt(uc + sw * 0.24, 3.37, off + 0.04), pt(uc + sw * 0.24, 3.46, off + 0.04), pt(uc - sw * 0.24, 3.46, off + 0.04)], n, cream);
+      if (!place.dome && rise >= 0.6) {
+        const board = lin(PAD_SIGNS[Math.floor(hv * PAD_SIGNS.length) % PAD_SIGNS.length]);
+        const sw = Math.min(ow * 0.62, 2.0);
+        const cream = lin(0xf0e9d6);
+        const by0 = ARCH_SPRING_M + 0.55;
+        const bh = Math.min(0.55, rise * 0.6);
+        quad(paint, [pt(uc - sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0 + bh, off + 0.03), pt(uc - sw / 2, by0 + bh, off + 0.03)], n, board);
+        quad(paint, [pt(uc - sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.72, off + 0.04), pt(uc - sw * 0.38, by0 + bh * 0.72, off + 0.04)], n, cream);
+        quad(paint, [pt(uc - sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.4, off + 0.04), pt(uc - sw * 0.24, by0 + bh * 0.4, off + 0.04)], n, cream);
+      }
       const dc = uc + (hv < 0.5 ? -1 : 1) * ow * 0.2;
       quad(sb, [pt(dc - 0.5, 0.15, off + 0.02), pt(dc + 0.5, 0.15, off + 0.02), pt(dc + 0.5, 2.25, off + 0.02), pt(dc - 0.5, 2.25, off + 0.02)], n, ic);
       quad(glass, [pt(dc - 0.4, 0.2, off + 0.03), pt(dc + 0.4, 0.2, off + 0.03), pt(dc + 0.4, 2.15, off + 0.03), pt(dc - 0.4, 2.15, off + 0.03)], n, lin(0xd9c9a0));
       quad(sb, [pt(dc + 0.28, 0.95, off + 0.04), pt(dc + 0.34, 0.95, off + 0.04), pt(dc + 0.34, 1.25, off + 0.04), pt(dc + 0.28, 1.25, off + 0.04)], n, ic);
+      // the window across the rest of the glass: a rail and two or three hung garments in half the bays
+      if (hash01(e.ax + e.tx * uc + 1.9, e.az + e.tz * uc) < 0.55) {
+        const gu0 = hv < 0.5 ? dc + 0.55 : u0 + 0.2;
+        const gu1 = hv < 0.5 ? u1 - 0.2 : dc - 0.55;
+        if (gu1 - gu0 > 0.7) {
+          quad(sb, [pt(gu0, 1.88, off + 0.035), pt(gu1, 1.88, off + 0.035), pt(gu1, 1.93, off + 0.035), pt(gu0, 1.93, off + 0.035)], n, ic);
+          const cnt = gu1 - gu0 > 1.3 ? 3 : 2;
+          for (let j = 0; j < cnt; j++) {
+            const gw = Math.min(0.5, (gu1 - gu0) / cnt - 0.12);
+            const gx = gu0 + ((gu1 - gu0) / cnt) * (j + 0.5) - gw / 2;
+            const gh = 0.7 + 0.5 * hash01(uc + j, e.ax + e.az);
+            const gc = lin(DISPLAY_COLS[Math.floor(hash01(uc * 1.7 + j, e.az) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
+            quad(paint, [pt(gx, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88, off + 0.04), pt(gx, 1.88, off + 0.04)], n, gc);
+          }
+        }
+      }
       // the reveal: a dark ring just inside the moulding and a dark strip down each jamb, so the opening reads as set back into the wall
       const dk: [number, number, number] = [0.05, 0.05, 0.06];
       const rv = 0.2;
       for (let s = 0; s < 8; s++) {
-        const a0 = Math.PI * (s / 8);
-        const a1 = Math.PI * ((s + 1) / 8);
         const ro = ow / 2;
         const ri = ow / 2 - rv;
-        quad(glass, [pt(uc + Math.cos(a0) * ri, ARCH_SPRING_M + Math.sin(a0) * ri, off + 0.01), pt(uc + Math.cos(a0) * ro, ARCH_SPRING_M + Math.sin(a0) * ro, off + 0.01), pt(uc + Math.cos(a1) * ro, ARCH_SPRING_M + Math.sin(a1) * ro, off + 0.01), pt(uc + Math.cos(a1) * ri, ARCH_SPRING_M + Math.sin(a1) * ri, off + 0.01)], n, dk);
+        const yo = rise;
+        const yi = Math.max(0.05, rise - rv);
+        quad(glass, [arch(s, ri, yi, off + 0.01), arch(s, ro, yo, off + 0.01), arch(s + 1, ro, yo, off + 0.01), arch(s + 1, ri, yi, off + 0.01)], n, dk);
       }
       for (const [ua, ub] of [[u0, u0 + rv], [u1 - rv, u1]] as const) quad(glass, [pt(ua, 0.15, off + 0.01), pt(ub, 0.15, off + 0.01), pt(ub, ARCH_SPRING_M, off + 0.01), pt(ua, ARCH_SPRING_M, off + 0.01)], n, dk);
-      // a striped awning over some bays
-      if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
+      // over some bays a striped awning; over every bay of the Raiders centre a black dome awning (the photo S2/raiders-preview-center/04)
+      if (place.dome) {
+        const dcol = lin(DOME_BLACK);
+        const out = 0.95;
+        const drop = 0.7;
+        const nrm: V3 = [e.nx * 0.75, 0.66, e.nz * 0.75];
+        for (let s = 0; s < 8; s++) {
+          const a0 = Math.PI * (s / 8);
+          const a1 = Math.PI * ((s + 1) / 8);
+          const top = (a: number): V3 => pt(uc + Math.cos(a) * (ow / 2 + 0.1), ARCH_SPRING_M + Math.sin(a) * (rise + 0.1), 0.1);
+          const front = (a: number): V3 => pt(uc + Math.cos(a) * (ow / 2 + 0.2), ARCH_SPRING_M - drop + Math.sin(a) * (rise + 0.05), out);
+          quad(paint, [top(a0), top(a1), front(a1), front(a0)], nrm, dcol);
+          quad(paint, [front(a0), front(a1), pt(uc + Math.cos(a1) * (ow / 2 + 0.2), ARCH_SPRING_M - drop - 0.22 + Math.sin(a1) * (rise + 0.05), out), pt(uc + Math.cos(a0) * (ow / 2 + 0.2), ARCH_SPRING_M - drop - 0.22 + Math.sin(a0) * (rise + 0.05), out)], n, dcol);
+        }
+        rnd();
+        rnd();
+      } else if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
       // the moulded ring round the arch
-      for (let s = 0; s < 8; s++) {
-        const a0 = Math.PI * (s / 8);
-        const a1 = Math.PI * ((s + 1) / 8);
-        const ro = ow / 2 + 0.3;
-        const ri = ow / 2;
-        quad(paint, [pt(uc + Math.cos(a0) * ri, ARCH_SPRING_M + Math.sin(a0) * ri, off + 0.02), pt(uc + Math.cos(a0) * ro, ARCH_SPRING_M + Math.sin(a0) * ro, off + 0.02), pt(uc + Math.cos(a1) * ro, ARCH_SPRING_M + Math.sin(a1) * ro, off + 0.02), pt(uc + Math.cos(a1) * ri, ARCH_SPRING_M + Math.sin(a1) * ri, off + 0.02)], n, trim);
-      }
+      for (let s = 0; s < 8; s++) quad(paint, [arch(s, ow / 2, rise, off + 0.02), arch(s, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2, rise, off + 0.02)], n, trim);
       // jambs of the same moulding up the sides
       for (const [ua, ub] of [[u0 - 0.3, u0], [u1, u1 + 0.3]] as const) quad(paint, [pt(ua, 0.15, off + 0.02), pt(ub, 0.15, off + 0.02), pt(ub, ARCH_SPRING_M, off + 0.02), pt(ua, ARCH_SPRING_M, off + 0.02)], n, trim);
     }
-    // pilasters between the bays, and the band over the arcade
+    // between the bays: a column on a base with a carved capital (a six-sided shaft, a plinth and an abacus), and the band over the arcade
     const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    let up = margin;
     for (let k = 0; k <= nb; k++) {
-      const u = margin + bw * k;
-      addBox(paint, e.ax + e.tx * u + e.nx * 0.2, 0, e.az + e.tz * u + e.nz * 0.2, 0.6, ARCADE_FLOOR_M, 0.4, yaw, trim);
+      const cx = e.ax + e.tx * up + e.nx * 0.3;
+      const cz = e.az + e.tz * up + e.nz * 0.3;
+      column(paint, cx, cz, 0.27, 0.35, ARCADE_FLOOR_M - 0.35, colour);
+      addBox(paint, cx, 0, cz, 0.78, 0.35, 0.78, yaw, shade(colour, 0.92));
+      addBox(paint, cx, ARCADE_FLOOR_M - 0.35, cz, 0.84, 0.35, 0.84, yaw, capital);
+      if (k < nb) up += bws[k];
     }
     addBox(paint, (e.ax + e.bx) / 2 + e.nx * 0.25, ARCADE_FLOOR_M, (e.az + e.bz) / 2 + e.nz * 0.25, e.len, 0.3, 0.5, yaw, trim);
   }
@@ -767,8 +836,6 @@ export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: reado
 
 /** The stacked-stone tones of Tommy Bahama's wall (photo S2/tommy-bahamas/08): rust, tan and brown. */
 const STONE_TONES = [0x9a6a4b, 0xb5805a, 0x7b5640, 0xc4915f, 0x8a6f5c, 0xa8785a] as const;
-/** What hangs in a pad's window: apparel in a few clear colours. */
-const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a] as const;
 /** The black aluminium of a pad's shop-front frames (photo S2/tommy-bahamas/08). */
 const PAD_FRAME = 0x1a1a1c;
 /** The brass marlin on Tommy Bahama's wall, as an outline in metres from its nose (u along the wall, y up), fanned from its middle. */
@@ -1144,7 +1211,7 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
   return nBays;
 }
 
-export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean } = {}): MediterraneanStats {
+export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
   const H = look.height;
@@ -1152,10 +1219,10 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   const tile = lin(MED_TILES[Math.floor(rnd() * MED_TILES.length) % MED_TILES.length]);
   tileSkirt(parts, edges, H, tile);
   cornice(parts, edges, H, trim);
-  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M);
-  let bays = 0;
   // a place with a look of its own (Brio's peach, the Raiders centre's ochre) keeps its wall colour; the bays only change tint a little
   const placeWall = look.name.startsWith('s2-spanish') ? look.wall : undefined;
+  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M, { wall: placeWall, dome: opts.domeAwnings });
+  let bays = 0;
   if (opts.bays && H >= 7) bays = bayFronts(parts, edges, H, rnd, placeWall);
   else if (opts.bays && H < 7) bays = padFronts(parts, edges, H, rnd, placeWall);
   if (!bays) {
