@@ -8,7 +8,8 @@
 //     OSM tool (scripts/osm-frame.mjs) uses, moved here byte for byte from the throwaway stub it ran on until now;
 //   * `zFromS` and `xFromO`: the compressed Strip's two squeezes, moved here byte for byte from strip.ts (which still exports them, so no call
 //     site changes);
-//   * `y(x, z)`: the one ground function, flat (0) until the terrain lands (PR 11);
+//   * `y(x, z)`: the one ground function. Flat (0) unless a ground is plugged in with `setGround` (terrain PR 11: the loaded height fields of
+//     streaming/heightField.ts), so nothing moves until a tile of real ground is loaded;
 //   * `mode`: 'compressed', the only mode there is until the real map exists (`?map=real`, PR 9).
 //
 // Rules (so the OSM tool can import this file in Node and the game can import it in the bundle): no import of any kind, plain data and pure
@@ -60,9 +61,24 @@ export function project(lon: number, lat: number): [number, number] {
   return [e / MILE_M, n / MILE_M];
 }
 
-/** Ground height in metres at world (x, z). Flat (0) until the terrain lands. */
-export function y(_x: number, _z: number): number {
-  return 0;
+/** A ground: height in metres at world (x, z). `makeGroundSet(...).height` of streaming/heightField.ts has this shape. */
+type Ground = (x: number, z: number) => number;
+
+let ground: Ground | null = null;
+
+/**
+ * Plugs a ground in (or takes it out with null). Until one is plugged in, `y` is flat 0 and the compressed map is unchanged. The ground
+ * is read by whoever asks `y`, so a district built after this call stands on it and one built before does not move.
+ */
+export function setGround(g: Ground | null): void {
+  ground = g;
+}
+
+/** Ground height in metres at world (x, z). Flat (0) unless a ground is plugged in (`setGround`); a ground that answers with a number that is not finite counts as flat there. */
+export function y(x: number, z: number): number {
+  if (ground === null) return 0;
+  const v = ground(x, z);
+  return Number.isFinite(v) ? v : 0;
 }
 
 /**

@@ -20,7 +20,7 @@ test('the frame: the numbers of FRAMES.md and nothing else exported but what the
   assert.equal(R.ORIGIN_LAT, 36.0820593);
   assert.equal(R.ORIGIN_LON, -115.1727735);
   assert.equal(R.mode, 'compressed');
-  assert.deepEqual(Object.keys(R).sort(), ['MILE_M', 'ORIGIN_LAT', 'ORIGIN_LON', 'WELCOME_X', 'WELCOME_Z', 'mode', 'project', 'xFromO', 'y', 'zFromS']);
+  assert.deepEqual(Object.keys(R).sort(), ['MILE_M', 'ORIGIN_LAT', 'ORIGIN_LON', 'WELCOME_X', 'WELCOME_Z', 'mode', 'project', 'setGround', 'xFromO', 'y', 'zFromS']);
 });
 
 test('the compressed squeezes are the ones strip.ts had: the same number for every s and o on a grid, breakpoints and their neighbours included', () => {
@@ -53,8 +53,18 @@ test('project: the Welcome sign is the origin and the ten landmarks are where th
   assert.ok(text.includes('mandalay-bay:-0.14822752121015825,0.6716028215764748'));
 });
 
-test('the ground is flat until the terrain lands', () => {
-  for (const [x, z] of [[0, 0], [1.5, 919.6], [-8, 3644], [5000, -9000]]) assert.equal(R.y(x, z), 0);
+test('the ground is flat until a ground is plugged in; setGround plugs one in and null takes it out; a number that is not finite counts as flat', () => {
+  const pts = [[0, 0], [1.5, 919.6], [-8, 3644], [5000, -9000]];
+  for (const [x, z] of pts) assert.equal(R.y(x, z), 0);
+  try {
+    R.setGround((x, z) => 0.01 * x - 0.002 * z);
+    for (const [x, z] of pts) assert.equal(R.y(x, z), 0.01 * x - 0.002 * z);
+    R.setGround((x) => (x > 0 ? NaN : Infinity));
+    for (const [x, z] of pts) assert.equal(R.y(x, z), 0);
+  } finally {
+    R.setGround(null);
+  }
+  for (const [x, z] of pts) assert.equal(R.y(x, z), 0);
 });
 
 test('the file is portable: no import, no Math.random, no clock, no browser global, erasable TypeScript only', () => {
