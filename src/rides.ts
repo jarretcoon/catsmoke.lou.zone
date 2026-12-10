@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { reduceMotion } from './access';
+import { damp } from './gameCamera';
 
 export type RideKind = 'deuce' | 'highroller' | 'gondola' | 'elevator' | 'tram' | 'monorail' | 'coaster' | 'seat' | 'rideshare';
 
@@ -97,6 +98,6 @@ export function rideLens(camera: THREE.PerspectiveCamera, fov: number | undefine
   if (Math.abs(d) < 0.05) {
     camera.fov = want;
     if (fov === undefined) inLens = false;
-  } else camera.fov += d * (reduceMotion() ? 1 : Math.min(1, dt * 3)); // reduced motion: no slow zoom, straight to the new view
+  } else camera.fov += d * (reduceMotion() ? 1 : damp(3, dt)); // reduced motion: no slow zoom, straight to the new view
   camera.updateProjectionMatrix();
 }
