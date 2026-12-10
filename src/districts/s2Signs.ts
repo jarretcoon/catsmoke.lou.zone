@@ -150,14 +150,14 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
       g.beginPath();
       g.ellipse(h * 0.52, h * 0.46, h * 0.3, h * 0.38, 0, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = '#1f5fbf';
+      g.strokeStyle = '#2f86ff';
       g.lineWidth = Math.max(2, h * 0.08);
       g.beginPath();
       g.moveTo(h * 0.2, h * 0.84);
       g.quadraticCurveTo(h * 0.36, h * 0.7, h * 0.52, h * 0.84);
       g.quadraticCurveTo(h * 0.68, h * 0.98, h * 0.84, h * 0.84);
       g.stroke();
-      line('Broken Yolk Cafe', w * 0.6, h * 0.5, w * 0.74, h * 0.6, '#1f5fbf');
+      line('Broken Yolk Cafe', w * 0.6, h * 0.5, w * 0.74, h * 0.6, '#2f86ff');
       return;
     }
     case 'verizon': { // white board, red lowercase verizon and a check mark
