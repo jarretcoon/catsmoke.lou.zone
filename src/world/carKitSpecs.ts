@@ -138,6 +138,29 @@ export function suvKit(s: BodyNumbers): KitSpec {
 }
 
 /**
+ * A crew-cab pickup (F-150): the Tahoe's cab and nose, a long bed behind the cab wall (the tub's top steps down to the bed floor there;
+ * the rails, liner and tailgate are separate boxes), big round arches, a near-upright cab back.
+ */
+export function pickupKit(s: BodyNumbers): KitSpec {
+  const k = suvKit(s);
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  return {
+    ...k,
+    tub: {
+      ...k.tub,
+      top: [[rz, s.deck], [s.rw0 - 0.1, s.deck], [s.rw0 - 0.02, s.belt - 0.03], [s.ws0, s.belt], [s.ws0 + 0.3, s.belt - 0.004], [fz - 0.6, s.belt - 0.1], [fz, s.nose + 0.03]],
+      crown: [[rz, 0.004], [s.ws0, 0.004], [s.ws0 + 0.5, 0.03], [fz, 0.035]],
+      stations: [s.ws0, s.rw0, s.rw0 - 0.1, s.ws0 + 0.3],
+      rPlan: [0.2, 0.1],
+      rTop: [0.12, 0.05],
+      arches: [{ z: s.wf, r: s.wr + 0.06, y: s.wr }, { z: s.wb, r: s.wr + 0.06, y: s.wr }],
+    },
+    green: { ...k.green, rFront: 0.3, rRear: 0.06, rRoof: 0.1, posts: s.posts.map((z) => ({ z, w: 0.12 })) },
+  };
+}
+
+/**
  * Las Vegas Yellow Cab: a Toyota Prius v wagon. The sedan's body with the roof carried back to a tall hatch, a longer raked screen, a rounder tail.
  */
 export function taxiKit(s: BodyNumbers): KitSpec {
