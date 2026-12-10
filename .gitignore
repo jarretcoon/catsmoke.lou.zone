@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-check/
+ready-gate-out/
 check-out*/
 *.blend1
 

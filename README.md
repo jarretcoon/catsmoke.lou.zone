@@ -230,6 +230,14 @@ one summary, and the snapshots are posted in a PR comment next to `main`'s so a 
 The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
 `check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.
 
+**The Ready time** (how long a cold start takes to reach "Ready", the number the real-scale flip is gated on: median 10.0 s or less, no run over
+11.5 s) is measured by hand, on a machine with a real GPU, with `node scripts/ready-gate.mjs` (GitHub's runners have no GPU, so the check above cannot).
+It builds this tree the way the live site is built, builds the PR's merge base from a temporary worktree, and runs both side by side in fresh
+Chrome profiles, interleaved, 4 runs each by default, then prints one block for the PR: every run, the medians at each mark (`strip-built`,
+`strip-shaders-ready`, `game-ready`...), the monolith row, the delta between the rows of that one report, and the gate. `--base=<ref>` picks another
+base, `--base=none` runs the head alone, `--vs-query=earlycompile=0` adds a row for a flag, `--enforce` exits 1 when the head fails the gate.
+Numbers from two different reports are never subtracted: the noise on one PC is about a second, as large as most single PRs' gains.
+
 - **A new view or heavier content** (a shop, a sign wall, a crowd) can push a postcard over its `maxCalls`. Fix the content if you
   can; if the new total is the honest cost, raise that postcard's `maxCalls` in the same pull request.
 - **Add a postcard** for new content by adding an entry to `checks/postcards.d/<your-branch>.json` (one file per branch, so
