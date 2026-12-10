@@ -105,7 +105,7 @@ export interface S2Place {
  * size of each is a measured estimate from the reference photos (a wall sign 4 to 9 m wide, 1 to 1.8 m tall).
  */
 export const PLACES: S2Place[] = [
-  { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 8, h: 2, y: 9.5, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
+  { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 13.2, h: 3.3, y: 7.9, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
   { id: 'element', name: 'Element by Marriott Las Vegas Airport', way: 'traced/element', x: -510, z: 5079, face: 'S', art: 'element', w: 6, h: 1.5, y: 14.2, door: { w: 8, h: 3.6, color: 0x2e3a44 }, src: 'Google Maps point 6575' },
   { id: 'popstroke', name: 'PopStroke', way: 'traced/popstroke', x: -420, z: 5390, face: 'N', art: 'popstroke', w: 6.4, h: 1.6, y: 5.6, src: 'OSM way 1316169081; Google Maps point 6617' },
   { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 9, h: 2.25, y: 3.5, src: 'OSM way 206891029' },

@@ -71,13 +71,15 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
   };
   switch (art) {
-    case 'townsquare': // the entrance monument (S2/town-square-las-vegas/13): raised white serif TOWN SQUARE, LAS VEGAS spaced under it, the tagline in white sans, a tan edge so it reads by day
-      line('TOWN SQUARE', w / 2, h * 0.27, w * 0.92, h * 0.5, '#ffffff', 'bold', 'Georgia, "Times New Roman", serif', false, '#7a6a4a');
-      line('L A S   V E G A S', w / 2, h * 0.6, w * 0.5, h * 0.17, '#ffffff', 'normal', 'Georgia, serif', false, '#7a6a4a');
-      line('shopping  ·  dining  ·  entertainment', w / 2, h * 0.84, w * 0.92, h * 0.2, '#ffffff', 'normal', FACE, false, '#7a6a4a');
+    case 'townsquare': // the raised title of the entrance monument (S2/town-square-las-vegas/13): white serif TOWN SQUARE standing above the wall, a dark edge so it reads against the sky by day
+      line('TOWN SQUARE', w / 2, h * 0.5, w * 0.96, h * 0.8, '#ffffff', 'bold', 'Georgia, "Times New Roman", serif', false, '#4d4333');
+      return;
+    case 'townsquarewall': // the lettering on the monument's wall face: LAS VEGAS spaced, the tagline in white sans, a tan edge so it reads on the stucco
+      line('L A S   V E G A S', w / 2, h * 0.24, w * 0.5, h * 0.3, '#ffffff', 'normal', 'Georgia, serif', false, '#7a6a4a');
+      line('shopping  ·  dining  ·  entertainment', w / 2, h * 0.7, w * 0.94, h * 0.34, '#ffffff', 'normal', FACE, false, '#7a6a4a');
       return;
     case 'amc': // big red rounded lowercase letters, no board (reference S2/amc-town-square-18)
-      line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#e5322d', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
+      line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#f2503f', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
       return;
     case 'element': { // dark-grey lowercase letters, a green leaf disc, small BY WESTIN, straight on the white wall (S2/element-las-vegas-airport)
       g.fillStyle = '#7ab800';

@@ -22,7 +22,7 @@ import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
 import { plantAmc } from './s2Amc.ts';
-import { monumentPalms, monumentSign, monumentsOf } from './s2Monument.ts';
+import { monumentPalms, monumentSigns, monumentsOf } from './s2Monument.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
@@ -121,7 +121,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   const here = allSigns.filter((s) => s.x >= t.x0 && s.x < t.x1);
   // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
   const monuments = monumentsOf(data.areas.flatMap((c) => c.areas)).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
-  plantSigns(b, [...here, ...monuments.map(monumentSign)], { x: cx, z: cz });
+  plantSigns(b, [...here, ...monuments.flatMap(monumentSigns)], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
   plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
   yield 'signs';

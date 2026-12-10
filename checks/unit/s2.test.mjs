@@ -11,7 +11,7 @@ import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels,
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
-import { TOWER_HALF_M, monumentPalms, monumentSign, monumentsOf } from '../../src/districts/s2Monument.ts';
+import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -191,20 +191,26 @@ test('S2-11 the entrance monuments stand on the two lawns of the map, wall and t
     assert.ok(m.wallX > m.x0 && m.wallX < m.x1, 'the wall is on the lawn');
     assert.ok(m.wallZ0 >= m.z0 && m.wallZ1 <= m.z1 && m.wallZ1 - m.wallZ0 > 8, 'the wall is inside the lawn and long enough for the words');
     assert.ok(m.tower.z - TOWER_HALF_M >= m.z0 - 0.01 && m.tower.z + TOWER_HALF_M <= m.z1 + 0.01, 'the tower is inside the lawn');
-    const s = monumentSign(m);
-    assert.equal(s.nx, 1, 'the sign faces the Boulevard (east)');
-    assert.ok(s.z - s.w / 2 >= m.wallZ0 - 0.01 && s.z + s.w / 2 <= m.wallZ1 + 0.01, 'the sign is on the wall');
-    assert.ok(Math.abs(s.w / s.h - 4) < 1e-9, 'the sign is 4:1, the cell of the atlas');
+    const [title, wall] = monumentSigns(m);
+    assert.equal(monumentSigns(m).length, 2, 'a raised title and the wall lettering');
+    for (const s of [title, wall]) {
+      assert.equal(s.nx, 1, 'the sign faces the Boulevard (east)');
+      assert.ok(s.z - s.w / 2 >= m.wallZ0 - 0.01 && s.z + s.w / 2 <= m.wallZ1 + 0.01, 'the sign is on the wall');
+      assert.ok(Math.abs(s.w / s.h - 4) < 1e-9, 'the sign is 4:1, the cell of the atlas');
+    }
+    assert.ok(title.y >= 2.9 + TITLE_RISE_M - 1e-9, 'the title stands above the wall top');
+    assert.ok(wall.y + wall.h <= 2.9, 'the wall lettering is on the wall face');
   }
   const palms = monumentPalms(ms, { x: -100, z: 5000 });
   assert.equal(palms.length, 4);
   assert.ok(palms.every((p) => p.palm && p.h > 9 && Number.isFinite(p.seed)));
-  assert.ok(artsOf(ms.map(monumentSign)).includes('townsquare'));
+  assert.deepEqual(artsOf(ms.flatMap(monumentSigns)), ['townsquare', 'townsquarewall']);
   // the picture draws (a stub context records the three lines of the words)
   const said = [];
   const g = new Proxy({ measureText: () => ({ width: 100 }), fillText: (t) => said.push(t), strokeText: () => {} }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
   paintArt(g, 'townsquare', 252, 58);
-  assert.ok(said.some((t) => t.startsWith('TOWN SQUARE')) && said.some((t) => t.includes('dining')), 'the words are drawn');
+  paintArt(g, 'townsquarewall', 252, 58);
+  assert.ok(said.some((t) => t.startsWith('TOWN SQUARE')) && said.some((t) => t.includes('dining')) && said.some((t) => t.startsWith('L A S')), 'the words are drawn');
 });
 
 test('S2-7 the pavement is vertex colour in the ground layers, and the buildings\' own heights are not touched by it', () => {

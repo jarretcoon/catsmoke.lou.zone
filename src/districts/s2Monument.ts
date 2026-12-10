@@ -86,10 +86,20 @@ export function monumentPalms(ms: readonly Monument[], origin: { x: number; z: n
   return ms.flatMap((m) => m.palms.map((p) => ({ x: p.x - origin.x, z: p.z - origin.z, palm: true, h: p.h, seed: hash32(`monument-palm@${Math.round(p.x)},${Math.round(p.z)}`) % 1000 })));
 }
 
-/** The lettered sign of a monument as a placed sign (world metres, facing east): the art `townsquare` of s2Signs.ts, 4:1, centred on the wall between the tower and the far pier. */
-export function monumentSign(m: Monument): PlacedSign {
+/** Where the raised title stands: its cell's bottom is this far above the wall top, on short steel posts (the photo S2/town-square-las-vegas/13 has TOWN SQUARE standing proud of the wall). */
+export const TITLE_RISE_M = 0.45;
+
+/**
+ * The lettering of a monument as two placed signs (world metres, facing east), both 4:1 cells of the sign atlas, centred on the wall between the tower and the far pier:
+ * the title (art `townsquare`, white serif TOWN SQUARE) standing above the wall top, and the wall lettering (art `townsquarewall`, LAS VEGAS and the tagline) on the wall face.
+ */
+export function monumentSigns(m: Monument): PlacedSign[] {
   const mid = (m.wallZ0 + m.wallZ1) / 2;
   const len = m.wallZ1 - m.wallZ0;
-  const w = Math.min(7.6, Math.max(6, len - 4.2));
-  return { id: `monument/${m.id}`, art: 'townsquare', x: m.wallX + 0.02, y: 0.75, z: mid, nx: 1, nz: 0, w, h: w / 4 };
+  const wt = Math.min(8.4, Math.max(6, len - 2.6));
+  const ww = Math.min(7.6, Math.max(6, len - 4.2));
+  return [
+    { id: `monument/${m.id}/title`, art: 'townsquare', x: m.wallX + 0.02, y: WALL_H_M + TITLE_RISE_M, z: mid, nx: 1, nz: 0, w: wt, h: wt / 4 },
+    { id: `monument/${m.id}/wall`, art: 'townsquarewall', x: m.wallX + 0.02, y: 0.85, z: mid, nx: 1, nz: 0, w: ww, h: ww / 4 },
+  ];
 }
