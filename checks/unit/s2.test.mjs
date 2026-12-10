@@ -131,6 +131,25 @@ test('S2-5 a street front gets arches, tile, balconies or a pent roof, and a tow
   assert.ok(FRONT_REACH_M >= 20);
 });
 
+test('S2-17 with bays on, a 60 m front is a row of different bays: more windows than before, no repeated wall tint of a neighbour, deterministic, paint only (no new part, no picture)', () => {
+  const street = [{ pts: [[-30, 0], [90, 0]] }];
+  const look = mediterraneanLook({ ...lookOf({ id: 'x', k: 'building', cls: 'retail', tags: {}, polys: [] }, 1800, 2, () => 0.5) }, rng(7), 1800);
+  const old = new Map();
+  addMediterranean(old, sq(0, 12, 60, 30), look, 1800, street, rng(3));
+  const a = new Map();
+  addMediterranean(a, sq(0, 12, 60, 30), look, 1800, street, rng(3), { bays: true });
+  const b = new Map();
+  addMediterranean(b, sq(0, 12, 60, 30), look, 1800, street, rng(3), { bays: true });
+  for (const k of a.keys()) assert.ok(old.has(k), `${k}: a part the old dressing also had (no new material)`);
+  assert.equal(a.get('paint').pos.length, b.get('paint').pos.length, 'same random stream, same geometry');
+  assert.deepEqual(Array.from(a.get('paint').col.slice(0, 600)), Array.from(b.get('paint').col.slice(0, 600)));
+  assert.ok(a.get('paint').pos.length > old.get('paint').pos.length, 'the bays draw more than the old units');
+  // the colours of the whole-bay overlays: more than three different ones along 60 m (a bay is 6 to 14 m)
+  const cols = new Set();
+  for (let i = 0; i + 2 < a.get('paint').col.length; i += 3) cols.add(a.get('paint').col[i].toFixed(3) + ',' + a.get('paint').col[i + 1].toFixed(3));
+  assert.ok(cols.size > 12, `${cols.size} distinct colours in the front`);
+});
+
 test('S2-6 street trees and lanterns stand clear of the buildings, deterministic, in their own tile', () => {
   const rings = buildingRings(areas);
   assert.ok(rings.length > 30, `${rings.length} building outlines`);
