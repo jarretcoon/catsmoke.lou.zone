@@ -684,17 +684,16 @@ export function addModernPanels(parts: Parts, ring: Ring, wall: number, H: numbe
 }
 
 /**
- * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each street-facing wall of
- * 6 m or more: three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
+ * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each wall of 8 m or
+ * more (a pad's shop front may face the street, the plaza or the car park: the map does not say which): three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
  */
 export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: readonly Street[]): number {
   const p = part(parts, 'paint');
   const bronze = lin(0x4a4038);
   const under = lin(0xe6e0d2);
   let n = 0;
-  // a pad faces the plaza or the car park as often as a street: the wall counts as a front when a street is within 45 m on its outward side
-  for (const e of edgesOf(ring, streets, 45)) {
-    if (!e.front || e.len < 6) continue;
+  for (const e of edgesOf(ring, streets)) {
+    if (e.len < 8) continue;
     const y0 = Math.min(3.6, H - 1.2);
     const y1 = y0 + 0.5;
     const out = 2.2;

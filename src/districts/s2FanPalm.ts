@@ -1,6 +1,6 @@
 // S2-D9: the Town Square street palm, a Washingtonia fan palm as the photos show it (S2/town-square-las-vegas/05 and town-square-park/01): a straight, pale, thick trunk, a skirt of dead
 // straw-coloured fronds hanging under the crown, and a round crown of fan-shaped fronds with split, drooping tips. Pure geometry: no picture, no canvas, no random (a seed picks the lean,
-// the turn of the crown and the frond count, the same way every time). Local coordinates, the foot of the trunk at the origin. About 230 vertices.
+// the turn of the crown and the frond count, the same way every time). Local coordinates, the foot of the trunk at the origin. About 380 vertices.
 import * as THREE from 'three';
 
 /** The 0..1 stream of a seed (the same generator the trees use). */
@@ -22,9 +22,9 @@ export interface FanPalm {
   crownY: number;
 }
 
-/** Fronds in the crown, and the points of a frond's rim (one more than its fan triangles). */
-export const FRONDS = 15;
-export const RIM_POINTS = 13;
+/** Fronds in the crown, and the leaflets of a frond (each a thin blade from the hub to its drooping tip, so the crown is feathery, not a paper star). */
+export const FRONDS = 16;
+export const LEAFLETS = 9;
 
 function build(pos: number[], idx: number[]): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -62,35 +62,35 @@ export function fanPalm(h: number, seed: number): FanPalm {
     }
   }
   const top = new THREE.Vector3(lean, crownY, leanZ);
-  // the live fronds: each a fan from the end of its stalk, its rim jagged (the split leaflets) and drooping toward the tips
+  // the live fronds: each a fan of leaflets from the end of its stalk, the outer ones shorter and drooping more, the lower fronds hanging
   const fp: number[] = [];
   const fi: number[] = [];
   const turn = r() * Math.PI * 2;
   for (let f = 0; f < FRONDS; f++) {
     const a = turn + (f / FRONDS) * Math.PI * 2 + (r() - 0.5) * 0.25;
-    // the lower fronds hang, the upper ones stand: the elevation runs from -0.15 rad to 1.05 rad around the ring in an irregular order
-    const elev = -0.12 + ((f * 7) % FRONDS) / FRONDS * 1.15 + (r() - 0.5) * 0.12;
+    const elev = -0.1 + (((f * 7) % FRONDS) / FRONDS) * 1.1 + (r() - 0.5) * 0.12;
     const hx = Math.cos(a);
     const hz = Math.sin(a);
     const fwd = new THREE.Vector3(hx * Math.cos(elev), Math.sin(elev), hz * Math.cos(elev));
     const side = new THREE.Vector3(-hz, 0, hx);
     const stalk = 0.8 + r() * 0.3;
     const hub = top.clone().addScaledVector(fwd, stalk);
-    hub.y -= 0.12 * Math.max(0, -Math.sin(elev)) + 0.05;
-    const R = 2.05 + r() * 0.45;
+    hub.y -= 0.1 * Math.max(0, -Math.sin(elev)) + 0.05;
+    const R = 2.1 + r() * 0.5;
     const base = fp.length / 3;
     fp.push(hub.x, hub.y, hub.z);
-    for (let k = 0; k < RIM_POINTS; k++) {
-      const u = k / (RIM_POINTS - 1) - 0.5; // -0.5..0.5
-      const ang = u * 2.3;
-      const jag = k % 2 === 0 ? 1 : 0.88;
-      const rad = R * jag;
-      const droop = (0.2 + 1.9 * Math.abs(u) + (elev < 0.3 ? 0.9 : 0.35)) * R * 0.3;
-      const p = hub.clone().addScaledVector(fwd, Math.cos(ang) * rad).addScaledVector(side, Math.sin(ang) * rad);
-      p.y -= droop;
-      fp.push(p.x, p.y, p.z);
+    for (let k = 0; k < LEAFLETS; k++) {
+      const u = (k / (LEAFLETS - 1) - 0.5) * 2; // -1..1
+      const ang = u * 1.15;
+      const len = R * (1 - 0.3 * u * u);
+      const dir = fwd.clone().multiplyScalar(Math.cos(ang)).addScaledVector(side, Math.sin(ang));
+      const tip = hub.clone().addScaledVector(dir, len);
+      tip.y -= (0.12 + 0.55 * Math.abs(u) + (elev < 0.3 ? 0.55 : 0.15)) * R * 0.45;
+      // the blade's width at the tip, across its direction
+      const across = side.clone().multiplyScalar(Math.cos(ang)).addScaledVector(fwd, -Math.sin(ang)).multiplyScalar(0.6);
+      fp.push(tip.x, tip.y, tip.z, tip.x + across.x, tip.y, tip.z + across.z);
+      fi.push(base, base + 1 + 2 * k, base + 2 + 2 * k);
     }
-    for (let k = 0; k + 1 < RIM_POINTS; k++) fi.push(base, base + 1 + k, base + 2 + k);
   }
   // the skirt: dead fronds hanging from just under the crown, flaring a little
   const sp: number[] = [];

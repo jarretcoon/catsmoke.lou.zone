@@ -19,15 +19,15 @@ export const signable = (t: Tenant): boolean => !NO_SIGN_KINDS.has(t.kind) && !H
 /** How far from its map point a tenant may find its building, m. */
 export const FIND_BUILDING_M = 14;
 /** Narrowest and widest a fascia sign is, m (its cell is 4:1). */
-export const MIN_W_M = 2.6;
-export const MAX_W_M = 5.6;
+export const MIN_W_M = 3.4;
+export const MAX_W_M = 7.4;
 /** The slide that frees a sign from its neighbour, in steps of 0.5 m, up to this far. */
 const SLIDE_M = 7;
 
 /** The width a name wants: a short name is a short sign. */
 export function signWidth(t: Tenant): number {
   const chars = tenantText(t.name, tenantStyle(t.name, t.kind)).length;
-  return Math.min(MAX_W_M, Math.max(3.2, 1.1 + chars * 0.3));
+  return Math.min(MAX_W_M, Math.max(4.4, 1.6 + chars * 0.4));
 }
 
 function distToRing(x: number, z: number, ring: Ring): number {

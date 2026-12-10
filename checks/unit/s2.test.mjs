@@ -13,7 +13,7 @@ import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns,
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
-import { FRONDS, RIM_POINTS, fanPalm } from '../../src/districts/s2FanPalm.ts';
+import { FRONDS, LEAFLETS, fanPalm } from '../../src/districts/s2FanPalm.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -258,15 +258,15 @@ test('S2-13 plain modern boxes get cladding-panel dressing: reveals and joints o
   assert.equal(addModernPanels(new Map(), [[0, 0], [5, 0], [5, 5], [0, 5]], 0xaeb3b9, 13, null), 0, 'a short wall gets none');
 });
 
-test('S2-14 a retail pad gets a flat canopy only over its street-facing walls', () => {
+test('S2-14 a retail pad gets a flat canopy over each wall long enough for a shop front, and none over a short jog', () => {
   const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
   const street = [{ pts: [[-30, -6], [50, -6]] }];
   const parts = new Map();
   const n = addPadCanopy(parts, ring, 5.2, street);
   assert.equal(n % 3, 0, 'three quads a canopy');
-  assert.ok(n >= 3 && n <= 6, `${n / 3} canopies: the wall facing the street, not the others`);
+  assert.equal(n, 12, 'four walls of 8 m or more, three quads each');
+  assert.equal(addPadCanopy(new Map(), [[0, 0], [7, 0], [7, 5], [0, 5]], 5.2, street), 0, 'walls under 8 m get none');
   assert.deepEqual([...parts.keys()], ['paint']);
-  assert.equal(addPadCanopy(new Map(), ring, 5.2, []), 0, 'no street, no canopy');
   const low = new Map();
   addPadCanopy(low, ring, 5.2, street);
   const ys = low.get('paint').pos.filter((_, i) => i % 3 === 1);
@@ -280,8 +280,8 @@ test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of f
     assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
     const all = [p.trunk, p.fronds, p.skirt];
     const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
-    assert.ok(verts < 400, `${verts} vertices`);
-    assert.equal(p.fronds.attributes.position.count, FRONDS * (RIM_POINTS + 1), 'a hub and a rim a frond');
+    assert.ok(verts < 420, `${verts} vertices`);
+    assert.equal(p.fronds.attributes.position.count, FRONDS * (1 + 2 * LEAFLETS), 'a hub and two points a leaflet');
     for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
     p.trunk.computeBoundingBox();
     p.fronds.computeBoundingBox();
