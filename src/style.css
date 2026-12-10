@@ -950,6 +950,14 @@ kbd {
   background: rgba(16, 44, 68, 0.78);
 }
 
+.abc-art {
+  width: 3.4rem;
+  height: 3.4rem;
+  flex: none;
+  margin-bottom: 0.1rem;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
 .abc-card span {
   font-size: 0.78rem;
   color: var(--text-muted);
