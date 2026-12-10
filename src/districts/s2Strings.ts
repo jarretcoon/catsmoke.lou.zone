@@ -4,14 +4,14 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
-import { BULB_STEP_M, type StringSpan, stringHeight } from './s2StringsPlan.ts';
+import { BULB_STEP_M, CABLE_HALF_WIDTH_M, type StringSpan, stringHeight } from './s2StringsPlan.ts';
 
 const CABLE_SEGMENTS = 14;
 /** A bulb is a small diamond (an octahedron): 6 vertices, 8 triangles. */
 const BULB_R = 0.065;
 const BULB_DROP = 0.1;
 
-/** The cable of one span: two crossed flat ribbons (one upright, one flat) so it shows from any side. */
+/** The cable of one span: two crossed flat ribbons (one upright, one flat), drawn on both faces (the material is double-sided: with one face the cable was culled from most angles and the bulbs hung in the air). */
 function cableGeometry(span: StringSpan): THREE.BufferGeometry {
   const pos: number[] = [];
   const idx: number[] = [];
@@ -20,7 +20,7 @@ function cableGeometry(span: StringSpan): THREE.BufferGeometry {
   const len = Math.hypot(dx, dz);
   const px = -dz / len;
   const pz = dx / len;
-  const w = 0.025;
+  const w = CABLE_HALF_WIDTH_M;
   const pt = (t: number): [number, number, number] => [span.ax + dx * t, stringHeight(t), span.az + dz * t];
   for (let k = 0; k <= CABLE_SEGMENTS; k++) {
     const [x, y, z] = pt(k / CABLE_SEGMENTS);
@@ -67,7 +67,7 @@ function bulbGeometry(span: StringSpan): THREE.BufferGeometry {
 export function plantStrings(b: DistrictBuilder, spans: readonly StringSpan[]): void {
   if (!spans.length) return;
   const mg = new Merger();
-  const cable = b.res.material(new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.8 }));
+  const cable = b.res.material(new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.8, side: THREE.DoubleSide }));
   const bulb = b.res.material(new THREE.MeshStandardMaterial({ color: 0xfff2d0, emissive: 0xffd98a, emissiveIntensity: 0, roughness: 0.4 }));
   const bronze = b.res.material(new THREE.MeshStandardMaterial({ color: 0x3a2d22, roughness: 0.55, metalness: 0.5 }));
   b.nightGlow(bulb, 0, 3.0);

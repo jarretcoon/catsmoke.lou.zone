@@ -69,3 +69,6 @@ export function stringSpans(lanterns: readonly Lantern[]): StringSpan[] {
 
 /** The height of a string at a fraction t along it (a parabola: both ends at STRING_Y_M, the middle STRING_SAG_M lower). */
 export const stringHeight = (t: number): number => STRING_Y_M - STRING_SAG_M * 4 * t * (1 - t);
+
+/** Half the width of the cable ribbons (m). 6 cm wide: still a thin dark line close up, and about a pixel at 40 m so the string reads from the far end of a street (the photos show a dark line through the lights). */
+export const CABLE_HALF_WIDTH_M = 0.03;

@@ -33,6 +33,8 @@ import { placeTenants } from './s2TenantSigns.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
+import { lotTreesIn } from './s2LotTreeSelect.ts';
+import { plantLotTrees } from './s2LotTrees.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
 import { plantStrings } from './s2Strings.ts';
@@ -174,8 +176,13 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'monuments';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
-  plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
+  const lotLamps = lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare);
+  plantLotLamps(b, lotLamps);
   yield 'lot lamps';
+
+  // the car parks' landscape islands with a shade tree, on the painted double-row lines (s2LotTreeSelect.ts), clear of the lamps, buildings and roads
+  plantLotTrees(b, lotTreesIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, isTownSquare));
+  yield 'lot trees';
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s2` finds this file by its name prefix): registers the two Town Square districts. */
