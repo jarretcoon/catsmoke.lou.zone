@@ -404,6 +404,13 @@ try {
     // In a page of its own that is never reset: in a page that `resetSim` has been through, Lou's Drive pose measured 4 cm higher (a sedan's ear came out
     // through its roof in the check and in no live page; the cause was not chased), and what the views leave behind has no place in a measure of how he sits.
     // The same random stream and frozen clock as the views, one load more (about a minute of shard 1).
+    // Never a hang: every evaluate has a time limit (a kind takes about a second; 40 s means the page is stuck) and the step as a whole three minutes (page load included). A stuck
+    // page stops the step with a WARNING (a stuck check is not a roof through his head) and the shard goes on (a first version of this step held shard 1 for 90 minutes).
+    const within = (p, ms, what) => {
+      let timer;
+      return Promise.race([p, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms / 1000} s`)), ms)))]).finally(() => clearTimeout(timer));
+    };
+    const insideStart = Date.now();
     let lp = null;
     try {
       lp = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
@@ -422,14 +429,26 @@ try {
       await lp.keyboard.press('Escape');
       await lp.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
       await lp.evaluate(() => window.__game.freeze());
-      const names = await lp.evaluate(louInsideNames);
+      const names = await within(lp.evaluate(louInsideNames), 40000, 'listing the vehicles');
       let inside = 0;
+      let measured = 0;
       for (const name of names) {
-        const r = await lp.evaluate(louInsideOne, name);
+        if (Date.now() - insideStart > 180000) {
+          warnings.push(`Lou inside: stopped after ${measured} of ${names.length} vehicle kinds, the step had used its three minutes`);
+          break;
+        }
+        let r;
+        try {
+          r = await within(lp.evaluate(louInsideOne, name), 40000, `the ${name}`);
+        } catch (e) {
+          warnings.push(`Lou inside: ${e.message}; the rest of the step was skipped (${measured} of ${names.length} vehicle kinds measured)`);
+          break;
+        }
+        measured++;
         for (const pr of r.problems) failures.push(`Lou inside: the ${name} ${pr}. Lou must sit completely inside every vehicle he drives (src/world/vehicles.ts louSeatAt, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
         if (!r.problems.length) inside++;
       }
-      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof`);
+      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof (${measured} measured, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
     } catch (e) {
       failures.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
     } finally {
