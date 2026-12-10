@@ -615,3 +615,16 @@ export function wellLiner(ra: number, depth: number): THREE.BufferGeometry {
   g.rotateZ(Math.PI / 2);
   return flipFaces(g);
 }
+
+/** A flat plate with a trapezoid face (wide at the top for a grille that leans back, `lean` > 0), facing +z, centred on the origin, `depth` thick. */
+export function trapPrism(wTop: number, wBot: number, h: number, depth: number, skewTop = 0): THREE.BufferGeometry {
+  const sh = new THREE.Shape();
+  sh.moveTo(-wBot / 2, -h / 2);
+  sh.lineTo(wBot / 2, -h / 2);
+  sh.lineTo(wTop / 2 + skewTop, h / 2);
+  sh.lineTo(-wTop / 2 + skewTop, h / 2);
+  sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false });
+  g.translate(0, 0, -depth / 2);
+  return g;
+}

@@ -6,7 +6,7 @@ import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
-import { buildKitBody, wheelParts, archFlare, wellLiner } from './carKit';
+import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism } from './carKit';
 import { limoKit } from './carKitSpecs';
 
 /*
@@ -760,38 +760,41 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   const rz = -fz;
   const hw = s.W / 2;
   void apart;
-  // ---- front: the grille
-  const gy = 0.86;
-  const gw = 1.18;
-  const gh = 0.5;
-  p.add(trim, new RoundedBoxGeometry(gw, gh, 0.08, 1, 0.03), 0, gy, fz + 0.005);
-  p.add(bright, new THREE.BoxGeometry(gw + 0.07, 0.04, 0.09), 0, gy + gh / 2 + 0.018, fz + 0.012);
-  p.add(bright, new THREE.BoxGeometry(gw + 0.07, 0.04, 0.09), 0, gy - gh / 2 - 0.018, fz + 0.012);
-  for (const x of [-1, 1]) p.add(bright, new THREE.BoxGeometry(0.04, gh + 0.08, 0.09), x * (gw / 2 + 0.018), gy, fz + 0.012);
-  for (let i = 0; i < 5; i++) p.add(bright, new THREE.BoxGeometry(gw - 0.02, 0.03, 0.06), 0, gy - gh / 2 + ((i + 1) * gh) / 6, fz + 0.03);
-  p.add(bright, new RoundedBoxGeometry(0.17, 0.13, 0.05, 1, 0.025), 0, gy, fz + 0.052);
-  // headlamps: tall and narrow, a lit lens in a dark housing with a chrome strip beside it
+  // ---- front: the grille, a tall trapezoid of chrome bars that leans back, with the crest
+  const gy = 0.88;
+  const gw = 1.2;
+  const gwb = 0.98;
+  const gh = 0.52;
+  p.add(bright, trapPrism(gw + 0.07, gwb + 0.07, gh + 0.07, 0.07), 0, gy, fz - 0.005);
+  p.add(trim, trapPrism(gw, gwb, gh, 0.08), 0, gy, fz);
+  for (let i = 0; i < 4; i++) {
+    const t = (i + 1) / 5; // from the bottom
+    const w = gwb + (gw - gwb) * t - 0.02;
+    p.add(bright, new THREE.BoxGeometry(w, 0.034, 0.05), 0, gy - gh / 2 + gh * t, fz + 0.034);
+  }
+  p.add(bright, new RoundedBoxGeometry(0.16, 0.12, 0.05, 1, 0.025), 0, gy, fz + 0.05);
+  // headlamps: a swept unit, tall at the inner edge and low at the outer, the vertical LED strip lit beside the grille and a lens under it
   for (const side of [-1, 1]) {
-    const hx = side * 0.73;
-    p.add(trim, new RoundedBoxGeometry(0.2, 0.4, 0.06, 1, 0.03), hx, 0.95, fz + 0.002);
-    p.raw(lamps, aquad(V(hx + side * 0.01, 0.95, fz + 0.034), ...FRONT(0.07, 0.17), R.head));
-    p.add(bright, new THREE.BoxGeometry(0.025, 0.36, 0.05), side * 0.63, 0.95, fz + 0.03);
-    p.raw(lamps, aquad(V(hx, 1.16, fz + 0.034), ...FRONT(0.085, 0.012), R.white));
-    // fog lamp: a dark pod with a white lens and a chrome ring
-    p.add(trim, new RoundedBoxGeometry(0.16, 0.14, 0.06, 1, 0.03), side * 0.74, 0.62, fz - 0.005);
-    p.raw(lamps, aquad(V(side * 0.74, 0.62, fz + 0.03), ...FRONT(0.05, 0.045), R.white));
-    p.add(bright, new THREE.BoxGeometry(0.17, 0.018, 0.05), side * 0.74, 0.545, fz + 0.012);
+    const hx = side * 0.71;
+    const lamp = trapPrism(0.3, 0.2, 0.4, 0.06, 0);
+    p.add(trim, lamp, hx, 0.96, fz - 0.004);
+    p.raw(lamps, aquad(V(side * 0.64, 0.97, fz + 0.03), ...FRONT(0.035, 0.17), R.white));
+    p.raw(lamps, aquad(V(side * 0.78, 0.86, fz + 0.03), ...FRONT(0.1, 0.07), R.head));
+    p.add(bright, new THREE.BoxGeometry(0.3, 0.02, 0.05), hx, 1.17, fz + 0.012);
+    // fog lamp: a tall dark pod low in the bumper with a white lens
+    p.add(trim, new RoundedBoxGeometry(0.1, 0.2, 0.05, 1, 0.02), side * 0.74, 0.55, fz - 0.002);
+    p.raw(lamps, aquad(V(side * 0.74, 0.55, fz + 0.026), ...FRONT(0.03, 0.08), R.white));
     p.raw(lamps, aquad(V(side * (hw + 0.004), 0.9, fz - 0.3), ...SIDE(side, 0.07, 0.035), R.amber));
   }
-  // valance, skid plate, plate
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.14, 0.24, 0.14, 1, 0.05), 0, 0.5, fz - 0.025);
-  p.add(bright, new THREE.BoxGeometry(0.9, 0.035, 0.1), 0, 0.395, fz - 0.025);
-  p.raw(lamps, aquad(V(0, 0.52, fz + 0.05), ...FRONT(0.15, 0.075), R.plate));
+  // the bumper: a body-colour cover, a black skid below it and the plate between
+  p.add(paint, new RoundedBoxGeometry(s.W - 0.1, 0.22, 0.14, 1, 0.07), 0, 0.64, fz - 0.03);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.15, 0.12, 1, 0.04), 0, 0.46, fz - 0.045);
+  p.add(bright, new THREE.BoxGeometry(0.9, 0.03, 0.06), 0, 0.55, fz + 0.012);
+  p.raw(lamps, aquad(V(0, 0.52, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
   // ---- rear: tall tail lamps in the corner pillars, a chrome step, exhaust, plate
   for (const side of [-1, 1]) {
     p.add(trim, new THREE.BoxGeometry(0.17, 0.7, 0.04), side * 0.79, 1.02, rz + 0.005);
     p.raw(lamps, aquad(V(side * 0.79, 1.02, rz - 0.022), ...BACK(0.06, 0.32), R.tail));
-    p.raw(lamps, aquad(V(side * (hw + 0.004), 1.02, rz + 0.22), ...SIDE(side, 0.07, 0.2), R.tail));
     p.add(bright, new THREE.CylinderGeometry(0.048, 0.048, 0.14, 12), side * 0.5, 0.43, rz - 0.02, Math.PI / 2);
   }
   p.add(trim, new RoundedBoxGeometry(s.W - 0.14, 0.26, 0.13, 1, 0.05), 0, 0.52, rz + 0.02);
