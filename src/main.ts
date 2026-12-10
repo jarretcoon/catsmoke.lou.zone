@@ -831,7 +831,12 @@ function startRagdoll(launch?: THREE.Vector3): void {
 function endRagdoll(): void {
   if (!rag.active) return;
   rag.active = false;
-  catModel?.rotation.set(0, 0, 0);
+  if (catModel) {
+    catModel.rotation.set(0, 0, 0);
+    // the flop lifts his body 0.12 m while he lies there: every way out of it puts that back, not only the one that waits for him to stop (getting up
+    // with [Z] left it, and he sat 0.12 m high for good: on foot unnoticed, in a car with his head through the roof)
+    catModel.position.y = 0;
+  }
 }
 
 /**
@@ -1502,6 +1507,9 @@ function takeSeat(r: Rideable): void {
 }
 
 function enterCar(car: (typeof world.trafficVehicles)[number]): void {
+  // [G] while he is flopped (a [Z] flop, a knock from a car) gets him up and into the car: the flop must be over, or it runs on under the Drive pose
+  // (the body stays lifted 0.12 m for as long as he drives: his head through the roof of the low cars)
+  endRagdoll();
   driving.enter(car);
   freeRig(car, world.colliders);
   openUpCar(car);
