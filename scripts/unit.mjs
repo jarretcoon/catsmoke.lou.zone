@@ -1512,6 +1512,8 @@ test('a car on the brakes lights its brake lamps and lets them go again', () => 
   for (let i = 0; i < 60; i++) level = FLOW.brakeLevel(level, 11, 11, 11, 1 / 60);
   assert.ok(level < 0.05, 'back at speed: dark');
   assert.ok(FLOW.brakeLevel(0, 0.3, 0.3, 0, 0.5) > 0.5, 'stopped at the lights: still lit');
+});
+
 // ---------------------------------------------------------------- the lofted body kit (src/world/carKit.ts)
 const LIMO = { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.8, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 };
 const kitBounds = (list) => {
