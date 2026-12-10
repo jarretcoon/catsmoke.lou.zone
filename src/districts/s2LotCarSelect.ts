@@ -182,9 +182,12 @@ export function lotCarsIn(
     }
     return [x0, x1, z0, z1] as const;
   });
+  // the buildings that can matter to the lot being filled (within FILL_FAR_M of its box), and its road segments: set once a lot, so a stall walks tens of rings, not hundreds
+  let lotSolids: number[] = [];
+  let lotSegs: Array<readonly [number, number, number, number]> = [];
   const buildingDistance = (x: number, z: number): number => {
     let best = Infinity;
-    for (let i = 0; i < solids.length; i++) {
+    for (const i of lotSolids) {
       const [x0, x1, z0, z1] = boxes[i];
       const dx = Math.max(x0 - x, 0, x - x1);
       const dz = Math.max(z0 - z, 0, z - z1);
@@ -196,20 +199,23 @@ export function lotCarsIn(
   /** A car at (wx, wz) with these corners is in a building, or its middle is within CAR_BUILDING_M of one. */
   const nearBuilding = (corners: ReadonlyArray<readonly [number, number]>, wx: number, wz: number): boolean => {
     const m = CAR_BUILDING_M + 3;
-    for (let k = 0; k < solids.length; k++) {
+    for (const k of lotSolids) {
       const [x0, x1, z0, z1] = boxes[k];
       if (wx < x0 - m || wx > x1 + m || wz < z0 - m || wz > z1 + m) continue;
       if (corners.some(([qx, qz]) => inRing([qx, qz], solids[k])) || edgeDistance(solids[k], wx, wz) < CAR_BUILDING_M) return true;
     }
     return false;
   };
-  // the road segments once, each with its box grown by the distance a car keeps from a centreline
+  // every road segment once
   const segs: Array<readonly [number, number, number, number]> = [];
   for (const rc of roads) for (const w of rc.ways) for (let i = 0; i + 1 < w.pts.length; i++) segs.push([w.pts[i][0], w.pts[i][1], w.pts[i + 1][0], w.pts[i + 1][1]]);
   const roadNear = (wx: number, wz: number): boolean => {
-    for (const [ax, az, bx, bz] of segs) {
-      if (wx < Math.min(ax, bx) - CAR_ROAD_M || wx > Math.max(ax, bx) + CAR_ROAD_M || wz < Math.min(az, bz) - CAR_ROAD_M || wz > Math.max(az, bz) + CAR_ROAD_M) continue;
-      if (roadDistance([{ ways: [{ pts: [[ax, az], [bx, bz]] }] }], wx, wz) < CAR_ROAD_M) return true;
+    for (const [ax, az, bx, bz] of lotSegs) {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len2 = dx * dx + dz * dz;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((wx - ax) * dx + (wz - az) * dz) / len2)) : 0;
+      if (Math.hypot(ax + dx * t - wx, az + dz * t - wz) < CAR_ROAD_M) return true;
     }
     return false;
   };
@@ -258,6 +264,22 @@ export function lotCarsIn(
         v0 = Math.min(v0, v);
         v1 = Math.max(v1, v);
       }
+      let wx0 = Infinity;
+      let wx1 = -Infinity;
+      let wz0 = Infinity;
+      let wz1 = -Infinity;
+      for (const [x, z] of p.o) {
+        wx0 = Math.min(wx0, x);
+        wx1 = Math.max(wx1, x);
+        wz0 = Math.min(wz0, z);
+        wz1 = Math.max(wz1, z);
+      }
+      lotSolids = [];
+      for (let k = 0; k < solids.length; k++) {
+        const [x0, x1, z0, z1] = boxes[k];
+        if (x1 >= wx0 - FILL_FAR_M && x0 <= wx1 + FILL_FAR_M && z1 >= wz0 - FILL_FAR_M && z0 <= wz1 + FILL_FAR_M) lotSolids.push(k);
+      }
+      lotSegs = segs.filter(([ax, az, bx, bz]) => Math.max(ax, bx) >= wx0 - CAR_ROAD_M && Math.min(ax, bx) <= wx1 + CAR_ROAD_M && Math.max(az, bz) >= wz0 - CAR_ROAD_M && Math.min(az, bz) <= wz1 + CAR_ROAD_M);
       const inside = (wx: number, wz: number): boolean => inRing([wx, wz], p.o) && !p.h.some((h) => inRing([wx, wz], h));
       for (let j = Math.floor((v0 - ROW_PITCH_M / 2) / ROW_PITCH_M); j * ROW_PITCH_M <= v1 + ROW_PITCH_M / 2; j++) {
         // a double row: the back-to-back line at v = j * 18, a stall either side, a stall every 2.7 m along u (the separators of the picture are at u = 0 mod 2.7, so a stall's middle is at 1.35 mod 2.7)
@@ -282,6 +304,7 @@ export function lotCarsIn(
             const wz = lz + origin.z;
             if (!inside(wx, wz)) continue;
             // thickest by a shop, thinning to the far corner of the lot
+            if (draw >= FILL_NEAR * lotFill) continue;
             const d = buildingDistance(wx, wz);
             const fill = FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - d / FILL_FAR_M));
             if (draw >= fill) continue;
