@@ -36,6 +36,13 @@ const paintMat = (color: number) => {
   let m = paintCache.get(color);
   if (!m) {
     m = carPaintMaterial({ color, roughness: 0.32, metalness: 0 });
+    // a dark paint is a deeper, glossier lacquer: it is the one that shows the sky sliding along its hood and roof, so it gets the sharper coat
+    // (the same shader, so no new program and no extra draw)
+    if (Math.max((color >> 16) & 255, (color >> 8) & 255, color & 255) < 0x3c) {
+      m.roughness = 0.22;
+      m.clearcoat = 1;
+      m.clearcoatRoughness = 0.04;
+    }
     paintCache.set(color, m);
   }
   return rainOnPaint(m);
@@ -810,8 +817,11 @@ function limoFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     const hx = side * 0.71;
     const lamp = trapPrism(0.3, 0.2, 0.4, 0.06, 0);
     p.add(trim, lamp, hx, 0.96, fz - 0.004);
-    p.raw(lamps, aquad(V(side * 0.64, 0.97, fz + 0.03), ...FRONT(0.035, 0.17), R.white));
-    p.raw(lamps, aquad(V(side * 0.78, 0.86, fz + 0.03), ...FRONT(0.1, 0.07), R.head));
+    // the LED stack the real lamp is known by: two tall slim blades, the inner one longer, a chrome bar between them and a lens low under the pair
+    p.raw(lamps, aquad(V(side * 0.625, 1.0, fz + 0.03), ...FRONT(0.03, 0.2), R.white));
+    p.raw(lamps, aquad(V(side * 0.7, 0.98, fz + 0.03), ...FRONT(0.026, 0.17), R.white));
+    p.add(bright, new THREE.BoxGeometry(0.012, 0.36, 0.045), side * 0.662, 0.99, fz + 0.02);
+    p.raw(lamps, aquad(V(side * 0.8, 0.84, fz + 0.03), ...FRONT(0.055, 0.04), R.head));
     p.add(bright, new THREE.BoxGeometry(0.3, 0.02, 0.05), hx, 1.17, fz + 0.012);
     // fog lamp: a tall dark pod low in the bumper with a white lens
     p.add(trim, new RoundedBoxGeometry(0.1, 0.2, 0.05, 1, 0.02), side * 0.74, 0.55, fz - 0.002);
@@ -823,6 +833,11 @@ function limoFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
   p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.15, 0.12, 1, 0.04), 0, 0.46, fz - 0.045);
   p.add(bright, new THREE.BoxGeometry(0.9, 0.03, 0.06), 0, 0.55, fz + 0.012);
   p.raw(lamps, aquad(V(0, 0.52, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
+  // the chrome bar across the top of the grille, wide enough to run into both lamps
+  p.add(bright, new RoundedBoxGeometry(1.46, 0.035, 0.07, 1, 0.012), 0, gy + gh / 2 + 0.06, fz - 0.002);
+  // the lower intake: a dark mesh opening in the bumper cover between the fog pods, three fine chrome slats across it
+  p.add(trim, new RoundedBoxGeometry(0.86, 0.12, 0.06, 1, 0.02), 0, 0.655, fz + 0.03);
+  for (let i = 0; i < 3; i++) p.add(bright, new THREE.BoxGeometry(0.8, 0.008, 0.02), 0, 0.62 + i * 0.035, fz + 0.062);
 }
 
 /** The Escalade's tail: tall lamps in the corner pillars, the chrome step, dual exhaust, the plate and the high brake lamp. */

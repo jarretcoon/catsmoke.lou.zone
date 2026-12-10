@@ -44,9 +44,10 @@ export function limoKit(s: BodyNumbers): KitSpec {
       bot: [[rz, s.clear + 0.05], [rz + 0.5, s.clear + 0.01], [fz - 0.6, s.clear], [fz, s.clear + 0.02]],
       // the fenders swell a little over each wheel, the way the real body's flares do
       half: [[rz, hw - 0.02], [rz + 0.35, hw], [s.wb - 0.45, hw + 0.01], [s.wb, hw + 0.03], [s.wb + 0.45, hw + 0.01], [s.wb + 0.95, hw], [s.wf - 0.95, hw], [s.wf - 0.45, hw + 0.01], [s.wf, hw + 0.03], [s.wf + 0.45, hw + 0.012], [fz - 0.35, hw - 0.01], [fz, hw - 0.04]],
-      crown: [[rz, 0.004], [s.ws0, 0.004], [s.ws0 + 0.5, 0.03], [fz, 0.03]],
-      rPlan: [0.2, 0.17],
-      rTop: [0.1, 0.09],
+      // the hood is crowned a little more toward its leading edge, and that edge is squarer than the old bubble nose (the real hood's front is a crisp line over the grille)
+      crown: [[rz, 0.004], [s.ws0, 0.004], [s.ws0 + 0.5, 0.032], [fz - 0.5, 0.05], [fz, 0.05]],
+      rPlan: [0.14, 0.17],
+      rTop: [0.065, 0.09],
       rBot: [0.14, 0.11],
       cBot: 0.07,
       cTop: 0.1,
