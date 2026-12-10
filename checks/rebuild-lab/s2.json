@@ -42,8 +42,8 @@
   {"id":"s2d-splash","time":"day","at":[-366,23,5183],"look":[-371,0,5214],"fov":60},
   {"id":"s2d-monument-north","time":"day","at":[-6,1.8,5179.5],"look":[-22,3.2,5167.5],"fov":62},
   {"id":"s2d-monument-north-dusk","time":"night","at":[-6,1.8,5179.5],"look":[-22,3.2,5167.5],"fov":62},
-  {"id":"s2d-shops-west","time":"day","at":[-408,1.8,5268],"look":[-428,5.5,5205],"fov":62},
-  {"id":"s2d-shops-west-night","time":"night","at":[-408,1.8,5268],"look":[-428,5.5,5205],"fov":62},
+  {"id":"s2d-shops-west","time":"day","at":[-413,1.7,5215],"look":[-428,5.2,5150],"fov":62},
+  {"id":"s2d-shops-west-night","time":"night","at":[-413,1.7,5215],"look":[-428,5.2,5150],"fov":62},
   {"id":"s2d-shops-east","time":"day","at":[-352,1.8,5270],"look":[-280,4.5,5258],"fov":66},
   {"id":"s2d-monument-south","time":"day","at":[6,1.8,5214],"look":[-22,3,5216],"fov":62}
  ]

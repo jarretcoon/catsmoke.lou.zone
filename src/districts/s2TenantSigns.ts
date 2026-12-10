@@ -98,7 +98,7 @@ export function placeTenants(areas: readonly Area[], tenants: readonly Tenant[],
     const H = heightOf(a);
     const slot = (w: number, along: number): PlacedSign => {
       const h = w / 4;
-      const y = H >= 8 ? 5.35 : Math.max(3.2, H - h - 0.35);
+      const y = H >= 8 ? 5.75 : Math.max(3.2, H - h - 0.35);
       return { id: `tenant/${t.id}`, art: tenantArt(t.kind, t.name), x: e.ax + ux * along + e.nx * 0.12, y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, home: centroid(a.polys[0].o)[0] };
     };
     // the shop's own spot on the wall, kept clear of the corners, then slid to the nearest free place; narrower if it must be, dropped if nothing fits

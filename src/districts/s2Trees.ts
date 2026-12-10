@@ -65,7 +65,7 @@ export function plantStreetTrees(b: DistrictBuilder, trees: readonly PlantedTree
   // the fan palms' own three materials: a pale trunk, a straw skirt, two sage greens for the crowns (double-sided: a frond is one sheet)
   const fanTrunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9b8760, roughness: 1 }));
   const fanSkirt = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9a8a58, roughness: 1, side: THREE.DoubleSide }));
-  const fanLeaf = [0x7d9a55, 0x8aa65f].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, side: THREE.DoubleSide })));
+  const fanLeaf = [0x8c9a4c, 0x99a655].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, side: THREE.DoubleSide })));
   for (const t of trees) {
     if (t.palm && t.canary) canaryInto(mg, t);
     else if (t.palm) fanInto(mg, fanTrunk, fanSkirt, fanLeaf, t);
