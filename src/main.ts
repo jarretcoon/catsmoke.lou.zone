@@ -3,11 +3,12 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
+import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
+import { rollPointLightLoop, rollPointLights } from './pointLightLoop';
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
@@ -143,6 +144,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 capSpecularHighlights();
+// the point lights as one loop in the shader, on a desktop only (src/pointLightLoop.ts; ?unrolled=1 / ?rolled=1 override)
+if (rollPointLights(deviceClass(), location.search)) rollPointLightLoop();
 softShadowFilter();
 // Ultra draws the generated textures (roads, pavers, facades, signs) at twice the resolution; decided at load.
 setTextureDetail(startingQuality() === 'ultra' ? 2 : 1);
