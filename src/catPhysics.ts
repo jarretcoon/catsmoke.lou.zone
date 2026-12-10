@@ -14,6 +14,8 @@ export const CAT_HEAD = 0.65;
 /** The tallest step he walks up without jumping (m) for walls; floors snap him up 0.58 m. */
 export const CAT_STEP = 0.56;
 const FLOOR_SNAP = 0.58;
+/** On real ground (a slope, not a flat floor) he stays on it down a descent of up to this much a step (m), instead of dropping off it in small hops. */
+const GROUND_STICK = 0.3;
 
 export interface Vec3 {
   x: number;
@@ -25,13 +27,15 @@ const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > 
 
 /**
  * Moves `pos` by `vel * dt` against `cols` and returns the height of the floor under Lou afterwards
- * (0 = street level); the caller lands him when `pos.y <= floor`.
+ * (0 = street level, or `ground` when a ground is given); the caller lands him when `pos.y <= floor`.
  *   - walls and boxes taller than a step stop him sideways (x, then z), and cancel that axis' speed;
  *   - he stands on any non-wall box whose top is within 0.58 m above his feet;
  *   - a box overhead stops a jump at his head (he used to be shoved out sideways through whatever was next to it,
  *     which could throw him over a wall and onto a roof he could not leave: the Sphere atrium ceiling, 12-03).
+ *   - `ground` answers the height of the bare ground at a point (terrain PR 11b-2, `?terrain=`): it is asked where he ends up after the sideways moves, the
+ *     floor is at least that, and walking downhill he stays on it (GROUND_STICK). Leave it out for the flat world (every district today), and nothing here changes.
  */
-export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly PlatformBox[]): number {
+export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly PlatformBox[], ground?: (x: number, z: number) => number): number {
   const radius = CAT_RADIUS;
   pos.x += vel.x * dt;
   for (const box of cols) {
@@ -57,11 +61,13 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
       }
     }
   }
-  let floorY = 0;
+  const gy = ground ? ground(pos.x, pos.z) : undefined;
+  let floorY = gy ?? 0;
   for (const box of cols) {
     if (box.isWall) continue;
     if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - FLOOR_SNAP && box.topY > floorY) floorY = box.topY;
   }
+  if (gy !== undefined && floorY === gy && vel.y <= 0 && pos.y > gy && pos.y - gy < GROUND_STICK) pos.y = gy;
   const headBefore = pos.y + CAT_HEAD;
   pos.y += vel.y * dt;
   if (vel.y > 0) {

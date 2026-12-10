@@ -30,6 +30,7 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { CatMotion } from './catMotion';
 import { moveCat } from './catPhysics';
+import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
@@ -2220,7 +2221,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders);
+  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
