@@ -60,7 +60,7 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // Tommy Bahama's: stacked-stone front, rust brown, dark flat canopy
   'way/206891029': { modern: true, facade: 'shop', wall: 0x8a5b45, roof: 0x4a4a4c, height: 5.2, lit: 0.6 },
   // Broken Yolk: dark brown vertical boards, white fascia
-  'way/1126369523': { modern: true, facade: 'panel', wall: 0x6e4f3a, roof: 0xe8e8e4, height: 6, lit: 0.6 },
+  'way/1126369523': { modern: true, facade: 'panel', wall: 0x59402f, roof: 0xe8e8e4, height: 6, lit: 0.6, plain: true },
   // Total Wine: sand stucco box
   'way/603129565': { modern: true, facade: 'panel', wall: 0xd2b891, roof: 0xe8e4da, height: 8, lit: 0.4, plain: true },
   // Sleep Number and Verizon: small modern retail pads on the east lot (building=hotel in OSM for the first: a shop, so a flat-roofed box with shop glass)
@@ -92,7 +92,7 @@ export interface S2Place {
   h: number;
   y: number;
   /** An entrance of dark glass under a flat canopy at the sign's wall position (width m, height m, glass colour), clamped to the wall. */
-  door?: { w: number; h: number; color: number };
+  door?: { w: number; h: number; color: number; /** false: a window, no canopy */ canopy?: boolean; /** bottom of the glass above the ground, m (0.15 for an entrance) */ sill?: number };
   src: string;
 }
 
@@ -111,7 +111,7 @@ export const PLACES: S2Place[] = [
   { id: 'wholefoods', name: 'Whole Foods Market', way: 'way/206891037', x: -141, z: 5247, face: 'E', art: 'wholefoods', w: 12.8, h: 3.2, y: 6.8, door: { w: 22, h: 4.4, color: 0x1f6f60 }, src: 'OSM node 3613120094; Google Maps point 6689' },
   { id: 'ulta', name: 'Ulta Beauty', way: 'way/206891037', x: -156, z: 5218, face: 'E', art: 'ulta', w: 6, h: 1.5, y: 4.4, src: 'OSM node 4843185121 (6689)' },
   { id: 'totalwine', name: 'Total Wine & More', way: 'way/603129565', x: -45, z: 5546, face: 'E', art: 'totalwine', w: 10, h: 2.5, y: 5.2, door: { w: 12, h: 3.8, color: 0x2b3a46 }, src: 'OSM way 603129565 (6885)' },
-  { id: 'brokenyolk', name: 'Broken Yolk Cafe', way: 'way/1126369523', x: -30, z: 5420, face: 'E', art: 'brokenyolk', w: 6.4, h: 1.6, y: 4.0, src: 'OSM way 1126369523 (6805)' },
+  { id: 'brokenyolk', name: 'Broken Yolk Cafe', way: 'way/1126369523', x: -30, z: 5420, face: 'E', art: 'brokenyolk', w: 6.4, h: 1.6, y: 4.0, door: { w: 5, h: 2.4, color: 0x5d7684, canopy: false, sill: 0.8 }, src: 'OSM way 1126369523 (6805)' },
   { id: 'verizon', name: 'Verizon', way: 'way/1126369524', x: -103, z: 5348, face: 'auto', art: 'verizon', w: 4.4, h: 1.1, y: 3.5, src: 'OSM way 1126369524' },
   { id: 'sleepnumber', name: 'Sleep Number', way: 'way/1390842060', x: -85, z: 5344, face: 'auto', art: 'sleepnumber', w: 4.4, h: 1.1, y: 3.4, src: 'OSM way 1390842060' },
 ];
@@ -130,7 +130,7 @@ export interface PlacedSign {
   w: number;
   h: number;
   /** The entrance: centre on the wall plane (world metres), width, height, glass colour. */
-  door?: { x: number; z: number; w: number; h: number; color: number };
+  door?: { x: number; z: number; w: number; h: number; color: number; canopy: boolean; sill: number };
 }
 
 const FACE: Record<Exclude<Face, 'auto'>, [number, number]> = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] };
@@ -264,7 +264,7 @@ export function placeSigns(areas: readonly Area[], places: readonly S2Place[], s
       const dw = Math.min(p.door.w, e.len - 1.6);
       if (dw >= 3) {
         const da = Math.max(dw / 2 + 0.8, Math.min(e.len - dw / 2 - 0.8, pick.t * e.len));
-        door = { x: e.ax + ux * da, z: e.az + uz * da, w: dw, h: p.door.h, color: p.door.color };
+        door = { x: e.ax + ux * da, z: e.az + uz * da, w: dw, h: p.door.h, color: p.door.color, canopy: p.door.canopy !== false, sill: p.door.sill ?? 0.15 };
       }
     }
     out.push({ id: p.id, art: p.art, x: e.ax + ux * along + e.nx * 0.12, y: p.y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, door });

@@ -29,8 +29,8 @@ export function plantEntrances(b: DistrictBuilder, signs: readonly PlacedSign[],
     const ry = Math.atan2(s.nx, s.nz); // the box's x axis runs along the wall
     const cx = d.x - origin.x;
     const cz = d.z - origin.z;
-    mg.box(glassOf(d.color), cx + s.nx * 0.14, 0.15 + d.h / 2, cz + s.nz * 0.14, d.w, d.h, 0.28, ry, false);
-    mg.box(concrete, cx + s.nx * 1.1, d.h + 0.3, cz + s.nz * 1.1, d.w + 2, 0.4, 2.2, ry, false);
+    mg.box(glassOf(d.color), cx + s.nx * 0.14, d.sill + d.h / 2, cz + s.nz * 0.14, d.w, d.h, 0.28, ry, false);
+    if (d.canopy) mg.box(concrete, cx + s.nx * 1.1, d.h + 0.3, cz + s.nz * 1.1, d.w + 2, 0.4, 2.2, ry, false);
   }
   adopt(b, mg.flush(b));
   return doors.length;

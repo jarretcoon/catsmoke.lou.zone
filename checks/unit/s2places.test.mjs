@@ -215,7 +215,8 @@ test('S2B-11 an entrance sits on its sign\'s wall, inside the wall, wide enough 
     const ring = outerOf(byId.get(p.way));
     assert.ok(ringDistance(ring, s.door.x, s.door.z) < 0.35, `${s.id}: the door is on the wall`);
     assert.ok(s.door.w >= 3 && s.door.w <= p.door.w + 1e-9, `${s.id}: door ${s.door.w.toFixed(1)} m`);
-    assert.ok(s.door.h >= 3 && s.door.h <= 5, `${s.id}: door height ${s.door.h}`);
+    assert.ok(s.door.h >= (s.door.canopy ? 3 : 2) && s.door.h <= 5, `${s.id}: door height ${s.door.h}`);
+    assert.ok(s.door.sill >= 0 && s.door.sill + s.door.h <= (s.door.canopy ? 5 : 4), `${s.id}: glass from ${s.door.sill} m to ${s.door.sill + s.door.h} m`);
     // both ends of the door are on the building's outline too (the wall is at least as long as the door)
     const ux = s.nz;
     const uz = -s.nx;
