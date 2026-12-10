@@ -53,7 +53,7 @@ type V3 = [number, number, number];
 export function mediterraneanLook(base: Look, rnd: () => number, area: number): Look {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length) % xs.length];
   const height = base.heightFrom === 'estimate' ? (area >= 900 ? 10.4 : area >= 400 ? 9 : 6) : base.height;
-  return { ...base, height, facade: 'stucco', wall: pick(MED_WALLS), roof: pick(MED_FLAT_ROOFS), lit: 0.35, gear: 0, plain: false, gable: false };
+  return { ...base, height, facade: 'med', wall: pick(MED_WALLS), roof: pick(MED_FLAT_ROOFS), lit: 0.35, gear: 0, plain: false, gable: false };
 }
 
 /** A quad of four points, wound so its front face looks along `n` whatever order the points came in. */
@@ -264,7 +264,7 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
  * nothing is painted, so no memory is added. Returns nothing.
  */
 function units(parts: Parts, edges: Edge[], H: number, base: [number, number, number], trim: [number, number, number], rnd: () => number): void {
-  const wall = part(parts, 'wall/stucco');
+  const wall = part(parts, 'wall/med');
   const paint = part(parts, 'paint');
   const off = 0.03;
   let last = -1;

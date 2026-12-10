@@ -67,9 +67,9 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   'way/1390842060': { modern: true, facade: 'shop', wall: 0xd8d2c4, roof: 0xe8e8e4, height: 5.2, lit: 0.6 },
   'way/1126369524': { modern: true, facade: 'shop', wall: 0xd9d3c6, roof: 0xe8e8e4, height: 5.2, lit: 0.6 },
   // the Spanish-style places keep the arcade kit, in the colours of their photos
-  'way/206891043': { modern: false, facade: 'stucco', wall: 0xe3b27e, roof: 0xb5532e, height: 7, lit: 0.5 }, // Brio: warm peach, red barrel tile
-  'way/206891033': { modern: false, facade: 'stucco', wall: 0xd9a45f, roof: 0xb5532e, height: 7, lit: 0.5 }, // Raiders Preview Center: ochre-orange arcade
-  'way/206891067': { modern: false, facade: 'stucco', wall: 0xc9a06b, roof: 0xa8613a, height: 10.4, lit: 0.45 }, // Texas de Brazil: tan, two storeys
+  'way/206891043': { modern: false, facade: 'med', wall: 0xe3b27e, roof: 0xb5532e, height: 7, lit: 0.5 }, // Brio: warm peach, red barrel tile
+  'way/206891033': { modern: false, facade: 'med', wall: 0xd9a45f, roof: 0xb5532e, height: 7, lit: 0.5 }, // Raiders Preview Center: ochre-orange arcade
+  'way/206891067': { modern: false, facade: 'med', wall: 0xc9a06b, roof: 0xa8613a, height: 10.4, lit: 0.45 }, // Texas de Brazil: tan, two storeys
 };
 
 /** Sleep Number is `building=hotel` in OSM (a shop mapped as a hotel): the generic chooser would make it a motel. Any hotel-tagged shop is a retail pad here. */

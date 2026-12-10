@@ -28,7 +28,7 @@ const frontOf = (i) => {
   return frontageOf(tileOf(i), o, areas, [], [], undefined, townSquareStyle(frontStreets(roads, o)));
 };
 const sq = (x, z, w, d) => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
-const KNOWN_KEYS = /^(wall\/stucco|wall\/garage|wall\/shop|wall\/glass|wall\/panel|wall\/board|roof|paint|steel|gear|shopglass|underside|ground\/[123](\/asphalt)?)$/;
+const KNOWN_KEYS = /^(wall\/stucco|wall\/med|wall\/garage|wall\/shop|wall\/glass|wall\/panel|wall\/board|roof|paint|steel|gear|shopglass|underside|ground\/[123](\/asphalt)?)$/;
 
 test('S2-1 the districts tile the site without a gap or an overlap, and the west edge is S1\'s east edge', () => {
   assert.equal(S2_IDS.length, S2_X.length - 1);
@@ -100,13 +100,13 @@ test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, 
   }
   // the facade picture the walls use is the kit's shared `stucco` one: the part key is the only thing that names it
   const f = frontOf(0);
-  assert.ok(f.parts.has('wall/stucco'), 'walls use the shared stucco picture');
+  assert.ok(f.parts.has('wall/med'), 'walls use the shared Town Square facade picture');
 });
 
 test('S2-5 a street front gets arches, tile, balconies or a pent roof, and a tower on a big block; a pad gets neither arcade nor tower', () => {
   const street = [{ pts: [[-30, 0], [90, 0]] }];
   const look = mediterraneanLook({ ...lookOf({ id: 'x', k: 'building', cls: 'retail', tags: {}, polys: [] }, 1800, 2, () => 0.5) }, rng(7), 1800);
-  assert.equal(look.facade, 'stucco');
+  assert.equal(look.facade, 'med');
   assert.ok(MED_WALLS.includes(look.wall));
   assert.equal(look.height, 10.4, 'a block with no height or floors in the map is estimated at two floors');
   const parts = new Map();

@@ -61,9 +61,9 @@ export const lin = (hex: number): [number, number, number] => [lin1(((hex >> 16)
 
 // ---------------------------------------------------------------- the look standard
 
-export type FacadeKind = 'shop' | 'glass' | 'stucco' | 'panel' | 'garage' | 'board';
+export type FacadeKind = 'shop' | 'glass' | 'stucco' | 'med' | 'panel' | 'garage' | 'board';
 /** The facade pictures repeat every [width, height] metres (u = metres along the wall, v = metres up; never world position). */
-export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [12, 8], glass: [12, 6.8], stucco: [12, 6.8], panel: [12, 8], garage: [12, 6.8], board: [2.4, 3.4] };
+export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [12, 8], glass: [12, 6.8], stucco: [12, 6.8], med: [12, 6.8], panel: [12, 8], garage: [12, 6.8], board: [2.4, 3.4] };
 
 export interface Look {
   name: string;

@@ -60,6 +60,43 @@ const GLOW_H = 128;
 const WARM = '#ffd9a0';
 const COOL = '#dfeaff';
 
+/**
+ * The Town Square facade (S2): two floors of windows 4 m apart, each in a light surround with a sill and a shadow under it, a 2 x 2 mullion cross, a lighter pane at the top where the
+ * sky shows, an arched head on every other upper window, and a string course between the floors. Near white like the stucco (the wall colour is the vertex colour), the surround
+ * a hair lighter than the wall and the sill shadow darker, so the colour carries and the relief reads. Painted here, from nothing: no photograph.
+ */
+function paintMed(g: Ctx, m: Pen, l: Pen, tw: number, th: number, seed: number, lit: (i: number, density: number) => boolean): void {
+  grain(g, MAP_W, MAP_H, [236, 232, 224], 16, seed);
+  const sx = MAP_W / tw;
+  const sy = MAP_H / th;
+  const arch = (cx: number, y0: number, w: number, color: string): void => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(cx * sx, (th - y0) * sy, (w / 2) * sx, (w / 2) * sy, 0, Math.PI, 0);
+    g.fill();
+  };
+  for (let f = 0; f < 2; f++) {
+    const y = f * 3.4;
+    m.rect(0, y + 3.1, tw, 0.08, '#aaa293');
+    m.rect(0, y + 3.18, tw, 0.22, '#fdfbf6');
+    for (let i = 0; i < 3; i++) {
+      const x = i * 4 + 1.2;
+      const arched = f === 1 && i % 2 === 0;
+      const gh = arched ? 1.15 : 1.7;
+      m.rect(x - 0.2, y + 0.82, 2.1, gh + 0.38, '#ffffff');
+      if (arched) arch(x + 0.85, y + 1.0 + gh, 2.1, '#ffffff');
+      m.rect(x - 0.34, y + 0.86, 2.38, 0.14, '#ffffff');
+      m.rect(x - 0.3, y + 0.62, 2.3, 0.24, '#a39b8c');
+      m.rect(x, y + 1.0, 1.7, gh, '#36444f');
+      if (arched) arch(x + 0.85, y + 1.0 + gh, 1.7, '#36444f');
+      m.rect(x, y + 1.0 + gh * 0.55, 1.7, gh * 0.45, '#4c5f70');
+      m.rect(x + 0.8, y + 1.0, 0.1, gh + (arched ? 0.85 : 0), '#e9e9e9');
+      m.rect(x, y + 1.0 + gh * 0.5, 1.7, 0.07, '#e9e9e9');
+      if (lit(i + f * 3, 0.3)) l.rect(x, y + 1.0, 1.7, gh, '#ffd9a0');
+    }
+  }
+}
+
 function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCanvasElement } {
   const tile = PICTURE_TILE[kind];
   const map = document.createElement('canvas');
@@ -129,6 +166,8 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
       m.rect(0, 3.28, tw, 0.2, '#b9b3a8');
       m.rect(0, 3.48, tw, 0.04, '#5d5a55');
     }
+  } else if (kind === 'med') {
+    paintMed(g, m, l, tw, th, seed, lit);
   } else if (kind === 'board') {
     // vertical board and batten (the Little Church of the West): 30 cm boards, a narrow batten over every second joint, near white so the wall colour carries
     grain(g, MAP_W, MAP_H, [238, 232, 226], 14, seed);
@@ -199,7 +238,7 @@ function sharedPictures(res: ResourceScope): Shared {
     return t;
   };
   const facade = new Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>();
-  for (const k of ['shop', 'glass', 'stucco', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) {
+  for (const k of ['shop', 'glass', 'stucco', 'med', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) {
     const p = paintFacade(k);
     facade.set(k, { map: tex(p.map, true), glow: tex(p.glow, true) });
   }
