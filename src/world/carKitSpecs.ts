@@ -42,7 +42,8 @@ export function limoKit(s: BodyNumbers): KitSpec {
       rz,
       top: [[rz, s.deck], [s.ws0, s.belt], [s.ws0 + 0.45, s.belt - 0.004], [fz - 0.7, s.belt - 0.05], [fz, s.nose + 0.1]],
       bot: [[rz, s.clear + 0.05], [rz + 0.5, s.clear + 0.01], [fz - 0.6, s.clear], [fz, s.clear + 0.02]],
-      half: [[rz, hw - 0.02], [rz + 0.5, hw], [fz - 0.5, hw], [fz, hw - 0.01]],
+      // the fenders swell a little over each wheel, the way the real body's flares do
+      half: [[rz, hw - 0.02], [rz + 0.35, hw], [s.wb - 0.45, hw + 0.01], [s.wb, hw + 0.03], [s.wb + 0.45, hw + 0.01], [s.wb + 0.95, hw], [s.wf - 0.95, hw], [s.wf - 0.45, hw + 0.01], [s.wf, hw + 0.03], [s.wf + 0.45, hw + 0.012], [fz - 0.35, hw - 0.01], [fz, hw - 0.04]],
       crown: [[rz, 0.004], [s.ws0, 0.004], [s.ws0 + 0.5, 0.03], [fz, 0.03]],
       rPlan: [0.2, 0.17],
       rTop: [0.1, 0.09],
