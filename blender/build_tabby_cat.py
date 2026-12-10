@@ -36,6 +36,9 @@ PROJECT_DIR = os.path.dirname(SCRIPT_DIR)
 GLB_OUT = os.path.join(PROJECT_DIR, "public", "models", "tabby_cat.glb")
 BLEND_OUT = os.path.join(SCRIPT_DIR, "tabby_cat.blend")
 PREVIEW_OUT = os.path.join(SCRIPT_DIR, "preview.png")
+# The coat the game shipped until 12-10 (warm golden brown), painted on the same mesh and UV layout, shown with `?coat=classic`.
+COAT_CLASSIC_OUT = os.path.join(PROJECT_DIR, "public", "models", "lou_coat_classic.webp")
+WRITE_CLASSIC = os.environ.get("LOU_NO_CLASSIC", "") != "1"
 
 FAST = os.environ.get("LOU_FAST", "") == "1"
 NO_RENDER = os.environ.get("LOU_NO_RENDER", "") == "1"
@@ -52,15 +55,16 @@ def log(*args):
 # Anatomy constants (Blender space, metres; cat faces -Y, left side of the cat is +X)
 # ---------------------------------------------------------------------------------------------
 HEAD_C = Vector((0.0, -0.262, 0.542))
-EYE_R = 0.0216              # Lou's eyes are big for his face
+EYE_R = 0.0200              # Lou's eyes are big for his face (12-10: 8% smaller, the 3/4 view showed saucers; the lids then sit flush)
 EYE_C = {1: Vector((0.053, -0.347, 0.556)), -1: Vector((-0.053, -0.347, 0.556))}  # 5 mm deeper than the old iris
 EYE_OUT_DEG = 15.0          # eyes face forward, splayed out a little
 # Upper-lid line (elevation of the lid edge on the front meridian, degrees). Lou's eyes are big, round and open (12-02:
 # lids raised from 38/31 so the green shows all round the pupil, no more permanent scowl); his right eye (-X) is still
 # a touch more closed than the left, as in the photos. src/catLook.ts mirrors these (blink angle = LID_UP_ELEV + 42 + 4).
-LID_UP_ELEV = {1: 55.0, -1: 49.0}
+# 12-10 (L1): almond, half-lidded (the face photo): the upper lid edge 7 degrees lower, the lower lid 8 degrees higher
+LID_UP_ELEV = {1: 48.0, -1: 43.0}
 LID_UP_TILT = 26.0
-LID_LO_ELEV = -42.0
+LID_LO_ELEV = -34.0
 LID_LO_TILT = 22.0
 
 # Muzzle (11/26 round 4, from Jarret's face photo): a longer wedge, not a round button. The nose leather sits
@@ -381,13 +385,14 @@ def create_ear(name, s):
     NR, NA = 13, 8
     # 12-02 (L5): broader at the base and a little shorter (was H 0.140, W 0.051): the tall narrow "elf" ears become the
     # wide, rounded-tip cat ears of the photos
-    H, W, D = 0.132, 0.062, 0.029
+    # 12-10 (L1): smaller and rounder (the photos' ears are about a third smaller than the "bat" ears of the 12-02 build)
+    H, W, D = 0.118, 0.057, 0.027
     bm = bmesh.new()
     rings = []
     inner = {}
     for k in range(NR):
         t = k / (NR - 1) * 0.965
-        w = W * (1.0 - t) ** 0.62 * (1.0 + 0.12 * math.sin(math.pi * t))
+        w = W * (1.0 - t) ** 0.52 * (1.0 + 0.12 * math.sin(math.pi * t))
         d = D * (1.0 - t) ** 0.85 + 0.0015
         c = d * 0.80 * (1.0 - smooth01(0.70, 0.97, t))
         yc = 0.014 * t * t
@@ -744,8 +749,12 @@ def tabby_spots(cu, cv, per_u, per_v, side_i, seed, ru0, ru1, elong, keep, size,
     return out
 
 
-def paint_lou(P, N, AO, M, roots):
+def paint_lou(P, N, AO, M, roots, coat="lou"):
     """Return (albedo sRGB (n,3), height (n,), lid colour) for texel positions P / normals N.
+
+    coat="lou" is the default coat (12-10, from the photos: a grey-olive brown agouti, warm tan only round the eyes and
+    on the flanks). coat="classic" is the coat the game shipped until then (warm golden brown), painted by the same code
+    on the same mesh and UV layout, written out as models/lou_coat_classic.webp and shown with `?coat=classic`.
 
     Lou's coat from Jarret's photos: warm brown-gold with salt-and-pepper ticking, a greyer head, spotted (broken
     mackerel) flanks over a darker spine, a big white belly patch between the hind legs, barred legs with dark
@@ -822,18 +831,30 @@ def paint_lou(P, N, AO, M, roots):
     # 12-02 (L1): the coat was a cool silver-grey (#372d23..#c8b797, mean #7f7259) with near-black stripes; the real Lou is
     # a warm brown agouti: gold-brown undercoat (#b8895a) ticked with a dark brown band (#5f4429), mean about #8a6a45.
     # The head and tail run a little cooler and greyer than the body (his face photo is olive-brown), never silver.
-    gold = lerp(col("#694b2e"), col("#b8895a"), tick)
-    grey = lerp(col("#5a4630"), col("#b39467"), tick)
+    new_coat = coat != "classic"
+    if new_coat:
+        # 12-10: the photos' coat: dark olive-brown bands (#4a4034) under pale grey-beige tips (#aa9d7e), a little cooler and
+        # greyer on the head, neck and tail; the warmth is kept for the tan round the eyes and the flank drift below
+        gold = lerp(col("#4a4034"), col("#a99c7e"), tick)
+        grey = lerp(col("#443c31"), col("#a0967a"), tick)
+    else:
+        gold = lerp(col("#694b2e"), col("#b8895a"), tick)
+        grey = lerp(col("#5a4630"), col("#b39467"), tick)
     grey_amt = np.clip(0.75 * w_head + 0.35 * w["neck"] + 0.30 * w["tail"], 0.0, 1.0)
     ground = lerp(gold, grey, grey_amt)
     back_dark = (1.0 - sstep(0.30, 1.35, theta)) * w["torso"]
     ground *= (1.0 + 0.10 * big - 0.18 * back_dark)[:, None]
     # warm rust/gold drift on the flanks and haunches (the lying photo: a ginger-gold wash between the dark spots)
     rust = np.clip(0.5 + 1.2 * fbm(P * 11.0, 2, 25), 0.0, 1.0) * np.clip(w["torso"] + 0.6 * w_leg, 0.0, 1.0) * sstep(0.2, 1.3, theta)
-    ground = lerp(ground, ground * np.array([1.08, 0.98, 0.84], np.float32), 0.28 * rust)
+    ground = lerp(ground, ground * np.array([1.08, 0.98, 0.84], np.float32), (0.36 if new_coat else 0.28) * rust)
     # stripes: dark brown, not black (#2a1c12 at about 75% strength where they are painted: see STRIPE_K below)
-    stripe_col = lerp(col("#2a1c12"), col("#3e2b1a"), np.clip(tick * 0.8, 0, 1))
-    STRIPE_K = 0.75
+    # (12-10: the photos' marks are near-black on the forehead and spots, 85% strength)
+    if new_coat:
+        stripe_col = lerp(col("#1b1510"), col("#2d241b"), np.clip(tick * 0.8, 0, 1))
+        STRIPE_K = 0.85
+    else:
+        stripe_col = lerp(col("#2a1c12"), col("#3e2b1a"), np.clip(tick * 0.8, 0, 1))
+        STRIPE_K = 0.75
     dark = np.zeros(n, np.float32)
 
     # ---- torso: spotted flanks in loose vertical rows, a dark spine line, cream underside, white belly patch
@@ -935,8 +956,13 @@ def paint_lou(P, N, AO, M, roots):
         (0.026, 0.030, -1.35, 0.50, 0.0022, 0.0028, 0.62, 6, 1.0),  # thin crown lines between and behind the bars
         (0.050, 0.048, -1.45, 0.45, 0.0026, 0.0030, 0.62, 7, 1.0),  # side-of-crown lines down to the nape
     ):
-        head_dark = np.maximum(head_dark, bar(*args))
-    solid = sstep(0.35, 0.60, v)                          # the forehead bars are solid, the crown lines broken
+        a = list(args)
+        if new_coat and a[7] in (1, 2, 3, 4):      # 12-10: the photo's forehead marks are thick black dashes: 40% wider, a touch longer
+            a[4] *= 1.40
+            a[5] *= 1.40
+            a[6] = 1.0
+        head_dark = np.maximum(head_dark, bar(*a))
+    solid = sstep(0.35, 0.60, v)                         # the forehead bars are solid, the crown lines broken
     head_dark *= solid + (1.0 - solid) * (0.30 + 0.70 * sstep(-0.45, -0.10, edge + 0.4 * warpA))
 
     # eye surroundings: a dark liner at the opening, warm tan round it (most below and at the inner corner)
@@ -954,7 +980,8 @@ def paint_lou(P, N, AO, M, roots):
         rel = P - e
         below = sstep(0.004, -0.010, rel[:, 2])
         inner_c = sstep(0.0, 0.020, -rel[:, 0] * s)
-        ring = (1.0 - sstep(0.029, 0.035 + 0.005 * below, de + 0.002 * warpB)) * sstep(0.0230, 0.0262, de)
+        de_r = de * (0.0216 / EYE_R)      # the ring was laid out for the 12-02 eye radius
+        ring = (1.0 - sstep(0.029, 0.035 + 0.005 * below, de_r + 0.002 * warpB)) * sstep(0.0230, 0.0262, de_r)
         tan = np.maximum(tan, ring * (0.22 + 0.55 * below + 0.30 * inner_c))
         corner = np.exp(-np.sum(((P - np.array((0.028 * s, -0.372, 0.546), np.float32)) / np.array((0.010, 0.02, 0.012), np.float32)) ** 2, 1))
         tan = np.maximum(tan, corner * 0.95)
@@ -1035,13 +1062,22 @@ def paint_lou(P, N, AO, M, roots):
     # 12-02 (L5): the backs are the same warm tabby brown as the head (they were a cool grey), and the insides lose the
     # wood-grain moire (a hard-contrast 3.8 mm anisotropic streak texture): a soft grey-pink skin with a faint, low
     # contrast hair grain, paler towards the rim where the tufts (build_ear_fur) grow
-    ear_back = lerp(col("#3a2b1e"), col("#9a7650"), 0.25 + 0.5 * tick)
+    ear_back = lerp(col("#3a2b1e"), col("#9a7650"), 0.25 + 0.5 * tick) if not new_coat else lerp(col("#2c261f"), col("#8b7f66"), 0.25 + 0.5 * tick)
     rgb = np.where(ear[:, None], ear_back, rgb)
     furnish = np.clip(0.5 + 0.55 * perlin(P * 330.0, 52) + 0.45 * fbm(P * 60.0, 2, 53), 0, 1)
     skin_c = lerp(col("#b79a92"), col("#cdb7ac"), furnish)                     # grey-pink skin
     rim_pale = sstep(0.25, 0.85, inner_ear) * (1.0 - sstep(0.85, 1.0, inner_ear))
     pale = lerp(skin_c, col("#e6dccd"), 0.25 + 0.35 * furnish * rim_pale)
+    if new_coat:
+        # 12-10 (L1): the photo's ears are grey-brown outside with a darker tip and rim, and pale grey FUR inside (not pink skin)
+        skin_c = lerp(col("#8f8a80"), col("#b4aea1"), furnish)
+        pale = lerp(skin_c, col("#d6d0c3"), 0.20 + 0.40 * furnish * rim_pale)
+        tip_dark = sstep(0.655, 0.725, z) * (1.0 - inner_ear)
+        rgb = np.where(ear[:, None], lerp(rgb, col("#241e18"), 0.55 * tip_dark[:, None]), rgb)
     rgb = lerp(rgb, pale, inner_ear)
+    if new_coat:
+        rim_dark = sstep(0.08, 0.22, inner_ear) * (1.0 - sstep(0.40, 0.60, inner_ear)) * ear
+        rgb = lerp(rgb, col("#2a231b"), 0.80 * rim_dark)
     rgb = lerp(rgb, col("#16110d"), dots * 0.95 * (~ear))
     rgb = lerp(rgb, col("#20171a"), mouth * (~ear))
     # baked occlusion for creases (mouth, toes, ear cups)
@@ -1156,6 +1192,23 @@ def bake_and_paint(body, roots):
     full[idx] = rgb
     full = full.reshape(TEX, TEX, 3)
     full, _ = dilate(full, cov, 20)
+
+    if WRITE_CLASSIC:
+        crgb, _ch, _cl = paint_lou(P.astype(np.float32), N.astype(np.float32), AO, M, roots, coat="classic")
+        cfull = np.zeros((TEX * TEX, 3), np.float32)
+        cfull[idx] = crgb
+        cfull, _ = dilate(cfull.reshape(TEX, TEX, 3), cov, 20)
+        cimg = bpy.data.images.new("LouCoatClassic", TEX, TEX, alpha=False)
+        cimg.colorspace_settings.name = "sRGB"
+        cpx = np.ones((TEX, TEX, 4), np.float32)
+        cpx[..., :3] = cfull
+        cimg.pixels.foreach_set(cpx.ravel())
+        scene.render.image_settings.file_format = "WEBP"
+        scene.render.image_settings.quality = 85
+        cimg.save_render(COAT_CLASSIC_OUT, scene=scene)
+        scene.render.image_settings.file_format = "PNG"     # the Cycles preview is a PNG
+        bpy.data.images.remove(cimg)
+        log("classic coat written", COAT_CLASSIC_OUT, "%.0f KB" % (os.path.getsize(COAT_CLASSIC_OUT) / 1e3))
     hfull = np.zeros(TEX * TEX, np.float32)
     hfull[idx] = height
     hfull = hfull.reshape(TEX, TEX)
@@ -1375,7 +1428,7 @@ def build_lids(lid_mat, rim_mat):
         obj.data.materials.append(lid_mat)
         obj.data.materials.append(rim_mat)
         sol = obj.modifiers.new("Solid", "SOLIDIFY")
-        sol.thickness = 0.0016 if part == "upper" else 0.0012
+        sol.thickness = 0.0011 if part == "upper" else 0.0009        # 12-10: was 0.0016 / 0.0012 (the lids read as brown bags)
         sol.offset = 1.0
         sol.material_offset_rim = 1
         sol.use_rim = True
@@ -1483,7 +1536,7 @@ def build_ear_fur(ears):
             fx = rnd.uniform(-0.65, 0.65)
             tz = rnd.uniform(0.006, 0.062)
             ln = rnd.uniform(0.020, 0.036)
-            base = Vector((0.054 * fx * s, 0.012 + 0.006 * (1 - abs(fx)), tz))
+            base = Vector((0.050 * fx * s, 0.012 + 0.006 * (1 - abs(fx)), tz))
             d = Vector((0.6 * fx * s + 0.3 * s, -0.5, 1.0)).normalized()
             pts = bezier_pts(base, base + d * ln * 0.4, base + d * ln * 0.75 + Vector((0.004 * s, 0, 0)),
                              base + d * ln + Vector((0.010 * s, -0.003, -0.002)), 4)
@@ -1496,7 +1549,7 @@ def build_ear_fur(ears):
             for j in range(4):
                 ln = ln0 * rnd.uniform(0.74, 1.12)
                 spread = (j - 1.5) * 0.26 + rnd.uniform(-0.08, 0.08)
-                base = Vector((0.054 * fx * s + 0.0020 * (j - 1.5), 0.0125 + 0.004 * (1 - abs(fx)), tz + 0.0020 * (j - 1.5)))
+                base = Vector((0.050 * fx * s + 0.0020 * (j - 1.5), 0.0125 + 0.004 * (1 - abs(fx)), tz + 0.0020 * (j - 1.5)))
                 # mostly up and a little forward, fanning gently: the outer ones lean out, the inner ones in
                 d = Vector((0.22 * fx * s + 0.10 * s + spread * 0.30 * s, -0.55, 1.0)).normalized()
                 pts = bezier_pts(base, base + d * ln * 0.38, base + d * ln * 0.74 + Vector((0.003 * s * (1 + spread), -0.002, 0)),

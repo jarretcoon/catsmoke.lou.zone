@@ -277,10 +277,11 @@ float louRing = 0.0;
   vec2 e = vMapUv * 2.0 - 1.0;
   float n = uPupil;
   // at night the pupil opens, but not to the old 0.52 (a black hole that ate most of the iris): 0.42 leaves a green iris
-  float w = mix(0.07, 0.42, n);
-  float hgt = mix(0.75, 0.64, n);
+  // 12-10: Lou's pupil in the photo is a wide black pill (a full oval, not a thin slit): by day 0.22 wide, still a vertical oval
+  float w = mix(0.22, 0.42, n);
+  float hgt = mix(0.78, 0.64, n);
   float yy = clamp(abs(e.y) / hgt, 0.0, 1.0);
-  float hw = w * pow(max(1.0 - yy * yy, 0.0), mix(1.0, 0.5, n));
+  float hw = w * pow(max(1.0 - yy * yy, 0.0), mix(0.62, 0.5, n));
   float dx = abs(e.x) - hw;
   float inY = step(abs(e.y), hgt);
   float soft = mix(0.016, 0.034, n);
@@ -617,8 +618,8 @@ export class CatLook {
     };
     // Lids: the upper lid closes by rotating about the eye's sideways axis (eyes splay out 15 degrees).
     // Lou's right eye (-X) is the squintier one, so it has less far to travel (Blender: LID_UP_ELEV - LID_LO_ELEV + 4,
-    // 55 + 42 + 4 = 101 vs 49 + 42 + 4 = 95 degrees; was 84 / 77 before the lids went up 12-02).
-    for (const [name, s, close] of [['Lid_L', 1, 101], ['Lid_R', -1, 95]] as const) {
+    // 48 + 34 + 4 = 86 vs 43 + 34 + 4 = 81 degrees since the almond eyes of 12-10 (was 101 / 95 from 12-02, 84 / 77 before).
+    for (const [name, s, close] of [['Lid_L', 1, 86], ['Lid_R', -1, 81]] as const) {
       const l = layer(name);
       if (!l) continue;
       const a = THREE.MathUtils.degToRad(15) * s;
