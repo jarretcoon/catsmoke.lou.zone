@@ -1,5 +1,5 @@
 [
-  { "id": "mall-east-north-day", "label": "Fashion Show mall: east wall north of the atrium doors, Abercrombie & Fitch, Aerie and Ann Taylor (day)", "time": "day", "tp": [-53.8, 0.3, -466.7], "cam": [-1.5708, 0.2, 8], "maxCalls": 874 },
-  { "id": "mall-east-south-day", "label": "Fashion Show mall: east wall south of the doors, Anthropologie, Artem Galerie, Bellami, Chico's, Crocs and Dr. Martens (day)", "time": "day", "tp": [-53.8, 0.3, -434.6], "cam": [-1.5708, 0.2, 9], "maxCalls": 922 },
-  { "id": "mall-east-south-night", "label": "Fashion Show mall: the east wall's south shops after dark (night)", "time": "night", "tp": [-53.8, 0.3, -434.6], "cam": [-1.5708, 0.2, 9], "maxCalls": 895 }
+  { "id": "mall-east-north-day", "label": "Fashion Show mall: east wall north of the atrium doors, Abercrombie & Fitch, Aerie and Ann Taylor (day)", "time": "day", "tp": [-53.8, 0.3, -466.7], "cam": [-1.5708, 0.2, 8], "maxCalls": 854 },
+  { "id": "mall-east-south-day", "label": "Fashion Show mall: east wall south of the doors, Anthropologie, Artem Galerie, Bellami, Chico's, Crocs and Dr. Martens (day)", "time": "day", "tp": [-53.8, 0.3, -434.6], "cam": [-1.5708, 0.2, 9], "maxCalls": 893 },
+  { "id": "mall-east-south-night", "label": "Fashion Show mall: the east wall's south shops after dark (night)", "time": "night", "tp": [-53.8, 0.3, -434.6], "cam": [-1.5708, 0.2, 9], "maxCalls": 875 }
 ]

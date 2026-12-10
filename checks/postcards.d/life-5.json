@@ -1,5 +1,5 @@
 [
-  {"id": "life-show-sphere-night", "label": "The Sphere's show door at night: two lines of people waiting between the belts, an usher where they meet", "time": "night", "tp": [176, 0.3, -333], "cam": [1.8, 0.2, 5], "maxCalls": 1072},
-  {"id": "life-show-sphere-day", "label": "The Sphere's show door by day: the same lines, fewer people", "time": "day", "tp": [176, 0.3, -333], "cam": [1.8, 0.2, 5], "maxCalls": 1204},
-  {"id": "life-show-box-night", "label": "The X Burlesque box office on the east Strip: a few people waiting at the window (night)", "time": "night", "tp": [20, 0.3, -33], "cam": [5.2, 0.15, 5], "maxCalls": 791}
+  {"id": "life-show-sphere-night", "label": "The Sphere's show door at night: two lines of people waiting between the belts, an usher where they meet", "time": "night", "tp": [176, 0.3, -333], "cam": [1.8, 0.2, 5], "maxCalls": 1080},
+  {"id": "life-show-sphere-day", "label": "The Sphere's show door by day: the same lines, fewer people", "time": "day", "tp": [176, 0.3, -333], "cam": [1.8, 0.2, 5], "maxCalls": 1211},
+  {"id": "life-show-box-night", "label": "The X Burlesque box office on the east Strip: a few people waiting at the window (night)", "time": "night", "tp": [20, 0.3, -33], "cam": [5.2, 0.15, 5], "maxCalls": 796}
 ]

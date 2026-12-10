@@ -13,7 +13,7 @@
       0.2,
       14
     ],
-    "maxCalls": 473
+    "maxCalls": 474
   },
   {
     "id": "sky-harmon-west-night",
@@ -45,7 +45,7 @@
       0.2,
       14
     ],
-    "maxCalls": 404
+    "maxCalls": 400
   },
   {
     "id": "sky-fashion-west-night",
@@ -61,7 +61,7 @@
       0.2,
       14
     ],
-    "maxCalls": 245
+    "maxCalls": 243
   },
   {
     "id": "sky-resorts-world-night",
@@ -77,7 +77,7 @@
       0.2,
       14
     ],
-    "maxCalls": 363
+    "maxCalls": 366
   },
   {
     "id": "sky-flamingo-east-night",
@@ -93,7 +93,7 @@
       0.2,
       14
     ],
-    "maxCalls": 362
+    "maxCalls": 352
   },
   {
     "id": "sky-tropicana-west-night",
@@ -109,6 +109,6 @@
       0.2,
       14
     ],
-    "maxCalls": 622
+    "maxCalls": 621
   }
 ]

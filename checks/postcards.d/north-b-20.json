@@ -14,7 +14,7 @@
       0.18,
       5
     ],
-    "maxCalls": 697
+    "maxCalls": 699
   },
   {
     "id": "linq-candy-martini-stand-day",
@@ -31,7 +31,7 @@
       0.15,
       4.2
     ],
-    "maxCalls": 1804
+    "maxCalls": 1806
   },
   {
     "id": "bazaar-giordanos-day",
@@ -48,6 +48,6 @@
       0.2,
       6
     ],
-    "maxCalls": 674
+    "maxCalls": 683
   }
 ]

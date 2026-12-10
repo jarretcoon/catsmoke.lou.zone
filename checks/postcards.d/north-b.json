@@ -13,7 +13,7 @@
       0.16,
       11
     ],
-    "maxCalls": 603
+    "maxCalls": 598
   },
   {
     "id": "palazzo-gate-night",
@@ -29,7 +29,7 @@
       0.16,
       11
     ],
-    "maxCalls": 679
+    "maxCalls": 670
   },
   {
     "id": "venetian-arcade-day",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 625
+    "maxCalls": 619
   },
   {
     "id": "venetian-arcade-night",
@@ -61,7 +61,7 @@
       0.12,
       9
     ],
-    "maxCalls": 719
+    "maxCalls": 684
   },
   {
     "id": "campanile-led-night",
@@ -77,6 +77,6 @@
       -0.25,
       14
     ],
-    "maxCalls": 660
+    "maxCalls": 653
   }
 ]

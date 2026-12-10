@@ -13,7 +13,7 @@
       0.1,
       12
     ],
-    "maxCalls": 683
+    "maxCalls": 687
   },
   {
     "id": "casino-royale-night",
@@ -29,7 +29,7 @@
       0.1,
       12
     ],
-    "maxCalls": 652
+    "maxCalls": 631
   },
   {
     "id": "harrahs-row-day",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 770
+    "maxCalls": 703
   },
   {
     "id": "harrahs-row-night",
@@ -61,7 +61,7 @@
       0.1,
       12
     ],
-    "maxCalls": 769
+    "maxCalls": 684
   },
   {
     "id": "dennys-pylon-day",
@@ -77,6 +77,6 @@
       -0.35,
       9
     ],
-    "maxCalls": 670
+    "maxCalls": 660
   }
 ]

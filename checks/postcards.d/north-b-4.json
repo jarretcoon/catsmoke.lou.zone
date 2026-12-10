@@ -13,7 +13,7 @@
       0.1,
       9
     ],
-    "maxCalls": 633
+    "maxCalls": 638
   },
   {
     "id": "caesars-colonnade-night",
@@ -29,7 +29,7 @@
       0.1,
       10
     ],
-    "maxCalls": 603
+    "maxCalls": 549
   },
   {
     "id": "forum-windows-day",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 590
+    "maxCalls": 569
   },
   {
     "id": "forum-windows-night",
@@ -61,7 +61,7 @@
       0.1,
       12
     ],
-    "maxCalls": 606
+    "maxCalls": 548
   },
   {
     "id": "caesars-roofs-day",
@@ -70,7 +70,7 @@
     "tp": [-12, 0.3, -100],
     "face": -1.5708,
     "cam": [1.3, 0.85, 125],
-    "maxCalls": 1025
+    "maxCalls": 1023
   },
   {
     "id": "caesars-roofs-night",
@@ -79,6 +79,6 @@
     "tp": [-12, 0.3, -100],
     "face": -1.5708,
     "cam": [1.3, 0.85, 125],
-    "maxCalls": 1006
+    "maxCalls": 977
   }
 ]
