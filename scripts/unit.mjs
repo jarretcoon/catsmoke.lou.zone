@@ -1548,10 +1548,12 @@ test('the lofted Escalade body: finite, the size of its spec, paint and glass an
   assert.ok(kitBounds(open.paint).tris <= kitBounds(closed.paint).tris, 'open, the cabin floor is dark instead of paint, the outside is the same');
 });
 
-test('every kit body (Escalade, Tahoe, Camry class): finite, the size of its spec, with paint, glass and dark parts', () => {
+test('every kit body (Escalade, Tahoe, Camry class, I-PACE, Ojai): finite, the size of its spec, with paint, glass and dark parts', () => {
   const SUV = { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08 };
   const SEDAN = { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1 };
-  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit]]) {
+  const IPACE = { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 };
+  const OJAI = { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05 };
+  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit], ['ipace', IPACE, KSPEC.ipaceKit], ['ojai', OJAI, KSPEC.ojaiKit]]) {
     for (const open of [false, true]) {
       const k = KIT.buildKitBody(spec(num), open);
       const b = kitBounds([...k.paint, ...k.glass, ...k.trim, ...k.bright, ...k.dark]);
@@ -1577,6 +1579,15 @@ test('a sedan on the kit: the rear glass follows its drawn rake, the pillars are
   const b = kitBounds([r]);
   assert.ok(b.finite && b.tris === 6, `a ridge is 6 triangles (${b.tris})`);
   near(b.z1 - b.z0, 2, 0.001, 'ridge length');
+});
+
+test('the I-PACE draws its fastback: the rear glass line runs forward as it rises, from the hatch base to the roof', () => {
+  const IPACE = { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 };
+  const spec = KSPEC.ipaceKit(IPACE);
+  const zs = spec.green.rearTable.map((p) => p[1]);
+  for (let i = 1; i < zs.length; i++) assert.ok(zs[i] > zs[i - 1], 'the rear glass line runs forward as it rises');
+  near(zs[0], IPACE.rw0, 1e-9, 'it starts at the hatch base');
+  near(zs[zs.length - 1], IPACE.rw1, 1e-9, 'and ends at the roof');
 });
 
 test('the lofted body faces outward: the paint skin points away from the car, and the glass sits behind the paint line', () => {

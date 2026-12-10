@@ -138,6 +138,125 @@ export function suvKit(s: BodyNumbers): KitSpec {
 }
 
 /**
+ * Waymo's Jaguar I-PACE: an electric crossover coupe, 4.68 m long on a 2.99 m wheelbase. A short front overhang, a low nose with a hood that
+ * rises to a long raked screen, the roof arching back and falling into a cut-off hatch with a lip spoiler, a black sill swoosh, big black wheels
+ * in tight round arches.
+ */
+export function ipaceKit(s: BodyNumbers): KitSpec {
+  const hw = s.W / 2;
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  const role = (c: THREE.Vector3, n: THREE.Vector3): Role => {
+    if (n.y < -0.45) return 'trim';
+    if (Math.abs(n.z) < 0.6 && c.y < s.clear + 0.1) return 'trim'; // the black sill
+    return 'paint';
+  };
+  return {
+    tub: {
+      fz,
+      rz,
+      top: [[rz, s.deck - 0.03], [s.rw0 + 0.15, s.deck], [s.posts[0], s.belt + 0.03], [s.ws0, s.belt], [s.ws0 + 0.3, s.belt - 0.004], [fz - 0.55, s.belt - 0.1], [fz, s.nose + 0.02]],
+      bot: [[rz, s.clear + 0.08], [rz + 0.4, s.clear + 0.02], [fz - 0.5, s.clear], [fz, s.clear + 0.05]],
+      half: [[rz, hw - 0.08], [rz + 0.3, hw - 0.02], [s.wb - 0.4, hw + 0.004], [s.wb, hw + 0.026], [s.wb + 0.4, hw + 0.004], [s.wb + 0.8, hw], [s.wf - 0.8, hw], [s.wf - 0.4, hw + 0.004], [s.wf, hw + 0.026], [s.wf + 0.4, hw + 0.008], [fz - 0.3, hw - 0.04], [fz, hw - 0.12]],
+      crown: [[rz, 0.012], [s.rw0, 0.012], [s.ws0, 0.004], [s.ws0 + 0.5, 0.03], [fz, 0.04]],
+      rPlan: [0.24, 0.24],
+      rTop: [0.08, 0.1],
+      rBot: [0.09, 0.12],
+      cBot: 0.06,
+      cTop: 0.1,
+      bulge: 0.016,
+      seams: [0.46, 0.8],
+      arches: [{ z: s.wf, r: s.wr + 0.04, y: s.wr }, { z: s.wb, r: s.wr + 0.04, y: s.wr }],
+      stations: [s.ws0, s.rw0, s.ws0 + 0.3],
+      role,
+      cabin: { z0: s.rw0 - 0.05, z1: s.ws0 + 0.05, hw: hw - s.tumble - 0.02 },
+    },
+    green: {
+      belt: s.belt,
+      roof: s.roof,
+      ws0: s.ws0,
+      ws1: s.ws1,
+      rw0: s.rw0,
+      rw1: s.rw1,
+      hw: hw - s.tumble,
+      taper: s.taper,
+      rFront: 0.2,
+      rRear: 0.16,
+      rRoof: 0.14,
+      crown: 0.035,
+      sill: 0.05,
+      header: 0.06,
+      posts: s.posts.map((z) => ({ z, w: 0.1 })),
+      frontArc: 0.1,
+      // the roof arches over the front seats and falls in one long fastback line to the base of the hatch
+      rearTable: [[s.belt, s.rw0], [s.belt + 0.09, s.rw0 + 0.2], [s.belt + 0.22, s.rw0 + 0.62], [s.belt + 0.35, s.rw0 + 1.05], [s.belt + 0.47, s.rw0 + 1.5], [s.roof - 0.015, s.rw1 - 0.1], [s.roof, s.rw1]],
+      pillarDark: true,
+      rearGlass: true,
+      inset: 0.014,
+      wall: 0.035,
+    },
+  };
+}
+
+/**
+ * The Zeekr-built Waymo Ojai: a capsule minivan with a short blunt nose, a deeply raked screen, a tall flat roof, a near-vertical tail, big
+ * round corners, no B pillar to speak of and a black lower fascia, on dark covered wheels pushed out to the corners.
+ */
+export function ojaiKit(s: BodyNumbers): KitSpec {
+  const hw = s.W / 2;
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  const role = (c: THREE.Vector3, n: THREE.Vector3): Role => {
+    if (n.y < -0.45) return 'trim';
+    if (Math.abs(n.z) < 0.6 && c.y < s.clear + 0.12) return 'trim'; // the sill
+    return 'paint';
+  };
+  return {
+    tub: {
+      fz,
+      rz,
+      top: [[rz, s.deck - 0.04], [s.rw0 + 0.1, s.deck], [s.ws0 - 0.2, s.belt], [s.ws0, s.belt], [s.ws0 + 0.2, s.belt - 0.008], [fz - 0.3, s.belt - 0.04], [fz, s.nose]],
+      bot: [[rz, s.clear + 0.06], [rz + 0.4, s.clear + 0.02], [fz - 0.5, s.clear], [fz, s.clear + 0.05]],
+      half: [[rz, hw - 0.1], [rz + 0.3, hw - 0.02], [s.wb - 0.4, hw + 0.004], [s.wb, hw + 0.02], [s.wb + 0.4, hw + 0.004], [s.wb + 0.8, hw], [s.wf - 0.8, hw], [s.wf - 0.4, hw + 0.004], [s.wf, hw + 0.02], [s.wf + 0.4, hw + 0.004], [fz - 0.3, hw - 0.06], [fz, hw - 0.14]],
+      crown: [[rz, 0.01], [s.rw0, 0.01], [s.ws0, 0.004], [fz, 0.02]],
+      rPlan: [0.3, 0.32],
+      rTop: [0.14, 0.12],
+      rBot: [0.12, 0.14],
+      cBot: 0.08,
+      cTop: 0.12,
+      bulge: 0.012,
+      seams: [0.5],
+      arches: [{ z: s.wf, r: s.wr + 0.05, y: s.wr }, { z: s.wb, r: s.wr + 0.05, y: s.wr }],
+      stations: [s.ws0, s.rw0, s.ws0 + 0.2],
+      role,
+      cabin: { z0: s.rw0 - 0.05, z1: s.ws0 + 0.05, hw: hw - s.tumble - 0.02 },
+    },
+    green: {
+      belt: s.belt,
+      roof: s.roof,
+      ws0: s.ws0,
+      ws1: s.ws1,
+      rw0: s.rw0,
+      rw1: s.rw1,
+      hw: hw - s.tumble,
+      taper: s.taper,
+      rFront: 0.34,
+      rRear: 0.3,
+      rRoof: 0.22,
+      crown: 0.03,
+      sill: 0.05,
+      header: 0.06,
+      posts: s.posts.map((z, i) => ({ z, w: i === 0 ? 0.06 : 0.09 })),
+      frontArc: 0.1,
+      pillarDark: true,
+      rearGlass: true,
+      inset: 0.014,
+      wall: 0.035,
+    },
+  };
+}
+
+/**
  * A mid-size four-door sedan (Toyota Camry class): a long low hood, a raked screen, a roof that falls to a short trunk, wide round-cornered
  * ends, 18 inch wheels in round arches.
  */
