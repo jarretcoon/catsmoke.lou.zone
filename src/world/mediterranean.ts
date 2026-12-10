@@ -987,6 +987,8 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
             quad(paint, [P(a - ft, yb - 0.1, 0.075), P(a, yb - 0.1, 0.075), P(a, yt, 0.075), P(a - ft, yt, 0.075)], n, trim);
             quad(paint, [P(c, yb - 0.1, 0.075), P(c + ft, yb - 0.1, 0.075), P(c + ft, yt, 0.075), P(c, yt, 0.075)], n, trim);
           }
+          // a small triangular pediment over each window of the plain arcade fronts (the photo S2/town-square-las-vegas/11: arched and triangular heads)
+          if (b.type === 'arcade' && !tall) fan(paint, P(a - ft - 0.1, yt + ft, 0.09), [P(c + ft + 0.1, yt + ft, 0.09), P(uc, yt + ft + 0.42, 0.09)], n, trim);
           // the sill, and a mullion cross
           quad(paint, [P(a - ft - 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.02, 0.11), P(a - ft - 0.1, yb - 0.02, 0.11)], n, trim);
           quad(steel, [P(uc - 0.03, yb, 0.08), P(uc + 0.03, yb, 0.08), P(uc + 0.03, yt - (tall ? ww / 2 : 0), 0.08), P(uc - 0.03, yt - (tall ? ww / 2 : 0), 0.08)], n, iron);
@@ -1042,7 +1044,19 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
         }
       }
       // the roofline of each type
-      if (b.type === 'carved-yellow' || b.type === 'brown-carved') {
+      // a row of scroll brackets (a block over a smaller one) under the eave of the plain arcade and the carved fronts (the photo S2/town-square-las-vegas/11: big cream brackets under the cornice)
+      if (b.type === 'arcade' || b.type === 'carved-yellow' || b.type === 'brown-carved') {
+        const bc = shade(trim, 0.96);
+        const by = b.type === 'arcade' ? H - 0.95 : H - 1.05;
+        for (let q = 0; q * 2.0 + 1.0 < w; q++) {
+          const cp = P(u0 + 1.0 + q * 2.0, 0, 0.32);
+          addBox(paint, cp[0], by, cp[2], 0.3, 0.5, 0.42, yaw, bc);
+          addBox(paint, cp[0], by - 0.25, cp[2], 0.18, 0.26, 0.28, yaw, shade(bc, 0.9));
+        }
+      }
+      if (b.type === 'arcade') {
+        addBox(paint, P((u0 + u1) / 2, 0, 0.3)[0], H - 0.4, P((u0 + u1) / 2, 0, 0.3)[2], w + 0.1, 0.35, 0.66, yaw, trim);
+      } else if (b.type === 'carved-yellow' || b.type === 'brown-carved') {
         addBox(paint, P((u0 + u1) / 2, 0, 0.3)[0], H - 0.55, P((u0 + u1) / 2, 0, 0.3)[2], w + 0.3, 0.45, 0.7, yaw, b.type === 'carved-yellow' ? acc : trim);
       } else if (b.type === 'stepped-gable') {
         for (let s = 0; s < 3; s++) {
