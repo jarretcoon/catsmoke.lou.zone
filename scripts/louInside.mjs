@@ -19,8 +19,14 @@ export function louInsideNames() {
 export function louInsideOne(name) {
   const OPEN = ['moto']; // a rider on a bike has no roof to be under
   const SLICE = 0.14; // the top slice of his mesh: the ear tips and the head
+  const PHASES = 5; // moments of the Drive loop that are measured, PHASE_DT apart
+  const PHASE_DT = 0.07;
   const g = window.__game;
   g.camFree(null);
+  // the airport's clock: the scripted shuttle can be boarded only while it stands at a stop, so it is pinned to the middle of its wait at the first stop
+  // (the schedule runs on the sim clock, and what the kinds before it spent moves it: the first version of this found it mid-loop whenever it was
+  // given a fraction of a second more); every other kind runs on the real airport clock
+  if (window.__airport) window.__airport.t = name === 'Airport shuttle' && window.__airport.shuttle ? window.__airport.shuttle.atA + 3 : -1;
   g.world.setTimePreset('day');
   g.wanted?.clearAll?.();
   g.world.setFarTraffic?.(0);
@@ -33,6 +39,12 @@ export function louInsideOne(name) {
     key('KeyG');
     g.advance(0.5);
   }
+  // A flop ([Z]) and the getting up ([Z] again) before every one: a player is often found in a car right after one, and getting up that way once left
+  // Lou's body 0.12 m up for good (the flop lifts it, only the flop's own end put it back), which put his head through the roofs of the low cars.
+  key('KeyZ');
+  g.advance(1.2);
+  key('KeyZ');
+  g.advance(0.3);
   const tc = g.world.trafficVehicles.find((c) => (c.label ?? c.kind ?? 'unlabeled vehicle') === name && !c.hijacked);
   if (!tc) return { name, problems: ['is not in the world any more'] };
   if (tc.kind) {
@@ -130,39 +142,49 @@ export function louInsideOne(name) {
     }
     return best;
   };
-  // Lou's skinned mesh, as drawn
-  const verts = [];
-  g.catHolder.updateMatrixWorld(true);
-  g.catHolder.traverse((m) => {
-    if (m.isSkinnedMesh) m.skeleton.update();
-  });
-  g.catHolder.traverse((m) => {
-    if (!m.isSkinnedMesh || !m.visible || !m.geometry?.attributes.position) return;
-    const n = m.geometry.attributes.position.count;
-    for (let i = 0; i < n; i++) {
-      const v = new V3();
-      m.getVertexPosition(i, v);
-      verts.push(v.applyMatrix4(m.matrixWorld));
+  // Lou's skinned mesh, as drawn, at one moment of the Drive loop: how high his head stands and how many of its top vertices have no vehicle above them
+  const measure = () => {
+    const verts = [];
+    g.catHolder.updateMatrixWorld(true);
+    g.catHolder.traverse((m) => {
+      if (m.isSkinnedMesh) m.skeleton.update();
+    });
+    g.catHolder.traverse((m) => {
+      if (!m.isSkinnedMesh || !m.visible || !m.geometry?.attributes.position) return;
+      const n = m.geometry.attributes.position.count;
+      for (let i = 0; i < n; i++) {
+        const v = new V3();
+        m.getVertexPosition(i, v);
+        verts.push(v.applyMatrix4(m.matrixWorld));
+      }
+    });
+    if (!verts.length) return null;
+    let maxY = -Infinity;
+    for (const v of verts) if (v.y > maxY) maxY = v.y;
+    const slice = verts.filter((v) => v.y > maxY - SLICE);
+    const step = Math.max(1, Math.floor(slice.length / 80));
+    const r = { maxY, sampled: 0, open: 0, gap: Infinity, first: null };
+    for (let i = 0; i < slice.length; i += step) {
+      const v = slice[i];
+      const hit = above(v.x, v.y, v.z);
+      r.sampled++;
+      if (hit === null) {
+        r.open++;
+        r.first ??= [+(v.x - cp.x).toFixed(2), +(v.y - cp.y).toFixed(2), +(v.z - cp.z).toFixed(2)];
+      } else r.gap = Math.min(r.gap, hit - v.y);
     }
-  });
-  if (!verts.length) return { name, problems: ['Lou has no skinned mesh to measure'] };
-  let maxY = -Infinity;
-  for (const v of verts) if (v.y > maxY) maxY = v.y;
-  const slice = verts.filter((v) => v.y > maxY - SLICE);
-  const step = Math.max(1, Math.floor(slice.length / 80));
-  let sampled = 0;
-  let open = 0;
-  let gap = Infinity;
-  let first = null;
-  for (let i = 0; i < slice.length; i += step) {
-    const v = slice[i];
-    const hit = above(v.x, v.y, v.z);
-    sampled++;
-    if (hit === null) {
-      open++;
-      first ??= [+(v.x - cp.x).toFixed(2), +(v.y - cp.y).toFixed(2), +(v.z - cp.z).toFixed(2)];
-    } else gap = Math.min(gap, hit - v.y);
+    return r;
+  };
+  // The Drive loop moves his head by up to 3 cm (measured over 8 s: a sedan 1.7, a sport 3.0, a taxi 1.4) with a period of about 0.3 s: take five
+  // moments of it, 0.07 s apart, and judge the worst one (the most vertices out, then the highest head).
+  let worst = null;
+  for (let k = 0; k < PHASES; k++) {
+    if (k) g.advance(PHASE_DT);
+    const m = measure();
+    if (!m) return { name, problems: ['Lou has no skinned mesh to measure'] };
+    if (!worst || m.open > worst.open || (m.open === worst.open && m.maxY > worst.maxY)) worst = m;
   }
+  const { maxY, sampled, open, gap, first } = worst;
   const problems = [];
   if (!OPEN.includes(name) && open > 0) {
     problems.push(`${open} of ${sampled} vertices of the top of Lou's head stand out through the roof (first at ${first.join(', ')} from the vehicle's origin; his head top is ${(maxY - cp.y).toFixed(2)} m up)`);
