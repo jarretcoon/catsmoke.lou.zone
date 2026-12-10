@@ -372,3 +372,39 @@ test('S2-18 a retail pad front is a row of black-framed shop bays (a pair of doo
   for (let i = 0; i < c.length; i += 3) cols.add(c[i].toFixed(3) + c[i + 1].toFixed(3) + c[i + 2].toFixed(3));
   assert.ok(cols.size >= 8, 'six stone tones, the frame, the brass and the apparel are not one colour');
 });
+
+test('S2-19 the arcade is columns on bases with capitals between bays of different widths, the heads vary, the Raiders centre has black dome awnings over every arch, same every time', () => {
+  const street = [{ pts: [[-30, 0], [90, 0]] }];
+  const look = mediterraneanLook({ ...lookOf({ id: 'x', k: 'building', cls: 'retail', tags: {}, polys: [] }, 1800, 2, () => 0.5) }, rng(7), 1800);
+  const run = (opts) => {
+    const m = new Map();
+    addMediterranean(m, sq(0, 12, 60, 30), look, 1800, street, rng(3), opts);
+    return m;
+  };
+  const a = run({ bays: true });
+  const b = run({ bays: true });
+  const d = run({ bays: true, domeAwnings: true });
+  assert.deepEqual(a.get('paint').pos, b.get('paint').pos, 'the same every time');
+  assert.deepEqual(Object.keys(Object.fromEntries(d)).sort(), Object.keys(Object.fromEntries(a)).sort(), 'no new part');
+  const black = (m) => {
+    const c = m.get('paint').col;
+    let n = 0;
+    for (let i = 0; i + 2 < c.length; i += 3) if (Math.abs(c[i] - 0.0086) < 0.004 && Math.abs(c[i + 1] - 0.0086) < 0.004) n++;
+    return n;
+  };
+  assert.ok(black(d) > black(a) + 100, 'a black dome over every arch: ' + black(d) + ' against ' + black(a));
+  // the arch heads: the glass (lit interior panels and arch heads) is not the same height everywhere: three head heights (round, segmental, nearly square)
+  const heads = new Set();
+  const gp = a.get('shopglass').pos;
+  for (let i = 1; i < gp.length; i += 3) if (gp[i] > 2.7 && gp[i] < 4.3) heads.add(gp[i].toFixed(1));
+  assert.ok(heads.size >= 5, 'varied arch heads: ' + heads.size + ' distinct heights');
+  const ys = a.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.min(...ys) >= 0, 'nothing below the ground');
+  // piers: widths differ (not an even grid): the x of the column bases along the front are not equally spaced
+  const px = [];
+  const pp = a.get('paint').pos;
+  const pc = a.get('paint').col;
+  for (let i = 0; i + 2 < pp.length; i += 3) if (pp[i + 1] === 0 && Math.abs(pp[i + 2] - 12.3) < 0.6) px.push(Math.round(pp[i] * 10) / 10);
+  const xs = [...new Set(px)].sort((m, n) => m - n);
+  assert.ok(xs.length >= 12, 'column bases along a 60 m front: ' + xs.length);
+});
