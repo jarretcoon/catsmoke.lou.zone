@@ -8,6 +8,9 @@
 // about the visitor is stored: no IP, no user agent, no IDs or cookies. Cloudflare's country code is the only
 // thing added here.
 //
+// POST /api/load takes one tiny anonymous load ping from public/boot.js (a load started, reached Ready, or was left before Ready) and writes it to
+// the dataset "catsmoke_loads" (PR previews: "catsmoke_loads_preview"); same rules.
+//
 // POST /api/error takes one anonymous crash report from public/boot.js (the game's own code threw, or it could not
 // start) and writes it to the dataset "catsmoke_errors" (PR previews: "catsmoke_errors_preview"). Same rules as the
 // stats: every field is checked against what boot.js sends and clamped, nothing about the visitor is stored (no IP, no
@@ -42,6 +45,7 @@ interface Fetcher {
 interface Env {
   STATS?: AnalyticsEngineDataset;
   ERRORS?: AnalyticsEngineDataset;
+  LOADS?: AnalyticsEngineDataset;
   ASSETS: Fetcher;
 }
 
@@ -239,11 +243,59 @@ async function handleError(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }
 
+// Load pings (public/boot.js loadPing; README "Load counts"): one tiny anonymous ping when a load of the page starts, one when it reaches Ready (or shows
+// the "can't start" card: failed) and one when it is left before either, so the loads a phone killed (it says nothing as it dies) are the starts that sent
+// none of the other three. Same rules as the
+// crash reports: every field is checked against what boot.js sends, nothing about the visitor is stored (no IP, no user agent, no IDs).
+//   index1   event: start | ready | failed | left
+//   blob1    schema "l1"; blob2 game version; blob3 event; blob4 device class; blob5 browser family; blob6 system family
+//   blob7    time since the link: 0-3s | 3-6s | 6-10s | 10-20s | 20-40s | 40s+ ("" for a start)
+//   blob8    country (ISO code from Cloudflare, "XX" if unknown: LOAD_COUNTRY false stores "XX"); blob9 site: live | preview
+//   double1  1 (count with SUM(_sample_interval * double1))
+const LOAD_COUNTRY = true;
+const LOAD_EVENTS = ['start', 'ready', 'failed', 'left'] as const;
+const LOAD_TIMES = ['0-3s', '3-6s', '6-10s', '10-20s', '20-40s', '40s+'] as const;
+async function handleLoad(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
+  const text = await readSmallBody(request);
+  if (text === null) return new Response(null, { status: 413 });
+  let r: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('not an object');
+    r = parsed as Record<string, unknown>;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  const ev = pick(r.ev, LOAD_EVENTS);
+  if (r.s !== 1 || !ev) return new Response(null, { status: 400 });
+  const version = typeof r.ver === 'string' && /^[0-9a-z]{4,16}$/i.test(r.ver) ? r.ver.toLowerCase() : '';
+  const country = (request as Request & { cf?: { country?: unknown } }).cf?.country;
+  const host = new URL(request.url).hostname;
+  env.LOADS?.writeDataPoint({
+    indexes: [ev],
+    blobs: [
+      'l1',
+      version,
+      ev,
+      pick(r.dev, ENUMS.dev),
+      pick(r.br, ERROR_ENUMS.br),
+      pick(r.os, ERROR_ENUMS.os),
+      ev === 'start' ? '' : pick(r.t, LOAD_TIMES),
+      LOAD_COUNTRY && typeof country === 'string' && /^[A-Z0-9]{2}$/.test(country) ? country : 'XX',
+      host === LIVE_HOST ? 'live' : 'preview',
+    ],
+    doubles: [1],
+  });
+  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     if (pathname === '/api/stats') return handleStats(request, env);
     if (pathname === '/api/error') return handleError(request, env);
+    if (pathname === '/api/load') return handleLoad(request, env);
     if (pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
     // Only /api/* is routed here, but if anything else ever arrives, serve it exactly as the assets would.
     return env.ASSETS.fetch(request);

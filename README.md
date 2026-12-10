@@ -97,6 +97,37 @@ curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine
 
 The field order is listed at the top of `worker/index.ts`.
 
+## Load counts
+
+To know how many loads of the game work, `public/boot.js` sends up to two tiny anonymous pings per load of the page
+(`POST /api/load` → `worker/index.ts` `handleLoad` → Analytics Engine dataset `catsmoke_loads`, kept for three months; PR
+previews write to `catsmoke_loads_preview`): `start` when the load starts, and one of `ready` (the load reached "Ready"; this is
+the stats' "time to Ready" moment), `failed` (it showed the "can't start" card) or `left` (the page was left before either).
+A load of a phone that the browser killed sends nothing as it dies, so it is the `start` with no second ping: **lost = started
+- ready - failed - left** (and the next load of that page also reports it, with the step it had reached, as a crash report
+below).
+
+**What's sent** per ping: the event, the game version, the kind of device (desktop, phone or tablet), the browser and system
+family (like "safari" and "ios", never the user agent), for `ready`, `failed` and `left` roughly how long the load took (in
+buckets like "6-10s"), and the country Cloudflare adds. **What isn't**: no IP address, no user agent, no id of any kind (the
+random id of a load stays in the browser, nothing in the ping can tie the two pings of a load, or two loads, together: the
+count of lost loads is a subtraction), nothing about the visitor. The version, the device and the time are the same `EXTRAS`
+switches as the crash reports below; the country is `LOAD_COUNTRY` in `worker/index.ts`. Do Not Track, Global Privacy Control
+or `?stats=0` send nothing; dev servers and the PR check send nothing unless asked with `?stats=1`. The field order is listed
+above `handleLoad` in `worker/index.ts`; its tests are in `checks/unit/crash-report.test.mjs`.
+
+Reading the numbers (the API token with **Account Analytics Read** as above) is one command that prints, for the last day or
+any number of hours or days, the loads that started, reached Ready, failed, were left and were lost, the lost loads by the step
+they stopped at, and the crash cards by kind, per game version and device class:
+
+```sh
+CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/crash-summary.mjs 24h
+CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... node scripts/crash-summary.mjs 7d --site preview
+```
+
+In the Cloudflare dashboard the same data is under **Workers & Pages → Analytics Engine** (or **Storage & Databases →
+Analytics Engine**): the datasets `catsmoke_loads` and `catsmoke_errors`, queried with the SQL API.
+
 ## Crash reports
 
 When the game's own code throws, or the game can't start, it sends one small anonymous crash report
@@ -111,10 +142,14 @@ start" card and which one), the game version, the kind of device, the browser an
 "chrome" and "windows", never the user agent itself), the graphics setting, the maker of the graphics card
 (like "nvidia", never the model), and how far the page got (loading, title screen or playing). Cloudflare
 adds the country. A page the browser kills while it loads (an out-of-memory or graphics crash on a phone says nothing
-as it goes) is reported by the next load of the same tab: the game keeps the loading step it has reached (`markStage` in
-`src/fatal.ts`, a few labels of our own like `strip-7`, in this tab's session storage) and `public/boot.js` sends
-"the page was lost while loading, after: strip-7" as a `crash` report, once, if the last load was not left normally and
-had not reached "Ready". It is the same "how far the page got" switch.
+as it goes) is reported by a later load: the game keeps the loading step each load has reached (`markStage` in
+`src/fatal.ts`, a few labels of our own like `strip-7`) in local storage (`cs-loads`: the last six loads, each a random id made
+on the spot, the step, finished or not, in the background or not, and when; iOS drops session storage when it kills a
+page's web process, so it is not session storage), and holds a Web Lock named after the id while it loads. A later load that
+finds an earlier one that had not reached "Ready" or the "can't start" card, was not left normally (`pagehide`) and whose lock is
+gone (the lock is what tells a killed page from another tab that is still loading; without Web Locks a load silent for 30 s counts)
+sends "the page was lost while loading, after: strip-7" as a `crash` report, once for each such load. It is the same "how far the
+page got" switch.
 
 Six of those are extras beyond the error text, the browser family, the system family and the graphics card maker,
 and each is one switch: the game version, the kind of device, the graphics setting, how far the page got and the
@@ -146,14 +181,14 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
 `main` is protected: changes land only through a pull request whose required checks pass (**Game check**, below, and
 **Workers Builds: catsmoke-lou-zone**), and merging deploys the live site.
 
-- Every pull request gets a preview build from Cloudflare (a link in the PR); previews write their stats and crash reports to
-  `catsmoke_stats_preview` and `catsmoke_errors_preview`, never the real numbers.
+- Every pull request gets a preview build from Cloudflare (a link in the PR); previews write their stats, load pings and crash reports to
+  `catsmoke_stats_preview`, `catsmoke_loads_preview` and `catsmoke_errors_preview`, never the real numbers.
 - Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
   under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
   build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
 - To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare
   dashboard (the Worker's Deployments tab) while the revert goes through.
-- Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats and crash report datasets (see
+- Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats, load and crash report datasets (see
   `wrangler.jsonc`).
 
 ## Checks

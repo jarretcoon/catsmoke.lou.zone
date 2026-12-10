@@ -369,7 +369,7 @@ export function loadingDone(): void {
 /** Loading can't finish (Lou's model wouldn't download or parse): the progress text must stop overwriting the message. */
 export function loadingFailed(): void {
   progress.done = true;
-  markStage('ready'); // the card says what failed: the next load is not "lost"
+  markStage('failed'); // the card says what failed (and is reported as such): the next load is not "lost", and it did not reach Ready either
   document.getElementById('title-screen')?.classList.add('is-failed');
 }
 

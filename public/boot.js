@@ -160,7 +160,7 @@
   }
 
   /** kind: js | promise | frame | fatal. For a fatal, `fatal` is the card's kind (files, webgl, old, model, crash). */
-  function crashReport(kind, fatal, message, where, stack) {
+  function crashReport(kind, fatal, message, where, stack, repeat) {
     try {
       if (reportsSent >= 5 || !reportingOn()) return;
       var frames = framesOf(stack);
@@ -170,7 +170,7 @@
       if (kind === 'fatal' && fatal === 'crash' && msg === lastJsMessage) return; // the error event already said it
       var site = where || frames[0] || '';
       var key = kind + '|' + fatal + '|' + msg + '|' + site;
-      if (reportsSeen[key]) return;
+      if (reportsSeen[key] && !repeat) return;
       reportsSeen[key] = 1;
       var ctx = {};
       try {
@@ -204,28 +204,158 @@
     crashReport(kind, '', err && err.message ? err.message : err, '', err && err.stack);
   };
 
-  // Where the last load stopped. A phone that kills the page's web process (out of memory, a graphics crash) says nothing before it dies, and
-  // the next load of the page is the only chance to tell: the game keeps the stage it has reached (window.__catStage, our own labels:
-  // html, first, main, gl, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
-  // (pagehide) while still loading is reported by the next one as lost, with that stage. After "ready" nothing is reported.
-  window.__catStage = function (name) {
-    if (!EXTRAS.phase) return;
-    try {
-      sessionStorage.setItem('cs-stage', String(name).slice(0, 24));
-    } catch (e) {}
-  };
-  if (EXTRAS.phase) try {
-    var prevStage = sessionStorage.getItem('cs-stage');
-    var prevClean = sessionStorage.getItem('cs-clean');
-    sessionStorage.setItem('cs-clean', '0');
-    sessionStorage.setItem('cs-stage', 'html');
-    if (prevStage && prevStage !== 'ready' && prevClean !== '1') crashReport('fatal', 'crash', 'the page was lost while loading, after: ' + prevStage, '', '');
+  // ---- How far each load got, and the load counts (README "Load counts" and "Crash reports", worker/index.ts handleLoad). A phone that kills the page's web
+  // process (out of memory, a graphics crash) says nothing before it dies, so it is counted from the outside, two ways:
+  //  1. one tiny ping when a load starts, one when it reaches Ready (or shows the "can't start" card: failed), one when it is left before either (the
+  //     visitor closed it, or went away): the loads that started and sent none of the three are the ones that were lost (README, scripts/crash-summary.mjs);
+  //  2. the next load of the page says where the last one stopped: each load keeps the step it has reached (window.__catStage, our own labels: html, first,
+  //     main, gl, renderer, strip-7, tail-21, warm, alive, ready) in local storage under a random id, and holds a Web Lock named after that id while it lives.
+  //     A later load that finds an earlier one that did not reach ready, was not left normally (pagehide) and whose lock is gone reports it once as lost, with
+  //     the step: "the page was lost while loading, after: strip-7". (iOS drops session storage when it kills a page's web process, so this is local
+  //     storage; the lock is what tells a killed page from another tab that is still loading. Without Web Locks a load silent for 30 s counts as lost.)
+  var LOAD_URL = '/api/load';
+  try {
+    LOAD_URL = new URL('api/load', document.currentScript.src).href;
   } catch (e) {}
-  window.addEventListener('pagehide', function () {
-    if (!EXTRAS.phase) return;
+  var LOADS_KEY = 'cs-loads';
+  var bootAt = Date.now();
+  var loadId = '';
+  var loadEnded = false;
+  var loadPinged = {};
+  var lockRelease = null;
+
+  function loadSeconds() {
+    return typeof performance !== 'undefined' && performance.now ? performance.now() / 1000 : (Date.now() - bootAt) / 1000;
+  }
+  /** The same buckets as the stats' "time to Ready". */
+  function loadBucket(s) {
+    return s < 3 ? '0-3s' : s < 6 ? '3-6s' : s < 10 ? '6-10s' : s < 20 ? '10-20s' : s < 40 ? '20-40s' : '40s+';
+  }
+  function newLoadId() {
     try {
-      sessionStorage.setItem('cs-clean', '1');
+      var a = new Uint8Array(6);
+      crypto.getRandomValues(a);
+      return Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    } catch (e) {
+      return Date.now().toString(16); // no Math.random: the check pins the game's random stream
+    }
+  }
+
+  /** A tiny anonymous ping: `ev` is start, ready, failed or left. Same rules as the crash reports (reportingOn); only the family, the version and the device kind. */
+  function loadPing(ev) {
+    try {
+      if (loadPinged[ev] || !reportingOn()) return;
+      loadPinged[ev] = 1;
+      var fam = family();
+      navigator.sendBeacon(
+        LOAD_URL,
+        JSON.stringify({
+          s: 1,
+          ev: ev,
+          ver: EXTRAS.version ? GAME_VERSION : '',
+          dev: EXTRAS.device ? deviceClass() : '',
+          br: fam[0],
+          os: fam[1],
+          t: ev !== 'start' && EXTRAS.phase ? loadBucket(loadSeconds()) : '',
+        })
+      );
     } catch (e) {}
+  }
+
+  /** The stored records of the last few loads, newest first: { id, st: step reached, ok: 0 open | 1 finished | 2 reported lost, hid: was in the background, t: last time it wrote }. */
+  function loadsRead() {
+    var out = [];
+    try {
+      var a = JSON.parse(localStorage.getItem(LOADS_KEY) || '[]');
+      for (var i = 0; Array.isArray(a) && i < a.length && out.length < 6; i++) {
+        var r = a[i];
+        if (r && typeof r.id === 'string' && /^[0-9a-f]{1,16}$/.test(r.id) && typeof r.st === 'string') {
+          out.push({ id: r.id, st: /^[a-z0-9-]{1,24}$/.test(r.st) ? r.st : 'unknown', ok: r.ok === 1 || r.ok === 2 ? r.ok : 0, hid: r.hid === 1 ? 1 : 0, t: typeof r.t === 'number' ? r.t : 0 });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  /** Changes one record (read fresh each time, so two tabs do not overwrite each other's); `isNew` adds it first. */
+  function loadUpdate(id, patch, isNew) {
+    try {
+      var recs = loadsRead();
+      var rec = null;
+      for (var i = 0; i < recs.length; i++) if (recs[i].id === id) rec = recs[i];
+      if (!rec) {
+        if (!isNew) return;
+        rec = { id: id, st: 'html', ok: 0, hid: 0, t: 0 };
+        recs.unshift(rec);
+      }
+      for (var k in patch) rec[k] = patch[k];
+      rec.t = Date.now();
+      localStorage.setItem(LOADS_KEY, JSON.stringify(recs.slice(0, 6)));
+    } catch (e) {}
+  }
+
+  function holdLock() {
+    try {
+      if (!navigator.locks || !navigator.locks.request) return;
+      var p = navigator.locks.request('cs-load-' + loadId, function () {
+        return new Promise(function (resolve) {
+          lockRelease = resolve;
+        });
+      });
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function releaseLock() {
+    if (lockRelease) lockRelease();
+    lockRelease = null;
+  }
+
+  /** Earlier loads that did not finish and whose page is gone are reported once each as lost, with the step they had reached. */
+  function reportLost(prev) {
+    var open = prev.filter(function (r) { return r.ok === 0; });
+    if (!open.length) return;
+    function judge(heldNames) {
+      open.forEach(function (r) {
+        var alive = heldNames ? heldNames.indexOf('cs-load-' + r.id) >= 0 : Date.now() - r.t < 30000;
+        if (alive) return;
+        loadUpdate(r.id, { ok: 2 });
+        crashReport('fatal', 'crash', 'the page was lost while loading, after: ' + r.st + (r.hid ? ' (the page was in the background)' : ''), '', '', true);
+      });
+    }
+    try {
+      if (navigator.locks && navigator.locks.query) {
+        navigator.locks.query().then(
+          function (q) { judge((q && q.held ? q.held : []).map(function (h) { return h && h.name; })); },
+          function () { judge(null); }
+        );
+        return;
+      }
+    } catch (e) {}
+    judge(null);
+  }
+
+  window.__catStage = function (name) {
+    var st = String(name).slice(0, 24);
+    if (EXTRAS.phase && loadId) loadUpdate(loadId, { st: st, ok: st === 'ready' || st === 'failed' ? 1 : 0 });
+    if (st === 'ready' || st === 'failed') {
+      loadEnded = true;
+      releaseLock();
+    }
+    if (st === 'ready' || st === 'failed') loadPing(st);
+  };
+  var previousLoads = EXTRAS.phase ? loadsRead() : [];
+  if (EXTRAS.phase) {
+    loadId = newLoadId();
+    loadUpdate(loadId, {}, true);
+    holdLock();
+    reportLost(previousLoads);
+  }
+  loadPing('start');
+  window.addEventListener('pagehide', function () {
+    if (EXTRAS.phase && loadId && !loadEnded) loadUpdate(loadId, { ok: 1 });
+    if (!loadEnded) loadPing('left');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (EXTRAS.phase && loadId && !loadEnded && document.visibilityState === 'hidden') loadUpdate(loadId, { hid: 1 });
   });
 
   window.addEventListener('unhandledrejection', function (e) {
