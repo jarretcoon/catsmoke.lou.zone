@@ -54,7 +54,7 @@ import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
-import { BlendNum, BlendVec, damp, orbitPitch, setLegacyEase, tiltAim } from './gameCamera';
+import { BlendNum, BlendVec, chooseSwing, damp, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, tiltAim } from './gameCamera';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -1850,47 +1850,54 @@ const camAimWant = new THREE.Vector3();
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
  * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in.
  */
-function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
+function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r = 0): number {
   const dx = bx - ax;
   const dy = by - ay;
   const dz = bz - az;
-  const x0 = Math.min(ax, bx);
-  const x1 = Math.max(ax, bx);
-  const z0 = Math.min(az, bz);
-  const z1 = Math.max(az, bz);
+  const x0 = Math.min(ax, bx) - r;
+  const x1 = Math.max(ax, bx) + r;
+  const z0 = Math.min(az, bz) - r;
+  const z1 = Math.max(az, bz) + r;
   let best = 1;
   for (const box of world.colliders) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
     if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
-    if (ax > box.minX && ax < box.maxX && az > box.minZ && az < box.maxZ && ay > box.minY && ay < box.topY) continue;
+    // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
+    const minX = box.minX - r;
+    const maxX = box.maxX + r;
+    const minY = box.minY - r;
+    const topY = box.topY + r;
+    const minZ = box.minZ - r;
+    const maxZ = box.maxZ + r;
+    if (ax > minX && ax < maxX && az > minZ && az < maxZ && ay > minY && ay < topY) continue;
     let tmin = 0;
     let tmax = best;
     // slab test per axis
     if (Math.abs(dx) < 1e-6) {
-      if (ax < box.minX || ax > box.maxX) continue;
+      if (ax < minX || ax > maxX) continue;
     } else {
-      let t1 = (box.minX - ax) / dx;
-      let t2 = (box.maxX - ax) / dx;
+      let t1 = (minX - ax) / dx;
+      let t2 = (maxX - ax) / dx;
       if (t1 > t2) [t1, t2] = [t2, t1];
       tmin = Math.max(tmin, t1);
       tmax = Math.min(tmax, t2);
       if (tmin > tmax) continue;
     }
     if (Math.abs(dy) < 1e-6) {
-      if (ay < box.minY || ay > box.topY) continue;
+      if (ay < minY || ay > topY) continue;
     } else {
-      let t1 = (box.minY - ay) / dy;
-      let t2 = (box.topY - ay) / dy;
+      let t1 = (minY - ay) / dy;
+      let t2 = (topY - ay) / dy;
       if (t1 > t2) [t1, t2] = [t2, t1];
       tmin = Math.max(tmin, t1);
       tmax = Math.min(tmax, t2);
       if (tmin > tmax) continue;
     }
     if (Math.abs(dz) < 1e-6) {
-      if (az < box.minZ || az > box.maxZ) continue;
+      if (az < minZ || az > maxZ) continue;
     } else {
-      let t1 = (box.minZ - az) / dz;
-      let t2 = (box.maxZ - az) / dz;
+      let t1 = (minZ - az) / dz;
+      let t2 = (maxZ - az) / dz;
       if (t1 > t2) [t1, t2] = [t2, t1];
       tmin = Math.max(tmin, t1);
       tmax = Math.min(tmax, t2);
@@ -1900,6 +1907,16 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   }
   return best;
 }
+
+/** Clearance (metres) the camera keeps from walls and ceilings on a mouse or pad; a touch screen keeps the old point camera. */
+const CAM_CLEARANCE = 0.22;
+/** On foot, running, with less than this much boom before a wall (metres) the camera swings up over it; it comes back down once the plain boom has this much. */
+const SWING_CRUSH = 1.5;
+const SWING_RELEASE = 1.9;
+/** The camera's swing (radians added to the player's pitch) over a wall or under a ceiling: where it is, and where it is going (src/gameCamera.ts `chooseSwing`). */
+let camSwing = 0;
+let camSwingWant = 0;
+let camSwingTick = 0;
 
 // Drag to orbit, smooth wheel / pinch zoom (src/mouseCam.ts).
 const orbitCamera = (dYaw: number, dPitch: number) => {
@@ -2868,14 +2885,45 @@ function step(now: number, render = true): void {
   // Into a car, onto a ride, out again: the boom and the aim glide to the new shot (0.8 s) instead of jumping (the boom cut 4.3 m in one frame).
   const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
   const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
-  const horiz = Math.cos(camPitch) * dist;
-  camWant.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * dist), camTarget.z + Math.cos(camYaw) * horiz);
+  // A wall or ceiling crushing the boom while he runs (the camera squeezed in to his flank, wall filling half the screen): swing the boom up over it
+  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait, and so does any wall
+  // with room enough for the plain boom. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
+  const swingOk = !touchUi && !riding && !driving.active;
+  const clear = swingOk ? CAM_CLEARANCE : 0;
+  const placeBoom = (pitch: number): void => {
+    const h = Math.cos(pitch) * dist;
+    camWant.set(camTarget.x + Math.sin(camYaw) * h, Math.max(0.4, camTarget.y + Math.sin(pitch) * dist), camTarget.z + Math.cos(camYaw) * h);
+  };
+  /** The usable share (0..1) of the boom at this pitch: how far it runs before a wall, less the margin. */
+  const boomClear = (pitch: number): number => {
+    placeBoom(pitch);
+    const h = boomHit(camTarget.x, camTarget.y, camTarget.z, camWant.x, camWant.y, camWant.z, clear);
+    return h < 1 ? Math.max(0, h - 0.3 / Math.max(dist, 0.5)) : 1;
+  };
+  if (swingOk) {
+    camSwingTick = (camSwingTick + 1) & 3;
+    const plainUse = boomClear(camPitch) * dist;
+    if (camSwingWant === 0) {
+      if (plainUse < SWING_CRUSH && horizSpeed > 0.6) camSwingWant = chooseSwing(camPitch, 0, boomClear);
+    } else if (plainUse >= SWING_RELEASE) camSwingWant = 0;
+    else if (camSwingTick === 0) camSwingWant = chooseSwing(camPitch, camSwingWant, boomClear); // the wall's distance changed: pick again
+  } else camSwingWant = 0;
+  if (camSwing !== camSwingWant) {
+    camSwing = reduceMotion() ? camSwingWant : camSwing + (camSwingWant - camSwing) * damp(Math.abs(camSwingWant) > Math.abs(camSwing) ? 6 : 2, dt);
+    if (Math.abs(camSwing - camSwingWant) < 0.002) camSwing = camSwingWant;
+  }
+  placeBoom(camSwing === 0 ? camPitch : Math.min(SWING_PITCH_MAX, Math.max(SWING_PITCH_MIN, camPitch + camSwing)));
   // Keep the camera on the cat's side of walls and under ceilings; ease back out once clear.
-  const hit = rideView?.free ? 1 : boomHit(camTarget.x, camTarget.y, camTarget.z, camWant.x, camWant.y, camWant.z);
+  const hit = rideView?.free ? 1 : boomHit(camTarget.x, camTarget.y, camTarget.z, camWant.x, camWant.y, camWant.z, clear);
   // Never closer than ~1.1 m: with a wall right behind Lou it's better to see through the wall's back
   // face (it's culled) than to put the camera inside the cat.
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
-  camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, damp(3, dt));
+  // Pulling in is a quick ease on a mouse or pad (a boom hitting a kiosk or a corner used to jump the camera a metre in one frame: it goes through
+  // the wall's culled back face for about a tenth of a second instead); out is slower. A touch screen keeps the instant pull-in.
+  if (fit < camClip) {
+    camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    if (camClip - fit < 0.01) camClip = fit;
+  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : 3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);
   if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002 && !reduceMotion()) {
@@ -3020,6 +3068,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camLookUp = up;
       camDistBlend.reset(); // a scripted view starts from its own shot, not a glide from the last one
       camAimBlend.reset();
+      camSwing = 0; // and from the plain boom: the swing over a wall finds its own way from here
+      camSwingWant = 0;
       // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
       // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
@@ -3102,6 +3152,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camPitch = 0.26;
       camDist = 4.2;
       camClip = 1;
+      camSwing = 0;
+      camSwingWant = 0;
       world.setTimePreset('night');
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
@@ -3109,6 +3161,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     tp: (x: number, y: number, z: number) => {
       catHolder.position.set(x, y, z);
       camTarget.set(x, y + 0.75, z);
+      camSwing = 0; // the swing over a wall belongs to the place he left
+      camSwingWant = 0;
     },
     /** Dev-only: turn Lou to face `yaw` (0 = south, π = north), so a postcard doesn't depend on the views before it. */
     face: (yaw: number) => {
