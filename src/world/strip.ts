@@ -22,6 +22,7 @@ import { looksUsable } from './usable';
 import { skybridgeLift } from './skybridgeLift';
 import {
   ashUrn,
+  bakedProp,
   basic,
   bench,
   bollard,
@@ -584,15 +585,17 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       if (nearCrossing(z, 6)) continue;
       const k = Math.abs(Math.round(z)) % 7;
       const x = s * (half + 0.7);
-      if (k === 0) b.prop(trashCan(), x, z, 0.34, 1.0, 'trash');
-      else if (k === 1 || k === 5) b.prop(ashUrn(), x, z, 0.24, 0.85, 'urn');
-      else if (k === 2) b.prop(newsRack([0xd8352b, 0x2c6bd1]), s * (half + 0.9), z, 0.55, 1.1, 'newsrack', s > 0 ? -Math.PI / 2 : Math.PI / 2);
-      else if (k === 3) b.add(fireHydrant(), x, 0, z);
+      if (k === 0) b.prop(bakedProp(trashCan()), x, z, 0.34, 1.0, 'trash');
+      else if (k === 1 || k === 5) b.prop(bakedProp(ashUrn()), x, z, 0.24, 0.85, 'urn');
+      // a bank of three coin boxes, their fronts to the sidewalk
+      else if (k === 2) b.prop(bakedProp(newsRack([0xd8352b, 0x2c6bd1, 0xf2c230])), s * (half + 0.9), z, 0.8, 1.15, 'newsrack', s > 0 ? Math.PI / 2 : -Math.PI / 2);
+      // the hydrant's pumper outlet faces the street
+      else if (k === 3) b.add(fireHydrant(), x, 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
       else if (k === 4) {
         b.add(bench(), s * (half + 0.8), 0, z, s > 0 ? -Math.PI / 2 : Math.PI / 2);
         lifeSpots.benches.push({ x: s * (half + 0.8), y: 0, z, yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2 });
       }
-      else b.add(bollard(), x, 0, z);
+      else b.add(bollard(), x, 0.475, z);
     }
   }
   b.every((_dt, _t, night) => {

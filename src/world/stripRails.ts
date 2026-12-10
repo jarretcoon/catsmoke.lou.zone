@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
-import { mat, mesh } from './props';
+import { bollardBandMat, bollardGeometry, mat, mesh } from './props';
 import { inMouth, STRIP } from './strip';
 import { canvasTex } from './themedKit';
 
@@ -150,13 +149,10 @@ function cornerRails(b: WorldBuilder, zc: number, crossHalf = STRIP.flamingoHalf
  * them, and Lou can hop up and sit on one.
  */
 export function buildCurbBollards(b: WorldBuilder, deuceStops: Array<{ z: number; side: 1 | -1 }>, crossings: Array<{ z: number; road?: string }>): void {
-  const body = new THREE.CylinderGeometry(0.1, 0.11, 1.05, 10).translate(0, 0.525, 0);
-  const cap = new THREE.SphereGeometry(0.105, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.05, 0);
-  for (const g of [body, cap]) g.deleteAttribute('uv');
-  const geo = mergeGeometries([body.toNonIndexed(), cap.toNonIndexed()], false)!;
-  // bakeStatic wants position/normal/uv
-  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+  // the post (shaft, base collar, lip, domed cap) and its pale reflective band: two geometries, one draw once baked (same roughness and metal bucket)
+  const { post: geo, band } = bollardGeometry();
   const steel = mat(0x2a2622, 0.45, 0.6);
+  const bandMat = bollardBandMat();
   const half = STRIP.curb;
   const x0 = half + 0.5;
   const mod = (v: number, m: number) => ((v % m) + m) % m;
@@ -176,6 +172,7 @@ export function buildCurbBollards(b: WorldBuilder, deuceStops: Array<{ z: number
       if (p < 0.8 || p > 23.2) continue;
       const x = s * x0;
       b.add(mesh(geo, steel, x, 0, z));
+      b.add(mesh(band, bandMat, x, 0, z));
       b.collider(x - 0.11, x + 0.11, z - 0.11, z + 0.11, 0, 1.1);
     }
   }

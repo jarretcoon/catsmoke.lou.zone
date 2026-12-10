@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bakeGroup } from '../meshBake';
 import { makeChaseBulbTexture, makePalmFrondTexture, makePalmTrunkTexture, makeSignTexture, rng } from './textures';
 import { buildCar, buildDeuceBus } from './vehicles';
 
@@ -462,24 +463,71 @@ export function stripLightPole(bannerColor = 0xd4a640): { group: THREE.Group; bu
   return { group: g, bulbs };
 }
 
-export function bollard(): THREE.Mesh {
-  return mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.95, 10), mat(0x3a3530, 0.4, 0.6), 0, 0.475, 0);
+/**
+ * The Strip's crash-rated steel post (Clark County has set thousands along the curbs): a tapered shaft on a flared base collar,
+ * a lip under a domed cap. The pale reflective band round it is a second geometry so it can take its own colour.
+ * The origin is the foot of the post; `mid` shifts it so the origin is mid-height (what bollard() has always been).
+ */
+const bollardGeos = new Map<boolean, { post: THREE.BufferGeometry; band: THREE.BufferGeometry }>();
+export function bollardGeometry(mid = false): { post: THREE.BufferGeometry; band: THREE.BufferGeometry } {
+  let r = bollardGeos.get(mid);
+  if (!r) {
+    const dy = mid ? -0.475 : 0;
+    const shaft = new THREE.CylinderGeometry(0.1, 0.11, 1.05, 10, 1, true).translate(0, 0.525 + dy, 0);
+    const foot = new THREE.CylinderGeometry(0.126, 0.138, 0.07, 10).translate(0, 0.035 + dy, 0);
+    const lip = new THREE.CylinderGeometry(0.113, 0.113, 0.028, 10, 1, true).translate(0, 1.052 + dy, 0);
+    const dome = new THREE.SphereGeometry(0.105, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 1.066 + dy, 0);
+    const band = new THREE.CylinderGeometry(0.1062, 0.1072, 0.07, 10, 1, true).translate(0, 0.8 + dy, 0);
+    r = { post: mergeGeometries([shaft, foot, lip, dome], false)!, band };
+    bollardGeos.set(mid, r);
+  }
+  return r;
 }
 
+/** Pale reflective band material for the bollards (same roughness and metal bucket as the steel, so it bakes into the same draw). */
+export const bollardBandMat = (): THREE.MeshStandardMaterial => mat(0xcdd0d4, 0.45, 0.6); // the post's own roughness/metal bucket, so the street batch needs no extra draw call per cell for the band
+
+export function bollard(): THREE.Mesh {
+  const g = bollardGeometry(true);
+  const post = mesh(g.post, mat(0x2a2622, 0.45, 0.6), 0, 0.475, 0);
+  post.add(mesh(g.band, bollardBandMat()));
+  return post;
+}
+
+/**
+ * A knockable street prop (b.prop) lives outside the static batch, so fold its plain meshes into a couple of vertex-coloured ones first.
+ * Anything placed with b.add / pushed into a district's list is folded by the batch itself: leave those as built.
+ */
+export function bakedProp<T extends THREE.Group>(g: T): T {
+  bakeGroup(g);
+  return g;
+}
+
+/** A steel litter bin with a black liner folded over its rim and bulging above it. */
 export function trashCan(): THREE.Group {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.95, 12), mat(0x2b3a2f, 0.6, 0.3), 0, 0.475, 0, true));
-  g.add(mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.08, 12), mat(0x1c241e, 0.5, 0.4), 0, 0.99, 0));
-  // Banding + dome lid with the slot
-  for (const y of [0.18, 0.78]) g.add(mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 12), mat(0x1c241e, 0.5, 0.4), 0, y, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.3, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x1c241e, 0.5, 0.4), 0, 1.02, 0));
+  const steel = mat(0x2b3a2f, 0.6, 0.3);
+  const trim = mat(0x1c241e, 0.5, 0.4);
+  const liner = mat(0x101114, 0.5); // roughness 0.5 and up: the street batch keeps its bucket count (a glossier liner would add one per cell with a bin)
+  g.add(mesh(new THREE.CylinderGeometry(0.32, 0.3, 0.95, 14), steel, 0, 0.475, 0, true));
+  g.add(mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.04, 14), trim, 0, 0.02, 0)); // foot ring
+  for (const y of [0.18, 0.78]) g.add(mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.05, 14), trim, 0, y, 0));
+  g.add(mesh(new THREE.TorusGeometry(0.325, 0.022, 6, 18).rotateX(Math.PI / 2), trim, 0, 0.955, 0)); // rim
+  // the liner: a bag skirt hanging over the outside of the rim and the contents bulging out of the top
+  g.add(mesh(new THREE.CylinderGeometry(0.338, 0.33, 0.11, 14, 1, true), liner, 0, 0.9, 0));
+  g.add(mesh(new THREE.SphereGeometry(0.3, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1), liner, 0, 0.955, 0));
   return g;
 }
 
 /** Sand-topped ash urn — Strip smokers' meeting point. */
 export function ashUrn(): THREE.Group {
   const g = new THREE.Group();
-  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.8, 12), mat(0x8a8f99, 0.3, 0.85), 0, 0.4, 0, true));
+  const steel = mat(0x8a8f99, 0.3, 0.85);
+  const dark = mat(0x5d626b, 0.35, 0.85);
+  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.8, 12), steel, 0, 0.4, 0, true));
+  g.add(mesh(new THREE.CylinderGeometry(0.255, 0.255, 0.05, 12), dark, 0, 0.025, 0)); // plinth ring
+  g.add(mesh(new THREE.CylinderGeometry(0.212, 0.212, 0.03, 12), dark, 0, 0.55, 0)); // mid band
+  g.add(mesh(new THREE.TorusGeometry(0.205, 0.016, 6, 16).rotateX(Math.PI / 2), steel, 0, 0.8, 0)); // rolled rim
   g.add(mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12), mat(0xe2d3b2, 0.95), 0, 0.81, 0));
   for (let i = 0; i < 4; i++) {
     const butt = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.07, 5), mat(0xd59a52, 0.8), Math.cos(i * 1.7) * 0.1, 0.84, Math.sin(i * 1.7) * 0.1);
@@ -490,31 +538,87 @@ export function ashUrn(): THREE.Group {
   return g;
 }
 
+/**
+ * A bank of coin-operated newspaper boxes (the free-paper and city-paper racks that stand on every Strip corner): each is a coloured
+ * lower body with a masthead plate, a window door with the paper showing behind glass, a handle, and a coin head on top; they stand on
+ * one steel plinth. The front faces +Z; the bank is centred on x = 0 with the boxes 0.5 m apart.
+ */
 export function newsRack(colors: number[] = [0xd8352b, 0x2c6bd1, 0xf2c230, 0x2f9e57]): THREE.Group {
   const g = new THREE.Group();
+  const n = colors.length;
+  const plinth = mat(0x2a2d33, 0.6, 0.4);
+  const cream = mat(0xefe6cc, 0.8);
+  const ink = mat(0x23262b, 0.85);
+  const recess = mat(0x1b1e23, 0.9);
+  const paper = mat(0xe9e4d2, 0.9);
+  const photo = mat(0x6d7681, 0.9);
+  const chrome = mat(0xb9bdc4, 0.35, 0.85);
+  const glassMat = mat(0xaec2d0, 0.08, 0.2, { transparent: true, opacity: 0.3, depthWrite: false });
+  const glass: THREE.BufferGeometry[] = [];
+  const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, cast = false) => g.add(mesh(new THREE.BoxGeometry(w, h, d), m, x, y, z, cast));
+  box(n * 0.5 + 0.04, 0.1, 0.44, plinth, 0, 0.05, 0, true);
   colors.forEach((c, i) => {
-    const x = (i - (colors.length - 1) / 2) * 0.55;
-    g.add(mesh(new THREE.BoxGeometry(0.5, 1.05, 0.45), mat(c, 0.5, 0.2), x, 0.53, 0, true));
-    g.add(mesh(new THREE.BoxGeometry(0.4, 0.3, 0.02), basic(0xf4f0e2), x, 0.82, 0.235));
-    g.add(mesh(new THREE.BoxGeometry(0.44, 0.36, 0.03), mat(0x9fb4c4, 0.1, 0.3), x, 0.82, 0.25));
+    const x = (i - (n - 1) / 2) * 0.5;
+    const col = new THREE.Color(c);
+    const body = mat(c, 0.45, 0.25);
+    const dark = mat(col.clone().multiplyScalar(0.55).getHex(), 0.5, 0.25);
+    const light = mat(col.clone().lerp(new THREE.Color(0xffffff), 0.18).getHex(), 0.45, 0.25);
+    box(0.46, 0.42, 0.4, body, x, 0.31, 0, true); // lower body
+    box(0.38, 0.15, 0.008, cream, x, 0.36, 0.204); // masthead plate
+    box(0.38, 0.035, 0.01, dark, x, 0.4, 0.2055); // its coloured header
+    box(0.3, 0.016, 0.006, ink, x, 0.375, 0.2085); // title and two lines of small print
+    box(0.24, 0.01, 0.006, ink, x, 0.335, 0.2085);
+    box(0.3, 0.01, 0.006, ink, x, 0.315, 0.2085);
+    box(0.46, 0.46, 0.4, light, x, 0.75, 0, true); // window door
+    box(0.36, 0.32, 0.004, recess, x, 0.76, 0.2015);
+    box(0.3, 0.24, 0.004, paper, x, 0.77, 0.2045); // the paper behind the glass
+    box(0.12, 0.09, 0.002, photo, x - 0.07, 0.8, 0.2065);
+    box(0.24, 0.026, 0.002, ink, x, 0.855, 0.2065);
+    for (const dy of [0.805, 0.78, 0.755]) box(0.1, 0.01, 0.002, ink, x + 0.07, dy, 0.2065);
+    for (const dy of [0.73, 0.71]) box(0.26, 0.01, 0.002, ink, x, dy, 0.2065);
+    glass.push(new THREE.BoxGeometry(0.36, 0.32, 0.004).translate(x, 0.76, 0.2105));
+    box(0.1, 0.03, 0.03, chrome, x, 0.565, 0.215); // handle
+    box(0.34, 0.13, 0.34, dark, x, 1.045, 0.0, true); // coin head
+    box(0.36, 0.014, 0.36, light, x, 1.116, 0); // its top edge
+    box(0.2, 0.085, 0.006, recess, x - 0.03, 1.045, 0.173); // coin panel
+    box(0.012, 0.05, 0.004, chrome, x + 0.07, 1.045, 0.1745); // coin slot
   });
+  g.add(mesh(mergeGeometries(glass, false)!, glassMat));
   return g;
 }
 
+/**
+ * A fire hydrant: flared barrel on a bolted flange, a seam ring and a domed bonnet with the pentagonal operating nut, two side outlets
+ * with iron caps and chains, and the bigger pumper outlet on the front (+Z; the hydrant faces the street).
+ */
 export function fireHydrant(): THREE.Group {
   const g = new THREE.Group();
-  const m = mat(0xd9b21e, 0.5, 0.2);
-  g.add(mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.08, 10), m, 0, 0.04, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.6, 10), m, 0, 0.3, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 10), m, 0, 0.56, 0));
-  g.add(mesh(new THREE.SphereGeometry(0.14, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), m, 0, 0.6, 0));
-  g.add(mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 5), m, 0, 0.76, 0));
-  const nozzle = mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), m, 0, 0.42, 0);
-  nozzle.rotation.z = Math.PI / 2;
-  g.add(nozzle);
-  const front = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 8), m, 0, 0.4, 0.17);
-  front.rotation.x = Math.PI / 2;
-  g.add(front);
+  const body = mat(0xd9b21e, 0.5, 0.2);
+  const iron = mat(0x9ea4ab, 0.5, 0.3); // the body paint's own roughness/metal bucket: a hydrant adds no extra draw call per street cell once the batch folds it
+  const side = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0) => {
+    const o = mesh(geo, m, x, y, z);
+    o.rotation.set(rx, 0, rz);
+    g.add(o);
+  };
+  g.add(mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.06, 12), body, 0, 0.03, 0)); // base flange
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    g.add(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 5), iron, Math.cos(a) * 0.185, 0.07, Math.sin(a) * 0.185));
+  }
+  g.add(mesh(new THREE.CylinderGeometry(0.115, 0.15, 0.5, 12), body, 0, 0.31, 0)); // barrel, flared at the foot
+  g.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.045, 12), body, 0, 0.56, 0)); // seam ring
+  g.add(mesh(new THREE.SphereGeometry(0.125, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), body, 0, 0.58, 0)); // bonnet
+  g.add(mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.04, 8), body, 0, 0.71, 0));
+  g.add(mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.045, 5), iron, 0, 0.75, 0)); // operating nut
+  for (const s of [-1, 1]) {
+    side(new THREE.CylinderGeometry(0.055, 0.06, 0.14, 10), body, s * 0.17, 0.43, 0, 0, Math.PI / 2);
+    side(new THREE.CylinderGeometry(0.068, 0.068, 0.045, 10), iron, s * 0.255, 0.43, 0, 0, Math.PI / 2); // cap
+    side(new THREE.CylinderGeometry(0.02, 0.02, 0.03, 5), iron, s * 0.29, 0.43, 0, 0, Math.PI / 2); // cap nut
+    side(new THREE.TorusGeometry(0.035, 0.005, 3, 8, Math.PI), iron, s * 0.19, 0.4, 0, 0, Math.PI); // chain
+  }
+  side(new THREE.CylinderGeometry(0.085, 0.09, 0.1, 12), body, 0, 0.4, 0.17, Math.PI / 2, 0); // pumper outlet
+  side(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), iron, 0, 0.4, 0.245, Math.PI / 2, 0);
+  side(new THREE.CylinderGeometry(0.03, 0.03, 0.035, 5), iron, 0, 0.4, 0.28, Math.PI / 2, 0);
   return g;
 }
 
