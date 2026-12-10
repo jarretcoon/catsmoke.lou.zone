@@ -37,6 +37,7 @@ import zlib from 'node:zlib';
 import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards } from './postcards-config.mjs';
 import { runStreamingProbe } from './streaming-probe.mjs';
+import { runCanvasBudgetProbe } from './canvas-budget-probe.mjs';
 
 const ROOT = process.cwd();
 const SITE = path.join(ROOT, 'dist-check');
@@ -178,6 +179,7 @@ let loadSeconds = null;
 let usable = null;
 let textures = null;
 let streaming = null;
+let canvasBudget = null;
 const views_out = [];
 let walkInfo = null;
 try {
@@ -459,6 +461,18 @@ try {
     } catch (e) {
       failures.push(`the streaming check crashed: ${e.message.split('\n')[0]}`);
     }
+
+    // ---------------------------------------------------------------- 8. canvas memory on a phone-shaped page (shard 1 only)
+    // A fresh iPhone-shaped page (440 x 956 at pixel ratio 3, touch) loads the whole Strip with the phone give-back policy and the pixels of every
+    // 2D canvas are counted at each loading step and at Ready: scripts/canvas-budget-probe.mjs. (12-09: a phone that was killed again and again.)
+    try {
+      const cb = await runCanvasBudgetProbe(browser, url);
+      canvasBudget = cb.report;
+      for (const p of cb.problems) failures.push(`Canvas memory: ${p}`);
+      console.log(`canvas memory (phone-shaped page): ${cb.problems.length ? `${cb.problems.length} problem(s)` : 'ok'}; peak ${cb.report.peakMB} MB at "${cb.report.peakAt}", ${cb.report.readyMB} MB at Ready`);
+    } catch (e) {
+      failures.push(`the canvas memory check crashed: ${e.message.split('\n')[0]}`);
+    }
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
@@ -484,6 +498,7 @@ const metrics = {
   usable,
   textures,
   streaming,
+  canvasBudget,
   walk: walkInfo,
   views: views_out.map((v) => ({ ...v, mean: +v.mean.toFixed(1), blownPct: +v.blownPct.toFixed(2), darkPct: +v.darkPct.toFixed(1), seconds: +v.seconds.toFixed(1) })),
   failures,
