@@ -53,7 +53,7 @@ const TOWER_MAX_AREA_M2 = 6000;
 /** How near a street (m) a wall has to be to be its front. */
 export const FRONT_REACH_M = 26;
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 /**
  * The look of a Town Square building: stucco facade picture (shared), a colour from the palette, a flat membrane roof colour (the tile skirt of the street fronts is added by `addMediterranean`), no rooftop units.
@@ -67,7 +67,7 @@ export function mediterraneanLook(base: Look, rnd: () => number, area: number): 
 }
 
 /** A quad of four points, wound so its front face looks along `n` whatever order the points came in. */
-function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, number]): void {
+export function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, number]): void {
   const base = p.pos.length / 3;
   for (const q of pts) {
     p.pos.push(q[0], q[1], q[2]);
@@ -87,7 +87,7 @@ function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, numbe
 }
 
 /** A triangle fan (the round top of an arch): `centre` plus `rim` points, wound toward `n`. */
-function fan(p: Part, centre: V3, rim: V3[], n: V3, col: [number, number, number]): void {
+export function fan(p: Part, centre: V3, rim: V3[], n: V3, col: [number, number, number]): void {
   const base = p.pos.length / 3;
   p.pos.push(centre[0], centre[1], centre[2]);
   p.nrm.push(n[0], n[1], n[2]);
@@ -137,7 +137,7 @@ function toStreet(x: number, z: number, streets: readonly Street[]): { d: number
   return best;
 }
 
-interface Edge {
+export interface Edge {
   ax: number;
   az: number;
   bx: number;
@@ -152,7 +152,7 @@ interface Edge {
   front: boolean;
 }
 
-function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M): Edge[] {
+export function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M): Edge[] {
   const out: Edge[] = [];
   for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i];
@@ -171,10 +171,10 @@ function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M):
   return out;
 }
 
-const shade = (c: [number, number, number], k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
+export const shade = (c: [number, number, number], k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
 
 /** The tile skirt: a sloped band of red tile along the roof edge of each street front (6 courses, a hair darker and lighter in turn), and the drop behind it down to the flat roof. */
-function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
+export function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
   const roof = part(parts, 'roof');
   const yE = H + 0.75;
   for (const e of edges) {
@@ -207,7 +207,7 @@ function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number
 }
 
 /** A cornice under the eave: a deep cream band that overhangs the wall. */
-function cornice(parts: Parts, edges: Edge[], H: number, trim: [number, number, number]): void {
+export function cornice(parts: Parts, edges: Edge[], H: number, trim: [number, number, number]): void {
   const p = part(parts, 'paint');
   for (const e of edges) {
     if (e.len < 3) continue;
