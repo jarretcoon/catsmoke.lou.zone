@@ -7,7 +7,7 @@ import test from 'node:test';
 import worker from '../../worker/index.ts';
 import { EV_KEYS, FEAT_TOKENS, FRAME_EDGES_MS, HW_RE, MAX_FEAT, StatsCollector, hardwareBands, reportingAllowed } from '../../src/statsCollect.ts';
 
-const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout has CRLF
 
 // ---------------------------------------------------------------- the collector
 test('frames fall in six time buckets, and a stall is the top one', () => {
