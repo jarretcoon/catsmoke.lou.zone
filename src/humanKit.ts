@@ -1813,6 +1813,23 @@ function crowdBuild(female: boolean, u: number): number {
   const t = (p - BMI_AT[i - 1]) / (BMI_AT[i] - BMI_AT[i - 1]);
   return heftOfBmi(bmi[i - 1] + (bmi[i] - bmi[i - 1]) * t);
 }
+/**
+ * An adult's instance scale from a uniform draw `u` and the look's option bits (a 1.76 m body at scale 1): their standing height by
+ * sex, from the US adults 20 and older measured in NHANES, August 2021 to August 2023 (NCHS, Vital Health Statistics 3 No. 50, table 7:
+ * men 175.1 cm on average, women 161.2 cm). The 5th to 95th percentiles are the table's; the 1st, the 99th and the two ends continue
+ * it as the normal curve its own spread gives (the end points are three standard deviations out).
+ */
+const HT_AT = [0, 1, 5, 10, 15, 25, 50, 75, 85, 90, 95, 99, 100];
+const HT_M = [151.5, 156.8, 162.2, 165.2, 167.5, 170.0, 175.2, 180.1, 183.0, 184.8, 187.2, 192.2, 197.1];
+const HT_F = [140.0, 144.8, 149.6, 152.0, 153.9, 156.4, 161.2, 166.1, 168.6, 170.4, 172.5, 177.2, 181.8];
+export function adultScale(opts: number, u: number): number {
+  const cm = opts & bit(OPT.torsoF) ? HT_F : HT_M;
+  const p = u * 100;
+  let i = 1;
+  while (i < HT_AT.length - 1 && p > HT_AT[i]) i++;
+  const t = (p - HT_AT[i - 1]) / (HT_AT[i] - HT_AT[i - 1]);
+  return (cm[i - 1] + (cm[i] - cm[i - 1]) * t) / 176;
+}
 /** One passer-by's look: 12 floats (colours A, colours B + build + print, option bits, face bits, two spare). */
 export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length) % a.length];

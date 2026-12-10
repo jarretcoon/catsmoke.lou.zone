@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
+import { adultScale, bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
 import { viewer, type WorldBuilder } from './builder';
 import { kidScale, lifeSlots, strollerGeometry } from './crowdLife';
 import { lifeSpots } from './lifeSpots';
@@ -324,7 +324,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       dir: R() < 0.82 ? dir : (-dir as 1 | -1),
       speed: 1.0 + R() * 0.55,
       phase: R() * 6.28,
-      scale: 0.92 + R() * 0.14,
+      scale: R(), // the height's draw: it becomes the scale once the look says whether this is a man or a woman (below)
       yaw: 0,
       phone: R() < (mode === 'walk' ? 0.14 : 0.5),
       pose: 0,
@@ -377,6 +377,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       isKid: false,
     });
     look.set(crowdLook(R), i * 12);
+    agents[i].scale = adultScale(look[i * 12 + 8], agents[i].scale);
     // everyone carries a phone in the geometry; it only shows (in the right hand) while they use it
   }
 
@@ -1139,12 +1140,13 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
           look.set(sk.uni ? crowdLook(R, sk.uni) : kidLook(R), i * 12);
           a.isKid = true;
           a.kid = sk.kid ?? 0;
-          a.scale = sk.kid !== undefined ? kidScale(sk.kid) * (0.97 + R() * 0.06) : 0.96 + R() * 0.08;
+          const u = R();
+          a.scale = sk.kid !== undefined ? kidScale(sk.kid) * (0.97 + u * 0.06) : adultScale(look[i * 12 + 8], u);
         } else if (a.isKid) {
           look.set(crowdLook(R), i * 12);
           a.isKid = false;
           a.kid = 0;
-          a.scale = 0.92 + R() * 0.14;
+          a.scale = adultScale(look[i * 12 + 8], R());
         }
         a.prop = sk.prop ?? PROP.none;
         a.side = sk.side ?? 0;
