@@ -60,12 +60,15 @@ const SPECIES: Species[] = [
   { name: 'sparrow', quad: false, shape: 0, size: [0.55, 0.55, 0.55], blob: 0.18, coats: [[0x8a6a4a, 0xb8a888], [0x7a6a58, 0xc0b8a8]], tail: 1, walk: 0.5, run: 2, stride: 0.05, flee: [2, 3.5, 7, 10], day: 1, night: 0.12, fly: 7, alt: [3, 6], wing: 34, rad: 0.08 },
   { name: 'raven', quad: false, shape: 0, size: [2, 2.1, 2.3], blob: 0.7, coats: [[0x15151a, 0x20202a]], tail: 1.2, walk: 0.9, run: 3, stride: 0.12, flee: [4, 6, 9, 12], day: 1, night: 0.3, fly: 9.5, alt: [8, 16], wing: 13, rad: 0.2 },
   { name: 'roadrunner', quad: false, shape: 0, size: [0.9, 1.5, 1.9], blob: 0.5, coats: [[0x7c6a4e, 0xd6cab0]], tail: 3.4, walk: 1.4, run: 5.5, stride: 0.1, flee: [3.5, 5.5, 9, 11], day: 1, night: 0, fly: 0, alt: [0, 0], wing: 0, rad: 0.15 },
-  { name: 'dog', quad: true, shape: 0, size: [0.82, 0.82, 0.82], blob: 0.9, coats: [[0xb98a54, 0xe9d9b6], [0x2c2a2e, 0xe6e3dc], [0x8c5a36, 0xd9c3a0]], tail: 1, walk: 1.15, run: 5.2, stride: 0.17, flee: [0, 0, 0, 0], day: 1, night: 0.85, fly: 0, alt: [0, 0], wing: 0, rad: 0.32 },
+  { name: 'dog', quad: true, shape: 0, size: [0.82, 0.82, 0.82], blob: 0.9, coats: [[0xb98a54, 0xe9d9b6], [0xc97a35, 0xf4ecdc], [0x2a2420, 0xb4743c], [0xf1ece2, 0xe2d9c6]], tail: 1, walk: 1.15, run: 5.2, stride: 0.17, flee: [0, 0, 0, 0], day: 1, night: 0.85, fly: 0, alt: [0, 0], wing: 0, rad: 0.32 },
   { name: 'cat', quad: true, shape: 1, size: [0.5, 0.5, 0.5], blob: 0.55, coats: [[0xc7782d, 0xf0d9b2], [0x6c6c74, 0xc9c9cd], [0x1b1b20, 0x2b2b32], [0xe9e1d2, 0xb26b2e]], tail: 1, walk: 0.8, run: 4.4, stride: 0.1, flee: [2.4, 4, 7.5, 9], day: 0.6, night: 1, fly: 0, alt: [0, 0], wing: 0, rad: 0.18 },
   { name: 'jackrabbit', quad: true, shape: 2, size: [0.5, 0.5, 0.5], blob: 0.5, coats: [[0xa08a68, 0xe2d6be], [0x9a8468, 0xdad0b8]], tail: 1, walk: 1, run: 7, stride: 0.11, flee: [5, 7, 11, 13], day: 0.5, night: 1, fly: 0, alt: [0, 0], wing: 0, rad: 0.16 },
   { name: 'coyote', quad: true, shape: 3, size: [0.92, 0.92, 0.92], blob: 0.9, coats: [[0x9a8464, 0xd9c9a8], [0x8a7a62, 0xcfc1a5]], tail: 1, walk: 1.1, run: 6.2, stride: 0.17, flee: [14, 16, 20, 22], day: 0, night: 1, fly: 0, alt: [0, 0], wing: 0, rad: 0.32 },
   { name: 'lizard', quad: true, shape: 4, size: [0.2, 0.2, 0.2], blob: 0.22, coats: [[0x9a8858, 0xcdb888], [0x8a7c58, 0xbfae82]], tail: 1, walk: 0.5, run: 2.4, stride: 0.05, flee: [1.8, 2.8, 6, 8], day: 1, night: 0, fly: 0, alt: [0, 0], wing: 0, rad: 0.08 },
 ];
+
+/** The four dogs on the Strip (the coat index picks the breed, and the pose shader shapes it): a mixed tan one with flop ears, a short-legged long corgi, a big black-and-tan shepherd, a small white terrier. Size multiplies the species' own. */
+const DOG_BREED_SIZE: Array<[number, number, number]> = [[1, 1, 1], [1, 1, 1.08], [1.17, 1.17, 1.17], [0.72, 0.72, 0.72]];
 
 // what an animal is doing
 const M_IDLE = 0;
@@ -438,7 +441,7 @@ export function buildStreetAnimals(b: WorldBuilder): void {
       const z1 = Math.min(hi, zc + 70);
       const band: [number, number, number, number] = [Math.min(side * 13.2, side * 18.6), Math.max(side * 13.2, side * 18.6), z0, z1];
       for (let k = 0; k < 6; k++) {
-        const c = make(DOG, side * rnd(14, 17.5), zc + rnd(-10, 10), band, { col: side > 0 ? 0 : 1 });
+        const c = make(DOG, side * rnd(14, 17.5), zc + rnd(-10, 10), band, { col: side > 0 ? 0 : 2 });
         if (c) {
           c.sc = 1;
           break;
@@ -495,6 +498,21 @@ export function buildStreetAnimals(b: WorldBuilder): void {
       if (lot.area >= 5000 && q.coyotes < 2 && place(COYOTE)) q.coyotes++;
       for (let i = 0; i < 3; i++) landing[1].push({ x: rnd(bnd[0], bnd[1]), z: rnd(bnd[2], bnd[3]) });
     });
+    // two more strays, a stretch further along each side, so the Strip has four kinds of dog (after everything else, so the rest is placed as before)
+    for (const [side, zc, col] of [[1, 160, 1], [-1, -335, 3]] as const) {
+      const [lo, hi] = gapAround(zc);
+      const z0 = Math.max(lo, zc - 40);
+      const z1 = Math.min(hi, zc + 40);
+      if (z1 - z0 < 8) continue;
+      const band: [number, number, number, number] = [Math.min(side * 13.2, side * 18.6), Math.max(side * 13.2, side * 18.6), z0, z1];
+      for (let k = 0; k < 6; k++) {
+        const c = make(DOG, side * rnd(14, 17.5), rnd(z0, z1), band, { col });
+        if (c) {
+          c.sc = 1;
+          break;
+        }
+      }
+    }
     // every four-legged animal starts in a pose of its own kind
     for (const c of critters) if (SPECIES[c.sp].quad && c.pose === 0) idleFor(c, SPECIES[c.sp]);
   };
@@ -838,7 +856,12 @@ export function buildStreetAnimals(b: WorldBuilder): void {
         idleFor(c, sp);
         return true;
       }
-      const d = walkTo(c, sp, F.lx + (c.x - F.lx) * (1.7 / Math.max(dl, 1.7)), F.lz + (c.z - F.lz) * (1.7 / Math.max(dl, 1.7)), dl > 6 ? sp.run * 0.6 : sp.walk * 1.3, 6);
+      // each dog sits at its own angle round Lou (by breed), so two that come together do not sit in each other
+      const kk = 1.7 / Math.max(dl, 1.7);
+      const off = ((c.col % 4) - 1.5) * 0.5;
+      const ax = (c.x - F.lx) * kk;
+      const az = (c.z - F.lz) * kk;
+      const d = walkTo(c, sp, F.lx + ax * Math.cos(off) - az * Math.sin(off), F.lz + ax * Math.sin(off) + az * Math.cos(off), dl > 6 ? sp.run * 0.6 : sp.walk * 1.3, 6);
       if (dl < 2.4 || d < 0.3) {
         c.mode = M_IDLE;
         c.pose = Q_SIT;
@@ -1056,7 +1079,8 @@ export function buildStreetAnimals(b: WorldBuilder): void {
       tmpV.set(c.x, c.gy + c.h, c.z);
       tmpE.set(-c.pitch, c.yaw, c.bank, 'YXZ');
       tmpQ.setFromEuler(tmpE);
-      tmpS.set(sp.size[0] * s, sp.size[1] * s, sp.size[2] * s);
+      const bz = c.sp === DOG ? DOG_BREED_SIZE[c.col % DOG_BREED_SIZE.length] : [1, 1, 1];
+      tmpS.set(sp.size[0] * bz[0] * s, sp.size[1] * bz[1] * s, sp.size[2] * bz[2] * s);
       tmpM.compose(tmpV, tmpQ, tmpS);
       body.mesh.setMatrixAt(i, tmpM);
       const coat = sp.coats[c.col % sp.coats.length];
@@ -1064,7 +1088,7 @@ export function buildStreetAnimals(b: WorldBuilder): void {
       body.colA.setXYZ(i, tmpC.r, tmpC.g, tmpC.b);
       tmpC.setHex(coat[1]);
       body.colB.setXYZ(i, tmpC.r, tmpC.g, tmpC.b);
-      body.anim.setXYZW(i, c.ph, 0, c.force >= 0 ? c.force : c.st, c.seed * 97.31);
+      body.anim.setXYZW(i, c.ph, c.sp === DOG ? c.col % DOG_BREED_SIZE.length : 0, c.force >= 0 ? c.force : c.st, c.seed * 97.31);
       // the variation of the shape: tail (or ears) and snout a little different for each
       body.shape.setXYZW(i, sp.quad ? 0.9 + 0.2 * c.seed : sp.tail * (0.92 + 0.16 * c.seed), 0.9 + 0.2 * ((c.seed * 7.3) % 1), 0.9 + 0.2 * ((c.seed * 13.7) % 1), sp.shape);
       // its shadow on the ground (smaller the higher it is)

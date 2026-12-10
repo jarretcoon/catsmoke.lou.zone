@@ -10,11 +10,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * the instance matrix scales them to the species and turns them (yaw, and pitch / bank in flight).
  */
 
-/** Colour slots of a body part: 0 the coat (`iColA`), 1 the accent (`iColB`: a pigeon's neck, a cat's belly), 2 fixed (the part's own colour). */
-export const SLOT = { coat: 0, accent: 1, fixed: 2 } as const;
+/** Colour slots of a body part: 0 the coat (`iColA`), 1 the accent (`iColB`: a pigeon's neck, a cat's belly), 2 fixed (the part's own colour), 3 a darker coat (ears, brows). */
+export const SLOT = { coat: 0, accent: 1, fixed: 2, shade: 3 } as const;
 
 class Body {
   readonly parts: THREE.BufferGeometry[] = [];
+  /** Bake a little shade into the vertex colours: the undersides and the creases are darker (the quad body only). */
+  ao = false;
   /** Add a primitive, placed by position / rotation / scale, as body part `part` in colour slot `slot`. */
   add(g: THREE.BufferGeometry, part: number, slot: number, color: number, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
@@ -24,6 +26,15 @@ class Body {
     const col = new THREE.Color(color);
     const cols = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) cols.set([col.r, col.g, col.b], i * 3);
+    if (this.ao) {
+      const nrm = c.attributes.normal as THREE.BufferAttribute;
+      for (let i = 0; i < n; i++) {
+        const sh = 0.8 + 0.2 * Math.min(1, Math.max(0, nrm.getY(i) * 0.6 + 0.55));
+        cols[i * 3] *= sh;
+        cols[i * 3 + 1] *= sh;
+        cols[i * 3 + 2] *= sh;
+      }
+    }
     c.setAttribute('color', new THREE.BufferAttribute(cols, 3));
     c.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1));
     c.setAttribute('aSlot', new THREE.BufferAttribute(new Float32Array(n).fill(slot), 1));
@@ -100,31 +111,131 @@ export const QUAD = {
   backHip: [0.095, 0.44, -0.24],
 } as const;
 
+type TubePt = [number, number, number, number, number?];
+/**
+ * A tube along a polyline of [x, y, z, radius across (x), radius in the plane of travel], round in section, rounded at the
+ * ends. Every limb, the spine, the neck, the muzzle and the tail are these: the spine runs along z, the limbs in y-z planes.
+ */
+function tubeGeo(pts: TubePt[], seg: number, capA = true, capB = true): THREE.BufferGeometry {
+  const rings: Array<{ c: THREE.Vector3; L: THREE.Vector3; P: THREE.Vector3; rx: number; ry: number }> = [];
+  const L = new THREE.Vector3(1, 0, 0);
+  const tan = (i: number): THREE.Vector3 => {
+    const a = pts[Math.max(i - 1, 0)]!;
+    const b = pts[Math.min(i + 1, pts.length - 1)]!;
+    return new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+  };
+  const cap = (i: number, dir: number, list: Array<[number, number]>): void => {
+    const p = pts[i]!;
+    const T = tan(i).multiplyScalar(dir);
+    const P = new THREE.Vector3().crossVectors(tan(i), L).normalize();
+    const r = Math.max(p[3], p[4] ?? p[3]);
+    for (const [d, k] of list) rings.push({ c: new THREE.Vector3(p[0], p[1], p[2]).addScaledVector(T, r * d), L, P, rx: Math.max(p[3] * k, 1e-4), ry: Math.max((p[4] ?? p[3]) * k, 1e-4) });
+  };
+  if (capA) cap(0, -1, [[0.9, 0], [0.7, 0.45], [0.32, 0.86]]);
+  pts.forEach((p, i) => {
+    const P = new THREE.Vector3().crossVectors(tan(i), L).normalize();
+    rings.push({ c: new THREE.Vector3(p[0], p[1], p[2]), L, P, rx: p[3], ry: p[4] ?? p[3] });
+  });
+  if (capB) cap(pts.length - 1, 1, [[0.32, 0.86], [0.7, 0.45], [0.9, 0]]);
+  const pos: number[] = [];
+  for (const r of rings) {
+    for (let k = 0; k < seg; k++) {
+      const a = (k / seg) * Math.PI * 2;
+      const v = r.c.clone().addScaledVector(r.L, Math.cos(a) * r.rx).addScaledVector(r.P, Math.sin(a) * r.ry);
+      pos.push(v.x, v.y, v.z);
+    }
+  }
+  const idx: number[] = [];
+  for (let i = 0; i < rings.length - 1; i++) {
+    for (let k = 0; k < seg; k++) {
+      const a = i * seg + k;
+      const b = i * seg + ((k + 1) % seg);
+      const c = (i + 1) * seg + k;
+      const d = (i + 1) * seg + ((k + 1) % seg);
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // the winding above may face inward for some polylines: flip when the first ring's normal points at the axis
+  const n0 = new THREE.Vector3().fromBufferAttribute(g.attributes.normal as THREE.BufferAttribute, rings.length > 3 ? 3 * seg : 0);
+  const out = new THREE.Vector3().fromBufferAttribute(g.attributes.position as THREE.BufferAttribute, rings.length > 3 ? 3 * seg : 0).sub(rings[rings.length > 3 ? 3 : 0]!.c);
+  if (n0.dot(out) < 0) {
+    const ix = g.index!.array as Uint16Array | Uint32Array;
+    for (let i = 0; i < ix.length; i += 3) {
+      const t = ix[i + 1]!;
+      ix[i + 1] = ix[i + 2]!;
+      ix[i + 2] = t;
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
 export function quadGeometry(): THREE.BufferGeometry {
   const b = new Body();
-  // the body: a barrel with a deeper chest, a belly in the accent colour
-  b.ell(0, SLOT.coat, 0xffffff, 0, 0.5, -0.01, 0.15, 0.165, 0.34, 12, 8);
-  b.ell(0, SLOT.coat, 0xffffff, 0, 0.49, 0.2, 0.155, 0.18, 0.17, 10, 7);
-  b.ell(0, SLOT.accent, 0xffffff, 0, 0.4, 0.04, 0.1, 0.07, 0.24, 8, 5);
-  // the neck and the head
-  b.limb(1, SLOT.coat, 0xffffff, [0, 0.52, 0.24], [0, 0.66, 0.38], 0.1, 0.07);
-  b.ell(1, SLOT.coat, 0xffffff, 0, 0.68, 0.43, 0.092, 0.095, 0.115, 10, 7);
-  b.ell(8, SLOT.accent, 0xffffff, 0, 0.655, 0.545, 0.05, 0.045, 0.08, 8, 6);
-  b.ell(8, SLOT.fixed, 0x15110e, 0, 0.665, 0.625, 0.022, 0.018, 0.016, 6, 4);
-  for (const s of [-1, 1]) b.ell(1, SLOT.fixed, 0x15110e, s * 0.05, 0.715, 0.5, 0.012, 0.012, 0.012, 6, 4);
-  // the ears (pointed; the shader sets their length and droop)
-  for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.04, 0.11, 5), 2, SLOT.coat, 0xffffff, s * 0.055, 0.77, 0.4, 0, 0, -s * 0.12);
-  // the tail
-  b.limb(3, SLOT.coat, 0xffffff, [0, 0.54, -0.36], [0, 0.66, -0.62], 0.032, 0.014);
-  // four legs with paws
-  for (const [part, x, z] of [
-    [4, 0.095, 0.23],
-    [5, -0.095, 0.23],
-    [6, 0.095, -0.24],
-    [7, -0.095, -0.24],
-  ] as const) {
-    b.limb(part, SLOT.coat, 0xffffff, [x, 0.44, z], [x, 0.03, z + 0.01], 0.066, 0.036);
-    b.ell(part, SLOT.accent, 0xffffff, x, 0.022, z + 0.025, 0.035, 0.024, 0.052, 6, 4);
+  b.ao = true;
+  const tube = (part: number, slot: number, pts: TubePt[], seg = 10, capA = true, capB = true, color = 0xffffff): void => b.add(tubeGeo(pts, seg, capA, capB), part, slot, color);
+  // the body, rump to chest: a loft with a deep chest, a tucked waist and a rounded rump
+  tube(0, SLOT.coat, [
+    [0, 0.5, -0.4, 0.04, 0.05],
+    [0, 0.5, -0.34, 0.09, 0.1],
+    [0, 0.5, -0.26, 0.125, 0.14],
+    [0, 0.5, -0.16, 0.125, 0.15],
+    [0, 0.512, -0.06, 0.105, 0.128],
+    [0, 0.5, 0.04, 0.108, 0.135],
+    [0, 0.49, 0.14, 0.114, 0.145],
+    [0, 0.49, 0.23, 0.112, 0.152],
+    [0, 0.512, 0.31, 0.1, 0.135],
+    [0, 0.572, 0.355, 0.09, 0.12],
+    [0, 0.625, 0.4, 0.082, 0.1],
+  ], 14, true, true);
+  // the belly and chest in the accent colour: a lighter patch under the ribs and a blaze down the front of the chest
+  b.ell(0, SLOT.accent, 0xffffff, 0, 0.375, 0.08, 0.085, 0.045, 0.2, 10, 5);
+  b.ell(0, SLOT.accent, 0xffffff, 0, 0.44, 0.3, 0.072, 0.125, 0.07, 8, 6);
+  // the shoulders and the haunches (muscle, so the body is not a barrel)
+  for (const s of [-1, 1]) {
+    b.ell(0, SLOT.coat, 0xffffff, s * 0.115, 0.43, -0.25, 0.06, 0.12, 0.115, 9, 6);
+  }
+  // the neck (a thick one: the chest runs up into it) and the head
+  b.ell(1, SLOT.coat, 0xffffff, 0, 0.64, 0.405, 0.074, 0.082, 0.09, 10, 7);
+  b.ell(1, SLOT.coat, 0xffffff, 0, 0.7, 0.45, 0.088, 0.09, 0.104, 12, 9);
+  b.ell(1, SLOT.accent, 0xffffff, 0, 0.6, 0.4, 0.05, 0.07, 0.06, 8, 6);
+  for (const s of [-1, 1]) {
+    b.ell(1, SLOT.coat, 0xffffff, s * 0.058, 0.672, 0.47, 0.043, 0.048, 0.058, 8, 6);
+    // brows (darker), the eyes with a glint, and the stop between the eyes and the muzzle
+    b.ell(1, SLOT.fixed, 0x120d0a, s * 0.047, 0.714, 0.526, 0.0145, 0.0145, 0.009, 8, 6);
+    b.ell(1, SLOT.fixed, 0xf2f0ea, s * 0.043, 0.72, 0.533, 0.0046, 0.0046, 0.003, 4, 3);
+  }
+  // the muzzle (the snout part: the shader lengthens or shortens it per species), the lower jaw, the nose and the lips
+  tube(8, SLOT.accent, [[0, 0.675, 0.5, 0.054, 0.05], [0, 0.667, 0.56, 0.046, 0.043], [0, 0.658, 0.61, 0.038, 0.036]], 10, false, true);
+  b.ell(8, SLOT.accent, 0xffffff, 0, 0.632, 0.56, 0.034, 0.017, 0.064, 8, 5);
+  b.ell(8, SLOT.fixed, 0x14100e, 0, 0.67, 0.65, 0.026, 0.02, 0.018, 8, 6);
+  b.ell(8, SLOT.fixed, 0x1c1210, 0, 0.64, 0.61, 0.032, 0.004, 0.038, 6, 3);
+  // the ears: a flap, darker than the coat (the shader folds a dog's down and out, and keeps a cat's, rabbit's and coyote's up)
+  for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.048, 0.19, 7).translate(0, 0.095, 0), 2, SLOT.shade, 0xffffff, s * 0.07, 0.755, 0.42, 0, 0, -s * 0.1, 1, 1, 0.42);
+  // the tail: a curve that rises from the rump, a lighter tip
+  tube(3, SLOT.coat, [[0, 0.53, -0.37, 0.034, 0.034], [0, 0.56, -0.46, 0.03, 0.03], [0, 0.61, -0.53, 0.025, 0.025], [0, 0.68, -0.57, 0.02, 0.02]], 8, false, false);
+  tube(3, SLOT.accent, [[0, 0.68, -0.57, 0.02, 0.02], [0, 0.73, -0.585, 0.016, 0.016]], 8, false, true);
+  // four legs. Front: the upper arm slopes back to the elbow, the forearm is straight down, a short pastern, a paw with toes.
+  // Hind: the thigh runs forward to the knee, the shin back to the hock, then the long foot down (a dog stands on its toes).
+  for (const [part, s, front] of [[4, 1, true], [5, -1, true], [6, 1, false], [7, -1, false]] as const) {
+    const x = s * 0.095;
+    if (front) {
+      tube(part, SLOT.coat, [[x * 1.05, 0.47, 0.2, 0.056, 0.062], [x * 1.0, 0.36, 0.185, 0.05, 0.053], [x, 0.29, 0.18, 0.043, 0.047]], 10, false, false);
+      tube(part, SLOT.coat, [[x, 0.29, 0.18, 0.043, 0.047], [x, 0.17, 0.2, 0.035, 0.037], [x, 0.085, 0.215, 0.029, 0.031]], 10, false, false);
+      tube(part, SLOT.accent, [[x, 0.085, 0.215, 0.029, 0.031], [x, 0.045, 0.228, 0.032, 0.031]], 8, false, false);
+      b.ell(part, SLOT.accent, 0xffffff, x, 0.027, 0.25, 0.043, 0.03, 0.065, 8, 5);
+      for (const t of [-1, 0, 1]) b.ell(part, SLOT.fixed, 0x1a1410, x + t * 0.019, 0.018, 0.298 - Math.abs(t) * 0.006, 0.011, 0.01, 0.012, 5, 3);
+    } else {
+      tube(part, SLOT.coat, [[x * 1.2, 0.46, -0.25, 0.08, 0.085], [x * 1.1, 0.35, -0.2, 0.068, 0.075], [x, 0.26, -0.18, 0.05, 0.055]], 10, false, false);
+      tube(part, SLOT.coat, [[x, 0.26, -0.18, 0.05, 0.055], [x, 0.18, -0.26, 0.04, 0.045], [x, 0.14, -0.315, 0.034, 0.036]], 10, false, false);
+      tube(part, SLOT.accent, [[x, 0.14, -0.315, 0.034, 0.036], [x, 0.07, -0.295, 0.03, 0.032], [x, 0.04, -0.285, 0.031, 0.032]], 8, false, false);
+      b.ell(part, SLOT.accent, 0xffffff, x, 0.026, -0.262, 0.036, 0.026, 0.058, 8, 5);
+      for (const t of [-1, 0, 1]) b.ell(part, SLOT.fixed, 0x1a1410, x + t * 0.019, 0.018, -0.208 - Math.abs(t) * 0.006, 0.011, 0.01, 0.012, 5, 3);
+    }
   }
   return b.done();
 }
@@ -220,13 +331,39 @@ void critterPose(inout vec3 p, inout vec3 n) {
   bool rear = st == 7 && rabbit;
   float walkAmt = st == 4 ? 0.55 : (st == 5 ? 0.95 : (st == 3 ? 0.3 : 0.0));
   // species proportions: a cat is slim with a long tail and small ears, a rabbit short in the leg and long in the ear, a lizard flat
-  float earLen = (dog ? 0.7 : cat ? 0.85 : rabbit ? 2.4 : coyote ? 1.25 : 0.0) * iShape.x;
-  float tailLen = (dog ? 1.0 : cat ? 1.45 : rabbit ? 0.3 : coyote ? 1.3 : 2.6) * iShape.y;
-  float snout = (dog ? 1.0 : cat ? 0.65 : rabbit ? 0.55 : coyote ? 1.3 : 1.15) * iShape.z;
-  float legLen = rabbit ? 0.8 : (coyote ? 1.06 : 1.0);
+  // the breeds of dog (iAnim.y): 0 a mixed tan one with flop ears, 1 a short-legged long one, 2 a big pricked-ear shepherd, 3 a small terrier
+  float br = floor(iAnim.y + 0.5);
+  bool corgi = dog && br > 0.5 && br < 1.5;
+  bool shep = dog && br > 1.5 && br < 2.5;
+  bool terr = dog && br > 2.5;
+  bool prick = dog && br > 0.5;
+  bool low = !sit && st != 2;
+  float earSide = p.x < 0.0 ? -1.0 : 1.0;
+  float earLen = (dog ? (shep ? 1.1 : corgi ? 1.15 : terr ? 0.62 : 0.7) : cat ? 0.85 : rabbit ? 1.9 : coyote ? 1.25 : 0.0) * iShape.x;
+  float tailLen = (dog ? (shep ? 1.3 : corgi ? 0.35 : terr ? 0.7 : 1.0) : cat ? 1.45 : rabbit ? 0.3 : coyote ? 1.3 : 2.6) * iShape.y;
+  float snout = (dog ? (shep ? 1.12 : terr ? 0.72 : 1.0) : cat ? 0.65 : rabbit ? 0.55 : coyote ? 1.3 : 1.15) * iShape.z;
+  float legLen = rabbit ? 0.8 : (coyote ? 1.06 : (corgi && low ? 0.55 : (terr && low ? 0.62 : (shep ? 1.04 : 1.0))));
+  float drop = dog ? 0.44 * (1.0 - legLen) : 0.0;
+  // a shepherd's back slopes down to the rump
+  if (shep && (part == 0 || part == 1 || part == 2 || part == 3 || part == 8)) p.y += 0.05 * clamp(p.z / 0.3, -1.0, 1.0);
+  // a terrier is a round fluffy one: the body wider, and taller than a cat's
+  if (terr && part == 0) p.xy = vec2(p.x * 1.32, 0.5 + (p.y - 0.5) * 1.15);
   if (part == 8) { vec3 hp = vec3(0.0, 0.66, 0.4); p = hp + (p - hp) * vec3(1.0, 1.0, snout); }
-  if (part == 2) { vec3 ep = vec3(0.0, 0.74, 0.4); p = ep + (p - ep) * vec3(1.0, earLen, 1.0); }
+  if (part == 2) {
+    // an ear is a cone standing on the head at x = +-0.07: scaled about its own root (broad for the pricked ears, flat for a rabbit's), then
+    // tilted out (a rabbit's and a coyote's a little), or folded down and out and a little forward (a dog's flop ears)
+    vec3 er = vec3(earSide * 0.07, 0.745, 0.42);
+    float xs = (prick || coyote) ? 1.35 : (rabbit ? 1.8 : 1.0);
+    float zs = (prick || coyote) ? 1.2 : (rabbit ? 0.5 : 1.0);
+    p = er + (p - er) * vec3(xs, earLen, zs);
+    float tilt = (dog && !prick) ? 2.25 : (rabbit ? 0.35 : (coyote ? 0.12 : 0.0));
+    mat3 Re = cRZ(-earSide * tilt) * cRX((dog && !prick) ? 0.15 : (rabbit ? -0.25 : 0.0));
+    p = er + Re * (p - er);
+    n = Re * n;
+  }
   if (part == 3) { vec3 tp = vec3(0.0, 0.54, -0.36); p = tp + (p - tp) * vec3(1.0, 1.0, tailLen); }
+  // a coyote's and a shepherd's tail is a bushy brush
+  if (part == 3 && (coyote || shep)) { p.xy = vec2(0.0, 0.54) + (p.xy - vec2(0.0, 0.54)) * 1.8; }
   if (rabbit) {
     // a rabbit: a round body, big haunches
     if (part == 0) p.xz *= vec2(1.12, 0.8);
@@ -263,7 +400,7 @@ void critterPose(inout vec3 p, inout vec3 n) {
     // the tail wags (a dog's fast), a cat's stands up, a lizard's drags and flicks
     pv = vec3(0.0, 0.54, -0.36);
     float wag = (dog ? 0.55 : 0.18) * sin(t * (dog ? 9.0 : 3.0) + seed * 7.0) * (st == 7 ? 0.4 : 1.0);
-    float up = dog ? (st == 5 ? -0.35 : (st == 7 ? 0.4 : 0.05)) : (cat ? (sit || st == 2 ? -0.2 : 0.9 + 0.2 * sin(t * 1.3 + seed * 5.0)) : (coyote ? -0.5 : (rabbit ? 0.2 : -0.5)));
+    float up = dog ? (st == 5 ? -0.35 : (st == 7 ? 0.4 : (terr ? 0.75 : (shep ? -0.25 : 0.05)))) : (cat ? (sit || st == 2 ? -0.2 : 0.9 + 0.2 * sin(t * 1.3 + seed * 5.0)) : (coyote ? -0.5 : (rabbit ? 0.2 : -0.5)));
     if (lizard) wag = 0.3 * sin(ph * 2.0) * walkAmt + 0.1 * sin(t * 1.1 + seed * 5.0);
     R = cRY(wag) * cRX(up);
     move = true;
@@ -295,6 +432,7 @@ void critterPose(inout vec3 p, inout vec3 n) {
     p.y *= 0.4;
     if (st == 8) { float pu = 0.5 + 0.5 * sin(t * 5.0 + seed * 9.0); p.y += (0.05 + 0.07 * pu) * smoothstep(0.0, 0.4, p.z) + (part == 4 || part == 5 ? 0.03 * pu : 0.0); }
   }
+  p.y -= drop;
   p.y += (st == 4 ? 0.012 : (st == 5 ? 0.03 : 0.0)) * abs(sin(ph));
 }
 `;
@@ -317,7 +455,7 @@ export function critterMaterial(kind: 'bird' | 'quad'): THREE.MeshStandardMateri
       .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + pose)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 crPos = position;\ncritterPose(crPos, objectNormal);')
       .replace('#include <begin_vertex>', 'vec3 transformed = crPos;')
-      .replace('#include <color_vertex>', 'vColor = vec4(aSlot < 0.5 ? iColA : (aSlot < 1.5 ? iColB : color.rgb), 1.0);');
+      .replace('#include <color_vertex>', 'float cs = (aSlot < 0.5 && aPart > 3.5 && aPart < 7.5 && abs(iAnim.y - 2.0) < 0.5) ? 1.0 : aSlot;\nvec3 crSlot = cs < 0.5 ? iColA : (cs < 1.5 ? iColB : (cs < 2.5 ? vec3(1.0) : iColA * 0.6));\nvColor = vec4(crSlot * color.rgb, 1.0);');
   };
   m.customProgramCacheKey = () => 'critter-' + kind;
   cache.set(kind, m);
