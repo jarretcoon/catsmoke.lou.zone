@@ -35,6 +35,8 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
+import { plantStrings } from './s2Strings.ts';
+import { stringSpans } from './s2StringsPlan.ts';
 import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
@@ -158,6 +160,8 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'trees';
   const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads);
   plantLanterns(b, lanterns);
+  // festoon lighting: a string of bulbs, and a bell lamp on every second one, between the posts that face each other across a street
+  plantStrings(b, stringSpans(lanterns));
   yield 'lanterns';
   // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
   plantFurniture(b, furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns)));
