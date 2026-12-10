@@ -9,6 +9,7 @@ import { MED_PAVER, MED_PLAZA, addMediterranean, mediterraneanLook } from '../wo
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
+import { MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
@@ -56,11 +57,16 @@ export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.
 export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
   return {
     include: includeArea,
-    look(_a: Area, base: Look, rnd: () => number, area: number): Look {
+    look(a: Area, base: Look, rnd: () => number, area: number): Look {
       if (base.facade === 'garage' || base.canopy) return base;
-      return mediterraneanLook(base, rnd, area);
+      // a shop mapped as a hotel (Sleep Number) is a retail pad, not a motel
+      const b: Look = isHotelShop(a) ? { ...base, name: 'retail-pad', facade: 'shop', height: 5.2, heightFrom: 'estimate' } : base;
+      const med = mediterraneanLook(b, rnd, area);
+      return placeLook(a, med)?.look ?? med;
     },
     dress(parts: Parts, ring, look, area, rnd) {
+      // the plain modern places (a cinema, a supermarket, a steakhouse bar) have no arcade, tile or tower
+      if (look.name.startsWith(MODERN_PREFIX)) return;
       addMediterranean(parts, ring, look, area, streets, rnd);
     },
   };
@@ -164,9 +170,11 @@ function alongSide(pts: readonly Pt[], step: number, off: number, side: 1 | -1, 
 
 export const STREET_TREE_STEP_M = 15;
 export const STREET_TREE_OFFSET_M = 7.4;
+/** A street tree is not planted within this many metres of the line in front of a wall sign (world metres; the points come from s2Places `signFronts`). */
+export const SIGN_CLEAR_M = 3.2;
 
-/** The street trees of a tile: palms (six in ten) and broadleaf trees along both sides of the shopping streets, off the buildings and each other. District-local. */
-export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[]): Tree[] {
+/** The street trees of a tile (a tree never stands in front of a named place's wall sign: `clear` are points on the line out from each sign, world metres): palms (six in ten) and broadleaf trees along both sides of the shopping streets, off the buildings and each other. District-local. */
+export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[], clear: readonly { x: number; z: number }[] = []): Tree[] {
   const rings = buildingRings(areas);
   const out: Tree[] = [];
   for (const w of streetWays(roads, SHOPPING_STREETS)) {
@@ -174,6 +182,7 @@ export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, area
       alongSide(w.pts, STREET_TREE_STEP_M, STREET_TREE_OFFSET_M, side, hash32(`st${w.id}/${side}`), (x, z) => {
         if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return;
         if (!free(rings, x, z, 2.5)) return;
+        if (clear.some((c) => Math.hypot(c.x - x, c.z - z) < SIGN_CLEAR_M)) return;
         if (out.some((o) => Math.hypot(o.x + origin.x - x, o.z + origin.z - z) < 5)) return;
         const seed = hash32(`tree@${Math.round(x)},${Math.round(z)}`);
         const u = ((seed >>> 8) % 1000) / 1000;

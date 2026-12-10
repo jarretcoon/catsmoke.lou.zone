@@ -24,7 +24,10 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
+import { plantEntrances } from './s2Entrances.ts';
+import { plantSigns } from './s2Signs.ts';
 
 /** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -37,7 +40,7 @@ export interface S2Data {
 
 let loaded: Promise<S2Data> | null = null;
 function chunks(): Promise<S2Data> {
-  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas }));
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas: [...areas, { areas: withTraced([]) }] })); // the traced footprints (s2Places.ts) ride with the OSM ones
   return loaded;
 }
 
@@ -107,8 +110,15 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
   yield 'frontage colliders';
 
+  // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
+  const allSigns = placeSigns(data.areas.flatMap((c) => c.areas), PLACES, streetWays(data.roads, FRONT_STREETS).map((w) => w.pts));
+  const here = allSigns.filter((s) => s.x >= t.x0 && s.x < t.x1);
+  plantSigns(b, here, { x: cx, z: cz });
+  plantEntrances(b, here, { x: cx, z: cz });
+  yield 'signs';
+
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
-  plantTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads));
+  plantTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns)));
   yield 'trees';
   plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
   yield 'lanterns';
