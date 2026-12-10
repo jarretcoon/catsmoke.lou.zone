@@ -16,6 +16,8 @@
 
 import { checkMeta } from './meta.ts';
 import type { DistrictMeta, MetaFeature, MetaInput, MetaMarker, MetaStop } from './meta.ts';
+import { pathNear } from './paths.ts';
+import type { MetaLane, MetaWalkway } from './paths.ts';
 import { ROW_GENERATED } from './rows.ts';
 import type { PackedRows, TileRow } from './rows.ts';
 import { distanceToBounds, tileAt, tileBounds, tileId } from './tiles.ts';
@@ -82,6 +84,9 @@ export interface MetaStore {
   heroBounds(): Bounds | null;
   stopsNear(x: number, z: number, radiusM: number): MetaStop[];
   markersWithin(b: Bounds): MetaMarker[];
+  /** The walkways and lanes of the hero meta and the loaded fine meta that come within `radiusM` of (x, z), as `{ district, path }` (paths.ts, agents.ts). */
+  walkwaysNear(x: number, z: number, radiusM: number): Array<{ district: string; walkway: MetaWalkway }>;
+  lanesNear(x: number, z: number, radiusM: number): Array<{ district: string; lane: MetaLane }>;
   /** True when there is nothing here at all (no hero meta, no rows): callers skip their work. */
   idle(): boolean;
   /** Replaces the fetcher (the tile-data loader of PR 5 gives it a real one). Tiles already loaded stay. */
@@ -399,6 +404,26 @@ export function createMetaStore(o: MetaStoreOptions): MetaStore {
       const take = (m: DistrictMeta): void => {
         if (!intersects(m.bounds, b)) return;
         for (const k of m.markers) if (k.x >= b.minX && k.x < b.maxX && k.z >= b.minZ && k.z < b.maxZ) out.push(k);
+      };
+      for (const m of heroesSorted()) take(m);
+      for (const m of [...fine.values()].sort(byId)) take(m);
+      return out;
+    },
+    walkwaysNear(x, z, radiusM) {
+      const out: Array<{ district: string; walkway: MetaWalkway }> = [];
+      const take = (m: DistrictMeta): void => {
+        if (m.walkways.length === 0) return; // (no early-out on the district's bounds: a path can run past them, over a seam)
+        for (const walkway of m.walkways) if (pathNear(walkway, x, z, radiusM)) out.push({ district: m.id, walkway });
+      };
+      for (const m of heroesSorted()) take(m);
+      for (const m of [...fine.values()].sort(byId)) take(m);
+      return out;
+    },
+    lanesNear(x, z, radiusM) {
+      const out: Array<{ district: string; lane: MetaLane }> = [];
+      const take = (m: DistrictMeta): void => {
+        if (m.lanes.length === 0) return;
+        for (const lane of m.lanes) if (pathNear(lane, x, z, radiusM)) out.push({ district: m.id, lane });
       };
       for (const m of heroesSorted()) take(m);
       for (const m of [...fine.values()].sort(byId)) take(m);

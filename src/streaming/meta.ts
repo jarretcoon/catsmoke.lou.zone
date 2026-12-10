@@ -12,6 +12,8 @@
 // sibling modules, erasable TypeScript only.
 
 import type { Bounds } from './tiles.ts';
+import { checkLanes, checkWalkways } from './paths.ts';
+import type { MetaLane, MetaLaneInput, MetaWalkway, MetaWalkwayInput } from './paths.ts';
 
 export type MetaFeatureKind = 'road' | 'building' | 'water' | 'plaza' | 'park';
 
@@ -62,6 +64,10 @@ export interface DistrictMeta {
   readonly zones: ReadonlyArray<MetaZone>;
   readonly stops: ReadonlyArray<MetaStop>;
   readonly markers: ReadonlyArray<MetaMarker>;
+  /** Where people walk (paths.ts): sidewalks, crossings, bridges, plaza routes. Empty for a district nobody walks in. */
+  readonly walkways: ReadonlyArray<MetaWalkway>;
+  /** Where cars drive (paths.ts), one way along each lane's points. */
+  readonly lanes: ReadonlyArray<MetaLane>;
 }
 
 /** What `checkMeta` takes: every list is optional. */
@@ -72,6 +78,8 @@ export interface MetaInput {
   zones?: ReadonlyArray<MetaZone>;
   stops?: ReadonlyArray<MetaStop>;
   markers?: ReadonlyArray<MetaMarker>;
+  walkways?: ReadonlyArray<MetaWalkwayInput>;
+  lanes?: ReadonlyArray<MetaLaneInput>;
 }
 
 const KINDS: ReadonlyArray<string> = ['road', 'building', 'water', 'plaza', 'park'];
@@ -132,7 +140,9 @@ export function checkMeta(input: MetaInput, expectId?: string): DistrictMeta {
     if (ids.has(s.id)) throw new Error(`meta: ${id}: two stops are called ${s.id}`);
     ids.add(s.id);
   }
-  return Object.freeze({ id, bounds, features: Object.freeze(features), zones: Object.freeze(zones), stops: Object.freeze(stops), markers: Object.freeze(markers) });
+  const walkways = checkWalkways(id, input.walkways);
+  const lanes = checkLanes(id, input.lanes);
+  return Object.freeze({ id, bounds, features: Object.freeze(features), zones: Object.freeze(zones), stops: Object.freeze(stops), markers: Object.freeze(markers), walkways, lanes });
 }
 
 /** The smallest zone of `meta` that holds world (x, z) (edges inclusive, as the builder), or null. */
@@ -152,5 +162,5 @@ export function zoneIn(meta: DistrictMeta, x: number, z: number): MetaZone | nul
 
 /** How many things a meta holds, for the stats and for the tests that say what was loaded. */
 export function metaCount(meta: DistrictMeta): number {
-  return meta.features.length + meta.zones.length + meta.stops.length + meta.markers.length;
+  return meta.features.length + meta.zones.length + meta.stops.length + meta.markers.length + meta.walkways.length + meta.lanes.length;
 }
