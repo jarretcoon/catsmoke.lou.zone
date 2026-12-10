@@ -138,6 +138,23 @@ export function suvKit(s: BodyNumbers): KitSpec {
 }
 
 /**
+ * Las Vegas Yellow Cab: a Toyota Prius v wagon. The sedan's body with the roof carried back to a tall hatch, a longer raked screen, a rounder tail.
+ */
+export function taxiKit(s: BodyNumbers): KitSpec {
+  const k = sedanKit(s);
+  return {
+    tub: { ...k.tub, rPlan: [0.24, 0.2], rTop: [0.06, 0.1] },
+    green: {
+      ...k.green,
+      rRear: 0.2,
+      rRoof: 0.14,
+      frontTable: [[s.belt, s.ws0], [s.belt + 0.2, s.ws0 - 0.3], [s.belt + 0.38, s.ws0 - 0.62], [s.roof - 0.02, s.ws1 + 0.03], [s.roof, s.ws1]],
+      rearTable: [[s.belt, s.rw0], [s.belt + 0.12, s.rw0 + 0.1], [s.belt + 0.3, s.rw0 + 0.3], [s.belt + 0.45, s.rw0 + 0.55], [s.roof - 0.04, s.rw1 - 0.08], [s.roof, s.rw1]],
+    },
+  };
+}
+
+/**
  * Waymo's Jaguar I-PACE: an electric crossover coupe, 4.68 m long on a 2.99 m wheelbase. A short front overhang, a low nose with a hood that
  * rises to a long raked screen, the roof arching back and falling into a cut-off hatch with a lip spoiler, a black sill swoosh, big black wheels
  * in tight round arches.
