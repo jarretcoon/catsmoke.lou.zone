@@ -176,6 +176,9 @@ envLighting.update(world.atmosphere);
 // `?loader=core` (loader step 3b, src/streaming/coreFirst.ts): the streamed districts within 300 m of where Lou starts are built now, by themselves, BEFORE the opening view's
 // shaders are compiled. A district brings real lights with it (S1's Welcome sign has a spotlight), and a program is keyed by how many lights the scene has: compiled
 // first, every lit program of the view would be linked twice and the second time in the first frame (measured: a 5 to 6 s stall).
+// The far ring (?farring=ghost; streaming PR 10) is made here so that `?loader=core` can build its skyline too. Without the flag nothing below runs: no chunk is loaded,
+// the composer keeps its one RenderPass and the canvas is drawn with one render call.
+const farRing = parseFarRingFlag(location.search) ? new (await import('./farRing')).FarRing(scene, camera) : null;
 const loaderCore = parseLoaderFlag(location.search) === 'core'; // without the flag nothing below runs and the load is the one it was
 let coreReport: CoreReport | null = null;
 if (loaderCore) {
@@ -183,17 +186,19 @@ if (loaderCore) {
   const start = S === saved ? { x: S.position[0], z: S.position[2] } : { x: world.spawn.x, z: world.spawn.z };
   const at = (import.meta.env.DEV || import.meta.env.MODE === 'check' ? parseCoreAt(location.search) : null) ?? start; // `?coreat=x,z`: check and dev builds only
   const focus = new THREE.Vector3(at.x, 0, at.z);
+  farRing?.prime(at.x, at.z); // the skyline around the start, not around wherever the camera is before Lou's pose is set
   coreReport = await runCoreFirst({
     at,
     registry: world.streaming.registry,
     loader: world.streaming.loader,
     registered: world.heroesLoaded,
     pump: () => world.streaming.update(1 / 60, focus),
+    skyline: farRing ? { pump: () => farRing.buildSome(), pending: () => farRing.pending() } : undefined,
     pause: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
     now: () => performance.now(),
     mark: (name) => performance.mark(name),
   });
-  console.info(`Loader: core ${coreReport.core.map((r) => `${r.id} (${Math.round(r.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(coreReport.coreMs)} ms${coreReport.timedOut ? ' (timed out)' : ''}${coreReport.failed ? `; failed: ${coreReport.failed}` : ''}`);
+  console.info(`Loader: core ${coreReport.core.map((r) => `${r.id} (${Math.round(r.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(coreReport.coreMs)} ms${coreReport.skylineMs === null ? '' : `, skyline ${farRing?.stats.cells ?? 0} cells in ${Math.round(coreReport.skylineMs)} ms`}${coreReport.timedOut ? ' (timed out)' : ''}${coreReport.failed ? `; failed: ${coreReport.failed}` : ''}`);
 }
 // Loader step 3: on a desktop the opening view's shaders start compiling here, while the rest of the setup goes on (loading.ts warmEarly; nothing else changes).
 const earlyKeys = programKeys(deviceClass(), location.search, TIERS[startTier]);
@@ -214,9 +219,7 @@ props.register(world.props);
 const driving = new PlayerDriving();
 const DRIVER_LINES = ['MY UBER!! A CAT TOOK MY UBER!', 'Hey! That is a rental!', 'Was that cat SMOKING?!', 'I just got this detailed!', 'Somebody call Animal Control!'];
 
-// ---------------------------------------------------------------- the far ring (?farring=ghost; streaming PR 10)
-// Without the flag nothing below runs: no chunk is loaded, the composer keeps its one RenderPass and the canvas is drawn with one render call.
-const farRing = parseFarRingFlag(location.search) ? new (await import('./farRing')).FarRing(scene, camera) : null;
+// ---------------------------------------------------------------- the far ring (?farring=ghost; streaming PR 10): made above, before the core phase
 const drawScene = (): void => (farRing ? farRing.drawDirect(renderer, scene, camera) : renderer.render(scene, camera));
 
 // ---------------------------------------------------------------- graphics quality + bloom

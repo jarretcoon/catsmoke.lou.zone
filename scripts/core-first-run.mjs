@@ -16,12 +16,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
-const CONFIGS = [
-  ['plain', ''],
-  ['s1', '&district=s1'],
-  ['core', '&district=s1&loader=core'],
-  ['core-at', '&district=s1&loader=core&coreat=-8,3644'],
-];
+//   --ring  the same idea with the far ring (?farring=ghost): ring (flag only), ring-core (+ ?loader=core: Ready waits for the skyline), ring-core-at (+ the Welcome sign core)
+const CONFIGS = process.argv.includes('--ring')
+  ? [
+      ['ring', '&farring=ghost'],
+      ['ring-core', '&farring=ghost&loader=core'],
+      ['ring-core-at', '&farring=ghost&district=s1&loader=core&coreat=-8,3644'],
+    ]
+  : [
+      ['plain', ''],
+      ['s1', '&district=s1'],
+      ['core', '&district=s1&loader=core'],
+      ['core-at', '&district=s1&loader=core&coreat=-8,3644'],
+    ];
 const MARKS = ['strip-built', 'strip-shaders-ready', 'lou-parsed', 'lou-shaders-ready', 'lou-ready', 'core-built', 'skyline-built', 'programs-compiled', 'game-ready'];
 
 const arg = (name, d) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? d;
@@ -59,7 +66,7 @@ async function oneLoad(chromium, url, query) {
       const g = window.__game;
       const marks = {};
       for (const m of performance.getEntriesByType('mark')) marks[m.name] = Math.round(m.startTime);
-      return { marks, core: g.coreReport?.() ?? null, built: g.world.streaming.loader.loadedIds(), wanted: g.world.streaming.loader.wantedIds(), registered: g.world.streaming.registry.all().map((d) => d.id) };
+      return { marks, ring: g.farRing ? { cells: g.farRing.stats.cells, wanted: g.farRing.stats.wanted, builtTotal: g.farRing.stats.builtTotal } : null, core: g.coreReport?.() ?? null, built: g.world.streaming.loader.loadedIds(), wanted: g.world.streaming.loader.wantedIds(), registered: g.world.streaming.registry.all().map((d) => d.id) };
     });
     // Lou arrives at the Welcome sign (the real-map spawn): is the district there, and what did the first seconds cost?
     const arrival = await page.evaluate(async () => {
@@ -97,7 +104,7 @@ async function main() {
       for (const [name, q] of CONFIGS) {
         const r = await oneLoad(chromium, url, q);
         all[name].push(r);
-        console.log(`run ${i + 1} ${name}: Ready ${(r.marks['game-ready'] / 1000).toFixed(2)} s, built at Ready: ${r.built.join(', ') || 'none'}${r.core ? `, core ${r.core.core.map((c) => `${c.id} (${Math.round(c.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(r.core.coreMs)} ms${r.core.timedOut ? ' TIMED OUT' : ''}${r.core.failed ? ` FAILED ${r.core.failed}` : ''}` : ''}${r.errors.length ? `, ${r.errors.length} console errors: ${r.errors[0]}` : ''}; arriving at the sign: district ${r.arrival.builtBeforeArrival ? 'already built' : r.arrival.appearedMs === null ? 'never built in 7 s' : `built after ${r.arrival.appearedMs} ms`}, longest task ${r.arrival.longestMs} ms, ${r.arrival.over100} over 100 ms, ${r.arrival.programs} programs`);
+        console.log(`run ${i + 1} ${name}: Ready ${(r.marks['game-ready'] / 1000).toFixed(2)} s, built at Ready: ${r.built.join(', ') || 'none'}${r.ring ? `, ring ${r.ring.cells}/${r.ring.wanted} cells` : ''}${r.core ? `, core ${r.core.core.map((c) => `${c.id} (${Math.round(c.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(r.core.coreMs)} ms${r.core.timedOut ? ' TIMED OUT' : ''}${r.core.failed ? ` FAILED ${r.core.failed}` : ''}` : ''}${r.errors.length ? `, ${r.errors.length} console errors: ${r.errors[0]}` : ''}; arriving at the sign: district ${r.arrival.builtBeforeArrival ? 'already built' : r.arrival.appearedMs === null ? 'never built in 7 s' : `built after ${r.arrival.appearedMs} ms`}, longest task ${r.arrival.longestMs} ms, ${r.arrival.over100} over 100 ms, ${r.arrival.programs} programs`);
       }
     }
   } finally {
