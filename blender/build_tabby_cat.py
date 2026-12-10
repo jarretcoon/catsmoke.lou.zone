@@ -338,12 +338,12 @@ def build_body_parts():
         return p
 
     parts.append(E("Torso", (0.0, 0.03, 0.300), (0.150, 0.262, 0.136), 36, 24, deform_fn=torso_deform))
-    parts.append(E("Chest", (0.0, -0.180, 0.296), (0.134, 0.138, 0.140), 28, 20))   # 12-10 (L3): a deeper, broader chest (was 0.128 / 0.136 / 0.135)
+    parts.append(E("Chest", (0.0, -0.180, 0.290), (0.134, 0.138, 0.130), 28, 20))   # 12-10 (L3): a deeper, broader chest (was 0.128 / 0.136 / 0.135)
     parts.append(E("BellyPouch", (0.0, 0.090, 0.180), (0.120, 0.176, 0.068), 28, 18))  # low pouch between the hind legs
     parts.append(E("NeckBase", (0.0, -0.205, 0.360), (0.098, 0.100, 0.088), 20, 14))  # fills the step between the neck and the shoulders
     for s in (1, -1):
         # the shoulder blade: one tall mass from the withers down over the top of the front leg, so the leg grows out of the body (no ledge)
-        parts.append(E(f"Shoulder_{s}", (0.076 * s, -0.150, 0.318), (0.066, 0.098, 0.118), 22, 16))
+        parts.append(E(f"Shoulder_{s}", (0.076 * s, -0.150, 0.300), (0.064, 0.096, 0.104), 22, 16))
         parts.append(E(f"Haunch_{s}", (0.072 * s, 0.176, 0.268), (0.094, 0.126, 0.128), 24, 18))
         parts.append(E(f"Elbow_{s}", (0.090 * s, -0.140, 0.205), (0.036, 0.038, 0.044), 14, 10))
     parts.append(create_tube("Neck", NECK_PTS, NECK_RAD, segs=20))
@@ -361,12 +361,10 @@ def build_body_parts():
     for s in (1, -1):
         parts.append(E(f"Jowl_{s}", (0.092 * s, -0.280, 0.500), (0.050, 0.056, 0.047), 18, 12,
                        rot=(0, math.radians(-15 * s), math.radians(-20 * s))))
-        # scruffy cheek tufts: short spikes that survive the remesh as a ragged silhouette
-        for k, (dz, dy, ln) in enumerate(((0.018, 0.010, 0.030), (-0.004, 0.022, 0.034), (-0.026, 0.030, 0.028))):
-            base = Vector((0.118 * s, -0.275 + dy, 0.505 + dz))
-            d = Vector((1.0 * s, 0.45, -0.35 - 0.25 * k)).normalized()
-            parts.append(create_tube(f"CheekTuft_{s}_{k}", [base, base + d * ln * 0.55, base + d * ln],
-                                     [0.013, 0.007, 0.0012], segs=10))
+        # 12-10 (L3): the cheek tufts were three thin spikes that stuck out behind the jaw like thorns (Jarret circled them as a bump at the scruff); now one soft ruff
+        # that sweeps back along the jaw and stays inside the head's outline
+        parts.append(E(f"CheekRuff_{s}", (0.104 * s, -0.250, 0.488), (0.030, 0.046, 0.034), 16, 12,
+                       rot=(0, math.radians(8 * s), math.radians(-14 * s))))
         parts.append(E(f"Brow_{s}", (0.050 * s, -0.338, 0.585), (0.029, 0.020, 0.012), 14, 10,
                        rot=(0, math.radians(10 * s), math.radians(-16 * s))))
         parts.append(E(f"WhiskerPad_{s}", PAD_C[s], PAD_R, 20, 14, rot=pad_rot(s).to_euler()))
