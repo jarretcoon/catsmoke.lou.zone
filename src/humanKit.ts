@@ -272,8 +272,8 @@ export class Body {
 const WHITE = 0xffffff;
 
 // ---------------------------------------------------------------- the body recipe
-const TORSO_M: Array<[number, number]> = [[0.195, 0.885], [0.184, 0.92], [0.168, 0.97], [0.158, 1.03], [0.156, 1.08], [0.166, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.18, 1.395], [0.15, 1.428], [0.105, 1.452], [0.06, 1.475], [0, 1.49]];
-const TORSO_F: Array<[number, number]> = [[0.197, 0.885], [0.186, 0.92], [0.162, 0.98], [0.142, 1.035], [0.132, 1.09], [0.142, 1.16], [0.158, 1.24], [0.162, 1.3], [0.165, 1.345], [0.16, 1.385], [0.135, 1.418], [0.095, 1.445], [0.055, 1.468], [0, 1.48]];
+const TORSO_M: Array<[number, number]> = [[0.195, 0.885], [0.184, 0.92], [0.168, 0.97], [0.158, 1.03], [0.156, 1.08], [0.166, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.194, 1.386], [0.182, 1.412], [0.152, 1.436], [0.105, 1.456], [0.06, 1.476], [0, 1.49]];
+const TORSO_F: Array<[number, number]> = [[0.197, 0.885], [0.186, 0.92], [0.162, 0.98], [0.142, 1.035], [0.132, 1.09], [0.142, 1.16], [0.158, 1.24], [0.162, 1.3], [0.168, 1.34], [0.176, 1.375], [0.172, 1.402], [0.15, 1.428], [0.105, 1.45], [0.058, 1.47], [0, 1.482]];
 // The pelvis stops at the crotch line (0.885), where the thigh tops meet: nothing of it shows below or in front of
 // the thighs in any pose, and it stays inside the shirt hem (narrower and shallower than the hem), so trousers,
 // shorts and skirts keep a clean, neutral shape.
@@ -512,6 +512,57 @@ function limbRings(list: Array<[number, number]>, from: [number, number, number]
 }
 
 /**
+ * A shoe's upper (near people only), lofted from the toe (+z) back to the heel: each section [z, height, half width] is a
+ * flattened half-ellipse standing on the sole, so the shoe is low and rounded at the toe, rises over the instep to the ankle
+ * and drops again behind it, where the heel counter closes. Open underneath (the sole covers it).
+ */
+function shoeLoft(key: string, secs: Array<[number, number, number]>, seg: number): THREE.BufferGeometry {
+  return prim(key, () => {
+    const cols = seg + 1;
+    const n = secs.length;
+    const pos = new Float32Array((n * cols + 2) * 3);
+    secs.forEach(([z, h, w], i) => {
+      for (let j = 0; j < cols; j++) {
+        const th = (j / seg) * Math.PI;
+        pos.set([w * Math.cos(th), h * Math.pow(Math.max(Math.sin(th), 0), 0.78), z], (i * cols + j) * 3);
+      }
+    });
+    // an end cap at the toe and at the heel: a point in the middle of the first and last section
+    const cT = n * cols;
+    const cH = cT + 1;
+    pos.set([0, secs[0][1] * 0.4, secs[0][0] + 0.004], cT * 3);
+    pos.set([0, secs[n - 1][1] * 0.4, secs[n - 1][0] - 0.004], cH * 3);
+    const idx: number[] = [];
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) {
+      const a = i * cols + j;
+      const c = (i + 1) * cols + j;
+      idx.push(a, a + 1, c, a + 1, c + 1, c);
+    }
+    for (let j = 0; j < seg; j++) {
+      idx.push(cT, j + 1, j);
+      const o = (n - 1) * cols;
+      idx.push(cH, o + j, o + j + 1);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    // the winding above should face outward; if the top of the ball section points down, flip it
+    const probe = Math.floor(n * 0.4) * cols + Math.floor(seg / 2);
+    if ((g.attributes.normal as THREE.BufferAttribute).getY(probe) < 0) {
+      for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+      g.setIndex(idx);
+      g.computeVertexNormals();
+    }
+    return g;
+  });
+}
+const SHOE_SECS: Array<[number, number, number]> = [
+  [0.134, 0.016, 0.014], [0.128, 0.029, 0.029], [0.117, 0.037, 0.04], [0.096, 0.041, 0.046], [0.07, 0.044, 0.047], [0.04, 0.05, 0.045],
+  [0.008, 0.062, 0.04], [-0.025, 0.078, 0.038], [-0.055, 0.086, 0.04], [-0.085, 0.062, 0.037], [-0.102, 0.035, 0.032], [-0.11, 0.012, 0.022],
+];
+
+/**
  * One leg: a thigh and a shin of one smooth tube each, meeting at the knee (the two bend together there), then the foot.
  * `wear` 'crowd' paints it with the crowd's leg slot, which the shader turns into trousers, shorts or bare legs per person.
  */
@@ -564,10 +615,15 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
     return;
   }
   const big = shoe === 'boot' ? 1.08 : 1;
-  b.add(ell(0.047 * big, 0.05 * big, 0.13, seg, Q(b, 7, 4, 3), Math.PI / 2), shin, SLOT.shoe, WHITE, kx, 0.034, fz, 0, 0, 0);
+  if (b.lod === 0) {
+    // a shaped shoe: toe box, instep rising to the ankle, a heel counter, a padded collar and a tongue (the same shape is the
+    // flip-flop wearer's bare foot, which the crowd shader paints in skin)
+    b.add(shoeLoft('shoeA', SHOE_SECS, 8), shin, SLOT.shoe, WHITE, kx, 0.012, fz, 0, 0, 0, big, big, 1);
+    b.add(torus(0.0365, 0.006, Math.PI * 2, 3, 10), shin, SLOT.shoe, WHITE, kx, 0.089 * big, kz, Math.PI / 2, 0, 0, 1.06, 1.05, 1);
+  } else b.add(ell(0.047 * big, 0.05 * big, 0.13, seg, Q(b, 7, 4, 3), Math.PI / 2), shin, SLOT.shoe, WHITE, kx, 0.034, fz, 0, 0, 0);
   if (shoe === 'boot') b.add(cyl(0.05, 0.052, 0.16, seg), shin, SLOT.shoe, WHITE, kx, 0.1, kz - 0.005);
   if (shoe === 'sandal') b.fixed(box(0.09, 0.018, 0.26), shin, 0x3a2a1e, kx, 0.009, fz);
-  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.008, fz, 0, 0, 0, 0.05 * big, 0.016, 0.135, wear === 'crowd' ? FLAG.sole : 0);
+  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.008, b.lod === 0 ? fz + 0.011 : fz, 0, 0, 0, 0.05 * big, 0.016, b.lod === 0 ? 0.124 : 0.135, wear === 'crowd' ? FLAG.sole : 0);
 }
 
 /**
@@ -619,25 +675,60 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
     b.add(ringTube(`sleeve${k}|${hemS.toFixed(2)}|${roomS.toFixed(2)}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   }
   if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
-  // the hand: a flat palm that narrows to fingers curled a little forward, and a thumb in front
+  // the hand: a palm that ends at the knuckles, four fingers (each its own tapered tube, a little apart, curled a little
+  // forward, the middle one longest and the little finger shortest) and a thumb of two joints on the front
   if (near) {
     const hand: Ring[] = [
       { y: 0.88, rx: 0.026, rz: 0.021, cx: hx, cz: ez },
       { y: 0.855, rx: 0.03, rz: 0.0205, cx: hx, cz: ez },
       { y: 0.82, rx: 0.0345, rz: 0.0195, cx: hx, cz: ez + 0.004 },
       { y: 0.79, rx: 0.0355, rz: 0.0185, cx: hx, cz: ez + 0.007 },
-      { y: 0.755, rx: 0.031, rz: 0.016, cx: hx, cz: ez + 0.014 },
-      { y: 0.72, rx: 0.0235, rz: 0.0125, cx: hx, cz: ez + 0.022 },
+      { y: 0.768, rx: 0.0335, rz: 0.0165, cx: hx, cz: ez + 0.01 },
     ];
-    b.add(ringTube(`hand${side}`, hand, 8, false, true, undefined, 0.8), fore, SLOT.skin, WHITE, 0, 0, 0);
-    b.add(ell(0.012, 0.03, 0.012, 7, 5), fore, SLOT.skin, WHITE, hx - side * 0.026, 0.81, ez + 0.022, 0.4, 0, side * 0.3);
+    b.add(ringTube(`hand2${side}`, hand, 8, false, true, undefined, 0.5), fore, SLOT.skin, WHITE, 0, 0, 0);
+    // from the little finger (outside) to the index finger (the side nearest the body): [offset across, length, radius]
+    const fingers: Array<[number, number, number]> = [[0.0255, 0.056, 0.0072], [0.0085, 0.076, 0.0082], [-0.0085, 0.079, 0.0085], [-0.0255, 0.07, 0.008]];
+    fingers.forEach(([dx, len, r], i) => {
+      const y0 = 0.776;
+      const curl = 0.012 + 0.003 * (i === 0 ? 1 : 0);
+      const rings: Ring[] = [
+        { y: y0, rx: r * 1.02, rz: r * 0.92, cx: hx + side * dx, cz: ez + 0.011 },
+        { y: y0 - len * 0.5, rx: r * 0.95, rz: r * 0.88, cx: hx + side * dx * 1.04, cz: ez + 0.011 + curl * 0.45 },
+        { y: y0 - len, rx: r * 0.78, rz: r * 0.72, cx: hx + side * dx * 1.07, cz: ez + 0.011 + curl },
+      ];
+      b.add(ringTube(`finger${side}|${i}`, rings, 5, false, true, undefined, 1), fore, SLOT.skin, WHITE, 0, 0, 0);
+    });
+    const thumb: Ring[] = [
+      { y: 0.845, rx: 0.0105, rz: 0.0098, cx: hx - side * 0.029, cz: ez + 0.012 },
+      { y: 0.812, rx: 0.0098, rz: 0.0092, cx: hx - side * 0.0335, cz: ez + 0.024 },
+      { y: 0.79, rx: 0.0088, rz: 0.0082, cx: hx - side * 0.034, cz: ez + 0.034 },
+      { y: 0.768, rx: 0.0072, rz: 0.0068, cx: hx - side * 0.0315, cz: ez + 0.039 },
+    ];
+    b.add(ringTube(`thumb${side}`, thumb, 6, false, true, undefined, 1), fore, SLOT.skin, WHITE, 0, 0, 0);
   } else b.add(ell(0.022, 0.065, 0.04, 6, 4), fore, SLOT.skin, WHITE, hx, ey - 0.315, ez + 0.006);
+}
+
+/** One point of a shirt collar: a thin triangle, tip down, its inner edge at the middle of the neck. */
+function collarPoint(side: number): THREE.BufferGeometry {
+  return prim(`collar${side}`, () => {
+    const sh = new THREE.Shape();
+    sh.moveTo(side * 0.012, 0.004);
+    sh.lineTo(side * 0.066, 0.02);
+    sh.lineTo(side * 0.062, -0.012);
+    sh.lineTo(side * 0.034, -0.078);
+    sh.lineTo(side * 0.014, -0.024);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.004, bevelEnabled: false });
+    g.translate(0, 0, -0.002);
+    return g;
+  });
 }
 
 /** Everything else a passer-by might carry or wear (crowd options and NPC choices). */
 function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number; dress?: number }, accSlot: number, accCol: number): void {
   const near = b.lod === 0;
   if (r.collar && b.lod < 2) b.add(torus(0.062, 0.016, Math.PI * 2, Q(b, 4, 3, 3), Q(b, 14, 7, 6)), BONE.spine, SLOT.top, 0xe8e8e8, 0, 1.465, 0.012, Math.PI / 2 - 0.25, 0, 0, 1, 1.05, 1);
+  // the two points of a shirt collar, lying flat on the chest either side of the open neck (a thin triangle each)
+  if (r.collar && near) for (const sd of [-1, 1]) b.add(collarPoint(sd), BONE.spine, SLOT.top, 0xf0f0f0, 0, 1.455, 0.094, -0.4);
   if (r.jacket) {
     // an open jacket: the shirt shows down the front, lapels turned back
     b.add(ell(0.072, 0.19, 0.03, Q(b, 10, 5, 4), Q(b, 7, 4, 3)), BONE.spine, accSlot, accCol, 0, 1.24, 0.1);
@@ -656,9 +747,41 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
     b.add(box(0.026, 0.5, 0.01), BONE.spine, accSlot, 0x7a7a7a, 0.0, 1.21, r.female ? 0.116 : 0.114, 0, 0, 0.62);
     b.add(ell(0.08, 0.068, 0.032, Q(b, 12, 8, 5), Q(b, 8, 5, 3)), BONE.hips, accSlot, accCol, -0.185, 0.97, 0.03, 0, 0.12, 0.05);
   } else if (r.bag === 'backpack') {
-    b.add(box(0.27, 0.36, 0.13), BONE.spine, accSlot, accCol, 0, 1.22, -0.165);
-    if (near) b.add(box(0.2, 0.15, 0.04), BONE.spine, accSlot, 0xb0b0b0, 0, 1.13, -0.24);
-    if (b.lod < 2) for (const s of [-1, 1]) b.add(box(0.032, 0.29, 0.012), BONE.spine, accSlot, 0x6a6a6a, s * 0.095, 1.28, r.female ? 0.098 : 0.102, -0.3, 0, 0);
+    if (b.lod === 2) b.add(box(0.27, 0.36, 0.13), BONE.spine, accSlot, accCol, 0, 1.22, -0.165);
+    else {
+      // a rucksack: a rounded sack (flat against the back, fuller at the middle) with a lid over the top, a pocket on the
+      // outside with its zip, a bottle pocket each side, a loop at the top, two shoulder straps that rise from the pack, go
+      // over the shoulder and come down the chest, and a chest strap with its buckle
+      const cz = -0.165;
+      const rings: Ring[] = [
+        { y: 1.04, rx: 0.1, rz: 0.048, cz },
+        { y: 1.056, rx: 0.13, rz: 0.062, cz },
+        { y: 1.09, rx: 0.14, rz: 0.069, cz },
+        { y: 1.25, rx: 0.141, rz: 0.07, cz },
+        { y: 1.35, rx: 0.136, rz: 0.066, cz },
+        { y: 1.372, rx: 0.115, rz: 0.054, cz },
+      ];
+      rings.reverse(); // top first, as every ringTube is read
+      b.add(ringTube(`pack${b.lod}`, rings, Q(b, 10, 8, 6), true, true, undefined, 0.3), BONE.spine, accSlot, accCol, 0, 0, 0);
+      b.add(ell(0.13, 0.04, 0.076, Q(b, 12, 8, 6), Q(b, 5, 3, 3), Math.PI / 2), BONE.spine, accSlot, 0xd2d2d2, 0, 1.345, cz, 0.1);
+      b.add(ell(0.088, 0.07, 0.03, Q(b, 12, 8, 6), Q(b, 6, 4, 3)), BONE.spine, accSlot, 0xdcdcdc, 0, 1.15, cz - 0.062);
+      if (near) {
+        b.fixed(box(0.03, 0.022, 0.01), BONE.spine, 0xb6b9c0, 0, 1.3, cz - 0.073); // the lid's clip
+        b.fixed(box(0.014, 0.05, 0.007), BONE.spine, 0x2c2c31, 0, 1.322, cz - 0.07); // the lid's strap
+      }
+      const fz = r.female ? 0.098 : 0.102;
+      const web = 0x2c2c31; // black webbing, whatever the colour of the pack
+      for (const sd of [-1, 1]) {
+        // the strap: up from the top of the sack, over the shoulder (which it follows), down the front of the chest
+        b.fixed(box(0.032, 0.01, 0.12), BONE.spine, web, sd * 0.1, 1.384, -0.075, -0.4);
+        b.fixed(box(0.032, 0.01, 0.1), BONE.spine, web, sd * 0.1, 1.406, 0.018, 0.02, 0, sd * -0.12);
+        b.fixed(box(0.03, 0.27, 0.014), BONE.spine, web, sd * 0.097, 1.262, fz + 0.001, 0.06);
+      }
+      if (near) {
+        b.fixed(box(0.19, 0.01, 0.01), BONE.spine, web, 0, 1.3, fz + 0.004);
+        b.fixed(box(0.026, 0.02, 0.01), BONE.spine, 0xb6b9c0, 0, 1.3, fz + 0.01);
+      }
+    }
   } else if (r.bag === 'fanny' && b.lod < 2) {
     // A belt bag as people really wear one on the Strip: a thin dark belt all the way round the waist (the shirt shows
     // above and below it) and a small black zip pouch sitting on the belt at the front of the right hip, turned to follow
@@ -1510,8 +1633,8 @@ float pplFoldH(vec3 r, vec4 fo) {
     float drape = sin(r.x * 46.0 + sin(r.y * 7.0 + sd * 9.0) * 1.7 + sd * 20.0);
     float drm = smoothstep(1.4, 1.22, r.y) * smoothstep(0.88, 1.02, r.y);
     float ad = length(vec2(x - 0.19, r.y - 1.31));
-    float f2 = sin(atan(r.y - 1.31, x - 0.19) * 8.0 + sd * 20.0 + r.x * 9.0) * smoothstep(0.3, 0.05, ad);
-    h = 0.0075 * (0.55 * f1 * gather * front + 0.5 * drape * drm * front + 1.0 * f2 * front);
+    float f2 = sin(atan(r.y - 1.31, x - 0.19) * 3.0 + sd * 20.0 + r.x * 5.0) * smoothstep(0.24, 0.06, ad);
+    h = 0.0075 * (0.55 * f1 * gather * front + 0.5 * drape * drm * front + 0.3 * f2 * front);
   } else if (k < 2.5) {
     float ed = (r.y - 1.115) / 0.075;
     float eb = exp(-ed * ed);
@@ -1989,7 +2112,7 @@ export function crowdMaterial(): CrowdMaterial {
           // the shirt: tucked in at a belt, or a short top over a bare waist, and its neckline
           if (pt2.x > 0.5) vHem.x = 1.0;
           if (pt2.x > 1.5) cut = 1.12;
-          if (!pplOn(${OPT.collar}.0)) vHem.yz = vec2(pt2.z, pt2.y);
+          if (!pplOn(${OPT.collar}.0)) vHem.yz = vec2(pt2.z, pt2.y < 0.5 ? 0.25 : pt2.y);
         }
         float sand = pplSandal();
         if (pslot > 7.5 && pslot < 8.5) vHem.w = sand > 0.5 ? 0.0 : pt2.w;
@@ -2034,10 +2157,10 @@ export function crowdMaterial(): CrowdMaterial {
         else if (vRest.y < vCut) diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
         else {
           bool bare = false;
-          if (vHem.z > 0.5 && vRest.z > 0.0 && vRest.y > 1.4) {
+          if (vHem.z > 0.2 && vRest.z > 0.0 && vRest.y > 1.4) {
             float nx = abs(vRest.x);
             float ny = vHem.y;
-            bool open = vHem.z < 1.5 ? vRest.y > 1.455 - ny + nx * 1.1 : (nx < 0.07 && vRest.y > 1.455 - ny * sqrt(1.0 - (nx / 0.07) * (nx / 0.07)));
+            bool open = vHem.z < 0.5 ? (nx < 0.078 && vRest.y > 1.457 - 0.04 * sqrt(1.0 - (nx / 0.078) * (nx / 0.078))) : vHem.z < 1.5 ? vRest.y > 1.455 - ny + nx * 1.1 : (nx < 0.07 && vRest.y > 1.455 - ny * sqrt(1.0 - (nx / 0.07) * (nx / 0.07)));
             if (open) { diffuseColor.rgb = vSkin; bare = true; }
           }
           if (vHem.w > 0.99) {
@@ -2051,7 +2174,7 @@ export function crowdMaterial(): CrowdMaterial {
             pfold = vFold.x;
             pfw = smoothstep(0.0, 0.03, vRest.y - vCut);
             if (vHem.x > 0.5) pfw *= smoothstep(vHem.x, vHem.x + 0.03, vRest.y);
-            if (vFold.x < 2.5) diffuseColor.rgb *= 1.0 - 0.28 * exp(-(pow(abs(vRest.x) - 0.19, 2.0) + pow(vRest.y - 1.3, 2.0)) / 0.003);
+            if (vFold.x < 2.5) diffuseColor.rgb *= 1.0 - 0.1 * exp(-(pow(abs(vRest.x) - 0.19, 2.0) + pow(vRest.y - 1.3, 2.0)) / 0.003);
             ${printAtlas ? 'diffuseColor.rgb *= 1.0 + 0.2 * pplWeave(vRest, vFold.x) * (1.0 - smoothstep(3.0, 8.0, length(vViewPosition)));' : ''}
           }
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
@@ -2060,7 +2183,7 @@ export function crowdMaterial(): CrowdMaterial {
         }`
       )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmit * uScreen;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (pfold > 0.5) {\n  float pfh = pplFoldH(vRest, vFold) * pfw * 1.6 * (1.0 - smoothstep(8.0, 16.0, length(vViewPosition)));\n  normal = pplBump(normal, pfh, -vViewPosition);\n  diffuseColor.rgb *= clamp(1.0 + 26.0 * min(pfh, 0.0), 0.55, 1.0) * (1.0 + 5.0 * max(pfh, 0.0));\n}');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (pfold > 0.5) {\n  float pfh = pplFoldH(vRest, vFold) * pfw * 1.6 * (1.0 - smoothstep(8.0, 16.0, length(vViewPosition)));\n  normal = pplBump(normal, pfh, -vViewPosition);\n  diffuseColor.rgb *= clamp(1.0 + 16.0 * min(pfh, 0.0), 0.78, 1.0) * (1.0 + 4.0 * max(pfh, 0.0));\n}');
   };
   m.customProgramCacheKey = () => 'pplCrowd';
   crowdMat = { mat: m, time, screen };
