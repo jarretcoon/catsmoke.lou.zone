@@ -160,6 +160,29 @@ export function pickupKit(s: BodyNumbers): KitSpec {
 }
 
 /**
+ * The box truck's cab: a cab-over, a tall flat face with the screen standing nearly upright, a deck behind it for the box
+ * (the box, the rear doors and the tall mirrors are separate boxes in vehicles.ts).
+ */
+export function truckKit(s: BodyNumbers): KitSpec {
+  const k = suvKit(s);
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  return {
+    ...k,
+    tub: {
+      ...k.tub,
+      top: [[rz, s.deck], [s.rw0 - 0.1, s.deck], [s.rw0 - 0.02, s.belt - 0.02], [s.ws0, s.belt], [s.ws0 + 0.08, s.belt - 0.01], [fz, s.nose + 0.03]],
+      crown: [[rz, 0.004], [s.ws0, 0.004], [fz, 0.012]],
+      stations: [s.ws0, s.rw0, s.rw0 - 0.1],
+      rPlan: [0.14, 0.05],
+      rTop: [0.1, 0.05],
+      arches: [{ z: s.wf, r: s.wr + 0.07, y: s.wr }, { z: s.wb, r: s.wr + 0.07, y: s.wr }],
+    },
+    green: { ...k.green, rearGlass: false, rFront: 0.16, rRear: 0.05, rRoof: 0.09, crown: 0.02, posts: [] },
+  };
+}
+
+/**
  * Las Vegas Yellow Cab: a Toyota Prius v wagon. The sedan's body with the roof carried back to a tall hatch, a longer raked screen, a rounder tail.
  */
 export function taxiKit(s: BodyNumbers): KitSpec {
