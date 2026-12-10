@@ -120,9 +120,13 @@ let started = false;
 
 // ---------------------------------------------------------------- renderer / scene
 let renderer: THREE.WebGLRenderer;
+// Test builds (the iPhone crash hunt, 12-09): `?aa=0` makes the canvas without antialiasing, `?dpr=N` caps the pixel ratio below the tier's.
+const diagQ = new URLSearchParams(location.search);
+const diagAA = diagQ.get('aa') !== '0';
+const diagDpr = Number(diagQ.get('dpr')) > 0 ? Number(diagQ.get('dpr')) : Infinity;
 markStage('gl'); // the graphics context is about to be made
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: diagAA, powerPreference: 'high-performance' });
 } catch (e) {
   // No WebGL 2 (a blocked or software-only graphics stack): say so instead of sitting on "Loading" forever.
   loadingFailed();
@@ -133,7 +137,7 @@ markStage('renderer');
 watchContext(canvas);
 // a lost context: the canvases given back after upload are drawn again (in slices) before three.js uploads them a second time
 canvas.addEventListener('webglcontextrestored', contextRestored);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2, diagDpr));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -208,7 +212,7 @@ function disposeComposer(): void {
 
 function applyQuality(): void {
   const tier = TIERS[quality];
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.maxPixelRatio));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, tier.maxPixelRatio, diagDpr));
   const shadows = tier.shadows;
   if (renderer.shadowMap.enabled !== shadows) {
     renderer.shadowMap.enabled = shadows;

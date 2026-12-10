@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Smoking Cat probe 2: graphics context and memory</title>
+<style>
+  body { font: 14px/1.35 system-ui, sans-serif; margin: 12px; background: #111; color: #eee; }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 14px 0 4px; }
+  button { font: inherit; padding: 9px 11px; margin: 3px 4px 3px 0; border-radius: 8px; border: 1px solid #666; background: #222; color: #eee; }
+  button.danger { border-color: #c63; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #000; padding: 8px; border-radius: 8px; font-size: 12px; margin: 4px 0; }
+  .bad { color: #ff7777; } .ok { color: #77ee77; } .warn { color: #ffcc55; }
+</style>
+</head>
+<body>
+<h1>Probe 2: graphics context and memory</h1>
+<p>Nothing leaves this phone. Every step is written to this page's own storage <b>before</b> it runs, so if the page is killed, open it again: the top box says which step it died in.</p>
+<h2>What happened last time</h2>
+<pre id="prev">(first visit)</pre>
+<h2>This device</h2>
+<pre id="env"></pre>
+<h2>Safe steps (one context each, then given back)</h2>
+<div id="safe"></div>
+<h2>Ladders (these can kill the page on purpose: that is the answer)</h2>
+<div id="ladders"></div>
+<div><button id="all">Run all safe steps</button> <button id="copy">Copy log</button> <button id="clear">Clear log</button></div>
+<h2>Log</h2>
+<pre id="log"></pre>
+<script>
+'use strict';
+var KEY = 'cs-ctx-probe';
+var $ = function (id) { return document.getElementById(id); };
+var T0 = Date.now();
+var runs = [];
+try { runs = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { runs = []; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(runs.slice(-120))); } catch (e) {} }
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function line(r) { return '[' + ((r.t / 1000) | 0) + 's] ' + r.s + ' ' + r.m; }
+function log(s, m) {
+  var r = { t: Date.now() - T0, s: s, m: m };
+  r.at = Date.now();
+  runs.push(r);
+  save(); // synchronous: it is on disk before whatever comes next
+  var cls = s === 'OK' ? 'ok' : s === 'FAIL' ? 'bad' : s === 'START' ? 'warn' : '';
+  $('log').insertAdjacentHTML('beforeend', '<span class="' + cls + '">' + esc(line(r)) + '</span>\n');
+}
+
+// ---------------------------------------------------------------- what the last visit left
+(function prev() {
+  var last = runs[runs.length - 1];
+  if (!runs.length) return;
+  var loads = runs.filter(function (r) { return r.s === 'LOAD'; }).length;
+  var tail = runs.slice(-6).map(line).join('\n');
+  var dead = last && last.s === 'START';
+  $('prev').innerHTML = (dead ? '<span class="bad">THE PAGE DIED DURING THIS STEP: ' + esc(last.m) + '</span>\n' : '<span class="ok">the last step finished (' + esc(last.s) + ')</span>\n') + 'visits so far: ' + loads + '\nlast lines:\n' + esc(tail);
+})();
+log('LOAD', 'page opened');
+
+// ---------------------------------------------------------------- the device
+function mq(q) { return typeof matchMedia === 'function' && matchMedia(q).matches; }
+var dpr = window.devicePixelRatio || 1;
+var gameClass = mq('(any-pointer: fine)') || !mq('(any-pointer: coarse)') ? 'desktop' : Math.min(screen.width, screen.height) >= 600 ? 'tablet' : 'phone';
+var env = [
+  'userAgent: ' + navigator.userAgent,
+  'platform: ' + navigator.platform + '   vendor: ' + navigator.vendor + '   maxTouchPoints: ' + navigator.maxTouchPoints,
+  'any-pointer fine: ' + mq('(any-pointer: fine)') + '   coarse: ' + mq('(any-pointer: coarse)') + '   pointer fine: ' + mq('(pointer: fine)') + '   hover: ' + mq('(hover: hover)'),
+  'THE GAME CALLS THIS DEVICE: ' + gameClass + '  (desktop = the game does NOT give canvases back early)',
+  'screen: ' + screen.width + 'x' + screen.height + '   window: ' + innerWidth + 'x' + innerHeight + '   devicePixelRatio: ' + dpr,
+  'cores: ' + navigator.hardwareConcurrency + '   deviceMemory: ' + navigator.deviceMemory + '   standalone: ' + navigator.standalone,
+  'webgl2: ' + (typeof WebGL2RenderingContext) + '   OffscreenCanvas: ' + (typeof OffscreenCanvas)
+].join('\n');
+$('env').textContent = env;
+log('NOTE', 'device says ' + gameClass + ', dpr ' + dpr + ', window ' + innerWidth + 'x' + innerHeight);
+
+// ---------------------------------------------------------------- steps
+var GAME = { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, preserveDrawingBuffer: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false };
+function attrs(aa) { var a = {}; for (var k in GAME) a[k] = GAME[k]; a.antialias = aa; return a; }
+function sz(scale) { return [Math.round(innerWidth * scale), Math.round(innerHeight * scale)]; }
+function release(gl, c) {
+  try { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); } catch (e) {}
+  c.width = 1; c.height = 1;
+}
+function makeCtx(a, w, h, extra) {
+  var c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  var gl = c.getContext('webgl2', a);
+  if (!gl) throw new Error('getContext(webgl2) returned null');
+  var info = gl.getExtension('WEBGL_debug_renderer_info');
+  var out = w + 'x' + h + ' aa=' + a.antialias + ' -> samples ' + gl.getParameter(gl.SAMPLES) + ', maxTex ' + gl.getParameter(gl.MAX_TEXTURE_SIZE) + ', maxSamples ' + gl.getParameter(gl.MAX_SAMPLES) + ', ' + (info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  var px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  out += ', pixel ' + px.join(',');
+  if (gl.isContextLost()) throw new Error('context lost right after creation');
+  if (extra) out += ' | ' + extra(gl);
+  release(gl, c);
+  return out;
+}
+function composerTarget(gl, w, h, samples) {
+  var maxS = gl.getParameter(gl.MAX_SAMPLES);
+  var s = Math.min(samples, maxS);
+  var cf = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+  var rb = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.RGBA16F, w, h);
+  var fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+  var drb = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, drb);
+  gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.DEPTH_COMPONENT24, w, h);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, drb);
+  var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.clearColor(0, 1, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  var tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+  var fb2 = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb2);
+  gl.framebufferTexture2D(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
+  gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  gl.finish();
+  return 'composer target ' + w + 'x' + h + ' RGBA16F x' + s + ' samples: framebuffer status ' + (st === gl.FRAMEBUFFER_COMPLETE ? 'complete' : st) + ', float ext ' + !!cf + ', error ' + gl.getError();
+}
+function shadowMap(gl, n) {
+  var t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, n, n);
+  var fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+  gl.drawBuffers([gl.NONE]);
+  var st = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.finish();
+  return 'shadow map ' + n + 'x' + n + ' depth24: status ' + (st === gl.FRAMEBUFFER_COMPLETE ? 'complete' : st) + ', error ' + gl.getError();
+}
+
+var SAFE = [
+  ['A. the game as built: aa on, pixel ratio min(dpr,2)', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1]); }],
+  ['B. same size, antialias OFF', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(false), s[0], s[1]); }],
+  ['C. pixel ratio 1, aa on', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1]); }],
+  ['D. full native pixel ratio, aa on', function () { var s = sz(dpr); return makeCtx(attrs(true), s[0], s[1]); }],
+  ['E. phone default tier (Medium): pixel ratio 1.25, aa on', function () { var s = sz(1.25); return makeCtx(attrs(true), s[0], s[1]); }],
+  ['F. Medium composer target: 1.25 ratio, RGBA16F, 2x MSAA', function () { var s = sz(1.25); return makeCtx(attrs(true), s[0], s[1], function (gl) { return composerTarget(gl, s[0], s[1], 2); }); }],
+  ['G. High composer target: ratio 2, RGBA16F, 4x MSAA', function () { var s = sz(Math.min(dpr, 2)); return makeCtx(attrs(true), s[0], s[1], function (gl) { return composerTarget(gl, s[0], s[1], 4); }); }],
+  ['H. shadow maps 1024 then 2048', function () { var s = sz(1); return makeCtx(attrs(true), s[0], s[1], function (gl) { return shadowMap(gl, 1024) + ' / ' + shadowMap(gl, 2048); }); }]
+];
+
+// A ladder runs until it dies or reaches its top; every rung is logged BEFORE it is taken.
+function gpuLadder() {
+  var c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  var gl = c.getContext('webgl2', attrs(false));
+  if (!gl) throw new Error('no webgl2');
+  var buf = new Uint8Array(2048 * 2048 * 4);
+  var texs = [];
+  var mb = 0;
+  return (async function () {
+    for (var i = 1; i <= 24; i++) {
+      log('START', 'GPU ladder: about to hold ' + Math.round(mb + 64) + ' MB of 2048x2048 textures with mipmaps');
+      for (var k = 0; k < 3; k++) {
+        var t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texStorage2D(gl.TEXTURE_2D, 12, gl.RGBA8, 2048, 2048);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 2048, 2048, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        texs.push(t);
+        mb += 21.3;
+      }
+      gl.finish();
+      var err = gl.getError();
+      if (err || gl.isContextLost()) { log('FAIL', 'GPU ladder stopped at ' + Math.round(mb) + ' MB: error ' + err + ', lost ' + gl.isContextLost()); return; }
+      log('OK', 'GPU ladder holds ' + Math.round(mb) + ' MB');
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+    texs.forEach(function (t) { gl.deleteTexture(t); });
+    release(gl, c);
+    log('OK', 'GPU ladder reached the top (about ' + Math.round(mb) + ' MB) and gave it all back');
+  })();
+}
+function canvasLadder() {
+  var keep = [];
+  var mb = 0;
+  return (async function () {
+    for (var i = 1; i <= 24; i++) {
+      log('START', 'canvas ladder: about to hold ' + Math.round(mb + 64) + ' MB of 2D canvas pixels');
+      for (var k = 0; k < 4; k++) {
+        var c = document.createElement('canvas'); c.width = 2048; c.height = 2048;
+        var x = c.getContext('2d');
+        x.fillStyle = 'rgb(' + ((i * 37) % 255) + ',' + ((k * 91) % 255) + ',90)'; x.fillRect(0, 0, 2048, 2048);
+        x.getImageData(0, 0, 1, 1);
+        keep.push(c);
+        mb += 16;
+      }
+      log('OK', 'canvas ladder holds ' + Math.round(mb) + ' MB');
+      await new Promise(function (r) { setTimeout(r, 120); });
+    }
+    keep.forEach(function (c) { c.width = 1; c.height = 1; });
+    log('OK', 'canvas ladder reached the top (about ' + Math.round(mb) + ' MB) and gave it all back');
+  })();
+}
+var LADDERS = [
+  ['I. GPU texture ladder: up to 1.5 GB in 64 MB rungs', gpuLadder],
+  ['J. 2D canvas ladder: up to 1.5 GB in 64 MB rungs', canvasLadder]
+];
+
+async function runStep(name, fn) {
+  log('START', name);
+  try {
+    var r = await fn();
+    log('OK', name + (typeof r === 'string' ? ' -> ' + r : ''));
+  } catch (e) {
+    log('FAIL', name + ' -> ' + (e && e.message ? e.message : e));
+  }
+}
+function addButtons(id, list, danger) {
+  list.forEach(function (st) {
+    var b = document.createElement('button');
+    b.textContent = st[0];
+    if (danger) b.className = 'danger';
+    b.onclick = function () { runStep(st[0], st[1]); };
+    $(id).appendChild(b);
+  });
+}
+addButtons('safe', SAFE, false);
+addButtons('ladders', LADDERS, true);
+$('all').onclick = async function () {
+  for (var i = 0; i < SAFE.length; i++) { await runStep(SAFE[i][0], SAFE[i][1]); await new Promise(function (r) { setTimeout(r, 250); }); }
+  log('NOTE', 'all safe steps done');
+};
+$('copy').onclick = function () {
+  var txt = env + '\n\n' + runs.map(line).join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { log('NOTE', 'copied'); }, function () { log('NOTE', 'copy refused'); });
+};
+$('clear').onclick = function () { runs = []; save(); $('log').textContent = ''; $('prev').textContent = '(cleared)'; };
+</script>
+</body>
+</html>

@@ -208,7 +208,46 @@
   // the next load of the page is the only chance to tell: the game keeps the stage it has reached (window.__catStage, our own labels:
   // html, first, main, gl, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
   // (pagehide) while still loading is reported by the next one as lost, with that stage. After "ready" nothing is reported.
+  // `?trace=1` (a test build the owner opens on purpose, never sent anywhere): the stage is also shown on the screen and kept in localStorage,
+  // which stays when a killed web process takes sessionStorage's page with it; the next load shows how the last few loads ended.
+  var TRACE = /[?&]trace(=|&|$)/.test(location.search);
+  var traceEl = null;
+  var traceLog = [];
+  var traceT0 = Date.now();
+  function traceShow(text, bad) {
+    try {
+      if (!traceEl) {
+        traceEl = document.createElement('div');
+        traceEl.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;font:11px/1.3 monospace;color:#7f7;background:rgba(0,0,0,.78);padding:3px 6px;pointer-events:none;white-space:pre-wrap';
+        (document.body || document.documentElement).appendChild(traceEl);
+      }
+      traceEl.style.color = bad ? '#fa6' : '#7f7';
+      traceEl.textContent = text;
+    } catch (e) {}
+  }
+  function traceNote(stage) {
+    if (!TRACE) return;
+    try {
+      var cur = traceLog.length ? traceLog[0] : null;
+      var ms = Date.now() - traceT0;
+      if (cur) {
+        cur.stage = String(stage).slice(0, 24);
+        cur.ms = ms;
+        cur.clean = stage === 'ready';
+        localStorage.setItem('cs-trace', JSON.stringify(traceLog.slice(0, 8)));
+      }
+      var head = '#' + (cur ? cur.n : '?') + ' ' + stage + ' ' + (ms / 1000).toFixed(1) + 's';
+      var earlier = traceLog.slice(1, 6).map(function (r) { return '#' + r.n + ': ' + (r.clean ? 'reached ready' : 'ended after ' + r.stage) + ' at ' + (r.ms / 1000).toFixed(1) + 's'; });
+      traceShow(head + (earlier.length ? '\nearlier loads (newest first): ' + earlier.join('; ') : ''), earlier.length > 0 && !traceLog[1].clean);
+    } catch (e) {}
+  }
+  if (TRACE) try {
+    var prevTrace = JSON.parse(localStorage.getItem('cs-trace') || '[]');
+    traceLog = [{ n: (prevTrace.length ? prevTrace[0].n : 0) + 1, stage: 'html', ms: 0, clean: false }].concat(prevTrace);
+    traceNote('html');
+  } catch (e) {}
   window.__catStage = function (name) {
+    traceNote(name);
     if (!EXTRAS.phase) return;
     try {
       sessionStorage.setItem('cs-stage', String(name).slice(0, 24));
