@@ -13,7 +13,7 @@
    0.15,
    6
   ],
-  "maxCalls": 1315
+  "maxCalls": 1300
  },
  {
   "id": "south-vdara-face-day",
@@ -29,7 +29,7 @@
    0.15,
    6
   ],
-  "maxCalls": 1472
+  "maxCalls": 1449
  },
  {
   "id": "south-vdara-harmon-night",
@@ -45,6 +45,6 @@
    0.2,
    9
   ],
-  "maxCalls": 1270
+  "maxCalls": 1252
  }
 ]

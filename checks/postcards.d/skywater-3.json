@@ -13,7 +13,7 @@
       0.55,
       30
     ],
-    "maxCalls": 748
+    "maxCalls": 749
   },
   {
     "id": "water-lake-night",
@@ -29,7 +29,7 @@
       0.55,
       30
     ],
-    "maxCalls": 760
+    "maxCalls": 719
   },
   {
     "id": "water-cove-day",
@@ -45,7 +45,7 @@
       0.38,
       16
     ],
-    "maxCalls": 490
+    "maxCalls": 485
   },
   {
     "id": "water-lake-of-dreams-night",
@@ -61,6 +61,6 @@
       0.14,
       7
     ],
-    "maxCalls": 744
+    "maxCalls": 717
   }
 ]

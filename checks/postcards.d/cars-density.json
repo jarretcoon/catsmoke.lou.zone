@@ -1,4 +1,4 @@
 [
-  {"id": "stream-caesars-night", "label": "Caesars sidewalk after dark: the Boulevard's standing river of cars, taxis and tail lights out to 300 m (night)", "time": "night", "tp": [13, 0.3, -55], "cam": [0.35, 0.12, 9], "maxCalls": 1358},
-  {"id": "stream-bellagio-night", "label": "Bellagio sidewalk after dark: the same river from the south end of the fountains (night)", "time": "night", "tp": [-13, 0.3, 110], "cam": [-0.5, 0.12, 9], "maxCalls": 1583}
+  {"id": "stream-caesars-night", "label": "Caesars sidewalk after dark: the Boulevard's standing river of cars, taxis and tail lights out to 300 m (night)", "time": "night", "tp": [13, 0.3, -55], "cam": [0.35, 0.12, 9], "maxCalls": 1328},
+  {"id": "stream-bellagio-night", "label": "Bellagio sidewalk after dark: the same river from the south end of the fountains (night)", "time": "night", "tp": [-13, 0.3, 110], "cam": [-0.5, 0.12, 9], "maxCalls": 1560}
 ]

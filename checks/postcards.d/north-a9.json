@@ -1,6 +1,6 @@
 [
-  { "id": "fashion-anchors-day", "label": "FASHION SHOW's five department stores from Industrial Rd: Neiman Marcus, Saks, Nordstrom, Macy's, Dillard's (day)", "time": "day", "tp": [-175, 0.3, -448], "cam": [-1.5708, 0.12, 40], "maxCalls": 1112 },
-  { "id": "fashion-anchors-night", "label": "FASHION SHOW's five department stores, their names lit (night)", "time": "night", "tp": [-175, 0.3, -448], "cam": [-1.5708, 0.12, 40], "maxCalls": 1003 },
-  { "id": "fashion-decks-aerial-day", "label": "FASHION SHOW from above: the rooftop garages on Nordstrom, Macy's and Dillard's, the plant on Neiman and Saks (day)", "time": "day", "tp": [-125, 0.3, -448], "cam": [1.5708, 1.2, 70], "maxCalls": 290 },
-  { "id": "fashion-dillards-north-day", "label": "Dillard's north face on Fashion Show Dr: its name over the road (day)", "time": "day", "tp": [-125, 0.3, -500], "cam": [3.1416, 0.3, 22], "maxCalls": 1300 }
+  { "id": "fashion-anchors-day", "label": "FASHION SHOW's five department stores from Industrial Rd: Neiman Marcus, Saks, Nordstrom, Macy's, Dillard's (day)", "time": "day", "tp": [-175, 0.3, -448], "cam": [-1.5708, 0.12, 40], "maxCalls": 1127 },
+  { "id": "fashion-anchors-night", "label": "FASHION SHOW's five department stores, their names lit (night)", "time": "night", "tp": [-175, 0.3, -448], "cam": [-1.5708, 0.12, 40], "maxCalls": 1006 },
+  { "id": "fashion-decks-aerial-day", "label": "FASHION SHOW from above: the rooftop garages on Nordstrom, Macy's and Dillard's, the plant on Neiman and Saks (day)", "time": "day", "tp": [-125, 0.3, -448], "cam": [1.5708, 1.2, 70], "maxCalls": 274 },
+  { "id": "fashion-dillards-north-day", "label": "Dillard's north face on Fashion Show Dr: its name over the road (day)", "time": "day", "tp": [-125, 0.3, -500], "cam": [3.1416, 0.3, 22], "maxCalls": 1331 }
 ]

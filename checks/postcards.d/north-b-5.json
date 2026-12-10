@@ -13,7 +13,7 @@
       0.1,
       12
     ],
-    "maxCalls": 841
+    "maxCalls": 765
   },
   {
     "id": "flamingo-strip-night",
@@ -29,7 +29,7 @@
       0.1,
       12
     ],
-    "maxCalls": 829
+    "maxCalls": 754
   },
   {
     "id": "flamingo-seam-day",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 891
+    "maxCalls": 820
   },
   {
     "id": "flamingo-marquee-day",
@@ -54,7 +54,7 @@
     "tp": [22, 0.3, -55],
     "face": 1.5708,
     "cam": [-1.0, 0.32, 40],
-    "maxCalls": 1160
+    "maxCalls": 1091
   },
   {
     "id": "flamingo-marquee-night",
@@ -63,6 +63,6 @@
     "tp": [22, 0.3, -55],
     "face": 1.5708,
     "cam": [-1.0, 0.32, 40],
-    "maxCalls": 1144
+    "maxCalls": 1071
   }
 ]

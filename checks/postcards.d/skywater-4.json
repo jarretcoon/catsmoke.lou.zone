@@ -13,7 +13,7 @@
       0.12,
       6
     ],
-    "maxCalls": 1829
+    "maxCalls": 1825
   },
   {
     "id": "weather-dusty-day",
@@ -30,7 +30,7 @@
       0.12,
       6
     ],
-    "maxCalls": 1830
+    "maxCalls": 1826
   },
   {
     "id": "weather-storm-night",
@@ -47,7 +47,7 @@
       0.12,
       6
     ],
-    "maxCalls": 1653
+    "maxCalls": 1644
   },
   {
     "id": "weather-storm-lake",
@@ -64,6 +64,6 @@
       0.55,
       30
     ],
-    "maxCalls": 733
+    "maxCalls": 721
   }
 ]
