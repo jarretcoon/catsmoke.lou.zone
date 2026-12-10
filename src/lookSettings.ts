@@ -52,13 +52,11 @@ export function setLookInvert(on: boolean): void {
   for (const fn of listeners) fn();
 }
 
-/** Two rows ("Mouse look 100%" slider, "Invert vertical look" box), placed just before `anchor`. */
+/** Two rows ("Mouse look 100%" slider, "Invert vertical look" box), placed just before `anchor` as direct children of the menu section (like the brightness row: the menu's CSS styles that). */
 export function mountLookSettings(anchor?: Element | null): HTMLElement {
-  const wrap = document.createElement('div');
-  wrap.className = 'look-settings';
   const row = (): HTMLLabelElement => {
     const label = document.createElement('label');
-    label.className = 'action-btn brightness-control';
+    label.className = 'action-btn brightness-control look-settings';
     label.style.display = 'flex';
     label.style.width = 'fit-content';
     label.style.alignItems = 'center';
@@ -88,7 +86,7 @@ export function mountLookSettings(anchor?: Element | null): HTMLElement {
   box.style.accentColor = '#ffd36e';
   const invText = document.createElement('span');
   invText.textContent = 'Invert vertical look';
-  invRow.append(box, invText);
+  invRow.append(invText, box); // label left, box right: the same layout as the rows around it
   const show = () => {
     input.value = String(sens);
     text.textContent = `Mouse look ${Math.round(sens * 100)}%`;
@@ -99,7 +97,6 @@ export function mountLookSettings(anchor?: Element | null): HTMLElement {
   sensRow.addEventListener('dblclick', () => setLookSens(1));
   box.addEventListener('change', () => setLookInvert(box.checked));
   listeners.add(show);
-  wrap.append(sensRow, invRow);
-  anchor?.before(wrap);
-  return wrap;
+  anchor?.before(sensRow, invRow);
+  return sensRow;
 }
