@@ -642,6 +642,47 @@ function towers(parts: Parts, ring: Ring, edges: Edge[], H: number, area: number
   return used.map((c) => [c.x, c.z]);
 }
 
+/** A lower band on a plain modern box (the tan podium of the AMC in the photos S2/amc-town-square-18/08 and 09): colour and height in metres. */
+export interface ModernBand {
+  color: number;
+  height: number;
+}
+
+/**
+ * The panel dressing of a plain modern box (cinema, supermarket, wine store): an optional lower band, thin dark reveals every 3.4 m up the wall and joints every 6 m, as flat dark quads
+ * a hair proud of the wall, so a 166 m wall reads as cladding panels and not one smooth slab. Flat colour, no picture. Returns the number of quads made.
+ */
+export function addModernPanels(parts: Parts, ring: Ring, wall: number, H: number, band: ModernBand | null): number {
+  const p = part(parts, 'paint');
+  const joint = shade(lin(wall), 0.72);
+  let n = 0;
+  for (const e of edgesOf(ring, [])) {
+    if (e.len < 8) continue;
+    const off = 0.05;
+    const pt = (u: number, y: number): V3 => [e.ax + e.tx * u + e.nx * off, y, e.az + e.tz * u + e.nz * off];
+    const nn: V3 = [e.nx, 0, e.nz];
+    const yTop = H - 0.1;
+    const y0 = band ? band.height : 0;
+    if (band) {
+      const bc = lin(band.color);
+      quad(p, [pt(0, 0), pt(e.len, 0), pt(e.len, band.height), pt(0, band.height)], nn, bc);
+      quad(p, [pt(0, band.height - 0.1), pt(e.len, band.height - 0.1), pt(e.len, band.height + 0.04), pt(0, band.height + 0.04)], nn, shade(bc, 0.6));
+      n += 2;
+    }
+    for (let y = y0 + 3.4; y < yTop - 1; y += 3.4) {
+      quad(p, [pt(0, y), pt(e.len, y), pt(e.len, y + 0.07), pt(0, y + 0.07)], nn, joint);
+      n++;
+    }
+    const nv = Math.floor(e.len / 6);
+    for (let k = 1; k <= nv; k++) {
+      const u = (e.len * k) / (nv + 1);
+      quad(p, [pt(u - 0.04, y0), pt(u + 0.04, y0), pt(u + 0.04, yTop), pt(u - 0.04, yTop)], nn, joint);
+      n++;
+    }
+  }
+  return n;
+}
+
 export interface MediterraneanStats {
   edges: number;
   fronts: number;

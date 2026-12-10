@@ -10,6 +10,10 @@ export type Ring = [number, number][];
 
 /** The look name every modern place gets: the style's `dress` skips the Mediterranean kit on it. */
 export const MODERN_PREFIX = 's2-modern';
+/** Lower bands on the plain modern boxes, by footprint id: the AMC's tan podium (photos S2/amc-town-square-18/08 and 09: tan below, blue-grey louvre cladding above). Estimates of colour and height. */
+export const MODERN_BANDS: Record<string, { color: number; height: number }> = {
+  'way/172739681': { color: 0xd2c19c, height: 4.8 },
+};
 
 /** A footprint OpenStreetMap does not have, outlined from the 12 Sep 2025 aerial (plus or minus 4 m) or taken from a different OSM area (said in `source`). */
 export interface TracedArea {

@@ -7,9 +7,9 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TOWER_HALF_M, monumentPalms, monumentSign, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
@@ -214,6 +214,41 @@ test('S2-7 the pavement is vertex colour in the ground layers, and the buildings
   assert.deepEqual([...parts.keys()], ['ground/1']);
   const p = parts.get('ground/1');
   assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+});
+
+test('S2-12 the pavement follows the buildings: a street is paved only where one stands beside it, so the car-park approaches are not plazas', () => {
+  // the stretches: a straight street with a block beside its middle third
+  const street = [[0, 0], [300, 0]];
+  const block = [[[100, 10], [200, 10], [200, 40], [100, 40]]];
+  const runs = nearRuns(street, block, PAVER_NEAR_M);
+  assert.equal(runs.length, 1, 'one stretch');
+  const xs = runs[0].map((p) => p[0]);
+  assert.ok(Math.min(...xs) >= 100 - PAVER_NEAR_M - PAVE_STEP_M - 1e-9 && Math.max(...xs) <= 200 + PAVER_NEAR_M + PAVE_STEP_M + 1e-9, 'it reaches the block and a step past it, no further');
+  assert.ok(Math.min(...xs) < 100 && Math.max(...xs) > 200, 'it covers the whole length of the block');
+  assert.deepEqual(nearRuns(street, [], PAVER_NEAR_M), [], 'no buildings, no paving');
+  assert.deepEqual(nearRuns(street, block, PAVER_NEAR_M), nearRuns(street, block, PAVER_NEAR_M), 'deterministic');
+  // on the real site: paving with the buildings known is a strict subset of the unconditional ribbon
+  const all = new Map();
+  const some = new Map();
+  addPavement(all, roads, tileOf(0), originOf(0));
+  addPavement(some, roads, tileOf(0), originOf(0), buildingRings(areas));
+  const na = all.get('ground/1').pos.length;
+  const ns = some.get('ground/1').pos.length;
+  assert.ok(ns > 0 && ns < na, `the paving shrinks from ${na / 3} to ${ns / 3} vertices and does not vanish`);
+});
+
+test('S2-13 plain modern boxes get cladding-panel dressing: reveals and joints on every long wall, a band where one is asked for, flat colour only', () => {
+  const ring = [[0, 0], [60, 0], [60, 30], [0, 30]];
+  const plain = new Map();
+  const nPlain = addModernPanels(plain, ring, 0xaeb3b9, 13, null);
+  const banded = new Map();
+  const nBand = addModernPanels(banded, ring, 0xaeb3b9, 13, { color: 0xd2c19c, height: 4.8 });
+  assert.ok(nPlain >= 4 * 8, `${nPlain} panel quads on four walls`);
+  assert.ok(nBand >= nPlain + 4 * 2 - 4 * 3, 'the band adds two quads a wall');
+  assert.deepEqual([...plain.keys()], ['paint']);
+  const p = banded.get('paint');
+  assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+  assert.equal(addModernPanels(new Map(), [[0, 0], [5, 0], [5, 5], [0, 5]], 0xaeb3b9, 13, null), 0, 'a short wall gets none');
 });
 
 test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {

@@ -5,11 +5,11 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
-import { MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
+import { MODERN_BANDS, MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
@@ -69,7 +69,11 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
     },
     dress(parts: Parts, ring, look, area, rnd) {
       // the plain modern places (a cinema, a supermarket, a steakhouse bar) have no arcade, tile or tower
-      if (look.name.startsWith(MODERN_PREFIX)) return;
+      if (look.name.startsWith(MODERN_PREFIX)) {
+        // the plain boxes (no window picture) get the cladding-panel dressing; the ones with a picture of their own keep it
+        if (look.plain) addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+        return;
+      }
       addMediterranean(parts, ring, look, area, streets, rnd);
     },
   };
@@ -160,16 +164,53 @@ function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][]
   return n;
 }
 
-export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }): number {
+/** How close a building must be for a street to be paved beside it: the concrete under the plazas, and the brick walk. Beyond that the street runs between car parks and bare ground, as it does there. */
+export const PLAZA_NEAR_M = 26;
+export const PAVER_NEAR_M = 20;
+/** The spacing the streets are cut at when deciding where they have buildings beside them. */
+export const PAVE_STEP_M = 6;
+
+/**
+ * The stretches of a polyline that have a building within `within` metres of them: the line is cut every PAVE_STEP_M, each cut point is kept when some ring is that near, and each run of
+ * kept points (padded by one point on each side, so the paving reaches past the last building by a step) is one polyline. Pure and deterministic.
+ */
+export function nearRuns(pts: readonly Pt[], rings: readonly Pt[][], within: number): Pt[][] {
+  const dense: Pt[] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[i + 1];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / PAVE_STEP_M));
+    for (let k = 0; k < n; k++) dense.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+  }
+  if (pts.length) dense.push(pts[pts.length - 1]);
+  const near = dense.map(([x, z]) => rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) <= within));
+  const runs: Pt[][] = [];
+  let i = 0;
+  while (i < dense.length) {
+    if (!near[i]) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < dense.length && near[j + 1]) j++;
+    runs.push(dense.slice(Math.max(0, i - 1), Math.min(dense.length, j + 2)));
+    i = j + 1;
+  }
+  return runs.filter((r) => r.length >= 2);
+}
+
+export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }, rings?: readonly Pt[][]): number {
   const here = streetWays(chunks, SHOPPING_STREETS).filter((w) => {
     const xs = w.pts.map((p) => p[0]);
     const zs = w.pts.map((p) => p[1]);
     return !(Math.max(...xs) < tile.x0 || Math.min(...xs) > tile.x1 || Math.max(...zs) < tile.z0 || Math.min(...zs) > tile.z1);
   });
+  // with the buildings known, only the stretches that have one beside them are paved (the car-park approaches are not plazas)
+  const runsOf = (pts: [number, number][], within: number): [number, number][][] => (rings ? (nearRuns(pts, rings, within) as [number, number][][]) : [pts]);
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
-  for (const w of here) paveRibbon(parts, w.pts, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
-  for (const w of here) paveRibbon(parts, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
-  for (const w of here) paveSlabs(parts, w.id, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y);
+  for (const w of here) for (const r of runsOf(w.pts, PLAZA_NEAR_M)) paveRibbon(parts, r, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
+  for (const w of here) for (const r of runsOf(w.pts, PAVER_NEAR_M)) paveRibbon(parts, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) runsOf(w.pts, PAVER_NEAR_M).forEach((r, k) => paveSlabs(parts, w.id * 100 + k, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y));
   return here.length;
 }
 

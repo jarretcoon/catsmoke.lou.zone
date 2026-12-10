@@ -28,7 +28,7 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
-import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
 import { plazaPlan } from './s2Plaza.ts';
@@ -103,7 +103,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });
   const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets));
-  addPavement(front.parts, data.roads, t, { x: cx, z: cz });
+  addPavement(front.parts, data.roads, t, { x: cx, z: cz }, buildingRings(data.areas));
   yield 'frontage';
   const kitMats = createFrontageMaterials(b.res);
   // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
