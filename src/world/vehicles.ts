@@ -6,7 +6,7 @@ import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
-import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism } from './carKit';
+import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
 import { limoKit, suvKit, sedanKit } from './carKitSpecs';
 
 /*
@@ -477,7 +477,7 @@ interface Spec {
 }
 
 const SPECS: Record<BodyKind, Spec> = {
-  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13, kit: true },
+  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1, kit: true },
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
   taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
@@ -759,6 +759,8 @@ interface KitSideOpts {
   handles: number[];
   shuts: number[]; // door shut lines
   mirrorZ: number;
+  ridges?: Array<{ y: number; z0: number; z1: number; h: number; d: number }>; // character lines along the flanks
+  mirror?: { w: number; h: number; d: number }; // the mirror shell (default 0.13 x 0.19 x 0.3)
   flare?: { r: number; w: number }; // the arch's trim ring: the tub's arch radius beyond the wheel, and how wide the ring is (default 0.085, 0.075)
 }
 
@@ -773,14 +775,17 @@ function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
       p.add(trim, wellLiner(s.wr + fr.r - 0.015, 0.3), side * (hw - 0.17), s.wr, wz);
     }
     // mirror: a body-colour shell on a black arm, a turn lamp on its edge
-    p.add(paint, new RoundedBoxGeometry(0.13, 0.19, 0.3, 2, 0.05), side * (hw + 0.1), s.belt + 0.2, o.mirrorZ);
+    const mr = o.mirror ?? { w: 0.13, h: 0.19, d: 0.3 };
+    const mx = hw + 0.03 + mr.w * 0.77;
+    p.add(paint, new RoundedBoxGeometry(mr.w, mr.h, mr.d, 2, Math.min(0.05, mr.w * 0.4)), side * mx, s.belt + 0.1 + mr.h * 0.5, o.mirrorZ);
     p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, o.mirrorZ + 0.04);
-    p.raw(lamps, aquad(V(side * (hw + 0.168), s.belt + 0.2, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
+    p.raw(lamps, aquad(V(side * (mx + mr.w / 2 + 0.002), s.belt + 0.1 + mr.h * 0.5, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
+    for (const r of o.ridges ?? []) p.add(paint, ridge(r.z1 - r.z0, r.h, r.d), side * (hw + 0.004), r.y, (r.z0 + r.z1) / 2, 0, side < 0 ? Math.PI : 0, 0);
     if (o.strip) p.add(bright, new THREE.BoxGeometry(0.015, 0.03, o.strip.z1 - o.strip.z0), side * (hw + 0.016), o.strip.y, (o.strip.z0 + o.strip.z1) / 2);
     if (o.board) p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
     if (o.rail) p.add(bright, new THREE.BoxGeometry(0.03, 0.04, o.rail.z1 - o.rail.z0), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, (o.rail.z0 + o.rail.z1) / 2);
     for (const z of o.handles) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
-    for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - 0.62, 0.018), side * (hw + 0.012), (s.belt + 0.55) / 2, z);
+    for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.13, 0.016), side * (hw + 0.012), (s.belt - 0.03 + s.clear + 0.1) / 2, z);
   }
 }
 
@@ -834,40 +839,44 @@ function limoRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materia
   p.raw(lamps, aquad(V(0, s.roof - 0.06, s.rw1 - 0.03), ...BACK(0.18, 0.018), R.brake));
 }
 
-/** The Camry's face: slim swept headlamps at the hood edge, a wide trapezoid lower grille with a thin slot above it, fog pods in the corners. */
-function sedanFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
-  void paint;
-  const fz = s.L / 2;
-  const hw = s.W / 2;
-  for (const side of [-1, 1]) {
-    p.add(trim, trapPrism(0.3, 0.22, 0.1, 0.05), side * 0.42, 0.72, fz - 0.004);
-    p.raw(lamps, aquad(V(side * 0.38, 0.735, fz + 0.026), ...FRONT(0.1, 0.018), R.white));
-    p.raw(lamps, aquad(V(side * 0.49, 0.705, fz + 0.026), ...FRONT(0.04, 0.026), R.head));
-    p.add(bright, new THREE.BoxGeometry(0.3, 0.012, 0.04), side * 0.42, 0.775, fz + 0.01);
-    p.add(trim, new RoundedBoxGeometry(0.14, 0.09, 0.05, 1, 0.02), side * 0.52, 0.42, fz - 0.002);
-    p.raw(lamps, aquad(V(side * 0.52, 0.42, fz + 0.026), ...FRONT(0.035, 0.025), R.white));
-    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.7, fz - 0.25), ...SIDE(side, 0.06, 0.025), R.amber));
-  }
-  p.add(trim, new THREE.BoxGeometry(0.8, 0.045, 0.05), 0, 0.665, fz - 0.002);
-  p.add(bright, trapPrism(0.84, 0.68, 0.2, 0.06), 0, 0.5, fz - 0.006);
-  p.add(trim, trapPrism(0.78, 0.62, 0.15, 0.07), 0, 0.5, fz);
-  p.add(bright, new THREE.BoxGeometry(0.78, 0.02, 0.04), 0, 0.5, fz + 0.03);
-  p.add(bright, new RoundedBoxGeometry(0.1, 0.07, 0.04, 1, 0.02), 0, 0.665, fz + 0.025);
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.07, 0.1, 1, 0.03), 0, 0.34, fz - 0.03);
-  p.raw(lamps, aquad(V(0, 0.38, fz + 0.022), ...FRONT(0.15, 0.075), R.plate));
+/** A lamp lens tilted by `a` radians about the car's length axis (a raked headlamp, a boomerang tail lamp); the outer end rises for a > 0 on the right side. */
+function tiltFront(w: number, h: number, a: number): [THREE.Vector3, THREE.Vector3] {
+  return [V(w * Math.cos(a), w * Math.sin(a), 0), V(-h * Math.sin(a), h * Math.cos(a), 0)];
+}
+function tiltBack(w: number, h: number, a: number): [THREE.Vector3, THREE.Vector3] {
+  return [V(-w * Math.cos(a), -w * Math.sin(a), 0), V(-h * Math.sin(a), h * Math.cos(a), 0)];
 }
 
-/** The Camry's tail: wide wrap lamps on both corners, a lip spoiler on the trunk with the brake lamp, the plate, a black lower bumper with twin tips. */
+/** The Camry's face: slim raked headlamps swept up into the fenders, a thin dark band between them, a wide lower intake with body-colour slats, corner vents. */
+function sedanFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const fz = s.L / 2;
+  for (const side of [-1, 1]) {
+    const a = side * 0.2;
+    p.add(trim, new THREE.BoxGeometry(0.4, 0.07, 0.06), side * 0.44, 0.7, fz - 0.015, 0, 0, a);
+    p.raw(lamps, aquad(V(side * 0.44, 0.704, fz + 0.019), ...tiltFront(0.19, 0.027, a), R.head));
+    p.raw(lamps, aquad(V(side * 0.42, 0.672, fz + 0.019), ...tiltFront(0.14, 0.006, a), R.white));
+    p.add(trim, trapPrism(0.16, 0.1, 0.12, 0.05), side * 0.62, 0.43, fz - 0.012);
+    p.raw(lamps, aquad(V(side * (s.W / 2 + 0.004), 0.7, fz - 0.28), ...SIDE(side, 0.05, 0.02), R.amber));
+  }
+  p.add(trim, new THREE.BoxGeometry(0.62, 0.045, 0.05), 0, 0.665, fz - 0.005);
+  p.add(bright, new RoundedBoxGeometry(0.09, 0.06, 0.04, 1, 0.02), 0, 0.665, fz + 0.022);
+  p.add(trim, trapPrism(1.0, 0.8, 0.2, 0.07), 0, 0.46, fz - 0.005);
+  for (let i = 0; i < 3; i++) p.add(paint, new THREE.BoxGeometry(0.86 - i * 0.03, 0.016, 0.03), 0, 0.4 + i * 0.065, fz + 0.03);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.6, 0.05, 0.08, 1, 0.02), 0, 0.31, fz - 0.045);
+  p.raw(lamps, aquad(V(0, 0.355, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
+}
+
+/** The Camry's tail: boomerang lamps on both corners, a lip spoiler on the trunk with the brake lamp, the plate, a black diffuser with twin tips. */
 function sedanRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
   const rz = -s.L / 2;
   for (const side of [-1, 1]) {
-    p.add(trim, new THREE.BoxGeometry(0.32, 0.1, 0.04), side * 0.42, 0.88, rz + 0.004);
-    p.raw(lamps, aquad(V(side * 0.42, 0.88, rz - 0.022), ...BACK(0.13, 0.035), R.tail));
+    const a = side * 0.14;
+    p.add(trim, new THREE.BoxGeometry(0.4, 0.1, 0.05), side * 0.5, 0.9, rz + 0.012, 0, 0, a);
+    p.raw(lamps, aquad(V(side * 0.5, 0.9, rz - 0.016), ...tiltBack(0.18, 0.036, a), R.tail));
     p.add(bright, new THREE.CylinderGeometry(0.04, 0.04, 0.12, 12), side * 0.55, 0.36, rz - 0.02, Math.PI / 2);
   }
   p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.14, 0.1, 1, 0.04), 0, 0.46, rz + 0.01);
-  p.add(bright, new THREE.BoxGeometry(0.9, 0.02, 0.04), 0, 0.88, rz - 0.01);
-  p.raw(lamps, aquad(V(0, 0.72, rz - 0.022), ...BACK(0.15, 0.075), R.plate));
+  p.raw(lamps, aquad(V(0, 0.8, rz - 0.016), ...BACK(0.15, 0.075), R.plate));
   p.add(trim, new RoundedBoxGeometry(s.W - 0.7, 0.03, 0.12, 1, 0.012), 0, s.deck + 0.02, rz + 0.17);
   p.raw(lamps, aquad(V(0, s.deck + 0.02, rz + 0.105), ...BACK(0.28, 0.012), R.brake));
 }
@@ -924,7 +933,7 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   if (kind === 'sedan') {
     sedanFace(p, s, paint, bright, trim, lamps);
     sedanRear(p, s, bright, trim, lamps);
-    kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.1, s.rw0 + 0.35], shuts: [s.ws0 - 0.1, s.posts[0], s.rw0 + 0.05], mirrorZ: s.ws0 - 0.1, flare: { r: 0.075, w: 0.03 } });
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.15, s.rw0 + 0.3], shuts: [s.ws0 - 0.06, s.posts[0], s.rw0 + 0.18], mirrorZ: s.ws0 - 0.1, mirror: { w: 0.1, h: 0.12, d: 0.22 }, flare: { r: 0.05, w: 0.03 }, ridges: [{ y: 0.8, z0: s.wb - 0.55, z1: s.wf + 0.2, h: 0.07, d: 0.03 }, { y: 0.55, z0: s.wb + 0.5, z1: s.wf - 0.5, h: 0.06, d: 0.02 }] });
     return;
   }
   if (kind === 'suv') {

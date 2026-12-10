@@ -343,6 +343,14 @@ export interface GreenSpec {
   posts: Array<{ z: number; w: number }>;
   /** how many of the 10 columns of the A corner are screen (the rest is the pillar, then the side glass) */
   screenCols?: number;
+  /** how much of the run of the rear glass / the screen is saved for the top, where the line curves over into the roof (0 = a straight rake, 0.3 = a fastback's arc) */
+  rearArc?: number;
+  frontArc?: number;
+  /** the side profile of the screen and of the rear glass line as z against height (belt to roof), in place of the straight run and the arc */
+  frontTable?: Table;
+  rearTable?: Table;
+  /** the pillars between the panes are blacked out (a modern sedan's glasshouse) rather than body colour */
+  pillarDark?: boolean;
   /** is there a rear window (a van's box has none) */
   rearGlass: boolean;
   /** inset of the glass behind the skin, thickness of the shell in the open cabin */
@@ -356,13 +364,19 @@ function buildGreenhouse(g: GreenSpec, skin: Skin, open: boolean): void {
   const { belt, roof } = g;
   const lerp = THREE.MathUtils.lerp;
   const hwAt = (y: number) => g.hw * (1 - g.taper * THREE.MathUtils.clamp((y - belt) / (roof - belt), 0, 1));
-  const zfAt = (y: number) => lerp(g.ws0, g.ws1, (y - belt) / (roof - belt));
-  const zrAt = (y: number) => lerp(g.rw0, g.rw1, (y - belt) / (roof - belt));
+  const arcOf = (k: number, y: number) => {
+    const t = THREE.MathUtils.clamp((y - belt) / (roof - belt), 0, 1);
+    return (1 - k) * t + k * t * t * t * t;
+  };
+  const fT = g.frontTable ? pchip(g.frontTable) : null;
+  const rT = g.rearTable ? pchip(g.rearTable) : null;
+  const zfAt = (y: number) => (fT ? fT(y) : lerp(g.ws0, g.ws1, arcOf(g.frontArc ?? 0, y)));
+  const zrAt = (y: number) => (rT ? rT(y) : lerp(g.rw0, g.rw1, arcOf(g.rearArc ?? 0, y)));
   const yGlass0 = belt + g.sill;
   const yGlass1 = roof - g.rRoof - g.header;
   const yEdge = roof - g.rRoof;
   const levels: Array<{ y: number; dh: number; kind: 'belt' | 'sill' | 'glass' | 'top' | 'edge' | 'roof' }> = [{ y: belt, dh: 0, kind: 'belt' }, { y: yGlass0, dh: 0, kind: 'sill' }];
-  const nGlass = Math.max(2, Math.round((yGlass1 - yGlass0) / 0.2));
+  const nGlass = Math.max(g.rearArc || g.frontArc || g.rearTable ? 3 : 2, Math.round((yGlass1 - yGlass0) / 0.2));
   for (let k = 1; k <= nGlass; k++) levels.push({ y: yGlass0 + ((yGlass1 - yGlass0) * k) / nGlass, dh: 0, kind: k === nGlass ? 'top' : 'glass' });
   if (yEdge > yGlass1 + 0.01) levels.push({ y: yEdge, dh: 0, kind: 'edge' });
   for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2]) levels.push({ y: yEdge + g.rRoof * Math.sin(a), dh: g.rRoof * (1 - Math.cos(a)), kind: 'roof' });
@@ -475,7 +489,7 @@ function buildGreenhouse(g: GreenSpec, skin: Skin, open: boolean): void {
           else skin.quad(o0, i0, i1, o1, 'trim');
         }
       } else {
-        outwardQuad(skin, a, b, c, d, 'paint', mid);
+        outwardQuad(skin, a, b, c, d, g.pillarDark && li >= 1 && li < idxTop ? 'dark' : 'paint', mid);
         // the inside of the shell (open cabin): the same skin pulled in by the wall thickness, facing in
         if (open) outwardQuad(skin, innerP(li, j), innerP(li, j2), innerP(li + 1, j2), innerP(li + 1, j), 'dark', V(0, 40, 0).add(mid));
       }
@@ -615,6 +629,32 @@ export function wellLiner(ra: number, depth: number): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(ra, ra, depth, 22, 1, true, 0, Math.PI);
   g.rotateZ(Math.PI / 2);
   return flipFaces(g);
+}
+
+/**
+ * A shoulder or character line: a thin triangular ridge along the side wall (flat shaded), `len` long, `h` tall, standing `d` proud of the wall.
+ * Its back edge sits in the wall; mirror it for the left side by rotating it half a turn about y.
+ */
+export function ridge(len: number, h: number, d: number): THREE.BufferGeometry {
+  const z = len / 2;
+  const a = V(-0.01, -h / 2, 0);
+  const b = V(d, 0, 0);
+  const c = V(-0.01, h / 2, 0);
+  const pos: number[] = [];
+  const tri = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3) => pos.push(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z);
+  const at = (p: THREE.Vector3, zz: number) => V(p.x, p.y, zz);
+  // upper face a-b ... the outward side is +x: lower face (a, b), upper face (b, c)
+  tri(at(a, -z), at(b, -z), at(b, z));
+  tri(at(a, -z), at(b, z), at(a, z));
+  tri(at(b, -z), at(c, -z), at(c, z));
+  tri(at(b, -z), at(c, z), at(b, z));
+  // end caps
+  tri(at(a, z), at(b, z), at(c, z));
+  tri(at(a, -z), at(c, -z), at(b, -z));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g.toNonIndexed();
 }
 
 /** A flat plate with a trapezoid face (wide at the top for a grille that leans back, `lean` > 0), facing +z, centred on the origin, `depth` thick. */

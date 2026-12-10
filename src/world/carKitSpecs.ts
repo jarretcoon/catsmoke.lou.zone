@@ -146,25 +146,25 @@ export function sedanKit(s: BodyNumbers): KitSpec {
   const rz = -s.L / 2;
   const role = (c: THREE.Vector3, n: THREE.Vector3): Role => {
     if (n.y < -0.45) return 'trim';
-    if (Math.abs(n.z) < 0.6 && c.y < s.clear + 0.14) return 'trim'; // the black rocker
+    if (Math.abs(n.z) < 0.6 && c.y < s.clear + 0.09) return 'trim'; // the black rocker
     return 'paint';
   };
   return {
     tub: {
       fz,
       rz,
-      top: [[rz, s.deck - 0.03], [s.rw0 + 0.2, s.deck], [s.ws0, s.belt], [s.ws0 + 0.3, s.belt - 0.004], [fz - 0.7, s.belt - 0.08], [fz, s.nose + 0.02]],
+      top: [[rz, s.deck - 0.04], [s.rw0 + 0.2, s.deck], [s.ws0, s.belt], [s.ws0 + 0.3, s.belt - 0.004], [fz - 0.7, s.belt - 0.07], [fz, s.nose + 0.02]],
       bot: [[rz, s.clear + 0.06], [rz + 0.4, s.clear + 0.02], [fz - 0.5, s.clear], [fz, s.clear + 0.04]],
       half: [[rz, hw - 0.06], [rz + 0.3, hw - 0.01], [s.wb - 0.4, hw + 0.003], [s.wb, hw + 0.018], [s.wb + 0.4, hw + 0.003], [s.wb + 0.8, hw], [s.wf - 0.8, hw], [s.wf - 0.4, hw + 0.003], [s.wf, hw + 0.018], [s.wf + 0.4, hw + 0.006], [fz - 0.3, hw - 0.03], [fz, hw - 0.08]],
       crown: [[rz, 0.012], [s.rw0, 0.012], [s.ws0, 0.004], [s.ws0 + 0.5, 0.025], [fz, 0.03]],
-      rPlan: [0.3, 0.26],
-      rTop: [0.12, 0.12],
-      rBot: [0.14, 0.12],
+      rPlan: [0.22, 0.26],
+      rTop: [0.05, 0.12],
+      rBot: [0.08, 0.12],
       cBot: 0.06,
       cTop: 0.1,
       bulge: 0.012,
       seams: [0.46, 0.8],
-      arches: [{ z: s.wf, r: s.wr + 0.075, y: s.wr }, { z: s.wb, r: s.wr + 0.075, y: s.wr }],
+      arches: [{ z: s.wf, r: s.wr + 0.05, y: s.wr }, { z: s.wb, r: s.wr + 0.05, y: s.wr }],
       stations: [s.ws0, s.rw0, s.ws0 + 0.3],
       role,
       cabin: { z0: s.rw0 - 0.05, z1: s.ws0 + 0.05, hw: hw - s.tumble - 0.02 },
@@ -178,13 +178,16 @@ export function sedanKit(s: BodyNumbers): KitSpec {
       rw1: s.rw1,
       hw: hw - s.tumble,
       taper: s.taper,
-      rFront: 0.26,
-      rRear: 0.2,
+      rFront: 0.16,
+      rRear: 0.14,
       rRoof: 0.12,
       crown: 0.03,
       sill: 0.05,
       header: 0.06,
       posts: s.posts.map((z) => ({ z, w: 0.1 })),
+      frontTable: [[s.belt, s.ws0], [s.belt + 0.25, s.ws0 - 0.42], [s.belt + 0.38, s.ws0 - 0.6], [s.roof - 0.02, s.ws1 + 0.03], [s.roof, s.ws1]],
+      rearTable: [[s.belt, s.rw0], [s.belt + 0.15, s.rw0 + 0.3], [s.belt + 0.29, s.rw0 + 0.57], [s.belt + 0.38, s.rw0 + 0.74], [s.roof - 0.02, s.rw1 - 0.05], [s.roof, s.rw1]],
+      pillarDark: true,
       rearGlass: true,
       inset: 0.014,
       wall: 0.035,
