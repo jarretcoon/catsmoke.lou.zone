@@ -71,6 +71,8 @@ LID_UP_ELEV = {1: 48.0, -1: 43.0}
 LID_UP_TILT = 26.0
 LID_LO_ELEV = -34.0
 LID_LO_TILT = 22.0
+LID_OPEN_DEG = 40.0          # 12-10: the lid opening in the skin ends this many degrees sideways of the eye's forward axis...
+LID_OPEN_RAMP = 20.0         # ...closing over this many more (a funnel, not a wall)
 
 # Muzzle (11/26 round 4, from Jarret's face photo): a longer wedge, not a round button. The nose leather sits
 # 16 mm further forward and 15 mm lower on a long, straight, sloping bridge; the whisker pads are longer, slimmer
@@ -680,10 +682,16 @@ def build_body():
     bm = bmesh.new()
     for s in (1, -1):
         n_up, b_up, n_lo, b_lo = lid_axes(s)
+        fwd_e, u_e, up_e = eye_frame(s)
         res = bmesh.ops.create_uvsphere(bm, u_segments=128, v_segments=96, radius=1.0)
         for v in res["verts"]:
             d = v.co.normalized()
             f = smooth01(b_up - math.radians(4.5), b_up - math.radians(1.0), d.angle(n_up)) *                 smooth01(b_lo - math.radians(4.5), b_lo - math.radians(1.0), d.angle(n_lo))
+            # 12-10 (lid wedge): the two lid circles only meet behind the eye, so the opening used to run out sideways until the
+            # cutter sphere grazed the skin, leaving long thin wings at the eye corners (the one over Lou's left eye showed the dark
+            # pocket wall as a wedge). The opening now closes in a smooth funnel at LID_OPEN_DEG each side of the eye's forward axis.
+            lat = abs(math.atan2(d.dot(u_e), d.dot(fwd_e))) if d.dot(fwd_e) > -0.2 else math.pi
+            f *= 1.0 - smooth01(math.radians(LID_OPEN_DEG), math.radians(LID_OPEN_DEG + LID_OPEN_RAMP), lat)
             r = (EYE_R - 0.004) + 0.016 * f
             v.co = EYE_C[s] + d * r
     cutter = mesh_obj("Sockets", bm)
@@ -1198,7 +1206,11 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         past = np.maximum(b_up - np.arccos(np.clip(dirs @ np.array(n_up, np.float32), -1, 1)),
                           b_lo - np.arccos(np.clip(dirs @ np.array(n_lo, np.float32), -1, 1)))
         # 12-02 (L2): a thin liner (the band was 4-6.5 degrees of the eyeball wide, a heavy black rim)
-        liner = np.maximum(liner, 0.85 * (1.0 - sstep(math.radians(1.6), math.radians(3.4), past + 0.008 * warpB)) * (de < 0.033))
+        # 12-10 (lid wedge): the liner is only a band along the lid edges (a few degrees either side of them). The skin out past the
+        # lid circles, at the eye corners, used to be cut away; it now stays as fur-coloured skin and must not be painted dark (it made
+        # dark boxes round each eye)
+        edge_band = sstep(math.radians(-4.0), math.radians(-1.0), past)
+        liner = np.maximum(liner, 0.85 * edge_band * (1.0 - sstep(math.radians(1.6), math.radians(3.4), past + 0.008 * warpB)) * (de < 0.033))
         rel = P - e
         below = sstep(0.004, -0.010, rel[:, 2])
         inner_c = sstep(0.0, 0.020, -rel[:, 0] * s)
@@ -1304,6 +1316,12 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
     rgb = lerp(rgb, col("#20171a"), mouth * (~ear))
     # baked occlusion for creases (mouth, toes, ear cups)
     ao = np.clip(AO, 0.0, 1.0)
+    # 12-10 (lid wedge): the walls of the lid pockets bake nearly black and read as dark boxes round each eye. Lift the occlusion in a
+    # ring from 1.4 cm to 6.5 cm round each eye centre so the pocket reads as a soft shadow in the fur
+    for s_eye in (1, -1):
+        d_eye = np.linalg.norm(P - np.array(EYE_C[s_eye], np.float32), axis=1)
+        ring = sstep(0.014, 0.020, d_eye) * (1.0 - sstep(0.045, 0.065, d_eye))
+        ao = ao + (np.maximum(ao, 0.80) - ao) * (0.9 * ring)
     rgb *= (0.40 + 0.60 * ao)[:, None]
     rgb = np.clip(rgb, 0.0, 1.0)
 
@@ -3216,11 +3234,21 @@ def build_fur_shell(body, arm):
     link(shell)
     for m in list(shell.modifiers):
         shell.modifiers.remove(m)
+    # 12-10 (lid wedge): at 18% the coarse triangles round the eyes had straight edges and stretched UVs, and at a grazing view their
+    # shells showed as pale translucent patches at the outer eye corners. The skin within 7 cm of each eye keeps the body's density.
+    keep = shell.vertex_groups.new(name="EyeKeep")
+    for v in shell.data.vertices:
+        if min((v.co - EYE_C[s_e]).length for s_e in (1, -1)) < 0.07:
+            keep.add([v.index], 1.0, "REPLACE")
     dec = shell.modifiers.new("Decimate", "DECIMATE")
     dec.decimate_type = "COLLAPSE"
     dec.ratio = 0.18
     dec.use_collapse_triangulate = True
+    dec.vertex_group = "EyeKeep"
+    dec.invert_vertex_group = True  # the group marks what to keep: everything else is collapsed
     apply_mod(shell, dec)
+    if "EyeKeep" in shell.vertex_groups:
+        shell.vertex_groups.remove(shell.vertex_groups["EyeKeep"])
     mod = shell.modifiers.new("Armature", "ARMATURE")
     mod.object = arm
     shell.hide_render = True
