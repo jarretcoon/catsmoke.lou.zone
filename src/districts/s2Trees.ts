@@ -8,7 +8,7 @@ import { Merger } from '../world/southKit.ts';
 import { palmPieces } from '../world/props.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Tree } from './s1TreeSelect.ts';
-import { fanPalm } from './s2FanPalm.ts';
+import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 
 /** A planted tree: `canary` palms are the stout Canary Island palms of the entrance monuments (S2/town-square-las-vegas/13); every other palm is a fan palm like the street palms in the photos. */
 export type PlantedTree = Tree & { canary?: boolean };
@@ -38,15 +38,6 @@ function canaryInto(mg: Merger, t: Tree): void {
   }
 }
 
-/** A street palm: the fan palm of s2FanPalm.ts, pale trunk, straw skirt and a sage-green crown, placed at the tree's spot. */
-function fanInto(mg: Merger, trunk: THREE.Material, skirt: THREE.Material, fronds: THREE.Material[], t: Tree): void {
-  const p = fanPalm(t.h, t.seed);
-  for (const g of [p.trunk, p.skirt, p.fronds]) g.translate(t.x, 0, t.z);
-  mg.add(p.trunk, trunk, true);
-  mg.add(p.skirt, skirt, false);
-  mg.add(p.fronds, fronds[t.seed % fronds.length], true);
-}
-
 /** The deterministic 0..1 stream of a tree's seed. */
 function stream(seed: number): () => number {
   let s = (seed * 2654435761) >>> 0;
@@ -62,13 +53,11 @@ export function plantStreetTrees(b: DistrictBuilder, trees: readonly PlantedTree
   const mg = new Merger();
   const trunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x5a4331, roughness: 1 }));
   const leaf = GREENS.map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1 })));
-  // the fan palms' own three materials: a pale trunk, a straw skirt, two sage greens for the crowns (double-sided: a frond is one sheet)
-  const fanTrunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9b8760, roughness: 1 }));
-  const fanSkirt = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9a8a58, roughness: 1, side: THREE.DoubleSide }));
-  const fanLeaf = [0x8c9a4c, 0x99a655].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, side: THREE.DoubleSide })));
+  // the Boulevard's Washingtonia fans (s1FanPalm.ts): ring-scarred grey trunk, straw skirt, a crown of 34 green fronds
+  const fans = fanPalmMats(b);
   for (const t of trees) {
     if (t.palm && t.canary) canaryInto(mg, t);
-    else if (t.palm) fanInto(mg, fanTrunk, fanSkirt, fanLeaf, t);
+    else if (t.palm) fanPalmInto(mg, fans, t.x, t.z, t.h + 2, t.seed, 0.2);
     else shadeInto(mg, trunk, leaf, t);
     b.collider(t.x - 0.3, t.x + 0.3, t.z - 0.3, t.z + 0.3, 0, t.h, true);
   }

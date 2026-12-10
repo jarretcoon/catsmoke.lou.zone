@@ -7,6 +7,7 @@
   {"id":"s2-east-street-north","time":"day","at":[-352,2.4,5206],"look":[-353,6,5115],"fov":62},
   {"id":"s2-west-street-south","time":"day","at":[-415,2.4,5120],"look":[-414,6,5260],"fov":62},
   {"id":"s2-south-street-east","time":"day","at":[-656,2.4,5271],"look":[-540,5,5271],"fov":62},
+  {"id":"s2-south-street-core","time":"day","at":[-470,2.4,5271],"look":[-380,6,5271],"fov":62},
   {"id":"s2-south-main-north","time":"day","at":[-383,2.4,5373],"look":[-382,6,5280],"fov":62},
   {"id":"s2-main-north-night","time":"night","at":[-378,2.4,4905],"look":[-380,6,5090],"fov":62},
   {"id":"s2-market-night","time":"night","at":[-337,2.4,5161],"look":[-250,6,5175],"fov":62},
