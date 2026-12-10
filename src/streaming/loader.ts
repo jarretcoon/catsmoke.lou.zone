@@ -107,6 +107,11 @@ export interface DistrictLoader {
   update(focuses: ReadonlyArray<FocusPoint>): void;
   /** Resolves when every district holding world (x, z) is loaded; rejects if one fails to build. Resolves at once if none holds it. */
   ensureLoaded(x: number, z: number): Promise<void>;
+  /**
+   * The same for districts named by id: the core set (coreSet.ts) is the districts whose footprint comes near the start, and the start need not be
+   * inside one. An id the registry does not hold is skipped; resolves at once when none is left; rejects if one fails to build.
+   */
+  ensureIds(ids: ReadonlyArray<string>): Promise<void>;
   state(id: string): DistrictState;
   /** The loaded districts, in id order. */
   loadedIds(): string[];
@@ -398,6 +403,19 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return false;
   };
 
+  /** Demands the districts (first in line, held once loaded) and answers when each is loaded; see `ensureLoaded`. */
+  const demand = (ids: string[]): Promise<void> => {
+    if (ids.length === 0) return Promise.resolve();
+    for (const id of ids) {
+      const e = entries.get(id);
+      if (e?.state === 'failed') entries.delete(id); // asking again is a retry
+      demanded.set(id, e?.state === 'loaded' ? tick + cfg.demandHoldTicks : Infinity);
+    }
+    dirty = true;
+    if (ids.every((id) => entries.get(id)?.state === 'loaded')) return Promise.resolve();
+    return new Promise<void>((resolve, reject) => waiters.push({ ids, resolve, reject }));
+  };
+
   return {
     update(focuses) {
       tick++;
@@ -464,16 +482,11 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     },
 
     ensureLoaded(x, z) {
-      const ids = registry.at(x, z).map((d) => d.id);
-      if (ids.length === 0) return Promise.resolve();
-      for (const id of ids) {
-        const e = entries.get(id);
-        if (e?.state === 'failed') entries.delete(id); // asking again is a retry
-        demanded.set(id, e?.state === 'loaded' ? tick + cfg.demandHoldTicks : Infinity);
-      }
-      dirty = true;
-      if (ids.every((id) => entries.get(id)?.state === 'loaded')) return Promise.resolve();
-      return new Promise<void>((resolve, reject) => waiters.push({ ids, resolve, reject }));
+      return demand(registry.at(x, z).map((d) => d.id));
+    },
+
+    ensureIds(ids) {
+      return demand(ids.filter((id) => registry.has(id)));
     },
 
     state: (id) => entries.get(id)?.state ?? 'unloaded',

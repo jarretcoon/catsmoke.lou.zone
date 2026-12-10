@@ -111,6 +111,8 @@ export interface VegasWorldContext {
   lightPool: LightPool | null;
   /** Streamed districts (src/streaming/streaming.ts): the registry, the loader and the host. Nothing is registered unless `?district=test`. */
   streaming: Streaming;
+  /** Settles when the `?district=` files have registered their districts (resolved at once without the flag; rejects if the chunk would not load). `?loader=core` asks which are near the start only after this. */
+  heroesLoaded: Promise<unknown>;
 }
 
 /** Real Deuce stops on this stretch (+ the two ends of the map). side −1 = west curb (southbound). */
@@ -193,10 +195,15 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
   const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights });
   const districtFlag = new URLSearchParams(location.search).get('district');
-  if (districtFlag === 'test') void streaming.registerTestField();
-  else if (districtFlag === 'heavy') void streaming.registerTestField({ heavy: true });
+  let heroesLoaded: Promise<unknown> = Promise.resolve();
+  if (districtFlag === 'test') heroesLoaded = streaming.registerTestField();
+  else if (districtFlag === 'heavy') heroesLoaded = streaming.registerTestField({ heavy: true });
   // `?district=<name>`: the hero district file src/districts/<name>.district.ts (a lazy chunk, heroChunks.ts); none exist yet, so today this only says so
-  else if (districtFlag) void import('./streaming/heroChunks').then((m) => m.createHeroes(streaming.registry).load(districtFlag)).catch((e: unknown) => console.warn(`Streaming: ?district=${districtFlag}:`, e));
+  else if (districtFlag) {
+    heroesLoaded = import('./streaming/heroChunks').then((m) => m.createHeroes(streaming.registry).load(districtFlag));
+    heroesLoaded.catch((e: unknown) => console.warn(`Streaming: ?district=${districtFlag}:`, e));
+  }
+  heroesLoaded.catch(() => {}); // a rejection is the caller's to read (coreFirst.ts); nobody else waits on it
   // `?tilepack=<folder>` (or `synth`): generated tiles from a tile pack, built around the player (packFlag.ts, a chunk that is downloaded only with the flag)
   if (new URLSearchParams(location.search).has('tilepack')) {
     void import('./streaming/packFlag')
@@ -522,5 +529,6 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     },
     lightPool,
     streaming,
+    heroesLoaded,
   };
 }
