@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism } from './carKit';
-import { limoKit, suvKit } from './carKitSpecs';
+import { limoKit, suvKit, sedanKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -477,7 +477,7 @@ interface Spec {
 }
 
 const SPECS: Record<BodyKind, Spec> = {
-  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13 },
+  sedan: { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13, kit: true },
   cop: { L: 4.9, W: 1.9, clear: 0.3, nose: 0.82, belt: 1.0, deck: 1.02, roof: 1.48, ws0: 1.0, ws1: 0.22, rw1: -0.88, rw0: -1.45, wr: 0.35, wf: 1.5, wb: -1.5, tumble: 0.07, posts: [-0.3], taper: 0.13 },
   // Las Vegas Yellow Cab: a Toyota Prius v wagon (rounded nose, long raked screen, the roof carried back to a near-upright hatch)
   taxi: { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16, seatR: -0.95 },
@@ -593,7 +593,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
   const kit = s.kit === true;
   if (kit) {
-    const k = buildKitBody(kind === 'suv' ? suvKit(s) : limoKit(s), open);
+    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' ? sedanKit(s) : limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
     for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
@@ -759,6 +759,7 @@ interface KitSideOpts {
   handles: number[];
   shuts: number[]; // door shut lines
   mirrorZ: number;
+  flare?: { r: number; w: number }; // the arch's trim ring: the tub's arch radius beyond the wheel, and how wide the ring is (default 0.085, 0.075)
 }
 
 /** The side furniture every kit body shares: arch flares and the well behind each wheel, mirrors, the strip, running boards, rails, handles, shut lines. */
@@ -767,8 +768,9 @@ function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
   for (const side of [-1, 1] as const) {
     // arches: a black flare on the body and a dark well behind the wheel
     for (const wz of [s.wf, s.wb]) {
-      p.add(trim, archFlare(s.wr + 0.085, 0.075, side), side * (hw + 0.008), s.wr, wz);
-      p.add(trim, wellLiner(s.wr + 0.07, 0.3), side * (hw - 0.17), s.wr, wz);
+      const fr = o.flare ?? { r: 0.085, w: 0.075 };
+      p.add(trim, archFlare(s.wr + fr.r, fr.w, side), side * (hw + 0.008), s.wr, wz);
+      p.add(trim, wellLiner(s.wr + fr.r - 0.015, 0.3), side * (hw - 0.17), s.wr, wz);
     }
     // mirror: a body-colour shell on a black arm, a turn lamp on its edge
     p.add(paint, new RoundedBoxGeometry(0.13, 0.19, 0.3, 2, 0.05), side * (hw + 0.1), s.belt + 0.2, o.mirrorZ);
@@ -832,6 +834,44 @@ function limoRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materia
   p.raw(lamps, aquad(V(0, s.roof - 0.06, s.rw1 - 0.03), ...BACK(0.18, 0.018), R.brake));
 }
 
+/** The Camry's face: slim swept headlamps at the hood edge, a wide trapezoid lower grille with a thin slot above it, fog pods in the corners. */
+function sedanFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void paint;
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  for (const side of [-1, 1]) {
+    p.add(trim, trapPrism(0.3, 0.22, 0.1, 0.05), side * 0.42, 0.72, fz - 0.004);
+    p.raw(lamps, aquad(V(side * 0.38, 0.735, fz + 0.026), ...FRONT(0.1, 0.018), R.white));
+    p.raw(lamps, aquad(V(side * 0.49, 0.705, fz + 0.026), ...FRONT(0.04, 0.026), R.head));
+    p.add(bright, new THREE.BoxGeometry(0.3, 0.012, 0.04), side * 0.42, 0.775, fz + 0.01);
+    p.add(trim, new RoundedBoxGeometry(0.14, 0.09, 0.05, 1, 0.02), side * 0.52, 0.42, fz - 0.002);
+    p.raw(lamps, aquad(V(side * 0.52, 0.42, fz + 0.026), ...FRONT(0.035, 0.025), R.white));
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.7, fz - 0.25), ...SIDE(side, 0.06, 0.025), R.amber));
+  }
+  p.add(trim, new THREE.BoxGeometry(0.8, 0.045, 0.05), 0, 0.665, fz - 0.002);
+  p.add(bright, trapPrism(0.84, 0.68, 0.2, 0.06), 0, 0.5, fz - 0.006);
+  p.add(trim, trapPrism(0.78, 0.62, 0.15, 0.07), 0, 0.5, fz);
+  p.add(bright, new THREE.BoxGeometry(0.78, 0.02, 0.04), 0, 0.5, fz + 0.03);
+  p.add(bright, new RoundedBoxGeometry(0.1, 0.07, 0.04, 1, 0.02), 0, 0.665, fz + 0.025);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.07, 0.1, 1, 0.03), 0, 0.34, fz - 0.03);
+  p.raw(lamps, aquad(V(0, 0.38, fz + 0.022), ...FRONT(0.15, 0.075), R.plate));
+}
+
+/** The Camry's tail: wide wrap lamps on both corners, a lip spoiler on the trunk with the brake lamp, the plate, a black lower bumper with twin tips. */
+function sedanRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const rz = -s.L / 2;
+  for (const side of [-1, 1]) {
+    p.add(trim, new THREE.BoxGeometry(0.32, 0.1, 0.04), side * 0.42, 0.88, rz + 0.004);
+    p.raw(lamps, aquad(V(side * 0.42, 0.88, rz - 0.022), ...BACK(0.13, 0.035), R.tail));
+    p.add(bright, new THREE.CylinderGeometry(0.04, 0.04, 0.12, 12), side * 0.55, 0.36, rz - 0.02, Math.PI / 2);
+  }
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.14, 0.1, 1, 0.04), 0, 0.46, rz + 0.01);
+  p.add(bright, new THREE.BoxGeometry(0.9, 0.02, 0.04), 0, 0.88, rz - 0.01);
+  p.raw(lamps, aquad(V(0, 0.72, rz - 0.022), ...BACK(0.15, 0.075), R.plate));
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.7, 0.03, 0.12, 1, 0.012), 0, s.deck + 0.02, rz + 0.17);
+  p.raw(lamps, aquad(V(0, s.deck + 0.02, rz + 0.105), ...BACK(0.28, 0.012), R.brake));
+}
+
 /** The Tahoe's face: slim LED headlamps on the hood edge, a wide chrome-barred grille below, a black lower intake, fog pods, the plate. */
 function suvFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
   void paint;
@@ -881,6 +921,12 @@ function suvRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material
  * What goes on a kit body besides the skin. Lamp lenses stay flat atlas quads on the flat end faces (the night lamp glow reads them).
  */
 function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material, kind: BodyKind): void {
+  if (kind === 'sedan') {
+    sedanFace(p, s, paint, bright, trim, lamps);
+    sedanRear(p, s, bright, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.1, s.rw0 + 0.35], shuts: [s.ws0 - 0.1, s.posts[0], s.rw0 + 0.05], mirrorZ: s.ws0 - 0.1, flare: { r: 0.075, w: 0.03 } });
+    return;
+  }
   if (kind === 'suv') {
     suvFace(p, s, paint, bright, trim, lamps);
     suvRear(p, s, bright, trim, lamps);
