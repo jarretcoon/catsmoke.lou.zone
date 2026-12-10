@@ -6,6 +6,7 @@ import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fa
 import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
+import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
@@ -189,6 +190,11 @@ props.register(world.props);
 const driving = new PlayerDriving();
 const DRIVER_LINES = ['MY UBER!! A CAT TOOK MY UBER!', 'Hey! That is a rental!', 'Was that cat SMOKING?!', 'I just got this detailed!', 'Somebody call Animal Control!'];
 
+// ---------------------------------------------------------------- the far ring (?farring=ghost; streaming PR 10)
+// Without the flag nothing below runs: no chunk is loaded, the composer keeps its one RenderPass and the canvas is drawn with one render call.
+const farRing = parseFarRingFlag(location.search) ? new (await import('./farRing')).FarRing(scene, camera) : null;
+const drawScene = (): void => (farRing ? farRing.drawDirect(renderer, scene, camera) : renderer.render(scene, camera));
+
 // ---------------------------------------------------------------- graphics quality + bloom
 // The level comes from src/quality.ts: Auto (measured from real frame times) unless the player picked one.
 let quality: Quality = 'high';
@@ -260,7 +266,8 @@ function applyQuality(): void {
     const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, ...(tier.ao > 0 ? { depthTexture: new THREE.DepthTexture(w, h) } : {}) });
     composer = new EffectComposer(renderer, rt);
     composerSuper = ss;
-    composer.addPass(new RenderPass(scene, camera));
+    if (farRing) for (const p of farRing.passes(scene, camera)) composer.addPass(p);
+    else composer.addPass(new RenderPass(scene, camera));
     ao = tier.ao > 0 ? new DepthAOPass(scene, camera, w, h, tier.ao) : null;
     if (ao) composer.addPass(ao);
     bloom = makeBloomPass(window.innerWidth, window.innerHeight);
@@ -300,7 +307,7 @@ function prewarmQuality(q: Quality): Promise<void> {
   renderer.setRenderTarget(rt);
   let programs: { isReady(): boolean }[] = [];
   try {
-    programs = [...renderer.compile(scene, camera)]
+    programs = [...renderer.compile(scene, camera), ...(farRing ? renderer.compile(farRing.farScene, farRing.camera) : [])]
       .map((m) => (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram)
       .filter((p): p is { isReady(): boolean } => !!p);
   } finally {
@@ -2206,7 +2213,7 @@ const phone = new Phone({
     cat: catHolder,
     catYaw: () => catYaw,
     // one frame drawn now, so the photo can read the canvas in the same task
-    render: () => (composer ? composer.render(0) : renderer.render(scene, camera)),
+    render: () => (composer ? composer.render(0) : drawScene()),
   },
 });
 
@@ -3038,9 +3045,11 @@ function step(now: number, render = true): void {
       }
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
+      farRing?.update(world.atmosphere, scene.fog);
       composer.render(dt);
     } else {
-      renderer.render(scene, camera);
+      farRing?.update(world.atmosphere, scene.fog);
+      drawScene();
     }
   }
 }
@@ -3159,7 +3168,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       };
     })(),
     /** Check and dev builds: one frame drawn now without stepping the sim (a restored context is compared with the same frame). */
-    drawNow: () => (composer ? composer.render(0) : renderer.render(scene, camera)),
+    drawNow: () => (composer ? composer.render(0) : drawScene()),
     /** Check and dev builds: one slice of drawing the pictures back after a restored context (the frame loop does this itself, but the check's loop is frozen). */
     keepPump: () => pumpRestore(4),
     /** Check and dev builds: true = give every canvas picture back now, false = bring them all back and keep them (the lost-context test compares the two). */
@@ -3318,6 +3327,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Dev-only: where the player's car is (null when on foot). */
     carPos: () => (driving.active ? driving.car!.mesh.position.toArray().map((v) => +v.toFixed(2)) : null),
     /** Dev-only: re-apply the graphics level (after tweaking `__tiers`). */
+    /** The far ring (src/farRing.ts) with ?farring=, else null: its `stats`, `group`, `camera`. */
+    farRing,
     applyQuality,
     /** Dev-only: render one frame (with bloom when on) and return the canvas as a JPEG data URL. Works in a background tab. */
     snap: (q = 0.86): string => {

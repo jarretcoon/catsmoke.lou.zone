@@ -355,6 +355,7 @@ function buildMountains(b: WorldBuilder): void {
   mountains.frustumCulled = false;
   mountains.matrixAutoUpdate = false;
   mountains.renderOrder = -0.5;
+  mountains.userData.farLayer = true; // with ?farring= the far pass draws them (src/farRing.ts)
   // Distant ranges sit at "infinity": keep them centred on the camera so they ring every corner of the map.
   mountains.onBeforeRender = (_r, _s, camera) => {
     mountains.position.set(camera.position.x, 0, camera.position.z);
