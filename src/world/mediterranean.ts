@@ -810,6 +810,53 @@ export function addPanelHotel(parts: Parts, ring: Ring, H: number, storeys: numb
 }
 
 /**
+ * The cream stone wall of the Guitar Center block (the photo of its entrance tower, notes look/references/S2/guitar-center: large limestone-coloured panels with thin joints, a stepped
+ * plinth, the red script sign on a white pick above): over the northernmost `northM` metres of a big box's walls the grey wall and tan band are covered by one cream colour, with a joint
+ * every metre up and every 2.4 m along, and a plinth ledge at the foot. Flat colour on the paint part. Returns the number of quads made.
+ */
+export function addStoneBlock(parts: Parts, ring: Ring, H: number, northM: number, wall: number): number {
+  const p = part(parts, 'paint');
+  const col = lin(wall);
+  const joint = shade(col, 0.8);
+  const ledge = shade(col, 0.93);
+  const limit = Math.min(...ring.map((q) => q[1])) + northM;
+  let n = 0;
+  for (const e of edgesOf(ring, [])) {
+    if (e.len < 8) continue;
+    // the part of the edge that lies in the north zone (z at or under the limit)
+    let u0 = 0;
+    let u1 = e.len;
+    if (Math.abs(e.tz) < 1e-6) {
+      if (e.az > limit) continue;
+    } else {
+      const uc = (limit - e.az) / e.tz;
+      if (e.tz > 0) u1 = Math.min(e.len, uc);
+      else u0 = Math.max(0, uc);
+    }
+    if (u1 - u0 < 3) continue;
+    const off = 0.07;
+    const pt = (u: number, y: number, o = off): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+    const nn: V3 = [e.nx, 0, e.nz];
+    const top = H - 0.1;
+    quad(p, [pt(u0, 0, off), pt(u1, 0, off), pt(u1, top, off), pt(u0, top, off)], nn, col);
+    n++;
+    for (let y = 1; y < top - 0.4; y += 1) {
+      quad(p, [pt(u0, y, off + 0.005), pt(u1, y, off + 0.005), pt(u1, y + 0.035, off + 0.005), pt(u0, y + 0.035, off + 0.005)], nn, joint);
+      n++;
+    }
+    for (let u = u0 + 2.4; u < u1 - 0.5; u += 2.4) {
+      quad(p, [pt(u, 0.3, off + 0.005), pt(u + 0.035, 0.3, off + 0.005), pt(u + 0.035, top, off + 0.005), pt(u, top, off + 0.005)], nn, joint);
+      n++;
+    }
+    const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    const mid = pt((u0 + u1) / 2, 0, 0.28);
+    addBox(p, mid[0], 0, mid[2], u1 - u0, 0.3, 0.42, yaw, ledge);
+    n += 6;
+  }
+  return n;
+}
+
+/**
  * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each wall of 8 m or
  * more (a pad's shop front may face the street, the plaza or the car park: the map does not say which): three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
  */
