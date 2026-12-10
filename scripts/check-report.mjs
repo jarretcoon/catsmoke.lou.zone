@@ -72,6 +72,10 @@ function textureLine(t) {
   return `**Textures: ${redraw}${loss}.**`;
 }
 
+function canvasBudgetLine(c) {
+  return `**Canvas memory on a phone-shaped page: ${fmt(c.peakMB, 0)} MB of canvas pixels at the most while loading (at "${c.peakAt}"), ${fmt(c.readyMB, 0)} MB at Ready (budgets ${fmt(c.budgetMB.peak, 0)} and ${fmt(c.budgetMB.ready, 0)} MB).**`;
+}
+
 function usableLines(u) {
   if (!u) return [];
   const kinds = Object.entries(u.kinds);
@@ -110,6 +114,7 @@ export function summaryLines(m) {
     ...warnings.map((w) => `- ⚠️ ${w}`),
     '',
     ...(m.textures ? [textureLine(m.textures), ''] : []),
+    ...(m.canvasBudget ? [canvasBudgetLine(m.canvasBudget), ''] : []),
     ...usableLines(m.usable),
     '| View | Draw calls | Triangles | Brightness | Blown out | Black |',
     '|---|---:|---:|---:|---:|---:|',

@@ -3,7 +3,7 @@ import { viewer } from './builder';
 import type { WorldBuilder } from './builder';
 import { LedBoard } from './textures';
 import { chaseBulbMaterial, mat } from './props';
-import { releaseAfterUpload, reviveCanvas } from './textureKeep';
+import { releaseAfterUpload, reviveCanvas, sealKeep } from './textureKeep';
 
 /**
  * Shared kit for the Strip's landmark signs. Everything static is drawn into two 2048² atlases so
@@ -68,6 +68,8 @@ class Atlas {
   ) {}
 
   private newPage(): Page {
+    const last = this.pages[this.pages.length - 1];
+    if (last) sealKeep(last.tex); // the full page is not drawn into again (if it is, reviveCanvas holds it again): phones give it back before the next is painted
     const canvas = document.createElement('canvas');
     canvas.width = S;
     canvas.height = S;

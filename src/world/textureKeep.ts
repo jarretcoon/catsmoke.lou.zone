@@ -12,6 +12,12 @@ import type * as THREE from 'three';
  * shrinks to 1 x 1 (the browser frees the backing store). Any later read (a clone or a `needsUpdate` that uploads after the
  * release, a restored context) gets the picture drawn again first. The pixels the GPU holds are the ones that were uploaded.
  *
+ * Phones and tablets (setEagerKeep) give a picture back as soon as it is painted, not only after the GPU has it: the Strip paints about 1.7 GB of
+ * canvases at build time for the whole Strip, and a phone's web process cannot hold that (12-09: an iPhone 16 Pro Max killed the page again
+ * and again). A picture nobody has asked the GPU for yet is given back at the next stage gap of the build, and drawn again by its `regen`
+ * the first time three.js reads it. A picture whose owner is still drawing into it (a sign atlas page: `reviveCanvas` before its first read)
+ * stays held until `closeKeep()` (the build is over), then goes the same way.
+ *
  * Only textures that are painted once and then only sampled opt in. A texture that is redrawn while the game runs (a
  * screen, an LED page, water, the sky) never calls this; an owner that draws into an opted-in canvas again calls
  * `reviveCanvas` first.
@@ -32,6 +38,10 @@ interface Group {
   /** When three.js last read the picture (an upload is happening, or just did). */
   readAt: number;
   queued: boolean;
+  /** three.js has read the picture at least once (it is on the GPU, or on its way). */
+  read: boolean;
+  /** Its owner draws into it again before the first read (reviveCanvas): not given back until `closeKeep()`. */
+  open: boolean;
 }
 
 /** After the last read, wait this long before releasing: the textures of one view upload over a few frames. */
@@ -45,6 +55,44 @@ const stats = { released: 0, revived: 0, restored: 0, worstSlice: 0, reviveMs: 0
 const reviveBy = new Map<string, { n: number; ms: number; max: number }>();
 const timed = import.meta.env.DEV || import.meta.env.MODE === 'check';
 let enabled = !/[?&]nokeep\b/.test(typeof location === 'undefined' ? '' : location.search);
+/** Phones and tablets: give a picture back as soon as it is painted, before the GPU has asked for it (see the header). */
+let eager = false;
+/** The Strip's build is over: pictures held because their owner was still drawing may go. */
+let closed = false;
+/** Pixel bytes opted in since the last give-back while eager: past `EAGER_FLUSH_BYTES` they go at once, inside the build step that painted them. */
+let pendingBytes = 0;
+const EAGER_FLUSH_BYTES = 48 * 1048576;
+
+/**
+ * Turn the early give-back on or off. Call before the world is built; pictures made before the call are covered too (they go at the next
+ * sweep). The measurement that made it: live canvas pixels at "Ready" 1,709 MB with 910 of 1,073 canvases opted in and none yet given back.
+ */
+export function setEagerKeep(on: boolean): void {
+  eager = on;
+  if (!on) return;
+  const t = now() - GRACE_MS;
+  for (const g of groups.values()) if (!g.read && !g.released) mark(g, t);
+}
+
+/** The owner is done drawing into this picture for now (a sign atlas page the next page has replaced): it may be given back at the next sweep. */
+export function sealKeep(tex: THREE.Texture): void {
+  const g = bySource.get(tex.source);
+  if (!g) return;
+  g.open = false;
+  if (eager && !g.read && !g.released) mark(g, now() - GRACE_MS);
+}
+
+/** The Strip's build is over: no owner draws into the pictures it held any more; they are given back (at the next sweep) like the others. */
+export function closeKeep(): void {
+  closed = true;
+  if (!eager) return;
+  const t = now() - GRACE_MS;
+  for (const g of groups.values()) {
+    g.open = false;
+    if (!g.read && !g.released) mark(g, t);
+  }
+  sweepKeep();
+}
 
 /** Turn the policy off (the A/B measurement, `?nokeep`): every canvas stays as drawn. */
 export function setKeepEnabled(on: boolean): void {
@@ -103,7 +151,7 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
   let g = groups.get(canvas);
   if (!g) {
     const label = import.meta.env.DEV || import.meta.env.MODE === 'check' ? `${name} @ ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '(')).join(' < ')}` : '';
-    g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, verified: false, readAt: 0, queued: false };
+    g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, verified: false, readAt: 0, queued: false, read: false, open: false };
     groups.set(canvas, g);
   }
   if (bySource.has(src)) return tex;
@@ -113,6 +161,8 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
     configurable: true,
     get() {
       if (grp.released) revive(grp);
+      grp.read = true;
+      grp.open = false;
       mark(grp, now());
       return grp.canvas;
     },
@@ -121,6 +171,14 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
       Object.defineProperty(src, 'data', { value: v, writable: true, configurable: true, enumerable: true });
     },
   });
+  if (eager && !closed) {
+    mark(grp, now() - GRACE_MS);
+    pendingBytes += grp.w * grp.h * 4;
+    if (pendingBytes >= EAGER_FLUSH_BYTES) {
+      pendingBytes = 0;
+      sweepKeep();
+    }
+  }
   return tex;
 }
 
@@ -179,7 +237,10 @@ export function holdAll(held: boolean): void {
 /** The owner of this texture's canvas is about to draw into it again: bring the picture back first (it is given back again after the next upload). */
 export function reviveCanvas(tex: THREE.Texture): void {
   const g = bySource.get(tex.source);
-  if (g) revive(g);
+  if (!g) return;
+  // an owner still drawing into a picture the GPU has not read: keep it until the build is over (else every draw would paint the page again)
+  if (!g.read && !closed) g.open = true;
+  revive(g);
 }
 
 /** Once a frame (cheap): release the canvases three.js has not read for a second. */
@@ -192,7 +253,7 @@ export function sweepKeep(): void {
     if (t - g.readAt < GRACE_MS) candidates[w++] = g;
     else {
       g.queued = false;
-      if (!g.released) release(g);
+      if (!g.released && !g.open) release(g);
     }
   }
   candidates.length = w;
@@ -205,6 +266,9 @@ const restored: Group[] = [];
 /** The graphics context came back: every released picture is drawn again (in slices, `pumpRestore`) before the next upload needs it. */
 export function contextRestored(): void {
   restoreQueue.length = 0;
+  // Phones: not all of them at once (they would be 1 GB of pixels back for a moment, which is what killed the page): three.js re-uploads what the
+  // camera sees, the getter draws each picture again as it is read, and each is given back a second later.
+  if (eager) return;
   for (const g of groups.values()) if (g.released) restoreQueue.push(g);
 }
 

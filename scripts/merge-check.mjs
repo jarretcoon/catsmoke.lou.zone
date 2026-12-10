@@ -61,6 +61,7 @@ const metrics = {
   usable: first.usable ?? null,
   textures: first.textures ?? null,
   streaming: first.streaming ?? null,
+  canvasBudget: first.canvasBudget ?? null,
   walk: first.walk ?? null,
   views,
   failures: [...new Set(failures)],

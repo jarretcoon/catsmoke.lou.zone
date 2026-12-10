@@ -3,7 +3,7 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
+import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -73,7 +73,7 @@ import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
-import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
+import { closeKeep, contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, setEagerKeep, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
@@ -148,6 +148,10 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
 const sfx = new SoundFX();
 const ambience = new Ambience();
+// Phones and tablets give the Strip's painted canvases back as soon as they are painted (about 1.7 GB of them are live at "Ready" otherwise);
+// `?keep=eager` / `?keep=off` pick it on any device (textureKeep.ts).
+const keepPick = new URLSearchParams(location.search).get('keep');
+setEagerKeep(keepPick === 'eager' || (keepPick !== 'off' && deviceClass() !== 'desktop'));
 const world = await buildInStages(buildVegasStripSteps(scene));
 soundscape.attachWorld(world.waterZones);
 cues.transitBuses = world.deuceBuses; // the Deuce's air brakes and the tram's bell (sound/transit.ts) watch these
@@ -2911,6 +2915,7 @@ step(performance.now(), false);
 // The PR check asks (`__freezeEarly`) for the loop to stay stopped from the first frame, so nothing moves before its first view.
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
+closeKeep(); // the build is over: no owner draws into a held picture any more
 markStage('warm');
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
