@@ -7,12 +7,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
+import { FRONDS, RIM_POINTS, fanPalm } from '../../src/districts/s2FanPalm.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -97,7 +98,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -255,6 +256,41 @@ test('S2-13 plain modern boxes get cladding-panel dressing: reveals and joints o
   const p = banded.get('paint');
   assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
   assert.equal(addModernPanels(new Map(), [[0, 0], [5, 0], [5, 5], [0, 5]], 0xaeb3b9, 13, null), 0, 'a short wall gets none');
+});
+
+test('S2-14 a retail pad gets a flat canopy only over its street-facing walls', () => {
+  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
+  const street = [{ pts: [[-30, -6], [50, -6]] }];
+  const parts = new Map();
+  const n = addPadCanopy(parts, ring, 5.2, street);
+  assert.equal(n % 3, 0, 'three quads a canopy');
+  assert.ok(n >= 3 && n <= 6, `${n / 3} canopies: the wall facing the street, not the others`);
+  assert.deepEqual([...parts.keys()], ['paint']);
+  assert.equal(addPadCanopy(new Map(), ring, 5.2, []), 0, 'no street, no canopy');
+  const low = new Map();
+  addPadCanopy(low, ring, 5.2, street);
+  const ys = low.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
+});
+
+test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of fan fronds, finite, small, and the same every time', () => {
+  for (const [h, seed] of [[8, 3], [10, 417], [12, 999]]) {
+    const p = fanPalm(h, seed);
+    const q = fanPalm(h, seed);
+    assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
+    const all = [p.trunk, p.fronds, p.skirt];
+    const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
+    assert.ok(verts < 320, `${verts} vertices`);
+    assert.equal(p.fronds.attributes.position.count, FRONDS * (RIM_POINTS + 1), 'a hub and a rim a frond');
+    for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
+    p.trunk.computeBoundingBox();
+    p.fronds.computeBoundingBox();
+    assert.ok(Math.abs(p.trunk.boundingBox.max.y - p.crownY) < 1e-6 && p.trunk.boundingBox.min.y === 0, 'the trunk runs from the ground to the crown');
+    assert.ok(Math.abs(p.crownY - h * 0.88) < 1e-9);
+    const reach = Math.max(p.fronds.boundingBox.max.x - p.fronds.boundingBox.min.x, p.fronds.boundingBox.max.z - p.fronds.boundingBox.min.z);
+    assert.ok(reach > 4 && reach < 8, `the crown is ${reach.toFixed(1)} m across`);
+    assert.ok(p.fronds.boundingBox.max.y < h + 1.5, 'the crown does not tower over the tree height');
+  }
 });
 
 test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {

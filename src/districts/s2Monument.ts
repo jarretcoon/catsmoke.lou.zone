@@ -82,8 +82,8 @@ export function monumentsOf(areas: readonly MonumentArea[]): Monument[] {
 }
 
 /** The two Canary palms behind each wall, as trees in district-local metres (the street-tree planting draws and blocks them). */
-export function monumentPalms(ms: readonly Monument[], origin: { x: number; z: number }): Tree[] {
-  return ms.flatMap((m) => m.palms.map((p) => ({ x: p.x - origin.x, z: p.z - origin.z, palm: true, h: p.h, seed: hash32(`monument-palm@${Math.round(p.x)},${Math.round(p.z)}`) % 1000 })));
+export function monumentPalms(ms: readonly Monument[], origin: { x: number; z: number }): (Tree & { canary: true })[] {
+  return ms.flatMap((m) => m.palms.map((p) => ({ x: p.x - origin.x, z: p.z - origin.z, palm: true, canary: true as const, h: p.h, seed: hash32(`monument-palm@${Math.round(p.x)},${Math.round(p.z)}`) % 1000 })));
 }
 
 /** Where the raised title stands: its cell's bottom is this far above the wall top, on short steel posts (the photo S2/town-square-las-vegas/13 has TOWN SQUARE standing proud of the wall). */

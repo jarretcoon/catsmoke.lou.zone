@@ -683,6 +683,31 @@ export function addModernPanels(parts: Parts, ring: Ring, wall: number, H: numbe
   return n;
 }
 
+/**
+ * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each street-facing wall of
+ * 6 m or more: three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
+ */
+export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: readonly Street[]): number {
+  const p = part(parts, 'paint');
+  const bronze = lin(0x4a4038);
+  const under = lin(0xe6e0d2);
+  let n = 0;
+  for (const e of edgesOf(ring, streets)) {
+    if (!e.front || e.len < 6) continue;
+    const y0 = Math.min(3.6, H - 1.2);
+    const y1 = y0 + 0.5;
+    const out = 2.2;
+    const u0 = 0.8;
+    const u1 = e.len - 0.8;
+    const at = (u: number, d: number, y: number): V3 => [e.ax + e.tx * u + e.nx * d, y, e.az + e.tz * u + e.nz * d];
+    quad(p, [at(u0, out, y0), at(u1, out, y0), at(u1, out, y1), at(u0, out, y1)], [e.nx, 0, e.nz], bronze);
+    quad(p, [at(u0, 0, y0), at(u1, 0, y0), at(u1, out, y0), at(u0, out, y0)], [0, -1, 0], under);
+    quad(p, [at(u0, 0, y1), at(u1, 0, y1), at(u1, out, y1), at(u0, out, y1)], [0, 1, 0], bronze);
+    n += 3;
+  }
+  return n;
+}
+
 export interface MediterraneanStats {
   edges: number;
   fronts: number;
