@@ -8,11 +8,14 @@
  *     the programs of those bodies and of the drive lights are linked in the background (`warmShaders`: asked for ready, never waited on);
  *  2. the bounds the carve reads are computed a few milliseconds at a time, and the big baked meshes under the nearest parked cars get the
  *     grid of triangles that lets a carve read the cells under the car instead of every triangle (carveGrid.ts).
+ *  3. then every other program of the world that the opening view did not need (a tower far up the Boulevard that comes into the picture when
+ *     the camera swings behind the car: 300 ms of linking on the press, found by profiling it) is linked the same way.
  * The result is the same game; nothing here is drawn, added to the scene or kept (the stand-in bodies are thrown away).
+ * Not in the PR check's build: it pins the random stream and every object made here draws from it, and a headless check gains nothing from it.
  */
 import * as THREE from 'three';
 import { bakeGroup } from './meshBake';
-import { warmShaders } from './loading';
+import { warmShaders, wholeWorldPicks } from './loading';
 import { carveWarmSteps, farCars } from './world/carPool';
 import { buildCar, canOpenCar, hasTurningWheels } from './world/vehicles';
 import type { CarKind } from './world/props';
@@ -95,6 +98,11 @@ async function warmPrograms(o: CarEnterWarm): Promise<void> {
   });
 }
 
+/** Every other program the world is going to want that the opening view did not draw: one object per program, linked in the background a few at a time. */
+async function warmWorldPrograms(o: CarEnterWarm): Promise<void> {
+  await warmShaders(o.renderer, wholeWorldPicks(o.scene, o.camera), o.camera, o.target, o.scene, undefined, 6);
+}
+
 /** The carve's side: bounds of every plain mesh, then the grids under the nearest parked cars. */
 async function warmCarve(o: CarEnterWarm): Promise<void> {
   await warmBounds(o.scene, 3);
@@ -115,7 +123,7 @@ async function warmCarve(o: CarEnterWarm): Promise<void> {
 /** Warm the first steal. Resolves when done; a failure only costs the hitch it was there to save. The two sides run side by side: the GPU links while the page computes. */
 export async function warmCarEnter(o: CarEnterWarm): Promise<void> {
   try {
-    await Promise.all([warmPrograms(o), warmCarve(o)]);
+    await Promise.all([warmPrograms(o).then(() => warmWorldPrograms(o)), warmCarve(o)]);
   } catch (e) {
     console.warn('Car warm-up skipped:', e);
   }

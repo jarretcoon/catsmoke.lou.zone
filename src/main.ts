@@ -964,7 +964,7 @@ loadLou().then(
     btnContinue.disabled = false;
     // The first [G] of a run hitched (shader programs of a stolen car's lights and cabin linked on the spot, the carve's bounds computed): do
     // that now, in small pieces behind the title card. Desktop only.
-    if (!touchUi) {
+    if (!touchUi && import.meta.env.MODE !== 'check') {
       setTimeout(() => {
         void warmCarEnter({
           renderer,
