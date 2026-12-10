@@ -3095,6 +3095,24 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check and dev builds: lose and give back the graphics context (WEBGL_lose_context), to test the restore path. */
     loseContext: () => loseExt?.loseContext(),
     restoreContext: () => loseExt?.restoreContext(),
+    /**
+     * Check and dev builds: the pop-in counter (src/popin.ts, loader gate check c). `start()` makes the next `sample()` the baseline, `sample()` is called by the
+     * script after each step it takes (`advance`), `report()` gives the arrivals inside the view since `start()`. Nothing in the game calls it; with no `start()` it costs nothing.
+     */
+    popin: (() => {
+      let counter: import('./popin').PopinCounter | null = null;
+      return {
+        start: async (options?: { radius?: number; keep?: number }) => {
+          const { PopinCounter } = await import('./popin');
+          counter = new PopinCounter(options);
+        },
+        sample: () => counter?.sample(scene, camera) ?? 0,
+        report: () => counter?.report() ?? null,
+        stop: () => {
+          counter = null;
+        },
+      };
+    })(),
     /** Check and dev builds: one frame drawn now without stepping the sim (a restored context is compared with the same frame). */
     drawNow: () => (composer ? composer.render(0) : renderer.render(scene, camera)),
     /** Check and dev builds: one slice of drawing the pictures back after a restored context (the frame loop does this itself, but the check's loop is frozen). */
