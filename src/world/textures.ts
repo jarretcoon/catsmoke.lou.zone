@@ -885,6 +885,99 @@ export function makePalmFrondTexture(): THREE.CanvasTexture {
   return frondTex;
 }
 
+let fanFrondTex: THREE.CanvasTexture | null = null;
+/**
+ * A Washingtonia fan frond, alpha-tested: the hub at the middle of the bottom edge, a solid core of folded blade, then leaflets fanning out in a half circle with ragged, split tips.
+ * A short olive stalk runs up the middle (the stalk strip of the frond samples it). u = 0.5 + x / (2 R), v = distance from the hub / R.
+ */
+export function makeFanFrondTexture(): THREE.CanvasTexture {
+  if (fanFrondTex) return fanFrondTex;
+  const S = 256;
+  fanFrondTex = paintedTexture(S, S, (ctx) => {
+    const R = rng(91);
+    ctx.clearRect(0, 0, S, S);
+    ctx.lineCap = 'round';
+    const greens = ['#5f9a44', '#6aa84a', '#55903b', '#78b052', '#4a8a38', '#8ab85a'];
+    const hx = S / 2;
+    const hy = S - 1;
+    const reach = S - 6;
+    // the folded core of the blade, so the crown keeps its body when the leaflets thin out in the distance
+    ctx.fillStyle = '#58903f';
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    for (let a = -86; a <= 86; a += 6) ctx.lineTo(hx + Math.sin((a * Math.PI) / 180) * reach * 0.5, hy - Math.cos((a * Math.PI) / 180) * reach * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    // the leaflets: a thick root, a thin split tip, each a little shorter or longer than its neighbour
+    for (let a = -86; a <= 86; a += 3) {
+      const ang = (a * Math.PI) / 180;
+      const L = reach * (0.97 - 0.1 * (Math.abs(a) / 86)) * (0.86 + 0.14 * R());
+      const bend = (R() - 0.5) * 0.07;
+      const sx = hx + Math.sin(ang) * 16;
+      const sy = hy - Math.cos(ang) * 16;
+      const mx = hx + Math.sin(ang + bend) * L * 0.62;
+      const my = hy - Math.cos(ang + bend) * L * 0.62;
+      const ex = hx + Math.sin(ang + bend * 1.6) * L;
+      const ey = hy - Math.cos(ang + bend * 1.6) * L;
+      ctx.strokeStyle = greens[Math.floor(R() * greens.length)];
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+      if (R() < 0.45) {
+        // a split tip: two thin points
+        ctx.lineWidth = 2.4;
+        for (const k of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(mx + (ex - mx) * 0.7, my + (ey - my) * 0.7);
+          ctx.lineTo(ex + k * Math.cos(ang) * 5 - (ex - mx) * 0.08, ey + k * Math.sin(ang) * 5 + (ey - my) * 0.0);
+          ctx.stroke();
+        }
+      }
+    }
+    // the stalk, up the middle
+    const g = ctx.createLinearGradient(0, hy, 0, hy - reach * 0.6);
+    g.addColorStop(0, '#7a7a3c');
+    g.addColorStop(1, '#5f8a3a');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy);
+    ctx.lineTo(hx, hy - reach * 0.6);
+    ctx.stroke();
+  });
+  fanFrondTex.wrapS = THREE.ClampToEdgeWrapping;
+  fanFrondTex.wrapT = THREE.ClampToEdgeWrapping;
+  return fanFrondTex;
+}
+
+let fanTrunkTex: THREE.CanvasTexture | null = null;
+/** A Washingtonia trunk: grey-tan, the leaf-base rings close together and long vertical cracks. u wraps round the trunk, v repeats every 1.6 m (eleven rings). */
+export function makeFanTrunkTexture(): THREE.CanvasTexture {
+  if (fanTrunkTex) return fanTrunkTex;
+  fanTrunkTex = paintedTexture(64, 128, (g) => {
+    g.fillStyle = '#9a8d75';
+    g.fillRect(0, 0, 64, 128);
+    for (let y = 0; y < 128; y += 12) {
+      g.fillStyle = 'rgba(70,58,42,0.55)';
+      g.fillRect(0, y, 64, 2);
+      g.fillStyle = 'rgba(196,184,158,0.35)';
+      g.fillRect(0, y + 3, 64, 2);
+    }
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = i % 2 ? 'rgba(80,68,50,0.35)' : 'rgba(176,164,136,0.3)';
+      g.fillRect((i * 29) % 64, (i * 53) % 128, 1, 10 + (i % 5) * 4);
+    }
+  }, [1, 1]);
+  return fanTrunkTex;
+}
+
 let chaseTex: THREE.CanvasTexture | null = null;
 /** Three bulb cells (one lit, two dim) for chasing marquee borders; scroll `offset.x` by 1/3 to chase. */
 export function makeChaseBulbTexture(): THREE.CanvasTexture {
