@@ -1,0 +1,127 @@
+import * as THREE from 'three';
+
+/**
+ * Small pieces of the follow camera (the camera itself is the block at the end of `step()` in main.ts):
+ *  - `damp`: easing that moves the same share per SECOND at 30, 60 or 144 frames a second;
+ *  - looking up from the street (`orbitPitch`, `tiltAim`): past the lowest pitch the camera stays where it is and
+ *    turns its aim upward instead (scripted check views never set it, so they are unchanged);
+ *  - `Blend`: when the camera's mode changes (into a car, onto a ride, out again) the boom length and the aim point
+ *    glide to the new shot instead of jumping to it.
+ */
+
+/** A touch screen keeps the old camera exactly (this PR is for the mouse and the gamepad): `damp` is then the old `min(1, k * dt)`. */
+let legacyEase = false;
+export function setLegacyEase(on: boolean): void {
+  legacyEase = on;
+}
+
+/**
+ * The share of the way to a target to move this frame, for an easing that used to be `Math.min(1, k * dt)`.
+ * Exactly that at 60 frames a second (so the feel, and the check's 60 Hz steps, do not change) and the same speed
+ * at any other rate, where `k * dt` ran faster on slow frames and slower on fast ones.
+ */
+export function damp(k: number, dt: number): number {
+  if (legacyEase) return Math.min(1, k * dt);
+  if (dt <= 0) return 0;
+  const keep = 1 - Math.min(k / 60, 0.999);
+  return 1 - Math.pow(keep, dt * 60);
+}
+
+/** Orbit pitch limits (radians above Lou's chest). The camera never goes below the old floor: looking up is a separate tilt. */
+export const MIN_PITCH = 0.04;
+export const MAX_PITCH = 1.2;
+/** How far the aim can tilt up past the floor (about 51 degrees: the towers, the Sphere, the crown signs). */
+export const MAX_LOOK_UP = 0.9;
+
+/**
+ * One drag control for both: `elev` = pitch - lookUp. Above the floor it is the camera's pitch (as before); dragging
+ * on past the floor leaves the camera where it is and tilts its aim up instead; dragging back down undoes that first.
+ * `lookUpOk` is false on a touch screen, which keeps the old floor.
+ */
+export function orbitPitch(pitch: number, lookUp: number, dPitch: number, lookUpOk: boolean): { pitch: number; lookUp: number } {
+  const lo = lookUpOk ? MIN_PITCH - MAX_LOOK_UP : MIN_PITCH;
+  const e = Math.min(MAX_PITCH, Math.max(lo, pitch - lookUp + dPitch));
+  return { pitch: Math.max(MIN_PITCH, e), lookUp: Math.max(0, MIN_PITCH - e) };
+}
+
+/** `out` = the point to aim at: the boom's own aim (camera to target) turned up by `tilt` radians, same distance. */
+export function tiltAim(out: THREE.Vector3, camPos: THREE.Vector3, target: THREE.Vector3, tilt: number): THREE.Vector3 {
+  if (tilt <= 0) return out.copy(target);
+  out.subVectors(target, camPos);
+  const len = out.length();
+  if (len < 1e-4) return out.copy(target);
+  const az = Math.atan2(out.x, out.z);
+  const el = Math.min(1.45, Math.atan2(out.y, Math.hypot(out.x, out.z)) + tilt);
+  const c = Math.cos(el);
+  return out.set(Math.sin(az) * c * len, Math.sin(el) * len, Math.cos(az) * c * len).add(camPos);
+}
+
+/** Seconds a mode change takes to settle (into a car, onto a ride, back out). */
+const BLEND_SECONDS = 0.8;
+const smooth = (t: number): number => t * t * (3 - 2 * t);
+
+/**
+ * Glides the boom length from the old shot to the new one when `key` changes (into a car, onto a ride, back out).
+ * While the key stays the same it returns exactly `want`, so ordinary play and the check's fixed views are untouched.
+ * `reset()` (a teleport, a scripted view) makes the next call a cut.
+ */
+export class BlendNum {
+  private key = '';
+  private fresh = true;
+  private t = 1;
+  private from = 0;
+  private last = 0;
+  reset(): void {
+    this.fresh = true;
+  }
+  step(key: string, want: number, dt: number, instant: boolean): number {
+    if (instant || this.fresh) {
+      this.fresh = false;
+      this.key = key;
+      this.t = 1;
+      return (this.last = want);
+    }
+    if (key !== this.key) {
+      this.key = key;
+      this.from = this.last;
+      this.t = 0;
+    }
+    if (this.t >= 1) return (this.last = want);
+    this.t = Math.min(1, this.t + dt / BLEND_SECONDS);
+    return (this.last = this.from + (want - this.from) * smooth(this.t));
+  }
+}
+
+/** The same for the point the camera aims at: a ride that frames its own shot no longer turns the view in one frame. */
+export class BlendVec {
+  private key = '';
+  private fresh = true;
+  private t = 1;
+  private readonly from = new THREE.Vector3();
+  private readonly last = new THREE.Vector3();
+  reset(): void {
+    this.fresh = true;
+  }
+  /** Fills and returns `out`. */
+  step(key: string, want: THREE.Vector3, dt: number, instant: boolean, out: THREE.Vector3): THREE.Vector3 {
+    if (instant || this.fresh) {
+      this.fresh = false;
+      this.key = key;
+      this.t = 1;
+      this.last.copy(want);
+      return out.copy(want);
+    }
+    if (key !== this.key) {
+      this.key = key;
+      this.from.copy(this.last);
+      this.t = 0;
+    }
+    if (this.t >= 1) {
+      this.last.copy(want);
+      return out.copy(want);
+    }
+    this.t = Math.min(1, this.t + dt / BLEND_SECONDS);
+    this.last.lerpVectors(this.from, want, smooth(this.t));
+    return out.copy(this.last);
+  }
+}

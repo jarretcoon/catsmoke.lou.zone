@@ -53,6 +53,7 @@ import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
+import { BlendNum, BlendVec, damp, orbitPitch, setLegacyEase, tiltAim } from './gameCamera';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -1819,6 +1820,8 @@ window.addEventListener('blur', () => keys.clear());
 
 let camYaw = S === saved ? catYaw + Math.PI : Math.PI;
 let camPitch = 0.26;
+/** Radians the aim is tilted up past the camera's lowest pitch (the player looking up at the towers); 0 in every scripted view. */
+let camLookUp = 0;
 let camDist = 4.2;
 let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
@@ -1834,6 +1837,10 @@ const trafficBrakes = new TrafficBrakeLights(scene);
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
+/** Mode changes (into a car, onto a ride, out again) glide the boom length and the aim instead of cutting (src/gameCamera.ts). */
+const camDistBlend = new BlendNum();
+const camAimBlend = new BlendVec();
+const camAimWant = new THREE.Vector3();
 
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
@@ -1894,7 +1901,10 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
 // Drag to orbit, smooth wheel / pinch zoom (src/mouseCam.ts).
 const orbitCamera = (dYaw: number, dPitch: number) => {
   camYaw += dYaw;
-  camPitch = THREE.MathUtils.clamp(camPitch + dPitch, 0.04, 1.2);
+  // Past the lowest pitch a mouse or pad drag tilts the aim up at the towers (the camera stays put); a touch screen keeps the old floor.
+  const o = orbitPitch(camPitch, camLookUp, dPitch, !touchUi);
+  camPitch = o.pitch;
+  camLookUp = o.lookUp;
 };
 installMouseCamera(canvas, {
   orbit: orbitCamera,
@@ -1906,6 +1916,7 @@ installMouseCamera(canvas, {
 // Touch: virtual stick + jump for phones/tablets
 const stick = { x: 0, y: 0, id: -1 };
 const touchUi = window.matchMedia('(pointer: coarse)').matches;
+setLegacyEase(touchUi); // a touch screen keeps the old camera eases exactly: this camera work is for the mouse and the gamepad
 /** Touch: the round button on the thumb's corner is Jump on foot and the handbrake (held, like Space) in a car. */
 let touchJump: HTMLButtonElement | null = null;
 let touchBrakeHeld = false;
@@ -2828,7 +2839,7 @@ function step(now: number, render = true): void {
   // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
   const camLead = driving.active ? CHASE_LEAD : 0;
   desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
-  camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : Math.min(1, (riding || driving.active ? 6 : 10) * dt));
+  camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : damp(riding || driving.active ? 6 : 10, dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
     // swings round to the nose so the road he is backing into is the one on screen
@@ -2836,8 +2847,8 @@ function step(now: number, render = true): void {
     let diff = driving.heading + (rev ? 0 : Math.PI + driving.d.slip * 0.6) - camYaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    camYaw += diff * Math.min(1, dt * (rev ? 1.6 : 2.5));
-    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : 0.24 - camSpeedFrac * 0.05, dt * 2);
+    camYaw += diff * damp(rev ? 1.6 : 2.5, dt);
+    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : 0.24 - camSpeedFrac * 0.05, damp(2, dt));
   }
   // A ride can frame its own shot (a seat facing the Sphere's screen, say); dragging still wins.
   const rideView = riding?.view?.() ?? null;
@@ -2845,10 +2856,15 @@ function step(now: number, render = true): void {
     let dy = rideView.yaw - camYaw;
     while (dy > Math.PI) dy -= Math.PI * 2;
     while (dy < -Math.PI) dy += Math.PI * 2;
-    camYaw += dy * Math.min(1, dt * 3);
-    camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, Math.min(1, dt * 3));
+    camYaw += dy * damp(3, dt);
+    camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, damp(3, dt));
   }
-  const dist = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  // Looking up is for standing still: once he moves on, or a car or ride takes over, the view eases back down to him.
+  if (camLookUp > 0 && !isDragging && (rideView || driving.active || horizSpeed > 0.6)) camLookUp -= camLookUp * damp(1.6, dt);
+  const distWant = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  // Into a car, onto a ride, out again: the boom and the aim glide to the new shot (0.8 s) instead of jumping (the boom cut 4.3 m in one frame).
+  const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
+  const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
   const horiz = Math.cos(camPitch) * dist;
   camWant.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * dist), camTarget.z + Math.cos(camYaw) * horiz);
   // Keep the camera on the cat's side of walls and under ceilings; ease back out once clear.
@@ -2856,7 +2872,7 @@ function step(now: number, render = true): void {
   // Never closer than ~1.1 m: with a wall right behind Lou it's better to see through the wall's back
   // face (it's culled) than to put the camera inside the cat.
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
-  camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, Math.min(1, dt * 3));
+  camClip = fit < camClip ? fit : THREE.MathUtils.lerp(camClip, fit, damp(3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);
   if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002 && !reduceMotion()) {
@@ -2865,7 +2881,8 @@ function step(now: number, render = true): void {
     camera.position.z += (Math.random() - 0.5) * camShake;
     camShake *= Math.max(0, 1 - dt * 7);
   }
-  camera.lookAt(rideView?.look ?? camLook.copy(camTarget));
+  camAimBlend.step(camMode, camAimWant.copy(rideView?.look ?? camTarget), dt, reduceMotion() || touchUi, camLook);
+  camera.lookAt(rideView || camLookUp <= 0.001 ? camLook : tiltAim(camLook, camera.position, camLook, camLookUp)); // looking up: the aim turns up, the camera stays
   rideLens(camera, rideView?.fov ?? (driving.active ? 56 + 15 * Math.max(0, camSpeedFrac - 0.3) : undefined), dt);
   phone.camera(dt); // photo mode takes the camera over
   if (camFree) {
@@ -2993,10 +3010,13 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     obbHit,
     state: () => S,
     start: startGame,
-    cam: (yaw: number, pitch: number, dist: number) => {
+    cam: (yaw: number, pitch: number, dist: number, up = 0) => {
       camYaw = yaw;
       camPitch = pitch;
       camDist = dist;
+      camLookUp = up;
+      camDistBlend.reset(); // a scripted view starts from its own shot, not a glide from the last one
+      camAimBlend.reset();
       // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
       // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
