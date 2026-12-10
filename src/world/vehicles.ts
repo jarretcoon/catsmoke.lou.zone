@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
-import { limoKit, suvKit, sedanKit, pickupKit, taxiKit, ipaceKit, ojaiKit } from './carKitSpecs';
+import { limoKit, suvKit, sedanKit, pickupKit, truckKit, taxiKit, ipaceKit, ojaiKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -485,7 +485,7 @@ const SPECS: Record<BodyKind, Spec> = {
   // Ford F-150 SuperCrew: a long hood, a four-door cab with an upright back, a 5.5 ft bed (deck = bed floor, bed = rail top)
   pickup: { L: 5.85, W: 2.03, clear: 0.3, nose: 1.2, belt: 1.38, deck: 1.0, bed: 1.45, roof: 1.95, ws0: 1.4, ws1: 0.62, rw1: -1.28, rw0: -1.34, wr: 0.43, wf: 1.95, wb: -1.74, tumble: 0.07, posts: [0.3], taper: 0.1, kit: true },
   // Isuzu NPR-style cab-over delivery truck: a tall flat cab, a box on the chassis behind it (deck = chassis top, bed = top of the box)
-  truck: { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04, seat: [0.45, 1.42, 2.55], seatR: 1.65 },
+  truck: { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04, seat: [0.45, 1.42, 2.55], seatR: 1.65, kit: true },
   // a cruiser motorcycle (Harley Sportster size): the width is the handlebar, the seat is where Lou sits
   moto: { L: 2.35, W: 0.84, clear: 0.15, nose: 1.0, belt: 0.95, deck: 0.8, roof: 1.1, ws0: 0.6, ws1: 0.5, rw1: -0.9, rw0: -0.95, wr: 0.34, wf: 0.82, wb: -0.78, tumble: 0, posts: [0.1], taper: 0, seat: [0, 0.74, -0.36] },
   // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
@@ -594,7 +594,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
   const kit = s.kit === true;
   if (kit) {
-    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' || kind === 'cop' ? sedanKit(s) : kind === 'taxi' ? taxiKit(s) : kind === 'pickup' ? pickupKit(s) : kind === 'ipace' ? ipaceKit(s) : kind === 'ojai' ? ojaiKit(s) : limoKit(s), open);
+    const k = buildKitBody(kind === 'suv' ? suvKit(s) : kind === 'sedan' || kind === 'cop' ? sedanKit(s) : kind === 'taxi' ? taxiKit(s) : kind === 'pickup' ? pickupKit(s) : kind === 'truck' ? truckKit(s) : kind === 'ipace' ? ipaceKit(s) : kind === 'ojai' ? ojaiKit(s) : limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
     for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
@@ -762,6 +762,7 @@ interface KitSideOpts {
   mirrorZ: number;
   ridges?: Array<{ y: number; z0: number; z1: number; h: number; d: number }>; // character lines along the flanks
   mirror?: { w: number; h: number; d: number }; // the mirror shell (default 0.13 x 0.19 x 0.3)
+  noMirror?: boolean; // the body brings its own (a box truck's tall arm mirrors)
   flare?: { r: number; w: number }; // the arch's trim ring: the tub's arch radius beyond the wheel, and how wide the ring is (default 0.085, 0.075)
 }
 
@@ -778,9 +779,11 @@ function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     // mirror: a body-colour shell on a black arm, a turn lamp on its edge
     const mr = o.mirror ?? { w: 0.13, h: 0.19, d: 0.3 };
     const mx = hw + 0.03 + mr.w * 0.77;
-    p.add(paint, new RoundedBoxGeometry(mr.w, mr.h, mr.d, 2, Math.min(0.05, mr.w * 0.4)), side * mx, s.belt + 0.1 + mr.h * 0.5, o.mirrorZ);
-    p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, o.mirrorZ + 0.04);
-    p.raw(lamps, aquad(V(side * (mx + mr.w / 2 + 0.002), s.belt + 0.1 + mr.h * 0.5, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
+    if (!o.noMirror) {
+      p.add(paint, new RoundedBoxGeometry(mr.w, mr.h, mr.d, 2, Math.min(0.05, mr.w * 0.4)), side * mx, s.belt + 0.1 + mr.h * 0.5, o.mirrorZ);
+      p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, o.mirrorZ + 0.04);
+      p.raw(lamps, aquad(V(side * (mx + mr.w / 2 + 0.002), s.belt + 0.1 + mr.h * 0.5, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
+    }
     for (const r of o.ridges ?? []) p.add(paint, ridge(r.z1 - r.z0, r.h, r.d), side * (hw + 0.004), r.y, (r.z0 + r.z1) / 2, 0, side < 0 ? Math.PI : 0, 0);
     if (o.strip) p.add(bright, new THREE.BoxGeometry(0.015, 0.03, o.strip.z1 - o.strip.z0), side * (hw + 0.016), o.strip.y, (o.strip.z0 + o.strip.z1) / 2);
     if (o.board) p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
@@ -1020,6 +1023,21 @@ function pickupFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   p.raw(lamps, aquad(V(0, 0.5, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
 }
 
+/** The box truck's flat cab-over face: square lamps at the corners, the barred grille between them, a black bumper with the plate. */
+function truckFace(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  for (const side of [-1, 1]) {
+    p.add(trim, new RoundedBoxGeometry(0.34, 0.2, 0.06, 1, 0.03), side * (hw - 0.3), s.nose - 0.28, fz - 0.004);
+    p.raw(lamps, aquad(V(side * (hw - 0.3), s.nose - 0.28, fz + 0.03), ...FRONT(0.14, 0.07), R.head));
+    p.raw(lamps, aquad(V(side * (hw - 0.07), s.nose - 0.28, fz + 0.03), ...FRONT(0.035, 0.07), R.amber));
+    p.raw(lamps, aquad(V(side * (hw + 0.004), s.nose - 0.28, fz - 0.2), ...SIDE(side, 0.07, 0.04), R.amber));
+  }
+  bigGrille(p, s, trim, bright);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.2, 0.22, 0.16, 1, 0.05), 0, 0.58, fz - 0.03);
+  p.raw(lamps, aquad(V(0, 0.58, fz + 0.056), ...FRONT(0.15, 0.075), R.plate));
+}
+
 /** The pickup's tail: tall lamps at the bedside corners, a step bumper with the plate, a tow hitch. */
 function pickupRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
   const rz = -s.L / 2;
@@ -1062,6 +1080,11 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
     sedanFace(p, s, paint, bright, trim, lamps);
     taxiRear(p, s, bright, trim, lamps);
     kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.15, s.posts[1] + 0.2], shuts: [s.ws0 - 0.06, s.posts[0], s.posts[1] + 0.05], mirrorZ: s.ws0 - 0.1, mirror: { w: 0.1, h: 0.12, d: 0.22 }, flare: { r: 0.05, w: 0.03 }, ridges: [{ y: 0.78, z0: s.wb - 0.5, z1: s.wf + 0.2, h: 0.06, d: 0.03 }] });
+    return;
+  }
+  if (kind === 'truck') {
+    truckFace(p, s, bright, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { handles: [s.ws0 - 0.55], shuts: [s.ws0 - 0.1, s.rw0 + 0.1], mirrorZ: s.ws0, noMirror: true, flare: { r: 0.07, w: 0.06 } });
     return;
   }
   if (kind === 'pickup') {
@@ -1919,7 +1942,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
     for (const x of [-1.1, 1.1]) p.raw(lamps, aquad(V(x, by0 + 0.15, bz1 - 0.03), ...BACK(0.06, 0.05), R.tail));
     // amber marker lights on the cab roof
     for (const x of [-0.35, 0, 0.35]) p.raw(lamps, aquad(V(x, s.roof - 0.06, wsAt(s, s.roof - 0.06) + 0.03), ...FRONT(0.07, 0.035), R.amber));
-    bigGrille(p, s, trim, bright);
+    if (!s.kit) bigGrille(p, s, trim, bright);
   } else if (kind === 'pickup') {
     // the bed: rails and a tailgate in body colour, a dark liner on the floor, the wheel wells; a big grille, running boards, tow hitch
     const bz0 = s.rw0 - 0.03;
