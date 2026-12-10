@@ -676,7 +676,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   if (!apart && kit) {
     for (const wz of [s.wf, s.wb]) {
       for (const side of [-1, 1] as const) {
-        const wp = kitWheelParts(s, side);
+        const wp = kitWheelParts(s, side, true); // baked into the body: the light wheel (the car Lou drives turns the full one, fitWheels)
         const wx = side * (hw - 0.15);
         for (const g of wp.trim) p.add(trim, g, wx, s.wr, wz);
         for (const g of wp.bright) p.add(s.wheel ? trim : bright, g, wx, s.wr, wz);
@@ -2041,8 +2041,8 @@ function carWheelGeo(r: number, side: 1 | -1): THREE.BufferGeometry {
 /** The kit's wheel as one vertex-coloured geometry (tyre, brake disc, chrome rim, spokes, hub). */
 const kitWheelCache = new Map<string, THREE.BufferGeometry>();
 /** A kit body's wheel parts: chrome spokes by default; the I-PACE's are five black spokes, the Ojai's black covered discs. */
-function kitWheelParts(s: Spec, side: 1 | -1): ReturnType<typeof wheelParts> {
-  const wp = wheelParts(s.wr, 0.27, side, s.wheel === 'dark' ? 5 : 10);
+function kitWheelParts(s: Spec, side: 1 | -1, lite = false): ReturnType<typeof wheelParts> {
+  const wp = wheelParts(s.wr, 0.27, side, s.wheel === 'dark' ? 5 : 10, lite);
   if (s.wheel === 'disc') {
     // a flat cover over the rim: a turbine-ish disc with a hub cap
     const cover = new THREE.CircleGeometry(s.wr * 0.66, 24);
