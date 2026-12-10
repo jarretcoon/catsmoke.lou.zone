@@ -16,6 +16,8 @@ import * as U from '../src/world/usable.ts';
 import * as SL from '../src/world/sphereSiteLayout.ts';
 import * as SE from '../src/world/seats.ts';
 import * as FLOW from '../src/world/stripFlow.ts';
+import * as KIT from '../src/world/carKit.ts';
+import * as KSPEC from '../src/world/carKitSpecs.ts';
 
 let passed = 0;
 const failed = [];
@@ -1510,6 +1512,78 @@ test('a car on the brakes lights its brake lamps and lets them go again', () => 
   for (let i = 0; i < 60; i++) level = FLOW.brakeLevel(level, 11, 11, 11, 1 / 60);
   assert.ok(level < 0.05, 'back at speed: dark');
   assert.ok(FLOW.brakeLevel(0, 0.3, 0.3, 0, 0.5) > 0.5, 'stopped at the lights: still lit');
+});
+
+// ---------------------------------------------------------------- the lofted body kit (src/world/carKit.ts)
+const LIMO = { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.8, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06 };
+const kitBounds = (list) => {
+  const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity, tris: 0, finite: true };
+  for (const g of list) {
+    const p = g.attributes.position;
+    b.tris += (g.index ? g.index.count : p.count) / 3;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (![x, y, z].every(Number.isFinite)) b.finite = false;
+      b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z);
+    }
+  }
+  return b;
+};
+
+test('the lofted Escalade body: finite, the size of its spec, paint and glass and dark underside, no inner skin unless the cabin is open', () => {
+  const closed = KIT.buildKitBody(KSPEC.limoKit(LIMO), false);
+  const all = [...closed.paint, ...closed.glass, ...closed.trim, ...closed.bright];
+  const b = kitBounds(all);
+  assert.ok(b.finite, 'every vertex is a number');
+  near(b.x1 - b.x0, LIMO.W, 0.08, 'the width');
+  near(b.z1 - b.z0, LIMO.L, 0.05, 'the length');
+  near(b.y1, LIMO.roof + 0.03, 0.03, 'the roof');
+  assert.ok(b.y0 >= LIMO.clear - 0.02 && b.y0 < LIMO.clear + 0.08, 'the floor');
+  assert.ok(closed.paint.length && closed.glass.length && closed.trim.length, 'paint, glass and dark parts');
+  assert.equal(closed.dark.length, 0, 'a closed body has no inner skin');
+  const open = KIT.buildKitBody(KSPEC.limoKit(LIMO), true);
+  assert.ok(open.dark.length > 0, 'the open cabin has its floor and inner skin');
+  assert.ok(kitBounds(open.paint).tris <= kitBounds(closed.paint).tris, 'open, the cabin floor is dark instead of paint, the outside is the same');
+});
+
+test('the lofted body faces outward: the paint skin points away from the car, and the glass sits behind the paint line', () => {
+  const k = KIT.buildKitBody(KSPEC.limoKit(LIMO), false);
+  let out = 0, total = 0;
+  for (const g of k.paint) {
+    const p = g.attributes.position;
+    for (let t = 0; t + 2 < p.count; t += 3) {
+      const ax = p.getX(t), ay = p.getY(t), az = p.getZ(t);
+      const ux = p.getX(t + 1) - ax, uy = p.getY(t + 1) - ay, uz = p.getZ(t + 1) - az;
+      const vx = p.getX(t + 2) - ax, vy = p.getY(t + 2) - ay, vz = p.getZ(t + 2) - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz);
+      if (len < 1e-9) continue;
+      const cx = (ax + p.getX(t + 1) + p.getX(t + 2)) / 3, cy = (ay + p.getY(t + 1) + p.getY(t + 2)) / 3 - 1.2, cz = (az + p.getZ(t + 1) + p.getZ(t + 2)) / 3;
+      total++;
+      if (nx * cx + ny * cy + nz * cz > 0) out++;
+    }
+  }
+  assert.ok(total > 1000 && out / total > 0.97, `${out} of ${total} paint triangles face outward`);
+});
+
+test('the kit wheel: a tyre of the given radius with a chrome rim, spokes and hub, one side the mirror of the other', () => {
+  const w = KIT.wheelParts(0.42, 0.27, 1);
+  const bt = kitBounds(w.trim);
+  near(bt.y1, 0.42, 0.005, 'the tyre radius');
+  near(bt.x1 - bt.x0, 0.27, 0.03, 'the tyre width');
+  assert.ok(w.bright.length >= 10 + 2, 'spokes, hub and rim lip');
+  const tris = kitBounds([...w.trim, ...w.bright]).tris;
+  assert.ok(tris > 400 && tris < 1100, `${tris} triangles a wheel`);
+  const l = KIT.wheelParts(0.42, 0.27, -1);
+  const rim = kitBounds(w.bright);
+  const rimL = kitBounds(l.bright);
+  near(rim.x1, -rimL.x0, 1e-6, 'the outer face of the left wheel is the mirror of the right');
+});
+
+test('the kit curves: monotone through their nodes, flat outside them', () => {
+  const f = KIT.pchip([[0, 1], [1, 1.2], [2, 1.2], [4, 0.9]]);
+  near(f(0), 1, 1e-9); near(f(1), 1.2, 1e-9); near(f(4), 0.9, 1e-9); near(f(-3), 1, 1e-9); near(f(9), 0.9, 1e-9);
+  for (let x = 1; x <= 2; x += 0.1) assert.ok(f(x) <= 1.2 + 1e-9 && f(x) >= 1 - 1e-9, 'no overshoot between the 1.2 nodes');
 });
 
 if (failed.length) {
