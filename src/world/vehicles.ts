@@ -488,7 +488,7 @@ const SPECS: Record<BodyKind, Spec> = {
   // a cruiser motorcycle (Harley Sportster size): the width is the handlebar, the seat is where Lou sits
   moto: { L: 2.35, W: 0.84, clear: 0.15, nose: 1.0, belt: 0.95, deck: 0.8, roof: 1.1, ws0: 0.6, ws1: 0.5, rw1: -0.9, rw0: -0.95, wr: 0.34, wf: 0.82, wb: -0.78, tumble: 0, posts: [0.1], taper: 0, seat: [0, 0.74, -0.36] },
   // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
-  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.1, belt: 1.3, deck: 1.3, roof: 1.95, ws0: 2.72, ws1: 2.25, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6], kit: true },
+  limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.8, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.35, -1.15, 0.05, 1.25], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6], kit: true },
   suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
@@ -594,7 +594,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   if (kit) {
     const k = buildKitBody(limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
-    for (const g of k.glass) p.raw(open ? smoke : glass, g);
+    for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
     for (const g of k.bright) p.raw(bright, g);
     for (const g of k.dark) p.raw(std(0x1d1e22, 0.92), g);
@@ -810,7 +810,7 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
     p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, s.ws0 - 0.14);
     p.raw(lamps, aquad(V(side * (hw + 0.168), s.belt + 0.2, s.ws0 - 0.18), ...SIDE(side, 0.07, 0.02), R.amber));
     // chrome strip along the doors, running board, roof rail, door handles and shut lines
-    p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.016), 0.98, -0.2);
+    p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.016), 1.05, -0.2);
     p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
     p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 5.4), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -0.7);
     for (const z of [1.5, -0.3]) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);

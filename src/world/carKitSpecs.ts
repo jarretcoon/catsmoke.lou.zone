@@ -50,7 +50,7 @@ export function limoKit(s: BodyNumbers): KitSpec {
       cBot: 0.07,
       cTop: 0.1,
       bulge: 0.012,
-      seams: [0.52, 0.98],
+      seams: [0.52, 1.05],
       arches: [{ z: s.wf, r: s.wr + 0.085, y: s.wr }, { z: s.wb, r: s.wr + 0.085, y: s.wr }],
       stations: [s.ws0, s.rw0, s.ws0 + 0.3],
       role,
