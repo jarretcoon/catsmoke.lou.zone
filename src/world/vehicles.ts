@@ -998,6 +998,14 @@ function openCabin(p: Parts, s: Spec, paint: THREE.Material, trim: THREE.Materia
   p.add(std(0x1d1e22, 0.92), new THREE.BoxGeometry(2 * (cabinHalf(s, s.belt) - 0.04), 0.02, zb - zbr - 0.1), 0, s.belt + 0.006, (zb + zbr) / 2);
 }
 
+/** The height of the glass line at car z: the roof between the screen and the rear glass, the slope of either one outside that (the belt where the glass ends). */
+function roofAtZ(s: Spec, z: number): number {
+  if (z >= s.ws0 || z <= s.rw0) return s.belt;
+  if (z > s.ws1) return lerp(s.belt, s.roof, (s.ws0 - z) / (s.ws0 - s.ws1));
+  if (z < s.rw1) return lerp(s.belt, s.roof, (z - s.rw0) / (s.rw1 - s.rw0));
+  return s.roof;
+}
+
 /** Seats, dash, wheel (and a Waymo's rider screens); returns where a back-seat rider sits (rear right). */
 function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
@@ -1006,14 +1014,17 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
   const zF = s.seat ? s.seat[2] - 0.45 : (s.posts[0] ?? 0);
   const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   const halfIn = cabinHalf(s, s.belt) - 0.06;
+  // nothing of the interior may come through the roof or the rear glass of a low or sloped body
+  const headY = (y: number, h: number, z: number) => Math.min(y, roofAtZ(s, z) - 0.06 - h / 2);
   for (const x of [-0.42, 0.42]) {
     p.add(seat, new THREE.BoxGeometry(0.5, 0.62, 0.12), x, s.belt + 0.08, zF - 0.06, -0.16);
-    p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, s.belt + 0.48, zF - 0.14);
+    p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, headY(s.belt + 0.48, 0.18, zF - 0.14), zF - 0.14);
     if (brand === 'waymo') p.raw(lamps, aquad(V(x, s.belt + 0.26, zF - 0.135), ...BACK(0.13, 0.075), R.screen));
   }
   for (const z of [zR, ...(s.seatMore ?? [])]) {
-    p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56, 0.13), 0, s.belt + 0.05, z, -0.2);
-    for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, s.belt + 0.42, z - 0.08);
+    const ks = THREE.MathUtils.clamp((roofAtZ(s, z - 0.1) - 0.06 - s.belt) / 0.33, 0.3, 1); // a fastback's rear bench is low
+    p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56 * ks, 0.13), 0, s.belt + 0.33 * ks - 0.28 * ks, z, -0.2);
+    for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, headY(s.belt + 0.42, 0.17, z - 0.08), z - 0.08);
   }
   const zd = wsAt(s, s.belt) - 0.2;
   p.add(dark, new THREE.BoxGeometry(halfIn * 2, 0.14, 0.4), 0, s.belt + 0.05, zd);
