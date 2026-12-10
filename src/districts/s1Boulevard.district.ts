@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { ensureTerrain } from '../streaming/groundFlag.ts';
+import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
@@ -68,12 +70,12 @@ export function roadsOf(index: number, sets: Chunk[]): District {
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
 export function lifeOf(index: number, sets: Chunk[]): LifePaths {
-  return pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: () => 0 } });
+  return pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
 }
 
 /** Tan desert under the district until the terrain PR (streaming PR 11) brings the real ground: a flat quad, grain from a hash, not Math.random. */
@@ -213,6 +215,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
 /** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s1` finds this file by its name prefix): registers the four S1 districts. Loads the twelve chunk files first (about 1.5 MB of JSON), so the builds themselves are synchronous. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   if (registry.has(S1_IDS[0])) return [...S1_IDS]; // S2 registers S1 too (it needs the streets east of x -460)
+  await ensureTerrain({ minX: S1_X[0], minZ: S1_Z[0], maxX: S1_X[1], maxZ: S1_Z[S1_Z.length - 1] }); // `?terrain=` only: the ground under the four districts, before they exist
   const data = await chunks();
   const ids: string[] = [];
   for (let i = 0; i < S1_IDS.length; i++) {

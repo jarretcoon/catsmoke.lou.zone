@@ -11,6 +11,8 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { ensureTerrain } from '../streaming/groundFlag.ts';
+import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
@@ -64,14 +66,14 @@ export function roadsOf(sets: Chunk[]): District {
   const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
   const cx = (t.x0 + t.x1) / 2;
   const cz = (t.z0 + t.z1) / 2;
-  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
 }
 
 /** The walkways and lanes of the strip west of S1 (district 1 only): the same ways and the same cut as `roadsOf`. */
 export function lifeOf(sets: Chunk[]): LifePaths {
   const t = tileOf(0);
   const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
-  return pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 } });
+  return pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y } });
 }
 
 function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Generator<string, void, void> {
@@ -174,6 +176,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
 
 /** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s2` finds this file by its name prefix): registers the two Town Square districts. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  await ensureTerrain({ minX: tileOf(0).x0, minZ: S2_Z[0], maxX: tileOf(S2_IDS.length - 1).x1, maxZ: S2_Z[1] }); // `?terrain=` only: the ground under the two districts, before they exist
   const data = await chunks();
   // S2 needs S1 for the streets east of x -460 (Town Square's own streets and the Boulevard): register it too, once
   const ids: string[] = registry.has('s1-boulevard-1') ? [] : await registerS1(registry);
