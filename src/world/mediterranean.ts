@@ -35,6 +35,8 @@ const EAVE_OVERHANG_M = 0.5;
 const SKIRT_RUN_M = 3.2;
 const SKIRT_RISE_M = 1.75;
 const SKIRT_ROWS = 6;
+/** The inner slope of a tile skirt runs this far back (times its drop) to the flat roof. */
+const SKIRT_BACK_RATIO = 1.4;
 const ARCADE_MIN_EDGE_M = 14;
 /** With bays on, a front wall of 8 m or more gets its arcade and its bays (a shorter wall is a corner return). */
 const BAY_MIN_EDGE_M = 8;
@@ -173,13 +175,35 @@ function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M):
 
 const shade = (c: [number, number, number], k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
 
+/** How far it is from the middle of a wall, straight into the building, to the nearest other wall (Infinity if the ray meets none). */
+function depthAcross(e: Edge, edges: readonly Edge[]): number {
+  const mx = e.ax + e.tx * (e.len / 2);
+  const mz = e.az + e.tz * (e.len / 2);
+  const dx = -e.nx;
+  const dz = -e.nz;
+  let best = Infinity;
+  for (const f of edges) {
+    if (f === e) continue;
+    const sx = f.bx - f.ax;
+    const sz = f.bz - f.az;
+    const den = dx * sz - dz * sx;
+    if (Math.abs(den) < 1e-9) continue;
+    const s = ((f.ax - mx) * sz - (f.az - mz) * sx) / den;
+    const u = ((f.ax - mx) * dz - (f.az - mz) * dx) / den;
+    if (s > 0.05 && u >= 0 && u <= 1 && s < best) best = s;
+  }
+  return best;
+}
+
 /** The tile skirt: a sloped band of red tile along the roof edge of each street front (6 courses, a hair darker and lighter in turn), and the drop behind it down to the flat roof. */
 function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
   const roof = part(parts, 'roof');
   const yE = H + 0.75;
   for (const e of edges) {
     if (!e.front || e.len < 5.5) continue;
-    const run = Math.min(SKIRT_RUN_M, e.len / 2 - 0.2);
+    // a shallow building (the kiosk by the splash pad, a 5 m deep shop) has no room for 3.2 m of tile from each side: the two skirts meet at a ridge
+    const depth = depthAcross(e, edges);
+    const run = Math.min(SKIRT_RUN_M, e.len / 2 - 0.2, depth / 2 - 0.1);
     const rise = (SKIRT_RISE_M * run) / SKIRT_RUN_M;
     const inx = -e.nx;
     const inz = -e.nz;
@@ -199,10 +223,13 @@ function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number
       const sl = Math.hypot(run, rise);
       quad(roof, [at(i0, false), at(i0, true), at(i1, true), at(i1, false)], [(e.nx * rise) / sl, run / sl, (e.nz * rise) / sl], col);
     }
-    // the drop from the top of the skirt to the flat roof, facing into the building
+    // behind the ridge the tile falls to the flat roof on a steeper inner slope, as the back of a hip roof does (S2-R: it was a bare vertical wall, a dark maroon slab from every street the far edge of a roof faces)
     const top0 = at(run, false);
     const top1 = at(run, true);
-    quad(roof, [top0, top1, [top1[0], H, top1[2]], [top0[0], H, top0[2]]], [inx, 0, inz], shade(tile, 0.62));
+    const drop = top0[1] - H;
+    const back = Math.min(drop * SKIRT_BACK_RATIO, Math.max(0.2, depth - run - 0.2));
+    const inner = Math.hypot(back, drop);
+    quad(roof, [top0, top1, [top1[0] + inx * back, H, top1[2] + inz * back], [top0[0] + inx * back, H, top0[2] + inz * back]], [(inx * drop) / inner, back / inner, (inz * drop) / inner], tile);
   }
 }
 
@@ -1464,13 +1491,34 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
   return nBays;
 }
 
-export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean } = {}): MediterraneanStats {
+/** Drops the tiny jogs of a footprint (an edge shorter than `minLen`) by removing the vertex that ends it, never below four vertices. */
+export function dropJogs(r: Ring, minLen = 1.6): Ring {
+  const out = [...r];
+  for (let guard = 0; guard < 64 && out.length > 4; guard++) {
+    const i = out.findIndex((p, k) => Math.hypot(out[(k + 1) % out.length][0] - p[0], out[(k + 1) % out.length][1] - p[1]) < minLen);
+    if (i < 0) break;
+    out.splice((i + 1) % out.length, 1);
+  }
+  return out;
+}
+
+/**
+ * The edges a free-standing building's tile roof runs along: all of them, all fronts, on the footprint without its tiny jogs (a 0.8 m notch in a kiosk wall would heap up wedges of tile).
+ */
+function hipEdges(r: Ring, streets: readonly Street[]): Edge[] {
+  return edgesOf(dropJogs(r), streets).map((e) => ({ ...e, front: true }));
+}
+
+export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean; hipAll?: boolean } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
   const H = look.height;
   const trim = lin(MED_TRIM);
   const tile = lin(MED_TILES[Math.floor(rnd() * MED_TILES.length) % MED_TILES.length]);
-  tileSkirt(parts, edges, H, tile);
+  // a building no street faces (the pavilions by the splash pad, a restroom, a kiosk) has its tile roof all round, not a bare tray with a parapet
+  // (a plain four-sided footprint only: the jogs of an L-shaped one would heap up wedges of tile)
+  const hip = opts.hipAll === true || (r.length <= 5 && !edges.some((e) => e.front && e.len >= 5.5));
+  tileSkirt(parts, hip ? hipEdges(r, streets) : edges, H, tile);
   cornice(parts, edges, H, trim);
   // a place with a look of its own (Brio's peach, the Raiders centre's ochre) keeps its wall colour; the bays only change tint a little
   const placeWall = look.name.startsWith('s2-spanish') ? look.wall : undefined;

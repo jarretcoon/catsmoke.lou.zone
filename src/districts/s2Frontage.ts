@@ -9,7 +9,7 @@ import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanel
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
-import { MODERN_BANDS, MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
+import { MODERN_BANDS, MODERN_PREFIX, TILE_ALL_ROUND, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
@@ -87,7 +87,7 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
         return;
       }
       // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033' });
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', hipAll: TILE_ALL_ROUND.has(look.name.slice('s2-spanish-'.length)) });
     },
   };
 }

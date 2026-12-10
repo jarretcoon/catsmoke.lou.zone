@@ -27,6 +27,8 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
   const white = mat(0xeeeeea, 0.6);
   const tableTop = mat(0xd9d5ca, 0.6);
   const wood = mat(0x7a5a3c, 0.85);
+  const slat = mat(0x9a7048, 0.8);
+  const globe = glowMat(0xf7f2e4, 0xfff0cc, 2.2);
   const stone = mat(0xd9cdb0, 0.9);
   const blue = mat(0x2f6db5, 0.55);
   const yellow = mat(0xe2c34a, 0.6);
@@ -136,9 +138,19 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
     const sn = Math.sin(ry);
     // local (u along the bench, v toward the sitter's front) to the district frame
     const at = (u: number, v: number): [number, number] => [x + u * cs + v * sn, z - u * sn + v * cs];
-    mg.box(wood, x, 0.46, z, 1.7, 0.07, 0.5, ry, true);
-    const [bxx, bzz] = at(0, -0.22);
-    mg.box(wood, bxx, 0.8, bzz, 1.7, 0.4, 0.06, ry, true);
+    // a slatted seat (four boards with gaps) and a slatted back (three), on iron ends with arms: it read as one dark slab
+    for (let s = 0; s < 4; s++) {
+      const [sx, sz] = at(0, 0.18 - s * 0.12);
+      mg.box(slat, sx, 0.46, sz, 1.7, 0.05, 0.09, ry, true);
+    }
+    for (let s = 0; s < 3; s++) {
+      const [sx, sz] = at(0, -0.22 - s * 0.03);
+      mg.box(slat, sx, 0.66 + s * 0.14, sz, 1.7, 0.1, 0.04, ry, true);
+    }
+    for (const u of [-0.8, 0.8]) {
+      const [ax, az] = at(u, -0.03);
+      mg.box(iron, ax, 0.62, az, 0.05, 0.04, 0.46, ry, true);
+    }
     for (const u of [-0.75, 0.75]) {
       const [sx, sz] = at(u, 0);
       mg.box(iron, sx, 0.23, sz, 0.06, 0.46, 0.46, ry, true);
@@ -146,6 +158,17 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
       mg.box(iron, rx, 0.6, rz, 0.06, 0.8, 0.06, ry, true);
     }
     solid(bn.x - 0.9 * Math.abs(bn.fz) - 0.3 * Math.abs(bn.fx), bn.x + 0.9 * Math.abs(bn.fz) + 0.3 * Math.abs(bn.fx), bn.z - 0.9 * Math.abs(bn.fx) - 0.3 * Math.abs(bn.fz), bn.z + 0.9 * Math.abs(bn.fx) + 0.3 * Math.abs(bn.fz), 0.5, false);
+  }
+
+  // ── white-globe lamp posts (photo S2/town-square-park/09: a black post on a flared foot, a collar, a white globe under a small black cap) ──
+  for (const lp of plan.lamps) {
+    const [x, z] = L(lp.x, lp.z);
+    mg.at(iron, new THREE.CylinderGeometry(0.2, 0.26, 0.55, 8, 1), x, 0.275, z, 0, true);
+    mg.at(iron, new THREE.CylinderGeometry(0.07, 0.1, 3.0, 8, 1), x, 2.05, z, 0, true);
+    mg.at(iron, new THREE.CylinderGeometry(0.16, 0.1, 0.18, 8, 1), x, 3.5, z, 0, false);
+    mg.at(globe, new THREE.SphereGeometry(0.3, 10, 8), x, 3.85, z, 0, false);
+    mg.at(iron, new THREE.ConeGeometry(0.3, 0.22, 8, 1), x, 4.25, z, 0, false);
+    solid(lp.x - 0.22, lp.x + 0.22, lp.z - 0.22, lp.z + 0.22, 3.4);
   }
 
   // ── café sets: a round table, a terracotta umbrella, four white chairs ──
