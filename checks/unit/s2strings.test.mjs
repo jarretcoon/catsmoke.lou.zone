@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { BULB_STEP_M, STRING_MAX_M, STRING_MIN_M, STRING_SAG_M, STRING_Y_M, stringHeight, stringSpans } from '../../src/districts/s2StringsPlan.ts';
+import { BULB_STEP_M, STRING_MAX_M, STRING_MIN_M, STRING_SAG_M, STRING_Y_M, CABLE_HALF_WIDTH_M, stringHeight, stringSpans } from '../../src/districts/s2StringsPlan.ts';
 import { LANTERN_STEP_M, lanternsOf, tileOf, S2_IDS } from '../../src/districts/s2Frontage.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -63,4 +63,12 @@ test('S2-S4 the real Town Square lantern posts give strings, and each one is a p
 test('S2-S5 the planner is pure: no canvas, no texture, no clock, no random stream', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2StringsPlan.ts'), 'utf8');
   for (const bad of [/document\./, /Math\.random/, /Date\.now/, /performance\./, /OffscreenCanvas/, /from 'three'/]) assert.ok(!bad.test(src), `${bad} in s2StringsPlan.ts`);
+});
+
+test('S2-S6 the cable is drawn from both sides and is wide enough to read, so the bulbs do not hang in the air', () => {
+  assert.ok(CABLE_HALF_WIDTH_M >= 0.025 && CABLE_HALF_WIDTH_M <= 0.06, 'a thin line, not a rope');
+  // the builder needs the browser kit (southKit): check the one line that matters in its source
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2Strings.ts'), 'utf8');
+  assert.match(src, /color: 0x1c1c1c[^)]*side: THREE\.DoubleSide/, 'with one face the ribbons were culled from most angles');
+  assert.match(src, /const w = CABLE_HALF_WIDTH_M/);
 });
