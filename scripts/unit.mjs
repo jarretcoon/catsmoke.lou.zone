@@ -1549,11 +1549,12 @@ test('the lofted Escalade body: finite, the size of its spec, paint and glass an
 test('every kit body (Escalade, Tahoe, Camry class, I-PACE, Ojai): finite, the size of its spec, with paint, glass and dark parts', () => {
   const SUV = { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08 };
   const SEDAN = { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1 };
+  const TRUCK = { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04 };
   const PICKUP = { L: 5.85, W: 2.03, clear: 0.3, nose: 1.2, belt: 1.38, deck: 1.0, bed: 1.45, roof: 1.95, ws0: 1.4, ws1: 0.62, rw1: -1.28, rw0: -1.34, wr: 0.43, wf: 1.95, wb: -1.74, tumble: 0.07, posts: [0.3], taper: 0.1 };
   const TAXI = { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16 };
   const IPACE = { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 };
   const OJAI = { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05 };
-  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit], ['pickup', PICKUP, KSPEC.pickupKit], ['taxi', TAXI, KSPEC.taxiKit], ['ipace', IPACE, KSPEC.ipaceKit], ['ojai', OJAI, KSPEC.ojaiKit]]) {
+  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit], ['pickup', PICKUP, KSPEC.pickupKit], ['truck', TRUCK, KSPEC.truckKit], ['taxi', TAXI, KSPEC.taxiKit], ['ipace', IPACE, KSPEC.ipaceKit], ['ojai', OJAI, KSPEC.ojaiKit]]) {
     for (const open of [false, true]) {
       const k = KIT.buildKitBody(spec(num), open);
       const b = kitBounds([...k.paint, ...k.glass, ...k.trim, ...k.bright, ...k.dark]);
