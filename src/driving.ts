@@ -5,6 +5,7 @@ import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReac
 import { wadeCar } from './world/garageFlood';
 import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
+import { playerGround } from './world/standOn';
 import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './driveGovernor';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
 
@@ -76,7 +77,8 @@ export class PlayerDriving {
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
   private groundAt(x: number, z: number, y: number, colliders: PlatformBox[]): number {
-    let g = 0;
+    const bare = playerGround(); // the real ground under `?terrain=`, flat 0 otherwise
+    let g = bare ? bare(x, z) : 0;
     for (const b of colliders) {
       if (b.isWall || b.topY > y + (b.ramp ? RAMP_UP : STEP_UP) || b.topY <= g) continue;
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
