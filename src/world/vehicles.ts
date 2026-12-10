@@ -1195,9 +1195,9 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
     p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.4, yw, zw, 0.38);
     strut(p, dark, V(0.4, s.belt + 0.08, zd - 0.2), V(0.4, yw - 0.02, zw + 0.02), 0.045, 0.045);
   }
-  // the rider's seat point; on a low or sloping roof he sits lower so his ears stay under the glass (the Drive clip's 0.89 is the tall case)
+  // the rider's seat point; on a low or sloping roof he sits lower so the top of his head (LOU_TOP over the seat point) stays under the glass
   const sz = (zF + zR) / 2 - 0.04;
-  return V(-0.42, Math.max(s.clear + 0.1, Math.min(s.belt - 0.14, roofAtZ(s, sz + 0.2) - 0.03 - LOU_EARS)), sz);
+  return V(-0.42, Math.max(s.clear + 0.1, Math.min(s.belt - 0.14, roofAtZ(s, sz + 0.2) - LOU_CLEAR - LOU_TOP)), sz);
 }
 
 /** Waymo Driver hardware: roof hat + camera ring (the lidar on top spins separately), corner pods, nose and tail units, door wordmarks. */
