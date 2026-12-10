@@ -25,6 +25,8 @@
  * comparable run to run; add `?autoq` to the URL to test the real behaviour. `?quality=ultra` (or low / medium /
  * high / auto) picks a level for that page load only, without saving it: for screenshots and testing.
  */
+import { decideTier } from './tier';
+
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type QualityChoice = Quality | 'auto';
 
@@ -105,13 +107,7 @@ const urlChoice = (): QualityChoice | null => {
  * decided once at load (the resolution of the generated textures).
  */
 export function startingQuality(): Quality {
-  const url = urlChoice();
-  if (url && url !== 'auto') return url;
-  const saved = read(KEY);
-  if (!url && isQuality(saved)) return saved;
-  const start: Quality = coarsePointer() ? 'medium' : 'high';
-  if (navigator.webdriver === true && !new URLSearchParams(location.search).has('autoq')) return start;
-  return rememberedAuto()?.level ?? start;
+  return decideTier({ url: urlChoice(), pin: read(KEY), memory: rememberedAuto()?.level ?? null, coarse: coarsePointer(), automated: navigator.webdriver === true && !new URLSearchParams(location.search).has('autoq') }).level;
 }
 
 type Phase = 'test' | 'trial' | 'watch' | 'off';
@@ -159,15 +155,10 @@ export class GraphicsQuality {
     this.ceiling = coarse ? this.start : mem?.noUltra ? 'high' : 'ultra';
     const url = urlChoice();
     this.urlPinned = url !== null;
-    const saved = url ?? read(KEY);
-    if (isQuality(saved)) {
-      this.choice = saved;
-      this.level = saved;
-    } else {
-      this.choice = 'auto';
-      this.level = (!this.automated && mem?.level) || this.start;
-      this.phase = this.automated || mem?.capped ? 'off' : 'test';
-    }
+    const decided = decideTier({ url, pin: read(KEY), memory: mem?.level ?? null, coarse, automated: this.automated });
+    this.choice = decided.choice;
+    this.level = decided.level;
+    if (decided.choice === 'auto') this.phase = this.automated || mem?.capped ? 'off' : 'test';
     this.apply(this.level);
     // Moving the window to a screen with another pixel density changes how much the GPU draws: re-apply.
     const watchDpr = () => {

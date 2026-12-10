@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { markStage } from './fatal';
+import { EMBER_LIGHT, type OpeningPose, type ProgramKeys } from './tier';
 import type { BuildStep } from './vegasWorld';
 
 // Getting from the link to "Ready" fast. Everything here starts the moment the game's code runs, before the
@@ -358,6 +359,50 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D 
   const stand = new THREE.Group();
   stand.children = picks; // traversal only: their real parent stays as it is
   return stand;
+}
+
+/**
+ * Loader step 3: start compiling the opening view's programs as soon as the Strip is built, while the rest of the setup (the crowd, the smoke,
+ * Lou's download) goes on, instead of after it all. On a desktop only (`programKeys` in tier.ts says where); it changes no program, it only asks for
+ * the same ones sooner: `warmWorld` below runs as it always did and finds them linked (three.js keeps a program per key). What had to be settled first:
+ * the scene's point lights are 20 when the build ends and 21 when the opening view is drawn (the cigarette's ember is made after the build), and every
+ * lit program is keyed on that count, so a stand-in of the same light is in the scene for this compile; the camera is at the pose the opening view
+ * will have; the target is the one the composer will draw into. Measured on a real GPU (notes: loader-step1-experiment.md): without the stand-in none of
+ * the early programs were reused. Everything is put back as it was, and nothing here may draw from `Math.random` (the check pins that stream
+ * and counts every UUID): the objects made here (the stand-in, the render target, the gather group) get a generator of their own.
+ */
+export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, keys: ProgramKeys, pose: OpeningPose): void {
+  const random = Math.random;
+  let seed = 0x2545f491;
+  Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const keepPosition = camera.position.clone();
+  const keepQuaternion = camera.quaternion.clone();
+  const prev = renderer.getRenderTarget();
+  const lights: THREE.PointLight[] = [];
+  let target: THREE.WebGLRenderTarget | null = null;
+  try {
+    for (let i = 0; i < keys.emberLights; i++) {
+      const light = new THREE.PointLight(...EMBER_LIGHT);
+      scene.add(light);
+      lights.push(light);
+    }
+    camera.position.fromArray(pose.position);
+    camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+    if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap; // as warmShaders does: the type is part of every lit program
+    target = keys.offscreen ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    renderer.setRenderTarget(target);
+    renderer.compile(inFirstFrame(scene, camera), camera, scene);
+    performance.mark('early-compile');
+  } catch (e) {
+    console.warn('Early shader compile skipped:', e);
+  } finally {
+    renderer.setRenderTarget(prev);
+    for (const light of lights) scene.remove(light);
+    camera.position.copy(keepPosition);
+    camera.quaternion.copy(keepQuaternion);
+    target?.dispose();
+    Math.random = random;
+  }
 }
 
 /** Warm the shaders of the Strip's opening view once it's built (call before the first frame). */

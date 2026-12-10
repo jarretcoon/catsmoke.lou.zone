@@ -3,7 +3,8 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmLou, warmWorld } from './loading';
+import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
+import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats } from './stats';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -151,7 +152,8 @@ capSpecularHighlights();
 if (rollPointLights(deviceClass(), location.search)) rollPointLightLoop();
 softShadowFilter();
 // Ultra draws the generated textures (roads, pavers, facades, signs) at twice the resolution; decided at load.
-setTextureDetail(startingQuality() === 'ultra' ? 2 : 1);
+const startTier = startingQuality(); // the level the load starts at, known before anything builds (decideTier in tier.ts)
+setTextureDetail(startTier === 'ultra' ? 2 : 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
@@ -165,6 +167,9 @@ bindTraffic(world.trafficVehicles);
 // Reflections: a PMREM env map of a stand-in Vegas that follows the time of day.
 const envLighting = new EnvLighting(renderer, scene);
 envLighting.update(world.atmosphere);
+// Loader step 3: on a desktop the opening view's shaders start compiling here, while the rest of the setup goes on (loading.ts warmEarly; nothing else changes).
+const earlyKeys = programKeys(deviceClass(), location.search, TIERS[startTier]);
+if (earlyKeys) warmEarly(renderer, scene, camera, earlyKeys, openingPose(S.position, S.yaw, S === saved));
 // The rest of the setup goes on in steps too, so the title screen keeps drawing (the crowd alone is a second and more). Only plain code runs
 // in these gaps: loadLou() below must not be called before the last of them (his parse draws from Math.random), and the key and pointer handlers are added after them all.
 await tailStep();
@@ -919,7 +924,7 @@ let cigTipObj: THREE.Object3D | null = null;
 let vapeTipObj: THREE.Object3D | null = null;
 let cigEmberMat: THREE.MeshStandardMaterial | null = null;
 // A small, soft glow: enough to light the smoke and the pavement under his chin, not to dye Lou orange.
-const emberLight = new THREE.PointLight(0xff8a3c, 0.4, 1.5, 2.0);
+const emberLight = new THREE.PointLight(...EMBER_LIGHT); // the early compile (warmEarly) stands one of these in before it exists: tier.ts EMBER_LIGHTS counts it
 scene.add(emberLight);
 
 function playOneShot(act: THREE.AnimationAction | null, lockSeconds: number): void {
