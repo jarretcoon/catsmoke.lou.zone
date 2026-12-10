@@ -65,7 +65,7 @@ test('S2-S5 the planner is pure: no canvas, no texture, no clock, no random stre
   for (const bad of [/document\./, /Math\.random/, /Date\.now/, /performance\./, /OffscreenCanvas/, /from 'three'/]) assert.ok(!bad.test(src), `${bad} in s2StringsPlan.ts`);
 });
 
-test('S2-S5 the cable is drawn from both sides and is wide enough to read, so the bulbs do not hang in the air', () => {
+test('S2-S6 the cable is drawn from both sides and is wide enough to read, so the bulbs do not hang in the air', () => {
   assert.ok(CABLE_HALF_WIDTH_M >= 0.025 && CABLE_HALF_WIDTH_M <= 0.06, 'a thin line, not a rope');
   // the builder needs the browser kit (southKit): check the one line that matters in its source
   const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2Strings.ts'), 'utf8');
