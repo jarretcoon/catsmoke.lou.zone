@@ -49,6 +49,9 @@ export function louInsideOne(name) {
     tc.laneX = -6.5;
     tc.homeLane = -6.5;
     tc.speed = 0;
+    // and standing still: a traffic car rolls on at lane speed while Lou walks up to it (it did, after the check's clock was reset, and it ran
+    // him down from the front: a ragdoll lying across the seat, which is not a head sticking out of a roof)
+    tc.parked = true;
   }
   // walk up to it from each side in turn, looking at where it stands now each time (the airport crew's vehicles are on rounds until Lou is near)
   const spots = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -74,9 +77,10 @@ export function louInsideOne(name) {
   if (!car) return { name, problems: ['pressing G did not put Lou at its wheel'] };
   const cp = car.mesh.position;
   const V3 = g.catHolder.position.constructor;
-  // the check build's loop is stopped and advance() steps without drawing, while Lou's hop into the seat, the bounce of landing in it and his Drive pose
-  // come from drawn frames: draw a second and a half of them (a fixed count, so the pose is the same on every run), then measure
-  g.bench(90);
+  // The check build's loop is stopped and advance() steps without drawing. The mixer still poses his bones in every step, but a skinned mesh's bone
+  // matrices (what getVertexPosition reads) are only recomputed when the mesh is DRAWN, and he is often not drawn here (the camera looks elsewhere),
+  // so they would hold the last pose that was: whatever he was doing before the check, not the Drive pose. Let the pose settle, then refresh them.
+  g.advance(1.5);
   // the vehicle's triangles in world space
   const tris = [];
   const a = new V3();
@@ -129,6 +133,9 @@ export function louInsideOne(name) {
   // Lou's skinned mesh, as drawn
   const verts = [];
   g.catHolder.updateMatrixWorld(true);
+  g.catHolder.traverse((m) => {
+    if (m.isSkinnedMesh) m.skeleton.update();
+  });
   g.catHolder.traverse((m) => {
     if (!m.isSkinnedMesh || !m.visible || !m.geometry?.attributes.position) return;
     const n = m.geometry.attributes.position.count;
