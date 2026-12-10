@@ -469,21 +469,56 @@ export function cypressTree(h = 5.4): THREE.Group {
   return g;
 }
 
+let planterGeos: { mound: THREE.BufferGeometry; bloom: THREE.BufferGeometry; ball: THREE.BufferGeometry } | null = null;
+
+/**
+ * A raised bed the way the Strip's resorts plant them (the photos: a kerbed bed packed with foliage under massed blooms, clipped round shrubs set among them),
+ * not a soil slab with a line of beads. Overlapping leaf mounds cover the soil, flower clusters sit on top of them, round shrubs break the line in the longer beds.
+ */
 export function planter(w: number, d: number, flowers = 0xff5e8e): THREE.Group {
   const g = new THREE.Group();
+  planterGeos ??= { mound: new THREE.IcosahedronGeometry(1, 0), bloom: new THREE.IcosahedronGeometry(0.075, 0), ball: new THREE.IcosahedronGeometry(0.34, 1) };
+  const { mound, bloom, ball } = planterGeos;
   g.add(mesh(new THREE.BoxGeometry(w, 0.6, d), mat(0xcbbca6, 0.8), 0, 0.3, 0));
   g.add(mesh(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), mat(0xd8cbb6, 0.7), 0, 0.62, 0));
   g.add(mesh(new THREE.BoxGeometry(w - 0.2, 0.25, d - 0.2), mat(0x4a3a2a, 0.95), 0, 0.6, 0));
-  // Leafy mounds under the flowers so it reads as planting, not a green slab
-  const leaf = mat(0x2f6b34, 0.85);
-  const nMound = Math.max(2, Math.floor(w * d * 0.7));
+  const R = rng(Math.round(w * 10) * 131 + Math.round(d * 10) * 17 + (flowers & 0xffff));
+  const greens = [mat(0x2f6b34, 0.85), mat(0x3f8040, 0.85), mat(0x24592d, 0.9)];
+  const light = new THREE.Color(flowers).lerp(new THREE.Color(0xffffff), 0.45).getHex();
+  const blooms = [mat(flowers, 0.7), mat(light, 0.7), mat(0xffe066, 0.7)];
+  const area = w * d;
+  // R2 low-discrepancy points fill the bed evenly (the golden-ratio steps this used before laid everything on a diagonal)
+  const pt = (i: number): [number, number] => [(0.5 + i * 0.7548776662466927) % 1, (0.5 + i * 0.5698402909980532) % 1];
+  const nMound = Math.max(7, Math.round(area * 5));
   for (let i = 0; i < nMound; i++) {
-    const m = mesh(new THREE.IcosahedronGeometry(0.32, 0), leaf, ((i * 0.618) % 1 - 0.5) * (w - 0.6), 0.78, ((i * 0.382) % 1 - 0.5) * (d - 0.6));
-    m.scale.set(1, 0.55, 1);
+    const [u, v] = pt(i);
+    const r = 0.26 + R() * 0.13;
+    const m = mesh(mound, greens[i % 3], (u - 0.5) * (w - 0.62), 0.71, (v - 0.5) * (d - 0.62));
+    m.scale.set(r, r * 0.62, r);
     g.add(m);
   }
-  for (let i = 0; i < Math.floor(w * d * 1.5); i++) {
-    g.add(mesh(new THREE.SphereGeometry(0.12, 6, 5), mat(i % 3 ? flowers : 0xffe066, 0.7), ((i * 0.37) % 1 - 0.5) * (w - 0.5), 0.9, ((i * 0.61) % 1 - 0.5) * (d - 0.5)));
+  const nCluster = Math.max(4, Math.round(area * 2.2));
+  for (let i = 0; i < nCluster; i++) {
+    const [u, v] = pt(i + 7);
+    const cx = (u - 0.5) * (w - 0.8);
+    const cz = (v - 0.5) * (d - 0.8);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + i;
+      const pick = (i * 7 + k) % 6;
+      g.add(mesh(bloom, blooms[pick < 3 ? 0 : pick < 5 ? 1 : 2], cx + Math.cos(a) * 0.1, 0.9 + (k % 2) * 0.05 + R() * 0.05, cz + Math.sin(a) * 0.1));
+    }
+  }
+  // clipped round shrubs along the middle of the longer beds
+  if (area >= 5) {
+    const n = Math.floor(area / 5);
+    const alongX = w >= d;
+    const span = (alongX ? w : d) - 0.9;
+    for (let j = 0; j < n; j++) {
+      const t = ((j + 0.5) / n - 0.5) * span;
+      const sh = mesh(ball, greens[2], alongX ? t : 0, 0.9, alongX ? 0 : t);
+      sh.scale.set(1, 0.85, 1);
+      g.add(sh);
+    }
   }
   return g;
 }
@@ -493,48 +528,66 @@ let desertKit: { rocks: THREE.BufferGeometry[]; agave: THREE.BufferGeometry[]; s
 export function desertPlantKit(): { rocks: THREE.BufferGeometry[]; agave: THREE.BufferGeometry[]; shrub: THREE.BufferGeometry[] } {
   if (desertKit) return desertKit;
   const rocks = [0, 1, 2].map((v) => {
+    // A boulder: a rounded, lumpy block with a flat foot, wider than tall, the way the decomposed-granite beds are set with them
     const R = rng(v * 19 + 2);
-    const g = new THREE.IcosahedronGeometry(0.4, 0);
+    const g = new THREE.IcosahedronGeometry(0.4, 1);
     const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + R() * 0.5), Math.max(-0.1, p.getY(i)) * (0.55 + R() * 0.3), p.getZ(i) * (0.8 + R() * 0.5));
+    const sx = 0.9 + R() * 0.4;
+    const sy = 0.55 + R() * 0.25;
+    const sz = 0.85 + R() * 0.4;
+    const ph = R() * 6;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const n = 1 + 0.16 * Math.sin(x * 9 + ph) * Math.cos(z * 8 + ph * 1.7) + 0.1 * Math.sin(y * 11 + ph * 0.6);
+      p.setXYZ(i, x * n * sx, Math.max(-0.06, y * n) * sy, z * n * sz);
+    }
     g.computeVertexNormals();
     return g;
   });
   const agave = [0, 1].map((v) => {
+    // Three rings of flat, pointed blades round a spear: the heart stands up, the middle ring leans out, the outer ring arches over
     const R = rng(v * 23 + 9);
     const leaves: THREE.BufferGeometry[] = [];
-    const n = 11;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + R() * 0.3;
-      const len = 0.55 + R() * 0.25;
-      const leaf = new THREE.ConeGeometry(0.075, len, 4, 1);
-      leaf.scale(1, 1, 0.35);
-      leaf.translate(0, len / 2, 0);
-      leaf.rotateZ(-(0.55 + (k % 2) * 0.35 + R() * 0.2));
-      leaf.rotateY(a);
-      leaves.push(leaf);
-    }
-    const core = new THREE.ConeGeometry(0.08, 0.5, 5);
-    core.translate(0, 0.25, 0);
-    leaves.push(core);
+    const rings = [
+      { n: 6, len: 0.7, lean: 0.22, w: 0.075 },
+      { n: 8, len: 0.95, lean: 0.75, w: 0.1 },
+      { n: 9, len: 1.05, lean: 1.15, w: 0.11 },
+    ];
+    rings.forEach((rg, ri) => {
+      for (let k = 0; k < rg.n; k++) {
+        const a = (k / rg.n) * Math.PI * 2 + ri * 0.4 + R() * 0.25;
+        const len = rg.len * (0.88 + R() * 0.24);
+        const leaf = new THREE.ConeGeometry(rg.w, len, 4, 1);
+        leaf.scale(1, 1, 0.3);
+        leaf.translate(0, len / 2, 0);
+        leaf.rotateZ(-(rg.lean + R() * 0.16));
+        leaf.rotateY(a);
+        leaf.translate(0, 0.02 + ri * 0.02, 0);
+        leaves.push(leaf);
+      }
+    });
     const g = mergeGeometries(leaves, false)!;
     for (const l of leaves) l.dispose();
     return g;
   });
   const shrub = [0, 1].map((v) => {
-    // Round desert sage: a couple of soft, lumpy domes
+    // Round desert sage: five lumpy domes heaped into one bush
     const R = rng(v * 29 + 4);
     const parts: THREE.BufferGeometry[] = [];
-    for (let k = 0; k < 2; k++) {
-      const s = new THREE.IcosahedronGeometry(0.26 + R() * 0.08, 1);
+    for (let k = 0; k < 5; k++) {
+      const s = new THREE.IcosahedronGeometry(0.2 + R() * 0.1, 1);
       const p = s.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
-        const n = 1 + (Math.sin(p.getX(i) * 23 + v) * Math.sin(p.getZ(i) * 19 + k) * 0.12);
+        const n = 1 + Math.sin(p.getX(i) * 23 + v) * Math.sin(p.getZ(i) * 19 + k) * 0.12;
         p.setXYZ(i, p.getX(i) * n, Math.max(-0.05, p.getY(i)) * n, p.getZ(i) * n);
       }
       s.computeVertexNormals();
-      s.scale(1, 0.75, 1);
-      s.translate((R() - 0.5) * 0.35 + (k ? 0.18 : -0.12), 0.06, (R() - 0.5) * 0.3);
+      s.scale(1, 0.8, 1);
+      const a = (k / 5) * Math.PI * 2 + R();
+      const rad = k === 0 ? 0 : 0.2 + R() * 0.1;
+      s.translate(Math.cos(a) * rad, 0.04 + (k === 0 ? 0.12 : R() * 0.08), Math.sin(a) * rad);
       parts.push(s);
     }
     const g = mergeGeometries(parts, false)!;
