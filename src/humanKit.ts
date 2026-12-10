@@ -162,30 +162,43 @@ const lockG = (w: number, len: number, seg: number) => limb(w, w * 1.08, w * 0.4
 /** Pick by level of detail: near, mid, far. */
 const Q = (b: Body, near: number, mid: number, far: number) => (b.lod === 0 ? near : b.lod === 1 ? mid : far);
 
-/** The head: a sphere shaped into a skull with a narrower jaw, a chin, a flatter face and a fuller back. */
+/**
+ * The head: a sphere shaped into a skull. The jaw holds its width down to the angle and then closes in to a flat-bottomed chin that
+ * comes forward (so there is an edge where the jaw meets the neck, and not an egg's point); cheekbones, sockets under the brow, a
+ * hollow under the lip and a bump on the chin give the face relief for the light to find.
+ */
 function headGeo(lod: number): THREE.BufferGeometry {
   return prim(`head${lod}`, () => {
-    const g = new THREE.SphereGeometry(1, [26, 12, 8][lod], [18, 9, 6][lod]);
+    const g = new THREE.SphereGeometry(1, [28, 12, 8][lod], [22, 9, 6][lod]);
     const p = g.attributes.position as THREE.BufferAttribute;
+    const bump = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
     for (let i = 0; i < p.count; i++) {
       let x = p.getX(i);
-      const y = p.getY(i);
+      let y = p.getY(i);
       let z = p.getZ(i);
-      if (y < 0) {
-        const t = -y;
-        x *= 1 - 0.15 * t * t; // a jaw, not a point (a little squarer than before)
+      const yo = y;
+      if (yo < 0) {
+        const t = -yo;
+        x *= 1 + 0.3 * t * t * t; // the jaw holds its width, and closes in late
         z *= 1 - 0.1 * t * t;
-        if (z > 0) z += 0.1 * t * t * z; // the chin comes forward
+        if (z > 0) z *= 1 + 0.2 * Math.min(1, Math.max(0, (t - 0.5) / 0.45)); // the chin comes forward
+        if (yo < -0.78) y = -0.78 + (yo + 0.78) * 0.6; // a flat-bottomed chin, with an edge to the neck
       }
-      if (z < 0) z *= 1.1 - 0.12 * Math.max(0, -y); // fuller back of the skull, a nape
+      if (z < 0) z *= 1.1 - 0.12 * Math.max(0, -yo); // fuller back of the skull, a nape
       if (z > 0.55) z = 0.55 + (z - 0.55) * 0.72; // a flatter face
       if (Math.abs(x) > 0.75) x = Math.sign(x) * (0.75 + (Math.abs(x) - 0.75) * 0.8); // flatter temples
       if (z > 0.3) {
-        // a brow ridge above the eyes and cheekbones under them, so the face has relief and not just paint
-        const brow = Math.max(0, 1 - Math.abs(y - 0.3) / 0.15);
+        const ax = Math.abs(x);
+        // a brow ridge above the eyes, sockets under it, cheekbones, a hollow under the lower lip and a chin
+        const brow = Math.max(0, 1 - Math.abs(yo - 0.3) / 0.15);
         z += 0.07 * brow * (z - 0.3);
-        const cheek = Math.max(0, 1 - Math.abs(y + 0.18) / 0.2) * Math.min(1, Math.abs(x) / 0.5);
-        x *= 1 + 0.05 * cheek * (z - 0.3);
+        z -= 0.07 * bump(ax, yo, 0.42, 0.1, 0.2, 0.1) * z;
+        const cheek = bump(ax, yo, 0.58, -0.14, 0.26, 0.15);
+        z += 0.05 * cheek * z;
+        x *= 1 + 0.035 * cheek;
+        z += 0.035 * bump(x, yo, 0, -0.4, 0.3, 0.1) * z;
+        z -= 0.035 * bump(x, yo, 0, -0.6, 0.3, 0.05) * z;
+        z += 0.05 * bump(x, yo, 0, -0.76, 0.3, 0.13) * z;
       }
       p.setXYZ(i, x * HEAD_R[0], y * HEAD_R[1], z * HEAD_R[2]);
     }
@@ -330,7 +343,7 @@ function core(b: Body, female: boolean, belly = 0, tuck = false, shirt = 0): voi
 }
 
 function neckAndHead(b: Body): void {
-  b.add(cyl(0.055, 0.063, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
+  b.add(cyl(0.059, 0.068, 0.13, Q(b, 10, 6, 5), true), BONE.head, SLOT.skin, WHITE, 0, 1.51, 0.004);
   b.add(headGeo(b.lod), BONE.head, SLOT.skin, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.face);
   if (b.lod === 0) {
     // nose: bridge, tip and two wings; ears
@@ -338,8 +351,14 @@ function neckAndHead(b: Body): void {
     b.add(ell(0.0175, 0.0125, 0.0165, 8, 5), BONE.head, SLOT.skin, 0xf2e2dc, 0, HEAD_C[1] - 0.031, HEAD_C[2] + HEAD_R[2] * 0.76);
     for (const s of [-1, 1]) {
       b.add(ell(0.0095, 0.009, 0.012, 6, 4), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0155, HEAD_C[1] - 0.029, HEAD_C[2] + HEAD_R[2] * 0.67);
-      b.add(ell(0.012, 0.031, 0.02, 8, 6), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.083, HEAD_C[1] - 0.008, HEAD_C[2] - 0.012, 0, s * 0.35, 0);
+      // an ear with a rim, a darker hollow in it and a lobe
+      b.add(ell(0.0115, 0.037, 0.022, 8, 6), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0835, HEAD_C[1] - 0.007, HEAD_C[2] - 0.012, 0, s * 0.35, s * 0.05);
+      b.add(ell(0.005, 0.021, 0.012, 6, 4), BONE.head, SLOT.skin, 0xe8c6ba, s * 0.0868, HEAD_C[1] - 0.004, HEAD_C[2] - 0.004, 0, s * 0.35, s * 0.05);
+      b.add(ell(0.0075, 0.012, 0.012, 6, 4), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0825, HEAD_C[1] - 0.036, HEAD_C[2] - 0.008, 0, s * 0.35, 0);
     }
+    // lips: a fuller upper and lower lip that catch the light (painted like the rest of the face)
+    b.add(ell(0.0225, 0.006, 0.0036, 10, 5), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.46 * HEAD_R[1] + 0.0045, HEAD_C[2] + HEAD_R[2] * 0.795, 0, 0, 0, 1, 1, 1, FLAG.face);
+    b.add(ell(0.02, 0.0068, 0.0042, 10, 5), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.46 * HEAD_R[1] - 0.0058, HEAD_C[2] + HEAD_R[2] * 0.8, 0, 0, 0, 1, 1, 1, FLAG.face);
   } else if (b.lod === 1) b.add(ell(0.014, 0.03, 0.02, 5, 4), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.02, HEAD_C[2] + HEAD_R[2] * 0.68, -0.32);
 }
 
@@ -1109,12 +1128,27 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   vec3 hairc = aged ? mix(brow, vec3(0.7, 0.7, 0.72), 0.4) : brow;
   vec3 c = base;
   // soft shading: sockets under the brow, cheeks, the sides of the nose, a shadow under the nose and the lower lip
-  c *= 1.0 - 0.15 * pplAA(pplEll(p, vec2(0.38, 0.12), vec2(0.27, 0.15)) + 0.04);
+  c *= 1.0 - 0.22 * pplAA(pplEll(p, vec2(0.38, 0.12), vec2(0.27, 0.15)) + 0.04);
   c *= 1.0 - 0.09 * pplAA(pplEll(p, vec2(0.17, -0.1), vec2(0.055, 0.2)) + 0.01);
   c *= 1.0 - 0.2 * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.37), vec2(0.12, 0.035)));
   c *= 1.0 - 0.4 * pplAA(pplEll(p, vec2(0.075, -0.3), vec2(0.032, 0.02)));
   c *= 1.0 - 0.08 * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.62), vec2(0.16, 0.05)));
   c = mix(c, c * vec3(1.06, 0.95, 0.93), 0.5 * pplAA(pplEll(p, vec2(0.52, -0.22), vec2(0.22, 0.14))));
+  c *= 1.0 - 0.07 * pplAA(pplEll(p, vec2(0.6, -0.4), vec2(0.2, 0.1))); // the hollow under the cheekbone
+  c *= 1.0 - 0.1 * pplAA(max(abs(sx - (0.2 + (-0.26 - q.y) * 0.6)) - 0.012, max(abs(q.y + 0.38) - 0.1, 0.0))); // the fold from the nose to the corner of the mouth
+  c *= 1.0 - 0.1 * pplAA(pplEll(p, vec2(0.34, -0.02), vec2(0.17, 0.04))); // under the eye
+  // freckles on some light skin, and a beauty spot on a few (from the person's own numbers, no random draws)
+  {
+    float pr = pplHash(vec2(st * 0.37, brow.r * 91.0 + brow.g * 17.0));
+    float lum = dot(base, vec3(0.3, 0.59, 0.11));
+    if (pr < 0.16 && lum > 0.42) {
+      vec2 fq = floor(vec2(q.x, q.y) * 34.0);
+      float dots = step(0.9, pplHash(fq + 7.0)) * pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.05), vec2(0.62, 0.17))) * smoothstep(0.1, 0.2, abs(q.x));
+      c = mix(c, c * vec3(0.78, 0.6, 0.5), 0.7 * dots);
+    }
+    float pm = pplHash(vec2(st * 0.71, brow.b * 53.0 + 3.0));
+    if (pm > 0.93) c = mix(c, c * 0.45, pplAA(length(vec2(q.x - sign(brow.g - 0.3) * (0.3 + 0.2 * pm), q.y + 0.3 + 0.15 * pm)) - 0.018));
+  }
   if (stubble) c = mix(c, brow * 0.9 + base * 0.1, 0.42 * smoothstep(-0.12, -0.32, q.y) * smoothstep(0.98, 0.7, sx * 1.1) * (1.0 - pplAA(pplEll(vec2(q.x, q.y), vec2(0.0, -0.46), vec2(0.28, 0.08)))));
   // beard, moustache and goatee in the hair colour: a beard runs from the sideburn along the jaw round the mouth
   float tex = 0.93 + 0.12 * pplHash(floor(q.xy * 55.0));
@@ -2108,6 +2142,12 @@ float pplSandal() {
   float f1 = fract(sin(iColA.y * 0.0000713 + iColA.z * 0.0001129 + iColA.x * 0.0000391 + 7.1) * 43758.5453);
   return (!pplOn(${OPT.legPants}.0) && fract(f1 * 733.7 + 0.19) < 0.3) ? 1.0 : 0.0;
 }
+// Each adult's face has its own numbers (all hashes of the person's colours, so the crowd's random draws stay as they were):
+// x = jaw width, y = chin (receding to strong), z = nose size, w = ear size, each in -1 to 1.
+vec4 pplFaceVar() {
+  float s = iColA.x * 0.0000531 + iColA.y * 0.0000827 + iColA.z * 0.0000173 + iColA.w * 0.0000419 + 3.3;
+  return vec4(fract(sin(s * 12.9898) * 43758.5453), fract(sin(s * 78.233 + 1.3) * 43758.5453), fract(sin(s * 37.719 + 2.7) * 43758.5453), fract(sin(s * 94.673 + 4.1) * 43758.5453)) * 2.0 - 1.0;
+}
 void pplPose(inout vec3 p, inout vec3 n) {
   int bi = int(aPart.x + 0.5);
   int pm = int(aPart.z + 0.5);
@@ -2148,6 +2188,30 @@ void pplPose(inout vec3 p, inout vec3 n) {
       p.xz = vec2(0.0, 0.004) + (p.xz - vec2(0.0, 0.004)) * (1.0 + (pa2.w - 1.0) * tn);
     }
     if (aPart.y > 0.5 && aPart.y < 1.5 && aPart.w > 0.5 && aPart.w < 1.5) p.x *= 1.0 + (pc2.z - 1.0) * smoothstep(${HEAD_C[1] - 0.025}, ${HEAD_C[1] - 0.09}, p.y);
+  }
+  if (bi == 2 && iExtra.x < 0.001 && aPart.y > 0.5 && aPart.y < 1.5 && p.y > 1.52) {
+    // the face's own shape: a narrower or wider jaw, a chin that recedes or juts, a bigger or smaller nose and ears, and fuller cheeks
+    // and a softer jaw on a heavier person (the same weight that rounds the belly)
+    vec4 fv = pplFaceVar();
+    float ff = clamp((iColB.z - 1.0) * 3.0, -0.4, 1.0);
+    vec3 hq = (p - vec3(${HEAD_C.join(', ')})) / vec3(${HEAD_R.join(', ')});
+    float lowJaw = 1.0 - smoothstep(-0.8, -0.15, hq.y);
+    float cheekF = exp(-pow((hq.y + 0.3) / 0.3, 2.0));
+    if (abs(hq.x) < 0.95) {
+      p.x *= 1.0 + (0.06 * fv.x + 0.05 * ff) * lowJaw + 0.06 * ff * cheekF;
+      if (hq.z > 0.0) {
+        p.z += (0.011 * fv.y + 0.004 * ff) * (1.0 - smoothstep(-0.9, -0.55, hq.y)) * min(hq.z * 2.0, 1.0);
+        float nose = exp(-pow(hq.x / 0.22, 2.0) - pow((hq.y + 0.12) / 0.3, 2.0)) * smoothstep(0.55, 0.9, hq.z);
+        p.z += 0.007 * fv.z * nose;
+        p.x *= 1.0 + 0.1 * fv.z * nose;
+      }
+      p.y -= 0.014 * ff * ff * (1.0 - smoothstep(-1.0, -0.7, hq.y));
+    } else {
+      // an ear: bigger or smaller about its own middle, and set a little further out or flatter to the head
+      vec3 ec = vec3(sign(hq.x) * 0.0835, 1.631, 0.0);
+      p = ec + (p - ec) * (1.0 + 0.11 * fv.w);
+      p.x += sign(hq.x) * 0.003 * fv.w;
+    }
   }
   if (bi == 2) {
     float hv = fract(sin(iStyle.y * 12.9898 + iColA.w * 0.000013 + iColA.x * 0.000007) * 43758.5453);
