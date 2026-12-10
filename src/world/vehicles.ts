@@ -1044,9 +1044,12 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
   const zF = Math.max(lou.z - 0.45, zR + 0.55); // the front seats, the driver's under Lou
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   // nothing of the interior may come through the roof or the rear glass of a low or sloped body
-  const headY = (y: number, h: number, z: number) => Math.min(y, roofAtZ(s, z) - 0.06 - h / 2);
+  const headY = (y: number, h: number, z: number) => Math.min(y, roofAtZ(s, z - 0.1) - 0.1 - h / 2); // measured at the rear edge of the headrest, where a fastback's roof is lowest
   for (const x of [-0.42, 0.42]) {
-    p.add(seat, new THREE.BoxGeometry(0.5, 0.62, 0.12), x, s.belt + 0.08, zF - 0.06, -0.16);
+    // the backrest's top stays under the roof (a coupé's cabin is only 0.36 m above the belt)
+    const topY = Math.min(s.belt + 0.39, roofAtZ(s, zF - 0.16) - 0.1);
+    const bh = Math.max(0.3, topY - (s.belt - 0.23));
+    p.add(seat, new THREE.BoxGeometry(0.5, bh, 0.12), x, s.belt - 0.23 + bh / 2, zF - 0.06, -0.16);
     p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, headY(s.belt + 0.48, 0.18, zF - 0.14), zF - 0.14);
     if (brand === 'waymo') p.raw(lamps, aquad(V(x, s.belt + 0.26, zF - 0.135), ...BACK(0.13, 0.075), R.screen));
   }
@@ -1999,7 +2002,7 @@ export function driverSeat(kind: CarKind): THREE.Vector3 {
 
 /** The kinds with an open-cabin build (the rest keep their closed body). */
 export function canOpenCar(kind: CarKind): boolean {
-  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck' || kind === 'moto' || kind === 'limo';
+  return kind === 'sedan' || kind === 'taxi' || kind === 'suv' || kind === 'bus' || kind === 'pickup' || kind === 'truck' || kind === 'moto' || kind === 'limo' || kind === 'sport';
 }
 
 /** Where Lou sits at the wheel of the open-cabin cruiser or Animal Control truck (the body's own frame). */
