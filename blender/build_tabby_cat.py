@@ -4,6 +4,7 @@ Run:  blender --background --python blender/build_tabby_cat.py
 Env:  LOU_FAST=1      1024 textures, fewer AO samples, quick preview (for iteration)
       LOU_NO_RENDER=1 skip the Cycles preview render
       LOU_PAW_PREVIEW=<dir>  render the paws + pads in the workbench after the body is built, then stop (10 s instead of 5 min)
+      LOU_BODY_PREVIEW=<dir> render the whole body and head (with ears) in the workbench from nine views, then stop (about 30 s)
 
 Writes blender/tabby_cat.blend, public/models/tabby_cat.glb (WebP textures + Draco) and
 blender/preview.png.
@@ -102,7 +103,7 @@ for _s, _lab in ((1, "L"), (-1, "R")):
     fx = FRONT_X * _s
     hx = HIND_X * _s
     LEG_GEO["F" + _lab] = dict(
-        top=Vector((fx, -0.158, 0.290)), mid=Vector((fx + 0.002 * _s, -0.166, 0.172)),
+        top=Vector((fx * 0.88, -0.158, 0.300)), mid=Vector((fx + 0.002 * _s, -0.166, 0.172)),
         low=Vector((fx, -0.186, 0.056)), toe=Vector((fx, -0.248, 0.017)),
         sole=Vector((fx, -0.214, 0.0)), paw=Vector((fx, -0.214, 0.023)), side=_s, front=True,
     )
@@ -117,7 +118,7 @@ TAIL_PTS = [(0.0, 0.258, 0.330), (0.0, 0.345, 0.390), (0.020, 0.425, 0.490), (0.
 TAIL_RAD = [0.046, 0.042, 0.037, 0.034, 0.031, 0.027, 0.020]
 
 NECK_PTS = [(0.0, -0.168, 0.305), (0.0, -0.203, 0.383), (0.0, -0.220, 0.418), (0.0, -0.246, 0.492)]
-NECK_RAD = [0.100, 0.079, 0.070, 0.079]
+NECK_RAD = [0.112, 0.090, 0.073, 0.082]       # 12-10 (L3): a thicker neck that runs into the shoulders (was 0.100 / 0.079 / 0.070 / 0.079)
 
 CIG_ROOT = Vector((-0.028, -0.378, 0.4755))     # just inside his right mouth corner (was (-0.028, -0.366, 0.491))
 CIG_DIR = Vector((-0.46, -0.86, -0.18)).normalized()
@@ -273,6 +274,26 @@ def create_tube(name, points, radii, segs=12):
     return mesh_obj(name, bm)
 
 
+def smooth_path(points, radii, sub=5):
+    """Catmull-Rom through the points (and the radii), `sub` steps per span: a loft along a few control points turns into a smooth curve instead of straight bends."""
+    pts = [Vector(p) for p in points]
+    n = len(pts)
+    out_p, out_r = [], []
+    for i in range(n - 1):
+        p0 = pts[max(i - 1, 0)]
+        p1, p2 = pts[i], pts[i + 1]
+        p3 = pts[min(i + 2, n - 1)]
+        r0, r1, r2, r3 = radii[max(i - 1, 0)], radii[i], radii[i + 1], radii[min(i + 2, n - 1)]
+        for k in range(sub):
+            t = k / sub
+            t2, t3 = t * t, t * t * t
+            out_p.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+            out_r.append(max(0.5 * ((2 * r1) + (-r0 + r2) * t + (2 * r0 - 5 * r1 + 4 * r2 - r3) * t2 + (-r0 + 3 * r1 - 3 * r2 + r3) * t3), 0.004))
+    out_p.append(pts[-1])
+    out_r.append(radii[-1])
+    return out_p, out_r
+
+
 def bezier_pts(p0, p1, p2, p3, n):
     out = []
     for i in range(n):
@@ -306,7 +327,7 @@ def build_body_parts():
 
     def torso_deform(p, u):
         mid = max(0.0, 1.0 - u.y * u.y)
-        ws = 0.95 + 0.07 * max(u.y, 0.0) + 0.03 * mid
+        ws = 0.95 + 0.11 * max(u.y, 0.0) + 0.03 * mid          # 12-10 (L3): a wider rump (was 0.07), so the haunches grow out of the torso
         if u.z < 0:
             ws *= 1.0 + 0.12 * mid * (-u.z)          # pear-shaped belly
         p.x *= ws
@@ -317,12 +338,14 @@ def build_body_parts():
         return p
 
     parts.append(E("Torso", (0.0, 0.03, 0.300), (0.150, 0.262, 0.136), 36, 24, deform_fn=torso_deform))
-    parts.append(E("Chest", (0.0, -0.180, 0.300), (0.128, 0.136, 0.135), 28, 20))
-    parts.append(E("BellyPouch", (0.0, 0.090, 0.182), (0.116, 0.170, 0.064), 28, 18))  # low pouch between the hind legs
+    parts.append(E("Chest", (0.0, -0.180, 0.296), (0.134, 0.138, 0.140), 28, 20))   # 12-10 (L3): a deeper, broader chest (was 0.128 / 0.136 / 0.135)
+    parts.append(E("BellyPouch", (0.0, 0.090, 0.180), (0.120, 0.176, 0.068), 28, 18))  # low pouch between the hind legs
+    parts.append(E("NeckBase", (0.0, -0.205, 0.360), (0.098, 0.100, 0.088), 20, 14))  # fills the step between the neck and the shoulders
     for s in (1, -1):
-        parts.append(E(f"Shoulder_{s}", (0.068 * s, -0.150, 0.368), (0.060, 0.085, 0.052), 18, 12))
-        parts.append(E(f"Haunch_{s}", (0.078 * s, 0.172, 0.276), (0.088, 0.115, 0.118), 22, 16))
-        parts.append(E(f"Elbow_{s}", (0.090 * s, -0.140, 0.205), (0.034, 0.036, 0.042), 14, 10))
+        # the shoulder blade: one tall mass from the withers down over the top of the front leg, so the leg grows out of the body (no ledge)
+        parts.append(E(f"Shoulder_{s}", (0.076 * s, -0.150, 0.318), (0.066, 0.098, 0.118), 22, 16))
+        parts.append(E(f"Haunch_{s}", (0.072 * s, 0.176, 0.268), (0.094, 0.126, 0.128), 24, 18))
+        parts.append(E(f"Elbow_{s}", (0.090 * s, -0.140, 0.205), (0.036, 0.038, 0.044), 14, 10))
     parts.append(create_tube("Neck", NECK_PTS, NECK_RAD, segs=20))
 
     def head_deform(p, u):
@@ -368,10 +391,10 @@ def build_body_parts():
         s = g["side"]
         if g["front"]:
             pts = [g["top"], g["mid"], g["low"], Vector((g["top"].x, -0.204, 0.027))]
-            rad = [0.058, 0.046, 0.037, 0.038]
+            rad = [0.064, 0.049, 0.038, 0.038]
         else:
             pts = [g["top"], g["mid"], g["low"], Vector((g["paw"].x, 0.190, 0.027))]
-            rad = [0.077, 0.054, 0.038, 0.039]
+            rad = [0.086, 0.061, 0.040, 0.039]
         parts.append(create_tube(f"Leg_{key}", pts, rad, segs=16))
         # 12-10 (L2b): a smaller paw block and four toe lobes set further forward (PAW_TOE_Y) and spread (PAW_TOE_DX): the lobes stand out of the
         # paw's outline instead of melting into it in the remesh, so the front of each paw reads as toes
@@ -381,7 +404,12 @@ def build_body_parts():
             outer = abs(dx) > 0.02
             parts.append(E(f"Toe_{key}_{i}", (g["paw"].x + dx, toe_y + (0.007 if outer else 0.0), 0.0160),
                            (0.0100, 0.0150, 0.0125), 12, 8))
-    parts.append(create_tube("Tail", TAIL_PTS, TAIL_RAD, segs=16))
+    # 12-10 (L3): the tail is a smooth curve with a rounded tip (the bones and weights still use the seven TAIL_PTS)
+    tp, tr = smooth_path(TAIL_PTS, TAIL_RAD, sub=5)
+    tip_dir = (tp[-1] - tp[-2]).normalized()
+    tp += [tp[-1] + tip_dir * 0.012, tp[-1] + tip_dir * 0.022]
+    tr += [TAIL_RAD[-1] * 0.82, TAIL_RAD[-1] * 0.48]
+    parts.append(create_tube("Tail", tp, tr, segs=16))
     return parts
 
 
@@ -481,6 +509,43 @@ def _paw_preview(body, out_dir):
     log("paw preview written", out_dir)
 
 
+def _body_preview(body, out_dir):
+    """LOU_BODY_PREVIEW=<dir>: render the body and head (ears on, no eyes, collar or paws pads) in the workbench from nine fixed views and stop, so the shape can be judged without a full build."""
+    scn = bpy.context.scene
+    scn.render.engine = "BLENDER_WORKBENCH"
+    scn.display.shading.light = "STUDIO"
+    scn.display.shading.color_type = "SINGLE"
+    scn.display.shading.single_color = (0.80, 0.72, 0.60)
+    scn.render.resolution_x, scn.render.resolution_y = 640, 480
+    cam_data = bpy.data.cameras.new("bv")
+    cam = bpy.data.objects.new("bv", cam_data)
+    scn.collection.objects.link(cam)
+    scn.camera = cam
+    bc = Vector((0.0, 0.0, 0.29))
+    hc = HEAD_C + Vector((0.0, -0.02, 0.0))
+    views = {
+        "side": (bc, Vector((1.70, 0.0, 0.0)), 50),
+        "front": (bc, Vector((0.0, -1.70, 0.05)), 50),
+        "rear": (bc, Vector((0.0, 1.70, 0.05)), 50),
+        "q34": (bc, Vector((1.15, -1.15, 0.30)), 50),
+        "q34r": (bc, Vector((1.15, 1.15, 0.30)), 50),
+        "top": (bc, Vector((0.0, -0.001, 1.9)), 50),
+        "headFront": (hc, Vector((0.0, -0.80, 0.0)), 85),
+        "head34": (hc, Vector((0.42, -0.58, 0.05)), 85),
+        "headSide": (hc, Vector((0.80, 0.0, 0.0)), 85),
+    }
+    only = os.environ.get("LOU_BODY_VIEWS")
+    for name, (tgt, off, lens) in views.items():
+        if only and name not in only.split(","):
+            continue
+        cam_data.lens = lens
+        cam.location = tgt + off
+        cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+        scn.render.filepath = os.path.join(out_dir, f"bv-{name}.png")
+        bpy.ops.render.render(write_still=True)
+    log("body preview written", out_dir)
+
+
 def carve_toes(body):
     """12-10 (L2b): the voxel remesh and smoothing round the four toe lobes of every paw into one stump. Cut a short groove between
     neighbouring toes (three per paw, running back from the tip of the paw) so each paw reads as four toes. Done on the remeshed skin so the
@@ -514,8 +579,34 @@ def carve_toes(body):
     log("toes carved", len(moves))
 
 
+BIG_FORMS = ("Torso", "Chest", "BellyPouch", "NeckBase", "Shoulder_", "Haunch_", "Elbow_", "Neck", "Leg_")
+
+
+def blend_big_forms(parts):
+    """12-10 (L3): the large forms (torso, chest, shoulders, haunches, belly, neck, legs) are fused and smoothed hard at a coarse resolution first, so the creases where the
+    ellipsoids meet melt into one body (a shoulder that runs into the leg, a thigh into the flank). The fine parts (head, face, paws, toes, tail) are added after and keep their detail."""
+    big = [o for o in parts if o.name.startswith(BIG_FORMS)]
+    fine = [o for o in parts if not o.name.startswith(BIG_FORMS)]
+    blob = join(big, "BigForms")
+    activate(blob)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    rem = blob.modifiers.new("BigRemesh", "REMESH")
+    rem.mode = "VOXEL"
+    rem.voxel_size = 0.0060
+    apply_mod(blob, rem)
+    lap = blob.modifiers.new("BigLap", "LAPLACIANSMOOTH")
+    lap.lambda_factor = 1.0
+    lap.iterations = 40
+    lap.use_volume_preserve = True
+    lap.use_normalized = True
+    apply_mod(blob, lap)
+    log("big forms fused and smoothed", len(blob.data.polygons))
+    return [blob] + fine
+
+
 def build_body():
     parts = build_body_parts()
+    parts = blend_big_forms(parts)
     body = join(parts, "CatBody")
     activate(body)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -603,6 +694,9 @@ def build_body():
     body = join([body] + ear_objs, "CatBody")
     set_smooth(body)
     log("body + ears", len(body.data.polygons), "tris")
+    if os.environ.get("LOU_BODY_PREVIEW"):
+        _body_preview(body, os.environ["LOU_BODY_PREVIEW"])
+        raise SystemExit
     return body, ears
 
 
