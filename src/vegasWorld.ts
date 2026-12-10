@@ -9,7 +9,7 @@ import { buildCrossRoads } from './world/crossRoads';
 import { buildStreetShops } from './world/streetShops';
 import { buildFrontageShops } from './world/frontageShops';
 import { buildStreetLife } from './world/streetLife';
-import { CigPickup, DEFAULT_ZONE_NAME, GamblingSpot, INDOOR_ZONE, PlatformBox, ShopSpot, viewer, WorldBuilder } from './world/builder';
+import { CigPickup, DEFAULT_ZONE_NAME, GamblingSpot, INDOOR_ZONE, PlatformBox, ShopSpot, updateViewFrustum, viewer, WorldBuilder } from './world/builder';
 import { buildEastSide } from './world/eastSide';
 import type { RestaurantDef } from './world/food';
 import { buildFoodAndShops } from './world/foodAndShops';
@@ -101,6 +101,8 @@ export interface VegasWorldContext {
   unlockVip: () => void;
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
+  /** How many instanced far cars the Boulevard's traffic stream drives (graphicsTiers.ts `farCars`; 0 on a phone or tablet). */
+  setFarTraffic: (n: number) => void;
   update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => void;
   /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
   captureSim: () => void;
@@ -435,6 +437,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       }
     }
     viewer.cam.copy(camera.position);
+    updateViewFrustum(camera);
     viewer.sun.copy(sunDir);
     viewer.cat.copy(focus);
     for (const fn of b.updaters) fn(dt, elapsed, night);
@@ -499,6 +502,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       return name === DEFAULT_ZONE_NAME && !streaming.meta.idle() ? (streaming.meta.zoneAt(x, z) ?? name) : name;
     },
     unlockVip,
+    setFarTraffic: strip.setFarTraffic,
     setDrawDistance: (s) => {
       drawScale = s;
       fx.setDensity(s < 0.7 ? 0.45 : 1);

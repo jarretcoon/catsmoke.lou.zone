@@ -80,6 +80,14 @@ export interface LightAnchor {
   night: number;
 }
 
+const viewProj = new THREE.Matrix4();
+/** Refresh `viewer.frustum` from the camera (once a frame, with `viewer.cam`). */
+export function updateViewFrustum(camera: THREE.Camera): void {
+  camera.updateMatrixWorld();
+  viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  viewer.frustum.setFromProjectionMatrix(viewProj);
+}
+
 /**
  * Where the camera and the cat are, refreshed every frame just before the `every(...)` updaters run.
  * Use it to hide interiors and dynamic dressing nobody can see (things added straight to `b.scene`
@@ -87,6 +95,8 @@ export interface LightAnchor {
  */
 export const viewer = {
   cam: new THREE.Vector3(),
+  /** What the camera sees (as of the last frame, refreshed with `cam` by `updateViewFrustum`): for dressing that culls itself instance by instance. */
+  frustum: new THREE.Frustum(),
   /** A unit vector toward the sun (kept just above the horizon at night): the Sphere's skin is lit by it. */
   sun: new THREE.Vector3(0, 1, 0),
   cat: new THREE.Vector3(),

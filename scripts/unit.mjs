@@ -15,6 +15,7 @@ import { moveCat } from '../src/catPhysics.ts';
 import * as U from '../src/world/usable.ts';
 import * as SL from '../src/world/sphereSiteLayout.ts';
 import * as SE from '../src/world/seats.ts';
+import * as FLOW from '../src/world/stripFlow.ts';
 
 let passed = 0;
 const failed = [];
@@ -1428,6 +1429,87 @@ test('a crash that knocks a car sideways does not signal, and neither does a jum
   const small = TS.newSignal(-1.75, 0, 0);
   TS.stepSignal(small, 0.016, -1.4, -1.75, 0, 0, 0, true); // a lane shift of 0.35 m is not a change
   assert.equal(small.side, 0);
+});
+
+
+// ---------------------------------------------------------------- the Boulevard's far-car stream (src/world/stripFlow.ts)
+test('the stream mix: per twenty cars 10 sedans, 5 SUVs, 4 taxis (two orange, two white) and 1 van, and no lane is all cabs', () => {
+  const count = (f) => FLOW.MIX.filter(f).length;
+  assert.equal(FLOW.MIX.length, 20);
+  assert.equal(count((m) => m.kind === 'sedan'), 10);
+  assert.equal(count((m) => m.kind === 'suv'), 5);
+  assert.equal(count((m) => m.kind === 'van'), 1);
+  assert.equal(count((m) => m.kind === 'taxi' && m.color === FLOW.CAB_ORANGE), 2);
+  assert.equal(count((m) => m.kind === 'taxi' && m.color === 0xf2f2f0), 2);
+  const cabLanes = new Set(FLOW.MIX.map((m, i) => (m.kind === 'taxi' ? FLOW.laneOf(i) : -1)).filter((l) => l >= 0));
+  assert.equal(cabLanes.size, 4, 'the four cabs sit in four different lanes');
+  assert.ok(FLOW.MIX.every((m) => m.kind === 'taxi' || m.kind === 'van' || (m.kind === 'sedan' ? m.model === 0 : m.model === 1)), 'taxis and sedans use the sedan model, SUVs the SUV');
+  assert.equal(FLOW.takeColor({ model: 0, kind: 'taxi', color: FLOW.CAB_ORANGE }), 0xf4c430, 'a stolen orange cab is built from the cab yellow of the full taxi');
+});
+
+test('the stream lanes are the through lanes of the Boulevard, the way the full cars drive them (south on the west side)', () => {
+  assert.deepEqual(FLOW.FAR_LANES.map((l) => [l.x, l.dir]), [[-3.1, 1], [-6.5, 1], [3.1, -1], [6.5, -1]]);
+});
+
+test('each car drives in its own window of 120 to 300 m around the camera, spread evenly, cut at the ends of the street', () => {
+  const w = Array.from({ length: 160 }, (_, i) => FLOW.windowHalf(i));
+  assert.ok(w.every((h) => h >= 120 && h <= 300), 'always between 120 and 300 m');
+  near(w.reduce((a, b) => a + b, 0) / w.length, 210, 6, 'the average window');
+  assert.ok(w.filter((h) => h < 180).length > 30 && w.filter((h) => h > 240).length > 30, 'short and long windows both');
+  assert.deepEqual(FLOW.windowBounds(0, -996, 960, 200), [-200, 200]);
+  assert.deepEqual(FLOW.windowBounds(-900, -996, 960, 200), [-992, -700]);
+  assert.deepEqual(FLOW.windowBounds(950, -996, 960, 200), [750, 956]);
+});
+
+
+test('night fills the stream and day thins it, never below 55 %', () => {
+  assert.equal(FLOW.activeCount(100, 1), 100);
+  assert.equal(FLOW.activeCount(100, 0), 55);
+  assert.ok(FLOW.activeCount(160, 0.5) > FLOW.activeCount(160, 0.2));
+  assert.equal(FLOW.activeCount(0, 1), 0);
+});
+
+test('a fresh start puts the cars in the same places every time, each in its own window, at least 9 m apart', () => {
+  const wins = Array.from({ length: 25 }, (_, k) => { const h = FLOW.windowHalf(k * 4); return [-h, h]; });
+  const a = FLOW.seedWindows(wins, 77);
+  assert.deepEqual(a, FLOW.seedWindows(wins, 77));
+  assert.notDeepEqual(a, FLOW.seedWindows(wins, 78));
+  assert.equal(a.length, 25);
+  const sorted = [...a].sort((x, y) => x - y);
+  for (let i = 1; i < sorted.length; i++) assert.ok(sorted[i] - sorted[i - 1] >= 9 - 1e-9, 'a car length of room');
+  a.forEach((p, k) => assert.ok(p >= wins[k][0] && p <= wins[k][1] + 9 * 25, 'in its window (a pushed car may sit a little past the end)'));
+  assert.deepEqual(FLOW.seedWindows([], 1), []);
+  // thickest near the camera: more cars within 100 m of it than between 200 and 300 m
+  const near100 = a.filter((p) => Math.abs(p) < 100).length, far = a.filter((p) => Math.abs(p) > 200).length;
+  assert.ok(near100 >= far, 'denser near the camera (' + near100 + ' within 100 m, ' + far + ' beyond 200 m)');
+});
+
+
+test('the stream drives by the rules of the full cars: it stops 2.5 m behind a stopped car and ahead of a red light, and runs free otherwise', () => {
+  assert.equal(FLOW.targetSpeed(12, Infinity, 2.5, Infinity), 12);
+  assert.equal(FLOW.targetSpeed(12, Infinity, 2.5, 2.5), 0, 'bumper to bumper at 2.5 m: stopped');
+  assert.ok(FLOW.targetSpeed(12, Infinity, 2.5, 8) > 0 && FLOW.targetSpeed(12, Infinity, 2.5, 8) < 12, 'easing off for a car ahead');
+  assert.equal(FLOW.targetSpeed(12, 2.5, 2.5, Infinity), 0, 'nose at a red light: stopped');
+  assert.equal(FLOW.targetSpeed(12, 60, 2.5, Infinity), 12, 'a light far ahead changes nothing');
+});
+
+test('night is stop-and-go: the slow stretches dip to a fifth of the free speed and travel up the street, the day barely moves', () => {
+  let lowest = 1;
+  for (let z = -300; z < 300; z += 5) lowest = Math.min(lowest, FLOW.jamFactor(z, 0, 1, 0, 1));
+  assert.ok(lowest < 0.3 && lowest > 0.15, 'the slowest stretch at night: ' + lowest.toFixed(2));
+  assert.equal(FLOW.jamFactor(10, 0, 1, 0, 0), 1, 'no waves by day');
+  // a southbound wave moves north (up the street, against the flow): the slow spot at t is where the car will be at ... earlier z later
+  const slowAt = (t) => { let bz = 0, bv = 2; for (let z = -95; z < 95; z += 1) { const v = FLOW.jamFactor(z, t, 1, 0, 1); if (v < bv) { bv = v; bz = z; } } return bz; };
+  assert.ok(slowAt(20) < slowAt(0), 'the southbound slow stretch drifts north');
+});
+
+test('a car on the brakes lights its brake lamps and lets them go again', () => {
+  let level = 0;
+  for (let i = 0; i < 10; i++) level = FLOW.brakeLevel(level, 8 - i * 0.5, 8 - (i + 1) * 0.5, 2, 1 / 60 * 6);
+  assert.ok(level > 0.9, 'slowing down: lit');
+  for (let i = 0; i < 60; i++) level = FLOW.brakeLevel(level, 11, 11, 11, 1 / 60);
+  assert.ok(level < 0.05, 'back at speed: dark');
+  assert.ok(FLOW.brakeLevel(0, 0.3, 0.3, 0, 0.5) > 0.5, 'stopped at the lights: still lit');
 });
 
 if (failed.length) {

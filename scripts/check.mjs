@@ -347,6 +347,55 @@ try {
     } catch (e) {
       failures.push(`the unstick check crashed: ${e.message.split('\n')[0]}`);
     }
+
+    // The Boulevard's far-car stream (src/world/stripFarTraffic.ts, at High and up on a desktop): every car in it must be a real car Lou can take.
+    // Walks him up to eight of them at random (a seeded pick) and presses G: each must turn into the full car, taken from where it stood.
+    try {
+      if (await page.evaluate(() => document.querySelector('.intro')?.hidden === false)) await page.keyboard.press('Escape');
+      await page.evaluate(() => {
+        const g = window.__game;
+        g.world.setTimePreset('night');
+        g.tp(10, 0.3, -60);
+        g.advance(4);
+      });
+      let seed = 903;
+      const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const wanted = 8;
+      let taken = 0;
+      const lost = [];
+      for (let k = 0; k < wanted; k++) {
+        const pick = await page.evaluate((r) => {
+          const g = window.__game;
+          const cars = g.farCars.filter((f) => f.src.live && !f.hidden && !f.taken && Math.abs(f.x) < 12 && f.speed < 40);
+          // a car of the stream: it sits in one of the four through lanes
+          const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
+          if (!lanes.length) return null;
+          const f = lanes[Math.floor(r * lanes.length)];
+          g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
+          g.advance(0.02);
+          return { x: f.x, z: f.z, kind: f.kind };
+        }, rnd());
+        if (!pick) {
+          lost.push(`#${k + 1}: no stream car to walk to`);
+          continue;
+        }
+        await page.keyboard.press('g');
+        const res = await page.evaluate(() => {
+          const g = window.__game;
+          const car = g.world.trafficVehicles.find((c) => c.hijacked);
+          return { active: !!g.driving.active, far: !!(car && car.far), taken: !!(car && car.far && car.far.taken), kind: car && car.kind };
+        });
+        if (res.active && res.far && res.taken) taken++;
+        else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
+        if (res.active) await page.keyboard.press('g');
+        await page.evaluate(() => window.__game.advance(0.5));
+      }
+      for (const l of lost) failures.push(`Boulevard far-car stream: ${l}. Every car in it must be a real car Lou can steal (src/world/stripFarTraffic.ts, carPool.ts promoteFarCar).`);
+      await page.evaluate(() => window.__game.resetSim());
+      console.log(`stream steal: ${taken} of ${wanted} random stream cars were taken as real cars`);
+    } catch (e) {
+      failures.push(`the Boulevard stream steal check crashed: ${e.message.split('\n')[0]}`);
+    }
   }
 
   // ---------------------------------------------------------------- 5. usable (shard 1 only: it is about the world, not a view)
