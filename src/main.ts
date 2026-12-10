@@ -48,6 +48,7 @@ import { TrafficBrakeLights } from './trafficBrakeLights';
 import { toMph } from './driveGovernor';
 import { RestaurantSystem } from './restaurants';
 import { BoutiqueController, CatWardrobe, cosmeticById, swagFor } from './cosmetics';
+import { CarryProps } from './carryProps';
 import { GoalTracker } from './goals';
 import { hasPerk, legacyMult } from './legend';
 import { LegendUi } from './legendUi';
@@ -522,7 +523,13 @@ function wearCosmetic(cid: CosmeticId): string | null {
   goals.check(S);
   return equipped.includes(cid) ? `Wearing the ${def.name}. Swag ${swag()}.` : `Took off the ${def.name}.`;
 }
+/** Buy something: apply it, and if he would use it (a drink, chips, a shot, a lighter) he holds it up for a moment once the dialog is closed. */
 function applyAbcItem(item: AbcItem): { ok: boolean; msg: string } {
+  const res = applyAbcItemCore(item);
+  if (res.ok) carryProps.queue(item);
+  return res;
+}
+function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
   // the LINQ Promenade shops, bars and counters (shopCatalogs.ts)
   if (item.fx)
     return applyShopFx(item, {
@@ -672,6 +679,8 @@ const boutique = new BoutiqueController(sfx, {
   onOutcome: (msg) => showToast(msg),
 });
 
+/** What Lou holds up for a moment after a purchase (carryProps.ts); played in the frame loop once nothing else owns his paws. */
+const carryProps = new CarryProps(); // what Lou holds up for a moment after a purchase (not the run `carry` of startGame)
 const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   getCash: () => S.cash,
   spend: (n) => {
@@ -949,6 +958,8 @@ loadLou().then(
     catLook = new CatLook(model);
     restaurants.burger.position.set(0, 0.5, 0.76); // in front of his muzzle, low: his face stays in view from the side and from behind
     catHolder.add(restaurants.burger);
+    carryProps.root.position.set(0, 0.6, 0.72); // the same spot as his burger, a little higher: the thing he holds up for a moment after a purchase
+    catHolder.add(carryProps.root);
     wardrobe = new CatWardrobe(model);
     wardrobe.apply(S.cosmetics.equipped);
     motion.attach(model, gltf.animations);
@@ -2611,6 +2622,7 @@ function step(now: number, render = true): void {
   for (const t of crowd.guards) if (t.mesh.visible && hiddenIndoors(t.mesh.position.x, t.mesh.position.z)) t.mesh.visible = false;
 
   const seatAt = restaurants.update(dt, elapsed, catHolder.position);
+  carryProps.update(dt, !started || !!seatAt || restaurants.burger.visible || driving.active || anyDialogOpen());
   if (seatAt && started) {
     const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => keys.has(k));
     if (moving) restaurants.getUp();
@@ -3028,6 +3040,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     wardrobe: () => wardrobe,
     /** Dev-only: the burger Lou holds while he eats (its parent is catHolder). */
     burger: restaurants.burger,
+    /** Dev-only: the prop Lou holds up after a purchase (carry.play(kind) shows one now). */
+    carry: carryProps,
     /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
     restaurants,
     world,
