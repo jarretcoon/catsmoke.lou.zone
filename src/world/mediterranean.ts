@@ -6,15 +6,15 @@
 // balconied cream and ochre fronts, and S2-D's street photos: white plaster, small windows, striped awnings). What is copied: the tile skirt round the roof, the arch rhythm of the ground floor, the iron
 // balconies on the upper floors, the dome, belfry and finials of the towers, tile and Mission-parapet pavilions on the roofline, striped awnings, window surrounds (the shared `med` picture).
 // What is not: the carved plaster mouldings and the spiral columns of the finest fronts.
-import { addBox, lin, part, ringArea } from './buildingGen.ts';
+import { addBox, inRing, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Part, Parts, Ring } from './buildingGen.ts';
 import { planBays } from './medBays.ts';
 import type { BayType } from './medBays.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
 export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
-/** Flat roofs seen from above are white and cream membrane (the 2018 aerial); only the street fronts carry tile. */
-export const MED_FLAT_ROOFS = [0xd9d4c8, 0xcfc9ba, 0xe0dcd2] as const;
+/** Flat roofs seen from above are warm cream-tan membrane (the 2018 oblique aerial, notes references S2/town-square-las-vegas/08: the roofs sample (195,176,140) in shade to (221,215,194) on the white boxes, never the cold grey-white they were; they render about 7% brighter than their colour); only the street fronts carry tile. */
+export const MED_FLAT_ROOFS = [0xc9b992, 0xbfae88, 0xd0c4a0] as const;
 /** Barrel tile: terracotta, three shades. */
 export const MED_TILES = [0xb4532d, 0xa8492a, 0xbf5d33] as const;
 /** The street fronts of Town Square change colour every few bays: mostly white plaster (the photos: the long fronts are white and cream with a tile band), butter, peach and ochre now and then, brown and sage rarely. */
@@ -1117,6 +1117,106 @@ const hash01 = (a: number, b: number): number => {
   const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
   return s - Math.floor(s);
 };
+
+/** What stands on a Town Square flat roof: grey air-handling units, dark vent stacks and glass skylights (the 2018 aerial: every roof is stippled with them). */
+const ROOF_UNIT_COLS = [0xa7a59e, 0x95948f, 0xb4b1a8, 0x8d8d8d] as const;
+const ROOF_VENT = 0x5b5d61;
+const ROOF_SKYLIGHT = 0x3d4852;
+const ROOF_SKYLIGHT_FRAME = 0xd0ccc0;
+/** One air-handling unit to every 230 m2 of roof, one skylight to every 480 m2, 2.5 m clear of every wall, and few enough that the biggest roof stays under 40 and 16. */
+const ROOF_UNIT_M2 = 230;
+const ROOF_SKYLIGHT_M2 = 480;
+const ROOF_CLEAR_M = 2.5;
+
+/**
+ * The clutter on a flat roof (S2-N): the aerials (notes references S2/town-square-las-vegas 07 and 08) show every roof stippled with grey units, vent stacks and rows of skylights, not a blank slab.
+ * `ring` is the footprint, `H` the roof height. Positions come from a hash of the building's own corners (never the random stream, so nothing else on the block moves), laid in the frame of the
+ * longest wall, each box `ROOF_CLEAR_M` clear of every wall and clear of the last. Boxes only, in the `gear` and `steel` parts the kit already has. Returns how many were placed.
+ */
+export function addRoofUnits(parts: Parts, ring: Ring, H: number): number {
+  const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
+  const area = Math.abs(ringArea(ring));
+  if (H < 4 || area < 250) return 0;
+  let best = 0;
+  let yaw = 0;
+  let sx = 0;
+  let sz = 0;
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i];
+    const b = r[(i + 1) % r.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > best) {
+      best = len;
+      yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+    sx += a[0];
+    sz += a[1];
+  }
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const q of r) {
+    const u = q[0] * c + q[1] * s;
+    const v = -q[0] * s + q[1] * c;
+    minU = Math.min(minU, u);
+    maxU = Math.max(maxU, u);
+    minV = Math.min(minV, v);
+    maxV = Math.max(maxV, v);
+  }
+  const placed: { x: number; z: number; r: number }[] = [];
+  const gear = part(parts, 'gear');
+  const steel = part(parts, 'steel');
+  const tryPlace = (k: number, w: number, d: number): [number, number] | null => {
+    const rad = Math.hypot(w, d) / 2;
+    for (let t = 0; t < 24; t++) {
+      const u = minU + (maxU - minU) * hash01(sx + k * 7.13 + t * 1.91, sz + k * 3.7);
+      const v = minV + (maxV - minV) * hash01(sz * 0.5 + k * 5.3 + t * 2.3, sx * 0.7 + k * 1.1);
+      const x = u * c - v * s;
+      const z = u * s + v * c;
+      const hw = w / 2 + ROOF_CLEAR_M;
+      const hd = d / 2 + ROOF_CLEAR_M;
+      const corner = (lx: number, lz: number): [number, number] => [x + lx * c - lz * s, z + lx * s + lz * c];
+      if (![corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd), corner(0, -hd), corner(0, hd), corner(-hw, 0), corner(hw, 0)].every((p) => inRing(p, r))) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + rad + 1.5)) continue;
+      placed.push({ x, z, r: rad });
+      return [x, z];
+    }
+    return null;
+  };
+  const nUnits = Math.min(40, Math.floor(area / ROOF_UNIT_M2));
+  const nSky = Math.min(16, Math.floor(area / ROOF_SKYLIGHT_M2));
+  let n = 0;
+  for (let k = 0; k < nUnits; k++) {
+    const kind = hash01(sx + k * 2.3, sz + k * 9.1);
+    if (kind < 0.15) {
+      // a vent stack
+      const at = tryPlace(k, 0.5, 0.5);
+      if (!at) continue;
+      addBox(steel, at[0], H, at[1], 0.5, 1.2 + 0.8 * hash01(k, sx), 0.5, yaw, lin(ROOF_VENT));
+    } else {
+      const big = kind > 0.8;
+      const w = big ? 3.6 : 1.8 + 1.4 * hash01(k * 1.7, sz);
+      const d = big ? 2.2 : 1.2 + 0.8 * hash01(sx, k * 2.9);
+      const h = big ? 1.5 : 0.9 + 0.5 * hash01(k * 3.1, sx + sz);
+      const at = tryPlace(k, w, d);
+      if (!at) continue;
+      addBox(gear, at[0], H, at[1], w, h, d, yaw, lin(ROOF_UNIT_COLS[Math.floor(hash01(k * 5.1, sx - sz) * ROOF_UNIT_COLS.length) % ROOF_UNIT_COLS.length]));
+    }
+    n++;
+  }
+  for (let k = 0; k < nSky; k++) {
+    const at = tryPlace(100 + k, 3.2, 1.6);
+    if (!at) continue;
+    // a low frame with dark glass on it
+    addBox(steel, at[0], H, at[1], 3.2, 0.25, 1.6, yaw, lin(ROOF_SKYLIGHT_FRAME));
+    addBox(steel, at[0], H + 0.25, at[1], 2.8, 0.1, 1.2, yaw, lin(ROOF_SKYLIGHT));
+    n++;
+  }
+  return n;
+}
 
 /**
  * Street fronts as rows of different bays (S2-E, `medBays.ts`): along each front wall of 14 m or more on a building of 8 m or more, the wall is cut into bays of 6 to 14 m; each takes a type
