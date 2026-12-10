@@ -307,30 +307,6 @@ test('S2-14 a retail pad gets a flat canopy over each wall long enough for a sho
   assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
 });
 
-test('S2-18 a retail pad front is a row of black-framed shop bays (a pair of doors in the middle one), the Tommy Bahama wall is stacked stone and carries the marlin, nothing is drawn on a short jog', () => {
-  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
-  const street = [{ pts: [[-30, -6], [50, -6]] }];
-  const plain = new Map();
-  const nPlain = addPadFronts(plain, ring, 5.2, street, false);
-  const stone = new Map();
-  const nStone = addPadFronts(stone, ring, 5.2, street, true);
-  assert.ok(nPlain > 40, 'bays on every wall of 8 m or more');
-  assert.ok(nStone > nPlain + 200, 'stacked stone is hundreds of quads');
-  assert.deepEqual([...plain.keys()].sort(), ['paint', 'shopglass'], 'flat colour on two existing parts, no new one');
-  assert.deepEqual([...stone.keys()].sort(), ['paint', 'shopglass']);
-  assert.equal(addPadFronts(new Map(), [[0, 0], [7, 0], [7, 5], [0, 5]], 5.2, street, true), 0, 'walls under 8 m get none');
-  const again = new Map();
-  addPadFronts(again, ring, 5.2, street, true);
-  assert.deepEqual(again.get('paint').pos, stone.get('paint').pos, 'the same every time');
-  for (const part of stone.values()) assert.ok(part.pos.every(Number.isFinite) && part.uv.every((v) => v === 0), 'finite, no picture coordinates');
-  const ys = stone.get('paint').pos.filter((_, i) => i % 3 === 1);
-  assert.ok(Math.max(...ys) <= 5.2 + 1e-6 && Math.min(...ys) >= 0, 'nothing above the roofline or below the ground');
-  const cols = new Set();
-  const c = stone.get('paint').col;
-  for (let i = 0; i < c.length; i += 3) cols.add(c[i].toFixed(3) + c[i + 1].toFixed(3) + c[i + 2].toFixed(3));
-  assert.ok(cols.size >= 8, 'six stone tones, the frame, the brass and the apparel are not one colour');
-});
-
 test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of fan fronds, finite, small, and the same every time', () => {
   for (const [h, seed] of [[8, 3], [10, 417], [12, 999]]) {
     const p = fanPalm(h, seed);
@@ -385,4 +361,28 @@ test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pa
   for (const w of water) assert.ok(plan.balustrade.x1 <= w.x0 || plan.balustrade.z < w.z0 - 0.4 || plan.balustrade.z > w.z1, 'the balustrade stops short of the water');
   // the other district has no park: no plan
   assert.equal(plazaPlan(all.filter((a) => a.tags.leisure !== 'park')), null);
+});
+
+test('S2-18 a retail pad front is a row of black-framed shop bays (a pair of doors in the middle one), the Tommy Bahama wall is stacked stone and carries the marlin, nothing is drawn on a short jog', () => {
+  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
+  const street = [{ pts: [[-30, -6], [50, -6]] }];
+  const plain = new Map();
+  const nPlain = addPadFronts(plain, ring, 5.2, street, false);
+  const stone = new Map();
+  const nStone = addPadFronts(stone, ring, 5.2, street, true);
+  assert.ok(nPlain > 40, 'bays on every wall of 8 m or more');
+  assert.ok(nStone > nPlain + 200, 'stacked stone is hundreds of quads');
+  assert.deepEqual([...plain.keys()].sort(), ['paint', 'shopglass'], 'flat colour on two existing parts, no new one');
+  assert.deepEqual([...stone.keys()].sort(), ['paint', 'shopglass']);
+  assert.equal(addPadFronts(new Map(), [[0, 0], [7, 0], [7, 5], [0, 5]], 5.2, street, true), 0, 'walls under 8 m get none');
+  const again = new Map();
+  addPadFronts(again, ring, 5.2, street, true);
+  assert.deepEqual(again.get('paint').pos, stone.get('paint').pos, 'the same every time');
+  for (const part of stone.values()) assert.ok(part.pos.every(Number.isFinite) && part.uv.every((v) => v === 0), 'finite, no picture coordinates');
+  const ys = stone.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...ys) <= 5.2 + 1e-6 && Math.min(...ys) >= 0, 'nothing above the roofline or below the ground');
+  const cols = new Set();
+  const c = stone.get('paint').col;
+  for (let i = 0; i < c.length; i += 3) cols.add(c[i].toFixed(3) + c[i + 1].toFixed(3) + c[i + 2].toFixed(3));
+  assert.ok(cols.size >= 8, 'six stone tones, the frame, the brass and the apparel are not one colour');
 });
