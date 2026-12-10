@@ -259,6 +259,7 @@ function applyQuality(): void {
     composer.addPass(output);
   }
   world.setDrawDistance(tier.drawDistance);
+  world.setFarTraffic(deviceClass() === 'desktop' ? tier.farCars : 0); // the Boulevard's traffic stream: desktop-class devices only, none on a phone or tablet at any level
   dynCullScale = tier.dynCull;
   viewer.crowdScale = tier.crowd;
   setFurQuality(quality);

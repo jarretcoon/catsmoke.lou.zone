@@ -17,6 +17,7 @@ import { placed } from './signKit';
 import { StreetGlow } from './streetGlow';
 import { addGroundDetail, updateGroundDetail } from './groundDetail';
 import { buildSpanBridges } from './stripBridges';
+import { createFarTraffic } from './stripFarTraffic';
 import { looksUsable } from './usable';
 import { skybridgeLift } from './skybridgeLift';
 import {
@@ -241,6 +242,8 @@ export interface StripResult {
   honkNear: (x: number, z: number, range?: number) => boolean;
   /** A crash at (x, z): the cars near it brake hard for a moment. */
   panic: (x: number, z: number) => void;
+  /** How many instanced far cars the Boulevard's stream drives (0 = none; the graphics level and the device decide). */
+  setFarTraffic: (n: number) => void;
 }
 
 /** Current RTC Deuce: metallic-gold Enviro500 double-decker. */
@@ -750,6 +753,9 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     return best;
   };
 
+  /** The Boulevard's far-car stream (stripFarTraffic.ts): nothing is built until a graphics level asks for it (`setFarTraffic`). */
+  const farTraffic = createFarTraffic(b, { cars, buses, nextStop, north: STRIP.north, south: STRIP.south });
+
   /** A car stuck behind a stopped one pulls into the nearest free lane of its own direction (never into a lane with a car or a bus alongside). */
   const changeLane = (c: TrafficCar, pos: number): void => {
     const sign = c.dir === 1 ? -1 : 1;
@@ -786,6 +792,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
         const along = (bus.mesh.position.z - pos) * c.dir;
         if (along > -(c.halfLen + bus.halfLen + 2) && along < c.halfLen + bus.halfLen + 12) clear = false;
       }
+      if (clear && farTraffic.busy(x, pos, c.dir, c.halfLen + 2, c.halfLen + 9)) clear = false; // a stream car alongside
       if (clear) {
         c.laneX = x;
         c.bumped = true;
@@ -833,6 +840,17 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
           leadGap = gap;
         }
         if (gap > 0 && gap < 14) target = Math.min(target, Math.max(0, (gap - 2.5) * 1.2));
+      }
+      // the stream's cars (the instanced far cars on the through lanes) are cars ahead too
+      let farGap = Infinity;
+      let farSpeed = 0;
+      if (c.axis === 'z') {
+        const fl = farTraffic.leadOf(c.laneX, c.dir, pos);
+        if (fl) {
+          farGap = fl.gap - c.halfLen;
+          farSpeed = fl.speed;
+          if (farGap > 0 && farGap < 14) target = Math.min(target, Math.max(0, (farGap - 2.5) * 1.2));
+        }
       }
       // the trailer of a semi that is parked (or that Lou is towing) hangs behind its tractor and is no car of this list: it is just as solid, so stop behind it and then go round
       for (const o of cars) {
@@ -943,6 +961,11 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
             }
           }
         } else c.speed = 0;
+      }
+      if (farGap < Infinity && c.speed > 0 && c.speed * dt > Math.max(0, farGap - 0.05)) {
+        const limit = pos + c.dir * Math.max(0, farGap - 0.05);
+        next = c.dir === 1 ? Math.min(next, limit) : Math.max(next, limit);
+        c.speed = Math.min(c.speed, Math.max(0, farSpeed));
       }
       // knocked sideways by a crash: slide, then drift back into the lane (never further than a lane out)
       const lat = c.axis === 'z' ? c.mesh.position.x : c.mesh.position.z;
@@ -1123,7 +1146,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     return !!best && honk(best);
   };
 
-  return { buses, cars, panic, honkNear };
+  return { buses, cars, panic, honkNear, setFarTraffic: farTraffic.setCount };
 }
 
 /**

@@ -46,13 +46,18 @@ export interface Tier {
    * walkers and fewer people standing about, and none on the pedestrian bridges at Low.
    */
   crowd: number;
+  /**
+   * How many instanced far cars drive the Boulevard around the camera (stripFarTraffic.ts): the standing river of cars the real Strip is, one draw
+   * per model however many there are. Desktop-class devices only: a phone or a tablet gets none at any level (main.ts applyQuality).
+   */
+  farCars: number;
 }
 
 export const TIERS: Record<Quality, Tier> = {
-  low: { maxPixelRatio: 1, superSample: 1, shadows: false, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 0, drawDistance: 0.6, dynCull: 0.7, anisotropy: 0, ao: 0, crowd: 0.4 },
-  medium: { maxPixelRatio: 1.25, superSample: 1, shadows: true, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 2, drawDistance: 0.85, dynCull: 1, anisotropy: 0, ao: 0, crowd: 0.65 },
-  high: { maxPixelRatio: 2, superSample: 1, shadows: true, shadowSize: 2048, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 4, drawDistance: 1, dynCull: 1, anisotropy: 0, ao: 0, crowd: 1 },
-  ultra: { maxPixelRatio: 2, superSample: 1.25, shadows: true, shadowSize: 4096, shadowRadius: 2.2, shadowExtent: 95, shadowAhead: 40, msaa: 4, drawDistance: 1.6, dynCull: 1.4, anisotropy: 16, ao: 0.8, crowd: 1 },
+  low: { maxPixelRatio: 1, superSample: 1, shadows: false, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 0, drawDistance: 0.6, dynCull: 0.7, anisotropy: 0, ao: 0, crowd: 0.4, farCars: 0 },
+  medium: { maxPixelRatio: 1.25, superSample: 1, shadows: true, shadowSize: 1024, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 2, drawDistance: 0.85, dynCull: 1, anisotropy: 0, ao: 0, crowd: 0.65, farCars: 40 },
+  high: { maxPixelRatio: 2, superSample: 1, shadows: true, shadowSize: 2048, shadowRadius: 1, shadowExtent: 70, shadowAhead: 0, msaa: 4, drawDistance: 1, dynCull: 1, anisotropy: 0, ao: 0, crowd: 1, farCars: 100 },
+  ultra: { maxPixelRatio: 2, superSample: 1.25, shadows: true, shadowSize: 4096, shadowRadius: 2.2, shadowExtent: 95, shadowAhead: 40, msaa: 4, drawDistance: 1.6, dynCull: 1.4, anisotropy: 16, ao: 0.8, crowd: 1, farCars: 160 },
 };
 
 /** Dev/test: tweak Ultra's numbers live (`__tiers.ultra.superSample = 1`, then `__applyQuality()`). */
