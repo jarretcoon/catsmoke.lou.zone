@@ -1742,18 +1742,27 @@ def build_cig_and_vape(mat_brass):
     mat_cig_ash = make_mat("CigAsh", (0.34, 0.33, 0.34), roughness=0.95)
     mat_cig_ember = make_mat("CigEmber", (0.95, 0.25, 0.04), roughness=0.9, emission=(1.0, 0.36, 0.05), emission_strength=6.0)
     d = CIG_DIR
+    # 12-10 (L2a): the same cigarette (the lit end stays exactly where it was) but round (14 sides, was 10: up close it was an octagon), with a
+    # rounded mouth end on the filter, a paper that narrows a hair toward the burn, an ash with a swollen lip and a dome-ended ember.
+    # Same five meshes, same four materials + brass.
     p_filter = CIG_ROOT + d * 0.026
     p_gold = CIG_ROOT + d * 0.031
     p_paper = CIG_ROOT + d * 0.090
     p_ash = CIG_ROOT + d * 0.097
     p_ember = CIG_ROOT + d * 0.104
     parts = []
-    for name, a, b, r, mat in (("CigFilter", CIG_ROOT, p_filter, (0.0076, 0.0076), mat_cig_filter),
-                               ("CigGoldBand", p_filter, p_gold, (0.0077, 0.0077), mat_brass),
-                               ("CigPaper", p_gold, p_paper, (0.0074, 0.0073), mat_cig_paper),
-                               ("CigAsh", p_paper, p_ash, (0.0071, 0.0066), mat_cig_ash),
-                               ("CigEmber", p_ash, p_ember, (0.0065, 0.0048), mat_cig_ember)):
-        o = create_tube(name, [a, b], list(r), segs=10)
+
+    def along(*ts):
+        return [CIG_ROOT + d * t for t in ts]
+
+    for name, pts, radii, mat, sg in (
+        ("CigFilter", along(0.0, 0.0035, 0.026), (0.0060, 0.0074, 0.0076), mat_cig_filter, 14),
+        ("CigGoldBand", [p_filter, p_gold], (0.0077, 0.0077), mat_brass, 14),
+        ("CigPaper", along(0.031, 0.062, 0.090), (0.0074, 0.00735, 0.0072), mat_cig_paper, 14),
+        ("CigAsh", along(0.090, 0.0935, 0.097), (0.0071, 0.0074, 0.0066), mat_cig_ash, 14),
+        ("CigEmber", along(0.097, 0.1005, 0.104), (0.0066, 0.0060, 0.0045), mat_cig_ember, 14),
+    ):
+        o = create_tube(name, pts, list(radii), segs=sg)
         o.data.materials.append(mat)
         parts.append(o)
 
