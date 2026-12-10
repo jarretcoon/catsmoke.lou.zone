@@ -684,6 +684,44 @@ export function addModernPanels(parts: Parts, ring: Ring, wall: number, H: numbe
 }
 
 /**
+ * The elevation of a modern panel hotel (the Element by Westin in the photos S2/element-las-vegas-airport/09 and 10): on every long wall a stone-block plinth and, on each upper storey, a grey
+ * recessed band with a row of teal-tinted windows, each beside a dark louvre panel, between pale panel piers at the corners. Flat colour: the glass goes in the lit `shopglass` part (it
+ * glows at night), the rest in `paint`. The wall itself stays the plain panel colour. Returns the number of quads made.
+ */
+export function addPanelHotel(parts: Parts, ring: Ring, H: number, storeys: number): number {
+  const paint = part(parts, 'paint');
+  const glass = part(parts, 'shopglass');
+  const plinth = lin(0xcdc8bd);
+  const joint = lin(0xa9a49a);
+  const recess = lin(0x77797d);
+  const louvre = lin(0x3f3d3b);
+  const teal = lin(0x86aaa0);
+  const fh = H / storeys;
+  let n = 0;
+  for (const e of edgesOf(ring, [])) {
+    if (e.len < 8) continue;
+    const pt = (u: number, y: number, d: number): V3 => [e.ax + e.tx * u + e.nx * d, y, e.az + e.tz * u + e.nz * d];
+    const nn: V3 = [e.nx, 0, e.nz];
+    // the plinth: pale block course to 1.1 m with a joint every 0.55 m
+    quad(paint, [pt(0, 0, 0.05), pt(e.len, 0, 0.05), pt(e.len, 1.1, 0.05), pt(0, 1.1, 0.05)], nn, plinth);
+    quad(paint, [pt(0, 0.54, 0.06), pt(e.len, 0.54, 0.06), pt(e.len, 0.58, 0.06), pt(0, 0.58, 0.06)], nn, joint);
+    n += 2;
+    for (let k = 1; k < storeys; k++) {
+      const y0 = k * fh + 0.35;
+      const y1 = y0 + 1.7;
+      quad(paint, [pt(1.3, y0, 0.05), pt(e.len - 1.3, y0, 0.05), pt(e.len - 1.3, y1, 0.05), pt(1.3, y1, 0.05)], nn, recess);
+      n++;
+      for (let u = 2.2; u + 2.3 < e.len - 1.3; u += 3.1) {
+        quad(glass, [pt(u, y0 + 0.22, 0.09), pt(u + 1.4, y0 + 0.22, 0.09), pt(u + 1.4, y1 - 0.2, 0.09), pt(u, y1 - 0.2, 0.09)], nn, teal);
+        quad(paint, [pt(u + 1.6, y0 + 0.22, 0.09), pt(u + 2.4, y0 + 0.22, 0.09), pt(u + 2.4, y1 - 0.2, 0.09), pt(u + 1.6, y1 - 0.2, 0.09)], nn, louvre);
+        n += 2;
+      }
+    }
+  }
+  return n;
+}
+
+/**
  * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each wall of 8 m or
  * more (a pad's shop front may face the street, the plaza or the car park: the map does not say which): three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
  */

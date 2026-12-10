@@ -5,7 +5,7 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPanelHotel, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
@@ -71,7 +71,8 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
       // the plain modern places (a cinema, a supermarket, a steakhouse bar) have no arcade, tile or tower
       if (look.name.startsWith(MODERN_PREFIX)) {
         // the plain boxes (no window picture) get the cladding-panel dressing; the ones with a picture of their own keep it
-        if (look.plain) addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+        if (look.name.endsWith('traced/element')) addPanelHotel(parts, ring, look.height, 5);
+        else if (look.plain) addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
         // the retail pads (shop glass, no tile) get the flat bronze canopy over the walk
         else if (look.facade === 'shop') addPadCanopy(parts, ring, look.height, streets);
         return;

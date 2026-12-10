@@ -57,8 +57,8 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xdcdcda, height: 11, lit: 0.15, plain: true },
   // Saks Off 5th, permanently closed in 2026: smooth cream wall, black coping, dark front, nothing lit
   'way/172739683': { modern: true, facade: 'panel', wall: 0xefebe0, roof: 0xeeeeea, height: 9, lit: 0, plain: true },
-  // Element: cream-grey panels with darker bands, 5 storeys (the single wall colour is the mean of the two)
-  'traced/element': { modern: true, facade: 'panel', wall: 0xc4c4c1, roof: 0x8c8c8e, height: 17.6, lit: 0.35 },
+  // Element: pale panel piers and a grey recess band of teal windows on each of its 5 storeys (S2-D4 `addPanelHotel`; the wall itself is the pale panel colour, no window picture)
+  'traced/element': { modern: true, facade: 'panel', wall: 0xd9d9d5, roof: 0x8c8c8e, height: 17.6, lit: 0.35, plain: true },
   // PopStroke clubhouse: white-grey stucco entrance block, dark wood-slat wings
   'traced/popstroke': { modern: true, facade: 'panel', wall: 0xe4e4e1, roof: 0x9a9a98, height: 8, lit: 0.3 },
   // Tommy Bahama's: stacked-stone front, rust brown, dark flat canopy
@@ -106,7 +106,7 @@ export interface S2Place {
  */
 export const PLACES: S2Place[] = [
   { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 13.2, h: 3.3, y: 7.9, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
-  { id: 'element', name: 'Element by Marriott Las Vegas Airport', way: 'traced/element', x: -510, z: 5079, face: 'S', art: 'element', w: 6, h: 1.5, y: 14.2, door: { w: 8, h: 3.6, color: 0x2e3a44 }, src: 'Google Maps point 6575' },
+  { id: 'element', name: 'Element by Marriott Las Vegas Airport', way: 'traced/element', x: -510, z: 5079, face: 'S', art: 'element', w: 4.8, h: 1.2, y: 16.2, door: { w: 8, h: 3.6, color: 0x2e3a44 }, src: 'Google Maps point 6575' },
   { id: 'popstroke', name: 'PopStroke', way: 'traced/popstroke', x: -420, z: 5390, face: 'N', art: 'popstroke', w: 6.4, h: 1.6, y: 5.6, src: 'OSM way 1316169081; Google Maps point 6617' },
   { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 7.6, h: 1.9, y: 4.25, src: 'OSM way 206891029' },
   { id: 'raiders', name: 'Raiders Preview Center', way: 'way/206891033', x: -329, z: 5182, face: 'auto', art: 'raiders', w: 4.8, h: 1.2, y: 4.7, src: 'OSM way 206891033' },
