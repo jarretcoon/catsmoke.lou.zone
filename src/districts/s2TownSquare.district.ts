@@ -22,13 +22,15 @@ import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
 import { plantAmc } from './s2Amc.ts';
-import { monumentPalms, monumentSign, monumentsOf } from './s2Monument.ts';
+import { monumentPalms, monumentSigns, monumentsOf } from './s2Monument.ts';
+import { TENANTS } from './s2Tenants.ts';
+import { placeTenants } from './s2TenantSigns.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
-import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
 import { plazaPlan } from './s2Plaza.ts';
@@ -71,6 +73,11 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   b.zone('Town Square', -w / 2, w / 2, -d / 2, d / 2);
   const west = index === 0; // the strip west of S1's edge belongs to the first district
 
+  // the unmapped ground of the site is paved, not desert (the 2018 and 2025 aerials: every gap between the mapped car parks and buildings is lot, lane or plaza): a weathered-concrete grey floor
+  // under the whole site east of S1's edge, flat colour, no picture (S2-D3; mapped asphalt, lawns and pavement are drawn above it)
+  const gx0 = west ? S2_WEST_EDGE : t.x0;
+  b.floor((gx0 + t.x1) / 2 - cx, 0, t.x1 - gx0, d, b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
+
   let onRoad: ((x: number, z: number) => boolean) | undefined;
   if (west) {
     // plain colour desert under the strip (S1 grains its own with a canvas; a flat colour costs no picture and matches its mean)
@@ -103,7 +110,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });
   const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets));
-  addPavement(front.parts, data.roads, t, { x: cx, z: cz });
+  addPavement(front.parts, data.roads, t, { x: cx, z: cz }, buildingRings(data.areas));
   yield 'frontage';
   const kitMats = createFrontageMaterials(b.res);
   // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
@@ -117,11 +124,16 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'frontage colliders';
 
   // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
-  const allSigns = placeSigns(data.areas.flatMap((c) => c.areas), PLACES, streetWays(data.roads, FRONT_STREETS).map((w) => w.pts));
-  const here = allSigns.filter((s) => s.x >= t.x0 && s.x < t.x1);
+  const flatAreas = data.areas.flatMap((c) => c.areas);
+  const shopStreets = streetWays(data.roads, FRONT_STREETS).map((w) => w.pts);
+  const allSigns = placeSigns(flatAreas, PLACES, shopStreets);
+  const homeOf = (s: { x: number; home?: number }): number => s.home ?? s.x;
+  const here = allSigns.filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
   // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
-  const monuments = monumentsOf(data.areas.flatMap((c) => c.areas)).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
-  plantSigns(b, [...here, ...monuments.map(monumentSign)], { x: cx, z: cz });
+  const monuments = monumentsOf(flatAreas).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
+  // a fascia sign for every shop of the map (s2TenantSigns.ts), clear of the named places' and the monuments' signs
+  const shopSigns = placeTenants(flatAreas, TENANTS, [...allSigns, ...monuments.flatMap(monumentSigns)], shopStreets).filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
+  plantSigns(b, [...here, ...monuments.flatMap(monumentSigns), ...shopSigns], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
   plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
   yield 'signs';

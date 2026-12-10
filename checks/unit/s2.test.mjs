@@ -7,12 +7,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
-import { TOWER_HALF_M, monumentPalms, monumentSign, monumentsOf } from '../../src/districts/s2Monument.ts';
+import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
+import { FRONDS, LEAFLETS, fanPalm } from '../../src/districts/s2FanPalm.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -97,7 +98,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -191,20 +192,26 @@ test('S2-11 the entrance monuments stand on the two lawns of the map, wall and t
     assert.ok(m.wallX > m.x0 && m.wallX < m.x1, 'the wall is on the lawn');
     assert.ok(m.wallZ0 >= m.z0 && m.wallZ1 <= m.z1 && m.wallZ1 - m.wallZ0 > 8, 'the wall is inside the lawn and long enough for the words');
     assert.ok(m.tower.z - TOWER_HALF_M >= m.z0 - 0.01 && m.tower.z + TOWER_HALF_M <= m.z1 + 0.01, 'the tower is inside the lawn');
-    const s = monumentSign(m);
-    assert.equal(s.nx, 1, 'the sign faces the Boulevard (east)');
-    assert.ok(s.z - s.w / 2 >= m.wallZ0 - 0.01 && s.z + s.w / 2 <= m.wallZ1 + 0.01, 'the sign is on the wall');
-    assert.ok(Math.abs(s.w / s.h - 4) < 1e-9, 'the sign is 4:1, the cell of the atlas');
+    const [title, wall] = monumentSigns(m);
+    assert.equal(monumentSigns(m).length, 2, 'a raised title and the wall lettering');
+    for (const s of [title, wall]) {
+      assert.equal(s.nx, 1, 'the sign faces the Boulevard (east)');
+      assert.ok(s.z - s.w / 2 >= m.wallZ0 - 0.01 && s.z + s.w / 2 <= m.wallZ1 + 0.01, 'the sign is on the wall');
+      assert.ok(Math.abs(s.w / s.h - 4) < 1e-9, 'the sign is 4:1, the cell of the atlas');
+    }
+    assert.ok(title.y >= 2.9 + TITLE_RISE_M - 1e-9, 'the title stands above the wall top');
+    assert.ok(wall.y + wall.h <= 2.9, 'the wall lettering is on the wall face');
   }
   const palms = monumentPalms(ms, { x: -100, z: 5000 });
   assert.equal(palms.length, 4);
   assert.ok(palms.every((p) => p.palm && p.h > 9 && Number.isFinite(p.seed)));
-  assert.ok(artsOf(ms.map(monumentSign)).includes('townsquare'));
+  assert.deepEqual(artsOf(ms.flatMap(monumentSigns)), ['townsquare', 'townsquarewall']);
   // the picture draws (a stub context records the three lines of the words)
   const said = [];
   const g = new Proxy({ measureText: () => ({ width: 100 }), fillText: (t) => said.push(t), strokeText: () => {} }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
   paintArt(g, 'townsquare', 252, 58);
-  assert.ok(said.some((t) => t.startsWith('TOWN SQUARE')) && said.some((t) => t.includes('dining')), 'the words are drawn');
+  paintArt(g, 'townsquarewall', 252, 58);
+  assert.ok(said.some((t) => t.startsWith('TOWN SQUARE')) && said.some((t) => t.includes('dining')) && said.some((t) => t.startsWith('L A S')), 'the words are drawn');
 });
 
 test('S2-7 the pavement is vertex colour in the ground layers, and the buildings\' own heights are not touched by it', () => {
@@ -214,6 +221,76 @@ test('S2-7 the pavement is vertex colour in the ground layers, and the buildings
   assert.deepEqual([...parts.keys()], ['ground/1']);
   const p = parts.get('ground/1');
   assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+});
+
+test('S2-12 the pavement follows the buildings: a street is paved only where one stands beside it, so the car-park approaches are not plazas', () => {
+  // the stretches: a straight street with a block beside its middle third
+  const street = [[0, 0], [300, 0]];
+  const block = [[[100, 10], [200, 10], [200, 40], [100, 40]]];
+  const runs = nearRuns(street, block, PAVER_NEAR_M);
+  assert.equal(runs.length, 1, 'one stretch');
+  const xs = runs[0].map((p) => p[0]);
+  assert.ok(Math.min(...xs) >= 100 - PAVER_NEAR_M - PAVE_STEP_M - 1e-9 && Math.max(...xs) <= 200 + PAVER_NEAR_M + PAVE_STEP_M + 1e-9, 'it reaches the block and a step past it, no further');
+  assert.ok(Math.min(...xs) < 100 && Math.max(...xs) > 200, 'it covers the whole length of the block');
+  assert.deepEqual(nearRuns(street, [], PAVER_NEAR_M), [], 'no buildings, no paving');
+  assert.deepEqual(nearRuns(street, block, PAVER_NEAR_M), nearRuns(street, block, PAVER_NEAR_M), 'deterministic');
+  // on the real site: paving with the buildings known is a strict subset of the unconditional ribbon
+  const all = new Map();
+  const some = new Map();
+  addPavement(all, roads, tileOf(0), originOf(0));
+  addPavement(some, roads, tileOf(0), originOf(0), buildingRings(areas));
+  const na = all.get('ground/1').pos.length;
+  const ns = some.get('ground/1').pos.length;
+  assert.ok(ns > 0 && ns < na, `the paving shrinks from ${na / 3} to ${ns / 3} vertices and does not vanish`);
+});
+
+test('S2-13 plain modern boxes get cladding-panel dressing: reveals and joints on every long wall, a band where one is asked for, flat colour only', () => {
+  const ring = [[0, 0], [60, 0], [60, 30], [0, 30]];
+  const plain = new Map();
+  const nPlain = addModernPanels(plain, ring, 0xaeb3b9, 13, null);
+  const banded = new Map();
+  const nBand = addModernPanels(banded, ring, 0xaeb3b9, 13, { color: 0xd2c19c, height: 4.8 });
+  assert.ok(nPlain >= 4 * 8, `${nPlain} panel quads on four walls`);
+  assert.ok(nBand >= nPlain + 4 * 2 - 4 * 3, 'the band adds two quads a wall');
+  assert.deepEqual([...plain.keys()], ['paint']);
+  const p = banded.get('paint');
+  assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+  assert.equal(addModernPanels(new Map(), [[0, 0], [5, 0], [5, 5], [0, 5]], 0xaeb3b9, 13, null), 0, 'a short wall gets none');
+});
+
+test('S2-14 a retail pad gets a flat canopy over each wall long enough for a shop front, and none over a short jog', () => {
+  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
+  const street = [{ pts: [[-30, -6], [50, -6]] }];
+  const parts = new Map();
+  const n = addPadCanopy(parts, ring, 5.2, street);
+  assert.equal(n % 3, 0, 'three quads a canopy');
+  assert.equal(n, 12, 'four walls of 8 m or more, three quads each');
+  assert.equal(addPadCanopy(new Map(), [[0, 0], [7, 0], [7, 5], [0, 5]], 5.2, street), 0, 'walls under 8 m get none');
+  assert.deepEqual([...parts.keys()], ['paint']);
+  const low = new Map();
+  addPadCanopy(low, ring, 5.2, street);
+  const ys = low.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
+});
+
+test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of fan fronds, finite, small, and the same every time', () => {
+  for (const [h, seed] of [[8, 3], [10, 417], [12, 999]]) {
+    const p = fanPalm(h, seed);
+    const q = fanPalm(h, seed);
+    assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
+    const all = [p.trunk, p.fronds, p.skirt];
+    const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
+    assert.ok(verts < 420, `${verts} vertices`);
+    assert.equal(p.fronds.attributes.position.count, FRONDS * (1 + 2 * LEAFLETS), 'a hub and two points a leaflet');
+    for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
+    p.trunk.computeBoundingBox();
+    p.fronds.computeBoundingBox();
+    assert.ok(Math.abs(p.trunk.boundingBox.max.y - p.crownY) < 1e-6 && p.trunk.boundingBox.min.y === 0, 'the trunk runs from the ground to the crown');
+    assert.ok(Math.abs(p.crownY - h * 0.88) < 1e-9);
+    const reach = Math.max(p.fronds.boundingBox.max.x - p.fronds.boundingBox.min.x, p.fronds.boundingBox.max.z - p.fronds.boundingBox.min.z);
+    assert.ok(reach > 4.5 && reach < 11, `the crown is ${reach.toFixed(1)} m across`);
+    assert.ok(p.fronds.boundingBox.max.y < h + 1.5, 'the crown does not tower over the tree height');
+  }
 });
 
 test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {

@@ -1,24 +1,30 @@
-// S2-B signs: the wall signs of the named places of Town Square, all in ONE picture (an atlas of 256 by 64 cells, four to a row) per district, never one canvas per sign. The picture
-// is drawn from the art ids alone, so the same sign is the same picture everywhere; the choosing half (which wall, how big) is s2Places.ts.
+// S2-B signs: the wall signs of Town Square (the named places, the monuments' lettering and, since S2-D3, a fascia sign for every shop), all in shared atlases of 512 by 128 cells, four to a row,
+// never one canvas per sign. The picture is drawn from the art ids alone, so the same sign is the same picture everywhere; the choosing half (which wall, how big) is s2Places.ts for the
+// named places and s2TenantSigns.ts for the shops.
 //
-// Memory: one canvas per district that has a sign, 1,024 wide and 64 tall for every four signs (rounded up to a power of two), made through the district's resource scope so prod's
-// "release canvases after the first GPU upload" covers it like any other. A wall sign is a flush quad (no collider); letters-only signs are transparent around the letters (alpha test).
+// Memory (S2-D3, the lead's budget: up to four atlases of 2048 x 1024 a district): one canvas for every 32 pictures, 2,048 wide and 128 tall for every four pictures of its page (rounded up to a
+// power of two, 1,024 at most), made through the district's resource scope so prod's "release canvases after the first GPU upload" covers it like any other. A wall sign is a flush quad (no
+// collider); letters-only signs are transparent around the letters (alpha test).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { PlacedSign } from './s2Places.ts';
+import { TENANT_PREFIX, paintTenantArt } from './s2TenantArt.ts';
 
 type Ctx = CanvasRenderingContext2D;
 
-export const CELL_W = 256;
-export const CELL_H = 64;
+export const CELL_W = 512;
+export const CELL_H = 128;
 export const ATLAS_COLS = 4;
+/** Pictures to an atlas page (a page is at most 2,048 x 1,024), and pages to a district. */
+export const PAGE_CELLS = 32;
+export const MAX_PAGES = 4;
 /** Transparent gutter inside each cell: the mip levels of a neighbour never bleed into a sign. */
-const PAD = 3;
+const PAD = 6;
 
-/** The size of an atlas for `n` pictures, in pixels. */
+/** The size of an atlas page for `n` pictures (at most PAGE_CELLS), in pixels. */
 export function atlasSize(n: number): { w: number; h: number; cols: number; rows: number } {
   const rows = Math.max(1, Math.ceil(n / ATLAS_COLS));
-  let h = 64;
+  let h = CELL_H;
   while (h < rows * CELL_H) h *= 2;
   return { w: CELL_W * ATLAS_COLS, h, cols: ATLAS_COLS, rows };
 }
@@ -44,6 +50,10 @@ const FACE = 'Arial, Helvetica, sans-serif';
 
 /** Draws one picture into a (w x h) box at the origin of the context. Colours are the real signs' (approximate, from the reference photos in notes look/references/S2). */
 export function paintArt(g: Ctx, art: string, w: number, h: number): void {
+  if (art.startsWith(TENANT_PREFIX)) {
+    paintTenantArt(g, art, w, h);
+    return;
+  }
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const fit = (text: string, font: (px: number) => string, maxW: number, maxH: number): number => {
@@ -71,13 +81,15 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
   };
   switch (art) {
-    case 'townsquare': // the entrance monument (S2/town-square-las-vegas/13): raised white serif TOWN SQUARE, LAS VEGAS spaced under it, the tagline in white sans, a tan edge so it reads by day
-      line('TOWN SQUARE', w / 2, h * 0.27, w * 0.92, h * 0.5, '#ffffff', 'bold', 'Georgia, "Times New Roman", serif', false, '#7a6a4a');
-      line('L A S   V E G A S', w / 2, h * 0.6, w * 0.5, h * 0.17, '#ffffff', 'normal', 'Georgia, serif', false, '#7a6a4a');
-      line('shopping  ·  dining  ·  entertainment', w / 2, h * 0.84, w * 0.92, h * 0.2, '#ffffff', 'normal', FACE, false, '#7a6a4a');
+    case 'townsquare': // the raised title of the entrance monument (S2/town-square-las-vegas/13): white serif TOWN SQUARE standing above the wall, a dark edge so it reads against the sky by day
+      line('TOWN SQUARE', w / 2, h * 0.5, w * 0.96, h * 0.8, '#ffffff', 'bold', 'Georgia, "Times New Roman", serif', false, '#4d4333');
+      return;
+    case 'townsquarewall': // the lettering on the monument's wall face: LAS VEGAS spaced, the tagline in white sans, a tan edge so it reads on the stucco
+      line('L A S   V E G A S', w / 2, h * 0.24, w * 0.5, h * 0.3, '#ffffff', 'normal', 'Georgia, serif', false, '#7a6a4a');
+      line('shopping  ·  dining  ·  entertainment', w / 2, h * 0.7, w * 0.94, h * 0.34, '#ffffff', 'normal', FACE, false, '#7a6a4a');
       return;
     case 'amc': // big red rounded lowercase letters, no board (reference S2/amc-town-square-18)
-      line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#e5322d', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
+      line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#f2503f', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
       return;
     case 'element': { // dark-grey lowercase letters, a green leaf disc, small BY WESTIN, straight on the white wall (S2/element-las-vegas-airport)
       g.fillStyle = '#7ab800';
@@ -210,7 +222,16 @@ export function paintAtlas(g: Ctx, arts: readonly string[]): void {
 /** One mesh of every sign's quad, front face only, with the atlas as its picture. `origin` turns world metres into district-local ones. */
 export function plantSigns(b: DistrictBuilder, signs: readonly PlacedSign[], origin: { x: number; z: number }): void {
   if (!signs.length) return;
-  const arts = artsOf(signs);
+  const all = artsOf(signs);
+  // a page of 32 pictures a canvas and a mesh; the pictures past MAX_PAGES pages are not drawn (the planner keeps a district under them)
+  for (let page = 0; page < Math.min(MAX_PAGES, Math.ceil(all.length / PAGE_CELLS)); page++) {
+    const arts = all.slice(page * PAGE_CELLS, (page + 1) * PAGE_CELLS);
+    plantPage(b, signs.filter((s) => arts.includes(s.art)), arts, page, origin);
+  }
+}
+
+/** One atlas page: its pictures in one canvas, its signs in one mesh. */
+function plantPage(b: DistrictBuilder, signs: readonly PlacedSign[], arts: readonly string[], page: number, origin: { x: number; z: number }): void {
   const { w: AW, h: AH } = atlasSize(arts.length);
   const canvas = b.res.canvas(AW, AH);
   paintAtlas(canvas.getContext('2d') as Ctx, arts);
@@ -243,7 +264,7 @@ export function plantSigns(b: DistrictBuilder, signs: readonly PlacedSign[], ori
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
   g.setIndex(idx);
   const mesh = new THREE.Mesh(g, material);
-  mesh.name = 's2-signs';
+  mesh.name = page ? `s2-signs-${page}` : 's2-signs';
   b.add(mesh);
   b.nightGlow(material, 0, 1.8);
 }

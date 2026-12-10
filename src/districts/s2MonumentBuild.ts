@@ -4,7 +4,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Monument } from './s2Monument.ts';
-import { TOWER_HALF_M, WALL_H_M, WALL_T_M } from './s2Monument.ts';
+import { TITLE_RISE_M, TOWER_HALF_M, WALL_H_M, WALL_T_M } from './s2Monument.ts';
 
 /** Plants the monuments of one district (the palms behind the walls are `monumentPalms`, planted with the street trees). Returns the number of monuments. */
 export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], origin: { x: number; z: number }): number {
@@ -37,6 +37,9 @@ export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], orig
     mg.box(stucco, cx, 0.4 + (WALL_H_M - 0.4) / 2, mid, WALL_T_M, WALL_H_M - 0.4, len, 0, true);
     mg.box(light, cx, WALL_H_M + 0.06, mid, WALL_T_M + 0.25, 0.12, len, 0, true);
     b.collider(wx - WALL_T_M - 0.15, wx + 0.15, Math.min(wz0, wz1), Math.max(wz0, wz1), 0, WALL_H_M, true);
+    // the short posts the raised title stands on, cream like the coping (the title's letters hide them from the front)
+    const nPost = Math.max(4, Math.round(len / 1.8));
+    for (let i = 0; i < nPost; i++) mg.box(light, cx + 0.1, WALL_H_M + 0.12 + TITLE_RISE_M / 2, wz0 + 1.2 + ((len - 2.4) * (i + 0.5)) / nPost, 0.07, TITLE_RISE_M, 0.07, 0, false);
 
     // the far pier: a square post with a cap, a ball and a lantern on the east face
     const [px, pz] = L(m.pier.x, m.pier.z);

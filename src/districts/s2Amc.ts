@@ -21,10 +21,10 @@ export function plantAmc(b: DistrictBuilder, sign: PlacedSign | undefined, origi
     if (glow) b.nightGlow(m, 0, glow);
     return m;
   };
-  const fin = mat(0xdadde0, 0.4, 0.6);
+  const fin = mat(0xe9ecee, 0.35, 0.6);
   const white = mat(0xf2f2f0, 0.6);
   const frame = mat(0x4a4f55, 0.5, 0.5);
-  const mesh = mat(0x2c3138, 0.8, 0.2);
+  const mesh = mat(0x59606a, 0.8, 0.2);
   const glassPanels = [...new Set([...LEFT, ...RIGHT])].map((c) => [c, mat(c, 0.25, 0.2, 0.35)] as const);
   const panelOf = (c: number): THREE.Material => glassPanels.find((p) => p[0] === c)![1];
   const poster = POSTERS.map((c) => mat(c, 0.6, 0, 0.5));

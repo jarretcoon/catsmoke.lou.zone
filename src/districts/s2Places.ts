@@ -3,13 +3,17 @@
 //
 // Every assignment below is in the S2-B risk table (notes mandalay-12-08/S2B-RISK-TABLE-12-09.md): the place's OSM node (Overpass 12-10) or Google Maps point lies inside the footprint named
 // here, the footprint's size matches the building in the 2025 aerial, and where it does not (the Element hotel, the PopStroke clubhouse) the footprint is traced and says so.
-import { hash32, inRing } from '../world/buildingGen.ts';
+import { centroid, hash32, inRing } from '../world/buildingGen.ts';
 import type { Area, FacadeKind, Look } from '../world/buildingGen.ts';
 
 export type Ring = [number, number][];
 
 /** The look name every modern place gets: the style's `dress` skips the Mediterranean kit on it. */
 export const MODERN_PREFIX = 's2-modern';
+/** Lower bands on the plain modern boxes, by footprint id: the AMC's tan podium (photos S2/amc-town-square-18/08 and 09: tan below, blue-grey louvre cladding above). Estimates of colour and height. */
+export const MODERN_BANDS: Record<string, { color: number; height: number }> = {
+  'way/172739681': { color: 0xd2c19c, height: 4.8 },
+};
 
 /** A footprint OpenStreetMap does not have, outlined from the 12 Sep 2025 aerial (plus or minus 4 m) or taken from a different OSM area (said in `source`). */
 export interface TracedArea {
@@ -101,10 +105,10 @@ export interface S2Place {
  * size of each is a measured estimate from the reference photos (a wall sign 4 to 9 m wide, 1 to 1.8 m tall).
  */
 export const PLACES: S2Place[] = [
-  { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 8, h: 2, y: 9.5, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
+  { id: 'amc', name: 'AMC Town Square 18', way: 'way/172739681', x: -533, z: 5185, face: 'E', art: 'amc', w: 13.2, h: 3.3, y: 7.9, door: { w: 16, h: 4.6, color: 0x2e3a44 }, src: 'OSM way 746814434 (cinema) inside the footprint' },
   { id: 'element', name: 'Element by Marriott Las Vegas Airport', way: 'traced/element', x: -510, z: 5079, face: 'S', art: 'element', w: 6, h: 1.5, y: 14.2, door: { w: 8, h: 3.6, color: 0x2e3a44 }, src: 'Google Maps point 6575' },
   { id: 'popstroke', name: 'PopStroke', way: 'traced/popstroke', x: -420, z: 5390, face: 'N', art: 'popstroke', w: 6.4, h: 1.6, y: 5.6, src: 'OSM way 1316169081; Google Maps point 6617' },
-  { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 9, h: 2.25, y: 3.5, src: 'OSM way 206891029' },
+  { id: 'tommy', name: "Tommy Bahama's", way: 'way/206891029', x: -384, z: 5149, face: 'auto', art: 'tommy', w: 7.6, h: 1.9, y: 4.25, src: 'OSM way 206891029' },
   { id: 'raiders', name: 'Raiders Preview Center', way: 'way/206891033', x: -329, z: 5182, face: 'auto', art: 'raiders', w: 4.8, h: 1.2, y: 4.7, src: 'OSM way 206891033' },
   { id: 'brio', name: 'Brio Tuscan Grille', way: 'way/206891043', x: -295, z: 5190, face: 'auto', art: 'brio', w: 4.4, h: 1.1, y: 4.7, src: 'OSM way 206891043' },
   { id: 'texas', name: 'Texas de Brazil', way: 'way/206891067', x: -241, z: 4968, face: 'S', art: 'texas', w: 6, h: 1.5, y: 6.6, src: 'OSM way 206891067' },
@@ -129,6 +133,11 @@ export interface PlacedSign {
   nz: number;
   w: number;
   h: number;
+  /**
+   * World x of the centroid of the building the sign hangs on: a building is drawn by the district its centroid is in, so its signs are planted by that district too (a sign planted by
+   * another one would hang in the air while the building's district is not loaded). Unset: the sign's own x.
+   */
+  home?: number;
   /** The entrance: centre on the wall plane (world metres), width, height, glass colour. */
   door?: { x: number; z: number; w: number; h: number; color: number; canopy: boolean; sill: number };
 }
@@ -267,7 +276,7 @@ export function placeSigns(areas: readonly Area[], places: readonly S2Place[], s
         door = { x: e.ax + ux * da, z: e.az + uz * da, w: dw, h: p.door.h, color: p.door.color, canopy: p.door.canopy !== false, sill: p.door.sill ?? 0.15 };
       }
     }
-    out.push({ id: p.id, art: p.art, x: e.ax + ux * along + e.nx * 0.12, y: p.y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, door });
+    out.push({ id: p.id, art: p.art, x: e.ax + ux * along + e.nx * 0.12, y: p.y, z: e.az + uz * along + e.nz * 0.12, nx: e.nx, nz: e.nz, w, h, home: centroid(a.polys[0].o)[0], door });
   }
   return out;
 }
