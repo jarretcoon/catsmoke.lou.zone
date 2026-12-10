@@ -6,6 +6,7 @@ import { buildInNOut } from './food';
 import { INO_H, INO_X0, INO_X1, inNOutFront } from './linqInNOut';
 import { Kit, glowMat, kitDoor, usableDoor, vcMat } from './interiorKit';
 import { LINQ_ATLAS, LINQ_ATLAS_H, linqRect, linqSignMat, linqTex, linqWindowMat, signRegion, type Interior, type Rect } from './linqAtlas';
+import { patioTable } from './cafeSet';
 import { makePaverTexture } from './textures';
 import { lazyInterior, mapGlow, uvTo } from './themedKit';
 import { neonSign, palmTree } from './props';
@@ -229,22 +230,6 @@ function ficus(k: Kit, x: number, z: number, s = 1): void {
     const yy = 2.6 + ((i * 0.37) % 1) * 2.4;
     const rr = 1.55 * Math.sqrt(Math.max(0.15, 1 - ((yy - 3.7) / 1.7) ** 2));
     k.add(new THREE.OctahedronGeometry(0.055, 0), glowMat(), 0xfff2cc, x + Math.cos(a) * rr * s, yy * s, z + Math.sin(a) * rr * s);
-  }
-}
-
-/** Bistro table with two chairs and an umbrella, local to the kit's current frame. */
-function patioTable(k: Kit, x: number, z: number, umb: number | null): void {
-  const metal = MET();
-  k.cyl(metal, 0x1a1a1c, x, 0.36, z, 0.04, 0.04, 0.72, 6);
-  k.cyl(metal, 0x2a2a2e, x, 0.74, z, 0.42, 0.42, 0.04, 12);
-  for (const s of [-1, 1]) {
-    k.box(metal, 0x1a1a1c, x + s * 0.62, 0.45, z, 0.42, 0.05, 0.42);
-    k.box(metal, 0x1a1a1c, x + s * 0.82, 0.75, z, 0.04, 0.6, 0.42);
-    for (const dz of [-0.18, 0.18]) k.box(metal, 0x1a1a1c, x + s * 0.62, 0.22, z + dz, 0.04, 0.45, 0.04);
-  }
-  if (umb !== null) {
-    k.cyl(metal, 0xdddddd, x, 1.5, z, 0.03, 0.03, 1.6, 5);
-    k.add(new THREE.ConeGeometry(1.25, 0.45, 8, 1, true), M(), umb, x, 2.45, z);
   }
 }
 
