@@ -261,6 +261,36 @@ export function ipaceKit(s: BodyNumbers): KitSpec {
 }
 
 /**
+ * The Strip's sports coupé: a low wedge, a cab-forward glasshouse under a short roof that falls in one line to a high tail, wide hips over big arches.
+ */
+export function sportKit(s: BodyNumbers): KitSpec {
+  const k = ipaceKit(s);
+  const hw = s.W / 2;
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  const run = s.rw1 - s.rw0;
+  return {
+    tub: {
+      ...k.tub,
+      top: [[rz, s.deck - 0.04], [s.rw0 + 0.1, s.deck], [s.posts[0], s.belt + 0.03], [s.ws0, s.belt], [s.ws0 + 0.3, s.belt - 0.004], [fz - 0.55, s.belt - 0.1], [fz, s.nose + 0.02]],
+      half: [[rz, hw - 0.1], [rz + 0.3, hw - 0.02], [s.wb - 0.4, hw + 0.01], [s.wb, hw + 0.03], [s.wb + 0.4, hw + 0.01], [s.wb + 0.8, hw], [s.wf - 0.8, hw], [s.wf - 0.4, hw + 0.004], [s.wf, hw + 0.026], [s.wf + 0.4, hw + 0.004], [fz - 0.3, hw - 0.05], [fz, hw - 0.14]],
+      rPlan: [0.26, 0.26],
+      arches: [{ z: s.wf, r: s.wr + 0.04, y: s.wr }, { z: s.wb, r: s.wr + 0.045, y: s.wr }],
+    },
+    green: {
+      ...k.green,
+      rFront: 0.22,
+      rRear: 0.18,
+      rRoof: 0.15,
+      sill: 0.04,
+      header: 0.05,
+      frontArc: 0.12,
+      rearTable: [[s.belt, s.rw0], [s.belt + 0.04, s.rw0 + run * 0.1], [s.belt + 0.1, s.rw0 + run * 0.35], [s.belt + 0.19, s.rw0 + run * 0.65], [s.belt + 0.28, s.rw0 + run * 0.88], [s.roof - 0.01, s.rw1 - 0.04], [s.roof, s.rw1]],
+    },
+  };
+}
+
+/**
  * The Zeekr-built Waymo Ojai: a capsule minivan with a short blunt nose, a deeply raked screen, a tall flat roof, a near-vertical tail, big
  * round corners, no B pillar to speak of and a black lower fascia, on dark covered wheels pushed out to the corners.
  */
