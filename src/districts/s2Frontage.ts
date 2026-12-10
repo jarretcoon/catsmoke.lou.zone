@@ -77,7 +77,7 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
         else if (look.facade === 'shop') addPadCanopy(parts, ring, look.height, streets);
         return;
       }
-      addMediterranean(parts, ring, look, area, streets, rnd);
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true });
     },
   };
 }
