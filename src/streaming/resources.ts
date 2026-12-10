@@ -35,6 +35,8 @@ export interface ResourceScope {
   /** Made through this scope (so unload frees it). */
   owns(o: object): boolean;
   stats(): ResourceStats;
+  /** Runs the function when the scope is disposed (the district unloads): for what a district registered outside itself, like its parked cars in the far-car list. */
+  onDispose(fn: () => void): void;
   /** Disposes what the scope made; safe to call twice. */
   dispose(): void;
 }
@@ -47,6 +49,7 @@ export function createResourceScope(): ResourceScope {
   const canvasList: HTMLCanvasElement[] = [];
   let canvasMB = 0;
   let done = false;
+  const cleanups: Array<() => void> = [];
   const live = <T>(x: T): T => {
     if (done) throw new Error('resources: this district was already unloaded');
     return x;
@@ -70,9 +73,11 @@ export function createResourceScope(): ResourceScope {
     isShared: (o) => shared.has(o),
     owns: (o) => geometries.has(o as THREE.BufferGeometry) || materials.has(o as THREE.Material) || textures.has(o as THREE.Texture),
     stats: () => ({ geometries: geometries.size, materials: materials.size, textures: textures.size, canvasMB }),
+    onDispose: (fn) => void cleanups.push(fn),
     dispose() {
       if (done) return;
       done = true;
+      for (const fn of cleanups.splice(0)) fn();
       for (const t of textures) if (!shared.has(t)) t.dispose();
       for (const m of materials) if (!shared.has(m)) m.dispose();
       for (const g of geometries) if (!shared.has(g)) g.dispose();

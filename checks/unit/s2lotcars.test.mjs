@@ -116,3 +116,26 @@ test('S2-W6 the choosing half is pure, the building half uses the car kit (no ne
   const district = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2TownSquare.district.ts'), 'utf8');
   assert.match(district, /plantLotCars\(b, lotCarsIn\(/, 'the district plants them');
 });
+
+test('S2-W7 every parked car is a REAL car: a far car of the game\'s list that [G] takes (no lookalike), and a district\'s cars leave the list when it unloads', async () => {
+  const { createResourceScope } = await import('../../src/streaming/resources.ts');
+  // the scope runs what a district registered outside itself exactly once, when the district is unloaded (and again is a no-op)
+  const scope = createResourceScope();
+  const ran = [];
+  scope.onDispose(() => ran.push('first'));
+  scope.onDispose(() => ran.push('second'));
+  assert.deepEqual(ran, []);
+  scope.dispose();
+  scope.dispose();
+  assert.deepEqual(ran, ['first', 'second']);
+  // the planter: one far car per car (parked, so a driven car meets it like the Strip's parked cars), the full car stands where it stood, its box leaves the world when it is taken
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2LotCars.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  assert.match(src, /makeFarCar\(farKindShared\(c\.kind, c\.color\), c\.color, src, true\)/, 'each car is a parked far car of the shared kit\'s kind and colour');
+  assert.match(src, /registerDistrictFarCars\(b, far\)/, 'in the game\'s far-car list, in world metres');
+  assert.match(src, /b\.toWorld\(c\.x, 0, c\.z, at\)/, 'at its world place');
+  assert.match(src, /f\.hide = \(\) =>/, 'taken: the instance and the box go');
+  assert.match(src, /far\[i\]\.hidden = !drawn/, 'a car that is not drawn is not there to take');
+  const pool = fs.readFileSync(path.join(ROOT, 'src', 'world', 'carPool.ts'), 'utf8');
+  assert.match(pool, /export function registerDistrictFarCars/, 'the list has a district door');
+  assert.match(pool, /scene = b\.hostScene/, 'a taken car is added to the real scene, not to a district\'s local one');
+});
