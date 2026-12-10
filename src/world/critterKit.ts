@@ -215,7 +215,7 @@ export function quadGeometry(): THREE.BufferGeometry {
   b.ell(8, SLOT.fixed, 0x14100e, 0, 0.67, 0.65, 0.026, 0.02, 0.018, 8, 6);
   b.ell(8, SLOT.fixed, 0x1c1210, 0, 0.64, 0.61, 0.032, 0.004, 0.038, 6, 3);
   // the ears: a flap, darker than the coat (the shader folds a dog's down and out, and keeps a cat's, rabbit's and coyote's up)
-  for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.07, 0.19, 7).translate(0, 0.095, 0), 2, SLOT.shade, 0xffffff, s * 0.055, 0.76, 0.42, 0, 0, -s * 0.1, 1, 1, 0.42);
+  for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.048, 0.19, 7).translate(0, 0.095, 0), 2, SLOT.shade, 0xffffff, s * 0.07, 0.755, 0.42, 0, 0, -s * 0.1, 1, 1, 0.42);
   // the tail: a curve that rises from the rump, a lighter tip
   tube(3, SLOT.coat, [[0, 0.53, -0.37, 0.034, 0.034], [0, 0.56, -0.46, 0.03, 0.03], [0, 0.61, -0.53, 0.025, 0.025], [0, 0.68, -0.57, 0.02, 0.02]], 8, false, false);
   tube(3, SLOT.accent, [[0, 0.68, -0.57, 0.02, 0.02], [0, 0.73, -0.585, 0.016, 0.016]], 8, false, true);
@@ -331,20 +331,39 @@ void critterPose(inout vec3 p, inout vec3 n) {
   bool rear = st == 7 && rabbit;
   float walkAmt = st == 4 ? 0.55 : (st == 5 ? 0.95 : (st == 3 ? 0.3 : 0.0));
   // species proportions: a cat is slim with a long tail and small ears, a rabbit short in the leg and long in the ear, a lizard flat
-  float earLen = (dog ? 0.7 : cat ? 0.85 : rabbit ? 2.4 : coyote ? 1.25 : 0.0) * iShape.x;
-  float tailLen = (dog ? 1.0 : cat ? 1.45 : rabbit ? 0.3 : coyote ? 1.3 : 2.6) * iShape.y;
-  float snout = (dog ? 1.0 : cat ? 0.65 : rabbit ? 0.55 : coyote ? 1.3 : 1.15) * iShape.z;
-  float legLen = rabbit ? 0.8 : (coyote ? 1.06 : 1.0);
+  // the breeds of dog (iAnim.y): 0 a mixed tan one with flop ears, 1 a short-legged long one, 2 a big pricked-ear shepherd, 3 a small terrier
+  float br = floor(iAnim.y + 0.5);
+  bool corgi = dog && br > 0.5 && br < 1.5;
+  bool shep = dog && br > 1.5 && br < 2.5;
+  bool terr = dog && br > 2.5;
+  bool prick = dog && br > 0.5;
+  bool low = !sit && st != 2;
+  float earSide = p.x < 0.0 ? -1.0 : 1.0;
+  float earLen = (dog ? (shep ? 1.1 : corgi ? 1.15 : terr ? 0.62 : 0.7) : cat ? 0.85 : rabbit ? 1.9 : coyote ? 1.25 : 0.0) * iShape.x;
+  float tailLen = (dog ? (shep ? 1.3 : corgi ? 0.35 : terr ? 0.7 : 1.0) : cat ? 1.45 : rabbit ? 0.3 : coyote ? 1.3 : 2.6) * iShape.y;
+  float snout = (dog ? (shep ? 1.12 : terr ? 0.72 : 1.0) : cat ? 0.65 : rabbit ? 0.55 : coyote ? 1.3 : 1.15) * iShape.z;
+  float legLen = rabbit ? 0.8 : (coyote ? 1.06 : (corgi && low ? 0.55 : (terr && low ? 0.62 : (shep ? 1.04 : 1.0))));
+  float drop = dog ? 0.44 * (1.0 - legLen) : 0.0;
+  // a shepherd's back slopes down to the rump
+  if (shep && (part == 0 || part == 1 || part == 2 || part == 3 || part == 8)) p.y += 0.05 * clamp(p.z / 0.3, -1.0, 1.0);
+  // a terrier is a round fluffy one: the body wider, and taller than a cat's
+  if (terr && part == 0) p.xy = vec2(p.x * 1.32, 0.5 + (p.y - 0.5) * 1.15);
   if (part == 8) { vec3 hp = vec3(0.0, 0.66, 0.4); p = hp + (p - hp) * vec3(1.0, 1.0, snout); }
-  if (part == 2) { vec3 ep = vec3(0.0, 0.74, 0.4); p = ep + (p - ep) * vec3(1.0, earLen, 1.0); }
-  if (part == 2 && dog) {
-    // a dog's ears: folded down and out from the root, a little forward
-    vec3 er = vec3(sign(p.x) * 0.055, 0.745, 0.42);
-    mat3 Re = cRZ(-sign(p.x) * 2.25) * cRX(0.15);
+  if (part == 2) {
+    // an ear is a cone standing on the head at x = +-0.07: scaled about its own root (broad for the pricked ears, flat for a rabbit's), then
+    // tilted out (a rabbit's and a coyote's a little), or folded down and out and a little forward (a dog's flop ears)
+    vec3 er = vec3(earSide * 0.07, 0.745, 0.42);
+    float xs = (prick || coyote) ? 1.35 : (rabbit ? 1.8 : 1.0);
+    float zs = (prick || coyote) ? 1.2 : (rabbit ? 0.5 : 1.0);
+    p = er + (p - er) * vec3(xs, earLen, zs);
+    float tilt = (dog && !prick) ? 2.25 : (rabbit ? 0.35 : (coyote ? 0.12 : 0.0));
+    mat3 Re = cRZ(-earSide * tilt) * cRX((dog && !prick) ? 0.15 : (rabbit ? -0.25 : 0.0));
     p = er + Re * (p - er);
     n = Re * n;
   }
   if (part == 3) { vec3 tp = vec3(0.0, 0.54, -0.36); p = tp + (p - tp) * vec3(1.0, 1.0, tailLen); }
+  // a coyote's and a shepherd's tail is a bushy brush
+  if (part == 3 && (coyote || shep)) { p.xy = vec2(0.0, 0.54) + (p.xy - vec2(0.0, 0.54)) * 1.8; }
   if (rabbit) {
     // a rabbit: a round body, big haunches
     if (part == 0) p.xz *= vec2(1.12, 0.8);
@@ -381,7 +400,7 @@ void critterPose(inout vec3 p, inout vec3 n) {
     // the tail wags (a dog's fast), a cat's stands up, a lizard's drags and flicks
     pv = vec3(0.0, 0.54, -0.36);
     float wag = (dog ? 0.55 : 0.18) * sin(t * (dog ? 9.0 : 3.0) + seed * 7.0) * (st == 7 ? 0.4 : 1.0);
-    float up = dog ? (st == 5 ? -0.35 : (st == 7 ? 0.4 : 0.05)) : (cat ? (sit || st == 2 ? -0.2 : 0.9 + 0.2 * sin(t * 1.3 + seed * 5.0)) : (coyote ? -0.5 : (rabbit ? 0.2 : -0.5)));
+    float up = dog ? (st == 5 ? -0.35 : (st == 7 ? 0.4 : (terr ? 0.75 : (shep ? -0.25 : 0.05)))) : (cat ? (sit || st == 2 ? -0.2 : 0.9 + 0.2 * sin(t * 1.3 + seed * 5.0)) : (coyote ? -0.5 : (rabbit ? 0.2 : -0.5)));
     if (lizard) wag = 0.3 * sin(ph * 2.0) * walkAmt + 0.1 * sin(t * 1.1 + seed * 5.0);
     R = cRY(wag) * cRX(up);
     move = true;
@@ -413,6 +432,7 @@ void critterPose(inout vec3 p, inout vec3 n) {
     p.y *= 0.4;
     if (st == 8) { float pu = 0.5 + 0.5 * sin(t * 5.0 + seed * 9.0); p.y += (0.05 + 0.07 * pu) * smoothstep(0.0, 0.4, p.z) + (part == 4 || part == 5 ? 0.03 * pu : 0.0); }
   }
+  p.y -= drop;
   p.y += (st == 4 ? 0.012 : (st == 5 ? 0.03 : 0.0)) * abs(sin(ph));
 }
 `;
@@ -435,7 +455,7 @@ export function critterMaterial(kind: 'bird' | 'quad'): THREE.MeshStandardMateri
       .replace('#include <common>', '#include <common>\n' + GLSL_COMMON + pose)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 crPos = position;\ncritterPose(crPos, objectNormal);')
       .replace('#include <begin_vertex>', 'vec3 transformed = crPos;')
-      .replace('#include <color_vertex>', 'vec3 crSlot = aSlot < 0.5 ? iColA : (aSlot < 1.5 ? iColB : (aSlot < 2.5 ? vec3(1.0) : iColA * 0.6));\nvColor = vec4(crSlot * color.rgb, 1.0);');
+      .replace('#include <color_vertex>', 'float cs = (aSlot < 0.5 && aPart > 3.5 && aPart < 7.5 && abs(iAnim.y - 2.0) < 0.5) ? 1.0 : aSlot;\nvec3 crSlot = cs < 0.5 ? iColA : (cs < 1.5 ? iColB : (cs < 2.5 ? vec3(1.0) : iColA * 0.6));\nvColor = vec4(crSlot * color.rgb, 1.0);');
   };
   m.customProgramCacheKey = () => 'critter-' + kind;
   cache.set(kind, m);
