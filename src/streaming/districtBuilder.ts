@@ -31,6 +31,9 @@ import { districtRng } from './rng.ts';
 import { entityId } from './entityState.ts';
 import { createResourceScope } from './resources.ts';
 import type { ResourceScope } from './resources.ts';
+import { terrainActive } from './terrainState.ts';
+import * as R from '../world/realScale.ts';
+import { drapedFloorGeometry } from '../world/drapedFloor.ts';
 
 /** The WorldBuilder lists a district's records are merged into the world's from (and taken out of again on unload). */
 export const MERGED_LISTS = [
@@ -99,6 +102,20 @@ export class DistrictBuilder extends WorldBuilder {
   /** World metres for a local point (written to `out` when given). Use it when pushing into a world-space list by hand. */
   toWorld(x: number, y: number, z: number, out?: THREE.Vector3): THREE.Vector3 {
     return (out ?? new THREE.Vector3()).set(x + this.frame.x, y + this.frame.y, z + this.frame.z);
+  }
+
+  /**
+   * The district's floor. Flat quad as the world builder makes it, unless a ground is plugged in (`?terrain=`, groundFlag.ts): then a grid that follows the
+   * ground (world/drapedFloor.ts), `y` below it. Local numbers in, as for every method here; the ground is asked in world coordinates.
+   */
+  override floor(x: number, z: number, w: number, d: number, material: THREE.Material, y = 0.02): THREE.Mesh {
+    if (!terrainActive()) return super.floor(x, z, w, d, material, y);
+    const f = this.frame;
+    const m = new THREE.Mesh(drapedFloorGeometry(w, d, (lx, lz) => R.y(f.x + x + lx, f.z + z + lz) - f.y, y), material);
+    m.position.set(x, 0, z);
+    m.receiveShadow = true;
+    this.root.add(m);
+    return m;
   }
 
   // ---- stable ids -----------------------------------------------------------------------------------------------------------
