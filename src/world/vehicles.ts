@@ -1652,9 +1652,9 @@ export function hasTurningWheels(kind: CarKind): boolean {
 }
 
 /** A traffic / parked car. Faces +z; wheels sit on y = 0. `open` leaves the cabin see-through, with seats, dash and wheel (Lou at the wheel shows). `apart` fits wheels that steer and turn (the car Lou drives). */
-/** Yellow Cab's real paint is a warm orange-yellow; the street's plain taxi yellows (0xf4c430 and kin) are built in it. */
+/** Yellow Cab's real paint is a warm orange-yellow (about #e08d23 in daylight photos, saved in the notes); the street's plain taxi yellows (0xf4c430 and kin) are built in it. */
 const CAB_YELLOWS = new Set([0xf4c430, 0xf2c230, 0xf2c400]);
-const CAB_PAINT = 0xf0ac1c;
+const CAB_PAINT = 0xeb9a1c;
 
 export function buildCar(kind: CarKind, color: number, open = false, apart = false): { group: THREE.Group; length: number } {
   if (kind === 'taxi' && CAB_YELLOWS.has(color)) color = CAB_PAINT;
