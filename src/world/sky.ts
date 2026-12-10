@@ -307,6 +307,7 @@ export class SkyDome {
     this.mesh.frustumCulled = false;
     // Drawn after every opaque surface: the dome's depth is the far plane, so it only shades the pixels nothing else covers.
     this.mesh.renderOrder = 1e6;
+    this.mesh.userData.farLayer = true; // with ?farring= the far pass draws it (src/farRing.ts)
   }
 
   /** Where the moon is drawn (unit vector toward it; y < 0 while it is down). The night key light shines from here when it is up. */
