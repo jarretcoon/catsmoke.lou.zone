@@ -35,6 +35,13 @@
   {"id":"s2b-brokenyolk","time":"day","at":[-3,2.4,5420],"look":[-19.5,4.8,5420.1],"fov":56},
   {"id":"s2b-brokenyolk-night","time":"night","at":[-3,2.4,5420],"look":[-19.5,4.8,5420.1],"fov":56},
   {"id":"s2b-verizon","time":"day","at":[-79,2.4,5355],"look":[-95.4,4.1,5354.4],"fov":56},
-  {"id":"s2b-sleepnumber","time":"day","at":[-85,2.4,5368],"look":[-85.1,4,5351.6],"fov":56}
+  {"id":"s2b-sleepnumber","time":"day","at":[-85,2.4,5368],"look":[-85.1,4,5351.6],"fov":56},
+  {"id":"s2d-plaza-gazebo","time":"day","at":[-392,1.7,5204],"look":[-403.5,3,5177],"fov":60},
+  {"id":"s2d-plaza-gazebo-night","time":"night","at":[-392,1.7,5204],"look":[-403.5,3,5177],"fov":60},
+  {"id":"s2d-plaza-lawn","time":"day","at":[-345,34,5268],"look":[-384,0,5196],"fov":62},
+  {"id":"s2d-splash","time":"day","at":[-366,23,5183],"look":[-371,0,5214],"fov":60},
+  {"id":"s2d-monument-north","time":"day","at":[-6,1.8,5179.5],"look":[-22,3.2,5167.5],"fov":62},
+  {"id":"s2d-monument-north-dusk","time":"night","at":[-6,1.8,5179.5],"look":[-22,3.2,5167.5],"fov":62},
+  {"id":"s2d-monument-south","time":"day","at":[6,1.8,5214],"look":[-22,3,5216],"fov":62}
  ]
 }

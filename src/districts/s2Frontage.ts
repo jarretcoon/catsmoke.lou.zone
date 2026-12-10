@@ -5,7 +5,7 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
@@ -50,8 +50,11 @@ export function frontStreets(chunks: readonly { ways: readonly NamedWay[] }[], o
   return streetWays(chunks, FRONT_STREETS).map((w) => ({ pts: w.pts.map(([x, z]): [number, number] => [x - origin.x, z - origin.z]) }));
 }
 
-/** Which areas S2 draws: the solid ones S1 leaves out, and the ground cover west of S1's edge (S1 draws the rest). */
-export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) : cx < S2_WEST_EDGE);
+/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the plaza module (s2PlazaBuild.ts) draws, not a walled block with windows. */
+export const isGazebo = (a: Area): boolean => a.k === 'building' && a.cls === 'gazebo';
+
+/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the plaza draws), and the ground cover west of S1's edge (S1 draws the rest). */
+export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) && !isGazebo(a) : cx < S2_WEST_EDGE);
 
 /** The Mediterranean style: stucco, tile, arcades, balconies, towers on every building that is not a garage or a canopy (those keep the generic look until their own PR). */
 export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
@@ -104,6 +107,59 @@ function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x:
   }
 }
 
+/** Slab size of the stamped pavement, metres along and across the street. */
+export const SLAB_ALONG_M = 3;
+export const SLAB_ACROSS_M = 2;
+/** The slab tint for slab (row, column) of a way: deterministic, from the way's id. */
+export const slabTint = (wayId: number, row: number, col: number): number => MED_PAVER_TINTS[hash32(`slab@${wayId}/${row}/${col}`) % MED_PAVER_TINTS.length];
+
+/** The brick layer as tinted slabs (flat quads, vertex colour, same y and layer as the ribbon, drawn on top of it): rows of SLAB_ALONG_M along each segment, columns of SLAB_ACROSS_M across, every other row shifted half a slab (running bond). */
+function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number): number {
+  const p = part(parts, 'ground/1');
+  const cols = Math.round((2 * half) / SLAB_ACROSS_M);
+  const across = (2 * half) / cols;
+  let row0 = 0;
+  let n = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const ax = pts[i][0] - origin.x;
+    const az = pts[i][1] - origin.z;
+    const bx = pts[i + 1][0] - origin.x;
+    const bz = pts[i + 1][1] - origin.z;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.05) continue;
+    const tx = (bx - ax) / len;
+    const tz = (bz - az) / len;
+    const nx = tz;
+    const nz = -tx;
+    const rows = Math.max(1, Math.round(len / SLAB_ALONG_M));
+    const along = len / rows;
+    for (let r = 0; r < rows; r++) {
+      const shift = (row0 + r) % 2 ? along / 2 : 0;
+      for (let c = 0; c < cols; c++) {
+        const col = lin(slabTint(wayId, row0 + r, c));
+        const s0 = Math.max(0, r * along - shift);
+        const s1 = Math.min(len, r * along - shift + along);
+        if (s1 - s0 < 0.01) continue;
+        const u0 = -half + c * across;
+        const u1 = u0 + across;
+        const base = p.pos.length / 3;
+        p.pos.push(ax + tx * s0 + nx * u0, y, az + tz * s0 + nz * u0, ax + tx * s1 + nx * u0, y, az + tz * s1 + nz * u0, ax + tx * s1 + nx * u1, y, az + tz * s1 + nz * u1, ax + tx * s0 + nx * u1, y, az + tz * s0 + nz * u1);
+        for (let k = 0; k < 4; k++) {
+          p.nrm.push(0, 1, 0);
+          p.col.push(col[0], col[1], col[2]);
+          p.uv.push(0, 0);
+        }
+        const up = tz * nx - tx * nz;
+        if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+        n++;
+      }
+    }
+    row0 += rows;
+  }
+  return n;
+}
+
 export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }): number {
   const here = streetWays(chunks, SHOPPING_STREETS).filter((w) => {
     const xs = w.pts.map((p) => p[0]);
@@ -113,6 +169,7 @@ export function addPavement(parts: Parts, chunks: readonly { ways: readonly Name
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
   for (const w of here) paveRibbon(parts, w.pts, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
   for (const w of here) paveRibbon(parts, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) paveSlabs(parts, w.id, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y);
   return here.length;
 }
 
@@ -192,6 +249,69 @@ export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, area
     }
   }
   out.sort((a, b) => a.z - b.z || a.x - b.x);
+  return out;
+}
+
+export interface StreetPiece {
+  /** District-local metres. */
+  x: number;
+  z: number;
+  /** The direction the piece faces (unit vector, toward the street). */
+  fx: number;
+  fz: number;
+}
+
+export interface Furniture {
+  benches: StreetPiece[];
+  bins: StreetPiece[];
+  /** Terracotta planters (their facing is unused). */
+  planters: StreetPiece[];
+}
+
+export const FURNITURE_BENCH_STEP_M = 33;
+export const FURNITURE_OFFSET_M = 6.6;
+export const FURNITURE_PLANTER_STEP_M = 17;
+export const FURNITURE_PLANTER_OFFSET_M = 8.3;
+/** A piece of furniture stands only within this many metres of a building wall. */
+export const FURNITURE_FRONT_M = 11;
+
+/**
+ * Benches (with a trash can beside each), and terracotta planters, along the shopping streets by rule (the photos: iron-and-wood benches and black bins on the brick sidewalks, pots under the arcades).
+ * Off the buildings (2 m), 2.2 m from every tree and 1.8 m from every lantern pole, and out of the line in front of a sign (`clear`). Deterministic.
+ */
+export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[], trees: readonly { x: number; z: number }[], lanterns: readonly { x: number; z: number }[], clear: readonly { x: number; z: number }[] = []): Furniture {
+  const rings = buildingRings(areas);
+  const out: Furniture = { benches: [], bins: [], planters: [] };
+  const ok = (x: number, z: number, treeGap: number, poleGap: number): boolean => {
+    if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return false;
+    if (!free(rings, x, z, 2)) return false;
+    // only where a shop front is close (a street along a car park or the desert gets none)
+    if (!rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
+    if (clear.some((c) => Math.hypot(c.x - x, c.z - z) < SIGN_CLEAR_M)) return false;
+    if (trees.some((t) => Math.hypot(t.x + origin.x - x, t.z + origin.z - z) < treeGap)) return false;
+    if (lanterns.some((l) => Math.hypot(l.x + origin.x - x, l.z + origin.z - z) < poleGap)) return false;
+    return true;
+  };
+  const taken = (x: number, z: number, gap: number): boolean => [...out.benches, ...out.bins, ...out.planters].some((p) => Math.hypot(p.x + origin.x - x, p.z + origin.z - z) < gap);
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      alongSide(w.pts, FURNITURE_BENCH_STEP_M, FURNITURE_OFFSET_M, side, hash32(`fb${w.id}/${side}`), (x, z, tx, tz) => {
+        const fx = -tz * side;
+        const fz = tx * side;
+        // the bin stands 1.5 m along the street from the bench
+        const bx = x + tx * 1.7;
+        const bz = z + tz * 1.7;
+        if (!ok(x, z, 2.4, 2) || !ok(bx, bz, 1.8, 1.4) || taken(x, z, 3)) return;
+        out.benches.push({ x: x - origin.x, z: z - origin.z, fx, fz });
+        out.bins.push({ x: bx - origin.x, z: bz - origin.z, fx, fz });
+      });
+      alongSide(w.pts, FURNITURE_PLANTER_STEP_M, FURNITURE_PLANTER_OFFSET_M, side, hash32(`fp${w.id}/${side}`), (x, z, tx, tz) => {
+        if (!ok(x, z, 2.2, 1.8) || taken(x, z, 2.5)) return;
+        out.planters.push({ x: x - origin.x, z: z - origin.z, fx: -tz * side, fz: tx * side });
+      });
+    }
+  }
+  for (const k of ['benches', 'bins', 'planters'] as const) out[k].sort((a, b) => a.z - b.z || a.x - b.x);
   return out;
 }
 

@@ -19,14 +19,20 @@ import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
-import { plantTrees } from './s1Trees.ts';
+import { plantStreetTrees } from './s2Trees.ts';
+import { plantFurniture } from './s2Furniture.ts';
+import { plantAmc } from './s2Amc.ts';
+import { monumentPalms, monumentSign, monumentsOf } from './s2Monument.ts';
+import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
-import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
+import { plazaPlan } from './s2Plaza.ts';
+import { plantPlaza } from './s2PlazaBuild.ts';
 import { plantSigns } from './s2Signs.ts';
 
 /** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
@@ -101,7 +107,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'frontage';
   const kitMats = createFrontageMaterials(b.res);
   // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
-  const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0x46545d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
+  const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
   b.nightGlow(shopGlass, 0, 0.55);
   const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
@@ -113,15 +119,29 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
   const allSigns = placeSigns(data.areas.flatMap((c) => c.areas), PLACES, streetWays(data.roads, FRONT_STREETS).map((w) => w.pts));
   const here = allSigns.filter((s) => s.x >= t.x0 && s.x < t.x1);
-  plantSigns(b, here, { x: cx, z: cz });
+  // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
+  const monuments = monumentsOf(data.areas.flatMap((c) => c.areas)).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
+  plantSigns(b, [...here, ...monuments.map(monumentSign)], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
+  plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
   yield 'signs';
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
-  plantTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns)));
+  const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
+  plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })]);
   yield 'trees';
-  plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
+  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads);
+  plantLanterns(b, lanterns);
   yield 'lanterns';
+  // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
+  plantFurniture(b, furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns)));
+  yield 'street furniture';
+  // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
+  const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
+  if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
+  yield 'plaza';
+  plantMonuments(b, monuments, { x: cx, z: cz });
+  yield 'monuments';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
   plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
