@@ -5,7 +5,7 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
@@ -107,6 +107,59 @@ function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x:
   }
 }
 
+/** Slab size of the stamped pavement, metres along and across the street. */
+export const SLAB_ALONG_M = 3;
+export const SLAB_ACROSS_M = 2;
+/** The slab tint for slab (row, column) of a way: deterministic, from the way's id. */
+export const slabTint = (wayId: number, row: number, col: number): number => MED_PAVER_TINTS[hash32(`slab@${wayId}/${row}/${col}`) % MED_PAVER_TINTS.length];
+
+/** The brick layer as tinted slabs (flat quads, vertex colour, same y and layer as the ribbon, drawn on top of it): rows of SLAB_ALONG_M along each segment, columns of SLAB_ACROSS_M across, every other row shifted half a slab (running bond). */
+function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number): number {
+  const p = part(parts, 'ground/1');
+  const cols = Math.round((2 * half) / SLAB_ACROSS_M);
+  const across = (2 * half) / cols;
+  let row0 = 0;
+  let n = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const ax = pts[i][0] - origin.x;
+    const az = pts[i][1] - origin.z;
+    const bx = pts[i + 1][0] - origin.x;
+    const bz = pts[i + 1][1] - origin.z;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 0.05) continue;
+    const tx = (bx - ax) / len;
+    const tz = (bz - az) / len;
+    const nx = tz;
+    const nz = -tx;
+    const rows = Math.max(1, Math.round(len / SLAB_ALONG_M));
+    const along = len / rows;
+    for (let r = 0; r < rows; r++) {
+      const shift = (row0 + r) % 2 ? along / 2 : 0;
+      for (let c = 0; c < cols; c++) {
+        const col = lin(slabTint(wayId, row0 + r, c));
+        const s0 = Math.max(0, r * along - shift);
+        const s1 = Math.min(len, r * along - shift + along);
+        if (s1 - s0 < 0.01) continue;
+        const u0 = -half + c * across;
+        const u1 = u0 + across;
+        const base = p.pos.length / 3;
+        p.pos.push(ax + tx * s0 + nx * u0, y, az + tz * s0 + nz * u0, ax + tx * s1 + nx * u0, y, az + tz * s1 + nz * u0, ax + tx * s1 + nx * u1, y, az + tz * s1 + nz * u1, ax + tx * s0 + nx * u1, y, az + tz * s0 + nz * u1);
+        for (let k = 0; k < 4; k++) {
+          p.nrm.push(0, 1, 0);
+          p.col.push(col[0], col[1], col[2]);
+          p.uv.push(0, 0);
+        }
+        const up = tz * nx - tx * nz;
+        if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+        n++;
+      }
+    }
+    row0 += rows;
+  }
+  return n;
+}
+
 export function addPavement(parts: Parts, chunks: readonly { ways: readonly NamedWay[] }[], tile: S2Tile, origin: { x: number; z: number }): number {
   const here = streetWays(chunks, SHOPPING_STREETS).filter((w) => {
     const xs = w.pts.map((p) => p[0]);
@@ -116,6 +169,7 @@ export function addPavement(parts: Parts, chunks: readonly { ways: readonly Name
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
   for (const w of here) paveRibbon(parts, w.pts, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
   for (const w of here) paveRibbon(parts, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) paveSlabs(parts, w.id, w.pts, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y);
   return here.length;
 }
 

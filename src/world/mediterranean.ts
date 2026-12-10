@@ -24,6 +24,8 @@ export const MED_COPPER = 0xb47a48;
 export const MED_IRON = 0x2a2a2c;
 /** Brick-red stamped pavement round the shopping streets. */
 export const MED_PAVER = 0x7e4433;
+/** The stamped-concrete slabs of that pavement (rose-brown, from the photo S2/town-square-park/07): each slab takes one of these by its place on the street, so the pavement is not one flat red. */
+export const MED_PAVER_TINTS = [0x8a4f3a, 0x7e4433, 0x95594a, 0x74402f, 0x9d6a52, 0x84503f] as const;
 /** The concrete under the whole shopping core (the plazas between the buildings are paved, not desert). */
 export const MED_PLAZA = 0xc9bba5;
 
