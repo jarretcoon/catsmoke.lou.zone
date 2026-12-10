@@ -227,6 +227,23 @@ export class FarRing {
     this.build();
   }
 
+  /** Loader step 3b (`?loader=core`): choose the ring around (x, z) now, before the camera is there, so the skyline can be built ahead of "Ready". */
+  prime(x: number, z: number): void {
+    this.reselect(x, z);
+  }
+
+  /** How many cells the ring wants that are not built yet (0 until `prime` or the first `update` has chosen them). */
+  pending(): number {
+    let n = 0;
+    for (const c of this.wanted) if (!this.cells.has(c.id)) n++;
+    return n;
+  }
+
+  /** Build the next few wanted cells (`BUILDS_PER_FRAME`) without touching the light, the fog or the choice of cells. */
+  buildSome(): void {
+    this.build();
+  }
+
   private reselect(x: number, z: number): void {
     this.selX = x;
     this.selZ = z;
