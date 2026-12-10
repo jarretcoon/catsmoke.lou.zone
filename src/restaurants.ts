@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildHuman, poseRig, Rig, sitRig, StripCrowdSystem } from './npcs';
 import { burgerTray, RestaurantDef, RestaurantTable } from './world/food';
+import { shopIcon } from './shopIcons';
 
 type DinerState = 'queue' | 'waiting' | 'seeking' | 'eating' | 'leaving' | 'sleeping';
 
@@ -278,7 +279,7 @@ export class RestaurantSystem {
       <p class="casino-sub">${isIno ? `Line: ${place.diners.filter((d) => d.state === 'queue').length} people deep • Now serving #${place.serving}` : 'Line: none • Cashier: barely conscious'}</p></div>
       <div class="casino-bank-wrap"><span class="stat-label">Cash</span><strong class="casino-bank">$${this.cb.getCash()}</strong></div></div>
       <div class="abc-grid">${items
-        .map((it, i) => `<button type="button" class="abc-card" data-food="${i}"><strong>${it.name}</strong><span>${it.blurb}</span><em>$${it.price}</em></button>`)
+        .map((it, i) => `<button type="button" class="abc-card" data-food="${i}">${shopIcon({ id: `${place.def.kind}-${i}`, name: it.name, desc: it.blurb, cat: 'Food' })}<strong>${it.name}</strong><span>${it.blurb}</span><em>$${it.price}</em></button>`)
         .join('')}</div>
       <p class="casino-result">${isIno ? 'Tip: your number gets called, THEN you fight for a table.' : '“You’re our first customer since Tuesday.”'}</p>
       <form method="dialog" class="casino-footer"><button type="submit" class="action-btn">Never mind</button></form>`;

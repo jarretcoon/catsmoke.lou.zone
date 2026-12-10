@@ -1,4 +1,5 @@
 import { SoundFX } from './audio';
+import { shopIcon } from './shopIcons';
 
 export type AbcCategory = 'Smokes' | 'Vape' | 'Snacks & Drinks' | 'Souvenirs' | 'Essentials';
 
@@ -150,7 +151,7 @@ export class AbcShopController {
           const price = it.tag === 'N/A' ? 'N/A' : owned ? 'Owned' : it.price === 0 ? 'Free' : `$` + it.price;
           const hl = it.tag && it.tag !== 'N/A' ? ' abc-card--highlight' : '';
           const vape = it.cat === 'Vape' ? ' abc-card--vape' : '';
-          return `<button type="button" class="abc-card${hl}${vape}" data-item="${it.id}">${it.tag && it.tag !== 'N/A' ? `<small class="abc-tag">${it.tag}</small>` : ''}<strong>${it.name}</strong><span>${it.desc}</span><em>${price}</em></button>`;
+          return `<button type="button" class="abc-card${hl}${vape}" data-item="${it.id}">${it.tag && it.tag !== 'N/A' ? `<small class="abc-tag">${it.tag}</small>` : ''}${shopIcon(it)}<strong>${it.name}</strong><span>${it.desc}</span><em>${price}</em></button>`;
         })
         .join('')}</div>
       <p class="casino-result" aria-live="polite">${this.status}</p>
