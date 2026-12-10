@@ -132,8 +132,9 @@ test('S2B-6 the style: a hotel-tagged shop is a retail pad, the modern places sk
   const amcLook = style.look(amc, lookOf(amc, 3000, 1.5, () => 0.5), rng(2), 3000);
   const parts = new Map();
   style.dress(parts, outerOf(amc).map(([x, z]) => [x + 0, z + 0]), amcLook, 3000, rng(3));
-  // no arcade (shopglass), tile (roof) or tower (wall/med): the plain boxes get only the flat-colour cladding panels on the paint part
-  assert.deepEqual([...parts.keys()], ['paint'], 'a modern place gets no arcade, tile or tower');
+  // no arcade (shopglass), tile (roof) or tower (wall/med): the plain boxes get the flat-colour cladding panels on the paint part and the roof units and skylights on gear and steel (S2-N)
+  assert.ok(parts.has('paint'), 'the cladding');
+  assert.deepEqual([...parts.keys()].filter((k) => !['paint', 'gear', 'steel'].includes(k)), [], 'a modern place gets no arcade, tile or tower');
   const brio = byId.get('way/206891043');
   const brioLook = style.look(brio, lookOf(brio, 900, 1.5, () => 0.5), rng(4), 900);
   assert.ok(!brioLook.name.startsWith(MODERN_PREFIX), 'Brio keeps the Spanish kit');

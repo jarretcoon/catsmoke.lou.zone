@@ -5,7 +5,7 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, addStoneBlock, mediterraneanLook } from '../world/mediterranean.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, addRoofUnits, addStoneBlock, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
@@ -68,6 +68,8 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
       return placeLook(a, med)?.look ?? med;
     },
     dress(parts: Parts, ring, look, area, rnd) {
+      // every flat roof carries its units, vents and skylights (S2-N; the roofs of the Mediterranean blocks and of the plain boxes alike)
+      addRoofUnits(parts, ring, look.height);
       // the plain modern places (a cinema, a supermarket, a steakhouse bar) have no arcade, tile or tower
       if (look.name.startsWith(MODERN_PREFIX)) {
         // the plain boxes (no window picture) get the cladding-panel dressing; the ones with a picture of their own keep it
