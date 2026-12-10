@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
+import { cloneData } from '../geoClone';
 
 const vcMats = new Map<string, THREE.MeshStandardMaterial>();
 function vcMaterial(rb: number, mb: number, carPaint = false): THREE.MeshStandardMaterial {
@@ -45,7 +46,7 @@ export function bakeStatic(root: THREE.Object3D, cell: number, keepMaterials: Se
     const foldable =
       (mat.type === 'MeshStandardMaterial' || (mat.type === 'MeshPhysicalMaterial' && mat.userData.carRain)) && !mat.map && !mat.transparent && !mat.vertexColors && !mat.wireframe && mat.side === THREE.FrontSide && glow < 0.12 && !keepMaterials.has(mat) && !mat.userData.streetGlow;
 
-    const geo = src.clone();
+    const geo = cloneData(src);
     if (!geo.index) geo.setIndex(Array.from({ length: geo.attributes.position.count }, (_, i) => i));
     geo.clearGroups();
     geo.applyMatrix4(m.matrixWorld);

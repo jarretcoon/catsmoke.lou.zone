@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { rainOnPaint } from './world/carRain';
 import { carPaintMaterial } from './world/carPaint';
+import { cloneData } from './geoClone';
 
 const vcMaterials = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -43,7 +44,7 @@ export function bakeGroup(group: THREE.Object3D, keep: (m: THREE.Mesh) => boolea
     if (glow > 0.12) continue;
 
     mesh.updateMatrix();
-    let geo = mesh.geometry.clone();
+    let geo = cloneData(mesh.geometry);
     geo = geo.index ? geo.toNonIndexed() : geo;
     for (const name of Object.keys(geo.attributes)) {
       if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);

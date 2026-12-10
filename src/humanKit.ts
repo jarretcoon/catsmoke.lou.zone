@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { cloneData } from './geoClone';
 
 /**
  * People, shared by the Strip's NPCs (npcs.ts, skinned: one draw call per person) and the instanced sidewalk crowd
@@ -865,7 +866,7 @@ const _c2 = new THREE.Color();
  */
 export function bodyGeometry(b: Body, pal?: Palette, paint?: { face: number; print: number; brow: number; printAcc: number }): THREE.BufferGeometry {
   const list = b.parts.map((p) => {
-    const g = p.g.clone().applyMatrix4(p.m);
+    const g = cloneData(p.g).applyMatrix4(p.m);
     const n = g.attributes.position.count;
     if (pal && b.hairK && p.slot === SLOT.hair && p.bone === BONE.head) {
       const [len, wid] = b.hairK;
