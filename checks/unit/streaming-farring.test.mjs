@@ -32,6 +32,19 @@ test('the constants: the ring is 1.5 to 25 miles, cells are 2, 4 and 8 miles, an
   assert.ok(F.FAR_NEAR_PLANE_M >= 300, 'the far pass starts where the street pass is long done');
 });
 
+test('the haze at the inner edge: the street fog is opaque there, so the ring starts hazed and has cleared by 3 miles', () => {
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const haze = (d) => 1 - smooth(0, F.FAR_HAZE_M, d - F.FAR_INNER_M); // the shader's term, d = the distance on the ground
+  const street = (d) => 1 - Math.exp(-((0.0018 * d) ** 2)); // the scene's fog (src/vegasWorld.ts, FogExp2 0.0018), exp2
+  assert.ok(street(1600) > 0.999, 'the street fog is opaque at the street pass far plane (1.6 km)');
+  assert.ok(street(F.FAR_INNER_M) > 0.999, 'and still at the ring edge, where the ring begins');
+  assert.equal(haze(F.FAR_INNER_M), 1, 'the ring is fully hazed at its inner edge, the same as the street there: no second fog band');
+  assert.equal(haze(F.FAR_INNER_M + F.FAR_HAZE_M), 0, 'and the haze is gone a haze length further');
+  assert.ok(F.FAR_INNER_M + F.FAR_HAZE_M <= 3 * F.MILE_M, 'at or before 3 miles');
+  let last = 2;
+  for (let d = F.FAR_INNER_M; d <= F.FAR_INNER_M + F.FAR_HAZE_M; d += 100) { const h = haze(d); assert.ok(h <= last + 1e-12, 'the haze only ever clears with distance'); last = h; }
+});
+
 test('a cell: the id, the bounds and the middle agree, and the parent of a child is the cell that holds it', () => {
   const c = F.farCell(1, -3, 2);
   assert.equal(c.id, '1/-3/2');

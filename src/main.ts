@@ -3168,7 +3168,10 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       };
     })(),
     /** Check and dev builds: one frame drawn now without stepping the sim (a restored context is compared with the same frame). */
-    drawNow: () => (composer ? composer.render(0) : drawScene()),
+    drawNow: () => {
+      farRing?.update(world.atmosphere, scene.fog); // the frame loop does this before it draws: a hook that draws must too, or the ring shows the light it was made with
+      return composer ? composer.render(0) : drawScene();
+    },
     /** Check and dev builds: one slice of drawing the pictures back after a restored context (the frame loop does this itself, but the check's loop is frozen). */
     keepPump: () => pumpRestore(4),
     /** Check and dev builds: true = give every canvas picture back now, false = bring them all back and keep them (the lost-context test compares the two). */

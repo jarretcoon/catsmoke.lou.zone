@@ -31,6 +31,12 @@ export const FAR_NEAR_PLANE_M = 300;
 export const FAR_FAR_PLANE_M = 45000;
 /** Fog density of the ring (exp2). Today's near fog is 0.0018, which is opaque by 1.5 km; this one leaves a 3 mile tower 70% visible and a 15 mile one as a haze. A first guess to be tuned on photographs. */
 export const FAR_FOG_DENSITY = 0.00006;
+/**
+ * Where the street's fog meets the ring. The street pass's fog (0.0018) is opaque by 1.5 km, so the ground at the ring's inner edge is the fog colour; without this, a
+ * tower just past the edge is 98% clear against a fully hazed street (a second fog band, seen in the seam check from the air). The ring is hazed to the fog colour at
+ * FAR_INNER_M and clears over this many metres (the haze is gone at about 3 mi), so the haze is continuous across the edge and only then follows FAR_FOG_DENSITY.
+ */
+export const FAR_HAZE_M = 2400;
 /** A cell is subdivided while its nearest edge is closer than this many of its own sizes. */
 export const FAR_SPLIT = 1;
 /** The most cells a player can ever need (the plan's "about 100 draw calls for the whole ring" is the ceiling; a camera sees about half of them). */

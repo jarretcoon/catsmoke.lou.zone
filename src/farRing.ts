@@ -29,6 +29,7 @@ import type { AtmosphereState } from './look';
 import {
   FAR_FAR_PLANE_M,
   FAR_FOG_DENSITY,
+  FAR_HAZE_M,
   FAR_INNER_M,
   FAR_NEAR_PLANE_M,
   ghostBuildings,
@@ -64,6 +65,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform float uInner;
+uniform float uHaze;
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmbient;
@@ -93,6 +95,7 @@ void main() {
   float w = mix(on, 0.2, smoothstep(600.0, 2200.0, vDist));
   col += wall * uNight * w * vec3(1.0, 0.8, 0.5) * 0.55;
   float f = 1.0 - exp(-pow(uFogDensity * vDist, 2.0));
+  f = max(f, 1.0 - smoothstep(0.0, uHaze, length(vRelXZ) - uInner)); // fully hazed at the inner edge, like the street's fog there, clear 2.4 km further out
   gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
   #include <colorspace_fragment>
 }`;
@@ -143,6 +146,7 @@ export class FarRing {
       depthTest: true,
       uniforms: {
         uInner: { value: FAR_INNER_M },
+        uHaze: { value: FAR_HAZE_M },
         uSunDir: { value: new THREE.Vector3(0, 1, 0) },
         uSunColor: { value: new THREE.Color(1, 0.95, 0.85) },
         uAmbient: { value: new THREE.Color(0.4, 0.45, 0.55) },
