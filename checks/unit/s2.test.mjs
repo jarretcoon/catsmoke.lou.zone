@@ -13,7 +13,6 @@ import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns,
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
-import { FRONDS, LEAFLETS, fanPalm } from '../../src/districts/s2FanPalm.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -98,7 +97,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/world/medBays.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/world/medBays.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -307,24 +306,11 @@ test('S2-14 a retail pad gets a flat canopy over each wall long enough for a sho
   assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
 });
 
-test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of fan fronds, finite, small, and the same every time', () => {
-  for (const [h, seed] of [[8, 3], [10, 417], [12, 999]]) {
-    const p = fanPalm(h, seed);
-    const q = fanPalm(h, seed);
-    assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
-    const all = [p.trunk, p.fronds, p.skirt];
-    const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
-    assert.ok(verts < 420, `${verts} vertices`);
-    assert.equal(p.fronds.attributes.position.count, FRONDS * (1 + 2 * LEAFLETS), 'a hub and two points a leaflet');
-    for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
-    p.trunk.computeBoundingBox();
-    p.fronds.computeBoundingBox();
-    assert.ok(Math.abs(p.trunk.boundingBox.max.y - p.crownY) < 1e-6 && p.trunk.boundingBox.min.y === 0, 'the trunk runs from the ground to the crown');
-    assert.ok(Math.abs(p.crownY - h * 0.88) < 1e-9);
-    const reach = Math.max(p.fronds.boundingBox.max.x - p.fronds.boundingBox.min.x, p.fronds.boundingBox.max.z - p.fronds.boundingBox.min.z);
-    assert.ok(reach > 4.5 && reach < 11, `the crown is ${reach.toFixed(1)} m across`);
-    assert.ok(p.fronds.boundingBox.max.y < h + 1.5, 'the crown does not tower over the tree height');
-  }
+test('S2-15 the street palms are the Boulevard Washingtonia fan (one model for the whole strip, one trunk picture), not a second palm of our own', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2Trees.ts'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(src, /fanPalmInto\(mg, fans,/, 'street palms are drawn by s1FanPalm.ts fanPalmInto');
+  assert.match(src, /fanPalmMats\(b\)/, 'with its materials, owned by the district scope');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src', 'districts', 's2FanPalm.ts')), 'the second fan palm is gone');
 });
 
 test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {
