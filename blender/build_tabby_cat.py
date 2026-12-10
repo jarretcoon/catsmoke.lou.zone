@@ -1306,6 +1306,9 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         # 12-10 (L1): the photo's ears are grey-brown outside with a darker tip and rim, and pale grey FUR inside (not pink skin)
         skin_c = lerp(col("#8f8a80"), col("#b4aea1"), furnish)
         pale = lerp(skin_c, col("#d6d0c3"), 0.20 + 0.40 * furnish * rim_pale)
+        # 12-10 (ears): a warm pink blush deep in the cup (in the photo the inner ear is pink-grey skin under the fine hair), fading out up the ear
+        blush = (1.0 - sstep(0.600, 0.668, z)) * inner_ear
+        pale = lerp(pale, col("#c8968f"), 0.78 * blush)
         tip_dark = sstep(0.655, 0.725, z) * (1.0 - inner_ear)
         rgb = np.where(ear[:, None], lerp(rgb, col("#241e18"), 0.55 * tip_dark[:, None]), rgb)
     rgb = lerp(rgb, pale, inner_ear)
@@ -1797,6 +1800,26 @@ def build_ear_fur(ears):
                                  base + d * ln + Vector((0.007 * s * (1 + spread), -0.005, -0.002)), 5)
                 pts = [mw @ p for p in pts]
                 tube_bmesh(bm, pts, [0.0011, 0.0008, 0.0005, 0.0003, 0.0001], segs=4, caps=False)
+        # 12-10 (ears): inner-ear furnishings. The photo's ear cup is filled with fine pale hair that sweeps up and out from the base,
+        # thinning towards the tip; before, the cup was smooth grey with a few tufts along the rim. Strands root on the cup surface
+        # (the same crescent profile as create_ear) and lie along it, longer and denser low in the ear
+        for k in range(64):
+            t = rnd.uniform(0.04, 0.66) ** 1.15                        # height up the ear (0 base .. 1 tip), more of them low down
+            fx = rnd.uniform(-0.86, 0.86)
+            w = 0.057 * (1.0 - t) ** 0.52 * (1.0 + 0.12 * math.sin(math.pi * t))
+            dd = 0.027 * (1.0 - t) ** 0.85 + 0.0015
+            cc = dd * 0.80 * (1.0 - smooth01(0.70, 0.97, t))
+            a_ = math.acos(max(-1.0, min(1.0, fx)))
+            x0 = w * fx * s
+            y0 = 0.014 * t * t + cc * math.sin(a_) - 0.0006
+            z0 = 0.118 * t
+            ln = (0.022 - 0.011 * t) * rnd.uniform(0.75, 1.15)
+            d = Vector((0.45 * fx * s * (0.4 + t), -0.42, 1.0)).normalized()
+            pts = bezier_pts(Vector((x0, y0, z0)), Vector((x0, y0, z0)) + d * ln * 0.4,
+                             Vector((x0, y0, z0)) + d * ln * 0.76 + Vector((0.003 * s * fx, -0.003, 0)),
+                             Vector((x0, y0, z0)) + d * ln + Vector((0.006 * s * fx, -0.006, -0.001)), 5)
+            pts = [mw @ p for p in pts]
+            tube_bmesh(bm, pts, [0.0006, 0.00045, 0.0003, 0.00015, 0.00006], segs=3, caps=False)
     obj = mesh_obj("EarFur", bm)
     obj.data.materials.append(mat)
     vgl = obj.vertex_groups.new(name="Ear_L")
