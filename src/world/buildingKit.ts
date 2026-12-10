@@ -337,6 +337,19 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
     line('MOTEL', w / 2, h * 0.74, w * 0.74, h * 0.2, '#c8202c');
     return;
   }
+  if (art === 'diamond-board') {
+    // the Diamond Inn's big roadside board (Review-Journal photo, 2023): a black frame, a dark MOTEL plate on the black top band, red ROOMS AVAILABLE on white
+    g.fillStyle = '#141414';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#3a3c3f';
+    g.fillRect(w * 0.3, h * 0.07, w * 0.4, h * 0.2);
+    line('MOTEL', w / 2, h * 0.17, w * 0.36, h * 0.15, '#f2f2ee', '900');
+    g.fillStyle = '#f3f1ea';
+    g.fillRect(w * 0.025, h * 0.33, w * 0.95, h * 0.64);
+    line('ROOMS', w / 2, h * 0.51, w * 0.84, h * 0.24, '#cf2630', '900');
+    line('AVAILABLE', w / 2, h * 0.79, w * 0.9, h * 0.24, '#cf2630', '900');
+    return;
+  }
   if (art === 'pinball-wall') {
     // referencesS12pinball-hall-of-fame photo 02: heavy red letters nearly the slab's full height, squeezed to its width, the street number small at the top right
     const cap = h * 0.82;
@@ -346,7 +359,7 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
     g.save();
     g.translate(w / 2, h * 0.93);
     g.scale((w * 0.97) / natural, 1);
-    g.fillStyle = '#d4202b';
+    g.fillStyle = '#e8242d';
     g.fillText('PINBALL', 0, 0);
     g.restore();
     g.textBaseline = 'middle';
