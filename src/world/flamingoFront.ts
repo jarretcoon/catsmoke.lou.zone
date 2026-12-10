@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { flamingoBird, mat, mesh, palmTree, planter } from './props';
 import { canvasTex } from './themedKit';
+import { worldY } from './worldFrame';
 import { animate, letters, neonFace, neonPanel, neonStroke, placed } from './signKit';
 
 /*
@@ -25,7 +26,7 @@ function pulse(m: THREE.MeshStandardMaterial, key: string): void {
     Object.assign(sh.uniforms, wave);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vFy;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvFy = (modelMatrix * vec4(transformed, 1.0)).y;');
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvFy = ${worldY('transformed')};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vFy;\nuniform float uTime;\nuniform float uNight;')
       .replace(

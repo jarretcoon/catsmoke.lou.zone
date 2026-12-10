@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { viewer, type WorldBuilder } from './builder';
+import type { WorldBuilder } from './builder';
 import { tower } from './buildings';
 import { neonSign } from './props';
 
@@ -78,7 +78,7 @@ function buildGroundAO(b: WorldBuilder): void {
   g.setAttribute('aAo', new THREE.Float32BufferAttribute(ao, 1));
   g.setIndex(idx);
   const m = new THREE.ShaderMaterial({
-    uniforms: { uStrength: { value: 0.55 }, uCam: { value: viewer.cam } },
+    uniforms: { uStrength: { value: 0.55 } },
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -88,23 +88,22 @@ function buildGroundAO(b: WorldBuilder): void {
     vertexShader: /* glsl */ `
       attribute float aAo;
       varying float vAo;
-      varying vec3 vW;
+      varying vec3 vRel;
       void main() {
         vAo = aAo;
-        vec4 w = modelMatrix * vec4(position, 1.0);
-        vW = w.xyz;
-        gl_Position = projectionMatrix * viewMatrix * w;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vRel = mv.xyz; // camera-relative: exact at any distance from the origin
+        gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       uniform float uStrength;
-      uniform vec3 uCam;
       varying float vAo;
-      varying vec3 vW;
+      varying vec3 vRel;
       void main() {
         // vAo = per-footprint strength at the wall, 0 at the skirt's edge: a sharp contact core and a long soft tail
         float a = clamp(vAo, 0.0, 1.0);
         a = 0.62 * a * a * a + 0.38 * a;
-        a *= uStrength * (1.0 - smoothstep(160.0, 360.0, distance(vW, uCam)));
+        a *= uStrength * (1.0 - smoothstep(160.0, 360.0, length(vRel)));
         gl_FragColor = vec4(0.0, 0.0, 0.0, a);
       }`,
   });

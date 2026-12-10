@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { mat, mesh } from './props';
 import { canvasTex } from './themedKit';
+import { worldY } from './worldFrame';
 import { LedBoard } from './textures';
 import type { LedShow } from './textures';
 import { driveLed, fitFont, goldGradient } from './signKit';
@@ -80,7 +81,7 @@ function lattice(): THREE.MeshStandardMaterial {
     Object.assign(sh.uniforms, showUni, { uTowerH: { value: TOWER_H } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vEy;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvEy = (modelMatrix * vec4(transformed, 1.0)).y;');
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvEy = ${worldY('transformed')};`);
     sh.fragmentShader = sh.fragmentShader
       .replace(
         '#include <common>',

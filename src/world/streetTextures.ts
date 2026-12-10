@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { makeGlowTexture, rng } from './textures';
 import { addGroundDetail } from './groundDetail';
 import { repainter } from './textureKeep';
+import { cameraRel } from './worldFrame';
 
 /**
  * Shared street-level textures and materials (one material per look, so the static bake merges
@@ -467,15 +468,14 @@ export function interiorMaterial(): THREE.ShaderMaterial {
     ]),
     vertexShader: /* glsl */ `
       varying vec2 vUv;
-      varying vec3 vWorld;
+      varying vec3 vRay;
       varying vec3 vNrm;
       #include <fog_pars_vertex>
       void main() {
         vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
+        vRay = ${cameraRel('position')};
         vNrm = normalize(mat3(modelMatrix) * normal);
-        vec4 mvPosition = viewMatrix * wp;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -486,7 +486,7 @@ export function interiorMaterial(): THREE.ShaderMaterial {
       uniform vec3 uPane;
       uniform vec3 uSky;
       varying vec2 vUv;
-      varying vec3 vWorld;
+      varying vec3 vRay;
       varying vec3 vNrm;
       #include <fog_pars_fragment>
       float safeDiv(float a, float b) { return a / (abs(b) < 1e-4 ? (b < 0.0 ? -1e-4 : 1e-4) : b); }
@@ -496,7 +496,7 @@ export function interiorMaterial(): THREE.ShaderMaterial {
         vec3 N = normalize(vNrm);
         vec3 UP = vec3(0.0, 1.0, 0.0);
         vec3 T = normalize(cross(UP, N) + vec3(1e-5, 0.0, 0.0));
-        vec3 V = normalize(vWorld - cameraPosition);
+        vec3 V = normalize(vRay);
         vec3 d = vec3(dot(V, T) / uPane.x, dot(V, UP) / uPane.y, max(0.02, -dot(V, N)) / uPane.z);
         vec3 p = vec3(f, 0.0);
         float tx = safeDiv(d.x > 0.0 ? 1.0 - p.x : -p.x, d.x);
