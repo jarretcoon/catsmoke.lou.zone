@@ -113,10 +113,10 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
       line('tuscan grille', w / 2, h * 0.76, w * 0.5, h * 0.2, '#f1e6c8', 'normal', 'Georgia, serif', true);
       return;
     }
-    case 'texas': // silver-blue letters on a cream face, 'CHURRASCARIA STEAKHOUSE' under them (S2/texas-de-brazil)
-      board('#efe6d0', '#b9ad92');
-      line('TEXAS de BRAZIL', w / 2, h * 0.4, w * 0.88, h * 0.5, '#5b6c84', 'bold', 'Georgia, serif');
-      line('CHURRASCARIA STEAKHOUSE', w / 2, h * 0.78, w * 0.84, h * 0.2, '#7b3a2a');
+    case 'texas': // off-white letters on a brown arched-top board, CHURRASCARIA STEAKHOUSE under them (S2/texas-de-brazil/03)
+      board('#8e5f3d', '#2b1a10');
+      line('TEXAS de BRAZIL', w / 2, h * 0.4, w * 0.88, h * 0.5, '#f1ece2', 'bold', 'Georgia, serif');
+      line('CHURRASCARIA STEAKHOUSE', w / 2, h * 0.78, w * 0.84, h * 0.2, '#f1ece2');
       return;
     case 'wholefoods': { // dark green serif WHOLE FOODS over a green pill with white spaced MARKET (S2/whole-foods-market)
       line('WHOLE FOODS', w / 2, h * 0.37, w * 0.96, h * 0.7, '#1a6b45', 'bold', 'Georgia, "Times New Roman", serif');
@@ -134,8 +134,8 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
       line('ULTA BEAUTY', w / 2, h / 2, w * 0.92, h * 0.74, '#f26b21');
       return;
     case 'totalwine': { // red serif Total Wine around purple grapes, blue SPIRITS - BEER & MORE under it (S2/total-wine)
-      line('Total', w * 0.27, h * 0.36, w * 0.4, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
-      line('Wine', w * 0.73, h * 0.36, w * 0.4, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
+      line('Total', w * 0.235, h * 0.36, w * 0.34, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
+      line('Wine', w * 0.765, h * 0.36, w * 0.34, h * 0.62, '#d6202f', 'bold', 'Georgia, "Times New Roman", serif');
       g.fillStyle = '#5b2d86';
       for (const [gx, gy] of [[0.5, 0.2], [0.465, 0.35], [0.535, 0.35], [0.5, 0.5]] as const) {
         g.beginPath();

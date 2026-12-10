@@ -48,7 +48,7 @@ export interface PlaceLook {
 /** Per OSM footprint (or traced id). Colours and heights from the reference photos in notes look/references/S2 (estimates, said so in the PR). */
 export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // AMC Town Square 18: a big cinema box, dark grey louvre and mesh wall (the photo in notes look/references/S2/amc-town-square-18; its colour-block glass corners are not built)
-  'way/172739681': { modern: true, facade: 'panel', wall: 0x5d6066, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
+  'way/172739681': { modern: true, facade: 'panel', wall: 0x74777c, roof: 0xe8e8e4, height: 13, lit: 0.1, plain: true },
   // Whole Foods: light warm-grey concrete panels (the photo in notes look/references/S2/whole-foods-market), a taller curved entrance, dark teal glazing
   'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xdcdcda, height: 11, lit: 0.15, plain: true },
   // Saks Off 5th, permanently closed in 2026: smooth cream wall, black coping, dark front, nothing lit
