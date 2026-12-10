@@ -1981,7 +1981,7 @@ function buildMonorail(b: WorldBuilder): void {
 
   // ---- The train ----
   // tinted glass you can see through: the rider and the front seat show through the windows and the windscreen, lit warm at night
-  const winGlow = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.1, metalness: 0.5, emissive: 0xffd9a0, emissiveIntensity: 0.05, transparent: true, opacity: 0.6, depthWrite: false }), 0.05, 0.7);
+  const winGlow = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0x141c26, roughness: 0.4, metalness: 0.1, emissive: 0xffd9a0, emissiveIntensity: 0.05, transparent: true, opacity: 0.6, depthWrite: false }), 0.05, 0.7);
   const livery = new THREE.MeshStandardMaterial({ map: makeSignTexture('LAS VEGAS MONORAIL', '#f2f4f6', '#0f7fb8', undefined, 'system-ui, Arial, sans-serif'), roughness: 0.4 });
   const cars: THREE.Group[] = [];
   for (let i = 0; i < MONO_CARS; i++) {
