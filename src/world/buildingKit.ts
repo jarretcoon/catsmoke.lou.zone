@@ -225,6 +225,8 @@ function paintAsphalt(): HTMLCanvasElement {
 interface Shared {
   facade: Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>;
   asphalt: THREE.CanvasTexture;
+  /** A picture painted on first use (the Town Square `med` one): the Boulevard districts, which never ask for it, do not pay for it. */
+  lazy(kind: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined;
 }
 let shared: Shared | null = null;
 
@@ -238,11 +240,16 @@ function sharedPictures(res: ResourceScope): Shared {
     return t;
   };
   const facade = new Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>();
-  for (const k of ['shop', 'glass', 'stucco', 'med', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) {
+  const add = (k: PictureKind): void => {
     const p = paintFacade(k);
     facade.set(k, { map: tex(p.map, true), glow: tex(p.glow, true) });
-  }
-  shared = { facade, asphalt: tex(paintAsphalt(), true) };
+  };
+  for (const k of ['shop', 'glass', 'stucco', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) add(k);
+  const lazy = (k: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined => {
+    if (k === 'med' && !facade.has(k)) add(k);
+    return facade.get(k);
+  };
+  shared = { facade, asphalt: tex(paintAsphalt(), true), lazy };
   return shared;
 }
 
@@ -260,7 +267,7 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
   const make = (key: string): THREE.Material | null => {
     if (key.startsWith('wall/')) {
       const kind = key.slice(5) as PictureKind;
-      const p = pics.facade.get(kind);
+      const p = pics.facade.get(kind) ?? pics.lazy(kind);
       if (!p) return null;
       const m = res.material(new THREE.MeshStandardMaterial({ map: p.map, emissiveMap: p.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.88, side: THREE.DoubleSide }));
       glowing.push(m);

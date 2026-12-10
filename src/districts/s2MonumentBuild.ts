@@ -17,8 +17,8 @@ export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], orig
   const bronze = mat(0x5a3326, 0.5, 0.5);
   const hedge = mat(0x2f5a2f, 1);
   const cactus = mat(0x8fa23a, 0.9);
-  const turfA = mat(0x4d7c3f, 1);
-  const turfB = mat(0x548544, 1);
+  const turfA = mat(0x3c6a33, 1);
+  const turfB = mat(0x447438, 1);
   const hole = mat(0x1d1712, 1);
   const lamp = b.res.material(new THREE.MeshStandardMaterial({ color: 0xf6e8c8, emissive: 0xffcf8a, emissiveIntensity: 0, roughness: 0.5 }));
   b.nightGlow(lamp, 0, 2.6);
@@ -47,7 +47,7 @@ export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], orig
     b.collider(px - 0.6, px + 0.6, pz - 0.6, pz + 0.6, 0, 3.1, true);
 
     // the hedge and the row of golden barrel cacti in front of the wall, and the turf in two shades beyond them
-    mg.box(hedge, wx + 1.0, 0.5, mid, 1.3, 1.0, Math.max(1, len - 1.6), 0, false);
+    mg.box(hedge, wx + 1.0, 0.35, mid, 1.3, 0.7, Math.max(1, len - 1.6), 0, false);
     const nCactus = Math.max(4, Math.round(len / 1.1));
     for (let i = 0; i < nCactus; i++) {
       const z = wz0 + 0.8 + ((len - 1.6) * (i + 0.5)) / nCactus;

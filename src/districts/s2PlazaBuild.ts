@@ -32,8 +32,9 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
   const yellow = mat(0xe2c34a, 0.6);
   const green = mat(0x4e8b5c, 0.7);
   const nozzle = mat(0x8c9096, 0.4, 0.6);
-  const turfA = mat(0x4d7c3f, 1);
-  const turfB = mat(0x548544, 1);
+  const turfA = mat(0x3f6c36, 1);
+  const turfB = mat(0x47763b, 1);
+  const water = b.res.material(new THREE.MeshStandardMaterial({ color: 0xd4ecf7, roughness: 0.15, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
   const umbrella = UMBRELLAS.map((c) => mat(c, 0.9));
   const bulb = glowMat(0xfff3d6, 0xffe2a8, 3.4);
   const ceiling = glowMat(0xf2e9d4, 0xffc884, 1.4);
@@ -207,6 +208,9 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
     for (const n of plan.nozzles) {
       const [nx, nz] = L(n.x, n.z);
       mg.at(nozzle, new THREE.CylinderGeometry(0.13, 0.13, 0.03, 8, 1), nx, 0.095, nz, 0, false);
+      // the jet: a thin open cone of spray, three heights by place (a still picture of the running pad; the water does not move)
+      const jet = 0.9 + (Math.round(Math.abs(nx * 7 + nz * 13)) % 3) * 0.4;
+      mg.at(water, new THREE.ConeGeometry(0.2, jet, 8, 1, true), nx, 0.1 + jet / 2, nz, 0, false);
     }
     // the stone wall on the lawn (north) side, 0.55 m high with a coping
     mg.box(stone, cx, 0.275, pz0 + 0.15, w, 0.55, 0.3, 0, true);

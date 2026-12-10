@@ -231,10 +231,14 @@ function awning(parts: Parts, e: Edge, uc: number, w: number, pair: [number, num
   }
 }
 
+/** The tint of a shop window's lower half (a lit interior seen through the glass: tan, sand, cool grey, walnut, cream, umber) and of the reflective upper half. Vertex colours on the `shopglass` part, whose material is white. */
+const SHOP_INTERIORS = [0x8a6f52, 0xa38a68, 0x6d7a84, 0x7a5a45, 0xb09a7a, 0x5c4a3d] as const;
+const SHOP_UPPER = 0x46545d;
+
 function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number): void {
   const glass = part(parts, 'shopglass');
   const paint = part(parts, 'paint');
-  const dark: [number, number, number] = [0.2, 0.2, 0.2];
+  const dark = lin(SHOP_UPPER);
   for (const e of edges) {
     if (!e.front || e.len < ARCADE_MIN_EDGE_M || H < 7) continue;
     const margin = 1.2;
@@ -248,7 +252,10 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
       const uc = margin + bw * (k + 0.5);
       const u0 = uc - ow / 2;
       const u1 = uc + ow / 2;
-      quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
+      // the lower half shows a lit interior (a tone picked from the bay's place, not from the random stream), the upper half is reflective slate
+      const tone = lin(SHOP_INTERIORS[Math.floor(Math.abs(Math.sin((e.ax + uc * e.tx) * 12.9898 + (e.az + uc * e.tz) * 78.233)) * 1000) % SHOP_INTERIORS.length]);
+      quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, 2.3), pt(u0, 2.3)], n, tone);
+      quad(glass, [pt(u0, 2.3), pt(u1, 2.3), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
       const rim: V3[] = [];
       for (let s = 0; s <= 8; s++) {
         const a = Math.PI * (s / 8);

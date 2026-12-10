@@ -107,7 +107,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'frontage';
   const kitMats = createFrontageMaterials(b.res);
   // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
-  const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0x46545d, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
+  const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
   b.nightGlow(shopGlass, 0, 0.55);
   const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);

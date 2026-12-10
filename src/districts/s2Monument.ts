@@ -34,7 +34,7 @@ export const MONUMENT_LAWNS: { id: string; side: 'N' | 'S' }[] = [
   { id: 'way/1255478533', side: 'S' },
 ];
 export const WALL_T_M = 0.6;
-export const WALL_H_M = 2.4;
+export const WALL_H_M = 2.9;
 export const TOWER_HALF_M = 1.7;
 
 /** The monuments the map's lawns hold (none where the areas lack them: the other district), sorted by id. Deterministic. */
@@ -90,6 +90,6 @@ export function monumentPalms(ms: readonly Monument[], origin: { x: number; z: n
 export function monumentSign(m: Monument): PlacedSign {
   const mid = (m.wallZ0 + m.wallZ1) / 2;
   const len = m.wallZ1 - m.wallZ0;
-  const w = Math.min(11.5, Math.max(6, len - 4.2));
-  return { id: `monument/${m.id}`, art: 'townsquare', x: m.wallX + 0.02, y: 0.5, z: mid, nx: 1, nz: 0, w, h: w / 4 };
+  const w = Math.min(7.6, Math.max(6, len - 4.2));
+  return { id: `monument/${m.id}`, art: 'townsquare', x: m.wallX + 0.02, y: 0.75, z: mid, nx: 1, nz: 0, w, h: w / 4 };
 }
