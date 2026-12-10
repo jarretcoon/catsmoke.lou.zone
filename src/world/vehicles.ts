@@ -1026,11 +1026,16 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand): THREE.Vector3 {
     p.add(seat, new THREE.BoxGeometry(halfIn * 2 - 0.12, 0.56 * ks, 0.13), 0, s.belt + 0.33 * ks - 0.28 * ks, z, -0.2);
     for (const x of [-0.45, 0.45]) p.add(seat, new THREE.BoxGeometry(0.26, 0.17, 0.1), x, headY(s.belt + 0.42, 0.17, z - 0.08), z - 0.08);
   }
-  const zd = wsAt(s, s.belt) - 0.2;
+  // the dash must stay under the glass: its front edge goes where the raked screen is 0.14 above the belt, never further forward than before
+  const zStar = s.ws0 - (0.14 / Math.max(0.1, s.roof - s.belt)) * (s.ws0 - s.ws1);
+  const zd = Math.min(wsAt(s, s.belt) - 0.2, zStar - 0.2);
   p.add(dark, new THREE.BoxGeometry(halfIn * 2, 0.14, 0.4), 0, s.belt + 0.05, zd);
   p.raw(lamps, aquad(V(0, s.belt + 0.17, zd - 0.205), ...BACK(0.15, 0.075), R.screenMap));
-  p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.42, s.belt + 0.22, zd - 0.32, 0.38);
-  p.add(dark, new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), 0.42, s.belt + 0.16, zd - 0.17, 1.2);
+  // the wheel: its rim, tilted back, may not touch the glass above it
+  const zw = zd - 0.32;
+  const yw = Math.min(s.belt + 0.22, roofAtZ(s, zw + 0.09) - 0.03 - 0.19);
+  p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.42, yw, zw, 0.38);
+  p.add(dark, new THREE.CylinderGeometry(0.03, 0.03, 0.3, 6), 0.42, (s.belt + 0.1 + yw) / 2, zd - 0.17, 1.2);
   return V(-0.42, s.belt - 0.14, (zF + zR) / 2 - 0.04);
 }
 
