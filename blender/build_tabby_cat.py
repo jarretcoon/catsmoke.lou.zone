@@ -5,6 +5,9 @@ Env:  LOU_FAST=1      1024 textures, fewer AO samples, quick preview (for iterat
       LOU_NO_RENDER=1 skip the Cycles preview render
       LOU_PAW_PREVIEW=<dir>  render the paws + pads in the workbench after the body is built, then stop (10 s instead of 5 min)
       LOU_BODY_PREVIEW=<dir> render the whole body and head (with ears) in the workbench from nine views, then stop (about 30 s)
+      LOU_ANIM_PREVIEW=<dir> author the clips named in LOU_ANIM_CLIPS (default all) on the bare skinned body and render LOU_ANIM_N (8) frames of each in the
+                             workbench from the views in LOU_ANIM_VIEWS (side,q34,top; also front) over a floor, then stop (skips the 4-minute texture bake);
+                             LOU_ANIM_RANGE=a,b samples the clip from fraction a to b instead of all of it
 
 Writes blender/tabby_cat.blend, public/models/tabby_cat.glb (WebP textures + Draco) and
 blender/preview.png.
@@ -542,6 +545,51 @@ def _body_preview(body, out_dir):
         scn.render.filepath = os.path.join(out_dir, f"bv-{name}.png")
         bpy.ops.render.render(write_still=True)
     log("body preview written", out_dir)
+
+
+def _anim_preview(body, arm, out_dir):
+    """LOU_ANIM_PREVIEW=<dir>: render frames of the authored clips on the bare skinned body (no fur, face or collar) in the workbench over a floor."""
+    scn = bpy.context.scene
+    scn.render.engine = "BLENDER_WORKBENCH"
+    scn.display.shading.light = "STUDIO"
+    scn.display.shading.color_type = "OBJECT"
+    scn.display.shading.show_cavity = True
+    scn.render.resolution_x, scn.render.resolution_y = 560, 420
+    body.color = (0.82, 0.70, 0.52, 1.0)
+    bpy.ops.mesh.primitive_plane_add(size=6.0, location=(0.0, 0.0, 0.0))
+    floor = bpy.context.active_object
+    floor.color = (0.30, 0.31, 0.36, 1.0)
+    cam_data = bpy.data.cameras.new("av")
+    cam = bpy.data.objects.new("av", cam_data)
+    scn.collection.objects.link(cam)
+    scn.camera = cam
+    cam_data.lens = 38
+    tgt = Vector((0.0, 0.0, 0.17))
+    views = {"side": Vector((1.30, 0.0, 0.10)), "q34": Vector((0.95, -1.05, 0.55)), "front": Vector((0.0, -1.35, 0.14)),
+             "top": Vector((0.0, -0.001, 1.50)), "rear": Vector((0.0, 1.35, 0.14)), "q34r": Vector((0.95, 1.05, 0.55)),
+             "q34l": Vector((-0.95, -1.05, 0.55))}
+    want = os.environ.get("LOU_ANIM_VIEWS", "side,q34,top").split(",")
+    n = int(os.environ.get("LOU_ANIM_N", "8"))
+    for tr in arm.animation_data.nla_tracks:
+        clip = tr.name
+        solo_track(arm, clip)
+        st = tr.strips[0]
+        f0, f1 = st.frame_start, st.frame_end
+        for i in range(n):
+            frac = i / n
+            if os.environ.get("LOU_ANIM_RANGE"):
+                ra, rb = [float(x) for x in os.environ["LOU_ANIM_RANGE"].split(",")]
+                frac = ra + (rb - ra) * i / max(1, n - 1)
+            frame = f0 + (f1 - f0) * frac
+            scn.frame_set(int(math.floor(frame)), subframe=frame - math.floor(frame))
+            bpy.context.view_layer.update()
+            for v in want:
+                cam.location = tgt + views[v]
+                cam.rotation_euler = (tgt - cam.location).to_track_quat("-Z", "Y").to_euler()
+                scn.render.filepath = os.path.join(out_dir, f"av-{clip}-{v}-{i}.png")
+                bpy.ops.render.render(write_still=True)
+        log("anim preview", clip)
+    log("anim preview written", out_dir)
 
 
 def carve_toes(body):
@@ -2038,6 +2086,7 @@ class Pose:
         self.feet = {}
         self.ground = None
         self.ground_w = 1.0
+        self.lift = 0.0
         self.blink = {1: 0.0, -1: 0.0}
 
     def r(self, bone, x=0.0, y=0.0, z=0.0):
@@ -2130,6 +2179,7 @@ class Animator:
             zmin = min(self.world_pt(b, p).z for b, p in P.ground)
             t = P.root_t.copy()
             t.z -= zmin * P.ground_w
+            t.z += P.lift
             self.set_root(P, t)
             self.upd()
         for key, spec in P.feet.items():
@@ -2189,6 +2239,9 @@ class Animator:
         self.upd()
 
     def make_action(self, name, nframes, fn):
+        only = os.environ.get("LOU_ANIM_CLIPS")
+        if only and name not in only.split(","):
+            return
         arm = self.arm
         act = bpy.data.actions.new(name=name)
         arm.animation_data.action = act
@@ -2229,6 +2282,14 @@ def pulse(t, c, w):
     return 0.5 + 0.5 * math.cos(math.pi * d / w)
 
 
+def pulse_s(t, c, w):
+    """pulse() for a time in seconds on a clip longer than a second: no wrap (pulse() wraps at 1.0, for clips run on a 0..1 phase)."""
+    d = abs(t - c)
+    if d >= w:
+        return 0.0
+    return 0.5 + 0.5 * math.cos(math.pi * d / w)
+
+
 def keyed(t, keys):
     """Piecewise smoothstep interpolation through (t, value) keys."""
     if t <= keys[0][0]:
@@ -2244,6 +2305,31 @@ def keyed(t, keys):
 def env(t, a, b, c, d):
     """0 before a, ramps to 1 by b, holds, back to 0 between c and d."""
     return smooth01(a, b, t) * (1.0 - smooth01(c, d, t))
+
+
+def keyp(t, keys):
+    """Monotone cubic (PCHIP) through (t, value) keys, at rest at both ends: smooth with no overshoot between keys (a fall speeds up, then stops)."""
+    xs = [k[0] for k in keys]
+    ys = [k[1] for k in keys]
+    n = len(keys)
+    if t <= xs[0]:
+        return ys[0]
+    if t >= xs[-1]:
+        return ys[-1]
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [0.0] * n
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] > 0.0:
+            w1 = 2.0 * h[i] + h[i - 1]
+            w2 = h[i] + 2.0 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i])
+    for i in range(n - 1):
+        if t <= xs[i + 1]:
+            u = (t - xs[i]) / h[i]
+            return ((2 * u ** 3 - 3 * u ** 2 + 1) * ys[i] + (u ** 3 - 2 * u ** 2 + u) * h[i] * m[i] +
+                    (-2 * u ** 3 + 3 * u ** 2) * ys[i + 1] + (u ** 3 - u ** 2) * h[i] * m[i + 1])
+    return ys[-1]
 
 
 SIN = math.sin
@@ -2422,23 +2508,46 @@ def author_animations(arm):
         P.r("Tail3", y=amp * 1.3 * SIN(TAU * t - 1.6))
         P.r("Tail4", y=amp * 1.4 * SIN(TAU * t - 2.4))
 
-    # ---------------- Idle (2.5 s): breathe, look around, ear flick, one slow blink
+    # ---------------- Idle (8 s loop): standing and alive. A breath every 2.7 s, his weight rolling slowly from side to side over planted paws, a look to the
+    # left and one to the right, each ear twitching on its own, the tail swaying and flicking, a double blink and one slow blink, a paw shifted now and then.
+    # (a 2.5 s loop of a few degrees read as a model standing still; catLook.ts adds the glances at things on top)
+    IDLE_DUR = 8.0
+
     def idle(t):
         P = Pose()
-        P.r("Spine", x=0.9 * SIN(TAU * t))
-        P.locs["Belly"] = (0, 0, -0.003 * SIN(TAU * t))
-        P.r("Neck", x=-1.5 * SIN(TAU * t), z=4 * SIN(TAU * t))
-        P.r("Head", x=2.5 * SIN(2 * TAU * t), z=8 * SIN(TAU * t + 0.6), y=4 * SIN(TAU * t + 1.4))
-        e = pulse(t, 0.32, 0.05)
-        P.r("Ear_L", y=16 * e, x=-8 * e)
-        P.r("Ear_R", z=-6 * SIN(TAU * t))
-        b = pulse(t, 0.70, 0.09)
+        T = t * IDLE_DUR
+        ph = TAU * t
+        br = SIN(TAU * 3.0 * t)                               # three breaths in the 8 s
+        sway = SIN(ph)                                        # the weight shift: right, then left
+        P.root(t=(0.011 * sway, 0.0, 0.0025 * br - 0.002 * abs(sway)), y=-1.4 * sway, z=0.9 * SIN(2.0 * ph + 0.6), x=0.5 * br)
+        P.r("Spine", x=1.1 * br, z=-1.2 * sway)
+        P.locs["Belly"] = (0.0, 0.0, -0.0055 * (0.5 + 0.5 * br))
+        # head: eases to one side, holds, eases to the other; the neck takes a share and the nose drifts with each breath
+        look = keyp(T, [(0.0, 0.0), (0.9, 0.0), (1.6, 11.0), (2.7, 11.0), (3.4, 0.0), (4.3, 0.0), (4.9, -9.0), (5.9, -9.0), (6.6, 0.0), (8.0, 0.0)])
+        P.r("Neck", x=-1.2 * br, z=0.4 * look)
+        P.r("Head", x=1.8 * SIN(TAU * 3.0 * t + 0.8), z=0.6 * look, y=2.5 * SIN(ph + 1.4))
+        # ears: the left twitches, the right does later, both turn to a sound near the end
+        el = pulse_s(T, 1.3, 0.28)
+        er = pulse_s(T, 4.1, 0.30)
+        eb = pulse_s(T, 6.9, 0.40)
+        P.r("Ear_L", y=16 * el + 9 * eb, x=-8 * el - 5 * eb)
+        P.r("Ear_R", y=-14 * er - 9 * eb, x=-8 * er - 5 * eb, z=-3 * SIN(2.0 * ph))
+        # eyes: a double blink, and a slow one
+        b = max(pulse_s(T, 2.20, 0.10), pulse_s(T, 2.62, 0.10), pulse_s(T, 6.2, 0.26))
         P.lids(b, b)
-        tail_sway(P, t, 10.0)
-        P.r("Tail4", x=-10 * pulse(t, 0.5, 0.2))
+        # tail: a slow S-sway, a lazy flick at the tip, a lift of the whole tail at the end
+        t2 = (2.0 * t) % 1.0
+        tail_sway(P, t2, 11.0)
+        P.r("Tail4", x=-10 * pulse_s(T, 3.0, 0.5) - 14 * pulse_s(T, 6.8, 0.6), z=14 * pulse_s(T, 3.1, 0.22) - 10 * pulse_s(T, 3.45, 0.2))
+        P.r("Tail1", x=-8 * pulse_s(T, 6.8, 0.6))
+        plant(P)
+        # a paw shifted: the right fore lifts a little and sets down
+        sh = pulse_s(T, 5.0, 0.35)
+        if sh > 0.0:
+            P.feet["FR"] = dict(sole=rest_sole["FR"] + Vector((-0.004 * sh, -0.012 * sh, 0.016 * sh)), pitch=10.0 * sh)
         return P
 
-    an.make_action("Idle", 60, idle)
+    an.make_action("Idle", int(IDLE_DUR * 24), idle)
 
     # ---------------- Walk (1 cycle = 32 keys; cadence set by the game): lateral sequence, head low and level
     def walk(t):
@@ -2535,21 +2644,34 @@ def author_animations(arm):
                 P.feet[k] = dict(sole=rest_sole[k].lerp(tgt, w), pitch=0.0)
         return sh
 
+    # Sit (8 s loop): sitting and alive. Three breaths, a look to the left and one to the right, each ear twitching on its own, a double blink and a slow
+    # blink, the tail tip flicking around the paws.
+    SIT_DUR = 8.0
+
     def sit(t):
         P = Pose()
+        T = t * SIT_DUR
+        ph = TAU * t
         sit_base(P)
-        P.r("Spine", x=1.0 * SIN(TAU * t))
-        P.locs["Belly"] = (0, 0.002 * SIN(TAU * t), -0.003 * SIN(TAU * t))
-        P.r("Head", z=7 * SIN(TAU * t), y=3 * SIN(TAU * t + 1.0))
-        P.r("Ear_L", y=14 * pulse(t, 0.18, 0.05))
-        P.r("Ear_R", z=-8 * SIN(TAU * t))
-        P.r("Tail4", z=18 * pulse(t, 0.4, 0.1) - 10 * pulse(t, 0.48, 0.08))
-        b = pulse(t, 0.66, 0.08)
+        br = SIN(TAU * 3.0 * t)
+        P.r("Spine", x=1.1 * br)
+        P.locs["Belly"] = (0, 0.002 * br, -0.003 * br)
+        look = keyp(T, [(0.0, 0.0), (1.2, 0.0), (2.0, 12.0), (3.4, 12.0), (4.2, 0.0), (5.0, 0.0), (5.7, -10.0), (6.8, -10.0), (7.5, 0.0), (8.0, 0.0)])
+        P.r("Neck", z=0.4 * look)
+        P.r("Head", z=0.6 * look, x=1.2 * SIN(TAU * 3.0 * t + 0.8), y=2.0 * SIN(ph + 1.0))
+        el = pulse_s(T, 1.0, 0.25)
+        er = pulse_s(T, 4.6, 0.28)
+        eb = pulse_s(T, 6.0, 0.38)
+        P.r("Ear_L", y=14 * el + 8 * eb, x=-6 * el - 4 * eb)
+        P.r("Ear_R", y=-12 * er - 8 * eb, x=-6 * er - 4 * eb, z=-3 * SIN(2.0 * ph))
+        b = max(pulse_s(T, 2.60, 0.10), pulse_s(T, 3.05, 0.10), pulse_s(T, 7.1, 0.26))
         P.lids(b, b)
+        P.r("Tail3", z=3.0 * SIN(2.0 * ph))
+        P.r("Tail4", z=18 * pulse_s(T, 3.2, 0.35) - 10 * pulse_s(T, 3.65, 0.3) + 14 * pulse_s(T, 6.6, 0.4) - 8 * pulse_s(T, 7.0, 0.3))
         sit_feet(P)
         return P
 
-    an.make_action("Sit", 48, sit)
+    an.make_action("Sit", int(SIT_DUR * 24), sit)
 
     # ---------------- Beg (1.9 s one-shot): sit up on the haunches, paws up, little wave
     def beg(t):
@@ -2754,37 +2876,121 @@ def author_animations(arm):
 
     an.make_action("Drive", 48, drive)
 
-    # ---------------- Flop (2.0 s loop): lying on his right side, limp, belly breathing
+    # ---------------- Flop (6 s: the drop, then a 4.5 s loop he rests in): a dramatic flop. A little hop with a lean-away first,
+    # the shoulder hits, the hips follow, the legs flail then flop, the head thuds and bounces, the tail slaps; then he lies
+    # on his right side breathing, tail swishing, an ear twitch, a paw curl, one half-open eye. The loop starts at 1.5 s
+    # (src/catMotion.ts wraps the clip back to it); everything in it has a period of 4.5 s, 2.25 s or 1.5 s.
+    FLOP_DUR, FLOP_LOOP0, FLOP_LOOP = 6.0, 1.5, 4.5
+
     def flop(t):
         P = Pose()
-        ph = TAU * t
-        P.root(y=-90.0)
-        P.r("Spine", x=6)
-        P.r("Neck", x=-6, y=-10)
-        P.r("Head", x=6, y=-8)
-        P.r("Jaw", x=3)
-        P.locs["Belly"] = (0.0, 0.0, -0.007 * (0.5 + 0.5 * SIN(ph)))
-        P.r("Spine", z=0.8 * SIN(ph))
-        for k in ("FL", "FR"):
-            P.r(f"Leg_{k}", x=-38, y=22)
-            P.r(f"Leg_{k}_Lower", x=18)
-            P.r(f"Leg_{k}_Paw", x=35)
-        for k in ("BL", "BR"):
-            P.r(f"Leg_{k}", x=28, y=20)
-            P.r(f"Leg_{k}_Lower", x=12)
-            P.r(f"Leg_{k}_Paw", x=-10)
-        P.r("Tail1", x=-62)
-        P.r("Tail2", x=-25, y=8)
-        P.r("Tail3", x=-8)
-        P.r("Tail4", z=14 * pulse(t, 0.3, 0.08) - 10 * pulse(t, 0.38, 0.06))
-        P.r("Ear_L", x=-8, y=12 * pulse(t, 0.72, 0.05))
-        P.lids(1.0, 1.0)
+        T = t * FLOP_DUR
+        ph = TAU * (T / FLOP_LOOP)
+        br = SIN(2.0 * ph)                                    # a breath every 2.25 s
+        down = smooth01(1.0, 1.6, T)                          # the loop's own motion fades in as the fall settles
+        roll = keyp(T, [(0.0, 0.0), (0.26, 8.0), (0.40, 6.0), (0.60, -52.0), (0.74, -92.0), (0.84, -83.0), (0.94, -91.0), (1.15, -90.0)])
+        lift = keyp(T, [(0.0, 0.0), (0.34, 0.0), (0.50, 0.080), (0.62, 0.050), (0.74, 0.0), (0.81, 0.020), (0.88, 0.0), (1.0, 0.0)])
+        pitch = keyp(T, [(0.0, 0.0), (0.26, 4.0), (0.50, 8.0), (0.74, -3.0), (0.90, 0.0), (1.2, 0.0)])
+        P.root(y=roll - 1.3 * down * br, x=pitch)
+        P.lift = lift
+        # legs: weight 0 standing -> 1 lying, the hind legs a beat after the front, plus a flail in the air
+        fw = keyp(T, [(0.0, 0.0), (0.32, 0.0), (0.50, 0.55), (0.70, 1.0), (1.2, 1.0)])
+        hw = keyp(T, [(0.0, 0.0), (0.36, 0.0), (0.56, 0.5), (0.76, 1.0), (1.2, 1.0)])
+        flail = keyp(T, [(0.0, 0.0), (0.38, 0.0), (0.52, 1.0), (0.70, 0.35), (0.84, 0.0), (1.0, 0.0)])
+        thud = keyp(T, [(0.0, 0.0), (0.72, 0.0), (0.78, 1.0), (0.92, -0.35), (1.08, 0.0)])   # the landing's shake through the limbs
+        knead = SIN(3.0 * ph) * down                           # the upper paw works the air, slowly
+        # lower fore leg (FR) reaches forward under his chin, paw curled; the upper (FL) is folded over his chest, limp
+        P.r("Leg_FR", x=-55 * fw - 30 * flail + 4 * thud, y=6 * fw + 22 * flail)
+        P.r("Leg_FR_Lower", x=10 * fw + 25 * flail)
+        P.r("Leg_FR_Paw", x=38 * fw - 15 * flail)
+        P.r("Leg_FL", x=-22 * fw - 30 * flail + 4 * thud, y=-16 * fw - 22 * flail)
+        P.r("Leg_FL_Lower", x=50 * fw + 25 * flail + 4 * knead)
+        P.r("Leg_FL_Paw", x=52 * fw - 15 * flail + 12 * knead)
+        # hind legs: the upper (BL) stretched back and a little up, the lower (BR) bent under, toes spread
+        P.r("Leg_BL", x=40 * hw - 40 * flail, y=-14 * hw - 18 * flail)
+        P.r("Leg_BL_Lower", x=6 * hw + 30 * flail)
+        P.r("Leg_BL_Paw", x=-16 * hw + 20 * flail + 5 * pulse_s(T, 4.2, 0.3) * down)
+        P.r("Leg_BR", x=18 * hw - 40 * flail, y=14 * hw + 18 * flail)
+        P.r("Leg_BR_Lower", x=34 * hw + 30 * flail)
+        P.r("Leg_BR_Paw", x=-6 * hw + 20 * flail)
+        # spine: a curl toward the belly as he lands, a long slow breath after
+        P.r("Spine", x=6 * hw + 5 * thud, z=0.9 * down * br)
+        P.locs["Belly"] = (0.0, 0.0, -0.007 * (0.5 + 0.5 * br) * (0.4 + 0.6 * down) - 0.010 * thud)
+        # head and neck lag the body: they whip, thud on the ground, bounce once, then rest
+        hl = keyp(T, [(0.0, 0.0), (0.30, 0.0), (0.58, 0.45), (0.80, 1.0), (0.90, 0.7), (1.05, 1.0), (1.3, 1.0)])
+        P.r("Neck", x=-6 * hl + 8 * thud, y=-10 * hl)
+        P.r("Head", x=6 * hl - 10 * thud, y=-8 * hl + 4 * flail, z=3 * SIN(ph) * down)
+        P.r("Jaw", x=3 * hl + 4 * pulse_s(T, 3.9, 0.35) * down)
+        # eyes: shut as he goes over, a dazed half-open after the thud, then closed; one slit-eye peek each loop
+        lid = 1.0 - 0.45 * pulse_s(T, 1.0, 0.30) - 0.35 * pulse_s(T, 3.6 + 0.0, 0.5) * down
+        lid = min(1.0, max(0.0, lid)) * smooth01(0.1, 0.3, T)
+        P.lids(lid, lid)
+        # tail: whips over as he goes, slaps the ground, then a slow lazy swish with a flick at the tip
+        tw = keyp(T, [(0.0, 0.0), (0.40, 0.0), (0.70, 1.0), (1.2, 1.0)])
+        P.r("Tail1", x=-62 * tw, z=8 * SIN(ph - 0.2) * down)
+        P.r("Tail2", x=-25 * tw, y=8 * tw + 6 * SIN(ph - 0.9) * down)
+        P.r("Tail3", x=-8 * tw, z=10 * SIN(ph - 1.6) * down)
+        P.r("Tail4", z=14 * pulse_s(T, 3.0, 0.30) * down - 10 * pulse_s(T, 3.45, 0.28) * down + 10 * SIN(ph - 2.4) * down)
+        # ears: back and flat as he drops, a twitch in the loop
+        P.r("Ear_L", x=-8 * tw, y=12 * pulse_s(T, 4.9, 0.25) * down - 6 * flail)
+        P.r("Ear_R", x=-8 * tw, y=-10 * flail)
         P.ground = [("Spine", (-0.155, y0, 0.30)) for y0 in (-0.12, 0.0, 0.12)] + \
-                   [("Root", (-0.168, 0.17, 0.275)), ("Head", (-0.13, -0.27, 0.53)), ("Neck", (-0.09, -0.21, 0.40)),
-                    ("Spine", (-0.14, -0.16, 0.33))]
+                   [("Spine", (0.155, y0, 0.30)) for y0 in (-0.12, 0.0, 0.12)] + \
+                   [("Root", (-0.168, 0.17, 0.275)), ("Root", (0.168, 0.17, 0.275)), ("Head", (-0.13, -0.27, 0.53)), ("Head", (0.13, -0.27, 0.53)),
+                    ("Neck", (-0.09, -0.21, 0.40)), ("Spine", (-0.14, -0.16, 0.33)), ("Spine", (0.0, 0.0, 0.40)), ("Root", (0.0, 0.17, 0.40))] + \
+                   [(f"Leg_{k}_Paw", tuple(LD[k]["toe"])) for k in ("FL", "FR", "BL", "BR")]
         return P
 
-    an.make_action("Flop", 48, flop)
+    an.make_action("Flop", int(FLOP_DUR * 24), flop)
+
+    # ---------------- GetUp (1.1 s one-shot): out of the flop. Eyes open, the head lifts, the front end pushes up (a sphinx for a beat), the rump comes
+    # up last, he stands and gives his head a shake and his tail a flick. Ends on the standing rest pose.
+    GETUP_DUR = 1.1
+
+    def getup(t):
+        P = Pose()
+        T = t * GETUP_DUR
+        roll = keyp(T, [(0.0, -90.0), (0.18, -84.0), (0.40, -38.0), (0.58, -9.0), (0.72, 3.0), (0.86, 0.0), (1.1, 0.0)])
+        P.root(y=roll, x=keyp(T, [(0.0, 0.0), (0.40, 4.0), (0.72, -2.0), (0.90, 0.0), (1.1, 0.0)]))
+        fw = keyp(T, [(0.0, 1.0), (0.22, 0.85), (0.46, 0.25), (0.68, 0.0), (1.1, 0.0)])
+        hw = keyp(T, [(0.0, 1.0), (0.34, 1.0), (0.58, 0.40), (0.82, 0.0), (1.1, 0.0)])
+        P.r("Leg_FR", x=-55 * fw, y=6 * fw)
+        P.r("Leg_FR_Lower", x=10 * fw)
+        P.r("Leg_FR_Paw", x=38 * fw)
+        P.r("Leg_FL", x=-22 * fw, y=-16 * fw)
+        P.r("Leg_FL_Lower", x=50 * fw)
+        P.r("Leg_FL_Paw", x=52 * fw)
+        P.r("Leg_BL", x=40 * hw, y=-14 * hw)
+        P.r("Leg_BL_Lower", x=6 * hw)
+        P.r("Leg_BL_Paw", x=-16 * hw)
+        P.r("Leg_BR", x=18 * hw, y=14 * hw)
+        P.r("Leg_BR_Lower", x=34 * hw)
+        P.r("Leg_BR_Paw", x=-6 * hw)
+        P.r("Spine", x=6 * hw)
+        P.locs["Belly"] = (0.0, 0.0, -0.007 * (1.0 - smooth01(0.3, 0.8, T)))
+        hl = keyp(T, [(0.0, 1.0), (0.25, 0.7), (0.45, 0.0), (1.1, 0.0)])
+        shake = SIN(TAU * 7.0 * (T - 0.62)) * (1.0 - smooth01(0.62, 1.05, T)) * smooth01(0.60, 0.66, T)
+        lift = pulse_s(T, 0.34, 0.20)
+        P.r("Neck", x=-6 * hl - 8 * lift, y=-10 * hl)
+        P.r("Head", x=6 * hl - 12 * lift, y=-8 * hl + 10 * shake, z=16 * shake)
+        P.r("Jaw", x=2 * hl)
+        lid = 1.0 - smooth01(0.05, 0.30, T)
+        P.lids(lid, lid)
+        tw = keyp(T, [(0.0, 1.0), (0.55, 0.6), (0.90, 0.0), (1.1, 0.0)])
+        P.r("Tail1", x=-62 * tw)
+        P.r("Tail2", x=-25 * tw, y=8 * tw)
+        P.r("Tail3", x=-8 * tw)
+        P.r("Tail4", z=16 * pulse_s(T, 0.92, 0.12))
+        P.r("Ear_L", y=14 * shake, x=-6 * hl)
+        P.r("Ear_R", y=-14 * shake, x=-6 * hl)
+        P.ground = [("Spine", (-0.155, y0, 0.30)) for y0 in (-0.12, 0.0, 0.12)] + \
+                   [("Spine", (0.155, y0, 0.30)) for y0 in (-0.12, 0.0, 0.12)] + \
+                   [("Root", (-0.168, 0.17, 0.275)), ("Root", (0.168, 0.17, 0.275)), ("Head", (-0.13, -0.27, 0.53)), ("Head", (0.13, -0.27, 0.53)),
+                    ("Neck", (-0.09, -0.21, 0.40)), ("Spine", (-0.14, -0.16, 0.33)), ("Spine", (0.0, 0.0, 0.40)), ("Root", (0.0, 0.17, 0.40))] + \
+                   [(f"Leg_{k}_Paw", tuple(LD[k]["toe"])) for k in ("FL", "FR", "BL", "BR")]
+        return P
+
+    an.make_action("GetUp", int(GETUP_DUR * 24), getup)
 
     # ---------------- Dance (1.0 s loop): sit up, hip sway, alternating paw pumps, head bob
     def dance(t):
@@ -3093,6 +3299,12 @@ def solo_track(arm, name):
 def build_scene():
     clear_scene()
     body, ears = build_body()
+    if os.environ.get("LOU_ANIM_PREVIEW"):
+        arm = build_rig(ears)
+        author_animations(arm)
+        skin(body, arm, [])
+        _anim_preview(body, arm, os.environ["LOU_ANIM_PREVIEW"])
+        raise SystemExit
     roots = snap_face(body, whisker_roots())
     unwrap_body(body)
     fur, lid_col = bake_and_paint(body, roots)

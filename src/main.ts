@@ -365,7 +365,8 @@ let vapeChargeStart = -1;
 let trickCooldown = 0;
 let airTime = 0;
 let peakY = 0;
-const rag = { active: false, t: 0, spin: new THREE.Vector3(), lastVy: 0 };
+/** A hit (car, bus) tumbles Lou as a ragdoll; the Z key is a 'flop': he drops onto his side and rests until he is moved (kind). */
+const rag = { active: false, kind: 'hit' as 'hit' | 'flop', t: 0, spin: new THREE.Vector3(), lastVy: 0, thud: 0 };
 const cigMeshes: THREE.Mesh[] = [];
 const vapeMeshes: THREE.Mesh[] = [];
 const tmpV = new THREE.Vector3();
@@ -822,14 +823,28 @@ function impound(kind: 'ac' | 'cop'): void {
 function startRagdoll(launch?: THREE.Vector3): void {
   if (riding) return;
   rag.active = true;
+  rag.kind = 'hit';
   rag.t = 0;
   if (launch) catVelocity.copy(launch);
   rag.spin.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 14);
   isGrounded = false;
 }
+/** The Z key: a dramatic flop. No launch and no spin: the Flop clip is the whole thing (a hop, a roll onto his side, a thud, then he breathes and swishes his tail). */
+function startFlop(): void {
+  if (riding) return;
+  rag.active = true;
+  rag.kind = 'flop';
+  rag.t = 0;
+  rag.thud = 0.4; // the clip lands on its side about here: a soft thump
+  rag.spin.set(0, 0, 0);
+  catVelocity.x *= 0.3;
+  catVelocity.z *= 0.3;
+}
 function endRagdoll(): void {
   if (!rag.active) return;
   rag.active = false;
+  rag.kind = 'hit';
+  rag.thud = 0;
   catModel?.rotation.set(0, 0, 0);
 }
 
@@ -1806,7 +1821,7 @@ window.addEventListener('keydown', (e) => {
       if (rag.active) endRagdoll();
       else if (driving.active || riding || restaurants.cat.state === 'eating') notNow('flop');
       else {
-        startRagdoll(new THREE.Vector3(catVelocity.x, Math.max(catVelocity.y, 2.5), catVelocity.z));
+        startFlop();
         degen.add(10, 'Dramatic Flop');
       }
       break;
@@ -2196,7 +2211,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const steering = pounceTimer <= 0 && !rag.active;
   if (!steering) {
     if (isGrounded) {
-      const f = Math.max(0, 1 - dt * (rag.active ? 2.5 : 6));
+      const f = Math.max(0, 1 - dt * (rag.active && rag.kind === 'hit' ? 2.5 : 6));
       catVelocity.x *= f;
       catVelocity.z *= f;
     }
@@ -2304,7 +2319,8 @@ function chaosStep(dt: number, moving: boolean): void {
     rag.t += dt;
     const speed = Math.hypot(catVelocity.x, catVelocity.z);
     if (speed > 5) pounceHits();
-    if (catModel) {
+    if (rag.thud > 0 && (rag.thud -= dt) <= 0) soundscape.steps.land(soundscape.steps.surface, 0.25);
+    if (catModel && rag.kind === 'hit') {
       if (!isGrounded) {
         catModel.rotation.x += rag.spin.x * dt;
         catModel.rotation.y += rag.spin.y * dt;
@@ -2316,7 +2332,8 @@ function chaosStep(dt: number, moving: boolean): void {
         catModel.position.y = THREE.MathUtils.lerp(catModel.position.y, 0.12, dt * 6);
       }
     }
-    if ((rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6) {
+    // a hit ends on its own after a few seconds; a flop lasts until he is moved (or Z again): he rolls up (catMotion's GetUp)
+    if (rag.kind === 'flop' ? rag.t > 1.2 && moving : (rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6) {
       endRagdoll();
       if (catModel) catModel.position.y = 0;
     }
@@ -2740,7 +2757,7 @@ function step(now: number, render = true): void {
     moveDir.set(0, 0, 0).addScaledVector(camForward, -inZ).addScaledVector(camRight, inX);
     if (moveDir.lengthSq() > 1) moveDir.normalize();
     const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.95;
-    if (rag.active) moveDir.set(0, 0, 0);
+    if (rag.active || motion.gettingUp) moveDir.set(0, 0, 0);
     resolveCatPhysics(dt, moveDir, sprinting);
     vehicleBumps();
     deuceAutoBoard();
@@ -2791,7 +2808,7 @@ function step(now: number, render = true): void {
   if (danceCooldown > 0) danceCooldown -= dt;
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
-  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? 'rag' : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
@@ -2799,7 +2816,7 @@ function step(now: number, render = true): void {
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
-    stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
+    stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : cur === actions.GetUp && actions.GetUp ? 'Getting up' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
   } else if (riding) stateEl.textContent = riding.stateText ?? `Riding ${riding.label}`;
   else if (pose === 'air' || pose === 'land') stateEl.textContent = 'Leaping';
   else if (pose === 'walk' || pose === 'run') stateEl.textContent = horizSpeed > 6.5 ? 'Sprinting' : 'Prowling';
