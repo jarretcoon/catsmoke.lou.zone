@@ -753,6 +753,118 @@ export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: reado
   return n;
 }
 
+/** The stacked-stone tones of Tommy Bahama's wall (photo S2/tommy-bahamas/08): rust, tan and brown. */
+const STONE_TONES = [0x9a6a4b, 0xb5805a, 0x7b5640, 0xc4915f, 0x8a6f5c, 0xa8785a] as const;
+/** What hangs in a pad's window: apparel in a few clear colours. */
+const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a] as const;
+/** The black aluminium of a pad's shop-front frames (photo S2/tommy-bahamas/08). */
+const PAD_FRAME = 0x1a1a1c;
+/** The brass marlin on Tommy Bahama's wall, as an outline in metres from its nose (u along the wall, y up), fanned from its middle. */
+const MARLIN: readonly [number, number][] = [[0, 0.4], [0.3, 0.52], [0.55, 0.62], [0.8, 0.95], [1.05, 0.7], [1.25, 0.62], [1.55, 0.8], [1.45, 0.5], [1.6, 0.2], [1.3, 0.3], [1.1, 0.25], [0.9, 0.05], [0.7, 0.22], [0.4, 0.3]];
+
+/**
+ * The front of a modern retail pad (Tommy Bahama's, Sleep Number, Verizon: `addPadCanopy`'s walls) as a row of shop-front bays: black frames with a stallriser and a transom, a lit interior
+ * (tan, sand, grey, walnut: the shop's own, by place) with apparel colour blocks in the window, and a double door in the middle bay (the photo S2/tommy-bahamas/08: one big black-framed glass
+ * front, a pair of doors in the middle). With `stone` (Tommy Bahama's only) the pylons at each end and the wall above the canopy are courses of stacked stone in six tones, and a brass marlin
+ * hangs on the left pylon of each long wall. Flat colour on the existing parts, no picture. Returns the number of quads made.
+ */
+export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: readonly Street[], stone: boolean): number {
+  const paint = part(parts, 'paint');
+  const glass = part(parts, 'shopglass');
+  const frame = lin(PAD_FRAME);
+  const dark = lin(SHOP_UPPER);
+  const edges = edgesOf(ring, streets).filter((e) => e.len >= 8);
+  const longest = edges.reduce((m, e) => Math.max(m, e.len), 0);
+  let n = 0;
+  for (const e of edges) {
+    const nrm: V3 = [e.nx, 0, e.nz];
+    const at = (u: number, d: number, y: number): V3 => [e.ax + e.tx * u + e.nx * d, y, e.az + e.tz * u + e.nz * d];
+    const seed = e.ax * 0.37 + e.az * 0.91;
+    const yc = Math.min(3.6, H - 1.2);
+    const pw = Math.min(2.4, e.len * 0.12);
+    if (stone) {
+      const course = (u0: number, u1: number, y0: number, y1: number): void => {
+        let y = y0;
+        for (let row = 0; y < y1 - 0.05; row++) {
+          const h = Math.min(y1 - y, 0.3 + 0.18 * hash01(seed, row));
+          let u = u0;
+          for (let k = 0; u < u1 - 0.05; k++) {
+            const w = Math.min(u1 - u, 0.45 + 0.7 * hash01(seed + row * 7.3, k));
+            const col = lin(STONE_TONES[Math.floor(hash01(seed + k * 3.1, row * 5.7) * STONE_TONES.length) % STONE_TONES.length]);
+            quad(paint, [at(u + 0.015, 0.03, y + 0.015), at(u + w - 0.015, 0.03, y + 0.015), at(u + w - 0.015, 0.03, y + h - 0.015), at(u + 0.015, 0.03, y + h - 0.015)], nrm, col);
+            n++;
+            u += w;
+          }
+          y += h;
+        }
+      };
+      course(0.05, pw, 0, H);
+      course(e.len - pw, e.len - 0.05, 0, H);
+      course(pw, e.len - pw, yc + 0.55, H);
+      if (e.len >= longest * 0.6) {
+        const mc = lin(0xc9a24a);
+        const mu = pw / 2 - 0.8;
+        const my = 1.5;
+        const rim: V3[] = MARLIN.map(([a, b]) => at(Math.max(0.1, mu + a), 0.06, my + b));
+        fan(paint, at(mu + 0.8, 0.06, my + 0.5), rim.concat([rim[0]]), nrm, mc);
+        n += MARLIN.length;
+      }
+    }
+    // the glass front between the pylons (the whole wall when there is no stone)
+    const gu0 = stone ? pw : 0.6;
+    const gu1 = stone ? e.len - pw : e.len - 0.6;
+    const nb = Math.max(1, Math.round((gu1 - gu0) / 2.6));
+    const bw = (gu1 - gu0) / nb;
+    const doorBay = Math.floor(nb / 2);
+    const yTop = yc - 0.15;
+    for (let k = 0; k < nb; k++) {
+      const u0 = gu0 + bw * k;
+      const u1 = u0 + bw;
+      const tone = lin(SHOP_INTERIORS[Math.floor(hash01(seed + u0, 3.7) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]);
+      const fr = 0.1;
+      // lit interior: the lower part in the shop's tone, the upper part dark
+      quad(glass, [at(u0 + fr, 0.05, 0.45), at(u1 - fr, 0.05, 0.45), at(u1 - fr, 0.05, 2.1), at(u0 + fr, 0.05, 2.1)], nrm, tone);
+      quad(glass, [at(u0 + fr, 0.05, 2.1), at(u1 - fr, 0.05, 2.1), at(u1 - fr, 0.05, yTop), at(u0 + fr, 0.05, yTop)], nrm, dark);
+      n += 2;
+      if (k !== doorBay) {
+        // apparel: a black rail across the window and two or three garments (colour blocks) hung from it
+        quad(paint, [at(u0 + fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.95), at(u0 + fr, 0.07, 1.95)], nrm, frame);
+        n++;
+        const cnt = 2 + Math.floor(hash01(seed + u0, 9.1) * 2);
+        for (let j = 0; j < cnt; j++) {
+          const bu = u0 + 0.3 + (bw - 0.9) * ((j + 0.5 * hash01(seed + u0, j)) / cnt);
+          const bwid = 0.35 + 0.25 * hash01(seed + u0, j + 4);
+          const bh = 0.7 + 0.5 * hash01(seed + u0, j + 8);
+          const col = lin(DISPLAY_COLS[Math.floor(hash01(seed + u0 * 1.7, j + 2) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
+          quad(paint, [at(bu, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9), at(bu, 0.07, 1.9)], nrm, col);
+          n++;
+        }
+      }
+      // the black frame: stallriser, head, two jambs, a transom
+      const fy = (y0: number, y1: number, a: number, b: number): void => {
+        quad(paint, [at(a, 0.08, y0), at(b, 0.08, y0), at(b, 0.08, y1), at(a, 0.08, y1)], nrm, frame);
+        n++;
+      };
+      fy(0.15, 0.45, u0, u1);
+      fy(yTop, yTop + 0.12, u0, u1);
+      fy(0.15, yTop + 0.12, u0, u0 + fr);
+      fy(0.15, yTop + 0.12, u1 - fr, u1);
+      fy(2.1, 2.2, u0 + fr, u1 - fr);
+      if (k === doorBay) {
+        // a pair of doors: a centre stile, a push bar on each leaf
+        const c = (u0 + u1) / 2;
+        fy(0.45, 2.1, c - 0.05, c + 0.05);
+        fy(1.0, 1.08, c - 0.45, c - 0.12);
+        fy(1.0, 1.08, c + 0.12, c + 0.45);
+      } else if (bw > 2) {
+        const c = (u0 + u1) / 2;
+        fy(0.45, yTop, c - 0.04, c + 0.04);
+      }
+    }
+  }
+  return n;
+}
+
 export interface MediterraneanStats {
   edges: number;
   fronts: number;
