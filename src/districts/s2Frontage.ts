@@ -198,6 +198,69 @@ export function streetTrees(tile: S2Tile, origin: { x: number; z: number }, area
   return out;
 }
 
+export interface StreetPiece {
+  /** District-local metres. */
+  x: number;
+  z: number;
+  /** The direction the piece faces (unit vector, toward the street). */
+  fx: number;
+  fz: number;
+}
+
+export interface Furniture {
+  benches: StreetPiece[];
+  bins: StreetPiece[];
+  /** Terracotta planters (their facing is unused). */
+  planters: StreetPiece[];
+}
+
+export const FURNITURE_BENCH_STEP_M = 33;
+export const FURNITURE_OFFSET_M = 6.6;
+export const FURNITURE_PLANTER_STEP_M = 17;
+export const FURNITURE_PLANTER_OFFSET_M = 8.3;
+/** A piece of furniture stands only within this many metres of a building wall. */
+export const FURNITURE_FRONT_M = 11;
+
+/**
+ * Benches (with a trash can beside each), and terracotta planters, along the shopping streets by rule (the photos: iron-and-wood benches and black bins on the brick sidewalks, pots under the arcades).
+ * Off the buildings (2 m), 2.2 m from every tree and 1.8 m from every lantern pole, and out of the line in front of a sign (`clear`). Deterministic.
+ */
+export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[], trees: readonly { x: number; z: number }[], lanterns: readonly { x: number; z: number }[], clear: readonly { x: number; z: number }[] = []): Furniture {
+  const rings = buildingRings(areas);
+  const out: Furniture = { benches: [], bins: [], planters: [] };
+  const ok = (x: number, z: number, treeGap: number, poleGap: number): boolean => {
+    if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return false;
+    if (!free(rings, x, z, 2)) return false;
+    // only where a shop front is close (a street along a car park or the desert gets none)
+    if (!rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
+    if (clear.some((c) => Math.hypot(c.x - x, c.z - z) < SIGN_CLEAR_M)) return false;
+    if (trees.some((t) => Math.hypot(t.x + origin.x - x, t.z + origin.z - z) < treeGap)) return false;
+    if (lanterns.some((l) => Math.hypot(l.x + origin.x - x, l.z + origin.z - z) < poleGap)) return false;
+    return true;
+  };
+  const taken = (x: number, z: number, gap: number): boolean => [...out.benches, ...out.bins, ...out.planters].some((p) => Math.hypot(p.x + origin.x - x, p.z + origin.z - z) < gap);
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      alongSide(w.pts, FURNITURE_BENCH_STEP_M, FURNITURE_OFFSET_M, side, hash32(`fb${w.id}/${side}`), (x, z, tx, tz) => {
+        const fx = -tz * side;
+        const fz = tx * side;
+        // the bin stands 1.5 m along the street from the bench
+        const bx = x + tx * 1.7;
+        const bz = z + tz * 1.7;
+        if (!ok(x, z, 2.4, 2) || !ok(bx, bz, 1.8, 1.4) || taken(x, z, 3)) return;
+        out.benches.push({ x: x - origin.x, z: z - origin.z, fx, fz });
+        out.bins.push({ x: bx - origin.x, z: bz - origin.z, fx, fz });
+      });
+      alongSide(w.pts, FURNITURE_PLANTER_STEP_M, FURNITURE_PLANTER_OFFSET_M, side, hash32(`fp${w.id}/${side}`), (x, z, tx, tz) => {
+        if (!ok(x, z, 2.2, 1.8) || taken(x, z, 2.5)) return;
+        out.planters.push({ x: x - origin.x, z: z - origin.z, fx: -tz * side, fz: tx * side });
+      });
+    }
+  }
+  for (const k of ['benches', 'bins', 'planters'] as const) out[k].sort((a, b) => a.z - b.z || a.x - b.x);
+  return out;
+}
+
 export interface Lantern {
   /** District-local metres. */
   x: number;

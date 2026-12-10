@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
 import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -95,7 +95,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -150,6 +150,33 @@ test('S2-6 street trees and lanterns stand clear of the buildings, deterministic
   assert.ok(all.length > 60, `${all.length} street trees`);
   assert.ok(all.some((t) => t.palm) && all.some((t) => !t.palm), 'palms and shade trees');
   assert.ok(streetWays(roads, SHOPPING_STREETS).length >= 10, 'the shopping streets are in the road data');
+});
+
+test('S2-10 benches, bins and planters stand clear of the buildings, trees and lanterns, deterministic, in their own tile', () => {
+  const rings = buildingRings(areas);
+  let benches = 0;
+  let planters = 0;
+  for (let i = 0; i < S2_IDS.length; i++) {
+    const t = tileOf(i);
+    const o = originOf(i);
+    const trees = streetTrees(t, o, areas, roads);
+    const lamps = lanternsOf(t, o, areas, roads);
+    const f = furnitureOf(t, o, areas, roads, trees, lamps);
+    assert.deepEqual(f, furnitureOf(t, o, areas, roads, trees, lamps), 'same furniture twice');
+    assert.equal(f.benches.length, f.bins.length, 'a bin beside every bench');
+    for (const p of [...f.benches, ...f.bins, ...f.planters]) {
+      const x = p.x + o.x;
+      const z = p.z + o.z;
+      assert.ok(x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1, 'in its tile');
+      assert.ok(!rings.some((r) => inRing([x, z], r)), 'not inside a building');
+      assert.ok(Math.abs(Math.hypot(p.fx, p.fz) - 1) < 1e-9, 'faces a unit direction');
+      for (const tr of trees) assert.ok(Math.hypot(tr.x - p.x, tr.z - p.z) > 1.5, 'clear of a tree');
+      for (const l of lamps) assert.ok(Math.hypot(l.x - p.x, l.z - p.z) > 1.2, 'clear of a lantern pole');
+    }
+    benches += f.benches.length;
+    planters += f.planters.length;
+  }
+  assert.ok(benches >= 8 && planters >= 8, `${benches} benches, ${planters} planters`);
 });
 
 test('S2-7 the pavement is vertex colour in the ground layers, and the buildings\' own heights are not touched by it', () => {

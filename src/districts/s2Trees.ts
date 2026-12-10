@@ -4,7 +4,8 @@
 // No picture, no canvas: one trunk material and four leaf materials for every tree. About 700 triangles a tree.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { Merger, palmInto } from '../world/southKit.ts';
+import { Merger } from '../world/southKit.ts';
+import { palmPieces } from '../world/props.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Tree } from './s1TreeSelect.ts';
 
@@ -18,6 +19,19 @@ function limb(mg: Merger, m: THREE.Material, a: THREE.Vector3, c: THREE.Vector3,
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
   g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
   mg.add(g, m, true);
+}
+
+/**
+ * A palm of the Strip's own builder, made stouter the way the Town Square palms are (the photos: Canary Island and Washingtonia palms with a thick, shaggy trunk and a big round crown):
+ * the trunk 1.45 times as thick, the crown (fronds and dates) 1.3 times as wide. Same shared geometry and materials as the Strip's palms, so no memory is added.
+ */
+function canaryInto(mg: Merger, t: Tree): void {
+  for (const [i, p] of palmPieces(t.h, false, t.seed).entries()) {
+    const m = p.matrix.clone().multiply(i === 0 ? new THREE.Matrix4().makeScale(1.45, 1, 1.45) : new THREE.Matrix4().makeScale(1.3, 1.22, 1.3));
+    const g = p.geo.clone().applyMatrix4(m);
+    g.translate(t.x, 0, t.z);
+    mg.add(g, p.mat, p.cast);
+  }
 }
 
 /** The deterministic 0..1 stream of a tree's seed. */
@@ -36,7 +50,7 @@ export function plantStreetTrees(b: DistrictBuilder, trees: readonly Tree[]): vo
   const trunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x5a4331, roughness: 1 }));
   const leaf = GREENS.map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1 })));
   for (const t of trees) {
-    if (t.palm) palmInto(mg, t.x, t.z, t.h, t.seed, 0);
+    if (t.palm) canaryInto(mg, t);
     else shadeInto(mg, trunk, leaf, t);
     b.collider(t.x - 0.3, t.x + 0.3, t.z - 0.3, t.z + 0.3, 0, t.h, true);
   }

@@ -3,19 +3,20 @@
 // adds no picture memory at all: the windows come from the shared `stucco` facade picture, everything else is colour on vertices. checks/unit/s2.test.mjs holds it to that.
 //
 // Look standard: Town Square Las Vegas as the photos show it (references S2/town-square-las-vegas: the corner building with two bell towers, the arcaded street frontage, the
-// balconied cream and ochre fronts). What is copied: the tile skirt round the roof, the arch rhythm of the ground floor, the iron balconies on the upper floors, the dome and
-// finials of the towers. What is not: the plaster mouldings, the shutters and the awnings (they would need a picture per building).
+// balconied cream and ochre fronts, and S2-D's street photos: white plaster, small windows, striped awnings). What is copied: the tile skirt round the roof, the arch rhythm of the ground floor, the iron
+// balconies on the upper floors, the dome, belfry and finials of the towers, tile and Mission-parapet pavilions on the roofline, striped awnings, window surrounds (the shared `med` picture).
+// What is not: the carved plaster mouldings and the spiral columns of the finest fronts.
 import { addBox, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Part, Parts, Ring } from './buildingGen.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
-export const MED_WALLS = [0xece0c4, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xe9dc9c, 0xf1ebdc, 0xd7b79a] as const;
+export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
 /** Flat roofs seen from above are white and cream membrane (the 2018 aerial); only the street fronts carry tile. */
 export const MED_FLAT_ROOFS = [0xd9d4c8, 0xcfc9ba, 0xe0dcd2] as const;
 /** Barrel tile: terracotta, three shades. */
 export const MED_TILES = [0xb4532d, 0xa8492a, 0xbf5d33] as const;
-/** The street fronts of Town Square change colour every few bays (the photos: white, cream, butter, peach, ochre, brown, with sage only now and then). */
-export const MED_UNIT_COLOURS = [0xf4efe3, 0xeadfbc, 0xe9d28f, 0xf0d9b8, 0xd9a860, 0xe0ae8c, 0xeedfb0, 0xbf8f6d, 0xc3c9ae] as const;
+/** The street fronts of Town Square change colour every few bays: mostly white plaster (the photos: the long fronts are white and cream with a tile band), butter, peach and ochre now and then, brown and sage rarely. */
+export const MED_UNIT_COLOURS = [0xf6f1e6, 0xf6f1e6, 0xf6f1e6, 0xf4efe3, 0xf4efe3, 0xeadfbc, 0xe9d28f, 0xf0d9b8, 0xd9a860, 0xe0ae8c, 0xeedfb0, 0xbf8f6d, 0xc3c9ae] as const;
 /** Shutter colours: slate blue, bottle green, brown. */
 export const MED_SHUTTERS = [0x4d5c6a, 0x3f5546, 0x6a4a3c] as const;
 export const MED_TRIM = 0xf0e6cf;

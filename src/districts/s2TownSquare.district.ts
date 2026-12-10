@@ -20,11 +20,12 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
+import { plantFurniture } from './s2Furniture.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
-import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
 import { plazaPlan } from './s2Plaza.ts';
@@ -120,10 +121,15 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'signs';
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
-  plantStreetTrees(b, streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns)));
+  const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
+  plantStreetTrees(b, trees);
   yield 'trees';
-  plantLanterns(b, lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads));
+  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads);
+  plantLanterns(b, lanterns);
   yield 'lanterns';
+  // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
+  plantFurniture(b, furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns)));
+  yield 'street furniture';
   // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
   const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
   if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
