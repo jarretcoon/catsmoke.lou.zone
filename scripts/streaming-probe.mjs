@@ -387,6 +387,7 @@ export async function streamingPageProbe(opts) {
       }
       const stats = s.loader.stats();
       const prep = s.stats().prep;
+      const log = s.host.districtLog(); // read before `s.reset()` below clears it
       const loaded = s.loader.loadedIds().length;
       // the first frame that draws the finished field (vertex buffers go up here: three.js cannot do it earlier)
       const f0 = clock();
@@ -415,6 +416,8 @@ export async function streamingPageProbe(opts) {
           compileSyncMs: +prep.compileSyncMs.toFixed(1),
           longestCompileSyncMs: +prep.longestCompileSyncMs.toFixed(2),
         },
+        // one row per district, in milliseconds: what T_load of the loader gate (loader-design.md section 2) is made of; timings, so only described, never compared
+        districts: log.map((r) => ({ id: r.id, buildSteps: r.buildSteps, buildMs: +r.buildMs.toFixed(1), textures: r.textures, uploadMs: +r.uploadMs.toFixed(1), compileSyncMs: +r.compileSyncMs.toFixed(1), linkWaitMs: +r.linkWaitMs.toFixed(1), finishMs: +r.finishMs.toFixed(1), totalMs: +r.totalMs.toFixed(1) })),
         failures: stats.failures,
         aborts: stats.aborts,
       };
@@ -458,6 +461,10 @@ export async function streamingPageProbe(opts) {
     for (const row of [sliced, unsliced]) {
       expect(row.loaded === 4 && row.failures === 0 && row.aborts === 0, `hitch: the ${row.label} run loaded ${row.loaded} of 4 heavy districts (${row.failures} failures, ${row.aborts} aborts)`);
       expect(row.prep.textures === 32 && row.prep.compiles === 4 && row.prep.districts === 4, `hitch: the ${row.label} run uploaded ${row.prep.textures} textures (want 32) and compiled ${row.prep.compiles} times (want 4)`);
+      // the per-district log adds up to the totals: one row per district, each its own, its parts inside its whole
+      const d = row.districts;
+      const sum = (k) => d.reduce((a, r) => a + r[k], 0);
+      expect(d.length === 4 && new Set(d.map((r) => r.id)).size === 4 && sum('textures') === row.prep.textures && sum('buildSteps') === row.prep.buildSteps && Math.abs(sum('buildMs') - row.prep.buildMs) <= 0.5 && d.every((r) => r.totalMs + 0.5 >= r.buildMs + r.uploadMs + r.compileSyncMs + r.finishMs), `hitch: the ${row.label} run's per-district log does not add up: ${JSON.stringify(d)} against ${JSON.stringify(row.prep)}`);
       expect(row.prep.timeouts === 0 && row.prep.failures === 0, `hitch: the ${row.label} run had ${row.prep.timeouts} shader link timeouts and ${row.prep.failures} compile failures`);
       expect(row.rendererAfter.geometries === row.rendererBefore.geometries && row.rendererAfter.textures === row.rendererBefore.textures, `hitch: the ${row.label} run did not give the renderer back its geometries and textures: ${JSON.stringify(row.rendererBefore)} -> ${JSON.stringify(row.rendererAfter)}`);
     }

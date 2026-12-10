@@ -72,7 +72,31 @@ export interface PrepStats {
   failures: number;
 }
 
+/**
+ * One district's way to the scene, in milliseconds on the real clock (the frozen sim clock of the check does not touch it): what `T_load` of the loader gate is made of
+ * (loader-design.md section 2, the pop-in rule). Timings vary run to run, so nothing may compare them for equality; they only describe.
+ */
+export interface DistrictPrepRow {
+  id: string;
+  /** Resumptions of the district's own build, and the time in them. */
+  buildSteps: number;
+  buildMs: number;
+  /** Textures sent to the GPU before it appeared, and the time that took. */
+  textures: number;
+  uploadMs: number;
+  /** The part of `compileAsync` that ran at once on the main thread. */
+  compileSyncMs: number;
+  /** From the compile being asked to the GPU saying every program is linked. */
+  linkWaitMs: number;
+  /** `finish`: putting it into the scene and the world's lists. */
+  finishMs: number;
+  /** From the first step of its build to the end of `finish` (includes the turns the loader's budget gave to other work). */
+  totalMs: number;
+}
+
 export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
+  /** Each district that reached the world since the last `resetPrepStats` (the last 256), oldest first. */
+  districtLog(): DistrictPrepRow[];
   /** The game's renderer: from now on a district's textures are uploaded and its shaders compiled before it appears. null turns that off. */
   attach(gpu: GpuHandle | null): void;
   prepStats(): PrepStats;
@@ -95,6 +119,9 @@ interface Prep {
   cancelled: boolean;
   linked: boolean;
   startedAt: number;
+  /** The district's own row of `districtLog`, and when its first step ran. */
+  row: DistrictPrepRow;
+  firstAt: number;
 }
 
 /** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
@@ -109,6 +136,9 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
   list.length = j;
 }
 
+const LOG_ROWS = 256;
+const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
+
 const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
@@ -116,6 +146,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const preps = new WeakMap<DistrictBuilder, Prep>();
   let gpu: GpuHandle | null = null;
   let prep: PrepStats = emptyPrep();
+  let log: DistrictPrepRow[] = [];
   const idCounter = counterRandom(0x51ab);
   let random: (() => number) | null = null;
   const draw = (): number => (random ? random() : idCounter());
@@ -183,6 +214,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     prep.compiles++;
     prep.compileSyncMs += took;
     if (took > prep.longestCompileSyncMs) prep.longestCompileSyncMs = took;
+    p.row.compileSyncMs = took;
     p.startedAt = realNow();
   };
 
@@ -197,6 +229,8 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         const took = realNow() - t0;
         prep.textures++;
         prep.uploadMs += took;
+        p.row.textures++;
+        p.row.uploadMs += took;
         if (took > prep.longestUploadMs) prep.longestUploadMs = took;
         return false;
       }
@@ -218,6 +252,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         return 'wait';
       }
       p.phase = 'ready';
+      p.row.linkWaitMs = realNow() - p.startedAt;
       prep.districts++;
     }
     return true;
@@ -244,7 +279,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     open: (def) => withRandom(draw, () => new DistrictBuilder(o.scene, def, o.pooledLights())),
     step(_def, b, gen) {
       let p = preps.get(b);
-      if (!p) preps.set(b, (p = { phase: 'build', queue: [], cancelled: false, linked: false, startedAt: 0 }));
+      if (!p) preps.set(b, (p = { phase: 'build', queue: [], cancelled: false, linked: false, startedAt: 0, row: emptyRow(b.def.id), firstAt: realNow() }));
       if (p.phase === 'build') {
         const t0 = realNow();
         const done = buildStep(gen);
@@ -252,6 +287,8 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         prep.buildSteps++;
         prep.buildMs += took;
         if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
+        p.row.buildSteps++;
+        p.row.buildMs += took;
         if (!done) return false;
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
         p.phase = 'uploads';
@@ -281,6 +318,13 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       const took = realNow() - t0;
       prep.finishMs += took;
       if (took > prep.longestFinishMs) prep.longestFinishMs = took;
+      const p = preps.get(b);
+      if (p) {
+        p.row.finishMs = took;
+        p.row.totalMs = realNow() - p.firstAt;
+        log.push(p.row);
+        if (log.length > LOG_ROWS) log.shift();
+      }
       return cost;
     },
     abort(_def, b) {
@@ -302,8 +346,10 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       gpu = handle;
     },
     prepStats: () => ({ ...prep }),
+    districtLog: () => log.map((r) => ({ ...r })),
     resetPrepStats() {
       prep = emptyPrep();
+      log = [];
     },
     buildDetached(def) {
       const b = api.open(def);
