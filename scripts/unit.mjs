@@ -1546,6 +1546,23 @@ test('the lofted Escalade body: finite, the size of its spec, paint and glass an
   assert.ok(kitBounds(open.paint).tris <= kitBounds(closed.paint).tris, 'open, the cabin floor is dark instead of paint, the outside is the same');
 });
 
+test('every kit body (Escalade, Tahoe, Camry class): finite, the size of its spec, with paint, glass and dark parts', () => {
+  const SUV = { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08 };
+  const SEDAN = { L: 4.7, W: 1.85, clear: 0.3, nose: 0.8, belt: 0.98, deck: 1.0, roof: 1.46, ws0: 0.98, ws1: 0.2, rw1: -0.85, rw0: -1.42, wr: 0.34, wf: 1.45, wb: -1.42, tumble: 0.07, posts: [-0.3], taper: 0.13 };
+  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit]]) {
+    for (const open of [false, true]) {
+      const k = KIT.buildKitBody(spec(num), open);
+      const b = kitBounds([...k.paint, ...k.glass, ...k.trim, ...k.bright, ...k.dark]);
+      assert.ok(b.finite, `${name}: every vertex is a number`);
+      near(b.x1 - b.x0, num.W, 0.12, `${name} width`);
+      near(b.z1 - b.z0, num.L, 0.08, `${name} length`);
+      near(b.y1, num.roof, 0.06, `${name} roof`);
+      assert.ok(k.paint.length && k.glass.length && k.trim.length, `${name}: paint, glass, dark parts`);
+      assert.ok(kitBounds(k.paint).tris > 1500 && kitBounds(k.paint).tris < 9000, `${name} paint tris ${kitBounds(k.paint).tris}`);
+    }
+  }
+});
+
 test('the lofted body faces outward: the paint skin points away from the car, and the glass sits behind the paint line', () => {
   const k = KIT.buildKitBody(KSPEC.limoKit(LIMO), false);
   let out = 0, total = 0;
