@@ -11,6 +11,8 @@ declare global {
     __catAlive?: boolean;
     /** public/boot.js: send an anonymous crash report (README "Crash reports"). */
     __catReport?: (kind: 'frame', err: unknown) => void;
+    /** public/boot.js: resolves when the page may start the game (README "Load counts", the "keeps closing" card); never when it shows that card instead. */
+    __catGate?: Promise<boolean>;
     /** public/boot.js: keeps the loading stage reached, so the next load can say where a page that was killed stopped. */
     __catStage?: (name: string) => void;
     /** src/crashContext.ts: what a crash report says about the game's state when boot.js sends one. */
@@ -27,7 +29,7 @@ export function reportCrash(kind: 'frame', err: unknown): void {
   }
 }
 
-/** The load has reached `name` (kept for the next page load: public/boot.js reports a page lost while loading, with its last stage). */
+/** The load has reached `name` (public/boot.js keeps it: a page lost while loading is reported by a later load, with its last stage; `ready` also counts the load as Ready). */
 export function markStage(name: string): void {
   try {
     window.__catStage?.(name);

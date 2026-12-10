@@ -19,13 +19,16 @@
   "analytics_engine_datasets": [
     { "binding": "STATS", "dataset": "catsmoke_stats" },
     // Anonymous crash reports (public/boot.js -> POST /api/error, README "Crash reports"); previews write to their own dataset.
-    { "binding": "ERRORS", "dataset": "catsmoke_errors" }
+    { "binding": "ERRORS", "dataset": "catsmoke_errors" },
+    // Load pings: a load started / reached Ready / was left before Ready (public/boot.js -> POST /api/load, README "Load counts")
+    { "binding": "LOADS", "dataset": "catsmoke_loads" }
   ],
   // `wrangler preview` (the PR preview builds) needs this block; Preview bindings come from here.
   "previews": {
     "analytics_engine_datasets": [
       { "binding": "STATS", "dataset": "catsmoke_stats_preview" },
-      { "binding": "ERRORS", "dataset": "catsmoke_errors_preview" }
+      { "binding": "ERRORS", "dataset": "catsmoke_errors_preview" },
+      { "binding": "LOADS", "dataset": "catsmoke_loads_preview" }
     ]
   }
 }

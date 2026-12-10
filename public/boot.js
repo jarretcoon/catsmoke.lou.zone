@@ -41,12 +41,15 @@
     return document.getElementById(id);
   }
 
+  var shownKind = '';
+
   window.__showFatal = function (kind, detail) {
-    crashReport('fatal', kind, detail, '', '');
+    if (kind !== 'loop') crashReport('fatal', kind, detail, '', ''); // the "keeps closing" card is counted by its own load ping
     var card = $('fatal');
     if (!card || shown) return;
     shown = true;
-    var k = KINDS[kind] || KINDS.crash;
+    shownKind = kind;
+    var k = kind === 'loop' ? loopCard() : KINDS[kind] || KINDS.crash;
     $('fatal-title').textContent = k.title;
     $('fatal-text').textContent = k.text;
     var d = $('fatal-detail');
@@ -66,7 +69,17 @@
     if (typeof HTMLElement.prototype.showPopover !== 'function') window.__showFatal('old');
     var reload = $('fatal-reload');
     var reset = $('fatal-reset');
-    if (reload) reload.addEventListener('click', function () { location.reload(); });
+    if (reload) {
+      reload.addEventListener('click', function () {
+        // "Try anyway": one more load; if that one dies too the card is back at once (a load started this way counts double)
+        if (shownKind === 'loop') {
+          try {
+            localStorage.setItem('cs-loop-try', String(Date.now()));
+          } catch (e) {}
+        }
+        location.reload();
+      });
+    }
     if (reset) {
       reset.addEventListener('click', function () {
         if (!window.confirm('Clear your saved game (cash, goals, cosmetics) and reload?')) return;
@@ -160,7 +173,7 @@
   }
 
   /** kind: js | promise | frame | fatal. For a fatal, `fatal` is the card's kind (files, webgl, old, model, crash). */
-  function crashReport(kind, fatal, message, where, stack) {
+  function crashReport(kind, fatal, message, where, stack, repeat) {
     try {
       if (reportsSent >= 5 || !reportingOn()) return;
       var frames = framesOf(stack);
@@ -170,7 +183,7 @@
       if (kind === 'fatal' && fatal === 'crash' && msg === lastJsMessage) return; // the error event already said it
       var site = where || frames[0] || '';
       var key = kind + '|' + fatal + '|' + msg + '|' + site;
-      if (reportsSeen[key]) return;
+      if (reportsSeen[key] && !repeat) return;
       reportsSeen[key] = 1;
       var ctx = {};
       try {
@@ -204,28 +217,267 @@
     crashReport(kind, '', err && err.message ? err.message : err, '', err && err.stack);
   };
 
-  // Where the last load stopped. A phone that kills the page's web process (out of memory, a graphics crash) says nothing before it dies, and
-  // the next load of the page is the only chance to tell: the game keeps the stage it has reached (window.__catStage, our own labels:
-  // html, first, main, gl, renderer, strip-7, tail-21, warm, alive, ready) in sessionStorage, and a page that was not left by a normal unload
-  // (pagehide) while still loading is reported by the next one as lost, with that stage. After "ready" nothing is reported.
-  window.__catStage = function (name) {
-    if (!EXTRAS.phase) return;
-    try {
-      sessionStorage.setItem('cs-stage', String(name).slice(0, 24));
-    } catch (e) {}
-  };
-  if (EXTRAS.phase) try {
-    var prevStage = sessionStorage.getItem('cs-stage');
-    var prevClean = sessionStorage.getItem('cs-clean');
-    sessionStorage.setItem('cs-clean', '0');
-    sessionStorage.setItem('cs-stage', 'html');
-    if (prevStage && prevStage !== 'ready' && prevClean !== '1') crashReport('fatal', 'crash', 'the page was lost while loading, after: ' + prevStage, '', '');
+  // ---- How far each load got, and the load counts (README "Load counts" and "Crash reports", worker/index.ts handleLoad). A phone that kills the page's web
+  // process (out of memory, a graphics crash) says nothing before it dies, so it is counted from the outside, two ways:
+  //  1. one tiny ping when a load starts, one when it reaches Ready (or shows the "can't start" card: failed), one when it is left before either (the
+  //     visitor closed it, or went away): the loads that started and sent none of the three are the ones that were lost (README, scripts/crash-summary.mjs);
+  //  2. the next load of the page says where the last one stopped: each load keeps the step it has reached (window.__catStage, our own labels: html, first,
+  //     main, gl, renderer, strip-7, tail-21, warm, alive, ready) in local storage under a random id, and holds a Web Lock named after that id while it lives.
+  //     A later load that finds an earlier one that did not reach ready, was not left normally (pagehide) and whose lock is gone reports it once as lost, with
+  //     the step: "the page was lost while loading, after: strip-7". (iOS drops session storage when it kills a page's web process, so this is local
+  //     storage; the lock is what tells a killed page from another tab that is still loading. Without Web Locks a load silent for 30 s counts as lost.)
+  var LOAD_URL = '/api/load';
+  try {
+    LOAD_URL = new URL('api/load', document.currentScript.src).href;
   } catch (e) {}
-  window.addEventListener('pagehide', function () {
-    if (!EXTRAS.phase) return;
+  var LOADS_KEY = 'cs-loads';
+  var bootAt = Date.now();
+  var loadId = '';
+  var loadEnded = false;
+  var loadPinged = {};
+  var lockRelease = null;
+
+  function loadSeconds() {
+    return typeof performance !== 'undefined' && performance.now ? performance.now() / 1000 : (Date.now() - bootAt) / 1000;
+  }
+  /** The same buckets as the stats' "time to Ready". */
+  function loadBucket(s) {
+    return s < 3 ? '0-3s' : s < 6 ? '3-6s' : s < 10 ? '6-10s' : s < 20 ? '10-20s' : s < 40 ? '20-40s' : '40s+';
+  }
+  function newLoadId() {
     try {
-      sessionStorage.setItem('cs-clean', '1');
+      var a = new Uint8Array(6);
+      crypto.getRandomValues(a);
+      return Array.prototype.map.call(a, function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    } catch (e) {
+      return Date.now().toString(16); // no Math.random: the check pins the game's random stream
+    }
+  }
+
+  /** A tiny anonymous ping: `ev` is start, ready, failed or left. Same rules as the crash reports (reportingOn); only the family, the version and the device kind. */
+  function loadPing(ev) {
+    try {
+      if (loadPinged[ev] || !reportingOn()) return;
+      loadPinged[ev] = 1;
+      var fam = family();
+      navigator.sendBeacon(
+        LOAD_URL,
+        JSON.stringify({
+          s: 1,
+          ev: ev,
+          ver: EXTRAS.version ? GAME_VERSION : '',
+          dev: EXTRAS.device ? deviceClass() : '',
+          br: fam[0],
+          os: fam[1],
+          t: ev !== 'start' && ev !== 'loop' && EXTRAS.phase ? loadBucket(loadSeconds()) : '',
+        })
+      );
     } catch (e) {}
+  }
+
+  /** The stored records of the last few loads, newest first: { id, st: step reached, ok: 0 open | 1 finished | 2 reported lost, hid: was in the background, t: last time it wrote, v: game version, tr: started with "Try anyway" }. */
+  function loadsRead() {
+    var out = [];
+    try {
+      var a = JSON.parse(localStorage.getItem(LOADS_KEY) || '[]');
+      for (var i = 0; Array.isArray(a) && i < a.length && out.length < 6; i++) {
+        var r = a[i];
+        if (r && typeof r.id === 'string' && /^[0-9a-f]{1,16}$/.test(r.id) && typeof r.st === 'string') {
+          out.push({
+            id: r.id,
+            st: /^[a-z0-9-]{1,24}$/.test(r.st) ? r.st : 'unknown',
+            ok: r.ok === 1 || r.ok === 2 ? r.ok : 0,
+            hid: r.hid === 1 ? 1 : 0,
+            t: typeof r.t === 'number' ? r.t : 0,
+            v: typeof r.v === 'string' && /^[0-9a-z]{1,16}$/i.test(r.v) ? r.v : '',
+            tr: r.tr === 1 ? 1 : 0,
+          });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+  /** Changes one record (read fresh each time, so two tabs do not overwrite each other's); `isNew` adds it first. */
+  function loadUpdate(id, patch, isNew) {
+    try {
+      var recs = loadsRead();
+      var rec = null;
+      for (var i = 0; i < recs.length; i++) if (recs[i].id === id) rec = recs[i];
+      if (!rec) {
+        if (!isNew) return;
+        rec = { id: id, st: 'html', ok: 0, hid: 0, t: 0, v: '', tr: 0 };
+        recs.unshift(rec);
+      }
+      for (var k in patch) rec[k] = patch[k];
+      rec.t = Date.now();
+      localStorage.setItem(LOADS_KEY, JSON.stringify(recs.slice(0, 6)));
+    } catch (e) {}
+  }
+
+  function holdLock() {
+    try {
+      if (!navigator.locks || !navigator.locks.request) return;
+      var p = navigator.locks.request('cs-load-' + loadId, function () {
+        return new Promise(function (resolve) {
+          lockRelease = resolve;
+        });
+      });
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  function releaseLock() {
+    if (lockRelease) lockRelease();
+    lockRelease = null;
+  }
+
+  /** The names of the Web Locks held right now by pages of this site (cs-load-<id> for each load that is still alive); null when the browser cannot say. */
+  function heldLocks(done) {
+    try {
+      if (navigator.locks && navigator.locks.query) {
+        navigator.locks.query().then(
+          function (q) { done((q && q.held ? q.held : []).map(function (h) { return h && h.name; })); },
+          function () { done(null); }
+        );
+        return;
+      }
+    } catch (e) {}
+    done(null);
+  }
+  /** Is the page of this earlier load gone? Its lock is not held; without Web Locks: it has been silent for 30 s. */
+  function isGone(r, held) {
+    return held ? held.indexOf('cs-load-' + r.id) < 0 : Date.now() - r.t >= 30000;
+  }
+
+  /** Earlier loads that did not finish and whose page is gone are reported once each as lost, with the step they had reached. */
+  function reportLost(prev, held) {
+    prev.forEach(function (r) {
+      if (r.ok !== 0 || !isGone(r, held)) return;
+      loadUpdate(r.id, { ok: 2 });
+      crashReport('fatal', 'crash', 'the page was lost while loading, after: ' + r.st + (r.hid ? ' (the page was in the background)' : ''), '', '', true);
+    });
+  }
+
+  // ---- The "keeps closing" card (README "Load counts"). A device whose page dies while loading, again and again (an iPhone whose web process is killed, a
+  // desktop whose graphics driver crashes) reloads and dies in a loop that the browser ends only with its own "a problem repeatedly occurred" page. The records
+  // above are how it is seen: two loads in a row that died (not finished, not left normally, not in the background, and whose page is gone) within five
+  // minutes, on this game version, and the third load does not start the game: it shows the card instead (the game's module waits for window.__catGate,
+  // which is never opened then). Another tab that is still loading (its lock is held), a tab that was in the background, a cleanly closed one and the
+  // current load never count. "Try anyway" loads once more: if that dies too, the card is back at once. Only local storage is read and written; the one
+  // thing sent is the "loop" load ping (no id). On a local server (the dev server, the PR check) it is off unless asked with ?loop=1.
+  var LOOP_DEATHS = 2;
+  var LOOP_WINDOW = 300000;
+  var gateOpen = null;
+  var loopShown = false; // the card took this load's place: later stage marks of the early modules must not reopen its record
+  var gateTimer = 0;
+  if (typeof Promise === 'function') {
+    window.__catGate = new Promise(function (resolve) {
+      gateOpen = resolve;
+    });
+    // never hold the game back for long: if the decision does not come, the game starts
+    gateTimer = setTimeout(function () {
+      gateOpen(true);
+    }, 2000);
+  }
+  function openGate() {
+    clearTimeout(gateTimer);
+    if (gateOpen) gateOpen(true);
+  }
+  function isLocalHost() {
+    return /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(location.hostname);
+  }
+  function loopOn() {
+    try {
+      return !isLocalHost() || new URLSearchParams(location.search).get('loop') === '1';
+    } catch (e) {
+      return false;
+    }
+  }
+  /** How many of the earlier loads, newest first, died in a row: 2 for a load that was started with "Try anyway" and died. */
+  function loopDeaths(prev, held) {
+    var n = 0;
+    var now = Date.now();
+    for (var i = 0; i < prev.length; i++) {
+      var r = prev[i];
+      if (r.ok === 1) break; // a load that finished, or was left normally, ends the run
+      if (r.ok === 0 && !isGone(r, held)) continue; // another tab that is still loading
+      if (r.hid) continue; // died in the background: not a crash loop
+      if (now - r.t > LOOP_WINDOW || r.v !== GAME_VERSION.slice(0, 16)) break;
+      n += r.tr ? LOOP_DEATHS : 1;
+    }
+    return n;
+  }
+  function loopCard() {
+    var d = deviceClass();
+    return d === 'phone' || d === 'tablet'
+      ? {
+          title: "This device can't run Smoking Cat yet",
+          text: 'The game keeps closing on this device. Smoking Cat is built for computers: open catsmoke.lou.zone on a desktop or laptop (Chrome, Edge, Firefox or Safari).',
+          button: 'Try anyway',
+        }
+      : {
+          title: "This browser can't run Smoking Cat yet",
+          text: 'The game keeps closing in this browser. Try another browser, or update your graphics driver.',
+          button: 'Try anyway',
+        };
+  }
+  function showLoopCard() {
+    // this load is over (it is not a death of its own, and not Ready), and the game does not start: the gate stays shut
+    clearTimeout(gateTimer);
+    loopShown = true;
+    loadEnded = true;
+    if (EXTRAS.phase && loadId) loadUpdate(loadId, { st: 'loop', ok: 1 });
+    releaseLock();
+    loadPing('loop');
+    var show = function () {
+      window.__showFatal('loop');
+    };
+    // the card is in the page's HTML: wait for the parser if it has not got there (readystatechange, not DOMContentLoaded: the game's module is held back)
+    if (document.readyState === 'loading') {
+      document.addEventListener('readystatechange', function once() {
+        if (document.readyState === 'loading') return;
+        document.removeEventListener('readystatechange', once);
+        show();
+      });
+    } else show();
+  }
+
+  window.__catStage = function (name) {
+    if (loopShown) return;
+    var st = String(name).slice(0, 24);
+    if (EXTRAS.phase && loadId) loadUpdate(loadId, { st: st, ok: st === 'ready' || st === 'failed' ? 1 : 0 });
+    if (st === 'ready' || st === 'failed') {
+      loadEnded = true;
+      releaseLock();
+    }
+    if (st === 'ready' || st === 'failed') loadPing(st);
+  };
+  var previousLoads = EXTRAS.phase ? loadsRead() : [];
+  var triedAnyway = false;
+  try {
+    var tv = localStorage.getItem('cs-loop-try');
+    if (tv) {
+      localStorage.removeItem('cs-loop-try');
+      triedAnyway = Date.now() - Number(tv) < 60000;
+    }
+  } catch (e) {}
+  if (EXTRAS.phase) {
+    loadId = newLoadId();
+    loadUpdate(loadId, { v: GAME_VERSION.slice(0, 16), tr: triedAnyway ? 1 : 0 }, true);
+    holdLock();
+    heldLocks(function (held) {
+      var deaths = loopOn() ? loopDeaths(previousLoads, held) : 0;
+      reportLost(previousLoads, held);
+      if (deaths >= LOOP_DEATHS) showLoopCard();
+      else openGate();
+    });
+  } else openGate();
+  loadPing('start');
+  window.addEventListener('pagehide', function () {
+    if (EXTRAS.phase && loadId && !loadEnded) loadUpdate(loadId, { ok: 1 });
+    if (!loadEnded) loadPing('left');
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (EXTRAS.phase && loadId && !loadEnded && document.visibilityState === 'hidden') loadUpdate(loadId, { hid: 1 });
   });
 
   window.addEventListener('unhandledrejection', function (e) {
