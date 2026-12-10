@@ -1,35 +1,4 @@
-{
- "_note": "S2 views for the people and cars (world/districtLife.ts): run scripts/rebuild-lab.mjs --flag=s2 with --life=off, on and stress. The strip west of S1 (x -690 to -460) is S2 district 1; S1 registers with it.",
- "views": [
-  {
-   "id": "s2-life-aerial-west",
-   "time": "day",
-   "at": [
-    -700,
-    200,
-    5560
-   ],
-   "look": [
-    -450,
-    0,
-    5200
-   ],
-   "fov": 60
-  },
-  {
-   "id": "s2-life-south-street-east",
-   "time": "day",
-   "at": [
-    -656,
-    2.4,
-    5271
-   ],
-   "look": [
-    -540,
-    5,
-    5271
-   ],
-   "fov": 62
-  }
- ]
-}
+{ "_note": "S2 views for the people and cars (world/districtLife.ts): run scripts/rebuild-lab.mjs --flag=s2 with --life=off, on and stress. The strip west of S1 (x -690 to -460) is S2 district 1; S1 registers with it.", "views": [
+  {"id":"s2-life-aerial-west","time":"day","at":[-700,200,5560],"look":[-450,0,5200],"fov":60},
+  {"id":"s2-life-south-street-east","time":"day","at":[-656,2.4,5271],"look":[-540,5,5271],"fov":62}
+] }

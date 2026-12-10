@@ -18,14 +18,13 @@ import { adultScale, bit, CrowdBatch, crowdLook, crowdMaterial, OPT, POSE } from
 import { carPose, carSlots, carStart, spread, walkerParams, walkerPose, walkerSlots } from '../streaming/agents.ts';
 import type { WalkerParams } from '../streaming/agents.ts';
 import { checkLanes, checkWalkways, pathNear } from '../streaming/paths.ts';
-import type { MetaLane, MetaWalkway } from '../streaming/paths.ts';
+import type { MetaLane, MetaLaneInput, MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carPaintMaterial } from './carPaint';
 import { viewer } from './builder';
 import { MIN_FADE, NEAR_MAX, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { getCarGeos } from './westKit';
-import type { LifePaths } from './roadgen/paths.ts';
 
 /** What the car consumer reads from a body kit. Everything else (how many kinds, what they look like) is the kit's business. */
 export interface CarKit {
@@ -81,6 +80,12 @@ export interface LifeStats {
   /** Milliseconds the build took: working the paths out of the road data, and everything else (the bodies, the cars, the per-person looks). */
   pathsMs: number;
   buildMs: number;
+}
+
+/** What a district hands over: its walkways and lanes, in world metres (the road generator's pathsOf makes them; a tile's meta carries the same shapes). */
+export interface LifePaths {
+  walkways: MetaWalkwayInput[];
+  lanes: MetaLaneInput[];
 }
 
 const CAR_YELLOW = 0xf2c230;

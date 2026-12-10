@@ -23,7 +23,6 @@ import { buildNet, heightsOf, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
 import type { SegSpec } from './section.ts';
 import type { BuildInput, ChunkWay, Rect, XZ } from './types.ts';
-import type { MetaLaneInput, MetaWalkwayInput } from '../../streaming/paths.ts';
 
 /** A path shorter than this is dropped: nobody walks or drives a stub. */
 export const MIN_PATH_M = 6;
@@ -55,9 +54,29 @@ const baseClass = (w: ChunkWay): string => w.cls.replace('_link', '');
 const sameSpec = (a: SegSpec, b: SegSpec): boolean =>
   a.lanes === b.lanes && a.width === b.width && a.median === b.median && a.oneway === b.oneway && a.centreTurn === b.centreTurn && a.sidewalkL === b.sidewalkL && a.sidewalkR === b.sidewalkR;
 
+// The generator imports only its own folder (checks/unit/roadgen-determinism.test.mjs B5), so these are the shapes of streaming/paths.ts
+// (MetaWalkwayInput, MetaLaneInput) written out again; TypeScript checks the two against each other where a district hands one to the other.
+export interface LifeWalkway {
+  id: string;
+  kind: 'sidewalk' | 'crosswalk' | 'bridge' | 'plaza' | 'path';
+  points: number[];
+  width: number;
+  y: number;
+  density: number;
+  flow?: 0 | 1 | -1;
+}
+export interface LifeLane {
+  id: string;
+  kind: 'drive' | 'bus' | 'turn' | 'bike' | 'rail';
+  points: number[];
+  width: number;
+  speed: number;
+  y: number;
+  density: number;
+}
 export interface LifePaths {
-  walkways: MetaWalkwayInput[];
-  lanes: MetaLaneInput[];
+  walkways: LifeWalkway[];
+  lanes: LifeLane[];
 }
 
 /** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. */
@@ -90,8 +109,8 @@ const lengthOf = (flat: number[]): number => {
 export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rect }): LifePaths {
   const { ways, feats } = gather(input.sets);
   const net = buildNet(ways, feats);
-  const walkways: MetaWalkwayInput[] = [];
-  const lanes: MetaLaneInput[] = [];
+  const walkways: LifeWalkway[] = [];
+  const lanes: LifeLane[] = [];
   for (const w of net.ways) {
     if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
     const pieces: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
