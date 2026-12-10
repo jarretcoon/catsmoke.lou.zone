@@ -15,7 +15,15 @@ export function louInsideNames() {
   return names;
 }
 
-/** Steal one vehicle (by name) and measure Lou's head against its roof. Resolves { name, problems: [string], ... }; no problems = he is inside. */
+/**
+ * The rideshare cars Lou rides in the back of ('ride:<index into the fleet>', one per body: Waymo Ojai, Waymo I-PACE, an Uber sedan, an Uber SUV). The
+ * fleet is the seven cars src/rideshare.ts puts in the traffic, the first of them the Waymo with a cruise speed of 10.5.
+ */
+export function louRiderNames() {
+  return window.__game.world.trafficVehicles.some((c) => !c.kind && c.cruise === 10.5) ? ['ride:0', 'ride:1', 'ride:3', 'ride:4'] : [];
+}
+
+/** Steal one vehicle (by name, or hail a ride: 'ride:<fleet index>') and measure Lou's head against its roof. Resolves { name, problems: [string], ... }; no problems = he is inside. */
 export function louInsideOne(name) {
   const OPEN = ['moto']; // a rider on a bike has no roof to be under
   const SLICE = 0.14; // the top slice of his mesh: the ear tips and the head
@@ -35,6 +43,51 @@ export function louInsideOne(name) {
     window.dispatchEvent(new KeyboardEvent('keydown', { code, key: k, bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keyup', { code, key: k, bubbles: true }));
   };
+  const RIDE_LABELS = { 0: 'Waymo Ojai rider', 1: 'Waymo I-PACE rider', 3: 'Uber sedan rider', 4: 'Uber SUV rider' }; // (Playwright serialises each function alone)
+  const rideK = name.startsWith('ride:') ? Number(name.slice(5)) : -1;
+  let car = null;
+  if (rideK >= 0) {
+    // a rider: hail the fleet car of this body (the others are held out of the pick), wait for it, walk to its door, press G, and he sits in the back
+    const tv = g.world.trafficVehicles;
+    const w0 = tv.findIndex((c) => !c.kind && c.cruise === 10.5);
+    const target = w0 < 0 ? null : tv[w0 + rideK];
+    name = RIDE_LABELS[rideK] ?? name;
+    if (!target) return { name, problems: ['is not in the world'] };
+    if (g.driving.car) {
+      key('KeyG');
+      g.advance(0.5);
+    }
+    window.__louRides ??= (() => {
+      const a = [];
+      window.addEventListener('catsmoke:ride-status', (e) => a.push(e.detail));
+      return a;
+    })();
+    const rs = window.__louRides;
+    rs.length = 0;
+    for (const c of tv.slice(w0, w0 + 7)) c.hijacked = c !== target;
+    g.tp(10.2, 0.3, target.mesh.position.z + 60);
+    g.advance(2);
+    window.dispatchEvent(new CustomEvent('catsmoke:hail', { detail: { kind: rideK < 3 ? 'waymo' : 'uber' } }));
+    for (let i = 0; i < 400 && rs.at(-1)?.state !== 'arrived'; i++) g.advance(0.5);
+    if (rs.at(-1)?.state !== 'arrived') return { name, problems: [`was hailed and never arrived (${rs.map((r) => r.state + ':' + (r.label ?? '')).filter((s, i, a) => s !== a[i - 1]).join(' > ')})`] };
+    const tp = target.mesh.position;
+    const th = target.mesh.rotation.y;
+    g.tp(tp.x + Math.cos(th) * 2.3, 0.3, tp.z - Math.sin(th) * 2.3);
+    g.advance(1.5);
+    key('KeyG');
+    g.advance(2);
+    // he settles into the seat (the car drives on with him): wait until he stops moving relative to the car (up to 8 s)
+    const lp = g.catHolder.position;
+    let lx = Infinity;
+    let lz = Infinity;
+    for (let i = 0; i < 32 && Math.hypot(lp.x - tp.x - lx, lp.z - tp.z - lz) > 0.002; i++) {
+      lx = lp.x - tp.x;
+      lz = lp.z - tp.z;
+      g.advance(0.25);
+    }
+    if (rs.at(-1)?.state !== 'riding') return { name, problems: [`pressing G did not put Lou in the back (${rs.at(-1)?.state})`] };
+    car = target;
+  } else {
   if (g.driving.car) {
     key('KeyG');
     g.advance(0.5);
@@ -85,8 +138,9 @@ export function louInsideOne(name) {
     key('KeyF'); // the scripted shuttle is boarded with G, driven with F
     g.advance(1.2);
   }
-  const car = g.driving.car;
+  car = g.driving.car;
   if (!car) return { name, problems: ['pressing G did not put Lou at its wheel'] };
+  }
   const cp = car.mesh.position;
   const V3 = g.catHolder.position.constructor;
   // The check build's loop is stopped and advance() steps without drawing. The mixer still poses his bones in every step, but a skinned mesh's bone
@@ -178,7 +232,8 @@ export function louInsideOne(name) {
   // The Drive loop moves his head by up to 3 cm (measured over 8 s: a sedan 1.7, a sport 3.0, a taxi 1.4) with a period of about 0.3 s: take five
   // moments of it, 0.07 s apart, and judge the worst one (the most vertices out, then the highest head).
   let worst = null;
-  for (let k = 0; k < PHASES; k++) {
+  // (a rider's car drives on while he is measured, and its triangles were taken at one moment: one moment for him)
+  for (let k = 0; k < (rideK >= 0 ? 1 : PHASES); k++) {
     if (k) g.advance(PHASE_DT);
     const m = measure();
     if (!m) return { name, problems: ['Lou has no skinned mesh to measure'] };

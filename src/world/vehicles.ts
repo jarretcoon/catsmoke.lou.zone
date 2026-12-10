@@ -1140,6 +1140,8 @@ export const LOU_TOP = 1.03;
 export const LOU_CLEAR = 0.04;
 const LOU_HEAD_Y = 0.7;
 const LOU_HEAD_FRONT = 0.34;
+/** Where the top of a rider's head is along the car from the seat point the cabin computes (his Ride pose sits 0.135 behind it, the head a little ahead of him): measured on the live game. */
+const RIDER_HEAD_Z = 0.03;
 function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
   const yMax = s.roof - LOU_CLEAR - LOU_TOP; // the top of his head just under the roof
   const yWant = Math.min(y0, yMax);
@@ -1165,7 +1167,14 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
   const lou = louSeatAt(s, ...louBase(s, kind));
-  const zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
+  // The rear bench, and the rider on it. A low or fastback roof falls away behind its crown, so the bench moves forward until the top of his head
+  // (LOU_TOP over his seat point, and a little ahead of it) is under the glass: the first version left it by the rear window, and a Camry's, a Model 3's
+  // and an I-PACE's riders had their heads out through the roof (found by hailing every fleet car, 12-10). He sits no lower than keeps his eyes above the sill.
+  const lead = (zr: number) => (Math.max(lou.z - 0.45, zr + 0.55) + zr) / 2 - 0.04;
+  const riderMax = (sz: number) => roofAtZ(s, sz + RIDER_HEAD_Z) - LOU_CLEAR - LOU_TOP;
+  const riderMin = Math.max(s.clear + 0.02, s.belt + 0.05 - LOU_HEAD_Y);
+  let zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
+  for (let n = 0; n < 30 && riderMax(lead(zR)) < riderMin; n++) zR += 0.02;
   const zF = Math.max(lou.z - 0.45, zR + 0.55); // the front seats, the driver's under Lou
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   // nothing of the interior may come through the roof or the rear glass of a low or sloped body
@@ -1197,7 +1206,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
   }
   // the rider's seat point; on a low or sloping roof he sits lower so the top of his head (LOU_TOP over the seat point) stays under the glass
   const sz = (zF + zR) / 2 - 0.04;
-  return V(-0.42, Math.max(s.clear + 0.1, Math.min(s.belt - 0.14, roofAtZ(s, sz + 0.2) - LOU_CLEAR - LOU_TOP)), sz);
+  return V(-0.42, Math.max(s.clear + 0.02, Math.min(s.belt - 0.14, riderMax(sz))), sz);
 }
 
 /** Waymo Driver hardware: roof hat + camera ring (the lidar on top spins separately), corner pods, nose and tail units, door wordmarks. */
