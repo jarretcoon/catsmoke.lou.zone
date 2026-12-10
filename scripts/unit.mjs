@@ -2,6 +2,7 @@
 // Node strips the types as it imports the .ts files, so a module under test must use plain syntax (no enums, no parameter properties)
 // and import nothing that needs the browser. The Game check runs this in shard 1 (scripts/check.mjs), `bun run unit` runs it by hand.
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as CD from '../src/carDent.ts';
@@ -18,6 +19,7 @@ import * as SE from '../src/world/seats.ts';
 import * as FLOW from '../src/world/stripFlow.ts';
 import * as KIT from '../src/world/carKit.ts';
 import * as KSPEC from '../src/world/carKitSpecs.ts';
+import * as CG from '../src/world/carveGrid.ts';
 
 let passed = 0;
 const failed = [];
@@ -1584,6 +1586,55 @@ test('the kit curves: monotone through their nodes, flat outside them', () => {
   const f = KIT.pchip([[0, 1], [1, 1.2], [2, 1.2], [4, 0.9]]);
   near(f(0), 1, 1e-9); near(f(1), 1.2, 1e-9); near(f(4), 0.9, 1e-9); near(f(-3), 1, 1e-9); near(f(9), 0.9, 1e-9);
   for (let x = 1; x <= 2; x += 0.1) assert.ok(f(x) <= 1.2 + 1e-9 && f(x) >= 1 - 1e-9, 'no overshoot between the 1.2 nodes');
+});
+
+// ---------------------------------------------------------------- the carve of a parked car
+function triSoup(seed, tris, indexed) {
+  let r = seed;
+  const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pos = new Float32Array(tris * 9);
+  for (let t = 0; t < tris; t++) {
+    const cx = rnd() * 220 - 60, cz = rnd() * 180 - 40, cy = rnd() * 4;
+    for (let v = 0; v < 3; v++) pos.set([cx + rnd() - 0.5, cy + rnd() * 0.6, cz + rnd() - 0.5], t * 9 + v * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (indexed) {
+    const idx = new Uint32Array(tris * 3);
+    for (let i = 0; i < idx.length; i++) idx[i] = i;
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+  }
+  return g;
+}
+for (const indexed of [true, false]) {
+  test(`a carve through the grid cuts exactly the triangles a full scan cuts (${indexed ? 'indexed' : 'plain'} mesh)`, () => {
+    const a = triSoup(7, 30000, indexed);
+    const b = triSoup(7, 30000, indexed);
+    for (const _ of CG.gridSteps(a, 5000)) { /* built in slices */ }
+    assert.ok(CG.hasGrid(a) && !CG.hasGrid(b), 'only the first has a grid');
+    const I = new THREE.Matrix4();
+    let total = 0;
+    for (const [x, z, yaw] of [[10, 20, 0.3], [-30, 60, 1.9], [120, 80, -2.2], [60, 10, 3.0], [61, 12, 0.1], [200, 140, 0.7], [-55, -35, 0]]) {
+      const box = { x, y: 0, z, yaw, halfL: 2.3, halfW: 1.08, h: 2.3 };
+      const na = CG.carveGeometry(a, I, box);
+      const nb = CG.carveGeometry(b, I, box, false);
+      assert.equal(na, nb, `cut at ${x}, ${z}`);
+      total += na;
+    }
+    assert.ok(total > 10, `${total} triangles cut in all: the boxes touch something`);
+    const pa = indexed ? a.index.array : a.attributes.position.array;
+    const pb = indexed ? b.index.array : b.attributes.position.array;
+    assert.deepEqual(Array.from(pa), Array.from(pb));
+  });
+}
+test('a moved mesh is scanned with its matrix, and a small one never gets a grid', () => {
+  const small = triSoup(3, 500, true);
+  assert.equal(CG.gridSteps(small).next().done, true, 'under GRID_MIN_TRIS: no grid, nothing to do');
+  const g = triSoup(5, 4000, true);
+  for (const _ of CG.gridSteps(g)) { /* built */ }
+  const M = new THREE.Matrix4().makeTranslation(100, 0, 100);
+  const hits = CG.carveGeometry(g, M, { x: 100 + 20, y: 0, z: 100 + 30, yaw: 0, halfL: 40, halfW: 40, h: 5 });
+  assert.ok(hits > 0, 'the translated mesh is cut where its world position is, grid ignored');
 });
 
 if (failed.length) {
