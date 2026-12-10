@@ -11,6 +11,8 @@ import type { BuildStep } from './vegasWorld';
 
 /** Set by vite.config.ts: Lou's models with content-hashed URLs (relative to BASE_URL) and their sizes. */
 declare const __LOU_MODELS__: Record<'full' | 'lite', { url: string; bytes: number }>;
+/** Set by vite.config.ts: the coat Lou had until 12-10 (a texture), or '' when the build has none. */
+declare const __LOU_CLASSIC_COAT__: string;
 
 export type DeviceClass = 'desktop' | 'phone' | 'tablet';
 
@@ -26,6 +28,8 @@ export function deviceClass(): DeviceClass {
 const louPick = new URLSearchParams(location.search).get('lou');
 const louModel = __LOU_MODELS__[louPick === 'full' || louPick === 'lite' ? louPick : deviceClass() === 'desktop' ? 'full' : 'lite'];
 const louUrl = new URL(`${import.meta.env.BASE_URL}${louModel.url}`, location.href).href;
+// `?coat=classic`: the coat Lou had until 12-10 (warm golden brown), swapped in over the new default coat (grey-olive brown, from the photos).
+const classicCoatUrl = __LOU_CLASSIC_COAT__ && new URLSearchParams(location.search).get('coat') === 'classic' ? new URL(`${import.meta.env.BASE_URL}${__LOU_CLASSIC_COAT__}`, location.href).href : '';
 
 // ---------------------------------------------------------------- progress on the title screen
 const progress = { bytes: 0, shaders: 0, shadersDone: 0, louShadersKnown: false, done: false, shown: 0, note: '', building: true, step: 0, steps: 0 };
@@ -193,7 +197,37 @@ export function loadLou(): Promise<GLTF> {
   return louBytes.then((buf) => {
     performance.mark('lou-downloaded');
     return new Promise<GLTF>((resolve, reject) => new GLTFLoader().setDRACOLoader(draco).parse(buf, '', resolve, reject));
+  }).then(async (gltf) => {
+    if (classicCoatUrl) await swapClassicCoat(gltf);
+    return gltf;
   });
+}
+
+/** `?coat=classic` only: the old coat's texture goes on the fur material in place of the new one (same UV layout, same sampler settings). */
+async function swapClassicCoat(gltf: GLTF): Promise<void> {
+  try {
+    const tex = await new THREE.TextureLoader().loadAsync(classicCoatUrl);
+    gltf.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const mat = m as THREE.MeshStandardMaterial;
+        if (mat.name !== 'TabbyFur' || !mat.map) continue;
+        const was = mat.map;
+        tex.flipY = was.flipY; // glTF textures are not flipped
+        tex.colorSpace = was.colorSpace;
+        tex.wrapS = was.wrapS;
+        tex.wrapT = was.wrapT;
+        tex.anisotropy = was.anisotropy;
+        tex.channel = was.channel;
+        tex.needsUpdate = true;
+        mat.map = tex;
+        mat.needsUpdate = true;
+      }
+    });
+  } catch (err) {
+    console.warn('?coat=classic: could not load the old coat, keeping the new one', err);
+  }
 }
 
 // ---------------------------------------------------------------- shaders

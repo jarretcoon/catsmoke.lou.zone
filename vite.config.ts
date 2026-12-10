@@ -29,6 +29,15 @@ function louModels() {
   return out;
 }
 
+/**
+ * The coat Lou had until 12-10 (warm golden brown), a texture only, painted on the new mesh's own UV layout by
+ * blender/build_tabby_cat.py. Loaded only for `?coat=classic` (src/loading.ts); '' when the file is not there.
+ */
+function louClassicCoat(): string {
+  const p = path.join(MODELS, 'lou_coat_classic.webp');
+  return fs.existsSync(p) ? `models/lou_coat_classic.webp?v=${sha(fs.readFileSync(p)).slice(0, 10)}` : '';
+}
+
 /** The game version the anonymous stats report: the commit (Cloudflare Workers Builds / GitHub / git), else the build time. */
 function gameVersion(): string {
   const env = process.env.WORKERS_CI_COMMIT_SHA || process.env.GITHUB_SHA;
@@ -79,6 +88,7 @@ export default defineConfig({
   plugins: [onlyGltfDraco(), versionMeta()],
   define: {
     __LOU_MODELS__: JSON.stringify(louModels()),
+    __LOU_CLASSIC_COAT__: JSON.stringify(louClassicCoat()),
     __GAME_VERSION__: JSON.stringify(gameVersion()),
   },
   build: {
