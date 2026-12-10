@@ -71,6 +71,11 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
     g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, w - g.lineWidth, h - g.lineWidth);
   };
   switch (art) {
+    case 'townsquare': // the entrance monument (S2/town-square-las-vegas/13): raised white serif TOWN SQUARE, LAS VEGAS spaced under it, the tagline in white sans, a tan edge so it reads by day
+      line('TOWN SQUARE', w / 2, h * 0.27, w * 0.92, h * 0.5, '#ffffff', 'bold', 'Georgia, "Times New Roman", serif', false, '#7a6a4a');
+      line('L A S   V E G A S', w / 2, h * 0.6, w * 0.5, h * 0.17, '#ffffff', 'normal', 'Georgia, serif', false, '#7a6a4a');
+      line('shopping  ·  dining  ·  entertainment', w / 2, h * 0.84, w * 0.92, h * 0.2, '#ffffff', 'normal', FACE, false, '#7a6a4a');
+      return;
     case 'amc': // big red rounded lowercase letters, no board (reference S2/amc-town-square-18)
       line('amc', w / 2, h * 0.47, w * 0.86, h * 1.75, '#e5322d', 'bold', '"Arial Rounded MT Bold", Arial, sans-serif');
       return;

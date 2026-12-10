@@ -39,6 +39,9 @@
   {"id":"s2d-plaza-gazebo","time":"day","at":[-392,1.7,5204],"look":[-403.5,3,5177],"fov":60},
   {"id":"s2d-plaza-gazebo-night","time":"night","at":[-392,1.7,5204],"look":[-403.5,3,5177],"fov":60},
   {"id":"s2d-plaza-lawn","time":"day","at":[-345,34,5268],"look":[-384,0,5196],"fov":62},
-  {"id":"s2d-splash","time":"day","at":[-345,16,5236],"look":[-371,0,5212],"fov":60}
+  {"id":"s2d-splash","time":"day","at":[-345,16,5236],"look":[-371,0,5212],"fov":60},
+  {"id":"s2d-monument-north","time":"day","at":[9,1.8,5163.5],"look":[-22,3,5168.5],"fov":62},
+  {"id":"s2d-monument-north-dusk","time":"night","at":[9,1.8,5163.5],"look":[-22,3,5168.5],"fov":62},
+  {"id":"s2d-monument-south","time":"day","at":[6,1.8,5214],"look":[-22,3,5216],"fov":62}
  ]
 }

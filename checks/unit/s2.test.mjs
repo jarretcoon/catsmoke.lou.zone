@@ -11,6 +11,8 @@ import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, mediterraneanLoo
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
+import { TOWER_HALF_M, monumentPalms, monumentSign, monumentsOf } from '../../src/districts/s2Monument.ts';
+import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -95,7 +97,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -177,6 +179,32 @@ test('S2-10 benches, bins and planters stand clear of the buildings, trees and l
     planters += f.planters.length;
   }
   assert.ok(benches >= 8 && planters >= 8, `${benches} benches, ${planters} planters`);
+});
+
+test('S2-11 the entrance monuments stand on the two lawns of the map, wall and tower inside the lawn, facing east, deterministic', () => {
+  const all = areas.flatMap((c) => c.areas);
+  const ms = monumentsOf(all);
+  assert.equal(ms.length, 2, 'two monuments, one on each lawn');
+  assert.deepEqual(ms, monumentsOf(all));
+  assert.deepEqual(ms.map((m) => m.tower.side).sort(), ['N', 'S'], 'a tower at the outer end of each');
+  for (const m of ms) {
+    assert.ok(m.wallX > m.x0 && m.wallX < m.x1, 'the wall is on the lawn');
+    assert.ok(m.wallZ0 >= m.z0 && m.wallZ1 <= m.z1 && m.wallZ1 - m.wallZ0 > 8, 'the wall is inside the lawn and long enough for the words');
+    assert.ok(m.tower.z - TOWER_HALF_M >= m.z0 - 0.01 && m.tower.z + TOWER_HALF_M <= m.z1 + 0.01, 'the tower is inside the lawn');
+    const s = monumentSign(m);
+    assert.equal(s.nx, 1, 'the sign faces the Boulevard (east)');
+    assert.ok(s.z - s.w / 2 >= m.wallZ0 - 0.01 && s.z + s.w / 2 <= m.wallZ1 + 0.01, 'the sign is on the wall');
+    assert.ok(Math.abs(s.w / s.h - 4) < 1e-9, 'the sign is 4:1, the cell of the atlas');
+  }
+  const palms = monumentPalms(ms, { x: -100, z: 5000 });
+  assert.equal(palms.length, 4);
+  assert.ok(palms.every((p) => p.palm && p.h > 9 && Number.isFinite(p.seed)));
+  assert.ok(artsOf(ms.map(monumentSign)).includes('townsquare'));
+  // the picture draws (a stub context records the three lines of the words)
+  const said = [];
+  const g = new Proxy({ measureText: () => ({ width: 100 }), fillText: (t) => said.push(t), strokeText: () => {} }, { get: (o, k) => (k in o ? o[k] : () => {}), set: () => true });
+  paintArt(g, 'townsquare', 252, 58);
+  assert.ok(said.some((t) => t.startsWith('TOWN SQUARE')) && said.some((t) => t.includes('dining')), 'the words are drawn');
 });
 
 test('S2-7 the pavement is vertex colour in the ground layers, and the buildings\' own heights are not touched by it', () => {

@@ -21,6 +21,8 @@ import { onRoadSurface } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
+import { monumentPalms, monumentSign, monumentsOf } from './s2Monument.ts';
+import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
@@ -116,13 +118,15 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
   const allSigns = placeSigns(data.areas.flatMap((c) => c.areas), PLACES, streetWays(data.roads, FRONT_STREETS).map((w) => w.pts));
   const here = allSigns.filter((s) => s.x >= t.x0 && s.x < t.x1);
-  plantSigns(b, here, { x: cx, z: cz });
+  // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
+  const monuments = monumentsOf(data.areas.flatMap((c) => c.areas)).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
+  plantSigns(b, [...here, ...monuments.map(monumentSign)], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
   yield 'signs';
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
   const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
-  plantStreetTrees(b, trees);
+  plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })]);
   yield 'trees';
   const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads);
   plantLanterns(b, lanterns);
@@ -134,6 +138,8 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
   if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
   yield 'plaza';
+  plantMonuments(b, monuments, { x: cx, z: cz });
+  yield 'monuments';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
   plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
