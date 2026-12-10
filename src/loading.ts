@@ -353,8 +353,14 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = fal
     if (!wholeWorld && o.frustumCulled && !(sprite ? frustum.intersectsSprite(o as THREE.Sprite) : frustum.intersectsObject(o))) return;
     take(o, () => true);
   });
+  // The late kinds wherever they sit; for the whole world, everything the distance culling has switched off as well (a tower or a street a mile
+  // away has programs the opening view never used, and they would link the first time the culler turns them on: a stall of up to a second
+  // in the middle of a drive). renderer.compile walks hidden objects too.
   scene.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material) take(o, (m) => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && lateKind(m as THREE.MeshStandardMaterial));
+    const r = o as THREE.Mesh;
+    if (wholeWorld) {
+      if ((r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || (o as THREE.Sprite).isSprite) && r.material) take(o, () => true);
+    } else if (r.isMesh && r.material) take(o, (m) => (m as THREE.MeshStandardMaterial).isMeshStandardMaterial && lateKind(m as THREE.MeshStandardMaterial));
   });
   const stand = new THREE.Group();
   stand.children = picks; // traversal only: their real parent stays as it is
