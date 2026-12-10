@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { buildSkylineExtras } from './skylineExtras';
+import { FLAT_DISTANCE } from './worldFrame';
 
 /**
  * Light-shaft material for searchlights and the Luxor Sky Beam: brightest along the core
@@ -22,13 +23,13 @@ export function beamMaterial(color: number, falloff = 1.4, nearFade = 0): THREE.
     vertexShader: /* glsl */ `
       uniform float nearFade;
       varying vec3 vN; varying vec3 vV; varying float vH; varying float vNear;
+      ${FLAT_DISTANCE}
       void main() {
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vN = normalize(normalMatrix * normal);
         vV = -mv.xyz;
         vH = uv.y;
-        vec3 axis = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        float d = length(cameraPosition.xz - axis.xz);
+        float d = wfFlatDistance();
         vNear = nearFade > 0.0 ? smoothstep(nearFade * 0.35, nearFade, d) : 1.0;
         gl_Position = projectionMatrix * mv;
       }`,
