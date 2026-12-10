@@ -332,7 +332,7 @@ const lateKind = (m: THREE.MeshStandardMaterial): boolean => (m.alphaTest > 0 &&
  * under a stand-in parent that doesn't re-parent them. Everything else compiles when it first shows up, as
  * before; only the opening view (and those three) waits on its shaders.
  */
-function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D {
+function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = false): THREE.Object3D {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -350,7 +350,7 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D 
     const r = o as THREE.Mesh;
     const sprite = (o as THREE.Sprite).isSprite;
     if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) || !r.material) return;
-    if (o.frustumCulled && !(sprite ? frustum.intersectsSprite(o as THREE.Sprite) : frustum.intersectsObject(o))) return;
+    if (!wholeWorld && o.frustumCulled && !(sprite ? frustum.intersectsSprite(o as THREE.Sprite) : frustum.intersectsObject(o))) return;
     take(o, () => true);
   });
   scene.traverse((o) => {
@@ -455,4 +455,12 @@ export function loadingFailed(): void {
 /** Seconds from the link to "Ready", or null while still loading. */
 export function loadSeconds(): number | null {
   return readyAt;
+}
+
+/**
+ * One object per GPU program of everything switched on in the world, in view or not: for the warm-up after "Ready" (src/carEnterWarm.ts), which links
+ * what the opening view did not need (a far tower that comes into the picture when the camera turns, with the first car Lou takes) in the background.
+ */
+export function wholeWorldPicks(scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D {
+  return inFirstFrame(scene, camera, true);
 }

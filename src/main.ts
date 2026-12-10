@@ -43,6 +43,7 @@ import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
 import { DriveLights } from './driveLights';
+import { warmCarEnter } from './carEnterWarm';
 import { dentCar } from './carDamage';
 import { hitFromImpulse } from './carDent';
 import { TrafficBrakeLights } from './trafficBrakeLights';
@@ -977,6 +978,24 @@ loadLou().then(
     titleLoading.textContent = 'Ready. Tip: tourists pay more when your Swag is up.';
     btnNewGame.disabled = false;
     btnContinue.disabled = false;
+    // The first [G] of a run hitched (shader programs of a stolen car's lights and cabin linked on the spot, the carve's bounds computed): do
+    // that now, in small pieces behind the title card. Desktop only.
+    if (!touchUi && import.meta.env.MODE !== 'check') {
+      setTimeout(() => {
+        void warmCarEnter({
+          renderer,
+          scene,
+          camera,
+          target: drawTarget(),
+          from: saved ? { x: S.position[0], z: S.position[2] } : world.spawn,
+          cars: () => [
+            ...world.trafficVehicles.flatMap((c) => (c.kind && c.color !== undefined && !c.rig ? [{ kind: c.kind, color: c.color, x: c.mesh.position.x, z: c.mesh.position.z }] : [])),
+            ...farCars.filter((f) => !f.taken && !f.hidden && f.src.live).map((f) => ({ kind: f.kind, color: f.color, x: f.x, z: f.z })),
+          ],
+          lights: () => driveLights.warmMeshes(),
+        });
+      }, 150);
+    }
   },
   (err) => {
     console.error('Failed to load tabby_cat.glb:', err);
