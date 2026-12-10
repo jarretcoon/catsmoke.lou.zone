@@ -1,4 +1,4 @@
-// S2-E, the bay recipe: the data model that lets a street front be many different shop fronts instead of one repeated arcade.
+// S2-E, the bay recipe (src/world/medBays.ts): the data model that lets a street front be many different shop fronts instead of one repeated arcade.
 //
 // Why a bay and not a building: the map draws Town Square's shop rows as a few very long footprints (the longest street front is 291 m in one OSM way; the 20 longest carry 2,610 m, about
 // 290 bays of 9 m) while the real rows are dozens of separate, differently dressed fronts (photo town-square-las-vegas/11: in 40 m a stepped Dutch gable, a yellow front with brown carved

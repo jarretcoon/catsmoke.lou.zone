@@ -1,7 +1,7 @@
-// S2-E: the bay recipe (src/districts/s2Bays.ts): a wall becomes a row of different bays, never the same one twice, always exactly as long as the wall.
+// S2-E: the bay recipe (src/world/medBays.ts): a wall becomes a row of different bays, never the same one twice, always exactly as long as the wall.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BAY_ORDER, BAY_TYPES, FIT_SLACK, planBays } from '../../src/districts/s2Bays.ts';
+import { BAY_ORDER, BAY_TYPES, FIT_SLACK, planBays } from '../../src/world/medBays.ts';
 import { rng } from '../../src/world/buildingGen.ts';
 
 const WALLS = [6, 9, 12.5, 20, 33, 47.3, 80, 150, 291];

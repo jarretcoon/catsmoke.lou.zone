@@ -8,6 +8,8 @@
 // What is not: the carved plaster mouldings and the spiral columns of the finest fronts.
 import { addBox, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Part, Parts, Ring } from './buildingGen.ts';
+import { planBays } from './medBays.ts';
+import type { BayType } from './medBays.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
 export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
@@ -40,6 +42,9 @@ const ARCADE_FLOOR_M = 4.2;
 const ARCH_SPRING_M = 2.7;
 const BALCONY_MIN_HEIGHT_M = 9;
 const BALCONY_EVERY_M = 10;
+/** The sill of the first upper window above the arcade floor, and the storey pitch above it (the 3.4 m the shutters already use). */
+const UPPER_SILL_M = 4.6;
+const ROW_M = 3.4;
 const TOWER_MIN_AREA_M2 = 1500;
 /** Past this a building is a big box or a garage, not a street block: no tower (the photos show the towers on the street blocks). */
 const TOWER_MAX_AREA_M2 = 6000;
@@ -758,7 +763,171 @@ export interface MediterraneanStats {
  * The Mediterranean dressing of one building (the plain walls and flat roof are `addBuilding`'s): tile skirt, cornice, arcade and balconies on the street fronts, bell towers.
  * `ring` is the outline in district-local metres. `streets` are the shopping streets near it (local metres). Deterministic: no random stream beyond `rnd`.
  */
-export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number): MediterraneanStats {
+/** The bay types that stand on a tall (two- or three-storey) street front; the two low ones (curved eave, Mission parapet) are the pads' and keep the older dressing. */
+export const TALL_BAYS: readonly BayType[] = ['arcade', 'carved-yellow', 'relief-cream', 'stepped-gable', 'green-mansard', 'brown-carved'];
+
+/** Three wall tints, the trim and an accent (shutters, mansard, cornice) of each bay type, from the photos S2/town-square-las-vegas/11 and 05. */
+const BAY_LOOK: Record<BayType, { walls: readonly [number, number, number]; trim: number; accent: number }> = {
+  arcade: { walls: [0xf0e6c8, 0xe3d3a4, 0xe9e4d6], trim: 0xf4efe0, accent: 0x4d5c6a },
+  'carved-yellow': { walls: [0xe6c76a, 0xd9ad55, 0xefd98f], trim: 0x5b3f2e, accent: 0x5b3f2e },
+  'relief-cream': { walls: [0xf2e8cf, 0xf6f1e3, 0xece0c0], trim: 0xfaf5e6, accent: 0x6e7c97 },
+  'stepped-gable': { walls: [0xdde6d8, 0xd3e3d6, 0xe3e6e0], trim: 0xf8f6ee, accent: 0x8fae98 },
+  'green-mansard': { walls: [0xe9bd8f, 0xe8c97d, 0xeab07a], trim: 0xf3e9d0, accent: 0x6f9a86 },
+  'brown-carved': { walls: [0x6f4d3a, 0x5e4030, 0x7d5640], trim: 0xc7a27c, accent: 0x2f2119 },
+  'curved-eave': { walls: [0xeed9b0, 0xf0e2c0, 0xe9d4a8], trim: 0xf4efe0, accent: 0x3f6b45 },
+  'mission-parapet': { walls: [0xf0e2c0, 0xeed9b0, 0xf4efe3], trim: 0xf8f4ea, accent: 0xb4532d },
+};
+
+/** A stable number in [0, 1) from a place, so a window is lit or dark by where it is and not by the random stream. */
+const hash01 = (a: number, b: number): number => {
+  const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/**
+ * Street fronts as rows of different bays (S2-E, `medBays.ts`): along each front wall of 14 m or more on a building of 8 m or more, the wall is cut into bays of 6 to 14 m; each takes a type
+ * (arcade, carved yellow, cream relief, stepped gable, green mansard, brown carved), one of three wall tints, its own window style and roofline. Over the whole bay a flat colour overlay
+ * covers the shared stucco picture (the picture's identical windows would show through otherwise), then each upper storey gets its own windows: surrounds, sills, shutters, arched heads,
+ * mullion crosses, and iron balconies, corbels, a stepped gable or a mansard where the type has them. A third of the windows are lit at night (the lit `shopglass` part), by place. Flat colour and
+ * quads, no picture memory. Returns the number of bays drawn.
+ */
+function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number): number {
+  const paint = part(parts, 'paint');
+  const glass = part(parts, 'shopglass');
+  const steel = part(parts, 'steel');
+  const roof = part(parts, 'roof');
+  const iron = lin(MED_IRON);
+  const dark = lin(SHOP_UPPER);
+  let nBays = 0;
+  for (const e of edges) {
+    if (!e.front || e.len < ARCADE_MIN_EDGE_M || H < 8) continue;
+    const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    const n: V3 = [e.nx, 0, e.nz];
+    const P = (u: number, y: number, o: number): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+    const bays = planBays(e.len, rnd, TALL_BAYS);
+    let u0 = 0;
+    for (const b of bays) {
+      const u1 = u0 + b.w;
+      const L = BAY_LOOK[b.type];
+      const wall = lin(L.walls[b.tint]);
+      const trim = lin(L.trim);
+      const acc = lin(L.accent);
+      const w = b.w;
+      nBays++;
+      // the colour of the whole bay, and a pier on its left side
+      quad(paint, [P(u0, 0, 0.03), P(u1, 0, 0.03), P(u1, H, 0.03), P(u0, H, 0.03)], n, wall);
+      quad(paint, [P(u0, 0, 0.07), P(u0 + 0.45, 0, 0.07), P(u0 + 0.45, H, 0.07), P(u0, H, 0.07)], n, shade(trim, 0.92));
+      // the upper storeys
+      const tall = b.type === 'stepped-gable' || b.type === 'brown-carved';
+      const wide = b.type === 'green-mansard';
+      const ww = tall ? 0.95 : wide ? 2.7 : 1.25;
+      const wh = tall ? 2.3 : 1.9;
+      const ft = b.type === 'carved-yellow' ? 0.3 : 0.18;
+      let row = 0;
+      for (let yb = UPPER_SILL_M; yb + wh + 0.3 <= H - 0.2; yb += ROW_M, row++) {
+        const nw = Math.max(1, Math.round(w / (wide ? 5 : 3.4)));
+        const pitch = w / nw;
+        for (let k = 0; k < nw; k++) {
+          const uc = u0 + pitch * (k + 0.5);
+          const a = uc - ww / 2;
+          const c = uc + ww / 2;
+          const yt = yb + wh;
+          const lit = hash01(e.ax + e.tx * uc, e.az + e.tz * uc + yb) < 0.34;
+          const gp = lit ? glass : paint;
+          const gc = lit ? lin(SHOP_INTERIORS[Math.floor(hash01(uc, yb) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]) : dark;
+          if (tall) {
+            // a tall narrow window with a round head
+            const spring = yt - ww / 2;
+            quad(gp, [P(a, yb, 0.06), P(c, yb, 0.06), P(c, spring, 0.06), P(a, spring, 0.06)], n, gc);
+            const rim: V3[] = [];
+            for (let s = 0; s <= 6; s++) {
+              const an = Math.PI * (s / 6);
+              rim.push(P(uc + Math.cos(an) * (ww / 2), 0, 0.06).map((v, i) => (i === 1 ? spring + Math.sin(an) * (ww / 2) : v)) as V3);
+            }
+            fan(gp, P(uc, spring, 0.06), rim, n, gc);
+            quad(paint, [P(a - ft, yb - 0.1, 0.075), P(a, yb - 0.1, 0.075), P(a, spring, 0.075), P(a - ft, spring, 0.075)], n, trim);
+            quad(paint, [P(c, yb - 0.1, 0.075), P(c + ft, yb - 0.1, 0.075), P(c + ft, spring, 0.075), P(c, spring, 0.075)], n, trim);
+          } else {
+            quad(gp, [P(a, yb, 0.06), P(c, yb, 0.06), P(c, yt, 0.06), P(a, yt, 0.06)], n, gc);
+            // the surround: lintel, jambs; a deeper lintel on the carved fronts
+            const lintel = b.type === 'carved-yellow' ? 0.45 : ft;
+            quad(paint, [P(a - ft, yt, 0.075), P(c + ft, yt, 0.075), P(c + ft, yt + lintel, 0.075), P(a - ft, yt + lintel, 0.075)], n, trim);
+            quad(paint, [P(a - ft, yb - 0.1, 0.075), P(a, yb - 0.1, 0.075), P(a, yt, 0.075), P(a - ft, yt, 0.075)], n, trim);
+            quad(paint, [P(c, yb - 0.1, 0.075), P(c + ft, yb - 0.1, 0.075), P(c + ft, yt, 0.075), P(c, yt, 0.075)], n, trim);
+          }
+          // the sill, and a mullion cross
+          quad(paint, [P(a - ft - 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.02, 0.11), P(a - ft - 0.1, yb - 0.02, 0.11)], n, trim);
+          quad(steel, [P(uc - 0.03, yb, 0.08), P(uc + 0.03, yb, 0.08), P(uc + 0.03, yt - (tall ? ww / 2 : 0), 0.08), P(uc - 0.03, yt - (tall ? ww / 2 : 0), 0.08)], n, iron);
+          if (!tall) quad(steel, [P(a, yb + wh * 0.55, 0.08), P(c, yb + wh * 0.55, 0.08), P(c, yb + wh * 0.55 + 0.06, 0.08), P(a, yb + wh * 0.55 + 0.06, 0.08)], n, iron);
+          // blue-grey shutters on the cream fronts
+          if (b.type === 'relief-cream') {
+            for (const s of [-1, 1] as const) {
+              const sa = s < 0 ? a - ft - 0.55 : c + ft;
+              quad(paint, [P(sa, yb - 0.05, 0.08), P(sa + 0.55, yb - 0.05, 0.08), P(sa + 0.55, yt + 0.05, 0.08), P(sa, yt + 0.05, 0.08)], n, acc);
+            }
+          }
+          // a small iron balcony under each first-floor window of the carved fronts
+          if (row === 0 && (b.type === 'carved-yellow' || b.type === 'brown-carved')) {
+            const bw = ww + 0.9;
+            addBox(paint, P(uc, 0, 0.45)[0], yb - 0.35, P(uc, 0, 0.45)[2], bw, 0.16, 0.9, yaw, trim);
+            for (let q = 0; q <= 5; q++) {
+              const du = (q / 5 - 0.5) * (bw - 0.1);
+              quad(steel, [P(uc + du - 0.025, yb - 0.2, 0.88), P(uc + du + 0.025, yb - 0.2, 0.88), P(uc + du + 0.025, yb + 0.75, 0.88), P(uc + du - 0.025, yb + 0.75, 0.88)], n, iron);
+            }
+            quad(steel, [P(uc - bw / 2, yb + 0.72, 0.88), P(uc + bw / 2, yb + 0.72, 0.88), P(uc + bw / 2, yb + 0.8, 0.88), P(uc - bw / 2, yb + 0.8, 0.88)], n, iron);
+          }
+        }
+        // the curved iron balcony of the cream relief fronts: one slab across the bay on corbels, a bellied rail
+        if (row === 0 && b.type === 'relief-cream') {
+          const bw = w - 1.6;
+          const uc = (u0 + u1) / 2;
+          addBox(paint, P(uc, 0, 0.55)[0], yb - 0.4, P(uc, 0, 0.55)[2], bw, 0.2, 1.1, yaw, trim);
+          const nbal = Math.max(8, Math.round(bw * 1.6));
+          const pos = (t: number): V3 => P(uc + (t - 0.5) * (bw - 0.1), 0, 0).map((v, i) => (i === 1 ? 0 : v)) as V3;
+          for (let q = 0; q <= nbal; q++) {
+            const t = q / nbal;
+            const bulge = 0.9 + 0.35 * Math.sin(Math.PI * t);
+            const du = (t - 0.5) * (bw - 0.1);
+            quad(steel, [P(uc + du - 0.022, yb - 0.2, bulge), P(uc + du + 0.022, yb - 0.2, bulge), P(uc + du + 0.022, yb + 0.85, bulge), P(uc + du - 0.022, yb + 0.85, bulge)], n, iron);
+          }
+          for (let q = 0; q < nbal; q += 2) {
+            const t0 = q / nbal;
+            const t1 = Math.min(1, (q + 2) / nbal);
+            const o0 = 0.9 + 0.35 * Math.sin(Math.PI * t0);
+            const o1 = 0.9 + 0.35 * Math.sin(Math.PI * t1);
+            const d0 = (t0 - 0.5) * (bw - 0.1);
+            const d1 = (t1 - 0.5) * (bw - 0.1);
+            quad(steel, [P(uc + d0, yb + 0.82, o0), P(uc + d1, yb + 0.82, o1), P(uc + d1, yb + 0.9, o1), P(uc + d0, yb + 0.9, o0)], [0, 1, 0], iron);
+          }
+          void pos;
+        }
+      }
+      // the roofline of each type
+      if (b.type === 'carved-yellow' || b.type === 'brown-carved') {
+        addBox(paint, P((u0 + u1) / 2, 0, 0.3)[0], H - 0.55, P((u0 + u1) / 2, 0, 0.3)[2], w + 0.3, 0.45, 0.7, yaw, b.type === 'carved-yellow' ? acc : trim);
+      } else if (b.type === 'stepped-gable') {
+        for (let s = 0; s < 3; s++) {
+          const sw = w * [0.94, 0.66, 0.38][s];
+          addBox(paint, P((u0 + u1) / 2, 0, 0.15)[0], H + 0.55 + s * 0.85, P((u0 + u1) / 2, 0, 0.15)[2], sw, 0.85, 0.5, yaw, wall);
+          addBox(paint, P((u0 + u1) / 2, 0, 0.18)[0], H + 1.4 + s * 0.85 - 0.06, P((u0 + u1) / 2, 0, 0.18)[2], sw + 0.2, 0.1, 0.6, yaw, trim);
+        }
+      } else if (b.type === 'relief-cream') {
+        for (let s = 0; s < 2; s++) {
+          const sw = w * [0.62, 0.3][s];
+          addBox(paint, P((u0 + u1) / 2, 0, 0.15)[0], H + 0.55 + s * 0.9, P((u0 + u1) / 2, 0, 0.15)[2], sw, 0.9, 0.5, yaw, wall);
+        }
+        for (let q = 0; q * 2.2 + 1.2 < w; q++) addBox(paint, P(u0 + 1.2 + q * 2.2, 0, 0.3)[0], H - 0.9, P(u0 + 1.2 + q * 2.2, 0, 0.3)[2], 0.34, 0.55, 0.4, yaw, trim);
+      } else if (b.type === 'green-mansard') {
+        quad(roof, [P(u0 + 0.2, H - 1.4, 0.5), P(u1 - 0.2, H - 1.4, 0.5), P(u1 - 0.2, H + 1.0, -0.1), P(u0 + 0.2, H + 1.0, -0.1)], [e.nx * 0.8, 0.6, e.nz * 0.8], acc);
+        for (let q = 0; q * 2.4 + 1.2 < w; q++) addBox(paint, P(u0 + 1.2 + q * 2.4, 0, 0.3)[0], H - 1.9, P(u0 + 1.2 + q * 2.4, 0, 0.3)[2], 0.34, 0.5, 0.4, yaw, trim);
+      }
+      u0 = u1;
+    }
+  }
+  return nBays;
+}
+
+export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
   const H = look.height;
@@ -767,10 +936,13 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   tileSkirt(parts, edges, H, tile);
   cornice(parts, edges, H, trim);
   arcade(parts, edges, H, trim, rnd);
-  units(parts, edges, H, lin(look.wall), trim, rnd);
-  // two ways to dress an arcaded front (both in the photos): iron balconies on the upper floor, or a tile pent roof over the arches
-  if (rnd() < 0.5) balconies(parts, edges, H, trim);
-  else pentRoof(parts, edges, H, tile);
+  if (opts.bays && H >= 8) bayFronts(parts, edges, H, rnd);
+  else {
+    units(parts, edges, H, lin(look.wall), trim, rnd);
+    // two ways to dress an arcaded front (both in the photos): iron balconies on the upper floor, or a tile pent roof over the arches
+    if (rnd() < 0.5) balconies(parts, edges, H, trim);
+    else pentRoof(parts, edges, H, tile);
+  }
   const t = towers(parts, r, edges, H, area, lin(look.wall), trim, Math.floor(rnd() * 65536));
   pavilions(parts, edges, H, lin(look.wall), trim, tile, rnd);
   return { edges: edges.length, fronts: edges.filter((e) => e.front).length, towers: t.length, towerCorners: t };
