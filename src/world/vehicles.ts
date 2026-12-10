@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism } from './carKit';
-import { limoKit } from './carKitSpecs';
+import { limoKit, suvKit } from './carKitSpecs';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -489,7 +489,8 @@ const SPECS: Record<BodyKind, Spec> = {
   moto: { L: 2.35, W: 0.84, clear: 0.15, nose: 1.0, belt: 0.95, deck: 0.8, roof: 1.1, ws0: 0.6, ws1: 0.5, rw1: -0.9, rw0: -0.95, wr: 0.34, wf: 0.82, wb: -0.78, tumble: 0, posts: [0.1], taper: 0, seat: [0, 0.74, -0.36] },
   // Cadillac Escalade ESV stretch (the Strip's SUV limo): tall slab sides, a short upright screen, a long run of glass, big grille
   limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.55, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.4, -1.3, -0.2, 0.85], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6], kit: true },
-  suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.12, ws1: 0.52, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.55], taper: 0.08 },
+  // Chevrolet Tahoe: a tall hood, a raked screen, a squared-off tail with an upright liftgate
+  suv: { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08, kit: true },
   sport: { L: 4.45, W: 1.92, clear: 0.24, nose: 0.6, belt: 0.84, deck: 0.86, roof: 1.2, ws0: 0.55, ws1: -0.3, rw1: -0.72, rw0: -1.72, wr: 0.34, wf: 1.42, wb: -1.36, tumble: 0.1, posts: [-0.62], taper: 0.16 },
   van: { L: 5.6, W: 2.05, clear: 0.42, nose: 1.08, belt: 1.2, deck: 1.2, roof: 2.0, ws0: 1.75, ws1: 1.25, rw1: 0.6, rw0: 0.6, wr: 0.4, wf: 1.95, wb: -1.85, tumble: 0.06, posts: [], taper: 0.06 },
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
@@ -592,7 +593,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   // the kinds built from the lofted body kit (src/world/carKit.ts) take the skin from there; the rest keep the slab body
   const kit = s.kit === true;
   if (kit) {
-    const k = buildKitBody(limoKit(s), open);
+    const k = buildKitBody(kind === 'suv' ? suvKit(s) : limoKit(s), open);
     for (const g of k.paint) p.raw(paint, g);
     for (const g of k.glass) p.raw(glass, g);
     for (const g of k.trim) p.raw(trim, g);
@@ -692,7 +693,7 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
 
   // ---- bumpers, grille, sills, mirrors, handles
   if (kit) {
-    kitDetails(p, s, paint, bright, trim, lamps, apart);
+    kitDetails(p, s, paint, bright, trim, lamps, kind);
     return p;
   }
   const bumperH = 0.2;
@@ -750,17 +751,41 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
   return p;
 }
 
-/**
- * What goes on a kit body besides the skin (Cadillac Escalade ESV): the barred grille with its crest, the tall LED headlamps and fog lamps,
- * the valance and plate; the tall tail lamps, chrome step, exhaust and plate; black arch flares with the well behind the wheel; the big mirrors,
- * door handles and shut lines; the chrome door strip, running boards and roof rails. Lamp lenses stay flat atlas quads on the flat end faces.
- */
-function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material, apart: boolean): void {
-  const fz = s.L / 2;
-  const rz = -fz;
+/** Where a kit body's side furniture goes (everything below is z along the car; none of it is drawn when left out). */
+interface KitSideOpts {
+  strip?: { y: number; z0: number; z1: number }; // a chrome strip along the doors
+  board?: boolean; // a black running board
+  rail?: { z0: number; z1: number }; // roof rails
+  handles: number[];
+  shuts: number[]; // door shut lines
+  mirrorZ: number;
+}
+
+/** The side furniture every kit body shares: arch flares and the well behind each wheel, mirrors, the strip, running boards, rails, handles, shut lines. */
+function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material, o: KitSideOpts): void {
   const hw = s.W / 2;
-  void apart;
-  // ---- front: the grille, a tall trapezoid of chrome bars that leans back, with the crest
+  for (const side of [-1, 1] as const) {
+    // arches: a black flare on the body and a dark well behind the wheel
+    for (const wz of [s.wf, s.wb]) {
+      p.add(trim, archFlare(s.wr + 0.085, 0.075, side), side * (hw + 0.008), s.wr, wz);
+      p.add(trim, wellLiner(s.wr + 0.07, 0.3), side * (hw - 0.17), s.wr, wz);
+    }
+    // mirror: a body-colour shell on a black arm, a turn lamp on its edge
+    p.add(paint, new RoundedBoxGeometry(0.13, 0.19, 0.3, 2, 0.05), side * (hw + 0.1), s.belt + 0.2, o.mirrorZ);
+    p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, o.mirrorZ + 0.04);
+    p.raw(lamps, aquad(V(side * (hw + 0.168), s.belt + 0.2, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
+    if (o.strip) p.add(bright, new THREE.BoxGeometry(0.015, 0.03, o.strip.z1 - o.strip.z0), side * (hw + 0.016), o.strip.y, (o.strip.z0 + o.strip.z1) / 2);
+    if (o.board) p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
+    if (o.rail) p.add(bright, new THREE.BoxGeometry(0.03, 0.04, o.rail.z1 - o.rail.z0), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, (o.rail.z0 + o.rail.z1) / 2);
+    for (const z of o.handles) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
+    for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - 0.62, 0.018), side * (hw + 0.012), (s.belt + 0.55) / 2, z);
+  }
+}
+
+/** The Escalade's face: a tall trapezoid grille of chrome bars with the crest, swept headlamps with a vertical LED strip, tall fog pods, a body-colour bumper. */
+function limoFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const fz = s.L / 2;
+  const hw = s.W / 2;
   const gy = 0.88;
   const gw = 1.2;
   const gwb = 0.98;
@@ -791,7 +816,11 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.15, 0.12, 1, 0.04), 0, 0.46, fz - 0.045);
   p.add(bright, new THREE.BoxGeometry(0.9, 0.03, 0.06), 0, 0.55, fz + 0.012);
   p.raw(lamps, aquad(V(0, 0.52, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
-  // ---- rear: tall tail lamps in the corner pillars, a chrome step, exhaust, plate
+}
+
+/** The Escalade's tail: tall lamps in the corner pillars, the chrome step, dual exhaust, the plate and the high brake lamp. */
+function limoRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const rz = -s.L / 2;
   for (const side of [-1, 1]) {
     p.add(trim, new THREE.BoxGeometry(0.17, 0.7, 0.04), side * 0.79, 1.02, rz + 0.005);
     p.raw(lamps, aquad(V(side * 0.79, 1.02, rz - 0.022), ...BACK(0.06, 0.32), R.tail));
@@ -801,24 +830,66 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
   p.add(bright, new RoundedBoxGeometry(1.5, 0.05, 0.2, 1, 0.02), 0, 0.68, rz - 0.01);
   p.raw(lamps, aquad(V(0, 0.95, rz - 0.022), ...BACK(0.15, 0.075), R.plate));
   p.raw(lamps, aquad(V(0, s.roof - 0.06, s.rw1 - 0.03), ...BACK(0.18, 0.018), R.brake));
-  // ---- sides
-  for (const side of [-1, 1] as const) {
-    // arches: a black flare on the body and a dark well behind the wheel
-    for (const wz of [s.wf, s.wb]) {
-      p.add(trim, archFlare(s.wr + 0.085, 0.075, side), side * (hw + 0.008), s.wr, wz);
-      p.add(trim, wellLiner(s.wr + 0.07, 0.3), side * (hw - 0.17), s.wr, wz);
-    }
-    // mirror: a big body-colour shell on a black arm, a turn lamp on its edge
-    p.add(paint, new RoundedBoxGeometry(0.13, 0.19, 0.3, 2, 0.05), side * (hw + 0.1), s.belt + 0.2, s.ws0 - 0.18);
-    p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, s.ws0 - 0.14);
-    p.raw(lamps, aquad(V(side * (hw + 0.168), s.belt + 0.2, s.ws0 - 0.18), ...SIDE(side, 0.07, 0.02), R.amber));
-    // chrome strip along the doors, running board, roof rail, door handles and shut lines
-    p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.016), 1.05, -0.2);
-    p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
-    p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 4.7), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -1.05);
-    for (const z of [1.05, -0.55]) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
-    for (const z of [s.ws0 - 0.12, s.posts[3], s.posts[2] - 0.55, s.rw0 + 0.3]) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - 0.62, 0.018), side * (hw + 0.012), (s.belt + 0.55) / 2, z);
+}
+
+/** The Tahoe's face: slim LED headlamps on the hood edge, a wide chrome-barred grille below, a black lower intake, fog pods, the plate. */
+function suvFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  void paint;
+  const fz = s.L / 2;
+  const hw = s.W / 2;
+  for (const side of [-1, 1]) {
+    p.add(trim, trapPrism(0.4, 0.3, 0.12, 0.06), side * 0.55, 0.98, fz - 0.004);
+    p.raw(lamps, aquad(V(side * 0.52, 0.99, fz + 0.03), ...FRONT(0.14, 0.022), R.white));
+    p.raw(lamps, aquad(V(side * 0.66, 0.955, fz + 0.03), ...FRONT(0.05, 0.03), R.head));
+    p.add(bright, new THREE.BoxGeometry(0.4, 0.016, 0.05), side * 0.55, 1.045, fz + 0.012);
+    p.add(trim, new RoundedBoxGeometry(0.11, 0.12, 0.05, 1, 0.02), side * 0.68, 0.55, fz - 0.002);
+    p.raw(lamps, aquad(V(side * 0.68, 0.55, fz + 0.026), ...FRONT(0.035, 0.04), R.white));
+    p.raw(lamps, aquad(V(side * (hw + 0.004), 0.92, fz - 0.3), ...SIDE(side, 0.07, 0.03), R.amber));
   }
+  // grille: a wide trapezoid, chrome frame and three bars
+  const gy = 0.77;
+  p.add(bright, trapPrism(1.2, 1.0, 0.3, 0.07), 0, gy, fz - 0.006);
+  p.add(trim, trapPrism(1.14, 0.94, 0.24, 0.08), 0, gy, fz);
+  for (let i = 0; i < 3; i++) {
+    const t = (i + 1) / 4;
+    p.add(bright, new THREE.BoxGeometry(0.94 + 0.2 * t, 0.026, 0.05), 0, gy - 0.12 + 0.24 * t, fz + 0.032);
+  }
+  p.add(bright, new RoundedBoxGeometry(0.14, 0.1, 0.05, 1, 0.022), 0, gy, fz + 0.05);
+  // the lower intake, a black skid and the plate
+  p.add(trim, new RoundedBoxGeometry(1.3, 0.14, 0.1, 1, 0.04), 0, 0.57, fz - 0.03);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.12, 0.1, 1, 0.04), 0, 0.45, fz - 0.045);
+  p.add(bright, new THREE.BoxGeometry(0.9, 0.025, 0.05), 0, 0.5, fz + 0.002);
+  p.raw(lamps, aquad(V(0, 0.55, fz + 0.025), ...FRONT(0.15, 0.075), R.plate));
+}
+
+/** The Tahoe's tail: tall corner lamps, the plate on the liftgate, a black bumper with dual exhaust tips, a roof spoiler lip with the high brake lamp. */
+function suvRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const rz = -s.L / 2;
+  for (const side of [-1, 1]) {
+    p.add(trim, new THREE.BoxGeometry(0.16, 0.66, 0.04), side * 0.76, 1.0, rz + 0.004);
+    p.raw(lamps, aquad(V(side * 0.76, 1.0, rz - 0.022), ...BACK(0.05, 0.3), R.tail));
+  }
+  for (const x of [0.5, 0.64]) p.add(bright, new THREE.CylinderGeometry(0.045, 0.045, 0.14, 12), x, 0.42, rz - 0.02, Math.PI / 2);
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.14, 0.28, 0.13, 1, 0.05), 0, 0.55, rz + 0.02);
+  p.add(bright, new THREE.BoxGeometry(1.0, 0.03, 0.06), 0, 0.72, rz - 0.03);
+  p.raw(lamps, aquad(V(0, 0.9, rz - 0.022), ...BACK(0.15, 0.075), R.plate));
+  p.add(trim, new RoundedBoxGeometry(s.W - 0.6, 0.04, 0.16, 1, 0.015), 0, s.roof - 0.025, s.rw1 - 0.04);
+  p.raw(lamps, aquad(V(0, s.roof - 0.065, s.rw1 - 0.125), ...BACK(0.16, 0.014), R.brake));
+}
+
+/**
+ * What goes on a kit body besides the skin. Lamp lenses stay flat atlas quads on the flat end faces (the night lamp glow reads them).
+ */
+function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material, kind: BodyKind): void {
+  if (kind === 'suv') {
+    suvFace(p, s, paint, bright, trim, lamps);
+    suvRear(p, s, bright, trim, lamps);
+    kitSides(p, s, paint, bright, trim, lamps, { rail: { z0: s.ws1 + 0.1, z1: s.rw1 + 0.1 }, handles: [s.posts[0] + 0.12, s.posts[1] + 0.2], shuts: [s.ws0 - 0.1, s.posts[0], s.posts[1] - 0.05], mirrorZ: s.ws0 - 0.1 });
+    return;
+  }
+  limoFace(p, s, paint, bright, trim, lamps);
+  limoRear(p, s, bright, trim, lamps);
+  kitSides(p, s, paint, bright, trim, lamps, { strip: { y: 1.05, z0: -3.0, z1: 2.3 }, board: true, rail: { z0: -3.4, z1: 1.3 }, handles: [1.05, -0.55], shuts: [s.ws0 - 0.12, s.posts[3], s.posts[2] - 0.55, s.rw0 + 0.3], mirrorZ: s.ws0 - 0.18 });
 }
 
 // ---------------------------------------------------------------- rideshare cars (Waymo, Uber, Lyft)
@@ -1600,7 +1671,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
     p.add(trim, new THREE.BoxGeometry(s.W - 0.4, 0.025, 0.04), 0, s.bed! - 0.05, bz1 - 0.025);
     p.add(trim, new THREE.BoxGeometry(0.1, 0.1, 0.18), 0, s.clear + 0.06, -fz - 0.04);
     bigGrille(p, s, trim, bright);
-  } else if (kind === 'suv') {
+  } else if (kind === 'suv' && !s.kit) {
     // roof rails, black arch flares, a rear spoiler lip
     for (const side of [-1, 1]) {
       p.add(trim, new RoundedBoxGeometry(0.06, 0.06, 2.6, 1, 0.025), side * (cabinHalf(s, s.roof) - 0.12), s.roof + 0.05, -0.85);
