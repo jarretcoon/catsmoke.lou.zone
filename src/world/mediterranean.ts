@@ -247,6 +247,106 @@ const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a
 
 /** The black of a Raiders dome awning (photo S2/raiders-preview-center/04). */
 const DOME_BLACK = 0x17171a;
+/** The dome is a grid of 4 rings by 10 gores; its skirt drops 0.22 m below the spring line. */
+const DOME_RINGS = 4;
+const DOME_GORES = 10;
+const DOME_SKIRT_M = 0.22;
+
+type GridVertex = { pos: V3; nrm: V3; col: [number, number, number] };
+
+/** A grid of vertices with their own normals (rows of equal length), cut into triangles each wound toward the normals of its corners; the collapsed cells at a pole are skipped. */
+function smoothGrid(p: Part, rows: GridVertex[][]): void {
+  const base = p.pos.length / 3;
+  const w = rows[0].length;
+  for (const row of rows) {
+    for (const v of row) {
+      p.pos.push(v.pos[0], v.pos[1], v.pos[2]);
+      p.nrm.push(v.nrm[0], v.nrm[1], v.nrm[2]);
+      p.col.push(v.col[0], v.col[1], v.col[2]);
+      p.uv.push(0, 0);
+    }
+  }
+  const tri = (ia: [number, number], ib: [number, number], ic: [number, number]): void => {
+    const A = rows[ia[0]][ia[1]];
+    const B = rows[ib[0]][ib[1]];
+    const C = rows[ic[0]][ic[1]];
+    const ux = B.pos[0] - A.pos[0];
+    const uy = B.pos[1] - A.pos[1];
+    const uz = B.pos[2] - A.pos[2];
+    const vx = C.pos[0] - A.pos[0];
+    const vy = C.pos[1] - A.pos[1];
+    const vz = C.pos[2] - A.pos[2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * cx + cy * cy + cz * cz < 1e-12) return;
+    const dot = cx * (A.nrm[0] + B.nrm[0] + C.nrm[0]) + cy * (A.nrm[1] + B.nrm[1] + C.nrm[1]) + cz * (A.nrm[2] + B.nrm[2] + C.nrm[2]);
+    const i0 = base + ia[0] * w + ia[1];
+    const i1 = base + ib[0] * w + ib[1];
+    const i2 = base + ic[0] * w + ic[1];
+    if (dot >= 0) p.idx.push(i0, i1, i2);
+    else p.idx.push(i0, i2, i1);
+  };
+  for (let i = 0; i + 1 < rows.length; i++) {
+    for (let j = 0; j + 1 < w; j++) {
+      tri([i, j], [i, j + 1], [i + 1, j + 1]);
+      tri([i, j], [i + 1, j + 1], [i + 1, j]);
+    }
+  }
+}
+
+/**
+ * A dome awning over an arch window (photo S2/raiders-preview-center/04): a quarter of an ellipsoid standing on its spring line against the wall, `a` half-wide, `b` high and `c` out
+ * from the wall, with a normal at every vertex so the black fabric shades like cloth, ten gores in two alternating blacks, a straight skirt round the hem and a flat soffit under it
+ * (the pavement looks up into it). `uc` is the bay's centre along the wall, `y0` the spring line and `o0` the wall offset.
+ */
+function domeAwning(parts: Parts, e: Edge, uc: number, a: number, b: number, c: number, y0: number, o0: number): void {
+  const p = part(parts, 'paint');
+  const black = lin(DOME_BLACK);
+  const alt = shade(black, 2.4);
+  const at = (u: number, y: number, o: number): V3 => [e.ax + e.tx * (uc + u) + e.nx * (o0 + o), y0 + y, e.az + e.tz * (uc + u) + e.nz * (o0 + o)];
+  const out = (u: number, y: number, o: number): V3 => {
+    const nu = u / (a * a);
+    const ny = y / (b * b);
+    const no = o / (c * c);
+    const l = Math.hypot(nu, ny, no) || 1;
+    return [(e.tx * nu + e.nx * no) / l, ny / l, (e.tz * nu + e.nz * no) / l];
+  };
+  const rows: GridVertex[][] = [];
+  for (let i = 0; i <= DOME_RINGS; i++) {
+    const psi = (Math.PI / 2) * (i / DOME_RINGS);
+    const row: GridVertex[] = [];
+    for (let j = 0; j <= DOME_GORES; j++) {
+      const th = Math.PI * (j / DOME_GORES);
+      const u = a * Math.cos(psi) * Math.cos(th);
+      const y = b * Math.sin(psi);
+      const o = c * Math.cos(psi) * Math.sin(th);
+      row.push({ pos: at(u, y, o), nrm: out(u, y, o), col: j % 2 ? alt : black });
+    }
+    rows.push(row);
+  }
+  smoothGrid(p, rows);
+  // the skirt: the spring-line ring and the same ring dropped, normals level
+  const skirt: GridVertex[][] = [];
+  for (const y of [0, -DOME_SKIRT_M]) {
+    const row: GridVertex[] = [];
+    for (let j = 0; j <= DOME_GORES; j++) {
+      const th = Math.PI * (j / DOME_GORES);
+      const u = a * Math.cos(th);
+      const o = c * Math.sin(th);
+      row.push({ pos: at(u, y, o), nrm: out(u, 0, o), col: j % 2 ? alt : black });
+    }
+    skirt.push(row);
+  }
+  smoothGrid(p, skirt);
+  // the soffit: a flat half-ellipse at the hem, facing down
+  const rim: V3[] = [];
+  for (let j = 0; j <= DOME_GORES; j++) {
+    const th = Math.PI * (j / DOME_GORES);
+    rim.push(at(a * Math.cos(th), -DOME_SKIRT_M, c * Math.sin(th)));
+  }
+  fan(p, at(0, -DOME_SKIRT_M, 0), rim, [0, -1, 0], black);
+}
 
 /** A six-sided column shaft: one flat quad a side, outward normals, no caps (the base and the capital hide the ends). */
 function column(p: Part, cx: number, cz: number, r: number, y0: number, y1: number, col: [number, number, number]): void {
@@ -352,20 +452,12 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
         quad(glass, [arch(s, ri, yi, off + 0.01), arch(s, ro, yo, off + 0.01), arch(s + 1, ro, yo, off + 0.01), arch(s + 1, ri, yi, off + 0.01)], n, dk);
       }
       for (const [ua, ub] of [[u0, u0 + rv], [u1 - rv, u1]] as const) quad(glass, [pt(ua, 0.15, off + 0.01), pt(ub, 0.15, off + 0.01), pt(ub, ARCH_SPRING_M, off + 0.01), pt(ua, ARCH_SPRING_M, off + 0.01)], n, dk);
-      // over some bays a striped awning; over every bay of the Raiders centre a black dome awning (the photo S2/raiders-preview-center/04)
+      // over some bays a striped awning; over every bay of the Raiders centre a black quarter-dome awning with gores and a skirt (the photo S2/raiders-preview-center/04)
       if (place.dome) {
-        const dcol = lin(DOME_BLACK);
-        const out = 0.95;
-        const drop = 0.7;
-        const nrm: V3 = [e.nx * 0.75, 0.66, e.nz * 0.75];
-        for (let s = 0; s < 8; s++) {
-          const a0 = Math.PI * (s / 8);
-          const a1 = Math.PI * ((s + 1) / 8);
-          const top = (a: number): V3 => pt(uc + Math.cos(a) * (ow / 2 + 0.1), ARCH_SPRING_M + Math.sin(a) * (rise + 0.1), 0.1);
-          const front = (a: number): V3 => pt(uc + Math.cos(a) * (ow / 2 + 0.2), ARCH_SPRING_M - drop + Math.sin(a) * (rise + 0.05), out);
-          quad(paint, [top(a0), top(a1), front(a1), front(a0)], nrm, dcol);
-          quad(paint, [front(a0), front(a1), pt(uc + Math.cos(a1) * (ow / 2 + 0.2), ARCH_SPRING_M - drop - 0.22 + Math.sin(a1) * (rise + 0.05), out), pt(uc + Math.cos(a0) * (ow / 2 + 0.2), ARCH_SPRING_M - drop - 0.22 + Math.sin(a0) * (rise + 0.05), out)], n, dcol);
-        }
+        const da = ow / 2 + 0.3;
+        const db = Math.min(ARCADE_FLOOR_M - 0.15 - ARCH_SPRING_M, 0.85 * da);
+        const dp = Math.min(1.35, Math.max(1.0, 0.7 * da));
+        domeAwning(parts, e, uc, da, db, dp, ARCH_SPRING_M, off + 0.04);
         rnd();
         rnd();
       } else if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
