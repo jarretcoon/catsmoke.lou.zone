@@ -628,7 +628,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
       b.add(pm);
     }
     // RTC Deuce stop flag (black and gold DEUCE, blue RTC band, the stop), facing the oncoming bus
-    b.add(deuceStopSign(b, stop.name), x - stop.side * 1.0, 0, stop.z - 3.1); // clear of the shelter roof
+    b.add(deuceStopSign(b, stop.name, stop.side), x - stop.side * 1.0, 0, stop.z - 3.1); // clear of the shelter roof
     b.staticMarkers.push({ x, z: stop.z, color: '#ffcc33', glyph: 'D', size: 2.6 });
   }
 

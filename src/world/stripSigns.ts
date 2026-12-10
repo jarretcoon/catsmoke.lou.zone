@@ -726,56 +726,104 @@ export function stratSign(b: WorldBuilder, w: number, h: number, bg?: number): T
 
 // ====================================================================== Street level
 /**
- * RTC Deuce stop flag: black and metallic-gold DEUCE header, the blue RTC band, the stop name and the
- * double-decker pictogram, two-sided on a pole. Origin at the foot of the pole.
+ * An RTC bus-stop plate as it is on the Strip (the photos: S2/ref furn2 deuce-stop-*): a plain steel pole with a domed cap, and on two blue clamps a white plate with an amber top band
+ * (a white bus, the navy RTC tab), the ROUTES column (the Deuce, SDX, the direction) beside a navy column (next-arrival, the app, text, call, the STOP ID), two-sided. `side` > 0 is the
+ * east kerb (northbound buses). Origin at the foot of the pole; the plate hangs to the side of it away from the shelter.
  */
-export function deuceStopSign(b: WorldBuilder, stopName: string): THREE.Group {
+export function deuceStopSign(b: WorldBuilder, stopName: string, side = 1): THREE.Group {
   const g = new THREE.Group();
-  const pole = mat(0x8c9196, 0.4, 0.7);
-  g.add(part(cyl(0.05, 3.4, 8), pole, 0, 1.7, 0));
-  g.add(part(box(0.86, 1.32, 0.05), mat(0x111111, 0.5, 0.3), 0, 2.75, 0));
-  g.add(placed(letterFace(b, 0.8, 1.26, (ctx, w, h) => {
-    ctx.fillStyle = '#111111';
-    ctx.fillRect(0, 0, w, h);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = goldGradient(ctx, 0, h * 0.3);
-    fitFont(ctx, 'DEUCE', 'block', w * 0.86, h * 0.17, 0.04);
-    ctx.fillText('DEUCE', w / 2, h * 0.13);
-    fitFont(ctx, 'ON THE STRIP', 'sans', w * 0.8, h * 0.06, 0.12);
-    ctx.fillStyle = '#ffd36a';
-    ctx.fillText('ON THE STRIP', w / 2, h * 0.255);
-    ctx.fillStyle = '#1d4f9c';
-    ctx.fillRect(0, h * 0.31, w, h * 0.13);
-    ctx.fillStyle = '#ffffff';
-    fitFont(ctx, 'RTC  BUS STOP', 'sans', w * 0.86, h * 0.08, 0.06);
-    ctx.fillText('RTC  BUS STOP', w / 2, h * 0.375);
-    // bus pictogram
-    ctx.fillStyle = '#c8a34a';
-    const bx = w * 0.18;
-    const by = h * 0.48;
-    const bw = w * 0.64;
-    const bh = h * 0.2;
+  const steel = mat(0x9ea3a8, 0.35, 0.8);
+  const W = 0.46;
+  const H = 0.92;
+  const py = 2.5;
+  const dx = -side * (W / 2 + 0.07);
+  const SC = 3; // the face is painted three times as big and scaled down, for sharper small print (the atlas gives it 96 px a metre)
+  let id = 7;
+  for (let i = 0; i < stopName.length; i++) id = (id * 31 + stopName.charCodeAt(i)) % 9000;
+  const stopId = String(1000 + id);
+  const north = side > 0;
+  g.add(part(cyl(0.045, 3.3, 10), steel, 0, 1.65, 0));
+  g.add(part(new THREE.SphereGeometry(0.052, 10, 6), steel, 0, 3.3, 0));
+  const blue = mat(0x2a55c4, 0.5);
+  for (const k of [-1, 1]) g.add(part(box(0.13, 0.09, 0.07), blue, -side * 0.04, py + k * 0.35, 0)); // the two blue clamps
+  g.add(part(box(W, H, 0.014), mat(0xe9e9e6, 0.5, 0.2), dx, py, 0));
+  const face = letterFace(b, W * SC, H * SC, (ctx, pw, ph) => {
+    const X = (f: number) => f * pw;
+    const Y = (f: number) => f * ph;
+    const text = (t: string, x: number, y: number, size: number, color: string, weight = 'bold', style = '') => {
+      ctx.font = `${style} ${weight} ${Math.round(Y(size))}px sans-serif`.trim();
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(t, X(x), Y(y));
+    };
+    const rr = (x: number, y: number, w: number, h: number, r: number, fill: string) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.roundRect(X(x), Y(y), X(w), Y(h), Y(r));
+      ctx.fill();
+    };
+    const NAVY = '#17306b';
+    const AMBER = '#f0a21e';
+    ctx.fillStyle = '#f6f6f3';
+    ctx.fillRect(0, 0, pw, ph);
+    // the amber top band, the white bus and the navy RTC tab
+    ctx.fillStyle = AMBER;
+    ctx.fillRect(0, 0, pw, Y(0.19));
+    rr(0.12, 0.02, 0.27, 0.165, 0.012, '#ffffff');
+    rr(0.16, 0.04, 0.19, 0.06, 0.006, AMBER);
+    rr(0.16, 0.115, 0.04, 0.02, 0.005, AMBER);
+    rr(0.31, 0.115, 0.04, 0.02, 0.005, AMBER);
+    ctx.fillStyle = NAVY;
+    ctx.fillRect(X(0.66), 0, X(0.26), Y(0.17));
+    text('RTC', 0.79, 0.085, 0.045, '#ffffff', 'bold');
+    // the right column
+    ctx.fillStyle = NAVY;
+    ctx.fillRect(X(0.5), Y(0.19), X(0.5), Y(0.81));
+    text('FOR NEXT', 0.75, 0.225, 0.027, '#ffffff');
+    text('ARRIVAL', 0.75, 0.255, 0.027, '#ffffff');
+    text('TIME', 0.75, 0.285, 0.03, '#ffffff');
+    text('próxima llegada', 0.75, 0.318, 0.014, '#cfd8ee', 'normal', 'italic');
+    const icon = (cy: number) => {
+      rr(0.69, cy, 0.12, 0.07, 0.012, AMBER);
+      rr(0.705, cy + 0.01, 0.09, 0.05, 0.006, NAVY);
+    };
+    icon(0.345);
+    text('DOWNLOAD/', 0.75, 0.445, 0.02, AMBER);
+    text('descargar', 0.75, 0.466, 0.017, AMBER, 'normal', 'italic');
+    text('rideRTC MOBILE APP', 0.75, 0.49, 0.012, '#ffffff');
+    text('ON YOUR SMART PHONE', 0.75, 0.505, 0.012, '#ffffff');
+    icon(0.535);
+    text('TEXT/texto', 0.75, 0.625, 0.017, '#ffffff');
+    icon(0.65);
+    text('CALL/llamar', 0.75, 0.74, 0.017, '#ffffff');
+    text('CUSTOMER SERVICE', 0.75, 0.76, 0.012, '#ffffff');
+    text('STOP ID/', 0.75, 0.83, 0.02, '#ffffff');
+    text('parada', 0.75, 0.853, 0.017, '#ffffff', 'normal', 'italic');
+    text(stopId, 0.75, 0.92, 0.065, '#ffffff', '900');
+    // the left column: ROUTES, the Deuce, SDX, the web address
+    text('ROUTES', 0.25, 0.225, 0.034, NAVY);
+    text('rutas', 0.25, 0.262, 0.017, NAVY, 'normal', 'italic');
+    rr(0.05, 0.3, 0.4, 0.17, 0.01, '#dcdcde');
+    text('the', 0.17, 0.322, 0.014, '#5a3a8a', 'bold', 'italic');
+    text('deuce', 0.25, 0.375, 0.062, '#5a3a8a', '900', 'italic');
+    ctx.fillStyle = AMBER;
     ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, h * 0.02);
+    ctx.moveTo(X(0.1), Y(0.415));
+    ctx.lineTo(X(0.25), Y(0.445));
+    ctx.lineTo(X(0.4), Y(0.415));
+    ctx.lineTo(X(0.25), Y(0.43));
     ctx.fill();
-    ctx.fillStyle = '#111111';
-    for (let i = 0; i < 5; i++) {
-      ctx.fillRect(bx + bw * (0.06 + i * 0.18), by + bh * 0.12, bw * 0.13, bh * 0.28);
-      ctx.fillRect(bx + bw * (0.06 + i * 0.18), by + bh * 0.52, bw * 0.13, bh * 0.22);
-    }
-    ctx.beginPath();
-    ctx.arc(bx + bw * 0.22, by + bh, bh * 0.16, 0, Math.PI * 2);
-    ctx.arc(bx + bw * 0.78, by + bh, bh * 0.16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    fitFont(ctx, stopName, 'sans', w * 0.88, h * 0.075, 0.02);
-    ctx.fillText(stopName, w / 2, h * 0.8);
-    ctx.fillStyle = '#ffd36a';
-    fitFont(ctx, '24 HRS • EVERY 15 MIN', 'sans', w * 0.8, h * 0.05, 0.05);
-    ctx.fillText('24 HRS • EVERY 15 MIN', w / 2, h * 0.92);
-    ctx.letterSpacing = '0px';
-  }, 0.05), 0, 2.75, 0));
+    text('DEUCE ON THE STRIP', 0.25, 0.49, 0.015, '#222222');
+    text(north ? 'NORTH/norte' : 'SOUTH/sur', 0.25, 0.512, 0.017, '#222222');
+    text('SDX', 0.25, 0.6, 0.075, '#1a1a1a', '900');
+    text('STRIP &', 0.25, 0.66, 0.016, '#222222');
+    text('DOWNTOWN EXPRESS', 0.25, 0.68, 0.016, '#222222');
+    text(north ? 'NORTH/norte' : 'SOUTH/sur', 0.25, 0.703, 0.016, '#222222');
+    text('RTCSNV.COM', 0.25, 0.945, 0.02, NAVY);
+  }, 0.012 * SC);
+  face.scale.setScalar(1 / SC);
+  g.add(placed(face, dx, py, 0));
   return g;
 }
 

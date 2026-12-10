@@ -30,7 +30,7 @@ function limb(mg: Merger, m: THREE.Material, a: THREE.Vector3, c: THREE.Vector3,
  * the trunk 1.45 times as thick, the crown (fronds and dates) 1.3 times as wide. Same shared geometry and materials as the Strip's palms, so no memory is added.
  */
 function canaryInto(mg: Merger, t: Tree): void {
-  for (const [i, p] of palmPieces(t.h, false, t.seed).entries()) {
+  for (const [i, p] of palmPieces(t.h, false, t.seed, 'date').entries()) {
     const m = p.matrix.clone().multiply(i === 0 ? new THREE.Matrix4().makeScale(1.45, 1, 1.45) : new THREE.Matrix4().makeScale(1.3, 1.22, 1.3));
     const g = p.geo.clone().applyMatrix4(m);
     g.translate(t.x, 0, t.z);
