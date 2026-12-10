@@ -550,9 +550,46 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
   // the jets: dozens of thin streams, each lit by its own coloured lamp in the basin (green, blue, magenta,
   // gold, cyan, red as in the photos), dancing in waves; one instanced mesh for the streams, one for the
   // lamp pools (only animated when the cat's near)
-  const jetMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-  const jetGeo = new THREE.CylinderGeometry(0.03, 0.06, 1, 6, 1, true);
-  jetGeo.translate(0, 0.5, 0);
+  // the photos: each jet is a short column of broken water, flared at the nozzle, bulging a little, ragged and brightest at the foot and in its spray head: not a glass cone.
+  // So the column is a lathe with a belly and a rounded head, painted with streaks that fade up it (the lamp colour multiplies them).
+  const jetTex = (() => {
+    const c = document.createElement('canvas');
+    c.width = 32;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    let seed = 77;
+    const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 32, 128);
+    for (let x = 0; x < 32; x++) {
+      const col = 0.75 + R() * 0.25;
+      for (let y = 0; y < 128; ) {
+        const len = 5 + Math.floor(R() * 16);
+        const t = y / 127; // 0 at the head, 1 at the foot
+        const base = 0.55 + 0.45 * t * t + 0.35 * Math.exp(-(((y - 7) / 8) ** 2)); // a little dimmer in the middle, bright at the foot and in the head
+        const v = Math.min(255, Math.round(255 * base * col * (0.7 + R() * 0.3)));
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(x, y, 1, len);
+        y += len + Math.floor(R() * 3);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const jetMat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: jetTex, transparent: true, opacity: 0.7, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+  const jetGeo = new THREE.LatheGeometry(
+    [
+      [0.06, 0],
+      [0.105, 0.1],
+      [0.095, 0.4],
+      [0.075, 0.75],
+      [0.088, 0.92],
+      [0.05, 1.0],
+      [0, 1.03],
+    ].map(([r, y]) => new THREE.Vector2(r, y)),
+    8,
+  );
   const poolMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false });
   // each lamp's pool of light on the water: a soft round glow, not a hard disc
   const poolTex = (() => {
@@ -565,6 +602,17 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
     gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, 64, 64);
+    // the white ring of foam and light where each jet leaves the water
+    g.strokeStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.arc(32, 32, 13, 0, Math.PI * 2);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(32, 32, 19, 0, Math.PI * 2);
+    g.stroke();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
@@ -613,8 +661,8 @@ function fountain(b: WorldBuilder, k: Kit, x: number, z: number): void {
     jets.visible = near;
     pools.visible = near;
     if (!near) return;
-    poolMat.opacity = 0.05 + night * 0.3;
-    jetMat.opacity = 0.2 + night * 0.2;
+    poolMat.opacity = 0.14 + night * 0.28;
+    jetMat.opacity = 0.7 + night * 0.25;
     update(t, night);
   });
 }
