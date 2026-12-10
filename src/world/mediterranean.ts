@@ -13,8 +13,8 @@ import type { BayType } from './medBays.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
 export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
-/** Flat roofs seen from above are cream-grey membrane (the 2018 aerial: the roofs sample at 143 to 193 of 255 on the USGS picture, a warm grey-cream, not white; they render about 7% brighter than their colour); only the street fronts carry tile. */
-export const MED_FLAT_ROOFS = [0xb4b0a4, 0xaba698, 0xbdb8ab] as const;
+/** Flat roofs seen from above are warm cream-tan membrane (the 2018 oblique aerial, notes references S2/town-square-las-vegas/08: the roofs sample (195,176,140) in shade to (221,215,194) on the white boxes, never the cold grey-white they were; they render about 7% brighter than their colour); only the street fronts carry tile. */
+export const MED_FLAT_ROOFS = [0xc9b992, 0xbfae88, 0xd0c4a0] as const;
 /** Barrel tile: terracotta, three shades. */
 export const MED_TILES = [0xb4532d, 0xa8492a, 0xbf5d33] as const;
 /** The street fronts of Town Square change colour every few bays: mostly white plaster (the photos: the long fronts are white and cream with a tile band), butter, peach and ochre now and then, brown and sage rarely. */

@@ -52,11 +52,11 @@ export interface PlaceLook {
 /** Per OSM footprint (or traced id). Colours and heights from the reference photos in notes look/references/S2 (estimates, said so in the PR). */
 export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // AMC Town Square 18: a big cinema box, dark grey louvre and mesh wall (the photo in notes look/references/S2/amc-town-square-18; its colour-block glass corners are not built)
-  'way/172739681': { modern: true, facade: 'panel', wall: 0xaeb3b9, roof: 0xb4b1a7, height: 13, lit: 0.1, plain: true },
+  'way/172739681': { modern: true, facade: 'panel', wall: 0xaeb3b9, roof: 0xc6c0ac, height: 13, lit: 0.1, plain: true },
   // Whole Foods: light warm-grey concrete panels (the photo in notes look/references/S2/whole-foods-market), a taller curved entrance, dark teal glazing
-  'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xb0ada3, height: 11, lit: 0.15, plain: true },
+  'way/206891037': { modern: true, facade: 'panel', wall: 0xc6c1bd, roof: 0xc2bca8, height: 11, lit: 0.15, plain: true },
   // Saks Off 5th, permanently closed in 2026: smooth cream wall, black coping, dark front, nothing lit
-  'way/172739683': { modern: true, facade: 'panel', wall: 0xefebe0, roof: 0xbfbcb2, height: 9, lit: 0, plain: true },
+  'way/172739683': { modern: true, facade: 'panel', wall: 0xefebe0, roof: 0xd0c9b5, height: 9, lit: 0, plain: true },
   // Element: pale panel piers and a grey recess band of teal windows on each of its 5 storeys (S2-D4 `addPanelHotel`; the wall itself is the pale panel colour, no window picture)
   'traced/element': { modern: true, facade: 'panel', wall: 0xd9d9d5, roof: 0x8c8c8e, height: 17.6, lit: 0.35, plain: true },
   // PopStroke clubhouse: white-grey stucco entrance block, dark wood-slat wings
@@ -64,12 +64,12 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // Tommy Bahama's: stacked-stone front, rust brown, dark flat canopy
   'way/206891029': { modern: true, facade: 'shop', wall: 0x8a5b45, roof: 0x4a4a4c, height: 5.2, lit: 0.6 },
   // Broken Yolk: dark brown vertical boards, white fascia
-  'way/1126369523': { modern: true, facade: 'panel', wall: 0x7b5a40, roof: 0xb4b1a7, height: 6, lit: 0.6, plain: true },
+  'way/1126369523': { modern: true, facade: 'panel', wall: 0x7b5a40, roof: 0xc6c0ac, height: 6, lit: 0.6, plain: true },
   // Total Wine: sand stucco box
-  'way/603129565': { modern: true, facade: 'panel', wall: 0xd2b891, roof: 0xb8b2a3, height: 8, lit: 0.4, plain: true },
+  'way/603129565': { modern: true, facade: 'panel', wall: 0xd2b891, roof: 0xc9bd9c, height: 8, lit: 0.4, plain: true },
   // Sleep Number and Verizon: small modern retail pads on the east lot (building=hotel in OSM for the first: a shop, so a flat-roofed box with shop glass)
-  'way/1390842060': { modern: true, facade: 'shop', wall: 0xd8d2c4, roof: 0xb4b1a7, height: 5.2, lit: 0.6 },
-  'way/1126369524': { modern: true, facade: 'shop', wall: 0xd9d3c6, roof: 0xb4b1a7, height: 5.2, lit: 0.6 },
+  'way/1390842060': { modern: true, facade: 'shop', wall: 0xd8d2c4, roof: 0xc6c0ac, height: 5.2, lit: 0.6 },
+  'way/1126369524': { modern: true, facade: 'shop', wall: 0xd9d3c6, roof: 0xc6c0ac, height: 5.2, lit: 0.6 },
   // the Spanish-style places keep the arcade kit, in the colours of their photos
   'way/206891043': { modern: false, facade: 'med', wall: 0xe3b27e, roof: 0xb5532e, height: 7, lit: 0.5 }, // Brio: warm peach, red barrel tile
   'way/206891033': { modern: false, facade: 'med', wall: 0xd9a45f, roof: 0xb5532e, height: 7, lit: 0.5 }, // Raiders Preview Center: ochre-orange arcade

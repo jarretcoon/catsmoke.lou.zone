@@ -32,5 +32,5 @@ test('S2-N a big flat roof carries units, vents and skylights 2.5 m clear of its
   assert.equal(run(sq(0, 0, 10, 10), 10).n, 0, 'a pad roof is left alone');
   assert.equal(run(ring, 3).n, 0, 'and so is a low shed');
   assert.equal(run([...ring].reverse(), 10).n, a.n, 'winding does not matter');
-  assert.ok(MED_FLAT_ROOFS.every((c) => ((c >> 16) & 255) < 200), 'the flat roofs are a grey-cream, not white');
+  assert.ok(MED_FLAT_ROOFS.every((c) => ((c >> 16) & 255) < 215 && ((c >> 16) & 255) - (c & 255) >= 40), 'the flat roofs are a warm cream-tan, not white or cold grey');
 });
