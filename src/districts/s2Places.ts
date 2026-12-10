@@ -49,6 +49,9 @@ export interface PlaceLook {
   plain?: boolean;
 }
 
+/** The little buildings that stand free in the plaza (the restroom, the kiosk): their tile roof runs all round, every wall shows. */
+export const TILE_ALL_ROUND: ReadonlySet<string> = new Set(['way/1254246716', 'way/1254246719']);
+
 /** Per OSM footprint (or traced id). Colours and heights from the reference photos in notes look/references/S2 (estimates, said so in the PR). */
 export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // AMC Town Square 18: a big cinema box, dark grey louvre and mesh wall (the photo in notes look/references/S2/amc-town-square-18; its colour-block glass corners are not built)
@@ -70,6 +73,9 @@ export const PLACE_LOOKS: Record<string, PlaceLook> = {
   // Sleep Number and Verizon: small modern retail pads on the east lot (building=hotel in OSM for the first: a shop, so a flat-roofed box with shop glass)
   'way/1390842060': { modern: true, facade: 'shop', wall: 0xd8d2c4, roof: 0xc6c0ac, height: 5.2, lit: 0.6 },
   'way/1126369524': { modern: true, facade: 'shop', wall: 0xd9d3c6, roof: 0xc6c0ac, height: 5.2, lit: 0.6 },
+  // the two little buildings by the splash pad, the restroom and the kiosk (photo S2/town-square-park/09: a cream kiosk under a brown-tile hip roof): warm cream stucco, tile all round
+  'way/1254246716': { modern: false, facade: 'med', wall: 0xeedcb4, roof: 0xc9b992, height: 4.6, lit: 0.3 },
+  'way/1254246719': { modern: false, facade: 'med', wall: 0xe9d9b0, roof: 0xc9b992, height: 4.2, lit: 0.3 },
   // the Spanish-style places keep the arcade kit, in the colours of their photos
   'way/206891043': { modern: false, facade: 'med', wall: 0xe3b27e, roof: 0xb5532e, height: 7, lit: 0.5 }, // Brio: warm peach, red barrel tile
   'way/206891033': { modern: false, facade: 'med', wall: 0xd9a45f, roof: 0xb5532e, height: 7, lit: 0.5 }, // Raiders Preview Center: ochre-orange arcade
