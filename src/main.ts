@@ -54,7 +54,8 @@ import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
-import { BlendNum, BlendVec, chooseSwing, damp, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, tiltAim } from './gameCamera';
+import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
+import { mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -196,6 +197,7 @@ const anisotropy = new Anisotropy(renderer, scene);
 const look = { exposure: 1.12, bloomStrength: 0.6, bloomThreshold: 0.9 };
 // The slider goes before its anchor: anchor it on the menu's first setting row so it's the top row of Settings.
 mountBrightnessSlider(document.querySelector('#controls-popover .controls-footer > .setting-row'));
+mountLookSettings(document.querySelector('#controls-popover .controls-footer > .setting-row')); // mouse look sensitivity + invert, under Brightness
 
 /**
  * Frees the post-processing chain. three.js's EffectComposer.dispose() frees only its own two render targets and its copy
@@ -1918,6 +1920,9 @@ const SWING_RELEASE = 1.9;
 let camSwing = 0;
 let camSwingWant = 0;
 let camSwingTick = 0;
+/** On foot the view aims a little ahead of him in the way he runs (src/gameCamera.ts `lookAhead`): metres east and south of him, eased. */
+let camLeadX = 0;
+let camLeadZ = 0;
 
 // Drag to orbit, smooth wheel / pinch zoom (src/mouseCam.ts).
 const orbitCamera = (dYaw: number, dPitch: number) => {
@@ -2860,6 +2865,20 @@ function step(now: number, render = true): void {
   // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
   const camLead = driving.active ? CHASE_LEAD : 0;
   desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
+  // On foot, mouse or pad, not reduced motion: the view leans toward where he is running (to a metre and a bit at a full run), eased both ways, so
+  // the street ahead is in the picture instead of the road behind. Touch, cars and rides keep the old centred view exactly.
+  const aheadOk = !touchUi && !riding && !driving.active && !reduceMotion();
+  if (aheadOk) {
+    const ahead = horizSpeed > 0.05 ? lookAhead(horizSpeed) / horizSpeed : 0;
+    const k = damp(2.5, dt);
+    camLeadX += (catVelocity.x * ahead - camLeadX) * k;
+    camLeadZ += (catVelocity.z * ahead - camLeadZ) * k;
+    desiredTarget.x += camLeadX;
+    desiredTarget.z += camLeadZ;
+  } else {
+    camLeadX = 0;
+    camLeadZ = 0;
+  }
   camTarget.lerp(desiredTarget, riding?.view?.()?.rigid ? 1 : damp(riding || driving.active ? 6 : 10, dt));
   if (driving.active && !isDragging) {
     // Chase cam swings in behind the car like GTA, leans toward where a slide is going, and when Lou backs up it
@@ -2935,7 +2954,9 @@ function step(now: number, render = true): void {
   }
   camAimBlend.step(camMode, camAimWant.copy(rideView?.look ?? camTarget), dt, reduceMotion() || touchUi, camLook);
   camera.lookAt(rideView || camLookUp <= 0.001 ? camLook : tiltAim(camLook, camera.position, camLook, camLookUp)); // looking up: the aim turns up, the camera stays
-  rideLens(camera, rideView?.fov ?? (driving.active ? 56 + 15 * Math.max(0, camSpeedFrac - 0.3) : undefined), dt);
+  // a sprint opens the lens a few degrees (eased); a walk leaves it alone
+  const sprintLens = aheadOk ? sprintFov(horizSpeed) : FOV_BASE;
+  rideLens(camera, rideView?.fov ?? (driving.active ? 56 + 15 * Math.max(0, camSpeedFrac - 0.3) : sprintLens > FOV_BASE + 0.05 ? sprintLens : undefined), dt);
   phone.camera(dt); // photo mode takes the camera over
   if (camFree) {
     camera.position.copy(camFree.pos);
@@ -3077,6 +3098,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camAimBlend.reset();
       camSwing = 0; // and from the plain boom: the swing over a wall finds its own way from here
       camSwingWant = 0;
+      camLeadX = 0;
+      camLeadZ = 0;
       // Put the camera where the follow cam will have it (the same boom as step()'s camera block, minus the wall clip). step() updates the
       // world BEFORE it moves the camera, so without this the first step after a tp hands the street crowd the PREVIOUS view's camera, and
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
@@ -3161,6 +3184,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camClip = 1;
       camSwing = 0;
       camSwingWant = 0;
+      camLeadX = 0;
+      camLeadZ = 0;
       world.setTimePreset('night');
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
@@ -3170,6 +3195,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       camTarget.set(x, y + 0.75, z);
       camSwing = 0; // the swing over a wall belongs to the place he left
       camSwingWant = 0;
+      camLeadX = 0;
+      camLeadZ = 0;
     },
     /** Dev-only: turn Lou to face `yaw` (0 = south, π = north), so a postcard doesn't depend on the views before it. */
     face: (yaw: number) => {
