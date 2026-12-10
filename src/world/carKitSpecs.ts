@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import type { KitSpec, Role } from './carKit';
+
+/** The numbers of a body (the fields of vehicles.ts' Spec the kit reads). */
+export interface BodyNumbers {
+  L: number;
+  W: number;
+  clear: number;
+  nose: number;
+  belt: number;
+  deck: number;
+  roof: number;
+  ws0: number;
+  ws1: number;
+  rw1: number;
+  rw0: number;
+  wr: number;
+  wf: number;
+  wb: number;
+  tumble: number;
+  posts: number[];
+  taper: number;
+}
+
+/**
+ * Cadillac Escalade ESV stretch. Dimensions of the base ESV (5.70 m long, 2.06 m wide, 1.89 m tall, 3.40 m wheelbase) with the
+ * stretch put in between the axles, as the Strip's limos have it: a long run of narrow glass and posts behind the front doors.
+ * Hood a long flat table, a near-square nose, the tail a straight liftgate, big round arches over 22 inch wheels.
+ */
+export function limoKit(s: BodyNumbers): KitSpec {
+  const hw = s.W / 2;
+  const fz = s.L / 2;
+  const rz = -s.L / 2;
+  const role = (c: THREE.Vector3, n: THREE.Vector3): Role => {
+    if (n.y < -0.45) return 'trim';
+    if (Math.abs(n.z) < 0.6 && c.y < 0.5) return 'trim'; // the black rocker under the doors
+    return 'paint';
+  };
+  return {
+    tub: {
+      fz,
+      rz,
+      top: [[rz, s.deck], [s.ws0, s.belt], [s.ws0 + 0.45, s.belt - 0.004], [fz - 0.7, s.belt - 0.05], [fz, s.nose + 0.1]],
+      bot: [[rz, s.clear + 0.05], [rz + 0.5, s.clear + 0.01], [fz - 0.6, s.clear], [fz, s.clear + 0.02]],
+      half: [[rz, hw - 0.02], [rz + 0.5, hw], [fz - 0.5, hw], [fz, hw - 0.01]],
+      crown: [[rz, 0.004], [s.ws0, 0.004], [s.ws0 + 0.5, 0.03], [fz, 0.03]],
+      rPlan: [0.2, 0.17],
+      rTop: [0.1, 0.09],
+      rBot: [0.14, 0.11],
+      cBot: 0.07,
+      cTop: 0.1,
+      bulge: 0.012,
+      seams: [0.52, 0.98],
+      arches: [{ z: s.wf, r: s.wr + 0.085, y: s.wr }, { z: s.wb, r: s.wr + 0.085, y: s.wr }],
+      stations: [s.ws0, s.rw0, s.ws0 + 0.3],
+      role,
+      cabin: { z0: s.rw0 - 0.05, z1: s.ws0 + 0.05, hw: hw - s.tumble - 0.02 },
+    },
+    green: {
+      belt: s.belt,
+      roof: s.roof,
+      ws0: s.ws0,
+      ws1: s.ws1,
+      rw0: s.rw0,
+      rw1: s.rw1,
+      hw: hw - s.tumble,
+      taper: s.taper,
+      rFront: 0.36,
+      rRear: 0.14,
+      rRoof: 0.08,
+      crown: 0.03,
+      sill: 0.06,
+      header: 0.07,
+      posts: s.posts.map((z) => ({ z, w: 0.1 })),
+      rearGlass: true,
+      inset: 0.014,
+      wall: 0.04,
+    },
+  };
+}
