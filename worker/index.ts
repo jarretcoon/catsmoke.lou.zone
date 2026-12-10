@@ -245,7 +245,7 @@ async function handleError(request: Request, env: Env): Promise<Response> {
 // the live site and on anything but a *.workers.dev preview, so nothing can reach it from the real game. What a page sends here is whatever the owner's
 // own test page chose to say about his phone (user agent, graphics strings, limits): it is NOT the visitor stats and not the crash reports, and the
 // Worker adds nothing (no IP, no country, no ids). The run code is a random label for one page load.
-//   index1   run code
+//   index1   run code and event number ("K7QF2-14": a different index for every event, because Analytics Engine samples the rows of a busy index and the trace must keep every row)
 //   blob1    "d1"; blob2 run code; blob3 event: start | done | info | fail | hb; blob4 step name; blob5 detail text; blob6 game version
 //   double1  event number within the run (1, 2, 3 ...); double2 ms since the page started; double3 a number the page cares about (MB reached, programs left ...);
 //   double4  the phone's clock, ms since 1970 (a queued event that is sent by the NEXT load carries the time it happened)
@@ -269,7 +269,7 @@ async function handleDiag(request: Request, env: Env): Promise<Response> {
   const ev = pick(r.ev, DIAG_EVENTS);
   if (r.s !== 1 || !run || !ev) return new Response(null, { status: 400 });
   env.DIAG?.writeDataPoint({
-    indexes: [run],
+    indexes: [`${run}-${Math.round(num(r.n, 0, 99999))}`],
     blobs: ['d1', run, ev, diagText(r.st, 80), diagText(r.d, 1500), diagText(r.ver, 16)],
     doubles: [Math.round(num(r.n, 0, 99999)), Math.round(num(r.ms, 0, 86400000)), Math.round(num(r.v, -1e9, 1e9) * 100) / 100, Math.round(num(r.at, 0, 4e12))],
   });
