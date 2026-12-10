@@ -274,6 +274,18 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
       const ic = lin(MED_IRON);
       quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + ow / 2, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + ow / 2, off + 0.015)], n, ic);
       quad(sb, [pt(u0, 2.3, off + 0.015), pt(u1, 2.3, off + 0.015), pt(u1, 2.38, off + 0.015), pt(u0, 2.38, off + 0.015)], n, ic);
+      // the shop's own character: a sign board in the arch head with two cream lines of lettering, and a door on one side of the glass (a frame, a lit pane, a handle)
+      const hv = hash01(e.ax + e.tx * uc, e.az + e.tz * uc);
+      const board = lin(PAD_SIGNS[Math.floor(hv * PAD_SIGNS.length) % PAD_SIGNS.length]);
+      const sw = Math.min(ow * 0.62, 2.0);
+      const cream = lin(0xf0e9d6);
+      quad(paint, [pt(uc - sw / 2, 3.25, off + 0.03), pt(uc + sw / 2, 3.25, off + 0.03), pt(uc + sw / 2, 3.8, off + 0.03), pt(uc - sw / 2, 3.8, off + 0.03)], n, board);
+      quad(paint, [pt(uc - sw * 0.38, 3.53, off + 0.04), pt(uc + sw * 0.38, 3.53, off + 0.04), pt(uc + sw * 0.38, 3.65, off + 0.04), pt(uc - sw * 0.38, 3.65, off + 0.04)], n, cream);
+      quad(paint, [pt(uc - sw * 0.24, 3.37, off + 0.04), pt(uc + sw * 0.24, 3.37, off + 0.04), pt(uc + sw * 0.24, 3.46, off + 0.04), pt(uc - sw * 0.24, 3.46, off + 0.04)], n, cream);
+      const dc = uc + (hv < 0.5 ? -1 : 1) * ow * 0.2;
+      quad(sb, [pt(dc - 0.5, 0.15, off + 0.02), pt(dc + 0.5, 0.15, off + 0.02), pt(dc + 0.5, 2.25, off + 0.02), pt(dc - 0.5, 2.25, off + 0.02)], n, ic);
+      quad(glass, [pt(dc - 0.4, 0.2, off + 0.03), pt(dc + 0.4, 0.2, off + 0.03), pt(dc + 0.4, 2.15, off + 0.03), pt(dc - 0.4, 2.15, off + 0.03)], n, lin(0xd9c9a0));
+      quad(sb, [pt(dc + 0.28, 0.95, off + 0.04), pt(dc + 0.34, 0.95, off + 0.04), pt(dc + 0.34, 1.25, off + 0.04), pt(dc + 0.28, 1.25, off + 0.04)], n, ic);
       // the reveal: a dark ring just inside the moulding and a dark strip down each jamb, so the opening reads as set back into the wall
       const dk: [number, number, number] = [0.05, 0.05, 0.06];
       const rv = 0.2;
