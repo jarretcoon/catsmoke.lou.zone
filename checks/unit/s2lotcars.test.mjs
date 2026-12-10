@@ -8,6 +8,7 @@ import { inRing } from '../../src/world/buildingGen.ts';
 import { isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { lotLampsIn } from '../../src/districts/s1LotSelect.ts';
 import { tileOf, S2_IDS } from '../../src/districts/s2Frontage.ts';
+import { withTraced } from '../../src/districts/s2Places.ts';
 import { CAR_BUILDING_M, CAR_EDGE_M, CAR_ROAD_M, COLORS, KIND_LEN_M, KIND_SHARE, KIND_WID_M, ROW_PITCH_M, STALL_MID_M, STALL_W_M, VAN_COLOR, carCorners, lotCarsIn, roadDistance } from '../../src/districts/s2LotCarSelect.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -86,8 +87,8 @@ test('S2-W4 the mix of bodies and colours is a car park\'s: mostly sedans and SU
 });
 
 test('S2-W5 the real Town Square: well over a thousand cars in the two districts, all in a legal place, the same every time', () => {
-  const read = (dir) => ['e-01_n-01', 'e-01_n-02', 'e+00_n-01', 'e+00_n-02'].map((c) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'osm', dir, 'south', `${c}.json`), 'utf8')));
-  const areas = read('areas');
+  const read = (dir) => ['e+00_n-01', 'e+00_n-02', 'e-01_n-01', 'e-01_n-02'].map((c) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'osm', dir, 'south', `${c}.json`), 'utf8')));
+  const areas = [...read('areas'), { areas: withTraced([]) }]; // as the district reads them: the traced footprints (s2Places.ts) ride with the OSM ones
   const roads = read('chunks');
   let total = 0;
   for (let i = 0; i < S2_IDS.length; i++) {
@@ -103,7 +104,7 @@ test('S2-W5 the real Town Square: well over a thousand cars in the two districts
       assert.ok(c.kind >= 0 && c.kind <= 2 && Number.isFinite(c.yaw));
     }
   }
-  assert.ok(total >= 800 && total <= 3000, `${total} cars`);
+  assert.ok(total >= 1500 && total <= 2300, `${total} cars: the two districts as the game builds them (1,880 on 12-10: the far-car list gains this many)`);
 });
 
 test('S2-W6 the choosing half is pure, the building half uses the car kit (no new model, no picture) and the district plants them', () => {
