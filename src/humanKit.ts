@@ -566,7 +566,7 @@ function leg(b: Body, side: number, wear: LegWear | 'crowd', shoe: Shoe = 'sneak
   b.add(ell(0.047 * big, 0.05 * big, 0.13, seg, Q(b, 7, 4, 3), Math.PI / 2), shin, SLOT.shoe, WHITE, kx, 0.034, fz, 0, 0, 0);
   if (shoe === 'boot') b.add(cyl(0.05, 0.052, 0.16, seg), shin, SLOT.shoe, WHITE, kx, 0.1, kz - 0.005);
   if (shoe === 'sandal') b.fixed(box(0.09, 0.018, 0.26), shin, 0x3a2a1e, kx, 0.009, fz);
-  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.012, fz, 0, 0, 0, 0.05 * big, 0.024, 0.135, wear === 'crowd' ? FLAG.sole : 0);
+  else b.add(prim(`sole${b.lod}`, () => new THREE.CylinderGeometry(1, 1, 1, Q(b, 14, 7, 5))), shin, SLOT.fixed, shoe === 'boot' ? 0x2a1a10 : 0xeeeeea, kx, 0.008, fz, 0, 0, 0, 0.05 * big, 0.016, 0.135, wear === 'crowd' ? FLAG.sole : 0);
 }
 
 /**
@@ -601,6 +601,8 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
     : [[ey, 0.039], [1.045, 0.039], [ey - 0.235, 0.0275]];
   const k = `${side}|${wear === 'long' ? 1 : 0}|${near ? 1 : 0}`;
   const uRings = limbRings(uList, [sx, sy, sz], [ex, ey, ez], wear === 'long' ? 1.08 : 1);
+  const top0 = uRings[0]!;
+  uRings.unshift({ ...top0, y: sy + 0.016, rx: top0.rx * 0.68, cx: (top0.cx ?? 0) - side * 0.016 }, { ...top0, y: sy + 0.004, rx: top0.rx * 0.9, cx: (top0.cx ?? 0) - side * 0.007 });
   const fRings = limbRings(fList, [ex, ey, ez], [ex, ey, ez], loose);
   b.addBlend(ringTube(`uarm${k}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
   b.addBlend(ringTube(`farm${k}`, fRings, seg + 2, false, true, (y) => 1 - belowJoint(ey)(y), 1, 'top'), fore, up, foreSlot, foreFlag);
@@ -1157,6 +1159,389 @@ const J = (i: number) => `vec3(${JOINT[i].map((v) => v.toFixed(4)).join(', ')})`
  *   0 both or neither; the crowd's night 0 day … 1 night, which decides how many wear a hoodie). A geometry without the attribute reads (0, 0, 0, 1): an adult carrying nothing, at night.
  * The pose math matches `poseRig` in npcs.ts.
  */
+
+// ---------------------------------------------------------------- print atlas
+/**
+ * The print atlas: one 1024 x 1024 single-channel texture (1 MB, 1.33 MB with its mip chain) holding 16 tiles of masks, 256 px apart
+ * with 8 px of the pattern's own continuation around each (so mip levels up to 3 never bleed into the next tile). A tile is a
+ * mask the crowd shader colours with the person's two colours: 0 hibiscus flowers, 1 leaves, 2 flower hearts, 3 and 4 the
+ * horizontal and vertical bands of a plaid, 5 sequins, 6 to 12 chest graphics (star, wave, sun, palm, bolt, heart, flame), 14 the
+ * weave of the cloth itself. Painted once from a canvas when the crowd material first compiles.
+ */
+const ATLAS = 1024;
+const ATLAS_TILE = 256;
+const ATLAS_PAD = 8;
+const ATLAS_IN = ATLAS_TILE - 2 * ATLAS_PAD;
+function paintPrintAtlas(): { tex: THREE.DataTexture; mean: number[] } | null {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = ATLAS;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, ATLAS, ATLAS);
+  let seed = 7;
+  const rnd = (): number => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const grey = (v: number): string => 'rgb(' + Math.round(v * 255) + ',' + Math.round(v * 255) + ',' + Math.round(v * 255) + ')';
+  const tile = (idx: number, tiled: boolean, draw: (c: CanvasRenderingContext2D, n: number) => void): void => {
+    const t = document.createElement('canvas');
+    t.width = t.height = ATLAS_IN;
+    const c = t.getContext('2d')!;
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, ATLAS_IN, ATLAS_IN);
+    for (const dx of tiled ? [-ATLAS_IN, 0, ATLAS_IN] : [0]) {
+      for (const dy of tiled ? [-ATLAS_IN, 0, ATLAS_IN] : [0]) {
+        c.save();
+        c.translate(dx, dy);
+        draw(c, ATLAS_IN);
+        c.restore();
+      }
+    }
+    const ox = (idx % 4) * ATLAS_TILE + ATLAS_PAD;
+    const oy = Math.floor(idx / 4) * ATLAS_TILE + ATLAS_PAD;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox - ATLAS_PAD, oy - ATLAS_PAD, ATLAS_IN + 2 * ATLAS_PAD, ATLAS_IN + 2 * ATLAS_PAD);
+    ctx.clip();
+    ctx.translate(ox, oy);
+    ctx.fillStyle = ctx.createPattern(t, 'repeat')!;
+    ctx.fillRect(-ATLAS_PAD, -ATLAS_PAD, ATLAS_IN + 2 * ATLAS_PAD, ATLAS_IN + 2 * ATLAS_PAD);
+    ctx.restore();
+  };
+  // flower sites shared by the flowers, their hearts and (offset) the leaves: a 2 x 2 spread, jittered
+  const sites: Array<[number, number, number, number]> = [];
+  for (let i = 0; i < 4; i++) sites.push([(i % 2) * 120 + 60 + (rnd() - 0.5) * 30, Math.floor(i / 2) * 120 + 60 + (rnd() - 0.5) * 30, 0.8 + rnd() * 0.4, rnd() * 6.28]);
+  tile(0, true, (c) => {
+    for (const [x, y, sc, rot] of sites) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(rot);
+      c.scale(sc, sc);
+      c.fillStyle = grey(1);
+      for (let k = 0; k < 5; k++) {
+        c.save();
+        c.rotate((k * Math.PI * 2) / 5);
+        c.beginPath();
+        c.ellipse(0, -25, 21, 29, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+      c.restore();
+    }
+  });
+  tile(1, true, (c) => {
+    for (let i = 0; i < 5; i++) {
+      const x = rnd() * 240;
+      const y = rnd() * 240;
+      const rot = rnd() * 6.28;
+      const len = 46 + rnd() * 30;
+      c.save();
+      c.translate(x, y);
+      c.rotate(rot);
+      c.fillStyle = grey(0.6);
+      c.beginPath();
+      c.moveTo(0, -len);
+      c.quadraticCurveTo(26, -len * 0.2, 0, len);
+      c.quadraticCurveTo(-26, -len * 0.2, 0, -len);
+      c.fill();
+      c.strokeStyle = grey(1);
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(0, -len * 0.9);
+      c.lineTo(0, len * 0.9);
+      for (let v = -2; v <= 2; v++) {
+        if (!v) continue;
+        c.moveTo(0, v * len * 0.3);
+        c.lineTo(15, v * len * 0.3 - 11);
+        c.moveTo(0, v * len * 0.3);
+        c.lineTo(-15, v * len * 0.3 - 11);
+      }
+      c.stroke();
+      c.restore();
+    }
+  });
+  tile(2, true, (c) => {
+    for (const [x, y, sc, rot] of sites) {
+      c.save();
+      c.translate(x, y);
+      c.rotate(rot);
+      c.scale(sc, sc);
+      c.fillStyle = grey(1);
+      c.beginPath();
+      c.arc(0, 0, 6, 0, Math.PI * 2);
+      c.fill();
+      for (let k = 0; k < 5; k++) {
+        c.beginPath();
+        c.arc(Math.cos(k * 1.256) * 12, Math.sin(k * 1.256) * 12, 2.6, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+  });
+  const bands = (horiz: boolean) => (c: CanvasRenderingContext2D, n: number): void => {
+    const rects: Array<[number, number, number]> = [[0, 36, 0.55], [60, 8, 1], [90, 8, 1], [150, 36, 0.55], [210, 8, 1], [228, 4, 0.8]];
+    for (const [p, w, v] of rects) {
+      c.fillStyle = grey(v);
+      if (horiz) c.fillRect(0, p, n, w);
+      else c.fillRect(p, 0, w, n);
+    }
+  };
+  tile(3, true, bands(true));
+  tile(4, true, bands(false));
+  tile(5, true, (c) => {
+    // sequins: 12 x 12 discs in offset rows, each a dark rim, a lit face and a glint (flat fills: gradients here cost 300 ms)
+    for (let r = 0; r < 12; r++) {
+      for (let q = 0; q < 12; q++) {
+        const x = q * 20 + (r % 2) * 10 + 10;
+        const y = r * 20 + 10;
+        c.fillStyle = grey(0.34);
+        c.beginPath();
+        c.arc(x, y, 9.2, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = grey(0.62 + rnd() * 0.28);
+        c.beginPath();
+        c.arc(x - 0.8, y - 0.8, 7.4, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = grey(1);
+        c.beginPath();
+        c.arc(x - 2.6, y - 2.8, 2.5, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  });
+  const logo = (idx: number, shape: (c: CanvasRenderingContext2D) => void): void =>
+    tile(idx, false, (c, n) => {
+      c.save();
+      c.translate(n / 2, n / 2);
+      c.fillStyle = grey(1);
+      c.strokeStyle = grey(1);
+      c.lineCap = c.lineJoin = 'round';
+      shape(c);
+      c.restore();
+    });
+  logo(6, (c) => {
+    c.beginPath();
+    for (let k = 0; k < 10; k++) {
+      const a = (k * Math.PI) / 5 - Math.PI / 2;
+      const r = k % 2 ? 36 : 88;
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+    c.fill();
+  });
+  logo(7, (c) => {
+    c.lineWidth = 17;
+    for (let k = -1; k <= 1; k++) {
+      c.beginPath();
+      c.moveTo(-84, k * 40);
+      c.bezierCurveTo(-42, k * 40 - 38, -22, k * 40 + 38, 0, k * 40);
+      c.bezierCurveTo(22, k * 40 - 38, 42, k * 40 + 38, 84, k * 40);
+      c.stroke();
+    }
+  });
+  logo(8, (c) => {
+    c.beginPath();
+    c.arc(0, 0, 38, 0, Math.PI * 2);
+    c.fill();
+    c.lineWidth = 12;
+    for (let k = 0; k < 12; k++) {
+      const a = (k * Math.PI) / 6;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * 54, Math.sin(a) * 54);
+      c.lineTo(Math.cos(a) * 88, Math.sin(a) * 88);
+      c.stroke();
+    }
+  });
+  logo(9, (c) => {
+    c.lineWidth = 16;
+    c.beginPath();
+    c.moveTo(-8, 84);
+    c.quadraticCurveTo(10, 10, 6, -42);
+    c.stroke();
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI / 2 + (k - 2) * 0.62;
+      c.beginPath();
+      c.moveTo(6, -42);
+      c.quadraticCurveTo(6 + Math.cos(a) * 36, -42 + Math.sin(a) * 36 - 18, 6 + Math.cos(a) * 80, -42 + Math.sin(a) * 80 + 14);
+      c.lineWidth = 15;
+      c.stroke();
+    }
+  });
+  logo(10, (c) => {
+    c.beginPath();
+    c.moveTo(18, -92);
+    c.lineTo(-40, 8);
+    c.lineTo(-4, 8);
+    c.lineTo(-22, 92);
+    c.lineTo(44, -22);
+    c.lineTo(6, -22);
+    c.closePath();
+    c.fill();
+  });
+  logo(11, (c) => {
+    c.beginPath();
+    c.moveTo(0, 80);
+    c.bezierCurveTo(-120, -10, -50, -60, 0, -22);
+    c.bezierCurveTo(50, -60, 120, -10, 0, 80);
+    c.fill();
+  });
+  logo(12, (c) => {
+    c.beginPath();
+    c.moveTo(0, 90);
+    c.bezierCurveTo(-70, 70, -62, 10, -24, -22);
+    c.bezierCurveTo(-30, 30, -4, 20, -6, -20);
+    c.bezierCurveTo(-4, -50, 16, -66, 20, -92);
+    c.bezierCurveTo(52, -50, 76, 20, 54, 56);
+    c.bezierCurveTo(44, 78, 22, 88, 0, 90);
+    c.fill();
+  });
+  tile(14, true, (c, n) => {
+    // the weave: a fine diagonal twill with a little irregularity
+    c.lineWidth = 2.2;
+    for (let k = -n; k <= n * 2; k += 8) {
+      c.strokeStyle = grey(0.62 + rnd() * 0.3);
+      c.beginPath();
+      c.moveTo(k, 0);
+      c.lineTo(k - n, n);
+      c.stroke();
+    }
+    for (let i = 0; i < 400; i++) {
+      c.fillStyle = grey(0.25 + rnd() * 0.5);
+      c.fillRect(Math.floor(rnd() * 60) * 4, Math.floor(rnd() * 60) * 4, 3, 3);
+    }
+  });
+  const px = ctx.getImageData(0, 0, ATLAS, ATLAS).data;
+  const data = new Uint8Array(ATLAS * ATLAS);
+  for (let i = 0; i < data.length; i++) data[i] = px[i * 4]!;
+  const mean: number[] = [];
+  for (let t = 0; t < 16; t++) {
+    let sum = 0;
+    const ox = (t % 4) * ATLAS_TILE + ATLAS_PAD;
+    const oy = Math.floor(t / 4) * ATLAS_TILE + ATLAS_PAD;
+    for (let y = 0; y < ATLAS_IN; y += 3) for (let x = 0; x < ATLAS_IN; x += 3) sum += data[(oy + y) * ATLAS + ox + x]!;
+    mean.push(sum / (Math.ceil(ATLAS_IN / 3) ** 2 * 255));
+  }
+  const tex = new THREE.DataTexture(data, ATLAS, ATLAS, THREE.RedFormat, THREE.UnsignedByteType);
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  return { tex, mean };
+}
+
+/** The print code the crowd fragment adds when the atlas exists: tiles sampled at a chosen mip, faded to the tile's mean past about 8 m. */
+const CROWD_PRINT_GLSL = /* glsl */ `
+uniform sampler2D uPrintAtlas;
+uniform float uPrintMean[16];
+float pplTile(int idx, vec2 p, bool tiled) {
+  vec2 dx = dFdx(p);
+  vec2 dy = dFdy(p);
+  float lodRaw = log2(max(max(length(dx), length(dy)), 1e-5) * ${ATLAS_IN}.0);
+  float lod = clamp(lodRaw, 0.0, 3.0);
+  vec2 f = tiled ? fract(p) : clamp(p, 0.0, 1.0);
+  vec2 cell = vec2(float(idx - (idx / 4) * 4), float(idx / 4));
+  float v = textureLod(uPrintAtlas, (cell * ${ATLAS_TILE}.0 + ${ATLAS_PAD}.0 + f * ${ATLAS_IN}.0) / ${ATLAS}.0, lod).r;
+  return mix(v, uPrintMean[idx], smoothstep(2.4, 4.4, lodRaw));
+}
+vec3 pplPrintA(vec3 base, vec3 acc, vec3 rest, float kind, float seed) {
+  float k = floor(kind + 0.5);
+  if (k < 0.5) return base;
+  float ang = atan(rest.x, rest.z);
+  vec2 uv = vec2(ang * 0.17, rest.y);
+  if (k < 1.5) {
+    vec2 p = uv / 0.24;
+    float fl = pplTile(0, p, true);
+    float lf = pplTile(1, p + vec2(0.37, 0.21), true);
+    float ce = pplTile(2, p, true);
+    vec3 leafC = base * vec3(0.45, 0.9, 0.55);
+    vec3 c = mix(base, leafC, smoothstep(0.22, 0.34, lf) * 0.85);
+    c = mix(c, leafC * 0.72, smoothstep(0.82, 0.94, lf) * 0.8);
+    vec3 petal = mix(acc, acc * vec3(0.8, 0.65, 0.7), step(0.7, seed));
+    c = mix(c, petal, smoothstep(0.35, 0.5, fl));
+    return mix(c, vec3(1.0, 0.92, 0.5), smoothstep(0.4, 0.6, ce));
+  }
+  if (k < 2.5) return mix(base, acc, pplAA(abs(fract(rest.y * 13.0) - 0.5) - 0.17));
+  if (k < 3.5) {
+    vec2 p = uv / 0.125;
+    float h = pplTile(3, p, true);
+    float v = pplTile(4, p, true);
+    return mix(base, acc, clamp(h * 0.62 + v * 0.62, 0.0, 0.9)) * (1.0 - 0.18 * h * v);
+  }
+  if (k < 4.5) {
+    float s = pplTile(5, uv / 0.15, true);
+    return base * (0.4 + 1.1 * s) + acc * 0.7 * smoothstep(0.55, 1.0, s);
+  }
+  if (k < 5.5) {
+    float d = abs(rest.x * 0.95 - (rest.y - 1.2) * 0.9);
+    return mix(base, acc, pplAA(d - 0.035) * step(0.0, rest.z));
+  }
+  vec2 lp = vec2(rest.x, rest.y - 1.27) / 0.21 + 0.5;
+  float lm = pplTile(6 + int(floor(clamp(seed, 0.0, 0.999) * 7.0)), lp, false);
+  return mix(base, acc, smoothstep(0.35, 0.55, lm) * step(0.05, rest.z));
+}
+float pplWeave(vec3 rest, float fab) {
+  float ax = fab > 2.5 ? (fab < 3.5 ? sign(rest.x) * 0.093 : 0.0) : (fab > 1.5 ? sign(rest.x) * 0.2 : 0.0);
+  float rad = fab > 2.5 ? (fab < 3.5 ? 0.06 : 0.17) : (fab > 1.5 ? 0.05 : 0.17);
+  vec2 uv = vec2(atan(rest.x - ax, rest.z) * rad, rest.y) / 0.06;
+  return pplTile(14, uv, true) - uPrintMean[14];
+}
+`;
+
+/**
+ * Cloth folds: a height field in metres (a few millimetres) the crowd fragment turns into a bump, so the shading follows the light
+ * like real cloth does: a shirt gathers over the belt and pulls from the armpits, a sleeve creases at an elbow that is bent, a
+ * trouser leg at a bent knee and at the groin when the thigh lifts, and bunches at the ankle, a skirt pleats. `fo` is vFold
+ * (kind, knee/elbow bend, hip/shoulder lift, the person's seed). It fades out with distance: past about 16 m a fold is under a pixel.
+ */
+const CROWD_FOLD_GLSL = /* glsl */ `
+varying vec4 vFold;
+float pplFoldH(vec3 r, vec4 fo) {
+  float k = fo.x;
+  float sd = fo.w;
+  float x = abs(r.x);
+  float front = 0.55 + 0.45 * smoothstep(-0.05, 0.08, r.z);
+  float h = 0.0;
+  if (k < 1.5) {
+    float gather = smoothstep(1.18, 0.97, r.y);
+    float f1 = sin((r.y + 0.022 * sin(r.x * 19.0 + sd * 40.0)) * 52.0 + sd * 12.0);
+    float drape = sin(r.x * 46.0 + sin(r.y * 7.0 + sd * 9.0) * 1.7 + sd * 20.0);
+    float drm = smoothstep(1.4, 1.22, r.y) * smoothstep(0.88, 1.02, r.y);
+    float ad = length(vec2(x - 0.19, r.y - 1.31));
+    float f2 = sin(atan(r.y - 1.31, x - 0.19) * 8.0 + sd * 20.0 + r.x * 9.0) * smoothstep(0.3, 0.05, ad);
+    h = 0.0075 * (0.55 * f1 * gather * front + 0.5 * drape * drm * front + 1.0 * f2 * front);
+  } else if (k < 2.5) {
+    float ed = (r.y - 1.115) / 0.075;
+    float eb = exp(-ed * ed);
+    float bend = clamp(fo.y * 0.85, 0.0, 1.0);
+    float f = sin(r.y * 95.0 + sd * 10.0 + sin(r.z * 40.0 + r.x * 20.0) * 0.8);
+    h = 0.0068 * f * eb * (0.3 + 0.7 * bend);
+    h += 0.0055 * sin(r.y * 70.0 + r.z * 25.0 + sd * 8.0) * smoothstep(1.28, 1.4, r.y) * clamp(fo.z * 1.3, 0.25, 1.0);
+  } else if (k < 3.5) {
+    float kd = (r.y - 0.49) / 0.08;
+    float kb = exp(-kd * kd);
+    float kn = clamp(fo.y * 1.2, 0.0, 1.0);
+    h = 0.0078 * sin(r.y * 88.0 + sd * 9.0 + sin(r.z * 30.0 + r.x * 20.0) * 0.7) * kb * (0.2 + 0.8 * kn);
+    h += 0.0055 * sin(r.y * 64.0 + sd * 5.0 + sin(r.x * 34.0 + r.z * 30.0) * 1.6) * smoothstep(0.24, 0.1, r.y) * smoothstep(0.02, 0.07, r.y);
+    float gd = length(vec2(x - 0.02, r.y - 0.88));
+    h += 0.0068 * sin(atan(r.y - 0.88, x - 0.02) * 8.0 + sd * 20.0) * smoothstep(0.2, 0.05, gd) * clamp(fo.z, 0.2, 1.0);
+    h += 0.0016 * sin(atan(r.x - sign(r.x) * 0.093, r.z) * 6.0 + sd * 30.0) * smoothstep(0.3, 0.7, r.y);
+  } else {
+    h = 0.0045 * sin(atan(r.x, r.z) * 20.0 + sd * 6.28) * smoothstep(1.0, 0.8, r.y);
+  }
+  return h;
+}
+vec3 pplBump(vec3 N, float h, vec3 vp) {
+  vec3 dpx = dFdx(vp);
+  vec3 dpy = dFdy(vp);
+  vec3 R1 = cross(dpy, N);
+  vec3 R2 = cross(N, dpx);
+  float det = dot(dpx, R1);
+  vec3 g = sign(det) * (dFdx(h) * R1 + dFdy(h) * R2);
+  return normalize(abs(det) * N - g);
+}
+`;
 const CROWD_VERT_HEAD = /* glsl */ `
 attribute vec4 aPart;
 attribute vec2 aBlend;
@@ -1176,6 +1561,7 @@ varying vec3 vSkin;
 varying vec3 vBot;
 varying vec4 vHem;
 varying float vFade;
+varying vec4 vFold;
 vec3 pplUnpack(float f) {
   float v = floor(f + 0.5);
   vec3 s = vec3(floor(v / 65536.0), mod(floor(v / 256.0), 256.0), mod(v, 256.0)) / 255.0;
@@ -1238,6 +1624,14 @@ void pplAnim() {
   kR = w * (0.06 + 0.8 * gKnee * pow(max(-c, 0.0), 2.0)) + idle * 0.16 * max(ws, 0.0);
   tL -= idle * 0.08 * max(-ws, 0.0);
   tR -= idle * 0.08 * max(ws, 0.0);
+  {
+    // nobody stands with locked knees: a soft bend in both, the thigh coming forward to keep the foot under the hip
+    float soft = 0.1 * idle * (0.8 + 0.4 * fract(seed * 23.0));
+    kL += soft;
+    kR += soft * 0.85;
+    tL -= soft * 0.5;
+    tR -= soft * 0.42;
+  }
   aLx = 0.36 * w * s * gArm;
   aRx = -0.36 * w * s * gArm;
   aLz = 0.07 + idle * 0.02;
@@ -1499,6 +1893,10 @@ void pplPose(inout vec3 p, inout vec3 n) {
     vec3 hs = vec3(0.94 + 0.15 * hv, 0.96 + 0.1 * fract(hv * 13.7), 0.97 + 0.06 * fract(hv * 5.3));
     p = vec3(0.0, 1.52, 0.0) + (p - vec3(0.0, 1.52, 0.0)) * hs;
   }
+  if (bi >= 3 && bi <= 6) {
+    // sloped shoulders: the arm hangs in from the old square shoulder line at the top (more on women), and runs out to the elbow
+    p.x -= sign(p.x) * (pplOn(${OPT.torsoF}.0) ? 0.026 : 0.013) * smoothstep(1.12, 1.4, p.y);
+  }
   {
     // tailoring: trousers and shorts loose or fitted, shirts and sleeves with room in them, a dress short or long
     float ps = aPart.y;
@@ -1554,9 +1952,14 @@ export function crowdMaterial(): CrowdMaterial {
   const time = { value: 0 };
   const screen = { value: new THREE.Color(0x10141a) };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.0 });
+  const printAtlas = paintPrintAtlas();
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
     sh.uniforms.uScreen = screen;
+    if (printAtlas) {
+      sh.uniforms.uPrintAtlas = { value: printAtlas.tex };
+      sh.uniforms.uPrintMean = { value: printAtlas.mean };
+    }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n' + CROWD_VERT_HEAD)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 pplPos = position;\npplPose(pplPos, objectNormal);')
@@ -1606,13 +2009,25 @@ export function crowdMaterial(): CrowdMaterial {
         bool pprint = aPart.w > 1.5 && ((pslot > 1.5 && pslot < 2.5) || pslot > 8.5);
         bool phair = pslot > 4.5 && pslot < 5.5 && aPart.x > 1.5 && aPart.x < 2.5;
         vPaint = vec4(pface ? 1.0 : pprint ? 2.0 : phair ? 3.0 : 0.0, pface ? iStyle.y : iColB.w, pstrap, 0.0);
-        vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);`
+        vAlt = pface ? pplUnpack(iColA.w) : pplUnpack(iColB.x);
+        // cloth folds: which cloth (1 shirt, 2 sleeve, 3 trouser or shorts leg, 4 skirt or dress), how bent the knee, elbow and hip are, and a seed
+        float pfab = 0.0;
+        if (pslot > 1.5 && pslot < 2.5 && aPart.w > 1.5) pfab = 1.0;
+        else if (pslot > 8.5) pfab = 2.0;
+        else if (pslot > 7.5 && pslot < 8.5) pfab = 3.0;
+        else if (pslot > 2.5 && pslot < 3.5 && (pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0))) pfab = 4.0;
+        bool plft = position.x > 0.0;
+        float pb1 = pfab > 2.5 && pfab < 3.5 ? (plft ? kL : kR) : pfab > 1.5 && pfab < 2.5 ? -(plft ? fL : fR) : 0.0;
+        float pb2 = pfab > 2.5 && pfab < 3.5 ? max(-(plft ? tL : tR), 0.0) : pfab > 1.5 && pfab < 2.5 ? abs(plft ? aLx : aRx) : 0.0;
+        vFold = vec4(pfab, pb1, pb2, fract(sin(iStyle.y * 12.9898 + iColA.y * 0.000013 + iColA.z * 0.0000071) * 43758.5453));`
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL + CROWD_FOLD_GLSL + (printAtlas ? CROWD_PRINT_GLSL : ''))
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        float pfold = 0.0;
+        float pfw = 1.0;
         if (vFade > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vFade) discard;
         if (vHem.x > 0.5 && vRest.y < vHem.x) diffuseColor.rgb = vRest.y > vHem.x - 0.016 ? vBot * 0.18 : vBot;
         else if (vRest.y < vCut) diffuseColor.rgb = vRest.y < vHem.w ? vec3(0.8) : vSkin;
@@ -1630,12 +2045,21 @@ export function crowdMaterial(): CrowdMaterial {
           }
           if (vPaint.z > 0.5 && abs(vRest.z - 0.1) < 0.012) diffuseColor.rgb = vBot;
           diffuseColor.rgb *= 1.0 - 0.22 * smoothstep(0.025, 0.0, vRest.y - vCut);
+          if (vFold.x > 0.5 && !bare) {
+            // cloth: folds (the bump, below), a shade in the armpit where sleeve and shirt meet
+            pfold = vFold.x;
+            pfw = smoothstep(0.0, 0.03, vRest.y - vCut);
+            if (vHem.x > 0.5) pfw *= smoothstep(vHem.x, vHem.x + 0.03, vRest.y);
+            if (vFold.x < 2.5) diffuseColor.rgb *= 1.0 - 0.28 * exp(-(pow(abs(vRest.x) - 0.19, 2.0) + pow(vRest.y - 1.3, 2.0)) / 0.003);
+            ${printAtlas ? 'diffuseColor.rgb *= 1.0 + 0.2 * pplWeave(vRest, vFold.x) * (1.0 - smoothstep(3.0, 8.0, length(vViewPosition)));' : ''}
+          }
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
           else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
-          else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);
+          else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = ${printAtlas ? 'pplPrintA(diffuseColor.rgb, vAlt, vRest, vPaint.y, vFold.w)' : 'pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y)'};
         }`
       )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmit * uScreen;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vEmit * uScreen;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (pfold > 0.5) {\n  float pfh = pplFoldH(vRest, vFold) * pfw * 1.6 * (1.0 - smoothstep(8.0, 16.0, length(vViewPosition)));\n  normal = pplBump(normal, pfh, -vViewPosition);\n  diffuseColor.rgb *= clamp(1.0 + 26.0 * min(pfh, 0.0), 0.55, 1.0) * (1.0 + 5.0 * max(pfh, 0.0));\n}');
   };
   m.customProgramCacheKey = () => 'pplCrowd';
   crowdMat = { mat: m, time, screen };
