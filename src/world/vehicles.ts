@@ -815,7 +815,7 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
     // chrome strip along the doors, running board, roof rail, door handles and shut lines
     p.add(bright, new THREE.BoxGeometry(0.015, 0.03, s.L * 0.7), side * (hw + 0.016), 1.05, -0.2);
     p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
-    p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 5.4), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -0.7);
+    p.add(bright, new THREE.BoxGeometry(0.03, 0.04, 4.7), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, -1.05);
     for (const z of [1.05, -0.55]) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
     for (const z of [s.ws0 - 0.12, s.posts[3], s.posts[2] - 0.55, s.rw0 + 0.3]) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - 0.62, 0.018), side * (hw + 0.012), (s.belt + 0.55) / 2, z);
   }
