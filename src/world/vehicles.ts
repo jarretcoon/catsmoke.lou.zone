@@ -1142,6 +1142,8 @@ const LOU_HEAD_Y = 0.7;
 const LOU_HEAD_FRONT = 0.34;
 /** Where the top of a rider's head is along the car from the seat point the cabin computes (his Ride pose sits 0.135 behind it, the head a little ahead of him): measured on the live game. */
 const RIDER_HEAD_Z = 0.03;
+/** What a rider's head sways beyond LOU_CLEAR as the car drives (his Ride pose is not still: the measured gap to the glass of one seat varied from 3 mm to 30 mm between runs). */
+const RIDER_SWAY = 0.06;
 function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
   const yMax = s.roof - LOU_CLEAR - LOU_TOP; // the top of his head just under the roof
   const yWant = Math.min(y0, yMax);
@@ -1171,7 +1173,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
   // (LOU_TOP over his seat point, and a little ahead of it) is under the glass: the first version left it by the rear window, and a Camry's, a Model 3's
   // and an I-PACE's riders had their heads out through the roof (found by hailing every fleet car, 12-10). He sits no lower than keeps his eyes above the sill.
   const lead = (zr: number) => (Math.max(lou.z - 0.45, zr + 0.55) + zr) / 2 - 0.04;
-  const riderMax = (sz: number) => roofAtZ(s, sz + RIDER_HEAD_Z) - LOU_CLEAR - LOU_TOP;
+  const riderMax = (sz: number) => roofAtZ(s, sz + RIDER_HEAD_Z) - LOU_CLEAR - RIDER_SWAY - LOU_TOP;
   const riderMin = Math.max(s.clear + 0.02, s.belt + 0.05 - LOU_HEAD_Y);
   let zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   for (let n = 0; n < 30 && riderMax(lead(zR)) < riderMin; n++) zR += 0.02;
