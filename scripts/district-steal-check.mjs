@@ -1,10 +1,13 @@
 // The steal check of a rebuilt district's parked cars (the Boulevard's stream steal in scripts/check.mjs, for a district): every car that is drawn must be a real car Lou can take.
 //
-//   bun run build:check && node scripts/district-steal-check.mjs --flag=s2 [--tries=8] [--gpu] [--at=-655,5105]
+//   bun run build:check && node scripts/district-steal-check.mjs --flag=s2 [--tries=8] [--gpu] [--at=-655,5105] [--no-drive]
 //
 // Opens the rebuild lab (scripts/rebuild-lab.mjs) on the district, walks Lou up to `tries` of the parked cars near `at` (a seeded pick, so the same cars every run) and presses G: each must
 // become the full car, taken from where it stood (same kind, colour and place), with the instance and the collider of the car gone. Then it takes Lou far away and checks that the district's
 // cars leave the far-car list when the district unloads. Exit code 1 on any failure.
+//
+// The drive step (one taken car, three seconds on the throttle, in steps of 0.1 s) fails when the car jumps more than 5 m in a step or goes nowhere. Today a driven car is kept inside the old
+// map by driving.ts (DRIVE_WEST/DRIVE_EAST, STRIP.north/south), so south of z 960 it is put back at the map edge: that is the failure it reports until driving works in a streamed district.
 import { openRebuildLab } from './rebuild-lab.mjs';
 
 const args = process.argv.slice(2);
@@ -90,12 +93,18 @@ try {
     const left = await page.evaluate((p) => {
       const g = window.__game;
       let inst = 0;
+      let drawn = 0;
       g.scene.traverse((o) => {
-        if (!o.isInstancedMesh || !o.parent?.name?.startsWith('district:') || !o.instanceMatrix) return;
-        const f = o.parent.position;
+        if (!o.isInstancedMesh || !o.instanceMatrix) return;
+        let mount = o.parent;
+        while (mount && !mount.name?.startsWith('district:')) mount = mount.parent;
+        if (!mount) return;
+        const f = mount.position;
         const m = o.instanceMatrix.array;
+        drawn += o.count;
         for (let i = 0; i < o.count; i++) if (Math.hypot(m[i * 16 + 12] + f.x - p.x, m[i * 16 + 14] + f.z - p.z) < 0.4) inst++;
       });
+      if (drawn === 0) inst = -1; // nothing is drawn at all: the look at the instances proves nothing
       const wall = g.world.colliders.filter((c) => p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && c.topY > 0.5 && c.minY < 1).length;
       return { inst, wall };
     }, { x: res.fx, z: res.fz });
@@ -126,25 +135,32 @@ try {
     },
     { ax, az },
   );
-  if (!drive) failures.push('no parked car with a free end to drive');
-  else {
+  if (args.includes('--no-drive')) console.log('drive: skipped (--no-drive)');
+  else if (!drive) failures.push('no parked car with a free end to drive');
+  else if (!args.includes('--no-drive')) {
     await page.keyboard.press('g');
     const moved = await page.evaluate(async () => {
       const g = window.__game;
       const car = g.world.trafficVehicles.find((c) => c.hijacked);
       if (!car) return null;
-      const x0 = car.mesh.position.x;
-      const z0 = car.mesh.position.z;
+      let x = car.mesh.position.x;
+      let z = car.mesh.position.z;
+      const x0 = x;
+      const z0 = z;
+      let jump = 0;
       window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'w', bubbles: true }));
       for (let i = 0; i < 30; i++) {
         g.advance(0.1);
         await new Promise((r) => setTimeout(r, 0));
+        jump = Math.max(jump, Math.hypot(car.mesh.position.x - x, car.mesh.position.z - z));
+        x = car.mesh.position.x;
+        z = car.mesh.position.z;
       }
       window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', key: 'w', bubbles: true }));
-      return Math.hypot(car.mesh.position.x - x0, car.mesh.position.z - z0);
+      return { moved: Math.hypot(x - x0, z - z0), jump, x, z };
     });
-    console.log(`drive: the taken car moved ${moved === null ? 'null' : moved.toFixed(1)} m in three seconds on the throttle`);
-    if (moved === null || moved < 2) failures.push(`a taken parked car did not drive (moved ${moved} m)`);
+    console.log(`drive: the taken car ${moved ? `moved ${moved.moved.toFixed(1)} m in three seconds (biggest step ${moved.jump.toFixed(1)} m, now at ${moved.x.toFixed(0)}, ${moved.z.toFixed(0)})` : 'was not there'}`);
+    if (!moved || moved.moved < 2 || moved.jump > 5) failures.push(`a taken parked car did not drive: ${JSON.stringify(moved)} (driving.ts keeps a driven car inside the old map: DRIVE_WEST/EAST, STRIP.north/south)`);
     await page.keyboard.press('g');
     await page.evaluate(() => window.__game.advance(0.5));
   }
