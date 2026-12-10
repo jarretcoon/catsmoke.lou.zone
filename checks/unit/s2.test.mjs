@@ -313,10 +313,12 @@ test('S2-15 the street palms are the Boulevard Washingtonia fan (one model for t
   assert.ok(!fs.existsSync(path.join(ROOT, 'src', 'districts', 's2FanPalm.ts')), 'the second fan palm is gone');
 });
 
-test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {
+test('S2-8 the Mediterranean look keeps a hallmark\'s look: only generic buildings are restyled, and a garage gets the garage dressing (S2-Q)', () => {
   const style = townSquareStyle([]);
   const garage = lookOf({ id: 'g', k: 'building', cls: 'parking', tags: { name: 'South Garage' }, polys: [] }, 8000, 1.5, () => 0.5);
-  assert.equal(style.look({}, garage, rng(1), 8000), garage, 'a garage is left as it is');
+  const dressed = style.look({ id: 'way/1' }, garage, rng(1), 8000);
+  assert.notEqual(dressed, garage, 'a garage is restyled');
+  assert.ok(dressed.name.startsWith('s2-garage') && dressed.plain && dressed.height === garage.height, 'with the garage prefix, flat cream walls and its own height');
   assert.equal(hash32('x'), hash32('x'));
   assert.ok(MED_TILES.length === 3);
 });
