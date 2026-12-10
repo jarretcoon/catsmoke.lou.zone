@@ -1727,14 +1727,15 @@ def build_whiskers(body, roots):
             p3 = base + d * L + Vector((0, 0.011 + rnd.uniform(0.0, 0.006), -droop))
             pts = bezier_pts(base, p1, p2, p3, 8)
             tube_bmesh(bm, pts, [0.00085 * (1 - i / 7.0) ** 0.9 + 0.00008 for i in range(8)], segs=5, caps=False)
-        # eyebrow whiskers
-        for k in range(3):
-            base = Vector((0.050 * s + 0.010 * s * k, -0.344 + 0.006 * k, 0.586 + 0.002 * k))
-            d = Vector((0.55 * s, -0.55, 0.65)).normalized()
-            L = (0.040 + 0.007 * k) * rnd.uniform(0.85, 1.15)     # 12-02: 30% shorter
-            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.75 + Vector((0.007 * s, 0, 0)),
-                             base + d * L + Vector((0.014 * s, 0.007, -0.006)), 5)
-            tube_bmesh(bm, pts, [0.0008, 0.0006, 0.0004, 0.00025, 0.00012], segs=4, caps=False)
+        # eyebrow whiskers (12-10: four a side, 5.5 to 7.5 cm, stiffer and a little thicker, fanned up and out then sweeping back at
+        # the tip like the long brow whiskers in his photos; they were three of 4 to 5 cm that read as nothing)
+        for k in range(4):
+            base = Vector((0.046 * s + 0.0095 * s * k, -0.343 + 0.0055 * k, 0.587 + 0.0016 * k))
+            d = Vector((0.40 * s + 0.16 * s * k / 3.0, -0.40 + 0.08 * k / 3.0, 0.82 - 0.10 * k / 3.0)).normalized()
+            L = (0.055 + 0.0065 * k) * rnd.uniform(0.9, 1.1)
+            pts = bezier_pts(base, base + d * L * 0.4, base + d * L * 0.78 + Vector((0.006 * s, 0.003, 0)),
+                             base + d * L + Vector((0.016 * s, 0.014, -0.004)), 6)
+            tube_bmesh(bm, pts, [0.0011, 0.0009, 0.0007, 0.00045, 0.00025, 0.00012], segs=4, caps=False)
         # cheek (genal) whiskers
         for k in range(2):
             base = Vector((0.118 * s, -0.300 + 0.012 * k, 0.535 - 0.012 * k))
