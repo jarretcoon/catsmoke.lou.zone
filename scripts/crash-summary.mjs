@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // How many loads of the game work, and where the others stop: reads the load pings (`catsmoke_loads`, README "Load counts") and the crash reports
 // (`catsmoke_errors`, README "Crash reports") from Cloudflare Workers Analytics Engine and prints, for the last N minutes, hours or days:
-//   - per game version and kind of device: loads started, reached Ready, showed the "can't start" card, were left before either, and were lost
-//     (lost = started - ready - failed - left: a page the browser killed says nothing, so it is the start with no second ping);
+//   - per game version and kind of device: loads started, reached Ready, showed the "can't start" card, showed the "keeps closing" card
+//     (loop: the game did not start, the device had just died twice), were left before any of those, and were lost
+//     (lost = started - ready - failed - loop - left: a page the browser killed says nothing, so it is the start with no second ping);
 //   - the lost loads by the step they had reached (a later load of the same page reports it: "the page was lost while loading, after: strip-7");
 //   - the "can't start" cards and other fatal reports by kind.
 //
@@ -51,15 +52,15 @@ export function summarize({ loads = [], lost = [], cards = [] }) {
   const groups = new Map(); // `${ver}|${dev}` → counts
   const add = (ver, dev, ev, n) => {
     const key = `${blank(ver)}|${blank(dev)}`;
-    const g = groups.get(key) ?? { ver: blank(ver), dev: blank(dev), start: 0, ready: 0, failed: 0, left: 0 };
+    const g = groups.get(key) ?? { ver: blank(ver), dev: blank(dev), start: 0, ready: 0, failed: 0, loop: 0, left: 0 };
     if (ev in g) g[ev] += n;
     groups.set(key, g);
   };
   for (const r of loads) add(r.ver, r.dev, r.ev, num(r.n));
-  const versions = [...groups.values()].map((g) => ({ ...g, lost: Math.max(0, Math.round(g.start - g.ready - g.failed - g.left)) }));
+  const versions = [...groups.values()].map((g) => ({ ...g, lost: Math.max(0, Math.round(g.start - g.ready - g.failed - g.loop - g.left)) }));
   versions.sort((a, b) => b.start - a.start || a.ver.localeCompare(b.ver));
-  const total = { ver: 'all', dev: 'all', start: 0, ready: 0, failed: 0, left: 0, lost: 0 };
-  for (const v of versions) for (const k of ['start', 'ready', 'failed', 'left', 'lost']) total[k] += v[k];
+  const total = { ver: 'all', dev: 'all', start: 0, ready: 0, failed: 0, loop: 0, left: 0, lost: 0 };
+  for (const v of versions) for (const k of ['start', 'ready', 'failed', 'loop', 'left', 'lost']) total[k] += v[k];
 
   const steps = new Map(); // step → { desktop, phone, tablet, ?, background }
   for (const r of lost) {
@@ -103,12 +104,12 @@ export function render(sum, { span, site, now = new Date() }) {
   const out = [];
   out.push(`Smoking Cat Simulator: loads and crashes, ${site} site, last ${span.label} (to ${now.toISOString().slice(0, 16).replace('T', ' ')} UTC)`);
   out.push('');
-  out.push('Loads: started = ready + failed (the "can\'t start" card) + left (closed before either) + lost (no second ping)');
-  const rows = [['version', 'device', 'started', 'ready', 'failed', 'left', 'lost', 'ready%', 'lost%']];
+  out.push('Loads: started = ready + failed (the "can\'t start" card) + loop (the "keeps closing" card, the game did not start) + left (closed before any of those) + lost (no second ping)');
+  const rows = [['version', 'device', 'started', 'ready', 'failed', 'loop', 'left', 'lost', 'ready%', 'lost%']];
   for (const v of [...sum.versions.slice(0, 20), sum.total]) {
-    rows.push([v.ver, v.dev, whole(v.start), whole(v.ready), whole(v.failed), whole(v.left), whole(v.lost), pct(v.ready, v.start), pct(v.lost, v.start)]);
+    rows.push([v.ver, v.dev, whole(v.start), whole(v.ready), whole(v.failed), whole(v.loop), whole(v.left), whole(v.lost), pct(v.ready, v.start), pct(v.lost, v.start)]);
   }
-  if (sum.versions.length > 20) rows.splice(21, 0, ['...', `(${sum.versions.length - 20} more)`, '', '', '', '', '', '', '']);
+  if (sum.versions.length > 20) rows.splice(21, 0, ['...', `(${sum.versions.length - 20} more)`, '', '', '', '', '', '', '', '']);
   const widths = rows[0].map((_, i) => Math.max(...rows.map((r) => String(r[i]).length)));
   rows.forEach((r, i) => {
     out.push('  ' + r.map((c, j) => pad(c, widths[j], j >= 2)).join('  '));
