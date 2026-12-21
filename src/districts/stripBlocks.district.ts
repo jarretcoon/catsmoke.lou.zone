@@ -15,12 +15,13 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
-import { EXTRAS, TALL_M, build, heightOf, plan } from '../world/realBuildings.ts';
+import { TALL_M, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
+import { register as registerLinq } from './heroLinq.district.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
@@ -101,7 +102,6 @@ function data(): Promise<Data> {
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => (planted.has(`${x},${z}`) ? false : (planted.add(`${x},${z}`), true))),
     }));
-    if (REAL_MAP) for (const a of EXTRAS) byId.set(a.id, a);
     const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     return { areas, all, plan: plan(all, mine, HERO_IDS) };
   });
@@ -265,11 +265,13 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   // this data first: S1 and these districts then appear in the registry together
   const d = await data();
   const boulevard = asked ? await registerBoulevard(registry) : [];
+  // the hand-built landmarks among these blocks (heroIds.ts) stand in the northern stretch
+  const heroes = REAL_MAP ? await registerLinq(registry) : [];
   const add = (id: string, box: Box, estimate: { vertices: number; geometryMB: number; canvasMB: number }, fn: (b: DistrictBuilder, origin: [number, number]) => Generator<string, void, void>): void => {
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
   };
   add(SKYLINE_ID, SKYLINE_BOX, { vertices: REAL_MAP ? 223000 : 67000, geometryMB: REAL_MAP ? 11 : 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
   for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin));
-  return [...boulevard, ...ids];
+  return [...boulevard, ...heroes, ...ids];
 }

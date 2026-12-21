@@ -4,4 +4,10 @@
 //     'way/27858544', // Luxor pyramid (src/districts/<file>)
 //
 // Until a landmark is listed, the generic version stands in for it.
-export const HERO_IDS: ReadonlySet<string> = new Set<string>([]);
+export const HERO_IDS: ReadonlySet<string> = new Set<string>([
+  'way/115773426', // The LINQ hotel tower (heroLinq)
+  'way/115771295', // The LINQ casino block (heroLinq)
+  'way/402543935', // LINQ Promenade, south shops (heroLinq)
+  'way/402543936', // LINQ Promenade, north shops (heroLinq)
+  'way/402543937', // Chayo (heroLinq)
+]);
