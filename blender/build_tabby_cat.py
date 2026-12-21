@@ -1590,14 +1590,31 @@ def build_eyes():
     eyes = mesh_obj("Eyes", bm)
     eyes.data.materials.append(mat)
 
-    glint_mat = make_mat("EyeGlint", (1.0, 1.0, 1.0), 0.1, emission=(1.0, 1.0, 1.0), emission_strength=0.75)
+    glint_mat = make_mat("EyeGlint", (0.94, 0.97, 1.0), 0.1, emission=(0.94, 0.97, 1.0), emission_strength=0.75)
     bm = bmesh.new()
     for s in (1, -1):
         fwd, u_ax, up = eye_frame(s)
-        p = EYE_C[s] + (fwd * 0.97 - up * 0.07 + u_ax * 0.20).normalized() * (EYE_R + 0.0016)
-        tmp = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.0016)
+        # 12-10 (eyes): the catchlight is a small window, four panes with thin gaps (the photo's eye shows a window-shaped
+        # reflection on the cornea beside the pupil), up and to the side of the pupil, plus a tiny second reflection opposite;
+        # before it was one dot. Panes are flat boxes lying on the cornea so they hide under a closed lid
+        def on_cornea(d, lift):
+            d = d.normalized()
+            f = d.dot(fwd)
+            return EYE_C[s] + d * (EYE_R + 0.0016 * smooth01(0.45, 1.0, f) + lift), d
+        pc, dn = on_cornea(fwd * 0.93 + up * 0.20 + u_ax * 0.30, 0.0003)
+        t1 = (u_ax - dn * u_ax.dot(dn)).normalized()
+        t2 = dn.cross(t1).normalized()
+        for i in (-1, 1):
+            for j in (-1, 1):
+                ctr = pc + t1 * (i * 0.00145) + t2 * (j * 0.00170)
+                box = bmesh.ops.create_cube(bm, size=1.0)
+                for v in box["verts"]:
+                    q = v.co
+                    v.co = ctr + t1 * (q.x * 0.00240) + dn * (q.y * 0.00030) + t2 * (q.z * 0.00280)
+        p2, dn2 = on_cornea(fwd * 0.95 - up * 0.28 - u_ax * 0.20, 0.0002)
+        tmp = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=0.00075)
         for v in tmp["verts"]:
-            v.co = p + Vector((v.co.x * 1.15, v.co.y * 0.2, v.co.z * 0.9))   # flat: it hides under a closed lid
+            v.co = p2 + Vector((v.co.x, v.co.y * 0.25, v.co.z))
     glints = mesh_obj("EyeGlints", bm)
     glints.data.materials.append(glint_mat)
     return eyes, glints
