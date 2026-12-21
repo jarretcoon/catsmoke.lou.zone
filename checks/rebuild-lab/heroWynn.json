@@ -1,0 +1,13 @@
+{
+  "_note": "Wynn and Encore at true size (src/districts/heroWynn*.ts). World metres (x east, y up, z south). North of the old compressed map.",
+  "views": [
+    {"id":"wynn-front-day","time":"day","at":[170,35,-1170],"look":[610,85,-1360],"fov":60},
+    {"id":"wynn-front-night","time":"night","at":[170,35,-1170],"look":[610,85,-1360],"fov":60},
+    {"id":"wynn-close-day","time":"day","at":[500,14,-1215],"look":[645,90,-1315],"fov":74},
+    {"id":"wynn-street-day","time":"day","at":[345,6,-1215],"look":[520,55,-1320],"fov":72},
+    {"id":"wynn-street-night","time":"night","at":[345,6,-1215],"look":[520,55,-1320],"fov":72},
+    {"id":"wynn-both-day","time":"day","at":[180,60,-1470],"look":[660,95,-1470],"fov":66},
+    {"id":"wynn-half-day","time":"day","at":[-150,45,-1080],"look":[640,95,-1430],"fov":36},
+    {"id":"wynn-half-night","time":"night","at":[-150,45,-1080],"look":[640,95,-1430],"fov":36}
+  ]
+}
