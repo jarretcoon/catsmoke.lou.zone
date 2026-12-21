@@ -67,6 +67,8 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
   const box = { x0: x0 as number, x1: x1 as number, z0: z0 as number, z1: z1 as number };
   return { id: `strip-${id}`, box, floor: id === 's' ? { ...box, x1: -45 } : box };
 });
+/** Stretches of the palm row left open for the footbridges (cars lane): Park Avenue, and the two sides of Tropicana. */
+const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640]];
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
 const COST: Record<string, [number, number]> = { 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
 const SKYLINE_ID = 'strip-skyline';
@@ -213,6 +215,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (let z = Z_NORTH + 10; z < Z_SOUTH; z += 14) {
     const x = -55;
     if (!inTile(x, z) || !clear(x, z) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
+    if (FOOTBRIDGES.some(([a, c]) => z >= a && z <= c)) continue;
     const seed = hash32(`palm@${z}`) % 1000;
     const h = 11 + (seed % 5);
     palmInto(mg, x - ox, z - oz, h, seed, 0);
