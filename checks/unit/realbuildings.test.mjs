@@ -11,7 +11,7 @@ const AREAS = path.join(ROOT, 'data', 'osm', 'areas', 'south');
 const byId = new Map();
 for (const f of fs.readdirSync(AREAS).filter((f) => f.startsWith('e')).sort()) for (const a of JSON.parse(fs.readFileSync(path.join(AREAS, f), 'utf8')).areas) byId.set(a.id, a);
 const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : 1));
-const mine = (x, z) => x >= -1200 && x < 1300 && z >= 1557 && z < 3150;
+const mine = (x, z) => x >= -1200 && x < 1300 && z >= 1000 && z < 3150;
 const groupOf = (p, id) => p.groups.find((g) => g.area.id === id);
 
 test('R1 heights come from the map tags: metres with or without the unit, else 3.3 m a floor', () => {
@@ -29,6 +29,10 @@ test('R2 the named resorts stand at their real heights', () => {
     ['way/27858544', 105, 115], // Luxor, 357 ft
     ['relation/8086330', 75, 82], // Excalibur, 261 ft
     ['way/691478555', 65, 72], // Allegiant Stadium
+    ['way/115661793', 155, 182], // New York-New York, 529 ft
+    ['way/116770006', 85, 92], // MGM Grand, 292 ft
+    ['way/27831695', 105, 115], // Park MGM, 361 ft
+    ['way/364489406', 40, 46], // T-Mobile Arena, 145 ft
   ]) {
     const g = groupOf(p, id);
     assert.ok(g, `${id} is planned`);

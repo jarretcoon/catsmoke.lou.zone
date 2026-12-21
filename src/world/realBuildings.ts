@@ -34,7 +34,7 @@ export function minHeightOf(tags: Record<string, string>): number {
 
 // ---------------------------------------------------------------- the facade atlas's strips (painted in realBuildingsPaint.ts)
 
-export type Strip = 'gold' | 'black' | 'bronze' | 'castle' | 'stone' | 'resort' | 'hotel' | 'garage' | 'arena' | 'panel';
+export type Strip = 'gold' | 'black' | 'bronze' | 'castle' | 'stone' | 'resort' | 'hotel' | 'garage' | 'arena' | 'panel' | 'tint';
 /** Row in the atlas, metres of wall one texture width covers, metres of height one strip covers. */
 export const STRIPS: Record<Strip, { row: number; uM: number; hM: number }> = {
   gold: { row: 0, uM: 32, hM: 6.6 },
@@ -47,13 +47,14 @@ export const STRIPS: Record<Strip, { row: number; uM: number; hM: number }> = {
   garage: { row: 7, uM: 16, hM: 3.2 },
   arena: { row: 8, uM: 48, hM: 8 },
   panel: { row: 9, uM: 32, hM: 10 },
+  tint: { row: 10, uM: 32, hM: 6.6 },
 };
 export const ATLAS_W = 1024;
 export const ATLAS_H = 2048;
 export const ROW_PX = 128;
 export const GUTTER_PX = 4;
 /** The reflective strips: they go in their own part ('glass'), with a shinier material. */
-export const GLASS: ReadonlySet<Strip> = new Set<Strip>(['gold', 'bronze', 'arena']);
+export const GLASS: ReadonlySet<Strip> = new Set<Strip>(['gold', 'bronze', 'arena', 'tint']);
 const facadeKey = (s: Strip): string => (GLASS.has(s) ? 'glass' : 'facade');
 /** Texture v (bottom-up, as three.js samples a canvas) of the bottom and the top of a strip's picture. */
 export function stripV(s: Strip): [number, number] {
@@ -89,7 +90,15 @@ export interface Resort {
   /** A band of another colour at the top, inside the height. */
   crown?: { h: number; color: number };
   sign?: SignSpec;
-  shape?: 'pyramid' | 'arena' | 'castle' | 'site' | 'obelisk' | 'turret';
+  shape?: 'pyramid' | 'arena' | 'castle' | 'site' | 'obelisk' | 'turret' | 'bowl';
+  /** Metres a floor for this resort's parts that give floors only (so they meet its published height). */
+  floorM?: number;
+  /** The colour of one part (the map ids); a `glass` one is painted as tinted glass instead of `style`. */
+  tones?: Record<string, { wall: number; glass?: boolean }>;
+  /** What everything under 30 m is painted as, where the podium differs from the towers. */
+  base?: { style: Strip; wall: number };
+  /** Parts that end in a point (the map ids): a silver or stone spire on top. */
+  spires?: Record<string, number>;
 }
 
 const GOLD_NAME = { serif: true, day: '#15120c', night: '#ffd36a' };
@@ -107,6 +116,30 @@ export const RESORTS: Record<string, Resort> = {
   'way/399368723': { name: 'Luxor obelisk', style: 'stone', wall: 0xc2a97a, shape: 'obelisk', sign: { text: 'LUXOR', h: 34, face: [1, 0], count: 2, serif: true, day: '#4a2f0e', night: '#ffcf63' } },
   'way/114866100': { name: 'Excalibur spire', style: 'stone', wall: 0xf1eee6, shape: 'turret' },
   'relation/8086330': { name: 'Excalibur', style: 'stone', wall: 0xe6dcc4, height: 12, roof: 0xc9bfa8, shape: 'castle', sign: { text: 'EXCALIBUR', h: 4.2, face: [1, 0], count: 1, serif: true, day: '#8c1f1f', night: '#ff5340', y: 6.5 } },
+  // north of Tropicana. New York-New York and MGM Grand are stand-ins until the people lane's own are ready (heroIds.ts)
+  'way/115661793': {
+    name: 'New York-New York', style: 'hotel', wall: 0xd9cdb0, height: 7, roof: 0x8a8478,
+    // by where each stands in the photo: blue glass at the south end, the Empire State, purple glass, pink stone, green glass, then on to the Chrysler
+    tones: {
+      'way/115661802': { wall: 0x3f86ad, glass: true },
+      'way/115661796': { wall: 0xe2d6b8 }, 'way/115661806': { wall: 0xe2d6b8 },
+      'way/115661805': { wall: 0x9a3d66, glass: true },
+      'way/115661798': { wall: 0xc98a68 },
+      'way/115661799': { wall: 0xd2ad77 },
+      'way/115661801': { wall: 0x2f9a5c, glass: true },
+      'way/115661795': { wall: 0x4f8fc4, glass: true },
+      'way/115661797': { wall: 0xb8b0a0 },
+      'way/115661792': { wall: 0x6d5142 },
+      'way/115661791': { wall: 0xcbb58c },
+      'way/115661807': { wall: 0xe9e4d8 },
+      'way/115661800': { wall: 0xd2ad77 },
+    },
+    spires: { 'way/115661796': 0xd9cfae, 'way/115661807': 0xd8dde4 },
+    sign: { text: 'NEW YORK NEW YORK', h: 6, face: [1, 0], count: 1, serif: true, day: '#b4861a', night: '#ffd76a', y: 8 },
+  },
+  'way/116770006': { name: 'MGM Grand', style: 'tint', wall: 0x3cc7b2, base: { style: 'stone', wall: 0xe6ddc6 }, height: 7, roof: 0x5d6b68, trim: 0x1d6f66, floorM: 2.97, sign: { text: 'MGM GRAND', h: 11, face: [-1, 0], count: 2, serif: false, day: '#e8d089', night: '#ffd45a' } },
+  'way/27831695': { name: 'Park MGM', style: 'hotel', wall: 0xf4f1e8, roof: 0x8f8c85, crown: { h: 9, color: 0x8b9a5e }, sign: { text: 'PARK MGM', h: 5.5, face: [1, 0], count: 2, serif: false, day: '#ffffff', night: '#ffffff' } },
+  'way/364489406': { name: 'T-Mobile Arena', style: 'arena', wall: 0xffffff, height: 44, shape: 'bowl', sign: { text: 'T-Mobile ARENA', h: 6, face: [1, 0], count: 1, serif: true, day: '#e20074', night: '#ff2b93', y: 34 } },
   'way/691478555': { name: 'Allegiant Stadium', style: 'arena', wall: 0xffffff, shape: 'arena', sign: { text: 'allegiant stadium', h: 7, face: [1, 0], count: 1, serif: false, day: '#f4f4f4', night: '#ffffff', y: 30 } },
   'way/1468590525': { name: 'ballpark construction site', style: 'panel', wall: 0xa9a69c, height: 15, shape: 'site' },
 };
@@ -142,6 +175,12 @@ export const TOP_ARENA_M = 69;
  * Sorts the areas this builder owns (`mine`, asked with the first ring's centroid) into resort groups and generic buildings. An outline in `heroes` is
  * skipped with its parts. A part belongs to the smallest outline that holds its centroid; parts of generic outlines are dropped (the outline is drawn).
  */
+/** A part's height: its own `height`, else its floors at the resort's floor height. */
+function partHeight(p: Area, r: Resort): number | null {
+  const lv = Number.parseFloat(p.tags['building:levels'] ?? '');
+  return r.floorM && !p.tags.height && lv > 0 ? lv * r.floorM : heightOf(p.tags);
+}
+
 export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => boolean, heroes: ReadonlySet<string>): Plan {
   const all = new Map<string, Area>();
   for (const a of areas) if (a.k === 'building' || a.k === 'part') all.set(a.id, a);
@@ -167,6 +206,8 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
     const named = RESORTS[a.id];
     const tagged = heightOf(a.tags);
     let resort = named;
+    // an outline that is only a podium in the map, with its towers drawn as parts
+    if (!resort && (partsOf.get(a.id) ?? []).some((p) => (heightOf(p.tags) ?? 0) >= TALL_M)) resort = { name: a.tags.name ?? a.id, style: 'hotel', wall: 0xd8cbb0, roof: 0xb9b2a2 };
     if (!resort && isGarage(a)) resort = { name: a.tags.name ?? 'garage', style: 'garage', wall: 0xc9c4b8, height: 16.5, roof: 0x8f8c85 };
     if (!resort && tagged !== null && tagged >= TALL_M) resort = { name: a.tags.name ?? a.id, style: 'hotel', wall: 0xd8cbb0, roof: 0xb9b2a2 };
     if (!resort) {
@@ -174,9 +215,9 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
       continue;
     }
     const height = tagged ?? resort.height ?? 17;
-    const parts = named ? (partsOf.get(a.id) ?? []) : [];
+    const parts = partsOf.get(a.id) ?? [];
     let top = height;
-    for (const p of parts) top = Math.max(top, heightOf(p.tags) ?? 0);
+    for (const p of parts) top = Math.max(top, partHeight(p, resort) ?? 0);
     if (resort.shape === 'castle') top = TOP_EXCALIBUR_M;
     if (resort.shape === 'arena') top = TOP_ARENA_M;
     groups.push({ area: a, resort, parts, height, top });
@@ -532,6 +573,29 @@ function addArena(out: Built, g: Group, origin: [number, number]): void {
   out.footprints.push({ poly: { o, h: [] }, top: wallTop });
 }
 
+/** A lower round arena: black glass, a tan band, a shallow silver roof. */
+function addBowl(out: Built, g: Group, origin: [number, number]): void {
+  const o = outward(local(g.area.polys[0].o, origin));
+  const c = centroid(o);
+  const top = g.height;
+  addFacade(out.parts, o, 0, top - 14, 'arena', lin(g.resort.wall));
+  // the bronze flank on the side towards Tropicana
+  for (let i = 0; i < o.length; i++) {
+    const a = o[i];
+    const b = o[(i + 1) % o.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nz = -(b[0] - a[0]) / len;
+    if (len < 0.5 || nz < 0.45) continue;
+    const nx = (b[1] - a[1]) / len;
+    const at = (q: readonly [number, number], y: number): P3 => [q[0] + nx * 0.5, y, q[1] + nz * 0.5];
+    quad(out.parts, 'trim', at(b, 0), at(a, 0), at(a, top - 14), at(b, top - 14), lin(0x9a7049));
+  }
+  addBand(out.parts, 'trim', o, top - 14, top - 10, lin(0xa97f55));
+  addLoft(out.parts, o, c, [[top - 10, 1], [top - 5, 0.9], [top - 2, 0.6], [top, 0]], null, lin(0xc9ced6));
+  addBand(out.parts, 'bulbs', outward(o.map((q): [number, number] => [c[0] + (q[0] - c[0]) * 1.01, c[1] + (q[1] - c[1]) * 1.01])), top - 14.6, top - 14, lin(0xf2f4f8));
+  out.footprints.push({ poly: { o, h: [] }, top: top - 10 });
+}
+
 /** The ballpark under construction: a half-built concrete bowl and two tower cranes on bare ground. */
 function addSite(out: Built, g: Group, origin: [number, number]): void {
   const o = outward(local(g.area.polys[0].o, origin));
@@ -565,14 +629,17 @@ function addBox(out: Built, g: Group, origin: [number, number]): void {
   const r = g.resort;
   const col = lin(r.wall);
   const roof = lin(r.roof ?? 0xbdb7aa);
-  const hasParts = g.parts.some((p) => heightOf(p.tags) !== null);
+  const hasParts = g.parts.some((p) => partHeight(p, r) !== null);
   // an outline whose parts carry the height (Luxor's stepped towers) is only their plinth
   const height = hasParts ? Math.min(g.height, 20) : g.height;
-  const solids: { poly: AreaPoly; y0: number; y1: number }[] = g.area.polys.map((poly) => ({ poly, y0: 0, y1: height }));
+  const solids: { poly: AreaPoly; y0: number; y1: number; id: string }[] = g.area.polys.map((poly) => ({ poly, y0: 0, y1: height, id: g.area.id }));
   for (const p of g.parts) {
-    const h = heightOf(p.tags);
-    if (h !== null) for (const poly of p.polys) solids.push({ poly, y0: minHeightOf(p.tags), y1: h });
+    const h = partHeight(p, r);
+    if (h !== null) for (const poly of p.polys) solids.push({ poly, y0: minHeightOf(p.tags), y1: h, id: p.id });
   }
+  // the name goes on the outline, or where there are towers on the biggest of the tallest
+  const tallest = Math.max(...solids.map((s) => s.y1));
+  const named = hasParts && (r.sign?.y === undefined) ? solids.filter((s) => s.y1 >= tallest - 8).sort((a, b) => polyArea(b.poly) - polyArea(a.poly))[0] : solids[0];
   for (const s of solids) {
     const o = outward(local(s.poly.o, origin));
     if (o.length < 3) continue;
@@ -580,14 +647,21 @@ function addBox(out: Built, g: Group, origin: [number, number]): void {
     const crown = r.crown && s.y1 - s.y0 > 40 ? r.crown : null;
     const wallTop = crown ? s.y1 - crown.h : s.y1;
     const parapet = lin(r.trim ?? 0xd6cfbe);
+    const paint = r.tones?.[s.id];
+    const low = r.base && s.y1 < TALL_M ? r.base : null;
     for (const ring of [o, ...holes]) {
-      addFacade(out.parts, ring, s.y0, wallTop, r.style, col);
+      addFacade(out.parts, ring, s.y0, wallTop, low ? low.style : paint?.glass ? 'tint' : r.style, low ? lin(low.wall) : paint ? lin(paint.wall) : col);
       if (crown) addBand(out.parts, 'trim', ring, wallTop, s.y1, lin(crown.color));
       else addBand(out.parts, 'trim', ring, s.y1, s.y1 + 1.1, parapet);
     }
     addFlat(part(out.parts, 'trim'), o, holes, s.y1, roof, () => [0, 0]);
     if (s.y0 < 2) out.footprints.push({ poly: { o, h: holes }, top: s.y1 });
-    if (r.sign && s.y0 === 0 && s.poly === g.area.polys[0]) {
+    const spire = r.spires?.[s.id];
+    if (spire !== undefined) {
+      const c = centroid(o);
+      addCone(out.parts, 'flood', c[0], s.y1, c[1], Math.sqrt(Math.abs(ringArea(o))) * 0.45, 18, lin(spire), 8);
+    }
+    if (r.sign && s === named) {
       const y = r.sign.y ?? wallTop + ((crown?.h ?? r.sign.h) - r.sign.h) / 2;
       out.signs.push(...wallSigns(o, r.sign, y));
     }
@@ -628,6 +702,9 @@ export function build(groups: readonly Group[], origin: [number, number]): Built
     else if (g.resort.shape === 'arena') {
       addArena(out, g, origin);
       if (g.resort.sign) out.signs.push(curvedSign(outward(local(g.area.polys[0].o, origin)), g.resort.sign, g.resort.sign.y ?? 30));
+    } else if (g.resort.shape === 'bowl') {
+      addBowl(out, g, origin);
+      if (g.resort.sign) out.signs.push(curvedSign(outward(local(g.area.polys[0].o, origin)), g.resort.sign, g.resort.sign.y ?? g.height));
     } else if (g.resort.shape === 'site') addSite(out, g, origin);
     else if (g.resort.shape === 'obelisk') addObelisk(out, g, origin);
     else if (g.resort.shape === 'turret') addTurret(out, g, origin);

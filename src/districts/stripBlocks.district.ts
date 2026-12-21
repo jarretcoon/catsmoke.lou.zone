@@ -1,5 +1,6 @@
 // The real Strip's buildings and ground at true position and size, from OpenStreetMap (map-first pass 1). First slice: Mandalay Bay Rd to
-// Tropicana Avenue, with the resorts S1 leaves out south of Mandalay Bay Rd. World frame: FRAMES.md (x = -8 + E mi, z = 3,644 - N mi).
+// Tropicana Avenue, with the resorts S1 leaves out south of Mandalay Bay Rd; second slice: on north to z 1,000 (New York-New York, MGM Grand,
+// Park MGM, T-Mobile Arena). World frame: FRAMES.md (x = -8 + E mi, z = 3,644 - N mi).
 //
 // Two kinds of district:
 //   strip-skyline  everything 100 ft (30 m) or taller, drawn once and visible from miles away (realBuildingsPaint.ts, the skyline rule). Its bounds
@@ -29,10 +30,11 @@ import { adopt } from './s1Welcome.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 
-/** What this slice builds: x from 0.75 mile west of the Boulevard to 0.8 mile east; z from Tropicana Avenue to the south end of Mandalay Bay. */
+/** What is built: x from 0.75 mile west of the Boulevard to 0.8 mile east; z from north of Harmon's blocks' start (1,000) to the south end of Mandalay Bay. */
 const X0 = -1200;
 const X1 = 1300;
-const Z_NORTH = 1557;
+const Z_NORTH = 1000;
+const TROPICANA_Z = 1557;
 const Z_SOUTH = 3150;
 /** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
 const S1_NORTH = 2300;
@@ -48,9 +50,12 @@ interface Box {
 }
 /** `floor` is the paving the tile lays; S1 lays its own under its box, except that the resort lots are paved over it. */
 const TILES: { id: string; box: Box; floor: Box }[] = [
-  ['nw', X0, -460, Z_NORTH, S1_NORTH],
-  ['n', -460, 440, Z_NORTH, S1_NORTH],
-  ['ne', 440, X1, Z_NORTH, S1_NORTH],
+  ['trop-w', X0, -460, Z_NORTH, TROPICANA_Z],
+  ['trop', -460, 440, Z_NORTH, TROPICANA_Z],
+  ['trop-e', 440, X1, Z_NORTH, TROPICANA_Z],
+  ['nw', X0, -460, TROPICANA_Z, S1_NORTH],
+  ['n', -460, 440, TROPICANA_Z, S1_NORTH],
+  ['ne', 440, X1, TROPICANA_Z, S1_NORTH],
   ['sw', X0, -460, S1_NORTH, Z_SOUTH],
   ['s', -460, 440, S1_NORTH, Z_SOUTH],
   ['se', 440, X1, S1_NORTH, Z_SOUTH],
@@ -59,7 +64,7 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
   return { id: `strip-${id}`, box, floor: id === 's' ? { ...box, x1: -45 } : box };
 });
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
-const COST: Record<string, [number, number]> = { 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
+const COST: Record<string, [number, number]> = { 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
 const SKYLINE_ID = 'strip-skyline';
 const SKYLINE_BOX: Box = { x0: X0, x1: X1, z0: Z_NORTH, z1: 5700 };
 
@@ -201,9 +206,9 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   }
   const clear = (x: number, z: number): boolean => !walls.some((r) => inRing([x, z], r)) && !wet.some((r) => inRing([x, z], r));
   const mg = new Merger();
-  for (let z = 1600; z < Z_SOUTH; z += 14) {
+  for (let z = Z_NORTH + 10; z < Z_SOUTH; z += 14) {
     const x = -55;
-    if (!inTile(x, z) || !clear(x, z) || (z > 2325 && z < 2400)) continue; // Mandalay Bay Road
+    if (!inTile(x, z) || !clear(x, z) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
     const seed = hash32(`palm@${z}`) % 1000;
     const h = 11 + (seed % 5);
     palmInto(mg, x - ox, z - oz, h, seed, 0);
@@ -239,7 +244,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
   };
-  add(SKYLINE_ID, SKYLINE_BOX, { vertices: 41000, geometryMB: 2, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
+  add(SKYLINE_ID, SKYLINE_BOX, { vertices: 67000, geometryMB: 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
   for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin));
   return [...boulevard, ...ids];
 }

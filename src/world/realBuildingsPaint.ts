@@ -49,6 +49,15 @@ function paintStrip(kind: Strip, day: Rect, night: Rect): void {
       day(x, y, 2, 0.12, '#343a48');
       if (lit(key, 0.012)) night(x + 0.4, y + 0.3, 1.2, 1, '#6d6a50');
     });
+  } else if (kind === 'tint') {
+    // banded glass in whatever colour the wall is given
+    day(0, 0, uM, hM, '#d5dadd');
+    bays(1.6, 3.3, (x, y, key) => {
+      day(x, y, 1.6, 3.3, pick(key, ['#c3cacd', '#d3d8da', '#dde2e4', '#b9c1c5']));
+      day(x, y, 0.09, 3.3, '#8a9396');
+      if (lit(key, 0.13)) night(x + 0.25, y + 1, 1.1, 1.5, warm(key));
+    });
+    for (let y = 0; y < hM; y += 3.3) day(0, y, uM, 0.75, '#697276');
   } else if (kind === 'bronze') {
     day(0, 0, uM, hM, '#3a2b1f');
     bays(1.6, 3.3, (x, y, key) => {
