@@ -35,6 +35,8 @@ try {
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   let taken = 0;
   for (let k = 0; k < tries; k++) {
+    // moving cars are only drawn near the camera: bring Lou back (outside the old map a taken car is clamped back into it, taking him along)
+    if (moving) await page.evaluate(([x, z]) => (window.__game.tp(x, 0.3, z), window.__game.advance(0.5)), [ax, az]);
     const pick = await page.evaluate(
       ({ r, ax, az, moving }) => {
         const g = window.__game;
@@ -55,7 +57,8 @@ try {
         const spot = spots.find(([x, z]) => free(x, z));
         if (!spot) return { skip: true, x: f.x, z: f.z, kind: f.kind };
         g.tp(spot[0], 0.3, spot[1]);
-        g.advance(0.05);
+        // a moving car must not drive out of reach between Lou arriving and his G
+        if (!moving) g.advance(0.05);
         return { x: f.x, y: f.y, z: f.z, yaw: f.yaw, kind: f.kind, color: f.color };
       },
       { r: rnd(), ax, az, moving },
