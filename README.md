@@ -237,7 +237,8 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
 
 ## Checks
 
-Every pull request runs the **Game check** (`.github/workflows/check.yml`; about 25 to 40 minutes, each shard times out at 60). It builds the game
+Every pull request runs the **Game check** (`.github/workflows/check.yml`). A full run takes an hour or more on 10 machines (each times out at 90
+minutes); a pull request of true-size files only takes the small run below. It builds the game
 (`bun run build`, which type-checks first) and a check copy of it (`bun run build:check`: the live build plus the
 `window.__game` test hooks), opens the check copy in headless Chromium with software WebGL (GitHub's machines have no GPU),
 and:
@@ -253,7 +254,14 @@ and:
    (`shopSpots`, `gamblingSpots`). Those left over are counted per kind and held to `checks/usable.json`: the count may go down, never
    up. The summary shows the one number to watch (how many of the things that look usable work).
 
-The postcards are dealt round-robin over 10 machines side by side (`--shard=i/10`); `scripts/merge-check.mjs` joins them into
+**The small run** (`scripts/check-plan.mjs`): a pull request that changes only true-size files (`src/districts/**`, `src/world/realBuildings*`,
+`data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
+about 40 of the postcards) on 2 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any
+other changed file means every view, and a push to `main` always takes every view. What makes the small run safe is the **first-load proof**, part
+of every run: no file the default page loads may hold a true-size source file (from `build-info/`, which the build writes).
+To run either by hand: Actions, "PR checks", "Run workflow" on a branch (`mode`, `lab`, and `break` = a view id to fail on purpose).
+
+The postcards are dealt round-robin over the machines (`--shard=i/n`); `scripts/merge-check.mjs` joins them into
 one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
 The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
 `check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.
@@ -287,7 +295,7 @@ bun run check -- --gpu --only=lou-night,lou-gallop-night   # just those views
 bun run check -- --list                # the view ids a run would take
 ```
 
-Other options: `--shard=i/n`, `--out=dir` (write there instead of `check-out/`). Several runs at once share one GPU, so use
+Other options: `--mode=golden`, `--shard=i/n`, `--out=dir` (write there instead of `check-out/`). Several runs at once share one GPU, so use
 `--only` on a busy machine.
 
 ## URL options and dev hooks
