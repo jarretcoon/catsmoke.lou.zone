@@ -1,0 +1,65 @@
+// The Sphere at true size on its real spot (`?district=heroSphere`). The shell, its shows and its base are the ones the Sphere lab
+// renders (src/world/sphere); this file only puts them on the map's outline and makes unloading free them. Its doors are not
+// built yet, so none is painted on the wall.
+import * as THREE from 'three';
+import { ensureTerrain } from '../streaming/groundFlag';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import * as R from '../world/realScale.ts';
+import { buildBase } from '../world/sphere/base.ts';
+import { buildSkin } from '../world/sphere/skin.ts';
+import { SHELL, m } from '../world/sphere/spec.ts';
+
+const ID = 'hero-sphere';
+
+/** The centre of the map's outline (OpenStreetMap way/976405284, a circle of radius 87.5 m = the apron's 285 ft). */
+const CX = 955.7;
+const CZ = -704;
+
+const REACH = m(SHELL.apronR) + 2;
+const BOUNDS = { minX: CX - REACH, maxX: CX + REACH, minZ: CZ - REACH, maxZ: CZ + REACH };
+
+/** The shared Sphere code makes its materials with `new`; hand every one to the district's scope. */
+function adopt(b: DistrictBuilder, root: THREE.Object3D): void {
+  const seen = new Set<THREE.Material>();
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const mat = o.material as THREE.Material;
+    if (seen.has(mat)) return;
+    seen.add(mat);
+    b.res.material(mat);
+    if (mat instanceof THREE.ShaderMaterial)
+      for (const u of Object.values(mat.uniforms)) if (u.value instanceof THREE.Texture) b.res.texture(u.value);
+  });
+}
+
+function* build(b: DistrictBuilder): Generator<string, void, void> {
+  const y0 = R.y(CX, CZ);
+  b.zone('Sphere', BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
+  b.building(CX, CZ, 2 * m(SHELL.R), 2 * m(SHELL.R), '#2b2d33', 'Sphere');
+  buildSkin(b, CX, CZ);
+  adopt(b, b.scene);
+  yield 'skin';
+  buildBase(b, CX, CZ);
+  adopt(b, b.root);
+  // the shared code stands on y = 0; lift it all if the ground here is higher
+  for (const o of [...b.scene.children, ...b.root.children]) o.position.y += y0;
+  for (const c of b.colliders) {
+    c.minY += y0;
+    c.topY += y0;
+  }
+  yield 'base';
+}
+
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
+  registry.add({
+    id: ID,
+    bounds: BOUNDS,
+    origin: { x: 0, z: 0 },
+    version: 1,
+    estimate: { vertices: 20000, geometryMB: 1, canvasMB: 2.1 }, // measured: 19,495 vertices, 0.8 MB, the 1024 x 512 title sheet
+    build,
+  });
+  return [ID];
+}
