@@ -1,6 +1,7 @@
 // The steal check of a rebuilt district's parked cars (the Boulevard's stream steal in scripts/check.mjs, for a district): every car that is drawn must be a real car Lou can take.
 //
-//   bun run build:check && node scripts/district-steal-check.mjs --flag=s2 [--tries=8] [--gpu] [--at=-655,5105] [--no-drive]
+//   bun run build:check && node scripts/district-steal-check.mjs --flag=s2 [--tries=8] [--gpu] [--at=-655,5105] [--no-drive] [--moving]
+// --moving: the same for the district's moving traffic (districtLife.ts) instead of its parked cars.
 //
 // Opens the rebuild lab (scripts/rebuild-lab.mjs) on the district, walks Lou up to `tries` of the parked cars near `at` (a seeded pick, so the same cars every run) and presses G: each must
 // become the full car, taken from where it stood (same kind, colour and place), with the instance and the collider of the car gone. Then it takes Lou far away and checks that the district's
@@ -16,8 +17,10 @@ const flag = arg('flag');
 if (!flag) throw new Error('--flag=<district flag> is required (for example s2)');
 const tries = Number(arg('tries', '8'));
 const [ax, az] = arg('at', '-655,5105').split(',').map(Number);
+const moving = args.includes('--moving');
+const what = moving ? 'moving' : 'parked';
 
-const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: 'life=off' });
+const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: moving ? '' : 'life=off' });
 const failures = [];
 try {
   const page = lab.page;
@@ -25,17 +28,17 @@ try {
   // the district under the camera, built and drawn
   await lab.view({ id: 'steal-start', time: 'day', at: [ax, 1.7, az], look: [ax + 60, 3, az + 70], fov: 66 });
   const planted = await page.evaluate(() => window.__game.farCars.length) - before;
-  console.log(`far cars: ${before} before the district, ${planted} more with it (parked, one per car drawn)`);
-  if (planted < 20) failures.push(`only ${planted} parked far cars in the district (expected hundreds)`);
+  console.log(`far cars: ${before} before the district, ${planted} more with it (one per car drawn)`);
+  if (planted < 20) failures.push(`only ${planted} far cars in the district (expected hundreds)`);
 
   let seed = 903;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   let taken = 0;
   for (let k = 0; k < tries; k++) {
     const pick = await page.evaluate(
-      ({ r, ax, az }) => {
+      ({ r, ax, az, moving }) => {
         const g = window.__game;
-        const near = g.farCars.filter((f) => f.parked && f.src.live && !f.hidden && !f.taken && Math.hypot(f.x - ax, f.z - az) < 70);
+        const near = g.farCars.filter((f) => f.parked !== moving && f.src.live && !f.hidden && !f.taken && Math.hypot(f.x - ax, f.z - az) < 70);
         if (!near.length) return null;
         const f = near[Math.floor(r * near.length)];
         const cs = Math.cos(f.yaw);
@@ -55,10 +58,10 @@ try {
         g.advance(0.05);
         return { x: f.x, y: f.y, z: f.z, yaw: f.yaw, kind: f.kind, color: f.color };
       },
-      { r: rnd(), ax, az },
+      { r: rnd(), ax, az, moving },
     );
     if (!pick) {
-      failures.push(`#${k + 1}: no parked car near ${ax}, ${az} to walk to`);
+      failures.push(`#${k + 1}: no ${what} car near ${ax}, ${az} to walk to`);
       continue;
     }
     if (pick.skip) {
@@ -108,19 +111,19 @@ try {
       const wall = g.world.colliders.filter((c) => p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && c.topY > 0.5 && c.minY < 1).length;
       return { inst, wall };
     }, { x: res.fx, z: res.fz });
-    const ok = res.active && res.far && res.taken && res.parked && res.kind && res.movedFrom < 8 && res.at < 0.05 && res.yawDiff < 0.02 && left.inst === 0 && left.wall === 0;
+    const ok = res.active && res.far && res.taken && res.parked !== moving && res.kind && res.movedFrom < 8 && res.at < 0.05 && res.yawDiff < 0.02 && left.inst === 0 && left.wall === 0;
     if (ok) taken++;
     else failures.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(1)} did not become a car Lou could take (${JSON.stringify({ ...res, ...left })})`);
     if (res.active) await page.keyboard.press('g');
     await page.evaluate(() => window.__game.advance(0.5));
   }
-  console.log(`steal: ${taken} of ${tries} parked cars were taken as real cars (each the full car of its kind and colour, standing where the parked one stood; its instance and collider gone)`);
+  console.log(`steal: ${taken} of ${tries} ${what} cars were taken as real cars (each the full car of its kind and colour, standing where it stood; its instance and collider gone)`);
 
   // one he drives: take a car in the open, hold the throttle, and it goes (a car that stood there as scenery would not)
   const drive = await page.evaluate(
-    ({ ax, az }) => {
+    ({ ax, az, moving }) => {
       const g = window.__game;
-      const near = g.farCars.filter((f) => f.parked && f.src.live && !f.hidden && !f.taken && Math.hypot(f.x - ax, f.z - az) < 70);
+      const near = g.farCars.filter((f) => f.parked !== moving && f.src.live && !f.hidden && !f.taken && Math.hypot(f.x - ax, f.z - az) < 70);
       const free = (x, z) => !g.world.colliders.some((c) => x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3 && c.topY > 0.5 && c.minY < 1);
       for (const f of near) {
         const cs = Math.cos(f.yaw);
@@ -133,10 +136,10 @@ try {
       }
       return null;
     },
-    { ax, az },
+    { ax, az, moving },
   );
   if (args.includes('--no-drive')) console.log('drive: skipped (--no-drive)');
-  else if (!drive) failures.push('no parked car with a free end to drive');
+  else if (!drive) failures.push(`no ${what} car with a free end to drive`);
   else if (!args.includes('--no-drive')) {
     await page.keyboard.press('g');
     const moved = await page.evaluate(async () => {
@@ -160,7 +163,7 @@ try {
       return { moved: Math.hypot(x - x0, z - z0), jump, x, z };
     });
     console.log(`drive: the taken car ${moved ? `moved ${moved.moved.toFixed(1)} m in three seconds (biggest step ${moved.jump.toFixed(1)} m, now at ${moved.x.toFixed(0)}, ${moved.z.toFixed(0)})` : 'was not there'}`);
-    if (!moved || moved.moved < 2 || moved.jump > 5) failures.push(`a taken parked car did not drive: ${JSON.stringify(moved)} (driving.ts keeps a driven car inside the old map: DRIVE_WEST/EAST, STRIP.north/south)`);
+    if (!moved || moved.moved < 2 || moved.jump > 5) failures.push(`a taken ${what} car did not drive: ${JSON.stringify(moved)} (driving.ts keeps a driven car inside the old map: DRIVE_WEST/EAST, STRIP.north/south)`);
     await page.keyboard.press('g');
     await page.evaluate(() => window.__game.advance(0.5));
   }

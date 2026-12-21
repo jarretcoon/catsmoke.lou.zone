@@ -123,7 +123,7 @@ export function parapetRuns(): [number, number, number, number][] {
   return runs;
 }
 
-function signTexture(b: DistrictBuilder, lines: string[], bg: string, fg: string): THREE.Texture {
+function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, fg: string): THREE.Texture {
   const canvas = b.res.canvas(512, 160);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = bg;
@@ -144,7 +144,7 @@ function signTexture(b: DistrictBuilder, lines: string[], bg: string, fg: string
 /** Builds the bridges into `b`, whose origin is (ox, oz) in world metres. */
 export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
-  const concrete = std({ color: 0xb4b9bf, roughness: 0.6, metalness: 0.25 });
+  const concrete = std({ color: 0xcfd1d0, roughness: 0.7, metalness: 0.1 });
   const floor = std({ color: 0x8d8579, roughness: 0.9 });
   const steel = std({ color: 0xb9bec4, roughness: 0.35, metalness: 0.7 });
   const dark = std({ color: 0x2a2c30, roughness: 0.7, metalness: 0.3 });
@@ -165,6 +165,14 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
     box(concrete, cx, (DECK_UNDER + DECK_TOP - 0.06) / 2, cz, x1 - x0, DECK_TOP - 0.06 - DECK_UNDER, z1 - z0, 0, true);
     box(floor, cx, DECK_TOP - 0.03, cz, x1 - x0, 0.06, z1 - z0);
     solid(x0, x1, z0, z1, DECK_UNDER, DECK_TOP, false);
+  }
+  // the freeway guide signs on the west bridge's east face, over the westbound lanes (in the 2018 photograph)
+  for (const [lines, z] of [
+    [['I-15  NORTH  \u2193'], 1549],
+    [['Tropicana Ave', 'WEST  \u2193'], 1554.4],
+    [['SOUTH  I-15  \u2193'], 1559.8], // a westbound driver has south on the left
+  ] as const) {
+    box(std({ map: signTexture(b, lines, '#0b6b43', '#ffffff'), roughness: 0.55 }), DECKS[2][1] + 0.12, 5.75, z, 0.1, 1.5, 4.8);
   }
   // parapets: a concrete kick plate, glass panes, a handrail that is lit at night, a post every 2.4 m
   for (const [ax, az, cx2, cz2] of parapetRuns()) {
@@ -241,11 +249,17 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
         slanted(rail, s, 1.08, 0.1, 0.08);
       }
     } else {
-      // the escalator: a still belt between steel sides, chained off at both ends, with a sign
-      slanted(dark, 0, -0.1, f.width - 0.5, 0.2);
+      // the escalator: still steel steps between pale sides, glass and black handrails, chained off at both ends, with a sign
+      for (let i = 0; i < 30; i++) {
+        const k = (i + 0.5) / 30;
+        box(steel, f.from[0] + dx * k, (i + 1) * RISE - 0.1, f.from[1] + dz * k, f.width - 0.5, 0.08, (run / 30) * 0.9, yaw);
+      }
+      slanted(dark, 0, -0.34, f.width - 0.5, 0.2);
       for (const s of [-half + 0.14, half - 0.14]) {
-        slanted(steel, s, 0.25, 0.22, 0.6);
-        slanted(dark, s, 0.62, 0.14, 0.12);
+        slanted(concrete, s, 0, 0.24, 0.7);
+        slanted(glass, s, 0.7, 0.04, 0.7);
+        slanted(dark, s, 1.08, 0.14, 0.09);
+        slanted(strip, s, 0.38, 0.06, 0.05); // the light under the glass
       }
       for (const [at, sgn] of [[f.from, 1], [f.to, -1]] as const) {
         const y = at === f.from ? 0 : DECK_TOP;
