@@ -52,6 +52,24 @@ export function roadsOf(tile: StripTile, sets: Chunk[]): District {
 
 const holdsBridges = (tile: StripTile): boolean => DECKS.every((d) => d[0] >= tile.x0 && d[1] <= tile.x1 && d[2] >= tile.z0 && d[3] <= tile.z1);
 
+/** A car's half width and a post: nothing solid stands closer than this to a lane's middle. */
+const LANE_CLEAR = 1.4;
+
+/** Whether (x, z), world metres, is in the way of a car in one of `lanes` (where two carriageways run close, one's lamp or palm stands in the other's lane). */
+export function inALane(lanes: LifePaths['lanes']): (x: number, z: number) => boolean {
+  return (x, z) =>
+    lanes.some((l) => {
+      const p = l.points;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2] - p[i];
+        const dz = p[i + 3] - p[i + 1];
+        const t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < LANE_CLEAR) return true;
+      }
+      return false;
+    });
+}
+
 /** The lanes and sidewalks of a tile, plus the walkways over the footbridges where they stand. */
 export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } });
@@ -72,8 +90,15 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = holdsBridges(tile);
   const keepOut = bridges ? bridgeKeepOut(cx, cz) : [];
-  // no lamp post or signal mast through a walkway, a stair or a lift
-  const roads = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), roadsOf(tile, sets));
+  const life = lifeOf(tile, sets);
+  const blocked = inALane(life.lanes);
+  // no lamp post or signal mast through a walkway, a stair or a lift, or standing in a lane
+  const generated = roadsOf(tile, sets);
+  for (const e of generated.entities) {
+    const at = e.at as [number, number, number] | undefined;
+    if (at && (e.kind === 'pole' || e.kind === 'signal') && blocked(at[0], at[2])) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
+  }
+  const roads = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), generated);
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
@@ -107,7 +132,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
 
   // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut);
+  const palms = medianPalms(roads, 16, 3.5, keepOut).filter((p) => !blocked(p.x + cx, p.z + cz));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -128,7 +153,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  plantLife(b, () => lifeOf(tile, sets));
+  plantLife(b, life);
   yield 'life';
 }
 

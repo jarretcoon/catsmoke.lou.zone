@@ -1,6 +1,7 @@
 // The four footbridges where Tropicana Avenue crosses Las Vegas Boulevard, at their true place and height. Positions of the walkways, stairs,
 // escalators and lifts are OpenStreetMap's (© OpenStreetMap contributors, ODbL; the footbridge ways and lift nodes of 12-04, in the game's frame).
-// The bridges stand 17 ft (5.2 m) over the road (Nevada DOT, on the 2017 refurbishment), with glass panes along the walkways.
+// The bridges stand 17 ft (5.2 m) over the road (Nevada DOT, on the 2017 refurbishment): silver-grey girders with a line of light along their foot at
+// night, and tempered-glass panes about head high along the walkways (the rebuilt bridges' photographs).
 //
 // The stairs are walkable. The escalators and lifts do not run, so they read as closed: chained off with a sign, the lift doors shut with a sign.
 import * as THREE from 'three';
@@ -13,7 +14,8 @@ export const DECK_TOP = 6.3;
 export const DECK_UNDER = 5.2;
 /** Lou steps up 0.56 m at most; a stair here rises 0.21 m a step. */
 const RISE = DECK_TOP / 30;
-const PARAPET_H = 1.15;
+const PARAPET_H = 1.85;
+const HANDRAIL_H = 1.1;
 
 /** [x0, x1, z0, z1], world metres: axis-aligned, as the real walkways are to within a metre. */
 type Rect = [number, number, number, number];
@@ -142,12 +144,13 @@ function signTexture(b: DistrictBuilder, lines: string[], bg: string, fg: string
 /** Builds the bridges into `b`, whose origin is (ox, oz) in world metres. */
 export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
-  const concrete = std({ color: 0xcfc4ae, roughness: 0.85 });
+  const concrete = std({ color: 0xb4b9bf, roughness: 0.6, metalness: 0.25 });
   const floor = std({ color: 0x8d8579, roughness: 0.9 });
   const steel = std({ color: 0xb9bec4, roughness: 0.35, metalness: 0.7 });
   const dark = std({ color: 0x2a2c30, roughness: 0.7, metalness: 0.3 });
   const glass = std({ color: 0xaac8d6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.3 });
   const rail = std({ color: 0x9a9ea4, roughness: 0.4, metalness: 0.6, emissive: 0xffe2b0, emissiveIntensity: 0.02 });
+  const strip = std({ color: 0x8f959c, roughness: 0.4, emissive: 0xdfeaff, emissiveIntensity: 0.02 }); // the light along the girder's foot
   const chain = std({ color: 0xf2c230, roughness: 0.5 });
   const closed = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ESCALATOR', 'CLOSED'], '#f2c230', '#141414'), roughness: 0.6 }));
   const liftSign = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ELEVATOR', 'OUT OF SERVICE'], '#8c1d18', '#ffffff'), roughness: 0.6 }));
@@ -172,8 +175,10 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
     const w = (t: number) => (along ? len : t);
     const d = (t: number) => (along ? t : len);
     box(concrete, mx, DECK_TOP + 0.12, mz, w(0.18), 0.24, d(0.18));
-    box(glass, mx, DECK_TOP + 0.66, mz, w(0.04), 0.84, d(0.04));
-    box(rail, mx, DECK_TOP + PARAPET_H, mz, w(0.1), 0.08, d(0.1));
+    box(glass, mx, DECK_TOP + (0.24 + PARAPET_H) / 2, mz, w(0.04), PARAPET_H - 0.24, d(0.04));
+    box(steel, mx, DECK_TOP + PARAPET_H, mz, w(0.06), 0.05, d(0.06));
+    box(rail, mx, DECK_TOP + HANDRAIL_H, mz, w(0.1), 0.08, d(0.1));
+    box(strip, mx, DECK_UNDER + 0.14, mz, w(0.24), 0.07, d(0.24)); // on the girder's face, under this run of glass
     const posts = Math.max(1, Math.round(len / 2.4));
     for (let i = 0; i <= posts; i++) {
       const k = i / posts;
@@ -274,4 +279,5 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
   }
   adopt(b, mg.flush(b));
   b.nightGlow(rail, 0.02, 1.1);
+  b.nightGlow(strip, 0.02, 2);
 }
