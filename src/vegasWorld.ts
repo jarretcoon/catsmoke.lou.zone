@@ -240,6 +240,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const sky = new SkyDome(900);
   const skyFrame = {} as SkyFrame; // filled in each frame (below) and handed to the dome and to the mountains
   scene.add(sky.mesh);
+  // the true-size map, on its own or in a district's view beside the old one: thin haze and a dark night sky, so a resort reads at its real distance
+  const trueSize = real || (districtFlag !== null && districtFlag !== 'test' && districtFlag !== 'heavy');
+  if (trueSize) sky.useTrueSizeNight();
   // The PR check pins clear weather and a fixed moon so its views are the same every run.
   const pinned = import.meta.env.MODE === 'check';
   const weather = new Weather(pinned ? { pinned: 'clear' } : {});
@@ -345,7 +348,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     atmosphere.night = night;
 
     cTop.setHex(0x05060f).lerp(tmpC.setHex(0x2b6fd0), day).lerp(tmpC.setHex(0x3a3470), sunset * 0.8);
-    cHorizon.setHex(0x1a1030).lerp(tmpC.setHex(0xbcd8f0), day).lerp(tmpC.setHex(0xff8a4a), sunset);
+    cHorizon.setHex(trueSize ? 0x140f12 : 0x1a1030).lerp(tmpC.setHex(0xbcd8f0), day).lerp(tmpC.setHex(0xff8a4a), sunset);
     // The sun rises in the east, crosses the south and sets over the Spring Mountains; the moon keeps its real phase
     // and its place relative to the sun (world/sunPath.ts). Lighting keeps the sun just above the horizon.
     sunDirAt(phase, sunTrue);
@@ -366,11 +369,11 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     sky.set(skyFrame);
     setMountainsSky(skyFrame);
     fog.color.copy(cHorizon).lerp(cTop, 0.15);
-    // at true size the old haze hides everything past half a mile: in `?map=real` a tower reads at 2 miles by day and its lights at 4 miles by night
-    fog.density = real ? THREE.MathUtils.lerp(REAL_FOG_NIGHT, REAL_FOG_DAY, day) : THREE.MathUtils.lerp(0.0024, 0.0016, day);
+    // at true size the old haze hides everything past half a mile: there a tower reads at 2 miles by day and its lights at 4 miles by night
+    fog.density = trueSize ? THREE.MathUtils.lerp(REAL_FOG_NIGHT, REAL_FOG_DAY, day) : THREE.MathUtils.lerp(0.0024, 0.0016, day);
 
     // At night the Strip lights itself: warm neon bounce from below, violet sky above
-    hemi.color.setHex(0x8a8fe0).lerp(tmpC.setHex(0xdff0ff), day).lerp(tmpC.setHex(0xffb58a), sunset);
+    hemi.color.setHex(trueSize ? 0x74748f : 0x8a8fe0).lerp(tmpC.setHex(0xdff0ff), day).lerp(tmpC.setHex(0xffb58a), sunset);
     hemi.groundColor.setHex(0x7a4a3a).lerp(tmpC.setHex(0x7a6a58), day);
     // The env map (look.ts) now adds sky and neon fill, so the flat hemisphere light steps back:
     // more contrast between lit and shaded sides, deeper night shadows.
