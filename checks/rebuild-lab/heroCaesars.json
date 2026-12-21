@@ -1,0 +1,15 @@
+{
+  "_note": "Caesars Palace at true size (src/districts/heroCaesars*.ts). World metres (x east, y up, z south). front = across the Boulevard, as the reference photos were taken; half-mile views are about 805 m out. The old compressed map still covers this ground until ?map=real.",
+  "views": [
+    {"id":"caesars-front-day","time":"day","at":[45,8,-70],"look":[-260,50,-190],"fov":60},
+    {"id":"caesars-front-night","time":"night","at":[45,8,-70],"look":[-260,50,-190],"fov":60},
+    {"id":"caesars-fountain-day","time":"day","at":[-30,7,-128],"look":[-240,48,-168],"fov":60},
+    {"id":"caesars-air-day","time":"day","at":[60,150,120],"look":[-260,45,-220],"fov":48},
+    {"id":"caesars-half-day","time":"day","at":[520,45,290],"look":[-270,60,-200],"fov":30},
+    {"id":"caesars-half-night","time":"night","at":[520,45,290],"look":[-270,60,-200],"fov":30},
+    {"id":"caesars-colosseum-night","time":"night","at":[-90,9,-290],"look":[-200,20,-334],"fov":55},
+    {"id":"caesars-trevi-day","time":"day","at":[22,4,-470],"look":[-30,13,-470],"fov":64},
+    {"id":"caesars-trevi-night","time":"night","at":[22,4,-470],"look":[-30,13,-470],"fov":64},
+    {"id":"caesars-forum-day","time":"day","at":[40,35,-420],"look":[-200,10,-450],"fov":55}
+  ]
+}
