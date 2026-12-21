@@ -17,6 +17,8 @@ const flag = arg('flag');
 if (!flag) throw new Error('--flag=<district flag> is required (for example s2)');
 const tries = Number(arg('tries', '8'));
 const [ax, az] = arg('at', '-655,5105').split(',').map(Number);
+// where to stand so that the district is not loaded (the Strip's tiles reach the old map's middle)
+const [awayX, awayZ] = arg('away', '10,-60').split(',').map(Number);
 const moving = args.includes('--moving');
 const what = moving ? 'moving' : 'parked';
 
@@ -172,11 +174,11 @@ try {
   }
 
   // away: the district unloads, and its cars leave the list
-  await page.evaluate(() => {
+  await page.evaluate(([x, z]) => {
     const g = window.__game;
     g.resetSim();
-    g.tp(10, 0.3, -60);
-  });
+    g.tp(x, 0.3, z);
+  }, [awayX, awayZ]);
   for (let i = 0; i < 400; i++) {
     const n = await page.evaluate(async () => {
       window.__game.advance(0.5);
