@@ -1,10 +1,10 @@
-// The real Strip blocks (src/world/realBuildings.ts over data/osm/areas/south): pure data in, vertex arrays out, no canvas and no GPU.
+// The real Strip blocks (src/world/realBuildings.ts over data/osm/areas/south and strip): pure data in, vertex arrays out, no canvas and no GPU.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
+import { EXTRAS, RESORTS, TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AREAS = path.join(ROOT, 'data', 'osm', 'areas', 'south');
@@ -69,4 +69,45 @@ test('R4 the geometry is finite, indexed inside its own arrays, and the same eve
     assert.equal(m.col.length, m.pos.length);
     assert.equal(m.uv.length / 2, n);
   }
+});
+
+// north of Harmon (only drawn with ?map=real): the two southern cells that reach there and the middle of the Strip
+const north = new Map();
+for (const [area, pick] of [['south', /n\+02/], ['strip', /^e[+-]/]]) {
+  const dir = path.join(ROOT, 'data', 'osm', 'areas', area);
+  for (const f of fs.readdirSync(dir).filter((f) => pick.test(f)).sort()) for (const a of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).areas) north.set(a.id, a);
+}
+for (const a of EXTRAS) north.set(a.id, a);
+const northPlan = () => plan([...north.values()], (x, z) => x >= -1500 && x < 1300 && z >= -3300 && z < 660, new Set());
+
+test('R5 Harmon to Wynn and Encore: the landmarks stand, at their real heights', () => {
+  const p = northPlan();
+  for (const [id, lo, hi] of [
+    ['way/27831699', 165, 165], // Paris's Eiffel Tower, 540 ft
+    ['synthetic/highroller', 167, 167], // High Roller, 550 ft
+    ['way/976405284', 110, 114], // Sphere, 366 ft
+    ['way/25723909', 150, 158], // Bellagio
+    ['way/205501268', 180, 195], // Wynn, 614 ft
+    ['way/27910891', 188, 196], // Encore, 631 ft
+    ['way/30424125', 190, 200], // Palazzo, 642 ft
+    ['way/134068318', 220, 228], // Fontainebleau, 735 ft
+    ['way/972129019', 200, 210], // Resorts World, 673 ft
+  ]) {
+    const g = groupOf(p, id);
+    assert.ok(g, `${id} is planned`);
+    assert.ok(g.top >= lo && g.top <= hi, `${id} top ${g.top}`);
+  }
+});
+
+test('R6 every resort in the table is an outline in the map data', () => {
+  const known = new Set([...all.map((a) => a.id), ...north.keys()]);
+  assert.deepEqual(Object.keys(RESORTS).filter((id) => !known.has(id)), []);
+});
+
+test('R7 one thin turret does not flatten the outline it stands on (Bellagio)', () => {
+  const g = groupOf(northPlan(), 'way/25723909');
+  // the hotel's own outline (about 9,100 m2) is what stands 120 m high, not only the turret on it
+  const area = (r) => Math.abs(r.reduce((sum, [x, z], i) => sum + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * z, 0)) / 2;
+  const roofs = build([g], [-460, -100]).footprints.filter((f) => f.top >= 119 && f.top <= 121).map((f) => area(f.poly.o));
+  assert.ok(Math.max(0, ...roofs) > 8000, `roof areas at 120 m: ${roofs.map(Math.round)}`);
 });

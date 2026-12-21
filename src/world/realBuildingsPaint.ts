@@ -244,7 +244,7 @@ export interface RealMeshes {
   glowing: Glow[];
 }
 
-/** One mesh per part key ('facade', 'glass', 'trim', 'flood', 'bulbs', 'beam'). `sky` for the skyline district. */
+/** One mesh per part key ('facade', 'glass', 'trim', 'flood', 'bulbs', 'screen', 'beam'). `sky` for the skyline district. */
 export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): RealMeshes {
   const out: RealMeshes = { meshes: [], glowing: [] };
   for (const key of [...parts.keys()].sort()) {
@@ -261,6 +261,11 @@ export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): Real
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, side: THREE.DoubleSide });
       patch(m, sky, true);
       out.glowing.push({ material: m, glow: 2 });
+    } else if (key === 'screen') {
+      // the Sphere's lights: dark studs by day (they read as its lattice), their own colour after dark
+      m = new THREE.MeshStandardMaterial({ color: 0x14161c, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.7, envMapIntensity: 0.3, side: THREE.DoubleSide });
+      patch(m, sky, true);
+      out.glowing.push({ material: m, glow: 1.25 });
     } else if (key === 'flood') {
       // painted metal and stone under floodlights: its own colour, lit softly after dark
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.75, side: THREE.DoubleSide });
