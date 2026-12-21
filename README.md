@@ -256,7 +256,7 @@ and:
 
 **The small run** (`scripts/check-plan.mjs`): a pull request that changes only true-size files (`src/districts/**`, `src/world/realBuildings*`,
 `data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
-about 40 of the postcards) on 2 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any
+about 40 of the postcards) on 3 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any
 other changed file means every view, and a push to `main` always takes every view. What makes the small run safe is the **first-load proof**, part
 of every run: no file the default page loads may hold a true-size source file (from `build-info/`, which the build writes).
 To run either by hand: Actions, "PR checks", "Run workflow" on a branch (`mode`, `lab`, and `break` = a view id to fail on purpose).

@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { TRUE_SIZE_PATHS } from './true-size.mjs';
 
 export const FULL_SHARDS = 10;
-export const GOLDEN_SHARDS = 2;
+export const GOLDEN_SHARDS = 3;
 /** A lab job takes at most this many views; a longer view file is split. */
 export const LAB_VIEWS_PER_JOB = 30;
 

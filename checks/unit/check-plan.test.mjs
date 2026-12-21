@@ -16,7 +16,7 @@ test('a pull request of true-size files takes the small run', () => {
   const p = pr('src/districts/s1Trees.ts', 'checks/unit/x.test.mjs');
   assert.equal(p.mode, 'golden');
   assert.equal(p.count, GOLDEN_SHARDS);
-  assert.deepEqual(p.shards, [1, 2]);
+  assert.deepEqual(p.shards, [1, 2, 3]);
   assert.deepEqual(names(p), ['s1-1', 's1-2', 's1-life']);
   assert.deepEqual(p.lab[1], { flag: 's1', views: 's1', part: '2/2', name: 's1-2' });
 });
