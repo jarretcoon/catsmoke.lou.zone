@@ -33,7 +33,10 @@ const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}
 /** What is built: x from 0.75 mile west of the Boulevard to 0.8 mile east; z from north of Harmon's blocks' start (1,000) to the south end of Mandalay Bay. */
 const X0 = -1200;
 const X1 = 1300;
-const Z_NORTH = 1000;
+/** North of z 1,000 the old map stands, so that stretch (to Harmon Avenue) is built only with `?map=real`. */
+const REAL_MAP = typeof location !== 'undefined' && new URLSearchParams(location.search).get('map') === 'real';
+const Z_NORTH = REAL_MAP ? 660 : 1000;
+const PARK_Z = 1000;
 const TROPICANA_Z = 1557;
 const Z_SOUTH = 3150;
 /** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
@@ -50,9 +53,10 @@ interface Box {
 }
 /** `floor` is the paving the tile lays; S1 lays its own under its box, except that the resort lots are paved over it. */
 const TILES: { id: string; box: Box; floor: Box }[] = [
-  ['trop-w', X0, -460, Z_NORTH, TROPICANA_Z],
-  ['trop', -460, 440, Z_NORTH, TROPICANA_Z],
-  ['trop-e', 440, X1, Z_NORTH, TROPICANA_Z],
+  ...(REAL_MAP ? ([['cc-w', X0, -460, Z_NORTH, PARK_Z], ['cc', -460, 440, Z_NORTH, PARK_Z], ['cc-e', 440, X1, Z_NORTH, PARK_Z]] as const) : []),
+  ['trop-w', X0, -460, PARK_Z, TROPICANA_Z],
+  ['trop', -460, 440, PARK_Z, TROPICANA_Z],
+  ['trop-e', 440, X1, PARK_Z, TROPICANA_Z],
   ['nw', X0, -460, TROPICANA_Z, S1_NORTH],
   ['n', -460, 440, TROPICANA_Z, S1_NORTH],
   ['ne', 440, X1, TROPICANA_Z, S1_NORTH],
@@ -64,7 +68,7 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
   return { id: `strip-${id}`, box, floor: id === 's' ? { ...box, x1: -45 } : box };
 });
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
-const COST: Record<string, [number, number]> = { 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
+const COST: Record<string, [number, number]> = { 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
 const SKYLINE_ID = 'strip-skyline';
 const SKYLINE_BOX: Box = { x0: X0, x1: X1, z0: Z_NORTH, z1: 5700 };
 
@@ -244,7 +248,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
   };
-  add(SKYLINE_ID, SKYLINE_BOX, { vertices: 67000, geometryMB: 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
+  add(SKYLINE_ID, SKYLINE_BOX, { vertices: REAL_MAP ? 105000 : 67000, geometryMB: REAL_MAP ? 5 : 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
   for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin));
   return [...boulevard, ...ids];
 }

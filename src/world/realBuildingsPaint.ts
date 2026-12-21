@@ -58,6 +58,15 @@ function paintStrip(kind: Strip, day: Rect, night: Rect): void {
       if (lit(key, 0.13)) night(x + 0.25, y + 1, 1.1, 1.5, warm(key));
     });
     for (let y = 0; y < hM; y += 3.3) day(0, y, uM, 0.75, '#697276');
+  } else if (kind === 'checker') {
+    // Veer: tall panes of yellow and dark glass, out of step floor by floor
+    day(0, 0, uM, hM, '#3c4248');
+    bays(1.5, 3.3, (x, y, key) => {
+      day(x, y, 1.5, 3.3, pick(key, ['#f0c81e', '#e3b714', '#d4ac22', '#3a4148', '#59626b', '#98a0a8']));
+      day(x, y, 0.08, 3.3, '#22262b');
+      if (lit(key, 0.14)) night(x + 0.2, y + 0.8, 1.1, 1.8, warm(key));
+    });
+    for (let y = 0; y < hM; y += 3.3) day(0, y, uM, 0.35, '#2a2e33');
   } else if (kind === 'bronze') {
     day(0, 0, uM, hM, '#3a2b1f');
     bays(1.6, 3.3, (x, y, key) => {
