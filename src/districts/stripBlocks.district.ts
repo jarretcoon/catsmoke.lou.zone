@@ -23,6 +23,7 @@ import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
 import { register as registerFlamingo } from './heroFlamingo.district.ts';
+import { register as registerGuitar } from './heroGuitar.district.ts';
 import { register as registerLinq } from './heroLinq.district.ts';
 import { register as registerIsland } from './heroTreasureIsland.district.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -269,7 +270,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const d = await data();
   const boulevard = asked ? await registerBoulevard(registry) : [];
   // the hand-built landmarks among these blocks (heroIds.ts) stand in the northern stretch
-  const heroes = REAL_MAP ? [...(await registerLinq(registry)), ...(await registerCityCenter(registry)), ...(await registerFlamingo(registry)), ...(await registerIsland(registry))] : [];
+  const heroes = REAL_MAP ? [...(await registerLinq(registry)), ...(await registerCityCenter(registry)), ...(await registerFlamingo(registry)), ...(await registerIsland(registry)), ...(await registerGuitar(registry))] : [];
   const add = (id: string, box: Box, estimate: { vertices: number; geometryMB: number; canvasMB: number }, fn: (b: DistrictBuilder, origin: [number, number]) => Generator<string, void, void>): void => {
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
