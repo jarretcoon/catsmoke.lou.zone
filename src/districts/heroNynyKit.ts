@@ -97,7 +97,7 @@ export interface FacadeStyle {
   wall: string;
   glass: string;
   trim: string;
-  pattern: 'punched' | 'piers' | 'ribbon' | 'curtain' | 'fins' | 'deco' | 'stone' | 'deck';
+  pattern: 'punched' | 'piers' | 'ribbon' | 'curtain' | 'fins' | 'deco' | 'stone' | 'deck' | 'arch';
   bayW: number;
   floorH: number;
   lit: number;
@@ -175,6 +175,29 @@ function paintTile(s: FacadeStyle, rand: () => number, c: CanvasRenderingContext
         c.fillRect(x + 8, y + 2, 16, 5);
         c.fillRect(x + 12, y + 0, 8, 3);
         window(x + 9, y + 8, 14, 22, lit, t);
+      } else if (s.pattern === 'arch') {
+        // one round-headed window a bay
+        const head = (g: CanvasRenderingContext2D) => {
+          g.beginPath();
+          g.arc(x + 16, y + 13, 8, Math.PI, 0);
+          g.lineTo(x + 24, y + 30);
+          g.lineTo(x + 8, y + 30);
+          g.closePath();
+          g.fill();
+        };
+        c.strokeStyle = s.trim;
+        c.lineWidth = 3;
+        c.beginPath();
+        c.arc(x + 16, y + 13, 10, Math.PI, 0);
+        c.stroke();
+        c.fillStyle = s.glass;
+        head(c);
+        if (lit) {
+          e.fillStyle = warm;
+          head(e);
+        }
+        c.fillStyle = s.trim;
+        c.fillRect(x, y + 30, CELL, 2);
       } else if (s.pattern === 'stone') {
         c.strokeStyle = 'rgba(0,0,0,0.18)';
         c.lineWidth = 1;
