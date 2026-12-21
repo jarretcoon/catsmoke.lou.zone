@@ -11,6 +11,11 @@ import { hashString, makeRng } from '../streaming/rng.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { LOT_MIN_M2 } from './s1LotSelect.ts';
 import type { Lamp } from './s1LotSelect.ts';
+import { ISLAND_LEN_M, ISLAND_WID_M, roadDistance } from './s2LotTreeSelect.ts';
+import type { LotTree, RoadChunk } from './s2LotTreeSelect.ts';
+
+export { roadDistance };
+export type { RoadChunk };
 
 /** The painted stalls: 2.7 m across, 5.2 m deep, a double row of them either side of the line at v = 0, one double row every 18 m across the lot. */
 export const STALL_W_M = 2.7;
@@ -56,10 +61,8 @@ export interface Keepout {
   yaw?: number;
 }
 
-/** Anything with road ways in world metres (the district's road chunks). */
-export interface RoadChunk {
-  ways: readonly { pts: readonly (readonly [number, number])[] }[];
-}
+/** The landscape islands as things the cars keep clear of. */
+export const islandKeepouts = (trees: readonly LotTree[]): Keepout[] => trees.map((t) => ({ x: t.x, z: t.z, len: ISLAND_LEN_M, wid: ISLAND_WID_M, yaw: t.yaw }));
 
 const edgeDistance = (ring: Ring, x: number, z: number): number => {
   let best = Infinity;
@@ -80,26 +83,6 @@ const ringArea = (r: Ring): number => {
   for (let i = 0; i < r.length; i++) s += r[i][0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * r[i][1];
   return Math.abs(s) / 2;
 };
-
-/** The distance from a point to the nearest road centreline (Infinity with none). */
-export function roadDistance(roads: readonly RoadChunk[], x: number, z: number): number {
-  let best = Infinity;
-  for (const c of roads) {
-    for (const w of c.ways) {
-      for (let i = 0; i + 1 < w.pts.length; i++) {
-        const [ax, az] = w.pts[i];
-        const [bx, bz] = w.pts[i + 1];
-        const dx = bx - ax;
-        const dz = bz - az;
-        const len2 = dx * dx + dz * dz;
-        const t = len2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0;
-        const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
-        if (d < best) best = d;
-      }
-    }
-  }
-  return best;
-}
 
 /** The four corners of a car (a box `len` x `wid` about (x, z), its length along heading `yaw`), world metres. */
 export function carCorners(x: number, z: number, yaw: number, len: number, wid: number): Array<[number, number]> {

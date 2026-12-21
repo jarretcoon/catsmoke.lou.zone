@@ -36,7 +36,7 @@ import { plantLotLamps } from './s1LotLights.ts';
 import { lotTreesIn } from './s2LotTreeSelect.ts';
 import { plantLotTrees } from './s2LotTrees.ts';
 import { plantLotCars } from './s2LotCars.ts';
-import { lotCarsIn } from './s2LotCarSelect.ts';
+import { islandKeepouts, lotCarsIn } from './s2LotCarSelect.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
 import { plantStrings } from './s2Strings.ts';
@@ -183,10 +183,11 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'lot lamps';
 
   // the car parks' landscape islands with a shade tree, on the painted double-row lines (s2LotTreeSelect.ts), clear of the lamps, buildings and roads
-  plantLotTrees(b, lotTreesIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, isTownSquare));
+  const lotTrees = lotTreesIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, isTownSquare);
+  plantLotTrees(b, lotTrees);
   yield 'lot trees';
   // and the stalls painted in them are not empty: cars by rule in the real mix of bodies and colours, thickest by the shops (s2LotCarSelect.ts)
-  plantLotCars(b, lotCarsIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, [], isTownSquare));
+  plantLotCars(b, lotCarsIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, islandKeepouts(lotTrees), isTownSquare));
   yield 'lot cars';
 }
 

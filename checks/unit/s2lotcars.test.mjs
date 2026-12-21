@@ -9,7 +9,8 @@ import { isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { lotLampsIn } from '../../src/districts/s1LotSelect.ts';
 import { tileOf, S2_IDS } from '../../src/districts/s2Frontage.ts';
 import { withTraced } from '../../src/districts/s2Places.ts';
-import { CAR_BUILDING_M, CAR_EDGE_M, CAR_ROAD_M, COLORS, KIND_LEN_M, KIND_SHARE, KIND_WID_M, ROW_PITCH_M, STALL_MID_M, STALL_W_M, VAN_COLOR, carCorners, lotCarsIn, roadDistance } from '../../src/districts/s2LotCarSelect.ts';
+import { islandKeepouts, CAR_BUILDING_M, CAR_EDGE_M, CAR_ROAD_M, COLORS, KIND_LEN_M, KIND_SHARE, KIND_WID_M, ROW_PITCH_M, STALL_MID_M, STALL_W_M, VAN_COLOR, carCorners, lotCarsIn, roadDistance } from '../../src/districts/s2LotCarSelect.ts';
+import { lotTreesIn } from '../../src/districts/s2LotTreeSelect.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const lot = (id, ring, holes = []) => ({ id, k: 'parking', cls: 'surface', tags: {}, polys: [{ o: ring, h: holes }] });
@@ -95,8 +96,18 @@ test('S2-W5 the real Town Square: well over a thousand cars in the two districts
     const t = tileOf(i);
     const o = { x: (t.x0 + t.x1) / 2, z: (t.z0 + t.z1) / 2 };
     const lamps = lotLampsIn(t, o, areas, isTownSquare);
-    const list = lotCarsIn(t, o, areas, roads, lamps, [], isTownSquare);
-    assert.deepEqual(list, lotCarsIn(t, o, areas, roads, lamps, [], isTownSquare), 'deterministic');
+    const islands = islandKeepouts(lotTreesIn(t, o, areas, roads, lamps, isTownSquare));
+    const list = lotCarsIn(t, o, areas, roads, lamps, islands, isTownSquare);
+    assert.deepEqual(list, lotCarsIn(t, o, areas, roads, lamps, islands, isTownSquare), 'deterministic');
+    // no car stands on a tree's island: no corner of either inside the other
+    for (const c of list) {
+      const car = carCorners(c.x, c.z, c.yaw, KIND_LEN_M[c.kind], KIND_WID_M[c.kind]);
+      for (const k of islands) {
+        if (Math.hypot(k.x - c.x, k.z - c.z) > 8) continue;
+        const island = carCorners(k.x, k.z, Math.PI / 2 - k.yaw, k.len, k.wid);
+        assert.ok(!car.some((p) => inRing(p, island)) && !island.some((p) => inRing(p, car)), 'clear of every island');
+      }
+    }
     total += list.length;
     for (const c of list) {
       assert.ok(roadDistance(roads, c.x + o.x, c.z + o.z) >= CAR_ROAD_M, 'clear of every road');
@@ -104,7 +115,7 @@ test('S2-W5 the real Town Square: well over a thousand cars in the two districts
       assert.ok(c.kind >= 0 && c.kind <= 2 && Number.isFinite(c.yaw));
     }
   }
-  assert.ok(total >= 1500 && total <= 2300, `${total} cars: the two districts as the game builds them (1,880 on 12-10: the far-car list gains this many)`);
+  assert.ok(total >= 1200 && total <= 1900, `${total} cars: the two districts as the game builds them (1,485 on 12-21 with the tree islands kept clear: the far-car list gains this many)`);
 });
 
 test('S2-W6 the choosing half is pure, the building half uses the car kit (no new model, no picture) and the district plants them', () => {
@@ -116,6 +127,7 @@ test('S2-W6 the choosing half is pure, the building half uses the car kit (no ne
   assert.match(planter, /getCarGeos\(\)/, 'the Strip\'s own car kit');
   const district = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2TownSquare.district.ts'), 'utf8');
   assert.match(district, /plantLotCars\(b, lotCarsIn\(/, 'the district plants them');
+  assert.match(district, /islandKeepouts\(lotTrees\)/, 'and keeps them off the tree islands');
 });
 
 test('S2-W7 every parked car is a REAL car: a far car of the game\'s list that [G] takes (no lookalike), and a district\'s cars leave the list when it unloads', async () => {
