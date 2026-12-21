@@ -45,9 +45,23 @@ export const STRIP_TILES: readonly StripTile[] = STRIP_Z.flatMap(([z0, z1], row)
 let loaded: Promise<Chunk[]> | null = null;
 const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())));
 
+/** How far past its own edges a tile reads the map. */
+const REACH = 250;
+
+/** The part of the chunks within reach of a tile. The road generator's cost grows with the square of what it is given: all of the south data was
+ *  seconds a tile (a freeze each time one streamed in), this is tens of milliseconds, with the same roads out. */
+export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
+  const x0 = tile.x0 - REACH;
+  const x1 = tile.x1 + REACH;
+  const z0 = tile.z0 - REACH;
+  const z1 = tile.z1 + REACH;
+  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => pts.some(([x]) => x >= x0) && pts.some(([x]) => x <= x1) && pts.some(([, z]) => z >= z0) && pts.some(([, z]) => z <= z1);
+  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
+}
+
 export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   const origin = { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 };
-  return buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: sets }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin });
+  return buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin });
 }
 
 const holdsBridges = (tile: StripTile): boolean => DECKS.every((d) => d[0] >= tile.x0 && d[1] <= tile.x1 && d[2] >= tile.z0 && d[3] <= tile.z1);
@@ -72,7 +86,7 @@ export function inALane(lanes: LifePaths['lanes']): (x: number, z: number) => bo
 
 /** The lanes and sidewalks of a tile, plus the walkways over the footbridges where they stand. */
 export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
-  const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } });
   if (holdsBridges(tile)) {
     DECKS.slice(0, 4).forEach(([x0, x1, z0, z1], i) => {
       const alongX = x1 - x0 > z1 - z0;
