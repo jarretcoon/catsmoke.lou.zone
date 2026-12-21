@@ -1,5 +1,5 @@
 // The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road past Encore: roads, curbs, sidewalks, medians, signals,
-// lamps and the footbridges. The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
+// lamps, the footbridges and the street furniture (stripStreet.ts). The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
 // stripBlocks' (another file). Half-mile tiles; the southern edge is S1's northern one (z 2300), so a lane runs on from one into the other.
 //
 // `?district=stripRoads` registers S1 as well, so the drive up the Boulevard from the Welcome sign has road all the way.
@@ -23,6 +23,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
+import { blades, curbSpots, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -186,6 +187,11 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     adopt(b, mg.flush(b));
   }
   yield 'palms';
+
+  const near = localChunks(tile, sets);
+  const spots = curbSpots(roads, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), cx, cz);
+  yield 'street';
 
   plantLife(b, life);
   yield 'life';

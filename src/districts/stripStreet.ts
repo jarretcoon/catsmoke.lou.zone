@@ -1,0 +1,302 @@
+// The street furniture of the true-size Boulevard (MAP-FIRST, 12-21): the dark green bollards with two white bands that line the Strip's curbs, the black
+// rail at the corners that have footbridges (so people use them), green street-name signs on the signal mast arms, and shrubs in the planted medians.
+// Placement is worked out from the generator's own surfaces; all coordinates below are district-local unless they say world.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { Chunk, District } from '../world/roadGen.ts';
+import { Merger } from '../world/southKit.ts';
+import { adopt } from './s1Welcome.ts';
+import { hash32 } from '../world/hash.ts';
+import type { Rect } from './s1Median.ts';
+import { BRIDGE_SETS } from './stripBridges.ts';
+
+/** A point on a curb, just off the carriageway, with the road's direction there. */
+export interface CurbSpot {
+  x: number;
+  y: number;
+  z: number;
+  ux: number;
+  uz: number;
+  /** Which curb run it belongs to and its place in it: rail panels join neighbours of one run. */
+  run: string;
+  k: number;
+}
+
+/** Curb points are taken this far apart; a bollard stands at every second one. */
+export const CURB_STEP = 1.2;
+/** From the carriageway's edge to the post's middle. */
+const OUT = 0.45;
+/** Nothing stands where the curb point, or the curb this far before or after it, is on a road: that leaves the mouths of side streets and the corners open. */
+const MOUTH = 2.5;
+/** Curbs this near a footbridge's end have the rail instead of bollards. */
+const RAIL_R = 34;
+
+const BOULEVARD = /las vegas boulevard/i;
+const CROSS = /(tropicana|harmon|flamingo|spring mountain|sands|desert inn|d\.i\.|park) /i;
+
+const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m.startsWith('road/');
+
+/** Whether a district-local point is on one of the surfaces `take` accepts: the generator's own triangles, filed in squares so that a few thousand
+ *  questions a tile cost a few milliseconds. */
+function roadGrid(d: District, take: (material: string) => boolean): (x: number, z: number) => boolean {
+  const CELL = 6;
+  const cells = new Map<number, number[][]>();
+  const key = (i: number, j: number) => i * 4096 + j;
+  for (const p of d.parts) {
+    if (!take(p.material)) continue;
+    const v = p.positions;
+    const ix = p.indices;
+    for (let n = 0; n + 2 < ix.length; n += 3) {
+      const t = [0, 1, 2].flatMap((c) => [v[ix[n + c] * 3], v[ix[n + c] * 3 + 2]]);
+      for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++)
+        for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
+          const list = cells.get(key(i, j));
+          if (list) list.push(t);
+          else cells.set(key(i, j), [t]);
+        }
+    }
+  }
+  return (x, z) =>
+    !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some(([ax, az, bx, bz, cx, cz]) => {
+      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
+      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    });
+}
+
+/** The curbs of the Boulevard and its big cross streets: the right-hand edge of a one-way carriageway, both edges of a two-way road. */
+export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {
+  const ways = new Map(sets.flatMap((c) => c.ways).map((w) => [w.id, w]));
+  const onRoad = roadGrid(d, (m) => m === 'median' || carriageway(m));
+  const out: CurbSpot[] = [];
+  for (const p of d.parts) {
+    if (!p.material.startsWith('road/')) continue;
+    const way = ways.get(Number(p.id.split('/')[1]));
+    const name = String((way?.tags as Record<string, string> | undefined)?.name ?? '');
+    if (!way || !(BOULEVARD.test(name) || CROSS.test(name))) continue;
+    const v = p.positions;
+    const n = Math.floor(v.length / 6); // sections: the two edges
+    const oneway = (way.tags as Record<string, string>).oneway === 'yes';
+    for (const side of oneway ? [1] : [1, -1]) {
+      let walked = 0;
+      let k = 0;
+      for (let i = 0; i + 1 < n; i++) {
+        // this side's edge of the two sections: the vertex to the right (or left) of the way the road runs
+        const tx0 = (v[(i + 1) * 6] + v[(i + 1) * 6 + 3] - v[i * 6] - v[i * 6 + 3]) / 2;
+        const tz0 = (v[(i + 1) * 6 + 2] + v[(i + 1) * 6 + 5] - v[i * 6 + 2] - v[i * 6 + 5]) / 2;
+        const len = Math.hypot(tx0, tz0);
+        if (len < 1e-3) continue;
+        const ux = tx0 / len;
+        const uz = tz0 / len;
+        const edge = (j: number) => {
+          const first = ((v[j * 6] - v[j * 6 + 3]) * -uz + (v[j * 6 + 2] - v[j * 6 + 5]) * ux) * side > 0;
+          const a = j * 6 + (first ? 0 : 3);
+          const o = j * 6 + (first ? 3 : 0);
+          const w = Math.hypot(v[a] - v[o], v[a + 2] - v[o + 2]) || 1;
+          return { x: v[a], y: v[a + 1], z: v[a + 2], nx: (v[a] - v[o]) / w, nz: (v[a + 2] - v[o + 2]) / w };
+        };
+        const a = edge(i);
+        const c = edge(i + 1);
+        const run = Math.hypot(c.x - a.x, c.z - a.z);
+        while (k * CURB_STEP <= walked + run && run > 0) {
+          const f = Math.max(0, (k * CURB_STEP - walked) / run);
+          const x = a.x + (c.x - a.x) * f + (a.nx + (c.nx - a.nx) * f) * OUT;
+          const z = a.z + (c.z - a.z) * f + (a.nz + (c.nz - a.nz) * f) * OUT;
+          const clear = !onRoad(x, z) && !onRoad(x + ux * MOUTH, z + uz * MOUTH) && !onRoad(x - ux * MOUTH, z - uz * MOUTH) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+          if (clear) out.push({ x, y: a.y + (c.y - a.y) * f, z, ux, uz, run: `${p.id}|${side}`, k });
+          k++;
+        }
+        walked += run;
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether a district-local point is near a footbridge (district origin (ox, oz) in world metres). */
+export function atABridge(x: number, z: number, ox: number, oz: number): boolean {
+  const wx = x + ox;
+  const wz = z + oz;
+  return BRIDGE_SETS.some((s) => s.decks.some((d) => Math.hypot(wx - d.a[0], wz - d.a[1]) < RAIL_R || Math.hypot(wx - d.b[0], wz - d.b[1]) < RAIL_R));
+}
+
+/** "West Flamingo Road" as the blue-collar green blade says it: "Flamingo Rd". */
+export function bladeName(name: string): string {
+  return name
+    .replace(/^(North|South|East|West) /, '')
+    .replace(/\bRoad$/, 'Rd')
+    .replace(/\bAvenue$/, 'Ave')
+    .replace(/\bBoulevard$/, 'Blvd')
+    .replace(/\bDrive$/, 'Dr')
+    .replace(/\bStreet$/, 'St')
+    .replace(/\bLane$/, 'Ln')
+    .replace('Wilbur Clark D.I. Rd', 'Desert Inn Rd');
+}
+
+export interface Blade {
+  x: number;
+  y: number;
+  z: number;
+  /** Width, and the unit vector it faces (back along the approach). */
+  w: number;
+  face: [number, number];
+  name: string;
+}
+
+/** One street-name blade for each signal mast arm, naming the named road that crosses under it. */
+export function blades(d: District, sets: Chunk[], ox: number, oz: number): Blade[] {
+  const named = sets.flatMap((c) => c.ways).filter((w) => w.k === 'road' && (w.tags as Record<string, string>).name && /primary|secondary|tertiary/.test(w.cls));
+  const out: Blade[] = [];
+  for (const e of d.entities) {
+    if (e.kind !== 'signal' || !e.heads) continue;
+    const at = e.at as [number, number, number];
+    const face = e.face as [number, number];
+    const far = (e.heads as [number, number, number][])[2];
+    const arm = Math.hypot(far[0] - at[0], far[2] - at[2]) / 0.95;
+    let best = 45;
+    let name = '';
+    for (const w of named) {
+      for (let i = 0; i + 1 < w.pts.length; i++) {
+        const [ax, az] = w.pts[i];
+        const dx = w.pts[i + 1][0] - ax;
+        const dz = w.pts[i + 1][1] - az;
+        const l = Math.hypot(dx, dz) || 1;
+        if (Math.abs((dx * face[0] + dz * face[1]) / l) > 0.7) continue; // runs the way the driver is going: not the cross street
+        const t = Math.max(0, Math.min(1, ((at[0] - ax) * dx + (at[2] - az) * dz) / (l * l)));
+        const dist = Math.hypot(at[0] - ax - dx * t, at[2] - az - dz * t);
+        if (dist < best) {
+          best = dist;
+          name = bladeName((w.tags as Record<string, string>).name);
+        }
+      }
+    }
+    const width = Math.min(2.4, arm * 0.27);
+    if (!name || width < 1.2) continue;
+    const ux = (far[0] - at[0]) / (arm * 0.95);
+    const uz = (far[2] - at[2]) / (arm * 0.95);
+    // between the first and second heads, hung from the arm
+    out.push({ x: at[0] + ux * arm * 0.5 - ox, y: at[1] + 5.62, z: at[2] + uz * arm * 0.5 - oz, w: width, face, name });
+  }
+  return out;
+}
+
+export interface Shrub {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  tone: number;
+}
+
+/** Low planting down the median bands, staggered about their middle, never over a carriageway (where two run close, one's median can lie under the other). */
+export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 2.6): Shrub[] {
+  const out: Shrub[] = [];
+  const onCar = roadGrid(d, carriageway);
+  for (const p of d.parts) {
+    if (p.material !== 'median') continue;
+    const v = p.positions;
+    const n = Math.floor(v.length / 6);
+    let walked = 0;
+    let k = 0;
+    for (let i = 0; i + 1 < n; i++) {
+      const mid = (j: number) => ({ x: (v[j * 6] + v[j * 6 + 3]) / 2, y: (v[j * 6 + 1] + v[j * 6 + 4]) / 2, z: (v[j * 6 + 2] + v[j * 6 + 5]) / 2, w: Math.hypot(v[j * 6] - v[j * 6 + 3], v[j * 6 + 2] - v[j * 6 + 5]) });
+      const a = mid(i);
+      const c = mid(i + 1);
+      const run = Math.hypot(c.x - a.x, c.z - a.z);
+      while (run > 0 && (k + 0.5) * spacing <= walked + run) {
+        const f = Math.max(0, ((k + 0.5) * spacing - walked) / run);
+        const seed = hash32(`${p.id}~${k}`);
+        const w = a.w + (c.w - a.w) * f;
+        const r = Math.min(0.55, 0.3 + (seed % 100) / 320);
+        const off = (((seed >>> 8) % 100) / 100 - 0.5) * Math.max(0, w - 2 * r - 0.3);
+        const x = a.x + (c.x - a.x) * f - ((c.z - a.z) / run) * off;
+        const z = a.z + (c.z - a.z) * f + ((c.x - a.x) / run) * off;
+        k++;
+        if (w < 1.3 || (seed >>> 16) % 5 === 0 || [-r, 0, r].some((q) => onCar(x + q, z) || onCar(x, z + q)) || keepOut.some((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) continue;
+        out.push({ x, y: a.y + (c.y - a.y) * f, z, r, tone: (seed >>> 4) % 3 });
+      }
+      walked += run;
+    }
+  }
+  return out;
+}
+
+/** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
+export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], ox: number, oz: number): void {
+  const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
+  const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
+  const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
+  const iron = std({ color: 0x141518, roughness: 0.6, metalness: 0.5 });
+  const greens = [0x3f5f2c, 0x5d7a35, 0x7d8d52].map((color) => std({ color, roughness: 1, flatShading: true }));
+  const mg = new Merger();
+
+  const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
+  spots.forEach((s, i) => {
+    const next = spots[i + 1];
+    if (rail[i]) {
+      const joined = next && rail[i + 1] && next.run === s.run && next.k === s.k + 1;
+      mg.box(iron, s.x, s.y + 0.56, s.z, 0.07, 1.12, 0.07);
+      if (!joined) return;
+      const dx = next.x - s.x;
+      const dz = next.z - s.z;
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      for (const h of [1.06, 0.22]) mg.box(iron, s.x + dx / 2, s.y + h, s.z + dz / 2, 0.05, 0.06, len, yaw);
+      for (let q = 1; q < 6; q++) mg.box(iron, s.x + (dx * q) / 6, s.y + 0.64, s.z + (dz * q) / 6, 0.025, 0.84, 0.025, yaw);
+      // one box for a panel that runs nearly along x or z, two small ones for a slanted one, so that it is still a thin wall
+      if (Math.min(Math.abs(dx), Math.abs(dz)) < 0.2) b.collider(Math.min(s.x, next.x) - 0.08, Math.max(s.x, next.x) + 0.08, Math.min(s.z, next.z) - 0.08, Math.max(s.z, next.z) + 0.08, s.y, s.y + 1.1, true);
+      else for (const f of [0.25, 0.75]) b.collider(s.x + dx * f - 0.3, s.x + dx * f + 0.3, s.z + dz * f - 0.3, s.z + dz * f + 0.3, s.y, s.y + 1.1, true);
+      return;
+    }
+    if (s.k % 2) return;
+    const body = new THREE.CylinderGeometry(0.11, 0.125, 1.0, 6);
+    mg.at(post, body, s.x, s.y + 0.5, s.z);
+    for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);
+    b.collider(s.x - 0.13, s.x + 0.13, s.z - 0.13, s.z + 0.13, s.y, s.y + 1.0, true);
+  });
+
+  const faces = new Map<string, THREE.Material>();
+  for (const sign of signs) {
+    let m = faces.get(sign.name);
+    if (!m) faces.set(sign.name, (m = std({ map: nameTexture(b, sign.name), roughness: 0.5, emissive: 0xffffff, emissiveIntensity: 0 })));
+    const yaw = Math.atan2(sign.face[0], sign.face[1]);
+    for (const turn of [0, Math.PI]) {
+      // both sides read the right way round
+      const g = new THREE.PlaneGeometry(sign.w, 0.56);
+      mg.at(m, g, sign.x + (turn ? -1 : 1) * sign.face[0] * 0.02, sign.y, sign.z + (turn ? -1 : 1) * sign.face[1] * 0.02, yaw + turn);
+    }
+  }
+
+  const bush = new THREE.IcosahedronGeometry(1, 0);
+  for (const s of shrubs) {
+    const g = bush.clone();
+    g.scale(s.r, s.r * 0.75, s.r);
+    mg.at(greens[s.tone], g, s.x, s.y + s.r * 0.5, s.z, (s.x * 7 + s.z * 3) % 6.28);
+  }
+  bush.dispose();
+
+  const meshes = mg.flush(b);
+  for (const mesh of meshes) mesh.castShadow = false;
+  adopt(b, meshes);
+  b.nightGlow(band, 0.02, 0.7); // reflective tape catches headlights
+}
+
+/** A green blade with the street's name in white, as wide as it is read. */
+function nameTexture(b: DistrictBuilder, name: string): THREE.Texture {
+  const canvas = b.res.canvas(512, 120);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = '#0b6b43';
+  g.fillRect(0, 0, 512, 120);
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 6;
+  g.strokeRect(6, 6, 500, 108);
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold 66px Arial, sans-serif';
+  g.fillText(name, 256, 64, 470);
+  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
