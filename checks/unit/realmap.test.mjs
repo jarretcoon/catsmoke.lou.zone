@@ -11,7 +11,7 @@ test('only ?map=real turns the true-size map on', () => {
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
-  assert.deepEqual(REAL_PLACES.map((p) => p.id), ['sign', 'mandalay', 'luxor', 'tropicana', 'parkmgm', 'townsquare']);
+  assert.deepEqual(REAL_PLACES.map((p) => p.id), ['sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'townsquare']);
   for (const p of REAL_PLACES) {
     const d = Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]);
     assert.ok(d > 4 && d < 20, `${p.id}: car ${d.toFixed(1)} m from Lou`);

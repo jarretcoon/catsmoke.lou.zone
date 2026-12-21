@@ -8,20 +8,29 @@ export function isRealMap(search: string): boolean {
 
 export interface RealPlace {
   readonly id: string;
-  /** Where Lou stands (metres, the frame of src/realScale.ts). He faces north. */
+  /** Where Lou stands (metres, the frame of src/realScale.ts). */
   readonly lou: readonly [x: number, z: number];
+  /** Which way he faces at the start, so that the landmark is in front of him. */
+  readonly face: number;
   /** A car he can take, facing north. */
   readonly car: readonly [x: number, z: number];
 }
 
+const NORTH = Math.PI;
+const EAST = Math.PI / 2;
+const WEST = -Math.PI / 2;
+
 // North is -z. The Boulevard's northbound lanes are the east pair; the spots are read off data/osm/chunks/south.
 export const REAL_PLACES: readonly RealPlace[] = [
-  { id: 'sign', lou: [-8, 3660], car: [9, 3668] },
-  { id: 'mandalay', lou: [5, 2548], car: [-2, 2552] },
-  { id: 'luxor', lou: [2.5, 2150], car: [-4.5, 2154] },
-  { id: 'tropicana', lou: [0, 1550], car: [-7, 1554] },
-  { id: 'parkmgm', lou: [3, 1346], car: [-3.5, 1350] },
-  { id: 'townsquare', lou: [-350, 5160], car: [-345, 5164] },
+  { id: 'sign', lou: [-8, 3660], face: NORTH, car: [9, 3668] },
+  { id: 'mandalay', lou: [5, 2548], face: WEST, car: [-2, 2552] },
+  { id: 'luxor', lou: [2.5, 2150], face: WEST, car: [-4.5, 2154] },
+  { id: 'excalibur', lou: [2.5, 1779], face: WEST, car: [-7, 1783] },
+  { id: 'tropicana', lou: [0, 1550], face: NORTH, car: [-7, 1554] },
+  { id: 'nyny', lou: [3, 1430], face: WEST, car: [-6, 1434] },
+  { id: 'mgm', lou: [-48, 1420], face: EAST, car: [-38, 1424] },
+  { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [-3.5, 1134] },
+  { id: 'townsquare', lou: [-350, 5160], face: NORTH, car: [-345, 5164] },
 ];
 
 /** The place `&at=` names (any case); the Welcome sign when it names none. */

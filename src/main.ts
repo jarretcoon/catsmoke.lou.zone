@@ -220,6 +220,9 @@ for (const step of crowd.buildSteps()) {
 await tailStep();
 const smokeSystem = new SmokeSystem(scene);
 const minimap = new Minimap(world.mapFeatures);
+// `?map=real` has no drawn map yet: no empty radar on the screen (src/phone.ts leaves its Map app out too)
+const NO_MAP = isRealMap(location.search);
+if (NO_MAP) $('minimap').hidden = true;
 const props = new PropPhysics();
 props.register(world.props);
 const driving = new PlayerDriving();
@@ -1094,7 +1097,8 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
     catHolder.position.copy(world.spawn);
     landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
-    camYaw = 0;
+    // behind him when `?map=real` starts him facing a landmark; 0 as before for every other start
+    camYaw = isRealMap(location.search) ? world.spawnYaw - Math.PI : 0;
     world.setTimePreset('night');
     S.timePreset = 'night';
     S.position = [world.spawn.x, world.spawn.y, world.spawn.z];
@@ -1899,6 +1903,10 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyM': {
       statsNote('feat', 'map');
+      if (NO_MAP) {
+        showToast('No map of the true-size Strip yet.');
+        break;
+      }
       const label = minimap.cycle();
       const map = $('minimap');
       // on a portrait phone the map lives in Lou's phone (CSS hides the radar): say so instead of naming a size nobody can see

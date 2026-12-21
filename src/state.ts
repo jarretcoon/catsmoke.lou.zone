@@ -174,9 +174,9 @@ export const localSaveBackend: SaveBackend = {
       const state = migrate(JSON.parse(raw));
       // `&at=<place>` puts him there, whether he starts anew or continues
       if (REAL && state && new URLSearchParams(location.search).has('at')) {
-        const [x, z] = placeFor(location.search).lou;
-        state.position = [x, 0.3, z];
-        state.yaw = Math.PI;
+        const { lou, face } = placeFor(location.search);
+        state.position = [lou[0], 0.3, lou[1]];
+        state.yaw = face;
       }
       return state;
     } catch {
