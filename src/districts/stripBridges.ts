@@ -1,5 +1,6 @@
-// The footbridges over the Strip's corners: the four where Tropicana Avenue crosses Las Vegas Boulevard and the one at Park Avenue, at their true place and height. Positions of the walkways, stairs,
-// escalators and lifts are OpenStreetMap's (© OpenStreetMap contributors, ODbL; the footbridge ways and lift nodes of 12-04, in the game's frame).
+// The footbridges over the Strip's corners, from Tropicana Avenue north to Spring Mountain Road, at their true place and height. Positions of the
+// walkways, stairs, escalators and lifts are OpenStreetMap's (© OpenStreetMap contributors, ODbL; the footbridge ways and lift nodes of the 12-04
+// and 12-21 downloads, in the game's frame). Where the map has a bridge end and no way down, one stair is added (said so beside it).
 // The bridges stand 17 ft (5.2 m) over the road (Nevada DOT, on the 2017 refurbishment): silver-grey girders with a line of light along their foot at
 // night, and tempered-glass panes about head high along the walkways (the rebuilt bridges' photographs).
 //
@@ -17,17 +18,86 @@ const RISE = DECK_TOP / 30;
 const PARAPET_H = 1.85;
 const HANDRAIL_H = 1.1;
 
-/** [x0, x1, z0, z1], world metres: axis-aligned, as the real walkways are to within a metre. */
+/** [x0, x1, z0, z1], world metres. */
 type Rect = [number, number, number, number];
+type XZ = [number, number];
+
+/** A walkway or a landing: from `a` to `b` down its middle, `w` metres across, at any angle. */
+export interface Span {
+  a: XZ;
+  b: XZ;
+  w: number;
+}
+
+const span = (ax: number, az: number, bx: number, bz: number, w = 5.2): Span => ({ a: [ax, az], b: [bx, bz], w });
+/** An axis-aligned one, from its [x0, x1, z0, z1]. */
+const rect = (x0: number, x1: number, z0: number, z1: number): Span =>
+  x1 - x0 >= z1 - z0 ? span(x0, (z0 + z1) / 2, x1, (z0 + z1) / 2, z1 - z0) : span((x0 + x1) / 2, z0, (x0 + x1) / 2, z1, x1 - x0);
+
+/** Its direction, length and the direction across it. */
+export function frameOf(s: Span): { ux: number; uz: number; nx: number; nz: number; len: number } {
+  const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+  const ux = (s.b[0] - s.a[0]) / len;
+  const uz = (s.b[1] - s.a[1]) / len;
+  return { ux, uz, nx: -uz, nz: ux, len };
+}
+
+/** The four corners, round it. */
+export function cornersOf(s: Span): XZ[] {
+  const { nx, nz } = frameOf(s);
+  const h = s.w / 2;
+  return [
+    [s.a[0] + nx * h, s.a[1] + nz * h],
+    [s.b[0] + nx * h, s.b[1] + nz * h],
+    [s.b[0] - nx * h, s.b[1] - nz * h],
+    [s.a[0] - nx * h, s.a[1] - nz * h],
+  ];
+}
+
+export function boundsOf(s: Span): Rect {
+  const c = cornersOf(s);
+  return [Math.min(...c.map((p) => p[0])), Math.max(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[1]))];
+}
+
+export function inSpan(x: number, z: number, s: Span): boolean {
+  const { ux, uz, nx, nz, len } = frameOf(s);
+  const t = (x - s.a[0]) * ux + (z - s.a[1]) * uz;
+  return t >= -1e-6 && t <= len + 1e-6 && Math.abs((x - s.a[0]) * nx + (z - s.a[1]) * nz) <= s.w / 2 + 1e-6;
+}
+
+/** What a walkway covers, as axis-aligned boxes: one if it runs along x or z, else slices half a metre thick. */
+export function slicesOf(s: Span): Rect[] {
+  const all = boundsOf(s);
+  const { ux, uz } = frameOf(s);
+  if (Math.abs(ux) < 0.01 || Math.abs(uz) < 0.01) return [all];
+  const alongX = Math.abs(ux) >= Math.abs(uz);
+  const c = cornersOf(s);
+  const [lo, hi] = alongX ? [all[0], all[1]] : [all[2], all[3]];
+  const n = Math.ceil((hi - lo) / 0.5);
+  const out: Rect[] = [];
+  for (let i = 0; i < n; i++) {
+    const at = lo + ((i + 0.5) * (hi - lo)) / n;
+    const cuts: number[] = [];
+    for (let k = 0; k < 4; k++) {
+      const [p, q] = [c[k], c[(k + 1) % 4]];
+      const [pa, qa, pc, qc] = alongX ? [p[0], q[0], p[1], q[1]] : [p[1], q[1], p[0], q[0]];
+      if ((pa - at) * (qa - at) <= 0 && pa !== qa) cuts.push(pc + ((qc - pc) * (at - pa)) / (qa - pa));
+    }
+    if (cuts.length < 2) continue;
+    const [a0, a1] = [lo + (i * (hi - lo)) / n, lo + ((i + 1) * (hi - lo)) / n];
+    out.push(alongX ? [a0, a1, Math.min(...cuts), Math.max(...cuts)] : [Math.min(...cuts), Math.max(...cuts), a0, a1]);
+  }
+  return out;
+}
 
 /** Tropicana's walkways: the north and south ones cross the Boulevard, the west and east ones cross Tropicana. */
-const TROPICANA_DECKS: readonly Rect[] = [
-  [-68, 16, 1474.4, 1479.6], // north, New York-New York to MGM Grand
-  [-64, 10, 1631.9, 1637.1], // south, Excalibur to the Tropicana corner
-  [-121, -115.4, 1527, 1642.5], // west, New York-New York to Excalibur
-  [83.4, 88.6, 1519, 1599], // east, MGM Grand to the Tropicana corner
-  [80, 83.4, 1592, 1596.6], // the landing of the south-east stair
-  [88.6, 91.8, 1591.5, 1594.5], // to the south-east lift
+const TROPICANA_DECKS: readonly Span[] = [
+  rect(-68, 16, 1474.4, 1479.6), // north, New York-New York to MGM Grand
+  rect(-64, 10, 1631.9, 1637.1), // south, Excalibur to the Tropicana corner
+  rect(-121, -115.4, 1527, 1642.5), // west, New York-New York to Excalibur
+  rect(83.4, 88.6, 1519, 1599), // east, MGM Grand to the Tropicana corner
+  rect(80, 83.4, 1592, 1596.6), // the landing of the south-east stair
+  rect(88.6, 91.8, 1591.5, 1594.5), // to the south-east lift
 ];
 
 export interface Flight {
@@ -83,7 +153,7 @@ export interface BridgeSet {
   name: string;
   zone: Rect;
   /** The first `walks` decks are walkways people use; the rest are landings. */
-  decks: readonly Rect[];
+  decks: readonly Span[];
   walks: number;
   flights: readonly Flight[];
   lifts: readonly Lift[];
@@ -97,8 +167,8 @@ const PARK_AVENUE: BridgeSet = {
   name: 'Park Avenue',
   zone: [-75, 15, 1160, 1205],
   decks: [
-    [-63, 5, 1173.6, 1179.2],
-    [-60.6, -57.4, 1167.4, 1173.6], // to the lift
+    rect(-63, 5, 1173.6, 1179.2),
+    rect(-60.6, -57.4, 1167.4, 1173.6), // to the lift
   ],
   walks: 1,
   flights: [
@@ -114,23 +184,181 @@ const PARK_AVENUE: BridgeSet = {
   ],
 };
 
-export const BRIDGE_SETS: readonly BridgeSet[] = [TROPICANA, PARK_AVENUE];
+/** Harmon Avenue: the diagonal bridge over the Boulevard, the one over Harmon and the walkway in from the west. */
+const HARMON: BridgeSet = {
+  name: 'Harmon Avenue',
+  zone: [-170, 20, 610, 690],
+  decks: [
+    span(-61, 616, 1, 653),
+    span(-77, 616, -70.5, 666),
+    span(-104, 653, -71, 660, 4),
+    span(-148, 667, -104, 653, 4),
+    rect(-79.6, -59, 613.4, 618.6), // where the two meet
+  ],
+  walks: 4,
+  flights: [
+    { from: [6.6, 633], to: [2.4, 650.7], kind: 'escalator', width: 1.6 },
+    { from: [5.8, 674], to: [0, 655.4], kind: 'escalator', width: 1.6 },
+    { from: [17.5, 653], to: [1, 653], kind: 'stairs', width: 2.4 },
+    { from: [-68.5, 682], to: [-70.5, 666], kind: 'stairs', width: 2.6 },
+    { from: [-164, 670], to: [-148, 667], kind: 'stairs', width: 2.6 }, // added: the walkway goes on indoors here
+  ],
+  lifts: [],
+  columns: [
+    [-58, 617.5],
+    [-2, 651],
+    [-76.8, 635],
+    [-70, 666],
+    [-110, 655],
+  ],
+};
+
+/** The CityCenter bridge, over Harmon Avenue on the Boulevard's east side. */
+const CITY_CENTER: BridgeSet = {
+  name: 'CityCenter',
+  zone: [14, 66, 700, 775],
+  decks: [span(39.5, 765, 47, 710), rect(33.5, 41.5, 761.8, 768.9)],
+  walks: 1,
+  flights: [
+    { from: [16, 763], to: [33.5, 763], kind: 'escalator', width: 1.4 },
+    { from: [16, 765.3], to: [33.5, 765.3], kind: 'stairs', width: 1.8 },
+    { from: [16, 767.7], to: [33.5, 767.7], kind: 'escalator', width: 1.4 },
+    { from: [65, 709], to: [49.3, 711], kind: 'stairs', width: 2.6 },
+  ],
+  lifts: [[39, 770.3, '+z']],
+  columns: [
+    [46.3, 715],
+    [39.3, 761.5],
+  ],
+};
+
+/** Flamingo Road: four walkways, the north one crossing the Boulevard at a slant. */
+const FLAMINGO: BridgeSet = {
+  name: 'Flamingo Road',
+  zone: [-115, 60, -75, 100],
+  decks: [
+    span(-36.5, -58.2, 0.5, -30.7),
+    rect(-65, 8.4, 69.4, 74.6), // south
+    rect(40.2, 45.4, 9, 46), // east
+    rect(-99.6, -94.4, -0.4, 51.6), // west
+    rect(-55, -35, -59.8, -54.4), // the north one's west end
+    rect(-1.2, 5.2, -37, -28), // and its east end
+    rect(39, 45.4, -4, 9.4), // the east one's north end
+    rect(-101, -99.6, 0.5, 3.6), // to the north-west lift
+  ],
+  walks: 4,
+  flights: [
+    { from: [-44.4, -37], to: [-44.4, -54.4], kind: 'escalator', width: 1.5 },
+    { from: [-42, -37], to: [-42, -54.4], kind: 'stairs', width: 2 },
+    { from: [-39.6, -37], to: [-39.6, -54.4], kind: 'escalator', width: 1.5 },
+    { from: [-71, -57], to: [-55, -57], kind: 'stairs', width: 2.2 },
+    { from: [0, -11], to: [0, -28], kind: 'escalator', width: 1.5 },
+    { from: [2.3, -11], to: [2.3, -28], kind: 'stairs', width: 1.8 },
+    { from: [4.5, -11], to: [4.5, -28], kind: 'escalator', width: 1.4 },
+    { from: [2.6, 87.4], to: [2.6, 74.6], kind: 'escalator', width: 1.5 },
+    { from: [4.9, 87.4], to: [4.9, 74.6], kind: 'stairs', width: 1.8 },
+    { from: [7.2, 87.4], to: [7.2, 74.6], kind: 'escalator', width: 1.4 },
+    { from: [-62, 90], to: [-62, 74.6], kind: 'stairs', width: 2.6 }, // added: the walkway goes on into Bellagio here
+    { from: [23, -2.6], to: [39, -2.6], kind: 'escalator', width: 1.5 },
+    { from: [23, -0.1], to: [39, -0.1], kind: 'stairs', width: 2 },
+    { from: [23, 2.4], to: [39, 2.4], kind: 'escalator', width: 1.5 },
+    { from: [25, 44.8], to: [40.2, 44.8], kind: 'stairs', width: 2.4 },
+    { from: [-81, 0.6], to: [-94.4, 0.6], kind: 'escalator', width: 1.5 },
+    { from: [-81, 2.9], to: [-94.4, 2.9], kind: 'stairs', width: 1.8 },
+    { from: [-81, 5.3], to: [-94.4, 5.3], kind: 'escalator', width: 1.5 },
+    { from: [-112, 49], to: [-99.6, 49], kind: 'stairs', width: 2.4 },
+  ],
+  lifts: [
+    [-45, -61.3, '-z'],
+    [3, -38.3, '-z'],
+    [46.8, 5, '+x'],
+    [44, 47.7, '+z'],
+    [3.5, 66.8, '-z'],
+    [-66.3, 72, '-x'],
+    [-102.3, 2, '-x'],
+  ],
+  columns: [
+    [-2, -32.3],
+    [-52, -57],
+    [-60, 72],
+    [3.2, 72],
+    [42.5, 9.3],
+    [43.2, 41.3],
+    [-97, 2],
+    [-97, 46],
+  ],
+};
+
+/** Treasure Island to the Venetian, over the Boulevard at a slant. */
+const TREASURE_ISLAND: BridgeSet = {
+  name: 'Treasure Island',
+  zone: [125, 190, -945, -865],
+  decks: [span(128, -914, 177, -892)],
+  walks: 1,
+  flights: [
+    { from: [139, -931.5], to: [130.2, -915.9], kind: 'stairs', width: 2.6 },
+    { from: [167, -874.5], to: [175.9, -889.8], kind: 'escalator', width: 1.7 }, // added: the map ends the walkway indoors
+  ],
+  lifts: [],
+  columns: [
+    [133.5, -911.5],
+    [172.5, -894],
+  ],
+};
+
+/** Spring Mountain Road: Wynn to Fashion Show over the Boulevard, and the walkways over Spring Mountain and Sands. */
+const SPRING_MOUNTAIN: BridgeSet = {
+  name: 'Spring Mountain Road',
+  zone: [195, 405, -1295, -1125],
+  decks: [
+    span(331, -1284, 380, -1254),
+    span(217, -1157.7, 248, -1198),
+    span(360, -1135.5, 392, -1179),
+    span(392, -1179, 394, -1188.5),
+    rect(243, 251, -1205, -1196.5), // the north end of the walkway over Spring Mountain
+  ],
+  walks: 4,
+  flights: [
+    { from: [321.6, -1267], to: [330, -1281.6], kind: 'escalator', width: 1.6 },
+    { from: [324.9, -1265], to: [333, -1279.7], kind: 'stairs', width: 2 },
+    { from: [387.5, -1273], to: [380, -1257], kind: 'stairs', width: 2.4 },
+    { from: [266, -1201], to: [251, -1201], kind: 'escalator', width: 1.7 },
+    { from: [201, -1157.7], to: [217, -1157.7], kind: 'stairs', width: 2.2 },
+    { from: [203, -1150], to: [218.2, -1155.8], kind: 'escalator', width: 1.5 },
+    { from: [343, -1137.5], to: [360, -1135.5], kind: 'stairs', width: 2.6 },
+    { from: [374, -1191.5], to: [391.4, -1188], kind: 'stairs', width: 2.6 },
+  ],
+  lifts: [
+    [335.2, -1286.2, '-z'],
+    [245, -1206.5, '-z'],
+    [228, -1155, '+x'],
+    [398.8, -1185, '+x'],
+  ],
+  columns: [
+    [334, -1282],
+    [377, -1256],
+    [221.5, -1158],
+    [246.5, -1196],
+    [361.5, -1137.5],
+    [392, -1180],
+  ],
+};
+
+export const BRIDGE_SETS: readonly BridgeSet[] = [TROPICANA, PARK_AVENUE, HARMON, CITY_CENTER, FLAMINGO, TREASURE_ISLAND, SPRING_MOUNTAIN];
 
 /** Ground a palm or a lamp must not stand on: the columns, the stairs and the lifts, with room round them. */
 export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number): { x0: number; x1: number; z0: number; z1: number }[] {
   const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
   const add = (x0: number, x1: number, z0: number, z1: number) => out.push({ x0: x0 - originX - 2, x1: x1 - originX + 2, z0: z0 - originZ - 2, z1: z1 - originZ + 2 });
-  for (const d of set.decks) add(d[0], d[1], d[2], d[3]);
+  for (const d of set.decks) for (const r of slicesOf(d)) add(r[0], r[1], r[2], r[3]);
   for (const f of set.flights) add(Math.min(f.from[0], f.to[0]), Math.max(f.from[0], f.to[0]), Math.min(f.from[1], f.to[1]), Math.max(f.from[1], f.to[1]));
   for (const [x, z] of set.lifts) add(x - 1.2, x + 1.2, z - 1.2, z + 1.2);
   return out;
 }
 
-const inRect = (x: number, z: number, r: Rect) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
-
 /** Whether the parapet is left open here: the walkway goes on (another deck), or a stair or an escalator arrives. */
 function open(set: BridgeSet, x: number, z: number): boolean {
-  if (set.decks.some((d) => inRect(x, z, d))) return true;
+  if (set.decks.some((d) => inSpan(x, z, d))) return true;
   return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
 }
 
@@ -138,25 +366,30 @@ function open(set: BridgeSet, x: number, z: number): boolean {
 export function parapetRuns(set: BridgeSet): [number, number, number, number][] {
   const runs: [number, number, number, number][] = [];
   const STEP = 0.4;
-  for (const [x0, x1, z0, z1] of set.decks) {
-    // each edge: a start, a unit direction, a length, and the outward normal
-    const edges: [number, number, number, number, number, number, number][] = [
-      [x0, z0, 1, 0, x1 - x0, 0, -1],
-      [x0, z1, 1, 0, x1 - x0, 0, 1],
-      [x0, z0, 0, 1, z1 - z0, -1, 0],
-      [x1, z0, 0, 1, z1 - z0, 1, 0],
+  for (const d of set.decks) {
+    const { nx, nz, ux, uz } = frameOf(d);
+    const c = cornersOf(d);
+    // each edge: its two ends and the way out of the deck
+    const edges: [XZ, XZ, number, number][] = [
+      [c[0], c[1], nx, nz],
+      [c[3], c[2], -nx, -nz],
+      [c[3], c[0], -ux, -uz],
+      [c[2], c[1], ux, uz],
     ];
-    for (const [sx, sz, dx, dz, len, nx, nz] of edges) {
+    for (const [p, q, ox, oz] of edges) {
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const dx = (q[0] - p[0]) / len;
+      const dz = (q[1] - p[1]) / len;
       const n = Math.max(1, Math.round(len / STEP));
       let from = -1;
       for (let i = 0; i <= n; i++) {
         const mid = (i + 0.5) * (len / n);
-        const shut = i < n && !open(set, sx + dx * mid + nx * 0.3, sz + dz * mid + nz * 0.3);
+        const shut = i < n && !open(set, p[0] + dx * mid + ox * 0.3, p[1] + dz * mid + oz * 0.3);
         if (shut && from < 0) from = i;
         if (!shut && from >= 0) {
           const a = from * (len / n);
-          const c = i * (len / n);
-          runs.push([sx + dx * a, sz + dz * a, sx + dx * c, sz + dz * c]);
+          const e = i * (len / n);
+          runs.push([p[0] + dx * a, p[1] + dz * a, p[0] + dx * e, p[1] + dz * e]);
           from = -1;
         }
       }
@@ -199,14 +432,27 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
   const mg = new Merger();
   const box = (m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, cast = false) => mg.box(m, x - ox, y, z - oz, w, h, d, ry, cast);
   const solid = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wall: boolean) => void b.collider(x0 - ox, x1 - ox, z0 - oz, z1 - oz, y0, y1, wall);
+  /** A thin wall from (ax, az) to (bx, bz): one box if it runs along x or z, else a row of small ones. */
+  const wallLine = (ax: number, az: number, bx: number, bz: number, y0: number, y1: number) => {
+    if (Math.abs(bx - ax) < 0.05 || Math.abs(bz - az) < 0.05) return solid(Math.min(ax, bx) - 0.1, Math.max(ax, bx) + 0.1, Math.min(az, bz) - 0.1, Math.max(az, bz) + 0.1, y0, y1, true);
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.35);
+    for (let i = 0; i <= n; i++) {
+      const x = ax + ((bx - ax) * i) / n;
+      const z = az + ((bz - az) * i) / n;
+      solid(x - 0.18, x + 0.18, z - 0.18, z + 0.18, y0, y1, true);
+    }
+  };
 
   // walkways: the girder, its floor, and what Lou stands on
-  for (const [x0, x1, z0, z1] of set.decks) {
-    const cx = (x0 + x1) / 2;
-    const cz = (z0 + z1) / 2;
-    box(concrete, cx, (DECK_UNDER + DECK_TOP - 0.06) / 2, cz, x1 - x0, DECK_TOP - 0.06 - DECK_UNDER, z1 - z0, 0, true);
-    box(floor, cx, DECK_TOP - 0.03, cz, x1 - x0, 0.06, z1 - z0);
-    solid(x0, x1, z0, z1, DECK_UNDER, DECK_TOP, false);
+  for (const [i, d] of set.decks.entries()) {
+    const { ux, uz, len } = frameOf(d);
+    const cx = (d.a[0] + d.b[0]) / 2;
+    const cz = (d.a[1] + d.b[1]) / 2;
+    const yaw = Math.atan2(ux, uz);
+    const lift = (i % 4) * 0.002; // where two walkways overlap, neither floor flickers through the other
+    box(concrete, cx, (DECK_UNDER + DECK_TOP - 0.06) / 2 - lift, cz, d.w, DECK_TOP - 0.06 - DECK_UNDER, len, yaw, true);
+    box(floor, cx, DECK_TOP - 0.03 - lift, cz, d.w, 0.06, len, yaw);
+    for (const r of slicesOf(d)) solid(r[0], r[1], r[2], r[3], DECK_UNDER, DECK_TOP, false);
   }
   // the freeway guide signs on the west Tropicana bridge's east face, over the westbound lanes (in the 2018 photograph)
   for (const [lines, z] of set !== TROPICANA ? [] : ([
@@ -214,27 +460,26 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
     [['Tropicana Ave', 'WEST  \u2193'], 1554.4],
     [['SOUTH  I-15  \u2193'], 1559.8], // a westbound driver has south on the left
   ] as const)) {
-    box(std({ map: signTexture(b, lines, '#0b6b43', '#ffffff'), roughness: 0.55 }), TROPICANA_DECKS[2][1] + 0.12, 5.75, z, 0.1, 1.5, 4.8);
+    box(std({ map: signTexture(b, lines, '#0b6b43', '#ffffff'), roughness: 0.55 }), boundsOf(TROPICANA_DECKS[2])[1] + 0.12, 5.75, z, 0.1, 1.5, 4.8);
   }
   // parapets: a concrete kick plate, glass panes, a handrail that is lit at night, a post every 2.4 m
   for (const [ax, az, cx2, cz2] of parapetRuns(set)) {
     const len = Math.hypot(cx2 - ax, cz2 - az);
-    const along = Math.abs(cx2 - ax) > Math.abs(cz2 - az);
     const mx = (ax + cx2) / 2;
     const mz = (az + cz2) / 2;
-    const w = (t: number) => (along ? len : t);
-    const d = (t: number) => (along ? t : len);
-    box(concrete, mx, DECK_TOP + 0.12, mz, w(0.18), 0.24, d(0.18));
-    box(glass, mx, DECK_TOP + (0.24 + PARAPET_H) / 2, mz, w(0.04), PARAPET_H - 0.24, d(0.04));
-    box(steel, mx, DECK_TOP + PARAPET_H, mz, w(0.06), 0.05, d(0.06));
-    box(rail, mx, DECK_TOP + HANDRAIL_H, mz, w(0.1), 0.08, d(0.1));
-    box(strip, mx, DECK_UNDER + 0.14, mz, w(0.24), 0.07, d(0.24)); // on the girder's face, under this run of glass
+    const yaw = Math.atan2(cx2 - ax, cz2 - az);
+    const run = (m: THREE.Material, y: number, t: number, h: number) => box(m, mx, y, mz, t, h, len, yaw);
+    run(concrete, DECK_TOP + 0.12, 0.18, 0.24);
+    run(glass, DECK_TOP + (0.24 + PARAPET_H) / 2, 0.04, PARAPET_H - 0.24);
+    run(steel, DECK_TOP + PARAPET_H, 0.06, 0.05);
+    run(rail, DECK_TOP + HANDRAIL_H, 0.1, 0.08);
+    run(strip, DECK_UNDER + 0.14, 0.24, 0.07); // on the girder's face, under this run of glass
     const posts = Math.max(1, Math.round(len / 2.4));
     for (let i = 0; i <= posts; i++) {
       const k = i / posts;
       box(steel, ax + (cx2 - ax) * k, DECK_TOP + PARAPET_H / 2, az + (cz2 - az) * k, 0.07, PARAPET_H, 0.07);
     }
-    solid(Math.min(ax, cx2) - 0.1, Math.max(ax, cx2) + 0.1, Math.min(az, cz2) - 0.1, Math.max(az, cz2) + 0.1, DECK_TOP, DECK_TOP + PARAPET_H, true);
+    wallLine(ax, az, cx2, cz2, DECK_TOP, DECK_TOP + PARAPET_H);
   }
   // columns
   for (const [x, z] of set.columns) {
@@ -313,7 +558,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
         sg.rotateY(sgn > 0 ? yaw + Math.PI : yaw);
         sg.translate(x - ux * sgn * 0.06 - ox, y + 0.9, z - uz * sgn * 0.06 - oz);
         mg.add(sg, closed, false);
-        solid(x - Math.abs(px) * half - 0.15, x + Math.abs(px) * half + 0.15, z - Math.abs(pz) * half - 0.15, z + Math.abs(pz) * half + 0.15, y, y + 2.4, true);
+        wallLine(x - px * half, z - pz * half, x + px * half, z + pz * half, y, y + 2.4);
       }
     }
   }
