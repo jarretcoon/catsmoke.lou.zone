@@ -97,7 +97,7 @@ export interface FacadeStyle {
   wall: string;
   glass: string;
   trim: string;
-  pattern: 'punched' | 'piers' | 'ribbon' | 'curtain' | 'fins' | 'deco' | 'stone' | 'deck' | 'arch';
+  pattern: 'punched' | 'piers' | 'ribbon' | 'curtain' | 'fins' | 'deco' | 'stone' | 'deck' | 'arch' | 'banded';
   bayW: number;
   floorH: number;
   lit: number;
@@ -111,7 +111,7 @@ const CELL = 32;
 
 function paintTile(s: FacadeStyle, rand: () => number, c: CanvasRenderingContext2D, e: CanvasRenderingContext2D): void {
   const S = CELLS * CELL;
-  c.fillStyle = s.pattern === 'curtain' ? s.glass : s.wall;
+  c.fillStyle = s.pattern === 'curtain' || s.pattern === 'banded' ? s.glass : s.wall;
   c.fillRect(0, 0, S, S);
   e.fillStyle = '#000';
   e.fillRect(0, 0, S, S);
@@ -198,6 +198,23 @@ function paintTile(s: FacadeStyle, rand: () => number, c: CanvasRenderingContext
         }
         c.fillStyle = s.trim;
         c.fillRect(x, y + 30, CELL, 2);
+      } else if (s.pattern === 'banded') {
+        // mirrored glass with one thin pale line a floor, the line lit after dark
+        // no sky painted on: it is the copper that has to carry through the haze
+        c.fillStyle = `rgba(0,0,0,${t * 0.16})`;
+        c.fillRect(x, y, CELL, 27);
+        c.fillRect(x, y, 1, CELL);
+        if (lit) {
+          e.globalAlpha = 0.45 + rand() * 0.55;
+          e.fillStyle = warm;
+          e.fillRect(x + 1, y + 4, CELL - 2, 20);
+        }
+        c.fillStyle = s.trim;
+        c.fillRect(x, y + 28, CELL, 3);
+        e.globalAlpha = 0.8;
+        e.fillStyle = warm;
+        e.fillRect(x, y + 28, CELL, 2);
+        e.globalAlpha = 1;
       } else if (s.pattern === 'stone') {
         c.strokeStyle = 'rgba(0,0,0,0.18)';
         c.lineWidth = 1;
