@@ -24,4 +24,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/115766969', // Flamingo stub (heroFlamingo)
   'way/116761035', // Flamingo Strip front (heroFlamingo)
   'way/116761428', // Flamingo casino block (heroFlamingo)
+  'way/27727145', // Treasure Island tower (heroTreasureIsland)
+  'way/33959894', // Treasure Island casino (heroTreasureIsland)
+  'way/180771078', // Treasure Island cove village (heroTreasureIsland)
+  'way/543638190', // Treasure Island cove village (heroTreasureIsland)
+  'way/180771079', // Treasure Island cove shop (heroTreasureIsland)
 ]);

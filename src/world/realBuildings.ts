@@ -183,7 +183,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/30424125': { name: 'The Palazzo', style: 'hotel', wall: 0xf0dab2, roof: 0xb08a62, crown: { h: 8, color: 0xf6ecd6 }, sign: { text: 'THE PALAZZO', h: 5, face: [-1, 0], count: 1, serif: true, day: '#6a4a22', night: '#ffe2a0' } },
   'way/43875964': { name: 'The Campanile', style: 'stone', wall: 0xb4603f, height: 96, shape: 'campanile' },
   'way/33957359': { name: 'Hard Rock Las Vegas', style: 'tint', wall: 0xdfe6ee, height: 17, roof: 0x9aa0a8, base: { style: 'resort', wall: 0xd8cdb4 } },
-  'way/33959894': { name: 'Treasure Island', style: 'hotel', wall: 0xe59c7a, roof: 0x8a4a3c, base: { style: 'resort', wall: 0xd4a878 }, sign: { text: 'TREASURE ISLAND', h: 5.5, face: [1, 0], count: 1, serif: true, day: '#fff0d0', night: '#ffd060' } },
   'way/205501268': { name: 'Wynn', style: 'gold', wall: 0xc9865a, roof: 0x8a5c38, trim: 0xd8a070, sign: { text: 'Wynn', h: 11, face: [-1, 0], count: 1, serif: true, day: '#fff6e0', night: '#ffffff' } },
   'way/27910891': { name: 'Encore', style: 'gold', wall: 0xc9865a, roof: 0x8a5c38, trim: 0xd8a070, sign: { text: 'encore', h: 9, face: [-1, 0], count: 1, serif: true, day: '#fff6e0', night: '#ffffff' } },
   'way/111380666': { name: 'Trump International', style: 'gold', wall: 0xffffff, roof: 0xb89038, trim: 0xd8b050, sign: { text: 'TRUMP', h: 9, face: [1, 0], count: 1, serif: true, day: '#fff2c8', night: '#ffe08a' } },
