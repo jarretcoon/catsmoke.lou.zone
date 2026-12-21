@@ -75,7 +75,7 @@ export function* buildHotelTowers(b: DistrictBuilder, lights: Lights): Generator
       const c = pts[(i + 1) % pts.length];
       const len = a.distanceTo(c);
       if (len < 10) continue;
-      const out = new THREE.Vector2(c.y - a.y, a.x - c.x).normalize().multiplyScalar(0.2);
+      const out = new THREE.Vector2(a.y - c.y, c.x - a.x).normalize().multiplyScalar(0.2);
       const n = Math.round(len / 3.6);
       for (let k = 0; k < n; k++) {
         for (let y = FOOT + 1.6; y < TOWER_HEIGHT - 2; y += 2.84) {
@@ -90,7 +90,7 @@ export function* buildHotelTowers(b: DistrictBuilder, lights: Lights): Generator
       const c = pts[(i + 1) % pts.length];
       const len = a.distanceTo(c);
       if (len < 30) continue;
-      const out = new THREE.Vector2(c.y - a.y, a.x - c.x).normalize().multiplyScalar(0.7);
+      const out = new THREE.Vector2(a.y - c.y, c.x - a.x).normalize().multiplyScalar(0.7);
       const n = Math.floor(len / 6);
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n;
