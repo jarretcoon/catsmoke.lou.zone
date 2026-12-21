@@ -34,7 +34,8 @@ function proud(p: THREE.Vector3): THREE.Vector3 {
 }
 
 export function* buildEiffel(b: DistrictBuilder, glow: Glow): Generator<string> {
-  const iron = lit(b, { color: 0xab9272, emissive: 0xd8933a, roughness: 0.55, metalness: 0.45 }, 0, 0.85);
+  // dull brown-bronze paint by day; the gold is the night's floodlighting only
+  const iron = lit(b, { color: 0x6a5138, emissive: 0xd8933a, roughness: 0.7, metalness: 0.3 }, 0, 0.95);
   const steel = new Beams();
 
   // ---- the four legs, each a square lattice column, up to the second platform
