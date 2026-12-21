@@ -1,5 +1,6 @@
 // `?map=real` (src/realMap/places.ts): the flag, the named places and the frame they are written in.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isRealMap, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
@@ -35,4 +36,31 @@ test('the places run north from the sign in their real order, and Town Square is
 test('the stuck button takes him to the place nearest him', () => {
   assert.equal(nearestPlace(-9, 1500).id, 'tropicana');
   assert.equal(nearestPlace(-350, 6000).id, 'townsquare');
+});
+
+test('no start car, and not Lou, stands in a road: a parked car in a lane stops whoever drives there', () => {
+  const dir = new URL('../../data/osm/chunks/south/', import.meta.url);
+  const roads = readdirSync(dir)
+    .filter((f) => /^e[+-]/.test(f))
+    .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir))).ways)
+    .filter((w) => w.k === 'road');
+  /** Metres to the nearest carriageway edge, a lane taken as 3.6 m. */
+  const clear = (x, z) => {
+    let best = Infinity;
+    for (const w of roads) {
+      const half = 1.8 * (Number(w.tags.lanes) || (w.cls === 'service' ? 1 : 2));
+      for (let i = 1; i < w.pts.length; i++) {
+        const [[x0, z0], [x1, z1]] = [w.pts[i - 1], w.pts[i]];
+        const [dx, dz] = [x1 - x0, z1 - z0];
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
+        best = Math.min(best, Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half);
+      }
+    }
+    return best;
+  };
+  for (const p of REAL_PLACES) {
+    assert.ok(clear(...p.lou) > 1, `${p.id}: Lou is in or beside a road`);
+    // the car lies north-south, about 5 m long and 2.2 m wide
+    for (const d of [-2.5, 0, 2.5]) assert.ok(clear(p.car[0], p.car[1] + d) > 1.1, `${p.id}: the car reaches into a road`);
+  }
 });

@@ -12,7 +12,7 @@ export interface RealPlace {
   readonly lou: readonly [x: number, z: number];
   /** Which way he faces at the start, so that the landmark is in front of him. */
   readonly face: number;
-  /** A car he can take, facing north. */
+  /** A car he can take, facing north, parked off the road. */
   readonly car: readonly [x: number, z: number];
 }
 
@@ -20,17 +20,17 @@ const NORTH = Math.PI;
 const EAST = Math.PI / 2;
 const WEST = -Math.PI / 2;
 
-// North is -z. The Boulevard's northbound lanes are the east pair; the spots are read off data/osm/chunks/south.
+// North is -z. The spots are read off data/osm: Lou and his car stand clear of the roads and buildings, so the car never blocks a lane.
 export const REAL_PLACES: readonly RealPlace[] = [
-  { id: 'sign', lou: [-8, 3660], face: NORTH, car: [9, 3668] },
-  { id: 'mandalay', lou: [5, 2548], face: WEST, car: [-2, 2552] },
-  { id: 'luxor', lou: [2.5, 2150], face: WEST, car: [-4.5, 2154] },
-  { id: 'excalibur', lou: [2.5, 1779], face: WEST, car: [-7, 1783] },
-  { id: 'tropicana', lou: [0, 1550], face: NORTH, car: [-7, 1554] },
-  { id: 'nyny', lou: [3, 1430], face: WEST, car: [-6, 1434] },
-  { id: 'mgm', lou: [-48, 1420], face: EAST, car: [-38, 1424] },
-  { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [-3.5, 1134] },
-  { id: 'townsquare', lou: [-350, 5160], face: NORTH, car: [-345, 5164] },
+  { id: 'sign', lou: [-8, 3660], face: NORTH, car: [-5, 3663] },
+  { id: 'mandalay', lou: [5, 2548], face: WEST, car: [8, 2551] },
+  { id: 'luxor', lou: [2.5, 2150], face: WEST, car: [5.5, 2153] },
+  { id: 'excalibur', lou: [2.5, 1779], face: WEST, car: [5.5, 1782] },
+  { id: 'tropicana', lou: [-3, 1533], face: NORTH, car: [-3, 1527] },
+  { id: 'nyny', lou: [3, 1430], face: WEST, car: [6, 1433] },
+  { id: 'mgm', lou: [-51.5, 1422], face: EAST, car: [-54.5, 1425] },
+  { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [6, 1133] },
+  { id: 'townsquare', lou: [-346.5, 5155], face: NORTH, car: [-346.5, 5149] },
 ];
 
 /** The place `&at=` names (any case); the Welcome sign when it names none. */
