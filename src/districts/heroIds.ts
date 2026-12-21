@@ -30,4 +30,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/543638190', // Treasure Island cove village (heroTreasureIsland)
   'way/180771079', // Treasure Island cove shop (heroTreasureIsland)
   'way/1468774558', // Hard Rock guitar tower (heroGuitar)
+  'way/180584255', // Fashion Show mall (heroFashionShow)
+  'way/1421449927', // Fashion Show curved front (heroFashionShow)
+  'relation/19447588', // Fashion Show's Cloud (heroFashionShow)
 ]);
