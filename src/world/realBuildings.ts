@@ -147,11 +147,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/364489406': { name: 'T-Mobile Arena', style: 'arena', wall: 0xffffff, height: 44, shape: 'bowl', sign: { text: 'T-Mobile ARENA', h: 6, face: [1, 0], count: 1, serif: true, day: '#e20074', night: '#ff2b93', y: 34 } },
   // on to Harmon: CityCenter and what stands round it (only with ?map=real: the old map sits there)
   'way/52194829': { name: 'Waldorf Astoria', style: 'hotel', wall: 0xc6d6e6, roof: 0x8b96a2, trim: 0xa9bccf, band: { y: 74, h: 7, color: 0x2c4866 } },
-  'way/134930088': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 6, color: 0xe6eaee }, litCrown: true },
-  'way/134930089': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 5, color: 0xe6eaee }, litCrown: true },
-  'way/134930090': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 7, color: 0xe6eaee }, litCrown: true },
-  'way/134930091': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 5, color: 0xe6eaee }, litCrown: true },
-  'way/134930092': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 7, color: 0xe6eaee }, litCrown: true },
   'way/52134834': { name: 'Veer East', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134835': { name: 'Veer West', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134608': { name: 'Crystals', style: 'tint', wall: 0xaab4bf, roof: 0xc3cad2, height: 30, shape: 'shards', sign: { text: 'CRYSTALS', h: 5, face: [1, 0], count: 1, serif: false, day: '#2b3037', night: '#ffffff', y: 17 } },
@@ -162,9 +157,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/276427203': { name: "Marriott's Grand Chateau", style: 'hotel', wall: 0xdcbd90, roof: 0x9a7a58 },
   'way/27897911': { name: 'Polo Towers', style: 'hotel', wall: 0xc9a783, roof: 0x8a6d55 },
   // Harmon north to Wynn and Encore (only with ?map=real). The west side's signs face east, the east side's face west
-  'way/27897905': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
-  'way/472669744': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
-  'way/134795273': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
   'way/134921373': { name: 'Planet Hollywood', style: 'tint', wall: 0x565a78, roof: 0x3a3c46, sign: { text: 'planet hollywood', h: 5.5, face: [-1, 0], count: 1, serif: true, day: '#e8e4f4', night: '#ff5fd0' } },
   'way/134921371': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },
   'way/134921379': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },

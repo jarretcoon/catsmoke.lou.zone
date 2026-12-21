@@ -10,4 +10,13 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/402543935', // LINQ Promenade, south shops (heroLinq)
   'way/402543936', // LINQ Promenade, north shops (heroLinq)
   'way/402543937', // Chayo (heroLinq)
+  'way/134795273', // The Cosmopolitan, east tower (heroCityCenter)
+  'way/27897905', // The Cosmopolitan, west tower (heroCityCenter)
+  'way/472669744', // The Cosmopolitan, podium (heroCityCenter)
+  'way/134930088', // Aria (heroCityCenter)
+  'way/134930089', // Aria (heroCityCenter)
+  'way/134930090', // Aria (heroCityCenter)
+  'way/134930091', // Aria (heroCityCenter)
+  'way/134930092', // Aria (heroCityCenter)
+  'relation/20214578', // Vdara (heroCityCenter)
 ]);
