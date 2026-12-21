@@ -8,7 +8,7 @@ import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { TOWERS, type Skin } from './heroCityCenterFacts.ts';
-import { collector, edges, mat, picture, roof, sign, wall, type Ctx, type Edge, type Pt } from './mandalayHeroKit.ts';
+import { collector, edges, mat, picture, sign, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 
 const ID = 'hero-citycenter';
 const SITE = { x0: -555, x1: -90, z0: 495, z1: 940 } as const;
@@ -65,7 +65,7 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
   const local = (id: string, poly: number): Pt[] => rings.get(`${id}#${poly}`)!.map(([x, z]) => [x - ORIGIN.x, z - ORIGIN.z]);
   const c = collector();
   const skins = { cosmo: facade(b, 'cosmo'), aria: facade(b, 'aria'), vdara: facade(b, 'vdara') };
-  const flat = mat(b, { color: 0x6a7078, roughness: 0.95 }, 0, true);
+  const flat = deck(b, 0x808488, true);
   const podium = mat(b, { color: 0x9aa0aa, roughness: 0.6, metalness: 0.2, emissive: 0x20242e }, 0.5, true);
   // Aria's crowns: white louvres
   const louvres = (g: Ctx, back: string, bar: string) => {
@@ -85,7 +85,7 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
       c.put(wall(e.p, e.q, 0, top, e.n, e.at / TILE_W, (e.at + e.len) / TILE_W, 0, top / TILE_H), skin);
       if (t.crown) c.put(wall(e.p, e.q, top, t.height, e.n, e.at / 6.4, (e.at + e.len) / 6.4, 0, 1), t.skin === 'aria' ? lattice : dark);
     }
-    c.put(roof(ring, top), flat);
+    flatRoof(b, c, ring, top, flat);
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, t.height, true);
     yield `citycenter ${t.id} ${t.poly}`;
   }
