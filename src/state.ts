@@ -1,4 +1,5 @@
-import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld } from './saveMigrate';
+import { isRealMap, placeFor } from './realMap/places.ts';
+import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld, SAVE_KEY_PREVIEW } from './saveMigrate';
 import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
 import type { TimePreset } from './vegasWorld';
 
@@ -161,14 +162,23 @@ export interface SaveBackend {
   clear(): void;
 }
 
-const SAVE_KEY = 'smoking-cat-sim.save.v1';
+/** `?map=real` keeps its own save (and marks it as the real map's, whose positions reach farther): it never touches a player's. */
+const REAL = typeof location !== 'undefined' && isRealMap(location.search);
+const SAVE_KEY = REAL ? SAVE_KEY_PREVIEW : 'smoking-cat-sim.save.v1';
 
 export const localSaveBackend: SaveBackend = {
   load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
-      return migrate(JSON.parse(raw));
+      const state = migrate(JSON.parse(raw));
+      // `&at=<place>` puts him there, whether he starts anew or continues
+      if (REAL && state && new URLSearchParams(location.search).has('at')) {
+        const [x, z] = placeFor(location.search).lou;
+        state.position = [x, 0.3, z];
+        state.yaw = Math.PI;
+      }
+      return state;
     } catch {
       return null;
     }
@@ -176,6 +186,7 @@ export const localSaveBackend: SaveBackend = {
   save(state) {
     try {
       state.savedAt = Date.now();
+      if (REAL) state.world = 2;
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
     } catch {
       // Private mode / quota: the game keeps running without persistence.

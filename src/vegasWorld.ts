@@ -38,6 +38,9 @@ import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
 import { createStreaming, type Streaming } from './streaming/streaming';
+import { MILE_M } from './realScale.ts';
+import { isRealMap, placeFor } from './realMap/places.ts';
+import { buildRealStreets } from './realMap/streets';
 
 export type { CigPickup, GamblingSpot, PlatformBox, ShopSpot } from './world/builder';
 export type TimePreset = 'day' | 'sunset' | 'night' | 'auto';
@@ -177,6 +180,12 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
   ['Sky life', buildSkyLife],
 ];
 
+/** `?map=real`: districts load 3 miles out (the old 0.3 mile is the street band of a map that streams its far half as tiles; here there are none yet). */
+const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M };
+/** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
+const REAL_FOG_DAY = 0.00011;
+const REAL_FOG_NIGHT = 0.00009;
+
 /** Steps of the build: the Strip itself, every district, the seats, and the batching. */
 export const BUILD_STEPS = 1 + DISTRICTS.length + 2;
 
@@ -193,10 +202,19 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   b.pooledLights = poolSize > 0;
   const lightPool = poolSize > 0 ? createLightPool(scene, b.lights, poolSize) : null;
   // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
-  const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights });
+  // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
+  const real = isRealMap(location.search);
+  const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
-  if (districtFlag === 'test') heroesLoaded = streaming.registerTestField();
+  if (real) {
+    // every district file there is, one after another (one may register another's ids first)
+    heroesLoaded = import('./streaming/heroChunks').then(async (m) => {
+      const heroes = m.createHeroes(streaming.registry);
+      for (const name of heroes.names()) await heroes.load(name);
+    });
+    heroesLoaded.catch((e: unknown) => console.error('Streaming: ?map=real:', e));
+  } else if (districtFlag === 'test') heroesLoaded = streaming.registerTestField();
   else if (districtFlag === 'heavy') heroesLoaded = streaming.registerTestField({ heavy: true });
   // `?district=<name>`: the hero district file src/districts/<name>.district.ts (a lazy chunk, heroChunks.ts); none exist yet, so today this only says so
   else if (districtFlag) {
@@ -216,7 +234,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       .catch((e: unknown) => console.warn('Streaming: the tile pack could not be read:', e));
   }
   let stepNo = 0;
-  const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: BUILD_STEPS });
+  const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: real ? 3 : BUILD_STEPS });
 
   // ---- Lighting & atmosphere ----
   const sky = new SkyDome(900);
@@ -245,9 +263,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   scene.add(sun, sun.target);
 
   // ---- Build the Strip ----
-  const strip = buildStrip(b, DEUCE_STOPS);
+  const strip = real ? buildRealStreets(b) : buildStrip(b, DEUCE_STOPS);
   yield stepDone('Strip');
-  for (const [name, build] of DISTRICTS) {
+  for (const [name, build] of real ? [] : DISTRICTS) {
     build(b);
     yield stepDone(name);
   }
@@ -348,7 +366,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     sky.set(skyFrame);
     setMountainsSky(skyFrame);
     fog.color.copy(cHorizon).lerp(cTop, 0.15);
-    fog.density = THREE.MathUtils.lerp(0.0024, 0.0016, day);
+    // at true size the old haze hides everything past half a mile: in `?map=real` a tower reads at 2 miles by day and its lights at 4 miles by night
+    fog.density = real ? THREE.MathUtils.lerp(REAL_FOG_NIGHT, REAL_FOG_DAY, day) : THREE.MathUtils.lerp(0.0024, 0.0016, day);
 
     // At night the Strip lights itself: warm neon bounce from below, violet sky above
     hemi.color.setHex(0x8a8fe0).lerp(tmpC.setHex(0xdff0ff), day).lerp(tmpC.setHex(0xffb58a), sunset);
@@ -464,6 +483,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   applyAtmosphere(new THREE.Vector3(), 0);
   strip.cars.push(...takeQueuedRigs()); // the semis placed by the districts are vehicles like the rest
 
+  const start = real ? placeFor(location.search) : null;
   return {
     colliders: b.colliders,
     cigPickups: b.cigPickups,
@@ -479,13 +499,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     props: b.props,
     restaurants: b.restaurants,
     deuceBuses: strip.buses,
-    deuceStops: DEUCE_STOPS,
+    deuceStops: real ? [] : DEUCE_STOPS,
     trafficVehicles: strip.cars,
     panicTraffic: strip.panic,
     honkTraffic: strip.honkNear,
-    spawn: lab ? lab.spawn : new THREE.Vector3(1.5, 0.3, 919.6),
+    spawn: lab ? lab.spawn : start ? new THREE.Vector3(start.lou[0], 0.3, start.lou[1]) : new THREE.Vector3(1.5, 0.3, 919.6),
     spawnYaw: lab ? lab.yaw : Math.PI,
-    resetPoint: new THREE.Vector3(-15, 0.2, 40),
+    resetPoint: start ? new THREE.Vector3(start.lou[0], 0.2, start.lou[1]) : new THREE.Vector3(-15, 0.2, 40),
     sun,
     stats: { meshesBefore: baked.before, meshesAfter: baked.after },
     setTimePreset: (p) => {

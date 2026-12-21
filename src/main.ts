@@ -7,6 +7,7 @@ import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSe
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
+import { isRealMap, nearestPlace } from './realMap/places.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -178,7 +179,12 @@ envLighting.update(world.atmosphere);
 // first, every lit program of the view would be linked twice and the second time in the first frame (measured: a 5 to 6 s stall).
 // The far ring (?farring=ghost; streaming PR 10) is made here so that `?loader=core` can build its skyline too. Without the flag nothing below runs: no chunk is loaded,
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
-const farRing = parseFarRingFlag(location.search) ? new (await import('./farRing')).FarRing(scene, camera) : null;
+// `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
+const farRing = isRealMap(location.search)
+  ? new (await import('./realMap/farView')).FarView(scene, camera)
+  : parseFarRingFlag(location.search)
+    ? new (await import('./farRing')).FarRing(scene, camera)
+    : null;
 const loaderCore = parseLoaderFlag(location.search) === 'core'; // without the flag nothing below runs and the load is the one it was
 let coreReport: CoreReport | null = null;
 if (loaderCore) {
@@ -295,7 +301,7 @@ function applyQuality(): void {
     composerSuper = ss;
     if (farRing) for (const p of farRing.passes(scene, camera)) composer.addPass(p);
     else composer.addPass(new RenderPass(scene, camera));
-    ao = tier.ao > 0 ? new DepthAOPass(scene, camera, w, h, tier.ao) : null;
+    ao = tier.ao > 0 ? new DepthAOPass(scene, farRing && 'nearCamera' in farRing ? farRing.nearCamera : camera, w, h, tier.ao) : null;
     if (ao) composer.addPass(ao);
     bloom = makeBloomPass(window.innerWidth, window.innerHeight);
     composer.addPass(bloom);
@@ -2141,7 +2147,7 @@ function resetCat(): void {
   catHolder.position.copy(world.resetPoint);
   landedAt(catHolder.position.x, catHolder.position.z);
   catVelocity.set(0, 0, 0);
-  showToast('Back at the Bellagio Fountains');
+  showToast(isRealMap(location.search) ? 'Back where you started' : 'Back at the Bellagio Fountains');
 }
 
 /**
@@ -2154,7 +2160,9 @@ function unstick(): void {
   if (driving.active) exitCar();
   endRagdoll();
   const p = catHolder.position;
-  const spot = nearestSafeSpot(p.x, p.z, world.colliders);
+  const spot = isRealMap(location.search)
+    ? (({ lou, id }) => ({ x: lou[0], z: lou[1], name: id }))(nearestPlace(p.x, p.z))
+    : nearestSafeSpot(p.x, p.z, world.colliders);
   catHolder.position.set(spot.x, 0.2, spot.z);
   catVelocity.set(0, 0, 0);
   isGrounded = false;
