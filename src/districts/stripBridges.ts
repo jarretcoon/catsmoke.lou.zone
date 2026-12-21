@@ -1,4 +1,4 @@
-// The four footbridges where Tropicana Avenue crosses Las Vegas Boulevard, at their true place and height. Positions of the walkways, stairs,
+// The footbridges over the Strip's corners: the four where Tropicana Avenue crosses Las Vegas Boulevard and the one at Park Avenue, at their true place and height. Positions of the walkways, stairs,
 // escalators and lifts are OpenStreetMap's (© OpenStreetMap contributors, ODbL; the footbridge ways and lift nodes of 12-04, in the game's frame).
 // The bridges stand 17 ft (5.2 m) over the road (Nevada DOT, on the 2017 refurbishment): silver-grey girders with a line of light along their foot at
 // night, and tempered-glass panes about head high along the walkways (the rebuilt bridges' photographs).
@@ -20,8 +20,8 @@ const HANDRAIL_H = 1.1;
 /** [x0, x1, z0, z1], world metres: axis-aligned, as the real walkways are to within a metre. */
 type Rect = [number, number, number, number];
 
-/** The walkways: the north and south ones cross the Boulevard, the west and east ones cross Tropicana. */
-export const DECKS: readonly Rect[] = [
+/** Tropicana's walkways: the north and south ones cross the Boulevard, the west and east ones cross Tropicana. */
+const TROPICANA_DECKS: readonly Rect[] = [
   [-68, 16, 1474.4, 1479.6], // north, New York-New York to MGM Grand
   [-64, 10, 1631.9, 1637.1], // south, Excalibur to the Tropicana corner
   [-121, -115.4, 1527, 1642.5], // west, New York-New York to Excalibur
@@ -38,7 +38,7 @@ export interface Flight {
   width: number;
 }
 
-export const FLIGHTS: readonly Flight[] = [
+const TROPICANA_FLIGHTS: readonly Flight[] = [
   { from: [-53, 1496], to: [-53, 1479.6], kind: 'stairs', width: 3 },
   { from: [6, 1492], to: [6, 1479.6], kind: 'escalator', width: 1.7 },
   { from: [-99, 1530.7], to: [-115.4, 1530.7], kind: 'stairs', width: 2.2 },
@@ -50,8 +50,11 @@ export const FLIGHTS: readonly Flight[] = [
   { from: [20, 1626.5], to: [9, 1632.3], kind: 'stairs', width: 2.6 },
 ];
 
+/** A lift shaft: [x, z, the face its doors are on]. */
+export type Lift = [number, number, '+x' | '-x' | '+z' | '-z'];
+
 /** Lift shafts (OpenStreetMap's lift nodes, set beside the walkway they serve): [x, z, door faces +x | -x | +z | -z]. */
-export const LIFTS: ReadonlyArray<[number, number, '+x' | '-x' | '+z' | '-z']> = [
+const TROPICANA_LIFTS: readonly Lift[] = [
   [-54, 1473.1, '-x'],
   [6, 1473.1, '+x'],
   [-122.3, 1532, '-x'],
@@ -62,7 +65,7 @@ export const LIFTS: ReadonlyArray<[number, number, '+x' | '-x' | '+z' | '-z']> =
 ];
 
 /** Columns under the walkways, clear of the roadway. */
-const COLUMNS: ReadonlyArray<[number, number]> = [
+const TROPICANA_COLUMNS: ReadonlyArray<[number, number]> = [
   [-63, 1477],
   [11, 1477],
   [-59, 1634.5],
@@ -74,29 +77,68 @@ const COLUMNS: ReadonlyArray<[number, number]> = [
   [86, 1596],
 ];
 
+/** One corner's footbridges. */
+export interface BridgeSet {
+  /** The place's name, shown when Lou arrives, and the ground it covers. */
+  name: string;
+  zone: Rect;
+  /** The first `walks` decks are walkways people use; the rest are landings. */
+  decks: readonly Rect[];
+  walks: number;
+  flights: readonly Flight[];
+  lifts: readonly Lift[];
+  columns: ReadonlyArray<[number, number]>;
+}
+
+const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS };
+
+/** Park MGM to the east side, over the Boulevard: two escalators and a stair down to the west, one escalator down to the east. */
+const PARK_AVENUE: BridgeSet = {
+  name: 'Park Avenue',
+  zone: [-75, 15, 1160, 1205],
+  decks: [
+    [-63, 5, 1173.6, 1179.2],
+    [-60.6, -57.4, 1167.4, 1173.6], // to the lift
+  ],
+  walks: 1,
+  flights: [
+    { from: [-68, 1187.6], to: [-62.4, 1179.2], kind: 'escalator', width: 1.5 },
+    { from: [-65.8, 1188], to: [-60, 1179.2], kind: 'stairs', width: 2 },
+    { from: [-63.2, 1189], to: [-57.6, 1179.2], kind: 'escalator', width: 1.5 },
+    { from: [4, 1198], to: [4, 1179.2], kind: 'escalator', width: 1.7 },
+  ],
+  lifts: [[-59, 1165.8, '-z']],
+  columns: [
+    [-54, 1176.4],
+    [1.8, 1176.4],
+  ],
+};
+
+export const BRIDGE_SETS: readonly BridgeSet[] = [TROPICANA, PARK_AVENUE];
+
 /** Ground a palm or a lamp must not stand on: the columns, the stairs and the lifts, with room round them. */
-export function bridgeKeepOut(originX: number, originZ: number): { x0: number; x1: number; z0: number; z1: number }[] {
+export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number): { x0: number; x1: number; z0: number; z1: number }[] {
   const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
   const add = (x0: number, x1: number, z0: number, z1: number) => out.push({ x0: x0 - originX - 2, x1: x1 - originX + 2, z0: z0 - originZ - 2, z1: z1 - originZ + 2 });
-  for (const d of DECKS) add(d[0], d[1], d[2], d[3]);
-  for (const f of FLIGHTS) add(Math.min(f.from[0], f.to[0]), Math.max(f.from[0], f.to[0]), Math.min(f.from[1], f.to[1]), Math.max(f.from[1], f.to[1]));
-  for (const [x, z] of LIFTS) add(x - 1.2, x + 1.2, z - 1.2, z + 1.2);
+  for (const d of set.decks) add(d[0], d[1], d[2], d[3]);
+  for (const f of set.flights) add(Math.min(f.from[0], f.to[0]), Math.max(f.from[0], f.to[0]), Math.min(f.from[1], f.to[1]), Math.max(f.from[1], f.to[1]));
+  for (const [x, z] of set.lifts) add(x - 1.2, x + 1.2, z - 1.2, z + 1.2);
   return out;
 }
 
 const inRect = (x: number, z: number, r: Rect) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 
 /** Whether the parapet is left open here: the walkway goes on (another deck), or a stair or an escalator arrives. */
-function open(x: number, z: number): boolean {
-  if (DECKS.some((d) => inRect(x, z, d))) return true;
-  return FLIGHTS.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
+function open(set: BridgeSet, x: number, z: number): boolean {
+  if (set.decks.some((d) => inRect(x, z, d))) return true;
+  return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
 }
 
 /** The runs of parapet round the walkways, as [x0, z0, x1, z1] along each open-air edge. */
-export function parapetRuns(): [number, number, number, number][] {
+export function parapetRuns(set: BridgeSet): [number, number, number, number][] {
   const runs: [number, number, number, number][] = [];
   const STEP = 0.4;
-  for (const [x0, x1, z0, z1] of DECKS) {
+  for (const [x0, x1, z0, z1] of set.decks) {
     // each edge: a start, a unit direction, a length, and the outward normal
     const edges: [number, number, number, number, number, number, number][] = [
       [x0, z0, 1, 0, x1 - x0, 0, -1],
@@ -109,7 +151,7 @@ export function parapetRuns(): [number, number, number, number][] {
       let from = -1;
       for (let i = 0; i <= n; i++) {
         const mid = (i + 0.5) * (len / n);
-        const shut = i < n && !open(sx + dx * mid + nx * 0.3, sz + dz * mid + nz * 0.3);
+        const shut = i < n && !open(set, sx + dx * mid + nx * 0.3, sz + dz * mid + nz * 0.3);
         if (shut && from < 0) from = i;
         if (!shut && from >= 0) {
           const a = from * (len / n);
@@ -141,8 +183,8 @@ function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, f
   return t;
 }
 
-/** Builds the bridges into `b`, whose origin is (ox, oz) in world metres. */
-export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
+/** Builds one corner's bridges into `b`, whose origin is (ox, oz) in world metres. */
+export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const concrete = std({ color: 0xcfd1d0, roughness: 0.7, metalness: 0.1 });
   const floor = std({ color: 0x8d8579, roughness: 0.9 });
@@ -159,23 +201,23 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
   const solid = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wall: boolean) => void b.collider(x0 - ox, x1 - ox, z0 - oz, z1 - oz, y0, y1, wall);
 
   // walkways: the girder, its floor, and what Lou stands on
-  for (const [x0, x1, z0, z1] of DECKS) {
+  for (const [x0, x1, z0, z1] of set.decks) {
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
     box(concrete, cx, (DECK_UNDER + DECK_TOP - 0.06) / 2, cz, x1 - x0, DECK_TOP - 0.06 - DECK_UNDER, z1 - z0, 0, true);
     box(floor, cx, DECK_TOP - 0.03, cz, x1 - x0, 0.06, z1 - z0);
     solid(x0, x1, z0, z1, DECK_UNDER, DECK_TOP, false);
   }
-  // the freeway guide signs on the west bridge's east face, over the westbound lanes (in the 2018 photograph)
-  for (const [lines, z] of [
+  // the freeway guide signs on the west Tropicana bridge's east face, over the westbound lanes (in the 2018 photograph)
+  for (const [lines, z] of set !== TROPICANA ? [] : ([
     [['I-15  NORTH  \u2193'], 1549],
     [['Tropicana Ave', 'WEST  \u2193'], 1554.4],
     [['SOUTH  I-15  \u2193'], 1559.8], // a westbound driver has south on the left
-  ] as const) {
-    box(std({ map: signTexture(b, lines, '#0b6b43', '#ffffff'), roughness: 0.55 }), DECKS[2][1] + 0.12, 5.75, z, 0.1, 1.5, 4.8);
+  ] as const)) {
+    box(std({ map: signTexture(b, lines, '#0b6b43', '#ffffff'), roughness: 0.55 }), TROPICANA_DECKS[2][1] + 0.12, 5.75, z, 0.1, 1.5, 4.8);
   }
   // parapets: a concrete kick plate, glass panes, a handrail that is lit at night, a post every 2.4 m
-  for (const [ax, az, cx2, cz2] of parapetRuns()) {
+  for (const [ax, az, cx2, cz2] of parapetRuns(set)) {
     const len = Math.hypot(cx2 - ax, cz2 - az);
     const along = Math.abs(cx2 - ax) > Math.abs(cz2 - az);
     const mx = (ax + cx2) / 2;
@@ -195,13 +237,13 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
     solid(Math.min(ax, cx2) - 0.1, Math.max(ax, cx2) + 0.1, Math.min(az, cz2) - 0.1, Math.max(az, cz2) + 0.1, DECK_TOP, DECK_TOP + PARAPET_H, true);
   }
   // columns
-  for (const [x, z] of COLUMNS) {
+  for (const [x, z] of set.columns) {
     box(concrete, x, DECK_UNDER / 2, z, 1.1, DECK_UNDER, 1.1, 0, true);
     box(concrete, x, DECK_UNDER - 0.2, z, 2.2, 0.4, 2.2);
     solid(x - 0.55, x + 0.55, z - 0.55, z + 0.55, 0, DECK_UNDER, true);
   }
   // stairs and escalators
-  for (const f of FLIGHTS) {
+  for (const f of set.flights) {
     const dx = f.to[0] - f.from[0];
     const dz = f.to[1] - f.from[1];
     const run = Math.hypot(dx, dz);
@@ -276,7 +318,7 @@ export function plantBridges(b: DistrictBuilder, ox: number, oz: number): void {
     }
   }
   // lift shafts: a glazed tower with shut doors and a sign at street level
-  for (const [x, z, face] of LIFTS) {
+  for (const [x, z, face] of set.lifts) {
     const fx = face === '+x' ? 1 : face === '-x' ? -1 : 0;
     const fz = face === '+z' ? 1 : face === '-z' ? -1 : 0;
     const H = DECK_TOP + 2.8;

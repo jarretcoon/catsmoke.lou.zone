@@ -21,15 +21,16 @@ import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
-import { bridgeKeepOut, DECK_TOP, DECKS, plantBridges } from './stripBridges.ts';
+import { BRIDGE_SETS, bridgeKeepOut, DECK_TOP, plantBridges } from './stripBridges.ts';
+import type { BridgeSet } from './stripBridges.ts';
 
 /** The one-mile road cells of the south data these tiles read (vite makes a lazy chunk of each). */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** Three columns (west of the resorts' Boulevard frontage, the Boulevard with S1's width, east to Koval Lane and past it). */
 export const STRIP_X = [-1200, -460, 440, 1300] as const;
-/** Rows from the south: the first runs from S1's edge to just north of Tropicana Avenue. */
-export const STRIP_Z: ReadonlyArray<readonly [number, number]> = [[1450, S1_Z[0]]];
+/** Rows from the south: the first runs from S1's edge to just north of Tropicana Avenue, the second on past Park Avenue and Harmon Avenue. */
+export const STRIP_Z: ReadonlyArray<readonly [number, number]> = [[1450, S1_Z[0]], [600, 1450]];
 const COLUMN = ['west', 'boulevard', 'east'] as const;
 
 export interface StripTile {
@@ -50,7 +51,7 @@ export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   return buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: sets }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin });
 }
 
-const holdsBridges = (tile: StripTile): boolean => DECKS.every((d) => d[0] >= tile.x0 && d[1] <= tile.x1 && d[2] >= tile.z0 && d[3] <= tile.z1);
+const bridgesOn = (tile: StripTile): BridgeSet[] => BRIDGE_SETS.filter((s) => s.decks.every((d) => d[0] >= tile.x0 && d[1] <= tile.x1 && d[2] >= tile.z0 && d[3] <= tile.z1));
 
 /** A car's half width and a post: nothing solid stands closer than this to a lane's middle. */
 const LANE_CLEAR = 1.4;
@@ -73,13 +74,13 @@ export function inALane(lanes: LifePaths['lanes']): (x: number, z: number) => bo
 /** The lanes and sidewalks of a tile, plus the walkways over the footbridges where they stand. */
 export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } });
-  if (holdsBridges(tile)) {
-    DECKS.slice(0, 4).forEach(([x0, x1, z0, z1], i) => {
+  for (const set of bridgesOn(tile)) {
+    set.decks.slice(0, set.walks).forEach(([x0, x1, z0, z1], i) => {
       const alongX = x1 - x0 > z1 - z0;
       const cx = (x0 + x1) / 2;
       const cz = (z0 + z1) / 2;
       const points = alongX ? [x0 + 1, cz, x1 - 1, cz] : [cx, z0 + 1, cx, z1 - 1];
-      paths.walkways.push({ id: `${tile.id}/bridge#${i}`, kind: 'bridge', points, width: (alongX ? z1 - z0 : x1 - x0) - 1.2, y: R.y(cx, cz) + DECK_TOP, density: 9, flow: 0 });
+      paths.walkways.push({ id: `${tile.id}/${set.name}#${i}`, kind: 'bridge', points, width: (alongX ? z1 - z0 : x1 - x0) - 1.2, y: R.y(cx, cz) + DECK_TOP, density: 9, flow: 0 });
     });
   }
   return paths;
@@ -88,8 +89,8 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
 function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
-  const bridges = holdsBridges(tile);
-  const keepOut = bridges ? bridgeKeepOut(cx, cz) : [];
+  const bridges = bridgesOn(tile);
+  const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
   const life = lifeOf(tile, sets);
   const blocked = inALane(life.lanes);
   // no lamp post or signal mast through a walkway, a stair or a lift, or standing in a lane
@@ -125,9 +126,10 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'colliders';
 
-  if (bridges) {
-    plantBridges(b, cx, cz);
-    b.zone('Tropicana Avenue', -130 - cx, 100 - cx, 1470 - cz, 1645 - cz);
+  for (const set of bridges) {
+    plantBridges(b, set, cx, cz);
+    const [x0, x1, z0, z1] = set.zone;
+    b.zone(set.name, x0 - cx, x1 - cx, z0 - cz, z1 - cz);
     yield 'bridges';
   }
 
