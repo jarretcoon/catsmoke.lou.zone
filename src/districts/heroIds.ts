@@ -19,4 +19,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/134930091', // Aria (heroCityCenter)
   'way/134930092', // Aria (heroCityCenter)
   'relation/20214578', // Vdara (heroCityCenter)
+  'way/115766962', // Flamingo tower (heroFlamingo)
+  'way/115766957', // Flamingo north tower (heroFlamingo)
+  'way/115766969', // Flamingo stub (heroFlamingo)
+  'way/116761035', // Flamingo Strip front (heroFlamingo)
+  'way/116761428', // Flamingo casino block (heroFlamingo)
 ]);
