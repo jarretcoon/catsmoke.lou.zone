@@ -158,6 +158,8 @@ export interface BridgeSet {
   flights: readonly Flight[];
   lifts: readonly Lift[];
   columns: ReadonlyArray<[number, number]>;
+  /** Cream stone with balustrades, as at Flamingo Road; without it the grey steel and glass of the Tropicana bridges. */
+  stone?: boolean;
 }
 
 const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS };
@@ -235,6 +237,7 @@ const CITY_CENTER: BridgeSet = {
 /** Flamingo Road: four walkways, the north one crossing the Boulevard at a slant. */
 const FLAMINGO: BridgeSet = {
   name: 'Flamingo Road',
+  stone: true,
   zone: [-115, 60, -75, 100],
   decks: [
     span(-36.5, -58.2, 0.5, -30.7),
@@ -419,7 +422,7 @@ function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, f
 /** Builds one corner's bridges into `b`, whose origin is (ox, oz) in world metres. */
 export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
-  const concrete = std({ color: 0xcfd1d0, roughness: 0.7, metalness: 0.1 });
+  const concrete = set.stone ? std({ color: 0xe6ddca, roughness: 0.85, emissive: 0xffd9a8, emissiveIntensity: 0 }) : std({ color: 0xcfd1d0, roughness: 0.7, metalness: 0.1 });
   const floor = std({ color: 0x8d8579, roughness: 0.9 });
   const steel = std({ color: 0xb9bec4, roughness: 0.35, metalness: 0.7 });
   const dark = std({ color: 0x2a2c30, roughness: 0.7, metalness: 0.3 });
@@ -469,15 +472,29 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
     const mz = (az + cz2) / 2;
     const yaw = Math.atan2(cx2 - ax, cz2 - az);
     const run = (m: THREE.Material, y: number, t: number, h: number) => box(m, mx, y, mz, t, h, len, yaw);
-    run(concrete, DECK_TOP + 0.12, 0.18, 0.24);
-    run(glass, DECK_TOP + (0.24 + PARAPET_H) / 2, 0.04, PARAPET_H - 0.24);
-    run(steel, DECK_TOP + PARAPET_H, 0.06, 0.05);
-    run(rail, DECK_TOP + HANDRAIL_H, 0.1, 0.08);
-    run(strip, DECK_UNDER + 0.14, 0.24, 0.07); // on the girder's face, under this run of glass
-    const posts = Math.max(1, Math.round(len / 2.4));
-    for (let i = 0; i <= posts; i++) {
-      const k = i / posts;
-      box(steel, ax + (cx2 - ax) * k, DECK_TOP + PARAPET_H / 2, az + (cz2 - az) * k, 0.07, PARAPET_H, 0.07);
+    const along = (n: number, at: (x: number, z: number) => void) => {
+      for (let i = 0; i <= n; i++) at(ax + ((cx2 - ax) * i) / n, az + ((cz2 - az) * i) / n);
+    };
+    if (set.stone) {
+      // a plinth, turned balusters, a broad stone rail, glass above it, a pier with a cap every few metres, cornices on the girder
+      run(concrete, DECK_TOP + 0.14, 0.3, 0.28);
+      run(concrete, DECK_TOP + HANDRAIL_H - 0.04, 0.3, 0.16);
+      run(glass, DECK_TOP + (HANDRAIL_H + PARAPET_H) / 2, 0.04, PARAPET_H - HANDRAIL_H);
+      run(steel, DECK_TOP + PARAPET_H, 0.05, 0.04);
+      run(concrete, DECK_TOP - 0.04, 0.44, 0.14);
+      run(concrete, DECK_UNDER + 0.14, 0.3, 0.16);
+      along(Math.max(1, Math.round(len / 0.34)), (x, z) => box(concrete, x, DECK_TOP + 0.65, z, 0.13, 0.76, 0.13, yaw));
+      along(Math.max(1, Math.round(len / 3.6)), (x, z) => {
+        box(concrete, x, DECK_TOP + 0.66, z, 0.42, 1.32, 0.42, yaw);
+        box(concrete, x, DECK_TOP + 1.38, z, 0.54, 0.12, 0.54, yaw);
+      });
+    } else {
+      run(concrete, DECK_TOP + 0.12, 0.18, 0.24);
+      run(glass, DECK_TOP + (0.24 + PARAPET_H) / 2, 0.04, PARAPET_H - 0.24);
+      run(steel, DECK_TOP + PARAPET_H, 0.06, 0.05);
+      run(rail, DECK_TOP + HANDRAIL_H, 0.1, 0.08);
+      run(strip, DECK_UNDER + 0.14, 0.24, 0.07); // on the girder's face, under this run of glass
+      along(Math.max(1, Math.round(len / 2.4)), (x, z) => box(steel, x, DECK_TOP + PARAPET_H / 2, z, 0.07, PARAPET_H, 0.07));
     }
     wallLine(ax, az, cx2, cz2, DECK_TOP, DECK_TOP + PARAPET_H);
   }
@@ -562,6 +579,20 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
       }
     }
   }
+  // the stone pylons either side of a stone bridge's stairs at street level (none between two flights that stand side by side)
+  for (const f of set.stone ? set.flights : []) {
+    const len = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
+    const ux = (f.to[0] - f.from[0]) / len;
+    const uz = (f.to[1] - f.from[1]) / len;
+    for (const side of [-1, 1]) {
+      const x = f.from[0] - uz * side * (f.width / 2 + 0.34);
+      const z = f.from[1] + ux * side * (f.width / 2 + 0.34);
+      if (set.flights.some((o) => o !== f && Math.hypot(x - o.from[0], z - o.from[1]) < o.width / 2 + 0.6)) continue;
+      box(concrete, x, 1.3, z, 0.56, 2.6, 0.56, Math.atan2(ux, uz), true);
+      box(concrete, x, 2.68, z, 0.72, 0.18, 0.72, Math.atan2(ux, uz));
+      solid(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, 2.7, true);
+    }
+  }
   // lift shafts: a glazed tower with shut doors and a sign at street level
   for (const [x, z, face] of set.lifts) {
     const fx = face === '+x' ? 1 : face === '-x' ? -1 : 0;
@@ -579,6 +610,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
     solid(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, H, true);
   }
   adopt(b, mg.flush(b));
+  if (set.stone) b.nightGlow(concrete, 0, 0.14); // floodlit stone
   b.nightGlow(rail, 0.02, 1.1);
   b.nightGlow(strip, 0.02, 2);
 }
