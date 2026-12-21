@@ -1,0 +1,18 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-21/strip/t_36.1120_-115.1830.xml","sha256":"2830996ac39f410d59d619a86012d078b4ba5a7e05afd0b4ca5e35ad2443c670"},{"file":"osm/2026-12-21/strip/t_36.1120_-115.1910.xml","sha256":"fd17f41999a6f035e8de79c545f2ccac30f8401c160ff19581250802299ec5ed"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":1,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-1156.17,186.53,-650.3,724.11],
+  "ways": [
+    {"id":14282644,"k":"road","cls":"motorway_link","tags":{"destination":"Flamingo Road","lanes":"1","oneway":"yes"},"nodes":[137095034,6635608506,6635608507,6635608508,6635608505,137095038,6635608504,137095040,6635608503,6635608502,137095043,6635608501],"pts":[[-701.56,511.92],[-684.47,419.36],[-684.11,409.25],[-683.85,400.65],[-683.79,394.75],[-682.12,328.79],[-681.55,283],[-681.02,255.95],[-680.03,240.82],[-677.55,225.06],[-674.4,210.36],[-668.13,186.53]]},
+    {"id":651364714,"k":"road","cls":"motorway","tags":{"lanes":"6","lit":"yes","maxspeed":"65 mph","name":"Las Vegas Freeway","oneway":"yes","ref":"I 15","surface":"asphalt"},"nodes":[137095034,10836690735],"pts":[[-701.56,511.92],[-704.58,284.79]]},
+    {"id":658519362,"k":"road","cls":"secondary","tags":{"lanes":"2","maxspeed":"35 mph","name":"Frank Sinatra Drive","oneway":"yes","sidewalk:left":"no","sidewalk:right":"separate","surface":"asphalt"},"nodes":[8794481177,9684686598,9427514184,3522479602,13429410594,9967209370,7532359332,9504136884,9504136888,3522478598],"pts":[[-650.3,705.47],[-650.46,628.65],[-650.67,533.62],[-650.73,520.94],[-650.8,503.78],[-650.65,492.07],[-650.35,439.81],[-651.73,358.46],[-651.48,314.76],[-650.97,292.78]]}
+  ],
+  "nodes": [
+    {"id":137095034,"x":-701.56,"z":511.92,"tags":{"highway":"motorway_junction","ref":"38"}},
+    {"id":3522479602,"x":-650.73,"z":520.94,"tags":{"highway":"traffic_signals","traffic_signals":"emergency"}},
+    {"id":13205795915,"x":-1156.17,"z":724.11,"tags":{"crossing":"unmarked","highway":"crossing"}}
+  ]
+}

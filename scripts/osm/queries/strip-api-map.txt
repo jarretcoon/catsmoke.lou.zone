@@ -1,0 +1,8 @@
+# strip-api-map: the pinned request behind every raw file of area "strip" (the middle of the Strip, Harmon to Wynn and Encore).
+#
+# Kind:      api-map (the OpenStreetMap editing API's map call, OSM XML 0.6), as south-api-map.txt and on the same grid.
+# Endpoint:  https://api.openstreetmap.org/api/0.6/map?bbox=<minlon>,<minlat>,<maxlon>,<maxlat>
+# Tiles:     0.008 degrees square; a tile over the API's 50,000 node limit is taken as four of 0.004 degrees (file name suffix _0.004).
+# Area:      lat 36.1120 to 36.1440, lon -115.1910 to -115.1510. It meets area "south" at lat 36.1120.
+# Rate:      one request every 1.5 seconds, manual runs only (scripts/osm-fetch.mjs), never CI, never a build.
+# Capture date: 2026-12-21.
