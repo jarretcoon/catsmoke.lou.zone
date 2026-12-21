@@ -447,7 +447,7 @@ try {
           break;
         }
         if (r.skipped) {
-          // a ride that was never taken measured nothing: a warning, never a failure (only a head through a roof fails the shard)
+          // a vehicle that was never reached, or a ride never taken, measured nothing: a warning, never a failure
           skipped++;
           warnings.push(`Lou inside: the ${r.name ?? name} could not be measured, ${r.skipped}`);
           continue;
@@ -456,7 +456,7 @@ try {
         for (const pr of r.problems) failures.push(`Lou inside: the ${r.name ?? name} ${pr}. Lou must sit completely inside every vehicle he drives or rides in (src/world/vehicles.ts louSeatAt and the rider seat in cabinInterior, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
         if (!r.problems.length) inside++;
       }
-      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof, riders in the back of the rideshare cars included (${measured} measured${skipped ? `, ${skipped} rides skipped` : ''}, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
+      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof, riders in the back of the rideshare cars included (${measured} measured${skipped ? `, ${skipped} not measured` : ''}, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
     } catch (e) {
       failures.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
     } finally {
