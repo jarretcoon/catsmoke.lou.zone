@@ -15,5 +15,5 @@ test('F1 every outline it builds is in the map data and claimed from the generic
 });
 
 test('F2 the towers stand at the mapped height', () => {
-  assert.equal(TOWER_M, Number(areas.get(TOWER_ID).tags.height));
+  assert.equal(TOWER_M, parseFloat(areas.get(TOWER_ID).tags.height));
 });
