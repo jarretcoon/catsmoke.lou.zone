@@ -86,5 +86,6 @@ test('S2-T5 the choosing half is pure and the building half draws no picture', (
     for (const bad of [/document\./, /Math\.random/, /Date\.now/, /performance\./, /OffscreenCanvas/, /CanvasTexture/, f === 's2LotTreeSelect.ts' ? /from 'three'/ : /(?!)/]) assert.ok(!bad.test(src), `${bad} in ${f}`);
   }
   const district = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2TownSquare.district.ts'), 'utf8');
-  assert.match(district, /plantLotTrees\(b, lotTreesIn\(/, 'the district plants them');
+  assert.match(district, /const lotTrees = lotTreesIn\(/, 'the district chooses them');
+  assert.match(district.replace(/\r/g, ''), /plantLotTrees\(b, lotTrees\)/, 'and plants them');
 });

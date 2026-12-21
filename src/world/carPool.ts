@@ -75,6 +75,19 @@ export function registerFarCars(b: WorldBuilder, cars: FarCar[]): void {
   for (const c of cars) farCars.push(c);
 }
 
+/**
+ * The far cars of a streamed district (a parked car of a car park): their numbers are WORLD metres (the district's local ones plus its frame), a promoted car is added to the real scene
+ * (a district's own scene is a child of its mount, in local metres), and the cars leave the list again when the district unloads.
+ */
+export function registerDistrictFarCars(b: { hostScene: THREE.Scene; res: { onDispose(fn: () => void): void } }, cars: FarCar[]): void {
+  scene = b.hostScene;
+  for (const c of cars) farCars.push(c);
+  b.res.onDispose(() => {
+    const gone = new Set(cars);
+    for (let i = farCars.length - 1; i >= 0; i--) if (gone.has(farCars[i])) farCars.splice(i, 1);
+  });
+}
+
 /** Full cars that stand in a lane or are being driven by the cat: the cars the far traffic has to get round. */
 const blockers: TrafficCar[] = [];
 
