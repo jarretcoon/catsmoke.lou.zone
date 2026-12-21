@@ -226,7 +226,7 @@ export function glowing(b: DistrictBuilder, color: number, glow: number, night =
 const NO_FLOOD: Flood = () => [0, 0, 0];
 
 /** Real lamps and windows stay visible through the haze long after walls have faded: give back part of what the fog took. */
-const carry = (fragment: string): string =>
+export const carry = (fragment: string): string =>
   fragment.replace('#include <fog_fragment>', '#include <fog_fragment>\n#ifdef USE_FOG\ngl_FragColor.rgb += totalEmissiveRadiance * fogFactor * 0.7;\n#endif');
 
 export function throughHaze<M extends THREE.Material>(m: M): M {
