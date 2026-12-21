@@ -72,6 +72,7 @@ export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show
     uBlink: { value: 0 },
     uBright: { value: 1 },
     uDay: { value: 1 },
+    uFine: { value: 0 },
     uSun: { value: new THREE.Vector3(0, 1, 0) },
     uCam: { value: new THREE.Vector3() },
     uFront: { value: front },

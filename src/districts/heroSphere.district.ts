@@ -1,6 +1,6 @@
 // The Sphere at true size on its real spot (`?district=heroSphere`). The shell, its shows and its base are the ones the Sphere lab
-// renders (src/world/sphere); this file only puts them on the map's outline and makes unloading free them. Its doors are not
-// built yet, so none is painted on the wall.
+// renders (src/world/sphere); this file puts them on the map's outline, asks the skin for its fine grey day lattice, adds what
+// stands round the foot (heroSphereYard.ts) and makes unloading free it all.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -9,6 +9,7 @@ import * as R from '../world/realScale.ts';
 import { buildBase } from '../world/sphere/base.ts';
 import { buildSkin } from '../world/sphere/skin.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
+import { WALK, YARD_REACH, sphereYard } from './heroSphereYard.ts';
 
 const ID = 'hero-sphere';
 
@@ -17,7 +18,7 @@ const CX = 955.7;
 const CZ = -704;
 
 const REACH = m(SHELL.apronR) + 2;
-const BOUNDS = { minX: CX - REACH, maxX: CX + REACH, minZ: CZ - REACH, maxZ: CZ + REACH };
+const BOUNDS = { minX: WALK[0][0] - 2, maxX: CX + REACH, minZ: Math.min(CZ - REACH, ...WALK.map((p) => p[1] - 6)), maxZ: CZ + YARD_REACH };
 
 /** The shared Sphere code makes its materials with `new`; hand every one to the district's scope. */
 function adopt(b: DistrictBuilder, root: THREE.Object3D): void {
@@ -37,7 +38,8 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(CX, CZ);
   b.zone('Sphere', BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   b.building(CX, CZ, 2 * m(SHELL.R), 2 * m(SHELL.R), '#2b2d33', 'Sphere');
-  buildSkin(b, CX, CZ);
+  const skin = buildSkin(b, CX, CZ);
+  (skin.mesh.material as THREE.ShaderMaterial).uniforms.uFine.value = 1;
   adopt(b, b.scene);
   yield 'skin';
   buildBase(b, CX, CZ);
@@ -49,6 +51,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
     c.topY += y0;
   }
   yield 'base';
+  yield* sphereYard(b, CX, CZ, y0);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -58,7 +61,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 20000, geometryMB: 1, canvasMB: 2.1 }, // measured: 19,495 vertices, 0.8 MB, the 1024 x 512 title sheet
+    estimate: { vertices: 46000, geometryMB: 1.8, canvasMB: 2.1 }, // measured: 45,271 vertices, 1.6 MB, plus the 1024 x 512 title sheet
     build,
   });
   return [ID];

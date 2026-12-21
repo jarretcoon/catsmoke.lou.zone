@@ -5,6 +5,8 @@
     {"id":"sphere-corner-night","time":"night","at":[760,6,-560],"look":[940,52,-690],"fov":64},
     {"id":"sphere-half-day","time":"day","at":[260,45,-280],"look":[955,55,-704],"fov":30},
     {"id":"sphere-half-night","time":"night","at":[260,45,-280],"look":[955,55,-704],"fov":30},
+    {"id":"sphere-base-day","time":"day","at":[880,6,-560],"look":[925,6,-640],"fov":70},
+    {"id":"sphere-walk-day","time":"day","at":[770,22,-610],"look":[860,12,-710],"fov":66},
     {"id":"sphere-wall-day","time":"day","at":[855,3,-690],"look":[900,14,-700],"fov":66}
   ]
 }
