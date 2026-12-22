@@ -1,0 +1,10 @@
+{
+  "_note": "Harrah's at true size (src/districts/heroHarrahs*.ts). World metres (x east, y up, z south). The old compressed map still covers this ground until ?map=real.",
+  "views": [
+    {"id":"harrahs-front-day","time":"day","at":[-70,6,-430],"look":[150,48,-505],"fov":66},
+    {"id":"harrahs-front-night","time":"night","at":[-70,6,-430],"look":[150,48,-505],"fov":66},
+    {"id":"harrahs-east-day","time":"day","at":[430,30,-470],"look":[220,65,-500],"fov":58},
+    {"id":"harrahs-half-day","time":"day","at":[-650,45,-200],"look":[150,60,-500],"fov":30},
+    {"id":"harrahs-half-night","time":"night","at":[-650,45,-200],"look":[150,60,-500],"fov":30}
+  ]
+}

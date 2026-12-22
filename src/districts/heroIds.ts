@@ -5,6 +5,8 @@
 //
 // Until a landmark is listed, the generic version stands in for it.
 export const HERO_IDS: ReadonlySet<string> = new Set<string>([
+  'way/115661793', // New York-New York (heroNyny)
+  'way/29709970', // New York-New York self parking (heroNyny)
   'way/27858544', // Luxor: Luxor Las Vegas (src/districts/heroLuxor.district.ts)
   'way/118344867', // Luxor (src/districts/heroLuxor.district.ts)
   'way/118344868', // Luxor (src/districts/heroLuxor.district.ts)
