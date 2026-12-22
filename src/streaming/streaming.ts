@@ -12,7 +12,7 @@ import type { WorldBuilder } from '../world/builder';
 import { hashDistrict } from './districtHash.ts';
 import { createDistrictHost, realNow } from './districtHost.ts';
 import type { DeviceFacts } from './budget.ts';
-import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
+import type { DistrictHostApi, DistrictOpenings, GameHooks, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import { FULL_DETAIL_M, MIN_PART_M2 } from './farLite.ts';
 import { distanceToBounds } from './tiles.ts';
@@ -42,6 +42,10 @@ export interface StreamingOptions {
   batchFar?: boolean;
   /** Districts' small parts are shown only near somebody, so the far ones cost less (farLite.ts). */
   lighterFar?: boolean;
+  /** Read live: Lou has VIP (the ropes of a district that loads now are down). */
+  vipOpen?: () => boolean;
+  /** Rooms that open in other districts' buildings (src/gameplay/openings.ts). */
+  openings?: () => DistrictOpenings | null;
   /** Milliseconds, for the loader's build budget. Default: the real clock (not the check's frozen one). */
   clock?: () => number;
 }
@@ -121,6 +125,8 @@ export interface Streaming {
    * district's textures upload in the first frame that draws it, as before.
    */
   attach(gpu: GpuHandle | null): void;
+  /** Gives it the crowd and the props physics: the people and the knockable things of a district join them with it and leave with it. */
+  attachGame(game: GameHooks): void;
   /** Turns the upload drip and the shader compile off and on again (the hitch gate runs the same field without them to show what they save). */
   setPrepare(on: boolean): void;
   /** Zeroes the timing numbers (the loader's longest step and update, the host's upload and compile totals). */
@@ -163,7 +169,7 @@ function entropy(): number {
 
 export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
-  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar, smallPartsM2: o.lighterFar ? MIN_PART_M2 : 0, near: (def) => near(def, 0) });
+  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar, vipOpen: o.vipOpen, openings: o.openings, smallPartsM2: o.lighterFar ? MIN_PART_M2 : 0, near: (def) => near(def, 0) });
   const near = (def: { bounds: Parameters<typeof distanceToBounds>[0] }, slack: number): boolean => focuses.some((f) => distanceToBounds(def.bounds, f.x, f.z) <= FULL_DETAIL_M + slack);
   let looks = 0;
   /** Which districts show their small parts: the near ones (50 m of slack on the way out, so one does not flicker). */
@@ -331,6 +337,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
       gpu = handle;
       host.attach(handle);
     },
+    attachGame: (game) => host.attachGame(game),
     setPrepare: (on) => host.attach(on ? gpu : null),
     resetTimings() {
       loader.resetTimings();

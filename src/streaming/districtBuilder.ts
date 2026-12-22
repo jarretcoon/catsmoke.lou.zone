@@ -13,9 +13,11 @@
 //     A district at origin (0, 0, 0) (every hero district today) has local = world, so nothing changes for it.
 //   - Lights are world objects: a district's point light is added to the real scene at its world position when the district finishes
 //     (not into the mount), or only recorded when the light pool is on (the pool lends real lights, lightPool.ts).
-//   - Not supported yet, and refused by name instead of silently half-working: `prop`, `pickup`, `seat`, `onReset`, and the arrays
-//     `props`, `cigPickups`, `seats`, `resetters`, `prebuild`, `crowd` (their ids and their lists are built once for the whole world today;
-//     each comes with the first district that needs it, with stable entity ids). `every` IS supported: the updater is removed on unload.
+//   - What the player uses works as on the old map and leaves with the district: `prop`, `pickup`, `seat`, `every`, and the people of
+//     `crowd` (built one a step after the district's own build; their routes are WORLD metres, like every other list filled by hand).
+//     What Lou changed is not kept: a district that loads again is as it was built, so `onReset` has nothing to do here.
+//   - Refused by name instead of silently half-working: the array `prebuild` (an old lazy room waits in the old map's coordinates:
+//     src/gameplay/placed.ts builds it there and brings it over).
 //   - Randomness is `b.rand` (rng.ts), seeded from (id, version, seed). A build function that calls Math.random or reads the clock
 //     builds a different district each time, which the sampled-tile check (streaming.ts `purity`) catches.
 //
@@ -26,6 +28,11 @@ import { lods } from './weld.ts';
 import { WorldBuilder } from '../world/builder';
 import type { PlatformBox } from '../world/builder';
 import type { MapFeature } from '../minimap';
+import type { PeopleSet } from '../npcs';
+import { bakeGroup } from '../meshBake';
+import { cigPack } from '../world/props';
+import { seatRideable } from '../world/seats';
+import type { SeatSpot } from '../world/seats';
 import type { DistrictFrame } from './address.ts';
 import type { DistrictDef, ResidentCost } from './registry.ts';
 import { districtRng } from './rng.ts';
@@ -51,11 +58,14 @@ export const MERGED_LISTS = [
   'updaters',
   'waterZones',
   'restaurants',
+  'cigPickups',
+  'seats',
+  'props',
 ] as const;
 export type MergedList = (typeof MERGED_LISTS)[number];
 
 /** Lists a district may not use yet (see the header): finishing a district that filled one of them fails with the name. */
-const REFUSED_LISTS = ['props', 'cigPickups', 'seats', 'resetters', 'prebuild'] as const;
+const REFUSED_LISTS = ['prebuild'] as const;
 
 const no = (what: string): never => {
   throw new Error(`districtBuilder: ${what} is not supported in a streamed district yet (it comes with the first district that needs it)`);
@@ -78,15 +88,25 @@ export class DistrictBuilder extends WorldBuilder {
   readonly res: ResourceScope;
   /** The group that sits at the district's origin; the host adds it to the world when the build finishes. */
   readonly mount = new THREE.Group();
-  /** World-space objects (lights and their targets) the host adds to the real scene on finish and takes out on unload. */
+  /** World-space objects (lights and their targets, packs, knockable props, people) the host adds to the real scene on finish and takes out on unload. */
   readonly worldObjects: THREE.Object3D[] = [];
   /** The ids handed out by `entity()`, so a second claim of the same thing is refused. */
   private readonly claimed = new Set<string>();
   private readonly real: THREE.Scene;
+  /** The whole world's solids and water: where Lou lands when he gets up from a seat here. */
+  private readonly around: Pick<WorldBuilder, 'colliders' | 'waterZones'>;
+  /** The people of `crowd`, once the host has built them. */
+  readonly people: PeopleSet = { tourists: [], performers: [], guards: [] };
+  /** The number of the first person here: it picks who they are, so two districts do not show the same faces in the same order. */
+  readonly firstPerson: number;
+  /** Megabytes of pictures that were not painted through `res` but are here because of this district (an old room's cached textures). */
+  borrowedCanvasMB = 0;
 
-  constructor(real: THREE.Scene, def: DistrictDef<DistrictBuilder>, pooledLights: boolean) {
+  constructor(real: THREE.Scene, def: DistrictDef<DistrictBuilder>, pooledLights: boolean, around?: Pick<WorldBuilder, 'colliders' | 'waterZones'>) {
     super(standIn(real), false);
     this.real = real;
+    this.around = around ?? this;
+    this.firstPerson = Math.floor(districtRng(`${def.id}#people`, def.version, def.seed)() * 400);
     this.def = def;
     this.frame = def.frame;
     this.rand = districtRng(def.id, def.version, def.seed);
@@ -161,34 +181,48 @@ export class DistrictBuilder extends WorldBuilder {
     const l = new THREE.SpotLight(color, intensity, distance, angle, penumbra, 1.3);
     this.toWorld(from.x, from.y, from.z, l.position);
     this.toWorld(to.x, to.y, to.z, l.target.position);
-    this.worldObjects.push(l, l.target);
+    if (!this.pooledLights) this.worldObjects.push(l, l.target); // with the pool on, a record only: the pool's spot light is lent to it
     this.lights.push({ light: l, day: intensity * dayScale, night: intensity });
     return l;
   }
 
-  // ---- refused for now ------------------------------------------------------------------------------------------------------
+  // ---- what the player uses: local numbers in, world objects and records out ------------------------------------------------
 
-  override prop(): THREE.Object3D {
-    return no('prop (a knockable street prop)');
+  /** A knockable prop is an object of the real scene: the physics (chaos.ts PropPhysics) moves it in world metres. */
+  override prop(obj: THREE.Object3D, x: number, z: number, r: number, h: number, kind: string, rotY = 0, y = 0): THREE.Object3D {
+    this.toWorld(x, y, z, obj.position);
+    obj.rotation.y = rotY;
+    this.worldObjects.push(obj);
+    this.props.push({ obj, r, h, kind });
+    return obj;
   }
 
-  override pickup(): void {
-    no('pickup (a cigarette pack)');
+  override pickup(x: number, y: number, z: number, amount: number, label: string, inside: boolean): void {
+    const g = cigPack();
+    bakeGroup(g);
+    const position = this.toWorld(x, y, z);
+    g.position.copy(position);
+    this.worldObjects.push(g);
+    this.cigPickups.push({ id: this.cigPickups.length, mesh: g, position, amount, label, insideCasino: inside, stolenCooldown: 0 });
   }
 
-  override seat(): void {
-    no('seat');
+  override seat(s: SeatSpot): void {
+    this.seatAt({ ...s, x: s.x + this.frame.x, y: s.y + this.frame.y, z: s.z + this.frame.z });
   }
 
-  override onReset(): void {
-    no('onReset (a district keeps its changes as deltas, entityState.ts)');
+  /** A seat given in world metres. */
+  seatAt(s: SeatSpot): void {
+    s.id = `seat-${s.furniture ? 'sofa' : s.kind}-${this.def.id}-${this.seats.length + 1}`;
+    this.seats.push(s);
+    this.rideables.push(seatRideable(s, s.id, this.around));
   }
+
+  /** The PR check puts moving things back to their start; it unloads every district for that, and a district starts as it was built. */
+  override onReset(): void {}
 
   /** Throws if the build filled a list that districts may not use yet. The host calls this when the build finishes. */
   assertSupported(): void {
     for (const k of REFUSED_LISTS) if ((this[k] as unknown[]).length > 0) no(`the ${k} list`);
-    const c = this.crowd;
-    if (c.tourists.length || c.performers.length || c.guards.length) no('the crowd list');
   }
 
   // ---- what it costs --------------------------------------------------------------------------------------------------------
@@ -207,7 +241,7 @@ export class DistrictBuilder extends WorldBuilder {
       for (const k in g.attributes) bytes += (g.attributes[k] as THREE.BufferAttribute).array.byteLength;
       if (g.index) bytes += g.index.array.byteLength;
     });
-    return { vertices, geometryMB: bytes / 1048576, canvasMB: this.res.stats().canvasMB };
+    return { vertices, geometryMB: bytes / 1048576, canvasMB: this.res.stats().canvasMB + this.borrowedCanvasMB };
   }
 
   /** The real scene lights and their targets are added to (the host uses it). */
@@ -215,13 +249,16 @@ export class DistrictBuilder extends WorldBuilder {
     return this.real;
   }
 
-  /** Every geometry under the mount that the district owns (not marked shared): what unload disposes. */
+  /** Every geometry under the mount, or of a pack or a prop, that the district owns (not marked shared): what unload disposes. */
   ownedGeometries(): THREE.BufferGeometry[] {
     const out = new Set<THREE.BufferGeometry>();
-    this.mount.traverse((o) => {
+    const take = (o: THREE.Object3D): void => {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
       if (g && !this.res.isShared(g)) out.add(g);
-    });
+    };
+    this.mount.traverse(take);
+    for (const p of this.cigPickups) p.mesh.traverse(take);
+    for (const p of this.props) p.obj.traverse(take);
     return [...out];
   }
 

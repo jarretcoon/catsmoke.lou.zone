@@ -48,6 +48,7 @@ import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { createNearCars } from './world/nearCarDetail';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
@@ -251,6 +252,7 @@ if (isRealMap(location.search)) {
 }
 const props = new PropPhysics();
 props.register(world.props);
+world.streaming.attachGame({ crowd, props }); // what streamed districts bring joins the same crowd and the same physics
 const driving = new PlayerDriving();
 // `?map=real`: every mapped pool, lake and canal keeps Lou and the cars out (realMap/water.ts); the old map has its own zones (world.waterZones)
 let realWater: WaterGuard | null = null;
@@ -1994,6 +1996,7 @@ let camShake = 0;
 const driveFx = new DriveFx(scene);
 const driveLights = new DriveLights();
 const trafficBrakes = new TrafficBrakeLights(scene);
+const nearCars = createNearCars(scene); // close-up detail over the plain car models
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -3175,9 +3178,11 @@ function step(now: number, render = true): void {
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       composer.render(dt);
     } else {
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       drawScene();
     }
   }
@@ -3271,6 +3276,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
+    /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),
     /** Check and dev builds: where Lou lands getting up from each stool, and whether that spot is clear (seats.ts exitFor). */
