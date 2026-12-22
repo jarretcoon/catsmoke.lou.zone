@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { BY_HAND, CELL, FRONT_REACH_M, SHOP_NAMES, bays, boards, frontPart, nearestBoulevard, streetWalls } from '../../src/world/streetFront.ts';
+import { STREET_SHOPS } from '../../src/world/realShops.ts';
+import { BY_HAND, CELL, FRONT_REACH_M, bays, doorSpot, frontPart, nearestBoulevard, placeShops, streetWalls } from '../../src/world/streetFront.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** A 40 m square box beside the Boulevard at z 2000, its west wall `gap` metres east of the centre line. */
@@ -32,18 +33,38 @@ test('F2 a wall with a building right in front of it is left alone', () => {
   assert.equal(walls.length, 2);
 });
 
-test('F3 bays fill the wall, long walls have a closed door, and every board has a name', () => {
+test('F3 a wall with no known shop names nobody and shows no way in', () => {
   const [wall] = streetWalls([box(30)], []).filter((w) => w.nx < -0.5);
   const row = bays(wall);
   assert.equal(row.length, 8);
-  assert.ok(row.some((b) => b.cell === CELL.doors), 'a door');
-  assert.ok(row.every((b) => b.sign < SHOP_NAMES.length));
+  assert.ok(row.every((b) => b.sign === -1 && b.cell > CELL.doors), 'no board, no lit shop window, no glass door');
   assert.deepEqual(bays(wall), row, 'the same every time');
-  const names = boards(row);
-  assert.ok(names.every((n, i) => i === 0 || n.at - names[i - 1].at >= 0.99), 'boards do not overlap');
-  assert.ok(!names.some((n, i) => i > 0 && n.sign === names[i - 1].sign && n.at - names[i - 1].at === 1), 'no name twice side by side');
-  const garage = bays({ ...wall, plain: true });
-  assert.ok(garage.every((b) => b.cell >= CELL.doors && b.sign === -1), 'a garage has no shops');
+  assert.ok(bays({ ...wall, plain: true }).every((b) => b.sign === -1 && b.cell > CELL.doors), 'nor has a garage');
+});
+
+test('F3b a shop gets one glass door on its best wall, where F opens it; a name without a menu gets none', () => {
+  const walls = streetWalls([box(30)], []);
+  const shop = { id: 'way/1', name: 'A', look: 'cafe', colors: ['#000000', '#ffffff'], catalog: 'a', hint: 'a' };
+  const [placed, ...more] = placeShops(walls, [shop]);
+  assert.equal(more.length, 0);
+  assert.ok(placed.wall.nx < -0.5, 'on the wall that faces the Boulevard');
+  const row = bays(placed.wall, [placed], [], [shop]);
+  assert.equal(row.filter((b) => b.cell === CELL.doors).length, 1);
+  const [x, z] = doorSpot(placed, 1);
+  assert.ok(Math.abs(x - (box(30).poly.o[0][0] - 1)) < 0.01 && Math.abs(z - 2000) < 3, `${x}, ${z}`);
+  const { catalog, hint, ...name } = shop;
+  assert.ok(bays(placed.wall, [placed], [], [name]).every((b) => b.cell !== CELL.doors));
+  // two in one building keep to their own ends
+  const two = placeShops(walls, [{ ...shop, at: [placed.wall.a[0], 1985] }, { ...shop, at: [placed.wall.a[0], 2015] }]);
+  assert.ok(Math.abs(doorSpot(two[0], 0)[1] - doorSpot(two[1], 0)[1]) > 20);
+});
+
+test('F3c the shop list: every row says what F does, or is a name only', () => {
+  for (const s of STREET_SHOPS) {
+    assert.equal(!!s.catalog, !!s.hint, s.name);
+    assert.match(s.id, /^(way|relation)\/\d+$/);
+    assert.ok(!/\u2014/.test(s.name + (s.hint ?? '')), 'no em dash');
+  }
 });
 
 test('F4 the fronts stay on their wall and stand at street level', () => {

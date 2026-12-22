@@ -1,0 +1,96 @@
+import type { AbcItem, ShopCatalog } from '../abcShop';
+import { CATALOGS } from '../shopCatalogs';
+import './convFrontCatalogs';
+import './deanMartinCatalogs';
+import './fashionMallCatalogs';
+import './frontageCatalogs';
+import './northBCatalogs';
+import './northBlockCatalogs';
+import './showcaseStores';
+import './tiVillageCatalogs';
+
+/*
+ * Menus for the small real shops along the true-size Boulevard (realShops.ts) that no other row has: the corner stores, the burger and taco places
+ * downtown of the Strat, the Peppermill, Whataburger. Same dialog and economy as every other shop.
+ */
+
+const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
+const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
+const drink = (id: string, name: string, desc: string, price: number, buzz: number) => item(id, 'Drinks', name, desc, price, { buzz });
+const keep = (id: string, name: string, desc: string, price: number, degen?: [number, string]) => item(id, 'Gifts', name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) });
+const cat = (title: string, sub: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub, greeting, bye, items });
+
+const MORE: Record<string, ShopCatalog> = {
+  'street-corner': cat('Corner store', 'Las Vegas Blvd • open all night', 'Hey. No pets. Oh, it’s Lou. Come in.', 'Watch the road', [
+    item('stc-water', 'Food', 'Gallon of Water', 'Cheaper than one bottle on the Strip. Sprint +15% for 2 min.', 3, { speed: 1.15, secs: 120, icon: '💧' }, 'SMART'),
+    food('stc-jerky', 'Beef Jerky', 'Lou takes the big piece and leaves. Tips ×1.2 for 2 min.', 8, 1.2, 1, 120, '🥩'),
+    food('stc-energy', 'Energy Drink', 'Twenty-four ounces of bad idea. Sprint +30% for 60 s.', 4, 1, 1.3, 60, '⚡'),
+    drink('stc-tall', 'Tallboy in a Bag', 'The bag makes it a secret. 🍹 for 90 s.', 4, 90),
+  ]),
+  'street-seven': cat('7-Eleven', 'Las Vegas Blvd • open all night', 'Big cup or bigger cup?', 'Have a good one', [
+    item('sts-slush', 'Food', 'Frozen Cherry Cup', 'Brain freeze, cat edition. Sprint +20% for 90 s.', 3, { speed: 1.2, secs: 90, icon: '🧊' }, 'LOU’S PICK'),
+    food('sts-dog', 'Roller Hot Dog', 'It has been going round since noon. Tips ×1.2 for 2 min.', 3, 1.2, 1, 120, '🌭'),
+    food('sts-coffee', 'Large Coffee', 'Forty milks on the side. Sprint +15% for 2 min.', 3, 1, 1.15, 120, '☕'),
+    drink('sts-tall', 'Tallboy', 'Cold, from the back of the case. 🍹 for 90 s.', 4, 90),
+  ]),
+  'street-harley': cat('Las Vegas Harley-Davidson', 'By the Welcome sign • tees, pins and leather', 'Afternoon. Mind the paint.', 'Ride safe', [
+    keep('sth-tee', 'Las Vegas Dealer Tee', 'Everyone who rides in goes home with one.', 45, [10, 'Easy Rider']),
+    keep('sth-pin', 'Vest Pin', 'Lou has no vest. Yet.', 9),
+    item('sth-shades', 'Wear', 'Road Shades', 'Wearable • +1 Swag', 25, { wear: 'cheap-shades' }),
+  ]),
+  'street-bakery': cat('JF Bakery', 'Las Vegas Blvd, across from Mandalay Bay', 'Good morning! Everything is still warm.', 'See you tomorrow', [
+    food('stb-bun', 'Warm Bun', 'Gone before the door closes. Tips ×1.15 for 90 s.', 3, 1.15, 1, 90, '🥐'),
+    food('stb-tart', 'Egg Tart', 'Lou licks the middle out. Tips ×1.25 for 2 min.', 4, 1.25, 1, 120, '🥧', 'LOU’S PICK'),
+    food('stb-coffee', 'Coffee', 'Sprint +15% for 90 s.', 3, 1, 1.15, 90, '☕'),
+  ]),
+  'street-subway': cat('Subway', 'Las Vegas Blvd, across from Mandalay Bay', 'What bread?', 'Enjoy', [
+    food('stw-tuna', 'Footlong Tuna', 'Was there ever another choice. Tips ×1.3 for 3 min.', 11, 1.3, 1, 180, '🥪', 'LOU’S PICK'),
+    food('stw-six', 'Six-Inch Turkey', 'Hold everything but the turkey. Tips ×1.2 for 2 min.', 7, 1.2, 1, 120, '🦃'),
+    food('stw-cookie', 'Three Cookies', 'Sprint +15% for 90 s.', 3, 1, 1.15, 90, '🍪'),
+  ]),
+  'street-henry': cat('The Henry', 'The Cosmopolitan • breakfast to late night', 'Just the one? Right this way.', 'Good night', [
+    food('sty-ribs', 'Short-Rib Grilled Cheese', 'Three napkins, minimum. Tips ×1.4 for 3 min.', 26, 1.4, 1, 180, '🧀', 'LOU’S PICK'),
+    food('sty-eggs', 'Eggs at Midnight', 'Breakfast is a state of mind. Tips ×1.25 for 2 min.', 22, 1.25, 1, 120, '🍳'),
+    drink('sty-old', 'Old Fashioned', 'One big cube to bat around. 🍹 for 2 min.', 19, 120),
+  ]),
+  'street-whataburger': cat('Whataburger', '3752 S Las Vegas Blvd • 24 hours • order at the counter', 'Welcome to Whataburger. What kind of Whataburger?', 'Come back hungry', [
+    food('stx-burger', 'The Big Orange Burger', 'Five inches across, about one cat wide. Tips ×1.35 for 3 min.', 11, 1.35, 1, 180, '🍔', 'LOU’S PICK'),
+    food('stx-biscuit', 'Honey Butter Chicken Biscuit', 'From eleven at night to eleven in the morning. Tips ×1.3 for 2 min.', 6, 1.3, 1, 120, '🍗'),
+    food('stx-rings', 'Onion Rings', 'Lou wears one for a while. Sprint +15% for 90 s.', 5, 1, 1.15, 90, '🧅'),
+    item('stx-tent', 'Food', 'Table Tent Number', 'The orange plastic number. You were not supposed to take it. Collectible.', 0, { collect: true, degen: [5, 'Number 47'] }, 'FREE'),
+  ]),
+  'street-peppermill': cat('Peppermill', '2985 S Las Vegas Blvd • the lounge with the fire pit • since 1972', 'Booth or fireside, hon?', 'Night, hon', [
+    food('stp-fruit', 'Fresh Fruit Plate', 'A pineapple with a view. Tips ×1.3 for 3 min.', 24, 1.3, 1, 180, '🍍'),
+    food('stp-omelet', 'Ten-Egg Omelet', 'Nobody has ever needed this. Tips ×1.4 for 3 min.', 23, 1.4, 1, 180, '🍳', 'LOU’S PICK'),
+    drink('stp-scorpion', 'The Scorpion', 'Sixty-four ounces, six straws. 🍹 for 4 min.', 32, 240),
+  ]),
+  'street-carls': cat('Carl’s Jr.', '2001 S Las Vegas Blvd', 'Hi there, what can I get started?', 'Have a nice night', [
+    food('stj-star', 'Famous Star', 'With cheese. Tips ×1.25 for 2 min.', 8, 1.25, 1, 120, '🍔'),
+    food('stj-zucchini', 'Fried Zucchini', 'Technically a vegetable. Sprint +15% for 90 s.', 5, 1, 1.15, 90, '🥒'),
+  ]),
+  'street-ihop': cat('IHOP', '1809 S Las Vegas Blvd', 'Coffee’s on the table. Menu’s behind the syrup.', 'Bye now', [
+    food('sti-stack', 'Tall Stack', 'Five high. Lou sleeps on the sixth. Tips ×1.3 for 3 min.', 12, 1.3, 1, 180, '🥞', 'LOU’S PICK'),
+    food('sti-coffee', 'Bottomless Coffee', 'They keep pouring. Sprint +20% for 90 s.', 4, 1, 1.2, 90, '☕'),
+  ]),
+  'street-jewelry': cat('Native American Jewelry', 'Las Vegas Blvd • silver and turquoise', 'Take your time.', 'Thank you', [
+    keep('stn-ring', 'Turquoise Ring', 'Too big for a paw, right for a tail.', 60, [8, 'Good Taste']),
+    keep('stn-bear', 'Little Stone Bear', 'Carved by hand. It fits in a pocket.', 35),
+  ]),
+  'street-luvit': cat('Luv-It Frozen Custard', '505 E Oakey Blvd • cash only, since 1973', 'Two flavors today, plus vanilla and chocolate.', 'Eat it fast', [
+    food('stl-western', 'Western Sundae', 'Hot fudge, caramel, pecans. Tips ×1.35 for 3 min.', 8, 1.35, 1, 180, '🍨', 'LOU’S PICK'),
+    food('stl-cone', 'Vanilla Cone', 'Dense enough to hold up the sun. Tips ×1.2 for 2 min.', 4, 1.2, 1, 120, '🍦'),
+  ]),
+  'street-bajamar': cat('Bajamar', '1615 S Las Vegas Blvd • seafood and tacos', 'Fish or shrimp?', 'Gracias', [
+    food('stm-fish', 'Baja Fish Taco', 'Lou orders for the table. The table is Lou. Tips ×1.3 for 2 min.', 5, 1.3, 1, 120, '🌮', 'LOU’S PICK'),
+    food('stm-tostada', 'Ceviche Tostada', 'Sprint +20% for 90 s.', 7, 1, 1.2, 90, '🦐'),
+  ]),
+  'street-tortas': cat('Carnitas y Tortas Ahogadas Guadalajara', '1601 S Las Vegas Blvd', '¿Picosa o no?', 'Provecho', [
+    food('stt-torta', 'Torta Ahogada', 'A sandwich that went swimming. Tips ×1.35 for 3 min.', 12, 1.35, 1, 180, '🥖', 'LOU’S PICK'),
+    food('stt-carnitas', 'Carnitas by the Half Pound', 'Tips ×1.25 for 2 min.', 11, 1.25, 1, 120, '🍖'),
+  ]),
+  'street-arepas': cat('Viva Las Arepas', '1616 S Las Vegas Blvd • Venezuelan', '¡Epa! What do you want inside?', 'Chao', [
+    food('stv-pabellon', 'Pabellón Arepa', 'Beef, beans, plantain, cheese, regret nothing. Tips ×1.35 for 3 min.', 11, 1.35, 1, 180, '🫓', 'LOU’S PICK'),
+    food('stv-tequenos', 'Tequeños', 'Cheese in a blanket. Sprint +15% for 90 s.', 8, 1, 1.15, 90, '🧀'),
+  ]),
+};
+Object.assign(CATALOGS, MORE);
