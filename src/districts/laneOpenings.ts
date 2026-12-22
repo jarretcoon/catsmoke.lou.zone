@@ -51,8 +51,17 @@ function area(poly: P[]): number {
   return Math.hypot(x, y, z) / 2;
 }
 
+/** `planes`, kept: a stretch of lane is asked about by every triangle near it. */
+const made = new WeakMap<LaneSeg, Plane[]>();
+
 /** The six faces of one stretch of lane's clear space; inside all of them is in the way. Run on a little at both ends, so bends leave no wedge. */
 function planes(s: LaneSeg): Plane[] {
+  let out = made.get(s);
+  if (!out) made.set(s, (out = faces(s)));
+  return out;
+}
+
+function faces(s: LaneSeg): Plane[] {
   const ux = (s.bx - s.ax) / (s.len || 1);
   const uz = (s.bz - s.az) / (s.len || 1);
   const along: Plane = (p) => (p[0] - s.ax) * ux + (p[2] - s.az) * uz;
@@ -61,8 +70,14 @@ function planes(s: LaneSeg): Plane[] {
   return [(p) => p[1] - (s.y + FLOOR), (p) => s.y + HEADROOM - p[1], (p) => along(p) + run, (p) => s.len + run - along(p), (p) => s.r - across(p), (p) => s.r + across(p)];
 }
 
+/** Whether every corner is outside one of the faces: then nothing of the polygon is inside, and there is nothing to cut. Most are. */
+function apart(poly: P[], faces: Plane[]): boolean {
+  return faces.some((f) => poly.every((p) => f(p) <= 0));
+}
+
 /** What a lane takes away from a polygon (empty when it does not reach it), and what is left, as polygons. */
 function subtract(poly: P[], faces: Plane[]): { gone: P[]; left: P[][] } {
+  if (apart(poly, faces)) return { gone: [], left: [poly] };
   let rest = poly;
   const left: P[][] = [];
   for (const f of faces) {
@@ -208,8 +223,9 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
     const [x0, x1, z0, z1] = tris.plan(t);
     if (!index.touches(x0, x1, z0, z1)) continue;
     const tri = tris.at(t);
-    const near = reached(index, tri);
-    if (near.some((s) => subtract(whole(tri), planes(s)).gone.length > 0)) hit.set(t, near);
+    const corners = whole(tri);
+    const near = reached(index, tri).filter((s) => !apart(corners, planes(s)));
+    if (near.some((s) => subtract(corners, planes(s)).gone.length > 0)) hit.set(t, near);
   }
   if (!hit.size) return null;
   const { small, gone: out } = smallThings(tris, hit);
