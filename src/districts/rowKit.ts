@@ -11,8 +11,9 @@ import type { Ctx } from './heroParisKit.ts';
 import { HEADROOM, LANE, local, near } from './rowGeo.ts';
 import type { Place, Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
+import { finishLeds } from './ledBoards.ts';
 
-export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, within } from './rowGeo.ts';
+export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, roofFloor, within } from './rowGeo.ts';
 export type { Place, Ring } from './rowGeo.ts';
 
 /**
@@ -362,6 +363,7 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   });
   adopt(b, baked);
   b.root.add(...glow.build(b));
+  yield* finishLeds(b);
 }
 
 /** Registers one landmark's district. */

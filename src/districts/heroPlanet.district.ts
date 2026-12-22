@@ -9,9 +9,12 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { CORNER, GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, roofFloor, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
+import { led } from './ledBoards.ts';
+import { show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 
 const MALL_H = 20;
 const TOWER_H = 122;
@@ -58,6 +61,7 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   openWalls(b, MALL, ORIGIN, MALL_H, MALL_H + 1.1, trim, 8, 1.1);
   lid(b, top, MALL_H, roof);
   clearSolid(b, MALL, ORIGIN, 0, MALL_H, ROADS);
+  roofFloor(b, MALL, ORIGIN, MALL_H);
   yield 'planet mall';
 
   // the two pools and their cabanas on the mall's roof
@@ -65,20 +69,25 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   const cloth = std(b, { color: 0xf1ede4, roughness: 0.9 });
   for (const [x0, x1, z0, z1] of [[36, 60, 482, 500], [36, 60, 570, 588]]) {
     slab(b, x(x0), x(x1), MALL_H + 0.05, MALL_H + 0.3, z(z0), z(z1), water);
+    b.waterZones.push({ name: 'Planet Hollywood rooftop pool', minX: x0, maxX: x1, minZ: z0, maxZ: z1, y: MALL_H + 0.3 });
     for (let wx = x0; wx <= x1; wx += 8) slab(b, x(wx), x(wx + 3), MALL_H, MALL_H + 3, z(z1 + 2), z(z1 + 5), cloth);
   }
 
   // the screens on the Strip front, each just proud of the wall where it hangs
-  const shows: [number, string, string, string, string][] = [
-    [446, '#3b1a6e', '#e0457b', 'V THEATER', 'SHOWS NIGHTLY'],
-    [532, '#0c4a8f', '#19b5c4', 'MIRACLE MILE', 'SHOP + DINE'],
-    [610, '#8c1c13', '#f2a03d', 'PH LIVE', 'PLANET HOLLYWOOD'],
-    [642, '#141414', '#7b2ff7', 'CABO WABO', 'CANTINA'],
+  const vTheater = show({ bg: ['#5a2490', '#1b0830'], art: 'curtain', ink: '#c8304e', head: ['V THEATER'], sub: 'SHOWS NIGHTLY', move: 'rays', change: 'doors' });
+  const mile = show({ bg: ['#0c5a8f', '#06203c'], art: 'fashion', ink: '#ff5f9a', head: ['MIRACLE', 'MILE SHOPS'], sub: 'SHOP AND DINE', move: 'flow', change: 'push' });
+  const live = show({ bg: ['#a02414', '#2a0806'], art: 'guitar', ink: '#ffb23c', head: ['PH LIVE'], sub: 'PLANET HOLLYWOOD', move: 'bars', change: 'blinds' });
+  const cabo = show({ bg: ['#12404a', '#0a1016'], art: 'cocktail', head: ['CABO WABO'], sub: 'CANTINA', color: '#ffd23c', move: 'water', change: 'wipe' });
+  const shows: [number, LedPage[]][] = [
+    [446, [vTheater, mile]],
+    [532, [mile, live, vTheater]],
+    [610, [live, mile]],
+    [642, [cabo, mile]],
   ];
-  for (const [wz, from, to, title, sub] of shows) {
+  for (const [i, [wz, pages]] of shows.entries()) {
     // proud of the furthest the wall reaches anywhere behind it, so no bulge cuts into the letters
     const wx = Math.min(...Array.from({ length: 18 }, (_, i) => frontAt(wz - 8.5 + i))) - 0.7;
-    panel(b, screen(b, from, to, title, sub), x(wx), 12.5, z(wz), 17, 9.5, -Math.PI / 2);
+    led(b, { w: 17, h: 9.5, px: 22, hold: i % 2 ? 6 : 7, pages }).face(x(wx), 12.5, z(wz), -Math.PI / 2);
   }
   // the white drum with the red M at the mall's door
   const white = lit(b, { color: 0xf2f0ea, emissive: 0x8a8070, roughness: 0.6 }, 0, 0.7);
@@ -176,7 +185,10 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
     0.2,
     1.2,
   );
-  const banners = [screen(b, '#1b2a6b', '#a63fbf', 'LIVE AT PH', 'THE AXIS'), screen(b, '#5a0d0d', '#e2792b', 'MIRACLE MILE', 'PLANET HOLLYWOOD')];
+  const banners = [
+    show({ bg: ['#1b2a6b', '#5a1a78'], art: 'singer', ink: '#ff9ad8', head: ['PH LIVE'], sub: 'CONCERTS', move: 'rays', change: 'rise' }),
+    show({ bg: ['#7a1410', '#1c0504'], art: 'ball', ink: '#ffb23c', head: ['PLANET', 'HOLLYWOOD'], move: 'sparkle', change: 'blocks' }),
+  ];
   faces.forEach((f, i) => {
     const [word, w] = words[i] ?? words[0];
     const face = Math.atan2(f.out.x, f.out.y);
@@ -185,7 +197,8 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
     const p = at(0, 1.4);
     panel(b, lettering(b, word, wide, 11, { color: '#c98e1f', night: 1.5, day: 0.2 }), p.x, TOWER_H + 5, p.y, wide, 11, face);
     const q = at(0, 0.45);
-    panel(b, banners[i], q.x, 62, q.y, Math.min(14, f.len - 4), 30, face);
+    const across = Math.min(14, f.len - 4);
+    led(b, { w: across, h: 30, px: 12, hold: 8, pages: [banners[i % 2], banners[(i + 1) % 2]] }).face(q.x, 62, q.y, face);
     if (i === 0) {
       const r = at(-f.len * 0.34, 0.5);
       panel(b, badge, r.x, TOWER_H - 24, r.y, 9, 9, face);
@@ -210,7 +223,13 @@ function* back(b: DistrictBuilder, glow: Glow): Generator<string> {
   openWalls(b, CORNER, ORIGIN, 5, 14, shops, 14, 4.5, ROADS);
   lid(b, local(CORNER, ORIGIN), 14, roof);
   clearSolid(b, CORNER, ORIGIN, 0, 14, ROADS);
-  panel(b, screen(b, '#0b3d2e', '#2fbf71', 'HARMON CORNER', 'ON THE STRIP'), x(Math.min(...CORNER.map((p) => p[0])) - 0.6), 9, z(686), 20, 8, -Math.PI / 2);
+  led(b, {
+    w: 20, h: 8, px: 22, hold: 7,
+    pages: [
+      show({ bg: ['#0b5a3e', '#04201a'], art: 'fashion', ink: '#7ff0b0', head: ['HARMON', 'CORNER'], sub: 'ON THE STRIP', move: 'flow', change: 'wipe' }),
+      show({ bg: ['#8c1c4a', '#240612'], art: 'plate', head: ['EAT WITH', 'A VIEW'], sub: 'LEVEL 2 AND 3', move: 'drift', change: 'blocks' }),
+    ],
+  }).face(x(Math.min(...CORNER.map((p) => p[0])) - 0.6), 9, z(686), -Math.PI / 2);
   rim(glow, local(GARAGE, ORIGIN), 30.3, new THREE.Color(0xb8a070));
   yield 'planet back';
 }
@@ -225,7 +244,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: SITE,
     seenFrom: 400,
     paving: 0xa89e8c,
-    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 12 },
+    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 32.5 },
     pieces: [mall, tower, back],
   });
 }

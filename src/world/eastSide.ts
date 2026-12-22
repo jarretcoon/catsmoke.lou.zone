@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { LedBoard, makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
 import { addWater } from './waterSurface';
@@ -96,6 +97,56 @@ function buildPlanetHollywood(b: WorldBuilder): void {
   );
 }
 
+/** Paris Las Vegas's casino floor, by itself: the true-size map puts it in the real building (src/districts/insideParis.district.ts). `o` changes its shell there. */
+export function buildParisCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
+  buildCasinoFloor(b, {
+    id: 'paris',
+    casinoName: 'Paris Las Vegas',
+    minX: 36,
+    maxX: 86,
+    minZ: 58,
+    maxZ: 98,
+    height: 12,
+    entrance: { side: 'west', at: 92, width: 7 },
+    entranceBlocked: 'Paris main entrance: the Hexx and Alexxa’s boxes (frontageHarmonFlamingo.ts, 11.3 m deep) stand across its 7 m opening, so the casino is entered by its south door; in life the entrance is open under the Beer Park terrace and is rebuilt at real size in the rebuild',
+    extraEntrances: [{ side: 'south', at: 66, width: 6 }],
+    // Inside it's a Paris street: painted sky, cobbled lanes, the tower's legs landing on the floor,
+    // iron street lamps and Le Boulevard's house fronts round the walls.
+    theme: 'paris',
+    interior: {
+      ceilingY: 11.2,
+      paths: [
+        [36.6, 70, 92.6, 96.6],
+        [65.5, 69.5, 59.5, 97.4],
+      ],
+      eiffelLegs: [
+        [43.5, 67.5],
+        [43.5, 86.5],
+      ],
+    },
+    carpet: ['#4a1220', '#e8b850', '#1a2a5a'],
+    wall: 0x45414f,
+    ceiling: 0x8cc8ff,
+    ceilingGlow: 0x3b6ca8,
+    light: 0xffd292,
+    slots: { accent: '#63e8ff', topper: 0x63e8ff, rows: [{ x: 80, z: 78, count: 7, along: 'z', facing: -Math.PI / 2 }] },
+    slotLabel: 'Paris Eiffel Slots',
+    tables: [
+      { game: 'roulette', x: 52, z: 66, label: 'Paris Monte Carlo Roulette' },
+      { game: 'craps', x: 62, z: 80, rot: Math.PI / 2, label: 'Paris Craps' },
+      { game: 'blackjack', x: 50, z: 90, label: 'Paris Blackjack' },
+    ],
+    felt: 0x7c1d2e,
+    guard: { kick: [26, 94] },
+    pickups: [
+      { x: 52, z: 66, y: 1.35, amount: 5, label: 'Paris High-Roller Table Pack!' },
+      { x: 82, z: 62, amount: 3, label: 'Paris Slot Row Pack' },
+    ],
+    tourists: [{ pts: [[42, 62], [82, 62], [82, 94], [42, 94]], prop: 'cig' }, { pts: [[70, 66], [70, 92]], prop: 'yard-drink' }],
+    ...o,
+  });
+}
+
 // ---------------------------------------------------------------- Paris Las Vegas
 function buildParis(b: WorldBuilder): void {
   plaza(b, 19, 36, 56, 114, '#d9cfbd', '#b9ab92');
@@ -187,51 +238,7 @@ function buildParis(b: WorldBuilder): void {
   b.box(75, 0, 110.5, 30, 10, 6, stone, true);
   b.add(neonSign('PARIS', '#1c112b', '#ffdf8e', 12, 2.4, 'LAS VEGAS'), 34.2, 9.4, 92, -Math.PI / 2);
 
-  buildCasinoFloor(b, {
-    id: 'paris',
-    casinoName: 'Paris Las Vegas',
-    minX: 36,
-    maxX: 86,
-    minZ: 58,
-    maxZ: 98,
-    height: 12,
-    entrance: { side: 'west', at: 92, width: 7 },
-    entranceBlocked: 'Paris main entrance: the Hexx and Alexxa’s boxes (frontageHarmonFlamingo.ts, 11.3 m deep) stand across its 7 m opening, so the casino is entered by its south door; in life the entrance is open under the Beer Park terrace and is rebuilt at real size in the rebuild',
-    extraEntrances: [{ side: 'south', at: 66, width: 6 }],
-    // Inside it's a Paris street: painted sky, cobbled lanes, the tower's legs landing on the floor,
-    // iron street lamps and Le Boulevard's house fronts round the walls.
-    theme: 'paris',
-    interior: {
-      ceilingY: 11.2,
-      paths: [
-        [36.6, 70, 92.6, 96.6],
-        [65.5, 69.5, 59.5, 97.4],
-      ],
-      eiffelLegs: [
-        [43.5, 67.5],
-        [43.5, 86.5],
-      ],
-    },
-    carpet: ['#4a1220', '#e8b850', '#1a2a5a'],
-    wall: 0x45414f,
-    ceiling: 0x8cc8ff,
-    ceilingGlow: 0x3b6ca8,
-    light: 0xffd292,
-    slots: { accent: '#63e8ff', topper: 0x63e8ff, rows: [{ x: 80, z: 78, count: 7, along: 'z', facing: -Math.PI / 2 }] },
-    slotLabel: 'Paris Eiffel Slots',
-    tables: [
-      { game: 'roulette', x: 52, z: 66, label: 'Paris Monte Carlo Roulette' },
-      { game: 'craps', x: 62, z: 80, rot: Math.PI / 2, label: 'Paris Craps' },
-      { game: 'blackjack', x: 50, z: 90, label: 'Paris Blackjack' },
-    ],
-    felt: 0x7c1d2e,
-    guard: { kick: [26, 94] },
-    pickups: [
-      { x: 52, z: 66, y: 1.35, amount: 5, label: 'Paris High-Roller Table Pack!' },
-      { x: 82, z: 62, amount: 3, label: 'Paris Slot Row Pack' },
-    ],
-    tourists: [{ pts: [[42, 62], [82, 62], [82, 94], [42, 94]], prop: 'cig' }, { pts: [[70, 66], [70, 92]], prop: 'yard-drink' }],
-  });
+  buildParisCasino(b);
   // Ivory Opéra/Louvre-style street front with the zinc mansard over the casino's Strip wall (stripFronts.ts)
   parisFront(b, 34.95, 58, 98, 88.5, 95.5, 12);
   const parisSkin = { wall: '#d9cdb6', mullion: '#efe4cf', glass: '#5d6e7c', lit: '#ffe6a8', cols: 10, rows: 20, style: 0 as const, seed: 71 };
@@ -246,6 +253,40 @@ function buildParis(b: WorldBuilder): void {
     { pts: [[14.5, 110], [14.5, 60]], prop: 'cig' },
     { pts: [[22, 72], [30, 98]], prop: 'camera' }
   );
+}
+
+/** The Horseshoe's casino floor, by itself (src/districts/insideHorseshoe.district.ts). */
+export function buildHorseshoeCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
+  buildCasinoFloor(b, {
+    id: 'horseshoe',
+    casinoName: 'Horseshoe',
+    minX: 54,
+    maxX: 94,
+    minZ: 18,
+    maxZ: 56,
+    height: 11,
+    entrance: { side: 'west', at: 37, width: 8 },
+    // Black, red and gold, horseshoe trays over the pits, and the WSOP poker room in the back corner
+    theme: 'horseshoe',
+    interior: { ceilingY: 9.6, pokerRoom: [73.5, 88, 43.5, 50.5] },
+    carpet: ['#1a0a0c', '#d9a63a', '#8a0a14'],
+    wall: 0x5a2a22,
+    ceiling: 0x2a1a14,
+    ceilingGlow: 0x5a2a10,
+    light: 0xffc078,
+    slots: { accent: '#ffcc33', topper: 0xd9362b, rows: [{ x: 89, z: 37, count: 6, along: 'z', facing: -Math.PI / 2 }] },
+    slotLabel: 'Horseshoe Double-Diamond Slots',
+    tables: [
+      { game: 'craps', x: 68, z: 26, label: 'Horseshoe Craps (home of the dice)' },
+      { game: 'craps', x: 68, z: 48, label: 'Horseshoe Craps Pit' },
+      { game: 'blackjack', x: 78, z: 37, rot: -Math.PI / 2, label: 'Horseshoe Blackjack' },
+    ],
+    felt: 0x0f4a2a,
+    guard: { kick: [24, 37] },
+    pickups: [{ x: 68, z: 26, y: 1.35, amount: 5, label: 'Horseshoe Craps Rail Pack!' }],
+    tourists: [{ pts: [[58, 22], [90, 22], [90, 52], [58, 52]], prop: 'cig' }],
+    ...o,
+  });
 }
 
 // ---------------------------------------------------------------- Horseshoe (ex-Bally's) + Grand Bazaar Shops
@@ -276,35 +317,7 @@ function buildHorseshoe(b: WorldBuilder): void {
   b.pickup(35, 2.6, 30.5, 3, 'Grand Bazaar Stall Pack', false);
   b.zone('Grand Bazaar Shops', 19, 54, 17, 56);
 
-  buildCasinoFloor(b, {
-    id: 'horseshoe',
-    casinoName: 'Horseshoe',
-    minX: 54,
-    maxX: 94,
-    minZ: 18,
-    maxZ: 56,
-    height: 11,
-    entrance: { side: 'west', at: 37, width: 8 },
-    // Black, red and gold, horseshoe trays over the pits, and the WSOP poker room in the back corner
-    theme: 'horseshoe',
-    interior: { ceilingY: 9.6, pokerRoom: [73.5, 88, 43.5, 50.5] },
-    carpet: ['#1a0a0c', '#d9a63a', '#8a0a14'],
-    wall: 0x5a2a22,
-    ceiling: 0x2a1a14,
-    ceilingGlow: 0x5a2a10,
-    light: 0xffc078,
-    slots: { accent: '#ffcc33', topper: 0xd9362b, rows: [{ x: 89, z: 37, count: 6, along: 'z', facing: -Math.PI / 2 }] },
-    slotLabel: 'Horseshoe Double-Diamond Slots',
-    tables: [
-      { game: 'craps', x: 68, z: 26, label: 'Horseshoe Craps (home of the dice)' },
-      { game: 'craps', x: 68, z: 48, label: 'Horseshoe Craps Pit' },
-      { game: 'blackjack', x: 78, z: 37, rot: -Math.PI / 2, label: 'Horseshoe Blackjack' },
-    ],
-    felt: 0x0f4a2a,
-    guard: { kick: [24, 37] },
-    pickups: [{ x: 68, z: 26, y: 1.35, amount: 5, label: 'Horseshoe Craps Rail Pack!' }],
-    tourists: [{ pts: [[58, 22], [90, 22], [90, 52], [58, 52]], prop: 'cig' }],
-  });
+  buildHorseshoeCasino(b);
   const beige = { wall: '#d6c6a8', mullion: '#e9dcc2', glass: '#5a5f66', lit: '#ffe2a8', cols: 9, rows: 18, style: 0 as const, seed: 81 };
   tower(b, { x: 108, z: 32, w: 12, d: 30, h: 26, facade: beige });
   tower(b, { x: 124, z: 44, w: 12, d: 30, h: 26, facade: { ...beige, seed: 83 } });
@@ -343,8 +356,8 @@ function buildVanderpump(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'slapper', x: 15.5, z: -30, facing: -Math.PI / 2 });
 }
 
-// ---------------------------------------------------------------- Flamingo + Wildlife Habitat
-function buildFlamingo(b: WorldBuilder): void {
+/** The Flamingo's casino floor (the true-size map stands it in the real building: src/districts/insideFlamingo.district.ts). */
+export function buildFlamingoCasino(b: WorldBuilder): void {
   buildCasinoFloor(b, {
     id: 'flamingo',
     casinoName: 'Flamingo',
@@ -382,6 +395,11 @@ function buildFlamingo(b: WorldBuilder): void {
     ],
     tourists: [{ pts: [[30, -42], [62, -42], [62, -90], [30, -90]], prop: 'cig' }, { pts: [[52, -48], [52, -88]], prop: 'bag' }],
   });
+}
+
+// ---------------------------------------------------------------- Flamingo + Wildlife Habitat
+function buildFlamingo(b: WorldBuilder): void {
+  buildFlamingoCasino(b);
   // The neon bloom on its drum canopy, the cream-and-pink podium, the lotus fan, script, curb monument,
   // palms and flamingo statues (flamingoFront.ts)
   flamingoFront(b, 26, -94, -38, 12, { main: -47, north: -84 }, [[-80.7, -53.4]]); // the counters between the doors: frontageFlamingoEast.ts

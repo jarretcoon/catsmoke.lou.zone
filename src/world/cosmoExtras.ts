@@ -24,7 +24,7 @@ import { buildCosmoDining } from './cosmoDining';
 
 const CX = -40;
 const CZ = 182;
-const CEIL = 10.4;
+const CEILING = 10.4;
 const PLUM = 0x4a1238;
 const VELVET = 0x6a1a5a;
 const BRASS = 0xc89a5a;
@@ -223,7 +223,7 @@ function tiled(g: THREE.PlaneGeometry, w: number, h: number, tileU: number, tile
   return g;
 }
 
-export function buildCosmoExtras(b: WorldBuilder): void {
+export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
   const group = new THREE.Group();
   group.name = 'interior:cosmo-extras';
   const k = new Kit();

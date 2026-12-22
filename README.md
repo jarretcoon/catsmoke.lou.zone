@@ -256,6 +256,10 @@ and:
    (`shopSpots`, `gamblingSpots`). Those left over are counted per kind and held to `checks/usable.json`: the count may go down, never
    up. The summary shows the one number to watch (how many of the things that look usable work).
 
+**Lab views** are planned from the imports (`scripts/check-plan.mjs`): a changed file in `src/districts/` runs the view files whose district imports
+it (the strip-wide ones included). A kit that more than one district uses, a file the imports do not place, the map data and `realBuildings*`
+run them all.
+
 **The small run** (`scripts/check-plan.mjs`): a pull request that changes only true-size files (`src/districts/**`, `src/world/realBuildings*`,
 `data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
 about 40 of the postcards) on 3 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any

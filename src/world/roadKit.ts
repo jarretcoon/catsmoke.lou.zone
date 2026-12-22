@@ -129,6 +129,7 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
 
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   shoulder: { color: 0x4d4d50, rough: 0.95 },
+  corner: { color: 0x37373a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
   sidewalk: { color: 0xd0ccc3, rough: 0.92 },
   curb: { color: 0xbcb8ae, rough: 0.9 },
   median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
@@ -218,6 +219,28 @@ function merge(parts: MeshPart[]): { positions: Float32Array; uvs: Float32Array;
   return { positions, uvs, indices };
 }
 
+/**
+ * A curb return is plain asphalt, so it is drawn as part of one of the district's own road meshes and costs no draw of its own: its texture
+ * offsets are squeezed into the widest unpainted strip of that road's paint. Without a road to join, it keeps its own flat material.
+ */
+export function foldCorners(byMaterial: Map<string, MeshPart[]>): void {
+  const corners = byMaterial.get('corner');
+  if (!corners) return;
+  let best = { name: '', mid: 0, gap: 0 };
+  for (const name of [...byMaterial.keys()].sort()) {
+    const k = parseRoadKey(name);
+    if (!k) continue;
+    const half = halfCover(k.lanes);
+    const at = [-half, ...linesOf(k).map((l) => l.o).sort((a, b) => a - b), half];
+    for (let i = 1; i < at.length; i++) if (at[i] - at[i - 1] > best.gap) best = { name, mid: (at[i] + at[i - 1]) / 2, gap: at[i] - at[i - 1] };
+  }
+  if (!best.name) return;
+  const room = best.gap / 2 - 0.3;
+  const reach = corners.reduce((m, p) => p.uvs.reduce((n, v, i) => (i % 2 ? Math.max(n, Math.abs(v)) : n), m), room);
+  byMaterial.get(best.name)!.push(...corners.map((p) => ({ ...p, uvs: p.uvs.map((v, i) => (i % 2 ? best.mid + (v * room) / reach : v)) })));
+  byMaterial.delete('corner');
+}
+
 /** One mesh per material name: the district's road, kerb, sidewalk, poles and signals. Geometry is district-local (the group sits at the origin). */
 export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE.Mesh[] {
   const byMaterial = new Map<string, MeshPart[]>();
@@ -226,6 +249,7 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
     if (list) list.push(p);
     else byMaterial.set(p.material, [p]);
   }
+  foldCorners(byMaterial);
   const out: THREE.Mesh[] = [];
   for (const name of [...byMaterial.keys()].sort()) {
     const { positions, uvs, indices } = merge(byMaterial.get(name) as MeshPart[]);

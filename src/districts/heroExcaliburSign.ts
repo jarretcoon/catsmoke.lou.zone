@@ -6,6 +6,8 @@ import { lit, mesh, picture, slab, std } from './heroLuxorKit.ts';
 import type { Ctx } from './heroLuxorKit.ts';
 import { cone } from './heroExcaliburKit.ts';
 import { ORIGIN } from './heroExcaliburPlan.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 
 const SIGN = { x: -55, z: 1792 } as const;
 const FACE_W = 13;
@@ -40,22 +42,19 @@ function paintFace(g: Ctx): void {
   // the screen
   g.fillStyle = '#14100f';
   g.fillRect(24, 124, 368, 312);
-  g.fillStyle = '#8e1420';
-  g.fillRect(40, 142, 336, 170);
-  g.fillStyle = '#f2c75a';
-  fit(g, 'TOURNAMENT', 52, 310, 'Georgia, serif');
-  g.fillText('TOURNAMENT', 208, 192);
-  fit(g, 'OF KINGS', 62, 310, 'Georgia, serif');
-  g.fillText('OF KINGS', 208, 258);
-  g.fillStyle = '#e8e4da';
-  fit(g, 'DINNER SHOW', 36, 320, 'Arial, sans-serif');
-  g.fillText('DINNER SHOW', 208, 372);
   g.fillStyle = '#d9d2bd';
   g.fillRect(24, 456, 368, 92);
   g.fillStyle = '#3a2a20';
   fit(g, 'BREAKFAST \u00b7 LUNCH \u00b7 DINNER', 28, 340, 'Arial, sans-serif');
   g.fillText('BREAKFAST \u00b7 LUNCH \u00b7 DINNER', 208, 502);
 }
+
+/** What Excalibur's screens play. */
+export const KINGS = [
+  show({ bg: ['#8e1420', '#2a0509'], art: 'knight', ink: '#f2c75a', head: ['TOURNAMENT', 'OF KINGS'], sub: 'DINNER SHOW', color: '#ffd76a', font: SERIF, move: 'rays', change: 'doors' }),
+  show({ bg: ['#1a4d8f', '#081730'], art: 'crown', ink: '#ffd23c', head: ['EXCALIBUR'], sub: 'HOTEL AND CASINO', font: SERIF, move: 'sparkle', change: 'wipe' }),
+  show({ bg: ['#5a1a6b', '#12041c'], art: 'dancers', ink: '#ffb0d8', head: ['THUNDER FROM', 'DOWN UNDER'], move: 'flow', change: 'blinds' }),
+];
 
 export function* buildSign(b: DistrictBuilder): Generator<string> {
   const x = SIGN.x - ORIGIN.x;
@@ -68,10 +67,13 @@ export function* buildSign(b: DistrictBuilder): Generator<string> {
   const gilt = std(b, { color: 0xd8a63a, roughness: 0.35, metalness: 0.8 });
   const flag = std(b, { color: 0xf4f1e6, roughness: 0.7, side: THREE.DoubleSide });
   const low = 7;
+  // the screen moves: it hangs a hand's width proud of the painted face, in its dark frame
+  const show4 = led(b, { w: 10.8, h: 9.2, px: 32, hold: 7, pages: KINGS });
   slab(b, x - FACE_W / 2, x + FACE_W / 2, low, low + FACE_H, z - 0.9, z + 0.9, brick);
   for (const s of [-1, 1]) {
     const f = mesh(b, new THREE.PlaneGeometry(FACE_W - 0.4, FACE_H - 0.4), face, x, low + FACE_H / 2, z + s * 0.93);
     if (s < 0) f.rotation.y = Math.PI;
+    show4.face(x, low + FACE_H / 2 + 0.25, z + s * 1.02, s < 0 ? Math.PI : 0);
     // the piers under it, brick below and white above, each topped by a little turret with a flag
     const px = x + s * (FACE_W / 2 + 0.7);
     mesh(b, new THREE.CylinderGeometry(1.3, 1.45, 14, 14), brick, px, 7, z);
