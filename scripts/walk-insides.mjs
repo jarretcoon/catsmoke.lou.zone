@@ -67,6 +67,16 @@ async function walk(w) {
       const mesh = (q) => q.mesh.position;
       return { shops: n(g.shopSpots, pos), games: n(g.gamblingSpots, pos), seats: n(g.seats, self), rides: n(g.rideables, (q) => q.boardPoint(point)), packs: n(g.cigPickups, pos), people: n(crowd.tourists, mesh), guards: n(crowd.guards, mesh), stools: n(stools(), self) };
     }, INSIDES.find((i) => i.id === w.id).bounds);
+  /** Until nothing has loaded or unloaded for a second and a half. */
+  const settle = async () => {
+    let last = '';
+    for (let same = 0; same < 6; ) {
+      const now = await page.evaluate(() => { const s = window.__game.world.streaming.stats().loader; return `${s.steps}/${s.loads}/${s.unloads}`; });
+      same = now === last ? same + 1 : 0;
+      last = now;
+      await page.waitForTimeout(250);
+    }
+  };
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
     let last = null;
@@ -114,7 +124,7 @@ async function walk(w) {
   const near = async () => {
     await put(...w.from);
     await until(w.id, 'loaded');
-    await page.waitForTimeout(1500);
+    await settle();
   };
   await near();
   const first = await count();
@@ -214,7 +224,7 @@ async function walk(w) {
   }
   await put(...far);
   await until(w.id, 'unloaded');
-  await page.waitForTimeout(500);
+  await settle();
   const gone = await count();
   await near();
   const again = await count();
