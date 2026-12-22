@@ -1,35 +1,28 @@
-// The inside of the Luxor on the true-size map: the old map's atrium (stepped hotel floors, four inclinators, the casino on its floor) in the true pyramid,
-// behind the middle doors of the drive under the sphinx (src/gameplay/insides.ts says where). Loaded only near it.
+// The inside of the Luxor on the true-size map: the whole pyramid, hollow, as it is. From the middle doors of the drive under the sphinx through the lobby
+// (insideLuxorLevels.ts) into the casino, up to the attractions level, and up the corners by inclinator to the top gallery (insideLuxorPyramid.ts). Loaded only
+// near it.
 import * as THREE from 'three';
 import { LUXOR } from '../gameplay/insides.ts';
+import { LUXOR_ATRIUM } from '../gameplay/luxorAtrium.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
-import { buildLuxorAtrium, luxorColliders } from '../world/grandLuxor';
+import { gated } from '../world/grandInteriors';
 import { CATALOGS } from '../shopCatalogs';
-import { Kit, buildPeople, glowMat, vcMat } from '../world/interiorKit';
+import { Kit } from '../world/interiorKit';
 import type { PeopleLists } from '../world/interiorKit';
 import '../world/mandalayPlaceCatalogs';
-import { decor } from '../world/usable';
-import { cageCatalog, deskCatalog, fixtureSpot } from '../world/walkinFixtures';
+import { makePaverTexture } from '../world/textures';
 import { wayIn } from './insideKit.ts';
+import { bar, casino, drawDeck, drawLobby, flushLevels, levels, temple } from './insideLuxorLevels.ts';
+import { TOP, drawPyramid, inclinators, solidPyramid } from './insideLuxorPyramid.ts';
 
-/** The old pyramid (southStrip.ts buildLuxor): its middle, half its width and its height. */
-const PX = -78;
-const PZ = 1724 / 3;
-const HALF = 28;
-const H = 34;
+const { x: OX, z: OZ, half: HALF, deck: DECK } = LUXOR_ATRIUM;
+/** The deck's edge over the lobby. */
+const EDGE = 50;
 /** The wall of the drive in the old numbers (x -171 on the map). */
 const DRIVE = -30.4;
-
-function shell(b: WorldBuilder): void {
-  luxorColliders(b, PX, PZ, HALF, H);
-}
-
-function atrium(b: WorldBuilder): void {
-  buildLuxorAtrium(b, PX, PZ, HALF, H, 34);
-}
 
 CATALOGS['lux-gifts'] ??= {
   title: 'Luxor Gift Shop',
@@ -66,66 +59,42 @@ CATALOGS['lux-beam'] ??= {
   ],
 };
 
-/** The eight lit fronts round the atrium's ground floor: seven get a counter, someone behind it and something to buy, the eighth is the hotel's lifts. */
-function fronts(b: WorldBuilder): void {
+/** All that is only drawn, shown while the camera is in the pyramid or in the way in. */
+function atrium(b: WorldBuilder): void {
+  const g = new THREE.Group();
   const k = new Kit();
   const people: PeopleLists = { seated: [], standing: [] };
-  const R = 21.5;
-  const at: ReadonlyArray<readonly [nx: number, nz: number, off: number, shop: { catalog: string; label: string; hint: string } | null]> = [
-    [0, 1, -9, { catalog: 'lux-gifts', label: 'Luxor Gift Shop', hint: 'pyramids, ankhs, a mummy cat' }],
-    [0, 1, 9, { catalog: 'lux-cafe', label: 'The Pyramid Café', hint: 'eggs, coffee, triangular pie' }],
-    [0, -1, -9, { catalog: 'lux-beam', label: 'Sky Beam Souvenirs', hint: 'pocket beams and plush moths' }],
-    [0, -1, 9, { catalog: cageCatalog('Luxor'), label: 'Luxor Cashier', hint: 'chips in, chips out' }],
-    [1, 0, -9, { catalog: '', label: 'Pyramid Bar', hint: '' }],
-    [1, 0, 9, { catalog: 'mp-hussongs', label: 'Hussong’s Cantina', hint: 'margaritas, street tacos' }],
-    [-1, 0, -12, { catalog: deskCatalog('Luxor'), label: 'Luxor Registration', hint: 'a map, mints, a Do Not Disturb sign' }],
-    [-1, 0, 12, null],
-  ];
-  for (const [nx, nz, off, shop] of at) {
-    const x = PX - nx * R - nz * off;
-    const z = PZ - nz * R + nx * off;
-    k.at(x, 0, z, Math.atan2(nx, nz), () => {
-      if (!shop) {
-        // the lifts to the hotel floors: steel doors, shut, over the lit doorway
-        for (const u of [-1.05, 1.05]) {
-          k.box(vcMat(0.35, 0.8), 0xb9a06a, u, 1.4, 0.3, 1.95, 2.75, 0.06);
-          k.box(vcMat(0.6), 0x2a2018, u, 1.4, 0.34, 0.03, 2.7, 0.02);
-        }
-        k.box(vcMat(0.5), 0x2a2018, 0, 1.25, 0.34, 0.16, 0.3, 0.05);
-        k.box(glowMat(), 0xff5a3a, 0, 1.32, 0.37, 0.06, 0.06, 0.02);
-        return;
-      }
-      k.box(vcMat(0.6), 0x5a3a1c, 0, 0.52, 1.5, 3.6, 1.04, 0.6);
-      k.box(vcMat(0.3, 0.8), 0xd4a640, 0, 1.07, 1.5, 3.7, 0.06, 0.7);
-      k.box(vcMat(0.3, 0.8), 0xd4a640, 0, 0.2, 1.81, 3.5, 0.06, 0.03);
-      for (const u of [-1.3, 1.3]) k.cyl(glowMat(), 0xffd9a0, u, 1.32, 1.5, 0.1, 0.1, 0.42, 10);
-    });
-    if (!shop) {
-      decor('door', x + nx * 1.6, z + nz * 1.6, 'the lifts to the hotel floors: steel doors, shut, a red light on the key reader (the inclinators in the corners are the way up)');
-      continue;
-    }
-    const [cx, cz] = [x + nx * 1.5, z + nz * 1.5];
-    const [wx, wz] = [Math.abs(nz) * 1.8 + 0.32, Math.abs(nx) * 1.8 + 0.32];
-    b.collider(cx - wx, cx + wx, cz - wz, cz + wz, 0, 1.1, true);
-    people.standing.push({ x: x + nx * 0.8, z: z + nz * 0.8, rot: Math.atan2(nx, nz), shirt: 0xf4f4f0, vest: 0x1a2a5a });
-    const [sx, sz] = [x + nx * 2.5, z + nz * 2.5];
-    if (shop.catalog) fixtureSpot(b, { ...shop, x: sx, z: sz, radius: 2.2 });
-    else b.shopSpots.push({ kind: 'bar', position: new THREE.Vector3(sx, 0, sz), radius: 2.2, label: shop.label });
-  }
-  const g = new THREE.Group();
-  k.flush(g);
-  buildPeople(g, 'stand', people.standing);
-  b.add(g);
+  drawPyramid(k);
+  drawLobby(b, k, people);
+  drawDeck(b, k, people);
+  bar(b, k, people);
+  flushLevels(g, k, people);
+  inclinators(b, g);
+  gated(b, g, OX - HALF, DRIVE + 2, OZ - HALF, OZ + HALF, 3);
+  solidPyramid(b);
+  temple(b);
 }
 
-/** From the drive to the old tunnel, and the tunnel's own floor, which was the pavement's. */
+/** The way in from the drive, the lobby's floor and the lamps. */
 function entrance(b: WorldBuilder): void {
-  wayIn(b, { side: 'east', at: PZ, width: 6.2, wall: 0xb39669, ceiling: 0xe8dcc0, carpet: ['#141a36', '#c9a04a', '#8a2a1e'], outer: DRIVE, inner: PX + HALF + 4.1, height: 4.4, floorTo: PX + 21.5, name: { text: 'LUXOR', sub: 'CASINO • ATRIUM • INCLINATORS', bg: '#1a1408', fg: '#ffd98a' } });
-  b.light(0xffd9a0, 14, 22, -38, 3.8, PZ, 0.9);
-  b.zone('Luxor Casino Entrance', PX + HALF + 4.5, DRIVE, PZ - 3.1, PZ + 3.1);
-  for (const g of b.crowd.guards) g.kick = [-23, PZ]; // he walks Lou out to the drive
+  const stone = new THREE.MeshStandardMaterial({ map: makePaverTexture('#cdb68e', '#b59c74'), roughness: 0.4 });
+  stone.map!.repeat.set((HALF - EDGE) / 3, (HALF * 2) / 3);
+  b.floor(OX + (HALF + EDGE) / 2, OZ, HALF - EDGE, HALF * 2, stone, 0.02);
+  wayIn(b, { side: 'east', at: OZ, width: 6.2, wall: 0xb39669, ceiling: 0xe8dcc0, carpet: ['#141a36', '#c9a04a', '#8a2a1e'], outer: DRIVE, inner: OX + HALF, height: 4.4, floorTo: OX + EDGE + 0.6, name: { text: 'LUXOR', sub: 'HOTEL AND CASINO', bg: '#1a1408', fg: '#ffd98a' } });
+  b.light(0xffd9a0, 14, 22, -38, 3.8, OZ, 0.9);
+  b.light(0xffd9a0, 12, 20, -54, 3.8, OZ, 0.9);
+  for (const z of [-45, 0, 45]) b.light(0xffd2a0, 40, 52, OX + 64, 11, OZ + z, 0.9);
+  for (const [x, z] of [[14, 42], [10, -40], [-32, 0]]) b.light(0xffc890, 46, 60, OX + x, DECK + 11, OZ + z, 0.9);
+  b.light(0x5a86ff, 30, 34, OX - 44, DECK + 9, OZ, 0.9);
+  b.light(0xffc890, 60, 90, OX, 48, OZ, 0.9);
+  b.light(0xffdca8, 14, 26, OX, TOP + 2.4, OZ, 0.9);
+  b.zone('Luxor Casino Entrance', OX + HALF, DRIVE, OZ - 3.1, OZ + 3.1);
+  b.zone('Luxor Lobby', OX + EDGE, OX + HALF, OZ - HALF, OZ + HALF);
+  b.zone('Luxor Atrium', OX - HALF, OX + EDGE, OZ - HALF, OZ + HALF);
+  // room service left it on the top floor
+  b.pickup(OX + 4, TOP + 0.5, OZ + LUXOR_ATRIUM.railing(TOP) + 1.4, 6, 'Top-Floor Corridor Pack (room service left it)', true);
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, LUXOR, [shell, atrium, fronts, entrance], { vertices: 50000, geometryMB: 3, canvasMB: 40 });
+  return insideDistrict(registry, LUXOR, [levels, casino, atrium, entrance], { vertices: 150000, geometryMB: 9, canvasMB: 48 });
 }

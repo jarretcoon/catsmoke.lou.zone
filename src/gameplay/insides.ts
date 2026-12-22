@@ -8,6 +8,7 @@
 
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
+import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
@@ -95,14 +96,19 @@ export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to
 ]);
 
 /**
- * Luxor: the old atrium stands inside the true pyramid behind its east face, on the entrance's own line. The old pyramid is steeper than the true one, so it
- * stays inside it at every height; the rooms are its floors, each as wide as the old pyramid is at the floor's top. The way in runs from the middle doors
- * under the sphinx (x -171) through the link building to the old tunnel.
+ * Luxor: the whole pyramid (luxorAtrium.ts): the floors under the galleries, then two galleries at a time, each room as wide as the lower one is at the doors of
+ * its hotel rooms, so all of it is well inside the glass. The way in runs from the middle doors under the sphinx (x -171) through the link building.
  */
+const LX = LUXOR_ATRIUM;
 export const LUXOR = row('inside-luxor', makeTurn({ from: [-78, 1724 / 3], to: [-218.5, 2156] }), [
-  ...[[-0.3, 6, 23.06], [6, 9, 20.59], [9, 12, 18.12], [12, 15, 15.65], [15, 18, 13.18], [18, 21, 10.71], [21, 24, 8.24], [24, 28, 4.94]].map(([y0, y1, r]): OldRoom => [-78 - r, -78 + r, 1724 / 3 - r, 1724 / 3 + r, y0, y1]),
-  [-56.6, -45.7, 1724 / 3 - 3.4, 1724 / 3 + 3.4, -0.3, 4.95], // the old tunnel
-  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // the way in (insideLuxor.district.ts)
+  [LX.x - LX.half, LX.x + LX.half, LX.z - LX.half, LX.z + LX.half, -0.3, LX.first - 0.4],
+  ...Array.from({ length: LX.floors / 2 }, (_, i): OldRoom => {
+    const y = LX.first + i * 2 * LX.step;
+    const r = LX.railing(y) + 2.5;
+    return [LX.x - r, LX.x + r, LX.z - r, LX.z + r, y - 0.4, y + 2 * LX.step - 0.4];
+  }),
+  [LX.x + LX.half - 0.1, -45.7, LX.z - 3.4, LX.z + 3.4, -0.3, 4.95], // the way in, under the first rooms
+  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // and through the link building (insideLuxor.district.ts)
   [-31, -30.2, 1724 / 3 - 3.1, 1724 / 3 + 3.1, 0.02, 4.4], // its doorway
 ]);
 
