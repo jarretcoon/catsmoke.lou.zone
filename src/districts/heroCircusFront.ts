@@ -188,9 +188,13 @@ export function* entranceCanopy(b: DistrictBuilder, y0: number): Generator<strin
   skin.side = THREE.DoubleSide;
   maroon.mesh(b, skin, true);
 
-  // the gold ceiling with its ribs
+  // the ceiling, a dimmer gold so the bulbs on it stand out after dark, with its gold ribs
+  const ceiling = new Pile();
+  ceiling.add(strip(ss.map((s) => v(s, back, lift(s))), ss.map((s) => v(s, reach(s), lift(s)))));
+  const soffit = glowing(b, 0xa9823c, 0xffb347, 0.14);
+  soffit.side = THREE.DoubleSide;
+  ceiling.mesh(b, soffit, true);
   const gold = new Pile();
-  gold.add(strip(ss.map((s) => v(s, back, lift(s))), ss.map((s) => v(s, reach(s), lift(s)))));
   for (let k = 1; k <= 4; k++)
     for (let i = 0; i < SEG; i += 2) {
       const [s0, s1] = [ss[i], ss[i + 2]];

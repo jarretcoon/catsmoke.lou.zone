@@ -14,7 +14,7 @@ import { Pile, Skin, board, canvasTexture, footprintColliders, glowing, inside, 
 import { clearing } from './laneClear.ts';
 
 const ID = 'hero-circus';
-const BOUNDS = { minX: 405, maxX: 945, minZ: -2710, maxZ: -2300 };
+const BOUNDS = { minX: 405, maxX: 960, minZ: -2710, maxZ: -2300 };
 
 const TOWER: FacadeStyle = { wall: '#ece9e1', glass: '#47525e', trim: '#d6d2c8', pattern: 'punched', bayW: 2.7, floorH: 3.0, lit: 0.2, light: '#ffd9a0', rough: 0.75 };
 const CASINO: FacadeStyle = { wall: '#e9e3d4', glass: '#3f3a40', trim: '#c7a356', pattern: 'arch', bayW: 5.5, floorH: 6, lit: 0.55, light: '#ffc46a' };
@@ -234,7 +234,7 @@ function* sign(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
 function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(750, -2500); // the block stands level
-  b.zone('Circus Circus', 475, 945, -2710, -2300);
+  b.zone('Circus Circus', 475, 960, -2710, -2300);
   b.building(686, -2528, 422, 276, '#e9e3d4', 'Circus Circus');
   yield* towers(b, y0);
   yield* front(b, y0);
