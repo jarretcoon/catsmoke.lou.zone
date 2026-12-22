@@ -11,6 +11,7 @@ import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { doorHint, doorMarkers } from './realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
+import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -2395,7 +2396,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const { x: beltX, z: beltZ } = viewer.belt;
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
+  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
