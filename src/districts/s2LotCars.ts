@@ -16,6 +16,7 @@ import { yawMatrix } from '../world/lifeMath.ts';
 import { getCarGeos } from '../world/westKit';
 import { carCorners, KIND_LEN_M, KIND_WID_M } from './s2LotCarSelect.ts';
 import type { LotCar } from './s2LotCarSelect.ts';
+import { ABOVE_POOLS } from '../world/drawOrder.ts';
 
 /** Cars farther than this from the camera are not drawn (a parked car is 14 pixels at 200 m), and the radius grows with the height of the camera over the ground (an aerial sees the whole lot), up to CAR_CULL_MAX_M. */
 export const CAR_CULL_M = 200;
@@ -88,6 +89,7 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
       m.frustumCulled = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.count = 0;
+      m.renderOrder = ABOVE_POOLS;
       b.add(m);
     }
     (paint.instanceColor as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);

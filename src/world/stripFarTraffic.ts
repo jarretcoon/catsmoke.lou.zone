@@ -5,6 +5,7 @@ import { easeFarCar, farCars, makeFarCar, registerFarCars, type FarCar, type Far
 import { getCarGeos } from './westKit';
 import type { DeuceState, TrafficCar } from './strip';
 import { EDGE_FADE, FAR_LANES, RING, WINDOW_MAX, activeCount, brakeLevel, cruiseOf, jamFactor, laneOf, mixOf, seedWindows, takeColor, targetSpeed, windowBounds, windowHalf } from './stripFlow';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 /**
  * The Boulevard's far-car stream: the standing river of cars that real Las Vegas Boulevard is, drawn as instanced far models
@@ -131,6 +132,7 @@ export function createFarTraffic(b: WorldBuilder, deps: Deps): FarTraffic {
       m.boundingSphere = sphere; // the whole stretch of street: a view that has none of it in frame draws none of it
       m.castShadow = false;
       m.receiveShadow = false;
+      m.renderOrder = ABOVE_POOLS;
     }
     group.visible = false;
     b.scene.add(group);

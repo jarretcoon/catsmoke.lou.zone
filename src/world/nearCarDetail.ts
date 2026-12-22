@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 export const NEAR_M = 35;
 /** The most cars of one look that get the detail at once (a garage holds hundreds). */
@@ -139,6 +140,7 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
     m.name = `near-car-detail-${look}`;
     m.frustumCulled = false; // its instances are all around the camera
     m.count = 0; // nothing near: nothing drawn
+    m.renderOrder = ABOVE_POOLS;
     scene.add(m);
     return m;
   });

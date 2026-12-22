@@ -23,6 +23,7 @@ import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
 import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
 import { trafficCalls } from './trafficCalls';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 const CAR_YELLOW = 0xf2c230;
 /** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */
@@ -151,6 +152,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
+    mesh.renderOrder = ABOVE_POOLS;
     group.add(mesh);
     meshes.push(mesh);
     return mesh;

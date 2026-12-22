@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { ROAD_POOL, poolStops } from '../../src/districts/s1Pools.ts';
+import { ROAD_POOL, plantLightPools, poolStops } from '../../src/districts/s1Pools.ts';
+import { ABOVE_POOLS, POOL_ORDER } from '../../src/world/drawOrder.ts';
 
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** The glow one disc adds `d` metres from its middle (the canvas gradient read as sRGB, as the renderer reads it). */
@@ -45,4 +46,18 @@ test('a lamp still shows: the road under it is brighter than the road half way t
   const at = (x, z) => lamps.reduce((s, [lx, lz]) => s + glowAt(Math.hypot(x - lx, z - lz)), 0);
   const ratio = at(11, 0) / at(11, 17.5);
   assert.ok(ratio > 1.7 && ratio < 4, `under over between ${ratio.toFixed(2)}`);
+});
+
+test('the glow is painted on the ground before what stands on it, so it does not wash out paws, feet or wheels', () => {
+  const added = [];
+  const same = (x) => x;
+  const canvas = () => ({ width: 128, height: 128, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) });
+  plantLightPools({ res: { canvas, texture: same, material: same, geometry: same }, nightGlow() {}, add: (o) => added.push(o) }, [[0, 0, 0]], ROAD_POOL);
+  const [pool] = added;
+  // three draws every opaque mesh before every transparent one, so a transparent disc would still be drawn over whatever stands in it
+  assert.equal(pool.material.transparent, false);
+  assert.equal(pool.material.blending, THREE.AdditiveBlending);
+  assert.equal(pool.material.depthWrite, false);
+  assert.equal(pool.renderOrder, POOL_ORDER);
+  assert.ok(POOL_ORDER > 4 && POOL_ORDER < ABOVE_POOLS, "after every ground layer (buildingKit's reach 4), before what stands on it");
 });
