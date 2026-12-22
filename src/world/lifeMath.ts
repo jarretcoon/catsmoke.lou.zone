@@ -38,6 +38,31 @@ export function yawMatrix(out: Float32Array, i: number, x: number, y: number, z:
   out[o + 15] = 1;
 }
 
+/** `yawMatrix` for a car on a slope: its nose is `pitch` radians up. */
+export function poseMatrix(out: Float32Array, i: number, x: number, y: number, z: number, yaw: number, pitch: number, k: number): void {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const cp = Math.cos(pitch) * k;
+  const sp = Math.sin(pitch) * k;
+  const o = i * 16;
+  out[o] = c * k;
+  out[o + 1] = 0;
+  out[o + 2] = -s * k;
+  out[o + 3] = 0;
+  out[o + 4] = -s * sp;
+  out[o + 5] = cp;
+  out[o + 6] = -c * sp;
+  out[o + 7] = 0;
+  out[o + 8] = s * cp;
+  out[o + 9] = sp;
+  out[o + 10] = c * cp;
+  out[o + 11] = 0;
+  out[o + 12] = x;
+  out[o + 13] = y;
+  out[o + 14] = z;
+  out[o + 15] = 1;
+}
+
 /** The distances the crowd changes body at (streetCrowd.ts): a detailed body within NEAR_M (at most NEAR_MAX of them), a lighter one to MID_M, a light one beyond. */
 export const NEAR_M = 20;
 export const MID_M = 55;
@@ -53,9 +78,12 @@ export function bodyLod(d2: number, nearUsed: number, closeUsed: number): 0 | 1 
   return d2 < NEAR_M * NEAR_M && nearUsed < NEAR_MAX ? 0 : d2 < MID_M * MID_M ? 1 : 2;
 }
 
-/** How far from the camera people and cars are drawn at all (m). Past it a path costs one rectangle test a frame. */
+/** How far from the camera people are drawn at all (m). Past it a path costs one rectangle test a frame. */
 export const PEOPLE_R = 170;
-export const CARS_R = 340;
+/** How far from the camera cars drive (world/realTraffic.ts). */
+export const TRAFFIC_R = 420;
+/** The same on a phone, a tablet and the lowest graphics level. */
+export const TRAFFIC_R_NEAR = 240;
 
 /** How full the paths are kept (0 = nobody, 1 = every slot): the graphics level's crowd share (graphicsTiers.ts), or the whole of it for the stress view. */
 export const busyOf = (crowdScale: number, mode: 'on' | 'stress'): number => (mode === 'stress' ? 1 : Math.max(0, Math.min(1, crowdScale)));
