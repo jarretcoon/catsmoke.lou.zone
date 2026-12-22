@@ -26,6 +26,7 @@ import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welc
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
 import { plantTrees } from './s1Trees.ts';
+import { underRail } from '../realMap/railLines.ts';
 import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
 import { plantPins, plantStops } from './s1Stops.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
@@ -122,10 +123,10 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const generated = roadsOf(index, data.roads);
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
-  // no lamp post or signal mast standing in a driving lane
+  // no lamp post or signal mast standing in a driving lane, or where the tram runs
   const roads = walked.entities.reduce((d, e) => {
     const at = e.at as [number, number, number] | undefined;
-    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !road.blocks(at[0], at[2], 0)) return d;
+    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || (!road.blocks(at[0], at[2], 0) && !underRail(at[0], at[2], 11))) return d;
     return withoutPolesIn(d, { x0: at[0] - cx0 - 0.05, x1: at[0] - cx0 + 0.05, z0: at[2] - cz0 - 0.05, z1: at[2] - cz0 + 0.05 }, { x: cx0, z: cz0 });
   }, walked);
   yield 'roads';
@@ -204,7 +205,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'palms';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
-  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3)));
+  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1)));
   yield 'trees';
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
@@ -213,7 +214,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2)));
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2) && !underRail(l.x + cx, l.z + cz, 9)));
   yield 'lot lamps';
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out

@@ -452,7 +452,7 @@ export function parapetRuns(set: BridgeSet): [number, number, number, number][] 
   return runs;
 }
 
-function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, fg: string): THREE.Texture {
+export function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, fg: string): THREE.Texture {
   const canvas = b.res.canvas(512, 160);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = bg;

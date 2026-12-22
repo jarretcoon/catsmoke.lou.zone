@@ -39,6 +39,7 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
+import { underRail } from '../realMap/railLines.ts';
 import { adopt } from './s1Welcome.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
@@ -275,7 +276,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const c of d.areas) {
     for (const [wx, wz, kind, height] of c.trees ?? []) {
       // S1 plants its own box, but not the resort part of it
-      if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3)) continue;
+      if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3) || underRail(wx, wz, 12, 1)) continue;
       const seed = hash32(`tree@${wx},${wz}`);
       const u = ((seed >>> 8) % 1000) / 1000;
       trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
@@ -285,7 +286,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z) && !underRail(l.x + ox, l.z + oz, 9)));
   yield 'lot lamps';
 }
 

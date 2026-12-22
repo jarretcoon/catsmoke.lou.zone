@@ -1,5 +1,6 @@
 // The planting at the resort fronts, built from the plan's quadruples. Palms and the Italian cypress are the game's own (world/props.ts), street
 // trees are the Strip's (s1Trees.ts); pines, flower planters and clipped hedges are here. Everything that stands is solid.
+import { underRail } from '../realMap/railLines.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { leafBlob } from './leafBlob.ts';
@@ -117,6 +118,7 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
   const m = materials(b);
   const items: [number, number, number, number][] = [];
   for (let i = 0; i < plan.length; i += 4) {
+    if (plan[i] <= 4 && underRail(plan[i + 1], plan[i + 2], plan[i + 3], 1)) continue; // the tram runs there
     if (!inLane(plan[i], plan[i + 1], plan[i + 2], plan[i + 3], blocked)) items.push([plan[i], plan[i + 1] - origin.x, plan[i + 2] - origin.z, plan[i + 3]]);
   }
   // north to south, so that each batch is a short stretch of the front
