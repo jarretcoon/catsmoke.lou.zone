@@ -327,7 +327,7 @@ const SPRING_MOUNTAIN: BridgeSet = {
   decks: [
     span(331, -1284, 380, -1254),
     span(218.5, -1159.6, 248, -1198),
-    span(360, -1135.5, 392, -1179),
+    span(360.4, -1136.8, 392, -1179),
     span(392, -1179, 394, -1188.5),
     rect(243, 251, -1205, -1196.5), // the north end of the walkway over Spring Mountain
     rect(217, 226.8, -1159.4, -1154.7), // and its south end, along Treasure Island
@@ -340,7 +340,7 @@ const SPRING_MOUNTAIN: BridgeSet = {
     { from: [266, -1201], to: [251, -1201], kind: 'escalator', width: 1.7 },
     { from: [201, -1158.6], to: [217, -1158.6], kind: 'stairs', width: 1.6, bare: true },
     { from: [201, -1157.1], to: [217, -1157.1], kind: 'escalator', width: 1.3 }, // the map has it indoors,
-    { from: [342, -1138.9], to: [360, -1136.6], kind: 'stairs', width: 2.6 },
+    { from: [342, -1139.6], to: [360, -1137.4], kind: 'stairs', width: 2.2 },
     { from: [374, -1191.5], to: [391.4, -1188], kind: 'stairs', width: 2.6 },
   ],
   lifts: [
