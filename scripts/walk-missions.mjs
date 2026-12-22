@@ -173,6 +173,38 @@ try {
       }
       await close();
     },
+    'slots-a-fun': async () => {
+      await money(300);
+      await put(PLACES.slotsAFun[0] + 9, PLACES.slotsAFun[1]);
+      await loaded('inside-slots');
+      const machine = await spotOf('gamblingSpots', "s.gameType === 'slots' && String(s.casinoName).includes('Slots')");
+      if (!machine) return bad('slots-a-fun: no slots there');
+      await put(machine[0], machine[1], machine[2] + 0.2);
+      await page.keyboard.press('KeyF');
+      await soon(() => document.querySelector('#casino-dialog').open);
+      for (let i = 0; i < 12 && (await now()); i++) {
+        const before = (await page.locator('#casino-result').textContent()).trim();
+        await page.locator('[data-slot-bet="5"]').click({ timeout: 15000 }).catch(() => {});
+        await soon((was) => ((t) => t && t !== was && !t.endsWith('...'))(document.querySelector('#casino-result').textContent.trim()), before, 6000);
+      }
+      await shoot('slots-a-fun-spins');
+      await close();
+    },
+    'high-roller-smoke': async () => {
+      await put(...PLACES.wheelHall);
+      await page.waitForFunction(() => window.__game.world.rideables.some((r) => r.id === 'high-roller-real'), null, { timeout: 60000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      await page.keyboard.press('KeyG');
+      await page.waitForTimeout(6000);
+      if (!(await page.evaluate(() => window.__game.catHolder.position.y > 1))) bad('high-roller-smoke: G does not take him up');
+      await page.evaluate(() => (window.__game.state().cigStash = 6)); // (he lights the next one by himself)
+      const t0 = Date.now();
+      for (let i = 0; Date.now() - t0 < 600000 && (await now()); i++) {
+        if (!(await page.evaluate(() => window.__game.state().isLit))) await page.keyboard.press('KeyE');
+        if (i === 40) await shoot('high-roller-smoke-top');
+        await page.waitForTimeout(1500);
+      }
+    },
     'smoke-screen': async () => {
       await page.evaluate(() => {
         const g = window.__game;

@@ -409,7 +409,10 @@ async function walk(w) {
   const again = await count();
   // (people walk in and out of the rooms)
   for (const k of Object.keys(first)) if (k !== 'people' && again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
-  if (gone.shops + gone.games + gone.stools + gone.seats) bad(`its shops, games and seats stay when he is gone (${JSON.stringify(gone)})`);
+  // What is still there belongs to the street or to a landmark whose store stands within a metre of these rooms: something of its own that stayed would be
+  // there twice when he came back (above). But the place's own things must have gone.
+  const things = (c) => c.shops + c.games + c.stools + c.seats;
+  if (things(gone) >= Math.max(1, things(first))) bad(`its shops, games and seats stay when he is gone (${JSON.stringify(gone)})`);
   if ((await state()) !== 'loaded') bad('it did not load again');
   console.log(`${w.id}: here ${JSON.stringify(first)}, gone ${JSON.stringify(gone)}`);
   await page.close();

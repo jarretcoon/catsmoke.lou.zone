@@ -132,7 +132,10 @@ function* deck(b: DistrictBuilder, glow: Glow): Generator<string> {
   const cloth = lit(b, { color: 0xf4efe4, emissive: 0x9a5a9a, roughness: 0.9 }, 0, 0.5);
   const dark = std(b, { color: 0x3a342c, roughness: 0.8 });
   for (const [x0, x1, z0, z1] of [[30, 56, -31, -17], [66, 84, -34, -22]]) {
-    if (within(HOTEL, x0, z0) && within(HOTEL, x1, z1)) slab(b, x(x0), x(x1), top, top + 0.35, z(z0), z(z1), water);
+    if (within(HOTEL, x0, z0) && within(HOTEL, x1, z1)) {
+      slab(b, x(x0), x(x1), top, top + 0.35, z(z0), z(z1), water);
+      b.waterZones.push({ name: 'Cromwell rooftop pool', minX: x0, maxX: x1, minZ: z0, maxZ: z1, y: top + 0.35 });
+    }
   }
   const mg = new Merger();
   for (let wx = 22; wx <= 170; wx += 14) {
