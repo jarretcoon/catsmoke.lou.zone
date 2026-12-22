@@ -172,7 +172,8 @@ export function* bellagioSign(b: DistrictBuilder, y0: number): Generator<string,
   dark.mesh(b, solid(b, 0x4a4438, 0.6, 0.4));
   lamp.mesh(b, glowing(b, 0x4a3a26, 0xffc873, 0.85));
 
-  const gold = letterFace(b, { color: 0x8a6a3a, glow: 0xffd68a, night: 0.9, day: 0 });
+  // dark letters on the lit stone, by night too: lamps wash the wall, not the name
+  const gold = letterFace(b, { color: 0x5a4326, glow: 0xffd68a, night: 0.02, day: 0 });
   const edge = solid(b, 0x6b5230, 0.45, 0.4);
   const great = led(b, {
     w: 7.9, h: 12.4, px: 34, hold: 8,
@@ -201,7 +202,7 @@ export function* bellagioSign(b: DistrictBuilder, y0: number): Generator<string,
       frames.add(new THREE.BoxGeometry(5.3, 4.5, 0.3), x + s * e * 2.75, y0 + 9.7, z + s * (bd / 2 + 0.08));
       sign.face(x + s * e * 2.75, y0 + 9.7, z + s * (bd / 2 + 0.25), turn);
     }
-    hang(b, placed(solidWords('BELLAGIO', "600 #px Georgia, 'Times New Roman', serif", 9.2, 1.75, 0.28, 0.08), x, y0 + eave - 2.2, front, turn), gold, edge);
+    hang(b, placed(solidWords('BELLAGIO', "600 #px Georgia, 'Times New Roman', serif", 7.7, 1.75, 0.28, 0.04), x, y0 + eave - 2.2, front, turn), gold, edge);
   }
   // and the name to the street
   hang(b, placed(solidWords('BELLAGIO', "600 #px Georgia, 'Times New Roman', serif", 6, 1.2, 0.24, 0.08), x + (w - 0.6) / 2, y0 + eave - 2.2, z, Math.PI / 2), gold, edge);

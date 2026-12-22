@@ -129,12 +129,14 @@ vec3 ledPage(vec4 box, float move, float age, vec2 at, vec2 dx, vec2 dy) {
   float shape = size.x / size.y;
   float closer = move > 0.5 ? 1.0 / (1.0 + 0.006 * age) : 1.0;
   vec2 p = clamp((at - 0.5) * closer + 0.5, 0.5 / size, 1.0 - 0.5 / size);
-  if (move > 0.5 && move < 1.5) {
-    // water: the picture itself sways a little
-    p.x += 0.004 * sin(p.y * 34.0 + ledClock * 2.1);
-    p.x = clamp(p.x, 0.5 / size.x, 1.0 - 0.5 / size.x);
-  }
   vec3 c = textureGrad(ledArt, box.xy + p * box.zw, dx * box.zw, dy * box.zw).rgb;
+  if (move > 0.5 && move < 1.5) {
+    // water: the picture itself sways a little, but not its lettering
+    p.x = clamp(p.x + 0.004 * sin(p.y * 34.0 + ledClock * 2.1), 0.5 / size.x, 1.0 - 0.5 / size.x);
+    vec3 sway = textureGrad(ledArt, box.xy + p * box.zw, dx * box.zw, dy * box.zw).rgb;
+    vec3 luma = vec3(0.2126, 0.7152, 0.0722);
+    c = mix(sway, c, smoothstep(0.22, 0.5, max(dot(c, luma), dot(sway, luma))));
+  }
   float dark = 1.0 - smoothstep(0.22, 0.5, dot(c, vec3(0.2126, 0.7152, 0.0722)));
   vec2 m = vec2(at.x * shape, at.y);
   if (move < 0.5) return c;

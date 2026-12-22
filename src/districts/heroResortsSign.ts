@@ -114,3 +114,153 @@ export function resortsSign(b: DistrictBuilder, y0: number): void {
     up.face(x + (Math.sin(side) * (w + 0.16)) / 2, y0 + 30, z + (Math.cos(side) * (w + 0.16)) / 2, side);
   }
 }
+
+/** The nightclub's corner of the casino, world: along Resorts World Drive from the west, round the corner, up to the gold entrance. */
+const CLUB: readonly Pt[] = [[552, -1883.94], [639.7, -1879.9], [641.4, -1927.3]];
+
+/** The club is wrapped in one long screen, over and under a strip of windows that runs round the corner; its foot is
+ * cream stone and the screen, off, is charcoal. */
+export function clubScreen(b: DistrictBuilder, y0: number): void {
+  const runs = CLUB.slice(1).map((q, i) => {
+    const p = CLUB[i];
+    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const d: Pt = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
+    // the outside is on the right of the way round
+    return { p, d, len, n: [-d[1], d[0]] as Pt };
+  });
+  const O = 0.7;
+  const all = runs[0].len + runs[1].len + O * 2;
+  const LOW = 4.2;
+  const HIGH = 21.6;
+  const GLASS: Pt = [12.6, 15.2];
+  const WINDOWS: Pt = [34, all - 14];
+  const corner = runs[0].len + O;
+  /** A point `s` along the wrap, `o` out from the wall. */
+  const at = (s: number, o: number): Pt => {
+    const r = runs[s <= corner ? 0 : 1];
+    const u = s <= corner ? s : s - corner - O;
+    // (both runs reach the corner of the wrap itself, not of the wall)
+    return [r.p[0] + r.d[0] * u + r.n[0] * o, r.p[1] + r.d[1] * u + r.n[1] * o];
+  };
+  const quad = (pos: number[], uv: number[], s0: number, s1: number, lo: number, hi: number, o: number, end = false): void => {
+    const [ax, az] = at(s0 + (end ? 1e-6 : 0), o);
+    const [cx, cz] = at(s1, o);
+    pos.push(ax, y0 + lo, az, cx, y0 + lo, cz, cx, y0 + hi, cz, ax, y0 + lo, az, cx, y0 + hi, cz, ax, y0 + hi, az);
+    const [u0, u1, v0, v1] = [s0 / all, s1 / all, (lo - LOW) / (HIGH - LOW), (hi - LOW) / (HIGH - LOW)];
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+  };
+  const sheet = (fill: (put: (s0: number, s1: number, lo: number, hi: number, o: number) => void) => void): THREE.BufferGeometry => {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    fill((s0, s1, lo, hi, o) => {
+      if (s1 <= corner) quad(pos, uv, s0, s1, lo, hi, o);
+      else if (s0 >= corner) quad(pos, uv, s0, s1, lo, hi, o, true);
+      else {
+        quad(pos, uv, s0, corner, lo, hi, o);
+        quad(pos, uv, corner, s1, lo, hi, o, true);
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const SANS = "900 #px 'Arial Black', 'Segoe UI', sans-serif";
+  // the pages are long and low: the picture runs round the corner, the words stand on either side of it
+  const turn = corner / all;
+  const page = (top: string, foot: string, words: readonly [string, string], color: string, draw: (g: Ctx, w: number, h: number) => void): LedPage['paint'] => (g, w, h) => {
+    const f = g.createLinearGradient(0, 0, 0, h);
+    f.addColorStop(0, top);
+    f.addColorStop(1, foot);
+    g.fillStyle = f;
+    g.fillRect(0, 0, w, h);
+    draw(g, w, h);
+    type(g, words[0], w * turn * 0.5, h * 0.76, w * turn * 0.6, h * 0.34, SANS, color);
+    type(g, words[1], w * (turn + (1 - turn) * 0.5), h * 0.76, w * (1 - turn) * 0.8, h * 0.34, SANS, color);
+  };
+  const waves = (color: string) => (g: Ctx, w: number, h: number): void => {
+    g.strokeStyle = color;
+    for (let k = 0; k < 9; k++) {
+      g.lineWidth = h * (0.012 + 0.006 * (k % 3));
+      g.beginPath();
+      for (let x = 0; x <= w; x += 6) g.lineTo(x, h * (0.1 + k * 0.105) + Math.sin(x * 0.021 + k * 1.3) * h * 0.06 + Math.sin(x * 0.047 + k) * h * 0.03);
+      g.stroke();
+    }
+  };
+  const reef = (g: Ctx, w: number, h: number): void => {
+    // weed and fans standing up from the foot, fish over them
+    for (let i = 0; i < 70; i++) {
+      const x = ((i * 61.8) % 100) / 100 * w;
+      const tall = h * (0.14 + 0.24 * Math.abs(Math.sin(i * 2.4)));
+      g.strokeStyle = ['#2ad0c0', '#e0508a', '#f0a040', '#5a70ff'][i % 4];
+      g.lineWidth = h * 0.02;
+      for (const s of [-1, 0, 1]) {
+        g.beginPath();
+        g.moveTo(x, h);
+        g.quadraticCurveTo(x + s * tall * 0.1, h - tall * 0.6, x + s * tall * 0.45, h - tall);
+        g.stroke();
+      }
+    }
+    g.fillStyle = '#8af0ff';
+    for (let i = 0; i < 46; i++) {
+      const x = ((i * 38.2 + 7) % 100) / 100 * w;
+      const y = h * (0.08 + 0.4 * Math.abs(Math.sin(i * 1.7)));
+      g.beginPath();
+      g.ellipse(x, y, h * 0.045, h * 0.018, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(x - h * 0.07, y - h * 0.015, h * 0.03, h * 0.03);
+    }
+  };
+  const wrap = led(b, {
+    w: all,
+    h: HIGH - LOW,
+    px: 9,
+    hold: 8,
+    ahead: 4,
+    pages: [
+      { paint: page('#0a2a8a', '#041038', ['ZOUK NIGHTCLUB', 'ZOUK'], '#ffffff', reef), move: 'water', change: 'wipe' },
+      { paint: page('#c81e7a', '#1a0a4a', ['RESORTS WORLD', 'LAS VEGAS'], '#ffffff', waves('rgba(120,220,255,0.55)')), move: 'flow', change: 'push' },
+      { paint: page('#0f9ac8', '#0a3a6a', ['AYU DAYCLUB', 'AYU'], '#fff0a8', waves('rgba(190,255,240,0.5)')), move: 'water', change: 'blinds' },
+    ],
+  });
+  wrap.on(
+    sheet((put) => {
+      put(0, all, LOW, GLASS[0], O);
+      put(0, all, GLASS[1], HIGH, O);
+      put(0, WINDOWS[0], GLASS[0], GLASS[1], O);
+      put(WINDOWS[1], all, GLASS[0], GLASS[1], O);
+    }),
+  );
+  const add = (g: THREE.BufferGeometry, m: THREE.Material): void => {
+    const p = new Pile();
+    p.add(g);
+    p.mesh(b, m);
+  };
+  // the window strip sits back in the wall, warm behind its glass; the edges close the wrap
+  add(sheet((put) => put(WINDOWS[0], WINDOWS[1], GLASS[0], GLASS[1], 0.12)), glowing(b, 0x2a2420, 0xffc070, 0.4, 0.02));
+  const black = new Pile();
+  black.add(sheet((put) => put(0, all, 0, LOW, O - 0.04)));
+  for (let s = WINDOWS[0]; s <= WINDOWS[1]; s += 3.2) {
+    const [x, z] = at(s, 0.4);
+    const r = runs[s <= corner ? 0 : 1];
+    black.add(new THREE.BoxGeometry(0.16, GLASS[1] - GLASS[0], 0.6), x, y0 + (GLASS[0] + GLASS[1]) / 2, z, 0, Math.atan2(r.n[0], r.n[1]));
+  }
+  for (const [y, lo, hi] of [[HIGH + 0.2, 0, all], [GLASS[0], WINDOWS[0], WINDOWS[1]], [GLASS[1], WINDOWS[0], WINDOWS[1]]] as const)
+    for (const [s0, s1] of [[lo, corner], [corner + 1e-6, hi]] as const) {
+      const [x0, z0] = at(s0, 0.38);
+      const [x1, z1] = at(s1, 0.38);
+      black.add(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), y > HIGH ? 0.4 : 0.14, 0.72), (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, 0, -Math.atan2(z1 - z0, x1 - x0));
+    }
+  black.mesh(b, glowing(b, 0x2c2e32, 0x0c0e14, 0.3));
+  add(sheet((put) => put(0, all, 0, LOW, O - 0.04)), glowing(b, 0xd6ccba, 0x4a4032, 0.45));
+  // the club's name in green over the west end, on its own piece of wall
+  const [wx, wz] = at(13, -0.6);
+  const face = Math.atan2(runs[0].n[0], runs[0].n[1]);
+  const wall = new Pile();
+  wall.add(new THREE.BoxGeometry(24, 5, 0.8), wx, y0 + 24, wz, 0, face);
+  wall.mesh(b, glowing(b, 0xd8d3c8, 0x6a6458, 0.25));
+  const [nx, nz] = at(13, -0.2);
+  hang(b, placed(solidWords('ZOUK', "700 #px 'Segoe UI', sans-serif", 15, 3, 0.35, 0.3), nx, y0 + 24, nz, face), letterFace(b, { color: 0x3cc06a, glow: 0x3cff80, night: 0.85, day: 0.25 }), glowing(b, 0x1c5c34, 0x1c5c34, 0.2));
+}

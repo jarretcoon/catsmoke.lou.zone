@@ -81,8 +81,8 @@ function crest(g: Ctx, night = false): void {
 function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
   const shops = windows(b, { wall: '#d8c7a2', night: '#8a6a38', glass: '#34425a', room: '#d9ae72', cols: 3, rows: 1, w: 0.74, h: 0.74, arch: true }, 0.9, 0.6);
   const street = shopfront(b, { pier: '#d8c7a2', night: '#6a5030', fascia: ['#7a1f46', '#2a2430', '#7a1f46'] });
-  const face = windows(b, { wall: '#e2cc98', night: '#c59432', glass: '#3a4150', room: '#fff0c4', cols: 4, rows: 5, w: 0.44, h: 0.62 }, 0.95, 0.3);
-  const stone = lit(b, { color: 0xecdcb4, emissive: 0xc8992f, roughness: 0.8 }, 0, 0.7);
+  const face = windows(b, { wall: '#e2cc98', night: '#60451c', glass: '#3a4150', room: '#f2d79c', cols: 4, rows: 5, w: 0.44, h: 0.62 }, 0.9, 0.3);
+  const stone = lit(b, { color: 0xecdcb4, emissive: 0xb0812c, roughness: 0.8 }, 0, 0.32);
   const roof = std(b, { color: 0xb3a58a, roughness: 0.95 });
   const gold = new THREE.Color(0xffcf6a);
   openWalls(b, HOTEL, ORIGIN, 0, 5, street, 12, 5, ROADS);
@@ -116,7 +116,7 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
     ],
   }).face(x(westmost(-38, -4) - 1.5), ROOF - 3.2, z(-21), WEST);
   // the round drum that turns the north-west corner at the top
-  const drum = windows(b, { wall: '#e6d2a0', night: '#b9892c', glass: '#3a4150', room: '#fff0c4', cols: 16, rows: 4, w: 0.55, h: 0.66 }, 0.95);
+  const drum = windows(b, { wall: '#e6d2a0', night: '#60451c', glass: '#3a4150', room: '#f2d79c', cols: 16, rows: 4, w: 0.55, h: 0.66 }, 0.9);
   const c = { x: westmost(-44, -40) + 6.5, z: -42 };
   const g = new THREE.CylinderGeometry(8.5, 8.5, 16, 28, 1, true);
   const uv = g.getAttribute('uv') as THREE.BufferAttribute;
@@ -158,11 +158,10 @@ function* deck(b: DistrictBuilder, glow: Glow): Generator<string> {
     }
   }
   adopt(b, mg.flush(b));
-  // the name standing on the roof edge to the south and the west
+  // the name standing on the roof edge to the south (to the west the show screen has it)
   const name = lettering(b, 'THE VANDERPUMP HOTEL', 46, 4.4, { color: '#ffd98a', font: 'bold 100px Georgia, serif', night: 0.9, day: 0.45 });
   panel(b, name, x(75), top + 2.2, z(southmost(52, 98) - 0.5), 46, 4.4, SOUTH);
-  panel(b, name, x(westmost(-30, -12) + 1), top + 1.7, z(-21), 30, 3.4, WEST);
-  b.light(0xffc060, 90, 70, x(-6), 8, z(-6), 0);
+  b.light(0xffc060, 16, 40, x(-6), 8, z(-6), 0);
   b.light(0xc060ff, 60, 40, x(60), top + 6, z(-21), 0);
   glow.point(x(43), top + 1, z(-24), new THREE.Color(0x60d8ff));
   yield 'vanderpump roof';

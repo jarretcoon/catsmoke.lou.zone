@@ -1,12 +1,13 @@
 // The front Harrah's is known by, at true size: a ribbed white shell rising over the doors with rows of bulbs between the ribs, the arch with its
-// show screen, a crest of scrolls and gold balls, two gold jesters with trumpets, and the globe with the name across it under five stars.
+// show screen, a crest of scrolls and gold balls, and the great globe on its post with the name bent round it under seven stars. The gold jesters
+// that once lay on the crest are gone from the photographs of 2022 and 2025, so they are not here either.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Pile, canvasTexture, glowing, solid, throughHaze } from './heroNynyKit.ts';
 import { show, type } from './ledArt.ts';
 import { led } from './ledBoards.ts';
 import type { Ctx } from './ledBoards.ts';
-import { hang, letterFace, placed, solidShape, solidWords } from './signLetters.ts';
+import { bent, hang, letterFace, placed, solidShape, solidWords } from './signLetters.ts';
 
 /** World: the front's plane and its middle; it looks west, over the canopy. */
 export const FRONT = { x: 23.6, z: -497, wide: 52 } as const;
@@ -153,15 +154,17 @@ export function harrahsFront(b: DistrictBuilder, y0: number): void {
   for (const [u, y] of [[-0.45, 25], [0.45, 25], [0, 24.2], [0, 25.8], [-0.8, 25.7], [0.8, 25.7]]) put(gold, new THREE.SphereGeometry(0.42, 8, 6), u, y, 1.9);
 
   // the globe on its stem, and what turns round it
-  const gy = 30;
-  const R = 3.9;
-  put(cream, new THREE.CylinderGeometry(1, 1.7, 2.2, 16), 0, 26.2, 0.6);
+  const gy = 32.6;
+  const R = 5.3;
+  put(cream, new THREE.CylinderGeometry(0.55, 0.55, 3, 12), 0, 26.6, 0.6);
+  put(cream, new THREE.CylinderGeometry(1.1, 1.8, 0.9, 16), 0, 25.9, 0.6);
   const sea = canvasTexture(b, 512, 256, (g) => {
     const f = g.createLinearGradient(0, 0, 0, 256);
-    f.addColorStop(0, '#8592ae');
-    f.addColorStop(0.55, '#5d6d92');
-    f.addColorStop(0.62, '#1f7a72');
-    f.addColorStop(1, '#0f4f4c');
+    f.addColorStop(0, '#a3a8cf');
+    f.addColorStop(0.5, '#6f72a8');
+    f.addColorStop(0.62, '#4c4f8c');
+    f.addColorStop(0.7, '#1f8a7c');
+    f.addColorStop(1, '#0d5a50');
     g.fillStyle = f;
     g.fillRect(0, 0, 512, 256);
     g.strokeStyle = 'rgba(20,28,48,0.75)';
@@ -184,20 +187,22 @@ export function harrahsFront(b: DistrictBuilder, y0: number): void {
   b.add(ballMesh);
   const silver = letterFace(b, { color: 0xd4d8de, glow: 0xfff0fa, night: 0.88, day: 0.05 });
   const steel = solid(b, 0x4a4e58, 0.45, 0.5);
-  hang(b, placed(solidWords("Harrah's", HARRAHS_FONT, 11, 4, 0.9), ...at(0, gy + 0.3, 4.3), WEST), silver, steel);
-  put(gold, new THREE.CylinderGeometry(0.09, 0.09, 4.4, 6), -3.2, gy, 2.6);
-  for (const u of [-3, 0, 3]) strutTo(gold, at(u, gy, 4.4), at(u * 0.7, gy, 3));
-  const colors: [number, number][] = [[0x3f9fd8, 0x4ab8ff], [0xc24a9a, 0xff5ac0], [0xd8b03a, 0xffc83a], [0xc8402e, 0xff5a3a], [0xe0c04a, 0xffe07a]];
-  colors.forEach(([color, glow], i) => {
-    const a = Math.PI / 2 + (2 - i) * 0.36;
-    const face = letterFace(b, { color, glow, night: 0.9, day: 0.1 });
-    const l = placed(solidShape('star', 2, 2, 0.4, star, 96), ...at(-Math.cos(a) * 5.4, gy + Math.sin(a) * 5.1, 1.4), WEST);
-    hang(b, l, face, steel);
-    strutTo(gold, at(-Math.cos(a) * 5.2, gy + Math.sin(a) * 4.9, 1.2), at(-Math.cos(a) * 3.6, gy + Math.sin(a) * 3.6, 0.8));
-  });
-
-  // the jesters, sitting back to back against the crest, trumpets up
-  for (const s of [-1, 1]) jester(gold, at, s);
+  // the name goes round the front of the globe on a ring of its own, climbing to the south, and the stars follow it over the top
+  const ring = R + 1.3;
+  const mid = new THREE.Vector3(...at(0, gy, 0.6));
+  hang(b, placed(bent(solidWords("Harrah's", HARRAHS_FONT, 14, 4.6, 0.9), ring, 0.16), mid.x, mid.y - 0.3, mid.z, WEST - 0.12), silver, steel);
+  /** A point `a` round from the front (south is +), `y` up from the globe's middle, `r` out from its post. */
+  const about = (a: number, y: number, r: number): THREE.Vector3 => new THREE.Vector3(mid.x - Math.cos(a) * r, mid.y + y, mid.z + Math.sin(a) * r);
+  for (const a of [-0.95, -0.45, 0.1, 0.6, 1.05]) gold.bar(about(a, a * 1.1 - 0.3, ring + 0.1), about(a, a * 1.1 - 0.3, R - 0.2), 0.1);
+  const paints: [number, number][] = [[0x37a5a0, 0x3ad8cc], [0xc87ab0, 0xff6ac4], [0xe0b820, 0xffc83a], [0xccd2da, 0xf2f4ff]];
+  const faces = paints.map(([color, glow]) => letterFace(b, { color, glow, night: 0.86, day: 0.1, bulbs: 0.34 }));
+  // [round, up, out, paint]
+  const stars: [number, number, number, number][] = [[-1.05, 1.9, 6.3, 0], [-0.95, 4, 5.4, 0], [-0.8, 5.9, 4.2, 1], [-0.35, 7.1, 3, 1], [0.6, 7.3, 2.6, 2], [1.15, 6.1, 4.2, 2], [0.35, 4.3, 5.3, 3]];
+  for (const [a, y, r, k] of stars) {
+    const p = about(a, y, r);
+    hang(b, placed(solidShape('star', 2.9, 2.9, 0.55, star, 96), p.x, p.y, p.z, WEST - a * 0.55), faces[k], steel);
+    gold.bar(p, mid.clone().lerp(p, 0.55), 0.1);
+  }
 
   cream.mesh(b, glowing(b, 0xf1ece0, 0xffdcb0, 0.3), true);
   gold.mesh(b, glowing(b, 0xd6a23a, 0xffb545, 0.5, 0.04), true);
@@ -229,34 +234,4 @@ export function harrahsFront(b: DistrictBuilder, y0: number): void {
   pane.rotateY(WEST);
   pane.translate(...at(0, 9.2, 0.7));
   stage.on(pane);
-}
-
-function strutTo(p: Pile, a: readonly [number, number, number], c: readonly [number, number, number]): void {
-  p.bar(new THREE.Vector3(...a), new THREE.Vector3(...c), 0.09);
-}
-
-/** A jester half lying on the crest: cap with bells, body, knee up, a long trumpet. */
-function jester(p: Pile, at: (u: number, y: number, o: number) => [number, number, number], s: number): void {
-  const v = (u: number, y: number, o = 1): THREE.Vector3 => new THREE.Vector3(...at(s * u, y, o));
-  const ball = (u: number, y: number, r: number, o = 1): void => p.add(new THREE.SphereGeometry(r, 9, 7), ...at(s * u, y, o));
-  const limb = (a: [number, number], c: [number, number], r: number, o = 1): void => p.bar(v(...a, o), v(...c, o), r, 7);
-  ball(6.5, 25.2, 0.85);
-  limb([6.5, 25.2], [6, 27], 0.62);
-  ball(5.9, 27.1, 0.6);
-  ball(5.8, 28.2, 0.5);
-  // cap: two horns with a bell each
-  limb([5.8, 28.5], [5, 29.3], 0.24);
-  limb([5.8, 28.5], [6.5, 29.4], 0.24);
-  ball(5, 29.4, 0.16);
-  ball(6.6, 29.5, 0.16);
-  // legs
-  limb([6.7, 25.2], [8.3, 26], 0.36);
-  limb([8.3, 26], [8.9, 24.2], 0.28);
-  limb([6.7, 25], [8.7, 24.1], 0.36, 1.5);
-  limb([8.7, 24.1], [10.1, 23.4], 0.27, 1.5);
-  // arms to the trumpet, which points out and up
-  limb([6.2, 27], [7.2, 27.6], 0.22, 1.5);
-  limb([6, 27], [6.9, 28], 0.22);
-  limb([6.1, 28], [9.3, 29], 0.12, 1.4);
-  p.add(new THREE.ConeGeometry(0.62, 1.2, 12, 1, true), ...at(s * 9.7, 29.12, 1.4), 0, WEST, s * (Math.PI / 2 + 0.3));
 }
