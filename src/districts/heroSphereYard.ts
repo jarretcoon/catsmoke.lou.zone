@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
 import { Pile, glowing, solid } from './heroNynyKit.ts';
+import { SPHERE_WALK, SPHERE_WALK_W } from './decks.ts';
 
 const WALL_R = m(SHELL.baseWallR);
 const WALL_H = m(SHELL.skinFromY);
@@ -15,7 +16,7 @@ const VENTS = [0.46, 0.9, 1.1, 1.5, 1.8, 0.12];
 
 export const YARD_REACH = 120;
 /** The walkway from the convention halls' east wall to the Sphere's base wall, as [x, z]. */
-export const WALK: ReadonlyArray<readonly [number, number]> = [[754, -806], [773, -805], [795, -808], [811, -812], [835, -808], [845, -800], [862, -777], [891, -741]];
+export const WALK = SPHERE_WALK;
 
 export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: number): Generator<string, void, void> {
   const joint = new Pile();
@@ -125,7 +126,7 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
     // the side direction, square to this stretch
     const nx = -dz / len;
     const nz = dx / len;
-    shell.add(new THREE.BoxGeometry(len + 1.5, 0.9, 7), mx, y0 + 8.4, mz, 0, yaw);
+    shell.add(new THREE.BoxGeometry(len + 1.5, 0.9, SPHERE_WALK_W), mx, y0 + 8.4, mz, 0, yaw);
     shell.add(new THREE.BoxGeometry(len + 2.1, 0.7, 7.6), mx, y0 + 13 + s * 0.002, mz, 0, yaw);
     for (const side of [-3.35, 3.35]) glass.add(new THREE.BoxGeometry(len + 0.8, 3.8, 0.2), mx + nx * side, y0 + 10.75, mz + nz * side, 0, yaw);
     const posts = Math.max(1, Math.round(len / 4));

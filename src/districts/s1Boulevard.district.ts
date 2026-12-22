@@ -35,7 +35,7 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { shifted } from './shifted.ts';
 import { withOwner } from '../world/ownership.ts';
-import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
+import { WELCOME_ISLAND, WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 import type { CartPath } from './s1Frontage.ts';
@@ -248,6 +248,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
     withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false, asItStands: true }));
+    // he walks on the island and its lot, not 9 in into them (a low solid is a floor to him, and cars roll over it)
+    const { x0, x1, z0, z1, top } = WELCOME_ISLAND;
+    b.collider(sx + x0, sx + x1, sz + z0 - WELCOME_SIGN_STRIP_Z, sz + z1 - WELCOME_SIGN_STRIP_Z, 0, MEDIAN_TOP + top);
     yield 'welcome sign';
   }
 }
