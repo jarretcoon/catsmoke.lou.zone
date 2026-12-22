@@ -440,6 +440,9 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
   return arms.filter((a) => a.ins.length || a.outs.length);
 }
 
+/** A turn sharper than this, in degrees, goes back the way it came. */
+const BACK = 125;
+
 const reachOf = (a: Arm): number => {
   let r = 0;
   for (const e of a.ins) r = Math.max(r, Math.abs(e.off) + e.lane.width / 2);
@@ -507,7 +510,11 @@ function movesFrom(a: Arm, arms: readonly Arm[]): Move[] {
   if (!ahead && opts.length === 1 && arms.length === 2) ahead = opts[0]; // a road that bends into the next one
   const mid = ahead ? ahead.th : 0;
   const rights = opts.filter((o) => o !== ahead && o.th > mid);
-  const lefts = opts.filter((o) => o !== ahead && o.th <= mid);
+  // the left lanes of a hotel's drive (a road with no name), where its two halves part a car's length before the big road: left means there, not back in round the end of the divider
+  const inside = ahead !== null && !!ahead.b.outs.length && ahead.b.outs.every((e) => e.lane.len - e.s < 45);
+  const painted = !a.way.tags.name && a.way.tags.oneway === 'yes' && /left/.test(a.way.tags['turn:lanes'] ?? '');
+  const back = (o: { b: Arm; th: number }): boolean => o.th < -BACK && inside && painted && o.b.way.tags.oneway === 'yes';
+  const lefts = opts.filter((o) => o !== ahead && o.th <= mid && !back(o));
   const oneway = a.way.tags.oneway === 'yes';
   const tag = oneway ? a.way.tags['turn:lanes'] : undefined;
   const tags = tag ? tag.split('|') : [];
