@@ -927,6 +927,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   }
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
   const spent = sweepTurns(links, input.id, over, stands);
+  bridge(links, input.id, over, stands);
   unswing(links, input.id, stands);
   abreast(links);
   uncross(links);
@@ -1060,6 +1061,16 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands
   links.push(s);
 }
 
+/** Is the last light before the end of a stretch one for a turning lane? */
+function onArrow(s: Seg): boolean {
+  let q: Seg | undefined = s;
+  for (let hop = 0; q && hop < 5; hop++) {
+    if (q.lights.length) return q.lights[q.lights.length - 1].stage % 2 === 1;
+    q = q.prev[0];
+  }
+  return false;
+}
+
 /** A lane that leads into a dead end goes on in the living one beside it, at the last junction where it can: nobody is sent into a lane that stops. */
 function merge(segs: Seg[], edge: ReadonlySet<Seg>, links: Seg[], tile: string, stands: readonly number[]): void {
   const dead = new Set<Seg>();
@@ -1074,7 +1085,7 @@ function merge(segs: Seg[], edge: ReadonlySet<Seg>, links: Seg[], tile: string, 
       if (p.link && p.turn === 0 && !s.link && s.lane) {
         const a = p.prev[0];
         const at = along(s.pts, s.cum, 0, spot());
-        if (!a.next.some((n) => n !== p && !dead.has(n)))
+        if (!a.next.some((n) => n !== p && !(n.link && n.turn) && !dead.has(n)) && !(onArrow(a) && a.next.some((n) => n !== p && !dead.has(n))))
           for (const l of [s.lane.left, s.lane.right]) {
             const b = l?.segs.find((o) => !dead.has(o) && Math.hypot(o.pts[0] - at.x, o.pts[1] - at.z) < 6);
             if (!b || tried.has(`${a.id}>${b.id}`)) continue;
@@ -1190,6 +1201,42 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
   }
   for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
   return spent;
+}
+
+/**
+ * The short piece of a road inside a junction often has fewer lanes on the map than the road before and behind it. Nobody squeezes into it: the lanes go
+ * straight across to those on the other side.
+ */
+function bridge(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): void {
+  const byWay = new Map<string, Seg[]>();
+  for (const l of links) {
+    if (l.turn !== 0 || !isInside(l.next[0]) || !l.prev[0].lane) continue;
+    const key = `${l.prev[0].lane.run}|${l.next[0].lane!.run}`;
+    const list = byWay.get(key);
+    if (list) list.push(l);
+    else byWay.set(key, [l]);
+  }
+  const uniq = (list: Seg[]): Seg[] => [...new Set(list)].sort((a, b) => a.lane!.k - b.lane!.k);
+  const gone = new Set<Seg>();
+  for (const list of byWay.values()) {
+    const from = uniq(list.map((l) => l.prev[0]));
+    const mid = uniq(list.map((l) => l.next[0]));
+    const to = uniq(mid.flatMap((m) => m.next.filter((n) => n.turn === 0).map((n) => n.next[0])));
+    if (from.length <= mid.length || to.length <= mid.length || new Set(to.map((b) => b.lane!.run)).size > 1 || from.some((a) => a.lights.length > 1)) continue;
+    const off = to.map((b) => b.lane!.k - to[0].lane!.k);
+    const at = inOrder(from.length, to.length, (i, j) => Math.abs(from[i].lane!.k - from[0].lane!.k - off[j]));
+    from.forEach((a, i) => {
+      const n = links.length;
+      if (!a.next.some((l) => l.link && l.next[0] === to[at[i]])) join(a, to[at[i]], null, links, tile, stands);
+      if (links.length > n) over.set(links[n], [mid[Math.min(i, mid.length - 1)]]);
+    });
+    for (const l of list) gone.add(l);
+  }
+  for (const l of gone) {
+    l.prev[0].next = l.prev[0].next.filter((n) => n !== l);
+    l.next[0].prev = l.next[0].prev.filter((n) => n !== l);
+  }
+  for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
 }
 
 /**
