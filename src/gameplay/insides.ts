@@ -6,6 +6,8 @@
 //
 // Pure data (node reads it in checks/unit/gameplay-insides.test.mjs).
 
+import { SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
+import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
 import { makeTurn } from './turn.ts';
@@ -154,6 +156,22 @@ export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to:
   [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
 ]);
+
+/** The other shops at BLVD (src/world/stripShopRoom.ts): made for their place, so their numbers are the world's own. Each is a room and its ways in. */
+const HERE = makeTurn({ from: [0, 0], to: [0, 0] });
+const shopRooms = (r: ShopRoom): OldRoom[] => [
+  [r.x0, r.x1 + 0.16, r.z0 - 0.16, r.z1 + 0.16, -0.3, r.h + 0.2],
+  ...r.doors.flatMap((z): OldRoom[] => [
+    [r.wall - 0.6, r.x0 + 0.02, z - 1.03, z + 1.03, 0.02, r.doorH],
+    [r.wall - 2, r.wall - 0.6, z - 1.03, z + 1.03, -0.3, r.doorH, 'solids'],
+  ]),
+];
+export const JD_BLVD = row('inside-jd-blvd', HERE, shopRooms(SHOP_ROOMS.jd));
+export const HM_BLVD = row('inside-hm-blvd', HERE, shopRooms(SHOP_ROOMS.hm));
+export const ADIDAS_BLVD = row('inside-adidas-blvd', HERE, shopRooms(SHOP_ROOMS.adidas));
+export const LULULEMON_BLVD = row('inside-lululemon-blvd', HERE, shopRooms(SHOP_ROOMS.lululemon));
+export const PANDORA_BLVD = row('inside-pandora-blvd', HERE, shopRooms(SHOP_ROOMS.pandora));
+export const PUMA_BLVD = row('inside-puma-blvd', HERE, shopRooms(SHOP_ROOMS.puma));
 
 /**
  * Caesars Palace: the casino's old front (x -56.4, facing east) stands behind the two lanes of the porte-cochère, which run through the building's front part
@@ -451,6 +469,12 @@ export const INSIDES: readonly InsideRow[] = [
   LINQ_CASINO,
   BROOKLYN_BOWL,
   ABC_BLVD,
+  JD_BLVD,
+  HM_BLVD,
+  ADIDAS_BLVD,
+  LULULEMON_BLVD,
+  PANDORA_BLVD,
+  PUMA_BLVD,
   CAESARS,
   FORUM_SHOPS,
   VENETIAN,

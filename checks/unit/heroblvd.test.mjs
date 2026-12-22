@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { BAND, BLVD_ID, BOW, COURT, DECK, DECK_FLOOR, FRONTS, NORTH_BASE, RAIL, ROADS, ROOF_ROUNDS, SITE, SOUTH, SOUTH_BASE, TOP, UNDER } from '../../src/districts/heroBlvdPlan.ts';
+import { BAND, BLVD_ID, BOW, COURT, DECK, DECK_FLOOR, FRONTS, NORTH_BASE, RAIL, ROADS, ROOF_ROUNDS, SHOP_ROOMS, SITE, SOUTH, SOUTH_BASE, TOP, UNDER } from '../../src/districts/heroBlvdPlan.ts';
 import { PROMENADE_ROUNDS } from '../../src/districts/heroLinqPlan.ts';
 import { EDGE_M } from '../../src/streaming/agents.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
@@ -126,4 +126,54 @@ test('B7 every street window opens into its room, and nothing on show stands in 
       assert.ok(home, `${o.name} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
     }
   }
+});
+
+test('B8 in every shop he can walk from each door to the till, and the shop sells from a list', async () => {
+  const { builders } = await solidsOf(['insideBlvdShops']);
+  const lists = fs.readFileSync(new URL('../../src/world/frontageCatalogs.ts', import.meta.url), 'utf8');
+  for (const [name, r] of Object.entries(SHOP_ROOMS)) {
+    const b = builders.get(`inside-${name}-blvd`);
+    assert.ok(b, name);
+    assert.equal(b.shopSpots.length, 1, name);
+    const [spot] = b.shopSpots;
+    assert.ok(lists.includes(`'${spot.catalog}': {`), `${name} sells ${spot.catalog}`);
+    const solid = b.colliders.filter((c) => c.topY > 0.3 && c.minY < 0.5);
+    const free = (x, z) => !solid.some((c) => x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3);
+    for (const door of r.doors) {
+      const S = 0.2;
+      const start = [r.wall - 1, door];
+      const seen = new Set(['0,0']);
+      const todo = [[0, 0]];
+      let near = Infinity;
+      while (todo.length) {
+        const [i, j] = todo.pop();
+        const [x, z] = [start[0] + i * S, start[1] + j * S];
+        near = Math.min(near, Math.hypot(x - spot.position.x, z - spot.position.z));
+        for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const k = `${i + p},${j + q}`;
+          const [nx, nz] = [x + p * S, z + q * S];
+          if (seen.has(k) || nx < start[0] - 0.1 || nx > r.x1 || Math.abs(nz - door) > 14 || (nx < r.x0 && Math.abs(nz - door) > 1.3) || !free(nx, nz)) continue;
+          seen.add(k);
+          todo.push([i + p, j + q]);
+        }
+      }
+      assert.ok(near < 0.5, `${name}: from the door at z ${door} he gets within ${near.toFixed(1)} m of the till`);
+    }
+    // nobody walks through the furniture
+    for (const t of b.crowd.tourists) for (let k = 0; k <= 20; k++) {
+      const [[ax, az], [bx, bz]] = t.pts;
+      assert.ok(free(ax + ((bx - ax) * k) / 20, az + ((bz - az) * k) / 20), `${name}: the shopper walks into something`);
+    }
+    let v = 0;
+    b.scene.traverse((o) => { if (o.isMesh) v += o.geometry.attributes.position.count * (o.isInstancedMesh ? o.count : 1); });
+    console.log(`${name}: ${v} vertices drawn with every copy counted`);
+    assert.ok(v > 3000 && v < 90000, `${name}: ${v} vertices`);
+  }
+});
+
+test('B9 the way into each shop is where the street front has its doors', async () => {
+  const { builders } = await solidsOf(['heroBlvd']);
+  const { bays } = builders.get('hero-blvd').root.getObjectByName('shop windows').userData;
+  const drawn = bays.flatMap((w) => w.doors.map((u) => w.f.at(u, 0))).map(([x, z]) => [x + 48, z + 980]);
+  for (const [name, r] of Object.entries(SHOP_ROOMS)) for (const z of r.doors) assert.ok(drawn.some(([dx, dz]) => Math.abs(dx - r.wall) < 0.06 && Math.abs(dz - z) < 0.06), `${name}: a door at ${r.wall}, ${z}`);
 });

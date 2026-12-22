@@ -41,14 +41,14 @@ const WALLS: Record<Goods, [wall: number, floor: number, shelf: number]> = {
   jewels: [0xe3b9b8, 0xb99591, 0xffffff],
 };
 
-const paint = (g: THREE.BufferGeometry, c: number): THREE.BufferGeometry => {
+export const paint = (g: THREE.BufferGeometry, c: number): THREE.BufferGeometry => {
   const col = new THREE.Color(c);
   const n = g.getAttribute('position').count;
   g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [col.r, col.g, col.b][i % 3]), 3));
   g.deleteAttribute('uv');
   return g.index ? g.toNonIndexed() : g;
 };
-const merged = (parts: THREE.BufferGeometry[]) => {
+export const merged = (parts: THREE.BufferGeometry[]) => {
   const g = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   return g;
@@ -61,7 +61,7 @@ const slab = (pts: readonly (readonly [number, number])[], w: number) => {
 };
 
 /** The things on show, each at its own origin (feet, sole or shelf height at y 0), facing +z. White takes the instance's colour. */
-const things = {
+export const things = {
   // a sneaker seen from the side: the upper, and apart from it the pale sole with its tongue and laces
   upper: () => merged([paint(slab([[-0.14, 0.03], [0.07, 0.03], [0.145, 0.035], [0.14, 0.06], [0.085, 0.078], [0.03, 0.105], [-0.02, 0.15], [-0.075, 0.145], [-0.1, 0.125], [-0.142, 0.14]], 0.088), 0xffffff)]),
   sole: () =>
@@ -111,7 +111,7 @@ const things = {
   // a ring stand under its glass bell, small and bright
   jewel: () => merged([paint(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 10).translate(0, 0.025, 0), 0xffffff), paint(new THREE.ConeGeometry(0.022, 0.1, 8).translate(0, 0.1, 0), 0xfaf3f1), paint(new THREE.TorusGeometry(0.02, 0.006, 5, 10).rotateX(Math.PI / 2).translate(0, 0.12, 0), 0xe0b45a), paint(new THREE.OctahedronGeometry(0.012).translate(0.022, 0.128, 0), 0xffffff)]),
 } satisfies Record<string, () => THREE.BufferGeometry>;
-type Thing = keyof typeof things;
+export type Thing = keyof typeof things;
 
 /** Lit by its own shop: what it shows after dark (and in the shade of the awning by day) is its own colour. */
 function lamplit(b: DistrictBuilder, day: number, night: number): THREE.MeshStandardMaterial {

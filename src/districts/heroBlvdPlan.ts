@@ -72,6 +72,29 @@ export const FRONTS: readonly Tenant[] = [
 /** The middle of the ABC Store's doors: its inside (src/gameplay/insides.ts) comes out there. */
 export const ABC_DOOR = 907.9;
 
+/** A shop he can walk into: one room behind its own street window, the way in between the panes. World metres. */
+export interface ShopRoom {
+  /** Where the street wall stands at the doors, and the middle of each pair of doors. */
+  readonly wall: number;
+  readonly doors: readonly number[];
+  /** The way in is this high (the doors' frame stays over it). */
+  readonly doorH: number;
+  /** The room itself, wall to wall: it begins behind the window's own back wall (shopWindows.ts). */
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+  readonly h: number;
+}
+export const SHOP_ROOMS = {
+  jd: { wall: 10.55, doors: [920.3, 927.1], doorH: 2.78, x0: 12.2, x1: 24, z0: 917.3, z1: 930.1, h: 4.5 },
+  hm: { wall: 10.52, doors: [936.8, 939.4], doorH: 2.88, x0: 12.2, x1: 23.5, z0: 931.9, z1: 944.3, h: 4.4 },
+  adidas: { wall: 10.71, doors: [996.68], doorH: 2.88, x0: 12.75, x1: 23.5, z0: 992.4, z1: 999.4, h: 4.4 },
+  lululemon: { wall: 10.96, doors: [1005.4], doorH: 2.88, x0: 12.75, x1: 23.5, z0: 1000.1, z1: 1010.3, h: 4.2 },
+  pandora: { wall: 11.1, doors: [1026], doorH: 2.68, x0: 12.8, x1: 21, z0: 1023.1, z1: 1030.6, h: 3.6 },
+  puma: { wall: 7.06, doors: [1064.96], doorH: 2.88, x0: 8.9, x1: 20.5, z0: 1056.2, z1: 1066.1, h: 4.6 },
+} as const satisfies Record<string, ShopRoom>;
+
 /** The steel trees on the Overlook: x, z and how wide the crown is. */
 export const TREES: readonly (readonly [number, number, number])[] = [
   [43.5, 914.5, 3.4], [46.5, 926, 3.8], [40.8, 938, 3.6],

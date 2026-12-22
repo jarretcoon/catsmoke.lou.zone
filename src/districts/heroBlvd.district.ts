@@ -1,7 +1,7 @@
 // BLVD at true size, by hand, where the map puts it: two blocks of two-storey fronts with a drive between them, the rust band and the glass rail of the
 // open roof above, In-N-Out and the other third-floor rooms, the steel trees, the bench steps over the Strip, the sign post, the tall screen at PUMA's
 // corner, and two pairs of moving escalators with a stair that he can climb. Numbers, tenants and sources: heroBlvdPlan.ts. Lab entry: `?district=heroBlvd`.
-// Every store is shut for now (its inside comes later), so every door is drawn closed with a sign on it.
+// The shops with an inside (heroBlvdPlan.ts SHOP_ROOMS, the ABC Store, In-N-Out) open when he comes near; every other door is shut, with a sign on it.
 import * as THREE from 'three';
 import type { Rideable } from '../rides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -359,7 +359,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   n.picture(signs, jm - 1.85, jm + 1.85, 7.2, 11.6, 0.78, spot.jd);
   for (const s of [-1, 1]) {
     n.picture(signs, jm + s * 4.1 - 0.7, jm + s * 4.1 + 0.7, 3.3, 4.9, 0.4, spot.jd);
-    doors(k, n, jm + s * 3.4, 0.2, 2.9);
+    doors(k, n, jm + s * 3.4, 0.2, 2.9, true);
   }
   n.blade(mat.black, signs, j1 + 0.05, 4.4, 11.6, 1, 2.3, spot.jdBlade);
   // H&M: the deep grey portal, two tall screens, dark glass, the red letters
@@ -375,7 +375,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   const hm = spot.hmBlade;
   const tall = hm[3] - hm[1];
   n.picture(signs, h1 - 4, h1 - 1.2, 7, 9.4, 0.28, [hm[0], hm[1] + tall * 0.45, hm[2], hm[1] + tall * 0.63]);
-  for (const s of [-1, 1]) doors(k, n, (h0 + h1) / 2 + s * 1.3, 0.2);
+  for (const s of [-1, 1]) doors(k, n, (h0 + h1) / 2 + s * 1.3, 0.2, 3, true);
   n.blade(mat.black, signs, h1 + 0.1, 5.6, 11.6, 1, 2.1, hm);
   // MINISO, behind its red wall
   n.box(mat.white, u(945.8), u(960.9), 10.2, 12.2, 0, 0.16);
@@ -404,7 +404,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
     f.box(mat.black, -0.1, len + 0.1, 12.05, 12.3, 0, 0.5);
     f.box(mat.black, -0.1, len + 0.1, 0, 0.3, 0, 0.22);
     shop(f, 0, len, 0.3, 4.6, 0.14, 'shoes', 6, i === 3 ? [len / 2] : [], [turn(i), turn(i + 1)]);
-    if (i === 3) doors(k, f, len / 2, 0.2);
+    if (i === 3) doors(k, f, len / 2, 0.2, 3, true);
     done += len;
   }
   wrap.build(b, screenOf(b, k, art.show.adidas, 5, 0, 0.75));
@@ -418,7 +418,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   l.picture(signs, 0.8, 5.4, 5, 5.9, 0.47, spot.lulu);
   shop(l, 0.35, l.len - 1.5, 0.3, 4.45, 0.14, 'clothes', 5.2, [5.6]);
   l.box(mat.white, l.len - 1.5, l.len, 0, 4.45, 0, 0.3);
-  doors(k, l, 5.6, 0.2);
+  doors(k, l, 5.6, 0.2, 3, true);
   l.blade(mat.black, signs, l.len, 6.2, 12, 0.5, 1.9, spot.luluBlade);
   // Abercrombie & Fitch under the bow: a white pier, the rust louvres with the name, tall windows
   const f = run(11.17, 1012, 11.1, 1022.7);
@@ -436,7 +436,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   p.box(mat.black, 0.8, 5.6, 0, 0.4, 0, 0.12);
   shop(p, 0.8, 5.6, 0.4, 3.6, 0.16, 'jewels', 4.8, [3.2]);
   p.box(mat.grey, 0.6, 5.8, 3.6, 4.1, 0, 0.35);
-  doors(k, p, 3.2, 0.2, 2.8);
+  doors(k, p, 3.2, 0.2, 2.8, true);
   p.blade(mat.black, signs, 0.1, 4.9, 10.4, 0.4, 1.7, spot.pandoraBlade);
   lightbox(p, 7, 5.6, 10.5);
   lightbox(p, 7, 2.4, 4.9);
@@ -479,7 +479,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   glass(c, 0, c.len, UNDER, BAND[0], 0.16, room.shoes, 6.6);
   lattice(c, 0, c.len, UNDER, BAND[0]);
   w.picture(signs, 0.9, 8.1, 1.7, 12, 0.62, spot.puma);
-  doors(k, w, 9.1, 0.4);
+  doors(k, w, 9.1, 0.4, 3, true);
   glass(s, 0, 9.4, UNDER, BAND[0], 0.16, room.shoes, 4.7);
   lattice(s, 0, 9.4, UNDER, BAND[0]);
   s.box(mat.grey, 1.3, 9, 6.2, 9.6, 0.36, 0.86, true);
