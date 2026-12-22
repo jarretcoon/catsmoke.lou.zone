@@ -10,6 +10,7 @@ import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
+import { leafBlob } from './leafBlob.ts';
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */
 export interface CurbSpot {
@@ -417,7 +418,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
   const iron = std({ color: 0x141518, roughness: 0.6, metalness: 0.5 });
-  const greens = [0x3f5f2c, 0x5d7a35, 0x7d8d52].map((color) => std({ color, roughness: 1, flatShading: true }));
+  const greens = [0x3f5f2c, 0x5d7a35, 0x7d8d52].map((color) => std({ color, roughness: 1 }));
   const mg = new Merger();
 
   const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
@@ -497,7 +498,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     }
   }
 
-  const bush = new THREE.IcosahedronGeometry(1, 0);
+  const bush = leafBlob(1);
   for (const s of shrubs) {
     const g = bush.clone();
     g.scale(s.r, s.r * 0.65, s.r);
