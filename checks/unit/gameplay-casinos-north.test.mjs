@@ -24,6 +24,10 @@ const STANDS_IN = {
   'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
   'inside-harrahs': { of: ['way/128622185'], roof: 16, front: [1, 2, 3] },
   'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428'], roof: 12, front: [3, 4], raised: [0] },
+  'inside-fontainebleau': { of: ['way/134068317', 'way/134068318', 'way/543641007'], roof: 28, front: [1, 2] },
+  'inside-resorts': { of: ['way/972129019'], roof: 22, front: [1, 2], raised: [0] },
+  'inside-slots': { of: ['way/180250495'], roof: 8, front: [1] },
+  'inside-fashion': { of: ['way/180584255', 'way/1421449927'], roof: 18, front: [1] },
   'inside-ti': { of: ['way/33959894'], roof: 15, front: [1] },
 };
 

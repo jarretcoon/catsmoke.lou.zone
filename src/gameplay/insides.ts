@@ -131,6 +131,32 @@ export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to:
   [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
 ]);
 
+/** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
+export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -765], to: [1062.6, -2489.6] }), [
+  [29.95, 46.1, -792.1, -737.9, -0.3, 12.9],
+  [12.8, 30, -769, -761, -0.3, 6.3],
+  [24, 30, -788.4, -782.6, -0.3, 5.3],
+]);
+
+/** Resorts World: the casino behind the base's front on the Boulevard side; the north doors reach the slanted front through a hall. */
+export const RESORTS_WORLD = row('inside-resorts', makeTurn({ from: [-30, -597], to: [647.3, -1998] }), [
+  [-66.1, -29.95, -668.1, -587.9, -0.3, 22.9],
+  [-30, -6, -663, -655, -0.3, 5.9],
+  [-30, -28.6, -600, -594, 0.02, 4.8],
+]);
+
+/** Slots-A-Fun: the floor at the Boulevard end of the building. */
+export const SLOTS_A_FUN = row('inside-slots', makeTurn({ from: [-24.5, -704.5], to: [891.6, -2327.4] }), [
+  [-46.2, -24.4, -712.2, -696.8, -0.3, 7.3],
+  [-24.6, -15.9, -708, -701, -0.3, 4.1],
+]);
+
+/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in. */
+export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], to: [333, -1357] }), [
+  [-104.1, -49.9, -475.4, -419.9, -0.3, 13.7],
+  [-50, -25.7, -462.9, -447.1, -0.3, 9.3],
+]);
+
 /** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */
 export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
@@ -151,5 +177,9 @@ export const INSIDES: readonly InsideRow[] = [
   ENCORE,
   HARRAHS,
   FLAMINGO,
+  FONTAINEBLEAU,
+  RESORTS_WORLD,
+  SLOTS_A_FUN,
+  FASHION_SHOW,
   TREASURE_ISLAND,
 ];
