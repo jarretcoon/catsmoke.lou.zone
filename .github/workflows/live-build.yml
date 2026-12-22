@@ -1,0 +1,34 @@
+name: Live build
+
+# After a merge: does catsmoke.lou.zone get it? (scripts/live-build.mjs; read-only, it only fetches the public page.)
+# A red run here means players did not get that commit. It is not a required check and holds nothing back.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# only the newest push is watched: its build holds everything before it
+concurrency:
+  group: live-build
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    name: The live site has this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 50
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Wait for the build to be live
+        run: node scripts/live-build.mjs --want="$GITHUB_SHA"
