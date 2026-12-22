@@ -195,7 +195,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   const faceX = Math.min(face[0].p[0], face[0].q[0]);
   const southZ = -86.3 - ORIGIN.z;
   const midZ = (face[0].p[1] + face[0].q[1]) / 2;
-  script(b, 'Flamingo', faceX - 0.9, TOWER_M - 3.4, midZ, west, 26, 8.2, '#d0306e', '#ff2a4a');
+  script(b, 'Flamingo', faceX - 0.9, TOWER_M - 3.4, midZ, west, 26, 8.2, '#d0306e', '#ff2a4a', 0.62);
   const emblemPaint = (g: Ctx) => {
     g.clearRect(0, 0, 128, 256);
     const plume = ['#f4ead8', '#f0a23c', '#e8609c'];
@@ -223,10 +223,10 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     for (let i = -3; i <= 3; i++) g.fillRect(62 + i * 12, 226 - (3 - Math.abs(i)) * 6, 6, 30);
   };
   const badge = picture(b, 128, 256, emblemPaint);
-  const emblem = mat(b, { map: badge, emissiveMap: badge, emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 1.1, true);
+  const emblem = mat(b, { map: badge, emissiveMap: badge, emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 0.72, true);
   c.put(wall([faceX - 1.2, southZ - 9], [faceX - 1.2, southZ + 1], 62, 82, west, 0, 1, 0, 1), emblem, false);
   // the run of bulbs down the corner below it
-  const bulb = mat(b, { color: 0xfff0c8, emissive: 0xffc060 }, 1.5, true);
+  const bulb = mat(b, { color: 0xfff0c8, emissive: 0xffc060 }, 0.9, true);
   for (const dz of [-3.2, -1]) c.put(tube(new THREE.Vector3(faceX - 0.4, 14, southZ + dz), new THREE.Vector3(faceX - 0.4, 62, southZ + dz), 0.18, 0.18, 4), bulb, false);
   c.done(b);
   yield 'flamingo signs';

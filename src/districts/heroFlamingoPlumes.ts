@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { carry } from './heroNynyKit.ts';
+import { carry, glowing } from './heroNynyKit.ts';
 import { show } from './ledArt.ts';
 import { led } from './ledBoards.ts';
-import { bent, hang, letterFace, placed, solidWords } from './signLetters.ts';
+import { bent, hang, letterFace, placed, solidShape } from './signLetters.ts';
+import type { Letters } from './signLetters.ts';
 
 type V = THREE.Vector3;
 const v3 = (x: number, y: number, z: number): V => new THREE.Vector3(x, y, z);
@@ -17,7 +18,7 @@ const v3 = (x: number, y: number, z: number): V => new THREE.Vector3(x, y, z);
 /** World: each plume's foot, and the way it looks. */
 export const PLUMES = {
   great: { x: 7.2, z: -79.2, out: [-0.8, 0.6], foot: 11 },
-  lotus: { x: 2.35, z: -139, out: [-1, 0], foot: 8.6 },
+  lotus: { x: 1.75, z: -139, out: [-1, 0], foot: 8.6 },
   north: { x: 0.6, z: -196.1, out: [-1, 0], foot: 14 },
 } as const;
 
@@ -39,6 +40,24 @@ const NEAR_M = 700;
 const SEEN_S = 0.3;
 /** The clock starts over here: whole turns of the six tubes at 22 steps a second. */
 const TURN_S = 60;
+/** The name in the house's hand, drawn heavy. */
+const name = (w: number, h: number, depth: number, heavy: number): Letters =>
+  solidShape(`flamingo-name|${heavy}`, w, h, depth, (g, cw, ch) => {
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.lineJoin = g.lineCap = 'round';
+    g.font = FONT.replace('#', '200');
+    const m = g.measureText('Flamingo');
+    const wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const k = Math.min((cw - 6) / (wide + 200 * heavy), (ch - 6) / (tall + 200 * heavy));
+    g.setTransform(k, 0, 0, k, cw / 2 + ((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2) * k, ch / 2 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) * k);
+    g.lineWidth = 200 * heavy;
+    g.strokeText('Flamingo', 0, 0);
+    g.fillText('Flamingo', 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  });
+
 const FONT = 'italic bold #px "Brush Script MT", "Segoe Script", cursive';
 
 /** Petals, bulbs and paint of one sign, in the sign's own frame: x to the right as seen from the street, y up, z towards the viewer. */
@@ -193,13 +212,13 @@ const LIGHT = /* glsl */ `#include <color_fragment>
     float wide = fwidth(q);
     // six tubes to a group, one dark, the dark one climbing
     float dark = step(mod(floor(q) - floor(plumeClock * 22.0), 6.0), 0.5);
-    dark = mix(dark, 0.1667, smoothstep(0.7, 1.8, wide));
+    dark = mix(dark, 0.1667, smoothstep(1.2, 2.6, wide));
     float d = abs(fract(q) - 0.5);
     float tube = mix(smoothstep(0.2 + wide * 0.5, 0.07, d), 0.42, smoothstep(0.35, 0.8, wide));
     float lit = 1.0 - 0.88 * dark;
     // the pan behind the tubes takes their color
-    plumeGlow = tint * (0.3 + 0.62 * tube) * lit + vec3(0.2) * tube * lit * (1.0 - smoothstep(0.1, 0.5, wide));
-    diffuseColor.rgb = mix(tint * 0.42, mix(tint, vec3(1.0), 0.35), tube);
+    plumeGlow = tint * (0.2 + 0.72 * tube) * lit + vec3(0.1, 0.07, 0.07) * tube * lit * (1.0 - smoothstep(0.1, 0.5, wide));
+    diffuseColor.rgb = mix(tint * 0.4, mix(tint, vec3(1.0), 0.1), tube);
   } else if (kind < 1.5) {
     vec2 p = vPlume.yz / 0.3 + vec2(0.5, 0.0);
     vec2 id = floor(p);
@@ -210,7 +229,7 @@ const LIGHT = /* glsl */ `#include <color_fragment>
     plumeGlow = tint * (0.26 + 0.62 * bulb) + vec3(0.1, 0.09, 0.06) * bulb;
     diffuseColor.rgb = mix(tint * 0.72, vec3(1.0, 0.95, 0.82), bulb);
   } else if (kind < 2.5) {
-    plumeGlow = tint * 0.07;
+    plumeGlow = tint * 0.16;
   } else {
     plumeGlow = tint * 0.86;
   }
@@ -274,22 +293,22 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
       for (const [lean, long, wide, color, curl, z] of [[1.52, 15.5, 2.5, RED, -0.12, -0.6], [1.34, 13.5, 2.6, PINK, 0.06, 0], [1.1, 11, 2.7, RED, 0.2, 0.5], [0.72, 9.2, 2.9, PINK, 0.22, 0.9]] as const)
         neon.feather(color, wide, curve(s * 1.2, y + 0.3, z, s * lean, long, s * curl, B), { rim: 0.15, steps: 14 });
       // the gold flames that stand up between them
-      for (const [x0, lean, long, wide, curl] of [[2, 0.3, 9.4, 1.15, 0.35], [2.4, 0.42, 8, 1, -0.3], [3, 0.6, 9.8, 1.1, 0.35], [3.4, 0.86, 8.4, 0.9, -0.25], [4, 1, 10.6, 1, 0.3], [4.6, 1.2, 10, 0.85, -0.3], [5.5, 1.3, 11, 0.8, -0.35]] as const)
-        neon.feather(GOLD, wide, curve(s * x0, y + 0.6, -1.1, s * lean, long, s * curl, B), { kind: BULBS, steps: 9 });
+      for (const [x0, lean, long, wide, curl] of [[1.6, 0.34, 9.6, 1.9, 0.4], [2, 0.5, 8.6, 2, -0.25], [2.6, 0.62, 10, 1.7, 0.35], [2.6, 0.84, 9.4, 1.9, -0.2], [3, 0.98, 11, 1.6, 0.3], [3.2, 1.12, 11, 1.8, -0.2], [4, 1.24, 12, 1.4, 0.2], [4.4, 1.36, 12.4, 1.3, -0.2]] as const)
+        neon.feather(GOLD, wide, curve(s * x0, y + 0.6, -0.75, s * lean, long, s * curl, B), { kind: BULBS, steps: 9 });
     }
     heart(y, 8, B, 3.6, -0.6, [RED, PINK, ORANGE, RED, ORANGE, PINK, PINK, ORANGE, RED, ORANGE, PINK, RED], 1.95, (i) => i % 2 === 0);
     // the frame that holds the name up
     for (const x of [-3.6, -1.6, 1.6, 3.6]) neon.pipe(PAINT, 0x7a2230, 0.1, 1, (t) => v3(x * (0.75 + 0.25 * t), y + 5.6 + t * (3.5 - Math.abs(x) * 0.12), -1.6 + t * 0.2), 4);
     neon.pipe(PAINT, 0x7a2230, 0.13, 12, (t) => v3((t - 0.5) * 9.4, y + 9.1 - Math.pow((t - 0.5) * 9.4, 2) * 0.035, -1.4), 4);
     const turn = stand(p);
-    const name = solidWords('Flamingo', FONT, 10.4, 4, 0.35);
-    for (const g of [name.face, name.side]) {
+    const big = name(11.4, 4.4, 0.35, 0.1);
+    for (const g of [big.face, big.side]) {
       const q = g.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) - q.getX(i) * q.getX(i) * 0.035);
     }
-    bent(name, 9);
+    bent(big, 9);
     const [nx, nz] = world(p, turn, 0, -1.2 - 9);
-    hang(b, placed(name, nx, y + 10.7, nz, turn), letterFace(b, { color: 0xf6e4b4, glow: 0xffd890, night: 0.8, day: 0.2, bulbs: 0.26 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x9c2a34, roughness: 0.5 })));
+    hang(b, placed(big, nx, y + 10.9, nz, turn), letterFace(b, { color: 0xf6e4b4, glow: 0xffd890, night: 0.98, day: 0.45, bulbs: 0.24 }), glowing(b, 0xa83a34, 0xc04a30, 0.4));
   }
 
   // ---- the lotus, on the long front over the doors
@@ -306,13 +325,13 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
     for (const s of [-1, 1]) {
       neon.feather(PINK, 1.7, curve(s * 1.4, y + 0.1, 0.1, s * 1.02, 8.3, s * -0.14), { rim: 0.12, steps: 10 });
       neon.feather(ORANGE, 1.5, curve(s * 1.7, y + 0.1, 0.35, s * 0.62, 6.6, s * -0.36), { rim: 0.12, steps: 10 });
-      for (const [x0, lean, long, wide, curl] of [[1.9, 0.12, 5.9, 0.8, 0.3], [2.1, 0.44, 6.6, 0.8, -0.25], [2.3, 0.62, 6.4, 0.7, 0.25], [2.4, 0.84, 7.6, 0.7, -0.2], [2.5, 1.02, 7, 0.6, 0.2]] as const)
-        neon.feather(GOLD, wide, curve(s * x0, y + 0.1, -0.35, s * lean, long, s * curl), { kind: BULBS, steps: 8 });
+      for (const [x0, lean, long, wide, curl] of [[1.7, 0.2, 6.6, 1.3, 0.3], [1.9, 0.5, 7, 1.4, -0.2], [2.1, 0.62, 7.2, 1.2, 0.3], [2.2, 0.86, 8, 1.3, -0.2], [2.3, 0.98, 7.8, 1, 0.25], [2.4, 1.2, 8, 0.9, -0.2]] as const)
+        neon.feather(GOLD, wide, curve(s * x0, y + 0.1, -0.15, s * lean, long, s * curl), { kind: BULBS, steps: 8 });
     }
     heart(y, 6.3, 2.7, 1.5, -0.2, [ORANGE, ORANGE, PINK, PINK, ORANGE, ORANGE], 1.5, (i) => i === 2 || i === 4);
     const turn = stand(p);
     const [nx, nz] = world(p, turn, 0, 0.92);
-    hang(b, placed(solidWords('Flamingo', FONT, 5.6, 1.9, 0.2), nx, 6.95, nz, turn), letterFace(b, { color: 0xff7aa8, glow: 0xff5a96, night: 0.86, day: 0.3 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x7a1c40, roughness: 0.5 })));
+    hang(b, placed(name(5.8, 2.1, 0.2, 0.05), nx, 6.95, nz, turn), letterFace(b, { color: 0xff7aa8, glow: 0xff5a96, night: 0.86, day: 0.3 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x7a1c40, roughness: 0.5 })));
   }
 
   // ---- the north point: red wings on a stepped urn, the framed board on its mast, the gold crest over it

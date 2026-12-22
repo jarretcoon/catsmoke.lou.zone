@@ -10,7 +10,7 @@ const HIGH = 22;
 const TILE = 24;
 const S = 512;
 /** The casino's front door (src/gameplay/insides.ts, RESORTS_WORLD): the frame stands round it. */
-export const DOOR = { x: 647.6, z: -1998, wide: 14, high: 15.5 } as const;
+export const DOOR = { x: 648.05, z: -1998, wide: 14, high: 15.5 } as const;
 
 interface Face {
   a: Pt;
@@ -40,7 +40,7 @@ const px = S / TILE;
 const up = (m: number): number => S - (m * S) / HIGH;
 
 function stone(g: CanvasRenderingContext2D): void {
-  g.fillStyle = '#dcd3c2';
+  g.fillStyle = '#e6d8bc';
   g.fillRect(0, 0, S, S);
   // slabs, no two quite alike
   for (let r = 0; r < 11; r++)
@@ -112,7 +112,7 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
   const plain = new Pile();
   const shelf = new Pile();
   const fins = new Pile();
-  const glass = new Skin({ wall: '#dcd3c2', glass: '#4a4036', trim: '#2a2622', pattern: 'curtain', bayW: 2.2, floorH: 2.9, lit: 0.55, light: '#ffc888', rough: 0.35 });
+  const glass = new Skin({ wall: '#e6d8bc', glass: '#4a4036', trim: '#2a2622', pattern: 'curtain', bayW: 2.2, floorH: 2.9, lit: 0.55, light: '#ffc888', rough: 0.35 });
   let run = 0;
   for (const f of faces(ring)) {
     if (f.len < 0.05) continue;
@@ -173,7 +173,7 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
   bars.mesh(b, solid(b, 0x2a2624, 0.5, 0.3));
 
   // the house's mark over the glass bay
-  board(b, 4.6, 4.6, 660.9, y0 + 20.2, -1953, Math.PI / 2, 40, (g, w, h) => {
+  board(b, 4.6, 4.6, 661.4, y0 + 19.9, -1968.2, Math.PI / 2, 40, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.strokeStyle = '#d5202a';
     g.lineWidth = w * 0.05;
