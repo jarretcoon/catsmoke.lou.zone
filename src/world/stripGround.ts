@@ -3,7 +3,7 @@
 // placing comes from a hash of its own position, never from Math.random.
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea } from './buildingGen.ts';
+import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
 
 /** Metres one repeat of each picture covers. */
@@ -22,20 +22,53 @@ const rand = (s: string): number => {
 
 type Pixel = (x: number, y: number, n: number) => [number, number, number];
 
-function picture(res: ResourceScope, size: number, seed: string, pixel: Pixel): THREE.CanvasTexture {
-  const canvas = res.canvas(size, size);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
+/**
+ * The pictures painted so far (`rows` of them whole): a picture depends on nothing but its name and size, and every tile of the Strip asks for the
+ * same ones. Painting one takes up to half a second, so a build paints them a band at a time (paintGroundPictures).
+ */
+const painted = new Map<string, { data: Uint8ClampedArray; rows: number }>();
+/** Pixels painted in one build step: about 15 ms of the dearest picture. */
+const BAND_PX = 8192;
+
+interface Picture {
+  name: string;
+  size: number;
+  pixel: Pixel;
+}
+
+/** Paint the next `rows` rows of a picture, and give what there is of it. */
+function paint({ name, size, pixel }: Picture, rows: number): { data: Uint8ClampedArray; rows: number } {
+  let have = painted.get(name);
+  if (!have) painted.set(name, (have = { data: new Uint8ClampedArray(size * size * 4), rows: 0 }));
+  for (const end = Math.min(size, have.rows + rows); have.rows < end; have.rows++) {
+    const y = have.rows;
     for (let x = 0; x < size; x++) {
-      const [r, gr, b] = pixel(x, y, rand(`${seed}${x},${y}`) - 0.5);
+      const [r, gr, b] = pixel(x, y, rand(`${name}${x},${y}`) - 0.5);
       const i = (y * size + x) * 4;
-      img.data[i] = r;
-      img.data[i + 1] = gr;
-      img.data[i + 2] = b;
-      img.data[i + 3] = 255;
+      have.data[i] = r;
+      have.data[i + 1] = gr;
+      have.data[i + 2] = b;
+      have.data[i + 3] = 255;
     }
   }
+  return have;
+}
+
+/** The ground pictures, painted ahead of their first use, a short step each. Does nothing once they are painted. */
+export function* paintGroundPictures(): Generator<string, void, void> {
+  for (const p of [YARD, APRON, GRAVEL_STONES, DECK]) {
+    while ((painted.get(p.name)?.rows ?? 0) < p.size) {
+      paint(p, Math.ceil(BAND_PX / p.size));
+      yield 'ground pictures';
+    }
+  }
+}
+
+function picture(res: ResourceScope, p: Picture): THREE.CanvasTexture {
+  const canvas = res.canvas(p.size, p.size);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(p.size, p.size);
+  img.data.set(paint(p, p.size).data);
   g.putImageData(img, 0, 0);
   const t = res.texture(new THREE.CanvasTexture(canvas));
   t.colorSpace = THREE.SRGBColorSpace;
@@ -44,20 +77,32 @@ function picture(res: ResourceScope, size: number, seed: string, pixel: Pixel): 
   return t;
 }
 
-/** Smooth noise, 0 to 1, that repeats every `cells` cells. */
+/** The noise's corner values, by name and size: a picture asks for each thousands of times. */
+const lattices = new Map<string, Float64Array>();
+
+/** Smooth noise, 0 to 1, that repeats every `cells` cells (x and y from 0). */
 function noise(seed: string, x: number, y: number, cells: number): number {
   const [ix, iy] = [Math.floor(x), Math.floor(y)];
   const ease = (t: number): number => t * t * (3 - 2 * t);
   const [fx, fy] = [ease(x - ix), ease(y - iy)];
-  const at = (i: number, j: number): number => rand(`${seed} ${(ix + i) % cells},${(iy + j) % cells}`);
+  let lattice = lattices.get(`${seed}:${cells}`);
+  if (!lattice) lattices.set(`${seed}:${cells}`, (lattice = new Float64Array(cells * cells).fill(-1)));
+  const at = (i: number, j: number): number => {
+    const [cx, cy] = [(ix + i) % cells, (iy + j) % cells];
+    const k = cy * cells + cx;
+    if (lattice[k] < 0) lattice[k] = rand(`${seed} ${cx},${cy}`);
+    return lattice[k];
+  };
   return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
 }
 
 /** Service yards and drives: dusty asphalt with patches of old concrete and bare grit (64 m repeat). */
-export function yardTexture(res: ResourceScope): THREE.CanvasTexture {
-  const S = 512;
-  const px = S / YARD_TILE_M;
-  return picture(res, S, 'yard', (x, y, n) => {
+const YARD: Picture = {
+  name: 'yard',
+  size: 512,
+  pixel: (x, y, n) => {
+    const S = 512;
+    const px = S / YARD_TILE_M;
     const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, S / cell);
     const v = at(128, 'yard-a') * 0.7 + at(32, 'yard-b') * 0.3;
     const mix = (from: number[], to: number[], lo: number, hi: number): number[] => {
@@ -69,40 +114,49 @@ export function yardTexture(res: ResourceScope): THREE.CanvasTexture {
     const joint = x % (8 * px) === 0 || y % (16 * px) === 0 ? -7 : 0;
     const stain = at(16, 'yard-stain') * 7 - 3.5;
     return [c[0] + joint + stain + n * 22, c[1] + joint + stain + n * 22, c[2] + joint + stain + n * 22];
-  });
-}
+  },
+};
+export const yardTexture = (res: ResourceScope): THREE.CanvasTexture => picture(res, YARD);
 
 /** Pale concrete with a joint every 3 m (12 m repeat). */
-function apronTexture(res: ResourceScope): THREE.CanvasTexture {
-  return picture(res, 256, 'apron', (x, y, n) => {
+const APRON: Picture = {
+  name: 'apron',
+  size: 256,
+  pixel: (x, y, n) => {
     const joint = x % 64 === 0 || y % 64 === 0;
     const v = (joint ? -30 : rand(`apron-slab ${x >> 6},${y >> 6}`) * 14) + n * 14;
     return [150 + v, 141 + v, 126 + v];
-  });
-}
+  },
+};
 
 /** Loose stone, white so the vertex colour gives it its own (8 m repeat). */
-function gravelTexture(res: ResourceScope): THREE.CanvasTexture {
-  return picture(res, 256, 'gravel', (x, y, n) => {
+const GRAVEL_STONES: Picture = {
+  name: 'gravel',
+  size: 256,
+  pixel: (x, y, n) => {
     const stone = (rand(`stone ${x >> 2},${y >> 2}`) - 0.5) * 56;
     const v = 222 + stone + n * 34;
     return [v, v, v];
-  });
-}
+  },
+};
+
+/** A flat roof: speckled membrane with a seam every 4 m and a few patches, white so the vertex colour tints it (24 m repeat). */
+const DECK: Picture = {
+  name: 'deck',
+  size: 256,
+  pixel: (x, y, n) => {
+    const seam = y % 43 === 0 || (x % 128 === 0 && y % 86 < 43);
+    const patch = rand(`deck-patch ${x >> 5},${y >> 5}`);
+    const v = 226 + (patch < 0.08 ? -30 : patch * 14) + (seam ? -38 : 0) + n * 34;
+    return [v, v, v];
+  },
+};
 
 let decks: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
-/** A flat roof: speckled membrane with a seam every 4 m and a few patches, white so the vertex colour tints it (24 m repeat). */
+/** The roof picture, one to a district. */
 export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
   let t = decks.get(res);
-  if (!t) {
-    t = picture(res, 256, 'deck', (x, y, n) => {
-      const seam = y % 43 === 0 || (x % 128 === 0 && y % 86 < 43);
-      const patch = rand(`deck-patch ${x >> 5},${y >> 5}`);
-      const v = 226 + (patch < 0.08 ? -30 : patch * 14) + (seam ? -38 : 0) + n * 34;
-      return [v, v, v];
-    });
-    decks.set(res, t);
-  }
+  if (!t) decks.set(res, (t = picture(res, DECK)));
   return t;
 }
 
@@ -220,6 +274,7 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
   const flat: Parts = new Map();
   const blocked: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
+  const taken = ringsAt(blocked);
   for (const a of areas) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
@@ -238,7 +293,7 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
         for (const [x, z] of spots) {
           const wx = x + origin[0];
           const wz = z + origin[1];
-          if (blocked.some((r) => inRing([wx, wz], r))) continue;
+          if (taken(wx, wz)) continue;
           const seed = hash32(`bush@${Math.round(wx)},${Math.round(wz)}`);
           if (seed % 5 === 0) continue;
           addBush(parts, 'paint', x, z, 0.55 + ((seed >>> 4) % 40) / 100, BUSHES[(seed >>> 12) % BUSHES.length]);
@@ -246,9 +301,9 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
       }
     }
   }
-  const gravel = cover(res, gravelTexture(res));
+  const gravel = cover(res, picture(res, GRAVEL_STONES));
   const meshes = [
-    flatMesh(flat, 'apron', res, cover(res, apronTexture(res)), APRON_TILE_M, origin, 1.5),
+    flatMesh(flat, 'apron', res, cover(res, picture(res, APRON)), APRON_TILE_M, origin, 1.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
