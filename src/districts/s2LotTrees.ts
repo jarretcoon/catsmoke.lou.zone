@@ -6,11 +6,10 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { LotTree } from './s2LotTreeSelect.ts';
+import { ISLAND_LEN_M, ISLAND_WID_M } from './s2LotTreeSelect.ts';
 
 const GREENS = [0x46683a, 0x547b3f, 0x62894a] as const;
 export const KERB_H_M = 0.16;
-export const ISLAND_LEN_M = 5.4;
-export const ISLAND_WID_M = 2.6;
 
 export function plantLotTrees(b: DistrictBuilder, trees: readonly LotTree[]): void {
   if (!trees.length) return;

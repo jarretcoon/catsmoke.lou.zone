@@ -389,6 +389,7 @@ export class CatLook {
   private readonly rimUniforms = { uRimNight: { value: 0 } };
 
   private readonly lids: LidInfo[] = [];
+  private glints: THREE.Object3D | null = null;
   private head: BoneLayer | null = null;
   private neck: BoneLayer | null = null;
   private ears: Array<{ layer: BoneLayer; swivel: THREE.Vector3; flick: THREE.Vector3; s: number }> = [];
@@ -649,6 +650,8 @@ export class CatLook {
       const axisModel = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
       this.lids.push({ layer: l, axis: l.localAxis(axisModel), close: THREE.MathUtils.degToRad(close) });
     }
+    // the catchlights sit proud of the cornea, further out than the lids, so they would show on a shut eye: hidden while a lid is over them
+    this.glints = get('EyeGlints');
     this.head = layer('Head');
     this.neck = layer('Neck');
     if (this.head) {
@@ -711,6 +714,7 @@ export class CatLook {
       blink = Math.max(one(bt), this.doubleBlink ? one(bt - 0.22) : 0);
       if (bt > dur) this.blinkT = -1;
     }
+    let shut = 0;
     for (const lid of this.lids) {
       const base = lid.layer.begin();
       // the clip's own lid angle about the blink axis (squints, wide-eyed jumps)
@@ -723,7 +727,9 @@ export class CatLook {
       const ang = clipAng + Math.max(blink, g * 0.62) * (lid.close - clipAng);
       lid.layer.rotate(lid.axis, ang);
       lid.layer.end();
+      shut = Math.max(shut, ang / lid.close);
     }
+    if (this.glints) this.glints.visible = shut < 0.4;
 
     // ---- ear twitches: a quick swivel of one ear every few seconds, sometimes both flick back
     this.earTimer -= dt;

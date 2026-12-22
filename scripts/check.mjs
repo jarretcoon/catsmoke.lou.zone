@@ -35,7 +35,8 @@ import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
-import { loadPostcards } from './postcards-config.mjs';
+import { loadPostcards, viewsFor } from './postcards-config.mjs';
+import { firstLoadProblems } from './true-size.mjs';
 import { louInsideNames, louInsideOne, louRiderNames } from './louInside.mjs';
 import { runStreamingProbe } from './streaming-probe.mjs';
 
@@ -49,11 +50,25 @@ const OUT = path.resolve(ROOT, arg('out') ?? 'check-out');
 const useGpu = args.includes('--gpu');
 const only = arg('only')?.split(',');
 const shard = parseShard(arg('shard'));
-const picked = shardViews(only ? cfg.views.filter((v) => only.includes(v.id)) : cfg.views, shard);
+// --mode=golden takes the small set (checks/golden.json) and leaves out the checks of the whole world (walkability, canvas
+// pictures, vehicles, usable, lost context, streaming): a pull request of true-size files only cannot change them
+// (scripts/check-plan.mjs, and the first-load proof below). --break=<view id> gives that view a budget of one draw call, to
+// show that a run fails when a view does.
+const mode = arg('mode') ?? 'full';
+if (mode !== 'full' && mode !== 'golden') throw new Error(`--mode=${mode}: full or golden`);
+const all = viewsFor(ROOT, cfg, mode);
+const broken = arg('break');
+if (broken) {
+  const v = cfg.views.find((x) => x.id === broken);
+  if (!v || !all.includes(v)) throw new Error(`--break=${broken}: no such view in a ${mode} run`);
+  v.maxCalls = 1;
+}
+const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard);
 // --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
 const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.
 const firstShard = !shard || shard.i === 1;
+const worldChecks = firstShard && mode === 'full';
 
 if (args.includes('--list')) {
   console.log(views.map((v) => v.id).join('\n'));
@@ -117,6 +132,10 @@ const TYPES = {
 // What the player downloads before "Ready" (the first load): every file this server hands out until then,
 // raw and as Cloudflare would send it (text compressed; gzip here, Cloudflare's brotli is a little smaller).
 const firstLoad = { counting: true, bytes: 0, wire: 0 };
+// Every file the default page asks for, the whole run long (the first-load proof, scripts/true-size.mjs).
+const requested = new Set();
+// Their names before Ready, without the build's hashes: the first-load file list, kept in metrics.json.
+const firstLoadFiles = new Set();
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://check').pathname);
   let file = path.join(SITE, p);
@@ -125,7 +144,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(SITE, 'index.html');
+  requested.add(path.relative(SITE, file).replaceAll('\\', '/'));
   if (firstLoad.counting) {
+    firstLoadFiles.add(path.relative(SITE, file).replaceAll('\\', '/').replace(/-[\w-]{8}(?=\.[a-z0-9]+$)/, ''));
     const body = fs.readFileSync(file);
     firstLoad.bytes += body.length;
     firstLoad.wire += /\.(html|js|css|svg|json|wasm)$/.test(file) ? zlib.gzipSync(body, { level: 6 }).length : body.length;
@@ -205,7 +226,7 @@ try {
   // A canvas texture gives its canvas back once the GPU has the picture (src/world/textureKeep.ts) and draws it again from its `regen` if
   // anything needs it. Before any view: every picture drawn again must come back as it was (the first reads in the views below then
   // redraw them, so the postcards run on redrawn pictures). A few anti-aliasing pixels may differ (GPU or software raster); more is a failure.
-  if (firstShard) {
+  if (worldChecks) {
     const v = await page.evaluate(() => window.__game.keepVerify());
     textures = { verified: v.checked, minorDiffs: v.minor.length, bad: v.bad };
     for (const b of v.bad.slice(0, 5)) failures.push(`Canvas pictures: "${b.label}" (${b.w} x ${b.h}) is drawn differently the second time (${b.loud} pixels more than 8 levels apart, within x ${b.box[0]}-${b.box[2]}, y ${b.box[1]}-${b.box[3]}): its regen must draw the same picture (seeded dice, no Math.random, no state kept between draws).`);
@@ -309,7 +330,7 @@ try {
   }
 
   // ---------------------------------------------------------------- 4. walkability and Stuck? (last: the Stuck? test moves Lou and runs the game on, so every postcard above is taken exactly as it was without this)
-  if (firstShard) {
+  if (worldChecks) {
     try {
       const walk = await page.evaluate(() => window.__game.walkCheck({ grid: 0.5 }));
       walkInfo = { grid: walk.grid, spots: walk.nodes, pockets: walk.pockets.length, shoves: walk.glitches, seconds: +walk.seconds.toFixed(1) };
@@ -447,7 +468,7 @@ try {
           break;
         }
         if (r.skipped) {
-          // a ride that was never taken measured nothing: a warning, never a failure (only a head through a roof fails the shard)
+          // a vehicle that was never reached, or a ride never taken, measured nothing: a warning, never a failure
           skipped++;
           warnings.push(`Lou inside: the ${r.name ?? name} could not be measured, ${r.skipped}`);
           continue;
@@ -456,7 +477,7 @@ try {
         for (const pr of r.problems) failures.push(`Lou inside: the ${r.name ?? name} ${pr}. Lou must sit completely inside every vehicle he drives or rides in (src/world/vehicles.ts louSeatAt and the rider seat in cabinInterior, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
         if (!r.problems.length) inside++;
       }
-      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof, riders in the back of the rideshare cars included (${measured} measured${skipped ? `, ${skipped} rides skipped` : ''}, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
+      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof, riders in the back of the rideshare cars included (${measured} measured${skipped ? `, ${skipped} not measured` : ''}, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
     } catch (e) {
       failures.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
     } finally {
@@ -468,7 +489,7 @@ try {
   // Everything the kits drew that invites F (a cabinet, a table, a cage, an ATM...) is paired with a real spot (src/world/usable.ts);
   // the ones left over look usable and are not, and checks/usable.json says how many each kind may still have: never more.
   // It runs last because it builds every interior that waits for the cat, which a view must not see.
-  if (firstShard) {
+  if (worldChecks) {
     usable = await page.evaluate(() => window.__game.usable());
     const baselinePath = path.join(ROOT, 'checks', 'usable.json');
     const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
@@ -582,6 +603,17 @@ try {
 await browser.close();
 server.close();
 
+// ---------------------------------------------------------------- 8. the first-load proof (shard 1, every mode)
+if (firstShard) {
+  const read = (name) => {
+    const f = path.join(ROOT, 'build-info', `${name}.json`);
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  };
+  const problems = firstLoadProblems({ live: read('production'), check: read('check'), requested: [...requested] });
+  failures.push(...problems);
+  console.log(`first-load proof: ${problems.length ? `${problems.length} problem(s)` : `ok, no true-size file in any of the ${requested.size} files the default page asked for`}`);
+}
+
 for (const e of [...new Set(errors)]) failures.push(`console error: ${e.slice(0, 300)}`);
 
 // ---------------------------------------------------------------- report
@@ -589,12 +621,14 @@ const metrics = {
   ok: failures.length === 0,
   sha: process.env.GITHUB_SHA ?? null,
   renderer: useGpu ? 'gpu' : 'software',
+  mode,
   shard: shard ? `${shard.i}/${shard.n}` : null,
   wallSeconds: +((Date.now() - t0) / 1000).toFixed(1),
   loadSeconds,
   firstLoadKB: firstShard ? Math.round(firstLoad.bytes / 1000) : null,
   firstLoadWireKB: firstShard ? Math.round(firstLoad.wire / 1000) : null,
   totalKB: firstShard ? totalKB : null,
+  firstLoadFiles: firstShard ? [...firstLoadFiles].sort() : null,
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
   usable,
   textures,

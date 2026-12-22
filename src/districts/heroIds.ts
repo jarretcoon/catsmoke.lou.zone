@@ -33,4 +33,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/180584255', // Fashion Show mall (heroFashionShow)
   'way/1421449927', // Fashion Show curved front (heroFashionShow)
   'relation/19447588', // Fashion Show's Cloud (heroFashionShow)
+  'way/115661793', // New York-New York (heroNyny)
+  'way/29709970', // New York-New York self parking (heroNyny)
 ]);
