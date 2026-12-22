@@ -422,7 +422,9 @@ try {
         const res = await page.evaluate(() => {
           const g = window.__game;
           const car = g.driving.car;
-          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)] };
+          // (for the failure line only: how far the car had got from him, the wanted level, and where he is, so that a miss says which it was)
+          const me = g.driving.active && car ? car.mesh.position : g.catHolder.position;
+          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)], gap: +Math.hypot(window.__pick.x - me.x, window.__pick.z - me.z).toFixed(1), stars: g.wanted.stars, lou: [+me.x.toFixed(1), +me.z.toFixed(0)] };
         });
         if (res.active && res.picked && res.taken) taken++;
         else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
