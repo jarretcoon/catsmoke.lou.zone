@@ -1,6 +1,6 @@
 /** What the Sphere's bars sell: the lines on a bar's board (signs.ts) are the lines on its menu. */
 import type { AbcItem } from '../../../abcShop';
-import { CATALOGS } from '../../../shopCatalogs';
+import { CATALOGS } from '../../../shopCatalogs.ts';
 
 const drink = (id: string, name: string, desc: string, price: number, buzz: number): AbcItem => ({ id: `sph-${id}`, cat: 'Drinks', name, desc, price, fx: { buzz } });
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string): AbcItem => ({ id: `sph-${id}`, cat: 'Food', name, desc, price, fx: { tip, speed, secs, icon } });

@@ -6,6 +6,7 @@ import { cellBoxes } from '../../src/world/sphere/inside/field.ts';
 import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, spansAt, toTS, toXZ } from '../../src/world/sphere/inside/plan.ts';
 import { DECK, LENGTHS, PATH, STAIRS, along, bridgeSpans, bridgeWalk, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
+import { buildSigns } from '../../src/world/sphere/inside/signs.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
 test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
@@ -95,4 +96,11 @@ test('whoever walks up a stair and over the footbridge has the floor under his f
     }
     assert.ok(Math.abs(s0 - length) < 1.5, `${s0.toFixed(1)} m, not ${length.toFixed(1)}`);
   });
+});
+
+test('all the signs find room on their sheet', () => {
+  const g = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => (/^create/.test(String(k)) ? { addColorStop() {} } : { width: 10 * String(a[0] ?? '').length })), set: (o, k, v) => ((o[k] = v), true) });
+  const same = (v) => v;
+  const { mesh } = buildSigns({ res: { canvas: (width, height) => ({ width, height, getContext: () => g }), texture: same, material: same, geometry: same } });
+  assert.ok(mesh.geometry.getAttribute('position').count > 400);
 });
