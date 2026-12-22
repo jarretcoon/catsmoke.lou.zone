@@ -6,6 +6,7 @@ import { cellBoxes } from '../../src/world/sphere/inside/field.ts';
 import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, spansAt, toTS, toXZ } from '../../src/world/sphere/inside/plan.ts';
 import { DECK, LENGTHS, PATH, along, bridgeSpans, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
+import { buildSigns } from '../../src/world/sphere/inside/signs.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
 test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
@@ -77,4 +78,11 @@ test('the show: every moment has a scene, and the lightning falls inside the sto
   for (const [when] of BOLTS) assert.ok(when > 0 && when < storm.len);
   assert.ok(SHOW_LEN > 180 && SHOW_LEN < 400);
   assert.equal(new Set(COUNTERS.map((c) => c.id)).size, COUNTERS.length);
+});
+
+test('all the signs find room on their sheet', () => {
+  const g = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => (/^create/.test(String(k)) ? { addColorStop() {} } : { width: 10 * String(a[0] ?? '').length })), set: (o, k, v) => ((o[k] = v), true) });
+  const same = (v) => v;
+  const { mesh } = buildSigns({ res: { canvas: (width, height) => ({ width, height, getContext: () => g }), texture: same, material: same, geometry: same } });
+  assert.ok(mesh.geometry.getAttribute('position').count > 400);
 });

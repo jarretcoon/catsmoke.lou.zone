@@ -39,20 +39,24 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
   g.fillStyle = '#05070c';
   g.fillRect(0, 0, W, H);
   g.textBaseline = 'middle';
-  let x = 0;
-  let y = 0;
-  let row = 0;
+  /** The rows begun so far: where each starts, how tall it is, how far it is filled. */
+  const rows: { y: number; h: number; x: number }[] = [];
+  let used = 0;
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
   /** Room on the sheet for a picture w by h pixels, painted by `paint` with its corner at (0, 0). */
   const room = (w: number, h: number, paint: (w: number, h: number) => void): [number, number, number, number] => {
-    if (x + w > W) {
-      x = 0;
-      y += row + 4;
-      row = 0;
+    // the row it fits in with the least height to spare; a new one when it would waste more than a third
+    let fit = rows.filter((q) => q.h >= h && q.h <= h * 1.35 && q.x + w <= W).sort((p, q) => p.h - q.h)[0];
+    if (!fit && used + h > H) fit = rows.filter((q) => q.h >= h && q.x + w <= W).sort((p, q) => p.h - q.h)[0];
+    if (!fit) {
+      if (used + h > H) throw new Error('Sphere signs: the sheet is full');
+      rows.push((fit = { y: used, h, x: 0 }));
+      used += h + 4;
     }
-    if (y + h > H) throw new Error('Sphere signs: the sheet is full');
+    const { x, y } = fit;
+    fit.x += w + 4;
     g.save();
     g.beginPath();
     g.rect(x, y, w, h);
@@ -61,8 +65,6 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
     paint(w, h);
     g.restore();
     const at: [number, number, number, number] = [x / W, 1 - (y + h) / H, (x + w) / W, 1 - y / H];
-    x += w + 4;
-    row = Math.max(row, h);
     return at;
   };
   /** Hangs it: middle at (t, y, s), facing along the bearing `face` (0 is out from the atrium's middle; add pi to face the axis). */
@@ -92,6 +94,52 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
       g.fillText(o.sub, tx, h * 0.78, w * 0.94);
     });
   const P = (r: number, phi: number): [number, number] => [Math.sin(phi) * r, Math.cos(phi) * r];
+
+  // the big sign between the columns, both ways: the house's name over tonight's
+  const big = room(760, 420, (w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#050b20');
+    sky.addColorStop(1, '#101a4a');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    g.textAlign = 'center';
+    g.fillStyle = '#ffffff';
+    g.font = `800 120px ${FONT}`;
+    g.fillText('SPHERE', w / 2, 84, w * 0.9);
+    g.fillStyle = '#ffd34d';
+    g.font = `800 104px ${FONT}`;
+    g.fillText('NINE LIVES', w / 2, 228, w * 0.92);
+    g.fillStyle = '#8fe8ff';
+    g.font = `500 40px ${FONT}`;
+    g.fillText("A CAT'S NIGHT OVER LAS VEGAS", w / 2, 314, w * 0.9);
+    g.fillText('TONIGHT', w / 2, 372, w * 0.9);
+  });
+  for (const turn of [0, Math.PI]) hang(big, 0, 17.6, 67.9 + (turn ? -0.12 : 0.12), 11.4, 6.3, turn);
+  // the round picture on the side wall of the atrium
+  const round = room(320, 320, (w) => {
+    g.fillStyle = '#04060c';
+    g.fillRect(0, 0, w, w);
+    const c = g.createRadialGradient(w / 2, w / 2, 20, w / 2, w / 2, w / 2);
+    c.addColorStop(0, '#ffd34d');
+    c.addColorStop(0.45, '#d8761c');
+    c.addColorStop(1, '#3a1404');
+    g.fillStyle = c;
+    g.beginPath();
+    g.arc(w / 2, w / 2, w * 0.49, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#060302';
+    g.beginPath();
+    g.ellipse(w / 2, w / 2, w * 0.07, w * 0.33, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath();
+    g.arc(w * 0.38, w * 0.32, w * 0.05, 0, Math.PI * 2);
+    g.fill();
+  });
+  for (const k of [-1, 1]) {
+    const [t, s] = P(66.6, k * ATRIUM_HALF);
+    hang(round, t - k * 0.12, 21, s - 0.1, 6.4, 6.4, k * ATRIUM_HALF - (k * Math.PI) / 2);
+  }
 
   // the portals: SECTIONS over each opening, seen from the gallery; the way out, seen from the seats
   const backs = new Map<number, number>([[Y.l2, R.back2], [Y.l4, R.back4], [Y.l6, R.back6], [Y.l7, R.back7]]);
@@ -255,52 +303,6 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
       if (desk) hang(board, bt, c.y + 2.78, bs, 1.7, 0.72, c.phi + Math.PI);
       else hang(board, bt, c.y + 3.08, bs, 2.3, 1.02, c.phi + Math.PI);
     }
-  }
-
-  // the big sign between the columns, both ways: the house's name over tonight's
-  const big = room(760, 420, (w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, '#050b20');
-    sky.addColorStop(1, '#101a4a');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, w, h);
-    g.textAlign = 'center';
-    g.fillStyle = '#ffffff';
-    g.font = `800 120px ${FONT}`;
-    g.fillText('SPHERE', w / 2, 84, w * 0.9);
-    g.fillStyle = '#ffd34d';
-    g.font = `800 104px ${FONT}`;
-    g.fillText('NINE LIVES', w / 2, 228, w * 0.92);
-    g.fillStyle = '#8fe8ff';
-    g.font = `500 40px ${FONT}`;
-    g.fillText("A CAT'S NIGHT OVER LAS VEGAS", w / 2, 314, w * 0.9);
-    g.fillText('TONIGHT', w / 2, 372, w * 0.9);
-  });
-  for (const turn of [0, Math.PI]) hang(big, 0, 17.6, 67.9 + (turn ? -0.12 : 0.12), 11.4, 6.3, turn);
-  // the round picture on the side wall of the atrium
-  const round = room(320, 320, (w) => {
-    g.fillStyle = '#04060c';
-    g.fillRect(0, 0, w, w);
-    const c = g.createRadialGradient(w / 2, w / 2, 20, w / 2, w / 2, w / 2);
-    c.addColorStop(0, '#ffd34d');
-    c.addColorStop(0.45, '#d8761c');
-    c.addColorStop(1, '#3a1404');
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(w / 2, w / 2, w * 0.49, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = '#060302';
-    g.beginPath();
-    g.ellipse(w / 2, w / 2, w * 0.07, w * 0.33, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,0.9)';
-    g.beginPath();
-    g.arc(w * 0.38, w * 0.32, w * 0.05, 0, Math.PI * 2);
-    g.fill();
-  });
-  for (const k of [-1, 1]) {
-    const [t, s] = P(66.6, k * ATRIUM_HALF);
-    hang(round, t - k * 0.12, 21, s - 0.1, 6.4, 6.4, k * ATRIUM_HALF - (k * Math.PI) / 2);
   }
 
   const geo = new THREE.BufferGeometry();
