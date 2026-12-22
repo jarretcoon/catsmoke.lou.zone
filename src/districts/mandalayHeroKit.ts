@@ -5,6 +5,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { patch } from '../world/realBuildingsPaint.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { DECK_TILE_M, deckTexture, rooftopPlant } from '../world/stripGround.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 export type Pt = [number, number];
@@ -89,6 +90,30 @@ export function onOutline(x: number, z: number, ring: readonly Pt[], tol = 0.6):
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(x - ax - dx * t, z - az - dz * t) <= tol;
   });
+}
+
+const plantPaint = new WeakMap<DistrictBuilder, Map<number, THREE.Material>>();
+
+/** A flat roof with its membrane picture (tinted `color`), and the plant that stands on a roof that size. */
+export function flatRoof(b: DistrictBuilder, c: ReturnType<typeof collector>, ring: readonly Pt[], y: number, material: THREE.Material): void {
+  const g = roof(ring, y);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 8) / DECK_TILE_M, (uv.getY(i) * 8) / DECK_TILE_M);
+  c.put(g, material);
+  let paints = plantPaint.get(b);
+  if (!paints) plantPaint.set(b, (paints = new Map()));
+  for (const q of rooftopPlant(ring.map((p): [number, number] => [p[0], p[1]]), [], `${y}:${Math.round(ring[0][0])}:${Math.round(ring[0][1])}`)) {
+    let paint = paints.get(q.color);
+    if (!paint) paints.set(q.color, (paint = mat(b, { color: q.color, roughness: 0.8 }, 0, y > 30)));
+    const box = new THREE.BoxGeometry(q.w, q.h, q.d);
+    box.translate(q.x, y + q.h / 2, q.z);
+    c.put(box, paint);
+  }
+}
+
+/** The membrane for `flatRoof`, tinted. */
+export function deck(b: DistrictBuilder, color: number, tall = false): THREE.MeshStandardMaterial {
+  return mat(b, { map: deckTexture(b.res), color, roughness: 0.95 }, 0, tall);
 }
 
 /** A flat roof over a ring at height y. */

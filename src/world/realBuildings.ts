@@ -5,6 +5,7 @@
 // resort with neither takes a height from the table below. Everything else is left to buildingGen's archetype (generic buildings, `plan().generic`).
 import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea } from './buildingGen.ts';
 import type { Area, AreaPoly, Parts, Ring } from './buildingGen.ts';
+import { deckColor, layDeck, rooftopPlant } from './stripGround.ts';
 
 export const FLOOR_M = 3.3;
 /** A group at least this tall is drawn by the skyline district (seen from miles away), not by its half-mile tile. */
@@ -34,7 +35,7 @@ export function minHeightOf(tags: Record<string, string>): number {
 
 // ---------------------------------------------------------------- the facade atlas's strips (painted in realBuildingsPaint.ts)
 
-export type Strip = 'gold' | 'black' | 'bronze' | 'castle' | 'stone' | 'resort' | 'hotel' | 'garage' | 'arena' | 'panel' | 'tint' | 'checker';
+export type Strip = 'gold' | 'black' | 'bronze' | 'castle' | 'stone' | 'resort' | 'hotel' | 'garage' | 'arena' | 'panel' | 'tint' | 'checker' | 'ribbon' | 'piers' | 'pairs';
 /** Row in the atlas, metres of wall one texture width covers, metres of height one strip covers. */
 export const STRIPS: Record<Strip, { row: number; uM: number; hM: number }> = {
   gold: { row: 0, uM: 32, hM: 6.6 },
@@ -49,6 +50,9 @@ export const STRIPS: Record<Strip, { row: number; uM: number; hM: number }> = {
   panel: { row: 9, uM: 32, hM: 10 },
   tint: { row: 10, uM: 32, hM: 6.6 },
   checker: { row: 11, uM: 24, hM: 6.6 },
+  ribbon: { row: 12, uM: 32, hM: 6.6 },
+  piers: { row: 13, uM: 24, hM: 6.6 },
+  pairs: { row: 14, uM: 24, hM: 6.6 },
 };
 export const ATLAS_W = 1024;
 export const ATLAS_H = 2048;
@@ -150,31 +154,31 @@ export const RESORTS: Record<string, Resort> = {
   'way/52134834': { name: 'Veer East', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134835': { name: 'Veer West', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134608': { name: 'Crystals', style: 'tint', wall: 0xaab4bf, roof: 0xc3cad2, height: 30, shape: 'shards', sign: { text: 'CRYSTALS', h: 5, face: [1, 0], count: 1, serif: false, day: '#2b3037', night: '#ffffff', y: 17 } },
-  'way/95223224': { name: 'The Signature I', style: 'hotel', wall: 0xf1ebda, roof: 0xb9b2a2 },
-  'way/95223231': { name: 'The Signature III', style: 'hotel', wall: 0xf1ebda, roof: 0xb9b2a2 },
-  'way/95223232': { name: 'The Signature II', style: 'hotel', wall: 0xf1ebda, roof: 0xb9b2a2 },
+  'way/95223224': { name: 'The Signature I', style: 'ribbon', wall: 0xf1ebda, roof: 0xb9b2a2 },
+  'way/95223231': { name: 'The Signature III', style: 'ribbon', wall: 0xf1ebda, roof: 0xb9b2a2 },
+  'way/95223232': { name: 'The Signature II', style: 'ribbon', wall: 0xf1ebda, roof: 0xb9b2a2 },
   'relation/5342155': { name: 'Elara', style: 'tint', wall: 0x54718f, roof: 0x4a5058 },
-  'way/276427203': { name: "Marriott's Grand Chateau", style: 'hotel', wall: 0xdcbd90, roof: 0x9a7a58 },
-  'way/27897911': { name: 'Polo Towers', style: 'hotel', wall: 0xc9a783, roof: 0x8a6d55 },
+  'way/276427203': { name: "Marriott's Grand Chateau", style: 'pairs', wall: 0xdcbd90, roof: 0x9a7a58 },
+  'way/27897911': { name: 'Polo Towers', style: 'ribbon', wall: 0xc9a783, roof: 0x8a6d55 },
   // Harmon north to Wynn and Encore (only with ?map=real). The west side's signs face east, the east side's face west
   'way/134921373': { name: 'Planet Hollywood', style: 'tint', wall: 0x565a78, roof: 0x3a3c46, sign: { text: 'planet hollywood', h: 5.5, face: [-1, 0], count: 1, serif: true, day: '#e8e4f4', night: '#ff5fd0' } },
   'way/134921371': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },
   'way/134921379': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },
   'way/25723909': { name: 'Bellagio', style: 'hotel', wall: 0xf0dcb0, roof: 0xb5663f, trim: 0xd9b98a, crown: { h: 6, color: 0xc9764a }, sign: { text: 'BELLAGIO', h: 6, face: [1, 0], count: 1, serif: true, day: '#7a5a28', night: '#ffe6a8' } },
   'way/25723910': { name: 'Bellagio', style: 'hotel', wall: 0xf0dcb0, roof: 0xb5663f, trim: 0xd9b98a, crown: { h: 6, color: 0xc9764a } },
-  'way/27831697': { name: 'Paris Las Vegas', style: 'hotel', wall: 0xece0c4, roof: 0x66778a, crown: { h: 9, color: 0x66778a } },
+  'way/27831697': { name: 'Paris Las Vegas', style: 'piers', wall: 0xece0c4, roof: 0x66778a, crown: { h: 9, color: 0x66778a } },
   'way/27831699': { name: 'Eiffel Tower', style: 'stone', wall: 0x9a7650, height: 165, shape: 'eiffel' },
   'way/364846544': { name: 'Paris balloon', style: 'stone', wall: 0x2f62ad, height: 46, shape: 'balloon' },
-  'way/116867081': { name: 'Horseshoe', style: 'hotel', wall: 0xe6d4b4, roof: 0x9a8a72, crown: { h: 6, color: 0x8a2d2d }, sign: { text: 'HORSESHOE', h: 5, face: [-1, 0], count: 1, serif: true, day: '#f4e2b0', night: '#ffcf4a' } },
+  'way/116867081': { name: 'Horseshoe', style: 'pairs', wall: 0xe6d4b4, roof: 0x9a8a72, crown: { h: 6, color: 0x8a2d2d }, sign: { text: 'HORSESHOE', h: 5, face: [-1, 0], count: 1, serif: true, day: '#f4e2b0', night: '#ffcf4a' } },
   'way/115769438': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
   'way/115768620': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
-  'way/134944648': { name: 'Palace Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
-  'way/1176928048': { name: 'Augustus Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 }, sign: { text: 'CAESARS PALACE', h: 6, face: [1, 0], count: 1, serif: true, day: '#6e5a2e', night: '#fff0c0' } },
-  'way/126267789': { name: 'Octavius Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
-  'way/134949098': { name: 'Julius Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
-  'way/134949101': { name: 'Julius Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
-  'way/134949102': { name: 'Forum Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
-  'way/134949402': { name: 'Nobu Hotel', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/134944648': { name: 'Palace Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/1176928048': { name: 'Augustus Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 }, sign: { text: 'CAESARS PALACE', h: 6, face: [1, 0], count: 1, serif: true, day: '#6e5a2e', night: '#fff0c0' } },
+  'way/126267789': { name: 'Octavius Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/134949098': { name: 'Julius Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/134949101': { name: 'Julius Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/134949102': { name: 'Forum Tower', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
+  'way/134949402': { name: 'Nobu Hotel', style: 'piers', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
   'way/115773426': { name: 'The LINQ', style: 'tint', wall: 0x93acc4, roof: 0x5a6068, sign: { text: 'THE LINQ', h: 5, face: [-1, 0], count: 1, serif: true, day: '#ffffff', night: '#7fe0ff' } },
   'way/111367828': { name: "Harrah's", style: 'hotel', wall: 0xefe8da, roof: 0x8f8678, sign: { text: "Harrah's", h: 6, face: [-1, 0], count: 1, serif: true, day: '#a02c6a', night: '#ff6ac0' } },
   'way/128632721': { name: "Harrah's", style: 'hotel', wall: 0xefe8da, roof: 0x8f8678 },
@@ -226,6 +230,20 @@ const byId = (p: Area, q: Area): number => (p.id < q.id ? -1 : p.id > q.id ? 1 :
 export const TOP_EXCALIBUR_M = 79.5;
 export const TOP_ARENA_M = 69;
 
+/** A tower the map gives a height and no look: one of five window rhythms in a wall colour of its own, the same every visit. */
+const TOWER_LOOKS: readonly { style: Strip; walls: number[] }[] = [
+  { style: 'hotel', walls: [0xd8cbb0, 0xc9a98c, 0xe4ddcf] },
+  { style: 'ribbon', walls: [0xe4ddcf, 0xc7b9a0, 0xbfc4c8] },
+  { style: 'piers', walls: [0xd9c3a0, 0xcfc9bd, 0xb99c7e] },
+  { style: 'pairs', walls: [0xdccdb2, 0xc3b09c, 0xd5d2ca] },
+  { style: 'tint', walls: [0x8fa6bb, 0x6f8797, 0xa89478] },
+];
+export function genericTower(a: Area): Resort {
+  const h = hash32(`tower:${a.id}`);
+  const look = TOWER_LOOKS[h % TOWER_LOOKS.length];
+  return { name: a.tags.name ?? a.id, style: look.style, wall: look.walls[(h >>> 8) % look.walls.length] };
+}
+
 /**
  * Sorts the areas this builder owns (`mine`, asked with the first ring's centroid) into resort groups and generic buildings. An outline in `heroes` is
  * skipped with its parts. A part belongs to the smallest outline that holds its centroid; parts of generic outlines are dropped (the outline is drawn).
@@ -262,9 +280,9 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
     const tagged = heightOf(a.tags);
     let resort = named;
     // an outline that is only a podium in the map, with its towers drawn as parts
-    if (!resort && (partsOf.get(a.id) ?? []).some((p) => (heightOf(p.tags) ?? 0) >= TALL_M)) resort = { name: a.tags.name ?? a.id, style: 'hotel', wall: 0xd8cbb0, roof: 0xb9b2a2 };
+    if (!resort && (partsOf.get(a.id) ?? []).some((p) => (heightOf(p.tags) ?? 0) >= TALL_M)) resort = genericTower(a);
     if (!resort && isGarage(a)) resort = { name: a.tags.name ?? 'garage', style: 'garage', wall: 0xc9c4b8, height: 16.5, roof: 0x8f8c85 };
-    if (!resort && tagged !== null && tagged >= TALL_M) resort = { name: a.tags.name ?? a.id, style: 'hotel', wall: 0xd8cbb0, roof: 0xb9b2a2 };
+    if (!resort && tagged !== null && tagged >= TALL_M) resort = genericTower(a);
     if (!resort) {
       generic.push(a);
       continue;
@@ -821,7 +839,8 @@ function addBox(out: Built, g: Group, origin: [number, number]): void {
       const c = centroid(o);
       addBand(out.parts, 'trim', outward(o.map((q): [number, number] => [c[0] + (q[0] - c[0]) * 1.012, c[1] + (q[1] - c[1]) * 1.012])), r.band.y, r.band.y + r.band.h, lin(r.band.color));
     }
-    addFlat(part(out.parts, 'trim'), o, holes, s.y1, roof, () => [0, 0]);
+    addFlat(part(out.parts, 'deck'), o, holes, s.y1, lin(deckColor(r.roof, s.id)), () => [0, 0]);
+    for (const q of rooftopPlant(o, holes, s.id)) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
     if (s.y0 < 2) out.footprints.push({ poly: { o, h: holes }, top: s.y1 });
     const spire = r.spires?.[s.id];
     if (spire !== undefined) {
@@ -882,5 +901,6 @@ export function build(groups: readonly Group[], origin: [number, number]): Built
     else if (g.resort.shape === 'turret') addTurret(out, g, origin);
     else addBox(out, g, origin);
   }
+  layDeck(out.parts, 'deck', origin);
   return out;
 }

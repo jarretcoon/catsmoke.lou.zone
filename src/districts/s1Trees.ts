@@ -10,7 +10,7 @@ export function plantTrees(b: DistrictBuilder, trees: readonly Tree[]): void {
   if (!trees.length) return;
   const mg = new Merger();
   const trunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x6b5238, roughness: 1, flatShading: true }));
-  const leaf = [0x6f8f45, 0x82a04f, 0x5f8040].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true })));
+  const leaf = [0x6f8f45, 0x82a04f, 0x5f8040].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1 })));
   for (const t of trees) {
     if (t.palm) palmInto(mg, t.x, t.z, t.h, t.seed, 0);
     else broadleafInto(mg, trunk, leaf, t);

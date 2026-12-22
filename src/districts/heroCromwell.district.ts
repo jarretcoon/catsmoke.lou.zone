@@ -9,7 +9,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { GARAGE, HOTEL, ORIGIN, ROADS, SITE } from './heroCromwellPlan.ts';
-import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, screen, windows, within } from './rowKit.ts';
+import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows, within } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 
 const BASE_H = 10;
@@ -76,18 +76,21 @@ function crest(g: Ctx): void {
 }
 
 function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
-  const shops = windows(b, { wall: '#d8c7a2', night: '#8a6a38', glass: '#34425a', room: '#ffdfa6', cols: 3, rows: 2, w: 0.74, h: 0.7, arch: true }, 0.9, 0.7);
+  const shops = windows(b, { wall: '#d8c7a2', night: '#8a6a38', glass: '#34425a', room: '#d9ae72', cols: 3, rows: 1, w: 0.74, h: 0.74, arch: true }, 0.9, 0.6);
+  const street = shopfront(b, { pier: '#d8c7a2', night: '#6a5030', fascia: ['#7a1f46', '#2a2430', '#7a1f46'] });
   const face = windows(b, { wall: '#e2cc98', night: '#c59432', glass: '#3a4150', room: '#fff0c4', cols: 4, rows: 5, w: 0.44, h: 0.62 }, 0.95, 0.3);
   const stone = lit(b, { color: 0xecdcb4, emissive: 0xc8992f, roughness: 0.8 }, 0, 0.7);
   const roof = std(b, { color: 0xb3a58a, roughness: 0.95 });
   const gold = new THREE.Color(0xffcf6a);
-  openWalls(b, HOTEL, ORIGIN, 0, BASE_H, shops, 9, 10, ROADS);
+  openWalls(b, HOTEL, ORIGIN, 0, 5, street, 12, 5, ROADS);
+  openWalls(b, HOTEL, ORIGIN, 5, BASE_H, shops, 9, 5, ROADS);
   openWalls(b, HOTEL, ORIGIN, BASE_H + 1.4, ROOF - 3, face, 11, 3.7);
   openWalls(b, HOTEL, ORIGIN, ROOF - 3, ROOF, stone, 4, 3);
   for (const [y, out, h] of [[BASE_H, 1.2, 1.4], [ROOF, 1, 1.2]]) {
     const pts = inset(local(HOTEL, ORIGIN), -out);
     walls(b, pts, y, y + h, stone, 4, h);
     lid(b, pts, y + h, y === ROOF ? roof : stone);
+    soffit(b, pts, y, stone);
     rim(glow, pts, y + h + 0.15, gold);
   }
   clearSolid(b, HOTEL, ORIGIN, 0, ROOF, ROADS, 4);
@@ -118,7 +121,7 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
   mesh(b, porch, glass, x(bay.x), BASE_H - 1, z(bay.z));
   mesh(b, new THREE.CylinderGeometry(8.1, 8.1, 0.8, 28), stone, x(bay.x), BASE_H + 2.4, z(bay.z));
   mesh(b, new THREE.CylinderGeometry(8.1, 8.1, 0.8, 28), stone, x(bay.x), BASE_H - 4.4, z(bay.z));
-  panel(b, lettering(b, 'GIADA', 7, 2, { color: '#ffffff', font: "italic bold 100px 'Brush Script MT', Georgia, serif", night: 1.3, day: 0.4 }), x(bay.x), BASE_H + 3.9, z(bay.z + 8.1), 7, 2, SOUTH);
+  panel(b, lettering(b, 'GIADA', 5, 1.3, { color: '#ffffff', back: '#3a2418', font: "italic bold 100px 'Brush Script MT', Georgia, serif", night: 1.2, day: 0.4 }), x(bay.x), BASE_H - 3.3, z(bay.z + 7.7), 5, 1.3, SOUTH);
   yield 'vanderpump corner';
 }
 
@@ -142,8 +145,8 @@ function* deck(b: DistrictBuilder, glow: Glow): Generator<string> {
   adopt(b, mg.flush(b));
   // the name standing on the roof edge to the south and the west
   const name = lettering(b, 'THE VANDERPUMP HOTEL', 46, 4.4, { color: '#ffe9b0', font: 'bold 100px Georgia, serif', night: 1.45, day: 0.45 });
-  panel(b, name, x(75), top + 4.6, z(southmost(52, 98) - 0.5), 46, 4.4, SOUTH);
-  panel(b, name, x(westmost(-30, -12) + 1), top + 4.6, z(-21), 30, 3.4, WEST);
+  panel(b, name, x(75), top + 2.2, z(southmost(52, 98) - 0.5), 46, 4.4, SOUTH);
+  panel(b, name, x(westmost(-30, -12) + 1), top + 1.7, z(-21), 30, 3.4, WEST);
   b.light(0xffc060, 90, 70, x(-6), 8, z(-6), 0);
   b.light(0xc060ff, 60, 40, x(60), top + 6, z(-21), 0);
   glow.point(x(43), top + 1, z(-24), new THREE.Color(0x60d8ff));
