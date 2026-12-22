@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
+import { FarBatch, farBatches } from './farBatch.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
 import type { DistrictHost } from './loader.ts';
@@ -37,6 +38,8 @@ export interface HostOptions {
   pooledLights: () => boolean;
   /** Read live: the light pool, to tell it the list of anchors changed. */
   lightPool: () => { rebind(): void } | null;
+  /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
+  batchFar?: boolean;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -113,7 +116,10 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  /** `batchFar`: the district's far-pass batches, being built and then built. */
+  batching?: ReturnType<typeof FarBatch.build>;
+  far?: FarBatch | null;
   queue: THREE.Texture[];
   /** Set by `abort`: a compile that comes back later finds nobody waiting. */
   cancelled: boolean;
@@ -123,6 +129,9 @@ interface Prep {
   row: DistrictPrepRow;
   firstAt: number;
 }
+
+/** `batchFar`: how long the batches are worked on before the loader gets its turn back (most steps are one small texture). */
+const BATCH_SLICE_MS = 4;
 
 /** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
 const LINK_TIMEOUT_MS = 60000; // showing a district whose shaders are not ready freezes the page until they are: the Sphere's screen takes 20 s on Windows
@@ -144,6 +153,7 @@ const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, l
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, Merged>();
   const preps = new WeakMap<DistrictBuilder, Prep>();
+  const batched = new WeakMap<DistrictBuilder, FarBatch>();
   let gpu: GpuHandle | null = null;
   let prep: PrepStats = emptyPrep();
   let log: DistrictPrepRow[] = [];
@@ -265,6 +275,8 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     const p = preps.get(b);
     if (p) p.cancelled = true;
     preps.delete(b);
+    const far = batched.get(b);
+    if (far) farBatches.delete(far);
     b.mount.traverse((o) => {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
@@ -291,6 +303,18 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         p.row.buildMs += took;
         if (!done) return false;
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
+        p.phase = o.batchFar ? 'batch' : 'uploads';
+        if (p.phase === 'uploads') p.queue = pendingTextures(b);
+        return false;
+      }
+      if (p.phase === 'batch') {
+        // in steps of its own: the batches' textures and shaders are uploaded and compiled with the rest
+        p.batching ??= FarBatch.build(b.mount, b.res);
+        const from = realNow();
+        let step = p.batching.next();
+        while (!step.done && realNow() - from < BATCH_SLICE_MS) step = p.batching.next();
+        if (!step.done) return false;
+        p.far = step.value;
         p.phase = 'uploads';
         p.queue = pendingTextures(b);
         return false;
@@ -313,6 +337,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         b.mount.updateMatrixWorld(true);
       });
       mounted.set(def.id, merged);
+      const far = preps.get(b)?.far;
+      if (far) {
+        farBatches.add(far);
+        batched.set(b, far);
+      }
       o.lightPool()?.rebind();
       const cost = b.measure() satisfies ResidentCost;
       const took = realNow() - t0;

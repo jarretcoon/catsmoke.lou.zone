@@ -36,6 +36,8 @@ export interface StreamingOptions {
   /** Read live: whether the world's point lights are records only. */
   pooledLights: () => boolean;
   config?: Partial<LoaderConfig>;
+  /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
+  batchFar?: boolean;
   /** Milliseconds, for the loader's build budget. Default: the real clock (not the check's frozen one). */
   clock?: () => number;
 }
@@ -157,7 +159,7 @@ function entropy(): number {
 
 export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
-  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool });
+  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar });
   const loader = createLoader(registry, host, o.config, o.clock ?? realNow);
   const meta = createMetaStore({});
   const pyramid = createMapPyramid({});
