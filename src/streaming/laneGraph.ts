@@ -112,6 +112,8 @@ export interface Seg {
   next: Seg[];
   prev: Seg[];
   conflicts: Seg[];
+  /** For each of them: how far along it a car's tail is out of the way of this one (Infinity: not before it has left it). */
+  past: number[];
   /** Other links out of the same lane, and how far along both still share the road. */
   forks: Seg[];
   forkTo: number[];
@@ -142,6 +144,8 @@ export interface Seg {
   rear: number;
   front: number;
   held: number;
+  /** Cars that still hold it with their tail, but drive on the next stretch. */
+  over: number;
   inbound: number;
   claim: number;
   mark: number;
@@ -254,8 +258,8 @@ function makeSeg(id: string, tile: string, pts: number[], ys: number[], lane: La
   }
   return {
     id, lane, o, link, inner: false, turn: 0, pts: Float64Array.from(pts), cum: Float64Array.from(cum), ys: Float64Array.from(ys), len: cum[cum.length - 1], speed: like.speed, width: like.width, rank: like.rank,
-    density: like.density, next: [], prev: [], conflicts: [], forks: [], forkTo: [], joins: [], joinAt: [], hold: 0.4, clear: 0, closed: false, turns: false, lights: [], feet: [], phase: -1, yields: false, alive: true, tile, minX, maxX, minZ, maxZ,
-    rear: -1, front: -1, held: 0, inbound: 0, claim: -1, mark: 0, seen: 0, count: 0, roll: 0, ob: -1,
+    density: like.density, next: [], prev: [], conflicts: [], past: [], forks: [], forkTo: [], joins: [], joinAt: [], hold: 0.4, clear: 0, closed: false, turns: false, lights: [], feet: [], phase: -1, yields: false, alive: true, tile, minX, maxX, minZ, maxZ,
+    rear: -1, front: -1, held: 0, over: 0, inbound: 0, claim: -1, mark: 0, seen: 0, count: 0, roll: 0, ob: -1,
   };
 }
 
@@ -900,6 +904,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const spent = sweepTurns(links, input.id, over, stands);
   unswing(links, input.id, stands);
   abreast(links);
+  uncross(links);
   segs.push(...links);
 
   // ---- lanes that stop short of the next one (the generator drops stretches under 6 m)
@@ -1042,6 +1047,12 @@ const isInside = (s: Seg): boolean => !s.link && s.len < INSIDE_M && s.prev.leng
  */
 function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): Set<Seg> {
   const spent = new Set<Seg>(); // lanes inside the junction nobody needs any more
+  /** How many lanes lie on the inner side of the turn. */
+  const place = (s: Seg, turn: number): number => {
+    let n = 0;
+    for (let q = turn < 0 ? s.lane?.left : s.lane?.right; q && n < 12; q = turn < 0 ? q.left : q.right) n++;
+    return n;
+  };
   const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1 }[] = [];
   const inside = isInside;
   const gone = new Set<Seg>();
@@ -1075,7 +1086,10 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
     on(l.next[0], 0, 0);
     if (froms.length === 1 && tos.length === 1 && froms[0].s === l.prev[0] && tos[0].s === l.next[0]) continue;
     if (!froms.length || !tos.length) continue;
+    // where the road gets wider behind the junction, a turn keeps to its inner side: the lanes that turn beside it need the others
     tos.sort((p, q) => p.d - q.d);
+    const way = tos[0].s.lane?.way;
+    tos.sort((p, q) => +(p.s.lane?.way !== way) - +(q.s.lane?.way !== way) || place(p.s, l.turn) - place(q.s, l.turn) || p.d - q.d);
     tos.length = 1;
     gone.add(l);
     for (const f of froms)
@@ -1084,11 +1098,6 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
       }
   }
   // two or three lanes that turn together each get a lane of their own on the other side, as far as there are any
-  const place = (s: Seg, turn: number): number => {
-    let n = 0;
-    for (let q = turn < 0 ? s.lane?.left : s.lane?.right; q && n < 12; q = turn < 0 ? q.left : q.right) n++;
-    return n;
-  };
   const groups = new Map<string, typeof plan>();
   for (const p of plan) {
     const key = `${p.from.lane?.way}|${p.turn}|${p.to.lane?.way}`;
@@ -1210,6 +1219,57 @@ function unswing(links: Seg[], tile: string, stands: readonly number[]): void {
     l.prev[0].next = l.prev[0].next.filter((n) => n !== l);
     l.next[0].prev = l.next[0].prev.filter((p) => p !== l);
   }
+  for (let i = links.length - 1; i >= 0; i--) if (drop.has(links[i])) links.splice(i, 1);
+}
+
+/** Do two ways run across each other (their points as flat lists)? */
+function crosses(p: ArrayLike<number>, q: ArrayLike<number>): boolean {
+  for (let i = 0; i + 3 < p.length; i += 2)
+    for (let j = 0; j + 3 < q.length; j += 2) {
+      const rx = p[i + 2] - p[i];
+      const rz = p[i + 3] - p[i + 1];
+      const sx = q[j + 2] - q[j];
+      const sz = q[j + 3] - q[j + 1];
+      const k = rx * sz - rz * sx;
+      if (Math.abs(k) < 1e-9) continue;
+      const t = ((q[j] - p[i]) * sz - (q[j + 1] - p[i + 1]) * sx) / k;
+      const u = ((q[j] - p[i]) * rz - (q[j + 1] - p[i + 1]) * rx) / k;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return true;
+    }
+  return false;
+}
+
+/**
+ * Two lanes of one road never cross in the junction: where two exits lie close together, the left lane takes the left one and the right lane the right
+ * one. Of two ways that cross, the one that goes is the turn; but where both lanes turn that way, it is the way straight on. It goes only when its lane has
+ * another way and its exit another way in.
+ */
+function uncross(links: Seg[]): void {
+  const drop = new Set<Seg>();
+  const byRun = new Map<string, Seg[]>();
+  for (const l of links) {
+    const lane = l.prev[0].lane;
+    if (!lane) continue;
+    const list = byRun.get(lane.run);
+    if (list) list.push(l);
+    else byRun.set(lane.run, [l]);
+  }
+  for (const list of byRun.values())
+    for (const l of list)
+      for (const r of list) {
+        if (drop.has(l) || l.next[0] === r.next[0] || l.prev[0].lane!.k <= r.prev[0].lane!.k || (l.turn === 0 && r.turn === 0)) continue;
+        const p = endSpot(l.prev[0]);
+        const q = endSpot(r.prev[0]);
+        if (Math.abs((q.x - p.x) * p.dx + (q.z - p.z) * p.dz) > 12 || !crosses(l.pts, r.pts)) continue;
+        const both = l.turn === 0 ? l.prev[0].next.some((n) => n.turn === r.turn) : r.turn === 0 && r.prev[0].next.some((n) => n.turn === l.turn);
+        for (const o of (l.turn === 0) === both ? [l, r] : [r, l]) {
+          if (drop.has(o) || o.prev[0].next.length < 2 || o.next[0].prev.length < 2) continue;
+          drop.add(o);
+          o.prev[0].next = o.prev[0].next.filter((n) => n !== o);
+          o.next[0].prev = o.next[0].prev.filter((n) => n !== o);
+          break;
+        }
+      }
   for (let i = links.length - 1; i >= 0; i--) if (drop.has(links[i])) links.splice(i, 1);
 }
 
@@ -1356,6 +1416,17 @@ function shared(a: Seg, b: Seg, p: number[], q: number[]): [number, number] {
   return [from(p, q, a.len), from(q, p, b.len)];
 }
 
+/** How far along `g` the last spot is that comes too close to the way `w`. `mine` are the points of `g`, `all` those with where a car waits before it and stands after it. */
+function lastTouch(g: Seg, mine: readonly number[], all: readonly number[], w: readonly number[]): number {
+  if (!g.link) return Infinity;
+  const step = g.len / Math.max(1, mine.length / 2 - 1);
+  const first = g.prev[0].hold > 0.5 ? cutPts(g.prev[0], Math.max(0, g.prev[0].len - g.prev[0].hold), g.prev[0].len).length : 0;
+  for (let i = all.length - 2; i >= 0; i -= 2)
+    for (let j = 0; j < w.length; j += 2)
+      if ((all[i] - w[j]) ** 2 + (all[i + 1] - w[j + 1]) ** 2 < 2.6 * 2.6) return i >= first + mine.length ? Infinity : Math.max(0, ((i - first) / 2 + 1) * step);
+  return 0;
+}
+
 /** Works out which links clash, which share their first metres, and which give way. */
 function* clashSteps(links: Seg[]): Generator<void, void, void> {
   const CELL = 6;
@@ -1426,7 +1497,9 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
       const v = u ? b.prev[0]?.lane : null;
       if (touching(p, pts[o], u && v && (u.left === v || u.right === v) ? 2 : CLASH_M)) {
         a.conflicts.push(b);
+        a.past.push(lastTouch(b, own[o], pts[o], p));
         b.conflicts.push(a);
+        b.past.push(lastTouch(a, own[i], p, pts[o]));
       }
     }
   }
