@@ -122,7 +122,7 @@ export function buildVanderpump(b: WorldBuilder): void {
     for (const [x, z] of [[16.2, -9.4], [24.8, -9.4], [16.2, -13], [24.8, -13]]) k.box(vcMat(0.3, 0.8), GOLD, x, 2.4, z, 0.07, 2.3, 0.07);
   });
   // the lounge in the north-west corner: velvet round low tables, its counter in the wall behind
-  f.shop(17, z0 + 0.62, 0, 7, 3.6, 0x171216, { text: 'THE LOUNGE', fg: '#e8c878', bg: '#120d12', family: 'Georgia, serif' }, 'vp-lounge', 'The Lounge', 'low light, velvet, small burgers', 0xffb870, WINE);
+  f.food(17, z0 + 0.62, 0, 7, 3.6, 0x171216, { text: 'THE LOUNGE', fg: '#e8c878', bg: '#120d12', family: 'Georgia, serif' }, 'vp-lounge', 'The Lounge', 'low light, velvet, small burgers', 0xffb870, [0xa8582a, 0xe8c878], { shirt: 0x171216, vest: 0x6a1a34 });
   for (const [i, [x, z]] of ([[13.8, -24], [19.8, -24]] as Array<[number, number]>).entries()) {
     f.lowTable(x, z, 0x1a1518, GOLD);
     f.chair(x - 1.35, z, Math.PI / 2, i ? 0x141014 : WINE, GOLD);

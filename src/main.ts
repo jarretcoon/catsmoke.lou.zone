@@ -75,6 +75,7 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
+import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
@@ -1634,6 +1635,59 @@ function exitRide(msg?: string): void {
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
 }
 
+// Skipping a long ride ([C], src/realMap/rideSkip.ts)
+const rideSkip = createRideSkip();
+const rideDark = document.createElement('div');
+rideDark.className = 'ride-dark';
+canvas.after(rideDark);
+let skipped: Rideable | null = null;
+/** The skipped ride was the bus: its stops lie on the pavement. */
+let skippedBus = false;
+function skipRide(): boolean {
+  const to = riding?.skipTo?.();
+  if (!to) return false;
+  skipped = riding;
+  rideSkip.start(to);
+  return true;
+}
+/** Lou stands at (x, z), and the camera is there with him at once. */
+function putLou(x: number, z: number): void {
+  catHolder.position.set(x, 0.2, z);
+  catVelocity.set(0, 0, 0);
+  jumpQueued = false;
+  camTarget.set(x, 0.95, z);
+  camSwing = camSwingWant = camLeadX = camLeadZ = 0;
+}
+function stepSkip(dt: number): void {
+  rideSkip.update(dt, {
+    still: () => !!skipped && riding === skipped,
+    leave: (to) => {
+      const kind = riding!.kind;
+      riding!.arrive?.();
+      emit('ride', { kind });
+      skippedBus = kind === 'deuce';
+      exitRide(kind === 'deuce' ? `Hopped off THE DEUCE at ${to.name}.` : undefined);
+      skipped = null;
+      putLou(to.x, to.z);
+      landedAt(to.x, to.z);
+    },
+    // the road he is let out at, and what stands nearest it
+    ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    land: (to) => {
+      const c = trafficCalls.hire?.curb(to.x, to.z);
+      if (c) {
+        const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
+        const p = skippedBus && free(to.x, to.z) ? to : dropSpot(c, free);
+        return putLou(p.x, p.z);
+      }
+      const { lou } = nearestPlace(to.x, to.z);
+      putLou(lou[0], lou[1]);
+    },
+  });
+  if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
+  rideDark.style.opacity = String(rideSkip.dark);
+}
+
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
 function takeSeat(r: Rideable): void {
   endRagdoll();
@@ -1921,7 +1975,7 @@ window.addEventListener('keydown', (e) => {
   if (!started || anyDialogOpen()) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   keys.add(e.code);
-  if (e.repeat) return;
+  if (e.repeat || rideSkip.busy) return;
   switch (e.code) {
     case 'KeyE':
       if (S.deviceMode === 'vape' && S.vapeJuice > 0) vapeChargeStart = elapsed;
@@ -1970,7 +2024,7 @@ window.addEventListener('keydown', (e) => {
       unstick();
       break;
     case 'KeyC':
-      triggerPounce();
+      if (!skipRide()) triggerPounce();
       break;
     case 'KeyH':
       if (driving.active) {
@@ -2267,7 +2321,7 @@ function unstick(): void {
 }
 
 const guard = (fn: () => void) => () => {
-  if (started && !anyDialogOpen()) fn();
+  if (started && !anyDialogOpen() && !rideSkip.busy) fn();
 };
 btnPuff.addEventListener('click', guard(() => triggerSmokeOrVape(1.2)));
 btnDevice.addEventListener('click', guard(toggleDevice));
@@ -2309,6 +2363,7 @@ new Hud({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
     seated: !!riding?.casual,
+    skip: !!riding?.skipTo?.(),
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
@@ -2987,6 +3042,7 @@ function step(now: number, render = true): void {
     deuceAutoBoard();
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
+  stepSkip(dt);
   catHolder.rotation.y = catYaw;
   catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
   props.update(dt, world.colliders);

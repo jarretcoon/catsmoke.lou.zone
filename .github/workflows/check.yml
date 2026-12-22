@@ -195,7 +195,9 @@ jobs:
     # A manual run goes by another name, so it can never stand in for (or block) the required check on a pull request's commit.
     name: ${{ github.event_name == 'workflow_dispatch' && 'Game check (manual run)' || 'Game check' }}
     needs: [plan, shard, lab]
-    if: always()
+    # A push to main that a newer push cancelled skips this and the report below: otherwise they wait for a free machine, and
+    # the newer run waits behind them. Nothing is held back by a push's check; a pull request's always runs.
+    if: always() && !(github.event_name == 'push' && cancelled())
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -257,7 +259,7 @@ jobs:
     needs: [plan, check]
     # A golden run never replaces main's baseline (it holds a few views only).
     # A manual run on another branch posts nothing (it would overwrite main's baseline).
-    if: always() && needs.check.result != 'cancelled' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.outputs.mode == 'full')
+    if: ${{ !cancelled() && needs.check.result != 'cancelled' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.outputs.mode == 'full') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

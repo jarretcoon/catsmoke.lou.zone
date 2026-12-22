@@ -35,6 +35,9 @@ export interface Rideable {
    * car this returns (null = not now). The Deuce has its own path in main.ts.
    */
   takeWheel?(): import('./world/strip').TrafficCar | null;
+  /** A long ride [C] can cut short (src/realMap/rideSkip.ts): where it would let him out, or null for now; and what ends it as if it had got there. */
+  skipTo?(): { name: string; x: number; z: number } | null;
+  arrive?(): void;
   /** What the toast says when the cat gets out (read after onExit; e.g. the fare). */
   exitMessage?(): string | undefined;
   /** Live status line while riding (e.g. the next Deuce stop). */
