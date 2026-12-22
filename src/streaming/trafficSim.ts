@@ -955,7 +955,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const lead = gap.who;
     const stopped = lead === -2 && gap.to < 14 && gap.v < 1.2 && w < 2;
     if (c >= BUS0 && atStop[c] < 0 && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
-      const must = mainRun(cur, S[c]) < 70; // its lane is about to leave the Boulevard: any gap will do
+      const must = mainRun(cur, S[c]) < 130; // its lane is about to leave the Boulevard: any gap will do
       const dir = must || cur.len - S[c] > hl + 12 ? busSide(c) : 0;
       laneT[c] = sim.now + (must ? 0.1 : 0.5 + rnd(c) * 0.3);
       if (dir && halt > 24 && beside(c, dir) && roomBeside(c, true) > (must ? 1 : 8)) {
@@ -1201,7 +1201,6 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     return Infinity;
   };
-  /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, and among those to the right-hand one. */
   /** Of the lanes a bus may go on in: the one that stays on the Boulevard longest, the right one of two that both do. */
   const busPick = (n: readonly Seg[]): Seg | null => {
     let best: Seg | null = null;
@@ -1219,11 +1218,40 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     return best;
   };
+  /** How many lanes over, to the right or left, the nearest one is that goes on along the Boulevard. 9: none. */
+  const lanesTo = (c: number, dir: -1 | 1): number => {
+    const cur = seg0(c);
+    along(cur.pts, cur.cum, S[c], spot);
+    const x = spot.x;
+    const z = spot.z;
+    let lane = cur.lane;
+    for (let n = 1; n < 7; n++) {
+      lane = lane && (dir > 0 ? lane.right : lane.left);
+      if (!lane) break;
+      let run = 0;
+      let best = 4 * n + 2;
+      for (let i = 0; i < lane.segs.length; i++) {
+        const g = lane.segs[i];
+        if (g.link || x < g.minX - best || x > g.maxX + best || z < g.minZ - best || z > g.maxZ + best) continue;
+        nearest(g, x, z);
+        if (hit.d < best) {
+          best = hit.d;
+          run = mainRun(g, hit.s);
+        }
+      }
+      if (run >= 330) return n;
+    }
+    return 9;
+  };
+  /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, however many lanes away that is, and among those to the right-hand one. */
   const busSide = (c: number): -1 | 0 | 1 => {
     const mine = mainRun(seg0(c), S[c]);
     const right = beside(c, 1) ? mainRun(sideSeg!, side.s) : -1;
     if (right >= Math.max(mine - 1, 330)) return 1;
     if (mine >= 330) return 0;
+    const r = lanesTo(c, 1);
+    const l = lanesTo(c, -1);
+    if (r < 9 || l < 9) return r <= l ? 1 : -1;
     const left = beside(c, -1) ? mainRun(sideSeg!, side.s) : -1;
     return left > mine + 1 ? -1 : right > mine + 1 ? 1 : 0;
   };

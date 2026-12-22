@@ -32,9 +32,10 @@ test('every stop of the Strip stands off the road, facing its own lane', () => {
   assert.ok(FROM_LANE > 2.6);
 });
 
-for (const [name, x, z, want] of [['Bellagio', -26, 450, ['Bellagio', 'Paris', 'Planet Hollywood']], ['Venetian', 60, -700, ['Venetian', 'Treasure Island', 'Caesars Palace']]])
+// (seed 2: a bus two lanes from the way on, both outer lanes ending in the left turn at Flamingo, stayed where it was and turned off)
+for (const [name, x, z, want, seed = 7] of [['Bellagio', -26, 450, ['Bellagio', 'Paris', 'Planet Hollywood']], ['Bellagio, other cars,', -26, 450, ['Bellagio', 'Paris', 'Planet Hollywood'], 2], ['Venetian', 60, -700, ['Venetian', 'Treasure Island', 'Caesars Palace']]])
   test(`the buses at ${name} serve their stops and stay on the Boulevard`, () => {
-    const sim = makeSim(netRound(x, z, 900), { seed: 7, cap: 424, buses: 4, stops: STOPS, radius: 420 });
+    const sim = makeSim(netRound(x, z, 900), { seed, cap: 424, buses: 4, stops: STOPS, radius: 420 });
     sim.busy = 1;
     sim.fill(x, z, 100);
     const served = new Set();
