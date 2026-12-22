@@ -228,7 +228,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
-    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false }));
+    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false, asItStands: true }));
     yield 'welcome sign';
   }
 }
