@@ -208,10 +208,11 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
 
   /** Lou, the car he drives and the cars left standing: what the traffic has to mind. */
   const setObstacles = (): void => {
-    let n = 0;
     const list = sim.obstacles;
     const car = viewer.car;
-    const o = list[n++];
+    // a passenger is not in the road: the car he sits in would brake for him and never move again
+    let n = car.on || !viewer.riding ? 1 : 0;
+    const o = list[0];
     o.foot = !car.on;
     if (car.on) {
       o.x = car.x;

@@ -2813,6 +2813,7 @@ function step(now: number, render = true): void {
   // What the sidewalk crowd needs to know about Lou: how he is moving, and whether he is bowling people over
   viewer.catVel.copy(catVelocity);
   viewer.car.on = driving.active;
+  viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   world.update(dt, elapsed, catHolder.position, camera);
   scoreStreetKnocks();
