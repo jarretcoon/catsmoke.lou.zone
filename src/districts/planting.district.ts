@@ -33,7 +33,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin,
       version: 1,
       estimate: { vertices: count * 700, geometryMB: Math.ceil(count * 0.03), canvasMB: 1 },
-      build: (b) => plant(b, plan, origin, road.blocks),
+      // nor on the pavement, a car park's aisles included
+      build: (b) => plant(b, plan, origin, (x, z, r) => road.blocks(x, z, r) || road.paved(x, z, r + 0.35)),
     });
   }
   return ids;
