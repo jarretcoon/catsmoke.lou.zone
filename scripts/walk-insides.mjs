@@ -271,6 +271,11 @@ async function walk(w) {
   const near = async () => {
     await put(...w.from, w.y);
     await until(w.id, 'loaded');
+    if (w.y) {
+      // up on a roof: the building under him may come after the room, so he is put there again
+      await page.waitForFunction(([x, y, z]) => window.__game.world.colliders.some((c) => Math.abs(c.topY - y) < 0.1 && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ), [w.from[0], w.y, w.from[1]], { timeout: 120000, polling: 200 });
+      await put(...w.from, w.y);
+    }
     await page.waitForTimeout(1500);
   };
   await near();
