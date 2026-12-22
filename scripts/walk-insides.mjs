@@ -251,7 +251,8 @@ async function walk(w) {
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
           if (moved > 1 + (13 * (at.t - last.t)) / 1000) bad(`he jumped ${moved.toFixed(1)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
-          if (Math.abs(at.y - last.y) > 0.6) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
+          // (running up a moving stair he may gain more than a step between two looks)
+          if (Math.abs(at.y - last.y) > Math.max(0.6, 0.25 + 0.7 * moved)) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
           still = moved < 0.02 ? still + at.t - last.t : 0;
           if (still > 4000) {
             bad(`stuck at (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) on the way to (${x}, ${z})`);
