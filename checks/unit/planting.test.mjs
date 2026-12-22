@@ -61,7 +61,7 @@ test("the Boulevard's palm row keeps its ground", () => {
 });
 
 test('every lab flag still names one district file', () => {
-  // `?district=strip` means stripBlocks only while no second file starts with "strip" (heroLoader.ts)
+  // a view file is <flag>.json or <flag>-<anything>.json, and the flag must mean one file: `strip` is a whole name, so stripRoads may start with it (heroLoader.ts)
   const files = readdirSync('src/districts').filter((n) => n.endsWith('.district.ts'));
   const loader = createHeroLoader(Object.fromEntries(files.map((n) => [`src/districts/${n}`, async () => ({ register: () => [] })])), {});
   const flags = readdirSync('checks/rebuild-lab').map((n) => n.replace(/\.json$/, '').split('-')[0]);
