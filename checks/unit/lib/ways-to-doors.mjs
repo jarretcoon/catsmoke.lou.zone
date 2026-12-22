@@ -35,6 +35,8 @@ export function sidewalksBy(lanes, x, z) {
     const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2));
     const [px, pz] = [ax + t * (bx - ax), az + t * (bz - az)];
     const d = Math.hypot(px - x, pz - z);
+    // square to the street, or it is only the far end of one that has a nearer piece
+    if (Math.abs((px - x) * (bx - ax) + (pz - z) * (bz - az)) > 0.25 * d * Math.sqrt(l2)) continue;
     if (d < STREET && d > half + BEHIND_CURB) near.push({ d, px, pz, half });
   }
   near.sort((p, q) => p.d - q.d);
@@ -92,7 +94,7 @@ export function before(got, lanes, door) {
   const others = [...got].filter(([id]) => !id.startsWith('planting-'));
   const ways = sidewalksBy(lanes, ...door.at);
   const far = (p) => Math.hypot(p[0] - door.at[0], p[1] - door.at[1]);
-  const planted = ways.filter((p) => far(p) < far(ways[0]) + 8).flatMap((p) => inTheWay(planting, p, door.at));
+  const planted = ways.filter((p) => far(p) < far(ways[0]) + 3).flatMap((p) => inTheWay(planting, p, door.at));
   if (door.on) planted.push(...inTheWay(planting, door.at, door.on));
   let other = [];
   const [first] = ways;

@@ -8,6 +8,7 @@ import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
+import { before, doorsOf, streets } from './lib/ways-to-doors.mjs';
 
 const EDGE = 2300;
 /** The cars lane's own line: half a car and a post (stripRoads.district.ts LANE_CLEAR). Walls are cut further back, to the lane's edge. */
@@ -124,4 +125,21 @@ test('L5 nothing a true-size district draws stands in a driving lane either: wha
   // the road tiles draw the road itself (curbs, medians, footbridge piers), which this cannot tell from a thing standing on it: not covered here
   for (const id of found.keys()) if (roads(id)) found.delete(id);
   assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
+});
+
+test('L6 the way from the sidewalk to every door is open: no plant, planter or post before it', { timeout: 300_000 }, async () => {
+  const got = await districtsBuilt();
+  const doors = doorsOf(got, JSON.parse(fs.readFileSync('checks/walk-insides.json', 'utf8')).walks);
+  const lanes = streets(EDGE);
+  /** The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. */
+  const known = new Set(['Sugar Factory']);
+  const shut = [];
+  const say = ([id, c]) => `${id} at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)}`;
+  for (const d of doors) {
+    const { planted, other } = before(got, lanes, d);
+    if (planted.length) shut.push(`${d.name}: ${planted.map(say).join(', ')} (src/districts/plantingPlan.ts)`);
+    if (other.length && !known.has(d.name)) shut.push(`${d.name}: ${other.map(say).join(', ')}`);
+  }
+  assert.ok(doors.length > 80, `${doors.length} doors`);
+  assert.deepEqual(shut, []);
 });

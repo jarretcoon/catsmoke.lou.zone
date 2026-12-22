@@ -712,7 +712,7 @@ function* golden(b: DistrictBuilder, glow: Glow): Generator<string> {
   // the red tents over the tables, and the tables
   const tent = std(b, { color: 0x9c2233, roughness: 0.8, side: THREE.DoubleSide });
   const poles = new Beams();
-  for (const [x, z] of [[59.5, -578.6], [60.6, -572.4]]) {
+  for (const [x, z] of [[59.5, -578.6], [59.9, -574.4]]) {
     const [px, pz] = [x - ORIGIN.x, z - ORIGIN.z];
     drum(b, px, pz, 3, 0.15, 4, 6, 4, tent, Math.PI / 4);
     poles.add(new THREE.Vector3(px, 0, pz), new THREE.Vector3(px, 6, pz), 0.14);
