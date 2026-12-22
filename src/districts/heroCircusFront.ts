@@ -177,9 +177,9 @@ export function* entranceTent(b: DistrictBuilder, y0: number, wallStyle: FacadeS
   // two words of bulb letters low on the roof, the crest of the porte-cochere standing in the gap between them, on a rail held
   // off the roof. Low, so from across the Boulevard they stay under the name on the tower behind.
   const rail = new Pile();
-  const nameOut = 32;
+  const nameOut = 34.5;
   const roofAt = y0 + EAVE + ((R_TENT - nameOut) / (R_TENT * 0.55)) * (PEAK - EAVE) * 0.42;
-  const foot = roofAt + 0.6;
+  const foot = roofAt + 0.2;
   const P = (s: number, d: number, y: number) => new THREE.Vector3(C[0] + N[0] * d + T[0] * s, y, C[1] + N[1] * d + T[1] * s);
   rail.bar(P(-16.4, nameOut, foot), P(16.4, nameOut, foot), 0.18, 5);
   for (const s of [-16, -10, -4, 4, 10, 16]) rail.bar(P(s, nameOut, foot), P(s * 0.9, nameOut - 2.2, foot), 0.14, 4);
@@ -187,8 +187,8 @@ export function* entranceTent(b: DistrictBuilder, y0: number, wallStyle: FacadeS
   const ry = Math.atan2(N[0], N[1]);
   // the name runs from the left as the Boulevard sees it, which is +T to -T
   for (const s of [9.9, -9.9]) {
-    const at = P(s, nameOut + 0.2, foot + 1.55);
-    board(b, 12.6, 3, at.x, at.y, at.z, ry, 22, bulbName, 1.9, true);
+    const at = P(s, nameOut + 0.2, foot + 1.33);
+    board(b, 12.6, 2.6, at.x, at.y, at.z, ry, 22, bulbName, 1.9, true);
   }
   yield 'big top name';
 }

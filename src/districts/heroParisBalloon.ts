@@ -260,7 +260,7 @@ export function balloon(b: DistrictBuilder, x: number, y: number, z: number, r: 
     tube(ribs, Array.from({ length: 20 }, (_, k) => on(az, -1.43 + (k / 19) * 2.36, 0.07)), 0.07, 4);
   }
   for (const h of [-1.45, -1.32]) tube(ribs, Array.from({ length: 49 }, (_, k) => on((k / 48) * Math.PI * 2, h, 0.12)), 0.11, 4);
-  ribs.mesh(b, glowing(b, 0xa9c8e8, 0x1c4cff, 0.95, 0.04));
+  ribs.mesh(b, glowing(b, 0xd2a640, 0x1c4cff, 0.95, 0)); // gilt by day, blue neon by night
 
   const yellow = new Pile();
   for (const h of [-0.3, -0.55, 0.93]) tube(yellow, Array.from({ length: 65 }, (_, k) => on((k / 64) * Math.PI * 2, h, 0.14)), 0.09, 4);

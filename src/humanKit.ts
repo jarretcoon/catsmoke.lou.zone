@@ -380,7 +380,7 @@ function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, ph
       for (let j = 0; j <= g0.widthSegments; j++) {
         const i = g0.heightSegments * (g0.widthSegments + 1) + j;
         const tooth = (j % 2 ? 1 : -0.35) * (0.55 + 0.45 * Math.sin(j * 2.3));
-        p.setXYZ(i, p.getX(i) * 0.965, p.getY(i) - 0.0075 * tooth, p.getZ(i) * 0.965);
+        p.setXYZ(i, p.getX(i) * 0.965, p.getY(i) - 0.0042 * tooth, p.getZ(i) * 0.965);
       }
     }
     g.computeVertexNormals();
@@ -565,7 +565,7 @@ function hairBase(b: Body, style: HairStyle): void {
 /** What a style adds on top of the cap: a fringe, locks of long hair, a ponytail, a bun. */
 function hairStyle(b: Body, style: HairStyle): void {
   const near = b.lod === 0;
-  const lk = b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
+  const lk = b.tier === 'close' ? 9 : b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
   const H = SLOT.hair;
   const [cx, cy, cz] = HEAD_C;
   if (style === 'side') {
@@ -588,8 +588,8 @@ function hairStyle(b: Body, style: HairStyle): void {
         b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), lk), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
       }
       for (const s of [-1, 1]) {
-        b.add(lockG(0.024, 0.21, lk), BONE.head, H, WHITE, s * 0.093, cy + 0.04, cz - 0.034, 0.05, 0, -s * 0.02, 0.5, 1, 1.35);
-        b.add(lockG(0.019, 0.15, lk), BONE.head, H, 0xe2e2e2, s * 0.09, cy + 0.03, cz - 0.008, 0.1, 0, -s * 0.11, 0.45, 1, 1.2);
+        b.add(lockG(0.027, 0.22, lk), BONE.head, H, WHITE, s * 0.091, cy + 0.04, cz - 0.04, 0.05, 0, -s * 0.02, 0.55, 1, 1.9);
+        b.add(lockG(0.022, 0.16, lk), BONE.head, H, 0xe2e2e2, s * 0.089, cy + 0.035, cz - 0.012, 0.1, 0, -s * 0.05, 0.5, 1, 1.5);
       }
     } else {
       b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 8, 5), Q(b, 8, 5, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
@@ -882,9 +882,10 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
   const k = `${side}|${wear === 'long' ? 1 : 0}|${near ? 1 : 0}`;
   const uRings = limbRings(uList, [sx, sy, sz], [ex, ey, ez], wear === 'long' ? 1.08 : 1);
   const top0 = uRings[0]!;
-  uRings.unshift({ ...top0, y: sy + 0.016, rx: top0.rx * 0.68, cx: (top0.cx ?? 0) - side * 0.016 }, { ...top0, y: sy + 0.004, rx: top0.rx * 0.9, cx: (top0.cx ?? 0) - side * 0.007 });
+  const tuck = wear === 'short' ? 0.012 : 0; // under a short sleeve the arm's round top sits lower, and the sleeve's with it
+  uRings.unshift({ ...top0, y: sy + 0.016 - tuck, rx: top0.rx * 0.68, cx: (top0.cx ?? 0) - side * 0.016 }, { ...top0, y: sy + 0.004 - tuck, rx: top0.rx * 0.9, cx: (top0.cx ?? 0) - side * 0.007 });
   const fRings = limbRings(fList, [ex, ey, ez], [ex, ey, ez], loose);
-  b.addBlend(ringTube(`uarm${k}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
+  b.addBlend(ringTube(`uarm${k}|${tuck}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
   b.addBlend(ringTube(`farm${k}`, fRings, seg + 2, false, true, (y) => 1 - belowJoint(ey)(y), 1, 'top'), fore, up, foreSlot, foreFlag);
   if (wear === 'short') {
     // a short sleeve over the upper arm: it takes the round of the shoulder, hangs to a hem a hand above the elbow
@@ -897,7 +898,7 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
     const sl = limbRings(rowsS, [sx, sy, sz], [ex, ey, ez]);
     // the same round top as the arm under it, a little larger: without it a dome of bare shoulder stands out above the sleeve
     const head = sl[0]!;
-    sl.unshift({ ...head, y: sy + 0.022, rx: head.rx * 0.68, cx: (head.cx ?? 0) - side * 0.016 }, { ...head, y: sy + 0.008, rx: head.rx * 0.9, cx: (head.cx ?? 0) - side * 0.007 });
+    sl.unshift({ ...head, y: sy + 0.022 - tuck, rx: head.rx * 0.68, cx: (head.cx ?? 0) - side * 0.016 }, { ...head, y: sy + 0.008 - tuck, rx: head.rx * 0.9, cx: (head.cx ?? 0) - side * 0.007 });
     b.add(ringTube(`sleeve${k}|${hemS.toFixed(2)}|${roomS.toFixed(2)}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   }
   if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
@@ -2663,7 +2664,7 @@ export function crowdMaterial(): CrowdMaterial {
             float edge = vHem.z < 0.5 ? 1.464 - 0.036 * sqrt(1.0 - nu * nu) : vHem.z < 1.5 ? 1.455 - ny + nx * 1.1 : 1.46 - ny * sqrt(1.0 - nu * nu);
             float over = vHem.z > 0.5 && vHem.z < 1.5 ? (vRest.y - edge) * 0.68 : nx < nw ? vRest.y - edge : -length(vec2(nx - nw, vRest.y - edge));
             if (over > 0.0) { diffuseColor.rgb = vSkin * (1.0 - 0.16 * smoothstep(0.006, 0.0, over)); bare = true; }
-            else if (over > -0.012) { diffuseColor.rgb = vColor.rgb * (0.8 + 0.1 * step(-0.0095, over) * step(over, -0.0025)); bare = true; }
+            else if (over > -0.012) { diffuseColor.rgb = vColor.rgb * (0.7 + 0.12 * step(-0.0095, over) * step(over, -0.0025)) + 0.028; bare = true; } // (lifted, so it shows on a black shirt too)
           }
           if (vHem.w > 0.99) {
             float ax = abs(vRest.x);
