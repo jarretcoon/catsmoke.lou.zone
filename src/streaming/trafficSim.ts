@@ -594,6 +594,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
   /** A stretch of a car or two between two lines of one junction, on the same green: nobody plans to stop on it. */
   const through = (g: Seg, from: Seg): boolean => g.len < 20 && g.lights.length > 0 && from.phase >= 0 && g.lights[g.lights.length - 1].phase === from.phase;
+  /** Would a car whose nose is `d` metres before the end of its stretch `i` find the next line of the same junction red? */
+  const late = (c: number, i: number, d: number, w: number, phase: number): boolean => {
+    for (let j = i + 1; j < end[c] && d < 75; j++) {
+      const g = at(c, j);
+      if (!g.link && g.len >= 20) return false;
+      if (g.lights.length) {
+        const m = g.lights[g.lights.length - 1];
+        return m.phase === phase && opt.signal(phase, sim.now + (w < 4 ? 2 : 0) + (d + m.s) / Math.max(7, w), m.stage) !== 'g';
+      }
+      d += g.len;
+    }
+    return false;
+  };
   const grant = (c: number, i: number): void => {
     for (let j = i; j <= chainEnd; j++) {
       const k = c * RING + (j & MASK);
@@ -745,8 +758,10 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let n = 0; n < g.lights.length; n++) {
         const to = d + g.lights[n].s;
         if (to < -0.35) continue;
-        const now = opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage);
+        let now = opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage);
         lamp[c] = g.lights[n];
+        // too late for the second line of the same junction: it stops at the first one, not between the two in everybody's way
+        if (now === 'g' && !goes[c] && late(c, i, to + g.len - g.lights[n].s, w, g.lights[n].phase)) now = 'y';
         lit = to;
         litAt = i;
         if (now === 'g') goes[c] = 0;

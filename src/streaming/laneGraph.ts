@@ -521,12 +521,11 @@ function movesFrom(a: Arm, arms: readonly Arm[]): Move[] {
     const fromRight = a.dz * d.dx - a.dx * d.dz > 0;
     const arrows = arrowsOf(d);
     const cost = (e: End, k: number, o: End): number => Math.abs(o.off - e.off) + (sideOf(tagOf(k)) !== sideOf(arrows[outs.indexOf(o)]) && arrows[outs.indexOf(o)] !== null && tagOf(k) !== null ? 9 : 0);
-    a.ins.forEach((e, k) => {
-      if (!may[k][1]) return;
-      const to = ramp
-        ? outs[fromRight ? Math.min(k, outs.length - 1) : Math.max(0, outs.length - n + k)]
-        : outs.find((o) => o.lane === e.lane) ?? outs.reduce((p, o) => (cost(e, k, o) < cost(e, k, p) ? o : p));
-      out.push({ from: e, to, a, b: ahead!.b, turn: 0 });
+    const on = a.ins.map((_, k) => k).filter((k) => may[k][1]);
+    const to = ramp ? null : inOrder(on.length, outs.length, (i, j) => (outs[j].lane === a.ins[on[i]].lane ? -20 : cost(a.ins[on[i]], on[i], outs[j])));
+    on.forEach((k, i) => {
+      const j = to ? to[i] : fromRight ? Math.min(k, outs.length - 1) : Math.max(0, outs.length - n + k);
+      out.push({ from: a.ins[k], to: outs[j], a, b: ahead!.b, turn: 0 });
     });
   }
   for (const o of rights) {
@@ -542,6 +541,32 @@ function movesFrom(a: Arm, arms: readonly Arm[]): Move[] {
     from.forEach((e, j) => out.push({ from: e, to: into[Math.max(0, into.length - 1 - j)], a, b: o.b, turn: -1 }));
   }
   return out;
+}
+
+/** Which of `m` lanes each of `n` lanes goes on in: never crossing each other, no two in one as long as there are enough, and with the least total `cost`. */
+function inOrder(n: number, m: number, cost: (i: number, j: number) => number): number[] {
+  const best = new Float64Array(n * m).fill(Infinity);
+  const came = new Int32Array(n * m).fill(-1);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) {
+      let c = i ? Infinity : 0;
+      for (let p = 0; i && p <= j; p++) {
+        const d = best[(i - 1) * m + p] + (p === j ? 1000 : 0);
+        if (d < c) {
+          c = d;
+          came[i * m + j] = p;
+        }
+      }
+      best[i * m + j] = c + cost(i, j);
+    }
+  const to: number[] = new Array(n);
+  let j = 0;
+  for (let k = 1; n && k < m; k++) if (best[(n - 1) * m + k] < best[(n - 1) * m + j]) j = k;
+  for (let i = n - 1; i >= 0; i--) {
+    to[i] = j;
+    j = came[i * m + j];
+  }
+  return to;
 }
 
 /** A road that gets wider: a lane nobody comes into straight on is reached from the one beside it. */
@@ -908,6 +933,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   }
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
   const spent = sweepTurns(links, input.id, over, stands);
+  bridge(links, input.id, over, stands);
   unswing(links, input.id, stands);
   abreast(links);
   uncross(links);
@@ -976,7 +1002,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
       p = p.prev.find((q) => q.turn === 0) ?? p.prev[0];
     }
   }
-  yield* standSteps(segs);
+  yield* standSteps(segs, () => merge(segs, new Set(edgeEnds), links, input.id, stands));
   // a light's stop line moves back with the place to wait
   for (const s of segs) for (const l of s.lights) if (s.hold > 0.5 && l.s > s.len - s.hold) l.s = s.len - s.hold;
   const within = segs.filter((s) => s.inner || isInside(s));
@@ -1039,6 +1065,51 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands
   a.next.push(s);
   b.prev.push(s);
   links.push(s);
+}
+
+/** Is the last light before the end of a stretch one for a turning lane? */
+function onArrow(s: Seg): boolean {
+  let q: Seg | undefined = s;
+  for (let hop = 0; q && hop < 5; hop++) {
+    if (q.lights.length) return q.lights[q.lights.length - 1].stage % 2 === 1;
+    q = q.prev[0];
+  }
+  return false;
+}
+
+/** A lane that leads into a dead end goes on in the living one beside it, at the last junction where it can: nobody is sent into a lane that stops. */
+function merge(segs: Seg[], edge: ReadonlySet<Seg>, links: Seg[], tile: string, stands: readonly number[]): void {
+  const dead = new Set<Seg>();
+  const left = new Map<Seg, number>();
+  const todo = segs.filter((s) => s.closed || (!s.next.length && !edge.has(s)));
+  const tried = new Set<string>();
+  while (todo.length) {
+    const s = todo.pop()!;
+    if (dead.has(s)) continue;
+    dead.add(s);
+    for (const p of [...s.prev]) {
+      if (p.link && p.turn === 0 && !s.link && s.lane) {
+        const a = p.prev[0];
+        const at = along(s.pts, s.cum, 0, spot());
+        if (!a.next.some((n) => n !== p && !(n.link && n.turn) && !dead.has(n)) && !(onArrow(a) && a.next.some((n) => n !== p && !dead.has(n))))
+          for (const l of [s.lane.left, s.lane.right]) {
+            const b = l?.segs.find((o) => !dead.has(o) && Math.hypot(o.pts[0] - at.x, o.pts[1] - at.z) < 6);
+            if (!b || tried.has(`${a.id}>${b.id}`)) continue;
+            tried.add(`${a.id}>${b.id}`);
+            const n = links.length;
+            join(a, b, null, links, tile, stands);
+            if (links.length === n) continue;
+            links[n].phase = p.phase;
+            segs.push(links[n]);
+            left.set(a, (left.get(a) ?? a.next.length - 1) + 1);
+            break;
+          }
+      }
+      const n = (left.get(p) ?? p.next.length) - 1;
+      left.set(p, n);
+      if (n <= 0) todo.push(p);
+    }
+  }
 }
 
 /** A stretch between two junctions shorter than this is the inside of one big junction (two divided roads that cross meet at four nodes). */
@@ -1136,6 +1207,42 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
   }
   for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
   return spent;
+}
+
+/**
+ * The short piece of a road inside a junction often has fewer lanes on the map than the road before and behind it. Nobody squeezes into it: the lanes go
+ * straight across to those on the other side.
+ */
+function bridge(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): void {
+  const byWay = new Map<string, Seg[]>();
+  for (const l of links) {
+    if (l.turn !== 0 || !isInside(l.next[0]) || !l.prev[0].lane) continue;
+    const key = `${l.prev[0].lane.run}|${l.next[0].lane!.run}`;
+    const list = byWay.get(key);
+    if (list) list.push(l);
+    else byWay.set(key, [l]);
+  }
+  const uniq = (list: Seg[]): Seg[] => [...new Set(list)].sort((a, b) => a.lane!.k - b.lane!.k);
+  const gone = new Set<Seg>();
+  for (const list of byWay.values()) {
+    const from = uniq(list.map((l) => l.prev[0]));
+    const mid = uniq(list.map((l) => l.next[0]));
+    const to = uniq(mid.flatMap((m) => m.next.filter((n) => n.turn === 0).map((n) => n.next[0])));
+    if (from.length <= mid.length || to.length <= mid.length || new Set(to.map((b) => b.lane!.run)).size > 1 || from.some((a) => a.lights.length > 1)) continue;
+    const off = to.map((b) => b.lane!.k - to[0].lane!.k);
+    const at = inOrder(from.length, to.length, (i, j) => Math.abs(from[i].lane!.k - from[0].lane!.k - off[j]));
+    from.forEach((a, i) => {
+      const n = links.length;
+      if (!a.next.some((l) => l.link && l.next[0] === to[at[i]])) join(a, to[at[i]], null, links, tile, stands);
+      if (links.length > n) over.set(links[n], [mid[Math.min(i, mid.length - 1)]]);
+    });
+    for (const l of list) gone.add(l);
+  }
+  for (const l of gone) {
+    l.prev[0].next = l.prev[0].next.filter((n) => n !== l);
+    l.next[0].prev = l.next[0].prev.filter((n) => n !== l);
+  }
+  for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
 }
 
 /**
@@ -1248,7 +1355,7 @@ function crosses(p: ArrayLike<number>, q: ArrayLike<number>): boolean {
 /**
  * Two lanes of one road never cross in the junction: where two exits lie close together, the left lane takes the left one and the right lane the right
  * one. Of two ways that cross, the one that goes is the turn; but where both lanes turn that way, it is the way straight on. It goes only when its lane has
- * another way and its exit another way in.
+ * another way and its exit another way in (or leads nowhere).
  */
 function uncross(links: Seg[]): void {
   const drop = new Set<Seg>();
@@ -1269,7 +1376,7 @@ function uncross(links: Seg[]): void {
         if (Math.abs((q.x - p.x) * p.dx + (q.z - p.z) * p.dz) > 12 || !crosses(l.pts, r.pts)) continue;
         const both = l.turn === 0 ? l.prev[0].next.some((n) => n.turn === r.turn) : r.turn === 0 && r.prev[0].next.some((n) => n.turn === l.turn);
         for (const o of (l.turn === 0) === both ? [l, r] : [r, l]) {
-          if (drop.has(o) || o.prev[0].next.length < 2 || o.next[0].prev.length < 2) continue;
+          if (drop.has(o) || o.prev[0].next.length < 2 || (o.next[0].prev.length < 2 && o.next[0].next.length)) continue;
           drop.add(o);
           o.prev[0].next = o.prev[0].next.filter((n) => n !== o);
           o.next[0].prev = o.next[0].prev.filter((n) => n !== o);
@@ -1308,12 +1415,11 @@ const nearTmp: Spot = spot();
 const STAND_M = 5.2;
 
 /** Finds, for every lane that meets a junction, where a waiting car is clear of everybody else's way. */
-function* standSteps(segs: Seg[]): Generator<void, void, void> {
+function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void> {
   const SIZE = 4;
   const grid = new Map<number, number[]>(); // a cell -> x, z, segment, is it near the segment's start, ...
   const key = (cx: number, cz: number): number => (cx + 8192) * 16384 + (cz + 8192);
-  for (let i = 0; i < segs.length; i++) {
-    if (i % 250 === 249) yield;
+  const put = (i: number): void => {
     const p = sampled(segs[i].pts, segs[i].cum, 1.6);
     for (let j = 0; j < p.length; j += 2) {
       const k = key(Math.floor(p[j] / SIZE), Math.floor(p[j + 1] / SIZE));
@@ -1322,6 +1428,10 @@ function* standSteps(segs: Seg[]): Generator<void, void, void> {
       if (l) l.push(p[j], p[j + 1], i, early);
       else grid.set(k, [p[j], p[j + 1], i, early]);
     }
+  };
+  for (let i = 0; i < segs.length; i++) {
+    if (i % 250 === 249) yield;
+    put(i);
   }
   const q = spot();
   const kin = new Set<Seg>();
@@ -1373,6 +1483,9 @@ function* standSteps(segs: Seg[]): Generator<void, void, void> {
       }
     }
   }
+  const had = segs.length;
+  mend();
+  for (let i = had; i < segs.length; i++) put(i);
   yield;
   for (let i = 0; i < segs.length; i++) {
     if (i % 120 === 119) yield;
@@ -1498,8 +1611,8 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
         b.joinAt.push(mb);
         continue;
       }
-      // two lanes that turn the same way off the same road go round together, if a little close
-      const u = a.link && b.link && a.turn !== 0 && a.turn === b.turn ? a.prev[0]?.lane : null;
+      // two lanes beside each other on the same road go off together, if a little close
+      const u = a.link && b.link && (a.turn !== 0 || b.turn !== 0) ? a.prev[0]?.lane : null;
       const v = u ? b.prev[0]?.lane : null;
       if (touching(p, pts[o], u && v && (u.left === v || u.right === v) ? 2 : CLASH_M)) {
         a.conflicts.push(b);

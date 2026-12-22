@@ -73,7 +73,7 @@ test('T2 the lights: the two streets never go together, nor a left arrow and the
   }
 });
 
-for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250], ['the LINQ', 0, 380]])
+for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250], ['the LINQ', 0, 380], ['Bellagio', -26, 450]])
   test(`T3 five minutes at ${name}: nobody runs a red light, nobody is stuck for good, and cars do not drive through each other`, () => {
     const sim = makeSim(netRound(x, z, 500));
     sim.fill(x, z, 0);
