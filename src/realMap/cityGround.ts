@@ -4,6 +4,7 @@
 // not one draw more, and on the street the floor is the plain sand it was.
 import * as THREE from 'three';
 import * as R from '../world/realScale.ts';
+import { cameraRel } from '../world/worldFrame.ts';
 import type { RealMapData } from './mapDrawing.ts';
 
 /** Plain sand below this, all city from HIGH_M up. */
@@ -25,12 +26,12 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
   }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCityP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityP = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCityP;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvCityP = ${cameraRel('position')}.xz;`);
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         /* glsl */ `#include <common>
-        varying vec2 vCityP;
+        varying vec2 vCityP; // from the camera
         uniform float uCity;
         uniform float uNight;
         vec3 cityLit = vec3(0.0); // what the streets and porches past the mapped ground give off at night
@@ -42,10 +43,10 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
         float cityLine(float x, float every) { return abs(fract(x / every + 0.5) - 0.5) * every; }
         // lamps every 50 m along a road: pools of light near by, their mean where they run together
         float cityPools(float along, float f) { return mix(2.6 * (1.0 - smoothstep(0.0, 17.0, cityLine(along, 50.0))), 0.9, smoothstep(9.0, 30.0, f)); }
-        vec3 cityColor(vec2 w, vec3 own) {
+        vec3 cityColor(vec2 w, vec2 dx, vec2 dy, vec3 own) {
           vec3 sand = ${tile ? 'vec3(0.434, 0.342, 0.202)' : 'own'};
           vec2 p = w - vec2(${R.WELCOME_X.toFixed(1)}, 0.0);
-          float f = max(length(fwidth(p)) * 0.7, 0.3);
+          float f = max(length(abs(dx) + abs(dy)) * 0.7, 0.3);
           const float MILE = ${R.MILE_M.toFixed(2)};
           vec2 part = floor(p / (MILE * 0.25));
           float kind = cityHash(part + 7.0);
@@ -90,12 +91,14 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
           // the ground that is mapped
           vec2 t = (w - uBox.xy) / (uBox.zw - uBox.xy);
           float on = step(0.0, t.x) * step(t.x, 1.0) * step(0.0, t.y) * step(t.y, 1.0);
-          vec4 base = texture2D(uBase, vec2(t.x, 1.0 - t.y));
+          vec4 base = textureGrad(uBase, vec2(t.x, 1.0 - t.y), dx / (uBox.zw - uBox.xy), dy / (uBox.zw - uBox.xy));
           cityLit *= (1.0 - gone) * (1.0 - on * base.a);
           return ${tile ? 'mix(c, own, on * base.a)' : 'mix(c, base.rgb, on * base.a)'};
         }`,
       )
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uCity > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, cityColor(vCityP, diffuseColor.rgb), uCity);')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 cityDx = dFdx(vCityP), cityDy = dFdy(vCityP); // out here, so that down on the street the branch is truly skipped
+        if (uCity > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, cityColor(vCityP + cameraPosition.xz, cityDx, cityDy, diffuseColor.rgb), uCity);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cityLit * uCity * uNight;');
   };
   m.customProgramCacheKey = () => (tile ? 'city-tile' : 'city-ground');
