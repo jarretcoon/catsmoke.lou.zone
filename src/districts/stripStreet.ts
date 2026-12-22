@@ -10,6 +10,7 @@ import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
+import { carriageway, roadGrid } from './stripClip.ts';
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */
 export interface CurbSpot {
@@ -43,88 +44,6 @@ const RAIL_R = 34;
 
 const BOULEVARD = /las vegas boulevard/i;
 const CROSS = /(tropicana|harmon|flamingo|spring mountain|sands|desert inn|d\.i\.|park) /i;
-
-const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m.startsWith('road/');
-
-/** Whether a district-local point is on one of the surfaces `take` accepts: the generator's own triangles, filed in squares so that a few thousand
- *  questions a tile cost a few milliseconds. */
-function roadGrid(d: District, take: (material: string) => boolean): (x: number, z: number) => boolean {
-  const CELL = 6;
-  const cells = new Map<number, number[][]>();
-  const key = (i: number, j: number) => i * 4096 + j;
-  for (const p of d.parts) {
-    if (!take(p.material)) continue;
-    const v = p.positions;
-    const ix = p.indices;
-    for (let n = 0; n + 2 < ix.length; n += 3) {
-      const t = [0, 1, 2].flatMap((c) => [v[ix[n + c] * 3], v[ix[n + c] * 3 + 2]]);
-      for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++)
-        for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
-          const list = cells.get(key(i, j));
-          if (list) list.push(t);
-          else cells.set(key(i, j), [t]);
-        }
-    }
-  }
-  return (x, z) =>
-    !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some(([ax, az, bx, bz, cx, cz]) => {
-      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
-      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
-      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    });
-}
-
-/** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
-const CUT = 0.8;
-const INSIDE = 0.3;
-
-/** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
- *  Boulevard at every crossing. The generator sweeps each of them as a strip (two vertices a section), so it is cut straight across. Only the
- *  drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
-export function clipAcross(d: District): District {
-  const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
-    on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
-  const onCar = inside(roadGrid(d, carriageway));
-  const onCarOrMedian = inside(roadGrid(d, (m) => m === 'median' || carriageway(m))); // a walk stops at a median too
-  const parts = d.parts.map((p) => {
-    if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') return p;
-    const n = p.positions.length / 6;
-    if (!Number.isInteger(n) || p.indices.length !== (n - 1) * 6) return p; // not a two-vertex strip: drawn as it is
-    const gone = p.material === 'sidewalk' ? onCarOrMedian : onCar;
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const index: number[] = [];
-    let cut = false;
-    for (let q = 0; q + 6 <= p.indices.length; q += 6) {
-      const tris = Array.from(p.indices.subarray(q, q + 6));
-      const low = Math.min(...tris) - (Math.min(...tris) % 2); // the quad's first vertex: two of one section, two of the next
-      const at = (v: number, f: number, o: number, size: number, from: Float32Array) => from[(low + v) * size + o] * (1 - f) + from[(low + v + 2) * size + o] * f;
-      const len = Math.hypot(at(0, 1, 0, 3, p.positions) - at(0, 0, 0, 3, p.positions), at(0, 1, 2, 3, p.positions) - at(0, 0, 2, 3, p.positions));
-      const slices = Math.max(1, Math.ceil(len / CUT));
-      for (let k = 0; k < slices; k++) {
-        const f0 = k / slices;
-        const f1 = (k + 1) / slices;
-        const fm = (f0 + f1) / 2;
-        const x = (at(0, fm, 0, 3, p.positions) + at(1, fm, 0, 3, p.positions)) / 2;
-        const z = (at(0, fm, 2, 3, p.positions) + at(1, fm, 2, 3, p.positions)) / 2;
-        if (gone(x, z)) {
-          cut = true;
-          continue;
-        }
-        // the slice keeps the quad's own winding
-        const base = pos.length / 3;
-        for (const [v, f] of [[0, f0], [1, f0], [0, f1], [1, f1]]) {
-          pos.push(at(v, f, 0, 3, p.positions), at(v, f, 1, 3, p.positions), at(v, f, 2, 3, p.positions));
-          uv.push(at(v, f, 0, 2, p.uvs), at(v, f, 1, 2, p.uvs));
-        }
-        for (const i of tris) index.push(base + i - low);
-      }
-    }
-    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p;
-  });
-  return { ...d, parts: parts.filter((p) => p.indices.length) };
-}
 
 /** The curbs of the Boulevard and its big cross streets: the right-hand edge of a one-way carriageway, both edges of a two-way road. */
 export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {

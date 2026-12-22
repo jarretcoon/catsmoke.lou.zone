@@ -23,63 +23,20 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, crosswalks, curbLamps, curbSpots, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { clipAcross } from './stripClip.ts';
+import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
+import type { StripTile } from './stripTiles.ts';
+import { blades, crosswalks, curbLamps, curbSpots, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
-/** Three columns (west of the resorts' Boulevard frontage, the Boulevard with S1's width, east to Koval Lane and past it). */
-export const STRIP_X = [-1200, -460, 440, 1300] as const;
-/** Rows from the south: S1's edge to just north of Tropicana Avenue; past Park Avenue and Harmon Avenue; Flamingo Road; Sands Avenue and Spring
- *  Mountain Road; and on past Desert Inn Road, Wynn and Encore. */
-export const STRIP_Z: ReadonlyArray<readonly [number, number]> = [[1450, S1_Z[0]], [600, 1450], [-500, 600], [-1420, -500], [-2200, -1420]];
-const COLUMN = ['west', 'boulevard', 'east'] as const;
-/** North of Encore the Boulevard bends away north-east, so the two rows to Sahara Avenue (z -3200) have their own columns. */
-const NORTH_X = [-1200, -300, 600, 1600, 2200] as const;
-const NORTH_Z: ReadonlyArray<readonly [number, number]> = [[-2800, -2200], [-3400, -2800]];
-const NORTH_COLUMN = ['west', 'middle', 'boulevard', 'east'] as const;
-
-export interface StripTile {
-  id: string;
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-}
-
-const row = (z: readonly [number, number], n: number, xs: readonly number[], names: readonly string[]): StripTile[] =>
-  names.map((name, i) => ({ id: `strip-roads-${name}-${n}`, x0: xs[i], x1: xs[i + 1], z0: z[0], z1: z[1] }));
-
-export const STRIP_TILES: readonly StripTile[] = [
-  ...STRIP_Z.flatMap((z, i) => row(z, i + 1, STRIP_X, COLUMN)),
-  ...NORTH_Z.flatMap((z, i) => row(z, STRIP_Z.length + i + 1, NORTH_X, NORTH_COLUMN)),
-];
+export const STRIP_TILES: readonly StripTile[] = stripTiles(S1_Z[0]);
 
 let loaded: Promise<Chunk[]> | null = null;
 const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
 const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(SOUTH), read(NORTH)]).then(([south, north]) => oneOwner(south, north)));
-
-/** A road that crosses lat 36.112 is carried by both downloads, whole in each: the generator takes each way and each tagged node once. */
-export function oneOwner(first: Chunk[], then: Chunk[]): Chunk[] {
-  const ways = new Set(first.flatMap((c) => c.ways.map((w) => w.id)));
-  const nodes = new Set(first.flatMap((c) => c.nodes.map((n) => n.id)));
-  return [...first, ...then.map((c) => ({ ...c, ways: c.ways.filter((w) => !ways.has(w.id)), nodes: c.nodes.filter((n) => !nodes.has(n.id)) }))];
-}
-
-/** How far past its own edges a tile reads the map. */
-const REACH = 250;
-
-/** The part of the chunks within reach of a tile. The road generator's cost grows with the square of what it is given: all of the south data was
- *  seconds a tile (a freeze each time one streamed in), this is tens of milliseconds, with the same roads out. */
-export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
-  const x0 = tile.x0 - REACH;
-  const x1 = tile.x1 + REACH;
-  const z0 = tile.z0 - REACH;
-  const z1 = tile.z1 + REACH;
-  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => pts.some(([x]) => x >= x0) && pts.some(([x]) => x <= x1) && pts.some(([, z]) => z >= z0) && pts.some(([, z]) => z <= z1);
-  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
-}
 
 export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   const origin = { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 };
