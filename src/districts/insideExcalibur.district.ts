@@ -230,5 +230,5 @@ function hall(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, EXCALIBUR, [hall, casino], { vertices: 350000, geometryMB: 16, canvasMB: 60 });
+  return insideDistrict(registry, EXCALIBUR, [hall, casino], { vertices: 80000, geometryMB: 4, canvasMB: 60 });
 }

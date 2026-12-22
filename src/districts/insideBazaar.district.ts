@@ -43,5 +43,5 @@ function fronts(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, GRAND_BAZAAR, [fronts], { vertices: 60000, geometryMB: 4, canvasMB: 12 });
+  return insideDistrict(registry, GRAND_BAZAAR, [fronts], { vertices: 20000, geometryMB: 2, canvasMB: 12 });
 }

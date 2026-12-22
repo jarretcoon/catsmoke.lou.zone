@@ -20,5 +20,5 @@ function door(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, PARIS, [casino, door], { vertices: 350000, geometryMB: 16, canvasMB: 60 });
+  return insideDistrict(registry, PARIS, [casino, door], { vertices: 90000, geometryMB: 5, canvasMB: 60 });
 }

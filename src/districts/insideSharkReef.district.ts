@@ -32,5 +32,5 @@ function door(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, SHARK_REEF, [shell, buildSharkReefWalkIn, door], { vertices: 200000, geometryMB: 10, canvasMB: 40 });
+  return insideDistrict(registry, SHARK_REEF, [shell, buildSharkReefWalkIn, door], { vertices: 60000, geometryMB: 3, canvasMB: 40 });
 }

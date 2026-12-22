@@ -282,5 +282,5 @@ function door(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, MIRACLE_SHOPS, [hall, shops, door], { vertices: 150000, geometryMB: 8, canvasMB: 30 });
+  return insideDistrict(registry, MIRACLE_SHOPS, [hall, shops, door], { vertices: 20000, geometryMB: 2, canvasMB: 30 });
 }

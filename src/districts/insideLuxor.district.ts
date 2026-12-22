@@ -127,5 +127,5 @@ function entrance(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, LUXOR, [shell, atrium, fronts, entrance], { vertices: 200000, geometryMB: 10, canvasMB: 40 });
+  return insideDistrict(registry, LUXOR, [shell, atrium, fronts, entrance], { vertices: 50000, geometryMB: 3, canvasMB: 40 });
 }
