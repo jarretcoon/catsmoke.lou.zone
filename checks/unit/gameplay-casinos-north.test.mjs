@@ -1,0 +1,84 @@
+// The insides of the casinos north of Flamingo Road (src/gameplay/insides.ts): every room stands within the real building's own outline from the map, under
+// its roof or with a raised piece of roof over it, and no floor Lou walks on is water to the game.
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { INSIDES } from '../../src/gameplay/insides.ts';
+import { localChunks, oneOwner } from '../../src/districts/stripTiles.ts';
+import { createWater } from '../../src/realMap/water.ts';
+import { pathsOf } from '../../src/world/roadgen/paths.ts';
+import * as R from '../../src/world/realScale.ts';
+
+/**
+ * inside: the outlines it stands in (OpenStreetMap ids; or a box [x0, x1, z0, z1] for a part of the building that is not on the map), the building's height,
+ * (to within a metre: some fronts are slanted), the rooms (by their place in the row) that are doorways or stand in front of the building on purpose, the rooms
+ * with their own raised roof, and the rooms a traffic lane runs through on purpose.
+ */
+const STANDS_IN = {
+  'inside-caesars': { of: ['way/115672893'], roof: 13, front: [1], drive: [1] }, // (the porte-cochère)
+  'inside-forum-shops': { of: ['way/34068416'], roof: 17, front: [2] },
+  // (the Doge's Palace, 26 m, stands in front of the outline; the last bit is the end of the canal's arm, which the lobby closes over)
+  'inside-venetian': { of: ['relation/7770314', [193.5, 206.9, -842, -753], [206.8, 214.4, -778.5, -769.8]], roof: 13, front: [1, 2, 3], raised: [0] },
+  'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [3] },
+};
+
+const areas = new Map();
+for (const area of readdirSync('data/osm/areas')) {
+  for (const file of readdirSync(`data/osm/areas/${area}`).filter((f) => /^e[+-]/.test(f))) {
+    for (const a of JSON.parse(readFileSync(`data/osm/areas/${area}/${file}`, 'utf8')).areas) areas.set(a.id, a.polys.map((p) => p.o));
+  }
+}
+const inRing = (x, z, r) => r.reduce((c, [ax, az], i) => {
+  const [bx, bz] = r[(i + r.length - 1) % r.length];
+  return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !c : c;
+}, false);
+const within = (of, x, z) => of.some((o) => (typeof o === 'string' ? areas.get(o).some((r) => inRing(x, z, r)) : x >= o[0] && x <= o[1] && z >= o[2] && z <= o[3]));
+
+for (const [id, s] of Object.entries(STANDS_IN)) {
+  test(`${id}: its rooms are within the real building, and under its roof`, () => {
+    const row = INSIDES.find((i) => i.id === id);
+    const out = [];
+    row.rooms.forEach((r, n) => {
+      if (r.solids || s.front.includes(n)) return;
+      if (!s.raised?.includes(n)) assert.ok(r.y1 <= s.roof + 0.05, `room ${n} is ${r.y1} m high, the building ${s.roof}`);
+      for (let x = r.x0 + 0.3; x < r.x1; x += 0.5) for (let z = r.z0 + 0.3; z < r.z1; z += 0.5) if (![[0, 0], [0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].some(([a, c]) => within(s.of, x + a, z + c))) out.push(`room ${n} (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    });
+    assert.equal(out.length, 0, `${out.length} spots are out of the building: ${out.slice(0, 5).join(', ')} ... ${out.at(-1)}`);
+  });
+}
+
+test('no floor of these insides is water: Lou is never pushed about in a room that stands over a mapped pool', () => {
+  const water = createWater(JSON.parse(readFileSync('public/realwater.json', 'utf8')));
+  const wet = [];
+  for (const id of Object.keys(STANDS_IN)) {
+    for (const r of INSIDES.find((i) => i.id === id).rooms) {
+      if (r.solids) continue;
+      for (let x = r.x0 + 0.5; x < r.x1; x += 0.5) for (let z = r.z0 + 0.5; z < r.z1; z += 0.5) if (water.push(x, 0.05, z, 0.3)) wet.push(`${id} (${x.toFixed(1)}, ${z.toFixed(1)})`);
+    }
+  }
+  assert.deepEqual(wet.slice(0, 8), []);
+});
+
+test('no car drives through a room of these insides, but for the few that stand over a drive on purpose', () => {
+  const read = (area) => readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e[+-]/.test(f)).sort().map((f) => JSON.parse(readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
+  const sets = oneOwner(oneOwner(read('south'), read('strip')), read('strat'));
+  for (const [id, s] of Object.entries(STANDS_IN)) {
+    const { bounds: b, rooms } = INSIDES.find((i) => i.id === id);
+    const area = { id, x0: b.minX - 60, x1: b.maxX + 60, z0: b.minZ - 60, z1: b.maxZ + 60 };
+    const { lanes } = pathsOf({ sets: [{ id: 'south', chunks: localChunks(area, sets) }], cut: [area.x0, area.z0, area.x1, area.z1], ground: { y: R.y } });
+    assert.ok(id === 'inside-encore' || lanes.length > 5, `${id}: the lanes round it were found (${lanes.length})`);
+    for (const l of lanes) {
+      const half = Math.min(l.width / 2, 1.75);
+      for (let k = 0; k + 3 < l.points.length; k += 2) {
+        const [ax, az, bx, bz] = l.points.slice(k, k + 4);
+        const n = Math.ceil(Math.hypot(bx - ax, bz - az) * 2) || 1;
+        for (let q = 0; q <= n; q++) {
+          const x = ax + ((bx - ax) * q) / n;
+          const z = az + ((bz - az) * q) / n;
+          const hit = rooms.findIndex((r, i) => !r.solids && !s.drive?.includes(i) && Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)) < half);
+          assert.equal(hit, -1, `${id}: lane ${l.id} runs through room ${hit} at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});
