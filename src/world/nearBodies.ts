@@ -10,6 +10,11 @@ import type { FarCar } from './carPool';
 export const BODY_M = 30;
 /** The most close bodies of one kind at once. */
 export const PER_BODY = 24;
+/**
+ * A car coming up out of the start of its lane is drawn shrunk, and its district calls it hidden below this size (districtLife.ts,
+ * stripFarTraffic.ts): it has no close body until then, so its far model stays on screen until then too.
+ */
+export const SHOWN_FROM = 0.6;
 
 const nearReach = { value: new THREE.Vector3(0, 0, 0) };
 
@@ -29,7 +34,7 @@ export function givesWay<M extends THREE.Material>(material: M): M {
         '#include <project_vertex>',
         `#include <project_vertex>
 #ifdef USE_INSTANCING
-  if (carLook > 0.5) {
+  if (carLook > 0.5 && length(instanceMatrix[1].xyz) > ${SHOWN_FROM - 0.001}) {
     // the car's origin from the camera, in view space (exact miles from the origin), with the height taken off (worldFrame.ts)
     vec3 c = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = dot(c, viewMatrix[1].xyz);

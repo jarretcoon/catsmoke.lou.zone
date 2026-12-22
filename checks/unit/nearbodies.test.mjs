@@ -1,8 +1,9 @@
 // Close to the camera the far car model gives way to the close-up body: the same cars on both sides of the swap, never both and never neither.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { BODY_M, PER_BODY, createNearBodies, givesWay, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
+import { BODY_M, PER_BODY, SHOWN_FROM, createNearBodies, givesWay, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
 
 const car = (x, look = 0, more = {}) => ({ x, y: 0, z: 0, yaw: 0, color: 0xff0000, look, hidden: false, taken: false, src: { live: true }, ...more });
 const eye = { x: 0, y: 1.6, z: 0 };
@@ -32,6 +33,17 @@ test('the far geometry is marked with its kind and the far material learns to st
   assert.ok(shader.uniforms.nearReach);
   assert.doesNotMatch(shader.vertexShader, /modelMatrix \*/);
   assert.notEqual(m.customProgramCacheKey(), new THREE.MeshStandardMaterial().customProgramCacheKey());
+});
+
+test('a car still growing out of its lane keeps its far model: it has no close body yet', () => {
+  // districts that fade a car in draw it shrunk and call it hidden below a size; the far shader must use the same size
+  for (const f of ['../../src/world/districtLife.ts', '../../src/world/stripFarTraffic.ts']) {
+    const hides = [...fs.readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/\.hidden = [\w.]+ < ([\d.]+);/g)].map((m) => Number(m[1]));
+    assert.deepEqual(hides, [SHOWN_FROM], `${f} hides a fading car below ${hides}`);
+  }
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '' };
+  givesWay(new THREE.MeshStandardMaterial()).onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes(`length(instanceMatrix[1].xyz) > ${SHOWN_FROM - 0.001}`), 'the far model stands aside only for a car drawn that big');
 });
 
 test('the close bodies are drawn only where a car is, in its colour', () => {
