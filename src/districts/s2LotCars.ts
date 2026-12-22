@@ -17,6 +17,7 @@ import { getCarGeos } from '../world/westKit';
 import { carCorners, KIND_LEN_M, KIND_WID_M } from './s2LotCarSelect.ts';
 import type { LotCar } from './s2LotCarSelect.ts';
 import { ABOVE_POOLS } from '../world/drawOrder.ts';
+import { givesWay } from '../world/nearBodies';
 
 /** Cars farther than this from the camera are not drawn (a parked car is 14 pixels at 200 m), and the radius grows with the height of the camera over the ground (an aerial sees the whole lot), up to CAR_CULL_MAX_M. */
 export const CAR_CULL_M = 200;
@@ -28,8 +29,8 @@ export const CAR_H_M = 1.45;
 export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void {
   if (!cars.length) return;
   const geos = getCarGeos();
-  const paintMat = b.res.material(carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 }));
-  const trimMat = b.res.material(new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 }));
+  const paintMat = b.res.material(givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 })));
+  const trimMat = b.res.material(givesWay(new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 })));
   const col = new THREE.Color();
   // a far car is in reach of Lou only while its district is in the world (its mount is in the scene)
   const src: FarSource = {

@@ -7,6 +7,7 @@ import { carPaintMaterial } from './carPaint';
 import { basic, mat, neonSign } from './props';
 import { L0, L1, Merger, canvasTex, prepGeo, v3 } from './southKit';
 import { buildFarCarGeos } from './farCars';
+import { givesWay, tagFar } from './nearBodies';
 import type { FacadeSpec } from './textures';
 
 /** Shared materials, road surfaces, signage, instanced parking lots, and traffic for west Strip / I-15 / Dean Martin Dr. */
@@ -355,6 +356,8 @@ export function getCarGeos() {
   if (sharedCarGeo) return sharedCarGeo;
   // 0: sedan, 1: SUV, 2: cargo van (shaped models, see farCars.ts)
   const { paint, trim } = buildFarCarGeos();
+  paint.forEach((g, k) => tagFar(g, k));
+  trim.forEach((g, k) => tagFar(g, k));
   const pMat = (w: number, h: number, d: number, x: number, y: number, z: number) =>
     prepGeo(new THREE.BoxGeometry(w, h, d).translate(x, y, z));
   const hl = pMat(0.34, 0.14, 0.08, -0.62, 0.62, 2.26);
@@ -398,8 +401,8 @@ export class ParkedLotBuilder {
   emit(b: WorldBuilder, cx: number, cz: number, cullDist = 360): void {
     if (!this.items.length) return;
     const geos = getCarGeos();
-    const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 });
+    const paintMat = givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 }));
+    const trimMat = givesWay(new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 }));
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const pos = new THREE.Vector3();
@@ -495,8 +498,8 @@ export function buildInstancedTraffic(
   if (!cars.length) return;
   registerFarCars(b, cars.map((c) => c.far));
   const geos = getCarGeos();
-  const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
+  const paintMat = givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 }));
+  const trimMat = givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 }));
   const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2cc });
   const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2c22 });
   const grp = new THREE.Group();

@@ -6,6 +6,7 @@ import { getCarGeos } from './westKit';
 import type { DeuceState, TrafficCar } from './strip';
 import { EDGE_FADE, FAR_LANES, RING, WINDOW_MAX, activeCount, brakeLevel, cruiseOf, jamFactor, laneOf, mixOf, seedWindows, takeColor, targetSpeed, windowBounds, windowHalf } from './stripFlow';
 import { ABOVE_POOLS } from './drawOrder.ts';
+import { givesWay } from './nearBodies';
 
 /**
  * The Boulevard's far-car stream: the standing river of cars that real Las Vegas Boulevard is, drawn as instanced far models
@@ -101,8 +102,8 @@ export function createFarTraffic(b: WorldBuilder, deps: Deps): FarTraffic {
   const build = (): void => {
     built = true;
     const geos = getCarGeos();
-    const paintMat = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
+    const paintMat = givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 }));
+    const trimMat = givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 }));
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     // the roof sign of a cab: a lit box on the sedan's roof
     const topGeo = new THREE.BoxGeometry(0.62, 0.2, 0.3);

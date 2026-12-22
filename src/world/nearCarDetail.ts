@@ -1,4 +1,5 @@
-// What the plain car models lack up close: door lines and handles, a chrome surround on the glass, mirrors, plates, lamps and hubs.
+// Close up, the three instanced far models are swapped for whole bodies (nearBodies.ts). The box-built parked cars stay, and get
+// what they lack up close: door lines and handles, a chrome surround on the glass, mirrors, plates, lamps and hubs.
 // The plain models are the far ones (farCars.ts: every lot, the Boulevard's stream, district traffic) and the box-built parked cars
 // (backOfHouse.parkedCar). Their geometry is shared by thousands of instances or baked into districts, so the detail is its own
 // instanced mesh per look, drawn only over the cars within NEAR_M of the camera. At most one extra draw per look, none when no car
@@ -7,11 +8,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
 import { ABOVE_POOLS } from './drawOrder.ts';
+import { createNearBodies, hasBody, nearestByKind } from './nearBodies.ts';
+import { BODIES } from './carShape.ts';
 
 export const NEAR_M = 35;
 /** The most cars of one look that get the detail at once (a garage holds hundreds). */
 export const PER_LOOK = 32;
-
+/** A taxi's roof sign reads from farther off than the rest, so it goes on every taxi this close. */
+export const SIGN_M = 90;
 /** One look's surfaces, metres in the car's own frame: it faces +z with its wheels on y = 0. */
 interface Spec {
   /** x of the body's side wall and of the glass's. */
@@ -37,11 +41,12 @@ interface Spec {
   rear?: [number, number];
 }
 
-/** 0 far sedan, 1 far SUV, 2 far van (farCars.ts), 3 box sedan, 4 box SUV, 5 box pickup (backOfHouse.parkedCar). */
+/** 0 far sedan, 1 far SUV, 2 far van, 3 far pickup (farCars.ts), 4 box sedan, 5 box SUV, 6 box pickup (backOfHouse.parkedCar). */
 export const SPECS: readonly Spec[] = [
   { side: 0.91, glass: 0.788, nose: 2.29, tail: -2.27, plateY: 0.45, belt: 1.04, roof: 1.4, rb: -1.12, rt: -0.82, ft: 0.52, fb: 1.0, doors: [0.95, -0.1, -0.98], sill: 0.45, wheel: { x: 0.92, r: 0.31, z: 1.38 }, head: [2.226, 0.62], rear: [-2.206, 0.78] },
   { side: 0.96, glass: 0.88, nose: 2.42, tail: -2.4, plateY: 0.5, belt: 1.16, roof: 1.68, rb: -2.0, rt: -1.85, ft: 0.65, fb: 1.22, doors: [0.98, -0.1, -0.98], sill: 0.48, wheel: { x: 0.99, r: 0.34, z: 1.4 }, head: [2.326, 0.72], rear: [-2.306, 0.9] },
   { side: 1.0, glass: 1.008, nose: 2.76, tail: -2.76, plateY: 0.55, belt: 1.58, roof: 2.4, rb: 0.55, rt: 0.55, ft: 1.0, fb: 1.75, doors: [1.7, 0.45], sill: 0.55, wheel: { x: 1.03, r: 0.34, z: 1.6 }, head: [2.656, 0.8], rear: [-2.656, 1.1] },
+  { side: 1.02, glass: 0.9, nose: 2.8, tail: -2.8, plateY: 0.62, belt: 1.38, roof: 1.9, rb: -0.66, rt: -0.58, ft: 0.42, fb: 1.06, doors: [1.12, 0.06, -0.72], sill: 0.55, wheel: { x: 1.05, r: 0.41, z: 1.85 } },
   { side: 0.9, glass: 0.8, nose: 2.28, tail: -2.28, plateY: 0.42, belt: 0.95, roof: 1.4, rb: -1.45, rt: -0.82, ft: 0.22, fb: 0.9, doors: [0.92, -0.25, -1.02], sill: 0.42, wheel: { x: 0.98, r: 0.34, z: 1.395 } },
   { side: 0.93, glass: 0.84, nose: 2.43, tail: -2.43, plateY: 0.48, belt: 1.15, roof: 1.71, rb: -2.24, rt: -2.05, ft: 0.55, fb: 1.16, doors: [1.08, 0, -1.1], sill: 0.48, wheel: { x: 0.98, r: 0.34, z: 1.488 } },
   { side: 0.92, glass: 0.85, nose: 2.73, tail: -2.73, plateY: 0.5, belt: 1.13, roof: 1.68, rb: -0.38, rt: -0.34, ft: 0.75, fb: 1.27, doors: [1.3, 0.3, -0.38], sill: 0.5, wheel: { x: 0.98, r: 0.34, z: 1.674 } },
@@ -121,21 +126,60 @@ export function detailGeometry(look: number): THREE.BufferGeometry {
 
 type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'look' | 'hidden' | 'taken' | 'src'>;
 
-/** The cars that get the detail this frame, a list per look, the nearest first where a look has too many. */
-export function pickNear<T extends Car>(cars: readonly T[], eye: { x: number; y: number; z: number }): T[][] {
-  const found: Array<Array<[number, T]>> = SPECS.map(() => []);
-  for (const c of cars) {
+/** The cars that get the detail this frame, per look, the nearest first; where a look has too many, the nearest of them. */
+export function pickNear<T extends Car>(cars: readonly T[], eye: { x: number; y: number; z: number }, into = nearestByKind<T>(SPECS.length, PER_LOOK)) {
+  into.clear();
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i];
     if (c.look === undefined || c.hidden || c.taken || !c.src.live) continue;
     const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2;
-    if (d <= NEAR_M * NEAR_M) found[c.look].push([d, c]);
+    if (d <= NEAR_M * NEAR_M) into.add(c.look, d, c);
   }
-  return found.map((l) => (l.length > PER_LOOK ? l.sort((a, b) => a[0] - b[0]).slice(0, PER_LOOK) : l).map((e) => e[1]));
+  for (let k = 0; k < SPECS.length; k++) if (into.n[k] > PER_LOOK) into.n[k] = PER_LOOK;
+  return into;
+}
+
+/** The roof sign of a taxi: a lit box with TAXI in dark strokes on its front and back, its foot on y = 0. */
+export function taxiSignGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const paint = (color: number, g: THREE.BufferGeometry): void => {
+    const c = new THREE.Color(color);
+    const a = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < a.length; i += 3) a.set([c.r, c.g, c.b], i);
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    parts.push(g);
+  };
+  paint(0xffe27a, new THREE.BoxGeometry(0.68, 0.2, 0.22).translate(0, 0.14, 0));
+  paint(0x15171a, new THREE.BoxGeometry(0.5, 0.05, 0.16).translate(0, 0.025, 0)); // the foot it is clamped on by
+  // strokes as [x, y, x, y] from the middle of a letter 0.1 wide and 0.12 tall
+  const letters: Array<Array<[number, number, number, number]>> = [
+    [[-0.05, 0.06, 0.05, 0.06], [0, 0.06, 0, -0.06]], // T
+    [[-0.05, -0.06, 0, 0.06], [0, 0.06, 0.05, -0.06], [-0.028, -0.015, 0.028, -0.015]], // A
+    [[-0.045, 0.06, 0.045, -0.06], [-0.045, -0.06, 0.045, 0.06]], // X
+    [[0, 0.06, 0, -0.06]], // I
+  ];
+  for (const face of [1, -1]) {
+    letters.forEach((strokes, n) => {
+      const mid = -0.21 + n * 0.14;
+      for (const [ax, ay, bx, by] of strokes) {
+        const g = new THREE.BoxGeometry(Math.hypot(bx - ax, by - ay) + 0.02, 0.024, 0.008).rotateZ(Math.atan2(by - ay, bx - ax));
+        // read from the front the letters run along +x, from behind along -x
+        paint(0x15171a, g.translate(mid + (ax + bx) / 2, 0.14 + (ay + by) / 2, 0).translate(0, 0, 0.114).rotateY(face > 0 ? 0 : Math.PI));
+      }
+    });
+  }
+  for (const g of parts) g.deleteAttribute('uv');
+  const g = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  return g;
 }
 
 /** The instanced meshes, added to `scene`; call `update` once a frame after the cars have moved. */
 export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3, cars: readonly FarCar[]): void } {
+  const bodies = createNearBodies(scene);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 });
   const meshes = SPECS.map((_, look) => {
+    if (hasBody(look)) return null; // these have a whole close-up body instead
     const m = new THREE.InstancedMesh(detailGeometry(look), material, PER_LOOK);
     m.name = `near-car-detail-${look}`;
     m.frustumCulled = false; // its instances are all around the camera
@@ -144,20 +188,46 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
     scene.add(m);
     return m;
   });
+  const sign = new THREE.InstancedMesh(taxiSignGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }), PER_LOOK);
+  sign.name = 'car-taxi-sign';
+  sign.frustumCulled = false;
+  sign.count = 0;
+  scene.add(sign);
+  const signed = nearestByKind<FarCar>(1, PER_LOOK);
   const at = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   const m4 = new THREE.Matrix4();
+  const picked = nearestByKind<FarCar>(SPECS.length, PER_LOOK);
   return {
     update(eye, cars) {
-      const picked = pickNear(cars, eye);
+      bodies.update(eye, cars);
+      pickNear(cars, eye, picked);
+      signed.clear();
+      for (let i = 0; i < cars.length; i++) {
+        const c = cars[i];
+        // the whole-body far kinds only: a box-built parked taxi carries its own sign
+        if (c.kind !== 'taxi' || c.look === undefined || !hasBody(c.look) || c.hidden || c.taken || !c.src.live) continue;
+        const d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
+        if (d <= SIGN_M * SIGN_M) signed.add(0, d, c);
+      }
+      sign.count = Math.min(signed.n[0], PER_LOOK);
+      for (let i = 0; i < sign.count; i++) {
+        const c = signed.lists[0][i];
+        const { rt, ft } = BODIES[c.look!].cab;
+        const along = (rt[0] + ft[0]) / 2;
+        at.set(c.x + Math.sin(c.yaw) * along, c.y + (rt[1] + ft[1]) / 2 + 0.015, c.z + Math.cos(c.yaw) * along);
+        sign.setMatrixAt(i, m4.compose(at, turn.setFromAxisAngle(up, c.yaw), one));
+      }
+      if (sign.count) sign.instanceMatrix.needsUpdate = true;
       for (let look = 0; look < LOOKS; look++) {
         const mesh = meshes[look];
-        const list = picked[look];
-        mesh.count = list.length;
-        if (!list.length) continue;
-        for (let i = 0; i < list.length; i++) {
+        if (!mesh) continue;
+        const list = picked.lists[look], count = picked.n[look];
+        mesh.count = count;
+        if (!count) continue;
+        for (let i = 0; i < count; i++) {
           const c = list[i];
           mesh.setMatrixAt(i, m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one));
         }
