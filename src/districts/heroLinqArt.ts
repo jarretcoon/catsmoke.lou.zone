@@ -141,7 +141,92 @@ function flowers(g: Ctx, w: number, h: number, shift: number): void {
   }
 }
 
-export const SECOND = ['bar', 'diner', 'cafe', 'bowl', 'pub', 'casino', 'candy'] as const;
+/** A beer hall, 256 squares for three and a half metres of height. */
+function tapRoom(g: Ctx, w: number, h: number): void {
+  const wash = g.createLinearGradient(0, 0, 0, h);
+  wash.addColorStop(0, '#2a1a10');
+  wash.addColorStop(0.5, '#5a3820');
+  wash.addColorStop(1, '#24160e');
+  fill(g, wash, 0, 0, w, h);
+  for (let y = 62; y < 150; y += 8) for (let x = -((y / 8) % 2) * 9; x < w; x += 18) fill(g, (x + y * 3) % 5 ? '#6e452a' : '#7d5232', x + 1, y + 1, 16, 6);
+  // the screens, each with a match on
+  for (const [i, c] of ['#2c7a3a', '#28508c', '#2c7a3a', '#8c3a2c'].entries()) {
+    fill(g, '#08090b', 8 + i * 62, 20, 54, 33);
+    fill(g, c, 10 + i * 62, 22, 50, 29);
+    fill(g, 'rgba(255,255,255,0.75)', 10 + i * 62, 46, 50, 3);
+    for (let n = 0; n < 5; n++) fill(g, n % 2 ? '#ffffff' : '#ffd24a', 16 + i * 62 + n * 9, 32 + ((n * 7) % 9), 2, 5);
+  }
+  // the taps: one long steel pipe, a handle and a spout for each
+  fill(g, '#cfd4d8', 0, 104, w, 9);
+  fill(g, '#8d949a', 0, 111, w, 2);
+  const handles = ['#d8362c', '#e9b52c', '#f0ece2', '#2c6a48', '#2a4e92', '#17181b', '#d87a2c'];
+  for (let i = 0; i < 26; i++) {
+    fill(g, handles[(i * 5) % handles.length], 3 + i * 9.8, 84, 5, 20);
+    fill(g, '#dfe3e6', 4.5 + i * 9.8, 113, 2, 9);
+  }
+  for (const x of [24, 118, 208]) fill(g, '#9aa1a6', x, 113, 8, 48);
+  // who pours, and the bar with its glasses
+  for (const [x, c] of [[70, '#17181b'], [168, '#17181b']] as const) person(g, x, 236, 122, c);
+  fill(g, '#3a2010', 0, 166, w, 90);
+  for (let x = 0; x < w; x += 32) fill(g, '#4c2c18', x + 3, 178, 26, 64);
+  fill(g, '#c08a4c', 0, 161, w, 7);
+  for (const [i, x] of [12, 40, 52, 96, 134, 146, 190, 232].entries()) beer(g, x, 161, i % 3 ? 14 : 30);
+  for (const x of [32, 96, 160, 224]) {
+    const glow = g.createRadialGradient(x, 74, 2, x, 74, 34);
+    glow.addColorStop(0, 'rgba(255,226,160,0.95)');
+    glow.addColorStop(0.2, 'rgba(255,190,100,0.4)');
+    glow.addColorStop(1, 'rgba(255,170,80,0)');
+    fill(g, glow, x - 34, 40, 68, 68);
+    fill(g, '#0c0d0f', x - 0.5, 0, 1, 68);
+  }
+}
+
+/** A glass of beer standing on `y`; the tall ones are the half yards the house is named for. */
+function beer(g: Ctx, x: number, y: number, tall: number): void {
+  fill(g, '#e0962a', x, y - tall, tall > 20 ? 5 : 7, tall);
+  fill(g, '#fff6e0', x, y - tall - 3, tall > 20 ? 5 : 7, 4);
+}
+
+/** Four people on stools at two high tables, seen from the side. */
+function highTables(g: Ctx, w: number, h: number): void {
+  const seat = h - 58;
+  const sitter = (x: number, way: 1 | -1, shirt: string, skin: string, hair: string, legs: string) => {
+    const box = (c: string, x0: number, y0: number, bw: number, bh: number, r = 3) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.roundRect(way > 0 ? x + x0 : x - x0 - bw, y0, bw, bh, r);
+      g.fill();
+    };
+    fill(g, '#15161a', x - 9, seat, 18, 4);
+    for (const s of [-7, 5]) fill(g, '#15161a', x + s, seat + 4, 2.5, 54);
+    box(legs, -8, seat - 11, 30, 12, 5);
+    box(legs, 14, seat - 6, 9, 36, 4);
+    box('#f0ece4', 14, seat + 28, 15, 6, 2);
+    box(shirt, -9, seat - 52, 19, 46, 6);
+    box(shirt, -3, seat - 46, 9, 22, 4);
+    box(skin, -1, seat - 27, 27, 6, 3);
+    box(skin, -3, seat - 58, 7, 8, 2);
+    g.fillStyle = hair;
+    g.beginPath();
+    g.ellipse(x - way * 1.5, seat - 67, 10, 11, 0, 0, 7);
+    g.fill();
+    g.fillStyle = skin;
+    g.beginPath();
+    g.ellipse(x + way * 2.5, seat - 65, 7.5, 9.5, 0, 0, 7);
+    g.fill();
+  };
+  for (const [x, a, b] of [[64, ['#2d4a6b', '#e0b08c', '#5a3a22', '#23262e'], ['#b3402c', '#9a6644', '#1b1412', '#4b5f7d']], [190, ['#e9e4da', '#7a4c30', '#1b1412', '#3a4a66'], ['#5a6b4a', '#eac4a2', '#b98a4a', '#2a2c33']]] as const) {
+    fill(g, '#101114', x - 2, h - 78, 4, 76);
+    fill(g, '#101114', x - 14, h - 4, 28, 3);
+    sitter(x - 40, 1, a[0], a[1], a[2], a[3]);
+    sitter(x + 40, -1, b[0], b[1], b[2], b[3]);
+    fill(g, '#8a5a30', x - 24, h - 82, 48, 5);
+    beer(g, x - 16, h - 82, 28);
+    beer(g, x + 8, h - 82, 14);
+  }
+}
+
+export const SECOND = ['bar', 'diner', 'cafe', 'pub', 'casino', 'candy'] as const;
 /** What people wear on a night out. */
 const TOPS = ['#22262e', '#e9e4da', '#7c2431', '#2d4a6b', '#b98a4e', '#5a6b4a', '#c9c2b6', '#4a3350', '#a85a3c', '#33525a'];
 
@@ -434,9 +519,12 @@ export function paintLinq(b: DistrictBuilder): LinqArt {
       interiorPainter(kind, seed, (_c, x, size) => person(g, x, (h / 1.5) * 0.985, 122 + (size - 1) * 24, TOPS[Math.round(x * 7 + size * 100) % TOPS.length]))(spare, w / 1.5, h / 1.5);
     });
   };
-  const kinds: Room[] = ['bar', 'diner', 'candy', 'shop', 'cafe', 'bowl', 'ice', 'hats', 'pizza', 'sweets', 'pub', 'casino'];
+  const kinds: Exclude<Room, 'tap'>[] = ['bar', 'diner', 'candy', 'shop', 'cafe', 'bowl', 'ice', 'hats', 'pizza', 'sweets', 'pub', 'casino'];
   for (const [i, kind] of kinds.entries()) add(kind, kind, 91 + i * 17);
   add('upper', 'upper', 7);
+  // Yard House: the long bar with its row of taps, screens over it, and people sitting at high tables
+  r.add('tap', 384, 384, (g, w, h) => (g.scale(1.5, 1.5), tapRoom(g, w / 1.5, h / 1.5)));
+  people.add('tap', 384, 384, (g, w, h) => (g.scale(1.5, 1.5), highTables(g, w / 1.5, h / 1.5)));
   // the rooms seen most often have a second evening, with other people in it
   for (const [i, kind] of SECOND.entries()) add(`${kind}2`, kind, 407 + i * 23);
   const rooms = r.paint(b);

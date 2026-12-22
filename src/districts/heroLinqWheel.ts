@@ -9,9 +9,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { viewer } from '../world/builder.ts';
 import { CABINS, HUB_Y, RADIUS_M } from './heroLinqFacts.ts';
-import { ORIGIN, pic } from './heroLinqKit.ts';
+import { ORIGIN, paint, pic } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
-import { lit, std } from './heroParisKit.ts';
 
 const CABIN_R = 3.35;
 const RIM_R = 72.5;
@@ -34,17 +33,17 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export function buildWheel(q: LinqKit, cx: number, cz: number): void {
   const { b } = q;
   const mat = {
-    white: lit(b, { color: 0xeef0f4, emissive: 0x8a96c0, roughness: 0.5, metalness: 0.25 }, 0, 0.28),
-    cable: std(b, { color: 0xc6ced8, roughness: 0.5, metalness: 0.5 }),
-    led: lit(b, { color: 0xdde4ff, roughness: 0.5 }, 0.05, 1.7),
-    shell: lit(b, { color: 0xe9e8e4, emissive: 0x8a96c0, roughness: 0.35, metalness: 0.15 }, 0, 0.2),
-    glass: lit(b, { color: 0x2c4350, roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.66, depthWrite: false }, 0, 0.1),
-    pane: std(b, { color: 0x2b2f35, roughness: 0.2, metalness: 0.4 }),
-    inside: lit(b, { color: 0xd9dde4, emissive: 0xffe6c4, roughness: 0.8 }, 0.05, 0.75),
-    wall: std(b, { color: 0x5e646d, roughness: 0.6, metalness: 0.15 }),
-    grey: std(b, { color: 0x868c95, roughness: 0.7, metalness: 0.1 }),
-    clear: std(b, { color: 0xb9d6e4, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
-    floor: std(b, { color: 0x6c7078, roughness: 0.85 }),
+    white: paint(b, { color: 0xeef0f4, emissive: 0x8a96c0, roughness: 0.5, metalness: 0.25 }, 0, 0.28),
+    cable: paint(b, { color: 0xc6ced8, roughness: 0.5, metalness: 0.5 }),
+    led: paint(b, { color: 0xdde4ff, roughness: 0.5 }, 0.05, 1.7),
+    shell: paint(b, { color: 0xe9e8e4, emissive: 0x8a96c0, roughness: 0.35, metalness: 0.15 }, 0, 0.2),
+    glass: paint(b, { color: 0x2c4350, roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.66, depthWrite: false }, 0, 0.1),
+    pane: paint(b, { color: 0x2b2f35, roughness: 0.2, metalness: 0.4 }),
+    inside: paint(b, { color: 0xd9dde4, emissive: 0xffe6c4, roughness: 0.8 }, 0.05, 0.75),
+    wall: paint(b, { color: 0x5e646d, roughness: 0.6, metalness: 0.15 }),
+    grey: paint(b, { color: 0x868c95, roughness: 0.7, metalness: 0.1 }),
+    clear: paint(b, { color: 0xb9d6e4, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+    floor: paint(b, { color: 0x6c7078, roughness: 0.85 }),
   };
 
   // ---- what turns: rim, light ring, cables, cabin arms

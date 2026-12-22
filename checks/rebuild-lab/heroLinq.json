@@ -37,5 +37,7 @@
   {"id":"linq-end-night","time":"night","at":[334,1.6,-303],"look":[360,6,-305],"fov":66},
   {"id":"linq-pane-day","time":"day","at":[203,1.1,-298.6],"look":[206.5,2,-305],"fov":60},
   {"id":"linq-pane-night","time":"night","at":[201,1.1,-299.4],"look":[206.5,2,-305],"fov":60},
-  {"id":"linq-hall-back-day","time":"day","at":[440,3,-250],"look":[405,14,-296],"fov":72}
+  {"id":"linq-hall-back-day","time":"day","at":[440,3,-250],"look":[405,14,-296],"fov":72},
+  { "id": "linq-yard-day", "time": "day", "at": [331, 1.5, -307.5], "look": [338, 2.3, -315.4], "fov": 62 },
+  { "id": "linq-yard-night", "time": "night", "at": [331, 1.5, -307.5], "look": [338, 2.3, -315.4], "fov": 62 }
 ] }
