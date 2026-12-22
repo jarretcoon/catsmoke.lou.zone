@@ -1,8 +1,8 @@
 // Close to the camera a far car model (farCars.ts) gives way to the close-up body (carShape.ts). The far meshes stay as they are
 // and belong to their districts: their shader simply draws nothing for a car within reach, and the close bodies are drawn there instead,
-// one instanced mesh a kind. No district has to know which of its cars is close.
+// all of them in one batched draw: each car there picks its body's shape. No district has to know which of its cars is close.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carPaintMaterial } from './carPaint.ts';
 import { BODIES, carShape } from './carShape.ts';
 import { ABOVE_POOLS } from './drawOrder.ts';
@@ -161,18 +161,12 @@ export function bodyMaterial(): THREE.MeshPhysicalMaterial {
   const m = carPaintMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.32, metalness: 0.5 });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float carPart;\nattribute float carBody;\nattribute vec2 carShow;\nvarying float vCarPart;')
-      // a kind's mesh holds its simple body and, for a cab, the cab's: each car shows one; a parked car has no driver
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-  if (abs(carBody - carShow.x) > 0.5 || (carPart > 3.5 && carPart < 4.5 && carShow.y < 0.5)) transformed = vec3(0.0);`,
-      )
+      .replace('#include <common>', '#include <common>\nattribute float carPart;\nvarying float vCarPart;')
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
   vCarPart = carPart;
-#ifdef USE_INSTANCING_COLOR
+#ifdef USE_BATCHING_COLOR
   if (carPart > 0.5) vColor.rgb = color.rgb;
 #endif`,
       );
@@ -189,59 +183,80 @@ export function bodyMaterial(): THREE.MeshPhysicalMaterial {
   return m;
 }
 
-/** The close bodies' meshes, added to `scene`; call `update` once a frame after the cars have moved. */
+/** The shape without the driver's triangles: the car parked. */
+function driverless(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const part = g.attributes.carPart, keep: number[] = [];
+  for (let i = 0; i < part.count; i += 3) if (part.getX(i) !== PART.driver) keep.push(i, i + 1, i + 2);
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes) as Array<[string, THREE.BufferAttribute]>) {
+    const size = a.itemSize, data = new Float32Array(keep.length * size);
+    keep.forEach((v, i) => {
+      for (let c = 0; c < size; c++) data[i * size + c] = a.array[v * size + c];
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(data, size));
+  }
+  return out;
+}
+
+/** The close bodies, one batched mesh added to `scene`; call `update` once a frame after the cars have moved. */
 export function createNearBodies(scene: THREE.Scene, shaped: ShapedBodies = {}): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
-  const material = bodyMaterial();
-  const kinds = BODIES.map((_, look) => {
-    if (!hasBody(look)) return null;
-    let geometry = oneBody(carShape(look));
-    geometry.setAttribute('carBody', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
-    if (look === 0 && shaped.cab) {
-      const cab = shaped.cab(), simple = geometry;
-      cab.setAttribute('carBody', new THREE.BufferAttribute(new Float32Array(cab.attributes.position.count).fill(1), 1));
-      geometry = mergeGeometries([simple, cab], false)!;
-      simple.dispose();
-      cab.dispose();
-    }
-    geometry.setAttribute('carShow', new THREE.InstancedBufferAttribute(new Float32Array(PER_BODY * 2), 2));
-    const mesh = new THREE.InstancedMesh(geometry, material, PER_BODY);
-    mesh.name = `near-car-body-${look}`;
-    mesh.frustumCulled = false; // its instances are all around the camera
-    mesh.count = 0; // nothing near: nothing drawn
-    mesh.renderOrder = ABOVE_POOLS;
-    mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // the colour buffer exists from the start (a late one would change the shader)
-    scene.add(mesh);
-    return mesh;
-  });
+  // every shape a car can show: each kind's simple body, then the cab driven and the cab parked. Indexed, so a shared corner is shaded once
+  const shapes: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry): number => {
+    shapes.push(mergeVertices(g));
+    g.dispose();
+    return shapes.length - 1;
+  };
+  const simple = BODIES.map((_, look) => (hasBody(look) ? add(oneBody(carShape(look))) : -1));
+  let cabDriven = -1, cabParked = -1;
+  if (shaped.cab) {
+    const cab = shaped.cab();
+    cabParked = add(driverless(cab));
+    cabDriven = add(cab);
+  }
+  const most = PER_BODY * simple.filter((id) => id >= 0).length;
+  const count = (f: (g: THREE.BufferGeometry) => number): number => shapes.reduce((n, g) => n + f(g), 0);
+  const mesh = new THREE.BatchedMesh(most, count((g) => g.attributes.position.count), count((g) => g.index!.count), bodyMaterial());
+  const ids = shapes.map((g) => mesh.addGeometry(g));
+  for (const g of shapes) g.dispose(); // the batch holds its own copy
+  const colour = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < most; i++) {
+    mesh.setVisibleAt(mesh.addInstance(ids[0]), false);
+    mesh.setColorAt(i, colour); // the colour buffer exists from the start (a late one would change the shader)
+  }
+  mesh.name = 'near-car-bodies';
+  mesh.frustumCulled = false; // its instances are all around the camera (each is culled on its own)
+  mesh.visible = false; // nothing near: nothing drawn
+  mesh.renderOrder = ABOVE_POOLS;
+  scene.add(mesh);
   const at = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   const m4 = new THREE.Matrix4();
-  const colour = new THREE.Color();
   const picked = nearestByKind<Car>(BODIES.length, PER_BODY);
+  let shown = 0;
   return {
     update(eye, cars) {
       const { lists, n, reach } = pickBodies(cars, eye, picked);
       nearReach.value.set(reach[0], reach[1], reach[2], reach[3]);
-      for (let look = 0; look < kinds.length; look++) {
-        const mesh = kinds[look], list = lists[look], count = n[look];
-        if (!mesh) continue;
-        mesh.count = count;
-        if (!count) continue;
-        const show = mesh.geometry.attributes.carShow;
-        for (let i = 0; i < count; i++) {
-          const c = list[i];
+      let used = 0;
+      for (let look = 0; look < simple.length; look++) {
+        if (simple[look] < 0) continue;
+        for (let i = 0; i < n[look]; i++, used++) {
+          const c = lists[look][i];
+          const cab = c.kind === 'taxi' && look === 0 && cabDriven >= 0;
+          mesh.setGeometryIdAt(used, ids[cab ? (c.manned ? cabDriven : cabParked) : simple[look]]);
           m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one);
-          mesh.setMatrixAt(i, m4);
-          const cab = c.kind === 'taxi' && look === 0 && !!shaped.cab;
-          mesh.setColorAt(i, colour.setHex(cab ? CAB_PAINT : c.color));
-          show.setXY(i, cab ? 1 : 0, c.manned ? 1 : 0);
+          mesh.setMatrixAt(used, m4);
+          mesh.setColorAt(used, colour.setHex(cab ? CAB_PAINT : c.color));
+          mesh.setVisibleAt(used, true);
         }
-        mesh.instanceMatrix.needsUpdate = true;
-        show.needsUpdate = true;
-        mesh.instanceColor!.needsUpdate = true;
       }
+      for (let i = used; i < shown; i++) mesh.setVisibleAt(i, false);
+      shown = used;
+      mesh.visible = used > 0;
+      mesh.userData.shown = used; // the slots in use, the nearest of each kind first (tests and probes)
     },
   };
 }

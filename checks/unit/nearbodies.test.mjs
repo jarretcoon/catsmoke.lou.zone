@@ -60,18 +60,31 @@ test('a car still growing out of its lane keeps its far model: it has no close b
   assert.ok(shader.vertexShader.includes(`length(instanceMatrix[1].xyz) > ${SHOWN_FROM - 0.001}`), 'the far model stands aside only for a car drawn that big');
 });
 
-test('the close bodies are drawn only where a car is, in its colour', () => {
+/** What the batch draws just now: for each slot in use, its shape, colour and x. */
+const drawn = (scene) => {
+  const m = scene.getObjectByName('near-car-bodies'), c = new THREE.Color(), at = new THREE.Matrix4();
+  if (!m.visible) return [];
+  return Array.from({ length: m.userData.shown }, (_, i) => {
+    assert.equal(m.getVisibleAt(i), true);
+    m.getColorAt(i, c);
+    m.getMatrixAt(i, at);
+    return { shape: m.getGeometryIdAt(i), colour: c.getHex(), x: at.elements[12] };
+  });
+};
+
+test('the close bodies are one draw, only where a car is, in its colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  assert.equal(scene.children.length, 3, 'one draw for each of three kinds; the van keeps its far model');
-  near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
-  const drawn = scene.children.filter((m) => m.count > 0);
-  assert.deepEqual(drawn.map((m) => m.name), ['near-car-body-1']);
-  const c = new THREE.Color();
-  scene.getObjectByName('near-car-body-1').getColorAt(0, c);
-  assert.equal(c.getHex(), 0x00ff00);
+  assert.equal(scene.children.length, 1, 'one batch for every kind; the van keeps its far model');
+  near.update(eye, [car(5, 1, { color: 0x00ff00 }), car(8, 0), car(9, 3)]);
+  assert.deepEqual(drawn(scene).map((d) => d.x), [8, 5, 9]);
+  assert.equal(new Set(drawn(scene).map((d) => d.shape)).size, 3, 'each kind has its own shape');
+  assert.equal(drawn(scene)[1].colour, 0x00ff00);
+  near.update(eye, [car(5, 1)]);
+  assert.equal(drawn(scene).length, 1);
+  assert.equal(scene.children[0].getVisibleAt(2), false, 'the slots left over show nothing');
   near.update(eye, []);
-  assert.equal(scene.children.filter((m) => m.count > 0).length, 0);
+  assert.equal(scene.children[0].visible, false);
 });
 
 test('one geometry holds paint, trim and glass, and only the paint takes the colour of the car', () => {
@@ -117,39 +130,33 @@ test('the close bodies are drawn over the lamp glow, so their wheels are not was
   for (const m of scene.children) assert.ok(m.renderOrder >= ABOVE_POOLS, `${m.name} at ${m.renderOrder}`);
 });
 
-/** A stand-in for the body nearModels.ts hands in: the real one needs the drivable car, so a browser. */
+/** A stand-in for the body nearModels.ts hands in: the real one needs the drivable car, so a browser. Its last face is the driver. */
 const fakeCab = () => {
   const g = new THREE.BoxGeometry(1.7, 1.5, 4.6).toNonIndexed(), n = g.attributes.position.count;
   g.deleteAttribute('uv');
   g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  g.setAttribute('carPart', new THREE.BufferAttribute(new Float32Array(n), 1));
+  g.setAttribute('carPart', new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => (i < n - 6 ? 0 : 4)), 1));
   return g;
 };
 
-test('a cab wears its own body in the same draw, and only a moving car has a driver', () => {
+test('a cab wears its own shape in the same draw, and only a moving one has a driver', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene, { cab: fakeCab });
-  assert.equal(scene.children.length, 3, 'no draw more for the cab');
-  const mesh = scene.getObjectByName('near-car-body-0'), g = mesh.geometry, body = g.attributes.carBody.array;
-  assert.deepEqual([...new Set(body)], [0, 1], 'the saloon and the cab, one after the other');
-  assert.equal(body.filter((v) => v === 1).length, 36);
-  near.update(eye, [car(5, 0, { kind: 'taxi', manned: true }), car(9, 0, { kind: 'sedan' })]);
-  assert.deepEqual([...g.attributes.carShow.array.slice(0, 4)], [1, 1, 0, 0]);
-  const c = new THREE.Color();
-  mesh.getColorAt(0, c);
-  assert.equal(c.getHex(), 0xeb9a1c, 'the yellow of the cab Lou can take');
-  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <color_vertex>', fragmentShader: '' };
-  mesh.material.onBeforeCompile(shader);
-  assert.match(shader.vertexShader, /abs\(carBody - carShow\.x\) > 0\.5/);
+  assert.equal(scene.children.length, 1, 'no draw more for the cab');
+  near.update(eye, [car(5, 0, { kind: 'taxi', manned: true }), car(7, 0, { kind: 'taxi' }), car(9, 0, { kind: 'sedan' })]);
+  const [driven, parked, sedan] = drawn(scene);
+  assert.equal(new Set([driven.shape, parked.shape, sedan.shape]).size, 3);
+  const mesh = scene.children[0], range = (id) => mesh.getGeometryRangeAt(id);
+  assert.equal(range(driven.shape).indexCount - range(parked.shape).indexCount, 6, 'the parked cab is the same without the driver');
+  assert.deepEqual([driven.colour, parked.colour, sedan.colour], [0xeb9a1c, 0xeb9a1c, 0xff0000], 'the yellow of the cab Lou can take');
   assert.equal(mesh.material.alphaToCoverage, true, 'the glass lets the cabin through without a second draw');
 });
 
 test('without the drivable cab a cab keeps the plain body in its own colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  near.update(eye, [car(5, 0, { kind: 'taxi', color: 0xf2c230, manned: true })]);
-  const mesh = scene.getObjectByName('near-car-body-0'), c = new THREE.Color();
-  mesh.getColorAt(0, c);
-  assert.equal(c.getHex(), 0xf2c230);
-  assert.equal(mesh.geometry.attributes.carShow.getX(0), 0);
+  near.update(eye, [car(5, 0, { kind: 'taxi', color: 0xf2c230, manned: true }), car(9, 0)]);
+  const [cab, sedan] = drawn(scene);
+  assert.equal(cab.shape, sedan.shape);
+  assert.equal(cab.colour, 0xf2c230);
 });
