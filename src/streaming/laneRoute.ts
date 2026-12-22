@@ -71,7 +71,7 @@ export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most 
     for (const lane of [g.lane.left, g.lane.right]) {
       if (!lane) continue;
       for (const h of lane.segs) {
-        if (h.link || h.inner || h.closed || h.len < 30) continue;
+        if (h.link || h.inner || h.closed || !h.alive || h.len < 30) continue;
         const k = (h.pts.length >> 2) * 2; // a point about half way
         const at = alongside(g, h.pts[k], h.pts[k + 1]);
         if (at < 0 || (stand && at > stand.s - 15)) continue;

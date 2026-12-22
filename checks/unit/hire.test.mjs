@@ -73,3 +73,28 @@ test('every place on the list has a curb where a car can let him out', () => {
     assert.ok(curb && curb.d < 90, `${p.name}: ${curb ? `the nearest counts as ${curb.d.toFixed(0)} m` : 'none'}`);
   }
 });
+
+test('a long ride keeps to its way: past the turn at Sands Avenue without going round again', () => {
+  // it used to count on a lane that ends there, never got across, and was carried off the Boulevard: 760 m further to go, at every ride south from Caesars
+  const [x, z] = [-10, -300];
+  const sim = makeSim(netRound(x, z, 1300), { seed: 1, cap: 427, buses: 4, hire: 3, radius: 420 });
+  sim.busy = 1;
+  sim.fill(x, z, 100);
+  const c = sim.hire0;
+  sim.send(c, x, z);
+  for (let i = 0; i < 30 * 300 && sim.atStop[c] < 0; i++) sim.step(x, z);
+  assert.ok(sim.atStop[c] >= 0, 'it came');
+  assert.ok(sim.guide(c, -20, 2800));
+  let least = sim.toGo(c);
+  const start = least;
+  let round = 0;
+  for (let i = 0; i < 30 * 500 && sim.state[c] === 1; i++) {
+    sim.pose(c, 0, at);
+    sim.step(at.x, at.z);
+    const to = sim.toGo(c);
+    least = Math.min(least, to);
+    round = Math.max(round, to - least);
+  }
+  assert.ok(round < 150, `${round.toFixed(0)} m further to go than before`);
+  assert.ok(start - least > 700, `it got ${(start - least).toFixed(0)} m nearer`);
+});
