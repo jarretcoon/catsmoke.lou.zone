@@ -10,6 +10,7 @@ import { createLaneIndex } from '../world/laneBoxes.ts';
 import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { pavedLines } from '../world/roadgen/build.ts';
 import { openLanes } from './laneOpenings.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -32,11 +33,43 @@ export interface Lanes {
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
+  /** Whether pavement (any road on the ground, car park aisles too, whichever district draws it) comes within `reach` of (x, z), world metres. */
+  paved(x: number, z: number, reach?: number): boolean;
+}
+
+/** Thick lines filed under the squares they can reach (no road is wider than a square). */
+function pavementIndex() {
+  const CELL = 40;
+  const cells = new Map<string, number[][]>();
+  return {
+    add(lines: number[][]) {
+      for (const s of lines) {
+        const [ax, az, bx, bz, half] = s;
+        for (let i = Math.floor((Math.min(ax, bx) - half - 2) / CELL); i <= Math.floor((Math.max(ax, bx) + half + 2) / CELL); i++) {
+          for (let j = Math.floor((Math.min(az, bz) - half - 2) / CELL); j <= Math.floor((Math.max(az, bz) + half + 2) / CELL); j++) {
+            const list = cells.get(`${i},${j}`);
+            if (list) list.push(s);
+            else cells.set(`${i},${j}`, [s]);
+          }
+        }
+      }
+    },
+    near(x: number, z: number, reach: number): boolean {
+      return !!cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some(([ax, az, bx, bz, half]) => {
+        const dx = bx - ax;
+        const dz = bz - az;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - ax - dx * t, z - az - dz * t) < half + reach;
+      });
+    },
+  };
 }
 
 function lanesFrom(sets: Chunk[]): Lanes {
   const index = createLaneIndex();
   const done = new Set<string>();
+  const asphalt = pavementIndex();
+  const laid = new Set<string>();
   const work = (area: StripTile, over: number): boolean => {
     if (done.has(area.id)) return false;
     done.add(area.id);
@@ -56,6 +89,14 @@ function lanesFrom(sets: Chunk[]): Lanes {
     return out;
   };
   return {
+    paved(x, z, reach = 0.3) {
+      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) {
+        if (laid.has(area.id)) continue;
+        laid.add(area.id);
+        asphalt.add(pavedLines([{ id: 'south', chunks: localChunks(area, sets) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+      }
+      return asphalt.near(x, z, reach);
+    },
     *keepClear(b) {
       for (const c of b.colliders) for (const [area, over] of under(c.minX, c.maxX, c.minZ, c.maxZ)) if (work(area, over)) yield 'lanes';
       b.mount.updateMatrixWorld(true);

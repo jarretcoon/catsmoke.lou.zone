@@ -209,7 +209,8 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
     guard(...track.beside(a, side * back), ...track.beside(c, side * back), gap);
   }
   for (const s of [s0 + 0.08, s1 - 0.08]) guard(...track.beside(s, side * SCREEN), ...track.beside(s, side * back), gap);
-  for (let s = s0; s <= s1 + 0.01; s += 0.36) solid(...track.beside(s, side * SCREEN), 0.2, floor, floor + 2.2, true);
+  // solid up to the roof, not only over the doors: the camera stays on the platform with him, or it looks at the train's far side
+  for (let s = s0; s <= s1 + 0.01; s += 0.36) solid(...track.beside(s, side * SCREEN), 0.2, floor, floor + CANOPY, true);
   if (land) {
     const [lx, lz] = land.landing;
     const turn = Math.atan2(st.ux, st.uz);

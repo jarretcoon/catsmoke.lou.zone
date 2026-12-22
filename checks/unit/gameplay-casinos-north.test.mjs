@@ -19,11 +19,15 @@ const STANDS_IN = {
   'inside-forum-shops': { of: ['way/34068416'], roof: 17, front: [2] },
   // (the Doge's Palace, 26 m, stands in front of the outline; the last bit is the end of the canal's arm, which the lobby closes over)
   'inside-venetian': { of: ['relation/7770314', [193.5, 206.9, -842, -753], [206.8, 214.4, -778.5, -769.8]], roof: 13, front: [1, 2, 3], raised: [0] },
-  'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [3] },
+  'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [4] },
+  // (the bar; then its terrace over the lake, with rounded corners, and the lake itself: these two are open air over water. The small box is a notch by the bar's corner)
+  'inside-wynn-lake': { of: ['way/111322055', [531.4, 532.4, -1262.8, -1262]], roof: 17, front: [1, 2, 3, 4], lake: [1, 2, 3, 4] },
   'inside-palazzo': { of: ['way/180584269'], roof: 18, front: [2] },
   'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
   'inside-harrahs': { of: ['way/128622185'], roof: 16, front: [1, 2, 3] },
-  'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428'], roof: 12, front: [3, 4], raised: [0] },
+  'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428', 'way/310585854'], roof: 12, front: [3, 4], raised: [0] },
+  // (the hall to the garden runs on under the towers; the garden's passage starts at the towers' north wall)
+  'inside-flamingo-garden': { of: ['way/115766957', 'way/310585854', 'way/115766962'], roof: 8, front: [1] },
   'inside-fontainebleau': { of: ['way/134068317', 'way/134068318', 'way/543641007'], roof: 28, front: [1, 2] },
   'inside-resorts': { of: ['way/972129019'], roof: 22, front: [1, 2], raised: [0] },
   'inside-slots': { of: ['way/180250495'], roof: 8, front: [1] },
@@ -68,12 +72,19 @@ test('no floor of these insides is water: Lou is never pushed about in a room th
   const water = createWater(JSON.parse(readFileSync('public/realwater.json', 'utf8')));
   const wet = [];
   for (const id of Object.keys(STANDS_IN)) {
-    for (const r of INSIDES.find((i) => i.id === id).rooms) {
-      if (r.solids) continue;
+    for (const [n, r] of INSIDES.find((i) => i.id === id).rooms.entries()) {
+      if (r.solids || STANDS_IN[id].lake?.includes(n)) continue;
       for (let x = r.x0 + 0.5; x < r.x1; x += 0.5) for (let z = r.z0 + 0.5; z < r.z1; z += 0.5) if (water.push(x, 0.05, z, 0.3)) wet.push(`${id} (${x.toFixed(1)}, ${z.toFixed(1)})`);
     }
   }
   assert.deepEqual(wet.slice(0, 8), []);
+  // the terrace over the Wynn's lake and the walk along its shore
+  for (let x = 515; x < 531; x += 0.5) for (let z = -1282.6; z < -1263.2; z += 0.5) {
+    const [dx, dz] = [Math.max(0, 521.1 - x), Math.max(0, Math.abs(z + 1272.95) - 3.55)];
+    if (Math.hypot(dx, dz) < 6.1) assert.ok(!water.push(x, 0.35, z, 0.3), `the terrace is dry at (${x}, ${z})`);
+  }
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(!water.push(516.9 - 5.8 * t, 0.3, -1263.4 + 19 * t, 0.3), `the walk along the lake is dry at ${t.toFixed(2)}`);
+  assert.ok(water.push(505, 0.05, -1273, 0.3), 'and the lake is water');
 });
 
 test('no car drives through a room of these insides, but for the few that stand over a drive on purpose', () => {
@@ -83,7 +94,7 @@ test('no car drives through a room of these insides, but for the few that stand 
     const { bounds: b, rooms } = INSIDES.find((i) => i.id === id);
     const area = { id, x0: b.minX - 60, x1: b.maxX + 60, z0: b.minZ - 60, z1: b.maxZ + 60 };
     const { lanes } = pathsOf({ sets: [{ id: 'south', chunks: localChunks(area, sets) }], cut: [area.x0, area.z0, area.x1, area.z1], ground: { y: R.y } });
-    assert.ok(id === 'inside-encore' || lanes.length > 5, `${id}: the lanes round it were found (${lanes.length})`);
+    assert.ok(id === 'inside-encore' || id === 'inside-flamingo-garden' || id === 'inside-wynn-lake' || lanes.length > 5, `${id}: the lanes round it were found (${lanes.length})`);
     for (const l of lanes) {
       const half = Math.min(l.width / 2, 1.75);
       for (let k = 0; k + 3 < l.points.length; k += 2) {
