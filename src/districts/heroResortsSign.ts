@@ -36,9 +36,20 @@ const PAGES: LedPage[] = [
   show({ bg: ['#8a1a10', '#2a0604'], art: 'plate', ink: '#ffe0a0', head: ['FUHU'], sub: 'ASIAN KITCHEN', move: 'drift', change: 'wipe' }),
 ];
 
-/** The giant screen, 420 ft by 330: `g` is the wing's own curve, its uv running over the picture. */
+/** What each page fades to at its foot. */
+const FOOT = ['#5a0612', '#c81e7a', '#0a3a6a', '#10041e', '#2a0604'];
+
+/** The giant screen, 420 ft by 330: `g` is the wing's own curve, its uv running over the picture. The casino hides the lowest third from the street, so
+ * the pages keep to what is above it. */
 export function giantScreen(b: DistrictBuilder, g: THREE.BufferGeometry, wide: number, high: number): void {
-  led(b, { w: wide, h: high, px: 640 / Math.max(wide, high), hold: 8, pages: PAGES }).on(g);
+  led(b, { w: wide, h: high, px: 640 / Math.max(wide, high), hold: 8, pages: PAGES.map((p, i): LedPage => ({
+    ...p,
+    paint: (c, w, h) => {
+      p.paint(c, w, h * 0.72);
+      c.fillStyle = FOOT[i];
+      c.fillRect(0, h * 0.72, w, h * 0.28);
+    },
+  })) }).on(g);
 }
 
 /** White names cut from sheet: script or capitals. */

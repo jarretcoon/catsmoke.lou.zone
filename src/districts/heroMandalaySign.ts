@@ -77,8 +77,8 @@ export function* mandalaySign(b: DistrictBuilder, ox: number, oz: number): Gener
   box(pale, w, 0.3, d, h - 0.85);
   pale.add(new THREE.CylinderGeometry(0.5, Math.SQRT1_2, 0.7, 4, 1).rotateY(Math.PI / 4).scale(w - 0.8, 1, d - 0.8), x, h - 0.2, z);
   for (const v of [-1, 1]) box(dark, w - 2.4, 11, 0.2, 6, 0, v * (d / 2 - 0.22));
-  stone.mesh(b, solid(b, 0xb9ac96, 0.9), true);
-  pale.mesh(b, solid(b, 0xd8cdb8, 0.85), true);
+  stone.mesh(b, glowing(b, 0xb9ac96, 0xffca88, 0.2), true); // floodlit from the garden
+  pale.mesh(b, glowing(b, 0xd8cdb8, 0xffd49a, 0.28), true);
   dark.mesh(b, glowing(b, 0x14161a, 0x101418, 0.3));
   b.collider(x - w / 2 - 0.8, x + w / 2 + 0.8, z - d / 2 - 0.8, z + d / 2 + 0.8, 0, 1.5, true);
   b.collider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, 1.5, h, true);

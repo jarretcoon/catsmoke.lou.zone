@@ -93,8 +93,8 @@ function* front(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   }
   red.mesh(b, glowing(b, 0xa8262c, 0xd02a30, 0.5));
   cream.mesh(b, glowing(b, 0xe8ddc0, 0xffd590, 0.5));
-  bulbs.mesh(b, glowing(b, 0xfff0c0, 0xffd46a, 2.2, 0.15));
-  board(b, 22, 2.6, x - 6.8, y0 + 8.9, -497, -Math.PI / 2, 14, (c, w, h) => {
+  bulbs.mesh(b, glowing(b, 0xfff0c0, 0xffd46a, 1.1, 0.15));
+  board(b, 17, 2.4, x - 6.8, y0 + 8.9, -455, -Math.PI / 2, 14, (c, w, h) => {
     c.fillStyle = '#2a0f3c';
     c.fillRect(0, 0, w, h);
     words(c, 'CARNAVAL COURT', w / 2, h * 0.55, w * 0.95, h * 0.8, '700 #px Georgia, serif', '#ffd46a');

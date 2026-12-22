@@ -453,7 +453,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
     const t = faceTexture(back);
     t.anisotropy = 8;
     const m = ownedStd({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.55 });
-    b.nightGlow(m, 0.0, real ? 0.72 : 0.5);
+    b.nightGlow(m, 0.0, real ? 0.36 : 0.5);
     return m;
   };
   // The cabinet: gold-painted sheet-metal sides
@@ -469,7 +469,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   // Seven silver dollars across the top (front face only; from the north you see the backs of the outer ones)
   const atlas = coinAtlas(real);
   const coinFace = ownedStd({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35, metalness: 0.25 });
-  b.nightGlow(coinFace, 0.0, real ? 0.9 : 1.25);
+  b.nightGlow(coinFace, 0.0, real ? 0.55 : 1.25);
   const reed = ownedTex(256, 8, (ctx, w, h) => {
     for (let x = 0; x < w; x += 4) {
       ctx.fillStyle = (x / 4) % 2 ? '#7d8087' : '#d6d8dc';
@@ -587,7 +587,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   // ---------------------------------------------------------------- around the sign
   // Ground floods in front (the PR #11 spot: aimed at the face, not the photo line) + their fixtures
   for (const s of [-1, 1]) mg.box(mat(0x2a2a30, 0.5, 0.6), s * 1.2, 0.2, zSign + 3.4, 0.42, 0.4, 0.42);
-  b.spot(0xfff2d8, 6, 14, new THREE.Vector3(0, 0.25, zSign + 3.4), new THREE.Vector3(0, SIGN_CY + 0.3, zSign), 0.42, 0.55, 0);
+  b.spot(0xfff2d8, real ? 3 : 6, 14, new THREE.Vector3(0, 0.25, zSign + 3.4), new THREE.Vector3(0, SIGN_CY + 0.3, zSign), 0.42, 0.55, 0);
 
   // Nevada State Historical Marker beside the walk
   const plaque = ownedTex(256, 192, (ctx, w, h) => {
