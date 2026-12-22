@@ -10,7 +10,7 @@ import { clipAcross } from '../../src/districts/stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
-const sets = oneOwner(read('south', /^e(-01|\+00)_n\+0[012]\.json$/), read('strip', /^e.*\.json$/));
+const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n\+0[012]\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
 
 /** The triangles of the materials `take` accepts, filed in 8 m squares; `at(x, z)` gives the heights of those over a point. */
 function surfaces(d, take) {

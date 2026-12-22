@@ -7,15 +7,14 @@ import path from 'node:path';
 import { pathsOf } from '../src/world/roadgen/paths.ts';
 import * as R from '../src/world/realScale.ts';
 import { atResortFronts } from '../src/world/resortFronts.ts';
+import { oneOwner } from '../src/districts/stripTiles.ts';
 import { openRebuildLab } from './rebuild-lab.mjs';
 
 const CELL = 0.8;
 const read = (dir, re) => fs.readdirSync(dir).filter((n) => re.test(n)).sort().map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
 const south = read('data/osm/chunks/south', /^e[-+](00|01)_n\+(00|01|02)\.json$/);
 const north = read('data/osm/chunks/strip', /^e.*\.json$/);
-const ways = new Set(south.flatMap((c) => c.ways.map((w) => w.id)));
-const nodes = new Set(south.flatMap((c) => c.nodes.map((n) => n.id)));
-const chunks = [...south, ...north.map((c) => ({ ...c, ways: c.ways.filter((w) => !ways.has(w.id)), nodes: c.nodes.filter((n) => !nodes.has(n.id)) }))];
+const chunks = oneOwner(oneOwner(south, north), read('data/osm/chunks/strat', /^e.*\.json$/));
 const walks = atResortFronts(pathsOf({ sets: [{ id: 'south', chunks }], ground: { y: R.y } }))
   .filter((w) => w.kind !== 'bridge')
   .map((w) => ({ p: w.points, h: Math.max(0, w.width - 0.8) / 2 + 0.35 }));

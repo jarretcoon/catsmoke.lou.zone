@@ -7,9 +7,10 @@ export const STRIP_X = [-1200, -460, 440, 1300] as const;
  *  Mountain Road; and on past Desert Inn Road, Wynn and Encore. */
 const southRows = (southEdge: number): ReadonlyArray<readonly [number, number]> => [[1450, southEdge], [600, 1450], [-500, 600], [-1420, -500], [-2200, -1420]];
 const COLUMN = ['west', 'boulevard', 'east'] as const;
-/** North of Encore the Boulevard bends away north-east, so the two rows to Sahara Avenue (z -3200) have their own columns. */
+/** North of Encore the Boulevard bends away north-east, so the rows from there have their own columns: two to Sahara Avenue (z -3200), one on past
+ *  the Strat and Oakey Boulevard (the data area `strat`). */
 const NORTH_X = [-1200, -300, 600, 1600, 2200] as const;
-const NORTH_Z: ReadonlyArray<readonly [number, number]> = [[-2800, -2200], [-3400, -2800]];
+const NORTH_Z: ReadonlyArray<readonly [number, number]> = [[-2800, -2200], [-3400, -2800], [-4200, -3400]];
 const NORTH_COLUMN = ['west', 'middle', 'boulevard', 'east'] as const;
 
 export interface StripTile {
