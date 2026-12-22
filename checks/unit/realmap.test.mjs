@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { INSIDES } from '../../src/gameplay/insides.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 
@@ -19,6 +20,15 @@ test('the title screen links each map to the other, and never sends a phone to t
   assert.equal(mapSwitch('', true), null);
   assert.equal(mapSwitch('?map=real', true).href, '/', 'a phone already there can leave');
   for (const s of ['', '?map=real&at=luxor']) assert.equal(isRealMap(mapSwitch(s, false).href.slice(1)), !isRealMap(s));
+});
+
+test('the title note says what the real-size map has and has not, in a line', () => {
+  const { note } = mapSwitch('?map=real', false);
+  assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
+  assert.match(note, /No missions, rides or bus yet/);
+  assert.match(note, /still being built/);
+  assert.match(note, /Some casinos, shops and food are open/);
+  for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `the note says it is open: ${id}`);
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {

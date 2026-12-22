@@ -18,7 +18,8 @@
 // changing `getCarGeos()` or by passing its own kit; nothing here knows how many body kinds there are or what they look like.
 import * as THREE from 'three';
 import { adultScale, bit, CrowdBatch, crowdLook, crowdMaterial, OPT, POSE } from '../humanKit';
-import { carPose, carSlots, carStart, spread, walkerParams, walkerPose, walkerSlots } from '../streaming/agents.ts';
+import { carPose, carSlots, carStart, fillOrder, spread, strollPose, walkerGroup, walkerHabit, walkerParams, walkerSlots, walkerStops } from '../streaming/agents.ts';
+import type { WalkerGroup, WalkerHabit } from '../streaming/agents.ts';
 import type { WalkerParams } from '../streaming/agents.ts';
 import { checkLanes, checkWalkways, pathNear } from '../streaming/paths.ts';
 import type { MetaLane, MetaLaneInput, MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
@@ -126,7 +127,29 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   for (const w of walkways) nPeople += walkerSlots(w);
   stats.walkerSlots = nPeople;
   const walkFirst = new Int32Array(walkways.length);
-  const params: WalkerParams[] = [];
+  const params: WalkerParams[] = []; // a pair's two share the first one's numbers and habits
+  const habits: WalkerHabit[] = [];
+  const stops: number[][] = []; // where each stops on the way: never in a traffic lane
+  // each lane's box, a car's half width and a body out, so most are passed over at once
+  const laneBoxes = lanes.map((l) => {
+    const reach = l.width / 2 + 1;
+    const xs = l.points.filter((_, i) => i % 2 === 0);
+    const zs = l.points.filter((_, i) => i % 2 === 1);
+    return { l, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach };
+  });
+  const offLane = (y: number) => (x: number, z: number): boolean =>
+    laneBoxes.every(({ l, reach, x0, x1, z0, z1 }) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1 || Math.abs(l.y - y) > 2) return true;
+      const p = l.points;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2] - p[i];
+        const dz = p[i + 3] - p[i + 1];
+        const u = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - p[i] - dx * u, z - p[i + 1] - dz * u) < reach) return false;
+      }
+      return true;
+    });
+  const groups: WalkerGroup[] = [];
   const looks: Float32Array[] = []; // one view of 12 floats per person, made once
   const scales = new Float32Array(nPeople);
   const seeds = new Float32Array(nPeople);
@@ -138,7 +161,13 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       walkFirst[wi] = g;
       const n = walkerSlots(w);
       for (let j = 0; j < n; j++, g++) {
-        params.push(walkerParams(id, w, j, seed));
+        const group = walkerGroup(id, w, j, seed);
+        groups.push(group);
+        const k = walkerParams(id, w, group.lead, seed);
+        const habit = walkerHabit(id, w, group.lead, seed);
+        params.push(k);
+        habits.push(habit);
+        stops.push(walkerStops(w, k, habit, offLane(w.y)));
         const R = makeRng(hashString(`${id}|look|${w.id}|${j}|${seed}`));
         const look = crowdLook(R);
         scales[g] = adultScale(look[8], R());
@@ -148,7 +177,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           phone[g] = 1;
         }
         looks.push(Float32Array.from(look));
-        order[g] = spread(j);
+        order[g] = fillOrder(j, group);
       }
     });
   }
@@ -320,7 +349,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const g = first + j;
           if (order[g] >= busy) continue;
           const k = params[g];
-          const p = walkerPose(w, k, t);
+          const h = habits[g];
+          const group = groups[g];
+          const p = strollPose(w, k, h, stops[g], group, t);
           if (p.fade <= MIN_FADE) continue;
           const dx = p.x - cx;
           const dy = p.y - cy;
@@ -333,7 +364,10 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const slot = nb[lod]++;
           yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, scales[g]);
           c.setLook(slot, looks[g]);
-          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace), phone[g] ? POSE.phone : POSE.free, seeds[g] * 0.999 + fadeLevel(p.fade));
+          // on the phone; with their other half; or, stopped on their own, looking up at the sights
+          const pose = phone[g] ? POSE.phone : group.mate !== 0 ? (group.hands && p.moving > 0.5 ? POSE.hold : POSE.talk) : p.moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
+          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace * h.paceK) * p.moving, pose, seeds[g] * 0.999 + fadeLevel(p.fade));
+          c.setPartner(slot, p.partner);
           yawMatrix(blobArr, nBlob++, p.x - fx, p.y - fy + 0.075, p.z - fz, 0, p.fade);
           drawnPeople++;
         }

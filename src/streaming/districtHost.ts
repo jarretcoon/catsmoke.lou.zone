@@ -5,7 +5,7 @@
 //   open    a fresh DistrictBuilder (its group is not in the scene yet)
 //   step    one resumption of the build, with three.js's uuid draws kept off the world's random stream (isolation.ts). Once the build
 //           itself is over, and when a renderer is attached (`attach`; the game does it, a node test does not), the same call carries on
-//           with the two things that used to land in the first frame that drew the district (streaming PR 3):
+//           with the two things that used to land in the first frame that drew the district (streaming PR 3), after making equal vertices one (weld.ts):
 //             uploads   the district's textures go to the GPU one per step (`renderer.initTexture`), so the loader's millisecond budget
 //                       spreads them over frames instead of one frame uploading every canvas the district painted;
 //             compile   `renderer.compileAsync` builds the shader programs the district's materials need while the game keeps drawing; the
@@ -22,8 +22,13 @@
 
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
+import type { PropDef } from '../chaos';
+import type { RestaurantDef } from '../world/food';
+import { freePeople, peopleSteps } from '../npcs';
+import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { weldSteps } from './weld.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
 import type { DistrictHost } from './loader.ts';
@@ -40,6 +45,33 @@ export interface HostOptions {
   lightPool: () => { rebind(): void } | null;
   /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
   batchFar?: boolean;
+  /** Read live: Lou has VIP, so the ropes of a district that loads now are already down. */
+  vipOpen?: () => boolean;
+  /** Rooms that open in other districts' buildings (src/gameplay/openings.ts). */
+  openings?: () => DistrictOpenings | null;
+}
+
+/** What lets a building that is already drawn open up for a room that is a district of its own. */
+export interface DistrictOpenings {
+  /** Called when a district's build is over, before anything of it is batched, uploaded or shown: one yield a step. */
+  cut(b: DistrictBuilder): Generator<unknown, void, void>;
+  /** A district is in the world, or is leaving it. */
+  mounted(id: string, b: DistrictBuilder): void;
+  unmounted(id: string, b: DistrictBuilder): void;
+}
+
+/** The parts of the game that keep lists of their own of what a district brings. */
+export interface GameHooks {
+  /** The people Lou can beg from, pose for and steal from, and the guards (npcs.ts StripCrowdSystem). */
+  crowd: { join(p: PeopleSet): void; leave(p: PeopleSet): void };
+  /** What Lou can knock over (chaos.ts PropPhysics). Districts in the world before the game attached are already in it (`world.props`). */
+  props: { register(defs: PropDef[]): void; unregister(defs: readonly PropDef[]): void };
+}
+
+/** Who works, queues and eats in a restaurant, and Lou's order there (src/restaurants.ts). */
+export interface RestaurantHooks {
+  join(def: RestaurantDef): void;
+  leave(def: RestaurantDef): void;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -63,6 +95,9 @@ export interface PrepStats {
   textures: number;
   uploadMs: number;
   longestUploadMs: number;
+  /** The time spent making equal vertices one (weld.ts), and the longest piece of it. */
+  weldMs: number;
+  longestWeldStepMs: number;
   compiles: number;
   /** The part of `compileAsync` that runs at once on the main thread (building the programs' source and handing it to the driver). */
   compileSyncMs: number;
@@ -102,6 +137,10 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
   districtLog(): DistrictPrepRow[];
   /** The game's renderer: from now on a district's textures are uploaded and its shaders compiled before it appears. null turns that off. */
   attach(gpu: GpuHandle | null): void;
+  /** The game's own lists, once they exist: from now on people and props join them with their district and leave with it. */
+  attachGame(game: GameHooks): void;
+  /** The restaurants (src/restaurants.ts), once they exist: a district's joins them with it and leaves with it. */
+  attachRestaurants(r: RestaurantHooks): void;
   prepStats(): PrepStats;
   resetPrepStats(): void;
   /** Districts that are in the world right now. */
@@ -116,7 +155,10 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  people?: Generator<void>;
+  cutting?: Generator<unknown, void, void>;
+  welding?: Generator<void, void, void>;
   /** `batchFar`: the district's far-pass batches, being built and then built. */
   batching?: ReturnType<typeof FarBatch.build>;
   far?: FarBatch | null;
@@ -130,7 +172,7 @@ interface Prep {
   firstAt: number;
 }
 
-/** `batchFar`: how long the batches are worked on before the loader gets its turn back (most steps are one small texture). */
+/** How long the welding and the batches are worked on before the loader gets its turn back (most steps are small). */
 const BATCH_SLICE_MS = 4;
 
 /** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
@@ -148,10 +190,12 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 const LOG_ROWS = 256;
 const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
-const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
-  const mounted = new Map<string, Merged>();
+  const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
+  let game: GameHooks | null = null;
+  let diners: RestaurantHooks | null = null;
   const preps = new WeakMap<DistrictBuilder, Prep>();
   const batched = new WeakMap<DistrictBuilder, FarBatch>();
   let gpu: GpuHandle | null = null;
@@ -281,6 +325,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
     for (const g of b.ownedGeometries()) g.dispose();
+    freePeople(b.people);
     b.res.dispose();
     b.mount.removeFromParent();
     b.mount.clear();
@@ -288,7 +333,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   };
 
   const api: DistrictHostApi = {
-    open: (def) => withRandom(draw, () => new DistrictBuilder(o.scene, def, o.pooledLights())),
+    open: (def) => withRandom(draw, () => new DistrictBuilder(o.scene, def, o.pooledLights(), o.target)),
     step(_def, b, gen) {
       let p = preps.get(b);
       if (!p) preps.set(b, (p = { phase: 'build', queue: [], cancelled: false, linked: false, startedAt: 0, row: emptyRow(b.def.id), firstAt: realNow() }));
@@ -302,7 +347,40 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         p.row.buildSteps++;
         p.row.buildMs += took;
         if (!done) return false;
+        p.phase = 'people';
+      }
+      if (p.phase === 'people') {
+        // the people it asked for, one a step (each is a body of their own); they are in none of the game's lists until `finish`
+        p.people ??= peopleSteps(b.crowd, b.people, (g) => b.worldObjects.push(g), b.firstPerson, 1);
+        const steps = p.people;
+        if (!withRandom(draw, () => steps.next().done)) return false;
+        p.phase = 'openings';
+      }
+      if (p.phase === 'openings') {
+        const openings = o.openings?.();
+        if (openings) {
+          p.cutting ??= openings.cut(b);
+          const steps = p.cutting;
+          if (!withRandom(draw, () => steps.next().done)) return false;
+        }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
+        // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
+        p.phase = b.def.near ? 'uploads' : 'weld';
+        if (p.phase === 'uploads') p.queue = pendingTextures(b);
+        return false;
+      }
+      if (p.phase === 'weld') {
+        p.welding ??= weldSteps(b.mount, b.res);
+        const from = realNow();
+        let done = false;
+        do {
+          const t0 = realNow();
+          done = p.welding.next().done === true;
+          const took = realNow() - t0;
+          prep.weldMs += took;
+          if (took > prep.longestWeldStepMs) prep.longestWeldStepMs = took;
+        } while (!done && realNow() - from < BATCH_SLICE_MS);
+        if (!done) return false;
         p.phase = o.batchFar ? 'batch' : 'uploads';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
@@ -329,14 +407,21 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         o.scene.add(b.mount);
         for (const obj of b.worldObjects) o.scene.add(obj);
         for (const k of MERGED_LISTS) {
-          const items = b[k] as unknown[];
+          const vip = k === 'colliders' && b.vipColliders.length > 0 && o.vipOpen?.() ? new Set<unknown>(b.vipColliders) : null;
+          const items = vip ? (b[k] as unknown[]).filter((c) => !vip.has(c)) : (b[k] as unknown[]);
           const into = o.target[k] as unknown[];
           for (let i = 0; i < items.length; i++) into.push(items[i]);
           merged.set(k, new Set(items));
         }
         b.mount.updateMatrixWorld(true);
       });
-      mounted.set(def.id, merged);
+      mounted.set(def.id, { merged, b });
+      if (game) {
+        game.crowd.join(b.people);
+        if (b.props.length) game.props.register(b.props);
+      }
+      for (const r of b.restaurants) diners?.join(r);
+      o.openings?.()?.mounted(def.id, b);
       const far = preps.get(b)?.far;
       if (far) {
         farBatches.add(far);
@@ -360,10 +445,16 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     unload(def, b) {
-      const merged = mounted.get(def.id);
-      if (merged) {
-        for (const [k, gone] of merged) removeAll(o.target[k] as unknown[], gone);
+      const row = mounted.get(def.id);
+      if (row) {
+        for (const [k, gone] of row.merged) removeAll(o.target[k] as unknown[], gone);
         mounted.delete(def.id);
+        if (game) {
+          game.crowd.leave(b.people);
+          game.props.unregister(b.props);
+        }
+        for (const r of b.restaurants) diners?.leave(r);
+        o.openings?.()?.unmounted(def.id, b);
       }
       for (const obj of b.worldObjects) o.scene.remove(obj);
       o.scene.remove(b.mount);
@@ -373,6 +464,14 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     mountedCount: () => mounted.size,
     attach(handle) {
       gpu = handle;
+    },
+    attachRestaurants(r) {
+      diners = r;
+      for (const { b } of mounted.values()) for (const def of b.restaurants) r.join(def);
+    },
+    attachGame(g) {
+      game = g;
+      for (const { b } of mounted.values()) g.crowd.join(b.people);
     },
     prepStats: () => ({ ...prep }),
     districtLog: () => log.map((r) => ({ ...r })),
