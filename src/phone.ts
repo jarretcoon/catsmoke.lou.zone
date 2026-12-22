@@ -57,7 +57,7 @@ export interface PhoneHooks {
 
 type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings';
 type Screen = 'lock' | 'home' | AppId;
-type RideKind = 'waymo' | 'uber';
+type RideKind = 'waymo' | 'uber' | 'cab';
 type RideState = 'requested' | 'arriving' | 'arrived' | 'riding' | 'done' | 'cancelled' | 'unavailable';
 
 interface Msg {
@@ -86,6 +86,7 @@ const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Cam
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
   uber: { name: 'Uber', tag: 'A real driver', blurb: 'A person drives. He will mention the fur.' },
+  cab: { name: 'Yellow cab', tag: 'On the meter', blurb: 'Ray has driven this street for 31 years. He has opinions.' },
 };
 const RIDE_TEXT: Record<RideState, string> = {
   requested: 'Finding you a car…',
@@ -621,7 +622,7 @@ export class Phone {
 
   private onRideStatus(e: CustomEvent): void {
     const d = (e.detail ?? {}) as { kind?: string; state?: string; etaSeconds?: number; label?: string };
-    const kind: RideKind = d.kind === 'uber' ? 'uber' : 'waymo';
+    const kind: RideKind = d.kind === 'uber' || d.kind === 'cab' ? d.kind : 'waymo';
     const state = d.state as RideState;
     if (!(state in RIDE_TEXT)) return;
     const prev = this.ride;
@@ -737,7 +738,7 @@ export class Phone {
         <button type="button" data-map="lou" aria-label="Center on Lou">◎</button>
         <button type="button" data-map="all" aria-label="The whole Strip">⇕</button>
       </div>
-      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
+      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
     this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
@@ -824,7 +825,9 @@ export class Phone {
     const dirTo = (x: number, z: number) => {
       const d = Math.hypot(x - cat.x, z - cat.z);
       const dir = Math.abs(z - cat.z) > Math.abs(x - cat.x) ? (z < cat.z ? 'north' : 'south') : x < cat.x ? 'west' : 'east';
-      return d < 15 ? 'right here' : `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
+      if (d < 15) return 'right here';
+      if (isRealMap(location.search)) return `${d > 320 ? `${(d / 1609.344).toFixed(1)} mi` : `${Math.round(d / 0.3048 / 50) * 50} ft`} ${dir}`;
+      return `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
     };
     const avail = MISSIONS.filter((m) => !doneM.includes(m.id) && (!m.after || doneM.includes(m.after)));
     const locked = MISSIONS.filter((m) => !doneM.includes(m.id) && m.after && !doneM.includes(m.after));
@@ -860,7 +863,7 @@ export class Phone {
   private renderRides(): void {
     this.body.innerHTML = `
       <p class="lp-ride-intro">Get a car to come to you. Stand by the curb on the Strip.</p>
-      ${(['waymo', 'uber'] as RideKind[])
+      ${((isRealMap(location.search) ? ['cab', 'waymo', 'uber'] : ['waymo', 'uber']) as RideKind[])
         .map(
           (k) => `<div class="lp-ride lp-ride--${k}">
             <div class="lp-ride-art" aria-hidden="true"><span class="lp-car"></span></div>

@@ -110,3 +110,8 @@ test('the count of the true-size map may only go up, and things that look usable
   assert.deepEqual(now({ vertices: 9999, dead: 0 }).failures, []);
   assert.match(realMapProblems({ places: {} }, was).failures.join(), /shops went down to 0/, 'a place that is gone counts as nothing');
 });
+
+test('an inside is not started for a car going past: its district has a top speed of about 15 mph', () => {
+  const text = readFileSync(new URL('../../src/gameplay/insideDistrict.ts', import.meta.url), 'utf8');
+  assert.match(text, /const NEAR = \{ loadM: 110, keepM: 160, maxSpeed: 15 \* 0\.44704 \};/);
+});

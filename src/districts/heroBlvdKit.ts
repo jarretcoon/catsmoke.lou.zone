@@ -24,13 +24,15 @@ export class Quads {
     this.uv.push(a, v(left), d, v(right), d, e, a, v(left), d, e, a, e);
   }
 
-  build(b: DistrictBuilder, m: THREE.Material): void {
-    if (!this.pos.length) return;
+  build(b: DistrictBuilder, m: THREE.Material): THREE.Mesh | null {
+    if (!this.pos.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeVertexNormals();
-    mesh(b, g, m).castShadow = false;
+    const o = mesh(b, g, m);
+    o.castShadow = false;
+    return o;
   }
 }
 
@@ -43,6 +45,10 @@ export class Front {
     this.len = Math.hypot(bx - ax, bz - az);
     this.ux = (bx - ax) / this.len;
     this.uz = (bz - az) / this.len;
+  }
+  /** Turned by this about the vertical, a thing that faces +z faces the street. */
+  get yaw(): number {
+    return Math.atan2(-this.uz, this.ux);
   }
   at(u: number, d: number): [number, number] {
     return [this.ax + this.ux * u - this.uz * d, this.az + this.uz * u + this.ux * d];
@@ -101,7 +107,8 @@ export function fillSolid(b: DistrictBuilder, x0: number, x1: number, z0: number
 
 /** A thin wall along a line, solid from y0 to y1. */
 export function rail(b: DistrictBuilder, ax: number, az: number, bx: number, bz: number, y0: number, y1: number): void {
-  const straight = Math.abs(bx - ax) < 0.25 || Math.abs(bz - az) < 0.25;
+  // one box for a line that is nearly straight: along a row of staggered ones Lou slid out at the corner over the drive
+  const straight = Math.abs(bx - ax) < 0.35 || Math.abs(bz - az) < 0.35;
   const n = straight ? 1 : Math.ceil(Math.hypot(bx - ax, bz - az) / 0.6);
   for (let i = 0; i < n; i++) {
     const [x0, z0, x1, z1] = [ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, ax + ((bx - ax) * (i + 1)) / n, az + ((bz - az) * (i + 1)) / n];

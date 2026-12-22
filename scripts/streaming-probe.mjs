@@ -439,7 +439,7 @@ export async function streamingPageProbe(opts) {
           longestCompileSyncMs: +prep.longestCompileSyncMs.toFixed(2),
         },
         // one row per district, in milliseconds: what T_load of the loader gate (loader-design.md section 2) is made of; timings, so only described, never compared
-        districts: log.map((r) => ({ id: r.id, buildSteps: r.buildSteps, buildMs: +r.buildMs.toFixed(1), textures: r.textures, uploadMs: +r.uploadMs.toFixed(1), compileSyncMs: +r.compileSyncMs.toFixed(1), linkWaitMs: +r.linkWaitMs.toFixed(1), finishMs: +r.finishMs.toFixed(1), totalMs: +r.totalMs.toFixed(1) })),
+        districts: log.map((r) => ({ id: r.id, buildSteps: r.buildSteps, buildMs: +r.buildMs.toFixed(1), longestStepMs: +r.longestStepMs.toFixed(1), longestStep: r.longestStep, textures: r.textures, uploadMs: +r.uploadMs.toFixed(1), compileSyncMs: +r.compileSyncMs.toFixed(1), linkWaitMs: +r.linkWaitMs.toFixed(1), finishMs: +r.finishMs.toFixed(1), totalMs: +r.totalMs.toFixed(1) })),
         failures: stats.failures,
         aborts: stats.aborts,
       };
@@ -485,6 +485,7 @@ export async function streamingPageProbe(opts) {
       expect(row.prep.textures === 32 && row.prep.compiles === 4 && row.prep.districts === 4, `hitch: the ${row.label} run uploaded ${row.prep.textures} textures (want 32) and compiled ${row.prep.compiles} times (want 4)`);
       // the per-district log adds up to the totals: one row per district, each its own, its parts inside its whole
       const d = row.districts;
+      expect(d.every((r) => r.longestStep !== '' && r.longestStepMs <= r.buildMs + 0.1), `hitch: the ${row.label} run's log does not name each district's longest step`);
       const sum = (k) => d.reduce((a, r) => a + r[k], 0);
       expect(d.length === 4 && new Set(d.map((r) => r.id)).size === 4 && sum('textures') === row.prep.textures && sum('buildSteps') === row.prep.buildSteps && Math.abs(sum('buildMs') - row.prep.buildMs) <= 0.5 && d.every((r) => r.totalMs + 0.5 >= r.buildMs + r.uploadMs + r.compileSyncMs + r.finishMs), `hitch: the ${row.label} run's per-district log does not add up: ${JSON.stringify(d)} against ${JSON.stringify(row.prep)}`);
       expect(row.prep.timeouts === 0 && row.prep.failures === 0, `hitch: the ${row.label} run had ${row.prep.timeouts} shader link timeouts and ${row.prep.failures} compile failures`);

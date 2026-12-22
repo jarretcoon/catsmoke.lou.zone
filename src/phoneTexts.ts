@@ -21,6 +21,7 @@ export const CONTACTS: Record<string, Contact> = {
   elvis: { name: 'Elvis', avatar: '🕺', color: '#ffd24d' },
   waymo: { name: 'Waymo', avatar: '🚘', color: '#4fd1c5' },
   uber: { name: 'Uber', avatar: '🚗', color: '#cfd3dc' },
+  cab: { name: 'Ray’s Cab', avatar: '🚕', color: '#f4c430' },
   vip: { name: 'VIP Host', avatar: '🥂', color: '#ffcf70' },
   showgirl: { name: 'Showgirl', avatar: '💃', color: '#ff7ad9' },
   innout: { name: 'In-N-Out Manager', avatar: '🍔', color: '#ff4d4d' },
@@ -82,7 +83,8 @@ export const MOM_REPLIES = ['Use your words Lou', 'Is that a yes', '❤️', 'Ca
 export const QUICK_REPLIES = ['Meow', '😼', '🚬?', 'k'];
 
 /** Ride receipts for the rideshare apps. */
-export const RIDE_RECEIPTS: Record<'waymo' | 'uber', string[]> = {
+export const RIDE_RECEIPTS: Record<'waymo' | 'uber' | 'cab', string[]> = {
   waymo: ['Thanks for riding with Waymo, Lou. Trip total: $0.00 (the car didn’t know how to charge a cat).', 'Your Waymo has been cleaned. There was a lot of fur. Please don’t smoke in the car.'],
+  cab: ['This is Ray. You left a lighter in my cab. It’s my lighter now.', 'Ray here. You ever need a ride, you call me, not the robot.'],
   uber: ['Rate your driver ⭐⭐⭐⭐⭐. Your driver rated you 🐾🐾🐾 (“smelled like a casino”).', 'Thanks for riding, Lou. Your driver would like his air freshener back.'],
 };

@@ -373,11 +373,13 @@ try {
     }
 
     // The Boulevard's far-car stream (src/world/stripFarTraffic.ts, at High and up on a desktop): every car in it must be a real car Lou can take.
-    // Walks him up to eight of them at random (a seeded pick) and presses G: each must turn into the full car, taken from where it stood.
+    // Walks him up to eight of them at random (a seeded pick) and presses G: that very car must turn into the full car he is driving.
+    // It starts from a reset game: the view before it can leave cars behind that are flagged as taken (the rideshare pickup's Waymos).
     try {
       if (await page.evaluate(() => document.querySelector('.intro')?.hidden === false)) await page.keyboard.press('Escape');
       await page.evaluate(() => {
         const g = window.__game;
+        g.resetSim();
         g.world.setTimePreset('night');
         g.tp(10, 0.3, -60);
         g.advance(4);
@@ -390,26 +392,42 @@ try {
       for (let k = 0; k < wanted; k++) {
         const pick = await page.evaluate((r) => {
           const g = window.__game;
+          // Eight steals in a row raise the wanted level to the helicopter, and Animal Control or Metro can catch him between two of them (he is
+          // taken to the shelter): this step is about the cars, so every try starts with a clean slate.
+          g.wanted.clearAll();
           const cars = g.farCars.filter((f) => f.src.live && !f.hidden && !f.taken && Math.abs(f.x) < 12 && f.speed < 40);
           // a car of the stream: it sits in one of the four through lanes
           const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
           if (!lanes.length) return null;
           const f = lanes[Math.floor(r * lanes.length)];
-          g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
+          // G takes the nearest car, so he stands beside this one where no other is nearer (a car can be alongside in the next lane)
+          const inward = f.x < 0 ? 1 : -1;
+          const nearest = (x) => {
+            const far = g.farCars.filter((o) => o !== f && o.src.live && !o.hidden && !o.taken).map((o) => Math.hypot(o.x - x, o.z - f.z));
+            const full = g.world.trafficVehicles.filter((c) => !c.hijacked && !c.away).map((c) => Math.hypot(c.mesh.position.x - x, c.mesh.position.z - f.z));
+            return Math.min(Infinity, ...far, ...full);
+          };
+          const off = [2.6, -2.6, 1.6, -1.6].find((d) => nearest(f.x + inward * d) > Math.abs(d) + 0.3) ?? 1.6;
+          g.tp(f.x + inward * off, 0.3, f.z);
           g.advance(0.02);
+          window.__pick = f;
+          // [G] in the same turn as the walk: the game's own key handler, with no frame in between, so a slow frame on a busy machine (the car
+          // keeps moving in real time) cannot carry the car out of his reach before the press
+          const down = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g', bubbles: true }));
+          down('keydown');
+          down('keyup');
           return { x: f.x, z: f.z, kind: f.kind };
         }, rnd());
         if (!pick) {
           lost.push(`#${k + 1}: no stream car to walk to`);
           continue;
         }
-        await page.keyboard.press('g');
         const res = await page.evaluate(() => {
           const g = window.__game;
-          const car = g.world.trafficVehicles.find((c) => c.hijacked);
-          return { active: !!g.driving.active, far: !!(car && car.far), taken: !!(car && car.far && car.far.taken), kind: car && car.kind };
+          const car = g.driving.car;
+          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)] };
         });
-        if (res.active && res.far && res.taken) taken++;
+        if (res.active && res.picked && res.taken) taken++;
         else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
         if (res.active) await page.keyboard.press('g');
         await page.evaluate(() => window.__game.advance(0.5));
