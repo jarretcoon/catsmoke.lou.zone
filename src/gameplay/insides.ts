@@ -168,7 +168,7 @@ export const ARIA_CASINO = row('inside-aria', makeTurn({ from: [-62, 280], to: [
   [-104.7, -61.2, 255.3, 304.7, -0.3, 12.9],
   [-61.4, -55.8, 276.1, 283.9, -0.3, 5.05], // the way in
   [-56.2, -55.2, 276.5, 283.5, 0.02, 4.6],
-  [-53.8, -53, 279.4, 280.4, 0.06, 2.99], // the one post of the drop-off's roof that stands in the middle of the doorway
+  [-53.8, -53, 279.4, 280.4, 0.02, 2.99], // the one post of the drop-off's roof that stands in the middle of the doorway
 ]);
 
 /**
