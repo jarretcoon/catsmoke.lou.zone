@@ -132,6 +132,34 @@ export function inRing(pt: [number, number], ring: Ring): boolean {
   return c;
 }
 
+/**
+ * `rings.some((r) => inRing([x, z], r))` for a long list of outlines (the Strip has thousands, and a tile asks thousands of times): each is
+ * filed under the squares its bounding box covers, so a question looks only at the few that could hold the spot.
+ */
+export function ringsAt(rings: readonly Ring[], cellM = 64): (x: number, z: number) => boolean {
+  const cells = new Map<number, Ring[]>();
+  const wide: Ring[] = []; // an outline over very many squares is simply always looked at
+  const cell = (v: number): number => Math.floor(v / cellM);
+  const key = (i: number, j: number): number => (i + 32768) * 65536 + (j + 32768);
+  for (const r of rings) {
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [x, z] of r) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+    if (x1 < x0) continue;
+    if ((cell(x1) - cell(x0) + 1) * (cell(z1) - cell(z0) + 1) > 64) {
+      wide.push(r);
+      continue;
+    }
+    for (let i = cell(x0); i <= cell(x1); i++) {
+      for (let j = cell(z0); j <= cell(z1); j++) {
+        const list = cells.get(key(i, j));
+        if (list) list.push(r);
+        else cells.set(key(i, j), [r]);
+      }
+    }
+  }
+  return (x, z) => (cells.get(key(cell(x), cell(z)))?.some((r) => inRing([x, z], r)) ?? false) || wide.some((r) => inRing([x, z], r));
+}
+
 /** Longest side over shortest side of the footprint's oriented box (a strip mall is long, a pad is squat). */
 export function elongation(r: Ring): number {
   let best = 0;
