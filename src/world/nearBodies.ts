@@ -1,7 +1,8 @@
 // Close to the camera a far car model (farCars.ts) gives way to the close-up body (carShape.ts). The far meshes stay as they are
 // and belong to their districts: their shader simply draws nothing for a car within reach, and the close bodies are drawn there instead,
-// three instanced meshes a kind. No district has to know which of its cars is close.
+// one instanced mesh a kind. No district has to know which of its cars is close.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { carPaintMaterial } from './carPaint.ts';
 import { BODIES, carShape } from './carShape.ts';
 import { ABOVE_POOLS } from './drawOrder.ts';
@@ -112,26 +113,66 @@ export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; 
   return into;
 }
 
+/**
+ * A body's three geometries (carShape.ts) as one, so a whole kind is one draw: each vertex says which part it is (0 paint, 1 solid
+ * trim, 2 glass), and the trim and glass carry their own colour. The glass is solid: at 93 % it hid the cabin already.
+ */
+export function oneBody(shape: ReturnType<typeof carShape>): THREE.BufferGeometry {
+  const glass = new THREE.Color(0x0a1218);
+  const parts = [shape.paint, shape.detail, shape.glass].map((g, part) => {
+    const out = g.index ? g.toNonIndexed() : g;
+    if (out !== g) g.dispose();
+    const n = out.attributes.position.count;
+    if (part !== 1) {
+      const c = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.set(part === 0 ? [1, 1, 1] : [glass.r, glass.g, glass.b], i * 3);
+      out.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    }
+    out.setAttribute('carPart', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1));
+    return out;
+  });
+  const whole = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  return whole;
+}
+
+/** The one material of the close bodies: lacquered paint in the car's colour, and the trim and glass in their own, with their own shine. */
+export function bodyMaterial(): THREE.MeshPhysicalMaterial {
+  const m = carPaintMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.32, metalness: 0.5 });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float carPart;\nvarying float vCarPart;')
+      .replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+  vCarPart = carPart;
+#ifdef USE_INSTANCING_COLOR
+  if (carPart > 0.5) vColor.rgb = color.rgb;
+#endif`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vCarPart;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vCarPart > 0.5) roughnessFactor = vCarPart > 1.5 ? 0.08 : 0.45;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (vCarPart > 0.5) metalnessFactor = 0.3;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  if (vCarPart > 0.5) material.clearcoat = 0.0;\n#endif');
+  };
+  m.customProgramCacheKey = () => 'car-near-body';
+  return m;
+}
+
 /** The close bodies' meshes, added to `scene`; call `update` once a frame after the cars have moved. */
 export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
-  const paint = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
-  const detail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.93, depthWrite: false });
+  const material = bodyMaterial();
   const kinds = BODIES.map((_, look) => {
-    if (!hasBody(look)) return [];
-    const shape = carShape(look);
-    const make = (g: THREE.BufferGeometry, m: THREE.Material, part: string): THREE.InstancedMesh => {
-      const mesh = new THREE.InstancedMesh(g, m, PER_BODY);
-      mesh.name = `near-car-${part}-${look}`;
-      mesh.frustumCulled = false; // its instances are all around the camera
-      mesh.count = 0; // nothing near: nothing drawn
-      mesh.renderOrder = ABOVE_POOLS;
-      scene.add(mesh);
-      return mesh;
-    };
-    const body = make(shape.paint, paint, 'paint');
-    body.setColorAt(0, new THREE.Color(1, 1, 1)); // the colour buffer exists from the start (a late one would change the shader)
-    return [body, make(shape.detail, detail, 'body'), make(shape.glass, glass, 'glass')] as const;
+    if (!hasBody(look)) return null;
+    const mesh = new THREE.InstancedMesh(oneBody(carShape(look)), material, PER_BODY);
+    mesh.name = `near-car-body-${look}`;
+    mesh.frustumCulled = false; // its instances are all around the camera
+    mesh.count = 0; // nothing near: nothing drawn
+    mesh.renderOrder = ABOVE_POOLS;
+    mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // the colour buffer exists from the start (a late one would change the shader)
+    scene.add(mesh);
+    return mesh;
   });
   const at = new THREE.Vector3();
   const turn = new THREE.Quaternion();
@@ -145,17 +186,18 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
       const { lists, n, reach } = pickBodies(cars, eye, picked);
       nearReach.value.set(reach[0], reach[1], reach[2], reach[3]);
       for (let look = 0; look < kinds.length; look++) {
-        const meshes = kinds[look], list = lists[look], count = n[look];
-        for (let m = 0; m < meshes.length; m++) meshes[m].count = count;
+        const mesh = kinds[look], list = lists[look], count = n[look];
+        if (!mesh) continue;
+        mesh.count = count;
         if (!count) continue;
         for (let i = 0; i < count; i++) {
           const c = list[i];
           m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one);
-          for (let m = 0; m < meshes.length; m++) meshes[m].setMatrixAt(i, m4);
-          meshes[0].setColorAt(i, colour.setHex(c.color));
+          mesh.setMatrixAt(i, m4);
+          mesh.setColorAt(i, colour.setHex(c.color));
         }
-        for (let m = 0; m < meshes.length; m++) meshes[m].instanceMatrix.needsUpdate = true;
-        meshes[0].instanceColor!.needsUpdate = true;
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor!.needsUpdate = true;
       }
     },
   };

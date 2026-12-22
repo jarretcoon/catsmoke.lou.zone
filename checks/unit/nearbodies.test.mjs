@@ -5,7 +5,8 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { ABOVE_POOLS } from '../../src/world/drawOrder.ts';
 import { lampStretch, poseMatrix, stretchZ } from '../../src/world/lifeMath.ts';
-import { BODY_M, PER_BODY, SHOWN_FROM, createNearBodies, givesWay, hasBody, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
+import { BODY_M, PER_BODY, SHOWN_FROM, bodyMaterial, createNearBodies, givesWay, hasBody, oneBody, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
+import { carShape } from '../../src/world/carShape.ts';
 import { createNearCars } from '../../src/world/nearCarDetail.ts';
 
 const car = (x, look = 0, more = {}) => ({ x, y: 0, z: 0, yaw: 0, color: 0xff0000, look, hidden: false, taken: false, src: { live: true }, ...more });
@@ -62,15 +63,26 @@ test('a car still growing out of its lane keeps its far model: it has no close b
 test('the close bodies are drawn only where a car is, in its colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  assert.equal(scene.children.length, 9, 'paint, detail and glass for three kinds; the van keeps its far model');
+  assert.equal(scene.children.length, 3, 'one draw for each of three kinds; the van keeps its far model');
   near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
   const drawn = scene.children.filter((m) => m.count > 0);
-  assert.deepEqual(drawn.map((m) => m.name).sort(), ['near-car-body-1', 'near-car-glass-1', 'near-car-paint-1']);
+  assert.deepEqual(drawn.map((m) => m.name), ['near-car-body-1']);
   const c = new THREE.Color();
-  scene.getObjectByName('near-car-paint-1').getColorAt(0, c);
+  scene.getObjectByName('near-car-body-1').getColorAt(0, c);
   assert.equal(c.getHex(), 0x00ff00);
   near.update(eye, []);
   assert.equal(scene.children.filter((m) => m.count > 0).length, 0);
+});
+
+test('one geometry holds paint, trim and glass, and only the paint takes the colour of the car', () => {
+  const s = carShape(0), want = [s.paint, s.detail, s.glass].map((g) => (g.index ? g.index.count : g.attributes.position.count));
+  const g = oneBody(carShape(0)), part = g.attributes.carPart, colour = g.attributes.color;
+  assert.deepEqual([0, 1, 2].map((p) => part.array.filter((v) => v === p).length), want, 'every triangle of the three is there');
+  for (let i = 0; i < part.count; i++) if (part.getX(i) === 0) assert.equal(colour.getX(i) * colour.getY(i) * colour.getZ(i), 1, 'paint is white under the tint');
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <color_vertex>', fragmentShader: '#include <common>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <lights_physical_fragment>' };
+  bodyMaterial().onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /if \(carPart > 0\.5\) vColor\.rgb = color\.rgb/);
+  assert.match(shader.fragmentShader, /material\.clearcoat = 0\.0/);
 });
 
 test('the night lamps of a moving car show at its own ends: a longer car gets them stretched out to it', () => {

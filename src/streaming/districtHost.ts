@@ -28,6 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { coverGlow } from '../world/drawOrder.ts';
 import { lods, weldSteps } from './weld.ts';
 import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
@@ -436,6 +437,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           merged.set(k, new Set(items));
         }
         b.mount.updateMatrixWorld(true);
+        coverGlow(b.mount); // only now: the far batches were built from the plain order, so they cost no extra draws
+        for (const obj of b.worldObjects) {
+          obj.updateMatrixWorld(true);
+          coverGlow(obj);
+        }
       });
       mounted.set(def.id, { merged, b });
       const small: THREE.Mesh[] = [];

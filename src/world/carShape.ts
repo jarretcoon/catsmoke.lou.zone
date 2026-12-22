@@ -1,8 +1,8 @@
 // The close-up car bodies: what a parked or passing car looks like from a few metres off, in place of the far extrusion (farCars.ts).
 // A body is lofted along the car: a cross-section with a rounded shoulder at every station gives a curved hood, flanks and deck; the
 // glasshouse leans in towards the roof and its glass is see-through over seats and a dash; the arches are cut round real wheels.
-// Three geometries a kind, so a whole street of one kind is three instanced draws: the paint (tinted per car), everything else that is
-// solid (tyres, rims, lamps, plates, shut lines, the cabin) in vertex colours, and the glass.
+// Three geometries a kind: the paint (tinted per car), everything else that is solid (tyres, rims, lamps, plates, shut lines, the
+// cabin) in vertex colours, and the glass. The street draws them as one (nearBodies.ts).
 // Each faces +z with its wheels on y = 0 and keeps the far model's footprint, so nothing jumps when one is swapped for the other.
 // Proportions follow a mid-size saloon, a two-row SUV, a high-roof delivery van and a crew-cab pickup. No badges.
 import * as THREE from 'three';
