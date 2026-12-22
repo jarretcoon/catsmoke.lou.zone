@@ -155,8 +155,8 @@ export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6
 
 /** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
 export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
-  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
-  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
+  [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
 ]);
 
@@ -287,12 +287,12 @@ export const ADVENTUREDOME = row('inside-adventuredome', makeTurn({ from: [-105.
   [9, 26.5, -723, -716.1, -0.3, 5.3],
 ]);
 
-/** The Sahara: made for this map; counted from the blue wall under the round porch; the drive runs round behind that wall, and the doors are across it. The lobby behind them, the casino north of it. */
-export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1356.6, -3017] }), [
+/** The Sahara: made for this map. The doors are in the curved lattice wall under the porte-cochere (heroSaharaFront.ts), between two of its lit columns; the lobby lies behind that wall, the casino north of it. */
+export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1362.1, -3018.7] }), [
   [2.4, 45.7, -62.7, -23.9, -0.3, 10.3],
-  [6, 16, -14, 8, -0.3, 6.3],
+  [6, 12.5, -14, 8, -0.3, 6.3],
   [4.6, 12.4, -24.5, -14, -0.3, 6.3],
-  [-1, 6, -3.5, 3.5, 0.02, 5], // the gap in the blue wall and the drive behind it, up to the doors
+  [4.6, 6, -2.4, 2.4, -0.3, 4.74], // the way through the lattice wall
 ]);
 
 /** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */

@@ -57,7 +57,7 @@ export interface PhoneHooks {
 
 type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings';
 type Screen = 'lock' | 'home' | AppId;
-type RideKind = 'waymo' | 'uber';
+type RideKind = 'waymo' | 'uber' | 'cab';
 type RideState = 'requested' | 'arriving' | 'arrived' | 'riding' | 'done' | 'cancelled' | 'unavailable';
 
 interface Msg {
@@ -86,6 +86,7 @@ const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Cam
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
   uber: { name: 'Uber', tag: 'A real driver', blurb: 'A person drives. He will mention the fur.' },
+  cab: { name: 'Yellow cab', tag: 'On the meter', blurb: 'Ray has driven this street for 31 years. He has opinions.' },
 };
 const RIDE_TEXT: Record<RideState, string> = {
   requested: 'Finding you a car…',
@@ -621,7 +622,7 @@ export class Phone {
 
   private onRideStatus(e: CustomEvent): void {
     const d = (e.detail ?? {}) as { kind?: string; state?: string; etaSeconds?: number; label?: string };
-    const kind: RideKind = d.kind === 'uber' ? 'uber' : 'waymo';
+    const kind: RideKind = d.kind === 'uber' || d.kind === 'cab' ? d.kind : 'waymo';
     const state = d.state as RideState;
     if (!(state in RIDE_TEXT)) return;
     const prev = this.ride;
@@ -860,15 +861,14 @@ export class Phone {
 
   // ---- Rides
   private renderRides(): void {
-    const here = !isRealMap(location.search); // (rideshare.ts is off on the real-size map)
     this.body.innerHTML = `
-      <p class="lp-ride-intro">${here ? 'Get a car to come to you. Stand by the curb on the Strip.' : 'No ride apps on the new Strip yet. Borrow a car instead: stand close to one and press <kbd>G</kbd>.'}</p>
-      ${(['waymo', 'uber'] as RideKind[])
+      <p class="lp-ride-intro">Get a car to come to you. Stand by the curb on the Strip.</p>
+      ${((isRealMap(location.search) ? ['cab', 'waymo', 'uber'] : ['waymo', 'uber']) as RideKind[])
         .map(
           (k) => `<div class="lp-ride lp-ride--${k}">
             <div class="lp-ride-art" aria-hidden="true"><span class="lp-car"></span></div>
             <div class="lp-ride-text"><b>${RIDES[k].name}</b><span class="lp-ride-tag">${RIDES[k].tag}</span><span>${RIDES[k].blurb}</span></div>
-            <button type="button" class="lp-hail" data-hail="${k}"${here ? '' : ' disabled'}>${here ? 'Hail' : 'Not yet'}</button>
+            <button type="button" class="lp-hail" data-hail="${k}">Hail</button>
           </div>`
         )
         .join('')}
@@ -880,7 +880,7 @@ export class Phone {
     const box = this.body.querySelector<HTMLElement>('.lp-ride-status');
     if (!box) return;
     const r = this.ride;
-    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = isRealMap(location.search) || (!!r && !['done', 'cancelled', 'unavailable'].includes(r.state));
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = !!r && !['done', 'cancelled', 'unavailable'].includes(r.state);
     if (!r) {
       box.hidden = true;
       return;

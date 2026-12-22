@@ -9,7 +9,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { CORNER, GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, shopfront, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, roofFloor, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
 import { led } from './ledBoards.ts';
@@ -61,6 +61,7 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   openWalls(b, MALL, ORIGIN, MALL_H, MALL_H + 1.1, trim, 8, 1.1);
   lid(b, top, MALL_H, roof);
   clearSolid(b, MALL, ORIGIN, 0, MALL_H, ROADS);
+  roofFloor(b, MALL, ORIGIN, MALL_H);
   yield 'planet mall';
 
   // the two pools and their cabanas on the mall's roof

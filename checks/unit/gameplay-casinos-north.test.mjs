@@ -36,7 +36,7 @@ const STANDS_IN = {
   'inside-circus': { of: ['way/135332959', [838.3, 890.1, -2461.7, -2424.3]], roof: 16, front: [], raised: [1] }, // (the round tent, 37 m about (856.9, -2425.7), is not on the map at this size)
   // (its third room is under the real dome, 26 m and more there)
   'inside-adventuredome': { of: ['way/135332959', 'way/135448016'], roof: 11, front: [4], raised: [2], drive: [1, 2] }, // (the link's two crossings; the dome is round, only its room's corners reach the drives)
-  'inside-sahara': { of: ['way/135453935'], roof: 11, front: [3], drive: [3] }, // (the drive round behind the blue wall)
+  'inside-sahara': { of: ['way/135453935'], roof: 11, front: [] },
 };
 
 const areas = new Map();
