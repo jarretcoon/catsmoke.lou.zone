@@ -1421,7 +1421,10 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
         b.joinAt.push(mb);
         continue;
       }
-      if (touching(p, pts[o], CLASH_M)) {
+      // two lanes that turn the same way off the same road go round together, if a little close
+      const u = a.link && b.link && a.turn !== 0 && a.turn === b.turn ? a.prev[0]?.lane : null;
+      const v = u ? b.prev[0]?.lane : null;
+      if (touching(p, pts[o], u && v && (u.left === v || u.right === v) ? 2 : CLASH_M)) {
         a.conflicts.push(b);
         b.conflicts.push(a);
       }

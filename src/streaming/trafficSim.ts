@@ -889,7 +889,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       off[c] = offFrom[c] + (dodge[c] - offFrom[c]) * f;
       if (on[c + CAP]) {
         S[c + CAP] += go;
-        if (Math.abs(off[c] - offFrom[c]) > 2.6 || offT[c] >= 1 || S[c + CAP] > on[c + CAP]!.len) take1(c + CAP);
+        if (Math.abs(off[c] - dodge[c]) < 0.35 || offT[c] >= 1 || S[c + CAP] > on[c + CAP]!.len) take1(c + CAP);
       }
       if (offT[c] >= 1 && !turn) blink[c] = 0;
     } else blink[c] = turn;
