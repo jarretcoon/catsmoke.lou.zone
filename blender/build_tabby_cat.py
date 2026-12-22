@@ -67,7 +67,7 @@ EYE_OUT_DEG = 15.0          # eyes face forward, splayed out a little
 # lids raised from 38/31 so the green shows all round the pupil, no more permanent scowl); his right eye (-X) is still
 # a touch more closed than the left, as in the photos. src/catLook.ts mirrors these (blink angle = LID_UP_ELEV + 42 + 4).
 # 12-10 (L1): almond, half-lidded (the face photo): the upper lid edge 7 degrees lower, the lower lid 8 degrees higher
-LID_UP_ELEV = {1: 47.0, -1: 44.0}
+LID_UP_ELEV = {1: 38.0, -1: 36.0}     # 12-22: the lid takes a little off the top of each eye (without it he stared)
 LID_UP_TILT = 44.0         # 12-22: was 26; a flat upper lid made a straight line across the eye and he looked angry
 LID_LO_ELEV = -33.0
 LID_LO_TILT = 38.0
@@ -80,8 +80,8 @@ LID_OPEN_RAMP = 16.0         # ...closing over this many more (a funnel, not a w
 NOSE_C = Vector((0.0, -0.405, 0.501))       # nose leather centre (12-22: 5 mm lower with the muzzle: his bridge is long)
 NOSE_TILT = 18.0                            # degrees the leather tips down
 NOSE_SIZE = Vector((0.88, 0.82, 0.86))      # 12-22: smaller and flatter, as on the real Lou
-BRIDGE_PTS = [(0.0, -0.340, 0.572), (0.0, -0.378, 0.543), (0.0, -0.399, 0.514)]   # between the eyes -> nose top
-BRIDGE_RAD = [0.029, 0.027, 0.0170]
+BRIDGE_PTS = [(0.0, -0.338, 0.563), (0.0, -0.375, 0.539), (0.0, -0.399, 0.513)]   # between the eyes -> nose top
+BRIDGE_RAD = [0.022, 0.0215, 0.0160]      # 12-22: flat and narrow (it was a smooth bulb between the eyes)
 PAD_C = {s: Vector((0.0215 * s, -0.377, 0.485)) for s in (1, -1)}
 PAD_R = Vector((0.0290, 0.038, 0.027))
 PAD_YAW = 16.0                              # degrees each pad's front turns in towards the nose
@@ -361,7 +361,7 @@ def build_body_parts():
 
     def head_deform(p, u):
         # 12-22: widest at the cheekbones beside the eyes and narrowing below (it was a balloon, widest low at the jowls)
-        p.x *= 1.0 + 0.045 * math.exp(-((u.z + 0.05) / 0.36) ** 2)
+        p.x *= 1.0 + 0.028 * math.exp(-((u.z + 0.05) / 0.36) ** 2)
         p.x *= 1.0 - 0.17 * smooth01(0.30, 0.90, -u.z)
         p.x *= 1.0 - 0.07 * smooth01(0.25, 0.45, u.z)
         p.z -= 0.011 * smooth01(0.30, 1.0, u.z)          # a flatter crown
@@ -373,12 +373,18 @@ def build_body_parts():
     parts.append(E("Head", HEAD_C, (0.122, 0.113, 0.105), 32, 22, deform_fn=head_deform))  # a small head for his body
     for s in (1, -1):
         parts.append(E(f"Cheekbone_{s}", (0.080 * s, -0.305, 0.532), (0.042, 0.036, 0.024), 16, 12, rot=(0, 0, math.radians(-22 * s))))
-        parts.append(E(f"Jowl_{s}", (0.078 * s, -0.282, 0.509), (0.044, 0.054, 0.036), 18, 12,
+        parts.append(E(f"Jowl_{s}", (0.072 * s, -0.280, 0.507), (0.044, 0.054, 0.036), 18, 12,
                        rot=(0, math.radians(-15 * s), math.radians(-20 * s))))
         # 12-10 (L3): the cheek tufts were three thin spikes that stuck out behind the jaw like thorns (Jarret circled them as a bump at the scruff); now one soft ruff
         # that sweeps back along the jaw and stays inside the head's outline
-        parts.append(E(f"CheekRuff_{s}", (0.090 * s, -0.250, 0.508), (0.028, 0.046, 0.030), 16, 12,
+        parts.append(E(f"CheekRuff_{s}", (0.080 * s, -0.248, 0.503), (0.028, 0.048, 0.034), 16, 12,
                        rot=(0, math.radians(8 * s), math.radians(-14 * s))))
+        # 12-22: the ruff runs on down into the neck in one line (his head pinched in above the collar)
+        parts.append(E(f"NeckRuff_{s}", (0.056 * s, -0.240, 0.478), (0.032, 0.046, 0.036), 16, 12, rot=(0, math.radians(18 * s), 0)))
+        # an even surface at the inner corner of the eye (beside the narrow bridge it was a hole)
+        parts.append(E(f"InnerCorner_{s}", (0.024 * s, -0.350, 0.546), (0.016, 0.018, 0.020), 14, 10))
+        # and the muzzle runs out into the cheek without a step
+        parts.append(E(f"MuzzleBlend_{s}", (0.046 * s, -0.336, 0.495), (0.024, 0.032, 0.025), 16, 12, rot=(0, 0, math.radians(-28 * s))))
         parts.append(E(f"Brow_{s}", (0.050 * s, -0.337, 0.589), (0.029, 0.020, 0.012), 14, 10,
                        rot=(0, math.radians(10 * s), math.radians(-16 * s))))
         parts.append(E(f"WhiskerPad_{s}", PAD_C[s], PAD_R, 20, 14, rot=pad_rot(s).to_euler()))
@@ -1291,7 +1297,7 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
             # measured as seen from the front (x, z), so it sits on the skin whatever its depth there
             flat = P * np.array((1.0, 0.0, 1.0), np.float32)
             d_t, _, _, _ = poly_dist(flat, [(0.029 * s, 0.0, 0.543), (0.029 * s, 0.0, 0.525), (0.038 * s, 0.0, 0.511)])
-            head_dark = np.maximum(head_dark, 0.92 * (1.0 - sstep(0.0036, 0.0110, d_t + 0.0022 * warpB + 0.0006 * edge)) * (P[:, 1] < -0.352))
+            head_dark = np.maximum(head_dark, 0.72 * (1.0 - sstep(0.0030, 0.0110, d_t + 0.0022 * warpB + 0.0006 * edge)) * (P[:, 1] < -0.352))
     # 12-22: his nose has a dusky edge on top that fades up into the bridge (face photo)
     cap = np.exp(-np.sum(((P - np.array((NOSE_C.x, NOSE_C.y + 0.001, NOSE_C.z + 0.018), np.float32)) / np.array((0.015, 0.019, 0.010), np.float32)) ** 2, 1))
     head_dark = np.maximum(head_dark, 0.82 * cap)
@@ -1311,10 +1317,10 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         narrow = 1.0 - sstep(0.030, 0.052, ax + 0.006 * warpB + 0.002 * edge)     # white in the middle, tabby-tan out on the pads
         white = np.maximum(white, pad * narrow * np.maximum(low, inner * sstep(PAD_C[s].z + 0.006, PAD_C[s].z - 0.004, z)))
     philtrum = np.exp(-np.sum(((P - np.array((0.0, -0.402, 0.482), np.float32)) / np.array((0.013, 0.02, 0.010), np.float32)) ** 2, 1))
-    chin = (1.0 - sstep(0.78, 1.35, np.linalg.norm((P - np.array(CHIN_C, np.float32)) / np.array((0.041, 0.050, 0.032) if new_coat else (0.040, 0.048, 0.028), np.float32), axis=1) + 0.14 * warpB))
+    chin = (1.0 - sstep(0.55, 1.45, np.linalg.norm((P - np.array(CHIN_C, np.float32)) / np.array((0.041, 0.050, 0.032) if new_coat else (0.040, 0.048, 0.028), np.float32), axis=1) + 0.30 * warpB + 0.12 * edge))
     lips = (1.0 - sstep(0.004, 0.012, np.abs(z - 0.471) - 0.004)) * (1.0 - sstep(0.026, 0.040, ax)) * (y < -0.362)
-    throat = (1.0 - sstep(0.026, 0.042, ax + 0.006 * warpB)) * sstep(0.43, 0.455, z) * (1.0 - sstep(0.47, 0.48, z)) * (y < -0.28)
-    white = np.maximum.reduce([white, philtrum * 0.95, chin, lips * 0.95, throat * 0.85, locket])
+    throat = (1.0 - sstep(0.016, 0.050, ax + 0.012 * warpB + 0.003 * edge)) * sstep(0.425, 0.465, z) * (1.0 - sstep(0.47, 0.48, z)) * (y < -0.28)
+    white = np.maximum.reduce([white, philtrum * 0.95, chin, lips * 0.95, throat * 0.55, locket])
     white *= (~ear)
 
     # whisker dots and the mouth line
@@ -1728,7 +1734,7 @@ def build_lids(lid_mat, rim_mat, rim_low_mat):
             n_up, b_up, n_lo, b_lo = lid_axes(s)
             if part == "upper":
                 # 12-02 (L2): more rings = a thinner dark liner band (the last ring's width; was 12 / 10 rings)
-                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0012, rings=20, segs=32, rim=math.radians(2.1))
+                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0012, rings=20, segs=32, rim=math.radians(3.0))
             else:
                 _, rows_f = cap_mesh(bm, EYE_C[s], n_lo, b_lo, EYE_R + 0.0005, rings=18, segs=32, rim=math.radians(1.8))
             for f in rows_f[-1]:      # a dark band along each lid edge: Lou's eyeliner (fur-coloured lid behind it)
@@ -1778,7 +1784,7 @@ def build_nose():
         v.co = p
     # his leather darkens at the very tip, where it runs into the mouth line
     bm.faces.ensure_lookup_table()
-    tip_z = -0.0138 * k.z * 1.45 * 0.82
+    tip_z = -0.0138 * k.z * 1.45 * 0.55
     for f in bm.faces:
         if f.calc_center_median().z < tip_z:
             f.material_index = 2

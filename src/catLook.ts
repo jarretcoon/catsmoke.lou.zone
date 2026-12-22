@@ -150,7 +150,7 @@ function furAt(p: THREE.Vector3, n: THREE.Vector3, ear: boolean, comb: THREE.Vec
     hl = lerp(hl, 0.0092, cheek);
     // 12-22: furry whisker pads and chin (bare, they read as a white plate and a plastic button)
     hl = lerp(hl, 0.0054, sstep(0.056, 0.04, ax) * sstep(0.512, 0.498, p.z) * sstep(-0.35, -0.37, p.y));
-    hl = Math.min(hl, lerp(hl, 0.0062, sstep(0.03, 0.018, p.distanceTo(CHIN))));
+    hl = Math.min(hl, lerp(hl, 0.0092, sstep(0.036, 0.018, p.distanceTo(CHIN))));
     len = lerp(len, hl, head);
     // combed back from the nose, out over the cheeks
     const hc = V(side * 0.5 * sstep(0.03, 0.09, ax), 1, -0.22);
@@ -296,7 +296,7 @@ const RIM_FRAG = /* glsl */ `
   float louLo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
   float louWhite = (1.0 - smoothstep(0.22, 0.42, (louHi - louLo) / max(louHi, 0.001))) * smoothstep(0.18, 0.45, louLo);
   float louGrey = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-  outgoingLight = mix(outgoingLight, louGrey * vec3(0.97, 1.0, 1.04), louWhite * uRimNight * 0.9);
+  outgoingLight = mix(outgoingLight, louGrey * vec3(1.05, 1.0, 0.93), louWhite * uRimNight * 0.85);
 }
 #include <opaque_fragment>
 `;
@@ -312,8 +312,8 @@ float louRing = 0.0;
   float n = uPupil;
   // at night the pupil opens, but not to the old 0.52 (a black hole that ate most of the iris): 0.42 leaves a green iris
   // 12-10: Lou's pupil in the photo is a wide black pill (a full oval, not a thin slit): by day 0.22 wide, still a vertical oval
-  float w = mix(0.22, 0.42, n);
-  float hgt = mix(0.78, 0.64, n);
+  float w = mix(0.33, 0.49, n);
+  float hgt = mix(0.75, 0.58, n);
   float yy = clamp(abs(e.y) / hgt, 0.0, 1.0);
   float hw = w * pow(max(1.0 - yy * yy, 0.0), mix(0.62, 0.5, n));
   float dx = abs(e.x) - hw;
@@ -656,7 +656,7 @@ export class CatLook {
     // Lids: the upper lid closes by rotating about the eye's sideways axis (eyes splay out 15 degrees).
     // Lou's right eye (-X) is the squintier one, so it has less far to travel (Blender: LID_UP_ELEV - LID_LO_ELEV + 4,
     // 47 + 33 + 4 = 84 vs 44 + 33 + 4 = 81 degrees since the round eyes of 12-22.
-    for (const [name, s, close] of [['Lid_L', 1, 84], ['Lid_R', -1, 81]] as const) {
+    for (const [name, s, close] of [['Lid_L', 1, 75], ['Lid_R', -1, 73]] as const) {
       const l = layer(name);
       if (!l) continue;
       const a = THREE.MathUtils.degToRad(15) * s;
