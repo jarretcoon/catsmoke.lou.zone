@@ -1,0 +1,16 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":5,"digest":"64d09ea276a1a0b45e6dbf441d0b2a7085a59d04674e18e3ac10863fb57cb132"},
+  "format": 1,
+  "kind": "areas",
+  "area": "strat",
+  "cell_miles": 1,
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "totals": {"areas":1759,"trees":2,"stops":29,"pins":0,"by_kind":{"building":1701,"dirt":11,"golf":1,"grass":6,"parking":16,"part":6,"pitch":8,"water":10},"unassembled_relations_dropped":0},
+  "cells": [
+    {"file":"e+00_n+04.json","e":0,"n":4,"bounds":[-24.25,-4327.8,1620.02,-3207.41],"areas":556,"trees":2,"stops":4,"pins":0,"by_kind":{"building":532,"dirt":6,"golf":1,"grass":3,"parking":9,"part":2,"water":3},"bytes":146903,"sha256":"84cf2e0d9d55b807de5f107cbb31fe29586589909791069648d13188f21764e5"},
+    {"file":"e+01_n+04.json","e":1,"n":4,"bounds":[1314.67,-4122.62,1967,-3213.89],"areas":191,"trees":0,"stops":8,"pins":0,"by_kind":{"building":182,"dirt":5,"parking":4},"bytes":50396,"sha256":"444c7b2e701bf2e56c6510d26dca6957d5afb298e31d7d89af80ad1ba3af9353"},
+    {"file":"e-01_n+04.json","e":-1,"n":4,"bounds":[-1616.14,-4134.75,39.39,-3138.14],"areas":993,"trees":0,"stops":14,"pins":0,"by_kind":{"building":969,"grass":3,"parking":3,"part":4,"pitch":8,"water":6},"bytes":271994,"sha256":"e518490ba707b364123d53150d960b09015abf48e5e05f5d2f1aaf820da042b5"},
+    {"file":"e-02_n+04.json","e":-2,"n":4,"bounds":[-1862.92,-4059.39,-1642.7,-3312.11],"areas":19,"trees":0,"stops":3,"pins":0,"by_kind":{"building":18,"water":1},"bytes":6019,"sha256":"3d61af5deff069a7639c7d1ed5c5599393b0827a18562412a1b42e617990e2b7"}
+  ]
+}

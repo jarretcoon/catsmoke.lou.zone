@@ -1,0 +1,18 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-22/strat/t_36.1440_-115.1590.xml","sha256":"ea46af17636416562475717eedf4e184f744f730af0c1cd7671c5e597e7a09e8"}]},
+  "format": 1,
+  "cell": {"e":1,"n":5,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [1750.62,-4705.82,1769.32,-4415.16],
+  "ways": [
+
+  ],
+  "nodes": [
+    {"id":7130119699,"x":1750.62,"z":-4415.16,"tags":{"crossing":"unmarked","highway":"crossing"}},
+    {"id":13190031509,"x":1760.36,"z":-4579.54,"tags":{"highway":"crossing"}},
+    {"id":13190031515,"x":1759.06,"z":-4560.48,"tags":{"highway":"crossing"}},
+    {"id":13205847054,"x":1751.49,"z":-4433.4,"tags":{"crossing":"unmarked","highway":"crossing"}},
+    {"id":13475458031,"x":1769.32,"z":-4705.82,"tags":{"highway":"crossing"}}
+  ]
+}

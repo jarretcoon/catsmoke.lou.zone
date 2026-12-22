@@ -1,4 +1,4 @@
-// The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road past Encore: roads, curbs, sidewalks, medians, signals,
+// The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road to Sahara Avenue: roads, curbs, sidewalks, medians, signals,
 // lamps, the footbridges and the street furniture (stripStreet.ts). The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
 // stripBlocks' (another file). Half-mile tiles; the southern edge is S1's northern one (z 2300), so a lane runs on from one into the other.
 //
@@ -14,6 +14,8 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
+import { PLANTING } from './plantingPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -23,53 +25,20 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, crosswalks, curbLamps, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { clipAcross } from './stripClip.ts';
+import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
+import type { StripTile } from './stripTiles.ts';
+import { blades, crosswalks, curbLamps, curbSolids, curbSpots, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
-/** Three columns (west of the resorts' Boulevard frontage, the Boulevard with S1's width, east to Koval Lane and past it). */
-export const STRIP_X = [-1200, -460, 440, 1300] as const;
-/** Rows from the south: S1's edge to just north of Tropicana Avenue; past Park Avenue and Harmon Avenue; Flamingo Road; Sands Avenue and Spring
- *  Mountain Road; and on past Desert Inn Road, Wynn and Encore. */
-export const STRIP_Z: ReadonlyArray<readonly [number, number]> = [[1450, S1_Z[0]], [600, 1450], [-500, 600], [-1420, -500], [-2200, -1420]];
-const COLUMN = ['west', 'boulevard', 'east'] as const;
-
-export interface StripTile {
-  id: string;
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-}
-
-export const STRIP_TILES: readonly StripTile[] = STRIP_Z.flatMap(([z0, z1], row) => COLUMN.map((name, i) => ({ id: `strip-roads-${name}-${row + 1}`, x0: STRIP_X[i], x1: STRIP_X[i + 1], z0, z1 })));
+export const STRIP_TILES: readonly StripTile[] = stripTiles(S1_Z[0]);
 
 let loaded: Promise<Chunk[]> | null = null;
 const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
 const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(SOUTH), read(NORTH)]).then(([south, north]) => oneOwner(south, north)));
-
-/** A road that crosses lat 36.112 is carried by both downloads, whole in each: the generator takes each way and each tagged node once. */
-export function oneOwner(first: Chunk[], then: Chunk[]): Chunk[] {
-  const ways = new Set(first.flatMap((c) => c.ways.map((w) => w.id)));
-  const nodes = new Set(first.flatMap((c) => c.nodes.map((n) => n.id)));
-  return [...first, ...then.map((c) => ({ ...c, ways: c.ways.filter((w) => !ways.has(w.id)), nodes: c.nodes.filter((n) => !nodes.has(n.id)) }))];
-}
-
-/** How far past its own edges a tile reads the map. */
-const REACH = 250;
-
-/** The part of the chunks within reach of a tile. The road generator's cost grows with the square of what it is given: all of the south data was
- *  seconds a tile (a freeze each time one streamed in), this is tens of milliseconds, with the same roads out. */
-export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
-  const x0 = tile.x0 - REACH;
-  const x1 = tile.x1 + REACH;
-  const z0 = tile.z0 - REACH;
-  const z1 = tile.z1 + REACH;
-  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => pts.some(([x]) => x >= x0) && pts.some(([x]) => x <= x1) && pts.some(([, z]) => z >= z0) && pts.some(([, z]) => z <= z1);
-  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
-}
 
 export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   const origin = { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 };
@@ -115,6 +84,7 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
       paths.walkways.push({ id: `${tile.id}/${set.name}#${i}`, kind: 'bridge', points, width: d.w - 1.2, y, density: 9, flow: 0 });
     });
   }
+  paths.walkways = atResortFronts(paths); // the Boulevard's walks, thick at the resort fronts and thin between them
   return paths;
 }
 
@@ -194,10 +164,19 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz), cx, cz);
+  // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
+  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
+  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), [...marked, ...mouths], cx, cz);
   yield 'street';
 
-  plantLife(b, life);
+  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, or the curbs' posts and rails
+  const posts = roads.entities.flatMap((e) => {
+    const at = e.at as [number, number, number] | undefined;
+    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
+  });
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz)];
+  plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
   yield 'life';
 }
 
@@ -205,9 +184,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const south = await registerS1(registry);
   const ids = STRIP_TILES.map((t) => t.id);
   if (registry.has(ids[0])) return [...south, ...ids];
-  const x0 = STRIP_X[0];
-  const x1 = STRIP_X[STRIP_X.length - 1];
-  await ensureTerrain({ minX: x0, minZ: Math.min(...STRIP_Z.map((z) => z[0])), maxX: x1, maxZ: S1_Z[0] });
+  await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: S1_Z[0] });
   const sets = await chunks();
   for (const tile of STRIP_TILES) {
     registry.add({

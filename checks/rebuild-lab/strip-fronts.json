@@ -1,0 +1,21 @@
+{
+  "views": [
+    { "id": "s-north-air", "time": "day", "at": [350, 380, -1300], "look": [1150, 0, -2900], "fov": 60 },
+    { "id": "s-sahara", "time": "day", "at": [1090, 30, -2760], "look": [1430, 10, -3050], "fov": 66 },
+    { "id": "s-north-street", "time": "day", "at": [800, 3, -2100], "look": [920, 3, -2320], "fov": 66 },
+    { "id": "s-north-street-night", "time": "night", "at": [800, 3, -2100], "look": [920, 3, -2320], "fov": 66 },
+    { "id": "s-encore-street", "time": "day", "at": [420, 3, -1390], "look": [500, 3, -1520], "fov": 66 },
+    { "id": "s-mid-east", "time": "day", "at": [-20, 3, -200], "look": [40, 3, -300], "fov": 66 },
+    { "id": "s-mid-west", "time": "day", "at": [-20, 3, 500], "look": [-90, 3, 410], "fov": 66 },
+    { "id": "s-south-east", "time": "day", "at": [-20, 3, 1900], "look": [50, 3, 1810], "fov": 66 },
+    { "id": "s-south-east-night", "time": "night", "at": [-20, 3, 1900], "look": [50, 3, 1810], "fov": 66 },
+    { "id": "s-close-north", "time": "day", "at": [186, 2.6, -927], "look": [190, 2.6, -908], "fov": 70 },
+    { "id": "s-close-wynn", "time": "day", "at": [52, 2.6, -658], "look": [60, 2.6, -641], "fov": 70 },
+    { "id": "s-close-mid", "time": "day", "at": [-29, 2.6, -83], "look": [-42, 2.6, -97], "fov": 70 },
+    { "id": "s-close-trop", "time": "day", "at": [-4, 2.6, 1176], "look": [11, 2.6, 1189], "fov": 70 },
+    { "id": "s-close-encore", "time": "day", "at": [719, 2.6, -1927], "look": [724, 2.6, -1908], "fov": 70 },
+    { "id": "s-close-encore-night", "time": "night", "at": [719, 2.6, -1927], "look": [724, 2.6, -1908], "fov": 70 },
+    { "id": "s-close-wynn-night", "time": "night", "at": [52, 2.6, -658], "look": [60, 2.6, -641], "fov": 70 },
+    { "id": "s-north-low", "time": "day", "at": [700, 90, -2250], "look": [900, 0, -2650], "fov": 66 }
+  ]
+}
