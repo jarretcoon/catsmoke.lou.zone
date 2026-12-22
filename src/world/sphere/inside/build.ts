@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Rideable } from '../../../rides';
 import type { DistrictBuilder } from '../../../streaming/districtBuilder.ts';
+import type { Bounds } from '../../../streaming/tiles.ts';
 import { viewer } from '../../builder';
 import type { TouristRoute } from '../../../npcs';
 import type { Zone } from '../../builder';
@@ -27,6 +28,8 @@ import { createScreen, screenFrame, screenGeometry } from './screen.ts';
 import { createShow } from './show.ts';
 import { NAMES, buildSigns } from './signs.ts';
 import { sphereInside } from './state.ts';
+import { seenThrough, wedge } from './wedge.ts';
+import type { Wedge } from './wedge.ts';
 
 /** Check builds: `__sphereAt = seconds` holds the show there, for the photo checks. */
 const debug = {
@@ -239,29 +242,44 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
   // ---- while Lou is deep inside, the rest of the city is not drawn
   const hidden = new Set<THREE.Object3D>();
   /** What came while the city was away: never drawn yet. It comes back a piece a frame, the nearest first, or the game would stand still while the card takes it all. */
-  let fresh: THREE.Object3D[] = [];
+  const fresh = new Set<THREE.Object3D>();
+  const drawn = new WeakSet<THREE.Object3D>();
   let gone = false;
   const middle = new THREE.Vector3();
   const farTo = (o: THREE.Object3D): number => middle.setFromMatrixPosition(o.matrixWorld).distanceToSquared(viewer.cat);
-  const city = (away: boolean): void => {
-    if (!away) {
-      if (gone) {
-        gone = false;
-        for (const o of hidden) if (!fresh.includes(o)) o.visible = true;
-        fresh = fresh.filter((o) => o.parent).sort((p, q) => farTo(q) - farTo(p));
-      }
-      const next = fresh.pop();
-      if (next) next.visible = true;
-      else hidden.clear();
+  /** `views`: null = he is not deep inside, all of the city; else what he sees of it, through each way out in the picture (none: nothing). */
+  const city = (views: readonly Wedge[] | null): void => {
+    if (!views && !hidden.size) {
+      gone = false;
       return;
     }
-    for (const o of b.hostScene.children)
-      if (o.visible && o !== b.mount && o.name.startsWith('district:')) {
+    let next: THREE.Object3D | null = null;
+    for (const o of hidden) if (!o.parent) hidden.delete(o);
+    for (const o of b.hostScene.children) {
+      if (o === b.mount || !o.name.startsWith('district:')) continue;
+      const want = !views || views.some((w) => seenThrough(w, o.userData.bounds as Bounds | undefined));
+      if (hidden.has(o)) {
+        if (!want) continue;
+        if (fresh.has(o)) {
+          if (!next || farTo(o) < farTo(next)) next = o;
+          continue;
+        }
+        o.visible = true;
+        hidden.delete(o);
+      } else if (!want && o.visible) {
         o.visible = false;
-        if (gone) fresh.push(o);
         hidden.add(o);
+        if (gone && !drawn.has(o)) fresh.add(o);
       }
-    gone = true;
+      if (o.visible || !gone) drawn.add(o); // (not gone yet: it was in the picture before he came in)
+    }
+    if (next) {
+      next.visible = true;
+      hidden.delete(next);
+      fresh.delete(next);
+      drawn.add(next);
+    }
+    gone = !!views;
   };
   b.res.onDispose(() => {
     sphereInside.open = false;
@@ -280,7 +298,8 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
   // the ways out, as balls round them: when none is in the picture, the street is not drawn
   const mouths = [...DOORS.map((d) => ({ phi: d.phi, half: d.half, y: 1.4 })), { phi: BRIDGE.phi, half: BRIDGE.half, y: Y.l2 + 1.6 }].map((d) => {
     const p = at(d.phi, WALL_IN, d.y);
-    return { ball: new THREE.Sphere(new THREE.Vector3(p.x, p.y, p.z), d.half + 3), low: d.y < 3 };
+    const wide = (d.half + 0.6) / WALL_IN;
+    return { ball: new THREE.Sphere(new THREE.Vector3(p.x, p.y, p.z), d.half + 3), low: d.y < 3, sides: [at(d.phi - wide, WALL_IN, 0), at(d.phi + wide, WALL_IN, 0)] as const };
   });
   /** Whether a camera in front of the stands can look through a portal into the bowl: it has to stand nearly in line with one, on its floor. */
   const seesBowl = (r: number, phi: number, y: number): boolean =>
@@ -315,8 +334,9 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
     if (front && !inBowl && !seesBowl(camR, camPhi, cam.y)) for (const o of crowd) o.visible = false;
     guests.update(cam, within && (camR > R.lobbyIn || !inBowl), time);
     if (inside) map.at(y, inBowl ? STANDS.findIndex((st) => r < standEnd(st) && y > st.y0 - 1 && y < st.y0 + st.rows * st.rise + 1.4) : -1);
-    const seesOut = camR > 45 && cam.y < Y.l3 && mouths.some((m) => m.low === low && viewer.frustum.intersectsSphere(m.ball));
-    city(inside && camR < WALL_IN && cam.y > 0 && cam.y < 76 && !seesOut);
+    const deepIn = inside && camR < WALL_IN && cam.y > 0 && cam.y < 76;
+    const out = !deepIn || camR < 45 || cam.y > Y.l3 ? [] : mouths.filter((m) => m.low === low && viewer.frustum.intersectsSphere(m.ball));
+    city(deepIn ? out.map((m) => wedge(viewer.cam, m.sides[0], m.sides[1])) : null);
 
     const name = inBowl ? 'Sphere Bowl' : y < 4 ? 'Sphere Lobby' : y < Y.l6 - 1 ? 'Sphere Atrium' : 'Sphere Gallery';
     if (name !== zoneName) {

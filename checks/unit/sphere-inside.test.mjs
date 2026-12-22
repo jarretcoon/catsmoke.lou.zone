@@ -7,6 +7,7 @@ import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, s
 import { DECK, LENGTHS, PATH, STAIRS, along, bridgeSpans, bridgeWalk, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
 import { buildSigns } from '../../src/world/sphere/inside/signs.ts';
+import { seenThrough, wedge } from '../../src/world/sphere/inside/wedge.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
 test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
@@ -103,4 +104,18 @@ test('all the signs find room on their sheet', () => {
   const same = (v) => v;
   const { mesh } = buildSigns({ res: { canvas: (width, height) => ({ width, height, getContext: () => g }), texture: same, material: same, geometry: same } });
   assert.ok(mesh.geometry.getAttribute('position').count > 400);
+});
+
+test('from inside, the city through a door: what is in the opening is drawn, what is beside it or behind is not', () => {
+  const box = (x, z, h = 40) => ({ minX: x - h, maxX: x + h, minZ: z - h, maxZ: z + h });
+  for (const [a, b] of [[{ x: -4, z: -60 }, { x: 4, z: -60 }], [{ x: 4, z: -60 }, { x: -4, z: -60 }]]) {
+    const w = wedge({ x: 0, z: -40 }, a, b);
+    assert.ok(seenThrough(w, box(0, -500)), 'straight ahead');
+    assert.ok(seenThrough(w, box(150, -500)), 'its corner is in the opening');
+    assert.ok(seenThrough(w, box(0, -40)), 'the ground he stands on');
+    assert.ok(!seenThrough(w, box(400, -500)), 'beside');
+    assert.ok(!seenThrough(w, box(-400, -100)), 'the other side');
+    assert.ok(!seenThrough(w, box(0, 400)), 'behind');
+    assert.ok(seenThrough(wedge({ x: 0, z: -59.5 }, a, b), box(0, 400)), 'in the door: all of it');
+  }
 });
