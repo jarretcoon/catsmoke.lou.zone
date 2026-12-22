@@ -65,4 +65,11 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
-export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, MMS_WORLD, ABC_SHOWCASE];
+/** The Peppermill, booths and Fireside Lounge. New: its own numbers are the true-size map's. The door is in the west side, towards the Boulevard. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [844.6, -2081.1] }), [
+  [845.5, 881.5, -2092.3, -2069.1, -0.3, 3.2],
+  [843.9, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.8, 843.9, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+]);
+
+export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, MMS_WORLD, ABC_SHOWCASE, PEPPERMILL];

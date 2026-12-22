@@ -57,6 +57,11 @@ const MORE: Record<string, ShopCatalog> = {
     food('stb-peel', 'Peel and Eat Shrimp', 'He does not peel. Tips ×1.25 for 2 min.', 19, 1.25, 1, 120, '🦐'),
     keep('stb-plate', 'STOP Sign', 'Flip it and a waiter comes.', 14),
   ]),
+  'street-cathedral': cat('Guardian Angel Cathedral', '302 Cathedral Way • Paul R. Williams, 1963', 'Peace be with you, little one', 'Go in peace', [
+    keep('sta-candle', 'Candle', 'He lit one for the pigeons.', 2, [4, 'Soft Spot']),
+    keep('sta-chip', 'A Chip in the Plate', 'They really do take casino chips here.', 5, [6, 'Chip Monk']),
+    food('sta-water', 'Paper Cup of Water', 'From the cooler in the hall. 20% faster for 2 min.', 0, 1, 1.2, 120, '💧'),
+  ]),
   'street-corner': cat('Corner store', 'Las Vegas Blvd • open all night', 'Hey. No pets. Oh, it’s Lou. Come in.', 'Watch the road', [
     item('stc-water', 'Food', 'Gallon of Water', 'Cheaper than one bottle on the Strip. Sprint +15% for 2 min.', 3, { speed: 1.15, secs: 120, icon: '💧' }, 'SMART'),
     food('stc-jerky', 'Beef Jerky', 'Lou takes the big piece and leaves. Tips ×1.2 for 2 min.', 8, 1.2, 1, 120, '🥩'),
