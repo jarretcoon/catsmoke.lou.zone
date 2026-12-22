@@ -54,7 +54,7 @@ export const merged = (parts: THREE.BufferGeometry[]) => {
   return g;
 };
 /** A flat outline (x forward, y up) made `w` thick, its middle at z 0. */
-const slab = (pts: readonly (readonly [number, number])[], w: number) => {
+export const slab = (pts: readonly (readonly [number, number])[], w: number) => {
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y))), { depth: w, bevelEnabled: false });
   g.translate(0, 0, -w / 2);
   return g;

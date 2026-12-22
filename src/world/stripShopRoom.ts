@@ -3,7 +3,7 @@
 // its lit yellow gates and the ring over the floor, the white neon LAS VEGAS on adidas's olive mesh, PUMA's red carpet, bulb letters and golden cat.
 // Numbers: heroBlvdPlan.ts SHOP_ROOMS. The way in runs between the panes of the window, as at the ABC Store next door.
 import * as THREE from 'three';
-import { merged, paint, things } from '../districts/shopWindows.ts';
+import { merged, paint, slab, things } from '../districts/shopWindows.ts';
 import type { Thing } from '../districts/shopWindows.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import { buildHuman } from '../npcs';
@@ -50,11 +50,37 @@ function lit(): THREE.MeshStandardMaterial {
   return own;
 }
 
+/** `g` without the triangles that look one of these ways: against the wall, on the shelf, under the next one in the pile. */
+function seen(g: THREE.BufferGeometry, ...hidden: readonly THREE.Vector3Tuple[]): THREE.BufferGeometry {
+  const flat = g.index ? g.toNonIndexed() : g;
+  const [p, n] = [flat.getAttribute('position'), flat.getAttribute('normal')];
+  const keep: number[] = [];
+  for (let i = 0; i < p.count; i += 3) if (!hidden.some(([x, y, z]) => n.getX(i) * x + n.getY(i) * y + n.getZ(i) * z > 0.9)) keep.push(i, i + 1, i + 2);
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = flat.getAttribute(name);
+    out.setAttribute(name, new THREE.Float32BufferAttribute(keep.flatMap((i) => Array.from({ length: a.itemSize }, (_, k) => a.getComponent(i, k))), a.itemSize));
+  }
+  return out;
+}
+const DOWN = [0, -1, 0] as const satisfies THREE.Vector3Tuple;
+const BEHIND = [0, 0, -1] as const satisfies THREE.Vector3Tuple;
+/** The same goods in few triangles, for where nobody comes close: high and low shelves, the shirts behind the first of a colour, what lies under the top of a pile. */
+const plainThings = {
+  farUpper: () => merged([paint(seen(slab([[-0.14, 0.03], [0.145, 0.035], [0.13, 0.066], [0.03, 0.105], [-0.03, 0.15], [-0.142, 0.138]], 0.088), DOWN, BEHIND), 0xffffff)]),
+  farSole: () => merged([paint(seen(new THREE.BoxGeometry(0.3, 0.036, 0.1).translate(0, 0.018, 0), DOWN, BEHIND), 0xf4f3ef)]),
+  farShirt: () => merged([paint(seen(slab([[-0.22, -0.72], [0.22, -0.72], [0.33, -0.34], [0.22, -0.08], [-0.22, -0.08], [-0.33, -0.34]], 0.05), DOWN), 0xffffff)]),
+  folded: () => merged([paint(seen(new THREE.BoxGeometry(0.336, 0.112, 0.216).translate(0, 0.056, 0), DOWN), 0xf4f4f4)]),
+  farJewel: () => merged([paint(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 7, 1, true).translate(0, 0.025, 0), 0xffffff), paint(new THREE.ConeGeometry(0.022, 0.1, 5, 1, true).translate(0, 0.1, 0), 0xfaf3f1)]),
+} satisfies Record<string, () => THREE.BufferGeometry>;
+const goodsOf = { ...things, ...plainThings };
+type Good = Thing | keyof typeof plainThings;
+
 class Room {
   readonly parts: THREE.BufferGeometry[] = [];
   readonly glows: THREE.BufferGeometry[] = [];
   private readonly signs: THREE.BufferGeometry[] = [];
-  private readonly places = new Map<Thing, { m: THREE.Matrix4; c: number }[]>();
+  private readonly places = new Map<Good, { m: THREE.Matrix4; c: number }[]>();
   readonly zc: number;
   readonly half: number;
   readonly deep: number;
@@ -85,7 +111,7 @@ class Room {
   shape(g: THREE.BufferGeometry, c: number, x: number, y: number, z: number, to = this.parts): void {
     to.push(paint(g.translate(this.r.x0 + x, y, this.zc + z), c));
   }
-  put(t: Thing, x: number, y: number, z: number, yaw: number, c = this.any(), size = 1): void {
+  put(t: Good, x: number, y: number, z: number, yaw: number, c = this.any(), size = 1): void {
     const m = new THREE.Matrix4().compose(new THREE.Vector3(this.r.x0 + x, y, this.zc + z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(size, size, size));
     if (!this.places.has(t)) this.places.set(t, []);
     this.places.get(t)!.push({ m, c });
@@ -93,6 +119,10 @@ class Room {
   shoe(x: number, y: number, z: number, yaw: number, size = 1, c = this.any()): void {
     this.put('upper', x, y, z, yaw, c, size);
     this.put('sole', x, y, z, yaw, 0xffffff, size);
+  }
+  /** A pile of folded things: the top one is the one people see. */
+  pile(x: number, y: number, z: number, yaw: number, high: number, step: number, size: number, c = this.any()): void {
+    for (let n = 0; n < high; n++) this.put(n === high - 1 ? 'carton' : 'folded', x, y + n * step, z, yaw, c, size);
   }
   /** A picture `w` by `h`, its middle at x, y, z; `yaw` 0 looks along +z, -90 degrees back at the door. */
   sign(p: Picture, x: number, y: number, z: number, w: number, h: number, yaw: number): void {
@@ -123,7 +153,15 @@ class Room {
       const y = from + n * 0.42;
       this.box(shelf, x0, x1, y - 0.03, y, ...span(0.05, 0.36));
       this.box(0xffffff, x0, x1, y - 0.045, y - 0.03, ...span(0.3, 0.35), false, this.glows);
-      for (let x = x0 + 0.26; x < x1 - 0.2; x += 0.5) this.shoe(x, y, at - side * 0.2, yaw - 0.2 + (n % 2) * 0.12);
+      for (let x = x0 + 0.26; x < x1 - 0.2; x += 0.5) {
+        const [z, turn] = [at - side * 0.2, yaw - 0.2 + (n % 2) * 0.12];
+        if (n === 1 || n === 2) {
+          this.shoe(x, y, z, turn); // (the two rows at eye height)
+          continue;
+        }
+        this.put('farUpper', x, y, z, turn);
+        this.put('farSole', x, y, z, turn, 0xffffff);
+      }
     }
     for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 2.2))) this.box(back, x - 0.03, x + 0.03, 0, from + rows * 0.42 + 0.1, ...span(0, 0.4));
   }
@@ -139,10 +177,11 @@ class Room {
     let c = this.any();
     let k = 0;
     for (let x = x0 + 0.16; x < x1 - 0.1; x += 0.17) {
-      if (k++ % 6 === 0) c = this.any(); // (the same shirt in every size, then the next)
-      this.put('shirt', x, 1.5, at - side * 0.34, Math.PI / 2 + (this.next() - 0.5) * 0.2, c);
+      const first = k++ % 6 === 0; // (the same shirt in every size, then the next)
+      if (first) c = this.any();
+      this.put(first || x + 0.17 >= x1 - 0.1 ? 'shirt' : 'farShirt', x, 1.5, at - side * 0.34, Math.PI / 2 + (this.next() - 0.5) * 0.2, c);
     }
-    for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.5) for (let n = 0, f = this.any(); n < 3; n++) this.put('carton', x, 1.9 + n * 0.07, at - side * 0.2, 0, f, 0.62);
+    for (let x = x0 + 0.3; x < x1 - 0.2; x += 0.5) for (let n = 0, f = this.any(); n < 3; n++) this.put('folded', x, 1.9 + n * 0.07, at - side * 0.2, 0, f, 0.62 - n * 0.012);
     for (let x = x0 + 0.7; x < x1 - 0.4; x += 1.15) this.put('shirt', x, 3.05, at - side * 0.12, side < 0 ? 0 : Math.PI);
   }
   /** A table with folded clothes in stacks. */
@@ -158,7 +197,7 @@ class Room {
       this.box(top, x - w / 2 + 0.05, x + w / 2 - 0.05, 0.22, 0.25, z - d / 2 + 0.05, z + d / 2 - 0.05);
     }
     this.wall(x - w / 2, x + w / 2, 0, y, z - d / 2, z + d / 2);
-    for (let i = x - w / 2 + 0.24; i < x + w / 2 - 0.1; i += 0.4) for (let j = z - d / 2 + 0.28; j < z + d / 2 - 0.12; j += 0.42) for (let n = 0, c = this.any(), high = 2 + Math.floor(this.next() * 3); n < high; n++) this.put('carton', i, y + n * 0.075, j, Math.PI / 2, c, 0.7);
+    for (let i = x - w / 2 + 0.24; i < x + w / 2 - 0.1; i += 0.4) for (let j = z - d / 2 + 0.28; j < z + d / 2 - 0.12; j += 0.42) this.pile(i, y, j, Math.PI / 2, 2 + Math.floor(this.next() * 3), 0.075, 0.7);
   }
   /** A dressed figure on its own low step. */
   figure(x: number, z: number, yaw: number, step: number, c = this.any(), legs = 0x23262d): void {
@@ -227,7 +266,7 @@ class Room {
       this.b.add(o);
     }
     if (look.lamps === 'strips') for (let z = -half + 1.2; z < half - 0.6; z += 2) this.box(look.lamp, 0.8, deep - 0.8, r.h - 0.3, r.h - 0.25, z - 0.05, z + 0.05, false, this.glows);
-    else for (let x = 1; x < deep - 0.5; x += 1.5) for (let z = -half + 0.9; z < half - 0.4; z += 1.5) this.tube(look.lamp, x, z, r.h - 0.42, r.h - 0.3, 0.17, 0.05, 10, this.glows);
+    else for (let x = 1; x < deep - 0.5; x += 1.5) for (let z = -half + 0.9; z < half - 0.4; z += 1.5) this.tube(look.lamp, x, z, r.h - 0.42, r.h - 0.3, 0.17, 0.05, 6, this.glows);
   }
 
   /** The till at the back, somebody behind it, and where one buys. */
@@ -265,7 +304,7 @@ class Room {
     const goods = new THREE.Group();
     const tint = new THREE.Color();
     for (const [name, list] of this.places) {
-      const o = new THREE.InstancedMesh(things[name](), lit(), list.length);
+      const o = new THREE.InstancedMesh(goodsOf[name](), lit(), list.length);
       list.forEach((p, i) => (o.setMatrixAt(i, p.m), o.setColorAt(i, tint.setHex(p.c))));
       o.computeBoundingSphere();
       o.userData.dynamic = true;
@@ -521,11 +560,14 @@ export const LOOKS = {
         r.box(0xf1cfd0, 0.8, 5.4, 1.1, 1.13, z0, z0 + 0.05);
         r.box(0xf1cfd0, 0.8, 5.4, 1.1, 1.13, z1 - 0.05, z1);
         r.wall(0.8, 5.4, 0, 1.13, z0, z1);
-        for (let x = 1, n = 0; x < 5.3; x += 0.2, n++) r.put('jewel', x, 0.83, z0 + (n % 2 ? 0.18 : 0.42), 0, 0xffffff, 1.5);
+        for (let x = 1, n = 0; x < 5.3; x += 0.2, n++) {
+          const front = n % 2 === 0; // (the row at the glass he stands at)
+          r.put(front ? 'jewel' : 'farJewel', x, 0.83, front === s < 0 ? z0 + 0.42 : z0 + 0.18, 0, 0xffffff, 1.5);
+        }
         for (const y of [1.2, 1.65, 2.1]) {
           const [a, e] = s < 0 ? [-r.half, -r.half + 0.28] : [r.half - 0.28, r.half];
           r.box(0xffffff, 0.8, 5.4, y - 0.03, y, a, e);
-          for (let x = 1.05; x < 5.3; x += 0.44) for (let n = 0; n < 2; n++) r.put('carton', x, y + n * 0.1, (a + e) / 2, 0, undefined, 0.8);
+          for (let x = 1.05; x < 5.3; x += 0.44) r.pile(x, y, (a + e) / 2, 0, 2, 0.1, 0.8);
         }
       }
       r.tube(0xe6a9ad, 4, 0.95, 0, 0.9, 0.5, 0.58, 28);
@@ -565,7 +607,7 @@ export const LOOKS = {
 /** PUMA's golden cat, sitting up on its round step in the middle of the floor. He has seen better. */
 function cat(r: Room, x: number, z: number): void {
   const gold = 0xd9a02c;
-  const ball = (sx: number, sy: number, sz: number, px: number, y: number, pz: number, c = gold) => r.shape(new THREE.SphereGeometry(1, 12, 8).scale(sx, sy, sz), c, x + px, y, z + pz);
+  const ball = (sx: number, sy: number, sz: number, px: number, y: number, pz: number, c = gold) => r.shape(new THREE.SphereGeometry(1, sy > 0.2 ? 12 : 8, sy > 0.2 ? 8 : 5).scale(sx, sy, sz), c, x + px, y, z + pz);
   r.tube(0x4a3427, x, z, 0, 0.3, 0.85, 0.85, 28);
   r.tube(0xffe0a0, x, z, 0.3, 0.33, 0.87, 0.87, 28, r.glows);
   r.wall(x - 0.7, x + 0.7, 0, 2, z - 0.7, z + 0.7);

@@ -167,7 +167,7 @@ test('B8 in every shop he can walk from each door to the till, and the shop sell
     let v = 0;
     b.scene.traverse((o) => { if (o.isMesh) v += o.geometry.attributes.position.count * (o.isInstancedMesh ? o.count : 1); });
     console.log(`${name}: ${v} vertices drawn with every copy counted`);
-    assert.ok(v > 3000 && v < 90000, `${name}: ${v} vertices`);
+    assert.ok(v > 3000 && v < 38000, `${name}: ${v} vertices`);
   }
 });
 

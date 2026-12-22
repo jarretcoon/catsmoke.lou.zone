@@ -237,6 +237,8 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return s;
   };
 
+  /** How much nearer another of its group (`near.among`) has to be before a loaded one makes way, metres. */
+  const GROUP_SWAP_M = 2;
   /** The districts with distances of their own (`near`), and which ring each is in: 0 out of both, 1 kept, 2 wanted. */
   let nearDefs: DistrictDef<Ctx>[] = [];
   let nearRing: number[] = [];
@@ -244,14 +246,27 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   /** True when one of them changed ring: the cells of `sign` are too coarse for a district that loads within a hundred metres. */
   const nearMoved = (focuses: ReadonlyArray<FocusPoint>): boolean => {
     let moved = false;
+    const rings: number[] = [];
+    const groups = new Map<string, Array<{ i: number; d: number; most: number }>>();
     for (let i = 0; i < nearDefs.length; i++) {
-      const own = nearDefs[i].near as { loadM: number; keepM: number };
+      const own = nearDefs[i].near as NonNullable<DistrictDef<Ctx>['near']>;
       const dd = nearDist(nearDefs[i], focuses);
-      const ring = dd <= own.loadM ? 2 : dd <= own.keepM ? 1 : 0;
-      if (ring !== nearRing[i]) {
-        nearRing[i] = ring;
-        moved = true;
-      }
+      rings[i] = dd <= own.loadM ? 2 : dd <= own.keepM ? 1 : 0;
+      if (!own.among || rings[i] === 0) continue;
+      const row = groups.get(own.among.group) ?? [];
+      groups.set(own.among.group, row);
+      // (one that is there already gives way only to one that is clearly nearer)
+      row.push({ i, d: dd - (entries.has(nearDefs[i].id) ? GROUP_SWAP_M : 0), most: own.among.most });
+    }
+    // of a group only the nearest few stay in the running
+    for (const row of groups.values()) {
+      row.sort((a, b) => a.d - b.d || a.i - b.i);
+      for (const [n, { i, most }] of row.entries()) if (n >= most) rings[i] = 0;
+    }
+    for (let i = 0; i < rings.length; i++) {
+      if (rings[i] === nearRing[i]) continue;
+      nearRing[i] = rings[i];
+      moved = true;
     }
     return moved;
   };
@@ -381,12 +396,21 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return true;
   };
 
+  /** A district with a top speed (`near.maxSpeed`) waits while everybody near enough to want it is faster: a car going past. */
+  let players: ReadonlyArray<FocusPoint> = [];
+  const goingPast = (def: DistrictDef<Ctx>): boolean => {
+    const own = def.near;
+    if (own?.maxSpeed === undefined || demanded.has(def.id)) return false;
+    return !players.some((f) => Math.hypot(f.vx, f.vz) <= (own.maxSpeed as number) && distanceToBounds(def.bounds, f.x, f.z) <= own.loadM);
+  };
+
   const startNext = (): boolean => {
     for (const id of wanted) {
       const e = entries.get(id);
       if (e) continue; // loaded, or failed (stays failed until asked for again)
       const def = registry.get(id);
       if (!def) continue;
+      if (goingPast(def)) continue; // asked again every update: it starts on the first one in which somebody near it is slow
       if (!fits(def.estimate, cfg.cap)) {
         failEntry(def, 'its estimated cost alone is over the resident cap'); // waiting would never help
         continue;
@@ -467,6 +491,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   return {
     update(focuses) {
       tick++;
+      players = focuses;
       const t0 = clock ? clock() : 0;
       for (const [id, until] of demanded) {
         if (until < tick) {
