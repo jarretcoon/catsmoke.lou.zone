@@ -16,6 +16,7 @@ import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
+import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -121,6 +122,9 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
   return paths;
 }
 
+/** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
+const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
+
 function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
@@ -201,12 +205,12 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), stripes, cx, cz);
   yield 'street';
 
-  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, or the curbs' posts and rails
+  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, the curbs' posts and rails, or a landmark
   const posts = roads.entities.flatMap((e) => {
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz)];
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
   plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
   yield 'life';
 }
