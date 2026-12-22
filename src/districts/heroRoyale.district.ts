@@ -668,7 +668,7 @@ function* golden(b: DistrictBuilder, glow: Glow): Generator<string> {
       g.fillRect(0, i * 32 + 26, 64, 4);
     }
   });
-  const skin = lit(b, { map: stripes, emissiveMap: stripes, roughness: 0.45 }, 0.1, 1.05);
+  const skin = lit(b, { map: stripes, emissiveMap: stripes, roughness: 0.45 }, 0.1, 0.72);
   const [ax, az] = ARCH.a;
   const [cx, cz] = ARCH.b;
   const span = Math.hypot(cx - ax, cz - az);
