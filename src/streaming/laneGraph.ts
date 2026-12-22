@@ -42,7 +42,7 @@ export interface TileInput {
   /** The tile's rectangle: x0, z0, x1, z1. */
   box: readonly [number, number, number, number];
   /** Which street's green the light at a node gives to traffic that runs (dx, dz): world/roadgen/signals.ts, the rule the lamps are drawn by. */
-  phaseOf(node: number, dx: number, dz: number): 0 | 1;
+  signals: { phase(node: number, dx: number, dz: number): 0 | 1; stage(node: number, dx: number, dz: number, left: boolean): Light['stage'] };
 }
 
 /** A lane as the map has it, before it is cut into segments: neighbours are found through it. */
@@ -70,10 +70,12 @@ export interface Lane {
   want: string | null;
 }
 
-/** A traffic light over a lane: cars stop at `s` metres into the segment unless `phase` (roadKit.ts signalState: 0 and 1 are the two streets that cross) shows green. */
+/** A traffic light over a lane: cars stop at `s` metres into the segment unless `phase` and `stage` show green (world/signalTime.ts). */
 export interface Light {
   s: number;
   phase: 0 | 1;
+  /** Which part of the street's green it has (world/signalTime.ts): 1 and 3 are left arrows. */
+  stage: 0 | 1 | 2 | 3 | 4;
 }
 
 /** Somebody on foot in the lane: a walkers' route crosses it at `s`. */
@@ -113,6 +115,9 @@ export interface Seg {
   /** Other links out of the same lane, and how far along both still share the road. */
   forks: Seg[];
   forkTo: number[];
+  /** Other links from beside it that end in the same lane (two lanes become one: cars take turns, nose to tail), and how far before the end they come too close. */
+  joins: Seg[];
+  joinAt: number[];
   /** A car that has to wait at its end stops its nose this far before it, and one that waits at its start has its tail at least `clear` in: other ways through come too close. */
   hold: number;
   clear: number;
@@ -249,7 +254,7 @@ function makeSeg(id: string, tile: string, pts: number[], ys: number[], lane: La
   }
   return {
     id, lane, o, link, inner: false, turn: 0, pts: Float64Array.from(pts), cum: Float64Array.from(cum), ys: Float64Array.from(ys), len: cum[cum.length - 1], speed: like.speed, width: like.width, rank: like.rank,
-    density: like.density, next: [], prev: [], conflicts: [], forks: [], forkTo: [], hold: 0.4, clear: 0, closed: false, turns: false, lights: [], feet: [], phase: -1, yields: false, alive: true, tile, minX, maxX, minZ, maxZ,
+    density: like.density, next: [], prev: [], conflicts: [], forks: [], forkTo: [], joins: [], joinAt: [], hold: 0.4, clear: 0, closed: false, turns: false, lights: [], feet: [], phase: -1, yields: false, alive: true, tile, minX, maxX, minZ, maxZ,
     rear: -1, front: -1, held: 0, inbound: 0, claim: -1, mark: 0, seen: 0, count: 0, roll: 0, ob: -1,
   };
 }
@@ -271,13 +276,13 @@ function cutLane(l: Lane, a: number, b: number): { pts: number[]; ys: number[] }
 }
 
 /** A smooth curve from one lane's end to another's start (a cubic whose handles reach for where the two lines meet), as flat points. */
-export function curve(ax: number, az: number, adx: number, adz: number, bx: number, bz: number, bdx: number, bdz: number): number[] {
+export function curve(ax: number, az: number, adx: number, adz: number, bx: number, bz: number, bdx: number, bdz: number, reach = 0.4): number[] {
   const cx = bx - ax;
   const cz = bz - az;
   const chord = Math.hypot(cx, cz);
   const cross = adx * bdz - adz * bdx;
-  let ha = chord * 0.4;
-  let hb = chord * 0.4;
+  let ha = chord * reach;
+  let hb = chord * reach;
   if (Math.abs(cross) > 0.2) {
     const ta = (cx * bdz - cz * bdx) / cross; // along a to the meeting point
     const tb = (cx * adz - cz * adx) / cross; // back along b to it
@@ -788,8 +793,11 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     if (!n) continue;
     const lit = n.tags.highway === 'traffic_signals';
     if (!lit && !painted(n)) continue;
-    for (const a of armsAt(u.x, u.z, u.list, byWay))
-      for (const e of a.ins) {
+    for (const a of armsAt(u.x, u.z, u.list, byWay)) {
+      const phase = input.signals.phase(node, a.dx, a.dz);
+      const paint = a.way.tags.oneway === 'yes' ? a.way.tags['turn:lanes']?.split('|') : undefined;
+      const says = a.ins.map((e, k) => (paint?.length === a.ins.length ? paint[a.ins.length - 1 - k] : e.lane.want));
+      for (const [k, e] of a.ins.entries()) {
         if (!lit) {
           const list = crossingLines.get(e.lane) ?? [];
           list.push(e.s);
@@ -811,12 +819,23 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
           if (far(-a.step) > far(a.step)) continue;
         }
         const list = lightsOn.get(e.lane) ?? [];
-        list.push({ s: e.s, phase: input.phaseOf(node, a.dx, a.dz) });
+        list.push({ s: e.s, phase, stage: input.signals.stage(node, a.dx, a.dz, /^(slight_|sharp_)?left$/.test(says[k]?.trim() ?? '')) });
         lightsOn.set(e.lane, list);
       }
+    }
   }
   for (const [l, list] of lightsOn)
     for (const g of list) for (const c of crossingLines.get(l) ?? []) if (g.s - c > 2 && g.s - c < 45) g.s = Math.min(g.s, c - 2.4);
+
+  // the first two cars at each light
+  const stands: number[] = [];
+  for (const [l, list] of lightsOn)
+    for (const g of list)
+      for (const back of [1, 3, 5, 9, 11]) {
+        if (g.s < back) continue;
+        const p = at(l, g.s - back);
+        stands.push(p.x, p.z);
+      }
 
   // ---- lanes to segments
   const segs: Seg[] = [];
@@ -875,9 +894,11 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     const key = `${a.id}>${b.id}`;
     if (linked.has(key)) continue;
     linked.add(key);
-    join(a, b, m, links, input.id);
+    join(a, b, m, links, input.id, stands);
   }
-  const spent = sweepTurns(links, input.id);
+  const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
+  const spent = sweepTurns(links, input.id, over, stands);
+  unswing(links, input.id, stands);
   segs.push(...links);
 
   // ---- lanes that stop short of the next one (the generator drops stretches under 6 m)
@@ -922,8 +943,14 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
       }
       if (!on) continue;
       const s = Math.min(g.s - on.o, on.len);
-      if (!on.lights.some((o) => Math.abs(o.s - s) < 3)) on.lights.push({ s, phase: g.phase });
+      if (!on.lights.some((o) => Math.abs(o.s - s) < 3)) on.lights.push({ s, phase: g.phase, stage: g.stage });
     }
+  // a turn that starts before the short stretch the light is on has it at its own start
+  for (const [link, past] of over) {
+    const a = link.prev[0];
+    const g = past.find((p) => p.lights.length)?.lights[0];
+    if (a && g && !a.lights.some((o) => a.len - o.s < 12)) a.lights.push({ s: a.len, phase: g.phase, stage: g.stage });
+  }
   for (const s of segs) s.lights.sort((p, q) => p.s - q.s);
   // which light a link is behind: the last one before it, back through the short pieces of the same junction
   for (const s of links) {
@@ -963,7 +990,10 @@ const roll = (id: string): number => {
 const endSpot = (a: Seg): Spot => along(a.pts, a.cum, a.len, { x: 0, z: 0, dx: 1, dz: 0, i: a.cum.length - 2 });
 
 /** Joins the end of `a` to the start of `b`: straight away when they touch, by a link otherwise. */
-function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string): void {
+/** Left turns cut across early, so that those from opposite sides pass in front of each other; the later ones are for where cars stand at a light in the way. */
+const LEFT_REACH = [0.2, 0.3, 0.4, 0.5];
+/** `stands`: where cars wait at the lights (x, z, x, z, ...). */
+function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands: readonly number[] = [], turn: -1 | 0 | 1 = m ? m.turn : 0): void {
   const p = endSpot(a);
   const q = along(b.pts, b.cum, 0, spot());
   if (Math.hypot(p.x - q.x, p.z - q.z) < 0.08) {
@@ -973,13 +1003,24 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string): void 
   }
   const own = m && m.from.lane === m.to.lane;
   const c = own ? cutLane(a.lane!, a.o + a.len, b.o) : null;
-  const pts = c ? c.pts : curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz);
+  let pts = c ? c.pts : curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz);
+  if (!c && turn < 0) {
+    let least = Infinity;
+    for (const reach of LEFT_REACH) {
+      const way = curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz, reach);
+      let n = 0;
+      for (let i = 0; i < stands.length; i += 2) if (Math.abs(stands[i] - p.x) < 90 && Math.abs(stands[i + 1] - p.z) < 90 && touching([stands[i], stands[i + 1]], way, CLASH_M + 0.3)) n++;
+      if (n >= least) continue;
+      least = n;
+      pts = way;
+    }
+  }
   const cum = cumOf(pts);
   const len = cum[cum.length - 1];
   const ya = a.ys[a.ys.length - 1];
   const yb = b.ys[0];
   const s = makeSeg(`${a.id}>${b.id}`, tile, pts, c ? c.ys : cum.map((v) => ya + ((yb - ya) * v) / (len || 1)), null, 0, true, a.lane!);
-  s.turn = m ? m.turn : 0;
+  s.turn = turn;
   s.speed = cornerSpeed(pts, Math.min(a.speed, b.speed) < 7 && s.turn === 0 ? Math.max(a.speed, 4) : a.lane!.speed);
   s.next.push(b);
   s.prev.push(a);
@@ -998,20 +1039,21 @@ const isInside = (s: Seg): boolean => !s.link && s.len < INSIDE_M && s.prev.leng
  * A left turn at a big junction goes over two or three of its nodes. Node by node it would be a stop-and-go of tight corners, so it is replaced by one sweep
  * from the lane before the junction to the lane after it.
  */
-function sweepTurns(links: Seg[], tile: string): Set<Seg> {
+function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): Set<Seg> {
   const spent = new Set<Seg>(); // lanes inside the junction nobody needs any more
+  const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1 }[] = [];
   const inside = isInside;
   const gone = new Set<Seg>();
   for (const l of [...links]) {
     if (l.turn === 0) continue;
     // back to where the traffic comes from, on to where it goes, straight over the other nodes
-    const froms: { s: Seg; d: number }[] = [];
-    const back = (s: Seg, d: number, hop: number): void => {
+    const froms: { s: Seg; past: Seg[] }[] = [];
+    const back = (s: Seg, d: number, hop: number, past: Seg[]): void => {
       if (!inside(s) || hop > 3) {
-        froms.push({ s, d });
+        froms.push({ s, past });
         return;
       }
-      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1);
+      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1, [...past, s]);
     };
     const tos: { s: Seg; d: number }[] = [];
     const on = (s: Seg, d: number, hop: number): void => {
@@ -1028,7 +1070,7 @@ function sweepTurns(links: Seg[], tile: string): Set<Seg> {
       }
       for (const n of q.next) if (n.turn === 0 && d + n.len < INSIDE_LINK_M) on(n.next[0], d + n.len + q.len, hop + 1);
     };
-    back(l.prev[0], 0, 0);
+    back(l.prev[0], 0, 0, []);
     on(l.next[0], 0, 0);
     if (froms.length === 1 && tos.length === 1 && froms[0].s === l.prev[0] && tos[0].s === l.next[0]) continue;
     if (!froms.length || !tos.length) continue;
@@ -1037,14 +1079,39 @@ function sweepTurns(links: Seg[], tile: string): Set<Seg> {
     gone.add(l);
     for (const f of froms)
       for (const t of tos) {
-        if (f.s.next.some((n) => n.link && n.next[0] === t.s) || f.s === t.s) continue;
-        const n = links.length;
-        join(f.s, t.s, null, links, tile);
-        if (links.length === n) continue;
-        const s = links[n];
-        s.turn = l.turn;
-        s.speed = cornerSpeed(s.pts, f.s.speed);
+        if (f.s !== t.s) plan.push({ from: f.s, to: t.s, past: f.past, turn: l.turn });
       }
+  }
+  // two or three lanes that turn together each get a lane of their own on the other side, as far as there are any
+  const place = (s: Seg, turn: number): number => {
+    let n = 0;
+    for (let q = turn < 0 ? s.lane?.left : s.lane?.right; q && n < 12; q = turn < 0 ? q.left : q.right) n++;
+    return n;
+  };
+  const groups = new Map<string, typeof plan>();
+  for (const p of plan) {
+    const key = `${p.from.lane?.way}|${p.turn}|${p.to.lane?.way}`;
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  for (const list of groups.values()) {
+    list.sort((p, q) => place(p.from, p.turn) - place(q.from, q.turn));
+    let last: (typeof plan)[number] | null = null;
+    for (const p of list) {
+      if (last && last.from !== p.from && place(p.to, p.turn) <= place(last.to, p.turn)) {
+        const next: Lane | null | undefined = p.turn < 0 ? last.to.lane?.right : last.to.lane?.left;
+        const e = along(last.to.pts, last.to.cum, 0, spot());
+        const beside: Seg | undefined = next?.segs.find((o) => !o.inner && Math.hypot(o.pts[0] - e.x, o.pts[1] - e.z) < 7);
+        p.to = beside ?? last.to;
+      }
+      last = p;
+      if (p.from.next.some((n) => n.link && n.next[0] === p.to)) continue;
+      const n = links.length;
+      join(p.from, p.to, null, links, tile, stands, p.turn);
+      if (links.length === n) continue;
+      const s = links[n];
+      over.set(s, p.past);
+      s.speed = cornerSpeed(s.pts, p.from.speed);
+    }
   }
   for (const l of gone) {
     spent.add(l.prev[0]);
@@ -1053,6 +1120,37 @@ function sweepTurns(links: Seg[], tile: string): Set<Seg> {
   }
   for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
   return spent;
+}
+
+/**
+ * The lane a turn leads to can start in the middle of the crossing road, on the far side of the car: it would swing out over the lane beside it first.
+ * Such a turn goes to the next stretch of that lane instead; where that is no better there is a slip road before the junction, and the turn is left out.
+ */
+function unswing(links: Seg[], tile: string, stands: readonly number[]): void {
+  const drop = new Set<Seg>();
+  const wrong = (a: Seg, b: Seg, turn: number): boolean => {
+    const p = endSpot(a);
+    const q = along(b.pts, b.cum, 0, spot());
+    return ((q.z - p.z) * p.dx - (q.x - p.x) * p.dz) * turn < 0.5;
+  };
+  for (const l of [...links]) {
+    const a = l.prev[0];
+    const b = l.next[0];
+    if (l.turn === 0 || l.len > 16 || a.next.length < 2 || b.prev.length < 2 || !wrong(a, b, l.turn)) continue;
+    drop.add(l);
+    const on = b.len < 16 ? b.next.find((n) => n.turn === 0) : undefined;
+    const to = on ? (on.link ? on.next[0] : on) : undefined;
+    if (!to || to === a || wrong(a, to, l.turn) || a.next.some((n) => n.next[0] === to)) continue;
+    const n = links.length;
+    join(a, to, null, links, tile, stands, l.turn);
+    if (links.length === n) continue;
+    links[n].speed = cornerSpeed(links[n].pts, a.speed);
+  }
+  for (const l of drop) {
+    l.prev[0].next = l.prev[0].next.filter((n) => n !== l);
+    l.next[0].prev = l.next[0].prev.filter((p) => p !== l);
+  }
+  for (let i = links.length - 1; i >= 0; i--) if (drop.has(links[i])) links.splice(i, 1);
 }
 
 const cutPts = (g: Seg, a: number, b: number): number[] => {
@@ -1180,6 +1278,22 @@ function* standSteps(segs: Seg[]): Generator<void, void, void> {
   }
 }
 
+/** Do two ways start next to each other and go the same way? */
+function sideBySide(a: Seg, b: Seg): boolean {
+  const p = along(a.pts, a.cum, 0, spot());
+  const q = along(b.pts, b.cum, 0, spot());
+  return p.dx * q.dx + p.dz * q.dz > 0.9 && Math.hypot(p.x - q.x, p.z - q.z) < 9;
+}
+/** How far before their common end two ways come too close for two cars, along each. `p` and `q` are their points. */
+function shared(a: Seg, b: Seg, p: number[], q: number[]): [number, number] {
+  const from = (u: number[], w: number[], len: number): number => {
+    for (let i = 0; i < u.length; i += 2)
+      for (let j = 0; j < w.length; j += 2) if (Math.hypot(u[i] - w[j], u[i + 1] - w[j + 1]) < CLASH_M) return len * (1 - i / (u.length - 2));
+    return 0;
+  };
+  return [from(p, q, a.len), from(q, p, b.len)];
+}
+
 /** Works out which links clash, which share their first metres, and which give way. */
 function* clashSteps(links: Seg[]): Generator<void, void, void> {
   const CELL = 6;
@@ -1235,6 +1349,14 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
         a.forkTo.push(to);
         b.forks.push(a);
         b.forkTo.push(to);
+        continue;
+      }
+      if (a.link && b.link && a.next[0] === b.next[0] && sideBySide(a, b)) {
+        const [ma, mb] = shared(a, b, own[i], own[o]);
+        a.joins.push(b);
+        a.joinAt.push(ma);
+        b.joins.push(a);
+        b.joinAt.push(mb);
         continue;
       }
       if (touching(p, pts[o], CLASH_M)) {

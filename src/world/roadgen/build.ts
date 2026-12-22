@@ -243,7 +243,7 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
 
 function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
   void seed;
-  const phaseOf = signalPhases(net.byId.values(), net.feats.values());
+  const lights = signalPhases(net.byId.values(), net.feats.values());
   for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
     if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;
     const ways = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).filter((w) => w.k === 'road');
@@ -267,8 +267,8 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
       box(m, x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f, 0.35, 0.9, 0.3, yaw);
       heads.push([x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f]);
     }
-    // the heads' centres, and the unit vector they face (back along the approach); `phase` says which of the two streets they serve (signals.ts)
-    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: phaseOf(f.id, d[0], d[1]), at: [x, y, z] });
+    // the heads' centres, and the unit vector they face (back along the approach); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
+    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: lights.phase(f.id, d[0], d[1]), stages: [false, false, true].map((left) => lights.stage(f.id, d[0], d[1], left)), at: [x, y, z] });
     out.collide(eid, 'signal', 0, 'box', [x - out.ox, y, z - out.oz, 0.25, 6.0, 0.25]);
   }
 }

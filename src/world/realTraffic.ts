@@ -18,7 +18,7 @@ import type { FarCar, FarSource } from './carPool';
 import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
 import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
-import { signalState } from './roadKit';
+import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
 import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
@@ -62,10 +62,10 @@ trafficCalls.panic = (x, z) => live?.sim.panic(x, z);
 trafficCalls.honkNear = (x, z, r) => live?.sim.honkNear(x, z, r) ?? false;
 
 /** The map a tile's lane graph is made from, with the lights' phases worked out by the rule the lamps are drawn by. */
-export function laneMap(chunks: ReadonlyArray<{ ways: ChunkWay[]; nodes: ChunkNode[] }>): Pick<TileInput, 'ways' | 'nodes' | 'phaseOf'> {
+export function laneMap(chunks: ReadonlyArray<{ ways: ChunkWay[]; nodes: ChunkNode[] }>): Pick<TileInput, 'ways' | 'nodes' | 'signals'> {
   const ways = chunks.flatMap((c) => c.ways);
   const nodes = chunks.flatMap((c) => c.nodes);
-  return { ways, nodes, phaseOf: signalPhases(ways, nodes) };
+  return { ways, nodes, signals: signalPhases(ways, nodes) };
 }
 
 /** Works a tile's lane graph out, a slice at a time (nothing with `?life=off`). */

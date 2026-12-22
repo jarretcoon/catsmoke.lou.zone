@@ -22,5 +22,5 @@ export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });
   const ways = t.chunks.flatMap((c) => c.ways);
   const nodes = t.chunks.flatMap((c) => c.nodes);
-  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways, nodes, box: t.box, phaseOf: signalPhases(ways, nodes) });
+  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways, nodes, box: t.box, signals: signalPhases(ways, nodes) });
 }

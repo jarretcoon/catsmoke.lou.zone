@@ -20,7 +20,12 @@ export interface SignalNode {
   z: number;
   tags: Record<string, string | undefined>;
 }
-export type PhaseOf = (node: number, dx: number, dz: number) => 0 | 1;
+export interface Signals {
+  /** Which of the junction's two streets a road that runs (dx, dz) through the light at `node` belongs to. */
+  phase(node: number, dx: number, dz: number): 0 | 1;
+  /** Which part of that street's green the lanes that run (dx, dz) have there (signalTime.ts); `left`: those that only turn left. */
+  stage(node: number, dx: number, dz: number, left: boolean): 0 | 1 | 2 | 3 | 4;
+}
 
 /** The lights of one junction stand this close to each other: at the stop line of each approach, or where the carriageways cross. */
 const SAME_JUNCTION_M = 45;
@@ -51,16 +56,23 @@ const mean = (list: number[]): number => {
 
 interface Run {
   a: number;
+  dx: number;
+  dz: number;
   name: string;
   main: boolean;
+  left: boolean;
 }
+const LEFT_ONLY = /^(slight_|sharp_)?left$/;
+/** Is this what the paint of a lane says that only turns left? */
+export const leftOnly = (arrow: string | null | undefined): boolean => !!arrow && LEFT_ONLY.test(arrow.trim());
+const leftLanes = (w: SignalWay): boolean => w.tags?.oneway === 'yes' && !!w.tags['turn:lanes']?.split('|').some(leftOnly);
 const MAIN = /^(trunk|primary|secondary|tertiary)$/;
 const sorted = (list: Array<{ a: number }>): number[] => list.map((r) => r.a).sort((a, b) => a - b);
 /** The gaps before each direction on the ring, the widest first. */
 const gapsOf = (s: number[]): Array<{ i: number; gap: number }> => s.map((a, i) => ({ i, gap: i ? a - s[i - 1] : a + Math.PI - s[s.length - 1] })).sort((p, q) => q.gap - p.gap || p.i - q.i);
 const twoOf = (s: number[]): boolean => s.length > 1 && Math.PI - gapsOf(s)[0].gap >= ONE_STREET;
 
-export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNode>): PhaseOf {
+export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNode>): Signals {
   const lit = [...nodes].filter((n) => n.tags.highway === 'traffic_signals').sort((a, b) => a.id - b.id);
   const at = new Map(lit.map((n, i) => [n.id, i]));
   // the directions of the roads at each light
@@ -70,7 +82,12 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
     for (let i = 0; i < w.nodes.length; i++) {
       const n = at.get(w.nodes[i]);
       if (n === undefined) continue;
-      for (const j of [i - 1, i + 1]) if (w.pts[j]) runs[n].push({ a: axis(w.pts[j][0] - w.pts[i][0], w.pts[j][1] - w.pts[i][1]), name: w.tags?.name ?? '', main: MAIN.test(w.cls) });
+      for (const j of [i, i + 1]) {
+        if (!w.pts[j] || !w.pts[j - 1]) continue;
+        const dx = w.pts[j][0] - w.pts[j - 1][0];
+        const dz = w.pts[j][1] - w.pts[j - 1][1];
+        runs[n].push({ a: axis(dx, dz), dx, dz, name: w.tags?.name ?? '', main: MAIN.test(w.cls), left: leftLanes(w) });
+      }
     }
   }
   // lights that stand together are one junction
@@ -100,10 +117,29 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
     const b = mean([...s.slice(hi), ...s.slice(0, lo)]);
     streets.set(r, between(a, 0) <= between(b, 0) ? [a, b] : [b, a]);
   }
-  return (node, dx, dz) => {
-    const a = axis(dx, dz);
-    const i = at.get(node);
+  const side = (i: number | undefined, a: number): 0 | 1 => {
     const two = i === undefined ? null : streets.get(top(i));
     return !two ? compass(a) : between(a, two[0]) <= between(a, two[1]) ? 0 : 1;
+  };
+  const arrowed = new Set<number>();
+  // the street's lanes that run one way, and those that come toward them
+  const flow = (i: number, dx: number, dz: number): number => {
+    const a = axis(dx, dz);
+    const s = side(i, a);
+    const along = streets.get(top(i))?.[s] ?? (s ? Math.PI / 2 : 0);
+    return top(i) * 4 + s * 2 + (dx * Math.cos(along) + dz * Math.sin(along) >= 0 ? 0 : 1);
+  };
+  runs.forEach((list, i) => {
+    for (const r of list) if (r.left) arrowed.add(flow(i, r.dx, r.dz));
+  });
+  return {
+    phase: (node, dx, dz) => side(at.get(node), axis(dx, dz)),
+    stage(node, dx, dz, left) {
+      const i = at.get(node);
+      if (i === undefined) return 0;
+      const f = flow(i, dx, dz);
+      if (left && arrowed.has(f)) return f % 2 ? 3 : 1;
+      return arrowed.has(f ^ 1) ? (f % 2 ? 2 : 4) : 0;
+    },
   };
 }

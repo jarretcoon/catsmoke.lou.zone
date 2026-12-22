@@ -13,9 +13,9 @@
 // Rules of src/streaming/*: plain data, no three.js, no Math.random, no clock, sibling imports only, erasable TypeScript. Nothing is allocated in the loop.
 
 import { along } from './laneGraph.ts';
-import type { LaneNet, Seg, Spot } from './laneGraph.ts';
+import type { LaneNet, Light, Seg, Spot } from './laneGraph.ts';
 
-export type Signal = (phase: 0 | 1, t: number) => 'g' | 'y' | 'r';
+export type Signal = (phase: 0 | 1, t: number, stage: 0 | 1 | 2 | 3 | 4) => 'g' | 'y' | 'r';
 
 /** The simulation's step, seconds. */
 export const STEP = 1 / 30;
@@ -146,6 +146,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const bumpT = new Float64Array(CAP);
   const bumpV = new Float64Array(CAP);
   const claimT = new Float64Array(CAP); // when it took the next turn, or when it may again
+  const lamp: (Light | null)[] = new Array(CAP).fill(null); // the last light it came to
   const greenT = new Float64Array(CAP); // since when its light lets it go
   const claims = new Uint8Array(CAP); // it has the next turn: the ways it needs are marked with its number
   const goes = new Uint8Array(CAP); // goes on through a yellow it cannot stop for
@@ -371,6 +372,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       consider(gap - half[c], obV[k], -2, k);
     }
   };
+  /** Two lanes that become one, `d` metres ahead: whoever is nearer to the end goes first, and the other falls in behind him before the lanes meet. */
+  const merge = (c: number, g: Seg, d: number): void => {
+    const left = d + g.len;
+    for (let f = 0; f < g.joins.length; f++) {
+      const o = g.joins[f];
+      for (let q = o.rear; q >= 0; q = ahead[q]) {
+        const his = o.len - S[q];
+        if (q % CAP === c || his > left || (his === left && q > c)) continue;
+        consider(Math.max(left - his - halfOf(q) - half[c], left - g.joinAt[f] - half[c] - 1), v[q % CAP], q % CAP, -1);
+        break;
+      }
+    }
+  };
   const look = (c: number, far: number): void => {
     gapTo = Infinity;
     gapWho = -1;
@@ -394,6 +408,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const b = ahead[c + CAP];
       if (b >= 0 && b % CAP !== c) consider(S[b] - S[c + CAP] - halfOf(b) - hl, v[b % CAP], b % CAP, -1);
     }
+    if (cur.joins.length) merge(c, cur, -s);
     if (cur.ob >= 0) seeObstacles(c, cur, -s, 0.5);
     let d = cur.len - s;
     for (let i = head[c] + 1; i < end[c] && d < far && gapTo > d - hl; i++) {
@@ -404,6 +419,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         const r = g.forks[f].rear;
         if (r >= 0 && r % CAP !== c && S[r] - halfOf(r) < g.forkTo[f]) consider(d + S[r] - halfOf(r) - hl, v[r % CAP], r % CAP, -1);
       }
+      if (g.joins.length) merge(c, g, d);
       if (g.ob >= 0) seeObstacles(c, g, d, 0.5);
       d += g.len;
     }
@@ -436,7 +452,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const g = at(q, i);
       if (g === o) return false;
       for (let n = 0; n < g.lights.length; n++)
-        if ((i > head[q] || g.lights[n].s > S[q] + half[q] - 0.35) && opt.signal(g.lights[n].phase, sim.now) !== 'g' && !goes[q]) return true;
+        if ((i > head[q] || g.lights[n].s > S[q] + half[q] - 0.35) && opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage) !== 'g' && !goes[q]) return true;
     }
     return false;
   };
@@ -448,7 +464,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   let chainGives = false; // part of it gives way to others
   const free = (c: number, i: number): 0 | 1 | 2 => {
     let j = i;
-    const last = sim.now - greenT[c] > 23; // the light has changed: nobody comes any more
+    // its light has changed since it drove past: nobody comes any more
+    const l = lamp[c];
+    const last = l !== null && at(c, i).phase === l.phase && opt.signal(l.phase, sim.now, l.stage) !== 'g';
     let clash = false;
     chainLit = chainGives = false;
     let room = Infinity;
@@ -629,7 +647,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let n = 0; n < g.lights.length; n++) {
         const to = d + g.lights[n].s;
         if (to < -0.35) continue;
-        const now = opt.signal(g.lights[n].phase, sim.now);
+        const now = opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage);
+        lamp[c] = g.lights[n];
         lit = to;
         litAt = i;
         if (now === 'g') goes[c] = 0;
@@ -675,7 +694,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
               unclaim(c);
               claimT[c] = sim.now + 5;
             }
-            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] < 45 ? 16 : stuck[c] < 80 ? 11 : 2) : wait[c] > 4) : wait[c] > 9)) {
+            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 80 ? 2 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
               let other = false;
               for (let j = i; j <= chainEnd && !other; j++) {
                 const q = at(c, j);

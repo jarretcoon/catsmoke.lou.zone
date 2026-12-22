@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { District, MeshPart } from './roadGen.ts';
 import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
+import { signalState, type Stage } from './signalTime.ts';
 
 /** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD), in metres. */
 const CYCLE_M = 12.192;
@@ -242,16 +243,6 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
 
 // ---------------------------------------------------------------- lit furniture: lamp heads and signal lenses
 
-/** Signal timing, seconds: one 60 s cycle, east-west and north-south never green together (3 s yellow, 3 s all red). Cars in the game do not read it yet. */
-export const SIGNAL_CYCLE_S = 60;
-/** 'g' | 'y' | 'r' for a street (0 east-west, 1 north-south) at time t. */
-export function signalState(phase: 0 | 1, t: number): 'g' | 'y' | 'r' {
-  const c = (((t + (phase === 0 ? 0 : 30)) % SIGNAL_CYCLE_S) + SIGNAL_CYCLE_S) % SIGNAL_CYCLE_S;
-  if (c < 24) return 'g';
-  if (c < 27) return 'y';
-  return 'r';
-}
-
 export interface Furniture {
   meshes: THREE.Mesh[];
   /** Lamp head positions (district-local): the district hangs a light on each. */
@@ -280,8 +271,8 @@ function lensQuad(q: Quads, cx: number, cy: number, cz: number, fx: number, fz: 
 
 /**
  * The parts of a district that have to be lit: a glowing lamp head under every street-light arm, and three lenses (red over yellow over green) on every
- * signal head, facing the approach. The lamp glow is a night material; the lenses are six materials (three colours, two streets) whose brightness
- * follows `signalState`, so a red really is on while the other street has its green.
+ * signal head, facing the approach. The lamp glow is a night material; the lenses are a material for each colour, street and stage, whose brightness
+ * follows `signalState` (signalTime.ts), so a red really is on while the other street has its green.
  */
 export function createFurniture(d: District, res: ResourceScope): Furniture {
   const lamp: Quads = { pos: [], idx: [] };
@@ -306,17 +297,18 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
     } else if (e.kind === 'signal' && Array.isArray(e.heads)) {
       const [fx, fz] = e.face as [number, number];
       const phase = (e.phase as 0 | 1) ?? 0;
-      for (const h of e.heads as [number, number, number][]) {
+      (e.heads as [number, number, number][]).forEach((h, n) => {
+        const stage = (e.stages as Stage[] | undefined)?.[n] ?? 0;
         const x = h[0] - d.origin.x + fx * 0.17;
         const z = h[2] - d.origin.z + fz * 0.17;
         heads.push({ phase });
         for (const [c, dy] of [['r', 0.75], ['y', 0.45], ['g', 0.15]] as const) {
-          const key = `${c}${phase}`;
+          const key = `${c}${phase}${stage}`;
           let q = lens.get(key);
           if (!q) lens.set(key, (q = { pos: [], idx: [] }));
           lensQuad(q, x, h[1] + dy, z, fx, fz, 0.11);
         }
-      }
+      });
     }
   }
   const mk = (q: Quads, m: THREE.Material, name: string): THREE.Mesh | null => {
@@ -350,7 +342,7 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
     update(t) {
       for (const [key, m] of lensMats) {
         const c = key[0] as 'r' | 'y' | 'g';
-        const on = signalState(Number(key[1]) as 0 | 1, t) === c;
+        const on = signalState(Number(key[1]) as 0 | 1, t, Number(key[2]) as Stage) === c;
         m.color.setHex(on ? LENS[c].on : LENS[c].off);
       }
     },

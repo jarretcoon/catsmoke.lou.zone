@@ -1,13 +1,10 @@
 // Runs the traffic simulation over shipped road tiles with nothing drawn, and measures what must never happen (used by checks/unit/traffic.test.mjs).
 import { createLaneNet, along } from '../../../src/streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../../../src/streaming/trafficSim.ts';
+import { signalState } from '../../../src/world/signalTime.ts';
 import { graphOf, trafficTiles } from './traffic-tiles.mjs';
 
-/** The rule of src/world/roadKit.ts signalState (that file needs three.js; traffic.test.mjs checks the two agree by reading its source). */
-export const signal = (phase, t) => {
-  const c = (((t + (phase === 0 ? 0 : 30)) % 60) + 60) % 60;
-  return c < 24 ? 'g' : c < 27 ? 'y' : 'r';
-};
+export const signal = signalState;
 export function netRound(x, z, r) {
   const net = createLaneNet();
   for (const t of trafficTiles()) {
@@ -56,7 +53,7 @@ export function drive(sim, x, z, secs, each) {
       if (g) {
         const s = sim.sOf(c) + sim.half[c] - 0.3;
         // the nose went over a stop line in this step: what did the light show?
-        if (was[c] === g) for (const l of g.lights) if (wasS[c] <= l.s && s > l.s) (signal(l.phase, sim.now) === 'r' ? out.reds.push(`${g.id} t=${sim.now.toFixed(1)}`) : out.passed++);
+        if (was[c] === g) for (const l of g.lights) if (wasS[c] <= l.s && s > l.s) (signal(l.phase, sim.now, l.stage) === 'r' ? out.reds.push(`${g.id} t=${sim.now.toFixed(1)}`) : out.passed++);
         wasS[c] = s;
         idle[c] = sim.v[c] < 0.3 ? idle[c] + STEP : 0;
         out.longest = Math.max(out.longest, idle[c]);

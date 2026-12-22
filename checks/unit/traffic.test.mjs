@@ -57,12 +57,17 @@ test('T1 the lanes join: straight, right and left through every junction and ove
   assert.deepEqual(names, []);
 });
 
-test('T2 the signal rule of the tests is the one the lamps are drawn by', () => {
-  const src = fs.readFileSync('src/world/roadKit.ts', 'utf8');
-  const cycle = Number(/SIGNAL_CYCLE_S = (\d+)/.exec(src)[1]);
-  const body = /export function signalState\(phase: 0 \| 1, t: number\)[^{]*\{([\s\S]*?)\n\}/.exec(src)[1];
-  const real = new Function('SIGNAL_CYCLE_S', 'phase', 't', body);
-  for (let t = -70; t < 140; t += 0.5) for (const p of [0, 1]) assert.equal(signal(p, t), real(cycle, p, t), `phase ${p}, t ${t}`);
+test('T2 the lights: the two streets never go together, nor a left arrow and the lanes it crosses or the other arrow, and there is a red for all before the other street goes', () => {
+  assert.match(fs.readFileSync('src/world/roadKit.ts', 'utf8'), /import \{ signalState[^}]*\} from '\.\/signalTime\.ts'/, 'the lamps are drawn by the same clock');
+  for (let t = -100; t < 200; t += 0.25) {
+    const on = (p, k) => signal(p, t, k) !== 'r';
+    const all = [0, 1, 2, 3, 4];
+    assert.ok(!all.some((k) => on(0, k)) || !all.some((k) => on(1, k)), `both streets at ${t}`);
+    for (const p of [0, 1]) {
+      for (const [a, b] of [[1, 2], [3, 4], [1, 3]]) assert.ok(!(on(p, a) && on(p, b)), `stages ${a} and ${b} at ${t}`);
+      if (signal(p, t, 0) === 'g') for (const k of all) assert.equal(signal(1 - p, t - 3, k), 'r', `no pause before ${t}`);
+    }
+  }
 });
 
 for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250]])
@@ -246,7 +251,7 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
     for (const e of d.entities) {
       if (e.kind !== 'signal') continue;
       const n = Number(/node\/(\d+)/.exec(e.id)[1]);
-      assert.equal(e.phase, of(n, e.face[0], e.face[1]), `the lamp at node ${n} in ${t.id}`);
+      assert.equal(e.phase, of.phase(n, e.face[0], e.face[1]), `the lamp at node ${n} in ${t.id}`);
       if (phase.has(n)) assert.equal(e.phase, phase.get(n), `node ${n} in two tiles`);
       phase.set(n, e.phase);
     }
