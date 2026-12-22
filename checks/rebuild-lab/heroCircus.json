@@ -1,0 +1,12 @@
+{
+  "_note": "Circus Circus at true size (src/districts/heroCircus*.ts). World metres (x east, y up, z south). Seen in the game only with ?map=real.",
+  "views": [
+    {"id":"circus-entrance-day","time":"day","at":[975,9,-2390],"look":[830,34,-2470],"fov":66},
+    {"id":"circus-front-day","time":"day","at":[975,8,-2385],"look":[790,32,-2480],"fov":70},
+    {"id":"circus-front-night","time":"night","at":[975,8,-2385],"look":[790,32,-2480],"fov":70},
+    {"id":"circus-east-day","time":"day","at":[1130,60,-2480],"look":[700,45,-2520],"fov":55},
+    {"id":"circus-dome-day","time":"day","at":[300,70,-2800],"look":[600,30,-2560],"fov":55},
+    {"id":"circus-half-day","time":"day","at":[1330,55,-1900],"look":[700,50,-2520],"fov":36},
+    {"id":"circus-half-night","time":"night","at":[1330,55,-1900],"look":[700,50,-2520],"fov":36}
+  ]
+}

@@ -139,4 +139,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/114719023', // Bellagio (src/districts/heroBellagio.district.ts)
   'way/532400109', // Bellagio (src/districts/heroBellagio.district.ts)
   'way/1431583956', // Bellagio (src/districts/heroBellagio.district.ts)
+  'way/135332959', // Circus Circus Las Vegas (heroCircus)
+  'way/135332960', // Circus Circus west annex (heroCircus)
+  'way/135332958', // Circus Circus north annex (heroCircus)
+  'way/135448016', // The Adventuredome (heroCircus)
+  'way/180250495', // Slots-A-Fun (heroCircus)
 ]);
