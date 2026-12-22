@@ -243,8 +243,8 @@ function pharaoh(b: WorldBuilder, k: Kit, x: number, z: number, rot: number, h: 
 }
 
 /** A ram-headed sphinx lying on a plinth with a line of light round it. */
-function ram(b: WorldBuilder, k: Kit, x: number, z: number, rot: number): void {
-  k.at(OX + x, 0, OZ + z, rot, () => {
+function ram(b: WorldBuilder, k: Kit, x: number, z: number, rot: number, y = 0): void {
+  k.at(OX + x, y, OZ + z, rot, () => {
     k.box(vcMat(0.85), STONE_DARK, 0, 0.5, 0, 1.9, 1, 4.6);
     k.box(glowMat(), 0xfff0d0, 0, 1.02, 0, 1.96, 0.05, 4.66);
     k.add(new THREE.CapsuleGeometry(0.62, 2.1, 5, 12).rotateX(Math.PI / 2), vcMat(0.85), STONE, 0, 1.72, -0.5);
@@ -258,7 +258,7 @@ function ram(b: WorldBuilder, k: Kit, x: number, z: number, rot: number): void {
     k.box(vcMat(0.85), STONE, 0, 2.52, 1.5, 0.42, 0.4, 0.65, 0, 0.18);
   });
   const along = Math.abs(Math.sin(rot)) > 0.5;
-  block(b, x - (along ? 2.4 : 1), x + (along ? 2.4 : 1), z - (along ? 1 : 2.4), z + (along ? 1 : 2.4), 0, 2.4);
+  block(b, x - (along ? 2.4 : 1), x + (along ? 2.4 : 1), z - (along ? 1 : 2.4), z + (along ? 1 : 2.4), y, y + 2.4);
 }
 
 /** The lobby, open to the galleries: the temple front of the casino, the statues before it, the front desk and two shops along the pyramid's foot. */
@@ -408,6 +408,26 @@ export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
     k.box(vcMat(0.6), 0x7a3a1a, cx, 0.5, cz, 1.6, 1, 1.6);
     block(b, cx - 0.8, cx + 0.8, cz - 0.8, cz + 0.8, D, D + 5);
   });
+  // ---- the garden across from it: palms in round beds, and the avenue of rams that leads to the obelisk
+  for (const [x, z] of [[2, -47], [14, -52], [26, -47], [31, -35], [-3, -35], [-20, 34], [-20, -34], [34, 14], [34, -14]] as const) {
+    k.at(OX + x, D, OZ + z, 0, () => {
+      k.cyl(vcMat(0.85), STONE_DARK, 0, 0.3, 0, 2, 2.1, 0.6, 20);
+      k.cyl(glowMat(), 0xffd9a0, 0, 0.62, 0, 2.03, 2.03, 0.04, 20);
+      k.cyl(vcMat(0.95), 0x2c4a24, 0, 0.63, 0, 1.8, 1.9, 0.08, 18);
+      for (let i = 0; i < 7; i++) k.add(new THREE.SphereGeometry(0.42, 7, 5), vcMat(0.95), i % 2 ? 0x3a6a30 : 0x2f5a2a, Math.cos(i * 0.9) * 1.25, 0.8, Math.sin(i * 0.9) * 1.25);
+      pottedPalm(k, 0, 0, 5 + ((x + 40) % 3) * 0.6, STONE_DARK);
+    });
+    block(b, x - 1.9, x + 1.9, z - 1.9, z + 1.9, D, D + 0.85);
+  }
+  for (const s of [-1, 1]) for (const x of [18, 25, 32]) ram(b, k, x, s * 5.5, s > 0 ? Math.PI : 0, D);
+  for (const [x, z] of [[8, -40], [20, -40]] as const) {
+    k.at(OX + x, D, OZ + z, 0, () => {
+      k.box(vcMat(0.8), STONE_DARK, 0, 0.22, 0, 3, 0.44, 0.9);
+      k.box(vcMat(0.8), 0x7a2a1a, 0, 0.48, 0, 2.9, 0.08, 0.8);
+    });
+    block(b, x - 1.5, x + 1.5, z - 0.45, z + 0.45, D, D + 0.45, false);
+    for (const u of [-0.8, 0.8]) b.seat({ kind: 'bench', x: OX + x + u, y: D, z: OZ + z, h: 0.5, yaw: 0, furniture: true, reach: 1.7 });
+  }
   const [cx, cz] = [14, 42];
   for (let i = 0; i < 14; i++) {
     const inner = i < 5;
@@ -450,6 +470,7 @@ export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   ]);
   for (const s of [-1, 1]) stall(-37.4, s * 14, Math.PI / 2, 9, SIGN.box, 0x14204a, { catalog: box, label: `Luxor Box Office ${s > 0 ? 'South' : 'North'}`, hint: 'Carrot Top, the Titanic exhibition' }, 0x101a3a);
   sheet.quad(k, SIGN.food, OX + EDGE - 0.3, D + 0.55, OZ + 30, 4, 0.75, -Math.PI / 2);
+  decor('door', OX - 56.8, OZ, 'the closed doors of the showroom at the top of the temple stairs: the shows sell their tickets at the box office');
   decor('door', OX - 40, OZ - 58.4, 'the black front of the Titanic hall: a lit picture of the ship on a closed wall; tickets are sold at the box office');
 
   // people under the galleries
