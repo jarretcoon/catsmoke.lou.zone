@@ -1,0 +1,9 @@
+{"views":[
+{"id":"aerial-park","time":"day","at":[-10,120,1320],"look":[-30,0,1150],"fov":60},
+{"id":"park-bridge-day","time":"day","at":[-20,3,1250],"look":[-30,5,1175],"fov":62},
+{"id":"park-bridge-night","time":"night","at":[-20,3,1250],"look":[-30,5,1175],"fov":62},
+{"id":"park-west-stairs","time":"day","at":[-82,3,1205],"look":[-60,3,1176],"fov":62},
+{"id":"park-deck","time":"day","at":[-59,8.2,1176.4],"look":[0,7.5,1176.6],"fov":66},
+{"id":"join-rows","time":"day","at":[-18,7,1500],"look":[-28,0,1420],"fov":60},
+{"id":"aerial-harmon","time":"day","at":[-10,160,900],"look":[-40,0,650],"fov":66}
+]}

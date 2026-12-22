@@ -7,6 +7,9 @@
 // (streetCrowd.ts) and the compressed Strip (strip.ts) are untouched. `?life=off` draws nothing (to measure what the life costs), `?life=stress`
 // fills every slot and draws out to the district's edge (the peak the numbers are quoted at).
 //
+// Every car drawn is a real car: each slot has a far car (carPool.ts) that moves with its instance, so G takes it where it stands (the full car replaces
+// the instance), and a driven car shoves it aside. A taken one comes back to its lane once the full car is gone and nobody is near.
+//
 // What it does not do yet (each is its own PR): parties, children, props and strollers; people stepping round Lou or each other; cars slowing for
 // Lou, for a crossing car or for a signal, and turning through a junction (a lane ends where its way ends, and the car fades out there and comes
 // in again at the start); the walkways of pedestrian streets and plazas (only the sidewalks the road generator builds are here).
@@ -22,6 +25,8 @@ import type { MetaLane, MetaLaneInput, MetaWalkway, MetaWalkwayInput } from '../
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carPaintMaterial } from './carPaint';
+import { easeFarCar, farKindShared, makeFarCar, registerDistrictFarCars } from './carPool';
+import type { FarCar, FarSource } from './carPool';
 import { viewer } from './builder';
 import { MIN_FADE, NEAR_MAX, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { getCarGeos } from './westKit';
@@ -89,6 +94,8 @@ export interface LifePaths {
 }
 
 const CAR_YELLOW = 0xf2c230;
+/** A taken car's slot drives again only this far from the camera. */
+const BACK_M = 120;
 const clock = (): number => Performance.prototype.now.call(performance);
 
 /**
@@ -212,6 +219,27 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       }
     });
   }
+  // one far car per slot, at its instance's place while it is drawn (`hidden` otherwise, so G never takes a car nobody can see)
+  const src: FarSource = {
+    get live(): boolean {
+      return b.mount.parent !== null;
+    },
+  };
+  const far: FarCar[] = [];
+  {
+    let g = 0;
+    for (const l of lanes) {
+      const n = carSlots(l);
+      for (let j = 0; j < n; j++, g++) {
+        const c = new THREE.Color(carRgb[g * 3], carRgb[g * 3 + 1], carRgb[g * 3 + 2]).getHex();
+        const f = makeFarCar(farKindShared(carKind[g], c), c, src);
+        f.base = f.speed = l.speed;
+        f.hidden = true;
+        far.push(f);
+      }
+    }
+  }
+  if (far.length) registerDistrictFarCars(b, far);
   interface Batch {
     paint: THREE.InstancedMesh;
     trim: THREE.InstancedMesh;
@@ -265,8 +293,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     a.addUpdateRange(0, n * stride);
     a.needsUpdate = true;
   };
-  b.every((_dt, t, night) => {
+  b.every((dt, t, night) => {
     const t0 = clock();
+    for (const f of far) f.hidden = true;
     const busy = busyOf(viewer.crowdScale, mode === 'stress' ? 'stress' : 'on');
     const cx = viewer.cam.x;
     const cy = viewer.cam.y;
@@ -335,20 +364,38 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           if (p.fade <= MIN_FADE) continue;
           const dx = p.x - cx;
           const dz = p.z - cz;
+          const f = far[g];
+          if (f.taken) {
+            // its full car is gone (ditched and left): the instance drives again once that happens out of sight
+            if (!f.freed || dx * dx + dz * dz < BACK_M * BACK_M) continue;
+            f.taken = f.freed = false;
+            f.lat = 0;
+          }
           if (dx * dx + dz * dz > r2) continue;
+          // sideways: round a car stopped in the lane, or where a driven car shoved it
+          easeFarCar(f, dt);
+          f.latAx = Math.cos(p.heading);
+          f.latAz = -Math.sin(p.heading);
+          const x = p.x + f.latAx * f.lat;
+          const z = p.z + f.latAz * f.lat;
+          f.x = x;
+          f.y = p.y;
+          f.z = z;
+          f.yaw = p.heading;
+          f.hidden = p.fade < 0.6;
           const kind = carKind[g];
           const bt = batches[kind];
           const slot = nk[kind]++;
           const grow = p.fade; // a car comes up out of the road over its first 3 m, instead of appearing
-          yawMatrix(bt.paint.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
-          yawMatrix(bt.trim.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
+          yawMatrix(bt.paint.instanceMatrix.array as Float32Array, slot, x - fx, p.y - fy, z - fz, p.heading, grow);
+          yawMatrix(bt.trim.instanceMatrix.array as Float32Array, slot, x - fx, p.y - fy, z - fz, p.heading, grow);
           const ca = (bt.paint.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
           ca[slot * 3] = carRgb[g * 3];
           ca[slot * 3 + 1] = carRgb[g * 3 + 1];
           ca[slot * 3 + 2] = carRgb[g * 3 + 2];
           if (lampOn) {
-            yawMatrix(headArr, lamps, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
-            yawMatrix(tailArr, lamps, p.x - fx, p.y - fy, p.z - fz, p.heading + Math.PI, grow);
+            yawMatrix(headArr, lamps, x - fx, p.y - fy, z - fz, p.heading, grow);
+            yawMatrix(tailArr, lamps, x - fx, p.y - fy, z - fz, p.heading + Math.PI, grow);
             lamps++;
           }
           drawnCars++;
