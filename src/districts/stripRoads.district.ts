@@ -23,7 +23,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, curbLamps, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, clipAcross, crosswalks, curbLamps, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -194,7 +194,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), cx, cz);
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), cx, cz), cx, cz);
   yield 'street';
 
   plantLife(b, life);

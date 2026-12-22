@@ -7,6 +7,7 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { hash32 } from '../world/hash.ts';
+import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
 
@@ -339,8 +340,60 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
+export interface Stripe {
+  x: number;
+  z: number;
+  /** The way the walker goes; the bar lies across it. */
+  yaw: number;
+  w: number;
+}
+
+/**
+ * Painted bars where a walkers' route crosses a carriageway, so that nobody crosses bare asphalt. `routes` are flat [x, z, ...] world polylines. Only a
+ * short stretch with pavement or ground at both ends is a crossing; a route that runs along a road for longer is left unpainted.
+ */
+export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, ox: number, oz: number): Stripe[] {
+  const onCar = roadGrid(d, carriageway);
+  const out: Stripe[] = [];
+  const done = new Set<string>();
+  for (const route of routes) {
+    const p = route.points;
+    let run: { x: number; z: number; yaw: number }[] = [];
+    let started = false; // the route was off the road before this run
+    let off = false;
+    let carry = 0;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const dx = p[i + 2] - p[i];
+      const dz = p[i + 3] - p[i + 1];
+      const len = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      let s = carry;
+      for (; s < len; s += 0.6) {
+        const x = p[i] + (dx * s) / len - ox;
+        const z = p[i + 1] + (dz * s) / len - oz;
+        if (onCar(x, z)) {
+          if (!run.length) started = off;
+          run.push({ x, z, yaw });
+          continue;
+        }
+        off = true;
+        // every second sample is a bar: 0.6 m of paint, 0.6 m of road
+        if (started && run.length >= 5 && run.length <= 75)
+          for (let k = 0; k < run.length; k += 2) {
+            const key = `${Math.round(run[k].x)},${Math.round(run[k].z)}`;
+            if (!done.has(key)) out.push({ ...run[k], w: Math.min(3.6, Math.max(2.4, route.width)) });
+            done.add(key);
+          }
+        run = [];
+      }
+      carry = s - len;
+    }
+  }
+  return out;
+}
+
 /** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], ox: number, oz: number): void {
+export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
@@ -408,6 +461,10 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
   }
+
+  // the crosswalks' bars, a finger above the asphalt
+  const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, 0.55, s.yaw);
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {
