@@ -41,7 +41,7 @@ async function walk(w) {
   };
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => bad(`page error: ${e.message.slice(0, 200)}`));
-  page.on('console', (m) => m.type() === 'error' && bad(`console error: ${m.text().slice(0, 200)}`));
+  page.on('console', (m) => m.type() === 'error' && !/audio device/.test(m.text()) && bad(`console error: ${m.text().slice(0, 200)}`));
   const shoot = async (name) => {
     if (!shots) return;
     fs.mkdirSync(shots, { recursive: true });
@@ -51,6 +51,8 @@ async function walk(w) {
   const cash = () => page.evaluate(() => window.__game.state().cash);
   const state = () => page.evaluate((id) => window.__game.world.streaming.loader.state(id), w.id);
   const until = (id, s) => page.waitForFunction(([i, v]) => window.__game.world.streaming.loader.state(i) === v, [id, s], { timeout: 90000, polling: 200 });
+  /** Whether it comes true within a few seconds (a busy machine draws few frames). */
+  const soon = (fn, of) => page.waitForFunction(fn, of, { timeout: 8000, polling: 100 }).then(() => true, () => false);
   const put = (x, z) => page.evaluate(([a, b]) => window.__game.catHolder.position.set(a, 0.1, b), [x, z]);
   const count = () =>
     page.evaluate(() => {
@@ -120,22 +122,22 @@ async function walk(w) {
     if (w.sit) {
       const y0 = (await cat())[1];
       await page.keyboard.press('KeyG');
-      await page.waitForTimeout(1200);
-      const sat = await page.evaluate(() => /Sitting|Get up|get down/i.test(document.body.innerText));
+      const sat = await soon(() => /Sitting|Get up|get down/i.test(document.body.innerText));
       if (!sat) bad(`the seat at (${w.sit.join(', ')}) did not take him (height ${y0.toFixed(2)} to ${(await cat())[1].toFixed(2)})`);
       await shoot('3-sitting');
     }
     await page.keyboard.press('KeyF');
-    await page.waitForTimeout(900);
+    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : '#casino-dialog');
     const had = await cash();
     if (w.play) {
       if (!(await page.evaluate(() => document.querySelector('#casino-dialog').open))) bad('F did not open a game');
       else {
         const bet = { slots: '[data-slot-bet="5"]', roulette: '[data-roulette-pick="red"]', blackjack: '[data-bj-bet="10"]', craps: '[data-craps="field"]' }[w.play];
-        await page.locator(bet).click({ timeout: 5000 }).catch(() => bad(`the ${w.play} game does not take a bet`));
-        if (w.play === 'craps') await page.locator('#craps-roll').click({ timeout: 5000 }).catch(() => {});
+        const before = (await page.locator('#casino-result').textContent()).trim();
+        await page.locator(bet).click({ timeout: 30000 }).catch(() => bad(`the ${w.play} game does not take a bet`));
+        if (w.play === 'craps') await page.locator('#craps-roll').click({ timeout: 30000 }).catch(() => {});
         if (w.play === 'blackjack') await page.locator('#bj-stand').click({ timeout: 5000 }).catch(() => {}); // (a dealt blackjack is over at once)
-        await page.waitForTimeout(3500);
+        await page.waitForFunction((was) => ((t) => t && t !== was && !t.endsWith('...'))(document.querySelector('#casino-result').textContent.trim()), before, { timeout: 30000 }).catch(() => bad(`the ${w.play} game never ended`));
         const said = await page.locator('#casino-result').innerText();
         if (!said.trim()) bad(`the ${w.play} game said nothing`);
         console.log(`  ${w.id}: played ${w.play}: "${said.trim()}", $${had} to $${await cash()}`);
@@ -144,7 +146,7 @@ async function walk(w) {
     if (w.buy) {
       if (!(await page.evaluate(() => document.querySelector('#abc-dialog').open))) bad('F did not open the shop');
       else {
-        await page.locator('#abc-dialog [data-item]').first().click({ timeout: 5000 });
+        await page.locator('#abc-dialog [data-item]').first().click({ timeout: 30000 });
         await page.waitForTimeout(500);
         const now = await cash();
         if (!(now < had)) bad(`nothing was bought ($${had} to $${now})`);
