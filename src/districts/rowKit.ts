@@ -330,7 +330,8 @@ export interface Site {
   site: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number };
   /** How far beyond the property it must stay loaded, so a tower shows from far off. */
   seenFrom: number;
-  paving: number;
+  /** The ground's colour, or a material of its own (uv 0 to 1 over the property). */
+  paving: number | ((b: DistrictBuilder, under: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial);
   estimate: { vertices: number; geometryMB: number; canvasMB: number };
   /** The landmark's pieces in order; each is baked on its own so that no bake is a long step. */
   pieces: ReadonlyArray<(b: DistrictBuilder, glow: Glow) => Generator<string>>;
@@ -339,7 +340,8 @@ export interface Site {
 function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   const { x0, x1, z0, z1 } = s.site;
   b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
-  const paving = std(b, { color: s.paving, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET });
+  const under = { polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET };
+  const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...under }) : s.paving(b, under);
   b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving);
   yield 'ground';
   const glow = new Glow();
