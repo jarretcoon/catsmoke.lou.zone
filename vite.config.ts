@@ -9,6 +9,34 @@ const MODELS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'publi
 const sha = (buf: Buffer) => createHash('sha256').update(buf).digest('hex');
 
 /**
+ * build-info/<mode>.json (not deployed): for every file the build emits, the repo files inside it and what it imports
+ * statically. scripts/true-size.mjs proves from it that the default page loads no true-size work.
+ */
+function chunkModules(): Plugin {
+  const root = path.dirname(fileURLToPath(import.meta.url));
+  const rel = (id: string) => path.relative(root, id.split('?')[0]).replaceAll('\\', '/');
+  let mode = 'production';
+  return {
+    name: 'chunk-modules',
+    apply: 'build',
+    configResolved: (c) => {
+      mode = c.mode;
+    },
+    writeBundle(_options, bundle) {
+      const out: Record<string, { isEntry: boolean; imports: string[]; modules: string[] }> = {};
+      for (const [file, c] of Object.entries(bundle)) {
+        out[file] =
+          c.type === 'chunk'
+            ? { isEntry: c.isEntry, imports: c.imports, modules: c.moduleIds.filter((id) => !id.startsWith('\0')).map(rel) }
+            : { isEntry: false, imports: [], modules: c.originalFileNames.map((f) => f.replaceAll('\\', '/')) };
+      }
+      fs.mkdirSync(path.join(root, 'build-info'), { recursive: true });
+      fs.writeFileSync(path.join(root, 'build-info', `${mode}.json`), JSON.stringify(out, null, 1) + '\n');
+    },
+  };
+}
+
+/**
  * Lou's two models, each with a content hash in its URL (so /models/* can be cached for a year and a new
  * model still shows up at once). The lite one (half-size textures, for phones) is made from the full one by
  * `node scripts/lite-model.mjs` and records which full model it came from; if it's stale (the full model was
@@ -85,7 +113,7 @@ function onlyGltfDraco(): Plugin {
 export default defineConfig({
   server: { port: 5180, strictPort: true },
   preview: { port: 5181, strictPort: true },
-  plugins: [onlyGltfDraco(), versionMeta()],
+  plugins: [onlyGltfDraco(), versionMeta(), chunkModules()],
   define: {
     __LOU_MODELS__: JSON.stringify(louModels()),
     __LOU_CLASSIC_COAT__: JSON.stringify(louClassicCoat()),
@@ -106,7 +134,8 @@ export default defineConfig({
             // a change to one area only re-downloads that chunk.
             { name: 'interiors', test: /src[\\/]world[\\/](sphere|grand|interior|casino|circus|mgm|nyny|via|cosmo|themed)/, priority: 1 },
             { name: 'signs', test: /src[\\/]world[\\/](signKit|stripSigns|westSigns|luckySign)/, priority: 1 },
-            { name: 'districts', test: /src[\\/]world[\\/]/, priority: 0 },
+            // not realBuildings*: that is the true-size map, a lazy chunk the default page never loads (scripts/true-size.mjs)
+            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings)/, priority: 0 },
           ],
         },
       },

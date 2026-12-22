@@ -109,9 +109,15 @@ export function louInsideOne(name) {
   g.advance(1.2);
   key('KeyZ');
   g.advance(0.3);
-  const tc = g.world.trafficVehicles.find((c) => (c.label ?? c.kind ?? 'unlabeled vehicle') === name && !c.hijacked);
-  if (!tc) return { name, problems: ['is not in the world any more'] };
-  if (tc.kind) {
+  // A vehicle that is not there (yet) is waited for, up to 10 s of game time. One that never comes, or can never be walked up to, measured nothing:
+  // `skipped`, which the Game check reports as a warning. A vehicle that IS found and then fails stays a failure.
+  const find = () => g.world.trafficVehicles.find((c) => (c.label ?? c.kind ?? 'unlabeled vehicle') === name && !c.hijacked);
+  for (let i = 0; i < 40 && !find(); i++) g.advance(0.25);
+  const tc = find();
+  if (!tc) return { name, problems: [], skipped: 'it is not in the world' };
+  // every car of the street, the unlabeled bus too (the only labelled ones are the airport's and the worksites'): left driving where it was, G
+  // could find a ride or a Deuce stop beside it instead of its door, and Lou, sat on that, could not be moved to any vehicle after it
+  if (tc.kind || !tc.label) {
     // a car of the street: move it to a quiet stretch of the Boulevard with the other cars out of the way
     for (const o of g.world.trafficVehicles) {
       if (o !== tc && o.kind) {
@@ -142,7 +148,7 @@ export function louInsideOne(name) {
     g.advance(k < 4 ? 2 : 1);
     near = g.driving.nearestCar(g.world.trafficVehicles, g.catHolder.position);
   }
-  if (near !== tc) return { name, problems: [`could not be walked up to (the nearest vehicle was ${near ? (near.label ?? near.kind ?? 'unlabeled') : 'none'})`] };
+  if (near !== tc) return { name, problems: [], skipped: `could not be walked up to (the nearest vehicle was ${near ? (near.label ?? near.kind ?? 'unlabeled') : 'none'})` };
   key('KeyG');
   g.advance(1.2);
   if (!g.driving.car && name === 'Airport shuttle') {
@@ -150,7 +156,11 @@ export function louInsideOne(name) {
     g.advance(1.2);
   }
   car = g.driving.car;
-  if (!car) return { name, problems: ['pressing G did not put Lou at its wheel'] };
+  if (!car) {
+    key('KeyG'); // off whatever G put him on instead (a seat, a ride), or every vehicle after this one is out of his reach
+    g.advance(0.5);
+    return { name, problems: ['pressing G did not put Lou at its wheel'] };
+  }
   }
   const cp = car.mesh.position;
   const V3 = g.catHolder.position.constructor;

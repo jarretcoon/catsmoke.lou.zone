@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { RESORTS, TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -108,4 +109,10 @@ test('R7 one thin turret does not flatten the outline it stands on (Bellagio)', 
   const area = (r) => Math.abs(r.reduce((sum, [x, z], i) => sum + x * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * z, 0)) / 2;
   const roofs = build([g], [-460, -100]).footprints.filter((f) => f.top >= 119 && f.top <= 121).map((f) => area(f.poly.o));
   assert.ok(Math.max(0, ...roofs) > 8000, `roof areas at 120 m: ${roofs.map(Math.round)}`);
+});
+
+test('R8 every outline a landmark claims is in the map data', () => {
+  const known = new Set([...all.map((a) => a.id), ...north.keys()]);
+  assert.ok(HERO_IDS.size > 0);
+  assert.deepEqual([...HERO_IDS].filter((id) => !known.has(id)), []);
 });
