@@ -279,11 +279,11 @@ const CURLS_R: ReadonlyArray<[number, number, number, number]> = [[624, 296, 40,
 
 function paintHair(ring: Pt[], curls: ReadonlyArray<[number, number, number, number]>) {
   return (c: Ctx, night: boolean): void => {
-    fill(c, ring, tone(night, '#d9897a'));
+    fill(c, ring, tone(night, '#dca584'));
     inside(c, ring, () => {
       curls.forEach(([x, y, r, dir], i) => {
         const p = hd(x, y);
-        fill(c, circle(p, r / 2.5, 24), tone(night, ['#e8c98c', '#e79a8a', '#f0d9a8'][i % 3], 0.42));
+        fill(c, circle(p, r / 2.5, 24), tone(night, ['#f0d896', '#eeb09a', '#f7e6b4'][i % 3], 0.42));
         const s = spiral(p, r / 2.75, 1.6, i * 1.7, dir);
         line(c, s, tone(night, '#2a0e10'), 3.6);
         line(c, circle(p, r / 2.5, 24), tone(night, '#5a1a18'), 1.8);
@@ -499,7 +499,7 @@ export const PIECES: readonly Piece[] = [
 
 // ---- neon ---------------------------------------------------------------------------------------------------------------------------
 
-export type Neon = 'white' | 'cyan' | 'blue' | 'red' | 'pink' | 'orange' | 'yellow' | 'lolly0' | 'lolly1' | 'lolly2';
+export type Neon = 'white' | 'cyan' | 'blue' | 'red' | 'pink' | 'orange' | 'yellow' | 'curl' | 'swirl' | 'lolly0' | 'lolly1' | 'lolly2';
 
 export interface Tube {
   readonly on: Neon;
@@ -531,8 +531,8 @@ export const TUBES: readonly Tube[] = (() => {
   add('yellow', 'pom', circle(hd(352, 56), 7, 16), 0.08);
   // hair: a red spiral in every curl, an orange edge round each cluster
   for (const [piece, ring, curls] of [['hairL', HAIR_L, CURLS_L], ['hairR', HAIR_R, CURLS_R]] as const) {
-    add('orange', piece, inset(ring, 0.97), 0.085, true);
-    curls.forEach(([x, y, r, dir], i) => add(i % 3 === 1 ? 'red' : 'orange', piece, spiral(hd(x, y), r / 3.1, 1.6, i * 1.7, dir), 0.065));
+    add('curl', piece, inset(ring, 0.97), 0.085, true);
+    curls.forEach(([x, y, r, dir], i) => add(i % 3 === 1 ? 'red' : 'curl', piece, spiral(hd(x, y), r / 3.1, 1.6, i * 1.7, dir), 0.065));
   }
   // face: white round the head, red brows and laugh, yellow eyes
   add('white', 'face', inset(FACE, 0.965), 0.06, true);
@@ -545,7 +545,7 @@ export const TUBES: readonly Tube[] = (() => {
   for (const e of [EAR_L, EAR_R]) add('pink', 'face', circle(e, 9, 14, -1.9, 1.9), 0.05);
   // the collar: the cape's scrolls in blue, the ruff in yellow
   add('pink', 'collar', inset(COLLAR, 0.985), 0.08, true);
-  for (const [x, y, r, dir] of SCROLLS) add((x + y) % 3 ? 'cyan' : 'blue', 'collar', spiral(hd(x, y), r / 2.3, 1.7, x, dir), 0.065);
+  for (const [x, y, r, dir] of SCROLLS) add((x + y) % 3 ? 'swirl' : 'blue', 'collar', spiral(hd(x, y), r / 2.3, 1.7, x, dir), 0.065);
   add('yellow', 'collar', RUFF, 0.065);
   add('pink', 'collar', RUFF_LINE, 0.06);
   // the lollipop: three sets of petals that light in turn, so it spins

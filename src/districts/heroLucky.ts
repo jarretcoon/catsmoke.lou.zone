@@ -187,6 +187,9 @@ const GAS: Readonly<Record<Neon, [number, number]>> = {
   pink: [0xdc9bb4, 0xff3da4],
   orange: [0xdca376, 0xff7a10],
   yellow: [0xdfc47a, 0xffc21c],
+  // the hair and the collar's scrolls are cream and gold glass by day, whatever they light up as
+  curl: [0xead79c, 0xff7a10],
+  swirl: [0xe0b866, 0x2fc4ff],
   lolly0: [0xdc9bb4, 0xff3da4],
   lolly1: [0xc25a5c, 0xff1626],
   lolly2: [0xe9e6da, 0xfff1d6],
