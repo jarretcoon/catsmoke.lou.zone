@@ -63,9 +63,9 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
   const tanks = new Pile();
   for (let i = 0; i < 5; i++) {
     const p = inYard(-18 + i * 6.2, 2);
-    tanks.add(new THREE.CylinderGeometry(2.4, 2.4, 13, 20), p.x, y0 + 6.5, p.z);
-    tanks.add(new THREE.SphereGeometry(2.4, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), p.x, y0 + 13, p.z);
-    b.collider(p.x - 2.1, p.x + 2.1, p.z - 2.1, p.z + 2.1, y0, y0 + 13, true);
+    tanks.add(new THREE.CylinderGeometry(2, 2, 9.4, 20), p.x, y0 + 4.7, p.z);
+    tanks.add(new THREE.SphereGeometry(2, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), p.x, y0 + 9.4, p.z);
+    b.collider(p.x - 1.8, p.x + 1.8, p.z - 1.8, p.z + 1.8, y0, y0 + 9.4, true);
   }
   const plant = new Pile();
   for (const u of [14, 24]) {
@@ -80,10 +80,10 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
   const screen = new Pile();
   for (let u = -22; u < 9; u += 1.2) {
     const p = inYard(u + 0.6, 6);
-    screen.add(new THREE.BoxGeometry(1.22, 7, Math.round(u / 1.2) % 2 ? 0.3 : 0.5), p.x, y0 + 3.5, p.z, 0, p.yaw);
-    b.collider(p.x - 0.7, p.x + 0.7, p.z - 0.7, p.z + 0.7, y0, y0 + 7, true);
+    screen.add(new THREE.BoxGeometry(1.22, 4.6, Math.round(u / 1.2) % 2 ? 0.3 : 0.5), p.x, y0 + 2.3, p.z, 0, p.yaw);
+    b.collider(p.x - 0.7, p.x + 0.7, p.z - 0.7, p.z + 0.7, y0, y0 + 4.6, true);
   }
-  for (const y of [5.2, 6.1]) {
+  for (const y of [4.9, 5.5]) {
     const from = inYard(-18, -1.2);
     const to = inYard(26, -1.2);
     metal.bar(new THREE.Vector3(from.x, y0 + y, from.z), new THREE.Vector3(to.x, y0 + y, to.z), 0.28, 8);

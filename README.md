@@ -230,6 +230,8 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
 - Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
   under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
   build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
+- After each push to `main`, the "Live build" workflow (`scripts/live-build.mjs`) reads the live page's commit and goes red if the site
+  still does not have that push after 20 minutes. It only looks; a build Cloudflare never started is for the account's owner.
 - To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare
   dashboard (the Worker's Deployments tab) while the revert goes through.
 - Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats, load and crash report datasets (see
