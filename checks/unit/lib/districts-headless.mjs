@@ -36,7 +36,8 @@ function fakePage(search) {
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 }
 
-/** Every collider (world metres) each district of `names` (files in src/districts) builds with `?map=real`, by district id. */
+/** Every collider (world metres) each district of `names` (files in src/districts) builds with `?map=real`, by district id. The same map
+ * carries `builders` (each district's builder, with what it drew) and `THREE` (the bundle's own copy, to read them with). */
 export async function solidsOf(names, search = '?district=strip&map=real') {
   fakePage(search);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'district-solids-'));
@@ -52,11 +53,14 @@ export async function solidsOf(names, search = '?district=strip&map=real') {
     const registry = { has: (id) => defs.has(id), add: (d) => defs.set(d.id, d) };
     for (let i = 0; i < names.length; i++) await game[`r${i}`](registry);
     const out = new Map();
+    out.builders = new Map();
+    out.THREE = game.THREE;
     for (const d of defs.values()) {
       const def = { ...d, frame: { x: d.origin.x, y: 0, z: d.origin.z }, seed: d.seed ?? 0 };
       const b = new game.DistrictBuilder(new game.THREE.Scene(), def, true);
       for (const _ of d.build(b) ?? []);
       out.set(d.id, b.colliders.concat(b.vipColliders));
+      out.builders.set(d.id, b);
     }
     return out;
   } finally {

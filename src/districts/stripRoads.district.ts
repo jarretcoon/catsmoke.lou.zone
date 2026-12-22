@@ -27,6 +27,8 @@ import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
+import { lanes } from './laneClear.ts';
+import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
@@ -94,13 +96,15 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
 /** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
 const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
 
-function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Generator<string, void, void> {
+function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
   const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
   const life = lifeOf(tile, sets);
-  const blocked = inALane(life.lanes);
+  // a lane of the tile next door comes right up to the border, so what stands here is checked against the shared lanes too (laneClear.ts)
+  const own = inALane(life.lanes);
+  const blocked = (x: number, z: number): boolean => own(x, z) || shared.blocks(x, z, 0.1);
   // no lamp post or signal mast through a walkway, a stair or a lift, or standing in a lane
   const generated = roadsOf(tile, sets);
   for (const e of generated.entities) {
@@ -111,7 +115,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   const standing = withoutGatesIn(cleared, blocked);
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
   const near = localChunks(tile, sets);
-  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
+  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && blocked(s.x + cx, s.z + cz) ? { ...s, post: false } : s));
   const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
@@ -194,6 +198,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   if (registry.has(ids[0])) return [...south, ...ids];
   await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: S1_Z[0] });
   const sets = await chunks();
+  const shared = await lanes();
   for (const tile of STRIP_TILES) {
     registry.add({
       id: tile.id,
@@ -202,7 +207,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       version: 1,
       ground: true,
       estimate: { vertices: 30000, geometryMB: 2, canvasMB: 1 },
-      build: (b) => buildRoads(b, tile, sets),
+      build: (b) => buildRoads(b, tile, sets, shared),
     });
   }
   return [...south, ...ids];
