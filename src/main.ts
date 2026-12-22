@@ -11,6 +11,7 @@ import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { doorHint, doorMarkers } from './realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
+import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -2387,7 +2388,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
+  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -3037,7 +3039,7 @@ function step(now: number, render = true): void {
   emberLight.color.setHex(useVape ? 0x35e6ff : 0xff8a3c);
   emberLight.intensity = cigActive ? 0.16 * flicker * (isPuffing ? 2.0 : 1) : useVape && isPuffing ? 0.5 : 0;
   if (cigEmberMat) cigEmberMat.emissiveIntensity = cigActive ? 5 * flicker * (isPuffing ? 2.4 : 1) : 0;
-  smokeSystem.update(dt, tipPos, catVelocity, cigActive, isPuffing);
+  smokeSystem.update(dt, tipPos, catVelocity, cigActive, isPuffing, tmpV.set(Math.sin(catYaw), 0, Math.cos(catYaw)));
   if (Math.random() < dt * 4.5) {
     for (const t of crowd.tourists) {
       if (t.hasCig && !t.cigStolen && t.cigMesh && t.mesh.visible && t.mesh.position.distanceTo(catHolder.position) < 28) {

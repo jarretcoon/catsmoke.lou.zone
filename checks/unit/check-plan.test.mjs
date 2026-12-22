@@ -1,15 +1,33 @@
 // The small Game check: which run a change gets (scripts/check-plan.mjs), the golden views, and the first-load proof
 // (scripts/true-size.mjs). node --test checks/unit/check-plan.test.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { FULL_SHARDS, GOLDEN_SHARDS, labFiles, planCheck } from '../../scripts/check-plan.mjs';
+import { FULL_SHARDS, GOLDEN_SHARDS, importGraph, importsOf, labFiles, planCheck } from '../../scripts/check-plan.mjs';
 import { loadPostcards, viewsFor } from '../../scripts/postcards-config.mjs';
 import { firstLoadProblems, staticClosure } from '../../scripts/true-size.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const files = { s1: 36, 's1-life': 6, s2: 48, 's2-life': 2 };
-const pr = (...changed) => planCheck({ event: 'pull_request', changed, files });
+const d = (name) => `src/districts/${name}`;
+/** Who imports whom: two districts, a helper each, one they share, and the strip-wide district that loads S1. */
+const graph = new Map([
+  [d('s1Boulevard.district.ts'), [d('s1Kit.ts'), d('s1Trees.ts'), d('shifted.ts')]],
+  [d('s2TownSquare.district.ts'), [d('s2Kit.ts'), d('shifted.ts')]],
+  [d('strip.district.ts'), [d('s1Boulevard.district.ts'), d('stripKit.ts')]],
+  [d('heroNew.district.ts'), []],
+  [d('s1Kit.ts'), [d('s1Deep.ts')]],
+  [d('s1Deep.ts'), []],
+  [d('s2Kit.ts'), []],
+  [d('s1Trees.ts'), []],
+  [d('shifted.ts'), []],
+  [d('stripKit.ts'), []],
+  [d('menu.ts'), []],
+  [d('lonely.ts'), []],
+  ['src/main.ts', [d('menu.ts')]],
+]);
+const pr = (...changed) => planCheck({ event: 'pull_request', changed, files, graph });
 const names = (p) => p.lab.map((l) => l.name);
 
 test('a pull request of true-size files takes the small run', () => {
@@ -44,18 +62,64 @@ test('lab views follow the touched districts', () => {
   assert.deepEqual(names(pr('src/districts/s2TownSquare.district.ts')), ['s2-1', 's2-2', 's2-life']);
   assert.deepEqual(names(pr('checks/rebuild-lab/s2-life.json')), ['s2-life']);
   assert.deepEqual(names(pr('checks/unit/a.test.mjs')), []);
-  // shared helpers, the map data and the generic buildings can change any district
-  for (const f of ['src/districts/shifted.ts', 'data/osm/manifest.json', 'src/world/realBuildings.ts']) assert.equal(pr(f).lab.length, 6, f);
+  // a helper only one district imports (through another helper too) is that district's
+  assert.deepEqual(names(pr('src/districts/s1Deep.ts')), ['s1-1', 's1-2', 's1-life']);
+  assert.deepEqual(names(pr('src/districts/s2Kit.ts')), ['s2-1', 's2-2', 's2-life']);
+  // shared helpers, the map data and the generic buildings can change any district; so can a file the graph cannot place:
+  // one nothing imports, one the rest of the game imports, one that is gone
+  for (const f of ['src/districts/shifted.ts', 'data/osm/manifest.json', 'src/world/realBuildings.ts', 'src/districts/lonely.ts', 'src/districts/menu.ts', 'src/districts/gone.ts']) assert.equal(pr(f).lab.length, 6, f);
+  assert.equal(planCheck({ event: 'pull_request', changed: ['src/districts/s2Kit.ts'], files }).lab.length, 6, 'no graph');
   // a new district without lab views is said out loud, not silently skipped
   const p = pr('src/districts/heroNew.district.ts');
   assert.deepEqual(p.lab, []);
   assert.match(p.notes[0], /heroNew/);
 });
 
+test('a strip-wide view runs for what the strip loads, and not for what it does not', () => {
+  const wide = { ...files, strip: 3 };
+  const of = (...changed) => names(planCheck({ event: 'pull_request', changed, files: wide, graph }));
+  assert.deepEqual(of('src/districts/s1Kit.ts'), ['s1-1', 's1-2', 's1-life', 'strip']);
+  assert.deepEqual(of('src/districts/stripKit.ts'), ['strip']);
+  assert.deepEqual(of('src/districts/s2Kit.ts'), ['s2-1', 's2-2', 's2-life']);
+});
+
+test('the imports that load code are read, type-only ones are not', () => {
+  const source = [
+    "import * as THREE from 'three';",
+    "import './side.ts';",
+    "import type { A } from './types.ts';",
+    "export type { B } from './more-types.ts';",
+    "import {",
+    "  one,",
+    "  type Two,",
+    "} from '../world/one';",
+    "export * from './star.ts';",
+    "// import { old } from './gone.ts';",
+    "const lazy = () => import('./lazy.ts');",
+  ].join('\n');
+  assert.deepEqual(importsOf(source).sort(), ['../world/one', './lazy.ts', './side.ts', './star.ts']);
+});
+
+test("in the repository, Circus Circus's own files run its views only, and the road network runs everything", () => {
+  const real = importGraph(ROOT);
+  const all = labFiles(ROOT);
+  const plan = (...changed) => planCheck({ event: 'pull_request', changed, files: all, graph: real });
+  assert.deepEqual(names(plan('src/districts/heroCircus.district.ts', 'src/districts/heroCircusFront.ts', 'src/districts/heroCircusMap.ts')), ['heroCircus']);
+  // a kit many districts use still runs everything
+  assert.equal(plan('src/districts/heroNynyKit.ts').lab.length, plan('src/districts/nothing-here.ts').lab.length);
+  assert.equal(plan('checks/unit/roadgen-doors.test.mjs', 'src/world/roadgen/network.ts').mode, 'full');
+});
+
 test('a manual golden run takes the lab views asked for', () => {
   const p = planCheck({ event: 'workflow_dispatch', changed: [], mode: 'golden', lab: 's2', files });
   assert.equal(p.mode, 'golden');
   assert.deepEqual(names(p), ['s2-1', 's2-2', 's2-life']);
+});
+
+test('the plan job checks src out: without it no file can be placed and every lab view runs', () => {
+  const yml = fs.readFileSync(`${ROOT}.github/workflows/check.yml`, 'utf8').replaceAll('\r\n', '\n');
+  const job = yml.slice(yml.indexOf('\n  plan:'), yml.indexOf('\n  shard:'));
+  assert.match(job, /sparse-checkout: \|\n(?: {12}.+\n)*? {12}src\n/);
 });
 
 test('the lab view files of the repository are found', () => {

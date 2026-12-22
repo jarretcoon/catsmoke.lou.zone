@@ -32,6 +32,7 @@ import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges }
 import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
+import { inALane } from './laneNear.ts';
 import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -57,24 +58,6 @@ export function roadsOf(tile: StripTile, sets: Chunk[]): District {
 
 export const bridgesOn = (tile: StripTile): BridgeSet[] =>
   BRIDGE_SETS.filter((s) => s.decks.map(boundsOf).every(([x0, x1, z0, z1]) => x0 >= tile.x0 && x1 <= tile.x1 && z0 >= tile.z0 && z1 <= tile.z1));
-
-/** A car's half width and a post: nothing solid stands closer than this to a lane's middle. */
-const LANE_CLEAR = 1.4;
-
-/** Whether (x, z), world metres, is in the way of a car in one of `lanes` (where two carriageways run close, one's lamp or palm stands in the other's lane). */
-export function inALane(lanes: LifePaths['lanes']): (x: number, z: number) => boolean {
-  return (x, z) =>
-    lanes.some((l) => {
-      const p = l.points;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const dx = p[i + 2] - p[i];
-        const dz = p[i + 3] - p[i + 1];
-        const t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
-        if (Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < LANE_CLEAR) return true;
-      }
-      return false;
-    });
-}
 
 /** Without the crossing gates and crossing signals that stand in a lane (where the two carriageways of Desert Inn run side by side through one crossing). */
 function withoutGatesIn(d: District, blocked: (x: number, z: number) => boolean): District {
