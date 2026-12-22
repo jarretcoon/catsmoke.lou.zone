@@ -25,26 +25,15 @@ const STONE_DARK = 0xb39a72;
 const GILT = 0xd4a640;
 const BLUE = 0x3a6aff;
 
-const sheet = new SignSheet([1024, 1024]);
+const sheet = new SignSheet([1024, 512]);
 const EGYPT = '"Papyrus", "Trajan Pro", Georgia, serif';
 const SIGN = {
   casino: sheet.text(512, 80, 'CASINO', '#ffd98a', '#241608', EGYPT),
   desk: sheet.text(512, 96, 'LUXOR', '#ffd98a', '#241608', EGYPT, 'HOTEL REGISTRATION'),
-  box: sheet.text(512, 80, 'BOX OFFICE', '#ffffff', '#101a3a', 'Arial, sans-serif', 'SHOWS AND EXHIBITIONS'),
-  showroom: sheet.text(512, 96, 'ATRIUM SHOWROOM', '#dfe8ff', '#0c1430', EGYPT),
-  shut: sheet.text(384, 96, 'DOORS CLOSED', '#ffd98a', '#241608', EGYPT, 'TICKETS AT THE BOX OFFICE BELOW'),
-  titanic: sheet.text(512, 96, 'TITANIC', '#e8f2ff', '#04060c', 'Georgia, serif', 'THE ARTIFACT EXHIBITION'),
   up: sheet.text(384, 72, 'ATTRACTIONS LEVEL', '#ffffff', '#8a1420', 'Arial, sans-serif', 'FOOD COURT, SHOWS, EXHIBITIONS'),
   lifts: sheet.text(384, 72, 'INCLINATORS', '#ffd98a', '#241608', EGYPT, 'TO THE PYRAMID ROOMS'),
-  food: sheet.text(384, 72, 'FOOD COURT', '#241608', '#ffd23a', 'Arial, sans-serif'),
   gifts: sheet.text(384, 72, 'LUXOR GIFT SHOP', '#ffd98a', '#241608', EGYPT),
   beam: sheet.text(384, 72, 'SKY BEAM SOUVENIRS', '#0c1430', '#dfe8ff', 'Arial, sans-serif'),
-  cafe: sheet.text(384, 72, 'THE PYRAMID CAFÉ', '#ffffff', '#7a3a14', EGYPT),
-  cantina: sheet.text(384, 72, 'HUSSONG’S CANTINA', '#ffffff', '#14603a', 'Georgia, serif'),
-  johnny: sheet.text(384, 72, 'JOHNNY ROCKETS', '#ffffff', '#c8141e', 'Arial, sans-serif', 'THE ORIGINAL HAMBURGER'),
-  nathans: sheet.text(384, 72, 'NATHAN’S FAMOUS', '#1a6a2a', '#ffe14a', 'Georgia, serif', 'FRANKFURTERS SINCE 1916'),
-  bonanno: sheet.text(384, 72, 'BONANNO’S', '#ffffff', '#14502a', 'Georgia, serif', 'NEW YORK PIZZERIA'),
-  subs: sheet.text(384, 72, 'L.A. SUBS', '#ffffff', '#1a4aa8', 'Arial, sans-serif'),
 };
 
 CATALOGS['lux-johnny'] ??= {
@@ -93,7 +82,7 @@ CATALOGS['lux-subs'] ??= {
 };
 
 /** Solids, in metres from the middle. */
-const block = (b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wall = true): void => {
+export const block = (b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wall = true): void => {
   b.collider(OX + x0, OX + x1, OZ + z0, OZ + z1, y0, y1, wall);
 };
 
@@ -192,7 +181,7 @@ export function casino(b: WorldBuilder): void {
 }
 
 /** A counter with somebody behind it, its name over it and a lit back wall: `rot` is the way it looks, `y` its floor. */
-function counter(b: WorldBuilder, k: Kit, ppl: PeopleLists, x: number, y: number, z: number, rot: number, w: number, sign: [number, number, number, number], back: number, spot: { catalog: string; label: string; hint: string; kind?: 'bar' | 'store' }, shirt: number): void {
+export function counter(b: WorldBuilder, k: Kit, ppl: PeopleLists, x: number, y: number, z: number, rot: number, w: number, sign: [number, number, number, number], back: number, spot: { catalog: string; label: string; hint: string; kind?: 'bar' | 'store' }, shirt: number, signs: SignSheet = sheet): void {
   k.at(OX + x, y, OZ + z, rot, () => {
     k.box(vcMat(0.8), STONE, 0, 2.1, -1.9, w + 1.2, 4.2, 0.3);
     k.box(vcMat(0.8), back, 0, 1.5, -1.7, w, 2.6, 0.1);
@@ -204,7 +193,7 @@ function counter(b: WorldBuilder, k: Kit, ppl: PeopleLists, x: number, y: number
     k.box(glowMat(), 0xffc070, 0, 0.08, 0.37, w - 0.5, 0.05, 0.03);
     // three lit pictures of what there is, on the back wall
     for (let i = 0; i < 3; i++) k.box(glowMat(), [0xffb45a, 0xfff0d0, 0xff7a4a][i], (i - 1) * (w / 3.2), 2.05, -1.62, w / 4, 0.8, 0.04);
-    sheet.quad(k, sign, 0, 3.85, 0.62, Math.min(w, 5), (Math.min(w, 5) * sign[3]) / sign[2]);
+    signs.quad(k, sign, 0, 3.85, 0.62, Math.min(w, 5), (Math.min(w, 5) * sign[3]) / sign[2]);
     const p = k.world(-w / 5, 0, -0.8);
     ppl.standing.push({ x: p.x, y, z: p.z, rot, shirt, vest: 0x1a1a22 });
     const [a, c] = [k.world(-w / 2 + 0.8, 0, 1.1), k.world(w / 2 - 0.8, 0, 1.1)];
@@ -215,51 +204,15 @@ function counter(b: WorldBuilder, k: Kit, ppl: PeopleLists, x: number, y: number
   });
 }
 
-/** A pharaoh on his throne, `h` metres high, looking along `rot`. */
-function pharaoh(b: WorldBuilder, k: Kit, x: number, z: number, rot: number, h: number): void {
+/** The solids of a statue drawn by insideLuxorStatues.ts: a pharaoh (his height in metres, 9 as he is modelled), and a ram on his plinth. */
+export function pharaohSolid(b: WorldBuilder, x: number, z: number, rot: number, h: number): void {
   const s = h / 9;
-  k.at(OX + x, 0, OZ + z, rot, () => {
-    const p = (m: number, u: number, y: number, v: number, w: number, hh: number, d: number, tilt = 0): void => k.box(vcMat(0.85), m, u * s, y * s, v * s, w * s, hh * s, d * s, 0, tilt);
-    p(STONE_DARK, 0, 0.6, 0, 4, 1.2, 5.6);
-    p(STONE, 0, 2.6, -1.4, 3.2, 2.8, 2.4); // the throne
-    p(STONE, 0, 4.6, -2.3, 3, 4.4, 0.7);
-    for (const u of [-0.62, 0.62]) {
-      p(STONE, u, 3.6, 0.5, 0.95, 0.95, 2.6); // thighs
-      p(STONE, u, 2.3, 1.7, 0.8, 2.4, 0.85); // shins
-      p(STONE, u, 1.35, 2.15, 0.8, 0.3, 1.5); // feet
-      p(STONE, u * 1.95, 5.4, -0.75, 0.62, 2.1, 0.7, -0.12); // upper arms
-      p(STONE, u * 1.5, 4.25, 0.4, 0.55, 0.5, 2.1); // forearms on the knees
-      p(0x3a5a9a, u * 1.15, 6.75, -0.35, 0.5, 1.5, 0.4); // the lappets of the headcloth
-    }
-    p(STONE, 0, 5.1, -0.95, 1.9, 2.5, 1.2);
-    p(STONE, 0, 6.2, -0.95, 2.5, 0.7, 1.2); // shoulders
-    k.add(new THREE.SphereGeometry(0.62 * s, 14, 10).scale(0.92, 1.15, 0.95), vcMat(0.8), STONE, 0, 7.45 * s, -0.6 * s);
-    k.add(new THREE.SphereGeometry(0.95 * s, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1.12, 0.95, 0.8), vcMat(0.6), GILT, 0, 7.5 * s, -0.95 * s);
-    p(GILT, 0, 6.7, -0.05, 0.24, 0.8, 0.24); // the beard
-    p(GILT, 0, 8.25, -0.15, 0.2, 0.5, 0.3); // the cobra on the brow
-    for (const u of [-0.24, 0.24]) p(0x1a1410, u, 7.55, -0.03, 0.22, 0.1, 0.06);
-  });
-  const [ex, ez] = Math.abs(Math.sin(rot)) > 0.5 ? [2.8 * s, 2 * s] : [2 * s, 2.8 * s];
+  const [ex, ez] = Math.abs(Math.sin(rot)) > 0.5 ? [2.95 * s, 2.15 * s] : [2.15 * s, 2.95 * s];
   block(b, x - ex, x + ex, z - ez, z + ez, 0, h * 0.95);
 }
-
-/** A ram-headed sphinx lying on a plinth with a line of light round it. */
-function ram(b: WorldBuilder, k: Kit, x: number, z: number, rot: number, y = 0): void {
-  k.at(OX + x, y, OZ + z, rot, () => {
-    k.box(vcMat(0.85), STONE_DARK, 0, 0.5, 0, 1.9, 1, 4.6);
-    k.box(glowMat(), 0xfff0d0, 0, 1.02, 0, 1.96, 0.05, 4.66);
-    k.add(new THREE.CapsuleGeometry(0.62, 2.1, 5, 12).rotateX(Math.PI / 2), vcMat(0.85), STONE, 0, 1.72, -0.5);
-    for (const u of [-0.5, 0.5]) {
-      k.box(vcMat(0.85), STONE, u, 1.2, 1.35, 0.42, 0.36, 1.9);
-      k.add(new THREE.SphereGeometry(0.52, 10, 8), vcMat(0.85), STONE, u * 1.1, 1.5, -1.4);
-      k.add(new THREE.TorusGeometry(0.27, 0.1, 7, 14, 4.6).rotateY(Math.PI / 2), vcMat(0.8), STONE_DARK, u * 0.86, 2.62, 1.05);
-    }
-    k.cyl(vcMat(0.85), STONE, 0, 2.15, 0.7, 0.42, 0.6, 1.1, 10, 0, 0.35);
-    k.add(new THREE.SphereGeometry(0.4, 12, 9).scale(0.85, 0.95, 1.1), vcMat(0.85), STONE, 0, 2.68, 1.05);
-    k.box(vcMat(0.85), STONE, 0, 2.52, 1.5, 0.42, 0.4, 0.65, 0, 0.18);
-  });
+export function ramSolid(b: WorldBuilder, x: number, z: number, rot: number, y = 0): void {
   const along = Math.abs(Math.sin(rot)) > 0.5;
-  block(b, x - (along ? 2.4 : 1), x + (along ? 2.4 : 1), z - (along ? 1 : 2.4), z + (along ? 1 : 2.4), y, y + 2.4);
+  block(b, x - (along ? 2.42 : 1.07), x + (along ? 2.42 : 1.07), z - (along ? 1.07 : 2.42), z + (along ? 1.07 : 2.42), y, y + 2.6);
 }
 
 /**
@@ -338,8 +291,8 @@ export function drawLobby(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   }
   sheet.quad(k, SIGN.casino, OX + EDGE + 0.09, 5.35, OZ, 7, 1.1, Math.PI / 2);
   for (const s of [-1, 1] as const) {
-    pharaoh(b, k, 55.4, s * 10.6, Math.PI / 2, 8.6);
-    ram(b, k, 62.5, s * 6.5, Math.PI / 2);
+    pharaohSolid(b, 55.4, s * 10.6, Math.PI / 2, 8.6);
+    ramSolid(b, 62.5, s * 6.5, Math.PI / 2);
     // palms in stone troughs down the middle of the lobby
     for (const z of [17, 27, 37]) {
       pottedPalm(k, OX + 61.5, OZ + s * z, 5.2 + (z % 3), STONE_DARK);
@@ -365,178 +318,6 @@ export function drawLobby(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   // guests with their bags, waiting at the desk
   for (const [i, z] of [-18, -21, -27.5, -36, -38.5].entries()) ppl.standing.push({ x: OX + 71.6 - (i % 2) * 0.5, z: OZ + z, rot: Math.PI / 2, shirt: GUEST_SHIRTS[i * 2] });
   for (const [x, z, r] of [[66, -48, 0.4], [66.9, -47.4, -2.4], [65, 44, 1.9], [59.5, 3.4, -1.2], [60, -3.8, -1.7]]) ppl.standing.push({ x: OX + x, z: OZ + z, rot: r, shirt: GUEST_SHIRTS[Math.abs(Math.round(z)) % GUEST_SHIRTS.length] });
-}
-
-/** The attractions level: a dark plaza under the galleries with the obelisk, the stepped temple, a small skyline, the box office and the food court. */
-export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
-  const tiles = makePaverTexture('#4a3f36', '#2e2724');
-  const floor = new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.55 });
-  const plane = new THREE.PlaneGeometry(EDGE + HALF, HALF * 2).rotateX(-Math.PI / 2);
-  const uv = plane.getAttribute('uv');
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (EDGE + HALF)) / 3, (uv.getY(i) * HALF * 2) / 3);
-  k.add(plane, floor, 0xffffff, OX + (EDGE - HALF) / 2, D + 0.02, OZ);
-  // the walls under the lowest gallery
-  for (const [x, z, r, w] of [[-HALF, 0, Math.PI / 2, HALF * 2], [(EDGE - HALF) / 2, -HALF, 0, EDGE + HALF], [(EDGE - HALF) / 2, HALF, Math.PI, EDGE + HALF]]) k.quad(vcMat(0.9), 0x6a5638, OX + x, D + 1.3, OZ + z, w, 2.6, r);
-
-  k.at(OX, D, OZ, 0, () => {
-    // ---- the obelisk
-    k.box(vcMat(0.85), STONE_DARK, 8, 0.6, 0, 6, 1.2, 6);
-    k.box(glowMat(), 0xffe2b0, 8, 1.24, 0, 6.1, 0.06, 6.1);
-    k.add(new THREE.CylinderGeometry(1.35 * Math.SQRT2, 1.9 * Math.SQRT2, 19, 4, 1).rotateY(Math.PI / 4), vcMat(0.85), STONE, 8, 10.7, 0);
-    k.add(new THREE.ConeGeometry(1.35 * Math.SQRT2, 2.6, 4).rotateY(Math.PI / 4), vcMat(0.35, 0.7), GILT, 8, 21.5, 0);
-    for (let i = 0; i < 9; i++) for (const r of [0, 1, 2, 3]) {
-      k.at(8, 3 + i * 1.8, 0, (r * Math.PI) / 2, () => {
-        const out = 1.9 - (1.8 + i * 1.8) * 0.029 + 0.02;
-        k.box(vcMat(0.8), STONE_DARK, 0, 0, out, 1.1, 0.1, 0.05, 0, -0.03);
-        k.box(vcMat(0.8), STONE_DARK, ((i % 3) - 1) * 0.35, 0.7, out - 0.02, 0.24 + (i % 2) * 0.3, 0.7, 0.05, 0, -0.03);
-      });
-    }
-    // ---- the stepped temple: four stages, blue light under every edge, a stair up the middle
-    for (let i = 0; i < 4; i++) {
-      const [x0, x1, hz, y] = [-69 + i * 1.5, -40 - i * 5, 25 - i * 4.5, i * 2.4];
-      k.box(vcMat(0.88), i % 2 ? 0x9a8a72 : 0x8a7a64, (x0 + x1) / 2, y + 1.2, 0, x1 - x0, 2.4, hz * 2);
-      k.box(vcMat(0.85), 0xb8a888, (x0 + x1) / 2, y + 2.28, 0, x1 - x0 + 0.5, 0.26, hz * 2 + 0.5);
-      k.box(glowMat(), BLUE, (x0 + x1) / 2, y + 2.1, 0, x1 - x0 + 0.34, 0.07, hz * 2 + 0.34);
-      for (let z = -hz + 2; z < hz - 1; z += 4.2) if (Math.abs(z) > 4.4) k.box(glowMat(), 0x8fb0ff, x1 + 0.05, y + 0.7, z, 0.06, 0.8, 0.5);
-    }
-    k.box(vcMat(0.88), 0xa89878, -61.5, 9.6 + 1.9, 0, 7, 3.8, 13);
-    k.box(vcMat(0.85), 0xc8b898, -61.5, 9.6 + 3.9, 0, 7.8, 0.4, 13.8);
-    k.box(glowMat(), BLUE, -61.5, 9.6 + 3.62, 0, 7.5, 0.08, 13.5);
-    // its doors are shut and say so: bronze leaves with their bars across, a notice on each pair and a rope before them
-    for (const z of [-4.2, 0, 4.2]) {
-      k.box(vcMat(0.8), STONE, -57.94, 9.6 + 1.42, z, 0.12, 2.84, 2.7);
-      for (const u of [-1, 1]) {
-        k.box(vcMat(0.45, 0.6), 0x8a5a2a, -57.86, 9.6 + 1.3, z + u * 0.59, 0.1, 2.6, 1.14);
-        for (const y of [0.62, 1.95]) k.box(vcMat(0.5, 0.6), 0x6a421c, -57.8, 9.6 + y, z + u * 0.59, 0.03, 0.95, 0.84);
-        k.cyl(vcMat(0.25, 0.9), GILT, -57.74, 9.6 + 1.25, z + u * 0.16, 0.025, 0.025, 0.7, 8);
-      }
-      k.box(vcMat(0.25, 0.9), GILT, -57.7, 9.6 + 1.25, z, 0.05, 0.09, 1.1);
-      sheet.quad(k, SIGN.shut, -57.68, 9.6 + 1.78, z, 1.9, 0.48, Math.PI / 2);
-    }
-    for (let z = -6; z <= 6; z += 2) {
-      k.cyl(vcMat(0.3, 0.85), GILT, -57.1, 9.6 + 0.02, z, 0.16, 0.18, 0.04, 14);
-      k.cyl(vcMat(0.3, 0.85), GILT, -57.1, 9.6 + 0.48, z, 0.03, 0.03, 0.94, 8);
-      if (z < 6) for (let i = 0; i < 6; i++) {
-        const sag = (t: number): number => 0.86 - Math.sin(t * Math.PI) * 0.2;
-        const [y0, y1] = [sag(i / 6), sag((i + 1) / 6)];
-        k.box(vcMat(0.8), 0x8a1420, -57.1, 9.6 + (y0 + y1) / 2, z + ((i + 0.5) * 2) / 6, 0.05, 0.05, 0.36, 0, Math.atan2(y0 - y1, 1 / 3));
-      }
-    }
-    block(b, -57.2, -57, -6.1, 6.1, D + 9.6, D + 10.6);
-    sheet.quad(k, SIGN.showroom, -57.9, 9.6 + 3.15, 0, 6, 1.12, Math.PI / 2);
-    // ---- a small skyline along the north wall, and the black front of the Titanic hall at its west end
-    const towers: ReadonlyArray<readonly [x: number, w: number, h: number, color: number, lit: number]> = [
-      [-24, 9, 8, 0x8a4a34, 0xffd28a], [-14.5, 8, 14, 0xb8a078, 0xffe2a8], [-6, 7, 9.5, 0x6a4a5a, 0xffc070], [1.5, 7, 17, 0xc2ae88, 0xffe2a8], [9, 7, 8, 0x9a5a3a, 0xffd28a], [17, 8, 12, 0x7a6a5a, 0xffe2a8], [26, 9, 7.5, 0x8a3a30, 0xffc070],
-    ];
-    for (const [x, w, h, color, lit] of towers) {
-      k.box(vcMat(0.88), color, x, h / 2, -68.5, w, h, 9);
-      k.box(vcMat(0.8), STONE, x, h + 0.2, -68.5, w + 0.5, 0.4, 9.5);
-      k.box(vcMat(0.8), STONE, x, 3.6, -64, w + 0.1, 0.24, 0.4);
-      for (let y = 4.4; y < h - 1; y += 2.3) for (let u = -w / 2 + 1.1; u < w / 2 - 0.6; u += 1.65) {
-        k.box((Math.round(x + u * 3 + y) & 3) === 0 ? vcMat(0.5) : glowMat(), (Math.round(x + u * 3 + y) & 3) === 0 ? 0x201a18 : lit, x + u, y + 0.6, -63.97, 0.8, 1.3, 0.05);
-      }
-      if (h > 13) for (const [i, s] of [0.75, 0.5, 0.25].entries()) k.box(vcMat(0.85), STONE, x, h + 0.9 + i * 1.3, -68.5, w * s, 1.4, 9 * s);
-      block(b, x - w / 2, x + w / 2, -73, -64, D, D + h);
-    }
-    k.box(vcMat(0.6), 0x08090c, -40, 4, -66.5, 18, 8, 13);
-    sheet.quad(k, SIGN.titanic, -40, 6, -59.95, 13, 2.44);
-    k.box(glowMat(), 0x9fc4ff, -40, 4.5, -59.95, 16, 0.07, 0.06);
-    // the ship itself, painted in light on the black front
-    k.add(new THREE.BoxGeometry(11, 0.7, 0.04), glowMat(), 0x24344a, -40, 2.7, -59.96);
-    k.add(new THREE.BoxGeometry(8, 0.35, 0.05), glowMat(), 0xd8e4f4, -40, 3.2, -59.96);
-    for (const u of [-2.4, -0.8, 0.8, 2.4]) k.box(glowMat(), 0xe8a24a, -40 + u, 3.75, -59.96, 0.36, 0.75, 0.05);
-    for (let u = -5; u <= 5; u += 0.5) k.box(glowMat(), 0xffe6a8, -40 + u, 2.76, -59.93, 0.16, 0.12, 0.03);
-    block(b, -49, -31, -73, -60, D, D + 8);
-    // ---- the food court: a round tiled court with a tent in the middle, yellow parasols and tables
-    const [cx, cz] = [14, 42];
-    k.add(new THREE.CircleGeometry(15.5, 40).rotateX(-Math.PI / 2), vcMat(0.6), 0xb8a68c, cx, 0.035, cz);
-    k.add(new THREE.RingGeometry(14.6, 15.5, 40).rotateX(-Math.PI / 2), vcMat(0.6), 0x8a2a1e, cx, 0.045, cz);
-    k.add(new THREE.RingGeometry(4.6, 5.1, 32).rotateX(-Math.PI / 2), vcMat(0.6), 0x8a2a1e, cx, 0.045, cz);
-    k.cyl(vcMat(0.4, 0.6), GILT, cx, 2.6, cz, 0.12, 0.16, 5.2, 10);
-    k.add(new THREE.ConeGeometry(4.4, 2.1, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xffb84a, emissive: 0xff9a2a, emissiveIntensity: 0.45, roughness: 0.8, side: THREE.DoubleSide }), 0xffffff, cx, 4.6, cz);
-    k.box(vcMat(0.6), 0x7a3a1a, cx, 0.5, cz, 1.6, 1, 1.6);
-    block(b, cx - 0.8, cx + 0.8, cz - 0.8, cz + 0.8, D, D + 5);
-  });
-  // ---- the garden across from it: palms in round beds, and the avenue of rams that leads to the obelisk
-  for (const [x, z] of [[2, -47], [14, -52], [26, -47], [31, -35], [-3, -35], [-20, 34], [-20, -34], [34, 14], [34, -14]] as const) {
-    k.at(OX + x, D, OZ + z, 0, () => {
-      k.cyl(vcMat(0.85), STONE_DARK, 0, 0.3, 0, 2, 2.1, 0.6, 20);
-      k.cyl(glowMat(), 0xffd9a0, 0, 0.62, 0, 2.03, 2.03, 0.04, 20);
-      k.cyl(vcMat(0.95), 0x2c4a24, 0, 0.63, 0, 1.8, 1.9, 0.08, 18);
-      for (let i = 0; i < 7; i++) k.add(new THREE.SphereGeometry(0.42, 7, 5), vcMat(0.95), i % 2 ? 0x3a6a30 : 0x2f5a2a, Math.cos(i * 0.9) * 1.25, 0.8, Math.sin(i * 0.9) * 1.25);
-      pottedPalm(k, 0, 0, 5 + ((x + 40) % 3) * 0.6, STONE_DARK);
-    });
-    block(b, x - 1.9, x + 1.9, z - 1.9, z + 1.9, D, D + 0.85);
-  }
-  for (const s of [-1, 1]) for (const x of [18, 25, 32]) ram(b, k, x, s * 5.5, s > 0 ? Math.PI : 0, D);
-  for (const [x, z] of [[8, -40], [20, -40]] as const) {
-    k.at(OX + x, D, OZ + z, 0, () => {
-      k.box(vcMat(0.8), STONE_DARK, 0, 0.22, 0, 3, 0.44, 0.9);
-      k.box(vcMat(0.8), 0x7a2a1a, 0, 0.48, 0, 2.9, 0.08, 0.8);
-    });
-    block(b, x - 1.5, x + 1.5, z - 0.45, z + 0.45, D, D + 0.45, false);
-    for (const u of [-0.8, 0.8]) b.seat({ kind: 'bench', x: OX + x + u, y: D, z: OZ + z, h: 0.5, yaw: 0, furniture: true, reach: 1.7 });
-  }
-  const [cx, cz] = [14, 42];
-  for (let i = 0; i < 14; i++) {
-    const inner = i < 5;
-    const a = inner ? (i / 5) * Math.PI * 2 + 0.3 : ((i - 5) / 9) * Math.PI * 2;
-    const [x, z] = [cx + Math.cos(a) * (inner ? 6.6 : 11.6), cz + Math.sin(a) * (inner ? 6.6 : 11.6)];
-    k.at(OX + x, D, OZ + z, a, () => {
-      k.cyl(vcMat(0.4), 0xefe6d4, 0, 0.74, 0, 0.55, 0.55, 0.05, 18);
-      k.cyl(vcMat(0.4, 0.6), 0x6a6a70, 0, 0.36, 0, 0.05, 0.22, 0.72, 10);
-      if (!inner) {
-        k.cyl(vcMat(0.4, 0.6), 0xd8d8dc, 0, 1.6, 0, 0.03, 0.03, 1.7, 6);
-        k.add(new THREE.ConeGeometry(1.35, 0.55, 8, 1), vcMat(0.7), 0xf2c21e, 0, 2.55, 0);
-        k.box(glowMat(), 0xffe6a8, 0, 2.3, 0, 0.16, 0.1, 0.16);
-      }
-      for (let c = 0; c < 4; c++) {
-        const ca = (c * Math.PI) / 2 + Math.PI / 4;
-        const [ux, uz] = [Math.sin(ca) * 0.98, Math.cos(ca) * 0.98];
-        k.at(ux, 0, uz, ca + Math.PI, () => {
-          k.box(vcMat(0.5), 0xd0561e, 0, 0.45, 0, 0.42, 0.05, 0.42);
-          k.box(vcMat(0.5), 0xd0561e, 0, 0.74, -0.2, 0.42, 0.5, 0.05);
-          for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) k.cyl(vcMat(0.4, 0.6), 0x6a6a70, lx, 0.22, lz, 0.015, 0.015, 0.44, 5);
-          if ((i * 5 + c * 3) % 4 === 1) {
-            const p = k.world(0, 0, 0.02);
-            ppl.seated.push({ x: p.x, y: D - 0.02, z: p.z, rot: k.worldRot(0), shirt: GUEST_SHIRTS[(i + c * 4) % GUEST_SHIRTS.length] });
-          } else kitSeat(k, 'chair', 0, 0, 0.48, 0);
-        });
-      }
-    });
-    block(b, x - 0.4, x + 0.4, z - 0.4, z + 0.4, D, D + 0.76, true);
-  }
-  // the stalls: six along the south wall, the box office at the temple's foot
-  const stall = (x: number, z: number, rot: number, w: number, sign: [number, number, number, number], back: number, spot: Parameters<typeof counter>[10], shirt: number): void => counter(b, k, ppl, x, D, z, rot, w, sign, back, spot, shirt);
-  stall(-26, 71.5, Math.PI, 7, SIGN.cafe, 0x6a3214, { catalog: 'lux-cafe', label: 'The Pyramid Café', hint: 'eggs, coffee, triangular pie' }, 0xf4f4f0);
-  stall(-15, 71.5, Math.PI, 7, SIGN.cantina, 0x14402a, { catalog: 'mp-hussongs', label: 'Hussong’s Cantina', hint: 'margaritas, street tacos' }, 0xffffff);
-  stall(-1, 71.5, Math.PI, 7, SIGN.johnny, 0x8a1018, { catalog: 'lux-johnny', label: 'Johnny Rockets', hint: 'burgers, fries, a vanilla shake' }, 0xffffff);
-  stall(9, 71.5, Math.PI, 7, SIGN.nathans, 0x1a5a26, { catalog: 'lux-nathans', label: 'Nathan’s Famous', hint: 'hot dogs, crinkle-cut fries, lemonade' }, 0xffe14a);
-  stall(19, 71.5, Math.PI, 7, SIGN.bonanno, 0x7a1a14, { catalog: 'lux-bonanno', label: 'Bonanno’s Pizzeria', hint: 'a slice, garlic knots' }, 0xffffff);
-  stall(29, 71.5, Math.PI, 7, SIGN.subs, 0x143a7a, { catalog: 'lux-subs', label: 'L.A. Subs', hint: 'tuna, turkey, iced tea' }, 0x1a4aa8);
-  const box = boxOfficeCatalog('luxor-box-office', 'Luxor Box Office', 'Shows and exhibitions under the pyramid', ['Carrot Top Ticket', 'Front row, prop trunk side. Collectible.', 65], [
-    { id: 'luxor-box-titanic', cat: 'Tickets', name: 'Titanic Exhibition Ticket', desc: 'Boarding pass included. Collectible.', price: 36, fx: { collect: true, degen: [5, 'Third Class, First Cat'] } },
-  ]);
-  for (const s of [-1, 1]) stall(-37.4, s * 14, Math.PI / 2, 9, SIGN.box, 0x14204a, { catalog: box, label: `Luxor Box Office ${s > 0 ? 'South' : 'North'}`, hint: 'Carrot Top, the Titanic exhibition' }, 0x101a3a);
-  sheet.quad(k, SIGN.food, OX + EDGE - 0.3, D + 0.55, OZ + 30, 4, 0.75, -Math.PI / 2);
-  decor('door', OX - 56.4, OZ, 'the closed doors of the showroom at the top of the temple stairs: the shows sell their tickets at the box office');
-  decor('door', OX - 40, OZ - 58.4, 'the black front of the Titanic hall: a lit picture of the ship on a closed wall; tickets are sold at the box office');
-
-  // people under the galleries
-  for (const [x, z, r] of [[14, -6, -0.7], [13, -5.2, 2.4], [2, 5, 1.2], [-22, 8, -1.6], [-23, 9.2, -1.4], [-31, -13, -1.57], [-31.4, -15.5, -1.57], [-31, 14, -1.57], [-36, -56, Math.PI], [-42, -55.6, Math.PI], [-38.8, -56.6, 3], [0, 67.2, 0], [1.2, 67, 0.1], [9, 67.3, 0], [20, 67.2, 0], [47.8, -20, 1.57], [47.8, -21.2, 1.5], [47.9, 12, 1.57], [30, -40, 0.5], [31, -39, -2.6], [-10, 60, 0.3]]) {
-    ppl.standing.push({ x: OX + x, y: D, z: OZ + z, rot: r, shirt: GUEST_SHIRTS[Math.abs(Math.round(x * 3 + z)) % GUEST_SHIRTS.length] });
-  }
-}
-
-/** The stepped temple is a climb: its stages are solid and the stair goes all the way to the shrine. */
-export function temple(b: WorldBuilder): void {
-  for (let i = 0; i < 4; i++) block(b, -69 + i * 1.5, -40 - i * 5, -(25 - i * 4.5), 25 - i * 4.5, D + i * 2.4, D + (i + 1) * 2.4, false);
-  block(b, -65, -58, -6.5, 6.5, D + 9.6, D + 13.5);
-  const stone = mat(0xa8987c, 0.88);
-  for (let i = 0; i < 4; i++) stairs(b, OX - 35.8 - i * 5, OZ, '-x', 7, 2.4, 4.2, stone, D + i * 2.4);
-  looksUsable('escalator', OX - 35, OZ, { to: [OX - 56.6, OZ], y: D, toY: D + 9.6 });
-  b.pickup(OX - 56.6, D + 10.1, OZ + 4, 6, 'Top of the Temple Pack', true);
-  b.pickup(OX + 11.9, D + 0.45, OZ - 2, 3, 'Obelisk Offering Pack', true);
 }
 
 /** The pyramid bar in the middle of the casino, under a hanging pyramid of glass. */

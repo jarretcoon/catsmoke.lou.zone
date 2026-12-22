@@ -15,7 +15,8 @@ import type { PeopleLists } from '../world/interiorKit';
 import '../world/mandalayPlaceCatalogs';
 import { makePaverTexture } from '../world/textures';
 import { wayIn } from './insideKit.ts';
-import { bar, casino, drawDeck, drawLobby, flushLevels, levels, temple } from './insideLuxorLevels.ts';
+import { drawDeck, temple } from './insideLuxorDeck.ts';
+import { bar, casino, drawLobby, flushLevels, levels } from './insideLuxorLevels.ts';
 import { TOP, drawPyramid, inclinators, solidPyramid } from './insideLuxorPyramid.ts';
 
 const { x: OX, z: OZ, half: HALF, deck: DECK } = LUXOR_ATRIUM;
@@ -66,7 +67,7 @@ function atrium(b: WorldBuilder): void {
   const people: PeopleLists = { seated: [], standing: [] };
   drawPyramid(k);
   drawLobby(b, k, people);
-  drawDeck(b, k, people);
+  drawDeck(b, k, people, g);
   bar(b, k, people);
   flushLevels(g, k, people);
   inclinators(b, g);
