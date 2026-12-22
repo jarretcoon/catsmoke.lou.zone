@@ -23,7 +23,7 @@ test('the title screen links each map to the other, and never sends a phone to t
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
   assert.deepEqual(REAL_PLACES.map((p) => p.id), [
-    'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
+    'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'blvd', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
     'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'townsquare',
   ]);
   for (const p of REAL_PLACES) {
