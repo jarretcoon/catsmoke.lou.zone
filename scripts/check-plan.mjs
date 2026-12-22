@@ -17,6 +17,11 @@ export const GOLDEN_SHARDS = 3;
 /** A lab job takes at most this many views; a longer view file is split. */
 export const LAB_VIEWS_PER_JOB = 30;
 
+// The night ground light lights the whole true-size map and is set outside the districts: whoever changes it gets the ground's brightness measured,
+// on a full run too.
+const NIGHT_GROUND = [/^src\/world\/nightGround\.ts$/, /^src\/vegasWorld\.ts$/];
+const NIGHT_VIEWS = 'stripRoads-dark';
+
 const trueSize = (f) => TRUE_SIZE_PATHS.some((re) => re.test(f));
 
 /** checks/rebuild-lab/<file>.json, as { file: number of views }. */
@@ -148,6 +153,7 @@ export function planCheck({ event, changed, mode = 'auto', lab = '', files = {},
     if (asked.length) wanted = Object.keys(files).filter((f) => asked.includes(f) || asked.includes(flagOf(f))).sort();
     else ({ files: wanted, notes } = labFilesFor(changed, files, graph));
   }
+  if (NIGHT_VIEWS in files && !wanted.includes(NIGHT_VIEWS) && changed.some((f) => NIGHT_GROUND.some((re) => re.test(f)))) wanted = [...wanted, NIGHT_VIEWS].sort();
   return { mode: small ? 'golden' : 'full', shards: Array.from({ length: count }, (_, i) => i + 1), count, lab: labJobs(wanted, files), notes };
 }
 

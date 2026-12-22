@@ -6,7 +6,7 @@
 //   bun run build:check && node scripts/rebuild-lab.mjs --flag=s1 --views=checks/rebuild-lab/s1.json [--out=lab-out] [--only=id,id] [--shard=i/n] [--gpu]
 //
 // A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, maxCalls?, ground? }: world metres (x east, y up, z south), fov = vertical
-// degrees. `ground: [low, high]` holds the mean brightness (0 to 255) of the ground ahead, the middle of the lower part of the picture. A view file
+// degrees. `ground: [low, high]` holds the middle (median) brightness (0 to 255) of the ground ahead, the middle of the lower part of the picture. A view file
 // may name what else its page is opened with: { "search": "map=real", "views": [...] }.
 // Not part of the Game check: its own page load, so the check's numbers never include it.
 import fs from 'node:fs';
@@ -89,9 +89,9 @@ export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), 
           const x = c.getContext('2d');
           x.drawImage(img, 0, 0);
           const px = x.getImageData(img.width * 0.3, img.height * 0.65, img.width * 0.4, img.height * 0.3).data;
-          let sum = 0;
-          for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-          ground = Math.round(sum / (px.length / 4));
+          const all = [];
+          for (let i = 0; i < px.length; i += 4) all.push(0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]);
+          ground = Math.round(all.sort((a, b) => a - b)[all.length >> 1]);
         }
         // what each loaded district's people and cars drew on the last frame (world/districtLife.ts keeps it in the mount's userData)
         const life = {};

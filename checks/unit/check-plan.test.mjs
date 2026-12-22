@@ -161,3 +161,13 @@ test('the first-load proof fails on a true-size file in the first load, or when 
   const none = { 'assets/index.js': { isEntry: true, imports: [], modules: ['src/main.ts'] } };
   assert.match(firstLoadProblems({ live: none, check: none, requested }).join('\n'), /proves nothing/);
 });
+
+test('a change to the night ground light has the ground measured, on a full run too', () => {
+  const withNight = { ...files, 'stripRoads-dark': 4 };
+  for (const f of ['src/vegasWorld.ts', 'src/world/nightGround.ts']) {
+    const p = planCheck({ event: 'pull_request', changed: [f], files: withNight });
+    assert.ok(names(p).includes('stripRoads-dark'), f);
+  }
+  assert.equal(planCheck({ event: 'pull_request', changed: ['src/vegasWorld.ts'], files: withNight }).mode, 'full');
+  assert.ok(!names(planCheck({ event: 'pull_request', changed: ['src/main.ts'], files: withNight })).includes('stripRoads-dark'));
+});

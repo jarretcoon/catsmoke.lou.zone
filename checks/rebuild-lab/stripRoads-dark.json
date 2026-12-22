@@ -1,0 +1,8 @@
+{
+ "views": [
+{"id": "blvd-trop", "time": "night", "at": [-10, 3, 1700], "look": [-11, 0, 1640], "fov": 60, "ground": [38, 70]},
+{"id": "flamingo-east", "time": "night", "at": [330, 3, 23], "look": [270, 0, 22], "fov": 60, "ground": [38, 70]},
+{"id": "sphere", "time": "night", "at": [704, 3, -566.3], "look": [645, 0, -567.1], "fov": 60, "ground": [38, 70]},
+{"id": "venetian", "time": "night", "at": [103.3, 3, -760.3], "look": [116.7, 0, -764.3], "fov": 60, "ground": [38, 70]}
+ ]
+}
