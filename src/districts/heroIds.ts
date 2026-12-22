@@ -82,4 +82,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/972129019', // Resorts World Las Vegas (heroResorts)
   'way/972129022', // Resorts World Theatre (heroResorts)
   'way/972129020', // Resorts World's north block (heroResorts)
+  'way/27831695', // Park MGM tower (heroParkMgm)
+  'way/115080290', // Park MGM casino (heroParkMgm)
+  'way/364489406', // T-Mobile Arena (heroParkMgm)
+  'way/133879585', // Park MGM Self Parking (heroParkMgm)
 ]);

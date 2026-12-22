@@ -1,0 +1,12 @@
+{
+  "_note": "Park MGM and T-Mobile Arena at true size (src/districts/heroParkMgm*.ts). World metres (x east, y up, z south). North of z 960 the old compressed map is underneath until ?map=real.",
+  "views": [
+    {"id":"parkmgm-front-day","time":"day","at":[25,8,1150],"look":[-260,52,1135],"fov":70},
+    {"id":"parkmgm-front-night","time":"night","at":[25,8,1150],"look":[-260,52,1135],"fov":70},
+    {"id":"parkmgm-corner-day","time":"day","at":[15,14,1300],"look":[-220,42,1150],"fov":55},
+    {"id":"arena-plaza-day","time":"day","at":[-305,6,1252],"look":[-440,20,1312],"fov":72},
+    {"id":"arena-plaza-night","time":"night","at":[-305,6,1252],"look":[-440,20,1312],"fov":72},
+    {"id":"parkmgm-half-day","time":"day","at":[430,45,900],"look":[-320,55,1180],"fov":34},
+    {"id":"parkmgm-half-night","time":"night","at":[430,45,900],"look":[-320,55,1180],"fov":34}
+  ]
+}
