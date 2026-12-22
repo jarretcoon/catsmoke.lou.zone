@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type GateBox, type PeopleLists } from './interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, glassMat, type GateBox, type PeopleLists } from './interiorKit';
 import { sofaSeats } from './seats';
 import { canvasTex, lazyInterior, mapLit } from './themedKit';
 import { looksUsable } from './usable';
@@ -105,6 +105,66 @@ export class Fitout {
     const out = 1.2;
     this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, 0, z + Math.cos(rot) * out), radius: 2.1, label, hint });
     this.draws.push((k, _ppl, sheet) => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales));
+  }
+
+  /**
+   * A food counter in the wall that answers F, `w` wide, looking out along `rot`: the menu in lights behind a clerk, cups, and a glass case of what it sells.
+   * Its name hangs over all that, so nothing stands in front of it.
+   */
+  food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }): void {
+    const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
+    const dishes = hint.split(',').map((s) => s.trim());
+    const menu = this.sheet.add(300, 90, (ctx, mw, mh) => {
+      ctx.fillStyle = '#17120e';
+      ctx.fillRect(0, 0, mw, mh);
+      ctx.fillStyle = '#fff0cc';
+      ctx.font = '600 20px Georgia, serif';
+      ctx.textBaseline = 'middle';
+      dishes.forEach((d, i) => ctx.fillText(d[0].toUpperCase() + d.slice(1), 14, ((i + 0.5) * mh) / dishes.length, mw - 28));
+    });
+    const [sx, sz] = [Math.sin(rot), Math.cos(rot)];
+    const at = (u: number, n: number): [number, number] => [x + sx * n + sz * u, z + sz * n - sx * u];
+    const [ax, az] = at(-w / 2, 0.5);
+    const [cx, cz] = at(w / 2, 1.1);
+    this.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), 0, 1.35, true);
+    const [px0, pz0] = at(0, 1.6);
+    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(px0, 0, pz0), radius: 2, label, hint });
+    this.draws.push((k, ppl, sheet) => {
+      k.at(x, 0, z, rot, () => {
+        k.box(vcMat(0.7), 0x2a2018, 0, h / 2, 0.05, w, h, 0.1);
+        for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.12), h / 2, 0.55, 0.24, h, 1.1);
+        k.box(vcMat(0.4, 0.5), frame, 0, h - 0.1, 0.55, w, 0.2, 1.1);
+        k.box(glowMat(), glow, 0, h - 0.21, 0.55, w - 0.6, 0.02, 0.5);
+        // the name on a board under the canopy's edge, the menu on the wall
+        sheet.quad(k, px, 0, h - 0.62, 1.12, Math.min(w - 0.5, 5.2), 0.8);
+        k.box(vcMat(0.4, 0.5), frame, 0, h - 0.62, 1.05, Math.min(w - 0.4, 5.4), 0.9, 0.1);
+        const m = Math.min((w - 1.2) / 2, 2.6);
+        for (const s of [-1, 1]) sheet.quad(k, menu, s * (m / 2 + 0.12), 1.95, 0.115, m, m * 0.3);
+        k.box(glowMat(), glow, 0, 1.5, 0.13, w - 0.6, 0.03, 0.03);
+        for (let i = 0; i < 9; i++) k.cyl(vcMat(0.5), i % 3 ? 0xf4efe6 : wares[1], -w / 2 + 0.6 + (i * (w - 1.2)) / 8, 1.24, 0.2, 0.05, 0.04, 0.14, 8);
+        // the counter, its glass case on one half and the till on the other
+        k.box(vcMat(0.5), frame, 0, 0.5, 0.8, w - 0.24, 1, 0.55);
+        k.box(vcMat(0.2, 0.2), 0xe9e2d6, 0, 1.02, 0.8, w - 0.2, 0.05, 0.62);
+        k.box(glowMat(), glow, 0, 0.1, 1.09, w - 0.5, 0.04, 0.03);
+        const cw = w * 0.44;
+        const mid = -w / 2 + 0.3 + cw / 2;
+        k.box(glowMat(), glow, mid, 1.47, 0.72, cw - 0.06, 0.02, 0.06);
+        for (let r = 0; r < 2; r++)
+          for (let i = 0; i < 7; i++) {
+            const u = mid - cw / 2 + 0.2 + (i * (cw - 0.4)) / 6;
+            const c = wares[(i + r) % 2];
+            if ((i + r) % 3) k.cyl(vcMat(0.7), c, u, 1.09 + r * 0.2, 0.86 - r * 0.12, 0.085, 0.095, 0.08, 10);
+            else k.box(vcMat(0.7), c, u, 1.09 + r * 0.2, 0.86 - r * 0.12, 0.17, 0.08, 0.12);
+          }
+        k.box(vcMat(0.3, 0.3), 0xf4efe6, mid, 1.235, 0.74, cw - 0.08, 0.015, 0.2);
+        k.box(glassMat(), 0xffffff, mid, 1.27, 1.03, cw, 0.42, 0.02);
+        k.box(vcMat(0.3, 0.6), 0xc8c2b6, mid, 1.49, 0.85, cw, 0.03, 0.4);
+        k.box(vcMat(0.4), 0x1a1a1e, w * 0.24, 1.14, 0.8, 0.34, 0.2, 0.3);
+        k.box(glowMat(), 0x9ad0e8, w * 0.24, 1.33, 0.72, 0.3, 0.2, 0.03, Math.PI);
+      });
+      const [qx, qz] = at(w * 0.24, 0.3);
+      ppl.standing.push({ x: qx, z: qz, rot, shirt: clerk.shirt, vest: clerk.vest });
+    });
   }
 
   /** A club chair anybody can sit in, with a guest already in it when `guest`. */
