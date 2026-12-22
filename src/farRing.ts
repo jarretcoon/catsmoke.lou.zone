@@ -163,6 +163,9 @@ export class FarRing {
       if (o.userData.farLayer === true) this.moved.push(o);
     });
     for (const o of this.moved) {
+      // the dome goes first, then the mountains, then the cells: the dome is drawn last on the game's own pass, at the far plane, and would
+      // paint over mountains that write no depth
+      o.renderOrder = o.renderOrder > 0 ? -2 : -1;
       this.farScene.add(o);
       const mat = (o as THREE.Mesh).material as THREE.Material | undefined;
       if (mat && mat.depthWrite) {

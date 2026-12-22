@@ -1,0 +1,10 @@
+{ "_note": "Excalibur at true size (src/districts/heroExcalibur.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Castle and towers x -378..-133, z 1656..1902; the marquee at x -55, z 1792; the Boulevard runs at about x -20.", "views": [
+  {"id":"exc-front-day","time":"day","at":[-40,14,1600],"look":[-215,32,1742],"fov":46},
+  {"id":"exc-front-night","time":"night","at":[-40,14,1600],"look":[-215,32,1742],"fov":46},
+  {"id":"exc-gate-day","time":"day","at":[-112,12,1632],"look":[-200,26,1722],"fov":64},
+  {"id":"exc-turrets-day","time":"day","at":[-92,10,1612],"look":[-204,36,1726],"fov":36},
+  {"id":"exc-sign-day","time":"day","at":[-34,3,1846],"look":[-106,22,1750],"fov":60},
+  {"id":"exc-aerial-day","time":"day","at":[30,170,2070],"look":[-240,10,1740],"fov":48},
+  {"id":"exc-half-day","time":"day","at":[360,3,1230],"look":[-250,40,1780],"fov":44},
+  {"id":"exc-half-night","time":"night","at":[360,3,1230],"look":[-250,40,1780],"fov":44}
+] }
