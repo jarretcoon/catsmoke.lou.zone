@@ -5,8 +5,8 @@ import type { WorldBuilder } from '../world/builder';
 import type { InsideRow } from './insides.ts';
 import { placeOld } from './placed.ts';
 
-/** An inside is loaded this near (metres; a car at 45 mph needs five seconds for it), and kept to a little farther. */
-const NEAR = { loadM: 110, keepM: 160 };
+/** An inside is loaded this near (metres), and kept to a little farther. It is not started while he goes faster than 15 mph: he cannot walk in from there. */
+const NEAR = { loadM: 110, keepM: 160, maxSpeed: 15 * 0.44704 };
 
 /** `parts`: the old build functions in the old map's order; each is one step of the build. */
 export function insideDistrict(registry: DistrictRegistry<DistrictBuilder>, row: InsideRow, parts: ReadonlyArray<(old: WorldBuilder) => void>, estimate: ResidentCost): string[] {

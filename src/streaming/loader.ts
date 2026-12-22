@@ -381,12 +381,21 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return true;
   };
 
+  /** A district with a top speed (`near.maxSpeed`) waits while everybody near enough to want it is faster: a car going past. */
+  let players: ReadonlyArray<FocusPoint> = [];
+  const goingPast = (def: DistrictDef<Ctx>): boolean => {
+    const own = def.near;
+    if (own?.maxSpeed === undefined || demanded.has(def.id)) return false;
+    return !players.some((f) => Math.hypot(f.vx, f.vz) <= (own.maxSpeed as number) && distanceToBounds(def.bounds, f.x, f.z) <= own.loadM);
+  };
+
   const startNext = (): boolean => {
     for (const id of wanted) {
       const e = entries.get(id);
       if (e) continue; // loaded, or failed (stays failed until asked for again)
       const def = registry.get(id);
       if (!def) continue;
+      if (goingPast(def)) continue; // asked again every update: it starts on the first one in which somebody near it is slow
       if (!fits(def.estimate, cfg.cap)) {
         failEntry(def, 'its estimated cost alone is over the resident cap'); // waiting would never help
         continue;
@@ -467,6 +476,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   return {
     update(focuses) {
       tick++;
+      players = focuses;
       const t0 = clock ? clock() : 0;
       for (const [id, until] of demanded) {
         if (until < tick) {
