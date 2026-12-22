@@ -2749,18 +2749,22 @@ def author_animations(arm):
         P.r("Head", x=hf * 0.4 * w)
         P.ground = REAR_CONTACTS + [("Leg_BL", (HIND_X, 0.16, 0.18)), ("Leg_BR", (-HIND_X, 0.16, 0.18))]
         P.ground_w = w
-        P.r("Tail1", x=-55 * w, z=10 * w)
-        P.r("Tail2", x=-25 * w, z=35 * w)
-        P.r("Tail3", z=40 * w, x=-10 * w)
-        P.r("Tail4", z=35 * w)
+        P.r("Tail1", x=-55 * w, z=30 * w)      # the tail sweeps out to one side and round, instead of trailing straight back
+        P.r("Tail2", x=-25 * w, z=55 * w)
+        P.r("Tail3", z=55 * w, x=-10 * w)
+        P.r("Tail4", z=45 * w)
 
     def sit_feet(P, w=1.0, front=True, spread=0.0):
         an.apply(P)  # body solved first so feet can be placed relative to the posed shoulders/hips
         sh = {k: an.pb[f"Leg_{k}"].head.copy() for k in ("FL", "FR", "BL", "BR")}
+        # the hind feet go under the haunches, so the rump sits round on the ground with only the feet showing (12-22: placed far
+        # forward they pulled the thighs out into two thin bent sticks with a hole under him). Upright (begging, driving, dancing:
+        # front paws off the floor) they stand flat and apart, so they show in front of the belly.
+        hx, hy, hp = (0.040, 0.20, -40.0) if front else (0.075, 0.0, -70.0)
         for k in ("BL", "BR"):
             s = 1 if k[1] == "L" else -1
-            tgt = Vector((s * (HIND_X + 0.012), sh["FL"].y + 0.075, 0.0))
-            P.feet[k] = dict(sole=rest_sole[k].lerp(tgt, w), pitch=-58.0 * w)
+            tgt = Vector((s * (HIND_X + hx), sh["FL"].y + hy, 0.0))
+            P.feet[k] = dict(sole=rest_sole[k].lerp(tgt, w), pitch=hp * w)
         if front:
             for k in ("FL", "FR"):
                 s = 1 if k[1] == "L" else -1
@@ -3185,8 +3189,9 @@ def leg_skin(co):
         arc /= max(wsum, 1e-9)
         m *= side_f
         # the whole foot (sole, toes and pads) rides the paw: the tube test above misses the sole's rim
-        fc = g["paw"] + (g["toe"] - g["paw"]) * 0.35
-        foot = smooth01(0.062, 0.042, co.z) * smooth01(1.15, 0.95, math.hypot((co.x - fc.x) / 0.050, (co.y - fc.y) / 0.064))
+        # the hind foot reaches back to the heel: 6.4 cm round left the heel half on the trunk, and it stayed behind as a tooth
+        fc = g["paw"] + (g["toe"] - g["paw"]) * (0.35 if g["front"] else 0.15)
+        foot = smooth01(0.062, 0.042, co.z) * smooth01(1.15, 0.95, math.hypot((co.x - fc.x) / 0.050, (co.y - fc.y) / (0.064 if g["front"] else 0.076)))
         m = max(m, foot)
         arc += (max(arc, lens[0] + lens[1] + 0.02) - arc) * foot
         if m <= 1e-3 or (best is not None and m <= best[0]):
@@ -3258,6 +3263,34 @@ def trunk_skin(co):
     return {"Head": head, "Neck": neck, "Spine": rest * spine, "Root": rest * (1.0 - spine)}
 
 
+def soften_weights(me, raw, mask, iters=60):
+    """Spread each leg-to-trunk step over a few centimetres. Weights set vertex by vertex from the leg tubes jumped from belly to leg
+    between two neighbours; a leg swung forward (sit, jump, gallop, beg) then pulled that one triangle 20 cm into a black blade
+    under him. The back half needs it all over, the front only low down where the front legs join; the upper chest and neck stay as
+    they were, so what hangs there still sits on the fur, and so do feet, face and ears."""
+    names = sorted({k for w in raw for k in w})
+    W = np.zeros((len(raw), len(names)))
+    col_of = {n: i for i, n in enumerate(names)}
+    for i, w in enumerate(raw):
+        for k, wv in w.items():
+            W[i, col_of[k]] = wv
+        W[i] /= W[i].sum() or 1.0
+    e = np.array([ed.vertices[:] for ed in me.edges])
+    a = np.concatenate([e[:, 0], e[:, 1]])
+    b = np.concatenate([e[:, 1], e[:, 0]])
+    deg = np.maximum(np.bincount(a, minlength=len(raw)), 1)[:, None]
+    lam = np.zeros((len(raw), 1))
+    for v in me.vertices:
+        if mask[v.index].color[1] <= 0.5:  # not an ear
+            face = smooth01(-0.19, -0.23, v.co.y) * smooth01(0.34, 0.40, v.co.z)
+            lam[v.index] = 0.6 * smooth01(0.06, 0.10, v.co.z) * (1.0 - face) * max(smooth01(-0.12, -0.02, v.co.y), smooth01(0.27, 0.22, v.co.z))
+    for _ in range(iters):
+        acc = np.zeros_like(W)
+        np.add.at(acc, a, W[b])
+        W += lam * (acc / deg - W)
+    return [{names[j]: float(W[i, j]) for j in np.nonzero(W[i] > 1e-4)[0]} for i in range(len(raw))]
+
+
 def skin(body, arm, details):
     arm.data.pose_position = "REST"
     bpy.context.view_layer.update()
@@ -3273,6 +3306,7 @@ def skin(body, arm, details):
     me = body.data
     mask = me.color_attributes["Mask"].data
     joints = tail_joint_arcs(arm)
+    raw = [None] * len(me.vertices)
     for v in me.vertices:
         co = v.co
         weights = trunk_skin(co)
@@ -3307,6 +3341,8 @@ def skin(body, arm, details):
                     tot = sum(weights.values())
                     weights = {k: wv / tot * (1.0 - ew) for k, wv in weights.items()}
                     weights[extra_name] = ew
+        raw[v.index] = weights
+    for v, weights in zip(me.vertices, soften_weights(me, raw, mask)):
         top = sorted(weights.items(), key=lambda kv: -kv[1])[:4]
         tot = sum(wv for _, wv in top) or 1.0
         gids = [g.group for g in v.groups]
