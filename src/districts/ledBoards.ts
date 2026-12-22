@@ -97,8 +97,11 @@ vLed = uv;
 {
   float at = ledClock + ledSign.z;
   float turn = floor(at / ledSign.w);
-  int a = int(ledSign.x + mod(turn, ledSign.y) + 0.5);
-  int c = int(ledSign.x + mod(turn + 1.0, ledSign.y) + 0.5);
+  // (whole numbers: mod(3.0, 3.0) is 3.0 on some cards)
+  int first = int(ledSign.x + 0.5);
+  int pages = int(ledSign.y + 0.5);
+  int a = first + int(turn + 0.5) % pages;
+  int c = first + (int(turn + 0.5) + 1) % pages;
   float into = at - turn * ledSign.w;
   vLedA = ledBox[a];
   vLedB = ledBox[c];

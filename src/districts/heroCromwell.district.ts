@@ -110,9 +110,9 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
   led(b, {
     w: 34, h: 5.4, px: 26, hold: 7,
     pages: [
-      show({ bg: ['#7a1f46', '#26081a'], art: 'bloom', ink: '#ff8fb8', head: ['THE VANDERPUMP HOTEL'], sub: 'ON THE CORNER OF FLAMINGO', color: '#ffe6c0', font: SERIF, move: 'sparkle', change: 'wipe' }),
-      show({ bg: ['#0a5a8a', '#073048'], art: 'pool', ink: '#0d3a2c', head: ['SOLEIA'], sub: 'ROOFTOP POOL', font: SERIF, move: 'water', change: 'push' }),
-      show({ bg: ['#4a2a10', '#160a04'], art: 'cocktail', ink: '#ffe6c0', head: ['THE LOUNGE'], sub: 'COCKTAILS', color: '#ffd98a', font: SERIF, move: 'drift', change: 'iris' }),
+      show({ bg: ['#8a2450', '#5a1238'], art: 'bloom', ink: '#ff8fb8', head: ['THE VANDERPUMP HOTEL'], sub: 'ON THE CORNER OF FLAMINGO', color: '#ffe6c0', font: SERIF, move: 'sparkle', change: 'wipe' }),
+      show({ bg: ['#0c6aa0', '#0a4a6e'], art: 'pool', ink: '#0d3a2c', head: ['SOLEIA'], sub: 'ROOFTOP POOL', font: SERIF, move: 'water', change: 'push' }),
+      show({ bg: ['#6a3a14', '#3a200c'], art: 'cocktail', ink: '#ffe6c0', head: ['THE LOUNGE'], sub: 'COCKTAILS', color: '#ffd98a', font: SERIF, move: 'drift', change: 'iris' }),
     ],
   }).face(x(westmost(-38, -4) - 1.5), ROOF - 3.2, z(-21), WEST);
   // the round drum that turns the north-west corner at the top

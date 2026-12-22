@@ -366,7 +366,7 @@ export function show(s: Show): LedPage {
       if (!bare) {
         const bed = g.createLinearGradient(tall ? 0 : left - wide * 0.12, tall ? top - high * 0.16 : 0, tall ? 0 : left + wide * 0.12, tall ? top + high * 0.12 : 0);
         bed.addColorStop(0, 'rgba(0,0,0,0)');
-        bed.addColorStop(1, 'rgba(0,0,0,0.42)');
+        bed.addColorStop(1, 'rgba(0,0,0,0.26)');
         g.fillStyle = bed;
         if (tall) g.fillRect(0, top - high * 0.16, w, h);
         else g.fillRect(left - wide * 0.12, 0, w, h);

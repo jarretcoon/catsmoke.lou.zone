@@ -48,7 +48,7 @@ function lettering(b: DistrictBuilder, text: string, x: number, y: number, z: nu
     g.fillStyle = color;
     g.fillText(text, 256, 60);
   };
-  const m = mat(b, { map: picture(b, 512, 112, paint(day, '#4a1c12')), emissiveMap: picture(b, 512, 112, paint(night, '#7a5a20')), emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 1.1, true);
+  const m = mat(b, { map: picture(b, 512, 112, paint(day, '#4a1c12')), emissiveMap: picture(b, 512, 112, paint(night, '#7a5a20')), emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 0.85, true);
   const mesh = new THREE.Mesh(b.res.geometry(new THREE.PlaneGeometry(w, h)), m);
   mesh.position.set(x + n[0] * 0.8, y, z + n[1] * 0.8);
   mesh.rotation.y = Math.atan2(n[0], n[1]);
@@ -56,7 +56,7 @@ function lettering(b: DistrictBuilder, text: string, x: number, y: number, z: nu
 }
 
 /** A material from a day picture and a night picture drawn by the same painter. */
-function painted(b: DistrictBuilder, w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, tall: boolean, glow = 0.9): THREE.MeshStandardMaterial {
+function painted(b: DistrictBuilder, w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, tall: boolean, glow = 0.72): THREE.MeshStandardMaterial {
   return mat(b, { map: picture(b, w, h, paint(false)), emissiveMap: picture(b, w, h, paint(true)), emissive: 0xffffff, roughness: 0.75 }, glow, tall);
 }
 
@@ -245,7 +245,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
   const mx = 199 - ORIGIN.x;
   const mz = -1008 - ORIGIN.z;
   // the two letters are solid, white with a blue neon edge; the screen hangs under the shield
-  const white = letterFace(b, { color: 0xf4f2ea, glow: 0xfff6e4, night: 0.8 });
+  const white = letterFace(b, { color: 0xf4f2ea, glow: 0xfff6e4, night: 0.62 });
   const blue = letterFace(b, { color: 0x2f8fd8, glow: 0x2a8cff, night: 0.9 });
   const screen = led(b, {
     w: 11, h: 7.6, px: 28, hold: 7,
