@@ -350,9 +350,28 @@ export interface Stripe {
 
 /**
  * Painted bars where a walkers' route crosses a carriageway, so that nobody crosses bare asphalt. `routes` are flat [x, z, ...] world polylines. Only a
- * short stretch with pavement or ground at both ends is a crossing; a route that runs along a road for longer is left unpainted.
+ * stretch with pavement or ground at both ends that goes across the traffic is a crossing; a route that runs along a road is left unpainted.
  */
-export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, ox: number, oz: number): Stripe[] {
+export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, lanes: ReadonlyArray<{ points: readonly number[] }>, ox: number, oz: number): Stripe[] {
+  // whether the nearest lane to a sample runs across the way the walker goes (within 35 degrees of square)
+  const across = (s: { x: number; z: number; yaw: number }): boolean => {
+    let best = 8;
+    let dot = 1;
+    for (const lane of lanes) {
+      const p = lane.points;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2] - p[i];
+        const dz = p[i + 3] - p[i + 1];
+        const t = Math.max(0, Math.min(1, ((s.x + ox - p[i]) * dx + (s.z + oz - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        const dist = Math.hypot(s.x + ox - p[i] - dx * t, s.z + oz - p[i + 1] - dz * t);
+        if (dist < best) {
+          best = dist;
+          dot = Math.abs(Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz) / (Math.hypot(dx, dz) || 1);
+        }
+      }
+    }
+    return dot < 0.57;
+  };
   const onCar = roadGrid(d, carriageway);
   const out: Stripe[] = [];
   const done = new Set<string>();
@@ -378,7 +397,7 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
         }
         off = true;
         // every second sample is a bar: 0.6 m of paint, 0.6 m of road
-        if (started && run.length >= 5 && run.length <= 75)
+        if (started && run.length >= 5 && run.length <= 100 && [0.2, 0.5, 0.8].every((f) => across(run[Math.floor(run.length * f)])))
           for (let k = 0; k < run.length; k += 2) {
             const key = `${Math.round(run[k].x)},${Math.round(run[k].z)}`;
             if (!done.has(key)) out.push({ ...run[k], w: Math.min(3.6, Math.max(2.4, route.width)) });
