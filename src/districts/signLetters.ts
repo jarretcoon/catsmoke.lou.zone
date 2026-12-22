@@ -94,7 +94,7 @@ export function solidWords(text: string, font: string, w: number, h: number, dep
     const box = lines.map((t) => g.measureText(t));
     const tall = Math.max(...box.map((b) => b.actualBoundingBoxAscent + b.actualBoundingBoxDescent));
     // (these two have no italic of their own: the browser slants them, and its measure leaves the slant out)
-    const slant = /italic.*Segoe (Script|Print)/.test(font) ? 0.22 : 0;
+    const slant = /italic[^'"]*['"]Segoe (Script|Print)/.test(font) ? 0.22 : 0;
     const across = Math.max(...box.map((b) => b.actualBoundingBoxLeft + b.actualBoundingBoxRight + slant * b.actualBoundingBoxAscent));
     const step = ch / lines.length;
     const px = Math.floor(200 * Math.min((cw - 4) / across, (step * (lines.length > 1 ? 0.86 : 1) - 4) / tall));
