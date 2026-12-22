@@ -133,7 +133,7 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
   mesh(b, porch, glass, x(bay.x), BASE_H - 1, z(bay.z));
   mesh(b, new THREE.CylinderGeometry(8.1, 8.1, 0.8, 28), stone, x(bay.x), BASE_H + 2.4, z(bay.z));
   mesh(b, new THREE.CylinderGeometry(8.1, 8.1, 0.8, 28), stone, x(bay.x), BASE_H - 4.4, z(bay.z));
-  panel(b, lettering(b, 'GIADA', 5, 1.3, { color: '#ffffff', back: '#3a2418', font: "italic bold 100px 'Brush Script MT', Georgia, serif", night: 1.2, day: 0.4 }), x(bay.x), BASE_H - 3.3, z(bay.z + 7.7), 5, 1.3, SOUTH);
+  panel(b, lettering(b, 'GIADA', 5, 1.3, { color: '#ffffff', back: '#3a2418', font: "italic bold 100px 'Brush Script MT', Georgia, serif", night: 0.88, day: 0.4 }), x(bay.x), BASE_H - 3.3, z(bay.z + 7.7), 5, 1.3, SOUTH);
   yield 'vanderpump corner';
 }
 

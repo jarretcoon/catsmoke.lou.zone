@@ -70,7 +70,7 @@ function* slabs(b: DistrictBuilder, glow: Glow): Generator<string> {
   const badge = lit(b, { map: art, emissiveMap: art, alphaTest: 0.45, roughness: 0.4 }, 0.1, 1);
   panel(b, badge, x(54.9), 76, z(163), 10, 10, WEST);
   // the name again high on the main slabs, to the north and over the casino to the west
-  const gold = lettering(b, 'HORSESHOE', 46, 6, { color: '#fff3d0', font: 'bold 100px Georgia, serif', night: 1.3, day: 0.55 });
+  const gold = lettering(b, 'HORSESHOE', 46, 6, { color: '#fff3d0', font: 'bold 100px Georgia, serif', night: 0.88, day: 0.55 });
   panel(b, gold, x(333), TOWER_H + 4.2, z(60.2), 46, 6, NORTH);
   panel(b, gold, x(224.6), TOWER_H + 4.2, z(74), 24, 6, WEST);
   yield 'horseshoe signs';
@@ -101,7 +101,7 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
       if (post(b, ORIGIN, wx, wz, 0.8, 7.5, ROADS)) mesh(b, new THREE.BoxGeometry(1.6, 7.5, 1.6), tan, x(wx), 3.75, z(wz));
     }
   }
-  panel(b, lettering(b, 'HORSESHOE', 28, 3, { color: '#ffffff', back: '#2a2622', font: 'bold 100px Georgia, serif', night: 1.3, day: 0.35 }), x(140.6), 9.6, z(98), 28, 3, WEST);
+  panel(b, lettering(b, 'HORSESHOE', 28, 3, { color: '#ffffff', back: '#2a2622', font: 'bold 100px Georgia, serif', night: 0.88, day: 0.35 }), x(140.6), 9.6, z(98), 28, 3, WEST);
   rim(glow, local(CANOPY, ORIGIN), 11.7, new THREE.Color(0xffd48a));
   b.light(0xffd090, 90, 70, x(165), 6.5, z(85), 0);
   yield 'horseshoe porte-cochere';

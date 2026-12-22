@@ -132,14 +132,14 @@ function* hotel(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
   // MGM, the badge at the inner corner, GRAND: facing the intersection
   const top = y0 + 82.6;
-  board(b, 22, 8, 273, top, 1397.6, 0, 9, lettering('MGM'), 1.5, true);
-  board(b, 7.4, 7.4, 287.2 - 0.4, top, 1400 + 0.4, -Math.PI / 4, 12, badge, 1.3);
-  board(b, 36, 8.6, 289.4, top, 1423, -Math.PI / 2, 9, lettering('GRAND'), 1.5, true);
+  board(b, 22, 8, 273, top, 1397.6, 0, 9, lettering('MGM'), 0.88, true);
+  board(b, 7.4, 7.4, 287.2 - 0.4, top, 1400 + 0.4, -Math.PI / 4, 12, badge, 0.88);
+  board(b, 36, 8.6, 289.4, top, 1423, -Math.PI / 2, 9, lettering('GRAND'), 0.88, true);
   // the great banners on the walls
   board(b, 78, 14, 289.3, y0 + 68, 1447, -Math.PI / 2, 6, poster('#0f5c52', '#063a3c', 'LIVE AT MGM GRAND', 'SHOWS NIGHTLY'), 0.7);
   board(b, 56, 13, 289.3, y0 + 62, 1322, -Math.PI / 2, 6, poster('#10574c', '#072f33', 'KÀ', 'CIRQUE DU SOLEIL'), 0.7);
   for (const [x, z, ry] of [[421.6, 1383.5, Math.PI / 2], [302.5, 1504.6, 0], [241.4, 1385.5, -Math.PI / 2]] as const)
-    board(b, 6, 6, x, top, z, ry, 10, badge, 1.2);
+    board(b, 6, 6, x, top, z, ry, 10, badge, 0.88);
   yield 'roof signs';
 }
 
@@ -219,7 +219,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       c.fillRect(0, 0, w, h);
       words(c, '✱', w / 2, h * 0.3, w, h * 0.5, '700 #px Arial, sans-serif', '#ffffff');
       words(c, 'Hakkasan', w / 2, h * 0.75, w * 0.9, h * 0.3, "700 #px Georgia, serif", '#ffffff');
-    }, 1);
+    }, 0.88);
     corner.face(px, y0 + 12.2, pz, ry);
   }
   // show boards along the front and down the Tropicana side
@@ -298,7 +298,7 @@ function* pylon(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     ],
   });
   for (const [off, ry] of [[2.75, 0], [-2.75, Math.PI]] as const) {
-    board(b, 7.6, 7.6, x, y0 + 71, z + off, ry, 12, badge, 1.3);
+    board(b, 7.6, 7.6, x, y0 + 71, z + off, ry, 12, badge, 0.88);
     // the three gold letters are as thick as a man is tall, and stand past the slab on both sides
     hang(b, placed(solidWords('MGM', "900 #px 'Arial Black', Arial, sans-serif", 25, 10.6, 1.8, 0.02), x, y0 + 60.4, z + off * 0.96, ry), gold, bronze);
     big.face(x, y0 + 38, z + off, ry);
@@ -306,7 +306,7 @@ function* pylon(b: DistrictBuilder, y0: number): Generator<string, void, void> {
       c.fillStyle = '#082c2b';
       c.fillRect(0, 0, w, h);
       words(c, 'THE CITY OF ENTERTAINMENT', w / 2, h / 2, w * 0.94, h * 0.6, '900 #px Arial, sans-serif', GOLD);
-    }, 1.3);
+    }, 0.88);
     yield 'pylon signs';
   }
 }
@@ -326,7 +326,7 @@ function* behind(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       c.fillStyle = '#0c4a48';
       c.fillRect(0, 0, w, h);
       words(c, 'MGM GRAND GARDEN ARENA', w / 2, h / 2, w * 0.95, h * 0.62, '900 #px Arial, sans-serif', GOLD);
-    }, 1.2);
+    }, 0.88);
   yield 'arena';
   const pale = new Skin(PALE);
   const crown = solid(b, 0xbdb8ac, 0.6, 0.2);

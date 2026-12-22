@@ -84,7 +84,7 @@ function* tower(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
   // the name on both faces that look at the Boulevard
   for (const [x, z, nx, nz] of [[-267.95, 1086.7, 0.858, 0.514], [-270.65, 1170.7, 0.862, -0.507]] as const)
-    board(b, 48, 8, x + nx * 2, y0 + 107.4, z + nz * 2, Math.atan2(nx, nz), 9, parkName, 1.6, true);
+    board(b, 48, 8, x + nx * 2, y0 + 107.4, z + nz * 2, Math.atan2(nx, nz), 9, parkName, 0.88, true);
   // NoMad, the hotel on the top floors, on the south pylon
   board(
     b, 9, 9, -253.9 + 0.48 * 2.9, y0 + 108, 1210.95 + 0.877 * 2.9, Math.atan2(0.48, 0.877), 20,
@@ -93,7 +93,7 @@ function* tower(b: DistrictBuilder, y0: number): Generator<string, void, void> {
       words(c, 'NoMad', w / 2, h * 0.36, w * 0.92, h * 0.34, "600 #px Georgia, serif", '#f7f5ee');
       words(c, 'N', w / 2, h * 0.72, w * 0.5, h * 0.36, "400 #px Georgia, serif", '#f7f5ee');
     },
-    1.4, true,
+    0.88, true,
   );
   yield 'names';
 }
@@ -144,7 +144,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     0.3, true,
   );
   const face = (z: number, y: number, w: number, h: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) =>
-    board(b, w, h, -62.6, y, z, Math.PI / 2, 22, paint, 1.3, true);
+    board(b, w, h, -62.6, y, z, Math.PI / 2, 22, paint, 0.88, true);
   face(1164, y0 + 13, 20, 3.4, parkName);
   face(1164, y0 + 7.6, 15, 2.6, (c, w, h) => {
     c.clearRect(0, 0, w, h);
@@ -152,7 +152,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   });
 
   const east = Math.PI / 2;
-  board(b, 24, 3.6, -59.2, y0 + 12, 1094, east, 16, parkName, 1.3, true);
+  board(b, 24, 3.6, -59.2, y0 + 12, 1094, east, 16, parkName, 0.88, true);
   yield 'front';
 
   // the sign at the corner of the Boulevard: the name over a screen, on two legs, read by traffic from both ways
@@ -341,7 +341,7 @@ function* arena(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const day = canvasTexture(b, 640, 100, name('#d8107a'));
   const night = canvasTexture(b, 640, 100, name('#fff4fb'));
   const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: day, emissive: 0xffffff, emissiveMap: night, emissiveIntensity: 0, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide })));
-  b.nightGlow(m, 0, 1.5);
+  b.nightGlow(m, 0, 0.88);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 7.2), m);
   sign.position.set(-421.5, y0 + 37.5, 1271.5);
   sign.rotation.y = Math.PI * 0.75;

@@ -34,6 +34,8 @@ export interface LedSign {
   px: number;
   /** Seconds a page stays: 6, 7 or 8 (ledPlan.ts, LOOP_S). */
   hold?: 6 | 7 | 8;
+  /** Seconds ahead of the district's clock. Left out, neighbours do not change together; parts of one sign are given the same number. */
+  ahead?: number;
 }
 
 export interface Led {
@@ -52,6 +54,8 @@ const waiting = new WeakMap<DistrictBuilder, Made[]>();
 
 /** Farther than this a page change is a flicker of a few pixels: the signs hold still. */
 const NEAR_M = 900;
+/** The clock runs on this long after a sign was last drawn: the world may take several steps to a picture. */
+const SEEN_S = 0.3;
 /** Picture widths tried; the first that keeps it no taller than wide. */
 const WIDTHS = [512, 1024, 2048];
 
@@ -261,7 +265,7 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
         pos.push(p.getX(v), p.getY(v), p.getZ(v));
         uvs.push(t.getX(v), t.getY(v));
         // neighbours do not change together
-        signs.push(first, m.sign.pages.length, (i * 2.6) % hold, hold);
+        signs.push(first, m.sign.pages.length, m.sign.ahead ?? (i * 2.6) % hold, hold);
       }
       geo.dispose();
     }
@@ -295,20 +299,21 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
   mesh.name = 'led-boards';
   geometry.computeBoundingSphere();
   const middle = new THREE.Vector3();
-  let near = false;
+  let seen = 0;
   mesh.onBeforeRender = (_r, _s, camera) => {
     const ball = geometry.boundingSphere!;
     middle.copy(ball.center).applyMatrix4(mesh.matrixWorld);
     // (the far camera of `?map=real` is the same eye)
     const e = camera.matrixWorld.elements;
-    if (Math.hypot(e[12] - middle.x, e[13] - middle.y, e[14] - middle.z) < NEAR_M + ball.radius) near = true;
+    if (Math.hypot(e[12] - middle.x, e[13] - middle.y, e[14] - middle.z) < NEAR_M + ball.radius) seen = SEEN_S;
   };
   b.every((dt, _t, night) => {
     // white stays under what the bloom picks up, so letters keep their edges after dark
     uniforms.ledGain.value = 1 - 0.36 * night;
     uniforms.ledFar.value = 0.3 + 0.35 * night;
-    if (near) uniforms.ledClock.value = (uniforms.ledClock.value + dt) % LOOP_S;
-    near = false;
+    if (seen <= 0) return;
+    seen -= dt;
+    uniforms.ledClock.value = (uniforms.ledClock.value + dt) % LOOP_S;
   });
   b.root.add(mesh);
   yield 'led signs';

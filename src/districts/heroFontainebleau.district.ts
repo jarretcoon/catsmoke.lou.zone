@@ -74,8 +74,8 @@ function* base(b: DistrictBuilder, glow: Glow): Generator<string> {
   mass([[1062, -2470], [1086, -2515], [1150, -2470], [1130, -2430]], BASE_H, 34, pale);
 
   // the name in wide-spaced letters and the bowtie over it, on the Strip face and the south face
-  const name = lettering(b, 'FONTAINEBLEAU', 96, 9, { color: '#ffffff', back: '#1c2a48', font: "100px 'Century Gothic', 'Trebuchet MS', Arial, sans-serif", spacing: 22, night: 1, day: 0.45 });
-  const bow = lettering(b, '\u25b6\u25c0', 9, 5, { color: '#ffffff', night: 1.4, day: 0.6 });
+  const name = lettering(b, 'FONTAINEBLEAU', 96, 9, { color: '#ffffff', back: '#1c2a48', font: "100px 'Century Gothic', 'Trebuchet MS', Arial, sans-serif", spacing: 22, night: 0.88, day: 0.45 });
+  const bow = lettering(b, '\u25b6\u25c0', 9, 5, { color: '#ffffff', night: 0.88, day: 0.6 });
   for (const f of [strip(), facing(PODIUM, ORIGIN, 0, 1)[0]]) {
     const wide = Math.min(96, f.len - 8);
     const at = f.mid.clone().addScaledVector(f.out, 0.5);

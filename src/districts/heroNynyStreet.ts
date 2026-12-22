@@ -255,7 +255,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
         c.fillRect(w * 0.12, h * 0.72, w * 0.76, h * 0.2);
         words(c, 'BIGGER BOTTLE  BETTER FLAVOR', w / 2, h * 0.82, w * 0.72, h * 0.12, 'bold #px Arial, sans-serif', '#fff');
       },
-      1.5,
+      0.88,
       true,
     );
     yield 'pepsi';
@@ -414,7 +414,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     const z = 1300;
     const bronze = solid(b, 0x3b332a, 0.45, 0.6);
     const neonGreen = glowing(b, 0x1f6b3a, 0x52ff8a, 1.6);
-    const ray = glowing(b, 0xc9a24a, 0xffcf4a, 1.7, 0.1);
+    const ray = glowing(b, 0xc9a24a, 0xffcf4a, 0.95, 0.1);
     for (const dx of [-7.5, 7.5]) {
       cube(bronze, x + dx, 0, z, 3.2, 40, 2.4);
       b.collider(x + dx - 1.6, x + dx + 1.6, z - 1.2, z + 1.2, y0, y0 + 40, true);
@@ -489,7 +489,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
         c.fillStyle = '#0c0a08';
         c.fillRect(0, 0, w, h);
         words(c, "HERSHEY'S CHOCOLATE WORLD  *  NINE FINE IRISHMEN", w / 2, h / 2, w * 0.96, h * 0.62, 'bold #px "Courier New", monospace', '#ffa21f');
-      }, 1.4);
+      }, 0.88);
       yield 'marquee ticker';
     }
     // the tall green sign on the corner block beside it
@@ -505,7 +505,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
       c.rotate(-Math.PI / 2);
       words(c, 'SHAKE SHACK', 0, 0, h * 0.86, w * 0.62, 'bold #px Arial, sans-serif', '#f4fff6');
       c.restore();
-    }, 1.3);
+    }, 0.88);
     cube(neonGreen, -77.9, 35.4, 1310, 1.8, 0.5, 4);
     b.building(x, z, 18, 3, '#e0b85a', 'New York-New York');
   }
