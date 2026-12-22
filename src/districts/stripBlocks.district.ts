@@ -1,0 +1,248 @@
+// The real Strip's buildings and ground at true position and size, from OpenStreetMap (map-first pass 1). First slice: Mandalay Bay Rd to
+// Tropicana Avenue, with the resorts S1 leaves out south of Mandalay Bay Rd. World frame: FRAMES.md (x = -8 + E mi, z = 3,644 - N mi).
+//
+// Two kinds of district:
+//   strip-skyline  everything 100 ft (30 m) or taller, drawn once and visible from miles away (realBuildingsPaint.ts, the skyline rule). Its bounds
+//                  reach down to S1's end, so it is there whenever the player is near the south Strip.
+//   strip-*        half-mile tiles: the lower buildings, the ground, palms, trees and lot lamps.
+// Roads are the cars lane's, so there are none here. A landmark listed in heroIds.ts is left out.
+//
+// `?district=strip` also registers S1, so the Boulevard and the Welcome sign are there to look from.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
+import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { TALL_M, build, heightOf, plan } from '../world/realBuildings.ts';
+import type { Built, Plan } from '../world/realBuildings.ts';
+import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
+import { Merger, palmInto } from '../world/southKit.ts';
+import { HERO_IDS } from './heroIds.ts';
+import { register as registerBoulevard } from './s1Boulevard.district.ts';
+import type { AreaChunk } from './s1Frontage.ts';
+import { lotLampsIn } from './s1LotSelect.ts';
+import { plantLotLamps } from './s1LotLights.ts';
+import { plantTrees } from './s1Trees.ts';
+import type { Tree } from './s1TreeSelect.ts';
+import { adopt } from './s1Welcome.ts';
+
+const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+
+/** What this slice builds: x from 0.75 mile west of the Boulevard to 0.8 mile east; z from Tropicana Avenue to the south end of Mandalay Bay. */
+const X0 = -1200;
+const X1 = 1300;
+const Z_NORTH = 1557;
+const Z_SOUTH = 3150;
+/** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
+const S1_NORTH = 2300;
+const inS1Box = (x: number, z: number): boolean => z >= S1_NORTH && x >= -460 && x < 440;
+const s1Owns = (x: number, z: number): boolean => inS1Box(x, z) && !(x < -45 && z < 3150);
+const mine = (x: number, z: number): boolean => x >= X0 && x < X1 && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z);
+
+interface Box {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+/** `floor` is the paving the tile lays; S1 lays its own under its box, except that the resort lots are paved over it. */
+const TILES: { id: string; box: Box; floor: Box }[] = [
+  ['nw', X0, -460, Z_NORTH, S1_NORTH],
+  ['n', -460, 440, Z_NORTH, S1_NORTH],
+  ['ne', 440, X1, Z_NORTH, S1_NORTH],
+  ['sw', X0, -460, S1_NORTH, Z_SOUTH],
+  ['s', -460, 440, S1_NORTH, Z_SOUTH],
+  ['se', 440, X1, S1_NORTH, Z_SOUTH],
+].map(([id, x0, x1, z0, z1]) => {
+  const box = { x0: x0 as number, x1: x1 as number, z0: z0 as number, z1: z1 as number };
+  return { id: `strip-${id}`, box, floor: id === 's' ? { ...box, x1: -45 } : box };
+});
+/** Stretches of the palm row left open for the footbridges (cars lane): Park Avenue, and the two sides of Tropicana. */
+const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640]];
+/** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
+const COST: Record<string, [number, number]> = { 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
+const SKYLINE_ID = 'strip-skyline';
+const SKYLINE_BOX: Box = { x0: X0, x1: X1, z0: Z_NORTH, z1: 5700 };
+
+interface Data {
+  areas: AreaChunk[];
+  all: Area[];
+  plan: Plan;
+}
+
+let loaded: Promise<Data> | null = null;
+function data(): Promise<Data> {
+  loaded ??= Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]())).then((areas) => {
+    const byId = new Map<string, Area>();
+    for (const c of areas) for (const a of c.areas) byId.set(a.id, a);
+    const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+    return { areas, all, plan: plan(all, mine, HERO_IDS) };
+  });
+  return loaded;
+}
+
+/** Paving with joints every 4 m and a little wear: what lies between the buildings where the map names nothing. */
+function pavingTexture(b: DistrictBuilder): THREE.Texture {
+  const canvas = b.res.canvas(256, 256);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++) {
+    for (let x = 0; x < 256; x++) {
+      const n = hash32(`p${x},${y}`) / 4294967296;
+      const slab = hash32(`s${x >> 6},${y >> 6}`) / 4294967296;
+      const joint = x % 64 === 0 || y % 64 === 0;
+      const v = (joint ? 118 : 142 + slab * 16) + (n - 0.5) * 18;
+      const i = (y * 256 + x) * 4;
+      img.data[i] = v + 6;
+      img.data[i + 1] = v + 1;
+      img.data[i + 2] = v - 8;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Solid boxes for footprints; `b.collider` takes district-local numbers. */
+function solid(b: DistrictBuilder, polys: readonly { poly: AreaPoly; top: number }[]): void {
+  for (const { poly, top } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
+}
+
+function place(b: DistrictBuilder, built: Built, sky: boolean): void {
+  for (const m of [realMeshes(built.parts, b.res, sky), realSigns(built.signs, b.res, sky)]) {
+    for (const mesh of m.meshes) b.add(mesh);
+    for (const g of m.glowing) b.nightGlow(g.material, 0, g.glow);
+  }
+}
+
+const shift = (poly: AreaPoly, o: [number, number]): AreaPoly => ({
+  o: poly.o.map((p): [number, number] => [p[0] - o[0], p[1] - o[1]]),
+  h: poly.h.map((r) => r.map((p): [number, number] => [p[0] - o[0], p[1] - o[1]])),
+});
+
+function* buildSkyline(b: DistrictBuilder, d: Data, origin: [number, number]): Generator<string, void, void> {
+  const tall = d.plan.groups.filter((g) => g.top >= TALL_M);
+  const built = build(tall, origin);
+  yield 'towers';
+  place(b, built, true);
+  yield 'tower meshes';
+  solid(b, built.footprints);
+  yield 'tower colliders';
+}
+
+const GROUND_Y = -0.02;
+const SOLID_KINDS = new Set(['parking', 'water', 'golf', 'pitch']);
+
+function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [number, number]): Generator<string, void, void> {
+  const [ox, oz] = origin;
+  const inTile = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1 && mine(x, z);
+  const paving = pavingTexture(b);
+  const w = floor.x1 - floor.x0;
+  const dz = floor.z1 - floor.z0;
+  paving.repeat.set(w / 16, dz / 16);
+  // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
+  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 })), -0.035);
+  b.zone('Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
+  yield 'ground';
+
+  // lots with stalls, grass, pools and sand, in painter's order: layer, then biggest first
+  const parts: Parts = new Map();
+  const cover: { a: Area; size: number }[] = [];
+  for (const a of d.all) {
+    if (a.k === 'building' || a.k === 'part' || !groundLook(a)) continue;
+    const [cx, cz] = centroid(a.polys[0].o);
+    // S1 lays the grass and sand of its own box, resorts included
+    if (inTile(cx, cz) && (SOLID_KINDS.has(a.k) || !inS1Box(cx, cz))) cover.push({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) });
+  }
+  cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
+  for (const { a } of cover) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
+  yield 'ground cover';
+
+  const boxes: { poly: AreaPoly; top: number }[] = [];
+  const posts: [number, number][] = [];
+  for (const a of d.plan.generic) {
+    const [cx, cz] = centroid(a.polys[0].o);
+    if (!inTile(cx, cz)) continue;
+    const rnd = rng(hash32(a.id));
+    const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
+    const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
+    const look = { ...base, height: heightOf(a.tags) ?? base.height };
+    posts.push(...addBuilding(parts, a, origin, look, rnd));
+    if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
+  }
+  yield 'buildings';
+
+  const mats = createFrontageMaterials(b.res);
+  for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  yield 'building meshes';
+  solid(b, boxes);
+  for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+  yield 'building colliders';
+
+  const low = d.plan.groups.filter((g) => {
+    const [cx, cz] = centroid(g.area.polys[0].o);
+    return g.top < TALL_M && inTile(cx, cz);
+  });
+  const built = build(low, origin);
+  place(b, built, false);
+  solid(b, built.footprints);
+  yield 'resorts';
+
+  // palms along the resorts' Strip side, a row 47 m west of the Boulevard, and the trees the map has
+  const walls: AreaPoly['o'][] = [];
+  const wet: AreaPoly['o'][] = [];
+  for (const a of d.all) {
+    if (a.k === 'building' || a.k === 'part') for (const p of a.polys) walls.push(p.o);
+    else if (a.k === 'water') for (const p of a.polys) wet.push(p.o);
+  }
+  const clear = (x: number, z: number): boolean => !walls.some((r) => inRing([x, z], r)) && !wet.some((r) => inRing([x, z], r));
+  const mg = new Merger();
+  for (let z = 1600; z < Z_SOUTH; z += 14) {
+    const x = -55;
+    if (!inTile(x, z) || !clear(x, z) || (z > 2325 && z < 2400)) continue; // Mandalay Bay Road
+    if (FOOTBRIDGES.some(([a, c]) => z >= a && z <= c)) continue;
+    const seed = hash32(`palm@${z}`) % 1000;
+    const h = 11 + (seed % 5);
+    palmInto(mg, x - ox, z - oz, h, seed, 0);
+    b.collider(x - ox - 0.3, x - ox + 0.3, z - oz - 0.3, z - oz + 0.3, 0, h, true);
+  }
+  adopt(b, mg.flush(b));
+  const trees: Tree[] = [];
+  for (const c of d.areas) {
+    for (const [wx, wz, kind, height] of c.trees ?? []) {
+      // S1 plants its own box, but not the resort part of it
+      if (!inTile(wx, wz) || !clear(wx, wz)) continue;
+      const seed = hash32(`tree@${wx},${wz}`);
+      const u = ((seed >>> 8) % 1000) / 1000;
+      trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
+    }
+  }
+  plantTrees(b, trees);
+  yield 'planting';
+
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)));
+  yield 'lot lamps';
+}
+
+/** The hero loader's entry (`?district=strip`). */
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const ids = [SKYLINE_ID, ...TILES.map((t) => t.id)];
+  if (registry.has(SKYLINE_ID)) return ids;
+  const asked = typeof location !== 'undefined' && /^strip/i.test(new URLSearchParams(location.search).get('district') ?? '');
+  // this data first: S1 and these districts then appear in the registry together
+  const d = await data();
+  const boulevard = asked ? await registerBoulevard(registry) : [];
+  const add = (id: string, box: Box, estimate: { vertices: number; geometryMB: number; canvasMB: number }, fn: (b: DistrictBuilder, origin: [number, number]) => Generator<string, void, void>): void => {
+    const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
+    registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
+  };
+  add(SKYLINE_ID, SKYLINE_BOX, { vertices: 41000, geometryMB: 2, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
+  for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin));
+  return [...boulevard, ...ids];
+}
