@@ -128,6 +128,7 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
 
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   shoulder: { color: 0x4d4d50, rough: 0.95 },
+  corner: { color: 0x37373a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts)
   sidewalk: { color: 0xd0ccc3, rough: 0.92 },
   curb: { color: 0xbcb8ae, rough: 0.9 },
   median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta

@@ -1,12 +1,14 @@
 // buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
-import { arcLengths, atT, clipPolyline, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
+import { buildCorners } from './corners.ts';
+import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
+import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
-import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, XZ } from './types.ts';
+import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -46,6 +48,27 @@ export function gather(sets: BuildInput['sets']): { ways: ChunkWay[]; feats: Chu
 
 const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+const halfWidth = (net: Net) => (w: ChunkWay): number => (specsOf(w, primOf(w, net), net)[0]?.width ?? 0) / 2;
+
+/**
+ * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail,
+ * freeways, service drives (parking lots) and anything that climbs or dips stay as mapped: freeway curves are drawn finely already
+ * and grades are worked from them; a parking aisle's corner is not worth its triangles.
+ */
+export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
+  const halfOf = halfWidth(net);
+  const carried = carriedOn(net.ways, halfOf);
+  return (w, rect) => {
+    if (w.k !== 'road' || /^(motorway|trunk|service)/.test(w.cls) || isUnderground(w) || heightsOf(net, w).some((h) => Math.abs(h) > 0.05)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
+    const ends: Ends = carried.get(w.id) ?? { half: halfOf(w) };
+    // a bend is rounded where this road has the node to itself, or shares it only with the one way that carries it on; a signal, stop or
+    // crossing holds its node, because what stands there is placed from the map's own point
+    const n = w.pts.length;
+    const held = (i: number): boolean => !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1);
+    return clipCurve(rounded(w.pts, ends, held), rect, w.pts);
+  };
+}
+
 export function buildDistrict(input: BuildInput): District {
   const { ways, feats } = gather(input.sets);
   const net = buildNet(ways, feats);
@@ -55,9 +78,10 @@ export function buildDistrict(input: BuildInput): District {
   const out = new Out(origin.x, origin.z, input.ground);
   let pieces = 0;
   let built = 0;
+  const lines = drawnLines(net);
   for (const w of net.ways) {
     if (w.pts.length < 2) continue;
-    const clipped: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
+    const clipped = lines(w, input.cut);
     if (!clipped.length) continue;
     built++;
     for (const piece of clipped) {
@@ -69,6 +93,7 @@ export function buildDistrict(input: BuildInput): District {
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
   buildExitSigns(out, net, seed, inCut);
+  buildCorners(out, net, halfWidth(net), inCut);
   const parts = [...out.meshes.values()].filter((m) => m.idx.length > 0).sort((a, b) => cmpStr(a.id, b.id)).map((m) => m.toPart());
   const partIds = new Set(parts.map((p) => p.id));
   const colliders = out.colliders.filter((c) => partIds.has(c.part)).sort((a, b) => cmpStr(a.id, b.id));
@@ -94,7 +119,7 @@ function leftTurning(w: ChunkWay): boolean {
   return cross < 0;
 }
 
-function buildPiece(out: Out, net: Net, w: ChunkWay, piece: Piece, seed: number): void {
+function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number): void {
   const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
@@ -102,13 +127,14 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: Piece, seed: number)
   const hs = piece.t.map((t) => atT(hsAll, t));
   const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
   const rows = rowsOf(piece.pts);
+  for (const seg of rows) for (const r of seg) r.wide = atT(piece.wide, r.t);
   const deck = isDeck(w);
   const bands = (j: number): Band[] => {
     const b = bandsOf(prim, segSpec(j), w);
     return deck ? [...b, ...deckBands(b)] : b;
   };
   const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
-  sweep(out, id, rows, bands, hs, tilt);
+  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2);
   const s = arcLengths(piece.pts);
   const centre: number[][] = piece.pts.map((p, j) => [p[0], out.ground.y(p[0], p[1]) + hs[j], p[1]]);
   const spec0 = specs[0];
