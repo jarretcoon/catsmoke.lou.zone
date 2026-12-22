@@ -12,6 +12,7 @@ import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { curbsNear } from '../streaming/laneRoute.ts';
 import { BUS_AWAY, HIRES } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
@@ -225,6 +226,17 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     on: (i) => sim.state[sim.hire0 + i] === 1,
     there: (i) => sim.atStop[sim.hire0 + i] >= 0,
     letGo: (i) => sim.letGo(sim.hire0 + i),
+    curb(x, z) {
+      const p = curbsNear(net, x, z, 110)[0];
+      if (!p) return null;
+      const { pts, cum } = p.seg;
+      let k = 0;
+      while (k * 2 + 5 < pts.length && cum[k + 1] < p.s) k++;
+      const dx = pts[k * 2 + 2] - pts[k * 2];
+      const dz = pts[k * 2 + 3] - pts[k * 2 + 1];
+      const f = (p.s - cum[k]) / (Math.hypot(dx, dz) || 1);
+      return { x: pts[k * 2] + dx * f, z: pts[k * 2 + 1] + dz * f, yaw: Math.atan2(dx, dz) };
+    },
     taken(i) {
       hired[i] = null;
       sim.take(sim.hire0 + i);
