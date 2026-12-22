@@ -32,6 +32,7 @@ const SIGN = {
   desk: sheet.text(512, 96, 'LUXOR', '#ffd98a', '#241608', EGYPT, 'HOTEL REGISTRATION'),
   box: sheet.text(512, 80, 'BOX OFFICE', '#ffffff', '#101a3a', 'Arial, sans-serif', 'SHOWS AND EXHIBITIONS'),
   showroom: sheet.text(512, 96, 'ATRIUM SHOWROOM', '#dfe8ff', '#0c1430', EGYPT),
+  shut: sheet.text(384, 96, 'DOORS CLOSED', '#ffd98a', '#241608', EGYPT, 'TICKETS AT THE BOX OFFICE BELOW'),
   titanic: sheet.text(512, 96, 'TITANIC', '#e8f2ff', '#04060c', 'Georgia, serif', 'THE ARTIFACT EXHIBITION'),
   up: sheet.text(384, 72, 'ATTRACTIONS LEVEL', '#ffffff', '#8a1420', 'Arial, sans-serif', 'FOOD COURT, SHOWS, EXHIBITIONS'),
   lifts: sheet.text(384, 72, 'INCLINATORS', '#ffd98a', '#241608', EGYPT, 'TO THE PYRAMID ROOMS'),
@@ -261,6 +262,41 @@ function ram(b: WorldBuilder, k: Kit, x: number, z: number, rot: number, y = 0):
   block(b, x - (along ? 2.4 : 1), x + (along ? 2.4 : 1), z - (along ? 1 : 2.4), z + (along ? 1 : 2.4), y, y + 2.4);
 }
 
+/**
+ * The open side of the way up, like the real one's: a stone wall below, over it a band of frosted panels lit red from behind between two steel rails, and a
+ * black handrail; round the landing it goes on level. `s` is the side of the lobby.
+ */
+function climbSide(k: Kit, s: 1 | -1): void {
+  const X = 56.92;
+  /** A strip along the climb and the landing between two heights over the steps, `d` thick, its outer face at `x`. */
+  const strip = (m: THREE.Material, color: number, lo: number, hi: number, x: number, d: number): void => {
+    const line: [number, number][] = [[22.9, 0], [40, D], [46.2, D]];
+    const at = (z: number, y: number): THREE.Vector2 => new THREE.Vector2(s * z, Math.max(0, y));
+    const shape = new THREE.Shape([...line.map(([z, y]) => at(z, y + lo)), ...line.reverse().map(([z, y]) => at(z, y + hi))]);
+    k.add(new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false }).rotateY(-Math.PI / 2), m, color, OX + x, 0, OZ);
+  };
+  const steel = vcMat(0.3, 0.8);
+  const wall = new THREE.Shape([[22.9, 0], [46.2, 0], [46.2, D + 0.14], [40, D + 0.14], [22.9, 0.14]].map(([z, y]) => new THREE.Vector2(s * z, y)));
+  k.add(new THREE.ExtrudeGeometry(wall, { depth: 0.3, bevelEnabled: false }).rotateY(-Math.PI / 2), vcMat(0.85), STONE, OX + X, 0, OZ);
+  strip(steel, 0xb8bcc4, 0.14, 0.21, X + 0.04, 0.3);
+  strip(glowMat(), 0x8a1a1e, 0.21, 0.32, X, 0.1);
+  strip(glowMat(), 0xd8504a, 0.32, 0.72, X, 0.1);
+  strip(glowMat(), 0x8a1a1e, 0.72, 0.83, X, 0.1);
+  strip(steel, 0xb8bcc4, 0.83, 0.9, X + 0.04, 0.3);
+  strip(vcMat(0.6), 0x101014, 0.96, 1.05, X + 0.02, 0.12);
+  // the joints between the panels, with the posts that carry the handrail
+  for (let i = 0; i <= 16; i++) {
+    const z = 23 + i * 1.44;
+    const y = Math.min(D, ((z - 22.9) / 17.1) * D);
+    k.box(steel, 0x8a8e96, OX + X + 0.01, y + 0.58, OZ + s * z, 0.05, 0.82, 0.05);
+  }
+  // the end of the landing: the same band, level
+  for (const [m, color, y, h, t] of [[steel, 0xb8bcc4, 0.17, 0.07, 0.3], [glowMat(), 0xd8504a, 0.52, 0.62, 0.1], [steel, 0xb8bcc4, 0.865, 0.07, 0.3], [vcMat(0.6), 0x101014, 1.0, 0.09, 0.12]] as const) k.box(m, color, OX + 53.4, D + y, OZ + s * 46.1, 6.9, h, t);
+  // and a handrail on the temple's side
+  const [from, to] = [new THREE.Vector3(OX + 50.35, 0.95, OZ + s * 23), new THREE.Vector3(OX + 50.35, D + 0.95, OZ + s * 40)];
+  k.add(new THREE.CylinderGeometry(0.045, 0.045, from.distanceTo(to), 8).rotateX(Math.PI / 2), vcMat(0.3, 0.85), GILT, OX + 50.35, D / 2 + 0.95, OZ + s * 31.5, 0, -s * Math.atan2(D, 17));
+}
+
 /** The lobby, open to the galleries: the temple front of the casino, the statues before it, the front desk and two shops along the pyramid's foot. */
 export function drawLobby(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   const glyph = hieroglyphTexture().clone();
@@ -301,7 +337,7 @@ export function drawLobby(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
     block(b, x - 0.75, x + 0.75, z - 0.75, z + 0.75, 0, D - 0.4);
   }
   sheet.quad(k, SIGN.casino, OX + EDGE + 0.09, 5.35, OZ, 7, 1.1, Math.PI / 2);
-  for (const s of [-1, 1]) {
+  for (const s of [-1, 1] as const) {
     pharaoh(b, k, 55.4, s * 10.6, Math.PI / 2, 8.6);
     ram(b, k, 62.5, s * 6.5, Math.PI / 2);
     // palms in stone troughs down the middle of the lobby
@@ -309,14 +345,7 @@ export function drawLobby(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
       pottedPalm(k, OX + 61.5, OZ + s * z, 5.2 + (z % 3), STONE_DARK);
       block(b, 61, 62, s * z - 0.5, s * z + 0.5, 0, 3);
     }
-    // the way up: red glass sides, lit from within, and its sign
-    const [from, to] = [new THREE.Vector3(OX + 56.72, 0.5, OZ + s * 23), new THREE.Vector3(OX + 56.72, D + 0.5, OZ + s * 40)];
-    const len = from.distanceTo(to);
-    k.add(new THREE.BoxGeometry(0.12, 1, len), glowMat(), 0xd0202c, OX + 56.72, D / 2 + 0.5, OZ + s * 31.5, 0, -s * Math.atan2(D, 17));
-    k.box(vcMat(0.3, 0.8), 0xc8ccd4, OX + 56.72, D + 1.05, OZ + s * 43, 0.14, 0.08, 6.2);
-    k.box(vcMat(0.4), 0x8a1420, OX + 56.72, D + 0.5, OZ + s * 43, 0.1, 1, 6.2);
-    k.box(vcMat(0.4), 0x8a1420, OX + 53.6, D + 0.5, OZ + s * 46.1, 6.2, 1, 0.1);
-    k.box(vcMat(0.3, 0.8), 0xc8ccd4, OX + 53.6, D + 1.05, OZ + s * 46.1, 6.2, 0.08, 0.14);
+    climbSide(k, s);
     sheet.quad(k, SIGN.up, OX + 56.9, 4.4, OZ + s * 41, 4.6, 0.86, Math.PI / 2);
     sheet.quad(k, SIGN.lifts, OX + HALF - 0.08, 4.6, OZ + s * 66, 4.6, 0.86, -Math.PI / 2);
   }
@@ -373,7 +402,27 @@ export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
     k.box(vcMat(0.88), 0xa89878, -61.5, 9.6 + 1.9, 0, 7, 3.8, 13);
     k.box(vcMat(0.85), 0xc8b898, -61.5, 9.6 + 3.9, 0, 7.8, 0.4, 13.8);
     k.box(glowMat(), BLUE, -61.5, 9.6 + 3.62, 0, 7.5, 0.08, 13.5);
-    for (const z of [-4.6, -1.6, 1.6, 4.6]) k.box(vcMat(0.8), 0x3a3228, -57.96, 9.6 + 1.3, z, 0.08, 2.6, 1.5);
+    // its doors are shut and say so: bronze leaves with their bars across, a notice on each pair and a rope before them
+    for (const z of [-4.2, 0, 4.2]) {
+      k.box(vcMat(0.8), STONE, -57.94, 9.6 + 1.42, z, 0.12, 2.84, 2.7);
+      for (const u of [-1, 1]) {
+        k.box(vcMat(0.45, 0.6), 0x8a5a2a, -57.86, 9.6 + 1.3, z + u * 0.59, 0.1, 2.6, 1.14);
+        for (const y of [0.62, 1.95]) k.box(vcMat(0.5, 0.6), 0x6a421c, -57.8, 9.6 + y, z + u * 0.59, 0.03, 0.95, 0.84);
+        k.cyl(vcMat(0.25, 0.9), GILT, -57.74, 9.6 + 1.25, z + u * 0.16, 0.025, 0.025, 0.7, 8);
+      }
+      k.box(vcMat(0.25, 0.9), GILT, -57.7, 9.6 + 1.25, z, 0.05, 0.09, 1.1);
+      sheet.quad(k, SIGN.shut, -57.68, 9.6 + 1.78, z, 1.9, 0.48, Math.PI / 2);
+    }
+    for (let z = -6; z <= 6; z += 2) {
+      k.cyl(vcMat(0.3, 0.85), GILT, -57.1, 9.6 + 0.02, z, 0.16, 0.18, 0.04, 14);
+      k.cyl(vcMat(0.3, 0.85), GILT, -57.1, 9.6 + 0.48, z, 0.03, 0.03, 0.94, 8);
+      if (z < 6) for (let i = 0; i < 6; i++) {
+        const sag = (t: number): number => 0.86 - Math.sin(t * Math.PI) * 0.2;
+        const [y0, y1] = [sag(i / 6), sag((i + 1) / 6)];
+        k.box(vcMat(0.8), 0x8a1420, -57.1, 9.6 + (y0 + y1) / 2, z + ((i + 0.5) * 2) / 6, 0.05, 0.05, 0.36, 0, Math.atan2(y0 - y1, 1 / 3));
+      }
+    }
+    block(b, -57.2, -57, -6.1, 6.1, D + 9.6, D + 10.6);
     sheet.quad(k, SIGN.showroom, -57.9, 9.6 + 3.15, 0, 6, 1.12, Math.PI / 2);
     // ---- a small skyline along the north wall, and the black front of the Titanic hall at its west end
     const towers: ReadonlyArray<readonly [x: number, w: number, h: number, color: number, lit: number]> = [
@@ -470,7 +519,7 @@ export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   ]);
   for (const s of [-1, 1]) stall(-37.4, s * 14, Math.PI / 2, 9, SIGN.box, 0x14204a, { catalog: box, label: `Luxor Box Office ${s > 0 ? 'South' : 'North'}`, hint: 'Carrot Top, the Titanic exhibition' }, 0x101a3a);
   sheet.quad(k, SIGN.food, OX + EDGE - 0.3, D + 0.55, OZ + 30, 4, 0.75, -Math.PI / 2);
-  decor('door', OX - 56.8, OZ, 'the closed doors of the showroom at the top of the temple stairs: the shows sell their tickets at the box office');
+  decor('door', OX - 56.4, OZ, 'the closed doors of the showroom at the top of the temple stairs: the shows sell their tickets at the box office');
   decor('door', OX - 40, OZ - 58.4, 'the black front of the Titanic hall: a lit picture of the ship on a closed wall; tickets are sold at the box office');
 
   // people under the galleries
