@@ -3,6 +3,7 @@ import { bakeGroup } from '../meshBake';
 import type { WorldBuilder } from './builder';
 import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { makeCarpetTexture, makePaverTexture } from './textures';
 import { addGroundDetail } from './groundDetail';
 import { barCounter, basic, cypressTree, mat, mesh, neonSign, palmTree, planter } from './props';
@@ -98,6 +99,42 @@ function buildCosmopolitan(b: WorldBuilder): void {
   cosmoComets(b, [cosmoA, cosmoB], 0x6a5cff);
   b.building(-82, 183, 18, 40, '#3a4a5c', 'Cosmopolitan');
 
+  buildCosmoCasino(b);
+
+  // Strip marquee (four-sided LED pylon), the podium's LED canvas and the wordmark over the doors
+  buildCosmoSigns(b);
+  // the "Beacon": the LED logo display on the Boulevard tower's crown (since 2016)
+  cosmoBeacon(b, -74.55, 170, 50.4);
+  // Chandelier lounges + bartenders, LED art columns, the Marquee entrance, Secret Pizza, VIP lounge
+  buildCosmoExtras(b);
+
+  // Boulevard Pool on the podium roof, overlooking the Strip
+  const pool = new THREE.MeshStandardMaterial({ color: 0x2bb6d9, roughness: 0.05, metalness: 0.2, emissive: 0x0b4a66, emissiveIntensity: 0.6 });
+  b.floor(-40, 182, 14, 26, pool, 12.86);
+  b.waterZones.push({ name: 'Boulevard Pool', minX: -47, maxX: -33, minZ: 169, maxZ: 195, y: 12.8 });
+  const lounger = mat(0xf4f1ea, 0.6);
+  for (let z = 168; z <= 196; z += 4) {
+    b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -29, 13, z));
+    b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -51, 13, z));
+    // the long axis runs east-west: the east row looks west over the pool, the west row looks east
+    b.seat({ kind: 'lounger', x: -29, y: 12.8, z, h: 0.38, yaw: -Math.PI / 2 });
+    b.seat({ kind: 'lounger', x: -51, y: 12.8, z, h: 0.38, yaw: Math.PI / 2 });
+  }
+  b.add(palmTree(5, false, 3), -27, 12.8, 162);
+  b.add(palmTree(5, false, 4), -27, 12.8, 202);
+  const railGlass = new THREE.MeshStandardMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.3 });
+  b.box(-24.3, 12.8, 182, 0.15, 1.1, 44, railGlass, true, false);
+  stairs(b, -62, 157.2, '+x', 2.6, 12.8, 32, mat(0x3a3a46, 0.6));
+  b.box(-28.5, 0, 158.4, 3.5, 12.8, 3.6, mat(0x3a3a46, 0.6));
+  b.pickup(-29, 13.6, 196, 4, 'Boulevard Pool Cabana Pack', false);
+  b.zone('Boulevard Pool (Cosmopolitan Rooftop)', -62, -24, 160, 204);
+  b.zone('The Cosmopolitan', -100, -19, 155, 207);
+  b.building(-43, 182, 38, 44, '#2a2440', 'Cosmo');
+  b.staticMarkers.push({ x: -40, z: 182, color: '#d59cff', glyph: '★', size: 3 });
+}
+
+/** The Cosmopolitan's casino floor with the Chandelier's bar and the VIP lounge, by itself: cosmoExtras.ts dresses it (src/districts/insideCosmo.district.ts). `ceil`: its ceiling, where the podium over it is lower. */
+export function buildCosmoCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}, ceil?: number): void {
   // Podium: casino floor with the 3-level Chandelier bar and the VIP lounge
   buildCasinoFloor(b, {
     id: 'cosmo',
@@ -154,7 +191,9 @@ function buildCosmopolitan(b: WorldBuilder): void {
         [-33.6, -24, 168.6, 196.4],
         [-45.4, -34.6, 198.6, 204],
       ],
+      ...(ceil === undefined ? {} : { ceilingY: ceil }),
     },
+    ...o,
   });
 
   // The Chandelier: three levels of crystal strands around a circular bar
@@ -194,37 +233,6 @@ function buildCosmopolitan(b: WorldBuilder): void {
   b.add(neonSign('VIP', '#1a0a14', '#ffd24d', 3, 1.1, 'HIGH-ROLLER LOUNGE', 0.1), ropeX + 0.3, 3.6, 182, Math.PI / 2);
   b.shopSpots.push({ kind: 'vip-host', position: new THREE.Vector3(ropeX + 2.2, 0, 182), radius: 2.6, label: 'VIP Host' });
   b.zone('VIP High-Roller Lounge', -62, ropeX, 160, 204);
-
-  // Strip marquee (four-sided LED pylon), the podium's LED canvas and the wordmark over the doors
-  buildCosmoSigns(b);
-  // the "Beacon": the LED logo display on the Boulevard tower's crown (since 2016)
-  cosmoBeacon(b, -74.55, 170, 50.4);
-  // Chandelier lounges + bartenders, LED art columns, the Marquee entrance, Secret Pizza, VIP lounge
-  buildCosmoExtras(b);
-
-  // Boulevard Pool on the podium roof, overlooking the Strip
-  const pool = new THREE.MeshStandardMaterial({ color: 0x2bb6d9, roughness: 0.05, metalness: 0.2, emissive: 0x0b4a66, emissiveIntensity: 0.6 });
-  b.floor(-40, 182, 14, 26, pool, 12.86);
-  b.waterZones.push({ name: 'Boulevard Pool', minX: -47, maxX: -33, minZ: 169, maxZ: 195, y: 12.8 });
-  const lounger = mat(0xf4f1ea, 0.6);
-  for (let z = 168; z <= 196; z += 4) {
-    b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -29, 13, z));
-    b.add(mesh(new THREE.BoxGeometry(1.8, 0.35, 0.8), lounger, -51, 13, z));
-    // the long axis runs east-west: the east row looks west over the pool, the west row looks east
-    b.seat({ kind: 'lounger', x: -29, y: 12.8, z, h: 0.38, yaw: -Math.PI / 2 });
-    b.seat({ kind: 'lounger', x: -51, y: 12.8, z, h: 0.38, yaw: Math.PI / 2 });
-  }
-  b.add(palmTree(5, false, 3), -27, 12.8, 162);
-  b.add(palmTree(5, false, 4), -27, 12.8, 202);
-  const railGlass = new THREE.MeshStandardMaterial({ color: 0xbff0ff, transparent: true, opacity: 0.3 });
-  b.box(-24.3, 12.8, 182, 0.15, 1.1, 44, railGlass, true, false);
-  stairs(b, -62, 157.2, '+x', 2.6, 12.8, 32, mat(0x3a3a46, 0.6));
-  b.box(-28.5, 0, 158.4, 3.5, 12.8, 3.6, mat(0x3a3a46, 0.6));
-  b.pickup(-29, 13.6, 196, 4, 'Boulevard Pool Cabana Pack', false);
-  b.zone('Boulevard Pool (Cosmopolitan Rooftop)', -62, -24, 160, 204);
-  b.zone('The Cosmopolitan', -100, -19, 155, 207);
-  b.building(-43, 182, 38, 44, '#2a2440', 'Cosmo');
-  b.staticMarkers.push({ x: -40, z: 182, color: '#d59cff', glyph: '★', size: 3 });
 }
 
 /** The Bellagio's casino floor (the true-size map stands it in the real building: src/districts/insideBellagio.district.ts). */
