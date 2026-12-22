@@ -28,7 +28,7 @@ function bridge(b: WorldBuilder): void {
   const RUN = 0.42;
   const TOP = 1.5;
   const step = (z: number, h: number, d: number): void => {
-    b.box(cx, 0, z, X1 - X0, h, d, stone, true);
+    b.box(cx, 0, z, X1 - X0, h, d, stone); // (a floor, not a wall: he walks up)
     k.box(tread, cx, h + 0.012, z, X1 - X0 - 0.5, 0.024, d - 0.04);
   };
   for (let i = 0; i < STEPS; i++) {
