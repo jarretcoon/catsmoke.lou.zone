@@ -4,6 +4,7 @@ import { viewer, type WorldBuilder } from './builder';
 import { noteParkedCar } from './carPool';
 import { facadeMaterial, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { usableDoor } from './interiorKit';
 import { LedBoard } from './textures';
 import type { FacadeSpec } from './textures';
@@ -317,11 +318,8 @@ function buildBlissDance(b: WorldBuilder, x: number, z: number): void {
 }
 
 // ================================================================ New York-New York
-function buildNYNY(b: WorldBuilder): void {
-  const zN = zFromS(-1220); // 370.7
-  paving(b, -19, -44, zN, RING_N, '#b9ada0', '#958978');
-  paving(b, -30, -44, RING_N, TROP_N, '#b9ada0', '#958978');
-
+/** The casino floor of New York-New York, by itself: the true-size map puts it in the real building (src/districts/insideNyny.district.ts). `o` changes its shell there. */
+export function buildNynyCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   // ---- the casino: Greenwich Village under a painted night sky (set pieces in nynyInterior.ts)
   const pad = 2.6;
   buildCasinoFloor(b, {
@@ -380,6 +378,7 @@ function buildNYNY(b: WorldBuilder): void {
       { pts: [[-66.5, 379.5], [-66.5, 420.6]], prop: 'yard-drink' },
       { pts: [[-45.4, NY.bridgeDoor], [-64, NY.bridgeDoor]], prop: 'cig' },
     ],
+    ...o,
   });
   nynyVillageSet(b, {
     minX: NY.x0,
@@ -390,7 +389,7 @@ function buildNYNY(b: WorldBuilder): void {
     doors: [
       { x: NY.x1, z: NY.mainDoor, nx: 1, nz: 0, half: NY.mainW / 2 },
       { x: NY.x1, z: NY.bridgeDoor, nx: 1, nz: 0, half: NY.bridgeW / 2 },
-      { x: NY.northDoor, z: NY.z0, nx: 0, nz: -1, half: NY.northW / 2 },
+      ...(o.extraEntrances ? [] : [{ x: NY.northDoor, z: NY.z0, nx: 0, nz: -1, half: NY.northW / 2 }]),
     ],
   });
   b.zone('Times Square (NYNY Casino)', NY.x1 - 6, NY.x1, NY.z0, NY.mainDoor - NY.mainW / 2);
@@ -399,6 +398,14 @@ function buildNYNY(b: WorldBuilder): void {
   b.zone('Village Deli (NYNY Casino)', NY.deli[0], NY.deli[1], NY.z0, NY.deli[3] + 2);
   b.zone('Bleecker St (NYNY Casino)', NY.bleecker[0], NY.bleecker[1], NY.z0, NY.z1);
   b.zone('Broadway (NYNY Casino)', NY.broadway[0], NY.broadway[1], NY.broadway[2], NY.broadway[3]);
+}
+
+function buildNYNY(b: WorldBuilder): void {
+  const zN = zFromS(-1220); // 370.7
+  paving(b, -19, -44, zN, RING_N, '#b9ada0', '#958978');
+  paving(b, -30, -44, RING_N, TROP_N, '#b9ada0', '#958978');
+
+  buildNynyCasino(b);
   const podium = { x0: NY.x0, x1: NY.x1, z0: NY.z0, z1: NY.z1, top: NY.h };
 
   // Brownstone street-front skin over the casino walls (windows lit after dark)
@@ -921,11 +928,8 @@ function turret(b: WorldBuilder, mg: Merger, x: number, z: number, r: number, h:
   b.collider(x - r, x + r, z - r, z + r, y0, y0 + h + 1, true);
 }
 
-function buildExcalibur(b: WorldBuilder): void {
-  const zS = zFromS(-1935); // 529.6
-  paving(b, -30, -48, TROP_S, RING_S, '#d8cdb8', '#b7a98f');
-  paving(b, -19, -48, RING_S, zS - 0.3, '#d8cdb8', '#b7a98f');
-  const mg = new Merger();
+/** Excalibur's casino floor, by itself: the true-size map puts it in the real castle (src/districts/insideExcalibur.district.ts). `o` changes its shell there. */
+export function buildExcaliburCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'excalibur',
     casinoName: 'Excalibur',
@@ -967,7 +971,16 @@ function buildExcalibur(b: WorldBuilder): void {
       { pts: [[-54, 484.5], [-73, 484.5], [-73, 503], [-54, 503]], prop: 'yard-drink' },
       { pts: [[-57, 476], [-57, 513]], prop: 'cig' },
     ],
+    ...o,
   });
+}
+
+function buildExcalibur(b: WorldBuilder): void {
+  const zS = zFromS(-1935); // 529.6
+  paving(b, -30, -48, TROP_S, RING_S, '#d8cdb8', '#b7a98f');
+  paving(b, -19, -48, RING_S, zS - 0.3, '#d8cdb8', '#b7a98f');
+  const mg = new Merger();
+  buildExcaliburCasino(b);
 
   const red = mat(0xc8202e, 0.45, 0.25);
   const blue = mat(0x2a5cc4, 0.45, 0.25);
@@ -1858,15 +1871,8 @@ function mmCharacter(color: number): THREE.Group {
 }
 
 // ================================================================ MGM Grand
-function buildMGMGrand(b: WorldBuilder): void {
-  const zN = zFromS(-1376); // 405.3
-  paving(b, 19, 44, zN, RING_N, '#cfc6b4', '#aea38e');
-  paving(b, 30, 44, RING_N, TROP_N, '#cfc6b4', '#aea38e');
-  paving(b, 68.2, 122, MGM.z0 - 2.4, MGM.z0, '#cfc6b4', '#aea38e');
-  const mg = new Merger();
-  const wallM = mat(0x1f5a3e, 0.6, 0.15);
-  const goldM = mat(0xd4a640, 0.3, 0.85);
-
+/** MGM Grand's casino floor, by itself: the true-size map puts it in the real building (src/districts/insideMgm.district.ts). `o` changes its shell there. */
+export function buildMgmCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   // ---- the casino floor (the Strip's biggest): x 68.6…120, z 380…424.6, tower on top
   const [bx, bz] = MGM.bar;
   const [hx0, hx1, hz0, hz1] = MGM.habitat;
@@ -1920,8 +1926,9 @@ function buildMGMGrand(b: WorldBuilder): void {
       { pts: [[83, 396.4], [97.6, 396.4], [97.6, 411.2], [83, 411.2]], prop: 'cig' },
       { pts: [[103, 386], [103, 400.6], [116.6, 401.6], [116.6, 384]], prop: 'camera' },
     ],
+    ...o,
   });
-  mgmFloorSet(b, { minX: MGM.x0, maxX: MGM.x1, minZ: MGM.z0, maxZ: MGM.z1, height: MGM.h, doors: [{ x: MGM.x0, z: MGM.door, nx: -1, nz: 0, half: MGM.innerDoorW / 2 }, { x: 100, z: MGM.z1, nx: 0, nz: 1, half: 3.5 }] }, {
+  mgmFloorSet(b, { minX: MGM.x0, maxX: MGM.x1, minZ: MGM.z0, maxZ: MGM.z1, height: MGM.h, doors: [{ x: MGM.x0, z: MGM.door, nx: -1, nz: 0, half: MGM.innerDoorW / 2 }, ...(o.extraEntrances ? [] : [{ x: 100, z: MGM.z1, nx: 0, nz: 1, half: 3.5 }])] }, {
     felt: 0x0f5a32,
     rail: 0x0a0a0a,
     wood: 0x3b2116,
@@ -1930,6 +1937,18 @@ function buildMGMGrand(b: WorldBuilder): void {
     dealerShirt: 0xf4f4f0,
     dealerVest: 0x0f4a2a,
   });
+}
+
+function buildMGMGrand(b: WorldBuilder): void {
+  const zN = zFromS(-1376); // 405.3
+  paving(b, 19, 44, zN, RING_N, '#cfc6b4', '#aea38e');
+  paving(b, 30, 44, RING_N, TROP_N, '#cfc6b4', '#aea38e');
+  paving(b, 68.2, 122, MGM.z0 - 2.4, MGM.z0, '#cfc6b4', '#aea38e');
+  const mg = new Merger();
+  const wallM = mat(0x1f5a3e, 0.6, 0.15);
+  const goldM = mat(0xd4a640, 0.3, 0.85);
+
+  buildMgmCasino(b);
 
   // ---- the Lion Rotunda: the Strip entrance behind the bronze lion
   buildMGMRotunda(b, wallM);

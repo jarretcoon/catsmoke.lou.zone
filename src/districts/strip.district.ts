@@ -14,7 +14,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
-import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
@@ -220,7 +220,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     if (m.name === 'roof') m.material = deck;
     b.add(m);
   }
-  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   yield 'building meshes';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);

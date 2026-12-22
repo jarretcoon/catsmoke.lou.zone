@@ -737,7 +737,7 @@ export class Phone {
         <button type="button" data-map="lou" aria-label="Center on Lou">◎</button>
         <button type="button" data-map="all" aria-label="The whole Strip">⇕</button>
       </div>
-      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
+      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
     this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
@@ -824,7 +824,9 @@ export class Phone {
     const dirTo = (x: number, z: number) => {
       const d = Math.hypot(x - cat.x, z - cat.z);
       const dir = Math.abs(z - cat.z) > Math.abs(x - cat.x) ? (z < cat.z ? 'north' : 'south') : x < cat.x ? 'west' : 'east';
-      return d < 15 ? 'right here' : `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
+      if (d < 15) return 'right here';
+      if (isRealMap(location.search)) return `${d > 320 ? `${(d / 1609.344).toFixed(1)} mi` : `${Math.round(d / 0.3048 / 50) * 50} ft`} ${dir}`;
+      return `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
     };
     const avail = MISSIONS.filter((m) => !doneM.includes(m.id) && (!m.after || doneM.includes(m.after)));
     const locked = MISSIONS.filter((m) => !doneM.includes(m.id) && m.after && !doneM.includes(m.after));
@@ -858,14 +860,15 @@ export class Phone {
 
   // ---- Rides
   private renderRides(): void {
+    const here = !isRealMap(location.search); // (rideshare.ts is off on the real-size map)
     this.body.innerHTML = `
-      <p class="lp-ride-intro">Get a car to come to you. Stand by the curb on the Strip.</p>
+      <p class="lp-ride-intro">${here ? 'Get a car to come to you. Stand by the curb on the Strip.' : 'No ride apps on the new Strip yet. Borrow a car instead: stand close to one and press <kbd>G</kbd>.'}</p>
       ${(['waymo', 'uber'] as RideKind[])
         .map(
           (k) => `<div class="lp-ride lp-ride--${k}">
             <div class="lp-ride-art" aria-hidden="true"><span class="lp-car"></span></div>
             <div class="lp-ride-text"><b>${RIDES[k].name}</b><span class="lp-ride-tag">${RIDES[k].tag}</span><span>${RIDES[k].blurb}</span></div>
-            <button type="button" class="lp-hail" data-hail="${k}">Hail</button>
+            <button type="button" class="lp-hail" data-hail="${k}"${here ? '' : ' disabled'}>${here ? 'Hail' : 'Not yet'}</button>
           </div>`
         )
         .join('')}
@@ -877,7 +880,7 @@ export class Phone {
     const box = this.body.querySelector<HTMLElement>('.lp-ride-status');
     if (!box) return;
     const r = this.ride;
-    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = !!r && !['done', 'cancelled', 'unavailable'].includes(r.state);
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = isRealMap(location.search) || (!!r && !['done', 'cancelled', 'unavailable'].includes(r.state));
     if (!r) {
       box.hidden = true;
       return;

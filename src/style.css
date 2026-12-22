@@ -2506,6 +2506,56 @@ html[data-hand="left"] .title-touch .hand-l {
   font-style: italic;
   font-family: Georgia, serif;
 }
+.food-dialog:has(.food-list) {
+  width: min(46rem, 96dvw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.food-dialog h2 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.9rem;
+  color: #ffc72c;
+}
+.food-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 0.35rem;
+}
+.food-row {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.8rem;
+  padding: 0.5rem 0.7rem;
+  text-align: left;
+  color: var(--text-main);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 199, 44, 0.28);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.food-row:hover {
+  border-color: #ffc72c;
+}
+.food-row span {
+  grid-column: 1;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.food-row em {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: center;
+  text-align: right;
+  font-style: normal;
+  font-weight: 800;
+  color: #6ef58f;
+}
+.food-row small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
 .food-dialog--wb {
   border-color: #c27a3a;
   background: radial-gradient(circle at top, #3a2a1a, #121008 75%);

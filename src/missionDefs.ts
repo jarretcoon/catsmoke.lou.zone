@@ -31,6 +31,8 @@ export interface MissionCtx {
 export interface Step {
   text: string;
   target?: [number, number, number];
+  /** How near the target counts (m). Default 9. */
+  within?: number;
   event?: MissionEvent;
   /** Count events (or sum `amount`) until this is reached. */
   need?: number;
