@@ -448,7 +448,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     return [x - Math.sin(A0 * D) * n, z + Math.cos(A0 * D) * n];
   };
   const [gx, gz] = inward(0.62, 17.6);
-  f.shop(gx, gz, -A0 * D, 7, 3.7, 0x2c3f5c, { text: 'TOWER GIFTS', fg: '#ffffff', bg: '#b0202c' }, 'st-gifts', 'The Tower Gift Shop (Level 108)', 'little towers, a mug, a postcard', 0xe8f2ff, 0xb0202c);
+  f.shop(gx, gz, -A0 * D, 7, 4.3, 0x2c3f5c, { text: 'TOWER GIFTS', fg: '#ffffff', bg: '#b0202c' }, 'st-gifts', 'The Tower Gift Shop (Level 108)', 'little towers, a mug, a postcard', 0xe8f2ff, 0xb0202c);
 
   // ---- chairs that look out, two and two with a table between them
   for (const [i, a] of [84, 99, 122, 157, 170].entries()) {
