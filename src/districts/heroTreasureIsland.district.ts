@@ -9,6 +9,7 @@ import { footprintBoxes, hash32 } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { CASINO_ID, CASINO_M, COVE_IDS, COVE_M, TOWER_ID, TOWER_M } from './heroTreasureIslandFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-treasureisland';
 const SITE = { x0: -30, x1: 262, z0: -1166, z1: -972 } as const;
@@ -268,6 +269,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set<string>([TOWER_ID, CASINO_ID, ...COVE_IDS]);
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -277,7 +279,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 30000, geometryMB: 1.2, canvasMB: 3 },
-    build: (b) => buildIsland(b, rings),
+    build: function* (b) {
+      yield* buildIsland(b, rings);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }

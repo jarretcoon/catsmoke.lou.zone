@@ -11,6 +11,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { BACK_ID, CASINO_ID, CASINO_M, FLOORS, FRONT_ID, FRONT_M, LINK_ID, TOWER_ID, TOWER_M } from './heroFlamingoFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-flamingo';
 const SITE = { x0: -6, x1: 216, z0: -280, z1: -58 } as const;
@@ -322,6 +323,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set([TOWER_ID, BACK_ID, LINK_ID, FRONT_ID, CASINO_ID]);
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -331,7 +333,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 30000, geometryMB: 1.2, canvasMB: 3 },
-    build: (b) => buildFlamingo(b, rings),
+    build: function* (b) {
+      yield* buildFlamingo(b, rings);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }

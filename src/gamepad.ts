@@ -265,7 +265,7 @@ export class PadControls {
 
   // ---------------------------------------------------------------- menus
   private focusables(box: HTMLElement): HTMLElement[] {
-    return [...box.querySelectorAll<HTMLElement>('button, input, select, [tabindex]:not([tabindex="-1"])')].filter((el) => {
+    return [...box.querySelectorAll<HTMLElement>('button, a[href], input, select, [tabindex]:not([tabindex="-1"])')].filter((el) => {
       if ((el as HTMLButtonElement).disabled) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
