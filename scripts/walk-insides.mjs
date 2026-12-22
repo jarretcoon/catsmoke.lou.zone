@@ -54,11 +54,27 @@ async function walk(w) {
   /** Whether it comes true within a few seconds (a busy machine draws few frames). */
   const soon = (fn, of) => page.waitForFunction(fn, of, { timeout: 8000, polling: 100 }).then(() => true, () => false);
   const put = (x, z) => page.evaluate(([a, b]) => window.__game.catHolder.position.set(a, 0.1, b), [x, z]);
+  // what is within 60 m of his way: other places load and unload around it, and are not this one's
+  const xs = [w.from, ...w.path].map((q) => q[0]);
+  const zs = [w.from, ...w.path].map((q) => q[1]);
+  const about = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...zs) - 60, Math.max(...zs) + 60];
   const count = () =>
-    page.evaluate(() => {
-      const { world: g, crowd, stools } = window.__game;
-      return { shops: g.shopSpots.length, games: g.gamblingSpots.length, seats: g.seats.length, rides: g.rideables.length, packs: g.cigPickups.length, people: crowd.tourists.length, guards: crowd.guards.length, stools: stools().length };
-    });
+    page.evaluate(([x0, x1, z0, z1]) => {
+      const { world: g, crowd, stools, catHolder } = window.__game;
+      const at = (o) => o.waypoints?.[0] ?? o.boardPoint?.(catHolder.position.clone()) ?? o.position ?? o;
+      const here = (list) => list.map(at).filter((q) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1).length;
+      return { shops: here(g.shopSpots), games: here(g.gamblingSpots), seats: here(g.seats), rides: here(g.rideables), packs: here(g.cigPickups), people: here(crowd.tourists), guards: here(crowd.guards), stools: here(stools()) };
+    }, about);
+  /** Until nothing has loaded or unloaded for a second and a half. */
+  const settle = async () => {
+    let last = '';
+    for (let same = 0; same < 6; ) {
+      const now = await page.evaluate(() => { const s = window.__game.world.streaming.stats().loader; return `${s.steps}/${s.loads}/${s.unloads}`; });
+      same = now === last ? same + 1 : 0;
+      last = now;
+      await page.waitForTimeout(250);
+    }
+  };
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
     let last = null;
@@ -122,6 +138,7 @@ async function walk(w) {
       )
       .catch(() => {});
     await page.waitForTimeout(500);
+    await settle();
   };
   await near();
   const first = await count();
@@ -216,11 +233,10 @@ async function walk(w) {
   }
   await put(...far);
   await until(w.id, 'unloaded');
-  await page.waitForTimeout(500);
+  await settle();
   const gone = await count();
   await near();
   const again = await count();
-  // other places may be loaded near the door too: what this one brought is the difference
   for (const k of Object.keys(first)) if (again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
   if (gone.shops + gone.games + gone.stools >= first.shops + first.games + first.stools) bad(`its shops and games stay when he is gone (${JSON.stringify(gone)})`);
   if ((await state()) !== 'loaded') bad('it did not load again');

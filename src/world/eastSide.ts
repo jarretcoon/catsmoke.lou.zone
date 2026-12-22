@@ -343,8 +343,8 @@ function buildVanderpump(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'slapper', x: 15.5, z: -30, facing: -Math.PI / 2 });
 }
 
-// ---------------------------------------------------------------- Flamingo + Wildlife Habitat
-function buildFlamingo(b: WorldBuilder): void {
+/** The Flamingo's casino floor (the true-size map stands it in the real building: src/districts/insideFlamingo.district.ts). */
+export function buildFlamingoCasino(b: WorldBuilder): void {
   buildCasinoFloor(b, {
     id: 'flamingo',
     casinoName: 'Flamingo',
@@ -382,6 +382,11 @@ function buildFlamingo(b: WorldBuilder): void {
     ],
     tourists: [{ pts: [[30, -42], [62, -42], [62, -90], [30, -90]], prop: 'cig' }, { pts: [[52, -48], [52, -88]], prop: 'bag' }],
   });
+}
+
+// ---------------------------------------------------------------- Flamingo + Wildlife Habitat
+function buildFlamingo(b: WorldBuilder): void {
+  buildFlamingoCasino(b);
   // The neon bloom on its drum canopy, the cream-and-pink podium, the lotus fan, script, curb monument,
   // palms and flamingo statues (flamingoFront.ts)
   flamingoFront(b, 26, -94, -38, 12, { main: -47, north: -84 }, [[-80.7, -53.4]]); // the counters between the doors: frontageFlamingoEast.ts

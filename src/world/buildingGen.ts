@@ -448,8 +448,8 @@ export type Box = [number, number, number, number];
 
 /**
  * A footprint as axis-aligned boxes: the polygon is cut into strips of about `strip` metres along z, each strip's inside intervals (even-odd, so
- * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (within `tol`) are merged. A rectangle on the compass is one box;
- * a turned one is a staircase of boxes that hugs the wall within half a strip.
+ * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (all of a box's strips within `tol` of each other, so a slanted wall's
+ * box cannot grow away from it) are merged. A rectangle on the compass is one box; a turned one is a staircase of boxes that hugs the wall within half a strip.
  */
 export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
   const rings = [poly.o, ...poly.h];
@@ -462,7 +462,8 @@ export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
   const n = Math.max(1, Math.ceil((zmax - zmin) / strip));
   const sz = (zmax - zmin) / n;
   const out: Box[] = [];
-  let open: { x0: number; x1: number; z0: number; z1: number }[] = [];
+  /** x0, x1: the box; a0, a1: its narrowest strip's. */
+  let open: { x0: number; x1: number; a0: number; a1: number; z0: number; z1: number }[] = [];
   for (let i = 0; i < n; i++) {
     const zc = zmin + (i + 0.5) * sz;
     const xs: number[] = [];
@@ -479,14 +480,16 @@ export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
       const x0 = xs[k];
       const x1 = xs[k + 1];
       if (x1 - x0 < 0.05) continue;
-      const hit = open.find((o) => Math.abs(o.x0 - x0) <= tol && Math.abs(o.x1 - x1) <= tol);
+      const hit = open.find((o) => Math.max(o.a0, x0) - Math.min(o.x0, x0) <= tol && Math.max(o.x1, x1) - Math.min(o.a1, x1) <= tol);
       if (hit) {
         hit.x0 = Math.min(hit.x0, x0);
         hit.x1 = Math.max(hit.x1, x1);
+        hit.a0 = Math.max(hit.a0, x0);
+        hit.a1 = Math.min(hit.a1, x1);
         hit.z1 = zmin + (i + 1) * sz;
         next.push(hit);
         open.splice(open.indexOf(hit), 1);
-      } else next.push({ x0, x1, z0: zmin + i * sz, z1: zmin + (i + 1) * sz });
+      } else next.push({ x0, x1, a0: x0, a1: x1, z0: zmin + i * sz, z1: zmin + (i + 1) * sz });
     }
     for (const o of open) out.push([o.x0, o.x1, o.z0, o.z1]);
     open = next;
