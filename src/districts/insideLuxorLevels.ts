@@ -114,11 +114,12 @@ export function levels(b: WorldBuilder): void {
   // the stairs up from the lobby, either side of the temple front, and their landings
   const step = mat(0x8a7452, 0.85);
   for (const s of [-1, 1] as const) {
-    stairs(b, OX + 53.6, OZ + s * 23, s > 0 ? '+z' : '-z', 6, D, 17, step);
+    // (they touch the deck's mass: in a gap between the two he would be inside both, and be thrown out at the far end of the deck)
+    stairs(b, OX + 53.3, OZ + s * 23, s > 0 ? '+z' : '-z', 6.6, D, 17, step);
     const [z0, z1] = [Math.min(s * 40, s * 46), Math.max(s * 40, s * 46)];
-    b.box(OX + 53.6, 0, OZ + s * 43, 6, D, 6, step, true);
+    b.box(OX + 53.3, 0, OZ + s * 43, 6.6, D, 6, step);
     block(b, 56.6, 56.8, z0, z1, D, D + 1.1);
-    block(b, 50.6, 56.8, s > 0 ? z1 : z0 - 0.2, s > 0 ? z1 + 0.2 : z0, D, D + 1.1);
+    block(b, 50, 56.8, s > 0 ? z1 : z0 - 0.2, s > 0 ? z1 + 0.2 : z0, D, D + 1.1);
     // the walls that go up with them
     for (let i = 0; i < 6; i++) {
       const [a, c] = [23 + (i * 17) / 6, 23 + ((i + 1) * 17) / 6];
@@ -183,8 +184,8 @@ export function casino(b: WorldBuilder): void {
     ],
     tourists: [
       { pts: [[OX + 70, OZ], [OX + 24, OZ], [OX + 24, OZ - 14.5], [OX - 8, OZ - 14.5], [OX - 8, OZ + 14.5], [OX + 24, OZ + 14.5]], prop: 'camera' },
-      { pts: [[OX + 63, OZ - 60], [OX + 63, OZ + 60]], prop: 'bag' },
-      { pts: [[OX + 66, OZ + 50], [OX + 66, OZ - 50]], prop: 'camera' },
+      { pts: [[OX + 67.2, OZ - 60], [OX + 67.2, OZ + 60]], prop: 'bag' },
+      { pts: [[OX + 69, OZ + 50], [OX + 69, OZ - 50]], prop: 'camera' },
     ],
   });
 }
