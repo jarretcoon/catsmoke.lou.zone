@@ -17,6 +17,8 @@ export interface MapMarker {
   glyph?: string;
 }
 
+import type { MapBase } from './realMap/mapDrawing.ts';
+
 /**
  * North-up radar. World +x = east, +z = south, so screen x = world x and screen y = world z.
  * M cycles: local radar → whole-Strip map → hidden.
@@ -27,6 +29,8 @@ export class Minimap {
   private mode: 'local' | 'full' | 'off' = 'local';
   private staticLayer: HTMLCanvasElement | null = null;
   private bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
+  /** `?map=real`: a drawing painted fresh each time, in place of the pre-rendered features. */
+  private base: MapBase | null = null;
 
   constructor(private readonly features: MapFeature[]) {
     this.canvas = document.getElementById('minimap') as HTMLCanvasElement;
@@ -38,6 +42,11 @@ export class Minimap {
       this.bounds.maxZ = Math.max(this.bounds.maxZ, f.z + f.d / 2);
     }
     this.buildStaticLayer();
+  }
+
+  setBase(base: MapBase): void {
+    this.base = base;
+    this.bounds = { ...base.bounds };
   }
 
   cycle(): string {
@@ -86,6 +95,26 @@ export class Minimap {
     this.staticLayer = c;
   }
 
+  /** Names on the whole-Strip view, most important first, never on top of each other. */
+  private drawNames(base: MapBase, toScreen: (x: number, z: number) => readonly [number, number]): void {
+    const ctx = this.ctx;
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.fillStyle = '#fff4d6';
+    const placed: [number, number, number][] = [];
+    for (const n of base.labels) {
+      const [px, py] = toScreen(n.x, n.z);
+      const half = ctx.measureText(n.label).width / 2;
+      if (placed.some(([x, y, w]) => Math.abs(x - px) < w + half + 3 && Math.abs(y - py) < 12)) continue;
+      placed.push([px, py, half]);
+      ctx.strokeText(n.label, px, py);
+      ctx.fillText(n.label, px, py);
+    }
+  }
+
   draw(catX: number, catZ: number, heading: number, markers: MapMarker[]): void {
     // (hidden by CSS on phone screens, where the map lives in Lou's phone: nothing to draw)
     if (this.mode === 'off' || !this.staticLayer || !this.canvas.offsetWidth) return;
@@ -105,12 +134,19 @@ export class Minimap {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = '#100e0b';
     ctx.fillRect(0, 0, W, H);
-    const sx = (cx - span / 2 - b.minX) * ppm;
-    const sz = (cz - span / 2 - b.minZ) * ppm;
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this.staticLayer, sx, sz, span * ppm, span * ppm, 0, 0, W, H);
-
     const toScreen = (x: number, z: number) => [(x - cx) * scale + W / 2, (z - cz) * scale + H / 2] as const;
+    if (this.base) {
+      ctx.save();
+      ctx.transform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
+      this.base.paint(ctx, scale);
+      ctx.restore();
+      if (this.mode === 'full') this.drawNames(this.base, toScreen);
+    } else {
+      const sx = (cx - span / 2 - b.minX) * ppm;
+      const sz = (cz - span / 2 - b.minZ) * ppm;
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(this.staticLayer, sx, sz, span * ppm, span * ppm, 0, 0, W, H);
+    }
 
     for (const m of markers) {
       const [px, py] = toScreen(m.x, m.z);

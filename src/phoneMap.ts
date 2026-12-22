@@ -1,4 +1,5 @@
 import type { MapFeature, MapMarker } from './minimap';
+import type { MapBase } from './realMap/mapDrawing.ts';
 import type { MapLayer } from './streaming/mapPyramid';
 
 /**
@@ -20,6 +21,8 @@ const MIN_MPP = 0.12;
 const MAX_MPP = 6;
 /** Zoomed all the way out when a layer shows the valley beyond the Strip (a phone screen then shows about 50 km). */
 const MAX_MPP_LAYER = 120;
+/** Zoomed all the way out on a drawn base (`?map=real`: miles of Strip). */
+const MAX_MPP_BASE = 24;
 
 export class StripMap {
   /** Centre of the view (world metres) and the zoom (metres per CSS pixel). */
@@ -29,7 +32,7 @@ export class StripMap {
   /** Keep Lou in the middle (until the player drags). */
   follow = true;
   private readonly sorted: MapFeature[];
-  private readonly labelled: MapFeature[];
+  private labelled: MapFeature[];
   readonly bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   private ctx: CanvasRenderingContext2D;
   private w = 0;
@@ -43,7 +46,9 @@ export class StripMap {
   constructor(
     private readonly canvas: HTMLCanvasElement,
     features: MapFeature[],
-    private readonly layer: MapLayer | null = null
+    private readonly layer: MapLayer | null = null,
+    /** `?map=real`: the drawing under everything, once it has arrived. */
+    private readonly baseOf: () => MapBase | null = () => null
   ) {
     this.ctx = canvas.getContext('2d')!;
     this.sorted = KIND_ORDER.flatMap((k) => features.filter((f) => f.kind === k));
@@ -55,6 +60,18 @@ export class StripMap {
       this.bounds.maxZ = Math.max(this.bounds.maxZ, f.z + f.d / 2);
     }
     if (!features.length) Object.assign(this.bounds, { minX: -100, maxX: 100, minZ: -100, maxZ: 100 });
+    this.takeBase();
+  }
+
+  private base: MapBase | null = null;
+
+  /** The drawing is fetched: a map made before it arrived takes it up at its next draw. */
+  private takeBase(): void {
+    if (this.base) return;
+    this.base = this.baseOf();
+    if (!this.base) return;
+    Object.assign(this.bounds, this.base.bounds);
+    this.labelled = this.base.labels.map((n) => ({ kind: 'building', x: n.x, z: n.z, w: 0, d: 0, color: '', label: n.label })); // names only, in the base's order
   }
 
   /** Match the canvas buffer to its CSS size (call when it's shown or resized). */
@@ -111,7 +128,8 @@ export class StripMap {
   }
 
   private maxMpp(): number {
-    return this.activeLayer()?.bounds() ? MAX_MPP_LAYER : MAX_MPP;
+    if (this.activeLayer()?.bounds()) return MAX_MPP_LAYER;
+    return this.base ? MAX_MPP_BASE : MAX_MPP;
   }
 
   private clamp(): void {
@@ -129,6 +147,7 @@ export class StripMap {
 
   draw(cat: CatPin, markers: MapMarker[], t: number, opts: { compact?: boolean } = {}): void {
     if (!this.w) return;
+    this.takeBase();
     if (this.follow) this.centerOn(cat.x, cat.z);
     const g = this.ctx;
     const k = 1 / this.mpp; // CSS px per metre
@@ -157,6 +176,12 @@ export class StripMap {
     const x1 = this.cx + (this.w / 2) * this.mpp;
     const z0 = this.cz - (this.h / 2) * this.mpp;
     const z1 = this.cz + (this.h / 2) * this.mpp;
+    if (this.base) {
+      g.save();
+      g.transform(k, 0, 0, k, ox, oz);
+      this.base.paint(g, k);
+      g.restore();
+    }
     const outline = k > 1.2;
     const paint = (f: MapFeature): void => {
       if (f.x + f.w / 2 < x0 || f.x - f.w / 2 > x1 || f.z + f.d / 2 < z0 || f.z - f.d / 2 > z1) return;

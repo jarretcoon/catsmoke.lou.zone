@@ -4,6 +4,7 @@ import type { ClipName } from './catMotion';
 import { GOALS } from './goals';
 import { legendGoals, legendUnlocked, nextLegendGoal } from './legend';
 import type { MapFeature, MapMarker } from './minimap';
+import type { MapBase } from './realMap/mapDrawing.ts';
 import { isRealMap } from './realMap/places.ts';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
@@ -35,6 +36,8 @@ export interface PhoneHooks {
   features: MapFeature[];
   /** The streamed valley beyond the Strip (hero districts and the tile pyramid): idle, and so free, until something is registered. */
   mapLayer?: MapLayer;
+  /** `?map=real`: the drawing under the map, once it has arrived. */
+  mapBase?: () => MapBase | null;
   /** Everything the minimap shows (shops, missions, the Deuce…). */
   markers(): MapMarker[];
   stars(): number;
@@ -78,8 +81,7 @@ const ALL_APPS: Array<{ id: AppId; label: string; icon: string; key: string }> =
   { id: 'messages', label: 'Messages', icon: '💬', key: '5' },
   { id: 'settings', label: 'Settings', icon: '⚙️', key: '6' },
 ];
-// `?map=real` has no drawn map yet, so the phone offers none (the other apps close up and are numbered in order)
-const APPS = typeof location !== 'undefined' && isRealMap(location.search) ? ALL_APPS.filter((a) => a.id !== 'map').map((a, i) => ({ ...a, key: String(i + 1) })) : ALL_APPS;
+const APPS = ALL_APPS;
 const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings' };
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
@@ -665,7 +667,7 @@ export class Phone {
 
   private renderHome(): void {
     const canvas = this.el.querySelector<HTMLCanvasElement>('.lp-mini')!;
-    this.widgetMap ??= new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
+    this.widgetMap ??= new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
     this.widgetMap.mpp = 0.9;
     this.widgetMap.follow = true;
     requestAnimationFrame(() => {
@@ -735,10 +737,10 @@ export class Phone {
         <button type="button" data-map="lou" aria-label="Center on Lou">◎</button>
         <button type="button" data-map="all" aria-label="The whole Strip">⇕</button>
       </div>
-      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span></div>`;
+      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
-    this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
+    this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
     if (prev) {
       this.map.mpp = prev.mpp;
       this.map.follow = prev.follow;
