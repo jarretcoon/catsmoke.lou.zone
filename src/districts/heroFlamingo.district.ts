@@ -238,7 +238,8 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     if (Object.values(PLUMES).some((p) => Math.abs(z - p.z) < 12)) continue;
     const seed = hash32(`flamingo-palm:${z}`) % 1000;
     const h = 9 + (seed % 5);
-    const x = -1.6 - ORIGIN.x;
+    // (the curb comes further in along the northern half)
+    const x = (z < -160 ? -1 : -1.6) - ORIGIN.x;
     palmInto(palms, x, z - ORIGIN.z, h, seed, 0);
     b.collider(x - 0.3, x + 0.3, z - ORIGIN.z - 0.3, z - ORIGIN.z + 0.3, 0, h, true);
   }
