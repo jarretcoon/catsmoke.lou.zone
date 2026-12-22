@@ -74,6 +74,40 @@ function roadGrid(d: District, take: (material: string) => boolean): (x: number,
     });
 }
 
+/** Longest edge of a piece after cutting, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
+const CUT = 1.6;
+const INSIDE = 0.3;
+
+/** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
+ *  Boulevard at every crossing. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
+export function clipAcross(d: District): District {
+  const onCar = roadGrid(d, carriageway);
+  const inside = (x: number, z: number) => onCar(x + INSIDE, z + INSIDE) && onCar(x - INSIDE, z - INSIDE) && onCar(x + INSIDE, z - INSIDE) && onCar(x - INSIDE, z + INSIDE);
+  const parts = d.parts.map((p) => {
+    if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') return p;
+    const pos: number[] = [];
+    const uv: number[] = [];
+    let cut = false;
+    type V = number[]; // x, y, z, u, v
+    const keep = (a: V, b: V, c: V): void => {
+      const edges = [[a, b, c], [b, c, a], [c, a, b]].map(([s, t, o]) => ({ s, t, o, l: Math.hypot(t[0] - s[0], t[2] - s[2]) }));
+      const long = edges.reduce((m, e) => (e.l > m.l ? e : m));
+      if (long.l <= CUT) {
+        if (inside((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3)) cut = true;
+        else for (const v of [a, b, c]) (pos.push(v[0], v[1], v[2]), uv.push(v[3], v[4]));
+        return;
+      }
+      const mid = long.s.map((n, i) => (n + long.t[i]) / 2);
+      keep(long.s, mid, long.o);
+      keep(mid, long.t, long.o);
+    };
+    const vert = (i: number): V => [p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2], p.uvs[i * 2], p.uvs[i * 2 + 1]];
+    for (let n = 0; n + 2 < p.indices.length; n += 3) keep(vert(p.indices[n]), vert(p.indices[n + 1]), vert(p.indices[n + 2]));
+    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i) } : p;
+  });
+  return { ...d, parts: parts.filter((p) => p.indices.length) };
+}
+
 /** The curbs of the Boulevard and its big cross streets: the right-hand edge of a one-way carriageway, both edges of a two-way road. */
 export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {
   const ways = new Map(sets.flatMap((c) => c.ways).map((w) => [w.id, w]));
@@ -223,7 +257,7 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
         const f = Math.max(0, ((k + 0.5) * spacing - walked) / run);
         const seed = hash32(`${p.id}~${k}`);
         const w = a.w + (c.w - a.w) * f;
-        const r = Math.min(0.55, 0.3 + (seed % 100) / 320);
+        const r = 0.22 + (seed % 100) / 600;
         const off = (((seed >>> 8) % 100) / 100 - 0.5) * Math.max(0, w - 2 * r - 0.3);
         const x = a.x + (c.x - a.x) * f - ((c.z - a.z) / run) * off;
         const z = a.z + (c.z - a.z) * f + ((c.x - a.x) / run) * off;
@@ -306,7 +340,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   const bush = new THREE.IcosahedronGeometry(1, 0);
   for (const s of shrubs) {
     const g = bush.clone();
-    g.scale(s.r, s.r * 0.75, s.r);
+    g.scale(s.r, s.r * 0.65, s.r);
     mg.at(greens[s.tone], g, s.x, s.y + s.r * 0.5, s.z, (s.x * 7 + s.z * 3) % 6.28);
   }
   bush.dispose();
