@@ -1,0 +1,66 @@
+// The real Strip blocks (src/world/realBuildings.ts over data/osm/areas/south): pure data in, vertex arrays out, no canvas and no GPU.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const AREAS = path.join(ROOT, 'data', 'osm', 'areas', 'south');
+const byId = new Map();
+for (const f of fs.readdirSync(AREAS).filter((f) => f.startsWith('e')).sort()) for (const a of JSON.parse(fs.readFileSync(path.join(AREAS, f), 'utf8')).areas) byId.set(a.id, a);
+const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : 1));
+const mine = (x, z) => x >= -1200 && x < 1300 && z >= 1557 && z < 3150;
+const groupOf = (p, id) => p.groups.find((g) => g.area.id === id);
+
+test('R1 heights come from the map tags: metres with or without the unit, else 3.3 m a floor', () => {
+  assert.equal(metres('122'), 122);
+  assert.equal(metres('110 m'), 110);
+  assert.equal(heightOf({ height: '62' }), 62);
+  assert.equal(heightOf({ 'building:levels': '10' }), 33);
+  assert.equal(heightOf({ building: 'yes' }), null);
+});
+
+test('R2 the named resorts stand at their real heights', () => {
+  const p = plan(all, mine, new Set());
+  for (const [id, lo, hi] of [
+    ['way/27858550', 140, 150], // Mandalay Bay, 480 ft
+    ['way/27858544', 105, 115], // Luxor, 357 ft
+    ['relation/8086330', 75, 82], // Excalibur, 261 ft
+    ['way/691478555', 65, 72], // Allegiant Stadium
+  ]) {
+    const g = groupOf(p, id);
+    assert.ok(g, `${id} is planned`);
+    assert.ok(g.top >= lo && g.top <= hi, `${id} top ${g.top}`);
+    assert.ok(g.top >= TALL_M);
+  }
+});
+
+test('R3 a hero id takes its outline out of the generic builder, and nothing is planned twice', () => {
+  const full = plan(all, mine, new Set());
+  const without = plan(all, mine, new Set(['way/27858544']));
+  assert.equal(groupOf(without, 'way/27858544'), undefined);
+  assert.ok(!without.generic.some((a) => a.id === 'way/27858544'));
+  assert.equal(without.groups.length, full.groups.length - 1);
+  const ids = [...full.groups.map((g) => g.area.id), ...full.groups.flatMap((g) => g.parts.map((a) => a.id)), ...full.generic.map((a) => a.id)];
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('R4 the geometry is finite, indexed inside its own arrays, and the same every run', () => {
+  const p = plan(all, mine, new Set());
+  const a = build(p.groups, [0, 2300]);
+  const b = build(plan(all, mine, new Set()).groups, [0, 2300]);
+  assert.equal(JSON.stringify([...a.parts.entries()]), JSON.stringify([...b.parts.entries()]));
+  assert.ok(a.signs.some((s) => s.spec.text === 'MANDALAY BAY'));
+  assert.ok(a.signs.some((s) => s.spec.text === 'LUXOR'));
+  for (const [key, m] of a.parts) {
+    const n = m.pos.length / 3;
+    assert.ok(n > 0, `${key} has vertices`);
+    assert.ok(m.pos.every(Number.isFinite) && m.nrm.every(Number.isFinite) && m.uv.every(Number.isFinite) && m.col.every(Number.isFinite), `${key} is finite`);
+    assert.ok(m.idx.every((i) => i >= 0 && i < n), `${key} indices`);
+    assert.equal(m.nrm.length, m.pos.length);
+    assert.equal(m.col.length, m.pos.length);
+    assert.equal(m.uv.length / 2, n);
+  }
+});
