@@ -201,6 +201,7 @@ if (loaderCore) {
     // The Welcome sign's spot light is the one light a district adds. Arriving later it made every shader on screen compile again at once
     // (a 3 s freeze), so the sign is built with the start wherever that is.
     also: isRealMap(location.search) ? { x: SIGN_X, z: SIGN_Z } : undefined,
+    timeoutMs: isRealMap(location.search) ? 60000 : undefined, // a slow machine waits for its ground rather than start on bare desert
     loader: world.streaming.loader,
     registered: world.heroesLoaded,
     pump: () => world.streaming.update(1 / 60, focus),

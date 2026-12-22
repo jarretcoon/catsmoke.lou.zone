@@ -204,6 +204,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
   // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
   const real = isRealMap(location.search);
+  let streamedAt = performance.now(); // (`?map=real`) when the last frame handed the loader its turn
   const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
@@ -478,6 +479,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
         p.mesh.rotation.y = elapsed * 1.8 + p.id;
         p.mesh.position.y = p.position.y + Math.sin(elapsed * 2.6 + p.id) * 0.08;
       }
+    }
+    if (real) {
+      // A slow machine draws few frames, and 4 ms of building a frame would leave a resort missing for minutes: a quarter of the time the last
+      // frame really took (`dt` is capped), from the usual 4 ms up to 100.
+      const now = performance.now();
+      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(4, (now - streamedAt) / 4)) });
+      streamedAt = now;
     }
     streaming.update(dt, focus); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
