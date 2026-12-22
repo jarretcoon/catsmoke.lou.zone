@@ -188,12 +188,17 @@ export function harrahsFront(b: DistrictBuilder, y0: number): void {
   const silver = letterFace(b, { color: 0xd4d8de, glow: 0xfff0fa, night: 0.88, day: 0.05 });
   const steel = solid(b, 0x4a4e58, 0.45, 0.5);
   // the name goes round the front of the globe on a ring of its own, climbing to the south, and the stars follow it over the top
+  // (a wider bend than the globe's own: the whole name is read from either end of the front)
   const ring = R + 1.3;
+  const BEND = 13;
   const mid = new THREE.Vector3(...at(0, gy, 0.6));
-  hang(b, placed(bent(solidWords("Harrah's", HARRAHS_FONT, 14, 4.6, 0.9), ring, 0.16), mid.x, mid.y - 0.3, mid.z, WEST - 0.12), silver, steel);
+  hang(b, placed(bent(solidWords("Harrah's", HARRAHS_FONT, 14, 4.6, 0.9), BEND, 0.16), mid.x + BEND - ring, mid.y - 0.3, mid.z, WEST), silver, steel);
   /** A point `a` round from the front (south is +), `y` up from the globe's middle, `r` out from its post. */
   const about = (a: number, y: number, r: number): THREE.Vector3 => new THREE.Vector3(mid.x - Math.cos(a) * r, mid.y + y, mid.z + Math.sin(a) * r);
-  for (const a of [-0.95, -0.45, 0.1, 0.6, 1.05]) gold.bar(about(a, a * 1.1 - 0.3, ring + 0.1), about(a, a * 1.1 - 0.3, R - 0.2), 0.1);
+  for (const u of [-5.6, -2.8, 0.4, 3.2, 5.8]) {
+    const a = u / BEND;
+    gold.bar(new THREE.Vector3(mid.x + BEND - ring - Math.cos(a) * BEND, mid.y + u * 0.16 - 0.3, mid.z + Math.sin(a) * BEND), about(u / ring, u * 0.16 - 0.3, R - 0.6), 0.1);
+  }
   const paints: [number, number][] = [[0x37a5a0, 0x3ad8cc], [0xc87ab0, 0xff6ac4], [0xe0b820, 0xffc83a], [0xccd2da, 0xf2f4ff]];
   const faces = paints.map(([color, glow]) => letterFace(b, { color, glow, night: 0.86, day: 0.1, bulbs: 0.34 }));
   // [round, up, out, paint]
