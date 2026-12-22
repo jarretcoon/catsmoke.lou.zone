@@ -131,8 +131,11 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
   const got = await districtsBuilt();
   const doors = doorsOf(got, JSON.parse(fs.readFileSync('checks/walk-insides.json', 'utf8')).walks);
   const lanes = streets(EDGE);
-  /** The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. */
-  const known = new Set(['Sugar Factory']);
+  /**
+   * The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. Vanderpump's door is behind
+   * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing.
+   */
+  const known = new Set(['Sugar Factory', 'inside-vanderpump']);
   const shut = [];
   const say = ([id, c]) => `${id} at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)}`;
   for (const d of doors) {
