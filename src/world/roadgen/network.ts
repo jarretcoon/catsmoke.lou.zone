@@ -168,6 +168,8 @@ export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
 /** Steepest allowed grade of a way: ramps 6 percent, other roads 5, rail 1.2. */
 const gradeOf = (w: ChunkWay): number => (w.k === 'rail' ? RAIL_APPROACH_GRADE : isLink(w) ? MAX_RAMP_GRADE : MAX_APPROACH_GRADE);
 
+const RESORT_DRIVES = new Set(['service', 'unclassified']);
+
 interface Edge {
   to: number;
   len: number;
@@ -179,6 +181,8 @@ interface Edge {
  * deck height; the height falls by the grade times the distance along any way that is neither a deck nor underground, and not
  * below ground. Each node takes the highest value any source gives (a max-plus Dijkstra), so every such way is at most as steep
  * as its grade whatever the layout, and a short connection never has a step in it. Roads and rail never lift each other.
+ * A resort's own tunnel (a service or unclassified way) lowers only itself: spread from their mouths, the slopes ran out to
+ * Las Vegas Boulevard and put it up to 29 ft under the ground, where the true-size map's floor hid it.
  */
 function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<number>): Map<number, number> {
   const adj = new Map<number, Edge[]>();
@@ -227,7 +231,7 @@ function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<n
     return top;
   };
   for (const w of net.ways) {
-    if (w.k !== k || !(sign > 0 ? isDeck(w) : isUnderground(w))) continue;
+    if (w.k !== k || !(sign > 0 ? isDeck(w) : isUnderground(w) && !RESORT_DRIVES.has(w.cls))) continue;
     const reach = sign > 0 ? deckHeight(w) : trenchDepth(w);
     for (const n of w.nodes) {
       if (reach > (best.get(n) ?? 0)) {

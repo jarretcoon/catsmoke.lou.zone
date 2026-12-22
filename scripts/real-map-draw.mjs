@@ -76,3 +76,45 @@ function rings(kinds, least) {
 const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: rings(['parking'], 2500), buildings: rings(['building'], 400) };
 writeFileSync('public/realmap.json', JSON.stringify(data));
 console.log(Object.entries(data).slice(1).map(([k, v]) => `${k} ${v.length}`).join(', '), `| ${Math.round(JSON.stringify(data).length / 1024)} KB`);
+
+// public/realwater.json, what keeps Lou and the cars out of the water (src/realMap/water.ts): every mapped water area, of any size, the hand-made
+// water the map does not have, and the ways over it.
+const tenth = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
+const NAMES = { swimming_pool: 'pool', hot_tub: 'hot tub', water: 'pond' };
+const bodies = areas
+  .filter((a) => a.k === 'water')
+  .flatMap((a) => a.polys.map((p) => ({ id: a.id, n: a.tags.name ?? NAMES[a.cls] ?? 'water', r: tenth(p.o), ...(p.h.length ? { h: p.h.map(tenth) } : {}) })));
+bodies.push(
+  // New York-New York's harbour, beside the Brooklyn Bridge walk (src/districts/heroNynyStreet.ts)
+  { id: 'hand/nyny-harbour', n: 'New York harbour', r: [-56.5, 1334, -51.9, 1334, -60, 1410, -64.6, 1410] },
+  // the Trevi fountain's basin in front of the Forum Shops (src/districts/heroCaesarsForum.ts)
+  { id: 'hand/forum-fountain', n: 'Trevi Fountain', r: [-28.4, -485, -22.4, -485, -22.4, -455, -28.4, -455] },
+);
+const inRing = (x, z, r) => {
+  let hit = false;
+  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) hit = !hit;
+  return hit;
+};
+const overWater = ([ax, az], [bx, bz]) => {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+  for (let i = 0; i <= n; i++) {
+    const x = ax + ((bx - ax) * i) / n;
+    const z = az + ((bz - az) * i) / n;
+    if (bodies.some((b) => inRing(x, z, b.r) && !b.h?.some((h) => inRing(x, z, h)))) return true;
+  }
+  return false;
+};
+// a road drawn across water (a bridge, or a tunnel or covered way under a pool) is road: [x0, z0, x1, z1, half width, lowest y]
+const cross = read('chunks', 'ways')
+  .filter((w) => w.k === 'road')
+  .flatMap((w) => w.pts.slice(1).map((b, i) => [w, w.pts[i], b]))
+  .filter(([, a, b]) => overWater(a, b))
+  .map(([w, a, b]) => [...tenth([a, b]), (WIDTH[w.cls.replace(/_link$/, '')] ?? 7) / 2 + 0.5, -2]);
+cross.push(
+  // Excalibur's drawbridge over the moat (heroExcaliburCastle.ts): its planks, and the Venetian's Rialto (heroVenetianFront.ts): its deck. Only on them.
+  [-150.4, 1673.4, -138.4, 1661.4, 4.6, 0.25],
+  [138, -762, 192, -762, 5.5, 0.35],
+);
+const water = JSON.stringify({ bodies, cross });
+writeFileSync('public/realwater.json', water);
+console.log(`water bodies ${bodies.length}, crossings ${cross.length} | ${Math.round(water.length / 1024)} KB`);

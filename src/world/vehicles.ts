@@ -2493,7 +2493,8 @@ function buildDeuceGeo(livery: { body: number; band: number; accent: number }): 
     if (z > -0.5 && z < 1.3) continue; // middle door well
     for (const sx of [-0.66, 0.66]) p.add(seatMat, back, sx, lowY0 + 0.22, z - 0.2);
   }
-  p.add(bright, new THREE.BoxGeometry(2.2, 0.04, 0.04), 0, upY0 + 0.75, F - 0.25);
+  // the front grab rail: below Lou's chin and against the screen (at head height it ran through him as he rode up front)
+  p.add(bright, new THREE.BoxGeometry(2.2, 0.04, 0.04), 0, upY0 + 0.4, F - 0.12);
   // the driver's seat, dash and wheel (front left of the lower deck): Lou sits here when he takes the wheel (deuceDrive.ts seatAt 0.75, 1.5, 5.0)
   p.add(seatMat, new THREE.BoxGeometry(0.5, 0.2, 0.5), 0.75, 1.4, 5.0);
   p.add(seatMat, new THREE.BoxGeometry(0.5, 0.62, 0.1), 0.75, 1.76, 4.72);
