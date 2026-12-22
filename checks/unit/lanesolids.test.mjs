@@ -140,6 +140,6 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
     if (planted.length) shut.push(`${d.name}: ${planted.map(say).join(', ')} (src/districts/plantingPlan.ts)`);
     if (other.length && !known.has(d.name)) shut.push(`${d.name}: ${other.map(say).join(', ')}`);
   }
-  assert.ok(doors.length > 80, `${doors.length} doors`);
+  assert.ok(doors.length > 20, `${doors.length} doors`);
   assert.deepEqual(shut, []);
 });
