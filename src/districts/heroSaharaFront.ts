@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Pile, board, canvasTexture, footprintColliders, glowing, rect, solid, throughHaze, words, type Pt } from './heroNynyKit.ts';
+import { saharaWater } from './heroSaharaWater.ts';
 
 const SERIF = "700 #px Georgia, 'Times New Roman', serif";
 /** The house spells its A without the bar. */
@@ -211,31 +212,9 @@ function eye(b: DistrictBuilder, y0: number): void {
   pool.mesh(b, glowing(b, 0x2f4c5c, 0x3fa8e8, 0.45));
   footprintColliders(b, Array.from({ length: 16 }, (_, k): Pt => [ex + Math.cos((k / 16) * Math.PI * 2) * 5.8, ez + Math.sin((k / 16) * Math.PI * 2) * 5.8]), y0, y0 + 0.7, 1);
 
-  const water = glowing(b, 0xd9f1ff, 0x9fdcff, 0.8, 0.2);
-  water.transparent = true;
-  water.opacity = 0.55;
-  water.depthWrite = false;
-  const spray = new THREE.ConeGeometry(0.22, 1, 6, 1, true);
-  spray.translate(0, 0.5, 0);
-  const JETS = 13;
-  const jets = new THREE.InstancedMesh(spray, water, JETS);
-  const m = new THREE.Matrix4();
-  const run = (time: number) => {
-    for (let i = 0; i < JETS; i++) {
-      const a = (i / (JETS - 1)) * Math.PI * 2;
-      const r = i === JETS - 1 ? 0 : 3.4;
-      const h = (i === JETS - 1 ? 2.8 : 1.4) + Math.sin(time * 2.2 + i * 1.6) * (i === JETS - 1 ? 0.8 : 0.9);
-      m.makeScale(1, h, 1).setPosition(ex + Math.cos(a) * r, y0 + 0.6, ez + Math.sin(a) * r);
-      jets.setMatrixAt(i, m);
-    }
-    jets.instanceMatrix.needsUpdate = true;
-  };
-  run(0);
-  jets.frustumCulled = false;
-  b.add(jets);
+  saharaWater(b, ex, y0 + 0.6, ez);
   const hue = new THREE.Color();
   b.every((_dt, time) => {
-    run(time);
     // warm white, then a slow turn through blue and back
     glass.emissive.set(0xdff4ff).lerp(hue.setHSL(0.55 + Math.sin(time * 0.11) * 0.08, 1, 0.6), 0.5 + 0.5 * Math.sin(time * 0.23));
   });
