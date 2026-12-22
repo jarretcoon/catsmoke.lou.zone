@@ -4,6 +4,7 @@ import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer } from './builder';
 import type { WorldBuilder } from './builder';
+import { movedFrame } from './movedFrame.ts';
 import { makeCarpetTexture } from './textures';
 import { basic, mat, mesh } from './props';
 import { sofaSeats } from './seats';
@@ -135,7 +136,21 @@ interface Gate {
 }
 const gatesByBuilder = new WeakMap<WorldBuilder, Gate[]>();
 
-const interiorBoxes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; gate: Gate }> = [];
+const interiorBoxes: Array<{ minX: number; maxX: number; minZ: number; maxZ: number; gate: Gate; owner?: object }> = [];
+
+/** A walk-in's box, where the walk-in stands (an old room at its new place: movedFrame.ts). */
+function keepBox(minX: number, maxX: number, minZ: number, maxZ: number, gate: Gate): void {
+  const f = movedFrame();
+  if (!f) return void interiorBoxes.push({ minX, maxX, minZ, maxZ, gate });
+  const [ax, az] = f.at(minX, minZ);
+  const [bx, bz] = f.at(maxX, maxZ);
+  interiorBoxes.push({ minX: Math.min(ax, bx), maxX: Math.max(ax, bx), minZ: Math.min(az, bz), maxZ: Math.max(az, bz), gate, owner: f.owner });
+}
+
+/** The walk-ins `owner` brought are gone (its district unloaded). */
+export function dropInteriorBoxes(owner: object): void {
+  for (let i = interiorBoxes.length - 1; i >= 0; i--) if (interiorBoxes[i].owner === owner) interiorBoxes.splice(i, 1);
+}
 
 /**
  * True when (x, z) is inside one of the walk-in interiors while the camera is outside it — e.g. a
@@ -165,7 +180,7 @@ export function gated(b: WorldBuilder, obj: THREE.Object3D, minX: number, maxX: 
   }
   const g = { obj, minX: minX - margin, maxX: maxX + margin, minZ: minZ - margin, maxZ: maxZ + margin };
   list.push(g);
-  interiorBoxes.push({ minX, maxX, minZ, maxZ, gate: g });
+  keepBox(minX, maxX, minZ, maxZ, g);
   obj.visible = false;
   return g;
 }
@@ -179,7 +194,7 @@ export function gatedDoors(b: WorldBuilder, obj: THREE.Object3D, box: GateBox, a
   b.scene.add(obj);
   obj.visible = false;
   const g: Gate = { obj, minX: box.minX, maxX: box.maxX, minZ: box.minZ, maxZ: box.maxZ };
-  interiorBoxes.push({ minX: box.minX, maxX: box.maxX, minZ: box.minZ, maxZ: box.maxZ, gate: g });
+  keepBox(box.minX, box.maxX, box.minZ, box.maxZ, g);
   b.every((dt, t) => {
     const v = gateOpen(box);
     obj.visible = v;

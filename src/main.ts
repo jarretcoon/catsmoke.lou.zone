@@ -250,6 +250,7 @@ if (isRealMap(location.search)) {
 }
 const props = new PropPhysics();
 props.register(world.props);
+world.streaming.attachGame({ crowd, props }); // what streamed districts bring joins the same crowd and the same physics
 const driving = new PlayerDriving();
 const DRIVER_LINES = ['MY UBER!! A CAT TOOK MY UBER!', 'Hey! That is a rental!', 'Was that cat SMOKING?!', 'I just got this detailed!', 'Somebody call Animal Control!'];
 
@@ -3222,6 +3223,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
+    /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),
     /** Check and dev builds: where Lou lands getting up from each stool, and whether that spot is clear (seats.ts exitFor). */

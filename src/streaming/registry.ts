@@ -42,6 +42,11 @@ export interface DistrictDef<Ctx = unknown> {
   readonly seed: number;
   /** It lays road or pavement someone drives on: the loader builds it first when it is near (loader.ts). */
   readonly ground?: boolean;
+  /**
+   * Its own distances, in place of the loader's: loaded within `loadM` metres of where a player IS (not of where he is going) and kept to `keepM`.
+   * For what is only worth its memory close by: the inside of a building (src/gameplay/).
+   */
+  readonly near?: { readonly loadM: number; readonly keepM: number };
   /** What the district is expected to cost resident; the host measures the real cost when the build finishes. */
   readonly estimate: ResidentCost;
   /** Makes the district into `ctx`, yielding between steps (one building, one texture). Must be a pure function of (id, version, seed). */
@@ -62,6 +67,7 @@ export interface DistrictInput<Ctx = unknown> {
   version?: number;
   seed?: number;
   ground?: boolean;
+  near?: { loadM: number; keepM: number };
   estimate?: Partial<ResidentCost>;
   /** Its meta; the id and the bounds default to the district's (the id has to be the district's if given). */
   meta?: Omit<MetaInput, 'id' | 'bounds'> & { id?: string; bounds?: Bounds };
@@ -109,8 +115,10 @@ export function makeDef<Ctx>(input: DistrictInput<Ctx>): DistrictDef<Ctx> {
   const frame = makeFrame(id, num(`${id} origin x`, o ? o.x : (bounds.minX + bounds.maxX) / 2), num(`${id} origin y`, o?.y ?? 0), num(`${id} origin z`, o ? o.z : (bounds.minZ + bounds.maxZ) / 2));
   const e = input.estimate ?? {};
   const estimate: ResidentCost = Object.freeze({ vertices: num(`${id} estimate vertices`, e.vertices ?? 0, 0), geometryMB: num(`${id} estimate geometryMB`, e.geometryMB ?? 0, 0), canvasMB: num(`${id} estimate canvasMB`, e.canvasMB ?? 0, 0) });
+  const near = input.near ? Object.freeze({ loadM: num(`${id} near loadM`, input.near.loadM, 0), keepM: num(`${id} near keepM`, input.near.keepM, 0) }) : undefined;
+  if (near && !(near.loadM > 0 && near.keepM >= near.loadM)) throw new Error(`registry: ${id} near needs loadM above 0 and keepM at least loadM`);
   const meta = input.meta ? checkMeta({ ...input.meta, id: input.meta.id ?? id, bounds: input.meta.bounds ?? bounds }, id) : undefined;
-  return Object.freeze({ id, kind, bounds, frame, version, seed, estimate, build: input.build, ...(meta ? { meta } : {}), ...(input.ground ? { ground: true } : {}) });
+  return Object.freeze({ id, kind, bounds, frame, version, seed, estimate, build: input.build, ...(meta ? { meta } : {}), ...(input.ground ? { ground: true } : {}), ...(near ? { near } : {}) });
 }
 
 export function createRegistry<Ctx = unknown>(): DistrictRegistry<Ctx> {
