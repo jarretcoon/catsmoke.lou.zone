@@ -33,11 +33,11 @@ export function prepGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
 
 const _dir = new THREE.Vector3();
 const _q = new THREE.Quaternion();
-/** Cylinder from a to c (radius r at a, rTop at c). */
-export function beamGeo(a: THREE.Vector3, c: THREE.Vector3, r: number, seg = 6, rTop = r): THREE.BufferGeometry {
+/** Cylinder from a to c (radius r at a, rTop at c). `open` leaves out the end caps, where the ends are never seen. */
+export function beamGeo(a: THREE.Vector3, c: THREE.Vector3, r: number, seg = 6, rTop = r, open = false): THREE.BufferGeometry {
   _dir.subVectors(c, a);
   const len = Math.max(0.001, _dir.length());
-  const g = new THREE.CylinderGeometry(rTop, r, len, seg, 1);
+  const g = new THREE.CylinderGeometry(rTop, r, len, seg, 1, open);
   _q.setFromUnitVectors(UP, _dir.divideScalar(len));
   g.applyQuaternion(_q);
   g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
