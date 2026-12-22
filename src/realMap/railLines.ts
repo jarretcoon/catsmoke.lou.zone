@@ -38,6 +38,8 @@ export interface RailLine {
   readonly height: number;
   readonly stations: readonly { readonly name: string; readonly zone: string }[];
   readonly tracks: readonly RailTrack[];
+  /** Where no column may stand: x from, x to, z from, z to. */
+  readonly keepOut?: readonly (readonly [number, number, number, number])[];
 }
 export const FLOOR_UP = 0.5;
 
@@ -76,6 +78,7 @@ export const MANDALAY_TRAM: RailLine = {
   name: 'Mandalay Bay Tram',
   tag: 'MANDALAY BAY TRAM • FREE',
   height: 6.6,
+  keepOut: [[-96, -69, 2138.5, 2140.5], [-96, -69, 2171.5, 2173.5]], // the walls of the Luxor's garden
   stations: [
     { name: 'Excalibur', zone: 'Excalibur Tram Station' },
     { name: 'Luxor', zone: 'Luxor Tram Station' },
@@ -97,7 +100,7 @@ export const MANDALAY_TRAM: RailLine = {
       track: express,
       calls: [
         { station: 0, s: NOSE, side: -1, stairs: 1 },
-        { station: 2, s: express.length - NOSE, side: -1, stairs: { landing: [-139.2, 2374.1], down: [1, 0] } },
+        { station: 2, s: express.length - NOSE, side: -1, stairs: { landing: [-137.8, 2374.3], down: [1, 0] } },
       ],
       round: [0, 1],
     },
@@ -154,7 +157,7 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
       const t = s + by;
       if (t < 1 || t > track.length - 1) continue;
       const c = at(t);
-      if (taken(c.x, c.z, 0.9)) continue;
+      if (taken(c.x, c.z, 0.9) || line.keepOut?.some(([x0, x1, z0, z1]) => c.x > x0 - 0.8 && c.x < x1 + 0.8 && c.z > z0 - 0.8 && c.z < z1 + 0.8)) continue;
       out.push(c);
       return;
     }

@@ -183,7 +183,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
-  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []).filter((p) => !road.blocks(p.x + cx, p.z + cz, 0.3));
+  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []).filter((p) => !road.blocks(p.x + cx, p.z + cz, 0.3) && !underRail(p.x + cx, p.z + cz, 12, 1));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
