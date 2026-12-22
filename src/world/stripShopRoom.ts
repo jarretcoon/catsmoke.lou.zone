@@ -38,9 +38,9 @@ interface Look {
 const PICTURE = { name: [0, 0.75, 1, 1], till: [0, 0.625, 0.5, 0.75], extra: [0, 0.5, 1, 0.625], tall: [0.5, 0, 0.875, 0.5] } as const;
 type Picture = keyof typeof PICTURE;
 
-/** Lit by the shop's own lamps, day and night: what it shows is its own colour. One for all the rooms. */
+/** Lit by the shop's own lamps, day and night: what it shows is its own colour. One for all the rooms (How Ya Dough'n's too). */
 let own: THREE.MeshStandardMaterial | null = null;
-function lit(): THREE.MeshStandardMaterial {
+export function shopLit(): THREE.MeshStandardMaterial {
   if (own) return own;
   own = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7, emissive: 0xfff4e6, emissiveIntensity: 0.42 });
   own.onBeforeCompile = (s) => {
@@ -298,13 +298,13 @@ class Room {
       o.receiveShadow = true;
       group.add(o);
     };
-    add(this.parts, lit());
+    add(this.parts, shopLit());
     add(this.glows, new THREE.MeshBasicMaterial({ vertexColors: true }));
     add(this.signs.map((g) => (g.index ? g.toNonIndexed() : g)), new THREE.MeshBasicMaterial({ map: sheet, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     const goods = new THREE.Group();
     const tint = new THREE.Color();
     for (const [name, list] of this.places) {
-      const o = new THREE.InstancedMesh(goodsOf[name](), lit(), list.length);
+      const o = new THREE.InstancedMesh(goodsOf[name](), shopLit(), list.length);
       list.forEach((p, i) => (o.setMatrixAt(i, p.m), o.setColorAt(i, tint.setHex(p.c))));
       o.computeBoundingSphere();
       o.userData.dynamic = true;
@@ -540,6 +540,57 @@ export const LOOKS = {
       r.table(3, -2.3, 0.95, 2, 0xd8c19c, 0xc4aa82, true);
       r.table(6.2, -2.3, 0.95, 2, 0xd8c19c, 0xc4aa82, true);
       r.till(3.4);
+    },
+  },
+  abercrombie: {
+    label: 'Abercrombie & Fitch (BLVD)', catalog: 'abercrombie-blvd', hint: 'jeans and sweaters', wall: 0xf0ede7, floor: 0x8f8c87, ceil: 0x35332f, lamps: 'bulbs', lamp: 0xfff1da, counter: [0x6f4a2d, 0xcfc9be], shirt: 0x2c3a52,
+    goods: [0x2f4a6d, 0x6d8db0, 0xede7da, 0x8a6f56, 0x2a2b2e, 0x6b7359, 0xcdb99a, 0x7a2f33, 0xb8c4cf],
+    name: plain('Abercrombie & Fitch', "600 $px Garamond, 'EB Garamond', 'Times New Roman', serif", '#f7f2e8', 0.44),
+    till: plain('Checkout', "500 $px Garamond, 'EB Garamond', 'Times New Roman', serif", '#f1e6d2', 0.42),
+    furnish(r) {
+      // the wall behind the till: narrow walnut slats from floor to ceiling
+      r.box(0x3b2415, r.deep - 0.01, r.deep, 0, r.r.h, -2.9, 2.9);
+      for (let n = 0; n < 48; n++) r.box(n % 3 ? 0x6f4a2d : 0x7d5333, r.deep - 0.016, r.deep - 0.01, 0, r.r.h, -2.856 + n * 0.12, -2.784 + n * 0.12);
+      // white walls in panels
+      for (const s of [-1, 1]) {
+        for (let x = 0.5; x < r.deep - 1.5; x += 1.7) {
+          for (const [x0, x1, y0, y1] of [[x, x + 1.4, 3.3, 3.34], [x, x + 1.4, 4.1, 4.14], [x, x + 0.04, 3.34, 4.1], [x + 1.36, x + 1.4, 3.34, 4.1]]) r.box(0xd9d4ca, x0, x1, y0, y1, s < 0 ? -r.half : r.half - 0.02, s < 0 ? -r.half + 0.02 : r.half);
+        }
+      }
+      r.rail(-1, 0.7, 4.4, 0xf4f2ed, 0x8a6142);
+      r.rail(-1, 4.8, r.deep - 2.6, 0xf4f2ed, 0x8a6142);
+      r.rail(1, 0.7, 4.4, 0xf4f2ed, 0x8a6142);
+      // the perfume: a white rack with small dark boxes either side of a lit picture
+      for (const y of [0.5, 0.95, 1.4, 1.85, 2.3]) {
+        r.box(0xf7f5f1, 5, 7.6, y - 0.025, y, r.half - 0.3, r.half);
+        for (let i = 0; i < 15; i++) {
+          const x = 5.12 + i * 0.17;
+          if (x < 5.85 || x > 6.75) r.box(i % 3 ? 0x1d2733 : 0x9fb0bd, x - 0.045, x + 0.045, y, y + 0.17, r.half - 0.22, r.half - 0.12);
+        }
+      }
+      r.wall(5, 7.6, 0, 2.4, r.half - 0.32, r.half);
+      r.sign('tall', 6.3, 1.5, r.half - 0.32, 0.85, 1.35, Math.PI);
+      // walnut tables with round ends, somebody dressed beside each
+      r.table(3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x6f4a2d, true);
+      r.table(6.3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x6f4a2d, true);
+      r.figure(1.1, -2, BACK, 0x6f4a2d, 0xede7da, 0x6d8db0);
+      r.figure(4.7, -2.4, BACK - 0.3, 0x6f4a2d, 0x8a6f56, 0xe6dcc4);
+      r.bench(4.4, 0.35, 1.5, 0x8a5a36);
+      r.till(3.6);
+      // the desk's rounded end and its stone block, as at a hotel's reception
+      r.tube(0x6f4a2d, r.deep - 1.825, -1.8, 0, 0.98, 0.325, 0.325, 20);
+      r.tube(0xcfc9be, r.deep - 1.83, -1.86, 0.98, 1.03, 0.39, 0.39, 20);
+      r.wall(r.deep - 2.15, r.deep - 1.5, 0, 1.03, -2.1, -1.8);
+      r.box(0xcfc9be, r.deep - 2.24, r.deep - 1.42, 0, 1.06, -0.2, 1.3);
+      // glass globes on black arms over the desk
+      const [cx, cy] = [r.deep - 2.1, 3.1];
+      r.tube(0x17181b, cx, -0.4, cy, r.r.h, 0.012, 0.012, 5);
+      for (let i = 0; i < 6; i++) {
+        const [dx, dz, y] = [Math.cos(i * 1.047) * 0.34, Math.sin(i * 1.047) * 0.55, cy + (i % 2 ? 0.16 : -0.08)];
+        const reach = Math.hypot(dx, dz);
+        r.shape(new THREE.BoxGeometry(reach, 0.016, 0.016).translate(reach / 2, 0, 0).rotateY(-Math.atan2(dz, dx)), 0x17181b, cx, y, -0.4);
+        r.shape(new THREE.SphereGeometry(0.1, 12, 8), 0xffe9bf, cx + dx, y, -0.4 + dz, r.glows);
+      }
     },
   },
   pandora: {

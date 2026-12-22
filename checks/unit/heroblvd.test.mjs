@@ -7,6 +7,8 @@ import { BAND, BLVD_ID, BOW, COURT, DECK, DECK_FLOOR, FRONTS, NORTH_BASE, RAIL, 
 import { PROMENADE_ROUNDS } from '../../src/districts/heroLinqPlan.ts';
 import { EDGE_M } from '../../src/streaming/agents.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { splitSolid } from '../../src/gameplay/carve.ts';
+import { INSIDES } from '../../src/gameplay/insides.ts';
 import { pruneSeats } from '../../src/world/seats.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
@@ -169,6 +171,41 @@ test('B8 in every shop he can walk from each door to the till, and the shop sell
     console.log(`${name}: ${v} vertices drawn with every copy counted`);
     assert.ok(v > 3000 && v < 38000, `${name}: ${v} vertices`);
   }
+});
+
+test('B10 the pizza place on the roof: in at the open door from the deck, to the counter, never behind it', async () => {
+  const { builders } = await solidsOf(['heroBlvd', 'insideBlvdShops']);
+  const [b, hero] = [builders.get('inside-howya-blvd'), builders.get('hero-blvd')];
+  const [spot] = b.shopSpots;
+  assert.ok(fs.readFileSync(new URL('../../src/world/frontageCatalogs.ts', import.meta.url), 'utf8').includes(`'${spot.catalog}': {`));
+  const rooms = INSIDES.find((i) => i.id === 'inside-howya-blvd').rooms;
+  // with the room in, what of the building stands in it is away (openings.ts); the fence, the porch and the tables stay
+  const kept = hero.colliders.flatMap((c) => splitSolid(c, rooms)?.out ?? [c]);
+  const solid = [...b.colliders, ...kept].filter((c) => c.topY > DECK + 0.3 && c.minY < DECK + 0.5);
+  const free = (x, z) => !solid.some((c) => x > c.minX - 0.3 && x < c.maxX + 0.3 && z > c.minZ - 0.3 && z < c.maxZ + 0.3);
+  const S = 0.15;
+  const [x0, z0] = [47.6, 981.6];
+  const seen = new Set(['0,0']);
+  const todo = [[0, 0]];
+  let near = Infinity;
+  while (todo.length) {
+    const [i, j] = todo.pop();
+    const [x, z] = [x0 + i * S, z0 + j * S];
+    near = Math.min(near, Math.hypot(x - spot.position.x, z - spot.position.z));
+    assert.ok(!(x > 55.5 && x < 59 && z > 986.6 && z < 992.4), `he gets behind the counter at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${i + p},${j + q}`;
+      const [nx, nz] = [x + p * S, z + q * S];
+      if (seen.has(k) || nx < 46 || nx > 62 || nz < 978.5 || nz > 1001 || !free(nx, nz)) continue;
+      seen.add(k);
+      todo.push([i + p, j + q]);
+    }
+  }
+  assert.ok(near < 0.3, `he gets within ${near.toFixed(1)} m of the counter`);
+  let v = 0;
+  b.scene.traverse((o) => { if (o.isMesh) v += o.geometry.attributes.position.count * (o.isInstancedMesh ? o.count : 1); });
+  console.log(`howya: ${v} vertices`);
+  assert.ok(v > 5000 && v < 40000, `${v} vertices`);
 });
 
 test('B9 the way into each shop is where the street front has its doors', async () => {

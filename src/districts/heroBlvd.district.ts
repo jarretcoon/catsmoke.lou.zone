@@ -15,7 +15,7 @@ import type { Art } from './heroBlvdArt.ts';
 import type { Spot } from './signSheet.ts';
 import { climbSolid, fillSolid, Front, Quads, rail, slope } from './heroBlvdKit.ts';
 import type { Climb } from './heroBlvdKit.ts';
-import { ABC_DOOR, BAND, BEDS, BOW, CORNER_X, COURT, DECK, DECK_FLOOR, DECK_RING, LOUNGERS, NORTH_BASE, ORIGIN, RAIL, SITE, SOUTH, SOUTH_BASE, TOP, TREES, UNDER, UPPER_NORTH, UPPER_SOUTH } from './heroBlvdPlan.ts';
+import { ABC_DOOR, BAND, BEDS, BOW, CORNER_X, COURT, DECK, DECK_FLOOR, DECK_RING, DOUGH, DOUGH_FENCE, DOUGH_PORCH, DOUGH_TABLES, inDough, LOUNGERS, NORTH_BASE, ORIGIN, RAIL, SITE, SOUTH, SOUTH_BASE, TOP, TREES, UNDER, UPPER_NORTH, UPPER_SOUTH } from './heroBlvdPlan.ts';
 import { inset, lid, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { clearing } from './laneClear.ts';
@@ -427,7 +427,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   f.picture(prints, 2.1, f.len - 0.3, 6.2, 10.6, 0.28, spot.anf);
   shop(f, 1.9, f.len, 0.3, 5.5, 0.14, 'clothes', 4.4, [7.6]);
   f.box(mat.black, 1.9, f.len, 0, 0.3, 0, 0.2);
-  doors(k, f, 7.6, 0.2);
+  doors(k, f, 7.6, 0.2, 3, true);
   // Pandora: dark cladding, two lit boxes, the grey blade
   const p = run(11.1, 1022.8, 11.1, 1030.9);
   hall(p, mat.black, 0, 0.8);
@@ -522,7 +522,7 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   const roof = std(b, { color: 0xb9b5ae, roughness: 0.95 });
   for (const ring of [UPPER_NORTH, UPPER_SOUTH]) {
     const pts = local(ring, ORIGIN);
-    skin(b, ring, 6, DECK, (mx, mz) => [isBurger(mx, mz) || (mx < 20 && mz > 916) ? cream : k.shade, TOP]);
+    skin(b, ring, 6, DECK, (mx, mz) => [isBurger(mx, mz) || (mx < 20 && mz > 916) || (ring === UPPER_SOUTH && inDough(mx, mz)) ? cream : k.shade, TOP]);
     lid(b, pts, TOP + 0.02, roof);
     // the flat roof's edge, wider than the glass under it
     for (let i = 0; i < pts.length; i++) {
@@ -531,6 +531,7 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
       if (len < 0.3) continue;
       const [mx, mz] = [(a.x + c.x) / 2 + ORIGIN.x, (a.y + c.y) / 2 + ORIGIN.z];
       const f = new Front(mg, a.x, a.y, c.x, c.y);
+      if (ring === UPPER_SOUTH && inDough(mx, mz)) continue; // (its own front, below)
       const burger = isBurger(mx, mz);
       const white = burger || (mx < 20 && mz > 916);
       f.box(white ? mat.white : mat.concrete, -0.1, len + 0.1, TOP - (white ? 0.3 : 0.9), TOP + 0.5, -0.3, white ? 0.12 : 0.8);
@@ -550,23 +551,29 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
         }
         f.box(mat.white, 0, len, DECK + 2.75, DECK + 3.1, 0.05, 1);
         f.picture(prints, 0.05, len - 0.05, DECK + 2.77, DECK + 3.08, 1.02, art.spot.palms);
-      } else if (!white && len > 2.5) {
+      } else if (!white && len > 2.5 && !(mx < 52.5 && mz > 1000)) {
         const bays = Math.max(1, Math.round(len / 6));
         for (let n = 0; n < bays; n++) f.picture(k.upstairs, (len * n) / bays, (len * (n + 1)) / bays, DECK + 0.1, TOP - 0.9, 0.08, art.room.upstairs);
       }
     }
-    fillSolid(b, X(14), X(99), Z(887), Z(1041), 1, DECK, TOP + 0.5, true, (x, z) => within(ring, x + ORIGIN.x, z + ORIGIN.z));
+    const dough = (x: number, z: number) => ring === UPPER_SOUTH && inDough(x + ORIGIN.x, z + ORIGIN.z);
+    fillSolid(b, X(14), X(99), Z(887), Z(1041), 1, DECK, TOP + 0.5, true, (x, z) => within(ring, x + ORIGIN.x, z + ORIGIN.z) && !dough(x, z));
+    // in small squares where a room opens behind a slanting front (src/gameplay/insides.ts HOWYA_BLVD)
+    if (ring === UPPER_SOUTH) fillSolid(b, X(48), X(63), Z(984), Z(995), 0.25, DECK, TOP + 0.5, true, (x, z) => within(ring, x + ORIGIN.x, z + ORIGIN.z) && dough(x, z));
   }
   yield 'blvd third floor';
 
-  // How Ya Dough'n and the ramen poster on the west face, both shut
+  howYa(b, k);
+  // rooms nobody has taken yet: the property's own black boards, on the north building and down the long wall beside the pizza place
   const w = new Front(mg, X(18.47), Z(916.4), X(18.55), Z(930.73));
-  w.box(mat.black, 0.3, 5.6, DECK + 0.2, TOP - 0.6, 0, 0.12);
-  w.picture(prints, 0.5, 5.4, DECK + 0.4, DECK + 5, 0.16, art.spot.ramen);
-  w.picture(signs, 6.6, 11.4, DECK + 3.7, DECK + 5.5, 0.14, art.spot.howya);
-  w.picture(signs, 11.7, 13.7, DECK + 3.4, DECK + 5.4, 0.16, art.spot.pizza);
-  w.picture(rooms, 6.8, 13.6, DECK + 0.2, DECK + 3.2, 0.08, art.room.diner);
-  doors(k, w, 9.2, 0.14, 2.6);
+  const long = new Front(mg, X(52.24), Z(994.4), X(52.09), Z(1036.4));
+  for (const [f, n] of [[w, 3], [long, 8]] as const) {
+    f.box(mat.black, 0.1, f.len - 0.1, DECK, DECK + 3.95, 0, 0.1);
+    for (let i = 0; i < n; i++) f.picture(prints, 0.15 + ((f.len - 0.3) * i) / n, 0.15 + ((f.len - 0.3) * (i + 1)) / n, DECK + 0.05, DECK + 3.9, 0.12, art.spot.boards);
+  }
+  // Silverlake Ramen, #306, says it opens soon: its poster near the south end, by the numbers of the doors
+  long.box(mat.black, 32.6, 36.4, DECK + 0.1, DECK + 3.9, 0.1, 0.16);
+  long.picture(prints, 32.8, 36.2, DECK + 0.3, DECK + 3.7, 0.18, art.spot.ramen);
   // In-N-Out's front, looking at the Strip: the doors, and the arrow over the rounded corner
   const burger = new Front(mg, X(15.29), Z(930.77), X(15.54), Z(957.8));
   doors(k, burger, 20.2, 0.12, 2.6);
@@ -696,6 +703,69 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield* trees(b, glow, k);
   sitters(b, (s) => (s.kind === 'bench' && s.x > 13.2) || s.kind === 'lounger', (i) => [1, 2, 5].includes(i % 7)); // most are free
   b.light(0xffcf9c, 9, 22, X(10.4), DECK + 2, Z(944), 0);
+}
+
+/** How Ya Dough'n's corner (heroBlvdPlan.ts DOUGH): glass on two storeys, the white band with its name, the porch and the tables inside the low fence. */
+function howYa(b: DistrictBuilder, k: Kit): void {
+  const { mg, mat, art } = k;
+  const { side, a, b: turn, c, d, glass, door } = DOUGH;
+  const at = (p: readonly [number, number], q: readonly [number, number]) => new Front(mg, X(p[0]), Z(p[1]), X(q[0]), Z(q[1]));
+  const [s0, t0, s1, t1] = art.room.pizza;
+  const part = (from: number, to: number): Spot => [s0 + (s1 - s0) * from, t0, s0 + (s1 - s0) * to, t1];
+  for (const [f, bays, view] of [[at(side, a), 4, null], [at(a, turn), 4, part(0, 1)], [at(turn, c), 1, part(0.62, 0.95)], [at(c, d), 1, part(0.3, 0.6)]] as const) {
+    if (view) f.picture(k.rooms, 0, f.len, DECK + 0.05, DECK + glass, 0.04, view);
+    else for (let i = 0; i < bays; i++) f.picture(k.prints, (f.len * i) / bays, (f.len * (i + 1)) / bays, DECK + 0.05, DECK + glass, 0.04, [art.spot.film[0] + ((art.spot.film[2] - art.spot.film[0]) * (i % 2)) / 2, art.spot.film[1], art.spot.film[0] + ((art.spot.film[2] - art.spot.film[0]) * ((i % 2) + 1)) / 2, art.spot.film[3]]);
+    for (let i = 0; i <= bays; i++) f.box(mat.black, (f.len * i) / bays - 0.05, (f.len * i) / bays + 0.05, DECK, DECK + glass, 0, 0.1);
+    for (const y of [0, 2.72, glass - 0.12]) f.box(mat.black, 0, f.len, DECK + y, DECK + y + 0.12, 0, 0.1);
+    f.box(mat.wave, 0, f.len, DECK + glass, TOP - 0.05, 0, 0.12);
+    f.box(mat.black, -0.05, f.len + 0.05, TOP - 0.05, TOP + 0.3, -0.3, 0.3);
+  }
+  const front = at(a, turn);
+  front.box(mat.black, door - 0.75, door - 0.62, DECK, DECK + 2.8, 0, 0.12);
+  front.box(mat.black, door + 0.62, door + 0.75, DECK, DECK + 2.8, 0, 0.12);
+  front.box(mat.gold, door + 0.5, door + 0.54, DECK + 0.9, DECK + 1.7, 0.1, 0.16);
+  front.picture(k.signs, 0.95, 6.75, DECK + glass + 0.08, DECK + glass + 1.35, 0.16, art.spot.howya);
+  const over = at(side, a);
+  over.picture(k.signs, 2.6, 8.4, DECK + glass + 0.08, DECK + glass + 1.35, 0.16, art.spot.howya);
+
+  // the porch: a flat black roof on black posts, dome lamps under it
+  const { x0, x1, z0 } = DOUGH_PORCH;
+  mg.box(mat.black, X((x0 + x1) / 2), DECK + 3.2, Z((z0 + a[1]) / 2), x1 - x0, 0.26, a[1] - z0, 0, true);
+  mg.box(mat.wood, X((x0 + x1) / 2), DECK + 3.05, Z((z0 + a[1]) / 2), x1 - x0 - 0.3, 0.05, a[1] - z0 - 0.3);
+  for (let i = 0; i < 4; i++) {
+    const x = x0 + 0.12 + ((x1 - x0 - 0.24) * i) / 3;
+    mg.box(mat.black, X(x), DECK + 1.54, Z(z0 + 0.12), 0.18, 3.08, 0.18, 0, true);
+    b.collider(X(x) - 0.12, X(x) + 0.12, Z(z0), Z(z0 + 0.24), DECK, DECK + 3, true);
+  }
+  // the fence: posts, wires, a top of wood
+  const fence = (list: Ring) => {
+    for (let i = 0; i < list.length - 1; i++) {
+      const [[px, pz], [qx, qz]] = [list[i], list[i + 1]];
+      const f = at([px, pz], [qx, qz]);
+      f.box(mat.wood, 0, f.len, DECK + 0.98, DECK + 1.04, -0.07, 0.07);
+      for (const y of [0.16, 0.32, 0.48, 0.64, 0.8]) f.box(mat.dark, 0, f.len, DECK + y, DECK + y + 0.02, -0.01, 0.01);
+      const n = Math.max(1, Math.round(f.len / 1.5));
+      for (let j = 0; j <= n; j++) f.box(mat.black, (f.len * j) / n - 0.04, (f.len * j) / n + 0.04, DECK, DECK + 0.98, -0.05, 0.05);
+      rail(b, X(px), Z(pz), X(qx), Z(qz), DECK, DECK + 1.04);
+    }
+  };
+  fence(DOUGH_FENCE);
+  fence([[x0 + 0.1, z0 + 0.1], [x1, z0 + 0.1], [x1, a[1]]]);
+  // black tables of slats, four chairs each
+  for (const [tx, tz] of DOUGH_TABLES) {
+    const [x, z] = [X(tx), Z(tz)];
+    for (let i = 0; i < 5; i++) mg.box(mat.dark, x, DECK + 0.74, z - 0.32 + i * 0.16, 0.8, 0.04, 0.13);
+    mg.box(mat.black, x, DECK + 0.37, z, 0.08, 0.72, 0.08);
+    mg.box(mat.black, x, DECK + 0.02, z, 0.5, 0.04, 0.5);
+    b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, DECK, DECK + 0.76, false);
+    for (const s of [-1, 1]) {
+      const cx = x + s * 0.78;
+      mg.box(mat.dark, cx, DECK + 0.45, z, 0.44, 0.04, 0.46);
+      mg.box(mat.dark, cx + s * 0.21, DECK + 0.72, z, 0.03, 0.3, 0.46);
+      for (const e of [-1, 1]) for (const g of [-1, 1]) mg.box(mat.black, cx + e * 0.2, DECK + (e === s ? 0.43 : 0.22), z + g * 0.21, 0.03, e === s ? 0.86 : 0.44, 0.03);
+      b.seat({ kind: 'chair', x: cx, y: DECK, z, h: 0.47, yaw: -s * (Math.PI / 2), furniture: true, reach: 1.5 });
+    }
+  }
 }
 
 /** The steel trees: a waist of crossing rods that opens into a wide crown with three rings of light, in slowly turning colours. */

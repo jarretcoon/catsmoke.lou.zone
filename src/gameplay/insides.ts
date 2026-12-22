@@ -6,7 +6,7 @@
 //
 // Pure data (node reads it in checks/unit/gameplay-insides.test.mjs).
 
-import { SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
+import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
@@ -170,8 +170,17 @@ export const JD_BLVD = row('inside-jd-blvd', HERE, shopRooms(SHOP_ROOMS.jd));
 export const HM_BLVD = row('inside-hm-blvd', HERE, shopRooms(SHOP_ROOMS.hm));
 export const ADIDAS_BLVD = row('inside-adidas-blvd', HERE, shopRooms(SHOP_ROOMS.adidas));
 export const LULULEMON_BLVD = row('inside-lululemon-blvd', HERE, shopRooms(SHOP_ROOMS.lululemon));
+export const ABERCROMBIE_BLVD = row('inside-abercrombie-blvd', HERE, shopRooms(SHOP_ROOMS.abercrombie));
 export const PANDORA_BLVD = row('inside-pandora-blvd', HERE, shopRooms(SHOP_ROOMS.pandora));
 export const PUMA_BLVD = row('inside-puma-blvd', HERE, shopRooms(SHOP_ROOMS.puma));
+
+/** How Ya Dough'n on the roof deck, under the band with its name. Its front stands at a slant, so the space is taken out in slices a metre deep. */
+const slice = (z0: number, z1: number): OldRoom => [Math.min(doughFront(z0), doughFront((z0 + z1) / 2), doughFront(z1)) - 0.3, DOUGH.x1 + 0.15, z0, z1, 0.02, DOUGH.glass];
+export const HOWYA_BLVD = row('inside-howya-blvd', makeTurn({ from: [0, 0], to: [0, 0], y: DECK }), [
+  [DOUGH.a[0] - 0.3, DOUGH.x1 + 0.15, 983.8, 984.1, 0.02, DOUGH.glass],
+  ...Array.from({ length: 10 }, (_, i) => slice(984.1 + i, 985.1 + i)),
+  slice(994.1, 994.26),
+]);
 
 /**
  * Caesars Palace: the casino's old front (x -56.4, facing east) stands behind the two lanes of the porte-cochère, which run through the building's front part
@@ -483,8 +492,10 @@ export const INSIDES: readonly InsideRow[] = [
   HM_BLVD,
   ADIDAS_BLVD,
   LULULEMON_BLVD,
+  ABERCROMBIE_BLVD,
   PANDORA_BLVD,
   PUMA_BLVD,
+  HOWYA_BLVD,
   CAESARS,
   FORUM_SHOPS,
   VENETIAN,

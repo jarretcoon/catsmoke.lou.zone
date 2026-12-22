@@ -91,9 +91,32 @@ export const SHOP_ROOMS = {
   hm: { wall: 10.52, doors: [936.8, 939.4], doorH: 2.88, x0: 12.2, x1: 23.5, z0: 931.9, z1: 944.3, h: 4.4 },
   adidas: { wall: 10.71, doors: [996.68], doorH: 2.88, x0: 12.75, x1: 23.5, z0: 992.4, z1: 999.4, h: 4.4 },
   lululemon: { wall: 10.96, doors: [1005.4], doorH: 2.88, x0: 12.75, x1: 23.5, z0: 1000.1, z1: 1010.3, h: 4.2 },
+  abercrombie: { wall: 11.12, doors: [1019.6], doorH: 2.88, x0: 12.75, x1: 23.5, z0: 1012.4, z1: 1022.5, h: 4.4 },
   pandora: { wall: 11.1, doors: [1026], doorH: 2.68, x0: 12.8, x1: 21, z0: 1023.1, z1: 1030.6, h: 3.6 },
   puma: { wall: 7.06, doors: [1064.96], doorH: 2.88, x0: 8.9, x1: 20.5, z0: 1056.2, z1: 1066.1, h: 4.6 },
 } as const satisfies Record<string, ShopRoom>;
+
+/**
+ * How Ya Dough'n, #310, in the north-west corner of the third floor's south building: two storeys of glass that turn the corner in three straight pieces
+ * (a to b to c to d, the building's own outline), the side with the porch from `side` to a, a white band with the name over it. After photographs of 2026.
+ * The room goes in as far as x1 and z1; the kitchen's back wall is there.
+ */
+export const DOUGH = { side: [62.34, 984.12], a: [52.61, 984.07], b: [48.74, 990.14], c: [48.92, 992.53], d: [50.28, 994.27], x1: 59.6, z1: 994.1, glass: 4.3, door: 2.65, doorWide: 1.5 } as const;
+/** Is this point (a wall's middle, a solid's) part of it? */
+export const inDough = (x: number, z: number): boolean => x > 48 && x < DOUGH.side[0] && z < 994.2;
+/** Its front wall, this far south (z), stands at this x. */
+export const doughFront = (z: number): number => {
+  const line = [DOUGH.a, DOUGH.b, DOUGH.c, DOUGH.d];
+  const i = z < line[1][1] ? 0 : z < line[2][1] ? 1 : 2;
+  const [[x0, z0], [x1, z1]] = [line[i], line[i + 1]];
+  return x0 + ((x1 - x0) * (z - z0)) / (z1 - z0);
+};
+/** The low fence round its tables on the open side: posts with wires and a wooden top. The way in is round its north end. */
+export const DOUGH_FENCE: Ring = [[49.6, 984.15], [46.95, 988.4], [46.95, 997.6], [49.2, 999.6], [52.1, 999.6]];
+/** The porch on its north side: a flat black steel roof over three tables, fenced along the deck. */
+export const DOUGH_PORCH = { x0: 53, x1: 61.4, z0: 980.7 } as const;
+/** Its tables outside: x, z. */
+export const DOUGH_TABLES: readonly (readonly [number, number])[] = [[54.6, 982.3], [57.2, 982.3], [59.8, 982.3], [47.95, 989.9], [48.2, 995.8], [50.6, 995.9], [50.4, 998.2]];
 
 /** The steel trees on the Overlook: x, z and how wide the crown is. */
 export const TREES: readonly (readonly [number, number, number])[] = [
@@ -113,8 +136,8 @@ export const ROOF_ROUNDS: readonly (readonly number[])[] = [
   [21.7, 1013.7, 30.6, 1013.7, 30.6, 1022.7, 39.2, 1022.7, 39.2, 1032, 21.7, 1032, 21.7, 1013.7],
   [48.2, 1022.7, 48.2, 1043.5, 31.7, 1043.5, 31.7, 1031.4, 39.2, 1031.4, 39.2, 1022.7, 48.2, 1022.7],
   [18.3, 1046.6, 53, 1046.6, 53, 1057.3, 18.3, 1057.3, 18.3, 1046.6],
-  [45.8, 963.7, 65.5, 963.7, 65.5, 980.8, 48.5, 980.8, 48.5, 972.6, 45.8, 970.5, 45.8, 963.7],
-  [39.5, 983, 47.2, 983, 47.2, 1003.3, 39.5, 1003.3, 39.5, 983],
+  [45.8, 963.7, 65.5, 963.7, 65.5, 979.2, 48.5, 979.2, 48.5, 972.6, 45.8, 970.5, 45.8, 963.7],
+  [39.5, 983, 45.9, 983, 45.9, 998.2, 39.5, 998.2, 39.5, 983],
 ];
 
 /** The bow over Abercrombie & Fitch: four rows of bench steps going down from the deck toward the Strip, and the deck's edge behind them. */
