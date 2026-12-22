@@ -1,4 +1,4 @@
-// The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road past Encore: roads, curbs, sidewalks, medians, signals,
+// The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road to Sahara Avenue: roads, curbs, sidewalks, medians, signals,
 // lamps, the footbridges and the street furniture (stripStreet.ts). The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
 // stripBlocks' (another file). Half-mile tiles; the southern edge is S1's northern one (z 2300), so a lane runs on from one into the other.
 //
@@ -23,7 +23,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, crosswalks, curbLamps, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, clipAcross, crosswalks, curbLamps, curbSpots, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -35,6 +35,10 @@ export const STRIP_X = [-1200, -460, 440, 1300] as const;
  *  Mountain Road; and on past Desert Inn Road, Wynn and Encore. */
 export const STRIP_Z: ReadonlyArray<readonly [number, number]> = [[1450, S1_Z[0]], [600, 1450], [-500, 600], [-1420, -500], [-2200, -1420]];
 const COLUMN = ['west', 'boulevard', 'east'] as const;
+/** North of Encore the Boulevard bends away north-east, so the two rows to Sahara Avenue (z -3200) have their own columns. */
+const NORTH_X = [-1200, -300, 600, 1600, 2200] as const;
+const NORTH_Z: ReadonlyArray<readonly [number, number]> = [[-2800, -2200], [-3400, -2800]];
+const NORTH_COLUMN = ['west', 'middle', 'boulevard', 'east'] as const;
 
 export interface StripTile {
   id: string;
@@ -44,7 +48,13 @@ export interface StripTile {
   z1: number;
 }
 
-export const STRIP_TILES: readonly StripTile[] = STRIP_Z.flatMap(([z0, z1], row) => COLUMN.map((name, i) => ({ id: `strip-roads-${name}-${row + 1}`, x0: STRIP_X[i], x1: STRIP_X[i + 1], z0, z1 })));
+const row = (z: readonly [number, number], n: number, xs: readonly number[], names: readonly string[]): StripTile[] =>
+  names.map((name, i) => ({ id: `strip-roads-${name}-${n}`, x0: xs[i], x1: xs[i + 1], z0: z[0], z1: z[1] }));
+
+export const STRIP_TILES: readonly StripTile[] = [
+  ...STRIP_Z.flatMap((z, i) => row(z, i + 1, STRIP_X, COLUMN)),
+  ...NORTH_Z.flatMap((z, i) => row(z, STRIP_Z.length + i + 1, NORTH_X, NORTH_COLUMN)),
+];
 
 let loaded: Promise<Chunk[]> | null = null;
 const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
@@ -194,7 +204,10 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz), cx, cz);
+  // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
+  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
+  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), [...marked, ...mouths], cx, cz);
   yield 'street';
 
   plantLife(b, life);
@@ -205,9 +218,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const south = await registerS1(registry);
   const ids = STRIP_TILES.map((t) => t.id);
   if (registry.has(ids[0])) return [...south, ...ids];
-  const x0 = STRIP_X[0];
-  const x1 = STRIP_X[STRIP_X.length - 1];
-  await ensureTerrain({ minX: x0, minZ: Math.min(...STRIP_Z.map((z) => z[0])), maxX: x1, maxZ: S1_Z[0] });
+  await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: S1_Z[0] });
   const sets = await chunks();
   for (const tile of STRIP_TILES) {
     registry.add({
