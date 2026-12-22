@@ -349,14 +349,12 @@ export function drawDeck(b: WorldBuilder, k: Kit, ppl: PeopleLists, g: THREE.Gro
   }
   const rams: [number, number, number, number][] = [];
   for (const s of [-1, 1]) {
-    rams.push([OX + 62.5, 0, OZ + s * 6.5, Math.PI / 2]);
     for (const x of [17, 24]) {
       rams.push([OX + x, D, OZ + s * 5.5, s > 0 ? Math.PI : 0]);
       ramSolid(b, x, s * 5.5, 0, D);
     }
   }
   stand(g, STATUES.ram, rams);
-  stand(g, STATUES.pharaoh, [-1, 1].map((s) => [OX + 55.4, 0, OZ + s * 10.6, Math.PI / 2, 8.6 / 9] as const));
   stand(g, post, posts);
   stand(g, rope, ropes);
   const screens = [[36, 24, 1.9], [36, -24, 1.2], [-6, 20, 0.3], [-14, -14, 2.7], [-16.6, -46, 0.2], [9, -44, -0.3], [-40, 32, 1.2], [45, 6, -1.8]] as const;

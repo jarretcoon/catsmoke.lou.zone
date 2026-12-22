@@ -16,7 +16,8 @@ import '../world/mandalayPlaceCatalogs';
 import { makePaverTexture } from '../world/textures';
 import { wayIn } from './insideKit.ts';
 import { drawDeck, temple } from './insideLuxorDeck.ts';
-import { bar, casino, drawLobby, flushLevels, levels } from './insideLuxorLevels.ts';
+import { bar, casino, drawLobby, levels, visitors } from './insideLuxorLevels.ts';
+import { STATUES, stand } from './insideLuxorStatues.ts';
 import { TOP, drawPyramid, inclinators, solidPyramid } from './insideLuxorPyramid.ts';
 
 const { x: OX, z: OZ, half: HALF, deck: DECK } = LUXOR_ATRIUM;
@@ -63,13 +64,19 @@ CATALOGS['lux-beam'] ??= {
 /** All that is only drawn, shown while the camera is in the pyramid or in the way in. */
 function atrium(b: WorldBuilder): void {
   const g = new THREE.Group();
-  const k = new Kit();
+  const [k, up, deck] = [new Kit(), new Kit(), new THREE.Group()];
   const people: PeopleLists = { seated: [], standing: [] };
   drawPyramid(k);
   drawLobby(b, k, people);
-  drawDeck(b, k, people, g);
+  drawDeck(b, up, people, deck);
   bar(b, k, people);
-  flushLevels(g, k, people);
+  k.flush(g);
+  up.flush(deck);
+  g.add(deck);
+  visitors(b, g, people, deck);
+  // the statues before the casino's front
+  stand(g, STATUES.ram, [-1, 1].map((s) => [OX + 62.5, 0, OZ + s * 6.5, Math.PI / 2] as const));
+  stand(g, STATUES.pharaoh, [-1, 1].map((s) => [OX + 55.4, 0, OZ + s * 10.6, Math.PI / 2, 8.6 / 9] as const));
   inclinators(b, g);
   gated(b, g, OX - HALF, DRIVE + 2, OZ - HALF, OZ + HALF, 3);
   solidPyramid(b);

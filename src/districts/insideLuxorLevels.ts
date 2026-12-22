@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { LUXOR_ATRIUM } from '../gameplay/luxorAtrium.ts';
 import { CATALOGS } from '../shopCatalogs';
-import type { WorldBuilder } from '../world/builder';
+import { viewer, type WorldBuilder } from '../world/builder';
 import { stairs } from '../world/buildings';
 import { buildCasinoFloor } from '../world/casinos';
 import { hieroglyphTexture } from '../world/grandTextures';
@@ -355,9 +355,41 @@ export function bar(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
   b.shopSpots.push({ kind: 'bar', catalog: wallBarCatalog('Luxor'), position: new THREE.Vector3(OX + x + 5.4, 0, OZ - 3.6), end: new THREE.Vector3(OX + x + 5.4, 0, OZ + 3.6), radius: 2.2, label: 'Luxor Pyramid Bar', hint: 'a draft, a whiskey, a yard drink' });
 }
 
-/** Everything that is only drawn, and the people. */
-export function flushLevels(g: THREE.Group, k: Kit, ppl: PeopleLists): void {
-  k.flush(g);
-  buildPeople(g, 'sit', ppl.seated);
-  buildPeople(g, 'stand', ppl.standing);
+/** From this near the visitors have their full figure; farther off the light one. */
+const NEAR = 26;
+
+/**
+ * The visitors, in groups of one corner of a floor, so that a group out of view is not drawn at all; and what stands on the attractions level (`deck`), which
+ * nobody sees from under it.
+ */
+export function visitors(b: WorldBuilder, g: THREE.Group, ppl: PeopleLists, deck: THREE.Group): void {
+  type Who = PeopleLists['standing'][number];
+  const cells = new Map<string, { up: boolean; sit: Who[]; stand: Who[] }>();
+  for (const pose of ['sit', 'stand'] as const) for (const p of pose === 'sit' ? ppl.seated : ppl.standing) {
+    const up = (p.y ?? 0) >= D - 0.5;
+    const key = `${up}|${Math.floor((p.x - OX) / 28)}|${Math.floor((p.z - OZ) / 28)}`;
+    let c = cells.get(key);
+    if (!c) cells.set(key, (c = { up, sit: [], stand: [] }));
+    c[pose].push(p);
+  }
+  const groups = [...cells.values()].map(({ up, sit, stand }) => {
+    const all = [...sit, ...stand];
+    const [near, far] = [new THREE.Group(), new THREE.Group()];
+    for (const [lod, to] of [[1, near], [2, far]] as const) {
+      buildPeople(to, 'sit', sit, lod);
+      buildPeople(to, 'stand', stand, lod);
+      (up ? deck : g).add(to);
+    }
+    const mid = new THREE.Vector3(all.reduce((s, p) => s + p.x, 0) / all.length, up ? D : 0, all.reduce((s, p) => s + p.z, 0) / all.length);
+    return { near, far, mid, r: NEAR + Math.max(...all.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z))) };
+  });
+  b.every(() => {
+    if (!g.visible) return;
+    const c = viewer.cam;
+    deck.visible = c.y > D - 0.3 || c.x > OX + EDGE;
+    for (const p of groups) {
+      p.near.visible = c.distanceToSquared(p.mid) < p.r * p.r;
+      p.far.visible = !p.near.visible;
+    }
+  });
 }

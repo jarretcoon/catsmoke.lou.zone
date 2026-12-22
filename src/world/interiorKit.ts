@@ -756,10 +756,11 @@ function fillPeople(batch: CrowdBatch, list: Person[], pose: Pose): void {
   batch.touch(list.length);
 }
 
-export function buildPeople(group: THREE.Group, pose: Pose, list: Person[]): THREE.InstancedMesh | null {
+/** `lod`: the body they are drawn with, 1 as everywhere, 2 for people who are only ever seen from afar (humanKit.ts). */
+export function buildPeople(group: THREE.Group, pose: Pose, list: Person[], lod = 1): THREE.InstancedMesh | null {
   if (!list.length) return null;
   if (pose === 'sit') occupyStools(list); // a stool or chair with a drawn guest on it is taken
-  const batch = new CrowdBatch(1, list.length);
+  const batch = new CrowdBatch(lod, list.length);
   fillPeople(batch, list, pose);
   batch.mesh.computeBoundingSphere();
   batch.mesh.receiveShadow = false;
