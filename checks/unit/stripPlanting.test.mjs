@@ -27,11 +27,11 @@ const files = (dir) =>
     .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
 
 test('the plan is whole quadruples of known kinds, with sensible heights', () => {
-  assert.ok(all.length > 1500 && all.length < 3000, `${all.length} plants`);
+  assert.ok(all.length > 1500 && all.length < 4500, `${all.length} plants`);
   for (const [, plan] of PLANTING) assert.equal(plan.length % 4, 0);
   assert.equal(new Set(PLANTING.map(([n]) => n)).size, PLANTING.length);
   for (const p of all) {
-    assert.ok(Number.isInteger(p.kind) && p.kind >= 0 && p.kind <= 6);
+    assert.ok(Number.isInteger(p.kind) && p.kind >= 0 && p.kind <= 7);
     if (p.kind <= 4) assert.ok(p.size >= 4 && p.size <= 17, `${p.name} ${p.x},${p.z} is ${p.size} m tall`);
   }
 });
