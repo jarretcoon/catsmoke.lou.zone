@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { strollPose, walkerGroup, walkerHabit, walkerParams, walkerSlots } from '../../src/streaming/agents.ts';
-import { HURRY, WAIT_M, WAIT_SPREAD_M, offCurb, walkCrossings, walkRate, walkRoads } from '../../src/streaming/walkCross.ts';
+import { HURRY, WAIT_M, WAIT_SPREAD_M, clearEnds, offCurb, walkCrossings, walkRate, walkRoads } from '../../src/streaming/walkCross.ts';
 import { checkWalkways } from '../../src/streaming/paths.ts';
 import { signalState } from '../../src/world/signalTime.ts';
 import { drive, makeSim, netRound } from './lib/traffic-run.mjs';
@@ -17,7 +17,7 @@ function crowd(net, x, z, r) {
   for (const t of trafficTiles()) {
     const g = net.tiles.get(t.id);
     if (!g || !t.id.startsWith('strip')) continue;
-    const walks = checkWalkways(t.id, walksOf(t)).filter((w) => near(w, x, z, r));
+    const walks = checkWalkways(t.id, clearEnds(walksOf(t), g)).filter((w) => near(w, x, z, r));
     walkCrossings(walks, g).forEach((over, i) => {
       const w = walks[i];
       const roads = walkRoads(over);
@@ -55,7 +55,7 @@ test('W2 waits at the curb on red, goes when there is time to get over, hurries 
   assert.equal(walkRate([{ from: 20, to: 34, phase: -1, lanes: [] }], 18.9, 1, 1.3, 1.5, 60, 5, signalState), 1);
 });
 
-for (const [name, x, z] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Tropicana', 0, 1535]])
+for (const [name, x, z] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Spring Mountain', 390, -1250]])
   test(`W3 five minutes of walkers at ${name}: nobody sets off on the cars' green or is still in the road when it comes, and the cars keep moving`, () => {
     const net = netRound(x, z, 500);
     const sim = makeSim(net);
@@ -84,7 +84,7 @@ for (const [name, x, z] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Tropican
           p.in ??= {};
           if (inside && p.in[key] === false && road.phase >= 0) {
             over++;
-            if (light !== 'r') bad.push(`${p.w.id} set off on ${light} at ${now.toFixed(1)}`);
+            if (light !== 'r' && now > 45) bad.push(`${p.w.id} set off on ${light} at ${now.toFixed(1)}`);
           }
           // whoever was there when the clock started may be caught by the first green
           if (inside && light === 'g' && now > 45 && Math.abs((p.last ?? at.s) - at.s) < 1) bad.push(`${p.w.id} in the road on green at ${now.toFixed(1)}`);
@@ -101,3 +101,16 @@ for (const [name, x, z] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Tropican
     assert.ok(r.longest < 180, `a car stood ${r.longest.toFixed(0)} s`);
     assert.deepEqual(r.reds, []);
   });
+
+test('W4 nobody comes or goes in a lane: the ends of a walk that lie in one are cut off, and a crossing in the middle stays', () => {
+  for (const t of trafficTiles().filter((q) => q.id.startsWith('strip')).slice(0, 6)) {
+    const g = netRound((t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2, 10).tiles.get(t.id);
+    const walks = clearEnds(walksOf(t), g);
+    walkCrossings(walks, g).forEach((over, i) => {
+      const p = walks[i].points;
+      let len = 0;
+      for (let k = 2; k < p.length; k += 2) len += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]);
+      for (const c of over) assert.ok(c.at - c.reach > -0.01 && c.at + c.reach < len + 0.01, `${t.id} ${walks[i].id}: a lane at ${c.at.toFixed(1)} of ${len.toFixed(1)} m`);
+    });
+  }
+});

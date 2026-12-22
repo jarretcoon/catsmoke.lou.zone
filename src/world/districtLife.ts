@@ -20,7 +20,7 @@ import type { TileGraph } from '../streaming/laneGraph.ts';
 import { checkWalkways, pathNear } from '../streaming/paths.ts';
 import type { MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
-import { WAIT_M, WAIT_SPREAD_M, offCurb, walkCrossings, walkRate, walkRoads } from '../streaming/walkCross.ts';
+import { WAIT_M, WAIT_SPREAD_M, clearEnds, offCurb, walkCrossings, walkRate, walkRoads } from '../streaming/walkCross.ts';
 import type { WalkCrossing } from '../streaming/walkCross.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carPaintMaterial } from './carPaint';
@@ -117,7 +117,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   stats.pathsMs = clock() - built0;
   const id = b.def.id;
   const seed = b.def.seed ?? 0;
-  const walkways = checkWalkways(id, paths.walkways) as MetaWalkway[];
+  const walkways = checkWalkways(id, paths.traffic ? clearEnds(paths.walkways ?? [], paths.traffic) : paths.walkways) as MetaWalkway[];
   const fx = b.frame.x;
   const fy = b.frame.y;
   const fz = b.frame.z;

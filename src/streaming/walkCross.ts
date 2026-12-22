@@ -1,7 +1,7 @@
 // Where the walkers' paths cross the lanes of a tile, so that the traffic (trafficSim.ts) stops for somebody on foot.
 //
 // Rules of src/streaming/*: plain data and pure functions, sibling imports only, erasable TypeScript.
-import type { Foot, TileGraph } from './laneGraph.ts';
+import type { Foot, Seg, TileGraph } from './laneGraph.ts';
 
 export interface WalkPath {
   points: ReadonlyArray<number>;
@@ -21,45 +21,99 @@ export interface WalkCrossing {
 const MIN_SINE = 0.35;
 const HALF_LANE = 1.5;
 
+interface Cross {
+  seg: Seg;
+  s: number;
+  half: number;
+  at: number;
+  reach: number;
+}
+
+/** The lanes one path crosses, in the order of the path. */
+function crossed(w: { points: ReadonlyArray<number>; width: number; y?: number }, graph: TileGraph): Cross[] {
+  const found: Cross[] = [];
+  let s = 0;
+  for (let i = 0; i + 3 < w.points.length; i += 2) {
+    const ax = w.points[i];
+    const az = w.points[i + 1];
+    const ux = w.points[i + 2] - ax;
+    const uz = w.points[i + 3] - az;
+    const len = Math.hypot(ux, uz);
+    if (len < 1e-6) continue;
+    const x0 = Math.min(ax, ax + ux);
+    const x1 = Math.max(ax, ax + ux);
+    const z0 = Math.min(az, az + uz);
+    const z1 = Math.max(az, az + uz);
+    for (const g of graph.segs) {
+      if (g.closed || g.minX > x1 || g.maxX < x0 || g.minZ > z1 || g.maxZ < z0 || Math.abs(g.ys[0] - (w.y ?? g.ys[0])) > 2.5) continue;
+      for (let j = 0; j + 1 < g.cum.length; j++) {
+        const bx = g.pts[2 * j];
+        const bz = g.pts[2 * j + 1];
+        const vx = g.pts[2 * j + 2] - bx;
+        const vz = g.pts[2 * j + 3] - bz;
+        const l = Math.hypot(vx, vz);
+        const cross = ux * vz - uz * vx;
+        const sine = Math.abs(cross) / (len * l || 1);
+        if (sine < MIN_SINE) continue;
+        const t = ((bx - ax) * vz - (bz - az) * vx) / cross;
+        const q = ((bx - ax) * uz - (bz - az) * ux) / cross;
+        if (t < 0 || t >= 1 || q < 0 || q >= 1) continue;
+        found.push({ seg: g, s: g.cum[j] + q * l, half: w.width / 2 / sine, at: s + t * len, reach: HALF_LANE / sine });
+      }
+    }
+    s += len;
+  }
+  return found.sort((p, q) => p.at - q.at);
+}
+
 /** For each path the lanes it crosses, in the order of the path. The feet are added to the graph's segments. */
 export function walkCrossings(paths: ReadonlyArray<WalkPath>, graph: TileGraph): WalkCrossing[][] {
-  return paths.map((w) => {
-    const found: WalkCrossing[] = [];
-    let s = 0;
-    for (let i = 0; i + 3 < w.points.length; i += 2) {
-      const ax = w.points[i];
-      const az = w.points[i + 1];
-      const ux = w.points[i + 2] - ax;
-      const uz = w.points[i + 3] - az;
-      const len = Math.hypot(ux, uz);
-      if (len < 1e-6) continue;
-      const x0 = Math.min(ax, ax + ux);
-      const x1 = Math.max(ax, ax + ux);
-      const z0 = Math.min(az, az + uz);
-      const z1 = Math.max(az, az + uz);
-      for (const g of graph.segs) {
-        if (g.closed || g.minX > x1 || g.maxX < x0 || g.minZ > z1 || g.maxZ < z0 || Math.abs(g.ys[0] - w.y) > 2.5) continue;
-        for (let j = 0; j + 1 < g.cum.length; j++) {
-          const bx = g.pts[2 * j];
-          const bz = g.pts[2 * j + 1];
-          const vx = g.pts[2 * j + 2] - bx;
-          const vz = g.pts[2 * j + 3] - bz;
-          const l = Math.hypot(vx, vz);
-          const cross = ux * vz - uz * vx;
-          const sine = Math.abs(cross) / (len * l || 1);
-          if (sine < MIN_SINE) continue;
-          const t = ((bx - ax) * vz - (bz - az) * vx) / cross;
-          const q = ((bx - ax) * uz - (bz - az) * ux) / cross;
-          if (t < 0 || t >= 1 || q < 0 || q >= 1) continue;
-          const foot: Foot = { seg: g, s: g.cum[j] + q * l, half: w.width / 2 / sine, until: -1 };
-          g.feet.push(foot);
-          found.push({ foot, at: s + t * len, reach: HALF_LANE / sine });
-        }
-      }
-      s += len;
+  return paths.map((w) =>
+    crossed(w, graph).map(({ seg, s, half, at, reach }) => {
+      const foot: Foot = { seg, s, half, until: -1 };
+      seg.feet.push(foot);
+      return { foot, at, reach };
+    }),
+  );
+}
+
+/** Nobody comes or goes nearer to a lane than this (m), and a path shorter than `SHORT_M` is none. */
+const FOOTING_M = 1;
+const SHORT_M = 6;
+
+/** The paths without the bits at their ends that lie in a lane (a turning car's corner, mostly): people would come and go in front of the cars there. */
+export function clearEnds<T extends { points: ReadonlyArray<number>; width: number; y?: number }>(paths: ReadonlyArray<T>, graph: TileGraph): T[] {
+  const out: T[] = [];
+  for (const w of paths) {
+    const p = w.points;
+    let len = 0;
+    for (let i = 2; i + 1 < p.length; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    const over = crossed(w, graph);
+    let from = 0;
+    let to = len;
+    for (const c of over) if (c.at - c.reach < from + FOOTING_M) from = Math.max(from, c.at + c.reach);
+    for (let i = over.length - 1; i >= 0; i--) if (over[i].at + over[i].reach > to - FOOTING_M) to = Math.min(to, over[i].at - over[i].reach);
+    if (from === 0 && to === len) {
+      out.push(w);
+      continue;
     }
-    return found.sort((p, q) => p.at - q.at);
-  });
+    if (to - from < SHORT_M) continue;
+    const points: number[] = [];
+    let s = 0;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const l = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
+      const a = Math.max(0, from - s);
+      const b = Math.min(l, to - s);
+      if (b - a > 0.01) {
+        const put = (d: number): void => void points.push(p[i] + ((p[i + 2] - p[i]) * d) / l, p[i + 1] + ((p[i + 3] - p[i + 1]) * d) / l);
+        if (!points.length) put(a);
+        put(b);
+      }
+      s += l;
+    }
+    out.push({ ...w, points });
+  }
+  return out;
 }
 
 /** One road (or one side of a divided road) a walkers' path crosses, from curb to curb. */
