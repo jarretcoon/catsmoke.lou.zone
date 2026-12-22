@@ -22,6 +22,9 @@ export interface MapBase {
   paint(g: CanvasRenderingContext2D, k: number): void;
 }
 
+/** Floor plans of insides that are loaded, painted over the drawing in world metres: a district adds its own and takes it away again. */
+export const roomPlans = new Set<(g: CanvasRenderingContext2D) => void>();
+
 const NAMES: [string, number, number][] = [
   ['Welcome Sign', -8, 3644],
   ['Bellagio', -350, 290],
@@ -98,6 +101,7 @@ export function mapBase(data: RealMapData): MapBase {
         g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out
         g.stroke(path);
       }
+      for (const plan of roomPlans) plan(g);
     },
   };
 }
