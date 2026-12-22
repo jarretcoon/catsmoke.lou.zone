@@ -27,7 +27,7 @@ test('the title screen links each map to the other, and never sends a phone to t
 test('the title note says what the real-size map has and has not, in a line', () => {
   const { note } = mapSwitch('?map=real', false);
   assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
-  assert.match(note, /No bus yet/);
+  assert.match(note, /The Deuce and cabs run\./);
   assert.match(note, /still being built/);
   assert.match(note, /Some casinos, shops, food, rides and missions are open/);
   for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `the note says it is open: ${id}`);

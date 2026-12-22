@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. No bus yet.'
+      ? 'The new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. The Deuce and cabs run.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
