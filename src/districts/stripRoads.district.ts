@@ -14,7 +14,7 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
-import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
+import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
@@ -29,7 +29,8 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross } from './stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
-import { blades, crosswalks, curbLamps, curbSolids, curbSpots, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, curbLamps, curbSolids, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -180,7 +181,9 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
   const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
-  plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
+  // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
+  const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
+  plantLife(b, { ...life, walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings) });
   yield 'life';
 }
 
