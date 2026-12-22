@@ -279,6 +279,59 @@ export const DEAN_MARTIN_STORE: StorePlan = {
   sign: [-30, -28.2, 0],
 };
 
+/**
+ * The west front of the one on BLVD's roof, for as long as its room is there: the wall behind the painted windows is open under the awning (insides.ts), and
+ * these are its frames, the doors' posts, and the board over them on the inside. v is where the old wall stood.
+ */
+export function blvdFront(b: WorldBuilder): void {
+  const k = new Kit();
+  const metal = vcMat(0.35, 0.6);
+  const wall = vcMat(0.85);
+  const HALF = 6.5;
+  const TOP = 2.72;
+  const bar = (u0: number, u1: number, y0: number, y1: number, m = metal, color = 0x3a3d42, v0 = 0.02, v1 = 0.12): void => k.box(m, color, (u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2, u1 - u0, y1 - y0, v1 - v0);
+  for (const s of [-1, 1]) {
+    const from = DOOR / 2;
+    const step = (HALF - from) / 3;
+    for (let i = 0; i <= 3; i++) bar(s * (from + i * step) - 0.05, s * (from + i * step) + 0.05, 0.02, TOP);
+    const [a, c] = s < 0 ? [-HALF, -from] : [from, HALF];
+    bar(a, c, 0.02, 0.5, wall, STUCCO, 0.02, 0.3);
+    bar(a, c, 0.5, 0.56);
+    b.collider(a, c, 0, 0.3, 0, WALL, true);
+  }
+  bar(-HALF, HALF, TOP - 0.07, TOP);
+  bar(-HALF, HALF, TOP, 4.3, wall, STUCCO, 0.31, 0.36);
+  k.flush(b.root);
+}
+
+/** BLVD, 3747 Las Vegas Boulevard South, Suite 3-150: the west arm of the third floor, its doors on the roof deck over the Strip. */
+export const BLVD_PLAN: RoomPlan = {
+  name: 'In-N-Out (BLVD)',
+  x: 0,
+  z: 0.35,
+  width: 13,
+  depth: 18.7,
+  door: DOOR,
+  counter: 10.8,
+  tables: [
+    [3.2, 2.1, true],
+    [5.4, 2.1, true],
+    [-3.0, 2.1, false],
+    [3.2, 4.5, true],
+    [5.4, 4.5, true],
+    [-3.0, 4.5, true],
+    [3.2, 6.9, true],
+    [5.4, 6.9, true],
+    [-3.0, 6.9, true],
+  ],
+  aisle: 0.2,
+  lanes: [0.95, 3.3, 5.7, 8.1],
+  lineU: -5.4,
+  registers: [-5.4, -2.6, 0.5],
+  order: 0.5,
+  pickup: 4.2,
+};
+
 export const DEAN_MARTIN_PLAN: RoomPlan = {
   name: 'In-N-Out (Dean Martin Drive)',
   x: 0,

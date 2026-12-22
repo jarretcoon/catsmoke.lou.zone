@@ -206,7 +206,7 @@ async function walk(w) {
   const until = (id, s) => page.waitForFunction(([i, v]) => window.__game.world.streaming.loader.state(i) === v, [id, s], { timeout: 90000, polling: 200 });
   /** Whether it comes true within a few seconds (a busy machine draws few frames). */
   const soon = (fn, of) => page.waitForFunction(fn, of, { timeout: 8000, polling: 100 }).then(() => true, () => false);
-  const put = (x, z) => page.evaluate(([a, b]) => window.__game.catHolder.position.set(a, 0.1, b), [x, z]);
+  const put = (x, z, y = 0) => page.evaluate(([a, b, c]) => window.__game.catHolder.position.set(a, c + 0.1, b), [x, z, y]);
   /** What is in its rooms (a neighbour that loads or unloads meanwhile does not count). */
   const count = () =>
     page.evaluate((r) => {
@@ -269,7 +269,7 @@ async function walk(w) {
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
   const near = async () => {
-    await put(...w.from);
+    await put(...w.from, w.y);
     await until(w.id, 'loaded');
     await page.waitForTimeout(1500);
   };

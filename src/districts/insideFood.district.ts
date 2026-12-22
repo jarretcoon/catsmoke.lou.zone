@@ -1,12 +1,12 @@
 // Restaurants of the true-size map (src/gameplay/insides.ts says where): walk in, order, wait for the number, eat. Drawn in the old map's numbers, like every inside.
-import { INNOUT_DEAN_MARTIN, INNOUT_LINQ } from '../gameplay/insides.ts';
+import { INNOUT_BLVD, INNOUT_DEAN_MARTIN, INNOUT_LINQ } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import { placeOld } from '../gameplay/placed.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { innoutRoom, LINQ_PLAN } from '../world/innoutRoom';
-import { DEAN_MARTIN_PLAN, DEAN_MARTIN_STORE, innoutStore } from '../world/innoutStore';
+import { BLVD_PLAN, blvdFront, DEAN_MARTIN_PLAN, DEAN_MARTIN_STORE, innoutStore } from '../world/innoutStore';
 import { Kit } from '../world/interiorKit';
 import { inNOutFront } from '../world/linqInNOut';
 
@@ -23,6 +23,10 @@ function linqFront(b: WorldBuilder): void {
 
 function deanMartinRestaurant(b: WorldBuilder): void {
   b.restaurants.push(innoutRoom(b, DEAN_MARTIN_PLAN));
+}
+
+function blvdRestaurant(b: WorldBuilder): void {
+  b.restaurants.push(innoutRoom(b, BLVD_PLAN));
 }
 
 /** The building at Dean Martin Drive from outside: seen from the freeway and Tropicana, so it is there long before its room is. */
@@ -45,6 +49,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
   return [
     ...insideDistrict(registry, INNOUT_LINQ, [linqRestaurant, linqFront], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
     deanMartinStore(registry),
+    ...insideDistrict(registry, INNOUT_BLVD, [blvdRestaurant, blvdFront], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
     ...insideDistrict(registry, INNOUT_DEAN_MARTIN, [deanMartinRestaurant], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
   ];
 }

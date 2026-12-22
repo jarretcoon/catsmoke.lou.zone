@@ -19,6 +19,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-bellagio', x: -258, z: 323, glyph: '🎰', color: '#ffd24d', name: 'Bellagio door' },
   { inside: 'inside-abc-miracle-mile', x: 24, z: 632, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
+  { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
   { inside: 'inside-innout-deanmartin', x: -874.75, z: 1505.95, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
 ];
 

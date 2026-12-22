@@ -71,10 +71,20 @@ export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ fro
   [-1.5, 1.5, -0.7, 0.31, 0.06, 3.3], // the doorway
 ]);
 
+/**
+ * In-N-Out at BLVD, Suite 3-150: on the roof deck (heroBlvdPlan.ts DECK), in the west arm of the third floor. The deck stays as it is under the room, and the
+ * wall over the awning too.
+ */
+export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to: [15.4, 950.97], quarter: 1, y: 14.4 }), [
+  [-6.5, 6.5, 0.31, 19.2, 0.02, 4.6],
+  [-6.5, 6.5, -0.35, 0.31, 0.02, 2.72], // the front under the awning, doors and windows
+]);
+
 /** Every inside, one a line. */
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
   INNOUT_DEAN_MARTIN,
+  INNOUT_BLVD,
 ];
