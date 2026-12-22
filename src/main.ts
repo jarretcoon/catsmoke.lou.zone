@@ -3291,6 +3291,11 @@ startStats({
   },
 });
 
+// `?frames=1`, any build: each slow frame is written down with the district and object it was drawing (src/perfFrames.ts). Nothing is sent.
+if (new URLSearchParams(location.search).get('frames') === '1') {
+  void import('./perfFrames').then((m) => Object.assign(window, { __slowFrames: m.watchFrames(renderer, world.streaming.host) }));
+}
+
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
 if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
   // a lost context hands out no extensions: take it while the context is alive

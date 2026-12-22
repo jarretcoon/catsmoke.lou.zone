@@ -21,7 +21,7 @@ import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
-import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
@@ -159,7 +159,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   b.nightGlow(shopGlass, 0, 0.55);
   const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
-  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   yield 'frontage meshes';
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
   yield 'frontage colliders';

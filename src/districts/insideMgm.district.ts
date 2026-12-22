@@ -10,7 +10,7 @@ import { buildMGMRotunda, MGM } from '../world/mgmInterior';
 import { mat } from '../world/props';
 import { makePaverTexture } from '../world/textures';
 import { buildMgmCasino } from '../world/southStrip';
-import { wayIn } from './insideKit.ts';
+import { canopy, wayIn } from './insideKit.ts';
 
 function casino(b: WorldBuilder): void {
   // no south door here: on the old map it led to Tropicana Avenue, a wall away; the true building goes on there
@@ -27,6 +27,7 @@ function door(b: WorldBuilder): void {
   const paver = new THREE.MeshStandardMaterial({ map: makePaverTexture('#cfc6b4', '#aea38e'), roughness: 0.9 });
   paver.map!.repeat.set(2.4, 1.6);
   b.floor(35.8, MGM.door, 9.6, 6.4, paver, 0.036);
+  canopy(b, { side: 'west', outer: 40.7, at: MGM.door, reach: 11.1, width: 6.8, bottom: 4.75, name: 'MGM GRAND', sub: 'CASINO ENTRANCE', bg: '#0f3a26', fg: '#ffe08a', body: 0x0f3a26 });
   b.light(0xfff0c8, 12, 16, 41.8, 4, MGM.door, 0.9);
   for (const g of b.crowd.guards) g.kick = [34, MGM.door]; // he walks Lou out to the Strip side
 }
