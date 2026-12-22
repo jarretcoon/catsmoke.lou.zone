@@ -20,7 +20,7 @@ interface Pool {
   bar?: At;
 }
 
-const NEAR = { loadM: 110, keepM: 150 };
+const NEAR = { loadM: 80, keepM: 115 };
 /** The canvas of one pool: every resort has its own colour. */
 const CANVAS = [0x2a66cc, 0xd8483a, 0xe8b23a, 0x2f8f7f, 0xe07a3a, 0x7a4fa0] as const;
 const WHITE = 0xf4f1ea;
@@ -37,7 +37,7 @@ function lounger(k: Kit, cloth: number): void {
 
 function hut(b: DistrictBuilder, k: Kit, label: string, [wx, wz, yaw]: At, cloth: number): void {
   const [x, z] = [wx - b.frame.x, wz - b.frame.z];
-  const wood = vcMat(0.75);
+  const wood = vcMat(0.7);
   k.at(x, 0, z, yaw, () => {
     // the counter goes all round, he orders on the side of the water
     for (const [cx, cz, w, d] of [[0, 1, 4, 0.5], [0, -1, 4, 0.5], [-1.75, 0, 0.5, 1.5], [1.75, 0, 0.5, 1.5]] as const) {
@@ -48,7 +48,7 @@ function hut(b: DistrictBuilder, k: Kit, label: string, [wx, wz, yaw]: At, cloth
     k.add(new THREE.ConeGeometry(3.5, 1.5, 4), wood, 0xc8a46a, 0, 3.5, 0, Math.PI / 4);
     k.box(wood, cloth, 0, 2.68, 1.22, 4, 0.3, 0.05);
     // bottles on the back counter
-    for (let i = 0; i < 9; i++) k.cyl(vcMat(0.3), [0x2f6b3a, 0xc98a2e, 0xe8e2d4, 0x8a2a2a][i % 4], -1.4 + i * 0.35, 1.26, -1, 0.045, 0.05, 0.28, 6);
+    for (let i = 0; i < 9; i++) k.cyl(vcMat(0.7), [0x2f6b3a, 0xc98a2e, 0xe8e2d4, 0x8a2a2a][i % 4], -1.4 + i * 0.35, 1.26, -1, 0.045, 0.05, 0.28, 6);
   });
   const turned = Math.abs(Math.sin(yaw)) > 0.5;
   const [hw, hd] = turned ? [1.3, 2.1] : [2.1, 1.3];
@@ -68,8 +68,8 @@ function* build(b: DistrictBuilder, p: Pool): Generator<string> {
     k.at(x, 0, z, yaw, () => {
       lounger(k, i % 2 ? cloth : WHITE);
       if (i % 3 === 0) parasol(k, 1.05, 2.45, -0.6, 1.25, i % 2 ? WHITE : cloth);
-      if (i % 3 === 0) k.cyl(vcMat(0.6), 0x8a9096, 1.05, 0.65, -0.6, 0.03, 0.05, 1.3, 6);
-      else if (i % 3 === 1) k.cyl(vcMat(0.6), WHITE, 0.62, 0.22, -0.5, 0.2, 0.16, 0.44, 8);
+      if (i % 3 === 0) k.cyl(vcMat(0.7), 0x8a9096, 1.05, 0.65, -0.6, 0.03, 0.05, 1.3, 6);
+      else if (i % 3 === 1) k.cyl(vcMat(0.7), WHITE, 0.62, 0.22, -0.5, 0.2, 0.16, 0.44, 8);
     });
     b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 0.42, false);
     b.seat({ kind: 'lounger', x, y: 0, z, h: 0.42, yaw });
