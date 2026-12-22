@@ -168,6 +168,19 @@ Object.assign(CATALOGS, {
       food('wbp-olives', 'Warm Olives', 'Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🫒'),
     ],
   },
+  // ---------------------------------------------------------------- the Fontainebleau's tall room
+  'fb-bleau-bar': {
+    title: 'Bleau Bar',
+    sub: 'Under the gold rods',
+    greeting: 'Sit anywhere. Do not bat at the crystals.',
+    bye: 'Mind the chandelier',
+    items: [
+      drink('fbb-martini', 'Midnight Martini', 'Very cold, very blue. 🍹 for 2 min.', 24, 120, {}, 'NEW'),
+      drink('fbb-gold', 'Gold Leaf Old Fashioned', 'There is real gold in it. 🍹 for 2 min.', 28, 120),
+      drink('fbb-soda', 'Yuzu Soda (no booze)', 'Sour and bright. 🍹 for 40 s.', 12, 40),
+      food('fbb-nuts', 'Warm Nuts', 'Tips ×1.15 for 2 min.', 12, 1.15, 1, 120, '🥜'),
+    ],
+  },
   // ---------------------------------------------------------------- the hall to the Flamingo's garden
   'flamingo-gifts': {
     title: 'Flamingo Gifts',

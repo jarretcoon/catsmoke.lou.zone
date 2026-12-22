@@ -28,7 +28,7 @@ const STANDS_IN = {
   'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428', 'way/310585854'], roof: 12, front: [3, 4], raised: [0] },
   // (the hall to the garden runs on under the towers; the garden's passage starts at the towers' north wall)
   'inside-flamingo-garden': { of: ['way/115766957', 'way/310585854', 'way/115766962'], roof: 8, front: [1] },
-  'inside-fontainebleau': { of: ['way/134068317', 'way/134068318', 'way/543641007'], roof: 28, front: [1, 2] },
+  'inside-fontainebleau': { of: ['way/134068317', 'way/134068318', 'way/543641007'], roof: 28, front: [1, 2, 5] },
   'inside-resorts': { of: ['way/972129019'], roof: 22, front: [1, 2], raised: [0] },
   'inside-slots': { of: ['way/180250495'], roof: 8, front: [1] },
   'inside-fashion': { of: ['way/180584255', 'way/1421449927'], roof: 18, front: [1] },

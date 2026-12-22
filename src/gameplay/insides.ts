@@ -255,6 +255,9 @@ export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -
   [29.95, 46.1, -792.1, -737.9, -0.3, 12.9],
   [12.8, 30, -769, -761, -0.3, 6.3],
   [24, 30, -788.4, -782.6, -0.3, 5.3],
+  [21.4, 29.9, -761, -737.3, -0.3, 6.3], // to the tall room with the Bleau Bar and the south lobby
+  [8, 66, -737.3, -704, -0.3, 16.4],
+  [-9.4, 8, -726, -719, -0.3, 6.3], // its own door at the corner
 ]);
 
 /** Resorts World: the casino behind the base's front on the Boulevard side; the north doors reach the slanted front through a hall. */
