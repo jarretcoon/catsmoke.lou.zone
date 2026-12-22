@@ -1,6 +1,7 @@
 // The woods on the Wynn's hill as they are seen from the Boulevard: pines with crowns in dark, ragged clouds of needles, lighter leaf trees between them, and
 // here and there a weeping cedar that hangs like a grey curtain. A handful of shapes, drawn many times over, each turned and stretched its own way.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { rng } from '../world/buildingGen.ts';
 
@@ -59,7 +60,10 @@ const done = (s: Shape): THREE.BufferGeometry => {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, 3));
-  return g;
+  // a corner that faces share is worked out once, not once a face: these are drawn hundreds of times
+  const m = mergeVertices(g, 1e-4);
+  g.dispose();
+  return m;
 };
 
 const trunk = (s: Shape, h: number, r: number, lean: number): void => {

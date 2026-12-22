@@ -19,7 +19,7 @@ const POND: readonly Pt[] = [
   [384.2, -1212.6], [386.1, -1210.4], [384.2, -1207.3], [380.8, -1206.6], [378.1, -1204.2], [374.7, -1203.9],
 ];
 const WATER_Y = 0.06;
-const GREEN = 0x0b4d33;
+const GREEN = 0x16703a;
 const ROCKS = [0x8d6f5e, 0xa07f6b, 0x7a6257, 0xab8a72, 0x6f5a50] as const;
 const WET = 0x6e5547;
 /** The round steps: their middle, and each step's radius, foot and top. */
@@ -89,12 +89,13 @@ function rocks(b: DistrictBuilder): void {
   }
   // stones round the pond, but for the bridge and the hill
   edging(b, k, POND, ROCKS, 83, [0.9, 2], (x, z) => x > 416 || (Math.abs(x - BRIDGE.x) < BRIDGE.half + 0.7 && z < -1229));
+  k.add(ribbon([...POND, POND[0]], 2.2, 0.018, 2.4), stoneMat(), 0x6b5d50); // earth and gravel under them
   k.flush(b.root);
   b.collider(cx - 6, 436, cz - 9, -1226, 0, 14, true);
   // the name, dark on the wet rock of the second step
   const name = written('Wynn', 4.6, 2, 0.05);
   const ink = new THREE.MeshStandardMaterial({ color: 0x1c100c, roughness: 0.4 });
-  const front = STEPS[1].r + 0.62;
+  const front = STEPS[1].r + 0.75;
   const p = name.face.getAttribute('position');
   for (let i = 0; i < p.count; i++) {
     const a = p.getX(i) / front; // it bends with the step
@@ -125,7 +126,7 @@ function water(b: DistrictBuilder): void {
   // the shelves of the steps hold water too
   const shelf = (r: number, x: number, z: number, y: number): THREE.BufferGeometry => new THREE.CircleGeometry(r, 20, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(x, y, z);
   const sh = new Kit();
-  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) sh.add(shelf(r, x, z, y), vcMat(0.12, 0.2), 0x3f8a74);
+  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) sh.add(shelf(r, x, z, y), vcMat(0.12, 0.2), 0x4f9468);
   sh.flush(b.root);
   // lamps under the water at night
   const glow = new THREE.Color(0x0c5a44);
