@@ -6,6 +6,7 @@ import { along, createLaneNet } from '../../src/streaming/laneGraph.ts';
 import { walkCrossings } from '../../src/streaming/walkCross.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { signalPhases } from '../../src/world/roadgen/signals.ts';
+import { SIGNAL_CYCLE_S } from '../../src/world/signalTime.ts';
 import { drive, hit, makeSim, netRound, signal } from './lib/traffic-run.mjs';
 import { graphOf, trafficTiles } from './lib/traffic-tiles.mjs';
 
@@ -256,7 +257,33 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
       phase.set(n, e.phase);
     }
   }
-  console.log(`    ${apart} pairs of crossing lanes kept apart, ${phase.size} lamps`);
+  // a lane that only turns left goes on its arrow, and nothing that comes toward it has green meanwhile
+  let arrows = 0;
+  const met = [];
+  const ways = new Map(trafficTiles().flatMap((t) => t.chunks.flatMap((c) => c.ways.map((w) => [`way/${w.id}`, w]))));
+  for (const t of trafficTiles()) {
+    for (const s of graphOf(t).segs) {
+      if (!s.link) continue;
+      const stop = (q) => { for (let p = q.prev[0], d = 0; p && d < 60; d += p.len, p = p.prev[0]) if (p.lights.length) return { p, l: p.lights.at(-1) }; return null; };
+      const mine = stop(s);
+      if (!mine) continue;
+      const [, id, k] = /^(way\/\d+).*lane\+(\d+)/.exec(mine.p.id) ?? [];
+      const says = ways.get(id)?.tags['turn:lanes']?.split('|').reverse();
+      const n = says && !ways.get(id).cls.endsWith('_link') && ways.get(id).tags.oneway === 'yes' && Number(ways.get(id).tags.lanes) === says.length ? says[k] : null;
+      if (n === 'left' && mine.p.id.startsWith(s.prev[0].id.split('@')[0])) {
+        assert.ok(mine.l.stage % 2, `${mine.p.id} turns left on stage ${mine.l.stage}`);
+        arrows++;
+      }
+      if (!(mine.l.stage % 2)) continue;
+      for (const m of s.conflicts) {
+        const its = m.link ? stop(m) : null;
+        if (!its || its.l.phase !== mine.l.phase || (its.p.pts.at(-2) - its.p.pts.at(-4)) * (mine.p.pts.at(-2) - mine.p.pts.at(-4)) + (its.p.pts.at(-1) - its.p.pts.at(-3)) * (mine.p.pts.at(-1) - mine.p.pts.at(-3)) > 0) continue;
+        for (let u = 0; u < SIGNAL_CYCLE_S; u++) if (signal(mine.l.phase, u, mine.l.stage) === 'g' && signal(its.l.phase, u, its.l.stage) === 'g') { met.push(`${s.id} | ${m.id}`); break; }
+      }
+    }
+  }
+  console.log(`    ${apart} pairs of crossing lanes kept apart, ${phase.size} lamps, ${arrows} left turns on an arrow`);
+  assert.deepEqual(met, []);
   assert.deepEqual(clash, []);
   assert.ok(apart > 1000 && phase.size > 100);
 });

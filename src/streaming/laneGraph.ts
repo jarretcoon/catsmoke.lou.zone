@@ -819,7 +819,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
           if (far(-a.step) > far(a.step)) continue;
         }
         const list = lightsOn.get(e.lane) ?? [];
-        list.push({ s: e.s, phase, stage: input.signals.stage(node, a.dx, a.dz, /^(slight_|sharp_)?left$/.test(says[k]?.trim() ?? '')) });
+        list.push({ s: e.s, phase, stage: input.signals.stage(node, e.dx, e.dz, /^(slight_|sharp_)?left$/.test(says[k]?.trim() ?? '')) });
         lightsOn.set(e.lane, list);
       }
     }
@@ -899,6 +899,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
   const spent = sweepTurns(links, input.id, over, stands);
   unswing(links, input.id, stands);
+  abreast(links);
   segs.push(...links);
 
   // ---- lanes that stop short of the next one (the generator drops stretches under 6 m)
@@ -1120,6 +1121,65 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
   }
   for (let i = links.length - 1; i >= 0; i--) if (gone.has(links[i])) links.splice(i, 1);
   return spent;
+}
+
+/**
+ * Lanes that turn together into lanes beside each other keep their distance all the way round, so that their cars turn side by side: where two of them come
+ * too close, the outer one is drawn along the inner one.
+ */
+function abreast(links: readonly Seg[]): void {
+  const inward = (l: Lane | null | undefined, turn: number): Lane | null | undefined => (turn < 0 ? l?.left : l?.right);
+  const by = new Map<Lane, Seg[]>();
+  for (const l of links) {
+    const from = l.prev[0]?.lane;
+    if (l.turn !== 0 && from) by.set(from, [...(by.get(from) ?? []), l]);
+  }
+  const done = new Set<Seg>();
+  const shape = (outer: Seg): void => {
+    if (done.has(outer)) return;
+    done.add(outer);
+    const beside = inward(outer.prev[0].lane, outer.turn);
+    const to = outer.next[0]?.lane;
+    const inner = beside && (by.get(beside) ?? []).find((l) => l.turn === outer.turn && l !== outer && l.next[0]?.lane && to && inward(to, outer.turn) === l.next[0].lane);
+    if (!inner) return;
+    shape(inner);
+    if (!touching(outer.pts, inner.pts, CLASH_M)) return;
+    // the outer way's two ends as the inner way sees them: so far on, so far out; in between the one goes over into the other
+    const o = spot();
+    const end = (s: number, x: number, z: number): [number, number] => {
+      along(inner.pts, inner.cum, s, o);
+      return [(x - o.x) * o.dx + (z - o.z) * o.dz, (z - o.z) * o.dx - (x - o.x) * o.dz];
+    };
+    const n = outer.pts.length;
+    const a = end(0, outer.pts[0], outer.pts[1]);
+    const b = end(inner.len, outer.pts[n - 2], outer.pts[n - 1]);
+    if (Math.sign(a[1]) !== Math.sign(b[1]) || Math.min(Math.abs(a[1]), Math.abs(b[1])) < CLASH_M || Math.max(Math.abs(a[0]), Math.abs(b[0]), Math.abs(a[1]), Math.abs(b[1])) > 9) return;
+    const pts: number[] = [];
+    const steps = 18;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      along(inner.pts, inner.cum, inner.len * t, o);
+      const f = t * t * (3 - 2 * t);
+      const on = a[0] + (b[0] - a[0]) * f;
+      const out = a[1] + (b[1] - a[1]) * f;
+      pts.push(o.x + o.dx * on - o.dz * out, o.z + o.dz * on + o.dx * out);
+    }
+    if (touching(pts, inner.pts, CLASH_M)) return;
+    const cum = cumOf(pts);
+    const ya = outer.ys[0];
+    const yb = outer.ys[outer.ys.length - 1];
+    const g = makeSeg(outer.id, outer.tile, pts, cum.map((v) => ya + ((yb - ya) * v) / (cum[cum.length - 1] || 1)), null, 0, true, outer.prev[0].lane!);
+    outer.pts = g.pts;
+    outer.cum = g.cum;
+    outer.ys = g.ys;
+    outer.len = g.len;
+    outer.minX = g.minX;
+    outer.maxX = g.maxX;
+    outer.minZ = g.minZ;
+    outer.maxZ = g.maxZ;
+    outer.speed = cornerSpeed(pts, outer.prev[0].speed);
+  };
+  for (const l of links) if (l.turn !== 0) shape(l);
 }
 
 /**
