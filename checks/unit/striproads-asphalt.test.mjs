@@ -63,7 +63,8 @@ test('every traffic lane has asphalt under it and nothing paved over it', () => 
           samples++;
           const paved = over(x, z);
           // some level of asphalt here must be open to the sky (a road on a bridge over this one has its own level)
-          const open = road(x, z).some((y) => !paved.some((o) => o > y + 0.02 && o < y + 0.6));
+          // (the blocks' paving lies 3 cm under the road's own height, so asphalt any lower is buried)
+          const open = road(x, z).some((y) => y > R.y(x, z) - 0.03 && !paved.some((o) => o > y + 0.02 && o < y + 0.6));
           if (!open) {
             const was = bad.get(lane.id) ?? { n: 0, at: `${Math.round(x)},${Math.round(z)}` };
             was.n++;

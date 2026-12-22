@@ -39,6 +39,10 @@ export function oneOwner(first: Chunk[], then: Chunk[]): Chunk[] {
 /** How far past its own edges a tile reads the map. */
 const REACH = 250;
 
+/** Tunnels and open cuttings are left out of these tiles: the ground lies over them here, and the generator ramps every road that joins one down
+ *  towards it, which buried the Boulevard at Harmon (the real one is flat). */
+const below = (w: Chunk['ways'][number]) => w.tags.tunnel === 'yes' || w.tags.tunnel === 'culvert' || w.tags.cutting === 'yes';
+
 /** The part of the chunks within reach of a tile. The road generator's cost grows with the square of what it is given: all of the south data was
  *  seconds a tile (a freeze each time one streamed in), this is tens of milliseconds, with the same roads out. */
 export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
@@ -47,5 +51,5 @@ export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
   const z0 = tile.z0 - REACH;
   const z1 = tile.z1 + REACH;
   const reaches = (pts: ReadonlyArray<readonly [number, number]>) => pts.some(([x]) => x >= x0) && pts.some(([x]) => x <= x1) && pts.some(([, z]) => z >= z0) && pts.some(([, z]) => z <= z1);
-  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
+  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !below(w) && reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
 }
