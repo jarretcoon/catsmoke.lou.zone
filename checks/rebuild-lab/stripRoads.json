@@ -1,0 +1,16 @@
+{
+  "_note": "Strip road views for scripts/rebuild-lab.mjs: world metres (x east, y up, z south); Tropicana Avenue at z 1560, the Boulevard at x -26, Mandalay Bay Rd at z 2373.",
+  "views": [
+    {"id":"strip-aerial-trop","time":"day","at":[-20,150,1800],"look":[-15,0,1560],"fov":60},
+    {"id":"strip-aerial-trop-night","time":"night","at":[-20,150,1800],"look":[-15,0,1560],"fov":60},
+    {"id":"strip-street-trop-south","time":"day","at":[-18,2.4,1700],"look":[-22,6,1630],"fov":62},
+    {"id":"strip-street-trop-north","time":"day","at":[-14,2.4,1400],"look":[-20,6,1480],"fov":62},
+    {"id":"strip-trop-corner","time":"day","at":[-62,2,1530],"look":[-112,5,1536],"fov":66},
+    {"id":"strip-trop-deck","time":"day","at":[-40,8.2,1477],"look":[12,7,1477],"fov":66},
+    {"id":"strip-east-bridge","time":"day","at":[50,2,1565],"look":[90,6,1540],"fov":66},
+    {"id":"strip-south-bridge-night","time":"night","at":[-14,2.4,1690],"look":[-26,6,1630],"fov":62},
+    {"id":"strip-join-s1","time":"day","at":[-20,40,2390],"look":[-22,0,2240],"fov":60},
+    {"id":"strip-aerial-west","time":"day","at":[-750,220,2150],"look":[-750,0,1750],"fov":60},
+    {"id":"strip-aerial-east","time":"day","at":[500,220,2250],"look":[500,0,1850],"fov":60}
+  ]
+}
