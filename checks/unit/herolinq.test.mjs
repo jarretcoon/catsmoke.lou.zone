@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import { CABINS, CASINO_ID, CHAYO_ID, HUB_Y, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID } from '../../src/districts/heroLinqFacts.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
-import { FLY, FOUNTAIN, IN_N_OUT, PYLON, SHOPS, WALK } from '../../src/districts/heroLinqPlan.ts';
+import { FLY, FOUNTAIN, IN_N_OUT, lineAt, PYLON, SHOPS, WALK } from '../../src/districts/heroLinqPlan.ts';
+import { treeSpots } from '../../src/districts/heroLinqTrees.ts';
 
 test('H1 the High Roller is 550 ft tall and 520 ft across, with 28 cabins, clear of the ground', () => {
   assert.ok(Math.abs(TOP_M - 550 * 0.3048) < 0.1);
@@ -87,6 +88,40 @@ test('H5 both rides take him there and let him off on open ground, without a jum
   b.root.traverse((o) => (vertices += (o.geometry?.getAttribute('position')?.count ?? 0)));
   console.log(`hero-linq: ${vertices} vertices`);
   assert.ok(vertices < 330000, `${vertices} vertices`);
+});
+
+test('H7 the trees leave the walk, the doors, the lamps and the zipline free', () => {
+  const trees = treeSpots();
+  assert.ok(trees.length >= 45, `${trees.length} trees`);
+  const tall = { date: 8.5, fan: 13, leafy: 6.4 };
+  const bad = [];
+  for (const { x, z, kind } of trees) {
+    if (!inWalk(x, z)) bad.push(`${kind} at ${x}, ${z.toFixed(1)} is not on the walk`);
+    for (const s of SHOPS.filter((t) => t.enter)) if (Math.abs((s.x0 + s.x1) / 2 - x) < 5 && Math.abs(s.z - z) < 7) bad.push(`${kind} at ${x} stands before ${s.name}`);
+    // whoever hangs on the nearest wire passes 1.5 m over the crown or 4 m beside it
+    for (let i = 0; i < FLY.lines; i++) {
+      for (let t = 0; t <= 1; t += 0.002) {
+        const [px, py, pz] = lineAt(i, t);
+        if (Math.hypot(px - x, pz - z) < 4 && py - 2.6 < tall[kind] + 1.5) bad.push(`${kind} at ${x}, ${z.toFixed(1)}: line ${i} passes at ${(py - 2.6).toFixed(1)} m`);
+      }
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
+});
+
+test('H8 its paints share their GPU programs, and nothing on them lacks the colours that program reads', async () => {
+  const { builders } = await solidsOf(['heroLinq']);
+  const kinds = new Set();
+  const bare = [];
+  builders.get('hero-linq').root.traverse((o) => {
+    if (!o.isMesh || !o.material.isMeshStandardMaterial) return;
+    const m = o.material;
+    if (!m.customProgramCacheKey().startsWith('linq-')) return;
+    kinds.add([m.side, m.transparent, m.alphaTest > 0, !!m.emissiveMap, !!o.isInstancedMesh].join());
+    if (!m.map || !o.geometry.getAttribute('color') || (o.isInstancedMesh && !o.instanceColor)) bare.push(o.name || m.type);
+  });
+  assert.ok(kinds.size > 0 && kinds.size <= 4, `${kinds.size} programs: ${[...kinds].join(' | ')}`);
+  assert.deepEqual(bare, []);
 });
 
 test('H6 nothing solid of ours stands before the In-N-Out on the Promenade: its door is where the restaurant takes the wall out', async () => {
