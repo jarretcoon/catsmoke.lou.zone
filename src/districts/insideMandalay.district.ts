@@ -7,9 +7,10 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { buildMandalayWalkIn } from '../world/mandalayInterior';
 import { wayIn } from './insideKit.ts';
+import { restaurantRow, rowShell } from './insideMandalayRow.ts';
 
 function casino(b: WorldBuilder): void {
-  buildMandalayWalkIn(b, { indoors: true, entrance: { side: 'east', at: 662, width: 6 }, extraEntrances: [], guard: { kick: [-36, 662] }, tourists: [{ pts: [[-44, 662], [-66, 662], [-66, 690]], prop: 'camera' }, { pts: [[-76, 656], [-76, 662], [-56, 662]], prop: 'yard-drink' }] }, true);
+  buildMandalayWalkIn(b, { indoors: true, entrance: { side: 'east', at: 662, width: 6 }, extraEntrances: [{ side: 'west', at: 662, width: 6, inner: true }], guard: { kick: [-36, 662] }, tourists: [{ pts: [[-44, 662], [-66, 662], [-66, 690]], prop: 'camera' }, { pts: [[-76, 656], [-76, 662], [-56, 662]], prop: 'yard-drink' }] }, true);
 }
 
 function door(b: WorldBuilder): void {
@@ -18,5 +19,5 @@ function door(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, MANDALAY, [casino, door], { vertices: 110000, geometryMB: 6, canvasMB: 60 });
+  return insideDistrict(registry, MANDALAY, [casino, door, rowShell, restaurantRow], { vertices: 190000, geometryMB: 6, canvasMB: 60 });
 }
