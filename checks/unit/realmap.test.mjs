@@ -12,7 +12,10 @@ test('only ?map=real turns the true-size map on', () => {
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
-  assert.deepEqual(REAL_PLACES.map((p) => p.id), ['sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'townsquare']);
+  assert.deepEqual(REAL_PLACES.map((p) => p.id), [
+    'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
+    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'townsquare',
+  ]);
   for (const p of REAL_PLACES) {
     const d = Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]);
     assert.ok(d > 4 && d < 20, `${p.id}: car ${d.toFixed(1)} m from Lou`);
@@ -39,11 +42,13 @@ test('the stuck button takes him to the place nearest him', () => {
 });
 
 test('no start car, and not Lou, stands in a road: a parked car in a lane stops whoever drives there', () => {
-  const dir = new URL('../../data/osm/chunks/south/', import.meta.url);
-  const roads = readdirSync(dir)
-    .filter((f) => /^e[+-]/.test(f))
-    .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir))).ways)
-    .filter((w) => w.k === 'road');
+  const roads = ['south', 'strip'].flatMap((area) => {
+    const dir = new URL(`../../data/osm/chunks/${area}/`, import.meta.url);
+    return readdirSync(dir)
+      .filter((f) => /^e[+-]/.test(f))
+      .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir))).ways)
+      .filter((w) => w.k === 'road');
+  });
   /** Metres to the nearest carriageway edge, a lane taken as 3.6 m. */
   const clear = (x, z) => {
     let best = Infinity;
