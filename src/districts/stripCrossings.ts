@@ -220,7 +220,7 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
     const points: number[] = [];
     for (const [x, z] of row) if (!points.length || Math.hypot(x + ox - points[points.length - 2], z + oz - points[points.length - 1]) > 0.3) points.push(Math.round((x + ox) * 1000) / 1000, Math.round((z + oz) * 1000) / 1000);
     const big = /^(primary|trunk)/.test(first.way.cls);
-    out.push({ id: `cross/${name}`, kind: 'crosswalk', points, width: 3, y: yAt(points[0], points[1]), density: big ? 9 : 5, flow: 0 });
+    out.push({ id: `cross/${name}`, kind: 'crosswalk', points, width: 3, y: yAt(points[0], points[1]), density: big ? 14 : 7, flow: 0 });
   }
   return out;
 }
