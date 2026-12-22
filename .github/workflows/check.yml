@@ -42,9 +42,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2 # a pull request checks out its merge commit, whose first parent is the base
+          # src is read, not run: which district loads a changed file decides the lab views
           sparse-checkout: |
             scripts
             checks
+            src
 
       - uses: actions/setup-node@v7
         with:

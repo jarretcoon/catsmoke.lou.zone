@@ -23,11 +23,13 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import type { PropDef } from '../chaos';
+import type { RestaurantDef } from '../world/food';
 import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
-import { weldSteps } from './weld.ts';
+import { lods, weldSteps } from './weld.ts';
+import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
 import type { DistrictHost } from './loader.ts';
@@ -44,6 +46,10 @@ export interface HostOptions {
   lightPool: () => { rebind(): void } | null;
   /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
   batchFar?: boolean;
+  /** Parts under this many m2 are shown only near (farLite.ts); 0 or not given: always. */
+  smallPartsM2?: number;
+  /** Whether a district arriving now is near enough to show them. */
+  near?: (def: DistrictDef<DistrictBuilder>) => boolean;
   /** Read live: Lou has VIP, so the ropes of a district that loads now are already down. */
   vipOpen?: () => boolean;
   /** Rooms that open in other districts' buildings (src/gameplay/openings.ts). */
@@ -65,6 +71,12 @@ export interface GameHooks {
   crowd: { join(p: PeopleSet): void; leave(p: PeopleSet): void };
   /** What Lou can knock over (chaos.ts PropPhysics). Districts in the world before the game attached are already in it (`world.props`). */
   props: { register(defs: PropDef[]): void; unregister(defs: readonly PropDef[]): void };
+}
+
+/** Who works, queues and eats in a restaurant, and Lou's order there (src/restaurants.ts). */
+export interface RestaurantHooks {
+  join(def: RestaurantDef): void;
+  leave(def: RestaurantDef): void;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -132,10 +144,16 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
   attach(gpu: GpuHandle | null): void;
   /** The game's own lists, once they exist: from now on people and props join them with their district and leave with it. */
   attachGame(game: GameHooks): void;
+  /** The restaurants (src/restaurants.ts), once they exist: a district's joins them with it and leaves with it. */
+  attachRestaurants(r: RestaurantHooks): void;
   prepStats(): PrepStats;
   resetPrepStats(): void;
   /** Districts that are in the world right now. */
   mountedCount(): number;
+  /** Shows or leaves out a district's small parts; the size not shown is taken off the GPU. */
+  showSmall(id: string, on: boolean): void;
+  /** The districts that have small parts, and whether they are shown. */
+  smallState(): Map<string, boolean>;
   /** Builds a district to the end without putting it in the world (the purity check); the caller frees it with `abort`. */
   buildDetached(def: DistrictDef<DistrictBuilder>): DistrictBuilder;
   /** What three.js's uuid draws are sent to while a district builds: a counter by default; the purity check passes real entropy. */
@@ -186,8 +204,22 @@ const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, l
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
   let game: GameHooks | null = null;
+  let diners: RestaurantHooks | null = null;
   const preps = new WeakMap<DistrictBuilder, Prep>();
   const batched = new WeakMap<DistrictBuilder, FarBatch>();
+  const smalls = new Map<string, { meshes: THREE.Mesh[]; on: boolean }>();
+  const show = (meshes: THREE.Mesh[], on: boolean): void => {
+    const off = new Set<THREE.BufferGeometry>();
+    for (const m of meshes) {
+      const lod = lods.get(m);
+      if (!lod) m.layers.mask = on ? 1 : 0; // a whole small mesh: out of every camera, its own `visible` left to its district
+      else {
+        m.geometry = on ? lod.full : lod.far;
+        off.add(on ? lod.far : lod.full);
+      }
+    }
+    for (const g of off) g.dispose(); // its GPU buffers; they are made again when it is shown
+  };
   let gpu: GpuHandle | null = null;
   let prep: PrepStats = emptyPrep();
   let log: DistrictPrepRow[] = [];
@@ -360,7 +392,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         return false;
       }
       if (p.phase === 'weld') {
-        p.welding ??= weldSteps(b.mount, b.res);
+        p.welding ??= weldSteps(b.mount, b.res, o.smallPartsM2 ? trimSmall(o.smallPartsM2) : undefined);
         const from = realNow();
         let done = false;
         do {
@@ -406,10 +438,20 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         b.mount.updateMatrixWorld(true);
       });
       mounted.set(def.id, { merged, b });
+      const small: THREE.Mesh[] = [];
+      b.mount.traverse((x) => {
+        if (lods.has(x) || x.userData.small) small.push(x as THREE.Mesh);
+      });
+      if (small.length) {
+        const on = o.near?.(def) ?? true;
+        show(small, on);
+        smalls.set(def.id, { meshes: small, on });
+      }
       if (game) {
         game.crowd.join(b.people);
         if (b.props.length) game.props.register(b.props);
       }
+      for (const r of b.restaurants) diners?.join(r);
       o.openings?.()?.mounted(def.id, b);
       const far = preps.get(b)?.far;
       if (far) {
@@ -434,6 +476,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     unload(def, b) {
+      smalls.delete(def.id);
       const row = mounted.get(def.id);
       if (row) {
         for (const [k, gone] of row.merged) removeAll(o.target[k] as unknown[], gone);
@@ -442,6 +485,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           game.crowd.leave(b.people);
           game.props.unregister(b.props);
         }
+        for (const r of b.restaurants) diners?.leave(r);
         o.openings?.()?.unmounted(def.id, b);
       }
       for (const obj of b.worldObjects) o.scene.remove(obj);
@@ -450,8 +494,19 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     mountedCount: () => mounted.size,
+    showSmall(id, on) {
+      const s = smalls.get(id);
+      if (!s || s.on === on) return;
+      s.on = on;
+      show(s.meshes, on);
+    },
+    smallState: () => new Map([...smalls].map(([id, s]) => [id, s.on])),
     attach(handle) {
       gpu = handle;
+    },
+    attachRestaurants(r) {
+      diners = r;
+      for (const { b } of mounted.values()) for (const def of b.restaurants) r.join(def);
     },
     attachGame(g) {
       game = g;

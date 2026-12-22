@@ -16,13 +16,14 @@ import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
+import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
-import { plantLightPools } from './s1Pools.ts';
+import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
 import { plantTrees } from './s1Trees.ts';
 import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
@@ -144,7 +145,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   }
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
-  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+  plantLightPools(b, furn.pools, ROAD_POOL);
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
@@ -215,15 +216,18 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2)));
   yield 'lot lamps';
 
-  // people on the sidewalks and cars in the lanes, as pure functions of time (world/districtLife.ts; `?life=off` leaves them out)
-  plantLife(b, () => lifeOf(index, data.roads));
+  // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
+  const life = lifeOf(index, data.roads);
+  yield 'paths';
+  const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
+  plantLife(b, { walkways: life.walkways, traffic });
   yield 'life';
 
   if (hasSign) {
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
-    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false }));
+    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false, asItStands: true }));
     yield 'welcome sign';
   }
 }

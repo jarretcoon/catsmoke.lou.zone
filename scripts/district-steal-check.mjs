@@ -1,7 +1,7 @@
 // The steal check of a rebuilt district's parked cars (the Boulevard's stream steal in scripts/check.mjs, for a district): every car that is drawn must be a real car Lou can take.
 //
 //   bun run build:check && node scripts/district-steal-check.mjs --flag=s2 [--tries=8] [--gpu] [--at=-655,5105] [--no-drive] [--moving]
-// --moving: the same for the district's moving traffic (districtLife.ts) instead of its parked cars.
+// --moving: the same for the district's moving traffic (realTraffic.ts) instead of its parked cars.
 //
 // Opens the rebuild lab (scripts/rebuild-lab.mjs) on the district, walks Lou up to `tries` of the parked cars near `at` (a seeded pick, so the same cars every run) and presses G: each must
 // become the full car, taken from where it stood (same kind, colour and place), with the instance and the collider of the car gone. Then it takes Lou far away and checks that the district's
@@ -105,7 +105,7 @@ try {
       g.scene.traverse((o) => {
         if (!o.isInstancedMesh || !o.instanceMatrix) return;
         let mount = o.parent;
-        while (mount && !mount.name?.startsWith('district:')) mount = mount.parent;
+        while (mount && !mount.name?.startsWith('district:') && mount.name !== 'real-traffic') mount = mount.parent;
         if (!mount) return;
         const f = mount.position;
         const m = o.instanceMatrix.array;

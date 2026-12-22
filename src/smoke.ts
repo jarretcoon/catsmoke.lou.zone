@@ -25,6 +25,8 @@ interface SmokeParticle {
   swirlFreq: number;
   warmTint: number;
   baseColor: THREE.Color;
+  /** A wisp off Lou's own cigarette: stays thin until it is above his head, so it never whites out an eye. */
+  thinNearFace?: boolean;
   /** Tornado trick: spin around a vertical axis. */
   orbit?: { cx: number; cz: number; r: number; w: number; a: number; rise: number };
   /** Ghost trick: after `at` seconds, get sucked back to `to`. */
@@ -89,7 +91,8 @@ export class SmokeSystem {
   public spawnWisp(
     origin: THREE.Vector3,
     catVelocity: THREE.Vector3,
-    intense = false
+    intense = false,
+    awayFromFace?: THREE.Vector3
   ): void {
     const baseColor = new THREE.Color(0xdce3f2);
     const mat = new THREE.SpriteMaterial({
@@ -110,12 +113,14 @@ export class SmokeSystem {
     this.scene.add(sprite);
 
     const speedBoost = intense ? 1.5 : 1.0;
+    const thin = !!awayFromFace && !intense;
+    const drift = thin ? 0.2 : 0;
     this.particles.push({
       sprite,
       velocity: new THREE.Vector3(
-        catVelocity.x * 0.16 + (this.rand() - 0.5) * 0.14,
+        catVelocity.x * 0.16 + (this.rand() - 0.5) * 0.14 + (awayFromFace?.x ?? 0) * drift,
         (0.42 + this.rand() * 0.24) * speedBoost,
-        catVelocity.z * 0.16 + (this.rand() - 0.5) * 0.14
+        catVelocity.z * 0.16 + (this.rand() - 0.5) * 0.14 + (awayFromFace?.z ?? 0) * drift
       ),
       age: 0,
       maxAge: intense ? 2.4 + this.rand() * 0.9 : 1.75 + this.rand() * 0.7,
@@ -126,6 +131,7 @@ export class SmokeSystem {
       swirlFreq: 2.2 + this.rand() * 1.8,
       warmTint: intense ? 0.45 : 0.25,
       baseColor,
+      thinNearFace: thin,
     });
   }
 
@@ -325,7 +331,8 @@ export class SmokeSystem {
     tipWorldPos: THREE.Vector3,
     catVelocity: THREE.Vector3,
     emitContinuous: boolean,
-    isPuffing: boolean
+    isPuffing: boolean,
+    awayFromFace?: THREE.Vector3
   ): void {
     this.windTime += dt;
     if (emitContinuous) {
@@ -333,7 +340,7 @@ export class SmokeSystem {
       this.emitTimer += dt;
       while (this.emitTimer >= emitInterval) {
         this.emitTimer -= emitInterval;
-        this.spawnWisp(tipWorldPos, catVelocity, isPuffing);
+        this.spawnWisp(tipWorldPos, catVelocity, isPuffing, awayFromFace);
       }
     }
 
@@ -380,7 +387,8 @@ export class SmokeSystem {
 
       const fadeIn = Math.min(1, t * 8);
       const fadeOut = Math.pow(1 - t, 1.4);
-      p.sprite.material.opacity = p.baseOpacity * fadeIn * fadeOut;
+      const thread = p.thinNearFace ? 0.18 + 0.82 * THREE.MathUtils.smoothstep(t, 0.08, 0.45) : 1;
+      p.sprite.material.opacity = p.baseOpacity * fadeIn * fadeOut * thread;
 
       if (p.warmTint > 0) {
         const emberFade = Math.max(0, 1 - t * 4) * p.warmTint;

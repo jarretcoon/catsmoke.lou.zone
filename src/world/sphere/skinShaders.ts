@@ -1,4 +1,5 @@
 import { SKIN_FRAG as OLD_SKIN_FRAG } from '../sphereShaders';
+import { REAL_LIB, REAL_PICK } from './skinShows';
 import { SHELL, bandHeight, m } from './spec';
 
 /**
@@ -55,10 +56,15 @@ export interface SkinGeom {
   ringW: number;
 }
 
+/** How a light gets its picture: both shows, cross-faded. */
+const PICK_BOTH = `  vec3 img = showById(uShowA, ns, uTA, ndv);
+  if (uMix > 0.001) img = mix(img, showById(uShowB, ns, uTB, ndv), uMix);
+`;
+
 /** The Exosphere's fragment shader for a dome of this size: the true-size one is `SKIN_FRAG`; today's smaller dome (sphere.ts) calls this with its own radius. */
-export function skinFrag(g: SkinGeom): string {
+export function skinFrag(g: SkinGeom, lib = LIB, pick = PICK_BOTH): string {
   return /* glsl */ `
-${LIB}
+${lib}
 uniform vec3 uSun;
 const float PI = 3.14159265359;
 const float R = ${f(g.R)};          // the shell's radius (m)
@@ -144,9 +150,7 @@ void main() {
   float lonc = ((floor(uF) + 0.5) / nr - 0.5) * TAU;
   vec3 nc = vec3(cos(latc) * cos(lonc), sin(latc), cos(latc) * sin(lonc));
   vec3 ns = normalize(mix(n, nc, vis));
-  vec3 img = showById(uShowA, ns, uTA, ndv);
-  if (uMix > 0.001) img = mix(img, showById(uShowB, ns, uTB, ndv), uMix);
-  img = max(img, vec3(0.0));
+${pick}  img = max(img, vec3(0.0));
   float fill = mix(1.0, puck * 1.9, vis);
   // at night the glowing pucks cover the steel behind them (the real dome is one continuous picture after dark; the dark triangles some shows paint are content)
   float steelN = steelM * uDay;
@@ -172,5 +176,10 @@ void main() {
 `;
 }
 
-/** The true-size skin (the lab). */
-export const SKIN_FRAG = skinFrag({ R, E0, bands: SHELL.ringBands, side: SIDE, nl: NL, ribW: 0.4, ringW: 0.55 });
+const TRUE_SIZE: SkinGeom = { R, E0, bands: SHELL.ringBands, side: SIDE, nl: NL, ribW: 0.4, ringW: 0.55 };
+
+/** The true-size skin with the old map's shows (the lab). */
+export const SKIN_FRAG = skinFrag(TRUE_SIZE);
+
+/** The true-size skin of the real-size map: its own shows (skinShows.ts), one of them per light. */
+export const REAL_SKIN_FRAG = skinFrag(TRUE_SIZE, REAL_LIB, REAL_PICK);

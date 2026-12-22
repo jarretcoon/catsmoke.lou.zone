@@ -1,0 +1,86 @@
+// The true-size Strip's ground (src/world/stripGround.ts): the pictures are painted once, pixel for pixel what they always were, and the
+// quick "is this spot in one of these outlines" answers what a walk over all of them would.
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import test from 'node:test';
+import { createResourceScope } from '../../src/streaming/resources.ts';
+import { inRing, ringsAt } from '../../src/world/buildingGen.ts';
+import { deckTexture, stripGround, yardTexture } from '../../src/world/stripGround.ts';
+
+/** A canvas that keeps what is put on it. */
+globalThis.document = {
+  createElement: () => {
+    const canvas = { width: 0, height: 0, data: null };
+    canvas.getContext = () => ({
+      createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: (img) => (canvas.data = Uint8ClampedArray.from(img.data)),
+    });
+    return canvas;
+  },
+};
+
+const digest = (canvas) => crypto.createHash('sha256').update(canvas.data).digest('hex').slice(0, 16);
+/** The four pictures: the yard, then what stripGround lays (apron, gravel), then a roof. */
+function pictures() {
+  const res = createResourceScope();
+  yardTexture(res);
+  stripGround(new Map(), res, [], () => true, [0, 0], 0);
+  deckTexture(res);
+  return res.canvases();
+}
+
+const AS_THEY_WERE = '0cc083757f1adfca 8066be9495738ceb 4d7b8317a104c992 cd170ab75c4996d9';
+
+test('the ground pictures are pixel for pixel what they were, and painting them again costs next to nothing', () => {
+  let from = performance.now();
+  const first = pictures();
+  const painted = performance.now() - from;
+  from = performance.now();
+  const second = pictures();
+  const again = performance.now() - from;
+  assert.equal(first.map(digest).join(' '), AS_THEY_WERE);
+  assert.equal(second.map(digest).join(' '), AS_THEY_WERE);
+  assert.ok(again < painted / 5, `painted in ${painted.toFixed(0)} ms, again in ${again.toFixed(0)} ms`);
+});
+
+test('ringsAt answers what a walk over every outline would', () => {
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  // blobs of every size, from a kiosk to a lake wider than many cells, some either side of zero
+  const rings = Array.from({ length: 600 }, (_, k) => {
+    const cx = rnd() * 3000 - 1500, cz = rnd() * 3000 - 1500, r = k % 97 === 0 ? 900 : 2 + rnd() * (k % 11 === 0 ? 150 : 25);
+    const n = 3 + Math.floor(rnd() * 9);
+    return Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * 2 * Math.PI) * r * (0.4 + rnd()), cz + Math.sin((i / n) * 2 * Math.PI) * r * (0.4 + rnd())]);
+  });
+  const at = ringsAt(rings);
+  let inside = 0;
+  for (let i = 0; i < 20000; i++) {
+    const x = rnd() * 3400 - 1700, z = rnd() * 3400 - 1700;
+    const want = rings.some((r) => inRing([x, z], r));
+    assert.equal(at(x, z), want, `${x}, ${z}`);
+    if (want) inside++;
+  }
+  // corners and edge midpoints, where rounding would show
+  for (const r of rings.slice(0, 100)) for (const [x, z] of r) assert.equal(at(x, z), rings.some((q) => inRing([x, z], q)), `corner ${x}, ${z}`);
+  assert.ok(inside > 500 && inside < 19000, `${inside} of 20000 inside: the test looks both ways`);
+  assert.equal(ringsAt([])(0, 0), false);
+});
+
+test('painted a band at a time the pictures are the same, and one asked for half way is finished first', async () => {
+  // a copy of the module of its own: nothing painted yet
+  const G = await import('../../src/world/stripGround.ts?unpainted');
+  const steps = G.paintGroundPictures();
+  for (let i = 0; i < 5; i++) assert.equal(steps.next().done, false);
+  const early = createResourceScope();
+  G.yardTexture(early);
+  assert.equal(digest(early.canvases()[0]), AS_THEY_WERE.split(' ')[0], 'the yard, asked for after five bands');
+  let left = 0;
+  while (!steps.next().done) left++;
+  assert.ok(left >= 10, `${left} more steps for the other three pictures`);
+  const res = createResourceScope();
+  G.yardTexture(res);
+  G.stripGround(new Map(), res, [], () => true, [0, 0], 0);
+  G.deckTexture(res);
+  assert.equal(res.canvases().map(digest).join(' '), AS_THEY_WERE);
+  assert.equal(G.paintGroundPictures().next().done, true, 'nothing left to paint');
+});

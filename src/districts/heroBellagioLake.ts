@@ -60,6 +60,9 @@ export function show(j: Jet, t: number): { height: number; lean: number } {
   return { height: j.row === 'ring' ? 20 : 9, lean: 0 };
 }
 
+/** How far under road level the paving lies, so that the roads on the site are drawn over it (and it over the Strip's bare ground). */
+const PAVING_Y = -0.012;
+
 /** The paving of the site with the lake cut out of it, so that water and ground never lie on each other. */
 function paving(b: DistrictBuilder, m: THREE.Material, hole: THREE.Vector2[]): void {
   const x = (wx: number) => wx - ORIGIN.x;
@@ -74,7 +77,7 @@ function paving(b: DistrictBuilder, m: THREE.Material, hole: THREE.Vector2[]): v
     const [a, c, d] = f.map((i) => all[i]);
     const up = (c.y - a.y) * (d.x - a.x) - (c.x - a.x) * (d.y - a.y) > 0;
     for (const p of up ? [a, c, d] : [a, d, c]) {
-      pos.push(p.x, 0.02, p.y);
+      pos.push(p.x, PAVING_Y, p.y);
       uv.push(p.x / 8, p.y / 8);
     }
   }

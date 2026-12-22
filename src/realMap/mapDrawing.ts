@@ -39,6 +39,7 @@ const NAMES: [string, number, number][] = [
   ['New York-New York', -229, 1414],
   ['Park MGM', -350, 1105],
   ['Aria', -383, 800],
+  ['BLVD', 48, 980],
   ['Cosmopolitan', -245, 544],
   ['Planet Hollywood', 268, 536],
   ['Paris', 239, 301],

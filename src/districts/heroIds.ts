@@ -46,6 +46,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/95223232', // The Signature at MGM Grand Tower II (heroMgm)
   'way/95223231', // The Signature at MGM Grand Tower III (heroMgm)
   'relation/6022477', // The Mansion at MGM Grand (heroMgm)
+  'way/27897909', // Showcase, the bottle to Lids (heroShowcase)
+  'way/115649937', // Hard Rock Cafe, Ross (heroShowcase)
+  'way/115649938', // Target, Burlington (heroShowcase)
   'way/115672893', // Caesars Palace Hotel and Casino (heroCaesars)
   'way/34068416', // The Forum Shops at Caesars (heroCaesars)
   'way/134944648', // Palace Tower (heroCaesars)
@@ -152,6 +155,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/276426484', // Sahara Alexandria Tower (heroSahara)
   'way/543642782', // Sahara south block (heroSahara)
   'way/395428060', // Sahara bridge over Paradise Road (heroSahara)
+  'way/1424222051', // BLVD Las Vegas (heroBlvd)
   // Planet Hollywood and the Miracle Mile (heroPlanet)
   'relation/1606512', 'way/134921373', 'way/134921371', 'way/134921379', 'way/115670770', 'way/115670777',
   'way/1255028419',

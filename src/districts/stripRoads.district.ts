@@ -9,10 +9,12 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
+import { CURB_H } from '../world/roadgen/consts.ts';
 import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
+import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
@@ -21,19 +23,20 @@ import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
-import { plantLightPools } from './s1Pools.ts';
+import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
+import { inALane } from './laneNear.ts';
 import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
-import { crosswalks, junctionPaint } from './stripCrossings.ts';
+import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -53,24 +56,6 @@ export function roadsOf(tile: StripTile, sets: Chunk[]): District {
 
 export const bridgesOn = (tile: StripTile): BridgeSet[] =>
   BRIDGE_SETS.filter((s) => s.decks.map(boundsOf).every(([x0, x1, z0, z1]) => x0 >= tile.x0 && x1 <= tile.x1 && z0 >= tile.z0 && z1 <= tile.z1));
-
-/** A car's half width and a post: nothing solid stands closer than this to a lane's middle. */
-const LANE_CLEAR = 1.4;
-
-/** Whether (x, z), world metres, is in the way of a car in one of `lanes` (where two carriageways run close, one's lamp or palm stands in the other's lane). */
-export function inALane(lanes: LifePaths['lanes']): (x: number, z: number) => boolean {
-  return (x, z) =>
-    lanes.some((l) => {
-      const p = l.points;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const dx = p[i + 2] - p[i];
-        const dz = p[i + 3] - p[i + 1];
-        const t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
-        if (Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t) < LANE_CLEAR) return true;
-      }
-      return false;
-    });
-}
 
 /** Without the crossing gates and crossing signals that stand in a lane (where the two carriageways of Desert Inn run side by side through one crossing). */
 function withoutGatesIn(d: District, blocked: (x: number, z: number) => boolean): District {
@@ -134,7 +119,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   for (const m of furn.meshes) b.add(m);
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
-  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+  plantLightPools(b, furn.pools, ROAD_POOL);
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
@@ -189,7 +174,9 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
-  plantLife(b, { ...life, walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings) });
+  const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
+  const over = crossingWalks(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, (x, z) => R.y(x, z) + CURB_H);
+  plantLife(b, { walkways: offLanes(steerClear([...life.walkways, ...over], solids, life.lanes), life.lanes, crossings), traffic });
   yield 'life';
 }
 
