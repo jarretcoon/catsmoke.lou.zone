@@ -152,8 +152,12 @@ export function createWater(data: RealWaterData): WaterGuard {
   };
 }
 
-export async function loadWater(url = '/realwater.json'): Promise<WaterGuard> {
+export async function loadWaterData(url = '/realwater.json'): Promise<RealWaterData> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return createWater((await res.json()) as RealWaterData);
+  return (await res.json()) as RealWaterData;
+}
+
+export async function loadWater(url?: string): Promise<WaterGuard> {
+  return createWater(await loadWaterData(url));
 }
