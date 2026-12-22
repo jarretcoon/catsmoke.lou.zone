@@ -66,7 +66,7 @@ export function linesOf(k: RoadKey): Line[] {
   const out: Line[] = [];
   const a = (k.lanes * C.LANE_M) / 2;
   const freeway = k.prim === 'P1' || k.prim === 'P2' || k.prim === 'P4' || k.prim === 'P5' || k.prim === 'P6' || k.prim === 'P7' || k.prim === 'P8';
-  const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
+  const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && (k.lanes >= 3 || (k.lanes === 2 && k.kind === 'one')));
   if (!marked || k.prim === 'P13' || k.prim === 'P14') return out;
   if (k.kind === 'one') {
     for (let i = 1; i < k.lanes; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });

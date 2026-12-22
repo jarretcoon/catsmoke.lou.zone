@@ -13,6 +13,8 @@ export interface Band {
   toGround?: boolean;
   /** UV v is the height instead of the lateral offset (vertical faces). */
   wall?: boolean;
+  /** Where this answers yes for a stretch's middle (on the centre line), the stretch is plain asphalt: no paint, so it goes with the curb returns. */
+  plain?: (x: number, z: number) => boolean;
 }
 
 export class Mesh {
@@ -127,6 +129,14 @@ export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg:
         hi.push(m.v(x1, y1, z1, r.s, b.wall ? (b.toGround ? y1 - y0 : b.y1) : o1));
       }
       for (let k = 0; k < rows.length - 1; k++) {
+        if (b.plain?.((rows[k].x + rows[k + 1].x) / 2, (rows[k].z + rows[k + 1].z) / 2)) {
+          // the same four corners, in the plain mesh
+          const bare = out.mesh(entity, 'corner');
+          const [a, c, d, e] = [lo[k], hi[k], lo[k + 1], hi[k + 1]].map((i) => bare.v(m.pos[i * 3] + m.ox, m.pos[i * 3 + 1], m.pos[i * 3 + 2] + m.oz, m.uv[i * 2], m.uv[i * 2 + 1]));
+          bare.tri(a, d, c);
+          bare.tri(c, d, e);
+          continue;
+        }
         m.tri(lo[k], lo[k + 1], hi[k]);
         m.tri(hi[k], lo[k + 1], hi[k + 1]);
       }

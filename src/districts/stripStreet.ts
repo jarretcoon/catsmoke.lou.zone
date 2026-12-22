@@ -184,8 +184,23 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
+/** The lane paint (stripPaint.ts): `white` flat triangles [x, z, ...] in world metres, `red` the curbs' [x, y, z, ...] in the district's frame. */
+export interface Marks {
+  white: readonly number[];
+  red: readonly number[];
+}
+
+/** Every paint of the street shares one material, so one draw: a two-pixel picture, white and curb red, picked by where the uv points. */
+function swatched(g: THREE.BufferGeometry, red = false): THREE.BufferGeometry {
+  const n = g.attributes.position.count;
+  const uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) uv.set([red ? 0.75 : 0.25, 0.5], i * 2);
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 /** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): void {
+export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number, marks: Marks = { white: [], red: [] }): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
@@ -254,9 +269,24 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
   }
 
-  // the crosswalks' bars, a finger above the asphalt
-  const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
+  // the crosswalks' bars, stop lines, arrows and red curbs, a finger above the asphalt
+  const swatch = b.res.texture(new THREE.DataTexture(new Uint8Array([220, 220, 214, 255, 164, 38, 30, 255]), 2, 1));
+  swatch.colorSpace = THREE.SRGBColorSpace;
+  swatch.needsUpdate = true;
+  const paint = std({ map: swatch, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  for (const s of stripes) {
+    const g = swatched(new THREE.BoxGeometry(s.w, 0.012, s.len ?? 0.55));
+    mg.at(paint, g, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.yaw);
+  }
+  const flat: number[] = [];
+  for (let i = 0; i + 1 < marks.white.length; i += 2) flat.push(marks.white[i] - ox, R.y(marks.white[i], marks.white[i + 1]) + 0.014, marks.white[i + 1] - oz);
+  for (const [positions, red] of [[flat, false], [marks.red, true]] as const) {
+    if (!positions.length) continue;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    g.computeVertexNormals();
+    mg.add(swatched(g, red), paint, false);
+  }
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {

@@ -3,7 +3,8 @@
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
 import { buildCorners } from './corners.ts';
 import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
-import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
+import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece, type Row } from './geom.ts';
+import { inJunction, junctionCuts, signalJunctions, type Junction } from './junctions.ts';
 import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
@@ -72,6 +73,7 @@ export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => C
 export function buildDistrict(input: BuildInput): District {
   const { ways, feats } = gather(input.sets);
   const net = buildNet(ways, feats);
+  const junctions = signalJunctions(net.ways, feats);
   const seed = input.seed ?? 0;
   const first = net.ways[0]?.pts[0] ?? [0, 0];
   const origin = input.origin ?? (input.cut ? { x: (input.cut[0] + input.cut[2]) / 2, z: (input.cut[1] + input.cut[3]) / 2 } : { x: first[0], z: first[1] });
@@ -86,7 +88,7 @@ export function buildDistrict(input: BuildInput): District {
     built++;
     for (const piece of clipped) {
       pieces++;
-      buildPiece(out, net, w, piece, seed);
+      buildPiece(out, net, w, piece, seed, junctions);
     }
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
@@ -119,7 +121,21 @@ function leftTurning(w: ChunkWay): boolean {
   return cross < 0;
 }
 
-function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number): void {
+/** Adds a row wherever a segment's rows pass in or out of a junction, so that the lane lines end there and not at the next row along. */
+function cutRows(rows: Row[], junctions: readonly Junction[]): void {
+  for (let k = rows.length - 2; k >= 0; k--) {
+    const a = rows[k];
+    const b = rows[k + 1];
+    const extra = junctionCuts(junctions, [a.x, a.z], [b.x, b.z]).map((f) => {
+      const [mx, mz] = left(dir([a.x, a.z], [b.x, b.z]));
+      return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, s: a.s + (b.s - a.s) * f, mx, mz, t: a.t + (b.t - a.t) * f, seg: a.seg };
+    });
+    rows.splice(k + 1, 0, ...extra);
+  }
+}
+
+function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number, junctions: readonly Junction[]): void {
+  const plain = (x: number, z: number): boolean => inJunction(junctions, x, z);
   const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
@@ -127,11 +143,13 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
   const hs = piece.t.map((t) => atT(hsAll, t));
   const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
   const rows = rowsOf(piece.pts);
+  if (w.k === 'road' && !isDeck(w) && !isUnderground(w)) for (const seg of rows) cutRows(seg, junctions);
   for (const seg of rows) for (const r of seg) r.wide = atT(piece.wide, r.t);
   const deck = isDeck(w);
   const bands = (j: number): Band[] => {
     const b = bandsOf(prim, segSpec(j), w);
-    return deck ? [...b, ...deckBands(b)] : b;
+    if (deck) return [...b, ...deckBands(b)];
+    return w.k === 'road' && junctions.length ? b.map((x) => (x.mat.startsWith('road/') ? { ...x, plain } : x)) : b;
   };
   const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
   sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2);
