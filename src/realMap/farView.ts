@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { farBatches } from '../streaming/farBatch.ts';
+import { CityLights } from './cityLights.ts';
+import { loadRealMap } from './mapDrawing.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
 const SPLIT_M = 300;
@@ -53,6 +55,7 @@ export class FarView {
   readonly stats = { cells: 0, wanted: 0, vertices: 0, builtTotal: 0 };
   private readonly main: THREE.PerspectiveCamera;
   private readonly ranges: THREE.Object3D[] = [];
+  private readonly lights: CityLights;
 
   constructor(scene: THREE.Scene, main: THREE.PerspectiveCamera) {
     this.main = main;
@@ -71,6 +74,10 @@ export class FarView {
     }
     this.farScene.background = scene.background;
     scene.background = null;
+    this.lights = new CityLights(scene);
+    void loadRealMap()
+      .then((data) => this.lights.fill(data))
+      .catch((e: unknown) => console.warn('?map=real: no city lights:', e));
   }
 
   syncCamera(): void {
@@ -137,8 +144,11 @@ export class FarView {
     renderer.autoClear = auto;
   }
 
+  /** The city's lights, for whoever is high up at night. */
+  update(sky: { night: number }): void {
+    this.lights.update(this.main.position, sky.night, performance.now() / 1000, Math.max(1, window.innerHeight / 900) * Math.min(2, window.devicePixelRatio));
+  }
   // the far ring's other calls: nothing here is built per frame
-  update(): void {}
   prime(): void {}
   buildSome(): void {}
   pending(): number {

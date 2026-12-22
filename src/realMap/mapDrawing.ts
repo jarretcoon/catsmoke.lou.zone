@@ -102,8 +102,17 @@ export function mapBase(data: RealMapData): MapBase {
   };
 }
 
+let asked: Promise<RealMapData> | null = null;
+
+/** The drawing's data, downloaded once for the radar and for the city's lights (cityLights.ts). */
+export function loadRealMap(): Promise<RealMapData> {
+  asked ??= fetch('/realmap.json').then((res) => {
+    if (!res.ok) throw new Error(`realmap.json: ${res.status}`);
+    return res.json() as Promise<RealMapData>;
+  });
+  return asked;
+}
+
 export async function loadMapBase(): Promise<MapBase> {
-  const res = await fetch('/realmap.json');
-  if (!res.ok) throw new Error(`realmap.json: ${res.status}`);
-  return mapBase((await res.json()) as RealMapData);
+  return mapBase(await loadRealMap());
 }

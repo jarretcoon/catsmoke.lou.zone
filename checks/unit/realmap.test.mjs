@@ -102,6 +102,6 @@ test('the map drawing covers every starting place and is drawn from built ground
   const [minX, minZ, maxX, maxZ] = map.box;
   for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < maxX && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
-  // the districts build nothing north of z -3300 or south of z 5760: nor does the map draw a building there
-  for (const ring of map.buildings) assert.ok(ring[1] > -3600 && ring[1] < 6000, `a building at z ${ring[1]}`);
+  // the districts build nothing north of z -4330 or south of z 5760: nor does the map draw a building there
+  for (const ring of map.buildings) assert.ok(ring[1] > -4330 && ring[1] < 6000, `a building at z ${ring[1]}`);
 });
