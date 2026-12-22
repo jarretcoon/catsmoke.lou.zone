@@ -79,6 +79,8 @@ export interface TrafficSim {
   /** Metres shoved to the right of its lane. */
   readonly shove: Float64Array;
   readonly half: Float64Array;
+  /** When each car drove in. */
+  readonly born: Float64Array;
   readonly obstacles: Obstacle[];
   obstacleCount: number;
   busy: number;
@@ -89,6 +91,8 @@ export interface TrafficSim {
   step(x: number, z: number): void;
   /** Empties the roads and fills them again round (x, z), as at time `t`. */
   fill(x: number, z: number, t: number): void;
+  /** Fills the roads of a tile that has just come, wherever they are (its road comes into sight at the same moment). */
+  fillTile(id: string, x: number, z: number): void;
   pose(c: number, ahead: number, out: CarPose): void;
   segOf(c: number): Seg | null;
   sOf(c: number): number;
@@ -120,6 +124,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const brake = new Uint8Array(CAP);
   const blink = new Int8Array(CAP);
   const half = new Float64Array(CAP).fill(2.4);
+  const born = new Float64Array(CAP).fill(-1);
   const eager = new Float64Array(CAP); // times the road's speed
   const rng = new Uint32Array(CAP);
   const route: (Seg | null)[] = new Array(CAP * RING).fill(null);
@@ -584,6 +589,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   // ------------------------------------------------------------ one car, one step
+  /** The intelligent driver model: how hard a car at `w` that wants `top` pulls or brakes `gap` metres behind something that goes at `lead`. */
+  const idm = (w: number, top: number, gap: number, lead: number): number => {
+    const want = STAND + Math.max(0, w * HEADWAY + (w * (w - lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
+    const r = want / Math.max(0.2, gap);
+    return ACCEL * (1 - Math.pow(w / Math.max(1, top), 4) - r * r);
+  };
   const drive = (c: number): void => {
     const dt = STEP;
     let cur = seg0(c);
@@ -597,13 +608,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const top = cur.speed * k0;
     // IDM: free road and what is ahead
     let a = ACCEL * (1 - Math.pow(w / Math.max(1, top), 4));
-    const idm = (gap: number, lead: number): number => {
-      const want = STAND + Math.max(0, w * HEADWAY + (w * (w - lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
-      const r = want / Math.max(0.2, gap);
-      return ACCEL * (1 - Math.pow(w / Math.max(1, top), 4) - r * r);
-    };
     // room to swing out is kept behind something that just stands there
-    if (gapWho !== -1) a = Math.min(a, idm(gapWho === -2 && gapV < 1 && !dodge[c] && offT[c] >= 1 ? gapTo - 3.2 : gapTo, gapV));
+    if (gapWho !== -1) a = Math.min(a, idm(w, top, gapWho === -2 && gapV < 1 && !dodge[c] && offT[c] >= 1 ? gapTo - 3.2 : gapTo, gapV));
     // slower stretches ahead
     let d = cur.len - S[c];
     for (let i = head[c] + 1; i < end[c] && d < far; i++) {
@@ -712,15 +718,17 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     // and one it cannot use
     else if (stuck[c] > 2 && !cur.link && !cur.inner && tail[c] === head[c] && gapWho >= 0 && gapTo < cur.len - S[c] - hl)
       for (let i = head[c] + 1; i < end[c]; i++) unflag(c, i, HELD | INBOUND);
-    if (wall < far + 30) a = Math.min(a, idm(Math.max(0.05, wall + STAND - 0.5), 0));
+    if (wall < far + 30) a = Math.min(a, idm(w, top, Math.max(0.05, wall + STAND - 0.5), 0));
     // somebody on foot
+    let feet = Infinity;
     for (let i = head[c], e = -S[c] - hl; i < end[c] && e < far; i++) {
       const g = at(c, i);
       for (let n = 0; n < g.feet.length; n++) {
         const f = g.feet[n];
         const to = e + f.s - f.half - 1;
-        if (f.until <= sim.now || to < 0 || (w * w) / (2 * Math.max(0.1, to)) > 4.5) continue;
-        a = Math.min(a, idm(to + STAND, 0));
+        if (f.until <= sim.now || to < -0.9 || (w * w) / (2 * Math.max(0.1, to)) > 4.5) continue;
+        a = Math.min(a, idm(w, top, Math.max(0.05, to + STAND - 0.4), 0));
+        feet = Math.min(feet, Math.max(0, to));
       }
       e += g.len;
     }
@@ -802,6 +810,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (gapWho >= 0) go = Math.min(go, Math.max(0, gapTo - 0.35));
     else if (gapWho === -2 && !push) go = Math.min(go, Math.max(0, gapTo - 0.1));
     if (!push && wall < Infinity) go = Math.min(go, Math.max(0, wall));
+    if (!push) go = Math.min(go, feet);
     if (push && wall < Infinity) go = Math.min(go, Math.max(0, d));
     if (go < 0) {
       // shoved back: as far as the car behind lets it
@@ -916,6 +925,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
   const enter = (c: number, g: Seg, s: number): void => {
     state[c] = 1;
+    born[c] = sim.now;
     sim.count++;
     rng[c] = Math.floor(roll() * 4294967296);
     half[c] = opt.halfOf(c, roll());
@@ -950,7 +960,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (sums[m] < r) lo = m + 1;
       else hi = m;
     }
-    const g = roads[lo];
+    return enterOn(roads[lo], x, z, anywhere);
+  };
+  const enterOn = (g: Seg, x: number, z: number, anywhere: boolean): boolean => {
     const s = 7 + roll() * (g.len - 13);
     if (g.len < 14 || (g.inbound > 0 && s < 25)) return false;
     along(g.pts, g.cum, s, spot);
@@ -1002,7 +1014,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   let camZ = NaN;
   let tick = 0;
   const sim: TrafficSim = {
-    cap: CAP, state, v, acc, brake, blink, shove, half,
+    cap: CAP, state, v, acc, brake, blink, shove, half, born,
     obstacles: Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, hl: 0, hw: 0, foot: false })),
     obstacleCount: 0,
     busy: 1,
@@ -1041,6 +1053,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         }
       }
     },
+    fillTile(id, x, z) {
+      listRoads(x, z);
+      let mine = 0;
+      for (let i = 0; i < roadN; i++) if (roads[i].tile === id) mine += sums[i] - (i ? sums[i - 1] : 0);
+      const want = Math.min(CAP - 8, sim.count + Math.round(mine * sim.busy));
+      for (let i = 0; i < want * 10 && sim.count < want; i++) {
+        const r = roll() * sumAll;
+        let k = 0;
+        while (k < roadN - 1 && sums[k] < r) k++;
+        if (roads[k].tile === id) enterOn(roads[k], x, z, true);
+      }
+      for (let c = 0; c < CAP; c++) if (state[c] === 1 && born[c] === sim.now) born[c] = sim.now - 10;
+    },
     fill(x, z, t) {
       for (let c = 0; c < CAP; c++) if (state[c] === 1) leave(c, 0);
       sim.now = t;
@@ -1052,6 +1077,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       listRoads(x, z);
       sim.target = Math.min(CAP - 8, Math.round(sumAll * sim.busy));
       for (let i = 0; i < sim.target * 8 && sim.count < sim.target; i++) tryEnter(x, z, true);
+      born.fill(t - 10);
     },
     pose(c, on1, out) {
       point(c, on1 + 1.4);

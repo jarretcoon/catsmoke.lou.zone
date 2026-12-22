@@ -49,6 +49,8 @@ async function pageProbe({ id, x, z, cycles }) {
     const life = { ...mount.userData.life };
     const instanced = [];
     mount.traverse((o) => o.isInstancedMesh && instanced.push(o));
+    // the cars of all the road tiles are one group in the scene (realTraffic.ts): the last tile takes it down
+    g.scene.children.find((o) => o.name === 'real-traffic')?.traverse((o) => o.isInstancedMesh && instanced.push(o));
     let disposed = 0;
     for (const m of instanced) m.addEventListener('dispose', () => disposed++);
     const maps = instanced.map((m) => m.material.map).filter(Boolean);

@@ -1,11 +1,12 @@
 // `?map=real`: what stands in the old map's place. The mountains, a desert floor under the districts (their own pavement lies on it), and a car to
-// take beside each named place. It answers for the old Strip's vehicles (src/world/strip.ts): no buses and no traffic of its own.
+// take beside each named place. It answers for the old Strip's vehicles (src/world/strip.ts): no buses, and the traffic is the road tiles' own.
 
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import { buildMountains } from '../world/backdrop';
 import type { WorldBuilder } from '../world/builder';
 import type { StripResult, TrafficCar } from '../world/strip';
+import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
 import { REAL_PLACES } from './places.ts';
@@ -33,8 +34,11 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
   return {
     buses: [],
     cars,
-    panic: (_x: number, _z: number): void => {},
-    honkNear: (_x: number, _z: number, _r?: number): boolean => false,
-    setFarTraffic: (_n: number): void => {},
+    // the drivers of the road tiles (world/realTraffic.ts)
+    panic: (x, z) => trafficCalls.panic(x, z),
+    honkNear: (x, z, r = 18) => trafficCalls.honkNear(x, z, r),
+    setFarTraffic: (n) => {
+      trafficCalls.far = n > 0;
+    },
   };
 }

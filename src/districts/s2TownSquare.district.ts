@@ -18,6 +18,7 @@ import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
+import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
@@ -141,7 +142,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     }
     onRoad = onRoadSurface(roads);
     yield 'colliders';
-    plantLife(b, () => lifeOf(data.roads)); // people on its sidewalks, cars in its lanes (world/districtLife.ts)
+    // people on its sidewalks (world/districtLife.ts), cars in its lanes (world/realTraffic.ts)
+    const life = lifeOf(data.roads);
+    const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ways: data.roads.flatMap((c) => c.ways), nodes: data.roads.flatMap((c) => c.nodes), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
+    plantLife(b, { walkways: life.walkways, traffic });
     yield 'life';
   }
 

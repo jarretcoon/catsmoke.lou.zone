@@ -8,14 +8,12 @@ export const signal = (phase, t) => {
   const c = (((t + (phase === 0 ? 0 : 30)) % 60) + 60) % 60;
   return c < 24 ? 'g' : c < 27 ? 'y' : 'r';
 };
-const graphs = new Map();
 export function netRound(x, z, r) {
   const net = createLaneNet();
   for (const t of trafficTiles()) {
     if (t.box[0] > x + r || t.box[2] < x - r || t.box[1] > z + r || t.box[3] < z - r) continue;
     net.add(graphOf(t));
   }
-  void graphs;
   return net;
 }
 const HALVES = [2.35, 2.5, 2.65];

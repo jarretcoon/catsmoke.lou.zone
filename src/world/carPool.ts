@@ -91,6 +91,9 @@ export function registerDistrictFarCars(b: { hostScene: THREE.Scene; res: { onDi
 /** Full cars that stand in a lane or are being driven by the cat: the cars the far traffic has to get round. */
 const blockers: TrafficCar[] = [];
 
+/** The full cars that stand in a lane or are being driven, as of this frame. */
+export const roadBlockers = (): readonly TrafficCar[] => blockers;
+
 /** Once a frame: which full cars are obstacles (abandoned, or the one Lou is in). */
 export function refreshBlockers(): void {
   blockers.length = 0;

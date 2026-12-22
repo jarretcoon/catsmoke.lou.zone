@@ -1,0 +1,206 @@
+// The traffic of the true-size map (src/streaming/laneGraph.ts, trafficSim.ts, walkCross.ts) on the shipped roads, with nothing drawn.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { createLaneNet } from '../../src/streaming/laneGraph.ts';
+import { walkCrossings } from '../../src/streaming/walkCross.ts';
+import { drive, hit, makeSim, netRound, signal } from './lib/traffic-run.mjs';
+import { graphOf, trafficTiles } from './lib/traffic-tiles.mjs';
+
+const at = (sim, c) => {
+  const o = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  sim.pose(c, 0, o);
+  return o;
+};
+const driving = (sim) => Array.from({ length: sim.cap }, (_, c) => c).filter((c) => sim.state[c] === 1);
+/** A car on a plain stretch of road: `room` metres of it ahead, at speed, nobody else close in front. */
+const cruiser = (sim, room, x, z) =>
+  driving(sim).find((c) => {
+    const g = sim.segOf(c);
+    const p = at(sim, c);
+    return !g.link && !g.inner && sim.v[c] > 7 && g.len - sim.sOf(c) > room && !g.lights.length && sim.blocker(c) !== 'x' && Math.hypot(p.x - x, p.z - z) < 380 && !driving(sim).some((o) => {
+      if (o === c) return false;
+      const q = at(sim, o);
+      const dx = q.x - p.x;
+      const dz = q.z - p.z;
+      const f = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+      return f > 0 && f < 55 && Math.abs(dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw)) < 2;
+    });
+  });
+
+test('T1 the lanes join: straight, right and left through every junction and over every tile border', () => {
+  const net = createLaneNet();
+  for (const t of trafficTiles()) net.add(graphOf(t));
+  const segs = [...net.tiles.values()].flatMap((t) => t.segs);
+  const boxes = [...net.tiles.values()].map((t) => t.box);
+  // a lane end with more map 25 m on, that somebody can drive to
+  const dead = segs.filter((s) => {
+    if (s.link || s.next.length || !s.alive || s.closed) return false;
+    const n = s.pts.length;
+    const dx = s.pts[n - 2] - s.pts[n - 4];
+    const dz = s.pts[n - 1] - s.pts[n - 3];
+    const l = Math.hypot(dx, dz) || 1;
+    const x = s.pts[n - 2] + (dx / l) * 25;
+    const z = s.pts[n - 1] + (dz / l) * 25;
+    return boxes.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]);
+  });
+  const names = dead.map((s) => `${s.id} (${s.pts.at(-2).toFixed(0)}, ${s.pts.at(-1).toFixed(0)}) ${s.len.toFixed(1)} m`);
+  console.log(`    ${segs.length} segments; dead ends inside the map: ${names.length ? names.join('; ') : 'none'}`);
+  const links = segs.filter((s) => s.link);
+  assert.ok(links.length > 500, `only ${links.length} ways through junctions`);
+  // every joint is a joint: the next one starts where this one stops
+  let worst = 0;
+  for (const s of segs) for (const n of s.next) worst = Math.max(worst, Math.hypot(n.pts[0] - s.pts.at(-2), n.pts[1] - s.pts.at(-1)));
+  assert.ok(worst < 0.6, `a joint with a jump of ${worst.toFixed(2)} m`);
+  assert.deepEqual(names, []);
+});
+
+test('T2 the signal rule of the tests is the one the lamps are drawn by', () => {
+  const src = fs.readFileSync('src/world/roadKit.ts', 'utf8');
+  const cycle = Number(/SIGNAL_CYCLE_S = (\d+)/.exec(src)[1]);
+  const body = /export function signalState\(phase: 0 \| 1, t: number\)[^{]*\{([\s\S]*?)\n\}/.exec(src)[1];
+  const real = new Function('SIGNAL_CYCLE_S', 'phase', 't', body);
+  for (let t = -70; t < 140; t += 0.5) for (const p of [0, 1]) assert.equal(signal(p, t), real(cycle, p, t), `phase ${p}, t ${t}`);
+});
+
+for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250]])
+  test(`T3 five minutes at ${name}: nobody runs a red light, nobody is stuck for good, and cars do not drive through each other`, () => {
+    const sim = makeSim(netRound(x, z, 500));
+    sim.fill(x, z, 0);
+    const r = drive(sim, x, z, 300);
+    const pairs = [...r.overlaps].map(([k, e]) => `${k} x${e.n}`);
+    console.log(`    ${r.cars} cars, ${r.speed.toFixed(1)} m/s, ${(r.still * 100).toFixed(0)}% stand, longest ${r.longest.toFixed(0)} s, ${r.passed} drove over a stop line, ${r.ms.toFixed(2)} ms a step; touching: ${pairs.join('; ') || 'none'}`);
+    assert.deepEqual(r.reds, []);
+    assert.ok(r.passed > 100 && r.cars > 80 && r.speed > 1.5, 'the traffic does not flow');
+    assert.ok(r.longest < 290, `a car stood for ${r.longest.toFixed(0)} s`);
+    // where the map data lays two roads' lanes on each other, two cars can clip as they merge: seconds at most, in a handful of places
+    const frames = [...r.overlaps.values()].reduce((a, e) => a + e.n, 0);
+    assert.ok(r.overlaps.size <= 6 && frames <= 40, `${r.overlaps.size} pairs of lanes, ${frames} looks (5 a second)`);
+  });
+
+test('T4 the same seed drives the same way, and filling again at a time gives the same roads', () => {
+  const picture = (sim) => driving(sim).map((c) => { const p = at(sim, c); return `${c} ${p.x.toFixed(4)} ${p.z.toFixed(4)}`; }).join('|');
+  const a = makeSim(netRound(0, 1535, 500));
+  const b = makeSim(netRound(0, 1535, 500));
+  for (const s of [a, b]) s.fill(0, 1535, 40);
+  drive(b, 0, 1535, 25);
+  b.fill(0, 1535, 40);
+  assert.equal(picture(a), picture(b));
+  drive(a, 0, 1535, 20);
+  drive(b, 0, 1535, 20);
+  assert.equal(picture(a), picture(b));
+});
+
+test('T5 Lou in the lane: the car stops short of him, honks, and drives on when he leaves', () => {
+  const honks = [];
+  const sim = makeSim(netRound(0, 1535, 500), { onHonk: (c) => honks.push(c) });
+  sim.fill(0, 1535, 0);
+  drive(sim, 0, 1535, 8);
+  const c = cruiser(sim, 80, 0, 1535);
+  assert.notEqual(c, undefined, 'no car on an open stretch');
+  const p = at(sim, c);
+  const lou = { x: p.x + Math.sin(p.yaw) * 35, z: p.z + Math.cos(p.yaw) * 35 };
+  Object.assign(sim.obstacles[0], { x: lou.x, y: p.y, z: lou.z, vx: 0, vz: 0, yaw: 0, hl: 0.35, hw: 0.35, foot: true });
+  sim.obstacleCount = 1;
+  let near = 99;
+  let braked = false;
+  drive(sim, 0, 1535, 12, () => {
+    for (const o of driving(sim)) near = Math.min(near, hit(at(sim, o), sim.half[o], { ...lou, yaw: 0 }, 0.35, 0.35) ? 0 : 99);
+    braked ||= sim.brake[c] > 0;
+  });
+  assert.notEqual(near, 0, 'a car drove through him');
+  assert.ok(braked, 'no brake lights');
+  assert.ok(honks.length > 0, 'nobody honked');
+  sim.obstacleCount = 0;
+  const from = at(sim, c);
+  drive(sim, 0, 1535, 8);
+  const to = at(sim, c);
+  assert.ok(sim.state[c] !== 1 || Math.hypot(to.x - from.x, to.z - from.z) > 5, 'it did not drive on');
+});
+
+test('T6 a car left standing in a lane: the others get past it', () => {
+  const sim = makeSim(netRound(0, 1535, 500));
+  sim.fill(0, 1535, 0);
+  drive(sim, 0, 1535, 8);
+  const c = cruiser(sim, 90, 0, 1535);
+  assert.notEqual(c, undefined);
+  const p = at(sim, c);
+  const wreck = { x: p.x + Math.sin(p.yaw) * 45, z: p.z + Math.cos(p.yaw) * 45, yaw: p.yaw };
+  Object.assign(sim.obstacles[0], { ...wreck, y: p.y, vx: 0, vz: 0, hl: 2.4, hw: 1, foot: false });
+  sim.obstacleCount = 1;
+  const ahead = (o) => { const q = at(sim, o); return (q.x - wreck.x) * Math.sin(p.yaw) + (q.z - wreck.z) * Math.cos(p.yaw); };
+  let touched = 0;
+  let past = false;
+  drive(sim, 0, 1535, 60, () => {
+    if (sim.state[c] !== 1 || ahead(c) > 6) past = true;
+    if (!past && hit(at(sim, c), sim.half[c] - 0.3, wreck, 2.1)) touched++;
+  });
+  assert.equal(touched, 0, 'it drove into the wreck');
+  assert.ok(past, `it still stands behind it: ${sim.blocker(c)}`);
+});
+
+test('T7 a crash: the drivers near it brake; a honk finds the nearest; a taken car leaves and its slot comes back', () => {
+  const honks = [];
+  const sim = makeSim(netRound(0, 1535, 500), { onHonk: (c, x, z) => honks.push([c, x, z]) });
+  sim.fill(0, 1535, 0);
+  drive(sim, 0, 1535, 5);
+  const c = cruiser(sim, 60, 0, 1535);
+  const p = at(sim, c);
+  const was = sim.v[c];
+  assert.equal(sim.honkNear(p.x, p.z, 18), true);
+  assert.equal(sim.honkNear(9999, 9999, 18), false);
+  sim.panic(p.x, p.z);
+  drive(sim, 0, 1535, 1);
+  assert.ok(sim.v[c] < was * 0.6 && sim.brake[c], `it kept going at ${sim.v[c].toFixed(1)} of ${was.toFixed(1)} m/s`);
+  sim.take(c);
+  assert.equal(sim.segOf(c), null);
+  drive(sim, 0, 1535, 5);
+  assert.equal(sim.state[c], 2, 'a taken slot was used again');
+  sim.release(c);
+  drive(sim, 0, 1535, 60);
+  assert.notEqual(sim.state[c], 2);
+});
+
+test('T8 a tile that unloads takes its cars along, and one that comes back is filled again', () => {
+  const net = netRound(0, 1535, 500);
+  const sim = makeSim(net);
+  sim.fill(0, 1535, 0);
+  drive(sim, 0, 1535, 5);
+  const id = sim.segOf(cruiser(sim, 40, 0, 1535)).tile;
+  const graph = net.tiles.get(id);
+  const on = () => driving(sim).filter((c) => sim.segOf(c).tile === id).length;
+  const had = on();
+  sim.dropTile(id);
+  net.remove(id);
+  sim.tilesChanged();
+  assert.equal(on(), 0);
+  drive(sim, 0, 1535, 10);
+  net.add(graph);
+  sim.tilesChanged(id);
+  sim.fillTile(id, 0, 1535);
+  assert.ok(on() > had * 0.4, `${on()} cars on it, it had ${had}`);
+  assert.deepEqual(drive(sim, 0, 1535, 20).reds, []);
+});
+
+test('T9 somebody on a crossing: the cars wait for them', () => {
+  const net = netRound(0, 1535, 500);
+  const sim = makeSim(net);
+  sim.fill(0, 1535, 0);
+  drive(sim, 0, 1535, 8);
+  const c = cruiser(sim, 80, 0, 1535);
+  const p = at(sim, c);
+  const cx = p.x + Math.sin(p.yaw) * 40;
+  const cz = p.z + Math.cos(p.yaw) * 40;
+  const rx = -Math.cos(p.yaw);
+  const rz = Math.sin(p.yaw);
+  const path = { points: [cx - rx * 8, cz - rz * 8, cx + rx * 8, cz + rz * 8], width: 3, y: 0 };
+  const over = walkCrossings([path], net.tiles.get(sim.segOf(c).tile))[0];
+  const mine = over.find((o) => o.foot.seg === sim.segOf(c));
+  assert.ok(mine, 'the path does not cross its lane');
+  assert.ok(Math.abs(mine.at - 8) < 1, `crosses at ${mine.at.toFixed(1)} m of the path`);
+  drive(sim, 0, 1535, 10, () => over.forEach((o) => (o.foot.until = sim.now + 0.3)));
+  const far = (at(sim, c).x - p.x) * Math.sin(p.yaw) + (at(sim, c).z - p.z) * Math.cos(p.yaw);
+  assert.ok(far < 40 && sim.v[c] < 0.5, `it is ${far.toFixed(1)} m on, at ${sim.v[c].toFixed(1)} m/s`);
+  drive(sim, 0, 1535, 6);
+  assert.ok(sim.state[c] !== 1 || sim.segOf(c) !== mine.foot.seg || sim.sOf(c) > mine.foot.s, 'it did not drive on');
+});
