@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { INSIDES } from '../src/gameplay/insides.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -54,11 +55,18 @@ async function walk(w) {
   /** Whether it comes true within a few seconds (a busy machine draws few frames). */
   const soon = (fn, of) => page.waitForFunction(fn, of, { timeout: 8000, polling: 100 }).then(() => true, () => false);
   const put = (x, z) => page.evaluate(([a, b]) => window.__game.catHolder.position.set(a, 0.1, b), [x, z]);
+  /** What is in its rooms (a neighbour that loads or unloads meanwhile does not count). */
   const count = () =>
-    page.evaluate(() => {
+    page.evaluate((r) => {
       const { world: g, crowd, stools } = window.__game;
-      return { shops: g.shopSpots.length, games: g.gamblingSpots.length, seats: g.seats.length, rides: g.rideables.length, packs: g.cigPickups.length, people: crowd.tourists.length, guards: crowd.guards.length, stools: stools().length };
-    });
+      const here = (x, z) => x > r.minX - 1 && x < r.maxX + 1 && z > r.minZ - 1 && z < r.maxZ + 1;
+      const n = (list, at) => list.filter((q) => here(at(q).x, at(q).z)).length;
+      const pos = (q) => q.position;
+      const self = (q) => q;
+      const point = window.__game.catHolder.position.clone();
+      const mesh = (q) => q.mesh.position;
+      return { shops: n(g.shopSpots, pos), games: n(g.gamblingSpots, pos), seats: n(g.seats, self), rides: n(g.rideables, (q) => q.boardPoint(point)), packs: n(g.cigPickups, pos), people: n(crowd.tourists, mesh), guards: n(crowd.guards, mesh), stools: n(stools(), self) };
+    }, INSIDES.find((i) => i.id === w.id).bounds);
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
     let last = null;
@@ -210,9 +218,9 @@ async function walk(w) {
   const gone = await count();
   await near();
   const again = await count();
-  // other places may be loaded near the door too: what this one brought is the difference
-  for (const k of Object.keys(first)) if (again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
-  if (gone.shops + gone.games + gone.stools >= first.shops + first.games + first.stools) bad(`its shops and games stay when he is gone (${JSON.stringify(gone)})`);
+  // (people walk in and out of the rooms)
+  for (const k of Object.keys(first)) if (k !== 'people' && again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
+  if (gone.shops + gone.games + gone.stools + gone.seats) bad(`its shops, games and seats stay when he is gone (${JSON.stringify(gone)})`);
   if ((await state()) !== 'loaded') bad('it did not load again');
   console.log(`${w.id}: here ${JSON.stringify(first)}, gone ${JSON.stringify(gone)}`);
   await page.close();
