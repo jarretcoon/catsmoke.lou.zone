@@ -155,6 +155,34 @@ export function buildObelisk(b: DistrictBuilder): void {
     slab(b, x - half, x + half, y0, y1, z - half, z + half, plain);
     b.collider(x - half, x + half, z - half, z + half, 0, y1, y1 > 1);
   }
+  // a band of the same signs round the die and the step under it, so the foot is carved too where it is read from the walk
+  const frieze = picture(b, 1024, 128, (g) => {
+    g.fillStyle = '#d2ba89';
+    g.fillRect(0, 0, 1024, 128);
+    g.strokeStyle = g.fillStyle = 'rgba(105,75,40,0.8)';
+    g.lineWidth = 5;
+    g.fillRect(0, 10, 1024, 6);
+    g.fillRect(0, 112, 1024, 6);
+    for (let i = 0, cx = 30; cx < 1010; i++, cx += 44) {
+      const k = (i * 7 + 3) % 5;
+      g.beginPath();
+      if (k === 0) { g.arc(cx, 46, 13, 0, Math.PI * 2); g.moveTo(cx, 60); g.lineTo(cx, 98); }
+      else if (k === 1) { g.moveTo(cx - 15, 96); g.lineTo(cx, 32); g.lineTo(cx + 15, 96); g.closePath(); }
+      else if (k === 2) { g.ellipse(cx, 46, 8, 14, 0, 0, Math.PI * 2); g.moveTo(cx - 15, 68); g.lineTo(cx + 15, 68); g.moveTo(cx, 60); g.lineTo(cx, 98); }
+      else if (k === 3) for (const y of [44, 64, 84]) { g.moveTo(cx - 16, y + 6); g.lineTo(cx - 6, y - 6); g.lineTo(cx + 6, y + 6); g.lineTo(cx + 16, y - 6); }
+      else { g.rect(cx - 14, 34, 28, 22); g.rect(cx - 9, 68, 18, 30); }
+      g.stroke();
+    }
+  });
+  const signs = std(b, { map: frieze, roughness: 0.88 });
+  for (const [half, y0, y1] of [[OBELISK.base / 2 - 1, 0.9, 1.8], [r0 + 0.35, 1.8, foot]] as const) {
+    for (let k = 0; k < 4; k++) {
+      const turn = (k * Math.PI) / 2;
+      const band = mesh(b, new THREE.PlaneGeometry(half * 2 - 0.2, (y1 - y0) * 0.86), signs, x + Math.sin(turn) * (half + 0.02), (y0 + y1) / 2, z + Math.cos(turn) * (half + 0.02));
+      band.rotation.y = turn;
+      band.castShadow = false;
+    }
+  }
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const fx = x + sx * (OBELISK.base / 2 - 1.4);

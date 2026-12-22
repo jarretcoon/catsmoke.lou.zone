@@ -9,7 +9,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { GARAGE, ORIGIN, PODIUM, ROADS, SITE, TOWER } from './heroFontainebleauPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 
 const BASE_H = 28;
@@ -46,12 +46,14 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
 
 function* base(b: DistrictBuilder, glow: Glow): Generator<string> {
   const pale = lit(b, { color: 0xd8d5cf, emissive: 0x6a6258, roughness: 0.8 }, 0, 0.45);
+  const white = lit(b, { color: 0xeef0f2, emissive: 0x8a8478, roughness: 0.6 }, 0, 0.6);
   const tan = lit(b, { color: 0xc4ab90, emissive: 0x8a6444, roughness: 0.8 }, 0, 0.5);
   const roof = std(b, { color: 0xa8a49c, roughness: 0.95 });
-  const doors = windows(b, { wall: '#4a4a50', night: '#2a2620', glass: '#5b7488', room: '#ffdfa6', cols: 4, rows: 1, w: 0.88, h: 0.8 }, 1.1, 0.8);
-  // glass doors along the ground, the blank pale wall above
-  openWalls(b, PODIUM, ORIGIN, 0, 7, doors, 16, 7, ROADS);
-  openWalls(b, PODIUM, ORIGIN, 7, BASE_H, pale, 12, 7);
+  const doors = shopfront(b, { pier: '#cfccc4', night: '#3a342a', fascia: ['#2a2d36', '#2a2d36', '#2a2d36'] });
+  const slots = windows(b, { wall: '#d8d5cf', night: '#57514a', glass: '#3f5064', room: '#ffe2a6', cols: 6, rows: 3, w: 0.26, h: 0.66, band: 'rgba(110,102,90,0.55)' }, 0.5, 0.3);
+  // glass doors and shop windows along the ground, rows of tall slot windows between ledges above
+  openWalls(b, PODIUM, ORIGIN, 0, 7, doors, 12, 7, ROADS);
+  openWalls(b, PODIUM, ORIGIN, 7, BASE_H, slots, 12, 7);
   openWalls(b, PODIUM, ORIGIN, BASE_H, BASE_H + 1.2, tan, 8, 1.2);
   lid(b, local(PODIUM, ORIGIN), BASE_H, roof);
   clearSolid(b, PODIUM, ORIGIN, 0, BASE_H, ROADS);
@@ -69,7 +71,7 @@ function* base(b: DistrictBuilder, glow: Glow): Generator<string> {
   mass([[1062, -2470], [1086, -2515], [1150, -2470], [1130, -2430]], BASE_H, 34, pale);
 
   // the name in wide-spaced letters and the bowtie over it, on the Strip face and the south face
-  const name = lettering(b, 'FONTAINEBLEAU', 96, 9, { color: '#ffffff', font: "100px 'Century Gothic', 'Trebuchet MS', Arial, sans-serif", spacing: 22, night: 1.4, day: 0.6 });
+  const name = lettering(b, 'FONTAINEBLEAU', 96, 9, { color: '#ffffff', back: '#1c2a48', font: "100px 'Century Gothic', 'Trebuchet MS', Arial, sans-serif", spacing: 22, night: 1, day: 0.45 });
   const bow = lettering(b, '\u25b6\u25c0', 9, 5, { color: '#ffffff', night: 1.4, day: 0.6 });
   for (const f of [strip(), facing(PODIUM, ORIGIN, 0, 1)[0]]) {
     const wide = Math.min(96, f.len - 8);
@@ -78,6 +80,17 @@ function* base(b: DistrictBuilder, glow: Glow): Generator<string> {
     panel(b, name, at.x, 17, at.y, wide, 9, face);
     panel(b, bow, at.x, 24.5, at.y, 9, 5, face);
   }
+  const way = strip();
+  const wide = Math.min(36, way.len - 4);
+  const out = way.mid.clone().addScaledVector(way.out, 2.6);
+  const turn = Math.atan2(way.out.x, way.out.y);
+  const porch = mesh(b, new THREE.BoxGeometry(wide, 0.9, 5.2), white, out.x, 7.45, out.y);
+  porch.rotation.y = turn;
+  const lining = lit(b, { color: 0xd9c8a4, emissive: 0xffd48a, roughness: 0.7 }, 0, 0.8);
+  const under = mesh(b, new THREE.PlaneGeometry(wide - 1, 4.4), lining, out.x, 6.98, out.y);
+  under.rotation.set(Math.PI / 2, 0, -turn, 'YXZ');
+  under.castShadow = false;
+  panel(b, lettering(b, 'FONTAINEBLEAU LAS VEGAS', 22, 0.8, { color: '#2a2d36', night: 0.2, day: 0.1 }), way.mid.x + way.out.x * 5.26, 7.45, way.mid.y + way.out.y * 5.26, 22, 0.8, turn);
   yield 'fontainebleau signs';
 }
 
