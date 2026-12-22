@@ -15,6 +15,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSIDES } from '../src/gameplay/insides.ts';
+import { REAL_PLACES } from '../src/realMap/places.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -294,6 +295,22 @@ async function walk(w) {
     await fromStreet(page, w, { bad, go, put, shoot });
     await page.close();
     return;
+  }
+  if (w.start) {
+    // from where `&at=<place>` sets a player down: he has the door in the picture, and straight on it lets him in
+    const { lou, face } = REAL_PLACES.find((p) => p.id === w.start.place);
+    await put(...lou);
+    await page.evaluate((a) => window.__game.cam(a + Math.PI, 0.26, 4.2), face);
+    await page.waitForTimeout(3000);
+    await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 90000, polling: 200 }).catch(() => {});
+    await shoot('0-start');
+    const [x, z] = w.start.path[0];
+    for (const h of await page.evaluate(sight, [x, 1.2, z])) bad(`from the start: ${h}`);
+    let on = true;
+    for (const p of w.start.path) if (on) on = await go(...p);
+    if (on && (await state()) !== 'loaded') bad('he is through the door and there is no inside');
+    if (on) console.log(`  ${w.id}: from the start "${w.start.place}" straight to the door, ${Math.round(Math.hypot(lou[0] - x, lou[1] - z) / 0.9144)} yards, and in`);
+    await shoot('0-in-from-the-start');
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
   /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */
