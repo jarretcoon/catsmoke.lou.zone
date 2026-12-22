@@ -1,0 +1,21 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-22/strat/t_36.1440_-115.1670.xml","sha256":"1301bd355e8ba7d93548c35b3c9b2f1f7c04ac5895f92be81364e52305bdcb85"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":3,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-259.61,-1648.49,-241.64,-1625.78],
+  "ways": [
+
+  ],
+  "nodes": [
+    {"id":3535715051,"x":-244.12,"z":-1643.06,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":3566387166,"x":-250.52,"z":-1643.58,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":5717486837,"x":-250.31,"z":-1630.43,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":5717486838,"x":-257.23,"z":-1630.93,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":13203372119,"x":-241.64,"z":-1647.76,"tags":{"crossing:barrier":"half","railway":"crossing"}},
+    {"id":13203372120,"x":-252.84,"z":-1625.78,"tags":{"crossing:barrier":"half","railway":"crossing"}},
+    {"id":13203372121,"x":-247.95,"z":-1648.49,"tags":{"crossing:barrier":"half","railway":"crossing"}},
+    {"id":13203372122,"x":-259.61,"z":-1626.5,"tags":{"crossing:barrier":"half","railway":"crossing"}}
+  ]
+}
