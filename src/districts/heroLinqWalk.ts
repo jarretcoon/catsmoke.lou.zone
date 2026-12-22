@@ -2,13 +2,13 @@
 // the round tower over the Icebar, the Flamingo's pink wall, and the zipline's ten wires overhead.
 import * as THREE from 'three';
 import { fillSolid } from './heroBlvdKit.ts';
-import { at, block, finish, many, nearOnly, palms, pic, X, Z } from './heroLinqKit.ts';
+import { at, block, finish, many, nearOnly, paint, palms, pic, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { wireAt } from './heroLinqZip.ts';
 import { FLY, FOUNTAIN, IN_N_OUT, WALK } from './heroLinqPlan.ts';
 import { edgesAt, lampSpots, treeSpots } from './heroLinqTrees.ts';
 import type { Tree } from './heroLinqTrees.ts';
-import { mesh, picture, std } from './heroParisKit.ts';
+import { mesh, picture } from './heroParisKit.ts';
 import { adopt } from './s1Welcome.ts';
 
 const IRON = 0x1b1713;
@@ -31,8 +31,7 @@ function paving(q: LinqKit): void {
       }
     }
   });
-  const m = std(b, { map, roughness: 0.82, emissiveMap: map, emissive: 0xffc890, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  b.nightGlow(m, 0, 0.2);
+  const m = paint(b, { map, roughness: 0.82, emissive: 0xffc890, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0, 0.2, 1);
   for (const [x0, x1, z0, z1] of WALK) {
     const floor = b.floor(X((x0 + x1) / 2), Z((z0 + z1) / 2), x1 - x0, z1 - z0, m, 0.01);
     const uv = floor.geometry.getAttribute('uv');
@@ -138,8 +137,7 @@ function fountain(q: LinqKit): void {
   const shape = new THREE.Shape(FOUNTAIN.map(([x, z]) => new THREE.Vector2(X(x), -Z(z))));
   const g = new THREE.ShapeGeometry(shape);
   g.rotateX(-Math.PI / 2);
-  const water = std(b, { color: 0x0c3a5a, emissive: 0x3a4cff, roughness: 0.08, metalness: 0.45 });
-  b.nightGlow(water, 0.02, 0.55);
+  const water = paint(b, { color: 0x0c3a5a, emissive: 0x3a4cff, roughness: 0.08, metalness: 0.45 }, 0.02, 0.55);
   mesh(b, g, water, 0, 0.34, 0).castShadow = false;
   // he can hop on the rim; inside it is water
   fillSolid(b, X(226), X(246), Z(-301), Z(-287), 0.5, 0, 0.5, false, (x, z) => inRing(x + 224, z - 332.5, 0.05) && !inRing(x + 224, z - 332.5, -0.05));
@@ -210,8 +208,7 @@ function drum(q: LinqKit): void {
     arc(10.2 + i * 0.8, 10.6 + i * 0.8, R - 0.1, mat.plain, 0x5c5660);
   }
   arc(15.4, 16.1, R + 0.4, mat.plain, 0xe2ddd4);
-  const crown = b.res.material(new THREE.MeshStandardMaterial({ color: 0xbfd2de, emissive: 0x4a7dff, roughness: 0.25, metalness: 0.3 }));
-  b.nightGlow(crown, 0.04, 1.1);
+  const crown = paint(b, { color: 0xbfd2de, emissive: 0x4a7dff, roughness: 0.25, metalness: 0.3 }, 0.04, 1.1);
   arc(16.1, 17.6, R - 0.1, crown, 0xffffff);
   arc(17.6, 17.9, R + 0.2, mat.plain, 0xe2ddd4);
   for (let i = 0; i < 3; i++) {

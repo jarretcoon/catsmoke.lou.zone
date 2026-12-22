@@ -72,17 +72,37 @@ function whiteDot(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
-/** Paint that takes its colour from the corners and, after dark, some of the walk's own light: the glow has the colour of the wall it falls on.
- *  Always with a picture, a white dot where there is none: the GPU then builds one program for all of it (about 0.2 s each) instead of one with and one without. */
-export function washed(b: DistrictBuilder, p: THREE.MeshStandardMaterialParameters, night: number): THREE.MeshStandardMaterial {
-  const m = std(b, { ...p, map: p.map ?? whiteDot(b), vertexColors: true, emissive: 0xffe2bd, emissiveIntensity: 0 });
+const PAINT = 'linq-paint';
+
+/** Every opaque paint of the place, on one GPU program. A program takes the GPU about 0.2 s to build, and nearly all of them are in the first view: so there is
+ *  always a picture (a white dot where there is none) and always a colour at the corners (`onePaint`), and what differs is a number.
+ *  `wash` 1: the glow has the colour of the wall it falls on, or of the picture; 0: a colour of its own. */
+export function paint(b: DistrictBuilder, p: THREE.MeshStandardMaterialParameters, day = 0, night = 0, wash = 0): THREE.MeshStandardMaterial {
+  const m = std(b, { ...p, map: p.map ?? whiteDot(b), vertexColors: true, emissive: p.emissive ?? (day || night ? 0xffffff : 0), emissiveIntensity: day });
   m.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;');
+    sh.uniforms.wash = { value: wash };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float wash;')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= mix(vec3(1.0), diffuseColor.rgb, wash);');
   };
-  m.customProgramCacheKey = () => 'linq-washed';
-  b.nightGlow(m, 0, night);
+  m.customProgramCacheKey = () => PAINT;
+  if (day || night) b.nightGlow(m, day, night);
   return m;
 }
+
+/** Colours, all white, for what is painted without any: the one program reads them. */
+export function onePaint(root: THREE.Object3D): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.InstancedMesh;
+    if (!mesh.isMesh || (mesh.material as THREE.Material).customProgramCacheKey?.() !== PAINT) return;
+    const g = mesh.geometry;
+    if (!g.getAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
+    if (mesh.isInstancedMesh && !mesh.instanceColor) mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(mesh.count * 3).fill(1), 3);
+  });
+}
+
+/** Paint that takes its colour from the corners and, after dark, some of the walk's own light. */
+export const washed = (b: DistrictBuilder, p: THREE.MeshStandardMaterialParameters, night: number): THREE.MeshStandardMaterial => paint(b, { emissive: 0xffe2bd, ...p }, 0, night, 1);
 
 export function linqKit(b: DistrictBuilder): LinqKit {
   const art = paintLinq(b);
@@ -99,10 +119,10 @@ export function linqKit(b: DistrictBuilder): LinqKit {
       panel: washed(b, { map: courses(b, 64, 32, '#9a9ca0', [150, 255]), roughness: 0.6, metalness: 0.15 }, 0.24),
       metal: washed(b, { roughness: 0.45, metalness: 0.5 }, 0.1),
       // Fly LINQ's steel, washed in violet after dark
-      violet: lit(b, { color: 0xffffff, vertexColors: true, emissive: 0x8436ff, roughness: 0.5, metalness: 0.4 }, 0, 0.42),
+      violet: paint(b, { emissive: 0x8436ff, roughness: 0.5, metalness: 0.4 }, 0, 0.42),
       glow: b.res.material(new THREE.MeshBasicMaterial({ vertexColors: true })),
-      glass: std(b, { color: 0xbcd4de, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
-      signs: lit(b, { map: art.signs, emissiveMap: art.signs, roughness: 0.5 }, 0.25, 0.68),
+      glass: paint(b, { color: 0xbcd4de, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+      signs: paint(b, { map: art.signs, roughness: 0.5 }, 0.25, 0.68, 1),
       cut: lit(b, { map: art.signs, emissiveMap: art.signs, vertexColors: true, roughness: 0.5, alphaTest: 0.4, side: THREE.DoubleSide }, 0.35, 1.15),
       letters: lit(b, { map: art.signs, emissiveMap: art.signs, vertexColors: true, roughness: 0.5, alphaTest: 0.4, side: THREE.DoubleSide }, 0, 1.15),
       rooms: deepRooms(lit(b, { map: art.rooms, emissiveMap: art.rooms, roughness: 0.14, metalness: 0.2 }, 0.32, 0.8), { across: 2048 / 384, down: 4, deep: 2.6, people: 0.9, folk: art.folk }),
@@ -194,8 +214,7 @@ export function spread(b: DistrictBuilder, parts: readonly { g: THREE.BufferGeom
       const mesh = new THREE.InstancedMesh(g, m, list.length);
       list.forEach((i, n) => {
         mesh.setMatrixAt(n, places[i]);
-        // (untinted ones in white: with and without a tint would be two programs)
-        if (tint || (m as THREE.MeshStandardMaterial).vertexColors) mesh.setColorAt(n, color.setHex(tint ? tint[i] : 0xffffff));
+        if (tint) mesh.setColorAt(n, color.setHex(tint[i]));
       });
       mesh.castShadow = cast;
       mesh.receiveShadow = cast;

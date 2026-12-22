@@ -7,7 +7,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SHADE_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
 import { buildBlocks } from './heroLinqBlocks.ts';
 import { buildFront } from './heroLinqFront.ts';
-import { finish, linqKit, settle, ORIGIN } from './heroLinqKit.ts';
+import { finish, linqKit, onePaint, settle, ORIGIN } from './heroLinqKit.ts';
 import { buildShops } from './heroLinqShops.ts';
 import { buildStation } from './heroLinqStation.ts';
 import { buildWalk } from './heroLinqWalk.ts';
@@ -47,6 +47,7 @@ function* buildLinq(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   finish(q, { x: x(WHEEL_AT[0]), z: z(WHEEL_AT[1]), r: 420 });
   yield 'high roller';
   settle(q);
+  onePaint(b.root);
   yield 'linq whole';
 }
 

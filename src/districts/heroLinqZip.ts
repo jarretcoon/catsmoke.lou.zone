@@ -1,7 +1,7 @@
 // Fly LINQ: the landing by the High Roller, the riders on the wires, and the ride itself. The tower at the Strip end is in heroLinqFront.ts.
 import * as THREE from 'three';
 import type { Rideable } from '../rides.ts';
-import { finish, X, Z } from './heroLinqKit.ts';
+import { finish, paint, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { FLY, lineAt } from './heroLinqPlan.ts';
 
@@ -50,7 +50,7 @@ export function buildZip(q: LinqKit): void {
   const wires = [0, 2, 3, 6, 8];
   const body = new THREE.CapsuleGeometry(0.22, 0.75, 3, 7);
   body.rotateZ(Math.PI / 2);
-  const riders = new THREE.InstancedMesh(b.res.geometry(body), b.res.material(new THREE.MeshStandardMaterial({ roughness: 0.75 })), wires.length);
+  const riders = new THREE.InstancedMesh(b.res.geometry(body), paint(b, { roughness: 0.75 }), wires.length);
   riders.userData.dynamic = true;
   riders.frustumCulled = false;
   const color = new THREE.Color();

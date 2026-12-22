@@ -2,11 +2,10 @@
 // its sweeping grey bands; the open steel tower Fly LINQ leaves from; and the three-sided sign tower at the mouth of the walk.
 import * as THREE from 'three';
 import { hash32, rng } from '../world/buildingGen.ts';
-import { block, finish, pic, washed, X, Z } from './heroLinqKit.ts';
+import { block, finish, paint, pic, washed, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { shape } from './heroLinqArt.ts';
 import { FLY, PYLON } from './heroLinqPlan.ts';
-import { lit } from './heroParisKit.ts';
 
 const WHITE = 0xe9ebee;
 const FIN = 0xf2f3f5;
@@ -211,7 +210,7 @@ function pylon(q: LinqKit): void {
   const side = PYLON.r * Math.sqrt(3);
   const inner = PYLON.r / 2;
   const map = b.res.texture(art.shows.clone());
-  const screen = lit(b, { map, emissiveMap: map, roughness: 0.4 }, 0.55, 1.15);
+  const screen = paint(b, { map, roughness: 0.4 }, 0.55, 1.15, 1);
   const [u0, v0, u1, v1] = art.show[0];
   for (const a of [0, 1, 2]) {
     // the outward normals: north-west, south-west, east

@@ -109,6 +109,21 @@ test('H7 the trees leave the walk, the doors, the lamps and the zipline free', (
   assert.deepEqual([...new Set(bad)], []);
 });
 
+test('H8 its paints share their GPU programs, and nothing on them lacks the colours that program reads', async () => {
+  const { builders } = await solidsOf(['heroLinq']);
+  const kinds = new Set();
+  const bare = [];
+  builders.get('hero-linq').root.traverse((o) => {
+    if (!o.isMesh || !o.material.isMeshStandardMaterial) return;
+    const m = o.material;
+    if (!m.customProgramCacheKey().startsWith('linq-')) return;
+    kinds.add([m.side, m.transparent, m.alphaTest > 0, !!m.emissiveMap, !!o.isInstancedMesh].join());
+    if (!m.map || !o.geometry.getAttribute('color') || (o.isInstancedMesh && !o.instanceColor)) bare.push(o.name || m.type);
+  });
+  assert.ok(kinds.size > 0 && kinds.size <= 4, `${kinds.size} programs: ${[...kinds].join(' | ')}`);
+  assert.deepEqual(bare, []);
+});
+
 test('H6 nothing solid of ours stands before the In-N-Out on the Promenade: its door is where the restaurant takes the wall out', async () => {
   const { builders } = await solidsOf(['heroLinq']);
   const front = builders.get('hero-linq').colliders.filter((c) => c.maxX > IN_N_OUT.x0 + 0.5 && c.minX < IN_N_OUT.x1 - 0.5 && c.minZ < IN_N_OUT.z - 0.05 && c.maxZ > IN_N_OUT.z - 2.4 && c.topY > 0.3);
