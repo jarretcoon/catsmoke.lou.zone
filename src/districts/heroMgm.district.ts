@@ -216,7 +216,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   const [rx, rz] = at(24, 0.9);
   board(b, 7, 15, rx, y0 + 11.5, rz, ry, 10, poster('#7a1f16', '#160506', 'FIGHT NIGHT', 'GARDEN ARENA'), 1);
   for (const [x, text, sub, a, c] of [[86, 'KÀ', 'CIRQUE DU SOLEIL', '#a3501c', '#1a0a2a'], [106, 'GRAND', 'LIVE MUSIC', '#123a6b', '#050b18'], [126, 'DINING', 'ON THE BOULEVARD', '#5a1530', '#14040c']] as const)
-    board(b, 11, 14, x, y0 + 12, 1513.1, 0, 9, poster(a, c, text, sub), 1);
+    board(b, 11, 9, x, y0 + 18.2, 1513.1, 0, 9, poster(a, c, text, sub), 1); // over the 11 m annex that stands in front
   yield 'boards';
 
   // the plaza in front: a pool wall, the lion, and doors that are plainly shut
@@ -330,6 +330,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,

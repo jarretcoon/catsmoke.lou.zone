@@ -14,8 +14,9 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
-import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
+import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
+import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -28,7 +29,8 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
-import { blades, crosswalks, curbLamps, curbSolids, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -88,6 +90,9 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
   paths.walkways = atResortFronts(paths); // the Boulevard's walks, thick at the resort fronts and thin between them
   return paths;
 }
+
+/** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
+const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
 
 function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
@@ -171,13 +176,15 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), [...marked, ...mouths], cx, cz);
   yield 'street';
 
-  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, or the curbs' posts and rails
+  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, the curbs' posts and rails, or a landmark
   const posts = roads.entities.flatMap((e) => {
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz)];
-  plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
+  // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
+  const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
+  plantLife(b, { ...life, walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings) });
   yield 'life';
 }
 

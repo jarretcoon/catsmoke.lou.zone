@@ -282,8 +282,9 @@ function marquee(b: DistrictBuilder, y0: number): void {
   t.pediment(x, y0 + 36.5, z, 0, 20, 4.5, 2.4);
   t.mesh();
   for (const [off, ry] of [[0.9, 0], [-0.9, Math.PI]] as const) {
-    board(b, 17, 5, x, y0 + 31.4, z + off, ry, 12, nameBoard(false), 1.2);
-    board(b, 17, 20, x, y0 + 18, z + off, ry, 8, (c, w, h) => {
+    // between the two posts, which stand out in front of anything wider
+    board(b, 13.4, 5, x, y0 + 31.4, z + off, ry, 12, nameBoard(false), 1.2);
+    board(b, 13.4, 20, x, y0 + 18, z + off, ry, 8, (c, w, h) => {
       const g = c.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, '#4b0f5e');
       g.addColorStop(1, '#0b0620');
@@ -312,6 +313,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,

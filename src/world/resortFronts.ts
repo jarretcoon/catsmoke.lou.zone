@@ -341,3 +341,96 @@ export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[]
   }
   return out;
 }
+
+/** The steps a walk is looked at for traffic (m), and the shortest piece worth keeping. */
+const LOOK_M = 0.5;
+const KEEP_M = 3;
+
+/**
+ * Nobody in a traffic lane except on a painted crossing: a walk ends before the lane and starts again past it, and one that runs beside a
+ * lane is narrowed until its people (spread across `width - 2 * EDGE_M`) stay out. `zebras` are the crossings' bars in world metres, each
+ * `w` wide. A lane more than 2 m above or below the walk is not in its way; footbridges are left; an untouched walk comes back as it was.
+ * Run it last: whatever else moves a walk must happen before.
+ */
+export function offLanes(walks: readonly CrowdWalk[], lanes: readonly CrowdLane[], zebras: ReadonlyArray<{ x: number; z: number; w: number }> = []): CrowdWalk[] {
+  const cells = new Map<string, { s: number[]; half: number; y: number }[]>();
+  for (const l of lanes)
+    for (const s of stretchesOf(l.points)) {
+      const reach = l.width / 2 + CELL_M / 2;
+      for (let i = Math.floor((Math.min(s[0], s[2]) - reach) / CELL_M); i <= Math.floor((Math.max(s[0], s[2]) + reach) / CELL_M); i++)
+        for (let j = Math.floor((Math.min(s[1], s[3]) - reach) / CELL_M); j <= Math.floor((Math.max(s[1], s[3]) + reach) / CELL_M); j++) {
+          const key = `${i},${j}`;
+          const cell = cells.get(key);
+          if (cell) cell.push({ s, half: l.width / 2, y: l.y });
+          else cells.set(key, [{ s, half: l.width / 2, y: l.y }]);
+        }
+    }
+  const bars = new Map<string, { x: number; z: number; w: number }[]>();
+  for (const bar of zebras)
+    for (let i = Math.floor((bar.x - 4) / CELL_M); i <= Math.floor((bar.x + 4) / CELL_M); i++)
+      for (let j = Math.floor((bar.z - 4) / CELL_M); j <= Math.floor((bar.z + 4) / CELL_M); j++) {
+        const key = `${i},${j}`;
+        const cell = bars.get(key);
+        if (cell) cell.push(bar);
+        else bars.set(key, [bar]);
+      }
+  /** How far a walker here may stand from the walk's line before being in a lane; below 0, the line itself is in one. */
+  const room = (x: number, z: number, y: number): number => {
+    const key = `${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`;
+    let paint = -Infinity; // how far a walker here may stand from the line and still be on a crossing's bars
+    for (const b of bars.get(key) ?? []) paint = Math.max(paint, b.w / 2 + 0.4 - Math.hypot(x - b.x, z - b.z));
+    let least = Infinity;
+    for (const { s, half, y: ly } of cells.get(key) ?? []) {
+      if (Math.abs(ly - y) > 2) continue;
+      const dx = s[2] - s[0];
+      const dz = s[3] - s[1];
+      const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)));
+      least = Math.min(least, Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t) - half - BODY_M);
+    }
+    return Math.max(least, paint);
+  };
+  const out: CrowdWalk[] = [];
+  for (const w of walks) {
+    if (w.kind === 'bridge') {
+      out.push(w);
+      continue;
+    }
+    const runs: { points: number[]; least: number }[] = [];
+    let points: number[] = [];
+    let least = Infinity;
+    let last: [number, number] | null = null; // the last clear sample, not yet a point of the run
+    let cut = false;
+    const flush = (): void => {
+      if (last) points.push(round3(last[0]), round3(last[1]));
+      if (points.length >= 4 && lengthOf(points) >= KEEP_M) runs.push({ points, least });
+      points = [];
+      least = Infinity;
+      last = null;
+    };
+    for (let i = 0; i + 3 < w.points.length; i += 2) {
+      const [x0, z0, x1, z1] = w.points.slice(i, i + 4);
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      const steps = Math.max(1, Math.ceil(len / LOOK_M));
+      for (let k = i === 0 ? 0 : 1; k <= steps; k++) {
+        const x = x0 + ((x1 - x0) * k) / steps;
+        const z = z0 + ((z1 - z0) * k) / steps;
+        const free = room(x, z, w.y);
+        if (free < 0) {
+          cut = true;
+          flush();
+          continue;
+        }
+        least = Math.min(least, free);
+        // a run's points are its two ends and the walk's own corners
+        if (!points.length || k === steps) {
+          points.push(round3(x), round3(z));
+          last = null;
+        } else last = [x, z];
+      }
+    }
+    flush();
+    if (!cut && runs.length === 1 && runs[0].least >= Math.max(0, w.width - 2 * EDGE_M) / 2) out.push(w);
+    else runs.forEach((r, i) => out.push({ ...w, id: runs.length > 1 ? `${w.id}|${i}` : w.id, points: r.points, width: round3(Math.min(w.width, 2 * EDGE_M + 2 * r.least)) }));
+  }
+  return out;
+}
