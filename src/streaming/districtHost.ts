@@ -125,7 +125,7 @@ interface Prep {
 }
 
 /** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
-const LINK_TIMEOUT_MS = 8000;
+const LINK_TIMEOUT_MS = 60000; // showing a district whose shaders are not ready freezes the page until they are: the Sphere's screen takes 20 s on Windows
 
 /** The real clock. The PR check replaces `performance.now` with a frozen sim clock (`__game.freeze`); the prototype's is still the real one. */
 export const realNow = (): number => Performance.prototype.now.call(performance);
