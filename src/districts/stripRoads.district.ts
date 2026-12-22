@@ -140,7 +140,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, (x, z) => stands(x, z) && !nearDeck(x + cx, z + cz), raised).entities;
   const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
-  const sand = cityGround(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), true);
+  const sand = cityGround(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
   yield 'roads';
 

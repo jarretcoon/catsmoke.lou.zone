@@ -40,6 +40,8 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
         // how much of a pixel (f metres wide) a street w metres to each side of its line covers, d metres from the line
         float cityRoad(float d, float w, float f) { return clamp((w - d) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f + 0.15); }
         float cityLine(float x, float every) { return abs(fract(x / every + 0.5) - 0.5) * every; }
+        // lamps every 50 m along a road: pools of light near by, their mean where they run together
+        float cityPools(float along, float f) { return mix(2.6 * (1.0 - smoothstep(0.0, 17.0, cityLine(along, 50.0))), 0.9, smoothstep(9.0, 30.0, f)); }
         vec3 cityColor(vec2 w, vec3 own) {
           vec3 sand = ${tile ? 'vec3(0.434, 0.342, 0.202)' : 'own'};
           vec2 p = w - vec2(${R.WELCOME_X.toFixed(1)}, 0.0);
@@ -79,10 +81,10 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
           big = max(big, max(cityRoad(cityLine(p.x, MILE), 17.0, f), cityRoad(cityLine(p.y, MILE), 17.0, f)));
           c = mix(c, tar, max(street, big * (1.0 - smoothstep(0.92, 1.05, out_))) * 0.85);
           float gone = max(step(1900.0, w.x) * step(w.x, 4300.0) * step(2000.0, w.y) * step(w.y, 5300.0), smoothstep(0.93, 1.04, out_));
-          // a lamp before four houses in five, spread thinner the smaller it is on the screen
+          // a lamp somewhere about two houses in three, one brighter than the next, spread thinner the smaller it is on the screen
           float spot = max(3.5, f * 1.1);
-          vec2 lamp = in_ - vec2(plot.x * (0.3 + 0.4 * h2), 4.0);
-          cityLit = vec3(1.0, 0.62, 0.3) * (0.16 * street + 0.5 * big) + mix(vec3(1.0, 0.6, 0.28), vec3(0.8, 0.9, 1.0), shops + step(0.9, h2)) * step(0.2, h) * built * (1.0 - park) * (2.2 + 4.0 * shops) * smoothstep(spot, 0.0, length(lamp)) * (12.25 / (spot * spot));
+          vec2 lamp = in_ - plot * (0.15 + 0.7 * vec2(h2, cityHash(cell + 83.0)));
+          cityLit = vec3(1.0, 0.62, 0.3) * (0.1 * street + 0.13 * max(cityRoad(cityLine(p.x, MILE * 0.5), 12.0, f) * cityPools(p.y, f), cityRoad(cityLine(p.y, MILE * 0.5), 12.0, f) * cityPools(p.x, f))) + mix(vec3(1.0, 0.6, 0.28), vec3(0.8, 0.9, 1.0), shops + step(0.9, h2)) * step(0.35, h) * (0.35 + 1.3 * fract(h * 7.0)) * built * (1.0 - park) * (2.2 + 4.0 * shops) * (1.0 - smoothstep(0.0, spot, length(lamp))) * (12.25 / (spot * spot));
           // the airport's sand, and past the last houses the desert
           c = mix(c, sand, gone);
           // the ground that is mapped
