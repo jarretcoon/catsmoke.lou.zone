@@ -69,10 +69,29 @@ export const FRONTS: readonly Tenant[] = [
   { name: 'PUMA', z0: 1055.9, z1: 1073, open: true },
 ];
 
+/** The middle of the ABC Store's doors: its inside (src/gameplay/insides.ts) comes out there. */
+export const ABC_DOOR = 907.9;
+
 /** The steel trees on the Overlook: x, z and how wide the crown is. */
 export const TREES: readonly (readonly [number, number, number])[] = [
   [43.5, 914.5, 3.4], [46.5, 926, 3.8], [40.8, 938, 3.6],
   [42.4, 951.5, 3.4], [41.6, 966, 4], [49.5, 968.5, 3.6], [45.2, 975.4, 4.2], [42, 990.5, 3.8], [55, 976.6, 3.8], [62.5, 971, 3.6], [44.6, 1000.5, 4],
+  [34.6, 1018, 3.6], [43, 1018, 4], [26, 1027.4, 3.8], [34.2, 1027.4, 3.5], [43.4, 1031, 3.7], [43.4, 1038.4, 3.4],
+];
+
+/** The raised beds on the south half of the deck, with timber benches along their walls: x and z from, to. The last six trees stand in them. */
+export const BEDS: readonly (readonly [number, number, number, number])[] = [[32, 45.6, 1016, 1020], [23, 37, 1025.5, 1029.3], [41.6, 45.2, 1028, 1041]];
+
+/** The white loungers set out in rows behind the bow. */
+export const LOUNGERS: readonly (readonly [number, number])[] = [1014.4, 1017.3, 1020.2, 1023.1, 1026, 1028.9].flatMap((z) => [14.6, 17.3, 20].map((x) => [x, z] as const));
+
+/** Where people stroll on the roof: closed rounds [x, z, ...] between the beds, the settees and the trees. The Strip's own crowd walks them (stripRoads). */
+export const ROOF_ROUNDS: readonly (readonly number[])[] = [
+  [21.7, 1013.7, 30.6, 1013.7, 30.6, 1022.7, 39.2, 1022.7, 39.2, 1032, 21.7, 1032, 21.7, 1013.7],
+  [48.2, 1022.7, 48.2, 1043.5, 31.7, 1043.5, 31.7, 1031.4, 39.2, 1031.4, 39.2, 1022.7, 48.2, 1022.7],
+  [18.3, 1046.6, 53, 1046.6, 53, 1057.3, 18.3, 1057.3, 18.3, 1046.6],
+  [45.8, 963.7, 65.5, 963.7, 65.5, 980.8, 48.5, 980.8, 48.5, 972.6, 45.8, 970.5, 45.8, 963.7],
+  [39.5, 983, 47.2, 983, 47.2, 1003.3, 39.5, 1003.3, 39.5, 983],
 ];
 
 /** The bow over Abercrombie & Fitch: four rows of bench steps going down from the deck toward the Strip, and the deck's edge behind them. */
