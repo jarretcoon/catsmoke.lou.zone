@@ -1,9 +1,10 @@
-// The paved surface of the true-size map, from the road generator's own polygons (carriageways, shoulders, bridge decks, curb returns: not lane
-// middles, so turn pockets, junction mouths and the pavement where carriageways split count too), and what stands or is drawn on it.
+// The asphalt of the true-size map, from the road generator's own polygons (carriageways, shoulders, curb returns: not lane middles, so turn
+// pockets, junction mouths and the pavement where carriageways split count too) and only where it is the top surface: a median, walk or curb
+// drawn over it is not asphalt. And what stands or is drawn on it.
 import fs from 'node:fs';
 import { buildDistrict } from '../../../src/world/roadGen.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
-import { carriageway } from '../../../src/districts/stripClip.ts';
+import { carriageway, clipAcross } from '../../../src/districts/stripClip.ts';
 
 const read = (area, keep = () => true) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f) && keep(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 /** S1's southern edge (the strip tiles start there) and its four districts, as s1Boulevard.district.ts cuts them. */
@@ -16,19 +17,19 @@ function roadDistricts() {
   const s1 = read('south', (f) => /^e(-01|\+00)_n(-02|-01|\+00)\.json$/.test(f));
   const make = (id, chunks, cut) => buildDistrict({ id, sets: [{ id: 'south', chunks }], cut, ground: { y: () => 0 }, origin: { x: 0, z: 0 } });
   return [
-    ...stripTiles(S1_Z[0]).map((t) => make(t.id, localChunks(t, sets), [t.x0, t.z0, t.x1, t.z1])),
+    // the Strip's tiles cut their walks and medians off the carriageways before drawing them (stripClip.ts); S1 and Town Square draw them as made
+    ...stripTiles(S1_Z[0]).map((t) => clipAcross(make(t.id, localChunks(t, sets), [t.x0, t.z0, t.x1, t.z1]))),
     ...S1_Z.slice(1).map((z1, i) => make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1])),
     make('s2', s1, [-690, 4860, -460, 5760]),
   ];
 }
 
-/** `at(x, z)`: the heights of the pavement at that point (empty where there is none). */
-export function pavement() {
+/** Triangles of the parts `take` accepts, filed in squares; `at(x, z)` gives their heights at a point. */
+function surface(districts, take) {
   const cells = new Map();
-  for (const d of roadDistricts()) {
+  for (const d of districts) {
     for (const p of d.parts) {
-      // (not 'deck': a bridge's whole slab, its walks included; its lanes are road and shoulder parts of their own)
-      if (!carriageway(p.material) || p.material === 'deck') continue;
+      if (!take(p.material)) continue;
       const v = p.positions;
       for (let n = 0; n + 2 < p.indices.length; n += 3) {
         const t = [0, 1, 2].flatMap((c) => { const i = p.indices[n + c] * 3; return [v[i], v[i + 1], v[i + 2]]; });
@@ -56,6 +57,20 @@ export function pavement() {
   };
 }
 
+/** `at(x, z)`: the heights at which there is bare asphalt at that point (empty where there is none). */
+export function pavement() {
+  const roads = roadDistricts();
+  // (not 'deck': a bridge's whole slab, its walks included; its lanes are road and shoulder parts of their own)
+  const asphalt = surface(roads, (m) => carriageway(m) && m !== 'deck');
+  const raised = surface(roads, (m) => m === 'median' || m === 'sidewalk' || m === 'curb');
+  return (x, z) => {
+    const found = asphalt(x, z);
+    if (!found.length) return found;
+    const over = raised(x, z);
+    return found.filter((y) => !over.some((top) => top > y - 0.05 && top < y + 0.6));
+  };
+}
+
 /** A curb's width: a post, a trunk or a rail keeps this much clear of the pavement. */
 export const CURB_CLEAR = 0.15;
 /** What a car or a cat runs into: from just over a curb to a car's roof. */
@@ -64,7 +79,7 @@ const HIGH = 2;
 /** Anything wider than this is a wall or a building, not street furniture. */
 const SMALL = 2.5;
 
-function kindOf(c) {
+export function kindOf(c) {
   const w = Math.max(c.maxX - c.minX, c.maxZ - c.minZ);
   const h = c.topY - c.minY;
   const near = (a, b) => Math.abs(a - b) < 0.011;

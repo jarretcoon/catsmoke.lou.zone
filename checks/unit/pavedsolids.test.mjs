@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { solidsOf } from './lib/districts-headless.mjs';
-import { drawnOnPavement, pavement, solidsOnPavement } from './lib/paved.mjs';
+import { drawnOnPavement, kindOf, pavement, solidsOnPavement } from './lib/paved.mjs';
 
 const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planting', 'streetLife', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
 /** North of the Encore to Oakey Boulevard, where Jarret drove into them. */
@@ -25,6 +25,8 @@ test('P1 no palm, lamp, signal, bollard or rail on the pavement past the Encore,
   const near = found.filter(PAST_ENCORE);
   t.diagnostic(`Encore to Oakey: ${count(near)}`);
   t.diagnostic(`whole map: ${count(found)}`);
+  // and how many stand at all, so that a fix that only takes them away shows
+  t.diagnostic(`standing on the whole map: ${count([...districts.values()].flat().map((c) => ({ kind: kindOf(c) })).filter((p) => FURNITURE.includes(p.kind)))}`);
   // walls, other posts and what has no solid (shrubs, sign posts) are listed, not failed: much of it is buildings, which reach over car park aisles
   const drawn = drawnOnPavement(districts, at);
   t.diagnostic(`drawn over the pavement: ${drawn.length} patches, ${drawn.filter(PAST_ENCORE).length} of them Encore to Oakey`);

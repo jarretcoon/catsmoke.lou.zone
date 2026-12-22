@@ -37,6 +37,7 @@ import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
+import { nearestSpot } from './verge.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { adopt } from './s1Welcome.ts';
@@ -286,7 +287,11 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).flatMap((l) => {
+    // a lot lamp on an aisle moves off it, to between the rows
+    const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
+    return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
+  }));
   yield 'lot lamps';
 }
 

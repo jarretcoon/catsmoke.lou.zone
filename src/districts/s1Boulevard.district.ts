@@ -19,6 +19,8 @@ import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
+import { movePosts, nearestSpot } from './verge.ts';
+import { roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -127,11 +129,15 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   // no lamp post or signal mast standing in a driving lane, or anywhere on the pavement (district-local; a post's middle 0.3 m off it)
   const own = pavedNear(generated.parts);
   const paved = (x: number, z: number, reach: number): boolean => own(x, z, reach) || road.paved(x + cx0, z + cz0, reach);
-  const roads = walked.entities.reduce((d, e) => {
+  // a lamp post moves to the nearest walk or median instead, not into the sign's walk
+  const inSign = signHere ? signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0) : null;
+  const stands = (x: number, z: number): boolean => !road.blocks(x + cx0, z + cz0, 0) && !paved(x, z, 0.3) && !(inSign && x >= inSign.x0 && x <= inSign.x1 && z >= inSign.z0 && z <= inSign.z1);
+  const moved = movePosts(walked, { x: cx0, z: cz0 }, stands, roadGrid(walked, (m) => m === 'median' || m === 'sidewalk'));
+  const roads = moved.entities.reduce((d, e) => {
     const at = e.at as [number, number, number] | undefined;
-    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx0, at[2] - cz0, 0.3))) return d;
+    if (!at || e.kind !== 'signal' || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx0, at[2] - cz0, 0.3))) return d;
     return withoutPolesIn(d, { x0: at[0] - cx0 - 0.05, x1: at[0] - cx0 + 0.05, z0: at[2] - cz0 - 0.05, z1: at[2] - cz0 + 0.05 }, { x: cx0, z: cz0 });
-  }, walked);
+  }, moved);
   yield 'roads';
 
   const kit = createRoadKit(b.res);
@@ -196,7 +202,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     }
     // low turf mounds between the palms of a row, on the crushed rock
     const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
-    for (const l of medianLawns(palms)) {
+    // no wedge of turf out over the asphalt
+    for (const l of medianLawns(palms).filter((l) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => !paved(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, 1.3)))) {
       const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
       g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08); // a gentle berm 0.35 m above the crushed rock (0.13 m read as a flat sliver in the look check)
       g.rotateY(-Math.atan2(l.tz, l.tx));
@@ -217,7 +224,11 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2) && !paved(l.x, l.z, 0.35)));
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).flatMap((l) => {
+    // a lot lamp on an aisle moves off it, to between the rows
+    const spot = nearestSpot(l.x, l.z, (x, z) => !road.blocks(x + cx, z + cz, 0.2) && !paved(x, z, 0.35));
+    return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
+  }));
   yield 'lot lamps';
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out

@@ -26,6 +26,8 @@ import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
+import { movePosts, nearestSpot } from './verge.ts';
+import { roadGrid } from './stripClip.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
@@ -114,11 +116,13 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const generated = roadsOf(data.roads);
     // no lamp post or signal mast standing in a driving lane, or on the pavement
     const paved = pavedNear(generated.parts);
-    const roads = generated.entities.reduce((d2, e) => {
+    const stands = (x: number, z: number): boolean => !road.blocks(x + cx, z + cz, 0) && !paved(x, z, 0.3);
+    const moved = movePosts(generated, { x: cx, z: cz }, stands, roadGrid(generated, (m) => m === 'median' || m === 'sidewalk'));
+    const roads = moved.entities.reduce((d2, e) => {
       const at = e.at as [number, number, number] | undefined;
-      if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx, at[2] - cz, 0.3))) return d2;
+      if (!at || e.kind !== 'signal' || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx, at[2] - cz, 0.3))) return d2;
       return withoutPolesIn(d2, { x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 }, { x: cx, z: cz });
-    }, generated);
+    }, moved);
     yield 'roads';
     const kit = createRoadKit(b.res);
     for (const m of roadMeshes(roads, kit, b.res)) {
@@ -201,7 +205,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   yield 'monuments';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
-  const lotLamps = lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare).filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.35));
+  const lotLamps = lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare).flatMap((p) => {
+    const spot = nearestSpot(p.x, p.z, (x, z) => !road.blocks(x + cx, z + cz) && !road.paved(x + cx, z + cz, 0.35));
+    return spot ? [{ ...p, x: spot[0], z: spot[1] }] : [];
+  });
   plantLotLamps(b, lotLamps);
   yield 'lot lamps';
 
