@@ -51,6 +51,9 @@ const NAMES: [string, number, number][] = [
   ['Treasure Island', 54, -1086],
   ['Fashion Show', 98, -1369],
   ['Encore', 716, -1615],
+  ['Sahara', 1363, -3019],
+  ['Circus Circus', 890, -2444],
+  ['Fontainebleau', 1046, -2489],
 ];
 
 /** Draw order and colour of the filled layers. */
