@@ -570,3 +570,64 @@ test('a district with a small radius of its own loads and unloads by it, whateve
   run(w.loader, [at(339)], 4);
   assert.equal(state(), 'unloaded', '161 m: gone');
 });
+
+// A district that is only for somebody who can walk into it (`near.maxSpeed`: the insides): a car going past does not build it.
+/** The row of tiles, plus one district of its own distances at x 1000 to 1010. */
+function withDoor(more = {}) {
+  const w = world(more);
+  w.registry.add({
+    id: 'inside-x',
+    bounds: { minX: 1000, maxX: 1010, minZ: 0, maxZ: 100 },
+    near: { loadM: 110, keepM: 160, maxSpeed: 7 },
+    estimate: { vertices: 100 },
+    build: function* (ctx) {
+      for (let s = 0; s < STEPS; s++) {
+        ctx.steps++;
+        yield s;
+      }
+    },
+  });
+  return w;
+}
+
+// (a focus in a car or on a ride: only that one can be "going past")
+const car = (x, vx, id) => ({ ...at(x, vx, id), vehicle: true });
+
+test('a district with a top speed is not started while every focus near it is in a faster car, and at once when one slows', () => {
+  const w = withDoor();
+  run(w.loader, [car(950, 15)], 20);
+  assert.ok(w.loader.wantedIds().includes('inside-x'), 'it is wanted, as before');
+  assert.ok(!w.log.includes('open inside-x'), 'not started at 15 m/s');
+  assert.ok(w.loader.loadedIds().includes(tid(9)), 'the others are built meanwhile');
+  run(w.loader, [car(950, 2)], 1);
+  assert.ok(w.log.includes('open inside-x'), 'started on the first update at walking speed');
+});
+
+test('a district with a top speed that was started goes on being built when the focus speeds up', () => {
+  const w = withDoor({ n: 0, cfg: { stepsPerUpdate: 1 } });
+  run(w.loader, [at(950)], 1);
+  assert.ok(w.log.includes('open inside-x') && !w.log.includes('finish inside-x'), 'half built');
+  run(w.loader, [car(950, 15)], 5);
+  assert.ok(w.log.includes('finish inside-x'), 'and finished');
+  assert.ok(!w.log.includes('abort inside-x'));
+});
+
+test('on foot a district with a top speed is started at any speed: a sprinting cat has to find the inside behind the door', () => {
+  const w = withDoor({ n: 0 });
+  run(w.loader, [at(950, 9)], 1);
+  assert.ok(w.log.includes('open inside-x'), 'faster than the top speed, but on foot');
+});
+
+test('ensureLoaded and a second, slow focus both start a district with a top speed', async () => {
+  const demanded = withDoor({ n: 0 });
+  const done = demanded.loader.ensureLoaded(1005, 50);
+  run(demanded.loader, [car(950, 15)], 3);
+  await done;
+  assert.ok(demanded.log.includes('finish inside-x'), 'asked for by name: built at any speed');
+  const two = withDoor({ n: 0 });
+  run(two.loader, [car(950, 15), at(960, 0, 'other')], 3);
+  assert.ok(two.log.includes('finish inside-x'), 'somebody near it is on foot');
+  const far = withDoor({ n: 0 });
+  run(far.loader, [car(950, 15), at(0, 0, 'other')], 3);
+  assert.ok(!far.log.includes('open inside-x'), 'a slow focus far away does not count');
+});

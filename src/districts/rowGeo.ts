@@ -65,8 +65,8 @@ export function facing(ring: Ring, o: Place, dx: number, dz: number): { mid: THR
     .sort((a, c) => c.len - a.len);
 }
 
-/** Solid boxes filling an outline on a grid, neighbouring cells merged; a cell that would reach a road is left open. */
-export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, roads: readonly Ring[] = [], cell = 5): void {
+/** Solid boxes filling an outline on a grid, neighbouring cells merged; a cell that would reach a road is left open. They are walls: nobody can stand on top (roofFloor). */
+export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, roads: readonly Ring[] = [], cell = 5, wall = true): void {
   const xs = ring.map((p) => p[0]);
   const zs = ring.map((p) => p[1]);
   const x0 = Math.min(...xs);
@@ -93,10 +93,15 @@ export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number,
     for (const [r, row] of open) {
       if (runs.has(r)) continue;
       const [i0, i1] = r.split(':').map(Number);
-      b.collider(x0 + i0 * cell - o.x, x0 + i1 * cell - o.x, z0 + row * cell - o.z, z0 + k * cell - o.z, y0, y1, true);
+      b.collider(x0 + i0 * cell - o.x, x0 + i1 * cell - o.x, z0 + row * cell - o.z, z0 + k * cell - o.z, y0, y1, wall);
     }
     open = next;
   }
+}
+
+/** A roof to stand on, its top at `y`: what clearSolid fills is a wall, and Lou falls through the top of a wall. */
+export function roofFloor(b: DistrictBuilder, ring: Ring, o: Place, y: number): void {
+  clearSolid(b, ring, o, y - 0.6, y, [], 2, false);
 }
 
 /** A post or small block that is solid only where no road is. */
