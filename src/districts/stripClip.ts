@@ -3,7 +3,7 @@
 import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
 
-export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m.startsWith('road/');
+export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m === 'corner' || m.startsWith('road/');
 
 /** Whether a district-local point is on one of the surfaces `take` accepts: the generator's own triangles, filed in squares so that a few thousand
  *  questions a tile cost a few milliseconds. */
