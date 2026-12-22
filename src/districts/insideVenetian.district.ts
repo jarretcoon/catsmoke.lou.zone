@@ -13,7 +13,8 @@ import { doorway, kickTo, raisedRoof } from './insideNorthKit.ts';
 
 /**
  * The palace's doors stand on an island: the canal runs round it on three sides. A stone footbridge like the ones on the Piazzetta crosses the south arm,
- * beside the Rialto's foot, in steps a cat walks up. (Old map numbers: the canal's arm is z -257.5 to -249.7 here, from x 30 to the palace.)
+ * beside the Rialto's foot, in steps a cat walks up, and just clears the canal's kerb (1 m): a higher hump hides the door from the player who comes to it.
+ * (Old map numbers: the canal's arm is z -257.5 to -249.7 here, from x 30 to the palace.)
  */
 function bridge(b: WorldBuilder): void {
   const stone = mat(0xe9e2d6, 0.7);
@@ -22,11 +23,11 @@ function bridge(b: WorldBuilder): void {
   const X0 = 34;
   const X1 = 39.4;
   const cx = (X0 + X1) / 2;
-  const Z0 = -260.1; // the island's side
+  const Z0 = -260.25; // the island's side
   const Z1 = -247.4;
-  const STEPS = 6;
+  const STEPS = 5;
   const RUN = 0.42;
-  const TOP = 1.5;
+  const TOP = 1.12;
   const step = (z: number, h: number, d: number): void => {
     b.box(cx, 0, z, X1 - X0, h, d, stone); // (a floor, not a wall: he walks up)
     k.box(tread, cx, h + 0.012, z, X1 - X0 - 0.5, 0.024, d - 0.04);
