@@ -13,6 +13,8 @@
 //
 // Rules of src/streaming/*: plain data, no three.js, no Math.random, no clock, sibling imports only, erasable TypeScript. Nothing is allocated in the loop.
 
+import { curbsNear, routeTo, straightTo, toGo } from './laneRoute.ts';
+import type { Goal } from './laneRoute.ts';
 import { along } from './laneGraph.ts';
 import type { LaneNet, Light, Seg, Spot } from './laneGraph.ts';
 
@@ -32,6 +34,8 @@ const INBOUND = 2;
 const HALF_W = 0.98;
 /** A bus: half its length, how far its front door is before its middle, how briskly it pulls away, and how long it stands with its doors open (seconds, plus up to DWELL_MORE). */
 const BUS_HALF = 6.3;
+/** How far from the place itself a car for hire may stop, metres. */
+const CURB_R = 110;
 const BUS_DOOR = 5;
 const BUS_ACCEL = 1.15;
 const DWELL = 9;
@@ -77,6 +81,8 @@ export interface SimOptions {
   /** How many of the slots, the last ones, are buses, and where they stop (`side` -1: the stops of the southbound buses). */
   buses?: number;
   stops?: ReadonlyArray<{ x: number; z: number; side: 1 | -1 }>;
+  /** How many of the slots, those before the buses, are cars for hire: they come when they are sent, drive where they are told and wait there. */
+  hire?: number;
 }
 
 export interface TrafficSim {
@@ -115,6 +121,16 @@ export interface TrafficSim {
   bump(c: number, v: number, secs: number): void;
   /** The first slot that is a bus. */
   readonly bus0: number;
+  /** The first slot that is a car for hire. */
+  readonly hire0: number;
+  /** Puts car for hire `c` on the road, out of sight, on its way to the curb near (x, z). Null when no road leads there from where it could start. */
+  send(c: number, x: number, z: number): { x: number; z: number } | null;
+  /** Sends one that is on the road on to the curb near (x, z), which may be off the roads that are loaded. False when no way leads there. */
+  guide(c: number, x: number, z: number): boolean;
+  /** Metres it has to go (0: it stands there). */
+  toGo(c: number): number;
+  /** It is nobody's any more: it drives off like any other car. */
+  letGo(c: number): void;
   /** Buses: the stop it stands at with its doors open (an index into `stops`), or -1. */
   readonly atStop: Int32Array;
   /** Buses: somebody rides it, so it never leaves the road; 2 when it has come to the end of the line. */
@@ -170,6 +186,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const greenT = new Float64Array(CAP); // since when its light lets it go
   const claims = new Uint8Array(CAP); // it has the next turn: the ways it needs are marked with its number
   const BUS0 = CAP - (opt.buses ?? 0);
+  const HIRE0 = BUS0 - (opt.hire ?? 0);
+  const goals: (Goal | null)[] = new Array(CAP).fill(null); // where a car for hire is going
   const STOPS = opt.stops ?? [];
   const served = new Int32Array(CAP).fill(-1); // the stop a bus was at last
   const atStop = new Int32Array(CAP).fill(-1);
@@ -263,6 +281,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     state[c] = to;
     atStop[c] = served[c] = -1;
     ridden[c] = 0;
+    goals[c] = null;
   };
 
   /** Is it the Boulevard, or a way through a junction that stays on it? */
@@ -300,8 +319,17 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (n.length === 1) pick = n[0];
       else if (c >= BUS0 && (pick = busPick(n))) {
         // straight on
+      } else if (goals[c]) {
+        let least = Infinity;
+        for (let i = 0; i < n.length; i++) {
+          const d = toGo(goals[c]!, n[i], 0);
+          if (d < least) {
+            least = d;
+            pick = n[i];
+          }
+        }
       }
-      else {
+      if (!pick) {
         let sum = 0;
         for (let pass = 0; pass < 2; pass++) {
           let r = pass ? rnd(c) * sum : 0;
@@ -779,7 +807,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
       d += g.len;
     }
-    const halt = c >= BUS0 ? busHalt(c) : Infinity; // its next stop, metres its nose may still go
+    const halt = c >= BUS0 ? busHalt(c) : goals[c] ? goalHalt(c) : Infinity; // its next stop, metres its nose may still go
     // the next junction it has no leave to cross
     d = cur.len - S[c] - hl;
     let turn = 0;
@@ -891,7 +919,18 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         laneT[c] = sim.now + 2;
         cur = seg0(c);
       }
-    } else if ((c < BUS0 || stopped) && !change && !dodge[c] && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > 12 + w * 2.6 && S[c] > hl + 2 && w > 0.01 - (stopped ? 1 : 0)) {
+    } else if (goals[c] && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
+      const mine = toGo(goals[c]!, cur, S[c]);
+      const must = cur.len - S[c] < 70;
+      laneT[c] = sim.now + (must ? 0.1 : 0.4);
+      for (const dir of [1, -1] as const)
+        if (beside(c, dir) && sideSeg!.alive && toGo(goals[c]!, sideSeg!, side.s) < mine - 1 && roomBeside(c, true) > (must ? 1 : 6)) {
+          moveOver(c, dir);
+          laneT[c] = sim.now + 1.5;
+          cur = seg0(c);
+          break;
+        }
+    } else if (((c < BUS0 && !goals[c]) || stopped) && !change && !dodge[c] && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > 12 + w * 2.6 && S[c] > hl + 2 && w > 0.01 - (stopped ? 1 : 0)) {
       const slow = lead >= 0 && gap.v < top - 3 && gap.to < 12 + w * 2.2;
       const onYellow = wall < 30 || red;
       if (stopped && tootT[c] > 2.4 && gap.to > 3.6) {
@@ -1013,6 +1052,52 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let i = tail[c] + 1; i < head[c]; i++) gone += at(c, i).len;
       if (gone < hl + 0.4 + at(c, tail[c] + 1).clear) break;
       unflag(c, tail[c]++, HELD | INBOUND);
+    }
+  };
+
+  // ------------------------------------------------------------ the cars for hire
+  /** How far a car for hire may go before it stands where it was sent; `atStop` is 0 while it does. */
+  const goalHalt = (c: number): number => {
+    const goal = goals[c]!;
+    if (atStop[c] >= 0) return 0;
+    let e = -S[c];
+    for (let i = head[c]; i < end[c] && e < 120; i++) {
+      const g = at(c, i);
+      for (let k = 0; k < goal.curbs.length; k++) {
+        const to = e + goal.curbs[k].s;
+        if (goal.curbs[k].seg !== g || to < -1.5) continue;
+        if (to < 0.7 && v[c] < 0.2) atStop[c] = 0;
+        return to;
+      }
+      e += g.len;
+    }
+    return Infinity;
+  };
+  /** The route from here on is worked out again, but for the junction it is driving through or has the way into. */
+  const reroute = (c: number): void => {
+    let i = head[c] + 1;
+    while (i < end[c] && (at(c, i - 1).link || at(c, i - 1).inner || flags[c * RING + (i & MASK)] & HELD)) i++;
+    cutRoute(c, i);
+    extend(c);
+  };
+  /** The best of the places at the curb near (x, z) for a car that is `s` metres into `g`. */
+  const goalFor = (x: number, z: number, g: Seg, s: number): Goal | null => {
+    const curbs = curbsNear(net, x, z, CURB_R);
+    if (curbs.length) {
+      const goal = routeTo(net, x, z, curbs);
+      if (toGo(goal, g, s) < Infinity) return goal;
+    }
+    const goal = routeTo(net, x, z, []);
+    return toGo(goal, g, s) < Infinity ? goal : null;
+  };
+  let goalsV = -1;
+  /** More of the map, or less: the way there may be another one now. */
+  const freshGoals = (): void => {
+    goalsV = net.version;
+    for (let c = HIRE0; c < BUS0; c++) {
+      if (state[c] !== 1 || !goals[c] || atStop[c] >= 0) continue;
+      goals[c] = goalFor(goals[c]!.x, goals[c]!.z, seg0(c), S[c]) ?? goals[c];
+      reroute(c);
     }
   };
 
@@ -1172,6 +1257,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     listZ = z;
     listV = net.version;
     if (STOPS.length && stopsV !== listV) placeStops();
+    if (goalsV !== listV) freshGoals();
     let n: number;
     if (opt.radius === Infinity) {
       n = 0;
@@ -1202,7 +1288,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     born[c] = sim.now;
     sim.count++;
     rng[c] = Math.floor(roll() * 4294967296);
-    half[c] = c >= BUS0 ? BUS_HALF : opt.halfOf(c, roll());
+    half[c] = c >= BUS0 ? BUS_HALF : c >= HIRE0 ? 2.5 : opt.halfOf(c, roll());
     eager[c] = 0.84 + rnd(c) * 0.32;
     head[c] = tail[c] = 0;
     end[c] = 1;
@@ -1249,8 +1335,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     for (let o = g.rear; o >= 0; o = ahead[o]) if (Math.abs(S[o] - s) < 11 + (S[o] < s ? v[o % CAP] * 1.4 : 0)) return false;
     if (g.ob >= 0) for (let k = g.ob; k >= 0; k = obNext[k]) if (Math.abs(obS[k] - s) < 14) return false;
-    for (let n = 0; n < BUS0; n++) {
-      slot = (slot + 1) % BUS0;
+    for (let n = 0; n < HIRE0; n++) {
+      slot = (slot + 1) % HIRE0;
       if (state[slot] === 0) {
         enter(slot, g, s);
         return true;
@@ -1288,7 +1374,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   let camZ = NaN;
   let tick = 0;
   const sim: TrafficSim = {
-    cap: CAP, bus0: BUS0, atStop, ridden, wanted: 0, state, v, acc, brake, blink, shove, half, born,
+    cap: CAP, bus0: BUS0, hire0: HIRE0, atStop, ridden, wanted: 0, state, v, acc, brake, blink, shove, half, born,
     obstacles: Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, hl: 0, hw: 0, foot: false })),
     obstacleCount: 0,
     busy: 1,
@@ -1316,14 +1402,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         else if (c >= BUS0 && d2 > 22500 && (!g.link && !g.lane?.main || (sim.wanted * spot.dz < 0 && (spot.x - x) * spot.dx + (spot.z - z) * spot.dz > 0)) && !opt.seen(spot.x, spot.z)) leave(c, 0);
       }
       if (BUS0 < CAP && tick % 15 === 0) enterBus(x, z, false);
-      sim.target = Math.min(BUS0 - 8, Math.round(sumAll * sim.busy));
+      sim.target = Math.min(HIRE0 - 8, Math.round(sumAll * sim.busy));
       // when much of it stands, fewer drive in until it flows again
       let still = 0;
       for (let c = 0; c < CAP; c++) if (state[c] === 1 && stuck[c] > 20) still++;
       const jam = sim.count > 20 ? still / sim.count : 0;
       if (sim.count < sim.target * (jam < 0.25 ? 1 : Math.max(0.6, 1.5 - jam * 2))) for (let i = 0; i < 6; i++) tryEnter(x, z, false);
       else if (sim.count > sim.target * 1.12 + 4) {
-        const c = Math.floor(roll() * BUS0);
+        const c = Math.floor(roll() * HIRE0);
         if (state[c] === 1) {
           const g = seg0(c);
           along(g.pts, g.cum, S[c], spot);
@@ -1335,7 +1421,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       listRoads(x, z);
       let mine = 0;
       for (let i = 0; i < roadN; i++) if (roads[i].tile === id) mine += sums[i] - (i ? sums[i - 1] : 0);
-      const want = Math.min(BUS0 - 8, sim.count + Math.round(mine * sim.busy));
+      const want = Math.min(HIRE0 - 8, sim.count + Math.round(mine * sim.busy));
       for (let i = 0; i < want * 10 && sim.count < want; i++) {
         const r = roll() * sumAll;
         let k = 0;
@@ -1353,7 +1439,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       slot = 0;
       readObstacles();
       listRoads(x, z);
-      sim.target = Math.min(BUS0 - 8, Math.round(sumAll * sim.busy));
+      sim.target = Math.min(HIRE0 - 8, Math.round(sumAll * sim.busy));
       for (let i = 0; i < (CAP - BUS0) * 3; i++) enterBus(x, z, true);
       for (let i = 0; i < sim.target * 8 && sim.count < sim.target; i++) tryEnter(x, z, true);
       born.fill(t - 10);
@@ -1382,6 +1468,58 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     },
     segOf: (c) => (state[c] === 1 ? seg0(c) : null),
     sOf: (c) => S[c],
+    send(c, x, z) {
+      if (state[c] !== 0 || !roadN) return null;
+      for (const p of curbsNear(net, x, z, CURB_R)) {
+        const goal = routeTo(net, x, z, [{ seg: p.seg, s: p.s, d: 0 }], 1000);
+        let best: Seg | null = null;
+        let bs = 0;
+        let least = Infinity;
+        for (let t = 0; t < 400; t++) {
+          const g = roads[Math.floor(roll() * roadN)];
+          if (g.len < 24 || g.inbound > 0) continue;
+          const s = 7 + roll() * (g.len - 13);
+          const d = toGo(goal, g, s);
+          const off = d < 110 ? 4 * (110 - d) : d - 110;
+          if (d > 900 || off >= least || !straightTo(goal, g, s)) continue;
+          along(g.pts, g.cum, s, spot);
+          const far = Math.hypot(spot.x - camX, spot.z - camZ);
+          if (far < 45 || (far < 250 && opt.seen(spot.x, spot.z))) continue;
+          let clear = true;
+          for (let o = g.rear; o >= 0 && clear; o = ahead[o]) if (Math.abs(S[o] - s) < 11 + (S[o] < s ? v[o % CAP] * 1.4 : 0)) clear = false;
+          for (let k = g.ob; k >= 0 && clear; k = obNext[k]) if (Math.abs(obS[k] - s) < 12) clear = false;
+          if (!clear) continue;
+          least = off;
+          best = g;
+          bs = s;
+        }
+        if (!best) continue;
+        goals[c] = goal;
+        enter(c, best, bs);
+        ridden[c] = 1; // it does not go away on its own
+        along(p.seg.pts, p.seg.cum, p.s, spot);
+        return { x: spot.x, z: spot.z };
+      }
+      return null;
+    },
+    guide(c, x, z) {
+      if (state[c] !== 1) return false;
+      const goal = goalFor(x, z, seg0(c), S[c]);
+      if (!goal) return false;
+      goals[c] = goal;
+      atStop[c] = -1;
+      stuck[c] = 0;
+      ridden[c] = 1;
+      reroute(c);
+      return true;
+    },
+    toGo: (c) => (state[c] !== 1 || !goals[c] || atStop[c] >= 0 ? 0 : toGo(goals[c]!, seg0(c), S[c])),
+    letGo(c) {
+      goals[c] = null;
+      atStop[c] = -1;
+      ridden[c] = 0;
+      stuck[c] = 0;
+    },
     take(c) {
       leave(c, 2);
     },
