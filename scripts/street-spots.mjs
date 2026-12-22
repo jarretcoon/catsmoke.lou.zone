@@ -3,6 +3,8 @@
 //
 //   node scripts/street-spots.mjs [--check]
 //
+// The landmarks' own walls, planters and posts are not on the map: `node scripts/walk-street.mjs --blocked` asks the game about every place along the sidewalks and
+// writes the ones that stand in something solid to data/street/blocked.json, which this reads.
 // Everything stands on a sidewalk of the Boulevard, made the way the road districts make them for their walkers (no lane, no planting, no post, no landmark in
 // the way): the routes run along its middle, and what stands still is at its edge away from the road. Pure: the same map gives the same file.
 import fs from 'node:fs';
@@ -19,6 +21,8 @@ import { pathsOf } from '../src/world/roadgen/paths.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILE = path.join(ROOT, 'data', 'street', 'spots.json');
+export const BLOCKED = path.join(ROOT, 'data', 'street', 'blocked.json');
+const STEP_M = 2;
 /** Where the generated road tiles hand over to the south district (s1Boulevard's S1_Z[0]), and the sign's end of it. */
 const SOUTH_EDGE = 2300;
 const SIGN_END = 3760;
@@ -91,8 +95,33 @@ function along(points, step) {
 const r2 = (v) => Math.round(v * 100) / 100;
 const density = (z) => FRONTS.findLast(([from]) => z >= from)?.[1] ?? 4;
 
+/** The Boulevard's sidewalks (walkway, its places every 2 m, its length), longest first. */
+function sidewalks(walks) {
+  return walks
+    .filter((w) => w.points[1] < SIGN_END && w.points[1] > -2900)
+    .map((w) => ({ w, ...along(w.points, STEP_M) }))
+    .filter((p) => p.length >= 14 && p.places.length && p.places.every((q) => Math.abs(q.x - boulevardX(q.z)) < FRONT_M))
+    .sort((a, b) => b.length - a.length || (a.w.id < b.w.id ? -1 : 1) || a.places[0].z - b.places[0].z);
+}
+
+/** What the game is asked about (walk-street.mjs --blocked): the middle of the walk and its two edges, every 2 m: [x, z, y]. */
+export function placesToAsk() {
+  const out = new Map();
+  for (const p of sidewalks(walksAndLanes().walks))
+    for (const q of p.places)
+      for (const k of [0, 1, -1]) {
+        const off = k * (p.w.width / 2 - 0.5);
+        const at = [r2(q.x - q.tz * off), r2(q.z + q.tx * off), r2(p.w.y)];
+        out.set(at.join(), at);
+      }
+  return [...out.values()];
+}
+
 export function streetSpots() {
   const { walks, lanes, posts } = walksAndLanes();
+  const inGame = JSON.parse(fs.readFileSync(BLOCKED, 'utf8'));
+  /** A solid of the game within `r` of (x, z): the places it was asked about are up to 2 m apart. */
+  const inSolid = (x, z, r) => inGame.some(([a, b]) => Math.hypot(a - x, b - z) < r);
   const stretches = lanes.flatMap((l) => Array.from({ length: l.points.length / 2 - 1 }, (_, i) => [...l.points.slice(2 * i, 2 * i + 4), l.width / 2]));
   /** Metres from (x, z) to the edge of the nearest lane. */
   const toLane = (x, z) => {
@@ -106,7 +135,7 @@ export function streetSpots() {
     }
     return best;
   };
-  const blocked = (x, z, r) => solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r) || posts.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r);
+  const blocked = (x, z, r) => inSolid(x, z, 1.2 + r) || solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r) || posts.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r);
   const cells = new Map();
   const cellOf = (x, z) => {
     const k = Math.floor((SIGN_END - z) / CELL_M);
@@ -116,11 +145,17 @@ export function streetSpots() {
   const taken = [];
   const free = (x, z, gap) => !taken.some(([a, b, g]) => Math.hypot(a - x, b - z) < Math.max(gap, g));
   const perSide = new Map(); // what each side of each stretch has so far
-  const pieces = walks
-    .filter((w) => w.points[1] < SIGN_END && w.points[1] > -2900)
-    .map((w) => ({ w, ...along(w.points, 2) }))
-    .filter((p) => p.length >= 14 && p.places.length && p.places.every((q) => Math.abs(q.x - boulevardX(q.z)) < FRONT_M))
-    .sort((a, b) => b.length - a.length || (a.w.id < b.w.id ? -1 : 1) || a.places[0].z - b.places[0].z);
+  // a walk is only as long as what is clear of it
+  const pieces = sidewalks(walks)
+    .flatMap((p) => {
+      const runs = [[]];
+      for (const q of p.places) {
+        if (inSolid(q.x, q.z, 0.9)) runs.push([]);
+        else runs.at(-1).push({ ...q, s: runs.at(-1).length * STEP_M });
+      }
+      return runs.filter((r) => r.length >= 7).map((places) => ({ w: p.w, places, length: (places.length - 1) * STEP_M }));
+    })
+    .sort((a, b) => b.length - a.length);
   /** The place at the edge of the walk, away from the road, for something `r` wide, or null when it does not fit there. */
   const edge = (p, q, r) => {
     const side = Math.sign(q.x - boulevardX(q.z)) * Math.sign(-q.tz || 1); // which way of the walk the Boulevard is not

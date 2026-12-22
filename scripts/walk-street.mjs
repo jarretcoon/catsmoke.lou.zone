@@ -3,10 +3,12 @@
 // nothing that stands or walks there may be in something solid.
 //
 //   bun run build:check && node scripts/walk-street.mjs [--shots=folder] [--no-sweep] [--no-play]
+//   bun run build:check && node scripts/walk-street.mjs --blocked   (writes data/street/blocked.json for scripts/street-spots.mjs)
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BLOCKED, placesToAsk } from './street-spots.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -59,7 +61,25 @@ try {
     await page.waitForTimeout(400);
   }
 
-  if (!process.argv.includes('--no-play')) {
+  if (process.argv.includes('--blocked')) {
+    const ask = placesToAsk().sort((a, b) => b[1] - a[1]);
+    const found = [];
+    for (let i = 0; i < ask.length; ) {
+      const z = ask[i][1];
+      const some = [];
+      while (i < ask.length && ask[i][1] > z - 60) some.push(ask[i++]);
+      const mid = some[some.length >> 1];
+      await put(mid[0], 0.1, mid[1], mid[0], mid[1] - 5);
+      await page.waitForTimeout(3000);
+      await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 60000, polling: 200 }).catch(() => {});
+      found.push(...(await page.evaluate((places) => {
+        const near = window.__game.world.colliders;
+        return places.filter(([x, pz, y]) => near.some((k) => k.minX < x + 0.3 && k.maxX > x - 0.3 && k.minZ < pz + 0.3 && k.maxZ > pz - 0.3 && k.topY > y + 0.35 && k.minY < y + 1.8));
+      }, some)).map(([x, pz]) => [x, pz]));
+    }
+    fs.writeFileSync(BLOCKED, `[\n${found.map((p) => JSON.stringify(p)).join(',\n')}\n]\n`);
+    console.log(`  ${found.length} of ${ask.length} places stand in something solid`);
+  } else if (!process.argv.includes('--no-play')) {
     await loaded('street-sign');
     await put(-8, 0.2, 3652, -8, 3644);
     await page.waitForTimeout(1500);
@@ -151,7 +171,7 @@ try {
     await shoot('6-bin');
   }
 
-  if (!process.argv.includes('--no-sweep')) {
+  if (!process.argv.includes('--no-sweep') && !process.argv.includes('--blocked')) {
     for (const c of cells) {
       const [x, z] = c.routes[0]?.pts[0] ?? [c.urns[0].x, c.urns[0].z];
       await put(x, 0.1, z, x, z - 5);
