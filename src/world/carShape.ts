@@ -43,7 +43,7 @@ export const BODIES: readonly BodySpec[] = [
     wheelW: 0.23,
     track: 0.79,
     sill: 0.24,
-    top: [[-2.22, 0.9], [-2.0, 1.01], [-1.45, 1.04], [-0.9, 1.0], [0.0, 0.98], [0.95, 0.96], [1.5, 0.9], [2.0, 0.8], [2.25, 0.66]],
+    top: [[-2.22, 0.9], [-2.0, 1.01], [-1.45, 1.04], [-0.9, 1.0], [0.0, 0.98], [0.95, 0.96], [1.5, 0.93], [2.05, 0.87], [2.25, 0.76]],
     cab: { rb: [-1.55, 1.0], rt: [-0.78, 1.44], ft: [0.28, 1.46], fb: [1.12, 0.95] },
     roofHalf: 0.6,
     glassFrom: -2,
@@ -58,7 +58,7 @@ export const BODIES: readonly BodySpec[] = [
     wheelW: 0.26,
     track: 0.84,
     sill: 0.34,
-    top: [[-2.33, 1.12], [-2.2, 1.18], [-1.2, 1.18], [0.0, 1.14], [1.1, 1.12], [1.7, 1.06], [2.15, 0.96], [2.35, 0.8]],
+    top: [[-2.33, 1.12], [-2.2, 1.18], [-1.2, 1.18], [0.0, 1.14], [1.1, 1.13], [1.7, 1.11], [2.18, 1.05], [2.35, 0.94]],
     cab: { rb: [-2.3, 1.14], rt: [-2.02, 1.72], ft: [0.42, 1.74], fb: [1.26, 1.11] },
     roofHalf: 0.72,
     glassFrom: -3,
@@ -73,7 +73,7 @@ export const BODIES: readonly BodySpec[] = [
     wheelW: 0.25,
     track: 0.88,
     sill: 0.36,
-    top: [[-2.66, 1.3], [-2.6, 1.34], [0.0, 1.34], [1.6, 1.34], [2.0, 1.28], [2.45, 1.1], [2.66, 0.86]],
+    top: [[-2.66, 1.3], [-2.6, 1.34], [0.0, 1.34], [1.6, 1.34], [2.0, 1.3], [2.48, 1.17], [2.66, 1.0]],
     cab: { rb: [-2.66, 1.32], rt: [-2.6, 2.46], ft: [1.02, 2.47], fb: [2.0, 1.28] },
     roofHalf: 0.9,
     glassFrom: 0.62,
@@ -226,7 +226,6 @@ function paintParts(s: BodySpec): THREE.BufferGeometry[] {
     parts.push(bar(wall(s, k, fb[0], 0), wall(s, k, ft[0], 1), 0.065));
     parts.push(bar(wall(s, k, rb[0], 0), wall(s, k, rt[0], 1), 0.09));
     parts.push(bar(wall(s, k, rt[0], 1), wall(s, k, ft[0], 1), 0.06));
-    for (const z of s.pillars) parts.push(bar(wall(s, k, z, 0), wall(s, k, z, 1), 0.075));
     if (s.glassFrom > rb[0]) {
       const q = [wall(s, k, rb[0], 0), wall(s, k, s.glassFrom, 0), wall(s, k, s.glassFrom, 1), wall(s, k, rt[0], 1)].map((p) => [p.x, p.y, p.z] as const);
       parts.push(fan(k > 0 ? [...q].reverse() : q));
@@ -340,6 +339,9 @@ function detailParts(s: BodySpec): THREE.BufferGeometry[] {
         put(C.shut, bar(new THREE.Vector3(k * (pts[i][0] + 0.004), pts[i][1], z), new THREE.Vector3(k * (pts[i + 1][0] + 0.004), pts[i + 1][1], z), 0.014));
       }
     }
+    for (const z of s.pillars) put(C.plastic, bar(wall(s, k, z, 0), wall(s, k, z, 1), 0.085));
+    // the dark trim round each wheel arch
+    for (const za of s.axles) put(C.plastic, new THREE.TorusGeometry(R + 0.085, 0.028, 4, 14, Math.PI).rotateY(Math.PI / 2).translate(k * (halfAt(s, za) - 0.012), R, za));
     for (const z of s.doors.slice(1)) box(C.chrome, 0.03, 0.035, 0.17, k * (halfAt(s, z + 0.2) + 0.004), along(s.top, z + 0.2) - 0.17, z + 0.2);
     put(C.chrome, bar(wall(s, k, Math.max(s.cab.rb[0], s.glassFrom), 0), wall(s, k, s.cab.fb[0], 0), 0.022));
     box(C.plastic, 0.12, 0.035, 0.05, k * (s.half + 0.015), along(s.top, fb[0] - 0.14) + 0.07, fb[0] - 0.14); // the mirror's stalk
@@ -353,15 +355,16 @@ function detailParts(s: BodySpec): THREE.BufferGeometry[] {
     box(C.plastic, w * 1.92, 0.17, 0.07, 0, low - 0.02, z - face * 0.012);
     for (const k of [1, -1]) {
       if (face > 0) {
-        box(C.head, 0.4, 0.1, 0.05, k * (w - 0.27), top - 0.13, z - 0.008);
-        box(C.amber, 0.08, 0.1, 0.05, k * (w - 0.04), top - 0.13, z - 0.02);
+        box(C.head, 0.38, 0.085, 0.05, k * (w - 0.25), top - 0.09, z - 0.006);
+        box(C.amber, 0.07, 0.085, 0.05, k * (w - 0.03), top - 0.09, z - 0.02);
       } else {
         box(C.tail, 0.3, 0.14, 0.05, k * (w - 0.2), top - 0.14, z + 0.008);
       }
     }
     if (face > 0) {
-      box(C.shut, w * 0.9, 0.17, 0.03, 0, top - 0.2, z + 0.002);
-      box(C.chrome, w * 0.92, 0.022, 0.035, 0, top - 0.11, z + 0.004);
+      const gh = Math.max(0.16, top - low - 0.2);
+      box(C.shut, w * 1.02, gh, 0.03, 0, top - 0.14 - gh / 2, z + 0.002);
+      for (let i = 0; i < 3; i++) box(C.chrome, w * (0.98 - i * 0.08), 0.016, 0.036, 0, top - 0.15 - (gh * i) / 3, z + 0.004);
     }
     const py = face > 0 ? low : top - 0.34;
     box(C.plate, 0.36, 0.17, 0.02, 0, py, z + face * 0.03);
