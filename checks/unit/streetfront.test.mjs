@@ -64,13 +64,13 @@ test('F4 the fronts stay on their wall and stand at street level', () => {
 
 test('F5 the centre line is the one in the road data', () => {
   let n = 0;
-  for (const area of ['south', 'strip']) {
+  for (const area of ['south', 'strip', 'strat']) {
     const dir = path.join(ROOT, 'data', 'osm', 'chunks', area);
     for (const f of fs.readdirSync(dir).filter((f) => /^e.*\.json$/.test(f))) {
       for (const w of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).ways ?? []) {
         if (w.cls !== 'primary' || !/Las Vegas Boulevard/.test(w.tags?.name ?? '')) continue;
         for (const [x, z] of w.pts) {
-          if (z < -3150 || z > 3600) continue;
+          if (z < -4150 || z > 3600) continue;
           n++;
           assert.ok(nearestBoulevard(x, z).d < 45, `${w.id} at ${x}, ${z} is ${nearestBoulevard(x, z).d.toFixed(0)} m off`);
         }
