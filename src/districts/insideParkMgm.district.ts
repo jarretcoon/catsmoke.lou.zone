@@ -7,6 +7,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { usableDoor } from '../world/interiorKit';
+import { canopy } from './insideKit.ts';
 import { buildParkMgmWalkIn } from '../world/parkMgmInterior';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import { makeCarpetTexture } from '../world/textures';
@@ -74,6 +75,7 @@ function walls(b: WorldBuilder): void {
   }
   b.add(mesh(new THREE.BoxGeometry(0.5, 0.12, 2.6), brass, -20.4, 3.29, 329.6));
   usableDoor(-20.2, 329.6, 1, 0, 0, 1.2, 3);
+  canopy(b, { side: 'east', outer: -20.2, at: 329.6, reach: 3.6, width: 4.6, bottom: 3.5, name: 'PARK MGM', sub: 'CASINO', bg: '#0f2a22', fg: '#f3e6c8', body: 0x12302a, trim: 0xb08a5a });
 
   // the restaurant row
   const floor = (x0: number, x1: number, z0: number, z1: number): void => {

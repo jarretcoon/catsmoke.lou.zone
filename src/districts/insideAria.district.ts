@@ -13,7 +13,7 @@ function casino(b: WorldBuilder): void {
 }
 
 function door(b: WorldBuilder): void {
-  wayIn(b, { side: 'east', outer: -55.85, inner: -61.4, at: 280, width: 7, mouth: 8, height: 4.7, wall: 0x3a2618, ceiling: 0xe8d8bc, trim: 0xb08a5a, carpet: ['#2a1a12', '#8a5a2a', '#c8a050'], name: { text: 'ARIA', sub: 'RESORT & CASINO', bg: '#101216', fg: '#f4f4f6' } });
+  wayIn(b, { side: 'east', outer: -55.85, inner: -61.4, at: 280, width: 7, mouth: 8, height: 4.7, wall: 0x3a2618, ceiling: 0xe8d8bc, trim: 0xb08a5a, carpet: ['#2a1a12', '#8a5a2a', '#c8a050'], name: { text: 'ARIA', sub: 'RESORT & CASINO', bg: '#101216', fg: '#f4f4f6' }, low: true });
   b.light(0xffd8a8, 12, 16, -58.5, 4, 280, 0.9);
   for (const g of b.crowd.guards) g.kick = [-52, 280]; // he walks Lou out to the drop-off
 }

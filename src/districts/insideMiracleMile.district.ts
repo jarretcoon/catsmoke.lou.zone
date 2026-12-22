@@ -277,7 +277,7 @@ function shops(b: WorldBuilder): void {
 }
 
 function door(b: WorldBuilder): void {
-  wayIn(b, { side: 'west', outer: 11.15, inner: 16, at: 514, width: 7, mouth: 8, height: 4.7, wall: 0xf4f1ea, ceiling: 0xf7f3ea, trim: 0xc8102e, carpet: ['#cfc6b6', '#c8102e', '#e9e2d4'], tiles: ['#d8cfbf', '#b9ae9b'], name: { text: 'MIRACLE MILE SHOPS', bg: '#f7f5ef', fg: '#c8102e' } });
+  wayIn(b, { side: 'west', outer: 11.15, inner: 16, at: 514, width: 7, mouth: 8, height: 4.7, wall: 0xf4f1ea, ceiling: 0xf7f3ea, trim: 0xc8102e, carpet: ['#cfc6b6', '#c8102e', '#e9e2d4'], tiles: ['#d8cfbf', '#b9ae9b'], name: { text: 'MIRACLE MILE SHOPS', bg: '#f7f5ef', fg: '#c8102e' }, windows: true });
   b.light(0xfff0d8, 12, 14, 13.5, 4, 514, 0.9);
 }
 

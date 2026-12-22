@@ -13,7 +13,7 @@ function casino(b: WorldBuilder): void {
 }
 
 function door(b: WorldBuilder): void {
-  wayIn(b, { side: 'east', outer: -39.85, inner: -45.4, at: 662, width: 6, height: 4.8, wall: 0xc9a26a, ceiling: 0xf0dcb0, carpet: ['#123a3a', '#c89a3a', '#c8582a'], name: { text: 'MANDALAY BAY', bg: '#2a1a10', fg: '#f2d28a' } });
+  wayIn(b, { side: 'east', outer: -39.85, inner: -45.4, at: 662, width: 6, height: 4.8, wall: 0xc9a26a, ceiling: 0xf0dcb0, carpet: ['#123a3a', '#c89a3a', '#c8582a'], name: { text: 'MANDALAY BAY', bg: '#2a1a10', fg: '#f2d28a' }, low: true });
   b.light(0xffd8a0, 12, 16, -42.5, 4, 662, 0.9);
 }
 

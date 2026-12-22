@@ -24,6 +24,10 @@ export interface WayIn {
   tiles?: readonly [string, string];
   /** A name over the door, inside the way so that the real building's own front stays as it is. */
   name?: { text: string; sub?: string; bg: string; fg: string };
+  /** For a door under a low roof: the name once more on a bar across the doorway, over the heads, where it is seen from under the roof too. */
+  low?: boolean;
+  /** Shop windows painted on both side walls, so that a door seen from the side does not look into a blank wall. */
+  windows?: boolean;
   /** The old doorway behind it is wider than the way: panels close the difference. */
   mouth?: number;
   /** The floor goes on inside to here (an old tunnel that had the pavement for a floor). */
@@ -80,9 +84,71 @@ export function wayIn(b: WorldBuilder, w: WayIn): void {
     const n = w.outer - out * 0.5;
     b.add(sign, alongX ? n : w.at, w.height - 0.6, alongX ? w.at : n, alongX ? (out * Math.PI) / 2 : out > 0 ? 0 : Math.PI);
   }
+  if (w.name && w.low) {
+    const n = w.outer + out * 0.12;
+    const wide = Math.min(w.width - 0.5, 6);
+    b.add(neonSign(w.name.text, w.name.bg, w.name.fg, wide, 0.62, undefined, 0.1), alongX ? n : w.at, 2.72, alongX ? w.at : n, alongX ? (out * Math.PI) / 2 : out > 0 ? 0 : Math.PI);
+    for (const y of [2.33, 3.03]) box(trim, n - out * 0.08, 0, y, 0.1, w.width, 0.08);
+  }
+  if (w.windows) {
+    const m = new THREE.MeshBasicMaterial({ map: shopWindows() });
+    for (const s of [-1, 1]) {
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.7, 3.2), m);
+      const u = w.at + s * (w.width / 2 - 0.04);
+      g.position.set(alongX ? back : u, 1.95, alongX ? u : back);
+      g.rotation.y = alongX ? (s > 0 ? Math.PI : 0) : (-s * Math.PI) / 2;
+      b.add(g);
+    }
+  }
   // Lou stands in front of it and has to be able to walk in (usable.ts)
   if (alongX) usableDoor(w.outer, w.at, out, 0, 0, 1.2, Math.min(len, 3));
   else usableDoor(w.at, w.outer, 0, out, 0, 1.2, Math.min(len, 3));
+}
+
+/** Two lit shop windows with clothes and boxes in them. */
+function shopWindows(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 384;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#4a1218';
+  g.fillRect(0, 0, 512, 384);
+  for (const [x, hue] of [[18, 30], [264, 200]] as const) {
+    const light = g.createLinearGradient(0, 40, 0, 370);
+    light.addColorStop(0, `hsl(${hue}, 70%, 82%)`);
+    light.addColorStop(1, `hsl(${hue}, 45%, 48%)`);
+    g.fillStyle = light;
+    g.fillRect(x, 40, 230, 326);
+    // three figures and a shelf of boxes
+    for (let i = 0; i < 3; i++) {
+      const cx = x + 44 + i * 70;
+      g.fillStyle = `hsl(${(hue + 80 + i * 95) % 360}, 65%, 42%)`;
+      g.beginPath();
+      g.moveTo(cx - 16, 150);
+      g.lineTo(cx + 16, 150);
+      g.lineTo(cx + 27, 285);
+      g.lineTo(cx - 27, 285);
+      g.fill();
+      g.fillStyle = '#f3e3cf';
+      g.beginPath();
+      g.arc(cx, 128, 13, 0, Math.PI * 2);
+      g.fill();
+      g.fillRect(cx - 9, 285, 6, 55);
+      g.fillRect(cx + 3, 285, 6, 55);
+    }
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = `hsl(${(hue + i * 60) % 360}, 60%, 55%)`;
+      g.fillRect(x + 14 + i * 34, 66 + (i % 2) * 6, 26, 26 - (i % 2) * 6);
+    }
+    g.fillStyle = 'rgba(80, 50, 30, 0.8)';
+    g.fillRect(x + 6, 92, 218, 5);
+    g.strokeStyle = '#d9b25a';
+    g.lineWidth = 6;
+    g.strokeRect(x, 40, 230, 326);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 export interface Canopy {
