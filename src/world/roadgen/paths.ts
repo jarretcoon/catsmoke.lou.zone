@@ -16,9 +16,8 @@
 // and the lane: stable, never creation order (plan section 0.2 rule 3).
 
 import { CURB_H, SIDEWALK_M } from './consts.ts';
-import { clipPolyline, miter } from './geom.ts';
-import type { Piece } from './geom.ts';
-import { gather } from './build.ts';
+import { miter } from './geom.ts';
+import { drawnLines, gather } from './build.ts';
 import { buildNet, heightsOf, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
 import type { SegSpec } from './section.ts';
@@ -93,7 +92,7 @@ function offsetFlat(pts: XZ[], ms: XZ[], from: number, to: number, o: number, re
 function dedupe(flat: number[]): number[] {
   const out: number[] = [flat[0], flat[1]];
   for (let i = 2; i < flat.length; i += 2) {
-    if (Math.hypot(flat[i] - out[out.length - 2], flat[i + 1] - out[out.length - 1]) > 1e-6) out.push(flat[i], flat[i + 1]);
+    if (Math.hypot(flat[i] - out[out.length - 2], flat[i + 1] - out[out.length - 1]) > 0.01) out.push(flat[i], flat[i + 1]);
   }
   return out;
 }
@@ -111,9 +110,10 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
   const net = buildNet(ways, feats);
   const walkways: LifeWalkway[] = [];
   const lanes: LifeLane[] = [];
+  const lines = drawnLines(net);
   for (const w of net.ways) {
     if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
-    const pieces: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
+    const pieces = lines(w, input.cut); // the rounded line the road is drawn on
     if (!pieces.length) continue;
     const prim = primOf(w, net);
     const specs = specsOf(w, prim, net);
@@ -142,7 +142,8 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         if (hi - lo > MAX_RISE_M) continue;
         const mid = pts[Math.floor((nodeFrom + nodeTo) / 2)];
         const y = round3(input.ground.y(mid[0], mid[1]) + (lo + hi) / 2);
-        const id = nodeFrom === 0 && nodeTo === pts.length - 1 ? base : `${base}@${nodeFrom}`;
+        // counted in the way's own nodes, so a lane keeps its name however finely a bend is drawn
+        const id = nodeFrom === 0 && nodeTo === pts.length - 1 ? base : `${base}@${nodeFrom === 0 ? 0 : Math.round(piece.t[nodeFrom]) - piece.from}`;
         const cls = baseClass(w);
         // lanes: `lanes` lanes of `width / lanes` each, side by side across the carriageway, which is centred on the way; lane i (0 = the
         // rightmost) is at -a + (i + 0.5) laneW. A one-way road drives them all forward; a two-way road drives the rightmost half forward and
