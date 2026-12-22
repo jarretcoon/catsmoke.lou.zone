@@ -103,7 +103,8 @@ function data(): Promise<Data> {
     }));
     if (REAL_MAP) for (const a of EXTRAS) byId.set(a.id, a);
     const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
-    return { areas, all, plan: plan(all, mine, HERO_IDS) };
+    // the landmarks load with the real map; without it the generic buildings stand in, so nothing is left as a hole
+    return { areas, all, plan: plan(all, mine, REAL_MAP ? HERO_IDS : new Set<string>()) };
   });
   return loaded;
 }
