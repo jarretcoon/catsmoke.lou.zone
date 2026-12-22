@@ -418,9 +418,14 @@ try {
           // [G] in the same turn as the walk: the game's own key handler, with no frame in between, so a slow frame on a busy machine (the car
           // keeps moving in real time) cannot carry the car out of his reach before the press
           const down = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g', bubbles: true }));
+          // (for the failure line only: what besides a car [G] can reach from here, which it takes first, and what the game said it did)
+          const v = g.catHolder.position.clone();
+          const inReach = g.world.rideables.filter((x) => (x.boardPoint(v), v.distanceTo(g.catHolder.position) < x.boardRadius)).map((x) => `${x.kind} ${x.id}`);
+          const banner = document.getElementById('toast-banner');
+          banner.textContent = '';
           down('keydown');
           down('keyup');
-          return { x: f.x, z: f.z, kind: f.kind };
+          return { x: f.x, z: f.z, kind: f.kind, inReach, said: banner.textContent };
         }, rnd());
         if (!pick) {
           lost.push(`#${k + 1}: no stream car to walk to`);
@@ -434,7 +439,7 @@ try {
           return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)], gap: +Math.hypot(window.__pick.x - me.x, window.__pick.z - me.z).toFixed(1), stars: g.wanted.stars, lou: [+me.x.toFixed(1), +me.z.toFixed(0)] };
         });
         if (res.active && res.picked && res.taken) taken++;
-        else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
+        else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify({ ...res, inReach: pick.inReach, said: pick.said })})`);
         if (res.active) await page.keyboard.press('g');
         await page.evaluate(() => window.__game.advance(0.5));
       }
