@@ -286,7 +286,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     const g = swatched(new THREE.PlaneGeometry(s.w, s.len ?? 0.55).rotateX(-Math.PI / 2));
     mg.at(paint, g, s.x, R.y(s.x + ox, s.z + oz) + 0.018, s.z, s.yaw);
   }
-  for (const r of marks.ramps ?? []) mg.at(paint, swatched(new THREE.BoxGeometry(1.2, 0.012, 0.6), YELLOW), r.x, R.y(r.x + ox, r.z + oz) + r.lift + 0.012, r.z, r.yaw);
+  for (const r of marks.ramps ?? []) mg.at(paint, swatched(new THREE.PlaneGeometry(1.2, 0.6).rotateX(-Math.PI / 2), YELLOW), r.x, R.y(r.x + ox, r.z + oz) + r.lift + 0.018, r.z, r.yaw);
   const laid = (world: readonly number[], lift: number): number[] => {
     const out: number[] = [];
     for (let i = 0; i + 1 < world.length; i += 2) out.push(world[i] - ox, R.y(world[i], world[i + 1]) + lift, world[i + 1] - oz);
