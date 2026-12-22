@@ -12,7 +12,7 @@ const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planti
 const PAST_ENCORE = (p) => p.z < -1600 && p.z > -4100;
 const FURNITURE = ['palm', 'lamp post', 'car park lamp', 'signal', 'bollard', 'rail', 'crossing gate'];
 /** What is still on the pavement elsewhere (12-22: Town Square's and a few landmarks' palms, 6 in from a curb or closer). It may only go down. */
-const STILL = { palm: 17, rail: 3, 'lamp post': 1 };
+const STILL = { palm: 14, rail: 3 };
 
 const tally = (list) => list.reduce((n, p) => ((n[p.kind] = (n[p.kind] ?? 0) + 1), n), {});
 const count = (list) => Object.entries(tally(list)).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ') || 'none';
@@ -28,9 +28,10 @@ test('P1 no palm, lamp, signal, bollard or rail on the pavement past the Encore,
   // and how many stand at all, so that a fix that only takes them away shows
   t.diagnostic(`standing on the whole map: ${count([...districts.values()].flat().map((c) => ({ kind: kindOf(c) })).filter((p) => FURNITURE.includes(p.kind)))}`);
   // walls, other posts and what has no solid (shrubs, sign posts) are listed, not failed: much of it is buildings, which reach over car park aisles
-  const drawn = drawnOnPavement(districts, at);
-  t.diagnostic(`drawn over the pavement: ${drawn.length} patches, ${drawn.filter(PAST_ENCORE).length} of them Encore to Oakey`);
+  // (the drawn things take most of the time, so only when asked for)
   if (process.env.PAVED_OUT) {
+    const drawn = drawnOnPavement(districts, at);
+    t.diagnostic(`drawn over the pavement: ${drawn.length} patches, ${drawn.filter(PAST_ENCORE).length} of them Encore to Oakey`);
     fs.writeFileSync(`${process.env.PAVED_OUT}-solids.json`, JSON.stringify(found));
     fs.writeFileSync(`${process.env.PAVED_OUT}-drawn.json`, JSON.stringify(drawn));
   }
