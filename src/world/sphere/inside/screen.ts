@@ -96,7 +96,8 @@ export function screenFrame(d: Draft): void {
     const pts: P3[] = [];
     for (let k = 0; k <= 8; k++) pts.push(onScreen(f, ((edgeAt(f) * k) / 8)));
     const [t, u] = polar(59.6, f);
-    d.face([[t, 10, u], ...pts, [t, RIM_Y, u]], [Math.cos(f) * s, 0, -Math.sin(f) * s], black);
+    // (seen from the stage's side, and from the seats beside it)
+    for (const k of [s, -s]) d.face([[t, 10, u], ...pts, [t, RIM_Y, u]], [Math.cos(f) * k, 0, -Math.sin(f) * k], black);
   }
 }
 

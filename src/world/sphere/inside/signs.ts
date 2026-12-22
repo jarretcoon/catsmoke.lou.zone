@@ -1,11 +1,16 @@
 /** Every word inside the Sphere: one painted sheet, one mesh. The show's title for the screen is a sheet of its own (one channel, soft-edged). */
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../../../streaming/districtBuilder.ts';
-import { ATRIUM_HALF, BRIDGE, COUNTERS, FLIGHTS, PORTALS, PORTAL_H, R, WALL_IN, Y, DOORS, DOOR_H } from './plan.ts';
+import { foodArt } from './foodArt.ts';
+import { MENU } from './menus.ts';
+import { ATRIUM_HALF, BRIDGE, COUNTERS, FLIGHTS, PORTALS, PORTAL_H, PORTAL_HALF, R, WALL_IN, Y, DOORS, DOOR_H } from './plan.ts';
 
 const W = 2048;
-const H = 1280;
+const H = 2048;
 const FONT = 'Arial, Helvetica, sans-serif';
+
+/** What the board says it costs: what the menu asks. */
+const priceOf = (line: string): number => MENU[line].price;
 
 /** What each bar and desk is called and lists on its board. */
 export const NAMES: Record<string, { name: string; list: readonly string[] }> = {
@@ -96,6 +101,103 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
       hang(plate(n, 248, 60, 40), t, floor + PORTAL_H + 0.62, s, 2.7, 0.65, PORTALS[i]);
     });
 
+  // the sections' numbers, as tall as a door, on the wall at both sides of each opening
+  for (const [floor, names] of SECTIONS)
+    names.forEach((n, i) => {
+      const all = n.split(' ');
+      const r = backs.get(floor)! + 0.05;
+      [all[0], all[all.length - 1]].forEach((one, side) => {
+        const at = room(178, 100, (w, h) => {
+          g.fillStyle = side ? '#0b2f6e' : '#0a2a62';
+          g.fillRect(0, 0, w, h);
+          g.fillStyle = '#eaf5ff';
+          g.textAlign = 'center';
+          g.font = `800 88px ${FONT}`;
+          g.fillText(one, w / 2, h * 0.55, w * 0.9);
+        });
+        // (whoever stands before the wall has the smaller bearing on the right)
+        const [t, s] = P(r, PORTALS[i] + ((side ? -1 : 1) * (PORTAL_HALF + 1.75)) / r);
+        hang(at, t, floor + 1.95, s, 2.3, 1.29, PORTALS[i]);
+      });
+    });
+
+  // tonight's posters: three pictures of our own, in the lobby and along the galleries' outer walls
+  const posters = [0, 1, 2].map((k) =>
+    room(264, 372, (w, h) => {
+      const sky = g.createLinearGradient(0, 0, 0, h);
+      for (const [o, c] of [[0, ['#120a3a', '#2a0a18', '#04182c'][k]], [0.62, ['#7a2a9a', '#c8442a', '#0f6a8a'][k]], [1, ['#ff9a4a', '#ffc85a', '#7af0d8'][k]]] as const) sky.addColorStop(o, c);
+      g.fillStyle = sky;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.8)';
+      for (let i = 0; i < 46; i++) g.fillRect((i * 97) % w, (i * 53) % (h * 0.5), 1.6, 1.6);
+      if (k === 0) {
+        // nine moons and a tail
+        for (let i = 0; i < 9; i++) {
+          g.globalAlpha = 0.35 + 0.07 * i;
+          g.fillStyle = '#fff3d0';
+          g.beginPath();
+          g.arc(34 + i * 24.5, 190 - 84 * Math.sin((i / 8) * Math.PI), 9 + (i % 3) * 2, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1;
+      } else if (k === 1) {
+        g.fillStyle = '#ffd34d';
+        g.beginPath();
+        g.ellipse(w / 2, 158, 96, 54, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#1a0606';
+        g.beginPath();
+        g.ellipse(w / 2, 158, 13, 50, 0, 0, Math.PI * 2);
+        g.fill();
+      } else {
+        g.strokeStyle = 'rgba(190,255,245,0.8)';
+        g.lineWidth = 3;
+        for (let i = 0; i < 9; i++) {
+          g.beginPath();
+          g.arc(w / 2, 150, 14 + i * 11, 0.2 * i, 0.2 * i + 4.6);
+          g.stroke();
+        }
+      }
+      // a cat sits in front, looking up
+      g.fillStyle = '#05040c';
+      g.beginPath();
+      g.ellipse(w / 2, 292, 36, 44, 0, 0, Math.PI * 2);
+      g.fill();
+      g.beginPath();
+      g.arc(w / 2, 244, 24, 0, Math.PI * 2);
+      g.fill();
+      for (const s of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(w / 2 + s * 23, 246);
+        g.lineTo(w / 2 + s * 21, 208);
+        g.lineTo(w / 2 + s * 4, 226);
+        g.fill();
+      }
+      g.fillRect(0, 318, w, h);
+      g.textAlign = 'center';
+      g.fillStyle = '#ffffff';
+      g.font = `800 40px ${FONT}`;
+      g.fillText('NINE LIVES', w / 2, 338, w * 0.9);
+      g.fillStyle = '#ffd34d';
+      g.font = `600 17px ${FONT}`;
+      g.fillText('EVERY HOUR, ON THE HOUR', w / 2, 361, w * 0.9);
+    })
+  );
+  const poster = (k: number, deg: number, r: number, y: number, tall = 2.6): void => {
+    const phi = (deg * Math.PI) / 180;
+    const [t, s] = P(r - 0.07, phi);
+    hang(posters[k % 3], t, y + 1.05 + tall / 2, s, tall * 0.71, tall, phi + Math.PI);
+  };
+  [-42.5, -14.2, -11.2, 6.5, 17.5, 30.2, 35.9, 47.5].forEach((deg, i) => poster(i, deg, WALL_IN, Y.l1, 2.3));
+  for (const s of [-1, 1]) {
+    [48.5, 51.5, 54.5, 67.2].forEach((deg, i) => poster(i + (s > 0 ? 1 : 0), s * deg, R.ring2, Y.l2));
+    [48.5, 51.5, 67.2].forEach((deg, i) => poster(i + 2, s * deg, R.ring2, Y.l4));
+    [48.2, 50.6, 66.5].forEach((deg, i) => poster(i + 1, s * deg, R.ring6, Y.l6));
+    [49, 53, 57, 61, 65].forEach((deg, i) => poster(i, s * deg, R.ring6, Y.l7));
+  }
+  [-40, -34, 12, 18, 24, 30, 36, 42].forEach((deg, i) => poster(i, deg, R.front, Y.l6));
+  [-42, 14, 20, 26, 32, 38].forEach((deg, i) => poster(i + 1, deg, R.front, Y.l7));
+
   // over the moving stairs, and the names of the entries over the doors, seen from the lobby
   const up = plate('\u2191  ATRIUM AND ALL SECTIONS', 620, 60, 36);
   const on = plate('\u2191  200, 300 AND 400 SECTIONS', 620, 60, 36);
@@ -119,23 +221,39 @@ export function buildSigns(b: DistrictBuilder): { mesh: THREE.Mesh; title: THREE
   // the bars and desks: the name in light, and the boards
   for (const c of COUNTERS) {
     const n = NAMES[c.id];
-    const back = c.r + c.d / 2 + (c.id === 'box-office' ? 1.2 : c.id === 'store' ? 0.8 : 1.15);
+    const back = c.r + c.d / 2 + (c.id === 'box-office' ? 1.12 : c.id === 'store' ? 0.68 : 1.12);
     const [t, s] = P(back, c.phi);
-    hang(plate(n.name, 420, 62, 44, { fg: '#bfe6ff', bg: '#081022' }), t, c.y + 3.35, s, 3.9, 0.58, c.phi + Math.PI);
+    hang(plate(n.name, 420, 62, 44, { fg: '#bfe6ff', bg: '#081022' }), t, c.y + 3.4, s, 3.4, 0.5, c.phi + Math.PI);
     if (!n.list.length) continue;
-    const board = room(300, 128, (w, h) => {
+    const desk = c.id === 'box-office';
+    const board = room(desk ? 300 : 396, desk ? 128 : 176, (w, h) => {
       g.fillStyle = '#0a0f1c';
       g.fillRect(0, 0, w, h);
-      g.textAlign = 'left';
+      g.textAlign = desk ? 'left' : 'center';
       n.list.forEach((line, i) => {
-        g.fillStyle = i % 2 ? '#ffd9a0' : '#f4f8ff';
-        g.font = `600 25px ${FONT}`;
-        g.fillText(line, 16, 24 + i * 40, w - 28);
+        if (desk) {
+          g.fillStyle = i % 2 ? '#ffd9a0' : '#f4f8ff';
+          g.font = `600 25px ${FONT}`;
+          g.fillText(line, 16, 24 + i * 40, w - 28);
+          return;
+        }
+        // a picture, its name, its price
+        const x0 = 4 + i * 131;
+        g.fillStyle = ['#16244a', '#3a1c2c', '#143a34'][i];
+        g.fillRect(x0, 4, 126, 168);
+        foodArt(g, line, x0 + 13, 6, 100);
+        g.fillStyle = '#f4f8ff';
+        g.font = `700 18px ${FONT}`;
+        g.fillText(line, x0 + 63, 122, 118);
+        g.fillStyle = '#ffd34d';
+        g.font = `700 24px ${FONT}`;
+        g.fillText(`$${priceOf(line)}`, x0 + 63, 150, 118);
       });
     });
     for (const k of [-1, 1]) {
-      const [bt, bs] = P(back, c.phi + (k * c.w * 0.32) / back);
-      hang(board, bt, c.y + 2.78, bs, 1.7, 0.72, c.phi + Math.PI);
+      const [bt, bs] = P(back - 0.02, c.phi + (k * c.w * (desk ? 0.32 : 0.35)) / back);
+      if (desk) hang(board, bt, c.y + 2.78, bs, 1.7, 0.72, c.phi + Math.PI);
+      else hang(board, bt, c.y + 3.08, bs, 2.3, 1.02, c.phi + Math.PI);
     }
   }
 

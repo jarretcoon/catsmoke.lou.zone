@@ -11,12 +11,14 @@ import type { Zone } from '../../builder';
 import { boxOfficeCatalog, fixtureSpot, sphereStoreCatalog } from '../../walkinFixtures';
 import { buildBowl } from './bowl.ts';
 import { footing, stoppers } from './field.ts';
+import { floorMap } from './floorMap.ts';
 import { BELT, buildFront, stepRows } from './front.ts';
+import { buildGuests } from './guests.ts';
 import { Draft, K, polar } from './kit.ts';
 import { insideMaterial, lit } from './light.ts';
 import { barCatalog } from './menus.ts';
 import {
-  COUNTERS, DOORS, DOOR_H, ER, ET, FLIGHTS, ROBOTS, SEAT_H, STANDS, WALL_IN, WALL_OUT, Y, flightY, freeSeat, seatR, standEnd, toTS, toXZ,
+  BRIDGE, COUNTERS, DOORS, DOOR_H, ER, ET, FLIGHTS, PORTALS, R, ROBOTS, SEAT_H, STANDS, WALL_IN, WALL_OUT, Y, flightY, freeSeat, seatR, standEnd, toTS, toXZ,
 } from './plan.ts';
 import type { Seat } from './plan.ts';
 import { buildRobots } from './robots.ts';
@@ -79,6 +81,9 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
   group.add(steps);
   const robots = buildRobots({ group, geometry, mat });
   yield 'robots';
+  const guests = buildGuests(b, group);
+  yield 'guests';
+  const map = floorMap(b, cx, cz);
 
   // ---- the doors: pairs of glass leaves that slide away when somebody comes near
   const leafDraft = new Draft();
@@ -131,7 +136,7 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
   }
   ROBOTS.forEach((p, i) => {
     const [x, z] = toXZ(p.t, p.s);
-    b.shopSpots.push({ kind: 'talk', position: new THREE.Vector3(x + cx, p.y + y0, z + cz), radius: 2.4, label: 'Aura, the robot host', hint: 'ask it something', say: () => robots.say(i) });
+    b.shopSpots.push({ kind: 'talk', position: new THREE.Vector3(x + cx, p.y + y0, z + cz), radius: 3.1, label: 'Aura, the robot host', hint: 'ask it something', say: () => robots.say(i) });
   });
 
   // ---- people: the staff behind the counters, guests on the three open floors
@@ -249,14 +254,24 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
     sphereInside.open = false;
     viewer.belt.set(0, 0, 0);
     city(false);
+    map.dispose();
     show.dispose();
   });
 
   // from the street only the front rooms can be seen, through the doors; and the bowl only from inside
   const deep: THREE.Object3D[] = group.children.filter((o) => /^(stand|seats|persons|screen frame|galleries|rings|moving|aura)/.test(o.name));
   const bowlOnly = deep.filter((o) => /^(stand|seats|persons|screen)/.test(o.name)); // (the scenes themselves: show.ts)
+  const crowd = deep.filter((o) => /^(seats|persons)/.test(o.name));
   const cam = new THREE.Vector3();
   const tmp = new THREE.Vector3();
+  // the ways out, as balls round them: when none is in the picture, the street is not drawn
+  const mouths = [...DOORS.map((d) => ({ phi: d.phi, half: d.half, y: 1.4 })), { phi: BRIDGE.phi, half: BRIDGE.half, y: Y.l2 + 1.6 }].map((d) => {
+    const p = at(d.phi, WALL_IN, d.y);
+    return { ball: new THREE.Sphere(new THREE.Vector3(p.x, p.y, p.z), d.half + 3), low: d.y < 3 };
+  });
+  /** Whether a camera in front of the stands can look through a portal into the bowl: it has to stand nearly in line with one, on its floor. */
+  const seesBowl = (r: number, phi: number, y: number): boolean =>
+    STANDS.some((st) => y > st.floor - 0.4 && y < st.floor + 5.6 && PORTALS.some((p) => Math.abs(Math.sin(phi - p) * r) < 1.8 + Math.max(0, r - st.back) * 0.55 && Math.cos(phi - p) > 0));
   let zoneName = '';
   b.every((dt, time) => {
     sphereInside.open = true;
@@ -282,7 +297,12 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
     group.visible = camR < 170;
     for (const o of deep) o.visible = within;
     if (within && cam.y < Y.l2 - 0.5 && camR > 46) for (const o of bowlOnly) o.visible = false; // (the lobby has no way into the bowl)
-    const seesOut = cam.y < Y.l2 - 0.4 ? camR > 45 : cam.y < Y.l3 && camPhi < -0.2 && camR > 47;
+    const low = cam.y < Y.l2 - 0.4;
+    const front = within && !low && camR > R.back2;
+    if (front && !inBowl && !seesBowl(camR, camPhi, cam.y)) for (const o of crowd) o.visible = false;
+    guests.update(cam, within && (camR > R.lobbyIn || !inBowl), time);
+    if (inside) map.at(y, inBowl ? STANDS.findIndex((st) => r < standEnd(st) && y > st.y0 - 1 && y < st.y0 + st.rows * st.rise + 1.4) : -1);
+    const seesOut = camR > 45 && cam.y < Y.l3 && mouths.some((m) => m.low === low && viewer.frustum.intersectsSphere(m.ball));
     city(inside && camR < WALL_IN && cam.y > 0 && cam.y < 76 && !seesOut);
 
     const name = inBowl ? 'Sphere Bowl' : y < 4 ? 'Sphere Lobby' : y < Y.l6 - 1 ? 'Sphere Atrium' : 'Sphere Gallery';

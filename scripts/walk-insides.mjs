@@ -218,7 +218,7 @@ async function walk(w) {
       const point = window.__game.catHolder.position.clone();
       const mesh = (q) => q.mesh.position;
       return { shops: n(g.shopSpots, pos), games: n(g.gamblingSpots, pos), seats: n(g.seats, self), rides: n(g.rideables, (q) => q.boardPoint(point)), packs: n(g.cigPickups, pos), people: n(crowd.tourists, mesh), guards: n(crowd.guards, mesh), stools: n(stools(), self) };
-    }, INSIDES.find((i) => i.id === w.id).bounds);
+    }, w.box ?? INSIDES.find((i) => i.id === w.id).bounds);
   /** Until nothing has loaded or unloaded for a second and a half. */
   const settle = async () => {
     let last = '';

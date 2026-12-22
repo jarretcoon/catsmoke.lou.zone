@@ -4,17 +4,20 @@
  */
 import * as THREE from 'three';
 import { BANDS } from './light.ts';
+import { counter } from './counters.ts';
 import { Draft, K, polar } from './kit.ts';
 import type { Gap, Rect, Rgb } from './kit.ts';
 import {
-  ATRIUM_HALF, BRIDGE, COLUMNS, COLUMN_R, COUNTERS, DOORS, DOOR_H, FIXTURES, FLIGHTS, HANDRAIL, HOLES, LANDING, LOBBY, PORTALS, PORTAL_H, PORTAL_HALF, R, RAIL_H, RING_HALF, RISER,
-  SLAB, WALL_IN, WALL_OUT, Y,
+  ATRIUM_HALF, BACK_OFF, BRIDGE, COLUMNS, COLUMN_R, COUNTERS, DOORS, DOOR_H, FIXTURES, FLIGHTS, HANDRAIL, HOLES, LANDING, LOBBY, PORTALS, PORTAL_H, PORTAL_HALF, R, RAIL_H, RING_HALF, RISER,
+  SLAB, TABLES, TABLE_R, WALL_IN, WALL_OUT, Y,
 } from './plan.ts';
-import type { Flight, Stood } from './plan.ts';
+import type { Flight } from './plan.ts';
 
 const WHITE: Rgb = [0.72, 0.75, 0.8];
 const DARK: Rgb = [0.035, 0.04, 0.05];
 const BLACK: Rgb = [0.012, 0.013, 0.017];
+/** The polished stone (light.ts lays the slabs). */
+const STONE: Rgb = [0.115, 0.122, 0.145];
 const STEEL: Rgb = [0.3, 0.32, 0.36];
 const CARPET: Rgb = [0.05, 0.055, 0.075];
 const GOLD: Rgb = [1, 0.62, 0.22];
@@ -51,7 +54,7 @@ function rail(d: Draft, a: readonly [number, number], b: readonly [number, numbe
 function lobby(d: Draft): void {
   const [p0, p1] = LOBBY;
   const top = Y.l2 - SLAB;
-  d.sector(R.lobbyIn, WALL_IN, p0, p1, 0.04, true, BLACK, K.floor, { rings: 6 });
+  d.sector(R.lobbyIn, WALL_IN, p0, p1, 0.04, true, STONE, K.floor, { rings: 6 });
   d.sector(R.lobbyIn, WALL_IN, p0, p1, top, false, DARK, K.ceiling, { holes: holesAt(Y.l2) });
   d.wall(R.lobbyIn, p0, p1, 0, top, true, WHITE, K.wash);
   const doors: Gap[] = DOORS.map((x) => ({ phi: x.phi, half: x.half, y0: 0, y1: DOOR_H }));
@@ -65,7 +68,7 @@ function lobby(d: Draft): void {
       d.plane(a, b, 0, DOOR_H, polar(WALL_OUT, x.phi), STEEL);
     }
     d.sector(WALL_IN, WALL_OUT, x.phi - x.half / WALL_IN, x.phi + x.half / WALL_IN, DOOR_H, false, ICE, K.shine, { u: 0.5 });
-    d.sector(WALL_IN, WALL_OUT + 0.05, x.phi - x.half / WALL_IN, x.phi + x.half / WALL_IN, 0.05, true, BLACK, K.floor);
+    d.sector(WALL_IN, WALL_OUT + 0.05, x.phi - x.half / WALL_IN, x.phi + x.half / WALL_IN, 0.05, true, STONE, K.floor);
     for (let i = 0; i < 6; i++) rib(d, x.phi, WALL_IN - 1.2 - i * 1.7, x.half + 0.9, 5.25);
   }
   // white fins along the inner wall, in fours, between the first stand's columns of light
@@ -114,14 +117,14 @@ function atrium(d: Draft): void {
   const G = RING_HALF;
   const holes2 = holesAt(Y.l2);
   // ---- the main floor
-  d.sector(R.back2, R.front, -A, A, Y.l2 + 0.02, true, BLACK, K.floor, { holes: holes2, rings: 6 });
+  d.sector(R.back2, R.front, -A, A, Y.l2 + 0.02, true, STONE, K.floor, { holes: holes2, rings: 6 });
   for (const s of [-1, 1]) {
     const [a, b] = s < 0 ? [-G, -A] : [A, G];
-    d.sector(R.back2, R.ring2, a, b, Y.l2 + 0.02, true, BLACK, K.floor, { rings: 4 });
+    d.sector(R.back2, R.ring2, a, b, Y.l2 + 0.02, true, STONE, K.floor, { rings: 4 });
     d.sector(R.back2, R.ring2, a, b, Y.l3 - SLAB, false, DARK, K.ceiling);
     d.wall(R.ring2, a, b, Y.l2, Y.l3 - SLAB, false, WHITE, K.wash);
     // the fourth floor's side galleries
-    d.sector(R.back4, R.ring2, a, b, Y.l4 + 0.02, true, CARPET);
+    d.sector(R.back4, R.ring2, a, b, Y.l4 + 0.02, true, CARPET, K.carpet);
     d.sector(R.back4, R.ring2, a, b, Y.l5 - SLAB, false, DARK, K.ceiling);
     d.wall(R.ring2, a, b, Y.l4, Y.l5 - SLAB, false, WHITE, K.wash);
     // their ends, toward the atrium and away from it
@@ -141,13 +144,13 @@ function atrium(d: Draft): void {
   // ---- the balconies of the third, fourth and fifth floors
   backWall(d, R.back2, G, Y.l2, Y.l3 - SLAB);
   d.sector(R.back2, R.edge3, -A, A, Y.l3 - SLAB, false, WHITE, K.ceiling);
-  d.sector(R.back2, R.edge3, -A, A, Y.l3 + 0.02, true, CARPET);
+  d.sector(R.back2, R.edge3, -A, A, Y.l3 + 0.02, true, CARPET, K.carpet);
   d.wall(R.back2 + 0.1, -A, A, Y.l3, Y.l4 - SLAB, true, [0.1, 0.11, 0.14], K.wash);
   d.sector(R.back2, R.edge4, -A, A, Y.l4 - SLAB, false, WHITE, K.ceiling);
-  d.sector(R.back4, R.edge4, -A, A, Y.l4 + 0.02, true, CARPET);
+  d.sector(R.back4, R.edge4, -A, A, Y.l4 + 0.02, true, CARPET, K.carpet);
   backWall(d, R.back4, G, Y.l4, Y.l5 - SLAB);
   d.sector(R.back4, R.edge5, -A, A, Y.l5 - SLAB, false, WHITE, K.ceiling);
-  d.sector(R.back4, R.edge5, -A, A, Y.l5 + 0.02, true, CARPET);
+  d.sector(R.back4, R.edge5, -A, A, Y.l5 + 0.02, true, CARPET, K.carpet);
   d.wall(R.back4 + 0.1, -A, A, Y.l5, Y.l6 - SLAB, true, [0.1, 0.11, 0.14], K.wash);
   for (const [r, y0, y1] of BANDS) {
     const l4 = r === R.edge4;
@@ -174,7 +177,7 @@ function atrium(d: Draft): void {
   // ---- the platform of the moving stairs
   const L = LANDING;
   const inner = (t: number): number => Math.sqrt(R.edge4 ** 2 - t * t) - 0.1;
-  d.face([[L.t0, Y.l4 + 0.02, inner(L.t0)], [L.t1, Y.l4 + 0.02, inner(L.t1)], [L.t1, Y.l4 + 0.02, L.s1], [L.t0, Y.l4 + 0.02, L.s1]], [0, 1, 0], CARPET);
+  d.face([[L.t0, Y.l4 + 0.02, inner(L.t0)], [L.t1, Y.l4 + 0.02, inner(L.t1)], [L.t1, Y.l4 + 0.02, L.s1], [L.t0, Y.l4 + 0.02, L.s1]], [0, 1, 0], CARPET, K.carpet);
   d.face([[L.t0, Y.l4 - SLAB, inner(L.t0)], [L.t1, Y.l4 - SLAB, inner(L.t1)], [L.t1, Y.l4 - SLAB, L.s1], [L.t0, Y.l4 - SLAB, L.s1]], [0, -1, 0], WHITE);
   const sides: Array<[[number, number], [number, number]]> = [[[L.t0, inner(L.t0)], [L.t0, L.s1]], [[L.t0, L.s1], [L.t1, L.s1]], [[L.t1, L.s1], [L.t1, inner(L.t1)]]];
   for (const [a, b] of sides) {
@@ -204,10 +207,10 @@ function galleries(d: Draft): void {
   const parts: Array<[number, number, number]> = [[-G, -A, R.ring6], [-A, A, R.front], [A, G, R.ring6]];
   for (const [a, b, r] of parts) {
     d.sector(R.back4, r, a, b, Y.l6 - SLAB, false, DARK, K.ceiling, { holes: holesAt(Y.l6) });
-    d.sector(R.back6, r, a, b, Y.l6 + 0.02, true, CARPET, K.paint, { holes: holesAt(Y.l6), rings: 5 });
+    d.sector(R.back6, r, a, b, Y.l6 + 0.02, true, CARPET, K.carpet, { holes: holesAt(Y.l6), rings: 5 });
     d.sector(R.back6, r, a, b, Y.l7 - SLAB, false, DARK, K.ceiling, { holes: holesAt(Y.l7) });
     d.wall(r, a, b, Y.l6, Y.l7 - SLAB, false, WHITE, K.wash);
-    d.sector(R.back7, r, a, b, Y.l7 + 0.02, true, CARPET, K.paint, { holes: holesAt(Y.l7), rings: 5 });
+    d.sector(R.back7, r, a, b, Y.l7 + 0.02, true, CARPET, K.carpet, { holes: holesAt(Y.l7), rings: 5 });
     d.sector(R.back7, r, a, b, Y.top, false, DARK, K.ceiling);
     d.wall(r, a, b, Y.l7, Y.top, false, WHITE, K.wash);
   }
@@ -360,45 +363,42 @@ function globes(d: Draft): void {
     }
 }
 
-/** A bar or a desk: the counter, its lit front, the back wall's shelves and coolers. */
-function counter(d: Draft, c: Stood): void {
-  const at = (o: number): number => c.r + o;
-  d.boxAt(c.phi, c.r, c.y, c.w, c.h - 0.06, c.d, [0.06, 0.065, 0.08], K.paint, 0, 'bt');
-  d.boxAt(c.phi, c.r, c.y + c.h - 0.06, c.w + 0.12, 0.06, c.d + 0.12, [0.55, 0.57, 0.62]);
-  d.boxAt(c.phi, at(-c.d / 2 - 0.012), c.y + 0.1, c.w - 0.2, 0.07, 0.02, ICE, K.shine, 1.5);
-  d.boxAt(c.phi, at(-c.d / 2 - 0.012), c.y + 0.86, c.w - 0.2, 0.05, 0.02, ICE, K.shine, 1.5);
-  if (c.id === 'box-office') {
-    // four windows, each with its own light
-    for (let i = 0; i < 4; i++) {
-      const phi = c.phi + ((i - 1.5) * 2.2) / c.r;
-      d.boxAt(phi, c.r + 1.7, c.y + 0.9, 1.9, 1.35, 0.08, [0.16, 0.5, 0.9], K.shine, 0.5);
-      d.boxAt(phi, c.r + 1.62, c.y + 0.86, 1.98, 0.05, 0.1, ICE, K.shine, 1.1);
-      d.boxAt(phi, c.r - 0.1, c.y + c.h, 0.5, 0.34, 0.06, [0.04, 0.045, 0.06]);
-      if (i < 3) d.boxAt(phi + 1.1 / c.r, c.r, c.y + c.h, 0.05, 1.1, c.d, STEEL);
-    }
-    return;
+/** What hangs and stands in the halls: walls of light between the portals, small round tables. */
+function dressing(d: Draft, floors: readonly number[]): void {
+  const wall = (r: number, phi: number, y: number, w: number, h: number, style: number, out: boolean): void => {
+    const k = out ? 1 : -1;
+    const [t, s] = polar(r + k * 0.09, phi);
+    const c = Math.cos(phi);
+    const n = Math.sin(phi);
+    // left to right as somebody in front of it sees it
+    const at = (x: number, yy: number): [number, number, number] => [t - k * x * c, yy, s + k * x * n];
+    d.screen([at(-w / 2, y), at(w / 2, y), at(w / 2, y + h), at(-w / 2, y + h)], [n * k, 0, c * k], style);
+    d.boxAt(phi, r + k * 0.04, y - 0.07, w + 0.14, h + 0.14, 0.08, STEEL, K.paint, 0, out ? 'i' : 'o');
+  };
+  const backs = new Map<number, number>([[Y.l2, R.back2], [Y.l4, R.back4], [Y.l6, R.back6], [Y.l7, R.back7]]);
+  for (const y of floors) {
+    const r = backs.get(y);
+    if (r !== undefined) for (let i = 0; i < 4; i++) wall(r, (PORTALS[i] + PORTALS[i + 1]) / 2, y + 1.15, 6.4, 2.7, ((i + Math.round(y)) % 4) / 4 + 0.12, true);
+    if (y === Y.l1) for (const [deg, st] of [[-39, 0.12], [-27, 0.62], [13, 0.87], [33, 0.37]] as const) wall(WALL_IN, (deg * Math.PI) / 180, 1.3, 4.6, 2.3, st, false);
+    if (y === Y.l1) for (const [deg, st] of [[-32, 0.37], [-14, 0.87], [4, 0.12], [22, 0.62], [40, 0.12]] as const) wall(R.lobbyIn + 0.2, (deg * Math.PI) / 180, 1.3, 5.4, 2.7, st, true);
   }
-  // the wall behind: shelves of bottles over coolers
-  const back = at(c.d / 2 + 1.35);
-  d.boxAt(c.phi, back, c.y, c.w, 3, 0.3, [0.05, 0.055, 0.07]);
-  if (c.id === 'store') return;
-  const n = Math.round(c.w / 1.1);
-  const tint: Rgb[] = [[0.2, 0.9, 0.5], [1, 0.55, 0.15], [0.3, 0.6, 1], [1, 0.25, 0.3], [0.95, 0.9, 0.7]];
-  for (let i = 0; i < n; i++) {
-    const x = ((i + 0.5) / n - 0.5) * c.w;
-    d.boxAt(c.phi + x / back, back - 0.17, c.y + 0.12, 0.98, 1.2, 0.06, [0.5, 0.8, 1], K.shine, 0.35, 'tb');
-    for (let row = 0; row < 2; row++) for (let k = 0; k < 6; k++) d.boxAt(c.phi + (x + (k - 2.5) * 0.15) / back, back - 0.24, c.y + 0.24 + row * 0.56, 0.085, 0.24, 0.05, tint[(i * 3 + k + row) % 5], K.shine, 0.55, 'b');
-    for (let row = 0; row < 2; row++) {
-      d.boxAt(c.phi + x / back, back - 0.27, c.y + 1.5 + row * 0.46, 1.02, 0.03, 0.26, ICE, K.shine, 0.7);
-      for (let k = 0; k < 7; k++) d.boxAt(c.phi + (x + (k - 3) * 0.14) / back, back - 0.27, c.y + 1.53 + row * 0.46, 0.07, 0.24 + 0.06 * ((k * 7 + i) % 3), 0.07, tint[(k * 2 + i + row * 3) % 5], K.shine, 0.3, 'b');
-    }
+  for (const c of TABLES) {
+    if (!floors.includes(c.y)) continue;
+    const [t, s] = polar(c.r, c.phi);
+    d.drum(t, s, c.y, c.y + 0.03, 0.26, 0.24, 20, STEEL, K.paint, { top: true });
+    d.drum(t, s, c.y + 0.03, c.y + c.h - 0.05, 0.035, 0.035, 10, STEEL);
+    d.drum(t, s, c.y + c.h - 0.05, c.y + c.h, TABLE_R, TABLE_R, 24, ICE, K.shine, { u: 0.9 });
+    d.drum(t, s, c.y + c.h - 0.004, c.y + c.h, TABLE_R + 0.01, TABLE_R + 0.01, 24, [0.13, 0.14, 0.17], K.paint, { top: true });
+    // what is left of somebody's drinks
+    d.drum(t + 0.12, s + 0.08, c.y + c.h, c.y + c.h + 0.14, 0.035, 0.045, 8, [1, 0.6, 0.2], K.shine, { u: 0.6, top: true });
+    d.drum(t - 0.1, s - 0.12, c.y + c.h, c.y + c.h + 0.17, 0.03, 0.04, 8, [0.2, 0.55, 1], K.shine, { u: 0.7, top: true });
   }
 }
 
 /** The store on the atrium's floor: a wall of shirts and globes behind the desk, two tables in front. */
 function store(d: Draft): void {
   const c = COUNTERS.find((x) => x.id === 'store')!;
-  const back = c.r + c.d / 2 + 1.1;
+  const back = c.r + c.d / 2 + BACK_OFF - 0.24;
   const cloth: Rgb[] = [[0.08, 0.09, 0.12], [0.55, 0.57, 0.62], [0.1, 0.3, 0.8], [0.7, 0.2, 0.5], [0.12, 0.5, 0.45]];
   for (let row = 0; row < 3; row++) {
     d.boxAt(c.phi, back - 0.02, c.y + 0.5 + row * 0.8, c.w, 0.04, 0.5, ICE, K.shine, 0.5);
@@ -422,7 +422,7 @@ function bridgeHall(d: Draft): void {
   const { phi, half, h } = BRIDGE;
   const y = Y.l2;
   const a = (o: number, r: number): [number, number] => polar(r, phi + o / r);
-  d.sector(R.front, WALL_OUT, phi - half / R.front, phi + half / R.front, y + 0.02, true, BLACK, K.floor);
+  d.sector(R.front, WALL_OUT, phi - half / R.front, phi + half / R.front, y + 0.02, true, STONE, K.floor);
   d.sector(R.front, WALL_OUT, phi - half / R.front, phi + half / R.front, y + h, false, DARK, K.ceiling);
   for (const s of [-1, 1]) d.plane(a(s * half, R.front), a(s * half, WALL_OUT), y, y + h, a(0, 72), [0.12, 0.16, 0.4], K.wash);
   for (let i = 0; i < 3; i++) rib(d, phi, R.front - 0.7 + i * 1.7, half - 0.12, y + h - 0.12);
@@ -432,6 +432,7 @@ function bridgeHall(d: Draft): void {
 export function* buildFront(put: (name: string, d: Draft) => void): Generator<string> {
   let d = new Draft();
   lobby(d);
+  dressing(d, [Y.l1]);
   for (const c of COUNTERS) if (c.y === 0) counter(d, c);
   put('lobby', d);
   yield 'lobby';
@@ -445,6 +446,7 @@ export function* buildFront(put: (name: string, d: Draft) => void): Generator<st
   for (const f of FLIGHTS) flight(d, f);
   for (const c of COUNTERS) if (c.y === Y.l2 || c.y === Y.l4) counter(d, c);
   store(d);
+  dressing(d, [Y.l2, Y.l4]);
   put('stairs and bars', d);
   yield 'stairs and bars';
   d = new Draft();
@@ -455,6 +457,7 @@ export function* buildFront(put: (name: string, d: Draft) => void): Generator<st
   galleries(d);
   for (const c of COUNTERS) if (c.y >= Y.l6) counter(d, c);
   globes(d);
+  dressing(d, [Y.l6, Y.l7]);
   put('galleries', d);
   yield 'galleries';
 }

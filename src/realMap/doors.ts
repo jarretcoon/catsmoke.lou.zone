@@ -21,6 +21,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
   { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
   { inside: 'inside-innout-deanmartin', x: -874.75, z: 1505.95, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
+  { inside: 'inside-sphere', x: 924.2, z: -771.1, glyph: '🔮', color: '#7fc4ff', name: 'Sphere entry' },
 ];
 
 /** The markers of the doors that no marker already on the map stands for (a loaded store brings its own). */

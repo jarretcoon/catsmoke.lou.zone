@@ -100,7 +100,8 @@ function stand(d: Draft, st: Stand, above: Stand | null): void {
 function floor(d: Draft): void {
   const S = SEAT_HALF;
   d.sector(0.01, STANDS[0].r0, -Math.PI, Math.PI, 0.03, true, [0.03, 0.032, 0.04], K.paint, { step: 5, rings: 3 });
-  d.sector(STANDS[0].r0, R.screen + 0.6, S, 2 * Math.PI - S, 0.03, true, [0.03, 0.032, 0.04], K.paint, { step: 4, rings: 3 });
+  d.sector(STANDS[0].r0, R.screen + 0.9, S, 2 * Math.PI - S, 0.03, true, [0.03, 0.032, 0.04], K.paint, { step: 4, rings: 3 });
+  d.wall(R.screen + 0.87, S, 2 * Math.PI - S, 0, 0.75, false, DARK); // (the foot under the screen's edge)
   const g = STAGE;
   const mid = (g.front + g.back) / 2;
   const deep = g.front - g.back;
@@ -123,7 +124,7 @@ function floor(d: Draft): void {
 function ends(d: Draft): void {
   for (const s of [-1, 1]) {
     const e = s * RING_HALF;
-    d.plane(polar(standEnd(STANDS[0]), e), polar(R.back7 + 0.4, e), 0, RIM_Y, polar(30, s * 1.7), DARK);
+    for (const k of [1.7, 0]) d.plane(polar(standEnd(STANDS[0]), e), polar(R.back7 + 0.4, e), 0, RIM_Y, polar(30, s * k), DARK);
   }
 }
 

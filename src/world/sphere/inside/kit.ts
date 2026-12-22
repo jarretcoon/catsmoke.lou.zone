@@ -22,6 +22,10 @@ export const K = {
   wash: 6,
   /** The tall wall of the atrium: pleats, with light between them. */
   pleats: 7,
+  /** The carpet of the upper floors, woven in long curves. */
+  carpet: 8,
+  /** A wall of light: the colour is where on it (across, up) and which picture (`Draft.screen`). */
+  led: 9,
 } as const;
 export type Kind = (typeof K)[keyof typeof K];
 
@@ -96,6 +100,14 @@ export class Draft {
   face(points: readonly P3[], n: P3, c: Rgb, kind: Kind = K.paint, us: number | readonly number[] = 0): void {
     const at = points.map((p, i) => this.vert(p, n, c, kind, typeof us === 'number' ? us : us[i]));
     for (let i = 1; i + 1 < at.length; i++) this.tri(at[0], at[i], at[i + 1]);
+  }
+
+  /** A picture wall, its corners given from the lower left round by the lower right. */
+  screen(points: readonly [P3, P3, P3, P3], n: P3, style: number, u = 1): void {
+    const uv = [[0, 0], [1, 0], [1, 1], [0, 1]];
+    const at = points.map((p, i) => this.vert(p, n, [uv[i][0], uv[i][1], style], K.led, u));
+    this.tri(at[0], at[1], at[2]);
+    this.tri(at[0], at[2], at[3]);
   }
 
   /** A flat ring sector, or what is left of it round the holes. */

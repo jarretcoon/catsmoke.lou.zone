@@ -251,6 +251,19 @@ export const COUNTERS: readonly Stood[] = [
   { id: 'east-300', phi: 58 * D, r: 63.4, y: Y.l6, w: 9, d: 1, h: 1.1 },
   { id: 'gallery-bar', phi: -24 * D, r: 68.4, y: Y.l7, w: 9, d: 1, h: 1.1 },
 ];
+/** How far behind a counter's back edge the middle of the wall of shelves, ovens and coolers stands; the staff work in the lane between. */
+export const BACK_OFF = 1.2;
+/** The walls of equipment behind the counters (the box office has its windows there). */
+export const BACKS: readonly Stood[] = COUNTERS.filter((c) => c.id !== 'box-office').map((c) => ({ id: `${c.id}-back`, phi: c.phi, r: c.r + c.d / 2 + BACK_OFF, y: c.y, w: c.w, d: 0.6, h: 3 }));
+/** Small round tables to stand at, near the bars: [bearing in degrees, radius, floor]. */
+export const TABLE_R = 0.36;
+export const TABLES: readonly Stood[] = (
+  [
+    [-27.5, 68.3, Y.l1], [-12.5, 70, Y.l1], [16, 68, Y.l1], [-34.5, 63.4, Y.l2], [-26, 66, Y.l2], [-66, 56.8, Y.l2], [-56.5, 57.2, Y.l2], [66, 56.8, Y.l2], [56.5, 57.2, Y.l2],
+    [-54.5, 58.4, Y.l4], [-65.5, 58.4, Y.l4], [54.5, 58.4, Y.l4], [65.5, 58.4, Y.l4], [-51.5, 61.8, Y.l6], [-64.5, 61.8, Y.l6], [51.5, 61.8, Y.l6], [64.5, 61.8, Y.l6],
+    [-17, 66.4, Y.l7], [-31, 66.4, Y.l7],
+  ] as const
+).map(([deg, r, y], i) => ({ id: `table-${i + 1}`, phi: deg * D, r, y, w: 0.56, d: 0.56, h: 1.08 }));
 /** Shelves and tables of the store: solid, not counters. */
 export const FIXTURES: readonly Stood[] = [
   { id: 'store-table-1', phi: 29.5 * D, r: 60.6, y: Y.l2, w: 2.6, d: 1.3, h: 0.8 },
@@ -265,6 +278,9 @@ export const PLINTH_R = 0.95;
 
 /** The stage: a platform out from the screen, with a step along its front. (t, s) again, s negative. */
 export const STAGE = { half: 15, front: -27, back: -46, h: 1.1, step: 0.55 } as const;
+
+const STOOD: readonly Stood[] = [...COUNTERS, ...BACKS, ...TABLES, ...FIXTURES];
+const GROUND = STOOD.filter((c) => c.y === 0);
 
 /** One solid over a point: from, to, and whether it is only a wall (no standing on it). */
 export type Span = [y0: number, y1: number, wall: boolean];
@@ -359,7 +375,7 @@ export function spansAt(t: number, s: number, out: Span[] = []): Span[] {
     if (r > WALL_IN) out.push([door ? DOOR_H : -1, SKY, true]);
     else if (inLobby) out.push([Y.l2 - SLAB, SKY, true]);
     else out.push([-1, SKY, true]);
-    for (const c of COUNTERS) if (c.y === 0 && inStood(c, t, s)) out.push([0, c.h, false]);
+    for (const c of GROUND) if (inStood(c, t, s)) out.push([0, c.h, false]);
     return out;
   }
 
@@ -432,8 +448,7 @@ export function spansAt(t: number, s: number, out: Span[] = []): Span[] {
     out.push([h.y, h.y + RAIL_H, true]);
   }
   for (const [ct, cs] of COLUMNS) if (Math.hypot(t - ct, s - cs) < COLUMN_R) out.push([-1, Y.l6 - SLAB, true]);
-  for (const c of COUNTERS) if (inStood(c, t, s)) out.push([c.y, c.y + c.h, false]);
-  for (const c of FIXTURES) if (inStood(c, t, s)) out.push([c.y, c.y + c.h, false]);
+  for (const c of STOOD) if (inStood(c, t, s)) out.push([c.y, c.y + c.h, false]);
   for (const p of ROBOTS) if (Math.hypot(t - p.t, s - p.s) < PLINTH_R) out.push([p.y, p.y + 2.3, true]);
   return out;
 }

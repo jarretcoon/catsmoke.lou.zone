@@ -5,7 +5,7 @@ import { CATALOGS } from '../../../shopCatalogs';
 const drink = (id: string, name: string, desc: string, price: number, buzz: number): AbcItem => ({ id: `sph-${id}`, cat: 'Drinks', name, desc, price, fx: { buzz } });
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string): AbcItem => ({ id: `sph-${id}`, cat: 'Food', name, desc, price, fx: { tip, speed, secs, icon } });
 
-const MENU: Record<string, AbcItem> = {
+export const MENU: Record<string, AbcItem> = {
   'Iced tea': food('tea', 'Iced Tea', 'Cold and brown. Speed ×1.05 for 90 s.', 7, 1, 1.05, 90, '🧊'),
   Lemonade: food('lemonade', 'Lemonade', 'In a cup with a dome for a lid. Speed ×1.1 for 60 s.', 8, 1, 1.1, 60, '🍋'),
   'Agua fresca': food('agua', 'Agua Fresca', 'Watermelon tonight. Speed ×1.1 for 90 s.', 9, 1, 1.1, 90, '🍉'),
