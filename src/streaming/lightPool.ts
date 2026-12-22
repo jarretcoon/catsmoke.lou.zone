@@ -20,6 +20,10 @@
 // the same as with every light on (the PR measured this on every postcard; see the PR body). Beyond that the pool drops the
 // lights that would light the fewest pixels.
 //
+// Spot lights: a streamed district's spot (the Welcome sign's) is a record too, and the pool owns ONE real spot light that it lends to the best of
+// them. Added to the scene and taken out with its district, it changed the number of spot lights, and unloading the sign froze the game for
+// 12 s while every shader was linked again. A spot the world itself put in the scene (the old map's) is not the pool's business.
+//
 // Rules for everything under src/streaming/* (plan section 0.2): the pool takes a SET of views (cameras), not one; it has no
 // Math.random and no clock (it is driven by `dt`); ties break by anchor index, so two runs agree; it knows nothing about Lou.
 //
@@ -134,7 +138,7 @@ interface View {
 
 /**
  * Makes the pool: `size` real point lights added to `scene`. `anchors` is read live (a light made after this call is picked up at
- * the next re-ranking); only the ones that are point lights take part, a spot light stays a scene light of its own.
+ * the next re-ranking). Point anchors share the `size` real point lights; spot anchors that are not in a scene share the one real spot light.
  */
 export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ readonly light: THREE.Light }>, size: number): LightPool {
   const n = Math.max(1, Math.min(MAX_POOL_SIZE, Math.floor(size)));
@@ -145,6 +149,9 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
     scene.add(light);
     slots.push({ light, anchor: -1, fade: 0, leaving: false, ref: null });
   }
+  const spot = withoutSharedRandom(() => new THREE.SpotLight(0xffffff, 0, 1, 0.5, 0.5, 1.3));
+  spot.name = 'pool-spot';
+  scene.add(spot, spot.target);
   const held = new Map<number, Slot>();
   const views: View[] = [];
   const lastPos: THREE.Vector3[] = [];
@@ -278,6 +285,33 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
     }
   };
 
+  /** The pool's one spot takes the values of the spot anchor that lights the most of the view (no fade: there are only a few, far apart). */
+  const lendSpot = (): void => {
+    let best: THREE.SpotLight | null = null;
+    let bestScore = 0;
+    for (const a of anchors) {
+      const l = a.light as THREE.SpotLight;
+      if (!l.isSpotLight || l.parent) continue;
+      const s = score(l as unknown as THREE.PointLight); // the same measure: brightness, range and where it stands
+      if (s > bestScore) {
+        best = l;
+        bestScore = s;
+      }
+    }
+    if (!best) {
+      spot.intensity = 0;
+      return;
+    }
+    spot.color.copy(best.color);
+    spot.position.copy(best.position);
+    spot.target.position.copy(best.target.position);
+    spot.angle = best.angle;
+    spot.penumbra = best.penumbra;
+    spot.distance = best.distance;
+    spot.decay = best.decay;
+    spot.intensity = best.intensity;
+  };
+
   return {
     size: n,
     update(dt, cams) {
@@ -289,10 +323,12 @@ export function createLightPool(scene: THREE.Scene, anchors: ReadonlyArray<{ rea
         started = true;
       }
       apply(dt);
+      lendSpot();
     },
     reset() {
       for (const s of slots) free(s);
       held.clear();
+      spot.intensity = 0;
       lastPos.length = 0;
       started = false;
       acc = 0;
