@@ -12,7 +12,19 @@ export interface PoolOptions {
   glow: number;
   /** Lift above the given height, so a disc clears kerbs (0.15 m) and the planted median. */
   lift: number;
+  /** The falloff from the middle (0) to the rim (1) as [distance, grey 0..255]; unset = the lots' tight pool. */
+  stops?: readonly (readonly [number, number])[];
 }
+
+const LOT_STOPS: readonly (readonly [number, number])[] = [[0, 255], [0.55, 90], [1, 0]];
+
+/**
+ * The street's pools: wide and soft, so lanes under lamps about 115 ft apart are lit all the way and never far brighter in one place
+ * than another. The tight pool (13 m, 0.6) left half the lane black and painted bright tan patches under the lamps.
+ */
+export const ROAD_POOL: PoolOptions = { radius: 24, glow: 0.04, lift: 0.22, stops: [[0, 255], [0.6, 190], [0.85, 120], [1, 0]] };
+
+export const poolStops = (opt: PoolOptions): readonly (readonly [number, number])[] => opt.stops ?? LOT_STOPS;
 
 /** `pts` are district-local [x, groundY, z]. Returns the number of discs made. */
 export function plantLightPools(b: DistrictBuilder, pts: readonly (readonly [number, number, number])[], opt: PoolOptions): number {
@@ -20,9 +32,7 @@ export function plantLightPools(b: DistrictBuilder, pts: readonly (readonly [num
   const canvas = b.res.canvas(128, 128);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.55, '#5a5a5a');
-  grad.addColorStop(1, '#000000');
+  for (const [at, grey] of poolStops(opt)) grad.addColorStop(at, `rgb(${grey},${grey},${grey})`);
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   const map = b.res.texture(new THREE.CanvasTexture(canvas));

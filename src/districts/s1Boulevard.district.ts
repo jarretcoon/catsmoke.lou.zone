@@ -22,7 +22,7 @@ import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshe
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
-import { plantLightPools } from './s1Pools.ts';
+import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
 import { plantTrees } from './s1Trees.ts';
 import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
@@ -130,7 +130,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   for (const m of furn.meshes) b.add(m);
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
-  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+  plantLightPools(b, furn.pools, ROAD_POOL);
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
