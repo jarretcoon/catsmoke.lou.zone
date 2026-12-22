@@ -201,6 +201,7 @@ export class MissionManager {
     if (!step.event) {
       const reached = step.target ? this.atTarget(step, ctx) && (!step.requireDriving || ctx.driving) : true;
       if (reached && (!step.check || step.check(ctx))) this.advance();
+      if (!this.active) return; // (that was the last step)
     }
     this.beacon.rotation.y = t;
     const need = step.need && step.need > 1 ? ` (${step.sum ? '$' : ''}${Math.min(this.progress, step.need)}/${step.sum ? '$' : ''}${step.need})` : '';

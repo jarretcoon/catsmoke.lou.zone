@@ -53,13 +53,13 @@ try {
     await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 90000, polling: 200 }).catch(() => {});
     await page.waitForTimeout(400);
   };
-  /** To the nearest thing of a list of the world (its `pos`, or x and z). */
+  /** The nearest thing of a list of the world. */
   const spotOf = (list, test) =>
     page.evaluate(([l, t]) => {
       const g = window.__game;
       const c = g.catHolder.position;
       const is = new Function('s', `return ${t}`);
-      const at = g.world[l].filter(is).map((s) => (s.pos ? [s.pos.x, s.pos.z, s.pos.y] : [s.x, s.z, s.y ?? 0]));
+      const at = g.world[l].filter(is).map(({ position: p }) => [p.x, p.z, p.y]);
       return at.sort((a, b) => Math.hypot(a[0] - c.x, a[1] - c.z) - Math.hypot(b[0] - c.x, b[1] - c.z))[0] ?? null;
     }, [list, test]);
   const close = async () => {
@@ -87,6 +87,11 @@ try {
       await page.keyboard.press('KeyF');
     }
     if (!(await soon(() => window.__game.restaurants.cat.state === 'carrying'))) return bad(`he does not carry the ${what}`);
+    await seat();
+    if (await page.evaluate(() => window.__game.restaurants.cat.state === 'carrying')) bad(`no seat for the ${what}`);
+  };
+  /** To the first free seat, and again when somebody else is faster. */
+  const seat = async () => {
     for (let i = 0; i < 90 && (await page.evaluate(() => window.__game.restaurants.cat.state === 'carrying')); i++) {
       const t = await page.evaluate(() => {
         const free = window.__game.restaurants.places.find((p) => p.open)?.def.tables.find((q) => !q.taken);
@@ -135,23 +140,24 @@ try {
       await put(...PLACES.innOutLinq);
       if (!(await step(1))) return bad('double-double: the In-N-Out is not where it says');
       for (let i = 0; i < 4 && (await now()); i++) {
-        if (await page.evaluate(() => window.__game.restaurants.cat.state === 'idle')) await lunch('#1');
+        if (await page.evaluate(() => window.__game.restaurants.cat.state === 'carrying')) await seat(); // (thrown off his seat, the tray still in his mouth)
+        else await lunch('#1');
         await soon(() => !window.__game.missions.snapshot() || window.__game.restaurants.cat.state !== 'eating', null, 60000);
       }
     },
     'table-wars': async () => {
       for (let i = 0; i < 4 && (await now()); i++) {
-        await lunch('water');
+        if (await page.evaluate(() => window.__game.restaurants.cat.state === 'carrying')) await seat();
+        else await lunch('water');
         await page.waitForTimeout(500);
         await soon(() => window.__game.restaurants.cat.state !== 'eating', null, 60000);
-        if (await page.evaluate(() => window.__game.restaurants.cat.state === 'carrying')) await page.waitForTimeout(500);
       }
     },
     'card-sharp': async () => {
       await money(3000);
       await put(-300, 320);
       await loaded('inside-bellagio');
-      const table = await spotOf('gamblingSpots', "s.game === 'blackjack'");
+      const table = await spotOf('gamblingSpots', "s.gameType === 'blackjack' && !s.vipOnly");
       if (!table) return bad('card-sharp: no blackjack at the Bellagio');
       await put(table[0], table[1], table[2] + 0.2);
       await page.keyboard.press('KeyF');
@@ -186,13 +192,22 @@ try {
       if (!van) bad('smoke-screen: no van came');
       await shoot('smoke-screen-van');
       if ((await page.evaluate(() => window.__game.state().deviceMode)) !== 'vape') await page.keyboard.press('KeyV');
+      // a cloud, a run, a cloud: who stays in one place is found. Caught, he starts over
       const t0 = Date.now();
-      while ((await now()) && Date.now() - t0 < 100000) {
-        await page.evaluate(() => (window.__game.state().vapeJuice = 100));
+      while ((await now()) && Date.now() - t0 < 150000) {
+        await page.evaluate(() => {
+          const g = window.__game;
+          g.state().vapeJuice = 100;
+          if (g.wanted.stars === 0) g.wanted.crime(2.4);
+        });
         await page.keyboard.down('KeyE');
         await page.waitForTimeout(2500);
         await page.keyboard.up('KeyE');
-        await page.waitForTimeout(700);
+        await page.keyboard.down('ShiftLeft');
+        await page.keyboard.down('KeyW');
+        await page.waitForTimeout(3000);
+        await page.keyboard.up('KeyW');
+        await page.keyboard.up('ShiftLeft');
       }
       await shoot('smoke-screen-cloud');
     },
