@@ -119,18 +119,19 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 /** The low buildings the towers stand on, and the halls behind. */
 function* low(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const t = new Roman(b);
-  const block = (style: FacadeStyle, id: string, H: number, roofColor: number, trim: boolean) => {
+  const block = (style: FacadeStyle, id: string, H: number, roofColor: number, trim: boolean, step = 4) => {
     const ring = VENETIAN_OSM[id];
     const skin = new Skin(style);
     skin.prism(ring, y0, y0 + H, lamps(y0, H, 0.5), y0);
     skin.mesh(b);
     if (trim) t.cornice(ring, y0 + H, 0.8, 1.2);
     roof(b, ring, y0 + H + 0.05, solid(b, roofColor, 0.9));
-    footprintColliders(b, ring, y0, y0 + H, 4);
+    footprintColliders(b, ring, y0, y0 + H, step);
   };
   block(PODIUM, 'relation/7770314', 13, 0xb3a692, true);
   yield 'venetian casino';
-  block(PODIUM, 'way/180584269', 18, 0xa89a86, true);
+  // (its front is slanted: rows of 4 m left solid corners up to 1.8 m out in front of the wall that is drawn)
+  block(PODIUM, 'way/180584269', 18, 0xa89a86, true, 1);
   yield 'palazzo casino';
   block(EXPO, 'way/111367819', 20, 0x9c968a, false);
   block(PODIUM, 'way/33996627', 16, 0xb9ab94, false);

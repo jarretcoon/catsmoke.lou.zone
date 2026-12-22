@@ -703,7 +703,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   for (let x = ix0 + 6; x < ix1 - 3; x += 12) for (let z = iz0 + 6; z < iz1 - 3; z += 11) cameraDome(k, x + 1.3, cy - (th === 'excalibur' ? 0.75 : 0.02), z - 1.1);
   const ways: Rect[] = [R.lobby, R.pool, R.shows];
   entrances.forEach((e, i) => {
-    if (th === 'slotsafun') return;
+    if (th === 'slotsafun' || s.indoors) return;
     const inward = 6.5;
     const [x, z, ry] = e.side === 'east' ? [ix1 - inward, e.at, Math.PI / 2] : e.side === 'west' ? [ix0 + inward, e.at, Math.PI / 2] : e.side === 'north' ? [e.at, iz0 + inward, 0] : [e.at, iz1 - inward, 0];
     hangingSign(k, ways[i % 3], x, Math.min(4.8, cy - 1.2), z, 3.2, 0.8, ry, cy, look.trim);
