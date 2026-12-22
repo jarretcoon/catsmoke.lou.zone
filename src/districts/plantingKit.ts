@@ -102,11 +102,23 @@ function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: n
   }
 }
 
-/** Plants one resort's `plan` (world metres) into the district at `origin`. */
-export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x: number; z: number }): Generator<string> {
+/** Whether what would be planted at (x, z) reaches a lane: a trunk, a clump, or either end of a bed or a hedge. */
+function inLane(kind: number, x: number, z: number, size: number, blocked: (x: number, z: number, radius: number) => boolean): boolean {
+  if (kind === BED || kind === HEDGE) {
+    const [w, len] = kind === BED ? [1.3, 3] : [0.7, 2.05];
+    const [ax, az] = [(Math.sin(size) * (len - w)) / 2, (Math.cos(size) * (len - w)) / 2];
+    return [-1, 0, 1].some((k) => blocked(x + ax * k, z + az * k, w / 2 + 0.15));
+  }
+  return blocked(x, z, kind === SHRUB ? size * 0.7 : kind === CYPRESS ? 0.55 : 0.4);
+}
+
+/** Plants one resort's `plan` (world metres) into the district at `origin`, but nothing where `blocked` says a traffic lane is. */
+export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x: number; z: number }, blocked: (x: number, z: number, radius: number) => boolean = () => false): Generator<string> {
   const m = materials(b);
   const items: [number, number, number, number][] = [];
-  for (let i = 0; i < plan.length; i += 4) items.push([plan[i], plan[i + 1] - origin.x, plan[i + 2] - origin.z, plan[i + 3]]);
+  for (let i = 0; i < plan.length; i += 4) {
+    if (!inLane(plan[i], plan[i + 1], plan[i + 2], plan[i + 3], blocked)) items.push([plan[i], plan[i + 1] - origin.x, plan[i + 2] - origin.z, plan[i + 3]]);
+  }
   // north to south, so that each batch is a short stretch of the front
   items.sort((p, q) => p[2] - q[2] || p[1] - q[1]);
   for (let start = 0; start < items.length; start += BATCH) {

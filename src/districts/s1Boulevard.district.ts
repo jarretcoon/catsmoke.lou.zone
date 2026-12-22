@@ -36,6 +36,8 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 import type { CartPath } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
+import { lanes } from './laneClear.ts';
+import type { Lanes } from './laneClear.ts';
 
 /** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -104,7 +106,7 @@ function desertTexture(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
-function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Generator<string, void, void> {
+function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: Lanes): Generator<string, void, void> {
   const w = S1_X[1] - S1_X[0];
   const d = S1_Z[index + 1] - S1_Z[index];
   const ground = desertTexture(b);
@@ -118,16 +120,28 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
   const generated = roadsOf(index, data.roads);
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
-  const roads = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
+  const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
+  // no lamp post or signal mast standing in a driving lane
+  const roads = walked.entities.reduce((d, e) => {
+    const at = e.at as [number, number, number] | undefined;
+    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !road.blocks(at[0], at[2], 0)) return d;
+    return withoutPolesIn(d, { x0: at[0] - cx0 - 0.05, x1: at[0] - cx0 + 0.05, z0: at[2] - cz0 - 0.05, z1: at[2] - cz0 + 0.05 }, { x: cx0, z: cz0 });
+  }, walked);
   yield 'roads';
 
   const kit = createRoadKit(b.res);
-  for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+  for (const m of roadMeshes(roads, kit, b.res)) {
+    m.userData.road = true; // laneOpenings.ts leaves the road itself alone
+    b.add(m);
+  }
   yield 'meshes';
 
   // lit furniture: the glowing lamp heads (and a light on each, off by day) and the signals, which cycle
   const furn = createFurniture(roads, b.res);
-  for (const m of furn.meshes) b.add(m);
+  for (const m of furn.meshes) {
+    m.userData.road = true;
+    b.add(m);
+  }
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
   plantLightPools(b, furn.pools, ROAD_POOL);
@@ -166,7 +180,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
-  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []);
+  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []).filter((p) => !road.blocks(p.x + cx, p.z + cz, 0.3));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -189,7 +203,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   yield 'palms';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
-  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad));
+  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3)));
   yield 'trees';
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
@@ -198,7 +212,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data): Gener
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas));
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2)));
   yield 'lot lamps';
 
   // people on the sidewalks and cars in the lanes, as pure functions of time (world/districtLife.ts; `?life=off` leaves them out)
@@ -219,6 +233,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   if (registry.has(S1_IDS[0])) return [...S1_IDS]; // S2 registers S1 too (it needs the streets east of x -460)
   await ensureTerrain({ minX: S1_X[0], minZ: S1_Z[0], maxX: S1_X[1], maxZ: S1_Z[S1_Z.length - 1] }); // `?terrain=` only: the ground under the four districts, before they exist
   const data = await chunks();
+  const road = await lanes();
   const ids: string[] = [];
   for (let i = 0; i < S1_IDS.length; i++) {
     const z0 = S1_Z[i];
@@ -228,8 +243,12 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       bounds: { minX: S1_X[0], maxX: S1_X[1], minZ: z0, maxZ: z1 },
       origin: { x: (S1_X[0] + S1_X[1]) / 2, z: (z0 + z1) / 2 },
       version: 1,
+      ground: true,
       estimate: { vertices: 25000, geometryMB: 2, canvasMB: 1 },
-      build: (b) => buildBoulevard(b, i, data),
+      build: function* (b) {
+        yield* buildBoulevard(b, i, data, road);
+        yield* road.keepClear(b);
+      },
     });
     ids.push(S1_IDS[i]);
   }

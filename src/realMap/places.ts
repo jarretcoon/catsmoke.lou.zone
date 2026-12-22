@@ -6,6 +6,33 @@ export function isRealMap(search: string): boolean {
   return new URLSearchParams(search).get('map') === 'real';
 }
 
+export interface MapSwitch {
+  readonly href: string;
+  readonly label: string;
+  readonly note: string;
+}
+
+/**
+ * The link between the two maps on the title screen and in the menu, until the real one replaces the old one. Each map keeps its own save.
+ * Touch devices are not offered the real map (it is too heavy for a phone), but one that is already there gets the way back.
+ */
+export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
+  const params = new URLSearchParams(search);
+  const real = isRealMap(search);
+  if (!real && touch) return null;
+  params.delete('at');
+  if (real) params.delete('map');
+  else params.set('map', 'real');
+  const query = params.toString();
+  return {
+    href: query ? `/?${query}` : '/',
+    label: real ? 'Back to the regular Strip' : 'Try the new Strip',
+    note: real
+      ? 'You are on the new real-size Strip. It is unfinished: no missions or rides yet.'
+      : 'Real size and unfinished. It has its own save, so your game here is safe.',
+  };
+}
+
 export interface RealPlace {
   readonly id: string;
   /** Where Lou stands (metres, the frame of src/realScale.ts). */

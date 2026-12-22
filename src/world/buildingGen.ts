@@ -329,7 +329,7 @@ export interface BuildingStats {
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
  * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
  */
-export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number): [number, number][] {
+export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false): [number, number][] {
   const postPoints: [number, number][] = [];
   const col = lin(look.wall);
   const roofCol = lin(look.roof);
@@ -373,6 +373,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
           const f = k / n;
           const px = p[0] + (q[0] - p[0]) * f;
           const pz = p[1] + (q[1] - p[1]) * f;
+          if (noPost(px, pz)) continue; // a column there would stand in a driveway
           addBox(steel, px, 0, pz, 0.45, H - slab, 0.45, 0, steelCol);
           postPoints.push([px, pz]);
         }

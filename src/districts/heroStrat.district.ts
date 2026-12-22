@@ -12,6 +12,7 @@ import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { COLLAR, DRUM, GLASS, HOTEL_ID, HOTEL_M, LATTICE, LEG, LEG_ANGLES, MAST, PODIUM_ID, PODIUM_M, ROOF, SHAFT, TOWER } from './heroStratFacts.ts';
 import { collector, deck, edges, flatRoof, mat, picture, sign, tube, wall, type Ctx, type Pt } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-strat';
 const FAR_ID = 'hero-strat-far';
@@ -276,6 +277,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set<string>([PODIUM_ID, HOTEL_ID]);
   const rings = new Map<string, Pt[]>();
   for (const ch of chunks) for (const a of ch.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return ids;
@@ -294,7 +296,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin,
     version: 1,
     estimate: { vertices: 6000, geometryMB: 0.4, canvasMB: 2 },
-    build: (b) => buildNear(b, rings, origin),
+    build: function* (b) {
+      yield* buildNear(b, rings, origin);
+      yield* clear.keepClear(b);
+    },
   });
   return ids;
 }

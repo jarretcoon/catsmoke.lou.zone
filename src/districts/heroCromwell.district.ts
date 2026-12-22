@@ -11,6 +11,7 @@ import type { Ctx, Glow } from './heroParisKit.ts';
 import { GARAGE, HOTEL, ORIGIN, ROADS, SITE } from './heroCromwellPlan.ts';
 import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows, within } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { clearing } from './laneClear.ts';
 
 const BASE_H = 10;
 const ROOF = 44;
@@ -169,6 +170,7 @@ function* deck(b: DistrictBuilder, glow: Glow): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Vanderpump district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   return raiseDistrict(registry, {
     id: 'hero-cromwell',
     zone: 'The Vanderpump Hotel',

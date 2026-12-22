@@ -5,6 +5,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { plant } from './plantingKit.ts';
+import { clearing, lanes } from './laneClear.ts';
 import { PLANTING } from './plantingPlan.ts';
 
 /** How far past a front's own planting it is loaded. */
@@ -12,6 +13,8 @@ const SEEN_FROM = 250;
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers one district for each resort's planting. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const road = await lanes();
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   const fronts = PLANTING.map(([name, plan]) => {
     const xs = plan.filter((_, i) => i % 4 === 1);
     const zs = plan.filter((_, i) => i % 4 === 2);
@@ -30,7 +33,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin,
       version: 1,
       estimate: { vertices: count * 700, geometryMB: Math.ceil(count * 0.03), canvasMB: 1 },
-      build: (b) => plant(b, plan, origin),
+      build: (b) => plant(b, plan, origin, road.blocks),
     });
   }
   return ids;

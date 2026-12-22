@@ -9,13 +9,15 @@
 //     `lookAheadS` seconds (position plus velocity times time: the plan's 8 s of look-ahead; PR 6 swaps the straight line for the road
 //     ahead). It is KEPT, once loaded, until it is farther than `keepM` (hysteresis, the plan's +0.15 mile), so walking along an edge does
 //     not load and unload the same district every few frames.
-//   - Order: nearest first (ties by id), one build at a time. A build is a generator the loader steps until the update's `budgetMs` is
+//   - Order: what `ensureLoaded` asked for, then the ground (roads) within `nearM`, then everything else nearest first (ties by id), one build at a time. A build is a generator the loader steps until the update's `budgetMs` is
 //     spent (PR 3; the plan's 4 ms) or `stepsPerUpdate` steps have run, whichever comes first, and always at least one step so a build
 //     cannot starve. The time comes from a `clock` the caller injects (performance.now): this file reads no clock itself, so with no clock
 //     only the step count limits an update and every unit test is deterministic. A host step may answer 'wait' (the GPU is compiling):
 //     the loader stops stepping for this update and asks again on the next. A district that is no longer kept is aborted.
 //   - Budget: the loaded districts' measured cost may not pass `cap` (vertices, geometry MB, canvas MB: plan section 8). To make room the
-//     loader unloads the least recently needed district that is not wanted right now; if there is none, the build waits (and `deferred` counts).
+//     loader unloads the least recently needed district that is not wanted right now. When every loaded one is wanted (the real map wants 3
+//     miles), the farthest go instead, but only ones beyond `nearM` and clearly farther than the district that is waiting (a quarter again plus
+//     `swapM`), so two never change places back and forth. If that is still not enough, the build waits (and `deferred` counts).
 //   - Cost: the wanted set is recomputed only when a focus point (or the end of its look-ahead path) enters another `cellM` cell, when
 //     the registry changes, or when something asks (plan section 5: 66 microseconds at 1.5 miles, 6 ms at 16 focus points when it runs
 //     on every frame, so it must not).
@@ -75,6 +77,10 @@ export interface LoaderConfig {
   cellM: number;
   /** The most the loaded districts may cost together. */
   cap: ResidentCost;
+  /** A wanted district within this many metres of a focus (or its path) is never put out to make room; ground within it is built first. */
+  nearM: number;
+  /** A wanted district is put out only for one at least this much nearer (and a quarter nearer on top of it). */
+  swapM: number;
   /** How many updates a district asked for by `ensureLoaded` is held after it loads. */
   demandHoldTicks: number;
 }
@@ -158,6 +164,8 @@ export const DEFAULT_LOADER: LoaderConfig = Object.freeze({
   cellM: 128,
   cap: Object.freeze({ vertices: 6.5e6, geometryMB: 330, canvasMB: 1500 }), // no more than today's whole Strip (plan section 8)
   demandHoldTicks: 600,
+  nearM: 800, // half a mile: more than loadM above, so the old map never puts out a district it wants
+  swapM: 400,
 });
 
 interface Entry<Ctx> {
@@ -195,6 +203,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   const cfg: LoaderConfig = { ...DEFAULT_LOADER, ...config };
   if (!(cfg.keepM >= cfg.loadM && cfg.loadM > 0)) throw new Error('loader: keepM must be at least loadM, and loadM above 0');
   if (!(cfg.stepsPerUpdate >= 1 && cfg.unloadsPerUpdate >= 1 && cfg.cellM > 0 && cfg.lookAheadS >= 0)) throw new Error('loader: stepsPerUpdate, unloadsPerUpdate and cellM must be positive');
+  if (!(cfg.nearM >= 0 && cfg.swapM >= 0)) throw new Error('loader: nearM and swapM must be 0 or more');
   if (!(cfg.budgetMs >= 0)) throw new Error('loader: budgetMs must be 0 or more (Infinity for no time limit)');
 
   const entries = new Map<string, Entry<Ctx>>();
@@ -205,6 +214,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   let wanted: string[] = [];
   let wantedSet = new Set<string>();
   let keepSet = new Set<string>();
+  let distOf = new Map<string, number>(); // the last recompute's distances; -1 = asked for
   let signature: number[] = [];
   let seenVersion = -1;
   let tileRadii: { loadM: number; keepM: number } | null = null;
@@ -261,7 +271,10 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       keep.push(id);
       if (d <= (tileRadii && registry.get(id)?.kind === 'tile' ? tileRadii.loadM : cfg.loadM)) want.push([id, d]);
     }
-    want.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    // asked for, then the road at hand, then the rest; each nearest first
+    const rank = (id: string, d: number): number => (d < 0 ? 0 : d <= cfg.nearM && registry.get(id)?.ground ? 1 : 2);
+    want.sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1]) || a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    distOf = dist;
     wanted = want.map((w) => w[0]);
     wantedSet = new Set(wanted);
     keepSet = new Set(keep);
@@ -319,17 +332,31 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     }
   };
 
-  /** Make room for `need`: unload the least recently wanted loaded district that is not wanted now. False when there is none to unload. */
-  const makeRoom = (need: ResidentCost): boolean => {
-    while (!fits(add(add(resident, current?.reserved ?? ZERO), need), cfg.cap)) {
+  /**
+   * Make room for `need`, a district `from` metres away: unload the least recently wanted districts that are not wanted now, then the farthest
+   * wanted ones that are beyond `nearM` and clearly farther than it. False when that is not enough (and then no wanted one is touched).
+   */
+  const makeRoom = (need: ResidentCost, from: number): boolean => {
+    const short = (freed: ResidentCost): boolean => !fits(sub(add(add(resident, current?.reserved ?? ZERO), need), freed), cfg.cap);
+    while (short(ZERO)) {
       let victim: Entry<Ctx> | null = null;
       for (const e of entries.values()) {
         if (e.state !== 'loaded' || wantedSet.has(e.def.id) || demanded.has(e.def.id)) continue;
         if (!victim || e.lastNeeded < victim.lastNeeded || (e.lastNeeded === victim.lastNeeded && e.def.id < victim.def.id)) victim = e;
       }
-      if (!victim) return false;
+      if (!victim) break;
       unload(victim, true);
     }
+    if (!short(ZERO)) return true;
+    const beyond = Math.max(cfg.nearM, Math.max(0, from) * 1.25 + cfg.swapM);
+    const dist = (e: Entry<Ctx>): number => distOf.get(e.def.id) ?? 0;
+    const far = [...entries.values()].filter((e) => e.state === 'loaded' && !demanded.has(e.def.id) && dist(e) > beyond);
+    far.sort((a, b) => dist(b) - dist(a) || (a.def.id < b.def.id ? -1 : 1));
+    let freed: ResidentCost = ZERO;
+    let n = 0;
+    while (n < far.length && short(freed)) freed = add(freed, far[n++].cost);
+    if (short(freed)) return false;
+    for (let i = 0; i < n; i++) unload(far[i], true);
     return true;
   };
 
@@ -343,7 +370,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
         failEntry(def, 'its estimated cost alone is over the resident cap'); // waiting would never help
         continue;
       }
-      if (!makeRoom(def.estimate)) {
+      if (!makeRoom(def.estimate, distOf.get(id) ?? 0)) {
         stats.deferred++;
         return false;
       }

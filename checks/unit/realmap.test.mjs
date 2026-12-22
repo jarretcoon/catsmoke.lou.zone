@@ -2,13 +2,23 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { isRealMap, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
+import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 
 test('only ?map=real turns the true-size map on', () => {
   assert.equal(isRealMap('?map=real'), true);
   assert.equal(isRealMap('?map=real&at=luxor'), true);
   for (const s of ['', '?map=old', '?at=sign', '?mapreal', '?map=REAL ']) assert.equal(isRealMap(s), false, s);
+});
+
+test('the title screen links each map to the other, and never sends a phone to the real one', () => {
+  assert.equal(mapSwitch('', false).href, '/?map=real');
+  assert.equal(mapSwitch('?quality=low', false).href, '/?quality=low&map=real');
+  assert.equal(mapSwitch('?map=real&at=luxor', false).href, '/');
+  assert.equal(mapSwitch('?map=real&quality=low', false).href, '/?quality=low');
+  assert.equal(mapSwitch('', true), null);
+  assert.equal(mapSwitch('?map=real', true).href, '/', 'a phone already there can leave');
+  for (const s of ['', '?map=real&at=luxor']) assert.equal(isRealMap(mapSwitch(s, false).href.slice(1)), !isRealMap(s));
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
