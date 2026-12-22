@@ -89,7 +89,11 @@ test('B7 every street window opens into its room, and nothing on show stands in 
   const group = b.root.getObjectByName('shop windows');
   const { bays } = group.userData;
   assert.ok(bays.length >= 10, `${bays.length} windows`);
-  group.visible = true;
+  // the flat pictures can still be taken away: baked in with the rest they would hang in front of the rooms for good
+  let top = group.userData.flat;
+  while (top && top !== b.root) top = top.parent;
+  assert.ok(top, 'the flat pictures are not in the district any more');
+  assert.ok(group.children.length > 3, 'the rooms were baked away');
   b.root.updateMatrixWorld(true);
   const ray = new THREE.Raycaster();
   const walls = [];
@@ -99,10 +103,10 @@ test('B7 every street window opens into its room, and nothing on show stands in 
   for (const { f, u0, u1, y0, y1 } of bays) {
     for (const t of [0.2, 0.5, 0.8]) {
       const u = u0 + (u1 - u0) * t;
-      const [x, z] = f.at(u, 0.09);
+      const [x, z] = f.at(u, 0.25);
       const [ix, iz] = f.at(u, -1);
-      ray.set(b.root.localToWorld(new THREE.Vector3(x, y1 - 0.5, z)), new THREE.Vector3(ix - x, 0, iz - z).normalize());
-      ray.far = 1.2;
+      ray.set(b.root.localToWorld(new THREE.Vector3(x, 3.15, z)), new THREE.Vector3(ix - x, 0, iz - z).normalize());
+      ray.far = 1.4;
       assert.deepEqual(ray.intersectObjects(walls).map((h) => h.distance.toFixed(2)), [], `a wall behind the glass at ${x.toFixed(1)}, ${z.toFixed(1)}, ${y0} to ${y1}`);
     }
   }

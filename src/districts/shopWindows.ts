@@ -213,10 +213,13 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
   const group = new THREE.Group();
   group.name = 'shop windows';
   group.userData = { bays, flat };
+  // (kept out of the district's one-mesh-a-material bake: these come and go)
+  flat.userData.dynamic = true;
   const own = lamplit(b, 0.35, 0.85);
   const fixed = (g: THREE.BufferGeometry, m: THREE.Material) => {
     const o = new THREE.Mesh(b.res.geometry(g), m);
     o.castShadow = false;
+    o.userData.dynamic = true;
     group.add(o);
     return o;
   };
