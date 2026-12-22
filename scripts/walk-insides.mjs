@@ -219,6 +219,16 @@ async function walk(w) {
       const mesh = (q) => q.mesh.position;
       return { shops: n(g.shopSpots, pos), games: n(g.gamblingSpots, pos), seats: n(g.seats, self), rides: n(g.rideables, (q) => q.boardPoint(point)), packs: n(g.cigPickups, pos), people: n(crowd.tourists, mesh), guards: n(crowd.guards, mesh), stools: n(stools(), self) };
     }, INSIDES.find((i) => i.id === w.id).bounds);
+  /** Until nothing has loaded or unloaded for a second and a half. */
+  const settle = async () => {
+    let last = '';
+    for (let same = 0; same < 6; ) {
+      const now = await page.evaluate(() => { const s = window.__game.world.streaming.stats().loader; return `${s.steps}/${s.loads}/${s.unloads}`; });
+      same = now === last ? same + 1 : 0;
+      last = now;
+      await page.waitForTimeout(250);
+    }
+  };
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
     let last = null;
@@ -276,7 +286,23 @@ async function walk(w) {
       await page.waitForFunction(([x, y, z]) => window.__game.world.colliders.some((c) => Math.abs(c.topY - y) < 0.1 && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ), [w.from[0], w.y, w.from[1]], { timeout: 120000, polling: 200 });
       await put(...w.from, w.y);
     }
-    await page.waitForTimeout(1500);
+    // its neighbours too (a big hero may take longer than the room itself): the counts below are of the whole page
+    await page.evaluate(() => (window.__settled = 0));
+    await page
+      .waitForFunction(
+        () => {
+          const l = window.__game.world.streaming.loader;
+          const all = l.buildingId() === null && l.wantedIds().every((i) => l.state(i) === 'loaded');
+          if (!all) window.__settled = 0;
+          else window.__settled ||= performance.now();
+          return window.__settled > 0 && performance.now() - window.__settled > 2500;
+        },
+        null,
+        { timeout: 90000, polling: 200 }
+      )
+      .catch(() => {});
+    await page.waitForTimeout(500);
+    await settle();
   };
   await near();
   const first = await count();
@@ -297,7 +323,7 @@ async function walk(w) {
       await shoot('3-sitting');
     }
     await page.keyboard.press('KeyF');
-    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
+    await soon((id) => document.querySelector(id).open, w.opens ? w.opens : w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
     const had = await cash();
     if (w.play) {
       if (!(await page.evaluate(() => document.querySelector('#casino-dialog').open))) bad('F did not open a game');
@@ -362,6 +388,7 @@ async function walk(w) {
         console.log(`  ${w.id}: bought for $${had - now}: "${(await page.locator('#abc-dialog .casino-result').innerText()).trim()}"`);
       }
     }
+    if (w.opens && !(await page.evaluate((id) => document.querySelector(id).open, w.opens))) bad(`F did not open ${w.opens}`);
     await shoot('4-using');
     if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) await page.keyboard.press('Escape'); // (with nothing open it is the pause menu)
     await page.waitForTimeout(500);
@@ -376,7 +403,7 @@ async function walk(w) {
   }
   await put(...far);
   await until(w.id, 'unloaded');
-  await page.waitForTimeout(500);
+  await settle();
   const gone = await count();
   await near();
   const again = await count();

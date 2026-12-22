@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { picture } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
-import { fill, HEAVY, mullions, person, round, SANS, Sheet, shell, stacked, type, upward } from './signSheet.ts';
+import { fill, HEAVY, mullions, person, shirt, round, SANS, Sheet, shell, stacked, type, upward } from './signSheet.ts';
 import type { Spot } from './signSheet.ts';
 
 function smooth(g: Ctx, pts: readonly (readonly [number, number])[], w: number, h: number): void {
@@ -63,7 +63,7 @@ export interface Art {
   signs: THREE.CanvasTexture;
   spot: Record<string, Spot>;
   rooms: THREE.CanvasTexture;
-  room: Record<'clothes' | 'shoes' | 'gifts' | 'upstairs' | 'diner' | 'jewels', Spot>;
+  room: Record<'clothes' | 'shoes' | 'gifts' | 'upstairs' | 'diner' | 'diner2' | 'jewels', Spot>;
   shows: THREE.CanvasTexture;
   show: Record<'pylon' | 'adidas' | 'lulu' | 'hm', readonly Spot[]>;
 }
@@ -351,7 +351,7 @@ export function paintBlvd(b: DistrictBuilder): Art {
   blade('pumaBlade', '#101115', (g, w, h) => upward(g, 'PUMA', `$ ${HEAVY}`, '#ffffff', w, h, 0.2, 0.8, 0.5));
 
   // ---- the rooms behind the glass ----
-  const rooms = new Sheet(1536, 1024);
+  const rooms = new Sheet(2048, 1024);
   rooms.add('clothes', 512, 512, (g, w, h) => {
     shell(g, w, h, '#8a6a45', '#c79a62', '#5d4530');
     fill(g, '#4b3522', 0, 250, w, 12); // the upper floor's edge
@@ -364,7 +364,7 @@ export function paintBlvd(b: DistrictBuilder): Art {
     mullions(g, w, h, 4, 4);
   });
   rooms.add('shoes', 512, 512, (g, w, h) => {
-    shell(g, w, h, '#3c3f45', '#7f858c', '#3a3c40');
+    shell(g, w, h, '#a08c66', '#f0e0ba', '#6a5a44'); // lit warm, as it shows across the Strip after dark
     const shoe = ['#f4f4f2', '#e0482e', '#2f6fd0', '#1c1d20', '#7cc04a', '#f0b030'];
     for (let j = 0; j < 7; j++) {
       const y = 78 + j * 54;
@@ -380,14 +380,49 @@ export function paintBlvd(b: DistrictBuilder): Art {
     mullions(g, w, h, 4, 4);
   });
   rooms.add('gifts', 512, 512, (g, w, h) => {
-    shell(g, w, h, '#e9d9b4', '#f5e8c8', '#b79b6d');
-    const c = ['#d0342c', '#f2b01e', '#2a86c4', '#3da35a', '#8c4bb0', '#f07a2a'];
-    for (let j = 0; j < 5; j++) {
-      const y = 130 + j * 68;
-      fill(g, '#8a6a40', 14, y + 40, w - 28, 7);
-      for (let i = 0; i < 18; i++) round(g, 20 + i * 27, y + 40 - (18 + ((i * 11 + j * 5) % 20)), 20, 18 + ((i * 11 + j * 5) % 20), 4, c[(i * 7 + j) % 6]);
+    // a souvenir shop: shirts on the wall, shelves of small things, tables of folded shirts, racks near the glass
+    shell(g, w, h, '#d9cdb4', '#f7efdc', '#a99a80');
+    const c = ['#c8443a', '#d9a63a', '#4a7fa8', '#5f9a68', '#8a6aa0', '#e8e2d4', '#2f3740', '#d98a5a'];
+    for (let i = 0; i < 9; i++) shirt(g, 28 + i * 54, 92, 40, c[(i * 3 + 1) % 8]);
+    for (let j = 0; j < 3; j++) {
+      const y = 196 + j * 42;
+      fill(g, '#b89f78', 14, y, w - 28, 4);
+      fill(g, 'rgba(60,45,25,0.25)', 14, y + 4, w - 28, 5);
+      for (let i = 0; i < 34; i++) {
+        const [x, k, tall] = [18 + i * 14.2, (i * 7 + j * 5) % 8, 15 + ((i * 5 + j * 3) % 12)];
+        const kind = Math.floor(i / 5 + j) % 4;
+        if (kind === 0) {
+          round(g, x + 2, y - tall, 7, tall, 3, c[k]); // bottles
+          fill(g, '#f3efe4', x + 2, y - tall * 0.6, 7, 5);
+        } else if (kind === 1) {
+          round(g, x, y - 11, 9, 11, 2, c[k]); // mugs
+          g.strokeStyle = c[k];
+          g.lineWidth = 2;
+          g.strokeRect(x + 8, y - 8, 4, 5);
+        } else if (kind === 2) {
+          fill(g, c[k], x, y - tall, 12, tall); // boxes of chocolate
+          fill(g, '#fff6dc', x + 2, y - tall + 4, 8, 4);
+        } else {
+          g.fillStyle = c[k]; // soft toys
+          g.beginPath();
+          g.arc(x + 6, y - 6, 6, 0, 7);
+          g.arc(x + 6, y - 14, 4, 0, 7);
+          g.fill();
+        }
+      }
     }
-    mullions(g, w, h, 4, 3, '#2a2a2c');
+    for (const x of [40, 216, 392]) {
+      fill(g, '#8b6f4b', x, 352, 96, 8);
+      fill(g, '#6f5638', x + 6, 360, 5, 52);
+      fill(g, '#6f5638', x + 85, 360, 5, 52);
+      for (let i = 0; i < 4; i++) for (let n = 0; n < 4; n++) round(g, x + 5 + i * 23, 346 - n * 5, 19, 5, 1, c[(i * 3 + n + x) % 8]);
+    }
+    for (const x of [8, 180, 352]) {
+      fill(g, '#3a3c40', x, 396, 150, 4);
+      for (let i = 0; i < 10; i++) shirt(g, x + 4 + i * 14, 402, 26, c[(i * 5 + x) % 8]);
+      fill(g, '#3a3c40', x + 73, 396, 4, 108);
+    }
+    mullions(g, w, h, 3, 2, '#2a2a2c');
   });
   rooms.add('upstairs', 512, 512, (g, w, h) => {
     const wash = g.createLinearGradient(0, 0, 0, h);
@@ -402,22 +437,38 @@ export function paintBlvd(b: DistrictBuilder): Art {
     fill(g, '#1b1c20', 0, h * 0.55, w, 7);
   });
 
-  rooms.add('diner', 512, 512, (g, w, h) => {
-    shell(g, w, h, '#f1ebe0', '#e6dccb', '#c9beb0');
-    fill(g, '#b3131f', 0, 96, w, 8);
-    fill(g, '#b3131f', 0, 112, w, 4);
-    for (const x of [60, 210, 360]) round(g, x, 130, 104, 48, 4, '#2c2622'); // the menus over the counter
-    for (const x of [66, 216, 366]) for (let i = 0; i < 4; i++) fill(g, ['#f2c230', '#f4ead6'][i % 2], x + 6, 138 + i * 10, 60 + ((i * 17) % 30), 4);
-    for (const x of [96, 204, 330, 432]) person(g, x, 352, 168, '#f6f4ef'); // the crew, in white behind the counter
-    fill(g, '#f7f4ee', 30, 262, w - 60, 78);
-    fill(g, '#b3131f', 30, 262, w - 60, 10);
-    // people at their tables, down to the table top
-    ['#2f5a8a', '#b9402e', '#2c2f36', '#6a8a52', '#e0b23c', '#7a5a86'].forEach((c, i) => person(g, 44 + i * 84, 540, 196, c));
-    fill(g, '#8f1019', 0, 456, w, 56);
-    for (const x of [2, 172, 342]) round(g, x, 436, 166, 14, 6, '#ffffff');
-    for (const x of [40, 118, 214, 290, 380, 462]) round(g, x, 424, 16, 12, 3, x % 4 ? '#ffffff' : '#c3202c');
-    mullions(g, w, h, 2, 2, '#eceae6');
-  });
+  // In-N-Out behind a pane 2.8 m wide whose sill is 0.75 m up: 244 pixels to the metre, so whoever stands there is a person's height and
+  // the tables come up to the sill. The crew works further back, behind the counter.
+  for (const [n, name] of (['diner', 'diner2'] as const).entries()) {
+    rooms.add(name, 512, 512, (g, w, h) => {
+      shell(g, w, h, '#f1ebe0', '#e6dccb', '#c9beb0');
+      fill(g, '#b3131f', 0, 84, w, 8);
+      fill(g, '#b3131f', 0, 98, w, 4);
+      const flip = (x: number) => (n ? w - x : x);
+      for (const x of [70, 200, 330, 440]) round(g, flip(x) - 52, 122, 104, 62, 4, '#2c2622'); // the menus over the counter
+      for (const x of [70, 200, 330, 440]) for (let i = 0; i < 4; i++) fill(g, ['#f2c230', '#f4ead6'][i % 2], flip(x) - 44, 132 + i * 12, 56 + ((i * 17) % 30), 5);
+      for (const x of n ? [130, 372] : [92, 246, 414]) {
+        person(g, x, 520, 306, '#f6f4ef'); // the crew: white shirt, red apron, paper hat
+        round(g, x - 26, 330, 52, 90, 6, '#c3202c');
+        round(g, x - 20, 206, 40, 16, 4, '#ffffff');
+      }
+      fill(g, '#f7f4ee', 0, 386, w, 126);
+      fill(g, '#b3131f', 0, 386, w, 12);
+      for (const x of [60, 320, 470]) round(g, flip(x) - 20, 366, 40, 20, 3, x === 320 ? '#c3202c' : '#ffffff'); // trays on it
+      // those waiting stand at the glass, those eating sit at it
+      if (n) person(g, 250, 694, 420, '#2f5a8a');
+      else person(g, 330, 694, 408, '#6a8a52');
+      for (const [x, c] of n ? ([[88, '#e0b23c'], [420, '#7a5a86']] as const) : ([[70, '#b9402e'], [190, '#2c2f36']] as const)) person(g, x, 786, 414, c);
+      for (const x of n ? [88, 420] : [130]) {
+        round(g, x - 84, 482, 168, 14, 6, '#ffffff');
+        round(g, x - 52, 456, 44, 26, 4, '#c3202c'); // a basket of fries
+        for (let i = 0; i < 6; i++) fill(g, '#f0c24a', x - 48 + i * 7, 440 + (i % 3) * 5, 4, 20);
+        round(g, x + 22, 436, 22, 46, 4, '#ffffff'); // a cup with the palms round it
+        fill(g, '#c3202c', x + 22, 452, 22, 4);
+      }
+      mullions(g, w, h, 2, 2, '#eceae6');
+    });
+  }
   rooms.add('jewels', 512, 512, (g, w, h) => {
     shell(g, w, h, '#f3d9d6', '#f7e9e4', '#d9c2ba');
     for (let j = 0; j < 3; j++) {

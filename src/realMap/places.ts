@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip, still being built. Some casinos, shops, food and missions are open. No rides or bus yet.'
+      ? 'You are on the new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. No bus yet.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
@@ -57,7 +57,6 @@ const WEST = -Math.PI / 2;
 
 // North is -z. The spots are read off data/osm: Lou and his car stand clear of the roads and buildings, so the car never blocks a lane.
 // Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
-// Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
 export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'sign', lou: [-7, 3664], face: NORTH, car: [-3, 3665.5] },
   { id: 'mandalay', lou: [5, 2548], face: WEST, car: [5, 2552.5] },
@@ -67,6 +66,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'nyny', lou: [1.5, 1426.5], face: WEST, car: [2.5, 1422.5] },
   { id: 'mgm', lou: [-52.5, 1422], face: EAST, car: [-53.5, 1418] },
   { id: 'parkmgm', lou: [3, 1132], face: WEST, car: [2, 1128] },
+  { id: 'showcase', lou: [3, 1240], face: EAST, car: [3, 1233] },
   { id: 'blvd', lou: [1, 1000], face: EAST, car: [1, 995.5] },
   { id: 'cosmopolitan', lou: [1.5, 603], face: -1.81, car: [2.5, 599] },
   { id: 'paris', lou: [-55, 353], face: 1.75, car: [-55, 348.5] },
@@ -80,7 +80,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'venetian', lou: [109, -762.5], face: 1.86, car: [111, -758.5] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [269, -996] },
   { id: 'wynn', lou: [357, -1222.5], face: 1.82, car: [356.5, -1217.5] },
-  { id: 'fashionshow', lou: [429, -1310], face: -1.75, car: [431, -1314] },
+  { id: 'fashionshow', lou: [408, -1326], face: -1.85, car: [415, -1328.5] },
   { id: 'encore', lou: [525, -1545], face: 1.92, car: [527.5, -1541] },
   { id: 'resortsworld', lou: [869, -2129], face: -1.74, car: [870, -2133] },
   { id: 'townsquare', lou: [-361, 5148], face: NORTH, car: [-357, 5147] },

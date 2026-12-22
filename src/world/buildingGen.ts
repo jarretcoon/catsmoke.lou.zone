@@ -132,6 +132,34 @@ export function inRing(pt: [number, number], ring: Ring): boolean {
   return c;
 }
 
+/**
+ * `rings.some((r) => inRing([x, z], r))` for a long list of outlines (the Strip has thousands, and a tile asks thousands of times): each is
+ * filed under the squares its bounding box covers, so a question looks only at the few that could hold the spot.
+ */
+export function ringsAt(rings: readonly Ring[], cellM = 64): (x: number, z: number) => boolean {
+  const cells = new Map<number, Ring[]>();
+  const wide: Ring[] = []; // an outline over very many squares is simply always looked at
+  const cell = (v: number): number => Math.floor(v / cellM);
+  const key = (i: number, j: number): number => (i + 32768) * 65536 + (j + 32768);
+  for (const r of rings) {
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const [x, z] of r) [x0, x1, z0, z1] = [Math.min(x0, x), Math.max(x1, x), Math.min(z0, z), Math.max(z1, z)];
+    if (x1 < x0) continue;
+    if ((cell(x1) - cell(x0) + 1) * (cell(z1) - cell(z0) + 1) > 64) {
+      wide.push(r);
+      continue;
+    }
+    for (let i = cell(x0); i <= cell(x1); i++) {
+      for (let j = cell(z0); j <= cell(z1); j++) {
+        const list = cells.get(key(i, j));
+        if (list) list.push(r);
+        else cells.set(key(i, j), [r]);
+      }
+    }
+  }
+  return (x, z) => (cells.get(key(cell(x), cell(z)))?.some((r) => inRing([x, z], r)) ?? false) || wide.some((r) => inRing([x, z], r));
+}
+
 /** Longest side over shortest side of the footprint's oriented box (a strip mall is long, a pad is squat). */
 export function elongation(r: Ring): number {
   let best = 0;
@@ -420,8 +448,8 @@ export type Box = [number, number, number, number];
 
 /**
  * A footprint as axis-aligned boxes: the polygon is cut into strips of about `strip` metres along z, each strip's inside intervals (even-odd, so
- * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (within `tol`) are merged. A rectangle on the compass is one box;
- * a turned one is a staircase of boxes that hugs the wall within half a strip.
+ * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (all of a box's strips within `tol` of each other, so a slanted wall's
+ * box cannot grow away from it) are merged. A rectangle on the compass is one box; a turned one is a staircase of boxes that hugs the wall within half a strip.
  */
 export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
   const rings = [poly.o, ...poly.h];
@@ -434,7 +462,8 @@ export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
   const n = Math.max(1, Math.ceil((zmax - zmin) / strip));
   const sz = (zmax - zmin) / n;
   const out: Box[] = [];
-  let open: { x0: number; x1: number; z0: number; z1: number }[] = [];
+  /** x0, x1: the box; a0, a1: its narrowest strip's. */
+  let open: { x0: number; x1: number; a0: number; a1: number; z0: number; z1: number }[] = [];
   for (let i = 0; i < n; i++) {
     const zc = zmin + (i + 0.5) * sz;
     const xs: number[] = [];
@@ -451,14 +480,16 @@ export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
       const x0 = xs[k];
       const x1 = xs[k + 1];
       if (x1 - x0 < 0.05) continue;
-      const hit = open.find((o) => Math.abs(o.x0 - x0) <= tol && Math.abs(o.x1 - x1) <= tol);
+      const hit = open.find((o) => Math.max(o.a0, x0) - Math.min(o.x0, x0) <= tol && Math.max(o.x1, x1) - Math.min(o.a1, x1) <= tol);
       if (hit) {
         hit.x0 = Math.min(hit.x0, x0);
         hit.x1 = Math.max(hit.x1, x1);
+        hit.a0 = Math.max(hit.a0, x0);
+        hit.a1 = Math.min(hit.a1, x1);
         hit.z1 = zmin + (i + 1) * sz;
         next.push(hit);
         open.splice(open.indexOf(hit), 1);
-      } else next.push({ x0, x1, z0: zmin + i * sz, z1: zmin + (i + 1) * sz });
+      } else next.push({ x0, x1, a0: x0, a1: x1, z0: zmin + i * sz, z1: zmin + (i + 1) * sz });
     }
     for (const o of open) out.push([o.x0, o.x1, o.z0, o.z1]);
     open = next;

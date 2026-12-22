@@ -13,12 +13,13 @@ import type { Art } from './heroBlvdArt.ts';
 import type { Spot } from './signSheet.ts';
 import { climbSolid, fillSolid, Front, Quads, rail, slope } from './heroBlvdKit.ts';
 import type { Climb } from './heroBlvdKit.ts';
-import { BAND, BOW, CORNER_X, COURT, DECK, DECK_FLOOR, DECK_RING, NORTH_BASE, ORIGIN, RAIL, SITE, SOUTH, SOUTH_BASE, TOP, TREES, UNDER, UPPER_NORTH, UPPER_SOUTH } from './heroBlvdPlan.ts';
+import { ABC_DOOR, BAND, BEDS, BOW, CORNER_X, COURT, DECK, DECK_FLOOR, DECK_RING, LOUNGERS, NORTH_BASE, ORIGIN, RAIL, SITE, SOUTH, SOUTH_BASE, TOP, TREES, UNDER, UPPER_NORTH, UPPER_SOUTH } from './heroBlvdPlan.ts';
 import { inset, lid, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { clearing } from './laneClear.ts';
 import { local, raiseDistrict, soffit, within } from './rowKit.ts';
 import type { Ring } from './rowGeo.ts';
+import { sitters } from './sitters.ts';
 
 const X = (wx: number) => wx - ORIGIN.x;
 const Z = (wz: number) => wz - ORIGIN.z;
@@ -31,7 +32,7 @@ interface Kit {
   prints: Quads;
   rooms: Quads;
   upstairs: Quads;
-  mat: Record<'dark' | 'black' | 'steel' | 'gold' | 'lamp' | 'amber' | 'white' | 'red' | 'neonRed' | 'blue' | 'concrete' | 'wood' | 'glass' | 'grey', THREE.MeshStandardMaterial>;
+  mat: Record<'dark' | 'black' | 'steel' | 'gold' | 'lamp' | 'amber' | 'white' | 'red' | 'neonRed' | 'wave' | 'soil' | 'cactus' | 'blue' | 'concrete' | 'wood' | 'glass' | 'grey', THREE.MeshStandardMaterial>;
   light: THREE.MeshStandardMaterial;
   shade: THREE.MeshStandardMaterial;
 }
@@ -69,9 +70,12 @@ function kitOf(b: DistrictBuilder): Kit {
       lamp: lit(b, { color: 0xf3e6bf, emissive: 0xffe2a0, roughness: 0.6 }, 0.12, 0.7),
       amber: lit(b, { color: 0xc98a3c, emissive: 0xffa234, roughness: 0.6 }, 0.05, 0.9),
       white: std(b, { color: 0xe9e6e0, roughness: 0.8 }),
+      wave: lit(b, { color: 0xf4f6f7, emissive: 0xdff2ff, roughness: 0.5 }, 0, 0.5),
       red: lit(b, { color: 0xc9303a, emissive: 0xe8323e, roughness: 0.75 }, 0, 0.55),
       neonRed: lit(b, { color: 0xb81f2c, emissive: 0xff4a3c, roughness: 0.5 }, 0.1, 1),
       blue: lit(b, { color: 0x2450d8, emissive: 0x2f6bff, roughness: 0.4 }, 0.5, 1.3),
+      soil: std(b, { color: 0x6d5a48, roughness: 1 }),
+      cactus: std(b, { color: 0xa9a33e, roughness: 0.9 }),
       concrete: std(b, { color: 0xa39d94, roughness: 0.9 }),
       wood: std(b, { color: 0x8a6442, roughness: 0.8 }),
       grey: std(b, { color: 0x7f7a80, roughness: 0.85 }),
@@ -111,12 +115,12 @@ function skin(b: DistrictBuilder, ring: Ring, bay: number, y0: number, pick: (mx
 }
 
 /** A pair of shut glass doors with long handles and a sign that says so. */
-function doors(k: Kit, f: Front, u: number, d: number, h = 3): void {
+function doors(k: Kit, f: Front, u: number, d: number, h = 3, open = false): void {
   f.frame(k.mat.black, u - 1.15, u + 1.15, 0, h, 0.12, d - 0.06, d + 0.12);
   f.box(k.mat.black, u - 0.06, u + 0.06, 0, h, d - 0.02, d + 0.1);
   f.box(k.mat.black, u - 1.05, u + 1.05, 0, 0.22, d - 0.02, d + 0.08);
   for (const s of [-1, 1]) f.box(k.mat.steel, u + s * 0.2 - 0.025, u + s * 0.2 + 0.025, 0.8, 2.1, d + 0.1, d + 0.16);
-  f.picture(k.prints, u + 0.32, u + 0.92, 1.35, 1.62, d + 0.11, k.art.spot.closed);
+  if (!open) f.picture(k.prints, u + 0.32, u + 0.92, 1.35, 1.62, d + 0.11, k.art.spot.closed);
 }
 
 /** A screen: its own copy of the sheet's texture (the picture itself is shared), stepped from frame to frame with a slow drift in between. */
@@ -214,6 +218,7 @@ function* blocks(b: DistrictBuilder): Generator<string> {
     mg.box(mat.concrete, X(x0 + 0.7), (y - 0.12 + 11) / 2, Z((z0 + z1) / 2), 1.4, y - 0.12 - 11, z1 - z0);
     mg.box(mat.amber, X(x0 + 1.38), y + 0.12, Z((z0 + z1) / 2), 0.05, 0.12, z1 - z0 - 0.6);
     b.collider(X(x0), X(x0 + 1.4), Z(z0), Z(z1), 11, y, false);
+    for (let z = z0 + 1.6; z < z1 - 1; z += 3) b.seat({ kind: 'step', x: X(x0 + 0.6), y: y - 0.45, z: Z(z), h: 0.45, yaw: -Math.PI / 2, furniture: true }); // looking at the Strip
   }
   for (const z of [BOW.z0, BOW.z1]) mg.box(mat.concrete, X(9.8), 12.6, Z(z), 5.2, 3.6, 0.24);
 
@@ -291,7 +296,15 @@ function* fronts(b: DistrictBuilder): Generator<string> {
     const [l, , r] = [spot.abc[0], 0, spot.abc[2]];
     signs.cut(p[0], p[1], q[0], q[1], wave(t0), wave(t1), 5.4, 11.65, [l + (r - l) * t0, spot.abc[1], l + (r - l) * t1, spot.abc[3]]);
   }
-  doors(k, n, (a0 + a1) / 2, 0.2);
+  // the white wave between the panel and the glass
+  for (let i = 0; i < 14; i++) {
+    const [p, q] = [i / 14, (i + 1) / 14].map((t) => {
+      const [x, z] = n.at(a0 + 0.55 + t * (a1 - a0 - 1.1), 0.78);
+      return new THREE.Vector3(x, wave(t), z);
+    });
+    mg.beam(mat.wave, p, q, 0.24, 6);
+  }
+  doors(k, n, u(ABC_DOOR), 0.2, 3, true);
   n.blade(mat.black, signs, a1 + 0.2, 4.6, 11.8, 1, 2.35, spot.abcBlade);
   // JD Sports: the lit yellow frame, black panels, the grey fin with the two letters
   const [j0, j1] = [u(917), u(930.4)];
@@ -422,7 +435,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   // the corner's open ground floor: ceiling, columns, the directory, the painted wall the escalators climb past
   soffit(b, local([[7.2, 1066.4], [CORNER_X, 1066.4], [CORNER_X, 1073.3], [7.9, 1073.3]], ORIGIN), UNDER, mat.grey);
   mg.box(mat.dark, X(CORNER_X), (UNDER + BAND[0]) / 2, Z(1069.85), 0.3, BAND[0] - UNDER, 6.9);
-  for (const wx of [9, 15.5, 21.4]) {
+  for (const wx of [15.5, 21.4]) {
     mg.box(mat.dark, X(wx), UNDER / 2, Z(1072.7), 0.6, UNDER, 0.6, 0, true);
     b.collider(X(wx) - 0.3, X(wx) + 0.3, Z(1072.7) - 0.3, Z(1072.7) + 0.3, 0, UNDER, true);
   }
@@ -450,7 +463,8 @@ const isBurger = (mx: number, mz: number) => mz > 930.7 && mx < 36.4;
 function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   const k = kitOf(b);
   const { mg, mat, art, signs, prints, rooms } = k;
-  const cream = lit(b, { color: 0xe9e5df, emissive: 0xffa9b4, roughness: 0.85 }, 0, 0.2);
+  // white by day; after dark only what comes out of its windows and the red lines lights it, so the glass is the brighter of the two
+  const cream = lit(b, { color: 0xe9e5df, emissive: 0xffa9b4, roughness: 0.85 }, 0, 0.045);
   const roof = std(b, { color: 0xb9b5ae, roughness: 0.95 });
   for (const ring of [UPPER_NORTH, UPPER_SOUTH]) {
     const pts = local(ring, ORIGIN);
@@ -473,9 +487,10 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
         const bays = Math.max(1, Math.round(len / 3.2));
         for (let n = 0; n < bays; n++) {
           const [u0, u1] = [(len * n) / bays + 0.18, (len * (n + 1)) / bays - 0.18];
-          f.picture(rooms, u0, u1, DECK + 0.75, DECK + 2.85, 0.06, art.room.diner);
+          // two rooms, each also seen the other way round, so that no two panes side by side are the same
+          const [r0, r1, r2, r3] = [art.room.diner, art.room.diner2][(n + i) % 2];
+          f.picture(rooms, u0, u1, DECK + 0.75, DECK + 2.85, 0.06, (n + i) % 4 < 2 ? [r0, r1, r2, r3] : [r2, r1, r0, r3]);
           // the upper row of its tall windows, over the awning: the ceiling lamps show in them
-          const [r0, r1, r2, r3] = art.room.diner;
           f.picture(rooms, u0, u1, DECK + 3.2, DECK + 4.2, 0.06, [r0, r3 - (r3 - r1) * 0.22, r2, r3]);
           f.box(mat.steel, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, DECK + 0.75, DECK + 4.2, 0.05, 0.1);
         }
@@ -565,34 +580,77 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   box(mat.steel, 28.9, 29.2, DECK + 4.5, DECK + 4.8, 1004.3, 1011.7);
   for (let i = 0; i < 5; i++) box(mat.lamp, 28.6, 28.9, DECK + 4.15, DECK + 4.45, 1005.2 + i * 1.45, 1005.6 + i * 1.45);
   // long benches of concrete and wood, lit from under
-  for (const [bx, bz, along] of [[13.4, 1003, 1], [16, 1010, 1], [36, 1016, 1], [30, 1022, 0], [40, 1026, 1], [46, 944, 1], [38, 1050, 0], [22, 1052, 0], [60, 1046, 0]] as const) {
+  for (const [bx, bz, along] of [[13.4, 1003, 1], [16, 1010, 1], [46, 944, 1], [38, 1050, 0], [22, 1052, 0], [60, 1046, 0]] as const) {
     const [hx, hz] = along ? [0.45, 2.2] : [2.2, 0.45];
     box(mat.concrete, bx - hx + 0.08, bx + hx - 0.08, DECK + 0.08, DECK + 0.4, bz - hz + 0.08, bz + hz - 0.08);
     box(mat.amber, bx - hx + 0.05, bx + hx - 0.05, DECK + 0.01, DECK + 0.09, bz - hz + 0.05, bz + hz - 0.05);
     box(mat.wood, bx - hx, bx + hx, DECK + 0.4, DECK + 0.48, bz - hz, bz + hz);
     b.collider(X(bx - hx), X(bx + hx), Z(bz - hz), Z(bz + hz), DECK, DECK + 0.48, false);
+    for (const s of [-1.1, 1.1]) b.seat({ kind: 'bench', x: X(bx + (along ? 0 : s)), y: DECK, z: Z(bz + (along ? s : 0)), h: 0.48, yaw: along ? -Math.PI / 2 : 0, furniture: true });
   }
   // white settees in fours round a low table, as the roof is set out for the evening
-  for (const [sx, sz] of [[14.6, 1048], [33, 1034], [38.5, 1008], [20, 1062], [34, 1062], [58, 1056]] as const) {
+  for (const [sx, sz] of [[14.6, 1048], [35.4, 1035], [38.5, 1008], [20, 1062], [34, 1062], [58, 1056]] as const) {
     for (const [dx, dz, w, d] of [[-1.7, 0, 0.8, 2.4], [1.7, 0, 0.8, 2.4], [0, -1.9, 2.4, 0.8]] as const) {
       box(mat.white, sx + dx - w / 2, sx + dx + w / 2, DECK + 0.04, DECK + 0.42, sz + dz - d / 2, sz + dz + d / 2);
       const [bx, bz] = [sx + dx + Math.sign(dx) * 0.3, sz + dz + Math.sign(dz) * 0.3];
       box(mat.white, bx - (dx ? 0.1 : w / 2), bx + (dx ? 0.1 : w / 2), DECK + 0.42, DECK + 0.78, bz - (dz ? 0.1 : d / 2), bz + (dz ? 0.1 : d / 2));
       b.collider(X(sx + dx - w / 2), X(sx + dx + w / 2), Z(sz + dz - d / 2), Z(sz + dz + d / 2), DECK, DECK + 0.42, false);
+      for (const s of [-0.6, 0.6]) b.seat({ kind: 'bench', x: X(sx + dx + (dx ? 0 : s)), y: DECK, z: Z(sz + dz + (dx ? s : 0)), h: 0.42, yaw: Math.atan2(-dx, -dz), furniture: true });
     }
     box(mat.lamp, sx - 0.45, sx + 0.45, DECK, DECK + 0.34, sz - 0.45, sz + 0.45);
     b.collider(X(sx - 0.45), X(sx + 0.45), Z(sz - 0.45), Z(sz + 0.45), DECK, DECK + 0.34, false);
   }
+  // the loungers in rows behind the bow, all looking at the Strip
+  for (const [lx, lz] of LOUNGERS) {
+    box(mat.white, lx - 0.45, lx + 0.45, DECK + 0.05, DECK + 0.4, lz - 0.95, lz + 0.95);
+    box(mat.white, lx + 0.3, lx + 0.45, DECK + 0.4, DECK + 0.85, lz - 0.95, lz + 0.95);
+    b.collider(X(lx - 0.45), X(lx + 0.45), Z(lz - 0.95), Z(lz + 0.95), DECK, DECK + 0.4, false);
+    b.seat({ kind: 'lounger', x: X(lx - 0.05), y: DECK, z: Z(lz), h: 0.4, yaw: -Math.PI / 2, furniture: true });
+  }
+  // the raised beds: concrete walls, desert plants, timber benches on both long sides with amber light under them
+  for (const [n, [x0, x1, z0, z1]] of BEDS.entries()) {
+    box(mat.concrete, x0, x1, DECK, DECK + 0.85, z0, z1);
+    box(mat.soil, x0 + 0.2, x1 - 0.2, DECK + 0.85, DECK + 0.88, z0 + 0.2, z1 - 0.2);
+    b.collider(X(x0), X(x1), Z(z0), Z(z1), DECK, DECK + 0.85, false);
+    const wide = x1 - x0 > z1 - z0;
+    const len = wide ? x1 - x0 : z1 - z0;
+    for (const side of [0, 1]) {
+      for (let at = 1; at + 2.6 < len; at += 3.4) {
+        const lie = (m: THREE.Material, from: number, to: number, y0: number, y1: number, trim: number) => {
+          const [p0, p1] = side ? [(wide ? z1 : x1) + from, (wide ? z1 : x1) + to] : [(wide ? z0 : x0) - to, (wide ? z0 : x0) - from];
+          if (wide) box(m, x0 + at + trim, x0 + at + 2.6 - trim, y0, y1, p0, p1);
+          else box(m, p0, p1, y0, y1, z0 + at + trim, z0 + at + 2.6 - trim);
+          return [p0, p1];
+        };
+        lie(mat.amber, 0, 0.3, DECK + 0.02, DECK + 0.36, 0.1);
+        const [p0, p1] = lie(mat.wood, 0, 0.55, DECK + 0.38, DECK + 0.47, 0);
+        if (wide) b.collider(X(x0 + at), X(x0 + at + 2.6), Z(p0), Z(p1), DECK, DECK + 0.47, false);
+        else b.collider(X(p0), X(p1), Z(z0 + at), Z(z0 + at + 2.6), DECK, DECK + 0.47, false);
+        const mid = (p0 + p1) / 2;
+        b.seat({ kind: 'bench', x: X(wide ? x0 + at + 1.3 : mid), y: DECK, z: Z(wide ? mid : z0 + at + 1.3), h: 0.47, yaw: wide ? (side ? 0 : Math.PI) : side ? Math.PI / 2 : -Math.PI / 2, furniture: true });
+      }
+    }
+    const count = Math.round(((x1 - x0) * (z1 - z0)) / 2.2);
+    for (let i = 0; i < count; i++) {
+      const [px, pz] = [x0 + 0.6 + (((i * 0.618 + n * 0.31) % 1) * (x1 - x0 - 1.2)), z0 + 0.6 + (((i * 0.382 * 1.9 + 0.17) % 1) * (z1 - z0 - 1.2))];
+      if (i % 3 === 0) mg.at(mat.cactus, new THREE.IcosahedronGeometry(0.24, 1), X(px), DECK + 1.02, Z(pz));
+      else mg.at(leaf(b), new THREE.IcosahedronGeometry(0.3 + (i % 4) * 0.07, 0), X(px), DECK + 1.05, Z(pz), i);
+    }
+  }
   // machines on the third floor's roof
   for (const [x0, x1, z0, z1, h] of [[58, 66, 902, 908, 2.2], [66, 72, 926, 934, 1.8], [22, 30, 902, 908, 1.6], [58, 68, 1006, 1014, 2], [60, 66, 1022, 1028, 1.6]]) box(mat.concrete, x0, x1, TOP, TOP + h, z0, z1);
   yield* trees(b, glow, k);
-  b.light(0xffb0b8, 16, 26, X(11), DECK + 4, Z(944), 0);
+  sitters(b, (s) => (s.kind === 'bench' && s.x > 13.2) || s.kind === 'lounger', (i) => [1, 2, 5].includes(i % 7)); // most are free
+  b.light(0xffcf9c, 9, 22, X(10.4), DECK + 2, Z(944), 0);
 }
 
 /** The steel trees: a waist of crossing rods that opens into a wide crown with three rings of light, in slowly turning colours. */
 function* trees(b: DistrictBuilder, glow: Glow, k: Kit): Generator<string> {
   const rods = new Merger();
+  // every third tree is lit violet, the others green to blue
+  const violet = (i: number) => i % 3 === 1;
   const steel = lit(b, { color: 0x3f4a44, emissive: 0x1fae7c, roughness: 0.5, metalness: 0.5 }, 0, 0.55);
+  const plum = lit(b, { color: 0x443f4a, emissive: 0x8a3cff, roughness: 0.5, metalness: 0.5 }, 0, 0.6);
   // the waist's width at each height, for a crown one metre across
   const shape: [number, number][] = [[0, 0.17], [0.28, 0.12], [0.55, 0.13], [0.75, 0.24], [0.9, 0.55], [1, 1]];
   const at = (turn: number, i: number) => {
@@ -617,32 +675,37 @@ function* trees(b: DistrictBuilder, glow: Glow, k: Kit): Generator<string> {
   for (const g of ring) lights.add(g, neon);
   const [halo] = lights.flush(b);
   halo.removeFromParent();
-  const many = (m: THREE.Mesh, mat: THREE.Material) => {
-    const o = new THREE.InstancedMesh(b.res.geometry(m.geometry), mat, TREES.length);
-    TREES.forEach(([x, z, r], i) => o.setMatrixAt(i, new THREE.Matrix4().makeScale(r, 6.4 + r * 0.3, r).setPosition(X(x), DECK, Z(z))));
+  const many = (m: THREE.Mesh, mat: THREE.Material, list = TREES) => {
+    const o = new THREE.InstancedMesh(b.res.geometry(m.geometry), mat, list.length);
+    list.forEach(([x, z, r], i) => o.setMatrixAt(i, new THREE.Matrix4().makeScale(r, 6.4 + r * 0.3, r).setPosition(X(x), DECK, Z(z))));
     o.computeBoundingSphere();
     o.userData.dynamic = true;
     b.root.add(o);
     return o;
   };
-  many(rod, steel).castShadow = true;
+  many(rod, steel, TREES.filter((_, i) => !violet(i))).castShadow = true;
+  many(rod, plum, TREES.filter((_, i) => violet(i))).castShadow = true;
   const halos = many(halo, neon);
   const tint = new THREE.Color();
-  TREES.forEach((_, i) => halos.setColorAt(i, tint.setHSL([0.4, 0.47, 0.36, 0.55, 0.44][i % 5], 0.85, 0.62)));
+  TREES.forEach((_, i) => halos.setColorAt(i, tint.setHSL(violet(i) ? 0.77 : [0.4, 0.47, 0.36, 0.58, 0.44][i % 5], 0.9, 0.62)));
   b.every((_dt, t, night) => {
-    neon.color.setHSL(0.45 + 0.12 * Math.sin(t * 0.09), 0.35, 0.3 + 0.55 * night);
+    neon.color.setScalar(0.35 + (0.5 + 0.12 * Math.sin(t * 0.5)) * night);
+    plum.emissive.setHSL(0.77 + 0.07 * Math.sin(t * 0.07), 0.85, 0.5);
     steel.emissive.setHSL(0.43 + 0.14 * Math.sin(t * 0.09), 0.75, 0.4);
   });
-  for (const [x, z, r] of TREES) {
+  for (const [i, [x, z, r]] of TREES.entries()) {
+    const c = new THREE.Color(violet(i) ? 0xa45cff : 0x39e6a8);
+    for (let n = 0; n < 12; n++) glow.line(new THREE.Vector3(X(x) + Math.cos((n * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin((n * Math.PI) / 6) * r), new THREE.Vector3(X(x) + Math.cos(((n + 1) * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin(((n + 1) * Math.PI) / 6) * r), c);
+    b.collider(X(x) - 0.4, X(x) + 0.4, Z(z) - 0.4, Z(z) + 0.4, DECK, DECK + 6, true);
+    if (BEDS.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1)) continue; // (the bed is its planter)
     k.mg.at(k.mat.concrete, new THREE.CylinderGeometry(1.15, 1.2, 0.5, 14), X(x), DECK + 0.25, Z(z));
     for (let i = 0; i < 5; i++) k.mg.at(leaf(b), new THREE.IcosahedronGeometry(0.34, 0), X(x) + Math.cos(i * 1.3) * 0.85, DECK + 0.62, Z(z) + Math.sin(i * 1.3) * 0.85);
     b.collider(X(x) - 0.95, X(x) + 0.95, Z(z) - 0.95, Z(z) + 0.95, DECK, DECK + 0.5, false);
-    b.collider(X(x) - 0.4, X(x) + 0.4, Z(z) - 0.4, Z(z) + 0.4, DECK, DECK + 6, true);
-    const c = new THREE.Color(0x39e6a8);
-    for (let i = 0; i < 12; i++) glow.line(new THREE.Vector3(X(x) + Math.cos((i * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin((i * Math.PI) / 6) * r), new THREE.Vector3(X(x) + Math.cos(((i + 1) * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin(((i + 1) * Math.PI) / 6) * r), c);
   }
   b.light(0x4ff0c0, 60, 40, X(46), DECK + 5, Z(972), 0);
-  b.light(0xffc890, 36, 40, X(20), DECK + 4, Z(1018), 0);
+  b.light(0x9a4cff, 70, 40, X(26), DECK + 5, Z(1022), 0);
+  b.light(0x3fe0a0, 60, 40, X(41), DECK + 5, Z(1024), 0);
+  b.light(0xffb870, 24, 26, X(16), DECK + 3, Z(1008), 0);
   yield 'blvd trees';
 }
 
@@ -672,19 +735,22 @@ function* posts(b: DistrictBuilder, glow: Glow): Generator<string> {
   mg.box(mat.blue, X(px), 14.78, Z(pz), 6.5, 0.1, 1.2);
 
   // the tall screen at PUMA's corner: a dark mast edged in blue, both faces of the picture up and down the Strip
-  const [mx, mz] = [4.3, 1074.4];
-  mg.box(mat.grey, X(mx), 5.5, Z(mz), 1.9, 11, 1.5, 0, true);
-  mg.box(mat.dark, X(mx), 25, Z(mz), 2.4, 28, 1.7, 0, true);
-  b.collider(X(mx) - 0.95, X(mx) + 0.95, Z(mz) - 0.75, Z(mz) + 0.75, 0, 39, true);
-  mg.box(mat.dark, X(10.6), 28.9, Z(mz), 10.6, 20.4, 1.5, 0, true);
+  // it is the building's own corner: a grey pier between PUMA's two glass fronts, half in the wall, that goes on up through the roof's edge as the mast
+  const [mx, mz] = [8.15, 1072.9];
+  mg.box(mat.concrete, X(mx), 5.75, Z(mz), 2.3, 11.5, 1.7, 0, true);
+  mg.box(mat.dark, X(mx), 25.2, Z(mz), 2.4, 27.6, 1.8, 0, true);
+  mg.box(mat.dark, X(mx + 6), DECK + 1.6, Z(mz - 0.1), 9.6, 3.4, 1, 0, true); // the picture stands on the roof's edge, not in the air
+  b.collider(X(mx) - 1.15, X(mx) + 1.15, Z(mz) - 0.85, Z(mz) + 0.85, 0, 39, true);
+  mg.box(mat.dark, X(mx + 6.3), 28.4, Z(mz), 10.6, 21.4, 1.5, 0, true);
+  mg.box(mat.dark, X(mx - 0.5), 28.5, Z(mz), 3.2, 21.6, 1.96, 0, true); // the mast is wider beside the picture
   const face = new Quads();
-  face.up(X(5.6), Z(mz + 0.78), X(15.7), Z(mz + 0.78), 19, 38.8, WHOLE);
-  face.up(X(15.7), Z(mz - 0.78), X(5.6), Z(mz - 0.78), 19, 38.8, WHOLE);
+  face.up(X(mx + 1.3), Z(mz + 0.78), X(mx + 11.4), Z(mz + 0.78), 18, 38.8, WHOLE);
+  face.up(X(mx + 11.4), Z(mz - 0.78), X(mx + 1.3), Z(mz - 0.78), 18, 38.8, WHOLE);
   face.build(b, screenOf(b, k, art.show.pylon, 6, 0, 0.75));
-  for (const z of [-0.88, 0.88]) for (const x of [-1.1, 1.1]) mg.box(mat.blue, X(mx) + x, 25, Z(mz) + z, 0.1, 27.4, 0.08);
+  for (const z of [-1.01, 1.01]) for (const x of [-1.1, 1.1]) mg.box(mat.blue, X(mx) + x, 25, Z(mz) + z, 0.1, 27.4, 0.08);
   const blue = new THREE.Color(0x3f78ff);
   for (const x of [-1.1, 1.1]) glow.line(new THREE.Vector3(X(mx) + x, 11.4, Z(mz) + 0.95), new THREE.Vector3(X(mx) + x, 38.8, Z(mz) + 0.95), blue);
-  glow.line(new THREE.Vector3(X(5.6), 39.1, Z(mz)), new THREE.Vector3(X(15.8), 39.1, Z(mz)), blue);
+  glow.line(new THREE.Vector3(X(mx - 2.1), 39.3, Z(mz)), new THREE.Vector3(X(mx + 11.5), 39.3, Z(mz)), blue);
 
   // the three stacked blocks of letters on their round stone, at the drop-off behind
   mg.at(mat.concrete, new THREE.CylinderGeometry(2.1, 2.2, 0.6, 20), X(91.5), 0.3, Z(988), 0, true);

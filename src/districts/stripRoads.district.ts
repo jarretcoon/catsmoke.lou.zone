@@ -9,6 +9,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
+import { CURB_H } from '../world/roadgen/consts.ts';
 import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
@@ -18,6 +19,8 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
+import { DECK, ROOF_ROUNDS } from './heroBlvdPlan.ts';
+import { PROMENADE_ROUNDS } from './heroLinqPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -34,7 +37,7 @@ import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
-import { crosswalks, junctionPaint } from './stripCrossings.ts';
+import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -191,7 +194,12 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
-  plantLife(b, { walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings), traffic });
+  const over = crossingWalks(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, (x, z) => R.y(x, z) + CURB_H);
+  // and the people on the LINQ Promenade and on BLVD's roof
+  const rounds = [...PROMENADE_ROUNDS.map((r) => ({ ...r, y: 0 })), ...ROOF_ROUNDS.map((points) => ({ points, width: 1.1, y: DECK, density: 17 }))]
+    .map((r, i) => ({ ...r, id: `${tile.id}/round#${i}`, kind: 'plaza' as const, points: [...r.points], flow: 0 as const }))
+    .filter(({ points: [x, z] }) => x >= tile.x0 && x < tile.x1 && z >= tile.z0 && z < tile.z1);
+  plantLife(b, { walkways: [...offLanes(steerClear([...life.walkways, ...over], solids, life.lanes), life.lanes, crossings), ...rounds], traffic });
   yield 'life';
 }
 

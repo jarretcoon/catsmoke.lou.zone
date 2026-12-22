@@ -26,7 +26,7 @@ function corners(g) {
 
 test('equal vertices become one and every corner reads what it did', () => {
   const src = new THREE.BoxGeometry(1, 2, 3).toNonIndexed();
-  const made = run(weld(src));
+  const made = run(weld(src)).full;
   assert.equal(src.attributes.position.count, 36);
   assert.equal(made.attributes.position.count, 24, 'a corner of a box keeps a normal for each of its three sides');
   assert.deepEqual(corners(made), corners(src));
@@ -39,7 +39,7 @@ test('groups, draw range, normalised colours and user data carry over', () => {
   src.addGroup(0, 36, 0);
   src.setDrawRange(6, 12);
   src.userData.mark = 1;
-  const made = run(weld(src));
+  const made = run(weld(src)).full;
   assert.ok(made.attributes.color.array instanceof Uint8Array && made.attributes.color.normalized);
   assert.deepEqual(made.groups, [{ start: 0, count: 36, materialIndex: 0 }]);
   assert.deepEqual(made.drawRange, { start: 6, count: 12 });
@@ -48,13 +48,13 @@ test('groups, draw range, normalised colours and user data carry over', () => {
 
 test('nothing to save, rewritten or per-instance geometry is left as it is', () => {
   const box = new THREE.BoxGeometry(1, 1, 1);
-  assert.equal(run(weld(box)), box);
+  assert.equal(run(weld(box)).full, box);
   const moving = new THREE.BoxGeometry().toNonIndexed();
   moving.attributes.position.setUsage(THREE.DynamicDrawUsage);
-  assert.equal(run(weld(moving)), moving);
+  assert.equal(run(weld(moving)).full, moving);
   const copies = new THREE.BoxGeometry().toNonIndexed();
   copies.setAttribute('iExtra', new THREE.InstancedBufferAttribute(new Float32Array(36), 1));
-  assert.equal(run(weld(copies)), copies);
+  assert.equal(run(weld(copies)).full, copies);
 });
 
 test('a large one is welded in several steps', () => {
@@ -67,7 +67,7 @@ test('a large one is welded in several steps', () => {
     step = job.next();
   }
   assert.ok(steps > 3, `${steps}`);
-  assert.deepEqual(corners(step.value), corners(src));
+  assert.deepEqual(corners(step.value.full), corners(src));
 });
 
 test("every mesh of one geometry gets the welded one; a shared geometry is not touched", () => {
