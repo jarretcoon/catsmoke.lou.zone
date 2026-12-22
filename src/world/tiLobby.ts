@@ -332,9 +332,9 @@ export function buildTiLobby(b: WorldBuilder): void {
 
   b.crowd.tourists.push({ pts: [[-86, -388], [-86, -395], [-97, -396], [-104.8, -398]], prop: 'bag' }, { pts: [[-86, -394], [-87, -404], [-90, -405.8]], prop: 'none' });
   f.finish('ti-lobby', gateOf(x0, x1, z0, z1, h, [{ side: 'south', at: DM, width: TL_DOOR.x1 - TL_DOOR.x0 }]));
-  b.zone('Treasure Island Lobby • The front desk', x0, x1, z0, z1);
-  b.light(0xffcf8c, 24, 24, -94, 6.4, -404, 0.8);
-  b.light(0xffcf8c, 14, 18, -83, 6, -396.5, 0.6);
+  b.zone('Treasure Island Lobby', x0, x1, z0, z1);
+  b.light(0xffcf8c, 15, 24, -94, 4.6, -404, 0.8);
+  b.light(0xffcf8c, 9, 18, -83, 4.4, -396.5, 0.6);
 }
 
 let marbleMat: THREE.Material | null = null;

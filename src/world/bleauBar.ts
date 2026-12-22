@@ -168,10 +168,10 @@ function figure(k: Kit): void {
     ribbon([[-1.5, 0.2, 0.9], [-1, 2.2, 0.7], [0.2, 4.6, 0.1], [0.1, 7.2, -0.2], [-0.5, 9.8, 0.1], [0.3, 12.2, 0.2], [1.6, 12.9, -0.1]], [0.2, 3.4], (t) => 0.95 + 0.55 * Math.sin(t * 9 + 0.6) ** 2, 0.34);
     ribbon([[0.7, 1.2, -0.3], [0.5, 3.4, -0.4], [-0.3, 5.6, 0.2], [0.5, 7.6, 0.5], [1.7, 8.3, 0.3], [2.4, 7.1, 0.1]], [2, -0.9], (t) => 0.8 + 0.5 * Math.sin(t * 7 + 2) ** 2, 0.3);
     for (const [x, y, z, r, s] of [[0.7, 0.75, -0.4, 0.95, 1.1], [-0.9, 5.1, -0.8, 0.85, 1.5], [-0.3, 0.4, 0.5, 0.55, 0.9]]) {
-      const g = new THREE.IcosahedronGeometry(r, 2);
+      const g = new THREE.SphereGeometry(r, 18, 12);
       const p = g.getAttribute('position');
       for (let i = 0; i < p.count; i++) {
-        const f = 1 + 0.14 * Math.sin(p.getX(i) * 4.1 + p.getY(i) * 3.3) * Math.cos(p.getZ(i) * 3.7);
+        const f = 1 + 0.13 * Math.sin(p.getX(i) * 4.1 + p.getY(i) * 3.3) * Math.cos(p.getZ(i) * 3.7) + 0.06 * Math.sin(p.getY(i) * 8.7 - p.getZ(i) * 6.1);
         p.setXYZ(i, p.getX(i) * f, p.getY(i) * f * s, p.getZ(i) * f);
       }
       g.computeVertexNormals();
