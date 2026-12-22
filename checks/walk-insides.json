@@ -1,0 +1,7 @@
+{
+  "note": "One line per inside of the real-size map (src/gameplay/insides.ts): Lou walks it with real keys, does one thing there and walks out again. from: outside, facing the door. path: the points he walks, the last one where he uses something. play: slots, roulette, blackjack or craps; buy: the first thing a shop sells that he can pay for. sit: a point next to a seat he tries on the way. Run: node scripts/walk-insides.mjs [id ...] (scripts/walk-insides.mjs says how).",
+  "walks": [
+    { "id": "inside-bellagio", "from": [-240, 323.4], "path": [[-262, 321], [-268, 325], [-287, 325], [-294, 319.4], [-299, 319.4], [-306, 321.7], [-315, 321]], "sit": [-315, 321], "play": "slots" },
+    { "id": "inside-abc-miracle-mile", "from": [15, 633], "path": [[24.5, 633], [27, 636], [31, 640]], "buy": true }
+  ]
+}

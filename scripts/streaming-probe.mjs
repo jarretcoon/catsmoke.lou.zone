@@ -13,7 +13,7 @@
 //   - the `every` updater of a district stops when it is unloaded;
 //   - building every district twice, with Math.random and the clock poisoned and the order reversed, gives the same hash; and the
 //     check CAN fail: a district that uses Math.random, one that reads the clock and one that keeps a counter each give different hashes;
-//   - a district that claims one entity id twice, or uses a thing that is not supported yet (a prop), is refused by name, and nothing leaks;
+//   - a district that claims one entity id twice, or uses a thing that is not supported (an old lazy room), is refused by name, and nothing leaks;
 //   - (PR 4) the meta layer: a district's zone name is answered before the district is built, the meta of the tiles around the player is
 //     fetched in range (nearest first, only when the player enters another tile), a jump (ensureLoaded) fetches the place it lands on, and
 //     the layer is inert and gives everything back when it has nothing;
@@ -251,12 +251,9 @@ export async function streamingPageProbe(opts) {
         b.entity('box', 1);
         b.entity('box', 1);
       },
-      'uses-prop': (b) => b.prop(),
-      'uses-seat': (b) => b.seat(),
-      'uses-reset': (b) => b.onReset(),
-      'fills-props': (b) => b.props.push({ obj: {}, r: 1, h: 1, kind: 'x' }),
+      'fills-prebuild': (b) => b.prebuild.push(() => {}),
     };
-    const want = { 'dup-entity': /twice/, 'uses-prop': /not supported/, 'uses-seat': /not supported/, 'uses-reset': /not supported/, 'fills-props': /not supported/ };
+    const want = { 'dup-entity': /twice/, 'fills-prebuild': /not supported/ };
     report.refusals = {};
     for (const id of Object.keys(tries)) {
       s.registry.add({
