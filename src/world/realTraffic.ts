@@ -1,0 +1,414 @@
+// The traffic of the true-size map, drawn: one simulation (src/streaming/trafficSim.ts) for all the road tiles that are loaded, on their joined lane
+// graph (laneGraph.ts), so a car drives on from one tile into the next. districtLife.ts plants a tile here; the last one to go takes it all down.
+//
+// Every car drawn is a real car: each slot of the simulation has a far car (carPool.ts) that stands exactly where its instance is drawn, so G takes it
+// where it stands, and a driven car shoves it. A taken one leaves the simulation, and its slot comes back later as another car, out of sight.
+//
+// The instances are in world metres, straight in the scene (a car does not belong to the tile it happens to drive on).
+import * as THREE from 'three';
+import { specOf } from '../driveModel';
+import { createLaneNet, tileGraphSteps } from '../streaming/laneGraph.ts';
+import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
+import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
+import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { hashString, makeRng } from '../streaming/rng.ts';
+import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
+import type { FarCar, FarSource } from './carPool';
+import type { CarKit, LifeStats } from './districtLife';
+import { viewer } from './builder';
+import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
+import { signalState } from './signalTime.ts';
+import { trafficHonk } from './strip';
+import { signalPhases } from './roadgen/signals.ts';
+import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
+import { trafficCalls } from './trafficCalls';
+
+const CAR_YELLOW = 0xf2c230;
+/** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */
+const CAP = 420;
+const CAP_STRESS = 1400;
+/** A car that drives in grows for this long, far off, instead of popping up. */
+const GROW_S = 0.5;
+/** How far from the camera a car left standing counts as something to drive round. */
+const BLOCK_R = 170;
+const clock = (): number => Performance.prototype.now.call(performance);
+
+interface Tile {
+  graph: TileGraph;
+  stats: LifeStats;
+  shown: boolean;
+}
+
+interface Batch {
+  paint: THREE.InstancedMesh;
+  trim: THREE.InstancedMesh;
+  tris: number;
+}
+
+interface Traffic {
+  add(t: Tile): void;
+  remove(id: string): void;
+  tick(t: number, night: number, id: string): void;
+  sim: TrafficSim;
+}
+
+let live: Traffic | null = null;
+
+/** The simulation, while there is one (a crossing's `until` is in its seconds). */
+export const trafficSim = (): TrafficSim | null => live?.sim ?? null;
+
+trafficCalls.panic = (x, z) => live?.sim.panic(x, z);
+trafficCalls.honkNear = (x, z, r) => live?.sim.honkNear(x, z, r) ?? false;
+
+/** The map a tile's lane graph is made from, with the lights' phases worked out by the rule the lamps are drawn by. */
+export function laneMap(chunks: ReadonlyArray<{ ways: ChunkWay[]; nodes: ChunkNode[] }>): Pick<TileInput, 'ways' | 'nodes' | 'signals'> {
+  const ways = chunks.flatMap((c) => c.ways);
+  const nodes = chunks.flatMap((c) => c.nodes);
+  return { ways, nodes, signals: signalPhases(ways, nodes) };
+}
+
+/** Works a tile's lane graph out, a slice at a time (nothing with `?life=off`). */
+export function* trafficSteps(input: TileInput): Generator<string, TileGraph | undefined, void> {
+  if (lifeMode(location.search) === 'off') return undefined;
+  const steps = tileGraphSteps(input);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    yield 'traffic';
+  }
+}
+
+/** Puts a tile's lanes in the traffic for as long as district `b` is loaded. */
+export function plantTraffic(b: DistrictBuilder, graph: TileGraph, kit: CarKit, mode: 'on' | 'stress', stats: LifeStats): void {
+  let slots = 0;
+  for (const s of graph.segs) if (!s.link) slots += (s.density * s.len) / 100;
+  stats.carSlots = Math.round(slots);
+  live ??= createTraffic(b, kit, mode);
+  const mine = live;
+  const id = graph.id;
+  mine.add({ graph, stats, shown: false });
+  b.every((_dt, t, night) => mine.tick(t, night, id));
+  b.res.onDispose(() => mine.remove(id));
+}
+
+function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress'): Traffic {
+  const scene = first.hostScene;
+  const cap = mode === 'stress' ? CAP_STRESS : CAP;
+  const kinds = kit.paint.length;
+  const tiles = new Map<string, Tile>();
+  const net = createLaneNet();
+
+  // ---- the cars: what each slot looks like
+  const kindOf = new Uint8Array(cap);
+  const rgb = new Float32Array(cap * 3);
+  const perKind = new Array<number>(kinds).fill(0);
+  const far: FarCar[] = [];
+  const src: FarSource = {
+    get live(): boolean {
+      return tiles.size > 0;
+    },
+  };
+  {
+    const total = kit.share.reduce((a, v) => a + v, 0);
+    const col = new THREE.Color();
+    for (let c = 0; c < cap; c++) {
+      const R = makeRng(hashString(`traffic|car|${c}`));
+      let pick = R() * total;
+      let k = 0;
+      while (k < kinds - 1 && pick >= kit.share[k]) pick -= kit.share[k++];
+      kindOf[c] = k;
+      perKind[k]++;
+      const hex = R() < 0.12 ? CAR_YELLOW : kit.colors[Math.floor(R() * kit.colors.length) % kit.colors.length];
+      col.setHex(hex);
+      rgb.set([col.r, col.g, col.b], c * 3);
+      const f = makeFarCar(farKindShared(k, hex), hex, src);
+      f.look = k; // the close-up body it gets near Lou (nearCarDetail.ts)
+      f.hidden = true;
+      far.push(f);
+    }
+  }
+  let unlist = (): void => {}; // takes them out of the game's list of cars again
+  registerDistrictFarCars({ hostScene: scene, res: { onDispose: (fn) => (unlist = fn) } }, far);
+  const lat = new Float64Array(cap); // each car's `lat` as this file last wrote it: a difference is a shove
+
+  // ---- the meshes. They start in the first tile's own group, so its warm-up compiles their shaders, and move to the scene at the first tick.
+  const group = new THREE.Group();
+  group.name = 'real-traffic';
+  const own: Array<THREE.Material | THREE.BufferGeometry> = [];
+  const keep = <T extends THREE.Material | THREE.BufferGeometry>(x: T): T => {
+    own.push(x);
+    first.res.shared(x);
+    return x;
+  };
+  const meshes: THREE.InstancedMesh[] = [];
+  const make = (g: THREE.BufferGeometry, m: THREE.Material, n: number, colour: boolean): THREE.InstancedMesh => {
+    const mesh = new THREE.InstancedMesh(g, m, Math.max(1, n));
+    if (colour) {
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // makes the colour attribute; every frame writes the colours in place
+      (mesh.instanceColor as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
+    }
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    group.add(mesh);
+    meshes.push(mesh);
+    return mesh;
+  };
+  const tri = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+  const paintMat = keep(kit.paintMaterial());
+  const trimMat = keep(kit.trimMaterial());
+  const batches: Batch[] = [];
+  for (let k = 0; k < kinds; k++) {
+    first.res.shared(kit.paint[k]);
+    first.res.shared(kit.trim[k]);
+    batches.push({ paint: make(kit.paint[k], paintMat, perKind[k], true), trim: make(kit.trim[k], trimMat, perKind[k], false), tris: tri(kit.paint[k]) + tri(kit.trim[k]) });
+  }
+  first.res.shared(kit.lights);
+  const head = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xfff2cc })), cap, false);
+  const tail = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xff2c22 })), cap, true);
+  // the turn signals of the car's left side, front and back; turned round they are the right side's
+  const turnGeo = new THREE.BufferGeometry();
+  {
+    const at: number[] = [];
+    for (const z of [2.24, -2.24]) {
+      const box = new THREE.BoxGeometry(0.2, 0.15, 0.1).translate(0.84, 0.62, z).toNonIndexed();
+      at.push(...box.getAttribute('position').array);
+      box.dispose();
+    }
+    turnGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  }
+  const amber = make(keep(turnGeo), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap, false);
+  const lampTris = tri(kit.lights);
+
+  first.mount.add(group);
+
+  // ---- the simulation
+  const ball = new THREE.Sphere(new THREE.Vector3(), 4);
+  const rules: SimOptions = {
+    cap,
+    radius: mode === 'stress' ? 1e5 : TRAFFIC_R,
+    seed: 11,
+    signal: signalState,
+    halfOf: (c) => far[c].halfLen - 0.3,
+    seen(x, z) {
+      ball.center.set(x, 1, z);
+      return viewer.frustum.intersectsSphere(ball);
+    },
+    onHonk: (c, x, z) => trafficHonk.fn?.(x, z, specOf(far[c]).horn),
+  };
+  const sim = createTrafficSim(net, rules);
+
+  group.userData.sim = sim; // for the lab and the probes
+
+  /** Lou, the car he drives and the cars left standing: what the traffic has to mind. */
+  const setObstacles = (): void => {
+    let n = 0;
+    const list = sim.obstacles;
+    const car = viewer.car;
+    const o = list[n++];
+    o.foot = !car.on;
+    if (car.on) {
+      o.x = car.x;
+      o.y = car.y;
+      o.z = car.z;
+      o.yaw = car.yaw;
+      o.vx = Math.sin(car.yaw) * car.speed;
+      o.vz = Math.cos(car.yaw) * car.speed;
+      o.hl = car.hl;
+      o.hw = car.hw;
+    } else {
+      o.x = viewer.cat.x;
+      o.y = viewer.cat.y;
+      o.z = viewer.cat.z;
+      o.yaw = 0;
+      o.vx = viewer.catVel.x;
+      o.vz = viewer.catVel.z;
+      o.hl = o.hw = 0.35;
+    }
+    for (const c of roadBlockers()) {
+      if (n >= list.length) break;
+      const p = c.mesh.position;
+      if (c.hijacked || (p.x - viewer.cam.x) ** 2 + (p.z - viewer.cam.z) ** 2 > BLOCK_R * BLOCK_R) continue;
+      const q = list[n++];
+      q.foot = false;
+      q.x = p.x;
+      q.y = p.y;
+      q.z = p.z;
+      q.yaw = c.mesh.rotation.y;
+      q.vx = q.vz = 0;
+      q.hl = c.halfLen - 0.3;
+      q.hw = 1;
+    }
+    sim.obstacleCount = n;
+  };
+
+  /** What the game did to the far cars since the last frame: taken, given back, hit. */
+  const readHits = (): void => {
+    for (let c = 0; c < cap; c++) {
+      const f = far[c];
+      if (f.taken) {
+        if (sim.state[c] === 1) sim.take(c);
+        if (f.freed) {
+          // the full car is gone: the slot is free for a new car, which drives in out of sight
+          f.taken = f.freed = false;
+          f.hidden = true;
+          sim.release(c);
+        }
+        continue;
+      }
+      if (sim.state[c] !== 1) continue;
+      if (f.lat !== lat[c]) sim.shove[c] -= f.lat - lat[c]; // `lat` is measured to the left
+      if (f.hold > 0) sim.bump(c, f.slow * f.base, f.hold);
+      f.hold = 0;
+    }
+  };
+
+  let lastT = NaN;
+  let camX = NaN;
+  let camZ = NaN;
+  const pose: CarPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  const drawn = { calls: 0, tris: 0 };
+  const nk = new Array<number>(kinds).fill(0);
+  const ranges = new Map<THREE.BufferAttribute, { start: number; count: number }>();
+  const range = (a: THREE.BufferAttribute, n: number, stride: number): void => {
+    // the renderer empties the list after each upload; the same range goes in again
+    let r = ranges.get(a);
+    if (!r) ranges.set(a, (r = { start: 0, count: 0 }));
+    r.count = n * stride;
+    a.updateRanges.length = 0;
+    a.updateRanges.push(r);
+    a.needsUpdate = true;
+  };
+  const colourOf = (m: THREE.InstancedMesh): THREE.InstancedBufferAttribute => m.instanceColor as THREE.InstancedBufferAttribute;
+  const show = (m: THREE.InstancedMesh, n: number, each: number): void => {
+    m.count = n;
+    m.visible = n > 0;
+    if (!n) return;
+    range(m.instanceMatrix, n, 16);
+    if (m.instanceColor) range(m.instanceColor, n, 3);
+    drawn.calls++;
+    drawn.tris += n * each;
+  };
+
+  const draw = (t: number, night: number): void => {
+    const on = Math.max(0, t - sim.now);
+    const lampOn = night > 0.25;
+    const flash = t % 0.7 < 0.38;
+    let lamps = 0;
+    let tails = 0;
+    let turns = 0;
+    nk.fill(0);
+    for (const o of tiles.values()) o.stats.cars = 0;
+    const headArr = head.instanceMatrix.array as Float32Array;
+    const tailArr = tail.instanceMatrix.array as Float32Array;
+    const tailRgb = colourOf(tail).array as Float32Array;
+    const turnArr = amber.instanceMatrix.array as Float32Array;
+    for (let c = 0; c < cap; c++) {
+      const f = far[c];
+      if (sim.state[c] !== 1) {
+        if (!f.taken) f.hidden = true;
+        continue;
+      }
+      sim.pose(c, sim.v[c] * on, pose);
+      const grow = Math.max(0.02, Math.min(1, (sim.now - sim.born[c]) / GROW_S));
+      f.x = pose.x;
+      f.y = pose.y;
+      f.z = pose.z;
+      f.yaw = pose.yaw;
+      f.speed = sim.v[c];
+      f.lat = lat[c] = -sim.shove[c];
+      f.latAx = Math.cos(pose.yaw);
+      f.latAz = -Math.sin(pose.yaw);
+      f.slow = f.speed / f.base;
+      f.hidden = grow < 0.6;
+      const k = kindOf[c];
+      const bt = batches[k];
+      const slot = nk[k]++;
+      poseMatrix(bt.paint.instanceMatrix.array as Float32Array, slot, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      poseMatrix(bt.trim.instanceMatrix.array as Float32Array, slot, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      const ca = colourOf(bt.paint).array as Float32Array;
+      ca[slot * 3] = rgb[c * 3];
+      ca[slot * 3 + 1] = rgb[c * 3 + 1];
+      ca[slot * 3 + 2] = rgb[c * 3 + 2];
+      const back = pose.yaw + Math.PI;
+      if (lampOn) poseMatrix(headArr, lamps++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      const stop = sim.brake[c] > 0;
+      if (lampOn || stop) {
+        // the brake lamps are the tail lamps lit up; by day they only show when it brakes
+        tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
+        poseMatrix(tailArr, tails++, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+      }
+      if (flash && sim.blink[c]) poseMatrix(turnArr, turns++, pose.x, pose.y, pose.z, sim.blink[c] < 0 ? pose.yaw : back, sim.blink[c] < 0 ? pose.pitch : -pose.pitch, grow);
+      const tile = tiles.get(sim.segOf(c)!.tile);
+      if (tile) tile.stats.cars++;
+    }
+    drawn.calls = drawn.tris = 0;
+    for (let k = 0; k < kinds; k++) {
+      show(batches[k].paint, nk[k], batches[k].tris);
+      show(batches[k].trim, nk[k], 0);
+    }
+    show(head, lamps, lampTris);
+    show(tail, tails, lampTris);
+    show(amber, turns, 24);
+  };
+
+  return {
+    sim,
+    add(t) {
+      tiles.set(t.graph.id, t);
+    },
+    remove(id) {
+      if (!tiles.has(id)) return;
+      sim.dropTile(id);
+      net.remove(id);
+      tiles.delete(id);
+      sim.tilesChanged();
+      if (tiles.size) {
+        if (group.parent !== scene) scene.add(group); // the tile it started in is going
+        return;
+      }
+      group.removeFromParent();
+      for (const m of meshes) m.dispose();
+      for (const x of own) x.dispose();
+      unlist();
+      if (live?.sim === sim) live = null;
+    },
+    tick(t, night, id) {
+      const mine = tiles.get(id)!;
+      mine.stats.carCalls = mine.stats.carTris = mine.stats.carMs = 0;
+      const cx = viewer.cam.x;
+      const cz = viewer.cam.z;
+      const t0 = clock();
+      if (mode === 'on') rules.radius = trafficCalls.far ? TRAFFIC_R : TRAFFIC_R_NEAR;
+      if (!mine.shown) {
+        mine.shown = true;
+        if (group.parent !== scene) scene.add(group);
+        net.add(mine.graph);
+        sim.tilesChanged(id);
+        // its road comes into sight now, and its cars with it
+        if (t >= lastT) sim.fillTile(id, cx, cz);
+      }
+      if (t === lastT) return; // another tile drove this frame
+      sim.busy = busyOf(viewer.crowdScale, mode);
+      if (!(t > lastT) || !((cx - camX) ** 2 + (cz - camZ) ** 2 < 200 * 200)) {
+        // the start, the check's reset, or a jump across the map: the roads are full where he lands
+        for (let c = 0; c < cap; c++) if (!far[c].taken) far[c].hold = far[c].lat = lat[c] = 0;
+        setObstacles();
+        sim.fill(cx, cz, t);
+      } else {
+        readHits();
+        setObstacles();
+        if (t - sim.now > 0.4) sim.now = t - STEP * 2; // a long hitch is not caught up with
+        for (let n = 0; n < 6 && sim.now + STEP <= t + 1e-9; n++) sim.step(cx, cz);
+      }
+      lastT = t;
+      camX = cx;
+      camZ = cz;
+      draw(t, night);
+      mine.stats.carCalls = drawn.calls;
+      mine.stats.carTris = drawn.tris;
+      mine.stats.carMs = clock() - t0;
+    },
+  };
+}

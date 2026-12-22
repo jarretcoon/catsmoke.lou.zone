@@ -16,7 +16,7 @@
 // and the lane: stable, never creation order (plan section 0.2 rule 3).
 
 import { CURB_H, SIDEWALK_M } from './consts.ts';
-import { clipPolyline, miter } from './geom.ts';
+import { atT, clipPolyline, miter } from './geom.ts';
 import type { Piece } from './geom.ts';
 import { gather } from './build.ts';
 import { buildNet, heightsOf, isUnderground, primOf } from './network.ts';
@@ -73,10 +73,14 @@ export interface LifeLane {
   speed: number;
   y: number;
   density: number;
+  /** The road's height at each point, when it is not `y` all along (a ramp, a hump). */
+  ys?: number[];
 }
 export interface LifePaths {
   walkways: LifeWalkway[];
   lanes: LifeLane[];
+  /** The stretches of lane between those that are no path of their own (a ramp, or under MIN_PATH_M long): traffic drives over them (streaming/laneGraph.ts). */
+  gaps: LifeLane[];
 }
 
 /** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. */
@@ -111,6 +115,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
   const net = buildNet(ways, feats);
   const walkways: LifeWalkway[] = [];
   const lanes: LifeLane[] = [];
+  const gaps: LifeLane[] = [];
   for (const w of net.ways) {
     if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
     const pieces: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
@@ -139,7 +144,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
           if (hn < lo) lo = hn;
           if (hn > hi) hi = hn;
         }
-        if (hi - lo > MAX_RISE_M) continue;
+        const ramp = hi - lo > MAX_RISE_M;
         const mid = pts[Math.floor((nodeFrom + nodeTo) / 2)];
         const y = round3(input.ground.y(mid[0], mid[1]) + (lo + hi) / 2);
         const id = nodeFrom === 0 && nodeTo === pts.length - 1 ? base : `${base}@${nodeFrom}`;
@@ -156,16 +161,23 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         const speed = speedOf(w);
         const cars = carsPer100m(cls, speed);
         const laneAt = (i: number): number => -a + (i + 0.5) * laneW;
-        for (let k = 0; k < forward; k++) {
-          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, laneAt(k), false));
-          if (flat.length < 4 || lengthOf(flat) < MIN_PATH_M) continue;
-          lanes.push({ id: `${id}/lane+${k}`, kind: 'drive', points: flat.map(round3), width: round3(laneW), speed: round3(speed), y, density: cars });
-        }
-        for (let k = 0; k < back; k++) {
-          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, laneAt(n - 1 - k), true));
-          if (flat.length < 4 || lengthOf(flat) < MIN_PATH_M) continue;
-          lanes.push({ id: `${id}/lane-${k}`, kind: 'drive', points: flat.map(round3), width: round3(laneW), speed: round3(speed), y, density: cars });
-        }
+        // the road's height at each node of the run (the ribbon's own rule: the ground there plus the way's height)
+        const heights: number[] = [];
+        for (let i = nodeFrom; i <= nodeTo; i++) heights.push(round3(input.ground.y(pts[i][0], pts[i][1]) + atT(hsAll, piece.t[i])));
+        const back2front = [...heights].reverse();
+        const addLane = (name: string, o: number, reverse: boolean): void => {
+          const whole = offsetFlat(pts, ms, nodeFrom, nodeTo, o, reverse);
+          const flat = dedupe(whole);
+          const len = lengthOf(flat);
+          if (flat.length < 4 || len < 0.05) return;
+          const lane: LifeLane = { id: `${id}/${name}`, kind: 'drive', points: flat.map(round3), width: round3(laneW), speed: round3(speed), y, density: cars };
+          const ys = reverse ? back2front : heights;
+          if (flat.length === whole.length && ys.some((v) => Math.abs(v - y) > 0.02)) lane.ys = [...ys];
+          (ramp || len < MIN_PATH_M ? gaps : lanes).push(lane);
+        };
+        for (let k = 0; k < forward; k++) addLane(`lane+${k}`, laneAt(k), false);
+        for (let k = 0; k < back; k++) addLane(`lane-${k}`, laneAt(n - 1 - k), true);
+        if (ramp) continue; // no sidewalk climbs
         // sidewalks: the bands of bandsOf, curb side of each carriageway
         const sw = prim === 'P14' ? SIDEWALK_M * 2 : SIDEWALK_M;
         const people = PEOPLE[cls] ?? 1.5;
@@ -181,6 +193,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
     }
   }
   lanes.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  gaps.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   walkways.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
-  return { walkways, lanes };
+  return { walkways, lanes, gaps };
 }
