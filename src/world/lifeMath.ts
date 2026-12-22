@@ -42,9 +42,14 @@ export function yawMatrix(out: Float32Array, i: number, x: number, y: number, z:
 export const NEAR_M = 20;
 export const MID_M = 55;
 export const NEAR_MAX = 90;
+/** The few right beside the camera get the close-up body (faces in relief, jointed fingers, laced shoes): at most CLOSE_MAX within CLOSE_M. */
+export const CLOSE_M = 9;
+export const CLOSE_MAX = 12;
+export const LOD_CLOSE = 3;
 
-/** Which body a person `d2` (squared metres) from the camera gets: 0 near, 1 mid, 2 far; `nearUsed` people already have the near one. */
-export function bodyLod(d2: number, nearUsed: number): 0 | 1 | 2 {
+/** Which body a person `d2` (squared metres) from the camera gets: 3 close, 0 near, 1 mid, 2 far; `nearUsed` and `closeUsed` people already have those. */
+export function bodyLod(d2: number, nearUsed: number, closeUsed: number): 0 | 1 | 2 | 3 {
+  if (d2 < CLOSE_M * CLOSE_M && closeUsed < CLOSE_MAX) return LOD_CLOSE;
   return d2 < NEAR_M * NEAR_M && nearUsed < NEAR_MAX ? 0 : d2 < MID_M * MID_M ? 1 : 2;
 }
 

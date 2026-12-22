@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { checkLanes, checkWalkways } from '../../src/streaming/paths.ts';
 import { carSlots, walkerSlots } from '../../src/streaming/agents.ts';
-import { MIN_FADE, NEAR_MAX, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from '../../src/world/lifeMath.ts';
+import { CLOSE_MAX, LOD_CLOSE, MIN_FADE, NEAR_MAX, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from '../../src/world/lifeMath.ts';
 import { MIN_PATH_M, pathsOf } from '../../src/world/roadgen/paths.ts';
 import { SIDEWALK_M } from '../../src/world/roadgen/consts.ts';
 import { specsOf, buildNet, primOf } from '../../src/world/roadGen.ts';
@@ -49,14 +49,17 @@ test('the crowd shader numbers are the crowd\'s: stride per metre, strength by p
   assert.ok(MIN_FADE > 0 && MIN_FADE < 0.1);
 });
 
-test('bodyLod: near inside 20 m while the near body has room, mid to 55 m, far beyond', () => {
-  assert.equal(bodyLod(19.9 * 19.9, 0), 0);
-  assert.equal(bodyLod(20.1 * 20.1, 0), 1);
-  assert.equal(bodyLod(54.9 * 54.9, 0), 1);
-  assert.equal(bodyLod(55.1 * 55.1, 0), 2);
-  assert.equal(bodyLod(5 * 5, NEAR_MAX), 1, 'the near body is full: the next person in range gets the mid one');
-  assert.equal(bodyLod(5 * 5, NEAR_MAX - 1), 0);
-  assert.equal(bodyLod(0, 0), 0);
+test('bodyLod: close inside 9 m, near to 20 m while each body has room, mid to 55 m, far beyond', () => {
+  assert.equal(bodyLod(8.9 * 8.9, 0, 0), LOD_CLOSE);
+  assert.equal(bodyLod(9.1 * 9.1, 0, 0), 0);
+  assert.equal(bodyLod(5 * 5, 0, CLOSE_MAX), 0, 'the close body is full: the next person that near gets the near one');
+  assert.equal(bodyLod(19.9 * 19.9, 0, 0), 0);
+  assert.equal(bodyLod(20.1 * 20.1, 0, 0), 1);
+  assert.equal(bodyLod(54.9 * 54.9, 0, 0), 1);
+  assert.equal(bodyLod(55.1 * 55.1, 0, 0), 2);
+  assert.equal(bodyLod(12 * 12, NEAR_MAX, 0), 1, 'the near body is full: the next person in range gets the mid one');
+  assert.equal(bodyLod(12 * 12, NEAR_MAX - 1, 0), 0);
+  assert.equal(bodyLod(0, 0, 0), LOD_CLOSE);
 });
 
 test('busyOf and lifeMode: the graphics level fills the paths, the stress view fills every slot, ?life= picks the mode', () => {
