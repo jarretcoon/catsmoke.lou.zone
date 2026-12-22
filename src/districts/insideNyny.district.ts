@@ -18,7 +18,7 @@ const DOORS = [
 
 function casino(b: WorldBuilder): void {
   // no north door here: on the old map it led to the coaster's station
-  buildNynyCasino(b, { extraEntrances: [{ ...DOORS[1] }], bare: ['north', 'south', 'west', 'east'] });
+  buildNynyCasino(b, { indoors: true, extraEntrances: [{ ...DOORS[1] }], bare: ['north', 'south', 'west', 'east'] });
 }
 
 function doors(b: WorldBuilder): void {

@@ -9,8 +9,10 @@ import type { WorldBuilder } from '../world/builder';
 import { FrontCluster } from '../world/frontKit';
 import { A, FRONTS } from '../world/midStripPH';
 import { shopFront } from '../world/midStripFront';
+import { Kit } from '../world/interiorKit';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import { makePaverTexture } from '../world/textures';
+import { pottedPalm } from '../world/walkinKit';
 import { wayIn } from './insideKit.ts';
 
 /** The mall walk: its two rows of fronts, how high, where it opens into the court. */
@@ -47,7 +49,7 @@ function hall(b: WorldBuilder): void {
   wall(WEST - 0.05, WEST + 0.35, 508.9, 510, TOP);
   wall(WEST - 0.05, WEST + 0.35, 518, 519.1, TOP);
   wall(WEST - 0.05, WEST + 0.35, 510, 518, TOP, 4.7);
-  b.box((WEST + COURT.x0) / 2, TOP, 514, COURT.x0 - WEST + 0.2, 0.4, 11, white, false, false);
+  b.box((WEST + COURT.x0) / 2, TOP, 514, COURT.x0 - WEST + 0.2, 0.4, 11, white, false);
   for (const z of [NORTH + 0.35, SOUTH - 0.35]) b.box((WEST + COURT.x0) / 2, 5.75, z, COURT.x0 - WEST, 0.85, 0.7, cream, false, false);
   const cove = basic(0xffe9c4);
   for (const z of [NORTH + 0.72, SOUTH - 0.72]) b.add(mesh(new THREE.BoxGeometry(COURT.x0 - WEST - 1, 0.08, 0.05), cove, (WEST + COURT.x0) / 2, 5.9, z, false));
@@ -76,7 +78,7 @@ function hall(b: WorldBuilder): void {
     }
   }
   const sky = basic(0x3a5f96);
-  b.add(mesh(new THREE.BoxGeometry(x1 - x0 + 0.7, 0.3, z1 - z0 + 0.7), sky, (x0 + x1) / 2, h + 0.15, (z0 + z1) / 2, false));
+  b.add(mesh(new THREE.BoxGeometry(x1 - x0 + 0.7, 0.3, z1 - z0 + 0.7), sky, (x0 + x1) / 2, h + 0.15, (z0 + z1) / 2));
   b.add(neonSign('MIRACLE MILE SHOPS', '#f7f5ef', '#c8102e', 8, 1.3, undefined, 0.1), x1 - 0.06, 7.6, 514, -Math.PI / 2);
 
   // the pool with its jets, and every minute and a half a rain storm of twenty seconds over it
@@ -145,11 +147,18 @@ function hall(b: WorldBuilder): void {
     b.box(x, 0, z, along ? 0.6 : 1.9, 0.46, along ? 1.9 : 0.6, wood, false);
     b.seat({ kind: 'bench', x, y: 0, z, h: 0.46, yaw });
   };
+  const plants = new Kit();
   for (const x of [22, 34, 46, 58]) {
     b.box(x, 0, 514, 1.3, 0.6, 1.3, dark, true);
-    b.add(mesh(new THREE.SphereGeometry(0.85, 10, 7), green, x, 1.15, 514));
+    b.add(mesh(new THREE.BoxGeometry(1.15, 0.5, 1.15), green, x, 0.8, 514));
+    pottedPalm(plants, x, 514, 3.4, 0x5b4630);
     bench(x + 2.2, 514, 0);
   }
+  for (const [x, z] of [[68.2, 506.4], [68.2, 521.6], [85, 506.4], [85, 521.6]] as const) {
+    pottedPalm(plants, x, z, 4.6, 0x7a5a3a);
+    b.collider(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 0, 5, true);
+  }
+  plants.flush(b.root);
   bench(77, 507, 0);
   bench(77, 521, Math.PI);
   bench(84, 514, -Math.PI / 2);

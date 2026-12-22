@@ -9,7 +9,7 @@ import { buildMandalayWalkIn } from '../world/mandalayInterior';
 import { wayIn } from './insideKit.ts';
 
 function casino(b: WorldBuilder): void {
-  buildMandalayWalkIn(b, { entrance: { side: 'east', at: 662, width: 6 }, extraEntrances: [], guard: { kick: [-36, 662] }, tourists: [{ pts: [[-44, 662], [-66, 662], [-66, 690]], prop: 'camera' }, { pts: [[-76, 656], [-76, 662], [-56, 662]], prop: 'yard-drink' }] }, true);
+  buildMandalayWalkIn(b, { indoors: true, entrance: { side: 'east', at: 662, width: 6 }, extraEntrances: [], guard: { kick: [-36, 662] }, tourists: [{ pts: [[-44, 662], [-66, 662], [-66, 690]], prop: 'camera' }, { pts: [[-76, 656], [-76, 662], [-56, 662]], prop: 'yard-drink' }] }, true);
 }
 
 function door(b: WorldBuilder): void {

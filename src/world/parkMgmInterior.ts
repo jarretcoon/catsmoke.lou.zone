@@ -3,6 +3,7 @@ import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitSeat, usableDoor, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, pottedPalm } from './walkinKit';
@@ -174,7 +175,7 @@ function chesterfield(k: Kit, x: number, z: number, ry: number, len: number, lea
 
 // ---------------------------------------------------------------- build
 /** `southOpen`: the covered walk has a way out in its south wall, so no sconces hang there (src/districts/insideParkMgm.district.ts). */
-export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false): void {
+export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'park-mgm',
     casinoName: 'Park MGM',
@@ -221,6 +222,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false): void {
       { pts: [[-16, DOOR_Z], [-30, DOOR_Z], [-44, 330], [-56, 330]], prop: 'camera' },
       { pts: [[-16, 328], [-32, 326], [-38, 322]], prop: 'bag' },
     ],
+    ...o,
   });
   b.zone('Park MGM Casino', ix0, ix1, iz0, iz1);
   b.zone('The Library (Park MGM)', LIBRARY[0], LIBRARY[1], LIBRARY[2], LIBRARY[3]);

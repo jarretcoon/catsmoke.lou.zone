@@ -12,7 +12,7 @@ import { basic, mat, mesh, neonSign } from '../world/props';
 import { makeCarpetTexture } from '../world/textures';
 
 function casino(b: WorldBuilder): void {
-  buildParkMgmWalkIn(b, true);
+  buildParkMgmWalkIn(b, true, { indoors: true });
 }
 
 function walls(b: WorldBuilder): void {

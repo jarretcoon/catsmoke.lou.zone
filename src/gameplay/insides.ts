@@ -88,18 +88,18 @@ export const MGM_GRAND = row('inside-mgm', makeTurn({ from: [44, 414.7], to: [25
 ]);
 
 /** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */
-const gateSteps = (): OldRoom[] => {
+const gateSteps = (from: number, to: number, y0: number, solids?: 'solids'): OldRoom[] => {
   const steps: OldRoom[] = [];
-  for (let z = 441.6; z < 453; z += 0.5) {
+  for (let z = 441; z < 454; z += 0.5) {
     // the gate stands at x -37.5, z 447.1: `out` is how far a point is in front of it, `across` how far to its side
     let lo = Infinity;
     let hi = -Infinity;
     for (let x = -45; x < -30; x += 0.05) {
       const out = (x + 37.5 - (z + 0.25 - 447.1)) * Math.SQRT1_2;
       const across = (x + 37.5 + (z + 0.25 - 447.1)) * Math.SQRT1_2;
-      if (out > -1.4 && out < 1.95 && Math.abs(across) < 3.95) (lo = Math.min(lo, x)), (hi = Math.max(hi, x));
+      if (out > from && out < to && Math.abs(across) < 3.95) (lo = Math.min(lo, x)), (hi = Math.max(hi, x));
     }
-    if (hi > lo) steps.push([lo, hi, z, z + 0.5, 0.02, 5.45]);
+    if (hi > lo) steps.push([lo, hi, z, z + 0.5, y0, 5.45, solids]);
   }
   return steps;
 };
@@ -114,7 +114,8 @@ export const EXCALIBUR = row('inside-excalibur', makeTurn({ from: [-50, 472], to
   [-46.3, -34.4, 449.7, 462.9, -0.3, 7.6], // its end at the gate
   [-46.3, -40.2, 444.1, 449.8, -0.3, 7.6],
   [-40.3, -37.7, 446.8, 449.8, -0.3, 7.6],
-  ...gateSteps(),
+  ...gateSteps(-2.2, 1.95, 0.02),
+  ...gateSteps(1.9, 2.75, 0.42, 'solids'), // the corners of the gate's solid stick out over the planks
 ]);
 
 /**
@@ -129,9 +130,9 @@ export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: 
 
 /**
  * Shark Reef: its real place on the south side of Mandalay Bay, 0.25 miles behind the casino, in the building of the convention center beside it. The old
- * hall behind the north wall there (z 2905), its door by the row of palms.
+ * hall behind the north wall there (z 2904), its door by the row of palms.
  */
-export const SHARK_REEF = row('inside-shark-reef', makeTurn({ from: [-64, 732], to: [-334, 2905.05] }), [
+export const SHARK_REEF = row('inside-shark-reef', makeTurn({ from: [-64, 732], to: [-334, 2904.1] }), [
   [-82.1, -45.9, 734.15, 752.1, -0.3, 7.9],
   [-67.4, -60.6, 732.1, 734.3, -0.3, 5.05], // the way in
   [-67.05, -60.95, 731.4, 732.4, 0.02, 4.6],
@@ -177,10 +178,10 @@ export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141
 ]);
 
 /**
- * The Miracle Mile Shops: from the Strip door beside the white drum with the red M (z 514) down the mall to the court with the rain show. New, so its
- * numbers are the true-size map's own.
+ * The Miracle Mile Shops: from the Strip door beside the white drum with the red M (z 516.5) down the mall to the court with the rain show. New: its
+ * own numbers are the true-size map's, 2.5 m north.
  */
-export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [11.15, 514], to: [11.15, 514] }), [
+export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [11.15, 514], to: [11.1, 516.5] }), [
   [15.9, 66.2, 508.4, 519.6, -0.3, 7.3],
   [65.9, 87.4, 503.6, 524.4, -0.3, 10.6],
   [11.45, 16.1, 509.4, 518.6, -0.3, 5.2], // the way in

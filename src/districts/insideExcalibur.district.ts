@@ -20,7 +20,7 @@ const TOP = 7;
 const HALL: ReadonlyArray<readonly [number, number]> = [[-34.7, 449.9], [-34.7, 462.6], [-40, 462.6], [-40, 471.4], [-63, 471.4], [-63, 452.6], [-46, 452.6], [-46, 444.3], [-40.3, 444.3]];
 
 function casino(b: WorldBuilder): void {
-  buildExcaliburCasino(b, { entrance: { side: 'north', at: DOOR_X, width: 8 }, bare: ['east', 'west', 'south', 'north'], guard: { kick: [-32, 441.6] } });
+  buildExcaliburCasino(b, { indoors: true, entrance: { side: 'north', at: DOOR_X, width: 8 }, bare: ['east', 'west', 'south', 'north'], guard: { kick: [-32, 441.6] } });
 }
 
 function hall(b: WorldBuilder): void {
@@ -147,14 +147,14 @@ function hall(b: WorldBuilder): void {
   // the drawbridge lies 0.4 m higher than the hall's floor: a stone slope over the gate's sill, two low steps under it for Lou
   const sill = new THREE.BufferGeometry();
   const corner = (u: number, out: number, y: number): number[] => { const [x, z] = across(u, out); return [x, y, z]; };
-  sill.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-4, 2.35, 0.415), ...corner(4, 2.35, 0.415), ...corner(4, 0.2, 0.034), ...corner(-4, 0.2, 0.034)], 3));
-  sill.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 2, 0.6, 0, 0.6], 2));
-  sill.setIndex([0, 2, 1, 0, 3, 2]);
+  sill.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-4.05, 2.6, 0.415), ...corner(4.05, 2.6, 0.415), ...corner(4.05, 1.5, 0.415), ...corner(-4.05, 1.5, 0.415), ...corner(4.05, 0, 0.034), ...corner(-4.05, 0, 0.034)], 3));
+  sill.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 2, 0.3, 0, 0.3, 2, 0.7, 0, 0.7], 2));
+  sill.setIndex([0, 2, 1, 0, 3, 2, 3, 4, 2, 3, 5, 4]);
   sill.computeVertexNormals();
   const slope = new THREE.Mesh(sill, new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.95, side: THREE.DoubleSide }));
   slope.receiveShadow = true;
   b.add(slope);
-  for (const [out, h] of [[0.75, 0.13], [1.2, 0.27]] as const) for (let u = -3.2; u <= 3.2; u += 0.8) {
+  for (const [out, h] of [[0.55, 0.13], [1.05, 0.27]] as const) for (let u = -3.2; u <= 3.2; u += 0.8) {
     const [x, z] = across(u, out);
     b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, h, false);
   }

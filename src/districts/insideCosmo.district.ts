@@ -13,7 +13,7 @@ import { wayIn } from './insideKit.ts';
 const CEILING = 8.5;
 
 function casino(b: WorldBuilder): void {
-  buildCosmoCasino(b, { height: 9.1, bare: ['north', 'south', 'west', 'east'] }, CEILING);
+  buildCosmoCasino(b, { indoors: true, height: 9.1, bare: ['north', 'south', 'west', 'east'] }, CEILING);
 }
 
 function extras(b: WorldBuilder): void {

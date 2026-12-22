@@ -5,7 +5,7 @@ import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
-import { mat } from '../world/props';
+import { mat, neonSign } from '../world/props';
 import { buildSharkReefWalkIn } from '../world/sharkReefInterior';
 import { wayIn } from './insideKit.ts';
 
@@ -27,6 +27,8 @@ function shell(b: WorldBuilder): void {
 function door(b: WorldBuilder): void {
   wayIn(b, { side: 'north', outer: 732.05, inner: 735, at: -64, width: 6, height: 4.7, wall: 0x2b4048, ceiling: 0x2a5a66, trim: 0xc8a850, carpet: ['#14303c', '#1f8a9a', '#0b2a34'], name: { text: 'SHARK REEF', sub: 'AQUARIUM AT MANDALAY BAY', bg: '#0b2a34', fg: '#e8f6f8' } });
   b.light(0x7fe0f0, 12, 14, -64, 3.8, 733.6, 0.9);
+  // the building has no other door on this side: its name stands over this one
+  b.add(neonSign('SHARK REEF AQUARIUM', '#0b2a34', '#8fe9f4', 8, 1.2, undefined, 0.1), -64, 5.6, 731.95, Math.PI);
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {

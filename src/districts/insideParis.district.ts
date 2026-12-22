@@ -10,7 +10,7 @@ import { wayIn } from './insideKit.ts';
 
 function casino(b: WorldBuilder): void {
   // its west door is open here; the old south door led to the drive, a wall now
-  buildParisCasino(b, { entranceBlocked: undefined, extraEntrances: [], bare: ['north', 'south', 'west', 'east'] });
+  buildParisCasino(b, { indoors: true, entranceBlocked: undefined, extraEntrances: [], bare: ['north', 'south', 'west', 'east'] });
 }
 
 function door(b: WorldBuilder): void {

@@ -14,7 +14,7 @@ import { wayIn } from './insideKit.ts';
 
 function casino(b: WorldBuilder): void {
   // no south door here: on the old map it led to Tropicana Avenue, a wall away; the true building goes on there
-  buildMgmCasino(b, { extraEntrances: [], bare: ['north', 'south', 'west', 'east'] });
+  buildMgmCasino(b, { indoors: true, extraEntrances: [], bare: ['north', 'south', 'west', 'east'] });
 }
 
 function rotunda(b: WorldBuilder): void {

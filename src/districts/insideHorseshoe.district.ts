@@ -9,7 +9,7 @@ import { buildHorseshoeCasino } from '../world/eastSide';
 import { wayIn } from './insideKit.ts';
 
 function casino(b: WorldBuilder): void {
-  buildHorseshoeCasino(b, { bare: ['north', 'south', 'west', 'east'] });
+  buildHorseshoeCasino(b, { indoors: true, bare: ['north', 'south', 'west', 'east'] });
 }
 
 function door(b: WorldBuilder): void {
