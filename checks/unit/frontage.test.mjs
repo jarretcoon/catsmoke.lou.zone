@@ -79,6 +79,9 @@ test('F3 footprint boxes: a compass rectangle is one box, a courtyard stays open
       assert.ok(gap <= 1.1, `wall point ${x.toFixed(1)}, ${z.toFixed(1)} is ${gap.toFixed(2)} m from the nearest box`);
     }
   }
+  // a wall that leans a little from strip to strip (a building along the slanted Boulevard) never gets one long box that stands out over the sidewalk
+  const slant = [[20, 0], [40, 0], [40, 60], [0, 60]];
+  for (const [x0, , z0, z1] of footprintBoxes({ o: slant, h: [] }, 3, 1)) assert.ok(20 - z0 / 3 - x0 < 2.1, `a box from z ${z0} to ${z1} begins at ${x0.toFixed(1)}, the wall is at ${(20 - z0 / 3).toFixed(1)} there`);
 });
 
 test('F4 archetypes: tags first, size second; height from the tag, then the floors, then the archetype (and it says which)', () => {

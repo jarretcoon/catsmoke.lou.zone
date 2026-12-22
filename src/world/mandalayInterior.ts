@@ -4,6 +4,7 @@ import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { facadeMaterial } from './buildings';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, chandelier, glowMat, vcMat, type DressLook, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, drumPendant, flowerBed, flowerTex, floorRect, gateOf, islandBar, lightPool, paintMarble, pile, pottedPalm, storefront, wrapDraw } from './walkinKit';
@@ -259,7 +260,8 @@ function ornateRail(k: Kit, x: number, z: number, ry: number, L: number): void {
 }
 
 // ---------------------------------------------------------------- build
-export function buildMandalayWalkIn(b: WorldBuilder): void {
+/** `o` changes its shell; `inside` leaves out what the old map hangs on its outer walls (the true-size map: src/districts/insideMandalay.district.ts). */
+export function buildMandalayWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}, inside = false): void {
   buildCasinoFloor(b, {
     id: 'mandalay',
     casinoName: 'Mandalay Bay',
@@ -309,9 +311,10 @@ export function buildMandalayWalkIn(b: WorldBuilder): void {
       { pts: [[-40, EAST_Z], [-66, EAST_Z], [-66, 702]], prop: 'camera' },
       { pts: [[-76, 644], [-76, EAST_Z], [-56, EAST_Z]], prop: 'yard-drink' },
     ],
+    ...o,
   });
   // outside: the old base's warm window grid on every face (the tower stands on top), skipping the doors
-  {
+  if (!inside) {
     const fm = facadeMaterial(b, { wall: '#c9a26a', mullion: '#e8c98a', glass: '#3a2a18', lit: '#ffd9a0', cols: 6, rows: 3, style: 1, seed: 411 }, 50, 12);
     const face = (x: number, z: number, len: number, ry: number) => {
       if (len < 0.5) return;

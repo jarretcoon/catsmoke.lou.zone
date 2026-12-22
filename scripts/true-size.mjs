@@ -13,6 +13,7 @@ export const TRUE_SIZE_PATHS = [
   /^README\.md$/,
   /^src\/world\/realBuildings[^/]*(\/|$)/,
   /^data\/osm\//,
+  /^data\/street\//,
   /^checks\/rebuild-lab\//,
   /^checks\/unit\//,
   /^checks\/real-map\.json$/,

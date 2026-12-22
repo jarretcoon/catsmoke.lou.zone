@@ -210,7 +210,42 @@ function arrowMesh(b: WorldBuilder, len: number, thick: number): THREE.Mesh {
   return new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: false }), m);
 }
 
-export function inNOutFront(b: WorldBuilder, k: Kit): void {
+/**
+ * The real arrow: a long bar from a sharp elbow to the head, and a short leg that runs down behind the name and comes out under it. Orange-yellow metal with
+ * three rows of bulbs. Lies in the z = 0 plane, `len` metres from elbow to tip, head toward +x; (0, 0) is where the leg meets the top of the name, which is `name` tall.
+ */
+function bentArrow(b: WorldBuilder, len: number, name: number): THREE.Group {
+  const s = len / 0.91;
+  const at = (x: number, y: number): THREE.Vector2 => new THREE.Vector2((x - 0.26) * s, (0.28 - y) * s);
+  const bar = [at(0.022, 0.0), at(0.9, 0.163), at(0.905, 0.095), at(0.972, 0.203), at(0.868, 0.292), at(0.886, 0.223), at(0.262, 0.14), at(0.333, 0.28), at(0.19, 0.28)];
+  const low = [at(0.352, 0.28), at(0.455, 0.28), at(0.5, 0.36), at(0.41, 0.36)].map((p) => p.add(new THREE.Vector2(0, -name)));
+  const g = new THREE.Group();
+  const face = new THREE.MeshStandardMaterial({ color: 0xf09a1a, emissive: 0xe07800, emissiveIntensity: 0.05, roughness: 0.5 });
+  b.nightGlow(face, 0.05, 0.4);
+  for (const pts of [bar, low]) g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.16, bevelEnabled: false }), face));
+  // bulbs in rows along the bar, the leg and the head
+  const spots: THREE.Vector2[] = [];
+  const row = (p: THREE.Vector2, q: THREE.Vector2): void => {
+    const n = Math.max(1, Math.round(p.distanceTo(q) / 0.13));
+    for (let i = 0; i <= n; i++) spots.push(p.clone().lerp(q, i / n));
+  };
+  const between = (p: THREE.Vector2, q: THREE.Vector2, k: number): THREE.Vector2 => p.clone().lerp(q, k);
+  for (const k of [0.2, 0.5, 0.8]) {
+    row(between(at(0.055, 0.02), at(0.262, 0.14), k), between(bar[1], bar[5], k));
+    row(between(at(0.05, 0.045), at(0.262, 0.14), k), between(bar[8], bar[7], k));
+    row(between(low[0], low[1], k), between(low[3], low[2], k));
+  }
+  for (const k of [0.25, 0.5, 0.75]) row(between(bar[2], bar[4], k), between(between(bar[2], bar[4], k), bar[3], 0.72));
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd98a }), spots.length);
+  const m = new THREE.Matrix4();
+  spots.forEach((p, i) => bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y, 0.17)));
+  bulbs.computeBoundingSphere();
+  g.add(bulbs);
+  return g;
+}
+
+/** `real`: with the bent arrow of the real sign (the real-size map); the old map keeps its straight one. */
+export function inNOutFront(b: WorldBuilder, k: Kit, real = false): void {
   const stone = vcMat(0.88);
   const metal = vcMat(0.4, 0.5);
   const glass = vcMat(0.12, 0.35);
@@ -290,14 +325,21 @@ export function inNOutFront(b: WorldBuilder, k: Kit): void {
   b.add(mq, 100, 4.95, S - 0.62, Math.PI);
   k.box(metal, 0xd9dde3, 100, 4.95, S - 0.36, mw + 0.1, mh + 0.1, 0.5);
   for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) k.box(metal, 0xf4f4f6, 100 + sx * (mw / 2 + 0.18), 4.45 + i * 0.5, S - 0.5, 0.32, 0.1, 0.5); // the chrome fins at the ends
-  const arrow = arrowMesh(b, 4.2, 1.5);
-  arrow.rotation.set(0, Math.PI, 0.1); // pointing west, toward the Strip, slightly raised
-  arrow.position.set(101.6, 6.75, S - 0.5);
-  b.add(arrow);
-  const arrow2 = arrowMesh(b, 1.3, 0.8); // the little one under it, pointing down at the doors
-  arrow2.rotation.set(0, Math.PI, -Math.PI / 2 + 0.2);
-  arrow2.position.set(103.7, 3.9, S - 0.55);
-  b.add(arrow2);
+  if (real) {
+    const arrow = bentArrow(b, 5.6, mh + 0.12);
+    arrow.rotation.y = Math.PI; // the head toward the Strip
+    arrow.position.set(101.2, 4.95 + mh / 2 + 0.06, S - 0.36);
+    b.add(arrow);
+  } else {
+    const arrow = arrowMesh(b, 4.2, 1.5);
+    arrow.rotation.set(0, Math.PI, 0.1); // pointing west, toward the Strip, slightly raised
+    arrow.position.set(101.6, 6.75, S - 0.5);
+    b.add(arrow);
+    const arrow2 = arrowMesh(b, 1.3, 0.8); // the little one under it, pointing down at the doors
+    arrow2.rotation.set(0, Math.PI, -Math.PI / 2 + 0.2);
+    arrow2.position.set(103.7, 3.9, S - 0.55);
+    b.add(arrow2);
+  }
   for (const sx of [-1, 1]) {
     const blade = glowPlane(marqueeTex, 2.5, 0.96);
     blade.rotation.y = sx * Math.PI / 2;
