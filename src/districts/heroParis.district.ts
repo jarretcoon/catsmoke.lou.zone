@@ -12,6 +12,7 @@ import { buildEiffel } from './heroParisEiffel.ts';
 import { buildHotel } from './heroParisHotel.ts';
 import { buildFront } from './heroParisFront.ts';
 import { adopt } from './s1Welcome.ts';
+import { finishLeds } from './ledBoards.ts';
 import { clearing } from './laneClear.ts';
 
 const ID = 'hero-paris';
@@ -62,6 +63,7 @@ function* build(b: DistrictBuilder): Generator<string> {
   adopt(b, baked);
   // after the bake, which drops whatever is not a mesh
   b.root.add(...glow.build(b));
+  yield* finishLeds(b);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Paris district. */

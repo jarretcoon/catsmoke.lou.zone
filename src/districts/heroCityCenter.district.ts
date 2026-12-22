@@ -10,6 +10,9 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { TOWERS, type Skin } from './heroCityCenterFacts.ts';
 import { collector, edges, mat, picture, sign, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { finishLeds, led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 
 const ID = 'hero-citycenter';
 const SITE = { x0: -555, x1: -90, z0: 495, z1: 940 } as const;
@@ -92,33 +95,24 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
   }
 
   // ---- The Cosmopolitan: the video screen crowning the slim tower, the name along the slab, the marquee screens on the podium's Strip side
-  const screen = (e: Edge, y0: number, y1: number, m: THREE.Material) => {
+  // moving art rather than advertisements, as the hotel likes it
+  const art: LedPage[] = [
+    show({ bg: ['#1a0f5c', '#6a2bd0', '#0a5f6a'], art: 'bloom', ink: '#ff9ad8', head: ['THE', 'CHANDELIER'], font: SERIF, move: 'flow', change: 'iris' }),
+    show({ bg: ['#8a1420', '#25040a'], art: 'ball', ink: '#ffd0b0', head: ['MARQUEE'], sub: 'NIGHTCLUB', move: 'sparkle', change: 'blocks' }),
+    show({ bg: ['#0a6a8a', '#0a1f4a'], art: 'dancers', ink: '#a8f0ff', head: ['THE CHELSEA'], sub: 'LIVE ON STAGE', move: 'water', change: 'push' }),
+  ];
+  const screen = (e: Edge, y0: number, y1: number) => {
     const out: (p: Pt) => Pt = (p) => [p[0] + e.n[0] * 0.3, p[1] + e.n[1] * 0.3];
-    c.put(wall(out(e.p), out(e.q), y0, y1, e.n, 0, 1, 0, 1), m, false);
+    led(b, { w: e.len, h: y1 - y0, px: Math.min(18, 1000 / e.len), hold: 8, pages: art }).on(wall(out(e.p), out(e.q), y0, y1, e.n, 0, 1, 0, 1));
   };
-  const art = (g: Ctx) => {
-    const grad = g.createLinearGradient(0, 0, 256, 96);
-    grad.addColorStop(0, '#1a0f5c');
-    grad.addColorStop(0.5, '#6a2bd0');
-    grad.addColorStop(1, '#10c0b0');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 256, 96);
-    g.fillStyle = '#f0e8ff';
-    g.font = 'italic bold 72px Georgia';
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText('C', 64, 50);
-  };
-  const video = picture(b, 256, 96, art);
-  const led = mat(b, { map: video, emissiveMap: video, emissive: 0xffffff, roughness: 0.5 }, 1.1, true);
   const slim = local('way/134795273', 0);
   for (const d of [[0, -1], [1, 0]] as Pt[]) {
     const e = facing(slim, d);
-    if (e) screen(e, 172, 184, led);
+    if (e) screen(e, 172, 184);
   }
   const marquee = facing(local('way/472669744', 0), [1, 0]);
   if (marquee) {
-    screen(marquee, 12, 34, led);
+    screen(marquee, 12, 34);
     const [x, z] = mid(marquee);
     sign(b, 'THE COSMOPOLITAN', x + marquee.n[0] * 0.2, 40, z + marquee.n[1] * 0.2, marquee.n, Math.min(30, marquee.len), 4, { day: '#10141c', night: '#f4f0ff' });
   }
@@ -137,6 +131,7 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
     sign(b, 'VDARA', x, 156, z, vdara.n, 20, 4.5, { day: '#f8fafc', night: '#ffffff', tall: true });
   }
   c.done(b);
+  yield* finishLeds(b);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one district. */
@@ -155,7 +150,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM },
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 12000, geometryMB: 0.5, canvasMB: 3 },
+    estimate: { vertices: 12000, geometryMB: 0.5, canvasMB: 11.5 },
     build: function* (b) {
       yield* buildCityCenter(b, rings);
       yield* clear.keepClear(b);
