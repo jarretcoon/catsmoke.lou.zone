@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import * as R from '../../src/world/realScale.ts';
-import { clipAcross } from '../../src/districts/stripClip.ts';
+import { carriageway, clipAcross } from '../../src/districts/stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
@@ -50,7 +50,7 @@ test('every traffic lane has asphalt under it and nothing paved over it', () => 
     const chunks = [{ id: 'south', chunks: localChunks(tile, sets) }];
     const args = { sets: chunks, cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } };
     const d = clipAcross(buildDistrict({ id: tile.id, ...args, origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 } }));
-    const road = surfaces(d, (m) => m === 'shoulder' || m === 'deck' || m.startsWith('road/'));
+    const road = surfaces(d, carriageway); // 'corner' is the plain asphalt of curb returns and of junctions, which have no paint
     const over = surfaces(d, (m) => m === 'median' || m === 'sidewalk');
     for (const lane of pathsOf(args).lanes) {
       for (let i = 0; i + 3 < lane.points.length; i += 2) {
