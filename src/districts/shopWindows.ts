@@ -32,11 +32,13 @@ const PALETTE: Record<Goods, readonly number[]> = {
   gifts: [0xd23a34, 0x2f7fc0, 0xf0b93a, 0x3a9a6a, 0xe57aa8, 0xf4efe4, 0x7a4fb0, 0xf08a3a, 0x24262c],
   jewels: [0xf6eeec, 0xf0d5d2, 0xe9c7c4, 0xffffff],
 };
+/** The one on the stand in front is never white on white. */
+const SHOWN = [0xe0482e, 0x2f6fd0, 0xf0b030, 0x3f9a5a, 0xe57aa8];
 const WALLS: Record<Goods, [wall: number, floor: number, shelf: number]> = {
-  shoes: [0x8d939b, 0x54575c, 0xf0f1f2],
-  clothes: [0xcdb594, 0x8a6a4a, 0x2b2622],
-  gifts: [0xe8e2d4, 0xb9a88c, 0xf7f5ef],
-  jewels: [0xf3dedb, 0xcdb6b2, 0xffffff],
+  shoes: [0x6b7079, 0x3f4247, 0xf0f1f2],
+  clothes: [0xa98d69, 0x6e5138, 0x2b2622],
+  gifts: [0xbfb49c, 0x8d7a5e, 0xf7f5ef],
+  jewels: [0xe3b9b8, 0xb99591, 0xffffff],
 };
 
 const paint = (g: THREE.BufferGeometry, c: number): THREE.BufferGeometry => {
@@ -154,7 +156,7 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
     const pane = f.at((left + right) / 2, 0.1);
     panes.push(new THREE.PlaneGeometry(right - left, y1 - y0).rotateY(yaw).translate(pane[0], (y0 + y1) / 2, pane[1]));
 
-    const tops = Math.min(y1 - 0.45, y0 + 3.4);
+    const tops = Math.min(y1 - 0.45, y0 + 5);
     if (goods === 'shoes') {
       // shelves up the back wall, a shoe a foot; cartons stacked under them; now and then one on a stand at the glass
       const step = 0.42;
@@ -173,10 +175,9 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
       for (let u = u0 + 0.9; u < u1 - 0.6; u += 1.5) {
         if (!clear(u, 1.5)) continue;
         const high = 0.35 + 0.25 * Math.floor(next() * 3);
-        box(0xf2f3f4, u - 0.24, u + 0.24, y0, y0 + high, -0.62, -0.2);
-        const c = any();
-        put('upper', u, y0 + high, -0.4, -0.5, c, 1.25);
-        put('sole', u, y0 + high, -0.4, -0.5, 0xffffff, 1.25);
+        box(0x2a2c31, u - 0.3, u + 0.3, y0, y0 + high, -0.62, -0.18);
+        put('upper', u, y0 + high, -0.4, -0.5, SHOWN[Math.floor(next() * SHOWN.length)], 1.7);
+        put('sole', u, y0 + high, -0.4, -0.5, 0xffffff, 1.7);
       }
     } else if (goods === 'clothes') {
       // a rail along the back with shirts edge on to the glass, folded ones on the shelf over it, mannequins in front
@@ -184,6 +185,11 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
       for (let u = u0 + 0.35; u < u1 - 0.3; u += 0.15) put('shirt', u, y0 + 1.7, -DEEP + 0.32, 1.25 + next() * 0.25);
       box(0xe9dcc4, u0 + 0.15, u1 - 0.15, y0 + 2.05, y0 + 2.09, -DEEP, -DEEP + 0.36);
       for (let u = u0 + 0.4; u < u1 - 0.3; u += 0.46) for (let n = 0, c = any(); n < 3; n++) put('carton', u, y0 + 2.09 + n * 0.07, -DEEP + 0.18, 0, c, 0.62);
+      if (y1 - y0 > 4) {
+        // the wall goes on up: a second rail
+        box(shelf, u0 + 0.15, u1 - 0.15, y0 + 3.42, y0 + 3.45, -DEEP + 0.3, -DEEP + 0.33);
+        for (let u = u0 + 0.35; u < u1 - 0.3; u += 0.17) put('shirt', u, y0 + 3.4, -DEEP + 0.32, 1.25 + next() * 0.25);
+      }
       let n = 0;
       for (let u = u0 + 0.8; u < u1 - 0.5; u += 1.35, n++) {
         if (!clear(u, 1.45)) continue;
@@ -204,8 +210,13 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
     } else {
       // steps of pale cloth with little stands on them
       for (const [n, h] of [0.75, 0.95, 1.15].entries()) {
-        box(0xf8ebe9, u0 + 0.1, u1 - 0.1, y0, y0 + h, -0.55 - n * 0.32, -0.23 - n * 0.32);
-        for (let u = u0 + 0.35; u < u1 - 0.3; u += 0.3) if (clear(u, 1.25)) put('jewel', u, y0 + h, -0.39 - n * 0.32, 0, 0xffffff, 1.3);
+        box(0xf8ebe9, u0 + 0.1, u1 - 0.1, y0, y0 + h, -0.58 - n * 0.38, -0.2 - n * 0.38);
+        for (let u = u0 + 0.35; u < u1 - 0.3; u += 0.26) if (clear(u, 1.25) || n === 2) put('jewel', u, y0 + h, -0.39 - n * 0.38, 0, 0xffffff, 1.9);
+      }
+      // gift boxes on the wall over them
+      for (const h of [1.65, 2.1, 2.55]) {
+        box(shelf, u0 + 0.1, u1 - 0.1, y0 + h - 0.03, y0 + h, -DEEP, -DEEP + 0.3);
+        for (let u = u0 + 0.35; u < u1 - 0.3; u += 0.42) put('carton', u, y0 + h, -DEEP + 0.17, 0, [0xffffff, 0xf2a9b4, 0xd9657a][Math.floor(next() * 3)], 0.8);
       }
     }
   }
@@ -215,7 +226,7 @@ export function shopWindows(b: DistrictBuilder, bays: readonly Bay[], flat: THRE
   group.userData = { bays, flat };
   // (kept out of the district's one-mesh-a-material bake: these come and go)
   flat.userData.dynamic = true;
-  const own = lamplit(b, 0.35, 0.85);
+  const own = lamplit(b, 0.3, 0.5);
   const fixed = (g: THREE.BufferGeometry, m: THREE.Material) => {
     const o = new THREE.Mesh(b.res.geometry(g), m);
     o.castShadow = false;

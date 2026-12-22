@@ -300,6 +300,13 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   const shop = (f: Front, u0: number, u1: number, y0: number, y1: number, d: number, goods: Goods, w: number, doors: readonly number[] = [], mitre?: Bay['mitre']) => {
     glass(f, u0, u1, y0, y1, d, room[goods], w, k.street);
     k.bays.push({ f, u0, u1, y0, y1, goods, doors, mitre });
+    // the bars that hold the panes: one about every two metres and one over the doors
+    const n = Math.max(1, Math.round((u1 - u0) / 2.1));
+    for (let i = 0; i <= n; i++) {
+      const at = u0 + ((u1 - u0) * i) / n;
+      if (doors.every((q) => Math.abs(q - at) > 1.2)) f.box(mat.black, at - 0.035, at + 0.035, y0, y1, 0.03, 0.17);
+    }
+    if (y1 - y0 > 3.6) f.box(mat.black, u0, u1, 3.04, 3.11, 0.03, 0.16);
   };
   const lightbox = (f: Front, u: number, y0: number, y1: number, d = 0.75) => {
     f.box(mat.black, u - 0.42, u + 0.42, y0 - 0.08, y1 + 0.08, d - 0.3, d - 0.04);

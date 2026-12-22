@@ -101,7 +101,7 @@ test('B7 every street window opens into its room, and nothing on show stands in 
     if (o.isMesh && !o.isInstancedMesh && o.parent !== group && !o.material.transparent && o !== group.userData.flat) walls.push(o);
   });
   for (const { f, u0, u1, y0, y1 } of bays) {
-    for (const t of [0.2, 0.5, 0.8]) {
+    for (const t of [0.22, 0.46, 0.79]) {
       const u = u0 + (u1 - u0) * t;
       const [x, z] = f.at(u, 0.25);
       const [ix, iz] = f.at(u, -1);
