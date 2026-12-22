@@ -23,7 +23,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, clipAcross, curbLamps, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -132,7 +132,11 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     if (at && (e.kind === 'pole' || e.kind === 'signal') && blocked(at[0], at[2])) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
   }
   const cleared = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), generated);
-  const roads = withoutGatesIn(cleared, blocked);
+  const standing = withoutGatesIn(cleared, blocked);
+  // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
+  const near = localChunks(tile, sets);
+  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
+  const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
@@ -190,8 +194,6 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  const near = localChunks(tile, sets);
-  const spots = curbSpots(roads, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
   plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), cx, cz);
   yield 'street';
 

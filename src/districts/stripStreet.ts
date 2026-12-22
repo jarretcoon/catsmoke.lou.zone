@@ -8,7 +8,7 @@ import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { hash32 } from '../world/hash.ts';
 import type { Rect } from './s1Median.ts';
-import { BRIDGE_SETS } from './stripBridges.ts';
+import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */
 export interface CurbSpot {
@@ -252,6 +252,39 @@ export interface Lamp {
   at: [number, number, number];
   head: [number, number, number];
   height: number;
+  /** A curb lamp of this file's own: it needs its solid (the generator's poles have theirs). */
+  solid: boolean;
+}
+
+/** A curb lamp every LAMP_EVERY curb points (36 m), this high. */
+const LAMP_EVERY = 30;
+const LAMP_H = 10.5;
+
+/**
+ * Lamps along the curbs, behind the bollards, their arms over the road: the generator stands its lamps in the median, where on a paired road most
+ * land in the other side's lane and are left out, so long stretches had none. As entities for the generator's furniture (which gives them their glow,
+ * light and pool of light on the road); `lamps` then draws them. None beside or under a footbridge deck.
+ */
+export function curbLamps(spots: readonly CurbSpot[], ox: number, oz: number): District['entities'] {
+  return spots
+    .filter((s) => s.post && s.w >= 1.6 && s.k % LAMP_EVERY === LAMP_EVERY / 2)
+    .filter((s) => !BRIDGE_SETS.some((set) => set.decks.some((d) => inSpan(s.x + ox, s.z + oz, { ...d, w: d.w + 6 }))))
+    .map((s) => {
+      const x = s.x + ox + s.nx * 0.9;
+      const z = s.z + oz + s.nz * 0.9;
+      return {
+        id: `${s.run}/curblamp#${s.k}`,
+        kind: 'pole',
+        prim: 'P16',
+        role: 'solid',
+        lit: true,
+        curb: true,
+        height: LAMP_H,
+        yaw: Math.atan2(s.uz, s.ux),
+        lamp: [x - s.nx * 2.6, s.y + LAMP_H - 0.45, z - s.nz * 2.6],
+        at: [x, s.y, z],
+      } as District['entities'][number];
+    });
 }
 
 /** Where the generator stood its street lamps: plantStreet draws them again, in place of its square-armed ones. */
@@ -261,7 +294,7 @@ export function lamps(d: District, ox: number, oz: number): Lamp[] {
     .map((e) => {
       const at = e.at as [number, number, number];
       const head = e.lamp as [number, number, number];
-      return { at: [at[0] - ox, at[1], at[2] - oz], head: [head[0] - ox, head[1], head[2] - oz], height: e.height as number };
+      return { at: [at[0] - ox, at[1], at[2] - oz], head: [head[0] - ox, head[1], head[2] - oz], height: e.height as number, solid: !!e.curb };
     });
 }
 
@@ -373,6 +406,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     mg.beam(zinc, p(0.45, h - 0.18), p(0.95, h - 0.33), 0.07, 6, 0.06);
     mg.box(zinc, hx, hy + 0.14, hz, 0.42, 0.16, 0.85, Math.atan2(hx - x, hz - z));
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
+    if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
   }
 
   const faces = new Map<string, THREE.Material>();
