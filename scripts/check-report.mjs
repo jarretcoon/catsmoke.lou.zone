@@ -66,6 +66,49 @@ export function usableProblems(usable, baseline) {
   return { failures, warnings };
 }
 
+/** What may only go up on the true-size map, and what may only go down. The vertices are its cost: shown, not held. */
+const REAL_UP = ['shops', 'games', 'seats', 'stools', 'rides', 'restaurants', 'cigarettes', 'water', 'people', 'performers', 'guards', 'props', 'usable'];
+/** The same things on the old, squeezed map (counted 2026-12-22): what the true-size map has to reach before it takes over. */
+const OLD_MAP = { shops: 604, games: 368, seats: 502, stools: 1106, rides: 121, restaurants: 5, cigarettes: 144, water: 53, people: 276, performers: 45, guards: 25, props: 170 };
+
+/** Every place's numbers added up. */
+export function realMapTotal(places) {
+  const total = {};
+  for (const p of Object.values(places ?? {})) for (const [k, v] of Object.entries(p)) total[k] = (total[k] ?? 0) + v;
+  return total;
+}
+
+/** The scoreboard: each kind on the true-size map against the old map. */
+export function realMapScoreboard(places) {
+  const now = realMapTotal(places);
+  const rows = Object.entries(OLD_MAP).map(([k, old]) => [k, fmt(old), fmt(now[k] ?? 0), `${Math.floor((100 * (now[k] ?? 0)) / old)}%`]);
+  const table = [['', 'old map', 'new map', 'done'], ...rows];
+  return table.map(([k, ...cells]) => k.padEnd(13) + cells.map((c) => c.padStart(9)).join(''));
+}
+
+/**
+ * The true-size map's count (src/gameplay/parity.ts): `counts` is what the game reported, `baseline` is checks/real-map.json. The whole map may have more of
+ * everything than the baseline, never less, and never more things that look usable and do not work.
+ */
+export function realMapProblems(counts, baseline) {
+  const failures = [];
+  const warnings = [];
+  const now = realMapTotal(counts?.places);
+  const was = realMapTotal(baseline?.places);
+  const how = 'node scripts/real-map-counts.mjs --write (after bun run build:check)';
+  for (const k of REAL_UP) {
+    const [a, b] = [now[k] ?? 0, was[k] ?? 0];
+    if (a < b) failures.push(`Real-size map: ${k} went down to ${fmt(a)} from ${fmt(b)} (checks/real-map.json). The new map may only gain things to do; if one was taken out on purpose, run ${how} and say why in the PR.`);
+    else if (a > b) warnings.push(`Real-size map: ${k} went up to ${fmt(a)} from ${fmt(b)}: run ${how} so it stays that way.`);
+  }
+  const dead = now.dead ?? 0;
+  if (dead > (was.dead ?? 0)) {
+    const at = (counts.dead ?? []).slice(0, 5).map((d) => `${d.kind} in ${d.place} at (${d.at.join(', ')})`).join('; ');
+    failures.push(`Real-size map: ${fmt(dead)} things look usable and do not work, ${fmt(was.dead ?? 0)} allowed (${at}).`);
+  }
+  return { failures, warnings };
+}
+
 function textureLine(t) {
   const redraw = `${fmt(t.verified)} canvas pictures redraw as drawn${t.minorDiffs ? ` (${fmt(t.minorDiffs)} with a few anti-aliasing pixels apart)` : ''}`;
   const loss = t.differing == null ? '' : `; after a lost graphics context ${fmt(t.restored)} of ${fmt(t.held)} held-back pictures (${fmt(t.heldMB, 0)} MB) were drawn again in slices of at most ${fmt(t.worstSliceMs, 0)} ms and the same view differs in ${fmt(t.differing)} of ${fmt(t.of)} pixels`;
