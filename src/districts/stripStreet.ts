@@ -12,6 +12,7 @@ import type { Rect } from './s1Median.ts';
 import type { Solid } from '../world/resortFronts.ts';
 import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
 import { leafBlob } from './leafBlob.ts';
+import { carriageway, roadGrid } from './stripClip.ts';
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */
 export interface CurbSpot {
@@ -45,88 +46,6 @@ const RAIL_R = 34;
 
 const BOULEVARD = /las vegas boulevard/i;
 const CROSS = /(tropicana|harmon|flamingo|spring mountain|sands|desert inn|d\.i\.|park) /i;
-
-const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m.startsWith('road/');
-
-/** Whether a district-local point is on one of the surfaces `take` accepts: the generator's own triangles, filed in squares so that a few thousand
- *  questions a tile cost a few milliseconds. */
-function roadGrid(d: District, take: (material: string) => boolean): (x: number, z: number) => boolean {
-  const CELL = 6;
-  const cells = new Map<number, number[][]>();
-  const key = (i: number, j: number) => i * 4096 + j;
-  for (const p of d.parts) {
-    if (!take(p.material)) continue;
-    const v = p.positions;
-    const ix = p.indices;
-    for (let n = 0; n + 2 < ix.length; n += 3) {
-      const t = [0, 1, 2].flatMap((c) => [v[ix[n + c] * 3], v[ix[n + c] * 3 + 2]]);
-      for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++)
-        for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
-          const list = cells.get(key(i, j));
-          if (list) list.push(t);
-          else cells.set(key(i, j), [t]);
-        }
-    }
-  }
-  return (x, z) =>
-    !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some(([ax, az, bx, bz, cx, cz]) => {
-      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
-      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
-      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    });
-}
-
-/** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
-const CUT = 0.8;
-const INSIDE = 0.3;
-
-/** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
- *  Boulevard at every crossing. The generator sweeps each of them as a strip (two vertices a section), so it is cut straight across. Only the
- *  drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
-export function clipAcross(d: District): District {
-  const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
-    on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
-  const onCar = inside(roadGrid(d, carriageway));
-  const onCarOrMedian = inside(roadGrid(d, (m) => m === 'median' || carriageway(m))); // a walk stops at a median too
-  const parts = d.parts.map((p) => {
-    if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') return p;
-    const n = p.positions.length / 6;
-    if (!Number.isInteger(n) || p.indices.length !== (n - 1) * 6) return p; // not a two-vertex strip: drawn as it is
-    const gone = p.material === 'sidewalk' ? onCarOrMedian : onCar;
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const index: number[] = [];
-    let cut = false;
-    for (let q = 0; q + 6 <= p.indices.length; q += 6) {
-      const tris = Array.from(p.indices.subarray(q, q + 6));
-      const low = Math.min(...tris) - (Math.min(...tris) % 2); // the quad's first vertex: two of one section, two of the next
-      const at = (v: number, f: number, o: number, size: number, from: Float32Array) => from[(low + v) * size + o] * (1 - f) + from[(low + v + 2) * size + o] * f;
-      const len = Math.hypot(at(0, 1, 0, 3, p.positions) - at(0, 0, 0, 3, p.positions), at(0, 1, 2, 3, p.positions) - at(0, 0, 2, 3, p.positions));
-      const slices = Math.max(1, Math.ceil(len / CUT));
-      for (let k = 0; k < slices; k++) {
-        const f0 = k / slices;
-        const f1 = (k + 1) / slices;
-        const fm = (f0 + f1) / 2;
-        const x = (at(0, fm, 0, 3, p.positions) + at(1, fm, 0, 3, p.positions)) / 2;
-        const z = (at(0, fm, 2, 3, p.positions) + at(1, fm, 2, 3, p.positions)) / 2;
-        if (gone(x, z)) {
-          cut = true;
-          continue;
-        }
-        // the slice keeps the quad's own winding
-        const base = pos.length / 3;
-        for (const [v, f] of [[0, f0], [1, f0], [0, f1], [1, f1]]) {
-          pos.push(at(v, f, 0, 3, p.positions), at(v, f, 1, 3, p.positions), at(v, f, 2, 3, p.positions));
-          uv.push(at(v, f, 0, 2, p.uvs), at(v, f, 1, 2, p.uvs));
-        }
-        for (const i of tris) index.push(base + i - low);
-      }
-    }
-    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p;
-  });
-  return { ...d, parts: parts.filter((p) => p.indices.length) };
-}
 
 /** The curbs of the Boulevard and its big cross streets: the right-hand edge of a one-way carriageway, both edges of a two-way road. */
 export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {
@@ -348,6 +267,66 @@ export interface Stripe {
   /** The way the walker goes; the bar lies across it. */
   yaw: number;
   w: number;
+  /** How long along `yaw`: a crosswalk's bar unless given. */
+  len?: number;
+}
+
+/**
+ * Paint at the crossings the map marks (signalled, marked, zebra or uncontrolled ones): bars across the carriageway the crossing's node is on, and,
+ * where a traffic signal lies ahead of the traffic, a stop line 2.4 m before them. `box` is the tile's [x0, z0, x1, z1].
+ */
+export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number): Stripe[] {
+  const onCar = roadGrid(d, carriageway);
+  const ways = chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road');
+  const nodes = chunks.flatMap((c) => c.nodes);
+  const signals = nodes.filter((n) => n.tags?.highway === 'traffic_signals' || n.tags?.crossing === 'traffic_signals');
+  const marked = /traffic_signals|marked$|zebra|uncontrolled/;
+  const out: Stripe[] = [];
+  for (const n of nodes) {
+    if (n.tags?.highway !== 'crossing' || !marked.test(n.tags.crossing ?? '') || /unmarked/.test(n.tags.crossing ?? '')) continue;
+    if (n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
+    // the road through the node, and which way it runs there (traffic goes with the points on a one-way)
+    let way: (typeof ways)[number] | undefined;
+    let ux = 0;
+    let uz = 0;
+    for (const w of ways) {
+      const i = w.pts.findIndex(([x, z]) => Math.abs(x - n.x) < 0.3 && Math.abs(z - n.z) < 0.3);
+      if (i < 0) continue;
+      const a = w.pts[Math.max(0, i - 1)];
+      const b = w.pts[Math.min(w.pts.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      [ux, uz, way] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len, w];
+      break;
+    }
+    if (!way) continue;
+    const x = n.x - ox;
+    const z = n.z - oz;
+    // the normal to the driver's right
+    const nx = -uz;
+    const nz = ux;
+    const reach = (side: number): number => {
+      let s = 0;
+      while (s < 16 && onCar(x + nx * side * (s + 0.5), z + nz * side * (s + 0.5))) s += 0.5;
+      return s;
+    };
+    const right = reach(1);
+    const left = reach(-1);
+    if (right + left < 4) continue;
+    for (let s = -left + 0.5; s <= right - 0.3; s += 1.2) out.push({ x: x + nx * s, z: z + nz * s, yaw: Math.atan2(nx, nz), w: 3 });
+    // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
+    const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
+    for (const dir of oneway ? [1] : [1, -1]) {
+      const ahead = signals.some((q) => {
+        const f = ((q.x - n.x) * ux + (q.z - n.z) * uz) * dir;
+        return f > 2 && f < 45 && Math.abs((q.x - n.x) * nx + (q.z - n.z) * nz) < 20;
+      });
+      if (!ahead) continue;
+      const [lo, hi] = oneway ? [-left, right] : dir > 0 ? [0.1, right] : [-left, -0.1];
+      const mid = (lo + hi) / 2;
+      out.push({ x: x + nx * mid - ux * dir * 2.4, z: z + nz * mid - uz * dir * 2.4, yaw: Math.atan2(ux, uz), w: hi - lo - 0.3, len: 0.45 });
+    }
+  }
+  return out;
 }
 
 /**
@@ -485,7 +464,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
 
   // the crosswalks' bars, a finger above the asphalt
   const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, 0.55, s.yaw);
+  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {
