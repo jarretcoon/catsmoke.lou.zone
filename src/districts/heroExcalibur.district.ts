@@ -14,6 +14,7 @@ import { buildSign } from './heroExcaliburSign.ts';
 import { twinkle } from './heroExcaliburKit.ts';
 import type { Lights } from './heroExcaliburKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { finishLeds } from './ledBoards.ts';
 import { clearing } from './laneClear.ts';
 
 const ID = 'hero-excalibur';
@@ -72,6 +73,7 @@ function* build(b: DistrictBuilder): Generator<string> {
   adopt(b, baked);
   // after the bake, which drops whatever is not a mesh
   b.root.add(twinkle(b, lights));
+  yield* finishLeds(b);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Excalibur district. */
@@ -84,7 +86,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 250000, geometryMB: 10, canvasMB: 6 },
+    estimate: { vertices: 250000, geometryMB: 10, canvasMB: 11 },
     build: (b) => build(b),
   });
   return [ID];

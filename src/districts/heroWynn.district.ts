@@ -10,7 +10,10 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { WYNN_OSM } from './heroWynnMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spans, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { scriptOf, written, wynnSigns, type Script } from './heroWynnSign.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds } from './ledBoards.ts';
+import { hang, type Letters } from './signLetters.ts';
 
 const ID = 'hero-wynn';
 const BOUNDS = { minX: 400, maxX: 940, minZ: -1700, maxZ: -1140 };
@@ -19,37 +22,26 @@ const TOWER: FacadeStyle = { wall: '#6c2600', glass: '#742a00', trim: '#e9bd74',
 const CASINO: FacadeStyle = { wall: '#c9ab82', glass: '#4a352a', trim: '#e6d3ae', pattern: 'arch', bayW: 3.8, floorH: 5.4, lit: 0.45, light: '#d99a4c' };
 const DECK: FacadeStyle = { wall: '#c9b79a', glass: '#2c2824', trim: '#ddcfb2', pattern: 'deck', bayW: 6, floorH: 3.4, lit: 0.6, light: '#ffe0b0' };
 
-/** A handwritten name with the long tail and dot the signs finish with. */
-const script = (name: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
-  c.clearRect(0, 0, w, h);
-  for (const [ox, oy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) words(c, name, w * 0.4 + ox * h * 0.012, h * 0.5 + oy * h * 0.012, w * 0.74, h * 0.92, "italic 700 #px 'Segoe Script', 'Brush Script MT', cursive", '#fdf6e8');
-  c.strokeStyle = '#fdf6e8';
-  c.fillStyle = '#fdf6e8';
-  c.lineWidth = h * 0.06;
-  c.beginPath();
-  c.moveTo(w * 0.74, h * 0.66);
-  c.lineTo(w * 0.91, h * 0.62);
-  c.stroke();
-  c.beginPath();
-  c.arc(w * 0.95, h * 0.6, h * 0.045, 0, Math.PI * 2);
-  c.fill();
-};
-
-/** Where the face of a footprint nearest (dx, dz) is along the line z, and which way it looks. */
-function face(ring: ReadonlyArray<Pt>, z: number): { x: number; yaw: number; nx: number; nz: number } {
+/** Letters drawn flat, laid along the curve of a tower's west wall: their middle at `z`, `y`, their backs a hand's width off the glass. */
+function along(l: Letters, ring: ReadonlyArray<Pt>, z: number, y: number): Letters {
   const west = (at: number) => spans(ring, at)[0][0];
-  const slope = (west(z + 10) - west(z - 10)) / 20; // metres of x for each metre of z
-  const len = Math.hypot(1, slope);
-  const nx = -1 / len;
-  const nz = slope / len;
-  return { x: west(z), yaw: Math.atan2(nx, nz), nx, nz };
+  const lean = Math.hypot(1, (west(z + 30) - west(z - 30)) / 60);
+  for (const g of [l.face, l.side]) {
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const wz = z + p.getX(i) / lean;
+      p.setXYZ(i, west(wz) - 0.5 - p.getZ(i), y + p.getY(i), wz);
+    }
+    g.computeVertexNormals();
+  }
+  return l;
 }
 
-function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> {
+function* towers(b: DistrictBuilder, y0: number, pen: Script): Generator<string, void, void> {
   const crown = solid(b, 0x5a2e16, 0.5, 0.1);
   const names = [
     ['way/205501268', 187, 'Wynn', -1352] as const,
-    ['way/27910891', 192, 'Encore', -1640] as const,
+    ['way/27910891', 192, 'Encore', -1632] as const,
   ];
   for (const [id, H, name, signZ] of names) {
     const ring = WYNN_OSM[id];
@@ -70,8 +62,7 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     top.mesh(b);
     roof(b, ring, y0 + H - 3, crown);
     footprintColliders(b, ring, y0, y0 + H, 3);
-    const f = face(ring, signZ);
-    board(b, 58, 19, f.x + f.nx * 2.6, y0 + H - 16, signZ + f.nz * 2.6, f.yaw, 9, script(name), 2.6, true);
+    hang(b, along(written(name, 74, 25, 0.9), ring, signZ, y0 + H - 17), pen.face, pen.edge);
     yield 'tower';
   }
 }
@@ -165,29 +156,14 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   water.mesh(b, glowing(b, 0xcfe6ee, 0x9fd8ff, 0.9, 0.05));
 }
 
-function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void> {
+function* grounds(b: DistrictBuilder, y0: number, pen: Script): Generator<string, void, void> {
   const lake = glowing(b, 0x2f6f80, 0x2a78c8, 0.55);
   lake.roughness = 0.15;
   for (const id of ['way/111322088', 'way/115879537', 'way/111413431']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
   yield 'water';
 
-  // the tall screen sign on the corner
-  const bronze = new Pile();
-  bronze.add(new THREE.BoxGeometry(5, 38, 17), 445, y0 + 19, -1368);
-  bronze.mesh(b, solid(b, 0x5a3520, 0.3, 0.5), true);
-  b.collider(442.5, 447.5, -1376.5, -1359.5, y0, y0 + 38, true);
-  board(b, 14, 22, 442.3, y0 + 24, -1368, -Math.PI / 2, 9, (c, w, h) => {
-    const g = c.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0, '#4a1250');
-    g.addColorStop(0.55, '#b8324a');
-    g.addColorStop(1, '#e89a3c');
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-    words(c, 'Awakening', w / 2, h * 0.45, w * 0.86, h * 0.14, 'italic 700 #px Georgia, serif', '#fff3d8');
-    words(c, 'LAKE OF DREAMS', w / 2, h * 0.72, w * 0.86, h * 0.07, '700 #px Georgia, serif', '#fff3d8');
-  }, 1.3);
-  board(b, 15, 5, 442.3, y0 + 7, -1368, -Math.PI / 2, 12, script('Wynn'), 2.2, true);
-  yield 'sign';
+  wynnSigns(b, y0, pen);
+  yield 'signs';
 }
 
 function* build(b: DistrictBuilder): Generator<string, void, void> {
@@ -196,11 +172,13 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   b.zone('Encore', 520, 930, -1690, -1440);
   b.building(610, -1330, 200, 230, '#8a5a3c', 'Wynn');
   b.building(720, -1570, 230, 200, '#8a5a3c', 'Encore');
-  yield* towers(b, y0);
+  const pen = scriptOf(b);
+  yield* towers(b, y0, pen);
   yield* podiums(b, y0);
   yield* mountain(b, y0);
-  yield* grounds(b, y0);
+  yield* grounds(b, y0, pen);
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -212,7 +190,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 31000, geometryMB: 1.4, canvasMB: 5.4 }, // measured: 30,331 vertices, 1.3 MB, 5.3 MB of facade and sign canvases
+    estimate: { vertices: 31000, geometryMB: 1.4, canvasMB: 10.6 }, // measured: 25,945 vertices, 1.1 MB, 10.5 MB of facade and sign canvases
     build,
   });
   return [ID];
