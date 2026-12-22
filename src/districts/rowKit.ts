@@ -13,7 +13,7 @@ import type { Place, Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
 import { finishLeds } from './ledBoards.ts';
 
-export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, within } from './rowGeo.ts';
+export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, roofFloor, within } from './rowGeo.ts';
 export type { Place, Ring } from './rowGeo.ts';
 
 /**

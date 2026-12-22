@@ -167,6 +167,13 @@ export interface DeuceState {
   swing: number;
   /** Lou has taken the wheel (or left it parked): the route code leaves it alone until it goes back on its route (deuceDrive.ts). */
   driven?: boolean;
+  /** The true-size map's own (src/realMap/deuce.ts): the open door, shown at a stop; which stop it stands at (-1 none); Lou is on board; it has come to the
+   * end of the line with him; and what puts it back in the traffic after he has driven it. `swing` counts the lanes between it and the curb there. */
+  door?: THREE.Object3D;
+  atStop?: number;
+  ridden?: boolean;
+  ended?: boolean;
+  rejoin?: () => void;
 }
 
 export interface TrafficCar {

@@ -30,6 +30,7 @@ import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
+import { DEUCE_STOPS_REAL } from './realMap/deuceStops.ts';
 import { takeQueuedRigs } from './world/rig';
 import { buildDeanMartin } from './world/deanMartin';
 import { buildInterstate } from './world/interstate';
@@ -72,7 +73,7 @@ export interface VegasWorldContext {
   props: Array<{ obj: THREE.Object3D; r: number; h: number; kind: string }>;
   restaurants: RestaurantDef[];
   deuceBuses: DeuceState[];
-  deuceStops: Array<{ z: number; side: 1 | -1; name: string }>;
+  deuceStops: ReadonlyArray<{ x?: number; z: number; side: 1 | -1; name: string }>;
   trafficVehicles: TrafficCar[];
   /** A crash at (x, z): the traffic near it brakes hard for a moment. */
   panicTraffic: (x: number, z: number) => void;
@@ -107,7 +108,7 @@ export interface VegasWorldContext {
   setDrawDistance: (scale: number) => void;
   /** How many instanced far cars the Boulevard's traffic stream drives (graphicsTiers.ts `farCars`; 0 on a phone or tablet). */
   setFarTraffic: (n: number) => void;
-  update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => void;
+  update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => void;
   /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
   captureSim: () => void;
   resetSim: () => void;
@@ -442,7 +443,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heat = 0;
   let soundTimer = 0;
 
-  const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => {
+  const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
     indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
@@ -492,7 +493,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(4, (now - streamedAt) / 4)) });
       streamedAt = now;
     }
-    streaming.update(dt, focus); // before the pool: a district that just mounted brings its lights with it
+    streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
 
@@ -515,7 +516,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     props: b.props,
     restaurants: b.restaurants,
     deuceBuses: strip.buses,
-    deuceStops: real ? [] : DEUCE_STOPS,
+    deuceStops: !real ? DEUCE_STOPS : strip.buses.length ? DEUCE_STOPS_REAL : [],
     trafficVehicles: strip.cars,
     panicTraffic: strip.panic,
     honkTraffic: strip.honkNear,
