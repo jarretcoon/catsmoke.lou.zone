@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
-import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
+import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
 import { IN_N_OUT, SHOPS } from './heroLinqPlan.ts';
 import { shape } from './heroLinqArt.ts';
 import { X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
+import { HALL_M, isRollerWall } from './heroLinqStation.ts';
 import { collector, deck, edges, flatRoof, mat, onOutline, picture, wall } from './mandalayHeroKit.ts';
 import type { Ctx, Edge, Pt } from './mandalayHeroKit.ts';
 
@@ -145,6 +146,7 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   for (const [ring, top] of blocks) {
     for (const e of edges(ring)) {
       const m: Pt = [(e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2];
+      if (isRollerWall(e)) continue;
       if (top === SHOPS_M && drawn.some((r) => onOutline(m[0], m[1], r))) continue;
       const f = behind(e);
       if (f) c.put(wall(f.p, f.q, 0, top, f.n, 0, 1, 0, 1), back);
@@ -153,6 +155,8 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     solid(ring, top);
     if (top === SHOPS_M) drawn.push(ring);
   }
+  flatRoof(b, c, local(HALL_ID), HALL_M, flat);
+  solid(local(HALL_ID), HALL_M);
   c.done(b);
   b.building(X(40), Z(-360), 70, 48, '#d9dde3', 'The LINQ');
 }

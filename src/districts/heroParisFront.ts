@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { inset, lid, lit, local, mesh, picture, slab, solid, std, walls } from './heroParisKit.ts';
-import type { Ctx, Glow } from './heroParisKit.ts';
+import type { Glow } from './heroParisKit.ts';
+import { balloon } from './heroParisBalloon.ts';
 import { stoneFacade } from './heroParisHotel.ts';
 import { led } from './ledBoards.ts';
 import { SERIF, show } from './ledArt.ts';
@@ -153,60 +154,15 @@ function buildArc(b: DistrictBuilder, stone: THREE.Material, glow: Glow): void {
   }
 }
 
-/** The balloon's skin: blue with gold bands, scrolls and a medallion, and the name in red script on the side facing each way. */
-function balloonSkin(g: Ctx): void {
-  g.fillStyle = '#1c3f9e';
-  g.fillRect(0, 0, 1024, 512);
-  g.fillStyle = '#e3b64c';
-  for (const [y, h] of [[0, 34], [96, 14], [318, 22], [352, 10], [478, 34]]) g.fillRect(0, y, 1024, h);
-  g.fillStyle = '#b3202c';
-  g.fillRect(0, 326, 1024, 26);
-  g.strokeStyle = '#e3b64c';
-  g.lineWidth = 7;
-  for (let i = 0; i < 16; i++) {
-    g.beginPath();
-    g.arc(i * 64 + 32, 110, 30, 0, Math.PI);
-    g.stroke();
-    g.beginPath();
-    g.moveTo(i * 64 + 32, 360);
-    g.lineTo(i * 64 + 58, 476);
-    g.moveTo(i * 64 + 32, 360);
-    g.lineTo(i * 64 + 6, 476);
-    g.stroke();
-  }
-  // the lathe's seam is at u = 0, so the two readable sides sit at a quarter and three quarters
-  for (const x of [256, 768]) {
-    g.fillStyle = '#e3b64c';
-    g.beginPath();
-    g.arc(x === 256 ? 512 : 0, 214, 56, 0, Math.PI * 2);
-    g.arc(x === 256 ? 512 : 1024, 214, 56, 0, Math.PI * 2);
-    g.fill();
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = "italic bold 118px 'Brush Script MT', 'Segoe Script', Georgia, serif";
-    g.lineWidth = 12;
-    g.strokeStyle = '#f7ecd0';
-    g.strokeText('Paris', x, 218);
-    g.fillStyle = '#d3202e';
-    g.fillText('Paris', x, 218);
-  }
-}
-
 function* buildBalloon(b: DistrictBuilder, stone: THREE.Material, gilt: THREE.Material, glow: Glow): Generator<string> {
   const x = BALLOON.x - ORIGIN.x;
   const z = BALLOON.z - ORIGIN.z;
   const r = BALLOON.radius;
-  const art = picture(b, 1024, 512, balloonSkin, false);
-  const skin = lit(b, { map: art, emissiveMap: art, roughness: 0.45 }, 0.1, 0.95);
   const centre = BALLOON.height - r - 1;
-  // a balloon: round above, drawn in to a neck below
-  const profile = [[0.22, -1.45], [0.34, -1.3], [0.62, -1], [0.88, -0.6], [1, -0.05], [0.98, 0.3], [0.86, 0.6], [0.62, 0.84], [0.32, 0.97], [0.01, 1]].map(([px, py]) => new THREE.Vector2(px * r, py * r));
-  const ball = mesh(b, new THREE.LatheGeometry(profile, 40), skin, x, centre, z);
-  // a quarter round puts the name towards the Strip and back
-  ball.rotation.y = Math.PI;
-  mesh(b, new THREE.SphereGeometry(0.8, 10, 8), gilt, x, centre + r + 0.6, z);
+  balloon(b, x, centre, z, r, gilt);
   const foot = centre - r * 1.45;
-  mesh(b, new THREE.CylinderGeometry(r * 0.3, r * 0.2, 2.4, 20), gilt, x, foot - 0.8, z);
+  // the light blue neck it stands on
+  mesh(b, new THREE.CylinderGeometry(r * 0.23, r * 0.2, 2.4, 20), std(b, { color: 0x6fb2e0, roughness: 0.55 }), x, foot - 0.8, z);
   yield 'balloon';
 
   const frame = std(b, { color: 0x6a2b2c, roughness: 0.6 });

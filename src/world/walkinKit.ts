@@ -594,7 +594,9 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     if (shop) fixtureSpotLocal(shop.b, k, { catalog: shop.catalog, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
     k.box(glowMat(), closed ? 0x1c1a16 : 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
-    sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
+    // the name over the door; in a low front it hangs before the lintel, which would hide it
+    if (h < 4.1) sheet.quad(k, sign, 0, h - 0.5, 0.42, Math.min(w - 0.8, 4), 0.62);
+    else sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
     k.box(glowMat(), closed ? 0x3a352c : 0xffe8c0, 0, 0.04, 0.42, w - 0.4, 0.04, 0.04);
   });
 }
