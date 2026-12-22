@@ -8,6 +8,7 @@ import { hash32 } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { HEIGHT_M, PROFILE, TOWER_ID } from './heroGuitarFacts.ts';
 import { collector, mat, picture, type Ctx, type Pt } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-guitar';
 const SITE = { x0: -80, x1: 50, z0: -728, z1: -648 } as const;
@@ -161,6 +162,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const chunks = await Promise.all(Object.values(AREAS).map((load) => load()));
   const ring = chunks.flatMap((c) => c.areas).find((a) => a.id === TOWER_ID)?.polys[0].o as Pt[] | undefined;
   if (!ring) return [];
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -170,7 +172,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 14000, geometryMB: 0.6, canvasMB: 6 },
-    build: (b) => buildGuitar(b, ring),
+    build: function* (b) {
+      yield* buildGuitar(b, ring);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }
