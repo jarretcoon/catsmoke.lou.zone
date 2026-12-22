@@ -1188,9 +1188,11 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
     ):
         a = list(args)
         if new_coat and a[7] in (1, 2, 3, 4):      # 12-10: the photo's forehead marks are thick black dashes: 40% wider, a touch longer
-            a[4] *= 1.40
-            a[5] *= 1.40
+            a[4] *= 1.80                                   # (12-22: bolder again; at play distance the M was a few faint dots)
+            a[5] *= 1.80
             a[6] = 1.0
+            a[7] = 0                                       # no patchy break: whole dashes, not speckles
+            a[8] = 0.35
         head_dark = np.maximum(head_dark, bar(*a))
     solid = sstep(0.35, 0.60, v)                         # the forehead bars are solid, the crown lines broken
     head_dark *= solid + (1.0 - solid) * (0.30 + 0.70 * sstep(-0.45, -0.10, edge + 0.4 * warpA))
@@ -1243,6 +1245,13 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
             best = np.minimum(best, dd)
         cheek_brk = 0.55 + 0.45 * sstep(-0.30, 0.20, fbm(P * 48.0, 2, 79))
         head_dark = np.maximum(head_dark, k * cheek_brk * (1.0 - sstep(hwid - 0.55, hwid + 0.55, best + 0.7 * warpB)) * (hp[:, 1] < 0.03))
+    # 12-22: the two dark "tear" patches in the face photo, from each inner eye corner down beside the nose bridge
+    if new_coat:
+        for s in (1, -1):
+            # measured as seen from the front (x, z), so it sits on the skin whatever its depth there
+            flat = P * np.array((1.0, 0.0, 1.0), np.float32)
+            d_t, _, _, _ = poly_dist(flat, [(0.027 * s, 0.0, 0.541), (0.028 * s, 0.0, 0.527), (0.036 * s, 0.0, 0.515)])
+            head_dark = np.maximum(head_dark, 0.95 * (1.0 - sstep(0.0038, 0.0085, d_t + 0.0022 * warpB + 0.0006 * edge)) * (P[:, 1] < -0.352))
     dark = dark * (1.0 - w_head) + w_head * np.maximum(head_dark, liner) * (~ear)
 
     # ---- the face's light areas: white muzzle, upper lip and chin; tan-grey whisker pads
@@ -1253,11 +1262,12 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         dp = np.linalg.norm(q, axis=1)
         pad = (1.0 - sstep(0.90, 1.12, dp + 0.05 * warpB)) * (side * s > -0.5)
         pads = np.maximum(pads, pad)
-        low = sstep(PAD_C[s].z + 0.002, PAD_C[s].z - 0.012, z + 0.002 * warpB)
+        lift = 0.009 if new_coat else 0.0      # 12-22: the photo's muzzle is white well up the whisker pads
+        low = sstep(PAD_C[s].z + 0.002 + lift, PAD_C[s].z - 0.012 + lift, z + 0.002 * warpB)
         inner = sstep(0.026, 0.008, ax)
         white = np.maximum(white, pad * np.maximum(low, inner * sstep(PAD_C[s].z + 0.006, PAD_C[s].z - 0.004, z)))
     philtrum = np.exp(-np.sum(((P - np.array((0.0, -0.402, 0.487), np.float32)) / np.array((0.013, 0.02, 0.010), np.float32)) ** 2, 1))
-    chin = (1.0 - sstep(0.95, 1.25, np.linalg.norm((P - np.array(CHIN_C, np.float32)) / np.array((0.040, 0.048, 0.028), np.float32), axis=1) + 0.06 * warpB))
+    chin = (1.0 - sstep(0.95, 1.25, np.linalg.norm((P - np.array(CHIN_C, np.float32)) / np.array((0.047, 0.054, 0.034) if new_coat else (0.040, 0.048, 0.028), np.float32), axis=1) + 0.06 * warpB))
     lips = (1.0 - sstep(0.004, 0.012, np.abs(z - 0.476) - 0.004)) * (1.0 - sstep(0.032, 0.044, ax)) * (y < -0.362)
     throat = (1.0 - sstep(0.026, 0.042, ax + 0.006 * warpB)) * sstep(0.43, 0.455, z) * (1.0 - sstep(0.47, 0.48, z)) * (y < -0.28)
     white = np.maximum.reduce([white, philtrum * 0.95, chin, lips * 0.95, throat * 0.85, locket])
@@ -1285,11 +1295,12 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
     rgb = lerp(rgb, stripe_col, np.clip(dark * (STRIPE_K + 0.10 * w_head), 0, 1))     # head marks a bit stronger: they must read
     cream = lerp(col("#b39d78"), col("#ead9b8"), tick)
     rgb = lerp(rgb, cream, np.clip(belly * (1.0 - 0.7 * dark), 0, 1))
-    snow = lerp(col("#dedbd2"), col("#f7f5ef"), np.clip(tick + 0.3, 0, 1))
+    snow = lerp(col("#e8e6e0"), col("#fdfcf8"), np.clip(tick + 0.3, 0, 1)) if new_coat else lerp(col("#dedbd2"), col("#f7f5ef"), np.clip(tick + 0.3, 0, 1))
     rgb = lerp(rgb, snow, np.clip(belly_white * w["torso"] * (1.0 - 0.8 * dark), 0, 1))
-    pad_col = lerp(col("#8c7a5f"), col("#d2c0a0"), tick)
+    pad_col = lerp(col("#aa9f8a"), col("#ebe4d3"), tick) if new_coat else lerp(col("#8c7a5f"), col("#d2c0a0"), tick)
     rgb = lerp(rgb, pad_col, np.clip(pads * (1.0 - 0.8 * head_dark), 0, 1) * (~ear))
-    tan_col = lerp(col("#8f6a42"), col("#d9b07a"), tick)
+    # 12-22: paler on the new coat, the cream "spectacles" round his eyes
+    tan_col = lerp(col("#a3835a"), col("#e8d3a6"), tick) if new_coat else lerp(col("#8f6a42"), col("#d9b07a"), tick)
     rgb = lerp(rgb, tan_col, np.clip(tan * (1.0 - 0.85 * np.maximum(head_dark, liner)), 0, 1) * (~ear))
     rgb = lerp(rgb, snow, np.clip(white, 0, 1))
     # ears: grey-brown backs with darker rims, pale furred insides with only a hint of pink deep down
@@ -1339,6 +1350,8 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         de = np.linalg.norm(P - np.array(EYE_C[s], np.float32), axis=1)
         near |= (de > 0.027) & (de < 0.034) & (dark < 0.3)
     lid_col = rgb[near].mean(0) if near.any() else col("#8d877e")
+    if new_coat:
+        lid_col = lid_col * 0.76        # 12-22: the paler eye rings made beige lids that flashed on every blink
     # 12-02 (L2): the lids match the fur round the eye (they were mixed 15% towards near-black and read as heavy dark
     # lids); the fur shells and the baked AO already shade the socket
     return rgb.astype(np.float32), height.astype(np.float32), lid_col
