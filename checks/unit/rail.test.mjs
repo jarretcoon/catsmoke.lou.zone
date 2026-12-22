@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Train } from '../../src/realMap/rail.ts';
-import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, SCREEN } from '../../src/realMap/railLines.ts';
+import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, RAIL_OPENINGS, SCREEN } from '../../src/realMap/railLines.ts';
+import { splitSolid } from '../../src/gameplay/carve.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 test('a train calls at every stop in turn, without a jump and without racing past', () => {
@@ -71,14 +72,74 @@ const head = (t, call) => {
   return { hx, hz, ux: e.ux * call.stairs, uz: e.uz * call.stairs };
 };
 
+/** What the buildings open for the stations inside them. */
+const HALLS = RAIL_OPENINGS.flatMap((o) => o.rooms);
+
+/** Everything drawn (not only what is solid) that a train would run through or that stands on a platform, one line for each mesh. */
+function drawnInTheWay(out, line, ours) {
+  const { THREE } = out;
+  const cells = new Set();
+  const box = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { track } of line.tracks) for (let s = 0; s <= track.length; s += 0.5) {
+    const p = track.at(s);
+    for (let a = -5; a <= 5; a++) for (let c = -5; c <= 5; c++) cells.add(Math.floor(p.x + a) * 100000 + Math.floor(p.z + c));
+    box[0] = Math.min(box[0], p.x - 5); box[1] = Math.max(box[1], p.x + 5); box[2] = Math.min(box[2], p.z - 5); box[3] = Math.max(box[3], p.z + 5);
+  }
+  const found = new Map();
+  const v = [0, 1, 2].map(() => new THREE.Vector3());
+  const m = new THREE.Matrix4();
+  const at = new THREE.Matrix4();
+  const point = (id, own, x, y, z, what) => {
+    if (y < line.height + (own ? 0.02 : -0.35) || y > line.height + 3.4 || !cells.has(Math.floor(x) * 100000 + Math.floor(z))) return;
+    if (!own && HALLS.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && y >= r.y0 && y <= r.y1)) return;
+    for (const t of line.tracks) {
+      const { s, d } = t.track.nearest(x, z);
+      if (s <= 0.05 || s >= t.track.length - 0.05) continue;
+      const p = t.track.at(s);
+      const side = p.ux * (z - p.z) - p.uz * (x - p.x) > 0 ? 1 : -1;
+      const onIt = !own && d >= CAR.half && d < PLATFORM.to && y > line.height + FLOOR_UP + 0.1 && y < line.height + FLOOR_UP + 2.6 && t.calls.some((c) => c.side === side && Math.abs(c.s - s) < PLATFORM_HALF);
+      if ((d < CAR.half || onIt) && !found.has(`${id} ${what}`)) found.set(`${id} ${what}`, `${id}, ${what}, ${onIt ? 'on a platform of' : 'in the way of'} the ${t.name} at ${[x, y, z].map((q) => q.toFixed(1))}, ${s.toFixed(0)} m along`);
+    }
+  };
+  for (const [id, b] of out.builders) {
+    if (id === `${line.id}-trains`) continue;
+    b.root.updateMatrixWorld(true);
+    b.root.traverse((o) => {
+      const pos = o.isMesh && o.geometry.getAttribute('position');
+      if (!pos) return;
+      const index = o.geometry.index;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
+        m.copy(o.matrixWorld);
+        if (o.isInstancedMesh) { o.getMatrixAt(i, at); m.multiply(at); }
+        const { center: c, radius: r } = o.geometry.boundingSphere.clone().applyMatrix4(m);
+        if (c.x + r < box[0] || c.x - r > box[1] || c.z + r < box[2] || c.z - r > box[3] || c.y + r < line.height - 0.4) continue;
+        for (let t = 0; t < (index ? index.count : pos.count); t += 3) {
+          for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(m);
+          const [a, e, f] = v;
+          if (Math.max(a.y, e.y, f.y) < line.height - 0.4 || Math.min(a.y, e.y, f.y) > line.height + 3.4 || Math.max(a.x, e.x, f.x) < box[0] || Math.min(a.x, e.x, f.x) > box[1] || Math.max(a.z, e.z, f.z) < box[2] || Math.min(a.z, e.z, f.z) > box[3]) continue;
+          const n = Math.max(1, Math.min(300, Math.ceil(Math.max(a.distanceTo(e), e.distanceTo(f), f.distanceTo(a)) / 0.3)));
+          for (let g = 0; g <= n; g++) for (let h = 0; h <= n - g; h++) {
+            const [w1, w2] = [g / n, h / n];
+            const w0 = 1 - w1 - w2;
+            point(id, ours(id), a.x * w0 + e.x * w1 + f.x * w2, a.y * w0 + e.y * w1 + f.y * w2, a.z * w0 + e.z * w1 + f.z * w2, o.name || o.material?.name || o.material?.color?.getHexString() || 'a mesh');
+          }
+        }
+      }
+    });
+  }
+  return [...found.values()];
+}
+
 test('the way is clear, the columns stand free, and every platform can be walked up to and boarded from', async () => {
-  const out = await solidsOf(['rail', 'strip', 'stripRoads', 'heroExcalibur', 'heroLuxor', 'planting', 's1Boulevard']);
+  const out = await solidsOf(['rail', 'strip', 'stripRoads', 'heroExcalibur', 'heroLuxor', 'planting', 's1Boulevard', 'streetBridges', 'streetLife', 'insideMandalay', 'insideExcalibur', 'insideLuxor']);
   const ours = (id) => RAIL_LINES.some((l) => id.startsWith(`${l.id}-`));
-  const rest = [...out].filter(([id]) => !ours(id)).flatMap(([id, cs]) => cs.map((c) => ({ ...c, id })));
+  const rest = [...out].filter(([id]) => !ours(id)).flatMap(([id, cs]) => cs.flatMap((c) => splitSolid(c, HALLS)?.out ?? [c]).map((c) => ({ ...c, id })));
   const mine = [...out].filter(([id]) => ours(id)).flatMap(([id, cs]) => cs.map((c) => ({ ...c, id })));
   const at = (list, x, z, r, y0, y1) => list.find((c) => c.minX < x + r && c.maxX > x - r && c.minZ < z + r && c.maxZ > z - r && c.topY > y0 && c.minY < y1);
   for (const line of RAIL_LINES) {
     const floor = line.height + FLOOR_UP;
+    assert.deepEqual(drawnInTheWay(out, line, ours), []);
     for (const t of line.tracks) {
       for (let s = 0; s <= t.track.length; s++) {
         const p = t.track.at(s);
@@ -102,7 +163,7 @@ test('the way is clear, the columns stand free, and every platform can be walked
         };
         const { hx, hz, ux, uz } = head(t, call);
         let y = 0;
-        for (let m = 13.5; m > (call.stairs.down ? -1.5 : 0); m -= 0.1) {
+        for (let m = (call.stairs.long ?? 11.8) + 1.7; m > (call.stairs.down ? -1.5 : 0); m -= 0.1) {
           const next = step(hx + ux * m, hz + uz * m, y);
           assert.ok(next !== null, `${id}: something in the way ${m.toFixed(1)} m down the stairs, at ${(hx + ux * m).toFixed(1)}, ${(hz + uz * m).toFixed(1)}`);
           assert.ok(next > y - 0.5, `${id}: a hole ${m.toFixed(1)} m down the stairs`);

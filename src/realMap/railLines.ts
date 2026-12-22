@@ -2,6 +2,8 @@
 // Pure data and sums: the planting and the street lamps read it too, so nothing stands where a train goes.
 import { Track } from './rail.ts';
 import type { XZ } from './rail.ts';
+import type { Space } from '../gameplay/carve.ts';
+import type { Inside } from '../gameplay/openings.ts';
 
 /** A train is this wide each side of its track, and its cars are this long (a five-car cable train, about 120 feet). */
 export const CAR = { half: 1.25, long: 7.2, gap: 0.45, count: 5 } as const;
@@ -16,8 +18,10 @@ export interface Call {
   readonly station: number;
   readonly s: number;
   readonly side: 1 | -1;
-  /** Straight on from the platform's end (1: the track's end of it), or from a landing in world metres, down the way given (a unit vector). */
-  readonly stairs: 1 | -1 | { readonly landing: XZ; readonly down: XZ };
+  /** Straight on from the platform's end (1: the track's end of it), or from a landing in world metres, down the way given (a unit vector); `long`: metres over the ground, where there is less room than usual. */
+  readonly stairs: 1 | -1 | { readonly landing: XZ; readonly down: XZ; readonly long?: number };
+  /** From here to there along the track the platform and the train stand inside somebody's building, which opens for them. */
+  readonly inside?: readonly [number, number];
 }
 
 export interface RailTrack {
@@ -36,7 +40,8 @@ export interface RailLine {
   readonly tag: string;
   /** Top of the running surface; the trains' and platforms' floor is `FLOOR_UP` above it. */
   readonly height: number;
-  readonly stations: readonly { readonly name: string; readonly zone: string }[];
+  /** `look`: 'castle' (battlements), 'stone' or 'stucco'; `wall`: the platform stands behind a wall down to the ground, with a glass door for each car. */
+  readonly stations: readonly { readonly name: string; readonly zone: string; readonly look: 'castle' | 'stone' | 'stucco'; readonly wall?: boolean }[];
   readonly tracks: readonly RailTrack[];
   /** Where no column may stand: x from, x to, z from, z to. */
   readonly keepOut?: readonly (readonly [number, number, number, number])[];
@@ -58,11 +63,11 @@ const EXPRESS: readonly XZ[] = [
   [-120.7, 2343.5], [-143.6, 2375.6], [-151.5, 2387.9], [-157.8, 2398.0], [-161.7, 2403.9], [-166.9, 2411.2], [-177.8, 2426.1],
 ]; // way 567108260, 29713313, 1419276050, 1419276049, 1281965883
 
-/** The first and the last metres run inside the resorts' own buildings on the map; ours end in front of them, with the train's nose at the buffer. */
-const local = new Track(LOCAL, [24, 24]);
+/** Both tracks end inside the castle's corner tower in the north (way 114977810) and inside Mandalay Bay in the south, as mapped. */
+const local = new Track(LOCAL);
 /** The map draws the two tracks closer than two trains can pass (1.7 m at the least), so the Express keeps `MIN_APART` metres off the Local's. */
 const MIN_APART = 3;
-const mapped = new Track(EXPRESS, [24, 27]);
+const mapped = new Track(EXPRESS);
 const express = new Track(Array.from({ length: Math.ceil(mapped.length / 4) + 1 }, (_, i): XZ => {
   const p = mapped.at(Math.min(mapped.length, i * 4));
   const near = local.nearest(p.x, p.z);
@@ -80,27 +85,29 @@ export const MANDALAY_TRAM: RailLine = {
   height: 6.6,
   keepOut: [[-96, -69, 2138.5, 2140.5], [-96, -69, 2171.5, 2173.5]], // the walls of the Luxor's garden
   stations: [
-    { name: 'Excalibur', zone: 'Excalibur Tram Station' },
-    { name: 'Luxor', zone: 'Luxor Tram Station' },
-    { name: 'Mandalay Bay', zone: 'Mandalay Bay Tram Station' },
+    { name: 'Excalibur North', zone: 'Excalibur North Tram Station', look: 'castle' },
+    { name: 'Excalibur', zone: 'Excalibur Tram Station', look: 'castle', wall: true },
+    { name: 'Luxor', zone: 'Luxor Tram Station', look: 'stone', wall: true },
+    { name: 'Mandalay Bay', zone: 'Mandalay Bay Tram Station', look: 'stucco' },
   ],
   tracks: [
     {
       name: 'Local',
       track: local,
       calls: [
-        { station: 0, s: NOSE, side: 1, stairs: { landing: [-97.4, 1680.9], down: [0, -1] } },
-        { station: 1, s: local.nearest(-92.3, 2152).s, side: 1, stairs: 1 },
-        { station: 2, s: local.length - NOSE, side: 1, stairs: { landing: [-158.7, 2379.4], down: [-0.8, -0.6] } }, // clear of the hotel's drives
+        { station: 0, s: NOSE, side: 1, stairs: { landing: [-98.1, 1682.1], down: [0, -1] }, inside: [-1.6, 23.4] },
+        { station: 1, s: local.nearest(-142.4, 1835.4).s, side: 1, stairs: 1 }, // way 567108265
+        { station: 2, s: local.nearest(-92.3, 2152).s, side: 1, stairs: 1 },
+        { station: 3, s: local.length - NOSE, side: 1, stairs: { landing: [-172.4, 2395.2], down: [-1, 0] }, inside: [local.length - 24, local.length + 1.6] }, // clear of the hotel's drives
       ],
-      round: [0, 1, 2, 1],
+      round: [0, 1, 2, 3, 2, 1],
     },
     {
       name: 'Express',
       track: express,
       calls: [
-        { station: 0, s: NOSE, side: -1, stairs: 1 },
-        { station: 2, s: express.length - NOSE, side: -1, stairs: { landing: [-137.8, 2374.3], down: [1, 0] } },
+        { station: 0, s: NOSE, side: -1, stairs: 1, inside: [-1.6, 25.4] },
+        { station: 3, s: express.length - NOSE, side: -1, stairs: { landing: [-157.35, 2408.0], down: [0.546, -0.838], long: 9.5 }, inside: [express.length - 24, express.length + 1.6] },
       ],
       round: [0, 1],
     },
@@ -157,7 +164,7 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
       const t = s + by;
       if (t < 1 || t > track.length - 1) continue;
       const c = at(t);
-      if (taken(c.x, c.z, 0.9) || line.keepOut?.some(([x0, x1, z0, z1]) => c.x > x0 - 0.8 && c.x < x1 + 0.8 && c.z > z0 - 0.8 && c.z < z1 + 0.8)) continue;
+      if (taken(c.x, c.z, 0.9) || indoors(line, c.x, c.z) || line.keepOut?.some(([x0, x1, z0, z1]) => c.x > x0 - 0.8 && c.x < x1 + 0.8 && c.z > z0 - 0.8 && c.z < z1 + 0.8)) continue;
       out.push(c);
       return;
     }
@@ -186,3 +193,55 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
   }
   return out;
 }
+
+/** A point `side` metres right of a track (left when negative), `s` metres along it; before its start and past its end it runs on straight. */
+export function onward(track: Track, s: number, side: number): XZ {
+  const c = Math.max(0, Math.min(track.length, s));
+  const p = track.at(c);
+  return [p.x + p.ux * (s - c) - p.uz * side, p.z + p.uz * (s - c) + p.ux * side];
+}
+
+/** How far a hall reaches past the track's middle, away from its platform and over it, and how high it is. */
+export const HALL = { off: 1.85, over: 5.05, down: 1.1, up: FLOOR_UP + 4 } as const;
+const CELL = 0.5;
+
+/** The space a station's hall takes out of the building it is in: boxes along the axes, a row for every half metre. */
+function hall(line: RailLine, { track }: RailTrack, call: Call): Space[] {
+  if (!call.inside) return [];
+  const [a, c] = call.inside;
+  const ends = [a, (a + c) / 2, c].flatMap((s) => [onward(track, s, -HALL.over - 1), onward(track, s, HALL.over + 1)]);
+  const [x0, x1] = [Math.min(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[0]))];
+  const [z0, z1] = [Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[1]))];
+  const inIt = (x: number, z: number): boolean => {
+    const s = track.nearest(x, z).s;
+    const p = track.at(s);
+    const m = s + (x - p.x) * p.ux + (z - p.z) * p.uz;
+    const q = ((z - p.z) * p.ux - (x - p.x) * p.uz) * call.side;
+    return m > a && m < c && q > -HALL.off && q < HALL.over;
+  };
+  const out: Space[] = [];
+  for (let z = z0; z < z1; z += CELL) {
+    let from: number | null = null;
+    for (let x = x0; x <= x1 + CELL; x += CELL) {
+      const is = inIt(x + CELL / 2, z + CELL / 2);
+      if (is && from === null) from = x;
+      if (!is && from !== null) {
+        out.push({ x0: from, x1: x, z0: z, z1: z + CELL, y0: line.height - HALL.down, y1: line.height + HALL.up });
+        from = null;
+      }
+    }
+  }
+  return out;
+}
+
+/** A platform's district. */
+export const stationId = (line: RailLine, t: RailTrack, call: Call): string => `${line.id}-${t.name.toLowerCase()}-${line.stations[call.station].name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+
+/** The buildings open for the stations inside them, as they do for a casino's rooms (src/gameplay/openings.ts). */
+export const RAIL_OPENINGS: readonly Inside[] = RAIL_LINES.flatMap((line) => line.tracks.flatMap((t) => t.calls.filter((c) => c.inside).map((c) => ({ id: stationId(line, t, c), rooms: hall(line, t, c) }))));
+
+/** Whether a place under a track is inside a station's building. */
+const indoors = (line: RailLine, x: number, z: number): boolean => line.tracks.some((t) => {
+  const { s, d } = t.track.nearest(x, z);
+  return d < 8 && t.calls.some((c) => c.inside && s > c.inside[0] - 1.5 && s < c.inside[1] + 1.5);
+});

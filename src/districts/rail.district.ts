@@ -4,8 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Train } from '../realMap/rail.ts';
-import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, SCREEN, columns } from '../realMap/railLines.ts';
-import type { Column, RailLine, RailTrack } from '../realMap/railLines.ts';
+import { CAR, FLOOR_UP, HALL, PLATFORM, PLATFORM_HALF, RAIL_LINES, SCREEN, columns, onward, stationId } from '../realMap/railLines.ts';
+import type { Call, Column, RailLine, RailTrack } from '../realMap/railLines.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { viewer } from '../world/builder';
@@ -24,7 +24,8 @@ const DOOR = 0.85; // half a doorway
 const DOOR_H = 2.15;
 const ROOF_UP = 3.05; // a train's roof, over the running surface
 const CANOPY = 3.7; // a station's roof, over its floor
-const STEP_M = 11.8; // the way down, over the ground
+/** The way down from a platform, metres over the ground. */
+const stepM = (c: Call): number => (typeof c.stairs === 'object' ? c.stairs.long : undefined) ?? 11.8;
 const pitch = CAR.long + CAR.gap;
 /** The middles of the cars, metres from the train's middle. */
 const CARS = Array.from({ length: CAR.count }, (_, i) => (i - (CAR.count - 1) / 2) * pitch);
@@ -115,6 +116,11 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   const roof = std(b, { color: 0xdfe2e4, roughness: 0.5, metalness: 0.2 });
   const glass = std(b, { color: 0xa9cbd8, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.28 });
   const lamp = b.nightGlow(std(b, { color: 0xffffff, emissive: 0xfff1d6, emissiveIntensity: 0.3 }), 0.3, 1.4);
+  const { look, wall } = line.stations[call.station];
+  const stucco = std(b, { color: { castle: 0xe8e1cf, stone: 0xb9a888, stucco: 0xdccfac }[look], roughness: 0.9 });
+  /** The part of it that stands in the open. */
+  const [o0, o1] = !call.inside ? [s0, s1] : call.inside[0] < s0 ? [Math.max(s0, call.inside[1]), s1] : [s0, Math.min(s1, call.inside[0])];
+  const outside = (s: number): boolean => s > o0 - 0.5 && s < o1 + 0.5;
   const mg = new Merger();
   const run = (m: THREE.Material, from: number, to: number, a: number, c: number, y0: number, y1: number, cast = false): void =>
     mg.add(along(track, from, to, boxOf(side * a, side * c, y0, y1), ox, oz), m, cast);
@@ -130,6 +136,7 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   }
   // on columns at the back, and their footings
   for (const d of [-12, 0, 12]) {
+    if (!outside(call.s + d)) continue;
     const [x, z] = track.beside(call.s + d, side * (PLATFORM.to - 0.7));
     mg.at(concrete, new THREE.CylinderGeometry(0.42, 0.42, floor - 0.42, 12), x - ox, (floor - 0.42) / 2, z - oz, 0, true);
     solid(x, z, 0.42, 0, floor - 0.42, true);
@@ -140,10 +147,19 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   const doors = CARS.map((c) => call.s + c);
   const edges = [s0, ...doors.flatMap((d) => [d - DOOR, d + DOOR]), s1];
   for (let k = 0; k < edges.length; k += 2) {
-    run(glass, edges[k], edges[k + 1], SCREEN - 0.03, SCREEN + 0.03, floor, floor + DOOR_H);
+    run(wall ? stucco : glass, edges[k], edges[k + 1], SCREEN - (wall ? 0.08 : 0.03), SCREEN + (wall ? 0.08 : 0.03), floor, floor + DOOR_H);
     for (const s of [edges[k], edges[k + 1]]) run(dark, s - 0.05, s + 0.05, SCREEN - 0.06, SCREEN + 0.06, floor, floor + DOOR_H);
   }
   run(dark, s0, s1, SCREEN - 0.09, SCREEN + 0.09, floor + DOOR_H, floor + DOOR_H + 0.3);
+  if (wall) {
+    // the wall the trains stop along, from the ground up over the doors
+    run(stucco, s0, s1, SCREEN - 0.08, SCREEN + 0.08, floor + DOOR_H + 0.3, floor + CANOPY + 0.5);
+    run(stucco, s0 - 0.15, s1 + 0.15, SCREEN - 0.2, SCREEN + 0.2, floor + CANOPY + 0.5, floor + CANOPY + 0.72, true);
+    run(stucco, s0, s1, PLATFORM.from + 0.1, PLATFORM.from + 0.5, 0, floor - 0.42, true);
+    run(stucco, s0, s1, PLATFORM.from, PLATFORM.from + 0.6, floor - 0.8, floor - 0.42);
+    for (let s = s0 + 0.4; s < s1; s += 0.8) solid(...track.beside(s, side * (PLATFORM.from + 0.35)), 0.4, 0, floor - 0.42, true);
+    if (look === 'castle') for (let s = s0 + 0.4; s < s1 - 0.4; s += 1.6) run(stucco, s, s + 0.8, SCREEN - 0.15, SCREEN + 0.15, floor + CANOPY + 0.72, floor + CANOPY + 1.4);
+  }
   // the back and both ends: glass over a kick plate, a rail along the top, open where the stairs come up
   const back = PLATFORM.to - 0.08;
   const st = stairsOf(t, i);
@@ -206,13 +222,14 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   yield 'its screens';
 
   // the roof on posts along the back, a line of light under it
-  run(roof, s0 - 0.6, s1 + 0.6, 1.15, PLATFORM.to + 0.5, floor + CANOPY, floor + CANOPY + 0.16, true);
-  run(dark, s0 - 0.6, s1 + 0.6, PLATFORM.to + 0.42, PLATFORM.to + 0.5, floor + CANOPY - 0.24, floor + CANOPY);
+  if (call.inside) lining(mg, stucco, dark, line, t, i, ox, oz, onLanding, look === 'castle');
+  run(roof, o0 - 0.6, o1 + 0.6, wall ? SCREEN : 1.15, PLATFORM.to + 0.5, floor + CANOPY, floor + CANOPY + 0.16, true);
+  run(dark, o0 - 0.6, o1 + 0.6, PLATFORM.to + 0.42, PLATFORM.to + 0.5, floor + CANOPY - 0.24, floor + CANOPY);
   run(lamp, s0 + 1, s1 - 1, 2.9, 3.1, floor + CANOPY - 0.06, floor + CANOPY - 0.01);
   for (let k = 0; k <= 4; k++) {
-    const s = s0 + 0.4 + ((s1 - s0 - 0.8) * k) / 4;
+    const s = o0 + 0.4 + ((o1 - o0 - 0.8) * k) / 4;
     run(dark, s - 0.09, s + 0.09, back - 0.24, back - 0.08, floor, floor + CANOPY);
-    run(dark, s - 0.07, s + 0.07, 1.2, back, floor + CANOPY - 0.18, floor + CANOPY);
+    run(dark, s - 0.07, s + 0.07, wall ? SCREEN : 1.2, back, floor + CANOPY - 0.18, floor + CANOPY);
   }
   const at = track.beside(call.s, side * 3);
   b.light(0xfff1d6, 14, 22, at[0] - ox, floor + 3.2, at[1] - oz, 0);
@@ -230,9 +247,10 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
     mg.at(m, g, x - ox, y, z - oz);
   };
   {
-    const p = track.at(call.s);
+    const mid = (o0 + o1) / 2;
+    const p = track.at(mid);
     const [nx, nz] = [-p.uz * side, p.ux * side]; // away from the track
-    const [x, z] = track.beside(call.s, side * (PLATFORM.to + 0.95));
+    const [x, z] = track.beside(mid, side * (PLATFORM.to + 0.95));
     mg.box(dark, x - nx * 0.06 - ox, floor + CANOPY - 0.12, z - nz * 0.06 - oz, 8.2, 1.4, 0.1, Math.atan2(nx, nz));
     plate(board, x, floor + CANOPY - 0.12, z, nx, nz, 8, 1.25);
     // the same, small, over the platform, read from both ways along it
@@ -245,6 +263,7 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   yield 'its roof and signs';
 
   // the stairs down to the street
+  const STEP_M = stepM(call);
   const steps = 36;
   const yaw = Math.atan2(st.ux, st.uz);
   const rise = floor / steps;
@@ -273,12 +292,14 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   }
   // the board at the foot, beside the way up
   const foot = STEP_M + 0.5;
-  const beside = (STAIR_W / 2 + 1.5) * (land ? -1 : side * (call.stairs as number)); // clear of the columns
-  const [fx, fz] = [st.x + st.ux * foot - st.uz * beside, st.z + st.uz * foot + st.ux * beside];
-  for (const q of [-1.2, 1.2]) mg.box(dark, fx - st.uz * q - ox, 1.25, fz + st.ux * q - oz, 0.09, 2.5, 0.09, yaw);
-  mg.box(dark, fx - ox, 2.1, fz - oz, 2.6, 0.62, 0.08, yaw);
-  for (const f of [-1, 1]) plate(way1, fx + st.ux * f * 0.05, 2.1, fz + st.uz * f * 0.05, st.ux * f, st.uz * f, 2.5, 0.39);
-  solid(fx, fz, 0.16, 0, 2.4, true);
+  if (!land?.long) { // (no room for it beside the short ones)
+    const beside = (STAIR_W / 2 + 1.5) * (land ? -1 : side * (call.stairs as number)); // clear of the columns
+    const [fx, fz] = [st.x + st.ux * foot - st.uz * beside, st.z + st.uz * foot + st.ux * beside];
+    for (const q of [-1.2, 1.2]) mg.box(dark, fx - st.uz * q - ox, 1.25, fz + st.ux * q - oz, 0.09, 2.5, 0.09, yaw);
+    mg.box(dark, fx - ox, 2.1, fz - oz, 2.6, 0.62, 0.08, yaw);
+    for (const f of [-1, 1]) plate(way1, fx + st.ux * f * 0.05, 2.1, fz + st.uz * f * 0.05, st.ux * f, st.uz * f, 2.5, 0.39);
+    solid(fx, fz, 0.16, 0, 2.4, true);
+  }
 
   adopt(b, mg.flush(b));
   const [px, pz] = track.beside(call.s + 15 * (call.stairs === 1 ? -1 : 1), side * 4);
@@ -287,6 +308,39 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   b.zone(line.stations[call.station].zone, cx - ox - 15, cx - ox + 15, cz - oz - 19, cz - oz + 19);
   b.staticMarkers.push({ x: cx, z: cz, color: '#9fe8ff', glyph: 'T', size: 2.4 });
   yield 'the way up';
+}
+
+/** A station inside somebody's building: its walls, its ceiling, what is under the track, and a frame round the mouth the trains come in by. */
+function lining(mg: Merger, wall: THREE.Material, dark: THREE.Material, line: RailLine, t: RailTrack, i: number, ox: number, oz: number, open: (x: number, z: number) => boolean, castle: boolean): void {
+  const { track } = t;
+  const { side, inside } = t.calls[i];
+  const [from, to] = inside!;
+  const mouth = from < 0 ? to : from;
+  const [y0, y1] = [line.height - HALL.down, line.height + HALL.up];
+  /** A box from `a` to `c` across, with the middle of its length at `s`. */
+  const piece = (m: THREE.Material, s: number, long: number, a: number, c: number, lo: number, hi: number): void => {
+    const [p, q] = [onward(track, s - 0.1, 0), onward(track, s + 0.1, 0)];
+    const [x, z] = onward(track, s, (side * (a + c)) / 2);
+    mg.box(m, x - ox, (lo + hi) / 2, z - oz, c - a, hi - lo, long, Math.atan2(q[0] - p[0], q[1] - p[1]));
+  };
+  const n = Math.ceil((to - from) / 1.5);
+  const step = (to - from) / n;
+  for (let k = 0; k < n; k++) {
+    const s = from + step * (k + 0.5);
+    const long = step + 0.12;
+    piece(wall, s, long, -HALL.off, -HALL.off + 0.25, y0, y1);
+    if (!open(...onward(track, s, side * HALL.over))) piece(wall, s, long, HALL.over - 0.2, HALL.over, y0, y1);
+    piece(wall, s, long, -HALL.off, HALL.over, y1 - 0.12, y1);
+    piece(dark, s, long, -HALL.off + 0.2, PLATFORM.from + 0.2, y0, y0 + 0.08);
+    if (castle && k % 2 === 0) for (const a of [-HALL.off, HALL.over - 0.3]) piece(wall, s, 0.8, a, a + 0.3, y1, y1 + 0.75);
+  }
+  const deadEnd = from < 0 ? from : to;
+  piece(wall, deadEnd + (from < 0 ? 0.12 : -0.12), 0.25, -HALL.off, HALL.over, y0, y1);
+  const m = mouth + (from < 0 ? 0.1 : -0.1);
+  piece(wall, m, 1.1, -HALL.off - 0.65, -HALL.off + 0.3, y0 - 0.4, y1 + 0.5);
+  piece(wall, m, 1.1, HALL.over - 0.15, HALL.over + 0.7, y0 - 0.4, y1 + 0.5);
+  piece(wall, m, 1.1, -HALL.off - 0.65, HALL.over + 0.7, y1 - 0.15, y1 + 0.75);
+  piece(wall, m, 1.1, -HALL.off - 0.65, HALL.over + 0.7, y0 - 0.5, y0 + 0.02);
 }
 
 // ---------------------------------------------------------------- the trains
@@ -556,8 +610,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     }
     for (const t of line.tracks) t.calls.forEach((call, i) => {
       const s = stairsOf(t, i);
-      const points = [...every(t, call.s - PLATFORM_HALF, call.s + PLATFORM_HALF), [s.x + s.ux * (STEP_M + 2), s.z + s.uz * (STEP_M + 2)] as [number, number]];
-      add(open, `${line.id}-${t.name.toLowerCase()}-${line.stations[call.station].name.toLowerCase().replace(/[^a-z]+/g, '-')}`, boxRound(points, 6), STATION, 9000, (b) => platform(b, line, t, i));
+      const points = [...every(t, call.s - PLATFORM_HALF, call.s + PLATFORM_HALF), [s.x + s.ux * (stepM(call) + 2), s.z + s.uz * (stepM(call) + 2)] as [number, number]];
+      add(open, stationId(line, t, call), boxRound(points, 6), STATION, 9000, (b) => platform(b, line, t, i));
     });
     add(registry, `${line.id}-trains`, boxRound(line.tracks.flatMap((t) => every(t, 0, t.track.length)), 4), TRAINS, 9000, (b) => trains(b, line));
   }

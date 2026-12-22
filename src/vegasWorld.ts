@@ -214,8 +214,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heroesLoaded: Promise<unknown> = Promise.resolve();
   if (real) {
     // every district file there is, one after another (one may register another's ids first)
-    heroesLoaded = Promise.all([import('./streaming/heroChunks'), import('./gameplay/openings'), import('./gameplay/insides')]).then(async ([m, o, i]) => {
-      openings = o.createOpenings(i.INSIDES);
+    heroesLoaded = Promise.all([import('./streaming/heroChunks'), import('./gameplay/openings'), import('./gameplay/insides'), import('./realMap/railLines')]).then(async ([m, o, i, r]) => {
+      openings = o.createOpenings([...i.INSIDES, ...r.RAIL_OPENINGS]);
       const heroes = m.createHeroes(streaming.registry);
       for (const name of heroes.names()) await heroes.load(name);
     });
