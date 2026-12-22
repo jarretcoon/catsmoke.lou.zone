@@ -118,10 +118,16 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     }, generated);
     yield 'roads';
     const kit = createRoadKit(b.res);
-    for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+    for (const m of roadMeshes(roads, kit, b.res)) {
+      m.userData.road = true; // laneOpenings.ts leaves the road itself alone
+      b.add(m);
+    }
     yield 'meshes';
     const furn = createFurniture(roads, b.res);
-    for (const m of furn.meshes) b.add(m);
+    for (const m of furn.meshes) {
+      m.userData.road = true;
+      b.add(m);
+    }
     for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
     for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
     plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });

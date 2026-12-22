@@ -11,6 +11,7 @@ import type { Glow } from './heroParisKit.ts';
 import { GARAGE, ORIGIN, PODIUM, ROADS, SITE, TOWER } from './heroFontainebleauPlan.ts';
 import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { clearing } from './laneClear.ts';
 
 const BASE_H = 28;
 export const TOWER_H = 224;
@@ -159,6 +160,7 @@ function* parking(b: DistrictBuilder): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Fontainebleau district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   return raiseDistrict(registry, {
     id: 'hero-fontainebleau',
     zone: 'Fontainebleau',

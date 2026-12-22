@@ -1,12 +1,16 @@
-// The traffic lanes under a district's solids, worked out from the same chunks and the same lane maths as the traffic (roadgen/paths.ts), and
-// the district's solids kept out of them (world/laneBoxes.ts) as the last step of its build, before the world takes them. The lanes are worked
+// The traffic lanes under a district, worked out from the same chunks and the same lane maths as the traffic (roadgen/paths.ts), and the
+// district kept out of them as the last step of its build, before the world takes it: what it drew (laneOpenings.ts) and its solids
+// (world/laneBoxes.ts), by the same widths and heights, so what can be seen and what stops you still agree. The lanes are worked
 // out a road tile at a time (the traffic's own tiles, so they are the same lanes to the centimetre; 400 m squares where there is none), when
 // first asked for, and kept: a district over several of them yields between.
+import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
 import { createLaneIndex } from '../world/laneBoxes.ts';
 import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { openLanes } from './laneOpenings.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 
@@ -24,7 +28,7 @@ const SQUARE = 400;
 const OVER = 30;
 
 export interface Lanes {
-  /** The last step of a district's build: whatever solid it made that reaches a lane is cut back to the lane's edge. */
+  /** The last step of a district's build: whatever it drew or made solid in a lane is cut back to the lane's edge, up to a truck's height. */
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
@@ -54,11 +58,19 @@ function lanesFrom(sets: Chunk[]): Lanes {
   return {
     *keepClear(b) {
       for (const c of b.colliders) for (const [area, over] of under(c.minX, c.maxX, c.minZ, c.maxZ)) if (work(area, over)) yield 'lanes';
-      const kept = b.colliders.flatMap((c) => {
-        const pieces = index.clear([c.minX, c.maxX, c.minZ, c.maxZ], c.minY, c.topY);
-        const whole = pieces.length === 1 && pieces[0][0] === c.minX && pieces[0][1] === c.maxX && pieces[0][2] === c.minZ && pieces[0][3] === c.maxZ;
-        return whole ? [c] : pieces.map(([minX, maxX, minZ, maxZ]) => ({ ...c, minX, maxX, minZ, maxZ }));
-      });
+      b.mount.updateMatrixWorld(true);
+      const drawn = new THREE.Box3().setFromObject(b.mount);
+      if (!drawn.isEmpty()) for (const [area, over] of under(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) if (work(area, over)) yield 'lanes';
+      yield* openLanes(b, index);
+      const kept: typeof b.colliders = [];
+      for (let i = 0; i < b.colliders.length; i++) {
+        if (i % 400 === 399) yield 'lane solids';
+        const c = b.colliders[i];
+        const pieces = index.cut([c.minX, c.maxX, c.minZ, c.maxZ], c.minY, c.topY);
+        const whole = pieces.length === 1 && pieces[0].every((v, j) => v === [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY][j]);
+        if (whole) kept.push(c);
+        else for (const [minX, maxX, minZ, maxZ, minY, topY] of pieces) kept.push({ ...c, minX, maxX, minZ, maxZ, minY, topY });
+      }
       b.colliders.length = 0;
       for (const c of kept) b.colliders.push(c);
     },
@@ -74,4 +86,26 @@ let loaded: Promise<Lanes> | null = null;
 export function lanes(): Promise<Lanes> {
   loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT)]).then(([south, north, strat]) => lanesFrom(oneOwner(oneOwner(south, north), strat)));
   return loaded;
+}
+
+/** A registry whose districts each end their build with `keepClear`: the first line of a district file's `register`. */
+export async function clearing(registry: DistrictRegistry<DistrictBuilder>): Promise<DistrictRegistry<DistrictBuilder>> {
+  const road = await lanes();
+  return new Proxy(registry, {
+    get(target, key) {
+      if (key === 'add') {
+        return (def: Parameters<typeof target.add>[0]) =>
+          target.add({
+            ...def,
+            build: function* (b: DistrictBuilder) {
+              const made = def.build(b);
+              if (made) yield* made;
+              yield* road.keepClear(b);
+            },
+          });
+      }
+      const value = Reflect.get(target, key) as unknown;
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
 }
