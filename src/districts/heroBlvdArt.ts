@@ -148,11 +148,10 @@ export function paintBlvd(b: DistrictBuilder): Art {
     g.save();
     g.translate(120, 196);
     g.rotate(-0.06);
-    fill(g, '#5c0d12', -4, -4, 452, 186);
-    fill(g, '#8a1018', 2, 2, 440, 174);
-    // neon tubes: a green edge round a pale yellow heart
-    type(g, 'IN-N-OUT', `bold $ ${SANS}`, '#fbffb4', 26, 20, 390, 60, '#4fd84a');
-    type(g, 'BURGER', `bold $ ${SANS}`, '#fbffb4', 34, 98, 360, 60, '#4fd84a');
+    fill(g, '#5c0d1e', -4, -4, 452, 186);
+    fill(g, '#861334', 2, 2, 440, 174);
+    type(g, 'IN-N-OUT', `bold $ ${SANS}`, '#fffaf0', 26, 20, 390, 60);
+    type(g, 'BURGER', `bold $ ${SANS}`, '#fffaf0', 34, 98, 360, 60);
     g.restore();
   });
   s.add('puma', 384, 560, (g, w, h) => {
