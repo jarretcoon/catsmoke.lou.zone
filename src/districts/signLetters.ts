@@ -1,6 +1,7 @@
 // Solid letters for the big signs: the words are drawn once in the wanted type, traced (glyphTrace.ts) and given depth, so they read from the side
 // and throw a shadow on what is behind them. The faces glow evenly or with rows of bulbs, never past what the bloom picks up: a name stays a name at night.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { trace } from './glyphTrace.ts';
 import type { Outline } from './glyphTrace.ts';
@@ -168,9 +169,30 @@ export function letterFace(b: DistrictBuilder, s: Glowing): THREE.MeshStandardMa
 
 /** Hangs solid letters: the face in `front`, the edges in `edge`. */
 export function hang(b: DistrictBuilder, l: Letters, front: THREE.Material, edge: THREE.Material): void {
-  for (const [g, m] of [[l.face, front], [l.side, edge]] as const) {
-    const o = new THREE.Mesh(b.res.geometry(g), m);
-    o.castShadow = m === edge;
+  let list = hung.get(b);
+  if (!list) hung.set(b, (list = []));
+  list.push([l.face, front, false], [l.side, edge, true]);
+}
+
+const hung = new WeakMap<DistrictBuilder, [THREE.BufferGeometry, THREE.Material, boolean][]>();
+
+/** Puts the hung words up, one mesh to a paint however many words there are (finishLeds calls it, the last step of a build). */
+export function putUp(b: DistrictBuilder): void {
+  const list = hung.get(b) ?? [];
+  hung.delete(b);
+  const lots = new Map<string, { m: THREE.Material; cast: boolean; geos: THREE.BufferGeometry[] }>();
+  for (const [g, m, cast] of list) {
+    const key = `${m.uuid}|${cast}`;
+    let lot = lots.get(key);
+    if (!lot) lots.set(key, (lot = { m, cast, geos: [] }));
+    lot.geos.push(g);
+  }
+  for (const { m, cast, geos } of lots.values()) {
+    const all = mergeGeometries(geos, false);
+    if (!all) throw new Error('letters: words of one paint would not merge');
+    for (const g of geos) g.dispose();
+    const o = new THREE.Mesh(b.res.geometry(all), m);
+    o.castShadow = cast;
     o.receiveShadow = true;
     b.root.add(o);
   }

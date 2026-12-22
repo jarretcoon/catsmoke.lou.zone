@@ -310,7 +310,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 145000, geometryMB: 7, canvasMB: 7 }, // measured: 139,596 vertices, 6.0 MB, 5.8 MB of painted canvas
+    estimate: { vertices: 145000, geometryMB: 7, canvasMB: 16 }, // measured: 98,882 vertices, 4.3 MB, 15.9 MB of painted canvas
     build,
   });
   return [ID];

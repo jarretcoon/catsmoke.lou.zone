@@ -9,6 +9,7 @@
 //   yield* finishLeds(b);                                                                  // last, after the district's own merging
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { putUp } from './signLetters.ts';
 import { CHANGE_S, LOOP_S, MAX_PAGES, pack } from './ledPlan.ts';
 
 export type Ctx = CanvasRenderingContext2D;
@@ -222,6 +223,7 @@ gl_FragColor.rgb += diffuseColor.rgb * fogFactor * ledFar;
 
 /** Paints the pages and hangs the signs: the last step of a district's build. Nothing at all in a district without LED signs. */
 export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
+  putUp(b);
   const list = (waiting.get(b) ?? []).filter((m) => m.geos.length);
   waiting.delete(b);
   if (!list.length) return;

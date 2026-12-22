@@ -293,7 +293,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM },
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 30000, geometryMB: 1.2, canvasMB: 3 },
+    estimate: { vertices: 30000, geometryMB: 1.2, canvasMB: 4.2 },
     build: function* (b) {
       yield* buildIsland(b, rings);
       yield* clear.keepClear(b);
