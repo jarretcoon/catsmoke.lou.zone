@@ -255,13 +255,14 @@ and:
    up. The summary shows the one number to watch (how many of the things that look usable work).
 
 **The small run** (`scripts/check-plan.mjs`): a pull request that changes only true-size files (`src/districts/**`, `src/world/realBuildings*`,
-`data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
+`data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`, `src/realMap/farView.ts`, this README; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
 about 40 of the postcards) on 3 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any
 other changed file means every view, and a push to `main` always takes every view. What makes the small run safe is the **first-load proof**, part
 of every run: no file the default page loads may hold a true-size source file (from `build-info/`, which the build writes).
 To run either by hand: Actions, "PR checks", "Run workflow" on a branch (`mode`, `lab`, and `break` = a view id to fail on purpose).
 
-The postcards are dealt round-robin over the machines (`--shard=i/n`); `scripts/merge-check.mjs` joins them into
+The postcards are dealt over the machines (`--shard=i/n`) by how long each takes there (`checks/view-seconds.json`; refresh it with
+`node scripts/view-seconds.mjs <run ids>` when the shards drift apart), so they finish together; `scripts/merge-check.mjs` joins them into
 one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
 The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
 `check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.

@@ -8,6 +8,9 @@
 /** Paths (repo-relative, forward slashes) that are true-size work. */
 export const TRUE_SIZE_PATHS = [
   /^src\/districts\//,
+  // The new map's far view: only `?map=real` loads it. The rest of src/realMap/ is in the old map's first load.
+  /^src\/realMap\/farView\.ts$/,
+  /^README\.md$/,
   /^src\/world\/realBuildings[^/]*(\/|$)/,
   /^data\/osm\//,
   /^checks\/rebuild-lab\//,

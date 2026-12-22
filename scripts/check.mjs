@@ -23,8 +23,8 @@
 //
 // Options: --gpu (use this machine's GPU instead of software WebGL; faster, numbers differ slightly)
 //          --only=id1,id2 (just those views)
-//          --shard=i/n (just every n-th view starting at the i-th, 1-based; CI runs n of these side by side and
-//                       scripts/merge-check.mjs joins them. The size and first-load parts run in shard 1 only.)
+//          --shard=i/n (just the i-th of n shares of the views, 1-based, dealt so they take about as long as each other; CI runs
+//                       n of these side by side and scripts/merge-check.mjs joins them. The size and first-load parts run in shard 1 only.)
 //          --out=dir (write there instead of check-out/)
 //          --list (print the views this run would take, and stop)
 //          --reverse (take the views in the opposite order: the counts must come out the same)
@@ -63,7 +63,11 @@ if (broken) {
   if (!v || !all.includes(v)) throw new Error(`--break=${broken}: no such view in a ${mode} run`);
   v.maxCalls = 1;
 }
-const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard);
+// The shards are dealt by how long each view takes (checks/view-seconds.json, written by scripts/view-seconds.mjs), so the
+// machines finish together. In a full run the first one also checks the whole world, about 260 s of work.
+const timesFile = path.join(ROOT, 'checks', 'view-seconds.json');
+const viewSeconds = fs.existsSync(timesFile) ? JSON.parse(fs.readFileSync(timesFile, 'utf8')).seconds : null;
+const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard, viewSeconds, mode === 'full' ? 260 : 0);
 // --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
 const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.

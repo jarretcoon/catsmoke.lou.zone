@@ -17,12 +17,28 @@ export function parseShard(s) {
 }
 
 /**
- * The views shard i of n takes: every n-th one, starting at the i-th. Dealt round-robin rather than in blocks,
- * so each shard gets a mix of the cheap and the heavy views and the ride views (always last) spread out too.
- * Every view lands in exactly one shard, in postcards.json order, so shard 1 still starts with the new-game view.
+ * The views shard i of n takes. Every view lands in exactly one shard, and a shard takes its views in postcards.json order.
+ *
+ * With `seconds` (view id to the seconds it takes on a CI machine, checks/view-seconds.json) the views are dealt so the
+ * machines finish together: slowest first, each to the machine with the least to do. `headStart` is what the first machine
+ * does besides its views (the checks of the whole world), in the same seconds. A view with no time counts as a usual one.
+ * Without `seconds` they are dealt round-robin (the lab views).
  */
-export function shardViews(views, shard) {
-  return shard ? views.filter((_, k) => k % shard.n === shard.i - 1) : views;
+export function shardViews(views, shard, seconds, headStart = 0) {
+  if (!shard) return views;
+  if (!seconds) return views.filter((_, k) => k % shard.n === shard.i - 1);
+  const known = Object.values(seconds).sort((a, b) => a - b);
+  const usual = known[known.length >> 1] ?? 1;
+  const weight = views.map((v) => seconds[v.id] ?? usual);
+  const load = Array.from({ length: shard.n }, (_, k) => (k === 0 ? headStart : 0));
+  const mine = new Set();
+  // Every machine works this out on its own, so it must come out the same on each: ties go by the list's order.
+  for (const k of weight.map((_, k) => k).sort((a, b) => weight[b] - weight[a] || a - b)) {
+    const to = load.indexOf(Math.min(...load));
+    load[to] += weight[k];
+    if (to === shard.i - 1) mine.add(k);
+  }
+  return views.filter((_, k) => mine.has(k));
 }
 
 /** The Markdown summary (job summary and console) for a metrics.json object. */
