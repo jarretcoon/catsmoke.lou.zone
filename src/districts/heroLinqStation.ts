@@ -21,7 +21,7 @@ export const isRollerWall = (e: Edge): boolean => Math.min(e.p[0], e.q[0]) > X(3
 /** The ends of the rows, dressed like the fronts round the corner; no doors in them (heroLinqShops draws them with the rest). */
 export const ENDS: readonly { shop: Shop; x: number; z: number; w: number; yaw: number }[] = [
   {
-    shop: { id: 'yard-house-end', name: 'Yard House', side: 'N', x0: 0, x1: 16, z: 0, h: 11, look: 'stone', wall: 0x8c7a62, trim: 0x2c2622, win: 'bar', sign: 'yardhouse', signH: 1.7, awning: 0x1b1b1e, blind: true },
+    shop: { id: 'yard-house-end', name: 'Yard House', side: 'N', x0: 0, x1: 16, z: 0, h: 11, look: 'stone', wall: 0x8c7a62, trim: 0x2c2622, win: 'tap', sign: 'yardhouse', signH: 1.7, awning: 0x1b1b1e, blind: true },
     x: 352.35, z: -323.6, w: 16.1, yaw: Math.PI / 2,
   },
 ];

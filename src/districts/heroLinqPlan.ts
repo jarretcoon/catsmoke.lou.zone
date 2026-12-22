@@ -6,7 +6,7 @@
 // Pure data (node reads it in checks/unit/herolinq.test.mjs).
 
 export type Look = 'brick' | 'stone' | 'modern' | 'stucco';
-export type Room = 'bar' | 'diner' | 'candy' | 'shop' | 'cafe' | 'bowl' | 'ice' | 'hats' | 'pizza' | 'sweets' | 'pub' | 'casino';
+export type Room = 'bar' | 'diner' | 'candy' | 'shop' | 'cafe' | 'bowl' | 'ice' | 'hats' | 'pizza' | 'sweets' | 'pub' | 'casino' | 'tap';
 
 export interface Shop {
   id: string;
@@ -70,7 +70,7 @@ export const SHOPS: readonly Shop[] = [
   { id: 'vr', name: 'VR Adventures', side: 'N', x0: 287, x1: 294, z: -307, h: 9, look: 'modern', wall: 0x2a2c58, trim: 0x47c6e8, win: 'shop', sign: 'vr', signH: 1.2 },
   { id: 'socks', name: 'Socks & Bottoms', side: 'N', x0: 294, x1: 302, z: -306.8, h: 9.5, look: 'stucco', wall: CREAM, trim: 0x3f8f86, win: 'shop', sign: 'socks', signH: 1.1, awning: 0x2f8a80, sells: 'socks-bottoms', hint: 'socks. so many socks' },
   { id: 'kimmel', name: 'Jimmy Kimmel’s Comedy Club', side: 'N', x0: 302, x1: 317.3, z: -306.6, h: 11, look: 'modern', wall: DARK, trim: 0xc2342f, win: 'bar', sign: 'kimmel', signH: 2.2, sells: 'kimmel-club', hint: 'two-drink minimum' },
-  { id: 'yard-house', name: 'Yard House', side: 'N', x0: 317.7, x1: 352, z: -315.4, h: 11, look: 'stone', wall: 0x8c7a62, trim: 0x2c2622, win: 'bar', sign: 'yardhouse', signH: 1.8, blade: 'yardhouse-blade', awning: 0x1b1b1e, umbrella: 0x25262a, patio: 3.6, sells: 'yard-house', hint: 'a yard of beer' },
+  { id: 'yard-house', name: 'Yard House', side: 'N', x0: 317.7, x1: 352, z: -315.4, h: 11, look: 'stone', wall: 0x8c7a62, trim: 0x2c2622, win: 'tap', sign: 'yardhouse', signH: 1.8, blade: 'yardhouse-blade', awning: 0x1b1b1e, umbrella: 0x25262a, patio: 3.6, sells: 'yard-house', hint: 'a yard of beer' },
   // ---- the south side, west to east; the first six are shop fronts on the Flamingo's long north wall
   { id: 'tix4', name: 'Tix4 Vegas', side: 'S', x0: 34, x1: 42, z: -279.2, h: 6.2, look: 'modern', wall: 0x15223e, trim: 0xe8b02c, win: 'shop', sign: 'tix4', signH: 1.2 },
   { id: 'starbucks', name: 'Starbucks', side: 'S', x0: 42, x1: 59, z: -279.3, h: 7, look: 'modern', wall: 0x3a3430, trim: 0x1f5d49, win: 'cafe', sign: 'starbucks', signH: 1.2, awning: 0x1f5d49, sells: 'starbucks-linq', hint: 'cold brew, a free puppuccino' },
@@ -127,3 +127,10 @@ export const PROMENADE_ROUNDS: readonly { points: readonly number[]; width: numb
   { points: [199, -298.6, 223.6, -298.6, 223.6, -288.2, 199, -288.2, 199, -298.6], width: 1.4, density: 14 },
   { points: [225, -286.8, 247.2, -286.8, 247.2, -301.6, 225, -301.6, 225, -286.8], width: 1.2, density: 14 },
 ];
+
+const FLY_MID = (FLY.z0 + FLY.z1) / 2;
+/** Where line `i` of the zipline is at `t` of its way (world metres; the wire sags a little). Who hangs on it is 2.6 m lower. */
+export function lineAt(i: number, t: number): [number, number, number] {
+  const [y0, y1] = [FLY.deck + 3.2, FLY.land.y + 3.2];
+  return [FLY.x1 + (FLY.land.x - FLY.x1) * t, y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 3.4, FLY_MID + (FLY.land.z - FLY_MID) * t + (i - (FLY.lines - 1) / 2) * 1.05];
+}
