@@ -181,6 +181,8 @@ const simplify = (pts: Pt[], tol = 0.6): Pt[] => {
 /** Day glass and night light for each tube colour. */
 const GAS: Readonly<Record<Neon, [number, number]>> = {
   white: [0xe9e6da, 0xfff1d6],
+  // round the name: white glass that burns blue-white
+  azure: [0x8a2436, 0x3f8dff],
   cyan: [0xe2e4dc, 0x2fc4ff],
   blue: [0xdcd6d4, 0x3560ff],
   red: [0xc25a5c, 0xff1626],
@@ -199,12 +201,12 @@ const GAS: Readonly<Record<Neon, [number, number]>> = {
 function studs(b: DistrictBuilder, night: boolean): THREE.CanvasTexture {
   const cv = b.res.canvas(64, 64);
   const c = cv.getContext('2d')!;
-  c.fillStyle = night ? '#6a5a48' : '#ded6c0';
+  c.fillStyle = night ? '#1f46c8' : '#ded6c0';
   c.fillRect(0, 0, 64, 64);
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 4; x++) {
       const [cx, cy] = [x * 16 + 8 + (y % 2) * 4, y * 16 + 8];
-      c.fillStyle = night ? '#fff4cf' : '#8f8468';
+      c.fillStyle = night ? '#a9d4ff' : '#8f8468';
       c.beginPath();
       c.arc(cx, cy, 4.6, 0, Math.PI * 2);
       c.fill();
@@ -275,7 +277,7 @@ export function* lucky(b: DistrictBuilder, site: LuckySite): Generator<string, v
   // ---- the raised letters, mirrored in place on the back so they read from there too ----------------------------------------------------
   const lit = studs(b, false);
   const face = mat(new THREE.MeshStandardMaterial({ map: lit, emissive: 0xffffff, emissiveMap: studs(b, true), emissiveIntensity: 0.1, roughness: 0.4 }));
-  b.nightGlow(face, 0.1, 0.74);
+  b.nightGlow(face, 0.1, 0.85);
   const panel = piece.get('panel')!;
   const names = panel.ring.map(toSign);
   const mid = (Math.min(...names.map((p) => p[0])) + Math.max(...names.map((p) => p[0]))) / 2;
@@ -312,8 +314,8 @@ export function* lucky(b: DistrictBuilder, site: LuckySite): Generator<string, v
   for (const l of LETTERS) {
     for (const ring of [l.outline, ...l.holes]) {
       const path = [...ring, ring[0]].map(toSign);
-      tube(bend('blue'), path.map((p) => new THREE.Vector3(p[0], p[1], Z + raised + 0.05)), 0.04);
-      tube(bend('blue'), path.map(mirror).map((p) => new THREE.Vector3(p[0], p[1], -Z - raised - 0.05)), 0.04);
+      tube(bend('azure'), path.map((p) => new THREE.Vector3(p[0], p[1], Z + raised + 0.05)), 0.04);
+      tube(bend('azure'), path.map(mirror).map((p) => new THREE.Vector3(p[0], p[1], -Z - raised - 0.05)), 0.04);
     }
   }
   yield 'lucky tubes';
