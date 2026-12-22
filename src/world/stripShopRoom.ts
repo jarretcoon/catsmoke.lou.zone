@@ -22,8 +22,8 @@ interface Look {
   wall: number;
   floor: number;
   ceil: number;
-  /** The lamps on the ceiling: strips along the room, or warm bulbs in rows. */
-  lamps: 'strips' | 'bulbs';
+  /** The lamps on the ceiling: strips along the room, warm bulbs in rows, or black rails of small spots. */
+  lamps: 'strips' | 'bulbs' | 'spots';
   lamp: number;
   counter: readonly [body: number, top: number];
   shirt: number;
@@ -70,6 +70,13 @@ const plainThings = {
   farUpper: () => merged([paint(seen(slab([[-0.14, 0.03], [0.145, 0.035], [0.13, 0.066], [0.03, 0.105], [-0.03, 0.15], [-0.142, 0.138]], 0.088), DOWN, BEHIND), 0xffffff)]),
   farSole: () => merged([paint(seen(new THREE.BoxGeometry(0.3, 0.036, 0.1).translate(0, 0.018, 0), DOWN, BEHIND), 0xf4f3ef)]),
   farShirt: () => merged([paint(seen(slab([[-0.22, -0.72], [0.22, -0.72], [0.33, -0.34], [0.22, -0.08], [-0.22, -0.08], [-0.33, -0.34]], 0.05), DOWN), 0xffffff)]),
+  // a folded shirt as it lies on top: soft edges, the collar's band with its opening, a fold down each side
+  shirtTop: () => merged([
+    paint(seen(new THREE.CylinderGeometry(0.205, 0.225, 0.1, 4, 1).rotateY(Math.PI / 4).scale(1.06, 1, 0.7).translate(0, 0.05, 0), DOWN), 0xffffff),
+    paint(new THREE.BoxGeometry(0.03, 0.02, 0.1).translate(-0.12, 0.108, 0), 0xd9d9d9),
+    paint(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 3).rotateY(Math.PI / 2).translate(-0.085, 0.103, 0), 0x8f8f8f),
+    ...[-1, 1].map((s) => paint(new THREE.PlaneGeometry(0.2, 0.006).rotateX(-Math.PI / 2).translate(0.03, 0.1015, s * 0.06), 0xb5b5b5)),
+  ]),
   folded: () => merged([paint(seen(new THREE.BoxGeometry(0.336, 0.112, 0.216).translate(0, 0.056, 0), DOWN), 0xf4f4f4)]),
   farJewel: () => merged([paint(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 7, 1, true).translate(0, 0.025, 0), 0xffffff), paint(new THREE.ConeGeometry(0.022, 0.1, 5, 1, true).translate(0, 0.1, 0), 0xfaf3f1)]),
 } satisfies Record<string, () => THREE.BufferGeometry>;
@@ -120,7 +127,15 @@ class Room {
     this.put('upper', x, y, z, yaw, c, size);
     this.put('sole', x, y, z, yaw, 0xffffff, size);
   }
-  /** A pile of folded things: the top one is the one people see. */
+  /** A pile of folded clothes: each lies a little askew and a shade off the one under it, the top one with its collar up. */
+  clothes(x: number, y: number, z: number, yaw: number, high: number, step: number, size: number): void {
+    const c = new THREE.Color(this.any());
+    for (let n = 0; n < high; n++) {
+      const shade = c.clone().multiplyScalar(n % 2 ? 0.86 : 1).getHex();
+      this.put(n === high - 1 ? 'shirtTop' : 'folded', x + (this.next() - 0.5) * 0.02, y + n * step, z + (this.next() - 0.5) * 0.02, yaw + (this.next() - 0.5) * 0.14, shade, size);
+    }
+  }
+  /** A pile of boxes: the top one is the one people see. */
   pile(x: number, y: number, z: number, yaw: number, high: number, step: number, size: number, c = this.any()): void {
     for (let n = 0; n < high; n++) this.put(n === high - 1 ? 'carton' : 'folded', x, y + n * step, z, yaw, c, size);
   }
@@ -197,7 +212,7 @@ class Room {
       this.box(top, x - w / 2 + 0.05, x + w / 2 - 0.05, 0.22, 0.25, z - d / 2 + 0.05, z + d / 2 - 0.05);
     }
     this.wall(x - w / 2, x + w / 2, 0, y, z - d / 2, z + d / 2);
-    for (let i = x - w / 2 + 0.24; i < x + w / 2 - 0.1; i += 0.4) for (let j = z - d / 2 + 0.28; j < z + d / 2 - 0.12; j += 0.42) this.pile(i, y, j, Math.PI / 2, 2 + Math.floor(this.next() * 3), 0.075, 0.7);
+    for (let i = x - w / 2 + 0.24; i < x + w / 2 - 0.1; i += 0.4) for (let j = z - d / 2 + 0.28; j < z + d / 2 - 0.12; j += 0.42) this.clothes(i, y, j, Math.PI / 2, 2 + Math.floor(this.next() * 3), 0.065, 0.7);
   }
   /** A dressed figure on its own low step. */
   figure(x: number, z: number, yaw: number, step: number, c = this.any(), legs = 0x23262d): void {
@@ -266,7 +281,15 @@ class Room {
       this.b.add(o);
     }
     if (look.lamps === 'strips') for (let z = -half + 1.2; z < half - 0.6; z += 2) this.box(look.lamp, 0.8, deep - 0.8, r.h - 0.3, r.h - 0.25, z - 0.05, z + 0.05, false, this.glows);
-    else for (let x = 1; x < deep - 0.5; x += 1.5) for (let z = -half + 0.9; z < half - 0.4; z += 1.5) this.tube(look.lamp, x, z, r.h - 0.42, r.h - 0.3, 0.17, 0.05, 6, this.glows);
+    else if (look.lamps === 'spots') {
+      for (let z = -half + 1.5; z < half - 1; z += (this.half * 2 - 3) / 2 - 0.01) {
+        this.box(0x17181b, 0.9, deep - 2.6, r.h - 0.55, r.h - 0.51, z - 0.02, z + 0.02);
+        for (let x = 1.1; x < deep - 2.6; x += 0.95) {
+          this.tube(0xe9e7e2, x, z, r.h - 0.75, r.h - 0.56, 0.055, 0.045, 8);
+          this.tube(look.lamp, x, z, r.h - 0.76, r.h - 0.745, 0.05, 0.05, 8, this.glows);
+        }
+      }
+    } else for (let x = 1; x < deep - 0.5; x += 1.5) for (let z = -half + 0.9; z < half - 0.4; z += 1.5) this.tube(look.lamp, x, z, r.h - 0.42, r.h - 0.3, 0.17, 0.05, 10, this.glows);
   }
 
   /** The till at the back, somebody behind it, and where one buys. */
@@ -543,14 +566,14 @@ export const LOOKS = {
     },
   },
   abercrombie: {
-    label: 'Abercrombie & Fitch (BLVD)', catalog: 'abercrombie-blvd', hint: 'jeans and sweaters', wall: 0xf0ede7, floor: 0x8f8c87, ceil: 0x35332f, lamps: 'bulbs', lamp: 0xfff1da, counter: [0x6f4a2d, 0xcfc9be], shirt: 0x2c3a52,
+    label: 'Abercrombie & Fitch (BLVD)', catalog: 'abercrombie-blvd', hint: 'jeans and sweaters', wall: 0xf0ede7, floor: 0x8f8c87, ceil: 0x35332f, lamps: 'spots', lamp: 0xfff1da, counter: [0x5c3f2a, 0xcfc9be], shirt: 0x2c3a52,
     goods: [0x2f4a6d, 0x6d8db0, 0xede7da, 0x8a6f56, 0x2a2b2e, 0x6b7359, 0xcdb99a, 0x7a2f33, 0xb8c4cf],
     name: plain('Abercrombie & Fitch', "600 $px Garamond, 'EB Garamond', 'Times New Roman', serif", '#f7f2e8', 0.44),
     till: plain('Checkout', "500 $px Garamond, 'EB Garamond', 'Times New Roman', serif", '#f1e6d2', 0.42),
     furnish(r) {
       // the wall behind the till: narrow walnut slats from floor to ceiling
-      r.box(0x3b2415, r.deep - 0.01, r.deep, 0, r.r.h, -2.9, 2.9);
-      for (let n = 0; n < 48; n++) r.box(n % 3 ? 0x6f4a2d : 0x7d5333, r.deep - 0.016, r.deep - 0.01, 0, r.r.h, -2.856 + n * 0.12, -2.784 + n * 0.12);
+      r.box(0x24170f, r.deep - 0.01, r.deep, 0, r.r.h, -2.9, 2.9);
+      for (let n = 0; n < 48; n++) r.box(n % 3 ? 0x553a27 : 0x61442e, r.deep - 0.03, r.deep - 0.01, 0, r.r.h, -2.856 + n * 0.12, -2.784 + n * 0.12);
       // white walls in panels
       for (const s of [-1, 1]) {
         for (let x = 0.5; x < r.deep - 1.5; x += 1.7) {
@@ -571,25 +594,25 @@ export const LOOKS = {
       r.wall(5, 7.6, 0, 2.4, r.half - 0.32, r.half);
       r.sign('tall', 6.3, 1.5, r.half - 0.32, 0.85, 1.35, Math.PI);
       // walnut tables with round ends, somebody dressed beside each
-      r.table(3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x6f4a2d, true);
-      r.table(6.3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x6f4a2d, true);
-      r.figure(1.1, -2, BACK, 0x6f4a2d, 0xede7da, 0x6d8db0);
-      r.figure(4.7, -2.4, BACK - 0.3, 0x6f4a2d, 0x8a6f56, 0xe6dcc4);
+      r.table(3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x5c3f2a, true);
+      r.table(6.3, -1.9, 1.05, 2.3, 0xe6e0d4, 0x5c3f2a, true);
+      r.figure(1.1, -2, BACK, 0x5c3f2a, 0xede7da, 0x6d8db0);
+      r.figure(4.7, -2.4, BACK - 0.3, 0x5c3f2a, 0x8a6f56, 0xe6dcc4);
       r.bench(4.4, 0.35, 1.5, 0x8a5a36);
       r.till(3.6);
       // the desk's rounded end and its stone block, as at a hotel's reception
-      r.tube(0x6f4a2d, r.deep - 1.825, -1.8, 0, 0.98, 0.325, 0.325, 20);
+      r.tube(0x5c3f2a, r.deep - 1.825, -1.8, 0, 0.98, 0.325, 0.325, 20);
       r.tube(0xcfc9be, r.deep - 1.83, -1.86, 0.98, 1.03, 0.39, 0.39, 20);
       r.wall(r.deep - 2.15, r.deep - 1.5, 0, 1.03, -2.1, -1.8);
       r.box(0xcfc9be, r.deep - 2.24, r.deep - 1.42, 0, 1.06, -0.2, 1.3);
       // glass globes on black arms over the desk
-      const [cx, cy] = [r.deep - 2.1, 3.1];
+      const [cx, cy] = [r.deep - 2.1, 3.78];
       r.tube(0x17181b, cx, -0.4, cy, r.r.h, 0.012, 0.012, 5);
       for (let i = 0; i < 6; i++) {
         const [dx, dz, y] = [Math.cos(i * 1.047) * 0.34, Math.sin(i * 1.047) * 0.55, cy + (i % 2 ? 0.16 : -0.08)];
         const reach = Math.hypot(dx, dz);
         r.shape(new THREE.BoxGeometry(reach, 0.016, 0.016).translate(reach / 2, 0, 0).rotateY(-Math.atan2(dz, dx)), 0x17181b, cx, y, -0.4);
-        r.shape(new THREE.SphereGeometry(0.1, 12, 8), 0xffe9bf, cx + dx, y, -0.4 + dz, r.glows);
+        r.shape(new THREE.SphereGeometry(0.115, 12, 8), 0xffe9bf, cx + dx, y, -0.4 + dz, r.glows);
       }
     },
   },
