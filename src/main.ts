@@ -8,7 +8,9 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
-import { doorHint, doorMarkers } from './realMap/doors.ts';
+import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
+import type { Door } from './realMap/doors.ts';
+import type { DoorLight } from './realMap/doorLight.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { standingCarBoxes } from './realMap/standingCars.ts';
@@ -2329,6 +2331,7 @@ const phone = new Phone({
   mapBase: () => realBase,
   markers: () => {
     const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
@@ -2701,6 +2704,11 @@ function updatePrompt(): void {
   if (text && promptEl.textContent !== text) promptEl.textContent = text;
 }
 
+/** The door the place text, the radar and the light over it lead to on the true-size map (realMap/doors.ts). */
+let toDoor: Door | null = null;
+let doorLight: DoorLight | null = null;
+if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = new m.DoorLight(scene)));
+
 function trackZone(): void {
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
@@ -2711,7 +2719,8 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
+  if (onRealMap) toDoor = chooseDoor(catHolder.position.x, catHolder.position.z, z, toDoor);
+  const door = toDoor ? doorHint(catHolder.position.x, catHolder.position.z, toDoor) : '';
   zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
@@ -3094,6 +3103,7 @@ function step(now: number, render = true): void {
     zoneTimer = 0;
     trackZone();
   }
+  doorLight?.update(started ? toDoor : null, catHolder.position.x, catHolder.position.z, elapsed);
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
@@ -3101,6 +3111,7 @@ function step(now: number, render = true): void {
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
+    if (toDoor) markers.push(doorPin(toDoor));
     minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
   }
   saveTimer += dt;

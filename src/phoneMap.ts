@@ -242,6 +242,16 @@ export class StripMap {
       const py = oz + m.z * k;
       if (px < -12 || py < -12 || px > this.w + 12 || py > this.h + 12) continue;
       const r = (m.size ?? 3) * scale;
+      if (m.pin) {
+        // the door the place text leads to
+        g.beginPath();
+        g.arc(px, py, 11, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(16,14,11,0.75)';
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = '#ffd24d';
+        g.stroke();
+      }
       if (m.glyph === '!' || m.glyph === '◆') {
         // missions: a big badge (gold "!" to start one, green diamond = where to go now)
         g.fillStyle = m.color;

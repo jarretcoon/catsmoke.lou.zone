@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
-import { doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
+import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 
@@ -77,6 +77,35 @@ test('his first second: the landmark in front of him, the car beside him, nothin
 test('a start that was looked at in the running game (scripts/start-spots.mjs --write) has not moved since', () => {
   const looked = JSON.parse(readFileSync(new URL('../start-spots.json', import.meta.url), 'utf8'));
   for (const p of REAL_PLACES.filter((q) => looked[q.id])) assert.deepEqual(looked[p.id], [...p.lou, ...p.car, p.face], `${p.id}: moved, run bun run build:check && node scripts/start-spots.mjs --write ${p.id}`);
+});
+
+test('the door he is led to stays the same half way between two, and is that of the place he reads', () => {
+  const at = (n) => DOORS.find((d) => d.name === n);
+  const [ex, lux] = [at('Excalibur door'), at('Luxor door')];
+  const [mx, mz] = [(ex.x + lux.x) / 2, (ex.z + lux.z) / 2];
+  // to and fro across the middle, on open ground: no flip
+  let d = null;
+  let flips = 0;
+  for (let i = 0; i < 200; i++) {
+    const next = chooseDoor(mx, mz + 12 * Math.sin(i / 3), 'Las Vegas Boulevard', d);
+    if (d && next !== d) flips++;
+    d = next;
+  }
+  assert.equal(flips, 0);
+  // clearly nearer to the other one: it changes, once
+  const seen = [];
+  d = null;
+  for (let z = ex.z + 30; z < lux.z - 30; z += 3) {
+    d = chooseDoor(mx, z, 'Las Vegas Boulevard', d);
+    if (seen.at(-1) !== d.name) seen.push(d.name);
+  }
+  assert.deepEqual(seen, ['Excalibur door', 'Luxor door']);
+  // the place he reads comes first
+  assert.equal(chooseDoor(mx, mz + 40, 'Excalibur', lux), ex);
+  assert.equal(chooseDoor(mx, mz - 40, 'Luxor Las Vegas', ex), lux);
+  assert.equal(chooseDoor(-7, 3664, 'Welcome Sign', lux), null, 'nothing near');
+  // every casino's own name leads to its own door
+  for (const o of DOORS.filter((q) => q.glyph === '🎰')) assert.equal(chooseDoor(o.x + 25, o.z + 25, o.name.replace(/( casino)? door$/, ''), null), o, o.name);
 });
 
 test('the doors on the map stand at insides that exist, and the place text leads to them', () => {
