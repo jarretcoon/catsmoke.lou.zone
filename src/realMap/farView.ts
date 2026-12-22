@@ -5,12 +5,41 @@
 
 import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { farBatches } from '../streaming/farBatch.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
 const SPLIT_M = 300;
 const OVERLAP_M = 5;
 /** As far as anything is drawn: 7.5 miles. */
 export const VIEW_FAR_M = 12000;
+
+/**
+ * One draw of the far pass: with the districts' batches in place of the meshes they copy, and solid things sorted by shader, so the
+ * renderer changes programs a hundred times a frame and not five hundred. Far away nothing depends on the order within one renderOrder;
+ * the near pass keeps three's own order.
+ */
+function drawFar(renderer: THREE.WebGLRenderer, draw: () => void): void {
+  const program = (m: THREE.Material): number => (renderer.properties.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || program(a.material!) - program(b.material!) || a.material!.id - b.material!.id || a.z - b.z || a.id - b.id);
+  for (const b of farBatches) b.begin();
+  try {
+    draw();
+  } finally {
+    for (const b of farBatches) b.end();
+    renderer.setOpaqueSort(null as unknown as (a: unknown, b: unknown) => number); // three's own again
+  }
+}
+
+/** The near pass's draw: the far pass has just placed every object, so the renderer need not go through them all again. */
+function keepMatrices(scene: THREE.Scene, draw: () => void): void {
+  const auto = scene.matrixWorldAutoUpdate;
+  scene.matrixWorldAutoUpdate = false;
+  try {
+    draw();
+  } finally {
+    scene.matrixWorldAutoUpdate = auto;
+  }
+}
 
 export class FarView {
   /** The sky pass. */
@@ -75,11 +104,15 @@ export class FarView {
       override render(...args: Parameters<RenderPass['render']>): void {
         const shadows = args[0].shadowMap.autoUpdate;
         args[0].shadowMap.autoUpdate = false; // the near pass draws the shadow map
-        super.render(...args);
+        drawFar(args[0], () => super.render(...args));
         args[0].shadowMap.autoUpdate = shadows;
       }
     })(scene, this.midCamera);
-    const near = new RenderPass(scene, this.nearCamera);
+    const near = new (class extends RenderPass {
+      override render(...args: Parameters<RenderPass['render']>): void {
+        keepMatrices(scene, () => super.render(...args));
+      }
+    })(scene, this.nearCamera);
     for (const p of [mid, near]) {
       p.clear = false;
       p.clearDepth = true;
@@ -97,10 +130,10 @@ export class FarView {
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.shadowMap.autoUpdate = false;
-    renderer.render(scene, this.midCamera);
+    drawFar(renderer, () => renderer.render(scene, this.midCamera));
     renderer.shadowMap.autoUpdate = shadows;
     renderer.clearDepth();
-    renderer.render(scene, this.nearCamera);
+    keepMatrices(scene, () => renderer.render(scene, this.nearCamera));
     renderer.autoClear = auto;
   }
 

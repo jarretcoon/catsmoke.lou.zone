@@ -199,7 +199,7 @@ export class DistrictBuilder extends WorldBuilder {
     const seen = new Set<THREE.BufferGeometry>();
     this.mount.traverse((o) => {
       const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-      if (!g || seen.has(g)) return;
+      if (!g || seen.has(g) || o.userData.farBatch) return; // (a far batch is a second copy: it does not count against the loader's cap)
       seen.add(g);
       vertices += g.attributes.position?.count ?? 0;
       for (const k in g.attributes) bytes += (g.attributes[k] as THREE.BufferAttribute).array.byteLength;
