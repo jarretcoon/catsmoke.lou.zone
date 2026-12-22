@@ -339,7 +339,7 @@ export class RestaurantSystem {
   promptFor(pos: THREE.Vector3): string | null {
     const n = this.nearest(pos);
     const at = n?.place ?? this.cat.place;
-    if (at?.def.menu) return this.promptReal(n, at);
+    if (at?.def.menu) return n || this.cat.state === 'eating' || at.def.door.distanceTo(pos) < 30 ? this.promptReal(n, at) : null; // (away from it other prompts count)
     if (this.cat.state === 'eating') return `Eating at ${this.cat.place!.def.name}… (${Math.ceil(this.cat.timer)}s) — [G] get up`;
     if (!n) {
       if (this.cat.state === 'ordered') return `Order #${this.cat.number} — wait for your number (${Math.ceil(this.cat.timer)}s)`;
@@ -523,6 +523,12 @@ export class RestaurantSystem {
 
   /** Per-frame. Returns the seat to pin Lou to while eating, else null. */
   update(dt: number, t: number, catPos: THREE.Vector3): { pos: THREE.Vector3; yaw: number } | null {
+    if (this.cat.state === 'carrying' && this.cat.place?.def.menu && this.cat.place.def.door.distanceTo(catPos) > 60) {
+      this.cat.state = 'idle';
+      this.cat.place = null;
+      this.burger.visible = false;
+      this.cb.toast('Lou ate it on the walk. Without a seat it does not count.');
+    }
     this.stared = this.cat.state === 'carrying' && this.cat.place?.def.menu ? besideHim(this.cat.place.diners, catPos) : null;
     for (const place of this.places) {
       if (!place.open) continue;
