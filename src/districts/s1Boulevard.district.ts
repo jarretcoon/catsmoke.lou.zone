@@ -120,6 +120,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
   const generated = roadsOf(index, data.roads);
+  yield 'road plan';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
   // no lamp post or signal mast standing in a driving lane

@@ -20,11 +20,12 @@ import type { TileGraph } from '../streaming/laneGraph.ts';
 import { checkWalkways, pathNear } from '../streaming/paths.ts';
 import type { MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
-import { walkCrossings } from '../streaming/walkCross.ts';
+import { WAIT_M, WAIT_SPREAD_M, clearEnds, offCurb, walkCrossings, walkRate, walkRoads } from '../streaming/walkCross.ts';
 import type { WalkCrossing } from '../streaming/walkCross.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carPaintMaterial } from './carPaint';
 import { plantTraffic, trafficSim } from './realTraffic';
+import { signalState } from './signalTime.ts';
 import { viewer } from './builder';
 import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { getCarGeos } from './westKit';
@@ -96,6 +97,8 @@ export interface LifePaths {
   traffic?: TileGraph;
 }
 
+/** A sidewalk's height over the road (world/roadgen/consts.ts, which only the districts load). */
+const CURB_H = 0.15;
 /** Somebody this close to the lane, and walking toward it, is about to be in it. */
 const STEP_OUT_M = 1.6;
 const clock = (): number => Performance.prototype.now.call(performance);
@@ -114,7 +117,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   stats.pathsMs = clock() - built0;
   const id = b.def.id;
   const seed = b.def.seed ?? 0;
-  const walkways = checkWalkways(id, paths.walkways) as MetaWalkway[];
+  const walkways = checkWalkways(id, paths.traffic ? clearEnds(paths.walkways ?? [], paths.traffic) : paths.walkways) as MetaWalkway[];
   const fx = b.frame.x;
   const fy = b.frame.y;
   const fz = b.frame.z;
@@ -216,6 +219,11 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
 
   // ------------------------------------------------------------ cars
   const crossings: WalkCrossing[][] = paths.traffic ? walkCrossings(walkways, paths.traffic) : [];
+  const roads = crossings.map((over) => walkRoads(over));
+  // what the lights add to a walk that is a function of the clock: the seconds somebody (or a pair, by its first one) has stood at them, and how fast they
+  // go now (0 stands, 1 their own pace)
+  const waited = new Float64Array(nPeople);
+  const rate = new Float32Array(nPeople).fill(1);
   if (paths.traffic) plantTraffic(b, paths.traffic, opts.carKit ?? westCarKit(), mode, stats);
 
   stats.buildMs = clock() - built0 - stats.pathsMs;
@@ -227,10 +235,16 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     a.addUpdateRange(0, n * stride);
     a.needsUpdate = true;
   };
-  b.every((_dt, t) => {
+  let lastT = Infinity;
+  b.every((dt, t) => {
     const t0 = clock();
     const now = trafficSim()?.now ?? 0;
     const busy = busyOf(viewer.crowdScale, mode === 'stress' ? 'stress' : 'on');
+    if (t < lastT) {
+      waited.fill(0); // the start, or the check's reset
+      rate.fill(1);
+    }
+    lastT = t;
     const cx = viewer.cam.x;
     const cy = viewer.cam.y;
     const cz = viewer.cam.z;
@@ -253,14 +267,22 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const k = params[g];
           const h = habits[g];
           const group = groups[g];
-          const p = strollPose(w, k, h, stops[g], group, t);
+          const lead = first + group.lead;
+          const p = strollPose(w, k, h, stops[g], group, t - waited[lead]);
+          if (over && g === lead) {
+            const want = walkRate(roads[wi], p.s, k.dir, k.pace * h.paceK, WAIT_M + seeds[g] * WAIT_SPREAD_M, w.length, now, signalState);
+            rate[g] += Math.max(-dt * 3, Math.min(dt * 3, want - rate[g]));
+            waited[g] += dt * (1 - rate[g]);
+          }
+          const moving = p.moving * Math.min(1, rate[lead]);
           if (p.fade <= MIN_FADE) continue;
           const dx = p.x - cx;
-          const dy = p.y - cy;
+          const y = over ? p.y - offCurb(roads[wi], p.s) * CURB_H : p.y; // a walk's one height is the sidewalk's
+          const dy = y - cy;
           const dz = p.z - cz;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 > r2) continue;
-          if (over) {
+          if (over && rate[lead] > 0.2) {
             // the traffic stops for whoever is in the lane or about to step into it
             for (let i = 0; i < over.length; i++) {
               const to = (over[i].at - p.s) * p.dir;
@@ -271,13 +293,13 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           // the close-up body is made the first time somebody stands that near: most districts never need their copy
           const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
           const slot = nb[lod]++;
-          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, scales[g]);
+          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, y - fy, p.z - fz, p.heading, scales[g]);
           c.setLook(slot, looks[g]);
           // on the phone; with their other half; or, stopped on their own, looking up at the sights
-          const pose = phone[g] ? POSE.phone : group.mate !== 0 ? (group.hands && p.moving > 0.5 ? POSE.hold : POSE.talk) : p.moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
-          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace * h.paceK) * p.moving, pose, seeds[g] * 0.999 + fadeLevel(p.fade));
+          const pose = phone[g] ? POSE.phone : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
+          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace * h.paceK * Math.max(1, rate[lead])) * moving, pose, seeds[g] * 0.999 + fadeLevel(p.fade));
           c.setPartner(slot, p.partner);
-          yawMatrix(blobArr, nBlob++, p.x - fx, p.y - fy + 0.075, p.z - fz, 0, p.fade);
+          yawMatrix(blobArr, nBlob++, p.x - fx, y - fy + 0.075, p.z - fz, 0, p.fade);
           drawnPeople++;
         }
       }
