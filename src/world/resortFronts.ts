@@ -228,3 +228,116 @@ export function atResortFronts(paths: CrowdPaths): CrowdWalk[] {
   }
   return out;
 }
+
+/** Something standing on the pavement, as a circle. */
+export interface Solid {
+  x: number;
+  z: number;
+  r: number;
+}
+
+/**
+ * What stands of a planting plan's quadruples (kind, x, z, height, radius or heading; src/districts/plantingPlan.ts): a trunk for a
+ * tree, the clump for shrubs, and circles along a planter or a hedge.
+ */
+export function plantSolids(plan: ReadonlyArray<number>): Solid[] {
+  const out: Solid[] = [];
+  for (let i = 0; i + 3 < plan.length; i += 4) {
+    const [kind, x, z, size] = plan.slice(i, i + 4);
+    if (kind === 5 || kind === 6) {
+      const [reach, r] = kind === 5 ? [0.85, 0.7] : [0.65, 0.4];
+      for (const k of [-1, 0, 1]) out.push({ x: x + Math.sin(size) * reach * k, z: z + Math.cos(size) * reach * k, r });
+    } else out.push({ x, z, r: kind === 7 ? size * 0.7 : kind === 3 ? 0.55 : kind === 1 ? 0.4 : 0.3 });
+  }
+  return out;
+}
+
+/** The room a walker takes each side of their middle (m), and `walkerPose`'s margin at a walk's edges (agents.ts EDGE_M). */
+const BODY_M = 0.25;
+const EDGE_M = 0.4;
+/** The widest a walk that has to thread between things stays (m): two abreast no more. */
+const NARROW_M = 2 * EDGE_M + 0.8;
+/** How far aside a walk steps to pass something, at most, and the sizes of the steps (m). */
+const STEER_M = 6;
+const SHIFT_M = 0.5;
+const SAMPLE_M = 1;
+
+/**
+ * The walks moved aside where something stands in them, and ended where there is no way past (a hedge across the way), so that
+ * nobody walks through the planting or the street furniture. A walk with nothing in it is handed back as it came. Bridges are left.
+ */
+export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): CrowdWalk[] {
+  const cells = new Map<string, Solid[]>();
+  const reach = STEER_M + 4;
+  for (const s of solids)
+    for (let i = Math.floor((s.x - reach) / CELL_M); i <= Math.floor((s.x + reach) / CELL_M); i++)
+      for (let j = Math.floor((s.z - reach) / CELL_M); j <= Math.floor((s.z + reach) / CELL_M); j++) {
+        const key = `${i},${j}`;
+        const cell = cells.get(key);
+        if (cell) cell.push(s);
+        else cells.set(key, [s]);
+      }
+  const near = (x: number, z: number): readonly Solid[] => cells.get(`${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`) ?? [];
+  const onLane = stretches(lanes.flatMap((l) => stretchesOf(l.points)), LANE_M);
+  const out: CrowdWalk[] = [];
+  for (const w of walks) {
+    // the walk sampled finely, with the direction it runs at each sample
+    const samples: { x: number; z: number; nx: number; nz: number; corner: boolean }[] = [];
+    for (let i = 0; i + 3 < w.points.length; i += 2) {
+      const [x0, z0, x1, z1] = w.points.slice(i, i + 4);
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 1e-6) continue;
+      const steps = Math.max(1, Math.ceil(len / SAMPLE_M));
+      for (let k = samples.length === 0 ? 0 : 1; k <= steps; k++)
+        samples.push({ x: x0 + ((x1 - x0) * k) / steps, z: z0 + ((z1 - z0) * k) / steps, nx: -(z1 - z0) / len, nz: (x1 - x0) / len, corner: k === steps });
+    }
+    const hit = (x: number, z: number, half: number): boolean => near(x, z).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + half + BODY_M);
+    const half = Math.max(0, w.width - 2 * EDGE_M) / 2;
+    if (w.kind === 'bridge' || !samples.some((p) => hit(p.x, p.z, half))) {
+      out.push(w);
+      continue;
+    }
+    const width = Math.min(w.width, NARROW_M);
+    const slim = Math.max(0, width - 2 * EDGE_M) / 2;
+    const runs: number[][] = [];
+    let run: { x: number; z: number; off: number; corner: boolean }[] = [];
+    let last = 0;
+    const flush = (): void => {
+      // only where the walk turns, steps aside or ends
+      const kept = run.filter((p, i) => i === 0 || i === run.length - 1 || p.corner || run[i - 1].corner || p.off !== run[i - 1].off || p.off !== run[i + 1].off);
+      const points = kept.flatMap((p) => [round3(p.x), round3(p.z)]);
+      if (points.length >= 4 && lengthOf(points) >= MIN_PIECE_M) runs.push(points);
+      run = [];
+    };
+    // the step from one sample to the next must be clear too, or a walk would hop a hedge
+    const stepClear = (a: { x: number; z: number }, x: number, z: number): boolean => {
+      const steps = Math.ceil(Math.hypot(x - a.x, z - a.z) / 0.25);
+      for (let k = 1; k < steps; k++) if (hit(a.x + ((x - a.x) * k) / steps, a.z + ((z - a.z) * k) / steps, slim)) return false;
+      return true;
+    };
+    for (const p of samples) {
+      let best: number | null = null;
+      // first a place reachable from the last one; failing that the walk ends here and starts again past it
+      for (let again = 0; again < 2 && best === null; again++) {
+        if (again === 1) flush();
+        const from = run[run.length - 1];
+        let cost = Infinity;
+        for (let off = -STEER_M; off <= STEER_M; off += SHIFT_M) {
+          const c = Math.abs(off - last) + Math.abs(off) * 0.4;
+          if (c >= cost) continue;
+          const x = p.x + p.nx * off;
+          const z = p.z + p.nz * off;
+          if (hit(x, z, slim) || (off !== 0 && onLane(x, z)) || (from && !stepClear(from, x, z))) continue;
+          best = off;
+          cost = c;
+        }
+      }
+      if (best === null) continue;
+      last = best;
+      run.push({ x: p.x + p.nx * best, z: p.z + p.nz * best, off: best, corner: p.corner });
+    }
+    flush();
+    runs.forEach((points, i) => out.push({ ...w, id: runs.length > 1 ? `${w.id}^${i}` : w.id, points, width }));
+  }
+  return out;
+}

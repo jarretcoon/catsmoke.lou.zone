@@ -14,7 +14,8 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
-import { atResortFronts } from '../world/resortFronts.ts';
+import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
+import { PLANTING } from './plantingPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -189,7 +190,13 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  plantLife(b, life);
+  // nobody walks through the resort fronts' planting or the lamp posts and signal masts
+  const posts = roads.entities.flatMap((e) => {
+    const at = e.at as [number, number, number] | undefined;
+    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.2 }] : [];
+  });
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts];
+  plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
   yield 'life';
 }
 

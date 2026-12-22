@@ -1,7 +1,7 @@
 // The crowd on the true-size sidewalks (src/world/resortFronts.ts): thick at the resort fronts, thin between them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atResortFronts, boulevardX, FRONTS, outerWalks } from '../../src/world/resortFronts.ts';
+import { atResortFronts, boulevardX, FRONTS, outerWalks, plantSolids, steerClear } from '../../src/world/resortFronts.ts';
 
 const walk = (id, points, density = 8, kind = 'sidewalk') => ({ id, kind, points, width: 4, y: 0.15, density, flow: 0 });
 const of = (walkways) => atResortFronts({ walkways, lanes: [] });
@@ -64,4 +64,33 @@ test('it is pure', () => {
   const copy = JSON.stringify(input);
   assert.deepEqual(of(input), of(input));
   assert.equal(JSON.stringify(input), copy);
+});
+
+const strip = { id: 'w', kind: 'sidewalk', points: [0, 0, 40, 0], width: 3, y: 0, density: 8, flow: 0 };
+const gap = (w, x, z) => {
+  let best = Infinity;
+  for (let i = 0; i + 3 < w.points.length; i += 2) {
+    const [ax, az, bx, bz] = w.points.slice(i, i + 4);
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+    best = Math.min(best, Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)));
+  }
+  return best;
+};
+
+test('a walk with nothing in it comes back as it was', () => {
+  assert.equal(steerClear([strip], [{ x: 20, z: 9, r: 0.3 }])[0], strip);
+});
+
+test('a walk steps round a tree in its way', () => {
+  const out = steerClear([strip], [{ x: 20, z: 0, r: 0.4 }]);
+  assert.equal(out.length, 1);
+  assert.ok(gap(out[0], 20, 0) >= 0.4 + 0.25, `${gap(out[0], 20, 0)} m from the trunk`);
+  assert.ok(out[0].width < strip.width);
+});
+
+test('a walk ends at a hedge right across it and starts again past it', () => {
+  const hedge = plantSolids(Array.from({ length: 12 }, (_, i) => [6, 20, -11 + i * 2, 0]).flat());
+  const out = steerClear([strip], hedge);
+  assert.equal(out.length, 2);
+  for (const w of out) for (const s of hedge) assert.ok(gap(w, s.x, s.z) >= s.r + 0.25, `${w.id} passes ${gap(w, s.x, s.z)} m from the hedge`);
 });
