@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { CURVE_DEV_M, CURVE_STEP_DEG, carriedOn, rounded } from '../../src/world/roadgen/curve.ts';
+import { foldCorners, linesOf, parseRoadKey } from '../../src/world/roadKit.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 
 const way = (id, pts, nodes, tags = {}, cls = 'primary') => ({ id, k: 'road', cls, pts, nodes, tags: { oneway: 'yes', lanes: '2', ...tags } });
@@ -97,4 +98,19 @@ test('R7 no corner is drawn into the median of a dual carriageway', () => {
   const corners = d.entities.filter((e) => e.kind === 'corner');
   assert.equal(corners.length, 4);
   for (const c of corners) assert.ok(c.at[2] > 0 || c.at[2] < -16, `${c.id} stands in the median at z ${c.at[2]}`);
+});
+
+test('R8 curb returns are drawn with a road mesh, between its painted lines, so they cost no draw of their own', () => {
+  const d = build([way(1, [[-60, 0], [0, 0], [60, 0]], [1, 2, 3], { lanes: '3' }, 'tertiary'), way(2, [[0, 60], [0, 0], [0, -60]], [4, 2, 5], { lanes: '3' }, 'tertiary')]);
+  const by = new Map();
+  for (const p of d.parts) (by.get(p.material) ?? by.set(p.material, []).get(p.material)).push(p);
+  const before = by.size;
+  foldCorners(by);
+  assert.equal(by.size, before - 1);
+  for (const [name, parts] of by) {
+    for (const p of parts.filter((q) => q.entity.includes('/corner#') && name.startsWith('road/'))) {
+      for (let i = 1; i < p.uvs.length; i += 2) assert.ok(linesOf(parseRoadKey(name)).every((l) => Math.abs(l.o - p.uvs[i]) > 0.25), `a corner samples the paint at ${p.uvs[i]}`);
+    }
+  }
+  assert.ok([...by].some(([name, parts]) => name.startsWith('road/') && parts.some((p) => p.entity.includes('/corner#'))));
 });
