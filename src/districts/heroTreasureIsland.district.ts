@@ -194,7 +194,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     if (casino) flatRoof(b, c, ring, height, flat);
     else c.put(roof(ring, height), tiles);
     standing.push(ring);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 1, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `ti ${id}`;
   }
 
