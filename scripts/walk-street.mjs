@@ -64,6 +64,7 @@ try {
   if (process.argv.includes('--blocked')) {
     const ask = placesToAsk().sort((a, b) => b[1] - a[1]);
     const found = [];
+    const own = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'street', 'spots.json'), 'utf8')).flatMap((s) => [...s.urns, ...s.bins, ...s.racks, ...s.benches].map((o) => [o.x, o.z])); // (its own things are not in its way)
     for (let i = 0; i < ask.length; ) {
       const z = ask[i][1];
       const some = [];
@@ -72,10 +73,10 @@ try {
       await put(mid[0], 0.1, mid[1], mid[0], mid[1] - 5);
       await page.waitForTimeout(3000);
       await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 60000, polling: 200 }).catch(() => {});
-      found.push(...(await page.evaluate((places) => {
-        const near = window.__game.world.colliders;
+      found.push(...(await page.evaluate(([places, own]) => {
+        const near = window.__game.world.colliders.filter((k) => !own.some(([a, b]) => k.minX < a && k.maxX > a && k.minZ < b && k.maxZ > b && k.maxX - k.minX < 3 && k.maxZ - k.minZ < 3));
         return places.filter(([x, pz, y]) => near.some((k) => k.minX < x + 0.3 && k.maxX > x - 0.3 && k.minZ < pz + 0.3 && k.maxZ > pz - 0.3 && k.topY > y + 0.35 && k.minY < y + 1.8));
-      }, some)).map(([x, pz]) => [x, pz]));
+      }, [some, own])).map(([x, pz]) => [x, pz]));
     }
     fs.writeFileSync(BLOCKED, `[\n${found.map((p) => JSON.stringify(p)).join(',\n')}\n]\n`);
     console.log(`  ${found.length} of ${ask.length} places stand in something solid`);

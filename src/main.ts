@@ -1357,7 +1357,8 @@ const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) =
 function triggerBeg(): void {
   sfx.playMeow();
   playOneShot(actions.Beg, 1.35);
-  if (/Welcome to Fabulous/.test(world.getZoneName(catHolder.position.x, catHolder.position.z))) {
+  const { x: atX, z: atZ } = catHolder.position;
+  if (isRealMap(location.search) ? Math.hypot(atX - SIGN_X, atZ - SIGN_Z) < 14 : /Welcome to Fabulous/.test(world.getZoneName(atX, atZ))) {
     emit('photo-sign', {});
     if (!S.collectibles.includes('welcome-photo')) {
       S.collectibles.push('welcome-photo');
