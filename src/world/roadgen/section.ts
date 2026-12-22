@@ -4,8 +4,15 @@
 import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
 import type { Band } from './mesh.ts';
 import type { Net } from './network.ts';
-import { isUnderground } from './network.ts';
+import { isDeck, isUnderground } from './network.ts';
 import type { ChunkWay, Prim } from './types.ts';
+
+/**
+ * How far under its true height a road's surface lies, by millimetres. Where two roads overlap at a junction the one with more lanes is on top
+ * and a turn lane underneath, so two surfaces never fight for the same pixels and a side road's edge lines never cross the through lanes.
+ */
+const LINK_SUNK_M = 0.004;
+const stackOf = (w: ChunkWay, lanes: number, turnLane: boolean): number => (isDeck(w) || isUnderground(w) ? 0 : Math.max(0, 8 - lanes) * 0.001 + (w.id % 3) * 0.0004 + (turnLane ? LINK_SUNK_M : 0));
 
 export interface SegSpec {
   lanes: number;
@@ -103,7 +110,9 @@ const roadMat = (s: SegSpec, prim: Prim): string => `road/${prim}/${s.oneway ? '
 export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   const a = s.width / 2;
   const bands: Band[] = [];
-  const freeway = prim === 'P1' || prim === 'P2' || prim === 'P4' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8';
+  // a turn lane in town is a ramp to the generator, but it has curbs, not a freeway's shoulders
+  const inTown = w.cls.endsWith('_link') && w.cls !== 'motorway_link' && w.cls !== 'trunk_link' && !isDeck(w);
+  const freeway = !inTown && (prim === 'P1' || prim === 'P2' || prim === 'P4' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8');
   if (prim === 'P20') return railBands(w);
   if (prim === 'P13') return tubeBands(s, a, isUnderground(w) && w.tags.cutting === 'yes' && w.tags.tunnel !== 'yes');
   // right side (negative offsets)
@@ -117,7 +126,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   } else {
     bands.push({ o0: -a, y0: CURB_H, o1: -a, y1: 0, mat: 'curb', wall: true });
   }
-  bands.push(top(-a, a, 0, roadMat(s, prim)));
+  bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim)));
   // left side (positive offsets)
   if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
   else {

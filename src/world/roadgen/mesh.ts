@@ -101,7 +101,7 @@ export class Out {
  * heights above ground at the original nodes. y = ground at the vertex + height + band height + tilt * offset (tilt is the
  * banking of loop ramps), so every vertex is the ground function plus an authored offset (test A5).
  */
-export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg: number) => Band[], hs: number[], tilt = 0, collide = false): void {
+export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg: number) => Band[], hs: number[], tilt = 0, collide = false, halfOf?: (seg: number) => number): void {
   let n = 0;
   for (const rows of segRows) {
     const seg = rows[0].seg;
@@ -109,16 +109,22 @@ export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg:
       const m = out.mesh(entity, b.mat);
       const lo: number[] = [];
       const hi: number[] = [];
+      const a = halfOf ? halfOf(seg) : Infinity;
+      // where the road spreads, everything from its edge outwards moves out with it; a median keeps its far side
+      const spread = (o: number, wide: number): number => (Math.abs(o) >= a - 1e-6 ? o + Math.sign(o) * wide : o);
       for (const r of rows) {
         const h = atT(hs, r.t);
-        const x0 = r.x + r.mx * b.o0;
-        const z0 = r.z + r.mz * b.o0;
-        const x1 = r.x + r.mx * b.o1;
-        const z1 = r.z + r.mz * b.o1;
-        const y0 = out.ground.y(x0, z0) + h + b.y0 + tilt * b.o0;
-        const y1 = b.toGround ? out.ground.y(x1, z1) + tilt * b.o1 : out.ground.y(x1, z1) + h + b.y1 + tilt * b.o1;
-        lo.push(m.v(x0, y0, z0, r.s, b.wall ? b.y0 : b.o0));
-        hi.push(m.v(x1, y1, z1, r.s, b.wall ? (b.toGround ? y1 - y0 : b.y1) : b.o1));
+        const wide = r.wide ?? 0;
+        const o1 = b.mat === 'median' ? b.o1 : spread(b.o1, wide);
+        const o0 = b.mat === 'median' ? Math.min(spread(b.o0, wide), o1) : spread(b.o0, wide);
+        const x0 = r.x + r.mx * o0;
+        const z0 = r.z + r.mz * o0;
+        const x1 = r.x + r.mx * o1;
+        const z1 = r.z + r.mz * o1;
+        const y0 = out.ground.y(x0, z0) + h + b.y0 + tilt * o0;
+        const y1 = b.toGround ? out.ground.y(x1, z1) + tilt * o1 : out.ground.y(x1, z1) + h + b.y1 + tilt * o1;
+        lo.push(m.v(x0, y0, z0, r.s, b.wall ? b.y0 : o0));
+        hi.push(m.v(x1, y1, z1, r.s, b.wall ? (b.toGround ? y1 - y0 : b.y1) : o1));
       }
       for (let k = 0; k < rows.length - 1; k++) {
         m.tri(lo[k], lo[k + 1], hi[k]);
