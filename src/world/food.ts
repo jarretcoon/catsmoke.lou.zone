@@ -3,6 +3,7 @@ import type { WorldBuilder } from './builder';
 import { burgerGeometry } from './burgerShape';
 import { noteParkedCar } from './carPool';
 import { innoutQuad, innoutRegion } from './innoutAtlas';
+import type { MenuItem } from './innoutMenu';
 import { usableDoor } from './interiorKit';
 import { basic, car, mat, mesh, palmTree, planter } from './props';
 import { releaseAfterUpload } from './textureKeep';
@@ -14,6 +15,17 @@ export interface RestaurantTable {
   yaw: number;
   /** 'npc' id, 'cat', or null when free. */
   taken: string | null;
+  /** The way to it from the aisle, round the other tables (real-size stores). */
+  via?: THREE.Vector3[];
+}
+
+/** Somebody at work behind the counter of a real-size store: where, facing which way, doing what. */
+export interface StaffSpot {
+  pos: THREE.Vector3;
+  yaw: number;
+  /** till: takes orders. call: hands out the trays and calls the numbers. carry: walks trays from `pos` to `to`. */
+  job: 'till' | 'call' | 'grill' | 'fry' | 'wrap' | 'carry';
+  to?: THREE.Vector3;
 }
 
 /** Everything the restaurant gameplay needs to know about one location. */
@@ -31,6 +43,14 @@ export interface RestaurantDef {
   /** How many stand in the line when the game starts (the rest of the people sit; the line refills as they leave). Default 9. */
   lineAtStart?: number;
   numberBoard?: { set: (n: number) => void };
+  // ---- a store of the real-size map (innoutRoom.ts)
+  /** What it sells, with the prices on its board. Whoever has none sells the old map's three things. */
+  menu?: readonly MenuItem[];
+  staff?: StaffSpot[];
+  /** From the door to the end of the line. */
+  tail?: THREE.Vector3[];
+  /** Where people stand who wait for their number. */
+  waits?: THREE.Vector3[];
 }
 
 /** Rotate local (lx, lz) by a quarter-turn-aligned yaw and offset to (ox, oz). */

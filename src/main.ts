@@ -767,13 +767,18 @@ const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   },
   toast: (msg, ms) => showToast(msg, ms),
   onAte: (place, item) => {
-    S.stats.burgersEaten += 1;
+    const burger = !item.meal || !!item.meal.burger; // (fries, a shake or the free water are no burger)
+    if (burger) S.stats.burgersEaten += 1;
     buff.tip = item.tipBoost;
     buff.speed = item.speedBoost;
     buff.t = item.minutes * 60;
     buff.label = place.kind === 'innout' ? '🍔' : '🟠';
-    emit('burger-eaten', { kind: place.kind });
-    if (place.kind === 'innout') {
+    if (burger) emit('burger-eaten', { kind: place.kind });
+    if (!burger) {
+      buff.label = '🥤';
+      degen.add(item.price ? 25 : 5, item.price ? 'In-N-Out, No Burger' : 'Free Water');
+      showToast(item.tipBoost > 1 ? `Lou finished the ${item.name}. Tips ×${item.tipBoost}, sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.` : `Lou finished the water. Sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.`, 4000);
+    } else if (place.kind === 'innout') {
       degen.add(100, 'Double-Double Down');
       sfx.playJackpot();
       showToast(`Lou demolished the ${item.name}. Burger buff: tips ×${item.tipBoost}, sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.`, 4200);
@@ -2924,6 +2929,7 @@ function step(now: number, render = true): void {
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  motion.handsFull = restaurants.cat.state === 'carrying';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';

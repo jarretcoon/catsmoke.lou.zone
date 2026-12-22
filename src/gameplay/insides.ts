@@ -53,10 +53,12 @@ export const ABC_MIRACLE_MILE = row('inside-abc-miracle-mile', makeTurn({ from: 
 
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
- * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did.
+ * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did. The room behind it is
+ * this store's own (src/world/innoutRoom.ts, LINQ_PLAN), deeper than the old one.
  */
 export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97], to: [243.7, -282.75] }), [
   [92.7, 107.3, -96.5, -87.2, -0.3, 11.9], // the restaurant and the storey above it
+  [92.7, 107.3, -87.2, -80.3, -0.3, 4.5], // the kitchen, under the building's own roof
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
 ]);
 

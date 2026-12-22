@@ -126,6 +126,8 @@ export class CatMotion {
   pose: MotionPose = 'idle';
   /** Seconds Lou has stood still (drives sitting down, snacking and flopping). */
   idleTime = 0;
+  /** He stands while he holds something (a tray of food): no sitting down and no nap. */
+  handsFull = false;
 
   private mixer: THREE.AnimationMixer | null = null;
   private model: THREE.Object3D | null = null;
@@ -414,7 +416,7 @@ export class CatMotion {
 
     if (base === 'idle' && this.lock <= 0) {
       if (this.idleTime === 0) this.planIdle();
-      this.idleTime += dt;
+      this.idleTime = this.handsFull ? 0 : this.idleTime + dt;
       const t = this.idleTime;
       if (t >= this.flopAt) base = 'flop';
       else if (t >= this.sitAt) base = 'sit';

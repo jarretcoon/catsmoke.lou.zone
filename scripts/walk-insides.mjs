@@ -147,6 +147,12 @@ async function walk(w) {
       // the whole visit: order, go away while it cooks (the place unloads), come back, take it, find a table, eat
       const food = () => page.evaluate(() => window.__game.restaurants.cat.state);
       const is = (s, ms = 60000) => page.waitForFunction((v) => window.__game.restaurants.cat.state === v, s, { timeout: ms, polling: 100 }).then(() => true, () => false);
+      // without money he is told where to get some, and the menu stays
+      await page.evaluate(() => (window.__game.state().cash = 0));
+      await page.locator('.food-dialog [data-food]').first().click({ timeout: 30000 }).catch(() => bad('no menu at the counter'));
+      const told = await page.locator('.food-dialog .casino-result').innerText();
+      if (!/tourist/i.test(told) || (await food()) !== 'idle') bad(`with $0: "${told}" (${await food()})`);
+      await page.evaluate((c) => (window.__game.state().cash = c), had);
       await page.locator('.food-dialog [data-food]').first().click({ timeout: 30000 }).catch(() => bad('no menu at the counter'));
       const paid = await cash();
       if (!((await food()) === 'ordered' && paid < had)) bad(`he could not order (${await food()}, $${had} to $${paid})`);
