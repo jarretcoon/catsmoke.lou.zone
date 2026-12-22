@@ -210,7 +210,7 @@ function faceTexture(back: boolean): THREE.CanvasTexture {
 }
 
 /** Seven silver-dollar faces in one atlas (one column each) + the glow map for their neon letters. */
-function coinAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
+function coinAtlas(steady: boolean): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
   const S = 256;
   const draw = (glow: boolean) =>
     ownedTex(S * 7, S, (ctx) => {
@@ -223,7 +223,7 @@ function coinAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
           g.addColorStop(0.75, '#e2e3e6');
           g.addColorStop(1, '#b9bcc2');
           ctx.fillStyle = g;
-        } else ctx.fillStyle = '#5a5856';
+        } else ctx.fillStyle = steady ? '#a9a59c' : '#5a5856';
         ctx.fillRect(i * S, 0, S, S);
         // the coin's raised rim and its lettering (Liberty, the motto, a date) in faint relief
         ctx.strokeStyle = glow ? '#fff4e0' : '#9a9da4';
@@ -265,13 +265,13 @@ function coinAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
           ctx.strokeStyle = '#ffb08a';
           ctx.strokeText(ch, cx, cy + 6);
         } else {
-          ctx.fillStyle = '#ff5a2a';
+          ctx.fillStyle = steady ? '#ff2612' : '#ff5a2a';
           ctx.shadowColor = '#ff6a3a';
           ctx.shadowBlur = 14;
           ctx.fillText(ch, cx, cy + 6);
           ctx.shadowBlur = 0;
           ctx.lineWidth = 3;
-          ctx.strokeStyle = '#ffd0b0';
+          ctx.strokeStyle = steady ? '#c01208' : '#ffd0b0';
           ctx.strokeText(ch, cx, cy + 6);
         }
       });
@@ -345,10 +345,16 @@ export interface WelcomeSignOptions {
    * (districts/s1Boulevard) leaves them out and plants the two tall palms that flank the sign itself (districts/s1Welcome); the Strip keeps them (default true).
    */
   centrePalms?: boolean;
+  /**
+   * As it stands in 2026, for the real-scale sign: the three solar trees beside the parking lot, out of everyone's picture, and lamps no stronger than lets the
+   * letters be read after dark (white dollars with red letters, a lit white face). The compressed Strip keeps its own (default false).
+   */
+  asItStands?: boolean;
 }
 
 export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {}): void {
   const people = opts.people !== false;
+  const real = opts.asItStands === true;
   const zSign = zFromS(-3635); // 907.3
   const zLot0 = zFromS(-3687); // 918.9
   const zLot1 = zFromS(-3804); // 944.9
@@ -447,7 +453,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
     const t = faceTexture(back);
     t.anisotropy = 8;
     const m = ownedStd({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.55 });
-    b.nightGlow(m, 0.0, 0.5);
+    b.nightGlow(m, 0.0, real ? 0.72 : 0.5);
     return m;
   };
   // The cabinet: gold-painted sheet-metal sides
@@ -461,9 +467,9 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   signG.add(backM);
 
   // Seven silver dollars across the top (front face only; from the north you see the backs of the outer ones)
-  const atlas = coinAtlas();
+  const atlas = coinAtlas(real);
   const coinFace = ownedStd({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35, metalness: 0.25 });
-  b.nightGlow(coinFace, 0.0, 1.25);
+  b.nightGlow(coinFace, 0.0, real ? 0.9 : 1.25);
   const reed = ownedTex(256, 8, (ctx, w, h) => {
     for (let x = 0; x < w; x += 4) {
       ctx.fillStyle = (x / 4) % 2 ? '#7d8087' : '#d6d8dc';
@@ -544,7 +550,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   b.nightGlow(starMat, 0.0, 0.32);
   signG.add(mesh(starGeometry(), starMat, FRAME_X, STAR_Y - SIGN_CY, 0, true));
   const neonY = ownedStd({ color: 0xff8a3c, emissive: 0xff6a20, emissiveIntensity: 0.15, roughness: 0.4 });
-  b.nightGlow(neonY, 0.15, 1.6);
+  b.nightGlow(neonY, 0.15, real ? 0.95 : 1.6);
   const so = starOutline();
   for (const fz of [0.065, -0.065]) {
     for (let i = 0; i < so.length; i++) {
@@ -573,7 +579,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   b.every((_dt, t, night) => {
     const k = Math.floor(t * 6) % 3;
     bulbMats.forEach((m, i) => {
-      m.emissiveIntensity = night < 0.3 ? 0 : i === k ? 0.35 : 1.7;
+      m.emissiveIntensity = night < 0.3 ? 0 : i === k ? 0.3 : real ? 0.95 : 1.7;
       m.color.setHex(night < 0.3 ? 0xf0d890 : 0xffe2a0);
     });
   });
@@ -620,11 +626,18 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   });
   const panel = ownedStd({ map: panelTex, roughness: 0.25, metalness: 0.5 });
   const steel = mat(0x9aa0a8, 0.45, 0.6);
-  for (const [x, z, h] of [
-    [1.62, zSign + 6.9, 4.7],
-    [-1.62, zSign + 6.1, 5.0],
-    [-1.62, zSign + 9.6, 4.6],
-  ] as const) {
+  const trees: ReadonlyArray<readonly [number, number, number]> = real
+    ? [
+        [-3.7, zSign + 21, 4.9],
+        [-3.7, zSign + 26, 4.7],
+        [-3.7, zSign + 31, 4.8],
+      ]
+    : [
+        [1.62, zSign + 6.9, 4.7],
+        [-1.62, zSign + 6.1, 5.0],
+        [-1.62, zSign + 9.6, 4.6],
+      ];
+  for (const [x, z, h] of trees) {
     mg.beam(steel, v3(x, 0, z), v3(x, h, z), 0.1, 8, 0.08, true);
     mg.add(new THREE.CylinderGeometry(0.3, 0.34, 0.3, 10).translate(x, 0.15, z), mat(0x9a968c, 0.9));
     const cx = x * 0.55;

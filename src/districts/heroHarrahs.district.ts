@@ -9,7 +9,10 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { HARRAHS_OSM } from './heroHarrahsMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, words, type FacadeStyle, type RGB } from './heroNynyKit.ts';
+import { HARRAHS_FONT, harrahsFront } from './heroHarrahsSign.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds } from './ledBoards.ts';
+import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 
 const ID = 'hero-harrahs';
 const BOUNDS = { minX: 18, maxX: 280, minZ: -575, maxZ: -405 };
@@ -25,30 +28,23 @@ const gold =
     return [r, r * 0.72, r * 0.2];
   };
 
-/** The name in red script with its star. */
-const script = (c: CanvasRenderingContext2D, w: number, h: number) => {
-  c.clearRect(0, 0, w, h);
-  words(c, "Harrah's", w * 0.47, h * 0.56, w * 0.88, h * 0.95, "italic 700 #px 'Trebuchet MS', 'Segoe UI', sans-serif", '#c8201e');
-  c.fillStyle = '#e0562a';
-  c.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const r = h * (i % 2 ? 0.07 : 0.17);
-    c.lineTo(w * 0.93 + Math.cos(a) * r, h * 0.2 + Math.sin(a) * r);
-  }
-  c.fill();
-};
+interface Red {
+  face: THREE.Material;
+  edge: THREE.Material;
+}
 
 /** A white end pylon that stands above its roof, with the name on its outer face (nx, nz). */
-function pylon(b: DistrictBuilder, white: Pile, x: number, z: number, nx: number, nz: number, y0: number, top: number, w: number): void {
+function pylon(b: DistrictBuilder, white: Pile, red: Red, x: number, z: number, nx: number, nz: number, y0: number, top: number, w: number): void {
   const yaw = Math.atan2(nx, nz);
   white.add(new THREE.BoxGeometry(w, 14, 5), x - nx * 2, y0 + top - 7, z - nz * 2, 0, yaw);
   white.add(new THREE.BoxGeometry(w * 0.66, top - 14, 1.2), x, y0 + (top - 14) / 2, z, 0, yaw);
-  board(b, w * 1.1, w * 0.46, x + nx * 0.8, y0 + top - 6, z + nz * 0.8, yaw, 14, script, 2.4, true);
+  const o = 0.62;
+  hang(b, placed(solidWords("Harrah's", HARRAHS_FONT, w * 0.94, 5.6, 0.5), x + nx * o, y0 + top - 6.6, z + nz * o, yaw), red.face, red.edge);
 }
 
 function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const white = new Pile();
+  const red: Red = { face: letterFace(b, { color: 0xc4201e, glow: 0xff3420, night: 0.92, day: 0.12 }), edge: solid(b, 0x7a1210, 0.5) };
   for (const [id, H, piers] of [['way/111367828', 103, false], ['way/128632721', 68, true], ['way/128632722', 68, true]] as const) {
     const ring = HARRAHS_OSM[id];
     const skin = new Skin(SLAB);
@@ -60,12 +56,12 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     yield 'slab';
   }
   // the 35-storey tower: its point toward the Boulevard and its two arm ends
-  pylon(b, white, 191, -496, -1, 0, y0, 109, 15);
-  pylon(b, white, 269.8, -542, 1, 0, y0, 109, 18);
-  pylon(b, white, 244.4, -459.6, 0.7, 0.714, y0, 109, 18);
+  pylon(b, white, red, 191, -496, -1, 0, y0, 109, 15);
+  pylon(b, white, red, 269.8, -542, 1, 0, y0, 109, 18);
+  pylon(b, white, red, 244.4, -459.6, 0.7, 0.714, y0, 109, 18);
   // the lower wings
-  pylon(b, white, 94.3, -489, -1, 0, y0, 73, 17);
-  pylon(b, white, 135, -564.8, 0, -1, y0, 73, 17);
+  pylon(b, white, red, 94.3, -489, -1, 0, y0, 73, 17);
+  pylon(b, white, red, 135, -564.8, 0, -1, y0, 73, 17);
   white.mesh(b, glowing(b, 0xe3dfd4, 0xd99a3c, 0.55), true);
   yield 'names';
 }
@@ -98,16 +94,15 @@ function* front(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   red.mesh(b, glowing(b, 0xa8262c, 0xd02a30, 0.5));
   cream.mesh(b, glowing(b, 0xe8ddc0, 0xffd590, 0.5));
   bulbs.mesh(b, glowing(b, 0xfff0c0, 0xffd46a, 2.2, 0.15));
-  // the name over the door stands on its own two posts
-  for (const z of [-506, -488]) posts.add(new THREE.BoxGeometry(0.6, 14.5, 0.6), x - 2.4, y0 + 7.25, z);
-  board(b, 24, 7, x - 3, y0 + 17, -497, -Math.PI / 2, 14, script, 2, true);
   board(b, 22, 2.6, x - 6.8, y0 + 8.9, -497, -Math.PI / 2, 14, (c, w, h) => {
     c.fillStyle = '#2a0f3c';
     c.fillRect(0, 0, w, h);
     words(c, 'CARNAVAL COURT', w / 2, h * 0.55, w * 0.95, h * 0.8, '700 #px Georgia, serif', '#ffd46a');
-  }, 1.6);
+  }, 0.88);
   posts.mesh(b, solid(b, 0x8d8578, 0.6));
   yield 'canopy';
+  harrahsFront(b, y0);
+  yield 'globe';
 }
 
 function* build(b: DistrictBuilder): Generator<string, void, void> {
@@ -117,6 +112,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* towers(b, y0);
   yield* front(b, y0);
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {

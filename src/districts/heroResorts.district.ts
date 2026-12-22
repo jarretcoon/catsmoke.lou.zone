@@ -9,11 +9,13 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { RESORTS_OSM } from './heroResortsMap.ts';
-import { Pile, Skin, board, canvasTexture, footprintColliders, glowing, merge, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { HAND, giantScreen, resortsSign, roofNames } from './heroResortsSign.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds } from './ledBoards.ts';
 
 const ID = 'hero-resorts';
-const BOUNDS = { minX: 320, maxX: 770, minZ: -2390, maxZ: -1870 };
+const BOUNDS = { minX: 320, maxX: 806, minZ: -2390, maxZ: -1870 };
 const H = 205;
 
 const GLASS: FacadeStyle = { wall: '#5c1710', glass: '#641b10', trim: '#a4604a', pattern: 'banded', bayW: 2.6, floorH: 3.6, lit: 0.07, light: '#ffc98a', rough: 0.55 };
@@ -48,17 +50,6 @@ function along(path: ReadonlyArray<Pt>, s: number, out: number): { x: number; z:
   throw new Error('resorts: a face needs two points');
 }
 
-/** A name in plain serif capitals, white. */
-const capitals = (name: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
-  c.clearRect(0, 0, w, h);
-  words(c, name, w / 2, h / 2, w * 0.98, h * 0.92, '700 #px Georgia, serif', '#ffffff');
-};
-
-const handwritten = (c: CanvasRenderingContext2D, w: number, h: number) => {
-  c.clearRect(0, 0, w, h);
-  words(c, 'Resorts World', w / 2, h / 2, w * 0.96, h * 0.9, "italic 700 #px 'Segoe Script', 'Brush Script MT', cursive", '#ffffff');
-};
-
 /** The screen wraps the curve of the west wing. */
 function screen(b: DistrictBuilder, y0: number): void {
   const total = length(WEST_WING);
@@ -81,31 +72,7 @@ function screen(b: DistrictBuilder, y0: number): void {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  const t = canvasTexture(b, 512, 768, (c) => {
-    const w = 512;
-    const h = 768;
-    const fill = c.createLinearGradient(0, 0, 0, h);
-    fill.addColorStop(0, '#d4131f');
-    fill.addColorStop(1, '#7c0a1c');
-    c.fillStyle = fill;
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = 'rgba(255,190,120,0.55)';
-    c.lineWidth = 6;
-    for (let r = 90; r < 420; r += 66) {
-      c.beginPath();
-      c.arc(w / 2, h * 0.42, r, 0, Math.PI * 2);
-      c.stroke();
-    }
-    words(c, 'Resorts World', w / 2, h * 0.42, w * 0.9, 110, "italic 700 #px 'Segoe Script', 'Brush Script MT', cursive", '#ffffff');
-    words(c, 'LAS VEGAS', w / 2, h * 0.56, w * 0.7, 54, '700 #px Georgia, serif', '#ffe6c0');
-    // the screen is a mesh of lamps: faint dark gaps between them
-    c.fillStyle = 'rgba(0,0,0,0.28)';
-    for (let x = 0; x < w; x += 9) c.fillRect(x, 0, 2, h);
-    for (let y = 0; y < h; y += 9) c.fillRect(0, y, w, 2);
-  });
-  const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide })));
-  b.nightGlow(m, 0.3, 1.3);
-  b.add(new THREE.Mesh(g, m));
+  giantScreen(b, g, span, hi - lo);
 }
 
 function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> {
@@ -140,14 +107,15 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'pylons';
 
   screen(b, y0);
-  const name = (path: ReadonlyArray<Pt>, s: number, w: number, h: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
-    const p = along(path, s, 2.4);
-    board(b, w, h, p.x, y0 + H - 9, p.z, p.yaw, 10, paint, 2.4, true);
+  const cutOut = roofNames(b);
+  const name = (path: ReadonlyArray<Pt>, s: number, w: number, h: number, text: string, font = "700 #px Georgia, serif") => {
+    const p = along(path, s, 1.8);
+    cutOut(text, font, p.x, y0 + H - 9, p.z, p.yaw, w, h);
   };
-  name(WEST_WING, 29, 44, 11, handwritten);
-  name(WEST_WING, length(WEST_WING) - 20, 24, 8, capitals('Hilton'));
-  name(EAST_WING, 27, 38, 7, capitals('CROCKFORDS'));
-  name(EAST_WING, length(EAST_WING) - 20, 26, 7, capitals('CONRAD'));
+  name(WEST_WING, 31, 46, 12, 'Resorts World', HAND);
+  name(WEST_WING, length(WEST_WING) - 20, 25, 7.5, 'Hilton');
+  name(EAST_WING, 27, 40, 5.4, 'CROCKFORDS');
+  name(EAST_WING, length(EAST_WING) - 20, 28, 5.8, 'CONRAD');
   yield 'names';
 }
 
@@ -193,24 +161,7 @@ function* podiums(b: DistrictBuilder, y0: number): Generator<string, void, void>
     g.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
     g.stroke();
     words(g, 'RW', w / 2, h * 0.53, w * 0.7, h * 0.5, 'italic 700 #px Georgia, serif', '#d5202a');
-  }, 1.4, true);
-}
-
-/** The tall sign on the Boulevard. */
-function* sign(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  const x = 378;
-  const z = -2052;
-  const red = new Pile();
-  red.add(new THREE.BoxGeometry(4, 52, 22), x + 2.4, y0 + 26, z);
-  red.mesh(b, glowing(b, 0xc4161e, 0xd01018, 0.4, 0.04), true);
-  b.collider(x, x + 4.8, z - 11, z + 11, y0, y0 + 52, true);
-  board(b, 20, 9, x + 0.2, y0 + 46, z, -Math.PI / 2, 14, handwritten, 2.2, true);
-  board(b, 19, 34, x + 0.2, y0 + 22, z, -Math.PI / 2, 9, (c, w, h) => {
-    c.fillStyle = '#122a5c';
-    c.fillRect(0, 0, w, h);
-    for (const [text, at, size] of [['CASINO', 0.2, 0.09], ['THEATRE', 0.45, 0.09], ['DINING', 0.7, 0.09]] as const) words(c, text, w / 2, h * at, w * 0.86, h * size, '700 #px Georgia, serif', '#f6dfa4');
-  }, 1.2);
-  yield 'sign';
+  }, 0.88, true);
 }
 
 function* build(b: DistrictBuilder): Generator<string, void, void> {
@@ -219,8 +170,10 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   b.building(560, -2110, 380, 440, '#8a2018', 'Resorts World');
   yield* towers(b, y0);
   yield* podiums(b, y0);
-  yield* sign(b, y0);
+  resortsSign(b, y0);
+  yield 'sign';
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {

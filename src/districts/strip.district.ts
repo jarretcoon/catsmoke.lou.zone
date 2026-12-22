@@ -31,6 +31,7 @@ import { register as registerLinq } from './heroLinq.district.ts';
 import { register as registerShow } from './heroFashionShow.district.ts';
 import { register as registerStrat } from './heroStrat.district.ts';
 import { register as registerIsland } from './heroTreasureIsland.district.ts';
+import { MANDALAY_SIGN, mandalaySign } from './heroMandalaySign.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -280,6 +281,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   }
   plantTrees(b, trees);
   yield 'planting';
+  if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
   plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
   yield 'lot lamps';
