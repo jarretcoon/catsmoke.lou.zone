@@ -49,6 +49,24 @@ function paintStrip(kind: Strip, day: Rect, night: Rect): void {
       day(x, y, 2, 0.12, '#343a48');
       if (lit(key, 0.012)) night(x + 0.4, y + 0.3, 1.2, 1, '#6d6a50');
     });
+  } else if (kind === 'tint') {
+    // banded glass in whatever colour the wall is given
+    day(0, 0, uM, hM, '#d5dadd');
+    bays(1.6, 3.3, (x, y, key) => {
+      day(x, y, 1.6, 3.3, pick(key, ['#c3cacd', '#d3d8da', '#dde2e4', '#b9c1c5']));
+      day(x, y, 0.09, 3.3, '#8a9396');
+      if (lit(key, 0.13)) night(x + 0.25, y + 1, 1.1, 1.5, warm(key));
+    });
+    for (let y = 0; y < hM; y += 3.3) day(0, y, uM, 0.75, '#697276');
+  } else if (kind === 'checker') {
+    // Veer: tall panes of yellow and dark glass, out of step floor by floor
+    day(0, 0, uM, hM, '#3c4248');
+    bays(1.5, 3.3, (x, y, key) => {
+      day(x, y, 1.5, 3.3, pick(key, ['#f0c81e', '#e3b714', '#d4ac22', '#3a4148', '#59626b', '#98a0a8']));
+      day(x, y, 0.08, 3.3, '#22262b');
+      if (lit(key, 0.14)) night(x + 0.2, y + 0.8, 1.1, 1.8, warm(key));
+    });
+    for (let y = 0; y < hM; y += 3.3) day(0, y, uM, 0.35, '#2a2e33');
   } else if (kind === 'bronze') {
     day(0, 0, uM, hM, '#3a2b1f');
     bays(1.6, 3.3, (x, y, key) => {
@@ -226,7 +244,7 @@ export interface RealMeshes {
   glowing: Glow[];
 }
 
-/** One mesh per part key ('facade', 'glass', 'trim', 'flood', 'bulbs', 'beam'). `sky` for the skyline district. */
+/** One mesh per part key ('facade', 'glass', 'trim', 'flood', 'bulbs', 'screen', 'beam'). `sky` for the skyline district. */
 export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): RealMeshes {
   const out: RealMeshes = { meshes: [], glowing: [] };
   for (const key of [...parts.keys()].sort()) {
@@ -243,6 +261,11 @@ export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): Real
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.5, side: THREE.DoubleSide });
       patch(m, sky, true);
       out.glowing.push({ material: m, glow: 2 });
+    } else if (key === 'screen') {
+      // the Sphere's lights: dark studs by day (they read as its lattice), their own colour after dark
+      m = new THREE.MeshStandardMaterial({ color: 0x14161c, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.7, envMapIntensity: 0.3, side: THREE.DoubleSide });
+      patch(m, sky, true);
+      out.glowing.push({ material: m, glow: 1.25 });
     } else if (key === 'flood') {
       // painted metal and stone under floodlights: its own colour, lit softly after dark
       m = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.75, side: THREE.DoubleSide });
