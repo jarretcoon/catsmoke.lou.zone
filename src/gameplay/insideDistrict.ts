@@ -5,7 +5,7 @@ import type { WorldBuilder } from '../world/builder';
 import type { InsideRow } from './insides.ts';
 import { placeOld } from './placed.ts';
 
-/** An inside is loaded this near (metres), and kept to a little farther. It is not started while he goes faster than 15 mph: he cannot walk in from there. */
+/** An inside is loaded this near (metres), and kept to a little farther. It is not started while he is in a car or on a ride going faster than 15 mph: he cannot walk in from there. */
 const NEAR = { loadM: 110, keepM: 160, maxSpeed: 15 * 0.44704 };
 /** One small shop in a row of them: it loads at its own door, and never more than the nearest two are there at once. */
 export const SMALL_SHOP = { loadM: 26, keepM: 42, maxSpeed: NEAR.maxSpeed, among: { group: 'small shops', most: 2 } };

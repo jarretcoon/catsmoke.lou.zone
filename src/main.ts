@@ -2826,7 +2826,7 @@ function step(now: number, render = true): void {
   viewer.catVel.copy(catVelocity);
   viewer.car.on = driving.active;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
-  world.update(dt, elapsed, catHolder.position, camera);
+  world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
   scoreStreetKnocks();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
