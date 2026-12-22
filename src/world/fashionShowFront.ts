@@ -90,3 +90,18 @@ export function buildFashionShowFront(b: WorldBuilder): void {
   for (const s of FRONTS) c.add(b, s);
   c.flush(b);
 }
+
+/**
+ * The same restaurants along the two sides of a way in, for the true-size map (insideFashion.district.ts), where the mall's street front is a curve:
+ * six on the north side looking south, five on the south side looking north, between x0 and x1.
+ */
+export function buildFashionRow(b: WorldBuilder, x0: number, x1: number, north: number, south: number): void {
+  const c = new FrontCluster2((x0 + x1) / 2, (north + south) / 2, 60);
+  const row = (fronts: NFront[], face: 'S' | 'N', at: number): void => {
+    const w = (x1 - x0) / fronts.length;
+    fronts.forEach((s, i) => c.add(b, { ...s, face, at, a0: x0 + w * i, a1: x0 + w * (i + 1), patio: undefined }));
+  };
+  row(FRONTS.slice(0, 6), 'S', north);
+  row(FRONTS.slice(6), 'N', south);
+  c.flush(b);
+}

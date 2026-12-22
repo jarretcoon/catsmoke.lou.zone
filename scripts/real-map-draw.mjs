@@ -114,6 +114,15 @@ cross.push(
   // Excalibur's drawbridge over the moat (heroExcaliburCastle.ts): its planks, and the Venetian's Rialto (heroVenetianFront.ts): its deck. Only on them.
   [-150.4, 1673.4, -138.4, 1661.4, 4.6, 0.25],
   [138, -762, 192, -762, 5.5, 0.35],
+  // the footbridge over the Venetian's south canal, and its lobby, whose floor lies over the end of that canal (insideVenetian.district.ts)
+  [186.9, -768, 186.9, -782, 2.8, 0.2],
+  [204.2, -766, 204.2, -782, 10.5, -2],
+  // the wooden bridge over Treasure Island's cove (insideTi.district.ts)
+  [177.3, -1067.5, 223.8, -1067.5, 2.1, 0.2],
+  // the Palazzo's casino, under the pools on its roof (insidePalazzo.district.ts)
+  [343.5, -995, 343.5, -975, 14, -2],
+  // the Vanderpump's casino, under the pool on its roof (insideVanderpump.district.ts)
+  [14.5, -21, 53, -21, 15, -2],
 );
 const water = JSON.stringify({ bodies, cross });
 writeFileSync('public/realwater.json', water);

@@ -19,22 +19,23 @@ export class Sheet {
   }
 
   paint(b: DistrictBuilder): THREE.CanvasTexture {
-    let x = 0;
-    let y = 0;
-    let row = 0;
+    // shelves, tallest pictures first; each one goes on the first shelf with room for it
+    const shelves: { x: number; y: number }[] = [];
+    let end = 0;
     const placed = [...this.jobs]
       .sort((a, c) => c.h - a.h)
       .map((j) => {
-        if (x + j.w > this.w) {
-          x = 0;
-          y += row;
-          row = 0;
+        let shelf = shelves.find((t) => t.x + j.w <= this.w);
+        if (!shelf) {
+          shelf = { x: 0, y: end };
+          shelves.push(shelf);
+          end += j.h;
+          if (end > this.h) throw new Error(`signSheet: the sheet is full at ${j.name} (${end} of ${this.h})`);
         }
-        if (y + j.h > this.h) throw new Error(`signSheet: the sheet is full at ${j.name}`);
+        const { x, y } = shelf;
         const at = { ...j, x, y };
         this.spots[j.name] = [(x + 1) / this.w, 1 - (y + j.h - 1) / this.h, (x + j.w - 1) / this.w, 1 - (y + 1) / this.h];
-        x += j.w;
-        row = Math.max(row, j.h);
+        shelf.x += j.w;
         return at;
       });
     return picture(
@@ -99,7 +100,9 @@ export function upward(g: Ctx, s: string, font: string, c: string, w: number, h:
 /** Letters one under the other. */
 export function stacked(g: Ctx, s: string, c: string, w: number, h: number, y0: number, y1: number): void {
   const step = ((y1 - y0) * h) / s.length;
-  [...s].forEach((ch, i) => ch !== ' ' && type(g, ch, `bold $ ${SANS}`, c, w * 0.24, y0 * h + i * step + step * 0.12, w * 0.52, step * 0.76));
+  // an I keeps the narrow shape it has beside the other letters
+  const wide = (ch: string) => (ch === 'I' || ch === 'l' ? 0.15 : ch === '\'' || ch === '’' ? 0.12 : 0.52);
+  [...s].forEach((ch, i) => ch !== ' ' && type(g, ch, `bold $ ${SANS}`, c, w * (0.5 - wide(ch) / 2), y0 * h + i * step + step * 0.12, w * wide(ch), step * 0.76));
 }
 
 export const round = (g: Ctx, x: number, y: number, w: number, h: number, r: number, c: string | CanvasGradient) => {
@@ -163,3 +166,13 @@ export const mullions = (g: Ctx, w: number, h: number, nx: number, ny: number, c
   for (let i = 0; i <= nx; i++) g.fillRect((i * w) / nx - 4, 0, 8, h);
   for (let j = 0; j <= ny; j++) g.fillRect(0, (j * h) / ny - 3, w, 6);
 };
+
+/** A shirt on a hanger, `w` across. */
+export function shirt(g: Ctx, x: number, y: number, w: number, color: string): void {
+  g.fillStyle = color;
+  g.beginPath();
+  for (const [u, v] of [[0.3, 0], [0.7, 0], [1, 0.25], [0.86, 0.45], [0.78, 0.38], [0.78, 1.15], [0.22, 1.15], [0.22, 0.38], [0.14, 0.45], [0, 0.25]]) g.lineTo(x + u * w, y + v * w);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.fillRect(x + w * 0.36, y + w * 0.42, w * 0.28, w * 0.18);
+}
