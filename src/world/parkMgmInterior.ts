@@ -173,7 +173,8 @@ function chesterfield(k: Kit, x: number, z: number, ry: number, len: number, lea
 }
 
 // ---------------------------------------------------------------- build
-export function buildParkMgmWalkIn(b: WorldBuilder): void {
+/** `southOpen`: the covered walk has a way out in its south wall, so no sconces hang there (src/districts/insideParkMgm.district.ts). */
+export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false): void {
   buildCasinoFloor(b, {
     id: 'park-mgm',
     casinoName: 'Park MGM',
@@ -250,7 +251,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder): void {
     for (const dz of [-2.0, 2.0]) k.cyl(vcMat(0.3, 0.8), 0xb08a5a, -17.8, 1.75, 329.6 + dz, 0.06, 0.06, 3.5, 6);
     ds.quad(k, sCan, -17.68, 3.6, 329.6, 4.0, 0.5, Math.PI / 2);
     // sconces down both walls of the walk, so it reads at night
-    for (let i = 0; i < 4; i++) for (const wz of [WALK.z0 + 0.02, WALK.z1 - 0.02]) {
+    for (let i = 0; i < 4; i++) for (const wz of southOpen ? [WALK.z0 + 0.02] : [WALK.z0 + 0.02, WALK.z1 - 0.02]) {
       const sx = -26.4 + i * 1.8;
       k.box(vcMat(0.4, 0.8), 0xb08a5a, sx, 2.6, wz, 0.3, 0.6, 0.12);
       k.box(glowMat(), 0xffd8a0, sx, 2.6, wz + (wz < 329.6 ? 0.07 : -0.07), 0.2, 0.5, 0.03);

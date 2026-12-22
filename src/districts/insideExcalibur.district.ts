@@ -1,0 +1,165 @@
+// The inside of Excalibur on the true-size map: the castle gate stands open, a stone hall behind it, and the old map's casino floor in the podium
+// (src/gameplay/insides.ts says where, and cuts the gate's shut doors out). Loaded only near it. All numbers are the old map's.
+import * as THREE from 'three';
+import { EXCALIBUR } from '../gameplay/insides.ts';
+import { insideDistrict } from '../gameplay/insideDistrict.ts';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import type { WorldBuilder } from '../world/builder';
+import { usableDoor } from '../world/interiorKit';
+import { basic, mat, mesh, neonSign } from '../world/props';
+import { buildExcaliburCasino } from '../world/southStrip';
+import { makeCarpetTexture, makePaverTexture } from '../world/textures';
+
+const DOOR_X = -58;
+/** The middle of the gate, and the way out through it (north-east). */
+const GATE = { x: -37.5, z: 447.1 } as const;
+const D = Math.SQRT1_2;
+const TOP = 7;
+/** The hall's walls, clockwise from the gate's south jamb; the gate is the piece from the last corner to the first. */
+const HALL: ReadonlyArray<readonly [number, number]> = [[-34.7, 449.9], [-34.7, 462.6], [-40, 462.6], [-40, 471.4], [-63, 471.4], [-63, 452.6], [-46, 452.6], [-46, 444.3], [-40.3, 444.3]];
+
+function casino(b: WorldBuilder): void {
+  buildExcaliburCasino(b, { entrance: { side: 'north', at: DOOR_X, width: 8 }, bare: ['east', 'west', 'south', 'north'], guard: { kick: [-32, 441.6] } });
+}
+
+function hall(b: WorldBuilder): void {
+  const stoneMap = makePaverTexture('#cfc8b8', '#8f887a');
+  const stone = new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.92 });
+  const pale = mat(0xe2dccd, 0.85);
+  const oak = mat(0x4a2f18, 0.8);
+  const iron = mat(0x20201f, 0.5, 0.8);
+  const gilt = mat(0xd4a640, 0.3, 0.85);
+  const flame = basic(0xffb45a);
+  const shape = new THREE.Shape(HALL.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const uvScale = (g: THREE.BufferGeometry, s: number): THREE.BufferGeometry => {
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * s, uv.getY(i) * s);
+    return g;
+  };
+  // floor and ceiling in the hall's own outline (its corner at the gate is cut off)
+  const flags = new THREE.MeshStandardMaterial({ map: makePaverTexture('#a79f90', '#6f685c'), roughness: 0.85 });
+  const ground = new THREE.Mesh(uvScale(new THREE.ShapeGeometry(shape), 1 / 4), flags);
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.y = 0.03;
+  ground.receiveShadow = true;
+  b.add(ground);
+  const lid = new THREE.Mesh(new THREE.ShapeGeometry(shape), mat(0x3a2a1c, 0.9, 0, { emissive: 0x3a2412, emissiveIntensity: 0.35, side: THREE.DoubleSide }));
+  lid.rotation.x = Math.PI / 2;
+  lid.scale.y = -1;
+  lid.position.y = TOP;
+  b.add(lid);
+  // walls: each stands outside the outline, so the hall keeps its size; the last one has the casino's doorway in it
+  const wall = (x0: number, x1: number, z0: number, z1: number, y = 0): void => {
+    const g = new THREE.BoxGeometry(x1 - x0, TOP - y, z1 - z0);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const n = g.attributes.normal as THREE.BufferAttribute;
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) : p.getX(i)) / 3, p.getY(i) / 3);
+    const m = new THREE.Mesh(g, stone);
+    m.position.set((x0 + x1) / 2, (TOP + y) / 2, (z0 + z1) / 2);
+    m.castShadow = m.receiveShadow = true;
+    b.add(m);
+    b.collider(x0, x1, z0, z1, y, TOP, true);
+  };
+  const T = 0.3;
+  wall(-34.7, -34.7 + T, 449.9, 462.6 + T);
+  wall(-40, -34.7, 462.6, 462.6 + T);
+  wall(-40, -40 + T, 462.6 + T, 471.4);
+  wall(-63 - T, -63, 452.6 - T, 471.4);
+  wall(-63, -46 - T, 452.6 - T, 452.6);
+  wall(-46 - T, -46, 444.3 - T, 452.6);
+  wall(-46, -40.3, 444.3 - T, 444.3);
+  // timber beams, iron candle wheels, banners between torches, shields over the inner door
+  for (let z = 454.6; z < 471; z += 3.6) b.add(mesh(new THREE.BoxGeometry(23, 0.45, 0.4), oak, -51.5, TOP - 0.25, z));
+  for (const [x, z] of [[-41.5, 451.5], [-47, 459.5], [-57, 463]] as const) {
+    const ring = mesh(new THREE.TorusGeometry(1.15, 0.07, 6, 20), iron, x, 5.1, z);
+    ring.rotation.x = Math.PI / 2;
+    b.add(ring);
+    b.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, TOP - 5.1, 5), iron, x, (TOP + 5.1) / 2, z));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      b.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 6), pale, x + Math.cos(a) * 1.15, 5.28, z + Math.sin(a) * 1.15));
+      b.add(mesh(new THREE.SphereGeometry(0.09, 6, 5), flame, x + Math.cos(a) * 1.15, 5.5, z + Math.sin(a) * 1.15));
+    }
+    b.light(0xffc07a, 14, 17, x, 4.6, z, 0.9);
+  }
+  const cloth = [0x8a0a14, 0x1c3f94, 0x1f6a3a, 0xd9a01e];
+  const hang = (x: number, z: number, yaw: number, i: number): void => {
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(1.1, 2.6, 0.05), mat(cloth[i % 4], 0.9), 0, 3.9, 0.12));
+    g.add(mesh(new THREE.BoxGeometry(0.62, 0.62, 0.03), gilt, 0, 4.2, 0.16));
+    g.add(mesh(new THREE.BoxGeometry(0.34, 0.34, 0.03), mat(cloth[(i + 1) % 4], 0.9), 0, 4.2, 0.18));
+    g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 6).rotateZ(Math.PI / 2), gilt, 0, 5.22, 0.13));
+    g.rotation.y = yaw;
+    b.add(g, x, 0, z);
+  };
+  const torch = (x: number, z: number, nx: number, nz: number): void => {
+    b.add(mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.7, 6), iron, x + nx * 0.22, 2.5, z + nz * 0.22));
+    b.add(mesh(new THREE.ConeGeometry(0.14, 0.42, 7), flame, x + nx * 0.22, 3.05, z + nz * 0.22));
+  };
+  [454.8, 459.2, 463.6, 468].forEach((z, i) => hang(-63, z, Math.PI / 2, i));
+  [457, 461.4, 465.8].forEach((z) => torch(-63, z, 1, 0));
+  [-60, -55.5, -51].forEach((x, i) => hang(x, 452.6, 0, i + 1));
+  [-57.75, -53.25].forEach((x) => torch(x, 452.6, 0, 1));
+  [452.6, 457.2].forEach((z, i) => hang(-34.7, z, -Math.PI / 2, i));
+  torch(-34.7, 455, -1, 0);
+  torch(-40, 466.8, -1, 0);
+  hang(-40, 464.6, -Math.PI / 2, 2);
+  hang(-40, 469.2, -Math.PI / 2, 3);
+  // two suits of armour at the casino's door
+  for (const x of [DOOR_X - 5.2, DOOR_X + 5.2]) {
+    b.box(x, 0, 470.1, 1.1, 0.35, 1.1, pale, true);
+    const steel = mat(0xaab2ba, 0.3, 0.9);
+    b.add(mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.95, 8), steel, x - 0.15, 0.82, 470.1));
+    b.add(mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.95, 8), steel, x + 0.15, 0.82, 470.1));
+    b.add(mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.75, 10), steel, x, 1.65, 470.1));
+    b.add(mesh(new THREE.SphereGeometry(0.19, 10, 8), steel, x, 2.2, 470.1));
+    b.add(mesh(new THREE.ConeGeometry(0.06, 0.3, 6), mat(0xb0202a, 0.8), x, 2.5, 470.1));
+    b.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.9, 5), oak, x + 0.5, 1.8, 469.8));
+    b.add(mesh(new THREE.ConeGeometry(0.08, 0.35, 5), steel, x + 0.5, 3.4, 469.8));
+  }
+  b.add(neonSign('EXCALIBUR', '#2a0a10', '#ffd27a', 7, 1.15, 'CASINO', 0.1), DOOR_X, 5.9, 471.1, Math.PI);
+
+  // the gate: the leaves stand open against the hall's walls, the portcullis is drawn up into the arch, brass posts either side
+  const across = (u: number, out: number): [number, number] => [GATE.x + D * u + D * out, GATE.z + D * u - D * out];
+  const turn = (3 * Math.PI) / 4;
+  for (const s of [-1, 1]) {
+    const [x, z] = across(s * 3.75, 0.9);
+    const post = mesh(new THREE.BoxGeometry(0.55, 5.5, 1.5), pale, x, 2.75, z);
+    post.rotation.y = turn;
+    b.add(post);
+    const [cx, cz] = across(s * 4.3, 0.6);
+    b.collider(cx - 0.6, cx + 0.6, cz - 0.6, cz + 0.6, 0, 6, true);
+  }
+  b.add(mesh(new THREE.BoxGeometry(0.16, 5.2, 3.8), oak, -34.9, 2.65, 451.9));
+  b.add(mesh(new THREE.BoxGeometry(3.8, 5.2, 0.16), oak, -42.3, 2.65, 444.5));
+  for (const y of [1.2, 2.7, 4.2]) {
+    b.add(mesh(new THREE.BoxGeometry(0.05, 0.16, 3.7), iron, -35.0, y, 451.9));
+    b.add(mesh(new THREE.BoxGeometry(3.7, 0.16, 0.05), iron, -42.3, y, 444.6));
+  }
+  for (let i = -3; i <= 3; i++) {
+    const [x, z] = across(i * 1.0, 1.3);
+    b.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5), iron, x, 5.15, z));
+    b.add(mesh(new THREE.ConeGeometry(0.08, 0.25, 5).rotateX(Math.PI), iron, x, 4.65, z));
+  }
+  const [rx, rz] = across(0, 1.3);
+  const rail = mesh(new THREE.BoxGeometry(7, 0.1, 0.1), iron, rx, 5.0, rz);
+  rail.rotation.y = turn;
+  b.add(rail);
+  usableDoor(GATE.x + D * 1.0, GATE.z - D * 1.0, D, -D, 0, 1.2, 3);
+  // a red carpet from the gate to the casino's door
+  const red = new THREE.MeshStandardMaterial({ map: makeCarpetTexture('#6a0a12', '#e8b84a', '#2a1a5a'), roughness: 0.9 });
+  red.map!.repeat.set(1, 6);
+  const [ax, az] = across(0, -1);
+  const long = Math.hypot(DOOR_X - ax, 469 - az);
+  const runner = new THREE.Mesh(new THREE.PlaneGeometry(3.2, long).rotateX(-Math.PI / 2), red);
+  runner.position.set((DOOR_X + ax) / 2, 0.036, (469 + az) / 2);
+  runner.rotation.y = Math.atan2(DOOR_X - ax, 469 - az);
+  runner.receiveShadow = true;
+  b.add(runner);
+}
+
+export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
+  return insideDistrict(registry, EXCALIBUR, [hall, casino], { vertices: 350000, geometryMB: 16, canvasMB: 60 });
+}

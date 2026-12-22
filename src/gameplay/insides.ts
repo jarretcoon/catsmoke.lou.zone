@@ -87,4 +87,57 @@ export const MGM_GRAND = row('inside-mgm', makeTurn({ from: [44, 414.7], to: [25
   [31, 40.5, 411.6, 417.8, 0.03, 3], // the bushes in front
 ]);
 
-export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND];
+/** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */
+const gateSteps = (): OldRoom[] => {
+  const steps: OldRoom[] = [];
+  for (let z = 441.6; z < 453; z += 0.5) {
+    // the gate stands at x -37.5, z 447.1: `out` is how far a point is in front of it, `across` how far to its side
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let x = -45; x < -30; x += 0.05) {
+      const out = (x + 37.5 - (z + 0.25 - 447.1)) * Math.SQRT1_2;
+      const across = (x + 37.5 + (z + 0.25 - 447.1)) * Math.SQRT1_2;
+      if (out > -1.4 && out < 1.95 && Math.abs(across) < 3.95) (lo = Math.min(lo, x)), (hi = Math.max(hi, x));
+    }
+    if (hi > lo) steps.push([lo, hi, z, z + 0.5, 0.02, 5.45]);
+  }
+  return steps;
+};
+
+/**
+ * Excalibur: over the drawbridge and through the castle gate into a hall behind it (insideExcalibur.district.ts), and from there through the north wall of
+ * the old casino, which stands in the middle of the podium. (Its old door was in the east wall.)
+ */
+export const EXCALIBUR = row('inside-excalibur', makeTurn({ from: [-50, 472], to: [-164, 1699.4] }), [
+  [-78.7, -49.3, 471.3, 516.7, -0.3, 10.9], // the casino
+  [-63.3, -39.7, 452.3, 471.4, -0.3, 7.6], // the castle hall
+  [-46.3, -34.4, 449.7, 462.9, -0.3, 7.6], // its end at the gate
+  [-46.3, -40.2, 444.1, 449.8, -0.3, 7.6],
+  [-40.3, -37.7, 446.8, 449.8, -0.3, 7.6],
+  ...gateSteps(),
+]);
+
+/**
+ * Mandalay Bay: the old casino floor behind the podium's Strip front, its own east door in line with the middle of the straight piece of that front
+ * (x -165, z 2498 to 2528). The old south and north doors are walls here: the resort goes on behind them.
+ */
+export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: [-171, 2512] }), [
+  [-84.7, -45.3, 647.3, 698.7, -0.3, 12.9],
+  [-45.4, -39.8, 658.65, 665.35, -0.3, 5.15], // the way in
+  [-40.2, -39.2, 659, 665, 0.02, 4.7],
+]);
+
+/**
+ * Park MGM: the old covered walk begins at the Strip wall north of Eataly (x -64, z 1118.7 to 1121.3), the casino behind it. Its four restaurants outside
+ * the old casino's south wall are on a restaurant row here (insideParkMgm.district.ts).
+ */
+export const PARK_MGM = row('inside-park-mgm', makeTurn({ from: [-20.2, 329.6], to: [-63.95, 1120] }), [
+  [-62.7, -29.1, 318.3, 336.3, -0.3, 9.9],
+  [-29.3, -20.25, 326.2, 332.9, -0.3, 6.8], // the covered walk
+  [-28.1, -21.1, 332.5, 347.4, -0.3, 5.1], // restaurant row: south from the walk, west behind Eataly, and the four fronts
+  [-47.5, -27.9, 343.1, 347.4, -0.3, 5.1],
+  [-62.4, -46.6, 336.1, 347.4, -0.3, 5.1],
+  [-20.6, -19.4, 328.3, 330.9, 0.02, 3.4], // the door
+]);
+
+export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, PARK_MGM];
