@@ -552,10 +552,11 @@ function candy(b: DistrictBuilder, k: Kit, color: Sweet, wx: number, y: number, 
   const smile = put(new THREE.TorusGeometry(0.11 * s, 0.013 * s, 6, 14, Math.PI), k.dark, at(-0.222, 0.62, 0));
   smile.rotation.set(0, Math.PI / 2, Math.PI);
   // the m on the belly, tipped to lie on the shell
-  for (const dz of [-0.075, 0, 0.075]) put(dyed(new THREE.BoxGeometry(0.014 * s, 0.085 * s, 0.027 * s), 'white'), k.candy, at(-0.2 + (dz / 0.33) ** 2 * 0.1, 0.4, dz)).rotation.z = 0.42;
+  const shell = (dy: number, dz: number): number => -0.24 * Math.sqrt(1 - ((dy - 0.62) / 0.38) ** 2 - (dz / 0.33) ** 2);
+  for (const dz of [-0.075, 0, 0.075]) put(dyed(new THREE.BoxGeometry(0.014 * s, 0.085 * s, 0.027 * s), 'white'), k.candy, at(shell(0.4, dz) - 0.005, 0.4, dz)).rotation.z = 0.42;
   for (const dz of [-0.0375, 0.0375]) {
-    const arch = put(dyed(new THREE.TorusGeometry(0.0375 * s, 0.0135 * s, 5, 8, Math.PI), 'white'), k.candy, at(-0.216 + (dz / 0.33) ** 2 * 0.1, 0.44, dz));
-    arch.rotation.set(0, Math.PI / 2, -0.42, 'ZYX');
+    const arch = put(dyed(new THREE.TorusGeometry(0.0375 * s, 0.0135 * s, 5, 8, Math.PI), 'white'), k.candy, at(shell(0.44, dz) - 0.005, 0.44, dz));
+    arch.rotation.set(0, Math.PI / 2, 0.3, 'ZYX');
   }
 }
 

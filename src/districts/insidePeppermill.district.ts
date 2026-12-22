@@ -54,8 +54,8 @@ function shell(b: WorldBuilder): void {
   box(wall, X0, X1, 0, 0.8, Z0, Z0 + 0.25);
   for (const z of [d0 - 0.15, d1 + 0.15]) box(mat(0x24409c, 0.5), X0 - 0.95, X0 + 0.25, 0, H, z - 0.12, z + 0.12);
   box(wall, X1 - 0.3, X1, 0, H, Z0, Z1);
-  // the mirror ceiling: violet, with the tubes' light in it
-  m.box(mat(0x4a2a6a, 0.3, 0.2, { emissive: 0x2a1040, emissiveIntensity: 0.9 }), CX, H + 0.06, CZ, w, 0.12, d);
+  // the ceiling: violet, with the tubes' light in it (dull, or each lamp under it burns a white patch)
+  m.box(mat(0x6a4a90, 0.95, 0, { emissive: 0x5a2f8c, emissiveIntensity: 0.55 }), CX, H + 0.06, CZ, w, 0.12, d);
   // the tubes light the room pink and blue, the fire the lounge
   b.light(0xffa8e4, 15, 19, X0 + 6, H - 0.6, CZ - 4, 0.9);
   b.light(0xc8a8ff, 15, 19, SPLIT - 6, H - 0.6, CZ + 4, 0.9);
