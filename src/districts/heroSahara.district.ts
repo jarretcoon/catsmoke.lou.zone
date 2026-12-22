@@ -1,7 +1,7 @@
 // The Sahara at true size (`?district=heroSahara`): the low pale casino with its gold trim, the porte-cochere and the sign
 // tower by the Boulevard (heroSaharaFront.ts), and the hotel towers. The casino, the Alexandria Tower, the
 // south block and the bridge stand on the map's footprints; the map does not outline the Marra and Blanca towers, so their
-// places and sizes here are estimates. None of its doors open yet, so no door is painted as open.
+// places and sizes here are estimates. The doors under the porte-cochere are the casino's (insideSahara.district.ts).
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
