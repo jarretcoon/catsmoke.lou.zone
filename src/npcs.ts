@@ -248,7 +248,7 @@ const billGeo = new THREE.BoxGeometry(0.17, 0.004, 0.08);
 let billMat: THREE.MeshStandardMaterial | null = null;
 const billMaterial = (): THREE.MeshStandardMaterial => (billMat ??= new THREE.MeshStandardMaterial({ color: 0x8fc47a, roughness: 0.8 }));
 
-function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.CanvasTexture {
+export function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 160;

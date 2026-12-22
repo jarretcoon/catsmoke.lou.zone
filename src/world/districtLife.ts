@@ -29,6 +29,7 @@ import { easeFarCar, farKindShared, makeFarCar, registerDistrictFarCars } from '
 import type { FarCar, FarSource } from './carPool';
 import { viewer } from './builder';
 import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
+import { walkersOf } from './walkerLife';
 import { getCarGeos } from './westKit';
 
 /** What the car consumer reads from a body kit. Everything else (how many kinds, what they look like) is the kit's business. */
@@ -96,6 +97,8 @@ export interface LifePaths {
 const CAR_YELLOW = 0xf2c230;
 /** A taken car's slot drives again only this far from the camera. */
 const BACK_M = 120;
+/** From heading `a` a share `k` of the way round to `b`, the short way. */
+const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const clock = (): number => Performance.prototype.now.call(performance);
 
 /**
@@ -151,6 +154,8 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       }
     });
   }
+  // Lou can stop them, beg and pose (walkerLife.ts)
+  const people = nPeople > 0 ? walkersOf(b, nPeople, phone, scales) : null;
   let bodies: CrowdBatch[] = [];
   let blobs: THREE.InstancedMesh | null = null;
   const bodyTris = [0, 0, 0, 0];
@@ -304,7 +309,8 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     const cz = viewer.cam.z;
     // ---- people
     let drawnPeople = 0;
-    if (nPeople > 0 && blobs) {
+    if (people && blobs) {
+      people.begin(dt);
       nb.fill(0);
       let nBlob = 0;
       const blobArr = blobs.instanceMatrix.array as Float32Array;
@@ -318,8 +324,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const g = first + j;
           if (order[g] >= busy) continue;
           const k = params[g];
-          const p = walkerPose(w, k, t);
+          const p = walkerPose(w, k, t - people.late(g));
           if (p.fade <= MIN_FADE) continue;
+          const stopped = people.note(g, p.x, p.y, p.z, p.fade);
           const dx = p.x - cx;
           const dy = p.y - cy;
           const dz = p.z - cz;
@@ -329,9 +336,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           // the close-up body is made the first time somebody stands that near: most districts never need their copy
           const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
           const slot = nb[lod]++;
-          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, scales[g]);
+          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, stopped ? turnTo(p.heading, Math.atan2(viewer.cat.x - p.x, viewer.cat.z - p.z), stopped) : p.heading, scales[g]);
           c.setLook(slot, looks[g]);
-          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace), phone[g] ? POSE.phone : POSE.free, seeds[g] * 0.999 + fadeLevel(p.fade));
+          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace) * (1 - stopped), phone[g] ? POSE.phone : POSE.free, seeds[g] * 0.999 + fadeLevel(p.fade));
           yawMatrix(blobArr, nBlob++, p.x - fx, p.y - fy + 0.075, p.z - fz, 0, p.fade);
           drawnPeople++;
         }
@@ -343,6 +350,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
         c.mesh.visible = nb[lod] > 0;
         if (nb[lod] > 0) c.touch(nb[lod]);
       }
+      people.end(dt);
       blobs.count = nBlob;
       blobs.visible = nBlob > 0;
       if (nBlob > 0) range(blobs.instanceMatrix, nBlob, 16);
