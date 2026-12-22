@@ -1332,8 +1332,10 @@ function* standSteps(segs: Seg[]): Generator<void, void, void> {
         if (w.len < 45 && w.len > 1) w.inner = true; // it lies in somebody else's way from end to end: nobody waits here
         continue;
       }
-      if (front) w.hold = at0;
-      else w.clear = at0;
+      if (front) {
+        w.hold = at0;
+        if (at0 >= w.len && w.len < 45 && w.len > 1) w.inner = true; // whoever waits for what is after it waits before it
+      } else w.clear = at0;
     }
   }
 }
