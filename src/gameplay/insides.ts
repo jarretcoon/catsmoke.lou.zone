@@ -68,7 +68,7 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
  */
 export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ from: [0, 0], to: [-874.75, 1505.95], quarter: 1 }), [
   [-6.54, 6.54, 0.31, 21.96, -0.3, 4.6],
-  [-1.5, 1.5, -0.7, 0.31, 0.06, 3.3], // the doorway
+  [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3], // the doorway (over its paving; a wall left standing there may be no higher than 5 cm, or it stops him)
 ]);
 
 /** Every inside, one a line. */
