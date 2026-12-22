@@ -1533,6 +1533,18 @@ function nearestRideable(seats = false): Rideable | null {
   return best;
 }
 
+/** The car [G] would take from where Lou stands. On the real-size map, where the traffic runs right along the kerb, a bench at his feet comes before a car farther off. */
+function carInReach(): ReturnType<typeof driving.nearestCar> {
+  const p = catHolder.position;
+  const car = driving.nearestCar(world.trafficVehicles, p);
+  if (!car || !isRealMap(location.search)) return car;
+  const seat = nearestRideable(true);
+  if (!seat?.casual) return car;
+  const at = seat.boardPoint(tmpV).distanceTo(p);
+  const c = 'mesh' in car ? car.mesh.position : car;
+  return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
+}
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = s.side * (STRIP.curb + 3.2);
@@ -1712,7 +1724,7 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
+    const car = carInReach();
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
@@ -2625,7 +2637,7 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -3258,6 +3270,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     carry: carryProps,
     /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
     restaurants,
+    /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
+    life: viewer.life,
+    prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
     world,
     /** Dev-only: what `?loader=core` built before Ready (null without the flag): the core districts with their distances, how long, whether it timed out. */
     coreReport: () => coreReport,
