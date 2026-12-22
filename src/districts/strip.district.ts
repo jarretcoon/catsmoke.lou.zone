@@ -18,6 +18,8 @@ import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '..
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
+import { BY_HAND, frontMesh, frontPart, streetWalls } from '../world/streetFront.ts';
+import type { Fronted } from '../world/streetFront.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -49,16 +51,19 @@ const Z_NORTH = REAL_MAP ? -3300 : 1000;
 const HARMON_Z = 660;
 const X0_NORTH = -1500;
 const PARK_Z = 1000;
+/** North of this the Boulevard runs north-east, up to the Sahara: the box reaches further east. */
+const BEND_Z = -900;
+const X1_NORTH = 1650;
 const TROPICANA_Z = 1557;
 const Z_SOUTH = 3150;
 /** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
 const S1_NORTH = 2300;
 const inS1Box = (x: number, z: number): boolean => z >= S1_NORTH && x >= -460 && x < 440;
 const s1Owns = (x: number, z: number): boolean => inS1Box(x, z) && !(x < -45 && z < 3150);
-const mine = (x: number, z: number): boolean => x >= (z < HARMON_Z ? X0_NORTH : X0) && x < X1 && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z);
+const mine = (x: number, z: number): boolean => x >= (z < HARMON_Z ? X0_NORTH : X0) && x < (z < BEND_Z ? X1_NORTH : X1) && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z);
 /** Half-mile rows from Harmon to past Wynn and Encore. */
 const NORTH_ROWS: [string, number, number][] = [['r1', -3300, -2500], ['r2', -2500, -1700], ['r3', -1700, -900], ['r4', -900, -100], ['r5', -100, HARMON_Z]];
-const NORTH_TILES = NORTH_ROWS.flatMap(([row, z0, z1]) => ([['w', X0_NORTH, -460], ['c', -460, 440], ['e', 440, X1]] as const).map(([col, x0, x1]) => [`${row}-${col}`, x0, x1, z0, z1] as const));
+const NORTH_TILES = NORTH_ROWS.flatMap(([row, z0, z1]) => ([['w', X0_NORTH, -460], ['c', -460, 440], ['e', 440, z1 <= BEND_Z ? X1_NORTH : X1]] as const).map(([col, x0, x1]) => [`${row}-${col}`, x0, x1, z0, z1] as const));
 
 interface Box {
   x0: number;
@@ -88,12 +93,15 @@ const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
 const COST: Record<string, [number, number]> = { 'strip-r1-w': [40000, 2], 'strip-r1-c': [17000, 1], 'strip-r1-e': [5000, 1], 'strip-r2-w': [23000, 1], 'strip-r2-c': [28000, 2], 'strip-r2-e': [93000, 4], 'strip-r3-w': [14000, 1], 'strip-r3-c': [13000, 1], 'strip-r3-e': [55000, 3], 'strip-r4-w': [25000, 1], 'strip-r4-c': [59000, 3], 'strip-r4-e': [31000, 2], 'strip-r5-w': [16000, 1], 'strip-r5-c': [87000, 4], 'strip-r5-e': [40000, 2], 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
 const SKYLINE_ID = 'strip-skyline';
-const SKYLINE_BOX: Box = { x0: REAL_MAP ? X0_NORTH : X0, x1: X1, z0: Z_NORTH, z1: 5700 };
+const SKYLINE_BOX: Box = { x0: REAL_MAP ? X0_NORTH : X0, x1: REAL_MAP ? X1_NORTH : X1, z0: Z_NORTH, z1: 5700 };
 
 interface Data {
   areas: AreaChunk[];
   all: Area[];
   plan: Plan;
+  /** Every building's outline, for what stands in front of a wall; and those whose street level another lane makes by hand. */
+  outlines: AreaPoly['o'][];
+  byHand: AreaPoly['o'][];
 }
 
 let loaded: Promise<Data> | null = null;
@@ -110,7 +118,10 @@ function data(): Promise<Data> {
     }));
     const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     // the landmarks load with the real map; without it the generic buildings stand in, so nothing is left as a hole
-    return { areas, all, plan: plan(all, mine, REAL_MAP ? HERO_IDS : new Set<string>()) };
+    const buildings = all.filter((a) => a.k === 'building');
+    const outlines = buildings.flatMap((a) => a.polys.map((p) => p.o));
+    const byHand = buildings.filter((a) => BY_HAND.test(a.tags.name ?? '')).flatMap((a) => a.polys.map((p) => p.o));
+    return { areas, all, outlines, byHand, plan: plan(all, mine, REAL_MAP ? HERO_IDS : new Set<string>()) };
   });
   return loaded;
 }
@@ -175,6 +186,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
+  const fronted: Fronted[] = [];
   for (const a of d.plan.generic) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
@@ -189,6 +201,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
+    if (!look.canopy && !look.gable) for (const p of a.polys) fronted.push({ poly: p, top: look.height, plain: look.facade === 'garage' || look.facade === 'panel', id: a.id });
   }
   yield 'buildings';
 
@@ -213,6 +226,22 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   place(b, built, false);
   solid(b, built.footprints);
   yield 'resorts';
+
+  // shop fronts and closed doors on the walls that face the Boulevard, the towers' podiums included
+  const tall = build(d.plan.groups.filter((g) => {
+    const [cx, cz] = centroid(g.area.polys[0].o);
+    return g.top >= TALL_M && inTile(cx, cz);
+  }), origin);
+  for (const f of [...built.footprints, ...tall.footprints]) {
+    const poly = shift(f.poly, [-ox, -oz]);
+    fronted.push({ poly, top: f.top, plain: false, id: `${Math.round(poly.o[0][0])},${Math.round(poly.o[0][1])}` });
+  }
+  const front = frontMesh(frontPart(streetWalls(fronted, d.outlines, d.byHand), origin), b.res);
+  if (front) {
+    b.add(front.mesh);
+    b.nightGlow(front.material, 0, 1.15);
+  }
+  yield 'street fronts';
 
   // palms along the resorts' Strip side, a row 47 m west of the Boulevard, and the trees the map has
   const walls: AreaPoly['o'][] = [];
