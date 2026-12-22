@@ -52,6 +52,15 @@ export const ABC_MIRACLE_MILE = row('inside-abc-miracle-mile', makeTurn({ from: 
 ]);
 
 /**
+ * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
+ * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did.
+ */
+export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97], to: [243.7, -282.75] }), [
+  [92.7, 107.3, -96.5, -87.2, -0.3, 11.9], // the restaurant and the storey above it
+  [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
+]);
+
+/**
  * Luxor: the old atrium stands inside the true pyramid behind its east face, on the entrance's own line. The old pyramid is steeper than the true one, so it
  * stays inside it at every height; the rooms are its floors, each as wide as the old pyramid is at the floor's top. The way in runs from the middle doors
  * under the sphinx (x -171) through the link building to the old tunnel.
@@ -189,15 +198,6 @@ export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [
 ]);
 
 /**
- * The Grand Bazaar Shops: the tenants' fronts in the lane between the market's roofs, outdoors. Nothing is taken out of the buildings, so its rooms lie
- * under the ground: they only say where the loader measures to.
- */
-export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
-  [39, 46, 87, 119, -0.3, -0.2, 'solids'],
-  [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
-]);
-
-/**
  * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
  */
 export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
@@ -214,4 +214,32 @@ export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: 
   [47.8, 48.9, 33.1, 40.9, 0.02, 4.6],
 ]);
 
-export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, SHARK_REEF, PARK_MGM, ARIA_CASINO, COSMO, PLANET, MIRACLE_SHOPS, PARIS, HORSESHOE, GRAND_BAZAAR];
+/**
+ * The Grand Bazaar Shops: the tenants' fronts in the lane between the market's roofs, outdoors. Nothing is taken out of the buildings, so its rooms lie
+ * under the ground: they only say where the loader measures to.
+ */
+export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
+  [39, 46, 87, 119, -0.3, -0.2, 'solids'],
+  [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
+]);
+
+/** Every inside, one a line. */
+export const INSIDES: readonly InsideRow[] = [
+  BELLAGIO,
+  ABC_MIRACLE_MILE,
+  INNOUT_LINQ,
+  LUXOR,
+  NYNY,
+  MGM_GRAND,
+  EXCALIBUR,
+  MANDALAY,
+  SHARK_REEF,
+  PARK_MGM,
+  ARIA_CASINO,
+  COSMO,
+  PLANET,
+  MIRACLE_SHOPS,
+  PARIS,
+  HORSESHOE,
+  GRAND_BAZAAR,
+];

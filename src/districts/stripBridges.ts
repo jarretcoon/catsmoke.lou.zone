@@ -172,7 +172,6 @@ const PARK_AVENUE: BridgeSet = {
   zone: [-75, 15, 1160, 1205],
   decks: [
     rect(-63, 5, 1173.6, 1179.2),
-    rect(-60.6, -57.4, 1167.4, 1173.6), // to the lift
   ],
   walks: 1,
   flights: [
@@ -181,7 +180,8 @@ const PARK_AVENUE: BridgeSet = {
     { from: [-63.2, 1189], to: [-57.6, 1179.2], kind: 'escalator', width: 1.5 },
     { from: [4, 1198], to: [4, 1179.2], kind: 'escalator', width: 1.7 },
   ],
-  lifts: [[-59, 1165.8, '-z']],
+  // the lift stands against the deck, south of where OpenStreetMap has it (1165.8): there it covered EATALY on Park MGM's front
+  lifts: [[-59, 1172.4, '-z']],
   columns: [
     [-54, 1176.4],
     [1.8, 1176.4],

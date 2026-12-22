@@ -15,15 +15,17 @@ import { clearing } from './laneClear.ts';
 const ID = 'hero-sahara';
 const BOUNDS = { minX: 1295, maxX: 1620, minZ: -3180, maxZ: -2910 };
 
-const TOWER: FacadeStyle = { wall: '#e6e1d6', glass: '#3f4a57', trim: '#cbc5b8', pattern: 'punched', bayW: 3.4, floorH: 3.2, lit: 0.22, light: '#ffd9a0', rough: 0.7 };
+const TOWER: FacadeStyle = { wall: '#e4d8bd', glass: '#3f4a57', trim: '#c8ba98', pattern: 'punched', bayW: 3.4, floorH: 3.2, lit: 0.22, light: '#ffd9a0', rough: 0.7 };
 const GLASS: FacadeStyle = { wall: '#9fb2c2', glass: '#3d5a78', trim: '#d9dee2', pattern: 'ribbon', bayW: 3.4, floorH: 3.2, lit: 0.22, light: '#ffe2b4', rough: 0.35, metal: 0.3 };
 const CASINO: FacadeStyle = { wall: '#d9d2c3', glass: '#35414f', trim: '#b79a5e', pattern: 'piers', bayW: 5, floorH: 5.5, lit: 0.35, light: '#ffcd7e' };
 const BLOCK: FacadeStyle = { wall: '#cfc8b9', glass: '#3a3631', trim: '#e0d9ca', pattern: 'deck', bayW: 8, floorH: 3.2, lit: 0.3, light: '#f2e2b8', rough: 0.85 };
 
-const DARK = 0x45423f;
+const CREAM = 0xd6c7a2;
+const BAND = 0x2f3944;
 const GOLD = 0xc9a45a;
+const BRONZE = '#96702c';
 
-/** A tower: its slab, the dark band that crowns it and the dark frame up each short end. */
+/** A tower: its slab, the cream parapet that crowns it and the band of dark glass under that. */
 function tower(b: DistrictBuilder, ring: ReadonlyArray<Pt>, style: FacadeStyle, y0: number, H: number): void {
   const skin = new Skin(style);
   skin.prism(ring, y0, y0 + H, lamps(y0, H * 1.4, 0.55), y0);
@@ -31,6 +33,7 @@ function tower(b: DistrictBuilder, ring: ReadonlyArray<Pt>, style: FacadeStyle, 
   roof(b, ring, y0 + H + 0.05, solid(b, 0x8f8b82, 0.9));
   footprintColliders(b, ring, y0, y0 + H, 3);
   const frame = new Pile();
+  const band = new Pile();
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
     const c = ring[(i + 1) % ring.length];
@@ -38,16 +41,48 @@ function tower(b: DistrictBuilder, ring: ReadonlyArray<Pt>, style: FacadeStyle, 
     const yaw = Math.atan2(c[0] - a[0], c[1] - a[1]); // a box's long side (z) laid along the edge
     const x = (a[0] + c[0]) / 2;
     const z = (a[1] + c[1]) / 2;
-    frame.add(new THREE.BoxGeometry(1.2, 3.2, len + 1.2), x, y0 + H + 1.2, z, 0, yaw);
-    if (len < 26) frame.add(new THREE.BoxGeometry(1.4, H, len * 0.42), x, y0 + H / 2, z, 0, yaw);
+    frame.add(new THREE.BoxGeometry(1.4, 2.8, len + 1.4), x, y0 + H + 1.1, z, 0, yaw);
+    band.add(new THREE.BoxGeometry(0.5, 2.6, len + 0.2), x, y0 + H - 2.8, z, 0, yaw);
   }
-  frame.mesh(b, solid(b, DARK, 0.7), true);
+  frame.mesh(b, solid(b, CREAM, 0.7), true);
+  band.mesh(b, solid(b, BAND, 0.25, 0.4));
 }
+
+const SERIF = "700 #px Georgia, 'Times New Roman', serif";
+/** The house spells its A without the bar. */
+const HOUSE = ['S', '\u039b', 'H', '\u039b', 'R', '\u039b'];
 
 const name = (color: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
   c.clearRect(0, 0, w, h);
-  words(c, 'S A H A R A', w / 2, h * 0.52, w * 0.97, h * 0.92, "600 #px Georgia, 'Times New Roman', serif", color);
+  for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], (w * (i + 0.5)) / HOUSE.length, h * 0.52, (w / HOUSE.length) * 0.9, h * 0.96, SERIF, color);
 };
+
+/** The same name read downward, for the end of a tower. */
+const column = (color: string) => (c: CanvasRenderingContext2D, w: number, h: number) => {
+  c.clearRect(0, 0, w, h);
+  for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], w / 2, (h * (i + 0.5)) / HOUSE.length, w * 0.96, (h / HOUSE.length) * 0.94, SERIF, color);
+};
+
+/** The two-line S over the name: a thick S with a groove cut down its middle. */
+function monogram(c: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
+  const path = () => {
+    c.beginPath();
+    c.moveTo(x + size * 0.2, y - size * 0.34);
+    c.bezierCurveTo(x + size * 0.04, y - size * 0.56, x - size * 0.34, y - size * 0.42, x - size * 0.2, y - size * 0.18);
+    c.bezierCurveTo(x - size * 0.08, y, x + size * 0.34, y + size * 0.02, x + size * 0.22, y + size * 0.3);
+    c.bezierCurveTo(x + size * 0.08, y + size * 0.54, x - size * 0.3, y + size * 0.46, x - size * 0.2, y + size * 0.3);
+  };
+  c.lineCap = 'round';
+  c.strokeStyle = color;
+  c.lineWidth = size * 0.2;
+  path();
+  c.stroke();
+  c.globalCompositeOperation = 'destination-out';
+  c.lineWidth = size * 0.055;
+  path();
+  c.stroke();
+  c.globalCompositeOperation = 'source-over';
+}
 
 function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   tower(b, SAHARA_OSM['way/276426484'], TOWER, y0, 80);
@@ -57,9 +92,18 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'marra';
   tower(b, rect(1428, -3128, 19, 46), TOWER, y0, 66);
   yield 'blanca';
-  board(b, 44, 7, 1502, y0 + 82, -3132, 0, 9, name('#f4f1e8'), 1.7, true);
-  board(b, 44, 7, 1502, y0 + 82, -3152, Math.PI, 9, name('#f4f1e8'), 1.7, true);
-  board(b, 36, 6, 1482.5, y0 + 73, -3053.6, -Math.PI / 2 - 0.052, 10, name('#2b2a28'), 0.2, true);
+  // big gold letters standing above the roofs, and down a white panel on the south end of the Alexandria Tower
+  board(b, 62, 11, 1502, y0 + 95, -3132.6, 0, 9, name(BRONZE), 1.6, true);
+  board(b, 62, 11, 1502, y0 + 95, -3151.4, Math.PI, 9, name(BRONZE), 1.6, true);
+  board(b, 46, 9, 1482.9, y0 + 87, -3053.9, -Math.PI / 2 - 0.052, 10, name(BRONZE), 1.6, true);
+  const yaw = -0.052;
+  const [nx, nz] = [Math.sin(yaw), Math.cos(yaw)];
+  const [ex, ez] = [1491, -3026.8]; // the middle of the south end
+  const panel = new Pile();
+  panel.add(new THREE.BoxGeometry(11, 84, 1.2), ex + nx * 0.6, y0 + 42, ez + nz * 0.6, 0, yaw);
+  panel.mesh(b, solid(b, 0xece7db, 0.65), true);
+  footprintColliders(b, rect(ex, ez + 0.6, 11, 1.2), y0, y0 + 6, 2);
+  board(b, 9.4, 54, ex + nx * 1.3, y0 + 53, ez + nz * 1.3, yaw, 10, column(BRONZE), 1.6, true);
   yield 'names';
 }
 
@@ -102,6 +146,13 @@ function* canopy(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       gold.bar(new THREE.Vector3(cx + Math.cos(a) * r * 0.42, y0 + 9.2, cz + Math.sin(a) * r * 0.42), new THREE.Vector3(cx + Math.cos(a + turn) * r * 0.99, y0 + 9.2, cz + Math.sin(a + turn) * r * 0.99), 0.28, 4);
   }
   gold.mesh(b, glowing(b, GOLD, 0xffc766, 0.75), true);
+  const bulbs = new Pile();
+  for (const [k, n, y, size] of [[1.005, 96, 9.55, 0.34], [0.99, 80, 8.65, 0.3], [0.7, 54, 8.65, 0.3], [0.42, 32, 8.65, 0.3]] as const)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      bulbs.add(new THREE.TetrahedronGeometry(size), cx + Math.cos(a) * r * k, y0 + y, cz + Math.sin(a) * r * k);
+    }
+  bulbs.mesh(b, glowing(b, 0xfff3d6, 0xffd98a, 2.6, 0.35));
   const posts = new Pile();
   for (const deg of [135, 165, 195, 225]) {
     const x = cx + Math.cos((deg * Math.PI) / 180) * (r - 4);
@@ -126,7 +177,7 @@ function* pylon(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const x = 1322;
   const z = -2966;
   const shaft = new Pile();
-  shaft.add(new THREE.BoxGeometry(12, 42, 3), x, y0 + 21, z);
+  shaft.add(new THREE.BoxGeometry(12, 45, 3), x, y0 + 22.5, z);
   shaft.mesh(b, solid(b, 0xd3ccbd, 0.6), true);
   footprintColliders(b, rect(x, z, 12, 3), y0, y0 + 6, 2);
   for (const s of [1, -1]) {
@@ -147,7 +198,25 @@ function* pylon(b: DistrictBuilder, y0: number): Generator<string, void, void> {
       },
       1.5,
     );
-    board(b, 10.4, 3, x, y0 + 15, z + s * 1.7, ry, 30, name('#2b2a28'), 0.9, true);
+    board(
+      b, 11.4, 3, x, y0 + 42.7, z + s * 1.7, ry, 30,
+      (c, w, h) => {
+        c.fillStyle = '#23262e';
+        c.fillRect(0, 0, w, h);
+        for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], w * 0.04 + (w * 0.92 * (i + 0.5)) / HOUSE.length, h * 0.53, (w / HOUSE.length) * 0.86, h * 0.86, SERIF, '#fff6df');
+      },
+      1.6,
+    );
+    board(
+      b, 10.4, 13, x, y0 + 15, z + s * 1.7, ry, 30,
+      (c, w, h) => {
+        c.clearRect(0, 0, w, h);
+        monogram(c, w / 2, h * 0.33, h * 0.56, BRONZE);
+        for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], w * 0.06 + (w * 0.88 * (i + 0.5)) / HOUSE.length, h * 0.75, (w / HOUSE.length) * 0.82, h * 0.17, SERIF, BRONZE);
+        words(c, 'LAS VEGAS', w / 2, h * 0.9, w * 0.6, h * 0.08, SERIF, BRONZE);
+      },
+      1.6, true,
+    );
   }
   yield 'sign';
 }
@@ -172,7 +241,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 20000, geometryMB: 1, canvasMB: 2.5 },
+    estimate: { vertices: 30000, geometryMB: 2, canvasMB: 4 },
     build,
   });
   return [ID];

@@ -127,7 +127,7 @@ async function walk(w) {
       await shoot('3-sitting');
     }
     await page.keyboard.press('KeyF');
-    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : '#casino-dialog');
+    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
     const had = await cash();
     if (w.play) {
       if (!(await page.evaluate(() => document.querySelector('#casino-dialog').open))) bad('F did not open a game');
@@ -143,6 +143,39 @@ async function walk(w) {
         console.log(`  ${w.id}: played ${w.play}: "${said.trim()}", $${had} to $${await cash()}`);
       }
     }
+    if (w.eat) {
+      // the whole visit: order, go away while it cooks (the place unloads), come back, take it, find a table, eat
+      const food = () => page.evaluate(() => window.__game.restaurants.cat.state);
+      const is = (s, ms = 60000) => page.waitForFunction((v) => window.__game.restaurants.cat.state === v, s, { timeout: ms, polling: 100 }).then(() => true, () => false);
+      await page.locator('.food-dialog [data-food]').first().click({ timeout: 30000 }).catch(() => bad('no menu at the counter'));
+      const paid = await cash();
+      if (!((await food()) === 'ordered' && paid < had)) bad(`he could not order (${await food()}, $${had} to $${paid})`);
+      await put(...far);
+      await until(w.id, 'unloaded');
+      if (!(await is('ready'))) bad('his number never came while he was away');
+      await near();
+      if ((await food()) !== 'ready') bad(`his order was lost when the place unloaded (${await food()})`);
+      for (const [x, z] of w.path) await go(x, z);
+      for (const [x, z] of w.eat.pickup) await go(x, z, 0.4);
+      await page.keyboard.press('KeyF');
+      if (!(await is('carrying', 8000))) bad('he could not take his order');
+      await shoot('4a-carrying');
+      // to a table, and F until one there is free
+      for (const [x, z] of w.eat.table) await go(x, z, 0.4);
+      for (let tries = 0; tries < 120 && (await food()) === 'carrying'; tries++) {
+        await page.keyboard.press('KeyF');
+        await page.waitForTimeout(500);
+      }
+      if ((await food()) !== 'eating') bad(`no table for him (${await food()})`);
+      else {
+        await shoot('4b-eating');
+        const eaten = await page.evaluate(() => window.__game.state().stats.burgersEaten);
+        await page.waitForFunction(() => window.__game.restaurants.cat.state !== 'eating', null, { timeout: 60000, polling: 100 });
+        const now = await page.evaluate(() => window.__game.state().stats.burgersEaten);
+        console.log(`  ${w.id}: ordered for $${had - paid}, his number came while he was away, ${now > eaten ? 'ate at a table' : 'was thrown off his table (it happens there)'}`);
+      }
+      await page.waitForTimeout(1500);
+    }
     if (w.buy) {
       if (!(await page.evaluate(() => document.querySelector('#abc-dialog').open))) bad('F did not open the shop');
       else {
@@ -154,14 +187,14 @@ async function walk(w) {
       }
     }
     await shoot('4-using');
-    await page.keyboard.press('Escape');
+    if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) await page.keyboard.press('Escape'); // (with nothing open it is the pause menu)
     await page.waitForTimeout(500);
     if (w.sit) {
       await page.keyboard.press('KeyG');
       await page.waitForTimeout(1200);
     }
     let out = true;
-    for (const [x, z] of [...w.path.slice(0, -1).reverse(), w.from]) if (out) out = await go(x, z);
+    for (const [x, z] of [...(w.eat ? [] : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
     await page.waitForTimeout(500);
     await shoot('5-out-again');
   }

@@ -67,13 +67,23 @@ export function usableProblems(usable, baseline) {
 }
 
 /** What may only go up on the true-size map, and what may only go down. The vertices are its cost: shown, not held. */
-const REAL_UP = ['shops', 'games', 'seats', 'stools', 'rides', 'cigarettes', 'water', 'people', 'performers', 'guards', 'props', 'usable'];
+const REAL_UP = ['shops', 'games', 'seats', 'stools', 'rides', 'restaurants', 'cigarettes', 'water', 'people', 'performers', 'guards', 'props', 'usable'];
+/** The same things on the old, squeezed map (counted 2026-12-22): what the true-size map has to reach before it takes over. */
+const OLD_MAP = { shops: 604, games: 368, seats: 502, stools: 1106, rides: 121, restaurants: 5, cigarettes: 144, water: 53, people: 276, performers: 45, guards: 25, props: 170 };
 
 /** Every place's numbers added up. */
 export function realMapTotal(places) {
   const total = {};
   for (const p of Object.values(places ?? {})) for (const [k, v] of Object.entries(p)) total[k] = (total[k] ?? 0) + v;
   return total;
+}
+
+/** The scoreboard: each kind on the true-size map against the old map. */
+export function realMapScoreboard(places) {
+  const now = realMapTotal(places);
+  const rows = Object.entries(OLD_MAP).map(([k, old]) => [k, fmt(old), fmt(now[k] ?? 0), `${Math.floor((100 * (now[k] ?? 0)) / old)}%`]);
+  const table = [['', 'old map', 'new map', 'done'], ...rows];
+  return table.map(([k, ...cells]) => k.padEnd(13) + cells.map((c) => c.padStart(9)).join(''));
 }
 
 /**

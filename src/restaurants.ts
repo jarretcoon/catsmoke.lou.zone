@@ -23,6 +23,10 @@ interface Place {
   diners: Diner[];
   workers: Array<Rig & { mesh: THREE.Group; speechSprite: THREE.Sprite | null; speechTimer: number }>;
   serving: number;
+  /** False while its district is unloaded (true-size map): nobody is in it, and Lou's order there waits for him. */
+  open: boolean;
+  /** Its people still to be built, one a frame. */
+  filling: Generator<void> | null;
 }
 
 export interface MenuItem {
@@ -96,7 +100,46 @@ export class RestaurantSystem {
     this.dialog.className = 'casino-dialog food-dialog';
     this.dialog.setAttribute('closedby', 'any');
     document.getElementById('game-root')!.append(this.dialog);
-    for (const def of defs) this.addPlace(def);
+    for (const def of defs) for (const _ of this.fill(this.placeOf(def))) void _;
+  }
+
+  /** A restaurant came with its district (true-size map). The one of that name that was here before goes on where it was: its number, and Lou's order. */
+  join(def: RestaurantDef): void {
+    const place = this.placeOf(def);
+    if (place.open && place.def === def && (place.filling || place.workers.length)) return;
+    place.def = def;
+    place.open = true;
+    place.filling = this.fill(place);
+    def.numberBoard?.set(place.serving);
+  }
+
+  /** Its district unloads: its people go, and Lou's order is kept for when he is back. */
+  leave(def: RestaurantDef): void {
+    const place = this.places.find((p) => p.def === def);
+    if (!place) return;
+    if (this.cat.table && this.cat.place === place) {
+      this.cat.table = null;
+      this.cat.state = 'carrying';
+      this.burger.visible = true;
+    }
+    for (const n of [...place.workers, ...place.diners]) {
+      n.speechSprite?.material.map?.dispose();
+      n.speechSprite?.material.dispose();
+      n.speechSprite?.removeFromParent();
+      n.speechSprite = null;
+      n.mesh.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
+      this.scene.remove(n.mesh);
+    }
+    place.workers.length = 0;
+    place.diners.length = 0;
+    place.filling = null;
+    place.open = false;
+  }
+
+  private placeOf(def: RestaurantDef): Place {
+    let place = this.places.find((p) => p.def.name === def.name);
+    if (!place) this.places.push((place = { def, diners: [], workers: [], serving: 60 + Math.floor(Math.random() * 20), open: true, filling: null }));
+    return place;
   }
 
   /**
@@ -137,28 +180,33 @@ export class RestaurantSystem {
     return this.dialog.open;
   }
 
-  private addPlace(def: RestaurantDef): void {
-    const place: Place = { def, diners: [], workers: [], serving: 60 + Math.floor(Math.random() * 20) };
-    def.workers.forEach((w, i) => {
-      const rig = buildHuman(200 + i + this.places.length * 7, def.kind === 'innout' ? 'worker' : 'tourist', 'none');
+  /** Its staff and its customers, one a step. */
+  private *fill(place: Place): Generator<void> {
+    const { def } = place;
+    const nth = this.places.indexOf(place);
+    for (const [i, w] of def.workers.entries()) {
+      const rig = buildHuman(200 + i + nth * 7, def.kind === 'innout' ? 'worker' : 'tourist', 'none');
       rig.group.position.copy(w);
       tmp.copy(def.door).sub(w);
       rig.group.rotation.y = Math.atan2(tmp.x, tmp.z);
       this.scene.add(rig.group);
       place.workers.push({ ...rig, mesh: rig.group, speechSprite: null, speechTimer: 0 });
-    });
+      yield;
+    }
     if (def.kind === 'innout') {
       // Packed: almost every table taken, a line out the door
-      def.tables.forEach((t, i) => {
-        if (i % 7 === 3) return;
+      for (const [i, t] of def.tables.entries()) {
+        if (i % 7 === 3) continue;
         const d = this.newDiner(place, t.pos);
         this.seat(d, t);
         d.timer = 4 + Math.random() * 30;
-      });
+        yield;
+      }
       for (let i = 0; i < Math.min(def.lineAtStart ?? 9, def.queue.length); i++) {
         const d = this.newDiner(place, def.queue[i]);
         d.state = 'queue';
         d.target.copy(def.queue[i]);
+        yield;
       }
       for (let i = 0; i < 2; i++) {
         const d = this.newDiner(place, tmp.copy(def.pickup).add(new THREE.Vector3(i - 0.5, 0, 1.2)));
@@ -173,7 +221,6 @@ export class RestaurantSystem {
       d.state = 'sleeping';
       this.crowd.say(d, 'Zzz…', 9999, '#888888');
     }
-    this.places.push(place);
   }
 
   private newDiner(place: Place, at: THREE.Vector3): Diner {
@@ -211,6 +258,7 @@ export class RestaurantSystem {
   /** What's near Lou (for prompts and the [F] key). */
   nearest(pos: THREE.Vector3): { place: Place; what: 'counter' | 'pickup' | 'table'; table?: RestaurantTable } | null {
     for (const place of this.places) {
+      if (!place.open) continue;
       const b = place.def.bounds;
       if (pos.x < b.minX - 2 || pos.x > b.maxX + 2 || pos.z < b.minZ - 2 || pos.z > b.maxZ + 2) continue;
       if (this.cat.state === 'ready' && this.cat.place === place && pos.distanceTo(place.def.pickup) < 2.4) return { place, what: 'pickup' };
@@ -323,6 +371,8 @@ export class RestaurantSystem {
   /** Per-frame. Returns the seat to pin Lou to while eating, else null. */
   update(dt: number, t: number, catPos: THREE.Vector3): { pos: THREE.Vector3; yaw: number } | null {
     for (const place of this.places) {
+      if (!place.open) continue;
+      if (place.filling?.next().done) place.filling = null;
       const away = place.def.door.distanceTo(catPos);
       const near = away < 90;
       // the staff behind the counter show out to 160 m; the diners, small by 70 m and mostly behind glass, are drawn only that far
