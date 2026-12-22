@@ -43,7 +43,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'dance', label: 'Dance', group: 'Do', code: 'KeyX' },
   { id: 'ride', label: 'Ride, sit, get up, jack a car', group: 'Do', code: 'KeyG' },
   { id: 'use', label: 'Gamble, shop, eat, missions', group: 'Do', code: 'KeyF' },
-  { id: 'pounce', label: 'Pounce', group: 'Do', code: 'KeyC' },
+  { id: 'pounce', label: 'Pounce, or skip a ride', group: 'Do', code: 'KeyC' },
   { id: 'flop', label: 'Flop', group: 'Do', code: 'KeyZ' },
   { id: 'honk', label: 'Honk (in a car)', group: 'Do', code: 'KeyH' },
   { id: 'phone', label: "Lou's phone", group: 'Menus', code: 'KeyP', ui: true },
