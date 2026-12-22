@@ -298,7 +298,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (!n.length) return;
       let pick: Seg | null = null;
       if (n.length === 1) pick = n[0];
-      else if (c >= BUS0 && (pick = busWay(n))) {
+      else if (c >= BUS0 && (pick = busPick(n))) {
         // straight on
       }
       else {
@@ -882,10 +882,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const change = offT[c] < 1;
     const lead = gap.who;
     const stopped = lead === -2 && gap.to < 14 && gap.v < 1.2 && w < 2;
-    if (c >= BUS0 && atStop[c] < 0 && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 12 && S[c] > hl + 2) {
-      const dir = busSide(c);
-      laneT[c] = sim.now + 0.5 + rnd(c) * 0.3;
-      if (dir && halt > 24 && beside(c, dir) && roomBeside(c, true) > 8) {
+    if (c >= BUS0 && atStop[c] < 0 && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
+      const must = mainRun(cur, S[c]) < 70; // its lane is about to leave the Boulevard: any gap will do
+      const dir = must || cur.len - S[c] > hl + 12 ? busSide(c) : 0;
+      laneT[c] = sim.now + (must ? 0.1 : 0.5 + rnd(c) * 0.3);
+      if (dir && halt > 24 && beside(c, dir) && roomBeside(c, true) > (must ? 1 : 8)) {
         moveOver(c, dir);
         laneT[c] = sim.now + 2;
         cur = seg0(c);
@@ -1070,11 +1071,28 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     return Infinity;
   };
   /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, and among those to the right-hand one. */
+  /** Of the lanes a bus may go on in: the one that stays on the Boulevard longest, the right one of two that both do. */
+  const busPick = (n: readonly Seg[]): Seg | null => {
+    let best: Seg | null = null;
+    let bm = -1;
+    let bk = 0;
+    for (let i = 0; i < n.length; i++) {
+      if (!n[i].alive || n[i].turn !== 0 || !onMain(n[i])) continue;
+      const m = Math.min(330, mainRun(n[i], 0));
+      const k = (n[i].link ? n[i].next[0]?.lane?.k : n[i].lane?.k) ?? 0;
+      if (m > bm + 1 || (m > bm - 1 && k < bk)) {
+        best = n[i];
+        bm = m;
+        bk = k;
+      }
+    }
+    return best;
+  };
   const busSide = (c: number): -1 | 0 | 1 => {
     const mine = mainRun(seg0(c), S[c]);
     const right = beside(c, 1) ? mainRun(sideSeg!, side.s) : -1;
-    if (right >= Math.max(mine - 1, 200)) return 1;
-    if (mine >= 200) return 0;
+    if (right >= Math.max(mine - 1, 330)) return 1;
+    if (mine >= 330) return 0;
     const left = beside(c, -1) ? mainRun(sideSeg!, side.s) : -1;
     return left > mine + 1 ? -1 : right > mine + 1 ? 1 : 0;
   };
