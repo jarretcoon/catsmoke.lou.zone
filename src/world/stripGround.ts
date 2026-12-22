@@ -22,11 +22,19 @@ const rand = (s: string): number => {
 
 type Pixel = (x: number, y: number, n: number) => [number, number, number];
 
+/**
+ * The painted pixels of each picture, by its seed. The yard's takes 0.4 to 0.6 s to work out and every tile of the Strip has its own copy (each lays it at
+ * its own offset), so it is worked out once: painting it again for every tile stopped the game for half a second, tile after tile, as Lou set off.
+ */
+const painted = new Map<string, Uint8ClampedArray>();
+
 function picture(res: ResourceScope, size: number, seed: string, pixel: Pixel): THREE.CanvasTexture {
   const canvas = res.canvas(size, size);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   const img = g.createImageData(size, size);
-  for (let y = 0; y < size; y++) {
+  const was = painted.get(seed);
+  if (was) img.data.set(was);
+  else for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const [r, gr, b] = pixel(x, y, rand(`${seed}${x},${y}`) - 0.5);
       const i = (y * size + x) * 4;
@@ -36,6 +44,7 @@ function picture(res: ResourceScope, size: number, seed: string, pixel: Pixel): 
       img.data[i + 3] = 255;
     }
   }
+  if (!was) painted.set(seed, img.data.slice());
   g.putImageData(img, 0, 0);
   const t = res.texture(new THREE.CanvasTexture(canvas));
   t.colorSpace = THREE.SRGBColorSpace;
