@@ -43,17 +43,20 @@ export interface CoreRow {
 
 /** The registry's side of the question: any rows with an id and bounds (a `DistrictRegistry`, or a fake in a test). */
 export interface CoreSource {
-  within(x: number, z: number, radius: number): ReadonlyArray<{ readonly id: string; readonly bounds: Bounds }>;
+  within(x: number, z: number, radius: number): ReadonlyArray<{ readonly id: string; readonly bounds: Bounds; readonly near?: { readonly loadM: number } }>;
 }
 
 /**
  * Every district whose bounds come within `radiusM` of (x, z), nearest first, ties by id. A district whose edge is exactly `radiusM` away is
- * in (the disc touches the footprint). Pure function of the registry's rows and the point.
+ * in (the disc touches the footprint). One with a small radius of its own (`near`: the inside of a building) only when it is that near. Pure function of the registry's rows and the point.
  */
 export function coreDistricts(source: CoreSource, x: number, z: number, radiusM: number = CORE_RADIUS_M): CoreRow[] {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !(radiusM > 0)) throw new Error('coreSet: the start must be a finite point and the radius above 0');
   const rows: CoreRow[] = [];
-  for (const d of source.within(x, z, radiusM)) rows.push({ id: d.id, distanceM: distanceToBounds(d.bounds, x, z) });
+  for (const d of source.within(x, z, radiusM)) {
+    const distanceM = distanceToBounds(d.bounds, x, z);
+    if (distanceM <= (d.near?.loadM ?? radiusM)) rows.push({ id: d.id, distanceM });
+  }
   rows.sort((a, b) => a.distanceM - b.distanceM || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return rows;
 }

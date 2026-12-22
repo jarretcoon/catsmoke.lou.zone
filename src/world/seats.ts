@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import type { Rideable } from '../rides';
 import type { PlatformBox } from './builder';
+import { movedFrame, placedFrame, withMovedFrame } from './movedFrame.ts';
 
 export type SeatKind = 'bench' | 'lounger' | 'cabana' | 'edge' | 'step' | 'stool' | 'chair';
 
@@ -263,6 +264,8 @@ const cellOf = (v: number): number => Math.floor(v / CELL);
 const cellKey = (cx: number, cz: number): number => (cx + 2048) * 4096 + (cz + 2048);
 const grid = new Map<number, SeatSpot[]>();
 const rides = new WeakMap<SeatSpot, Rideable>();
+/** The stools a streamed piece of the old map brought (movedFrame.ts): they leave with it. */
+const owned = new Map<object, SeatSpot[]>();
 let stoolsMade = 0;
 
 /** Who wants to know when a stool is registered or taken (the world builder hooks the usable check up to it: seats.ts stays free of it). */
@@ -278,7 +281,21 @@ export function watchStools(w: StoolWatch | null): void {
 /** The world is being built again from nothing (the WorldBuilder constructor calls this). */
 export function resetStools(): void {
   grid.clear();
+  owned.clear();
   stoolsMade = 0;
+}
+
+/** The stools `owner` brought are gone (its district unloaded). Returns how many. */
+export function dropStools(owner: object): number {
+  const mine = owned.get(owner);
+  if (!mine) return 0;
+  owned.delete(owner);
+  for (const s of mine) {
+    const list = grid.get(cellKey(cellOf(s.x), cellOf(s.z)));
+    const i = list ? list.indexOf(s) : -1;
+    if (i >= 0) list!.splice(i, 1);
+  }
+  return mine.length;
 }
 
 export interface StoolSpec {
@@ -295,6 +312,19 @@ export interface StoolSpec {
 
 /** A stool or chair Lou can sit on (the watch hears of it: one that looks sittable has to be). Returns the seat; a second call at the same spot returns the first. */
 export function addStool(spec: StoolSpec): SeatSpot {
+  const f = movedFrame();
+  if (f) {
+    const [x, z] = f.at(spec.x, spec.z);
+    const s = withMovedFrame(placedFrame(f.owner), () => putStool({ ...spec, x, y: spec.y + f.y, z, yaw: spec.yaw + f.yaw }));
+    const mine = owned.get(f.owner);
+    if (!mine) owned.set(f.owner, [s]);
+    else if (!mine.includes(s)) mine.push(s);
+    return s;
+  }
+  return putStool(spec);
+}
+
+function putStool(spec: StoolSpec): SeatSpot {
   const cx = cellOf(spec.x);
   const cz = cellOf(spec.z);
   const key = cellKey(cx, cz);
@@ -355,6 +385,19 @@ export function allStools(): SeatSpot[] {
  * not as a seat that looks usable and is not. Returns how many seats were taken.
  */
 export function occupyStools(guests: ReadonlyArray<{ x: number; z: number }>, r = 0.4): number {
+  let n = 0;
+  const f = movedFrame();
+  if (f) {
+    const moved = guests.map((g) => {
+      const [x, z] = f.at(g.x, g.z);
+      return { x, z };
+    });
+    return withMovedFrame(placedFrame(f.owner), () => takeStools(moved, r));
+  }
+  return takeStools(guests, r);
+}
+
+function takeStools(guests: ReadonlyArray<{ x: number; z: number }>, r: number): number {
   let n = 0;
   for (const g of guests) {
     const cx = cellOf(g.x);
