@@ -109,6 +109,7 @@ for (const p of [...PLACES, VINYL]) {
   };
 }
 
+type Px = ReturnType<SignSheet['text']>;
 /** A solid box by its corners. */
 type Solid = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number) => void;
 
@@ -183,7 +184,7 @@ function backWall(k: Kit, p: Place, d: number, w: number): void {
 }
 
 /** One restaurant: `s` -1 on the north side of the walk, 1 on the south side; `x` is its middle. */
-function restaurant(b: WorldBuilder, k: Kit, sheet: SignSheet, ppl: PeopleLists, p: Place, x: number, s: 1 | -1, i: number): void {
+function restaurant(b: WorldBuilder, k: Kit, sheet: SignSheet, name: Px, ppl: PeopleLists, p: Place, x: number, s: 1 | -1, i: number): void {
   const w = UNIT - 0.4;
   const front = MID + s * HALF;
   const solid: Solid = (x0, x1, z0, z1, y0, y1) => b.collider(x + Math.min(x0, x1), x + Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), y0, y1, true);
@@ -203,7 +204,7 @@ function restaurant(b: WorldBuilder, k: Kit, sheet: SignSheet, ppl: PeopleLists,
     // the front: open for its whole width under the sign, a planter either side of the way in
     k.box(vcMat(0.7), p.counter, 0, (HIGH + 3.4) / 2, 0, w, HIGH - 3.4, 0.36);
     k.box(glowMat(), p.lamp, 0, 3.38, -0.1, w, 0.05, 0.12);
-    sheet.quad(k, sheet.text(512, 96, p.name, p.fg, p.bg, p.font, p.sub), 0, 4.7, -0.2, 8.4, 1.58, Math.PI);
+    sheet.quad(k, name, 0, 4.7, -0.2, 8.4, 1.58, Math.PI);
     for (const u of [-1, 1]) {
       k.box(vcMat(0.8), 0x3a2c22, u * 4.7, 0.42, 0.1, 4.2, 0.84, 0.5);
       for (let v = 0; v < 9; v++) k.add(new THREE.SphereGeometry(0.24, 6, 5), vcMat(0.9), v % 3 ? 0x2a6a34 : 0x3a8440, u * (2.9 + v * 0.45), 0.96, 0.1);
@@ -234,7 +235,7 @@ function restaurant(b: WorldBuilder, k: Kit, sheet: SignSheet, ppl: PeopleLists,
 const tableAt: [number, number][] = [];
 
 /** The Vinyl Room at the end of the walk: a round bar under a great record, and walls of sleeves. */
-function vinylRoom(b: WorldBuilder, k: Kit, sheet: SignSheet, ppl: PeopleLists): void {
+function vinylRoom(b: WorldBuilder, k: Kit, sheet: SignSheet, name: Px, ppl: PeopleLists): void {
   const [cx, w] = [(WEST + END) / 2, WEST - END];
   const half = HALF + 4;
   k.box(vcMat(0.95), 0x2a1420, END + 0.02, HIGH / 2, MID, 0.04, HIGH, half * 2);
@@ -245,7 +246,7 @@ function vinylRoom(b: WorldBuilder, k: Kit, sheet: SignSheet, ppl: PeopleLists):
   const tiles = makePaverTexture('#3a1c2a', '#2a141e');
   tiles.repeat.set(w / 3, (half * 2) / 3);
   k.add(new THREE.PlaneGeometry(w, half * 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tiles, roughness: 0.4 }), 0xffffff, cx, 0.031, MID);
-  sheet.quad(k, sheet.text(512, 96, VINYL.name, '#ffd0a0', '#1a0a12', SANS, VINYL.sub), WEST + 0.2, 5.15, MID, 6.4, 1.2, Math.PI / 2);
+  sheet.quad(k, name, WEST + 0.2, 5.15, MID, 6.4, 1.2, Math.PI / 2);
   k.box(vcMat(0.6), 0x1a0a12, WEST, 5.15, MID, 0.3, 1.7, HALF * 2);
   // sleeves on three walls
   const c = [0xd8481a, 0x2a8a8a, 0xf0c03a, 0x8a2a5a, 0xe8e0d0, 0x2a4a8a, 0x3a8a4a];
@@ -300,6 +301,9 @@ export function restaurantRow(b: WorldBuilder): void {
   const g = new THREE.Group();
   const k = new Kit();
   const sheet = new SignSheet([1024, 1024]);
+  // every name first: the sheet is painted once, when the first of them is hung
+  const names = PLACES.map((p) => sheet.text(512, 96, p.name, p.fg, p.bg, p.font, p.sub));
+  const vinyl = sheet.text(512, 96, VINYL.name, '#ffd0a0', '#1a0a12', SANS, VINYL.sub);
   const ppl: PeopleLists = { seated: [], standing: [] };
   // the walk: pale stone with a dark border, palms in pots, a coffered ceiling with a line of light
   const stone = makePaverTexture('#d9cdb2', '#c8b996');
@@ -318,9 +322,9 @@ export function restaurantRow(b: WorldBuilder): void {
   }
   for (const [i, p] of PLACES.entries()) {
     const south = i >= UNITS;
-    restaurant(b, k, sheet, ppl, p, EAST - (i % UNITS + 0.5) * UNIT, south ? 1 : -1, i);
+    restaurant(b, k, sheet, names[i], ppl, p, EAST - (i % UNITS + 0.5) * UNIT, south ? 1 : -1, i);
   }
-  vinylRoom(b, k, sheet, ppl);
+  vinylRoom(b, k, sheet, vinyl, ppl);
   for (const [i, [x, z]] of [[-92, 660.4], [-93.1, 661], [-106, 663.6], [-117, 660.2], [-117.8, 659.4], [-131, 663.8], [-139, 661]].entries()) ppl.standing.push({ x, z, rot: i * 1.3, shirt: GUEST_SHIRTS[(i * 4) % GUEST_SHIRTS.length] });
   k.flush(g);
   buildPeople(g, 'sit', ppl.seated);
