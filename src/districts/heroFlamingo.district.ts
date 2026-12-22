@@ -12,6 +12,9 @@ import { adopt } from './s1Welcome.ts';
 import { BACK_ID, CASINO_ID, CASINO_M, FLOORS, FRONT_ID, FRONT_M, LINK_ID, TOWER_ID, TOWER_M } from './heroFlamingoFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { category10 } from './heroCategory10.ts';
+import { PLUMES, flamingoPlumes } from './heroFlamingoPlumes.ts';
+import { besideCategory10 } from './heroCategory10Facts.ts';
 
 const ID = 'hero-flamingo';
 const SITE = { x0: -6, x1: 216, z0: -280, z1: -58 } as const;
@@ -49,38 +52,6 @@ function script(b: DistrictBuilder, text: string, x: number, y: number, z: numbe
   mesh.position.set(x + n[0] * 0.5, y, z + n[1] * 0.5);
   mesh.rotation.y = Math.atan2(n[0], n[1]);
   b.add(mesh);
-}
-
-/** One petal of the marquee: a tapering blade that rises from the hub and curls outwards. */
-function petal(angle: number, length: number, width: number, curl: number): THREE.BufferGeometry {
-  const STEPS = 8;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const at = (i: number, side: number): [number, number, number] => {
-    const t = i / STEPS;
-    // local: x along the wall, y up, z out of the wall
-    const lean = angle + curl * t * t;
-    const half = (width / 2) * Math.sin(Math.PI * Math.min(0.96, 0.12 + t * 0.86));
-    const cx = Math.sin(lean) * length * t;
-    const cy = Math.cos(lean) * length * t;
-    const bulge = Math.sin(Math.PI * t) * width * 0.35;
-    return [cx + Math.cos(lean) * half * side, cy - Math.sin(lean) * half * side, side === 0 ? bulge : 0];
-  };
-  for (let i = 0; i < STEPS; i++) {
-    for (const side of [-1, 1]) {
-      // the blade's edge and midrib at this step and the next; u runs edge to midrib, v up the blade
-      const quad = [at(i, side), at(i, 0), at(i + 1, 0), at(i + 1, side)];
-      for (const k of side < 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-        pos.push(...quad[k]);
-        uv.push(k === 1 || k === 2 ? 1 : 0, (k === 2 || k === 3 ? i + 1 : i) / STEPS);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
 }
 
 function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Generator<string, void, void> {
@@ -152,7 +123,10 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   const standing: Pt[][] = [local(TOWER_ID), local(BACK_ID), local(LINK_ID)];
   for (const [id, height] of [[FRONT_ID, FRONT_M], [CASINO_ID, CASINO_M]] as const) {
     const ring = local(id);
-    for (const e of edges(ring)) {
+    for (const whole of edges(ring)) {
+      // the north corner is Category 10's own front
+      const e = besideCategory10(whole, ORIGIN);
+      if (!e) continue;
       const mx = (e.p[0] + e.q[0]) / 2;
       const mz = (e.p[1] + e.q[1]) / 2;
       if (standing.some((s) => onOutline(mx, mz, s))) continue;
@@ -203,7 +177,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   };
   const murals = picture(b, 512, 96, muralPaint);
   const mural = mat(b, { map: murals, emissiveMap: murals, emissive: 0xffffff, roughness: 0.5 }, 0.8);
-  const front = [...edges(local(FRONT_ID)), ...edges(local(CASINO_ID))].filter((e) => e.n[0] < -0.7 && e.len > 12 && Math.max(e.p[0], e.q[0]) + ORIGIN.x < 12);
+  const front = [...edges(local(FRONT_ID)), ...edges(local(CASINO_ID))].filter((e) => e.n[0] < -0.7 && e.len > 12 && Math.max(e.p[0], e.q[0]) + ORIGIN.x < 12 && besideCategory10(e, ORIGIN) !== null);
   for (const e of front) {
     const out = (p: Pt): Pt => [p[0] + e.n[0] * 0.2, p[1] + e.n[1] * 0.2];
     c.put(wall(out(e.p), out(e.q), 8, 13.5, e.n, 0, e.len / 29, 0, 1), mural, false);
@@ -211,51 +185,9 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     c.put(wall(out(e.p), out(e.q), 5.4, 6.2, e.n, 0, 1, 0, 1), pink, false);
   }
 
-  // ---- the feather marquees stand off the outermost long walls: the great one north of the middle, a smaller fan south of it
-  const stand = (e: Edge): Pt => [Math.min(e.p[0], e.q[0]) - 1.2, (e.p[1] + e.q[1]) / 2];
-  const outer = front.filter((e) => e.len > 30).sort((a, z) => Math.min(a.p[0], a.q[0]) - Math.min(z.p[0], z.q[0]));
-  const great = outer.find((e) => stand(e)[1] + ORIGIN.z < -200)!;
-  const small = outer.find((e) => stand(e)[1] + ORIGIN.z > -200)!;
-  const stripes = (inner: string, outer: string) => (g: Ctx) => {
-    g.fillStyle = inner;
-    g.fillRect(0, 0, 64, 128);
-    g.fillStyle = outer;
-    g.fillRect(0, 0, 14, 128);
-    g.fillStyle = '#fff2c0';
-    for (let y = 4; y < 128; y += 9) {
-      g.fillRect(3, y, 5, 4);
-      g.fillRect(20, y, 44, 2);
-    }
-  };
-  const feather = (inner: string, outer: string) => {
-    const t = picture(b, 64, 128, stripes(inner, outer));
-    return mat(b, { map: t, emissiveMap: t, emissive: 0xffffff, roughness: 0.6, side: THREE.DoubleSide }, 0.42, true);
-  };
-  const red = feather('#e23a6a', '#f4ead8');
-  const orange = feather('#f0a23c', '#ec5c8c');
-  const marquee = (e: Edge, scale: number): Pt => {
-    const [hubX, hubZ] = stand(e);
-    const turn = Math.atan2(e.n[0], e.n[1]);
-    const place = (g: THREE.BufferGeometry, y: number, lift: number): THREE.BufferGeometry => {
-      g.scale(scale, scale, scale);
-      g.translate(0, y, lift);
-      g.rotateY(turn);
-      g.translate(hubX, 0, hubZ);
-      return g;
-    };
-    // back fan, then the bulb of petals in front of it
-    [-1.5, -1.1, -0.72, -0.36, 0, 0.36, 0.72, 1.1, 1.5].forEach((a, i) => {
-      c.put(place(petal(a, 22 - Math.abs(a) * 3, 6.8, a * 0.35), 7, 0), i % 2 ? orange : red);
-    });
-    [-0.55, -0.28, 0, 0.28, 0.55].forEach((a, i) => {
-      c.put(place(petal(a, 18, 5.6, -a * 1.5), 8, 1.2), i % 2 ? red : orange);
-    });
-    return [hubX, hubZ];
-  };
-  const [hubX, hubZ] = marquee(great, 1);
-  const [lowX, lowZ] = marquee(small, 0.6);
-  script(b, 'Flamingo', hubX - 2.6, 7.6, hubZ, great.n, 20, 6.2, '#c81e5a', '#ff4f9a', 0.5);
-  yield 'flamingo marquee';
+  // ---- the three neon plumes and their names
+  flamingoPlumes(b, ORIGIN);
+  yield 'flamingo plumes';
 
   // ---- the name on the tower, and the emblem on its south-west corner
   const face = edges(local(TOWER_ID)).filter((e) => e.n[0] < -0.7).sort((a, z) => z.len - a.len);
@@ -302,8 +234,8 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   // ---- palms along the sidewalk
   const palms = new Merger();
   for (let z = -266; z <= -68; z += 11) {
-    // none in front of the marquees' hearts
-    if (Math.abs(z - ORIGIN.z - hubZ) < 12 || Math.abs(z - ORIGIN.z - lowZ) < 7) continue;
+    // none in front of a plume
+    if (Object.values(PLUMES).some((p) => Math.abs(z - p.z) < 12)) continue;
     const seed = hash32(`flamingo-palm:${z}`) % 1000;
     const h = 9 + (seed % 5);
     const x = -1.6 - ORIGIN.x;
@@ -311,9 +243,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     b.collider(x - 0.3, x + 0.3, z - ORIGIN.z - 0.3, z - ORIGIN.z + 0.3, 0, h, true);
   }
   adopt(b, palms.flush(b));
-  b.light(0xff5f9a, 10, 45, hubX - 9, 4, hubZ, 0.1);
-  b.light(0xff5f9a, 7, 30, lowX - 7, 4, lowZ, 0.1);
-  b.light(0xffc070, 30, 35, hubX - 3, 6, (hubZ + lowZ) / 2, 0.1);
+  b.light(0xffc070, 30, 35, -2 - ORIGIN.x, 6, -168 - ORIGIN.z, 0.1);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one district. */
@@ -332,9 +262,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM },
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 30000, geometryMB: 1.2, canvasMB: 3 },
+    estimate: { vertices: 46000, geometryMB: 2.4, canvasMB: 9 },
     build: function* (b) {
       yield* buildFlamingo(b, rings);
+      yield* category10(b, ORIGIN);
       yield* clear.keepClear(b);
     },
   });

@@ -32,7 +32,7 @@ export interface Script {
   edge: THREE.Material;
 }
 export const scriptOf = (b: DistrictBuilder): Script => ({
-  face: letterFace(b, { color: 0xf6efe0, glow: 0xfff0d2, night: 0.88, day: 0.2 }),
+  face: letterFace(b, { color: 0xf6efe0, glow: 0xfff0d2, night: 0.74, day: 0.2 }),
   edge: solid(b, 0x8a7a5e, 0.45, 0.4),
 });
 

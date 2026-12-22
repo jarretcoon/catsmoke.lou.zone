@@ -106,6 +106,20 @@ export function solidWords(text: string, font: string, w: number, h: number, dep
   });
 }
 
+/** Bends solid letters round an upright post `r` metres behind their backs, climbing `rise` metres to each metre along. The post ends up at the origin. */
+export function bent(l: Letters, r: number, rise = 0): Letters {
+  for (const g of [l.face, l.side]) {
+    const p = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i) / r;
+      const out = r + p.getZ(i);
+      p.setXYZ(i, Math.sin(a) * out, p.getY(i) + p.getX(i) * rise, Math.cos(a) * out);
+    }
+    g.computeVertexNormals();
+  }
+  return l;
+}
+
 /** Turns and places solid letters: their back at (x, y, z), looking `turn` about the upright. */
 export function placed(l: Letters, x: number, y: number, z: number, turn: number): Letters {
   for (const g of [l.face, l.side]) {
