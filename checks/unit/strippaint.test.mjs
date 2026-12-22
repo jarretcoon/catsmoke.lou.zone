@@ -95,7 +95,7 @@ test('P6 inside a signalised junction the road is plain: no painted stretch has 
 
 test('P7 the curbs painted red are the Boulevard\'s, face and lip, and stop where the spots do', () => {
   const spot = (x, k, run = 'way/9/road|1') => ({ x, y: 0, z: 5.02, ux: 1, uz: 0, nx: 0, nz: 1, w: 2, post: true, run, k });
-  const named = [way(9, [[0, 0], [30, 0]], [1, 2], { name: 'Las Vegas Boulevard South' })];
+  const named = [way(9, [[0, 0], [30, 0]], [1, 2], { name: 'South Las Vegas Boulevard' })]; // the map's own name for it
   const red = redCurbs([spot(0, 0), spot(2, 1), spot(9, 5)], named, 0.02);
   assert.equal(red.length, 4 * 9);
   for (let i = 0; i < red.length; i += 9) {

@@ -216,7 +216,7 @@ export function lanePaint(lanes: readonly LifeLane[], ways: readonly ChunkWay[],
   return out;
 }
 
-const RED_ROADS = /^Las Vegas Boulevard/;
+const RED_ROADS = /Las Vegas Boulevard/;
 /** The curb's height, and how much of its top is painted. */
 const CURB_M = 0.152;
 const LIP_M = 0.12;
