@@ -126,6 +126,7 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
   for (const s of [-1, 1]) {
     box(wall, STUCCO, s < 0 ? -U - 0.3 : U, s < 0 ? -U : U + 0.3, 0, WALL + 0.35, V - 6, V - 1.2);
     box(wall, STUCCO, s < 0 ? -U - 0.6 : U, s < 0 ? -U : U + 0.6, WALL + 0.35, WALL + 0.55, V - 6.3, V - 0.9);
+    box(satin, RED, s < 0 ? -U - 0.33 : U, s < 0 ? -U : U + 0.33, 0.92, 1.22, V - 6.03, V - 1.17);
     solid(s < 0 ? -U - 0.3 : U, s < 0 ? -U : U + 0.3, V - 6, V - 1.2, WALL);
     mark(s * (U + 0.33), 4.3, V - 3.6, 2.6, (s * Math.PI) / 2);
   }
