@@ -63,7 +63,8 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 }
 
 function* casino(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  const base = SAHARA_OSM['way/135453935'];
+  // the round bulge in the map's outline is the porte-cochere: nothing is walled in under it
+  const base = SAHARA_OSM['way/135453935'].filter(([x, z]) => !(x < 1356 && z > -3050 && z < -2984));
   const skin = new Skin(CASINO);
   skin.prism(base, y0, y0 + 11, lamps(y0, 11, 0.6), y0);
   skin.mesh(b);
@@ -86,28 +87,36 @@ function* casino(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 
 /** The round porte-cochere: a gold-ribbed disc on slim columns, lit from underneath. */
 function* canopy(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  const cx = 1334;
+  const cx = 1336;
   const cz = -3016;
-  const r = 30;
+  const r = 29;
   const white = new Pile();
-  white.add(new THREE.CylinderGeometry(r, r - 1.5, 2.2, 56), cx, y0 + 14, cz);
+  white.add(new THREE.CylinderGeometry(r, r - 1.5, 2.2, 56), cx, y0 + 10.6, cz);
   white.mesh(b, solid(b, 0xe5ded0, 0.6), true);
   const gold = new Pile();
-  for (const k of [0.99, 0.7, 0.42]) gold.add(new THREE.TorusGeometry(r * k, 0.5, 6, 72), cx, y0 + 12.7, cz, Math.PI / 2);
+  for (const k of [0.99, 0.7, 0.42]) gold.add(new THREE.TorusGeometry(r * k, 0.5, 6, 72), cx, y0 + 9.3, cz, Math.PI / 2);
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     for (const turn of [0.32, -0.32])
-      gold.bar(new THREE.Vector3(cx + Math.cos(a) * r * 0.42, y0 + 12.6, cz + Math.sin(a) * r * 0.42), new THREE.Vector3(cx + Math.cos(a + turn) * r * 0.99, y0 + 12.6, cz + Math.sin(a + turn) * r * 0.99), 0.28, 4);
+      gold.bar(new THREE.Vector3(cx + Math.cos(a) * r * 0.42, y0 + 9.2, cz + Math.sin(a) * r * 0.42), new THREE.Vector3(cx + Math.cos(a + turn) * r * 0.99, y0 + 9.2, cz + Math.sin(a + turn) * r * 0.99), 0.28, 4);
   }
   gold.mesh(b, glowing(b, GOLD, 0xffc766, 0.75), true);
   const posts = new Pile();
   for (const deg of [135, 165, 195, 225]) {
     const x = cx + Math.cos((deg * Math.PI) / 180) * (r - 4);
     const z = cz + Math.sin((deg * Math.PI) / 180) * (r - 4);
-    posts.add(new THREE.CylinderGeometry(0.5, 0.5, 13, 10), x, y0 + 6.5, z);
-    footprintColliders(b, rect(x, z, 1, 1), y0, y0 + 13, 1);
+    posts.add(new THREE.CylinderGeometry(0.5, 0.5, 9.6, 10), x, y0 + 4.8, z);
+    footprintColliders(b, rect(x, z, 1, 1), y0, y0 + 9.6, 1);
   }
   posts.mesh(b, glowing(b, 0xf0e8d8, 0xffd08a, 0.5), true);
+  // the blue wall with its white lattice, behind the cars
+  const blue = new Pile();
+  blue.add(new THREE.BoxGeometry(0.5, 7, 60), 1356.6, y0 + 3.5, -3017);
+  blue.mesh(b, glowing(b, 0x3458b0, 0x2f6bff, 0.7), true);
+  const lattice = new Pile();
+  for (let z2 = -3044; z2 < -2992; z2 += 6)
+    for (const lean of [1, -1]) lattice.bar(new THREE.Vector3(1356.2, y0 + 0.3, z2 + (lean > 0 ? 0 : 6)), new THREE.Vector3(1356.2, y0 + 6.8, z2 + (lean > 0 ? 6 : 0)), 0.14, 4);
+  lattice.mesh(b, glowing(b, 0xf4f1e8, 0xffffff, 0.6));
   yield 'canopy';
 }
 

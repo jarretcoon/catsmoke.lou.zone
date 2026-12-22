@@ -1,9 +1,9 @@
 {
   "_note": "The Sahara at true size (src/districts/heroSahara*.ts). World metres (x east, y up, z south). Seen in the game only with ?map=real.",
   "views": [
-    {"id":"sahara-front-day","time":"day","at":[1215,9,-2935],"look":[1440,34,-3070],"fov":70},
-    {"id":"sahara-front-night","time":"night","at":[1215,9,-2935],"look":[1440,34,-3070],"fov":70},
-    {"id":"sahara-canopy-night","time":"night","at":[1268,5,-3045],"look":[1340,12,-3012],"fov":72},
+    {"id":"sahara-front-day","time":"day","at":[1245,9,-2962],"look":[1420,34,-3055],"fov":72},
+    {"id":"sahara-front-night","time":"night","at":[1245,9,-2962],"look":[1420,34,-3055],"fov":72},
+    {"id":"sahara-canopy-night","time":"night","at":[1270,4,-3042],"look":[1340,9,-3012],"fov":72},
     {"id":"sahara-half-day","time":"day","at":[800,50,-2500],"look":[1460,50,-3080],"fov":36},
     {"id":"sahara-half-night","time":"night","at":[800,50,-2500],"look":[1460,50,-3080],"fov":36}
   ]
