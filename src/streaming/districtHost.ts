@@ -5,7 +5,7 @@
 //   open    a fresh DistrictBuilder (its group is not in the scene yet)
 //   step    one resumption of the build, with three.js's uuid draws kept off the world's random stream (isolation.ts). Once the build
 //           itself is over, and when a renderer is attached (`attach`; the game does it, a node test does not), the same call carries on
-//           with the two things that used to land in the first frame that drew the district (streaming PR 3):
+//           with the two things that used to land in the first frame that drew the district (streaming PR 3), after making equal vertices one (weld.ts):
 //             uploads   the district's textures go to the GPU one per step (`renderer.initTexture`), so the loader's millisecond budget
 //                       spreads them over frames instead of one frame uploading every canvas the district painted;
 //             compile   `renderer.compileAsync` builds the shader programs the district's materials need while the game keeps drawing; the
@@ -28,6 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { weldSteps } from './weld.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
 import type { DistrictHost } from './loader.ts';
@@ -94,6 +95,9 @@ export interface PrepStats {
   textures: number;
   uploadMs: number;
   longestUploadMs: number;
+  /** The time spent making equal vertices one (weld.ts), and the longest piece of it. */
+  weldMs: number;
+  longestWeldStepMs: number;
   compiles: number;
   /** The part of `compileAsync` that runs at once on the main thread (building the programs' source and handing it to the driver). */
   compileSyncMs: number;
@@ -151,9 +155,10 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'people' | 'openings' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
+  welding?: Generator<void, void, void>;
   /** `batchFar`: the district's far-pass batches, being built and then built. */
   batching?: ReturnType<typeof FarBatch.build>;
   far?: FarBatch | null;
@@ -167,7 +172,7 @@ interface Prep {
   firstAt: number;
 }
 
-/** `batchFar`: how long the batches are worked on before the loader gets its turn back (most steps are one small texture). */
+/** How long the welding and the batches are worked on before the loader gets its turn back (most steps are small). */
 const BATCH_SLICE_MS = 4;
 
 /** Give up waiting for the GPU to link a district's shaders after this long and carry on (the old behaviour: link inside the first frame). */
@@ -185,7 +190,7 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 const LOG_ROWS = 256;
 const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
-const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
@@ -359,7 +364,24 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           if (!withRandom(draw, () => steps.next().done)) return false;
         }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
-        p.phase = o.batchFar && !b.def.near ? 'batch' : 'uploads'; // (what loads only close by is never in the far pass)
+        // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
+        p.phase = b.def.near ? 'uploads' : 'weld';
+        if (p.phase === 'uploads') p.queue = pendingTextures(b);
+        return false;
+      }
+      if (p.phase === 'weld') {
+        p.welding ??= weldSteps(b.mount, b.res);
+        const from = realNow();
+        let done = false;
+        do {
+          const t0 = realNow();
+          done = p.welding.next().done === true;
+          const took = realNow() - t0;
+          prep.weldMs += took;
+          if (took > prep.longestWeldStepMs) prep.longestWeldStepMs = took;
+        } while (!done && realNow() - from < BATCH_SLICE_MS);
+        if (!done) return false;
+        p.phase = o.batchFar ? 'batch' : 'uploads';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
       }
