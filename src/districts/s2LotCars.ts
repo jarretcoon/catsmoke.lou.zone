@@ -44,6 +44,7 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
   const at = new THREE.Vector3();
   cars.forEach((c, i) => {
     const f = makeFarCar(farKindShared(c.kind, c.color), c.color, src, true);
+    f.look = c.kind;
     b.toWorld(c.x, 0, c.z, at);
     f.x = at.x;
     f.y = at.y;

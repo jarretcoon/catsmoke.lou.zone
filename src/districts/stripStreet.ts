@@ -98,6 +98,9 @@ export interface Lamp {
   solid: boolean;
 }
 
+/** Under or beside a footbridge deck: no lamp stands there. */
+export const nearDeck = (x: number, z: number): boolean => BRIDGE_SETS.some((set) => set.decks.some((d) => inSpan(x, z, { ...d, w: d.w + 6 })));
+
 /** A curb lamp every LAMP_EVERY curb points (36 m), this high. */
 const LAMP_EVERY = 30;
 const LAMP_H = 10.5;
@@ -110,7 +113,7 @@ const LAMP_H = 10.5;
 export function curbLamps(spots: readonly CurbSpot[], ox: number, oz: number): District['entities'] {
   return spots
     .filter((s) => s.post && s.w >= 1.6 && s.k % LAMP_EVERY === LAMP_EVERY / 2)
-    .filter((s) => !BRIDGE_SETS.some((set) => set.decks.some((d) => inSpan(s.x + ox, s.z + oz, { ...d, w: d.w + 6 }))))
+    .filter((s) => !nearDeck(s.x + ox, s.z + oz))
     .map((s) => {
       const x = s.x + ox + s.nx * 0.9;
       const z = s.z + oz + s.nz * 0.9;
