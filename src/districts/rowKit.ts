@@ -111,6 +111,115 @@ export function windows(b: DistrictBuilder, f: Windows, lamp: number, litShare =
   return lit(b, { map, emissiveMap: glow, roughness: metalness ? 0.2 : 0.85, metalness }, 0, lamp);
 }
 
+/**
+ * A street-level shop front, 12 m of it a picture: three bays between piers, a fascia over each, glass with what stands inside, and the middle
+ * bay a pair of doors. By night the rooms are lit warm but dim enough that everything in them still reads. Use with a bay of 12 and a floor of
+ * the wall's height (4 to 7 m).
+ */
+export function shopfront(b: DistrictBuilder, f: { pier: string; night: string; fascia: readonly [string, string, string] }, lamp = 0.8): THREE.MeshStandardMaterial {
+  const w = 1024;
+  const h = 512;
+  const paint = (g: Ctx, dark: boolean) => {
+    g.fillStyle = dark ? f.night : f.pier;
+    g.fillRect(0, 0, w, h);
+    const bay = w / 3;
+    for (let i = 0; i < 3; i++) {
+      const x0 = i * bay + 20;
+      const gw = bay - 40;
+      // the fascia with a row of little lamps under it
+      g.fillStyle = f.fascia[i];
+      g.fillRect(x0 - 6, 34, gw + 12, 78);
+      g.fillStyle = dark ? '#ffe3ad' : '#e9dcc0';
+      for (let k = 0; k < 7; k++) g.fillRect(x0 + 14 + (k * (gw - 36)) / 6, 114, 8, 8);
+      g.fillStyle = 'rgba(255,240,205,0.85)';
+      g.beginPath();
+      g.arc(x0 + gw / 2, 73, 20, 0, Math.PI * 2);
+      g.fill();
+      // the glass and the room behind it
+      const top = 128;
+      const foot = h - 46;
+      const room = g.createLinearGradient(0, top, 0, foot);
+      room.addColorStop(0, dark ? '#b98a4e' : '#5d738a');
+      room.addColorStop(1, dark ? '#5c3d22' : '#2a3442');
+      g.fillStyle = room;
+      g.fillRect(x0, top, gw, foot - top);
+      const shade = dark ? '#2a1a10' : '#1c222c';
+      if (i === 0) {
+        // two figures dressed in the window, on a low stage
+        g.fillStyle = shade;
+        g.fillRect(x0 + 10, foot - 22, gw - 20, 22);
+        for (const [cx, tall] of [[x0 + gw * 0.3, 1], [x0 + gw * 0.68, 0.86]]) {
+          const head = foot - 22 - 190 * tall;
+          g.beginPath();
+          g.arc(cx, head, 16, 0, Math.PI * 2);
+          g.fill();
+          g.beginPath();
+          g.moveTo(cx - 20, head + 20);
+          g.lineTo(cx + 20, head + 20);
+          g.lineTo(cx + 12, head + 74);
+          g.lineTo(cx + 30, head + 132);
+          g.lineTo(cx - 30, head + 132);
+          g.lineTo(cx - 12, head + 74);
+          g.fill();
+          g.fillRect(cx - 4, head + 132, 8, foot - 22 - head - 132);
+        }
+      } else if (i === 2) {
+        // three shelves of goods and a table in front of them
+        for (let row = 0; row < 3; row++) {
+          const y = 196 + row * 62;
+          g.fillStyle = dark ? '#e8c184' : '#70859a';
+          g.fillRect(x0 + 14, y, gw - 28, 6);
+          for (let k = 0; k < 7; k++) {
+            const tall = 16 + ((k * 13 + row * 7) % 22);
+            g.fillStyle = ['#7a2f3a', '#2f5a6a', '#b58a3a', '#4a3a6a'][(k + row) % 4];
+            g.fillRect(x0 + 26 + (k * (gw - 60)) / 7, y - tall, 22, tall);
+          }
+        }
+        g.fillStyle = shade;
+        g.fillRect(x0 + gw * 0.2, foot - 66, gw * 0.6, 10);
+        for (const u of [0.24, 0.74]) g.fillRect(x0 + gw * u, foot - 56, 8, 56);
+      }
+      // the sheen on the glass, then its frame and mullions
+      g.fillStyle = dark ? 'rgba(255,255,255,0.05)' : 'rgba(215,232,255,0.16)';
+      g.beginPath();
+      g.moveTo(x0 + 30, top);
+      g.lineTo(x0 + 110, top);
+      g.lineTo(x0 + 30, top + 170);
+      g.lineTo(x0, top + 170);
+      g.lineTo(x0, top + 64);
+      g.fill();
+      g.fillStyle = dark ? '#140d08' : '#23252a';
+      g.fillRect(x0 - 6, top - 6, gw + 12, 10);
+      g.fillRect(x0 - 6, foot, gw + 12, 10);
+      for (const u of [0, 1]) g.fillRect(x0 - 6 + u * (gw + 2), top, 10, foot - top);
+      g.fillRect(x0, top + 52, gw, 7);
+      if (i === 1) {
+        // two door leaves with long handles
+        for (const u of [0.18, 0.5, 0.82]) g.fillRect(x0 + gw * u - 5, top + 52, 10, foot - top - 52);
+        g.fillRect(x0 + gw * 0.18, foot - 34, gw * 0.64, 20);
+        g.fillStyle = dark ? '#ffe9bf' : '#d9dde2';
+        for (const u of [-1, 1]) g.fillRect(x0 + gw / 2 + u * 22 - 4, 270, 8, 96);
+      } else g.fillRect(x0 + gw / 2 - 3, top, 6, 52);
+      // the pier's cap and the plinth under the glass
+      g.fillStyle = dark ? 'rgba(0,0,0,0.35)' : 'rgba(0,0,0,0.22)';
+      g.fillRect(i * bay, foot + 10, bay, h - foot - 10);
+      g.fillRect(i * bay - 4, 20, 8, h - 20);
+    }
+    g.fillStyle = dark ? 'rgba(0,0,0,0.3)' : 'rgba(255,255,255,0.3)';
+    g.fillRect(0, 12, w, 10);
+  };
+  const map = picture(b, w, h, (g) => paint(g, false));
+  const glow = picture(b, w, h, (g) => paint(g, true));
+  return lit(b, { map, emissiveMap: glow, roughness: 0.4, metalness: 0.15 }, 0, lamp);
+}
+
+/** The underside of a ledge, so that nothing shows through it from the street. */
+export function soffit(b: DistrictBuilder, pts: readonly THREE.Vector2[], y: number, m: THREE.Material): void {
+  const g = new THREE.ShapeGeometry(new THREE.Shape([...pts]));
+  g.rotateX(Math.PI / 2);
+  mesh(b, g, m, 0, y, 0).castShadow = false;
+}
+
 /** A flat picture standing in the world: its middle, size and the way it faces (radians about y, 0 = south). */
 export function panel(b: DistrictBuilder, m: THREE.Material, x: number, y: number, z: number, w: number, h: number, face: number): THREE.Mesh {
   const o = mesh(b, new THREE.PlaneGeometry(w, h), m, x, y, z);

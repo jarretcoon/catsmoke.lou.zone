@@ -9,7 +9,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { CORNER, GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 
 const MALL_H = 20;
@@ -50,7 +50,7 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   const roof = std(b, { color: 0x8c877d, roughness: 0.95 });
   const trim = lit(b, { color: 0xd9cdb4, emissive: 0x9a7a48, roughness: 0.8 }, 0, 0.5);
   // shopfronts along the sidewalk, the perforated skin above them
-  const storefront = windows(b, { wall: '#6b6258', night: '#3a2c1c', glass: '#4a6072', room: '#ffdfa6', cols: 4, rows: 1, w: 0.86, h: 0.74 }, 1.15, 0.75);
+  const storefront = shopfront(b, { pier: '#8a8074', night: '#2c2420', fascia: ['#3b1a6e', '#14141a', '#0c4a8f'] });
   openWalls(b, MALL, ORIGIN, 0, 6, (mx) => (mx < 75 ? storefront : shops), 12, 6, ROADS);
   openWalls(b, MALL, ORIGIN, 6, MALL_H, (mx) => (mx < 75 ? skin : shops), 8, 5);
   const top = local(MALL, ORIGIN);
@@ -75,7 +75,8 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
     [642, '#141414', '#7b2ff7', 'CABO WABO', 'CANTINA'],
   ];
   for (const [wz, from, to, title, sub] of shows) {
-    const wx = Math.min(frontAt(wz - 8), frontAt(wz), frontAt(wz + 8)) - 0.7;
+    // proud of the furthest the wall reaches anywhere behind it, so no bulge cuts into the letters
+    const wx = Math.min(...Array.from({ length: 18 }, (_, i) => frontAt(wz - 8.5 + i))) - 0.7;
     panel(b, screen(b, from, to, title, sub), x(wx), 12.5, z(wz), 17, 9.5, -Math.PI / 2);
   }
   // the white drum with the red M at the mall's door
@@ -203,7 +204,9 @@ function* back(b: DistrictBuilder, glow: Glow): Generator<string> {
   openWalls(b, GARAGE, ORIGIN, 0, 30, decks, 8, 3, ROADS);
   lid(b, local(GARAGE, ORIGIN), 30, roof);
   clearSolid(b, GARAGE, ORIGIN, 0, 30, ROADS);
-  openWalls(b, CORNER, ORIGIN, 0, 14, shops, 14, 4.6, ROADS);
+  const corner = shopfront(b, { pier: '#4a4c54', night: '#22242c', fascia: ['#0b5d42', '#8c1c13', '#1b2a6b'] });
+  openWalls(b, CORNER, ORIGIN, 0, 5, corner, 12, 5, ROADS);
+  openWalls(b, CORNER, ORIGIN, 5, 14, shops, 14, 4.5, ROADS);
   lid(b, local(CORNER, ORIGIN), 14, roof);
   clearSolid(b, CORNER, ORIGIN, 0, 14, ROADS);
   panel(b, screen(b, '#0b3d2e', '#2fbf71', 'HARMON CORNER', 'ON THE STRIP'), x(Math.min(...CORNER.map((p) => p[0])) - 0.6), 9, z(686), 20, 8, -Math.PI / 2);
