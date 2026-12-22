@@ -177,6 +177,26 @@ export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141
 ]);
 
 /**
+ * The Miracle Mile Shops: from the Strip door beside the white drum with the red M (z 514) down the mall to the court with the rain show. New, so its
+ * numbers are the true-size map's own.
+ */
+export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [11.15, 514], to: [11.15, 514] }), [
+  [15.9, 66.2, 508.4, 519.6, -0.3, 7.3],
+  [65.9, 87.4, 503.6, 524.4, -0.3, 10.6],
+  [11.45, 16.1, 509.4, 518.6, -0.3, 5.2], // the way in
+  [10.4, 12.7, 510.6, 517.4, 0.02, 4.6],
+]);
+
+/**
+ * The Grand Bazaar Shops: the tenants' fronts in the lane between the market's roofs, outdoors. Nothing is taken out of the buildings, so its rooms lie
+ * under the ground: they only say where the loader measures to.
+ */
+export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
+  [39, 46, 87, 119, -0.3, -0.2, 'solids'],
+  [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
+]);
+
+/**
  * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
  */
 export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
@@ -193,4 +213,4 @@ export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: 
   [47.8, 48.9, 33.1, 40.9, 0.02, 4.6],
 ]);
 
-export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, SHARK_REEF, PARK_MGM, ARIA_CASINO, COSMO, PLANET, PARIS, HORSESHOE];
+export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, SHARK_REEF, PARK_MGM, ARIA_CASINO, COSMO, PLANET, MIRACLE_SHOPS, PARIS, HORSESHOE, GRAND_BAZAAR];
