@@ -71,6 +71,18 @@ test('a source that is hidden stays hidden, and one that moves or changes is dra
   batch.end();
 });
 
+test('a group taken out of the district takes its meshes out of the batch', () => {
+  const s = scene();
+  const group = new THREE.Group();
+  group.add(s.red, s.blue);
+  s.mount.add(group);
+  const batch = build(s.mount);
+  s.mount.remove(group);
+  batch.begin();
+  assert.deepEqual([s.red.visible, s.blue.visible, s.lit.visible], [true, true, false]);
+  batch.end();
+});
+
 test('nothing to share: no batch', () => {
   const mount = new THREE.Group();
   mount.add(box('#f00', 0));

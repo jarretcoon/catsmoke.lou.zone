@@ -429,9 +429,11 @@ export class FarBatch {
     for (const b of this.batches) b.mesh.visible = false;
   }
 
+  /** Visible all the way up, and still under the district: what was taken out of it is no longer drawn for it. */
   private shown(o: THREE.Object3D): boolean {
-    for (let p: THREE.Object3D | null = o; p && p !== this.mount; p = p.parent) if (!p.visible) return false;
-    return true;
+    let p: THREE.Object3D | null = o;
+    for (; p && p !== this.mount; p = p.parent) if (!p.visible) return false;
+    return p === this.mount;
   }
 
   /** Still the mesh that was copied? */
