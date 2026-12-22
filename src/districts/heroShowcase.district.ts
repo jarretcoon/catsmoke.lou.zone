@@ -32,6 +32,7 @@ interface Kit {
   silver: THREE.MeshStandardMaterial;
   white: THREE.MeshStandardMaterial;
   teal: THREE.MeshStandardMaterial;
+  hall: THREE.MeshStandardMaterial;
   black: THREE.MeshStandardMaterial;
   stone: THREE.MeshStandardMaterial;
   dark: THREE.MeshStandardMaterial;
@@ -50,7 +51,8 @@ function kitOf(b: DistrictBuilder): Kit {
       screens: [],
       silver: panels(b, { base: '#aebac3', joint: 'rgba(60,72,84,0.55)', night: '#3f5570', cols: 6, rows: 4, vary: 0.16, metalness: 0.45, roughness: 0.38, lamp: 0.5 }),
       white: panels(b, { base: '#dcdad6', joint: 'rgba(90,92,98,0.5)', night: '#6a7388', cols: 4, rows: 4, vary: 0.1, lamp: 0.5 }),
-      teal: panels(b, { base: '#5f9aa0', joint: 'rgba(16,40,46,0.8)', night: '#1f5a78', cols: 6, rows: 5, vary: 0.4, metalness: 0.6, roughness: 0.16, lamp: 0.6 }),
+      teal: panels(b, { base: '#5f9aa0', joint: 'rgba(16,40,46,0.8)', night: '#1f5a78', cols: 6, rows: 5, vary: 0.14, metalness: 0.6, roughness: 0.16, lamp: 0.6 }),
+      hall: panels(b, { base: '#4d6b6e', joint: 'rgba(14,28,32,0.55)', night: '#16242c', cols: 4, rows: 4, vary: 0.04, metalness: 0.75, roughness: 0.1, lamp: 0.5 }),
       black: panels(b, { base: '#24272c', joint: 'rgba(140,150,160,0.25)', night: '#0c1118', cols: 5, rows: 6, vary: 0.2, metalness: 0.6, roughness: 0.2, lamp: 0.5 }),
       stone: panels(b, { base: '#a89c8c', joint: 'rgba(70,60,50,0.3)', night: '#4a4038', cols: 3, rows: 3, vary: 0.08, lamp: 0.5 }),
       dark: std(b, { color: 0x2a2a2d, roughness: 0.6, metalness: 0.3 }),
@@ -368,13 +370,16 @@ function* bottle(b: DistrictBuilder, glow: Glow): Generator<string> {
   const p = (u: number, v: number) => new THREE.Vector2(u * r, v * h);
   const shape: THREE.Vector2[] = [p(0.9, 0), p(1, 0.02), p(1, 0.05), p(0.94, 0.09), p(0.86, 0.17), p(0.8, 0.26), p(0.78, 0.33), p(0.8, 0.4), p(0.835, 0.435)];
   const neck: THREE.Vector2[] = [p(0.79, 0.675), p(0.72, 0.72), p(0.6, 0.78), p(0.49, 0.84), p(0.42, 0.89), p(0.385, 0.93), p(0.375, 0.955)];
-  const green = panels(b, { base: '#2f8a6c', joint: 'rgba(8,46,38,0.85)', night: '#1f9a72', cols: 8, rows: 6, vary: 0.5, metalness: 0.45, roughness: 0.12, lamp: 0.85 });
-  for (const prof of [shape, neck]) {
-    const g = new THREE.LatheGeometry(prof, 44);
+  for (const [prof, tint, clear, night, lamp] of [
+    [shape, '#0c5c44', 0.86, '#0a4a36', 0.7],
+    [neck, '#4fc4b4', 0.5, '#3fe0cc', 0.85],
+  ] as const) {
+    const g = new THREE.LatheGeometry([...prof], 44);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
     const pos = g.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 5, pos.getY(i) / 6);
-    mesh(b, g, green, X(x), 0, Z(z));
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 11, pos.getY(i) / 3.8);
+    const m = mesh(b, g, net(b, tint, clear, night, lamp), X(x), 0, Z(z));
+    m.castShadow = clear > 0.7;
   }
   const band = new THREE.LatheGeometry([p(0.835, 0.435), p(0.885, 0.445), p(0.93, 0.5), p(0.925, 0.58), p(0.87, 0.65), p(0.8, 0.67), p(0.79, 0.675)], 44);
   const wrap = b.res.canvas(1536, 256);
@@ -403,10 +408,10 @@ function* bottle(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'bottle';
 
   // the glass hall under its low arched roof: glass steps down on its north side, SHOWCASE in it, Marshalls under it
-  block(b, [[16.5, 1256.85], [49.86, 1256.85], [49.8, 1264], [12.9, 1264.9]], 0, 16, k.teal, 7, 6, k.roof);
-  block(b, [[12.85, 1264.9], [49.8, 1264.9], [49.8, 1279.4], [11.4, 1279.4], [11.4, 1268.09], [12.85, 1268.09]], 0, 21.6, k.teal, 7, 6, k.roof);
+  block(b, [[16.5, 1256.85], [49.86, 1256.85], [49.8, 1264], [12.9, 1264.9]], 0, 16, k.hall, 7, 6, k.roof);
+  block(b, [[12.85, 1264.9], [49.8, 1264.9], [49.8, 1279.4], [11.4, 1279.4], [11.4, 1268.09], [12.85, 1268.09]], 0, 21.6, k.hall, 7, 6, k.roof);
   // above the lower step the glass is set back a little and goes on up to the arch, as everywhere under it
-  block(b, [[17.2, 1257.2], [49.8, 1257.2], [49.8, 1264.9], [13.5, 1264.9]], 16, 21.4, k.teal, 7, 6, k.roof);
+  block(b, [[17.2, 1257.2], [49.8, 1257.2], [49.8, 1264.9], [13.5, 1264.9]], 16, 21.4, k.hall, 7, 6, k.roof);
   const mid = 1273.4;
   const half = 16.8;
   /** The arch's front edge keeps to the glass below it, half a metre out. */
@@ -443,6 +448,30 @@ function* bottle(b: DistrictBuilder, glow: Glow): Generator<string> {
   cabinet(b, k, sign(k, 1.8, 2.3, art.coke, 44), 1258.6, 1260.4, 4.8, 7.1, 14.6, 0.3);
   shop(b, ORIGIN, 10.2, 1272.8, 'Marshalls (Showcase)', 'down the escalator, a treasure hunt', 'showcase-marshalls');
   yield 'glass hall';
+}
+
+/** The bottle's glass: one colour, seen through, in a net of thin steel, four panes by four. Both sides are drawn, so the far net shows through the near glass. */
+function net(b: DistrictBuilder, tint: string, clear: number, night: string, lamp: number): THREE.MeshStandardMaterial {
+  const size = 256;
+  const tex = (glassy: string, steel: string, alpha: number) => {
+    const c = b.res.canvas(size, size);
+    const g = c.getContext('2d') as CanvasRenderingContext2D;
+    g.globalAlpha = alpha;
+    g.fillStyle = glassy;
+    g.fillRect(0, 0, size, size);
+    g.globalAlpha = 1;
+    g.fillStyle = steel;
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(i * 64, 0, 3, size);
+      g.fillRect(0, i * 64, size, 3);
+    }
+    const t = b.res.texture(new THREE.CanvasTexture(c));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+  return lit(b, { map: tex(tint, '#0b3a30', clear), emissiveMap: tex(night, '#052019', 1), transparent: true, side: THREE.DoubleSide, roughness: 0.08, metalness: 0.3 }, 0, lamp);
 }
 
 // ---- M&M'S World -------------------------------------------------------------------------------------------------------------------------------------------
