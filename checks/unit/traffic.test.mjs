@@ -73,7 +73,7 @@ test('T2 the lights: the two streets never go together, nor a left arrow and the
   }
 });
 
-for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250]])
+for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spring Mountain', 390, -1250], ['the LINQ', 0, 380], ['Bellagio', -26, 450]])
   test(`T3 five minutes at ${name}: nobody runs a red light, nobody is stuck for good, and cars do not drive through each other`, () => {
     const sim = makeSim(netRound(x, z, 500));
     sim.fill(x, z, 0);
@@ -82,7 +82,7 @@ for (const [name, x, z] of [['Tropicana', 0, 1535], ['Flamingo', 0, -50], ['Spri
     console.log(`    ${r.cars} cars, ${r.speed.toFixed(1)} m/s, ${(r.still * 100).toFixed(0)}% stand, longest ${r.longest.toFixed(0)} s, ${r.passed} drove over a stop line, ${r.ms.toFixed(2)} ms a step; touching: ${pairs.join('; ') || 'none'}`);
     assert.deepEqual(r.reds, []);
     assert.ok(r.passed > 100 && r.cars > 80 && r.speed > 1.5, 'the traffic does not flow');
-    assert.ok(r.longest < 290, `a car stood for ${r.longest.toFixed(0)} s`);
+    assert.ok(r.longest < 185, `a car stood for ${r.longest.toFixed(0)} s`);
     // where the map data lays two roads' lanes on each other, two cars can clip as they merge: seconds at most, in a handful of places
     const frames = [...r.overlaps.values()].reduce((a, e) => a + e.n, 0);
     assert.ok(r.overlaps.size <= 6 && frames <= 40, `${r.overlaps.size} pairs of lanes, ${frames} looks (5 a second)`);
