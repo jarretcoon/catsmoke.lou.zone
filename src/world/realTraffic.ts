@@ -20,6 +20,8 @@ import { viewer } from './builder';
 import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
 import { signalState } from './roadKit';
 import { trafficHonk } from './strip';
+import { signalPhases } from './roadgen/signals.ts';
+import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
 import { trafficCalls } from './trafficCalls';
 
 const CAR_YELLOW = 0xf2c230;
@@ -58,6 +60,13 @@ export const trafficSim = (): TrafficSim | null => live?.sim ?? null;
 
 trafficCalls.panic = (x, z) => live?.sim.panic(x, z);
 trafficCalls.honkNear = (x, z, r) => live?.sim.honkNear(x, z, r) ?? false;
+
+/** The map a tile's lane graph is made from, with the lights' phases worked out by the rule the lamps are drawn by. */
+export function laneMap(chunks: ReadonlyArray<{ ways: ChunkWay[]; nodes: ChunkNode[] }>): Pick<TileInput, 'ways' | 'nodes' | 'phaseOf'> {
+  const ways = chunks.flatMap((c) => c.ways);
+  const nodes = chunks.flatMap((c) => c.nodes);
+  return { ways, nodes, phaseOf: signalPhases(ways, nodes) };
+}
 
 /** Works a tile's lane graph out, a slice at a time (nothing with `?life=off`). */
 export function* trafficSteps(input: TileInput): Generator<string, TileGraph | undefined, void> {

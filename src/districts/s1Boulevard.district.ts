@@ -16,7 +16,7 @@ import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
-import { trafficSteps } from '../world/realTraffic.ts';
+import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
@@ -219,7 +219,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
   const life = lifeOf(index, data.roads);
   yield 'paths';
-  const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ways: data.roads.flatMap((c) => c.ways), nodes: data.roads.flatMap((c) => c.nodes), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
+  const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
   plantLife(b, { walkways: life.walkways, traffic });
   yield 'life';
 

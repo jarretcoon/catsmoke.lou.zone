@@ -13,7 +13,7 @@ import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
-import { trafficSteps } from '../world/realTraffic.ts';
+import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
@@ -189,7 +189,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
-  const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ways: near.flatMap((c) => c.ways), nodes: near.flatMap((c) => c.nodes), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
+  const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
   plantLife(b, { walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings), traffic });
   yield 'life';
 }

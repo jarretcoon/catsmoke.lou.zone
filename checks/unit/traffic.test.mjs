@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { createLaneNet } from '../../src/streaming/laneGraph.ts';
+import { along, createLaneNet } from '../../src/streaming/laneGraph.ts';
 import { walkCrossings } from '../../src/streaming/walkCross.ts';
+import { buildDistrict } from '../../src/world/roadGen.ts';
+import { signalPhases } from '../../src/world/roadgen/signals.ts';
 import { drive, hit, makeSim, netRound, signal } from './lib/traffic-run.mjs';
 import { graphOf, trafficTiles } from './lib/traffic-tiles.mjs';
 
@@ -203,4 +205,53 @@ test('T9 somebody on a crossing: the cars wait for them', () => {
   assert.ok(far < 40 && sim.v[c] < 0.5, `it is ${far.toFixed(1)} m on, at ${sim.v[c].toFixed(1)} m/s`);
   drive(sim, 0, 1535, 6);
   assert.ok(sim.state[c] !== 1 || sim.segOf(c) !== mine.foot.seg || sim.sOf(c) > mine.foot.s, 'it did not drive on');
+});
+
+test('T10 no two streets that cross are green together, and the lamps and the cars agree on every light', () => {
+  const o = { x: 0, z: 0, dx: 1, dz: 0, i: 0 };
+  const phase = new Map(); // node -> its lamp's phase, from every tile that reads it
+  const clash = [];
+  let apart = 0;
+  for (const t of trafficTiles()) {
+    const g = graphOf(t);
+    const lit = [];
+    for (const s of g.segs) {
+      if (s.link || !s.lights.length || s.closed) continue;
+      const l = s.lights.at(-1);
+      along(s.pts, s.cum, l.s, o);
+      const e = { s, phase: l.phase, a: Math.atan2(o.dz, o.dx), over: new Set() };
+      // the way straight on from the light, over the whole junction
+      const walk = (q, d) => {
+        for (const n of q.next) {
+          if (n.turn !== 0 || (n.lights.length && !n.link) || d + n.len > 60) continue;
+          e.over.add(n);
+          walk(n, d + n.len);
+        }
+      };
+      walk(s, s.len - l.s);
+      lit.push(e);
+    }
+    for (const a of lit)
+      for (const b of lit) {
+        if (a.s.id >= b.s.id) continue;
+        const d = Math.abs(a.a - b.a) % Math.PI;
+        if (Math.min(d, Math.PI - d) < (25 * Math.PI) / 180 || ![...a.over].some((n) => n.conflicts.some((m) => b.over.has(m)))) continue;
+        if (a.phase !== b.phase) apart++;
+        else clash.push(`${a.s.id} | ${b.s.id}`);
+      }
+    const nodes = t.chunks.flatMap((c) => c.nodes);
+    const ways = t.chunks.flatMap((c) => c.ways);
+    const of = signalPhases(ways, nodes);
+    const d = buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 }, origin: { x: t.box[0], z: t.box[1] } });
+    for (const e of d.entities) {
+      if (e.kind !== 'signal') continue;
+      const n = Number(/node\/(\d+)/.exec(e.id)[1]);
+      assert.equal(e.phase, of(n, e.face[0], e.face[1]), `the lamp at node ${n} in ${t.id}`);
+      if (phase.has(n)) assert.equal(e.phase, phase.get(n), `node ${n} in two tiles`);
+      phase.set(n, e.phase);
+    }
+  }
+  console.log(`    ${apart} pairs of crossing lanes kept apart, ${phase.size} lamps`);
+  assert.deepEqual(clash, []);
+  assert.ok(apart > 1000 && phase.size > 100);
 });

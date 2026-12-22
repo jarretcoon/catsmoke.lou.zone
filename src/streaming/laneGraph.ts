@@ -41,6 +41,8 @@ export interface TileInput {
   nodes: ReadonlyArray<GraphNode>;
   /** The tile's rectangle: x0, z0, x1, z1. */
   box: readonly [number, number, number, number];
+  /** Which street's green the light at a node gives to traffic that runs (dx, dz): world/roadgen/signals.ts, the rule the lamps are drawn by. */
+  phaseOf(node: number, dx: number, dz: number): 0 | 1;
 }
 
 /** A lane as the map has it, before it is cut into segments: neighbours are found through it. */
@@ -68,7 +70,7 @@ export interface Lane {
   want: string | null;
 }
 
-/** A traffic light over a lane: cars stop at `s` metres into the segment unless `phase` (roadKit.ts signalState: 0 east-west, 1 north-south) shows green. */
+/** A traffic light over a lane: cars stop at `s` metres into the segment unless `phase` (roadKit.ts signalState: 0 and 1 are the two streets that cross) shows green. */
 export interface Light {
   s: number;
   phase: 0 | 1;
@@ -809,7 +811,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
           if (far(-a.step) > far(a.step)) continue;
         }
         const list = lightsOn.get(e.lane) ?? [];
-        list.push({ s: e.s, phase: Math.abs(a.dx) >= Math.abs(a.dz) ? 0 : 1 });
+        list.push({ s: e.s, phase: input.phaseOf(node, a.dx, a.dz) });
         lightsOn.set(e.lane, list);
       }
   }

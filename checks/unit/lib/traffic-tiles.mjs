@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { pathsOf } from '../../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
+import { signalPhases } from '../../../src/world/roadgen/signals.ts';
 import { tileGraph } from '../../../src/streaming/laneGraph.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
@@ -19,5 +20,7 @@ export function trafficTiles() {
 }
 export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });
-  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways: t.chunks.flatMap((c) => c.ways), nodes: t.chunks.flatMap((c) => c.nodes), box: t.box });
+  const ways = t.chunks.flatMap((c) => c.ways);
+  const nodes = t.chunks.flatMap((c) => c.nodes);
+  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways, nodes, box: t.box, phaseOf: signalPhases(ways, nodes) });
 }
