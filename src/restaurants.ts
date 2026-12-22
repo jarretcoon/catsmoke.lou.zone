@@ -60,6 +60,7 @@ const MENUS: Record<RestaurantDef['kind'], MenuItem[]> = {
 };
 
 const RUSH_LINES = ['THAT’S MY TABLE!', 'I was here FIRST!', 'We have SIX kids, Brenda!', 'Move it, buddy!', 'I’ve been standing for 40 minutes!', 'Back off, I’m from Cleveland!'];
+const STARED = ['Okay, okay. I was done.', 'He just keeps STARING.', 'Take it, cat. Enjoy.', 'I am not going to win this.'];
 const KICK_LINES = [
   'Manager: “Sir, these tables are for... is that a cat?”',
   'A family of nine: “We need this table. All of it. Including you.”',
@@ -98,6 +99,8 @@ export class RestaurantSystem {
     table: null,
   };
   readonly burger: THREE.Group;
+  /** In a real-size store: who Lou stands beside with his tray, waiting for the seat. */
+  private stared: Diner | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -358,13 +361,18 @@ export class RestaurantSystem {
     if (n?.what === 'table') return 'Press [F] to take this seat';
     if (c.state === 'ordered') return `Lou is number ${c.number}. They just called ${place.serving}`;
     if (c.state === 'ready') return `Number ${c.number} is up: Lou’s order is at the pickup counter`;
-    if (c.state === 'carrying') return 'Find a free seat and press [F]. Quick, they are circling';
+    if (c.state === 'carrying') return this.stared ? 'Taken. Stay close and stare: they get up sooner' : 'Find a free seat and press [F]. Quick, they are circling';
     return null;
   }
 
   /** [F] near a restaurant. Returns true if it handled the key. */
   interact(pos: THREE.Vector3): boolean {
     const n = this.nearest(pos);
+    const { place, state } = this.cat;
+    if (!n && place?.def.menu && place.open && state !== 'idle' && inside(place.def.bounds, pos)) {
+      this.cb.toast(this.stared ? 'That seat is taken. Stay close and stare: they get up sooner.' : state === 'carrying' ? 'Walk right up to a seat. If it is taken, stand there and stare.' : this.promptReal(null, place)!);
+      return true;
+    }
     if (!n) return false;
     if (n.what === 'counter') {
       this.openMenu(n.place);
@@ -515,6 +523,7 @@ export class RestaurantSystem {
 
   /** Per-frame. Returns the seat to pin Lou to while eating, else null. */
   update(dt: number, t: number, catPos: THREE.Vector3): { pos: THREE.Vector3; yaw: number } | null {
+    this.stared = this.cat.state === 'carrying' && this.cat.place?.def.menu ? besideHim(this.cat.place.diners, catPos) : null;
     for (const place of this.places) {
       if (!place.open) continue;
       if (place.filling?.next().done) place.filling = null;
@@ -609,6 +618,11 @@ export class RestaurantSystem {
         break;
       case 'eating':
         d.timer -= dt;
+        // a cat with a tray who stands and stares gets the seat sooner: whoever he waits beside is always somebody who gets up
+        if (real && this.cat.state === 'carrying' && this.cat.place === place && this.stared === d) {
+          d.timer -= dt * 4;
+          if (d.timer <= 0) this.crowd.say(d, STARED[d.mesh.id % STARED.length], 2.6);
+        }
         if (d.rest) {
           // elbow on the table, a bite now and then
           const up = THREE.MathUtils.smoothstep(Math.sin(t * 0.8 + d.mesh.id * 1.7), 0.1, 0.8);
@@ -691,6 +705,21 @@ export class RestaurantSystem {
       }
     }
   }
+}
+
+const inside = (b: RestaurantDef['bounds'], p: THREE.Vector3): boolean => p.x > b.minX && p.x < b.maxX && p.z > b.minZ && p.z < b.maxZ;
+
+/** The nearest of those who eat, within the reach of a seat (nearest()). */
+function besideHim(diners: readonly Diner[], p: THREE.Vector3): Diner | null {
+  let best: Diner | null = null;
+  let least = 1.8;
+  for (const d of diners) {
+    const off = Math.hypot(d.mesh.position.x - p.x, d.mesh.position.z - p.z);
+    if (d.state !== 'eating' || off >= least) continue;
+    least = off;
+    best = d;
+  }
+  return best;
 }
 
 /** The order without what is eaten first. */

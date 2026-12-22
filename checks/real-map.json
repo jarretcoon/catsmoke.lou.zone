@@ -50,7 +50,7 @@
       "props": 0,
       "usable": 2,
       "dead": 0,
-      "vertices": 12125
+      "vertices": 10799
     },
     "street-13": {
       "shops": 0,
@@ -506,7 +506,7 @@
       "people": 6,
       "performers": 0,
       "guards": 0,
-      "props": 5,
+      "props": 6,
       "usable": 0,
       "dead": 0,
       "vertices": 672

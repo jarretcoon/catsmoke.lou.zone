@@ -1845,6 +1845,7 @@ function triggerInteract(): void {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
   }
+  if (isRealMap(location.search)) return showToast('Nothing to use right here. Stand close to a slot machine, a table, a shop or a food counter and press [F].');
   showToast('Find a slot bank or table inside a casino, ABC Stores (Miracle Mile), the Forum Shops boutique, or a bar.');
 }
 

@@ -174,7 +174,7 @@ async function walk(w) {
       await page.keyboard.press('KeyF');
       if (!(await is('carrying', 8000))) bad('he could not take his order');
       await shoot('4a-carrying');
-      // to a table, and F until one there is free
+      // between the tables: with nothing free there he stands and stares until somebody gets up
       for (const [x, z] of w.eat.table) await go(x, z, 0.4);
       for (let tries = 0; tries < 120 && (await food()) === 'carrying'; tries++) {
         await page.keyboard.press('KeyF');
