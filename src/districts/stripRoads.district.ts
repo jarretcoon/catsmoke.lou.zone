@@ -10,7 +10,7 @@ import { ensureTerrain } from '../streaming/groundFlag.ts';
 import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import { CURB_H } from '../world/roadgen/consts.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, signMeshes } from '../world/buildingKit.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
@@ -34,6 +34,10 @@ import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
+import { curbStops, stopFootprint } from './deuceStopFit.ts';
+import { stopSigns, tangentOf } from './s1StopSelect.ts';
+import { plantStops } from './s1Stops.ts';
+import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 
@@ -114,6 +118,10 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
     const at = e.at as [number, number, number] | undefined;
     if (at && (e.kind === 'pole' || e.kind === 'signal') && blocked(at[0], at[2])) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
   }
+  // the Deuce's stops: nothing else stands where their pole and shelter do
+  const stops = curbStops(DEUCE_STOPS_REAL, life.lanes, { x: cx, z: cz }, [tile.x0, tile.z0, tile.x1, tile.z1]).filter((s) => !blocked(s.x + cx, s.z + cz));
+  const fills = stops.map((s) => stopFootprint(s, { x: cx, z: cz }));
+  for (const f of fills) keepOut.push(f.rect);
   const cleared = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), generated);
   const standing = withoutGatesIn(cleared, blocked);
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
@@ -183,12 +191,22 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), [...marked, ...mouths], cx, cz);
   yield 'street';
 
+  plantStops(b, stops);
+  const plates = stops.map((s) => {
+    const [tx, tz] = tangentOf(s);
+    return { art: 'text:15161a:e0b54a:DEUCE', x: s.x + tx * 2.2 + s.nx * 0.45, y: 2.94, z: s.z + tz * 2.2 + s.nz * 0.45, nx: tx, nz: tz, w: 0.52, h: 0.22, sides: 2 as const, glow: 0.35 };
+  });
+  const boards = signMeshes([...stopSigns(stops), ...plates], b.res);
+  for (const m of boards.meshes) b.add(m);
+  for (const { material, glow } of boards.glowing) b.nightGlow(material, 0, glow);
+  yield 'stops';
+
   // nobody walks through the resort fronts' planting, the lamp posts and signal masts, the curbs' posts and rails, or a landmark
   const posts = roads.entities.flatMap((e) => {
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...landmarks];
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...landmarks];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });

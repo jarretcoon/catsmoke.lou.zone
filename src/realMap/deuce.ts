@@ -1,0 +1,128 @@
+// The Deuce on `?map=real`: the buses themselves (the old map's gold double-decker) and Lou's ride on one. Where they drive, stop and stand is the
+// traffic's (src/streaming/trafficSim.ts, drawn by src/world/realTraffic.ts, which reads the list in trafficCalls). They wait far away until it does.
+import * as THREE from 'three';
+import { bakeGroup } from '../meshBake';
+import type { Rideable } from '../rides';
+import type { WorldBuilder } from '../world/builder';
+import { deuceBus } from '../world/props';
+import { DEUCE_LIVERY, type DeuceState } from '../world/strip';
+import { BUS_AWAY, trafficCalls } from '../world/trafficCalls';
+import { DEUCE_STOPS_REAL } from './deuceStops.ts';
+
+/** How many run near Lou at a time. */
+const BUSES = 4;
+
+/** The two doors standing open (curb side, -x): for each the lit way in, a step, and its leaves folded out. */
+function openDoor(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number, hex: number): void => {
+    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+    pos.push(...g.getAttribute('position').array);
+    nor.push(...g.getAttribute('normal').array);
+    c.setHex(hex);
+    for (let i = 0; i < g.getAttribute('position').count; i++) col.push(c.r, c.g, c.b);
+    g.dispose();
+  };
+  for (const mid of [5.4, 0.375]) {
+    box(0.02, 1.6, 0.98, -1.33, 1.22, mid, 0xe8c98e); // the light inside
+    box(0.03, 0.42, 0.9, -1.335, 0.63, mid, 0x3c3f44); // the step up
+    for (const side of [-1, 1]) {
+      box(0.44, 1.66, 0.04, -1.53, 1.22, mid + side * 0.53, 0x17181b);
+      box(0.3, 1.3, 0.05, -1.53, 1.3, mid + side * 0.53, 0x566874);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
+
+export function buildDeuces(b: WorldBuilder): DeuceState[] {
+  const doorGeo = openDoor();
+  const doorMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  // one bus is baked, the others are copies that share its geometry
+  const first = deuceBus(DEUCE_LIVERY);
+  bakeGroup(first.group, (m) => !!m.userData.keep);
+  const parts = first.wheels.map((w) => first.group.children.indexOf(w));
+  const buses: DeuceState[] = [];
+  for (let i = 0; i < BUSES; i++) {
+    const mesh = i ? (first.group.clone() as THREE.Group) : first.group;
+    const door = new THREE.Mesh(doorGeo, doorMat);
+    door.name = 'deuce-door';
+    door.visible = false;
+    mesh.add(door);
+    mesh.rotation.order = 'YXZ';
+    mesh.position.set(BUS_AWAY, 0, BUS_AWAY + i * 100);
+    mesh.visible = false;
+    b.scene.add(mesh);
+    const bus: DeuceState = {
+      mesh,
+      laneX: BUS_AWAY,
+      dir: 1,
+      speed: 0,
+      stopTimer: 0,
+      lastStop: NaN,
+      wheels: parts.map((k) => mesh.children[k] as THREE.Mesh),
+      deckOffset: first.deckOffset,
+      halfLen: 6.3,
+      swing: 0,
+      door,
+      atStop: -1,
+      rejoin: () => {
+        bus.driven = false; // realTraffic.ts takes it off the road, and one drives in again out of sight
+      },
+    };
+    buses.push(bus);
+    b.rideables.push(ride(bus, i));
+  }
+  trafficCalls.buses = buses;
+  trafficCalls.stops = DEUCE_STOPS_REAL;
+  return buses;
+}
+
+function ride(bus: DeuceState, i: number): Rideable {
+  const p = bus.mesh.position;
+  const next = (): string | null => {
+    let best = Infinity;
+    let name: string | null = null;
+    for (const s of DEUCE_STOPS_REAL) {
+      const d = (s.z - p.z) * bus.dir;
+      if (s.side === -bus.dir && d > 6 && d < best) {
+        best = d;
+        name = s.name;
+      }
+    }
+    return name;
+  };
+  return {
+    id: `deuce-${i}`,
+    kind: 'deuce',
+    label: 'The Deuce',
+    boardRadius: 7.5,
+    boardPoint: (out) => out.copy(p),
+    seat: (out) => out.copy(bus.deckOffset).applyEuler(bus.mesh.rotation).add(p),
+    yaw: () => bus.mesh.rotation.y,
+    // out by the front door, on the curb's side; from another lane he gets across to the curb
+    exitPoint: (out) => out.set(-(3.3 + bus.swing * 3.5), 0.3, 5).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bus.mesh.rotation.y).add(p),
+    canBoard: () => (bus.driven ? { ok: false, reason: 'That Deuce is off its route. Lou parked it.' } : { ok: true }),
+    onBoard: () => {
+      bus.ridden = true;
+    },
+    onExit: () => {
+      bus.ridden = false;
+    },
+    wantsExit: () => !!bus.ended,
+    exitMessage: () => (bus.ended ? 'End of the line. Everybody off, kitty.' : undefined),
+    boardPrompt: 'Press [G] to hop on THE DEUCE (metallic-gold double-decker, runs 24/7)',
+    ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [F] take the wheel • [G] hop off',
+    status: () => {
+      if (bus.stopTimer > 0) return 'Doors open — [G] to hop off here';
+      const n = next();
+      return n ? `Next stop: ${n}` : 'Next stop: end of the line';
+    },
+  };
+}

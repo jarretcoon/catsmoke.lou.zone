@@ -30,6 +30,7 @@ import { setWaterRain } from './world/waterSurface';
 import { collectSeats, edgeSeats, pruneSeats, type SeatSpot } from './world/seats';
 import { bakeStatic } from './world/staticBatch';
 import { buildStrip, DeuceState, TrafficCar } from './world/strip';
+import { DEUCE_STOPS_REAL } from './realMap/deuceStops.ts';
 import { takeQueuedRigs } from './world/rig';
 import { buildDeanMartin } from './world/deanMartin';
 import { buildInterstate } from './world/interstate';
@@ -72,7 +73,7 @@ export interface VegasWorldContext {
   props: Array<{ obj: THREE.Object3D; r: number; h: number; kind: string }>;
   restaurants: RestaurantDef[];
   deuceBuses: DeuceState[];
-  deuceStops: Array<{ z: number; side: 1 | -1; name: string }>;
+  deuceStops: ReadonlyArray<{ x?: number; z: number; side: 1 | -1; name: string }>;
   trafficVehicles: TrafficCar[];
   /** A crash at (x, z): the traffic near it brakes hard for a moment. */
   panicTraffic: (x: number, z: number) => void;
@@ -513,7 +514,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     props: b.props,
     restaurants: b.restaurants,
     deuceBuses: strip.buses,
-    deuceStops: real ? [] : DEUCE_STOPS,
+    deuceStops: !real ? DEUCE_STOPS : strip.buses.length ? DEUCE_STOPS_REAL : [],
     trafficVehicles: strip.cars,
     panicTraffic: strip.panic,
     honkTraffic: strip.honkNear,

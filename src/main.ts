@@ -51,6 +51,7 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { createNearCars } from './world/nearCarDetail';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
+import { trafficCalls } from './world/trafficCalls';
 import { DriveFx } from './driveFx';
 import { DriveLights } from './driveLights';
 import { warmCarEnter } from './carEnterWarm';
@@ -1532,17 +1533,33 @@ function nearestRideable(seats = false): Rideable | null {
   return best;
 }
 
+const deuceStopX = (s: { x?: number; side: 1 | -1 }): number => s.x ?? s.side * (STRIP.curb + 3.2);
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
-    const x = s.side * (STRIP.curb + 3.2);
+    const x = deuceStopX(s);
     if (Math.hypot(catHolder.position.x - x, catHolder.position.z - s.z) < 5) return s;
   }
   return null;
 }
 
-function deuceEta(stop: { z: number; side: 1 | -1 }): string {
+/** Is (x, z) over a bus's floor, `hw` metres to each side of its middle? */
+function overDeuce(bus: (typeof world.deuceBuses)[number], x: number, z: number, hw: number): boolean {
+  const dx = x - bus.mesh.position.x;
+  const dz = z - bus.mesh.position.z;
+  const s = Math.sin(bus.mesh.rotation.y);
+  const c = Math.cos(bus.mesh.rotation.y);
+  return Math.abs(dx * c - dz * s) < hw && Math.abs(dx * s + dz * c) < bus.halfLen;
+}
+
+function deuceEta(stop: { x?: number; z: number; side: 1 | -1 }): string {
   const dir = stop.side < 0 ? 1 : -1;
   let best = Infinity;
+  if (stop.x !== undefined) {
+    // the true-size map: a bus is behind the stop on its side of the Boulevard, or one is on its way from further off
+    for (const bus of world.deuceBuses) if (bus.dir === dir && !bus.driven && (stop.z - bus.mesh.position.z) * dir > -2) best = Math.min(best, Math.hypot(stop.x - bus.mesh.position.x, stop.z - bus.mesh.position.z));
+    return best < 2000 ? `Next Deuce in ~${Math.max(5, Math.round(best / 40) * 5)}s.` : 'The next Deuce is on its way.';
+  }
   for (const bus of world.deuceBuses) {
     if (bus.dir !== dir) continue;
     const d = (stop.z - bus.mesh.position.z) * dir;
@@ -1555,19 +1572,19 @@ function deuceEta(stop: { z: number; side: 1 | -1 }): string {
 
 /** Board automatically when the bus we're waiting for pulls in (or we land on its roof). */
 function deuceAutoBoard(): void {
+  trafficCalls.waiting = waitingStop?.side ?? 0;
   if (riding || driving.active) return;
   const p = catHolder.position;
   world.deuceBuses.forEach((bus, i) => {
     if (riding || bus.driven) return;
-    const dx = Math.abs(p.x - bus.mesh.position.x);
-    const dz = Math.abs(p.z - bus.mesh.position.z);
-    const onRoof = p.y > 3.4 && dx < 1.5 && dz < bus.halfLen;
-    const arrived = waitingStop && bus.stopTimer > 0 && Math.abs(bus.mesh.position.z - waitingStop.z) < 1.5 && Math.sign(bus.laneX) === waitingStop.side;
+    const onRoof = p.y - bus.mesh.position.y > 3.4 && overDeuce(bus, p.x, p.z, 1.5);
+    const arrived = waitingStop && bus.stopTimer > 0 && (bus.atStop !== undefined ? world.deuceStops[bus.atStop] === waitingStop : Math.abs(bus.mesh.position.z - waitingStop.z) < 1.5 && Math.sign(bus.laneX) === waitingStop.side);
     if (!onRoof && !arrived) return;
     const ride = world.rideables.find((r) => r.id === `deuce-${i}`);
     if (!ride) return;
     endRagdoll(); // as getting into a car does: a flop left running lies sprawled across the seat
     riding = ride;
+    ride.onBoard?.();
     waitingStop = null;
     S.stats.deuceRides += 1;
     btnBus.innerHTML = 'Hop off <kbd>G</kbd>';
@@ -1576,8 +1593,7 @@ function deuceAutoBoard(): void {
     goals.check(S);
   });
   if (waitingStop) {
-    const x = waitingStop.side * (STRIP.curb + 3.2);
-    if (Math.hypot(p.x - x, p.z - waitingStop.z) > 7) waitingStop = null;
+    if (Math.hypot(p.x - deuceStopX(waitingStop), p.z - waitingStop.z) > 7) waitingStop = null;
   }
 }
 
@@ -2462,10 +2478,11 @@ function vehicleBumps(): void {
     }
   }
   for (const bus of world.deuceBuses) {
-    const dx = Math.abs(p.x - bus.mesh.position.x);
-    const dz = Math.abs(p.z - bus.mesh.position.z);
-    if (p.y < 2.2 && dx < 1.5 && dz < bus.halfLen && bus.stopTimer <= 0 && !rag.active && !waitingStop) {
-      startRagdoll(new THREE.Vector3(Math.sign(p.x - bus.laneX || 1) * 7, 9, bus.dir * 8));
+    if (!bus.driven && bus.speed > 1.5 && bus.stopTimer <= 0 && !rag.active && !waitingStop && Math.abs(p.y - bus.mesh.position.y) < 2.2 && overDeuce(bus, p.x, p.z, 1.5)) {
+      const s = Math.sin(bus.mesh.rotation.y);
+      const c = Math.cos(bus.mesh.rotation.y);
+      const side = Math.sign((p.x - bus.mesh.position.x) * c - (p.z - bus.mesh.position.z) * s || 1) * 7;
+      startRagdoll(new THREE.Vector3(c * side + s * 8, 9, -s * side + c * 8));
       degen.add(120, 'Deuce Bumper Sticker');
       sfx.playMeow();
       showToast('Flattened by The Deuce. Next time wait at a gold stop and press [G].');
