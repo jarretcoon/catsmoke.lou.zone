@@ -21,6 +21,12 @@ const keep = (id: string, name: string, desc: string, price: number, degen?: [nu
 const cat = (title: string, sub: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub, greeting, bye, items });
 
 const MORE: Record<string, ShopCatalog> = {
+  'street-level-up': cat('Level Up', 'MGM Grand, on the Boulevard • arcade games, pool and a bar', 'Tokens or drinks?', 'Game over', [
+    food('stu-tokens', 'Cup of Tokens', 'Lou bats them off the machine one by one. Tips ×1.3 for 3 min.', 10, 1.3, 1, 180, '🕹️', 'LOU’S PICK'),
+    food('stu-sliders', 'Two Sliders', 'Eaten between levels. Tips ×1.2 for 2 min.', 14, 1.2, 1, 120, '🍔'),
+    drink('stu-neon', 'Something Blue', 'It glows. Do not ask. 🍹 for 2 min.', 16, 120),
+    keep('stu-duck', 'Claw Machine Duck', 'Forty tries. Worth it.', 20, [10, 'High Score']),
+  ]),
   'street-corner': cat('Corner store', 'Las Vegas Blvd • open all night', 'Hey. No pets. Oh, it’s Lou. Come in.', 'Watch the road', [
     item('stc-water', 'Food', 'Gallon of Water', 'Cheaper than one bottle on the Strip. Sprint +15% for 2 min.', 3, { speed: 1.15, secs: 120, icon: '💧' }, 'SMART'),
     food('stc-jerky', 'Beef Jerky', 'Lou takes the big piece and leaves. Tips ×1.2 for 2 min.', 8, 1.2, 1, 120, '🥩'),
