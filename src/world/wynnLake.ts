@@ -342,6 +342,7 @@ export function lakeShow(b: WorldBuilder): void {
     for (const s of [-1, 1]) k.add(ball(0.72, 0.72, 0.8), own(), 0x349a40, 0.08, 4.82, s * 1.32);
   });
   frog.add(lids);
+  frog.name = 'lake-frog';
   b.scene.add(frog);
 
   // ---- the face, and the planets
@@ -366,6 +367,7 @@ export function lakeShow(b: WorldBuilder): void {
     k.add(new THREE.TorusGeometry(2.05, 0.1, 8, 40).rotateY(Math.PI / 2 - 0.25), m, 0x9fd8ff, 0.1, 1.4, 0);
     k.add(new THREE.TorusGeometry(1.5, 0.12, 8, 36).rotateX(Math.PI / 2), m, 0x9fd8ff, 0, -0.45, 0);
   });
+  face.name = 'lake-face';
   b.scene.add(face);
   const planet = (r: number, colors: readonly number[]): THREE.Group => {
     const g = new THREE.Group();
