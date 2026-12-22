@@ -31,6 +31,9 @@ import { plantPins, plantStops } from './s1Stops.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { shifted } from './shifted.ts';
+import { curbSpots } from './stripClip.ts';
+import { curbLamps, lamps, nearDeck, plantStreet } from './stripStreet.ts';
+import { signalLamps } from './signalLamps.ts';
 import { withOwner } from '../world/ownership.ts';
 import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
@@ -107,6 +110,16 @@ function desertTexture(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
+/** The district's roads with the Strip's curb lamps and signal-mast lamps added: none in a lane or in the Welcome sign's walk. */
+export function litStreet(roads: District, sets: Chunk[], road: Lanes, signWalk: { x0: number; x1: number; z0: number; z1: number } | null, ox: number, oz: number): District {
+  const added = [...curbLamps(curbSpots(roads, sets, []), ox, oz), ...signalLamps(roads, nearDeck)].filter((e) => {
+    const [x, , z] = e.at as [number, number, number];
+    if (signWalk && x - ox >= signWalk.x0 && x - ox <= signWalk.x1 && z - oz >= signWalk.z0 && z - oz <= signWalk.z1) return false;
+    return !road.blocks(x, z, 0.2);
+  });
+  return { ...roads, entities: [...roads.entities, ...added] };
+}
+
 function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: Lanes): Generator<string, void, void> {
   const w = S1_X[1] - S1_X[0];
   const d = S1_Z[index + 1] - S1_Z[index];
@@ -130,15 +143,19 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   }, walked);
   yield 'roads';
 
+  // the curb lamps and signal-mast lamps the rest of the Strip has: with only the lamps the map marks, this stretch was half as lit and nearly black
+  const signWalk = signHere ? signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0) : null;
+  const lit = litStreet(roads, data.roads, road, signWalk, cx0, cz0);
   const kit = createRoadKit(b.res);
-  for (const m of roadMeshes(roads, kit, b.res)) {
+  // plantStreet draws the poles, the map's and the added ones alike
+  for (const m of roadMeshes({ ...roads, parts: roads.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) {
     m.userData.road = true; // laneOpenings.ts leaves the road itself alone
     b.add(m);
   }
   yield 'meshes';
 
   // lit furniture: the glowing lamp heads (and a light on each, off by day) and the signals, which cycle
-  const furn = createFurniture(roads, b.res);
+  const furn = createFurniture(lit, b.res);
   for (const m of furn.meshes) {
     m.userData.road = true;
     b.add(m);
@@ -147,6 +164,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
   plantLightPools(b, furn.pools, ROAD_POOL);
   b.every((_dt, t) => furn.update(t));
+  plantStreet(b, [], [], [], lamps(lit, cx0, cz0), [], cx0, cz0);
   yield 'furniture';
 
   // Poles and signal posts are solid; flat bands (road, curb, sidewalk) are the ground and need no collider.
