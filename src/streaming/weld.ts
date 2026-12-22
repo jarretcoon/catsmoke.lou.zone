@@ -24,7 +24,7 @@ export interface Welded {
 }
 
 /** Vertices looked at between two `yield`s: a few milliseconds. */
-const SLICE = 32768;
+const SLICE = 8192;
 
 /** Attributes this can copy: plain, one entry per vertex, never written again. */
 function plain(src: THREE.BufferGeometry): boolean {
@@ -182,14 +182,16 @@ export function* weldSteps(mount: THREE.Object3D, res: WeldResources, trim?: Tri
     const keep = trim ? yield* trim(geometry, meshes) : null;
     if (keep === false) {
       for (const m of meshes) m.userData.small = true;
+      yield;
       continue;
     }
     const { full, far } = yield* weld(geometry, keep);
-    if (full === geometry) continue;
-    for (const m of meshes) {
-      m.geometry = full;
-      if (far) lods.set(m, { full, far });
+    if (full !== geometry) {
+      for (const m of meshes) {
+        m.geometry = full;
+        if (far) lods.set(m, { full, far });
+      }
     }
-    yield;
+    yield; // looking at one that stays as it is takes time too
   }
 }

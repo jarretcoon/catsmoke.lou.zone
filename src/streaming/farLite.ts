@@ -10,7 +10,7 @@ export const FULL_DETAIL_M = 700;
 export const MIN_PART_M2 = 1.5;
 
 /** Vertices looked at between two `yield`s: a few milliseconds. */
-const SLICE = 32768;
+const SLICE = 8192;
 
 /**
  * Which vertices of `src`, drawn at `scale`, belong to a part worth keeping: parts are triangles that share a place, and one is measured by the

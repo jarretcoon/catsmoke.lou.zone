@@ -84,3 +84,12 @@ test("every mesh of one geometry gets the welded one; a shared geometry is not t
   assert.equal(a.geometry, b.geometry);
   assert.equal(c.geometry, shared);
 });
+
+test('a run of geometries with nothing to save still gives way between them', () => {
+  const mount = new THREE.Group();
+  for (let i = 0; i < 8; i++) mount.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial()));
+  const job = weldSteps(mount, { isShared: () => false });
+  let steps = 0;
+  while (!job.next().done) steps++;
+  assert.ok(steps >= 8, `${steps}`);
+});
