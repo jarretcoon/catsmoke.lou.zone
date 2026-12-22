@@ -226,7 +226,8 @@ export function parkedCar(seed: number): THREE.Group {
     part(g, BX(0.36, 0.13, 0.05), K.red, sx, kind < 3 ? 0.62 : 0.9, -L / 2 - 0.01);
   }
   part(g, BX(1.1, 0.16, 0.04), K.darkSteel, 0, 0.5, L / 2 + 0.01); // grille
-  g.userData.park = { kind: kind < 3 ? 'sedan' : 'suv', color: paint, length: L }; // what noteParkedGroup registers it as
+  // what noteParkedGroup registers it as; look: nearCarDetail.ts's box sedan, SUV or pickup
+  g.userData.park = { kind: kind < 3 ? 'sedan' : 'suv', color: paint, length: L, look: kind < 3 ? 3 : kind + 1 };
   return clutter(g);
 }
 
