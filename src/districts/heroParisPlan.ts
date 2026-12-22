@@ -27,8 +27,9 @@ export const EIFFEL = { x: 46.5, z: 270, height: 165 } as const;
  */
 export const PROFILE: ReadonlyArray<readonly [number, number]> = [[0, 37], [10, 31.5], [21, 26.5], [32, 22.5], [42, 19], [53, 15], [64, 12.2], [76, 9.6], [90, 7.8], [106, 6.4], [124, 5.4], [145, 4.4]];
 
-/** The Arc de Triomphe at two-thirds size, its arch looking west at the Strip. The map has no outline for it: it stands free, south of the Opera. */
-export const ARC = { x0: 40, x1: 55, z0: 348, z1: 378, height: 33 } as const;
+/** The Arc de Triomphe at two-thirds size, its arch looking west at the Strip. It stands free, south of the Opera,
+ * on its three map outlines (way/114697072, way/114697073, way/114697074). */
+export const ARC = { x0: 91.5, x1: 106.5, z0: 352, z1: 382, height: 33 } as const;
 /** The Opera's rounded south pavilion with its small silver dome (way/114722037). */
 export const PAVILION = { x: 33, z: 321, radius: 9 } as const;
 /** The Louvre front, north of the tower, and the Opera house front, south of it, both along the Strip side. */
@@ -38,4 +39,4 @@ export const OPERA = { x0: 21, x1: 37, z0: 291, z1: 343 } as const;
 export const BALLOON = { x: 11, z: 392, height: 46, radius: 11.5 } as const;
 
 /** The OSM ids the generic buildings must leave out (src/districts/heroIds.ts). */
-export const PARIS_OSM_IDS: ReadonlyArray<string> = ['way/33974140', 'way/27831697', 'way/27831699', 'way/114722037', 'way/1436542141', 'way/470413985'];
+export const PARIS_OSM_IDS: ReadonlyArray<string> = ['way/33974140', 'way/27831697', 'way/27831699', 'way/114722037', 'way/1436542141', 'way/470413985', 'way/114697072', 'way/114697073', 'way/114697074'];
