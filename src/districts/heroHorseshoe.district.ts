@@ -8,9 +8,11 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { BAZAAR, CANOPY, CASINO, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
-import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows } from './rowKit.ts';
+import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
 import { clearing } from './laneClear.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 
 const BASE_H = 22;
 const TOWER_H = 80;
@@ -149,15 +151,28 @@ function* front(b: DistrictBuilder, glow: Glow): Generator<string> {
   const pz = z(PYLON.z);
   slab(b, px - PYLON.w / 2, px + PYLON.w / 2, 9, PYLON.h, pz - PYLON.d / 2, pz + PYLON.d / 2, post2);
   for (const s of [-1, 1]) slab(b, px + s * (PYLON.w / 2 - 1.2) - 0.5, px + s * (PYLON.w / 2 - 1.2) + 0.5, 0, 9, pz - 0.6, pz + 0.6, post2);
-  const show = screen(b, '#0f2a6b', '#c79a2b', 'ABSINTHE', 'CAESARS LIVE');
-  const show2 = screen(b, '#3b0a46', '#d8323c', 'WSOP', 'HOME OF THE SERIES');
-  const name = lettering(b, 'HORSESHOE', PYLON.w, 4, { color: '#ffffff', back: '#141418', font: 'bold 100px Georgia, serif', night: 1.4, day: 0.35 });
+  const upper = led(b, {
+    w: PYLON.w - 0.8, h: 15, px: 24, hold: 7,
+    pages: [
+      show({ bg: ['#7a1420', '#1c0508'], art: 'cards', head: ['WORLD SERIES', 'OF POKER'], sub: 'PLAYED HERE EVERY SUMMER', color: '#ffd66a', font: SERIF, move: 'sparkle', change: 'doors' }),
+      show({ bg: ['#123a7a', '#060f24'], art: 'curtain', ink: '#c8304e', head: ['LAUGH', 'FACTORY'], sub: 'COMEDY CLUB', move: 'rays', change: 'rise' }),
+      show({ bg: ['#3a2408', '#120a02'], art: 'plate', head: ['STEAK AND', 'SEAFOOD'], sub: "JACK BINION'S", color: '#ffe0a0', font: SERIF, move: 'drift', change: 'push' }),
+    ],
+  });
+  const lower = led(b, {
+    w: PYLON.w - 0.8, h: 13, px: 24, hold: 6,
+    pages: [
+      show({ bg: ['#0f5a34', '#04180e'], art: 'cards', head: ['HORSESHOE'], sub: 'CASINO', font: SERIF, move: 'flow', change: 'blinds' }),
+      show({ bg: ['#8e1f5c', '#26061a'], art: 'fashion', ink: '#ffd23c', head: ['GRAND BAZAAR', 'SHOPS'], sub: 'RIGHT OUTSIDE', move: 'drift', change: 'wipe' }),
+    ],
+  });
+  const name = lettering(b, 'HORSESHOE', PYLON.w, 4, { color: '#ffffff', back: '#141418', font: 'bold 100px Georgia, serif', night: 0.8, day: 0.35 });
   for (const [side, face] of [[-1, NORTH], [1, 0]]) {
     const fz = pz + side * (PYLON.d / 2 + 0.12);
     panel(b, name, px, PYLON.h - 2.4, fz, PYLON.w - 0.4, 4, face);
     panel(b, badge, px, PYLON.h + 2.9, fz, 5.8, 5.8, face);
-    panel(b, show, px, PYLON.h - 12.5, fz, PYLON.w - 0.8, 15, face);
-    panel(b, show2, px, PYLON.h - 27.5, fz, PYLON.w - 0.8, 13, face);
+    upper.face(px, PYLON.h - 12.5, fz, face);
+    lower.face(px, PYLON.h - 27.5, fz, face);
   }
   if (!near(PYLON.x, PYLON.z, ROADS, 3.6 + PYLON.w / 2)) b.collider(px - PYLON.w / 2, px + PYLON.w / 2, pz - 1, pz + 1, 0, PYLON.h, true);
   glow.line(new THREE.Vector3(px - PYLON.w / 2, PYLON.h + 0.2, pz), new THREE.Vector3(px + PYLON.w / 2, PYLON.h + 0.2, pz), new THREE.Color(0xffd48a));

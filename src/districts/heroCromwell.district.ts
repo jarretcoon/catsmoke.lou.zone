@@ -9,9 +9,11 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { GARAGE, HOTEL, ORIGIN, ROADS, SITE } from './heroCromwellPlan.ts';
-import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows, within } from './rowKit.ts';
+import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, shopfront, soffit, windows, within } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 
 const BASE_H = 10;
 const ROOF = 44;
@@ -46,8 +48,8 @@ export function southmost(x0: number, x1: number): number {
 }
 
 /** The gold wall's picture: a rose crest in a ring over the name, inside a thin frame. */
-function crest(g: Ctx): void {
-  g.fillStyle = '#c99a2e';
+function crest(g: Ctx, night = false): void {
+  g.fillStyle = night ? '#3f2a08' : '#a87c1e';
   g.fillRect(0, 0, 512, 512);
   g.strokeStyle = '#fff0c8';
   g.lineWidth = 8;
@@ -99,11 +101,20 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
 
   // the gold wall on both faces of the Strip corner
   const art = picture(b, 512, 512, crest, false);
-  const badge = lit(b, { map: art, emissiveMap: art, roughness: 0.4, metalness: 0.3 }, 0.12, 0.95);
+  // the wall is lit by its lamps, softly: the name on it is what shines
+  const lamps = picture(b, 512, 512, (g) => crest(g, true), false);
+  const badge = lit(b, { map: art, emissiveMap: lamps, roughness: 0.4, metalness: 0.3 }, 0.12, 0.85);
   panel(b, badge, x(westmost(-34, -8) - 0.6), 26, z(-21), 27, 27, WEST);
   panel(b, badge, x(35), 26, z(southmost(22, 48) + 0.6), 26, 27, SOUTH);
   // the show screen along the top of the Strip face
-  panel(b, screen(b, '#0a4a7a', '#19b0a8', 'CATHEDRAL ROSE', 'NOW OPEN'), x(westmost(-38, -4) - 1.5), ROOF - 3.2, z(-21), 34, 5.4, WEST);
+  led(b, {
+    w: 34, h: 5.4, px: 26, hold: 7,
+    pages: [
+      show({ bg: ['#7a1f46', '#26081a'], art: 'bloom', ink: '#ff8fb8', head: ['THE VANDERPUMP HOTEL'], sub: 'ON THE CORNER OF FLAMINGO', color: '#ffe6c0', font: SERIF, move: 'sparkle', change: 'wipe' }),
+      show({ bg: ['#0a5a8a', '#073048'], art: 'pool', ink: '#0d3a2c', head: ['SOLEIA'], sub: 'ROOFTOP POOL', font: SERIF, move: 'water', change: 'push' }),
+      show({ bg: ['#4a2a10', '#160a04'], art: 'cocktail', ink: '#ffe6c0', head: ['THE LOUNGE'], sub: 'COCKTAILS', color: '#ffd98a', font: SERIF, move: 'drift', change: 'iris' }),
+    ],
+  }).face(x(westmost(-38, -4) - 1.5), ROOF - 3.2, z(-21), WEST);
   // the round drum that turns the north-west corner at the top
   const drum = windows(b, { wall: '#e6d2a0', night: '#b9892c', glass: '#3a4150', room: '#fff0c4', cols: 16, rows: 4, w: 0.55, h: 0.66 }, 0.95);
   const c = { x: westmost(-44, -40) + 6.5, z: -42 };
@@ -145,7 +156,7 @@ function* deck(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   adopt(b, mg.flush(b));
   // the name standing on the roof edge to the south and the west
-  const name = lettering(b, 'THE VANDERPUMP HOTEL', 46, 4.4, { color: '#ffe9b0', font: 'bold 100px Georgia, serif', night: 1.45, day: 0.45 });
+  const name = lettering(b, 'THE VANDERPUMP HOTEL', 46, 4.4, { color: '#ffd98a', font: 'bold 100px Georgia, serif', night: 0.9, day: 0.45 });
   panel(b, name, x(75), top + 2.2, z(southmost(52, 98) - 0.5), 46, 4.4, SOUTH);
   panel(b, name, x(westmost(-30, -12) + 1), top + 1.7, z(-21), 30, 3.4, WEST);
   b.light(0xffc060, 90, 70, x(-6), 8, z(-6), 0);

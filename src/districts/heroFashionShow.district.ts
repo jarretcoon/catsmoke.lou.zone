@@ -11,6 +11,9 @@ import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { finishLeds, led as ledSign } from './ledBoards.ts';
+import { show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 
 const ID = 'hero-fashionshow';
 const SITE = { x0: 190, x1: 425, z0: -1502, z1: -1195 } as const;
@@ -111,34 +114,29 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     g.fillStyle = night ? '#000000' : '#4a4e52';
     for (let y = 0; y < 128; y += 16) g.fillRect(0, y, 64, 3);
   }, 1, 0.45);
-  const art = (g: Ctx) => {
-    const grad = g.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#12a8d8');
-    grad.addColorStop(1, '#1c2c8c');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 512, 256);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    for (const x of [128, 384]) {
-      g.fillStyle = '#ffe060';
-      g.font = 'bold 40px Arial';
-      g.fillText('NEW', x, 54);
-      g.fillText('SEASON', x, 96);
-      // a dress on a form
-      g.fillStyle = '#ff4f8a';
-      g.beginPath();
-      g.moveTo(x - 14, 128);
-      g.lineTo(x + 14, 128);
-      g.lineTo(x + 8, 160);
-      g.lineTo(x + 38, 232);
-      g.lineTo(x - 38, 232);
-      g.lineTo(x - 8, 160);
-      g.closePath();
-      g.fill();
-    }
-  };
-  const video = picture(b, 512, 256, art);
-  const screen = mat(b, { map: video, emissiveMap: video, emissive: 0xffffff, roughness: 0.4 }, 0.95);
+  // the screens go right round: every page is painted twice, so that one is in sight from any side
+  const twice = (p: LedPage): LedPage => ({
+    ...p,
+    paint: (g, w, h) => {
+      for (const at of [0, w / 2]) {
+        g.save();
+        g.translate(at, 0);
+        g.beginPath();
+        g.rect(0, 0, w / 2, h);
+        g.clip();
+        p.paint(g, w / 2, h);
+        g.restore();
+      }
+    },
+  });
+  const screens = ledSign(b, {
+    w: 31.4, h: 17, px: 20, hold: 6,
+    pages: [
+      show({ bg: ['#12a8d8', '#1c2c8c'], art: 'fashion', ink: '#ff4f8a', head: ['NEW', 'SEASON'], move: 'flow', change: 'push' }),
+      show({ bg: ['#c81e5a', '#3a0620'], art: 'dancers', ink: '#ffd0a0', head: ['RUNWAY', 'SHOWS'], sub: 'INSIDE', move: 'rays', change: 'blinds' }),
+      show({ bg: ['#f0a020', '#8a2a10'], art: 'bloom', ink: '#fff0c0', head: ['FASHION', 'SHOW'], sub: 'OVER 250 SHOPS', move: 'sparkle', change: 'wipe' }),
+    ].map(twice),
+  });
   const lattice = mat(b, { color: 0x5a5e64, roughness: 0.6, metalness: 0.5 }, 0, true);
   MASTS.forEach(([wx, wz], m) => {
     const x = wx - ORIGIN.x;
@@ -151,7 +149,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     c.put(shaft, steel);
     const wrap = new THREE.CylinderGeometry(5, 5, 17, 16, 1, true);
     wrap.translate(x, 16.5, z);
-    c.put(wrap, screen);
+    screens.on(wrap);
     const corners: [number, number][] = [[-3.5, -3.5], [3.5, -3.5], [3.5, 3.5], [-3.5, 3.5]];
     corners.forEach(([dx, dz], i) => {
       const [nx, nz] = corners[(i + 1) % 4];
@@ -194,6 +192,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   }
   adopt(b, palms.flush(b));
   for (const [wx, wz] of MASTS) b.light(0xffc878, 45, 55, wx - ORIGIN.x + 8, 10, wz - ORIGIN.z + 3, 0.05);
+  yield* finishLeds(b);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one district. */

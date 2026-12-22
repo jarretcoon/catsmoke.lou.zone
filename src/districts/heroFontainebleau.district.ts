@@ -9,9 +9,11 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { GARAGE, ORIGIN, PODIUM, ROADS, SITE, TOWER } from './heroFontainebleauPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 
 const BASE_H = 28;
 export const TOWER_H = 224;
@@ -105,13 +107,26 @@ function* sidewalk(b: DistrictBuilder, glow: Glow): Generator<string> {
   const pz = z(PYLON.z);
   const post = mesh(b, new THREE.BoxGeometry(PYLON.w, PYLON.h, 2.4), frame, px, PYLON.h / 2, pz);
   post.rotation.y = turn;
-  const art = screen(b, '#0a2a8a', '#2fd0e8', 'LIV', 'LAS VEGAS');
-  const tao = screen(b, '#1a0a3a', '#7a3cf0', 'LIV BEACH', 'FONTAINEBLEAU');
+  const upper = led(b, {
+    w: PYLON.w - 1, h: 27, px: 20, hold: 7,
+    pages: [
+      show({ bg: ['#0a2a8a', '#050a2a'], art: 'ball', ink: '#6ad8ff', head: ['LIV'], sub: 'LAS VEGAS', move: 'bars', change: 'blocks' }),
+      show({ bg: ['#0f7f9a', '#0a2a4a'], art: 'pool', ink: '#0b3a30', head: ['LIV BEACH'], sub: 'DAYCLUB', move: 'water', change: 'rise' }),
+      show({ bg: ['#123060', '#04081a'], art: 'singer', ink: '#a8d8ff', head: ['BLEAULIVE', 'THEATER'], move: 'rays', change: 'doors' }),
+    ],
+  });
+  const lower = led(b, {
+    w: PYLON.w - 1, h: 18, px: 20, hold: 6,
+    pages: [
+      show({ bg: ['#1a0a3a', '#4a1f9a'], art: 'bloom', ink: '#c8a0ff', head: ['FONTAINEBLEAU'], sub: 'LAS VEGAS', font: SERIF, move: 'flow', change: 'fade' }),
+      show({ bg: ['#5a1210', '#160404'], art: 'plate', head: ['DINE'], sub: 'RESTAURANTS AND BARS', font: SERIF, move: 'drift', change: 'wipe' }),
+    ],
+  });
   for (const s of [0, Math.PI]) {
     const nx = Math.sin(turn + s) * 1.35;
     const nz = Math.cos(turn + s) * 1.35;
-    panel(b, art, px + nx, PYLON.h - 15, pz + nz, PYLON.w - 1, 27, turn + s);
-    panel(b, tao, px + nx, PYLON.h - 40, pz + nz, PYLON.w - 1, 18, turn + s);
+    upper.face(px + nx, PYLON.h - 15, pz + nz, turn + s);
+    lower.face(px + nx, PYLON.h - 40, pz + nz, turn + s);
   }
   if (!near(PYLON.x, PYLON.z, ROADS, 3.6 + PYLON.w / 2)) b.collider(px - 4, px + 4, pz - 4, pz + 4, 0, PYLON.h, true);
   b.light(0x60a0ff, 90, 70, px - 6, 14, pz, 0);

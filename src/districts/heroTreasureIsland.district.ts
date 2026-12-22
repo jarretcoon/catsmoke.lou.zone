@@ -10,6 +10,9 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { CASINO_ID, CASINO_M, COVE_IDS, COVE_M, TOWER_ID, TOWER_M } from './heroTreasureIslandFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { finishLeds, led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
+import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 
 const ID = 'hero-treasureisland';
 const SITE = { x0: -30, x1: 262, z0: -1166, z1: -972 } as const;
@@ -228,14 +231,8 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     g.quadraticCurveTo(128, 214, 42, 190);
     g.closePath();
     g.fill();
-    g.font = 'bold 190px Georgia, serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.lineWidth = 16;
-    g.strokeStyle = night ? '#70e8ff' : '#38b8d0';
-    g.strokeText('ti', 128, 108);
-    g.fillStyle = night ? '#ff4a3a' : '#8a1c1c';
-    g.fillText('ti', 128, 108);
     for (const [text, top, size] of [['TREASURE ISLAND', 214, 25], ['FREE PARKING', 266, 28]] as const) {
       g.fillStyle = '#181410';
       g.fillRect(8, top, 240, 44);
@@ -247,12 +244,29 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
   const face = mat(b, { map: picture(b, 256, 320, shield(false)), emissiveMap: picture(b, 256, 320, shield(true)), emissive: 0xffffff, alphaTest: 0.3, roughness: 0.5 }, 0.9, true);
   const mx = 199 - ORIGIN.x;
   const mz = -1008 - ORIGIN.z;
+  // the two letters are solid, white with a blue neon edge; the screen hangs under the shield
+  const white = letterFace(b, { color: 0xf4f2ea, glow: 0xfff6e4, night: 0.8 });
+  const blue = letterFace(b, { color: 0x2f8fd8, glow: 0x2a8cff, night: 0.9 });
+  const screen = led(b, {
+    w: 11, h: 7.6, px: 28, hold: 7,
+    pages: [
+      show({ bg: ['#3a1470', '#0e0420'], art: 'acrobat', ink: '#ffcf6a', head: ['MYST\u00c8RE'], sub: 'CIRQUE DU SOLEIL', color: '#ffe6b0', font: SERIF, move: 'sparkle', change: 'iris' }),
+      show({ bg: ['#0f6f4a', '#04201a'], art: 'cocktail', head: ["SE\u00d1OR", "FROG'S"], move: 'water', change: 'push' }),
+      show({ bg: ['#8a1c1c', '#200505'], art: 'cards', head: ['TREASURE', 'ISLAND'], sub: 'FREE PARKING', color: '#ffd66a', font: SERIF, move: 'rays', change: 'doors' }),
+    ],
+  });
   for (const turn of [Math.PI / 4, (Math.PI * 5) / 4]) {
     const board = new THREE.Mesh(b.res.geometry(new THREE.PlaneGeometry(14, 17.5)), face);
     board.position.set(mx + Math.sin(turn) * 0.3, 21, mz + Math.cos(turn) * 0.3);
     board.rotation.y = turn;
     b.add(board);
+    hang(b, placed(solidWords('ti', '900 #px Georgia, serif', 7.6, 8.2, 0.9), mx + Math.sin(turn) * 0.35, 23.9, mz + Math.cos(turn) * 0.35, turn), white, blue);
+    screen.face(mx + Math.sin(turn) * 0.68, 8.4, mz + Math.cos(turn) * 0.68, turn);
   }
+  const frame = new THREE.Mesh(b.res.geometry(new THREE.BoxGeometry(11.6, 8.2, 1.2)), flat);
+  frame.position.set(mx, 8.4, mz);
+  frame.rotation.y = Math.PI / 4;
+  b.add(frame);
   const post = new THREE.Mesh(b.res.geometry(new THREE.BoxGeometry(2.4, 13, 0.5)), flat);
   post.position.set(mx, 6.5, mz);
   post.rotation.y = Math.PI / 4;
@@ -260,6 +274,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
   b.collider(mx - 1, mx + 1, mz - 1, mz + 1, 0, 13, true);
   b.light(0xffc878, 30, 50, mx + 3, 8, mz + 3, 0.1);
   b.light(0xffc878, 30, 50, 215 - ORIGIN.x, 7, -1085 - ORIGIN.z, 0.1);
+  yield* finishLeds(b);
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one district. */

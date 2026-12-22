@@ -6,6 +6,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, board, canvasTexture, glowing, rect, roof, solid, spans, words } from './heroNynyKit.ts';
 import type { Pt } from './heroNynyKit.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 
 interface Front {
   z0: number;
@@ -432,6 +434,22 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
       spike.rotation.z = a - Math.PI / 2;
       b.add(spike, x + 2.5 + Math.cos(a) * 5, y0 + 57 + Math.sin(a) * 5, z);
     }
+    // two screens, one over the other (the hotel's Cirque show closed in September 2026, so it is not on them)
+    const upper = led(b, {
+      w: 15.4, h: 11.4, px: 26, hold: 7,
+      pages: [
+        show({ bg: ['#0f3f8a', '#06122c'], art: 'coaster', ink: '#ff5a3c', head: ['THE BIG APPLE', 'COASTER'], move: 'flow', change: 'push' }),
+        show({ bg: ['#5a2c14', '#1c0c05'], art: 'bloom', ink: '#ffcf8a', head: ["HERSHEY'S", 'CHOCOLATE WORLD'], color: '#fff0dc', move: 'sparkle', change: 'iris' }),
+        show({ bg: ['#0f5a34', '#04180e'], art: 'guitar', ink: '#ffd23c', head: ['NINE FINE', 'IRISHMEN'], sub: 'LIVE MUSIC NIGHTLY', font: SERIF, move: 'rays', change: 'doors' }),
+      ],
+    });
+    const lower = led(b, {
+      w: 15.4, h: 10, px: 26, hold: 6,
+      pages: [
+        show({ bg: ['#7c1030', '#240410'], art: 'cocktail', head: ['THE BAR AT', 'TIMES SQUARE'], sub: 'DUELING PIANOS', move: 'bars', change: 'blinds' }),
+        show({ bg: ['#123a7a', '#050f24'], art: 'crown', ink: '#7fe0c0', head: ['NEW YORK-', 'NEW YORK'], sub: 'LAS VEGAS', font: SERIF, move: 'drift', change: 'wipe' }),
+      ],
+    });
     for (const [dz, ry] of [
       [0.85, 0],
       [-0.85, Math.PI],
@@ -460,31 +478,13 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
             c.fillRect(i + 5, h / 2 - 3, 6, 6);
           }
         },
-        1.25,
+        0.9,
       );
       yield 'marquee name';
       // the panels hang in front of the two legs (1.2 m each side of the middle), or the legs cover their ends
       const front = z + Math.sign(dz) * 1.27;
-      board(b, 15.4, 11.4, x, y0 + 32.6, front, ry, 18, (c, w, h) => {
-        const g = c.createLinearGradient(0, 0, w, h);
-        g.addColorStop(0, '#7c1030');
-        g.addColorStop(1, '#2a0a4a');
-        c.fillStyle = g;
-        c.fillRect(0, 0, w, h);
-        words(c, 'CIRQUE DU SOLEIL', w / 2, h * 0.2, w * 0.86, h * 0.14, '#px Georgia, serif', '#f4e9ff');
-        words(c, 'MAD APPLE', w / 2, h * 0.52, w * 0.9, h * 0.34, 'bold #px Georgia, serif', '#ffd34a');
-        words(c, 'NEW YORK-NEW YORK THEATER', w / 2, h * 0.82, w * 0.86, h * 0.1, 'bold #px Arial, sans-serif', '#fff');
-      }, 1.15);
-      yield 'marquee show';
-      board(b, 15.4, 10, x, y0 + 20.4, front, ry, 18, (c, w, h) => {
-        c.fillStyle = '#0b2a57';
-        c.fillRect(0, 0, w, h);
-        words(c, 'THE BIG APPLE', w / 2, h * 0.3, w * 0.9, h * 0.24, 'bold #px Arial Black, sans-serif', '#fff');
-        words(c, 'COASTER', w / 2, h * 0.62, w * 0.9, h * 0.34, 'bold #px Arial Black, sans-serif', '#ff5a3c');
-        c.fillStyle = '#ffd34a';
-        c.fillRect(w * 0.08, h * 0.82, w * 0.84, h * 0.06);
-      }, 1.15);
-      yield 'marquee coaster';
+      upper.face(x, y0 + 32.6, front, ry);
+      lower.face(x, y0 + 20.4, front, ry);
       board(b, 18.2, 2.7, x, y0 + 9.5, z + Math.sign(dz) * 1.29, ry, 20, (c, w, h) => {
         c.fillStyle = '#0c0a08';
         c.fillRect(0, 0, w, h);
