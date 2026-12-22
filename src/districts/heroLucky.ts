@@ -77,6 +77,8 @@ class Mesher {
   nor: number[] = [];
   uv: number[] = [];
   col: number[] = [];
+  /** Set when corners are shared (the tubes); otherwise every three make a triangle. */
+  index: number[] = [];
   tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ta: Pt, tb: Pt, tc: Pt, n?: THREE.Vector3, color?: THREE.Color): void {
     const face = n ?? new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
     for (const [p, t] of [[a, ta], [b, tb], [c, tc]] as Array<[THREE.Vector3, Pt]>) {
@@ -92,6 +94,7 @@ class Mesher {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     if (this.col.length) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    if (this.index.length) g.setIndex(this.index);
     g.computeBoundingSphere();
     return g;
   }
@@ -128,26 +131,29 @@ function prism(face: Mesher, side: Mesher, outline: Pt[], holes: Pt[][], z0: num
   }
 }
 
-/** A glass tube along a path: five sides, no ends. */
+/** A glass tube along a path: four sides, no ends, each corner shared by the triangles that meet there. */
 function tube(out: Mesher, pts: THREE.Vector3[], r: number): void {
   const path = pts.filter((p, i) => i === 0 || p.distanceToSquared(pts[i - 1]) > 0.0016);
   if (path.length < 2) return;
   const SIDES = 4;
   const up = new THREE.Vector3(0, 0, 1);
-  const rings = path.map((p, i) => {
+  const first = out.pos.length / 3;
+  path.forEach((p, i) => {
     const t = new THREE.Vector3().subVectors(path[Math.min(i + 1, path.length - 1)], path[Math.max(i - 1, 0)]).normalize();
-    const a = new THREE.Vector3().crossVectors(up, t).normalize().multiplyScalar(r);
-    const c = new THREE.Vector3().crossVectors(t, a).normalize().multiplyScalar(r);
-    return Array.from({ length: SIDES }, (_, s) => {
+    const a = new THREE.Vector3().crossVectors(up, t).normalize();
+    const c = new THREE.Vector3().crossVectors(t, a).normalize();
+    for (let s = 0; s < SIDES; s++) {
       const k = (s / SIDES) * Math.PI * 2;
-      return p.clone().addScaledVector(a, Math.cos(k)).addScaledVector(c, Math.sin(k));
-    });
+      const n = a.clone().multiplyScalar(Math.cos(k)).addScaledVector(c, Math.sin(k));
+      out.pos.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
+      out.nor.push(n.x, n.y, n.z);
+      out.uv.push(0, 0);
+    }
   });
   for (let i = 0; i + 1 < path.length; i++) {
     for (let s = 0; s < SIDES; s++) {
-      const n = (s + 1) % SIDES;
-      out.tri(rings[i][s], rings[i + 1][s], rings[i + 1][n], NO_UV, NO_UV, NO_UV);
-      out.tri(rings[i][s], rings[i + 1][n], rings[i][n], NO_UV, NO_UV, NO_UV);
+      const [p, q] = [first + i * SIDES + s, first + i * SIDES + ((s + 1) % SIDES)];
+      out.index.push(p, p + SIDES, q + SIDES, p, q + SIDES, q);
     }
   }
 }
