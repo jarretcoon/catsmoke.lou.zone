@@ -179,7 +179,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
     for (const l of medianLawns(palms)) {
       const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08);
+      g.scale(l.len / 2, 0.2, 0.95 + (l.seed % 5) * 0.08);
       g.rotateY(-Math.atan2(l.tz, l.tx));
       g.translate(l.x, 0.1, l.z);
       mg.add(g, turf, false);
