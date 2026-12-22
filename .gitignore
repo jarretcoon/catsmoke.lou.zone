@@ -16,3 +16,4 @@ blender/*.blend
 blender/preview.png
 lab-out*/
 likeness-out*/
+build-info/
