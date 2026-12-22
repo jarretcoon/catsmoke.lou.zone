@@ -28,7 +28,7 @@ test('the title screen links each map to the other, and never sends a phone to t
 test('the title note says what the real-size map has and has not, in a line', () => {
   const { note } = mapSwitch('?map=real', false);
   assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
-  assert.match(note, /No bus yet/);
+  assert.match(note, /The Deuce and cabs run\./);
   assert.match(note, /still being built/);
   assert.match(note, /Some casinos, shops, food, rides and missions are open/);
   for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `the note says it is open: ${id}`);
@@ -88,10 +88,11 @@ test('the doors on the map stand at insides that exist, and the place text leads
     assert.ok(d.x > b.minX - 2 && d.x < b.maxX + 2 && d.z > b.minZ - 2 && d.z < b.maxZ + 2, `${d.inside}: its door is at it`);
     assert.ok(d.name.length > 3 && d.name.length < 26, d.name);
   }
-  for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.equal(DOORS.filter((d) => d.inside === id).length, 1, id);
+  for (const i of INSIDES) assert.equal(DOORS.filter((d) => d.inside === i.id).length, 1, `${i.id} has one door on the maps`);
   const [x, z] = placeFor('?at=bellagio').lou;
-  assert.equal(doorHint(x, z), 'Bellagio door 290 yd west');
-  assert.equal(doorHint(...placeFor('?at=cosmopolitan').lou), 'ABC Store 40 yd southeast');
+  assert.equal(doorHint(x, z), 'Paris door 80 yd north');
+  assert.equal(doorHint(-150, 323), 'Bellagio door 120 yd west');
+  assert.equal(doorHint(...placeFor('?at=cosmopolitan').lou), 'Planet Hollywood door 40 yd northeast');
   assert.equal(doorHint(-255, 323), '', 'he is there');
   assert.equal(doorHint(-7, 3664), '', 'nothing near');
   assert.equal(doorMarkers([]).length, DOORS.length);

@@ -38,6 +38,8 @@ test('the doors they send Lou to are the doors of the insides', () => {
   const off = ([x, z], b) => Math.hypot(Math.max(b.minX - x, 0, x - b.maxX), Math.max(b.minZ - z, 0, z - b.maxZ));
   assert.ok(off(PLACES.abcMiracleMile, by('inside-abc-miracle-mile')) < 3);
   assert.ok(off(PLACES.innOutLinq, by('inside-innout-linq')) < 5);
+  assert.ok(off(PLACES.slotsAFun, by('inside-slots')) < 3);
+  assert.equal(off(PLACES.vipHost, by('inside-cosmo')), 0, 'the VIP host stands inside');
 });
 
 test('the words are short and without long dashes', () => {

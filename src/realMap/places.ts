@@ -28,13 +28,13 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. No bus yet.'
+      ? 'The new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. The Deuce and cabs run.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
 
 /** Goals (src/goals.ts) whose place or ride is not on the real map yet. Take one out when what it needs is there. */
-const GOALS_NOT_YET: ReadonlySet<string> = new Set(['deuce', 'gondola', 'high-roller', 'drip', 'vip']);
+const GOALS_NOT_YET: ReadonlySet<string> = new Set(['deuce']);
 
 /** Can goal `id` be done on the map in use? The tracker never sends Lou to something that is not there. */
 export function goalPossible(id: string, search: string): boolean {

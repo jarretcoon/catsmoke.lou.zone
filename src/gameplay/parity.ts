@@ -1,16 +1,19 @@
 // How much of the game the true-size map has so far (check builds only: `__game.realMapCounts()`).
 //
-// Every district that loads only close by (`near`: the insides of buildings, the people of a block) is built once by itself, never shown, and what it brings
-// is counted: what Lou can use there, and what looks usable and is not. checks/real-map.json holds the numbers; the check fails when one of them goes down.
+// Every district that brings something to do (the insides of buildings, the people and stores of a block, the hand-built landmarks) is built once by itself,
+// never shown, and what it brings is counted: what Lou can use there, and what looks usable and is not. checks/real-map.json holds the numbers; the check
+// fails when one of them goes down. `vertices` is only told for what loads close by; what the landmarks cost is in the check's own numbers. The pools, ponds
+// and canals of the map are in no district (realMap/water.ts): they are counted from their data, as the place 'map-water'.
 import { moveCat } from '../catPhysics';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictHostApi } from '../streaming/districtHost.ts';
+import { loadWaterData } from '../realMap/water.ts';
 import { createRegistry } from '../streaming/registry.ts';
 import type { DistrictDef } from '../streaming/registry.ts';
 import { allStools, stoolAt } from '../world/seats';
 import { usableReport } from '../world/usable';
 
-const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] }>('../districts/{inside,street}*.district.ts');
+const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside,street,hero}*.district.ts');
 
 /** What one district brings. `dead`: things that look usable there and do not work. `vertices` is its cost. */
 export type PlaceCounts = Record<'shops' | 'games' | 'seats' | 'stools' | 'rides' | 'restaurants' | 'cigarettes' | 'water' | 'people' | 'performers' | 'guards' | 'props' | 'usable' | 'dead' | 'vertices', number>;
@@ -46,17 +49,21 @@ function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCoun
 
 export async function realMapCounts(host: Pick<DistrictHostApi, 'buildDetached' | 'abort'>): Promise<RealMapCounts> {
   const registry = createRegistry<DistrictBuilder>();
-  for (const key of Object.keys(MODULES).sort()) (await MODULES[key]()).register(registry);
+  for (const key of Object.keys(MODULES).sort()) await (await MODULES[key]()).register(registry);
   const out: RealMapCounts = { places: {}, dead: [] };
-  const near: DistrictDef<DistrictBuilder>[] = registry.all().filter((d) => d.near);
-  for (const def of near.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+  const all: DistrictDef<DistrictBuilder>[] = [...registry.all()];
+  for (const def of all.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const stools = allStools().length;
     const b = host.buildDetached(def);
     try {
-      out.places[def.id] = count(b, stools, def.id, out.dead);
+      const c = count(b, stools, def.id, out.dead);
+      if (!def.near) c.vertices = 0;
+      if (def.near || Object.values(c).some((n) => n > 0)) out.places[def.id] = c;
     } finally {
       host.abort(def, b);
     }
   }
+  const none = { shops: 0, games: 0, seats: 0, stools: 0, rides: 0, restaurants: 0, cigarettes: 0, people: 0, performers: 0, guards: 0, props: 0, usable: 0, dead: 0, vertices: 0 };
+  out.places['map-water'] = { ...none, water: (await loadWaterData()).bodies.length };
   return out;
 }
