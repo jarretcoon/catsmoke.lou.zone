@@ -33,6 +33,8 @@ function faces(ring: readonly Pt[]): Face[] {
 export const clubSide = (a: Pt, c: Pt): boolean => Math.min(a[1], c[1]) > -1930 && Math.min(a[0], c[0]) > 530 && Math.max(a[0], c[0]) < 642;
 /** The bay between them and the shops. */
 const bay = (f: Face): boolean => Math.min(f.a[0], f.c[0]) > 650 && Math.min(f.a[1], f.c[1]) > -1973;
+/** Glass goes on past the end of the nightclub's screen, up to that bay. */
+const BESIDE: readonly [Pt, Pt] = [[640.66, -1906.3], [641.36, -1926.4]];
 /** Sides a walker sees from the Boulevard, Resorts World Drive or the way in. */
 const street = (f: Face): boolean => f.n[0] > 0.3 || (f.n[1] > 0.6 && Math.max(f.a[1], f.c[1]) > -2070);
 
@@ -109,7 +111,6 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
   b.nightGlow(m, 0.02, 0.8);
 
   const walls = new Pile();
-  const plain = new Pile();
   const shelf = new Pile();
   const fins = new Pile();
   const glass = new Skin({ wall: '#e6d8bc', glass: '#4a4036', trim: '#2a2622', pattern: 'curtain', bayW: 2.2, floorH: 2.9, lit: 0.55, light: '#ffc888', rough: 0.35 });
@@ -126,7 +127,12 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
       const uv = g.getAttribute('uv');
       for (let i = 0; i < uv.count; i++) uv.setX(i, bays ? (uv.getX(i) * bays) / 3 : uv.getX(i) * 0.02 - 0.01);
       walls.add(g, mid[0], y0 + HIGH / 2, mid[1], 0, turn);
-    } else plain.add(g, mid[0], y0 + HIGH / 2, mid[1], 0, turn);
+    } else {
+      // slabs from foot to top, no shop windows: the wall behind the nightclub's screen and on to the west of it
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * f.len) / TILE, 0.45 + uv.getY(i) * 0.47);
+      walls.add(g, mid[0], y0 + HIGH / 2, mid[1], 0, turn);
+    }
     if (club) continue;
     if (bay(f)) {
       if (f.len > 1.5) glass.wall([f.a[0] + f.n[0] * 0.15, f.a[1] + f.n[1] * 0.15], [f.c[0] + f.n[0] * 0.15, f.c[1] + f.n[1] * 0.15], f.n[0], f.n[1], y0 + 7.4, y0 + 17.6, undefined, y0 + 7.4);
@@ -150,8 +156,12 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
       fins.add(new THREE.BoxGeometry(0.22, hi - lo, 0.7), x + f.n[0] * 0.33, y0 + (lo + hi) / 2, z + f.n[1] * 0.33, 0, turn);
     }
   }
+  {
+    const [p, q] = BESIDE;
+    glass.wall([p[0] + 0.15, p[1]], [q[0] + 0.15, q[1]], 1, 0, y0 + 5.2, y0 + 20.4, undefined, y0 + 5.2);
+    for (const y of [4.9, 20.7]) shelf.add(new THREE.BoxGeometry(0.9, 0.6, p[1] - q[1] + 0.6), (p[0] + q[0]) / 2 + 0.4, y0 + y, (p[1] + q[1]) / 2);
+  }
   walls.mesh(b, m);
-  plain.mesh(b, glowing(b, 0xd6ccba, 0x4a4032, 0.3));
   shelf.mesh(b, glowing(b, 0xcfc4b0, 0x8a744e, 0.3));
   fins.mesh(b, solid(b, 0x8d7f6e, 0.7));
   glass.mesh(b);

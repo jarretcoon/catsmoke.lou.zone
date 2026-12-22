@@ -10,10 +10,13 @@ import { Pile, glowing, solid } from './heroNynyKit.ts';
 import { finishLeds, led } from './ledBoards.ts';
 import type { Ctx, LedPage } from './ledBoards.ts';
 import { ART, type } from './ledArt.ts';
+import { promenadeSide } from './heroCategory10Promenade.ts';
 import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 import { mat, picture } from './mandalayHeroKit.ts';
 import { CATEGORY10_DOOR, CORNER, EAST, HURRICANE_BAR, INNER, SOUTH, WALK } from './heroCategory10Facts.ts';
 import type { Pt } from './heroCategory10Facts.ts';
+import { standers } from './standers.ts';
+import type { Stander } from './standers.ts';
 
 const TOP = 12;
 const RIBBON = [9.35, 11.95] as const;
@@ -254,14 +257,16 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
     const [x, y, z] = f.at((s0 + s1) / 2, (y0 + y1) / 2, (o0 + o1) / 2);
     pile.add(new THREE.BoxGeometry(s1 - s0, y1 - y0, o1 - o0), x - origin.x, y, z - origin.z, 0, f.turn);
   };
+  // flat pieces, one mesh to a paint however many there are
+  const sheets = new Map<THREE.Material, Pile>();
   const flat = (f: Side, m: THREE.Material, s0: number, s1: number, y0: number, y1: number, out: number, uv: readonly [number, number, number, number] = [0, 0, 1, 1]): void => {
     const g = new THREE.PlaneGeometry(s1 - s0, y1 - y0);
     const t = g.getAttribute('uv');
     for (let i = 0; i < t.count; i++) t.setXY(i, uv[0] + t.getX(i) * (uv[2] - uv[0]), uv[1] + t.getY(i) * (uv[3] - uv[1]));
     const [x, y, z] = f.at((s0 + s1) / 2, (y0 + y1) / 2, out);
-    g.rotateY(f.turn);
-    g.translate(x - origin.x, y, z - origin.z);
-    b.add(new THREE.Mesh(g, m));
+    let pile = sheets.get(m);
+    if (!pile) sheets.set(m, (pile = new Pile()));
+    pile.add(g, x - origin.x, y, z - origin.z, 0, f.turn);
   };
   const local = (f: Side, s: number, y: number, out: number): THREE.Vector3 => {
     const [x, yy, z] = f.at(s, y, out);
@@ -442,6 +447,15 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
   const sails = new THREE.Mesh(cloth, sail);
   sails.castShadow = true;
   b.add(sails);
+  // people at the rail over the Boulevard
+  const spots: readonly (readonly [number, number, Stander['pose']])[] = [
+    [1.6, 0, 'photo'], [2.7, 0.8, 'talk'], [3.6, -0.8, 'sip'], [6.8, 0, 'lean'], [8.2, 0.3, 'gawk'], [11.4, 1, 'talk'], [12.3, -1, 'talk'],
+    [15.6, 0, 'film'], [18.9, 0.5, 'cheer'], [19.8, -0.4, 'sip'], [23.4, 0, 'lean'], [24.4, 0.9, 'sip'], [28.7, -0.5, 'wave'], [30.2, 0.2, 'gawk'],
+  ];
+  standers(b, 'eye-west', spots.map(([u, turned, pose]) => {
+    const p = local(west, u, TOP, -1.35);
+    return { x: p.x, y: p.y, z: p.z, yaw: west.turn + turned, pose };
+  }));
   // the rail over the ribbon
   for (const y of [12.75, 13.15]) for (let i = 1; i < posts.length; i++) M.bar(posts[i - 1].clone().setY(y), posts[i].clone().setY(y), 0.05, 4);
   yield 'category 10 terrace';
@@ -484,14 +498,13 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
   box(M, north, s - w / 2 - 0.15, s + w / 2 + 0.15, 0.92, 1.05, 0.3, 0.95);
   box(D, north, s - w / 2 - 0.15, s + w / 2 + 0.15, 0, 0.92, 0.3, 0.6);
   for (const x of [s - w / 2, s, s + w / 2]) box(M, north, x - 0.07, x + 0.07, 1.05, 3.4, 0.3, 0.42);
-  box(M, north, s - w / 2 - 0.3, s + w / 2 + 0.3, 3.35, 3.5, 0.3, 1.9);
-  box(D, north, s - w / 2 - 0.3, s + w / 2 + 0.3, 3.5, 4.9, 0.3, 0.5);
+  box(M, north, s - w / 2 - 0.3, s + w / 2 + 0.3, 3.35, 3.5, 0.3, 0.7);
   const white = letterFace(b, { color: 0xf6f4ec, glow: 0xfff6e4, night: 0.78, day: 0.2 });
   const gold = letterFace(b, { color: 0xe9b949, glow: 0xffc040, night: 0.85, day: 0.25 });
   const edge = solid(b, 0x0a1a34, 0.6);
   {
-    const p = local(north, s, 4.2, 0.5);
-    hang(b, placed(solidWords('HURRICANE BAR', BLOCK, w, 0.95, 0.14), p.x, p.y, p.z, north.turn), white, edge);
+    const p = local(north, s, 5.4, 0.42);
+    hang(b, placed(solidWords('HURRICANE BAR', BLOCK, w, 0.9, 0.14), p.x, p.y, p.z, north.turn), white, edge);
   }
   b.shopSpots.push({ kind: 'store', position: b.toWorld(HURRICANE_BAR.x - origin.x, 0, HURRICANE_BAR.z - 2 - origin.z), radius: 2.6, label: 'Category 10', catalog: 'category10', hint: 'frozen drinks to go' });
   // the upright sign stands out from the wall by the corner, read from both ways along the Promenade
@@ -510,9 +523,18 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
     const q = [[0.62, 4.3], [1.98, 4.3], [1.98, 11.5], [0.62, 11.5]].map(([o, y]) => local(north, mast - way * 0.32, y, o));
     q.forEach((p, i) => neon.bar(p, q[(i + 1) % 4], 0.05, 5));
   }
+  // a line of the same neon along the band between the floors
+  neon.bar(local(north, 0.6, 6.14, 0.66), local(north, north.len, 6.14, 0.66), 0.045, 5);
   neon.mesh(b, tube);
+  promenadeSide(b, {
+    navy: N, deep: D, metal: M, glass, sail, print: board, turn: north.turn, len: north.len, bar: { s, w },
+    box: (pile, s0, s1, y0, y1, o0, o1) => box(pile, north, s0, s1, y0, y1, o0, o1),
+    flat: (m, s0, s1, y0, y1, out, uv) => flat(north, m, s0, s1, y0, y1, out, uv),
+    at: (u, y, out) => local(north, u, y, out),
+  });
   yield 'category 10 promenade';
 
+  for (const [m, pile] of sheets) pile.mesh(b, m);
   N.mesh(b, navy, true);
   D.mesh(b, deep, true);
   M.mesh(b, metal, true);

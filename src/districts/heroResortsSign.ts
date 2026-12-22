@@ -6,7 +6,8 @@ import { Pile, footprintColliders, glowing, type Pt } from './heroNynyKit.ts';
 import { SERIF, show, type } from './ledArt.ts';
 import { led } from './ledBoards.ts';
 import type { Ctx, LedPage } from './ledBoards.ts';
-import { hang, letterFace, placed, solidWords } from './signLetters.ts';
+import { endPages, clubPages, towerPages } from './heroResortsScreens.ts';
+import { hang, letterFace, placed, solidShape, solidWords } from './signLetters.ts';
 
 export const HAND = "italic 700 #px 'Segoe Script', 'Brush Script MT', cursive";
 
@@ -36,20 +37,31 @@ const PAGES: LedPage[] = [
   show({ bg: ['#8a1a10', '#2a0604'], art: 'plate', ink: '#ffe0a0', head: ['FUHU'], sub: 'ASIAN KITCHEN', move: 'drift', change: 'wipe' }),
 ];
 
-/** What each page fades to at its foot. */
-const FOOT = ['#5a0612', '#c81e7a', '#0a3a6a', '#10041e', '#2a0604'];
-
-/** The giant screen, 420 ft by 330: `g` is the wing's own curve, its uv running over the picture. The casino hides the lowest third from the street, so
- * the pages keep to what is above it. */
+/** The giant screen: `g` is the wing's own curve, its uv running over the picture. */
 export function giantScreen(b: DistrictBuilder, g: THREE.BufferGeometry, wide: number, high: number): void {
-  led(b, { w: wide, h: high, px: 640 / Math.max(wide, high), hold: 8, pages: PAGES.map((p, i): LedPage => ({
-    ...p,
-    paint: (c, w, h) => {
-      p.paint(c, w, h * 0.72);
-      c.fillStyle = FOOT[i];
-      c.fillRect(0, h * 0.72, w, h * 0.28);
-    },
-  })) }).on(g);
+  led(b, { w: wide, h: high, px: 512 / Math.max(wide, high), hold: 8, ahead: 4, pages: towerPages() }).on(g);
+}
+
+/** The screen on the end of the east wing (19,000 sq ft: 53 ft by 358), with the house's round mark over it. (x, z): the middle of the wall. */
+export function endScreen(b: DistrictBuilder, x: number, z: number, y0: number, turn: number): void {
+  const [w, h, y] = [16.2, 109, y0 + 141];
+  const at = (u: number, o: number): [number, number] => [x + Math.cos(turn) * u + Math.sin(turn) * o, z - Math.sin(turn) * u + Math.cos(turn) * o];
+  const box = new Pile();
+  const [bx, bz] = at(0, 0.2);
+  box.add(new THREE.BoxGeometry(w + 0.8, h + 0.8, 0.5), bx, y, bz, 0, turn);
+  const [rx, rz] = at(0, 0.25);
+  box.add(new THREE.CylinderGeometry(4.6, 4.6, 0.5, 28), rx, y0 + 202.6, rz, Math.PI / 2, turn);
+  box.mesh(b, glowing(b, 0x1c1012, 0x200808, 0.4));
+  const [sx, sz] = at(0, 0.5);
+  led(b, { w, h, px: 5, hold: 8, ahead: 4, pages: endPages(HAND) }).face(sx, y, sz, turn);
+  const [mx, mz] = at(0, 0.5);
+  hang(b, placed(solidShape('rw-mark', 8.6, 8.6, 0.4, (g, cw, ch) => {
+    g.lineWidth = cw * 0.05;
+    g.beginPath();
+    g.arc(cw / 2, ch / 2, cw * 0.46, 0, Math.PI * 2);
+    g.stroke();
+    type(g, 'RW', cw / 2, ch * 0.54, cw * 0.72, ch * 0.56, 'italic 700 #px Georgia, serif', '#000000');
+  }), mx, y0 + 202.6, mz, turn), letterFace(b, { color: 0xffffff, glow: 0xfff4ee, night: 0.88, day: 0.3 }), glowing(b, 0xb8b2b0, 0xffd0c8, 0.2));
 }
 
 /** White names cut from sheet: script or capitals. */
@@ -115,11 +127,11 @@ export function resortsSign(b: DistrictBuilder, y0: number): void {
   }
 }
 
-/** The nightclub's corner of the casino, world: along Resorts World Drive from the west, round the corner, up to the gold entrance. */
-const CLUB: readonly Pt[] = [[552, -1883.94], [639.7, -1879.9], [641.4, -1927.3]];
+/** The nightclub's screen, world: 144 ft of it along Resorts World Drive, round the corner, 80 ft toward the glass bay. Measured on a photograph of
+ * October 2025 whose camera is known (its place and lens are in the file) against the towers and the map's corner. */
+const CLUB: readonly Pt[] = [[595.75, -1881.93], [639.7, -1879.9], [640.55, -1904.3]];
 
-/** The club is wrapped in one long screen, over and under a strip of windows that runs round the corner; its foot is
- * cream stone and the screen, off, is charcoal. */
+/** One picture runs over the whole corner, over and under a strip of windows; its foot is cream stone. */
 export function clubScreen(b: DistrictBuilder, y0: number): void {
   const runs = CLUB.slice(1).map((q, i) => {
     const p = CLUB[i];
@@ -130,10 +142,10 @@ export function clubScreen(b: DistrictBuilder, y0: number): void {
   });
   const O = 0.7;
   const all = runs[0].len + runs[1].len + O * 2;
-  const LOW = 4.2;
-  const HIGH = 21.6;
-  const GLASS: Pt = [12.6, 15.2];
-  const WINDOWS: Pt = [34, all - 14];
+  const LOW = 4.8;
+  const HIGH = 23;
+  const GLASS: Pt = [13.7, 17.3];
+  const WINDOWS: Pt = [13.3, all - 5.6];
   const corner = runs[0].len + O;
   /** A point `s` along the wrap, `o` out from the wall. */
   const at = (s: number, o: number): Pt => {
@@ -167,64 +179,7 @@ export function clubScreen(b: DistrictBuilder, y0: number): void {
     return g;
   };
 
-  const SANS = "900 #px 'Arial Black', 'Segoe UI', sans-serif";
-  // the pages are long and low: the picture runs round the corner, the words stand on either side of it
-  const turn = corner / all;
-  const page = (top: string, foot: string, words: readonly [string, string], color: string, draw: (g: Ctx, w: number, h: number) => void): LedPage['paint'] => (g, w, h) => {
-    const f = g.createLinearGradient(0, 0, 0, h);
-    f.addColorStop(0, top);
-    f.addColorStop(1, foot);
-    g.fillStyle = f;
-    g.fillRect(0, 0, w, h);
-    draw(g, w, h);
-    type(g, words[0], w * turn * 0.5, h * 0.76, w * turn * 0.6, h * 0.34, SANS, color);
-    type(g, words[1], w * (turn + (1 - turn) * 0.5), h * 0.76, w * (1 - turn) * 0.8, h * 0.34, SANS, color);
-  };
-  const waves = (color: string) => (g: Ctx, w: number, h: number): void => {
-    g.strokeStyle = color;
-    for (let k = 0; k < 9; k++) {
-      g.lineWidth = h * (0.012 + 0.006 * (k % 3));
-      g.beginPath();
-      for (let x = 0; x <= w; x += 6) g.lineTo(x, h * (0.1 + k * 0.105) + Math.sin(x * 0.021 + k * 1.3) * h * 0.06 + Math.sin(x * 0.047 + k) * h * 0.03);
-      g.stroke();
-    }
-  };
-  const reef = (g: Ctx, w: number, h: number): void => {
-    // weed and fans standing up from the foot, fish over them
-    for (let i = 0; i < 70; i++) {
-      const x = ((i * 61.8) % 100) / 100 * w;
-      const tall = h * (0.14 + 0.24 * Math.abs(Math.sin(i * 2.4)));
-      g.strokeStyle = ['#2ad0c0', '#e0508a', '#f0a040', '#5a70ff'][i % 4];
-      g.lineWidth = h * 0.02;
-      for (const s of [-1, 0, 1]) {
-        g.beginPath();
-        g.moveTo(x, h);
-        g.quadraticCurveTo(x + s * tall * 0.1, h - tall * 0.6, x + s * tall * 0.45, h - tall);
-        g.stroke();
-      }
-    }
-    g.fillStyle = '#8af0ff';
-    for (let i = 0; i < 46; i++) {
-      const x = ((i * 38.2 + 7) % 100) / 100 * w;
-      const y = h * (0.08 + 0.4 * Math.abs(Math.sin(i * 1.7)));
-      g.beginPath();
-      g.ellipse(x, y, h * 0.045, h * 0.018, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillRect(x - h * 0.07, y - h * 0.015, h * 0.03, h * 0.03);
-    }
-  };
-  const wrap = led(b, {
-    w: all,
-    h: HIGH - LOW,
-    px: 9,
-    hold: 8,
-    ahead: 4,
-    pages: [
-      { paint: page('#0a2a8a', '#041038', ['ZOUK NIGHTCLUB', 'ZOUK'], '#ffffff', reef), move: 'water', change: 'wipe' },
-      { paint: page('#c81e7a', '#1a0a4a', ['RESORTS WORLD', 'LAS VEGAS'], '#ffffff', waves('rgba(120,220,255,0.55)')), move: 'flow', change: 'push' },
-      { paint: page('#0f9ac8', '#0a3a6a', ['AYU DAYCLUB', 'AYU'], '#fff0a8', waves('rgba(190,255,240,0.5)')), move: 'water', change: 'blinds' },
-    ],
-  });
+  const wrap = led(b, { w: all, h: HIGH - LOW, px: 14, hold: 8, ahead: 4, pages: clubPages(corner / all, WINDOWS[0] / all) });
   wrap.on(
     sheet((put) => {
       put(0, all, LOW, GLASS[0], O);
@@ -241,26 +196,40 @@ export function clubScreen(b: DistrictBuilder, y0: number): void {
   // the window strip sits back in the wall, warm behind its glass; the edges close the wrap
   add(sheet((put) => put(WINDOWS[0], WINDOWS[1], GLASS[0], GLASS[1], 0.12)), glowing(b, 0x2a2420, 0xffc070, 0.4, 0.02));
   const black = new Pile();
-  black.add(sheet((put) => put(0, all, 0, LOW, O - 0.04)));
+  // closed at both ends, and behind where it stands over the roof
+  for (const s of [0.06, all - 0.06]) {
+    const r = runs[s <= corner ? 0 : 1];
+    const [x, z] = at(s, O / 2 - 0.02);
+    black.add(new THREE.BoxGeometry(0.12, HIGH, O - 0.06), x, y0 + HIGH / 2, z, 0, Math.atan2(r.n[0], r.n[1]));
+  }
   for (let s = WINDOWS[0]; s <= WINDOWS[1]; s += 3.2) {
     const [x, z] = at(s, 0.4);
     const r = runs[s <= corner ? 0 : 1];
     black.add(new THREE.BoxGeometry(0.16, GLASS[1] - GLASS[0], 0.6), x, y0 + (GLASS[0] + GLASS[1]) / 2, z, 0, Math.atan2(r.n[0], r.n[1]));
   }
-  for (const [y, lo, hi] of [[HIGH + 0.2, 0, all], [GLASS[0], WINDOWS[0], WINDOWS[1]], [GLASS[1], WINDOWS[0], WINDOWS[1]]] as const)
+  for (const [y, lo, hi] of [[HIGH + 0.2, 0, all], [HIGH - 0.3, 0, all], [GLASS[0], WINDOWS[0], WINDOWS[1]], [GLASS[1], WINDOWS[0], WINDOWS[1]]] as const)
     for (const [s0, s1] of [[lo, corner], [corner + 1e-6, hi]] as const) {
       const [x0, z0] = at(s0, 0.38);
       const [x1, z1] = at(s1, 0.38);
-      black.add(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), y > HIGH ? 0.4 : 0.14, 0.72), (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, 0, -Math.atan2(z1 - z0, x1 - x0));
+      black.add(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), y > HIGH ? 0.4 : y > HIGH - 1 ? 1.4 : 0.14, y > HIGH || y < HIGH - 1 ? 0.72 : 0.5), (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, 0, -Math.atan2(z1 - z0, x1 - x0));
     }
   black.mesh(b, glowing(b, 0x2c2e32, 0x0c0e14, 0.3));
   add(sheet((put) => put(0, all, 0, LOW, O - 0.04)), glowing(b, 0xd6ccba, 0x4a4032, 0.45));
-  // the club's name in green over the west end, on its own piece of wall
-  const [wx, wz] = at(13, -0.6);
-  const face = Math.atan2(runs[0].n[0], runs[0].n[1]);
+  // the club's name in green on a block of its own over the west end, and the dayclub's round the corner
+  const names = letterFace(b, { color: 0x1c9a48, glow: 0x3cff80, night: 0.85, day: 0.12 });
+  const edge = glowing(b, 0x14502a, 0x1c5c34, 0.2);
   const wall = new Pile();
-  wall.add(new THREE.BoxGeometry(24, 5, 0.8), wx, y0 + 24, wz, 0, face);
-  wall.mesh(b, glowing(b, 0xd8d3c8, 0x6a6458, 0.25));
-  const [nx, nz] = at(13, -0.2);
-  hang(b, placed(solidWords('ZOUK', "700 #px 'Segoe UI', sans-serif", 15, 3, 0.35, 0.3), nx, y0 + 24, nz, face), letterFace(b, { color: 0x3cc06a, glow: 0x3cff80, night: 0.85, day: 0.25 }), glowing(b, 0x1c5c34, 0x1c5c34, 0.2));
+  const name = (s: number, w: number, h: number, deep: number, text: string, font: string, sub: string): void => {
+    const r = runs[s <= corner ? 0 : 1];
+    const face = Math.atan2(r.n[0], r.n[1]);
+    const [x, z] = at(s, 0.3 - deep / 2);
+    wall.add(new THREE.BoxGeometry(w, h, deep), x, y0 + HIGH + h / 2, z, 0, face);
+    const [nx, nz] = at(s, 0.3);
+    hang(b, placed(solidWords(text, font, w * 0.86, h * 0.46, 0.3, 0.12), nx, y0 + HIGH + h * 0.6, nz, face), names, edge);
+    hang(b, placed(solidWords(sub, "600 #px 'Segoe UI', sans-serif", w * 0.6, h * 0.12, 0.12, 0.35), nx, y0 + HIGH + h * 0.2, nz, face), names, edge);
+  };
+  const BRUSH = "700 #px 'Segoe Print', 'Segoe Script', cursive";
+  name(6.4, 12.4, 4.8, 8, 'ZOUK', BRUSH, 'NIGHTCLUB');
+  name(all - 4.2, 7.2, 4.8, 5, 'AYU', BRUSH, 'DAYCLUB');
+  wall.mesh(b, glowing(b, 0xe4dfd2, 0x6a6458, 0.25), true);
 }

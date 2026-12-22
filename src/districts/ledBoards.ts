@@ -15,7 +15,7 @@ import { CHANGE_S, LOOP_S, MAX_PAGES, pack } from './ledPlan.ts';
 export type Ctx = CanvasRenderingContext2D;
 
 /** How a page moves while it is up. */
-export const MOVE = { still: 0, water: 1, rays: 2, sparkle: 3, flow: 4, bars: 5, drift: 6 } as const;
+export const MOVE = { still: 0, water: 1, rays: 2, sparkle: 3, flow: 4, bars: 5, drift: 6, reef: 7 } as const;
 /** How the sign goes on from a page to the next. */
 export const CHANGE = { cut: 0, fade: 1, wipe: 2, rise: 3, push: 4, blinds: 5, blocks: 6, iris: 7, doors: 8 } as const;
 
@@ -24,6 +24,8 @@ export interface LedPage {
   paint: (g: Ctx, w: number, h: number) => void;
   move?: keyof typeof MOVE;
   change?: keyof typeof CHANGE;
+  /** Shown only by day or only after dark (a sign with one such page needs both kinds). Left out: always. */
+  when?: 'day' | 'night';
 }
 
 export interface LedSign {
@@ -84,6 +86,7 @@ const VERTEX_HEAD = /* glsl */ `
 #define PAGES ${MAX_PAGES}
 attribute vec4 ledSign;
 uniform float ledClock;
+uniform float ledNight;
 uniform vec4 ledBox[PAGES];
 uniform vec2 ledKind[PAGES];
 varying vec2 vLed;
@@ -92,7 +95,7 @@ flat varying vec4 vLedB;
 flat varying vec4 vLedDo;
 flat varying float vLedAge;`;
 
-// ledSign: first page, pages, seconds ahead, hold
+// ledSign: first page, pages (+ 64 for each one that is for the day only: those come first, the rest are for the night), seconds ahead, hold
 const VERTEX = /* glsl */ `
 vLed = uv;
 {
@@ -101,13 +104,19 @@ vLed = uv;
   // (whole numbers: mod(3.0, 3.0) is 3.0 on some cards)
   int first = int(ledSign.x + 0.5);
   int pages = int(ledSign.y + 0.5);
+  int day = pages / 64;
+  pages -= day * 64;
+  if (day > 0) {
+    if (ledNight < 0.5) pages = day;
+    else { first += day; pages -= day; }
+  }
   int a = first + int(turn + 0.5) % pages;
   int c = first + (int(turn + 0.5) + 1) % pages;
   float into = at - turn * ledSign.w;
   vLedA = ledBox[a];
   vLedB = ledBox[c];
   vLedAge = into;
-  float q = ledSign.y > 1.5 ? clamp((into - (ledSign.w - ${CHANGE_S.toFixed(2)})) / ${CHANGE_S.toFixed(2)}, 0.0, 1.0) : 0.0;
+  float q = pages > 1 ? clamp((into - (ledSign.w - ${CHANGE_S.toFixed(2)})) / ${CHANGE_S.toFixed(2)}, 0.0, 1.0) : 0.0;
   vLedDo = vec4(ledKind[a].x, ledKind[c].x, ledKind[a].y, q);
 }`;
 
@@ -162,6 +171,36 @@ vec3 ledPage(vec4 box, float move, float age, vec2 at, vec2 dx, vec2 dy) {
     float tall = 0.05 + 0.23 * abs(sin(ledClock * (2.1 + ledHash(vec2(n, 3.0)) * 3.0) + n * 1.7));
     float on = step(at.y, tall) * step(0.16, fract(m.x * 15.0)) * step(0.25, fract(at.y * 34.0));
     c += dark * on * mix(vec3(0.05, 0.55, 0.7), vec3(0.75, 0.12, 0.45), at.y * 3.6);
+  } else if (move > 6.5) {
+    // a sea floor: the reef leans in the swell, light from the surface runs over it, jellyfish climb past
+    p.x += (0.012 * sin(ledClock * 0.8 + m.x * 9.0 + at.y * 7.0) + 0.004 * sin(ledClock * 1.9 + at.y * 23.0)) / shape;
+    p.y += 0.007 * sin(ledClock * 0.7 + m.x * 13.0);
+    p = clamp(p, 0.5 / size, 1.0 - 0.5 / size);
+    c = textureGrad(ledArt, box.xy + p * box.zw, dx * box.zw, dy * box.zw).rgb;
+    float ray = sin(m.x * 5.0 + at.y * 1.6 + ledClock * 0.35) * sin(m.x * 11.0 + at.y * 2.6 - ledClock * 0.5);
+    c += vec3(0.03, 0.16, 0.36) * smoothstep(0.2, 1.0, ray) * at.y;
+    c *= 0.72 + 0.6 * smoothstep(-0.3, 1.0, sin(m.x * 2.4 - ledClock * 0.9 + at.y * 1.5));
+    // (gone where one of them would be a pixel or two)
+    float near = 1.0 - smoothstep(0.012, 0.03, abs(dx.x) * shape + abs(dy.y) + abs(dx.y) + abs(dy.x) * shape);
+    if (near > 0.0) for (int i = 0; i < 2; i++) {
+      float k = i == 0 ? 2.6 : 4.4;
+      vec2 g = m * k + vec2(ledClock * (i == 0 ? 0.05 : -0.08), -ledClock * (i == 0 ? 0.16 : 0.11));
+      vec2 id = floor(g);
+      float h = ledHash(id + float(i) * 17.0);
+      if (h < 0.52) continue;
+      vec2 d = fract(g) - vec2(0.5, 0.56) - 0.16 * vec2(fract(h * 37.0) - 0.5, 0.0);
+      float beat = sin(ledClock * 2.0 + h * 40.0);
+      d.x /= 1.0 + 0.16 * beat;
+      float r = length(d);
+      float bell = d.y > -0.03 ? smoothstep(0.035, 0.0, abs(r - 0.17)) + 0.3 * step(r, 0.17) : 0.0;
+      float arm = 0.0;
+      if (d.y < 0.0 && d.y > -0.42) {
+        float x = d.x + 0.03 * sin(d.y * 24.0 + ledClock * 2.6 + h * 9.0);
+        arm = step(abs(x), 0.14) * smoothstep(0.32, 0.05, abs(fract(x * 14.0) - 0.5)) * (1.0 + d.y / 0.42);
+      }
+      c += near * mix(vec3(0.25, 0.85, 1.0), vec3(0.75, 0.55, 1.0), fract(h * 11.0)) * (bell * 0.75 + arm * 0.42) * (i == 0 ? 1.0 : 0.65);
+    }
+    return c;
   }
   // now and then a band of light runs over the lettering
   float run = fract(ledClock * 0.23) * 3.4 - 0.7;
@@ -229,6 +268,13 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
   const list = (waiting.get(b) ?? []).filter((m) => m.geos.length);
   waiting.delete(b);
   if (!list.length) return;
+  // pages for the day first, then those for the night
+  const order = { day: 0, night: 1 };
+  for (const m of list) {
+    const timed = m.sign.pages.filter((p) => p.when).length;
+    if (timed && timed !== m.sign.pages.length) throw new Error('led: say of every page of a sign when it is up, or of none');
+    if (timed) m.sign = { ...m.sign, pages: [...m.sign.pages].sort((p, q) => order[p.when!] - order[q.when!]) };
+  }
   const pages = list.flatMap((m) => m.sign.pages.map((page) => ({ page, w: Math.round(m.sign.w * m.sign.px), h: Math.round(m.sign.h * m.sign.px) })));
   if (pages.length > MAX_PAGES) throw new Error(`led: ${pages.length} pages in one district (at most ${MAX_PAGES})`);
   const sizes = pages.map((p): [number, number] => [p.w, p.h]);
@@ -263,6 +309,7 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
   let first = 0;
   list.forEach((m, i) => {
     const hold = m.sign.hold ?? 7;
+    const day = m.sign.pages.filter((p) => p.when === 'day').length;
     for (const geo of m.geos) {
       const p = geo.getAttribute('position');
       const t = geo.getAttribute('uv');
@@ -272,7 +319,7 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
         pos.push(p.getX(v), p.getY(v), p.getZ(v));
         uvs.push(t.getX(v), t.getY(v));
         // neighbours do not change together
-        signs.push(first, m.sign.pages.length, m.sign.ahead ?? (i * 2.6) % hold, hold);
+        signs.push(first, m.sign.pages.length + 64 * day, m.sign.ahead ?? (i * 2.6) % hold, hold);
       }
       geo.dispose();
     }
@@ -287,6 +334,7 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
     ledArt: { value: art },
     ledTexels: { value: new THREE.Vector2(plan.w, plan.h) },
     ledClock: { value: 0 },
+    ledNight: { value: 0 },
     ledGain: { value: 1 },
     ledFar: { value: 0.3 },
     ledBox: { value: boxes },
@@ -318,6 +366,7 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
     // white stays under what the bloom picks up, so letters keep their edges after dark
     uniforms.ledGain.value = 1 - 0.36 * night;
     uniforms.ledFar.value = 0.3 + 0.35 * night;
+    uniforms.ledNight.value = night;
     if (seen <= 0) return;
     seen -= dt;
     uniforms.ledClock.value = (uniforms.ledClock.value + dt) % LOOP_S;

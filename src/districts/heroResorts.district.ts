@@ -11,7 +11,7 @@ import { lamps } from './heroCaesarsKit.ts';
 import { RESORTS_OSM } from './heroResortsMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { resortsBase } from './heroResortsBase.ts';
-import { HAND, clubScreen, giantScreen, resortsSign, roofNames } from './heroResortsSign.ts';
+import { HAND, clubScreen, endScreen, giantScreen, resortsSign, roofNames } from './heroResortsSign.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds } from './ledBoards.ts';
 
@@ -50,12 +50,12 @@ function along(path: ReadonlyArray<Pt>, s: number, out: number): { x: number; z:
   throw new Error('resorts: a face needs two points');
 }
 
-/** The screen wraps the curve of the west wing. */
+/** The screen wraps the curve of the west wing, edge to edge: 294 ft high and 340 wide, its head 108 ft under the roof (the resort's fact sheet, and photographs). */
 function screen(b: DistrictBuilder, y0: number): void {
   const total = length(WEST_WING);
-  const from = 9;
-  const span = total - 20;
-  const lo = y0 + 42;
+  const from = 0.8;
+  const span = total - 1.6;
+  const lo = y0 + 82.4;
   const hi = y0 + 172;
   const steps = 24;
   const pos: number[] = [];
@@ -107,6 +107,9 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'pylons';
 
   screen(b, y0);
+  // on the end of the east pylon, looking out over the Boulevard
+  const out = Math.atan2(19.7, 10.6);
+  endScreen(b, 679.7 + Math.sin(out) * 3.5, -2132.65 + Math.cos(out) * 3.5, y0, out);
   const cutOut = roofNames(b);
   const name = (path: ReadonlyArray<Pt>, s: number, w: number, h: number, text: string, font = "700 #px Georgia, serif") => {
     const p = along(path, s, 1.8);
