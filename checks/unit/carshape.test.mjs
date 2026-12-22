@@ -8,7 +8,7 @@ import { BODIES, carShape } from '../../src/world/carShape.ts';
 const box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 // length, width and height of the far model each replaces (farCars.ts), metres
-const FAR = [[4.5, 1.84, 1.48], [4.7, 1.96, 1.76], [5.35, 2.02, 2.52]];
+const FAR = [[4.5, 1.84, 1.48], [4.7, 1.96, 1.76], [5.35, 2.02, 2.52], [5.55, 2.04, 1.98]];
 
 for (const [look, spec] of BODIES.entries()) {
   test(`${spec.name}: the far model's size, on its wheels`, () => {

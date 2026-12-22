@@ -50,14 +50,14 @@ export interface CarKit {
   trimMaterial(): THREE.Material;
 }
 
-/** The Strip's own cars (westKit.ts getCarGeos): sedan, SUV and cargo van, as `buildInstancedTraffic` mixes them. */
+/** The Strip's own cars (westKit.ts getCarGeos): sedan, SUV, cargo van and pickup. */
 export function westCarKit(): CarKit {
   const g = getCarGeos();
   return {
     paint: g.paint,
     trim: g.trim,
     lights: g.lights,
-    share: [0.473, 0.387, 0.14],
+    share: [0.4, 0.36, 0.1, 0.14], // sedan, SUV, cargo van, pickup
     colors: [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 0xd8a828, 0x3b6e52],
     paintMaterial: () => givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 })),
     trimMaterial: () => givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 })),

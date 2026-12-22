@@ -16,9 +16,9 @@ export const PER_BODY = 24;
  */
 export const SHOWN_FROM = 0.6;
 
-const nearReach = { value: new THREE.Vector3(0, 0, 0) };
+const nearReach = { value: new THREE.Vector4(0, 0, 0, 0) };
 
-/** Mark a far geometry with its kind (0 sedan, 1 SUV, 2 van), for the shader of `givesWay`. */
+/** Mark a far geometry with its kind (0 sedan, 1 SUV, 2 van, 3 pickup), for the shader of `givesWay`. */
 export function tagFar(g: THREE.BufferGeometry, look: number): THREE.BufferGeometry {
   g.setAttribute('carLook', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(look + 1), 1));
   return g;
@@ -29,7 +29,7 @@ export function givesWay<M extends THREE.Material>(material: M): M {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nearReach = nearReach;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float carLook;\nuniform vec3 nearReach;')
+      .replace('#include <common>', '#include <common>\nattribute float carLook;\nuniform vec4 nearReach;')
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -38,7 +38,7 @@ export function givesWay<M extends THREE.Material>(material: M): M {
     // the car's origin from the camera, in view space (exact miles from the origin), with the height taken off (worldFrame.ts)
     vec3 c = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
     float h = dot(c, viewMatrix[1].xyz);
-    float reach = carLook < 1.5 ? nearReach.x : carLook < 2.5 ? nearReach.y : nearReach.z;
+    float reach = carLook < 1.5 ? nearReach.x : carLook < 2.5 ? nearReach.y : carLook < 3.5 ? nearReach.z : nearReach.w;
     if (dot(c, c) - h * h < reach * reach) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
 #endif`,
@@ -106,7 +106,7 @@ export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; 
 export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
   const paint = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
   const detail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.84, depthWrite: false });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.93, depthWrite: false });
   const kinds = BODIES.map((_, look) => {
     const shape = carShape(look);
     const make = (g: THREE.BufferGeometry, m: THREE.Material, part: string): THREE.InstancedMesh => {
@@ -131,7 +131,7 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
   return {
     update(eye, cars) {
       const { lists, n, reach } = pickBodies(cars, eye, picked);
-      nearReach.value.set(reach[0], reach[1], reach[2]);
+      nearReach.value.set(reach[0], reach[1], reach[2], reach[3]);
       for (let look = 0; look < kinds.length; look++) {
         const meshes = kinds[look], list = lists[look], count = n[look];
         for (let m = 0; m < meshes.length; m++) meshes[m].count = count;

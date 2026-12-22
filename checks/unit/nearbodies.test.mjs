@@ -10,10 +10,10 @@ const eye = { x: 0, y: 1.6, z: 0 };
 const picked = (p) => p.lists.map((l, k) => l.slice(0, p.n[k]));
 
 test('cars in reach are picked by body kind; far, hidden, taken and unloaded ones are not', () => {
-  const cars = [car(5), car(10, 1), car(12, 2), car(BODY_M + 1), car(6, 0, { hidden: true }), car(7, 0, { taken: true }), car(8, 0, { src: { live: false } }), car(9, 3), car(4, 0, { look: undefined })];
+  const cars = [car(5), car(10, 1), car(12, 2), car(BODY_M + 1), car(6, 0, { hidden: true }), car(7, 0, { taken: true }), car(8, 0, { src: { live: false } }), car(9, 4), car(4, 0, { look: undefined })];
   const p = pickBodies(cars, eye);
-  assert.deepEqual(picked(p).map((l) => l.map((c) => c.x)), [[5], [10], [12]]);
-  assert.deepEqual([...p.reach], [BODY_M, BODY_M, BODY_M]);
+  assert.deepEqual(picked(p).map((l) => l.map((c) => c.x)), [[5], [10], [12], []]);
+  assert.deepEqual([...p.reach], [BODY_M, BODY_M, BODY_M, BODY_M]);
 });
 
 test('past the cap the reach closes in, so every car beyond it keeps its far body', () => {
@@ -59,7 +59,7 @@ test('a car still growing out of its lane keeps its far model: it has no close b
 test('the close bodies are drawn only where a car is, in its colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  assert.equal(scene.children.length, 9, 'paint, detail and glass for three kinds');
+  assert.equal(scene.children.length, 12, 'paint, detail and glass for four kinds');
   near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
   const drawn = scene.children.filter((m) => m.count > 0);
   assert.deepEqual(drawn.map((m) => m.name).sort(), ['near-car-body-1', 'near-car-glass-1', 'near-car-paint-1']);

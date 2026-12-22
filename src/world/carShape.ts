@@ -4,7 +4,7 @@
 // Three geometries a kind, so a whole street of one kind is three instanced draws: the paint (tinted per car), everything else that is
 // solid (tyres, rims, lamps, plates, shut lines, the cabin) in vertex colours, and the glass.
 // Each faces +z with its wheels on y = 0 and keeps the far model's footprint, so nothing jumps when one is swapped for the other.
-// Proportions follow a mid-size saloon, a two-row SUV and a high-roof delivery van. No badges.
+// Proportions follow a mid-size saloon, a two-row SUV, a high-roof delivery van and a crew-cab pickup. No badges.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -32,6 +32,8 @@ export interface BodySpec {
   /** z of the middle pillars, and of the door shut lines. */
   pillars: readonly number[];
   doors: readonly number[];
+  /** An open load bed: everything behind `to` is a rail round a floor at `floor`. */
+  bed?: { to: number; floor: number };
 }
 
 export const BODIES: readonly BodySpec[] = [
@@ -79,6 +81,22 @@ export const BODIES: readonly BodySpec[] = [
     glassFrom: 0.62,
     pillars: [],
     doors: [1.78, 0.6, -0.7],
+  },
+  {
+    name: 'pickup',
+    half: 1.02,
+    axles: [1.85, -1.75],
+    wheelR: 0.42,
+    wheelW: 0.28,
+    track: 0.87,
+    sill: 0.46,
+    top: [[-2.75, 1.38], [-0.82, 1.38], [0.0, 1.34], [1.15, 1.37], [1.9, 1.39], [2.6, 1.37], [2.75, 1.3]], // a tall, blunt hood
+    cab: { rb: [-0.76, 1.34], rt: [-0.66, 1.94], ft: [0.48, 1.96], fb: [1.24, 1.3] },
+    roofHalf: 0.76,
+    glassFrom: -3,
+    pillars: [0.06],
+    doors: [1.12, 0.06, -0.72],
+    bed: { to: -0.82, floor: 0.98 },
   },
 ];
 
@@ -134,20 +152,28 @@ function stations(s: BodySpec): number[] {
   const zs = new Set<number>(s.top.map((p) => p[0]));
   for (const za of s.axles) for (let k = -6; k <= 6; k++) zs.add(za + (s.wheelR + 0.07) * Math.sin((k * Math.PI) / 12));
   for (const d of [0.05, 0.12, 0.2, 0.32]) zs.add(tailZ(s) + d).add(noseZ(s) - d);
+  if (s.bed) zs.add(s.bed.to - 0.02).add(s.bed.to + 0.02); // the step where the bed ends
   return [...zs].filter((z) => z >= tailZ(s) && z <= noseZ(s)).sort((a, b) => a - b).filter((z, i, a) => i === 0 || z - a[i - 1] > 0.015);
 }
 
-/** The right half of the cross-section at z, from under the car round the flank to the middle of the hood: [x, y]. */
-function section(s: BodySpec, z: number): Array<[number, number]> {
+/**
+ * The right half of the cross-section at z, from under the car round the flank to the middle of the hood: [x, y]. In a load bed the
+ * last points go over the rail and down to the floor instead.
+ */
+function section(s: BodySpec, z: number, open = !!s.bed && z < s.bed.to): Array<[number, number]> {
   const w = halfAt(s, z);
   const top = along(s.top, z);
   const bot = Math.min(bottomAt(s, z), top - 0.1);
   const h = top - bot;
-  return [
+  const flank: Array<[number, number]> = [
     [w * 0.8, bot],
     [w * 0.965, bot + Math.min(0.05, h * 0.2)],
     [w, bot + h * 0.45],
     [w * 0.985, top - Math.min(0.14, h * 0.35)],
+  ];
+  if (open && s.bed) return [...flank, [w * 0.93, top], [w * 0.84, s.bed.floor], [0, s.bed.floor]];
+  return [
+    ...flank,
     [w * 0.92, top - 0.025],
     [w * 0.6, top + 0.012],
     [0, top + 0.03],
@@ -201,9 +227,14 @@ function paintParts(s: BodySpec): THREE.BufferGeometry[] {
   }
   // nose and tail faces
   for (const [z, face] of [[noseZ(s), 1], [tailZ(s), -1]] as const) {
-    const half = section(s, z);
+    const half = section(s, z, false); // the tailgate closes the bed
     const ring = [...half.map(([x, y]) => [x, y, z] as const), ...half.slice(0, -1).reverse().map(([x, y]) => [-x, y, z] as const)];
     parts.push(fan(face > 0 ? ring : [...ring].reverse()));
+  }
+  // the inside of the tailgate, seen over the rail
+  if (s.bed) {
+    const x = halfAt(s, tailZ(s) + 0.08) * 0.86, z = tailZ(s) + 0.08, top = along(s.top, z);
+    parts.push(fan([[-x, s.bed.floor, z], [x, s.bed.floor, z], [x, top, z], [-x, top, z]]));
   }
   // the roof, crowned
   const { rt, ft } = s.cab;
@@ -230,7 +261,7 @@ function paintParts(s: BodySpec): THREE.BufferGeometry[] {
       const q = [wall(s, k, rb[0], 0), wall(s, k, s.glassFrom, 0), wall(s, k, s.glassFrom, 1), wall(s, k, rt[0], 1)].map((p) => [p.x, p.y, p.z] as const);
       parts.push(fan(k > 0 ? [...q].reverse() : q));
     }
-    parts.push(new THREE.SphereGeometry(1, 8, 5).scale(0.1, 0.065, 0.052).translate(k * (s.half + 0.1), along(s.top, fb[0] - 0.14) + 0.11, fb[0] - 0.14));
+    parts.push(new THREE.BoxGeometry(0.22, 0.13, 0.085).translate(k * (s.half + 0.1), along(s.top, fb[0] - 0.14) + 0.11, fb[0] - 0.14));
   }
   return parts;
 }

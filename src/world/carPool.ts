@@ -138,8 +138,9 @@ export function farKind(model: number, color: number): CarKind {
   return model === 0 ? 'sedan' : 'suv';
 }
 
-/** The shared far models (westKit.getCarGeos, farCars.ts): 0 sedan, 1 SUV, 2 cargo van, which is a full van when Lou takes it; taxi yellow stays a taxi. */
+/** The shared far models (westKit.getCarGeos, farCars.ts): 0 sedan, 1 SUV, 2 cargo van, which is a full van when Lou takes it, 3 pickup; taxi yellow stays a taxi. */
 export function farKindShared(model: number, color: number): CarKind {
+  if (model === 3) return 'pickup'; // a yellow pickup is no taxi
   if (color === 0xf2c230 || color === 0xf4c430) return 'taxi';
   return model === 0 ? 'sedan' : model === 1 ? 'suv' : 'van';
 }

@@ -1,6 +1,7 @@
 // The close-up detail drawn over the plain car models (src/world/nearCarDetail.ts): which cars get it, and where it sits on each.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import * as N from '../../src/world/nearCarDetail.ts';
 
 const car = (x, over = {}) => ({ x, y: 0, z: 0, yaw: 0, look: 0, hidden: false, taken: false, src: { live: true }, ...over });
@@ -51,4 +52,28 @@ test('the faces on a side wall point outward', () => {
       if (Math.abs(Math.abs(x) - N.SPECS[look].side - 0.006) < 0.001) assert.ok(x * nx > 0, `look ${look}: a face at x ${x.toFixed(3)} looks inward`);
     }
   }
+});
+
+test('every taxi close enough carries a roof sign, on its roof; other cars and box-built taxis do not', () => {
+  const scene = new THREE.Scene();
+  const near = N.createNearCars(scene);
+  const taxi = (x, over = {}) => car(x, { kind: 'taxi', color: 0xf2c230, ...over });
+  near.update(new THREE.Vector3(0, 2, 0), [taxi(10), taxi(N.SIGN_M + 5), taxi(12, { look: 4 }), car(8, { kind: 'sedan', color: 0xffffff }), taxi(14, { hidden: true })]);
+  const sign = scene.getObjectByName('car-taxi-sign');
+  assert.equal(sign.count, 1);
+  const m = new THREE.Matrix4();
+  sign.getMatrixAt(0, m);
+  const at = new THREE.Vector3().setFromMatrixPosition(m);
+  assert.ok(Math.abs(at.x - 10) < 1e-6 && at.y > 1.4 && at.y < 1.55, `${at.x} ${at.y}`);
+  near.update(new THREE.Vector3(0, 2, 0), []);
+  assert.equal(sign.count, 0);
+});
+
+test('the sign is small, coloured and reads from both ends', () => {
+  const g = N.taxiSignGeometry();
+  g.computeBoundingBox();
+  const b = g.boundingBox;
+  assert.ok(Math.abs(b.min.y) < 0.01 && b.max.y < 0.3 && b.max.x < 0.4, `${b.min.y} ${b.max.y} ${b.max.x}`);
+  assert.ok(Math.abs(b.max.z + b.min.z) < 0.01, 'letters front and back');
+  assert.ok(g.attributes.color && g.attributes.position.count < 600, `${g.attributes.position.count} vertices`);
 });
