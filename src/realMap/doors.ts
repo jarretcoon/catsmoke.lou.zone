@@ -60,6 +60,8 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-grand-bazaar', x: 42.4, z: 119, glyph: '🛍️', color: '#e58cff', name: 'Grand Bazaar Shops' },
   { inside: 'inside-via-bellagio', x: -64, z: 73.5, glyph: '🛍️', color: '#e58cff', name: 'Via Bellagio' },
   { inside: 'inside-shark-reef', x: -331, z: 2903, glyph: '🦈', color: '#4fd0e0', name: 'Shark Reef door' },
+  { inside: 'inside-flamingo-garden', x: 105.8, z: -274.5, glyph: '🦩', color: '#ff9ecb', name: 'Flamingo garden' },
+  { inside: 'inside-wynn-lake', x: 568, z: -1278.2, glyph: '🍸', color: '#8fd0ff', name: 'Lake of Dreams' },
 ];
 
 /** The markers of the doors that no marker already on the map stands for (a loaded store brings its own). */
