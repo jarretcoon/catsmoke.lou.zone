@@ -15,8 +15,9 @@ import { clearing } from './laneClear.ts';
 const ID = 'hero-venetian';
 const BOUNDS = { minX: 70, maxX: 760, minZ: -1145, maxZ: -565 };
 
-const SHAFT: FacadeStyle = { wall: '#b47459', glass: '#16304e', trim: '#e6d9c4', pattern: 'piers', bayW: 4.6, floorH: 3.9, lit: 0.14, light: '#ffd292', rough: 0.55, metal: 0.15 };
-const PALAZZO: FacadeStyle = { ...SHAFT, wall: '#bb8250', glass: '#1d3347' };
+// cream walls and blue-grey glass, as photographed by day; the Palazzo is the warmer tan of the two. At night the floodlights turn both gold.
+const SHAFT: FacadeStyle = { wall: '#d8ccb2', glass: '#3a5878', trim: '#efe8d6', pattern: 'piers', bayW: 4.6, floorH: 3.9, lit: 0.14, light: '#ffd292', rough: 0.55, metal: 0.15 };
+const PALAZZO: FacadeStyle = { ...SHAFT, wall: '#cdb38a', glass: '#33506e' };
 const CROWN: FacadeStyle = { wall: '#e4dac6', glass: '#2b3f55', trim: '#f4eee0', pattern: 'arch', bayW: 4.6, floorH: 7, lit: 0.3, light: '#ffd292' };
 const PODIUM: FacadeStyle = { wall: '#dccdb0', glass: '#43464a', trim: '#f0e7d2', pattern: 'arch', bayW: 6, floorH: 6.5, lit: 0.18, light: '#ffcf8a' };
 const EXPO: FacadeStyle = { wall: '#c9b699', glass: '#3c3d40', trim: '#bda98c', pattern: 'punched', bayW: 7, floorH: 6, lit: 0.04 };
@@ -109,8 +110,8 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 
   letters(b, 'VENETIAN', 52, 7, 273, y0 + 145 - 10, -753.5, 0, -1, false);
   letters(b, 'VENETIAN', 52, 7, 273, y0 + 145 - 10, -719.5, 0, 1, false);
-  down(b, 'VENETIAN', west, y0 + 145 - 22, 62);
-  down(b, 'VENEZIA', venezia, y0 + 99 - 18, 46);
+  // across the top of the Boulevard end, where the real name runs
+  letters(b, 'VENETIAN', 19, 4, west.x - 0.7, y0 + 143, west.z, -1, 0, false); // on the white pavilion's face
   down(b, 'PALAZZO', sw, y0 + 196 - 30, 70);
   down(b, 'PALAZZO', north, y0 + 196 - 30, 70);
   yield 'names';
@@ -142,7 +143,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(250, -750); // the block stands level
   b.zone('The Venetian', 80, 420, -930, -570);
   b.zone('The Palazzo', 270, 550, -1140, -930);
-  b.building(317, -735, 184, 147, '#c9a089', 'The Venetian');
+  b.building(317, -735, 184, 147, '#d8ccb2', 'The Venetian');
   b.building(437, -1022, 137, 156, '#c99c70', 'The Palazzo');
   b.building(121.5, -733.5, 17, 17, '#9c4a38', 'The Campanile');
   yield* towers(b, y0);

@@ -113,11 +113,12 @@ function campanile(b: DistrictBuilder, t: Roman, x: number, y0: number, z: numbe
   const dark = new Pile();
   const box = (p: Pile, w: number, h: number, d: number, y: number) => p.add(new THREE.BoxGeometry(w, h, d), x, y0 + y + h / 2, z);
   box(t.stone, 17, 7, 17, 0);
-  box(brick, 11.4, 52, 11.4, 7);
+  box(t.stone, 12.4, 9, 12.4, 7); // the tall pale base under the brick
+  box(brick, 11.4, 43, 11.4, 16);
   for (let i = -2; i <= 2; i++)
     for (const s of [-1, 1]) {
-      brick.add(new THREE.BoxGeometry(0.9, 50, 0.5), x + i * 2.6, y0 + 33, z + s * 5.9);
-      brick.add(new THREE.BoxGeometry(0.5, 50, 0.9), x + s * 5.9, y0 + 33, z + i * 2.6);
+      brick.add(new THREE.BoxGeometry(0.9, 41, 0.5), x + i * 2.6, y0 + 37.5, z + s * 5.9);
+      brick.add(new THREE.BoxGeometry(0.5, 41, 0.9), x + s * 5.9, y0 + 37.5, z + i * 2.6);
     }
   box(t.stone, 14, 1.6, 14, 59);
   box(t.stone, 12.4, 10.4, 12.4, 60.6); // belfry
@@ -129,7 +130,7 @@ function campanile(b: DistrictBuilder, t: Roman, x: number, y0: number, z: numbe
       dark.add(new THREE.CylinderGeometry(0.9, 0.9, 0.3, 10), x + s * 6.2, y0 + 68.2, z + u, 0, 0, Math.PI / 2);
     }
   box(t.stone, 14, 1.4, 14, 71);
-  box(brick, 11, 6.2, 11, 72.4);
+  box(t.stone, 11, 6.2, 11, 72.4); // the attic is pale stone, not brick
   for (const s of [-1, 1]) {
     t.gold.add(new THREE.BoxGeometry(5, 2.2, 0.3), x, y0 + 75.4, z + s * 5.6);
     t.gold.add(new THREE.BoxGeometry(0.3, 2.2, 5), x + s * 5.6, y0 + 75.4, z);
@@ -138,7 +139,7 @@ function campanile(b: DistrictBuilder, t: Roman, x: number, y0: number, z: numbe
   green.add(new THREE.ConeGeometry(7.4, 13.4, 4), x, y0 + 86.7, z, 0, Math.PI / 4);
   statue(t.gold, x, y0 + 92.6, z, 3.4);
   brick.mesh(b, glowing(b, 0x9c4a38, 0x9c4a38, 0.4), true); // floodlit at night
-  green.mesh(b, glowing(b, 0x7ea893, 0x7ea893, 0.35), true);
+  green.mesh(b, glowing(b, 0xc3d1c2, 0xc3d1c2, 0.3), true); // the spire is a pale weathered green
   dark.mesh(b, solid(b, 0x3b3430, 0.9));
   b.collider(x - 8.5, x + 8.5, z - 8.5, z + 8.5, y0, y0 + 7, true);
   b.collider(x - 6, x + 6, z - 6, z + 6, y0 + 7, y0 + 92, true);
