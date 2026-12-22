@@ -1,0 +1,16 @@
+{
+  "views": [
+    { "id": "t-full", "time": "day", "at": [1900, 60, -3330], "look": [1545, 165, -3607], "fov": 52 },
+    { "id": "t-full-night", "time": "night", "at": [1900, 60, -3330], "look": [1545, 165, -3607], "fov": 52 },
+    { "id": "t-pod", "time": "day", "at": [1710, 250, -3470], "look": [1545, 282, -3607], "fov": 40 },
+    { "id": "t-pod-night", "time": "night", "at": [1710, 250, -3470], "look": [1545, 282, -3607], "fov": 40 },
+    { "id": "t-entrance", "time": "day", "at": [1618, 2.5, -3572], "look": [1550, 20, -3608], "fov": 72 },
+    { "id": "t-entrance-night", "time": "night", "at": [1618, 2.5, -3572], "look": [1550, 20, -3608], "fov": 72 },
+    { "id": "t-hotel", "time": "day", "at": [1500, 70, -3300], "look": [1470, 50, -3660], "fov": 58 },
+    { "id": "t-from-sahara", "time": "day", "at": [1400, 3, -3230], "look": [1545, 120, -3607], "fov": 70 },
+    { "id": "t-from-middle", "time": "day", "at": [-18, 130, 200], "look": [1545, 160, -3607], "fov": 40 },
+    { "id": "t-from-south", "time": "day", "at": [-60, 120, 3000], "look": [1545, 160, -3607], "fov": 26 },
+    { "id": "t-from-south-night", "time": "night", "at": [-60, 120, 3000], "look": [1545, 160, -3607], "fov": 26 },
+    { "id": "t-blocks", "time": "day", "at": [1150, 420, -2900], "look": [1450, 0, -3900], "fov": 62 }
+  ]
+}
