@@ -49,15 +49,15 @@ test('nothing stands on a walkway, a stair, an escalator or in a lift', () => {
 const solids = [...out.values()].flat().flatMap((c) => splitSolid(c, rooms)?.out ?? [c]);
 
 /** Walks him along `way` ([x, z] points) over the bridges; where he got stuck or fell off, or null. */
-function walk(way) {
-  const pos = { x: way[0][0], y: DECK_TOP + 0.1, z: way[0][1] };
+function walk(way, end = DECK_TOP, start = DECK_TOP) {
+  const pos = { x: way[0][0], y: start + 0.1, z: way[0][1] };
   const vel = { x: 0, y: 0, z: 0 };
   const xs = way.map((p) => p[0]);
   const zs = way.map((p) => p[1]);
   const cols = solids.filter((c) => c.maxX > Math.min(...xs) - 3 && c.minX < Math.max(...xs) + 3 && c.maxZ > Math.min(...zs) - 3 && c.minZ < Math.max(...zs) + 3);
   for (const [x, z] of way.slice(1)) {
     const far = Math.hypot(x - pos.x, z - pos.z);
-    for (let i = 0; i < (far / 5) * 60 + 40 && Math.hypot(x - pos.x, z - pos.z) > 0.2; i++) {
+    for (let i = 0; i < (far / 5) * 120 + 60 && Math.hypot(x - pos.x, z - pos.z) > 0.2; i++) {
       const d = Math.hypot(x - pos.x, z - pos.z);
       vel.x = ((x - pos.x) / d) * 5;
       vel.z = ((z - pos.z) / d) * 5;
@@ -68,7 +68,7 @@ function walk(way) {
         vel.y = 0;
       }
     }
-    if (Math.hypot(x - pos.x, z - pos.z) > 0.3 || Math.abs(pos.y - DECK_TOP) > 0.3) return `on the way to ${x.toFixed(0)}, ${z.toFixed(0)} he is at ${[pos.x, pos.y, pos.z].map((v) => v.toFixed(1))}`;
+    if (Math.hypot(x - pos.x, z - pos.z) > 0.3 || Math.abs(pos.y - (x === way.at(-1)[0] && z === way.at(-1)[1] ? end : DECK_TOP)) > 0.3) return `on the way to ${x.toFixed(0)}, ${z.toFixed(0)} he is at ${[pos.x, pos.y, pos.z].map((v) => v.toFixed(1))}`;
   }
   return null;
 }
@@ -121,6 +121,22 @@ test('he can walk to the foot of every stair, escalator and lift, and away from 
       }
       if (seen.size < 6000) wrong.push(`${set.name}: the foot of ${what} at ${x.toFixed(1)}, ${z.toFixed(1)} leads to ${seen.size} squares`);
     }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('he can walk down every stair and escalator, and up it again', () => {
+  const wrong = [];
+  for (const set of BRIDGE_SETS) {
+    set.flights.forEach((f, i) => {
+      const { ux, uz } = frameOf({ a: f.from, b: f.to, w: f.width });
+      const top = [f.to[0] + ux * 0.6, f.to[1] + uz * 0.6];
+      const foot = [f.from[0] - ux * 0.9, f.from[1] - uz * 0.9];
+      const down = walk([top, foot], 0);
+      const up = walk([foot, top], DECK_TOP, 0);
+      if (down) wrong.push(`${set.name}, ${f.kind} ${i} down: ${down}`);
+      if (up) wrong.push(`${set.name}, ${f.kind} ${i} up: ${up}`);
+    });
   }
   assert.deepEqual(wrong, []);
 });

@@ -231,7 +231,7 @@ const CITY_CENTER: BridgeSet = {
     { from: [16, 763], to: [33.5, 763], kind: 'escalator', width: 1.4 },
     { from: [16, 765.3], to: [33.5, 765.3], kind: 'stairs', width: 1.8 },
     { from: [16, 767.7], to: [33.5, 767.7], kind: 'escalator', width: 1.4 },
-    { from: [65, 709], to: [49.3, 711], kind: 'stairs', width: 2.6 },
+    { from: [33.3, 700.5], to: [44.6, 711.2], kind: 'stairs', width: 2 }, // along the front of Harmon Corner, where the map takes the walkway indoors,
   ],
   lifts: [[39, 770.3, '+z']],
   columns: [
@@ -324,7 +324,7 @@ const SPRING_MOUNTAIN: BridgeSet = {
   zone: [195, 405, -1295, -1125],
   decks: [
     span(331, -1284, 380, -1254),
-    span(217, -1157.7, 248, -1198),
+    span(218.5, -1159.6, 248, -1198),
     span(360.8, -1136.5, 392, -1179),
     span(392, -1179, 394, -1188.5),
     rect(243, 251, -1205, -1196.5), // the north end of the walkway over Spring Mountain
@@ -423,7 +423,7 @@ function open(set: BridgeSet, x: number, z: number): boolean {
   if (set.decks.some((d) => inSpan(x, z, d))) return true;
   if (set.joins && within(set.joins, x, z)) return true;
   if (set.lifts.some((l) => ((e) => Math.hypot(x - e[0], z - e[1]) < 0.95)(liftDoors(set, l).edge))) return true;
-  return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
+  return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2 || inSpan(x, z, { a: f.from, b: f.to, w: f.width + 0.2 }));
 }
 
 /** The runs of parapet round the walkways, as [x0, z0, x1, z1] along each open-air edge. */
