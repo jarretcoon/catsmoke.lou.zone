@@ -29,6 +29,7 @@ import { register as registerFlamingo } from './heroFlamingo.district.ts';
 import { register as registerGuitar } from './heroGuitar.district.ts';
 import { register as registerLinq } from './heroLinq.district.ts';
 import { register as registerShow } from './heroFashionShow.district.ts';
+import { register as registerStrat } from './heroStrat.district.ts';
 import { register as registerIsland } from './heroTreasureIsland.district.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
@@ -39,21 +40,21 @@ import { adopt } from './s1Welcome.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 /** North of Harmon (only with `?map=real`): the last southern cells and the middle of the Strip. */
-const NORTH_AREAS = import.meta.glob(['../../data/osm/areas/south/e{-01,+00}_n+02.json', '../../data/osm/areas/strip/e*.json'], { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+const NORTH_AREAS = import.meta.glob(['../../data/osm/areas/south/e{-01,+00}_n+02.json', '../../data/osm/areas/strip/e*.json', '../../data/osm/areas/strat/e*.json'], { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 
 /** What is built: x from 0.75 mile west of the Boulevard to 0.8 mile east; z from north of Harmon's blocks' start (1,000) to the south end of Mandalay Bay. */
 const X0 = -1200;
 const X1 = 1300;
 /** North of z 1,000 the old map stands, so that stretch (to Harmon Avenue) is built only with `?map=real`. */
 const REAL_MAP = typeof location !== 'undefined' && new URLSearchParams(location.search).get('map') === 'real';
-const Z_NORTH = REAL_MAP ? -3300 : 1000;
+const Z_NORTH = REAL_MAP ? -4500 : 1000;
 /** Harmon Avenue: north of it the box is wider (the Rio stands a mile west). */
 const HARMON_Z = 660;
 const X0_NORTH = -1500;
 const PARK_Z = 1000;
 /** North of this the Boulevard runs north-east, up to the Sahara: the box reaches further east. */
 const BEND_Z = -900;
-const X1_NORTH = 1650;
+const X1_NORTH = 1950;
 const TROPICANA_Z = 1557;
 const Z_SOUTH = 3150;
 /** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
@@ -61,8 +62,8 @@ const S1_NORTH = 2300;
 const inS1Box = (x: number, z: number): boolean => z >= S1_NORTH && x >= -460 && x < 440;
 const s1Owns = (x: number, z: number): boolean => inS1Box(x, z) && !(x < -45 && z < 3150);
 const mine = (x: number, z: number): boolean => x >= (z < HARMON_Z ? X0_NORTH : X0) && x < (z < BEND_Z ? X1_NORTH : X1) && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z);
-/** Half-mile rows from Harmon to past Wynn and Encore. */
-const NORTH_ROWS: [string, number, number][] = [['r1', -3300, -2500], ['r2', -2500, -1700], ['r3', -1700, -900], ['r4', -900, -100], ['r5', -100, HARMON_Z]];
+/** Half-mile rows from Harmon to past the Strat (the northern row is deeper: the map ends a little past it). */
+const NORTH_ROWS: [string, number, number][] = [['r0', Z_NORTH, -3300], ['r1', -3300, -2500], ['r2', -2500, -1700], ['r3', -1700, -900], ['r4', -900, -100], ['r5', -100, HARMON_Z]];
 const NORTH_TILES = NORTH_ROWS.flatMap(([row, z0, z1]) => ([['w', X0_NORTH, -460], ['c', -460, 440], ['e', 440, z1 <= BEND_Z ? X1_NORTH : X1]] as const).map(([col, x0, x1]) => [`${row}-${col}`, x0, x1, z0, z1] as const));
 
 interface Box {
@@ -91,7 +92,7 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
 /** Stretches of the palm row left open for the footbridges (cars lane): Park Avenue, and the two sides of Tropicana. */
 const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640]];
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
-const COST: Record<string, [number, number]> = { 'strip-r1-w': [40000, 2], 'strip-r1-c': [17000, 1], 'strip-r1-e': [5000, 1], 'strip-r2-w': [23000, 1], 'strip-r2-c': [28000, 2], 'strip-r2-e': [93000, 4], 'strip-r3-w': [14000, 1], 'strip-r3-c': [13000, 1], 'strip-r3-e': [55000, 3], 'strip-r4-w': [25000, 1], 'strip-r4-c': [59000, 3], 'strip-r4-e': [31000, 2], 'strip-r5-w': [16000, 1], 'strip-r5-c': [87000, 4], 'strip-r5-e': [40000, 2], 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
+const COST: Record<string, [number, number]> = { 'strip-r0-w': [60000, 3], 'strip-r0-c': [35000, 2], 'strip-r0-e': [45000, 2], 'strip-r1-w': [40000, 2], 'strip-r1-c': [17000, 1], 'strip-r1-e': [25000, 1], 'strip-r2-w': [23000, 1], 'strip-r2-c': [28000, 2], 'strip-r2-e': [93000, 4], 'strip-r3-w': [14000, 1], 'strip-r3-c': [13000, 1], 'strip-r3-e': [55000, 3], 'strip-r4-w': [25000, 1], 'strip-r4-c': [59000, 3], 'strip-r4-e': [31000, 2], 'strip-r5-w': [16000, 1], 'strip-r5-c': [87000, 4], 'strip-r5-e': [40000, 2], 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1] };
 const SKYLINE_ID = 'strip-skyline';
 const SKYLINE_BOX: Box = { x0: REAL_MAP ? X0_NORTH : X0, x1: REAL_MAP ? X1_NORTH : X1, z0: Z_NORTH, z1: 5700 };
 
@@ -289,7 +290,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const d = await data();
   const boulevard = asked ? await registerBoulevard(registry) : [];
   // the hand-built landmarks among these blocks (heroIds.ts) stand in the northern stretch
-  const heroes = REAL_MAP ? [...(await registerLinq(registry)), ...(await registerCityCenter(registry)), ...(await registerFlamingo(registry)), ...(await registerIsland(registry)), ...(await registerGuitar(registry)), ...(await registerShow(registry))] : [];
+  const heroes = REAL_MAP ? [...(await registerLinq(registry)), ...(await registerCityCenter(registry)), ...(await registerFlamingo(registry)), ...(await registerIsland(registry)), ...(await registerGuitar(registry)), ...(await registerShow(registry)), ...(await registerStrat(registry))] : [];
   const add = (id: string, box: Box, estimate: { vertices: number; geometryMB: number; canvasMB: number }, fn: (b: DistrictBuilder, origin: [number, number]) => Generator<string, void, void>): void => {
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });

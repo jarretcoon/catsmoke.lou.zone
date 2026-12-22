@@ -5,7 +5,10 @@
 // The materials of the skyline district change two things for their own vertices only: depth past SKY_START_M is squeezed so a far tower stays inside
 // the camera's range and in front of the mountains (order between towers is kept), and they haze at a fifth of the street's fog, never more than
 // SKY_HAZE_MAX. No shared camera, fog or renderer setting changes.
+// `?map=real` draws 7.5 miles with its own passes (realMap/farView.ts), so there the depth is left alone (a squeezed tower would be drawn in front of
+// whatever stands between it and the player) and only the lighter haze is kept.
 import * as THREE from 'three';
+import { isRealMap } from '../realMap/places.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { hash32 } from './buildingGen.ts';
 import type { Parts } from './buildingGen.ts';
@@ -13,6 +16,7 @@ import { deckTexture } from './stripGround.ts';
 import { ATLAS_H, ATLAS_W, GUTTER_PX, ROW_PX, STRIPS } from './realBuildings.ts';
 import type { Strip, WallSign } from './realBuildings.ts';
 
+const REAL_MAP = typeof location !== 'undefined' && isRealMap(location.search);
 export const SKY_START_M = 700;
 const SKY_SPAN_M = 270;
 const SKY_SOFT_M = 600;
@@ -242,7 +246,7 @@ export function patch(m: THREE.Material, sky: boolean, tint: boolean, light = fa
   m.onBeforeCompile = (s) => {
     if (light) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = totalEmissiveRadiance;\n#include <opaque_fragment>');
     if (tint) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
-    if (sky) {
+    if (sky && !REAL_MAP) {
       s.vertexShader = s.vertexShader.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -255,6 +259,8 @@ export function patch(m: THREE.Material, sky: boolean, tint: boolean, light = fa
   }
 }`,
       );
+    }
+    if (sky) {
       s.fragmentShader = s.fragmentShader.replace(
         '#include <fog_fragment>',
         `#ifdef USE_FOG

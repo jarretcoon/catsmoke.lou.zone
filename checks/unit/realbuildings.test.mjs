@@ -74,7 +74,7 @@ test('R4 the geometry is finite, indexed inside its own arrays, and the same eve
 
 // north of Harmon (only drawn with ?map=real): the two southern cells that reach there and the middle of the Strip
 const north = new Map();
-for (const [area, pick] of [['south', /n\+02/], ['strip', /^e[+-]/]]) {
+for (const [area, pick] of [['south', /n\+02/], ['strip', /^e[+-]/], ['strat', /^e[+-]/]]) {
   const dir = path.join(ROOT, 'data', 'osm', 'areas', area);
   for (const f of fs.readdirSync(dir).filter((f) => pick.test(f)).sort()) for (const a of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).areas) north.set(a.id, a);
 }
