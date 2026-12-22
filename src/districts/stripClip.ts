@@ -1,6 +1,7 @@
 // What the true-size Strip roads draw of the generator's curbs, sidewalks and medians: none of it over a carriageway. Plain geometry (no three, no
 // page), so checks/unit can hold every traffic lane to it.
-import type { District } from '../world/roadGen.ts';
+import type { Chunk, District } from '../world/roadGen.ts';
+import type { Rect } from './s1Median.ts';
 
 export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m.startsWith('road/');
 
@@ -109,4 +110,89 @@ export function clipAcross(d: District): District {
     return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p;
   });
   return { ...d, parts: parts.filter((p) => p.indices.length) };
+}
+
+/** A point on a curb, just off the carriageway, with the road's direction there. */
+export interface CurbSpot {
+  x: number;
+  y: number;
+  z: number;
+  ux: number;
+  uz: number;
+  /** Unit vector away from the road. */
+  nx: number;
+  nz: number;
+  /** How far the paving reaches behind this point before another road. */
+  w: number;
+  /** A post or a rail stands here (not under a stair, where only the paving goes on). */
+  post: boolean;
+  /** Which curb run it belongs to and its place in it: rail panels join neighbours of one run. */
+  run: string;
+  k: number;
+}
+
+/** Curb points are taken this far apart; a bollard stands at every second one. */
+export const CURB_STEP = 1.2;
+/** From the carriageway's edge to the post's middle. */
+export const OUT = 0.45;
+/** Nothing stands where the curb point, or the curb this far before or after it, is on a road: that leaves the mouths of side streets and the corners open. */
+const MOUTH = 2.5;
+/** Widths of paving behind a curb, widest first: the Boulevard's walks are broad. */
+const PAVE = [4.2, 2.8, 1.6];
+const BOULEVARD = /las vegas boulevard/i;
+const CROSS = /(tropicana|harmon|flamingo|spring mountain|sands|desert inn|d\.i\.|park) /i;
+
+/** The curbs of the Boulevard and its big cross streets: the right-hand edge of a one-way carriageway, both edges of a two-way road. */
+export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {
+  const ways = new Map(sets.flatMap((c) => c.ways).map((w) => [w.id, w]));
+  const onRoad = roadGrid(d, (m) => m === 'median' || carriageway(m));
+  const out: CurbSpot[] = [];
+  for (const p of d.parts) {
+    if (!p.material.startsWith('road/')) continue;
+    const way = ways.get(Number.parseInt(p.id.split('/')[1], 10)) // a cut piece's id is like 964588220#3;
+    const name = String((way?.tags as Record<string, string> | undefined)?.name ?? '');
+    if (!way || !(BOULEVARD.test(name) || CROSS.test(name))) continue;
+    const v = p.positions;
+    const n = Math.floor(v.length / 6); // sections: the two edges
+    const oneway = (way.tags as Record<string, string>).oneway === 'yes';
+    for (const side of oneway ? [1] : [1, -1]) {
+      let walked = 0;
+      let k = 0;
+      for (let i = 0; i + 1 < n; i++) {
+        // this side's edge of the two sections: the vertex to the right (or left) of the way the road runs
+        const tx0 = (v[(i + 1) * 6] + v[(i + 1) * 6 + 3] - v[i * 6] - v[i * 6 + 3]) / 2;
+        const tz0 = (v[(i + 1) * 6 + 2] + v[(i + 1) * 6 + 5] - v[i * 6 + 2] - v[i * 6 + 5]) / 2;
+        const len = Math.hypot(tx0, tz0);
+        if (len < 1e-3) continue;
+        const ux = tx0 / len;
+        const uz = tz0 / len;
+        const edge = (j: number) => {
+          const first = ((v[j * 6] - v[j * 6 + 3]) * -uz + (v[j * 6 + 2] - v[j * 6 + 5]) * ux) * side > 0;
+          const a = j * 6 + (first ? 0 : 3);
+          const o = j * 6 + (first ? 3 : 0);
+          const w = Math.hypot(v[a] - v[o], v[a + 2] - v[o + 2]) || 1;
+          return { x: v[a], y: v[a + 1], z: v[a + 2], nx: (v[a] - v[o]) / w, nz: (v[a + 2] - v[o + 2]) / w };
+        };
+        const a = edge(i);
+        const c = edge(i + 1);
+        const run = Math.hypot(c.x - a.x, c.z - a.z);
+        while (k * CURB_STEP <= walked + run && run > 0) {
+          const f = Math.max(0, (k * CURB_STEP - walked) / run);
+          const x = a.x + (c.x - a.x) * f + (a.nx + (c.nx - a.nx) * f) * OUT;
+          const z = a.z + (c.z - a.z) * f + (a.nz + (c.nz - a.nz) * f) * OUT;
+          const clear = !onRoad(x, z) && !onRoad(x + ux * MOUTH, z + uz * MOUTH) && !onRoad(x - ux * MOUTH, z - uz * MOUTH);
+          if (clear) {
+            const nx = a.nx + (c.nx - a.nx) * f;
+            const nz = a.nz + (c.nz - a.nz) * f;
+            const w = PAVE.find((q) => !onRoad(x + nx * (q - OUT), z + nz * (q - OUT)) && !onRoad(x + nx * (q / 2), z + nz * (q / 2))) ?? 0.6;
+            const post = !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+            out.push({ x, y: a.y + (c.y - a.y) * f, z, ux, uz, nx, nz, w, post, run: `${p.id}|${side}`, k });
+          }
+          k++;
+        }
+        walked += run;
+      }
+    }
+  }
+  return out;
 }
