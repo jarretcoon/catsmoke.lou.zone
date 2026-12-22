@@ -1,4 +1,5 @@
-// What the plain car models lack up close: door lines and handles, a chrome surround on the glass, mirrors, plates, lamps and hubs.
+// Close up, the three instanced far models are swapped for whole bodies (nearBodies.ts). The box-built parked cars stay, and get
+// what they lack up close: door lines and handles, a chrome surround on the glass, mirrors, plates, lamps and hubs.
 // The plain models are the far ones (farCars.ts: every lot, the Boulevard's stream, district traffic) and the box-built parked cars
 // (backOfHouse.parkedCar). Their geometry is shared by thousands of instances or baked into districts, so the detail is its own
 // instanced mesh per look, drawn only over the cars within NEAR_M of the camera. At most one extra draw per look, none when no car
@@ -6,10 +7,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
+import { createNearBodies } from './nearBodies.ts';
 
 export const NEAR_M = 35;
 /** The most cars of one look that get the detail at once (a garage holds hundreds). */
 export const PER_LOOK = 32;
+/** Looks below this are the far models (nearBodies.ts draws those close up); the rest are the box-built parked cars. */
+const BODY_LOOKS = 3;
 
 /** One look's surfaces, metres in the car's own frame: it faces +z with its wheels on y = 0. */
 interface Spec {
@@ -133,8 +137,10 @@ export function pickNear<T extends Car>(cars: readonly T[], eye: { x: number; y:
 
 /** The instanced meshes, added to `scene`; call `update` once a frame after the cars have moved. */
 export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3, cars: readonly FarCar[]): void } {
+  const bodies = createNearBodies(scene);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 });
   const meshes = SPECS.map((_, look) => {
+    if (look < BODY_LOOKS) return null; // these have a whole close-up body instead
     const m = new THREE.InstancedMesh(detailGeometry(look), material, PER_LOOK);
     m.name = `near-car-detail-${look}`;
     m.frustumCulled = false; // its instances are all around the camera
@@ -149,9 +155,11 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
   const m4 = new THREE.Matrix4();
   return {
     update(eye, cars) {
+      bodies.update(eye, cars);
       const picked = pickNear(cars, eye);
       for (let look = 0; look < LOOKS; look++) {
         const mesh = meshes[look];
+        if (!mesh) continue;
         const list = picked[look];
         mesh.count = list.length;
         if (!list.length) continue;

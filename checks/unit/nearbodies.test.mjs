@@ -1,0 +1,49 @@
+// Close to the camera the far car model gives way to the close-up body: the same cars on both sides of the swap, never both and never neither.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { BODY_M, PER_BODY, createNearBodies, givesWay, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
+
+const car = (x, look = 0, more = {}) => ({ x, y: 0, z: 0, yaw: 0, color: 0xff0000, look, hidden: false, taken: false, src: { live: true }, ...more });
+const eye = { x: 0, y: 1.6, z: 0 };
+
+test('cars in reach are picked by body kind; far, hidden, taken and unloaded ones are not', () => {
+  const cars = [car(5), car(10, 1), car(12, 2), car(BODY_M + 1), car(6, 0, { hidden: true }), car(7, 0, { taken: true }), car(8, 0, { src: { live: false } }), car(9, 3), car(4, 0, { look: undefined })];
+  const { lists, reach } = pickBodies(cars, eye);
+  assert.deepEqual(lists.map((l) => l.map((c) => c.x)), [[5], [10], [12]]);
+  assert.deepEqual(reach, [BODY_M, BODY_M, BODY_M]);
+});
+
+test('past the cap the reach closes in, so every car beyond it keeps its far body', () => {
+  const cars = Array.from({ length: PER_BODY + 10 }, (_, i) => car(2 + i * 0.5));
+  const { lists, reach } = pickBodies(cars, eye);
+  assert.equal(lists[0].length, PER_BODY);
+  for (const c of cars) assert.equal(lists[0].includes(c), c.x < reach[0], `car at ${c.x}`);
+});
+
+test('the far geometry is marked with its kind and the far material learns to stand aside', () => {
+  const g = tagFar(new THREE.BoxGeometry(), 1);
+  assert.equal(g.attributes.carLook.count, g.attributes.position.count);
+  assert.equal(g.attributes.carLook.getX(0), 2);
+  const m = givesWay(new THREE.MeshStandardMaterial());
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '' };
+  m.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /attribute float carLook/);
+  assert.ok(shader.uniforms.nearReach);
+  assert.doesNotMatch(shader.vertexShader, /modelMatrix \*/);
+  assert.notEqual(m.customProgramCacheKey(), new THREE.MeshStandardMaterial().customProgramCacheKey());
+});
+
+test('the close bodies are drawn only where a car is, in its colour', () => {
+  const scene = new THREE.Scene();
+  const near = createNearBodies(scene);
+  assert.equal(scene.children.length, 9, 'paint, detail and glass for three kinds');
+  near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
+  const drawn = scene.children.filter((m) => m.count > 0);
+  assert.deepEqual(drawn.map((m) => m.name).sort(), ['near-car-body-1', 'near-car-glass-1', 'near-car-paint-1']);
+  const c = new THREE.Color();
+  scene.getObjectByName('near-car-paint-1').getColorAt(0, c);
+  assert.equal(c.getHex(), 0x00ff00);
+  near.update(eye, []);
+  assert.equal(scene.children.filter((m) => m.count > 0).length, 0);
+});

@@ -30,6 +30,7 @@ import type { FarCar, FarSource } from './carPool';
 import { viewer } from './builder';
 import { MIN_FADE, NEAR_MAX, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { getCarGeos } from './westKit';
+import { givesWay } from './nearBodies.ts';
 
 /** What the car consumer reads from a body kit. Everything else (how many kinds, what they look like) is the kit's business. */
 export interface CarKit {
@@ -57,8 +58,8 @@ export function westCarKit(): CarKit {
     lights: g.lights,
     share: [0.473, 0.387, 0.14],
     colors: [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 0xd8a828, 0x3b6e52],
-    paintMaterial: () => carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 }),
-    trimMaterial: () => new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 }),
+    paintMaterial: () => givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 })),
+    trimMaterial: () => givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 })),
   };
 }
 
