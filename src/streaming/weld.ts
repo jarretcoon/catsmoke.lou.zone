@@ -119,8 +119,7 @@ export function* weldSteps(mount: THREE.Object3D, res: WeldResources): Generator
   for (const [geometry, meshes] of users) {
     if (res.isShared(geometry)) continue;
     const made = yield* weld(geometry);
-    if (made === geometry) continue;
-    for (const m of meshes) m.geometry = made;
-    yield;
+    if (made !== geometry) for (const m of meshes) m.geometry = made;
+    yield; // looking at one that stays as it is takes time too
   }
 }
