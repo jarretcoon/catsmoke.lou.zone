@@ -3205,6 +3205,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     carry: carryProps,
     /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
     restaurants,
+    /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
+    life: viewer.life,
+    prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
     world,
     /** Dev-only: what `?loader=core` built before Ready (null without the flag): the core districts with their distances, how long, whether it timed out. */
     coreReport: () => coreReport,

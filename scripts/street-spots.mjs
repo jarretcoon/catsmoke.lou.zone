@@ -27,15 +27,14 @@ export const CELL_M = 110;
 /** A sidewalk within this of the Boulevard's middle fronts it. */
 const FRONT_M = 75;
 
-/** Street acts where they really work: kind, and a point near them (world metres). They stand on the nearest sidewalk. */
+/** Street acts where they really work (the Welcome sign's are by hand, streetLife.district.ts): kind, and a point near them (world metres). They stand on the nearest sidewalk. */
 const ACTS = [
-  ['elvis', -6, 3632, 'Welcome sign'], ['showgirl', -10, 3634, 'Welcome sign'],
   ['drummer', -45, 1420, 'Tropicana bridge'], ['statue', 20, 1330, 'MGM Grand'], ['robot', -50, 1290, 'New York-New York'],
-  ['showgirl', 15, 760, 'Harmon corner'], ['slapper', 15, 690, 'Miracle Mile'], ['elvis', 15, 560, 'Planet Hollywood'], ['drummer', 15, 420, 'Paris'],
+  ['showgirl', 3, 775, 'Harmon corner'], ['slapper', 15, 690, 'Miracle Mile'], ['elvis', 15, 560, 'Planet Hollywood'], ['drummer', 15, 420, 'Paris'],
   ['showgirl', -60, 300, 'Bellagio lake'], ['robot', -60, 180, 'Bellagio lake'], ['water', -60, 90, 'Bellagio lake'], ['slapper', 15, 110, 'Horseshoe'],
   ['drummer', -60, -60, 'Flamingo bridge'], ['statue', -60, -160, 'Caesars'], ['showgirl', 10, -270, 'LINQ Promenade'], ['slapper', 10, -330, 'The LINQ'],
   ['elvis', 10, -430, "Harrah's"], ['water', -40, -520, 'Forum Shops'], ['showgirl', 60, -760, 'Venetian'], ['slapper', 110, -900, 'Palazzo'],
-  ['drummer', 60, -960, 'Treasure Island'], ['robot', 330, -1330, 'Fashion Show'], ['showgirl', 420, -1430, 'Wynn'],
+  ['drummer', 139, -945, 'Treasure Island'], ['robot', 330, -1330, 'Fashion Show'], ['showgirl', 420, -1430, 'Wynn'],
 ];
 
 const read = (area, pick) => fs.readdirSync(path.join(ROOT, 'data/osm/chunks', area)).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/chunks', area, f), 'utf8')));
@@ -164,7 +163,9 @@ export function streetSpots() {
       const from = Math.min(k * 9, p.places.length - n);
       const run = p.places.slice(from, from + n);
       const pts = run.filter((_, i) => i % 6 === 0 || i === run.length - 1).map((q) => [r2(q.x), r2(q.z)]);
-      cell.routes.push({ y: r2(p.w.y), pts: [...pts, ...pts.slice(1, -1).reverse()] });
+      const round = [...pts, ...pts.slice(1, -1).reverse()];
+      const turn = k * (round.length >> 1); // the second on a walk starts at its other end
+      cell.routes.push({ y: r2(p.w.y), pts: [...round.slice(turn), ...round.slice(0, turn)] });
       have.routes++;
     }
     const put = (what, list, r, share, always) => {

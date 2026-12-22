@@ -34,6 +34,7 @@ export function plantFurniture(b: DistrictBuilder, f: Furniture): number {
     const ex = 0.85 * Math.abs(bn.fz) + 0.3 * Math.abs(bn.fx);
     const ez = 0.85 * Math.abs(bn.fx) + 0.3 * Math.abs(bn.fz);
     b.collider(bn.x - ex, bn.x + ex, bn.z - ez, bn.z + ez, 0, 0.5, false);
+    b.seat({ kind: 'bench', x: bn.x, y: 0, z: bn.z, h: 0.495, yaw: ry });
   }
   for (const bin of f.bins) {
     mg.at(iron, new THREE.CylinderGeometry(0.3, 0.27, 0.9, 10, 1), bin.x, 0.45, bin.z, 0, true);
