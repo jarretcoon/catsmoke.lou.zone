@@ -15,6 +15,9 @@ export const STALL_PAIR_M = 5.4;
 export const ROW_PITCH_M = 18;
 /** An island every this many metres along a row: four stall pairs, a tree for every eight stalls. */
 export const ISLAND_STEP_U_M = STALL_PAIR_M * 4;
+/** The landscape island a tree stands in: its long side along the stall rows. */
+export const ISLAND_LEN_M = 5.4;
+export const ISLAND_WID_M = 2.6;
 export const TREE_EDGE_M = 3.5;
 export const TREE_BUILDING_M = 4;
 export const TREE_ROAD_M = 9;
