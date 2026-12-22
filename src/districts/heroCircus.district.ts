@@ -8,6 +8,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
+import { bigTop, entranceCanopy, entranceTent } from './heroCircusFront.ts';
 import { CIRCUS_OSM } from './heroCircusMap.ts';
 import { Pile, Skin, board, canvasTexture, footprintColliders, glowing, inside, merge, rect, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 
@@ -21,59 +22,7 @@ const DOME: FacadeStyle = { wall: '#9c2a45', glass: '#b8476a', trim: '#d5708c', 
 
 const PINK = 0xc2326a;
 
-/** Pink and white stripes running from the peak to the eaves. */
-function bigTop(b: DistrictBuilder, ring: ReadonlyArray<Pt>, y0: number, eave: number, peak: number, stripes: number): void {
-  const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length;
-  const cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const lengths = [0];
-  for (let i = 0; i < ring.length; i++) {
-    const c = ring[(i + 1) % ring.length];
-    lengths.push(lengths[i] + Math.hypot(c[0] - ring[i][0], c[1] - ring[i][1]));
-  }
-  const total = lengths[ring.length];
-  // a tent sags between its eaves and its peak: an inner ring lower than a straight cone would be
-  const inner = (p: Pt): Pt => [cx + (p[0] - cx) * 0.45, cz + (p[1] - cz) * 0.45];
-  const mid = y0 + eave + (peak - eave) * 0.42;
-  const P = (p: Pt, y: number, u: number, v: number) => {
-    pos.push(p[0], y, p[1]);
-    uv.push(u, v);
-  };
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i];
-    const c = ring[(i + 1) % ring.length];
-    const u0 = lengths[i] / total;
-    const u1 = lengths[i + 1] / total;
-    P(a, y0 + eave, u0, 0), P(c, y0 + eave, u1, 0), P(inner(c), mid, u1, 0.55);
-    P(a, y0 + eave, u0, 0), P(inner(c), mid, u1, 0.55), P(inner(a), mid, u0, 0.55);
-    P(inner(a), mid, u0, 0.55), P(inner(c), mid, u1, 0.55), P([cx, cz], y0 + peak, (u0 + u1) / 2, 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  const t = canvasTexture(b, 1024, 64, (c) => {
-    const w = 1024 / stripes;
-    for (let i = 0; i < stripes; i++) {
-      c.fillStyle = i % 2 ? '#f2e9ec' : '#c2326a';
-      c.fillRect(i * w, 0, w + 1, 64);
-    }
-    c.fillStyle = '#d9b25a';
-    c.fillRect(0, 56, 1024, 8);
-  });
-  const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0, roughness: 0.6, side: THREE.DoubleSide })));
-  b.nightGlow(m, 0, 0.45);
-  const mesh = new THREE.Mesh(g, m);
-  mesh.castShadow = true;
-  b.add(mesh);
-  const spike = new Pile();
-  spike.add(new THREE.CylinderGeometry(0.2, 0.35, 7, 6), cx, y0 + peak + 3.2, cz);
-  spike.add(new THREE.SphereGeometry(0.8, 10, 8), cx, y0 + peak + 7, cz);
-  spike.mesh(b, solid(b, 0xd9b25a, 0.35, 0.6), true);
-}
-
-/** The name stacked letter by letter, or in two lines, in red bulbs' colour. */
+/** The name in one column, letter by letter, or in two lines, in red bulbs' colour. */
 function letters(b: DistrictBuilder, x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, stacked: boolean): void {
   board(
     b, w, h, x + nx * 1.1, y, z + nz * 1.1, Math.atan2(nx, nz), 10,
@@ -86,8 +35,7 @@ function letters(b: DistrictBuilder, x: number, y: number, z: number, nx: number
         words(c, 'CIRCUS', cw / 2, ch * 0.74, cw * 0.95, ch * 0.44, font, red);
         return;
       }
-      for (const [col, at] of [['CIRCUS', 0.27], ['CIRCUS', 0.73]] as const)
-        for (let i = 0; i < col.length; i++) words(c, col[i], cw * at, (ch * (i + 0.5)) / col.length, cw * 0.44, ch / col.length, font, red);
+      for (let i = 0; i < 6; i++) words(c, 'CIRCUS'[i], cw / 2, (ch * (i + 0.5)) / 6, cw * 0.96, (ch / 6) * 0.94, font, red);
     },
     1.8, true,
   );
@@ -119,12 +67,12 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   // the West Tower's long face looks east across the front: the name in two lines at the top
   letters(b, 666.6, y0 + 81, -2530.1, 0.888, 0.459, 46, 22, false);
   // and down its south end, letter by letter
-  letters(b, 637.4, y0 + 62, -2495.8, -0.455, 0.89, 15, 62, true);
+  letters(b, 637.4, y0 + 56, -2495.8, -0.455, 0.89, 10, 68, true);
   // the Skyrise Tower's east end
-  letters(b, 756.1, y0 + 60, -2589.7, 0.85, 0.527, 15, 60, true);
+  letters(b, 756.1, y0 + 55, -2589.7, 0.85, 0.527, 10, 66, true);
   const stripe = new Pile();
-  stripe.add(new THREE.BoxGeometry(0.9, 90, 0.9), 637.4 - 0.455 * 0.6, y0 + 48, -2495.8 + 0.89 * 0.6, 0, Math.atan2(-0.455, 0.89));
-  stripe.add(new THREE.BoxGeometry(0.9, 88, 0.9), 756.1 + 0.85 * 0.6, y0 + 47, -2589.7 + 0.527 * 0.6, 0, Math.atan2(0.85, 0.527));
+  for (const [x, z, nx, nz, h] of [[637.4, -2495.8, -0.455, 0.89, 90], [756.1, -2589.7, 0.85, 0.527, 88]] as const)
+    for (const side of [-6, 6]) stripe.add(new THREE.BoxGeometry(0.7, h, 0.9), x + nx * 0.6 - nz * side, y0 + 3 + h / 2, z + nz * 0.6 + nx * side, 0, Math.atan2(nx, nz));
   stripe.mesh(b, glowing(b, PINK, PINK, 0.8), true);
   yield 'names';
 }
@@ -149,47 +97,13 @@ function* front(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     yield 'annex';
   }
 
-  // the big top: a round tent on white and gold arched walls
-  const round = CIRCUS_OSM['way/135448025'];
-  const wall = new Skin(CASINO);
-  wall.prism(round, y0, y0 + 15, lamps(y0, 15, 0.7), y0);
-  wall.mesh(b);
-  footprintColliders(b, round, y0, y0 + 15, 3);
-  bigTop(b, round, y0, 15, 34, 32);
+  yield* entranceTent(b, y0, CASINO);
   // and a second, smaller tent behind it over the casino floor
   const back: Pt[] = Array.from({ length: 24 }, (_, i) => [778 + Math.cos((i / 24) * Math.PI * 2) * 22, -2452 + Math.sin((i / 24) * Math.PI * 2) * 22] as Pt);
   bigTop(b, back, y0, 11.2, 24, 24);
   yield 'big top';
 
-  // the porte-cochere: a maroon scalloped canopy toward the Boulevard, on gold posts
-  const maroon = new Pile();
-  const gold = new Pile();
-  // 44 m wide, 22 m out from the casino's east wall
-  const yaw = Math.atan2(0.88, 0.48);
-  maroon.add(new THREE.BoxGeometry(44, 1.8, 22), 891.7, y0 + 7.8, -2440.7, 0, yaw);
-  maroon.add(new THREE.BoxGeometry(44, 0.9, 1.2), 901.6, y0 + 6.8, -2435.3, 0, yaw);
-  maroon.mesh(b, glowing(b, 0x8c1f45, 0xff4f86, 0.35), true);
-  for (let i = -5; i <= 5; i++) gold.add(new THREE.SphereGeometry(0.45, 8, 6), 902.3 - 0.48 * i * 4.1, y0 + 6.2, -2435 + 0.88 * i * 4.1);
-  for (const [x, z] of [[890.5, -2420.5], [908, -2452.5]] as const) {
-    gold.add(new THREE.CylinderGeometry(0.5, 0.5, 7, 10), x, y0 + 3.5, z);
-    footprintColliders(b, rect(x, z, 1, 1), y0, y0 + 7, 1);
-  }
-  gold.mesh(b, glowing(b, 0xd9b25a, 0xffcf6a, 0.6), true);
-  board(
-    b, 32, 5.8, 902.6, y0 + 11.4, -2434.7, Math.atan2(0.88, 0.48), 20,
-    (c, w, h) => {
-      c.fillStyle = '#7d1738';
-      c.beginPath();
-      c.roundRect(0, 0, w, h, h * 0.45);
-      c.fill();
-      c.strokeStyle = '#e6c268';
-      c.lineWidth = h * 0.07;
-      c.stroke();
-      words(c, 'CIRCUS CIRCUS', w / 2, h * 0.52, w * 0.9, h * 0.62, "900 #px Georgia, serif", '#f9e6ae');
-    },
-    1.4, true,
-  );
-  yield 'canopy';
+  yield* entranceCanopy(b, y0);
 
   const slots = CIRCUS_OSM['way/180250495'];
   const low = new Skin(PLAIN);
@@ -251,12 +165,16 @@ function* dome(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
 /** The tall sign by the Boulevard: a clown of our own with a lollipop, the name under it, and the boards. Faces both ways. */
 function* sign(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  const x = 945;
-  const z = -2486;
+  // south of Circus Circus Drive, clear of the motel north of it
+  const x = 950;
+  const z = -2438;
+  const ry = 0.3;
+  const [ax, az] = [Math.cos(ry), -Math.sin(ry)]; // across the sign
+  const [nx, nz] = [Math.sin(ry), Math.cos(ry)]; // out of its face
   const post = new Pile();
-  for (const dx of [-3.4, 3.4]) post.add(new THREE.BoxGeometry(1.2, 30, 1.2), x + dx, y0 + 15, z);
+  for (const d of [-3.4, 3.4]) post.add(new THREE.BoxGeometry(1.2, 30, 1.2), x + ax * d, y0 + 15, z + az * d, 0, ry);
   post.mesh(b, solid(b, 0x8c1f45, 0.6, 0.2), true);
-  footprintColliders(b, rect(x, z, 8, 1.4), y0, y0 + 4, 2);
+  for (const d of [-3.4, 3.4]) footprintColliders(b, rect(x + ax * d, z + az * d, 1.4, 1.4), y0, y0 + 4, 1);
   const clown = (c: CanvasRenderingContext2D, w: number, h: number) => {
     c.clearRect(0, 0, w, h);
     const disc = (px: number, py: number, r: number, color: string) => {
@@ -306,9 +224,9 @@ function* sign(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     }
   };
   for (const s of [1, -1]) {
-    const ry = s > 0 ? 0 : Math.PI;
-    board(b, 13, 14, x, y0 + 36, z + s * 0.7, ry, 18, clown, 1.2, true);
-    board(b, 11, 20, x, y0 + 19, z + s * 0.7, ry, 16, boards, 1.3);
+    const face = s > 0 ? ry : ry + Math.PI;
+    board(b, 13, 14, x + nx * s * 0.7, y0 + 36, z + nz * s * 0.7, face, 18, clown, 0.7, true);
+    board(b, 11, 20, x + nx * s * 0.7, y0 + 19, z + nz * s * 0.7, face, 16, boards, 1.3);
   }
   yield 'sign';
 }
@@ -332,7 +250,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 40000, geometryMB: 2, canvasMB: 3 },
+    estimate: { vertices: 60000, geometryMB: 2, canvasMB: 3 },
     build,
   });
   return [ID];
