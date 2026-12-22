@@ -164,8 +164,8 @@ export function casino(b: WorldBuilder): void {
     ceiling: 0x3a2c1c,
     light: 0xffc98a,
     slots: { accent: '#e8c35a', topper: 0xffb030, rows: [
-      at(30, -9, 8, 'x', Math.PI), at(30, -10.2, 8, 'x', 0), at(30, 9, 8, 'x', 0), at(30, 10.2, 8, 'x', Math.PI),
-      at(-13, -5.5, 6, 'z', -Math.PI / 2), at(-13, 5.5, 6, 'z', -Math.PI / 2),
+      at(30, -9, 8, 'x', 0), at(30, -10.2, 8, 'x', Math.PI), at(30, 9, 8, 'x', Math.PI), at(30, 10.2, 8, 'x', 0),
+      at(-13, -5.5, 6, 'z', Math.PI / 2), at(-13, 5.5, 6, 'z', Math.PI / 2),
     ] },
     slotLabel: 'Luxor Pharaoh’s Fortune Slots',
     felt: 0x14305a,
