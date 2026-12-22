@@ -149,7 +149,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
     yield 'trees';
   }
   // the thicket along the street
-  for (let z = -1345; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
+  for (let z = -1322; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
   dark.mesh(b, solid(b, 0x2f4a2a, 0.95), true);
   light.mesh(b, solid(b, 0x49683a, 0.95), true);
 
@@ -172,10 +172,10 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
 
   // the tall screen sign on the corner
   const bronze = new Pile();
-  bronze.add(new THREE.BoxGeometry(5, 38, 17), 430, y0 + 19, -1368);
+  bronze.add(new THREE.BoxGeometry(5, 38, 17), 445, y0 + 19, -1368);
   bronze.mesh(b, solid(b, 0x5a3520, 0.3, 0.5), true);
-  b.collider(427.5, 432.5, -1376.5, -1359.5, y0, y0 + 38, true);
-  board(b, 14, 22, 427.3, y0 + 24, -1368, -Math.PI / 2, 9, (c, w, h) => {
+  b.collider(442.5, 447.5, -1376.5, -1359.5, y0, y0 + 38, true);
+  board(b, 14, 22, 442.3, y0 + 24, -1368, -Math.PI / 2, 9, (c, w, h) => {
     const g = c.createLinearGradient(0, 0, w, h);
     g.addColorStop(0, '#4a1250');
     g.addColorStop(0.55, '#b8324a');
@@ -185,7 +185,7 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
     words(c, 'Awakening', w / 2, h * 0.45, w * 0.86, h * 0.14, 'italic 700 #px Georgia, serif', '#fff3d8');
     words(c, 'LAKE OF DREAMS', w / 2, h * 0.72, w * 0.86, h * 0.07, '700 #px Georgia, serif', '#fff3d8');
   }, 1.3);
-  board(b, 15, 5, 427.3, y0 + 7, -1368, -Math.PI / 2, 12, script('Wynn'), 2.2, true);
+  board(b, 15, 5, 442.3, y0 + 7, -1368, -Math.PI / 2, 12, script('Wynn'), 2.2, true);
   yield 'sign';
 }
 

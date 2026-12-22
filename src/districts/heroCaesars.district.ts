@@ -185,7 +185,7 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
 
   // the temple forecourt on the Flamingo corner, and the tent beside it
   t.temple(-72, y0, -96, 34, 17, 9);
-  t.temple(-38, y0, -62, 13, 40, 8);
+  t.temple(-48, y0, -62, 13, 40, 8);
   for (let i = 0; i <= 9; i++) t.column(-102 + i * 6, y0, -24, 8, 0.65);
   t.stone.add(new THREE.BoxGeometry(56, 1.3, 2.2), -75, y0 + 8.6, -24);
   t.mesh();
@@ -213,7 +213,7 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
   porch.mesh();
   const marble = new Pile();
   for (const z of [-168, -146, -126, -110]) statue(marble, -136, y0, z, 5.5);
-  statue(marble, -12, y0, -137, 7);
+  statue(marble, -43, y0, -124, 7);
   statue(marble, -122, y0, -92, 5);
   marble.mesh(b, solid(b, 0xf2efe6, 0.55), true);
   yield 'porch';
@@ -242,22 +242,35 @@ function* court(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   b.nightGlow(white, 0.12, 0.8);
   spray.mesh(b, white);
   yield 'fountains';
-  forumFront(b, -27, y0, -470, water); // the mall's front, standing just proud of its outline
+  forumFront(b, -29, y0, -470, water); // the mall's front, standing about proud of its outline
   yield 'forum front';
   const trees: Pt[] = [];
-  for (let x = -106; x <= -22; x += 9) trees.push([x, -159], [x + 3, -115]);
+  for (let x = -106; x <= -40; x += 9) trees.push([x, -159], [x + 3, -115]);
   for (let z = -200; z <= -168; z += 9) trees.push([-122, z]);
   cypresses(b, trees, y0);
   const front: Pt[] = [];
-  for (let z = -440; z <= -30; z += 17) if (z < -160 || z > -112) front.push([-14 - b.rand() * 5, z + b.rand() * 4]);
+  // (clear of the porte-cochere drive, the temple on the corner and the turn lane at z -255)
+  for (let z = -440; z <= -30; z += 17) if ((z < -160 || z > -112) && (z < -85 || z > -35) && (z < -270 || z > -240)) front.push([westKerb(z) - 5.5 - b.rand() * 2, z + b.rand() * 4]);
   palms(b, front, y0);
   yield 'trees';
 }
 
+/** The Boulevard's west kerb along this block, from the map's lanes (world x by z, straight lines between). */
+const KERB: readonly (readonly [number, number])[] = [[-480, -15], [-440, -21], [-320, -32], [-200, -35], [-80, -38]];
+function westKerb(z: number): number {
+  if (z <= KERB[0][0]) return KERB[0][1];
+  for (let i = 1; i < KERB.length; i++) {
+    const [z0, x0] = KERB[i - 1];
+    const [z1, x1] = KERB[i];
+    if (z <= z1) return x0 + ((x1 - x0) * (z - z0)) / (z1 - z0);
+  }
+  return KERB[KERB.length - 1][1];
+}
+
 /** The tall sign by the Boulevard. */
 function marquee(b: DistrictBuilder, y0: number): void {
-  const x = -20;
   const z = -296;
+  const x = westKerb(z) - 13; // half the sign and a walk's width off the road
   const posts = new Pile();
   for (const s of [-1, 1]) {
     posts.add(new THREE.BoxGeometry(2.4, 36, 3), x + s * 8, y0 + 18, z);

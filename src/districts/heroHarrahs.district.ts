@@ -90,9 +90,9 @@ function* front(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     bulbs.add(new THREE.SphereGeometry(0.16, 6, 4), x - 6.6, y0 + 6.8, z - 0.8);
     bulbs.add(new THREE.SphereGeometry(0.16, 6, 4), x - 6.6, y0 + 6.8, z + 0.8);
   }
-  for (let z = -548; z <= -446; z += 17) {
-    posts.add(new THREE.CylinderGeometry(0.22, 0.26, 6.8, 8), x - 6, y0 + 3.4, z);
-    b.collider(x - 6.3, x - 5.7, z - 0.3, z + 0.3, y0, y0 + 6.8, true);
+  for (let z = -514; z <= -446; z += 17) { // (none at the north end, where the road widens)
+    posts.add(new THREE.CylinderGeometry(0.22, 0.26, 6.8, 8), x - 0.5, y0 + 3.4, z); // (the canopy overhangs: the road is close)
+    b.collider(x - 0.8, x - 0.2, z - 0.3, z + 0.3, y0, y0 + 6.8, true);
   }
   red.mesh(b, glowing(b, 0xa8262c, 0xd02a30, 0.5));
   cream.mesh(b, glowing(b, 0xe8ddc0, 0xffd590, 0.5));

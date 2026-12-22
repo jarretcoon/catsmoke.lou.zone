@@ -119,7 +119,7 @@ export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number,
   const rock = new Pile();
   for (let i = 0; i < 26; i++) {
     const u = (b.rand() - 0.5) * 20;
-    const out = 1.5 + b.rand() * 4.5;
+    const out = 1.5 + b.rand() * 3.5;
     const r = 0.7 + b.rand() * 1.1;
     const g = new THREE.IcosahedronGeometry(r, 0);
     g.scale(1, 0.65 + 0.4 * (1 - Math.abs(u) / 10), 1);
@@ -127,16 +127,16 @@ export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number,
   }
   rock.mesh(b, solid(b, 0xb7aa90, 0.95), true);
 
-  const pool = new THREE.PlaneGeometry(11, 30);
+  const pool = new THREE.PlaneGeometry(6, 30); // shallow: the Boulevard is close
   pool.rotateX(-Math.PI / 2);
   const surface = new Pile();
-  surface.add(pool, x + 6, y0 + 0.55, z);
+  surface.add(pool, x + 3.6, y0 + 0.55, z);
   surface.mesh(b, water);
   const rim = new Pile();
-  box(rim, 0.7, 0.9, 31, x + 11.8, y0 + 0.45, z);
-  for (const s of [-1, 1]) box(rim, 11.6, 0.9, 0.7, x + 6, y0 + 0.45, z + s * 15.2);
+  box(rim, 0.7, 0.9, 31, x + 6.8, y0 + 0.45, z);
+  for (const s of [-1, 1]) box(rim, 6.6, 0.9, 0.7, x + 3.5, y0 + 0.45, z + s * 15.2);
   rim.mesh(b, solid(b, 0xd6cfbd, 0.8));
-  b.collider(x, x + 12.2, z - 15.6, z + 15.6, y0, y0 + 0.9, true);
+  b.collider(x, x + 7.2, z - 15.6, z + 15.6, y0, y0 + 0.9, true);
 
   board(b, 9.8, 15.6, x + 0.12, y0 + 9.2, z, Math.PI / 2, 26, niche, 0.55, true);
   board(b, 27, 7.4, x + 0.14, y0 + 22.7, z, Math.PI / 2, 24, sign, 1.3);
