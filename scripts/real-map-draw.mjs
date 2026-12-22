@@ -1,0 +1,78 @@
+// Writes public/realmap.json, the drawing behind the radar and the phone's Map in `?map=real`: roads, water, lots and building outlines from the
+// committed OpenStreetMap files, cut down to what a map needs. Run it again when data/osm gains ground:  node scripts/real-map-draw.mjs
+// Map data © OpenStreetMap contributors, ODbL (public/credits.html).
+
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+/** The ground the map shows, metres in the frame of src/realScale.ts: north of the Strat's latitude down past Town Square. */
+const BOX = { minX: -1500, maxX: 2000, minZ: -3200, maxZ: 6200 };
+
+function read(kind, key) {
+  const seen = new Map();
+  for (const area of readdirSync(`data/osm/${kind}`)) {
+    for (const file of readdirSync(`data/osm/${kind}/${area}`).filter((f) => /^e[+-]/.test(f))) {
+      for (const row of JSON.parse(readFileSync(`data/osm/${kind}/${area}/${file}`, 'utf8'))[key]) seen.set(row.id, row);
+    }
+  }
+  return [...seen.values()];
+}
+
+/** Douglas-Peucker: the points that matter to within `tol` metres. */
+function thin(pts, tol) {
+  if (pts.length < 3) return pts;
+  const [ax, az] = pts[0];
+  const [bx, bz] = pts[pts.length - 1];
+  const len = Math.hypot(bx - ax, bz - az);
+  let far = 0;
+  let at = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = len ? Math.abs((bx - ax) * (az - pts[i][1]) - (ax - pts[i][0]) * (bz - az)) / len : Math.hypot(pts[i][0] - ax, pts[i][1] - az);
+    if (d > far) [far, at] = [d, i];
+  }
+  return far <= tol ? [pts[0], pts[pts.length - 1]] : [...thin(pts.slice(0, at + 1), tol).slice(0, -1), ...thin(pts.slice(at), tol)];
+}
+
+const inBox = (pts) => pts.some(([x, z]) => x > BOX.minX && x < BOX.maxX && z > BOX.minZ && z < BOX.maxZ);
+const flat = (pts) => pts.flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
+const size = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
+
+/**
+ * The ground the game builds things on (the boxes of the strip, s1Boulevard and s2TownSquare districts): a building or lot drawn outside it would
+ * be a map of something that is not there.
+ */
+function built(ring) {
+  let a = 0;
+  let cx = 0;
+  let cz = 0;
+  ring.forEach(([x, z], i) => {
+    const [u, v] = ring[(i + 1) % ring.length];
+    const c = x * v - u * z;
+    a += c;
+    cx += (x + u) * c;
+    cz += (z + v) * c;
+  });
+  const [x, z] = [cx / (3 * a), cz / (3 * a)];
+  const within = (x0, x1, z0, z1) => x >= x0 && x < x1 && z >= z0 && z < z1;
+  return within(z < 660 ? -1500 : -1200, 1300, -3300, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
+}
+
+const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8, residential: 7, unclassified: 7 };
+const roads = read('chunks', 'ways')
+  .filter((w) => w.k === 'road' && inBox(w.pts))
+  .map((w) => [w.cls.replace(/_link$/, ''), w])
+  .filter(([cls]) => cls in WIDTH)
+  .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2))]);
+
+const areas = read('areas', 'areas');
+function rings(kinds, least) {
+  return areas
+    .filter((a) => kinds.includes(a.k))
+    .flatMap((a) => a.polys.map((p) => p.o))
+    .filter((r) => size(r) >= least && built(r))
+    .map((r) => flat(thin([...r, r[0]], 2).slice(0, -1)))
+    .filter((r) => r.length >= 6);
+}
+
+const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: rings(['parking'], 2500), buildings: rings(['building'], 400) };
+writeFileSync('public/realmap.json', JSON.stringify(data));
+console.log(Object.entries(data).slice(1).map(([k, v]) => `${k} ${v.length}`).join(', '), `| ${Math.round(JSON.stringify(data).length / 1024)} KB`);

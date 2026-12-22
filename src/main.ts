@@ -7,6 +7,7 @@ import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSe
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
+import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { isRealMap, nearestPlace } from './realMap/places.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
@@ -225,9 +226,16 @@ for (const step of crowd.buildSteps()) {
 await tailStep();
 const smokeSystem = new SmokeSystem(scene);
 const minimap = new Minimap(world.mapFeatures);
-// `?map=real` has no drawn map yet: no empty radar on the screen (src/phone.ts leaves its Map app out too)
-const NO_MAP = isRealMap(location.search);
-if (NO_MAP) $('minimap').hidden = true;
+// `?map=real`: the old map's features are not built, so the radar and the phone paint the true-size drawing instead (realMap/mapDrawing.ts)
+let realBase: MapBase | null = null;
+if (isRealMap(location.search)) {
+  void loadMapBase()
+    .then((base) => {
+      realBase = base;
+      minimap.setBase(base);
+    })
+    .catch((e: unknown) => console.warn('?map=real: no map drawing:', e));
+}
 const props = new PropPhysics();
 props.register(world.props);
 const driving = new PlayerDriving();
@@ -1908,10 +1916,6 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyM': {
       statsNote('feat', 'map');
-      if (NO_MAP) {
-        showToast('No map of the true-size Strip yet.');
-        break;
-      }
       const label = minimap.cycle();
       const map = $('minimap');
       // on a portrait phone the map lives in Lou's phone (CSS hides the radar): say so instead of naming a size nobody can see
@@ -2247,6 +2251,7 @@ const phone = new Phone({
   cat: () => ({ x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw }),
   features: world.mapFeatures,
   mapLayer: world.streaming.mapLayer,
+  mapBase: () => realBase,
   markers: () => {
     const out: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
