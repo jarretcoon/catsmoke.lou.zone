@@ -828,11 +828,11 @@ function slotsSignTexture(): THREE.CanvasTexture {
   });
 }
 
-function buildSlotsAFun(b: WorldBuilder): void {
-  const minX = -46;
-  const maxX = -24.5;
-  const minZ = -712;
-  const maxZ = -697;
+const SLOTS = { minX: -46, maxX: -24.5, minZ: -712, maxZ: -697 };
+
+/** Slots-A-Fun's inside: the floor, the Big Chill bar and the hot-dog counter (the true-size map uses it too, insideSlots.district.ts). */
+export function buildSlotsFloor(b: WorldBuilder): void {
+  const { minX, maxX, minZ, maxZ } = SLOTS;
   buildCasinoFloor(b, {
     id: 'slotsafun',
     casinoName: 'Slots-A-Fun',
@@ -890,6 +890,11 @@ function buildSlotsAFun(b: WorldBuilder): void {
   grill.push(mesh(new THREE.BoxGeometry(3.0, 0.05, 0.9), mat(0x9aa0a8, 0.3, 0.8), -27.6, 1.02, -710.4));
   mergeAdd(b, grill, false);
   b.add(neonSign('$2 HOT DOGS', '#1a0505', '#ffd23a', 2.6, 0.6, undefined, 0.06), -27.6, 2.6, -711.2);
+}
+
+function buildSlotsAFun(b: WorldBuilder): void {
+  const { minX, maxX, minZ, maxZ } = SLOTS;
+  buildSlotsFloor(b);
 
   // ---- The Strip front (UNLV neon survey + 2024 photos): an open mouth under a barrel-vaulted gold
   // canopy on two tapered inverted-cone pillars, round red-neon-ringed cabinets on the pillars, gold bulb
@@ -1128,7 +1133,7 @@ function coasterCar(color: number): THREE.Group {
   return g;
 }
 
-function buildAdventuredome(b: WorldBuilder): void {
+export function buildAdventuredome(b: WorldBuilder): void {
   const xE = xFromO(-317);
   const xW = xFromO(-501);
   const cx = (xE + xW) / 2;

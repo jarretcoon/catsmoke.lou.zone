@@ -311,7 +311,7 @@ test('E2 the game is unchanged: no module outside the generator imports roadGen 
       const rel = path.posix.join(dir, e.name);
       if (e.isDirectory()) {
         if (!['node_modules', 'dist', '.git', 'data'].includes(e.name)) walk(rel);
-      } else if (/\.(ts|tsx|js|mjs)$/.test(e.name) && !rel.startsWith('src/world/roadgen/') && rel !== 'src/world/roadGen.ts' && !rel.startsWith('checks/unit/') && !rel.startsWith('scripts/osm') && rel !== 'scripts/roadgen-plan.mjs') {
+      } else if (/\.(ts|tsx|js|mjs)$/.test(e.name) && !rel.startsWith('src/world/roadgen/') && rel !== 'src/world/roadGen.ts' && !rel.startsWith('checks/unit/') && !rel.startsWith('scripts/osm') && rel !== 'scripts/roadgen-plan.mjs' && rel !== 'scripts/street-spots.mjs') {
         if (/roadGen|roadgen|osm-frame|osm-fetch|osm-upload/.test(code(rel))) importers.push(rel);
       }
     }

@@ -34,6 +34,8 @@ export interface CasinoSpec {
   extraEntrances?: Array<{ side: 'east' | 'west' | 'north' | 'south'; at: number; width: number; inner?: boolean }>;
   /** Outside faces dressed by other code (street fronts): no pilasters, cornice or accent strip there. */
   bare?: Array<'east' | 'west' | 'north' | 'south'>;
+  /** It stands inside a true-size building (src/districts/inside*.district.ts): no marquee canopy over its doors, no signs to a lobby or pool that are not there. */
+  indoors?: boolean;
   carpet: [string, string, string?];
   wall: number;
   ceiling: number;
@@ -203,11 +205,13 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
       for (const sgn of [-1, 1]) b.add(P(mid + sgn * (rw / 2 + 0.06), t / 2 + runLen / 2 - 0.4, 0.05, 0.12, 0.035, runLen + 1.4, brass));
       if (along === 'z') {
         b.add(mesh(new THREE.BoxGeometry(t + 0.1, 0.18, len), frame, fixed, lintelY, mid));
+        if (s.indoors) continue;
         b.add(mesh(new THREE.BoxGeometry(4.5, 0.45, len + 4), canopy, fixed + out * 2.6, lintelY + 0.5, mid, true));
         b.add(mesh(new THREE.BoxGeometry(4.2, 0.05, len + 3.6), under, fixed + out * 2.6, lintelY + 0.25, mid));
         b.add(mesh(new THREE.BoxGeometry(0.12, 0.6, len + 4.1), basic(0xffc040), fixed + out * 4.86, lintelY + 0.5, mid));
       } else {
         b.add(mesh(new THREE.BoxGeometry(len, 0.18, t + 0.1), frame, mid, lintelY, fixed));
+        if (s.indoors) continue;
         b.add(mesh(new THREE.BoxGeometry(len + 4, 0.45, 4.5), canopy, mid, lintelY + 0.5, fixed + out * 2.6, true));
         b.add(mesh(new THREE.BoxGeometry(len + 3.6, 0.05, 4.2), under, mid, lintelY + 0.25, fixed + out * 2.6));
         b.add(mesh(new THREE.BoxGeometry(len + 4.1, 0.6, 0.12), basic(0xffc040), mid, lintelY + 0.5, fixed + out * 4.86));
