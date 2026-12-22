@@ -8,6 +8,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { viewer } from '../world/builder.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
+import { shopWindows } from './shopWindows.ts';
+import type { Bay, Goods } from './shopWindows.ts';
 import { paintBlvd } from './heroBlvdArt.ts';
 import type { Art } from './heroBlvdArt.ts';
 import type { Spot } from './signSheet.ts';
@@ -31,6 +33,9 @@ interface Kit {
   /** Printed walls and unlit plates off the same sheet. */
   prints: Quads;
   rooms: Quads;
+  /** The street's shop windows as flat pictures, for whoever is too far off to look into the rooms behind them (shopWindows.ts). */
+  street: Quads;
+  bays: Bay[];
   upstairs: Quads;
   mat: Record<'dark' | 'black' | 'steel' | 'gold' | 'lamp' | 'amber' | 'white' | 'red' | 'neonRed' | 'wave' | 'soil' | 'cactus' | 'blue' | 'concrete' | 'wood' | 'glass' | 'grey', THREE.MeshStandardMaterial>;
   light: THREE.MeshStandardMaterial;
@@ -59,6 +64,8 @@ function kitOf(b: DistrictBuilder): Kit {
     signs: new Quads(),
     prints: new Quads(),
     rooms: new Quads(),
+    street: new Quads(),
+    bays: [],
     upstairs: new Quads(),
     light: lit(b, { map: pale, emissiveMap: pale, emissive: 0xffc6b8, roughness: 0.85 }, 0, 0.3),
     shade: std(b, { map: deep, roughness: 0.8, metalness: 0.15 }),
@@ -87,7 +94,7 @@ function kitOf(b: DistrictBuilder): Kit {
 }
 
 /** Walls on an outline; each edge says how high it goes and what it is made of, or is left out. */
-function skin(b: DistrictBuilder, ring: Ring, bay: number, y0: number, pick: (mx: number, mz: number, out: THREE.Vector2) => [THREE.Material, number] | null): void {
+function skin(b: DistrictBuilder, ring: Ring, bay: number, y0: number, pick: (mx: number, mz: number, out: THREE.Vector2) => [THREE.Material, number] | null, bays: readonly Bay[] = []): void {
   const pts = local(ring, ORIGIN);
   const batches = new Map<THREE.Material, { pos: number[]; uv: number[] }>();
   for (let i = 0; i < pts.length; i++) {
@@ -102,8 +109,29 @@ function skin(b: DistrictBuilder, ring: Ring, bay: number, y0: number, pick: (mx
     if (!t) batches.set(m, (t = { pos: [], uv: [] }));
     const u = Math.max(1, Math.round(len / bay));
     const v = (y1 - y0) / bay;
-    t.pos.push(a.x, y0, a.y, c.x, y0, c.y, c.x, y1, c.y, a.x, y0, a.y, c.x, y1, c.y, a.x, y1, a.y);
-    t.uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v);
+    const part = (s0: number, s1: number, l: number, h: number) => {
+      if (s1 - s0 < 1e-4 || h - l < 0.01) return;
+      const [p, q] = [a.clone().lerp(c, s0), a.clone().lerp(c, s1)];
+      t.pos.push(p.x, l, p.y, q.x, l, q.y, q.x, h, q.y, p.x, l, p.y, q.x, h, q.y, p.x, h, p.y);
+      const [v0, v1] = [((l - y0) / (y1 - y0)) * v, ((h - y0) / (y1 - y0)) * v];
+      t.uv.push(s0 * u, v0, s1 * u, v0, s1 * u, v1, s0 * u, v0, s1 * u, v1, s0 * u, v1);
+    };
+    // the windows somebody can look into, as stretches of this edge
+    const dir = c.clone().sub(a).normalize();
+    const holes = bays.flatMap((w) => {
+      const ends = [w.f.at(w.u0, 0), w.f.at(w.u1, 0)].map(([x, z]) => new THREE.Vector2(x, z).sub(a));
+      if (ends.some((p) => Math.abs(p.cross(dir)) > 0.5)) return [];
+      const [s0, s1] = ends.map((p) => Math.max(0, Math.min(1, p.dot(dir) / len))).sort((p, q) => p - q);
+      return (s1 - s0) * len > 0.6 ? [{ s0, s1, y0: w.y0, y1: w.y1 }] : [];
+    });
+    let from = 0;
+    for (const o of holes.sort((p, q) => p.s0 - q.s0)) {
+      part(from, o.s0, y0, y1);
+      part(Math.max(from, o.s0), o.s1, y0, o.y0);
+      part(Math.max(from, o.s0), o.s1, o.y1, y1);
+      from = Math.max(from, o.s1);
+    }
+    part(from, 1, y0, y1);
   }
   for (const [m, t] of batches) {
     const g = new THREE.BufferGeometry();
@@ -147,10 +175,6 @@ const WHOLE: Spot = [0, 0, 1, 1];
 function* blocks(b: DistrictBuilder): Generator<string> {
   const k = kitOf(b);
   const { mg, mat } = k;
-  // walls from the pavement to the band; the edge the court's escalators pass over stops short of them
-  skin(b, NORTH_BASE, 4, 0, (_x, _z, out) => [out.x < -0.5 || out.y < -0.5 ? k.light : k.shade, BAND[0]]);
-  skin(b, SOUTH_BASE, 4, 0, (mx, mz, out) => [out.y > 0.7 && mz > 1060 && mx < 50 ? k.shade : out.x < -0.5 && mx < 14 ? k.shade : k.light, mx < 34 && mz < 986 && out.x < -0.5 ? 11.4 : BAND[0]]);
-  yield 'blvd walls';
 
   // the bridge over the drive: its two long faces and the underside
   const over = new Front(mg, X(32.7), Z(960.9), X(32.95), Z(976.6));
@@ -256,15 +280,26 @@ function* blocks(b: DistrictBuilder): Generator<string> {
 
 // ---- the street fronts -------------------------------------------------------------------------------------------------------
 
+/** The walls from the pavement to the band, open behind the shop windows; the edge the court's escalators pass over stops short of the band. */
+function walls(b: DistrictBuilder, k: Kit): void {
+  skin(b, NORTH_BASE, 4, 0, (_x, _z, out) => [out.x < -0.5 || out.y < -0.5 ? k.light : k.shade, BAND[0]], k.bays);
+  skin(b, SOUTH_BASE, 4, 0, (mx, mz, out) => [out.y > 0.7 && mz > 1060 && mx < 50 ? k.shade : out.x < -0.5 && mx < 14 ? k.shade : k.light, mx < 34 && mz < 986 && out.x < -0.5 ? 11.4 : BAND[0]], k.bays);
+}
+
 function* fronts(b: DistrictBuilder): Generator<string> {
   const k = kitOf(b);
   const { mg, mat, art, signs, prints, rooms } = k;
   const { spot, room } = art;
   const run = (ax: number, az: number, bx: number, bz: number) => new Front(mg, X(ax), Z(az), X(bx), Z(bz));
   /** Glass with a room behind it, in panes about `w` wide. */
-  const glass = (f: Front, u0: number, u1: number, y0: number, y1: number, d: number, s: Spot, w = 6) => {
+  const glass = (f: Front, u0: number, u1: number, y0: number, y1: number, d: number, s: Spot, w = 6, to = rooms) => {
     const n = Math.max(1, Math.round((u1 - u0) / w));
-    for (let i = 0; i < n; i++) f.picture(rooms, u0 + ((u1 - u0) * i) / n, u0 + ((u1 - u0) * (i + 1)) / n, y0, y1, d, s);
+    for (let i = 0; i < n; i++) f.picture(to, u0 + ((u1 - u0) * i) / n, u0 + ((u1 - u0) * (i + 1)) / n, y0, y1, d, s);
+  };
+  /** The same on the street, where a cat puts his nose to it: a real room with what the shop sells in it, and this picture from further off. */
+  const shop = (f: Front, u0: number, u1: number, y0: number, y1: number, d: number, goods: Goods, w: number, doors: readonly number[] = [], mitre?: Bay['mitre']) => {
+    glass(f, u0, u1, y0, y1, d, room[goods], w, k.street);
+    k.bays.push({ f, u0, u1, y0, y1, goods, doors, mitre });
   };
   const lightbox = (f: Front, u: number, y0: number, y1: number, d = 0.75) => {
     f.box(mat.black, u - 0.42, u + 0.42, y0 - 0.08, y1 + 0.08, d - 0.3, d - 0.04);
@@ -286,7 +321,8 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   // ABC Stores: the gold frame, the grey punched panel with its wavy foot, the shop below
   const [a0, a1] = [u(905.8), u(916.4)];
   n.frame(mat.gold, a0, a1, 0, 12.2, 0.55, 0, 1);
-  glass(n, a0 + 0.55, a1 - 0.55, 0.25, 6.4, 0.12, room.gifts);
+  // (the glass goes on up behind the wave)
+  shop(n, a0 + 0.55, a1 - 0.55, 0.25, 6.4, 0.12, 'gifts', 6, [u(ABC_DOOR)]);
   n.box(mat.black, a0 + 0.55, a1 - 0.55, 0, 0.25, 0, 0.2);
   const wave = (t: number) => 5.6 + 0.75 * Math.sin(t * Math.PI * 1.6 + 0.4);
   for (let i = 0; i < 14; i++) {
@@ -310,8 +346,8 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   const [j0, j1] = [u(917), u(930.4)];
   n.frame(mat.gold, j0, j1, 0, 12.2, 0.5, 0, 1.05);
   n.box(mat.black, j0 + 0.5, j1 - 0.5, 4.8, 11.7, 0, 0.35);
-  glass(n, j0 + 0.5, j1 - 0.5, 0.2, 4.8, 0.12, room.shoes, 6.2);
   const jm = (j0 + j1) / 2;
+  shop(n, j0 + 0.5, j1 - 0.5, 0.2, 4.8, 0.12, 'shoes', 6.2, [jm - 3.4, jm + 3.4]);
   n.box(mat.grey, jm - 1.9, jm + 1.9, 3.4, 11.7, 0.2, 0.75);
   n.picture(signs, jm - 1.85, jm + 1.85, 7.2, 11.6, 0.78, spot.jd);
   for (const s of [-1, 1]) {
@@ -323,7 +359,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   const [h0, h1] = [u(931.2), u(945)];
   n.frame(mat.grey, h0, h1, 0, 12.2, 0.8, 0, 1.1);
   n.box(mat.black, h0 + 0.8, h1 - 0.8, 5, 11.4, 0, 0.2);
-  glass(n, h0 + 0.8, h1 - 0.8, 0.2, 5, 0.12, room.clothes, 6.2);
+  shop(n, h0 + 0.8, h1 - 0.8, 0.2, 5, 0.12, 'clothes', 6.2, [-1.3, 1.3].map((s) => (h0 + h1) / 2 + s));
   for (const [i, at] of [h0 + 1.2, h0 + 4.9].entries()) {
     const q = new Quads();
     n.picture(q, at, at + 3.5, 5.3, 11.2, 0.26, WHOLE);
@@ -345,6 +381,12 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   const corner = [[14.68, 988.08], [12.65, 989.54], [11.54, 991.01], [10.62, 993.77], [10.8, 999.6]].map(([x, z]) => [X(x), Z(z)] as const);
   const lengths = corner.slice(1).map((p, i) => Math.hypot(p[0] - corner[i][0], p[1] - corner[i][1]));
   const whole = lengths.reduce((p, c) => p + c, 0);
+  // half the turn from one piece to the next: how much shorter the back of the window is there
+  const turn = (i: number) => {
+    if (i < 1 || i > 3) return null;
+    const [p, q] = [corner[i - 1], corner[i]].map(([x, z], n) => Math.atan2(corner[i + n][1] - z, corner[i + n][0] - x));
+    return Math.abs(Math.tan((q - p) / 2));
+  };
   const wrap = new Quads();
   let done = 0;
   for (const [i, len] of lengths.entries()) {
@@ -354,7 +396,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
     f.box(mat.black, -0.1, len + 0.1, 4.6, 4.9, 0, 0.5);
     f.box(mat.black, -0.1, len + 0.1, 12.05, 12.3, 0, 0.5);
     f.box(mat.black, -0.1, len + 0.1, 0, 0.3, 0, 0.22);
-    glass(f, 0, len, 0.3, 4.6, 0.14, room.shoes, 6);
+    shop(f, 0, len, 0.3, 4.6, 0.14, 'shoes', 6, i === 3 ? [len / 2] : [], [turn(i), turn(i + 1)]);
     if (i === 3) doors(k, f, len / 2, 0.2);
     done += len;
   }
@@ -367,7 +409,7 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   lulu.build(b, screenOf(b, k, art.show.lulu, 7, 1.5, 0.6));
   l.box(mat.white, 0.2, l.len - 0.1, 4.45, 4.7, 0, 0.5);
   l.picture(signs, 0.8, 5.4, 5, 5.9, 0.47, spot.lulu);
-  glass(l, 0.35, l.len - 1.5, 0.3, 4.45, 0.14, room.clothes, 5.2);
+  shop(l, 0.35, l.len - 1.5, 0.3, 4.45, 0.14, 'clothes', 5.2, [5.6]);
   l.box(mat.white, l.len - 1.5, l.len, 0, 4.45, 0, 0.3);
   doors(k, l, 5.6, 0.2);
   l.blade(mat.black, signs, l.len, 6.2, 12, 0.5, 1.9, spot.luluBlade);
@@ -376,13 +418,16 @@ function* fronts(b: DistrictBuilder): Generator<string> {
   f.box(mat.white, 0.2, 1.9, 0, 10.9, 0, 0.5);
   f.box(mat.black, 1.9, f.len, 5.5, 10.9, 0, 0.2);
   f.picture(prints, 2.1, f.len - 0.3, 6.2, 10.6, 0.28, spot.anf);
-  glass(f, 1.9, f.len, 0.3, 5.5, 0.14, room.clothes, 4.4);
+  shop(f, 1.9, f.len, 0.3, 5.5, 0.14, 'clothes', 4.4, [7.6]);
   f.box(mat.black, 1.9, f.len, 0, 0.3, 0, 0.2);
   doors(k, f, 7.6, 0.2);
   // Pandora: dark cladding, two lit boxes, the grey blade
   const p = run(11.1, 1022.8, 11.1, 1030.9);
-  hall(p, mat.black, 0, p.len);
-  glass(p, 0.8, 5.6, 0.4, 3.6, 0.16, room.jewels, 4.8);
+  hall(p, mat.black, 0, 0.8);
+  hall(p, mat.black, 5.6, p.len);
+  p.box(mat.black, 0.8, 5.6, 3.6, BAND[0], 0, 0.12);
+  p.box(mat.black, 0.8, 5.6, 0, 0.4, 0, 0.12);
+  shop(p, 0.8, 5.6, 0.4, 3.6, 0.16, 'jewels', 4.8, [3.2]);
   p.box(mat.grey, 0.6, 5.8, 3.6, 4.1, 0, 0.35);
   doors(k, p, 3.2, 0.2, 2.8);
   p.blade(mat.black, signs, 0.1, 4.9, 10.4, 0.4, 1.7, spot.pandoraBlade);
@@ -420,7 +465,9 @@ function* fronts(b: DistrictBuilder): Generator<string> {
     for (let j = 0; j <= up; j++) q.box(mat.dark, u0, u1, y0 + ((y1 - y0) * j) / up - 0.05, y0 + ((y1 - y0) * j) / up + 0.05, 0.2, 0.36);
     for (let i = 0; i <= across; i++) q.box(mat.dark, u0 + ((u1 - u0) * i) / across - 0.05, u0 + ((u1 - u0) * i) / across + 0.05, y0, y1, 0.2, 0.36);
   };
-  glass(w, 0.3, w.len, 0.2, BAND[0], 0.16, room.shoes, 5.2);
+  shop(w, 0.3, w.len, 0.2, 5, 0.16, 'shoes', 5.2, [9.1]);
+  glass(w, 0.3, w.len, 5, BAND[0], 0.16, room.shoes, 5.2);
+  w.box(mat.dark, 0.3, w.len, 4.9, 5.1, 0, 0.3);
   lattice(w, 0.3, w.len, 0.2, BAND[0]);
   glass(c, 0, c.len, UNDER, BAND[0], 0.16, room.shoes, 6.6);
   lattice(c, 0, c.len, UNDER, BAND[0]);
@@ -787,6 +834,10 @@ function* posts(b: DistrictBuilder, glow: Glow): Generator<string> {
   signs.build(b, sheet);
   k.prints.build(b, print);
   k.rooms.build(b, room);
+  walls(b, k);
+  const flat = k.street.build(b, room);
+  if (flat) shopWindows(b, k.bays, flat, mat.glass);
+  yield 'blvd shop windows';
   k.upstairs.build(b, upper);
   yield 'blvd signs';
 }

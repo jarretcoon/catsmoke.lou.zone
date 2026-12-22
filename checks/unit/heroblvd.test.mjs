@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import * as THREE from 'three';
 import { BAND, BLVD_ID, BOW, COURT, DECK, DECK_FLOOR, FRONTS, NORTH_BASE, RAIL, ROADS, ROOF_ROUNDS, SITE, SOUTH, SOUTH_BASE, TOP, UNDER } from '../../src/districts/heroBlvdPlan.ts';
 import { PROMENADE_ROUNDS } from '../../src/districts/heroLinqPlan.ts';
 import { EDGE_M } from '../../src/streaming/agents.ts';
@@ -80,4 +81,45 @@ test('B6 the people on the roof and on the Promenade walk through nothing', asyn
     }
   }
   assert.deepEqual(bad, []);
+});
+
+test('B7 every street window opens into its room, and nothing on show stands in the glass or in a doorway', async () => {
+  const { builders } = await solidsOf(['heroBlvd']);
+  const b = builders.get('hero-blvd');
+  const group = b.root.getObjectByName('shop windows');
+  const { bays } = group.userData;
+  assert.ok(bays.length >= 10, `${bays.length} windows`);
+  group.visible = true;
+  b.root.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const walls = [];
+  b.root.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.parent !== group && !o.material.transparent && o !== group.userData.flat) walls.push(o);
+  });
+  for (const { f, u0, u1, y0, y1 } of bays) {
+    for (const t of [0.2, 0.5, 0.8]) {
+      const u = u0 + (u1 - u0) * t;
+      const [x, z] = f.at(u, 0.09);
+      const [ix, iz] = f.at(u, -1);
+      ray.set(b.root.localToWorld(new THREE.Vector3(x, y1 - 0.5, z)), new THREE.Vector3(ix - x, 0, iz - z).normalize());
+      ray.far = 1.2;
+      assert.deepEqual(ray.intersectObjects(walls).map((h) => h.distance.toFixed(2)), [], `a wall behind the glass at ${x.toFixed(1)}, ${z.toFixed(1)}, ${y0} to ${y1}`);
+    }
+  }
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  for (const o of group.children.filter((c) => c.isInstancedMesh)) {
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      const home = bays.some(({ f, u0, u1, doors = [] }) => {
+        const [ax, az] = f.at(0, 0);
+        const [bx, bz] = f.at(1, 0);
+        const u = (p.x - ax) * (bx - ax) + (p.z - az) * (bz - az);
+        const d = -((p.x - ax) * (bz - az) - (p.z - az) * (bx - ax));
+        return u > u0 && u < u1 && d < -0.1 && d > -1.5 && (d < -1.1 || doors.every((q) => Math.abs(q - u) > 1.15));
+      });
+      assert.ok(home, `${o.name} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+    }
+  }
 });
