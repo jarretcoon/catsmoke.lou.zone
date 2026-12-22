@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
-import { createNearBodies, nearestByKind } from './nearBodies.ts';
+import { createNearBodies, hasBody, nearestByKind } from './nearBodies.ts';
 import { BODIES } from './carShape.ts';
 
 export const NEAR_M = 35;
@@ -15,9 +15,6 @@ export const NEAR_M = 35;
 export const PER_LOOK = 32;
 /** A taxi's roof sign reads from farther off than the rest, so it goes on every taxi this close. */
 export const SIGN_M = 90;
-/** Looks below this are the far models (nearBodies.ts draws those close up); the rest are the box-built parked cars. */
-const BODY_LOOKS = 4;
-
 /** One look's surfaces, metres in the car's own frame: it faces +z with its wheels on y = 0. */
 interface Spec {
   /** x of the body's side wall and of the glass's. */
@@ -181,7 +178,7 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
   const bodies = createNearBodies(scene);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 });
   const meshes = SPECS.map((_, look) => {
-    if (look < BODY_LOOKS) return null; // these have a whole close-up body instead
+    if (hasBody(look)) return null; // these have a whole close-up body instead
     const m = new THREE.InstancedMesh(detailGeometry(look), material, PER_LOOK);
     m.name = `near-car-detail-${look}`;
     m.frustumCulled = false; // its instances are all around the camera
@@ -209,7 +206,7 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
       for (let i = 0; i < cars.length; i++) {
         const c = cars[i];
         // the whole-body far kinds only: a box-built parked taxi carries its own sign
-        if (c.kind !== 'taxi' || c.look === undefined || c.look >= BODY_LOOKS || c.hidden || c.taken || !c.src.live) continue;
+        if (c.kind !== 'taxi' || c.look === undefined || !hasBody(c.look) || c.hidden || c.taken || !c.src.live) continue;
         const d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
         if (d <= SIGN_M * SIGN_M) signed.add(0, d, c);
       }

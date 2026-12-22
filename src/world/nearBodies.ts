@@ -51,6 +51,12 @@ export function givesWay<M extends THREE.Material>(material: M): M {
 type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src'>;
 
 /**
+ * Whether a kind has a close body fit to show. The others keep their far model and the detail laid over it (nearCarDetail.ts): the
+ * van's is held back, it reads as a small car with a box on top.
+ */
+export const hasBody = (look: number): boolean => look < BODIES.length && BODIES[look].name !== 'van';
+
+/**
  * The nearest cars of each kind, held in arrays made once: this runs every frame, so it must not allocate (BUDGETS.md).
  * After `clear` and the `add`s, the first `n[kind]` of `lists[kind]` are the nearest first; one more than `cap` is kept so a
  * caller can see where the cap falls.
@@ -89,14 +95,14 @@ export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; 
   into.clear();
   for (let i = 0; i < cars.length; i++) {
     const c = cars[i];
-    if (c.look === undefined || c.look >= BODIES.length || c.hidden || c.taken || !c.src.live) continue;
+    if (c.look === undefined || !hasBody(c.look) || c.hidden || c.taken || !c.src.live) continue;
     const dx = c.x - eye.x, dz = c.z - eye.z;
     const d = Math.sqrt(dx * dx + dz * dz);
     if (d < BODY_M) into.add(c.look, d, c);
   }
   for (let k = 0; k < BODIES.length; k++) {
     const over = into.n[k] > PER_BODY;
-    into.reach[k] = over ? (into.dist[k][PER_BODY - 1] + into.dist[k][PER_BODY]) / 2 : BODY_M;
+    into.reach[k] = over ? (into.dist[k][PER_BODY - 1] + into.dist[k][PER_BODY]) / 2 : hasBody(k) ? BODY_M : 0; // no body: the far model stays
     if (over) into.n[k] = PER_BODY;
   }
   return into;
@@ -108,6 +114,7 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
   const detail = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.3 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x0a1218, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.93, depthWrite: false });
   const kinds = BODIES.map((_, look) => {
+    if (!hasBody(look)) return [];
     const shape = carShape(look);
     const make = (g: THREE.BufferGeometry, m: THREE.Material, part: string): THREE.InstancedMesh => {
       const mesh = new THREE.InstancedMesh(g, m, PER_BODY);
