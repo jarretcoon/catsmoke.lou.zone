@@ -463,6 +463,16 @@ export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100
 ]);
 
 /** Every inside, one a line. */
+/**
+ * Via Bellagio: the real arcade runs west from the corner of Flamingo Road along the north shore, in the hotel's low building (11 m; its east wall there is
+ * x -65, z 70 to 77). The old one fits as it is, its Strip door in that wall; the roof opens over its glass vault, so the sky shows as in the real one.
+ */
+export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 116.2], to: [-64.97, 73.5] }), [
+  [-124.65, -24.4, 110.35, 122.05, -0.3, 11.6],
+  [-24.45, -23.9, 113.4, 119, 0.02, 4.4], // the doorway
+  [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
@@ -509,4 +519,5 @@ export const INSIDES: readonly InsideRow[] = [
   PARIS,
   HORSESHOE,
   GRAND_BAZAAR,
+  VIA_BELLAGIO,
 ];
