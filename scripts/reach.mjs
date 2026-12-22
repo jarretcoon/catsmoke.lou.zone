@@ -100,16 +100,21 @@ export function reach(boxes, start, G = 0.4) {
 /** Run in the page: what the world holds now that it did not hold before. */
 const harvest = () => {
   const w = window.__game.world;
-  const h = (window.__reach ??= { boxes: new Map(), things: new Map() });
+  const h = (window.__reach ??= { boxes: new Map(), things: new Map(), away: new Set() });
   for (const c of w.colliders) {
+    // the solid that fills a room until its inside is loaded waits far below while Lou can walk in (src/gameplay/openings.ts): it stands in nobody's way
+    if (c.topY < -9000) {
+      h.away.add([c.minX, c.maxX, c.minZ, c.maxZ].map((v) => Math.round(v * 100) / 100).join());
+      continue;
+    }
     const b = [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY].map((v) => Math.round(v * 100) / 100).concat(c.isWall ? 1 : 0);
     h.boxes.set(b.join(), b);
   }
-  const put = (kind, name, p, r) => h.things.set([kind, name, p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1)].join(), [kind, name, p.x, p.y, p.z, r]);
+  const put = (kind, name, p, r, id) => h.things.set(id ?? [kind, name, p.x.toFixed(1), p.y.toFixed(1), p.z.toFixed(1)].join(), [kind, name, p.x, p.y, p.z, r]);
   for (const s of w.shopSpots) put('shops', s.label, s.position, s.radius);
   for (const g of w.gamblingSpots) put('games', g.label, g.end ? g.position.clone().add(g.end).multiplyScalar(0.5) : g.position, 2 + (g.end ? g.position.distanceTo(g.end) / 2 : 0));
   const seats = new Set(w.seats.map((s) => s.id));
-  for (const r of w.rideables) put(seats.has(r.id) ? 'seats' : 'rides', r.label ?? r.id, r.boardPoint(w.shopSpots[0].position.clone()), r.boardRadius);
+  for (const r of w.rideables) put(seats.has(r.id) ? 'seats' : 'rides', r.label ?? r.id, r.boardPoint(w.shopSpots[0].position.clone()), r.boardRadius, seats.has(r.id) ? undefined : r.id); // (a ride moves: it is counted once)
   for (const c of w.cigPickups) put('cigarettes', 'pack', c.position, 1.2);
 };
 
@@ -146,7 +151,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       });
       await page.evaluate(harvest);
     }
-    const { boxes, things } = await page.evaluate(() => ({ boxes: [...window.__reach.boxes.values()], things: [...window.__reach.things.values()] }));
+    const { boxes, things } = await page.evaluate(() => ({ boxes: [...window.__reach.boxes.values()].filter((b) => !window.__reach.away.has(b.slice(0, 4).join())), things: [...window.__reach.things.values()] }));
     if (out) fs.writeFileSync(out, JSON.stringify({ start, boxes, things }));
     const t = Date.now();
     const r = reach(boxes, start);
