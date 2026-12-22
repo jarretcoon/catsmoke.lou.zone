@@ -30,5 +30,12 @@
   {"id":"linq-hall-day","time":"day","at":[396,2.4,-322],"look":[412,6.5,-308],"fov":70},
   {"id":"linq-hall-night","time":"night","at":[396,2.4,-322],"look":[412,6.5,-308],"fov":70},
   {"id":"linq-landing-day","time":"day","at":[376,3.2,-326],"look":[356,9,-312],"fov":68},
-  {"id":"linq-landing-night","time":"night","at":[376,3.2,-326],"look":[356,9,-312],"fov":68}
+  {"id":"linq-landing-night","time":"night","at":[376,3.2,-326],"look":[356,9,-312],"fov":68},
+  {"id":"linq-roller-front-day","time":"day","at":[357,1.6,-326],"look":[357,6.4,-308],"fov":62},
+  {"id":"linq-roller-front-night","time":"night","at":[357,1.6,-326],"look":[357,6.4,-308],"fov":62},
+  {"id":"linq-end-day","time":"day","at":[334,1.6,-303],"look":[360,6,-305],"fov":66},
+  {"id":"linq-end-night","time":"night","at":[334,1.6,-303],"look":[360,6,-305],"fov":66},
+  {"id":"linq-pane-day","time":"day","at":[203,1.1,-298.6],"look":[206.5,2,-305],"fov":60},
+  {"id":"linq-pane-night","time":"night","at":[201,1.1,-299.4],"look":[206.5,2,-305],"fov":60},
+  {"id":"linq-hall-back-day","time":"day","at":[440,3,-250],"look":[405,14,-296],"fov":72}
 ] }

@@ -38,6 +38,8 @@ export interface Shop {
   sells?: string;
   /** He can go in (src/gameplay/insides.ts): nothing on the door says closed. */
   enter?: boolean;
+  /** An end wall: windows only, no door. */
+  blind?: boolean;
   hint?: string;
 }
 

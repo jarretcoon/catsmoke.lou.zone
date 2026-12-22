@@ -31,9 +31,12 @@ export function buildZip(q: LinqKit): void {
     }
   }
   k.box(mat.plain, 0x8e949c, mx, y - 0.1, mz, x1 - x0 + 0.8, 0.2, z1 - z0 + 0.8);
+  // (none across the front, where the High Roller's sign is to be read)
   for (const h of [4.2, 8.3, y - 0.3, y + 4.9]) {
-    for (const pz of [z0, z1]) k.box(mat.violet, steel, mx, h, pz, x1 - x0, 0.26, 0.26);
-    for (const px of [x0, x1]) k.box(mat.violet, steel, px, h, mz, 0.26, 0.26, z1 - z0);
+    if (h > 9) for (const pz of [z0, z1]) k.box(mat.violet, steel, mx, h, pz, x1 - x0, 0.26, 0.26);
+    // the lower ones stop at the High Roller's brick front, which the landing's south half stands over
+    const south = h < 9 ? Z(-309.2) : z1;
+    for (const px of [x0, x1]) k.box(mat.violet, steel, px, h, (z0 + south) / 2, 0.26, 0.26, south - z0);
   }
   k.box(mat.plain, 0xd8dce2, mx, y + 5.1, mz, x1 - x0 + 2, 0.2, z1 - z0 + 1.4);
   for (const h of [0.55, 1.1]) {

@@ -149,6 +149,8 @@ export interface LinqArt {
   signs: THREE.CanvasTexture;
   spot: Record<string, Spot>;
   rooms: THREE.CanvasTexture;
+  /** The people in them, on a clear sheet of the same squares (roomGlass.ts). */
+  folk: THREE.CanvasTexture;
   room: Record<Room | 'upper' | `${(typeof SECOND)[number]}2`, Spot>;
   shows: THREE.CanvasTexture;
   /** Portrait pictures for the sign tower. */
@@ -156,7 +158,7 @@ export interface LinqArt {
 }
 
 /** The size of the sheet with the signs. */
-const SHEET = { w: 2048, h: 2752 } as const;
+const SHEET = { w: 2048, h: 3072 } as const;
 /** How wide a sign is for its height. */
 export const shape = (s: Spot): number => ((s[2] - s[0]) * SHEET.w) / ((s[3] - s[1]) * SHEET.h);
 
@@ -282,6 +284,90 @@ export function paintLinq(b: DistrictBuilder): LinqArt {
     type(g, 'HIGH ROLLER', THIN, '#ffffff', w * 0.38, h * 0.24, w * 0.54, h * 0.26);
     type(g, '550 FEET UP  AT THE END OF THE PROMENADE', `bold $ ${SANS}`, '#ffd8f0', w * 0.38, h * 0.62, w * 0.54, h * 0.09);
   });
+  // the High Roller's own front: louvred green screens with a board at the foot, the name through a ring of cabins, the way in, the painted wall
+  s.add('roller-screen', 256, 640, (g, w, h) => {
+    const wash = g.createLinearGradient(0, 0, w, h);
+    wash.addColorStop(0, '#0b3a1e');
+    wash.addColorStop(0.45, '#1f9a4c');
+    wash.addColorStop(0.7, '#0f6a34');
+    wash.addColorStop(1, '#2fc46a');
+    fill(g, wash, 0, 0, w, h);
+    g.strokeStyle = 'rgba(190,255,205,0.5)';
+    g.lineWidth = 5;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(w * 0.55, h * 0.3);
+      g.quadraticCurveTo(w * 0.55 + Math.cos(a) * 120, h * 0.3 + Math.sin(a) * 120, w * 0.55 + Math.cos(a + 0.5) * 230, h * 0.3 + Math.sin(a + 0.5) * 230);
+      g.stroke();
+    }
+    for (let y = 8; y < h * 0.85; y += 27) {
+      fill(g, '#cfd4d8', 0, y, w, 5);
+      fill(g, 'rgba(0,0,0,0.35)', 0, y + 5, w, 4);
+    }
+    fill(g, '#c9ccd2', 0, h * 0.85, w, h * 0.15);
+    fill(g, '#0a0c12', 10, h * 0.862, w - 20, h * 0.126);
+    type(g, '30 MINUTES', `900 $ ${SANS}`, '#5fd8ff', 24, h * 0.878, w - 48, h * 0.042);
+    type(g, 'OF FUN', `900 $ ${SANS}`, '#5fd8ff', 56, h * 0.934, w - 112, h * 0.042);
+  });
+  s.add('roller-name', 640, 256, (g, w, h) => {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const y = h / 2 + Math.sin(a) * 104;
+      if (Math.abs(y - h / 2) < 40) continue;
+      g.fillStyle = '#22b8d8';
+      g.beginPath();
+      g.arc(w / 2 + Math.cos(a) * 104, y, 17, 0, 7);
+      g.fill();
+    }
+    type(g, 'HIGH ROLLER', THIN, '#2a2d34', w * 0.08, h * 0.41, w * 0.84, h * 0.19, '#2a2d34');
+  });
+  s.add('roller-way', 640, 96, (g, w, h) => {
+    fill(g, '#14161c', 0, 0, w, h);
+    g.fillStyle = '#5fd8ff';
+    g.beginPath();
+    for (const [x, y] of [[26, 48], [66, 18], [66, 36], [104, 36], [104, 60], [66, 60], [66, 78]]) g.lineTo(x, y);
+    g.fill();
+    type(g, 'BOARDING AT THE WHEEL', `bold $ ${SANS}`, '#ffffff', 130, 32, w - 160, 32);
+  });
+  s.add('roller2', 512, 276, (g, w, h) => {
+    const wash = g.createLinearGradient(0, 0, 0, h);
+    wash.addColorStop(0, '#0c1030');
+    wash.addColorStop(0.62, '#7a2f86');
+    wash.addColorStop(1, '#f08a4a');
+    fill(g, wash, 0, 0, w, h);
+    // the Strip at dusk, small under the wheel
+    g.fillStyle = '#1a1030';
+    for (let i = 0; i < 26; i++) g.fillRect(i * 20, h * 0.86 - ((i * 37) % 44), 17, h);
+    wheel(g, w * 0.76, h * 0.52, h * 0.4, '#ffffff');
+    type(g, 'HIGH ROLLER', THIN, '#ffffff', w * 0.05, h * 0.2, w * 0.46, h * 0.14);
+    type(g, '550 FEET UP', `900 $ ${SANS}`, '#5fd8ff', w * 0.05, h * 0.42, w * 0.38, h * 0.1);
+    type(g, '28 CABINS', `bold $ ${SANS}`, '#ffffff', w * 0.05, h * 0.58, w * 0.25, h * 0.07);
+  });
+  s.add('roller-mural', 512, 352, (g, w, h) => {
+    fill(g, '#e2483c', 0, 0, w, h);
+    // long teal arms that curl, white between them, a wheel for a sun
+    wheel(g, w * 0.7, h * 0.3, h * 0.24, '#fff3dc');
+    const arms = ['#0f8f9c', '#ffffff', '#15b3bd', '#0a5f74', '#f7c548', '#1aa7b5'];
+    arms.forEach((c, i) => {
+      const y = h * (1.02 - i * 0.12);
+      g.strokeStyle = c;
+      g.lineWidth = 34 - i * 3;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(-20, y);
+      g.bezierCurveTo(w * 0.25, y - 150, w * 0.4, y + 120, w * (0.55 + i * 0.05), y - 60);
+      const [cx, cy] = [w * (0.55 + i * 0.05), y - 60 - 34];
+      for (let a = 0; a < 5.4; a += 0.2) g.lineTo(cx + Math.cos(Math.PI / 2 - a) * (34 - a * 4.4), cy + Math.sin(Math.PI / 2 - a) * (34 - a * 4.4));
+      g.stroke();
+    });
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 26; i++) {
+      g.beginPath();
+      g.arc((i * 97) % w, (i * 53) % h, 3 + (i % 4) * 2, 0, 7);
+      g.fill();
+    }
+  });
   s.add('rematch', 1024, 96, (g, w, h) => {
     fill(g, '#f4f4f2', 0, 0, w, h);
     const mid = g.createLinearGradient(w * 0.24, 0, w * 0.76, 0);
@@ -335,16 +421,26 @@ export function paintLinq(b: DistrictBuilder): LinqArt {
 
   // painted at one and a half times the size, with people as tall as people are behind a pane of three and a half metres
   const r = new Sheet(2048, 1536);
-  const large = (kind: Interior, seed: number) => (g: Ctx, w: number, h: number) => {
-    g.scale(1.5, 1.5);
-    interiorPainter(kind, seed, (c, x, size) => person(c, x, (h / 1.5) * 0.985, 122 + (size - 1) * 24, TOPS[Math.round(x * 7 + size * 100) % TOPS.length]))(g, w / 1.5, h / 1.5);
+  const people = new Sheet(2048, 1536);
+  const spare = document.createElement('canvas').getContext('2d') as Ctx;
+  const add = (name: string, kind: Interior, seed: number) => {
+    r.add(name, 384, 384, (g, w, h) => {
+      g.scale(1.5, 1.5);
+      interiorPainter(kind, seed, () => {})(g, w / 1.5, h / 1.5);
+    });
+    // the same evening again, keeping only who is in it
+    people.add(name, 384, 384, (g, w, h) => {
+      g.scale(1.5, 1.5);
+      interiorPainter(kind, seed, (_c, x, size) => person(g, x, (h / 1.5) * 0.985, 122 + (size - 1) * 24, TOPS[Math.round(x * 7 + size * 100) % TOPS.length]))(spare, w / 1.5, h / 1.5);
+    });
   };
   const kinds: Room[] = ['bar', 'diner', 'candy', 'shop', 'cafe', 'bowl', 'ice', 'hats', 'pizza', 'sweets', 'pub', 'casino'];
-  for (const [i, kind] of kinds.entries()) r.add(kind, 384, 384, large(kind, 91 + i * 17));
-  r.add('upper', 384, 384, large('upper', 7));
+  for (const [i, kind] of kinds.entries()) add(kind, kind, 91 + i * 17);
+  add('upper', 'upper', 7);
   // the rooms seen most often have a second evening, with other people in it
-  for (const [i, kind] of SECOND.entries()) r.add(`${kind}2`, 384, 384, large(kind, 407 + i * 23));
+  for (const [i, kind] of SECOND.entries()) add(`${kind}2`, kind, 407 + i * 23);
   const rooms = r.paint(b);
+  const folk = people.paint(b);
 
   const f = new Sheet(1024, 1024);
   for (const [i, k] of [0, 0.36, 0.72].entries()) f.add(`flowers${i}`, 170, 1024, (g, w, h) => flowers(g, w, h, k));
@@ -380,5 +476,5 @@ export function paintLinq(b: DistrictBuilder): LinqArt {
   });
   const shows = f.paint(b);
   const show = ['flowers0', 'flowers1', 'flowers2', 'linq', 'roller', 'fly'].map((n) => f.spots[n]);
-  return { signs, spot: s.spots, rooms, room: r.spots as LinqArt['room'], shows, show };
+  return { signs, spot: s.spots, rooms, folk, room: r.spots as LinqArt['room'], shows, show };
 }

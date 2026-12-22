@@ -11,6 +11,7 @@ import type { LinqArt } from './heroLinqArt.ts';
 import { Glow, lit, picture, std } from './heroParisKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Spot } from './signSheet.ts';
+import { deepRooms } from './roomGlass.ts';
 
 /** The middle of the district, world metres. */
 export const ORIGIN = { x: 224, z: -332.5 } as const;
@@ -96,7 +97,7 @@ export function linqKit(b: DistrictBuilder): LinqKit {
       signs: lit(b, { map: art.signs, emissiveMap: art.signs, roughness: 0.5 }, 0.25, 0.68),
       cut: lit(b, { map: art.signs, emissiveMap: art.signs, vertexColors: true, roughness: 0.5, alphaTest: 0.4, side: THREE.DoubleSide }, 0.35, 1.15),
       letters: lit(b, { map: art.signs, emissiveMap: art.signs, vertexColors: true, roughness: 0.5, alphaTest: 0.4, side: THREE.DoubleSide }, 0, 1.15),
-      rooms: lit(b, { map: art.rooms, emissiveMap: art.rooms, roughness: 0.14, metalness: 0.2 }, 0.32, 0.8),
+      rooms: deepRooms(lit(b, { map: art.rooms, emissiveMap: art.rooms, roughness: 0.14, metalness: 0.2 }, 0.32, 0.8), { across: 2048 / 384, down: 4, deep: 2.6, people: 0.9, folk: art.folk }),
     },
   };
 }

@@ -4,11 +4,12 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import type { AreaChunk } from './s1Frontage.ts';
-import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
+import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SHADE_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
 import { buildBlocks } from './heroLinqBlocks.ts';
 import { buildFront } from './heroLinqFront.ts';
 import { finish, linqKit, settle, ORIGIN } from './heroLinqKit.ts';
 import { buildShops } from './heroLinqShops.ts';
+import { buildStation } from './heroLinqStation.ts';
 import { buildWalk } from './heroLinqWalk.ts';
 import { buildWheel } from './heroLinqWheel.ts';
 import { buildZip } from './heroLinqZip.ts';
@@ -37,6 +38,9 @@ function* buildLinq(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   yield* buildWalk(q);
   sitters(b, (s) => s.kind === 'chair', (i) => i % 5 < 2);
   yield 'linq guests';
+  const local = (id: string): Pt[] => rings.get(id)!.map(([wx, wz]) => [x(wx), z(wz)]);
+  buildStation(q, local(SOUTH_ROW_ID), local(HALL_ID), local(SHADE_ID));
+  yield 'high roller front';
   buildZip(q);
   yield 'fly linq';
   buildWheel(q, x(WHEEL_AT[0]), z(WHEEL_AT[1]));
@@ -50,7 +54,7 @@ function* buildLinq(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   if (registry.has(ID)) return [ID];
   const chunks = await Promise.all(Object.values(AREAS).map((load) => load()));
-  const wanted = new Set([TOWER_ID, CASINO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, CHAYO_ID]);
+  const wanted = new Set([TOWER_ID, CASINO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, CHAYO_ID, HALL_ID, SHADE_ID]);
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
   const clear = await lanes();
@@ -62,7 +66,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM },
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 2,
-    estimate: { vertices: 260000, geometryMB: 14, canvasMB: 48 },
+    estimate: { vertices: 260000, geometryMB: 14, canvasMB: 64 },
     build: function* (b) {
       yield* buildLinq(b, rings);
       yield* clear.keepClear(b);

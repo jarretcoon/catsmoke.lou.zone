@@ -39,7 +39,8 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     led: lit(b, { color: 0xdde4ff, roughness: 0.5 }, 0.05, 1.7),
     glass: lit(b, { color: 0xa9cfe6, roughness: 0.04, metalness: 0.55, transparent: true, opacity: 0.34, depthWrite: false }, 0, 0.16),
     inside: lit(b, { color: 0xd9dde4, emissive: 0xffe6c4, roughness: 0.8 }, 0.05, 0.75),
-    wall: std(b, { color: 0x9db4c4, roughness: 0.12, metalness: 0.5 }),
+    wall: std(b, { color: 0x5e646d, roughness: 0.6, metalness: 0.15 }),
+    grey: std(b, { color: 0x868c95, roughness: 0.7, metalness: 0.1 }),
     clear: std(b, { color: 0xb9d6e4, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide }),
     floor: std(b, { color: 0x6c7078, roughness: 0.85 }),
   };
@@ -77,6 +78,8 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     band.rotateY(ry + r);
     cab.add(band, mat.white, true);
   }
+  // the lower part is a white shell, with dark panes round the foot of it
+  cab.at(mat.white, new THREE.SphereGeometry(CABIN_R + 0.02, 18, 5, 0, Math.PI * 2, Math.PI * 0.67, Math.PI * 0.33), 0, 0, 0, 0, true);
   cab.at(mat.inside, new THREE.CylinderGeometry(2.85, 2.5, 0.22, 16), 0, -1.75, 0);
   cab.at(mat.inside, new THREE.CylinderGeometry(1.5, 1.9, 0.14, 12), 0, 2.75, 0);
   for (const s of [-1, 1]) cab.box(mat.inside, 0, -1.4, s * 1.5, 3, 0.45, 0.6);
@@ -131,13 +134,15 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     }
   }
   const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, cast = false) => c.box(m, cx + (x0 + x1) / 2, (y0 + y1) / 2, cz + (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, cast);
-  // the hall: glass between white posts, its roof low enough for the cabins to pass
+  // the hall, as the real one is: dark grey steel, storey over storey with a ledge between, its roof low enough for the cabins to pass
   box(mat.wall, -10, 10, 0, 7.6, -17, 17, true);
-  box(mat.white, -11, 11, 7.6, 8.3, -18, 18, true);
-  for (let z = -17; z <= 17.1; z += 4.25) for (const s of [-1, 1]) box(mat.white, s * 10.06 - 0.12, s * 10.06 + 0.12, 0, 7.6, z - 0.12, z + 0.12);
-  for (let x = -10; x <= 10.1; x += 5) for (const s of [-1, 1]) box(mat.white, x - 0.12, x + 0.12, 0, 7.6, s * 17.06 - 0.12, s * 17.06 + 0.12);
+  box(mat.grey, -11, 11, 7.6, 8.3, -18, 18, true);
+  for (const [y, out] of [[2.7, 0.9], [5.2, 0.6]]) box(mat.grey, -10 - out, 10 + out, y, y + 0.28, -17 - out, 17 + out, true);
+  for (let z = -17; z <= 17.1; z += 4.25) for (const s of [-1, 1]) box(mat.grey, s * 10.08 - 0.14, s * 10.08 + 0.14, 0, 7.6, z - 0.14, z + 0.14);
+  for (let x = -10; x <= 10.1; x += 5) for (const s of [-1, 1]) box(mat.grey, x - 0.14, x + 0.14, 0, 7.6, s * 17.08 - 0.14, s * 17.08 + 0.14);
+  for (const y of [3.6, 4.1, 4.6, 6.1, 6.6, 7.1]) for (const s of [-1, 1]) box(mat.grey, s * 10.03 - 0.05, s * 10.03 + 0.05, y, y + 0.16, -17, 17);
   b.collider(cx - 10, cx + 10, cz - 17, cz + 17, 0, 8.3, true);
-  // a platform on either side of the passing cabins, with a glass rail and a white canopy
+  // a platform on either side of the passing cabins, with a glass rail and a canopy, and tall walls at their ends that the wheel runs down between
   for (const s of [-1, 1]) {
     const [n, f] = [s * 3.9, s * 10];
     const [x0, x1] = [Math.min(n, f), Math.max(n, f)];
@@ -146,15 +151,16 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     box(mat.led, n - 0.06, n + 0.06, DECK - 0.12, DECK, -12, 12);
     box(mat.clear, f - 0.04, f + 0.04, DECK, DECK + 1.15, -12, 12);
     for (const e of [-12, 12]) box(mat.clear, x0, x1, DECK, DECK + 1.15, e - 0.04, e + 0.04);
-    box(mat.white, Math.min(s * 4.4, s * 10.6), Math.max(s * 4.4, s * 10.6), DECK + 4.6, DECK + 4.95, -13, 13, true);
-    for (const e of [-11, 0, 11]) box(mat.white, s * 9.6 - 0.16, s * 9.6 + 0.16, DECK, DECK + 4.6, e - 0.16, e + 0.16);
-    box(mat.led, s * 10.6 - 0.05, s * 10.6 + 0.05, DECK + 4.55, DECK + 4.68, -13, 13);
+    for (const e of [-12.4, 12.4]) box(mat.wall, Math.min(s * 4.2, s * 10), Math.max(s * 4.2, s * 10), 8.3, DECK + 7.2, e - 0.4, e + 0.4, true);
+    box(mat.grey, Math.min(s * 4.4, s * 10.6), Math.max(s * 4.4, s * 10.6), DECK + 4.6, DECK + 4.95, -12, 12, true);
+    for (const e of [-11, 0, 11]) box(mat.grey, s * 9.6 - 0.16, s * 9.6 + 0.16, DECK, DECK + 4.6, e - 0.16, e + 0.16);
+    box(mat.led, s * 10.6 - 0.05, s * 10.6 + 0.05, DECK + 4.55, DECK + 4.68, -12, 12);
   }
   // the glass lift from the door up to the platform, the porch over the door
   box(mat.clear, -13.4, -10, 0, DECK + 4.4, -1.9, 1.9);
   for (const z of [-1.9, 1.9]) box(mat.white, -13.5, -13.3, 0, DECK + 4.4, z - 0.1, z + 0.1, true);
-  box(mat.white, -13.6, -10, DECK + 4.3, DECK + 4.6, -2.1, 2.1, true);
-  box(mat.white, -16.6, -10, 4.2, 4.6, -7, 7, true);
+  box(mat.grey, -13.6, -10, DECK + 4.3, DECK + 4.6, -2.1, 2.1, true);
+  box(mat.grey, -16.6, -10, 4.2, 4.6, -7, 7, true);
   box(mat.led, -16.66, -16.56, 4.24, 4.36, -7, 7);
   for (const z of [-6.6, 6.6]) box(mat.white, -16.3, -16, 0, 4.2, z - 0.15, z + 0.15, true);
   b.collider(cx - 13.4, cx - 10, cz - 1.9, cz + 1.9, 0, DECK + 4.4, true);
