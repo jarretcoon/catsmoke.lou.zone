@@ -453,6 +453,14 @@ export class PropPhysics {
     }
   }
 
+  /** These are gone from the world (their streamed district unloaded). */
+  unregister(defs: readonly PropDef[]): void {
+    const gone = new Set(defs.map((d) => d.obj));
+    let n = 0;
+    for (const b of this.bodies) if (!gone.has(b.obj)) this.bodies[n++] = b;
+    this.bodies.length = n;
+  }
+
   /** Something moving at `vel` with radius `radius` hits props near `pos`. Returns the kinds hit. */
   hit(pos: THREE.Vector3, vel: THREE.Vector3, radius: number, minSpeed = 3.2): string[] {
     const speed = Math.hypot(vel.x, vel.z);

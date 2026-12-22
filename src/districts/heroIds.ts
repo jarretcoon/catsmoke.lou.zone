@@ -152,6 +152,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/276426484', // Sahara Alexandria Tower (heroSahara)
   'way/543642782', // Sahara south block (heroSahara)
   'way/395428060', // Sahara bridge over Paradise Road (heroSahara)
+  'way/1424222051', // BLVD Las Vegas (heroBlvd)
   // Planet Hollywood and the Miracle Mile (heroPlanet)
   'relation/1606512', 'way/134921373', 'way/134921371', 'way/134921379', 'way/115670770', 'way/115670777',
   'way/1255028419',
@@ -163,4 +164,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/61239326', 'way/543423255',
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
+  // two footbridge lift shafts OpenStreetMap also maps as little buildings (stripBridges draws the lifts)
+  'way/1421481079', 'way/1421481101',
 ]);
