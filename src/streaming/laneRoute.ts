@@ -1,0 +1,164 @@
+// The way from everywhere to one place at the curb, over the traffic's lanes: what a hailed car follows (trafficSim.ts `send`, `guide`). Pure.
+import type { LaneNet, Seg } from './laneGraph.ts';
+
+/** What a lane change counts for, metres: worth it to save a detour, not to save a car length. */
+const CHANGE_M = 30;
+/** Off the roads that are loaded the way goes on as the crow flies, a good deal longer, so that a way that is known wins. */
+const BEYOND = 1.3;
+const BEYOND_M = 200;
+
+export interface Curb {
+  seg: Seg;
+  s: number;
+  d: number;
+}
+
+export interface Goal {
+  /** Where he wants to be. */
+  x: number;
+  z: number;
+  /** The places at the curb it may stand for that (how far along which segment, and `d`, what the walk from there counts for); none while the road there is not loaded. */
+  curbs: Curb[];
+  /** Metres to go from the start of each segment. */
+  from: Map<Seg, number>;
+}
+
+/** Works out how far it is from the start of every loaded segment to the best of `curbs` (or, without any, toward x, z); no further out than `most` metres. */
+export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most = Infinity): Goal {
+  const from = new Map<Seg, number>();
+  const heap: Array<[number, Seg]> = [];
+  const push = (d: number, g: Seg): void => {
+    if (d > most || !((from.get(g) ?? Infinity) > d)) return;
+    from.set(g, d);
+    let i = heap.length;
+    heap.push([d, g]);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const pop = (): [number, Seg] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ; ) {
+        let m = i;
+        for (const k of [2 * i + 1, 2 * i + 2]) if (k < heap.length && heap[k][0] < heap[m][0]) m = k;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+  for (const c of curbs) push(c.s + c.d, c.seg);
+  for (const t of net.tiles.values())
+    for (const g of t.segs) {
+      if (g.next.length || !g.alive || g.closed) continue;
+      const e = g.pts.length;
+      push(g.len + BEYOND_M + BEYOND * Math.hypot(g.pts[e - 2] - x, g.pts[e - 1] - z), g);
+    }
+  while (heap.length) {
+    const [d, g] = pop();
+    if (d > from.get(g)!) continue;
+    for (const p of g.prev) if (p.alive && !p.closed) push(d + p.len, p);
+    if (g.link || g.inner || !g.lane) continue;
+    const stand = curbs.find((c) => c.seg === g);
+    // from the lanes beside it, half way along them
+    for (const lane of [g.lane.left, g.lane.right]) {
+      if (!lane) continue;
+      for (const h of lane.segs) {
+        if (h.link || h.inner || h.closed || !h.alive || h.len < 30) continue;
+        const k = (h.pts.length >> 2) * 2; // a point about half way
+        const at = alongside(g, h.pts[k], h.pts[k + 1]);
+        if (at < 0 || (stand && at > stand.s - 15)) continue;
+        push(Math.max(d - at + h.cum[k >> 1] + CHANGE_M, d + 1), h);
+      }
+    }
+  }
+  return { x, z, curbs, from };
+}
+
+/** How far along `g` the point is beside it, or -1 when it is not. */
+function alongside(g: Seg, x: number, z: number): number {
+  if (x < g.minX - 6 || x > g.maxX + 6 || z < g.minZ - 6 || z > g.maxZ + 6) return -1;
+  let best = 5.5;
+  let at = -1;
+  const p = g.pts;
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const dx = p[i + 2] - p[i];
+    const dz = p[i + 3] - p[i + 1];
+    const t = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t);
+    if (d < best) {
+      best = d;
+      at = g.cum[i >> 1] + t * (g.cum[(i >> 1) + 1] - g.cum[i >> 1]);
+    }
+  }
+  return at;
+}
+
+/** Metres to go from `s` metres into `g` (Infinity: no way that is known). */
+export function toGo(goal: Goal, g: Seg, s: number): number {
+  if (goal.curbs.some((c) => c.seg === g && s > c.s + 1)) {
+    let best = Infinity;
+    for (const n of g.next) best = Math.min(best, goal.from.get(n) ?? Infinity);
+    return best + g.len - s;
+  }
+  return Math.max(0, (goal.from.get(g) ?? Infinity) - s);
+}
+
+/** Does the car get there from `s` metres into `g` without changing lanes? */
+export function straightTo(goal: Goal, g: Seg, s: number): boolean {
+  let at = s;
+  for (let i = 0; i < 60; i++) {
+    if (goal.curbs.some((c) => c.seg === g && c.s > at)) return true;
+    let best: Seg | null = null;
+    for (const n of g.next) if ((goal.from.get(n) ?? Infinity) < (best ? goal.from.get(best)! : Infinity)) best = n;
+    if (!best || Math.abs(goal.from.get(best)! + g.len - goal.from.get(g)!) > 0.01) return false;
+    g = best;
+    at = 0;
+  }
+  return false;
+}
+
+/**
+ * Places at the curb near (x, z) where a car can stand: the right-hand lane, clear of the lights, the crossings and the ends of the road. The nearest of
+ * each direction, nearest first.
+ */
+export function curbsNear(net: LaneNet, x: number, z: number, r: number): Curb[] {
+  const near: Seg[] = [];
+  const n = net.near(x, z, r, near);
+  const best = new Map<string, Curb>();
+  for (let i = 0; i < n; i++) {
+    const g = near[i];
+    if (g.link || g.inner || g.closed || !g.alive || g.turns || !g.lane || g.lane.k !== 0 || g.len < 24) continue;
+    let lo = 6;
+    let hi = g.len - Math.max(8, g.hold + 6);
+    for (const l of g.lights) hi = Math.min(hi, l.s - 14);
+    for (const f of g.feet) if (f.s < 12) lo = Math.max(lo, f.s + 8);
+    if (hi < lo) continue;
+    for (let k = 0; k * 2 + 3 < g.pts.length; k++) {
+      const ax = g.pts[k * 2];
+      const az = g.pts[k * 2 + 1];
+      const dx = g.pts[k * 2 + 2] - ax;
+      const dz = g.pts[k * 2 + 3] - az;
+      const L = Math.hypot(dx, dz) || 1;
+      const s = Math.max(lo, Math.min(hi, g.cum[k] + ((x - ax) * dx + (z - az) * dz) / L));
+      if (s < g.cum[k] || s > g.cum[k + 1] || g.feet.some((f) => Math.abs(f.s - s) < 7)) continue;
+      const t = (s - g.cum[k]) / L;
+      const px = ax + dx * t;
+      const pz = az + dz * t;
+      let d = Math.hypot(px - x, pz - z);
+      if (d > r) continue;
+      if ((x - px) * -dz + (z - pz) * dx < 0) d += 25; // he is on its left: across the road from it
+      if (!g.lane.main) d += 10;
+      const key = `${g.lane.main}${Math.abs(dz) > Math.abs(dx) ? Math.sign(dz) : 2 * Math.sign(dx)}`;
+      if (!(d >= (best.get(key)?.d ?? Infinity))) best.set(key, { seg: g, s, d });
+    }
+  }
+  return [...best.values()].sort((a, b) => a.d - b.d);
+}
