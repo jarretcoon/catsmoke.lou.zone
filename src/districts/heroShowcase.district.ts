@@ -319,7 +319,6 @@ function* rock(b: DistrictBuilder, glow: Glow): Generator<string> {
   s.quad(diner, ...west(1203.7, 1206.7, 3.3, 5.2, cx - 0.95));
   for (const z of [1202.35, 1206.75]) s.quad(diner, ...west(z, z + 1.7, 3.35, 4.45, cx - 0.94));
   shop(b, ORIGIN, cx - 0.9, 1192.7, 'Hard Rock Cafe (Showcase)', 'a Legendary burger and the rock shop', 'showcase-hard-rock');
-  shop(b, ORIGIN, cx - 1.6, 1198.6, 'ABC Stores #104 (Showcase)', 'smokes, snacks and souvenirs', undefined, 'abc');
   shop(b, ORIGIN, cx - 1.6, 1205, "Denny's (Showcase)", 'pancakes and coffee, all night', 'showcase-dennys');
   // MGM Road's side: the long silver wall, its neon lines, the pink wall and the red FlyOver band
   const wide = sign(k, 26, 9, art.heart, 20);
@@ -548,7 +547,6 @@ function* mms(b: DistrictBuilder): Generator<string> {
   candy(b, k, 0xd61f26, 10.6, 4.9, 1295.6, 5.6, [[-0.1, 0.86, -0.42], [-0.1, 0.5, 0.48]]);
   // Green sits on the bag's high corner
   candy(b, k, 0x2b9a45, 9.8, 16.4, 1282.3, 6.2, [[-0.05, 0.42, -0.45], [-0.1, 0.52, 0.5]], 0xf6f4f0);
-  shop(b, ORIGIN, 10.6, 1286.2, "M&M'S World", 'cups from the Wall of Chocolate, tees, plush, mugs', 'mgm-mms-world');
   yield 'candy people';
 }
 

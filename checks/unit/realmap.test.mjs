@@ -26,8 +26,8 @@ test('the title note says what the real-size map has and has not, in a line', ()
   const { note } = mapSwitch('?map=real', false);
   assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
   assert.match(note, /No missions, rides or bus yet/);
-  assert.deepEqual(INSIDES.map((i) => i.id), ['inside-bellagio', 'inside-abc-miracle-mile'], 'more insides than the note names: change the note (src/realMap/places.ts) and this list');
-  assert.match(note, /go into Bellagio and one ABC Store/);
+  assert.deepEqual(INSIDES.map((i) => i.id), ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-mms-world', 'inside-abc-showcase'], 'more insides than the note names: change the note (src/realMap/places.ts) and this list');
+  assert.match(note, /go into Bellagio, M&M'S World and two ABC Stores/);
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
