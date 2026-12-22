@@ -77,7 +77,7 @@ function mapped(l: Lights, r: () => number, data: RealMapData): void {
       if (w >= 11) {
         // the wide ones are one-way halves of a divided road: they are driven as they are drawn
         lamps(l, r, a, b, 40, [w / 2 + 1, -w / 2 - 1], c, 1.1);
-        cars(l, r, a, b, w >= 18 ? 17 : 30, w * 0.7, 15);
+        cars(l, r, a, b, w >= 14 ? 11 : 26, w * 0.7, 15);
       } else {
         lamps(l, r, a, b, w >= 7 ? 50 : 90, [w / 2 + 1], c, w >= 7 ? 0.75 : 0.4);
         if (w >= 7) {
@@ -115,7 +115,7 @@ function mapped(l: Lights, r: () => number, data: RealMapData): void {
 
 /** Past the mapped ground: the big roads on the section lines, the smaller ones half way, houses between. */
 function valley(l: Lights, r: () => number, box: readonly number[]): void {
-  const dark = (x: number, z: number): boolean => (x > box[0] && x < box[2] && z > box[1] && z < box[3]) || (x > AIRPORT[0] && x < AIRPORT[1] && z > AIRPORT[2] && z < AIRPORT[3]) || Math.hypot(x - MID.x, z - MID.z) > VALLEY_M;
+  const dark = (x: number, z: number): boolean => (x > box[0] && x < box[2] - 200 && z > box[1] && z < box[3]) || (x > AIRPORT[0] && x < AIRPORT[1] && z > AIRPORT[2] && z < AIRPORT[3]) || Math.hypot(x - MID.x, z - MID.z) > VALLEY_M;
   const n = Math.ceil(VALLEY_M / MILE) + 1;
   const run = (ax: number, az: number, bx: number, bz: number, big: boolean): void => {
     const parts = 8;
@@ -139,8 +139,8 @@ function valley(l: Lights, r: () => number, box: readonly number[]): void {
   for (let x = MID.x - VALLEY_M; x < MID.x + VALLEY_M; x += q)
     for (let z = MID.z - VALLEY_M; z < MID.z + VALLEY_M; z += q) {
       const out = Math.hypot(x - MID.x, z - MID.z) / VALLEY_M;
-      const full = r() < 0.16 + 0.3 * out ** 3 ? 0 : 0.45 + 0.55 * r();
-      for (let k = 0; k < 15 * full; k++) {
+      const full = r() < 0.12 + 0.3 * out ** 3 ? 0 : 0.45 + 0.55 * r();
+      for (let k = 0; k < (out < 0.4 ? 46 : 20) * full; k++) {
         const [px, pz] = [x + r() * q, z + r() * q];
         if (!dark(px, pz)) l.add(px, 4, pz, r() < 0.68 ? WARM : r() < 0.7 ? LED : COOL, 0.35 + 0.5 * r());
       }
@@ -181,7 +181,7 @@ export class CityLights {
             vec4 v = viewMatrix * vec4(p, 1.0);
             float d = length(v.xyz);
             // what is near has its own lamps; far off the air takes some
-            k *= smoothstep(140.0, 300.0, d) * exp(-d * 0.00007);
+            k *= smoothstep(140.0, 300.0, d) * exp(-d * 0.00015);
             float size = 2600.0 / d;
             gl_PointSize = clamp(size, 1.7, 5.0) * uPx;
             // a point cannot be drawn smaller than it is: it goes dimmer instead

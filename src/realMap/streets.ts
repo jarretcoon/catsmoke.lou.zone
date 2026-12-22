@@ -10,6 +10,7 @@ import { lifeMode } from '../world/lifeMath.ts';
 import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
+import { cityGround } from './cityGround.ts';
 import { buildDeuces } from './deuce.ts';
 import { REAL_PLACES } from './places.ts';
 
@@ -18,6 +19,7 @@ const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], [
 export function buildRealStreets(b: WorldBuilder): StripResult {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
   floor.name = 'real-floor';
+  cityGround(floor.material);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(SIGN_X, -0.35, SIGN_Z);
   floor.receiveShadow = true;

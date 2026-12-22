@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { farBatches } from '../streaming/farBatch.ts';
+import * as R from '../world/realScale.ts';
+import { cityFrom, paintCity } from './cityGround.ts';
 import { CityLights } from './cityLights.ts';
 import { loadRealMap } from './mapDrawing.ts';
 
@@ -76,8 +78,11 @@ export class FarView {
     scene.background = null;
     this.lights = new CityLights(scene);
     void loadRealMap()
-      .then((data) => this.lights.fill(data))
-      .catch((e: unknown) => console.warn('?map=real: no city lights:', e));
+      .then((data) => {
+        paintCity(data);
+        this.lights.fill(data);
+      })
+      .catch((e: unknown) => console.warn('?map=real: no city from high up:', e));
   }
 
   syncCamera(): void {
@@ -144,9 +149,11 @@ export class FarView {
     renderer.autoClear = auto;
   }
 
-  /** The city's lights, for whoever is high up at night. */
+  /** The city as it looks from high up: its ground by day, its lights at night. */
   update(sky: { night: number }): void {
-    this.lights.update(this.main.position, sky.night, performance.now() / 1000, Math.max(1, window.innerHeight / 900) * Math.min(2, window.devicePixelRatio));
+    const at = this.main.position;
+    cityFrom(at.y - R.y(at.x, at.z));
+    this.lights.update(at, sky.night, performance.now() / 1000, Math.max(1, window.innerHeight / 900) * Math.min(2, window.devicePixelRatio));
   }
   // the far ring's other calls: nothing here is built per frame
   prime(): void {}
