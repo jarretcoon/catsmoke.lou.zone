@@ -34,6 +34,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import { AbcItem, AbcShopController } from './abcShop';
 import { applyShopFx } from './shopFx';
 import { catalogById } from './shopCatalogs';
+import { useOfShop, type UseKind } from './useKind.ts';
 import { flatBarCatalog } from './flatBars';
 import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
@@ -2358,11 +2359,15 @@ btnSound.addEventListener('click', () => {
   btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 });
 
+/** What [F] does at the prompt that shows, for the key bar (src/hud.ts). */
+let promptUse: UseKind | null = null;
+
 // Key hints, context button, menu, title screen (src/hud.ts).
 new Hud({
   started: () => started,
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
+    use: promptUse,
     riding: !!riding,
     seated: !!riding?.casual,
     skip: !!riding?.skipTo?.(),
@@ -2686,6 +2691,7 @@ function describeNow(): string {
 // ---------------------------------------------------------------- context prompt + zones
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
+  promptUse = shop ? useOfShop(shop, catalogById(shop.catalog ?? '')?.items) : game ? 'gamble' : null;
   if (shop) {
     return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
@@ -2705,8 +2711,9 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
 
 function updatePrompt(): void {
   let text = '';
+  promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
-  if (foodPrompt && !driving.active && !riding) text = foodPrompt;
+  if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
@@ -2718,6 +2725,7 @@ function updatePrompt(): void {
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) {
+    promptUse = 'mission';
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
     if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)

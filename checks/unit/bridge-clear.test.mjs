@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { moveCat } from '../../src/catPhysics.ts';
 import { splitSolid } from '../../src/gameplay/carve.ts';
+import { REAL_PLACES } from '../../src/realMap/places.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { eachDrawnPoint } from './lib/drawn.mjs';
 
 const HEROES = ['Mgm', 'Nyny', 'Excalibur', 'ParkMgm', 'Showcase', 'Planet', 'Blvd', 'CityCenter', 'Bellagio', 'Caesars', 'Cromwell', 'Horseshoe', 'TreasureIsland', 'Venetian', 'FashionShow', 'Wynn'];
 const out = await solidsOf([...HEROES.map((h) => `hero${h}`), 'strip', 'stripRoads', 'planting', 'streetLife', 'streetBridges'], undefined, ['districts/stripBridges.ts', 'districts/bridgeOpenings.ts']);
-const { BRIDGE_SETS, DECK_TOP, frameOf, inSpan } = out.modules[0];
+const { BRIDGE_SETS, DECK_TOP, bridgeKeepOut, frameOf, inSpan } = out.modules[0];
 const rooms = out.modules[1].BRIDGE_OPENINGS.flatMap((i) => i.rooms);
 /** As tall as people are. */
 const TALL = 1.9;
@@ -137,6 +138,19 @@ test('he can walk down every stair and escalator, and up it again', () => {
       if (down) wrong.push(`${set.name}, ${f.kind} ${i} down: ${down}`);
       if (up) wrong.push(`${set.name}, ${f.kind} ${i} up: ${up}`);
     });
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('no car Lou can take is parked in the way of a stair, an escalator or a lift, and he does not start in one', () => {
+  const wrong = [];
+  for (const { id, lou, car } of REAL_PLACES) {
+    for (const [what, [x, z], w, l] of [['car', car, 1.1, 2.7], ['Lou', lou, 0.3, 0.3]]) {
+      for (const set of BRIDGE_SETS) {
+        // the keep-out boxes have 2 m of room round what stands on the ground: enough to walk by
+        for (const r of bridgeKeepOut({ ...set, decks: [] }, 0, 0)) if (x + w > r.x0 && x - w < r.x1 && z + l > r.z0 && z - l < r.z1) wrong.push(`${what} of ${id} at ${x}, ${z}: ${set.name} ${r.x0 + 2}..${r.x1 - 2}, ${r.z0 + 2}..${r.z1 - 2}`);
+      }
+    }
   }
   assert.deepEqual(wrong, []);
 });

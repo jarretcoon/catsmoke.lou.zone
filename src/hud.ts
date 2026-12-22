@@ -8,6 +8,7 @@
  *
  * Every action stays on its key exactly as before: the context button and the clickable hints just press that key.
  */
+import { USE_LABELS, type UseKind } from './useKind.ts';
 import { PadControls } from './gamepad';
 import { getPadLayout, onPadMapChange, padChip, padGlyph, padLabel, setPadLayout } from './padMap';
 import { reduceMotion } from './access';
@@ -18,6 +19,8 @@ import type { GraphicsQuality, QualityChoice } from './quality';
 export interface HudContext {
   /** The context prompt main.ts shows ('' when none), e.g. "Press [F] — Cosmo Neon Slots". */
   prompt: string;
+  /** What [F] does here (null: nothing). */
+  use: UseKind | null;
   riding: boolean;
   /** Sitting on a bench, lounger or pool edge (a casual seat): the [G] button says "Get up", not "Hop off". */
   seated?: boolean;
@@ -84,14 +87,9 @@ interface Action {
   icon: string;
 }
 
-function fAction(p: string): Action {
-  const a = (label: string, icon: string): Action => ({ key: 'KeyF', label, icon });
-  if (/VIP Host/.test(p)) return a('VIP', '🥂');
-  if (/mission/i.test(p)) return a('Mission', '⭐');
-  if (/yard drink/i.test(p)) return a('Drink', '🍹');
-  if (/ABC|boutique|swag|shop/i.test(p)) return a('Shop', '🛍️');
-  if (/order|grab|claim|table|In-N-Out|Whataburger/i.test(p)) return a('Eat', '🍔');
-  return a('Gamble', '🎰');
+function fAction(c: HudContext): Action {
+  const [label, icon] = USE_LABELS[c.use ?? 'gamble'];
+  return { key: 'KeyF', label, icon };
 }
 
 function gAction(c: HudContext): Action {
@@ -107,7 +105,7 @@ const smoke = (c: HudContext): Action => (c.vape ? { key: 'KeyE', label: 'Vape',
 function actionForKey(k: string, c: HudContext): Action {
   switch (k) {
     case 'F':
-      return fAction(c.prompt);
+      return fAction(c);
     case 'G':
       return gAction(c);
     case 'B':
@@ -149,7 +147,7 @@ export class Hud {
   private padActive = false;
   /** The elements whose "[B]" hints are drawn as chips (decorateKeys). */
   private readonly decorated: HTMLElement[] = [];
-  private ctx: HudContext = { prompt: '', riding: false, driving: false, eating: false, vape: false, mod: false, trick: '' };
+  private ctx: HudContext = { prompt: '', use: null, riding: false, driving: false, eating: false, vape: false, mod: false, trick: '' };
   private ctxAction: Action | null = null;
   private heldKey: string | null = null;
 
@@ -458,7 +456,7 @@ export class Hud {
     show('honk', c.driving);
     show('skip', !!c.skip);
     // Sitting at a slot, a bar or a table, the big button is Get up: [F] (play, order) gets its own chip while the seat reaches something
-    const f = c.seated && /[F]/.test(c.prompt) ? fAction(c.prompt) : null;
+    const f = c.seated && /[F]/.test(c.prompt) ? fAction(c) : null;
     show('use', !!f, f?.icon, f?.label);
   }
 
@@ -475,6 +473,7 @@ export class Hud {
     if (dev) dev.dataset.icon = c.vape ? '💨' : '🔥';
     const same =
       c.prompt === this.ctx.prompt &&
+      c.use === this.ctx.use &&
       c.riding === this.ctx.riding &&
       c.seated === this.ctx.seated &&
       c.skip === this.ctx.skip &&
@@ -498,7 +497,7 @@ export class Hud {
       for (const b of this.hints.querySelectorAll<HTMLButtonElement>('button[data-key]')) {
         const k = b.dataset.key!.slice(3);
         const label = b.querySelector('[data-label]');
-        if (label && (k === 'E' || k === 'G' || k === 'F')) label.textContent = k === 'F' ? (hot === 'F' ? fAction(c.prompt).label : 'Use') : actionForKey(k, c).label;
+        if (label && (k === 'E' || k === 'G' || k === 'F')) label.textContent = k === 'F' ? (hot === 'F' ? fAction(c).label : 'Use') : actionForKey(k, c).label;
         b.classList.toggle('is-hot', (hot === k && !c.riding) || (k === 'G' && (c.riding || c.driving || c.eating)));
       }
     }

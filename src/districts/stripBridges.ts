@@ -506,6 +506,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
   const glass = std({ color: 0xaac8d6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.3 });
   const rail = std({ color: 0x9a9ea4, roughness: 0.4, metalness: 0.6, emissive: 0xffe2b0, emissiveIntensity: 0.02 });
   const strip = std({ color: 0x8f959c, roughness: 0.4, emissive: 0xdfeaff, emissiveIntensity: 0.02 }); // the light along the girder's foot
+  const skirt = std({ color: 0x8f959c, roughness: 0.4, emissive: 0xdfeaff, emissiveIntensity: 0.02 }); // and along a stair or escalator: beside him, so much softer
   const liftSign = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ELEVATOR', 'TO THE BRIDGE'], '#123a6b', '#ffffff'), roughness: 0.6 }));
   const mg = new Merger();
   const box = (m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, cast = false) => mg.box(m, x - ox, y, z - oz, w, h, d, ry, cast);
@@ -638,7 +639,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
         slanted(concrete, s, 0, 0.24, 0.7);
         slanted(glass, s, 0.7, 0.04, 0.7);
         slanted(dark, s, 1.08, 0.14, 0.09);
-        slanted(strip, s, 0.38, 0.06, 0.05); // the light under the glass
+        slanted(skirt, s, 0.38, 0.06, 0.05); // the light under the glass
       }
       for (const [at, sgn, y] of [[f.from, -1, 0.02], [f.to, 1, DECK_TOP + 0.005]] as const) box(steel, at[0] + ux * sgn * 0.45, y, at[1] + uz * sgn * 0.45, f.width - 0.4, 0.02, 0.9, yaw);
       // what Lou stands on: a step for every 0.3 m he climbs; a flight at an angle as small squares down its middle
@@ -722,6 +723,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
   }
   adopt(b, named(mg.flush(b)));
   if (set.stone) b.nightGlow(concrete, 0, 0.14); // floodlit stone
-  b.nightGlow(rail, 0.02, 1.1);
+  b.nightGlow(rail, 0.02, 0.35);
   b.nightGlow(strip, 0.02, 2);
+  b.nightGlow(skirt, 0.02, 0.3);
 }
