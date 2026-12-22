@@ -1,6 +1,7 @@
 // New York-New York at street level: the run of little New York house fronts on the Boulevard, the Brooklyn Bridge walk in front of
 // them, the roadside marquee, and the statue's neighbours at the Tropicana corner. Nothing here opens: every doorway is a shut,
 // panelled door.
+import { PAVING_Y } from '../world/buildingKit.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
@@ -614,7 +615,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
   // ---- the corner's paving, under the statue and along the walk ------------------------------------------------------------------
   {
     const paving = solid(b, 0x8b8178, 0.92);
-    for (const r of [rect(-68, 1417, 20, 172), rect(-95, 1524, 70, 42)]) roof(b, r, y0 + 0.035, paving);
+    for (const r of [rect(-68, 1417, 20, 172), rect(-95, 1524, 70, 42)]) roof(b, r, y0 + PAVING_Y, paving);
   }
 
   // ---- the Tropicana face of the casino block ---------------------------------------------------------------------------------

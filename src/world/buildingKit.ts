@@ -328,6 +328,8 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
 
 /** The district's floor is pushed this many depth units away so the ground cover (2 cm above it) wins at any distance. */
 export const GROUND_FLOOR_OFFSET = 3;
+/** How high a district lays its paving: just under road level (0), so the roads across a site and their paint are drawn over it. */
+export const PAVING_Y = -0.012;
 
 // ---------------------------------------------------------------- signs of the named places (namedPlaces.ts)
 //

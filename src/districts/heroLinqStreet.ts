@@ -1,5 +1,6 @@
 // The LINQ: the hotel tower, the casino block whose Strip front carries the hexagon panels, and the promenade's two rows of shops running east to the
 // High Roller, each on its OpenStreetMap outline. Shop names are the promenade's; which bay each one has is an estimate.
+import { PAVING_Y } from '../world/buildingKit.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
@@ -252,7 +253,7 @@ export function buildStreet(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>
   const bulbs = mat(b, { color: 0xfff0c8, emissive: 0xffd080 }, 1.5);
   const palms = new Merger();
   for (const [x0, x1, z0, z1] of WALK) {
-    const floor = b.floor((x0 + x1) / 2 - ox, (z0 + z1) / 2 - oz, x1 - x0, z1 - z0, paving, 0.01);
+    const floor = b.floor((x0 + x1) / 2 - ox, (z0 + z1) / 2 - oz, x1 - x0, z1 - z0, paving, PAVING_Y);
     const uv = floor.geometry.getAttribute('uv');
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * (x1 - x0)) / 6, (uv.getY(i) * (z1 - z0)) / 6);
     adopt(b, [floor]);

@@ -1,6 +1,7 @@
 // The Luxor sphinx: facing east at the Boulevard, lying on the flat-roofed entrance building, the drive running through underneath. The head is
 // built from the photos: a sculpted face (brow, nose, lips, chin), blue eyes with the long dark liner and brows, ears showing, the gold-and-blue
 // striped headdress with its two front lappets, the gold cobra and the ribbed blue beard. Total height 33.5 m (110 ft).
+import { PAVING_Y } from '../world/buildingKit.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ORIGIN, PYRAMID, SPHINX } from './heroLuxorPlan.ts';
@@ -343,7 +344,8 @@ function buildEntrance(b: DistrictBuilder, cz: number, X: (wx: number) => number
   b.collider(d0, d1, z0, z1, ROOF - 1.2, ROOF, false);
 
   // the drive: asphalt, kerbs, lotus columns, lamps in its ceiling
-  slab(b, d0 + 1.6, d1 - 1.6, 0, 0.06, z0 - 16, z1 + 16, road).castShadow = false;
+  // between the paving and road level, so the road the map has here is drawn over it
+  slab(b, d0 + 1.6, d1 - 1.6, -0.05, PAVING_Y / 2, z0 - 16, z1 + 16, road).castShadow = false;
   for (const x of [d0 + 1.6, d1 - 1.9]) slab(b, x, x + 0.3, 0, 0.2, z0 - 16, z1 + 16, cream);
   const paint = std(b, { color: 0x8b5f3c, roughness: 0.7 });
   const bell = std(b, { color: 0x3f7f86, roughness: 0.6 });

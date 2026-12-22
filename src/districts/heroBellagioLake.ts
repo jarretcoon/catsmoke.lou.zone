@@ -2,7 +2,7 @@
 // two rings, which run a repeating show (rolling wave, swinging jets, tall bursts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, PAVING_Y } from '../world/buildingKit.ts';
 import { Beams, lid, lit, local, mesh, picture, std } from './heroBellagioKit.ts';
 import type { Glow } from './heroBellagioKit.ts';
 import { LAKE, ORIGIN } from './heroBellagioPlan.ts';
@@ -74,7 +74,7 @@ function paving(b: DistrictBuilder, m: THREE.Material, hole: THREE.Vector2[]): v
     const [a, c, d] = f.map((i) => all[i]);
     const up = (c.y - a.y) * (d.x - a.x) - (c.x - a.x) * (d.y - a.y) > 0;
     for (const p of up ? [a, c, d] : [a, d, c]) {
-      pos.push(p.x, 0.02, p.y);
+      pos.push(p.x, PAVING_Y, p.y);
       uv.push(p.x / 8, p.y / 8);
     }
   }

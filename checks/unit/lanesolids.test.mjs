@@ -125,3 +125,49 @@ test('L5 nothing a true-size district draws stands in a driving lane either: wha
   for (const id of found.keys()) if (roads(id)) found.delete(id);
   assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
 });
+
+test('L6 no flat surface of a district lies over a driving lane: paving drawn above road level hides the road and its paint', { timeout: 300_000 }, async () => {
+  const districts = await districtsBuilt();
+  const { THREE, builders } = districts;
+  const cells = new Map();
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const [id, b] of builders) {
+    if (roads(id) || /^s[12]-/.test(id)) continue; // these draw the roads themselves
+    b.mount.updateMatrixWorld(true);
+    b.mount.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || [o.material].flat()[0].transparent) return; // a see-through decal hides nothing
+      const p = o.geometry.getAttribute('position');
+      const ix = o.geometry.index;
+      for (let i = 0; i + 2 < (ix ? ix.count : p.count); i += 3) {
+        for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld);
+        if (!v.every((q) => q.y > 0.0015 && q.y < 0.1 && Math.abs(q.y - v[0].y) < 0.01)) continue;
+        const tri = [id, v[0].x, v[0].z, v[1].x, v[1].z, v[2].x, v[2].z];
+        for (let gx = Math.floor(Math.min(v[0].x, v[1].x, v[2].x) / 8); gx <= Math.floor(Math.max(v[0].x, v[1].x, v[2].x) / 8); gx++)
+          for (let gz = Math.floor(Math.min(v[0].z, v[1].z, v[2].z) / 8); gz <= Math.floor(Math.max(v[0].z, v[1].z, v[2].z) / 8); gz++) {
+            const key = `${gx},${gz}`;
+            if (!cells.has(key)) cells.set(key, []);
+            cells.get(key).push(tri);
+          }
+      }
+    });
+  }
+  const side = (x, z, ax, az, bx, bz) => (x - bx) * (az - bz) - (ax - bx) * (z - bz);
+  const over = (x, z, [, ax, az, bx, bz, cx, cz]) => {
+    const s = [side(x, z, ax, az, bx, bz), side(x, z, bx, bz, cx, cz), side(x, z, cx, cz, ax, az)];
+    return !(s.some((n) => n < 0) && s.some((n) => n > 0));
+  };
+  const bad = new Map();
+  for (const l of allLanes().filter((l) => Math.abs(l.y) < 0.02)) {
+    for (let i = 0; i + 3 < l.points.length; i += 2) {
+      const [ax, az, bx, bz] = l.points.slice(i, i + 4);
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3));
+      for (let k = 0; k < n; k++) {
+        const x = ax + ((bx - ax) * (k + 0.5)) / n;
+        const z = az + ((bz - az) * (k + 0.5)) / n;
+        const hit = (cells.get(`${Math.floor(x / 8)},${Math.floor(z / 8)}`) ?? []).find((t) => over(x, z, t));
+        if (hit) bad.set(hit[0], [(bad.get(hit[0])?.[0] ?? 0) + 1, `${x.toFixed(0)},${z.toFixed(0)}`]);
+      }
+    }
+  }
+  assert.equal(bad.size, 0, [...bad].map(([id, [n, at]]) => `${id}: ${n} lane spots, e.g. ${at}`).join('\n'));
+});
