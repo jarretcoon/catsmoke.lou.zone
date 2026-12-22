@@ -76,7 +76,7 @@ function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: n
   for (let i = 0; i < 3; i++) {
     const a = seed + i * 2.1;
     const k = i === 0 ? 1 : 0.7;
-    mg.add(new THREE.IcosahedronGeometry(r * k, 0).scale(1, 0.75, 1).rotateY(a).translate(x + (i && Math.cos(a) * r * 0.8), r * k * 0.55, z + (i && Math.sin(a) * r * 0.8)), m.hedge[(seed + i) % 2]);
+    mg.add(new THREE.IcosahedronGeometry(r * k, 0).scale(1, 0.85, 1).rotateY(a).translate(x + (i && Math.cos(a) * r * 0.8), r * k * 0.6, z + (i && Math.sin(a) * r * 0.8)), m.hedge[(seed + i) % 2]);
   }
 }
 
