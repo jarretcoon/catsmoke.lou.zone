@@ -18,6 +18,7 @@ import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts'
 import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { pavedNear } from '../world/roadgen/paved.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -123,10 +124,12 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'road plan';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
-  // no lamp post or signal mast standing in a driving lane
+  // no lamp post or signal mast standing in a driving lane, or anywhere on the pavement (district-local; a post's middle 0.3 m off it)
+  const own = pavedNear(generated.parts);
+  const paved = (x: number, z: number, reach: number): boolean => own(x, z, reach) || road.paved(x + cx0, z + cz0, reach);
   const roads = walked.entities.reduce((d, e) => {
     const at = e.at as [number, number, number] | undefined;
-    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !road.blocks(at[0], at[2], 0)) return d;
+    if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx0, at[2] - cz0, 0.3))) return d;
     return withoutPolesIn(d, { x0: at[0] - cx0 - 0.05, x1: at[0] - cx0 + 0.05, z0: at[2] - cz0 - 0.05, z1: at[2] - cz0 + 0.05 }, { x: cx0, z: cz0 });
   }, walked);
   yield 'roads';
@@ -182,7 +185,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
-  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : []).filter((p) => !road.blocks(p.x + cx, p.z + cz, 0.3));
+  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : [], (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !paved(x, z, 0.75));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -205,7 +208,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'palms';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
-  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3)));
+  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !paved(t.x, t.z, 0.45)));
   yield 'trees';
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
@@ -214,7 +217,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2)));
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2) && !paved(l.x, l.z, 0.35)));
   yield 'lot lamps';
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out

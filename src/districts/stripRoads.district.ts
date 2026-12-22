@@ -16,6 +16,7 @@ import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts'
 import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { pavedNear } from '../world/roadgen/paved.ts';
 import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
@@ -39,6 +40,10 @@ import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
+
+/** A post's middle stays this far from the pavement (half its width and a curb's), and a palm's this far (it needs soil). */
+const POST_ROOM = 0.3;
+const PALM_ROOM = 0.75;
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -97,17 +102,26 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   // no lamp post or signal mast through a walkway, a stair or a lift, or standing in a lane
   const generated = roadsOf(tile, sets);
   yield 'road plan';
+  // and off the pavement: what is clear of every lane's middle can still stand in a pocket, a mouth or a shoulder (district-local); the tile's own
+  // surface to the centimetre, and the shared map of the pavement for the tile next door, whose asphalt comes over the border
+  const own2 = pavedNear(generated.parts);
+  // at the border and past it (a curb runs a few metres over) the next tile's curb returns are asphalt too, which the shared map's straight
+  // lines do not have: stand further back there
+  const edge = (x: number, z: number): boolean => x + cx < tile.x0 + 8 || x + cx > tile.x1 - 8 || z + cz < tile.z0 + 8 || z + cz > tile.z1 - 8;
+  const paved = (x: number, z: number, reach: number): boolean => own2(x, z, reach) || shared.paved(x + cx, z + cz, edge(x, z) ? reach + 1.5 : reach);
   for (const e of generated.entities) {
     const at = e.at as [number, number, number] | undefined;
-    if (at && (e.kind === 'pole' || e.kind === 'signal') && blocked(at[0], at[2])) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
+    if (at && (e.kind === 'pole' || e.kind === 'signal') && (blocked(at[0], at[2]) || paved(at[0] - cx, at[2] - cz, POST_ROOM))) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
   }
   const cleared = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), generated);
   const standing = withoutGatesIn(cleared, blocked);
   yield 'road posts';
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
   const near = localChunks(tile, sets);
-  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && blocked(s.x + cx, s.z + cz) ? { ...s, post: false } : s));
-  const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz), ...signalLamps(standing, nearDeck)] };
+  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && (blocked(s.x + cx, s.z + cz) || paved(s.x, s.z, POST_ROOM)) ? { ...s, post: false } : s));
+  // a curb lamp stands a step behind its post, which may be on the next road
+  const behind = curbLamps(spots, cx, cz).filter((e) => !paved((e.at as number[])[0] - cx, (e.at as number[])[2] - cz, POST_ROOM));
+  const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
@@ -145,7 +159,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   }
 
   // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut).filter((p) => !blocked(p.x + cx, p.z + cz));
+  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -170,7 +184,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
   yield 'junction paint';
   const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
-  const [signs, shrubs, posted] = [blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz)];
+  const [signs, shrubs, posted] = [blades(roads, near, cx, cz), medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H)), lamps(roads, cx, cz)];
   yield 'street plan';
   plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);
   yield 'street';

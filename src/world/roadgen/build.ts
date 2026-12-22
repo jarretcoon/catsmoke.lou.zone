@@ -10,6 +10,7 @@ import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './
 import { signalPhases } from './signals.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
+import { pavedNear } from './paved.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -70,6 +71,29 @@ export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => C
   };
 }
 
+/**
+ * The pavement as thick lines, [ax, az, bx, bz, half width] in world metres: every road on the ground, car park aisles too, from the same centre
+ * lines and widths the surface is swept from, without building it. For what stands near a road this district does not draw.
+ */
+export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number]): number[][] {
+  const { ways, feats } = gather(sets);
+  const net = buildNet(ways, feats);
+  const half = halfWidth(net);
+  const lines = drawnLines(net);
+  const out: number[][] = [];
+  for (const w of net.ways) {
+    if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
+    const hs = heightsOf(net, w);
+    for (const piece of lines(w, cut)) {
+      for (let i = 0; i + 1 < piece.pts.length; i++) {
+        if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
+        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w)]);
+      }
+    }
+  }
+  return out;
+}
+
 export function buildDistrict(input: BuildInput): District {
   const { ways, feats } = gather(input.sets);
   const net = buildNet(ways, feats);
@@ -91,10 +115,11 @@ export function buildDistrict(input: BuildInput): District {
     }
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
+  // the corners first: a signal mast asks where all the pavement is, the curb returns' too
+  buildCorners(out, net, halfWidth(net), inCut);
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
   buildExitSigns(out, net, seed, inCut);
-  buildCorners(out, net, halfWidth(net), inCut);
   const parts = [...out.meshes.values()].filter((m) => m.idx.length > 0).sort((a, b) => cmpStr(a.id, b.id)).map((m) => m.toPart());
   const partIds = new Set(parts.map((p) => p.id));
   const colliders = out.colliders.filter((c) => partIds.has(c.part)).sort((a, b) => cmpStr(a.id, b.id));
@@ -267,9 +292,14 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
 
 // ---------------------------------------------------------------- features
 
+/** A mast's middle stays this far from any pavement (its own half width and a curb's), and is walked back from the street this far to get there. */
+const MAST_ROOM_M = 0.3;
+const MAST_BACK_M = 12;
+
 function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
   void seed;
   const lights = signalPhases(net.byId.values(), net.feats.values());
+  const paved = pavedNear([...out.meshes.values()].map((m) => ({ material: m.material, positions: m.pos, indices: m.idx })));
   for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
     if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;
     const ways = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).filter((w) => w.k === 'road');
@@ -279,19 +309,25 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const d = i < w.pts.length - 1 ? dir(w.pts[i], w.pts[i + 1]) : dir(w.pts[i - 1], w.pts[i]);
     const l = left(d);
     const hw = (specsOf(w, primOf(w, net), net)[0]?.width ?? 7) / 2 + 1.2;
-    const x = f.x + l[0] * -hw;
-    const z = f.z + l[1] * -hw;
+    // beside its own street is not enough: a turn pocket, a second carriageway or a corner may lie there. The arm grows, the heads stay over the lanes
+    let back = 0;
+    while (back <= MAST_BACK_M && paved(f.x - l[0] * (hw + back) - out.ox, f.z - l[1] * (hw + back) - out.oz, MAST_ROOM_M)) back += 0.5;
+    if (back > MAST_BACK_M) back = 0; // nowhere to stand on this side: the district leaves it out
+    const arm = hw + back;
+    const x = f.x + l[0] * -arm;
+    const z = f.z + l[1] * -arm;
     const y = out.ground.y(x, z) + (net.h.get(f.id) ?? 0);
     const eid = `node/${f.id}/signal`;
     const m = out.mesh(eid, 'signal');
     const yaw = Math.atan2(d[1], d[0]);
     box(m, x, y, z, 0.25, 6.0, 0.25, yaw);
     // a mast arm over the lanes with a head over every third of it (40 ft arms are what a six-lane boulevard has)
-    box(m, x + l[0] * hw * 0.5, y + 5.95, z + l[1] * hw * 0.5, 0.18, 0.18, hw + 0.2, yaw);
+    box(m, x + l[0] * arm * 0.5, y + 5.95, z + l[1] * arm * 0.5, 0.18, 0.18, arm + 0.2, yaw);
     const heads: [number, number, number][] = [];
     for (const f of [0.35, 0.65, 0.95]) {
-      box(m, x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f, 0.35, 0.9, 0.3, yaw);
-      heads.push([x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f]);
+      const out1 = back + hw * f;
+      box(m, x + l[0] * out1, y + 5.2, z + l[1] * out1, 0.35, 0.9, 0.3, yaw);
+      heads.push([x + l[0] * out1, y + 5.2, z + l[1] * out1]);
     }
     // the heads' centres, and the unit vector they face (back along the approach); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
     out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: lights.phase(f.id, d[0], d[1]), stages: [false, false, true].map((left) => lights.stage(f.id, d[0], d[1], left)), at: [x, y, z] });
