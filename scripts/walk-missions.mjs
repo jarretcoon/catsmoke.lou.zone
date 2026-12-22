@@ -68,8 +68,9 @@ try {
   };
 
   const shopFor = async (item) => {
-    await put(31, 640);
+    await put(17, 633); // in front of the door: before the shop is there, the building is solid and would push him out
     await loaded('inside-abc-miracle-mile');
+    await put(31, 640);
     await page.waitForTimeout(500);
     await page.keyboard.press('KeyF');
     if (item === 'mod') await page.locator('#abc-dialog [data-tab="Vape"]').click({ timeout: 20000 }).catch(() => {});
@@ -247,7 +248,7 @@ try {
       await page.waitForTimeout(800);
     },
     'vape-god': async () => {
-      await page.evaluate(() => Object.assign(window.__game.state(), { hasVapeMod: false, deviceMode: 'cig', cash: 200 }));
+      await money(200);
       await shopFor('mod');
       if (!(await step(1))) return bad('vape-god: the mod does not count');
       for (const k of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit1', 'Digit2']) {
@@ -273,6 +274,7 @@ try {
       continue;
     }
     await page.evaluate(() => {
+      Object.assign(window.__game.state(), { hasVapeMod: false, deviceMode: 'cig' }); // (Smoke Screen gives him one)
       window.__game.wanted.clearAll();
       window.__game.missions.refreshMarkers();
     });
