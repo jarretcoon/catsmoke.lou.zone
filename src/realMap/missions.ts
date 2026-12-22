@@ -15,6 +15,8 @@ export const PLACES = {
   /** LINQ Lane, at the foot of the High Roller: a street, for a car. */
   highRoller: [426.5, -270],
   slotsAFun: [891.6, -2327.4],
+  /** Beside the VIP host, at the rope at the west end of the Cosmopolitan's casino. */
+  vipHost: [-94.4, 574],
   /** Where the High Roller is boarded: in its hall, at the far end of the Promenade. */
   wheelHall: [409.2, -310],
 } as const satisfies Record<string, Point>;
@@ -73,6 +75,9 @@ const REAL: Record<string, Real> = {
     at: [-39.5, -157],
     steps: [{ text: 'Win 2 hands of blackjack (the Bellagio’s tables are open)' }],
   },
+  'the-whale': {
+    at: PLACES.vipHost,
+  },
   'high-roller-smoke': {
     giver: 'Card slapper (The LINQ)',
     at: [-1.2, -325],
@@ -100,7 +105,6 @@ const REAL: Record<string, Real> = {
 /** What each of the others waits for. */
 export const MISSIONS_NOT_YET: Record<string, string> = {
   'whataburger-pity': 'the Whataburger',
-  'the-whale': 'the VIP lounge of the Cosmopolitan',
 };
 
 export const REAL_MISSIONS: MissionDef[] = MISSIONS.filter((m) => m.id in REAL).map((m) => {
