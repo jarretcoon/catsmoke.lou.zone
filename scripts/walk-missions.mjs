@@ -72,6 +72,7 @@ try {
     await loaded('inside-abc-miracle-mile');
     await page.waitForTimeout(500);
     await page.keyboard.press('KeyF');
+    if (item === 'mod') await page.locator('#abc-dialog [data-tab="Vape"]').click({ timeout: 20000 }).catch(() => {});
     await page.locator(`#abc-dialog [data-item="${item}"]`).click({ timeout: 20000 }).catch(() => bad(`the ABC did not sell him the ${item}`));
     await close();
   };
@@ -192,22 +193,26 @@ try {
       if (!van) bad('smoke-screen: no van came');
       await shoot('smoke-screen-van');
       if ((await page.evaluate(() => window.__game.state().deviceMode)) !== 'vape') await page.keyboard.press('KeyV');
-      // a cloud, a run, a cloud: who stays in one place is found. Caught, he starts over
+      // a cloud, a few steps inside it away from whoever is nearest, the next cloud: they walk to where they saw him last. Caught, he starts over
       const t0 = Date.now();
-      while ((await now()) && Date.now() - t0 < 150000) {
+      while ((await now()) && Date.now() - t0 < 240000) {
         await page.evaluate(() => {
           const g = window.__game;
           g.state().vapeJuice = 100;
           if (g.wanted.stars === 0) g.wanted.crime(2.4);
         });
         await page.keyboard.down('KeyE');
-        await page.waitForTimeout(2500);
+        await page.waitForTimeout(1800);
         await page.keyboard.up('KeyE');
-        await page.keyboard.down('ShiftLeft');
+        await page.evaluate(() => {
+          const g = window.__game;
+          const p = g.catHolder.position;
+          const near = g.crowd.pursuers.map((q) => q.mesh.position).sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0];
+          if (near) g.cam(Math.atan2(near.x - p.x, near.z - p.z), 0.2, 5); // (he walks away from the camera)
+        });
         await page.keyboard.down('KeyW');
-        await page.waitForTimeout(3000);
+        await page.waitForTimeout(500);
         await page.keyboard.up('KeyW');
-        await page.keyboard.up('ShiftLeft');
       }
       await shoot('smoke-screen-cloud');
     },
