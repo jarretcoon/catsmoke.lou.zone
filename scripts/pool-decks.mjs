@@ -164,7 +164,7 @@ export function poolDecks(withBlocked = true) {
         const [nx, nz] = [((b[1] - a[1]) / len) * side, (-(b[0] - a[0]) / len) * side];
         const [x, z] = [(a[0] + b[0]) / 2 + nx * off, (a[1] + b[1]) / 2 + nz * off];
         const clear = [-3.4, -1.7, 0, 1.7, 3.4].every((u) => [-3.4, -1.7, 0, 1.7, 3.4].every((v) => !inWall(x + u, z + v) && !wet(x + u, z + v) && walkable(x + u, z + v) && !lots.at(x + u, z + v).some((q) => inRing(x + u, z + v, q))));
-        if (!clear || onLane(x, z) || keep.some((q) => Math.hypot(q[0] - x, q[1] - z) < 4.2)) continue;
+        if (!clear || onLane(x, z) || keep.some((q) => Math.hypot(q[0] - x, q[1] - z) < 6)) continue; // (its roof is wide)
         const yaw = Math.abs(nx) > Math.abs(nz) ? (nx > 0 ? -Math.PI / 2 : Math.PI / 2) : nz > 0 ? Math.PI : 0;
         const at = [r2(x), r2(z), r2(yaw)];
         if (!shut.has(at.slice(0, 2).join())) bar = at;
