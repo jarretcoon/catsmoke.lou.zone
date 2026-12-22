@@ -1,0 +1,20 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":5,"digest":"64d09ea276a1a0b45e6dbf441d0b2a7085a59d04674e18e3ac10863fb57cb132"},
+  "format": 1,
+  "area": "strat",
+  "cell_miles": 1,
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "totals": {"ways":964,"nodes":585,"by_class":{"motorway":17,"motorway_link":24,"primary":119,"primary_link":24,"rail":3,"residential":140,"secondary":111,"secondary_link":6,"service":433,"tertiary":54,"tertiary_link":2,"unclassified":31},"incomplete_ways_dropped":0},
+  "cells": [
+    {"file":"e+00_n+04.json","e":0,"n":4,"bounds":[-46.72,-4364.9,1748.12,-3158.27],"ways":418,"nodes":256,"by_class":{"unclassified":18,"residential":35,"motorway_link":24,"tertiary":27,"primary_link":12,"secondary":42,"motorway":17,"primary":29,"service":208,"secondary_link":3,"tertiary_link":2,"rail":1},"bytes":146943,"sha256":"36eabc139f420457ebbc8f77a5afb7f23784b3039295750662b1a3e0564e92d1"},
+    {"file":"e+00_n+05.json","e":0,"n":5,"bounds":[314.93,-4476.44,330.03,-4061.89],"ways":1,"nodes":0,"by_class":{"residential":1},"bytes":810,"sha256":"a2f29d140403386347e968d904b7773009c381611038baf7861332d14db72305"},
+    {"file":"e+01_n+04.json","e":1,"n":4,"bounds":[1547.18,-4806.83,2284.34,-3196.39],"ways":145,"nodes":111,"by_class":{"residential":11,"tertiary":19,"primary":16,"secondary_link":2,"secondary":40,"service":54,"unclassified":2,"primary_link":1},"bytes":57286,"sha256":"4582196745c908591620b8aa226e44ff4f50f1e2dcb1adf1ab06a173f7c3e095"},
+    {"file":"e+01_n+05.json","e":1,"n":5,"bounds":[1750.62,-4705.82,1769.32,-4415.16],"ways":0,"nodes":5,"by_class":{},"bytes":930,"sha256":"b9cac2774d28478ceb982b8d328c5850b480acad365c3a406d192a086746a381"},
+    {"file":"e-01_n+02.json","e":-1,"n":2,"bounds":[-807.32,-4857.52,1458.82,-599.26],"ways":2,"nodes":0,"by_class":{"rail":2},"bytes":2707,"sha256":"280d075d5b01da0037def500ddcf144a9e28497838ecb01de0a9fef0fcad7b78"},
+    {"file":"e-01_n+03.json","e":-1,"n":3,"bounds":[-259.61,-1648.49,-241.64,-1625.78],"ways":0,"nodes":8,"by_class":{},"bytes":1353,"sha256":"0b549496ff3617cdfbc2c5b24e5046c5279a162bc4ea207e027a4b1d1260cc01"},
+    {"file":"e-01_n+04.json","e":-1,"n":4,"bounds":[-1924.07,-4466.88,303.34,-3092.85],"ways":352,"nodes":163,"by_class":{"residential":87,"service":162,"unclassified":11,"secondary":10,"primary":63,"primary_link":11,"tertiary":8},"bytes":114136,"sha256":"fe83ae1592f210c5582951c7ede38163a636f9186ed57b8817ff8057ed1197ca"},
+    {"file":"e-01_n+05.json","e":-1,"n":5,"bounds":[-1224.94,-5056.01,-319.11,-4072.76],"ways":4,"nodes":7,"by_class":{"residential":4},"bytes":3491,"sha256":"c6c8a6ce0e8a110f3ab6570ef607377436dbd2f9ed4ba3238534dad3d8b34f43"},
+    {"file":"e-02_n+04.json","e":-2,"n":4,"bounds":[-1951.88,-4198.96,-1390.74,-2951.23],"ways":42,"nodes":35,"by_class":{"residential":2,"primary":11,"service":9,"secondary_link":1,"secondary":19},"bytes":17239,"sha256":"e63e8e91cf5c51c43a14d676ffe206de51ce8b9d33031257835a2a142d795069"}
+  ]
+}
