@@ -1,0 +1,6 @@
+{ "_note": "The Horseshoe at true size (src/districts/heroHorseshoe.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Property x 0..530, z 45..260; the sign at about x 13, z 122; the Boulevard runs at about x -15.", "views": [
+  {"id":"hs-front-day","time":"day","at":[-140,16,-10],"look":[130,36,140],"fov":58},
+  {"id":"hs-front-night","time":"night","at":[-140,16,-10],"look":[130,36,140],"fov":58},
+  {"id":"hs-street-night","time":"night","at":[-27,3,60],"look":[40,12,130],"fov":74},
+  {"id":"hs-air-day","time":"day","at":[-120,190,-150],"look":[250,20,140],"fov":50}
+] }

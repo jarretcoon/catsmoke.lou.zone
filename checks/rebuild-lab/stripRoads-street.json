@@ -1,0 +1,11 @@
+{
+  "views": [
+    { "id": "curb-day", "time": "day", "at": [-4, 2.2, -196], "look": [-1, 0.6, -240], "fov": 66 },
+    { "id": "curb-close", "time": "day", "at": [1.5, 1.7, -214], "look": [-2, 0.6, -224], "fov": 60 },
+    { "id": "blade-flam", "time": "day", "at": [-33, 3.2, -30], "look": [-33, 5, -1], "fov": 55 },
+    { "id": "blade-side", "time": "day", "at": [-70, 3.2, 40], "look": [-46, 5, 37], "fov": 55 },
+    { "id": "rail-corner", "time": "day", "at": [6, 3, 58], "look": [-12, 1, 36], "fov": 66 },
+    { "id": "median-day", "time": "day", "at": [-20, 6, -150], "look": [-28, 0, -185], "fov": 66 },
+    { "id": "curb-night", "time": "night", "at": [-4, 2.2, -196], "look": [-1, 0.6, -240], "fov": 66 }
+  ]
+}
