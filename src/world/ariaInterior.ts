@@ -3,6 +3,7 @@ import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot, pokerCatalog } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glassMat, glowMat, kitSeat, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, paintMarble, pottedPalm } from './walkinKit';
@@ -140,7 +141,7 @@ const POKER_AT: Array<[number, number]> = [
   [-95.4, 298.8],
 ];
 
-export function buildAriaWalkIn(b: WorldBuilder): void {
+export function buildAriaWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'aria',
     casinoName: 'Aria',
@@ -193,6 +194,7 @@ export function buildAriaWalkIn(b: WorldBuilder): void {
       { pts: [[-52, DOOR_Z], [-70, 280], [-84, 280], [-98, 280]], prop: 'camera' },
       { pts: [[-52, 278], [-66, 266], [-84, 265]], prop: 'bag' },
     ],
+    ...o,
   });
   b.zone('Aria Lobby', LOBBY[0], LOBBY[1], LOBBY[2], LOBBY[3]);
   b.zone('Aria Casino', ix0, ix1, 269, 291);

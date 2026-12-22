@@ -139,5 +139,5 @@ export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number,
   b.collider(x, x + 7.2, z - 15.6, z + 15.6, y0, y0 + 0.9, true);
 
   board(b, 9.8, 15.6, x + 0.12, y0 + 9.2, z, Math.PI / 2, 26, niche, 0.55, true);
-  board(b, 27, 7.4, x + 0.14, y0 + 22.7, z, Math.PI / 2, 24, sign, 1.3);
+  board(b, 27, 7.4, x + 0.14, y0 + 22.7, z, Math.PI / 2, 24, sign, 0.88);
 }

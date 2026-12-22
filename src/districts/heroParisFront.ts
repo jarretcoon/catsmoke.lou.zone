@@ -5,6 +5,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { inset, lid, lit, local, mesh, picture, slab, solid, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { stoneFacade } from './heroParisHotel.ts';
+import { led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
 import { ARC, BALLOON, LOUVRE, ORIGIN, OPERA, PAVILION, PODIUM, PODIUM_HEIGHT } from './heroParisPlan.ts';
 import type { Ring } from './heroParisPlan.ts';
 
@@ -207,32 +209,19 @@ function* buildBalloon(b: DistrictBuilder, stone: THREE.Material, gilt: THREE.Ma
   mesh(b, new THREE.CylinderGeometry(r * 0.3, r * 0.2, 2.4, 20), gilt, x, foot - 0.8, z);
   yield 'balloon';
 
-  const board = picture(b, 512, 384, (g) => {
-    g.fillStyle = '#0f1430';
-    g.fillRect(0, 0, 512, 384);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#e3b64c';
-    g.font = 'bold 62px Georgia, serif';
-    g.fillText('PARIS', 256, 78, 460);
-    g.font = 'bold 36px Georgia, serif';
-    g.fillText('LAS VEGAS', 256, 134, 460);
-    g.fillStyle = '#c21f30';
-    g.fillRect(36, 176, 440, 160);
-    g.fillStyle = '#ffffff';
-    g.font = 'bold 40px Arial, sans-serif';
-    g.fillText('EIFFEL TOWER', 256, 222, 420);
-    g.fillText('VIEWING DECK', 256, 286, 420);
-  }, false);
-  const screen = lit(b, { map: board, emissiveMap: board, roughness: 0.4 }, 0.35, 1.1);
   const frame = std(b, { color: 0x6a2b2c, roughness: 0.6 });
   const low = 11;
   const high = foot - 2;
   slab(b, x - 1.3, x + 1.3, low, high, z - 7.4, z + 7.4, frame);
-  for (const s of [-1, 1]) {
-    const face = mesh(b, new THREE.PlaneGeometry(14, high - low - 0.8), screen, x + s * 1.36, (low + high) / 2, z);
-    face.rotation.y = (s * Math.PI) / 2;
-  }
+  const screen = led(b, {
+    w: 14, h: high - low - 0.8, px: 24, hold: 7,
+    pages: [
+      show({ bg: ['#131c4a', '#070a1e'], art: 'eiffel', ink: '#ffc24a', head: ['PARIS'], sub: 'LAS VEGAS', color: '#ffd98a', font: SERIF, move: 'sparkle', change: 'iris' }),
+      show({ bg: ['#8c1626', '#2a060c'], art: 'eiffel', ink: '#ffe0b0', head: ['EIFFEL TOWER', 'VIEWING DECK'], move: 'rays', change: 'wipe' }),
+      show({ bg: ['#123c6a', '#081426'], art: 'plate', head: ['DINE BY', 'THE WINDOW'], sub: 'EIFFEL TOWER RESTAURANT', font: SERIF, move: 'drift', change: 'push' }),
+    ],
+  });
+  for (const s of [-1, 1]) screen.face(x + s * 1.38, (low + high) / 2, z, (s * Math.PI) / 2);
   mesh(b, new THREE.CylinderGeometry(2, 2.7, low, 16), stone, x, low / 2, z);
   b.collider(x - 2.6, x + 2.6, z - 2.6, z + 2.6, 0, low, true);
   for (let i = 0; i < 24; i++) {
