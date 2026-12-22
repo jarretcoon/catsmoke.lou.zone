@@ -231,6 +231,40 @@ export const CATALOGS: Record<string, ShopCatalog> = {
       drink('ac-flight', 'Five-State Can Flight', '🍹 for 3 min. Lou’s tour of America.', 28, 180, { degen: [15, 'Road Trip'] }),
     ],
   },
+  'bojangles': {
+    title: 'Bojangles',
+    sub: 'Famous chicken ’n biscuits',
+    greeting: 'It’s Bo Time. What can we get you, sugar?',
+    bye: 'Y’all come back',
+    items: [
+      food('bo-cajun', 'Cajun Filet Biscuit', 'Spicy, flaky, gone. Tips ×1.25 for 2 min.', 8, 1.25, 1, 120, '🍗'),
+      food('bo-box', '3-Piece Chicken Box', 'With dirty rice. Tips ×1.2, sprint +10% for 3 min.', 14, 1.2, 1.1, 180, '🍗'),
+      food('bo-berry', 'Bo-Berry Biscuit', 'Blueberries and icing. Sprint +20% for 90 s.', 4, 1, 1.2, 90, '🫐'),
+      food('bo-tea', 'Legendary Iced Tea', 'Sweet enough to hear. Sprint +15% for 2 min.', 4, 1, 1.15, 120, '🥤'),
+    ],
+  },
+  'jaburritos': {
+    title: 'Jaburritos',
+    sub: 'Sushi burritos',
+    greeting: 'Sushi, but you can carry it.',
+    bye: 'Roll on',
+    items: [
+      food('jb-tuna', 'Spicy Tuna Jaburrito', 'A whole tuna roll in one paw. Tips ×1.3 for 2 min.', 15, 1.3, 1, 120, '🌯'),
+      food('jb-shrimp', 'Shrimp Tempura Jaburrito', 'Crunchy. Tips ×1.2, sprint +10% for 2 min.', 15, 1.2, 1.1, 120, '🍤'),
+      food('jb-nachos', 'Ja-Nachos', 'Wonton chips and raw fish. Lou approves. Tips ×1.25 for 90 s.', 14, 1.25, 1, 90, '🐟'),
+    ],
+  },
+  'socks-bottoms': {
+    title: 'Socks & Bottoms',
+    sub: 'So many socks',
+    greeting: 'Four socks or two pairs? Same thing for you.',
+    bye: 'Keep them warm',
+    items: [
+      item('sb-loud', 'Socks', 'Loud Socks', 'Dice on one, flamingos on the other. Sprint +10% for 90 s.', 12, { speed: 1.1, secs: 90, icon: '🧦' }),
+      item('sb-four', 'Socks', 'Two Pairs, One Cat', 'Finally, enough for every paw. Collectible.', 20, { collect: true, degen: [5, 'Four on the Floor'] }),
+      item('trucker-hat', 'Hats', 'VEGAS Trucker Hat', 'Wearable • +1 Swag', 18, { wear: 'trucker-hat' }),
+    ],
+  },
   'yard-house': {
     title: 'Yard House',
     sub: '100+ beers on tap',

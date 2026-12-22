@@ -9,6 +9,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/135456188', // The Strat casino base (heroStrat)
   'way/543641711', // The Strat hotel (heroStrat)
   'way/503324066', // The Strat thrill rides (heroStrat)
+  'way/257307259', // In-N-Out, 4888 Dean Martin Drive (insideFood)
   'way/115773426', // The LINQ hotel tower (heroLinq)
   'way/115771295', // The LINQ casino block (heroLinq)
   'way/402543935', // LINQ Promenade, south shops (heroLinq)

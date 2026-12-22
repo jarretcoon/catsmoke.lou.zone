@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { buildCasinoFloor } from './casinos';
+import type { CasinoSpec } from './casinos';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, kitDoor, kitSeat, vcMat, type PeopleLists } from './interiorKit';
 import { canvasTex, lazyInterior, mapLit, prng } from './themedKit';
 import { SignSheet, cable, floorRect, gateOf, islandBar, lightPool, pile } from './walkinKit';
@@ -229,7 +230,7 @@ function memoCase(k: Kit, x: number, z: number, ry: number, prop: number): void 
 }
 
 // ---------------------------------------------------------------- build
-export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
+export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'planet-hollywood',
     casinoName: 'Planet Hollywood',
@@ -277,6 +278,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder): void {
       { pts: [[14, DOOR_Z], [30, 140.6], [41, 136.4], [52, 129.5]], prop: 'camera' },
       { pts: [[14, 139], [28, 140.4], [36, 137.4], [30, 128]], prop: 'yard-drink' },
     ],
+    ...o,
   });
   b.zone('Hollywood Boulevard (Planet Hollywood)', BLVD[0], BLVD[1], BLVD[2], BLVD[3]);
   b.zone('Heart Bar (Planet Hollywood)', PLAZA[0], PLAZA[1], PLAZA[2], PLAZA[3]);

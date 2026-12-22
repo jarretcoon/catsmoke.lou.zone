@@ -158,6 +158,7 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
       mg.box(iron, rx, 0.6, rz, 0.06, 0.8, 0.06, ry, true);
     }
     solid(bn.x - 0.9 * Math.abs(bn.fz) - 0.3 * Math.abs(bn.fx), bn.x + 0.9 * Math.abs(bn.fz) + 0.3 * Math.abs(bn.fx), bn.z - 0.9 * Math.abs(bn.fx) - 0.3 * Math.abs(bn.fz), bn.z + 0.9 * Math.abs(bn.fx) + 0.3 * Math.abs(bn.fz), 0.5, false);
+    b.seat({ kind: 'bench', x, y: 0, z, h: 0.485, yaw: ry });
   }
 
   // ── white-globe lamp posts (photo S2/town-square-park/09: a black post on a flared foot, a collar, a white globe under a small black cap) ──
@@ -183,6 +184,7 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
       const cx = x + Math.cos(a) * 0.82;
       const cz = z + Math.sin(a) * 0.82;
       const ry = -a + Math.PI / 2;
+      b.seat({ kind: 'bench', furniture: true, x: cx, y: 0, z: cz, h: 0.465, yaw: Math.atan2(-Math.cos(a), -Math.sin(a)), exitBack: true });
       mg.box(white, cx, 0.44, cz, 0.42, 0.05, 0.42, ry, false);
       mg.box(white, cx + Math.cos(a) * 0.2, 0.7, cz + Math.sin(a) * 0.2, 0.42, 0.5, 0.04, ry, false);
       for (const [lu, lv] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]] as const) {
