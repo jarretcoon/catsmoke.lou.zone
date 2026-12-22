@@ -1,7 +1,7 @@
 // Pieces the insides of the southern casinos share: the way in between the real building's wall and the old front wall that stands some way behind it.
 // All numbers are the old map's, like the rooms (src/gameplay/insides.ts moves them).
 import * as THREE from 'three';
-import { makeCarpetTexture } from '../world/textures';
+import { makeCarpetTexture, makePaverTexture } from '../world/textures';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import type { WorldBuilder } from '../world/builder';
 import { usableDoor } from '../world/interiorKit';
@@ -20,6 +20,8 @@ export interface WayIn {
   ceiling?: number;
   trim?: number;
   carpet: readonly [string, string, string?];
+  /** Tiles instead of the carpet: their two colours. */
+  tiles?: readonly [string, string];
   /** A name over the door, inside the way so that the real building's own front stays as it is. */
   name?: { text: string; sub?: string; bg: string; fg: string };
   /** The old doorway behind it is wider than the way: panels close the difference. */
@@ -51,7 +53,7 @@ export function wayIn(b: WorldBuilder, w: WayIn): void {
   const from = w.floorTo ?? w.inner;
   const long = Math.abs(w.outer - from);
   const cm = (w.outer + from) / 2;
-  const carpet = new THREE.MeshStandardMaterial({ map: makeCarpetTexture(w.carpet[0], w.carpet[1], w.carpet[2]), roughness: 0.9 });
+  const carpet = new THREE.MeshStandardMaterial({ map: w.tiles ? makePaverTexture(w.tiles[0], w.tiles[1]) : makeCarpetTexture(w.carpet[0], w.carpet[1], w.carpet[2]), roughness: w.tiles ? 0.45 : 0.9 });
   if (alongX) b.floor(cm, w.at, long, w.width, carpet, 0.028);
   else b.floor(w.at, cm, w.width, long, carpet, 0.028);
   carpet.map!.repeat.set((alongX ? long : w.width) / 3.2, (alongX ? w.width : long) / 3.2);
