@@ -19,7 +19,7 @@ const UP = makeTurn({ from: [0, 0], to: [TOWER.x, TOWER.z], y: HIGH });
 /** Under this height (metres) he is downstairs: the deck is not drawn, and the place has the casino's name. */
 const UPSTAIRS = 120;
 
-export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
+export function register(all: DistrictRegistry<DistrictBuilder>): string[] {
   const stone = mat(0xc9d0d6, 0.15);
   const lift = makeLift();
   const rides = makeRides();
@@ -28,9 +28,9 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     name: 'The Strat Lobby • Under the tower', x0, x1, z0: -3.4, z1: 4.6, h: 6, open: lift_ ? ['west', 'east', 'north'] : ['west', 'east'], floor: stone, wall: 0x6a7884, ceiling: 0x24303c, columns: lift_ ? undefined : 7, lamp: 0xd6e8ff,
   });
   // The tool puts one piece in one place; the deck is a second one, 263 m over the first and in the same district, so it is built after it.
-  const both = Object.assign(Object.create(registry) as DistrictRegistry<DistrictBuilder>, {
-    has: (id: string) => registry.has(id),
-    add: (def: Parameters<DistrictRegistry<DistrictBuilder>['add']>[0]) => registry.add({ ...def, build: function* (b) {
+  const registry = Object.assign(Object.create(all) as DistrictRegistry<DistrictBuilder>, {
+    has: (id: string) => all.has(id),
+    add: (def: Parameters<DistrictRegistry<DistrictBuilder>['add']>[0]) => all.add({ ...def, build: function* (b) {
       yield* def.build(b);
       yield* placeOld(b, { name: 'strat-pod', turn: UP, parts: [(o) => stratShell(o, rides)] });
       const zones = b.zones.length;
@@ -48,7 +48,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
       });
     } }),
   });
-  return insideDistrict(both, STRAT, [
+  return insideDistrict(registry, STRAT, [
     buildStrat,
     (b) => hall(b, lobby(-49.5, -23.2, false)),
     (b) => hall(b, lobby(-23.2, -16.4, true)),
