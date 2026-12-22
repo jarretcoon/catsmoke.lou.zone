@@ -4,12 +4,12 @@ import test from 'node:test';
 import * as N from '../../src/world/nearCarDetail.ts';
 
 const car = (x, over = {}) => ({ x, y: 0, z: 0, yaw: 0, look: 0, hidden: false, taken: false, src: { live: true }, ...over });
-const names = (picked) => picked.map((l) => l.map((c) => c.x));
+const names = (p) => p.lists.map((l, k) => l.slice(0, p.n[k]).map((c) => c.x));
 
 test('only cars that are there, drawn, near and of a known look get the detail', () => {
   const cars = [car(1), car(2, { hidden: true }), car(3, { taken: true }), car(4, { src: { live: false } }), car(5, { look: undefined }), car(N.NEAR_M + 1), car(6, { look: 4 })];
   const picked = N.pickNear(cars, { x: 0, y: 2, z: 0 });
-  assert.equal(picked.length, N.LOOKS);
+  assert.equal(picked.lists.length, N.LOOKS);
   assert.deepEqual(names(picked)[0], [1]);
   assert.deepEqual(names(picked)[4], [6]);
   assert.equal(names(picked).flat().length, 2);

@@ -50,22 +50,56 @@ export function givesWay<M extends THREE.Material>(material: M): M {
 
 type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src'>;
 
-/** The cars that get a close body, a list per kind, and how far that kind's far models stand aside. */
-export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; z: number }): { lists: T[][]; reach: number[] } {
-  const found: Array<Array<[number, T]>> = BODIES.map(() => []);
-  for (const c of cars) {
+/**
+ * The nearest cars of each kind, held in arrays made once: this runs every frame, so it must not allocate (BUDGETS.md).
+ * After `clear` and the `add`s, the first `n[kind]` of `lists[kind]` are the nearest first; one more than `cap` is kept so a
+ * caller can see where the cap falls.
+ */
+export function nearestByKind<T>(kinds: number, cap: number) {
+  const lists: T[][] = Array.from({ length: kinds }, () => new Array<T>(cap + 1));
+  const dist = Array.from({ length: kinds }, () => new Float64Array(cap + 1));
+  const n = new Int32Array(kinds);
+  const reach = new Float64Array(kinds);
+  return {
+    lists,
+    dist,
+    n,
+    reach,
+    clear(): void {
+      n.fill(0);
+    },
+    add(kind: number, d: number, car: T): void {
+      const ds = dist[kind], l = lists[kind];
+      let i = n[kind];
+      if (i <= cap) n[kind] = i + 1;
+      else if (d >= ds[cap]) return;
+      else i = cap;
+      for (; i > 0 && ds[i - 1] > d; i--) {
+        ds[i] = ds[i - 1];
+        l[i] = l[i - 1];
+      }
+      ds[i] = d;
+      l[i] = car;
+    },
+  };
+}
+
+/** The cars that get a close body, per kind, and in `reach` how far that kind's far models stand aside. */
+export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; z: number }, into = nearestByKind<T>(BODIES.length, PER_BODY)) {
+  into.clear();
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i];
     if (c.look === undefined || c.look >= BODIES.length || c.hidden || c.taken || !c.src.live) continue;
-    const d = Math.hypot(c.x - eye.x, c.z - eye.z);
-    if (d < BODY_M) found[c.look].push([d, c]);
+    const dx = c.x - eye.x, dz = c.z - eye.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < BODY_M) into.add(c.look, d, c);
   }
-  const reach = found.map((l) => {
-    if (l.length <= PER_BODY) return BODY_M;
-    l.sort((a, b) => a[0] - b[0]);
-    const edge = (l[PER_BODY - 1][0] + l[PER_BODY][0]) / 2;
-    l.length = PER_BODY;
-    return edge;
-  });
-  return { lists: found.map((l) => l.map((e) => e[1])), reach };
+  for (let k = 0; k < BODIES.length; k++) {
+    const over = into.n[k] > PER_BODY;
+    into.reach[k] = over ? (into.dist[k][PER_BODY - 1] + into.dist[k][PER_BODY]) / 2 : BODY_M;
+    if (over) into.n[k] = PER_BODY;
+  }
+  return into;
 }
 
 /** The close bodies' meshes, added to `scene`; call `update` once a frame after the cars have moved. */
@@ -93,22 +127,24 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
   const one = new THREE.Vector3(1, 1, 1);
   const m4 = new THREE.Matrix4();
   const colour = new THREE.Color();
+  const picked = nearestByKind<Car>(BODIES.length, PER_BODY);
   return {
     update(eye, cars) {
-      const { lists, reach } = pickBodies(cars, eye);
+      const { lists, n, reach } = pickBodies(cars, eye, picked);
       nearReach.value.set(reach[0], reach[1], reach[2]);
-      kinds.forEach((meshes, look) => {
-        const list = lists[look];
-        for (const mesh of meshes) mesh.count = list.length;
-        if (!list.length) return;
-        list.forEach((c, i) => {
+      for (let look = 0; look < kinds.length; look++) {
+        const meshes = kinds[look], list = lists[look], count = n[look];
+        for (let m = 0; m < meshes.length; m++) meshes[m].count = count;
+        if (!count) continue;
+        for (let i = 0; i < count; i++) {
+          const c = list[i];
           m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one);
-          for (const mesh of meshes) mesh.setMatrixAt(i, m4);
+          for (let m = 0; m < meshes.length; m++) meshes[m].setMatrixAt(i, m4);
           meshes[0].setColorAt(i, colour.setHex(c.color));
-        });
-        for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+        }
+        for (let m = 0; m < meshes.length; m++) meshes[m].instanceMatrix.needsUpdate = true;
         meshes[0].instanceColor!.needsUpdate = true;
-      });
+      }
     },
   };
 }

@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
-import { createNearBodies } from './nearBodies.ts';
+import { createNearBodies, nearestByKind } from './nearBodies.ts';
 
 export const NEAR_M = 35;
 /** The most cars of one look that get the detail at once (a garage holds hundreds). */
@@ -124,15 +124,17 @@ export function detailGeometry(look: number): THREE.BufferGeometry {
 
 type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'look' | 'hidden' | 'taken' | 'src'>;
 
-/** The cars that get the detail this frame, a list per look, the nearest first where a look has too many. */
-export function pickNear<T extends Car>(cars: readonly T[], eye: { x: number; y: number; z: number }): T[][] {
-  const found: Array<Array<[number, T]>> = SPECS.map(() => []);
-  for (const c of cars) {
+/** The cars that get the detail this frame, per look, the nearest first; where a look has too many, the nearest of them. */
+export function pickNear<T extends Car>(cars: readonly T[], eye: { x: number; y: number; z: number }, into = nearestByKind<T>(SPECS.length, PER_LOOK)) {
+  into.clear();
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i];
     if (c.look === undefined || c.hidden || c.taken || !c.src.live) continue;
     const d = (c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2;
-    if (d <= NEAR_M * NEAR_M) found[c.look].push([d, c]);
+    if (d <= NEAR_M * NEAR_M) into.add(c.look, d, c);
   }
-  return found.map((l) => (l.length > PER_LOOK ? l.sort((a, b) => a[0] - b[0]).slice(0, PER_LOOK) : l).map((e) => e[1]));
+  for (let k = 0; k < SPECS.length; k++) if (into.n[k] > PER_LOOK) into.n[k] = PER_LOOK;
+  return into;
 }
 
 /** The instanced meshes, added to `scene`; call `update` once a frame after the cars have moved. */
@@ -153,17 +155,18 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
   const up = new THREE.Vector3(0, 1, 0);
   const one = new THREE.Vector3(1, 1, 1);
   const m4 = new THREE.Matrix4();
+  const picked = nearestByKind<FarCar>(SPECS.length, PER_LOOK);
   return {
     update(eye, cars) {
       bodies.update(eye, cars);
-      const picked = pickNear(cars, eye);
+      pickNear(cars, eye, picked);
       for (let look = 0; look < LOOKS; look++) {
         const mesh = meshes[look];
         if (!mesh) continue;
-        const list = picked[look];
-        mesh.count = list.length;
-        if (!list.length) continue;
-        for (let i = 0; i < list.length; i++) {
+        const list = picked.lists[look], count = picked.n[look];
+        mesh.count = count;
+        if (!count) continue;
+        for (let i = 0; i < count; i++) {
           const c = list[i];
           mesh.setMatrixAt(i, m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one));
         }

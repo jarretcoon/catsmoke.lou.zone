@@ -7,19 +7,29 @@ import { BODY_M, PER_BODY, SHOWN_FROM, createNearBodies, givesWay, pickBodies, t
 
 const car = (x, look = 0, more = {}) => ({ x, y: 0, z: 0, yaw: 0, color: 0xff0000, look, hidden: false, taken: false, src: { live: true }, ...more });
 const eye = { x: 0, y: 1.6, z: 0 };
+const picked = (p) => p.lists.map((l, k) => l.slice(0, p.n[k]));
 
 test('cars in reach are picked by body kind; far, hidden, taken and unloaded ones are not', () => {
   const cars = [car(5), car(10, 1), car(12, 2), car(BODY_M + 1), car(6, 0, { hidden: true }), car(7, 0, { taken: true }), car(8, 0, { src: { live: false } }), car(9, 3), car(4, 0, { look: undefined })];
-  const { lists, reach } = pickBodies(cars, eye);
-  assert.deepEqual(lists.map((l) => l.map((c) => c.x)), [[5], [10], [12]]);
-  assert.deepEqual(reach, [BODY_M, BODY_M, BODY_M]);
+  const p = pickBodies(cars, eye);
+  assert.deepEqual(picked(p).map((l) => l.map((c) => c.x)), [[5], [10], [12]]);
+  assert.deepEqual([...p.reach], [BODY_M, BODY_M, BODY_M]);
 });
 
 test('past the cap the reach closes in, so every car beyond it keeps its far body', () => {
   const cars = Array.from({ length: PER_BODY + 10 }, (_, i) => car(2 + i * 0.5));
-  const { lists, reach } = pickBodies(cars, eye);
-  assert.equal(lists[0].length, PER_BODY);
-  for (const c of cars) assert.equal(lists[0].includes(c), c.x < reach[0], `car at ${c.x}`);
+  const p = pickBodies([...cars].reverse(), eye);
+  const [near] = picked(p);
+  assert.equal(near.length, PER_BODY);
+  for (const c of cars) assert.equal(near.includes(c), c.x < p.reach[0], `car at ${c.x}`);
+});
+
+test('picking every frame reuses the same arrays', () => {
+  const into = pickBodies([car(5), car(9)], eye);
+  const [first] = into.lists;
+  assert.equal(pickBodies([car(7)], eye, into), into);
+  assert.equal(into.lists[0], first);
+  assert.deepEqual(picked(into)[0].map((c) => c.x), [7]);
 });
 
 test('the far geometry is marked with its kind and the far material learns to stand aside', () => {
