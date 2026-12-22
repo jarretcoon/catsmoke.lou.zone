@@ -66,6 +66,8 @@ export interface LifeOptions {
   carKit?: CarKit;
   /** Overrides `?life=`. */
   mode?: 'on' | 'off' | 'stress';
+  /** How far over its walkway's one height somebody is, `s` metres along it (a stair, a deck that slopes). */
+  height?: (walkway: string, s: number) => number;
 }
 
 /** What one district's life drew on the last frame (also in the mount's `userData.life`, for the lab and the check). */
@@ -272,7 +274,8 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const h = habits[g];
           const group = groups[g];
           const lead = first + group.lead;
-          const p = strollPose(w, k, h, stops[g], group, t - waited[lead] - people.late(g));
+          const on = strollPose(w, k, h, stops[g], group, t - waited[lead] - people.late(g));
+          const p = opts.height ? { ...on, y: on.y + opts.height(w.id, on.s) } : on;
           if (over && g === lead) {
             const want = walkRate(roads[wi], p.s, k.dir, k.pace * h.paceK, WAIT_M + seeds[g] * WAIT_SPREAD_M, w.length, now, signalState);
             rate[g] += Math.max(-dt * 3, Math.min(dt * 3, want - rate[g]));

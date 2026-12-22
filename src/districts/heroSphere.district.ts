@@ -17,6 +17,7 @@ import { sphereBridge } from './heroSphereBridge.ts';
 import { PATH } from '../world/sphere/bridgePlan.ts';
 import { LOTS, spherePlaza } from './heroSpherePlaza.ts';
 import { ENTRIES, sphereEntries } from './heroSphereEntries.ts';
+import { sphereFolk } from './heroSphereFolk.ts';
 import { sphereGrounds } from './heroSphereGrounds.ts';
 import { clearing, lanes, type Lanes } from './laneClear.ts';
 
@@ -92,6 +93,8 @@ function* build(b: DistrictBuilder, road: Lanes): Generator<string, void, void> 
   yield* sphereYard(b, CX, CZ, y0);
   sphereBridge(b, CX, CZ, y0);
   yield 'bridge';
+  sphereFolk(b, CX, CZ, y0);
+  yield 'people';
   yield* spherePlaza(b, CX, CZ, y0, road.blocks);
   yield* sphereGrounds(b, y0, road.blocks);
 }

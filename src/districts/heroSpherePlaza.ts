@@ -13,7 +13,7 @@ const EDGE = 89.4;
 const TAU = Math.PI * 2;
 
 /** The totems: bearing (radians from east toward south), and what each says. */
-const TOTEMS: ReadonlyArray<{ a: number; r: number; lines: readonly string[] }> = [
+export const TOTEMS: ReadonlyArray<{ a: number; r: number; lines: readonly string[] }> = [
   { a: 1.235 * Math.PI, r: 87, lines: ['WEST ENTRY  ↑', 'BOX OFFICE  ↑', 'PARKING  →'] },
   { a: 1.6 * Math.PI, r: 87, lines: ['PLAZA ENTRY  ↑', '←  WEST ENTRY', 'PARKING  →'] },
   { a: 0.16 * Math.PI, r: 87, lines: ['←  ENTRANCES', 'DROP OFF  ↑', 'PARKING  →'] },

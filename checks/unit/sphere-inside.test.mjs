@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cellBoxes } from '../../src/world/sphere/inside/field.ts';
 import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, spansAt, toTS, toXZ } from '../../src/world/sphere/inside/plan.ts';
-import { DECK, LENGTHS, PATH, along, bridgeSpans, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
+import { DECK, LENGTHS, PATH, STAIRS, along, bridgeSpans, bridgeWalk, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
@@ -77,4 +77,22 @@ test('the show: every moment has a scene, and the lightning falls inside the sto
   for (const [when] of BOLTS) assert.ok(when > 0 && when < storm.len);
   assert.ok(SHOW_LEN > 180 && SHOW_LEN < 400);
   assert.equal(new Set(COUNTERS.map((c) => c.id)).size, COUNTERS.length);
+});
+
+test('whoever walks up a stair and over the footbridge has the floor under his feet all the way', () => {
+  STAIRS.forEach((_, i) => {
+    const { points, height, length } = bridgeWalk(i);
+    let s0 = 0;
+    for (let k = 0; k + 3 < points.length; k += 2) {
+      const [ax, az, bx, bz] = points.slice(k, k + 4);
+      const len = Math.hypot(bx - ax, bz - az);
+      for (let q = 0.1; q < len; q += 0.4) {
+        const over = bridgeSpans(ax + ((bx - ax) * q) / len, az + ((bz - az) * q) / len);
+        const y = height(s0 + q);
+        if (y > 0.3) assert.ok(over.some(([, top, wall]) => !wall && Math.abs(top - y) < 0.35), `stair ${i + 1}, ${(s0 + q).toFixed(1)} m along, at ${y.toFixed(2)}`);
+      }
+      s0 += len;
+    }
+    assert.ok(Math.abs(s0 - length) < 1.5, `${s0.toFixed(1)} m, not ${length.toFixed(1)}`);
+  });
 });
