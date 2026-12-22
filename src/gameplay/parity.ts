@@ -13,7 +13,7 @@ import { usableReport } from '../world/usable';
 const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] }>('../districts/{inside,street}*.district.ts');
 
 /** What one district brings. `dead`: things that look usable there and do not work. `vertices` is its cost. */
-export type PlaceCounts = Record<'shops' | 'games' | 'seats' | 'stools' | 'rides' | 'cigarettes' | 'water' | 'people' | 'performers' | 'guards' | 'props' | 'usable' | 'dead' | 'vertices', number>;
+export type PlaceCounts = Record<'shops' | 'games' | 'seats' | 'stools' | 'rides' | 'restaurants' | 'cigarettes' | 'water' | 'people' | 'performers' | 'guards' | 'props' | 'usable' | 'dead' | 'vertices', number>;
 
 export interface RealMapCounts {
   places: Record<string, PlaceCounts>;
@@ -31,6 +31,7 @@ function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCoun
     seats: seats.size,
     stools: allStools().length - stools,
     rides: b.rideables.filter((r) => !seats.has(r.id)).length,
+    restaurants: b.restaurants.length,
     cigarettes: b.cigPickups.length,
     water: b.waterZones.length,
     people: b.crowd.tourists.length,
