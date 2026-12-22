@@ -8,6 +8,9 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
+import { WALKWAY } from './heroExcaliburPlan.ts';
+import { within } from './rowGeo.ts';
+import type { Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
 
 /** Deck surface and underside, metres over the ground: 17 ft of clearance under a girder about a metre deep. */
@@ -92,10 +95,10 @@ export function slicesOf(s: Span): Rect[] {
 
 /** Tropicana's walkways: the north and south ones cross the Boulevard, the west and east ones cross Tropicana. */
 const TROPICANA_DECKS: readonly Span[] = [
-  rect(-68, 16, 1474.4, 1479.6), // north, New York-New York to MGM Grand
-  rect(-64, 10, 1631.9, 1637.1), // south, Excalibur to the Tropicana corner
-  rect(-121, -115.4, 1527, 1642.5), // west, New York-New York to Excalibur
-  rect(83.4, 88.6, 1519, 1599), // east, MGM Grand to the Tropicana corner
+  rect(-67.6, 16, 1474.4, 1479.6), // north, New York-New York to MGM Grand
+  rect(-66, 10, 1631.9, 1637.1), // south, Excalibur's walkway to the Tropicana corner
+  rect(-121, -115.4, 1527, 1594.5), // west, New York-New York to Excalibur's walkway
+  rect(83.4, 88.6, 1520.3, 1599), // east, MGM Grand to the Tropicana corner
   rect(80, 83.4, 1592, 1596.6), // the landing of the south-east stair
   rect(88.6, 91.8, 1591.5, 1594.5), // to the south-east lift
 ];
@@ -142,7 +145,6 @@ const TROPICANA_COLUMNS: ReadonlyArray<[number, number]> = [
   [5, 1634.5],
   [-118.2, 1537],
   [-118.2, 1592],
-  [-118.2, 1638],
   [86, 1523],
   [86, 1596],
 ];
@@ -160,11 +162,13 @@ export interface BridgeSet {
   columns: ReadonlyArray<[number, number]>;
   /** Cream stone with balustrades, as at Flamingo Road; without it the grey steel and glass of the Tropicana bridges. */
   stone?: boolean;
+  /** Another walkway at the same height that these run into (its outline): no parapet between them. */
+  joins?: Ring;
   /** Tan stone towers beside the stair heads, as at Treasure Island and Spring Mountain Road. */
   towers?: boolean;
 }
 
-const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS };
+const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS, joins: WALKWAY };
 
 /** Park MGM to the east side, over the Boulevard: two escalators and a stair down to the west, one escalator down to the east. */
 const PARK_AVENUE: BridgeSet = {
@@ -189,7 +193,7 @@ const PARK_AVENUE: BridgeSet = {
 };
 
 /** Harmon Avenue: the diagonal bridge over the Boulevard, the one over Harmon and the walkway in from the west. */
-const HARMON: BridgeSet = {
+export const HARMON: BridgeSet = {
   name: 'Harmon Avenue',
   zone: [-170, 20, 610, 690],
   decks: [
@@ -203,7 +207,7 @@ const HARMON: BridgeSet = {
   flights: [
     { from: [6.6, 633], to: [2.4, 650.7], kind: 'escalator', width: 1.6 },
     { from: [5.8, 674], to: [0, 655.4], kind: 'escalator', width: 1.6 },
-    { from: [17.5, 653], to: [1, 653], kind: 'stairs', width: 2.4 },
+    { from: [15.5, 653], to: [1, 653], kind: 'stairs', width: 2.4 },
     { from: [-68.5, 682], to: [-70.5, 666], kind: 'stairs', width: 2.6 },
     { from: [-164, 670], to: [-148, 667], kind: 'stairs', width: 2.6 }, // added: the walkway goes on indoors here
   ],
@@ -248,7 +252,7 @@ const FLAMINGO: BridgeSet = {
     rect(-99.6, -94.4, -0.4, 51.6), // west
     rect(-55, -35, -59.8, -54.4), // the north one's west end
     rect(-1.2, 5.2, -37, -28), // and its east end
-    rect(39, 45.4, -4, 9.4), // the east one's north end
+    rect(39, 45.4, 1.2, 9.4), // the east one's north end
     rect(-101, -99.6, 0.5, 3.6), // to the north-west lift
   ],
   walks: 4,
@@ -264,9 +268,10 @@ const FLAMINGO: BridgeSet = {
     { from: [4.9, 87.4], to: [4.9, 74.6], kind: 'stairs', width: 1.8 },
     { from: [7.2, 87.4], to: [7.2, 74.6], kind: 'escalator', width: 1.4 },
     { from: [-62, 90], to: [-62, 74.6], kind: 'stairs', width: 2.6 }, // added: the walkway goes on into Bellagio here
-    { from: [23, -2.6], to: [39, -2.6], kind: 'escalator', width: 1.5 },
-    { from: [23, -0.1], to: [39, -0.1], kind: 'stairs', width: 2 },
-    { from: [23, 2.4], to: [39, 2.4], kind: 'escalator', width: 1.5 },
+    // under the Vanderpump's upper floors (heroCromwell's GROUND), with room to walk past behind them
+    { from: [23.4, 2.55], to: [39, 2.55], kind: 'escalator', width: 1.25 },
+    { from: [23.4, 3.93], to: [39, 3.93], kind: 'stairs', width: 1.3 },
+    { from: [23.4, 5.3], to: [39, 5.3], kind: 'escalator', width: 1.25 },
     { from: [25, 44.8], to: [40.2, 44.8], kind: 'stairs', width: 2.4 },
     { from: [-81, 0.6], to: [-94.4, 0.6], kind: 'escalator', width: 1.5 },
     { from: [-81, 2.9], to: [-94.4, 2.9], kind: 'stairs', width: 1.8 },
@@ -279,7 +284,7 @@ const FLAMINGO: BridgeSet = {
     [46.8, 5, '+x'],
     [44, 47.7, '+z'],
     [3.5, 66.8, '-z'],
-    [-66.3, 72, '-x'],
+    [-61, 68.1, '-z'], // the map has it indoors, in Via Bellagio
     [-102.3, 2, '-x'],
   ],
   columns: [
@@ -303,7 +308,7 @@ const TREASURE_ISLAND: BridgeSet = {
   walks: 1,
   flights: [
     { from: [139, -931.5], to: [130.2, -915.9], kind: 'stairs', width: 2.6 },
-    { from: [167, -874.5], to: [175.9, -889.8], kind: 'stairs', width: 2.4 }, // added: the map ends the walkway indoors
+    { from: [165.8, -874.8], to: [174.7, -890.1], kind: 'stairs', width: 2.4 }, // added: the map ends the walkway indoors
   ],
   lifts: [],
   columns: [
@@ -320,9 +325,10 @@ const SPRING_MOUNTAIN: BridgeSet = {
   decks: [
     span(331, -1284, 380, -1254),
     span(217, -1157.7, 248, -1198),
-    span(360, -1135.5, 392, -1179),
+    span(360.8, -1136.5, 392, -1179),
     span(392, -1179, 394, -1188.5),
     rect(243, 251, -1205, -1196.5), // the north end of the walkway over Spring Mountain
+    rect(217, 226.8, -1159.4, -1154.7), // and its south end, along Treasure Island
   ],
   walks: 4,
   flights: [
@@ -330,15 +336,15 @@ const SPRING_MOUNTAIN: BridgeSet = {
     { from: [324.9, -1265], to: [333, -1279.7], kind: 'stairs', width: 2 },
     { from: [387.5, -1273], to: [380, -1257], kind: 'stairs', width: 2.4 },
     { from: [266, -1201], to: [251, -1201], kind: 'escalator', width: 1.7 },
-    { from: [201, -1157.7], to: [217, -1157.7], kind: 'stairs', width: 2.2 },
-    { from: [203, -1150], to: [218.2, -1155.8], kind: 'escalator', width: 1.5 },
-    { from: [343, -1137.5], to: [360, -1135.5], kind: 'stairs', width: 2.6 },
+    { from: [201, -1158.6], to: [217, -1158.6], kind: 'stairs', width: 1.6 },
+    { from: [201, -1157.1], to: [217, -1157.1], kind: 'escalator', width: 1.3 }, // the map has it indoors,
+    { from: [342, -1138.9], to: [360, -1136.6], kind: 'stairs', width: 2.6 },
     { from: [374, -1191.5], to: [391.4, -1188], kind: 'stairs', width: 2.6 },
   ],
   lifts: [
     [335.2, -1286.2, '-z'],
     [245, -1206.5, '-z'],
-    [228, -1155, '+x'],
+    [228.1, -1155.8, '+x'],
     [398.8, -1185, '+x'],
   ],
   columns: [
@@ -350,6 +356,9 @@ const SPRING_MOUNTAIN: BridgeSet = {
     [392, -1180],
   ],
 };
+
+/** The district of a corner's lifts and escalators (streetBridges.district.ts). */
+export const bridgeId = (set: BridgeSet): string => `street-bridge-${set.name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
 
 export const BRIDGE_SETS: readonly BridgeSet[] = [TROPICANA, PARK_AVENUE, HARMON, CITY_CENTER, FLAMINGO, TREASURE_ISLAND, SPRING_MOUNTAIN];
 
@@ -412,6 +421,7 @@ export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number):
 /** Whether the parapet is left open here: the walkway goes on (another deck), or a stair, an escalator or a lift arrives. */
 function open(set: BridgeSet, x: number, z: number): boolean {
   if (set.decks.some((d) => inSpan(x, z, d))) return true;
+  if (set.joins && within(set.joins, x, z)) return true;
   if (set.lifts.some((l) => ((e) => Math.hypot(x - e[0], z - e[1]) < 0.95)(liftDoors(set, l).edge))) return true;
   return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
 }
@@ -477,6 +487,12 @@ function alongFlight(f: { from: readonly [number, number]; to: readonly [number,
   const t = Math.max(0, Math.min(1, ((x - f.from[0]) * dx + (z - f.from[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(x - f.from[0] - dx * t, z - f.from[1] - dz * t);
 }
+
+/** So that the check (checks/unit/bridge-clear.test.mjs) can tell the bridge from what stands in it. */
+const named = (meshes: readonly THREE.Mesh[]): readonly THREE.Mesh[] => {
+  for (const m of meshes) m.name = 'footbridge';
+  return meshes;
+};
 
 /** Builds one corner's bridges into `b`, whose origin is (ox, oz) in world metres. */
 export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz: number): void {
@@ -702,7 +718,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
     }
     solid(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, H, true);
   }
-  adopt(b, mg.flush(b));
+  adopt(b, named(mg.flush(b)));
   if (set.stone) b.nightGlow(concrete, 0, 0.14); // floodlit stone
   b.nightGlow(rail, 0.02, 1.1);
   b.nightGlow(strip, 0.02, 2);

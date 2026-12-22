@@ -516,7 +516,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     const white = glowing(b, 0xd8d4c8, 0xfff2d8, 0.45);
     const dome = solid(b, 0xc9c6bb, 0.6, 0.2);
     {
-      const x = -118;
+      const x = -133.5; // clear of the footbridge, its lift and its escalator
       const z = 1529; // clear of Tropicana
       for (const [r, y, h] of [
         [7.2, 0, 2.2],

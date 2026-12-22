@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { viewer } from '../world/builder';
 import { placedFrame, withMovedFrame } from '../world/movedFrame.ts';
 import { dropUsable, looksUsable } from '../world/usable';
-import { BRIDGE_SETS, DECK_TOP, escalatorWays, liftDoors, onDeck } from './stripBridges.ts';
+import { bridgeId, BRIDGE_SETS, DECK_TOP, escalatorWays, liftDoors, onDeck } from './stripBridges.ts';
 import type { BridgeSet, Flight } from './stripBridges.ts';
 
 const NEAR = { loadM: 60, keepM: 90 };
@@ -23,7 +23,7 @@ const TALL = 2.3;
 /** The cab's floor at the street. */
 const STREET = 0.08;
 
-const idOf = (set: BridgeSet) => `street-bridge-${set.name.toLowerCase().replace(/[^a-z]+/g, '-')}`;
+const idOf = bridgeId;
 
 function treads(b: DistrictBuilder, lines: { f: Flight; up: boolean }[]): void {
   if (!lines.length) return;
@@ -105,6 +105,7 @@ function escalator(b: DistrictBuilder, set: BridgeSet, f: Flight, i: number, up:
     wantsExit: () => going && s >= 1,
     boardPrompt: `Press [G] to ride the escalator ${up ? 'up to the bridge' : 'down to the street'}`,
     ridingPrompt: `Going ${up ? 'up to the bridge' : 'down to the street'}. [G] steps off.`,
+    exitMessage: () => (s < 1 ? undefined : up ? 'Up on the bridge.' : 'Down on the street.'),
   };
   b.rideables.push(r);
   const [foot, head] = [at(-0.8, 0, new THREE.Vector3()), new THREE.Vector3(hx, 0, hz)];

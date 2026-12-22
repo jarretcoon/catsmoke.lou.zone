@@ -8,6 +8,8 @@ import type { Lights } from './heroExcaliburKit.ts';
 import { facade } from './heroExcaliburTowers.ts';
 import { KINGS } from './heroExcaliburSign.ts';
 import { led } from './ledBoards.ts';
+import { clearSolid } from './rowGeo.ts';
+import { BRIDGE_SETS, DECK_TOP, DECK_UNDER, inSpan } from './stripBridges.ts';
 import { KEEPS, LEVEL_M, MOAT, ORIGIN, PODIUM, PODIUM_HEIGHT, ROUNDS, SQUARES, WALKWAY } from './heroExcaliburPlan.ts';
 
 /** Which colour each turret's roof is, by its OSM way (from the photos: two big blue ones in front, red and gold behind). */
@@ -211,17 +213,50 @@ function buildMoat(b: DistrictBuilder, stone: THREE.Material): void {
   }
 }
 
-/** The raised walkway from the corner to the castle, on columns. */
+/** Where the footbridges over Tropicana and the Boulevard come in: no parapet there. */
+const BRIDGES = BRIDGE_SETS.flatMap((s) => (s.joins === WALKWAY ? s.decks : []));
+
+/** The raised walkway from the corner to the castle, on columns. It is as high as the footbridges it joins, and Lou walks from one to the other over it. */
 function buildWalkway(b: DistrictBuilder, stone: THREE.Material, roofing: THREE.Material): void {
   const pts = local(WALKWAY);
+  const tooth = new THREE.BoxGeometry(0.8, 0.8, 0.5);
   const parapet = lit(b, { color: 0xe8e1cf, emissive: 0xa8a08c, roughness: 0.88, side: THREE.DoubleSide }, 0, 0.6);
-  walls(b, pts, 5.6, 8.4, parapet, 4, 2.8);
-  lid(b, pts, 7.2, roofing);
+  const floor = DECK_TOP - 0.06; // the bridges' own floors lie just over it where they reach in
+  const top = DECK_TOP + 1.2;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const c = pts[(i + 1) % pts.length];
+    const len = a.distanceTo(c);
+    const n = Math.max(1, Math.round(len / 0.5));
+    const angle = -Math.atan2(c.y - a.y, c.x - a.x);
+    const at = (t: number): [number, number] => [a.x + (c.x - a.x) * t, a.y + (c.y - a.y) * t];
+    let from = -1;
+    for (let k = 0; k <= n; k++) {
+      const [mx, mz] = at((k + 0.5) / n);
+      const shut = k < n && !BRIDGES.some((d) => inSpan(mx + ORIGIN.x, mz + ORIGIN.z, d));
+      if (shut) b.collider(mx - 0.32, mx + 0.32, mz - 0.32, mz + 0.32, DECK_UNDER, top, true);
+      if (shut && from < 0) from = k;
+      if (shut || from < 0) continue;
+      const [x, z] = at((from + k) / 2 / n);
+      const run = ((k - from) / n) * len;
+      if (run < 0.6 && k - from < n) {
+        from = -1;
+        continue;
+      }
+      mesh(b, new THREE.BoxGeometry(run + 0.3, top - DECK_UNDER, 0.35), parapet, x, (top + DECK_UNDER) / 2, z).rotation.y = angle;
+      for (let q = 0; q < Math.floor(run / 2.4); q++) {
+        const [tx, tz] = at((from + ((q + 0.5) / Math.floor(run / 2.4)) * (k - from)) / n);
+        mesh(b, tooth, stone, tx, top + 0.4, tz).rotation.y = angle;
+      }
+      from = -1;
+    }
+  }
+  lid(b, pts, floor, roofing);
+  clearSolid(b, WALKWAY, ORIGIN, DECK_UNDER, floor, [], 1, false);
   // its underside, which faces down
   const under = new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y))));
   under.rotateX(Math.PI / 2);
-  mesh(b, under, stone, 0, 5.6, 0);
-  merlons(b, pts, 8.4, stone, 2.4, 0.8);
+  mesh(b, under, stone, 0, DECK_UNDER, 0);
   const inside = (x: number, z: number) => {
     let hit = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -240,8 +275,8 @@ function buildWalkway(b: DistrictBuilder, stone: THREE.Material, roofing: THREE.
       // by the edge: a step of 4 m some way leads off the deck
       if (inside(x + 4, z) && inside(x - 4, z) && inside(x, z + 4) && inside(x, z - 4)) continue;
       placed.push([x, z]);
-      mesh(b, new THREE.CylinderGeometry(0.7, 0.85, 5.6, 12), stone, x, 2.8, z);
-      b.collider(x - 0.75, x + 0.75, z - 0.75, z + 0.75, 0, 5.6, true);
+      mesh(b, new THREE.CylinderGeometry(0.7, 0.85, DECK_UNDER, 12), stone, x, DECK_UNDER / 2, z);
+      b.collider(x - 0.75, x + 0.75, z - 0.75, z + 0.75, 0, DECK_UNDER, true);
     }
   }
 }
