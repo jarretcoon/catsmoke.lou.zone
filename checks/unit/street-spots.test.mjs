@@ -31,8 +31,7 @@ test('nothing on the street stands in anything else, and nobody starts where som
 
 test('the tracker only sends Lou to goals the map he is on can give', () => {
   for (const id of ['first-tip', 'chain', 'five-finger', 'photo', 'carton', 'sit', 'tourist']) assert.ok(goalPossible(id, '?map=real'), id);
-  for (const id of ['gondola', 'high-roller', 'drip', 'vip']) assert.ok(goalPossible(id, '?map=real'), id);
-  assert.ok(!goalPossible('deuce', '?map=real'));
+  for (const id of ['gondola', 'high-roller', 'drip', 'vip', 'deuce']) assert.ok(goalPossible(id, '?map=real'), id);
   for (const id of ['deuce', 'gondola', 'vip']) assert.ok(goalPossible(id, ''), `${id} on the old map`);
 });
 
