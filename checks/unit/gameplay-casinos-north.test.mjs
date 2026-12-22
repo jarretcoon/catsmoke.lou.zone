@@ -29,6 +29,9 @@ const STANDS_IN = {
   'inside-slots': { of: ['way/180250495'], roof: 8, front: [1] },
   'inside-fashion': { of: ['way/180584255', 'way/1421449927'], roof: 18, front: [1] },
   'inside-ti': { of: ['way/33959894'], roof: 15, front: [1] },
+  'inside-vanderpump': { of: ['way/61239326'], roof: 10, front: [1] },
+  'inside-casino-royale': { of: ['way/181282568'], roof: 10.8, front: [1] },
+  'inside-strat': { of: ['way/135456188'], roof: 14, front: [1, 2] },
 };
 
 const areas = new Map();

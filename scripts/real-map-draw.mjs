@@ -121,6 +121,8 @@ cross.push(
   [177.3, -1067.5, 223.8, -1067.5, 2.1, 0.2],
   // the Palazzo's casino, under the pools on its roof (insidePalazzo.district.ts)
   [343.5, -995, 343.5, -975, 14, -2],
+  // the Vanderpump's casino, under the pool on its roof (insideVanderpump.district.ts)
+  [14.5, -21, 53, -21, 15, -2],
 );
 const water = JSON.stringify({ bodies, cross });
 writeFileSync('public/realwater.json', water);

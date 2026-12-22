@@ -164,6 +164,25 @@ export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to
   [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
 ]);
 
+/** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */
+export const VANDERPUMP = row('inside-vanderpump', makeTurn({ from: [0, 0], to: [4.7, -6.5] }), [
+  [9.4, 48.7, -29.7, 2.7, -0.3, 8.9],
+  [-0.4, 10, -4.2, 2.4, -0.3, 5.1],
+]);
+
+/** Casino Royale: made for this map; counted from its doors, in the middle of the slanted front on the Boulevard. */
+export const CASINO_ROYALE = row('inside-casino-royale', makeTurn({ from: [0, 0], to: [59, -644] }), [
+  [12.4, 48.7, -18.7, 14.7, -0.3, 8.1],
+  [1.3, 13, -3.4, 3.4, -0.3, 4.5],
+]);
+
+/** The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. */
+export const STRAT = row('inside-strat', makeTurn({ from: [0, 0], to: [1564.5, -3596] }), [
+  [-94.2, -48.8, -28.7, 8.7, -0.3, 10.9],
+  [-49.5, -6.5, -3.4, 4.6, -0.3, 6.3],
+  [-6.5, 0, -3, 3, -0.3, 5],
+]);
+
 /** Every inside, one a line. */
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
@@ -182,4 +201,7 @@ export const INSIDES: readonly InsideRow[] = [
   SLOTS_A_FUN,
   FASHION_SHOW,
   TREASURE_ISLAND,
+  VANDERPUMP,
+  CASINO_ROYALE,
+  STRAT,
 ];
