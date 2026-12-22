@@ -88,3 +88,9 @@ test('H5 both rides take him there and let him off on open ground, without a jum
   console.log(`hero-linq: ${vertices} vertices`);
   assert.ok(vertices < 330000, `${vertices} vertices`);
 });
+
+test('H6 nothing solid of ours stands before the In-N-Out on the Promenade: its door is where the restaurant takes the wall out', async () => {
+  const { builders } = await solidsOf(['heroLinq']);
+  const front = builders.get('hero-linq').colliders.filter((c) => c.maxX > IN_N_OUT.x0 + 0.5 && c.minX < IN_N_OUT.x1 - 0.5 && c.minZ < IN_N_OUT.z - 0.05 && c.maxZ > IN_N_OUT.z - 2.4 && c.topY > 0.3);
+  assert.deepEqual(front.map((c) => [c.minX, c.maxX, c.minZ, c.maxZ].map((v) => v.toFixed(2)).join(' ')), []);
+});

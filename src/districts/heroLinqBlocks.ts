@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
 import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
-import { SHOPS } from './heroLinqPlan.ts';
+import { IN_N_OUT, SHOPS } from './heroLinqPlan.ts';
 import { shape } from './heroLinqArt.ts';
 import { X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
@@ -48,7 +48,11 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   const local = (id: string): Pt[] => rings.get(id)!.map(([x, z]) => [X(x), Z(z)]);
   const c = collector();
   const solid = (ring: Pt[], top: number) => {
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) {
+      // (the boxes stand on a grid and reach past the wall here and there; at the In-N-Out's front that would shut its door)
+      const bay = x1 > X(IN_N_OUT.x0) + 0.2 && x0 < X(IN_N_OUT.x1) - 0.2 && z0 < Z(IN_N_OUT.z) && z1 > Z(IN_N_OUT.z);
+      b.collider(x0, x1, bay ? Z(IN_N_OUT.z) : z0, z1, 0, top, true);
+    }
   };
   const flat = deck(b, 0xa89a80, true);
   const casino = local(CASINO_ID);
