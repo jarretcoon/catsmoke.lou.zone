@@ -90,7 +90,10 @@ export class Track {
 /** Metres a second, and a second squared: a people mover, not an express. */
 const CRUISE = 11;
 const PULL = 0.9;
-const DWELL = 16;
+const DWELL = 10;
+/** The same, empty and on its way to somebody who waits. */
+const HURRY = 24;
+const HURRY_PULL = 2.4;
 /** With Lou at the controls. */
 const VMAX = 13;
 
@@ -141,41 +144,63 @@ export class Train {
     return n;
   }
 
+  /**
+   * Somebody waits at `stop` (-1: nobody): there is one train to a track, so it comes to him by the shortest way and faster than on its rounds. `hold`: he
+   * stands on the platform, and it keeps its doors open for him.
+   */
+  come(stop: number, hold = false): void {
+    if (this.driven) stop = -1;
+    this.hold = hold && stop >= 0;
+    if (stop === this.called) return;
+    this.called = stop;
+    if (stop < 0 || (this.dwell > 0 && this.next === stop)) return;
+    if (this.dwell > 0) this.dwell = Math.min(this.dwell, 1.5); // the doors close
+    else this.k = this.turnTo(stop);
+  }
+  private called = -1;
+  private hold = false;
+
+  /** The next turn of its round that calls at `stop`. */
+  private turnTo(stop: number): number {
+    const n = this.round.length;
+    for (let i = 0; i < n; i++) if (this.round[(this.k + i) % n] === stop) return (this.k + i) % n;
+    return this.k;
+  }
+
   step(dt: number): void {
     if (this.driven || dt <= 0) return;
     if (this.dwell > 0) {
+      if (this.hold && this.next === this.called) {
+        this.dwell = DWELL;
+        return;
+      }
       this.dwell -= dt;
       if (this.dwell > 0) return;
       this.dwell = 0;
-      this.k = (this.k + 1) % this.round.length;
+      this.k = this.called >= 0 && this.called !== this.next ? this.turnTo(this.called) : (this.k + 1) % this.round.length;
     }
     const to = this.stops[this.next];
-    const left = Math.abs(to - this.s);
-    const way = to >= this.s ? 1 : -1;
-    // as fast as it may go and still stand at the stop
-    const speed = Math.min(CRUISE, Math.abs(this.v) + PULL * dt, Math.sqrt(2 * PULL * left) + 0.05);
-    this.v = way * speed;
-    if (left <= speed * dt + 0.01) {
+    const left = to - this.s;
+    const [cruise, pull] = this.called === this.next ? [HURRY, HURRY_PULL] : [CRUISE, PULL];
+    // as fast as it may go and still stand at the stop, and never from one speed to another at once
+    const want = Math.sign(left) * Math.min(cruise, Math.sqrt(2 * pull * Math.abs(left)) + 0.05);
+    const by = (Math.abs(want) < Math.abs(this.v) || want * this.v < 0 ? HURRY_PULL * 1.3 : pull) * dt;
+    this.v += Math.max(-by, Math.min(by, want - this.v));
+    if (Math.abs(left) <= Math.abs(this.v) * dt + 0.02 && Math.abs(this.v) < 1) {
       this.s = to;
       this.v = 0;
       this.dwell = DWELL;
     } else this.s += this.v * dt;
   }
 
-  /** About how many seconds until its doors open at `stop` (0 when they are). */
+  /** How many seconds until its doors open at `stop` (0 when they are): it runs on ahead in thought. */
   eta(stop: number): number {
-    if (this.open === stop) return 0;
-    if (this.driven) return 0;
-    let t = this.dwell;
-    let s = this.s;
-    let k = this.dwell > 0 ? (this.k + 1) % this.round.length : this.k;
-    for (let i = 0; i <= this.round.length; i++) {
-      const to = this.stops[this.round[k]];
-      t += Math.abs(to - s) / CRUISE + CRUISE / PULL / (i === 0 && this.dwell === 0 ? 2 : 1);
-      if (this.round[k] === stop) return Math.round(t);
-      t += DWELL;
-      s = to;
-      k = (k + 1) % this.round.length;
+    if (this.open === stop || this.driven) return 0;
+    const ghost: Train = Object.assign(Object.create(Train.prototype) as Train, this);
+    let t = 0;
+    while (ghost.open !== stop && t < 900) {
+      ghost.step(0.2);
+      t += 0.2;
     }
     return Math.round(t);
   }

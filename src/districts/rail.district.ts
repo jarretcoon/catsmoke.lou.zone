@@ -494,7 +494,65 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     for (const m of [shells, glows, trims, noses, leaf]) m.instanceMatrix.needsUpdate = true;
   };
   run.forEach((_, k) => place(k));
+
+  // the boards over the platforms: when the next train is here
+  const clocks = run.flatMap((r) => r.t.calls.map((call, i) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 96;
+    const map = b.res.texture(new THREE.CanvasTexture(canvas));
+    map.colorSpace = THREE.SRGBColorSpace;
+    const m = b.res.material(new THREE.MeshBasicMaterial({ map }));
+    const g = b.res.geometry(new THREE.PlaneGeometry(2.6, 0.49));
+    const p = r.t.track.at(call.s);
+    const [x, z] = r.t.track.beside(call.s, call.side * 3.1);
+    for (const f of [-1, 1]) {
+      const face = new THREE.Mesh(g, m);
+      face.position.set(x + p.ux * f * 0.04 - ox, floor + 2.9, z + p.uz * f * 0.04 - oz);
+      face.rotation.y = Math.atan2(p.ux * f, p.uz * f);
+      b.root.add(face);
+    }
+    let shown = '';
+    const show = (text: string, now: boolean): void => {
+      if (text === shown) return;
+      shown = text;
+      const c2 = canvas.getContext('2d')!;
+      c2.fillStyle = '#10161c';
+      c2.fillRect(0, 0, 512, 96);
+      c2.fillStyle = now ? '#7dffa0' : '#ffc24a';
+      c2.font = 'bold 50px sans-serif';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.fillText(text, 256, 50, 490);
+      map.needsUpdate = true;
+    };
+    show(`NEXT ${r.t.name.toUpperCase()} TRAIN`, false);
+    return { r, i, show };
+  }));
+  /** How far from a platform the train is sent for, and how near to its boards Lou can read them. */
+  const NEAR = 32;
+  /** Which platform of a track he is at or walking up to, if any, and whether he stands on it. */
+  const waiting = (r: (typeof run)[number]): [number, boolean] => {
+    const { x, y, z } = viewer.cat;
+    if (r.ridden || run.some((o) => o.ridden)) return [-1, false];
+    const near = r.t.track.nearest(x, z);
+    if (near.d > NEAR) return [-1, false];
+    const i = r.t.calls.findIndex((call) => Math.abs(call.s - near.s) < PLATFORM_HALF + NEAR);
+    return [i, i >= 0 && Math.abs(y - floor) < 1.2 && Math.abs(r.t.calls[i].s - near.s) < PLATFORM_HALF + 1 && near.d < PLATFORM.to + 1];
+  };
+  let tick = 0;
   b.every((dt) => {
+    tick -= dt;
+    if (tick <= 0) {
+      tick = 0.5;
+      for (const r of run) r.train.come(...waiting(r));
+      for (const { r, i, show } of clocks) {
+        const [x, z] = r.t.track.beside(r.t.calls[i].s, 0);
+        if (Math.hypot(viewer.cat.x - x, viewer.cat.z - z) > 60) continue;
+        const t = r.train.eta(i);
+        show(t < 1 ? `${r.t.name.toUpperCase()}: BOARDING NOW` : `NEXT ${r.t.name.toUpperCase()}: ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, t < 1);
+      }
+    }
     run.forEach((r, k) => {
       const [s, o] = [r.train.s, r.open];
       r.train.step(dt);
@@ -541,8 +599,7 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
         exitPoint: outAt,
         canBoard: () => {
           if (r.train.open === i && r.open > 0.5) return { ok: true };
-          const t = Math.max(5, Math.ceil(r.train.eta(i) / 5) * 5);
-          return { ok: false, reason: `The next ${name} is here in about ${t} seconds.` };
+          return { ok: false, reason: `The next ${name} is here in ${Math.max(1, r.train.eta(i))} seconds.` };
         },
         canExit: () => {
           if (r.train.open >= 0) return { ok: true };
@@ -555,7 +612,10 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
           r.ridden = false;
           if (r.train.driven) r.train.release();
         },
-        boardPrompt: `Press [G] to surf the ${name} ${line.name} (free)`,
+        get boardPrompt() {
+          if (r.train.open === i) return `Press [G] to surf the ${name} ${line.name} (free)`;
+          return `${line.name}, free: the next ${name} is here in ${Math.max(1, r.train.eta(i))} seconds`;
+        },
         ridingPrompt: `Riding the ${line.name} on the roof. [E] smoke • [F] take the controls • [G] hop off at a station`,
         status: () => {
           if (r.train.driven) return `At the controls: W/S speed up and brake, F lets go • ${Math.abs(r.train.v * 2.237).toFixed(0)} mph`;

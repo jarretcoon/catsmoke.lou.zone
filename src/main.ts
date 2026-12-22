@@ -2939,7 +2939,7 @@ function step(now: number, render = true): void {
     if (riding.wantsExit?.()) {
       const r = riding;
       emit('ride', { kind: r.kind });
-      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? 'Doors open.' : undefined);
+      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? r.exitMessage?.() ?? 'Doors open.' : undefined);
     }
     if ((keys.has('Space') || jumpQueued) && !anyDialogOpen() && riding?.kind === 'deuce') {
       exitRide();

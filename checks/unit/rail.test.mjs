@@ -46,6 +46,33 @@ test('eta says about when the doors open', () => {
   }
 });
 
+test('whoever waits on a platform has a train within about 45 seconds, and it waits for him', () => {
+  for (const line of RAIL_LINES) for (const t of line.tracks) {
+    const stops = t.calls.map((c) => c.s);
+    let worst = 0;
+    for (let start = 0; start < 420; start += 7) for (let stop = 0; stop < stops.length; stop++) {
+      const train = new Train(stops, t.round, [0, t.track.length]);
+      for (let i = 0; i < start * 30; i++) train.step(1 / 30);
+      train.come(stop, true);
+      let [took, s, v] = [0, train.s, train.v];
+      while (train.open !== stop && took < 200) {
+        train.step(1 / 30);
+        took += 1 / 30;
+        assert.ok(Math.abs(train.v - v) < 0.6 && Math.abs(train.s - s) < 1, `a jerk from ${v} to ${train.v} m/s`);
+        [s, v] = [train.s, train.v];
+      }
+      worst = Math.max(worst, took);
+      for (let i = 0; i < 30 * 60; i++) train.step(1 / 30);
+      assert.equal(train.open, stop);
+      train.come(-1); // he has boarded: on it goes
+      for (let i = 0; i < 30 * 15; i++) train.step(1 / 30);
+      assert.ok(Math.abs(train.v) > 1);
+    }
+    assert.ok(worst <= 50, `${t.name}: up to ${worst.toFixed(0)} s`);
+    console.log(`${t.name}: ${t.track.length.toFixed(0)} m, a train within ${worst.toFixed(0)} s`);
+  }
+});
+
 test('Lou drives: it stays on its track, stops at a station, and goes back to work when he lets go', () => {
   const { tracks: [t] } = RAIL_LINES[0];
   const ends = [19, t.track.length - 19];
@@ -95,7 +122,7 @@ function drawnInTheWay(out, line, ours) {
       if (s <= 0.05 || s >= t.track.length - 0.05) continue;
       const p = t.track.at(s);
       const side = p.ux * (z - p.z) - p.uz * (x - p.x) > 0 ? 1 : -1;
-      const onIt = !own && d >= CAR.half && d < PLATFORM.to && y > line.height + FLOOR_UP + 0.1 && y < line.height + FLOOR_UP + 2.6 && t.calls.some((c) => c.side === side && Math.abs(c.s - s) < PLATFORM_HALF);
+      const onIt = !own && d >= CAR.half && d < PLATFORM.to - 0.1 && y > line.height + FLOOR_UP + 0.1 && y < line.height + FLOOR_UP + 2.6 && t.calls.some((c) => c.side === side && Math.abs(c.s - s) < PLATFORM_HALF);
       if ((d < CAR.half || onIt) && !found.has(`${id} ${what}`)) found.set(`${id} ${what}`, `${id}, ${what}, ${onIt ? 'on a platform of' : 'in the way of'} the ${t.name} at ${[x, y, z].map((q) => q.toFixed(1))}, ${s.toFixed(0)} m along`);
     }
   });

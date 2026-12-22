@@ -10,8 +10,8 @@ export function eachDrawnPoint(out, box, visit, every = 0.3) {
   const sphere = new THREE.Sphere();
   const misses = (lo, hi, a, b) => hi < a || lo > b;
   for (const [id, b] of out.builders) {
-    b.root.updateMatrixWorld(true);
-    b.root.traverse((o) => {
+    b.mount.updateMatrixWorld(true); // the mount carries the place of the district: from b.root down, it would be read as if it stood at 0, 0
+    b.mount.traverse((o) => {
       const pos = o.isMesh && o.geometry.getAttribute('position');
       if (!pos) return;
       const { index } = o.geometry;

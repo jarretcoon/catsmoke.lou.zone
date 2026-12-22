@@ -171,7 +171,7 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
 
   // the temple forecourt on the Flamingo corner, and the tent beside it
   t.temple(-72, y0, -96, 34, 17, 9);
-  t.temple(-48, y0, -62, 13, 40, 8);
+  t.temple(-48, y0, -74, 13, 16, 8); // it ends short of the footbridge over Flamingo Road
   for (let i = 0; i <= 9; i++) t.column(-102 + i * 6, y0, -24, 8, 0.65);
   t.stone.add(new THREE.BoxGeometry(56, 1.3, 2.2), -75, y0 + 8.6, -24);
   t.mesh();
