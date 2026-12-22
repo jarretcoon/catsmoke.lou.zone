@@ -4,7 +4,7 @@
 // The bridges stand 17 ft (5.2 m) over the road (Nevada DOT, on the 2017 refurbishment): silver-grey girders with a line of light along their foot at
 // night, and tempered-glass panes about head high along the walkways (the rebuilt bridges' photographs).
 //
-// The stairs are walkable. The escalators and lifts do not run, so they read as closed: chained off with a sign, the lift doors shut with a sign.
+// The stairs and the escalators' steps are walkable. What moves (the treads, the lift cabs) and the rides are streetBridges.district.ts, near each corner.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
@@ -303,7 +303,7 @@ const TREASURE_ISLAND: BridgeSet = {
   walks: 1,
   flights: [
     { from: [139, -931.5], to: [130.2, -915.9], kind: 'stairs', width: 2.6 },
-    { from: [167, -874.5], to: [175.9, -889.8], kind: 'escalator', width: 1.7 }, // added: the map ends the walkway indoors
+    { from: [167, -874.5], to: [175.9, -889.8], kind: 'stairs', width: 2.4 }, // added: the map ends the walkway indoors
   ],
   lifts: [],
   columns: [
@@ -353,6 +353,52 @@ const SPRING_MOUNTAIN: BridgeSet = {
 
 export const BRIDGE_SETS: readonly BridgeSet[] = [TROPICANA, PARK_AVENUE, HARMON, CITY_CENTER, FLAMINGO, TREASURE_ISLAND, SPRING_MOUNTAIN];
 
+/** The point of the walkways nearest to (x, z), and the nearest one `inset` metres in from every edge, where he can stand. */
+export function onDeck(set: BridgeSet, x: number, z: number, inset = 1.1): { edge: XZ; stand: XZ } {
+  let edge: XZ = [x, z];
+  let stand: XZ = [x, z];
+  let best = Infinity;
+  const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+  for (const d of set.decks) {
+    const { ux, uz, nx, nz, len } = frameOf(d);
+    const t = (x - d.a[0]) * ux + (z - d.a[1]) * uz;
+    const s = (x - d.a[0]) * nx + (z - d.a[1]) * nz;
+    const at = (tt: number, ss: number): XZ => [d.a[0] + ux * tt + nx * ss, d.a[1] + uz * tt + nz * ss];
+    const e = at(clamp(t, 0, len), clamp(s, -d.w / 2, d.w / 2));
+    const off = Math.hypot(e[0] - x, e[1] - z);
+    if (off >= best - 0.01) continue;
+    best = off;
+    edge = e;
+    stand = at(clamp(t, inset, len - inset), clamp(s, inset - d.w / 2, d.w / 2 - inset));
+  }
+  return { edge, stand };
+}
+
+/** Where a lift opens: the pavement in front of its street door, the point of the walkway's edge beside the shaft, and where he stands on the walkway. */
+export function liftDoors(set: BridgeSet, [x, z, face]: Lift): { street: XZ; edge: XZ; deck: XZ } {
+  const { edge, stand } = onDeck(set, x, z);
+  const out = 2.2;
+  return { street: [x + (face === '+x' ? out : face === '-x' ? -out : 0), z + (face === '+z' ? out : face === '-z' ? -out : 0)], edge, deck: stand };
+}
+
+/**
+ * Which way each flight of `set` carries him: an escalator that stands alone goes up; of two side by side the right-hand one (as he looks up it) goes up and
+ * the other comes down, as OpenStreetMap has them at Flamingo Road and Spring Mountain Road. Stairs are null.
+ */
+export function escalatorWays(set: BridgeSet): ('up' | 'down' | null)[] {
+  return set.flights.map((f) => {
+    if (f.kind !== 'escalator') return null;
+    const run = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
+    const [ux, uz] = [(f.to[0] - f.from[0]) / run, (f.to[1] - f.from[1]) / run];
+    const partner = set.flights.find((o) => {
+      if (o === f || o.kind !== 'escalator' || Math.hypot(o.to[0] - f.to[0], o.to[1] - f.to[1]) > 6) return false;
+      return ((o.to[0] - o.from[0]) * ux + (o.to[1] - o.from[1]) * uz) / Math.hypot(o.to[0] - o.from[0], o.to[1] - o.from[1]) > 0.9;
+    });
+    // how far the partner is to his right
+    return partner && (partner.to[0] - f.to[0]) * -uz + (partner.to[1] - f.to[1]) * ux > 0 ? 'down' : 'up';
+  });
+}
+
 /** Ground a palm or a lamp must not stand on: the columns, the stairs and the lifts, with room round them. */
 export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number): { x0: number; x1: number; z0: number; z1: number }[] {
   const out: { x0: number; x1: number; z0: number; z1: number }[] = [];
@@ -363,9 +409,10 @@ export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number):
   return out;
 }
 
-/** Whether the parapet is left open here: the walkway goes on (another deck), or a stair or an escalator arrives. */
+/** Whether the parapet is left open here: the walkway goes on (another deck), or a stair, an escalator or a lift arrives. */
 function open(set: BridgeSet, x: number, z: number): boolean {
   if (set.decks.some((d) => inSpan(x, z, d))) return true;
+  if (set.lifts.some((l) => ((e) => Math.hypot(x - e[0], z - e[1]) < 0.95)(liftDoors(set, l).edge))) return true;
   return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2);
 }
 
@@ -441,9 +488,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
   const glass = std({ color: 0xaac8d6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.3 });
   const rail = std({ color: 0x9a9ea4, roughness: 0.4, metalness: 0.6, emissive: 0xffe2b0, emissiveIntensity: 0.02 });
   const strip = std({ color: 0x8f959c, roughness: 0.4, emissive: 0xdfeaff, emissiveIntensity: 0.02 }); // the light along the girder's foot
-  const chain = std({ color: 0xf2c230, roughness: 0.5 });
-  const closed = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ESCALATOR', 'CLOSED'], '#f2c230', '#141414'), roughness: 0.6 }));
-  const liftSign = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ELEVATOR', 'OUT OF SERVICE'], '#8c1d18', '#ffffff'), roughness: 0.6 }));
+  const liftSign = b.res.material(new THREE.MeshStandardMaterial({ map: signTexture(b, ['ELEVATOR', 'TO THE BRIDGE'], '#123a6b', '#ffffff'), roughness: 0.6 }));
   const mg = new Merger();
   const box = (m: THREE.Material, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, cast = false) => mg.box(m, x - ox, y, z - oz, w, h, d, ry, cast);
   const solid = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, wall: boolean) => void b.collider(x0 - ox, x1 - ox, z0 - oz, z1 - oz, y0, y1, wall);
@@ -565,10 +610,10 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
         slanted(rail, s, 1.08, 0.1, 0.08);
       }
     } else {
-      // the escalator: still steel steps between pale sides, glass and black handrails, chained off at both ends, with a sign
+      // the escalator: steel steps between pale sides, glass and black handrails, a comb plate at both ends (near by, the moving treads run just over the steps)
       for (let i = 0; i < 30; i++) {
         const k = (i + 0.5) / 30;
-        box(steel, f.from[0] + dx * k, (i + 1) * RISE - 0.1, f.from[1] + dz * k, f.width - 0.5, 0.08, (run / 30) * 0.9, yaw);
+        box(steel, f.from[0] + dx * k, (i + 1) * RISE - 0.24, f.from[1] + dz * k, f.width - 0.5, 0.08, (run / 30) * 0.9, yaw);
       }
       slanted(dark, 0, -0.34, f.width - 0.5, 0.2);
       for (const s of [-half + 0.14, half - 0.14]) {
@@ -577,17 +622,16 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
         slanted(dark, s, 1.08, 0.14, 0.09);
         slanted(strip, s, 0.38, 0.06, 0.05); // the light under the glass
       }
-      for (const [at, sgn] of [[f.from, 1], [f.to, -1]] as const) {
-        const y = at === f.from ? 0 : DECK_TOP;
-        const x = at[0] + ux * sgn * 0.3;
-        const z = at[1] + uz * sgn * 0.3;
-        box(chain, x, y + 0.85, z, f.width, 0.07, 0.07, yaw);
-        box(chain, x, y + 0.5, z, f.width, 0.07, 0.07, yaw);
-        const sg = new THREE.PlaneGeometry(1.2, 0.38);
-        sg.rotateY(sgn > 0 ? yaw + Math.PI : yaw);
-        sg.translate(x - ux * sgn * 0.06 - ox, y + 0.9, z - uz * sgn * 0.06 - oz);
-        mg.add(sg, closed, false);
-        wallLine(x - px * half, z - pz * half, x + px * half, z + pz * half, y, y + 2.4);
+      for (const [at, sgn, y] of [[f.from, -1, 0.02], [f.to, 1, DECK_TOP + 0.005]] as const) box(steel, at[0] + ux * sgn * 0.45, y, at[1] + uz * sgn * 0.45, f.width - 0.4, 0.02, 0.9, yaw);
+      // what Lou stands on: a step for every 0.3 m he climbs; a flight at an angle as small squares down its middle
+      for (let i = 0; i < 21; i++) {
+        const k = (i + 0.5) / 21;
+        const top = ((i + 1) * DECK_TOP) / 21;
+        const x = f.from[0] + dx * k;
+        const z = f.from[1] + dz * k;
+        const w = axis ? (Math.abs(ux) > 0.5 ? run / 21 : f.width - 0.4) : 1.1;
+        const d = axis ? (Math.abs(ux) > 0.5 ? f.width - 0.4 : run / 21) : 1.1;
+        solid(x - w / 2, x + w / 2, z - d / 2, z + d / 2, Math.max(0, top - 0.4), top, false);
       }
     }
   }
@@ -625,7 +669,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
       }
     }
   }
-  // lift shafts: a glazed tower with shut doors and a sign at street level
+  // lift shafts: a glazed tower with doors to the street and to the walkway, and a sign over the street door
   for (const [x, z, face] of set.lifts) {
     const fx = face === '+x' ? 1 : face === '-x' ? -1 : 0;
     const fz = face === '+z' ? 1 : face === '-z' ? -1 : 0;
@@ -639,6 +683,23 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
     sg.rotateY(yaw);
     sg.translate(x + fx * 1.24 - ox, 2.55, z + fz * 1.24 - oz);
     mg.add(sg, liftSign, false);
+    // the door on the walkway's side, and a sill from the shaft to the walkway's edge
+    const { edge } = liftDoors(set, [x, z, face]);
+    const [ex, ez] = Math.abs(edge[0] - x) > Math.abs(edge[1] - z) ? [Math.sign(edge[0] - x), 0] : [0, Math.sign(edge[1] - z)];
+    const away = Math.atan2(ex, ez);
+    for (const s of [-0.48, 0.48]) box(steel, x + ex * 1.18 + ez * s, DECK_TOP + 1.1, z + ez * 1.18 - ex * s, 0.94, 2.2, 0.06, away);
+    const gap = Math.hypot(edge[0] - x, edge[1] - z) - 1.1;
+    if (gap > 0.05) {
+      box(steel, x + ex * (1.15 + gap / 2), DECK_TOP - 0.05, z + ez * (1.15 + gap / 2), 1.9, 0.08, gap + 0.1, away);
+      const [cx, cz] = [x + ex * (1.15 + gap / 2), z + ez * (1.15 + gap / 2)];
+      const [hw, hd] = ex ? [gap / 2 + 0.05, 0.95] : [0.95, gap / 2 + 0.05];
+      solid(cx - hw, cx + hw, cz - hd, cz + hd, DECK_TOP - 0.4, DECK_TOP, false);
+      for (const s of [-0.95, 0.95]) {
+        const [rx, rz] = [cx + (ez ? s : 0), cz + (ex ? s : 0)];
+        box(glass, rx, DECK_TOP + 0.6, rz, 0.05, 1.2, gap + 0.1, away);
+        wallLine(rx - (ex * gap) / 2, rz - (ez * gap) / 2, rx + (ex * gap) / 2, rz + (ez * gap) / 2, DECK_TOP, DECK_TOP + PARAPET_H);
+      }
+    }
     solid(x - 1.2, x + 1.2, z - 1.2, z + 1.2, 0, H, true);
   }
   adopt(b, mg.flush(b));
