@@ -10,11 +10,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { summaryLines } from './check-report.mjs';
-import { loadPostcards } from './postcards-config.mjs';
+import { loadPostcards, viewsFor } from './postcards-config.mjs';
 
 const [shardsDir, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const expected = +(process.argv.find((a) => a.startsWith('--shards='))?.slice(9) ?? 0);
-if (!shardsDir || !outDir) throw new Error('usage: node scripts/merge-check.mjs <shards dir> <out dir> --shards=n');
+if (!shardsDir || !outDir) throw new Error('usage: node scripts/merge-check.mjs <shards dir> <out dir> --shards=n [--mode=full|golden]');
+const mode = process.argv.find((a) => a.startsWith('--mode='))?.slice(7) || 'full';
 
 const found = (fs.existsSync(shardsDir) ? fs.readdirSync(shardsDir, { withFileTypes: true }) : [])
   .filter((e) => e.isDirectory() && fs.existsSync(path.join(shardsDir, e.name, 'metrics.json')))
@@ -41,15 +42,19 @@ for (let i = 1; i <= n; i++) {
 
 // Views back in postcards.json order (the shards dealt them round-robin).
 const cfgPath = path.join(process.cwd(), 'checks', 'postcards.json');
-const order = fs.existsSync(cfgPath) ? loadPostcards(process.cwd()).views.map((v) => v.id) : [];
+const order = fs.existsSync(cfgPath) ? viewsFor(process.cwd(), loadPostcards(process.cwd()), mode).map((v) => v.id) : [];
 const rank = (id) => (order.includes(id) ? order.indexOf(id) : order.length);
 const views = found.flatMap((s) => s.m.views).sort((a, b) => rank(a.id) - rank(b.id));
 const missing = order.filter((id) => !views.some((v) => v.id === id));
 if (missing.length && found.length) failures.push(`no snapshot for ${missing.length} view${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`);
 
 const first = byNumber.get(1)?.m ?? {};
+// The plan's run, not the one a shard says it took: a shard that ran another mode took other views.
+for (const s of found) if ((s.m.mode ?? 'full') !== mode) failures.push(`shard ${s.m.shard} ran in ${s.m.mode} mode, the plan says ${mode}`);
+
 const metrics = {
   ok: failures.length === 0,
+  mode,
   sha: first.sha ?? found[0]?.m.sha ?? null,
   renderer: first.renderer ?? found[0]?.m.renderer ?? 'software',
   shards,
@@ -57,6 +62,7 @@ const metrics = {
   firstLoadKB: first.firstLoadKB ?? null,
   firstLoadWireKB: first.firstLoadWireKB ?? null,
   totalKB: first.totalKB ?? null,
+  firstLoadFiles: first.firstLoadFiles ?? null,
   chunks: first.chunks ?? [],
   usable: first.usable ?? null,
   textures: first.textures ?? null,

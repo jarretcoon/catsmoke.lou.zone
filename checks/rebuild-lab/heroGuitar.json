@@ -1,0 +1,12 @@
+{ "_note": "The Hard Rock guitar tower as it stands (src/districts/heroGuitar.district.ts) for scripts/rebuild-lab.mjs: run with --flag=strip and ?map=real. World metres (x east, y up, z south).", "views": [
+  {"id":"gt-strip-day","time":"day","at":[25,12,-520],"look":[-28,90,-690],"fov":66},
+  {"id":"gt-strip-night","time":"night","at":[25,12,-520],"look":[-28,90,-690],"fov":66},
+  {"id":"gt-south-day","time":"day","at":[-30,40,-430],"look":[-28,100,-690],"fov":62},
+  {"id":"gt-south-night","time":"night","at":[-30,40,-430],"look":[-28,100,-690],"fov":62},
+  {"id":"gt-street-day","time":"day","at":[36,3,-590],"look":[-28,75,-695],"fov":74},
+  {"id":"gt-street-night","time":"night","at":[36,3,-590],"look":[-28,75,-695],"fov":74},
+  {"id":"gt-half-mile-day","time":"day","at":[500,160,-170],"look":[-28,100,-690],"fov":38},
+  {"id":"gt-half-mile-night","time":"night","at":[500,160,-170],"look":[-28,100,-690],"fov":38},
+  {"id":"gt-aerial-day","time":"day","at":[190,230,-470],"look":[-30,70,-700],"fov":55},
+  {"id":"gt-aerial-night","time":"night","at":[190,230,-470],"look":[-30,70,-700],"fov":55}
+] }
