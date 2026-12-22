@@ -40,6 +40,7 @@ import { signalLamps } from './signalLamps.ts';
 import { curbStops, stopFootprint } from './deuceStopFit.ts';
 import { stopSigns, tangentOf } from './s1StopSelect.ts';
 import { plantStops } from './s1Stops.ts';
+import { cityGround } from '../realMap/cityGround.ts';
 import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
@@ -117,7 +118,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && blocked(s.x + cx, s.z + cz) ? { ...s, post: false } : s));
   const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz), ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
-  const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
+  const sand = cityGround(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), true);
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
   yield 'roads';
 

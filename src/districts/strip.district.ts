@@ -40,6 +40,7 @@ import { plantLotLamps } from './s1LotLights.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { adopt } from './s1Welcome.ts';
+import { cityGround } from '../realMap/cityGround.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 /** North of Harmon (only with `?map=real`): the last southern cells and the middle of the Strip. */
@@ -172,7 +173,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
-  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 })), -0.035);
+  const yard = b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }));
+  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, REAL_MAP ? cityGround(yard, true) : yard, -0.035);
   b.zone('Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 

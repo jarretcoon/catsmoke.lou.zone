@@ -14,12 +14,15 @@ const PX_M = 0.22;
 
 const uniforms = { uCity: { value: 0 }, uBase: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
-/** Teaches the floor's material the city. Before the shaders are compiled. */
-export function cityGround(m: THREE.MeshStandardMaterial): void {
-  const blank = new THREE.DataTexture(new Uint8Array([128, 118, 102, 255]), 1, 1);
-  blank.colorSpace = THREE.SRGBColorSpace;
-  blank.needsUpdate = true;
-  uniforms.uBase.value = blank;
+/** Teaches a floor's material the city, before its shader is compiled: the bare floor under everything, or (`tile`) the paving or sand a tile of the Strip
+ *  lays over it, which keeps its own look near the mapped streets and turns into city only past them. Gives the material back. */
+export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = false): M {
+  if (!uniforms.uBase.value) {
+    const blank = new THREE.DataTexture(new Uint8Array([128, 118, 102, 255]), 1, 1);
+    blank.colorSpace = THREE.SRGBColorSpace;
+    blank.needsUpdate = true;
+    uniforms.uBase.value = blank;
+  }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCityP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityP = (modelMatrix * vec4(position, 1.0)).xz;');
@@ -35,7 +38,8 @@ export function cityGround(m: THREE.MeshStandardMaterial): void {
         // how much of a pixel (f metres wide) a street w metres to each side of its line covers, d metres from the line
         float cityRoad(float d, float w, float f) { return clamp((w - d) / f + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / f + 0.15); }
         float cityLine(float x, float every) { return abs(fract(x / every + 0.5) - 0.5) * every; }
-        vec3 cityColor(vec2 w, vec3 sand) {
+        vec3 cityColor(vec2 w, vec3 own) {
+          vec3 sand = ${tile ? 'vec3(0.434, 0.342, 0.202)' : 'own'};
           vec2 p = w - vec2(${R.WELCOME_X.toFixed(1)}, 0.0);
           float f = max(length(fwidth(p)) * 0.7, 0.3);
           const float MILE = ${R.MILE_M.toFixed(2)};
@@ -78,12 +82,13 @@ export function cityGround(m: THREE.MeshStandardMaterial): void {
           vec2 t = (w - uBox.xy) / (uBox.zw - uBox.xy);
           float on = step(0.0, t.x) * step(t.x, 1.0) * step(0.0, t.y) * step(t.y, 1.0);
           vec4 base = texture2D(uBase, vec2(t.x, 1.0 - t.y));
-          return mix(c, base.rgb, on * base.a);
+          return ${tile ? 'mix(c, own, on * base.a)' : 'mix(c, base.rgb, on * base.a)'};
         }`,
       )
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (uCity > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, cityColor(vCityP, diffuseColor.rgb), uCity);');
   };
-  m.customProgramCacheKey = () => 'city-ground';
+  m.customProgramCacheKey = () => (tile ? 'city-tile' : 'city-ground');
+  return m;
 }
 
 /** The mapped ground, painted small from the map's own data. */
