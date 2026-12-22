@@ -11,5 +11,13 @@
   {"id":"blvd-walk-night","time":"night","at":[0,2,1010],"look":[10,7,1045],"fov":74},
   {"id":"blvd-corner-day","time":"day","at":[-46,11,872],"look":[16,9,930],"fov":52},
   {"id":"blvd-corner-night","time":"night","at":[-46,11,872],"look":[16,9,930],"fov":52},
-  {"id":"blvd-south-day","time":"day","at":[-46,34,1112],"look":[26,8,1000],"fov":52}
+  {"id":"blvd-south-day","time":"day","at":[-46,34,1112],"look":[26,8,1000],"fov":52},
+  {"id":"blvd-window-jd-day","time":"day","at":[6.4,1.3,926.5],"look":[10.6,1.7,921.5],"fov":62},
+  {"id":"blvd-window-jd-night","time":"night","at":[6.4,1.3,926.5],"look":[10.6,1.7,921.5],"fov":62},
+  {"id":"blvd-window-hm-day","time":"day","at":[6.4,1.3,942.5],"look":[10.6,1.8,936],"fov":62},
+  {"id":"blvd-window-abc-day","time":"day","at":[6.4,1.4,915.5],"look":[10.6,2.2,910.5],"fov":62},
+  {"id":"blvd-window-adidas-night","time":"night","at":[6.6,1.4,985],"look":[12,1.9,992],"fov":62},
+  {"id":"blvd-window-lulu-night","time":"night","at":[6.6,1.3,1010.5],"look":[11.1,1.7,1004.5],"fov":62},
+  {"id":"blvd-window-pandora-day","time":"day","at":[7.6,1.3,1028.5],"look":[11.1,1.4,1025],"fov":62},
+  {"id":"blvd-window-puma-night","time":"night","at":[2.4,1.4,1064.5],"look":[6.8,2,1059],"fov":62}
 ] }
