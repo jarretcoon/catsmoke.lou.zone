@@ -3,6 +3,8 @@
 // One line of data per place: checks/walk-insides.json.
 //
 //   bun run build:check && node scripts/walk-insides.mjs [inside-bellagio ...] [--shots=folder] [--part=1/2]
+//   ... --street: the other half, a step of its own: on foot from the Boulevard's sidewalk to the door (`way`), then what a player sees standing in front of
+//       it (a picture, and nothing drawn may hide him or the door). A door only the test can reach is no door. --street=x,z finds a way from there and prints it.
 //
 // Fails on: a door he cannot get through, a jump (more than he can run in the time) or a step of more than 0.6 m, a game or shop that does not open or does
 // not take the click, a seat that does not take him, anything left behind when he is gone, and a different count when he comes back.
@@ -18,6 +20,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const shots = arg('shots');
+const street = process.argv.find((a) => a === '--street' || a.startsWith('--street='));
 const [part, parts] = (arg('part') ?? '1/1').split('/').map(Number);
 const { walks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'checks', 'walk-insides.json'), 'utf8'));
 const mine = walks.filter((w) => !wanted.length || wanted.includes(w.id)).filter((_, i) => i % parts === part - 1);
@@ -33,6 +36,155 @@ await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const { chromium } = await import('playwright');
 const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const problems = [];
+
+/** On foot from the street to the door, and what is to be seen there. */
+async function fromStreet(page, w, { bad, go, put, shoot }) {
+  const settle = async () => {
+    await page.waitForTimeout(3000);
+    await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 90000, polling: 200 }).catch(() => {});
+  };
+  const start = arg('street')?.split(',').map(Number);
+  if (start) {
+    await put((start[0] + w.from[0]) / 2, (start[1] + w.from[1]) / 2);
+    await settle();
+    const way = await page.evaluate(findWay, [start, w.from]);
+    console.log(way ? `  ${w.id}: "way": ${JSON.stringify(way)}` : `  ${w.id}: no way on foot from (${start}) to (${w.from})`);
+    if (!way) return void bad('no way on foot');
+    w = { ...w, way };
+  }
+  if (!w.way) return void bad('no way from the street yet: give it one (--street=x,z finds it)');
+  await put(...w.way[0]);
+  await settle();
+  const t0 = Date.now();
+  for (const [x, z] of [...w.way.slice(1), w.from]) if (!(await go(x, z, 1.2))) return void bad('a player on foot does not reach the door');
+  const door = w.path[0];
+  await page.evaluate(([x, z, tx, tz]) => window.__game.cam(Math.atan2(x - tx, z - tz), 0.2, 4.2), [...w.from, ...door]);
+  await page.waitForTimeout(2500);
+  await shoot('0-from-the-street');
+  const hidden = await page.evaluate(sight, [door[0], 1.2, door[1]]);
+  for (const h of hidden) bad(h);
+  console.log(`${w.id}: from the street to the door in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${hidden.length ? 'but it is not to be seen' : 'and he sees it'}`);
+}
+
+/** Runs in the page: what is drawn between the camera and Lou, and between the camera and the doorway. */
+function sight(door) {
+  const { scene, camera, catHolder } = window.__game;
+  const V = catHolder.position;
+  const eye = camera.getWorldPosition(V.clone());
+  const head = V.clone();
+  head.y += 0.45;
+  const own = new Set();
+  catHolder.traverse((o) => own.add(o));
+  const first = (to) => {
+    const dir = to.clone().sub(eye);
+    const len = dir.length();
+    let best = null;
+    const look = (o) => {
+      if (!o.visible || own.has(o)) return;
+      for (const c of o.children) look(c);
+      const mats = [o.material].flat().filter(Boolean);
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !mats.some((m) => m.visible && !m.transparent && m.colorWrite !== false)) return;
+      const g = o.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const back = o.matrixWorld.clone().invert();
+      const a = eye.clone().applyMatrix4(back);
+      const b = to.clone().applyMatrix4(back);
+      const d = b.clone().sub(a);
+      const t = Math.max(0, Math.min(1, g.boundingSphere.center.clone().sub(a).dot(d) / d.lengthSq()));
+      if (a.clone().addScaledVector(d, t).distanceTo(g.boundingSphere.center) > g.boundingSphere.radius) return;
+      const p = g.attributes.position;
+      const n = g.index ? g.index.count : p.count;
+      const at = (i) => V.clone().fromBufferAttribute(p, g.index ? g.index.getX(i) : i);
+      for (let i = 0; i + 2 < n; i += 3) {
+        const v0 = at(i);
+        const e1 = at(i + 1).sub(v0);
+        const e2 = at(i + 2).sub(v0);
+        const h = d.clone().cross(e2);
+        const det = e1.dot(h);
+        if (Math.abs(det) < 1e-12) continue;
+        const s = a.clone().sub(v0);
+        const u = s.dot(h) / det;
+        if (u < 0 || u > 1) continue;
+        const q = s.cross(e1);
+        const v = d.dot(q) / det;
+        if (v < 0 || u + v > 1) continue;
+        const k = e2.dot(q) / det;
+        if (k > 0.01 && k * len < len - 0.8 && (!best || k < best.k)) best = { k, name: o.name || o.parent?.name || o.type };
+      }
+    };
+    look(scene);
+    return best && `${best.name}, ${(best.k * len).toFixed(1)} m from the camera at height ${eye.clone().addScaledVector(dir, best.k).y.toFixed(1)}`;
+  };
+  const out = [];
+  const him = first(head);
+  if (him) out.push(`in front of the door Lou is hidden behind ${him}`);
+  const it = first(V.clone().set(...door));
+  if (it) out.push(`the door is hidden behind ${it}`);
+  return out;
+}
+
+/** Runs in the page: the shortest way on foot over the solids and round the water, on a 1 m grid; its corners. */
+async function findWay([from, to]) {
+  const water = await (await fetch('/realwater.json')).json();
+  const inRing = (x, z, r) => {
+    let k = false;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) k = !k;
+    return k;
+  };
+  const [x0, x1] = [Math.min(from[0], to[0]) - 90, Math.max(from[0], to[0]) + 90];
+  const [z0, z1] = [Math.min(from[1], to[1]) - 90, Math.max(from[1], to[1]) + 90];
+  const cols = window.__game.world.colliders.filter((c) => c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1 && c.minY < 4);
+  const floorAt = (x, z, y) => {
+    if (x < x0 || x > x1 || z < z0 || z > z1) return null;
+    let floor = 0;
+    for (const c of cols) {
+      if (x < c.minX - 0.4 || x > c.maxX + 0.4 || z < c.minZ - 0.4 || z > c.maxZ + 0.4 || y + 0.65 <= c.minY) continue;
+      if (c.topY <= y + 0.5 && !c.isWall) floor = Math.max(floor, c.topY);
+      else if (c.topY > y + 0.05) return null;
+    }
+    return floor < 1.2 && water.bodies.some((w) => inRing(x, z, w.r) && !(w.h ?? []).some((q) => inRing(x, z, q))) ? null : floor;
+  };
+  const seen = new Map([['0,0', { p: null, x: from[0], z: from[1], y: 0.15, i: 0, j: 0 }]]);
+  let list = [...seen.values()];
+  let end = null;
+  while (list.length && !end) {
+    const next = [];
+    for (const me of list) {
+      if (Math.hypot(me.x - to[0], me.z - to[1]) < 1) {
+        end = me;
+        break;
+      }
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const key = `${me.i + a},${me.j + c}`;
+        if (seen.has(key)) continue;
+        const half = floorAt(me.x + a / 2, me.z + c / 2, me.y);
+        const y = half === null ? null : floorAt(me.x + a, me.z + c, half);
+        if (y === null) continue;
+        const q = { p: me, x: me.x + a, z: me.z + c, y, i: me.i + a, j: me.j + c };
+        seen.set(key, q);
+        next.push(q);
+      }
+    }
+    list = next;
+  }
+  if (!end) return null;
+  const cells = [];
+  for (let q = end; q; q = q.p) cells.unshift(q);
+  const free = (p, q) => {
+    const n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.5);
+    let y = p.y;
+    for (let s = 1; s <= n; s++) if ((y = floorAt(p.x + ((q.x - p.x) * s) / n, p.z + ((q.z - p.z) * s) / n, y)) === null) return false;
+    return true;
+  };
+  const way = [cells[0]];
+  for (let i = 0; i < cells.length - 1; ) {
+    let j = Math.min(cells.length - 1, i + 60);
+    while (j > i + 1 && !free(cells[i], cells[j])) j--;
+    way.push(cells[j]);
+    i = j;
+  }
+  return way.map((q) => [Math.round(q.x * 10) / 10, Math.round(q.z * 10) / 10]);
+}
 
 /** One place, in a page of its own. */
 async function walk(w) {
@@ -109,6 +261,11 @@ async function walk(w) {
   for (let i = 0; i < 40 && !(await page.evaluate(() => !document.querySelector('.intro') || document.querySelector('.intro').hidden === true)); i++) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
+  }
+  if (street) {
+    await fromStreet(page, w, { bad, go, put, shoot });
+    await page.close();
+    return;
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
   const near = async () => {
