@@ -286,10 +286,10 @@ vec3 showFace(vec3 n, float t) {
   float ang = acos(clamp(dot(n, L), -1.0, 1.0));
   vec2 q = vec2(dot(n, t1), dot(n, t2));
   q *= ang / max(sin(ang), 0.05);
-  q = rot2(0.09 * sin(t * 1.1)) * (q - vec2(0.0, 0.10));
-  vec3 col = mix(vec3(1.15, 0.72, 0.06), vec3(1.0, 0.34, 0.02), smoothstep(0.6, 2.4, ang));
+  q = rot2(0.09 * sin(t * 1.1)) * (q - vec2(0.0, 0.32));
+  vec3 col = mix(vec3(0.92, 0.52, 0.03), vec3(0.62, 0.18, 0.01), smoothstep(0.3, 1.9, ang));
   if (ang > 1.55) return col;
-  vec3 dark = vec3(0.16, 0.05, 0.01);
+  vec3 dark = vec3(0.05, 0.015, 0.0);
   float mood = floor(mod(t, 14.0) / 3.5); // 0 smile, 1 wink, 2 laugh, 3 amazed
   float into = clamp(fract(mod(t, 14.0) / 3.5) * 9.0, 0.0, 1.0);
   vec2 a = vec2(abs(q.x), q.y);
@@ -400,14 +400,14 @@ vec3 showGiant(vec3 n, float t, float ndv) {
   col = mix(col, vec3(0.95, 0.52, 0.26), smoothstep(0.55, 0.9, fbm3(w * vec3(5.0, 14.0, 5.0))) * 0.7);
   col = mix(col, vec3(0.30, 0.34, 0.46), smoothstep(0.62, 0.95, abs(lat)));
   // the storm, twice round so one is always on the Strip's side
-  vec2 s = vec2(mod(lon - 0.4, PI_) - PI_ * 0.5, lat + 0.24);
+  vec2 s = vec2(mod(frontLon(n) + t * 0.05 + 0.1, PI_) - PI_ * 0.5, lat - 0.02);
   float d = length(s / vec2(0.40, 0.17));
   if (d < 1.25) {
     float sp = 0.5 + 0.5 * sin(d * 15.0 - atan(s.y / 0.17, s.x / 0.40) * 2.0 + t * 1.2 + curl * 5.0);
     vec3 st = mix(vec3(0.72, 0.13, 0.05), vec3(1.15, 0.50, 0.24), sp);
     col = mix(st, mix(vec3(1.05, 0.90, 0.72), col, smoothstep(1.05, 1.25, d)), smoothstep(0.86, 1.0, d));
   }
-  return col * (0.45 + 0.65 * smoothstep(0.0, 0.7, ndv));
+  return col * (0.22 + 0.42 * smoothstep(0.0, 0.8, ndv));
 }
 
 /** The road at night: a neon sun going down over a grid that rolls toward the Strip, palms at its sides. */
