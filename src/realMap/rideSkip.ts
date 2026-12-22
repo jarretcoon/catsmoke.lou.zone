@@ -7,6 +7,23 @@ export interface SkipTarget {
   z: number;
 }
 
+/**
+ * Where he stands after getting out at the curb point (x, z) of a lane that points along `yaw`: on the pavement at its right, the nearest spot `clear` says
+ * has nothing in it, up to a few car lengths along; the one straight beside the car when none has.
+ */
+export function dropSpot(c: { x: number; z: number; yaw: number }, clear: (x: number, z: number) => boolean): { x: number; z: number } {
+  const s = Math.sin(c.yaw);
+  const k = Math.cos(c.yaw);
+  const at = (side: number, on: number): { x: number; z: number } => ({ x: c.x - k * side + s * on, z: c.z + s * side + k * on });
+  for (let on = 0; on <= 14; on += 2)
+    for (const side of [3.4, 4, 4.6, 5.2])
+      for (const dir of on ? [1, -1] : [1]) {
+        const p = at(side, on * dir);
+        if (clear(p.x, p.z)) return p;
+      }
+  return at(2.7, 0);
+}
+
 const DARKEN_S = 0.35;
 const LIGHTEN_S = 0.5;
 /** Dark at least this long, and at most: a slow download is not a black screen for good. */

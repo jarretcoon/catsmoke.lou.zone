@@ -1,7 +1,7 @@
 // [C] on a ride of the true-size Strip: dark, the ride ends as if it had arrived, and light again once the place is there (src/realMap/rideSkip.ts).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRideSkip } from '../../src/realMap/rideSkip.ts';
+import { createRideSkip, dropSpot } from '../../src/realMap/rideSkip.ts';
 
 const to = { name: 'Luxor', x: 1, z: 2 };
 function run({ readyAt = 0, endsAt = Infinity }) {
@@ -39,4 +39,13 @@ test('a ride that ends by itself while it gets dark is not ended twice', () => {
   const { log, skip } = run({ endsAt: 0.2 });
   assert.deepEqual(log, []);
   assert.equal(skip.dark, 0);
+});
+
+test('he gets out on the pavement at the right of the lane, past whatever stands there', () => {
+  // southbound (yaw 0) the pavement is to the west, northbound (yaw pi) to the east
+  assert.ok(dropSpot({ x: 0, z: 0, yaw: 0 }, () => true).x < -3);
+  assert.ok(dropSpot({ x: 0, z: 0, yaw: Math.PI }, () => true).x > 3);
+  const p = dropSpot({ x: 0, z: 0, yaw: 0 }, (x, z) => Math.abs(z) > 5); // a planter beside the car
+  assert.ok(Math.abs(p.z) > 5 && Math.abs(p.z) < 8 && p.x < -3);
+  assert.ok(Math.hypot(...Object.values(dropSpot({ x: 0, z: 0, yaw: 0 }, () => false))) < 3, 'nothing is free: beside the car, as from any ride');
 });

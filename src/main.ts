@@ -75,7 +75,7 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
-import { createRideSkip } from './realMap/rideSkip.ts';
+import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
@@ -1672,7 +1672,11 @@ function stepSkip(dt: number): void {
     ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
     land: (to) => {
       const c = trafficCalls.hire?.curb(to.x, to.z);
-      if (c) return putLou(c.x - Math.cos(c.yaw) * 2.7, c.z + Math.sin(c.yaw) * 2.7); // out on the curb's side, as from the car itself
+      if (c) {
+        const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
+        const p = dropSpot(c, free);
+        return putLou(p.x, p.z);
+      }
       const { lou } = nearestPlace(to.x, to.z);
       putLou(lou[0], lou[1]);
     },
