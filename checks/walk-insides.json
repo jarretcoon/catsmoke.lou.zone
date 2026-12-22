@@ -2,7 +2,7 @@
   "note": "One line per inside of the real-size map (src/gameplay/insides.ts): Lou walks it with real keys, does one thing there and walks out again. from: outside, facing the door. path: the points he walks, the last one where he uses something. play: slots, roulette, blackjack or craps; buy: the first thing a shop sells that he can pay for. eat: a restaurant, the whole visit (pickup: the way to where his order waits; table: from there to a table by the door). far: how many metres south of from he goes to be out of the way. sit: a point next to a seat he tries on the way. Run: node scripts/walk-insides.mjs [id ...] (scripts/walk-insides.mjs says how).",
   "walks": [
     { "id": "inside-bellagio", "from": [-240, 323.4], "path": [[-262, 321], [-268, 325], [-287, 325], [-294, 319.4], [-299, 319.4], [-306, 321.7], [-315, 321]], "sit": [-315, 321], "play": "slots" },
-    { "id": "inside-abc-miracle-mile", "from": [15, 633], "path": [[24.5, 633], [27, 636], [31, 640]], "buy": true },
+    { "id": "inside-abc-miracle-mile", "from": [15, 690], "path": [[13, 668.8], [13, 642.8], [22.6, 633.2], [24.6, 633.2], [31, 640]], "buy": true },
     { "id": "inside-innout-linq", "far": -260, "from": [243.7, -290], "path": [[244.2, -283.8], [245.3, -281.6], [245.4, -278.9]], "eat": {"pickup":[[242.2,-279.6],[241,-280.2],[239,-280.2],[238.9,-279.2]],"table":[[239,-280.2],[242.2,-280.2],[242.2,-282],[245.2,-281.7]]} },
     { "id": "inside-luxor", "from": [-163, 2156], "far": -206, "path": [[-175, 2156], [-209.4, 2152.8], [-215.4, 2146.8], [-216.2, 2146.8]], "sit": [-216.3, 2146.9], "play": "slots" },
     { "id": "inside-nyny", "from": [-70, 1340], "far": 990, "path": [[-70.8, 1346.8], [-73.6, 1403.6], [-76.8, 1406.8], [-101.6, 1421.6], [-103.2, 1421.6]], "sit": [-103.5, 1421.3], "play": "roulette" },
@@ -10,6 +10,13 @@
     { "id": "inside-mandalay", "from": [-158, 2512], "path": [[-178.4, 2514.8], [-178.8, 2515.2], [-179.6, 2520.8], [-182.4, 2523.6], [-184, 2523.6]], "sit": [-184, 2524], "play": "blackjack" },
     { "id": "inside-park-mgm", "from": [-58, 1120], "far": -190, "path": [[-85.2, 1118], [-85.6, 1117.6]], "sit": [-85.8, 1117], "play": "roulette" },
     { "id": "inside-aria", "from": [-312, 846], "path": [[-348.8, 850]], "sit": [-349.1, 850.4], "play": "slots" },
-    { "id": "inside-excalibur", "from": [-121, 1644], "path": [[-151, 1674], [-153, 1677], [-182, 1714.6]], "sit": [-182.1, 1714.8], "play": "slots" }
+    { "id": "inside-excalibur", "from": [-121, 1644], "path": [[-151, 1674], [-153, 1677], [-182, 1714.6]], "sit": [-182.1, 1714.8], "play": "slots" },
+    { "id": "inside-shark-reef", "from": [-326, 2893], "path": [[-331.6, 2904.2], [-331.6, 2909.8], [-323.2, 2918.2]], "buy": true },
+    { "id": "inside-cosmo", "from": [-56, 455], "far": 475, "path": [[-60.4, 559.4], [-61.6, 560.6], [-64, 566.2], [-64.8, 567], [-71.2, 567.4], [-72.4, 566.2], [-72.8, 561.8], [-75.2, 559.8], [-78, 555.4]], "sit": [-78, 554.9], "play": "slots" },
+    { "id": "inside-planet-hollywood", "from": [15, 672], "path": [[13.4, 671.2], [13, 670.8], [12.6, 592.4], [12.2, 592], [12.2, 580.4], [16.6, 576], [25.8, 574.4], [26.2, 574], [27.4, 565.2], [29.4, 563.6]], "sit": [29.7, 564], "play": "blackjack" },
+    { "id": "inside-paris", "from": [14, 284], "far": 616, "path": [[48.4, 283.6]], "sit": [48, 283.4], "play": "blackjack" },
+    { "id": "inside-horseshoe", "from": [140, 88], "far": 712, "path": [[196, 90.8], [202, 97.2]], "sit": [202.1, 97.2], "play": "slots" },
+    { "id": "inside-miracle-mile-shops", "from": [3, 436], "far": 464, "path": [[3.4, 466.4], [5.8, 468.8], [10.2, 512.8], [11, 513.6], [21.4, 519.2]], "buy": true },
+    { "id": "inside-grand-bazaar", "from": [42.4, 121], "far": 780, "path": [[42.4, 120.6], [43.2, 97]], "buy": true }
   ]
 }
