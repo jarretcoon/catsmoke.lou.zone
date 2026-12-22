@@ -973,6 +973,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (stopped) {
       tootT[c] += dt;
       if (tootT[c] > 1.2) honk(c);
+      // the one who sent for it stands in its way: here will do
+      if (tootT[c] > 2 && goals[c] && atStop[c] < 0 && obFoot[gap.ob]) atStop[c] = 0;
       // no lane to move to: round it, when nobody comes
       if (tootT[c] > 4.5 && !dodge[c] && !obFoot[gap.ob] && !change) {
         const lat = obLat[gap.ob];
