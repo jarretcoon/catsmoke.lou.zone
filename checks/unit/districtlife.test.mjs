@@ -49,9 +49,9 @@ test('the crowd shader numbers are the crowd\'s: stride per metre, strength by p
   assert.ok(MIN_FADE > 0 && MIN_FADE < 0.1);
 });
 
-test('bodyLod: close inside 9 m, near to 20 m while each body has room, mid to 55 m, far beyond', () => {
-  assert.equal(bodyLod(8.9 * 8.9, 0, 0), LOD_CLOSE);
-  assert.equal(bodyLod(9.1 * 9.1, 0, 0), 0);
+test('bodyLod: close inside 7 m, near to 20 m while each body has room, mid to 55 m, far beyond', () => {
+  assert.equal(bodyLod(6.9 * 6.9, 0, 0), LOD_CLOSE);
+  assert.equal(bodyLod(7.1 * 7.1, 0, 0), 0);
   assert.equal(bodyLod(5 * 5, 0, CLOSE_MAX), 0, 'the close body is full: the next person that near gets the near one');
   assert.equal(bodyLod(19.9 * 19.9, 0, 0), 0);
   assert.equal(bodyLod(20.1 * 20.1, 0, 0), 1);

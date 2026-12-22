@@ -43,8 +43,8 @@ export const NEAR_M = 20;
 export const MID_M = 55;
 export const NEAR_MAX = 90;
 /** The few right beside the camera get the close-up body (faces in relief, jointed fingers, laced shoes): at most CLOSE_MAX within CLOSE_M. */
-export const CLOSE_M = 9;
-export const CLOSE_MAX = 12;
+export const CLOSE_M = 7;
+export const CLOSE_MAX = 8;
 export const LOD_CLOSE = 3;
 
 /** Which body a person `d2` (squared metres) from the camera gets: 3 close, 0 near, 1 mid, 2 far; `nearUsed` and `closeUsed` people already have those. */
