@@ -160,6 +160,8 @@ export interface BridgeSet {
   columns: ReadonlyArray<[number, number]>;
   /** Cream stone with balustrades, as at Flamingo Road; without it the grey steel and glass of the Tropicana bridges. */
   stone?: boolean;
+  /** Tan stone towers beside the stair heads, as at Treasure Island and Spring Mountain Road. */
+  towers?: boolean;
 }
 
 const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS };
@@ -295,6 +297,7 @@ const FLAMINGO: BridgeSet = {
 /** Treasure Island to the Venetian, over the Boulevard at a slant. */
 const TREASURE_ISLAND: BridgeSet = {
   name: 'Treasure Island',
+  towers: true,
   zone: [125, 190, -945, -865],
   decks: [span(128, -914, 177, -892)],
   walks: 1,
@@ -312,6 +315,7 @@ const TREASURE_ISLAND: BridgeSet = {
 /** Spring Mountain Road: Wynn to Fashion Show over the Boulevard, and the walkways over Spring Mountain and Sands. */
 const SPRING_MOUNTAIN: BridgeSet = {
   name: 'Spring Mountain Road',
+  towers: true,
   zone: [195, 405, -1295, -1125],
   decks: [
     span(331, -1284, 380, -1254),
@@ -417,6 +421,14 @@ function signTexture(b: DistrictBuilder, lines: readonly string[], bg: string, f
   const t = b.res.texture(new THREE.CanvasTexture(canvas));
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** How far (x, z) is from the line of a flight between its foot and its head. */
+function alongFlight(f: { from: readonly [number, number]; to: readonly [number, number] }, x: number, z: number): number {
+  const dx = f.to[0] - f.from[0];
+  const dz = f.to[1] - f.from[1];
+  const t = Math.max(0, Math.min(1, ((x - f.from[0]) * dx + (z - f.from[1]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(x - f.from[0] - dx * t, z - f.from[1] - dz * t);
 }
 
 /** Builds one corner's bridges into `b`, whose origin is (ox, oz) in world metres. */
@@ -591,6 +603,26 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
       box(concrete, x, 1.3, z, 0.56, 2.6, 0.56, Math.atan2(ux, uz), true);
       box(concrete, x, 2.68, z, 0.72, 0.18, 0.72, Math.atan2(ux, uz));
       solid(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, 2.7, true);
+    }
+  }
+  // tower beside each stair head, just back from the deck (none where another flight runs alongside)
+  if (set.towers) {
+    const tan = std({ color: 0xbfa37c, roughness: 0.85 });
+    for (const f of set.flights) {
+      const len = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
+      const ux = (f.to[0] - f.from[0]) / len;
+      const uz = (f.to[1] - f.from[1]) / len;
+      for (const side of [-1, 1]) {
+        const x = f.to[0] - ux * 1.4 - uz * side * (f.width / 2 + 0.75);
+        const z = f.to[1] - uz * 1.4 + ux * side * (f.width / 2 + 0.75);
+        const beside = set.flights.some((o) => o !== f && alongFlight(o, x, z) < o.width / 2 + 0.8);
+        if (beside || set.decks.some((d) => inSpan(x, z, { ...d, w: d.w + 1.6 }))) continue;
+        const yaw = Math.atan2(ux, uz);
+        box(tan, x, (DECK_TOP + 2.4) / 2, z, 1.2, DECK_TOP + 2.4, 1.2, yaw, true);
+        box(tan, x, DECK_TOP + 2.55, z, 1.55, 0.3, 1.55, yaw);
+        box(tan, x, DECK_TOP + 2.9, z, 0.9, 0.4, 0.9, yaw);
+        solid(x - 0.65, x + 0.65, z - 0.65, z + 0.65, 0, DECK_TOP + 2.4, true);
+      }
     }
   }
   // lift shafts: a glazed tower with shut doors and a sign at street level

@@ -1,5 +1,5 @@
 // The true-size roads of the Strip north of S1 (MAP-FIRST, 12-21), from Mandalay Bay Road past Encore: roads, curbs, sidewalks, medians, signals,
-// lamps and the footbridges. The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
+// lamps, the footbridges and the street furniture (stripStreet.ts). The same road generator, furniture and life as S1 (s1Boulevard.district.ts); buildings, lots and the ground between the roads are
 // stripBlocks' (another file). Half-mile tiles; the southern edge is S1's northern one (z 2300), so a lane runs on from one into the other.
 //
 // `?district=stripRoads` registers S1 as well, so the drive up the Boulevard from the Welcome sign has road all the way.
@@ -25,6 +25,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
+import { blades, clipAcross, crosswalks, curbLamps, curbSolids, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -134,14 +135,20 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     if (at && (e.kind === 'pole' || e.kind === 'signal') && blocked(at[0], at[2])) keepOut.push({ x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 });
   }
   const cleared = keepOut.reduce((d, r) => withoutPolesIn(d, r, { x: cx, z: cz }), generated);
-  const roads = withoutGatesIn(cleared, blocked);
+  const standing = withoutGatesIn(cleared, blocked);
+  // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
+  const near = localChunks(tile, sets);
+  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
+  const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
   yield 'roads';
 
   const kit = createRoadKit(b.res);
-  for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+  const drawn = clipAcross(roads);
+  // stripStreet draws the lamps
+  for (const m of roadMeshes({ ...drawn, parts: drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
   yield 'meshes';
 
   // lamp heads, pools of light at night, and the signals, which cycle
@@ -181,7 +188,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
     const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
     for (const l of medianLawns(palms)) {
       const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08);
+      g.scale(l.len / 2, 0.2, 0.95 + (l.seed % 5) * 0.08);
       g.rotateY(-Math.atan2(l.tz, l.tx));
       g.translate(l.x, 0.1, l.z);
       mg.add(g, turf, false);
@@ -190,12 +197,16 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   }
   yield 'palms';
 
-  // nobody walks through the resort fronts' planting or the lamp posts and signal masts
+  const stripes = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz);
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), stripes, cx, cz);
+  yield 'street';
+
+  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, or the curbs' posts and rails
   const posts = roads.entities.flatMap((e) => {
     const at = e.at as [number, number, number] | undefined;
-    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.2 }] : [];
+    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts];
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz)];
   plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
   yield 'life';
 }
