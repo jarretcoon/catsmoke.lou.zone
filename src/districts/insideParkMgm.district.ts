@@ -15,6 +15,40 @@ function casino(b: WorldBuilder): void {
   buildParkMgmWalkIn(b, true, { indoors: true });
 }
 
+const ART = 6;
+/** Six abstract paintings side by side on one canvas. */
+function paintings(): THREE.MeshStandardMaterial {
+  const c = document.createElement('canvas');
+  c.width = 256 * ART;
+  c.height = 184;
+  const g = c.getContext('2d')!;
+  const sets = [['#16323a', '#d98e4a', '#f0e4cc'], ['#efe6d6', '#b5452f', '#1d2a44'], ['#2b1f3a', '#e0b04a', '#7fb7a8'], ['#dfe7e2', '#2f6a5a', '#e58a8a'], ['#40211c', '#f0c27a', '#3f6f8f'], ['#f2ede2', '#22262b', '#c9a24a']];
+  for (let i = 0; i < ART; i++) {
+    g.save();
+    g.beginPath();
+    g.rect(i * 256, 0, 256, 184);
+    g.clip();
+    g.translate(i * 256, 0);
+    g.fillStyle = sets[i][0];
+    g.fillRect(0, 0, 256, 184);
+    for (let k = 0; k < 7; k++) {
+      g.fillStyle = sets[i][1 + (k % 2)];
+      g.globalAlpha = 0.85 - k * 0.06;
+      const x = (k * 97 + i * 61) % 256;
+      const y = (k * 53 + i * 37) % 184;
+      g.beginPath();
+      if ((i + k) % 3 === 0) g.arc(x, y, 14 + ((k * 23) % 46), 0, Math.PI * (k % 2 ? 1 : 2));
+      else if ((i + k) % 3 === 1) g.rect(x - 60, y, 130, 8 + ((k * 11) % 22));
+      else g.ellipse(x, y, 70, 18 + k * 3, (k * 0.6 + i) % 3, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshStandardMaterial({ map, roughness: 0.85 });
+}
+
 function walls(b: WorldBuilder): void {
   const wood = mat(0x3a2c20, 0.75);
   const plaster = mat(0xd9cdb8, 0.85);
@@ -57,10 +91,31 @@ function walls(b: WorldBuilder): void {
   wall(-28, -27.7, 332.85, 343.4, plaster);
   wall(-47, -27.7, 343.1, 343.4, plaster);
   wall(-47, -46.7, 336.2, 343.1, plaster); // the wall the two Eataly restaurants' windows are in
-  for (const [x0, x1, z0, z1] of [[-27.7, -21.4, 346.9, 347], [-62, -47, 346.9, 347], [-47, -27.7, 343.4, 343.5], [-47, -27.7, 346.9, 347]] as const) b.add(mesh(new THREE.BoxGeometry(x1 - x0, 1.0, z1 - z0), wood, (x0 + x1) / 2, 0.5, (z0 + z1) / 2));
+  for (const [x0, x1, z0, z1] of [[-27.7, -21.4, 346.9, 347], [-62, -47, 346.9, 347], [-47, -27.7, 343.4, 343.5], [-47, -27.7, 346.9, 347], [-21.5, -21.4, 332.9, 347], [-27.7, -27.6, 332.85, 343.4]] as const) b.add(mesh(new THREE.BoxGeometry(x1 - x0, 1.0, z1 - z0), wood, (x0 + x1) / 2, 0.5, (z0 + z1) / 2));
   for (const [x, z] of [[-24.5, 336], [-24.5, 340.5], [-24.5, 345.2], [-31, 345.2], [-36.5, 345.2], [-42, 345.2], [-50.5, 340], [-56.3, 340], [-50.5, 344.6], [-56.3, 344.6]] as const) b.add(mesh(new THREE.BoxGeometry(1.4, 0.05, 1.4), lamp, x, 4.78, z));
   b.add(neonSign('RESTAURANTS', '#10181a', '#f0e4cc', 4.4, 0.7, 'BEST FRIEND  •  LA LA NOODLE  •  TOSCANA  •  LA PIZZA E LA PASTA', 0.08), -24.55, 3.9, 332.52, Math.PI);
   b.add(neonSign('THE RESTAURANTS', '#10181a', '#f0e4cc', 4.4, 0.7, 'AROUND THE CORNER', 0.08), -24.55, 3.6, 346.86, Math.PI);
+  // art on the long walls: the hotel hangs paintings everywhere
+  const art = paintings();
+  const hang = (n: number, x: number, z: number, turn: number): void => {
+    const w = 2.1;
+    const g = new THREE.Group();
+    g.add(mesh(new THREE.BoxGeometry(w + 0.16, 1.66, 0.06), brass, 0, 0, 0.03));
+    const face = new THREE.PlaneGeometry(w, 1.5);
+    const uv = face.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setX(i, (n + uv.getX(i)) / ART);
+    g.add(mesh(face, art, 0, 0, 0.065));
+    g.rotation.y = turn;
+    b.add(g, x, 2.35, z);
+  };
+  hang(0, -21.4, 336.2, -Math.PI / 2);
+  hang(1, -21.4, 340.6, -Math.PI / 2);
+  hang(2, -27.7, 335.6, Math.PI / 2);
+  hang(3, -27.7, 339.6, Math.PI / 2);
+  for (let i = 0; i < 4; i++) {
+    hang((i + 2) % ART, -30.4 - i * 4.6, 343.4, 0);
+    hang((i + 4) % ART, -32.4 - i * 4.6, 347, Math.PI);
+  }
   b.light(0xffe6c0, 10, 16, -24.5, 4, 341, 0.9);
   b.light(0xffe6c0, 14, 20, -54.5, 4, 342, 0.9);
 }
