@@ -6,6 +6,8 @@ import { lit, mesh, picture, std } from './heroLuxorKit.ts';
 import { cone, lid, local, merlons, solid, spark, walls } from './heroExcaliburKit.ts';
 import type { Lights } from './heroExcaliburKit.ts';
 import { facade } from './heroExcaliburTowers.ts';
+import { KINGS } from './heroExcaliburSign.ts';
+import { led } from './ledBoards.ts';
 import { KEEPS, LEVEL_M, MOAT, ORIGIN, PODIUM, PODIUM_HEIGHT, ROUNDS, SQUARES, WALKWAY } from './heroExcaliburPlan.ts';
 
 /** Which colour each turret's roof is, by its OSM way (from the photos: two big blue ones in front, red and gold behind). */
@@ -167,27 +169,11 @@ function buildCorner(b: DistrictBuilder, stone: THREE.Material, pale: THREE.Mate
       cone(b, x + sx * h, CORNER.height + 3, z + sz * h, 1.6, 5, red, gilt, 14, lights);
     }
   }
-  const art = picture(b, 512, 256, (g) => {
-    const sky = g.createLinearGradient(0, 0, 0, 256);
-    sky.addColorStop(0, '#0b2a5c');
-    sky.addColorStop(1, '#3f8fd0');
-    g.fillStyle = sky;
-    g.fillRect(0, 0, 512, 256);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#ffd76a';
-    g.font = "bold 64px Georgia, serif";
-    g.fillText('TOURNAMENT', 256, 80, 470);
-    g.fillText('OF KINGS', 256, 156, 470);
-    g.fillStyle = '#ffffff';
-    g.font = "bold 34px Arial, sans-serif";
-    g.fillText('EXCALIBUR HOTEL CASINO', 256, 222, 470);
-  }, false);
-  const screen = lit(b, { map: art, emissiveMap: art, roughness: 0.4 }, 0.45, 1.1);
+  const screen = led(b, { w: 12, h: 6.8, px: 30, hold: 6, pages: KINGS });
   const frame = std(b, { color: 0x2a2320, roughness: 0.7 });
   for (const [dx, dz, turn] of [[0, -1, Math.PI], [1, 0, Math.PI / 2]] as const) {
     mesh(b, new THREE.BoxGeometry(12.6, 7.4, 0.3), frame, x + dx * (h + 0.1), 13, z + dz * (h + 0.1)).rotation.y = turn;
-    mesh(b, new THREE.PlaneGeometry(12, 6.8), screen, x + dx * (h + 0.3), 13, z + dz * (h + 0.3)).rotation.y = turn;
+    screen.face(x + dx * (h + 0.3), 13, z + dz * (h + 0.3), turn);
   }
 }
 
