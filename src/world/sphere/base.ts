@@ -4,10 +4,10 @@ import { SHELL, m, skinFromR } from './spec';
 
 /**
  * The base the dome stands on: the pale grey wall under the skin (about 16 ft tall, nearly flush with the skin's lower ring) and the low apron
- * out to the building's OSM outline (285 ft). S1 builds the plain wall and its colliders so the dome is solid; S2 adds the panel joints, the doors,
+ * out to the building's OSM outline (285 ft; not when `paved`, the real-size map lays its own there). S1 builds the plain wall and its colliders so the dome is solid; S2 adds the panel joints, the doors,
  * the vents and the equipment yard.
  */
-export function buildBase(b: WorldBuilder, cx: number, cz: number): void {
+export function buildBase(b: WorldBuilder, cx: number, cz: number, paved = false): void {
   const wallR = m(SHELL.baseWallR);
   const apronR = m(SHELL.apronR);
   const h = m(SHELL.skinFromY);
@@ -24,11 +24,13 @@ export function buildBase(b: WorldBuilder, cx: number, cz: number): void {
   top.position.set(cx, h, cz);
   b.add(top);
   // the apron: a low pale slab out to the OSM outline
-  const apron = new THREE.Mesh(new THREE.RingGeometry(wallR, apronR, 128), apronMat);
-  apron.rotation.x = -Math.PI / 2;
-  apron.position.set(cx, 0.06, cz);
-  apron.receiveShadow = true;
-  b.add(apron);
+  if (!paved) {
+    const apron = new THREE.Mesh(new THREE.RingGeometry(wallR, apronR, 128), apronMat);
+    apron.rotation.x = -Math.PI / 2;
+    apron.position.set(cx, 0.06, cz);
+    apron.receiveShadow = true;
+    b.add(apron);
+  }
   // solid: 180 square blocks just inside the wall face (the colliders are axis-aligned boxes; 3 m blocks 2.5 m apart overlap all the way round)
   const N = 180;
   const half = 1.5;
