@@ -1,6 +1,7 @@
 // The sign park around the Welcome to Fabulous Las Vegas sign at its real place in the Boulevard's median: the red decomposed-granite bed the sign stands in,
 // the artificial-turf mound in front of it, the boulders at the corners and the two tall date palms that flank it (references\S1\welcome-to-fabulous-las-vegas-sign,
-// photos 01 and 08). The sign itself, its island, solar trees, plaque and gate pillars are src/world/welcomeSign.ts, shifted here (districts/shifted.ts).
+// photos 01 and 08), the wavy strip of turf up the median north of it, and the signalled crossing south of the lot (both as on the aerial photo
+// and the map's crossing nodes). The sign itself, its island, solar trees, plaque and gate pillars are src/world/welcomeSign.ts, shifted here (districts/shifted.ts).
 //
 // District-local metres; (sx, sz) is where the sign stands, `y` the height of the median top. Everything is a floor quad, a merged mesh or a collider.
 import * as THREE from 'three';
@@ -31,6 +32,37 @@ export function adopt(b: DistrictBuilder, meshes: readonly THREE.Mesh[]): void {
   }
 }
 
+/** How far the median stands over the road. */
+const CURB_H = 0.15;
+
+/** The crossing, south of the sign, and the two carriageways it crosses there (metres east of the sign, measured on the generator's asphalt). */
+export const CROSSING_AT = 46;
+export const CROSSING_LANES = [[-20, -9.25], [10.25, 22]] as const;
+/** The turf wave: how far north of the sign it runs from and to, its half width, and how far it swings either way. */
+const WAVE = { from: 24, to: 110, half: 1.1, swing: 2.4 };
+
+/** A flat winding ribbon up the median's middle (which leans 2.2 cm west for every metre north here). */
+function wave(sx: number, sz: number, y: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const steps = (WAVE.to - WAVE.from) / 2;
+  for (let i = 0; i <= steps; i++) {
+    const north = WAVE.from + i * 2;
+    const x = sx - 1 - (north - 44) * 0.022 + Math.sin(i * 0.45) * WAVE.swing;
+    const half = i === 0 || i === steps ? 0.2 : WAVE.half;
+    pos.push(x - half, y, sz - north, x + half, y, sz - north);
+    uv.push(0, i * 0.3, 0.4, i * 0.3);
+    if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** A painted, repeating texture owned by the district's resource scope. */
 function painted(b: DistrictBuilder, w: number, h: number, repeat: [number, number], paint: (ctx: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const c = b.res.canvas(w, h);
@@ -46,10 +78,11 @@ export function* buildSignPark(b: DistrictBuilder, sx: number, sz: number, y: nu
   const mg = new Merger();
   // Red decomposed granite: the bed fills the median around the sign (the reference's ground is terracotta gravel, not paving or soil)
   const gravel = painted(b, 128, 128, [10, 12], (ctx) => {
-    ctx.fillStyle = '#86503a';
+    // the generator's median around it is #a8664a: the bed only adds its grain, so no edge shows across the median
+    ctx.fillStyle = '#a8664a';
     ctx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 1400; i++) {
-      ctx.fillStyle = ['#a05c44', '#74392a', '#935239', '#b0704f', '#683324'][i % 5];
+      ctx.fillStyle = ['#b4735a', '#9a5a42', '#ad6b50', '#bb7d5e', '#94553e'][i % 5];
       ctx.fillRect((i * 53 + (i >> 4) * 17) % 128, (i * 29 + (i >> 3) * 7) % 128, 2, 2);
     }
   });
@@ -112,6 +145,16 @@ export function* buildSignPark(b: DistrictBuilder, sx: number, sz: number, y: nu
     }
     b.collider(sx + dx - 0.45, sx + dx + 0.45, sz + dz - 0.45, sz + dz + 0.45, y, y + h, true);
   }
+  // the turf winding up the middle of the median, north of the sign
+  mg.add(wave(sx, sz, y + 0.03), turfMat, false);
+
+  // the crossing south of the lot: bars over both carriageways and the walk through the median between them
+  const paint = b.res.material(new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.8 }));
+  for (const [from, to] of CROSSING_LANES) {
+    for (let dx = from + 0.6; dx <= to - 0.6; dx += 1.2) mg.box(paint, sx + dx, y - CURB_H + 0.008, sz + CROSSING_AT, 0.6, 0.012, 3);
+  }
+  const [west, east] = [CROSSING_LANES[0][1], CROSSING_LANES[1][0]];
+  mg.box(band, sx + (west + east) / 2, y + 0.014, sz + CROSSING_AT, east - west, 0.012, 3);
   adopt(b, mg.flush(b));
   yield 'sign park palms';
 }
