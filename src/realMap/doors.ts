@@ -1,5 +1,5 @@
 // The doors Lou can walk through on the true-size map, one line each: on the radar, the whole map (M) and the phone's Map from anywhere, and in the place
-// text ("Bellagio • Casino door 290 yd west") while he is on the grounds of a place whose door is a long walk away. Plain data (Node reads it in
+// text the nearest one within a quarter of a mile ("Paris Las Vegas • Neon Night • Bellagio door 290 yd west"). Plain data (Node reads it in
 // checks/unit/realmap.test.mjs); `inside` is the row in src/gameplay/insides.ts.
 
 import type { MapMarker } from '../minimap';
@@ -11,15 +11,14 @@ export interface Door {
   readonly z: number;
   readonly glyph: string;
   readonly color: string;
-  /** The zone whose grounds the door belongs to, and what the place text calls the door. */
-  readonly zone?: string;
-  readonly what?: string;
+  /** What the place text calls it. */
+  readonly name: string;
 }
 
 export const DOORS: readonly Door[] = [
-  { inside: 'inside-bellagio', x: -258, z: 323, glyph: '🎰', color: '#ffd24d', zone: 'Bellagio', what: 'Casino door' },
-  { inside: 'inside-abc-miracle-mile', x: 24, z: 632, glyph: 'ABC', color: '#5ab4ff' },
-  { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c' },
+  { inside: 'inside-bellagio', x: -258, z: 323, glyph: '🎰', color: '#ffd24d', name: 'Bellagio door' },
+  { inside: 'inside-abc-miracle-mile', x: 24, z: 632, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
+  { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
 ];
 
 /** The markers of the doors that no marker already on the map stands for (a loaded store brings its own). */
@@ -29,11 +28,11 @@ export function doorMarkers(shown: readonly MapMarker[]): MapMarker[] {
 
 const WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
 
-/** Where the door of the grounds he stands on is, to the nearest 10 yards; empty when there is none or he is at it. */
-export function doorHint(zone: string, x: number, z: number): string {
-  const d = DOORS.find((e) => e.zone === zone);
-  if (!d) return '';
-  const yards = Math.round(Math.hypot(d.x - x, d.z - z) / 0.9144 / 10) * 10;
-  if (yards < 20) return '';
-  return `${d.what} ${yards} yd ${WAYS[(Math.round(Math.atan2(d.z - z, d.x - x) / (Math.PI / 4)) + 8) % 8]}`;
+/** The nearest door and where it is, to 10 yards; empty when none is within a quarter of a mile or he is at it. */
+export function doorHint(x: number, z: number): string {
+  const far = (e: Door): number => Math.hypot(e.x - x, e.z - z) / 0.9144;
+  const d = DOORS.reduce((a, b) => (far(b) < far(a) ? b : a));
+  const yards = Math.round(far(d) / 10) * 10;
+  if (yards < 20 || yards > 440) return '';
+  return `${d.name} ${yards} yd ${WAYS[(Math.round(Math.atan2(d.z - z, d.x - x) / (Math.PI / 4)) + 8) % 8]}`;
 }
