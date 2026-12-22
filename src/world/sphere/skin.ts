@@ -1,23 +1,34 @@
 import * as THREE from 'three';
 import { viewer, type WorldBuilder } from '../builder';
-import { SKIN_FRAG, SKIN_VERT } from './skinShaders';
+import { REAL_SKIN_FRAG, SKIN_FRAG, SKIN_VERT } from './skinShaders';
+import { REAL_ROWS, REAL_SHOWS } from './skinShows';
 import { SHELL, m } from './spec';
 
 /**
  * The Exosphere at true size: one spherical zone, one ShaderMaterial draw (about 37,000 triangles), carrying the exterior show cycle.
- * Eight shows of 13 s each (the eye that follows Lou, Earth, the Oz twister, the Moon, the ball, the cat, Orbi, fireworks), cross-fading;
+ * The lab: eight shows of 13 s each (the eye that follows Lou, Earth, the Oz twister, the Moon, the ball, the cat, Orbi, fireworks), cross-fading;
  * `debug.show` pins one (the lab's `__sphereLab.show`), for the likeness rig and the checks.
  */
 export interface SphereSkin {
   mesh: THREE.Mesh;
+  /** The colour the picture throws round the dome right now, already scaled by how bright it is (real-size map only; black for the lab). */
+  spill: THREE.Color;
   update: (dt: number, t: number, night: number) => void;
 }
 
 export const SKIN_SHOWS = 8;
 const DUR = 13;
+/** The real-size map's cycle: its own pictures (skinShows.ts), 14 s each. By day every fourth one is the bare mesh, as the real dome often is. */
+const REAL_DUR = 14;
+const OLD_ROWS: ReadonlyArray<readonly [string, string]> = [
+  ['THE WIZARD OF OZ', 'bold 100px Georgia, "Times New Roman", serif'],
+  ['AT SPHERE', 'bold 96px Georgia, "Times New Roman", serif'],
+  ['SMOKING CAT SIMULATOR', '900 84px Impact, "Arial Black", sans-serif'],
+  ['SPHERE', 'bold 100px Arial, sans-serif'],
+];
 
 /** Four rows of white text for the shows that carry words (the shader reads the row it wants). */
-function titleAtlas(): THREE.CanvasTexture {
+function titleAtlas(rows: ReadonlyArray<readonly [string, string]>): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 512;
@@ -27,12 +38,6 @@ function titleAtlas(): THREE.CanvasTexture {
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const rows: Array<[string, string]> = [
-    ['THE WIZARD OF OZ', 'bold 100px Georgia, "Times New Roman", serif'],
-    ['AT SPHERE', 'bold 96px Georgia, "Times New Roman", serif'],
-    ['SMOKING CAT SIMULATOR', '900 84px Impact, "Arial Black", sans-serif'],
-    ['SPHERE', 'bold 100px Arial, sans-serif'],
-  ];
   rows.forEach(([s, f], i) => {
     g.font = f;
     const w = g.measureText(s).width;
@@ -53,7 +58,10 @@ const sstep = (a: number, b: number, x: number): number => {
   return k * k * (3 - 2 * k);
 };
 
-export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show: number } = { show: -1 }): SphereSkin {
+export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show: number } = { show: -1 }, real = false): SphereSkin {
+  const shows = real ? REAL_SHOWS.length : SKIN_SHOWS;
+  const dur = real ? REAL_DUR : DUR;
+  const change = real ? 2.4 : 1.6; // seconds the next picture takes to come in
   const R = m(SHELL.R);
   const centre = new THREE.Vector3(cx, m(SHELL.centreY), cz);
   // the shows are drawn on the side that faces the Strip (west), for the shows that have a front (the cat, the title, the emoji)
@@ -77,12 +85,12 @@ export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show
     uFront: { value: front },
     uRight: { value: right },
     uUp: { value: up },
-    uText: { value: titleAtlas() },
+    uText: { value: titleAtlas(real ? REAL_ROWS : OLD_ROWS) },
   };
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {}]),
     vertexShader: SKIN_VERT,
-    fragmentShader: SKIN_FRAG,
+    fragmentShader: real ? REAL_SKIN_FRAG : SKIN_FRAG,
     fog: true,
   });
   Object.assign(mat.uniforms, uniforms);
@@ -94,21 +102,33 @@ export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show
   b.scene.add(mesh);
 
   const lookWant = new THREE.Vector3();
+  const spill = new THREE.Color(0, 0, 0);
   const update = (dt: number, t: number, night: number): void => {
-    const cyc = t % (SKIN_SHOWS * DUR);
+    const cyc = t % (shows * dur);
     const forced = debug.show >= 0;
-    const idx = forced ? debug.show % SKIN_SHOWS : Math.floor(cyc / DUR);
-    const local = forced ? (t % DUR) * 0.8 : cyc - idx * DUR;
-    const next = (idx + 1) % SKIN_SHOWS;
-    const mix = forced ? 0 : sstep(DUR - 1.6, DUR, local);
+    const idx = forced ? debug.show % shows : Math.floor(cyc / dur);
+    const local = forced ? (t % dur) * 0.8 : cyc - idx * dur;
+    const next = (idx + 1) % shows;
+    const mix = forced ? 0 : sstep(dur - change, dur, local);
     uniforms.uTime.value = t;
     uniforms.uShowA.value = idx;
     uniforms.uShowB.value = next;
     uniforms.uMix.value = mix;
     uniforms.uTA.value = local;
-    uniforms.uTB.value = local - DUR;
+    uniforms.uTB.value = local - dur;
     // black glass by day (the LEDs are drowned by the sun, only the sheen and a dim picture show), the full show at night
-    uniforms.uBright.value = THREE.MathUtils.lerp(0.14, 0.95, night);
+    // (on the real-size map the picture can be read in the sun too, a little washed out, with rests between)
+    let day = 0.14;
+    if (real) {
+      const lap = Math.floor(t / dur);
+      const rests = debug.show === -2 || (!forced && (lap + Math.floor(lap / shows)) % 2 === 1); // every other turn, and the other half of the shows next time round
+      day = debug.show === -2 ? 0 : rests ? 0.5 * (1 - sstep(0, 1.6, local) * (1 - sstep(dur - change, dur, local))) : 0.5;
+      const a = REAL_SHOWS[idx].spill;
+      const c = REAL_SHOWS[next].spill;
+      const k = night * (forced ? 1 : 0.94 + 0.06 * Math.sin(t * 2.3));
+      spill.setRGB((a[0] + (c[0] - a[0]) * mix) * k, (a[1] + (c[1] - a[1]) * mix) * k, (a[2] + (c[2] - a[2]) * mix) * k);
+    }
+    uniforms.uBright.value = THREE.MathUtils.lerp(day, 0.95, night);
     uniforms.uDay.value = 1 - night;
     uniforms.uSun.value.copy(viewer.sun);
     uniforms.uCam.value.copy(viewer.cam);
@@ -117,10 +137,10 @@ export function buildSkin(b: WorldBuilder, cx: number, cz: number, debug: { show
     lookWant.y = Math.max(lookWant.y, -0.12);
     lookWant.normalize();
     uniforms.uLook.value.lerp(lookWant, Math.min(1, dt * 3)).normalize();
-    const eyeT = idx === 0 ? local : next === 0 ? local - DUR : -99;
+    const eyeT = idx === 0 ? local : next === 0 ? local - dur : -99;
     const bp = ((eyeT % 3.7) + 3.7) % 3.7;
     uniforms.uBlink.value = eyeT > -1.5 && bp < 0.3 ? 1 - Math.abs(bp - 0.15) / 0.15 : 0;
   };
   b.every(update);
-  return { mesh, update };
+  return { mesh, spill, update };
 }

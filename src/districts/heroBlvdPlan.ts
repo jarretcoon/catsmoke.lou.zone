@@ -1,0 +1,85 @@
+// Where BLVD stands and who is in it: 3747 S Las Vegas Blvd, the three-floor retail building that opened on the old Hawaiian Marketplace site in
+// 2024 to 2026. World metres (x east, z south). Outlines © OpenStreetMap contributors, ODbL (data/osm/NOTICE.md): way/1424222051 and its parts.
+// The map gives no height; the floors are read off street and drone photographs (people, doors and the two-storey fronts), so within about a metre.
+import type { Ring } from './rowGeo.ts';
+
+export const BLVD_ID = 'way/1424222051';
+/** The middle of the property; the district's own numbers count from here. */
+export const ORIGIN = { x: 48, z: 980 } as const;
+export const SITE = { x0: 3.4, x1: 99, z0: 886, z1: 1076 } as const;
+
+/** The Overlook, the open roof everybody walks on, and what frames it: the rust-coloured band, the glass rail, the third floor's roof. */
+export const DECK = 14.4;
+export const BAND = [12.3, 14.75] as const;
+export const RAIL = 15.55;
+export const TOP = 20.2;
+/** The underside of the bridge over the drive between the two blocks. */
+export const UNDER = 6;
+
+/** The two escalator openings: the one in the court beside the drive and the one along the south wall under PUMA's corner. */
+export const COURT = { x0: 11.4, x1: 37, z0: 976.6, z1: 985 } as const;
+export const SOUTH = { x0: 18.4, x1: 43, z0: 1066.4, z1: 1073.2 } as const;
+/** How far in from the Strip PUMA's corner reaches over the open ground at the foot of the south escalators. */
+export const CORNER_X = 22;
+
+/** The north block's walls, streets to roof deck. */
+export const NORTH_BASE: Ring = [[32.63, 960.94], [10.47, 961.08], [10.62, 887.19], [15.6, 887.19], [15.79, 894.17], [25.29, 894.15], [25.29, 890.23], [75.83, 890.54], [75.77, 898.97], [77.86, 898.99], [77.88, 897.71], [82.21, 897.77], [82.29, 893.46], [84.67, 893.5], [84.48, 904.32], [97.18, 904.54], [97.02, 913.19], [80.19, 912.89], [79.92, 927.85], [77.31, 927.8], [76.87, 952.77], [69.99, 952.65], [70.06, 949], [68.37, 948.96], [68.37, 960.03]];
+
+/** The south block's walls: set back under the Overlook's bow, and along the open strip where the south escalators climb. */
+export const SOUTH_BASE: Ring = [[32.95, 975.39], [77.43, 975.59], [77.61, 985.14], [76.05, 985], [75.88, 1026.32], [80.85, 1026.35], [80.81, 1033.91], [85.59, 1033.93], [85.58, 1036.92], [80.02, 1036.9], [80.01, 1038.92], [75.63, 1038.9], [75.7, 1048.65], [79.36, 1048.63], [79.33, 1044.44], [95.03, 1044.32], [98.13, 1046.63], [98.21, 1054.45], [79.53, 1054.63], [79.6, 1062.01], [76.46, 1062.03], [76.51, 1066.94], [70.73, 1066.99], [70.75, 1069.57], [65.43, 1069.61], [61.03, 1073.27], [54, 1073.33], [48.09, 1073.6], [43, 1073.6], [43, 1066.4], [7.2, 1066.4], [6.19, 1055.7], [8.96, 1055.51], [9.51, 1032.73], [11.1, 1031], [11.17, 1011.96], [10.62, 993.77], [11.54, 991.01], [12.65, 989.54], [14.68, 988.08], [33.32, 988.62]];
+
+/** The roof deck's edge: the mapped outline, notched where the two pairs of escalators come up. */
+export const DECK_RING: Ring = [[32.63, 960.94], [10.47, 961.08], [10.62, 887.19], [15.6, 887.19], [15.79, 894.17], [25.29, 894.15], [25.29, 890.23], [75.83, 890.54], [75.77, 898.97], [77.86, 898.99], [77.88, 897.71], [82.21, 897.77], [82.29, 893.46], [84.67, 893.5], [84.48, 904.32], [97.18, 904.54], [97.02, 913.19], [80.19, 912.89], [79.92, 927.85], [77.31, 927.8], [76.87, 952.77], [69.99, 952.65], [70.06, 949], [68.37, 948.96], [68.37, 960.03], [68.57, 964], [74.32, 964.09], [74.31, 965.41], [77.24, 965.47], [77.43, 975.59], [77.61, 985.14], [76.05, 985], [75.88, 1026.32], [80.85, 1026.35], [80.81, 1033.91], [85.59, 1033.93], [85.58, 1036.92], [80.02, 1036.9], [80.01, 1038.92], [75.63, 1038.9], [75.7, 1048.65], [79.36, 1048.63], [79.33, 1044.44], [95.03, 1044.32], [98.13, 1046.63], [98.21, 1054.45], [79.53, 1054.63], [79.6, 1062.01], [76.46, 1062.03], [76.51, 1066.94], [70.73, 1066.99], [70.75, 1069.57], [65.43, 1069.61], [61.03, 1073.27], [54, 1073.33], [48.09, 1073.6], [43, 1073.6], [43, 1066.4], [22, 1066.4], [22, 1073.3], [8.32, 1072.9], [7.67, 1071.67], [6.19, 1055.7], [8.96, 1055.51], [9.51, 1032.73], [7.67, 1030.52], [6.93, 1028.68], [6.74, 1019.12], [7.48, 1016.55], [9.32, 1015.26], [11.17, 1011.96], [10.62, 993.77], [11.54, 991.01], [12.65, 989.54], [14.68, 988.08], [33.32, 988.62], [33.2, 985], [37, 985], [37, 976.6], [32.96, 976.6]];
+
+/** The third floor's two buildings (way/1424222049 and way/1424222048), with In-N-Out in the rounded end of the north one's west arm. */
+export const UPPER_NORTH: Ring = [[97.02, 913.19], [80.19, 912.89], [79.92, 927.85], [77.31, 927.8], [76.87, 952.77], [69.99, 952.65], [70.06, 949], [68.37, 948.96], [64.5, 953.42], [62.79, 958.61], [61.22, 959.09], [55.02, 959.13], [49.55, 958.63], [46.74, 957.27], [46.32, 954.91], [54.98, 940.2], [55.77, 904.01], [52.03, 904.09], [52.07, 905.58], [43.29, 905.79], [41.87, 903.59], [39.79, 904.72], [34.44, 913.42], [34.96, 930.6], [35.92, 957.24], [32.29, 959.93], [19.77, 960.33], [16.95, 959.76], [15.54, 957.8], [15.29, 930.77], [18.55, 930.73], [18.5, 922.6], [18.47, 916.4], [18.39, 894.17], [25.29, 894.15], [25.29, 890.23], [75.83, 890.54], [75.77, 898.97], [77.86, 898.99], [77.88, 897.71], [82.21, 897.77], [82.29, 893.46], [84.67, 893.5], [84.48, 904.32], [97.18, 904.54]];
+export const UPPER_SOUTH: Ring = [[75.61, 1036.31], [52.09, 1036.49], [52.24, 994.28], [50.28, 994.27], [48.92, 992.53], [48.74, 990.14], [52.61, 984.07], [62.34, 984.12], [62.32, 990.03], [65.26, 990.04], [65.24, 995.02], [72.49, 995.04], [72.53, 984.98], [76.05, 985], [75.88, 1026.32], [80.85, 1026.35], [80.81, 1033.91], [85.59, 1033.93], [85.58, 1036.92], [80.02, 1036.9], [80.01, 1038.92], [75.63, 1038.9]];
+
+/** The drive between the blocks and the drop-off behind them (centrelines): nothing solid may stand on them. */
+export const ROADS: readonly Ring[] = [
+  [[-10.48, 967.48], [2.15, 966.87], [13.12, 966.34], [76.59, 967.69], [100.62, 968.01]],
+  [[82.11, 967.66], [82.16, 973.62], [82.1, 1011.11], [87.89, 1017.37], [95.6, 1021.01], [100.98, 1022.36]],
+  [[101.33, 1100.26], [101.16, 1075.51], [100.98, 1022.36], [100.07, 907.39]],
+  [[-9.43, 1079.84], [3.57, 1079.79], [75.46, 1080.17], [88.49, 1090.08]],
+];
+
+export interface Tenant {
+  readonly name: string;
+  readonly z0: number;
+  readonly z1: number;
+  /** Open for business in 2026; the others stand behind their printed hoardings, as on the street. */
+  readonly open: boolean;
+}
+
+/**
+ * Who has the Strip front, north to south, as photographed in 2025 and 2026 and listed at blvdlasvegas.com/directory. Netflix has said its House
+ * opens in 2027; Boot Barn and MINISO are behind "coming soon" hoardings in the newest street photograph.
+ */
+export const FRONTS: readonly Tenant[] = [
+  { name: 'Boot Barn', z0: 897.4, z1: 905.4, open: false },
+  { name: 'ABC Stores', z0: 905.8, z1: 916.4, open: true },
+  { name: 'JD Sports', z0: 916.8, z1: 930.4, open: true },
+  { name: 'H&M', z0: 930.9, z1: 945, open: true },
+  { name: 'MINISO', z0: 945.6, z1: 960.8, open: false },
+  { name: 'adidas', z0: 988.1, z1: 999.6, open: true },
+  { name: 'lululemon', z0: 999.9, z1: 1011.8, open: true },
+  { name: 'Abercrombie & Fitch', z0: 1012.2, z1: 1022.6, open: true },
+  { name: 'Pandora', z0: 1022.9, z1: 1030.8, open: true },
+  { name: 'Netflix House', z0: 1032.9, z1: 1055.2, open: false },
+  { name: 'PUMA', z0: 1055.9, z1: 1073, open: true },
+];
+
+/** The steel trees on the Overlook: x, z and how wide the crown is. */
+export const TREES: readonly (readonly [number, number, number])[] = [
+  [43.5, 914.5, 3.4], [46.5, 926, 3.8], [40.8, 938, 3.6],
+  [42.4, 951.5, 3.4], [41.6, 966, 4], [49.5, 968.5, 3.6], [45.2, 975.4, 4.2], [42, 990.5, 3.8], [55, 976.6, 3.8], [62.5, 971, 3.6], [44.6, 1000.5, 4],
+];
+
+/** The bow over Abercrombie & Fitch: four rows of bench steps going down from the deck toward the Strip, and the deck's edge behind them. */
+export const BOW = { x: 12.4, z0: 1015.4, z1: 1030.6, floor: 12.6 } as const;
+const inBow = ([x, z]: readonly [number, number]) => x < 9.4 && z > 1015 && z < 1031;
+/** The deck as somebody walks on it: the edge, straight behind the bow. */
+export const DECK_FLOOR: Ring = DECK_RING.flatMap((p, i): Ring => {
+  if (!inBow(p)) return [p];
+  return inBow(DECK_RING[i - 1]) ? [] : [[9.4, BOW.z1], [BOW.x, BOW.z1], [BOW.x, BOW.z0], [9.4, BOW.z0]];
+});
