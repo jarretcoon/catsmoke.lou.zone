@@ -33,6 +33,9 @@ function reg(name: string, w: number, h: number, paint: Painter['paint']): void 
   painters.set(name, { w, h, paint });
 }
 
+/** One region's painter, for the real-size Promenade (districts/heroLinqArt.ts), which lays out a sheet of its own. */
+export const linqPaint = (name: string): Painter['paint'] => painters.get(name)!.paint;
+
 /** Shelf-pack every registered painter and draw them once. */
 function build(): void {
   canvas = document.createElement('canvas');
@@ -209,7 +212,7 @@ export function signRegion(name: string, s: SignSpec): void {
 // ---------------------------------------------------------------- shop-window interiors
 type Interior = 'bar' | 'diner' | 'candy' | 'shop' | 'cafe' | 'bowl' | 'ice' | 'hats' | 'pizza' | 'upper' | 'sweets' | 'pub' | 'casino' | 'tattoo';
 
-export function interiorPainter(kind: Interior, seed: number): Painter['paint'] {
+export function interiorPainter(kind: Interior, seed: number, guest?: (ctx: CanvasRenderingContext2D, x: number, size: number, color: string) => void): Painter['paint'] {
   return (ctx, w, h) => {
     const r = prng(seed);
     // back wall + floor with a warm falloff
@@ -244,7 +247,12 @@ export function interiorPainter(kind: Interior, seed: number): Painter['paint'] 
       for (let i = 0; i < n; i++) {
         const x = w * (0.1 + r() * 0.8);
         const s = 0.8 + r() * 0.4;
-        ctx.fillStyle = `hsl(${Math.floor(r() * 360)},45%,${30 + r() * 25}%)`;
+        const color = `hsl(${Math.floor(r() * 360)},45%,${30 + r() * 25}%)`;
+        if (guest) {
+          guest(ctx, x, s, color);
+          continue;
+        }
+        ctx.fillStyle = color;
         ctx.fillRect(x - 9 * s, y - 34 * s, 18 * s, 34 * s);
         ctx.fillStyle = '#c9946a';
         ctx.beginPath();

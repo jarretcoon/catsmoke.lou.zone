@@ -20,6 +20,11 @@ export interface WalkCrossing {
 /** A path that runs nearly along a lane does not cross it. */
 const MIN_SINE = 0.35;
 const HALF_LANE = 1.5;
+/** Somebody this close to the lane, and walking toward it, is about to be in it. */
+const STEP_OUT_M = 1.6;
+
+/** Whether the traffic waits for somebody `to` metres short of the middle of a crossing (negative: past it). Somebody held at the curb is not about to step out; held in the lane they still are in it. */
+export const inTheWay = (to: number, reach: number, held: boolean): boolean => to < reach + (held ? 0 : STEP_OUT_M) && to > -reach;
 
 interface Cross {
   seg: Seg;
