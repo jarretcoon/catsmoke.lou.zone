@@ -149,20 +149,49 @@ export function shopfront(b: DistrictBuilder, f: { pier: string; night: string; 
         // two figures dressed in the window, on a low stage
         g.fillStyle = shade;
         g.fillRect(x0 + 10, foot - 22, gw - 20, 22);
-        for (const [cx, tall] of [[x0 + gw * 0.3, 1], [x0 + gw * 0.68, 0.86]]) {
-          const head = foot - 22 - 190 * tall;
+        const lift = dark ? 1 : 0.82; // (behind the glass by day everything is a shade darker)
+        const tone = (c: readonly [number, number, number], k = 1): string => `rgb(${c.map((v) => Math.round(Math.min(255, v * lift * k))).join(',')})`;
+        for (const [cx, tall, dress, legs] of [
+          [x0 + gw * 0.2, 1, [196, 44, 74], null],
+          [x0 + gw * 0.5, 0.95, [232, 222, 200], [58, 74, 104]],
+          [x0 + gw * 0.8, 0.98, [38, 122, 128], null],
+        ] as const) {
+          const u = 1.16 * tall; // a head is 26 of these high
+          const f = foot - 22;
+          const at = (dx: number, y: number): [number, number] => [cx + dx * u, f - y * u];
+          const poly = (fill: string, pts: readonly (readonly [number, number])[]): void => {
+            g.fillStyle = fill;
+            g.beginPath();
+            pts.forEach(([dx, y], k) => (k ? g.lineTo(...at(dx, y)) : g.moveTo(...at(dx, y))));
+            g.fill();
+          };
+          // the lamp over it
+          const beam = g.createRadialGradient(cx, f - 120 * u, 10, cx, f - 110 * u, 120 * u);
+          beam.addColorStop(0, dark ? 'rgba(255,226,170,0.5)' : 'rgba(235,240,250,0.28)');
+          beam.addColorStop(1, 'rgba(255,226,170,0)');
+          g.fillStyle = beam;
+          g.fillRect(cx - gw * 0.16, top, gw * 0.32, f - top);
+          const body = tone([236, 226, 212]);
+          // legs, arms (one on the hip), neck and head of white
+          for (const s of [-1, 1]) poly(legs ? tone(legs, s > 0 ? 0.86 : 1) : body, legs ? [[s * 1, 84], [s * 15, 84], [s * 11, 4], [s * 4, 4]] : [[s * 3, 50], [s * 10, 50], [s * 8, 4], [s * 4, 4]]);
+          for (const s of [-1, 1]) poly('#1a1614', [[s * 3, 5], [s * 10, 5], [s * 13, 0], [s * 3, 0]]);
+          poly(body, [[15, 134], [20, 132], [24, 92], [22, 74], [18, 74], [19, 94]]);
+          poly(body, [[-15, 134], [-20, 132], [-30, 108], [-14, 92], [-12, 96], [-23, 109]]);
+          poly(body, [[-4, 150], [4, 150], [5, 134], [-5, 134]]);
           g.beginPath();
-          g.arc(cx, head, 16, 0, Math.PI * 2);
+          g.ellipse(...at(0, 160), 9 * u, 12.5 * u, 0, 0, Math.PI * 2);
           g.fill();
-          g.beginPath();
-          g.moveTo(cx - 20, head + 20);
-          g.lineTo(cx + 20, head + 20);
-          g.lineTo(cx + 12, head + 74);
-          g.lineTo(cx + 30, head + 132);
-          g.lineTo(cx - 30, head + 132);
-          g.lineTo(cx - 12, head + 74);
-          g.fill();
-          g.fillRect(cx - 4, head + 132, 8, foot - 22 - head - 132);
+          if (legs) {
+            // an open jacket over a shirt
+            poly(tone(dress), [[-19, 136], [-6, 141], [6, 141], [19, 136], [15, 108], [17, 78], [-17, 78], [-15, 108]]);
+            poly(tone([120, 34, 40]), [[-19, 136], [-6, 141], [-4, 100], [-7, 72], [-20, 72], [-16, 108]]);
+            poly(tone([120, 34, 40], 0.8), [[19, 136], [6, 141], [4, 100], [7, 72], [20, 72], [16, 108]]);
+          } else {
+            // a dress, darker on the side away from the lamp, with a belt
+            poly(tone(dress), [[-15, 137], [-8, 139], [0, 130], [8, 139], [15, 137], [11, 104], [27, 44], [-27, 44], [-11, 104]]);
+            poly(tone(dress, 0.72), [[6, 137], [15, 137], [11, 104], [27, 44], [10, 44], [5, 104]]);
+            poly(tone(dress, 0.5), [[-11, 106], [11, 106], [12, 100], [-12, 100]]);
+          }
         }
       } else if (i === 2) {
         // three shelves of goods and a table in front of them
