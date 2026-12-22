@@ -306,7 +306,7 @@ async function walk(w) {
   };
   await near();
   const first = await count();
-  await page.evaluate(() => (window.__game.state().cash = 500));
+  await page.evaluate((c) => (window.__game.state().cash = c), w.cash ?? 500);
   await page.evaluate(([x, z, tx, tz]) => window.__game.cam(Math.atan2(x - tx, z - tz), 0.15, 7), [...w.from, ...w.path[0]]);
   await page.waitForTimeout(800);
   await shoot('1-outside');
