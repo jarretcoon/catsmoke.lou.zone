@@ -24,6 +24,6 @@ test('every lounger stands dry beside its pool, its feet to the water, with room
       assert.ok([1.8, 1.9, 2.1, 2.4, 3, 4].some((m) => water.at(ahead(m)[0], 0.1, ahead(m)[1])), `${p.id}: ${x}, ${z} does not look at the water`);
       for (const q of p.beds.slice(i + 1)) assert.ok(Math.hypot(q[0] - x, q[1] - z) > 1.8, `${p.id}: two loungers in one place at ${x}, ${z}`);
     });
-    if (p.bar) for (const [x, z] of p.beds) assert.ok(Math.hypot(x - p.bar[0], z - p.bar[1]) > 4, `${p.id}: a lounger at the bar`);
+    if (p.bar) for (const [x, z] of p.beds) assert.ok(Math.hypot(x - p.bar[0], z - p.bar[1]) > 5.9, `${p.id}: a lounger at the bar`);
   }
 });

@@ -7,6 +7,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { basic, mat, mesh } from '../world/props';
+import { decorNear } from '../world/usable';
 import { buildViaBellagio } from '../world/viaBellagio';
 
 /**
@@ -25,6 +26,7 @@ function niches(b: WorldBuilder): void {
       b.add(mesh(new THREE.BoxGeometry(2.1, 2.8, 0.05), stone, x + u, 2.2, face + s * 0.01, false));
     }
     b.add(mesh(new THREE.BoxGeometry(4.6, 0.06, 0.08), glow, x, 4.05, face, false));
+    decorNear('door', x, z - s * 1.8, 'a stone niche here: the hotel has no room behind it on this map', 0.6);
   }
 }
 
