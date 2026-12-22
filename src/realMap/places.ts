@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip. It is unfinished: no missions or rides yet.'
+      ? 'You are on the new real-size Strip. So far you can go into Bellagio and one ABC Store. No missions, rides or bus yet.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
@@ -58,7 +58,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'mgm', lou: [-52.5, 1422], face: EAST, car: [-56.8, 1422] },
   { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [6, 1133] },
   { id: 'cosmopolitan', lou: [3, 604], face: -1.81, car: [6, 607] },
-  { id: 'paris', lou: [-58.5, 358], face: 1.75, car: [-62.5, 359] },
+  { id: 'paris', lou: [-56, 360], face: 1.75, car: [-56, 365] },
   { id: 'bellagio', lou: [3, 350], face: -1.74, car: [7.5, 350] },
   { id: 'caesars', lou: [7, -48], face: -1.75, car: [11, -46.5] },
   { id: 'flamingo', lou: [-44, -53], face: 2.01, car: [-39.7, -53] },

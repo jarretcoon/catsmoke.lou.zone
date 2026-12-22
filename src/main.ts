@@ -9,6 +9,7 @@ import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
+import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -47,6 +48,7 @@ import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { createNearCars } from './world/nearCarDetail';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
@@ -250,7 +252,21 @@ if (isRealMap(location.search)) {
 }
 const props = new PropPhysics();
 props.register(world.props);
+world.streaming.attachGame({ crowd, props }); // what streamed districts bring joins the same crowd and the same physics
 const driving = new PlayerDriving();
+// `?map=real`: every mapped pool, lake and canal keeps Lou and the cars out (realMap/water.ts); the old map has its own zones (world.waterZones)
+let realWater: WaterGuard | null = null;
+if (isRealMap(location.search)) {
+  void loadWater()
+    .then((w) => {
+      realWater = driving.water = w;
+    })
+    .catch((e: unknown) => console.warn('?map=real: no water data:', e));
+}
+/** How far from the shore he stops: half his length, so that he does not hang over it. */
+const CAT_BY_WATER = 0.3;
+let catWasInAir = false;
+let waterToastAt = 0;
 const DRIVER_LINES = ['MY UBER!! A CAT TOOK MY UBER!', 'Hey! That is a rental!', 'Was that cat SMOKING?!', 'I just got this detailed!', 'Somebody call Animal Control!'];
 
 // ---------------------------------------------------------------- the far ring (?farring=ghost; streaming PR 10): made above, before the core phase
@@ -1980,6 +1996,7 @@ let camShake = 0;
 const driveFx = new DriveFx(scene);
 const driveLights = new DriveLights();
 const trafficBrakes = new TrafficBrakeLights(scene);
+const nearCars = createNearCars(scene); // close-up detail over the plain car models
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -2380,10 +2397,45 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     else pos.z = wz.maxZ + 0.9;
     pos.y = wz.y + 0.2;
     catVelocity.set(0, 4.5, 0);
-    soundscape.splash();
-    sfx.playMeow();
-    smokeSystem.spawnWisp(tmpV.copy(pos).setY(wz.y + 0.3), catVelocity, true);
-    showToast(`SPLASH! The ${wz.name} — cats don't swim.`);
+    splashOut(wz.name, wz.y);
+  }
+  keepDry(pos);
+}
+
+function splashOut(name: string, y: number): void {
+  soundscape.splash();
+  sfx.playMeow();
+  smokeSystem.spawnWisp(tmpV.copy(catHolder.position).setY(y + 0.3), catVelocity, true);
+  showToast(`SPLASH! The ${name} — cats don't swim.`);
+}
+
+/** `?map=real`: walking, the shore stops him as a rail would; jumping or falling in, he splashes and is put back on it. */
+function keepDry(pos: THREE.Vector3): void {
+  // landing on it this frame, or about to (a jump that only passes over a narrow channel is left alone)
+  const falling = isGrounded ? catWasInAir : catVelocity.y < 0 && pos.y < 0.4;
+  catWasInAir = !isGrounded;
+  if (!realWater || (!isGrounded && !falling)) return;
+  if (falling) {
+    const body = realWater.at(pos.x, pos.y, pos.z);
+    if (body) {
+      const [x, z] = realWater.shore(pos.x, pos.z, 0.6);
+      pos.set(x, 0.2, z);
+      catVelocity.set(0, 4.5, 0);
+      catWasInAir = false;
+      splashOut(body.n, 0);
+      return;
+    }
+  }
+  const out = realWater.push(pos.x, pos.y, pos.z, CAT_BY_WATER);
+  if (!out) return;
+  // the water lies the other way from the push: look that far to name it
+  const k = CAT_BY_WATER / (Math.hypot(out[0], out[1]) || 1);
+  const name = (realWater.at(pos.x, pos.y, pos.z) ?? realWater.at(pos.x - out[0] * k, pos.y, pos.z - out[1] * k))?.n;
+  pos.x += out[0];
+  pos.z += out[1];
+  if (name && performance.now() > waterToastAt) {
+    waterToastAt = performance.now() + 8000;
+    showToast(`The ${name}. Lou does not do water.`);
   }
 }
 
@@ -3126,9 +3178,11 @@ function step(now: number, render = true): void {
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       composer.render(dt);
     } else {
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       drawScene();
     }
   }
@@ -3222,6 +3276,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
+    /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),
     /** Check and dev builds: where Lou lands getting up from each stool, and whether that spot is clear (seats.ts exitFor). */

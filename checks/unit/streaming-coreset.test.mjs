@@ -74,6 +74,11 @@ test('footprint, not middle: an edge exactly 300 m away is in, one metre further
   assert.throws(() => C.coreDistricts(sourceOf(rows), 0, 0, 0), /radius/);
 });
 
+test('the inside of a building, which loads only near its door, is core only when the start is that near', () => {
+  const inside = (minX) => ({ id: `inside-${minX}`, near: { loadM: 110, keepM: 160 }, bounds: { minX, maxX: minX + 20, minZ: -5, maxZ: 5 } });
+  assert.deepEqual(C.coreDistricts(sourceOf([inside(100), inside(111), inside(250)]), 0, 0).map((r) => r.id), ['inside-100']);
+});
+
 test('the constants are the ones the notes name: 300 m, 12 m/s on foot, 45 m/s in a car, 3 s, 36 m for an interior door', () => {
   assert.equal(C.CORE_RADIUS_M, 300);
   assert.equal(C.FOOT_MPS, 12);
