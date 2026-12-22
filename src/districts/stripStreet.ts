@@ -247,6 +247,24 @@ export function blades(d: District, sets: Chunk[], ox: number, oz: number): Blad
   return out;
 }
 
+export interface Lamp {
+  /** Foot of the pole and the middle of its head, district-local. */
+  at: [number, number, number];
+  head: [number, number, number];
+  height: number;
+}
+
+/** Where the generator stood its street lamps: plantStreet draws them again, in place of its square-armed ones. */
+export function lamps(d: District, ox: number, oz: number): Lamp[] {
+  return d.entities
+    .filter((e) => e.kind === 'pole' && e.lamp)
+    .map((e) => {
+      const at = e.at as [number, number, number];
+      const head = e.lamp as [number, number, number];
+      return { at: [at[0] - ox, at[1], at[2] - oz], head: [head[0] - ox, head[1], head[2] - oz], height: e.height as number };
+    });
+}
+
 export interface Shrub {
   x: number;
   y: number;
@@ -289,7 +307,7 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
 }
 
 /** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], ox: number, oz: number): void {
+export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], ox: number, oz: number): void {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
@@ -341,6 +359,21 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);
     b.collider(s.x - 0.13, s.x + 0.13, s.z - 0.13, s.z + 0.13, s.y, s.y + 1.0, true);
   });
+
+  // street lamps: a tapered grey pole, an arm that sweeps up and over, and the flat head the light comes from
+  const zinc = std({ color: 0x8b9299, roughness: 0.45, metalness: 0.65 });
+  for (const lamp of posts) {
+    const [x, y, z] = lamp.at;
+    const [hx, hy, hz] = lamp.head;
+    const p = (f: number, up: number) => new THREE.Vector3(x + (hx - x) * f, y + up, z + (hz - z) * f);
+    const h = lamp.height;
+    mg.beam(zinc, p(0, 0), p(0, h - 1.3), 0.17, 8, 0.1);
+    mg.beam(zinc, p(0, h - 1.3), p(0.14, h - 0.55), 0.1, 6, 0.085);
+    mg.beam(zinc, p(0.14, h - 0.55), p(0.45, h - 0.18), 0.085, 6, 0.07);
+    mg.beam(zinc, p(0.45, h - 0.18), p(0.95, h - 0.33), 0.07, 6, 0.06);
+    mg.box(zinc, hx, hy + 0.14, hz, 0.42, 0.16, 0.85, Math.atan2(hx - x, hz - z));
+    mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
+  }
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {

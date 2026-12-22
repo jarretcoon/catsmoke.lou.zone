@@ -23,7 +23,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { blades, clipAcross, curbSpots, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, clipAcross, curbSpots, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -139,7 +139,9 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   yield 'roads';
 
   const kit = createRoadKit(b.res);
-  for (const m of roadMeshes(clipAcross(roads), kit, b.res)) b.add(m);
+  const drawn = clipAcross(roads);
+  // stripStreet draws the lamps
+  for (const m of roadMeshes({ ...drawn, parts: drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
   yield 'meshes';
 
   // lamp heads, pools of light at night, and the signals, which cycle
@@ -190,7 +192,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
 
   const near = localChunks(tile, sets);
   const spots = curbSpots(roads, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
-  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), cx, cz);
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), cx, cz);
   yield 'street';
 
   plantLife(b, life);
