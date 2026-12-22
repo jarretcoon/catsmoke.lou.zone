@@ -1,21 +1,13 @@
-// `?map=real`: a district that is built far from everybody is made lighter before it is shown. Parts too small to see from there (dashes, posts,
-// trim, leaves) are left out of the welding (weld.ts). A district that comes near is built again in full (detail.ts).
+// `?map=real`: what a district does without when nobody is near: parts too small to see from there (dashes, posts, trim, leaves). The welding
+// (weld.ts) keeps them at the end of each geometry, and districtHost.ts shows them only near.
 
 import * as THREE from 'three';
 import type { Keep, Trim } from './weld.ts';
 
-/** A district nearer than this (m) to somebody is built in full. */
+/** A district nearer than this (m) to somebody shows every part (beyond 300 m a desktop's far batches show them all too). */
 export const FULL_DETAIL_M = 700;
-/** A lighter district goes without the parts whose two largest sides make less than this (m2): under 2 by 2 pixels on a 1080p screen at FULL_DETAIL_M. */
+/** Farther than that, parts whose two largest sides make less than this (m2) are left out: under 2 by 2 pixels on a 1080p screen. */
 export const MIN_PART_M2 = 1.5;
-
-/** What a lighter district left out. */
-export interface Tally {
-  /** Vertices it has fewer, duplicates and small parts together. */
-  saved: number;
-  /** Vertices of the small parts alone: with none, it looks the same as the full one. */
-  dropped: number;
-}
 
 /** Vertices looked at between two `yield`s: a few milliseconds. */
 const SLICE = 32768;
@@ -24,7 +16,7 @@ const SLICE = 32768;
  * Which vertices of `src`, drawn at `scale`, belong to a part worth keeping: parts are triangles that share a place, and one is measured by the
  * two largest sides of its box. null when every part is.
  */
-export function* bigParts(src: THREE.BufferGeometry, scale: number, minArea: number, tally?: Tally): Generator<void, Keep | null, void> {
+export function* bigParts(src: THREE.BufferGeometry, scale: number, minArea: number): Generator<void, Keep | null, void> {
   const position = src.attributes.position;
   const index = src.index;
   const n = position?.count ?? 0;
@@ -98,20 +90,24 @@ export function* bigParts(src: THREE.BufferGeometry, scale: number, minArea: num
     else small++;
   }
   if (!small) return null;
-  if (tally) tally.dropped += small;
   return (i) => big[i] === 1;
 }
 
-/** A lamp, a sign, a lit strip: seen from far off at night however small, so it keeps every part. */
-function glows(m: THREE.Material): boolean {
-  const s = m as THREE.MeshStandardMaterial;
-  return (m as THREE.MeshBasicMaterial).isMeshBasicMaterial === true || !!s.emissiveMap || (!!s.emissive && s.emissive.getHex() !== 0);
+/**
+ * Only plain solid surfaces are trimmed. A lamp, a sign or a lit strip is seen from far off at night however small; glass, water and a shader of
+ * its own may care about the order of their triangles or where they are.
+ */
+function solid(m: THREE.Material | THREE.Material[]): boolean {
+  if (Array.isArray(m)) return false;
+  const s = m as THREE.MeshStandardMaterial & { isMeshLambertMaterial?: boolean; isMeshPhongMaterial?: boolean };
+  if (!(s.isMeshStandardMaterial || s.isMeshLambertMaterial || s.isMeshPhongMaterial) || s.transparent) return false;
+  return !s.emissiveMap && !(s.emissive && s.emissive.getHex() !== 0);
 }
 
-/** What the welding leaves out of a lighter district: the parts under `minArea` m2. */
-export function trimSmall(minArea: number, tally: Tally): Trim {
+/** What the welding leaves out far away: the parts under `minArea` m2. */
+export function trimSmall(minArea: number): Trim {
   return function* (geometry, meshes) {
-    if (meshes.some((m) => Array.isArray(m.material) || glows(m.material))) return null;
+    if (!meshes.every((m) => solid(m.material))) return null;
     // the largest scale any user gives it: a part is left out only if it is small for all of them
     let scale = 0;
     let instanced = false;
@@ -123,10 +119,8 @@ export function trimSmall(minArea: number, tally: Tally): Trim {
       // many copies of one small thing (a bush, a chair): out of sight altogether
       geometry.computeBoundingBox();
       const s = geometry.boundingBox!.getSize(new THREE.Vector3()).multiplyScalar(scale);
-      if (Math.max(s.x * s.y, s.x * s.z, s.y * s.z) >= minArea) return null;
-      tally.dropped += geometry.attributes.position.count;
-      return false;
+      return Math.max(s.x * s.y, s.x * s.z, s.y * s.z) >= minArea ? null : false;
     }
-    return yield* bigParts(geometry, scale, minArea, tally);
+    return yield* bigParts(geometry, scale, minArea);
   };
 }

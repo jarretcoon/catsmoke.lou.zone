@@ -163,16 +163,15 @@ function entropy(): number {
 
 export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
-  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar, splitSmall: o.lighterFar ? MIN_PART_M2 : 0 });
+  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar, smallPartsM2: o.lighterFar ? MIN_PART_M2 : 0, near: (def) => near(def, 0) });
+  const near = (def: { bounds: Parameters<typeof distanceToBounds>[0] }, slack: number): boolean => focuses.some((f) => distanceToBounds(def.bounds, f.x, f.z) <= FULL_DETAIL_M + slack);
   let looks = 0;
   /** Which districts show their small parts: the near ones (50 m of slack on the way out, so one does not flicker). */
   const showNear = (): void => {
     if (looks++ % 10) return;
     for (const [id, on] of host.smallState()) {
       const def = registry.get(id);
-      if (!def) continue;
-      const d = Math.min(...focuses.map((f) => distanceToBounds(def.bounds, f.x, f.z)));
-      host.showSmall(id, d <= FULL_DETAIL_M + (on ? 50 : 0));
+      if (def) host.showSmall(id, near(def, on ? 50 : 0));
     }
   };
   const loader = createLoader(registry, host, o.config, o.clock ?? realNow);

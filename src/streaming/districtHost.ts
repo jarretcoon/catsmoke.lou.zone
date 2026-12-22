@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
-import { weldSteps } from './weld.ts';
+import { lods, weldSteps } from './weld.ts';
 import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
@@ -42,8 +42,10 @@ export interface HostOptions {
   lightPool: () => { rebind(): void } | null;
   /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
   batchFar?: boolean;
-  /** Parts under this many m2 are split off, to be shown only near (farLite.ts). */
-  splitSmall?: number;
+  /** Parts under this many m2 are shown only near (farLite.ts); 0 or not given: always. */
+  smallPartsM2?: number;
+  /** Whether a district arriving now is near enough to show them. */
+  near?: (def: DistrictDef<DistrictBuilder>) => boolean;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -113,7 +115,7 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
   resetPrepStats(): void;
   /** Districts that are in the world right now. */
   mountedCount(): number;
-  /** Shows or hides a district's small parts; hiding frees their GPU buffers. */
+  /** Shows or leaves out a district's small parts; the size not shown is taken off the GPU. */
   showSmall(id: string, on: boolean): void;
   /** The districts that have small parts, and whether they are shown. */
   smallState(): Map<string, boolean>;
@@ -167,6 +169,18 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const preps = new WeakMap<DistrictBuilder, Prep>();
   const batched = new WeakMap<DistrictBuilder, FarBatch>();
   const smalls = new Map<string, { meshes: THREE.Mesh[]; on: boolean }>();
+  const show = (meshes: THREE.Mesh[], on: boolean): void => {
+    const off = new Set<THREE.BufferGeometry>();
+    for (const m of meshes) {
+      const lod = lods.get(m);
+      if (!lod) m.layers.mask = on ? 1 : 0; // a whole small mesh: out of every camera, its own `visible` left to its district
+      else {
+        m.geometry = on ? lod.full : lod.far;
+        off.add(on ? lod.far : lod.full);
+      }
+    }
+    for (const g of off) g.dispose(); // its GPU buffers; they are made again when it is shown
+  };
   let gpu: GpuHandle | null = null;
   let prep: PrepStats = emptyPrep();
   let log: DistrictPrepRow[] = [];
@@ -320,7 +334,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         return false;
       }
       if (p.phase === 'weld') {
-        p.welding ??= weldSteps(b.mount, b.res, o.splitSmall ? trimSmall(o.splitSmall, { saved: 0, dropped: 0 }) : undefined);
+        p.welding ??= weldSteps(b.mount, b.res, o.smallPartsM2 ? trimSmall(o.smallPartsM2) : undefined);
         const from = realNow();
         let done = false;
         do {
@@ -367,10 +381,13 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       mounted.set(def.id, merged);
       const small: THREE.Mesh[] = [];
       b.mount.traverse((x) => {
-        if (x.userData.small) small.push(x as THREE.Mesh);
+        if (lods.has(x) || x.userData.small) small.push(x as THREE.Mesh);
       });
-      for (const m of small) m.visible = false; // the next look shows the near ones
-      if (small.length) smalls.set(def.id, { meshes: small, on: false });
+      if (small.length) {
+        const on = o.near?.(def) ?? true;
+        show(small, on);
+        smalls.set(def.id, { meshes: small, on });
+      }
       const far = preps.get(b)?.far;
       if (far) {
         farBatches.add(far);
@@ -410,10 +427,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       const s = smalls.get(id);
       if (!s || s.on === on) return;
       s.on = on;
-      for (const m of s.meshes) {
-        m.visible = on;
-        if (!on) m.geometry.dispose(); // off the GPU; it goes up again when shown
-      }
+      show(s.meshes, on);
     },
     smallState: () => new Map([...smalls].map(([id, s]) => [id, s.on])),
     attach(handle) {

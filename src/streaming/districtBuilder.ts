@@ -22,6 +22,7 @@
 // Plain three.js, so node cannot import it: the browser check (scripts/streaming-probe.mjs) exercises it.
 
 import * as THREE from 'three';
+import { lods } from './weld.ts';
 import { WorldBuilder } from '../world/builder';
 import type { PlatformBox } from '../world/builder';
 import type { MapFeature } from '../minimap';
@@ -198,7 +199,8 @@ export class DistrictBuilder extends WorldBuilder {
     let bytes = 0;
     const seen = new Set<THREE.BufferGeometry>();
     this.mount.traverse((o) => {
-      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      // a district with two sizes is counted at its far one: the near one's small parts are there only while somebody is near
+      const g = lods.get(o)?.far ?? ((o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined);
       if (!g || seen.has(g) || o.userData.farBatch || o.userData.small) return; // (a far batch is a second copy: it does not count against the loader's cap)
       seen.add(g);
       vertices += g.attributes.position?.count ?? 0;

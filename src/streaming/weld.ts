@@ -9,11 +9,19 @@ export interface WeldResources {
   isShared(g: THREE.BufferGeometry): boolean;
 }
 
-/** Which vertices a trim keeps: a triangle goes with its first one. */
+/** Which vertices a trim keeps far away: a triangle goes with its first one. */
 export type Keep = (vertex: number) => boolean;
 
-/** What to leave out of one geometry: the triangles `Keep` says no to, `false` for the whole of it, null for nothing. */
+/** What one geometry does without far away: the triangles `Keep` says no to, `false` for the whole of it, null for nothing. */
 export type Trim = (geometry: THREE.BufferGeometry, meshes: THREE.Mesh[]) => Generator<void, Keep | null | false, void>;
+
+/** A mesh with two sizes: `far` is `full` without its small parts, and reads the front of `full`'s own arrays. */
+export const lods = new WeakMap<THREE.Object3D, { full: THREE.BufferGeometry; far: THREE.BufferGeometry }>();
+
+export interface Welded {
+  full: THREE.BufferGeometry;
+  far: THREE.BufferGeometry | null;
+}
 
 /** Vertices looked at between two `yield`s: a few milliseconds. */
 const SLICE = 32768;
@@ -29,11 +37,11 @@ function plain(src: THREE.BufferGeometry): boolean {
 }
 
 /**
- * `src` with its equal vertices made one and, given `keep`, without the triangles it says no to. `src` itself when that saves nothing (or it is not
- * a kind to touch); null when no triangle is left.
+ * `full` is `src` with its equal vertices made one, or `src` itself when that changes nothing (or it is not a kind to touch). Given `keep`, the
+ * triangles it says yes to come first, and `far` is just those; it is null when there is nothing to leave out.
  */
-export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Generator<void, THREE.BufferGeometry | null, void> {
-  if (!plain(src)) return src;
+export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Generator<void, Welded, void> {
+  if (!plain(src)) return { full: src, far: null };
   const n = src.attributes.position.count;
   const index = src.index;
   const corners = index ? index.count : n;
@@ -62,17 +70,36 @@ export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Gene
   let slots = 16;
   while (slots < n * 2) slots *= 2;
   const table = new Int32Array(slots).fill(-1);
+  // the order the corners are taken in: the triangles that stay far away, then the rest
+  let order: Uint32Array | null = null;
+  let stay = corners;
+  if (keep && corners % 3 === 0) {
+    const big = new Uint8Array(corners / 3);
+    let count = 0;
+    for (let t = 0; t < corners / 3; t++) count += big[t] = keep(index ? index.getX(t * 3) : t * 3) ? 1 : 0;
+    if (count < corners / 3) {
+      order = new Uint32Array(corners);
+      stay = count * 3;
+      let a = 0;
+      let b = stay;
+      for (let t = 0; t < corners / 3; t++) {
+        let at = big[t] ? a : b;
+        for (let k = 0; k < 3; k++) order[at++] = t * 3 + k;
+        if (big[t]) a = at;
+        else b = at;
+      }
+    }
+  }
+  let stayMade = 0;
   const to = new Int32Array(n).fill(-1);
   const from = new Int32Array(n);
   const out = new Uint32Array(corners);
   let made = 0;
-  let written = 0;
-  let wanted = true;
   for (let c = 0; c < corners; c++) {
     if (c % SLICE === SLICE - 1) yield;
-    const i = index ? index.getX(c) : c;
-    if (keep && c % 3 === 0) wanted = keep(i);
-    if (!wanted) continue;
+    if (c === stay) stayMade = made;
+    const at0 = order ? order[c] : c;
+    const i = index ? index.getX(at0) : at0;
     if (to[i] < 0) {
       let at = hash(i) & (slots - 1);
       for (;;) {
@@ -90,10 +117,10 @@ export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Gene
         at = (at + 1) & (slots - 1);
       }
     }
-    out[written++] = to[i];
+    out[c] = to[i];
   }
-  if (!written) return null;
-  if (made === n && written === corners) return src;
+  if (made === n && !order) return { full: src, far: null };
+  if (stay === corners) stayMade = made;
 
   const result = new THREE.BufferGeometry();
   for (let k = 0; k < names.length; k++) {
@@ -109,10 +136,9 @@ export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Gene
     copy.gpuType = attr.gpuType;
     result.setAttribute(names[k], copy);
   }
-  const used = out.subarray(0, written);
-  result.setIndex(new THREE.BufferAttribute(made > 65535 ? used.slice() : new Uint16Array(used), 1));
-  // with every corner there and in order, ranges counted in them still mean the same triangles (a trim is only of single-material meshes)
-  if (written === corners) {
+  result.setIndex(new THREE.BufferAttribute(made > 65535 ? out : new Uint16Array(out), 1));
+  // with the corners in their old order, ranges counted in them still mean the same triangles (only a single-material mesh is ever reordered)
+  if (!order) {
     for (const g of src.groups) result.addGroup(g.start, g.count, g.materialIndex);
     result.setDrawRange(src.drawRange.start, src.drawRange.count);
   }
@@ -120,14 +146,28 @@ export function* weld(src: THREE.BufferGeometry, keep: Keep | null = null): Gene
   result.userData = src.userData;
   result.computeBoundingBox();
   result.computeBoundingSphere();
-  return result;
+  if (!order) return { full: result, far: null };
+
+  const far = new THREE.BufferGeometry();
+  for (const name of names) {
+    const a = result.attributes[name] as THREE.BufferAttribute;
+    const front = new THREE.BufferAttribute((a.array as THREE.TypedArray).subarray(0, stayMade * a.itemSize), a.itemSize, a.normalized);
+    front.gpuType = a.gpuType;
+    far.setAttribute(name, front);
+  }
+  far.setIndex(new THREE.BufferAttribute((result.index!.array as Uint16Array | Uint32Array).subarray(0, stay), 1));
+  far.name = src.name;
+  far.userData = src.userData;
+  far.computeBoundingBox();
+  far.computeBoundingSphere();
+  return { full: result, far };
 }
 
 /**
- * Welds every geometry under `mount` that is the district's own, leaving out what `trim` says (`saved` counts the vertices that go). The old ones
- * are left to the collector: they were never sent to the GPU.
+ * Welds every geometry under `mount` that is the district's own; `trim` says what each does without far away (`lods`, and `userData.small` for a
+ * whole mesh). The old ones are left to the collector: they were never sent to the GPU.
  */
-export function* weldSteps(mount: THREE.Object3D, res: WeldResources, trim?: Trim, tally?: { saved: number }): Generator<void, void, void> {
+export function* weldSteps(mount: THREE.Object3D, res: WeldResources, trim?: Trim): Generator<void, void, void> {
   if (trim) mount.updateMatrixWorld(true);
   const users = new Map<THREE.BufferGeometry, THREE.Mesh[]>();
   mount.traverse((o) => {
@@ -137,8 +177,6 @@ export function* weldSteps(mount: THREE.Object3D, res: WeldResources, trim?: Tri
     if (list) list.push(mesh);
     else users.set(mesh.geometry, [mesh]);
   });
-  // what a mesh with nothing left draws
-  const nothing = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
   for (const [geometry, meshes] of users) {
     if (res.isShared(geometry)) continue;
     const keep = trim ? yield* trim(geometry, meshes) : null;
@@ -146,25 +184,12 @@ export function* weldSteps(mount: THREE.Object3D, res: WeldResources, trim?: Tri
       for (const m of meshes) m.userData.small = true;
       continue;
     }
-    if (keep) {
-      // the parts it says no to are kept beside it, as a child of the same look, shown only near (streaming.ts)
-      const rest = yield* weld(geometry, (v) => !keep(v));
-      if (rest) {
-        for (const m of meshes) {
-          const child = new THREE.Mesh(rest, m.material);
-          child.userData.small = true;
-          child.matrixAutoUpdate = false;
-          child.receiveShadow = m.receiveShadow;
-          child.castShadow = m.castShadow;
-          child.renderOrder = m.renderOrder;
-          m.add(child);
-        }
-      }
+    const { full, far } = yield* weld(geometry, keep);
+    if (full === geometry) continue;
+    for (const m of meshes) {
+      m.geometry = full;
+      if (far) lods.set(m, { full, far });
     }
-    const made = yield* weld(geometry, keep);
-    if (made === geometry) continue;
-    for (const m of meshes) m.geometry = made ?? nothing;
-    if (tally) tally.saved += geometry.attributes.position.count - (made?.attributes.position.count ?? 0);
     yield;
   }
 }

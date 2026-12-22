@@ -7,6 +7,7 @@
 // any other way, drops out of its batch and is drawn by itself again.
 
 import * as THREE from 'three';
+import { lods } from './weld.ts';
 
 /** Meshes with more triangles than this are left alone: one draw call for that much is cheap, and a second copy of it is not. */
 const MAX_TRIS = 5000;
@@ -129,7 +130,7 @@ function tierFor(mesh: THREE.Mesh, t: THREE.Texture): number | null {
 /** What a mesh needs to go into a batch, and what it must share with the others there; null for a mesh that stays by itself. */
 function candidate(o: THREE.Object3D): { key: string; c: Candidate } | null {
   const mesh = o as THREE.Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
-  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.userData.small || mesh.children.some((c) => !c.userData.small) || mesh.layers.mask !== 1) return null;
+  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.children.length || mesh.layers.mask !== 1) return null;
   const m = mesh.material as THREE.MeshStandardMaterial;
   if (Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.transparent || m.opacity !== 1 || m.alphaTest !== 0 || !m.visible || m.wireframe) return null;
   if (m.blending !== THREE.NormalBlending || !m.colorWrite || !m.depthWrite || !m.depthTest || m.clippingPlanes) return null;
@@ -439,7 +440,8 @@ export class FarBatch {
   /** Still the mesh that was copied? */
   private unchanged(s: Source): boolean {
     const { mesh, material, geometry } = s;
-    if (!mesh.parent || mesh.material !== material || mesh.geometry !== geometry || material.map !== s.map || material.emissiveMap !== s.glow) return false;
+    // (a district's smaller size is the same mesh without its small parts: the copy, made of the full one, still stands for it)
+    if (!mesh.parent || mesh.material !== material || (mesh.geometry !== geometry && mesh.geometry !== lods.get(mesh)?.far) || material.map !== s.map || material.emissiveMap !== s.glow) return false;
     if (material.version !== s.materialVersion || attributeVersion(geometry.attributes.position) !== s.positionVersion || attributeVersion(geometry.attributes.color) !== s.colorVersion) return false;
     if ((s.map && !sameTexture(s.map, s.mapState)) || (s.glow && !sameTexture(s.glow, s.glowState))) return false;
     const e = mesh.matrixWorld.elements;
