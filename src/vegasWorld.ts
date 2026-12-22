@@ -24,6 +24,7 @@ import { applyWeatherLight, applyWeatherSky, REDUCED_MOTION, Weather } from './w
 import { WeatherFx } from './world/weatherFx';
 import { setWeatherSound, thunder } from './world/weatherSound';
 import { setGroundWeather } from './world/groundDetail';
+import { CITY_GLOW } from './world/nightGround';
 import { setCarRain } from './world/carRain';
 import { buildGarageFloods, updateGarageFloods } from './world/garageFlood';
 import { setWaterRain } from './world/waterSurface';
@@ -269,6 +270,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
+  // made at the start so no material is compiled again at dusk; a directional light's own place is straight above its target
+  const cityGlow = trueSize ? new THREE.DirectionalLight(CITY_GLOW.color, 0) : null;
+  if (cityGlow) scene.add(cityGlow);
 
   // ---- Build the Strip ----
   const strip = real ? buildRealStreets(b) : buildStrip(b, DEUCE_STOPS);
@@ -417,6 +421,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       hemi.color.lerp(tmpC.setHex(0xffd6a6), 0.55 * indoor);
       hemi.groundColor.lerp(tmpC.setHex(0x5a3424), 0.5 * indoor);
     }
+    if (cityGlow) cityGlow.intensity = CITY_GLOW.night * night * (1 - indoor);
     const glow = Math.max(night, 0.85 * indoor);
     for (const nm of b.nightMaterials) nm.mat.emissiveIntensity = THREE.MathUtils.lerp(nm.day, nm.night, glow);
     for (const l of b.lights) l.light.intensity = THREE.MathUtils.lerp(l.day, l.night, night);

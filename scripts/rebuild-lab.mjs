@@ -5,7 +5,9 @@
 //
 //   bun run build:check && node scripts/rebuild-lab.mjs --flag=s1 --views=checks/rebuild-lab/s1.json [--out=lab-out] [--only=id,id] [--shard=i/n] [--gpu]
 //
-// A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, maxCalls? }: world metres (x east, y up, z south), fov = vertical degrees.
+// A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, maxCalls?, ground? }: world metres (x east, y up, z south), fov = vertical
+// degrees. `ground: [low, high]` holds the mean brightness (0 to 255) of the ground ahead, the middle of the lower part of the picture. A view file
+// may name what else its page is opened with: { "search": "map=real", "views": [...] }.
 // Not part of the Game check: its own page load, so the check's numbers never include it.
 import fs from 'node:fs';
 import http from 'node:http';
@@ -76,14 +78,29 @@ export async function openRebuildLab({ flag, gpu = false, root = process.cwd(), 
         g.advance(0.6);
         const b = g.bench(2);
         const data = g.snap(quality);
+        let ground;
+        if (v.ground) {
+          const img = new Image();
+          img.src = data;
+          await img.decode();
+          const c = document.createElement('canvas');
+          c.width = img.width;
+          c.height = img.height;
+          const x = c.getContext('2d');
+          x.drawImage(img, 0, 0);
+          const px = x.getImageData(img.width * 0.3, img.height * 0.65, img.width * 0.4, img.height * 0.3).data;
+          let sum = 0;
+          for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+          ground = Math.round(sum / (px.length / 4));
+        }
         // what each loaded district's people and cars drew on the last frame (world/districtLife.ts keeps it in the mount's userData)
         const life = {};
         for (const o of g.scene.children) if (o.name?.startsWith('district:') && o.userData.life) life[o.name.slice(9)] = { ...o.userData.life };
-        return { data, calls: b.calls, tris: b.tris, loaded: s.stats().loaded, life };
+        return { data, ground, calls: b.calls, tris: b.tris, loaded: s.stats().loaded, life };
       },
       { v, quality },
     );
-    return { jpg: Buffer.from(r.data.split(',')[1], 'base64'), calls: r.calls, tris: r.tris, loaded: r.loaded, life: r.life };
+    return { jpg: Buffer.from(r.data.split(',')[1], 'base64'), calls: r.calls, tris: r.tris, loaded: r.loaded, life: r.life, ground: r.ground };
   };
   return {
     page,
@@ -105,10 +122,11 @@ async function main() {
   const viewsFile = path.resolve(arg('views') ?? `checks/rebuild-lab/${flag}.json`);
   const only = arg('only')?.split(',');
   const part = parseShard(arg('shard'));
-  const views = shardViews(JSON.parse(fs.readFileSync(viewsFile, 'utf8')).views.filter((v) => !only || only.includes(v.id)), part);
+  const set = JSON.parse(fs.readFileSync(viewsFile, 'utf8'));
+  const views = shardViews(set.views.filter((v) => !only || only.includes(v.id)), part);
   fs.mkdirSync(out, { recursive: true });
   const life = arg('life'); // on (default) | off | stress: the people and cars of the district (world/districtLife.ts)
-  const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: life ? `life=${life}` : '' });
+  const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: [set.search, life ? `life=${life}` : ''].filter(Boolean).join('&') });
   const failures = [];
   const rows = [];
   try {
@@ -118,7 +136,9 @@ async function main() {
       fs.writeFileSync(path.join(out, `${v.id}.jpg`), r.jpg);
       const over = v.maxCalls && r.calls > v.maxCalls * 1.03;
       if (over) failures.push(`${v.id}: ${r.calls} draw calls, budget ${v.maxCalls} (+3 %)`);
-      rows.push({ id: v.id, calls: r.calls, tris: r.tris, loaded: r.loaded, ms: Date.now() - t0, life: r.life });
+      if (v.ground && !(r.ground >= v.ground[0] && r.ground <= v.ground[1])) failures.push(`${v.id}: the ground reads ${r.ground} of 255, wanted ${v.ground[0]} to ${v.ground[1]}`);
+      if (v.ground) console.log(`    ground ${v.id}: ${r.ground} of 255`);
+      rows.push({ id: v.id, ground: r.ground, calls: r.calls, tris: r.tris, loaded: r.loaded, ms: Date.now() - t0, life: r.life });
       console.log(`${v.id}: ${r.calls} calls, ${(r.tris / 1e6).toFixed(2)} M triangles, loaded ${r.loaded.join(' ')}${over ? '  OVER BUDGET' : ''}`);
       for (const [d, l] of Object.entries(r.life ?? {})) if (l.walkers + l.cars > 0) console.log(`    life ${d}: ${l.walkers} people + ${l.cars} cars drawn (of ${l.walkerSlots} + ${l.carSlots} slots): ${l.calls} calls, ${(l.tris / 1e3).toFixed(0)} k triangles, ${l.ms.toFixed(2)} ms`);
     }
