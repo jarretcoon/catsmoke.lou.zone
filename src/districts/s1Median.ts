@@ -44,7 +44,7 @@ export function medianLawns(palms: readonly Palm[], spacing = 16): Lawn[] {
 }
 
 /** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side). */
-export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = []): Palm[] {
+export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = [], free: (x: number, z: number) => boolean = () => true): Palm[] {
   const out: Palm[] = [];
   const bands = d.parts.filter((p) => p.material === 'median').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const p of bands) {
@@ -63,9 +63,14 @@ export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: 
         const f = (next - run) / len;
         const w0 = Math.hypot(v[i * 6] - v[i * 6 + 3], v[i * 6 + 2] - v[i * 6 + 5]);
         const w1 = Math.hypot(v[(i + 1) * 6] - v[(i + 1) * 6 + 3], v[(i + 1) * 6 + 2] - v[(i + 1) * 6 + 5]);
-        const px = ax + (bx - ax) * f;
-        const pz = az + (bz - az) * f;
-        if (w0 + (w1 - w0) * f >= minWidth && !keepOut.some((r) => px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1)) {
+        const mx = ax + (bx - ax) * f;
+        const mz = az + (bz - az) * f;
+        const width = w0 + (w1 - w0) * f;
+        // the middle of the band; where another carriageway lies over that, to one side on what is left of the median, or no palm
+        const off = width >= minWidth ? [0, 1, -1, 2, -2].find((o) => Math.abs(o) <= width / 2 - 1 && free(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o)) : undefined;
+        const px = mx - ((bz - az) / len) * (off ?? 0);
+        const pz = mz + ((bx - ax) / len) * (off ?? 0);
+        if (off !== undefined && !keepOut.some((r) => px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1)) {
           const seed = hash32(`${p.id}#${k}`);
           out.push({ x: px, z: pz, h: 8 + ((seed >>> 8) % 400) / 100, seed: seed % 1000, tx: (bx - ax) / len, tz: (bz - az) / len });
         }

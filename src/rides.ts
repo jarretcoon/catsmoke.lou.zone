@@ -35,6 +35,9 @@ export interface Rideable {
    * car this returns (null = not now). The Deuce has its own path in main.ts.
    */
   takeWheel?(): import('./world/strip').TrafficCar | null;
+  /** A long ride [C] can cut short (src/realMap/rideSkip.ts): where it would let him out, or null for now; and what ends it as if it had got there. */
+  skipTo?(): { name: string; x: number; z: number } | null;
+  arrive?(): void;
   /** What the toast says when the cat gets out (read after onExit; e.g. the fare). */
   exitMessage?(): string | undefined;
   /** Live status line while riding (e.g. the next Deuce stop). */
@@ -44,6 +47,8 @@ export interface Rideable {
    * or a car to steal wins over it, and it doesn't count as a ride (no bus bell, no "Boarded").
    */
   casual?: boolean;
+  /** A seat for a show: [F] takes it (and gives it up), as well as [G]. */
+  byF?: boolean;
   /** How Lou sits: on his haunches, or stretched out on his side (a lounger). */
   pose?: 'sit' | 'lounge';
   /** Walking off, or jumping, stands him up (once the keys he boarded with are let go). */

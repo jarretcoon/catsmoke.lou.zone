@@ -96,6 +96,16 @@ body {
   z-index: 5;
 }
 
+/* Skipping a ride (src/realMap/rideSkip.ts): dark over the world, under the HUD */
+.ride-dark {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+
 .hud-left {
   display: flex;
   flex-direction: column;

@@ -263,6 +263,12 @@ export function installRealRides(h: RideshareHooks, drivers: readonly RideDriver
       exitPoint: (out) => local(-2.7, 0.3, 0, out),
       canBoard: () => (mine() && job!.phase === 'waiting' ? { ok: true } : { ok: false, reason: 'That ride isn’t yours.' }),
       onBoard: start,
+      skipTo: () => (mine() && job!.phase === 'riding' ? RIDE_PLACES[job!.dest] : null),
+      arrive() {
+        if (!mine()) return;
+        job!.phase = 'dropping'; // as if it stood there: the whole fare
+        job!.t = 0;
+      },
       onExit: finish,
       exitMessage: () => last,
       wantsExit: () => mine() && job!.phase === 'dropping' && job!.t > 0.6,
@@ -270,7 +276,7 @@ export function installRealRides(h: RideshareHooks, drivers: readonly RideDriver
         if (!mine()) return '';
         return `Press [G] to hop in the back of ${r.driver ? `${r.driver.name}’s ${r.desc}` : 'your Waymo'} → ${RIDE_PLACES[job!.dest].name}  ·  [Tab] another place`;
       },
-      ridingPrompt: r.driver ? `Riding with ${r.driver.name} — [G] hop out` : 'Riding in a Waymo, nobody at the wheel — [G] hop out',
+      ridingPrompt: r.driver ? `Riding with ${r.driver.name} — [C] skip the ride • [G] hop out` : 'Riding in a Waymo, nobody at the wheel — [C] skip the ride • [G] hop out',
       status() {
         if (!mine()) return '';
         const to = RIDE_PLACES[job!.dest].name;
