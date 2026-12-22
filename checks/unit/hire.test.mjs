@@ -2,6 +2,8 @@
 // and goes its way when it is let go.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { RIDE_PLACES } from '../../src/realMap/ridePlaces.ts';
+import { curbsNear } from '../../src/streaming/laneRoute.ts';
 import { makeSim, netRound } from './lib/traffic-run.mjs';
 
 const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
@@ -39,3 +41,10 @@ for (const [name, x, z, to, seed] of [['Bellagio', -26, 450, [-10, -300], 3], ['
     for (let i = 0; i < 9000 && sim.state[c]; i++) sim.step(x, z);
     assert.equal(sim.state[c], 0, 'it has gone its way');
   });
+
+test('every place on the list has a curb where a car can let him out', () => {
+  for (const p of RIDE_PLACES) {
+    const curb = curbsNear(netRound(p.x, p.z, 300), p.x, p.z, 110)[0];
+    assert.ok(curb && curb.d < 90, `${p.name}: ${curb ? `the nearest counts as ${curb.d.toFixed(0)} m` : 'none'}`);
+  }
+});

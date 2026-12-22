@@ -22,7 +22,7 @@ import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
 import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
-import { BUS_AWAY, trafficCalls } from './trafficCalls';
+import { BUS_AWAY, HIRES, trafficCalls } from './trafficCalls';
 
 const CAR_YELLOW = 0xf2c230;
 /** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */
@@ -97,7 +97,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const cars = mode === 'stress' ? CAP_STRESS : CAP;
   // the Deuce's buses are the simulation's last slots: meshes of their own (src/realMap/deuce.ts), no far cars
   const buses = trafficCalls.buses;
-  const cap = cars + buses.length;
+  const cap = cars + HIRES + buses.length;
+  const hired = new Array<THREE.Object3D | null>(HIRES).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts)
   const kinds = kit.paint.length;
   const tiles = new Map<string, Tile>();
   const net = createLaneNet();
@@ -193,9 +194,10 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     radius: mode === 'stress' ? 1e5 : TRAFFIC_R,
     seed: 11,
     buses: buses.length,
+    hire: HIRES,
     stops: trafficCalls.stops,
     signal: signalState,
-    halfOf: (c) => far[c].halfLen - 0.3,
+    halfOf: (c) => far[c].halfLen - 0.3, // the cars; the simulation knows the others
     seen(x, z) {
       ball.center.set(x, 1, z);
       return viewer.frustum.intersectsSphere(ball);
@@ -205,6 +207,44 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const sim = createTrafficSim(net, rules);
 
   group.userData.sim = sim; // for the lab and the probes
+
+  trafficCalls.hire = {
+    send(x, z, mesh) {
+      for (let i = 0; i < HIRES; i++) {
+        if (sim.state[sim.hire0 + i]) continue;
+        const at = sim.send(sim.hire0 + i, x, z);
+        if (at) hired[i] = mesh;
+        return at && { slot: i, ...at };
+      }
+      return null;
+    },
+    guide: (i, x, z) => sim.guide(sim.hire0 + i, x, z),
+    toGo: (i) => sim.toGo(sim.hire0 + i),
+    speed: (i) => sim.v[sim.hire0 + i],
+    on: (i) => sim.state[sim.hire0 + i] === 1,
+    there: (i) => sim.atStop[sim.hire0 + i] >= 0,
+    letGo: (i) => sim.letGo(sim.hire0 + i),
+    taken(i) {
+      hired[i] = null;
+      sim.take(sim.hire0 + i);
+      sim.release(sim.hire0 + i);
+    },
+  };
+  const drawHired = (t: number): void => {
+    for (let i = 0; i < HIRES; i++) {
+      const c = sim.hire0 + i;
+      const mesh = hired[i];
+      if (!mesh) continue;
+      if (sim.state[c] !== 1) {
+        hired[i] = null;
+        continue;
+      }
+      sim.pose(c, sim.v[c] * Math.max(0, t - sim.now), pose);
+      if (sim.now - sim.born[c] < 0.1) mesh.visible = true;
+      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+    }
+  };
 
   /** Lou, the car he drives and the cars left standing: what the traffic has to mind. */
   const setObstacles = (): void => {
@@ -300,7 +340,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const readBuses = (): void => {
     for (let i = 0; i < buses.length; i++) {
       const bus = buses[i];
-      const c = cars + i;
+      const c = sim.bus0 + i;
       if (bus.driven) {
         if (sim.state[c] === 1) sim.take(c);
       } else if (sim.state[c] === 2) sim.release(c); // he left it, and it is gone: one drives in again, out of sight
@@ -316,7 +356,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     busT = t;
     for (let i = 0; i < buses.length; i++) {
       const bus = buses[i];
-      const c = cars + i;
+      const c = sim.bus0 + i;
       if (bus.driven) {
         if (bus.door) bus.door.visible = false;
         continue;
@@ -428,6 +468,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       for (const x of own) x.dispose();
       unlist();
       if (live?.sim === sim) live = null;
+      trafficCalls.hire = null;
     },
     tick(t, night, id) {
       const mine = tiles.get(id)!;
@@ -466,6 +507,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       camZ = cz;
       draw(t, night);
       drawBuses(t);
+      drawHired(t);
       mine.stats.carCalls = drawn.calls;
       mine.stats.carTris = drawn.tris;
       mine.stats.carMs = clock() - t0;

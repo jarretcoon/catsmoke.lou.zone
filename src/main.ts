@@ -1544,7 +1544,8 @@ function nearestDeuceStop() {
 }
 
 /** Is (x, z) over a bus's floor, `hw` metres to each side of its middle? */
-function overDeuce(bus: (typeof world.deuceBuses)[number], x: number, z: number, hw: number): boolean {
+const REAL_MAP = isRealMap(location.search);
+function overDeuce(bus: { mesh: THREE.Object3D; halfLen: number }, x: number, z: number, hw: number): boolean {
   const dx = x - bus.mesh.position.x;
   const dz = z - bus.mesh.position.z;
   const s = Math.sin(bus.mesh.rotation.y);
@@ -2461,7 +2462,8 @@ function vehicleBumps(): void {
   for (const car of world.trafficVehicles) {
     const along = car.axis === 'z' ? Math.abs(p.z - car.mesh.position.z) : Math.abs(p.x - car.mesh.position.x);
     const across = car.axis === 'z' ? Math.abs(p.x - car.mesh.position.x) : Math.abs(p.z - car.mesh.position.z);
-    if (p.y < 1.8 && across < 1.2 && along < car.halfLen && car.speed > 1 && !rag.active) {
+    // the true-size Strip runs aslant for half its length: there the car's own box counts
+    if (p.y < 1.8 && (REAL_MAP ? overDeuce(car, p.x, p.z, 1.2) : across < 1.2 && along < car.halfLen) && car.speed > 1 && !rag.active) {
       const side = car.axis === 'z' ? Math.sign(p.x - car.laneX || 1) : Math.sign(p.z - car.laneX || 1);
       const fwd = car.dir * car.speed * 0.9;
       if (car.speed > 5) {
