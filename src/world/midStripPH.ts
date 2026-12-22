@@ -30,7 +30,8 @@ const flank = { facing: 'north' as const, plane: FLANK_Z, d: 0.6, h: 5.8, ground
 /** Common to Harmon Corner and the Miracle Mile (ground floor only: the glass above stays). */
 const harmon = { facing: 'south' as const, plane: HC_Z, d: 1.0, h: 5.1, groundH: 3.6, signH: 0.8 };
 
-const FRONTS: SFront[] = [
+/** Exported for the mall's inside on the true-size map (src/districts/insideMiracleMile.district.ts). */
+export const FRONTS: SFront[] = [
   // ---- Planet Hollywood's Strip face, between Paris Dr and P.F. Chang's
   { id: 'earl', facing: 'west', plane: PH_X, a0: 116.4, a1: 123.6, d: 0.6, h: 5.2, groundH: 3.6, wall: 0x5a1a22, trim: 0xe8dcc0, sign: sg('Earl of Sandwich', '#f4e8d0', '#7a1f2b', 'serif', { look: 'channel', border: '#d8b050', sub: 'HOT SANDWICHES • SINCE 1762', w: 512, h: 160 }), signH: 1.0, win: 'cafe', style: 'stone', awning: 'awn:red', shop: { kind: 'store', catalog: 'earl-of-sandwich', label: 'Earl of Sandwich (Planet Hollywood)', hint: 'hot sandwiches, the Original 1762' } },
   // ---- Paris Dr flank (faces north)
