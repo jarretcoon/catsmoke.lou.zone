@@ -1,19 +1,17 @@
 // Fly LINQ: the landing by the High Roller, the riders on the wires, and the ride itself. The tower at the Strip end is in heroLinqFront.ts.
 import * as THREE from 'three';
 import type { Rideable } from '../rides.ts';
-import { finish, X, Z } from './heroLinqKit.ts';
+import { finish, paint, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
-import { FLY } from './heroLinqPlan.ts';
+import { FLY, lineAt } from './heroLinqPlan.ts';
 
-const zMid = (FLY.z0 + FLY.z1) / 2;
 /** How far under its wire a rider hangs. */
 const HANG = 1.15;
 
 /** A point of wire `i`, t 0 at the tower and 1 at the landing; district-local. */
 export function wireAt(i: number, t: number, out = new THREE.Vector3()): THREE.Vector3 {
-  const off = (i - (FLY.lines - 1) / 2) * 1.05;
-  const [y0, y1] = [FLY.deck + 3.2, FLY.land.y + 3.2];
-  return out.set(X(FLY.x1 + (FLY.land.x - FLY.x1) * t), y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * 3.4, Z(zMid + (FLY.land.z - zMid) * t + off));
+  const [x, y, z] = lineAt(i, t);
+  return out.set(X(x), y, Z(z));
 }
 
 export function buildZip(q: LinqKit): void {
@@ -31,9 +29,12 @@ export function buildZip(q: LinqKit): void {
     }
   }
   k.box(mat.plain, 0x8e949c, mx, y - 0.1, mz, x1 - x0 + 0.8, 0.2, z1 - z0 + 0.8);
+  // (none across the front, where the High Roller's sign is to be read)
   for (const h of [4.2, 8.3, y - 0.3, y + 4.9]) {
-    for (const pz of [z0, z1]) k.box(mat.violet, steel, mx, h, pz, x1 - x0, 0.26, 0.26);
-    for (const px of [x0, x1]) k.box(mat.violet, steel, px, h, mz, 0.26, 0.26, z1 - z0);
+    if (h > 9) for (const pz of [z0, z1]) k.box(mat.violet, steel, mx, h, pz, x1 - x0, 0.26, 0.26);
+    // the lower ones stop at the High Roller's brick front, which the landing's south half stands over
+    const south = h < 9 ? Z(-309.2) : z1;
+    for (const px of [x0, x1]) k.box(mat.violet, steel, px, h, (z0 + south) / 2, 0.26, 0.26, south - z0);
   }
   k.box(mat.plain, 0xd8dce2, mx, y + 5.1, mz, x1 - x0 + 2, 0.2, z1 - z0 + 1.4);
   for (const h of [0.55, 1.1]) {
@@ -49,7 +50,7 @@ export function buildZip(q: LinqKit): void {
   const wires = [0, 2, 3, 6, 8];
   const body = new THREE.CapsuleGeometry(0.22, 0.75, 3, 7);
   body.rotateZ(Math.PI / 2);
-  const riders = new THREE.InstancedMesh(b.res.geometry(body), b.res.material(new THREE.MeshStandardMaterial({ roughness: 0.75 })), wires.length);
+  const riders = new THREE.InstancedMesh(b.res.geometry(body), paint(b, { roughness: 0.75 }), wires.length);
   riders.userData.dynamic = true;
   riders.frustumCulled = false;
   const color = new THREE.Color();

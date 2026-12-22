@@ -12,3 +12,7 @@ export const CASINO_ID = 'way/115771295';
 export const SOUTH_ROW_ID = 'way/402543935';
 export const NORTH_ROW_ID = 'way/402543936';
 export const CHAYO_ID = 'way/402543937';
+/** The High Roller's concrete hall, the shade roof north of it, and the shelter before its brick front (the zipline's landing stands there). */
+export const HALL_ID = 'way/1424252908';
+export const SHADE_ID = 'way/402543934';
+export const SHELTER_ID = 'way/1424252911';
