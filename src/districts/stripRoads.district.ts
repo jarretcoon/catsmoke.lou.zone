@@ -29,7 +29,8 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
-import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { signalLamps } from './signalLamps.ts';
+import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
 import { crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
@@ -112,7 +113,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
   const near = localChunks(tile, sets);
   const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 })));
-  const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz)] };
+  const roads = { ...standing, entities: [...standing.entities, ...curbLamps(spots, cx, cz), ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
