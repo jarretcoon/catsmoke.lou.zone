@@ -21,6 +21,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
   { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
   { inside: 'inside-innout-deanmartin', x: -874.75, z: 1505.95, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
+  { inside: 'inside-sphere', x: 924.2, z: -771.1, glyph: '🔮', color: '#7fc4ff', name: 'Sphere entry' },
   { inside: 'inside-luxor', x: -171, z: 2156, glyph: '🎰', color: '#ffd24d', name: 'Luxor door' },
   { inside: 'inside-nyny', x: -82.5, z: 1413, glyph: '🎰', color: '#ffd24d', name: 'New York-New York door' },
   { inside: 'inside-mgm', x: 14, z: 1457.5, glyph: '🎰', color: '#ffd24d', name: 'MGM Grand door' },
