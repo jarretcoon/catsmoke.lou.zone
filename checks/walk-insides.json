@@ -2,6 +2,9 @@
   "note": "One line per inside of the real-size map (src/gameplay/insides.ts): Lou walks it with real keys, does one thing there and walks out again. from: outside, facing the door. path: the points he walks, the last one where he uses something. play: slots, roulette, blackjack or craps; buy: the first thing a shop sells that he can pay for. sit: a point next to a seat he tries on the way. Run: node scripts/walk-insides.mjs [id ...] (scripts/walk-insides.mjs says how).",
   "walks": [
     { "id": "inside-bellagio", "from": [-240, 323.4], "path": [[-262, 321], [-268, 325], [-287, 325], [-294, 319.4], [-299, 319.4], [-306, 321.7], [-315, 321]], "sit": [-315, 321], "play": "slots" },
-    { "id": "inside-abc-miracle-mile", "from": [15, 633], "path": [[24.5, 633], [27, 636], [31, 640]], "buy": true }
+    { "id": "inside-abc-miracle-mile", "from": [15, 633], "path": [[24.5, 633], [27, 636], [31, 640]], "buy": true },
+    { "id": "inside-luxor", "from": [-163, 2156], "path": [[-172, 2156], [-190, 2156], [-206, 2156], [-206, 2145.5], [-218.5, 2146.2]], "sit": [-218.5, 2147], "play": "slots" },
+    { "id": "inside-nyny", "from": [-72, 1413], "path": [[-84, 1413], [-91, 1413], [-103, 1413]], "sit": [-103, 1413], "play": "roulette" },
+    { "id": "inside-mgm", "from": [12, 1455.6], "path": [[22, 1455.6], [27, 1455.6]], "sit": [60, 1455], "play": "craps" }
   ]
 }
