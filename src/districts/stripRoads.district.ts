@@ -106,7 +106,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   yield 'road lanes'; // (each job here is 20 to 100 ms: a build step runs without a break, so they take one each)
   // a lane of the tile next door comes right up to the border, so what stands here is checked against the shared lanes too (laneClear.ts)
   const own = inALane(life.lanes);
-  const blocked = (x: number, z: number): boolean => own(x, z) || shared.blocks(x, z, 0.1) || underRail(x, z, 11, 1); // (the tram passes over)
+  const blocked = (x: number, z: number): boolean => own(x, z) || shared.blocks(x, z, 0.1) || underRail(x, z, 11, 2.8); // (the tram passes over, and a lamp's arm reaches out from its post)
   // no lamp post or signal mast through a walkway, a stair or a lift, or standing in a lane
   const asMade = roadsOf(tile, sets);
   yield 'road plan';
