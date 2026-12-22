@@ -46,6 +46,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/95223232', // The Signature at MGM Grand Tower II (heroMgm)
   'way/95223231', // The Signature at MGM Grand Tower III (heroMgm)
   'relation/6022477', // The Mansion at MGM Grand (heroMgm)
+  'way/1468590525', // the A's ballpark, half built (heroBallpark)
   'way/27897909', // Showcase, the bottle to Lids (heroShowcase)
   'way/115649937', // Hard Rock Cafe, Ross (heroShowcase)
   'way/115649938', // Target, Burlington (heroShowcase)
