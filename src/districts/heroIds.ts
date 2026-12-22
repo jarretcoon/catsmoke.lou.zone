@@ -144,4 +144,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/135332958', // Circus Circus north annex (heroCircus)
   'way/135448016', // The Adventuredome (heroCircus)
   'way/180250495', // Slots-A-Fun (heroCircus)
+  'way/135453935', // Sahara Las Vegas (heroSahara)
+  'way/276426484', // Sahara Alexandria Tower (heroSahara)
+  'way/543642782', // Sahara south block (heroSahara)
+  'way/395428060', // Sahara bridge over Paradise Road (heroSahara)
 ]);
