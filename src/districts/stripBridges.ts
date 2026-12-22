@@ -269,9 +269,9 @@ const FLAMINGO: BridgeSet = {
     { from: [7.2, 87.4], to: [7.2, 74.6], kind: 'escalator', width: 1.4 },
     { from: [-62, 90], to: [-62, 74.6], kind: 'stairs', width: 2.6 }, // added: the walkway goes on into Bellagio here
     // under the Vanderpump's upper floors (heroCromwell's GROUND), with room to walk past behind them
-    { from: [23.4, 2.55], to: [39, 2.55], kind: 'escalator', width: 1.25 },
-    { from: [23.4, 3.93], to: [39, 3.93], kind: 'stairs', width: 1.3 },
-    { from: [23.4, 5.3], to: [39, 5.3], kind: 'escalator', width: 1.25 },
+    { from: [23.4, 2.35], to: [39, 2.35], kind: 'escalator', width: 1.25 },
+    { from: [23.4, 3.71], to: [39, 3.71], kind: 'stairs', width: 1.3 },
+    { from: [23.4, 5.07], to: [39, 5.07], kind: 'escalator', width: 1.25 },
     { from: [25, 44.8], to: [40.2, 44.8], kind: 'stairs', width: 2.4 },
     { from: [-81, 0.6], to: [-94.4, 0.6], kind: 'escalator', width: 1.5 },
     { from: [-81, 2.9], to: [-94.4, 2.9], kind: 'stairs', width: 1.8 },
