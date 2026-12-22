@@ -1,0 +1,14 @@
+{ "_note": "Treasure Island at true size (src/districts/heroTreasureIsland.district.ts) for scripts/rebuild-lab.mjs: run with --flag=strip and ?map=real. World metres (x east, y up, z south).", "views": [
+  {"id":"ti-front-day","time":"day","at":[330,30,-985],"look":[95,55,-1085],"fov":58},
+  {"id":"ti-front-night","time":"night","at":[330,30,-985],"look":[95,55,-1085],"fov":58},
+  {"id":"ti-strip-day","time":"day","at":[255,8,-985],"look":[80,60,-1085],"fov":70},
+  {"id":"ti-strip-night","time":"night","at":[255,8,-985],"look":[80,60,-1085],"fov":70},
+  {"id":"ti-cove-day","time":"day","at":[300,14,-1085],"look":[170,30,-1110],"fov":66},
+  {"id":"ti-cove-night","time":"night","at":[300,14,-1085],"look":[170,30,-1110],"fov":66},
+  {"id":"ti-half-mile-day","time":"day","at":[640,60,-1520],"look":[80,60,-1085],"fov":40},
+  {"id":"ti-half-mile-night","time":"night","at":[640,60,-1520],"look":[80,60,-1085],"fov":40},
+  {"id":"ti-aerial-day","time":"day","at":[320,230,-860],"look":[70,30,-1085],"fov":48},
+  {"id":"ti-aerial-night","time":"night","at":[320,230,-860],"look":[70,30,-1085],"fov":48},
+  {"id":"ti-name-day","time":"day","at":[260,75,-1085],"look":[100,100,-1085],"fov":58},
+  {"id":"ti-name-night","time":"night","at":[260,75,-1085],"look":[100,100,-1085],"fov":58}
+] }

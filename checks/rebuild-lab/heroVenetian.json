@@ -1,0 +1,12 @@
+{
+  "_note": "The Venetian and Palazzo at true size (src/districts/heroVenetian*.ts). World metres (x east, y up, z south). front = from the north-west across the Boulevard, as the reference photo was taken. The old compressed map still covers this ground until ?map=real.",
+  "views": [
+    {"id":"venetian-front-day","time":"day","at":[20,24,-900],"look":[190,40,-740],"fov":62},
+    {"id":"venetian-front-night","time":"night","at":[20,24,-900],"look":[190,40,-740],"fov":62},
+    {"id":"venetian-doges-day","time":"day","at":[108,7,-815],"look":[195,15,-800],"fov":70},
+    {"id":"venetian-campanile-day","time":"day","at":[30,5,-700],"look":[140,42,-750],"fov":70},
+    {"id":"venetian-air-day","time":"day","at":[-160,190,-620],"look":[330,50,-890],"fov":55},
+    {"id":"venetian-half-day","time":"day","at":[-520,45,-1350],"look":[300,70,-850],"fov":32},
+    {"id":"venetian-half-night","time":"night","at":[-520,45,-1350],"look":[300,70,-850],"fov":32}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "_note": "New York-New York at true size (src/districts/heroNyny*.ts). World metres (x east, y up, z south); the statue is at (-78.5, 1509.5). The corner views stand across Tropicana Ave; the half-mile views are about 805 m out.",
+  "views": [
+    {"id":"nyny-corner-day","time":"day","at":[25,14,1590],"look":[-150,62,1420],"fov":62},
+    {"id":"nyny-corner-night","time":"night","at":[25,14,1590],"look":[-150,62,1420],"fov":62},
+    {"id":"nyny-half-day","time":"day","at":[640,40,1400],"look":[-170,80,1410],"fov":24},
+    {"id":"nyny-half-night","time":"night","at":[400,35,850],"look":[-170,80,1420],"fov":26},
+    {"id":"nyny-east-day","time":"day","at":[60,30,1430],"look":[-160,65,1410],"fov":55},
+    {"id":"nyny-east-night","time":"night","at":[60,30,1430],"look":[-160,65,1410],"fov":55},
+    {"id":"nyny-west-sunset","time":"sunset","at":[-640,45,1330],"look":[-190,75,1420],"fov":28},
+    {"id":"nyny-bridge-day","time":"day","at":[-52,3,1316],"look":[-74,9,1372],"fov":66},
+    {"id":"nyny-liberty-day","time":"day","at":[-52,39,1532],"look":[-78.5,40,1509.5],"fov":30}
+  ]
+}

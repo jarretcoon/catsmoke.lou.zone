@@ -1,0 +1,30 @@
+{
+  "_note": "The real Strip blocks (src/districts/stripBlocks.district.ts) for scripts/rebuild-lab.mjs --flag=strip: world metres (x east, y up, z south); the Welcome sign is at (-8, 3644).",
+  "views": [
+    {"id":"sn-from-sign","time":"day","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
+    {"id":"sn-from-sign-night","time":"night","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
+    {"id":"sn-sign-north","time":"day","at":[-14,2.4,3590],"look":[-200,55,2200],"fov":60},
+    {"id":"sn-sign-north-night","time":"night","at":[-14,2.4,3590],"look":[-200,55,2200],"fov":60},
+    {"id":"sn-sign-north-tele","time":"day","at":[-14,2.4,3590],"look":[-230,50,2200],"fov":34},
+    {"id":"sn-mandalay","time":"day","at":[40,2.4,2350],"look":[-190,75,2545],"fov":62},
+    {"id":"sn-mandalay-night","time":"night","at":[40,2.4,2350],"look":[-190,75,2545],"fov":62},
+    {"id":"sn-luxor","time":"day","at":[30,2.4,2010],"look":[-250,55,2170],"fov":66},
+    {"id":"sn-luxor-night","time":"night","at":[30,2.4,2010],"look":[-250,55,2170],"fov":66},
+    {"id":"sn-excalibur","time":"day","at":[10,2.4,1690],"look":[-260,35,1800],"fov":66},
+    {"id":"sn-excalibur-night","time":"night","at":[10,2.4,1690],"look":[-260,35,1800],"fov":66},
+    {"id":"sn-nyny","time":"day","at":[30,2.4,1590],"look":[-190,65,1400],"fov":70},
+    {"id":"sn-nyny-night","time":"night","at":[30,2.4,1590],"look":[-190,65,1400],"fov":70},
+    {"id":"sn-mgm","time":"day","at":[-60,14,1575],"look":[220,40,1330],"fov":70},
+    {"id":"sn-mgm-night","time":"night","at":[-60,14,1575],"look":[220,40,1330],"fov":70},
+    {"id":"sn-parkmgm","time":"day","at":[-20,12,1050],"look":[-310,55,1140],"fov":70},
+    {"id":"sn-parkmgm-night","time":"night","at":[-20,12,1050],"look":[-310,55,1140],"fov":70},
+    {"id":"sn-tmobile","time":"day","at":[-330,6,1290],"look":[-490,20,1350],"fov":75},
+    {"id":"sn-tmobile-night","time":"night","at":[-330,6,1290],"look":[-490,20,1350],"fov":75},
+    {"id":"sn-trop-aerial","time":"day","at":[330,320,2150],"look":[-200,30,1250],"fov":55},
+    {"id":"sn-allegiant","time":"day","at":[-640,60,2860],"look":[-935,30,2690],"fov":60},
+    {"id":"sn-allegiant-night","time":"night","at":[-640,60,2860],"look":[-935,30,2690],"fov":60},
+    {"id":"sn-aerial","time":"day","at":[350,480,3350],"look":[-350,0,2150],"fov":55},
+    {"id":"sn-aerial-mandalay","time":"day","at":[120,180,2880],"look":[-260,30,2400],"fov":60},
+    {"id":"sn-garage-ground","time":"day","at":[-430,12,2760],"look":[-560,8,2560],"fov":66}
+  ]
+}

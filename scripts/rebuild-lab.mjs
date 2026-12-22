@@ -3,7 +3,7 @@
 // with the draw calls and triangles. The look check of a district (REBUILD-PLAN LOOK RULE) is done on these pictures next to the reference photos, by a
 // session that did not build the district.
 //
-//   bun run build:check && node scripts/rebuild-lab.mjs --flag=s1 --views=checks/rebuild-lab/s1.json [--out=lab-out] [--only=id,id] [--gpu]
+//   bun run build:check && node scripts/rebuild-lab.mjs --flag=s1 --views=checks/rebuild-lab/s1.json [--out=lab-out] [--only=id,id] [--shard=i/n] [--gpu]
 //
 // A view: { id, time: day | sunset | night, at: [x, y, z], look: [x, y, z], fov, maxCalls? }: world metres (x east, y up, z south), fov = vertical degrees.
 // Not part of the Game check: its own page load, so the check's numbers never include it.
@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseShard, shardViews } from './check-report.mjs';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json', '.woff2': 'font/woff2', '.wasm': 'application/wasm' };
 
@@ -103,7 +104,8 @@ async function main() {
   const out = path.resolve(arg('out') ?? 'lab-out');
   const viewsFile = path.resolve(arg('views') ?? `checks/rebuild-lab/${flag}.json`);
   const only = arg('only')?.split(',');
-  const views = JSON.parse(fs.readFileSync(viewsFile, 'utf8')).views.filter((v) => !only || only.includes(v.id));
+  const part = parseShard(arg('shard'));
+  const views = shardViews(JSON.parse(fs.readFileSync(viewsFile, 'utf8')).views.filter((v) => !only || only.includes(v.id)), part);
   fs.mkdirSync(out, { recursive: true });
   const life = arg('life'); // on (default) | off | stress: the people and cars of the district (world/districtLife.ts)
   const lab = await openRebuildLab({ flag, gpu: args.includes('--gpu'), extra: life ? `life=${life}` : '' });

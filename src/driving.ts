@@ -8,6 +8,7 @@ import { type DeuceState, STRIP, TrafficCar } from './world/strip';
 import { playerGround } from './world/standOn';
 import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './driveGovernor';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
+import { isRealMap } from './realMap/places.ts';
 
 export interface DriveInput {
   throttle: number; // -1..1
@@ -19,6 +20,8 @@ export interface DriveInput {
 const STEP_UP = 0.85;
 /** Ramp slabs: the nose meets the next step before the wheels do, so a ramp only blocks when it's clearly a wall. */
 const RAMP_UP = 1.75;
+/** `?map=real` (src/realMap/): none of the old map's edges apply, and a car stays where it is left. */
+const REAL = typeof location !== 'undefined' && isRealMap(location.search);
 /** The drivable world: the Strip's ground plus the west bay out to Valley View (Dean Martin Dr, I-15, the bridges). */
 const DRIVE_WEST = -307;
 /** ...and east through the Sphere district's bay (Sands Ave, Manhattan St); walls close the rest of the edge. */
@@ -278,8 +281,10 @@ export class PlayerDriving {
     }
     if (this.impact > 5) crashed = true;
     // Keep inside the map
-    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
-    p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    if (!REAL) {
+      p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
+      p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    }
     this.velocity.set(d.vx, 0, d.vz);
 
     // Ride the ground: climb ramps and decks, fall off edges, and pitch the body to the slope.
@@ -529,7 +534,7 @@ export class PlayerDriving {
         continue;
       }
       const lane = c.homeLane ?? c.laneX;
-      if (!Number.isFinite(lane)) continue;
+      if (REAL || !Number.isFinite(lane)) continue;
       // back at the start of its lane, which has to be beyond the draw distance
       const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
       const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;

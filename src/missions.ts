@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MISSIONS, type MissionCtx, type MissionDef, type MissionEvent, type Step } from './missionDefs';
 import type { MapMarker } from './minimap';
+import { isRealMap } from './realMap/places.ts';
 import type { GameState, MissionSave } from './state';
 import { LEG_STYLE_COMPRESSED, type LegStyle, legLine } from './travel';
 import { beamMaterial } from './world/skyLife';
@@ -60,6 +61,8 @@ export class MissionManager {
   }
 
   private available(): MissionDef[] {
+    // every mission stands at a place of the old map: none in `?map=real`
+    if (typeof location !== 'undefined' && isRealMap(location.search)) return [];
     const done = this.getState().stats.missionsDone;
     return MISSIONS.filter((m) => !done.includes(m.id) && (!m.after || done.includes(m.after)));
   }

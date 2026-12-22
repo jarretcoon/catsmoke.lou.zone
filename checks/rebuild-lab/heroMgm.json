@@ -1,0 +1,13 @@
+{
+  "_note": "MGM Grand at true size (src/districts/heroMgm*.ts). World metres (x east, y up, z south); the lion stands near (39, 1499). The corner views stand across the Tropicana corner, where the reference photos were taken; the half-mile views are about 805 m out.",
+  "views": [
+    {"id":"mgm-corner-day","time":"day","at":[-70,20,1570],"look":[89,29,1449],"fov":44},
+    {"id":"mgm-corner-night","time":"night","at":[-70,20,1570],"look":[89,29,1449],"fov":44},
+    {"id":"mgm-half-day","time":"day","at":[-420,30,1990],"look":[180,55,1400],"fov":30},
+    {"id":"mgm-half-night","time":"night","at":[-420,30,1990],"look":[180,55,1400],"fov":30},
+    {"id":"mgm-half-north-night","time":"night","at":[-40,30,620],"look":[200,55,1380],"fov":34},
+    {"id":"mgm-lion-day","time":"day","at":[-2,6,1548],"look":[40,13,1496],"fov":46},
+    {"id":"mgm-sign-day","time":"day","at":[-30,6,1520],"look":[10,45,1444],"fov":72},
+    {"id":"mgm-signature-day","time":"day","at":[300,60,560],"look":[500,70,900],"fov":48}
+  ]
+}

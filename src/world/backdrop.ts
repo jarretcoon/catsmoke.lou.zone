@@ -165,7 +165,7 @@ function valueNoise(seed: number): (x: number) => number {
  * One merged mesh of ridge strips, shaded from baked normals and vertex colours, with aerial haze that
  * follows the fog colour by day and a dark silhouette at night. One draw call for every range.
  */
-function buildMountains(b: WorldBuilder): void {
+export function buildMountains(b: WorldBuilder): void {
   const pos: number[] = [];
   const nor: number[] = [];
   const col: number[] = [];
