@@ -17,6 +17,6 @@
     { "id": "inside-paris", "from": [14, 284], "far": 616, "path": [[48.4, 283.6]], "sit": [48, 283.4], "play": "blackjack" },
     { "id": "inside-horseshoe", "from": [140, 88], "far": 712, "path": [[196, 90.8], [202, 97.2]], "sit": [202.1, 97.2], "play": "slots" },
     { "id": "inside-miracle-mile-shops", "from": [3, 436], "far": 464, "path": [[3.4, 466.4], [5.8, 468.8], [10.2, 512.8], [11, 513.6], [21.4, 519.2]], "buy": true },
-    { "id": "inside-grand-bazaar", "from": [42.4, 121], "far": 780, "path": [[42.4, 120.6], [43.2, 97]], "buy": true }
+    { "id": "inside-grand-bazaar", "from": [42.4, 121], "far": 780, "path": [[42.4, 120.6], [43.2, 93.6]], "buy": true }
   ]
 }
