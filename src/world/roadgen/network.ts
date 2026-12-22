@@ -20,6 +20,8 @@ export interface Net {
   couplet: Map<number, { id: number; gap: number[] }>;
   /** Ways left on the ground because they are ramps that end in mid-air against a through road (see `unlanded`). */
   flat: Set<number>;
+  /** Covered service ways that pass under one of those (at grade they cross it): drawn a hair lower, so the road above is the one seen. */
+  under: Set<number>;
   /** Bridge ways that clear nothing (see `bridgesOverNothing`): the net holds them as plain roads, without the bridge and layer tags. */
   atGrade: Set<number>;
 }
@@ -98,7 +100,8 @@ const boxOf = (w: ChunkWay): number[] => {
  * the same or a higher layer). A viaduct is cut into several ways at the piers, so the test is made on a whole structure: bridge ways that share
  * a node stand or fall together. Only a short structure is judged this way (`LOW_BRIDGE_MAX_M`): of the 200 bridge structures in the south data,
  * 61 of the 62 that clear nothing are 60 m or shorter, and a longer one with nothing under it is more likely a viaduct whose cross street is
- * outside the chunks it was built from than a channel crossing, so it keeps its deck.
+ * outside the chunks it was built from than a channel crossing, so it keeps its deck. A covered service way does not count as something beneath:
+ * it is a resort's way into its own basement (Bellagio Drive's 16 m over one lifted the drive 6.5 m, across the hotel's front door).
  */
 export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
   const bridges = ways.filter(isBridge);
@@ -134,7 +137,7 @@ export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
     const mine = new Set(w.nodes);
     const level = levelOf(w);
     for (const o of ways) {
-      if (o.id === w.id || levelOf(o) >= level || o.nodes.some((n) => mine.has(n)) || !touchesBox(boxes.get(w.id)!, boxes.get(o.id)!)) continue;
+      if (o.id === w.id || isCoveredService(o) || levelOf(o) >= level || o.nodes.some((n) => mine.has(n)) || !touchesBox(boxes.get(w.id)!, boxes.get(o.id)!)) continue;
       if (crossesInPlan(w, o)) {
         spans.add(root);
         break;
@@ -147,6 +150,10 @@ export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
   return out;
 }
 
+const isCoveredService = (w: ChunkWay): boolean => w.cls === 'service' && w.tags.covered === 'yes';
+/** How far under the road it crosses such a way lies, metres. */
+const UNDER_M = 0.006;
+
 const STRUCTURE_TAGS = ['bridge', 'bridge:structure', 'layer'];
 const withoutStructure = (w: ChunkWay): ChunkWay => ({ ...w, tags: Object.fromEntries(Object.entries(w.tags).filter(([k]) => !STRUCTURE_TAGS.includes(k))) });
 
@@ -157,7 +164,8 @@ export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
   const byId = new Map(sorted.map((w) => [w.id, w]));
   const nodeWays = new Map<number, number[]>();
   for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
-  const net: Net = { ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), flat: new Set(), atGrade };
+  const under = new Set(rawWays.filter((o) => isCoveredService(o) && rawWays.some((b) => atGrade.has(b.id) && crossesInPlan(b, o))).map((o) => o.id));
+  const net: Net = { under, ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), flat: new Set(), atGrade };
   solveHeights(net);
   findPairs(net);
   return net;
@@ -317,6 +325,7 @@ function solveHeights(net: Net): void {
 
 /** Heights of a way's own nodes. */
 export const heightsOf = (net: Net, w: ChunkWay): number[] => {
+  if (net.under.has(w.id)) return w.nodes.map(() => -UNDER_M);
   if (net.flat.has(w.id)) return w.nodes.map(() => 0);
   if (isDeck(w)) return w.nodes.map(() => deckHeight(w));
   if (isUnderground(w)) return w.nodes.map(() => -trenchDepth(w));
