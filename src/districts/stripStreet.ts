@@ -1,5 +1,5 @@
 // The street furniture of the true-size Boulevard (MAP-FIRST, 12-21): the dark green bollards with two white bands that line the Strip's curbs, the black
-// rail at the corners that have footbridges (so people use them), green street-name signs on the signal mast arms, and shrubs in the planted medians.
+// rail at the corners that have footbridges (so people use them), the concrete walk behind the curb, green street-name signs on the signal mast arms, and shrubs in the planted medians.
 // Placement is worked out from the generator's own surfaces; all coordinates below are district-local unless they say world.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -17,6 +17,13 @@ export interface CurbSpot {
   z: number;
   ux: number;
   uz: number;
+  /** Unit vector away from the road. */
+  nx: number;
+  nz: number;
+  /** How far the paving reaches behind this point before another road. */
+  w: number;
+  /** A post or a rail stands here (not under a stair, where only the paving goes on). */
+  post: boolean;
   /** Which curb run it belongs to and its place in it: rail panels join neighbours of one run. */
   run: string;
   k: number;
@@ -28,6 +35,8 @@ export const CURB_STEP = 1.2;
 const OUT = 0.45;
 /** Nothing stands where the curb point, or the curb this far before or after it, is on a road: that leaves the mouths of side streets and the corners open. */
 const MOUTH = 2.5;
+/** Widths of paving behind a curb, widest first: the Boulevard's walks are broad. */
+const PAVE = [4.2, 2.8, 1.6];
 /** Curbs this near a footbridge's end have the rail instead of bollards. */
 const RAIL_R = 34;
 
@@ -103,8 +112,14 @@ export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]):
           const f = Math.max(0, (k * CURB_STEP - walked) / run);
           const x = a.x + (c.x - a.x) * f + (a.nx + (c.nx - a.nx) * f) * OUT;
           const z = a.z + (c.z - a.z) * f + (a.nz + (c.nz - a.nz) * f) * OUT;
-          const clear = !onRoad(x, z) && !onRoad(x + ux * MOUTH, z + uz * MOUTH) && !onRoad(x - ux * MOUTH, z - uz * MOUTH) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
-          if (clear) out.push({ x, y: a.y + (c.y - a.y) * f, z, ux, uz, run: `${p.id}|${side}`, k });
+          const clear = !onRoad(x, z) && !onRoad(x + ux * MOUTH, z + uz * MOUTH) && !onRoad(x - ux * MOUTH, z - uz * MOUTH);
+          if (clear) {
+            const nx = a.nx + (c.nx - a.nx) * f;
+            const nz = a.nz + (c.nz - a.nz) * f;
+            const w = PAVE.find((q) => !onRoad(x + nx * (q - OUT), z + nz * (q - OUT)) && !onRoad(x + nx * (q / 2), z + nz * (q / 2))) ?? 0.6;
+            const post = !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+            out.push({ x, y: a.y + (c.y - a.y) * f, z, ux, uz, nx, nz, w, post, run: `${p.id}|${side}`, k });
+          }
           k++;
         }
         walked += run;
@@ -190,7 +205,7 @@ export interface Shrub {
 }
 
 /** Low planting down the median bands, staggered about their middle, never over a carriageway (where two run close, one's median can lie under the other). */
-export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 2.6): Shrub[] {
+export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.6): Shrub[] {
   const out: Shrub[] = [];
   const onCar = roadGrid(d, carriageway);
   for (const p of d.parts) {
@@ -232,10 +247,30 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   const mg = new Merger();
 
   const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
+  // the concrete walk behind the curb, a hair above the road's level (no step for Lou; the generator's curb face makes the lip)
+  const walk = std({ color: 0xb9b0a4, roughness: 0.92 });
+  const at: number[] = [];
+  spots.forEach((s, i) => {
+    const t = spots[i + 1];
+    if (!t || t.run !== s.run || t.k !== s.k + 1) return;
+    const corner = (q: CurbSpot, d: number) => [q.x + q.nx * d, q.y + 0.02, q.z + q.nz * d];
+    const [a, b0, c, e] = [corner(s, -OUT), corner(s, s.w - OUT), corner(t, t.w - OUT), corner(t, -OUT)];
+    // wound so that the face looks up
+    const up = (b0[2] - a[2]) * (c[0] - a[0]) - (b0[0] - a[0]) * (c[2] - a[2]) > 0;
+    at.push(...(up ? [...a, ...b0, ...c, ...a, ...c, ...e] : [...a, ...c, ...b0, ...a, ...e, ...c]));
+  });
+  if (at.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.computeVertexNormals();
+    mg.add(g, walk, false);
+  }
+
   spots.forEach((s, i) => {
     const next = spots[i + 1];
+    if (!s.post) return;
     if (rail[i]) {
-      const joined = next && rail[i + 1] && next.run === s.run && next.k === s.k + 1;
+      const joined = next && next.post && rail[i + 1] && next.run === s.run && next.k === s.k + 1;
       mg.box(iron, s.x, s.y + 0.56, s.z, 0.07, 1.12, 0.07);
       if (!joined) return;
       const dx = next.x - s.x;
