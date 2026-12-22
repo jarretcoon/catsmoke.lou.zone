@@ -1,5 +1,5 @@
 // The Sphere at true size on its real spot (`?district=heroSphere`). The shell, its shows and its base are the ones the Sphere lab
-// renders (src/world/sphere); this file puts them on the map's outline, asks the skin for its fine grey day lattice, adds what
+// renders (src/world/sphere); this file puts them on the map's outline, gives its own dome the fine grey day lattice (heroSphereDay.ts), adds what
 // stands round the foot (heroSphereYard.ts) and makes unloading free it all.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
@@ -9,6 +9,7 @@ import * as R from '../world/realScale.ts';
 import { buildBase } from '../world/sphere/base.ts';
 import { buildSkin } from '../world/sphere/skin.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
+import { fineByDay } from './heroSphereDay.ts';
 import { WALK, YARD_REACH, sphereYard } from './heroSphereYard.ts';
 
 const ID = 'hero-sphere';
@@ -39,7 +40,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   b.zone('Sphere', BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   b.building(CX, CZ, 2 * m(SHELL.R), 2 * m(SHELL.R), '#2b2d33', 'Sphere');
   const skin = buildSkin(b, CX, CZ);
-  (skin.mesh.material as THREE.ShaderMaterial).uniforms.uFine.value = 1;
+  fineByDay(skin.mesh.material as THREE.ShaderMaterial);
   adopt(b, b.scene);
   yield 'skin';
   buildBase(b, CX, CZ);
