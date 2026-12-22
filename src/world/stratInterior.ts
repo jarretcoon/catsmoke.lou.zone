@@ -68,8 +68,8 @@ export function buildStrat(b: WorldBuilder): void {
     }
   });
   f.desk(-83, z1 - 1.9, Math.PI, 9, { body: 0xdde4ea, top: 0x24303c, line: BLUE, back: 0x22303e, shirt: 0xf2f4f6, vest: 0x1a2a44 }, { text: 'THE STRAT', sub: 'HOTEL REGISTRATION', fg: '#f4f8ff', bg: '#14243a', family: 'Arial, Helvetica, sans-serif' });
-  f.shop(-71, z1 - 0.62, Math.PI, 7, 4, 0x8a949e, { text: 'TOWER GIFTS', fg: '#ffffff', bg: '#b0202c' }, 'st-gifts', 'The Tower Gift Shop', 'little towers, a mug, a postcard', 0xe8f2ff, 0xb0202c);
-  f.shop(-61.5, z1 - 0.62, Math.PI, 7, 4, 0x3a4654, { text: 'LATE COUNTER', fg: '#ffd870', bg: '#1a2230', sub: 'BURGERS  •  PIE  •  SHAKES' }, 'st-diner', 'The Late Counter', 'a cheeseburger, a slice of pie', 0xfff0d0, 0xf0c850);
+  f.shop(-71, z1 - 0.62, Math.PI, 7, 4.7, 0x8a949e, { text: 'TOWER GIFTS', fg: '#ffffff', bg: '#b0202c' }, 'st-gifts', 'The Tower Gift Shop', 'little towers, a mug, a postcard', 0xe8f2ff, 0xb0202c);
+  f.food(-61.5, z1 - 0.62, Math.PI, 7, 4, 0x3a4654, { text: 'LATE COUNTER', fg: '#ffd870', bg: '#1a2230', sub: 'BURGERS  •  PIE  •  SHAKES' }, 'st-diner', 'The Late Counter', 'a cheeseburger, a slice of pie', 0xfff0d0, [0xb06a30, 0xf0c850], { shirt: 0xdfe8f2, vest: 0x1a2230 });
   // the sitting corner in the north-west, under the blue circles
   for (const [i, [x, z]] of ([[-90.4, -11], [-90.4, -25]] as Array<[number, number]>).entries()) {
     f.lowTable(x + 1.6, z, 0x24303c, STEEL);

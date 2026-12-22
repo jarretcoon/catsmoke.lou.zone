@@ -7,6 +7,7 @@ import { INSIDES } from '../../src/gameplay/insides.ts';
 import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
+import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
 
 test('only ?map=real turns the true-size map on', () => {
   assert.equal(isRealMap('?map=real'), true);
@@ -110,7 +111,8 @@ test('the door he is led to stays the same half way between two, and is that of 
 
 test('the doors on the map stand at insides that exist, and the place text leads to them', () => {
   for (const d of DOORS) {
-    const b = INSIDES.find((i) => i.id === d.inside)?.bounds;
+    // (the Sphere's inside is no row of insides.ts: a plan of its own, round its axis)
+    const b = d.inside === 'inside-sphere' ? { minX: 955.7 - WALL_OUT, maxX: 955.7 + WALL_OUT, minZ: -704 - WALL_OUT, maxZ: -704 + WALL_OUT } : INSIDES.find((i) => i.id === d.inside)?.bounds;
     assert.ok(b, `${d.inside} is an inside`);
     assert.ok(d.x > b.minX - 2 && d.x < b.maxX + 2 && d.z > b.minZ - 2 && d.z < b.maxZ + 2, `${d.inside}: its door is at it`);
     assert.ok(d.name.length > 3 && d.name.length < 26, d.name);

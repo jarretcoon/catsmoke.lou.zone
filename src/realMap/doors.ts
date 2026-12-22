@@ -23,6 +23,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
   { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, y: 14.4, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
   { inside: 'inside-innout-deanmartin', x: -874.75, z: 1505.95, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
+  { inside: 'inside-sphere', x: 924.2, z: -771.1, glyph: '🔮', color: '#7fc4ff', name: 'Sphere entry' },
   { inside: 'inside-luxor', x: -171, z: 2156, glyph: '🎰', color: '#ffd24d', name: 'Luxor door' },
   { inside: 'inside-nyny', x: -82.5, z: 1413, glyph: '🎰', color: '#ffd24d', name: 'New York-New York door' },
   { inside: 'inside-mgm', x: 14, z: 1457.5, glyph: '🎰', color: '#ffd24d', name: 'MGM Grand door' },
@@ -62,6 +63,8 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-grand-bazaar', x: 42.4, z: 119, glyph: '🛍️', color: '#e58cff', name: 'Grand Bazaar Shops' },
   { inside: 'inside-via-bellagio', x: -64, z: 73.5, glyph: '🛍️', color: '#e58cff', name: 'Via Bellagio' },
   { inside: 'inside-shark-reef', x: -331, z: 2903, glyph: '🦈', color: '#4fd0e0', name: 'Shark Reef door' },
+  { inside: 'inside-flamingo-garden', x: 105.8, z: -274.5, glyph: '🦩', color: '#ff9ecb', name: 'Flamingo garden' },
+  { inside: 'inside-wynn-lake', x: 568, z: -1278.2, glyph: '🍸', color: '#8fd0ff', name: 'Lake of Dreams' },
 ];
 
 /** The markers of the doors that no marker already on the map stands for (a loaded store brings its own). */
