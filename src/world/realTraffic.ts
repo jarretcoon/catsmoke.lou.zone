@@ -12,6 +12,7 @@ import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { BUS_AWAY, HIRES } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
@@ -22,7 +23,7 @@ import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
 import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
-import { BUS_AWAY, HIRES, trafficCalls } from './trafficCalls';
+import { trafficCalls } from './trafficCalls';
 
 const CAR_YELLOW = 0xf2c230;
 /** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */

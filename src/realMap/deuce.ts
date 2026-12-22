@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
 import type { Rideable } from '../rides';
 import type { WorldBuilder } from '../world/builder';
+import { ABOVE_POOLS } from '../world/drawOrder.ts';
 import { deuceBus } from '../world/props';
 import { DEUCE_LIVERY, type DeuceState } from '../world/strip';
 import { BUS_AWAY, trafficCalls } from '../world/trafficCalls';
@@ -55,6 +56,7 @@ export function buildDeuces(b: WorldBuilder): DeuceState[] {
     door.name = 'deuce-door';
     door.visible = false;
     mesh.add(door);
+    mesh.traverse((o) => (o.renderOrder = ABOVE_POOLS)); // over the street lamps' glow (drawOrder.ts)
     mesh.rotation.order = 'YXZ';
     mesh.position.set(BUS_AWAY, 0, BUS_AWAY + i * 100);
     mesh.visible = false;

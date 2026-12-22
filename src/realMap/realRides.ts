@@ -9,6 +9,7 @@ import type { RideService as AppService, RideshareApi, RideshareHooks } from '..
 import { uberFare } from '../travel';
 import { RIDE_PLACES } from './ridePlaces.ts';
 import { INDOOR_ZONE } from '../world/builder';
+import { ABOVE_POOLS } from '../world/drawOrder.ts';
 import { car as buildCar } from '../world/props';
 import type { TrafficCar } from '../world/strip';
 import { trafficCalls } from '../world/trafficCalls';
@@ -128,6 +129,7 @@ export function installRealRides(h: RideshareHooks, drivers: readonly RideDriver
     }
     mesh.rotation.order = 'YXZ';
     mesh.visible = false;
+    mesh.traverse((o) => (o.renderOrder = ABOVE_POOLS)); // over the street lamps' glow (drawOrder.ts)
     h.scene.add(mesh);
     const tc: TrafficCar = {
       mesh, laneX: 0, dir: 1, speed: 0, cruise: 11, halfLen: length / 2 + 0.3, axis: 'z', label: f.service === 'cab' ? 'cab' : f.service === 'waymo' ? 'Waymo' : 'Uber', empty: f.service === 'waymo',
