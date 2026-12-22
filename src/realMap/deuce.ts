@@ -8,7 +8,7 @@ import { ABOVE_POOLS } from '../world/drawOrder.ts';
 import { deuceBus } from '../world/props';
 import { DEUCE_LIVERY, type DeuceState } from '../world/strip';
 import { BUS_AWAY, trafficCalls } from '../world/trafficCalls';
-import { DEUCE_STOPS_REAL } from './deuceStops.ts';
+import { DEUCE_STOPS_REAL, type DeuceStop } from './deuceStops.ts';
 
 /** How many run near Lou at a time. */
 const BUSES = 4;
@@ -88,18 +88,22 @@ export function buildDeuces(b: WorldBuilder): DeuceState[] {
 
 function ride(bus: DeuceState, i: number): Rideable {
   const p = bus.mesh.position;
-  const next = (): string | null => {
-    let best = Infinity;
-    let name: string | null = null;
-    for (const s of DEUCE_STOPS_REAL) {
-      const d = (s.z - p.z) * bus.dir;
-      if (s.side === -bus.dir && d > 6 && d < best) {
-        best = d;
-        name = s.name;
-      }
-    }
-    return name;
+  /** The stop he gets off at with [C]: the next one, or one further on that he picked with [Tab]. */
+  let pick: DeuceStop | null = null;
+  const ahead = (s: DeuceStop): number => (s.side === -bus.dir ? (s.z - p.z) * bus.dir : -1);
+  /** The nearest stop more than `past` metres ahead. */
+  const next = (past = 6): DeuceStop | null => {
+    let best: DeuceStop | null = null;
+    for (const s of DEUCE_STOPS_REAL) if (ahead(s) > past && (!best || ahead(s) < ahead(best))) best = s;
+    return best;
   };
+  const offAt = (): DeuceStop | null => (pick && ahead(pick) > 6 ? pick : next());
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Tab' || !bus.ridden || document.querySelector('dialog[open]')) return;
+    e.preventDefault();
+    const at = offAt();
+    pick = (at && next(ahead(at) + 1)) ?? next();
+  });
   return {
     id: `deuce-${i}`,
     kind: 'deuce',
@@ -112,19 +116,22 @@ function ride(bus: DeuceState, i: number): Rideable {
     exitPoint: (out) => out.set(-(3.3 + bus.swing * 3.5), 0.3, 5).applyAxisAngle(THREE.Object3D.DEFAULT_UP, bus.mesh.rotation.y).add(p),
     canBoard: () => (bus.driven ? { ok: false, reason: 'That Deuce is off its route. Lou parked it.' } : { ok: true }),
     onBoard: () => {
+      pick = null;
       bus.ridden = true;
     },
     onExit: () => {
       bus.ridden = false;
     },
     wantsExit: () => !!bus.ended,
+    skipTo: () => offAt(),
     exitMessage: () => (bus.ended ? 'End of the line. Everybody off, kitty.' : undefined),
     boardPrompt: 'Press [G] to hop on THE DEUCE (metallic-gold double-decker, runs 24/7)',
-    ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [F] take the wheel • [G] hop off',
+    ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [C] skip ahead • [F] take the wheel • [G] hop off',
     status: () => {
       if (bus.stopTimer > 0) return 'Doors open — [G] to hop off here';
       const n = next();
-      return n ? `Next stop: ${n}` : 'Next stop: end of the line';
+      const to = offAt();
+      return n ? `Next stop: ${n.name} • [C] skips to ${to!.name}, [Tab] another stop` : 'Next stop: end of the line';
     },
   };
 }

@@ -21,6 +21,8 @@ export interface HudContext {
   riding: boolean;
   /** Sitting on a bench, lounger or pool edge (a casual seat): the [G] button says "Get up", not "Hop off". */
   seated?: boolean;
+  /** On a ride [C] can cut short. */
+  skip?: boolean;
   driving: boolean;
   eating: boolean;
   vape: boolean;
@@ -414,7 +416,7 @@ export class Hud {
     if (!this.touch) return;
     guardTouchOpen(); // a dialog a button press opens must not close at the finger lift (src/dialogGuard.ts)
     this.quick.hidden = false;
-    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH', use: 'KeyF' };
+    const KEYS: Record<string, string> = { beg: 'KeyB', smoke: 'KeyE', trick: 'VapeTrick', switch: 'KeyV', honk: 'KeyH', use: 'KeyF', skip: 'KeyC' };
     for (const b of this.quick.querySelectorAll<HTMLButtonElement>('button[data-quick]')) {
       const key = KEYS[b.dataset.quick!];
       const hold = key === 'KeyE'; // like holding E: a vape rip charges while the finger is down
@@ -454,6 +456,7 @@ export class Hud {
     show('trick', onFoot && c.vape && c.mod, '✨', c.trick || 'Trick');
     show('switch', onFoot && c.mod, '🔁', c.vape ? 'To cigs' : 'To vape');
     show('honk', c.driving);
+    show('skip', !!c.skip);
     // Sitting at a slot, a bar or a table, the big button is Get up: [F] (play, order) gets its own chip while the seat reaches something
     const f = c.seated && /[F]/.test(c.prompt) ? fAction(c.prompt) : null;
     show('use', !!f, f?.icon, f?.label);
@@ -474,6 +477,7 @@ export class Hud {
       c.prompt === this.ctx.prompt &&
       c.riding === this.ctx.riding &&
       c.seated === this.ctx.seated &&
+      c.skip === this.ctx.skip &&
       c.driving === this.ctx.driving &&
       c.eating === this.ctx.eating &&
       c.vape === this.ctx.vape &&
