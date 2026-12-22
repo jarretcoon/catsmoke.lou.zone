@@ -78,6 +78,20 @@ export function bodyLod(d2: number, nearUsed: number, closeUsed: number): 0 | 1 
   return d2 < NEAR_M * NEAR_M && nearUsed < NEAR_MAX ? 0 : d2 < MID_M * MID_M ? 1 : 2;
 }
 
+/**
+ * The render layer of what is only ever close to the camera (people): the real map's mid pass, which starts past PEOPLE_R, leaves it out
+ * (src/realMap/farView.ts); the game camera and the near pass see it.
+ */
+export const NEAR_ONLY_LAYER = 1;
+/**
+ * Whether a person standing at x, y (their feet), z, `d` metres from the camera, can be on the screen. The margin grows with the distance, so
+ * that a turn of the camera since the frustum was taken (a frame ago) shows no gap at the edge of the picture.
+ */
+export function personInView(frustum: { planes: ReadonlyArray<{ normal: { x: number; y: number; z: number }; constant: number }> }, x: number, y: number, z: number, d: number): boolean {
+  const r = 1.5 + 0.2 * d;
+  for (const { normal, constant } of frustum.planes) if (normal.x * x + normal.y * (y + 0.9) + normal.z * z + constant < -r) return false;
+  return true;
+}
 /** How far from the camera people are drawn at all (m). Past it a path costs one rectangle test a frame. */
 export const PEOPLE_R = 170;
 /** How far from the camera cars drive (world/realTraffic.ts). */

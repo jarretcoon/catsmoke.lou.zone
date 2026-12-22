@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { farBatches } from '../streaming/farBatch.ts';
+import { NEAR_ONLY_LAYER } from '../world/lifeMath.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
 const SPLIT_M = 300;
@@ -74,6 +75,7 @@ export class FarView {
   }
 
   syncCamera(): void {
+    // (below) the mid pass leaves out what is only ever close: it could not show it, and would still send it all to be drawn
     const m = this.main;
     // far mountains stay on the horizon however high the camera is: the floor drawn after them would otherwise swallow their feet
     for (const r of this.ranges) r.position.y = Math.max(0, m.position.y - 3);
@@ -89,6 +91,7 @@ export class FarView {
       }
       c.updateMatrixWorld(true);
     }
+    this.midCamera.layers.disable(NEAR_ONLY_LAYER);
   }
 
   /** The composer's three passes. */

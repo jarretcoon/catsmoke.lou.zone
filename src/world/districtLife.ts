@@ -27,7 +27,7 @@ import { carPaintMaterial } from './carPaint';
 import { plantTraffic, trafficSim } from './realTraffic';
 import { signalState } from './signalTime.ts';
 import { viewer } from './builder';
-import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
+import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, STRIDE, NEAR_ONLY_LAYER, bodyLod, busyOf, personInView, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { walkersOf } from './walkerLife';
 import { getCarGeos } from './westKit';
 
@@ -191,6 +191,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     b.res.geometry(c.mesh.geometry);
     bodyTris[lod] = (c.mesh.geometry.index ? c.mesh.geometry.index.count : c.mesh.geometry.getAttribute('position').count) / 3;
     c.mesh.frustumCulled = false;
+    if (mode !== 'stress') c.mesh.layers.set(NEAR_ONLY_LAYER);
     c.mesh.castShadow = false;
     c.mesh.receiveShadow = true;
     c.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -213,6 +214,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     const blobMat = b.res.material(new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     blobs = new THREE.InstancedMesh(b.res.geometry(new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2)), blobMat, nPeople);
     blobs.frustumCulled = false;
+    if (mode !== 'stress') blobs.layers.set(NEAR_ONLY_LAYER);
     blobs.castShadow = false;
     blobs.receiveShadow = false;
     blobs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -294,6 +296,8 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
               if (inTheWay(to, over[i].reach, stopped > 0.5)) over[i].foot.until = now + 0.3;
             }
           }
+          // behind the camera or far off to the side: they walk on, and nothing is sent to be drawn
+          if (!personInView(viewer.frustum, p.x, y, p.z, Math.sqrt(d2))) continue;
           const lod = bodyLod(d2, nb[0], nb[LOD_CLOSE]);
           // the close-up body is made the first time somebody stands that near: most districts never need their copy
           const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
