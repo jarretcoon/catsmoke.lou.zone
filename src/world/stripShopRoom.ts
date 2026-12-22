@@ -631,8 +631,7 @@ export function buildStripShop(b: WorldBuilder, plan: ShopRoom, look: Look): voi
   r.shell();
   r.sign('name', r.deep - 0.02, plan.h - 0.95, 0, Math.min(5.6, r.half * 1.5), Math.min(5.6, r.half * 1.5) / 4, BACK);
   look.furnish(r);
-  r.sign('till', r.deep - 1.8, 2.45, 0, 2, 0.5, BACK);
-  r.box(0x17181b, r.deep - 1.79, r.deep - 1.75, 2.72, 2.76, -1, 1);
-  for (const s of [-1, 1]) r.box(0x17181b, r.deep - 1.785, r.deep - 1.755, 2.76, plan.h, s * 0.9 - 0.015, s * 0.9 + 0.015);
+  // on the wall under the name: hung over the till, its rods would run across the name
+  r.sign('till', r.deep - 0.02, 2.35, 0, 2, 0.5, BACK);
   r.finish();
 }

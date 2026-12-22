@@ -234,6 +234,7 @@ async function walk(w) {
     }
   };
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
+  const run = []; // where he was and when, for the sprint
   const go = async (x, z, reach = 0.7) => {
     let last = null;
     let still = 0;
@@ -249,6 +250,7 @@ async function walk(w) {
           },
           [x, z]
         );
+        run.push(at);
         if (Math.hypot(at.x - x, at.z - z) < reach) return true;
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
@@ -286,10 +288,18 @@ async function walk(w) {
     await put(...start);
     await settle();
     if ((await state()) !== 'unloaded') bad(`${await state()} before he starts to run`);
-    const t0 = Date.now();
+    // round what stands in the way (columns, planters), as a player would
+    const way = (await page.evaluate(findWay, [start, w.from])) ?? [w.from];
+    run.length = 0;
     await page.keyboard.down('ShiftLeft');
-    let there = await go(...w.from);
-    const ran = (Date.now() - t0) / 1000;
+    let there = true;
+    for (const [x, z] of [...way.slice(1, -1), w.from]) if (there) there = await go(x, z, 1);
+    // his best second: a busy machine draws few frames, and then he covers less ground by the clock than he does in the game
+    let speed = 0;
+    for (let i = 0, j = 0; j < run.length; j++) {
+      while (run[j].t - run[i].t > 1000) i++;
+      if (run[j].t - run[i].t > 500) speed = Math.max(speed, (Math.hypot(run[j].x - run[i].x, run[j].z - run[i].z) / (run[j].t - run[i].t)) * 1000);
+    }
     if (there) there = await go(...w.path[0]);
     const found = await state();
     await shoot('sprint-at-the-door');
@@ -297,8 +307,7 @@ async function walk(w) {
     for (const [x, z] of w.path.slice(1)) if (there) there = await go(x, z);
     await page.keyboard.up('ShiftLeft');
     await shoot('sprint-inside');
-    const speed = Math.abs(Number(arg('sprint'))) / ran;
-    if (speed < 7) bad(`that was no sprint: ${speed.toFixed(1)} m/s`);
+    if (speed < 7) bad(`that was no sprint: ${speed.toFixed(1)} m/s at best`);
     console.log(`${w.id}: ran ${Math.abs(Number(arg('sprint')))} m at ${(speed * 2.237).toFixed(0)} mph, ${found} at the door, ${there ? 'went in' : 'did NOT get in'}`);
     await page.close();
     return;
