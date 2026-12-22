@@ -191,7 +191,7 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   assert.ok(Math.abs(zr1 - zr0 - 2 * C.LANE_M) < 1e-3, `carriageway width ${zr1 - zr0}`);
   const [zm0] = range([...vertices(d, med)].filter((v) => v[0] < 150).map((v) => v[2]));
   assert.ok(Math.abs(zm0 - (20 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
-  const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 220).map((v) => v[2]));
+  const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 230).map((v) => v[2])); // past the rounded bend
   assert.ok(zm1 > zm0 + 0.5, `the second segment, where the carriageways drift apart, draws a different median (z ${zm1} against ${zm0})`);
 });
 
@@ -253,7 +253,10 @@ test('C4 clearances and grades: 16.5 ft under every deck, ramps at most 6 percen
   const at = new Map();
   for (const w of fixtureChunks().flatMap((c) => c.ways)) {
     const e = fixture.entities.find((x) => x.id === `way/${w.id}`);
-    w.nodes.forEach((n, i) => (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: e.centre[i], deck: e.deck }));
+    // the drawn line has more points than the way has nodes where a bend is rounded: take the one at the node
+    const nearest = (i) => e.centre.reduce((best, q) => (Math.hypot(q[0] - w.pts[i][0], q[2] - w.pts[i][1]) < Math.hypot(best[0] - w.pts[i][0], best[2] - w.pts[i][1]) ? q : best));
+    const shared = (i) => Math.hypot(nearest(i)[0] - w.pts[i][0], nearest(i)[2] - w.pts[i][1]) < 1.01;
+    w.nodes.forEach((n, i) => shared(i) && (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: nearest(i), deck: e.deck }));
   }
   let joins = 0;
   for (const [n, list] of at) {
@@ -448,9 +451,10 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
 
 // Vertices per kilometre of centre line, by primitive: what the fixture costs today, plus 3 percent. A primitive that grows past
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
-const CEILING_VERTS_PER_KM = { P1: 1268, P10: 597, P11: 919, P12: 1717, P13: 379, P14: 2794, P2: 3076, P20: 7827, P3: 3853, P4: 455, P5: 1220, P6: 893, P7: 2957, P9: 1502 };
+// Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
+const CEILING_VERTS_PER_KM = { P1: 1268, P10: 897, P11: 1122, P12: 1859, P13: 379, P14: 3924, P2: 3076, P20: 7827, P3: 3853, P4: 455, P5: 1220, P6: 893, P7: 2957, P9: 2168 };
 const CEILING_POLE_VERTS = 62;
-const CEILING_TOTAL_VERTS = 104915;
+const CEILING_TOTAL_VERTS = 119194;
 
 test('C10 budgets: vertices per kilometre of every primitive, and per pole, stay under their ceilings', () => {
   const d = fixtureDistrict();
