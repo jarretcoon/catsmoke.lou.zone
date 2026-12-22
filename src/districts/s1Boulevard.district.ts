@@ -19,7 +19,7 @@ import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
-import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
@@ -120,6 +120,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
   const generated = roadsOf(index, data.roads);
+  yield 'road plan';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
   // no lamp post or signal mast standing in a driving lane
@@ -167,7 +168,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'frontage';
   const mats = createFrontageMaterials(b.res);
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
-  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   const tile = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
   const stops = stopsIn(tile, { x: cx, z: cz }, data.areas, data.roads);
   const sg = signMeshes([...front.signs, ...stopSigns(stops)], b.res);
@@ -227,7 +228,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     // the sign was built for the compressed Strip (origin on the Boulevard, z 907.3): shift it to its real place, without the people (the streamed builder refuses them)
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
-    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false }));
+    withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false, asItStands: true }));
     yield 'welcome sign';
   }
 }

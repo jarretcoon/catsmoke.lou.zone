@@ -246,9 +246,9 @@ export function caesarsStatuary(b: WorldBuilder, victory: [number, number], hors
  * The Forum Shops' Strip entrance (the 2004 Trevi-style front): giant paired Corinthian columns either
  * side of the doors at `x` (the wall face, facing +x) centred on z, an arched glass lunette over the
  * doorway, the entablature and an attic with THE FORUM SHOPS, statues along the top, and the big
- * dome of the rotunda rising behind (centred at domeX).
+ * dome of the rotunda rising behind (centred at domeX; null: no dome).
  */
-export function forumEntrance(b: WorldBuilder, x: number, z: number, roofY: number, domeX: number): void {
+export function forumEntrance(b: WorldBuilder, x: number, z: number, roofY: number, domeX: number | null): void {
   const cream = mat(0xece2cc, 0.6);
   const marble = mat(0xf3eee4, 0.5);
   const gold = mat(0xd4ae57, 0.35, 0.75);
@@ -309,6 +309,7 @@ export function forumEntrance(b: WorldBuilder, x: number, z: number, roofY: numb
     ctx.fillText('AT CAESARS PALACE', w / 2, h * 0.84);
     ctx.letterSpacing = '0px';
   }), colX + 0.31, eY + 2.55, z, Math.PI / 2));
+  if (domeX === null) return;
   // the rotunda's drum and dome behind, with a lantern
   const dg: THREE.BufferGeometry[] = [];
   const R = 6.4;

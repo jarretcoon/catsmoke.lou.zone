@@ -10,7 +10,11 @@ import { forumFront } from './heroCaesarsForum.ts';
 import { CAESARS_OSM } from './heroCaesarsMap.ts';
 import { ARCHES, BALCONY, Roman, WHITE_WALL, cypresses, jetRing, lamps, palms, romanTower, statue, type TowerSkins } from './heroCaesarsKit.ts';
 import { Pile, Skin, board, box, footprintColliders, frame, merge, roof, solid, spans, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { caesarsMarquee } from './heroCaesarsSign.ts';
 import { clearing } from './laneClear.ts';
+import { SERIF, show } from './ledArt.ts';
+import { finishLeds, led } from './ledBoards.ts';
+import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 
 const ID = 'hero-caesars';
 const BOUNDS = { minX: -648, maxX: 6, minZ: -552, maxZ: -8 };
@@ -28,29 +32,7 @@ const DRUM_H = 31;
 const RED = '#a5201c';
 const CREAM = '#e6dfce';
 
-/** A name panel: red Roman capitals under a gold wreath. */
-const nameBoard = (two: boolean) => (c: CanvasRenderingContext2D, w: number, h: number) => {
-  c.fillStyle = CREAM;
-  c.fillRect(0, 0, w, h);
-  const serif = "700 #px 'Times New Roman', Georgia, serif";
-  if (!two) {
-    words(c, 'CAESARS PALACE', w / 2, h * 0.54, w * 0.94, h * 0.82, serif, RED);
-    return;
-  }
-  c.strokeStyle = '#c0902e';
-  c.lineWidth = h * 0.025;
-  for (const s of [-1, 1])
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI / 2 + s * (0.4 + i * 0.34);
-      const x = w / 2 + Math.cos(a) * h * 0.17;
-      const y = h * 0.2 + Math.sin(a) * h * 0.15;
-      c.beginPath();
-      c.ellipse(x, y, h * 0.05, h * 0.022, a + s * 0.9, 0, Math.PI * 2);
-      c.stroke();
-    }
-  words(c, 'CAESARS', w / 2, h * 0.54, w * 0.9, h * 0.3, serif, RED);
-  words(c, 'PALACE', w / 2, h * 0.82, w * 0.9, h * 0.3, serif, RED);
-};
+const ROMAN = "700 #px 'Times New Roman', Georgia, serif";
 
 /** The gold laurel by itself. */
 const wreath = (c: CanvasRenderingContext2D, w: number, h: number) => {
@@ -67,9 +49,11 @@ const wreath = (c: CanvasRenderingContext2D, w: number, h: number) => {
   words(c, 'C', w / 2, h / 2, w * 0.4, h * 0.4, "700 #px 'Times New Roman', serif", RED);
 };
 
-/** A name on a wall that faces along (nx, nz). */
-function name(b: DistrictBuilder, x: number, y: number, z: number, nx: number, nz: number, w: number, h: number, two = false): void {
-  board(b, w, h, x + nx * 0.25, y, z + nz * 0.25, Math.atan2(nx, nz), 10, nameBoard(two), 1.1);
+/** The red letters on the towers: solid, and lit no further than they can be read. */
+function names(b: DistrictBuilder): (text: string, x: number, y: number, z: number, nx: number, nz: number, w: number, h: number) => void {
+  const face = letterFace(b, { color: 0xb8191c, glow: 0xff2a18, night: 0.92, day: 0.12 });
+  const edge = solid(b, 0x7a0e12, 0.5);
+  return (text, x, y, z, nx, nz, w, h) => hang(b, placed(solidWords(text, ROMAN, w, h, 0.5, 0.05), x + nx * 0.1, y, z + nz * 0.1, Math.atan2(nx, nz)), face, edge);
 }
 
 /** The wall of a footprint that looks most toward (dx, dz): its middle and outward normal. */
@@ -117,12 +101,13 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'roofs';
 
   // the names, high on the towers as the Boulevard sees them
+  const name = names(b);
   const p = face(palace, 1, 0);
-  name(b, p.x + p.nx * 1.1, y0 + 133 - 17, p.z + p.nz * 1.1, p.nx, p.nz, 17, 12, true);
+  name('CAESARS\nPALACE', p.x + p.nx * 1.1, y0 + 133 - 17, p.z + p.nz * 1.1, p.nx, p.nz, 19, 9.5);
   const sa = face(augustus, 0, 1);
-  name(b, sa.x + sa.nx * 1.6, y0 + 111 - 11.5, sa.z + sa.nz * 1.6, sa.nx, sa.nz, 30, 3.6);
+  name('CAESARS PALACE', sa.x + sa.nx * 1.6, y0 + 111 - 11.5, sa.z + sa.nz * 1.6, sa.nx, sa.nz, 38, 4.4);
   const so = face(octavius, 0, 1);
-  name(b, so.x + so.nx * 1.6, y0 + 107 - 11.5, so.z + so.nz * 1.6, so.nx, so.nz, 30, 3.6);
+  name('CAESARS PALACE', so.x + so.nx * 1.6, y0 + 107 - 11.5, so.z + so.nz * 1.6, so.nx, so.nz, 38, 4.4);
   // the Julius Tower's gold-capped columns and name over the front door
   const julius = CAESARS_OSM['way/134949098'];
   const fz = -139;
@@ -132,12 +117,12 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   gilt.stone.add(new THREE.BoxGeometry(2.8, 6, 28), fx - 0.2, y0 + 47, fz);
   gilt.pediment(fx - 2, y0 + 50.6, fz, Math.PI / 2, 28, 8, 4);
   gilt.mesh();
-  name(b, fx + 1.4, y0 + 47, fz, 1, 0, 26, 4);
+  name('CAESARS PALACE', fx + 1.4, y0 + 47, fz, 1, 0, 25, 3.4);
   // and the wreath high on the Forum Tower
   const forum = CAESARS_OSM['way/134949102'];
   const east = box(forum);
   const gz = frame(forum).cz + 3;
-  board(b, 7, 7, Math.max(...spans(forum, gz).map((v) => v[1]), east.x1 - 8) + 1.3, y0 + 57, gz, Math.PI / 2, 12, wreath, 1.1);
+  board(b, 7, 7, Math.max(...spans(forum, gz).map((v) => v[1]), east.x1 - 8) + 1.3, y0 + 57, gz, Math.PI / 2, 12, wreath, 0.8);
   yield 'signs';
 }
 
@@ -282,19 +267,20 @@ function marquee(b: DistrictBuilder, y0: number): void {
   const t = new Roman(b);
   t.pediment(x, y0 + 36.5, z, 0, 20, 4.5, 2.4);
   t.mesh();
-  for (const [off, ry] of [[0.9, 0], [-0.9, Math.PI]] as const) {
+  const bills = led(b, {
+    w: 13.4, h: 20, px: 20, hold: 6,
+    pages: [
+      show({ bg: ['#4b0f5e', '#0b0620'], art: 'singer', ink: '#f6d98a', head: ['THE', 'COLOSSEUM'], font: SERIF, sub: 'LIVE ON STAGE', move: 'rays', change: 'rise' }),
+      show({ bg: ['#8a1a1a', '#2a0508'], art: 'plate', ink: '#ffe0b0', head: ["HELL'S", 'KITCHEN'], sub: 'GORDON RAMSAY', move: 'flow', change: 'wipe' }),
+      show({ bg: ['#0f6a7a', '#04222e'], art: 'fashion', ink: '#ffe2b0', head: ['THE FORUM', 'SHOPS'], font: SERIF, sub: 'OPEN DAILY', move: 'water', change: 'blinds' }),
+    ],
+  });
+  const face = letterFace(b, { color: 0xb8191c, glow: 0xff2a18, night: 0.92, day: 0.15 });
+  const edge = solid(b, 0x7a0e12, 0.5);
+  for (const [off, ry] of [[0.8, 0], [-0.8, Math.PI]] as const) {
     // between the two posts, which stand out in front of anything wider
-    board(b, 13.4, 5, x, y0 + 31.4, z + off, ry, 12, nameBoard(false), 1.2);
-    board(b, 13.4, 20, x, y0 + 18, z + off, ry, 8, (c, w, h) => {
-      const g = c.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#4b0f5e');
-      g.addColorStop(1, '#0b0620');
-      c.fillStyle = g;
-      c.fillRect(0, 0, w, h);
-      words(c, 'THE COLOSSEUM', w / 2, h * 0.3, w * 0.9, h * 0.12, '700 #px Georgia, serif', '#f6d98a');
-      words(c, 'LIVE ON STAGE', w / 2, h * 0.52, w * 0.8, h * 0.09, '700 #px Arial, sans-serif', '#ffffff');
-      words(c, 'THE FORUM SHOPS', w / 2, h * 0.78, w * 0.9, h * 0.1, '700 #px Georgia, serif', '#ffffff');
-    }, 1.35);
+    hang(b, placed(solidWords('CAESARS\nPALACE', ROMAN, 12.6, 4.6, 0.3, 0.05), x, y0 + 31.2, z + off, ry), face, edge);
+    bills.face(x, y0 + 18, z + off * 1.1, ry);
   }
 }
 
@@ -309,8 +295,10 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* grounds(b, y0);
   yield* court(b, y0);
   marquee(b, y0);
+  caesarsMarquee(b, y0);
   yield 'marquee';
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -322,7 +310,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 145000, geometryMB: 7, canvasMB: 7 }, // measured: 139,596 vertices, 6.0 MB, 5.8 MB of painted canvas
+    estimate: { vertices: 145000, geometryMB: 7, canvasMB: 16 }, // measured: 98,882 vertices, 4.3 MB, 15.9 MB of painted canvas
     build,
   });
   return [ID];

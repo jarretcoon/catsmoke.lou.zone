@@ -8,8 +8,10 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
+import { doorHint, doorMarkers } from './realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
+import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -195,7 +197,8 @@ envLighting.update(world.atmosphere);
 // The far ring (?farring=ghost; streaming PR 10) is made here so that `?loader=core` can build its skyline too. Without the flag nothing below runs: no chunk is loaded,
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
 // `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
-const farRing = isRealMap(location.search)
+const onRealMap = isRealMap(location.search);
+const farRing = onRealMap
   ? new (await import('./realMap/farView')).FarView(scene, camera)
   : parseFarRingFlag(location.search)
     ? new (await import('./farRing')).FarRing(scene, camera)
@@ -782,13 +785,18 @@ const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   },
   toast: (msg, ms) => showToast(msg, ms),
   onAte: (place, item) => {
-    S.stats.burgersEaten += 1;
+    const burger = !item.meal || !!item.meal.burger; // (fries, a shake or the free water are no burger)
+    if (burger) S.stats.burgersEaten += 1;
     buff.tip = item.tipBoost;
     buff.speed = item.speedBoost;
     buff.t = item.minutes * 60;
     buff.label = place.kind === 'innout' ? '🍔' : '🟠';
-    emit('burger-eaten', { kind: place.kind });
-    if (place.kind === 'innout') {
+    if (burger) emit('burger-eaten', { kind: place.kind });
+    if (!burger) {
+      buff.label = '🥤';
+      degen.add(item.price ? 25 : 5, item.price ? 'In-N-Out, No Burger' : 'Free Water');
+      showToast(item.tipBoost > 1 ? `Lou finished the ${item.name}. Tips ×${item.tipBoost}, sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.` : `Lou finished the water. Sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.`, 4000);
+    } else if (place.kind === 'innout') {
       degen.add(100, 'Double-Double Down');
       sfx.playJackpot();
       showToast(`Lou demolished the ${item.name}. Burger buff: tips ×${item.tipBoost}, sprint +${Math.round((item.speedBoost - 1) * 100)}% for ${item.minutes} min.`, 4200);
@@ -855,6 +863,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
 }, () => world.trafficVehicles);
+if (isRealMap(location.search)) void import('./realMap/boulevard').then((m) => (wanted.road = m.kerbLane));
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -1533,6 +1542,18 @@ function nearestRideable(seats = false): Rideable | null {
   return best;
 }
 
+/** The car [G] would take from where Lou stands. On the real-size map, where the traffic runs right along the kerb, a bench at his feet comes before a car farther off. */
+function carInReach(): ReturnType<typeof driving.nearestCar> {
+  const p = catHolder.position;
+  const car = driving.nearestCar(world.trafficVehicles, p);
+  if (!car || !isRealMap(location.search)) return car;
+  const seat = nearestRideable(true);
+  if (!seat?.casual) return car;
+  const at = seat.boardPoint(tmpV).distanceTo(p);
+  const c = 'mesh' in car ? car.mesh.position : car;
+  return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
+}
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = s.side * (STRIP.curb + 3.2);
@@ -1712,10 +1733,11 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
+    const car = carInReach();
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
+  if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, benches, stools and chairs take [G] when you stand close.');
   if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
@@ -1843,6 +1865,7 @@ function triggerInteract(): void {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
   }
+  if (isRealMap(location.search)) return showToast('Nothing to use right here. Stand close to a slot machine, a table, a shop or a food counter and press [F].');
   showToast('Find a slot bank or table inside a casino, ABC Stores (Miracle Mile), the Forum Shops boutique, or a bar.');
 }
 
@@ -2288,7 +2311,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
@@ -2365,7 +2388,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
+  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2606,7 +2630,11 @@ function updatePrompt(): void {
     }
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
-  else if (missions.nearbyOffer(catHolder.position)) text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
+  else if (missions.nearbyOffer(catHolder.position)) {
+    text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
+    const ride = nearestRideable();
+    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+  }
   else {
     const { shop, game } = pickInteract();
     const ride = nearestRideable();
@@ -2625,7 +2653,7 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2664,7 +2692,8 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}`;
+  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
+  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
 // ---------------------------------------------------------------- loop
@@ -2974,6 +3003,7 @@ function step(now: number, render = true): void {
   if (puffTimer > 0) puffTimer = Math.max(0, puffTimer - dt);
   const horizSpeed = riding ? 0 : Math.hypot(catVelocity.x, catVelocity.z);
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
+  motion.handsFull = restaurants.cat.state === 'carrying';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
@@ -3044,7 +3074,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
@@ -3241,6 +3271,11 @@ startStats({
   },
 });
 
+// `?frames=1`, any build: each slow frame is written down with the district and object it was drawing (src/perfFrames.ts). Nothing is sent.
+if (new URLSearchParams(location.search).get('frames') === '1') {
+  void import('./perfFrames').then((m) => Object.assign(window, { __slowFrames: m.watchFrames(renderer, world.streaming.host) }));
+}
+
 // Dev hooks: on in `vite dev` and in the PR-check build (`vite build --mode check`), never in the live build.
 if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
   // a lost context hands out no extensions: take it while the context is alive
@@ -3258,6 +3293,11 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     carry: carryProps,
     /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
     restaurants,
+    /** Check and dev builds: the missions of the map in use (start, snapshot). */
+    missions,
+    /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
+    life: viewer.life,
+    prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
     world,
     /** Dev-only: what `?loader=core` built before Ready (null without the flag): the core districts with their distances, how long, whether it timed out. */
     coreReport: () => coreReport,
