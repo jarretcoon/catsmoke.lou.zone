@@ -10,6 +10,7 @@ import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
+import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -196,7 +197,8 @@ envLighting.update(world.atmosphere);
 // The far ring (?farring=ghost; streaming PR 10) is made here so that `?loader=core` can build its skyline too. Without the flag nothing below runs: no chunk is loaded,
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
 // `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
-const farRing = isRealMap(location.search)
+const onRealMap = isRealMap(location.search);
+const farRing = onRealMap
   ? new (await import('./realMap/farView')).FarView(scene, camera)
   : parseFarRingFlag(location.search)
     ? new (await import('./farRing')).FarRing(scene, camera)
@@ -2367,7 +2369,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
-  const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
+  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
