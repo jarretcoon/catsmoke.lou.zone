@@ -18,59 +18,94 @@ const CORAL = {
 } as const;
 
 /** A reef under deep water. `peak`: where along the picture it climbs to the top (0 to 1); it also climbs at both ends. */
-export function reef(g: Ctx, w: number, h: number, peak: number, tint: keyof typeof CORAL): void {
+export function* reef(g: Ctx, w: number, h: number, peak: number, tint: keyof typeof CORAL): Generator<void, void, void> {
   const rnd = random(tint === 'blue' ? 77 : 1234);
   const sea = g.createLinearGradient(0, 0, 0, h);
-  for (const [i, c] of (tint === 'blue' ? ['#0a2cb4', '#061a7a', '#040d4a'] : ['#3a10a0', '#260a78', '#12063c']).entries()) sea.addColorStop(i / 2, c);
+  for (const [i, c] of (tint === 'blue' ? ['#0b2f9c', '#061850', '#030a2a'] : ['#33108a', '#1c0850', '#0c0428']).entries()) sea.addColorStop(i / 2, c);
   g.fillStyle = sea;
   g.fillRect(0, 0, w, h);
   // shafts of light from above
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 14; i++) {
     const x = w * rnd();
-    const wide = h * (0.03 + 0.07 * rnd());
-    const shaft = g.createLinearGradient(0, 0, 0, h * 0.8);
-    shaft.addColorStop(0, tint === 'blue' ? 'rgba(90,170,255,0.32)' : 'rgba(200,120,255,0.3)');
+    const wide = h * (0.02 + 0.05 * rnd());
+    const shaft = g.createLinearGradient(0, 0, 0, h * 0.7);
+    shaft.addColorStop(0, tint === 'blue' ? 'rgba(80,170,255,0.4)' : 'rgba(200,120,255,0.36)');
     shaft.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = shaft;
     g.beginPath();
     g.moveTo(x, 0);
     g.lineTo(x + wide, 0);
-    g.lineTo(x + wide * 2.4 - h * 0.3, h * 0.8);
-    g.lineTo(x - h * 0.3, h * 0.8);
+    g.lineTo(x + wide * 2.2 - h * 0.2, h * 0.7);
+    g.lineTo(x - h * 0.2, h * 0.7);
     g.fill();
   }
-  // the coral: thousands of dabs, the far ones first, dark in its folds and pale at its tips
+  // the coral: round heads one over the other from the back (top) to the front, each dark below and built of paler knobs above
   // (an upright screen is mostly water: the reef keeps to its foot and one side)
   const slope = Math.min(0.17, (0.36 * h) / w);
-  const high = (x: number): number => 0.2 + 0.09 * Math.sin(x * 31) + 0.05 * Math.sin(x * 83 + 2) + (w > h ? 0.72 : 0.4) * bump(x, peak, slope) + 0.55 * (bump(x, 0, slope) + (w > h ? bump(x, 1, slope) : 0));
+  const high = (x: number): number => 0.24 + 0.08 * Math.sin(x * 31) + 0.05 * Math.sin(x * 83 + 2) + (w > h ? 0.78 : 0.4) * bump(x, peak, slope) + 0.6 * (bump(x, 0, slope) + (w > h ? bump(x, 1, slope) : 0));
   const colors = CORAL[tint];
-  const dabs = Math.round((w * h) / 26);
-  const size = Math.max(1, h / 150);
-  for (let i = 0; i < dabs; i++) {
-    const x = rnd();
-    const y = Math.min(1, high(x)) * Math.pow(rnd(), 0.75);
-    // neighbours share a colour, so that it stands in clumps
-    const clump = Math.floor(6 * (Math.sin(x * 47 + y * 9) + Math.sin(x * 113 - y * 17) + 2.2));
-    g.fillStyle = colors[(clump + (rnd() < 0.25 ? 3 : 0)) % colors.length];
-    g.globalAlpha = 0.25 + 0.75 * rnd() * (0.45 + 0.55 * Math.abs(Math.sin(x * 210 + y * 31)));
-    const s = size * (0.7 + 1.8 * rnd());
-    g.fillRect(x * w, h - y * h, s, s);
-    if (i % 5 === 0) g.fillRect(x * w - s, h - y * h - s, s * 3, s * 0.6);
+  const size = Math.max(5, h * 0.042);
+  const rows = 22;
+  const across = Math.ceil(w / (size * 1.15));
+  const disc = (x: number, y: number, r: number): void => {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  };
+  for (let row = rows; row >= 0; row--) {
+    if (row % 3 === 0) yield;
+    for (let i = 0; i <= across; i++) {
+      const x = (i + rnd()) / across;
+      const y = row / rows + 0.03 * rnd();
+      if (y > Math.min(1.05, high(x))) continue;
+      const r = size * (0.55 + 0.75 * rnd());
+      const [cx, cy] = [x * w, h * (1 - y)];
+      // neighbours share a colour, so that it stands in banks
+      const bank = Math.floor(5 * (Math.sin(x * 47 + y * 6) + Math.sin(x * 113 - y * 11) + 2.2));
+      const color = colors[(bank + (rnd() < 0.2 ? 3 : 0)) % colors.length];
+      g.globalAlpha = 0.85;
+      g.fillStyle = tint === 'blue' ? '#040b34' : '#14062e';
+      disc(cx, cy + r * 0.25, r);
+      g.fillStyle = color;
+      g.globalAlpha = 0.38;
+      disc(cx, cy, r * 0.8);
+      const branches = rnd() < 0.3;
+      const knobs = branches ? 7 : 11;
+      const lit = 0.45 + 0.55 * rnd();
+      for (let k = 0; k < knobs; k++) {
+        const a = -Math.PI * (branches ? 0.15 + (0.7 * k) / (knobs - 1) : 1.15 * rnd() - 0.08);
+        const far = branches ? r * (0.9 + 0.5 * rnd()) : r * 0.9 * Math.sqrt(rnd());
+        const [kx, ky] = [cx + Math.cos(a) * far, cy + Math.sin(a) * far];
+        g.globalAlpha = lit * (0.45 + 0.5 * rnd());
+        if (branches) {
+          g.strokeStyle = color;
+          g.lineWidth = r * 0.16;
+          g.lineCap = 'round';
+          g.beginPath();
+          g.moveTo(cx, cy);
+          g.lineTo(kx, ky);
+          g.stroke();
+        }
+        g.fillStyle = k % 4 === 3 ? '#e4f4ff' : color;
+        disc(kx, ky, r * (k % 4 === 3 ? 0.1 : 0.19));
+      }
+    }
   }
   g.globalAlpha = 1;
   // lamps in it, and a haze of small fish over it
-  for (const [x, y, r] of [[peak - 0.2, 0.82, 0.16], [peak + 0.17, 0.86, 0.13], [0.09, 0.6, 0.12], [0.93, 0.7, 0.12]] as const) {
+  for (const [x, y, r] of [[peak - 0.2, 0.8, 0.2], [peak + 0.17, 0.84, 0.16], [0.05, 0.55, 0.13], [0.95, 0.66, 0.13]] as const) {
     const orb = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * h);
-    orb.addColorStop(0, 'rgba(225,250,255,0.85)');
-    orb.addColorStop(0.35, tint === 'blue' ? 'rgba(80,220,255,0.5)' : 'rgba(255,140,230,0.5)');
+    orb.addColorStop(0, 'rgba(245,252,255,1)');
+    orb.addColorStop(0.22, 'rgba(225,246,255,0.92)');
+    orb.addColorStop(0.42, tint === 'blue' ? 'rgba(70,170,255,0.5)' : 'rgba(255,130,230,0.5)');
     orb.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = orb;
-    g.fillRect((x - 0.2) * w, 0, 0.4 * w, h);
+    g.fillRect(x * w - r * h, (y - r) * h, 2 * r * h, 2 * r * h);
   }
   g.fillStyle = tint === 'blue' ? '#8fd4ff' : '#ffb8f4';
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 170; i++) {
     g.globalAlpha = 0.25 + 0.6 * rnd();
-    g.fillRect(w * rnd(), h * (0.06 + 0.6 * rnd()), size * 2.2, size * 0.9);
+    g.fillRect(w * rnd(), h * (0.05 + 0.6 * rnd()), h * 0.014, h * 0.006);
   }
   g.globalAlpha = 1;
 }
@@ -225,6 +260,11 @@ const grid = (g: Ctx, w: number, h: number): void => {
   for (let y = step * 0.4; y < h; y += step) for (let x = step * 0.35; x < w; x += step) g.fillRect(x, y, step * 0.34, step * 0.4);
 };
 
+function* gridded(g: Ctx, w: number, h: number, peak: number, tint: keyof typeof CORAL): Generator<void, void, void> {
+  yield* reef(g, w, h, peak, tint);
+  grid(g, w, h);
+}
+
 /** The giant screen on the hotel: the same pictures as the club's, laid out for a nearly square screen. */
 export function towerPages(): LedPage[] {
   return [
@@ -235,18 +275,21 @@ export function towerPages(): LedPage[] {
       paint: (g, w, h) => {
         sheet(g, w, h, ad.bg);
         g.save();
-        g.translate(w * 0.27, h * 0.62);
-        ad.draw(g, h * 0.7);
+        g.translate(w * 0.24, h * 0.62);
+        ad.draw(g, h * 0.62);
         g.restore();
         const words = ad.head.split(' ');
-        words.forEach((t, k) => type(g, t, w * 0.71, h * (0.5 + (k - (words.length - 1) / 2) * 0.17), w * 0.52, h * 0.15, HEAVY, ad.color));
-        type(g, 'RESORTS WORLD LAS VEGAS', w * 0.71, h * 0.86, w * 0.5, h * 0.06, PLAIN, ad.color);
+        words.forEach((t, k) => type(g, t, w * 0.66, h * (0.5 + (k - (words.length - 1) / 2) * 0.17), w * 0.42, h * 0.15, HEAVY, ad.color));
+        type(g, 'RESORTS WORLD LAS VEGAS', w * 0.66, h * 0.86, w * 0.42, h * 0.06, PLAIN, ad.color);
         grid(g, w, h);
       },
     })),
-    { when: 'night', move: 'reef', change: 'fade', paint: (g, w, h) => (reef(g, w, h, 0.62, 'blue'), grid(g, w, h)) },
-    { when: 'night', move: 'rays', change: 'fade', paint: (g, w, h) => (glow(g, w, h, 0.5), grid(g, w, h)) },
-    { when: 'night', move: 'reef', change: 'fade', paint: (g, w, h) => (reef(g, w, h, 0.3, 'violet'), grid(g, w, h)) },
+    { when: 'night', move: 'reef', change: 'fade', paint: (g, w, h) => gridded(g, w, h, 0.62, 'blue') },
+    { when: 'night', move: 'rays', change: 'fade', paint: (g, w, h) => {
+        glow(g, w, h, 0.5);
+        grid(g, w, h);
+      } },
+    { when: 'night', move: 'reef', change: 'fade', paint: (g, w, h) => gridded(g, w, h, 0.3, 'violet') },
   ];
 }
 

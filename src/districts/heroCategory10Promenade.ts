@@ -99,7 +99,7 @@ function posters(g: Ctx): void {
   g.fill();
   type(g, 'The Eye', W * 1.5, 48, 200, 62, SCRIPT, '#8af0ff');
   type(g, 'ROOFTOP BAR', W * 1.5, 332, 222, 52, BLOCK, '#ffffff');
-  type(g, 'up the stairs, over the Strip', W * 1.5, 364, 222, 20, PLAIN, '#e9b949');
+  type(g, 'high over the Strip', W * 1.5, 364, 222, 20, PLAIN, '#e9b949');
 
   ground(2, '#123c86', '#071a40');
   g.save();
@@ -108,7 +108,7 @@ function posters(g: Ctx): void {
   g.restore();
   type(g, 'HURRICANES', W * 2.5, 48, 226, 60, BLOCK, '#ffffff');
   type(g, 'FROZEN', W * 2.5, 334, 200, 52, BLOCK, '#e9b949');
-  type(g, 'at the window next door', W * 2.5, 366, 220, 20, PLAIN, '#8af0ff');
+  type(g, 'every night of the week', W * 2.5, 366, 220, 20, PLAIN, '#8af0ff');
 }
 
 export function promenadeSide(b: DistrictBuilder, wall: Wall): void {

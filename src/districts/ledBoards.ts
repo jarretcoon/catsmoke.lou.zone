@@ -21,7 +21,8 @@ export const CHANGE = { cut: 0, fade: 1, wipe: 2, rise: 3, push: 4, blinds: 5, b
 
 export interface LedPage {
   /** Paints the page, `w` by `h` texels. Bright parts (letters) stay steady; the movement plays over the darker parts. */
-  paint: (g: Ctx, w: number, h: number) => void;
+  /** A picture with thousands of strokes paints in slices: it returns a generator, and each yield may wait for the next frame. */
+  paint: (g: Ctx, w: number, h: number) => void | Generator<void, void, void>;
   move?: keyof typeof MOVE;
   change?: keyof typeof CHANGE;
   /** Shown only by day or only after dark (a sign with one such page needs both kinds). Left out: always. */
@@ -183,16 +184,16 @@ vec3 ledPage(vec4 box, float move, float age, vec2 at, vec2 dx, vec2 dy) {
     // (gone where one of them would be a pixel or two)
     float near = 1.0 - smoothstep(0.012, 0.03, abs(dx.x) * shape + abs(dy.y) + abs(dx.y) + abs(dy.x) * shape);
     if (near > 0.0) for (int i = 0; i < 2; i++) {
-      float k = i == 0 ? 2.6 : 4.4;
+      float k = i == 0 ? 3.4 : 5.6;
       vec2 g = m * k + vec2(ledClock * (i == 0 ? 0.05 : -0.08), -ledClock * (i == 0 ? 0.16 : 0.11));
       vec2 id = floor(g);
       float h = ledHash(id + float(i) * 17.0);
-      if (h < 0.52) continue;
+      if (h < 0.7) continue;
       vec2 d = fract(g) - vec2(0.5, 0.56) - 0.16 * vec2(fract(h * 37.0) - 0.5, 0.0);
       float beat = sin(ledClock * 2.0 + h * 40.0);
       d.x /= 1.0 + 0.16 * beat;
       float r = length(d);
-      float bell = d.y > -0.03 ? smoothstep(0.035, 0.0, abs(r - 0.17)) + 0.3 * step(r, 0.17) : 0.0;
+      float bell = d.y > -0.03 ? 0.45 * smoothstep(0.05, 0.0, abs(r - 0.15)) + 0.5 * smoothstep(0.17, 0.02, r) : 0.0;
       float arm = 0.0;
       if (d.y < 0.0 && d.y > -0.42) {
         float x = d.x + 0.03 * sin(d.y * 24.0 + ledClock * 2.6 + h * 9.0);
@@ -292,7 +293,8 @@ export function* finishLeds(b: DistrictBuilder): Generator<string, void, void> {
     g.rect(at.x, at.y, w, h);
     g.clip();
     g.translate(at.x, at.y);
-    page.paint(g, w, h);
+    const slices = page.paint(g, w, h);
+    if (slices) for (const _ of slices) yield 'led page';
     g.restore();
     // the picture is upside down to the GPU: v counts from its foot
     boxes[i].set(at.x / plan.w, 1 - (at.y + h) / plan.h, w / plan.w, h / plan.h);

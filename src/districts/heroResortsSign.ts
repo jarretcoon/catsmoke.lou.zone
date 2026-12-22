@@ -193,8 +193,10 @@ export function clubScreen(b: DistrictBuilder, y0: number): void {
     p.add(g);
     p.mesh(b, m);
   };
-  // the window strip sits back in the wall, warm behind its glass; the edges close the wrap
-  add(sheet((put) => put(WINDOWS[0], WINDOWS[1], GLASS[0], GLASS[1], 0.12)), glowing(b, 0x2a2420, 0xffc070, 0.4, 0.02));
+  // the window strip sits back in the wall: dark bronze glass in the middle, pale panels at both ends; the edges close the wrap
+  const PANES: Pt = [WINDOWS[0] + 9.6, WINDOWS[1] - 6.4];
+  add(sheet((put) => put(PANES[0], PANES[1], GLASS[0], GLASS[1], 0.12)), glowing(b, 0x3a2e26, 0x6a4a2c, 0.12));
+  add(sheet((put) => (put(WINDOWS[0], PANES[0], GLASS[0], GLASS[1], 0.13), put(PANES[1], WINDOWS[1], GLASS[0], GLASS[1], 0.13))), glowing(b, 0xb4b4b0, 0x1c2030, 0.2));
   const black = new Pile();
   // closed at both ends, and behind where it stands over the roof
   for (const s of [0.06, all - 0.06]) {
@@ -214,7 +216,7 @@ export function clubScreen(b: DistrictBuilder, y0: number): void {
       black.add(new THREE.BoxGeometry(Math.hypot(x1 - x0, z1 - z0), y > HIGH ? 0.4 : y > HIGH - 1 ? 1.4 : 0.14, y > HIGH || y < HIGH - 1 ? 0.72 : 0.5), (x0 + x1) / 2, y0 + y, (z0 + z1) / 2, 0, -Math.atan2(z1 - z0, x1 - x0));
     }
   black.mesh(b, glowing(b, 0x2c2e32, 0x0c0e14, 0.3));
-  add(sheet((put) => put(0, all, 0, LOW, O - 0.04)), glowing(b, 0xd6ccba, 0x4a4032, 0.45));
+  add(sheet((put) => put(0, all, 0, LOW, O - 0.04)), glowing(b, 0xd6ccba, 0x2a2620, 0.12));
   // the club's name in green on a block of its own over the west end, and the dayclub's round the corner
   const names = letterFace(b, { color: 0x1c9a48, glow: 0x3cff80, night: 0.85, day: 0.12 });
   const edge = glowing(b, 0x14502a, 0x1c5c34, 0.2);
