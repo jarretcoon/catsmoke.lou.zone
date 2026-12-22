@@ -20,7 +20,7 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
-import { roadGrid } from './stripClip.ts';
+import { clipAcross, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -71,18 +71,23 @@ function chunks(): Promise<S1Data> {
   return loaded;
 }
 
-/** The generated road data of one S1 district (no three.js: the lab and the tests read it too). */
+/** The Boulevard's walks are mapped as ways of their own (sidewalk:right=separate), which the chunks don't carry: they are drawn beside the road. */
+function withWalks(sets: Chunk[]): Chunk[] {
+  return sets.map((c) => ({ ...c, ways: c.ways.map((w) => (w.tags.name === 'South Las Vegas Boulevard' && w.tags['sidewalk:right'] === 'separate' ? { ...w, tags: { ...w.tags, 'sidewalk:right': 'yes' } } : w)) }));
+}
+
+/** The generated road data of one S1 district (no three.js: the lab and the tests read it too). Walks, curbs and medians stop where a road crosses them. */
 export function roadsOf(index: number, sets: Chunk[]): District {
   const z0 = S1_Z[index];
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
+  return clipAcross(buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } }));
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
 export function lifeOf(index: number, sets: Chunk[]): LifePaths {
-  const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
   return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
 }
 
