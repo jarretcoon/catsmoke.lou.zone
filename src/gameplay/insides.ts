@@ -116,6 +116,11 @@ export const NYNY = row('inside-nyny', makeTurn({ from: [-44, 400.5], to: [-89.2
   [-38.1, -37.3, 396.5, 404.5, 0.02, 4.1],
   [-43.4, -35.8, 409.65, 416.35, -0.3, 4.95], // the way in beside the Irishmen
   [-36, -35.1, 410, 416, 0.02, 3.3],
+  // the coaster's station (insideNynyStation.ts): its hall behind the back door, the stairs, and the platform beside the track
+  [-60.2, -45.8, 340.3, 376.8, -0.3, 5.3],
+  [-57.8, -48.2, 318.3, 340.6, -0.3, 14.7],
+  [-97.7, -46.5, 294.2, 318.8, 8.6, 14.7],
+  [-102.6, -97.6, 294.2, 318.8, 8.6, 14.7, 'solids'], // (the track lies here, and stays)
 ]);
 
 /**
