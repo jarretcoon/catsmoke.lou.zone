@@ -188,6 +188,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const bumpT = new Float64Array(CAP);
   const bumpV = new Float64Array(CAP);
   const startT = new Float64Array(CAP); // standing: when its driver has seen that it can go
+  const brakeT = new Float64Array(CAP); // braking: how long the lights stay on at least
   const claimT = new Float64Array(CAP); // when it took the next turn, or when it may again
   const lamp: (Light | null)[] = new Array(CAP).fill(null); // the last light it came to
   const greenT = new Float64Array(CAP); // since when its light lets it go
@@ -1096,7 +1097,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (go < nv * dt - 1e-9) nv = go / dt;
     acc[c] = (nv - w) / dt;
     v[c] = nv;
-    brake[c] = nv < 0.25 || a < -0.9 ? 1 : a > -0.35 ? 0 : brake[c];
+    // the foot stays on the brake as it rolls to a stop, and does not flutter on and off
+    if (nv < 0.25 || a < -0.9) {
+      brake[c] = 1;
+      brakeT[c] = sim.now + 0.5;
+    } else if (nv < 2.5 ? a > 0.15 : a > -0.35 && sim.now > brakeT[c]) brake[c] = 0;
     S[c] += go;
     stuck[c] = nv < 0.2 ? stuck[c] + dt : 0;
     if (offT[c] < 1) {
@@ -1473,7 +1478,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     offT[c] = 1;
     brake[c] = goes[c] = 0;
     blink[c] = 0;
-    honkT[c] = panicT[c] = bumpT[c] = greenT[c] = claimT[c] = startT[c] = -1;
+    honkT[c] = panicT[c] = bumpT[c] = greenT[c] = claimT[c] = startT[c] = brakeT[c] = -1;
     laneT[c] = sim.now + 1 + rnd(c) * 6;
     claims[c] = 0;
     insert(c, g, s);
