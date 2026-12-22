@@ -737,7 +737,7 @@ export class Phone {
         <button type="button" data-map="lou" aria-label="Center on Lou">◎</button>
         <button type="button" data-map="all" aria-label="The whole Strip">⇕</button>
       </div>
-      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
+      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
     this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);

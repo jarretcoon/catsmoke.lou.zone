@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { asText, CELL_M, streetSpots } from '../../scripts/street-spots.mjs';
+import { asText, CELL_M, kerbLanes, streetSpots } from '../../scripts/street-spots.mjs';
 import { goalPossible } from '../../src/realMap/places.ts';
 import { boulevardX } from '../../src/world/resortFronts.ts';
 
@@ -33,4 +33,10 @@ test('the tracker only sends Lou to goals the map he is on can give', () => {
   for (const id of ['first-tip', 'chain', 'five-finger', 'photo', 'carton', 'sit', 'tourist']) assert.ok(goalPossible(id, '?map=real'), id);
   assert.ok(!goalPossible('gondola', '?map=real'));
   for (const id of ['deuce', 'gondola', 'vip']) assert.ok(goalPossible(id, ''), `${id} on the old map`);
+});
+
+test('the kerb lanes the vans drive are the map\'s, west going south and east going north, all along the Boulevard', () => {
+  const kerbs = JSON.parse(fs.readFileSync(new URL('../../data/street/boulevard.json', import.meta.url), 'utf8'));
+  assert.deepEqual(kerbs, kerbLanes(), 'the roads changed: run node scripts/street-spots.mjs');
+  kerbs.south.forEach((x, i) => assert.ok(kerbs.north[i] - x > 12 && kerbs.north[i] - x < 75, `z ${kerbs.z0 + i * kerbs.step}: ${x} and ${kerbs.north[i]}`));
 });

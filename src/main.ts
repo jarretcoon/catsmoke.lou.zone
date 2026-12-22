@@ -845,6 +845,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
 }, () => world.trafficVehicles);
+if (isRealMap(location.search)) void import('./realMap/boulevard').then((m) => (wanted.road = m.kerbLane));
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -2561,7 +2562,11 @@ function updatePrompt(): void {
     }
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
-  else if (missions.nearbyOffer(catHolder.position)) text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
+  else if (missions.nearbyOffer(catHolder.position)) {
+    text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
+    const ride = nearestRideable();
+    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+  }
   else {
     const { shop, game } = pickInteract();
     const ride = nearestRideable();
@@ -3212,6 +3217,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     carry: carryProps,
     /** Dev-only: the restaurant system (cat.state = 'eating' puts Lou in his eating pose with the burger shown). */
     restaurants,
+    /** Check and dev builds: the missions of the map in use (start, snapshot). */
+    missions,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),

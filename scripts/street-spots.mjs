@@ -3,6 +3,8 @@
 //
 //   node scripts/street-spots.mjs [--check]
 //
+// It also writes data/street/boulevard.json: the kerb lane of each side of the Boulevard, for the vans and cruisers that come for Lou (src/realMap/boulevard.ts).
+//
 // The landmarks' own walls, planters and posts are not on the map: `node scripts/walk-street.mjs --blocked` asks the game about every place along the sidewalks and
 // writes the ones that stand in something solid to data/street/blocked.json, which this reads.
 // Everything stands on a sidewalk of the Boulevard, made the way the road districts make them for their walkers (no lane, no planting, no post, no landmark in
@@ -22,6 +24,7 @@ import { pathsOf } from '../src/world/roadgen/paths.ts';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILE = path.join(ROOT, 'data', 'street', 'spots.json');
 export const BLOCKED = path.join(ROOT, 'data', 'street', 'blocked.json');
+const LANES = path.join(ROOT, 'data', 'street', 'boulevard.json');
 const STEP_M = 2;
 /** Where the generated road tiles hand over to the south district (s1Boulevard's S1_Z[0]), and the sign's end of it. */
 const SOUTH_EDGE = 2300;
@@ -223,12 +226,48 @@ export function streetSpots() {
   return [...cells.values()].filter((c) => c.routes.length + c.urns.length + c.acts.length).sort((a, b) => Number(a.id.slice(7)) - Number(b.id.slice(7)));
 }
 
+/** The kerb lane of the Boulevard, southbound on its west and northbound on its east: x every `step` metres from z0 going south. */
+export function kerbLanes(z0 = -2300, z1 = 4100, step = 20) {
+  const { lanes } = walksAndLanes();
+  const side = (south) => {
+    const at = [];
+    for (let z = z0; z <= z1; z += step) {
+      const xs = [];
+      for (const l of lanes) {
+        if (l.speed < 13) continue; // (side streets and driveways are slower)
+        for (let i = 0; i + 3 < l.points.length; i += 2) {
+          const [ax, az, bx, bz] = l.points.slice(i, i + 4);
+          if (Math.min(az, bz) > z || Math.max(az, bz) <= z || Math.sign(bz - az) !== south || Math.abs(bx - ax) > Math.abs(bz - az) * 1.2) continue;
+          const x = ax + ((bx - ax) * (z - az)) / (bz - az);
+          if (Math.abs(x - boulevardX(z)) < 32) xs.push(x);
+        }
+      }
+      at.push(xs.length ? (south === 1 ? Math.min(...xs) : Math.max(...xs)) : NaN);
+    }
+    // where a turning lane or a bridge breaks the row, the line runs on between its neighbours
+    const mid = at.map((_, i) => at.slice(Math.max(0, i - 3), i + 4).filter((v) => !Number.isNaN(v)).sort((a, b) => a - b));
+    const known = mid.map((v) => (v.length ? v[v.length >> 1] : NaN));
+    const line = at.map((x, i) => (Number.isNaN(x) || Math.abs(x - known[i]) > 4 + Math.abs((known[i + 3] ?? known[i]) - (known[i - 3] ?? known[i])) / 2 ? known[i] : x));
+    return line.map((x, i) => {
+      if (!Number.isNaN(x)) return r2(x);
+      const a = line.findLastIndex((v, k) => k < i && !Number.isNaN(v));
+      const b = line.findIndex((v, k) => k > i && !Number.isNaN(v));
+      return r2(line[a] + ((line[b] - line[a]) * (i - a)) / (b - a));
+    });
+  };
+  return { z0, step, south: side(1), north: side(-1) };
+}
+
 export const asText = (cells) => `[\n${cells.map((c) => JSON.stringify(c)).join(',\n')}\n]\n`;
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const cells = streetSpots();
   const sum = (k) => cells.reduce((n, c) => n + c[k].length, 0);
   console.log(`${cells.length} stretches: ${['routes', 'urns', 'bins', 'racks', 'benches', 'acts'].map((k) => `${k} ${sum(k)}`).join(', ')}`);
-  if (process.argv.includes('--check')) process.exitCode = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n') === asText(cells) ? 0 : 1;
-  else fs.writeFileSync(FILE, asText(cells));
+  const kerbs = `${JSON.stringify(kerbLanes())}\n`;
+  if (process.argv.includes('--check')) process.exitCode = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n') === asText(cells) && fs.readFileSync(LANES, 'utf8').trim() === kerbs.trim() ? 0 : 1;
+  else {
+    fs.writeFileSync(FILE, asText(cells));
+    fs.writeFileSync(LANES, kerbs);
+  }
 }
