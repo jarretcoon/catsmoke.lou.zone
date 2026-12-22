@@ -84,3 +84,47 @@ export function wayIn(b: WorldBuilder, w: WayIn): void {
   if (alongX) usableDoor(w.outer, w.at, out, 0, 0, 1.2, Math.min(len, 3));
   else usableDoor(w.at, w.outer, 0, out, 0, 1.2, Math.min(len, 3));
 }
+
+export interface Canopy {
+  /** The way the door looks (old map), the outer face of its wall on that axis, and the door's middle on the other. */
+  side: 'east' | 'west' | 'north' | 'south';
+  outer: number;
+  at: number;
+  /** How far it reaches out, how wide it is, and its underside. */
+  reach: number;
+  width: number;
+  bottom: number;
+  name: string;
+  sub: string;
+  bg: string;
+  fg: string;
+  body: number;
+  trim?: number;
+}
+
+/** For a door that stands in a recess: a lit canopy that reaches out past the corners, with the name on its three sides, so that it is seen from the street. */
+export function canopy(b: WorldBuilder, c: Canopy): void {
+  const yaw = { south: 0, east: Math.PI / 2, north: Math.PI, west: -Math.PI / 2 }[c.side];
+  const alongX = c.side === 'east' || c.side === 'west';
+  const [ox, oz] = alongX ? [c.outer, c.at] : [c.at, c.outer];
+  // built with the door looking along +z, then turned
+  const g = new THREE.Group();
+  const body = mat(c.body, 0.6);
+  const trim = mat(c.trim ?? 0xd9ae4a, 0.3, 0.85);
+  const lamp = basic(0xfff1d0);
+  const top = c.bottom + 1.3;
+  g.add(mesh(new THREE.BoxGeometry(c.width, 1.3, c.reach), body, 0, (c.bottom + top) / 2, c.reach / 2));
+  for (const y of [c.bottom, top - 0.04]) g.add(mesh(new THREE.BoxGeometry(c.width + 0.2, 0.14, c.reach + 0.1), trim, 0, y, c.reach / 2 + 0.05));
+  for (let z = 0.9; z < c.reach - 0.4; z += 1.8) for (const x of [-0.28, 0.28]) g.add(mesh(new THREE.BoxGeometry(0.5, 0.05, 0.5), lamp, x * c.width, c.bottom - 0.09, z));
+  g.add(neonSign(c.name, c.bg, c.fg, c.width - 0.4, 1.05, undefined, 0.08).translateY(c.bottom + 0.65).translateZ(c.reach + 0.06));
+  const long = Math.min(8, c.reach - 0.6);
+  for (const s of [-1, 1]) g.add(neonSign(c.name, c.bg, c.fg, long, 1.05, c.sub, 0.08).translateX(s * (c.width / 2 + 0.06)).translateY(c.bottom + 0.65).translateZ(c.reach - long / 2 - 0.3).rotateY((s * Math.PI) / 2));
+  const px = c.width / 2 - 0.35;
+  for (const s of [-1, 1]) {
+    g.add(mesh(new THREE.CylinderGeometry(0.14, 0.18, c.bottom, 10), trim, s * px, c.bottom / 2, c.reach - 0.5));
+    const [x, z] = [ox + Math.cos(yaw) * s * px + Math.sin(yaw) * (c.reach - 0.5), oz - Math.sin(yaw) * s * px + Math.cos(yaw) * (c.reach - 0.5)];
+    b.collider(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0, c.bottom, true);
+  }
+  g.rotation.y = yaw;
+  b.add(g, ox, 0, oz);
+}
