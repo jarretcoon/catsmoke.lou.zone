@@ -113,6 +113,7 @@ export class DistrictBuilder extends WorldBuilder {
     this.res = createResourceScope();
     this.pooledLights = pooledLights;
     this.mount.name = `district:${def.id}`;
+    this.mount.userData.bounds = def.bounds; // (a room with a door asks what of the city can be seen through it)
     this.mount.position.set(def.frame.x, def.frame.y, def.frame.z);
     this.mount.add(this.root, this.scene);
     this.root.name = 'district-root';
