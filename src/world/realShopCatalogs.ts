@@ -27,6 +27,36 @@ const MORE: Record<string, ShopCatalog> = {
     drink('stu-neon', 'Something Blue', 'It glows. Do not ask. 🍹 for 2 min.', 16, 120),
     keep('stu-duck', 'Claw Machine Duck', 'Forty tries. Worth it.', 20, [10, 'High Score']),
   ]),
+  'street-cabo': cat('Cabo Wabo Cantina', 'Miracle Mile Shops • the terrace over the Boulevard', 'Waborita?', 'Lights out', [
+    drink('stc-waborita', 'Waborita', 'Blue, salted, in a glass the size of his head. 🍹 for 3 min.', 18, 180),
+    food('stc-nachos', 'Terrace Nachos', 'Shared with the pigeons. Tips ×1.25 for 2 min.', 21, 1.25, 1, 120, '🧀', 'LOU’S PICK'),
+    food('stc-taco', 'Fish Taco', 'He left the taco. Tips ×1.2 for 2 min.', 16, 1.2, 1, 120, '🌮'),
+  ]),
+  'street-sephora': cat('Sephora', 'Miracle Mile Shops • beauty', 'Looking for anything today?', 'Your samples are in the bag', [
+    keep('sts-gloss', 'Whisker Gloss', 'It is lip gloss. He read the label.', 24, [6, 'Glossy']),
+    keep('sts-bag', 'Striped Bag', 'Black and white and empty.', 12, [4, 'Samples Only']),
+    keep('sts-scent', 'Tiny Perfume', 'Notes of tuna. No: vanilla.', 32),
+  ]),
+  'street-ramsay': cat('Gordon Ramsay Burger', 'Planet Hollywood • behind the wall of fire', 'Order up!', 'Yes, chef', [
+    food('str-hell', 'Hell’s Kitchen Burger', 'Jalapeño and asadero. He sneezed. Tips ×1.4 for 3 min.', 24, 1.4, 1, 180, '🍔', 'LOU’S PICK'),
+    food('str-fries', 'Truffle Fries', 'In a paper cone. Tips ×1.2 for 2 min.', 15, 1.2, 1, 120, '🍟'),
+    food('str-shake', 'Pudding Shake', 'Half shake, half pudding. 25% faster for 2 min.', 14, 1.1, 1.25, 120, '🥤'),
+  ]),
+  'street-rainforest': cat('Rainforest Cafe', 'Harmon Corner • upstairs, it thunders every half hour', 'Welcome to the jungle', 'Mind the gorilla', [
+    food('stf-volcano', 'Volcano', 'A cake with a sparkler in it. VOLCANO! Tips ×1.4 for 3 min.', 22, 1.4, 1, 180, '🌋', 'LOU’S PICK'),
+    food('stf-chicken', 'Crispy Coconut Shrimp', 'The frog on the wall watched. Tips ×1.25 for 2 min.', 24, 1.25, 1, 120, '🍤'),
+    keep('stf-frog', 'Plush Tree Frog', 'It squeaks. So does he.', 18, [6, 'Jungle Cat']),
+  ]),
+  'street-sugar': cat('Sugar Factory', 'Harmon Corner • American brasserie', 'Something with dry ice?', 'Stay sweet', [
+    drink('stg-goblet', 'Smoking Goblet', 'Sixty ounces. It foams. 🍹 for 4 min.', 42, 240),
+    food('stg-burger', 'Rainbow Sliders', 'Every colour, same burger. Tips ×1.3 for 3 min.', 25, 1.3, 1, 180, '🌈', 'LOU’S PICK'),
+    keep('stg-duck', 'Rubber Duck', 'It came with the goblet. He kept it.', 8, [4, 'Quack']),
+  ]),
+  'street-bubba': cat('Bubba Gump Shrimp Co.', 'Harmon Corner • upstairs on the terrace', 'Run, Forrest, or stop, Forrest?', 'Life is like that', [
+    food('stb-bucket', 'Bucket of Boat Trash', 'Shrimp, fish and fries in a pail. Tips ×1.4 for 3 min.', 27, 1.4, 1, 180, '🍤', 'LOU’S PICK'),
+    food('stb-peel', 'Peel and Eat Shrimp', 'He does not peel. Tips ×1.25 for 2 min.', 19, 1.25, 1, 120, '🦐'),
+    keep('stb-plate', 'STOP Sign', 'Flip it and a waiter comes.', 14),
+  ]),
   'street-corner': cat('Corner store', 'Las Vegas Blvd • open all night', 'Hey. No pets. Oh, it’s Lou. Come in.', 'Watch the road', [
     item('stc-water', 'Food', 'Gallon of Water', 'Cheaper than one bottle on the Strip. Sprint +15% for 2 min.', 3, { speed: 1.15, secs: 120, icon: '💧' }, 'SMART'),
     food('stc-jerky', 'Beef Jerky', 'Lou takes the big piece and leaves. Tips ×1.2 for 2 min.', 8, 1.2, 1, 120, '🥩'),

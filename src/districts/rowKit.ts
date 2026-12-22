@@ -19,7 +19,7 @@ export type { Place, Ring } from './rowGeo.ts';
  * Upright faces from y0 to y1 on a mapped outline, the picture repeating every `bay` by `floor` metres. A stretch with a road under it starts
  * at HEADROOM, so cars pass under the wall. `pick` chooses the material for each edge from its middle and the way it faces.
  */
-export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, m: THREE.Material | ((mx: number, mz: number, out: THREE.Vector2) => THREE.Material), bay: number, floor: number, roads: readonly Ring[] = []): void {
+export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, m: THREE.Material | ((mx: number, mz: number, out: THREE.Vector2) => THREE.Material | null), bay: number, floor: number, roads: readonly Ring[] = []): void {
   const pts = local(ring, o);
   const batches = new Map<THREE.Material, { pos: number[]; uv: number[] }>();
   let run = 0;
@@ -31,6 +31,10 @@ export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, 
     const bays = Math.max(1, Math.round(len / bay));
     const out = new THREE.Vector2(a.y - c.y, c.x - a.x).normalize();
     const mat = typeof m === 'function' ? m((a.x + c.x) / 2 + o.x, (a.y + c.y) / 2 + o.z, out) : m;
+    if (!mat) {
+      run += bays;
+      continue; // drawn elsewhere
+    }
     let batch = batches.get(mat);
     if (!batch) batches.set(mat, (batch = { pos: [], uv: [] }));
     const cuts = y0 < HEADROOM && roads.length ? Math.max(1, Math.ceil(len / 3)) : 1;
