@@ -475,7 +475,7 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
   [9.3, 33.4, -277.2, -261.9, -0.3, 5.7],
   ...slantBoxes(-2.8, 5.6, 0.55, 5, -0.3, 5.7, 0.7), // the corner behind the slanted wall
   ...slantBoxes(-1.65, 1.65, -0.2, 0.2, 0.02, 2.98, 0.33), // the two shut leaves
-  ...slantBoxes(-1.65, 1.65, -1.6, 0.6, 0.02, 2.98, 0.33, 'solids'),
+  ...slantBoxes(-1.65, 1.65, -1.6, 1.6, 0.02, 2.98, 0.33, 'solids'), // well into the hall, or slivers of the front stand in the way
 ]);
 
 export const INSIDES: readonly InsideRow[] = [

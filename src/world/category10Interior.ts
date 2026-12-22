@@ -136,6 +136,7 @@ export function buildCategory10(b: WorldBuilder): void {
     for (const s of [-1, 1]) at(s * (half + 0.12) - 0.2, s * (half + 0.12) + 0.2, 0, DOOR.height, 0.32, 0.86, OAK);
     at(-half - 0.3, half + 0.3, DOOR.height - 0.02, DOOR.height + 0.24, 0.32, 0.86, OAK);
     at(-half, half, DOOR.height - 0.06, DOOR.height - 0.03, 0.32, 0.3, 0xffe2b0, glowMat());
+    at(-half, half, 0, 0.05, 0.72, 1.2, 0x241a14, vcMat(0.6)); // the sill, over the jagged edge where the pavement was cut
   });
   usableDoor(DOOR.x, DOOR.z, DOOR.out[0], DOOR.out[1], 0, 1.5, 2.6);
 
