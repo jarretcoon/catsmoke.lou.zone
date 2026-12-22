@@ -72,7 +72,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'venetian', lou: [109, -762.5], face: 1.86, car: [111, -758.5] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [269, -996] },
   { id: 'wynn', lou: [357, -1222.5], face: 1.82, car: [356.5, -1217.5] },
-  { id: 'fashionshow', lou: [429, -1310], face: -1.75, car: [431, -1314] },
+  { id: 'fashionshow', lou: [408, -1326], face: -1.85, car: [415, -1328.5] },
   { id: 'encore', lou: [525, -1545], face: 1.92, car: [527.5, -1541] },
   { id: 'resortsworld', lou: [869, -2129], face: -1.74, car: [870, -2133] },
   { id: 'townsquare', lou: [-361, 5148], face: NORTH, car: [-357, 5147] },
