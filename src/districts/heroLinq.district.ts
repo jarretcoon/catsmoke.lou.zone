@@ -8,6 +8,7 @@ import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './her
 import { buildStreet } from './heroLinqStreet.ts';
 import { buildWheel } from './heroLinqWheel.ts';
 import type { Pt } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-linq';
 /** The wheel's centre, world metres. */
@@ -35,6 +36,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set([TOWER_ID, CASINO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, CHAYO_ID]);
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -44,7 +46,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 120000, geometryMB: 4.5, canvasMB: 14 },
-    build: (b) => buildLinq(b, rings),
+    build: function* (b) {
+      yield* buildLinq(b, rings);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }

@@ -9,6 +9,7 @@ import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { TOWERS, type Skin } from './heroCityCenterFacts.ts';
 import { collector, edges, mat, picture, sign, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-citycenter';
 const SITE = { x0: -555, x1: -90, z0: 495, z1: 940 } as const;
@@ -145,6 +146,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set(TOWERS.map((t) => t.id));
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) a.polys.forEach((p, i) => rings.set(`${a.id}#${i}`, p.o as Pt[]));
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -154,7 +156,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 12000, geometryMB: 0.5, canvasMB: 3 },
-    build: (b) => buildCityCenter(b, rings),
+    build: function* (b) {
+      yield* buildCityCenter(b, rings);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }
