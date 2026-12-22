@@ -14,6 +14,7 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { atResortFronts } from '../world/resortFronts.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -114,6 +115,7 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
       paths.walkways.push({ id: `${tile.id}/${set.name}#${i}`, kind: 'bridge', points, width: d.w - 1.2, y, density: 9, flow: 0 });
     });
   }
+  paths.walkways = atResortFronts(paths); // the Boulevard's walks, thick at the resort fronts and thin between them
   return paths;
 }
 

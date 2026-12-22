@@ -1,0 +1,67 @@
+// The crowd on the true-size sidewalks (src/world/resortFronts.ts): thick at the resort fronts, thin between them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { atResortFronts, boulevardX, FRONTS, outerWalks } from '../../src/world/resortFronts.ts';
+
+const walk = (id, points, density = 8, kind = 'sidewalk') => ({ id, kind, points, width: 4, y: 0.15, density, flow: 0 });
+const of = (walkways) => atResortFronts({ walkways, lanes: [] });
+const length = (p) => {
+  let l = 0;
+  for (let i = 2; i < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+  return l;
+};
+
+test('a Boulevard sidewalk is cut at the fronts it passes, keeping its whole length', () => {
+  const out = of([walk('way/1', [-40, -600, -40, 1200])]);
+  assert.ok(out.length > 3);
+  assert.equal(new Set(out.map((w) => w.id)).size, out.length);
+  assert.ok(Math.abs(out.reduce((s, w) => s + length(w.points), 0) - 1800) < 0.01);
+  for (let i = 1; i < out.length; i++) assert.deepEqual(out[i].points.slice(0, 2), out[i - 1].points.slice(-2));
+});
+
+test('walked the other way the same ground is as busy', () => {
+  const south = of([walk('way/1', [-40, -600, -40, 1200])]);
+  const north = of([walk('way/1', [-40, 1200, -40, -600])]);
+  const by = (list) => list.map((w) => [Math.min(w.points[1], w.points.at(-1)), w.density]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(by(north), by(south));
+});
+
+test('the middle of the Strip is thick and the north end thin', () => {
+  const middle = of([walk('way/2', [-30, -300, -30, -200])])[0];
+  const north = of([walk('way/3', [boulevardX(-2000) - 30, -2000, boulevardX(-1900) - 30, -1900])])[0];
+  assert.ok(middle.density >= 5 * north.density, `${middle.density} against ${north.density}`);
+});
+
+test('side streets are thinned and footbridges are never quieter than they were', () => {
+  const side = of([walk('way/4', [-500, -100, -300, -100], 6)]);
+  assert.equal(side.length, 1);
+  assert.ok(side[0].density < 3);
+  for (const [z] of FRONTS.slice(1)) {
+    const over = of([walk('b', [boulevardX(z) - 20, z + 1, boulevardX(z) + 20, z + 1], 9, 'bridge')]);
+    assert.equal(over.length, 1);
+    assert.ok(over[0].density >= 9);
+  }
+});
+
+const lane = (id, points) => ({ id, kind: 'drive', points, width: 3.4, speed: 13, y: 0, density: 1 });
+
+test('a Boulevard curb lane with no sidewalk gets a walk on its outer side, broken where cross traffic runs', () => {
+  const paths = { walkways: [], lanes: [lane('way/9/lane+0', [-10, 300, -10, 100]), lane('way/9/lane+1', [-13.4, 300, -13.4, 100]), lane('way/8/lane+0', [-60, 200, 40, 200])] };
+  const out = outerWalks(paths);
+  assert.equal(out.length, 2);
+  // northbound: its right is east
+  for (const w of out) for (let i = 0; i < w.points.length; i += 2) assert.ok(w.points[i] > -10 + 3);
+  for (const w of out) for (let i = 1; i < w.points.length; i += 2) assert.ok(Math.abs(w.points[i] - 200) >= 4);
+});
+
+test('a curb lane beside a drawn sidewalk, or away from the Boulevard, gets none', () => {
+  assert.equal(outerWalks({ walkways: [walk('way/9/walk-right', [-6, 300, -6, 100])], lanes: [lane('way/9/lane+0', [-10, 300, -10, 100])] }).length, 0);
+  assert.equal(outerWalks({ walkways: [], lanes: [lane('way/7/lane+0', [-400, 300, -400, 100])] }).length, 0);
+});
+
+test('it is pure', () => {
+  const input = [walk('way/5', [-40, -600, -40, 1200])];
+  const copy = JSON.stringify(input);
+  assert.deepEqual(of(input), of(input));
+  assert.equal(JSON.stringify(input), copy);
+});
