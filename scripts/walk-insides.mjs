@@ -283,7 +283,8 @@ async function walk(w) {
   /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */
   const driveUp = async () => {
     if (w.y) throw new Error('--drive: a place up on a roof has no road to its door');
-    const [x, z] = w.from;
+    // (he leaves the car 8 m short of where the walk starts and ends: parked on that very spot it stands in his way on the way back out)
+    const [x, z] = [w.from[0], w.from[1] + 8];
     await page.evaluate(([a, b]) => window.__game.driveAt(a, b, Math.PI), far);
     await until(w.id, 'unloaded');
     await settle();
