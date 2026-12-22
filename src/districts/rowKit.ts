@@ -14,7 +14,7 @@ import { adopt } from './s1Welcome.ts';
 import { joinPieces } from './joinPieces.ts';
 import { finishLeds } from './ledBoards.ts';
 
-export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, within } from './rowGeo.ts';
+export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, roofFloor, within } from './rowGeo.ts';
 export type { Place, Ring } from './rowGeo.ts';
 
 /**

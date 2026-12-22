@@ -11,7 +11,7 @@ import { harmon, stripFront } from './heroPlanetFront.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
-import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, windows } from './rowKit.ts';
+import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, roofFloor, screen, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
 import { led } from './ledBoards.ts';
@@ -47,6 +47,7 @@ function* mall(b: DistrictBuilder): Generator<string> {
   openWalls(b, MALL, ORIGIN, MALL_H, MALL_H + 1.1, trim, 8, 1.1);
   lid(b, top, MALL_H, roof);
   clearSolid(b, MALL, ORIGIN, 0, MALL_H, ROADS);
+  roofFloor(b, MALL, ORIGIN, MALL_H);
   yield 'planet mall';
 
   // the two pools and their cabanas on the mall's roof
@@ -54,6 +55,7 @@ function* mall(b: DistrictBuilder): Generator<string> {
   const cloth = std(b, { color: 0xf1ede4, roughness: 0.9 });
   for (const [x0, x1, z0, z1] of [[36, 60, 482, 500], [36, 60, 570, 588]]) {
     slab(b, x(x0), x(x1), MALL_H + 0.05, MALL_H + 0.3, z(z0), z(z1), water);
+    b.waterZones.push({ name: 'Planet Hollywood rooftop pool', minX: x0, maxX: x1, minZ: z0, maxZ: z1, y: MALL_H + 0.3 });
     for (let wx = x0; wx <= x1; wx += 8) slab(b, x(wx), x(wx + 3), MALL_H, MALL_H + 3, z(z1 + 2), z(z1 + 5), cloth);
   }
 

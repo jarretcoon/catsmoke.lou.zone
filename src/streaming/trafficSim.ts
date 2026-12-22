@@ -8,10 +8,13 @@
 //     and who has waited long gets the next turn;
 //   - lanes: it moves over when the lane beside it is better, or when its own is blocked; a lane change keeps its place in both lanes until it is done;
 //   - Lou, his car and anything else that stands in the road are obstacles: it brakes, honks, then goes round;
+//   - buses: they keep to the Boulevard and its right-hand lane, stop at their stops with the doors open, and drive on;
 //   - only the stretch round the camera is driven. Cars come and go where nobody sees them, or far off.
 //
 // Rules of src/streaming/*: plain data, no three.js, no Math.random, no clock, sibling imports only, erasable TypeScript. Nothing is allocated in the loop.
 
+import { curbsNear, routeTo, straightTo, toGo } from './laneRoute.ts';
+import type { Goal } from './laneRoute.ts';
 import { along } from './laneGraph.ts';
 import type { LaneNet, Light, Seg, Spot } from './laneGraph.ts';
 
@@ -29,7 +32,16 @@ const MASK = RING - 1;
 const HELD = 1;
 const INBOUND = 2;
 const HALF_W = 0.98;
-const BUS_HALF = 6.3; // half of the longest vehicle there is
+/** A bus: half its length, how far its front door is before its middle, how briskly it pulls away, and how long it stands with its doors open (seconds, plus up to DWELL_MORE). */
+const BUS_HALF = 6.3;
+/** How far from the place itself a car for hire may stop, metres. */
+const CURB_R = 110;
+const BUS_DOOR = 5;
+const BUS_ACCEL = 1.15;
+const DWELL = 9;
+const DWELL_MORE = 5;
+/** A stop is served from any lane that passes it this close, metres. */
+const STOP_NEAR = 11;
 
 /** Something in the road that is not a car of the simulation: Lou, his car, a car left standing. */
 export interface Obstacle {
@@ -66,6 +78,11 @@ export interface SimOptions {
   /** Can the camera see this spot? */
   seen(x: number, z: number): boolean;
   onHonk?(c: number, x: number, z: number): void;
+  /** How many of the slots, the last ones, are buses, and where they stop (`side` -1: the stops of the southbound buses). */
+  buses?: number;
+  stops?: ReadonlyArray<{ x: number; z: number; side: 1 | -1 }>;
+  /** How many of the slots, those before the buses, are cars for hire: they come when they are sent, drive where they are told and wait there. */
+  hire?: number;
 }
 
 export interface TrafficSim {
@@ -102,6 +119,24 @@ export interface TrafficSim {
   release(c: number): void;
   /** Hit: it drives at `v` (below 0 = backwards) for `secs`. */
   bump(c: number, v: number, secs: number): void;
+  /** The first slot that is a bus. */
+  readonly bus0: number;
+  /** The first slot that is a car for hire. */
+  readonly hire0: number;
+  /** Puts car for hire `c` on the road, out of sight, on its way to the curb near (x, z). Null when no road leads there from where it could start. */
+  send(c: number, x: number, z: number): { x: number; z: number } | null;
+  /** Sends one that is on the road on to the curb near (x, z), which may be off the roads that are loaded. False when no way leads there. */
+  guide(c: number, x: number, z: number): boolean;
+  /** Metres it has to go (0: it stands there). */
+  toGo(c: number): number;
+  /** It is nobody's any more: it drives off like any other car. */
+  letGo(c: number): void;
+  /** Buses: the stop it stands at with its doors open (an index into `stops`), or -1. */
+  readonly atStop: Int32Array;
+  /** Buses: somebody rides it, so it never leaves the road; 2 when it has come to the end of the line. */
+  readonly ridden: Uint8Array;
+  /** Which way somebody at a stop wants to go (`side`), or 0: a bus that is past him and out of sight makes room for the next one. */
+  wanted: -1 | 0 | 1;
   panic(x: number, z: number): void;
   honkNear(x: number, z: number, r: number): boolean;
   /** Call before a tile leaves the net and after it left or came. */
@@ -144,12 +179,24 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const honkT = new Float64Array(CAP);
   const panicT = new Float64Array(CAP);
   const tootT = new Float64Array(CAP);
+  // a bus or a called car that has to change lanes and finds no gap: it waits at the end of its lane, and the one beside it lets it in
+  const hangT = new Float64Array(CAP);
+  const hung = new Float64Array(CAP);
+  const letT = new Float64Array(CAP);
   const bumpT = new Float64Array(CAP);
   const bumpV = new Float64Array(CAP);
   const claimT = new Float64Array(CAP); // when it took the next turn, or when it may again
   const lamp: (Light | null)[] = new Array(CAP).fill(null); // the last light it came to
   const greenT = new Float64Array(CAP); // since when its light lets it go
   const claims = new Uint8Array(CAP); // it has the next turn: the ways it needs are marked with its number
+  const BUS0 = CAP - (opt.buses ?? 0);
+  const HIRE0 = BUS0 - (opt.hire ?? 0);
+  const goals: (Goal | null)[] = new Array(CAP).fill(null); // where a car for hire is going
+  const STOPS = opt.stops ?? [];
+  const served = new Int32Array(CAP).fill(-1); // the stop a bus was at last
+  const atStop = new Int32Array(CAP).fill(-1);
+  const doorsT = new Float64Array(CAP); // until when its doors are open
+  const ridden = new Uint8Array(CAP);
   const goes = new Uint8Array(CAP); // goes on through a yellow it cannot stop for
 
   const rnd = (c: number): number => {
@@ -208,7 +255,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       route[k]!.held--;
       if (i < head[c]) route[k]!.over--;
     }
-    if (f & INBOUND) route[k]!.inbound--;
+    if (f & INBOUND) route[k]!.inbound -= c >= BUS0 ? 2 : 1;
     flags[k] &= ~which;
   };
   const unclaim = (c: number): void => {
@@ -236,6 +283,35 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     head[c] = tail[c] = end[c] = 0;
     state[c] = to;
+    atStop[c] = served[c] = -1;
+    ridden[c] = 0;
+    goals[c] = null;
+  };
+
+  /** Is it the Boulevard, or a way through a junction that stays on it? */
+  const onMain = (g: Seg): boolean => {
+    for (let i = 0; g.link && i < 4; i++) {
+      if (!g.next.length) return false;
+      g = g.next[0];
+    }
+    return !g.link && g.lane !== null && g.lane.main;
+  };
+  /** Which of these ways a bus takes: straight on along the Boulevard. Null when none of them is that. */
+  const busWay = (n: readonly Seg[]): Seg | null => {
+    for (let i = 0; i < n.length; i++) if (n[i].alive && n[i].turn === 0 && onMain(n[i])) return n[i];
+    return null;
+  };
+  /** How far a bus gets along the Boulevard from `s` metres into this lane without changing lanes (400 is as far as it looks). */
+  const mainRun = (g: Seg, s: number): number => {
+    let m = g.len - s;
+    for (let i = 0; i < 40 && m < 400; i++) {
+      if (!g.next.length) return g.alive ? 400 : m;
+      const o = busWay(g.next);
+      if (!o) return m;
+      m += o.len;
+      g = o;
+    }
+    return Math.min(400, m);
   };
 
   const extend = (c: number): void => {
@@ -245,7 +321,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (!n.length) return;
       let pick: Seg | null = null;
       if (n.length === 1) pick = n[0];
-      else {
+      else if (c >= BUS0 && (pick = busPick(n))) {
+        // straight on
+      } else if (goals[c]) {
+        let least = Infinity;
+        for (let i = 0; i < n.length; i++) {
+          const d = toGo(goals[c]!, n[i], 0);
+          if (d < least) {
+            least = d;
+            pick = n[i];
+          }
+        }
+      }
+      if (!pick) {
         let sum = 0;
         for (let pass = 0; pass < 2; pass++) {
           let r = pass ? rnd(c) * sum : 0;
@@ -437,6 +525,18 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     return true;
   };
 
+  /** Does somebody who has stood far longer wait at the same green to drive way `o`? He sets off first: one slow turner could take his whole green. */
+  const older = (c: number, o: Seg, deep: number): boolean => {
+    for (let n = 0; n < o.prev.length; n++) {
+      const p = o.prev[n];
+      const q = p.front;
+      if (q >= 0) {
+        if (q >= CAP || q === c || v[q] > 1 || stuck[q] < 50 || stuck[q] < stuck[c] + 8 || p.len - S[q] - half[q] > 4 || sim.now - greenT[q] > 30) continue;
+        for (let i = head[q] + 1; i < end[q] && i <= head[q] + 4; i++) if (at(q, i) === o) return true;
+      } else if (deep > 0 && older(c, p, deep - 1)) return true;
+    }
+    return false;
+  };
   /** Is somebody who goes first about to drive way `o`? He is near it, free to go, and it lies on his route. */
   const coming = (c: number, o: Seg, d: number, deep: number): boolean => {
     for (let n = 0; n < o.prev.length; n++) {
@@ -489,6 +589,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const l = lamp[c];
     const last = l !== null && at(c, i).phase === l.phase && lampNow[l.phase * 5 + l.stage] !== 'g';
     let clash = false;
+    const fresh = l !== null && stuck[c] < 80;
     chainLit = chainGives = false;
     let room = Infinity;
     let past = 0;
@@ -505,14 +606,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
             clash = true;
             break;
           }
-          if (!last && !claims[c] && g.yields && !o.yields && coming(c, o, 0, 2)) {
+          if (!last && !claims[c] && ((g.yields && !o.yields && coming(c, o, 0, 2)) || (fresh && older(c, o, 1)))) {
             clash = true;
             break;
           }
         }
       const r = g.rear;
       if (r >= 0 && r % CAP !== c && room === Infinity) room = past + S[r] - halfOf(r) + (v[r % CAP] * v[r % CAP]) / 7;
-      if (!g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear && !(j < end[c] - 2 && through(g, at(c, i)))) {
+      // a queue on the way that parts from this one: its last car still stands across both
+      for (let n = 0; n < g.forks.length; n++) {
+        const q = g.forks[n].rear;
+        if (q >= 0 && q % CAP !== c && S[q] - halfOf(q) < g.forkTo[n]) room = Math.min(room, past + S[q] - halfOf(q) + (v[q % CAP] * v[q % CAP]) / 7);
+      }
+      if (rests(c, j, at(c, i))) {
         // it can wait here: is there room for it and for those already on their way?
         const r1 = g.rear;
         const l = g.lights.length ? g.lights[g.lights.length - 1] : null;
@@ -525,7 +631,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
           if (stood < room) room = stood;
         }
         room -= past + g.clear;
-        const others = flags[k] & INBOUND ? g.inbound - 1 : g.inbound;
+        const others = flags[k] & INBOUND ? g.inbound - (c >= BUS0 ? 2 : 1) : g.inbound;
         room -= others * 7.2;
         break;
       }
@@ -541,6 +647,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (clash) return 1;
     return chainRoom ? 0 : 2;
   };
+  /** Can it stand on the piece at ring position `j`, out of everybody's way, after the junction that starts with `from`? */
+  const rests = (c: number, j: number, from: Seg): boolean => {
+    const g = at(c, j);
+    // between the two lines of one junction only once it has waited long: then half the way on this green beats none
+    return !g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear && !(stuck[c] < 30 && j < end[c] - 2 && through(g, from));
+  };
   /** A stretch of a car or two between two lines of one junction, on the same green: nobody plans to stop on it. */
   const through = (g: Seg, from: Seg): boolean => g.len < 20 && g.lights.length > 0 && from.phase >= 0 && g.lights[g.lights.length - 1].phase === from.phase;
   const ahd = { d: 0.5, w: 0.5 }; // numbers handed over here are not wrapped up for the garbage collector
@@ -550,7 +662,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const w = ahd.w;
     for (let j = i + 1; j < end[c] && d < 75; j++) {
       const g = at(c, j);
-      if (!g.link && g.len >= 20) return false;
+      if (!g.link && (g.len >= 20 || (stuck[c] >= 30 && g.rear < 0 && rests(c, j, g)))) return false;
       if (g.lights.length) {
         const m = g.lights[g.lights.length - 1];
         return m.phase === phase && opt.signal(phase, sim.now + (w < 4 ? 2 : 0) + (d + m.s) / Math.max(7, w), m.stage) !== 'g';
@@ -566,7 +678,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (j === chainEnd && !g.link && !g.inner) {
         if (!(flags[k] & INBOUND)) {
           flags[k] |= INBOUND;
-          g.inbound++;
+          g.inbound += c >= BUS0 ? 2 : 1;
         }
       } else if (!(flags[k] & HELD)) {
         flags[k] |= HELD;
@@ -659,14 +771,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   // ------------------------------------------------------------ one car, one step
-  const pull = { a: 0.5, w: 0.5, top: 0.5, to: 0.5, lead: 0.5 };
+  const pull = { a: 0.5, w: 0.5, top: 0.5, to: 0.5, lead: 0.5, k: ACCEL };
   /** The intelligent driver model: how hard a car at `w` that wants `top` pulls or brakes (`a`, if that is less) `to` metres behind something that goes at `lead`. */
   const idm = (): void => {
     const w = pull.w;
     const want = STAND + Math.max(0, w * HEADWAY + (w * (w - pull.lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
     const r = want / Math.max(0.2, pull.to);
     const f = w / Math.max(1, pull.top);
-    pull.a = Math.min(pull.a, ACCEL * (1 - f * f * f * f - r * r));
+    pull.a = Math.min(pull.a, pull.k * (1 - f * f * f * f - r * r));
   };
   const drive = (c: number): void => {
     const dt = STEP;
@@ -679,13 +791,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     look(c);
     const push = sim.now < bumpT[c];
     const k0 = eager[c];
-    const top = cur.speed * k0;
+    const top = (S[c] - hl > cur.eased ? cur.ease : cur.speed) * k0;
     // IDM: free road and what is ahead
     pull.w = w;
     pull.top = top;
     pull.lead = gap.v;
     pull.to = gap.who === -2 && gap.v < 1 && !dodge[c] && offT[c] >= 1 ? gap.to - 3.2 : gap.to;
-    pull.a = ACCEL * (1 - (w / Math.max(1, top)) ** 4);
+    pull.k = c >= BUS0 ? BUS_ACCEL : ACCEL;
+    pull.a = pull.k * (1 - (w / Math.max(1, top)) ** 4);
     // room to swing out is kept behind something that just stands there
     if (gap.who !== -1) idm();
     pull.lead = 0;
@@ -712,7 +825,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         let now = lampNow[g.lights[n].phase * 5 + g.lights[n].stage];
         lamp[c] = g.lights[n];
         // too late for the second line of the same junction: it stops at the first one, not between the two in everybody's way
-        if (now === 'g' && !goes[c]) {
+        if (now === 'g' && !goes[c] && !(to < 3.5 && w < 3 && cleared(c))) {
           ahd.d = to + g.len - g.lights[n].s;
           ahd.w = w;
           if (late(c, i, g.lights[n].phase)) now = 'y';
@@ -734,25 +847,33 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
       d += g.len;
     }
+    const halt = c >= BUS0 ? busHalt(c) : goals[c] ? goalHalt(c) : Infinity; // its next stop, metres its nose may still go
     // the next junction it has no leave to cross
     d = cur.len - S[c] - hl;
     let turn = 0;
+    let first: Seg | null = null; // the first way after the light
+    let rest = -1; // the end of the last place between the light and here where it can stand
     let blocked: 0 | 1 | 2 | 3 = 0;
     for (let i = head[c] + 1; i < end[c] && d < 70 + far; i++) {
       const g = at(c, i);
       if (!turn && g.turn !== 0 && d < 38) turn = g.turn;
+      if (!first && i > litAt && lit < Infinity && (g.link || g.conflicts.length)) first = g;
       if (g.conflicts.length && !(flags[c * RING + (i & MASK)] & HELD)) {
-        const stop = lit < d && d - lit < 50 ? lit : d - at(c, i - 1).hold;
+        const stop = lit < d && d - lit < 50 ? (rest >= 0 ? rest : lit) : d - at(c, i - 1).hold;
         const ask = g.yields ? 7 + w * 0.9 : 9 + w * 5;
-        if (stop < ask && !(red && litAt < i)) {
+        if (stop < ask && !(red && litAt < i) && halt > stop) {
           blocked = free(c, i);
           // nobody asks past a car that still has to ask itself: he would sit on the way through without using it
           if (blocked === 0 && gap.who >= 0 && gap.to < stop && !cleared(gap.who)) blocked = 3;
           if (blocked === 0 && chainEnd >= end[c] - 1 && end[c] - tail[c] >= RING - 2 && at(c, chainEnd).link) blocked = 2;
           if (blocked === 0) {
             grant(c, i);
-            unclaim(c);
-            wait[c] = 0;
+            // (a piece it only comes to stand on is asked for again every step: that is no reason to lose its turn at what comes after it)
+            if (i !== chainEnd || g.link) {
+              unclaim(c);
+              wait[c] = 0;
+            }
+            if (first && rests(c, i, first)) rest = d + g.len - g.hold;
             d += g.len;
             continue;
           }
@@ -794,8 +915,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         wall = Math.min(wall, Math.max(stop, stop > -0.6 ? 0 : stop));
         break;
       }
+      if (first && rests(c, i, first)) rest = d + g.len - g.hold;
       d += g.len;
     }
+    if (sim.now < hangT[c]) {
+      hung[c] += dt;
+      wall = Math.min(wall, Math.max(0, cur.len - S[c] - hl - 4));
+    } else if (hung[c] > 0 && (cur.len - S[c] > 130 || w > 6)) hung[c] = 0;
+    if (sim.now < letT[c]) a = Math.min(a, w > 1 ? -1.4 : 0);
     if (red) {
       unclaim(c);
       greenT[c] = sim.now;
@@ -806,6 +933,10 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     else if (stuck[c] > 2 && !cur.link && !cur.inner && tail[c] === head[c] && gap.who >= 0 && gap.to < cur.len - S[c] - hl)
       for (let i = head[c] + 1; i < end[c]; i++) unflag(c, i, HELD | INBOUND);
     pull.a = a;
+    if (halt < far) {
+      pull.to = Math.max(0.05, halt + STAND - 0.5);
+      idm();
+    }
     if (wall < far + 30) {
       pull.to = Math.max(0.05, wall + STAND - 0.5);
       idm();
@@ -832,7 +963,29 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const change = offT[c] < 1;
     const lead = gap.who;
     const stopped = lead === -2 && gap.to < 14 && gap.v < 1.2 && w < 2;
-    if (!change && !dodge[c] && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > 12 + w * 2.6 && S[c] > hl + 2 && w > 0.01 - (stopped ? 1 : 0)) {
+    if (c >= BUS0 && atStop[c] < 0 && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
+      const must = mainRun(cur, S[c]) < 130; // its lane is about to leave the Boulevard: any gap will do
+      const dir = must || cur.len - S[c] > hl + 12 ? busSide(c) : 0;
+      laneT[c] = sim.now + (must ? 0.1 : 0.5 + rnd(c) * 0.3);
+      if (dir && halt > 24 && beside(c, dir)) {
+        if (roomBeside(c, true) > (must ? 1 : 8)) {
+          moveOver(c, dir);
+          laneT[c] = sim.now + 2;
+          cur = seg0(c);
+        } else if (must) askIn(c);
+      }
+    } else if (goals[c] && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
+      const must = cur.len - S[c] < 130;
+      const dir = goalSide(c);
+      laneT[c] = sim.now + (must ? 0.1 : 0.4);
+      if (dir && beside(c, dir) && sideSeg!.alive) {
+        if (roomBeside(c, true) > (must ? 1 : 6)) {
+          moveOver(c, dir);
+          laneT[c] = sim.now + 1.5;
+          cur = seg0(c);
+        } else if (must) askIn(c);
+      }
+    } else if (((c < BUS0 && !goals[c]) || stopped) && !change && !dodge[c] && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > 12 + w * 2.6 && S[c] > hl + 2 && w > 0.01 - (stopped ? 1 : 0)) {
       const slow = lead >= 0 && gap.v < top - 3 && gap.to < 12 + w * 2.2;
       const onYellow = wall < 30 || red;
       if (stopped && tootT[c] > 2.4 && gap.to > 3.6) {
@@ -863,6 +1016,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (stopped) {
       tootT[c] += dt;
       if (tootT[c] > 1.2) honk(c);
+      // the one who sent for it stands in its way: here will do
+      if (tootT[c] > 2 && goals[c] && atStop[c] < 0 && obFoot[gap.ob]) atStop[c] = 0;
       // no lane to move to: round it, when nobody comes
       if (tootT[c] > 4.5 && !dodge[c] && !obFoot[gap.ob] && !change) {
         const lat = obLat[gap.ob];
@@ -903,7 +1058,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (gap.who >= 0) go = Math.min(go, Math.max(0, gap.to - 0.35));
     else if (gap.who === -2 && !push) go = Math.min(go, Math.max(0, gap.to - 0.1));
     if (!push && wall < Infinity) go = Math.min(go, Math.max(0, wall));
-    if (!push) go = Math.min(go, feet);
+    if (!push) go = Math.min(go, feet, Math.max(0, halt));
     if (push && wall < Infinity) go = Math.min(go, Math.max(0, d));
     if (go < 0) {
       // shoved back: as far as the car behind lets it
@@ -957,6 +1112,231 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
   };
 
+  // ------------------------------------------------------------ the cars for hire
+  /** How far a car for hire may go before it stands where it was sent; `atStop` is 0 while it does. */
+  const goalHalt = (c: number): number => {
+    const goal = goals[c]!;
+    if (atStop[c] >= 0) return 0;
+    let e = -S[c];
+    for (let i = head[c]; i < end[c] && e < 120; i++) {
+      const g = at(c, i);
+      for (let k = 0; k < goal.curbs.length; k++) {
+        const to = e + goal.curbs[k].s;
+        if (goal.curbs[k].seg !== g || to < -1.5) continue;
+        if (to < 0.7 && v[c] < 0.2) atStop[c] = 0;
+        return to;
+      }
+      e += g.len;
+    }
+    return Infinity;
+  };
+  /** The route from here on is worked out again, but for the junction it is driving through or has the way into. */
+  const reroute = (c: number): void => {
+    let i = head[c] + 1;
+    while (i < end[c] && (at(c, i - 1).link || at(c, i - 1).inner || flags[c * RING + (i & MASK)] & HELD)) i++;
+    cutRoute(c, i);
+    extend(c);
+  };
+  /** The best of the places at the curb near (x, z) for a car that is `s` metres into `g`. */
+  const goalFor = (x: number, z: number, g: Seg, s: number): Goal | null => {
+    const curbs = curbsNear(net, x, z, CURB_R);
+    if (curbs.length) {
+      const goal = routeTo(net, x, z, curbs);
+      if (toGo(goal, g, s) < Infinity) return goal;
+    }
+    const goal = routeTo(net, x, z, []);
+    return toGo(goal, g, s) < Infinity ? goal : null;
+  };
+  let goalsV = -1;
+  /** More of the map, or less: the way there may be another one now. */
+  const freshGoals = (): void => {
+    goalsV = net.version;
+    for (let c = HIRE0; c < BUS0; c++) {
+      if (state[c] !== 1 || !goals[c] || atStop[c] >= 0) continue;
+      goals[c] = goalFor(goals[c]!.x, goals[c]!.z, seg0(c), S[c]) ?? goals[c];
+      reroute(c);
+    }
+  };
+
+  // ------------------------------------------------------------ the buses' stops
+  /** For each lane that passes a stop: which one, and how far along a bus's middle is when its front door is there. */
+  const stopsOn = new Map<Seg, number[]>();
+  let stopsV = -1;
+  const placeStops = (): void => {
+    stopsOn.clear();
+    stopsV = net.version;
+    for (let i = 0; i < STOPS.length; i++) {
+      const p = STOPS[i];
+      const n = net.near(p.x, p.z, STOP_NEAR + 2, nearSegs);
+      for (let k = 0; k < n; k++) {
+        const g = nearSegs[k];
+        if (g.link || g.inner || !g.lane?.main || g.len < BUS_HALF * 2 + 1.5) continue;
+        nearest(g, p.x, p.z);
+        if (hit.lat < 0.5 || hit.d > STOP_NEAR || spot.dz * p.side > 0) continue;
+        const s = Math.max(BUS_HALF + 0.6 + g.clear, Math.min(g.len - g.hold - BUS_HALF - 0.4, hit.s - BUS_DOOR));
+        const list = stopsOn.get(g);
+        if (list) list.push(i, s);
+        else stopsOn.set(g, [i, s]);
+      }
+    }
+  };
+  /** How far a bus may go before it has to stand at its next stop (or at the end of the line, with somebody on board). It opens its doors there and shuts them again. */
+  const busHalt = (c: number): number => {
+    if (atStop[c] >= 0) {
+      if (sim.now < doorsT[c]) return 0;
+      served[c] = atStop[c];
+      atStop[c] = -1;
+      stuck[c] = 0;
+    }
+    let e = -S[c];
+    for (let i = head[c]; i < end[c] && e < 120; i++) {
+      const g = at(c, i);
+      const list = stopsOn.get(g);
+      if (list)
+        for (let n = 0; n < list.length; n += 2) {
+          const to = e + list[n + 1];
+          if (list[n] === served[c] || to < -1.5) continue;
+          if (to < 0.6 && v[c] < 0.2) {
+            atStop[c] = list[n];
+            doorsT[c] = sim.now + DWELL + rnd(c) * DWELL_MORE;
+            return 0;
+          }
+          return to;
+        }
+      e += g.len;
+      if (ridden[c] && i === end[c] - 1 && !g.next.length) {
+        const to = e - half[c] - 0.5;
+        if (to < 0.6 && v[c] < 0.2) ridden[c] = 2;
+        return to;
+      }
+    }
+    return Infinity;
+  };
+  /** Of the lanes a bus may go on in: the one that stays on the Boulevard longest, the right one of two that both do. */
+  const busPick = (n: readonly Seg[]): Seg | null => {
+    let best: Seg | null = null;
+    let bm = -1;
+    let bk = 0;
+    for (let i = 0; i < n.length; i++) {
+      if (!n[i].alive || n[i].turn !== 0 || !onMain(n[i])) continue;
+      const m = Math.min(330, mainRun(n[i], 0));
+      const k = (n[i].link ? n[i].next[0]?.lane?.k : n[i].lane?.k) ?? 0;
+      if (m > bm + 1 || (m > bm - 1 && k < bk)) {
+        best = n[i];
+        bm = m;
+        bk = k;
+      }
+    }
+    return best;
+  };
+  /** Whoever comes up behind the place beside car `c` slows down for it; and `c` does not drive past its last chance, for 20 seconds. */
+  const askIn = (c: number): void => {
+    let b = -1;
+    for (let o = sideSeg!.rear; o >= 0 && S[o] + halfOf(o) * 0.3 < side.s; o = ahead[o]) b = o;
+    if (b >= 0 && b < CAP && side.s - S[b] < 22) letT[b] = sim.now + 0.3;
+    if (hung[c] < 20) hangT[c] = sim.now + 0.3;
+  };
+  const over = { s: 0.5 };
+  /** The lane `n` over from car `c`, to the right or left, where it is level with the car (`over.s` metres along it). */
+  const laneOver = (c: number, dir: -1 | 1, n: number): Seg | null => {
+    let lane = seg0(c).lane;
+    for (let i = 0; i < n && lane; i++) lane = dir > 0 ? lane.right : lane.left;
+    if (!lane) return null;
+    along(seg0(c).pts, seg0(c).cum, S[c], spot);
+    const x = spot.x;
+    const z = spot.z;
+    let found: Seg | null = null;
+    let best = 4 * n + 2;
+    for (let i = 0; i < lane.segs.length; i++) {
+      const g = lane.segs[i];
+      if (g.link || x < g.minX - best || x > g.maxX + best || z < g.minZ - best || z > g.maxZ + best) continue;
+      nearest(g, x, z);
+      if (hit.d < best) {
+        best = hit.d;
+        found = g;
+        over.s = hit.s;
+      }
+    }
+    return found;
+  };
+  /** How many lanes over, to the right or left, the nearest one is that goes on along the Boulevard. 9: none. */
+  const lanesTo = (c: number, dir: -1 | 1): number => {
+    for (let n = 1; n < 7; n++) {
+      const g = laneOver(c, dir, n);
+      if (!g) break;
+      if (mainRun(g, over.s) >= 330) return n;
+    }
+    return 9;
+  };
+  /** Which way a car with a goal wants to move over: to the lane from which it is nearest, however many lanes away that is. */
+  const goalSide = (c: number): -1 | 0 | 1 => {
+    let best = toGo(goals[c]!, seg0(c), S[c]) - 1;
+    let to: -1 | 0 | 1 = 0;
+    for (const dir of [1, -1] as const)
+      for (let n = 1; n < 7; n++) {
+        const g = laneOver(c, dir, n);
+        if (!g) break;
+        const d = g.alive ? toGo(goals[c]!, g, over.s) + (n - 1) * 5 : Infinity;
+        if (d < best) {
+          best = d;
+          to = dir;
+        }
+      }
+    return to;
+  };
+  /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, however many lanes away that is, and among those to the right-hand one. */
+  const busSide = (c: number): -1 | 0 | 1 => {
+    const mine = mainRun(seg0(c), S[c]);
+    const right = beside(c, 1) ? mainRun(sideSeg!, side.s) : -1;
+    if (right >= Math.max(mine - 1, 330)) return 1;
+    if (mine >= 330) return 0;
+    const r = lanesTo(c, 1);
+    const l = lanesTo(c, -1);
+    if (r < 9 || l < 9) return r <= l ? 1 : -1;
+    const left = beside(c, -1) ? mainRun(sideSeg!, side.s) : -1;
+    return left > mine + 1 ? -1 : right > mine + 1 ? 1 : 0;
+  };
+  /** Puts a bus on the road: out of sight and on its way here, unless `anywhere`. The direction with fewer of them (or with somebody waiting) goes first. */
+  const enterBus = (x: number, z: number, anywhere: boolean): boolean => {
+    let c = -1;
+    let south = 0;
+    for (let i = CAP - 1; i >= BUS0; i--)
+      if (state[i] === 0) c = i;
+      else if (state[i] === 1) south += heading(i) > 0 ? 1 : -1;
+    if (c < 0 || !roadN) return false;
+    const want = sim.wanted ? -sim.wanted : south > 0 ? -1 : south < 0 ? 1 : roll() < 0.5 ? 1 : -1;
+    for (let t = 0; t < 40; t++) {
+      const g = roads[Math.floor(roll() * roadN)];
+      const s = BUS_HALF + 1 + roll() * (g.len - BUS_HALF * 2 - 2);
+      if (!g.lane!.main || g.len < 30 || g.inbound > 0 || mainRun(g, s) < 300) continue;
+      if (t < 30 && g.lane!.right?.main) continue; // its stops are along the right-hand lane
+      along(g.pts, g.cum, s, spot);
+      if (spot.dz * want <= 0) continue;
+      const dx = x - spot.x;
+      const dz = z - spot.z;
+      const d = Math.hypot(dx, dz);
+      if (d > opt.radius || (!anywhere && (d < 70 || dx * spot.dx + dz * spot.dz < 0 || (d < opt.radius - 60 && opt.seen(spot.x, spot.z))))) continue;
+      let clear = true;
+      for (let o = g.rear; o >= 0 && clear; o = ahead[o]) if (Math.abs(S[o] - s) < 17 + (S[o] < s ? v[o % CAP] * 1.4 : 0)) clear = false;
+      for (let k = g.ob; k >= 0 && clear; k = obNext[k]) if (Math.abs(obS[k] - s) < 20) clear = false;
+      for (let i = BUS0; i < CAP && clear; i++)
+        if (state[i] === 1 && heading(i) * want > 0) {
+          const o = seg0(i);
+          along(o.pts, o.cum, S[i], P);
+          if ((P.x - spot.x) ** 2 + (P.z - spot.z) ** 2 < 180 * 180) clear = false;
+        }
+      if (!clear) continue;
+      enter(c, g, s);
+      return true;
+    }
+    return false;
+  };
+  /** Which way a bus drives: above 0 is south. */
+  const heading = (c: number): number => {
+    const g = seg0(c);
+    return along(g.pts, g.cum, S[c], P).dz;
+  };
+
   /** Nobody else about where car `c` wants to swing out to, `d` metres on and `lat` to the side? */
   const clearAt = (c: number, d: number, lat: number): boolean => {
     for (let t = 0; t <= d + 10; t += 5) {
@@ -992,6 +1372,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     listX = x;
     listZ = z;
     listV = net.version;
+    if (STOPS.length && stopsV !== listV) placeStops();
+    if (goalsV !== listV) freshGoals();
     let n: number;
     if (opt.radius === Infinity) {
       n = 0;
@@ -1022,7 +1404,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     born[c] = sim.now;
     sim.count++;
     rng[c] = Math.floor(roll() * 4294967296);
-    half[c] = opt.halfOf(c, roll());
+    half[c] = c >= BUS0 ? BUS_HALF : c >= HIRE0 ? 2.5 : opt.halfOf(c, roll());
     eager[c] = 0.84 + rnd(c) * 0.32;
     head[c] = tail[c] = 0;
     end[c] = 1;
@@ -1069,8 +1451,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     for (let o = g.rear; o >= 0; o = ahead[o]) if (Math.abs(S[o] - s) < 11 + (S[o] < s ? v[o % CAP] * 1.4 : 0)) return false;
     if (g.ob >= 0) for (let k = g.ob; k >= 0; k = obNext[k]) if (Math.abs(obS[k] - s) < 14) return false;
-    for (let n = 0; n < CAP; n++) {
-      slot = (slot + 1) % CAP;
+    for (let n = 0; n < HIRE0; n++) {
+      slot = (slot + 1) % HIRE0;
       if (state[slot] === 0) {
         enter(slot, g, s);
         return true;
@@ -1108,7 +1490,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   let camZ = NaN;
   let tick = 0;
   const sim: TrafficSim = {
-    cap: CAP, state, v, acc, brake, blink, shove, half, born,
+    cap: CAP, bus0: BUS0, hire0: HIRE0, atStop, ridden, wanted: 0, state, v, acc, brake, blink, shove, half, born,
     obstacles: Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, hl: 0, hw: 0, foot: false })),
     obstacleCount: 0,
     busy: 1,
@@ -1131,16 +1513,20 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         const g = seg0(c);
         along(g.pts, g.cum, S[c], spot);
         const d2 = (spot.x - x) ** 2 + (spot.z - z) ** 2;
+        if (ridden[c]) continue;
         if (d2 > out || (stuck[c] > 75 && d2 > 3600 && !opt.seen(spot.x, spot.z))) leave(c, 0);
+        // a bus that is past whoever waits for one, or that has lost the Boulevard, makes room for the next
+        else if (c >= BUS0 && d2 > 22500 && (!g.link && !g.lane?.main || (sim.wanted * spot.dz < 0 && (spot.x - x) * spot.dx + (spot.z - z) * spot.dz > 0)) && !opt.seen(spot.x, spot.z)) leave(c, 0);
       }
-      sim.target = Math.min(CAP - 8, Math.round(sumAll * sim.busy));
+      if (BUS0 < CAP && tick % 15 === 0) enterBus(x, z, false);
+      sim.target = Math.min(HIRE0 - 8, Math.round(sumAll * sim.busy));
       // when much of it stands, fewer drive in until it flows again
       let still = 0;
       for (let c = 0; c < CAP; c++) if (state[c] === 1 && stuck[c] > 20) still++;
       const jam = sim.count > 20 ? still / sim.count : 0;
       if (sim.count < sim.target * (jam < 0.25 ? 1 : Math.max(0.6, 1.5 - jam * 2))) for (let i = 0; i < 6; i++) tryEnter(x, z, false);
       else if (sim.count > sim.target * 1.12 + 4) {
-        const c = Math.floor(roll() * CAP);
+        const c = Math.floor(roll() * HIRE0);
         if (state[c] === 1) {
           const g = seg0(c);
           along(g.pts, g.cum, S[c], spot);
@@ -1152,7 +1538,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       listRoads(x, z);
       let mine = 0;
       for (let i = 0; i < roadN; i++) if (roads[i].tile === id) mine += sums[i] - (i ? sums[i - 1] : 0);
-      const want = Math.min(CAP - 8, sim.count + Math.round(mine * sim.busy));
+      const want = Math.min(HIRE0 - 8, sim.count + Math.round(mine * sim.busy));
       for (let i = 0; i < want * 10 && sim.count < want; i++) {
         const r = roll() * sumAll;
         let k = 0;
@@ -1170,16 +1556,18 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       slot = 0;
       readObstacles();
       listRoads(x, z);
-      sim.target = Math.min(CAP - 8, Math.round(sumAll * sim.busy));
+      sim.target = Math.min(HIRE0 - 8, Math.round(sumAll * sim.busy));
+      for (let i = 0; i < (CAP - BUS0) * 3; i++) enterBus(x, z, true);
       for (let i = 0; i < sim.target * 8 && sim.count < sim.target; i++) tryEnter(x, z, true);
       born.fill(t - 10);
     },
     pose(c, on1, out) {
-      point(c, on1 + 1.4);
+      const axle = c >= BUS0 ? 3.6 : 1.4;
+      point(c, on1 + axle);
       const fx = P.x;
       const fz = P.z;
       const fy = py;
-      point(c, on1 - 1.4);
+      point(c, on1 - axle);
       const dx = fx - P.x;
       const dz = fz - P.z;
       const l = Math.hypot(dx, dz) || 1;
@@ -1197,6 +1585,58 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     },
     segOf: (c) => (state[c] === 1 ? seg0(c) : null),
     sOf: (c) => S[c],
+    send(c, x, z) {
+      if (state[c] !== 0 || !roadN) return null;
+      for (const p of curbsNear(net, x, z, CURB_R)) {
+        const goal = routeTo(net, x, z, [{ seg: p.seg, s: p.s, d: 0 }], 1000);
+        let best: Seg | null = null;
+        let bs = 0;
+        let least = Infinity;
+        for (let t = 0; t < 400; t++) {
+          const g = roads[Math.floor(roll() * roadN)];
+          if (g.len < 24 || g.inbound > 0) continue;
+          const s = 7 + roll() * (g.len - 13);
+          const d = toGo(goal, g, s);
+          const off = d < 110 ? 4 * (110 - d) : d - 110;
+          if (d > 900 || off >= least || !straightTo(goal, g, s)) continue;
+          along(g.pts, g.cum, s, spot);
+          const far = Math.hypot(spot.x - camX, spot.z - camZ);
+          if (far < 45 || (far < 250 && opt.seen(spot.x, spot.z))) continue;
+          let clear = true;
+          for (let o = g.rear; o >= 0 && clear; o = ahead[o]) if (Math.abs(S[o] - s) < 11 + (S[o] < s ? v[o % CAP] * 1.4 : 0)) clear = false;
+          for (let k = g.ob; k >= 0 && clear; k = obNext[k]) if (Math.abs(obS[k] - s) < 12) clear = false;
+          if (!clear) continue;
+          least = off;
+          best = g;
+          bs = s;
+        }
+        if (!best) continue;
+        goals[c] = goal;
+        enter(c, best, bs);
+        ridden[c] = 1; // it does not go away on its own
+        along(p.seg.pts, p.seg.cum, p.s, spot);
+        return { x: spot.x, z: spot.z };
+      }
+      return null;
+    },
+    guide(c, x, z) {
+      if (state[c] !== 1) return false;
+      const goal = goalFor(x, z, seg0(c), S[c]);
+      if (!goal) return false;
+      goals[c] = goal;
+      atStop[c] = -1;
+      stuck[c] = 0;
+      ridden[c] = 1;
+      reroute(c);
+      return true;
+    },
+    toGo: (c) => (state[c] !== 1 || !goals[c] || atStop[c] >= 0 ? 0 : toGo(goals[c]!, seg0(c), S[c])),
+    letGo(c) {
+      goals[c] = null;
+      atStop[c] = -1;
+      ridden[c] = 0;
+      stuck[c] = 0;
+    },
     take(c) {
       leave(c, 2);
     },
@@ -1257,6 +1697,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
       for (let k = 0; k < obN; k++) obSeg[k]!.ob = -1;
       obN = 0;
+      stopsOn.clear();
       nearSegs.length = roads.length = all.length = 0;
       roadN = 0;
       sumAll = 0;

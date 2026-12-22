@@ -2,8 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BAND, BLVD_ID, BOW, COURT, DECK, FRONTS, NORTH_BASE, RAIL, ROADS, SITE, SOUTH, SOUTH_BASE, TOP, UNDER } from '../../src/districts/heroBlvdPlan.ts';
+import * as THREE from 'three';
+import { BAND, BLVD_ID, BOW, COURT, DECK, DECK_FLOOR, FRONTS, NORTH_BASE, RAIL, ROADS, ROOF_ROUNDS, SITE, SOUTH, SOUTH_BASE, TOP, UNDER } from '../../src/districts/heroBlvdPlan.ts';
+import { PROMENADE_ROUNDS } from '../../src/districts/heroLinqPlan.ts';
+import { EDGE_M } from '../../src/streaming/agents.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { pruneSeats } from '../../src/world/seats.ts';
+import { solidsOf } from './lib/districts-headless.mjs';
 
 const inside = (ring, x, z) => {
   let on = false;
@@ -44,5 +49,81 @@ test('B4 the shops stand north to south without overlapping, on the property', (
   for (const [i, f] of FRONTS.entries()) {
     assert.ok(f.z1 > f.z0 && f.z0 >= SITE.z0 && f.z1 <= SITE.z1, f.name);
     if (i) assert.ok(f.z0 >= FRONTS[i - 1].z1, `${f.name} runs into ${FRONTS[i - 1].name}`);
+  }
+});
+
+test('B5 he can sit on the roof and on the Promenade\'s patios, and get up again from every seat', async () => {
+  const { builders } = await solidsOf(['heroBlvd', 'heroLinq']);
+  for (const [id, atLeast] of [['hero-blvd', 60], ['hero-linq', 40]]) {
+    const b = builders.get(id);
+    assert.ok(b.seats.length >= atLeast, `${id}: ${b.seats.length} seats`);
+    assert.equal(pruneSeats({ colliders: b.colliders, waterZones: b.waterZones, seats: b.seats, rideables: b.rideables }), 0, id);
+  }
+});
+
+test('B6 the people on the roof and on the Promenade walk through nothing', async () => {
+  const solids = await solidsOf(['heroBlvd', 'heroLinq', 'insideLinq']);
+  const all = [...solids.builders.values()].flatMap((b) => b.colliders);
+  const rounds = [...ROOF_ROUNDS.map((points) => ({ points, width: 1.1, y: DECK })), ...PROMENADE_ROUNDS.map((r) => ({ ...r, y: 0 }))];
+  const bad = [];
+  for (const { points: r, width, y } of rounds) {
+    const solid = all.filter((c) => c.topY > y + 0.2 && c.minY < y + 1.6);
+    const half = Math.max(0, width / 2 - EDGE_M) + 0.2;
+    for (let i = 0; i + 3 < r.length; i += 2) {
+      const steps = Math.ceil(Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]) / 0.4);
+      for (let k = 0; k <= steps; k++) {
+        const x = r[i] + ((r[i + 2] - r[i]) * k) / steps;
+        const z = r[i + 1] + ((r[i + 3] - r[i + 1]) * k) / steps;
+        if (y === DECK && !inside(DECK_FLOOR, x, z)) bad.push(`${x.toFixed(1)}, ${z.toFixed(1)} is off the deck`);
+        const hit = solid.find((c) => c.minX < x + half && c.maxX > x - half && c.minZ < z + half && c.maxZ > z - half);
+        if (hit) bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}: ${[hit.minX, hit.maxX, hit.minZ, hit.maxZ].map((v) => v.toFixed(1))}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('B7 every street window opens into its room, and nothing on show stands in the glass or in a doorway', async () => {
+  const { builders } = await solidsOf(['heroBlvd']);
+  const b = builders.get('hero-blvd');
+  const group = b.root.getObjectByName('shop windows');
+  const { bays } = group.userData;
+  assert.ok(bays.length >= 10, `${bays.length} windows`);
+  // the flat pictures can still be taken away: baked in with the rest they would hang in front of the rooms for good
+  let top = group.userData.flat;
+  while (top && top !== b.root) top = top.parent;
+  assert.ok(top, 'the flat pictures are not in the district any more');
+  assert.ok(group.children.length > 3, 'the rooms were baked away');
+  b.root.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const walls = [];
+  b.root.traverse((o) => {
+    if (o.isMesh && !o.isInstancedMesh && o.parent !== group && !o.material.transparent && o !== group.userData.flat) walls.push(o);
+  });
+  for (const { f, u0, u1, y0, y1 } of bays) {
+    for (const t of [0.22, 0.46, 0.79]) {
+      const u = u0 + (u1 - u0) * t;
+      const [x, z] = f.at(u, 0.25);
+      const [ix, iz] = f.at(u, -1);
+      ray.set(b.root.localToWorld(new THREE.Vector3(x, 3.15, z)), new THREE.Vector3(ix - x, 0, iz - z).normalize());
+      ray.far = 1.4;
+      assert.deepEqual(ray.intersectObjects(walls).map((h) => h.distance.toFixed(2)), [], `a wall behind the glass at ${x.toFixed(1)}, ${z.toFixed(1)}, ${y0} to ${y1}`);
+    }
+  }
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  for (const o of group.children.filter((c) => c.isInstancedMesh)) {
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m);
+      p.setFromMatrixPosition(m);
+      const home = bays.some(({ f, u0, u1, doors = [] }) => {
+        const [ax, az] = f.at(0, 0);
+        const [bx, bz] = f.at(1, 0);
+        const u = (p.x - ax) * (bx - ax) + (p.z - az) * (bz - az);
+        const d = -((p.x - ax) * (bz - az) - (p.z - az) * (bx - ax));
+        return u > u0 && u < u1 && d < -0.1 && d > -1.5 && (d < -1.1 || doors.every((q) => Math.abs(q - u) > 1.15));
+      });
+      assert.ok(home, `${o.name} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+    }
   }
 });

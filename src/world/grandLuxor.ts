@@ -99,7 +99,8 @@ export function luxorColliders(b: WorldBuilder, px: number, pz: number, half: nu
   b.collider(px - 2.5, px + 2.5, pz - 2.5, pz + 2.5, h - 3.5, h - 3, false); // camera lid under the apex
 }
 
-export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: number, h: number): void {
+/** `porch`: how far east of the pyramid the atrium is still seen from (the true-size map's way in is longer: src/districts/insideLuxor.district.ts). */
+export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: number, h: number, porch = 0): void {
   const hwOut = (y: number) => half * (1 - y / h);
   const R0 = 21.5; // ground-floor perimeter wall (inner face)
   const g = new THREE.Group();
@@ -527,7 +528,7 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
   });
 
   k.flush(g);
-  gated(b, g, px - half, px + half, pz - half, pz + half, 3);
+  gated(b, g, px - half, px + half + porch, pz - half, pz + half, 3);
 
   b.zone('Luxor Casino & Atrium', px - R0, px + R0, pz - R0, pz + R0);
   b.zone('Luxor Entrance Tunnel', px + R0, px + half + 4.5, pz - doorHalf, pz + doorHalf);
