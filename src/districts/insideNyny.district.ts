@@ -44,5 +44,5 @@ function coasterGate(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, NYNY, [casino, doors, coasterGate], { vertices: 350000, geometryMB: 16, canvasMB: 60 });
+  return insideDistrict(registry, NYNY, [casino, doors, coasterGate], { vertices: 120000, geometryMB: 6, canvasMB: 60 });
 }
