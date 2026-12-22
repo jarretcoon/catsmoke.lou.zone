@@ -9,7 +9,7 @@ import { bridgePinch, SPAN_BRIDGES, SPAN_X } from './stripBridges';
 import { rng } from './textures';
 
 /**
- * The Boulevard's sidewalk crowd, all instanced (4 draw calls for everyone, whatever the count):
+ * The Boulevard's sidewalk crowd, all instanced (5 draw calls for everyone, whatever the count):
  * - every person is humanKit's crowd body (real proportions, a painted face, hair, hats, hands, shoes, shirts,
  *   shorts, skirts, dresses, jackets, bags), its outfit options, colours, build and print switched per person,
  *   and walked in the vertex shader (knees, elbows, hip sway, shoulder twist, idle weight shifts and glances);
