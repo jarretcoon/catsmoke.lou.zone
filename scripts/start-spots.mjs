@@ -1,6 +1,6 @@
 // Looks at every start of the real-size map (src/realMap/places.ts) in the running game: does Lou, his car or the camera stand in something solid?
 //   bun run build:check && node scripts/start-spots.mjs [--write] [--find] [--shots=folder] [id ...]
-// --write: note in checks/start-spots.json which starts were looked at and are good (the unit test asks for every one). --find: for a bad one, the nearest good spot.
+// --write: note in checks/start-spots.json which starts were looked at and are good (the unit test fails when one of those moves). --find: for a bad one, the nearest good spot.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';

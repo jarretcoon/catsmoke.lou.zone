@@ -1,0 +1,858 @@
+// BLVD at true size, by hand, where the map puts it: two blocks of two-storey fronts with a drive between them, the rust band and the glass rail of the
+// open roof above, In-N-Out and the other third-floor rooms, the steel trees, the bench steps over the Strip, the sign post, the tall screen at PUMA's
+// corner, and two pairs of moving escalators with a stair that he can climb. Numbers, tenants and sources: heroBlvdPlan.ts. Lab entry: `?district=heroBlvd`.
+// Every store is shut for now (its inside comes later), so every door is drawn closed with a sign on it.
+import * as THREE from 'three';
+import type { Rideable } from '../rides.ts';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import { viewer } from '../world/builder.ts';
+import { Merger, palmInto } from '../world/southKit.ts';
+import { paintBlvd } from './heroBlvdArt.ts';
+import type { Art } from './heroBlvdArt.ts';
+import type { Spot } from './signSheet.ts';
+import { climbSolid, fillSolid, Front, Quads, rail, slope } from './heroBlvdKit.ts';
+import type { Climb } from './heroBlvdKit.ts';
+import { BAND, BOW, CORNER_X, COURT, DECK, DECK_FLOOR, DECK_RING, NORTH_BASE, ORIGIN, RAIL, SITE, SOUTH, SOUTH_BASE, TOP, TREES, UNDER, UPPER_NORTH, UPPER_SOUTH } from './heroBlvdPlan.ts';
+import { inset, lid, lit, mesh, picture, std } from './heroParisKit.ts';
+import type { Glow } from './heroParisKit.ts';
+import { clearing } from './laneClear.ts';
+import { local, raiseDistrict, soffit, within } from './rowKit.ts';
+import type { Ring } from './rowGeo.ts';
+
+const X = (wx: number) => wx - ORIGIN.x;
+const Z = (wz: number) => wz - ORIGIN.z;
+
+interface Kit {
+  mg: Merger;
+  art: Art;
+  signs: Quads;
+  /** Printed walls and unlit plates off the same sheet. */
+  prints: Quads;
+  rooms: Quads;
+  upstairs: Quads;
+  mat: Record<'dark' | 'black' | 'steel' | 'gold' | 'lamp' | 'amber' | 'white' | 'red' | 'neonRed' | 'blue' | 'concrete' | 'wood' | 'glass' | 'grey', THREE.MeshStandardMaterial>;
+  light: THREE.MeshStandardMaterial;
+  shade: THREE.MeshStandardMaterial;
+}
+
+const kits = new WeakMap<DistrictBuilder, Kit>();
+
+function kitOf(b: DistrictBuilder): Kit {
+  let k = kits.get(b);
+  if (k) return k;
+  const seams = (wall: string, line: string) =>
+    picture(b, 128, 128, (g) => {
+      g.fillStyle = wall;
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = line;
+      g.fillRect(0, 0, 128, 2);
+      g.fillRect(0, 64, 128, 1);
+      g.fillRect(0, 0, 2, 128);
+    });
+  const pale = seams('#d5cec4', '#a8a298');
+  const deep = seams('#4a4648', '#2f2c2e');
+  k = {
+    mg: new Merger(),
+    art: paintBlvd(b),
+    signs: new Quads(),
+    prints: new Quads(),
+    rooms: new Quads(),
+    upstairs: new Quads(),
+    light: lit(b, { map: pale, emissiveMap: pale, emissive: 0xffc6b8, roughness: 0.85 }, 0, 0.3),
+    shade: std(b, { map: deep, roughness: 0.8, metalness: 0.15 }),
+    mat: {
+      dark: std(b, { color: 0x2b2c31, roughness: 0.6, metalness: 0.3 }),
+      black: std(b, { color: 0x131418, roughness: 0.6 }),
+      steel: std(b, { color: 0xa9adb3, roughness: 0.45, metalness: 0.6 }),
+      gold: lit(b, { color: 0xe0a81c, emissive: 0xffc21a, roughness: 0.5 }, 0, 0.6),
+      lamp: lit(b, { color: 0xf3e6bf, emissive: 0xffe2a0, roughness: 0.6 }, 0.12, 0.7),
+      amber: lit(b, { color: 0xc98a3c, emissive: 0xffa234, roughness: 0.6 }, 0.05, 0.9),
+      white: std(b, { color: 0xe9e6e0, roughness: 0.8 }),
+      red: lit(b, { color: 0xc9303a, emissive: 0xe8323e, roughness: 0.75 }, 0, 0.55),
+      neonRed: lit(b, { color: 0xb81f2c, emissive: 0xff4a3c, roughness: 0.5 }, 0.1, 1),
+      blue: lit(b, { color: 0x2450d8, emissive: 0x2f6bff, roughness: 0.4 }, 0.5, 1.3),
+      concrete: std(b, { color: 0xa39d94, roughness: 0.9 }),
+      wood: std(b, { color: 0x8a6442, roughness: 0.8 }),
+      grey: std(b, { color: 0x7f7a80, roughness: 0.85 }),
+      glass: std(b, { color: 0xb7ccd6, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.24, depthWrite: false }),
+    },
+  };
+  kits.set(b, k);
+  return k;
+}
+
+/** Walls on an outline; each edge says how high it goes and what it is made of, or is left out. */
+function skin(b: DistrictBuilder, ring: Ring, bay: number, y0: number, pick: (mx: number, mz: number, out: THREE.Vector2) => [THREE.Material, number] | null): void {
+  const pts = local(ring, ORIGIN);
+  const batches = new Map<THREE.Material, { pos: number[]; uv: number[] }>();
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const c = pts[(i + 1) % pts.length];
+    const len = a.distanceTo(c);
+    if (len < 0.05) continue;
+    const got = pick((a.x + c.x) / 2 + ORIGIN.x, (a.y + c.y) / 2 + ORIGIN.z, new THREE.Vector2(a.y - c.y, c.x - a.x).normalize());
+    if (!got) continue;
+    const [m, y1] = got;
+    let t = batches.get(m);
+    if (!t) batches.set(m, (t = { pos: [], uv: [] }));
+    const u = Math.max(1, Math.round(len / bay));
+    const v = (y1 - y0) / bay;
+    t.pos.push(a.x, y0, a.y, c.x, y0, c.y, c.x, y1, c.y, a.x, y0, a.y, c.x, y1, c.y, a.x, y1, a.y);
+    t.uv.push(0, 0, u, 0, u, v, 0, 0, u, v, 0, v);
+  }
+  for (const [m, t] of batches) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(t.uv, 2));
+    g.computeVertexNormals();
+    mesh(b, g, m);
+  }
+}
+
+/** A pair of shut glass doors with long handles and a sign that says so. */
+function doors(k: Kit, f: Front, u: number, d: number, h = 3): void {
+  f.frame(k.mat.black, u - 1.15, u + 1.15, 0, h, 0.12, d - 0.06, d + 0.12);
+  f.box(k.mat.black, u - 0.06, u + 0.06, 0, h, d - 0.02, d + 0.1);
+  f.box(k.mat.black, u - 1.05, u + 1.05, 0, 0.22, d - 0.02, d + 0.08);
+  for (const s of [-1, 1]) f.box(k.mat.steel, u + s * 0.2 - 0.025, u + s * 0.2 + 0.025, 0.8, 2.1, d + 0.1, d + 0.16);
+  f.picture(k.prints, u + 0.32, u + 0.92, 1.35, 1.62, d + 0.11, k.art.spot.closed);
+}
+
+/** A screen: its own copy of the sheet's texture (the picture itself is shared), stepped from frame to frame with a slow drift in between. */
+function screenOf(b: DistrictBuilder, k: Kit, frames: readonly Spot[], hold: number, start: number, lamp = 1.1): THREE.MeshStandardMaterial {
+  const t = b.res.texture(k.art.shows.clone());
+  t.needsUpdate = true;
+  const m = lit(b, { map: t, emissiveMap: t, roughness: 0.35 }, 0.55, lamp);
+  const show = (time: number) => {
+    const n = time / hold + start;
+    const [x0, y0, x1, y1] = frames[Math.floor(n) % frames.length];
+    const part = n % 1;
+    const zoom = 0.94;
+    t.repeat.set((x1 - x0) * zoom, (y1 - y0) * zoom);
+    t.offset.set(x0 + (x1 - x0) * (1 - zoom) * part, y0 + (y1 - y0) * (1 - zoom) * (0.5 + 0.5 * Math.sin(part * Math.PI)));
+  };
+  show(0);
+  b.every((_dt, time) => show(time));
+  return m;
+}
+const WHOLE: Spot = [0, 0, 1, 1];
+
+// ---- the two blocks, the band and the deck -----------------------------------------------------------------------------------
+
+function* blocks(b: DistrictBuilder): Generator<string> {
+  const k = kitOf(b);
+  const { mg, mat } = k;
+  // walls from the pavement to the band; the edge the court's escalators pass over stops short of them
+  skin(b, NORTH_BASE, 4, 0, (_x, _z, out) => [out.x < -0.5 || out.y < -0.5 ? k.light : k.shade, BAND[0]]);
+  skin(b, SOUTH_BASE, 4, 0, (mx, mz, out) => [out.y > 0.7 && mz > 1060 && mx < 50 ? k.shade : out.x < -0.5 && mx < 14 ? k.shade : k.light, mx < 34 && mz < 986 && out.x < -0.5 ? 11.4 : BAND[0]]);
+  yield 'blvd walls';
+
+  // the bridge over the drive: its two long faces and the underside
+  const over = new Front(mg, X(32.7), Z(960.9), X(32.95), Z(976.6));
+  over.box(mat.dark, 0, over.len, UNDER, BAND[0], -0.3, 0.05);
+  const back = new Front(mg, X(77.2), Z(975.6), X(70), Z(960));
+  back.box(mat.dark, 0, back.len, UNDER, BAND[0], -0.3, 0.05);
+  soffit(b, local([[32.7, 960.9], [77.2, 960], [77.2, 975.6], [32.9, 975.5]], ORIGIN), UNDER, mat.grey);
+  for (let wx = 37; wx < 76; wx += 6.5) mg.box(mat.lamp, X(wx), UNDER - 0.04, Z(971.8), 1.8, 0.06, 0.24);
+
+  // the rust-coloured band round the deck, lower along the bow, with its dark seams
+  const paint = (dark: boolean) =>
+    picture(b, 128, 128, (g) => {
+      g.fillStyle = dark ? '#7a2c14' : '#a9512c';
+      g.fillRect(0, 0, 128, 128);
+      g.fillStyle = dark ? '#6b2611' : '#9c4826';
+      for (let x = 0; x < 128; x += 8) g.fillRect(x, 0, 3, 128);
+      g.fillStyle = '#25262b';
+      g.fillRect(0, 0, 7, 128);
+      g.fillRect(0, 0, 128, 8);
+      g.fillRect(0, 118, 128, 10);
+    });
+  const rust = lit(b, { map: paint(false), emissiveMap: paint(true), roughness: 0.7, metalness: 0.2 }, 0, 0.8);
+  const edge = inset(local(DECK_RING, ORIGIN), -0.32);
+  const bow = (mx: number, mz: number) => mx < 9.4 && mz > 1015.3 && mz < 1031.5;
+  const tall = BAND[1] - BAND[0];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (let i = 0; i < edge.length; i++) {
+    const a = edge[i];
+    const c = edge[(i + 1) % edge.length];
+    const len = a.distanceTo(c);
+    const [mx, mz] = [(a.x + c.x) / 2 + ORIGIN.x, (a.y + c.y) / 2 + ORIGIN.z];
+    // the openings have no band of their own: their edges are the rails
+    const open = (mx > 32.9 && mx < 37.4 && mz > 976 && mz < 985.6 && mx > 33.5) || (mz < 1072 && mz > 1066 && mx > 21 && mx < 43.5);
+    if (len < 0.1 || open) continue;
+    const y0 = bow(mx, mz) ? 10.9 : BAND[0];
+    const n = Math.max(1, Math.round(len / 2.6));
+    pos.push(a.x, y0, a.y, c.x, y0, c.y, c.x, y0 + tall, c.y, a.x, y0, a.y, c.x, y0 + tall, c.y, a.x, y0 + tall, a.y);
+    uv.push(0, 0, n, 0, n, 1, 0, 0, n, 1, 0, 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  mesh(b, g, rust);
+  soffit(b, edge.filter((p) => !(p.x + ORIGIN.x < 9.2 && p.y + ORIGIN.z > 1016 && p.y + ORIGIN.z < 1031)), BAND[0], mat.dark);
+  soffit(b, inset(local([[12.4, 1031.4], [9, 1031.4], [7.67, 1030.52], [6.93, 1028.68], [6.74, 1019.12], [7.48, 1016.55], [9.32, 1015.26], [12.4, 1014.6]], ORIGIN), -0.3), 10.9, std(b, { color: 0x9c4826, roughness: 0.8 }));
+
+  // the deck: squares of three greys, laid like the photographs
+  const squares = picture(b, 256, 256, (c) => {
+    for (let j = 0; j < 8; j++) {
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = ['#8d8a88', '#6f6c6e', '#a39e98', '#7d7a7b', '#948f8b'][(i * 3 + j * 5 + ((i * j) % 3)) % 5];
+        c.fillRect(i * 32, j * 32, 31, 31);
+      }
+    }
+  });
+  lid(b, local(DECK_FLOOR, ORIGIN), DECK, std(b, { map: squares, roughness: 0.92 }));
+  yield 'blvd deck';
+
+  // the steps of the bow, lit from under every bench, and the floor at their foot
+  for (const [i, [x0, z0, z1]] of ([[11, 1015.6, 1030.4], [9.6, 1015.8, 1030.4], [8.2, 1016.9, 1030], [7, 1018.6, 1028.4]] as const).entries()) {
+    const y = DECK - 0.45 * (i + 1);
+    mg.box(mat.wood, X(x0 + 0.7), y - 0.06, Z((z0 + z1) / 2), 1.42, 0.12, z1 - z0);
+    mg.box(mat.concrete, X(x0 + 0.7), (y - 0.12 + 11) / 2, Z((z0 + z1) / 2), 1.4, y - 0.12 - 11, z1 - z0);
+    mg.box(mat.amber, X(x0 + 1.38), y + 0.12, Z((z0 + z1) / 2), 0.05, 0.12, z1 - z0 - 0.6);
+    b.collider(X(x0), X(x0 + 1.4), Z(z0), Z(z1), 11, y, false);
+  }
+  for (const z of [BOW.z0, BOW.z1]) mg.box(mat.concrete, X(9.8), 12.6, Z(z), 5.2, 3.6, 0.24);
+
+  // the glass rail: panes, a dark post at every seam, a bronze cap
+  const line = inset(local(DECK_RING, ORIGIN), 0.15);
+  for (let i = 0; i < line.length; i++) {
+    const a = line[i];
+    const c = line[(i + 1) % line.length];
+    const len = a.distanceTo(c);
+    if (len < 0.2) continue;
+    const [mx, mz] = [(a.x + c.x) / 2 + ORIGIN.x, (a.y + c.y) / 2 + ORIGIN.z];
+    // open where the flights arrive
+    if ((mx > 36.5 && mx < 37.5 && mz > 976 && mz < 986) || (mx > 42.5 && mx < 43.5 && mz > 1066 && mz < 1074)) continue;
+    const y = bow(mx, mz) ? BOW.floor : DECK;
+    const f = new Front(mg, a.x, a.y, c.x, c.y);
+    f.box(mat.glass, 0, len, y + 0.05, y + RAIL - DECK - 0.05, -0.02, 0.02);
+    f.box(mat.dark, 0, len, y + RAIL - DECK - 0.05, y + RAIL - DECK + 0.03, -0.05, 0.05);
+    const n = Math.max(1, Math.round(len / 2.6));
+    for (let j = 0; j < n; j++) f.box(mat.dark, (j * len) / n - 0.05, (j * len) / n + 0.05, y, y + RAIL - DECK, -0.05, 0.05);
+    rail(b, a.x, a.y, c.x, c.y, y - 0.4, y + 1.2);
+  }
+
+  // solids: the two blocks, the bridge, PUMA's corner over the open ground, the deck to stand on
+  const notch = (wx: number, wz: number) => wx < COURT.x1 && wz > COURT.z0 - 0.4 && wz < COURT.z1 + 0.4;
+  const [x0, x1, z0, z1] = [X(6), X(99), Z(887), Z(1074)];
+  const world = (t: (wx: number, wz: number) => boolean) => (x: number, z: number) => t(x + ORIGIN.x, z + ORIGIN.z);
+  fillSolid(b, x0, x1, z0, z1, 1, 0, BAND[0], true, world((wx, wz) => within(NORTH_BASE, wx, wz) || (within(SOUTH_BASE, wx, wz) && !notch(wx, wz))));
+  b.collider(X(33), X(77), Z(961), Z(975.5), UNDER, BAND[0], true);
+  b.collider(X(33), X(37), Z(COURT.z0), Z(COURT.z1), 0, 11.2, true);
+  b.collider(X(7.4), X(CORNER_X), Z(1066.4), Z(1073.2), UNDER, BAND[0], true);
+  yield 'blvd solids';
+  fillSolid(b, x0, x1, z0, z1, 1, BAND[0], DECK, false, world((wx, wz) => within(DECK_FLOOR, wx, wz)));
+  yield 'blvd deck solids';
+}
+
+// ---- the street fronts -------------------------------------------------------------------------------------------------------
+
+function* fronts(b: DistrictBuilder): Generator<string> {
+  const k = kitOf(b);
+  const { mg, mat, art, signs, prints, rooms } = k;
+  const { spot, room } = art;
+  const run = (ax: number, az: number, bx: number, bz: number) => new Front(mg, X(ax), Z(az), X(bx), Z(bz));
+  /** Glass with a room behind it, in panes about `w` wide. */
+  const glass = (f: Front, u0: number, u1: number, y0: number, y1: number, d: number, s: Spot, w = 6) => {
+    const n = Math.max(1, Math.round((u1 - u0) / w));
+    for (let i = 0; i < n; i++) f.picture(rooms, u0 + ((u1 - u0) * i) / n, u0 + ((u1 - u0) * (i + 1)) / n, y0, y1, d, s);
+  };
+  const lightbox = (f: Front, u: number, y0: number, y1: number, d = 0.75) => {
+    f.box(mat.black, u - 0.42, u + 0.42, y0 - 0.08, y1 + 0.08, d - 0.3, d - 0.04);
+    f.box(mat.lamp, u - 0.36, u + 0.36, y0, y1, d - 0.3, d);
+  };
+  const hall = (f: Front, m: THREE.Material, u0: number, u1: number, d = 0.12) => f.box(m, u0, u1, 0, BAND[0], 0, d);
+
+  // -- the north block --
+  const n = run(10.62, 887.19, 10.47, 961.08);
+  const u = (wz: number) => wz - 887.19;
+  signs.up(X(10.2), Z(887.9), X(10.2), Z(895.6), 12.5, 14.6, spot.blvd);
+  signs.up(X(15.4), Z(886.78), X(11), Z(886.78), 12.6, 14.4, spot.blvd);
+  // Boot Barn, behind its poster
+  n.box(mat.black, u(897.2), u(905.6), 0, 12.2, 0, 0.14);
+  n.picture(prints, u(897.5), u(903.7), 3.4, 12, 0.18, spot.boot);
+  n.box(mat.white, u(897.2), u(905.6), 0, 3.2, 0.1, 0.3);
+  lightbox(n, u(904.7), 5.4, 11.4);
+  lightbox(n, u(904.7), 2.6, 4.8);
+  // ABC Stores: the gold frame, the grey punched panel with its wavy foot, the shop below
+  const [a0, a1] = [u(905.8), u(916.4)];
+  n.frame(mat.gold, a0, a1, 0, 12.2, 0.55, 0, 1);
+  glass(n, a0 + 0.55, a1 - 0.55, 0.25, 6.4, 0.12, room.gifts);
+  n.box(mat.black, a0 + 0.55, a1 - 0.55, 0, 0.25, 0, 0.2);
+  const wave = (t: number) => 5.6 + 0.75 * Math.sin(t * Math.PI * 1.6 + 0.4);
+  for (let i = 0; i < 14; i++) {
+    const [t0, t1] = [i / 14, (i + 1) / 14];
+    const w = a1 - a0 - 1.1;
+    const [p, q] = [n.at(a0 + 0.55 + t0 * w, 0.7), n.at(a0 + 0.55 + t1 * w, 0.7)];
+    const [l, , r] = [spot.abc[0], 0, spot.abc[2]];
+    signs.cut(p[0], p[1], q[0], q[1], wave(t0), wave(t1), 5.4, 11.65, [l + (r - l) * t0, spot.abc[1], l + (r - l) * t1, spot.abc[3]]);
+  }
+  doors(k, n, (a0 + a1) / 2, 0.2);
+  n.blade(mat.black, signs, a1 + 0.2, 4.6, 11.8, 1, 2.35, spot.abcBlade);
+  // JD Sports: the lit yellow frame, black panels, the grey fin with the two letters
+  const [j0, j1] = [u(917), u(930.4)];
+  n.frame(mat.gold, j0, j1, 0, 12.2, 0.5, 0, 1.05);
+  n.box(mat.black, j0 + 0.5, j1 - 0.5, 4.8, 11.7, 0, 0.35);
+  glass(n, j0 + 0.5, j1 - 0.5, 0.2, 4.8, 0.12, room.shoes, 6.2);
+  const jm = (j0 + j1) / 2;
+  n.box(mat.grey, jm - 1.9, jm + 1.9, 3.4, 11.7, 0.2, 0.75);
+  n.picture(signs, jm - 1.85, jm + 1.85, 7.2, 11.6, 0.78, spot.jd);
+  for (const s of [-1, 1]) {
+    n.picture(signs, jm + s * 4.1 - 0.7, jm + s * 4.1 + 0.7, 3.3, 4.9, 0.4, spot.jd);
+    doors(k, n, jm + s * 3.4, 0.2, 2.9);
+  }
+  n.blade(mat.black, signs, j1 + 0.05, 4.4, 11.6, 1, 2.3, spot.jdBlade);
+  // H&M: the deep grey portal, two tall screens, dark glass, the red letters
+  const [h0, h1] = [u(931.2), u(945)];
+  n.frame(mat.grey, h0, h1, 0, 12.2, 0.8, 0, 1.1);
+  n.box(mat.black, h0 + 0.8, h1 - 0.8, 5, 11.4, 0, 0.2);
+  glass(n, h0 + 0.8, h1 - 0.8, 0.2, 5, 0.12, room.clothes, 6.2);
+  for (const [i, at] of [h0 + 1.2, h0 + 4.9].entries()) {
+    const q = new Quads();
+    n.picture(q, at, at + 3.5, 5.3, 11.2, 0.26, WHOLE);
+    q.build(b, screenOf(b, k, art.show.hm, 6, i * 0.5, 0.6));
+  }
+  const hm = spot.hmBlade;
+  const tall = hm[3] - hm[1];
+  n.picture(signs, h1 - 4, h1 - 1.2, 7, 9.4, 0.28, [hm[0], hm[1] + tall * 0.45, hm[2], hm[1] + tall * 0.63]);
+  for (const s of [-1, 1]) doors(k, n, (h0 + h1) / 2 + s * 1.3, 0.2);
+  n.blade(mat.black, signs, h1 + 0.1, 5.6, 11.6, 1, 2.1, hm);
+  // MINISO, behind its red wall
+  n.box(mat.white, u(945.8), u(960.9), 10.2, 12.2, 0, 0.16);
+  n.picture(prints, u(945.8), u(960.9), 0, 8.1, 0.2, spot.miniso);
+  n.box(mat.white, u(945.8), u(960.9), 8.1, 10.4, 0.1, 0.2);
+  yield 'blvd north fronts';
+
+  // -- the south block --
+  // adidas: the screen that wraps the corner into the drive, over the glass
+  const corner = [[14.68, 988.08], [12.65, 989.54], [11.54, 991.01], [10.62, 993.77], [10.8, 999.6]].map(([x, z]) => [X(x), Z(z)] as const);
+  const lengths = corner.slice(1).map((p, i) => Math.hypot(p[0] - corner[i][0], p[1] - corner[i][1]));
+  const whole = lengths.reduce((p, c) => p + c, 0);
+  const wrap = new Quads();
+  let done = 0;
+  for (const [i, len] of lengths.entries()) {
+    const f = new Front(mg, corner[i][0], corner[i][1], corner[i + 1][0], corner[i + 1][1]);
+    // (the pieces reach past each other a little, so that the corners close)
+    f.picture(wrap, -0.12, len + 0.12, 4.9, 12.1, 0.46, [done / whole, 0, (done + len) / whole, 1]);
+    f.box(mat.black, -0.1, len + 0.1, 4.6, 4.9, 0, 0.5);
+    f.box(mat.black, -0.1, len + 0.1, 12.05, 12.3, 0, 0.5);
+    f.box(mat.black, -0.1, len + 0.1, 0, 0.3, 0, 0.22);
+    glass(f, 0, len, 0.3, 4.6, 0.14, room.shoes, 6);
+    if (i === 3) doors(k, f, len / 2, 0.2);
+    done += len;
+  }
+  wrap.build(b, screenOf(b, k, art.show.adidas, 5, 0, 0.75));
+  // lululemon: the woven screen, warm windows under it
+  const l = run(10.8, 999.8, 11.15, 1011.9);
+  l.blade(mat.black, signs, 0, 4.4, 11.4, 0.5, 1.75, spot.adidasBlade);
+  const lulu = new Quads();
+  l.picture(lulu, 0.35, l.len - 0.25, 4.7, 12, 0.42, WHOLE);
+  lulu.build(b, screenOf(b, k, art.show.lulu, 7, 1.5, 0.6));
+  l.box(mat.white, 0.2, l.len - 0.1, 4.45, 4.7, 0, 0.5);
+  l.picture(signs, 0.8, 5.4, 5, 5.9, 0.47, spot.lulu);
+  glass(l, 0.35, l.len - 1.5, 0.3, 4.45, 0.14, room.clothes, 5.2);
+  l.box(mat.white, l.len - 1.5, l.len, 0, 4.45, 0, 0.3);
+  doors(k, l, 5.6, 0.2);
+  l.blade(mat.black, signs, l.len, 6.2, 12, 0.5, 1.9, spot.luluBlade);
+  // Abercrombie & Fitch under the bow: a white pier, the rust louvres with the name, tall windows
+  const f = run(11.17, 1012, 11.1, 1022.7);
+  f.box(mat.white, 0.2, 1.9, 0, 10.9, 0, 0.5);
+  f.box(mat.black, 1.9, f.len, 5.5, 10.9, 0, 0.2);
+  f.picture(prints, 2.1, f.len - 0.3, 6.2, 10.6, 0.28, spot.anf);
+  glass(f, 1.9, f.len, 0.3, 5.5, 0.14, room.clothes, 4.4);
+  f.box(mat.black, 1.9, f.len, 0, 0.3, 0, 0.2);
+  doors(k, f, 7.6, 0.2);
+  // Pandora: dark cladding, two lit boxes, the grey blade
+  const p = run(11.1, 1022.8, 11.1, 1030.9);
+  hall(p, mat.black, 0, p.len);
+  glass(p, 0.8, 5.6, 0.4, 3.6, 0.16, room.jewels, 4.8);
+  p.box(mat.grey, 0.6, 5.8, 3.6, 4.1, 0, 0.35);
+  doors(k, p, 3.2, 0.2, 2.8);
+  p.blade(mat.black, signs, 0.1, 4.9, 10.4, 0.4, 1.7, spot.pandoraBlade);
+  lightbox(p, 7, 5.6, 10.5);
+  lightbox(p, 7, 2.4, 4.9);
+  // Netflix House, opening in 2027: the red hoarding with its print, black mesh either side
+  const x = run(9.51, 1032.73, 8.96, 1055.51);
+  hall(x, mat.black, 0, x.len);
+  x.box(mat.black, 3.7, 19.6, 2.8, 12.1, 0.1, 1.2, true);
+  x.box(mat.red, 3.7, 19.6, 0, 2.8, 0.1, 1.24);
+  x.picture(prints, 3.8, 19.5, 2.8, 12, 1.25, spot.netflix);
+  for (const at of [1.6, 21.6]) {
+    lightbox(x, at, 6, 11.6);
+    lightbox(x, at, 2.8, 5.2);
+  }
+  yield 'blvd south fronts';
+
+  // PUMA: two floors of glass behind a lattice of folded steel, the leaping cat, the lit word round the corner
+  const w = run(6.19, 1055.9, 7.2, 1066.4);
+  const c = run(7.2, 1066.4, 7.85, 1073.3);
+  const s = run(7.9, 1073.3, CORNER_X, 1073.3);
+  const lattice = (q: Front, u0: number, u1: number, y0: number, y1: number) => {
+    const across = Math.max(1, Math.round((u1 - u0) / 2.7));
+    const up = Math.max(1, Math.round((y1 - y0) / 3));
+    const at = (i: number, j: number) => {
+      const [px, pz] = q.at(u0 + ((u1 - u0) * i) / across, 0.34);
+      return new THREE.Vector3(px, y0 + ((y1 - y0) * j) / up, pz);
+    };
+    for (let i = 0; i < across; i++) {
+      for (let j = 0; j < up; j++) {
+        if ((i + j) % 2) mg.beam(mat.steel, at(i, j), at(i + 1, j + 1), 0.09, 4);
+        else mg.beam(mat.steel, at(i + 1, j), at(i, j + 1), 0.09, 4);
+      }
+    }
+    for (let j = 0; j <= up; j++) q.box(mat.dark, u0, u1, y0 + ((y1 - y0) * j) / up - 0.05, y0 + ((y1 - y0) * j) / up + 0.05, 0.2, 0.36);
+    for (let i = 0; i <= across; i++) q.box(mat.dark, u0 + ((u1 - u0) * i) / across - 0.05, u0 + ((u1 - u0) * i) / across + 0.05, y0, y1, 0.2, 0.36);
+  };
+  glass(w, 0.3, w.len, 0.2, BAND[0], 0.16, room.shoes, 5.2);
+  lattice(w, 0.3, w.len, 0.2, BAND[0]);
+  glass(c, 0, c.len, UNDER, BAND[0], 0.16, room.shoes, 6.6);
+  lattice(c, 0, c.len, UNDER, BAND[0]);
+  w.picture(signs, 0.9, 8.1, 1.7, 12, 0.62, spot.puma);
+  doors(k, w, 9.1, 0.4);
+  glass(s, 0, 9.4, UNDER, BAND[0], 0.16, room.shoes, 4.7);
+  lattice(s, 0, 9.4, UNDER, BAND[0]);
+  s.box(mat.grey, 1.3, 9, 6.2, 9.6, 0.36, 0.86, true);
+  s.picture(signs, 1.4, 8.9, 6.3, 9.5, 0.89, spot.pumaWord);
+  s.box(mat.dark, 9.4, s.len, UNDER, BAND[0], 0, 0.3);
+  s.picture(prints, 10.2, 14, 6.6, 12, 0.34, spot.pumaGrey);
+  // the corner's open ground floor: ceiling, columns, the directory, the painted wall the escalators climb past
+  soffit(b, local([[7.2, 1066.4], [CORNER_X, 1066.4], [CORNER_X, 1073.3], [7.9, 1073.3]], ORIGIN), UNDER, mat.grey);
+  mg.box(mat.dark, X(CORNER_X), (UNDER + BAND[0]) / 2, Z(1069.85), 0.3, BAND[0] - UNDER, 6.9);
+  for (const wx of [9, 15.5, 21.4]) {
+    mg.box(mat.dark, X(wx), UNDER / 2, Z(1072.7), 0.6, UNDER, 0.6, 0, true);
+    b.collider(X(wx) - 0.3, X(wx) + 0.3, Z(1072.7) - 0.3, Z(1072.7) + 0.3, 0, UNDER, true);
+  }
+  for (const wx of [10.5, 14, 17.5]) mg.box(mat.lamp, X(wx), UNDER - 0.04, Z(1069.8), 0.9, 0.06, 0.9);
+  const under = run(7.2, 1066.4, 43, 1066.4);
+  under.picture(prints, 4.6, 8, 1, 3.55, 0.1, spot.directory);
+  under.box(mat.black, 4.5, 8.1, 0.9, 3.65, 0, 0.08);
+  under.picture(prints, 15.4, 35, 4.6, 12.2, 0.1, spot.mural);
+  // the same painting on the wall beside the court's stairs
+  const court = run(33.2, 988.62, 14.8, 988.1);
+  court.picture(prints, 0.6, court.len - 0.6, 4.6, 11.8, 0.1, spot.mural);
+  for (const wz of [895, 912, 929, 946, 1003, 1020, 1037, 1052]) {
+    // the light sticks along the pavement
+    mg.box(mat.black, X(4.6), 1.6, Z(wz), 0.2, 3.2, 0.2);
+    mg.box(mat.lamp, X(4.6), 4.1, Z(wz), 0.2, 1.8, 0.2);
+    b.collider(X(4.6) - 0.12, X(4.6) + 0.12, Z(wz) - 0.12, Z(wz) + 0.12, 0, 5, true);
+  }
+  yield 'blvd puma';
+}
+
+// ---- the third floor -----------------------------------------------------------------------------------------------------------
+
+const isBurger = (mx: number, mz: number) => mz > 930.7 && mx < 36.4;
+
+function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
+  const k = kitOf(b);
+  const { mg, mat, art, signs, prints, rooms } = k;
+  const cream = lit(b, { color: 0xe9e5df, emissive: 0xffa9b4, roughness: 0.85 }, 0, 0.2);
+  const roof = std(b, { color: 0xb9b5ae, roughness: 0.95 });
+  for (const ring of [UPPER_NORTH, UPPER_SOUTH]) {
+    const pts = local(ring, ORIGIN);
+    skin(b, ring, 6, DECK, (mx, mz) => [isBurger(mx, mz) || (mx < 20 && mz > 916) ? cream : k.shade, TOP]);
+    lid(b, pts, TOP + 0.02, roof);
+    // the flat roof's edge, wider than the glass under it
+    for (let i = 0; i < pts.length; i++) {
+      const [a, c] = [pts[i], pts[(i + 1) % pts.length]];
+      const len = a.distanceTo(c);
+      if (len < 0.3) continue;
+      const [mx, mz] = [(a.x + c.x) / 2 + ORIGIN.x, (a.y + c.y) / 2 + ORIGIN.z];
+      const f = new Front(mg, a.x, a.y, c.x, c.y);
+      const burger = isBurger(mx, mz);
+      const white = burger || (mx < 20 && mz > 916);
+      f.box(white ? mat.white : mat.concrete, -0.1, len + 0.1, TOP - (white ? 0.3 : 0.9), TOP + 0.5, -0.3, white ? 0.12 : 0.8);
+      if (burger) {
+        // two red lines round the top, a sill of white, the awning with its row of palms, warm windows
+        for (const y of [18.75, 19.15]) f.box(mat.neonRed, 0, len, y, y + 0.11, 0, 0.09);
+        if (len < 1.2) continue;
+        const bays = Math.max(1, Math.round(len / 3.2));
+        for (let n = 0; n < bays; n++) {
+          const [u0, u1] = [(len * n) / bays + 0.18, (len * (n + 1)) / bays - 0.18];
+          f.picture(rooms, u0, u1, DECK + 0.75, DECK + 2.85, 0.06, art.room.diner);
+          // the upper row of its tall windows, over the awning: the ceiling lamps show in them
+          const [r0, r1, r2, r3] = art.room.diner;
+          f.picture(rooms, u0, u1, DECK + 3.2, DECK + 4.2, 0.06, [r0, r3 - (r3 - r1) * 0.22, r2, r3]);
+          f.box(mat.steel, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, DECK + 0.75, DECK + 4.2, 0.05, 0.1);
+        }
+        f.box(mat.white, 0, len, DECK + 2.75, DECK + 3.1, 0.05, 1);
+        f.picture(prints, 0.05, len - 0.05, DECK + 2.77, DECK + 3.08, 1.02, art.spot.palms);
+      } else if (!white && len > 2.5) {
+        const bays = Math.max(1, Math.round(len / 6));
+        for (let n = 0; n < bays; n++) f.picture(k.upstairs, (len * n) / bays, (len * (n + 1)) / bays, DECK + 0.1, TOP - 0.9, 0.08, art.room.upstairs);
+      }
+    }
+    fillSolid(b, X(14), X(99), Z(887), Z(1041), 1, DECK, TOP + 0.5, true, (x, z) => within(ring, x + ORIGIN.x, z + ORIGIN.z));
+  }
+  yield 'blvd third floor';
+
+  // How Ya Dough'n and the ramen poster on the west face, both shut
+  const w = new Front(mg, X(18.47), Z(916.4), X(18.55), Z(930.73));
+  w.box(mat.black, 0.3, 5.6, DECK + 0.2, TOP - 0.6, 0, 0.12);
+  w.picture(prints, 0.5, 5.4, DECK + 0.4, DECK + 5, 0.16, art.spot.ramen);
+  w.picture(signs, 6.6, 11.4, DECK + 3.7, DECK + 5.5, 0.14, art.spot.howya);
+  w.picture(signs, 11.7, 13.7, DECK + 3.4, DECK + 5.4, 0.16, art.spot.pizza);
+  w.picture(rooms, 6.8, 13.6, DECK + 0.2, DECK + 3.2, 0.08, art.room.diner);
+  doors(k, w, 9.2, 0.14, 2.6);
+  // In-N-Out's front, looking at the Strip: the doors, and the arrow over the rounded corner
+  const burger = new Front(mg, X(15.29), Z(930.77), X(15.54), Z(957.8));
+  doors(k, burger, 20.2, 0.12, 2.6);
+  const face = new Front(mg, X(13.6), Z(956.1), X(18.8), Z(961.4));
+  signs.up(...face.at(0.6, 1.5), ...face.at(6.8, 1.5), DECK + 2.5, DECK + 6.6, art.spot.innout);
+  signs.up(...face.at(6.8, 1.3), ...face.at(0.6, 1.3), DECK + 2.5, DECK + 6.6, [art.spot.innout[2], art.spot.innout[1], art.spot.innout[0], art.spot.innout[3]]);
+  for (const [u, y] of [[2.6, 3.5], [4.6, 3.5], [3.6, 5.2]]) {
+    const [[x0, z0], [x1, z1]] = [face.at(u, 1.38), face.at(u, -0.6)];
+    mg.beam(mat.steel, new THREE.Vector3(x0, DECK + y, z0), new THREE.Vector3(x1, DECK + y, z1), 0.07, 6);
+  }
+
+  // the two crossed palms on its patio
+  const pair = new Merger();
+  palmInto(pair, 0, 0, 7.4, 5, 0);
+  for (const m of pair.flush(b)) (m.position.set(X(35.4), DECK, Z(964.6)), (m.rotation.z = 0.4));
+  palmInto(pair, 0, 0, 7.4, 8, 0);
+  for (const m of pair.flush(b)) m.position.set(X(34.6), DECK, Z(964.9)), (m.rotation.z = -0.4);
+  b.collider(X(34.2), X(35.8), Z(964.3), Z(965.2), DECK, DECK + 2, true);
+  // round white tables under red parasols
+  for (const [tx, tz] of [[12.8, 934], [12.8, 939.5], [12.8, 945], [12.8, 950.4], [21, 963.5], [26.5, 963.5], [39.4, 956.5]] as const) {
+    if (tx > 20 && tx < 32 && tz > 961) continue; // (the court is open there)
+    const [x, z] = [X(tx), Z(tz)];
+    mg.at(mat.white, new THREE.CylinderGeometry(0.62, 0.62, 0.07, 14), x, DECK + 0.76, z);
+    mg.at(mat.white, new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), x, DECK + 1.25, z);
+    mg.at(mat.red, new THREE.CylinderGeometry(0.1, 1.35, 0.3, 14), x, DECK + 2.5, z);
+    for (let i = 0; i < 4; i++) mg.at(mat.white, new THREE.CylinderGeometry(0.2, 0.16, 0.46, 8), x + Math.cos(i * 1.57 + 0.78) * 1.05, DECK + 0.23, z + Math.sin(i * 1.57 + 0.78) * 1.05);
+    b.collider(x - 0.55, x + 0.55, z - 0.55, z + 0.55, DECK, DECK + 0.8, false);
+  }
+  yield 'blvd burgers';
+
+  // the glass pavilion over the court, its white roof wider than its walls; nobody has moved in
+  const pav: Ring = [[16.4, 990.6], [16.4, 1000.6], [36.6, 1000.6], [36.6, 990.6]];
+  pav.forEach(([x0, z0], i) => {
+    const [x1, z1] = pav[(i + 1) % pav.length];
+    const f = new Front(mg, X(x0), Z(z0), X(x1), Z(z1));
+    const n = Math.round(f.len / 5);
+    for (let k0 = 0; k0 < n; k0++) f.picture(k.upstairs, (f.len * k0) / n, (f.len * (k0 + 1)) / n, DECK + 0.1, DECK + 4.4, 0.02, art.room.upstairs);
+    f.box(mat.white, -1, f.len + 1, DECK + 4.4, DECK + 5.1, -1.2, 1);
+    f.box(mat.lamp, 0, f.len, DECK + 4.3, DECK + 4.4, 0.05, 0.25);
+    f.box(mat.dark, 0, f.len, DECK, DECK + 0.14, 0, 0.06);
+  });
+  lid(b, local(pav, ORIGIN), DECK + 4.9, roof);
+  b.collider(X(16.4), X(36.6), Z(990.6), Z(1000.6), DECK, DECK + 5.1, true);
+
+  // the lone block with the lift machinery in it, the bar with its shutter down, a small stage
+  const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => mg.box(m, X((x0 + x1) / 2), (y0 + y1) / 2, Z((z0 + z1) / 2), x1 - x0, y1 - y0, z1 - z0, 0, true);
+  box(mat.grey, 17, 30, DECK, DECK + 3.6, 1034, 1044);
+  box(mat.concrete, 16.8, 30.2, DECK + 3.6, DECK + 3.9, 1033.8, 1044.2);
+  b.collider(X(17), X(30), Z(1034), Z(1044), DECK, DECK + 3.9, true);
+  for (const [dx, dz] of [[16.95, 1037], [16.95, 1041.5]]) {
+    box(mat.white, dx - 0.04, dx + 0.02, DECK, DECK + 2.2, dz - 0.55, dz + 0.55);
+    box(mat.amber, dx - 0.2, dx, DECK + 2.7, DECK + 2.9, dz - 0.15, dz + 0.15);
+  }
+  box(mat.concrete, 45.2, 46.4, DECK, DECK + 1.1, 1006, 1014);
+  box(mat.wood, 45, 46.5, DECK + 1.1, DECK + 1.2, 1005.8, 1014.2);
+  box(mat.dark, 45.6, 47.4, DECK + 1.2, DECK + 3, 1006, 1014); // the shutter
+  box(mat.dark, 44.8, 47.6, DECK + 3, DECK + 3.2, 1005.6, 1014.4);
+  b.collider(X(45), X(47.6), Z(1005.8), Z(1014.2), DECK, DECK + 3.2, true);
+  signs.up(X(44.75), Z(1008), X(44.75), Z(1012), DECK + 3.25, DECK + 4.85, art.spot.bar);
+  prints.up(X(45.56), Z(1009.4), X(45.56), Z(1010.6), DECK + 1.7, DECK + 2.25, art.spot.closed);
+  box(mat.black, 24, 30, DECK, DECK + 0.6, 1004, 1012);
+  b.collider(X(24), X(30), Z(1004), Z(1012), DECK, DECK + 0.6, false);
+  for (const z of [1004.3, 1011.7]) box(mat.steel, 28.9, 29.2, DECK + 0.6, DECK + 4.8, z - 0.15, z + 0.15);
+  box(mat.steel, 28.9, 29.2, DECK + 4.5, DECK + 4.8, 1004.3, 1011.7);
+  for (let i = 0; i < 5; i++) box(mat.lamp, 28.6, 28.9, DECK + 4.15, DECK + 4.45, 1005.2 + i * 1.45, 1005.6 + i * 1.45);
+  // long benches of concrete and wood, lit from under
+  for (const [bx, bz, along] of [[13.4, 1003, 1], [16, 1010, 1], [36, 1016, 1], [30, 1022, 0], [40, 1026, 1], [46, 944, 1], [38, 1050, 0], [22, 1052, 0], [60, 1046, 0]] as const) {
+    const [hx, hz] = along ? [0.45, 2.2] : [2.2, 0.45];
+    box(mat.concrete, bx - hx + 0.08, bx + hx - 0.08, DECK + 0.08, DECK + 0.4, bz - hz + 0.08, bz + hz - 0.08);
+    box(mat.amber, bx - hx + 0.05, bx + hx - 0.05, DECK + 0.01, DECK + 0.09, bz - hz + 0.05, bz + hz - 0.05);
+    box(mat.wood, bx - hx, bx + hx, DECK + 0.4, DECK + 0.48, bz - hz, bz + hz);
+    b.collider(X(bx - hx), X(bx + hx), Z(bz - hz), Z(bz + hz), DECK, DECK + 0.48, false);
+  }
+  // white settees in fours round a low table, as the roof is set out for the evening
+  for (const [sx, sz] of [[14.6, 1048], [33, 1034], [38.5, 1008], [20, 1062], [34, 1062], [58, 1056]] as const) {
+    for (const [dx, dz, w, d] of [[-1.7, 0, 0.8, 2.4], [1.7, 0, 0.8, 2.4], [0, -1.9, 2.4, 0.8]] as const) {
+      box(mat.white, sx + dx - w / 2, sx + dx + w / 2, DECK + 0.04, DECK + 0.42, sz + dz - d / 2, sz + dz + d / 2);
+      const [bx, bz] = [sx + dx + Math.sign(dx) * 0.3, sz + dz + Math.sign(dz) * 0.3];
+      box(mat.white, bx - (dx ? 0.1 : w / 2), bx + (dx ? 0.1 : w / 2), DECK + 0.42, DECK + 0.78, bz - (dz ? 0.1 : d / 2), bz + (dz ? 0.1 : d / 2));
+      b.collider(X(sx + dx - w / 2), X(sx + dx + w / 2), Z(sz + dz - d / 2), Z(sz + dz + d / 2), DECK, DECK + 0.42, false);
+    }
+    box(mat.lamp, sx - 0.45, sx + 0.45, DECK, DECK + 0.34, sz - 0.45, sz + 0.45);
+    b.collider(X(sx - 0.45), X(sx + 0.45), Z(sz - 0.45), Z(sz + 0.45), DECK, DECK + 0.34, false);
+  }
+  // machines on the third floor's roof
+  for (const [x0, x1, z0, z1, h] of [[58, 66, 902, 908, 2.2], [66, 72, 926, 934, 1.8], [22, 30, 902, 908, 1.6], [58, 68, 1006, 1014, 2], [60, 66, 1022, 1028, 1.6]]) box(mat.concrete, x0, x1, TOP, TOP + h, z0, z1);
+  yield* trees(b, glow, k);
+  b.light(0xffb0b8, 16, 26, X(11), DECK + 4, Z(944), 0);
+}
+
+/** The steel trees: a waist of crossing rods that opens into a wide crown with three rings of light, in slowly turning colours. */
+function* trees(b: DistrictBuilder, glow: Glow, k: Kit): Generator<string> {
+  const rods = new Merger();
+  const steel = lit(b, { color: 0x3f4a44, emissive: 0x1fae7c, roughness: 0.5, metalness: 0.5 }, 0, 0.55);
+  // the waist's width at each height, for a crown one metre across
+  const shape: [number, number][] = [[0, 0.17], [0.28, 0.12], [0.55, 0.13], [0.75, 0.24], [0.9, 0.55], [1, 1]];
+  const at = (turn: number, i: number) => {
+    const [h, r] = shape[i];
+    return new THREE.Vector3(Math.cos(turn) * r, h, Math.sin(turn) * r);
+  };
+  for (let n = 0; n < 16; n++) {
+    for (const way of [1, -1]) {
+      for (let i = 0; i < shape.length - 1; i++) rods.beam(steel, at((n / 16) * Math.PI * 2 + way * i * 0.13, i), at((n / 16) * Math.PI * 2 + way * (i + 1) * 0.13, i + 1), 0.011, 3);
+    }
+  }
+  const [rod] = rods.flush(b);
+  rod.removeFromParent();
+  const ring = [1, 0.8, 0.6].map((r, i) => {
+    const g = new THREE.TorusGeometry(r, 0.018, 5, 36);
+    g.rotateX(Math.PI / 2);
+    g.translate(0, 1 - i * 0.012, 0);
+    return g;
+  });
+  const lights = new Merger();
+  const neon = b.res.material(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  for (const g of ring) lights.add(g, neon);
+  const [halo] = lights.flush(b);
+  halo.removeFromParent();
+  const many = (m: THREE.Mesh, mat: THREE.Material) => {
+    const o = new THREE.InstancedMesh(b.res.geometry(m.geometry), mat, TREES.length);
+    TREES.forEach(([x, z, r], i) => o.setMatrixAt(i, new THREE.Matrix4().makeScale(r, 6.4 + r * 0.3, r).setPosition(X(x), DECK, Z(z))));
+    o.computeBoundingSphere();
+    o.userData.dynamic = true;
+    b.root.add(o);
+    return o;
+  };
+  many(rod, steel).castShadow = true;
+  const halos = many(halo, neon);
+  const tint = new THREE.Color();
+  TREES.forEach((_, i) => halos.setColorAt(i, tint.setHSL([0.4, 0.47, 0.36, 0.55, 0.44][i % 5], 0.85, 0.62)));
+  b.every((_dt, t, night) => {
+    neon.color.setHSL(0.45 + 0.12 * Math.sin(t * 0.09), 0.35, 0.3 + 0.55 * night);
+    steel.emissive.setHSL(0.43 + 0.14 * Math.sin(t * 0.09), 0.75, 0.4);
+  });
+  for (const [x, z, r] of TREES) {
+    k.mg.at(k.mat.concrete, new THREE.CylinderGeometry(1.15, 1.2, 0.5, 14), X(x), DECK + 0.25, Z(z));
+    for (let i = 0; i < 5; i++) k.mg.at(leaf(b), new THREE.IcosahedronGeometry(0.34, 0), X(x) + Math.cos(i * 1.3) * 0.85, DECK + 0.62, Z(z) + Math.sin(i * 1.3) * 0.85);
+    b.collider(X(x) - 0.95, X(x) + 0.95, Z(z) - 0.95, Z(z) + 0.95, DECK, DECK + 0.5, false);
+    b.collider(X(x) - 0.4, X(x) + 0.4, Z(z) - 0.4, Z(z) + 0.4, DECK, DECK + 6, true);
+    const c = new THREE.Color(0x39e6a8);
+    for (let i = 0; i < 12; i++) glow.line(new THREE.Vector3(X(x) + Math.cos((i * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin((i * Math.PI) / 6) * r), new THREE.Vector3(X(x) + Math.cos(((i + 1) * Math.PI) / 6) * r, DECK + 6.4 + r * 0.3, Z(z) + Math.sin(((i + 1) * Math.PI) / 6) * r), c);
+  }
+  b.light(0x4ff0c0, 60, 40, X(46), DECK + 5, Z(972), 0);
+  b.light(0xffc890, 36, 40, X(20), DECK + 4, Z(1018), 0);
+  yield 'blvd trees';
+}
+
+const leaves = new WeakMap<DistrictBuilder, THREE.Material>();
+function leaf(b: DistrictBuilder): THREE.Material {
+  let m = leaves.get(b);
+  if (!m) leaves.set(b, (m = std(b, { color: 0x5f7a45, roughness: 0.95 })));
+  return m;
+}
+
+// ---- the signs that stand on their own, the escalators -------------------------------------------------------------------------
+
+function* posts(b: DistrictBuilder, glow: Glow): Generator<string> {
+  const k = kitOf(b);
+  const { mg, mat, art, signs } = k;
+  // the sign post at the drive: BLVD, Hilton Grand Vacations, The Overlook, the parking board, Polo Towers
+  const [px, pz] = [3.1, 983];
+  mg.at(mat.dark, new THREE.CylinderGeometry(0.42, 0.42, 9.4, 14), X(px), 4.7, Z(pz), 0, true);
+  b.collider(X(px) - 0.42, X(px) + 0.42, Z(pz) - 0.42, Z(pz) + 0.42, 0, 9, true);
+  const boards: [string, number, number, number][] = [['polo', 9.3, 10.95, 6.4], ['park', 11.1, 14.7, 6.4], ['overlook', 14.85, 16.25, 6.4], ['hilton', 16.4, 20.6, 6.4], ['blvd', 20.7, 22.5, 5.8]];
+  for (const [name, y0, y1, w] of boards) {
+    mg.box(mat.black, X(px), (y0 + y1) / 2, Z(pz), w - 0.1, y1 - y0 - 0.06, name === 'blvd' ? 0.4 : 1.1, 0, true);
+    const off = name === 'blvd' ? 0.24 : 0.58;
+    signs.up(X(px - w / 2), Z(pz + off), X(px + w / 2), Z(pz + off), y0, y1, art.spot[name]);
+    signs.up(X(px + w / 2), Z(pz - off), X(px - w / 2), Z(pz - off), y0, y1, art.spot[name]);
+  }
+  mg.box(mat.blue, X(px), 14.78, Z(pz), 6.5, 0.1, 1.2);
+
+  // the tall screen at PUMA's corner: a dark mast edged in blue, both faces of the picture up and down the Strip
+  const [mx, mz] = [4.3, 1074.4];
+  mg.box(mat.grey, X(mx), 5.5, Z(mz), 1.9, 11, 1.5, 0, true);
+  mg.box(mat.dark, X(mx), 25, Z(mz), 2.4, 28, 1.7, 0, true);
+  b.collider(X(mx) - 0.95, X(mx) + 0.95, Z(mz) - 0.75, Z(mz) + 0.75, 0, 39, true);
+  mg.box(mat.dark, X(10.6), 28.9, Z(mz), 10.6, 20.4, 1.5, 0, true);
+  const face = new Quads();
+  face.up(X(5.6), Z(mz + 0.78), X(15.7), Z(mz + 0.78), 19, 38.8, WHOLE);
+  face.up(X(15.7), Z(mz - 0.78), X(5.6), Z(mz - 0.78), 19, 38.8, WHOLE);
+  face.build(b, screenOf(b, k, art.show.pylon, 6, 0, 0.75));
+  for (const z of [-0.88, 0.88]) for (const x of [-1.1, 1.1]) mg.box(mat.blue, X(mx) + x, 25, Z(mz) + z, 0.1, 27.4, 0.08);
+  const blue = new THREE.Color(0x3f78ff);
+  for (const x of [-1.1, 1.1]) glow.line(new THREE.Vector3(X(mx) + x, 11.4, Z(mz) + 0.95), new THREE.Vector3(X(mx) + x, 38.8, Z(mz) + 0.95), blue);
+  glow.line(new THREE.Vector3(X(5.6), 39.1, Z(mz)), new THREE.Vector3(X(15.8), 39.1, Z(mz)), blue);
+
+  // the three stacked blocks of letters on their round stone, at the drop-off behind
+  mg.at(mat.concrete, new THREE.CylinderGeometry(2.1, 2.2, 0.6, 20), X(91.5), 0.3, Z(988), 0, true);
+  const stack = picture(b, 192, 512, (g) => {
+    g.fillStyle = '#6f757c';
+    g.fillRect(0, 0, 192, 512);
+    g.fillStyle = '#f4f6f8';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.strokeStyle = '#8fb6d8';
+    g.lineWidth = 10;
+    g.font = "150px 'Arial Black', Arial, sans-serif";
+    ['B', 'LV', 'D'].forEach((s, i) => {
+      g.strokeText(s, 96, 92 + i * 166, 176);
+      g.fillText(s, 96, 92 + i * 166, 176);
+    });
+  }, false);
+  mg.box(lit(b, { map: stack, emissiveMap: stack, roughness: 0.4, metalness: 0.3 }, 0, 0.7), X(91.5), 3.4, Z(988), 2, 5.6, 1.5, 0.5, true);
+  b.collider(X(89.6), X(93.4), Z(986.1), Z(989.9), 0, 0.6, false);
+  b.collider(X(90.5), X(92.5), Z(987), Z(989), 0, 6, true);
+
+  yield* escalators(b, k);
+  b.light(0xffe0b0, 30, 40, X(-1), 9, Z(925), 0);
+  b.light(0xffd8c8, 28, 40, X(-1), 9, Z(1005), 0);
+  b.light(0xffc0b8, 24, 40, X(-2), 9, Z(1045), 0);
+  b.light(0xffd9a8, 26, 26, X(17), 4.6, Z(1070), 0);
+  for (const x of [10, 14, 18]) mg.box(mat.lamp, X(x), UNDER - 0.05, Z(1070), 0.3, 0.1, 3.4);
+  // everything gathered so far, one mesh a material
+  mg.flush(b);
+  const sheet = lit(b, { map: art.signs, emissiveMap: art.signs, roughness: 0.55, alphaTest: 0.5 }, 0.12, 0.7);
+  const print = lit(b, { map: art.signs, emissiveMap: art.signs, roughness: 0.8, alphaTest: 0.5 }, 0, 0.42);
+  const room = lit(b, { map: art.rooms, emissiveMap: art.rooms, color: 0xaab4bd, roughness: 0.18, metalness: 0.25 }, 0.08, 0.6);
+  const upper = lit(b, { map: art.rooms, emissiveMap: art.rooms, color: 0xb8c4cc, roughness: 0.15, metalness: 0.35 }, 0.02, 0.4);
+  signs.build(b, sheet);
+  k.prints.build(b, print);
+  k.rooms.build(b, room);
+  k.upstairs.build(b, upper);
+  yield 'blvd signs';
+}
+
+function* escalators(b: DistrictBuilder, k: Kit): Generator<string> {
+  const { mg, mat } = k;
+  const groove = std(b, { color: 0x55585e, roughness: 0.55, metalness: 0.5 });
+  const lines: { c: Climb; z: number; up: boolean }[] = [];
+  const pairs: [Climb, number, number, readonly [number, number] | null, string][] = [
+    [{ x0: X(COURT.x0), x1: X(COURT.x1), top: DECK }, 977.75, 983.75, [979.1, 982.4], 'court'],
+    [{ x0: X(SOUTH.x0), x1: X(SOUTH.x1), top: DECK }, 1068.2, 1071.9, null, 'south'],
+  ];
+  for (const [c, up, down, stair, id] of pairs) {
+    for (const [wz, rises] of [[up, true], [down, false]] as const) {
+      const z = Z(wz);
+      slope(mg, mat.dark, c, z - 0.95, z + 0.95, -1, 0.8);
+      for (const s of [-1, 1]) {
+        slope(mg, mat.glass, c, z + s * 0.78 - 0.02, z + s * 0.78 + 0.02, 0.1, 0.9);
+        slope(mg, mat.black, c, z + s * 0.78 - 0.06, z + s * 0.78 + 0.06, 1.02, 0.09);
+        slope(mg, mat.gold, c, z + s * 0.92 - 0.03, z + s * 0.92 + 0.03, -0.1, 0.12);
+      }
+      climbSolid(b, c, z - 0.75, z + 0.75);
+      lines.push({ c, z, up: rises });
+      ride(b, c, z, rises, id);
+    }
+    if (stair) {
+      const n = Math.round(DECK / 0.212);
+      const run = (c.x1 - c.x0) / n;
+      for (let i = 0; i < n; i++) {
+        const y = ((i + 1) * DECK) / n;
+        mg.box(mat.concrete, c.x0 + (i + 0.5) * run, y - 0.2, Z((stair[0] + stair[1]) / 2), run + 0.02, 0.4, stair[1] - stair[0]);
+        if (i % 4 === 0) mg.box(mat.amber, c.x0 + i * run - 0.01, y - 0.1, Z((stair[0] + stair[1]) / 2), 0.03, 0.06, stair[1] - stair[0] - 0.3);
+      }
+      climbSolid(b, c, Z(stair[0]), Z(stair[1]));
+    }
+    // the dark sides of the opening where the flight comes up through the deck
+    const [x0, x1] = id === 'court' ? [33, COURT.x1] : [CORNER_X, SOUTH.x1];
+    const [z0, z1] = id === 'court' ? [COURT.z0, COURT.z1] : [SOUTH.z0, SOUTH.z1];
+    if (id === 'court') for (const z of [z0, z1]) mg.box(mat.dark, X((x0 + x1) / 2), 12.8, Z(z), x1 - x0, 3.1, 0.12);
+    else mg.box(mat.dark, X((x0 + x1) / 2), BAND[0] + 1, Z(z0), x1 - x0, 2.1, 0.12);
+    mg.box(mat.dark, X(x1), 12.8, Z((z0 + z1) / 2), 0.12, 3, z1 - z0);
+  }
+  // the treads: one box, drawn as many times as there are steps, moving while somebody is near
+  const EACH = 62;
+  const tread = new THREE.InstancedMesh(b.res.geometry(new THREE.BoxGeometry(0.4, 0.2, 1.4)), groove, lines.length * EACH);
+  tread.userData.dynamic = true;
+  tread.receiveShadow = true;
+  tread.frustumCulled = false;
+  const m = new THREE.Matrix4();
+  const place = (t: number) => {
+    lines.forEach(({ c, z, up }, n) => {
+      const run = c.x1 - c.x0;
+      for (let i = 0; i < EACH; i++) {
+        const go = ((i + t * 1.15) % EACH) / EACH;
+        const s = up ? go : 1 - go;
+        tread.setMatrixAt(n * EACH + i, m.makeTranslation(c.x0 + s * run, Math.max(0.02, s * c.top - 0.06), z));
+      }
+    });
+    tread.instanceMatrix.needsUpdate = true;
+  };
+  place(0);
+  b.root.add(tread);
+  const mid = b.toWorld(X(26), 7, Z(1000));
+  b.every((_dt, t) => {
+    const far = viewer.cam.distanceTo(mid) > 190;
+    tread.visible = !far;
+    if (!far) place(t);
+  });
+  yield 'blvd escalators';
+}
+
+/** [G] at either end: he stands on a step and it takes him to the other end. He can walk it as well. */
+function ride(b: DistrictBuilder, c: Climb, z: number, up: boolean, id: string): void {
+  let going = false;
+  let s = 0;
+  const secs = 17;
+  const at = (k: number, lift: number, out: THREE.Vector3) => b.toWorld(c.x0 + (c.x1 - c.x0) * k, c.top * k + lift, z, out);
+  const r: Rideable = {
+    id: `blvd-escalator-${id}-${up ? 'up' : 'down'}`,
+    kind: 'elevator',
+    label: up ? 'Escalator to The Overlook' : 'Escalator to the Strip',
+    boardRadius: 1.7,
+    boardPoint: (out) => b.toWorld(up ? c.x0 - 0.9 : c.x1 + 0.9, up ? 0 : c.top, z, out),
+    seat: (out) => at(up ? s : 1 - s, 0.16, out),
+    yaw: () => (up ? Math.PI / 2 : -Math.PI / 2),
+    exitPoint: (out) => {
+      if (s >= 0.99) return b.toWorld(up ? c.x1 + 1.6 : c.x0 - 1.6, up ? c.top + 0.05 : 0.05, z, out);
+      return at(up ? s : 1 - s, 0.4, out);
+    },
+    canBoard: () => ({ ok: true }),
+    onBoard: () => {
+      going = true;
+      s = 0;
+    },
+    onExit: () => {
+      going = false;
+      s = 0;
+    },
+    wantsExit: () => going && s >= 1,
+    boardPrompt: up ? 'Press [G] to ride the escalator up to The Overlook' : 'Press [G] to ride the escalator down to the Strip',
+    ridingPrompt: up ? 'Going up to The Overlook. [G] steps off.' : 'Going down to the Strip. [G] steps off.',
+  };
+  b.rideables.push(r);
+  b.every((dt) => {
+    if (going) s = Math.min(1, s + dt / secs);
+  });
+}
+
+/** The hero loader's entry (src/streaming/heroLoader.ts). */
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
+  return raiseDistrict(registry, {
+    id: 'hero-blvd',
+    zone: 'BLVD Las Vegas',
+    origin: ORIGIN,
+    site: SITE,
+    seenFrom: 400,
+    paving: (b, under) => {
+      // the forecourt's small setts, in the dark greys and browns of the photographs
+      const setts = picture(b, 256, 256, (g) => {
+        g.fillStyle = '#3d3a3b';
+        g.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 16; y++) {
+          for (let x = -1; x < 8; x++) {
+            g.fillStyle = ['#6d6866', '#5c5859', '#7a736d', '#645d58'][(x * 5 + y * 3 + ((x * y) % 3) + 9) % 4];
+            g.fillRect(x * 32 + (y % 2) * 16, y * 16, 30, 14);
+          }
+        }
+      });
+      setts.repeat.set((SITE.x1 - SITE.x0) / 4, (SITE.z1 - SITE.z0) / 4);
+      return std(b, { map: setts, roughness: 0.95, ...under });
+    },
+    estimate: { vertices: 70000, geometryMB: 4, canvasMB: 30 },
+    pieces: [blocks, fronts, roofTop, posts],
+  });
+}
