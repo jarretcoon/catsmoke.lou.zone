@@ -74,6 +74,23 @@ test('every place on the list has a curb where a car can let him out', () => {
   }
 });
 
+test('and it is on the side of the Boulevard where the place is', () => {
+  // Caesars and Park MGM used to let him out across all the lanes from their doors
+  for (const p of RIDE_PLACES) {
+    const { seg, s } = curbsNear(netRound(p.x, p.z, 300), p.x, p.z, 110)[0];
+    let k = 0;
+    while (k * 2 + 5 < seg.pts.length && seg.cum[k + 1] < s) k++;
+    const dx = seg.pts[k * 2 + 2] - seg.pts[k * 2];
+    const dz = seg.pts[k * 2 + 3] - seg.pts[k * 2 + 1];
+    const t = (s - seg.cum[k]) / Math.hypot(dx, dz);
+    const ox = p.x - seg.pts[k * 2] - dx * t;
+    const oz = p.z - seg.pts[k * 2 + 1] - dz * t;
+    const off = Math.hypot(ox, oz);
+    assert.ok(off < 60, `${p.name}: ${off.toFixed(0)} m from the car`);
+    assert.ok(!seg.lane.main || off < 22 || ox * -dz + oz * dx > 0, `${p.name}: across the road from the car`);
+  }
+});
+
 test('a long ride keeps to its way: past the turn at Sands Avenue without going round again', () => {
   // it used to count on a lane that ends there, never got across, and was carried off the Boulevard: 760 m further to go, at every ride south from Caesars
   const [x, z] = [-10, -300];

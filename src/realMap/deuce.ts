@@ -126,7 +126,7 @@ function ride(bus: DeuceState, i: number): Rideable {
     skipTo: () => offAt(),
     exitMessage: () => (bus.ended ? 'End of the line. Everybody off, kitty.' : undefined),
     boardPrompt: 'Press [G] to hop on THE DEUCE (metallic-gold double-decker, runs 24/7)',
-    ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [C] skip ahead • [F] take the wheel • [G] hop off',
+    ridingPrompt: 'Riding THE DEUCE upper deck — [E] smoke • [F] take the wheel • [G] hop off',
     status: () => {
       if (bus.stopTimer > 0) return 'Doors open — [G] to hop off here';
       const n = next();

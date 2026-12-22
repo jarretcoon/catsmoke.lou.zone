@@ -1641,6 +1641,8 @@ const rideDark = document.createElement('div');
 rideDark.className = 'ride-dark';
 canvas.after(rideDark);
 let skipped: Rideable | null = null;
+/** The skipped ride was the bus: its stops lie on the pavement. */
+let skippedBus = false;
 function skipRide(): boolean {
   const to = riding?.skipTo?.();
   if (!to) return false;
@@ -1663,6 +1665,7 @@ function stepSkip(dt: number): void {
       const kind = riding!.kind;
       riding!.arrive?.();
       emit('ride', { kind });
+      skippedBus = kind === 'deuce';
       exitRide(kind === 'deuce' ? `Hopped off THE DEUCE at ${to.name}.` : undefined);
       skipped = null;
       putLou(to.x, to.z);
@@ -1674,7 +1677,7 @@ function stepSkip(dt: number): void {
       const c = trafficCalls.hire?.curb(to.x, to.z);
       if (c) {
         const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
-        const p = dropSpot(c, free);
+        const p = skippedBus && free(to.x, to.z) ? to : dropSpot(c, free);
         return putLou(p.x, p.z);
       }
       const { lou } = nearestPlace(to.x, to.z);
