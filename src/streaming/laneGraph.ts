@@ -63,6 +63,8 @@ export interface Lane {
   density: number;
   /** Cars an hour at the busiest hour: how big the road is (paths.ts PEAK_FLOW), which decides who gives way. */
   rank: number;
+  /** Las Vegas Boulevard: the Deuce's road. */
+  main: boolean;
   right: Lane | null;
   left: Lane | null;
   segs: Seg[];
@@ -206,6 +208,7 @@ export function along(p: ArrayLike<number>, cum: ArrayLike<number>, s: number, o
 const spot = (): Spot => ({ x: 0, z: 0, dx: 1, dz: 0, i: 0 });
 const at = (l: { pts: ArrayLike<number>; cum: ArrayLike<number> }, s: number): Spot => along(l.pts, l.cum, s, spot());
 
+const MAIN_ROAD = /Las Vegas (Boulevard|Blvd)/;
 const LANE_ID = /^way\/(-?\d+)(.*)\/lane([+-])(\d+)$/;
 
 function readLane(l: GraphLane): Lane {
@@ -225,6 +228,7 @@ function readLane(l: GraphLane): Lane {
     y: l.y,
     density: l.density,
     rank: Math.round((l.density * l.speed * 36) / 10) * 10,
+    main: false,
     right: null,
     left: null,
     segs: [],
@@ -646,6 +650,8 @@ function chainRuns(lanes: Lane[], runs: ReadonlyMap<string, Lane[]>, byWay: Map<
 export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, void> {
   const [x0, z0, x1, z1] = input.box;
   let lanes = input.lanes.map(readLane);
+  const main = new Set(input.ways.filter((w) => w.k === 'road' && MAIN_ROAD.test(w.tags.name ?? '')).map((w) => w.id));
+  for (const l of lanes) l.main = main.has(l.way);
   const byWay = new Map<number, Lane[]>();
   const runs = new Map<string, Lane[]>();
   for (const l of lanes) {
