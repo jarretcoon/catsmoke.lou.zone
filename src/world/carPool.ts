@@ -49,6 +49,8 @@ export interface FarCar {
   freed: boolean;
   /** Not driving (a lot): never matters to the lane logic, but the car stays where it stood when freed. */
   parked: boolean;
+  /** Which plain model is drawn (nearCarDetail.ts SPECS), so it gets its close-up detail; none for cars that have their own. */
+  look?: number;
   /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
   hide?: () => void;
 }
@@ -157,11 +159,12 @@ const STATIC_SRC: FarSource = { live: true };
  * stands (call after it is placed). When Lou steals it the car's triangles are cut out of the baked meshes
  * and its collider moves out of the way, so the full car that takes its place is the only one left.
  */
-export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind, color: number, length: number, collider?: PlatformBox): void {
+export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind, color: number, length: number, collider?: PlatformBox, look?: number): void {
   g.updateWorldMatrix(true, false);
   const pos = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);
   const yaw = new THREE.Euler().setFromRotationMatrix(g.matrixWorld, 'YXZ').y;
   const far = makeFarCar(kind, color, STATIC_SRC, true);
+  far.look = look;
   far.x = pos.x;
   far.y = pos.y;
   far.z = pos.z;
@@ -180,8 +183,8 @@ export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind,
 
 /** A parked car built by backOfHouse.parkedCar, which says what it is in `userData.park`. */
 export function noteParkedGroup(b: WorldBuilder, g: THREE.Object3D, collider?: PlatformBox): void {
-  const p = g.userData.park as { kind: CarKind; color: number; length: number } | undefined;
-  if (p) noteParkedCar(b, g, p.kind, p.color, p.length, collider);
+  const p = g.userData.park as { kind: CarKind; color: number; length: number; look: number } | undefined;
+  if (p) noteParkedCar(b, g, p.kind, p.color, p.length, collider, p.look);
 }
 
 /** Cut a car's box out of every baked static mesh by collapsing the triangles whose centre is inside it. */
