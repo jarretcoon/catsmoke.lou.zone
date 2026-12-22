@@ -1,6 +1,6 @@
-// The Flamingo at true size, by hand, on the map's outlines (`?district=heroFlamingo`; the strip district brings it along with the north). Cream
-// towers banded with purple-pink glass, the row of dark window boxes under the roof, the script name, the flamingo emblem on the corner, and on
-// the Strip the yellow front with its pink scalloped edge and the great feather marquee.
+// The Flamingo at true size, by hand, on the map's outlines (`?district=heroFlamingo`; the strip district brings it along with the north). White
+// towers banded with blue glass, the row of dark window boxes under the roof, the script name, the flamingo emblem on the corner, and on
+// the Strip the bronze front with its white scalloped edge and the great feather marquee.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -91,8 +91,8 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   // ---- the glass: each window picks its own shade of the sky it mirrors
   const glassPaint = (night: boolean) => (g: Ctx) => {
     const r = rng(hash32('flamingo-glass'));
-    const day = ['#5a3d9c', '#6f4aa8', '#8e5fb4', '#b377bb', '#d49ac4', '#54378c'];
-    g.fillStyle = night ? '#5e2c4c' : '#eadcae';
+    const day = ['#3f5c8c', '#4a6a9a', '#5a7cac', '#6c8fbc', '#82a4cc', '#9dbbd8']; // blue glass
+    g.fillStyle = night ? '#5a4652' : '#e4e1da';
     g.fillRect(0, 0, 512, 512);
     for (let row = 0; row < 16; row++) {
       for (let col = 0; col < 8; col++) {
@@ -105,11 +105,12 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     }
   };
   const glass = mat(b, { map: picture(b, 512, 512, glassPaint(false)), emissiveMap: picture(b, 512, 512, glassPaint(true)), emissive: 0xffffff, roughness: 0.3, metalness: 0.2 }, 0.9, true);
-  const cream = mat(b, { color: 0xeadcae, roughness: 0.85, emissive: 0xc05088 }, 0.3, true);
+  const cream = mat(b, { color: 0xe6e3dc, roughness: 0.85, emissive: 0x9a5a78 }, 0.3, true); // the white tower, washed pink at night
   const flat = deck(b, 0x9c8f78, true);
-  const box = mat(b, { color: 0x4a2c68, roughness: 0.2, metalness: 0.5, emissive: 0x2a1438 }, 0.6, true);
-  const yellow = mat(b, { color: 0xe9c768, roughness: 0.8, emissive: 0xb8602c }, 0.45);
+  const box = mat(b, { color: 0x3a5880, roughness: 0.2, metalness: 0.5, emissive: 0x14243a }, 0.6, true);
+  const bronze = mat(b, { color: 0xa98a62, roughness: 0.55, metalness: 0.25, emissive: 0x9a5a24 }, 0.45);
   const pink = mat(b, { color: 0xe8609c, roughness: 0.6, emissive: 0xff4f9a }, 0.9);
+  const lip = mat(b, { color: 0xece7dc, roughness: 0.7, emissive: 0xff4f9a }, 0.55);
 
   // ---- the towers
   const top = TOWER_M - PARAPET_M;
@@ -156,8 +157,8 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
       const mx = (e.p[0] + e.q[0]) / 2;
       const mz = (e.p[1] + e.q[1]) / 2;
       if (standing.some((s) => onOutline(mx, mz, s))) continue;
-      c.put(wall(e.p, e.q, 0, height, e.n, 0, 1, 0, 1), yellow);
-      // the scalloped pink edge along the top
+      c.put(wall(e.p, e.q, 0, height, e.n, 0, 1, 0, 1), bronze);
+      // the scalloped white edge along the top, lit pink at night
       const n = Math.max(1, Math.round(e.len / 3));
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;
@@ -165,7 +166,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
         const scallop = new THREE.CircleGeometry(r, 8, 0, Math.PI);
         scallop.rotateY(Math.atan2(e.n[0], e.n[1]));
         scallop.translate(e.p[0] + (e.q[0] - e.p[0]) * t + e.n[0] * 0.12, height - r * 0.35, e.p[1] + (e.q[1] - e.p[1]) * t + e.n[1] * 0.12);
-        c.put(scallop, pink, false);
+        c.put(scallop, lip, false);
       }
     }
     flatRoof(b, c, ring, height + (id === FRONT_ID ? 0.05 : 0), flat);
@@ -177,8 +178,8 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   // ---- the Strip front: the lit windows and murals along the sidewalk
   const muralPaint = (g: Ctx) => {
     const grad = g.createLinearGradient(0, 0, 0, 96);
-    grad.addColorStop(0, '#7fd0e0');
-    grad.addColorStop(1, '#8a6ad0');
+    grad.addColorStop(0, '#9fc4dc');
+    grad.addColorStop(1, '#4a6890');
     g.fillStyle = grad;
     g.fillRect(0, 0, 512, 96);
     g.strokeStyle = '#ff77b0';
