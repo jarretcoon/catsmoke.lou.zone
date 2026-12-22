@@ -514,7 +514,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     const dome = solid(b, 0xc9c6bb, 0.6, 0.2);
     {
       const x = -118;
-      const z = 1534.5;
+      const z = 1529; // clear of Tropicana
       for (const [r, y, h] of [
         [7.2, 0, 2.2],
         [6.2, 2.2, 6],
