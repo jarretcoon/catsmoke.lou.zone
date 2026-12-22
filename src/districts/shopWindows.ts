@@ -111,6 +111,9 @@ const things = {
   // a ring stand under its glass bell, small and bright
   jewel: () => merged([paint(new THREE.CylinderGeometry(0.05, 0.06, 0.05, 10).translate(0, 0.025, 0), 0xffffff), paint(new THREE.ConeGeometry(0.022, 0.1, 8).translate(0, 0.1, 0), 0xfaf3f1), paint(new THREE.TorusGeometry(0.02, 0.006, 5, 10).rotateX(Math.PI / 2).translate(0, 0.12, 0), 0xe0b45a), paint(new THREE.OctahedronGeometry(0.012).translate(0.022, 0.128, 0), 0xffffff)]),
 } satisfies Record<string, () => THREE.BufferGeometry>;
+
+/** A dressed mannequin in its three pieces (feet at y 0, facing +z), for a shop window that is not one of these. */
+export const mannequin = { figure: things.figure, top: things.top, trousers: things.trousers };
 type Thing = keyof typeof things;
 
 /** Lit by its own shop: what it shows after dark (and in the shade of the awning by day) is its own colour. */

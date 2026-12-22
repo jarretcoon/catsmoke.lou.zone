@@ -571,7 +571,7 @@ export interface StoreShop {
  * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
  * With `closed` (the reason) the store is shut for good: the glass and the doorway go dark and the door is scenery on purpose (usable.ts decor).
  */
-export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string): void {
+export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string, show?: (k: Kit, x: number, z: number, i: number) => void): void {
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6, 0.2), frame, 0, h / 2, 0.05, w, h, 0.1);
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
@@ -580,7 +580,17 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     for (const s of [-1, 1]) {
       const cx = s * (1.2 + winW / 2);
       k.box(glowMat(), closed ? 0x2a2622 : glass, cx, 1.55, 0.12, winW, 2.3, 0.02);
-      k.box(glassMat(), 0xffffff, cx, 1.55, 0.3, winW, 2.4, 0.02);
+      k.box(glassMat(), 0xffffff, cx, 1.55, show ? 0.78 : 0.3, winW, 2.4, 0.02);
+      if (show) {
+        // a bay deep enough for dressed figures: a floor, two cheeks and a lid with a light
+        k.box(vcMat(0.6), frame, cx, 0.17, 0.45, winW + 0.1, 0.34, 0.68);
+        k.box(vcMat(0.6), frame, cx, 2.82, 0.45, winW + 0.1, 0.14, 0.68);
+        k.box(glowMat(), 0xfff0d8, cx, 2.74, 0.5, winW - 0.4, 0.02, 0.1);
+        for (const e of [-1, 1]) k.box(vcMat(0.6), frame, cx + e * (winW / 2 + 0.03), 1.5, 0.45, 0.06, 2.6, 0.68);
+        const n = Math.max(2, Math.round(winW / 0.95));
+        for (let i = 0; i < n; i++) show(k, cx - winW / 2 + (winW * (i + 0.5)) / n, 0.44, s > 0 ? i + n : i);
+        continue;
+      }
       // mannequin / display plinths
       for (let i = 0; i < 2; i++) {
         const px = cx - winW / 4 + (i * winW) / 2;

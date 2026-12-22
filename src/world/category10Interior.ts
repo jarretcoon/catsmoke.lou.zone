@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { cowboyHatShapes } from '../cosmeticKit';
+import { mannequin } from '../districts/shopWindows';
 import { CATEGORY10_DOOR as DOOR, CORNER, INNER, WALK } from '../districts/heroCategory10Facts.ts';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, glowMat, usableDoor, vcMat, type GateBox, type Kit } from './interiorKit';
@@ -23,6 +25,24 @@ const len = Math.hypot(INNER[0] - CORNER[0], INNER[1] - CORNER[1]);
 const U = [(INNER[0] - CORNER[0]) / len, (INNER[1] - CORNER[1]) / len] as const;
 const IN = [-DOOR.out[0], -DOOR.out[1]] as const;
 const TURN = Math.atan2(-U[1], U[0]);
+const HATS = [[0xd9bd8c, 0x5b3d26], [0x2a201a, 0xc99a3c], [0xf2e9d2, 0x5b3d26]] as const;
+/** A cowboy hat, its band's line at y (the shape he wears: cosmeticKit.ts). */
+function hat(k: Kit, x: number, y: number, z: number, turn: number, [felt, band]: readonly [number, number]): void {
+  const s = cowboyHatShapes();
+  s.felt.computeVertexNormals();
+  k.add(s.felt, vcMat(0.8), felt, x, y, z, turn);
+  k.add(s.band, vcMat(0.6), band, x, y, z, turn);
+}
+
+/** The store's windows: mannequins in a shirt, jeans and the hat. */
+function dressed(k: Kit, x: number, z: number, i: number): void {
+  const turn = [0.25, -0.2, 0.1, -0.3][i % 4];
+  k.add(mannequin.figure(), vcMat(0.6), 0xe9e4da, x, 0.34, z, turn);
+  k.add(mannequin.top(), vcMat(0.85), [NAVY, 0x8a2a20, 0xf2ece0, 0x2f4a38][i % 4], x, 0.34, z, turn);
+  k.add(mannequin.trousers(), vcMat(0.85), [0x2f4a74, 0x2a2a30, 0x3a567e, 0x4a3324][i % 4], x, 0.34, z, turn);
+  hat(k, x, 0.34 + 1.735, z + 0.01, turn, HATS[i % HATS.length]);
+}
+
 /** A point by the slanted wall: metres along it from the middle of the door, and into the room. */
 const slant = (s: number, inn: number): [number, number] => [DOOR.x + U[0] * s + IN[0] * inn, DOOR.z + U[1] * s + IN[1] * inn];
 
@@ -271,7 +291,7 @@ export function buildCategory10(b: WorldBuilder): void {
   }
 
   // ---- the shop on the Promenade's side, to the east of the to-go window
-  f.shop(26.6, z0 + 0.1, 0, 8, 3.4, 0x3a2416, { text: 'CATEGORY 10 STORE', fg: '#ffd76a', bg: '#0f2c5c', family: "Impact, 'Arial Black', sans-serif" }, 'category10-store', 'Category 10 Store', 'the hat, a tee, a lucky pick', 0xffe0b0);
+  f.shop(26.6, z0 + 0.1, 0, 8, 3.4, 0x3a2416, { text: 'CATEGORY 10 STORE', fg: '#ffd76a', bg: '#0f2c5c', family: "Impact, 'Arial Black', sans-serif" }, 'category10-store', 'Category 10 Store', 'the hat, a tee, a lucky pick', 0xffe0b0, undefined, dressed);
   f.draw((k) => {
     // two racks of shirts and a pyramid of hats on the floor in front of it
     for (const x of [22.4, 30.8]) for (let i = 0; i < 12; i++) k.box(vcMat(0.9), [NAVY, 0xf2ece0, 0x8a2a20, 0x2a2a2e][i % 4], x + (i - 5.5) * 0.13, 1.1, -272.4, 0.07, 0.72, 0.46);
@@ -279,9 +299,10 @@ export function buildCategory10(b: WorldBuilder): void {
       k.box(vcMat(0.4, 0.7), 0x2a2420, x, 1.52, -272.4, 1.8, 0.04, 0.04);
       for (const s of [-1, 1]) k.box(vcMat(0.4, 0.7), 0x2a2420, x + s * 0.88, 0.76, -272.4, 0.04, 1.52, 0.5);
     }
-    for (const [x, y, z] of [[26.1, 0.92, -272.7], [26.6, 0.92, -272.7], [27.1, 0.92, -272.7], [26.35, 0.92, -272.2], [26.85, 0.92, -272.2]]) {
-      k.cyl(vcMat(0.8), 0xc8a87a, x, y, z, 0.21, 0.21, 0.02, 16);
-      k.cyl(vcMat(0.8), 0xc8a87a, x, y + 0.07, z, 0.09, 0.11, 0.13, 12);
+    // each on a low stand, turned a little: the real thing, as he wears it
+    for (const [i, [x, z]] of ([[26, -272.7], [26.6, -272.75], [27.2, -272.7], [26.3, -272.2], [26.9, -272.2]] as const).entries()) {
+      k.cyl(vcMat(0.5), 0x3a2416, x, 0.96, z, 0.06, 0.075, 0.12, 12);
+      hat(k, x, 1.015, z, [0.5, -0.3, 0.2, -0.6, 0.35][i], HATS[i % HATS.length]);
     }
     k.box(vcMat(0.6), OAK, 26.6, 0.45, -272.45, 1.6, 0.9, 1);
   });

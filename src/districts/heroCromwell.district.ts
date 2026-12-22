@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
-import { GARAGE, HOTEL, ORIGIN, ROADS, SITE } from './heroCromwellPlan.ts';
+import { GARAGE, GROUND, HOTEL, ORIGIN, ROADS, SITE } from './heroCromwellPlan.ts';
 import { clearSolid, lettering, local, openWalls, panel, post, raiseDistrict, rim, roofFloor, shopfront, soffit, windows, within } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
@@ -85,8 +85,8 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
   const stone = lit(b, { color: 0xecdcb4, emissive: 0xb0812c, roughness: 0.8 }, 0, 0.32);
   const roof = std(b, { color: 0xb3a58a, roughness: 0.95 });
   const gold = new THREE.Color(0xffcf6a);
-  openWalls(b, HOTEL, ORIGIN, 0, 5, street, 12, 5, ROADS);
-  openWalls(b, HOTEL, ORIGIN, 5, BASE_H, shops, 9, 5, ROADS);
+  openWalls(b, GROUND, ORIGIN, 0, 5, street, 12, 5, ROADS);
+  openWalls(b, GROUND, ORIGIN, 5, BASE_H, shops, 9, 5, ROADS);
   openWalls(b, HOTEL, ORIGIN, BASE_H + 1.4, ROOF - 3, face, 11, 3.7);
   openWalls(b, HOTEL, ORIGIN, ROOF - 3, ROOF, stone, 4, 3);
   for (const [y, out, h] of [[BASE_H, 1.2, 1.4], [ROOF, 1, 1.2]]) {
@@ -96,7 +96,8 @@ function* block(b: DistrictBuilder, glow: Glow): Generator<string> {
     soffit(b, pts, y, stone);
     rim(glow, pts, y + h + 0.15, gold);
   }
-  clearSolid(b, HOTEL, ORIGIN, 0, ROOF, ROADS, 4);
+  clearSolid(b, GROUND, ORIGIN, 0, BASE_H, ROADS, 1);
+  clearSolid(b, HOTEL, ORIGIN, BASE_H, ROOF, ROADS, 4);
   yield 'vanderpump block';
 
   // the gold wall on both faces of the Strip corner

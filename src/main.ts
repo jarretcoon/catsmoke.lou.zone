@@ -8,7 +8,9 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
-import { doorHint, doorMarkers } from './realMap/doors.ts';
+import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
+import type { Door } from './realMap/doors.ts';
+import type { DoorLight } from './realMap/doorLight.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { standingCarBoxes } from './realMap/standingCars.ts';
@@ -32,6 +34,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import { AbcItem, AbcShopController } from './abcShop';
 import { applyShopFx } from './shopFx';
 import { catalogById } from './shopCatalogs';
+import { useOfShop, type UseKind } from './useKind.ts';
 import { flatBarCatalog } from './flatBars';
 import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
@@ -2356,11 +2359,15 @@ btnSound.addEventListener('click', () => {
   btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 });
 
+/** What [F] does at the prompt that shows, for the key bar (src/hud.ts). */
+let promptUse: UseKind | null = null;
+
 // Key hints, context button, menu, title screen (src/hud.ts).
 new Hud({
   started: () => started,
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
+    use: promptUse,
     riding: !!riding,
     seated: !!riding?.casual,
     skip: !!riding?.skipTo?.(),
@@ -2388,6 +2395,7 @@ const phone = new Phone({
   mapBase: () => realBase,
   markers: () => {
     const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
@@ -2683,6 +2691,7 @@ function describeNow(): string {
 // ---------------------------------------------------------------- context prompt + zones
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
+  promptUse = shop ? useOfShop(shop, catalogById(shop.catalog ?? '')?.items) : game ? 'gamble' : null;
   if (shop) {
     return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
@@ -2702,8 +2711,9 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
 
 function updatePrompt(): void {
   let text = '';
+  promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
-  if (foodPrompt && !driving.active && !riding) text = foodPrompt;
+  if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
@@ -2715,6 +2725,7 @@ function updatePrompt(): void {
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) {
+    promptUse = 'mission';
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
     if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
@@ -2766,6 +2777,11 @@ function updatePrompt(): void {
   if (text && promptEl.textContent !== text) promptEl.textContent = text;
 }
 
+/** The door the place text, the radar and the light over it lead to on the true-size map (realMap/doors.ts). */
+let toDoor: Door | null = null;
+let doorLight: DoorLight | null = null;
+if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = new m.DoorLight(scene)));
+
 function trackZone(): void {
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
@@ -2776,7 +2792,8 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
+  if (onRealMap) toDoor = chooseDoor(catHolder.position.x, catHolder.position.z, z, toDoor);
+  const door = toDoor ? doorHint(catHolder.position.x, catHolder.position.z, toDoor) : '';
   zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
@@ -3004,7 +3021,7 @@ function step(now: number, render = true): void {
     if (riding.wantsExit?.()) {
       const r = riding;
       emit('ride', { kind: r.kind });
-      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? 'Doors open.' : undefined);
+      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? r.exitMessage?.() ?? 'Doors open.' : undefined);
     }
     if ((keys.has('Space') || jumpQueued) && !anyDialogOpen() && riding?.kind === 'deuce') {
       exitRide();
@@ -3160,6 +3177,7 @@ function step(now: number, render = true): void {
     zoneTimer = 0;
     trackZone();
   }
+  doorLight?.update(started ? toDoor : null, catHolder.position.x, catHolder.position.z, elapsed);
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
@@ -3167,6 +3185,7 @@ function step(now: number, render = true): void {
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
+    if (toDoor) markers.push(doorPin(toDoor));
     minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
   }
   saveTimer += dt;
