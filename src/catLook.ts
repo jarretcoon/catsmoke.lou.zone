@@ -80,9 +80,9 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 const HEAD_PLANE_P = V(0, -0.236, 0.446);
 const HEAD_PLANE_N = V(0, -0.38, 0.92).normalize();
 const tmpP = new THREE.Vector3();
-const EYES = [V(0.053, -0.347, 0.556), V(-0.053, -0.347, 0.556)];
-const NOSE = V(0, -0.405, 0.506);
-const CHIN = V(0, -0.354, 0.462);
+const EYES = [V(0.054, -0.34, 0.553), V(-0.054, -0.34, 0.553)];
+const NOSE = V(0, -0.405, 0.501);
+const CHIN = V(0, -0.349, 0.456);
 const TAIL_PTS = [V(0, 0.258, 0.33), V(0, 0.345, 0.39), V(0.02, 0.425, 0.49), V(0.03, 0.452, 0.6), V(0.02, 0.425, 0.7), V(0.002, 0.392, 0.745), V(-0.02, 0.356, 0.76)];
 
 /**
@@ -148,16 +148,18 @@ function furAt(p: THREE.Vector3, n: THREE.Vector3, ear: boolean, comb: THREE.Vec
     // cheeks: a soft ruff, not tomcat jowls (Lou's face is a neat wedge)
     const cheek = sstep(0.07, 0.09, ax) * sstep(0.565, 0.535, p.z) * sstep(-0.355, -0.325, p.y);
     hl = lerp(hl, 0.0092, cheek);
-    hl = Math.min(hl, lerp(hl, 0.003, sstep(0.03, 0.018, p.distanceTo(CHIN))));
+    // 12-22: furry whisker pads and chin (bare, they read as a white plate and a plastic button)
+    hl = lerp(hl, 0.0054, sstep(0.056, 0.04, ax) * sstep(0.512, 0.498, p.z) * sstep(-0.35, -0.37, p.y));
+    hl = Math.min(hl, lerp(hl, 0.0062, sstep(0.03, 0.018, p.distanceTo(CHIN))));
     len = lerp(len, hl, head);
     // combed back from the nose, out over the cheeks
     const hc = V(side * 0.5 * sstep(0.03, 0.09, ax), 1, -0.22);
     comb.lerp(hc, head);
   }
   // none round the eyes (wider at the outer corners), the nose leather or the mouth
-  for (const e of EYES) len *= sstep(0.028, 0.041, p.distanceTo(e));
+  for (const e of EYES) len *= sstep(0.033, 0.046, p.distanceTo(e));
   len *= sstep(0.021, 0.033, p.distanceTo(NOSE));
-  len *= 1 - sstep(0.014, 0.006, Math.abs(p.z - 0.478)) * sstep(-0.355, -0.37, p.y) * sstep(0.042, 0.03, ax);
+  len *= 1 - sstep(0.009, 0.003, Math.abs(p.z - 0.473)) * sstep(-0.355, -0.37, p.y) * sstep(0.034, 0.022, ax);
 
   // comb lies in the skin
   comb.addScaledVector(n, -comb.dot(n));
@@ -645,8 +647,8 @@ export class CatLook {
     };
     // Lids: the upper lid closes by rotating about the eye's sideways axis (eyes splay out 15 degrees).
     // Lou's right eye (-X) is the squintier one, so it has less far to travel (Blender: LID_UP_ELEV - LID_LO_ELEV + 4,
-    // 48 + 34 + 4 = 86 vs 43 + 34 + 4 = 81 degrees since the almond eyes of 12-10 (was 101 / 95 from 12-02, 84 / 77 before).
-    for (const [name, s, close] of [['Lid_L', 1, 86], ['Lid_R', -1, 81]] as const) {
+    // 47 + 33 + 4 = 84 vs 44 + 33 + 4 = 81 degrees since the round eyes of 12-22.
+    for (const [name, s, close] of [['Lid_L', 1, 84], ['Lid_R', -1, 81]] as const) {
       const l = layer(name);
       if (!l) continue;
       const a = THREE.MathUtils.degToRad(15) * s;
