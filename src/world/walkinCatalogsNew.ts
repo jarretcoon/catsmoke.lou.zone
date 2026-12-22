@@ -155,4 +155,29 @@ Object.assign(CATALOGS, {
       keep('saf-key', 'Old Brass Room Key', 'From when the doors had keys. Collectible.', 9),
     ],
   },
+  // ---------------------------------------------------------------- the hall to the Flamingo's garden
+  'flamingo-gifts': {
+    title: 'Flamingo Gifts',
+    sub: 'Everything here is pink',
+    greeting: 'If it is not pink, we do not sell it.',
+    bye: 'Stay pink',
+    items: [
+      keep('flg-plush', 'Plush Flamingo', 'One leg is longer. Collectible.', 24, 'NEW'),
+      keep('flg-float', 'Pool Float', 'A flamingo as big as a sofa, folded into a bag. Collectible.', 39),
+      keep('flg-boa', 'Feather Boa', 'It sheds nearly as much as Lou does. Collectible.', 28),
+      keep('flg-postcard', 'Postcard of the Pond', 'The birds looked at the camera. Collectible.', 3, 'DEAL'),
+    ],
+  },
+  'flamingo-snacks': {
+    title: 'Garden Snacks',
+    sub: 'Take it out to the pond',
+    greeting: 'Eat it before the ducks see it.',
+    bye: 'Do not feed the koi',
+    items: [
+      drink('fls-lemonade', 'Pink Lemonade (no booze)', 'Cold and pink. 🍹 for 30 s.', 8, 30),
+      drink('fls-frozen', 'Frozen Daiquiri', 'In a cup with a bird on it. 🍹 for 2 min.', 18, 120, {}, 'NEW'),
+      food('fls-pretzel', 'Soft Pretzel', 'Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🥨'),
+      food('fls-cone', 'Strawberry Soft Serve', 'A little faster for 90 s.', 9, 1.1, 1.1, 90, '🍦'),
+    ],
+  },
 });

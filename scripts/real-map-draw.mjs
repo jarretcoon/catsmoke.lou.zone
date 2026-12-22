@@ -123,6 +123,9 @@ cross.push(
   [343.5, -995, 343.5, -975, 14, -2],
   // the Vanderpump's casino, under the pool on its roof (insideVanderpump.district.ts)
   [14.5, -21, 53, -21, 15, -2],
+  // the two wooden bridges in the Flamingo's garden (src/world/flamingoGarden.ts)
+  [108.2, -213.4, 108.2, -203.6, 1.5, 0.05],
+  [120, -186.8, 120, -180.6, 1.5, 0.05],
 );
 const water = JSON.stringify({ bodies, cross });
 writeFileSync('public/realwater.json', water);

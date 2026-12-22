@@ -221,9 +221,20 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
 export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to: [8.6, -102] }), [
   [25.35, 66.7, -94.7, -37.3, -0.3, 12.9],
   [18.6, 25.4, -88, -80, -0.3, 5.7],
-  [45.9, 54.1, -101.2, -94.5, -0.3, 5.8],
+  [45.9, 54.1, -118, -94.5, -0.3, 5.8], // the way to the garden, from the old north door: north, then east under the towers
   [23.5, 25.4, -51, -43, 0.02, 4.4],
   [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
+  [54, 120.5, -118, -111.8, -0.3, 5.8],
+]);
+
+/**
+ * The Flamingo's garden behind its towers, in the world's own numbers: the passage to it from the LINQ Promenade, and nothing else to cut (it is open ground).
+ * The last box is only for the loader's rectangle: it lies in the air over the garden, where there is nothing.
+ */
+export const FLAMINGO_GARDEN = row('inside-flamingo-garden', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [103.72, 107.9, -274.5, -228.1, -0.3, 5],
+  [103.72, 104.9, -172.6, -167.2, 0.02, 4.2], // the garden's end of the hall from the casino (FLAMINGO's)
+  [104.25, 172, -226, -150.9, 60, 60.5, 'solids'],
 ]);
 
 /** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
@@ -330,6 +341,7 @@ export const INSIDES: readonly InsideRow[] = [
   ENCORE,
   HARRAHS,
   FLAMINGO,
+  FLAMINGO_GARDEN,
   FONTAINEBLEAU,
   RESORTS_WORLD,
   SLOTS_A_FUN,

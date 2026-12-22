@@ -23,7 +23,9 @@ const STANDS_IN = {
   'inside-palazzo': { of: ['way/180584269'], roof: 18, front: [2] },
   'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
   'inside-harrahs': { of: ['way/128622185'], roof: 16, front: [1, 2, 3] },
-  'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428'], roof: 12, front: [3, 4], raised: [0] },
+  'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428', 'way/310585854'], roof: 12, front: [3, 4], raised: [0] },
+  // (the hall to the garden runs on under the towers; the garden's passage starts at the towers' north wall)
+  'inside-flamingo-garden': { of: ['way/115766957', 'way/310585854', 'way/115766962'], roof: 8, front: [1] },
   'inside-fontainebleau': { of: ['way/134068317', 'way/134068318', 'way/543641007'], roof: 28, front: [1, 2] },
   'inside-resorts': { of: ['way/972129019'], roof: 22, front: [1, 2], raised: [0] },
   'inside-slots': { of: ['way/180250495'], roof: 8, front: [1] },
@@ -83,7 +85,7 @@ test('no car drives through a room of these insides, but for the few that stand 
     const { bounds: b, rooms } = INSIDES.find((i) => i.id === id);
     const area = { id, x0: b.minX - 60, x1: b.maxX + 60, z0: b.minZ - 60, z1: b.maxZ + 60 };
     const { lanes } = pathsOf({ sets: [{ id: 'south', chunks: localChunks(area, sets) }], cut: [area.x0, area.z0, area.x1, area.z1], ground: { y: R.y } });
-    assert.ok(id === 'inside-encore' || lanes.length > 5, `${id}: the lanes round it were found (${lanes.length})`);
+    assert.ok(id === 'inside-encore' || id === 'inside-flamingo-garden' || lanes.length > 5, `${id}: the lanes round it were found (${lanes.length})`);
     for (const l of lanes) {
       const half = Math.min(l.width / 2, 1.75);
       for (let k = 0; k + 3 < l.points.length; k += 2) {
