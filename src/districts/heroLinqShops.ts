@@ -9,6 +9,7 @@ import { at, block, finish, many, pic, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { SECOND, shape } from './heroLinqArt.ts';
 import { SHOPS } from './heroLinqPlan.ts';
+import { ENDS } from './heroLinqStation.ts';
 import type { Shop } from './heroLinqPlan.ts';
 import type { Spot } from './signSheet.ts';
 // (the price lists of the shops that only the normal map had until now)
@@ -47,7 +48,7 @@ function body(q: LinqKit, t: Shop, w: number): void {
   const { n, pw, u0 } = panes(w);
   for (let i = 0; i < n; i++) {
     const x = u0 + pw * (i + 0.5);
-    const door = i === (n - 1) / 2;
+    const door = !t.blind && i === (n - 1) / 2;
     // two evenings and both ways round: four panes before one comes again
     const other = SECOND.find((k) => k === t.win);
     const spot = other && i % 4 > 1 ? art.room[`${other}2`] : art.room[t.win];
@@ -140,7 +141,7 @@ function detail(q: LinqKit, t: Shop, w: number): void {
   for (let i = 0; i <= n; i++) k.box(mat.metal, INK, u0 + pw * i, 2.25, 0.1, 0.1, 3.6, 0.16);
   k.box(mat.metal, INK, 0, 2.95, 0.09, w - 1, 0.07, 0.12);
   for (let i = 0; i < n; i++) {
-    if (i === (n - 1) / 2) continue;
+    if (!t.blind && i === (n - 1) / 2) continue;
     k.box(mat.plain, old ? 0x3a2f28 : t.trim, u0 + pw * (i + 0.5), 0.27, 0.16, pw - 0.14, 0.5, 0.2);
   }
   const sh = Math.min(t.signH, (w - 1.4) / shape(art.spot[t.sign]));
@@ -201,6 +202,7 @@ export function* buildShops(q: LinqKit): Generator<string, void, void> {
   const tints: number[] = [];
   const facing = (t: Shop) => (t.side === 'N' ? 0 : Math.PI);
   for (const t of SHOPS) k.at(X((t.x0 + t.x1) / 2), 0, Z(t.z), facing(t), () => body(q, t, t.x1 - t.x0));
+  for (const e of ENDS) k.at(X(e.x), 0, Z(e.z), e.yaw, () => body(q, e.shop, e.w));
   finish(q);
   yield 'linq fronts';
 
@@ -210,6 +212,7 @@ export function* buildShops(q: LinqKit): Generator<string, void, void> {
     const mine = SHOPS.filter((t) => stretch(t) === s);
     if (!mine.length) continue;
     for (const t of mine) k.at(X((t.x0 + t.x1) / 2), 0, Z(t.z), facing(t), () => detail(q, t, t.x1 - t.x0));
+    if (s === 4) for (const e of ENDS) k.at(X(e.x), 0, Z(e.z), e.yaw, () => detail(q, e.shop, e.w));
     finish(q, { x: X(s * 80 + 40), z: Z(-298), r: 170 }, false);
   }
   yield 'linq shop details';
