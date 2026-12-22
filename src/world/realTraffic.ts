@@ -17,7 +17,7 @@ import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from
 import type { FarCar, FarSource } from './carPool';
 import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
-import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
+import { busyOf, lampStretch, lifeMode, poseMatrix, stretchZ, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
 import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
@@ -180,6 +180,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   }
   const amber = make(keep(turnGeo), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap, false);
   const lampTris = tri(kit.lights);
+  const nose = (g: THREE.BufferGeometry): number => (g.computeBoundingBox(), g.boundingBox!.max.z);
+  const stretch = kit.paint.map((p, k) => lampStretch(Math.max(nose(p), nose(kit.trim[k])))); // the lamps reach the ends of a longer car
 
   first.mount.add(group);
 
@@ -332,14 +334,21 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       ca[slot * 3 + 1] = rgb[c * 3 + 1];
       ca[slot * 3 + 2] = rgb[c * 3 + 2];
       const back = pose.yaw + Math.PI;
-      if (lampOn) poseMatrix(headArr, lamps++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      if (lampOn) {
+        poseMatrix(headArr, lamps, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        stretchZ(headArr, lamps++, stretch[k]);
+      }
       const stop = sim.brake[c] > 0;
       if (lampOn || stop) {
         // the brake lamps are the tail lamps lit up; by day they only show when it brakes
         tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
-        poseMatrix(tailArr, tails++, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        poseMatrix(tailArr, tails, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        stretchZ(tailArr, tails++, stretch[k]);
       }
-      if (flash && sim.blink[c]) poseMatrix(turnArr, turns++, pose.x, pose.y, pose.z, sim.blink[c] < 0 ? pose.yaw : back, sim.blink[c] < 0 ? pose.pitch : -pose.pitch, grow);
+      if (flash && sim.blink[c]) {
+        poseMatrix(turnArr, turns, pose.x, pose.y, pose.z, sim.blink[c] < 0 ? pose.yaw : back, sim.blink[c] < 0 ? pose.pitch : -pose.pitch, grow);
+        stretchZ(turnArr, turns++, stretch[k]);
+      }
       const tile = tiles.get(sim.segOf(c)!.tile);
       if (tile) tile.stats.cars++;
     }

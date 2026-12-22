@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { lampStretch, poseMatrix, stretchZ } from '../../src/world/lifeMath.ts';
 import { BODY_M, PER_BODY, SHOWN_FROM, createNearBodies, givesWay, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
 
 const car = (x, look = 0, more = {}) => ({ x, y: 0, z: 0, yaw: 0, color: 0xff0000, look, hidden: false, taken: false, src: { live: true }, ...more });
@@ -47,7 +48,7 @@ test('the far geometry is marked with its kind and the far material learns to st
 
 test('a car still growing out of its lane keeps its far model: it has no close body yet', () => {
   // districts that fade a car in draw it shrunk and call it hidden below a size; the far shader must use the same size
-  for (const f of ['../../src/world/districtLife.ts', '../../src/world/stripFarTraffic.ts']) {
+  for (const f of ['../../src/world/realTraffic.ts', '../../src/world/stripFarTraffic.ts']) {
     const hides = [...fs.readFileSync(new URL(f, import.meta.url), 'utf8').matchAll(/\.hidden = [\w.]+ < ([\d.]+);/g)].map((m) => Number(m[1]));
     assert.deepEqual(hides, [SHOWN_FROM], `${f} hides a fading car below ${hides}`);
   }
@@ -68,4 +69,18 @@ test('the close bodies are drawn only where a car is, in its colour', () => {
   assert.equal(c.getHex(), 0x00ff00);
   near.update(eye, []);
   assert.equal(scene.children.filter((m) => m.count > 0).length, 0);
+});
+
+test('the night lamps of a moving car show at its own ends: a longer car gets them stretched out to it', () => {
+  // the lamps' shape reaches from 2.22 to 2.30 m ahead of the middle (westKit.ts getCarGeos); noses of the sedan, SUV, van and pickup
+  for (const nose of [2.29, 2.42, 2.76, 2.82]) {
+    const out = new Float32Array(32);
+    poseMatrix(out, 1, 10, 0, 20, Math.PI / 2, 0, 1);
+    stretchZ(out, 1, lampStretch(nose));
+    const front = new THREE.Vector3(0.62, 0.62, 2.3).applyMatrix4(new THREE.Matrix4().fromArray(out, 16));
+    assert.ok(front.x - 10 > nose, `lamp front ${(front.x - 10).toFixed(2)} for a nose at ${nose}`);
+    assert.ok(front.x - 10 < nose + 0.12, `lamp front ${(front.x - 10).toFixed(2)} floats ahead of a nose at ${nose}`);
+    assert.ok(Math.abs(front.y - 0.62) < 1e-6 && Math.abs(front.z - 19.38) < 1e-5, 'height and side stay');
+  }
+  assert.equal(lampStretch(2.0), 1);
 });

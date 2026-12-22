@@ -93,3 +93,14 @@ export function lifeMode(search: string): 'on' | 'off' | 'stress' {
   const v = new URLSearchParams(search).get('life');
   return v === 'off' || v === 'stress' ? v : 'on';
 }
+
+/**
+ * The night lamps of moving cars are one shape for every kind, sat at a sedan's two ends (westKit.ts getCarGeos): how much to stretch
+ * them for a car whose ends are `nose` metres from its middle, so that they show there instead of inside it.
+ */
+export const lampStretch = (nose: number): number => Math.max(1, nose / 2.28);
+
+/** Stretch matrix `i` of `out` along its own z axis. */
+export function stretchZ(out: Float32Array, i: number, by: number): void {
+  for (let k = i * 16 + 8; k < i * 16 + 11; k++) out[k] *= by;
+}
