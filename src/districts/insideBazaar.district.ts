@@ -10,7 +10,7 @@ import { FrontCluster } from '../world/frontKit';
 import '../world/frontageCatalogs';
 import { registerSigns, shopFront, type SFront } from '../world/midStripFront';
 
-const A = new ShopAtlas('grandBazaar', 2048, 1024);
+const A = new ShopAtlas('grandBazaar', 2048, 2048);
 const sign = (text: string, fg: string, bg: string, style: SignSpec['style'], sub?: string): SignSpec => ({ text, sub, fg, bg, style, look: 'panel', w: 512, h: 96 });
 
 /** Every front hangs on a wall of the market 4 m high, under its eave. `x` is the face it hangs on. */
