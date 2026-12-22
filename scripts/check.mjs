@@ -34,7 +34,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
+import { callsAllowed, parseShard, realMapProblems, realMapTotal, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards, viewsFor } from './postcards-config.mjs';
 import { firstLoadProblems } from './true-size.mjs';
 import { louInsideNames, louInsideOne, louRiderNames } from './louInside.mjs';
@@ -138,6 +138,7 @@ const TYPES = {
 const firstLoad = { counting: true, bytes: 0, wire: 0 };
 // Every file the default page asks for, the whole run long (the first-load proof, scripts/true-size.mjs).
 const requested = new Set();
+let askedByThePage = requested;
 // Their names before Ready, without the build's hashes: the first-load file list, kept in metrics.json.
 const firstLoadFiles = new Set();
 const server = http.createServer((req, res) => {
@@ -600,6 +601,22 @@ try {
       failures.push(`the streaming check crashed: ${e.message.split('\n')[0]}`);
     }
   }
+
+  // ---------------------------------------------------------------- 7b. the true-size map's count (shard 1, every mode)
+  // What `?map=real` has to do so far (src/gameplay/parity.ts): it may only go up (checks/real-map.json). It loads files the default page never asks for,
+  // so the first-load proof below reads the list as it was before.
+  if (firstShard) {
+    askedByThePage = new Set(requested);
+    try {
+      const counts = await page.evaluate(() => window.__game.realMapCounts());
+      const r = realMapProblems(counts, JSON.parse(fs.readFileSync(path.join(ROOT, 'checks', 'real-map.json'), 'utf8')));
+      failures.push(...r.failures);
+      warnings.push(...r.warnings);
+      console.log(`real-size map: ${Object.entries(realMapTotal(counts.places)).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    } catch (e) {
+      failures.push(`the real-size map count crashed: ${e.message.split('\n')[0]}`);
+    }
+  }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
   await page.screenshot({ path: path.join(OUT, 'snaps', shard ? `failure-shard-${shard.i}.jpg` : 'failure.jpg'), type: 'jpeg', quality: 80 }).catch(() => {});
@@ -613,9 +630,9 @@ if (firstShard) {
     const f = path.join(ROOT, 'build-info', `${name}.json`);
     return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
   };
-  const problems = firstLoadProblems({ live: read('production'), check: read('check'), requested: [...requested] });
+  const problems = firstLoadProblems({ live: read('production'), check: read('check'), requested: [...askedByThePage] });
   failures.push(...problems);
-  console.log(`first-load proof: ${problems.length ? `${problems.length} problem(s)` : `ok, no true-size file in any of the ${requested.size} files the default page asked for`}`);
+  console.log(`first-load proof: ${problems.length ? `${problems.length} problem(s)` : `ok, no true-size file in any of the ${askedByThePage.size} files the default page asked for`}`);
 }
 
 for (const e of [...new Set(errors)]) failures.push(`console error: ${e.slice(0, 300)}`);
