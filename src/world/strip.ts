@@ -8,7 +8,8 @@ import { LedBoard, makeBoulevardMaps, makeCrossStreetTexture, makeGlowTexture, m
 import { viewer } from './builder';
 import { specOf, type HornVoice } from '../driveModel';
 import type { FarCar } from './carPool';
-import { boxTruck, signs } from './backOfHouse';
+import { signs } from './backOfHouse';
+import { buildBoxTruck } from './trucks';
 import { posterGeometry, POSTER_COUNT } from './streetTextures';
 import { zFromS, xFromO } from './realScale';
 import { bridgeFascia, deuceStopSign, streetBlade } from './stripSigns';
@@ -717,7 +718,7 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     [1, -300],
     [-1, 380],
   ] as Array<[1 | -1, number]>) {
-    const t = boxTruck(0x111114, 0x111114);
+    const t = buildBoxTruck({ box: 0x111114, band: 0x111114, cab: 0xd8d6d0, open: true }); // a glazed cab: a driver shows at its wheel
     for (const sx of [-1, 1]) {
       const panel = new THREE.Mesh(new THREE.PlaneGeometry(5.9, 2.5), adMat);
       panel.position.set(sx * 1.28, 2.6, -0.9);
@@ -734,7 +735,8 @@ export function buildStrip(b: WorldBuilder, deuceStops: Array<{ z: number; side:
     t.rotation.y = dir === 1 ? 0 : Math.PI;
     b.scene.add(t);
     adTrucks.push(t);
-    cars.push({ mesh: t, laneX: x, dir, speed: 8, cruise: 8.5, halfLen: 4.9, axis: 'z' });
+    // the box truck's cab seat (rig.ts): without one a driver is put at a car's place, which on this body is inside the box
+    cars.push({ mesh: t, laneX: x, dir, speed: 8, cruise: 8.5, halfLen: 4.9, axis: 'z', seatAt: new THREE.Vector3(0.5, 1.3, 3.5) });
   }
   b.every((_dt, t) => {
     if (adTrucks.some((tr) => tr.visible && tr.position.distanceToSquared(viewer.cam) < 160 * 160)) adLed.draw(t);
