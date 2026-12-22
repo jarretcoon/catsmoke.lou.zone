@@ -12,6 +12,8 @@ export const TRUE_SIZE_PATHS = [
   /^data\/osm\//,
   /^checks\/rebuild-lab\//,
   /^checks\/unit\//,
+  /^checks\/real-map\.json$/,
+  /^src\/gameplay\//, // only `?map=real` and the check's count of it load these
 ];
 
 export const isTrueSize = (file) => TRUE_SIZE_PATHS.some((re) => re.test(file));

@@ -37,6 +37,7 @@ import { buildTMobileArea } from './world/tmobileArena';
 import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
+import type { DistrictOpenings } from './streaming/districtHost.ts';
 import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
@@ -205,12 +206,14 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
   const real = isRealMap(location.search);
   let streamedAt = performance.now(); // (`?map=real`) when the last frame handed the loader its turn
-  const streaming = createStreaming({ scene, target: b, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, batchFar: !window.matchMedia('(pointer: coarse)').matches } : {}) });
+  let openings: DistrictOpenings | null = null; // `?map=real`: the insides of buildings, and how the buildings open for them
+  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, batchFar: !window.matchMedia('(pointer: coarse)').matches } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
   if (real) {
     // every district file there is, one after another (one may register another's ids first)
-    heroesLoaded = import('./streaming/heroChunks').then(async (m) => {
+    heroesLoaded = Promise.all([import('./streaming/heroChunks'), import('./gameplay/openings'), import('./gameplay/insides')]).then(async ([m, o, i]) => {
+      openings = o.createOpenings(i.INSIDES);
       const heroes = m.createHeroes(streaming.registry);
       for (const name of heroes.names()) await heroes.load(name);
     });
@@ -234,6 +237,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       })
       .catch((e: unknown) => console.warn('Streaming: the tile pack could not be read:', e));
   }
+  let vipUnlocked = false;
   let stepNo = 0;
   const stepDone = (name: string): BuildStep => ({ name, k: ++stepNo, n: real ? 3 : BUILD_STEPS });
 
@@ -420,7 +424,6 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
 
   const getDaylightLabel = () => (phase < 0.45 ? 'Mojave Day' : phase < 0.62 ? 'Golden Sunset' : phase < 0.9 ? 'Neon Night' : 'Desert Dawn');
 
-  let vipUnlocked = false;
   const unlockVip = () => {
     if (vipUnlocked) return;
     vipUnlocked = true;
