@@ -8,6 +8,7 @@ import '../world/realShopCatalogs';
 import { lid, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { DECK, ORIGIN, PODIUM, ROADS, STARBUCKS, WHATABURGER } from './heroWaldorfPlan.ts';
+import { clearing } from './laneClear.ts';
 import { HEAVY, SANS, Sheet, boards, fill, glass, panels, shop, type } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
 import { clearSolid, local, openWalls, raiseDistrict } from './rowKit.ts';
@@ -128,8 +129,8 @@ function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts). */
-export function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
-  return raiseDistrict(registry, {
+export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  return raiseDistrict(await clearing(registry), { // nothing drawn or solid stays in a traffic lane (laneClear.ts)
     id: 'hero-waldorf',
     zone: 'Waldorf Astoria',
     origin: ORIGIN,
