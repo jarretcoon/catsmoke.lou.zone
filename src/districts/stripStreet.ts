@@ -14,7 +14,7 @@ import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
 import { leafBlob } from './leafBlob.ts';
 import { OUT, carriageway, roadGrid } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
-import type { Stripe } from './stripCrossings.ts';
+import type { Ramp, Stripe } from './stripCrossings.ts';
 
 
 /** Curbs this near a footbridge's end have the rail instead of bollards. */
@@ -184,17 +184,24 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
-/** The lane paint (stripPaint.ts): `white` flat triangles [x, z, ...] in world metres, `red` the curbs' [x, y, z, ...] in the district's frame. */
+/** The marks on the street (stripPaint.ts): `white` and `iron` (manholes) flat triangles [x, z, ...] in world metres; `red` (curbs) and `grey` (gutters) [x, y, z, ...] and the tactile plates in the district's frame. */
 export interface Marks {
   white: readonly number[];
   red: readonly number[];
+  grey?: readonly number[];
+  iron?: readonly number[];
+  ramps?: readonly Ramp[];
 }
 
-/** Every paint of the street shares one material, so one draw: a two-pixel picture, white and curb red, picked by where the uv points. */
-function swatched(g: THREE.BufferGeometry, red = false): THREE.BufferGeometry {
+/** The colours of the one picture every mark is drawn with, in order. */
+const SWATCHES = [[220, 220, 214], [164, 38, 30], [150, 146, 138], [52, 48, 44], [196, 150, 28]];
+const [WHITE, RED, GREY, IRON, YELLOW] = [0, 1, 2, 3, 4];
+
+/** Every mark of the street shares one material, so one draw: a picture one pixel a colour, picked by where the uv points. */
+function swatched(g: THREE.BufferGeometry, colour = WHITE): THREE.BufferGeometry {
   const n = g.attributes.position.count;
   const uv = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) uv.set([red ? 0.75 : 0.25, 0.5], i * 2);
+  for (let i = 0; i < n; i++) uv.set([(colour + 0.5) / SWATCHES.length, 0.5], i * 2);
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g;
 }
@@ -269,8 +276,8 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
   }
 
-  // the crosswalks' bars, stop lines, arrows and red curbs, a finger above the asphalt
-  const swatch = b.res.texture(new THREE.DataTexture(new Uint8Array([220, 220, 214, 255, 164, 38, 30, 255]), 2, 1));
+  // the crosswalks' bars, stop lines, arrows, red curbs, gutters, manhole covers and tactile plates, a finger above the asphalt
+  const swatch = b.res.texture(new THREE.DataTexture(new Uint8Array(SWATCHES.flatMap((c) => [...c, 255])), SWATCHES.length, 1));
   swatch.colorSpace = THREE.SRGBColorSpace;
   swatch.needsUpdate = true;
   const paint = std({ map: swatch, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -279,14 +286,18 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     const g = swatched(new THREE.PlaneGeometry(s.w, s.len ?? 0.55).rotateX(-Math.PI / 2));
     mg.at(paint, g, s.x, R.y(s.x + ox, s.z + oz) + 0.018, s.z, s.yaw);
   }
-  const flat: number[] = [];
-  for (let i = 0; i + 1 < marks.white.length; i += 2) flat.push(marks.white[i] - ox, R.y(marks.white[i], marks.white[i + 1]) + 0.014, marks.white[i + 1] - oz);
-  for (const [positions, red] of [[flat, false], [marks.red, true]] as const) {
+  for (const r of marks.ramps ?? []) mg.at(paint, swatched(new THREE.BoxGeometry(1.2, 0.012, 0.6), YELLOW), r.x, R.y(r.x + ox, r.z + oz) + r.lift + 0.012, r.z, r.yaw);
+  const laid = (world: readonly number[], lift: number): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i + 1 < world.length; i += 2) out.push(world[i] - ox, R.y(world[i], world[i + 1]) + lift, world[i + 1] - oz);
+    return out;
+  };
+  for (const [positions, colour] of [[laid(marks.white, 0.014), WHITE], [marks.red, RED], [marks.grey ?? [], GREY], [laid(marks.iron ?? [], 0.011), IRON]] as const) {
     if (!positions.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.computeVertexNormals();
-    mg.add(swatched(g, red), paint, false);
+    mg.add(swatched(g, colour), paint, false);
   }
 
   const faces = new Map<string, THREE.Material>();

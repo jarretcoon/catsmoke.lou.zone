@@ -28,7 +28,7 @@ import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots, OUT } from './stripClip.ts';
-import { lanePaint, redCurbs } from './stripPaint.ts';
+import { gutters, lanePaint, manholes, redCurbs } from './stripPaint.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
@@ -36,6 +36,7 @@ import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
 import { crosswalks, junctionPaint } from './stripCrossings.ts';
+import type { Ramp } from './stripCrossings.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -178,12 +179,13 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   yield 'palms';
 
   // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
-  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
+  const ramps: Ramp[] = [];
+  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, ramps);
   const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
   const stripes = [...marked, ...mouths];
   const ways = near.flatMap((c) => c.ways);
   const white = lanePaint(life.lanes, ways, near.flatMap((c) => c.nodes), [tile.x0, tile.z0, tile.x1, tile.z1], stripes.map((s) => ({ ...s, x: s.x + cx, z: s.z + cz })));
-  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), stripes, cx, cz, { white, red: redCurbs(spots, ways, OUT) });
+  plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), stripes, cx, cz, { white, red: redCurbs(spots, ways, OUT), grey: gutters(spots, OUT), iron: manholes(life.lanes, [tile.x0, tile.z0, tile.x1, tile.z1]), ramps });
   yield 'street';
 
   // nobody walks through the resort fronts' planting, the lamp posts and signal masts, the curbs' posts and rails, or a landmark

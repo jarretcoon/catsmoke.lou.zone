@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 const { buildDistrict } = await import('../../src/world/roadGen.ts');
 const { pathsOf } = await import('../../src/world/roadgen/paths.ts');
 const { signalJunctions } = await import('../../src/world/roadgen/junctions.ts');
-const { lanePaint, arrowShapes, turnsOf, entersAt, redCurbs } = await import('../../src/districts/stripPaint.ts');
+const { laneCentres, parseRoadKey } = await import('../../src/world/roadKit.ts');
+const { lanePaint, arrowShapes, turnsOf, entersAt, redCurbs, gutters, manholes } = await import('../../src/districts/stripPaint.ts');
 
 const ground = { y: () => 0 };
 const way = (id, pts, nodes, tags, cls = 'primary') => ({ id, pts, nodes, tags: { highway: cls, ...tags }, k: 'road', cls });
@@ -106,4 +107,39 @@ test('P7 the curbs painted red are the Boulevard\'s, face and lip, and stop wher
     assert.ok(n[1] > 1e-6 || n[2] < -1e-6, `triangle ${i / 9} looks ${n}`);
   }
   assert.equal(redCurbs([spot(0, 0), spot(2, 1)], [way(9, [[0, 0], [30, 0]], [1, 2], { name: 'Harmon Avenue' })], 0.02).length, 0);
+});
+
+test('S1 the wheel tracks and oil are worn into the middle of each lane, whatever the number of lanes', () => {
+  const at = (name) => laneCentres(parseRoadKey(name)).map((o) => +o.toFixed(2)).sort((a, b) => a - b);
+  assert.deepEqual(at('road/P9/one/3'), [-3.66, 0, 3.66]);
+  assert.deepEqual(at('road/P10/two/4'), [-5.49, -1.83, 1.83, 5.49]);
+  assert.deepEqual(at('road/P10/two-turn/5'), [-7.32, -3.66, 0, 3.66, 7.32]);
+});
+
+test('S2 the gutter lies flat on the road inside the curb, faces up', () => {
+  const spot = (x, k) => ({ x, y: 1, z: 5.02, ux: 1, uz: 0, nx: 0, nz: 1, w: 2, post: true, run: 'way/9/road|1', k });
+  const g = gutters([spot(0, 0), spot(2, 1), spot(9, 5)], 0.02);
+  assert.equal(g.length, 2 * 9);
+  for (let i = 0; i < g.length; i += 3) assert.ok(g[i + 2] <= 5.0001 && g[i + 2] >= 4.54 && Math.abs(g[i + 1] - 1.01) < 1e-9);
+  for (let i = 0; i < g.length; i += 9) assert.ok((g[i + 5] - g[i + 2]) * (g[i + 6] - g[i]) - (g[i + 3] - g[i]) * (g[i + 8] - g[i + 2]) > 0);
+});
+
+test('S3 manhole covers sit inside a lane, each in one tile only', () => {
+  const all = manholes(lanes, box);
+  assert.ok(all.length > 0 && all.length % 6 === 0);
+  const left = manholes(lanes, [-500, -500, 0, 500]);
+  const right = manholes(lanes, [0, -500, 500, 500]);
+  assert.equal(left.length + right.length, all.length);
+});
+
+test('S4 a tactile plate stands just off the road at each end of a marked crossing', async () => {
+  const { junctionPaint } = await import('../../src/districts/stripCrossings.ts');
+  const d = buildDistrict({ id: 's4', ...input });
+  const crossing = [{ id: 7, x: -40, z: 0, tags: { highway: 'crossing', crossing: 'traffic_signals' } }];
+  const through = [way(1, [[-120, 0], [-40, 0], [0, 0]], [1, 7, 2], { oneway: 'yes', lanes: '3' })];
+  const ramps = [];
+  junctionPaint(d, [{ ways: through, nodes: crossing }], box, 0, 0, ramps);
+  assert.equal(ramps.length, 2);
+  assert.ok(ramps.every((r) => Math.abs(r.x + 40) < 0.01 && Math.abs(r.z) > 5.4 && Math.abs(r.z) < 8), JSON.stringify(ramps));
+  assert.ok(ramps[0].z * ramps[1].z < 0);
 });

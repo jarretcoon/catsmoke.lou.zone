@@ -1,5 +1,6 @@
 // The paint on the true-size Strip's roads that walkers may cross on: the map's marked crossings with their stop lines, and the side roads'
 // mouths. Plain geometry (no three, no page), so checks/unit can hold every walker to it.
+import { C } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { carriageway, roadGrid } from './stripClip.ts';
 
@@ -13,12 +14,22 @@ export interface Stripe {
   len?: number;
 }
 
+/** A yellow tactile plate at the end of a crosswalk (district-local; `yaw` the way the walker goes, `lift` above the road's level). */
+export interface Ramp {
+  x: number;
+  z: number;
+  yaw: number;
+  lift: number;
+}
+
 /**
  * Paint at the crossings the map marks (signalled, marked, zebra or uncontrolled ones): bars across the carriageway the crossing's node is on, and,
  * where a traffic signal lies ahead of the traffic, a stop line 2.4 m before them. `box` is the tile's [x0, z0, x1, z1].
+ * The tactile plates at both ends of each are added to `ramps`.
  */
-export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number): Stripe[] {
+export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, ramps: Ramp[] = []): Stripe[] {
   const onCar = roadGrid(d, carriageway);
+  const onWalk = roadGrid(d, (m) => m === 'sidewalk' || m === 'median');
   const ways = chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road');
   const nodes = chunks.flatMap((c) => c.nodes);
   const signals = nodes.filter((n) => n.tags?.highway === 'traffic_signals' || n.tags?.crossing === 'traffic_signals');
@@ -54,6 +65,10 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
     const right = reach(1);
     const left = reach(-1);
     if (right + left < 4) continue;
+    for (const s of [-left - 0.45, right + 0.45]) {
+      const [px, pz] = [x + nx * s, z + nz * s];
+      ramps.push({ x: px, z: pz, yaw: Math.atan2(nx, nz), lift: onWalk(px, pz) ? C.CURB_H : 0 });
+    }
     for (let s = -left + 0.5; s <= right - 0.3; s += 1.2) out.push({ x: x + nx * s, z: z + nz * s, yaw: Math.atan2(nx, nz), w: 3 });
     // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
     const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';

@@ -243,3 +243,45 @@ export function redCurbs(spots: readonly CurbSpot[], ways: readonly ChunkWay[], 
   }
   return red;
 }
+
+/** How far the concrete gutter pan reaches from the curb into the road. */
+const GUTTER_M = 0.45;
+
+/** The concrete gutter along the curbs, between neighbouring curb spots, as flat triangles [x, y, z, ...] in the district's frame. `out` as for redCurbs. */
+export function gutters(spots: readonly CurbSpot[], out: number): number[] {
+  const tris: number[] = [];
+  for (let i = 0; i + 1 < spots.length; i++) {
+    const s = spots[i];
+    const t = spots[i + 1];
+    if (t.run !== s.run || t.k !== s.k + 1) continue;
+    const at = (q: CurbSpot, d: number): number[] => [q.x - q.nx * (out + d), q.y + 0.01, q.z - q.nz * (out + d)];
+    const [a, b, c, e] = [at(s, 0), at(s, GUTTER_M), at(t, GUTTER_M), at(t, 0)];
+    const up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0;
+    tris.push(...(up ? [...a, ...b, ...c, ...a, ...c, ...e] : [...a, ...c, ...b, ...a, ...e, ...c]));
+  }
+  return tris;
+}
+
+/** Metres between manhole covers along a lane, and their size. */
+const MANHOLE_EVERY_M = 75;
+const MANHOLE_R = 0.33;
+
+/** Manhole covers down the lanes, as flat triangles [x, z, ...] wound to face up. Where they fall depends only on the lane, so both tiles agree. */
+export function manholes(lanes: readonly LifeLane[], box: readonly [number, number, number, number]): number[] {
+  const tris: number[] = [];
+  for (const l of lanes.map(parse)) {
+    if (!l || l.k !== 0) continue;
+    const p = l.lane.points;
+    const len = lengthOf(p);
+    for (let s = 12 + (l.way % 61); s < len - 3; s += MANHOLE_EVERY_M) {
+      const q = along(p, s);
+      // a little off the middle of the lane, to one side or the other
+      const side = (l.way + Math.floor(s)) % 2 ? 0.55 : -0.4;
+      const [x, z] = [q.x + q.uz * side, q.z - q.ux * side];
+      if (x < box[0] || x >= box[2] || z < box[1] || z >= box[3]) continue;
+      const ring = Array.from({ length: 10 }, (_, i): P => [x + MANHOLE_R * Math.cos((i * Math.PI) / 5), z + MANHOLE_R * Math.sin((i * Math.PI) / 5)]);
+      for (let i = 1; i + 1 < ring.length; i++) triangle(tris, ring[0], ring[i], ring[i + 1]);
+    }
+  }
+  return tris;
+}

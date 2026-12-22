@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import type { District, MeshPart } from './roadGen.ts';
 import { C } from './roadGen.ts';
+import { addGroundDetail } from './groundDetail.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { signalState, STAGES, type Stage } from './signalTime.ts';
 
@@ -96,6 +97,16 @@ export function linesOf(k: RoadKey): Line[] {
   return out;
 }
 
+/** Where the middle of each lane lies across the road, in metres from the centre line. */
+export function laneCentres(k: RoadKey): number[] {
+  if (k.kind === 'two-turn') {
+    const each = Math.max(0, Math.round((k.lanes - 1) / 2));
+    const side = Array.from({ length: each }, (_, i) => C.CENTRE_TURN_M / 2 + (i + 0.5) * C.LANE_M);
+    return [0, ...side, ...side.map((o) => -o)];
+  }
+  return Array.from({ length: k.lanes }, (_, i) => (i + 0.5 - k.lanes / 2) * C.LANE_M);
+}
+
 function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
   const half = halfCover(k.lanes);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
@@ -103,13 +114,17 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
   const h = canvas.height;
   const seed = seedOf(name);
   const img = g.createImageData(w, h);
+  const centres = laneCentres(k);
   for (let y = 0; y < h; y++) {
-    // asphalt: dark grey with a coarse and a fine grain, and a faint wheel-path polish in the lanes
+    // asphalt: dark grey with a coarse and a fine grain; in each lane two darker wheel tracks and the oil that drips between them
     const o = (y / h) * 2 * half - half;
-    const lane = Math.abs(((o % C.LANE_M) + C.LANE_M) % C.LANE_M - C.LANE_M / 2);
-    const polish = lane < 0.9 ? 6 : 0;
+    const off = Math.min(...centres.map((c) => Math.abs(o - c)));
+    const inLane = off < C.LANE_M / 2;
+    const track = inLane ? Math.max(0, 1 - Math.abs(off - 0.85) / 0.45) : 0;
+    const oil = inLane ? Math.max(0, 1 - off / 0.45) : 0;
     for (let x = 0; x < w; x++) {
-      const v = 54 + polish + (grain(seed, x, y) - 0.5) * 16 + (grain(seed ^ 0x55, x >> 2, y >> 2) - 0.5) * 8;
+      // the oil is heavier in some stretches than others
+      const v = (inLane ? 60 : 64) - track * 8 - oil * (4 + 12 * grain(seed ^ 0x99, x >> 4, 0)) + (grain(seed, x, y) - 0.5) * 16 + (grain(seed ^ 0x55, x >> 2, y >> 2) - 0.5) * 8;
       const i = (y * w + x) * 4;
       img.data[i] = v;
       img.data[i + 1] = v;
@@ -181,10 +196,15 @@ export function createRoadKit(res: ResourceScope): RoadKit {
         tex.repeat.set(1 / CYCLE_M, 1 / (2 * half));
         tex.offset.set(0, 0.5);
         tex.updateMatrix();
-        m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
+        // cracks, patches, oil spots and close-up grain, worked out in the shader from the world position (groundDetail.ts)
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 }), { kind: 'asphalt', wear: 0.85 });
       } else {
-        const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
-        m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
+        const part = name.split('/')[0];
+        const f = FLAT[part] ?? { color: 0xff00ff, rough: 1 };
+        const flat = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
+        if (part === 'corner' || part === 'shoulder') m = addGroundDetail(flat, { kind: 'asphalt', wear: 0.85 });
+        else if (part === 'sidewalk' || part === 'curb') m = addGroundDetail(flat, { kind: 'concrete', wear: 0.6, slab: part === 'sidewalk' ? 1.5 : 0 });
+        else m = flat;
       }
       res.material(m);
       made.set(name, m);
