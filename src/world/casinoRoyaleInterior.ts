@@ -67,7 +67,7 @@ const mirror = (): THREE.MeshBasicMaterial =>
 
 export function buildCasinoRoyale(b: WorldBuilder): void {
   const { x0, x1, z0, z1, h, door } = CR;
-  const f = new Fitout(b, 'Casino Royale');
+  const f = new Fitout(b, 'Casino Royale', [1024, 640]);
   const cols: Array<[number, number]> = [[16.5, -4.4], [32.5, -4.4], [32.5, 4.2], [16.5, 4.2]];
   for (const [x, z] of cols) f.solid(x - 0.4, x + 0.4, z - 0.4, z + 0.4, h, (k) => {
     k.box(vcMat(0.12, 0.75), 0x8a6a48, x, CY / 2, z, 0.76, CY, 0.76); // mirror-clad, brass corners
@@ -133,9 +133,9 @@ export function buildCasinoRoyale(b: WorldBuilder): void {
     for (const z of [-1.8, 2]) k.cyl(vcMat(0.3, 0.8), BRASS, 33.65, 4.25, z, 0.025, 0.025, 0.7, 5);
     sheet.quad(k, name, x1 - 0.72, 3.3, 0, 5.4, 0.95, -Math.PI / 2);
   });
-  f.shop(20, z1 - 0.62, Math.PI, 7, 3.9, 0x8a1e22, { text: 'DINER', fg: '#fff2c8', bg: '#b01c22', sub: 'BREAKFAST ANY TIME' }, 'cr-diner', 'The Diner Counter', 'pancakes, eggs, coffee', 0xffe8c0, 0xb01c22);
-  f.shop(28.2, z1 - 0.62, Math.PI, 7, 3.9, 0x2a6a34, { text: 'SUBS', fg: '#fff07a', bg: '#1f6a34', sub: 'MADE TO ORDER' }, 'cr-subs', 'Sandwiches', 'tuna, turkey, a warm cookie', 0xf2f7d8, 0x2a8a44);
-  f.shop(36.4, z1 - 0.62, Math.PI, 7, 3.9, 0xc8641e, { text: 'HOT DOGS', fg: '#ffffff', bg: '#c84a1e', sub: 'STEAMED  •  GRILLED  •  LOADED' }, 'cr-dogs', 'Hot Dogs', 'mustard, chili, a pretzel', 0xffe0a8, 0xe8a02a);
+  f.food(20, z1 - 0.62, Math.PI, 7, 3.9, 0x8a1e22, { text: 'DINER', fg: '#fff2c8', bg: '#b01c22', sub: 'BREAKFAST ANY TIME' }, 'cr-diner', 'The Diner Counter', 'pancakes, eggs, coffee', 0xffe8c0, [0xd89a4a, 0xf4dca0], { shirt: 0xf4efe6, vest: 0xb01c22 });
+  f.food(28.2, z1 - 0.62, Math.PI, 7, 3.9, 0x2a6a34, { text: 'SUBS', fg: '#fff07a', bg: '#1f6a34', sub: 'MADE TO ORDER' }, 'cr-subs', 'Sandwiches', 'tuna, turkey, a warm cookie', 0xf2f7d8, [0xc8904a, 0x7fae4a], { shirt: 0xfff07a, vest: 0x1f6a34 });
+  f.food(36.4, z1 - 0.62, Math.PI, 7, 3.9, 0xc8641e, { text: 'HOT DOGS', fg: '#ffffff', bg: '#c84a1e', sub: 'STEAMED  •  GRILLED  •  LOADED' }, 'cr-dogs', 'Hot Dogs', 'mustard, chili, a pretzel', 0xffe0a8, [0xc8643a, 0xe8a02a], { shirt: 0xf4efe6, vest: 0xc84a1e });
   for (const x of [20, 28.2, 36.4]) {
     f.lowTable(x + 2.4, 10.4, 0xd8c8a8, 0x4a4a50);
     f.chair(x + 1.1, 10.4, Math.PI / 2, 0xa81e28, 0x8a8a90, x === 28.2);
