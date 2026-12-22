@@ -22,6 +22,8 @@ const STANDS_IN = {
   'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [3] },
   'inside-palazzo': { of: ['way/180584269'], roof: 18, front: [2] },
   'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
+  'inside-harrahs': { of: ['way/128622185'], roof: 16, front: [1, 2, 3] },
+  'inside-flamingo': { of: ['way/115766962', 'way/115766957', 'way/115766969', 'way/116761035', 'way/116761428'], roof: 12, front: [3, 4], raised: [0] },
   'inside-ti': { of: ['way/33959894'], roof: 15, front: [1] },
 };
 

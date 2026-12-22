@@ -114,6 +114,23 @@ export const ENCORE = row('inside-encore', makeTurn({ from: [25.4, -510], to: [6
   [16.6, 17.7, -513.8, -506.2, 0.02, 5.6],
 ]);
 
+/** Harrah's: the casino behind the bowed Strip front, its wide door and its north door in the front's flattest part. */
+export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to: [27, -484] }), [
+  [43.9, 61.1, -185.7, -142.3, -0.3, 12.9],
+  [41, 44, -157.9, -148.1, 0.02, 4.4],
+  [41, 44, -179, -173, 0.02, 4.4],
+  [52.9, 73.1, -109.1, -95.9, 0.02, 9.9], // Carnaval Court's tent, on the paving south of the casino
+]);
+
+/** The Flamingo: the casino behind the low front between the neon plume and Flamingo Road. */
+export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to: [8.6, -102] }), [
+  [25.35, 66.7, -94.7, -37.3, -0.3, 12.9],
+  [18.6, 25.4, -88, -80, -0.3, 5.7],
+  [45.9, 54.1, -101.2, -94.5, -0.3, 5.8],
+  [23.5, 25.4, -51, -43, 0.02, 4.4],
+  [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
+]);
+
 /** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */
 export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
@@ -132,5 +149,7 @@ export const INSIDES: readonly InsideRow[] = [
   WYNN,
   PALAZZO,
   ENCORE,
+  HARRAHS,
+  FLAMINGO,
   TREASURE_ISLAND,
 ];
