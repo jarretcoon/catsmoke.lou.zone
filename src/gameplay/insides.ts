@@ -34,7 +34,7 @@ function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
  * Bellagio Drive. The old front wall (z 100.5) stands a hand behind the real wall (x -258). (In the real hotel the Conservatory is on the far side of the
  * lobby, not the near one: the old rooms stay in their old order.)
  */
-export const BELLAGIO = row('inside-bellagio', makeTurn({ from: [-122, 100.5], to: [-258.15, 324], quarter: 1 }), [
+export const BELLAGIO = row('inside-bellagio', makeTurn({ from: [-122, 100.5], to: [-258.15, 323.4], quarter: 1 }), [
   [-125.6, -78.4, 16.4, 63.6, -0.3, 12.1], // the casino
   [-133.2, -111.2, 61.2, 100.52, -0.3, 12.6], // the lobby
   [-112.7, -79.3, 65.3, 98.7, -0.3, 9.8], // the Conservatory

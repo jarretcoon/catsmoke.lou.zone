@@ -6,6 +6,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { cutGeometry, splitSolid } from '../../src/gameplay/carve.ts';
 import { BELLAGIO, INSIDES } from '../../src/gameplay/insides.ts';
+import { BASE } from '../../src/districts/heroBellagioPlan.ts';
 import { makeTurn } from '../../src/gameplay/turn.ts';
 import { movedFrame, withMovedFrame } from '../../src/world/movedFrame.ts';
 import { realMapProblems } from '../../scripts/check-report.mjs';
@@ -79,6 +80,16 @@ test('Bellagio: the old lobby door is in the real east wall, eight metres wide, 
   assert.ok(door.x0 < -258 && door.x1 > -258, `the doorway goes through the wall at x -258 (${door.x0} to ${door.x1})`);
   assert.equal(door.z1 - door.z0, 8);
   near(BELLAGIO.turn.dir(0, 1), [1, 0]);
+});
+
+test('Bellagio: no room reaches outside the real walls, only the doorway does', () => {
+  const within = (x, z) => BASE.reduce((c, [ax, az], i) => {
+    const [bx, bz] = BASE[(i + BASE.length - 1) % BASE.length];
+    return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !c : c;
+  }, false);
+  for (const r of BELLAGIO.rooms.filter((q) => !q.solids && q.y1 !== 4.8)) {
+    for (let x = r.x0; x <= r.x1; x += 0.25) for (let z = r.z0; z <= r.z1; z += 0.25) assert.ok(within(x, z), `(${x.toFixed(1)}, ${z.toFixed(1)}) is out of the building`);
+  }
 });
 
 test('what an old function registers lands in the new numbers, and the frame is gone afterwards', () => {
