@@ -47,6 +47,7 @@ import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { createNearCars } from './world/nearCarDetail';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { DriveFx } from './driveFx';
@@ -1969,6 +1970,7 @@ let camShake = 0;
 const driveFx = new DriveFx(scene);
 const driveLights = new DriveLights();
 const trafficBrakes = new TrafficBrakeLights(scene);
+const nearCars = createNearCars(scene); // close-up detail over the plain car models
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -3115,9 +3117,11 @@ function step(now: number, render = true): void {
       shadowFit.update(TIERS[quality], camera);
       anisotropy.tick(dt);
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       composer.render(dt);
     } else {
       farRing?.update(world.atmosphere, scene.fog);
+      nearCars.update(camera.position, farCars);
       drawScene();
     }
   }

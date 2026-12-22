@@ -233,6 +233,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       for (let j = 0; j < n; j++, g++) {
         const c = new THREE.Color(carRgb[g * 3], carRgb[g * 3 + 1], carRgb[g * 3 + 2]).getHex();
         const f = makeFarCar(farKindShared(carKind[g], c), c, src);
+        f.look = carKind[g];
         f.base = f.speed = l.speed;
         f.hidden = true;
         far.push(f);
