@@ -31,6 +31,8 @@ import { register as registerLinq } from './heroLinq.district.ts';
 import { register as registerShow } from './heroFashionShow.district.ts';
 import { register as registerStrat } from './heroStrat.district.ts';
 import { register as registerIsland } from './heroTreasureIsland.district.ts';
+import { lanes } from './laneClear.ts';
+import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
@@ -157,8 +159,10 @@ function* buildSkyline(b: DistrictBuilder, d: Data, origin: [number, number]): G
 const GROUND_Y = -0.02;
 const SOLID_KINDS = new Set(['parking', 'water', 'golf', 'pitch']);
 
-function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [number, number]): Generator<string, void, void> {
+function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [number, number], road: Lanes): Generator<string, void, void> {
   const [ox, oz] = origin;
+  // nothing thin stands in a driving lane: canopy columns, palms, trees and lot lamps there are left out, drawn and solid alike
+  const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3);
   const inTile = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1 && mine(x, z);
   const paving = yardTexture(b.res);
   const w = floor.x1 - floor.x0;
@@ -196,7 +200,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
     // the roof takes a membrane of its own, and its plant is laid out here rather than by the shared generator
     const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
-    posts.push(...addBuilding(parts, a, origin, look, rnd));
+    posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
@@ -256,7 +260,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   // (north of Harmon the Boulevard bends east, so the row stops there)
   for (let z = (REAL_MAP ? HARMON_Z : PARK_Z) + 10; z < Z_SOUTH; z += 14) {
     const x = -55;
-    if (!inTile(x, z) || !clear(x, z) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
+    if (!inTile(x, z) || !clear(x, z) || road.blocks(x, z, 0.3) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
     if (FOOTBRIDGES.some(([a, c]) => z >= a && z <= c)) continue;
     const seed = hash32(`palm@${z}`) % 1000;
     const h = 11 + (seed % 5);
@@ -268,7 +272,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const c of d.areas) {
     for (const [wx, wz, kind, height] of c.trees ?? []) {
       // S1 plants its own box, but not the resort part of it
-      if (!inTile(wx, wz) || !clear(wx, wz)) continue;
+      if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3)) continue;
       const seed = hash32(`tree@${wx},${wz}`);
       const u = ((seed >>> 8) % 1000) / 1000;
       trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
@@ -277,7 +281,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   plantTrees(b, trees);
   yield 'planting';
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)));
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
   yield 'lot lamps';
 }
 
@@ -288,14 +292,20 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const asked = typeof location !== 'undefined' && /^strip/i.test(new URLSearchParams(location.search).get('district') ?? '');
   // this data first: S1 and these districts then appear in the registry together
   const d = await data();
+  const road = await lanes();
   const boulevard = asked ? await registerBoulevard(registry) : [];
   // the hand-built landmarks among these blocks (heroIds.ts) stand in the northern stretch
   const heroes = REAL_MAP ? [...(await registerLinq(registry)), ...(await registerCityCenter(registry)), ...(await registerFlamingo(registry)), ...(await registerIsland(registry)), ...(await registerGuitar(registry)), ...(await registerShow(registry)), ...(await registerStrat(registry))] : [];
   const add = (id: string, box: Box, estimate: { vertices: number; geometryMB: number; canvasMB: number }, fn: (b: DistrictBuilder, origin: [number, number]) => Generator<string, void, void>): void => {
     const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
-    registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build: (b) => fn(b, origin) });
+    // the last step of every build: a wall's boxes are cut back where they reach a driving lane (world/laneBoxes.ts)
+    const build = function* (b: DistrictBuilder): Generator<string, void, void> {
+      yield* fn(b, origin);
+      yield* road.keepClear(b);
+    };
+    registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, estimate, build });
   };
   add(SKYLINE_ID, SKYLINE_BOX, { vertices: REAL_MAP ? 223000 : 67000, geometryMB: REAL_MAP ? 11 : 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
-  for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin));
+  for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin, road));
   return [...boulevard, ...heroes, ...ids];
 }
