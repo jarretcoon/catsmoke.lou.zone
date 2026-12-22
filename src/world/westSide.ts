@@ -227,6 +227,54 @@ function buildCosmopolitan(b: WorldBuilder): void {
   b.staticMarkers.push({ x: -40, z: 182, color: '#d59cff', glyph: '★', size: 3 });
 }
 
+/** The Bellagio's casino floor (the true-size map stands it in the real building: src/districts/insideBellagio.district.ts). */
+export function buildBellagioCasino(b: WorldBuilder): void {
+  buildCasinoFloor(b, {
+    id: 'bellagio',
+    casinoName: 'Bellagio',
+    minX: -124,
+    maxX: -80,
+    minZ: 18,
+    maxZ: 62,
+    height: 11,
+    entrance: { side: 'east', at: 26, width: 7 },
+    extraEntrances: [
+      { side: 'south', at: -94, width: 6 },
+      { side: 'south', at: -118, width: 8 }, // into the lobby
+    ],
+    carpet: ['#5a1a1e', '#d4a64a', '#2f6b4a'],
+    wall: 0xc99c6d,
+    ceiling: 0xebd9bc,
+    light: 0xffd78c,
+    slots: {
+      accent: '#ffbe3d',
+      topper: 0xffd147,
+      rows: [
+        { x: -86, z: 44, count: 6, along: 'z', facing: Math.PI / 2 },
+        { x: -118, z: 42, count: 6, along: 'z', facing: -Math.PI / 2 },
+      ],
+    },
+    slotLabel: 'Bellagio High-Limit Slots',
+    tables: [
+      { game: 'roulette', x: -109, z: 29, label: 'Bellagio Roulette' },
+      { game: 'blackjack', x: -91, z: 29, label: 'Bellagio Blackjack' },
+      { game: 'craps', x: -109, z: 52, label: 'Bellagio Craps' },
+      { game: 'blackjack', x: -91, z: 52, label: 'Bellagio Baccarat Salon Blackjack' },
+    ],
+    felt: 0x136f45,
+    guard: { kick: [-70, 24] },
+    pickups: [
+      { x: -88, z: 58, amount: 3, label: 'Bellagio Slot Bar Pack' },
+      { x: -91, z: 29, y: 1.35, amount: 5, label: 'Bellagio Blackjack Table Pack!' },
+      { x: -120, z: 22, amount: 3, label: 'Bellagio Lounge Smokes' },
+    ],
+    tourists: [
+      { pts: [[-84, 22], [-116, 22], [-116, 58], [-84, 58]], prop: 'cig' },
+      { pts: [[-100, 34], [-100, 46], [-118, 60], [-118, 70]], prop: 'yard-drink' },
+    ],
+  });
+}
+
 // ---------------------------------------------------------------- Bellagio
 function buildBellagio(b: WorldBuilder): void {
   const lakeX0 = -72;
@@ -345,50 +393,7 @@ function buildBellagio(b: WorldBuilder): void {
   plaza(b, -19, -80, 16, 31, trav);
   for (let x = -30; x > -76; x -= 9) b.add(planter(1.6, 1.6, 0xff6aa2), x, 0, 17.6);
 
-  buildCasinoFloor(b, {
-    id: 'bellagio',
-    casinoName: 'Bellagio',
-    minX: -124,
-    maxX: -80,
-    minZ: 18,
-    maxZ: 62,
-    height: 11,
-    entrance: { side: 'east', at: 26, width: 7 },
-    extraEntrances: [
-      { side: 'south', at: -94, width: 6 },
-      { side: 'south', at: -118, width: 8 }, // into the lobby
-    ],
-    carpet: ['#5a1a1e', '#d4a64a', '#2f6b4a'],
-    wall: 0xc99c6d,
-    ceiling: 0xebd9bc,
-    light: 0xffd78c,
-    slots: {
-      accent: '#ffbe3d',
-      topper: 0xffd147,
-      rows: [
-        { x: -86, z: 44, count: 6, along: 'z', facing: Math.PI / 2 },
-        { x: -118, z: 42, count: 6, along: 'z', facing: -Math.PI / 2 },
-      ],
-    },
-    slotLabel: 'Bellagio High-Limit Slots',
-    tables: [
-      { game: 'roulette', x: -109, z: 29, label: 'Bellagio Roulette' },
-      { game: 'blackjack', x: -91, z: 29, label: 'Bellagio Blackjack' },
-      { game: 'craps', x: -109, z: 52, label: 'Bellagio Craps' },
-      { game: 'blackjack', x: -91, z: 52, label: 'Bellagio Baccarat Salon Blackjack' },
-    ],
-    felt: 0x136f45,
-    guard: { kick: [-70, 24] },
-    pickups: [
-      { x: -88, z: 58, amount: 3, label: 'Bellagio Slot Bar Pack' },
-      { x: -91, z: 29, y: 1.35, amount: 5, label: 'Bellagio Blackjack Table Pack!' },
-      { x: -120, z: 22, amount: 3, label: 'Bellagio Lounge Smokes' },
-    ],
-    tourists: [
-      { pts: [[-84, 22], [-116, 22], [-116, 58], [-84, 58]], prop: 'cig' },
-      { pts: [[-100, 34], [-100, 46], [-118, 60], [-118, 70]], prop: 'yard-drink' },
-    ],
-  });
+  buildBellagioCasino(b);
   // Striped fabric tents + chandeliers over the floor, a shadow-casting roof, and the lobby with
   // Chihuly's "Fiori di Como" between the casino and the Conservatory (grandInteriors.ts)
   buildBellagioCasinoDressing(b);
@@ -441,7 +446,7 @@ function buildBellagio(b: WorldBuilder): void {
   b.zone('Bellagio', -150, -19, 10, 155);
 }
 
-function buildConservatory(b: WorldBuilder): void {
+export function buildConservatory(b: WorldBuilder): void {
   const minX = -112;
   const maxX = -80;
   const minZ = 66;

@@ -140,6 +140,7 @@ export function createFarTraffic(b: WorldBuilder, deps: Deps): FarTraffic {
       const lane = laneOf(i);
       const far = makeFarCar(mix.kind, takeColor(mix), src);
       far.hidden = true;
+      far.look = mix.model;
       far.x = far.z = 1e6;
       far.latAx = 1;
       far.latAz = 0;

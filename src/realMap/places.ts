@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip. It is unfinished: no missions or rides yet.'
+      ? 'You are on the new real-size Strip. So far you can go into Bellagio and one ABC Store. No missions, rides or bus yet.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
