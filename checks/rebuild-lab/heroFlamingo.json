@@ -1,0 +1,12 @@
+{ "_note": "The Flamingo at true size (src/districts/heroFlamingo.district.ts) for scripts/rebuild-lab.mjs: run with --flag=strip and ?map=real. World metres (x east, y up, z south).", "views": [
+  {"id":"fl-front-day","time":"day","at":[-95,30,-175],"look":[20,30,-175],"fov":62},
+  {"id":"fl-front-night","time":"night","at":[-95,30,-175],"look":[20,30,-175],"fov":62},
+  {"id":"fl-strip-day","time":"day","at":[-110,45,-20],"look":[70,35,-190],"fov":60},
+  {"id":"fl-strip-night","time":"night","at":[-110,45,-20],"look":[70,35,-190],"fov":60},
+  {"id":"fl-marquee-day","time":"day","at":[-48,5,-205],"look":[10,15,-240],"fov":62},
+  {"id":"fl-marquee-night","time":"night","at":[-48,5,-205],"look":[10,15,-240],"fov":62},
+  {"id":"fl-half-mile-day","time":"day","at":[-260,40,520],"look":[80,45,-170],"fov":40},
+  {"id":"fl-half-mile-night","time":"night","at":[-260,40,520],"look":[80,45,-170],"fov":40},
+  {"id":"fl-aerial-day","time":"day","at":[-280,200,100],"look":[90,20,-180],"fov":45},
+  {"id":"fl-aerial-night","time":"night","at":[-280,200,100],"look":[90,20,-180],"fov":45}
+] }

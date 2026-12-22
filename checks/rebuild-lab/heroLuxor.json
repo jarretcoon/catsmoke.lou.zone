@@ -1,0 +1,11 @@
+{ "_note": "Luxor at true size (src/districts/heroLuxor.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Pyramid x -373..-188, z 2065..2247; sphinx x -182..-103 on z 2156, facing east; obelisk at x -57; the stepped towers z 1962..2057. The half-mile views are foggy by the game's own fog.", "views": [
+  {"id":"lux-face-day","time":"day","at":[-30,3,2118],"look":[-145,24,2162],"fov":44,"maxCalls":142},
+  {"id":"lux-face-night","time":"night","at":[-30,3,2118],"look":[-145,24,2162],"fov":44,"maxCalls":162},
+  {"id":"lux-boulevard-day","time":"day","at":[-30,3,2305],"look":[-95,28,2130],"fov":52,"maxCalls":249},
+  {"id":"lux-boulevard-night","time":"night","at":[-30,3,2305],"look":[-95,28,2130],"fov":52,"maxCalls":262},
+  {"id":"lux-half-mile-day","time":"day","at":[320,3,2680],"look":[-240,45,2130],"fov":42,"maxCalls":184},
+  {"id":"lux-half-mile-night","time":"night","at":[320,3,2680],"look":[-240,45,2130],"fov":42,"maxCalls":198},
+  {"id":"lux-aerial-day","time":"day","at":[60,110,2350],"look":[-240,40,2130],"fov":55,"maxCalls":201},
+  {"id":"lux-sphinx-close-day","time":"day","at":[-95,24,2176],"look":[-140,22,2156],"fov":40,"maxCalls":169},
+  {"id":"lux-drive-day","time":"day","at":[-163,2.2,2196],"look":[-163,5,2156],"fov":58,"maxCalls":280}
+] }
