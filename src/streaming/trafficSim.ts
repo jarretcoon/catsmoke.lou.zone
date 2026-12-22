@@ -229,7 +229,10 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const k = c * RING + (i & MASK);
     const f = flags[k] & which;
     if (!f) return;
-    if (f & HELD) route[k]!.held--;
+    if (f & HELD) {
+      route[k]!.held--;
+      if (i < head[c]) route[k]!.over--;
+    }
     if (f & INBOUND) route[k]!.inbound -= c >= BUS0 ? 2 : 1;
     flags[k] &= ~which;
   };
@@ -516,6 +519,16 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     return false;
   };
 
+  /** Is somebody on way `o`, or about to be, who has not yet left the part of it that lies across ours (`past`: laneGraph.ts)? */
+  const inTheWay = (o: Seg, past: number): boolean => {
+    let n = o.held;
+    if (n > 0 && past < o.len) {
+      if (o.len - BUS_HALF - 0.5 > past) n -= o.over;
+      for (let q = o.front; q >= 0 && S[q] - halfOf(q) - 0.5 > past; q = behind[q]) n--;
+    }
+    return n > 0;
+  };
+
   /** The way through a junction that starts at ring position `i`: is it free, and is there room behind it? 0 yes, 1 a car is in the way, 2 no room. */
   let chainEnd = 0;
   let chainLit = false;
@@ -539,7 +552,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (!(flags[k] & HELD))
         for (let n = 0; n < g.conflicts.length; n++) {
           const o = g.conflicts[n];
-          if (o.held > 0 || (o.claim >= 0 && o.claim !== c)) {
+          if (inTheWay(o, g.past[n]) || (o.claim >= 0 && o.claim !== c)) {
             clash = true;
             break;
           }
@@ -973,6 +986,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
       const s = S[c] - cur.len;
       take1(c);
+      if (flags[c * RING + (head[c] & MASK)] & HELD) cur.over++;
       head[c]++;
       cur = seg0(c);
       insert(c, cur, s);
