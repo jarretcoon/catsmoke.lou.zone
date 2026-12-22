@@ -123,7 +123,7 @@ function* sidewalk(b: DistrictBuilder, glow: Glow): Generator<string> {
     const p = f.mid.clone().addScaledVector(f.along, d).addScaledVector(f.out, 6);
     const wx = p.x + ORIGIN.x;
     const wz = p.y + ORIGIN.z;
-    if (near(wx, wz, ROADS, 4.5) || Math.hypot(wx - PYLON.x, wz - PYLON.z) < 9 || Math.hypot(wx - 1035, wz + 2486.5) < 4) continue; // (nor in the casino's way in)
+    if (near(wx, wz, ROADS, 4.5) || Math.hypot(wx - PYLON.x, wz - PYLON.z) < 9) continue;
     const h = 9 + (Math.abs(Math.round(d)) % 4);
     palmInto(mg, p.x, p.y, h, Math.round(wx + wz), 0);
     b.collider(p.x - 0.3, p.x + 0.3, p.y - 0.3, p.y + 0.3, 0, h, true);
