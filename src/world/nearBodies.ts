@@ -18,6 +18,14 @@ export const PER_BODY = 24;
  */
 export const SHOWN_FROM = 0.6;
 
+/** What a vertex of a close body is. Only the paint takes the colour of the car; the glass is see-through where the screen is multisampled. */
+export const PART = { paint: 0, trim: 1, glass: 2, bright: 3, driver: 4, lit: 5 } as const;
+
+/** Bodies made from the cars Lou drives (nearModels.ts), handed in by the game; without them a kind keeps its simple body. */
+export interface ShapedBodies {
+  cab?: () => THREE.BufferGeometry;
+}
+
 const nearReach = { value: new THREE.Vector4(0, 0, 0, 0) };
 
 /** How far from the camera cars of one kind are drawn with their close body this frame (0: never), for what rides on them. */
@@ -53,7 +61,10 @@ export function givesWay<M extends THREE.Material>(material: M): M {
   return material;
 }
 
-type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src'>;
+type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'kind' | 'manned' | 'hidden' | 'taken' | 'src'>;
+
+/** The yellow of a cab's paint, as the drivable cab has it (vehicles.ts). */
+const CAB_PAINT = 0xeb9a1c;
 
 /**
  * Whether a kind has a close body fit to show. The others keep their far model and the detail laid over it (nearCarDetail.ts): the
@@ -150,7 +161,13 @@ export function bodyMaterial(): THREE.MeshPhysicalMaterial {
   const m = carPaintMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.32, metalness: 0.5 });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float carPart;\nvarying float vCarPart;')
+      .replace('#include <common>', '#include <common>\nattribute float carPart;\nattribute float carBody;\nattribute vec2 carShow;\nvarying float vCarPart;')
+      // a kind's mesh holds its simple body and, for a cab, the cab's: each car shows one; a parked car has no driver
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+  if (abs(carBody - carShow.x) > 0.5 || (carPart > 3.5 && carPart < 4.5 && carShow.y < 0.5)) transformed = vec3(0.0);`,
+      )
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -161,20 +178,33 @@ export function bodyMaterial(): THREE.MeshPhysicalMaterial {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vCarPart;')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vCarPart > 0.5) roughnessFactor = vCarPart > 1.5 ? 0.08 : 0.45;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (vCarPart > 0.5) metalnessFactor = 0.3;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vCarPart > 0.5) roughnessFactor = vCarPart > 1.5 && vCarPart < 2.5 ? 0.08 : vCarPart > 2.5 && vCarPart < 3.5 ? 0.22 : 0.55;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  if (vCarPart > 0.5) metalnessFactor = vCarPart > 1.5 && vCarPart < 3.5 ? (vCarPart > 2.5 ? 0.35 : 0.3) : 0.0;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  if (vCarPart > 4.5) totalEmissiveRadiance += diffuseColor.rgb * 0.55;')
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  if (vCarPart > 1.5 && vCarPart < 2.5) gl_FragColor.a = 0.6;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  if (vCarPart > 0.5) material.clearcoat = 0.0;\n#endif');
   };
+  m.alphaToCoverage = true; // the glass lets the cabin through, in the same draw: no sorting, and solid where nothing is multisampled
   m.customProgramCacheKey = () => 'car-near-body';
   return m;
 }
 
 /** The close bodies' meshes, added to `scene`; call `update` once a frame after the cars have moved. */
-export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
+export function createNearBodies(scene: THREE.Scene, shaped: ShapedBodies = {}): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
   const material = bodyMaterial();
   const kinds = BODIES.map((_, look) => {
     if (!hasBody(look)) return null;
-    const mesh = new THREE.InstancedMesh(oneBody(carShape(look)), material, PER_BODY);
+    let geometry = oneBody(carShape(look));
+    geometry.setAttribute('carBody', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
+    if (look === 0 && shaped.cab) {
+      const cab = shaped.cab(), simple = geometry;
+      cab.setAttribute('carBody', new THREE.BufferAttribute(new Float32Array(cab.attributes.position.count).fill(1), 1));
+      geometry = mergeGeometries([simple, cab], false)!;
+      simple.dispose();
+      cab.dispose();
+    }
+    geometry.setAttribute('carShow', new THREE.InstancedBufferAttribute(new Float32Array(PER_BODY * 2), 2));
+    const mesh = new THREE.InstancedMesh(geometry, material, PER_BODY);
     mesh.name = `near-car-body-${look}`;
     mesh.frustumCulled = false; // its instances are all around the camera
     mesh.count = 0; // nothing near: nothing drawn
@@ -199,13 +229,17 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
         if (!mesh) continue;
         mesh.count = count;
         if (!count) continue;
+        const show = mesh.geometry.attributes.carShow;
         for (let i = 0; i < count; i++) {
           const c = list[i];
           m4.compose(at.set(c.x, c.y, c.z), turn.setFromAxisAngle(up, c.yaw), one);
           mesh.setMatrixAt(i, m4);
-          mesh.setColorAt(i, colour.setHex(c.color));
+          const cab = c.kind === 'taxi' && look === 0 && !!shaped.cab;
+          mesh.setColorAt(i, colour.setHex(cab ? CAB_PAINT : c.color));
+          show.setXY(i, cab ? 1 : 0, c.manned ? 1 : 0);
         }
         mesh.instanceMatrix.needsUpdate = true;
+        show.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
       }
     },

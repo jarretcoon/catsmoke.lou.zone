@@ -57,7 +57,8 @@ export function westCarKit(): CarKit {
     trim: g.trim,
     lights: g.lights,
     share: [0.4, 0.36, 0.1, 0.14], // sedan, SUV, cargo van, pickup
-    colors: [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 0xd8a828, 0x3b6e52],
+    // as the real street runs: mostly white, black, silver and grey, now and then a colour (each entry one share)
+    colors: [0xf2f2f0, 0xf2f2f0, 0xe8eaed, 0xc4c7cc, 0xb4b7bb, 0x6b6f76, 0x48505c, 0x1b1d21, 0x1b1d21, 0x8e2024, 0x2c4464, 0xc9b48a],
     paintMaterial: () => givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 })),
     trimMaterial: () => givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 })),
   };

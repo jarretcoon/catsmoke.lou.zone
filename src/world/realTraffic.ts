@@ -127,11 +127,13 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       while (k < kinds - 1 && pick >= kit.share[k]) pick -= kit.share[k++];
       kindOf[c] = k;
       perKind[k]++;
-      const hex = R() < 0.12 ? CAR_YELLOW : kit.colors[Math.floor(R() * kit.colors.length) % kit.colors.length];
+      const cab = R() < 0.12 && k === 0; // the cabs take the saloon's place: no yellow SUV, van or pickup
+      const hex = cab ? CAR_YELLOW : kit.colors[Math.floor(R() * kit.colors.length) % kit.colors.length];
       col.setHex(hex);
       rgb.set([col.r, col.g, col.b], c * 3);
       const f = makeFarCar(farKindShared(k, hex), hex, src);
       f.look = k; // the close-up body it gets near Lou (nearCarDetail.ts)
+      f.manned = true;
       f.hidden = true;
       far.push(f);
     }

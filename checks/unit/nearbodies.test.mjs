@@ -116,3 +116,40 @@ test('the close bodies are drawn over the lamp glow, so their wheels are not was
   createNearBodies(scene);
   for (const m of scene.children) assert.ok(m.renderOrder >= ABOVE_POOLS, `${m.name} at ${m.renderOrder}`);
 });
+
+/** A stand-in for the body nearModels.ts hands in: the real one needs the drivable car, so a browser. */
+const fakeCab = () => {
+  const g = new THREE.BoxGeometry(1.7, 1.5, 4.6).toNonIndexed(), n = g.attributes.position.count;
+  g.deleteAttribute('uv');
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
+  g.setAttribute('carPart', new THREE.BufferAttribute(new Float32Array(n), 1));
+  return g;
+};
+
+test('a cab wears its own body in the same draw, and only a moving car has a driver', () => {
+  const scene = new THREE.Scene();
+  const near = createNearBodies(scene, { cab: fakeCab });
+  assert.equal(scene.children.length, 3, 'no draw more for the cab');
+  const mesh = scene.getObjectByName('near-car-body-0'), g = mesh.geometry, body = g.attributes.carBody.array;
+  assert.deepEqual([...new Set(body)], [0, 1], 'the saloon and the cab, one after the other');
+  assert.equal(body.filter((v) => v === 1).length, 36);
+  near.update(eye, [car(5, 0, { kind: 'taxi', manned: true }), car(9, 0, { kind: 'sedan' })]);
+  assert.deepEqual([...g.attributes.carShow.array.slice(0, 4)], [1, 1, 0, 0]);
+  const c = new THREE.Color();
+  mesh.getColorAt(0, c);
+  assert.equal(c.getHex(), 0xeb9a1c, 'the yellow of the cab Lou can take');
+  const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n#include <color_vertex>', fragmentShader: '' };
+  mesh.material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /abs\(carBody - carShow\.x\) > 0\.5/);
+  assert.equal(mesh.material.alphaToCoverage, true, 'the glass lets the cabin through without a second draw');
+});
+
+test('without the drivable cab a cab keeps the plain body in its own colour', () => {
+  const scene = new THREE.Scene();
+  const near = createNearBodies(scene);
+  near.update(eye, [car(5, 0, { kind: 'taxi', color: 0xf2c230, manned: true })]);
+  const mesh = scene.getObjectByName('near-car-body-0'), c = new THREE.Color();
+  mesh.getColorAt(0, c);
+  assert.equal(c.getHex(), 0xf2c230);
+  assert.equal(mesh.geometry.attributes.carShow.getX(0), 0);
+});

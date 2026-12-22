@@ -9,6 +9,8 @@ import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
 import { limoKit, suvKit, sedanKit, pickupKit, sportKit, truckKit, taxiKit, ipaceKit, ojaiKit } from './carKitSpecs';
+import { cabWriting, patch, skinZ } from './cabTrim';
+import { strokes } from './strokeFont';
 
 /*
  * Shaped traffic: sculpted car bodies, the Deuce double-decker and the chase vehicles.
@@ -96,6 +98,17 @@ function waymoMark(ctx: CanvasRenderingContext2D, x: number, y: number, s: numbe
   ctx.lineTo(x + s * 0.7, y + s * 0.82);
   ctx.lineTo(x + s * 0.92, y + s * 0.18);
   ctx.stroke();
+}
+
+/** The flat colour of the atlas cell at (u, v): for a copy of a lamp or plate quad that carries vertex colours (nearModels.ts). */
+export function atlasHex(u: number, v: number): number {
+  const x = u * ATLAS, y = (1 - v) * ATLAS;
+  const flat = { head: 0xfff6dc, tail: 0xc8141c, amber: 0xe8941c, brake: 0xc00c1c, white: 0xf4f6ff, plate: 0xe9eef2, taxi: 0xffd21f } as const;
+  for (const [name, hex] of Object.entries(flat)) {
+    const [x0, y0, x1, y1] = R[name as keyof typeof flat];
+    if (x >= x0 && x <= x1 && y >= y0 && y <= y1) return hex;
+  }
+  return 0x1a1c20;
 }
 
 /** Rideshare cells of the vehicle atlas. */
@@ -608,6 +621,10 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
     for (const g of k.trim) p.raw(trim, g);
     for (const g of k.bright) p.raw(bright, g);
     for (const g of k.dark) p.raw(std(0x1d1e22, 0.92), g);
+    if (kind === 'taxi') {
+      for (const g of cabWriting(k.paint, s.L)) p.raw(trim, g);
+      cabEnds(p, s, k.paint, bright, trim, lamps);
+    }
   }
   // Body shell (with real wheel arches) and the cabin (tapered for tumblehome)
   if (kit) {
@@ -797,7 +814,7 @@ function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     if (o.board) p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
     if (o.rail) p.add(bright, new THREE.BoxGeometry(0.03, 0.04, o.rail.z1 - o.rail.z0), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, (o.rail.z0 + o.rail.z1) / 2);
     for (const z of o.handles) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
-    for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.13, 0.016), side * (hw + 0.012), (s.belt - 0.03 + s.clear + 0.1) / 2, z);
+    for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.13, 0.008), side * (hw + 0.012), (s.belt - 0.03 + s.clear + 0.1) / 2, z);
   }
 }
 
@@ -902,16 +919,30 @@ function sedanRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materi
 }
 
 /** The Prius v's tail: tall corner lamps swept up the hatch, the plate, a black bumper with a diffuser, a roof spoiler with the high brake lamp. */
-function taxiRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
-  void bright;
-  const rz = -s.L / 2;
-  const hw = s.W / 2;
-  for (const side of [-1, 1]) {
-    p.add(trim, new THREE.BoxGeometry(0.17, 0.5, 0.05), side * (hw - 0.17), s.deck - 0.2, rz + 0.012, 0, 0, side * 0.12);
-    p.raw(lamps, aquad(V(side * (hw - 0.17), s.deck - 0.2, rz - 0.016), ...tiltBack(0.06, 0.22, side * 0.12), R.tail));
+/**
+ * The cab's face and tail (a Prius v): long headlamps swept up the corners, a slot grille under the badge, a wide lower intake, tall lamps up
+ * the hatch corners. Everything lies on the kit's skin (`paint`), so nothing stands off the car.
+ */
+function cabEnds(p: Parts, s: Spec, paint: THREE.BufferGeometry[], bright: THREE.Material, trim: THREE.Material, lamps: THREE.Material): void {
+  const at = skinZ(paint, s.L);
+  const cell = (r: Rect): [number, number] => [(r[0] + r[2]) / 2 / ATLAS, 1 - (r[1] + r[3]) / 2 / ATLAS];
+  type Cols = Array<[number, number, number]>;
+  const both = (cols: Cols, k: number): Cols => cols.map(([x, y0, y1]) => [x * k, y0, y1]);
+  for (const k of [-1, 1]) {
+    p.raw(trim, patch(at, 1, both([[0.25, 0.62, 0.7], [0.42, 0.615, 0.745], [0.58, 0.63, 0.775], [0.7, 0.66, 0.79], [0.77, 0.7, 0.79]], k), 0.008));
+    p.raw(lamps, patch(at, 1, both([[0.29, 0.645, 0.685], [0.42, 0.645, 0.72], [0.56, 0.66, 0.75], [0.68, 0.69, 0.765], [0.74, 0.725, 0.765]], k), 0.016, cell(R.head)));
+    p.raw(lamps, patch(at, 1, both([[0.66, 0.55, 0.585], [0.74, 0.565, 0.6]], k), 0.012, cell(R.amber)));
+    p.raw(trim, patch(at, 1, both([[0.6, 0.34, 0.45], [0.67, 0.36, 0.52], [0.73, 0.4, 0.53]], k), 0.01)); // the corner intakes
+    p.raw(trim, patch(at, -1, both([[0.6, 0.7, 1.0], [0.7, 0.68, 1.03], [0.8, 0.74, 1.0]], k), 0.01));
+    p.raw(lamps, patch(at, -1, both([[0.63, 0.73, 0.98], [0.7, 0.72, 1.0], [0.77, 0.77, 0.97]], k), 0.018, cell(R.tail)));
   }
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.4, 0.2, 0.1, 1, 0.04), 0, 0.5, rz + 0.01);
-  p.raw(lamps, aquad(V(0, 0.84, rz - 0.016), ...BACK(0.15, 0.075), R.plate));
+  p.raw(trim, patch(at, 1, [[-0.25, 0.625, 0.66], [0, 0.625, 0.665], [0.25, 0.625, 0.66]], 0.008));
+  p.raw(trim, patch(at, 1, [[-0.56, 0.31, 0.34], [-0.4, 0.3, 0.535], [-0.2, 0.3, 0.55], [0, 0.3, 0.55], [0.2, 0.3, 0.55], [0.4, 0.3, 0.535], [0.56, 0.31, 0.34]], 0.008));
+  for (const y of [0.36, 0.495]) p.raw(bright, patch(at, 1, [[-0.38, y, y + 0.012], [0, y, y + 0.012], [0.38, y, y + 0.012]], 0.016));
+  p.add(bright, new THREE.CylinderGeometry(0.05, 0.05, 0.012, 14), 0, 0.705, at(0, 0.705, 1) + 0.006, Math.PI / 2);
+  p.raw(lamps, aquad(V(0, 0.43, at(0, 0.43, 1) + 0.03), ...FRONT(0.15, 0.06), R.plate));
+  p.raw(trim, patch(at, -1, [[-0.84, 0.36, 0.52], [-0.5, 0.33, 0.56], [0, 0.33, 0.56], [0.5, 0.33, 0.56], [0.84, 0.36, 0.52]], 0.012));
+  p.raw(lamps, aquad(V(0, 0.84, at(0, 0.84, -1) - 0.016), ...BACK(0.15, 0.075), R.plate));
   p.add(trim, new RoundedBoxGeometry(s.W - 0.6, 0.04, 0.16, 1, 0.015), 0, s.roof - 0.03, s.rw1 - 0.03);
   p.raw(lamps, aquad(V(0, s.roof - 0.07, s.rw1 - 0.112), ...BACK(0.2, 0.014), R.brake));
 }
@@ -1120,8 +1151,6 @@ function kitDetails(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Mate
     return;
   }
   if (kind === 'taxi') {
-    sedanFace(p, s, paint, bright, trim, lamps);
-    taxiRear(p, s, bright, trim, lamps);
     kitSides(p, s, paint, bright, trim, lamps, { handles: [s.posts[0] + 0.15, s.posts[1] + 0.2], shuts: [s.ws0 - 0.06, s.posts[0], s.posts[1] + 0.05], mirrorZ: s.ws0 - 0.1, mirror: { w: 0.1, h: 0.12, d: 0.22 }, flare: { r: 0.05, w: 0.03 }, ridges: [{ y: 0.78, z0: s.wb - 0.5, z1: s.wf + 0.2, h: 0.06, d: 0.03 }] });
     return;
   }
@@ -1498,6 +1527,19 @@ export function buildZoox(): { group: THREE.Group; length: number; seat: THREE.V
   return { group, length: L, seat: V(-0.45, 0.62, 0.95) };
 }
 
+/**
+ * Put a driver (npcs.ts buildDriver) at the wheel of `kind`. The figure is 1.77 tall from its seat point: on a low roof it is a little
+ * smaller rather than through it (a Camry's roof is 1.42).
+ */
+export function seatDriver(d: THREE.Object3D, kind: BodyKind): THREE.Object3D {
+  const s = SPECS[kind];
+  const oy = s.belt + 0.55 - 1.64;
+  const oz = s.posts[0] + 0.06;
+  d.position.set(0.42, oy, oz);
+  d.scale.setScalar(Math.min(1, (roofAtZ(s, oz + 0.06) - 0.03 - oy) / 1.77));
+  return d;
+}
+
 export function buildRideshareCar(model: RideModel, brand: RideBrand, color: number, driver?: { skin: number; shirt: number; hair: number }): RideshareCarBuild {
   const s = SPECS[model];
   const geo = rideGeo(model, brand);
@@ -1507,12 +1549,7 @@ export function buildRideshareCar(model: RideModel, brand: RideBrand, color: num
   if (driver) {
     // a seated person (npcs.ts), hands on the wheel, head where the old bust's was
     const d = buildDriver(Math.round(driver.skin / 7 + driver.shirt / 13) & 1023, driver);
-    // the figure is 1.77 tall from its seat point: on a low roof he is a little smaller rather than through it (a Camry's roof is 1.42)
-    const oy = s.belt + 0.55 - 1.64;
-    const oz = s.posts[0] + 0.06;
-    d.position.set(0.42, oy, oz);
-    d.scale.setScalar(Math.min(1, (roofAtZ(s, oz + 0.06) - 0.03 - oy) / 1.77));
-    group.add(d);
+    group.add(seatDriver(d, model));
   }
   let lidar: THREE.Mesh | null = null;
   let led: THREE.Mesh | null = null;
@@ -1962,14 +1999,25 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const fz = s.L / 2;
   const hw = s.W / 2;
   if (kind === 'taxi') {
-    // Vegas cab: roof-top ad box and a checker stripe
-    p.add(trim, new RoundedBoxGeometry(0.98, 0.06, 0.34, 1, 0.025), 0, s.roof + 0.03, -0.32);
-    p.add(trim, new THREE.BoxGeometry(1.0, 0.32, 0.26), 0, s.roof + 0.22, -0.32);
-    for (const side of [-1, 1]) p.raw(lamps, aquad(V(0, s.roof + 0.22, -0.32 + side * 0.132), ...(side > 0 ? FRONT(0.48, 0.15) : BACK(0.48, 0.15)), R.taxi));
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 16; i++) {
-        const z = -1.5 + i * 0.19;
-        p.add(trim, new THREE.BoxGeometry(0.012, 0.045, 0.095), side * (hw + 0.003), s.belt - 0.2 + (i % 2) * 0.045, z);
+    // the box on a Vegas cab's roof: long along the car, a lit advertisement (an invented show) down each side, TAXI on its ends
+    const y = s.roof + 0.21, z = -0.45;
+    p.add(trim, new THREE.BoxGeometry(0.52, 0.05, 0.7), 0, s.roof + 0.03, z); // the rack it is clamped on by
+    p.add(trim, new THREE.BoxGeometry(0.32, 0.28, 1.04), 0, y, z);
+    p.raw(lamps, aquad(V(0, y + 0.15, z), V(0.17, 0, 0), V(0, 0, -0.53), R.white));
+    for (const k of [-1, 1]) {
+      p.raw(lamps, aquad(V(k * 0.171, y, z), ...SIDE(k, 0.53, 0.15), R.white));
+      p.raw(lamps, aquad(V(k * 0.174, y, z), ...SIDE(k, 0.49, 0.12), R.tail));
+      p.raw(lamps, aquad(V(0, y, z + k * 0.531), ...(k > 0 ? FRONT(0.17, 0.15) : BACK(0.17, 0.15)), R.white));
+      for (const [ax, ay, bx, by] of strokes('TAXI', 0.052, 0.1)) {
+        const g = new THREE.PlaneGeometry(Math.hypot(bx - ax, by - ay) + 0.018, 0.018).rotateZ(Math.atan2(by - ay, bx - ax));
+        p.add(trim, k > 0 ? g.translate((ax + bx) / 2, (ay + by) / 2, 0) : g.translate((ax + bx) / 2, (ay + by) / 2, 0).rotateY(Math.PI), 0, y, z + k * 0.534);
+      }
+      for (const [ax, ay, bx, by] of strokes('LOU LIVE', 0.074, 0.12)) {
+        const at = V(k * 0.178, y + (ay + by) / 2, z - k * ((ax + bx) / 2));
+        const along = V(0, by - ay, -k * (bx - ax)), len = along.length() + 0.022;
+        along.normalize();
+        const across = V(0, along.z, -along.y).multiplyScalar(k > 0 ? -0.011 : 0.011);
+        p.raw(lamps, aquad(at, along.multiplyScalar(len / 2), across, R.white));
       }
     }
   } else if (kind === 'limo') {

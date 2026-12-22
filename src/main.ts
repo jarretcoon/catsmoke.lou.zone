@@ -51,6 +51,7 @@ import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
+import { cabBody } from './world/nearModels';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { trafficCalls } from './world/trafficCalls';
@@ -2039,7 +2040,7 @@ let camShake = 0;
 const driveFx = new DriveFx(scene);
 const driveLights = new DriveLights();
 const trafficBrakes = new TrafficBrakeLights(scene);
-const nearCars = createNearCars(scene); // close-up detail over the plain car models
+const nearCars = createNearCars(scene, { cab: cabBody }); // close-up detail over the plain car models
 let lastBumpHonk = -9;
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();

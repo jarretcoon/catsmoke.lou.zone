@@ -51,6 +51,8 @@ export interface FarCar {
   parked: boolean;
   /** Which plain model is drawn (nearCarDetail.ts SPECS), so it gets its close-up detail; none for cars that have their own. */
   look?: number;
+  /** Somebody is at the wheel: a car in traffic, not one parked. */
+  manned?: boolean;
   /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
   hide?: () => void;
 }

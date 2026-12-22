@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { FarCar } from './carPool';
 import { ABOVE_POOLS } from './drawOrder.ts';
-import { createNearBodies, hasBody, nearestByKind } from './nearBodies.ts';
+import { BODY_M, createNearBodies, hasBody, nearestByKind } from './nearBodies.ts';
+import type { ShapedBodies } from './nearBodies.ts';
 import { BODIES } from './carShape.ts';
 
 export const NEAR_M = 35;
@@ -175,8 +176,8 @@ export function taxiSignGeometry(): THREE.BufferGeometry {
 }
 
 /** The instanced meshes, added to `scene`; call `update` once a frame after the cars have moved. */
-export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3, cars: readonly FarCar[]): void } {
-  const bodies = createNearBodies(scene);
+export function createNearCars(scene: THREE.Scene, shaped: ShapedBodies = {}): { update(eye: THREE.Vector3, cars: readonly FarCar[]): void } {
+  const bodies = createNearBodies(scene, shaped);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.25 });
   const meshes = SPECS.map((_, look) => {
     if (hasBody(look)) return null; // these have a whole close-up body instead
@@ -210,7 +211,8 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
         // the whole-body far kinds only: a box-built parked taxi carries its own sign
         if (c.kind !== 'taxi' || c.look === undefined || !hasBody(c.look) || c.hidden || c.taken || !c.src.live) continue;
         const d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
-        if (d <= SIGN_M * SIGN_M) signed.add(0, d, c);
+        // a cab with its own close body has its roof box on it
+        if (d <= SIGN_M * SIGN_M && !(shaped.cab && c.look === 0 && d < BODY_M * BODY_M)) signed.add(0, d, c);
       }
       sign.count = Math.min(signed.n[0], PER_LOOK);
       for (let i = 0; i < sign.count; i++) {
