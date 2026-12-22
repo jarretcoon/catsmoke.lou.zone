@@ -18,6 +18,9 @@ export const SHOWN_FROM = 0.6;
 
 const nearReach = { value: new THREE.Vector4(0, 0, 0, 0) };
 
+/** How far from the camera cars of one kind are drawn with their close body this frame (0: never), for what rides on them. */
+export const closeReach = (look: number): number => (look < 4 ? nearReach.value.getComponent(look) : 0);
+
 /** Mark a far geometry with its kind (0 sedan, 1 SUV, 2 van, 3 pickup), for the shader of `givesWay`. */
 export function tagFar(g: THREE.BufferGeometry, look: number): THREE.BufferGeometry {
   g.setAttribute('carLook', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(look + 1), 1));

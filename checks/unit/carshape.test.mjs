@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { BODIES, carShape } from '../../src/world/carShape.ts';
+import { BODIES, carShape, lampSpots } from '../../src/world/carShape.ts';
+import { placeLamp, poseMatrix } from '../../src/world/lifeMath.ts';
 
 const box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -79,5 +80,50 @@ for (const [look, spec] of BODIES.entries()) {
       if (n.lengthSq() > 1e-10 && n.dot(out) <= 0) wrong.push(mid.toArray().map((v) => v.toFixed(2)).join(' '));
     }
     assert.equal(wrong.length, 0, `${wrong.length} of ${idx.count / 3} face inward, e.g. ${wrong[0]}`);
+  });
+}
+
+/** The box round the close body's own lamp of one colour, on the car's left, at the front or the back. */
+function ownLamp(look, hex, front) {
+  const g = carShape(look).detail, p = g.attributes.position, c = g.attributes.color, want = new THREE.Color(hex), b = new THREE.Box3(), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    if (v.x > 0 && v.z > 0 === front && Math.abs(c.getX(i) - want.r) + Math.abs(c.getY(i) - want.g) + Math.abs(c.getZ(i) - want.b) < 1e-4) b.expandByPoint(v);
+  }
+  return b;
+}
+
+/** The box a lit lamp of traffic covers: the corners of `src` (the shared shape) put where `spot` says, on a car at the origin. */
+function litBox(src, spot) {
+  const m = new Float32Array(16);
+  poseMatrix(m, 0, 0, 0, 0, 0, 0, 1);
+  placeLamp(m, 0, spot);
+  const mat = new THREE.Matrix4().fromArray(m), b = new THREE.Box3();
+  for (let k = 0; k < 8; k++) b.expandByPoint(new THREE.Vector3(k & 1 ? src.max.x : src.min.x, k & 2 ? src.max.y : src.min.y, k & 4 ? src.max.z : src.min.z).applyMatrix4(mat));
+  return b;
+}
+
+/** Flush with the body's own lamp and no farther out; up to 7 cm of it may run inward over the face (the two-lamp shape keeps one width). */
+const within = (own, lit) => {
+  const room = own.clone().expandByScalar(0.012);
+  room.min.x -= 0.058;
+  return room.containsBox(lit);
+};
+
+for (const [look, spec] of BODIES.entries()) {
+  test(`${spec.name}: the lamps traffic lights up sit on the body's own lamps, not out in the air`, () => {
+    const spots = lampSpots(look);
+    const unit = new THREE.Box3(new THREE.Vector3(-0.1, -0.075, -0.05), new THREE.Vector3(0.1, 0.075, 0.05)); // the turn signal's shape
+    const pair = new THREE.Box3(new THREE.Vector3(0.45, 0.55, 2.22), new THREE.Vector3(0.79, 0.69, 2.3)); // the left one of the two-lamp shape
+    for (const [name, lit, own] of [
+      ['front signal', litBox(unit, spots.turnFront), ownLamp(look, 0xd8861c, true)],
+      ['rear signal', litBox(unit, spots.turnRear), ownLamp(look, 0xb5121a, false)],
+      ['head lamp', litBox(pair, spots.head), ownLamp(look, 0xeef3f8, true)],
+    ]) assert.ok(within(own, lit), `${name} at ${JSON.stringify(lit)} outside ${JSON.stringify(own)}`);
+    // the tail shape is turned round to face back: in its own frame the car's back is +z
+    const own = ownLamp(look, 0xb5121a, false), lit = litBox(pair, spots.tail);
+    const turned = new THREE.Box3(new THREE.Vector3(-lit.max.x, lit.min.y, -lit.max.z), new THREE.Vector3(-lit.min.x, lit.max.y, -lit.min.z));
+    turned.min.x = lit.min.x; turned.max.x = lit.max.x; // the pair is the same on both sides
+    assert.ok(within(own, turned), `brake lamp at ${JSON.stringify(turned)} outside ${JSON.stringify(own)}`);
   });
 }

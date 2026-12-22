@@ -100,6 +100,23 @@ export function lifeMode(search: string): 'on' | 'off' | 'stress' {
  */
 export const lampStretch = (nose: number): number => Math.max(1, nose / 2.28);
 
+/** Where a shared lamp shape goes on one body, metres in the car's own frame: its point `from` is put at `to`, scaled about it. */
+export interface LampSpot {
+  from: readonly [number, number, number];
+  to: readonly [number, number, number];
+  scale: readonly [number, number, number];
+}
+
+/** Move and scale matrix `i` of `out` (already posed on its car) so that the lamp shape lands on `spot`. No allocation: it runs every frame. */
+export function placeLamp(out: Float32Array, i: number, spot: LampSpot, side = 1): void {
+  const m = i * 16;
+  for (let a = 0; a < 3; a++) {
+    const d = (a === 0 ? side : 1) * spot.to[a] - spot.scale[a] * spot.from[a]; // side -1: the car's other flank
+    for (let r = 0; r < 3; r++) out[m + 12 + r] += out[m + a * 4 + r] * d;
+  }
+  for (let a = 0; a < 3; a++) for (let r = 0; r < 3; r++) out[m + a * 4 + r] *= spot.scale[a];
+}
+
 /** Stretch matrix `i` of `out` along its own z axis. */
 export function stretchZ(out: Float32Array, i: number, by: number): void {
   for (let k = i * 16 + 8; k < i * 16 + 11; k++) out[k] *= by;

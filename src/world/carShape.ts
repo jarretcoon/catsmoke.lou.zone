@@ -6,6 +6,7 @@
 // Each faces +z with its wheels on y = 0 and keeps the far model's footprint, so nothing jumps when one is swapped for the other.
 // Proportions follow a mid-size saloon, a two-row SUV, a high-roof delivery van and a crew-cab pickup. No badges.
 import * as THREE from 'three';
+import type { LampSpot } from './lifeMath.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type P2 = readonly [number, number]; // [z, y]
@@ -409,6 +410,25 @@ function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const g = mergeGeometries(parts, false)!;
   for (const p of parts) p.dispose();
   return g;
+}
+
+/**
+ * Where traffic's lit lamps go on one close body (realTraffic.ts): the turn signal's shape (0.2 by 0.15 by 0.1 m, at the origin) on
+ * the left side, front and rear, and the two-lamp shape of westKit.ts getCarGeos (0.34 by 0.14 by 0.08 m at x 0.62, y 0.62, z 2.26)
+ * for the headlamps and, turned round, the tail lamps. Each sits on the body's own lamp (detailParts).
+ */
+export function lampSpots(look: number): { turnFront: LampSpot; turnRear: LampSpot; head: LampSpot; tail: LampSpot } {
+  const s = BODIES[look];
+  const nose = noseZ(s), tail = tailZ(s);
+  const wn = halfAt(s, nose), wt = halfAt(s, tail);
+  const yn = along(s.top, nose) - 0.09, yt = along(s.top, tail) - 0.14;
+  const turn = [0, 0, 0] as const, pair = [0, 0.62, 2.26] as const;
+  return {
+    turnFront: { from: turn, to: [wn - 0.033, yn, nose - 0.02], scale: [0.38, 0.6, 0.56] },
+    turnRear: { from: turn, to: [wt - 0.092, yt, tail + 0.008], scale: [0.4, 0.97, 0.56] },
+    head: { from: pair, to: [0, yn, nose - 0.006], scale: [(wn - 0.06) / 0.79, 0.64, 0.7] },
+    tail: { from: pair, to: [0, yt, -tail - 0.008], scale: [(wt - 0.05) / 0.79, 1, 0.7] },
+  };
 }
 
 /** The three geometries of one body (an index into BODIES). The caller owns them. */
