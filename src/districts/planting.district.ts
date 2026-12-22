@@ -1,11 +1,11 @@
 // The planting in front of the resorts along the true-size Strip: palms, pines, cypress, street trees, hedges and flower planters, one district
-// per resort so that each loads with its own front. Where everything stands: stripPlantingPlan.ts. Lab entry: `?district=stripPlanting`.
+// per resort so that each loads with its own front. Where everything stands: plantingPlan.ts. Lab entry: `?district=planting`.
 // The palm row along the Boulevard is the Strip builder's own and is left as it is.
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
-import { plant } from './stripPlantingKit.ts';
-import { PLANTING } from './stripPlantingPlan.ts';
+import { plant } from './plantingKit.ts';
+import { PLANTING } from './plantingPlan.ts';
 
 /** How far past a front's own planting it is loaded. */
 const SEEN_FROM = 250;

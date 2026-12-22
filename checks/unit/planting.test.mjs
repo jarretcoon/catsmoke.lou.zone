@@ -1,9 +1,10 @@
-// The planting at the resort fronts (src/districts/stripPlanting.district.ts): every plant stands clear of the mapped buildings, water and roads,
+// The planting at the resort fronts (src/districts/planting.district.ts): every plant stands clear of the mapped buildings, water and roads,
 // and mandalay's palm row keeps its ground. Pure data.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { PLANTING } from '../../src/districts/stripPlantingPlan.ts';
+import { PLANTING } from '../../src/districts/plantingPlan.ts';
+import { createHeroLoader } from '../../src/streaming/heroLoader.ts';
 
 const all = PLANTING.flatMap(([name, plan]) => {
   const out = [];
@@ -57,4 +58,12 @@ test('nothing stands on a carriageway', () => {
 
 test("the Boulevard's palm row keeps its ground", () => {
   assert.deepEqual(all.filter((p) => p.z > 650 && p.z < 3160 && Math.abs(p.x + 55) < 4.5), []);
+});
+
+test('every lab flag still names one district file', () => {
+  // `?district=strip` means stripBlocks only while no second file starts with "strip" (heroLoader.ts)
+  const files = readdirSync('src/districts').filter((n) => n.endsWith('.district.ts'));
+  const loader = createHeroLoader(Object.fromEntries(files.map((n) => [`src/districts/${n}`, async () => ({ register: () => [] })])), {});
+  const flags = readdirSync('checks/rebuild-lab').map((n) => n.replace(/\.json$/, '').split('-')[0]);
+  assert.deepEqual(flags.filter((flag) => loader.find(flag) === null), []);
 });
