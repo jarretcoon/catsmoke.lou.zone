@@ -35,6 +35,40 @@
       "dead": 0,
       "vertices": 214967
     },
+    "inside-innout-blvd": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 1,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 9392
+    },
+    "inside-innout-deanmartin": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 1,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 10244
+    },
     "inside-innout-linq": {
       "shops": 1,
       "games": 0,
@@ -51,6 +85,23 @@
       "usable": 2,
       "dead": 0,
       "vertices": 10799
+    },
+    "store-innout-deanmartin": {
+      "shops": 0,
+      "games": 0,
+      "seats": 12,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 7374
     },
     "street-13": {
       "shops": 0,
@@ -852,6 +903,23 @@
       "vertices": 336
     },
     "street-8": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 1,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "street-9": {
       "shops": 0,
       "games": 0,
       "seats": 0,

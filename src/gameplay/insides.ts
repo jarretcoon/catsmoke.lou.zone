@@ -77,7 +77,7 @@ export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ fro
  */
 export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to: [15.4, 950.97], quarter: 1, y: 14.4 }), [
   [-6.5, 6.5, 0.31, 19.2, 0.02, 4.6],
-  [-6.5, 6.5, -0.35, 0.31, 0.02, 2.72], // the front under the awning, doors and windows
+  [-6.5, 6.5, -0.45, 0.31, 0.02, 2.72], // the front under the awning, doors and windows (the wall is solid from x 15.0, in squares of a metre)
 ]);
 
 /** Every inside, one a line. */
