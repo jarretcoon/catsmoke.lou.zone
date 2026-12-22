@@ -150,8 +150,8 @@ export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6
 
 /** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
 export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
-  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
-  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
+  [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
 ]);
 
