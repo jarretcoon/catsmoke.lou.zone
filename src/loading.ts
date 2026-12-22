@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { markStage } from './fatal';
+import { sceneTextures, uploadTextures } from './startWarm';
 import { EMBER_LIGHT, type OpeningPose, type ProgramKeys } from './tier';
 import type { BuildStep } from './vegasWorld';
 
@@ -346,7 +347,9 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = fal
     for (const s of fresh) sigs.add(s);
     picks.push(o);
   };
-  scene.traverseVisible((o) => {
+  // the whole world is what is switched off too: people, lit signs and far things are hidden until he is near
+  const walk = (visit: (o: THREE.Object3D) => void) => (wholeWorld ? scene.traverse(visit) : scene.traverseVisible(visit));
+  walk((o) => {
     const r = o as THREE.Mesh;
     const sprite = (o as THREE.Sprite).isSprite;
     if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) || !r.material) return;
@@ -405,8 +408,12 @@ export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   }
 }
 
-/** Warm the shaders of the Strip's opening view once it's built (call before the first frame). */
-export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null): Promise<void> {
+/**
+ * Warm the shaders of the Strip's opening view once it's built (call before the first frame). `wholeStart`: everything built so far, not just that
+ * view, and its pictures too. The start area was built before the loader had a renderer, so whatever is left out here is linked and uploaded inside
+ * the first draw that shows it, seconds of standing still once he walks or turns.
+ */
+export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, wholeStart = false): Promise<void> {
   performance.mark('strip-built');
   // The build is over (main.ts took all its steps, and has its listeners by now): the text turns to "Loading the Strip…".
   if (progress.step !== progress.steps) console.error(`The Strip's build took ${progress.step} of ${progress.steps} steps`);
@@ -417,8 +424,12 @@ export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   // Lou parses while the GPU compiles the Strip. If he's still downloading after 2.5 s (a slow link), don't
   // hold the Strip back for him; if he's here and parsing, give him up to 5 s more.
   const askAfter = Promise.race([louParsed, sleep(2500).then(() => (louArrived ? Promise.race([louParsed, sleep(5000)]) : undefined))]);
-  warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter, 6).then(() => {
+  warmShaders(renderer, inFirstFrame(scene, camera, wholeStart), camera, target, scene, askAfter, 6).then(async () => {
     performance.mark('strip-shaders-ready');
+    if (wholeStart) {
+      await uploadTextures(renderer, sceneTextures(scene), stageGap);
+      performance.mark('strip-textures-ready');
+    }
     worldWarmDone();
   });
   return worldWarm;
