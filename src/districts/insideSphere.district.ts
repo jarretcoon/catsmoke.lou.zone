@@ -16,7 +16,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     id: ID,
     bounds: { minX: CX - WALL_OUT, maxX: CX + WALL_OUT, minZ: CZ - WALL_OUT, maxZ: CZ + WALL_OUT },
     origin: { x: CX, z: CZ },
-    near: { loadM: 45, keepM: 90 },
+    near: { loadM: 45, keepM: 90, maxSpeed: 15 * 0.44704 }, // (not for a car going past)
     version: 1,
     estimate: { vertices: 252000, geometryMB: 8.8, canvasMB: 19 },
     build: (b) => buildInside(b, CX, CZ, R.y(CX, CZ)),

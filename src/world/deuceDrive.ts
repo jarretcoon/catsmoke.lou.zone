@@ -29,12 +29,15 @@ export function deuceCar(bus: DeuceState): TrafficCar {
     // the driver's seat: front left of the lower deck
     seatAt: new THREE.Vector3(0.75, 1.5, 5.0),
     restore: (traffic) => {
-      bus.driven = false;
-      bus.swing = 0;
-      bus.stopTimer = 0;
-      bus.lastStop = NaN;
-      bus.mesh.position.set(bus.laneX, 0, bus.dir === 1 ? STRIP.north + 10 : STRIP.south - 10);
-      bus.mesh.rotation.set(0, bus.dir === 1 ? 0 : Math.PI, 0);
+      if (bus.rejoin) bus.rejoin();
+      else {
+        bus.driven = false;
+        bus.swing = 0;
+        bus.stopTimer = 0;
+        bus.lastStop = NaN;
+        bus.mesh.position.set(bus.laneX, 0, bus.dir === 1 ? STRIP.north + 10 : STRIP.south - 10);
+        bus.mesh.rotation.set(0, bus.dir === 1 ? 0 : Math.PI, 0);
+      }
       const i = traffic.indexOf(tc!);
       if (i >= 0) traffic.splice(i, 1);
     },

@@ -113,6 +113,8 @@ export const viewer = {
   crowdScale: 1,
   /** The car the player is driving (`on` false on foot), for the street crowd to dodge, flinch from and be hit by. */
   car: { on: false, x: 0, y: 0, z: 0, yaw: 0, speed: 0, hl: 2.4, hw: 1.0 },
+  /** Lou is a passenger (the Deuce, a cab, the monorail …): the road traffic does not take him for somebody standing in the road. */
+  riding: false,
   /** Loud things main queues for the street crowd to flinch from and look at (it empties the queue each frame). */
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
