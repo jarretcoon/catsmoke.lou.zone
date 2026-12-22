@@ -79,6 +79,8 @@ test('one geometry holds paint, trim and glass, and only the paint takes the col
   const g = oneBody(carShape(0)), part = g.attributes.carPart, colour = g.attributes.color;
   assert.deepEqual([0, 1, 2].map((p) => part.array.filter((v) => v === p).length), want, 'every triangle of the three is there');
   for (let i = 0; i < part.count; i++) if (part.getX(i) === 0) assert.equal(colour.getX(i) * colour.getY(i) * colour.getZ(i), 1, 'paint is white under the tint');
+  const blue = [...part.array.keys()].filter((i) => part.getX(i) === 2).map((i) => colour.getZ(i));
+  assert.ok(Math.max(...blue) > 4 * Math.min(...blue), 'the glass takes more of the sky towards the roof');
   const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <color_vertex>', fragmentShader: '#include <common>\n#include <roughnessmap_fragment>\n#include <metalnessmap_fragment>\n#include <lights_physical_fragment>' };
   bodyMaterial().onBeforeCompile(shader);
   assert.match(shader.vertexShader, /if \(carPart > 0\.5\) vColor\.rgb = color\.rgb/);

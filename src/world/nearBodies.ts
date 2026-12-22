@@ -113,19 +113,28 @@ export function pickBodies<T extends Car>(cars: readonly T[], eye: { x: number; 
   return into;
 }
 
+/** The close bodies' glass, at the waist and at the roof edge. */
+export const GLASS_LOW = 0x16222e, GLASS_HIGH = 0x4d677f;
+
 /**
  * A body's three geometries (carShape.ts) as one, so a whole kind is one draw: each vertex says which part it is (0 paint, 1 solid
- * trim, 2 glass), and the trim and glass carry their own colour. The glass is solid: at 93 % it hid the cabin already.
+ * trim, 2 glass), and the trim and glass carry their own colour. The glass is solid, with the sky in it: darker at the waist and
+ * lighter towards the roof, so that by day a window is not a black block. (Lou's own car is another model; its glass is see-through.)
  */
 export function oneBody(shape: ReturnType<typeof carShape>): THREE.BufferGeometry {
-  const glass = new THREE.Color(0x0a1218);
+  const low = new THREE.Color(GLASS_LOW), high = new THREE.Color(GLASS_HIGH), tint = new THREE.Color();
   const parts = [shape.paint, shape.detail, shape.glass].map((g, part) => {
     const out = g.index ? g.toNonIndexed() : g;
     if (out !== g) g.dispose();
     const n = out.attributes.position.count;
     if (part !== 1) {
       const c = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) c.set(part === 0 ? [1, 1, 1] : [glass.r, glass.g, glass.b], i * 3);
+      if (part === 0) c.fill(1);
+      else {
+        out.computeBoundingBox();
+        const { min, max } = out.boundingBox!, y = out.attributes.position;
+        for (let i = 0; i < n; i++) tint.lerpColors(low, high, (y.getY(i) - min.y) / (max.y - min.y)).toArray(c, i * 3);
+      }
       out.setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
     out.setAttribute('carPart', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1));
