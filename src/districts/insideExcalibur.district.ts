@@ -66,6 +66,7 @@ function hall(b: WorldBuilder): void {
   wall(-34.7, -34.7 + T, 449.9, 462.6 + T);
   wall(-40, -34.7, 462.6, 462.6 + T);
   wall(-40, -40 + T, 462.6 + T, 471.4);
+  wall(-49.6, -40 + T, 471.1, 471.4); // beside the casino's own wall, which ends at x -49.4
   wall(-63 - T, -63, 452.6 - T, 471.4);
   wall(-63, -46 - T, 452.6 - T, 452.6);
   wall(-46 - T, -46, 444.3 - T, 452.6);
@@ -142,6 +143,20 @@ function hall(b: WorldBuilder): void {
     const [x, z] = across(i * 1.0, 1.3);
     b.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5), iron, x, 5.15, z));
     b.add(mesh(new THREE.ConeGeometry(0.08, 0.25, 5).rotateX(Math.PI), iron, x, 4.65, z));
+  }
+  // the drawbridge lies 0.4 m higher than the hall's floor: a stone slope over the gate's sill, two low steps under it for Lou
+  const sill = new THREE.BufferGeometry();
+  const corner = (u: number, out: number, y: number): number[] => { const [x, z] = across(u, out); return [x, y, z]; };
+  sill.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-4, 2.35, 0.415), ...corner(4, 2.35, 0.415), ...corner(4, 0.2, 0.034), ...corner(-4, 0.2, 0.034)], 3));
+  sill.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 2, 0.6, 0, 0.6], 2));
+  sill.setIndex([0, 2, 1, 0, 3, 2]);
+  sill.computeVertexNormals();
+  const slope = new THREE.Mesh(sill, new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.95, side: THREE.DoubleSide }));
+  slope.receiveShadow = true;
+  b.add(slope);
+  for (const [out, h] of [[0.75, 0.13], [1.2, 0.27]] as const) for (let u = -3.2; u <= 3.2; u += 0.8) {
+    const [x, z] = across(u, out);
+    b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, h, false);
   }
   const [rx, rz] = across(0, 1.3);
   const rail = mesh(new THREE.BoxGeometry(7, 0.1, 0.1), iron, rx, 5.0, rz);

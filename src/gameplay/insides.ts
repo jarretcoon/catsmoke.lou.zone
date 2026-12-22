@@ -128,6 +128,16 @@ export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: 
 ]);
 
 /**
+ * Shark Reef: its real place on the south side of Mandalay Bay, 0.25 miles behind the casino, in the building of the convention center beside it. The old
+ * hall behind the north wall there (z 2905), its door by the row of palms.
+ */
+export const SHARK_REEF = row('inside-shark-reef', makeTurn({ from: [-64, 732], to: [-334, 2905.05] }), [
+  [-82.1, -45.9, 734.15, 752.1, -0.3, 7.9],
+  [-67.4, -60.6, 732.1, 734.3, -0.3, 5.05], // the way in
+  [-67.05, -60.95, 731.4, 732.4, 0.02, 4.6],
+]);
+
+/**
  * Park MGM: the old covered walk begins at the Strip wall north of Eataly (x -64, z 1118.7 to 1121.3), the casino behind it. Its four restaurants outside
  * the old casino's south wall are on a restaurant row here (insideParkMgm.district.ts).
  */
@@ -140,4 +150,47 @@ export const PARK_MGM = row('inside-park-mgm', makeTurn({ from: [-20.2, 329.6], 
   [-20.6, -19.4, 328.3, 330.9, 0.02, 3.4], // the door
 ]);
 
-export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, PARK_MGM];
+/**
+ * Aria: the hotel's front door on the curved drop-off (its middle, x -326.5, z 838 to 854), the old hall behind it.
+ */
+export const ARIA_CASINO = row('inside-aria', makeTurn({ from: [-62, 280], to: [-332.5, 846] }), [
+  [-104.7, -61.2, 255.3, 304.7, -0.3, 12.9],
+  [-61.4, -55.8, 276.1, 283.9, -0.3, 5.05], // the way in
+  [-56.2, -55.2, 276.5, 283.5, 0.02, 4.6],
+]);
+
+/**
+ * The Cosmopolitan: through the podium's Strip front (x -65) between its two towers. The podium is 10 m high, the old casino was 12: it has a lower ceiling
+ * here (insideCosmo.district.ts).
+ */
+export const COSMO = row('inside-cosmo', makeTurn({ from: [-24, 182], to: [-70.9, 570] }), [
+  [-62.7, -23.3, 159.3, 204.7, -0.3, 9.93],
+  [-23.4, -17.9, 177.9, 186.1, -0.3, 5.05], // the way in
+  [-18.3, -17.3, 178.3, 185.7, 0.02, 4.6],
+]);
+
+/** Planet Hollywood: a door in the recess of the mall's Strip front (x 18.4, z 575), the casino behind the shops. */
+export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141.95], to: [24.8, 575] }), [
+  [20.6, 62.1, 115.9, 144.1, -0.3, 14.9],
+  [14.6, 21.1, 139.8, 144.1, -0.3, 5.1], // the way in
+  [13.6, 15.4, 140.2, 143.7, 0.02, 3.95],
+]);
+
+/**
+ * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
+ */
+export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
+  [35.3, 86.7, 57.3, 98.7, -0.3, 12.9],
+  [30.7, 35.5, 88.1, 95.9, -0.3, 5.05], // the way in
+  [29.9, 30.9, 88.7, 95.3, 0.02, 4.6],
+  [27.5, 30.5, 88.7, 95.3, 0.02, 4.6, 'solids'], // the building's solid stands two metres in front of its wall here
+]);
+
+/** Horseshoe: under the porte-cochere behind the Grand Bazaar Shops, the casino's own west front (x 190, z 60 to 115). */
+export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: [195.3, 88] }), [
+  [53.3, 94.7, 17.3, 56.7, -0.3, 11.9],
+  [48.6, 53.5, 32.6, 41.4, -0.3, 5.05], // the way in
+  [47.8, 48.9, 33.1, 40.9, 0.02, 4.6],
+]);
+
+export const INSIDES: readonly InsideRow[] = [BELLAGIO, ABC_MIRACLE_MILE, LUXOR, NYNY, MGM_GRAND, EXCALIBUR, MANDALAY, SHARK_REEF, PARK_MGM, ARIA_CASINO, COSMO, PLANET, PARIS, HORSESHOE];
