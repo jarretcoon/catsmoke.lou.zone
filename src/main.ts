@@ -8,6 +8,7 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
+import { doorHint, doorMarkers } from './realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
@@ -195,7 +196,8 @@ envLighting.update(world.atmosphere);
 // The far ring (?farring=ghost; streaming PR 10) is made here so that `?loader=core` can build its skyline too. Without the flag nothing below runs: no chunk is loaded,
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
 // `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
-const farRing = isRealMap(location.search)
+const onRealMap = isRealMap(location.search);
+const farRing = onRealMap
   ? new (await import('./realMap/farView')).FarView(scene, camera)
   : parseFarRingFlag(location.search)
     ? new (await import('./farRing')).FarRing(scene, camera)
@@ -2306,7 +2308,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
@@ -2682,7 +2684,8 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}`;
+  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
+  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
 // ---------------------------------------------------------------- loop
@@ -3063,7 +3066,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...missions.markers2D()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });

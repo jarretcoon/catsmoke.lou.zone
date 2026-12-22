@@ -1,8 +1,10 @@
 // `?map=real` (src/realMap/places.ts): the flag, the named places and the frame they are written in.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
+import { doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 
@@ -61,33 +63,37 @@ test('the stuck button takes him to the place nearest him', () => {
   assert.equal(nearestPlace(-350, 6000).id, 'townsquare');
 });
 
-test('no start car, and not Lou, stands in a road: a parked car in a lane stops whoever drives there', () => {
-  const roads = ['south', 'strip'].flatMap((area) => {
-    const dir = new URL(`../../data/osm/chunks/${area}/`, import.meta.url);
-    return readdirSync(dir)
-      .filter((f) => /^e[+-]/.test(f))
-      .flatMap((f) => JSON.parse(readFileSync(new URL(f, dir))).ways)
-      .filter((w) => w.k === 'road');
-  });
-  /** Metres to the nearest carriageway edge, a lane taken as 3.6 m. */
-  const clear = (x, z) => {
-    let best = Infinity;
-    for (const w of roads) {
-      const half = 1.8 * (Number(w.tags.lanes) || (w.cls === 'service' ? 1 : 2));
-      for (let i = 1; i < w.pts.length; i++) {
-        const [[x0, z0], [x1, z1]] = [w.pts[i - 1], w.pts[i]];
-        const [dx, dz] = [x1 - x0, z1 - z0];
-        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)));
-        best = Math.min(best, Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - half);
-      }
-    }
-    return best;
-  };
-  for (const p of REAL_PLACES) {
-    assert.ok(clear(...p.lou) > 1, `${p.id}: Lou is in or beside a road`);
-    // the car lies north-south, about 5 m long and 2.2 m wide
-    for (const d of [-2.5, 0, 2.5]) assert.ok(clear(p.car[0], p.car[1] + d) > 1.1, `${p.id}: the car reaches into a road`);
+test('no start car, and not Lou, stands in a road or in water: a parked car in a lane stops whoever drives there', () => {
+  for (const p of REAL_PLACES) assert.deepEqual([...offRoad(p), ...dry(p)], [], p.id);
+});
+
+test('his first second: the landmark in front of him, the car beside him, nothing between him and the camera', () => {
+  for (const p of REAL_PLACES) assert.deepEqual(layout(p), [], p.id);
+  // what the check is for: a planter he stood on, a car the camera looked over
+  assert.deepEqual(layout({ lou: [3, 604], face: -1.81, car: [6, 607] }), ['the car is between him and the camera']);
+  assert.deepEqual(stands({ lou: [3, 604], face: -1.81, car: [3, 612] }, [[2, 4, 603, 605, 0, 0.6]]).slice(0, 1), ['he stands on or against something solid']);
+});
+
+test('a start that was looked at in the running game (scripts/start-spots.mjs --write) has not moved since', () => {
+  const looked = JSON.parse(readFileSync(new URL('../start-spots.json', import.meta.url), 'utf8'));
+  for (const p of REAL_PLACES.filter((q) => looked[q.id])) assert.deepEqual(looked[p.id], [...p.lou, ...p.car, p.face], `${p.id}: moved, run bun run build:check && node scripts/start-spots.mjs --write ${p.id}`);
+});
+
+test('the doors on the map stand at insides that exist, and the place text leads to them', () => {
+  for (const d of DOORS) {
+    const b = INSIDES.find((i) => i.id === d.inside)?.bounds;
+    assert.ok(b, `${d.inside} is an inside`);
+    assert.ok(d.x > b.minX - 2 && d.x < b.maxX + 2 && d.z > b.minZ - 2 && d.z < b.maxZ + 2, `${d.inside}: its door is at it`);
+    assert.ok(d.name.length > 3 && d.name.length < 26, d.name);
   }
+  for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.equal(DOORS.filter((d) => d.inside === id).length, 1, id);
+  const [x, z] = placeFor('?at=bellagio').lou;
+  assert.equal(doorHint(x, z), 'Bellagio door 290 yd west');
+  assert.equal(doorHint(...placeFor('?at=cosmopolitan').lou), 'ABC Store 40 yd southeast');
+  assert.equal(doorHint(-255, 323), '', 'he is there');
+  assert.equal(doorHint(-7, 3664), '', 'nothing near');
+  assert.equal(doorMarkers([]).length, DOORS.length);
+  assert.equal(doorMarkers([{ x: 24, z: 636, color: '#5ab4ff', glyph: 'ABC' }]).length, DOORS.length - 1, 'a loaded store has its own marker');
 });
 
 test('the map drawing covers every starting place and is drawn from built ground', () => {
