@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { adultScale, bit, bodyGeometry, crowdBody, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
+import { adultScale, bit, crowdGeometry, crowdLook, crowdMaterial, kidLook, OPT, POSE, PROP, type LookOverride } from '../humanKit';
+import { CLOSE_M, CLOSE_MAX, LOD_CLOSE, NEAR_MAX } from './lifeMath.ts';
 import { viewer, type WorldBuilder } from './builder';
 import { kidScale, lifeSlots, strollerGeometry } from './crowdLife';
 import { lifeSpots } from './lifeSpots';
@@ -8,7 +9,7 @@ import { bridgePinch, SPAN_BRIDGES, SPAN_X } from './stripBridges';
 import { rng } from './textures';
 
 /**
- * The Boulevard's sidewalk crowd, all instanced (4 draw calls for everyone, whatever the count):
+ * The Boulevard's sidewalk crowd, all instanced (5 draw calls for everyone, whatever the count):
  * - every person is humanKit's crowd body (real proportions, a painted face, hair, hats, hands, shoes, shirts,
  *   shorts, skirts, dresses, jackets, bags), its outfit options, colours, build and print switched per person,
  *   and walked in the vertex shader (knees, elbows, hip sway, shoulder twist, idle weight shifts and glances);
@@ -260,11 +261,12 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
   const N = N_WALK + N_STAND + N_BRIDGE;
   const N_STROLLER = 24;
 
-  // ---- geometry: humanKit's crowd body (every outfit option, switched per person in the shader), two levels of detail
+  // ---- geometry: humanKit's crowd body (every outfit option, switched per person in the shader), a level of detail per distance
   const cm = crowdMaterial();
-  const baseNear = bodyGeometry(crowdBody(0));
-  const baseMid = bodyGeometry(crowdBody(1));
-  const baseFar = bodyGeometry(crowdBody(2));
+  const baseClose = crowdGeometry(LOD_CLOSE);
+  const baseNear = crowdGeometry(0);
+  const baseMid = crowdGeometry(1);
+  const baseFar = crowdGeometry(2);
   const shadowTex = (() => {
     const c = document.createElement('canvas');
     c.width = c.height = 64;
@@ -298,13 +300,13 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     l.mesh = new THREE.InstancedMesh(g, cm.mat, cap);
     return l;
   };
-  // the near body for the people within ~20 m of the camera (at most NEAR_MAX of them), a mid one to ~55 m, a light one beyond
-  const NEAR_MAX = 90;
+  // the close-up body for the few right beside the camera, the near one to ~20 m (at most NEAR_MAX), a mid one to ~55 m, a light one beyond
+  const close = lod(baseClose, CLOSE_MAX);
   const near = lod(baseNear, NEAR_MAX);
   const midL = lod(baseMid, N);
   const far = lod(baseFar, N);
   const blobs = new THREE.InstancedMesh(blob, new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), N);
-  const all = [near.mesh, midL.mesh, far.mesh, blobs];
+  const all = [close.mesh, near.mesh, midL.mesh, far.mesh, blobs];
 
   // ---- who they are: per person colours, outfit options, build, print and face (see humanKit's crowd material)
   const look = new Float32Array(N * 12);
@@ -641,7 +643,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     const dy = y - camY;
     const dz = z - camZ;
     const d2 = dx * dx + dy * dy + dz * dz;
-    const L = d2 < NEAR2 && near.n < NEAR_MAX ? near : d2 < MID2 ? midL : far;
+    const L = d2 < CLOSE_M * CLOSE_M && close.n < CLOSE_MAX ? close : d2 < NEAR2 && near.n < NEAR_MAX ? near : d2 < MID2 ? midL : far;
     const k = L.n++;
     dummy.position.set(x, y, z);
     dummy.rotation.set(0, yaw, 0);
@@ -1165,6 +1167,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
       }
     }
 
+    close.n = 0;
     near.n = 0;
     midL.n = 0;
     far.n = 0;
@@ -1457,7 +1460,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         place(i, a, a.x, a.y, a.z, yaw, 0.6 + a.speed * 0.32, 0);
       }
     }
-    for (const L of [near, midL, far]) {
+    for (const L of [close, near, midL, far]) {
       L.mesh.count = L.n;
       L.mesh.instanceMatrix.needsUpdate = true;
       for (const at of [L.colA, L.colB, L.style, L.anim, L.extra]) {
@@ -1542,7 +1545,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
         a.knockYaw = fwd ? Math.atan2(px, pz) : Math.atan2(-px, -pz);
         return { x: a.x, z: a.z };
       },
-      count: () => ({ agents: N, drawn: [near.n, midL.n, far.n] }),
+      count: () => ({ agents: N, drawn: [close.n + near.n, midL.n, far.n] }),
     };
   }
 }

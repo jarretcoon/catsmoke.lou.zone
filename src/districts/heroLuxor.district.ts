@@ -14,6 +14,7 @@ import { buildObelisk, buildTowers } from './heroLuxorTowers.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { adopt } from './s1Welcome.ts';
 import type { PlantedTree } from './s2Trees.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-luxor';
 /** The ground the buildings stand on. */
@@ -75,6 +76,7 @@ function* buildLuxor(b: DistrictBuilder): Generator<string, void, void> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Luxor district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID];
   const bounds = { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM };
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });

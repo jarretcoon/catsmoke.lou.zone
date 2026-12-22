@@ -10,6 +10,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { lanes } from './laneClear.ts';
 
 const ID = 'hero-fashionshow';
 const SITE = { x0: 190, x1: 425, z0: -1502, z1: -1195 } as const;
@@ -202,6 +203,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const wanted = new Set([MALL_ID, FRONT_ID, CLOUD_ID]);
   const rings = new Map<string, Pt[]>();
   for (const c of chunks) for (const a of c.areas) if (wanted.has(a.id)) rings.set(a.id, a.polys[0].o as Pt[]);
+  const clear = await lanes();
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   // two callers (the hero loader and the strip district) may have got here together
   if (registry.has(ID)) return [ID];
@@ -211,7 +213,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 40000, geometryMB: 1.6, canvasMB: 4 },
-    build: (b) => buildShow(b, rings),
+    build: function* (b) {
+      yield* buildShow(b, rings);
+      yield* clear.keepClear(b);
+    },
   });
   return [ID];
 }

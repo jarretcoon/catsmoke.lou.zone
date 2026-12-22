@@ -120,7 +120,7 @@ for _s, _lab in ((1, "L"), (-1, "R")):
 
 TAIL_PTS = [(0.0, 0.258, 0.330), (0.0, 0.345, 0.390), (0.020, 0.425, 0.490), (0.030, 0.452, 0.600),
             (0.020, 0.425, 0.700), (0.002, 0.392, 0.745), (-0.020, 0.356, 0.760)]
-TAIL_RAD = [0.046, 0.042, 0.037, 0.034, 0.031, 0.027, 0.020]
+TAIL_RAD = [0.050, 0.047, 0.043, 0.040, 0.037, 0.033, 0.026]   # 12-22: a fuller tom's tail (it read as a flat blade while walking)
 
 NECK_PTS = [(0.0, -0.168, 0.305), (0.0, -0.203, 0.383), (0.0, -0.220, 0.418), (0.0, -0.246, 0.492)]
 NECK_RAD = [0.112, 0.090, 0.073, 0.082]       # 12-10 (L3): a thicker neck that runs into the shoulders (was 0.100 / 0.079 / 0.070 / 0.079)
@@ -332,7 +332,7 @@ def build_body_parts():
 
     def torso_deform(p, u):
         mid = max(0.0, 1.0 - u.y * u.y)
-        ws = 0.95 + 0.11 * max(u.y, 0.0) + 0.03 * mid          # 12-10 (L3): a wider rump (was 0.07), so the haunches grow out of the torso
+        ws = 0.95 + 0.045 * max(u.y, 0.0) + 0.03 * mid         # 12-22: from the chase camera a wider rump read as a ball, far wider than his head
         if u.z < 0:
             ws *= 1.0 + 0.12 * mid * (-u.z)          # pear-shaped belly
         p.x *= ws
@@ -349,8 +349,13 @@ def build_body_parts():
     for s in (1, -1):
         # the shoulder blade: one tall mass from the withers down over the top of the front leg, so the leg grows out of the body (no ledge)
         parts.append(E(f"Shoulder_{s}", (0.076 * s, -0.150, 0.300), (0.064, 0.096, 0.104), 22, 16))
-        parts.append(E(f"Haunch_{s}", (0.072 * s, 0.176, 0.268), (0.094, 0.126, 0.128), 24, 18))
+        parts.append(E(f"Haunch_{s}", (0.064 * s, 0.170, 0.274), (0.085, 0.120, 0.122), 24, 18))
+        # 12-22: the thigh runs down and forward to the knee and the hock stands out behind, so from behind a hind leg is a leg, not a peg under a ball
+        parts.append(E(f"Haunch_Thigh_{s}", (0.080 * s, 0.156, 0.214), (0.054, 0.072, 0.092), 18, 14, rot=(math.radians(-22), 0, 0)))
+        parts.append(E(f"Elbow_Hock_{s}", (HIND_X * s, 0.226, 0.104), (0.033, 0.038, 0.044), 14, 10))
         parts.append(E(f"Elbow_{s}", (0.090 * s, -0.140, 0.205), (0.036, 0.038, 0.044), 14, 10))
+    # 12-22: one rounded croup across both haunches (they met in a cleft, two balls with a pale patch between)
+    parts.append(E("Haunch_Mid", (0.0, 0.180, 0.318), (0.080, 0.114, 0.106), 24, 18))
     parts.append(create_tube("Neck", NECK_PTS, NECK_RAD, segs=20))
 
     def head_deform(p, u):
@@ -397,7 +402,7 @@ def build_body_parts():
             rad = [0.064, 0.049, 0.038, 0.038]
         else:
             pts = [g["top"], g["mid"], g["low"], Vector((g["paw"].x, 0.190, 0.027))]
-            rad = [0.086, 0.061, 0.040, 0.039]
+            rad = [0.080, 0.056, 0.033, 0.034]     # 12-22: slimmer at the knee and below the hock (was 0.086 / 0.061 / 0.040 / 0.039): the knees stood out as points
         parts.append(create_tube(f"Leg_{key}", pts, rad, segs=16))
         # 12-10 (L2b): a smaller paw block and four toe lobes set further forward (PAW_TOE_Y) and spread (PAW_TOE_DX): the lobes stand out of the
         # paw's outline instead of melting into it in the remesh, so the front of each paw reads as toes
@@ -1072,8 +1077,10 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         grey = lerp(col("#5a4630"), col("#b39467"), tick)
     grey_amt = np.clip(0.75 * w_head + 0.35 * w["neck"] + 0.30 * w["tail"], 0.0, 1.0)
     ground = lerp(gold, grey, grey_amt)
+    if new_coat:                                        # 12-22: a darker back of the head, to match his back
+        ground *= (1.0 - 0.16 * w_head * sstep(0.05, 0.65, N[:, 1]))[:, None]
     back_dark = (1.0 - sstep(0.30, 1.35, theta)) * w["torso"]
-    ground *= (1.0 + 0.10 * big - 0.18 * back_dark)[:, None]
+    ground *= (1.0 + 0.10 * big - (0.07 if new_coat else 0.18) * back_dark)[:, None]   # 12-22: the back's stripes need a lighter ground to read
     # warm rust/gold drift on the flanks and haunches (the lying photo: a ginger-gold wash between the dark spots)
     rust = np.clip(0.5 + 1.2 * fbm(P * 11.0, 2, 25), 0.0, 1.0) * np.clip(w["torso"] + 0.6 * w_leg, 0.0, 1.0) * sstep(0.2, 1.3, theta)
     ground = lerp(ground, ground * np.array([1.08, 0.98, 0.84], np.float32), (0.36 if new_coat else 0.28) * rust)
@@ -1097,9 +1104,28 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
     spots = tabby_spots(cu, cv, per_u, per_v, side_i, 61, 0.0070, 0.0114, 0.85, 0.82, size, 0.34 * edge + 0.16 * warpB)
     spots *= 1.0 - sstep(2.00, 2.35, theta + 0.10 * warpA)
     spine = (1.0 - sstep(0.13, 0.30, theta + 0.07 * warpA + 0.05 * edge)) * sstep(-0.215, -0.17, y) * sstep(0.30, 0.25, y)
+    torso_dark = np.maximum(spots * 0.82, spine * 0.80)
+    if new_coat:
+        # 12-22: the back is what a player looks at (the chase camera is above and behind him), and spots there read as speckle from 4.5 m. A mackerel
+        # tabby's back: a solid spine stripe, a broken line either side of it, then bars that run down the flanks and break up into the spots
+        spine = (1.0 - sstep(0.19, 0.30, theta + 0.05 * warpA + 0.03 * edge)) * sstep(-0.215, -0.17, y) * sstep(0.33, 0.29, y)
+        side_line = 1.0 - sstep(0.055, 0.105, np.abs(theta - 0.50 + 0.07 * warpA + 0.03 * warpB))
+        side_line *= (0.55 + 0.45 * sstep(-0.35, 0.10, edge + 0.4 * warpB)) * sstep(-0.19, -0.13, y) * sstep(0.31, 0.26, y)
+        phase = (y + 0.030 * theta ** 1.5 + 0.022 * warpA + 0.013 * warpB) / 0.056 + np.where(x >= 0, 0.0, 0.37)
+        # broken into dashes and blotches, as on him: whole, even bars made a zebra of him
+        breaks = 0.18 + 0.82 * sstep(-0.22, 0.12, fbm(P * 34.0, 2, 81) + 0.25 * edge)
+        bars = lines(phase, 0.20 + 0.07 * fbm(P * 21.0, 1, 82) + 0.05 * edge, 0.11) * sstep(0.55, 0.72, theta) * (1.0 - sstep(1.25, 1.75, theta + 0.18 * warpA))
+        spots *= sstep(0.80, 1.20, theta)
+        # the back end (what the camera sees most of all): cross bars over the rump and thighs, under the tail too
+        rear = sstep(0.17, 0.23, y) * sstep(0.05, 0.45, N[:, 1])
+        rbars = lines(z / 0.047 + 0.035 * np.cos(theta) / 0.047 + 0.60 * warpA + 0.38 * warpB + 4.0 * x * x / 0.047, 0.17 + 0.06 * edge, 0.12)
+        bars = np.maximum(bars * (1.0 - rear), rbars * rear) * breaks
+        torso_dark = np.maximum.reduce([spots * 0.82, spine * 0.96, side_line * 0.80, bars * 0.86])
     # Lou's flank spots are soft dark-brown smudges in the ticking, not crisp black rosettes
-    dark += w["torso"] * np.maximum(spots * 0.82, spine * 0.80)
+    dark += w["torso"] * torso_dark
     belly = sstep(2.15, 2.60, theta + 0.12 * warpA) * w["torso"]
+    if new_coat:
+        belly *= 1.0 - sstep(0.19, 0.25, y)      # 12-22: cream stays under him: it wrapped up round the back end and read as a nappy
     # 12-02 (L1): the white belly patch is wider (was 0.088 x 0.125 m) and reaches further up the lower flank, so it
     # shows from the side and in the flop, like the real one
     wp = np.sqrt((x / 0.112) ** 2 + ((y - 0.115) / 0.140) ** 2) + 0.14 * warpA + 0.06 * warpB
@@ -1145,9 +1171,11 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
         if not g["front"]:
             boot = sstep(0.05, 0.45, N[:, 1]) * (1.0 - sstep(0.108, 0.138, z + 0.006 * warpB))
             leg_dark = np.maximum(leg_dark, boot)
+        if new_coat:    # 12-22: his soles are black; the pale fur round the pads showed as a rim when a paw lifted behind him
+            leg_dark = np.maximum(leg_dark, sstep(-0.05, -0.45, N[:, 2]) * (1.0 - sstep(0.016, 0.032, z)))
         dark += wl * leg_dark
         inner = sstep(-0.1, -0.6, outward) * sstep(0.05, 0.12, z) * (1.0 - sstep(0.2, 0.26, z))
-        belly = np.maximum(belly, wl * inner * 0.45)
+        belly = np.maximum(belly, wl * inner * (0.45 if g["front"] or not new_coat else 0.20))
 
     # ---- tail: thick dark rings, a dark tip, a darker top line
     tdist, tarc, tdir, tlen = regions["tail"]
@@ -1193,9 +1221,15 @@ def paint_lou(P, N, AO, M, roots, coat="lou"):
             a[6] = 1.0
             a[7] = 0                                       # no patchy break: whole dashes, not speckles
             a[8] = 0.35
+        if new_coat and a[7] in (6, 7):            # 12-22: the back of his head is half of what a player sees of it, and it was plain
+            a[4] *= 1.75
+            a[5] *= 1.75
+            a[6] = 0.92
+            a[7] = 0
         head_dark = np.maximum(head_dark, bar(*a))
     solid = sstep(0.35, 0.60, v)                         # the forehead bars are solid, the crown lines broken
-    head_dark *= solid + (1.0 - solid) * (0.30 + 0.70 * sstep(-0.45, -0.10, edge + 0.4 * warpA))
+    floor = 0.72 if new_coat else 0.30
+    head_dark *= solid + (1.0 - solid) * (floor + (1.0 - floor) * sstep(-0.45, -0.10, edge + 0.4 * warpA))
 
     # eye surroundings: a dark liner at the opening, warm tan round it (most below and at the inner corner)
     tan = np.zeros(n, np.float32)
@@ -1899,7 +1933,7 @@ def _components(bm):
 
 
 def build_paw_pads(body=None):
-    mat = make_mat("PawPad", srgb_to_lin((0.06, 0.05, 0.05)), roughness=0.45, spec=0.5)
+    mat = make_mat("PawPad", srgb_to_lin((0.06, 0.05, 0.05)), roughness=0.8, spec=0.2)   # 12-22: glossy pads mirrored the sky: a white flash under his hind paw as he walked
     bm = bmesh.new()
     spans = {}
     for key, g in LEG_GEO.items():
