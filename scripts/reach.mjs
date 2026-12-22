@@ -132,7 +132,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 60000 });
     const start = await page.evaluate(() => [window.__game.catHolder.position.x, window.__game.catHolder.position.z]);
     if (real) {
-      const stops = await page.evaluate(() => [...window.__game.world.streaming.registry.all()].filter((d) => d.near).map((d) => [d.id, d.origin.x, d.origin.z]));
+      const stops = await page.evaluate(() => [...window.__game.world.streaming.registry.all()].filter((d) => d.near).map((d) => [d.id, (d.bounds.minX + d.bounds.maxX) / 2, (d.bounds.minZ + d.bounds.maxZ) / 2]));
       stops.sort((a, b) => a[2] - b[2]);
       for (const [id, x, z] of stops) {
         await page.evaluate(([px, pz]) => window.__game.catHolder.position.set(px, 60, pz), [x, z]);
