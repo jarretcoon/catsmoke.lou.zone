@@ -7,7 +7,7 @@ import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import * as R from '../../src/world/realScale.ts';
 import { atResortFronts, offLanes, plantSolids, steerClear } from '../../src/world/resortFronts.ts';
-import { crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
+import { crossingWalks, crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { PLANTING } from '../../src/districts/plantingPlan.ts';
 import { LANDMARK_SOLIDS } from '../../src/districts/landmarkSolids.ts';
@@ -86,7 +86,8 @@ test('no walker is in a traffic lane off a painted crossing, on any road tile', 
     const marked = junctionPaint(roads, near, args.cut, cx, cz);
     const mouths = crosswalks(roads, walks, paths.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
     const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
-    const got = strays(offLanes(steerClear(walks, solids, paths.lanes), paths.lanes, crossings), paths.lanes, crossings);
+    const over = crossingWalks(roads, near, args.cut, cx, cz, () => R.y(cx, cz));
+    const got = strays(offLanes(steerClear([...walks, ...over], solids, paths.lanes), paths.lanes, crossings), paths.lanes, crossings);
     bad.push(...got.bad);
     metres += got.metres;
   }
@@ -103,6 +104,6 @@ test('nor on the south districts, where no crossing is painted', () => {
 });
 
 test('the road districts put their walkers through this rule', () => {
-  for (const [file, call] of [['stripRoads', /offLanes\(steerClear\(/], ['s1Boulevard', /offLanes\(paths\.walkways, paths\.lanes\)/], ['s2TownSquare', /offLanes\(paths\.walkways, paths\.lanes\)/]])
+  for (const [file, call] of [['stripRoads', /const steered = steerClear\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(paths\.walkways, paths\.lanes\)/], ['s2TownSquare', /offLanes\(paths\.walkways, paths\.lanes\)/]])
     assert.match(fs.readFileSync(`src/districts/${file}.district.ts`, 'utf8'), call);
 });
