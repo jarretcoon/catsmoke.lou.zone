@@ -63,7 +63,8 @@ function* mall(b: DistrictBuilder): Generator<string> {
   const mg = new Merger();
   for (let wz = 430; wz <= 640; wz += 15) {
     const wx = frontAt(wz) - 7;
-    if (!Number.isFinite(wx) || near(wx, wz, ROADS, 4.5) || Object.values(DOORS).some((d) => Math.abs(wz - d) < 7)) continue;
+    // none at 505: it stood in the way from the sidewalk to the Miracle Mile's door
+    if (!Number.isFinite(wx) || near(wx, wz, ROADS, 4.5) || Math.abs(wz - 505) < 1 || Object.values(DOORS).some((d) => Math.abs(wz - d) < 7)) continue;
     const h = 9 + ((wz / 15) % 4);
     palmInto(mg, x(wx), z(wz), h, Math.round(wz), 0);
     b.collider(x(wx) - 0.3, x(wx) + 0.3, z(wz) - 0.3, z(wz) + 0.3, 0, h, true);
@@ -187,7 +188,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: SITE,
     seenFrom: 400,
     paving: 0xa89e8c,
-    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 12 },
+    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 42 },
     pieces: [mall, stripFront, harmon, tower, back],
   });
 }

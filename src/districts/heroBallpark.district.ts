@@ -401,7 +401,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: { x0: Math.min(...xs) - 16, x1: Math.max(...xs) + 16, z0: Math.min(...zs) - 14, z1: Math.max(...zs) + 16 },
     seenFrom: 700,
     paving: 0xb79c78,
-    estimate: { vertices: 90000, geometryMB: 3, canvasMB: 6 },
+    estimate: { vertices: 90000, geometryMB: 5, canvasMB: 6 },
     pieces: [bowl, roof, works],
   });
 }

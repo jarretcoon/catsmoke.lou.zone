@@ -210,7 +210,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): Promise<s
     site: { x0: 787, x1: 862, z0: -1757, z1: -1711 },
     seenFrom: 350,
     paving: 0xc9bda4,
-    estimate: { vertices: 9000, geometryMB: 0.5, canvasMB: 8 },
+    estimate: { vertices: 12000, geometryMB: 0.5, canvasMB: 8 },
     pieces: [tent, spire],
   });
 }
