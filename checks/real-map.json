@@ -35,6 +35,23 @@
       "dead": 0,
       "vertices": 34974
     },
+    "inside-abc-showcase": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 26910
+    },
     "inside-adventuredome": {
       "shops": 10,
       "games": 0,
@@ -341,6 +358,23 @@
       "dead": 0,
       "vertices": 135979
     },
+    "inside-mms-world": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 4,
+      "dead": 0,
+      "vertices": 68220
+    },
     "inside-nyny": {
       "shops": 13,
       "games": 6,
@@ -407,7 +441,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 105187
+      "vertices": 105263
     },
     "inside-slots": {
       "shops": 1,
