@@ -37,6 +37,8 @@ export interface FocusPoint {
   z: number;
   vx: number;
   vz: number;
+  /** In a car or on a ride. Only such a one can be "going past" a district with a top speed (`near.maxSpeed`): on foot he can walk in at any speed. */
+  vehicle?: boolean;
 }
 
 /** How districts get in and out of the world. The loader owns the order and the timing; the host owns the objects. */
@@ -381,12 +383,12 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return true;
   };
 
-  /** A district with a top speed (`near.maxSpeed`) waits while everybody near enough to want it is faster: a car going past. */
+  /** A district with a top speed (`near.maxSpeed`) waits while everybody near enough to want it is in a car or on a ride that is faster: going past. */
   let players: ReadonlyArray<FocusPoint> = [];
   const goingPast = (def: DistrictDef<Ctx>): boolean => {
     const own = def.near;
     if (own?.maxSpeed === undefined || demanded.has(def.id)) return false;
-    return !players.some((f) => Math.hypot(f.vx, f.vz) <= (own.maxSpeed as number) && distanceToBounds(def.bounds, f.x, f.z) <= own.loadM);
+    return !players.some((f) => (!f.vehicle || Math.hypot(f.vx, f.vz) <= (own.maxSpeed as number)) && distanceToBounds(def.bounds, f.x, f.z) <= own.loadM);
   };
 
   const startNext = (): boolean => {

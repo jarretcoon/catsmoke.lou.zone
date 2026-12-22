@@ -106,7 +106,8 @@ export interface Streaming {
   /** The tile data of the valley: sets the meta store's rows and fetcher and the pyramid's grid and fetcher, or takes them away with null. */
   setTileData(d: TileData | null): void;
   /** Once a frame: `focus` is where the player is (world metres). Does nothing while nothing is registered or loaded. */
-  update(dt: number, focus: THREE.Vector3): void;
+  /** `vehicle`: Lou is in a car or on a ride. */
+  update(dt: number, focus: THREE.Vector3, vehicle?: boolean): void;
   /** The PR check's reset: everything unloaded. */
   reset(): void;
   /**
@@ -293,7 +294,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
     pyramid,
     mapLayer,
     setTileData,
-    update(dt, p) {
+    update(dt, p, vehicle = false) {
       if (registry.version !== metaSynced) syncMeta();
       if (!tileLayer && registry.size === 0 && loader.idle() && meta.idle()) {
         started = false;
@@ -315,6 +316,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
       }
       focus.x = p.x;
       focus.z = p.z;
+      focus.vehicle = vehicle;
       if (!meta.idle()) meta.setFocus(focuses);
       if (tileLayer) tileLayer.update(dt * 1000, focuses); // the tiles it registers are the loader's to build, in this same frame
       loader.update(focuses);

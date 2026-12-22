@@ -45,7 +45,7 @@ export interface DistrictDef<Ctx = unknown> {
   /**
    * Its own distances, in place of the loader's: loaded within `loadM` metres of where a player IS (not of where he is going) and kept to `keepM`.
    * For what is only worth its memory close by: the inside of a building (src/gameplay/). With `maxSpeed` (metres a second) it is not started while
-   * everybody within `loadM` moves faster than that: nobody walks into a building from a car going past. `ensureLoaded` starts it at any speed.
+   * everybody within `loadM` is in a car or on a ride faster than that: nobody walks into a building from there. `ensureLoaded` starts it at any speed.
    */
   readonly near?: { readonly loadM: number; readonly keepM: number; readonly maxSpeed?: number };
   /** What the district is expected to cost resident; the host measures the real cost when the build finishes. */
