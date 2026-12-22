@@ -162,6 +162,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/276426484', // Sahara Alexandria Tower (heroSahara)
   'way/543642782', // Sahara south block (heroSahara)
   'way/395428060', // Sahara bridge over Paradise Road (heroSahara)
+  'way/1424222051', // BLVD Las Vegas (heroBlvd)
   // Planet Hollywood and the Miracle Mile (heroPlanet)
   'relation/1606512', 'way/134921373', 'way/134921371', 'way/134921379', 'way/115670770', 'way/115670777',
   'way/1255028419',
