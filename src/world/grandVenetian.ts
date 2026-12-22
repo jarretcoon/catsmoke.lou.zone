@@ -24,7 +24,7 @@ import { usableDoor } from './interiorKit';
  *   Restaurant Row: CHICA, Juliet Cocktail Room and Noodle Asia (3355 S Las Vegas Blvd, the casino level) have their doors
  *   on the lobby's Strip wall between the main doors and the casino, because they are not in the Shoppes.
  */
-export function buildVenetianInteriors(b: WorldBuilder): void {
+export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void {
   const X0 = 44;
   const XM = 62;
   const X1 = 88;
@@ -138,7 +138,11 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   }
   // Warm cream lining with gilded panel frames inside the (pink) shell walls
   const lining = mat(0xead6b0, 0.6, 0.05, { emissive: 0x3a2a10, emissiveIntensity: 0.2 });
-  k.box(lining, X0 + 0.65, 6.6, lobbyCZ, 0.1, 6.8, lobbyD);
+  if (openDoors) {
+    k.box(lining, X0 + 0.65, 6.6, (ZL - 279) / 2, 0.1, 6.8, -279 - ZL);
+    k.box(lining, X0 + 0.65, 7.5, -276, 0.1, 5, 6);
+    k.box(lining, X0 + 0.65, 6.6, (-273 + Z1) / 2, 0.1, 6.8, Z1 + 273);
+  } else k.box(lining, X0 + 0.65, 6.6, lobbyCZ, 0.1, 6.8, lobbyD);
   k.box(lining, XM - 0.65, 6.6, (ZL + -280) / 2, 0.1, 6.8, -280 - ZL);
   k.box(lining, XM - 0.65, 8.5, -276, 0.1, 3, 8);
   k.box(lining, XM - 0.65, 6.6, (-272 + Z1) / 2, 0.1, 6.8, Z1 + 272);
@@ -147,6 +151,7 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   for (let z = ZL + 1.5; z < Z1 - 1; z += 5.2) {
     for (const x of [X0 + 0.72, XM - 0.72]) {
       if (x > 50 && (Math.abs(z + 276) < 5 || Math.abs(z + 252) < 4)) continue;
+      if (openDoors && x < 50 && z < -273 && z + 2.6 > -279) continue;
       k.box(gilt, x, 6.4, z + 2.6, 0.06, 5.2, 0.08);
       k.box(gilt, x, 6.4, z, 0.06, 5.2, 0.08);
       k.box(gilt, x, 9.0, z + 1.3, 0.06, 0.08, 2.6);
@@ -156,8 +161,13 @@ export function buildVenetianInteriors(b: WorldBuilder): void {
   // Marble wainscot + gilded pilasters along both long walls; columns in two rows
   const wains = mat(0xdcc9a8, 0.3, 0.05);
   const shaft = mat(0xe8ddc8, 0.25, 0.05);
-  k.box(wains, X0 + 0.7, 1.6, lobbyCZ, 0.2, 3.2, lobbyD);
-  k.box(wains, XM - 0.7, 1.6, lobbyCZ, 0.2, 3.2, lobbyD);
+  if (openDoors) {
+    // the true-size map leaves the doorways clear (the Strip's doors, and the two to the canal)
+    for (const [x, spans] of [[X0 + 0.7, [[ZL, -279], [-273, Z1]]], [XM - 0.7, [[ZL, -280], [-272, -255], [-249, Z1]]]] as const) for (const [z0, z1] of spans) k.box(wains, x, 1.6, (z0 + z1) / 2, 0.2, 3.2, z1 - z0);
+  } else {
+    k.box(wains, X0 + 0.7, 1.6, lobbyCZ, 0.2, 3.2, lobbyD);
+    k.box(wains, XM - 0.7, 1.6, lobbyCZ, 0.2, 3.2, lobbyD);
+  }
   for (let z = ZL + 4; z < Z1 - 2; z += 5.2) {
     if (Math.abs(z + 276) < 4.5 || Math.abs(z + 252) < 3.5) continue;
     for (const x of [X0 + 2.2, XM - 2.2]) {

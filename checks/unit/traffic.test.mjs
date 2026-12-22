@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { along, createLaneNet } from '../../src/streaming/laneGraph.ts';
-import { walkCrossings } from '../../src/streaming/walkCross.ts';
+import { inTheWay, walkCrossings } from '../../src/streaming/walkCross.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { signalPhases } from '../../src/world/roadgen/signals.ts';
 import { SIGNAL_CYCLE_S } from '../../src/world/signalTime.ts';
@@ -288,4 +288,12 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
   assert.deepEqual(met, []);
   assert.deepEqual(clash, []);
   assert.ok(apart > 1000 && phase.size > 100);
+});
+
+test('the traffic waits for whoever is in the lane or about to step into it, not for somebody Lou holds at the curb', () => {
+  assert.equal(inTheWay(2.5, 1.5, false), true, 'about to step out');
+  assert.equal(inTheWay(2.5, 1.5, true), false, 'held at the curb');
+  assert.equal(inTheWay(0.5, 1.5, true), true, 'held in the lane');
+  assert.equal(inTheWay(-1.6, 1.5, false), false, 'across');
+  assert.equal(inTheWay(3.2, 1.5, false), false, 'still far off');
 });

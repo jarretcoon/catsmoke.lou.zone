@@ -63,6 +63,10 @@ export function plantStops(b: DistrictBuilder, stops: readonly Stop[]): void {
       const [x, z] = at(lx, lz);
       mg.box(m, x, ly, z, w, h, d, yaw, cast);
     };
+    const sit = (lz: number): void => {
+      const [x, z] = at(0, lz);
+      b.seat({ kind: 'bench', x, y: 0, z, h: 0.505, yaw });
+    };
     // the pole with the plate (the plate itself is a sign: s1StopSelect.stopSigns)
     box(metal, 2.2, 1.55, 0.45, 0.07, 3.1, 0.07);
     solid(b, s, 2.2, 0.45, 0.1, 0.1, 3.1);
@@ -83,11 +87,13 @@ export function plantStops(b: DistrictBuilder, stops: readonly Stop[]): void {
       solid(b, s, 0, c - 0.65, 1.45, 0.05, 2.6); // the glass back
       solid(b, s, 1.75, c, 0.62, 0.08, 2.0); // the panel
       solid(b, s, 0, c - 0.42, 1.1, 0.22, 0.55); // the bench
+      sit(c - 0.42);
       for (const px of [-1.45, 1.45]) solid(b, s, px, c + 0.65, 0.05, 0.05, 2.6);
     } else if (s.flags & BENCH) {
       box(seat, 0, 0.47, -0.5, 1.8, 0.07, 0.45);
       for (const px of [-0.7, 0.7]) box(metal, px, 0.23, -0.5, 0.06, 0.46, 0.4);
       solid(b, s, 0, -0.5, 0.9, 0.22, 0.55);
+      sit(-0.5);
     }
     if (s.flags & BIN) {
       const [bx, bz] = at(s.flags & SHELTER ? 2.9 : 1.2, -0.3);

@@ -13,6 +13,8 @@ export type PerformerKind = 'elvis' | 'showgirl' | 'slapper' | 'robot' | 'statue
 export interface TouristRoute {
   pts: Array<[number, number]>;
   prop: TouristProp;
+  /** The height of the ground they walk on (0: the old map's; the true-size map has raised sidewalks). */
+  y?: number;
 }
 export interface PerformerSpot {
   kind: PerformerKind;
@@ -248,7 +250,7 @@ const billGeo = new THREE.BoxGeometry(0.17, 0.004, 0.08);
 let billMat: THREE.MeshStandardMaterial | null = null;
 const billMaterial = (): THREE.MeshStandardMaterial => (billMat ??= new THREE.MeshStandardMaterial({ color: 0x8fc47a, roughness: 0.8 }));
 
-function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.CanvasTexture {
+export function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 160;
@@ -1038,7 +1040,7 @@ export function* peopleSteps(config: CrowdConfig, out: PeopleSet, add: (g: THREE
   for (const [k, r] of config.tourists.entries()) {
     const idx = first + k;
     const built = buildHuman(idx + 3, 'tourist', r.prop);
-    const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, r.y ?? 0, z));
     built.group.position.copy(waypoints[0]);
     add(built.group);
     out.tourists.push({
@@ -1605,6 +1607,7 @@ export class StripCrowdSystem {
       tmpV.y = 0;
       const dist = tmpV.length();
       if (dist < 0.35) {
+        t.mesh.position.y = target.y;
         t.wpIndex = (t.wpIndex + 1) % t.waypoints.length;
         if (t.id % 3 === 0) t.pauseTimer = 1.6 + (t.id % 4);
       } else {
@@ -1628,7 +1631,7 @@ export class StripCrowdSystem {
           t.rightArm.rotation.set(-0.3, 0, -0.07);
           t.rightFore.rotation.x = -1.05;
         }
-        t.mesh.position.y = 0;
+        t.mesh.position.y = target.y;
       }
     }
 

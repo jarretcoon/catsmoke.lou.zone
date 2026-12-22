@@ -180,7 +180,7 @@ function* buildFar(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Genera
   yield 'strat hotel';
 }
 
-/** The closed doors of the entrance: two leaves and a card, `w` wide, facing outwards at angle `a` of the drum. */
+/** A pair of doors of the entrance that stays shut: two leaves and a card that sends you to the open one, `w` wide, facing outwards at angle `a` of the drum. */
 function doors(b: DistrictBuilder, c: Collected, cx: number, cz: number, a: number, w: number): void {
   const paint = (g: Ctx) => {
     g.fillStyle = '#24282e';
@@ -197,7 +197,7 @@ function doors(b: DistrictBuilder, c: Collected, cx: number, cz: number, a: numb
     g.font = 'bold 22px Arial';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText('CLOSED', 128, 42);
+    g.fillText('NEXT DOOR', 128, 42, 104); // (the open one is a few steps south: insideStrat.district.ts)
   };
   const m = mat(b, { map: picture(b, 256, 128, paint), roughness: 0.4 });
   const n: Pt = [Math.cos(a), Math.sin(a)];
