@@ -542,7 +542,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const g = at(q, i);
       if (g === o) return false;
       for (let n = 0; n < g.lights.length; n++)
-        if ((i > head[q] || g.lights[n].s > S[q] + half[q] - 0.35) && opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage) !== 'g' && !goes[q]) return true;
+        if ((i > head[q] || g.lights[n].s > S[q] + half[q] - 0.35) && lampNow[g.lights[n].phase * 5 + g.lights[n].stage] !== 'g' && !goes[q]) return true;
     }
     return false;
   };
@@ -558,6 +558,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   /** The way through a junction that starts at ring position `i`: is it free, and is there room behind it? 0 yes, 1 a car is in the way, 2 no room. */
+  /** What every light shows in this step: by phase and stage. */
+  const lampNow: ('g' | 'y' | 'r')[] = new Array(10).fill('r');
+  const readLamps = (): void => {
+    for (let i = 0; i < 10; i++) lampNow[i] = opt.signal(i < 5 ? 0 : 1, sim.now, (i % 5) as 0 | 1 | 2 | 3 | 4);
+  };
   let chainEnd = 0;
   let chainLit = false;
   let chainRoom = false;
@@ -566,7 +571,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     let j = i;
     // its light has changed since it drove past: nobody comes any more
     const l = lamp[c];
-    const last = l !== null && at(c, i).phase === l.phase && opt.signal(l.phase, sim.now, l.stage) !== 'g';
+    const last = l !== null && at(c, i).phase === l.phase && lampNow[l.phase * 5 + l.stage] !== 'g';
     let clash = false;
     chainLit = chainGives = false;
     let room = Infinity;
@@ -595,7 +600,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         // it can wait here: is there room for it and for those already on their way?
         const r1 = g.rear;
         const l = g.lights.length ? g.lights[g.lights.length - 1] : null;
-        const flows = !l || ((r1 < 0 || v[r1 % CAP] > 4) && opt.signal(l.phase, sim.now, l.stage) === 'g' && opt.signal(l.phase, sim.now + 3 + (past + g.len) / Math.max(5, v[c]), l.stage) === 'g');
+        const flows = !l || ((r1 < 0 || v[r1 % CAP] > 4) && lampNow[l.phase * 5 + l.stage] === 'g' && opt.signal(l.phase, sim.now + 3 + (past + g.len) / Math.max(5, v[c]), l.stage) === 'g');
         if (room === Infinity) room = past + g.len + 1e3;
         if (!flows) {
           // whoever is on it may have to stop at its end: then they stand nose to tail from there
@@ -622,8 +627,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
   /** A stretch of a car or two between two lines of one junction, on the same green: nobody plans to stop on it. */
   const through = (g: Seg, from: Seg): boolean => g.len < 20 && g.lights.length > 0 && from.phase >= 0 && g.lights[g.lights.length - 1].phase === from.phase;
-  /** Would a car whose nose is `d` metres before the end of its stretch `i` find the next line of the same junction red? */
-  const late = (c: number, i: number, d: number, w: number, phase: number): boolean => {
+  const ahd = { d: 0.5, w: 0.5 }; // numbers handed over here are not wrapped up for the garbage collector
+  /** Would a car whose nose is `ahd.d` metres before the end of its stretch `i`, at `ahd.w`, find the next line of the same junction red? */
+  const late = (c: number, i: number, phase: number): boolean => {
+    let d = ahd.d;
+    const w = ahd.w;
     for (let j = i + 1; j < end[c] && d < 75; j++) {
       const g = at(c, j);
       if (!g.link && g.len >= 20) return false;
@@ -786,10 +794,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let n = 0; n < g.lights.length; n++) {
         const to = d + g.lights[n].s;
         if (to < -0.35) continue;
-        let now = opt.signal(g.lights[n].phase, sim.now, g.lights[n].stage);
+        let now = lampNow[g.lights[n].phase * 5 + g.lights[n].stage];
         lamp[c] = g.lights[n];
         // too late for the second line of the same junction: it stops at the first one, not between the two in everybody's way
-        if (now === 'g' && !goes[c] && late(c, i, to + g.len - g.lights[n].s, w, g.lights[n].phase)) now = 'y';
+        if (now === 'g' && !goes[c]) {
+          ahd.d = to + g.len - g.lights[n].s;
+          ahd.w = w;
+          if (late(c, i, g.lights[n].phase)) now = 'y';
+        }
         lit = to;
         litAt = i;
         if (now === 'g') goes[c] = 0;
@@ -1388,6 +1400,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       camZ = z;
       if (listV !== net.version || !((x - listX) ** 2 + (z - listZ) ** 2 < 900)) listRoads(x, z);
       readObstacles();
+      readLamps();
       for (let c = 0; c < CAP; c++) if (state[c] === 1) drive(c);
       // who is far off, or has been stuck out of sight for a minute, goes
       const out = (opt.radius + 40) ** 2;
