@@ -10,6 +10,7 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { WYNN_OSM } from './heroWynnMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spans, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-wynn';
 const BOUNDS = { minX: 400, maxX: 940, minZ: -1700, maxZ: -1140 };
@@ -203,6 +204,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the resort, before it exists
   registry.add({

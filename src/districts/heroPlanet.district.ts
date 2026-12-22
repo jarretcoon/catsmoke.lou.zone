@@ -11,6 +11,7 @@ import type { Glow } from './heroParisKit.ts';
 import { CORNER, GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
 import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, shopfront, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { clearing } from './laneClear.ts';
 
 const MALL_H = 20;
 const TOWER_H = 122;
@@ -216,6 +217,7 @@ function* back(b: DistrictBuilder, glow: Glow): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Planet Hollywood district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   return raiseDistrict(registry, {
     id: 'hero-planet',
     zone: 'Planet Hollywood',
