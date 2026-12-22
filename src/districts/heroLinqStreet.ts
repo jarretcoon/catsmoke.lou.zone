@@ -135,7 +135,7 @@ const NAMES: [string, 'north' | 'south', number, number, number, string, string,
   ['TILTED KILT', 'north', 140, 11, 2, '#f0ead8', '#ffd890', '#20262c'],
   ['ICEBAR', 'south', 150, 8, 2.2, '#dff4ff', '#60d0ff', '#10305a'],
   ["VIRGIL'S BBQ", 'south', 235, 2.6, 9, '#ffffff', '#ffffff', '#b02c22'],
-  ['IN-N-OUT BURGER', 'north', 262, 13, 2, '#e8212c', '#ff5050', '#f4f0e4'],
+  ['IN-N-OUT BURGER', 'south', 243.7, 12, 2, '#e8212c', '#ff5050', '#f4f0e4'],
   ['BROOKLYN BOWL', 'south', 305, 16, 3, '#f6e6b4', '#ffd050', '#1c1c20'],
   ['I LOVE SUGAR', 'north', 335, 11, 2, '#ffffff', '#ff60b0', '#a8206c'],
 ];

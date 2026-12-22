@@ -23,7 +23,7 @@ import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 import { medianLawns, medianPalms, withoutPolesIn } from './s1Median.ts';
-import { plantLightPools } from './s1Pools.ts';
+import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
@@ -144,7 +144,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   for (const m of furn.meshes) b.add(m);
   for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
   for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
-  plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
+  plantLightPools(b, furn.pools, ROAD_POOL);
   b.every((_dt, t) => furn.update(t));
   yield 'furniture';
 
