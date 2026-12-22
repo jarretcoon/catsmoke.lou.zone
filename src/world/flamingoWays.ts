@@ -89,12 +89,5 @@ export function promenadeGate(b: WorldBuilder): void {
   f.draw((k) => {
     for (let i = 0; i < 11; i++) k.at(105.8 + (i % 2 ? 1.66 : -1.66), 0, -270 + i * 3.9, i % 2 ? -Math.PI / 2 : Math.PI / 2, () => frames(k, [(i * 7) % 4 ? 0 : 0.2], 0, 1, i));
   });
-  // and a rail of painted reeds along both walls
-  f.draw((k) => {
-    for (let z = -272.6; z < -229; z += 0.55) {
-      const h = 0.7 + ((Math.round(z * 20) * 37) % 11) * 0.09;
-      for (const s of [-1, 1]) k.box(vcMat(0.8), [0x5f8f4a, 0x7aa85c, 0x4c7a40][Math.abs(Math.round(z * 2)) % 3], 105.8 + s * 1.67, h / 2 + 0.1, z, 0.03, h, 0.1, 0, (h - 1) * 0.12);
-    }
-  });
   f.finish('flamingo-promenade-way', gateOf(103.7, 107.9, -276.5, -228.1, 4.6, [{ side: 'north', at: 105.8, width: 9 }, { side: 'south', at: 105.8, width: 5 }]));
 }

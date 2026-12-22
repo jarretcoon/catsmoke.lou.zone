@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { FIXTURE, FIXTURE_ORIGIN, FLAT, ROOT, buildDistrict, chunkOf, fixtureChunks, fixtureDistrict, hashOf, poisoned, sha, shuffled, synth, way } from './lib/roadgen-lib.mjs';
+import { CURVE_DEV_M } from '../../src/world/roadgen/curve.ts';
 
 const GOLDEN = path.join(FIXTURE, 'expected.sha256');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -129,7 +130,8 @@ test('B6 ids come from data: way/<id>, way/<id>#<k> (k = first original node of 
         const dx = b[0] - a[0], dz = b[1] - a[1];
         const l2 = dx * dx + dz * dz;
         const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((first[0] - a[0]) * dx + (first[2] - a[1]) * dz) / l2));
-        assert.ok(Math.hypot(first[0] - (a[0] + dx * t), first[2] - (a[1] + dz * t)) < 0.01, `${id}: the piece does not start where node ${k} says`);
+        // a rounded bend leaves the mapped line by up to CURVE_DEV_M
+        assert.ok(Math.hypot(first[0] - (a[0] + dx * t), first[2] - (a[1] + dz * t)) < CURVE_DEV_M + 0.01, `${id}: the piece does not start where node ${k} says`);
       }
     }
   }

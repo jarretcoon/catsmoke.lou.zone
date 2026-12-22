@@ -8,6 +8,7 @@ import { RIDESHARE_SPOTS, spotSign, WAYMO_UPSTREAM, type RideshareSpot } from '.
 import { crosswalkPhase, CROSSWALKS, flamingoPhase, STRIP, tropicanaPhase, type TrafficCar } from './world/strip';
 import { buildRideshareCar, buildZoox, type RideBrand, type RideModel } from './world/vehicles';
 import { isRealMap } from './realMap/places.ts';
+import { installRealRides } from './realMap/realRides';
 
 /*
  * Rideshare on the Strip: Waymos (driverless, lidar spinning, careful) and Uber cars in the traffic, which
@@ -414,8 +415,8 @@ interface Job {
 const UP = new THREE.Vector3(0, 1, 0);
 
 export function installRideshare(h: RideshareHooks): RideshareApi {
-  // its lanes, pickups and stops are the old Boulevard's: no cars in `?map=real` (the phone's Rides app says nobody answers)
-  if (isRealMap(location.search)) return { update: () => {}, reset: () => {} };
+  // its lanes, pickups and stops are the old Boulevard's: on the true-size map the cars drive in its own traffic
+  if (isRealMap(location.search)) return installRealRides(h, DRIVERS, WAYMO_LINES);
   const { world, camera, cat } = h;
   const scene = h.scene;
   /** Cars that dropped a rider (or a cancelled pickup) and are easing back into traffic. */

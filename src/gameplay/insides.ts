@@ -150,8 +150,8 @@ export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6
 
 /** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
 export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
-  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
-  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
+  [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
 ]);
 
@@ -469,6 +469,16 @@ export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100
 ]);
 
 /** Every inside, one a line. */
+/**
+ * Via Bellagio: the real arcade runs west from the corner of Flamingo Road along the north shore, in the hotel's low building (11 m; its east wall there is
+ * x -65, z 70 to 77). The old one fits as it is, its Strip door in that wall; the roof opens over its glass vault, so the sky shows as in the real one.
+ */
+export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 116.2], to: [-64.97, 73.5] }), [
+  [-124.65, -24.4, 110.35, 122.05, -0.3, 11.6],
+  [-24.45, -23.9, 113.4, 119, 0.02, 4.4], // the doorway
+  [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
@@ -515,4 +525,5 @@ export const INSIDES: readonly InsideRow[] = [
   PARIS,
   HORSESHOE,
   GRAND_BAZAAR,
+  VIA_BELLAGIO,
 ];
