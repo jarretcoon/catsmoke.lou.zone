@@ -493,7 +493,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         }
       const r = g.rear;
       if (r >= 0 && r % CAP !== c && room === Infinity) room = past + S[r] - halfOf(r) + (v[r % CAP] * v[r % CAP]) / 7;
-      if (!g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear) {
+      if (!g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear && !(j < end[c] - 2 && through(g, at(c, i)))) {
         // it can wait here: is there room for it and for those already on their way?
         const r1 = g.rear;
         const l = g.lights.length ? g.lights[g.lights.length - 1] : null;
@@ -510,6 +510,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         room -= others * 7.2;
         break;
       }
+      // a light of the same green on the way through: it has to make that one too
+      if (!g.link && g.lights.length) {
+        const m = g.lights[g.lights.length - 1];
+        if (opt.signal(m.phase, sim.now + 1 + (past + g.len) / Math.max(8, v[c]), m.stage) !== 'g') clash = true;
+      }
       past += g.len;
     }
     chainEnd = Math.min(j, end[c] - 1);
@@ -517,6 +522,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (clash) return 1;
     return chainRoom ? 0 : 2;
   };
+  /** A stretch of a car or two between two lines of one junction, on the same green: nobody plans to stop on it. */
+  const through = (g: Seg, from: Seg): boolean => g.len < 20 && g.lights.length > 0 && from.phase >= 0 && g.lights[g.lights.length - 1].phase === from.phase;
   const grant = (c: number, i: number): void => {
     for (let j = i; j <= chainEnd; j++) {
       const k = c * RING + (j & MASK);
@@ -714,7 +721,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
               unclaim(c);
               claimT[c] = sim.now + 5;
             }
-            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 80 ? 2 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
+            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 60 ? 1 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
               let other = false;
               for (let j = i; j <= chainEnd && !other; j++) {
                 const q = at(c, j);
