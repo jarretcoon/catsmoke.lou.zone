@@ -139,7 +139,7 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
     }
   }
   // columns stand clear of Koval Lane and of the garage
-  for (const [x, z] of [[758, -806], [793, -808], [822, -811], [848, -797], [868, -769]]) {
+  for (const [x, z] of [[758, -806], [785, -807], [822, -811], [848, -797], [868, -769]]) {
     shell.add(new THREE.BoxGeometry(1.3, 8, 1.3), x, y0 + 4, z);
     b.collider(x - 0.65, x + 0.65, z - 0.65, z + 0.65, y0, y0 + 8, true);
   }

@@ -197,29 +197,29 @@ export function* venice(b: DistrictBuilder, y0: number): Generator<string, void,
 
   // the two columns of the Piazzetta, a lion on one and a saint on the other
   const pink = new Pile();
-  for (const [z, saint] of [[-752, true], [-772, false]] as const) {
-    pink.add(new THREE.CylinderGeometry(0.85, 1.05, 16, 12), 104, y0 + 9.5, z);
-    t.stone.add(new THREE.BoxGeometry(3.4, 1.5, 3.4), 104, y0 + 0.75, z);
-    t.stone.add(new THREE.BoxGeometry(2.8, 1.4, 2.8), 104, y0 + 18.2, z);
-    if (saint) statue(t.stone, 104, y0 + 18.9, z, 3.6);
+  for (const [z, saint] of [[-752, true], [-772, false]] as const) { // (the Boulevard is just west)
+    pink.add(new THREE.CylinderGeometry(0.85, 1.05, 16, 12), 115, y0 + 9.5, z);
+    t.stone.add(new THREE.BoxGeometry(3.4, 1.5, 3.4), 115, y0 + 0.75, z);
+    t.stone.add(new THREE.BoxGeometry(2.8, 1.4, 2.8), 115, y0 + 18.2, z);
+    if (saint) statue(t.stone, 115, y0 + 18.9, z, 3.6);
     else {
       const lion = new THREE.SphereGeometry(0.9, 10, 8);
       lion.scale(1.8, 0.9, 0.8);
-      t.gold.add(lion, 104, y0 + 19.9, z);
-      t.gold.add(new THREE.SphereGeometry(0.7, 10, 8), 102.6, y0 + 20.7, z);
+      t.gold.add(lion, 115, y0 + 19.9, z);
+      t.gold.add(new THREE.SphereGeometry(0.7, 10, 8), 113.6, y0 + 20.7, z);
     }
-    b.collider(102.3, 105.7, z - 1.7, z + 1.7, y0, y0 + 17, true);
+    b.collider(113.3, 116.7, z - 1.7, z + 1.7, y0, y0 + 17, true);
   }
   pink.mesh(b, solid(b, 0xc99a8a, 0.6), true);
 
   // the Library's white front south of the Campanile, statues along its roof
   const library = VENETIAN_OSM['way/33996627'];
-  for (let x = 86; x <= 152; x += 6.6) {
+  for (let x = 93; x <= 152; x += 6.6) {
     statue(t.stone, x, y0 + 17.2, -718.5, 2.6);
     t.column(x, y0, -720, 15, 0.55);
     b.collider(x - 0.6, x + 0.6, -720.6, -719.4, y0, y0 + 15, true);
   }
-  t.stone.add(new THREE.BoxGeometry(69, 1.6, 2.6), 119, y0 + 16, -719.4);
+  t.stone.add(new THREE.BoxGeometry(62, 1.6, 2.6), 122.5, y0 + 16, -719.4);
   t.cornice(library, y0 + 16.6, 0.8, 1.2);
 
   // the porte-cochere roof on its posts
@@ -250,7 +250,8 @@ export function* venice(b: DistrictBuilder, y0: number): Generator<string, void,
   bands.mesh(b, solid(b, 0x9c2f2a, 0.8));
   t.mesh();
   const line: Pt[] = [];
-  for (let z = -900; z <= -786; z += 9) line.push([96 + b.rand() * 3, z + b.rand() * 3]);
+  // along the Boulevard's east kerb, which runs from x 150 at z -860 to x 105 at z -760 (the map's lanes)
+  for (let z = -900; z <= -786; z += 9) line.push([105.4 + (-760 - z) * 0.447 + 4 + b.rand() * 3, z + b.rand() * 3]);
   palms(b, line, y0);
   yield 'canal';
 }
