@@ -1539,6 +1539,7 @@ function deuceAutoBoard(): void {
     if (!onRoof && !arrived) return;
     const ride = world.rideables.find((r) => r.id === `deuce-${i}`);
     if (!ride) return;
+    endRagdoll(); // as getting into a car does: a flop left running lies sprawled across the seat
     riding = ride;
     waitingStop = null;
     S.stats.deuceRides += 1;
@@ -1569,6 +1570,7 @@ function exitRide(msg?: string): void {
 
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
 function takeSeat(r: Rideable): void {
+  endRagdoll();
   riding = r;
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
@@ -1690,6 +1692,9 @@ function toggleRide(): void {
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
   if (r.casual) return takeSeat(r);
+  // [G] while he is flopped (a [Z] flop, a knock from a car) gets him up and aboard, as it does into a car (enterCar): the flop outranks the
+  // ride in the animation, so it ran on in the back seat with him stretched out through the side of the car
+  endRagdoll();
   riding = r;
   r.onBoard?.();
   catVelocity.set(0, 0, 0);
@@ -3191,6 +3196,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Dev-only: what `?loader=core` built before Ready (null without the flag): the core districts with their distances, how long, whether it timed out. */
     coreReport: () => coreReport,
     crowd,
+    /** Check and dev builds: true while a flop or a knock still has him (the Game check's "Lou inside" asks after he boards). */
+    flopped: () => rag.active,
     /** Dev-only: the wanted level (crime(n) raises the heat; the chase vehicles are cars in world.trafficVehicles). */
     wanted,
     /** Dev-only: the lights on the car Lou drives (`enabled = false` puts the car back as it was, for before and after shots). */
