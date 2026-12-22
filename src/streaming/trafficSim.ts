@@ -1101,7 +1101,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     stuck[c] = nv < 0.2 ? stuck[c] + dt : 0;
     if (offT[c] < 1) {
       // sideways only as it rolls
-      const run = dodge[c] || !on[c + CAP] ? 9 : Math.max(9, nv * 2.4);
+      const run = dodge[c] ? 9 : Math.max(9, nv * 2.4); // (the same to the very end, or it snaps straight at the last foot)
       offT[c] = Math.min(1, offT[c] + go / run);
       const f = offT[c] * offT[c] * (3 - 2 * offT[c]);
       off[c] = offFrom[c] + (dodge[c] - offFrom[c]) * f;
@@ -1637,7 +1637,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       out.y = (fy + py) / 2;
       out.pitch = Math.atan2(fy - py, l);
       if (offT[c] < 1) {
-        const run = dodge[c] || !on[c + CAP] ? 9 : Math.max(9, v[c] * 2.4);
+        const run = dodge[c] ? 9 : Math.max(9, v[c] * 2.4);
         yaw -= Math.atan(((dodge[c] - offFrom[c]) * 6 * offT[c] * (1 - offT[c])) / run);
       }
       out.yaw = yaw;

@@ -324,3 +324,61 @@ test('T13 a turn on green gets its turn beside a slip road that feeds the same l
   assert.ok(r.longest < 200, `somebody stood ${r.longest.toFixed(0)} s`);
   assert.deepEqual(r.reds, []);
 });
+
+test('T14 every driver in a way of his own: queues do not stand at one distance, and no car snaps round at the end of a lane change', () => {
+  const [x, z] = [3, -180];
+  const sim = makeSim(netRound(x, z, 700), { seed: 1, cap: 420, radius: 420 });
+  sim.fill(x, z, 100);
+  const yaw = new Float64Array(sim.cap).fill(NaN);
+  const born = new Float64Array(sim.cap);
+  const gaps = [];
+  let changes = 0;
+  const snaps = [];
+  for (let i = 0; i < 30 * 100; i++) {
+    sim.step(x, z);
+    for (const c of driving(sim)) {
+      const p = at(sim, c);
+      const g = sim.segOf(c);
+      if (born[c] === sim.born[c] && !g.link && !g.inner && sim.v[c] > 8 && sim.peek(c).t < 1) {
+        changes++;
+        const turned = Math.abs(Math.atan2(Math.sin(p.yaw - yaw[c]), Math.cos(p.yaw - yaw[c])));
+        if (turned > 0.12) snaps.push(`${g.id} ${turned.toFixed(2)}`);
+      }
+      yaw[c] = p.yaw;
+      born[c] = sim.born[c];
+    }
+    for (let c = 0; c < sim.cap; c++) if (sim.state[c] !== 1) yaw[c] = NaN;
+    if (i % 300 !== 299) continue;
+    const by = new Map();
+    for (const c of driving(sim)) if (sim.v[c] < 0.05 && !sim.segOf(c).link) by.set(sim.segOf(c), [...(by.get(sim.segOf(c)) ?? []), c]);
+    for (const row of by.values()) {
+      row.sort((a, b) => sim.sOf(a) - sim.sOf(b));
+      for (let n = 1; n < row.length; n++) gaps.push(sim.sOf(row[n]) - sim.sOf(row[n - 1]) - sim.half[row[n]] - sim.half[row[n - 1]]);
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  const near = gaps.filter((g) => g < 6);
+  assert.ok(near.length > 40, `only ${near.length} gaps seen`);
+  const [lo, hi] = [near[Math.floor(near.length * 0.1)], near[Math.floor(near.length * 0.9)]];
+  assert.ok(lo > 1.2 && hi - lo > 0.7, `gaps from ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
+  assert.ok(changes > 200, `only ${changes} frames of lane changes`);
+  assert.deepEqual(snaps, []);
+});
+
+test('T15 a lane with a left arrow only turns left where the cars that go straight have a lane of their own', () => {
+  const net = createLaneNet();
+  for (const t of trafficTiles()) net.add(graphOf(t));
+  let arrows = 0;
+  const bad = [];
+  const segs = [...net.tiles.values()].flatMap((t) => t.segs);
+  // who else drives straight into a lane
+  const straight = new Map();
+  for (const g of segs) if (g.link && g.turn === 0 && g.next[0]) straight.set(g.next[0], (straight.get(g.next[0]) ?? 0) + 1);
+  for (const g of segs) {
+    if (g.link || !g.lights.some((l) => l.stage % 2) || !g.next.some((n) => n.turn < 0)) continue;
+    arrows++;
+    for (const n of g.next) if (n.turn === 0 && n.next[0]?.alive && straight.get(n.next[0]) > 1) bad.push(`${n.id}`);
+  }
+  assert.ok(arrows > 100, `only ${arrows} arrow lanes`);
+  assert.ok(bad.length <= 1, bad.join(' ')); // (one lane has two lights in a row, and its arrow is not the last)
+});
