@@ -10,6 +10,7 @@ import { buildCoaster } from './heroNynyCoaster.ts';
 import { buildStreet, garageSign } from './heroNynyStreet.ts';
 import { buildTowers } from './heroNynyTowers.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds } from './ledBoards.ts';
 
 const ID = 'hero-nyny';
 const BOUNDS = { minX: -395, maxX: -50, minZ: 1288, maxZ: 1545 };
@@ -26,6 +27,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield 'liberty';
   yield* buildCoaster(b, y0);
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -37,7 +39,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 210000, geometryMB: 8, canvasMB: 17 }, // measured: 200,619 vertices, 7.6 MB, 16.8 MB of painted canvas
+    estimate: { vertices: 210000, geometryMB: 8, canvasMB: 19 }, // measured: 108,642 vertices, 4.3 MB, 18.9 MB of painted canvas
     build,
   });
   return [ID];

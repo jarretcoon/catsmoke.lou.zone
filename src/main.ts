@@ -3047,7 +3047,7 @@ function step(now: number, render = true): void {
   emberLight.color.setHex(useVape ? 0x35e6ff : 0xff8a3c);
   emberLight.intensity = cigActive ? 0.16 * flicker * (isPuffing ? 2.0 : 1) : useVape && isPuffing ? 0.5 : 0;
   if (cigEmberMat) cigEmberMat.emissiveIntensity = cigActive ? 5 * flicker * (isPuffing ? 2.4 : 1) : 0;
-  smokeSystem.update(dt, tipPos, catVelocity, cigActive, isPuffing);
+  smokeSystem.update(dt, tipPos, catVelocity, cigActive, isPuffing, tmpV.set(Math.sin(catYaw), 0, Math.cos(catYaw)));
   if (Math.random() < dt * 4.5) {
     for (const t of crowd.tourists) {
       if (t.hasCig && !t.cigStolen && t.cigMesh && t.mesh.visible && t.mesh.position.distanceTo(catHolder.position) < 28) {
