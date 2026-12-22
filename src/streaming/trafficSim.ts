@@ -595,7 +595,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     chainLit = chainGives = false;
     let room = Infinity;
     let past = 0;
-    const need = half[c] * 2 + 1.6;
+    let need = half[c] * 2 + 1.6;
     for (; j < end[c]; j++) {
       const g = at(c, j);
       const k = c * RING + (j & MASK);
@@ -635,6 +635,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         room -= past + g.clear;
         const others = flags[k] & INBOUND ? g.inbound - (c >= BUS0 ? 2 : 1) : g.inbound;
         room -= others * 7.2;
+        // a short piece before the next light, and nobody on it: it fits if it is no longer than the piece
+        if (r1 < 0 && others <= 0 && !chainLit) need -= 1.6;
         break;
       }
       // a light of the same green on the way through: it has to make that one too
@@ -882,11 +884,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
           if (w < 1 && stop < 4) {
             wait[c] += dt;
             // (those already on their way when it asked still drive over the place it wants: that is no reason to give up its turn)
-            if (claims[c] && ((!chainRoom && sim.now > claimT[c] + 4) || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
+            if (claims[c] && ((!chainRoom && stuck[c] < 40 && sim.now > claimT[c] + 4) || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
               unclaim(c);
               claimT[c] = sim.now + 5;
             }
-            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 60 ? 1 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
+            // (a bus needs a gap twice as long as the cars that keep filling it: after a while it asks for the way before there is room)
+            if ((blocked === 1 && chainRoom || stuck[c] >= 40 && !chainLit) && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 60 ? 1 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
               let other = false;
               for (let j = i; j <= chainEnd && !other; j++) {
                 const q = at(c, j);
