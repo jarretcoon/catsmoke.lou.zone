@@ -629,9 +629,11 @@ function cat(r: Room, x: number, z: number): void {
 export function buildStripShop(b: WorldBuilder, plan: ShopRoom, look: Look): void {
   const r = new Room(b, plan, look);
   r.shell();
-  r.sign('name', r.deep - 0.02, plan.h - 0.95, 0, Math.min(5.6, r.half * 1.5), Math.min(5.6, r.half * 1.5) / 4, BACK);
+  const name = Math.min(5.6, r.half * 1.5);
+  const under = plan.h - 0.35 - name * 0.14; // (the letters fill about half of their picture)
+  r.sign('name', r.deep - 0.02, Math.min(under, plan.h - 0.74), 0, name, name / 4, BACK);
   look.furnish(r);
   // on the wall under the name: hung over the till, its rods would run across the name
-  r.sign('till', r.deep - 0.02, 2.35, 0, 2, 0.5, BACK);
+  r.sign('till', r.deep - 0.02, Math.min(2.5, plan.h - 1.43), 0, 2, 0.5, BACK);
   r.finish();
 }
