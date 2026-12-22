@@ -7,7 +7,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import '../world/realShopCatalogs';
 import { lid, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
-import { DECK, ORIGIN, PODIUM, ROADS, STARBUCKS, WHATABURGER } from './heroWaldorfPlan.ts';
+import { DECK, ORIGIN, PODIUM, ROADS, STARBUCKS } from './heroWaldorfPlan.ts';
 import { clearing } from './laneClear.ts';
 import { HEAVY, SANS, Sheet, boards, fill, glass, panels, shop, type } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
@@ -123,7 +123,6 @@ function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield* street.build(0.04, 0.85, { roughness: 0.3, metalness: 0.08 });
   yield* signs.build(0.3, 0.8, { alphaTest: 0.5, roughness: 0.5 });
   shop(b, ORIGIN, ...STARBUCKS, 'Starbucks', 'a tall one for a small cat', 'tv-starbucks');
-  shop(b, ORIGIN, ...WHATABURGER, 'Whataburger', 'upstairs, all night: the big orange burger', 'street-whataburger');
   b.building(X(-90), Z(966), 38, 60, '#a9a59c', 'Waldorf Astoria');
   yield 'waldorf screen';
 }

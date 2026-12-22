@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { realMapProblems, realMapTotal } from './check-report.mjs';
+import { realMapProblems, realMapScoreboard, realMapTotal } from './check-report.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -31,6 +31,7 @@ try {
   const counts = await page.evaluate(() => window.__game.realMapCounts());
   for (const [id, c] of Object.entries(counts.places)) console.log(`${id}: ${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   console.log(`whole map: ${Object.entries(realMapTotal(counts.places)).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+  console.log(realMapScoreboard(counts.places).join('\n'));
   for (const d of counts.dead) console.log(`looks usable and does not work: ${d.kind} in ${d.place} at (${d.at.join(', ')})`);
   if (process.argv.includes('--write')) {
     fs.writeFileSync(FILE, JSON.stringify({ note: 'What the true-size map has so far, per place (src/gameplay/parity.ts). The check fails when the whole map has less of anything Lou can use, or more that looks usable and is not. Written by node scripts/real-map-counts.mjs --write.', places: counts.places }, null, 2) + '\n');

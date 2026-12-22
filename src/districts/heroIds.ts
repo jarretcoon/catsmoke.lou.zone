@@ -173,4 +173,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/61239326', 'way/543423255',
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
+  // two footbridge lift shafts OpenStreetMap also maps as little buildings (stripBridges draws the lifts)
+  'way/1421481079', 'way/1421481101',
 ]);

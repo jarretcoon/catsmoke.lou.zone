@@ -54,11 +54,27 @@ async function walk(w) {
   /** Whether it comes true within a few seconds (a busy machine draws few frames). */
   const soon = (fn, of) => page.waitForFunction(fn, of, { timeout: 8000, polling: 100 }).then(() => true, () => false);
   const put = (x, z) => page.evaluate(([a, b]) => window.__game.catHolder.position.set(a, 0.1, b), [x, z]);
+  // what is within 60 m of his way: other places load and unload around it, and are not this one's
+  const xs = [w.from, ...w.path].map((q) => q[0]);
+  const zs = [w.from, ...w.path].map((q) => q[1]);
+  const about = [Math.min(...xs) - 60, Math.max(...xs) + 60, Math.min(...zs) - 60, Math.max(...zs) + 60];
   const count = () =>
-    page.evaluate(() => {
-      const { world: g, crowd, stools } = window.__game;
-      return { shops: g.shopSpots.length, games: g.gamblingSpots.length, seats: g.seats.length, rides: g.rideables.length, packs: g.cigPickups.length, people: crowd.tourists.length, guards: crowd.guards.length, stools: stools().length };
-    });
+    page.evaluate(([x0, x1, z0, z1]) => {
+      const { world: g, crowd, stools, catHolder } = window.__game;
+      const at = (o) => o.waypoints?.[0] ?? o.boardPoint?.(catHolder.position.clone()) ?? o.position ?? o;
+      const here = (list) => list.map(at).filter((q) => q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1).length;
+      return { shops: here(g.shopSpots), games: here(g.gamblingSpots), seats: here(g.seats), rides: here(g.rideables), packs: here(g.cigPickups), people: here(crowd.tourists), guards: here(crowd.guards), stools: here(stools()) };
+    }, about);
+  /** Until nothing has loaded or unloaded for a second and a half. */
+  const settle = async () => {
+    let last = '';
+    for (let same = 0; same < 6; ) {
+      const now = await page.evaluate(() => { const s = window.__game.world.streaming.stats().loader; return `${s.steps}/${s.loads}/${s.unloads}`; });
+      same = now === last ? same + 1 : 0;
+      last = now;
+      await page.waitForTimeout(250);
+    }
+  };
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
     let last = null;
@@ -106,7 +122,7 @@ async function walk(w) {
   const near = async () => {
     await put(...w.from);
     await until(w.id, 'loaded');
-    await page.waitForTimeout(1500);
+    await settle();
   };
   await near();
   const first = await count();
@@ -127,7 +143,7 @@ async function walk(w) {
       await shoot('3-sitting');
     }
     await page.keyboard.press('KeyF');
-    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : '#casino-dialog');
+    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
     const had = await cash();
     if (w.play) {
       if (!(await page.evaluate(() => document.querySelector('#casino-dialog').open))) bad('F did not open a game');
@@ -143,6 +159,39 @@ async function walk(w) {
         console.log(`  ${w.id}: played ${w.play}: "${said.trim()}", $${had} to $${await cash()}`);
       }
     }
+    if (w.eat) {
+      // the whole visit: order, go away while it cooks (the place unloads), come back, take it, find a table, eat
+      const food = () => page.evaluate(() => window.__game.restaurants.cat.state);
+      const is = (s, ms = 60000) => page.waitForFunction((v) => window.__game.restaurants.cat.state === v, s, { timeout: ms, polling: 100 }).then(() => true, () => false);
+      await page.locator('.food-dialog [data-food]').first().click({ timeout: 30000 }).catch(() => bad('no menu at the counter'));
+      const paid = await cash();
+      if (!((await food()) === 'ordered' && paid < had)) bad(`he could not order (${await food()}, $${had} to $${paid})`);
+      await put(...far);
+      await until(w.id, 'unloaded');
+      if (!(await is('ready'))) bad('his number never came while he was away');
+      await near();
+      if ((await food()) !== 'ready') bad(`his order was lost when the place unloaded (${await food()})`);
+      for (const [x, z] of w.path) await go(x, z);
+      for (const [x, z] of w.eat.pickup) await go(x, z, 0.4);
+      await page.keyboard.press('KeyF');
+      if (!(await is('carrying', 8000))) bad('he could not take his order');
+      await shoot('4a-carrying');
+      // to a table, and F until one there is free
+      for (const [x, z] of w.eat.table) await go(x, z, 0.4);
+      for (let tries = 0; tries < 120 && (await food()) === 'carrying'; tries++) {
+        await page.keyboard.press('KeyF');
+        await page.waitForTimeout(500);
+      }
+      if ((await food()) !== 'eating') bad(`no table for him (${await food()})`);
+      else {
+        await shoot('4b-eating');
+        const eaten = await page.evaluate(() => window.__game.state().stats.burgersEaten);
+        await page.waitForFunction(() => window.__game.restaurants.cat.state !== 'eating', null, { timeout: 60000, polling: 100 });
+        const now = await page.evaluate(() => window.__game.state().stats.burgersEaten);
+        console.log(`  ${w.id}: ordered for $${had - paid}, his number came while he was away, ${now > eaten ? 'ate at a table' : 'was thrown off his table (it happens there)'}`);
+      }
+      await page.waitForTimeout(1500);
+    }
     if (w.buy) {
       if (!(await page.evaluate(() => document.querySelector('#abc-dialog').open))) bad('F did not open the shop');
       else {
@@ -154,24 +203,23 @@ async function walk(w) {
       }
     }
     await shoot('4-using');
-    await page.keyboard.press('Escape');
+    if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) await page.keyboard.press('Escape'); // (with nothing open it is the pause menu)
     await page.waitForTimeout(500);
     if (w.sit) {
       await page.keyboard.press('KeyG');
       await page.waitForTimeout(1200);
     }
     let out = true;
-    for (const [x, z] of [...w.path.slice(0, -1).reverse(), w.from]) if (out) out = await go(x, z);
+    for (const [x, z] of [...(w.eat ? [] : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
     await page.waitForTimeout(500);
     await shoot('5-out-again');
   }
   await put(...far);
   await until(w.id, 'unloaded');
-  await page.waitForTimeout(500);
+  await settle();
   const gone = await count();
   await near();
   const again = await count();
-  // other places may be loaded near the door too: what this one brought is the difference
   for (const k of Object.keys(first)) if (again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
   if (gone.shops + gone.games + gone.stools >= first.shops + first.games + first.stools) bad(`its shops and games stay when he is gone (${JSON.stringify(gone)})`);
   if ((await state()) !== 'loaded') bad('it did not load again');

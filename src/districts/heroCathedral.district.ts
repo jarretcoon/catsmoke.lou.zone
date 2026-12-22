@@ -145,7 +145,7 @@ function* tent(b: DistrictBuilder): Generator<string> {
   }
   // the east end, plain
   tris(b, metal, [v(E, 0, HALF), v(E, 0, -HALF), v(E, RIDGE, 0)]);
-  yield* sheet.build(0.1, 0.75, { roughness: 0.4 });
+  yield* sheet.build(0.06, 0.34, { roughness: 0.4 });
   // solid in steps, as the tent leans in
   for (let y = 0; y < RIDGE - 2; y += 4) b.collider(W, E, -HALF * (1 - y / RIDGE), HALF * (1 - y / RIDGE), y, y + 4, true);
   yield 'cathedral front';
@@ -197,7 +197,7 @@ function* spire(b: DistrictBuilder, glow: Glow): Generator<string> {
     b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 5, true);
   }
   m.flush(b as unknown as Parameters<Merger['flush']>[0]);
-  b.light(0xffe0b0, 60, 40, W - 8, 5, 0, 0);
+  b.light(0xffe0b0, 24, 40, W - 8, 5, 0, 0);
   yield 'cathedral spire';
 }
 

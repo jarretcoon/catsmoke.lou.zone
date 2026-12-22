@@ -1,10 +1,12 @@
 {
-  "note": "One line per inside of the real-size map (src/gameplay/insides.ts): Lou walks it with real keys, does one thing there and walks out again. from: outside, facing the door. path: the points he walks, the last one where he uses something. play: slots, roulette, blackjack or craps; buy: the first thing a shop sells that he can pay for. sit: a point next to a seat he tries on the way. Run: node scripts/walk-insides.mjs [id ...] (scripts/walk-insides.mjs says how).",
+  "note": "One line per inside of the real-size map (src/gameplay/insides.ts): Lou walks it with real keys, does one thing there and walks out again. from: outside, facing the door. path: the points he walks, the last one where he uses something. play: slots, roulette, blackjack or craps; buy: the first thing a shop sells that he can pay for. eat: a restaurant, the whole visit (pickup: the way to where his order waits; table: from there to a table by the door). far: how many metres south of from he goes to be out of the way. sit: a point next to a seat he tries on the way. Run: node scripts/walk-insides.mjs [id ...] (scripts/walk-insides.mjs says how).",
   "walks": [
     { "id": "inside-bellagio", "from": [-240, 323.4], "path": [[-262, 321], [-268, 325], [-287, 325], [-294, 319.4], [-299, 319.4], [-306, 321.7], [-315, 321]], "sit": [-315, 321], "play": "slots" },
     { "id": "inside-abc-miracle-mile", "from": [15, 633], "path": [[24.5, 633], [27, 636], [31, 640]], "buy": true },
     { "id": "inside-mms-world", "from": [6.5, 1285.7], "path": [[13, 1285.7], [18, 1285.7], [24, 1284.5], [34.4, 1284.5], [34.4, 1291.6]], "buy": true },
     { "id": "inside-abc-showcase", "from": [6, 1198.6], "path": [[14.4, 1199.3], [17, 1200.4], [20.2, 1200.6]], "buy": true },
-    { "id": "inside-peppermill", "from": [841.2, -2081.1], "path": [[847.5, -2081.1], [848.6, -2082.6], [853, -2081.8], [866.6, -2080.7], [868.8, -2080.2], [870.4, -2084.9], [870.4, -2087.5], [873, -2088.3]], "sit": [868.8, -2080.2], "buy": true }
+    { "id": "inside-peppermill", "from": [841.2, -2081.1], "path": [[847.5, -2081.1], [848.6, -2082.6], [853, -2081.8], [866.6, -2080.7], [868.8, -2080.2], [870.4, -2084.9], [870.4, -2087.5], [873, -2088.3]], "sit": [868.8, -2080.2], "buy": true },
+    { "id": "inside-whataburger", "from": [-67, 967.1], "path": [[-72.6, 967.1], [-76, 966.6], [-79.2, 966.3]], "eat": { "pickup": [], "table": [[-76, 966.8], [-75.4, 970], [-75.4, 973.2], [-74.4, 973.2]] } },
+    { "id": "inside-innout-linq", "far": -260, "from": [243.7, -290], "path": [[244.2, -283.8], [245.3, -281.6], [245.4, -278.9]], "eat": { "pickup": [[242.2, -279.6], [241, -280.2], [239, -280.2], [238.9, -279.2]], "table": [[239, -280.2], [242.2, -280.2], [242.2, -282], [245.2, -281.7]] } }
   ]
 }

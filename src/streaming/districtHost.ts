@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import type { PropDef } from '../chaos';
+import type { RestaurantDef } from '../world/food';
 import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
@@ -65,6 +66,12 @@ export interface GameHooks {
   crowd: { join(p: PeopleSet): void; leave(p: PeopleSet): void };
   /** What Lou can knock over (chaos.ts PropPhysics). Districts in the world before the game attached are already in it (`world.props`). */
   props: { register(defs: PropDef[]): void; unregister(defs: readonly PropDef[]): void };
+}
+
+/** Who works, queues and eats in a restaurant, and Lou's order there (src/restaurants.ts). */
+export interface RestaurantHooks {
+  join(def: RestaurantDef): void;
+  leave(def: RestaurantDef): void;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -132,6 +139,8 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
   attach(gpu: GpuHandle | null): void;
   /** The game's own lists, once they exist: from now on people and props join them with their district and leave with it. */
   attachGame(game: GameHooks): void;
+  /** The restaurants (src/restaurants.ts), once they exist: a district's joins them with it and leaves with it. */
+  attachRestaurants(r: RestaurantHooks): void;
   prepStats(): PrepStats;
   resetPrepStats(): void;
   /** Districts that are in the world right now. */
@@ -186,6 +195,7 @@ const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, l
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
   let game: GameHooks | null = null;
+  let diners: RestaurantHooks | null = null;
   const preps = new WeakMap<DistrictBuilder, Prep>();
   const batched = new WeakMap<DistrictBuilder, FarBatch>();
   let gpu: GpuHandle | null = null;
@@ -410,6 +420,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         game.crowd.join(b.people);
         if (b.props.length) game.props.register(b.props);
       }
+      for (const r of b.restaurants) diners?.join(r);
       o.openings?.()?.mounted(def.id, b);
       const far = preps.get(b)?.far;
       if (far) {
@@ -442,6 +453,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           game.crowd.leave(b.people);
           game.props.unregister(b.props);
         }
+        for (const r of b.restaurants) diners?.leave(r);
         o.openings?.()?.unmounted(def.id, b);
       }
       for (const obj of b.worldObjects) o.scene.remove(obj);
@@ -452,6 +464,10 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     mountedCount: () => mounted.size,
     attach(handle) {
       gpu = handle;
+    },
+    attachRestaurants(r) {
+      diners = r;
+      for (const { b } of mounted.values()) for (const def of b.restaurants) r.join(def);
     },
     attachGame(g) {
       game = g;

@@ -360,8 +360,8 @@ function* works(b: DistrictBuilder, glow: Glow): Generator<string> {
     // going round from the outside every picture reads left to right
     const [p, q] = [at(list[i], FENCE, 0), at(list[i + 1], FENCE, 0)];
     const len = p.distanceTo(q);
-    fence.quad(p, q, q.clone().setY(2.6), p.clone().setY(2.6), u, u + len / 21);
-    u += len / 21;
+    fence.quad(p, q, q.clone().setY(2.6), p.clone().setY(2.6), u, u - len / 21);
+    u -= len / 21;
     const n = Math.ceil(len / 2.4);
     for (let k = 0; k < n; k++) {
       const c = p.clone().lerp(q, (k + 0.5) / n);

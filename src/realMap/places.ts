@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'On the new real-size Strip: go into Bellagio, M&M\'S World, the Peppermill and two ABC Stores. No missions, rides or bus yet.'
+      ? 'You are on the new real-size Strip, still being built. Some casinos, shops and food are open. No missions, rides or bus yet.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
