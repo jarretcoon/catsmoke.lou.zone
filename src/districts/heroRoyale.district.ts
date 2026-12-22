@@ -467,7 +467,10 @@ function* blueHouse(b: DistrictBuilder, glow: Glow): Generator<string> {
   f.shopWindow(m0 + 0.6, m1 - 0.2, 0.1, 3.4, 0.22, { goods: 'counter', room: '#ffcf8a', paint: ['#7a1f3a', '#ffd24a'] });
   f.shopWindow(c0 + 0.6, c0 + 9, 0.05, 3.4, 2.1, { goods: 'counter', door: 0.5, room: '#c77aff', paint: ['#5a1f92', '#f04a8c', '#7aff5a', '#ffd24d'] });
   f.box(c0 + 0.4, c0 + 9.2, 3.35, 3.6, 0, 2.2, k.trim);
-  for (const t of [c0 + 0.4, c0 + 9.1]) f.box(t, t + 0.12, 0, 3.5, 0, 2.15, k.trim);
+  for (const t of [c0 + 0.42, c0 + 9.08]) {
+    f.box(t, t + 0.12, 0, 3.5, 0, 2.08, wall);
+    f.box(t - 0.06, t + 0.18, 0, 3.5, 1.96, 2.16, k.trim);
+  }
   b.collider(...boxOf(f, c0 + 0.6, c0 + 9, 2), 0, 3.5, true);
   shop(b, ORIGIN, ...f.door(cx, 1.6), 'Best Western Plus Casino Royale', 'the lobby: coffee, waffles, a bucket of ice', 'best-western-royale');
   shop(b, ORIGIN, ...f.door(c0 + 4.8, 3), 'Fat Tuesday (Casino Royale)', 'frozen drinks by the yard', 'fat-tuesday', 'bar');
@@ -722,7 +725,7 @@ function* golden(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   poles.build(b, k.dark);
   boards(k.signs, k.screens);
-  yield* k.signs.build(0.3, 1.05, { alphaTest: 0.5, roughness: 0.5 });
+  yield* k.signs.build(0.3, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   yield* k.street.build(0.03, 0.85, { roughness: 0.35, metalness: 0.05 });
   kits.delete(b);
 }

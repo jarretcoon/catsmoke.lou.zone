@@ -406,25 +406,30 @@ function* bottle(b: DistrictBuilder, glow: Glow): Generator<string> {
   // the glass hall under its low arched roof: glass steps down on its north side, SHOWCASE in it, Marshalls under it
   block(b, [[16.5, 1256.85], [49.86, 1256.85], [49.8, 1264], [12.9, 1264.9]], 0, 16, k.teal, 7, 6, k.roof);
   block(b, [[12.85, 1264.9], [49.8, 1264.9], [49.8, 1279.4], [11.4, 1279.4], [11.4, 1268.09], [12.85, 1268.09]], 0, 21.6, k.teal, 7, 6, k.roof);
+  // above the lower step the glass is set back a little and goes on up to the arch, as everywhere under it
+  block(b, [[17.2, 1257.2], [49.8, 1257.2], [49.8, 1264.9], [13.5, 1264.9]], 16, 21.4, k.teal, 7, 6, k.roof);
   const mid = 1273.4;
-  const half = 17.6;
+  const half = 16.8;
+  /** The arch's front edge keeps to the glass below it, half a metre out. */
+  const lip = (zz: number) => X(zz < 1264.9 ? 12.4 + ((1264.9 - zz) / 8.1) * 3.9 : zz < 1284 ? 10.8 : 10.8 + ((zz - 1284) / 7) * 2.4);
   const rise = (zz: number) => 21.9 + 3.6 * Math.sqrt(Math.max(0, 1 - ((zz - mid) / half) ** 2)) - 0.4;
   const n = 14;
   const vault = b.res.geometry(new THREE.BufferGeometry());
   const vp: number[] = [];
   const quad = (a: V3, c: V3, d: V3, e: V3) => vp.push(...a, ...c, ...d, ...a, ...d, ...e);
-  const [vx0, vx1] = [X(10.9), X(36)];
+  const vx1 = X(36);
   for (let i = 0; i < n; i++) {
     const za = mid - half + (2 * half * i) / n;
     const zb = mid - half + (2 * half * (i + 1)) / n;
     const [ya, yb] = [rise(za), rise(zb)];
-    quad([vx0, 21.3, Z(za)], [vx0, 21.3, Z(zb)], [vx0, yb, Z(zb)], [vx0, ya, Z(za)]);
+    const [xa, xb] = [lip(za), lip(zb)];
+    quad([xa, 21.3, Z(za)], [xb, 21.3, Z(zb)], [xb, yb, Z(zb)], [xa, ya, Z(za)]);
     quad([vx1, ya, Z(za)], [vx1, yb, Z(zb)], [vx1, 21.3, Z(zb)], [vx1, 21.3, Z(za)]);
-    quad([vx0, ya, Z(za)], [vx0, yb, Z(zb)], [vx1, yb, Z(zb)], [vx1, ya, Z(za)]);
-    quad([vx0, 21.3, Z(zb)], [vx0, 21.3, Z(za)], [vx1, 21.3, Z(za)], [vx1, 21.3, Z(zb)]);
+    quad([xa, ya, Z(za)], [xb, yb, Z(zb)], [vx1, yb, Z(zb)], [vx1, ya, Z(za)]);
+    quad([xb, 21.3, Z(zb)], [xa, 21.3, Z(za)], [vx1, 21.3, Z(za)], [vx1, 21.3, Z(zb)]);
   }
   for (const [zz, flip] of [[mid - half, false], [mid + half, true]] as const) {
-    const c: V3[] = [[vx1, 21.3, Z(zz)], [vx0, 21.3, Z(zz)], [vx0, rise(zz), Z(zz)], [vx1, rise(zz), Z(zz)]];
+    const c: V3[] = [[vx1, 21.3, Z(zz)], [lip(zz), 21.3, Z(zz)], [lip(zz), rise(zz), Z(zz)], [vx1, rise(zz), Z(zz)]];
     if (flip) c.reverse();
     quad(c[0], c[1], c[2], c[3]);
   }
@@ -686,7 +691,7 @@ function* fronts(b: DistrictBuilder, glow: Glow): Generator<string> {
 
   boards(s, k.screens);
   // two draws for every sign and window on the block
-  yield* s.build(0.32, 1.05, { alphaTest: 0.5, roughness: 0.5 });
+  yield* s.build(0.32, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   yield* k.street.build(0.04, 0.85, { roughness: 0.25, metalness: 0.1 });
   kits.delete(b);
 }

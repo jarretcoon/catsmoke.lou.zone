@@ -129,7 +129,7 @@ export const dennys: Paint = (g, w, h) => {
   g.clearRect(0, 0, w, h);
   const hex = (d: number): [number, number][] => [[w * (0.12 + d * 0.3), h * d], [w * (0.88 - d * 0.3), h * d], [w * (1 - d), h * 0.5], [w * (0.88 - d * 0.3), h * (1 - d)], [w * (0.12 + d * 0.3), h * (1 - d)], [w * d, h * 0.5]];
   poly(g, hex(0), '#c8781a');
-  poly(g, hex(0.04), '#ffc81f');
+  poly(g, hex(0.04), '#e8ac14');
   type(g, 'Denny’s', w / 2, h * 0.5, w * 0.72, h * 0.62, { font: "italic 900 100px 'Arial Black', Arial, sans-serif", color: '#c8141e', edge: '#ffe58a', edgeW: 0.06 });
 };
 export const dennysBand: Paint = (g, w, h) => {
