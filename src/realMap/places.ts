@@ -57,20 +57,22 @@ const WEST = -Math.PI / 2;
 
 // North is -z. The spots are read off data/osm: Lou and his car stand clear of the roads and buildings, so the car never blocks a lane.
 // Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
+// Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
 export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'sign', lou: [-7, 3664], face: NORTH, car: [-3, 3665.5] },
   { id: 'mandalay', lou: [5, 2548], face: WEST, car: [5, 2552.5] },
-  { id: 'luxor', lou: [2.5, 2150], face: WEST, car: [1.5, 2146] },
-  { id: 'excalibur', lou: [2.5, 1779], face: WEST, car: [3.5, 1775] },
+  { id: 'luxor', lou: [2.5, 2149], face: WEST, car: [1.5, 2145] },
+  { id: 'excalibur', lou: [2.5, 1780], face: WEST, car: [3.5, 1776] },
   { id: 'tropicana', lou: [-4.5, 1532.5], face: NORTH, car: [-0.5, 1531] },
-  { id: 'nyny', lou: [2.5, 1429], face: WEST, car: [1.5, 1425] },
+  { id: 'nyny', lou: [1.5, 1426.5], face: WEST, car: [2.5, 1422.5] },
   { id: 'mgm', lou: [-52.5, 1422], face: EAST, car: [-53.5, 1418] },
-  { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [2, 1126] },
-  { id: 'cosmopolitan', lou: [1.5, 604], face: -1.81, car: [1.5, 599.5] },
-  { id: 'paris', lou: [-58.5, 360], face: 1.75, car: [-59, 365] },
+  { id: 'parkmgm', lou: [3, 1132], face: WEST, car: [2, 1128] },
+  { id: 'blvd', lou: [1, 1000], face: EAST, car: [1, 995.5] },
+  { id: 'cosmopolitan', lou: [1.5, 603], face: -1.81, car: [2.5, 599] },
+  { id: 'paris', lou: [-55, 353], face: 1.75, car: [-55, 348.5] },
   { id: 'bellagio', lou: [3, 350], face: -1.74, car: [3, 345.5] },
   { id: 'caesars', lou: [7, -48], face: -1.75, car: [7, -43] },
-  { id: 'flamingo', lou: [-44, -53], face: 2.01, car: [-45, -57] },
+  { id: 'flamingo', lou: [-43, -52], face: 2.01, car: [-44.5, -56] },
   { id: 'linq', lou: [-37.5, -322.5], face: 1.9, car: [-37.5, -327] },
   { id: 'harrahs', lou: [-29, -418], face: 1.97, car: [-32.5, -421] },
   { id: 'guitar', lou: [87.5, -708], face: -1.44, car: [89, -712.5] },
@@ -78,10 +80,10 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'venetian', lou: [109, -762.5], face: 1.86, car: [111, -758.5] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [269, -996] },
   { id: 'wynn', lou: [357, -1222.5], face: 1.82, car: [356.5, -1217.5] },
-  { id: 'fashionshow', lou: [429, -1306.5], face: -1.75, car: [431, -1310.5] },
+  { id: 'fashionshow', lou: [429, -1310], face: -1.75, car: [431, -1314] },
   { id: 'encore', lou: [525, -1545], face: 1.92, car: [527.5, -1541] },
   { id: 'resortsworld', lou: [869, -2129], face: -1.74, car: [870, -2133] },
-  { id: 'townsquare', lou: [-360.5, 5151.5], face: NORTH, car: [-356.5, 5150] },
+  { id: 'townsquare', lou: [-361, 5148], face: NORTH, car: [-357, 5147] },
 ];
 
 /** The place `&at=` names (any case); the Welcome sign when it names none. */

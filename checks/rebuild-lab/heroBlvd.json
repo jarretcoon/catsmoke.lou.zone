@@ -1,0 +1,15 @@
+{ "_note": "BLVD at true size (src/districts/heroBlvd.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Property x 0..99, z 886..1075; the Boulevard runs at about x -30.", "views": [
+  {"id":"blvd-south-dusk","time":"sunset","at":[-46,34,1112],"look":[26,8,1000],"fov":52},
+  {"id":"blvd-south-night","time":"night","at":[-46,34,1112],"look":[26,8,1000],"fov":52},
+  {"id":"blvd-puma-day","time":"day","at":[-22,7,1088],"look":[12,9,1050],"fov":66},
+  {"id":"blvd-drive-day","time":"day","at":[-24,6,975],"look":[40,8,974],"fov":70},
+  {"id":"blvd-burger-day","time":"day","at":[9.8,17,967.5],"look":[16.5,17.6,956],"fov":70},
+  {"id":"blvd-burger-night","time":"night","at":[9.8,17,967.5],"look":[16.5,17.6,956],"fov":70},
+  {"id":"blvd-roof-day","time":"day","at":[16,17.4,1022],"look":[44,17,975],"fov":66},
+  {"id":"blvd-roof-night","time":"night","at":[4,27,1040],"look":[44,14,965],"fov":62},
+  {"id":"blvd-walk-day","time":"day","at":[1,2,905],"look":[10,6,935],"fov":70},
+  {"id":"blvd-walk-night","time":"night","at":[0,2,1010],"look":[10,7,1045],"fov":74},
+  {"id":"blvd-corner-day","time":"day","at":[-46,11,872],"look":[16,9,930],"fov":52},
+  {"id":"blvd-corner-night","time":"night","at":[-46,11,872],"look":[16,9,930],"fov":52},
+  {"id":"blvd-south-day","time":"day","at":[-46,34,1112],"look":[26,8,1000],"fov":52}
+] }
