@@ -59,10 +59,10 @@ const EXPRESS: readonly XZ[] = [
 ]; // way 567108260, 29713313, 1419276050, 1419276049, 1281965883
 
 /** The first and the last metres run inside the resorts' own buildings on the map; ours end in front of them, with the train's nose at the buffer. */
-const local = new Track(LOCAL, [15, 24]);
+const local = new Track(LOCAL, [24, 24]);
 /** The map draws the two tracks closer than two trains can pass (1.7 m at the least), so the Express keeps `MIN_APART` metres off the Local's. */
 const MIN_APART = 3;
-const mapped = new Track(EXPRESS, [15, 27]);
+const mapped = new Track(EXPRESS, [24, 27]);
 const express = new Track(Array.from({ length: Math.ceil(mapped.length / 4) + 1 }, (_, i): XZ => {
   const p = mapped.at(Math.min(mapped.length, i * 4));
   const near = local.nearest(p.x, p.z);
@@ -89,7 +89,7 @@ export const MANDALAY_TRAM: RailLine = {
       name: 'Local',
       track: local,
       calls: [
-        { station: 0, s: NOSE, side: 1, stairs: 1 },
+        { station: 0, s: NOSE, side: 1, stairs: { landing: [-97.4, 1680.9], down: [0, -1] } },
         { station: 1, s: local.nearest(-92.3, 2152).s, side: 1, stairs: 1 },
         { station: 2, s: local.length - NOSE, side: 1, stairs: { landing: [-158.7, 2379.4], down: [-0.8, -0.6] } }, // clear of the hotel's drives
       ],

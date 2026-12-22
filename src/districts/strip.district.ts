@@ -286,7 +286,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z) && !underRail(l.x + ox, l.z + oz, 9)));
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z) && !underRail(l.x + ox, l.z + oz, 9, 1.9)));
   yield 'lot lamps';
 }
 

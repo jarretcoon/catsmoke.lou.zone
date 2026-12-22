@@ -215,7 +215,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2) && !underRail(l.x + cx, l.z + cz, 9)));
+  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).filter((l) => !road.blocks(l.x + cx, l.z + cz, 0.2) && !underRail(l.x + cx, l.z + cz, 9, 1.9)));
   yield 'lot lamps';
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
