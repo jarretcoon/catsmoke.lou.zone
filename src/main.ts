@@ -2666,7 +2666,7 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  const door = onRealMap ? doorHint(z, catHolder.position.x, catHolder.position.z) : '';
+  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
   zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
