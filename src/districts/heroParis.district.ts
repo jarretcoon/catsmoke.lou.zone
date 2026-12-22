@@ -12,6 +12,7 @@ import { buildEiffel } from './heroParisEiffel.ts';
 import { buildHotel } from './heroParisHotel.ts';
 import { buildFront } from './heroParisFront.ts';
 import { adopt } from './s1Welcome.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-paris';
 /** The ground the property stands on, from the Boulevard's east edge to the car park. */
@@ -65,6 +66,7 @@ function* build(b: DistrictBuilder): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Paris district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID];
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   registry.add({

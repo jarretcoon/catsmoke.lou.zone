@@ -9,6 +9,7 @@ import { buildLiberty } from './heroNynyLiberty.ts';
 import { buildCoaster } from './heroNynyCoaster.ts';
 import { buildStreet, garageSign } from './heroNynyStreet.ts';
 import { buildTowers } from './heroNynyTowers.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-nyny';
 const BOUNDS = { minX: -395, maxX: -50, minZ: 1288, maxZ: 1545 };
@@ -28,6 +29,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({

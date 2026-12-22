@@ -274,6 +274,9 @@ export class Hud {
         if (this.title.hidden || !e.isTrusted || (e.code !== 'Enter' && e.code !== 'NumpadEnter') || document.querySelector('dialog[open]')) return;
         const p = primary();
         if (!p) return;
+        // Tabbed to another button or link: Enter is for that one.
+        const on = document.activeElement;
+        if (on && on !== p && this.title.contains(on) && on.matches('a[href], button:not(:disabled)')) return;
         e.preventDefault();
         p.click();
       },

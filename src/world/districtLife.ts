@@ -28,7 +28,7 @@ import { carPaintMaterial } from './carPaint';
 import { easeFarCar, farKindShared, makeFarCar, registerDistrictFarCars } from './carPool';
 import type { FarCar, FarSource } from './carPool';
 import { viewer } from './builder';
-import { MIN_FADE, NEAR_MAX, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
+import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
 import { getCarGeos } from './westKit';
 import { givesWay } from './nearBodies.ts';
 
@@ -154,20 +154,22 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   }
   let bodies: CrowdBatch[] = [];
   let blobs: THREE.InstancedMesh | null = null;
-  const bodyTris = [0, 0, 0];
+  const bodyTris = [0, 0, 0, 0];
+  const addBody = (lod: number, cap: number): CrowdBatch => {
+    const c = new CrowdBatch(lod, cap);
+    b.res.geometry(c.mesh.geometry);
+    bodyTris[lod] = (c.mesh.geometry.index ? c.mesh.geometry.index.count : c.mesh.geometry.getAttribute('position').count) / 3;
+    c.mesh.frustumCulled = false;
+    c.mesh.castShadow = false;
+    c.mesh.receiveShadow = true;
+    c.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    c.mesh.count = 0;
+    b.add(c.mesh);
+    return c;
+  };
   if (nPeople > 0) {
     b.res.shared(crowdMaterial().mat);
-    bodies = [new CrowdBatch(0, Math.min(nPeople, NEAR_MAX)), new CrowdBatch(1, nPeople), new CrowdBatch(2, nPeople)];
-    bodies.forEach((c, k) => {
-      b.res.geometry(c.mesh.geometry);
-      bodyTris[k] = (c.mesh.geometry.index ? c.mesh.geometry.index.count : c.mesh.geometry.getAttribute('position').count) / 3;
-      c.mesh.frustumCulled = false;
-      c.mesh.castShadow = false;
-      c.mesh.receiveShadow = true;
-      c.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      c.mesh.count = 0;
-      b.add(c.mesh);
-    });
+    bodies = [addBody(0, Math.min(nPeople, NEAR_MAX)), addBody(1, nPeople), addBody(2, nPeople)];
     // a soft shadow blob under each (the crowd's own)
     const canvas = b.res.canvas(64, 64);
     const g2 = canvas.getContext('2d') as CanvasRenderingContext2D;
@@ -288,7 +290,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   stats.buildMs = clock() - built0 - stats.pathsMs;
 
   // ------------------------------------------------------------ every frame
-  const nb = [0, 0, 0];
+  const nb = [0, 0, 0, 0];
   const nk = new Array<number>(kinds).fill(0);
   const range = (a: THREE.BufferAttribute, n: number, stride: number): void => {
     a.clearUpdateRanges();
@@ -305,7 +307,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     // ---- people
     let drawnPeople = 0;
     if (nPeople > 0 && blobs) {
-      nb[0] = nb[1] = nb[2] = 0;
+      nb.fill(0);
       let nBlob = 0;
       const blobArr = blobs.instanceMatrix.array as Float32Array;
       const r2 = peopleR * peopleR;
@@ -325,8 +327,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const dz = p.z - cz;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 > r2) continue;
-          const lod = bodyLod(d2, nb[0]);
-          const c = bodies[lod];
+          const lod = bodyLod(d2, nb[0], nb[LOD_CLOSE]);
+          // the close-up body is made the first time somebody stands that near: most districts never need their copy
+          const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
           const slot = nb[lod]++;
           yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, scales[g]);
           c.setLook(slot, looks[g]);
@@ -335,8 +338,9 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           drawnPeople++;
         }
       }
-      for (let lod = 0; lod < 3; lod++) {
+      for (let lod = 0; lod < bodies.length; lod++) {
         const c = bodies[lod];
+        if (!c) continue;
         c.mesh.count = nb[lod];
         c.mesh.visible = nb[lod] > 0;
         if (nb[lod] > 0) c.touch(nb[lod]);
@@ -423,7 +427,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     // ---- what was drawn
     let calls = 0;
     let tris = 0;
-    for (let lod = 0; lod < 3 && nPeople > 0; lod++) {
+    for (let lod = 0; lod < bodies.length; lod++) {
       if (nb[lod] > 0) {
         calls++;
         tris += nb[lod] * bodyTris[lod];
