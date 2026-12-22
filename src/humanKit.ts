@@ -177,8 +177,8 @@ function headPoint(ux: number, uy: number, uz: number): [number, number, number]
   const yo = y;
   if (yo < 0) {
     const t = -yo;
-    const low = Math.min(1, Math.max(0, (t - 0.68) / 0.32));
-    x *= (1 + 0.22 * t * t * t) * (1 - 0.24 * low * low); // the jaw holds its width to the angle, then rounds in to the chin
+    const low = Math.min(1, Math.max(0, (t - 0.55) / 0.45));
+    x *= (1 + 0.22 * t * t * t) * (1 - 0.34 * low * low); // the jaw holds its width to the angle, then rounds in to the chin
     z *= 1 - 0.1 * t * t;
     if (z > 0) z *= 1 + 0.2 * Math.min(1, Math.max(0, (t - 0.5) / 0.45)); // the chin comes forward
     if (yo < -0.78) y = -0.78 + (yo + 0.78) * 0.72; // a shallow chin, with an edge to the neck
@@ -430,8 +430,8 @@ export class Body {
 const WHITE = 0xffffff;
 
 // ---------------------------------------------------------------- the body recipe
-const TORSO_M: Array<[number, number]> = [[0.182, 0.885], [0.176, 0.92], [0.169, 0.97], [0.164, 1.03], [0.163, 1.08], [0.169, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.194, 1.386], [0.182, 1.412], [0.152, 1.436], [0.105, 1.456], [0.06, 1.476], [0, 1.49]];
-const TORSO_F: Array<[number, number]> = [[0.18, 0.885], [0.174, 0.92], [0.159, 0.98], [0.148, 1.035], [0.143, 1.09], [0.148, 1.16], [0.158, 1.24], [0.162, 1.3], [0.168, 1.34], [0.176, 1.375], [0.172, 1.402], [0.15, 1.428], [0.105, 1.45], [0.058, 1.47], [0, 1.482]];
+const TORSO_M: Array<[number, number]> = [[0.182, 0.885], [0.177, 0.92], [0.17, 0.97], [0.165, 1.03], [0.163, 1.08], [0.169, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.194, 1.386], [0.182, 1.412], [0.152, 1.436], [0.105, 1.456], [0.06, 1.476], [0, 1.49]];
+const TORSO_F: Array<[number, number]> = [[0.18, 0.885], [0.176, 0.92], [0.164, 0.98], [0.152, 1.035], [0.147, 1.09], [0.15, 1.16], [0.158, 1.24], [0.162, 1.3], [0.168, 1.34], [0.176, 1.375], [0.172, 1.402], [0.15, 1.428], [0.105, 1.45], [0.058, 1.47], [0, 1.482]];
 // The pelvis stops at the crotch line (0.885), where the thigh tops meet: nothing of it shows below or in front of
 // the thighs in any pose, and it stays inside the shirt hem (narrower and shallower than the hem), so trousers,
 // shorts and skirts keep a clean, neutral shape.
@@ -2290,7 +2290,9 @@ void pplBone(int bi, inout vec3 p, inout vec3 n) {
   if (bi <= 1) {
     p.x *= heft; p.z *= 0.3 + 0.7 * heft;
     // the physique: shoulders and the traps above them, the waist, the hips (one curve down both the torso and the pelvis, so they meet)
-    float sx = 1.0 + (pa.x - 1.0) * smoothstep(1.12, 1.36, p.y) + (pa.y - 1.0) * exp(-pow((p.y - 1.06) / 0.08, 2.0)) + (pa.z - 1.0) * smoothstep(1.05, 0.93, p.y) + (pa.w - 1.0) * 0.6 * smoothstep(1.36, 1.44, p.y);
+    // a shirt hangs from the chest over the hips: wide hips carry its waist out too, or the hem would flare like a bell
+    float waist = bi == 1 && !pplOn(${OPT.skirt}.0) && !pplOn(${OPT.dress}.0) ? max(pa.y, 1.0 + (pa.z - 1.0) * 0.85) : pa.y;
+    float sx = 1.0 + (pa.x - 1.0) * smoothstep(1.12, 1.36, p.y) + (waist - 1.0) * exp(-pow((p.y - 1.06) / 0.08, 2.0)) + (pa.z - 1.0) * smoothstep(1.05, 0.93, p.y) + (pa.w - 1.0) * 0.6 * smoothstep(1.36, 1.44, p.y);
     p.x *= sx;
     p.z *= 1.0 + (sx - 1.0) * 0.7;
   }
