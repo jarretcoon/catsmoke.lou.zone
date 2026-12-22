@@ -10,6 +10,7 @@ import { Roman, lamps } from './heroCaesarsKit.ts';
 import { Skin, board, footprintColliders, merge, roof, solid, words, type FacadeStyle, type Pt, type RGB } from './heroNynyKit.ts';
 import { venice } from './heroVenetianFront.ts';
 import { VENETIAN_OSM } from './heroVenetianMap.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-venetian';
 const BOUNDS = { minX: 70, maxX: 760, minZ: -1145, maxZ: -565 };
@@ -151,6 +152,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({

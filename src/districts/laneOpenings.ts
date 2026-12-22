@@ -1,0 +1,400 @@
+// What a district drew, kept out of the traffic lanes. The same widths and heights its solids are cut by (world/laneBoxes.ts), so nothing looks
+// solid where you can pass and nothing stops you where the way looks open:
+// - a triangle that reaches into a lane, below a truck's height, loses the part that is in it;
+// - a small thing standing there (a post, a bollard, a column) goes whole, and so does an instance;
+// - where that opens a building, the way through is lined (two walls and a soffit), so you do not look into a hollow shell.
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { PlatformBox } from '../world/builder.ts';
+import { FLOOR, HEADROOM, POST_CLEAR, POST_SIDE } from '../world/laneBoxes.ts';
+import type { LaneIndex, LaneSeg } from '../world/laneBoxes.ts';
+
+/** Triangles worked on between two yields: a few milliseconds of them. */
+const BATCH = 3000;
+/** A building, for the lining: solid from the ground to at least this. */
+const TALL = 3;
+/** How far along a lane from where a wall was cut its lining begins, so a wall met at a slant leaves no gap beside the way in. */
+const REACH = 2.5;
+
+/** A corner of a triangle being cut: where it is in the world, and its weights of the triangle's three corners. */
+type P = [number, number, number, number, number, number];
+type Plane = (p: P) => number;
+
+/** The part of `poly` on the side of `f` where it is not negative. */
+function keep(poly: P[], f: Plane): P[] {
+  const out: P[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i];
+    const b = poly[(i + 1) % poly.length];
+    const fa = f(a);
+    const fb = f(b);
+    if (fa >= 0) out.push(a);
+    if (fa >= 0 !== fb >= 0) {
+      const t = fa / (fa - fb);
+      out.push(a.map((v, k) => v + (b[k] - v) * t) as P);
+    }
+  }
+  return out;
+}
+
+function area(poly: P[]): number {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = 1; i + 1 < poly.length; i++) {
+    const [ax, ay, az] = [poly[i][0] - poly[0][0], poly[i][1] - poly[0][1], poly[i][2] - poly[0][2]];
+    const [bx, by, bz] = [poly[i + 1][0] - poly[0][0], poly[i + 1][1] - poly[0][1], poly[i + 1][2] - poly[0][2]];
+    x += ay * bz - az * by;
+    y += az * bx - ax * bz;
+    z += ax * by - ay * bx;
+  }
+  return Math.hypot(x, y, z) / 2;
+}
+
+/** The six faces of one stretch of lane's clear space; inside all of them is in the way. Run on a little at both ends, so bends leave no wedge. */
+function planes(s: LaneSeg): Plane[] {
+  const ux = (s.bx - s.ax) / (s.len || 1);
+  const uz = (s.bz - s.az) / (s.len || 1);
+  const along: Plane = (p) => (p[0] - s.ax) * ux + (p[2] - s.az) * uz;
+  const across: Plane = (p) => (p[2] - s.az) * ux - (p[0] - s.ax) * uz;
+  const run = s.r / 2;
+  return [(p) => p[1] - (s.y + FLOOR), (p) => s.y + HEADROOM - p[1], (p) => along(p) + run, (p) => s.len + run - along(p), (p) => s.r - across(p), (p) => s.r + across(p)];
+}
+
+/** What a lane takes away from a polygon (empty when it does not reach it), and what is left, as polygons. */
+function subtract(poly: P[], faces: Plane[]): { gone: P[]; left: P[][] } {
+  let rest = poly;
+  const left: P[][] = [];
+  for (const f of faces) {
+    const out = keep(rest, (p) => -f(p));
+    if (area(out) > 1e-4) left.push(out);
+    rest = keep(rest, f);
+    if (rest.length < 3) return { gone: [], left: [poly] };
+  }
+  return area(rest) > 1e-4 ? { gone: rest, left } : { gone: [], left: [poly] };
+}
+
+/** Where along each lane something was cut away: the side it was on (-1, 1) and the stretch, in metres along the lane. */
+type Cuts = Map<number, { from: number; to: number; side: number }[]>;
+
+function note(cuts: Cuts, s: LaneSeg, gone: P[]): void {
+  // only a wall makes a way through to line: something upright that stood near the ground, not a canopy, a soffit or a sign
+  const ys = gone.map((p) => p[1]);
+  if (Math.min(...ys) > s.y + 1.5 || Math.max(...ys) - Math.min(...ys) < 0.5) return;
+  const ux = (s.bx - s.ax) / (s.len || 1);
+  const uz = (s.bz - s.az) / (s.len || 1);
+  const along = gone.map((p) => (p[0] - s.ax) * ux + (p[2] - s.az) * uz);
+  const across = gone.map((p) => (p[2] - s.az) * ux - (p[0] - s.ax) * uz);
+  const from = s.at + Math.max(0, Math.min(...along));
+  const to = s.at + Math.min(s.len, Math.max(...along));
+  if (!cuts.has(s.lane)) cuts.set(s.lane, []);
+  if (Math.max(...across) > 0.2) cuts.get(s.lane)!.push({ from, to, side: 1 });
+  if (Math.min(...across) < -0.2) cuts.get(s.lane)!.push({ from, to, side: -1 });
+}
+
+/** The triangles of one mesh, in the world. */
+interface Tris {
+  count: number;
+  at(t: number): number[][];
+  /** [x0, x1, z0, z1] */
+  plan(t: number): [number, number, number, number];
+}
+
+const key = (p: readonly number[]) => `${Math.round(p[0] * 500)},${Math.round(p[1] * 500)},${Math.round(p[2] * 500)}`;
+const postSized = ([x0, x1, z0, z1]: readonly number[]) => x1 - x0 <= POST_SIDE && z1 - z0 <= POST_SIDE;
+
+/**
+ * The small things standing by the hits (connected pieces, corners at the same place being one, no bigger than a post each way): which
+ * triangles are of one (`small`, never cut into), and which of those go whole (`gone`: in a lane by the line a post's solid goes by).
+ */
+function smallThings(tris: Tris, hit: ReadonlyMap<number, LaneSeg[]>): { small: Set<number>; gone: Set<number> } {
+  const none = { small: new Set<number>(), gone: new Set<number>() };
+  // only a post-sized triangle can belong to a post: walls, which are most hits, end it here
+  const seeds = [...hit.keys()].map((t) => tris.plan(t)).filter(postSized);
+  if (!seeds.length) return none;
+  const squares = new Set<string>();
+  for (const [x0, x1, z0, z1] of seeds) for (let i = Math.floor(x0 / 2) - 1; i <= Math.floor(x1 / 2) + 1; i++) for (let j = Math.floor(z0 / 2) - 1; j <= Math.floor(z1 / 2) + 1; j++) squares.add(`${i},${j}`);
+  const by = ([x0, , z0]: readonly number[], [, x1, , z1]: readonly number[]) => {
+    for (let i = Math.floor(x0 / 2); i <= Math.floor(x1 / 2); i++) for (let j = Math.floor(z0 / 2); j <= Math.floor(z1 / 2); j++) if (squares.has(`${i},${j}`)) return true;
+    return false;
+  };
+  const parent: number[] = [];
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]];
+    return i;
+  };
+  const corners = new Map<string, number>();
+  const near: { t: number; id: number }[] = [];
+  const wide: number[] = [];
+  for (let t = 0; t < tris.count; t++) {
+    const plan = tris.plan(t);
+    if (!by([plan[0], 0, plan[2]], plan)) continue;
+    if (!postSized(plan)) {
+      wide.push(t);
+      continue;
+    }
+    const ids = tris.at(t).map((p) => {
+      const k = key(p);
+      let id = corners.get(k);
+      if (id === undefined) {
+        corners.set(k, (id = parent.length));
+        parent.push(id);
+      }
+      return id;
+    });
+    for (const id of ids) parent[find(id)] = find(ids[0]);
+    near.push({ t, id: ids[0] });
+  }
+  // a piece joined to anything wider than a post is part of that, not a post
+  const big = new Set<number>();
+  for (const t of wide) {
+    for (const p of tris.at(t)) {
+      const id = corners.get(key(p));
+      if (id !== undefined) big.add(find(id));
+    }
+  }
+  const boxes = new Map<number, [number, number, number, number]>();
+  for (const { t, id } of near) {
+    const root = find(id);
+    const box = boxes.get(root) ?? [Infinity, -Infinity, Infinity, -Infinity];
+    const [x0, x1, z0, z1] = tris.plan(t);
+    boxes.set(root, [Math.min(box[0], x0), Math.max(box[1], x1), Math.min(box[2], z0), Math.max(box[3], z1)]);
+  }
+  const small = (root: number) => !big.has(root) && postSized(boxes.get(root)!);
+  const bad = new Set<number>();
+  for (const { t, id } of near) {
+    const segs = hit.get(t);
+    if (segs && small(find(id)) && segs.some((s) => subtract(whole(tris.at(t)), planes({ ...s, r: Math.min(s.r, POST_CLEAR) })).gone.length > 0)) bad.add(find(id));
+  }
+  return { small: new Set(near.filter(({ id }) => small(find(id))).map(({ t }) => t)), gone: new Set(near.filter(({ id }) => bad.has(find(id))).map(({ t }) => t)) };
+}
+
+/** The stretches of lane a triangle can reach. */
+function reached(index: LaneIndex, tri: number[][]): LaneSeg[] {
+  const [a, b, c] = tri;
+  const low = Math.min(a[1], b[1], c[1]);
+  const high = Math.max(a[1], b[1], c[1]);
+  return index.segments(Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0]), Math.min(a[2], b[2], c[2]), Math.max(a[2], b[2], c[2])).filter((s) => high > s.y + FLOOR && low < s.y + HEADROOM);
+}
+
+const whole = (tri: number[][]): P[] => tri.map(([x, y, z], k) => [x, y, z, k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0]);
+
+/** `geometry` (placed by `world`) without what is in a lane, or null when nothing is. Yields between batches of a big one. */
+function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, index: LaneIndex, cuts: Cuts): Generator<string, THREE.BufferGeometry | null, void> {
+  const position = geometry.getAttribute('position');
+  const corner = (i: number) => (geometry.index ? geometry.index.getX(i) : i);
+  const total = geometry.index ? geometry.index.count : position.count;
+  const count = Math.floor(total / 3);
+  // every corner's place in the world, once
+  const placed = new Float64Array(position.count * 3);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) v.fromBufferAttribute(position, i).applyMatrix4(world).toArray(placed, i * 3);
+  const tris: Tris = {
+    count,
+    at: (t) => [0, 1, 2].map((k) => {
+      const i = corner(t * 3 + k) * 3;
+      return [placed[i], placed[i + 1], placed[i + 2]];
+    }),
+    plan: (t) => {
+      const a = corner(t * 3) * 3;
+      const b = corner(t * 3 + 1) * 3;
+      const c = corner(t * 3 + 2) * 3;
+      return [Math.min(placed[a], placed[b], placed[c]), Math.max(placed[a], placed[b], placed[c]), Math.min(placed[a + 2], placed[b + 2], placed[c + 2]), Math.max(placed[a + 2], placed[b + 2], placed[c + 2])];
+    },
+  };
+  const hit = new Map<number, LaneSeg[]>();
+  for (let t = 0; t < count; t++) {
+    if (t % BATCH === BATCH - 1) yield 'lane openings';
+    const [x0, x1, z0, z1] = tris.plan(t);
+    if (!index.touches(x0, x1, z0, z1)) continue;
+    const tri = tris.at(t);
+    const near = reached(index, tri);
+    if (near.some((s) => subtract(whole(tri), planes(s)).gone.length > 0)) hit.set(t, near);
+  }
+  if (!hit.size) return null;
+  const { small, gone: out } = smallThings(tris, hit);
+  if ([...hit.keys()].every((t) => small.has(t) && !out.has(t))) return null;
+  yield 'lane openings';
+
+  const names = Object.keys(geometry.attributes);
+  const sources = names.map((name) => geometry.getAttribute(name));
+  const made: number[][] = names.map(() => []);
+  const emit = (t: number, weights: number[] | null, k: number) => {
+    for (let n = 0; n < sources.length; n++) {
+      const a = sources[n];
+      for (let c = 0; c < a.itemSize; c++) {
+        made[n].push(weights ? weights[0] * a.getComponent(corner(t * 3), c) + weights[1] * a.getComponent(corner(t * 3 + 1), c) + weights[2] * a.getComponent(corner(t * 3 + 2), c) : a.getComponent(corner(t * 3 + k), c));
+      }
+    }
+  };
+  const groups = geometry.groups.length ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
+  const next = new THREE.BufferGeometry();
+  let written = 0;
+  let done = 0;
+  for (const group of groups) {
+    const start = written;
+    for (let t = group.start / 3; t < Math.min(total, group.start + group.count) / 3 && t < count; t++) {
+      if (++done % BATCH === 0) yield 'lane openings';
+      if (out.has(t)) continue;
+      const segs = small.has(t) ? undefined : hit.get(t);
+      if (!segs) {
+        // untouched: copied as it was
+        for (let k = 0; k < 3; k++) emit(t, null, k);
+        written += 3;
+        continue;
+      }
+      let polys: P[][] = [whole(tris.at(t))];
+      for (const s of segs) {
+        const faces = planes(s);
+        polys = polys.flatMap((poly) => {
+          const { gone, left } = subtract(poly, faces);
+          if (gone.length) note(cuts, s, gone);
+          return left;
+        });
+      }
+      for (const poly of polys) {
+        for (let i = 1; i + 1 < poly.length; i++) {
+          for (const p of [poly[0], poly[i], poly[i + 1]]) emit(t, p.slice(3), 0);
+          written += 3;
+        }
+      }
+    }
+    if (geometry.groups.length) next.addGroup(start, written - start, group.materialIndex);
+  }
+  for (let n = 0; n < names.length; n++) {
+    yield 'lane openings';
+    const a = sources[n];
+    const Type = (a as THREE.BufferAttribute).array.constructor as Float32ArrayConstructor;
+    const attribute = new THREE.BufferAttribute(new Type(made[n].length), a.itemSize, a.normalized);
+    for (let i = 0; i < made[n].length; i++) attribute.setComponent(Math.floor(i / a.itemSize), i % a.itemSize, made[n][i]);
+    next.setAttribute(names[n], attribute);
+  }
+  next.computeBoundingSphere();
+  return next;
+}
+
+/** The two walls and the soffit of every way through that the cuts opened in a building. */
+function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<number, LaneSeg[]>, buildings: readonly PlatformBox[]): Generator<string, void, void> {
+  const squares = new Map<string, PlatformBox[]>();
+  for (const c of buildings) {
+    for (let i = Math.floor(c.minX / 16); i <= Math.floor(c.maxX / 16); i++) {
+      for (let j = Math.floor(c.minZ / 16); j <= Math.floor(c.maxZ / 16); j++) {
+        const list = squares.get(`${i},${j}`);
+        if (list) list.push(c);
+        else squares.set(`${i},${j}`, [c]);
+      }
+    }
+  }
+  const behind = (x: number, z: number) => (squares.get(`${Math.floor(x / 16)},${Math.floor(z / 16)}`) ?? []).reduce((top, c) => (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ ? Math.max(top, c.topY) : top), 0);
+  const positions: number[] = [];
+  const origin = b.mount.position;
+  const quad = (p: number[][]) => {
+    for (const i of [0, 1, 2, 0, 2, 3]) positions.push(p[i][0] - origin.x, p[i][1] - origin.y, p[i][2] - origin.z);
+  };
+  let walked = 0;
+  for (const [lane, list] of cuts) {
+    if (++walked % 8 === 0) yield 'lane openings';
+    const segs = lanes.get(lane)!.sort((p, q) => p.at - q.at);
+    // a lane that begins or ends under a building is through its wall there already
+    const [head, tail] = [segs[0], segs[segs.length - 1]];
+    const begins = behind(head.ax, head.az) - head.y >= TALL;
+    const ends = behind(tail.bx, tail.bz) - tail.y >= TALL;
+    const first = begins ? 0 : Math.min(...list.map((c) => c.from));
+    const last = ends ? Infinity : Math.max(...list.map((c) => c.to));
+    for (const s of segs) {
+      if (s.len < 1e-3) continue;
+      const ux = (s.bx - s.ax) / s.len;
+      const uz = (s.bz - s.az) / s.len;
+      const steps = Math.ceil(s.len);
+      for (let i = 0; i < steps; i++) {
+        const a0 = (s.len * i) / steps;
+        const a1 = (s.len * (i + 1)) / steps;
+        const mid = s.at + (a0 + a1) / 2;
+        if (mid < first - REACH || mid > last + REACH) continue;
+        const cx = s.ax + ux * ((a0 + a1) / 2);
+        const cz = s.az + uz * ((a0 + a1) / 2);
+        // inside a building: under its roof, at one of the walls the lane goes through or between two of them
+        const under = behind(cx, cz) - s.y;
+        const here = list.filter((c) => mid >= c.from - REACH && mid <= c.to + REACH);
+        const through = under >= TALL && (here.length > 0 || ((begins || list.some((c) => c.to <= mid)) && (ends || list.some((c) => c.from >= mid))));
+        const point = (along: number, side: number, y: number) => [s.ax + ux * along - uz * side, s.y + y, s.az + uz * along + ux * side];
+        let walls = 0;
+        for (const side of [-1, 1]) {
+          const off = side * (s.r + 0.03);
+          const top = behind(cx - uz * side * (s.r + 0.6), cz + ux * side * (s.r + 0.6)) - s.y;
+          const open = through || here.some((c) => c.side === side);
+          if (!open || top < TALL || [a0, (a0 + a1) / 2, a1].some((a) => index.inside(s.ax + ux * a - uz * off, s.az + uz * a + ux * off, 0.02))) continue;
+          const h = Math.min(top, HEADROOM);
+          quad([point(a0, off, 0), point(a1, off, 0), point(a1, off, h), point(a0, off, h)]);
+          walls++;
+        }
+        if (under > HEADROOM && (through || walls === 2)) {
+          const w = s.r + 0.03;
+          quad([point(a0, -w, HEADROOM), point(a1, -w, HEADROOM), point(a1, w, HEADROOM), point(a0, w, HEADROOM)]);
+        }
+      }
+    }
+  }
+  if (!positions.length) return;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, b.res.material(new THREE.MeshStandardMaterial({ color: 0x6e675c, roughness: 1, side: THREE.DoubleSide })));
+  mesh.name = 'lane-lining';
+  b.add(mesh);
+}
+
+/** Cuts what the district drew out of the lanes, and lines the ways through it opened. Run before the solids are cut: they say where a building is. */
+export function* openLanes(b: DistrictBuilder, index: LaneIndex): Generator<string, void, void> {
+  const meshes: THREE.Mesh[] = [];
+  b.mount.traverse((o) => {
+    const m = o as THREE.Mesh;
+    // the district's own road surfaces and street furniture are the road: they are not cut out of it
+    if (m.isMesh && !m.userData.road && !(m as THREE.SkinnedMesh).isSkinnedMesh && m.geometry.getAttribute('position')) meshes.push(m);
+  });
+  const cuts: Cuts = new Map();
+  let looked = 0;
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry;
+    geometry.computeBoundingBox();
+    const triangles = (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
+    const bounds = new THREE.Box3();
+    const inLane = (world: THREE.Matrix4) => {
+      bounds.copy(geometry.boundingBox!).applyMatrix4(world);
+      return index.segments(bounds.min.x, bounds.max.x, bounds.min.z, bounds.max.z).some((s) => bounds.max.y > s.y + FLOOR && bounds.min.y < s.y + HEADROOM);
+    };
+    const instanced = mesh as THREE.InstancedMesh;
+    if (instanced.isInstancedMesh) {
+      const own = new THREE.Matrix4();
+      const world = new THREE.Matrix4();
+      const gone = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let i = 0; i < instanced.count; i++) {
+        instanced.getMatrixAt(i, own);
+        world.multiplyMatrices(mesh.matrixWorld, own);
+        if (!inLane(world)) continue;
+        looked += triangles;
+        if (!(yield* cutGeometry(geometry, world, index, new Map()))) continue;
+        instanced.setMatrixAt(i, gone);
+        instanced.instanceMatrix.needsUpdate = true;
+      }
+    } else if (inLane(mesh.matrixWorld)) {
+      const next = yield* cutGeometry(geometry, mesh.matrixWorld, index, cuts);
+      if (next) mesh.geometry = next;
+      looked += triangles;
+    }
+    if (looked > BATCH) {
+      looked = 0;
+      yield 'lane openings';
+    }
+  }
+  const lanes = new Map<number, LaneSeg[]>();
+  const drawn = new THREE.Box3().setFromObject(b.mount);
+  if (cuts.size) for (const s of index.segments(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) lanes.set(s.lane, [...(lanes.get(s.lane) ?? []), s]);
+  yield* linings(
+    b,
+    index,
+    cuts,
+    lanes,
+    b.colliders.filter((c) => c.isWall && c.minY < TALL && c.topY >= TALL && (c.maxX - c.minX > POST_SIDE || c.maxZ - c.minZ > POST_SIDE)),
+  );
+}

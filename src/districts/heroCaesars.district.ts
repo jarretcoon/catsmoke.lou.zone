@@ -10,6 +10,7 @@ import { forumFront } from './heroCaesarsForum.ts';
 import { CAESARS_OSM } from './heroCaesarsMap.ts';
 import { ARCHES, BALCONY, Roman, WHITE_WALL, cypresses, jetRing, lamps, palms, romanTower, statue, type TowerSkins } from './heroCaesarsKit.ts';
 import { Pile, Skin, board, box, footprintColliders, frame, merge, roof, solid, spans, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-caesars';
 const BOUNDS = { minX: -648, maxX: 6, minZ: -552, maxZ: -8 };
@@ -313,6 +314,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({

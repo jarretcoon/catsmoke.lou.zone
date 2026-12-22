@@ -14,6 +14,7 @@ import { buildSign } from './heroExcaliburSign.ts';
 import { twinkle } from './heroExcaliburKit.ts';
 import type { Lights } from './heroExcaliburKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { clearing } from './laneClear.ts';
 
 const ID = 'hero-excalibur';
 /** The ground the property stands on. */
@@ -75,6 +76,7 @@ function* build(b: DistrictBuilder): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Excalibur district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID];
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
   registry.add({

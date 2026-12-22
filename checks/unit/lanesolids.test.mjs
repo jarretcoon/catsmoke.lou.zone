@@ -7,6 +7,7 @@ import { clearOf, createLaneIndex } from '../../src/world/laneBoxes.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
+import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
 
 const EDGE = 2300;
 /** The cars lane's own line: half a car and a post (stripRoads.district.ts LANE_CLEAR). Walls are cut further back, to the lane's edge. */
@@ -54,6 +55,14 @@ test('L2 what stands over or under a lane stays, and a post in one is found', ()
   assert.equal(index.blocks(50, 1.8, 0.3), false);
   assert.deepEqual(index.clear([49.7, 50.3, 1.5, 2.1], 0, 8), [[49.7, 50.3, 1.5, 2.1]]); // a lamp post on the curb stays solid
   assert.deepEqual(index.clear([49.7, 50.3, 0.9, 1.5], 0, 8), []);
+  // a building over the lane is opened to a truck's height and stays whole above it
+  const opened = index.cut([40, 60, -5, 5], 0, 30);
+  assert.deepEqual(opened.filter((p) => p[4] === 4.5), [[40, 60, -5, 5, 4.5, 30]]);
+  assert.equal(opened.filter((p) => p[4] === 0 && p[5] === 4.5).length, 2);
+  // a raised lane opens its own height, and leaves what stands under it
+  index.add([{ points: [0, 100, 100, 100], width: 3.66, y: 6 }]);
+  assert.deepEqual(index.cut([40, 60, 95, 105], 0, 6.2), [[40, 60, 95, 105, 0, 6.2]]);
+  assert.deepEqual(index.cut([40, 60, 95, 105], 0, 30).map((p) => [p[4], p[5]]), [[0, 6.3], [6.3, 10.5], [6.3, 10.5], [10.5, 30]]);
 });
 
 test('L3 the fix works from the same road tiles and S1 districts the traffic does', () => {
@@ -65,8 +74,13 @@ test('L3 the fix works from the same road tiles and S1 districts the traffic doe
   assert.equal(S1_Z[0], EDGE);
 });
 
-test('L4 no solid of the Strip, its landmarks, the Strat, South Las Vegas Boulevard or Town Square stands in a driving lane', { timeout: 300_000 }, async () => {
-  const districts = await solidsOf(['strip', 'heroStrat', 's2TownSquare']);
+/** Every district that builds something on the true-size map: the Strip's tiles, Town Square, the planting and every landmark file. */
+const DISTRICTS = ['strip', 's2TownSquare', 'planting', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
+let built = null;
+const districtsBuilt = () => (built ??= solidsOf(DISTRICTS));
+
+test('L4 no solid of any true-size district stands in a driving lane', { timeout: 300_000 }, async () => {
+  const districts = await districtsBuilt();
   const cells = new Map();
   let solids = 0;
   for (const [id, list] of districts) {
@@ -98,6 +112,11 @@ test('L4 no solid of the Strip, its landmarks, the Strat, South Las Vegas Boulev
       }
     }
   }
-  assert.ok(solids > 25_000 && lanes.length > 10_000, `${solids} solids, ${lanes.length} lanes`);
+  assert.ok(DISTRICTS.length >= 26 && solids > 30_000 && lanes.length > 10_000, `${DISTRICTS.length} files, ${solids} solids, ${lanes.length} lanes`);
   assert.equal(bad.size, 0, `${bad.size} solids in a lane: ${[...bad.values()].slice(0, 8).join('; ')}`);
+});
+
+test('L5 nothing a true-size district draws stands in a driving lane either: what looks open is open', { timeout: 300_000 }, async () => {
+  const found = drawnInLanes(await districtsBuilt(), allLanes(), IN_THE_WAY);
+  assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
 });
