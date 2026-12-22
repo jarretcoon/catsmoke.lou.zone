@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { hash32 } from './buildingGen.ts';
 import type { Parts } from './buildingGen.ts';
+import { deckTexture } from './stripGround.ts';
 import { ATLAS_H, ATLAS_W, GUTTER_PX, ROW_PX, STRIPS } from './realBuildings.ts';
 import type { Strip, WallSign } from './realBuildings.ts';
 
@@ -112,6 +113,40 @@ function paintStrip(kind: Strip, day: Rect, night: Rect): void {
       day(x + 0.75, y + 2.55, 1.7, 0.18, '#c6bdab');
       day(x, y, 3.2, 0.16, '#d6cebd');
       if (lit(key, 0.3)) night(x + 0.8, y + 0.85, 1.6, 1.65, warm(key));
+    });
+  } else if (kind === 'ribbon') {
+    // unbroken bands of window between pale spandrels
+    day(0, 0, uM, hM, '#ece6da');
+    for (let y = 0; y < hM; y += 3.3) {
+      day(0, y + 0.95, uM, 1.7, '#3c5066');
+      day(0, y + 2.65, uM, 0.14, '#b9b1a0');
+    }
+    bays(1.6, 3.3, (x, y, key) => {
+      day(x, y + 0.95, 0.09, 1.7, '#8d99a5');
+      if (lit(key, 0.22)) night(x + 0.15, y + 1, 1.35, 1.55, warm(key));
+    });
+  } else if (kind === 'piers') {
+    // tall piers, dark glass running up between them
+    day(0, 0, uM, hM, '#efe7d8');
+    for (let x = 0; x < uM; x += 2.4) {
+      day(x + 0.85, 0, 1.55, hM, '#46586b');
+      day(x, 0, 0.14, hM, '#fbf6ea');
+      day(x + 0.7, 0, 0.15, hM, '#bdb29c');
+    }
+    bays(2.4, 3.3, (x, y, key) => {
+      day(x + 0.85, y, 1.55, 0.8, '#8d8676');
+      if (lit(key, 0.26)) night(x + 0.95, y + 0.9, 1.35, 2.2, warm(key));
+    });
+  } else if (kind === 'pairs') {
+    // windows two by two over a balcony slab
+    day(0, 0, uM, hM, '#ebe4d5');
+    bays(4.8, 3.3, (x, y, key) => {
+      day(x + 0.7, y + 0.5, 1.55, 2.25, '#40505f');
+      day(x + 2.55, y + 0.5, 1.55, 2.25, '#4a5b6c');
+      day(x + 0.5, y + 0.25, 3.8, 0.28, '#c9bfa9');
+      day(x + 0.5, y + 1.35, 3.8, 0.08, '#9d9482');
+      if (lit(`${key}a`, 0.24)) night(x + 0.75, y + 0.55, 1.45, 2.15, warm(key));
+      if (lit(`${key}b`, 0.24)) night(x + 2.6, y + 0.55, 1.45, 2.15, warm(`${key}b`));
     });
   } else if (kind === 'garage') {
     day(0, 0, uM, hM, '#2f2d2a');
@@ -276,6 +311,9 @@ export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): Real
       m = new THREE.MeshStandardMaterial({ color: 0x000000, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1, metalness: 0, envMapIntensity: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
       patch(m, sky, true, true);
       out.glowing.push({ material: m, glow: 0.16 });
+    } else if (key === 'deck') {
+      m = new THREE.MeshStandardMaterial({ map: deckTexture(res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+      patch(m, sky, false);
     } else {
       m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
       patch(m, sky, false);

@@ -8,7 +8,7 @@ import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { footprintBoxes, hash32 } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { CASINO_ID, CASINO_M, COVE_IDS, COVE_M, TOWER_ID, TOWER_M } from './heroTreasureIslandFacts.ts';
-import { collector, edges, mat, onOutline, picture, roof, tube, wall, type Ctx, type Pt } from './mandalayHeroKit.ts';
+import { collector, edges, mat, onOutline, picture, roof, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 
 const ID = 'hero-treasureisland';
 const SITE = { x0: -30, x1: 262, z0: -1166, z1: -972 } as const;
@@ -108,7 +108,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     g.fillRect(29, 0, 6, 64);
   }, true);
   const trim = mat(b, { color: 0xf4ece0, roughness: 0.7, emissive: 0x8a7038 }, 0.8, true);
-  const flat = mat(b, { color: 0x9a6a54, roughness: 0.95 }, 0, true);
+  const flat = deck(b, 0xa8765c, true);
 
   const tower = local(TOWER_ID);
   const top = TOWER_M - CROWN_M;
@@ -121,7 +121,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     const out = (p: Pt): Pt => [p[0] + e.n[0] * 0.55, p[1] + e.n[1] * 0.55];
     for (const [y0, y1] of [[top - 0.6, top], [TOWER_M - 0.2, TOWER_M + 1.1]]) c.put(wall(out(e.p), out(e.q), y0, y1, e.n, 0, 1, 0, 1), trim, false);
   }
-  c.put(roof(tower, TOWER_M), flat);
+  flatRoof(b, c, tower, TOWER_M, flat);
   for (const [x0, x1, z0, z1] of footprintBoxes({ o: tower, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
   yield 'ti tower';
 
@@ -187,7 +187,8 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
       const unit = casino ? 24 : 26;
       c.put(wall(e.p, e.q, 0, height, e.n, e.at / unit, (e.at + e.len) / unit, 0, 1), casino ? resort : village);
     }
-    c.put(roof(ring, height), casino ? flat : tiles);
+    if (casino) flatRoof(b, c, ring, height, flat);
+    else c.put(roof(ring, height), tiles);
     standing.push(ring);
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `ti ${id}`;
