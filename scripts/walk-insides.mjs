@@ -314,6 +314,8 @@ async function walk(w) {
     await page.waitForTimeout(500);
     await page.keyboard.press('KeyG');
     if (!(await soon(() => !window.__game.carPos(), null))) bad('[G] did not get him out of the car');
+    // (the car came off the street, so he is wanted for it: Animal Control must not collect him while the walk waits for the rooms)
+    await page.evaluate(() => window.__game.wanted.clearAll());
     await until(w.id, 'loaded');
     console.log(`${w.id}: drove up, ${early ? 'built on the way' : 'not built on the way'}, out and loaded`);
   };
