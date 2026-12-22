@@ -21,7 +21,7 @@ const STANDS_IN = {
   'inside-venetian': { of: ['relation/7770314', [193.5, 206.9, -842, -753], [206.8, 214.4, -778.5, -769.8]], roof: 13, front: [1, 2, 3], raised: [0] },
   'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [4] },
   // (the bar; then its terrace over the lake, with rounded corners, and the lake itself: these two are open air over water. The small box is a notch by the bar's corner)
-  'inside-wynn-lake': { of: ['way/111322055', [531.4, 532.4, -1262.8, -1262]], roof: 17, front: [1, 2], lake: [1, 2] },
+  'inside-wynn-lake': { of: ['way/111322055', [531.4, 532.4, -1262.8, -1262]], roof: 17, front: [1, 2, 3, 4], lake: [1, 2, 3, 4] },
   'inside-palazzo': { of: ['way/180584269'], roof: 18, front: [2] },
   'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
   'inside-harrahs': { of: ['way/128622185'], roof: 16, front: [1, 2, 3] },
@@ -83,7 +83,7 @@ test('no floor of these insides is water: Lou is never pushed about in a room th
     const [dx, dz] = [Math.max(0, 521.1 - x), Math.max(0, Math.abs(z + 1272.95) - 3.55)];
     if (Math.hypot(dx, dz) < 6.1) assert.ok(!water.push(x, 0.35, z, 0.3), `the terrace is dry at (${x}, ${z})`);
   }
-  for (let t = 0; t <= 1; t += 0.05) assert.ok(!water.push(516.4 - 6 * t, 0.3, -1263.4 + 19 * t, 0.3), `the walk along the lake is dry at ${t.toFixed(2)}`);
+  for (let t = 0; t <= 1; t += 0.05) assert.ok(!water.push(516.9 - 5.8 * t, 0.3, -1263.4 + 19 * t, 0.3), `the walk along the lake is dry at ${t.toFixed(2)}`);
   assert.ok(water.push(505, 0.05, -1273, 0.3), 'and the lake is water');
 });
 

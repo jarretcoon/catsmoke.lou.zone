@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
-import { RED_ROCK, edging, falls, ponds, seenFrom, stoneMat, type Pt } from './gardenKit';
+import { RED_ROCK, edging, falls, flat, lawnMat, ponds, seenFrom, stoneMat, type Pt } from './gardenKit';
 import { Kit, glowMat, vcMat, type Person } from './interiorKit';
 import { Fitout, carpet, type BarLook } from './newFloorKit';
 import { bench, mat } from './props';
@@ -104,13 +104,13 @@ export function lakeWoods(b: WorldBuilder): void {
     put(x, z, 7 + r() * 4.5, slope(x, z) - 1);
   }
   // the shores
-  for (const [x, z] of [[476, -1287], [480, -1286], [484, -1287.4], [487.4, -1291], [491, -1295.6], [494.4, -1297.6], [495.4, -1302], [499, -1306], [473.6, -1290], [477.6, -1292], [482, -1293], [487, -1297], [491, -1301]]) put(x, z, 7 + r() * 4);
-  for (const [x, z] of [[476, -1244.8], [480.6, -1244.6], [485, -1246.8], [489.6, -1247.6], [494.4, -1246.6], [499, -1243.6], [504, -1241.4], [474, -1241], [479, -1240], [484.4, -1242], [490, -1242.6], [495.6, -1241.6]]) put(x, z, 6.5 + r() * 4);
+  for (const [x, z] of [[476, -1287], [480, -1286], [484, -1287.4], [487.4, -1291], [491, -1295.6], [494.4, -1297.6], [495.4, -1302], [499, -1306], [473.6, -1290], [477.6, -1292], [482, -1293], [487, -1297], [491, -1301], [471.6, -1285.4], [472.4, -1294.4], [475.4, -1297], [479.6, -1297.6], [483.6, -1301], [472, -1301.6], [478, -1303]]) put(x, z, 7 + r() * 4);
+  for (const [x, z] of [[476, -1244.8], [480.6, -1244.6], [485, -1246.8], [489.6, -1247.6], [494.4, -1246.6], [499, -1243.6], [504, -1241.4], [474, -1241], [479, -1240], [484.4, -1242], [490, -1242.6], [495.6, -1241.6], [468, -1238.4], [470.4, -1235.6], [473.4, -1237.4], [467.4, -1232.6], [471.6, -1231.4], [476, -1234], [480, -1236.4]]) put(x, z, 6.5 + r() * 4);
   const mats = [0, 1, 2].map(() => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x000000 });
     m.onBeforeCompile = (s) => {
       // the lamps stand among the trunks: what sticks out of a tree is lit, what lies between is not
-      s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * vColor.rgb;');
+      s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= smoothstep(0.012, 0.15, vColor.g);');
     };
     m.customProgramCacheKey = () => 'lake-woods';
     return m;
@@ -140,7 +140,7 @@ export function lakeWoods(b: WorldBuilder): void {
       colorAt(q2.emissive, t, k * 0.55);
       if (frog) q2.emissive.lerp(c.setHex([0x1a8a4a, 0x2a4ae0, 0xd83a5a][k]), frog);
       if (face) q2.emissive.lerp(c.setHex([0xd02a3a, 0x3a2ae0, 0x7a22c8][k]), face);
-      q2.emissiveIntensity = on * (3.2 + 0.5 * Math.sin(t * 0.8 + k * 2));
+      q2.emissiveIntensity = on * (0.62 + 0.1 * Math.sin(t * 0.8 + k * 2));
     });
   });
 }
@@ -247,7 +247,12 @@ export function lakeFalls(b: WorldBuilder): void {
   for (let at = -1306; at <= -1240; at += 3) cliff.lineTo(-at, GROUND + slope(469.6, at) * 1.22 + 0.6);
   cliff.lineTo(1240, GROUND);
   const rocks = new Kit();
-  rocks.add(new THREE.ShapeGeometry(cliff).rotateY(Math.PI / 2), stoneMat(), 0x54503f, 469.55, 0, 0);
+  rocks.add(new THREE.ShapeGeometry(cliff).rotateY(Math.PI / 2), stoneMat(), 0x9a9078, 469.55, 0, 0);
+  const small = new THREE.Shape([[1239.7, GROUND], [1239.7, 9], [1235, 12.4], [1230.3, 9], [1230.3, GROUND]].map(([sx, sy]) => new THREE.Vector2(sx, sy)));
+  rocks.add(new THREE.ShapeGeometry(small).rotateY(Math.PI / 2), stoneMat(), 0x9a9078, 464.7, 0, 0);
+  // the shore, green down to the stones
+  const land = [...LAKE.slice(LAKE.findIndex((p) => p[0] === 512.1)), ...LAKE.slice(0, LAKE.findIndex((p) => p[0] === 514.1) + 1), [514, -1307], [469.6, -1307], [469.6, -1237], [512.8, -1237]] as Pt[];
+  rocks.add(flat(land, GROUND + 0.03, 2.6), lawnMat(), 0x8f9c78);
   // stones along the shore, but for the terrace's side and the falls
   edging(b, rocks, LAKE, [0x7d766a, 0x8f8676, 0x6a655c, ...RED_ROCK.slice(0, 1)], 61, [0.9, 1.9], (ex, ez) => ex > 510 || (ex < 473 && Math.abs(ez - z) < half + 1.4));
   rocks.flush(b.root);
@@ -343,6 +348,7 @@ export function lakeShow(b: WorldBuilder): void {
   });
   frog.add(lids);
   frog.name = 'lake-frog';
+  frog.scale.setScalar(1.45);
   b.scene.add(frog);
 
   // ---- the face, and the planets
@@ -418,7 +424,7 @@ export function lakeShow(b: WorldBuilder): void {
     frog.visible = f > 0.01;
     if (frog.visible) {
       const u = s - FROG[0];
-      frog.position.set(WALL.x - 1.5, WALL.top - 6.6 * (1 - f) + 0.1 + Math.sin(u * 2.1) * 0.08, WALL.z + Math.sin(u * 0.5) * 0.5);
+      frog.position.set(WALL.x - 1.5, WALL.top - 9.6 * (1 - f) + 0.1 + Math.sin(u * 2.1) * 0.08, WALL.z + Math.sin(u * 0.5) * 0.5);
       frog.rotation.set(Math.sin(u * 1.05) * 0.06, Math.sin(u * 0.37) * 0.22, 0);
       // it sings: long notes and quick ones
       const sing = ease((u - 7) / 2) * ease((49 - u) / 3);
@@ -471,7 +477,7 @@ const deckEdge = (inset: number): Pt[] => {
   return out;
 };
 /** The walk along the south shore, from the terrace's corner to the lawn at the end of it. */
-export const SHORE_WALK = { from: [516.4, -1263.4], to: [510.4, -1244.4], half: 1.1 } as const;
+export const SHORE_WALK = { from: [516.9, -1263.4], to: [511.1, -1244.4], half: 1.5 } as const;
 
 const BAR: BarLook = { top: 0x5a1f1c, front: 0x7a3a22, trim: 0xd8a848, stool: 0x5a7a3a, glow: 0xffc070, bartender: [0xf4f0e8, 0x2a5a4a] };
 const PARASOL = [0xe07a28, 0xd85a30, 0xe8a038];
@@ -558,8 +564,8 @@ export function lakeBar(b: WorldBuilder): void {
   const k = new Kit();
   const out = deckEdge(0);
   const slab = new THREE.Shape(out.map(([x, z]) => new THREE.Vector2(x, -z)));
-  k.add(new THREE.ExtrudeGeometry(slab, { depth: 0.34, bevelEnabled: false }).rotateX(-Math.PI / 2), vcMat(0.75), 0xd9ccb4, 0, -0.32, 0);
-  for (let i = 0; i < 9; i++) k.box(vcMat(0.7), i % 2 ? 0xb8a88c : 0x8a7a64, 516.6 + i * 1.7, 0.026, (DECK.z0 + DECK.z1) / 2, 0.8, 0.012, DECK.z1 - DECK.z0 - 3 - Math.max(0, 3 - i * 1.7) * 2);
+  k.add(new THREE.ExtrudeGeometry(slab, { depth: 0.34, bevelEnabled: false }).rotateX(-Math.PI / 2), vcMat(0.75), 0xb5a78c, 0, -0.32, 0);
+  for (let i = 0; i < 9; i++) k.box(vcMat(0.7), i % 2 ? 0xa3957a : 0x94866c, 516.6 + i * 1.7, 0.026, (DECK.z0 + DECK.z1) / 2, 0.8, 0.012, DECK.z1 - DECK.z0 - 3 - Math.max(0, 3 - i * 1.7) * 2);
   b.collider(DECK.x0 + 2, DECK.x1, DECK.z0 + 2, DECK.z1 - 2, GROUND, 0.02);
   b.collider(DECK.x0, DECK.x1, DECK.z0 + 6, DECK.z1 - 6, GROUND, 0.02);
   b.collider(DECK.x0 + 6, DECK.x1, DECK.z0, DECK.z1, GROUND, 0.02);
@@ -609,7 +615,7 @@ export function lakeBar(b: WorldBuilder): void {
   for (let i = 0; i < 20; i++) {
     const t = (i + 0.5) / 20;
     const [x, z] = [ax + (cx - ax) * t, az + (cz - az) * t];
-    b.collider(x - 1.05, x + 1.05, z - 0.6, z + 0.6, GROUND, 0);
+    b.collider(x - 1.45, x + 1.45, z - 0.6, z + 0.6, GROUND, 0);
   }
   // the house over the terrace, where the wall was opened: stucco over the bar's front and at both ends of the terrace
   for (const [x, z, w, d, y0, y1] of [[531.45, -1273, 0.3, 23, H, 17.3], [529.2, -1283.35, 4.4, 0.3, GROUND, 17.3], [529.2, -1262.55, 4.4, 0.3, GROUND, 17.3]] as const) {

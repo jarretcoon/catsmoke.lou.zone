@@ -249,7 +249,7 @@ export function flock(b: WorldBuilder, o: { count: number; y: number; spots: rea
       acts.push({ at, walk, x, z, px, pz, what: q < 0.42 ? 1 : q < 0.62 ? 2 : 0, yaw: r() * Math.PI * 2 });
       at += walk + 7 + r() * 16;
     }
-    return { loop: at, acts, size: 0.94 + r() * 0.18, dx: 0, dz: 0 };
+    return { loop: at, acts, size: 1.06 + r() * 0.18, dx: 0, dz: 0 };
   });
 
   const m = vcMat(0.82);

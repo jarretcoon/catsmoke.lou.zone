@@ -37,9 +37,10 @@ export const gardenCarpet = () =>
   });
 
 /** Pictures of the garden's birds in frames along a wall (facing +z when `out` is 1). */
-function frames(k: Kit, xs: readonly number[], z: number, out: 1 | -1): void {
+function frames(k: Kit, xs: readonly number[], z: number, out: 1 | -1, from = 0): void {
   const colors = [0x9ed0c0, 0xf6c0a8, 0xbfe0ec, 0xf4d58e];
-  xs.forEach((x, i) => {
+  xs.forEach((x, n) => {
+    const i = n + from;
     k.box(vcMat(0.4, 0.5), 0xc9a25a, x, 2.15, z, 1.5, 1.9, 0.06);
     k.box(vcMat(0.8), colors[i % 4], x, 2.15, z + out * 0.035, 1.3, 1.7, 0.02);
     statue(k, x - 0.1, 1.42, z + out * 0.05, (Math.PI / 2) * (i % 2 ? 1 : -1), 1.05, i % 3 === 1 ? 0.8 : 0, 0xe85a92);
@@ -54,7 +55,7 @@ export function casinoWay(b: WorldBuilder): void {
   f.food(90, z0 + 0.45, 0, 7, 3.6, 0xb8325f, { text: 'GARDEN SNACKS', fg: '#fff4f8', bg: '#8c1c48' }, 'flamingo-snacks', 'Garden Snacks', 'pink lemonade, a pretzel, soft serve', 0xffb0cc, [0xf48fb1, 0xf6e3c0], { shirt: 0xf6b8cc, vest: 0x8c1c48 });
   f.draw((k) => frames(k, [77.5, 80.4, 99.5, 102.6, 112], z0 + 0.45, 1));
   f.draw((k) => frames(k, [60, 73.4, 84, 95, 108], z1 - 0.45, -1));
-  for (const [x, z] of [[56, z1 - 1], [103.9, z0 + 1], [118.6, z0 + 1.1], [118.6, z1 - 1.1], [47.4, z0 + 1.2]] as const) {
+  for (const [x, z] of [[56, z1 - 1], [103.9, z0 + 1], [118.6, z0 + 1.1], [118.6, z1 - 1.1], [47, -103]] as const) {
     f.draw((k) => pottedPalm(k, x, z, 2.6));
     b.collider(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, 1.6, true);
   }
@@ -84,7 +85,11 @@ export function promenadeGate(b: WorldBuilder): void {
     b.collider(x - 0.65, x + 0.65, -276.15, -275.05, 0, 0.42);
     b.collider(x - 0.3, x + 0.3, -275.9, -275.3, 0, 3, true);
   }
-  // inside: a rail of painted reeds along both walls
+  // inside: pictures all the way down, on both walls in turn
+  f.draw((k) => {
+    for (let i = 0; i < 11; i++) k.at(105.8 + (i % 2 ? 1.66 : -1.66), 0, -270 + i * 3.9, i % 2 ? -Math.PI / 2 : Math.PI / 2, () => frames(k, [(i * 7) % 4 ? 0 : 0.2], 0, 1, i));
+  });
+  // and a rail of painted reeds along both walls
   f.draw((k) => {
     for (let z = -272.6; z < -229; z += 0.55) {
       const h = 0.7 + ((Math.round(z * 20) * 37) % 11) * 0.09;

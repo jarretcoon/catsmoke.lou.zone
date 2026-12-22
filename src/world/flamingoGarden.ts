@@ -67,10 +67,10 @@ const nearPath = (x: number, z: number, more: number): boolean =>
 /** Ponds, lawns, paths and the stones along the water. */
 export function gardenGround(b: WorldBuilder): void {
   const k = new Kit();
-  k.add(flat(ISLAND, 0.05, 2.4), lawnMat(), 0xffffff);
+  k.add(flat(ISLAND, 0.05, 2.4), lawnMat(), 0xc2cba6);
   // the neck of land in front of the island, and the banks
-  k.add(flat([[106, -204.6], [113, -203.4], [115, -197.2], [122.6, -193.6], [130.2, -192], [133.8, -187.6], [130, -183.4], [122.4, -185.4], [114.2, -186.4], [104.4, -186.6], [104.4, -204.6]], 0.012, 2.4), lawnMat(), 0xffffff);
-  k.add(flat([[104.4, -181], [111.6, -174], [118, -181.6], [131, -179.4], [139.6, -187], [140, -203.4], [147, -201.6], [161, -207], [165, -212.6], [172, -209], [172, -150.9], [120.7, -150.9], [104.4, -167]], 0.008, 2.4), lawnMat(), 0xffffff);
+  k.add(flat([[106, -204.6], [113, -203.4], [115, -197.2], [122.6, -193.6], [130.2, -192], [133.8, -187.6], [130, -183.4], [122.4, -185.4], [114.2, -186.4], [104.4, -186.6], [104.4, -204.6]], 0.012, 2.4), lawnMat(), 0xc2cba6);
+  k.add(flat([[104.4, -181], [111.6, -174], [118, -181.6], [131, -179.4], [139.6, -187], [140, -203.4], [147, -201.6], [161, -207], [165, -212.6], [172, -209], [172, -150.9], [120.7, -150.9], [104.4, -167]], 0.008, 2.4), lawnMat(), 0xc2cba6);
   PATHS.forEach((p, i) => k.add(ribbon(p.points, p.w, 0.02 + i * 0.002, 3.2), flagMat(), 0xffffff));
   const ring = Array.from({ length: 28 }, (_, i): Pt => [FOUNTAIN.x + Math.cos((i / 28) * Math.PI * 2) * 8.2, FOUNTAIN.z + Math.sin((i / 28) * Math.PI * 2) * 7.6]);
   k.add(flat(ring, 0.036, 3.2), flagMat(), 0xffffff);
@@ -298,6 +298,7 @@ export function gardenLife(b: WorldBuilder): void {
   const k = new Kit();
   const sheet = new SignSheet([1024, 256]);
   /** A sign on a low stand, read from its front. */
+  const stands: (() => void)[] = []; // (every text is on the sheet before the first one is put up: the sheet is painted then)
   const board = (x: number, z: number, yaw: number, title: string, lines: string[]): void => {
     const px = sheet.add(250, 170, (c, w, h) => {
       c.fillStyle = '#fbeef0';
@@ -311,17 +312,18 @@ export function gardenLife(b: WorldBuilder): void {
       c.fillStyle = '#3a2430';
       lines.forEach((s, i) => fitText(c, s, w / 2, 66 + i * 24, 18, w * 0.92, 'Arial, sans-serif', 'normal'));
     });
-    k.at(x, 0, z, yaw, () => {
+    stands.push(() => k.at(x, 0, z, yaw, () => {
       for (const s of [-1, 1]) k.box(vcMat(0.6), 0x5e3f2a, s * 0.4, 0.66, -0.05, 0.07, 1.32, 0.07);
       k.box(vcMat(0.6), 0x5e3f2a, 0, 1.02, -0.03, 0.96, 0.68, 0.04);
       sheet.quad(k, px, 0, 1.02, -0.005, 0.9, 0.61, 0, 0xffffff, true);
-    });
+    }));
     b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 1, true);
   };
   board(124.6, -190.2, 0, 'CHILEAN FLAMINGO', ['Grey legs, pink knees: that is how', 'you tell it. The pink is from what', 'it eats. It feeds with its bill', 'upside down.']);
   board(130.4, -189.6, 0.4, 'ON ONE LEG', ['Asleep, a flamingo stands on one', 'leg and does not fall over.', 'Nobody is quite sure why.']);
   board(145, -200.2, 0.2, 'KOI', ['They know the sound of feet', 'on the path. Please do not', 'feed them. This means cats.']);
   board(110.8, -173.6, 0.5, 'WILDLIFE HABITAT', ['Open every day, free.', 'Flamingos, ducks, koi, turtles.', 'Please keep to the paths.']);
+  for (const put of stands) put();
   k.flush(b.root);
 
   for (const [x, z, yaw] of [[125.6, -184.9, Math.PI], [129.6, -184.7, Math.PI], [111, -199.4, 1.9], [144.6, -160.2, 0.9], [156.8, -160.4, -0.9], [144.8, -170.6, 2.2], [156.4, -170.4, -2.2], [150.6, -198.4, Math.PI], [156.6, -200.2, Math.PI]] as const) {
@@ -333,7 +335,7 @@ export function gardenLife(b: WorldBuilder): void {
   // people at the rail and round the fountain, turned to what they came for
   const at = (x: number, z: number, tx: number, tz: number, i: number): Person => ({ x, y: 0.04, z, rot: Math.atan2(tx - x, tz - z), shirt: GUEST_SHIRTS[(i * 5 + 2) % GUEST_SHIRTS.length] });
   const people = [
-    at(126.4, -190, 126, -200, 0), at(127.3, -190.1, 126, -200, 1), at(128.9, -189.4, 129, -198, 2), at(123.2, -190.3, 124, -199, 3), at(109.3, -207.6, 118, -204, 4), at(121.1, -183.6, 128, -184, 5),
+    at(122.4, -189.4, 125, -199, 0), at(131.5, -188.2, 128, -198, 2), at(123.2, -190.3, 124, -199, 3), at(109.3, -207.6, 118, -204, 4), at(121.1, -183.6, 128, -184, 5),
     at(148.6, -199.8, 152, -206, 6), at(154.2, -201.4, 157, -212, 7), at(155.1, -201.7, 157, -212, 8), at(145.6, -164, 150, -165, 9), at(152, -159.6, 151, -165, 10), at(156.2, -167.6, 151, -165, 11),
   ];
   const group = new THREE.Group();

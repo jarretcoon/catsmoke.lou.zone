@@ -129,7 +129,7 @@ cross.push(
   // the terrace over the Wynn's lake and the walk along its shore (src/world/wynnLake.ts)
   [521.1, -1276.5, 531, -1276.5, 7.2, 0.1],
   [521.1, -1269.4, 531, -1269.4, 7.2, 0.1],
-  [516.4, -1263.4, 510.4, -1244.4, 1.2, 0.1],
+  [516.9, -1263.4, 511.1, -1244.4, 1.6, 0.1],
   // the Cosmopolitan's casino, under the Boulevard Pool and a hot tub on its roof (insideCosmo.district.ts), and Planet Hollywood's, under the hotel's pool (insidePlanet.district.ts)
   [-73.6, 546, -73.6, 558, 13, -0.5],
   [-112.2, 579.9, -112.1, 579.9, 5, -0.5],

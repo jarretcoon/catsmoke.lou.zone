@@ -210,7 +210,7 @@ export function edging(b: WorldBuilder, k: Kit, ring: readonly Pt[], colors: rea
     curve.getPointAt(Math.min(1, (at + w / 2) / len), p);
     curve.getTangentAt(Math.min(1, (at + w / 2) / len), t);
     at += w * 0.92;
-    const h = 0.24 + r() * 0.3 + (r() < 0.12 ? 0.25 : 0);
+    const h = 0.2 + r() * 0.2 + (r() < 0.1 ? 0.2 : 0);
     const [turn, c] = [Math.atan2(-t.z, t.x) + (r() - 0.5) * 0.35, colors[Math.floor(r() * colors.length)]];
     const d = 0.55 + r() * 0.3;
     if (skip(p.x, p.z)) continue;

@@ -201,6 +201,8 @@ export const WYNN_LAKE = row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0
   [531.4, 567.94, -1284.1, -1262, -0.6, 7.4],
   [514, 531.5, -1283.6, -1262.3, -0.6, 16.6],
   [469.6, 500, -1306, -1240, -0.1, 45],
+  [466, 469.7, -1276, -1260, 13, 24], // the head of the mountain's old waterfall, and its small one to the south
+  [464.6, 476.4, -1239.6, -1230.4, -0.1, 17.5],
 ]);
 
 /** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
