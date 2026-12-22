@@ -51,6 +51,20 @@ export const ABC_MIRACLE_MILE = row('inside-abc-miracle-mile', makeTurn({ from: 
   [19, 21.5, 156, 160, 0.02, 3.1, 'solids'],
 ]);
 
+/** M&M'S World at the Showcase: the old block's front wall stands behind the real bowed glass (x 11 to 14.4), its door on the real doors (z 1285.7). */
+export const MMS_WORLD = row('inside-mms-world', makeTurn({ from: [30, 394], to: [14.45, 1285.7] }), [
+  [30, 68.05, 375.15, 405.05, -0.3, 16.05],
+  [26.05, 30.02, 391, 397, 0.02, 3.15], // the lobby through the real front
+  [22, 26.05, 391, 397, 0.02, 3.15, 'solids'],
+]);
+
+/** ABC Stores #104 at the Showcase, under the Hard Rock Cafe's balconies. */
+export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 361], to: [13.4, 1198.6] }), [
+  [23.32, 40.75, 353.75, 368.25, -0.3, 5.52],
+  [20.6, 23.4, 359, 363, 0.02, 3.1], // the lobby through the real front
+  [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
+]);
+
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
  * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did.
@@ -106,4 +120,6 @@ export const INSIDES: readonly InsideRow[] = [
   FORUM_SHOPS,
   VENETIAN,
   WYNN,
+  MMS_WORLD,
+  ABC_SHOWCASE,
 ];
