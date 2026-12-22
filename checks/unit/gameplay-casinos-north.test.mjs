@@ -32,6 +32,11 @@ const STANDS_IN = {
   'inside-vanderpump': { of: ['way/61239326'], roof: 10, front: [1] },
   'inside-casino-royale': { of: ['way/181282568'], roof: 10.8, front: [1] },
   'inside-strat': { of: ['way/135456188'], roof: 14, front: [1, 2] },
+  // (the second room is the peak of the old tent, under the peak of the real one)
+  'inside-circus': { of: ['way/135332959', [838.3, 890.1, -2461.7, -2424.3]], roof: 16, front: [], raised: [1] }, // (the round tent, 37 m about (856.9, -2425.7), is not on the map at this size)
+  // (its third room is under the real dome, 26 m and more there)
+  'inside-adventuredome': { of: ['way/135332959', 'way/135448016'], roof: 11, front: [4], raised: [2], drive: [1, 2] }, // (the link's two crossings; the dome is round, only its room's corners reach the drives)
+  'inside-sahara': { of: ['way/135453935'], roof: 11, front: [3], drive: [3] }, // (the drive round behind the blue wall)
 };
 
 const areas = new Map();

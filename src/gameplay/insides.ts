@@ -164,6 +164,37 @@ export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to
   [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
 ]);
 
+/**
+ * Circus Circus: the big top's casino and Midway under the big striped tent of the front (heroCircusFront.ts: a round wall of 37 m, 16 m high, its peak at 39 m),
+ * in its north half: the entrance drive runs under the south one. The way in is through the round wall, beside the drive.
+ */
+export const CIRCUS = row('inside-circus', makeTurn({ from: [-54, -767], to: [857, -2443] }), [
+  [-72.6, -35.4, -785.6, -748.4, -0.3, 15],
+  [-67, -41, -780, -754, 14.9, 22.4],
+  [-36.4, -21.4, -771.2, -762.8, -0.3, 6.3],
+  [-21.4, -20.7, -771.2, -765.8, -0.3, 6.3],
+]);
+
+/**
+ * The Adventuredome under the real one's roof, and the Promenade that leads to it from the court north of the big top. Two service drives run under the
+ * building between the two (OpenStreetMap ways 1067886934 and 1216793170, `tunnel=building_passage`): the link between them crosses both at street level.
+ */
+export const ADVENTUREDOME = row('inside-adventuredome', makeTurn({ from: [-105.7, -711.4], to: [590, -2545] }), [
+  [-52.6, 9.1, -726.2, -712.9, -0.3, 9.1],
+  [-88, -52.5, -720.2, -715.2, -0.3, 4.9],
+  [-127, -84.4, -726.2, -696.6, -0.3, 17.4],
+  [-101, -90.8, -699.4, -694, -0.3, 5.7],
+  [9, 26.5, -723, -716.1, -0.3, 5.3],
+]);
+
+/** The Sahara: made for this map; counted from the blue wall under the round porch; the drive runs round behind that wall, and the doors are across it. The lobby behind them, the casino north of it. */
+export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1356.6, -3017] }), [
+  [2.4, 45.7, -62.7, -23.9, -0.3, 10.3],
+  [6, 16, -14, 8, -0.3, 6.3],
+  [4.6, 12.4, -24.5, -14, -0.3, 6.3],
+  [-1, 6, -3.5, 3.5, 0.02, 5], // the gap in the blue wall and the drive behind it, up to the doors
+]);
+
 /** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */
 export const VANDERPUMP = row('inside-vanderpump', makeTurn({ from: [0, 0], to: [4.7, -6.5] }), [
   [9.4, 48.7, -29.7, 2.7, -0.3, 8.9],
@@ -204,4 +235,7 @@ export const INSIDES: readonly InsideRow[] = [
   VANDERPUMP,
   CASINO_ROYALE,
   STRAT,
+  CIRCUS,
+  ADVENTUREDOME,
+  SAHARA,
 ];
