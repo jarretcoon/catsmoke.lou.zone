@@ -398,10 +398,18 @@ try {
           // a car of the stream: it sits in one of the four through lanes
           const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
           if (!lanes.length) return null;
-          const f = lanes[Math.floor(r * lanes.length)];
-          g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
-          g.advance(0.02);
-          return { x: f.x, z: f.z, kind: f.kind };
+          // G takes the nearest car of any kind, so one with an ordinary car nearer than it would prove nothing: try the next
+          const first = Math.floor(r * lanes.length);
+          for (let n = 0; n < lanes.length; n++) {
+            const f = lanes[(first + n) % lanes.length];
+            g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
+            g.advance(0.02);
+            const at = g.catHolder.position;
+            const d = Math.hypot(f.x - at.x, f.y - at.y, f.z - at.z);
+            if (g.world.trafficVehicles.some((c) => !c.far && !c.hijacked && !c.away && c.mesh.position.distanceTo(at) <= d)) continue;
+            return { x: f.x, z: f.z, kind: f.kind };
+          }
+          return null;
         }, rnd());
         if (!pick) {
           lost.push(`#${k + 1}: no stream car to walk to`);
