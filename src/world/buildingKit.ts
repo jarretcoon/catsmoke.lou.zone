@@ -260,6 +260,9 @@ export interface FrontageMaterials {
 }
 
 /** The materials of the part keys buildingGen makes. */
+/** How the ceilings of the roofs on columns (drop-offs, `underside`) glow at night: the kit's only glowing material without a picture. Under one it fills the view, and at 1.5 the bloom whited out the doors. */
+export const UNDERSIDE_GLOW = 0.3;
+
 export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
   const pics = sharedPictures(res);
   const glowing: THREE.MeshStandardMaterial[] = [];

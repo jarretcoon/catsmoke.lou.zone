@@ -35,6 +35,23 @@
       "dead": 0,
       "vertices": 34974
     },
+    "inside-abc-showcase": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 26910
+    },
     "inside-adventuredome": {
       "shops": 10,
       "games": 0,
@@ -67,7 +84,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 80590
+      "vertices": 80594
     },
     "inside-bellagio": {
       "shops": 5,
@@ -441,7 +458,7 @@
       "props": 0,
       "usable": 39,
       "dead": 0,
-      "vertices": 135979
+      "vertices": 136539
     },
     "inside-miracle-mile-shops": {
       "shops": 11,
@@ -459,6 +476,23 @@
       "usable": 12,
       "dead": 0,
       "vertices": 13149
+    },
+    "inside-mms-world": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 4,
+      "dead": 0,
+      "vertices": 68220
     },
     "inside-nyny": {
       "shops": 13,
