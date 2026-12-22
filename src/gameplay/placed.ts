@@ -119,7 +119,6 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
     withMovedFrame(frame, () => old.prebuild[i]());
     yield `${name}: room ${i + 1}`;
   }
-  if (old.restaurants.length) throw new Error(`placeOld: ${name} has a restaurant, and the restaurants are set up once for the whole game (src/restaurants.ts)`);
 
   const addSeat = (s: Parameters<WorldBuilder['seat']>[0]): void => old.seat(s);
   collectSeats(old.root, addSeat);
@@ -180,6 +179,19 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
     b.seatAt({ ...s, x, y: s.y + t.y, z, yaw: s.yaw + t.yaw });
   }
   for (const r of old.rideables) if (!seated.has(r.id)) b.rideables.push(movedRide(r, t));
+
+  for (const r of old.restaurants) {
+    b.restaurants.push({
+      ...r,
+      counter: point(r.counter),
+      pickup: point(r.pickup),
+      door: point(r.door),
+      queue: r.queue.map(point),
+      workers: r.workers.map(point),
+      tables: r.tables.map((s) => ({ ...s, pos: point(s.pos), yaw: s.yaw + t.yaw })),
+      bounds: t.rect(r.bounds),
+    });
+  }
 
   const turned = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.yaw);
   const bring = (o: THREE.Object3D): void => {

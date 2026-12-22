@@ -813,6 +813,7 @@ const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
   sfxCash: () => sfx.playCash(),
   sfxBad: () => sfx.playBusted(),
 });
+world.streaming.attachRestaurants(restaurants); // a streamed district's restaurant opens and closes with it
 await tailStep();
 const bowling = new BowlingGame(sfx, {
   getCash: () => S.cash,
