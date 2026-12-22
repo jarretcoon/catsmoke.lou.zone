@@ -1,4 +1,4 @@
 [
-  { "id": "people-welcome-line-night", "label": "The photo line at the Welcome sign: people up close, no stuck-on bellies (night)", "time": "night", "tp": [1.6, 0.3, 917], "cam": [0, 0.08, 4.5], "maxCalls": 1480 },
-  { "id": "people-welcome-line-day", "label": "The photo line at the Welcome sign: people up close, no stuck-on bellies (day)", "time": "day", "tp": [1.6, 0.3, 917], "cam": [0, 0.08, 4.5], "maxCalls": 1720 }
+  { "id": "people-welcome-line-night", "label": "The photo line at the Welcome sign: people up close, no stuck-on bellies (night)", "time": "night", "tp": [1.6, 0.3, 917], "cam": [0, 0.08, 4.5], "maxCalls": 1414 },
+  { "id": "people-welcome-line-day", "label": "The photo line at the Welcome sign: people up close, no stuck-on bellies (day)", "time": "day", "tp": [1.6, 0.3, 917], "cam": [0, 0.08, 4.5], "maxCalls": 1636 }
 ]

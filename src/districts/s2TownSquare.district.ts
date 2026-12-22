@@ -8,16 +8,20 @@
 // colour. (The road kit paints one small canvas per road material per district; the strip west of S1 has about five road materials: the PR body reports the count.)
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
+import { offLanes } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { ensureTerrain } from '../streaming/groundFlag.ts';
+import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
+import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
-import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
@@ -31,14 +35,23 @@ import { placeTenants } from './s2TenantSigns.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
+import { lotTreesIn } from './s2LotTreeSelect.ts';
+import { plantLotTrees } from './s2LotTrees.ts';
+import { plantLotCars } from './s2LotCars.ts';
+import { islandKeepouts, lotCarsIn } from './s2LotCarSelect.ts';
 import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
+import { plantStrings } from './s2Strings.ts';
+import { stringSpans } from './s2StringsPlan.ts';
 import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
 import { plazaPlan } from './s2Plaza.ts';
 import { plantPlaza } from './s2PlazaBuild.ts';
 import { plantSigns } from './s2Signs.ts';
+import { lanes } from './laneClear.ts';
+import type { Lanes } from './laneClear.ts';
+import { withoutPolesIn } from './s1Median.ts';
 
 /** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -64,17 +77,18 @@ export function roadsOf(sets: Chunk[]): District {
   const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
   const cx = (t.x0 + t.x1) / 2;
   const cz = (t.z0 + t.z1) / 2;
-  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 }, origin: { x: cx, z: cz } });
+  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
 }
 
 /** The walkways and lanes of the strip west of S1 (district 1 only): the same ways and the same cut as `roadsOf`. */
 export function lifeOf(sets: Chunk[]): LifePaths {
   const t = tileOf(0);
   const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
-  return pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: () => 0 } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y } });
+  return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
 }
 
-function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Generator<string, void, void> {
+function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road: Lanes): Generator<string, void, void> {
   const t = tileOf(index);
   const w = t.x1 - t.x0;
   const d = t.z1 - t.z0;
@@ -96,13 +110,25 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
     b.floor(fx, 0, fw, d, b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
     yield 'ground';
 
-    const roads = roadsOf(data.roads);
+    const generated = roadsOf(data.roads);
+    // no lamp post or signal mast standing in a driving lane
+    const roads = generated.entities.reduce((d2, e) => {
+      const at = e.at as [number, number, number] | undefined;
+      if (!at || (e.kind !== 'pole' && e.kind !== 'signal') || !road.blocks(at[0], at[2], 0)) return d2;
+      return withoutPolesIn(d2, { x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 }, { x: cx, z: cz });
+    }, generated);
     yield 'roads';
     const kit = createRoadKit(b.res);
-    for (const m of roadMeshes(roads, kit, b.res)) b.add(m);
+    for (const m of roadMeshes(roads, kit, b.res)) {
+      m.userData.road = true; // laneOpenings.ts leaves the road itself alone
+      b.add(m);
+    }
     yield 'meshes';
     const furn = createFurniture(roads, b.res);
-    for (const m of furn.meshes) b.add(m);
+    for (const m of furn.meshes) {
+      m.userData.road = true;
+      b.add(m);
+    }
     for (const m of furn.glowing) b.nightGlow(m, 0.1, 3);
     for (const [lx, ly, lz] of furn.lamps) b.light(0xffd9a8, 7, 26, lx, ly, lz, 0);
     plantLightPools(b, furn.pools, { radius: 13, glow: 0.6, lift: 0.22 });
@@ -116,7 +142,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
     }
     onRoad = onRoadSurface(roads);
     yield 'colliders';
-    plantLife(b, () => lifeOf(data.roads)); // people on its sidewalks, cars in its lanes (world/districtLife.ts)
+    // people on its sidewalks (world/districtLife.ts), cars in its lanes (world/realTraffic.ts)
+    const life = lifeOf(data.roads);
+    const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
+    plantLife(b, { walkways: life.walkways, traffic });
     yield 'life';
   }
 
@@ -130,7 +159,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   b.nightGlow(shopGlass, 0, 0.55);
   const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
-  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
+  for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   yield 'frontage meshes';
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
   yield 'frontage colliders';
@@ -152,10 +181,12 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
   const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
-  plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })]);
+  plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })].filter((p) => !road.blocks(p.x + cx, p.z + cz)));
   yield 'trees';
-  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads);
+  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads).filter((p) => !road.blocks(p.x + cx, p.z + cz));
   plantLanterns(b, lanterns);
+  // festoon lighting: a string of bulbs, and a bell lamp on every second one, between the posts that face each other across a street
+  plantStrings(b, stringSpans(lanterns));
   yield 'lanterns';
   // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
   plantFurniture(b, furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns)));
@@ -168,13 +199,24 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data): Gene
   yield 'monuments';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts): here the lots S1 leaves out
-  plantLotLamps(b, lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare));
+  const lotLamps = lotLampsIn(t, { x: cx, z: cz }, data.areas, isTownSquare).filter((p) => !road.blocks(p.x + cx, p.z + cz));
+  plantLotLamps(b, lotLamps);
   yield 'lot lamps';
+
+  // the car parks' landscape islands with a shade tree, on the painted double-row lines (s2LotTreeSelect.ts), clear of the lamps, buildings and roads
+  const lotTrees = lotTreesIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, isTownSquare).filter((p) => !road.blocks(p.x + cx, p.z + cz));
+  plantLotTrees(b, lotTrees);
+  yield 'lot trees';
+  // and the stalls painted in them are not empty: cars by rule in the real mix of bodies and colours, thickest by the shops (s2LotCarSelect.ts)
+  plantLotCars(b, lotCarsIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, islandKeepouts(lotTrees), isTownSquare));
+  yield 'lot cars';
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts: `?district=s2` finds this file by its name prefix): registers the two Town Square districts. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  await ensureTerrain({ minX: tileOf(0).x0, minZ: S2_Z[0], maxX: tileOf(S2_IDS.length - 1).x1, maxZ: S2_Z[1] }); // `?terrain=` only: the ground under the two districts, before they exist
   const data = await chunks();
+  const road = await lanes();
   // S2 needs S1 for the streets east of x -460 (Town Square's own streets and the Boulevard): register it too, once
   const ids: string[] = registry.has('s1-boulevard-1') ? [] : await registerS1(registry);
   for (let i = 0; i < S2_IDS.length; i++) {
@@ -186,7 +228,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       version: 1,
       // measured 12-09 (loader.resident() after each district loads, canvases counted as they are made): district 1 = 262,000 vertices, 9.6 MB of geometry, 8 canvases / 0.46 MB (six road strips and two lamp-pool discs); district 2 = 80,000, 3.1 MB, 1 canvas / 0.06 MB
       estimate: i === 0 ? { vertices: 265000, geometryMB: 9.8, canvasMB: 0.5 } : { vertices: 82000, geometryMB: 3.2, canvasMB: 0.1 },
-      build: (b) => buildTownSquare(b, i, data),
+      build: function* (b) {
+        yield* buildTownSquare(b, i, data, road);
+        yield* road.keepClear(b);
+      },
     });
     ids.push(S2_IDS[i]);
   }

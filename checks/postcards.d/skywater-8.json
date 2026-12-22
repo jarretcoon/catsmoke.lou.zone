@@ -13,7 +13,7 @@
       0.22,
       14
     ],
-    "maxCalls": 301
+    "maxCalls": 300
   },
   {
     "id": "sky-convention-night",
@@ -29,7 +29,7 @@
       0.22,
       14
     ],
-    "maxCalls": 836
+    "maxCalls": 827
   },
   {
     "id": "sky-sahara-liset-night",
@@ -45,7 +45,7 @@
       0.1,
       12
     ],
-    "maxCalls": 501
+    "maxCalls": 489
   },
   {
     "id": "sky-sahara-box-night",
@@ -61,6 +61,6 @@
       0.5,
       12
     ],
-    "maxCalls": 444
+    "maxCalls": 387
   }
 ]

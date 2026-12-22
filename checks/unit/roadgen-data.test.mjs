@@ -304,14 +304,14 @@ function staticGraph(entry) {
 test('E2 the game is unchanged: no module outside the generator imports roadGen or the tool, and the app entry reaches none of it statically', () => {
   // S1 (the first slice that draws a district) names its loader and its paint here. The loader is only ever reached by import() behind a flag
   // (?district=s1 and ?district=s2 now, ?map=real once streaming PR 5b lands); the next assertions check that the app entry reaches none of it statically.
-  const ALLOWED_IMPORTERS = ['src/districts/s1Boulevard.district.ts', 'src/districts/s1Median.ts', 'src/districts/s2TownSquare.district.ts', 'src/world/roadKit.ts'];
+  const ALLOWED_IMPORTERS = ['src/districts/s1Boulevard.district.ts', 'src/districts/s1Median.ts', 'src/districts/s2TownSquare.district.ts', 'src/districts/stripRoads.district.ts', 'src/districts/stripStreet.ts', 'src/world/realTraffic.ts', 'src/districts/stripClip.ts', 'src/districts/stripTiles.ts', 'src/districts/laneClear.ts', 'src/districts/stripCrossings.ts', 'src/world/roadKit.ts'];
   const importers = [];
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
       const rel = path.posix.join(dir, e.name);
       if (e.isDirectory()) {
         if (!['node_modules', 'dist', '.git', 'data'].includes(e.name)) walk(rel);
-      } else if (/\.(ts|tsx|js|mjs)$/.test(e.name) && !rel.startsWith('src/world/roadgen/') && rel !== 'src/world/roadGen.ts' && !rel.startsWith('checks/unit/') && !rel.startsWith('scripts/osm') && rel !== 'scripts/roadgen-plan.mjs') {
+      } else if (/\.(ts|tsx|js|mjs)$/.test(e.name) && !rel.startsWith('src/world/roadgen/') && rel !== 'src/world/roadGen.ts' && !rel.startsWith('checks/unit/') && !rel.startsWith('scripts/osm') && rel !== 'scripts/roadgen-plan.mjs' && rel !== 'scripts/street-spots.mjs') {
         if (/roadGen|roadgen|osm-frame|osm-fetch|osm-upload/.test(code(rel))) importers.push(rel);
       }
     }

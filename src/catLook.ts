@@ -116,12 +116,15 @@ function furAt(p: THREE.Vector3, n: THREE.Vector3, ear: boolean, comb: THREE.Vec
   if (legW > 0.01) comb.lerp(V(0, 0.12, -1), legW);
   len *= sstep(0.008, 0.02, p.z);
 
+  // the back end: longer on the rump and thighs, so his outline from behind is soft fur and not a hard shell
+  len = lerp(len, 0.017, sstep(0.14, 0.21, p.y) * sstep(0.14, 0.2, p.z) * (1 - belly));
+
   // tail: full and fluffy, combed toward the tip
   if (p.y > 0.2) {
     const t = polyDist(p, TAIL_PTS);
-    const tw = sstep(0.065, 0.04, t.d) * sstep(0.0, 0.04, t.arc);
+    const tw = sstep(0.076, 0.053, t.d) * sstep(0.0, 0.04, t.arc);
     if (tw > 0) {
-      len = lerp(len, 0.016, tw);
+      len = lerp(len, 0.023, tw);
       comb.lerp(t.dir, tw);
     }
   }
@@ -220,27 +223,50 @@ const FUR_FRAG_CUT = /* glsl */ `
 #include <clipping_planes_fragment>
 float furCov;
 vec3 furTint;
+float furLock;
 {
   // tufts on the bind-pose surface (so they ride along with the skin), ~1.9 mm apart
   vec3 q = vFurRest * uFurDensity;
+  // locks: fur lies in soft clumps about a centimetre across, some standing a little taller than the gaps between them
+  // (smooth and cheap: a pair of crossed sine ripples, no extra hashes), so the coat reads fluffy, not as TV static
+  vec3 ql = FUR_ROT_B * q;
+  furLock = 0.5 + 0.25 * (sin(ql.x * 0.83 + 1.7 * sin(ql.y * 0.51)) + sin(ql.y * 0.71 + 1.3 * sin(ql.z * 0.47)));
+  float hh = vFurH * mix(1.28, 0.78, furLock);
   float ra, rb;
-  float sa = furTuft(FUR_ROT_A * q, vFurH, ra);
-  float sb = furTuft(FUR_ROT_B * q * 1.21 + 0.5, vFurH, rb);
+  float sa = furTuft(FUR_ROT_A * q, hh, ra);
+  float sb = furTuft(FUR_ROT_B * q * 1.21 + 0.5, hh, rb);
   float strand = max(sa, sb);
   // when a tuft is under a pixel, fade to its average coverage so the coat stays soft, not sparkly
   float expected = pow(max(1.0 - vFurH, 0.0), 1.7) * 0.9;
   float aa = smoothstep(0.3, 0.8, length(fwidth(q)));
-  // agouti ticking: every tuft is its own shade (was +-4% grey: a flat coat), some banded dark and cool, some tipped
-  // light and warm; far away the per-pixel average takes over so the coat stays calm
+  furCov = mix(strand, expected, aa) * smoothstep(0.0007, 0.002, vFurLen);
+  if (furCov < 0.035) discard;
+  // agouti ticking: every tuft is its own shade (banded dark and cool, or tipped light and warm), a calmer spread than
+  // the first pass (that read as speckle close up); far away the per-pixel average takes over so the coat stays calm
   float rt = sa > sb ? ra : rb;
-  furTint = mix(mix(vec3(0.89, 0.86, 0.81), vec3(1.10, 1.07, 1.00), rt), vec3(1.0), aa);
+  furTint = mix(mix(vec3(0.92, 0.90, 0.86), vec3(1.07, 1.05, 1.00), rt), vec3(1.0), aa);
 }
 `;
 const FUR_FRAG_COLOUR = /* glsl */ `
 #include <map_fragment>
-// darker at the roots (fake occlusion), a little lighter at the tips (agouti ticking)
-diffuseColor.rgb *= mix(0.84, 1.06, sqrt(vFurH)) * furTint;
+// undercoat to tip: at the roots a warm tan (the gold that shows between his dark stripes in the photos; it was a flat
+// darker grey, which made the gaps read as holes), at the tips a cooler silver (the ticking); the gaps between locks
+// show more undercoat. About the same average brightness as before.
+{
+  vec3 under = mix(vec3(0.98, 0.80, 0.58), vec3(0.90, 0.82, 0.70), furLock);
+  vec3 tip = vec3(1.05, 1.07, 1.05);
+  diffuseColor.rgb *= mix(under, tip, sqrt(vFurH)) * furTint;
+}
 diffuseColor.a = furCov;
+`;
+// A soft daylight fuzz on the shells: strands at the edge of him catch the light along their length, so the outline is
+// a light fuzzy halo and not a hard cut (by night the rim light below does this job, so this one fades out).
+const FUR_FRAG_FUZZ = /* glsl */ `
+{
+  float louFz = pow(1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0), 3.0);
+  float louLit = clamp(dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)) * 1.8, 0.0, 1.0);
+  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.95, 0.84) * louFz * louLit * vFurH * 0.4 * (1.0 - uRimNight);
+}
 `;
 
 /**
@@ -366,6 +392,7 @@ export class CatLook {
   private readonly rimUniforms = { uRimNight: { value: 0 } };
 
   private readonly lids: LidInfo[] = [];
+  private glints: THREE.Object3D | null = null;
   private head: BoneLayer | null = null;
   private neck: BoneLayer | null = null;
   private ears: Array<{ layer: BoneLayer; swivel: THREE.Vector3; flick: THREE.Vector3; s: number }> = [];
@@ -471,8 +498,8 @@ export class CatLook {
         mat.needsUpdate = true;
         break;
       case 'NoseLeather':
-        mat.roughness = 0.32;
-        mat.envMapIntensity = 1.1;
+        mat.roughness = 0.48;
+        mat.envMapIntensity = 0.85;
         break;
       default:
         break;
@@ -583,9 +610,9 @@ export class CatLook {
       shader.fragmentShader = RIM_FRAG_PARS + FUR_FRAG_PARS + shader.fragmentShader
         .replace('#include <clipping_planes_fragment>', FUR_FRAG_CUT)
         .replace('#include <map_fragment>', FUR_FRAG_COLOUR)
-        .replace('#include <opaque_fragment>', RIM_FRAG);
+        .replace('#include <opaque_fragment>', FUR_FRAG_FUZZ + RIM_FRAG);
     };
-    mat.customProgramCacheKey = () => 'lou-fur-shells-rim';
+    mat.customProgramCacheKey = () => 'lou-fur-shells-rim2';
 
     let shell: THREE.SkinnedMesh;
     if (src) {
@@ -626,6 +653,8 @@ export class CatLook {
       const axisModel = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
       this.lids.push({ layer: l, axis: l.localAxis(axisModel), close: THREE.MathUtils.degToRad(close) });
     }
+    // the catchlights sit proud of the cornea, further out than the lids, so they would show on a shut eye: hidden while a lid is over them
+    this.glints = get('EyeGlints');
     this.head = layer('Head');
     this.neck = layer('Neck');
     if (this.head) {
@@ -688,6 +717,7 @@ export class CatLook {
       blink = Math.max(one(bt), this.doubleBlink ? one(bt - 0.22) : 0);
       if (bt > dur) this.blinkT = -1;
     }
+    let shut = 0;
     for (const lid of this.lids) {
       const base = lid.layer.begin();
       // the clip's own lid angle about the blink axis (squints, wide-eyed jumps)
@@ -700,7 +730,9 @@ export class CatLook {
       const ang = clipAng + Math.max(blink, g * 0.62) * (lid.close - clipAng);
       lid.layer.rotate(lid.axis, ang);
       lid.layer.end();
+      shut = Math.max(shut, ang / lid.close);
     }
+    if (this.glints) this.glints.visible = shut < 0.4;
 
     // ---- ear twitches: a quick swivel of one ear every few seconds, sometimes both flick back
     this.earTimer -= dt;

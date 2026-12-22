@@ -5,8 +5,11 @@ import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReac
 import { wadeCar } from './world/garageFlood';
 import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
+import { playerGround } from './world/standOn';
 import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './driveGovernor';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
+import { isRealMap } from './realMap/places.ts';
+import type { WaterGuard } from './realMap/water.ts';
 
 export interface DriveInput {
   throttle: number; // -1..1
@@ -18,6 +21,8 @@ export interface DriveInput {
 const STEP_UP = 0.85;
 /** Ramp slabs: the nose meets the next step before the wheels do, so a ramp only blocks when it's clearly a wall. */
 const RAMP_UP = 1.75;
+/** `?map=real` (src/realMap/): none of the old map's edges apply, and a car stays where it is left. */
+const REAL = typeof location !== 'undefined' && isRealMap(location.search);
 /** The drivable world: the Strip's ground plus the west bay out to Valley View (Dean Martin Dr, I-15, the bridges). */
 const DRIVE_WEST = -307;
 /** ...and east through the Sphere district's bay (Sands Ave, Manhattan St); walls close the rest of the edge. */
@@ -43,6 +48,8 @@ export class PlayerDriving {
   private readonly steerIn: DriveInput = { throttle: 0, steer: 0, handbrake: false };
   /** The loader's answer to "how much road is built ahead". null (the compressed map, and the real one until streaming lands) leaves the governor off. */
   roadSource: RoadAheadSource | null = null;
+  /** `?map=real`: the water, which stops a car the way a wall does (src/realMap/water.ts). */
+  water: Pick<WaterGuard, 'push'> | null = null;
   /** "The road ahead is the limit" (driveGovernor.ts): what the status line and the toast read. */
   readonly governor = new DriveGovernor();
   private readonly govIn: DriveInput = { throttle: 0, steer: 0, handbrake: false };
@@ -76,7 +83,8 @@ export class PlayerDriving {
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
   private groundAt(x: number, z: number, y: number, colliders: PlatformBox[]): number {
-    let g = 0;
+    const bare = playerGround(); // the real ground under `?terrain=`, flat 0 otherwise
+    let g = bare ? bare(x, z) : 0;
     for (const b of colliders) {
       if (b.isWall || b.topY > y + (b.ramp ? RAMP_UP : STEP_UP) || b.topY <= g) continue;
       if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
@@ -238,19 +246,16 @@ export class PlayerDriving {
           const wz = dz / dd;
           p.x += wx * push;
           p.z += wz * push;
-          const vn = d.vx * wx + d.vz * wz;
-          if (vn < 0) {
-            const j = -1.22 * vn;
-            // the scrape along the wall costs a little more speed
-            const tx = -wz;
-            const tz = wx;
-            const vt = d.vx * tx + d.vz * tz;
-            const torque = (centerOff * this.fwd.z) * (wx * j) - (centerOff * this.fwd.x) * (wz * j);
-            d.jolt(wx * j - tx * vt * 0.1, wz * j - tz * vt * 0.1, THREE.MathUtils.clamp((torque / inertia) * 0.5, -2.2, 2.2), Math.min(0.6, -vn * 0.03));
-            this.impact = Math.max(this.impact, -vn);
-            if (-vn > 6) crashed = true;
-          }
+          if (this.hitWall(wx, wz, centerOff, inertia)) crashed = true;
         }
+      }
+      // the water's edge stops a car like a wall (`?map=real`)
+      const out = this.water?.push(p.x + this.fwd.x * centerOff, p.y, p.z + this.fwd.z * centerOff, hwCar);
+      if (out) {
+        const len = Math.hypot(out[0], out[1]);
+        p.x += out[0];
+        p.z += out[1];
+        if (len > 1e-6 && this.hitWall(out[0] / len, out[1] / len, centerOff, inertia)) crashed = true;
       }
     }
     // Other cars are solid: oriented boxes, with the push shared by weight and the speed traded in the hit. A rig has two
@@ -276,8 +281,10 @@ export class PlayerDriving {
     }
     if (this.impact > 5) crashed = true;
     // Keep inside the map
-    p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
-    p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    if (!REAL) {
+      p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
+      p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    }
     this.velocity.set(d.vx, 0, d.vz);
 
     // Ride the ground: climb ramps and decks, fall off edges, and pitch the body to the slope.
@@ -302,6 +309,22 @@ export class PlayerDriving {
     car.mesh.rotation.order = 'YXZ';
     car.mesh.rotation.set(this.slopePitch + d.pitch, d.heading, d.roll);
     return { crashed, impact: this.impact, nearMiss };
+  }
+
+  /** A wall (or the water's edge) facing (wx, wz) takes the speed that went into it; a hit at one end of the car turns it. True for a crash. */
+  private hitWall(wx: number, wz: number, centerOff: number, inertia: number): boolean {
+    const d = this.d;
+    const vn = d.vx * wx + d.vz * wz;
+    if (vn >= 0) return false;
+    const j = -1.22 * vn;
+    // the scrape along the wall costs a little more speed
+    const tx = -wz;
+    const tz = wx;
+    const vt = d.vx * tx + d.vz * tz;
+    const torque = (centerOff * this.fwd.z) * (wx * j) - (centerOff * this.fwd.x) * (wz * j);
+    d.jolt(wx * j - tx * vt * 0.1, wz * j - tz * vt * 0.1, THREE.MathUtils.clamp((torque / inertia) * 0.5, -2.2, 2.2), Math.min(0.6, -vn * 0.03));
+    this.impact = Math.max(this.impact, -vn);
+    return -vn > 6;
   }
 
   /**
@@ -527,7 +550,7 @@ export class PlayerDriving {
         continue;
       }
       const lane = c.homeLane ?? c.laneX;
-      if (!Number.isFinite(lane)) continue;
+      if (REAL || !Number.isFinite(lane)) continue;
       // back at the start of its lane, which has to be beyond the draw distance
       const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
       const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;

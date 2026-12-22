@@ -1,17 +1,20 @@
 import * as THREE from 'three';
-import { MISSIONS, type MissionCtx, type MissionDef, type MissionEvent, type Step } from './missionDefs';
+import { MISSIONS as OLD_MISSIONS, type MissionCtx, type MissionDef, type MissionEvent, type Step } from './missionDefs';
 import type { MapMarker } from './minimap';
+import { REAL_MISSIONS } from './realMap/missions.ts';
+import { isRealMap } from './realMap/places.ts';
 import type { GameState, MissionSave } from './state';
 import { LEG_STYLE_COMPRESSED, type LegStyle, legLine } from './travel';
 import { beamMaterial } from './world/skyLife';
 
-// The mission data lives in missionDefs.ts (pure, so the check can pin it); everything is re-exported from here as before.
-export { MISSIONS };
+const REAL = typeof location !== 'undefined' && isRealMap(location.search);
+/** The missions of the map in use. The data lives in missionDefs.ts and realMap/missions.ts (pure, so the check can pin it). */
+export const MISSIONS: MissionDef[] = REAL ? REAL_MISSIONS : OLD_MISSIONS;
 export type { MissionCtx, MissionDef, MissionEvent };
 
 export class MissionManager {
   /** How the goal line says the distance (and, on the real-size Strip, the times): the compressed map's metres until the flip switches it. */
-  legStyle: LegStyle = LEG_STYLE_COMPRESSED;
+  legStyle: LegStyle = REAL ? { units: 'imperial', etas: false } : LEG_STYLE_COMPRESSED;
   private readonly hud: HTMLElement;
   private readonly dialog: HTMLElement;
   private readonly markers = new Map<string, THREE.Group>();
@@ -165,7 +168,7 @@ export class MissionManager {
 
   private atTarget(step: Step, ctx: MissionCtx): boolean {
     const t = step.target!;
-    return Math.hypot(ctx.catPos.x - t[0], ctx.catPos.z - t[2]) < 9;
+    return Math.hypot(ctx.catPos.x - t[0], ctx.catPos.z - t[2]) < (step.within ?? 9);
   }
 
   update(dt: number, t: number, ctx: MissionCtx): void {
@@ -188,7 +191,7 @@ export class MissionManager {
     if (step.timeLimit) {
       this.timer -= dt;
       if (this.timer <= 0) {
-        this.onToast(`Mission failed: ${this.active.title} — out of time. The marker is back where you got it.`);
+        this.onToast(`Mission failed: ${this.active.title}. Out of time. The marker is back where you got it.`);
         this.active = null;
         this.beacon.visible = false;
         this.refreshMarkers();
@@ -198,10 +201,11 @@ export class MissionManager {
     if (!step.event) {
       const reached = step.target ? this.atTarget(step, ctx) && (!step.requireDriving || ctx.driving) : true;
       if (reached && (!step.check || step.check(ctx))) this.advance();
+      if (!this.active) return; // (that was the last step)
     }
     this.beacon.rotation.y = t;
     const need = step.need && step.need > 1 ? ` (${step.sum ? '$' : ''}${Math.min(this.progress, step.need)}/${step.sum ? '$' : ''}${step.need})` : '';
-    const time = step.timeLimit ? ` — ${Math.ceil(this.timer)}s` : '';
+    const time = step.timeLimit ? ` • ${Math.ceil(this.timer)}s` : '';
     const dist = step.target ? legLine(Math.hypot(ctx.catPos.x - step.target[0], ctx.catPos.z - step.target[2]), this.legStyle) : '';
     this.hud.hidden = false;
     this.hud.innerHTML = `<b>${this.active.title}</b><span>${step.text}${need}${time}${dist}</span>`;

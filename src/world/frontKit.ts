@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { viewer, type ShopKind, type WorldBuilder } from './builder';
 import type { FrontInterior, ShopAtlas } from './frontAtlas';
+import { patioTable } from './cafeSet';
 import { glowMat, Kit, usableDoor, vcMat } from './interiorKit';
 import { lightPoolMaterial } from './streetTextures';
 import { uvTo } from './themedKit';
@@ -101,20 +102,7 @@ export function stringLights(k: Kit, a: THREE.Vector3, c: THREE.Vector3, sag: nu
   }
 }
 
-/** Bistro table with two chairs and an optional umbrella (local frame). */
-export function patioTable(k: Kit, x: number, z: number, umb: number | null): void {
-  const metal = MET();
-  k.cyl(metal, 0x1a1a1c, x, 0.36, z, 0.04, 0.04, 0.72, 6);
-  k.cyl(metal, 0x2a2a2e, x, 0.74, z, 0.42, 0.42, 0.04, 12);
-  for (const s of [-1, 1]) {
-    k.box(metal, 0x1a1a1c, x + s * 0.62, 0.45, z, 0.42, 0.05, 0.42);
-    k.box(metal, 0x1a1a1c, x + s * 0.82, 0.75, z, 0.04, 0.6, 0.42);
-  }
-  if (umb !== null) {
-    k.cyl(metal, 0xdddddd, x, 1.5, z, 0.03, 0.03, 1.6, 5);
-    k.add(new THREE.ConeGeometry(1.25, 0.45, 8, 1, true), M(), umb, x, 2.45, z);
-  }
-}
+export { patioTable };
 
 /** The local frame of a front: origin on the facade plane at the middle of the shop. */
 export function frontFrame(s: { side: 'E' | 'W'; z0: number; z1: number; xf?: number }): { x: number; z: number; ry: number; out: number } {

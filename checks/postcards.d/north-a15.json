@@ -1,7 +1,7 @@
 [
-  { "id": "mall-island-north-day", "label": "Fashion Show mall: the food-court island seen from its north face, Wok To Walk, Popeyes and Habit Burger (day)", "time": "day", "tp": [-90.2, 0.3, -441], "cam": [2.2, 0.25, 9], "maxCalls": 466 },
-  { "id": "mall-island-south-day", "label": "Fashion Show mall: the food-court island's south face, Suki Hana, Yogurtland and Zoi's (day)", "time": "day", "tp": [-90.2, 0.3, -433], "cam": [1.0, 0.25, 9], "maxCalls": 297 },
-  { "id": "mall-island-night", "label": "Fashion Show mall: the food-court island after dark (night)", "time": "night", "tp": [-90.2, 0.3, -441], "cam": [2.2, 0.25, 9], "maxCalls": 439 },
-  { "id": "liv-beach-window-day", "label": "LIV Beach ticket window against the Fontainebleau podium's north wall: F opens the tickets (day)", "time": "day", "tp": [47, 0.3, -825], "cam": [3.1416, 0.2, 9], "maxCalls": 1590 },
-  { "id": "bigbus-stop-day", "label": "Big Bus stop pole at Slots-A-Fun: F opens the tickets (day)", "time": "day", "tp": [-12.9, 0.3, -701.2], "cam": [-2.4, 0.25, 7], "maxCalls": 1488 }
+  { "id": "mall-island-north-day", "label": "Fashion Show mall: the food-court island seen from its north face, Wok To Walk, Popeyes and Habit Burger (day)", "time": "day", "tp": [-90.2, 0.3, -441], "cam": [2.2, 0.25, 9], "maxCalls": 464 },
+  { "id": "mall-island-south-day", "label": "Fashion Show mall: the food-court island's south face, Suki Hana, Yogurtland and Zoi's (day)", "time": "day", "tp": [-90.2, 0.3, -433], "cam": [1.0, 0.25, 9], "maxCalls": 295 },
+  { "id": "mall-island-night", "label": "Fashion Show mall: the food-court island after dark (night)", "time": "night", "tp": [-90.2, 0.3, -441], "cam": [2.2, 0.25, 9], "maxCalls": 437 },
+  { "id": "liv-beach-window-day", "label": "LIV Beach ticket window against the Fontainebleau podium's north wall: F opens the tickets (day)", "time": "day", "tp": [47, 0.3, -825], "cam": [3.1416, 0.2, 9], "maxCalls": 1578 },
+  { "id": "bigbus-stop-day", "label": "Big Bus stop pole at Slots-A-Fun: F opens the tickets (day)", "time": "day", "tp": [-12.9, 0.3, -701.2], "cam": [-2.4, 0.25, 7], "maxCalls": 1473 }
 ]

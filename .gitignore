@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-check/
+ready-gate-out/
 check-out*/
 *.blend1
 
@@ -15,3 +16,4 @@ blender/*.blend
 blender/preview.png
 lab-out*/
 likeness-out*/
+build-info/

@@ -13,7 +13,7 @@
 //   - the `every` updater of a district stops when it is unloaded;
 //   - building every district twice, with Math.random and the clock poisoned and the order reversed, gives the same hash; and the
 //     check CAN fail: a district that uses Math.random, one that reads the clock and one that keeps a counter each give different hashes;
-//   - a district that claims one entity id twice, or uses a thing that is not supported yet (a prop), is refused by name, and nothing leaks;
+//   - a district that claims one entity id twice, or uses a thing that is not supported (an old lazy room), is refused by name, and nothing leaks;
 //   - (PR 4) the meta layer: a district's zone name is answered before the district is built, the meta of the tiles around the player is
 //     fetched in range (nearest first, only when the player enters another tile), a jump (ensureLoaded) fetches the place it lands on, and
 //     the layer is inert and gives everything back when it has nothing;
@@ -251,12 +251,9 @@ export async function streamingPageProbe(opts) {
         b.entity('box', 1);
         b.entity('box', 1);
       },
-      'uses-prop': (b) => b.prop(),
-      'uses-seat': (b) => b.seat(),
-      'uses-reset': (b) => b.onReset(),
-      'fills-props': (b) => b.props.push({ obj: {}, r: 1, h: 1, kind: 'x' }),
+      'fills-prebuild': (b) => b.prebuild.push(() => {}),
     };
-    const want = { 'dup-entity': /twice/, 'uses-prop': /not supported/, 'uses-seat': /not supported/, 'uses-reset': /not supported/, 'fills-props': /not supported/ };
+    const want = { 'dup-entity': /twice/, 'fills-prebuild': /not supported/ };
     report.refusals = {};
     for (const id of Object.keys(tries)) {
       s.registry.add({
@@ -281,12 +278,29 @@ export async function streamingPageProbe(opts) {
   }
 
   mark('8');
-  // ---- 8. a spot light is a real scene light with a target, at world numbers, and both come out again -------------------------
+  // ---- 8. a spot light is a real scene light with a target, at world numbers, and it goes dark again ---------------------------
+  // With the light pool on, the district's spot is a record and the pool's one spot light (`pool-spot`, always in the scene) is lent to it
+  // while the camera can see it, so loading and unloading it never changes the number of spot lights (that would rewrite every shader).
+  // With the pool off, the district's own light and target go into the scene and come out again.
   {
     const all = await s.registerTestField({ spot: true });
     const spotId = all[4];
     const d = s.registry.get(spotId);
     const before = lists();
+    const spotsInScene = () => {
+      const all = [];
+      g.scene.traverse((o) => o.isSpotLight && all.push(o));
+      return all;
+    };
+    const lightsBefore = spotsInScene().length;
+    // the pool lends by what the camera sees: look at where the spot will stand
+    const camBefore = { p: g.camera.position.clone(), q: g.camera.quaternion.clone() };
+    const lookAtSpot = () => {
+      g.camera.position.set(d.frame.x, 18, d.frame.z + 90);
+      g.camera.lookAt(d.frame.x, 8, d.frame.z - 20);
+      g.camera.updateMatrixWorld(true);
+      for (let i = 0; i < 3; i++) world.update(1 / 60, i / 60, focus, g.camera);
+    };
     if (opts?.frames) frame(); // the world's own shaders and buffers for this camera, before the baseline
     const spotProgramsBefore = info().programs;
     const spotFrames = [];
@@ -306,16 +320,24 @@ export async function streamingPageProbe(opts) {
       report.spotFrames = { n: spotFrames.length, max: +Math.max(0, ...spotFrames).toFixed(1), programsBefore: spotProgramsBefore, programsAfter: info().programs };
     }
     expect(s.loader.state(spotId) === 'loaded', 'the spot district did not load');
-    const spots = [];
-    g.scene.traverse((o) => o.isSpotLight && spots.push(o));
+    lookAtSpot();
+    const spots = spotsInScene();
     const at = (o, x, y, z) => Math.abs(o.position.x - x) < 1e-6 && Math.abs(o.position.y - y) < 1e-6 && Math.abs(o.position.z - z) < 1e-6;
-    const mine = spots.find((o) => at(o, d.frame.x, 14, d.frame.z - 20));
+    const mine = spots.find((o) => at(o, d.frame.x, 14, d.frame.z - 20) && o.intensity > 0);
     expect(!!mine, 'the spot light of the district is not in the scene at its world position');
     expect(!!mine && at(mine.target, d.frame.x, 0, d.frame.z + 10) && !!mine.target.parent, 'the target of the spot light is not in the scene at its world position');
     await settle(0, 0, () => loaded() === 0 && s.loader.buildingId() === null);
-    const stillThere = [];
-    g.scene.traverse((o) => o.isSpotLight && at(o, d.frame.x, 14, d.frame.z - 20) && stillThere.push(o));
-    expect(stillThere.length === 0, 'the spot light is still in the scene after its district was unloaded');
+    lookAtSpot();
+    const stillThere = spotsInScene().filter((o) => at(o, d.frame.x, 14, d.frame.z - 20) && o.intensity > 0);
+    expect(stillThere.length === 0, 'the spot light still shines after its district was unloaded');
+    if (world.lightPool) {
+      expect(spots.length === lightsBefore && spotsInScene().length === lightsBefore, `the number of spot lights in the scene changed: ${lightsBefore} before, ${spots.length} loaded, ${spotsInScene().length} unloaded`);
+    } else {
+      expect(spotsInScene().length === lightsBefore, 'the district left a spot light in the scene');
+    }
+    g.camera.position.copy(camBefore.p);
+    g.camera.quaternion.copy(camBefore.q);
+    g.camera.updateMatrixWorld(true);
     expect(eq(lists(), before), 'the spot district left something in the lists of the world');
     s.registry.remove(spotId);
     report.spotLight = { loaded: !!mine, goneAfterUnload: stillThere.length === 0 };
@@ -387,6 +409,7 @@ export async function streamingPageProbe(opts) {
       }
       const stats = s.loader.stats();
       const prep = s.stats().prep;
+      const log = s.host.districtLog(); // read before `s.reset()` below clears it
       const loaded = s.loader.loadedIds().length;
       // the first frame that draws the finished field (vertex buffers go up here: three.js cannot do it earlier)
       const f0 = clock();
@@ -415,6 +438,8 @@ export async function streamingPageProbe(opts) {
           compileSyncMs: +prep.compileSyncMs.toFixed(1),
           longestCompileSyncMs: +prep.longestCompileSyncMs.toFixed(2),
         },
+        // one row per district, in milliseconds: what T_load of the loader gate (loader-design.md section 2) is made of; timings, so only described, never compared
+        districts: log.map((r) => ({ id: r.id, buildSteps: r.buildSteps, buildMs: +r.buildMs.toFixed(1), longestStepMs: +r.longestStepMs.toFixed(1), longestStep: r.longestStep, textures: r.textures, uploadMs: +r.uploadMs.toFixed(1), compileSyncMs: +r.compileSyncMs.toFixed(1), linkWaitMs: +r.linkWaitMs.toFixed(1), finishMs: +r.finishMs.toFixed(1), totalMs: +r.totalMs.toFixed(1) })),
         failures: stats.failures,
         aborts: stats.aborts,
       };
@@ -458,6 +483,11 @@ export async function streamingPageProbe(opts) {
     for (const row of [sliced, unsliced]) {
       expect(row.loaded === 4 && row.failures === 0 && row.aborts === 0, `hitch: the ${row.label} run loaded ${row.loaded} of 4 heavy districts (${row.failures} failures, ${row.aborts} aborts)`);
       expect(row.prep.textures === 32 && row.prep.compiles === 4 && row.prep.districts === 4, `hitch: the ${row.label} run uploaded ${row.prep.textures} textures (want 32) and compiled ${row.prep.compiles} times (want 4)`);
+      // the per-district log adds up to the totals: one row per district, each its own, its parts inside its whole
+      const d = row.districts;
+      expect(d.every((r) => r.longestStep !== '' && r.longestStepMs <= r.buildMs + 0.1), `hitch: the ${row.label} run's log does not name each district's longest step`);
+      const sum = (k) => d.reduce((a, r) => a + r[k], 0);
+      expect(d.length === 4 && new Set(d.map((r) => r.id)).size === 4 && sum('textures') === row.prep.textures && sum('buildSteps') === row.prep.buildSteps && Math.abs(sum('buildMs') - row.prep.buildMs) <= 0.5 && d.every((r) => r.totalMs + 0.5 >= r.buildMs + r.uploadMs + r.compileSyncMs + r.finishMs), `hitch: the ${row.label} run's per-district log does not add up: ${JSON.stringify(d)} against ${JSON.stringify(row.prep)}`);
       expect(row.prep.timeouts === 0 && row.prep.failures === 0, `hitch: the ${row.label} run had ${row.prep.timeouts} shader link timeouts and ${row.prep.failures} compile failures`);
       expect(row.rendererAfter.geometries === row.rendererBefore.geometries && row.rendererAfter.textures === row.rendererBefore.textures, `hitch: the ${row.label} run did not give the renderer back its geometries and textures: ${JSON.stringify(row.rendererBefore)} -> ${JSON.stringify(row.rendererAfter)}`);
     }

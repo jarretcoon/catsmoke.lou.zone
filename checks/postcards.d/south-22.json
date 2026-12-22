@@ -13,7 +13,7 @@
    0.15,
    13
   ],
-  "maxCalls": 1586
+  "maxCalls": 1549
  },
  {
   "id": "south-upstairs-walk-day",
@@ -29,7 +29,7 @@
    0.12,
    6
   ],
-  "maxCalls": 1087
+  "maxCalls": 1068
  },
  {
   "id": "south-upstairs-sugar-night",
@@ -45,7 +45,7 @@
    0.12,
    4.5
   ],
-  "maxCalls": 1586
+  "maxCalls": 1539
  },
  {
   "id": "south-upstairs-nacho-day",
@@ -61,6 +61,6 @@
    0.12,
    4.5
   ],
-  "maxCalls": 1703
+  "maxCalls": 1671
  }
 ]

@@ -2,6 +2,7 @@
 // Node strips the types as it imports the .ts files, so a module under test must use plain syntax (no enums, no parameter properties)
 // and import nothing that needs the browser. The Game check runs this in shard 1 (scripts/check.mjs), `bun run unit` runs it by hand.
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import * as G from '../src/driveGovernor.ts';
 import * as M from '../src/driveModel.ts';
 import * as CD from '../src/carDent.ts';
@@ -18,6 +19,7 @@ import * as SE from '../src/world/seats.ts';
 import * as FLOW from '../src/world/stripFlow.ts';
 import * as KIT from '../src/world/carKit.ts';
 import * as KSPEC from '../src/world/carKitSpecs.ts';
+import * as CG from '../src/world/carveGrid.ts';
 
 let passed = 0;
 const failed = [];
@@ -1546,6 +1548,51 @@ test('the lofted Escalade body: finite, the size of its spec, paint and glass an
   assert.ok(kitBounds(open.paint).tris <= kitBounds(closed.paint).tris, 'open, the cabin floor is dark instead of paint, the outside is the same');
 });
 
+test('every kit body (Escalade, Tahoe, Camry class, I-PACE, Ojai): finite, the size of its spec, with paint, glass and dark parts', () => {
+  const SUV = { L: 5.0, W: 2.0, clear: 0.4, nose: 1.06, belt: 1.18, deck: 1.18, roof: 1.88, ws0: 1.4, ws1: 0.62, rw1: -2.3, rw0: -2.38, wr: 0.4, wf: 1.62, wb: -1.58, tumble: 0.06, posts: [-0.25, -1.2], taper: 0.08 };
+  const SEDAN = { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1 };
+  const TRUCK = { L: 6.9, W: 2.1, clear: 0.38, nose: 1.25, belt: 1.3, deck: 0.95, bed: 3.15, roof: 2.25, ws0: 3.3, ws1: 3.05, rw1: 1.55, rw0: 1.5, wr: 0.42, wf: 2.5, wb: -2.3, tumble: 0.05, posts: [], taper: 0.04 };
+  const PICKUP = { L: 5.85, W: 2.03, clear: 0.3, nose: 1.2, belt: 1.38, deck: 1.0, bed: 1.45, roof: 1.95, ws0: 1.4, ws1: 0.62, rw1: -1.28, rw0: -1.34, wr: 0.43, wf: 1.95, wb: -1.74, tumble: 0.07, posts: [0.3], taper: 0.1 };
+  const TAXI = { L: 4.75, W: 1.85, clear: 0.28, nose: 0.78, belt: 0.97, deck: 1.1, roof: 1.56, ws0: 1.12, ws1: 0.2, rw1: -1.4, rw0: -2.28, wr: 0.34, wf: 1.42, wb: -1.4, tumble: 0.07, posts: [-0.12, -1.0], taper: 0.16 };
+  const IPACE = { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 };
+  const OJAI = { L: 4.75, W: 1.95, clear: 0.3, nose: 0.98, belt: 1.02, deck: 1.06, roof: 1.98, ws0: 1.62, ws1: 0.98, rw1: -2.2, rw0: -2.3, wr: 0.36, wf: 1.62, wb: -1.55, tumble: 0.05, posts: [0.32, -1.32], taper: 0.05 };
+  for (const [name, num, spec] of [['suv', SUV, KSPEC.suvKit], ['sedan', SEDAN, KSPEC.sedanKit], ['pickup', PICKUP, KSPEC.pickupKit], ['truck', TRUCK, KSPEC.truckKit], ['taxi', TAXI, KSPEC.taxiKit], ['ipace', IPACE, KSPEC.ipaceKit], ['ojai', OJAI, KSPEC.ojaiKit]]) {
+    for (const open of [false, true]) {
+      const k = KIT.buildKitBody(spec(num), open);
+      const b = kitBounds([...k.paint, ...k.glass, ...k.trim, ...k.bright, ...k.dark]);
+      assert.ok(b.finite, `${name}: every vertex is a number`);
+      near(b.x1 - b.x0, num.W, 0.12, `${name} width`);
+      near(b.z1 - b.z0, num.L, 0.08, `${name} length`);
+      near(b.y1, num.roof, 0.06, `${name} roof`);
+      assert.ok(k.paint.length && k.glass.length && k.trim.length, `${name}: paint, glass, dark parts`);
+      assert.ok(kitBounds(k.paint).tris > 1500 && kitBounds(k.paint).tris < 9000, `${name} paint tris ${kitBounds(k.paint).tris}`);
+    }
+  }
+});
+
+test('a sedan on the kit: the rear glass follows its drawn rake, the pillars are dark, a ridge is a closed prism', () => {
+  const SEDAN = { L: 4.7, W: 1.85, clear: 0.3, nose: 0.76, belt: 0.95, deck: 1.02, roof: 1.42, ws0: 0.85, ws1: 0.12, rw1: -0.46, rw0: -1.4, wr: 0.34, wf: 1.42, wb: -1.32, tumble: 0.045, posts: [-0.2], taper: 0.1 };
+  const spec = KSPEC.sedanKit(SEDAN);
+  assert.ok(spec.green.rearTable && spec.green.frontTable, 'the sedan draws its screen and rear glass');
+  const zs = spec.green.rearTable.map((p) => p[1]);
+  for (let i = 1; i < zs.length; i++) assert.ok(zs[i] > zs[i - 1], 'the rear glass line runs forward as it rises');
+  const k = KIT.buildKitBody(spec, false);
+  assert.ok(k.dark.length > 0, 'blacked-out pillars make a dark part');
+  const r = KIT.ridge(2, 0.07, 0.03);
+  const b = kitBounds([r]);
+  assert.ok(b.finite && b.tris === 6, `a ridge is 6 triangles (${b.tris})`);
+  near(b.z1 - b.z0, 2, 0.001, 'ridge length');
+});
+
+test('the I-PACE draws its fastback: the rear glass line runs forward as it rises, from the hatch base to the roof', () => {
+  const IPACE = { L: 4.68, W: 1.9, clear: 0.32, nose: 0.88, belt: 1.03, deck: 1.12, roof: 1.58, ws0: 1.12, ws1: 0.1, rw1: -0.25, rw0: -2.06, wr: 0.37, wf: 1.5, wb: -1.49, tumble: 0.08, posts: [-0.3], taper: 0.14 };
+  const spec = KSPEC.ipaceKit(IPACE);
+  const zs = spec.green.rearTable.map((p) => p[1]);
+  for (let i = 1; i < zs.length; i++) assert.ok(zs[i] > zs[i - 1], 'the rear glass line runs forward as it rises');
+  near(zs[0], IPACE.rw0, 1e-9, 'it starts at the hatch base');
+  near(zs[zs.length - 1], IPACE.rw1, 1e-9, 'and ends at the roof');
+});
+
 test('the lofted body faces outward: the paint skin points away from the car, and the glass sits behind the paint line', () => {
   const k = KIT.buildKitBody(KSPEC.limoKit(LIMO), false);
   let out = 0, total = 0;
@@ -1584,6 +1631,55 @@ test('the kit curves: monotone through their nodes, flat outside them', () => {
   const f = KIT.pchip([[0, 1], [1, 1.2], [2, 1.2], [4, 0.9]]);
   near(f(0), 1, 1e-9); near(f(1), 1.2, 1e-9); near(f(4), 0.9, 1e-9); near(f(-3), 1, 1e-9); near(f(9), 0.9, 1e-9);
   for (let x = 1; x <= 2; x += 0.1) assert.ok(f(x) <= 1.2 + 1e-9 && f(x) >= 1 - 1e-9, 'no overshoot between the 1.2 nodes');
+});
+
+// ---------------------------------------------------------------- the carve of a parked car
+function triSoup(seed, tris, indexed) {
+  let r = seed;
+  const rnd = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pos = new Float32Array(tris * 9);
+  for (let t = 0; t < tris; t++) {
+    const cx = rnd() * 220 - 60, cz = rnd() * 180 - 40, cy = rnd() * 4;
+    for (let v = 0; v < 3; v++) pos.set([cx + rnd() - 0.5, cy + rnd() * 0.6, cz + rnd() - 0.5], t * 9 + v * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (indexed) {
+    const idx = new Uint32Array(tris * 3);
+    for (let i = 0; i < idx.length; i++) idx[i] = i;
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+  }
+  return g;
+}
+for (const indexed of [true, false]) {
+  test(`a carve through the grid cuts exactly the triangles a full scan cuts (${indexed ? 'indexed' : 'plain'} mesh)`, () => {
+    const a = triSoup(7, 30000, indexed);
+    const b = triSoup(7, 30000, indexed);
+    for (const _ of CG.gridSteps(a, 5000)) { /* built in slices */ }
+    assert.ok(CG.hasGrid(a) && !CG.hasGrid(b), 'only the first has a grid');
+    const I = new THREE.Matrix4();
+    let total = 0;
+    for (const [x, z, yaw] of [[10, 20, 0.3], [-30, 60, 1.9], [120, 80, -2.2], [60, 10, 3.0], [61, 12, 0.1], [200, 140, 0.7], [-55, -35, 0]]) {
+      const box = { x, y: 0, z, yaw, halfL: 2.3, halfW: 1.08, h: 2.3 };
+      const na = CG.carveGeometry(a, I, box);
+      const nb = CG.carveGeometry(b, I, box, false);
+      assert.equal(na, nb, `cut at ${x}, ${z}`);
+      total += na;
+    }
+    assert.ok(total > 10, `${total} triangles cut in all: the boxes touch something`);
+    const pa = indexed ? a.index.array : a.attributes.position.array;
+    const pb = indexed ? b.index.array : b.attributes.position.array;
+    assert.deepEqual(Array.from(pa), Array.from(pb));
+  });
+}
+test('a moved mesh is scanned with its matrix, and a small one never gets a grid', () => {
+  const small = triSoup(3, 500, true);
+  assert.equal(CG.gridSteps(small).next().done, true, 'under GRID_MIN_TRIS: no grid, nothing to do');
+  const g = triSoup(5, 4000, true);
+  for (const _ of CG.gridSteps(g)) { /* built */ }
+  const M = new THREE.Matrix4().makeTranslation(100, 0, 100);
+  const hits = CG.carveGeometry(g, M, { x: 100 + 20, y: 0, z: 100 + 30, yaw: 0, halfL: 40, halfW: 40, h: 5 });
+  assert.ok(hits > 0, 'the translated mesh is cut where its world position is, grid ignored');
 });
 
 if (failed.length) {

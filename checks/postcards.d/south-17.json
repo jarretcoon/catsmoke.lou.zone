@@ -1,5 +1,5 @@
 [
-  {"id": "south-bellagio-pool-aerial-day", "label": "Bellagio pool courtyard from above: the pool, loungers, umbrellas, palms and the bar hut between the tower and the casino wall (day)", "time": "day", "tp": [-129.5, 0.3, 50], "cam": [3.14, 1.2, 34], "maxCalls": 321},
-  {"id": "south-bellagio-pool-bar-day", "label": "Bellagio pool bar: Lou at the pool bar's counter spot, the bar hut in front of him (day)", "time": "day", "tp": [-128.5, 0.3, 57.4], "cam": [3.14, 0.45, 9], "maxCalls": 1369},
-  {"id": "south-bellagio-pool-night", "label": "Bellagio pool courtyard at night: the lit pool and the tower's inner face (night)", "time": "night", "tp": [-129.5, 0.3, 40], "cam": [3.14, 0.35, 12], "maxCalls": 1260}
+  {"id": "south-bellagio-pool-aerial-day", "label": "Bellagio pool courtyard from above: the pool, loungers, umbrellas, palms and the bar hut between the tower and the casino wall (day)", "time": "day", "tp": [-129.5, 0.3, 50], "cam": [3.14, 1.2, 34], "maxCalls": 315},
+  {"id": "south-bellagio-pool-bar-day", "label": "Bellagio pool bar: Lou at the pool bar's counter spot, the bar hut in front of him (day)", "time": "day", "tp": [-128.5, 0.3, 57.4], "cam": [3.14, 0.45, 9], "maxCalls": 1359},
+  {"id": "south-bellagio-pool-night", "label": "Bellagio pool courtyard at night: the lit pool and the tower's inner face (night)", "time": "night", "tp": [-129.5, 0.3, 40], "cam": [3.14, 0.35, 12], "maxCalls": 1257}
 ]

@@ -80,10 +80,36 @@ took to load (in buckets like "3-6s"), the typical frame rate (in buckets), how 
 buckets), the three places on the Strip where Lou spent the most time, which missions and goals were
 just finished, and the game version. Cloudflare adds the country.
 
+Schema **s2** (`src/statsCollect.ts` counts it, `worker/index.ts` lays it out and checks every field)
+adds, per report (the numbers since the last one):
+
+- **how smooth it ran**: every frame drawn while playing, counted in six frame-time buckets (up to 17 ms,
+  17-25, 25-34, 34-50, 50-100, over 100), so a percentile or the share of hitches over any set of reports
+  is exact; and Auto-quality's step downs and ups;
+- **what he did**: seconds on foot, driving, inside an interior and in a menu; miles walked and driven
+  (jumps and teleports are not counted); cars taken, times busted, the highest wanted level; counts of
+  steals, begs, items bought, interiors entered, knockdowns, props smashed, smokes, rides and seats;
+- **what was used**: the menus (menu, shop, phone, legend, casino, bowling, food, access), the map, sound
+  and goals keys, mouse-look changed or inverted, a pinned or changed graphics setting, and whether a
+  gamepad or a touch screen was used (input type); and what Lou was wearing when it changed;
+- **where it ended**: the zone and the mission in progress when the report was sent;
+- **the machine, once** (the visit's first report only): screen S/M/L/XL, memory 2/4/8+ GB or unknown,
+  cores 1-4/5-8/9-16/17+, and the graphics maker. All bands, never a model or a size to the pixel; one switch,
+  `HARDWARE_BANDS` in `src/stats.ts`, turns the line off. It is on by default, and it is the nearest thing in the
+  report to a fingerprint input (a coarse one, in the first report of a visit only): that is why it is one switch and why `public/privacy.html` says so.
+
+Every field is a count, a bucket or an item from a fixed list the Worker checks; a field outside its list
+is dropped. A tab still open from before a deploy sends s1 reports, which the Worker still takes.
+
 **What isn't**: no IP address, no user agent, no cookies, no IDs of any kind, nothing stored on your
 device for the stats, no fingerprinting, nothing that could tie two reports to the same person. If your browser
-sends Do Not Track or Global Privacy Control, nothing is sent at all. Dev servers and the PR check
-send nothing (add `?stats=1` to try it).
+sends Do Not Track or Global Privacy Control, nothing is sent at all. Dev servers, the PR check and
+a browser driven by a test tool (`navigator.webdriver`: Playwright, Puppeteer, Selenium) send nothing, for stats, load
+pings and crash reports alike, so the numbers are real players'. To try it (or to send from a live check on
+purpose) add `?stats=1`.
+
+Cloudflare's own Web Analytics beacon (`beacon.min.js`) is not the game: an error from it is dropped,
+in `public/boot.js` and again in the Worker.
 
 Reading the numbers needs an API token with **Account Analytics Read**; for example:
 
@@ -95,7 +121,9 @@ curl "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/analytics_engine
       GROUP BY device, load ORDER BY reports DESC"
 ```
 
-The field order is listed at the top of `worker/index.ts`.
+The field order is listed at the top of `worker/index.ts` (and pinned by `checks/unit/stats-s2.test.mjs`:
+20 blobs, 20 doubles; blobs 1-16 and doubles 1-3 are s1's, in the same places). `node scripts/stats-summary.mjs`
+prints the usual tables; with `--sql` it prints the queries instead, ready to paste.
 
 ## Load counts
 
@@ -202,6 +230,8 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
 - Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
   under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
   build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
+- After each push to `main`, the "Live build" workflow (`scripts/live-build.mjs`) reads the live page's commit and goes red if the site
+  still does not have that push after 20 minutes. It only looks; a build Cloudflare never started is for the account's owner.
 - To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare
   dashboard (the Worker's Deployments tab) while the revert goes through.
 - Cloudflare settings that are not in this repo: the custom domain, Web Analytics and the stats, load and crash report datasets (see
@@ -209,7 +239,8 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
 
 ## Checks
 
-Every pull request runs the **Game check** (`.github/workflows/check.yml`; about 25 to 40 minutes, each shard times out at 60). It builds the game
+Every pull request runs the **Game check** (`.github/workflows/check.yml`). A full run takes an hour or more on 10 machines (each times out at 90
+minutes); a pull request of true-size files only takes the small run below. It builds the game
 (`bun run build`, which type-checks first) and a check copy of it (`bun run build:check`: the live build plus the
 `window.__game` test hooks), opens the check copy in headless Chromium with software WebGL (GitHub's machines have no GPU),
 and:
@@ -225,10 +256,29 @@ and:
    (`shopSpots`, `gamblingSpots`). Those left over are counted per kind and held to `checks/usable.json`: the count may go down, never
    up. The summary shows the one number to watch (how many of the things that look usable work).
 
-The postcards are dealt round-robin over 10 machines side by side (`--shard=i/10`); `scripts/merge-check.mjs` joins them into
+**Lab views** are planned from the imports (`scripts/check-plan.mjs`): a changed file in `src/districts/` runs the view files whose district imports
+it (the strip-wide ones included). A kit that more than one district uses, a file the imports do not place, the map data and `realBuildings*`
+run them all.
+
+**The small run** (`scripts/check-plan.mjs`): a pull request that changes only true-size files (`src/districts/**`, `src/world/realBuildings*`,
+`data/osm/**`, `checks/rebuild-lab/**`, `checks/unit/**`; the list is in `scripts/true-size.mjs`) takes the golden views (`checks/golden.json`,
+about 40 of the postcards) on 3 machines, the unit tests, the build, and the lab views (`checks/rebuild-lab/`) of the districts it touches. Any
+other changed file means every view, and a push to `main` always takes every view. What makes the small run safe is the **first-load proof**, part
+of every run: no file the default page loads may hold a true-size source file (from `build-info/`, which the build writes).
+To run either by hand: Actions, "PR checks", "Run workflow" on a branch (`mode`, `lab`, and `break` = a view id to fail on purpose).
+
+The postcards are dealt round-robin over the machines (`--shard=i/n`); `scripts/merge-check.mjs` joins them into
 one summary, and the snapshots are posted in a PR comment next to `main`'s so a change to how things look is visible in review.
 The required check is the joined "Game check" job. Reading a failure: open the failed shard's step summary (or
 `check-out/summary.md` locally); a failed view also saves `check-out/snaps/failure*.jpg`.
+
+**The Ready time** (how long a cold start takes to reach "Ready", the number the real-scale flip is gated on: median 10.0 s or less, no run over
+11.5 s) is measured by hand, on a machine with a real GPU, with `node scripts/ready-gate.mjs` (GitHub's runners have no GPU, so the check above cannot).
+It builds this tree the way the live site is built, builds the PR's merge base from a temporary worktree, and runs both side by side in fresh
+Chrome profiles, interleaved, 4 runs each by default, then prints one block for the PR: every run, the medians at each mark (`strip-built`,
+`strip-shaders-ready`, `game-ready`...), the monolith row, the delta between the rows of that one report, and the gate. `--base=<ref>` picks another
+base, `--base=none` runs the head alone, `--vs-query=earlycompile=0` adds a row for a flag, `--enforce` exits 1 when the head fails the gate.
+Numbers from two different reports are never subtracted: the noise on one PC is about a second, as large as most single PRs' gains.
 
 - **A new view or heavier content** (a shop, a sign wall, a crowd) can push a postcard over its `maxCalls`. Fix the content if you
   can; if the new total is the honest cost, raise that postcard's `maxCalls` in the same pull request.
@@ -251,7 +301,7 @@ bun run check -- --gpu --only=lou-night,lou-gallop-night   # just those views
 bun run check -- --list                # the view ids a run would take
 ```
 
-Other options: `--shard=i/n`, `--out=dir` (write there instead of `check-out/`). Several runs at once share one GPU, so use
+Other options: `--mode=golden`, `--shard=i/n`, `--out=dir` (write there instead of `check-out/`). Several runs at once share one GPU, so use
 `--only` on a busy machine.
 
 ## URL options and dev hooks
@@ -266,6 +316,9 @@ These work on the live site too, for testing (nothing is saved):
 - `?district=heavy`: four test districts that cost what real ones do (eight 1,024-pixel canvases and about 150,000 vertices each, about 80 build steps each) at 16 km east, 14 km north of the Welcome sign. `node scripts/streaming-probe.mjs --gpu --frames` (run it on a real GPU) loads them with the loader's 4 ms budget and measures every whole frame: no frame over 100 ms and a 99th percentile under 50 ms; it also loads them with no limit, to show the gate can fail. `--cam-strip` keeps the camera on the Strip instead of at the field. The streaming code needs the light pool (`--no-lightpool` shows why): with it off, the first light a district adds rebuilds every shader of the Strip (23 seconds on one frame, measured).
 - `?tilepack=<folder>` (or `?tilepack=synth`): builds **generated tiles** around the player from a tile pack (`src/streaming/packFlag.ts`; format in `pack.ts`, tiles in `tileSource.ts`, `tileBuild.ts`, `tileLayer.ts`). A pack is a folder of two files, `index.bin` (the tile rows, 20 bytes each) and `tiles.bin` (every tile's blob end to end); the game reads the index once and then one **range request** per tile. The folder may be this page's own origin, `https://catsmoke-tiles.lou.zone` or this computer (`localhost`, for a pack being tried out), nothing else. `synth` is the synthetic pack (`scripts/make-synth-pack.mjs`: 784 made-up tiles, 2.2 MB, centred on the cat's spawn, in the bucket as `tiles/synth-1/`, never changed). `&tilecls=low|mid|high` holds the tile layer to one class with no governor, for comparable phone runs. Without the flag nothing here is downloaded or run. `node scripts/tilepack-check.mjs` (after the check build) plays the game with a local range server and checks the whole path. While tile data is set, a reset, a bust and a new run ask `streaming.ensureLoaded` for where the cat lands (`jumps.ts`): the tiles there are first in line.
 - `?district=<name>`: the hero district file `src/districts/<name>.district.ts` (a lazy chunk; `heroLoader.ts`, `heroChunks.ts`): it exports `register(registry)`, which adds its districts. A name is matched in any case, or by a prefix that names one file. There are none yet.
+- `?map=real` (`src/realMap/`): the **true-size map on its own**. The old squeezed map is not built; every district file in `src/districts/` is registered and loads from 3 miles out; Lou starts at the Welcome sign with a car beside him, and the old map's edges are gone. `&at=mandalay`, `luxor`, `excalibur`, `tropicana`, `nyny`, `mgm`, `parkmgm`, `cosmopolitan`, `paris`, `bellagio`, `caesars`, `flamingo`, `linq`, `harrahs`, `guitar`, `sphere`, `venetian`, `treasureisland`, `wynn`, `fashionshow`, `encore`, `resortsworld`, `townsquare` or `sign` starts him there, facing it. The radar and the phone's Map draw it from `public/realmap.json` (made by `node scripts/real-map-draw.mjs` from the OpenStreetMap files; run it again when `data/osm` or the built ground grows). Three draw passes reach 7.5 miles under a much thinner haze (`farView.ts`). Beyond 300 m each district's small solid meshes are drawn as a few batches, their textures as array layers (`src/streaming/farBatch.ts`), so the far pass is a few hundred calls and not 1,800; districts need nothing for it, and reusing one material or canvas for one look still helps. Every district's equal vertices are made one before it is uploaded (`src/streaming/weld.ts`): the same picture from about a quarter fewer vertices, with nothing for a district to do. On a desktop, `?map=real` also draws a district more than 700 m (0.4 mile) from the cat without its parts under 1.5 m² (`farLite.ts`): they sit at the end of each geometry and leave the GPU until the cat is near. Lamps, signs, glass and anything that glows keep every part. The loader's cap counts the smaller size; the vertices are all still in memory. No missions, rides or old-map traffic. It keeps its own save (`smoking-cat-sim.save.real-preview`). Without the flag the game is the one it was.
+- `?farring=ghost`: the **far ring** (`src/streaming/farRing.ts` picks the cells, `src/farRing.ts` draws them; streaming PR 10): a skyline from 1.5 to 25 miles out, in 2, 4 and 8 mile cells (at most 100 cells, one draw call each when the camera sees it: 29 to 36 extra calls in the probe's views), drawn first by a camera of its own (near plane 300 m, far plane 45 km) with the depth buffer cleared before the street pass, because one depth buffer cannot hold 0.25 m and 25 miles. The sky dome and the mountains are drawn in that first pass too. Until the real far cells are baked the buildings are a seeded stand-in (`ghostBuildings`: the same cell is the same bytes). **Without the flag nothing of it loads or runs** (the check measures eight views the same, to the draw call and the triangle). `node scripts/far-probe.mjs` (needs the check build; `--off` for the game without the ring) takes day and night shots from the spawn and from far out and prints the frame's draw calls, triangles and GPU-synced draw time.
+- `?loader=core` (loader step 3b; `src/streaming/coreSet.ts`, `coreFirst.ts`, `loaderFlag.ts`): "Ready" waits for the core, the streamed districts whose footprint comes within 300 m of where Lou starts (the saved position, or the spawn of a new game), built by themselves before the opening view's shaders compile (a district brings real lights, and a program is keyed by how many lights the scene has: compiled first, every lit program of the view links twice). `loader.ensureIds(ids)` asks for districts by id. The core is empty at today's start (no streamed district is within 300 m of the compressed spawn), so the flag changes nothing there; `?coreat=x,z` (check and dev builds) computes it around another point, e.g. `?district=s1&loader=core&coreat=-8,3644` (the Welcome sign, `REAL_MAP_SPAWN`) builds `s1-boulevard-2` before Ready. Interior rule (pure, not wired until interiors have door records): core only within 36 m of the door, otherwise a deadline in plan order (`interiorPlan`, `missedDeadlines`). With `?farring=ghost` too, the skyline is part of Ready: the ring is chosen around the start (`FarRing.prime`) and its cells are built before the first frame (`pending`, `buildSome`; `skyline-built`). Marks `lou-ready`, `core-built`, `skyline-built`, `programs-compiled` for `scripts/ready-gate.mjs`. `node scripts/core-first-run.mjs` loads four configurations cold and prints the marks and what was built; `node scripts/long-tasks-run.mjs` is check d (long tasks after Ready and the first [G] at a car 0.25 mile away). Not set = the load is the one it was.
 - The meta layer (`src/streaming/meta.ts`, `rows.ts`, `coarse.ts`, `metaStore.ts`) is what the map and the zone name read for places that are not built: a district's zones, map shapes, stops and markers (`DistrictMeta`) are **always on** for every hero district, and a generated tile's fine meta is **range-loaded** for the tiles within a mile and a half of the player (nearest first, four at a time, the least recently used 400 kept), recomputed only when the player enters another tile. The tile rows (20 bytes a tile, 195 KB for 10,000 tiles) and the coarse index (cells of 4, 16 and 64 tiles) are always on. `streaming.ensureLoaded(x, z)` is for a jump: it answers when the tiles around a place are in. No URL flag: with no district registered it does nothing. `?district=test` gives its four tiles meta, so walking toward them names the zone before the tile is built. `node --expose-gc scripts/meta-bench.mjs` prints what 10,000 tiles cost (bytes, heap, milliseconds a question, microseconds a frame).
 - The phone map reads a pre-baked **tile pyramid** (`src/streaming/mapPyramid.ts`, `streaming.mapLayer`) for everything beyond the Strip: each tile of the grid has its map shapes baked in advance, coarser levels keep only what a zoom can show (level 1 buildings from 300 m², level 2 buildings from 4,000 m² and roads from 8 m wide, level 3 only the big ones), a zoom reads the smallest level whose tile is at least 96 px wide, and a view asks only for its own tiles (nearest first, four at a time, 300 kept). Hero districts' map shapes are always on. The map is the same map it was while nothing is registered: an idle layer draws exactly what no layer draws, and the map only pans and zooms out past the Strip when the layer has something to show. `?district=test` puts its four tiles on the phone map; the probe's 24 x 24 field (`streaming.registerMetaField()`) exercises the pyramid itself.
 - Walkways and lanes (`src/streaming/paths.ts`, `agents.ts`; streaming PR 6a) are district meta too: the centreline, width, height and busy-ness of every sidewalk, crossing, bridge and traffic lane, checked like the rest of meta, and `walkerAt` / `carAt` say where a person or a car on one is as a pure function of (district, path, index, time, seed): no `Math.random`, no stepping, so two clients agree. The compressed Strip's crowd and traffic keep their own code; the real-scale districts use these. (Streaming PR 6b) `src/world/roadgen/paths.ts` works the walkways (the sidewalk bands) and lanes (every lane of every carriageway, forward ones on the right, a centre turn lane left out) out of the same ways and cross-sections the road generator draws, and `src/world/districtLife.ts` draws the people (the crowd's three instanced bodies and soft shadows) and cars (the Strip's instanced car kit, behind a `CarKit` hook) on them in `?district=s1` and `?district=s2` only: `?life=off` draws none, `?life=stress` fills every slot and draws out to the district's edge, and `node scripts/rebuild-lab.mjs --flag=s1 --views=checks/rebuild-lab/s1-life.json --life=<on|off|stress>` prints the draw calls and triangles each district's life takes.

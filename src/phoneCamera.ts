@@ -45,7 +45,7 @@ const POSES: Pose[] = [
   { id: 'natural', label: 'Natural', clip: null, at: null },
   { id: 'idle', label: 'Stand', clip: 'Idle', at: null },
   { id: 'sit', label: 'Sit', clip: 'Sit', at: null },
-  { id: 'flop', label: 'Flop', clip: 'Flop', at: null },
+  { id: 'flop', label: 'Flop', clip: 'Flop', at: 0.45 }, // the rest pose (the clip is a 6 s drop, then a loop)
   { id: 'dance', label: 'Dance', clip: 'Dance', at: null },
   { id: 'beg', label: 'Beg', clip: 'Beg', at: 0.52 },
   { id: 'phone', label: 'On the phone', clip: 'Beg', at: 0.5, phone: true },

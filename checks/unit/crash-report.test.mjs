@@ -234,7 +234,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
  * `ls` is the local storage and `store` the session storage (shared between pages to make "the next load of the page"); `locks` is a makeLocks()
  * shared the same way (null: a browser without Web Locks); `kill()` is the page's process dying (its locks go, no pagehide).
  */
-function bootPage({ store = {}, ls = {}, locks = makeLocks(), phone = false, readyState = 'complete', ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, ctx, boot = BOOT } = {}) {
+function bootPage({ store = {}, ls = {}, locks = makeLocks(), phone = false, readyState = 'complete', ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36', host = 'catsmoke.lou.zone', origin = `https://${host}`, search = '', dnt = false, gpc = false, webdriver = false, ctx, boot = BOOT } = {}) {
   const sent = [];
   const loads = [];
   const handlers = {};
@@ -268,6 +268,8 @@ function bootPage({ store = {}, ls = {}, locks = makeLocks(), phone = false, rea
       userAgent: ua,
       onLine: true,
       doNotTrack: dnt ? '1' : null,
+      webdriver,
+      globalPrivacyControl: gpc ? true : undefined,
       locks: page ? page.api : undefined,
       sendBeacon: (url, body) => ((/\/api\/load$/.test(url) ? loads : sent).push({ url, body: JSON.parse(body) }), true),
     },
@@ -659,6 +661,64 @@ test('boot.js: Do Not Track, ?stats=0 and a local server send nothing; ?stats=1 
   asked.fire('error', errEvent('boom', 'http://127.0.0.1:5180/src/main.ts', 3, 4));
   assert.equal(asked.sent.length, 1);
   assert.equal(asked.sent[0].body.src, '/src/main.ts:3:4');
+});
+
+test('boot.js: a browser driven by a test tool (navigator.webdriver) sends no crash report and no load ping unless ?stats=1 asks', () => {
+  const e = errEvent('boom', 'https://catsmoke.lou.zone/assets/index-abc.js');
+  const robot = bootPage({ webdriver: true });
+  robot.fire('error', e);
+  robot.win.__catStage('ready');
+  robot.fire('pagehide', {});
+  assert.equal(robot.sent.length, 0);
+  assert.equal(robot.loads.length, 0);
+  const asked = bootPage({ webdriver: true, search: '?stats=1' });
+  asked.fire('error', e);
+  assert.equal(asked.sent.length, 1);
+  assert.equal(asked.loads.length, 1);
+  assert.equal(bootPage({ webdriver: false }).loads.length, 1, 'a person is still counted');
+});
+
+test('boot.js: the same rules as the stats for every opt-out and for test browsers (checks/unit/stats-s2.test.mjs runs the table for src/stats.ts)', () => {
+  const live = { host: 'catsmoke.lou.zone' };
+  const local = { host: '127.0.0.1', origin: 'http://127.0.0.1:5180' };
+  const cases = [
+    [{ ...live }, true],
+    [{ ...live, search: '?stats=1' }, true],
+    [{ ...live, dnt: true }, false],
+    [{ ...live, gpc: true }, false],
+    [{ ...live, dnt: true, search: '?stats=1' }, false],
+    [{ ...live, gpc: true, search: '?stats=1' }, false],
+    [{ ...live, search: '?stats=0' }, false],
+    [{ ...live, webdriver: true }, false],
+    [{ ...live, webdriver: true, search: '?stats=1' }, true],
+    [{ ...live, webdriver: true, search: '?stats=0' }, false],
+    [{ ...local }, false],
+    [{ ...local, search: '?stats=1' }, true],
+    [{ ...local, search: '?stats=1', gpc: true }, false],
+  ];
+  for (const [opt, want] of cases) {
+    const p = bootPage(opt);
+    p.fire('error', errEvent('boom', `${opt.origin ?? 'https://catsmoke.lou.zone'}/assets/index-abc.js`));
+    p.win.__catStage('ready');
+    p.fire('pagehide', {});
+    assert.equal(p.sent.length > 0, want, `crash report: ${JSON.stringify(opt)}`);
+    assert.equal(p.loads.length > 0, want, `load ping: ${JSON.stringify(opt)}`);
+  }
+});
+
+test("boot.js: a failure of Cloudflare's own Web Analytics beacon is not the game's and is not reported", () => {
+  // the beacon's script (Cloudflare adds it to the page) failing to load or throwing: what the live dataset showed as '/beacon.min.js/...'
+  const beacon = '/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015';
+  const failed = (src) => ({ target: { tagName: 'SCRIPT', src: `https://catsmoke.lou.zone${src}` } });
+  const p = bootPage({ store: { 'cs-reload': '1' } }); // the one reload has been tried: the next failure shows the card
+  p.fire('error', failed(beacon));
+  p.win.__showFatal('files', beacon);
+  p.win.__showFatal('crash', 'Script error. at https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe');
+  assert.equal(p.sent.length, 0);
+  const own = bootPage({ store: { 'cs-reload': '1' } });
+  own.fire('error', failed('/assets/index-abc.js'));
+  assert.equal(own.sent.length, 1, "the game's own file failing still goes out");
+  assert.equal(own.sent[0].body.f, 'files');
 });
 
 test('boot.js: an unhandled rejection counts only when the game\'s own files are in its stack', () => {

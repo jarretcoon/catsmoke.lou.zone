@@ -4,6 +4,8 @@ import type { ClipName } from './catMotion';
 import { GOALS } from './goals';
 import { legendGoals, legendUnlocked, nextLegendGoal } from './legend';
 import type { MapFeature, MapMarker } from './minimap';
+import type { MapBase } from './realMap/mapDrawing.ts';
+import { isRealMap } from './realMap/places.ts';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
 import { type CatPin, StripMap } from './phoneMap';
@@ -34,6 +36,8 @@ export interface PhoneHooks {
   features: MapFeature[];
   /** The streamed valley beyond the Strip (hero districts and the tile pyramid): idle, and so free, until something is registered. */
   mapLayer?: MapLayer;
+  /** `?map=real`: the drawing under the map, once it has arrived. */
+  mapBase?: () => MapBase | null;
   /** Everything the minimap shows (shops, missions, the Deuce…). */
   markers(): MapMarker[];
   stars(): number;
@@ -69,7 +73,7 @@ interface Saved {
   read: Record<string, number>;
 }
 
-const APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
+const ALL_APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
   { id: 'map', label: 'Map', icon: '🗺️', key: '1' },
   { id: 'goals', label: 'Goals', icon: '🏆', key: '2' },
   { id: 'camera', label: 'Camera', icon: '📷', key: '3' },
@@ -77,6 +81,7 @@ const APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
   { id: 'messages', label: 'Messages', icon: '💬', key: '5' },
   { id: 'settings', label: 'Settings', icon: '⚙️', key: '6' },
 ];
+const APPS = ALL_APPS;
 const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings' };
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
@@ -458,7 +463,8 @@ export class Phone {
     }
     if (this.current === 'home' && /^Digit[1-6]$/.test(e.code)) {
       e.stopPropagation();
-      return this.show(APPS[Number(e.code.slice(5)) - 1].id);
+      const app = APPS[Number(e.code.slice(5)) - 1];
+      return app ? this.show(app.id) : undefined;
     }
     if (this.current === 'map' && this.map) {
       const step = 60;
@@ -661,7 +667,7 @@ export class Phone {
 
   private renderHome(): void {
     const canvas = this.el.querySelector<HTMLCanvasElement>('.lp-mini')!;
-    this.widgetMap ??= new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
+    this.widgetMap ??= new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
     this.widgetMap.mpp = 0.9;
     this.widgetMap.follow = true;
     requestAnimationFrame(() => {
@@ -731,10 +737,10 @@ export class Phone {
         <button type="button" data-map="lou" aria-label="Center on Lou">◎</button>
         <button type="button" data-map="all" aria-label="The whole Strip">⇕</button>
       </div>
-      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span><span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span></div>`;
+      <div class="lp-map-legend"><span><i style="background:#ff9a3c"></i>Lou</span><span><i style="background:#ffd24d"></i>Mission</span><span><i style="background:#5cff8a"></i>Target</span>${isRealMap(location.search) ? '' : '<span><i style="background:#ffcc33;border-radius:2px"></i>Deuce</span>'}</div>`;
     const canvas = this.body.querySelector<HTMLCanvasElement>('.lp-map')!;
     const prev = this.map;
-    this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer);
+    this.map = new StripMap(canvas, this.hooks.features, this.hooks.mapLayer, this.hooks.mapBase);
     if (prev) {
       this.map.mpp = prev.mpp;
       this.map.follow = prev.follow;
@@ -818,7 +824,9 @@ export class Phone {
     const dirTo = (x: number, z: number) => {
       const d = Math.hypot(x - cat.x, z - cat.z);
       const dir = Math.abs(z - cat.z) > Math.abs(x - cat.x) ? (z < cat.z ? 'north' : 'south') : x < cat.x ? 'west' : 'east';
-      return d < 15 ? 'right here' : `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
+      if (d < 15) return 'right here';
+      if (isRealMap(location.search)) return `${d > 320 ? `${(d / 1609.344).toFixed(1)} mi` : `${Math.round(d / 0.3048 / 50) * 50} ft`} ${dir}`;
+      return `${d > 999 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d / 10) * 10} m`} ${dir}`;
     };
     const avail = MISSIONS.filter((m) => !doneM.includes(m.id) && (!m.after || doneM.includes(m.after)));
     const locked = MISSIONS.filter((m) => !doneM.includes(m.id) && m.after && !doneM.includes(m.after));
@@ -852,14 +860,15 @@ export class Phone {
 
   // ---- Rides
   private renderRides(): void {
+    const here = !isRealMap(location.search); // (rideshare.ts is off on the real-size map)
     this.body.innerHTML = `
-      <p class="lp-ride-intro">Get a car to come to you. Stand by the curb on the Strip.</p>
+      <p class="lp-ride-intro">${here ? 'Get a car to come to you. Stand by the curb on the Strip.' : 'No ride apps on the new Strip yet. Borrow a car instead: stand close to one and press <kbd>G</kbd>.'}</p>
       ${(['waymo', 'uber'] as RideKind[])
         .map(
           (k) => `<div class="lp-ride lp-ride--${k}">
             <div class="lp-ride-art" aria-hidden="true"><span class="lp-car"></span></div>
             <div class="lp-ride-text"><b>${RIDES[k].name}</b><span class="lp-ride-tag">${RIDES[k].tag}</span><span>${RIDES[k].blurb}</span></div>
-            <button type="button" class="lp-hail" data-hail="${k}">Hail</button>
+            <button type="button" class="lp-hail" data-hail="${k}"${here ? '' : ' disabled'}>${here ? 'Hail' : 'Not yet'}</button>
           </div>`
         )
         .join('')}
@@ -871,7 +880,7 @@ export class Phone {
     const box = this.body.querySelector<HTMLElement>('.lp-ride-status');
     if (!box) return;
     const r = this.ride;
-    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = !!r && !['done', 'cancelled', 'unavailable'].includes(r.state);
+    for (const b of this.body.querySelectorAll<HTMLButtonElement>('[data-hail]')) b.disabled = isRealMap(location.search) || (!!r && !['done', 'cancelled', 'unavailable'].includes(r.state));
     if (!r) {
       box.hidden = true;
       return;

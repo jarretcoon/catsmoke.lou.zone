@@ -5,11 +5,12 @@
 // cover west of S1's edge (x -460): S1 is the Boulevard's x -460 to 440, so a third of the Town Square site is out of its reach. Nothing here is drawn twice.
 import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
-import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPanelHotel, mediterraneanLook } from '../world/mediterranean.ts';
+import { GARAGE_PREFIX, GARAGE_ROOF, GARAGE_WALL, addGarage, addHotelPortal, addStoneTower } from '../world/medBigBoxes.ts';
+import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, addRoofUnits, addStoneBlock, mediterraneanLook } from '../world/mediterranean.ts';
 import type { Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
-import { MODERN_BANDS, MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
+import { MODERN_BANDS, MODERN_PREFIX, TILE_ALL_ROUND, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
@@ -61,26 +62,52 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
   return {
     include: includeArea,
     look(a: Area, base: Look, rnd: () => number, area: number): Look {
-      if (base.facade === 'garage' || base.canopy) return base;
+      if (base.canopy) return base;
+      // the three garages: cream board bands, pale columns, open decks, an arched arcade and a tile cap (S2-Q, world/medBigBoxes.ts)
+      if (base.facade === 'garage') return { ...base, name: `${GARAGE_PREFIX}-${a.id}`, facade: 'panel', plain: true, wall: GARAGE_WALL, roof: GARAGE_ROOF, lit: 0, gear: 0 };
       // a shop mapped as a hotel (Sleep Number) is a retail pad, not a motel
       const b: Look = isHotelShop(a) ? { ...base, name: 'retail-pad', facade: 'shop', height: 5.2, heightFrom: 'estimate' } : base;
       const med = mediterraneanLook(b, rnd, area);
       return placeLook(a, med)?.look ?? med;
     },
     dress(parts: Parts, ring, look, area, rnd) {
+      if (look.name.startsWith(GARAGE_PREFIX)) {
+        addGarage(parts, ring, look.height);
+        return;
+      }
+      // every flat roof carries its units, vents and skylights (S2-N; the roofs of the Mediterranean blocks and of the plain boxes alike)
+      addRoofUnits(parts, ring, look.height);
       // the plain modern places (a cinema, a supermarket, a steakhouse bar) have no arcade, tile or tower
       if (look.name.startsWith(MODERN_PREFIX)) {
         // the plain boxes (no window picture) get the cladding-panel dressing; the ones with a picture of their own keep it
-        if (look.name.endsWith('traced/element')) addPanelHotel(parts, ring, look.height, 5);
-        else if (look.plain) addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+        if (look.name.endsWith('traced/element')) {
+          addPanelHotel(parts, ring, look.height, 5);
+          addHotelPortal(parts, ring, look.height);
+        }
+        else if (look.plain) {
+          addModernPanels(parts, ring, look.wall, look.height, MODERN_BANDS[look.name.slice(MODERN_PREFIX.length + 1)] ?? null);
+          // the north 55 m of the AMC block is the Guitar Center: cream stone panels (photo notes look/references/S2/guitar-center)
+          if (look.name === `${MODERN_PREFIX}-way/172739681`) {
+            addStoneBlock(parts, ring, look.height, GUITAR_CENTER_NORTH_M, GUITAR_CENTER_WALL);
+            addStoneTower(parts, ring, look.height, GUITAR_CENTER_NORTH_M, GUITAR_CENTER_WALL);
+          }
+        }
         // the retail pads (shop glass, no tile) get the flat bronze canopy over the walk
-        else if (look.facade === 'shop') addPadCanopy(parts, ring, look.height, streets);
+        else if (look.facade === 'shop') {
+          addPadCanopy(parts, ring, look.height, streets);
+          addPadFronts(parts, ring, look.height, streets, look.name === `${MODERN_PREFIX}-way/206891029`);
+        }
         return;
       }
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true });
+      // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', hipAll: TILE_ALL_ROUND.has(look.name.slice('s2-spanish-'.length)) });
     },
   };
 }
+
+/** The Guitar Center is the north end of the AMC block (OSM way 172739681): 55 m of it, in the cream limestone-coloured panels of its photo. */
+export const GUITAR_CENTER_NORTH_M = 55;
+export const GUITAR_CENTER_WALL = 0xe6d3a6;
 
 /** The pavement of the shopping core: a 60 m ribbon of concrete and a 28 m ribbon of brick-red along each street (vertex colour, no picture) that the roads cover where they run. */
 export const PLAZA_HALF_WIDTH_M = 30;

@@ -144,6 +144,16 @@ export class DriveLights {
   private readonly reverseMat = additive({ map: glowTexture(), color: new THREE.Color(2.2, 2.2, 2.0), opacity: 0 });
   private readonly beamMat = additive({ vertexColors: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 
+  /** One small mesh of each of the three draws, in the lights' own materials, for the shader warm-up (src/carEnterWarm.ts): a stolen car's lights are the first time they draw. */
+  warmMeshes(): THREE.Mesh[] {
+    const spot: LampSpot = { x: 0.7, y: 0.7, z: 2, w: 0.17, h: 0.06 };
+    return [
+      new THREE.Mesh(glowQuads([spot], 2.4, 3.2, 0.1, 0.04), this.brakeMat),
+      new THREE.Mesh(glowQuads([spot], 0.6, 0.9, 0.05, 0.05, 0.55), this.reverseMat),
+      new THREE.Mesh(beamGeometry([spot]), this.beamMat),
+    ];
+  }
+
   /** Where a body's lamps are: read from its baked lamp quads, or placed from its size when it has none. */
   private spotsFor(car: TrafficCar, mesh: THREE.Mesh | null, big: boolean): Spots {
     const found = mesh ? lampSpots(mesh) : { head: [], tail: [], brake: [] };

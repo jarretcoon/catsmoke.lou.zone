@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
-import { makeChaseBulbTexture, makePalmFrondTexture, makePalmTrunkTexture, makeSignTexture, rng } from './textures';
+import { makeChaseBulbTexture, makeFanFrondTexture, makeFanTrunkTexture, makePalmFrondTexture, makePalmTrunkTexture, makeSignTexture, rng } from './textures';
 import { buildCar, buildDeuceBus } from './vehicles';
 
 // ---------- shared material cache (identical looks share one material) ----------
@@ -118,6 +118,12 @@ interface PalmKit {
   trunks: Map<string, THREE.BufferGeometry>;
   crowns: THREE.BufferGeometry[];
   clusters: THREE.BufferGeometry[];
+  /** The Washingtonia fan palm the Strip is lined with: ringed grey trunk, alpha-tested fan fronds, a skirt of dead straw fronds. */
+  fanTrunk: THREE.MeshStandardMaterial;
+  fanFrond: THREE.MeshStandardMaterial;
+  skirt: THREE.MeshStandardMaterial;
+  fanCrowns: THREE.BufferGeometry[];
+  skirts: THREE.BufferGeometry[];
 }
 let palmKitCache: PalmKit | null = null;
 
@@ -188,7 +194,7 @@ function dateClusterGeometry(variant: number): THREE.BufferGeometry {
 }
 
 /** Curved, tapering trunk with a flared foot and a boot of old frond bases under the crown. */
-function trunkGeometry(h: number, lean: number): THREE.BufferGeometry {
+function trunkGeometry(h: number, lean: number, fan = false): THREE.BufferGeometry {
   const radial = 8;
   const rings = 10;
   const pos: number[] = [];
@@ -201,6 +207,7 @@ function trunkGeometry(h: number, lean: number): THREE.BufferGeometry {
     const ox = lean * h * Math.pow(t, 1.7);
     let r = 0.2 + 0.1 * Math.pow(1 - t, 5) + 0.05 * (1 - t);
     if (t > 0.88) r += 0.14 * ((t - 0.88) / 0.12);
+    if (fan) r = 0.17 + 0.1 * Math.pow(1 - t, 4) + (t > 0.93 ? 0.05 * ((t - 0.93) / 0.07) : 0); // slim, a little fatter at the foot and under the crown
     for (let k = 0; k <= radial; k++) {
       const a = (k / radial) * Math.PI * 2;
       const c = Math.cos(a);
@@ -208,7 +215,7 @@ function trunkGeometry(h: number, lean: number): THREE.BufferGeometry {
       pos.push(ox + c * r, y, s * r);
       const n = new THREE.Vector3(c, 0.08, s).normalize();
       nor.push(n.x, n.y, n.z);
-      uv.push(k / radial, y / 0.5);
+      uv.push(fan ? (k / radial) * 3 : k / radial, fan ? y / 1.6 : y / 0.5);
     }
   }
   for (let j = 0; j < rings; j++) {
@@ -226,6 +233,91 @@ function trunkGeometry(h: number, lean: number): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * One fan frond pointing along +z from the origin: a thin stalk, then a half-fan of radius r on its end, textured with the fan-frond picture (u = 0.5 + x / (2 r), v = reach / r). Its edges fold down by
+ * `fold` of their reach and its far side sags by `sag` of its length, so a frond is a shallow roof that droops at the tip.
+ */
+function fanFrondGeometry(stalk: number, r: number, half: number, fold: number, sag: number): THREE.BufferGeometry {
+  const ARC = 9;
+  const w = 0.06;
+  const pos: number[] = [-w, 0, 0, w, 0, 0, w, 0, stalk, -w, 0, stalk, 0, 0, stalk];
+  const uv: number[] = [0.485, 0.02, 0.515, 0.02, 0.515, 0.09, 0.485, 0.09, 0.5, 0.0];
+  const idx: number[] = [0, 1, 2, 0, 2, 3];
+  for (let i = 0; i <= ARC; i++) {
+    const phi = -half + (2 * half * i) / ARC;
+    const reach = r * Math.cos(phi);
+    const x = r * Math.sin(phi);
+    pos.push(x, -fold * r * Math.abs(Math.sin(phi)) - sag * reach, stalk + reach);
+    uv.push(0.5 + x / (2 * r), reach / r);
+  }
+  for (let i = 0; i < ARC; i++) idx.push(4, 5 + i, 6 + i);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** The fan crown's tiers: how many fronds, how high they point above the horizontal (radians), stalk length, fan radius, edge fold, tip sag. */
+const FAN_TIERS = [
+  { n: 6, elev: 1.3, stalk: 0.7, r: 0.8, fold: 0.3, sag: 0 },
+  { n: 10, elev: 0.7, stalk: 1.1, r: 1.1, fold: 0.35, sag: 0.25 },
+  { n: 12, elev: 0.14, stalk: 1.25, r: 1.15, fold: 0.4, sag: 0.45 },
+  { n: 10, elev: -0.5, stalk: 1.15, r: 1.05, fold: 0.35, sag: 0.3 },
+];
+
+function fanCrownGeometry(variant: number): THREE.BufferGeometry {
+  const R = rng(variant * 11 + 7);
+  const parts: THREE.BufferGeometry[] = [];
+  let i = 0;
+  for (const t of FAN_TIERS) {
+    for (let k = 0; k < t.n; k++, i++) {
+      const g = fanFrondGeometry(t.stalk, t.r * (0.92 + R() * 0.16), 1.4, t.fold, t.sag);
+      g.rotateX(-(t.elev + (R() - 0.5) * 0.2));
+      g.rotateY((k / t.n) * Math.PI * 2 + R() * 0.4 + i * 0.5);
+      g.translate(0, 0.1, 0);
+      parts.push(g);
+    }
+  }
+  const merged = mergeGeometries(parts, false)!;
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+/** The skirt of dead fronds under the crown: three rings of hanging straw strips, each ring longer than the one above and offset half a step. */
+function skirtGeometry(variant: number): THREE.BufferGeometry {
+  const R = rng(variant * 17 + 3);
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let ring = 0; ring < 3; ring++) {
+    const n = 15;
+    for (let k = 0; k < n; k++) {
+      const yaw = ((k + ring * 0.5) / n) * Math.PI * 2 + R() * 0.2;
+      const len = (1.0 + ring * 0.45) * (0.85 + R() * 0.3);
+      const w = 0.62;
+      const out = 0.35 + ring * 0.13;
+      const c = Math.cos(yaw);
+      const s = Math.sin(yaw);
+      // a pointed strip hanging from 0.3 out from the trunk: the top edge across, the tip down and out
+      const ax = -w / 2;
+      const bx = w / 2;
+      const base = pos.length / 3;
+      const tri = [c * ax + s * 0.3, 0.25, -s * ax + c * 0.3, c * bx + s * 0.3, 0.25, -s * bx + c * 0.3, s * (0.3 + out), 0.25 - len, c * (0.3 + out)];
+      // the strip twice, the second turned round on its own vertices (own normals): the skirt is plain one-sided paint so the batcher folds it into the cell's shared mesh instead of drawing it apart
+      pos.push(...tri, ...tri);
+      idx.push(base, base + 1, base + 2, base + 3, base + 5, base + 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // The static batcher only folds meshes with position + normal + uv: without a uv every palm's skirt stayed its own draw call.
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 function palmKit(): PalmKit {
   if (palmKitCache) return palmKitCache;
   const frondTex = makePalmFrondTexture();
@@ -237,6 +329,11 @@ function palmKit(): PalmKit {
     trunks: new Map(),
     crowns: [0, 1, 2, 3].map(crownGeometry),
     clusters: [0, 1].map(dateClusterGeometry),
+    fanTrunk: new THREE.MeshStandardMaterial({ map: makeFanTrunkTexture(), roughness: 1 }),
+    fanFrond: new THREE.MeshStandardMaterial({ map: makeFanFrondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, flatShading: true }),
+    skirt: mat(0xa8925f, 1),
+    fanCrowns: [0, 1, 2, 3].map(fanCrownGeometry),
+    skirts: [0, 1, 2, 3].map(skirtGeometry),
   };
   return palmKitCache;
 }
@@ -249,12 +346,15 @@ export interface PalmPiece {
 }
 
 /**
- * The pieces of one palm (shared geometry + a transform each): ringed trunk, alpha-tested crown of
- * drooping fronds, and a date cluster. Every palm on the Strip shares 3 materials, so the static
- * batcher folds each map cell's palms into a few draw calls.
+ * The pieces of one palm (shared geometry + a transform each). By default a Washingtonia fan palm as the Strip
+ * is lined with (the photos: a slim ringed grey trunk, a shaggy skirt of dead fronds, a round crown of fan fronds):
+ * trunk, crown, skirt. `kind: 'date'` is the Canary-style date palm (ringed brown trunk, drooping pinnate crown,
+ * a date cluster), and a pink neon palm is always one. Either way 3 materials, so the static batcher folds each
+ * map cell's palms into a few draw calls.
  */
-export function palmPieces(height = 7.5, pinkNeon = false, seed = 0): PalmPiece[] {
+export function palmPieces(height = 7.5, pinkNeon = false, seed = 0, kind: 'fan' | 'date' = 'fan'): PalmPiece[] {
   const kit = palmKit();
+  if (kind === 'fan' && !pinkNeon) return fanPalmPieces(kit, height, seed);
   const R = rng(Math.round(seed * 1000) + 17);
   const hb = Math.max(1.5, Math.round(height * 2) / 2);
   const li = Math.abs(Math.round(seed)) % 3;
@@ -280,9 +380,35 @@ export function palmPieces(height = 7.5, pinkNeon = false, seed = 0): PalmPiece[
   ];
 }
 
-export function palmTree(height = 7.5, pinkNeon = false, seed = 0): THREE.Group {
+function fanPalmPieces(kit: PalmKit, height: number, seed: number): PalmPiece[] {
+  const R = rng(Math.round(seed * 1000) + 17);
+  const hb = Math.max(1.5, Math.round(height * 2) / 2);
+  const li = Math.abs(Math.round(seed)) % 3;
+  const lean = [0.02, 0.04, 0.07][li];
+  const key = `${hb}|${li}|fan`;
+  let trunk = kit.trunks.get(key);
+  if (!trunk) {
+    trunk = trunkGeometry(hb, lean, true);
+    kit.trunks.set(key, trunk);
+  }
+  const base = new THREE.Matrix4().makeRotationY(R() * Math.PI * 2);
+  const s = Math.min(1.1, Math.max(0.6, Math.sqrt(hb / 8)));
+  const crown = base
+    .clone()
+    .multiply(new THREE.Matrix4().makeTranslation(lean * hb, hb, 0))
+    .multiply(new THREE.Matrix4().makeRotationY(R() * Math.PI * 2))
+    .multiply(new THREE.Matrix4().makeScale(s, s, s));
+  const v = Math.floor(R() * kit.fanCrowns.length);
+  return [
+    { geo: trunk, mat: kit.fanTrunk, matrix: base, cast: true },
+    { geo: kit.fanCrowns[v], mat: kit.fanFrond, matrix: crown, cast: true },
+    { geo: kit.skirts[v], mat: kit.skirt, matrix: crown, cast: false },
+  ];
+}
+
+export function palmTree(height = 7.5, pinkNeon = false, seed = 0, kind: 'fan' | 'date' = 'fan'): THREE.Group {
   const g = new THREE.Group();
-  for (const p of palmPieces(height, pinkNeon, seed)) {
+  for (const p of palmPieces(height, pinkNeon, seed, kind)) {
     const m = new THREE.Mesh(p.geo, p.mat);
     m.applyMatrix4(p.matrix);
     m.castShadow = p.cast;
@@ -343,21 +469,56 @@ export function cypressTree(h = 5.4): THREE.Group {
   return g;
 }
 
+let planterGeos: { mound: THREE.BufferGeometry; bloom: THREE.BufferGeometry; ball: THREE.BufferGeometry } | null = null;
+
+/**
+ * A raised bed the way the Strip's resorts plant them (the photos: a kerbed bed packed with foliage under massed blooms, clipped round shrubs set among them),
+ * not a soil slab with a line of beads. Overlapping leaf mounds cover the soil, flower clusters sit on top of them, round shrubs break the line in the longer beds.
+ */
 export function planter(w: number, d: number, flowers = 0xff5e8e): THREE.Group {
   const g = new THREE.Group();
+  planterGeos ??= { mound: new THREE.IcosahedronGeometry(1, 0), bloom: new THREE.IcosahedronGeometry(0.075, 0), ball: new THREE.IcosahedronGeometry(0.34, 1) };
+  const { mound, bloom, ball } = planterGeos;
   g.add(mesh(new THREE.BoxGeometry(w, 0.6, d), mat(0xcbbca6, 0.8), 0, 0.3, 0));
   g.add(mesh(new THREE.BoxGeometry(w + 0.12, 0.08, d + 0.12), mat(0xd8cbb6, 0.7), 0, 0.62, 0));
   g.add(mesh(new THREE.BoxGeometry(w - 0.2, 0.25, d - 0.2), mat(0x4a3a2a, 0.95), 0, 0.6, 0));
-  // Leafy mounds under the flowers so it reads as planting, not a green slab
-  const leaf = mat(0x2f6b34, 0.85);
-  const nMound = Math.max(2, Math.floor(w * d * 0.7));
+  const R = rng(Math.round(w * 10) * 131 + Math.round(d * 10) * 17 + (flowers & 0xffff));
+  const greens = [mat(0x2f6b34, 0.85), mat(0x3f8040, 0.85), mat(0x24592d, 0.9)];
+  const light = new THREE.Color(flowers).lerp(new THREE.Color(0xffffff), 0.45).getHex();
+  const blooms = [mat(flowers, 0.7), mat(light, 0.7), mat(0xffe066, 0.7)];
+  const area = w * d;
+  // R2 low-discrepancy points fill the bed evenly (the golden-ratio steps this used before laid everything on a diagonal)
+  const pt = (i: number): [number, number] => [(0.5 + i * 0.7548776662466927) % 1, (0.5 + i * 0.5698402909980532) % 1];
+  const nMound = Math.max(7, Math.round(area * 5));
   for (let i = 0; i < nMound; i++) {
-    const m = mesh(new THREE.IcosahedronGeometry(0.32, 0), leaf, ((i * 0.618) % 1 - 0.5) * (w - 0.6), 0.78, ((i * 0.382) % 1 - 0.5) * (d - 0.6));
-    m.scale.set(1, 0.55, 1);
+    const [u, v] = pt(i);
+    const r = 0.26 + R() * 0.13;
+    const m = mesh(mound, greens[i % 3], (u - 0.5) * (w - 0.62), 0.71, (v - 0.5) * (d - 0.62));
+    m.scale.set(r, r * 0.62, r);
     g.add(m);
   }
-  for (let i = 0; i < Math.floor(w * d * 1.5); i++) {
-    g.add(mesh(new THREE.SphereGeometry(0.12, 6, 5), mat(i % 3 ? flowers : 0xffe066, 0.7), ((i * 0.37) % 1 - 0.5) * (w - 0.5), 0.9, ((i * 0.61) % 1 - 0.5) * (d - 0.5)));
+  const nCluster = Math.max(4, Math.round(area * 2.2));
+  for (let i = 0; i < nCluster; i++) {
+    const [u, v] = pt(i + 7);
+    const cx = (u - 0.5) * (w - 0.8);
+    const cz = (v - 0.5) * (d - 0.8);
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + i;
+      const pick = (i * 7 + k) % 6;
+      g.add(mesh(bloom, blooms[pick < 3 ? 0 : pick < 5 ? 1 : 2], cx + Math.cos(a) * 0.1, 0.9 + (k % 2) * 0.05 + R() * 0.05, cz + Math.sin(a) * 0.1));
+    }
+  }
+  // clipped round shrubs along the middle of the longer beds
+  if (area >= 5) {
+    const n = Math.floor(area / 5);
+    const alongX = w >= d;
+    const span = (alongX ? w : d) - 0.9;
+    for (let j = 0; j < n; j++) {
+      const t = ((j + 0.5) / n - 0.5) * span;
+      const sh = mesh(ball, greens[2], alongX ? t : 0, 0.9, alongX ? 0 : t);
+      sh.scale.set(1, 0.85, 1);
+      g.add(sh);
+    }
   }
   return g;
 }
@@ -367,48 +528,66 @@ let desertKit: { rocks: THREE.BufferGeometry[]; agave: THREE.BufferGeometry[]; s
 export function desertPlantKit(): { rocks: THREE.BufferGeometry[]; agave: THREE.BufferGeometry[]; shrub: THREE.BufferGeometry[] } {
   if (desertKit) return desertKit;
   const rocks = [0, 1, 2].map((v) => {
+    // A boulder: a rounded, lumpy block with a flat foot, wider than tall, the way the decomposed-granite beds are set with them
     const R = rng(v * 19 + 2);
-    const g = new THREE.IcosahedronGeometry(0.4, 0);
+    const g = new THREE.IcosahedronGeometry(0.4, 1);
     const p = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (0.8 + R() * 0.5), Math.max(-0.1, p.getY(i)) * (0.55 + R() * 0.3), p.getZ(i) * (0.8 + R() * 0.5));
+    const sx = 0.9 + R() * 0.4;
+    const sy = 0.55 + R() * 0.25;
+    const sz = 0.85 + R() * 0.4;
+    const ph = R() * 6;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const n = 1 + 0.16 * Math.sin(x * 9 + ph) * Math.cos(z * 8 + ph * 1.7) + 0.1 * Math.sin(y * 11 + ph * 0.6);
+      p.setXYZ(i, x * n * sx, Math.max(-0.06, y * n) * sy, z * n * sz);
+    }
     g.computeVertexNormals();
     return g;
   });
   const agave = [0, 1].map((v) => {
+    // Three rings of flat, pointed blades round a spear: the heart stands up, the middle ring leans out, the outer ring arches over
     const R = rng(v * 23 + 9);
     const leaves: THREE.BufferGeometry[] = [];
-    const n = 11;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + R() * 0.3;
-      const len = 0.55 + R() * 0.25;
-      const leaf = new THREE.ConeGeometry(0.075, len, 4, 1);
-      leaf.scale(1, 1, 0.35);
-      leaf.translate(0, len / 2, 0);
-      leaf.rotateZ(-(0.55 + (k % 2) * 0.35 + R() * 0.2));
-      leaf.rotateY(a);
-      leaves.push(leaf);
-    }
-    const core = new THREE.ConeGeometry(0.08, 0.5, 5);
-    core.translate(0, 0.25, 0);
-    leaves.push(core);
+    const rings = [
+      { n: 6, len: 0.7, lean: 0.22, w: 0.075 },
+      { n: 8, len: 0.95, lean: 0.75, w: 0.1 },
+      { n: 9, len: 1.05, lean: 1.15, w: 0.11 },
+    ];
+    rings.forEach((rg, ri) => {
+      for (let k = 0; k < rg.n; k++) {
+        const a = (k / rg.n) * Math.PI * 2 + ri * 0.4 + R() * 0.25;
+        const len = rg.len * (0.88 + R() * 0.24);
+        const leaf = new THREE.ConeGeometry(rg.w, len, 4, 1);
+        leaf.scale(1, 1, 0.3);
+        leaf.translate(0, len / 2, 0);
+        leaf.rotateZ(-(rg.lean + R() * 0.16));
+        leaf.rotateY(a);
+        leaf.translate(0, 0.02 + ri * 0.02, 0);
+        leaves.push(leaf);
+      }
+    });
     const g = mergeGeometries(leaves, false)!;
     for (const l of leaves) l.dispose();
     return g;
   });
   const shrub = [0, 1].map((v) => {
-    // Round desert sage: a couple of soft, lumpy domes
+    // Round desert sage: five lumpy domes heaped into one bush
     const R = rng(v * 29 + 4);
     const parts: THREE.BufferGeometry[] = [];
-    for (let k = 0; k < 2; k++) {
-      const s = new THREE.IcosahedronGeometry(0.26 + R() * 0.08, 1);
+    for (let k = 0; k < 5; k++) {
+      const s = new THREE.IcosahedronGeometry(0.2 + R() * 0.1, 1);
       const p = s.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
-        const n = 1 + (Math.sin(p.getX(i) * 23 + v) * Math.sin(p.getZ(i) * 19 + k) * 0.12);
+        const n = 1 + Math.sin(p.getX(i) * 23 + v) * Math.sin(p.getZ(i) * 19 + k) * 0.12;
         p.setXYZ(i, p.getX(i) * n, Math.max(-0.05, p.getY(i)) * n, p.getZ(i) * n);
       }
       s.computeVertexNormals();
-      s.scale(1, 0.75, 1);
-      s.translate((R() - 0.5) * 0.35 + (k ? 0.18 : -0.12), 0.06, (R() - 0.5) * 0.3);
+      s.scale(1, 0.8, 1);
+      const a = (k / 5) * Math.PI * 2 + R();
+      const rad = k === 0 ? 0 : 0.2 + R() * 0.1;
+      s.translate(Math.cos(a) * rad, 0.04 + (k === 0 ? 0.12 : R() * 0.08), Math.sin(a) * rad);
       parts.push(s);
     }
     const g = mergeGeometries(parts, false)!;

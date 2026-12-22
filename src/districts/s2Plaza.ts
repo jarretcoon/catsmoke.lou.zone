@@ -34,6 +34,8 @@ export interface PlazaPlan {
   pots: { x: number; z: number }[];
   /** Pad nozzles. */
   nozzles: { x: number; z: number }[];
+  /** White-globe lamp posts at the corners of the splash pad's fence (photo S2/town-square-park/09). */
+  lamps: { x: number; z: number }[];
 }
 
 const bboxOf = (a: PlazaArea): Box => {
@@ -107,6 +109,11 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
   const pd = pad.z1 - pad.z0;
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) nozzles.push({ x: pad.x0 + pw * (0.22 + 0.19 * i) + (j % 2) * 0.9, z: pad.z0 + pd * (0.28 + 0.17 * j) });
 
+  // white-globe lamps: one beyond each corner of the pad's fence
+  const lamps: PlazaPlan['lamps'] = [];
+  for (const [cx, cz, sx, sz] of [[pad.x0, pad.z0, -1, -1], [pad.x1, pad.z0, 1, -1], [pad.x0, pad.z1, -1, 1], [pad.x1, pad.z1, 1, 1]] as const) lamps.push({ x: cx + sx * 1.6, z: cz + sz * 1.6 });
+  const lampsOk = lamps.filter((p) => keepClear(p.x, p.z, 0.3));
+
   return {
     park: pb,
     lawn,
@@ -117,5 +124,6 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
     balustrade: { x0: gaz.x + gaz.r + 2, x1: Math.min(lawn.x1, ...water.filter((w) => w.z0 < lawn.z0 + 1 && w.z1 > lawn.z0 - 1.5).map((w) => w.x0 - 1)), z: lawn.z0 - 0.5 },
     pots,
     nozzles,
+    lamps: lampsOk,
   };
 }

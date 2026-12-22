@@ -7,13 +7,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
-import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, addPanelHotel, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
 import { artsOf, paintArt } from '../../src/districts/s2Signs.ts';
-import { FRONDS, LEAFLETS, fanPalm } from '../../src/districts/s2FanPalm.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (dir) => {
@@ -98,7 +97,7 @@ test('S2-3 deterministic, finite, and only the part keys the kit has a material 
 });
 
 test('S2-4 the Mediterranean kit adds no picture memory: no canvas, no texture, no clock, no random stream in the pure modules', () => {
-  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/districts/s2FanPalm.ts', 'src/world/medBays.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
+  for (const f of ['src/world/mediterranean.ts', 'src/districts/s2Frontage.ts', 'src/districts/s2Lanterns.ts', 'src/districts/s2Plaza.ts', 'src/districts/s2PlazaBuild.ts', 'src/districts/s2Trees.ts', 'src/world/medBays.ts', 'src/districts/s2Tenants.ts', 'src/districts/s2TenantArt.ts', 'src/districts/s2TenantSigns.ts', 'src/districts/s2Furniture.ts', 'src/districts/s2Monument.ts', 'src/districts/s2MonumentBuild.ts', 'src/districts/s2TownSquare.district.ts']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(src, /createElement|OffscreenCanvas|CanvasTexture|res\.canvas|\.getContext\(|new THREE\.Texture|TextureLoader|Math\.random|Date\.now|performance\.now/, `${f}: no canvas, no texture, no clock, no random stream`);
   }
@@ -307,30 +306,19 @@ test('S2-14 a retail pad gets a flat canopy over each wall long enough for a sho
   assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
 });
 
-test('S2-15 the fan palm: a tapering trunk, a straw skirt and a round crown of fan fronds, finite, small, and the same every time', () => {
-  for (const [h, seed] of [[8, 3], [10, 417], [12, 999]]) {
-    const p = fanPalm(h, seed);
-    const q = fanPalm(h, seed);
-    assert.deepEqual([...p.fronds.attributes.position.array], [...q.fronds.attributes.position.array], 'deterministic');
-    const all = [p.trunk, p.fronds, p.skirt];
-    const verts = all.reduce((n, g) => n + g.attributes.position.count, 0);
-    assert.ok(verts < 420, `${verts} vertices`);
-    assert.equal(p.fronds.attributes.position.count, FRONDS * (1 + 2 * LEAFLETS), 'a hub and two points a leaflet');
-    for (const g of all) assert.ok([...g.attributes.position.array].every(Number.isFinite) && g.index.count % 3 === 0);
-    p.trunk.computeBoundingBox();
-    p.fronds.computeBoundingBox();
-    assert.ok(Math.abs(p.trunk.boundingBox.max.y - p.crownY) < 1e-6 && p.trunk.boundingBox.min.y === 0, 'the trunk runs from the ground to the crown');
-    assert.ok(Math.abs(p.crownY - h * 0.88) < 1e-9);
-    const reach = Math.max(p.fronds.boundingBox.max.x - p.fronds.boundingBox.min.x, p.fronds.boundingBox.max.z - p.fronds.boundingBox.min.z);
-    assert.ok(reach > 4.5 && reach < 11, `the crown is ${reach.toFixed(1)} m across`);
-    assert.ok(p.fronds.boundingBox.max.y < h + 1.5, 'the crown does not tower over the tree height');
-  }
+test('S2-15 the street palms are the Boulevard Washingtonia fan (one model for the whole strip, one trunk picture), not a second palm of our own', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2Trees.ts'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(src, /fanPalmInto\(mg, fans,/, 'street palms are drawn by s1FanPalm.ts fanPalmInto');
+  assert.match(src, /fanPalmMats\(b\)/, 'with its materials, owned by the district scope');
+  assert.ok(!fs.existsSync(path.join(ROOT, 'src', 'districts', 's2FanPalm.ts')), 'the second fan palm is gone');
 });
 
-test('S2-8 the Mediterranean look keeps a hallmark\'s look and a garage\'s: only generic buildings are restyled', () => {
+test('S2-8 the Mediterranean look keeps a hallmark\'s look: only generic buildings are restyled, and a garage gets the garage dressing (S2-Q)', () => {
   const style = townSquareStyle([]);
   const garage = lookOf({ id: 'g', k: 'building', cls: 'parking', tags: { name: 'South Garage' }, polys: [] }, 8000, 1.5, () => 0.5);
-  assert.equal(style.look({}, garage, rng(1), 8000), garage, 'a garage is left as it is');
+  const dressed = style.look({ id: 'way/1' }, garage, rng(1), 8000);
+  assert.notEqual(dressed, garage, 'a garage is restyled');
+  assert.ok(dressed.name.startsWith('s2-garage') && dressed.plain && dressed.height === garage.height, 'with the garage prefix, flat cream walls and its own height');
   assert.equal(hash32('x'), hash32('x'));
   assert.ok(MED_TILES.length === 3);
 });
@@ -361,4 +349,64 @@ test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pa
   for (const w of water) assert.ok(plan.balustrade.x1 <= w.x0 || plan.balustrade.z < w.z0 - 0.4 || plan.balustrade.z > w.z1, 'the balustrade stops short of the water');
   // the other district has no park: no plan
   assert.equal(plazaPlan(all.filter((a) => a.tags.leisure !== 'park')), null);
+});
+
+test('S2-18 a retail pad front is a row of black-framed shop bays (a pair of doors in the middle one), the Tommy Bahama wall is stacked stone and carries the marlin, nothing is drawn on a short jog', () => {
+  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]];
+  const street = [{ pts: [[-30, -6], [50, -6]] }];
+  const plain = new Map();
+  const nPlain = addPadFronts(plain, ring, 5.2, street, false);
+  const stone = new Map();
+  const nStone = addPadFronts(stone, ring, 5.2, street, true);
+  assert.ok(nPlain > 40, 'bays on every wall of 8 m or more');
+  assert.ok(nStone > nPlain + 200, 'stacked stone is hundreds of quads');
+  assert.deepEqual([...plain.keys()].sort(), ['paint', 'shopglass'], 'flat colour on two existing parts, no new one');
+  assert.deepEqual([...stone.keys()].sort(), ['paint', 'shopglass']);
+  assert.equal(addPadFronts(new Map(), [[0, 0], [7, 0], [7, 5], [0, 5]], 5.2, street, true), 0, 'walls under 8 m get none');
+  const again = new Map();
+  addPadFronts(again, ring, 5.2, street, true);
+  assert.deepEqual(again.get('paint').pos, stone.get('paint').pos, 'the same every time');
+  for (const part of stone.values()) assert.ok(part.pos.every(Number.isFinite) && part.uv.every((v) => v === 0), 'finite, no picture coordinates');
+  const ys = stone.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.max(...ys) <= 5.2 + 1e-6 && Math.min(...ys) >= 0, 'nothing above the roofline or below the ground');
+  const cols = new Set();
+  const c = stone.get('paint').col;
+  for (let i = 0; i < c.length; i += 3) cols.add(c[i].toFixed(3) + c[i + 1].toFixed(3) + c[i + 2].toFixed(3));
+  assert.ok(cols.size >= 8, 'six stone tones, the frame, the brass and the apparel are not one colour');
+});
+
+test('S2-19 the arcade is columns on bases with capitals between bays of different widths, the heads vary, the Raiders centre has black dome awnings over every arch, same every time', () => {
+  const street = [{ pts: [[-30, 0], [90, 0]] }];
+  const look = mediterraneanLook({ ...lookOf({ id: 'x', k: 'building', cls: 'retail', tags: {}, polys: [] }, 1800, 2, () => 0.5) }, rng(7), 1800);
+  const run = (opts) => {
+    const m = new Map();
+    addMediterranean(m, sq(0, 12, 60, 30), look, 1800, street, rng(3), opts);
+    return m;
+  };
+  const a = run({ bays: true });
+  const b = run({ bays: true });
+  const d = run({ bays: true, domeAwnings: true });
+  assert.deepEqual(a.get('paint').pos, b.get('paint').pos, 'the same every time');
+  assert.deepEqual(Object.keys(Object.fromEntries(d)).sort(), Object.keys(Object.fromEntries(a)).sort(), 'no new part');
+  const black = (m) => {
+    const c = m.get('paint').col;
+    let n = 0;
+    for (let i = 0; i + 2 < c.length; i += 3) if (Math.abs(c[i] - 0.0086) < 0.004 && Math.abs(c[i + 1] - 0.0086) < 0.004) n++;
+    return n;
+  };
+  assert.ok(black(d) > black(a) + 100, 'a black dome over every arch: ' + black(d) + ' against ' + black(a));
+  // the arch heads: the glass (lit interior panels and arch heads) is not the same height everywhere: three head heights (round, segmental, nearly square)
+  const heads = new Set();
+  const gp = a.get('shopglass').pos;
+  for (let i = 1; i < gp.length; i += 3) if (gp[i] > 2.7 && gp[i] < 4.3) heads.add(gp[i].toFixed(1));
+  assert.ok(heads.size >= 5, 'varied arch heads: ' + heads.size + ' distinct heights');
+  const ys = a.get('paint').pos.filter((_, i) => i % 3 === 1);
+  assert.ok(Math.min(...ys) >= 0, 'nothing below the ground');
+  // piers: widths differ (not an even grid): the x of the column bases along the front are not equally spaced
+  const px = [];
+  const pp = a.get('paint').pos;
+  const pc = a.get('paint').col;
+  for (let i = 0; i + 2 < pp.length; i += 3) if (pp[i + 1] === 0 && Math.abs(pp[i + 2] - 12.3) < 0.6) px.push(Math.round(pp[i] * 10) / 10);
+  const xs = [...new Set(px)].sort((m, n) => m - n);
+  assert.ok(xs.length >= 12, 'column bases along a 60 m front: ' + xs.length);
 });

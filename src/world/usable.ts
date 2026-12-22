@@ -1,4 +1,5 @@
 import type { PlatformBox, WorldBuilder } from './builder';
+import { movedFrame } from './movedFrame.ts';
 
 /*
  * "Nothing in the game is decoration that pretends to work." Whatever a kit draws that invites a verb (a slot
@@ -43,6 +44,8 @@ interface Candidate {
   opts?: UsableOpts;
   /** Set by `decor`: why this one is scenery on purpose. */
   why?: string;
+  /** The streamed piece of the old map that said so (movedFrame.ts): it takes its entries along when it unloads. */
+  owner?: object;
 }
 
 const list: Candidate[] = [];
@@ -54,17 +57,33 @@ export function resetUsable(): void {
 
 /** A thing was drawn that looks usable at (x, z) in world metres (where Lou would stand to use it). */
 export function looksUsable(kind: UsableKind, x: number, z: number, opts?: UsableOpts): void {
-  list.push({ kind, x, z, opts });
+  const f = movedFrame();
+  if (!f) return void list.push({ kind, x, z, opts });
+  const [wx, wz] = f.at(x, z);
+  const to = opts?.to && f.at(opts.to[0], opts.to[1]);
+  list.push({ kind, x: wx, z: wz, opts: opts && { ...opts, ...(to ? { to } : {}), y: (opts.y ?? 0) + f.y, ...(opts.toY === undefined ? {} : { toY: opts.toY + f.y }) }, owner: f.owner });
+}
+
+/** What `owner` said to look usable is gone from the world (its district unloaded). */
+export function dropUsable(owner: object): void {
+  let n = 0;
+  for (const c of list) if (c.owner !== owner) list[n++] = c;
+  list.length = n;
 }
 
 /** A thing that looks usable and is meant to stay scenery: say why, and it is counted apart, not as a fake. */
 export function decor(kind: UsableKind, x: number, z: number, why: string): void {
-  list.push({ kind, x, z, why });
+  const f = movedFrame();
+  if (!f) return void list.push({ kind, x, z, why });
+  const [wx, wz] = f.at(x, z);
+  list.push({ kind, x: wx, z: wz, why, owner: f.owner });
 }
 
 /** Something already said to look usable at (x, z) turns out to be scenery on purpose (a stool a drawn guest sits on): it is counted apart from now on. */
 export function decorNear(kind: UsableKind, x: number, z: number, why: string, r = 0.05): number {
   let n = 0;
+  const f = movedFrame();
+  if (f) [x, z] = f.at(x, z);
   for (const c of list) {
     if (c.kind === kind && !c.why && Math.abs(c.x - x) <= r && Math.abs(c.z - z) <= r) {
       c.why = why;
@@ -221,10 +240,14 @@ function works(c: Candidate, b: UsableWorld, moveCat: MoveCat): boolean {
   return false;
 }
 
-/** Pair everything that looks usable with something real (run it once the world is built; `moveCat` is the game's own, src/catPhysics.ts). */
-export function usableReport(b: UsableWorld, moveCat: MoveCat): UsableReport {
+/**
+ * Pair everything that looks usable with something real (run it once the world is built; `moveCat` is the game's own, src/catPhysics.ts).
+ * `moved`: only what streamed pieces of the old map brought (movedFrame.ts), for the count of the true-size map.
+ */
+export function usableReport(b: UsableWorld, moveCat: MoveCat, moved = false): UsableReport {
   const out: UsableReport = { works: 0, dead: 0, decor: 0, kinds: {} };
   for (const c of list) {
+    if (moved && !c.owner) continue;
     const k = (out.kinds[c.kind] ??= { total: 0, works: 0, dead: 0, decor: 0, examples: [] });
     k.total++;
     if (c.why) {

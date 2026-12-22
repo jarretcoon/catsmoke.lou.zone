@@ -1,0 +1,6 @@
+{ "_note": "Planet Hollywood and the Miracle Mile at true size (src/districts/heroPlanet.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Property x 0..450, z 405..730; the tower's bend at about x 92, z 545; the Boulevard runs at about x -15.", "views": [
+  {"id":"ph-front-day","time":"day","at":[-150,14,470],"look":[95,55,555],"fov":58},
+  {"id":"ph-front-night","time":"night","at":[-150,14,470],"look":[95,55,555],"fov":58},
+  {"id":"ph-street-night","time":"night","at":[-28,3,460],"look":[40,14,530],"fov":74},
+  {"id":"ph-air-day","time":"day","at":[-190,190,760],"look":[170,30,540],"fov":46}
+] }

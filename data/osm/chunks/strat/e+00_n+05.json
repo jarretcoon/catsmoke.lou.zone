@@ -1,0 +1,14 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-22/strat/t_36.1440_-115.1750.xml","sha256":"fbc910669e98999711fc2afba66feef5c6cb7fde9c312023cd8b8869304b7146"}]},
+  "format": 1,
+  "cell": {"e":0,"n":5,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [314.93,-4476.44,330.03,-4061.89],
+  "ways": [
+    {"id":14300884,"k":"road","cls":"residential","tags":{"access":"private","name":"Birch Street"},"nodes":[137381521,9072752492,137250667,137390693,137390696,13179834210,137390732],"pts":[[330.03,-4476.44],[329.04,-4449.08],[324.91,-4336.19],[320.06,-4202.48],[315.29,-4073.65],[315.22,-4071.23],[314.93,-4061.89]]}
+  ],
+  "nodes": [
+
+  ]
+}

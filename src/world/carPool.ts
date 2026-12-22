@@ -5,6 +5,7 @@ import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
 import { buildCar as buildVehicle, canOpenCar, driverSeat, hasTurningWheels } from './vehicles';
 import type { TrafficCar } from './strip';
+import { carveGeometry, gridSteps, wantsGrid } from './carveGrid';
 
 /**
  * Far cars: every car that is drawn as an instance (the freeway, Dean Martin Dr, Harmon Ave, the cross roads,
@@ -48,6 +49,8 @@ export interface FarCar {
   freed: boolean;
   /** Not driving (a lot): never matters to the lane logic, but the car stays where it stood when freed. */
   parked: boolean;
+  /** Which plain model is drawn (nearCarDetail.ts SPECS), so it gets its close-up detail; none for cars that have their own. */
+  look?: number;
   /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
   hide?: () => void;
 }
@@ -74,8 +77,24 @@ export function registerFarCars(b: WorldBuilder, cars: FarCar[]): void {
   for (const c of cars) farCars.push(c);
 }
 
+/**
+ * The far cars of a streamed district (a parked car of a car park): their numbers are WORLD metres (the district's local ones plus its frame), a promoted car is added to the real scene
+ * (a district's own scene is a child of its mount, in local metres), and the cars leave the list again when the district unloads.
+ */
+export function registerDistrictFarCars(b: { hostScene: THREE.Scene; res: { onDispose(fn: () => void): void } }, cars: FarCar[]): void {
+  scene = b.hostScene;
+  for (const c of cars) farCars.push(c);
+  b.res.onDispose(() => {
+    const gone = new Set(cars);
+    for (let i = farCars.length - 1; i >= 0; i--) if (gone.has(farCars[i])) farCars.splice(i, 1);
+  });
+}
+
 /** Full cars that stand in a lane or are being driven by the cat: the cars the far traffic has to get round. */
 const blockers: TrafficCar[] = [];
+
+/** The full cars that stand in a lane or are being driven, as of this frame. */
+export const roadBlockers = (): readonly TrafficCar[] => blockers;
 
 /** Once a frame: which full cars are obstacles (abandoned, or the one Lou is in). */
 export function refreshBlockers(): void {
@@ -140,11 +159,12 @@ const STATIC_SRC: FarSource = { live: true };
  * stands (call after it is placed). When Lou steals it the car's triangles are cut out of the baked meshes
  * and its collider moves out of the way, so the full car that takes its place is the only one left.
  */
-export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind, color: number, length: number, collider?: PlatformBox): void {
+export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind, color: number, length: number, collider?: PlatformBox, look?: number): void {
   g.updateWorldMatrix(true, false);
   const pos = new THREE.Vector3().setFromMatrixPosition(g.matrixWorld);
   const yaw = new THREE.Euler().setFromRotationMatrix(g.matrixWorld, 'YXZ').y;
   const far = makeFarCar(kind, color, STATIC_SRC, true);
+  far.look = look;
   far.x = pos.x;
   far.y = pos.y;
   far.z = pos.z;
@@ -163,11 +183,9 @@ export function noteParkedCar(b: WorldBuilder, g: THREE.Object3D, kind: CarKind,
 
 /** A parked car built by backOfHouse.parkedCar, which says what it is in `userData.park`. */
 export function noteParkedGroup(b: WorldBuilder, g: THREE.Object3D, collider?: PlatformBox): void {
-  const p = g.userData.park as { kind: CarKind; color: number; length: number } | undefined;
-  if (p) noteParkedCar(b, g, p.kind, p.color, p.length, collider);
+  const p = g.userData.park as { kind: CarKind; color: number; length: number; look: number } | undefined;
+  if (p) noteParkedCar(b, g, p.kind, p.color, p.length, collider, p.look);
 }
-
-const tri = new THREE.Vector3();
 
 /** Cut a car's box out of every baked static mesh by collapsing the triangles whose centre is inside it. */
 function carve(root: THREE.Object3D, far: FarCar, halfL: number, halfW = 1.08): void {
@@ -176,54 +194,34 @@ function carve(root: THREE.Object3D, far: FarCar, halfL: number, halfW = 1.08): 
 
 /** The same for any oriented box standing on y: centre (cx, cz), nose at `yaw`, `h` high (a truck is taller than a car). */
 export function carveBox(root: THREE.Object3D, cx: number, y: number, cz: number, yaw: number, halfL: number, halfW: number, h: number): void {
-  const far = { x: cx, y, z: cz, yaw };
-  const sy = Math.sin(far.yaw);
-  const cy = Math.cos(far.yaw);
-  const reach = Math.hypot(halfL, halfW) + 0.2;
-  const y0 = far.y + 0.04;
-  const y1 = far.y + h;
+  const box = { x: cx, y, z: cz, yaw, halfL, halfW, h };
   root.updateWorldMatrix(false, true);
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || !m.geometry) return;
+    carveGeometry(m.geometry, m.matrixWorld, box);
+  });
+}
+
+/**
+ * For the warm-up (src/carEnterWarm.ts): the grids of the big baked meshes under the given spots (a parked car's footprint), a slice at a
+ * time, so that the carve of a steal there reads a few cells instead of every triangle (carveGrid.ts). Meshes the spots do not touch get none.
+ */
+export function* carveWarmSteps(spots: Array<{ x: number; z: number; reach: number }>): Generator<void> {
+  if (!scene || !spots.length) return;
+  scene.updateWorldMatrix(false, true);
+  const todo: THREE.BufferGeometry[] = [];
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !wantsGrid(m)) return;
+    const e = m.matrixWorld.elements;
+    if (!(e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0)) return;
     const geo = m.geometry;
-    const pos = geo.attributes.position;
-    if (!pos) return;
     if (!geo.boundingBox) geo.computeBoundingBox();
     const bb = geo.boundingBox!;
-    const e = m.matrixWorld.elements;
-    const identity = e[0] === 1 && e[5] === 1 && e[10] === 1 && e[12] === 0 && e[13] === 0 && e[14] === 0;
-    if (identity) {
-      if (far.x + reach < bb.min.x || far.x - reach > bb.max.x || far.z + reach < bb.min.z || far.z - reach > bb.max.z || y1 < bb.min.y || y0 > bb.max.y) return;
-    }
-    const index = geo.index;
-    const n = index ? index.count : pos.count;
-    let cut = 0;
-    for (let t = 0; t + 2 < n; t += 3) {
-      const a = index ? index.getX(t) : t;
-      const b = index ? index.getX(t + 1) : t + 1;
-      const c = index ? index.getX(t + 2) : t + 2;
-      tri.set((pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3, (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3, (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3);
-      if (!identity) tri.applyMatrix4(m.matrixWorld);
-      if (tri.y < y0 || tri.y > y1) continue;
-      const dx = tri.x - far.x;
-      const dz = tri.z - far.z;
-      const along = dx * sy + dz * cy;
-      const across = dx * cy - dz * sy;
-      if (Math.abs(along) > halfL || Math.abs(across) > halfW) continue;
-      if (index) {
-        index.setX(t + 1, a);
-        index.setX(t + 2, a);
-      } else {
-        for (const v of [b, c]) pos.setXYZ(v, pos.getX(a), pos.getY(a), pos.getZ(a));
-      }
-      cut++;
-    }
-    if (cut) {
-      if (index) index.needsUpdate = true;
-      else pos.needsUpdate = true;
-    }
+    if (spots.some((s) => s.x + s.reach >= bb.min.x && s.x - s.reach <= bb.max.x && s.z + s.reach >= bb.min.z && s.z - s.reach <= bb.max.z) && !todo.includes(geo)) todo.push(geo);
   });
+  for (const geo of todo) yield* gridSteps(geo);
 }
 
 /** The nearest far car in reach of `pos` (null when none), skipping any closer than `bestD` already. */

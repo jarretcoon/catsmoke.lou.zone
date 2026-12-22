@@ -16,9 +16,10 @@
 // stats: every field is checked against what boot.js sends and clamped, nothing about the visitor is stored (no IP, no
 // user agent, no IDs), the message and frames are cut down to text the game itself wrote (README "Crash reports").
 //
-// Data point layout (keep in step with src/stats.ts and the README's "Stats" section):
+// Data point layout (keep in step with src/stats.ts, src/statsCollect.ts and the README's "Stats" section). Schema "s2" has all of s1's
+// fields in the same places and adds blob17-20 and double4-20; a report with "s": 1 (a tab still open from before a deploy) writes the s1 point.
 //   index1   device class: desktop | phone | tablet
-//   blob1    report schema: "s1"
+//   blob1    report schema: "s1" | "s2"
 //   blob2    game version (short commit sha, or the build time)
 //   blob3    device class (same as index1, handy in GROUP BY)
 //   blob4    graphics quality: low | medium | high | ultra
@@ -35,6 +36,19 @@
 //   double1  1 (one report: count reports with SUM(_sample_interval * double1))
 //   double2  minutes played since the last report (0-30, tenths)
 //   double3  report number within the visit (1 = the visit's first report: counts visits)
+// s2 only:
+//   blob17   hardware line, in the visit's first report only: scr=S|M|L|XL;mem=2|4|8|?;cpu=1-4|5-8|9-16|17+;gpu=<maker> (else "")
+//   blob18   features used since the last report, comma list from a fixed list (menus opened, map, sound, mouselook, invert, pad, touch, q-pinned,
+//            quality-changed) and wear:<cosmetic id> for what he had on when it changed (src/statsCollect.ts FEAT_TOKENS)
+//   blob19   event counts since the last report, "key:n" comma list from a fixed list (steals, begs, shop, interiors, knockdowns, props, smokes, rides, seats)
+//   blob20   where he was when it was sent: "<zone>|<mission in progress>" ("" for none)
+//   double4-9    frames drawn while playing, by frame time: <=17 ms, 17-25, 25-34, 34-50, 50-100, >100 (count them with SUM(_sample_interval * double))
+//   double10-11  Auto-quality steps down, steps up
+//   double12-15  seconds on foot, driving, inside an interior, in a menu or the phone
+//   double16-17  miles walked, miles driven (0.01 steps)
+//   double18-20  cars taken, busted, highest wanted level reached (0-5)
+
+import { EV_KEYS, FEAT_TOKENS, HW_RE, MAX_FEAT, WEAR_ID } from '../src/statsCollect.ts';
 
 interface AnalyticsEngineDataset {
   writeDataPoint(point: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
@@ -49,7 +63,8 @@ interface Env {
   ASSETS: Fetcher;
 }
 
-const MAX_BODY = 2048;
+// An s2 stats report with every list full is close to 2 KB (stats-s2.test.mjs builds one), so the old 2 KB left nothing to spare: the limit is for noise, not for a real report.
+const MAX_BODY = 4096;
 const LIVE_HOST = 'catsmoke.lou.zone';
 
 const ENUMS = {
@@ -155,7 +170,8 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
   } catch {
     return new Response(null, { status: 400 });
   }
-  if (r.s !== 1) return new Response(null, { status: 400 });
+  if (r.s !== 1 && r.s !== 2) return new Response(null, { status: 400 });
+  const s2 = r.s === 2;
 
   const dev = pick(r.dev, ENUMS.dev);
   const version = typeof r.ver === 'string' && /^[0-9a-z]{4,16}$/i.test(r.ver) ? r.ver.toLowerCase() : '';
@@ -167,7 +183,7 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
   env.STATS?.writeDataPoint({
     indexes: [dev || 'unknown'],
     blobs: [
-      's1',
+      s2 ? 's2' : 's1',
       version,
       dev,
       pick(r.q, ENUMS.q),
@@ -181,10 +197,44 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
       host === LIVE_HOST ? 'live' : 'preview',
       pick(r.why, ENUMS.why),
       r.started === true ? 'yes' : 'no',
+      ...(s2 ? [hardwareLine(r.hw), featureList(r.feat), eventList(r.ev), whereItEnded(r.last, r.lm)] : []),
     ],
-    doubles: [1, Math.round(num(r.play, 0, 30) * 10) / 10, Math.round(num(r.seq, 1, 999))],
+    doubles: [1, Math.round(num(r.play, 0, 30) * 10) / 10, Math.round(num(r.seq, 1, 999)), ...(s2 ? s2Numbers(r) : [])],
   });
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+}
+
+// ---- schema s2 (src/statsCollect.ts makes these; every one is checked against a fixed list or clamped here) ----
+const hardwareLine = (v: unknown): string => (typeof v === 'string' && HW_RE.test(v) ? v : '');
+
+function featureList(v: unknown): string {
+  if (!Array.isArray(v)) return '';
+  const ok = v.filter((x): x is string => typeof x === 'string' && ((FEAT_TOKENS as readonly string[]).includes(x) || (x.startsWith('wear:') && WEAR_ID.test(x.slice(5)))));
+  return [...new Set(ok)].slice(0, MAX_FEAT).join(',');
+}
+
+function eventList(v: unknown): string {
+  const o = v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  return EV_KEYS.map((k) => [k, Math.round(num(o[k], 0, 99))] as const)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${k}:${n}`)
+    .join(',');
+}
+
+const missionId = (v: unknown): string => (typeof v === 'string' && /^[a-z0-9-]{1,32}$/.test(v) ? v : '');
+const whereItEnded = (zone: unknown, mission: unknown): string => {
+  const z = zoneName(zone);
+  const m = missionId(mission);
+  return z || m ? `${z}|${m}` : '';
+};
+
+/** Doubles 4 to 20 of an s2 point: six frame-time counts, quality steps, seconds by mode, miles, cars, busted, peak wanted level. */
+function s2Numbers(r: Record<string, unknown>): number[] {
+  const list = (v: unknown, n: number): unknown[] => (Array.isArray(v) ? v : []).concat(Array(n).fill(0)).slice(0, n);
+  const fh = list(r.fh, 6).map((x) => Math.round(num(x, 0, 1e6)));
+  const t = list(r.t, 4).map((x) => Math.round(num(x, 0, 3600)));
+  const mi = list(r.mi, 2).map((x) => Math.round(num(x, 0, 99) * 100) / 100);
+  return [...fh, Math.round(num(r.qd, 0, 20)), Math.round(num(r.qu, 0, 20)), ...t, ...mi, Math.round(num(r.cars, 0, 99)), Math.round(num(r.busted, 0, 99)), Math.round(num(r.stars, 0, 5))];
 }
 
 // Crash report data point (public/boot.js crashReport; README "Crash reports"):
@@ -213,6 +263,8 @@ async function handleError(request: Request, env: Env): Promise<Response> {
   if (r.s !== 1) return new Response(null, { status: 400 });
   const kind = pick(r.k, ERROR_ENUMS.k);
   if (!kind) return new Response(null, { status: 400 });
+  // Cloudflare's own Web Analytics beacon failing (a blocker, Private Relay, a blip) is not the game: accepted and dropped (public/boot.js drops it first)
+  if (/beacon\.min\.js|cloudflareinsights/i.test(`${String(r.msg ?? '')} ${String(r.src ?? '')} ${String(r.stack ?? '')}`)) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 
   const version = typeof r.ver === 'string' && /^[0-9a-z]{4,16}$/i.test(r.ver) ? r.ver.toLowerCase() : '';
   const country = (request as Request & { cf?: { country?: unknown } }).cf?.country;

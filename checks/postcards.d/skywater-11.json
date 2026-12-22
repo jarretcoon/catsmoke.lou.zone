@@ -13,7 +13,7 @@
       0.2,
       5
     ],
-    "maxCalls": 955
+    "maxCalls": 957
   },
   {
     "id": "sky-potties-festival-day",
@@ -29,7 +29,7 @@
       0.2,
       5
     ],
-    "maxCalls": 224
+    "maxCalls": 219
   },
   {
     "id": "sky-potties-ballpark-day",
@@ -45,6 +45,6 @@
       0.2,
       5
     ],
-    "maxCalls": 1545
+    "maxCalls": 1568
   }
 ]

@@ -1,29 +1,34 @@
-// People on the sidewalks and cars in the lanes of a rebuilt district (streaming PR 6b): the CONSUMER of the closed-form agents of
-// src/streaming/agents.ts. Where somebody is, and which way they face, is a pure function of (district, path, index, time, seed); this file
-// only draws it, with the kits the game already has: the crowd's instanced bodies (humanKit.ts CrowdBatch, three levels of detail and a
-// soft shadow blob each) and the Strip's traffic batches (westKit.ts getCarGeos: paint, trim and lamps per body kind).
+// People on the sidewalks and cars in the lanes of a rebuilt district (streaming PR 6b). The people are the CONSUMER of the closed-form agents of
+// src/streaming/agents.ts: where somebody is, and which way they face, is a pure function of (district, path, index, time, seed); this file
+// only draws them, with the crowd's instanced bodies (humanKit.ts CrowdBatch, three levels of detail and a soft shadow blob each). The cars are one
+// simulation for the whole map (realTraffic.ts): this file hands it the district's lanes and tells it when somebody walks across one.
 //
-// Flag-only for now: it is planted by the S1 and S2 districts (`?district=s1`, `?district=s2`), which no normal visit loads, so the street crowd
-// (streetCrowd.ts) and the compressed Strip (strip.ts) are untouched. `?life=off` draws nothing (to measure what the life costs), `?life=stress`
-// fills every slot and draws out to the district's edge (the peak the numbers are quoted at).
+// It is planted by the road tiles of `?map=real` and by the S1 and S2 districts, so the compressed map's street crowd (streetCrowd.ts) and Strip
+// (strip.ts) are untouched. `?life=off` draws nothing (to measure what the life costs), `?life=stress` fills every slot and drives every loaded road.
 //
-// What it does not do yet (each is its own PR): parties, children, props and strollers; people stepping round Lou or each other; cars slowing for
-// Lou, for a crossing car or for a signal, and turning through a junction (a lane ends where its way ends, and the car fades out there and comes
-// in again at the start); the walkways of pedestrian streets and plazas (only the sidewalks the road generator builds are here).
+// What it does not do yet (each is its own PR): parties, children, props and strollers; people stepping round Lou or each other, or waiting at a light;
+// the walkways of pedestrian streets and plazas (only the sidewalks the road generator builds are here).
 //
 // The car kit is a hook: `plantLife(b, paths, { carKit })` takes any object of the `CarKit` shape, so the cars lane's detail pass plugs in by
 // changing `getCarGeos()` or by passing its own kit; nothing here knows how many body kinds there are or what they look like.
 import * as THREE from 'three';
 import { adultScale, bit, CrowdBatch, crowdLook, crowdMaterial, OPT, POSE } from '../humanKit';
-import { carPose, carSlots, carStart, spread, walkerParams, walkerPose, walkerSlots } from '../streaming/agents.ts';
+import { fillOrder, strollPose, walkerGroup, walkerHabit, walkerParams, walkerSlots, walkerStops } from '../streaming/agents.ts';
+import type { WalkerGroup, WalkerHabit } from '../streaming/agents.ts';
 import type { WalkerParams } from '../streaming/agents.ts';
-import { checkLanes, checkWalkways, pathNear } from '../streaming/paths.ts';
-import type { MetaLane, MetaLaneInput, MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
+import type { TileGraph } from '../streaming/laneGraph.ts';
+import { checkWalkways, pathNear } from '../streaming/paths.ts';
+import type { MetaWalkway, MetaWalkwayInput } from '../streaming/paths.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
+import { WAIT_M, WAIT_SPREAD_M, clearEnds, inTheWay, offCurb, walkCrossings, walkRate, walkRoads } from '../streaming/walkCross.ts';
+import type { WalkCrossing } from '../streaming/walkCross.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carPaintMaterial } from './carPaint';
+import { plantTraffic, trafficSim } from './realTraffic';
+import { signalState } from './signalTime.ts';
 import { viewer } from './builder';
-import { MIN_FADE, NEAR_MAX, PEOPLE_R, CARS_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
+import { MIN_FADE, NEAR_MAX, CLOSE_MAX, LOD_CLOSE, PEOPLE_R, STRIDE, bodyLod, busyOf, fadeLevel, lifeMode, walkStrength, yawMatrix } from './lifeMath.ts';
+import { walkersOf } from './walkerLife';
 import { getCarGeos } from './westKit';
 
 /** What the car consumer reads from a body kit. Everything else (how many kinds, what they look like) is the kit's business. */
@@ -69,26 +74,34 @@ export interface LifeStats {
   /** Slots at the busiest hour: the most people and cars the district can show. */
   walkerSlots: number;
   carSlots: number;
-  /** Drawn on the last frame. */
+  /** Drawn on the last frame (the cars that are on this district's lanes). */
   walkers: number;
   cars: number;
   /** Instanced meshes with something to draw, and the triangles in them (blob shadows and lamps included). */
   calls: number;
   tris: number;
-  /** Milliseconds the update took on the last frame (the page's real clock). */
+  /** Milliseconds the update took on the last frame (the page's real clock), cars included. */
   ms: number;
+  /** What the traffic of the whole map cost, on the one district that drove it that frame (0 on the others): it is part of the three numbers above. */
+  carMs: number;
+  carCalls: number;
+  carTris: number;
   /** Milliseconds the build took: working the paths out of the road data, and everything else (the bodies, the cars, the per-person looks). */
   pathsMs: number;
   buildMs: number;
 }
 
-/** What a district hands over: its walkways and lanes, in world metres (the road generator's pathsOf makes them; a tile's meta carries the same shapes). */
+/** What a district hands over: its walkways and its lanes, in world metres (the road generator's pathsOf makes them; a tile's meta carries the same shapes). */
 export interface LifePaths {
   walkways: MetaWalkwayInput[];
-  lanes: MetaLaneInput[];
+  /** The district's lanes, joined (realTraffic.ts trafficSteps); without it no cars drive. */
+  traffic?: TileGraph;
 }
 
-const CAR_YELLOW = 0xf2c230;
+/** A sidewalk's height over the road (world/roadgen/consts.ts, which only the districts load). */
+const CURB_H = 0.15;
+/** From heading `a` a share `k` of the way round to `b`, the short way. */
+const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 const clock = (): number => Performance.prototype.now.call(performance);
 
 /**
@@ -97,7 +110,7 @@ const clock = (): number => Performance.prototype.now.call(performance);
  */
 export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePaths), opts: LifeOptions = {}): LifeStats {
   const mode = opts.mode ?? lifeMode(location.search);
-  const stats: LifeStats = { mode, walkerSlots: 0, carSlots: 0, walkers: 0, cars: 0, calls: 0, tris: 0, ms: 0, pathsMs: 0, buildMs: 0 };
+  const stats: LifeStats = { mode, walkerSlots: 0, carSlots: 0, walkers: 0, cars: 0, calls: 0, tris: 0, ms: 0, carMs: 0, carCalls: 0, carTris: 0, pathsMs: 0, buildMs: 0 };
   const built0 = clock();
   b.mount.userData.life = stats;
   if (mode === 'off') return stats;
@@ -105,20 +118,38 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   stats.pathsMs = clock() - built0;
   const id = b.def.id;
   const seed = b.def.seed ?? 0;
-  const walkways = checkWalkways(id, paths.walkways) as MetaWalkway[];
-  const lanes = checkLanes(id, paths.lanes) as MetaLane[];
+  const walkways = checkWalkways(id, paths.traffic ? clearEnds(paths.walkways ?? [], paths.traffic) : paths.walkways) as MetaWalkway[];
   const fx = b.frame.x;
   const fy = b.frame.y;
   const fz = b.frame.z;
   const peopleR = mode === 'stress' ? Infinity : PEOPLE_R;
-  const carsR = mode === 'stress' ? Infinity : CARS_R;
 
   // ------------------------------------------------------------ people
   let nPeople = 0;
   for (const w of walkways) nPeople += walkerSlots(w);
   stats.walkerSlots = nPeople;
   const walkFirst = new Int32Array(walkways.length);
-  const params: WalkerParams[] = [];
+  const params: WalkerParams[] = []; // a pair's two share the first one's numbers and habits
+  const habits: WalkerHabit[] = [];
+  const stops: number[][] = []; // where each stops on the way: never in a traffic lane
+  // each lane's box, a car's half width and a body out, so most are passed over at once
+  const laneBoxes = (paths.traffic?.segs ?? []).map((l) => {
+    const reach = l.width / 2 + 1;
+    return { l, reach, x0: l.minX - reach, x1: l.maxX + reach, z0: l.minZ - reach, z1: l.maxZ + reach };
+  });
+  const offLane = (y: number) => (x: number, z: number): boolean =>
+    laneBoxes.every(({ l, reach, x0, x1, z0, z1 }) => {
+      if (x < x0 || x > x1 || z < z0 || z > z1 || Math.abs(l.ys[0] - y) > 2) return true;
+      const p = l.pts;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const dx = p[i + 2] - p[i];
+        const dz = p[i + 3] - p[i + 1];
+        const u = Math.max(0, Math.min(1, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - p[i] - dx * u, z - p[i + 1] - dz * u) < reach) return false;
+      }
+      return true;
+    });
+  const groups: WalkerGroup[] = [];
   const looks: Float32Array[] = []; // one view of 12 floats per person, made once
   const scales = new Float32Array(nPeople);
   const seeds = new Float32Array(nPeople);
@@ -130,7 +161,13 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       walkFirst[wi] = g;
       const n = walkerSlots(w);
       for (let j = 0; j < n; j++, g++) {
-        params.push(walkerParams(id, w, j, seed));
+        const group = walkerGroup(id, w, j, seed);
+        groups.push(group);
+        const k = walkerParams(id, w, group.lead, seed);
+        const habit = walkerHabit(id, w, group.lead, seed);
+        params.push(k);
+        habits.push(habit);
+        stops.push(walkerStops(w, k, habit, offLane(w.y)));
         const R = makeRng(hashString(`${id}|look|${w.id}|${j}|${seed}`));
         const look = crowdLook(R);
         scales[g] = adultScale(look[8], R());
@@ -140,26 +177,30 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           phone[g] = 1;
         }
         looks.push(Float32Array.from(look));
-        order[g] = spread(j);
+        order[g] = fillOrder(j, group);
       }
     });
   }
+  // Lou can stop them, beg and pose (walkerLife.ts)
+  const people = nPeople > 0 ? walkersOf(b, nPeople, phone, scales, (i) => i + groups[i].mate) : null;
   let bodies: CrowdBatch[] = [];
   let blobs: THREE.InstancedMesh | null = null;
-  const bodyTris = [0, 0, 0];
+  const bodyTris = [0, 0, 0, 0];
+  const addBody = (lod: number, cap: number): CrowdBatch => {
+    const c = new CrowdBatch(lod, cap);
+    b.res.geometry(c.mesh.geometry);
+    bodyTris[lod] = (c.mesh.geometry.index ? c.mesh.geometry.index.count : c.mesh.geometry.getAttribute('position').count) / 3;
+    c.mesh.frustumCulled = false;
+    c.mesh.castShadow = false;
+    c.mesh.receiveShadow = true;
+    c.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    c.mesh.count = 0;
+    b.add(c.mesh);
+    return c;
+  };
   if (nPeople > 0) {
     b.res.shared(crowdMaterial().mat);
-    bodies = [new CrowdBatch(0, Math.min(nPeople, NEAR_MAX)), new CrowdBatch(1, nPeople), new CrowdBatch(2, nPeople)];
-    bodies.forEach((c, k) => {
-      b.res.geometry(c.mesh.geometry);
-      bodyTris[k] = (c.mesh.geometry.index ? c.mesh.geometry.index.count : c.mesh.geometry.getAttribute('position').count) / 3;
-      c.mesh.frustumCulled = false;
-      c.mesh.castShadow = false;
-      c.mesh.receiveShadow = true;
-      c.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      c.mesh.count = 0;
-      b.add(c.mesh);
-    });
+    bodies = [addBody(0, Math.min(nPeople, NEAR_MAX)), addBody(1, nPeople), addBody(2, nPeople)];
     // a soft shadow blob under each (the crowd's own)
     const canvas = b.res.canvas(64, 64);
     const g2 = canvas.getContext('2d') as CanvasRenderingContext2D;
@@ -180,101 +221,41 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   }
 
   // ------------------------------------------------------------ cars
-  const kit = opts.carKit ?? westCarKit();
-  const kinds = kit.paint.length;
-  let nCars = 0;
-  for (const l of lanes) nCars += carSlots(l);
-  stats.carSlots = nCars;
-  const carFirst = new Int32Array(lanes.length);
-  const carS0 = new Float64Array(nCars);
-  const carKind = new Uint8Array(nCars);
-  const carRgb = new Float32Array(nCars * 3);
-  const carOrder = new Float32Array(nCars);
-  const perKind = new Array<number>(kinds).fill(0);
-  {
-    const total = kit.share.reduce((a, v) => a + v, 0);
-    const col = new THREE.Color();
-    let g = 0;
-    lanes.forEach((l, li) => {
-      carFirst[li] = g;
-      const n = carSlots(l);
-      for (let j = 0; j < n; j++, g++) {
-        carS0[g] = carStart(id, l, j, seed);
-        const R = makeRng(hashString(`${id}|carlook|${l.id}|${j}|${seed}`));
-        let pick = R() * total;
-        let k = 0;
-        while (k < kinds - 1 && pick >= kit.share[k]) pick -= kit.share[k++];
-        carKind[g] = k;
-        perKind[k]++;
-        col.setHex(R() < 0.12 ? CAR_YELLOW : kit.colors[Math.floor(R() * kit.colors.length) % kit.colors.length]);
-        carRgb.set([col.r, col.g, col.b], g * 3);
-        carOrder[g] = spread(j);
-      }
-    });
-  }
-  interface Batch {
-    paint: THREE.InstancedMesh;
-    trim: THREE.InstancedMesh;
-    tris: number;
-  }
-  const batches: Batch[] = [];
-  let head: THREE.InstancedMesh | null = null;
-  let tail: THREE.InstancedMesh | null = null;
-  let lampTris = 0;
-  if (nCars > 0) {
-    const paintMat = b.res.material(kit.paintMaterial());
-    const trimMat = b.res.material(kit.trimMaterial());
-    const headMat = b.res.material(new THREE.MeshBasicMaterial({ color: 0xfff2cc }));
-    const tailMat = b.res.material(new THREE.MeshBasicMaterial({ color: 0xff2c22 }));
-    const tri = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
-    for (let k = 0; k < kinds; k++) {
-      const cap = Math.max(1, perKind[k]);
-      b.res.shared(kit.paint[k]);
-      b.res.shared(kit.trim[k]);
-      const pm = new THREE.InstancedMesh(kit.paint[k], paintMat, cap);
-      const tm = new THREE.InstancedMesh(kit.trim[k], trimMat, cap);
-      pm.setColorAt(0, new THREE.Color(1, 1, 1)); // makes the colour attribute; every frame writes the colours in place
-      for (const m of [pm, tm]) {
-        m.frustumCulled = false;
-        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        m.count = 0;
-        b.add(m);
-      }
-      (pm.instanceColor as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
-      batches.push({ paint: pm, trim: tm, tris: tri(kit.paint[k]) + tri(kit.trim[k]) });
-    }
-    b.res.shared(kit.lights);
-    head = new THREE.InstancedMesh(kit.lights, headMat, nCars);
-    tail = new THREE.InstancedMesh(kit.lights, tailMat, nCars);
-    for (const m of [head, tail]) {
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.count = 0;
-      b.add(m);
-    }
-    lampTris = tri(kit.lights);
-  }
+  const crossings: WalkCrossing[][] = paths.traffic ? walkCrossings(walkways, paths.traffic) : [];
+  const roads = crossings.map((over) => walkRoads(over));
+  // what the lights add to a walk that is a function of the clock: the seconds somebody (or a pair, by its first one) has stood at them, and how fast they
+  // go now (0 stands, 1 their own pace)
+  const waited = new Float64Array(nPeople);
+  const rate = new Float32Array(nPeople).fill(1);
+  if (paths.traffic) plantTraffic(b, paths.traffic, opts.carKit ?? westCarKit(), mode, stats);
 
   stats.buildMs = clock() - built0 - stats.pathsMs;
 
   // ------------------------------------------------------------ every frame
-  const nb = [0, 0, 0];
-  const nk = new Array<number>(kinds).fill(0);
+  const nb = [0, 0, 0, 0];
   const range = (a: THREE.BufferAttribute, n: number, stride: number): void => {
     a.clearUpdateRanges();
     a.addUpdateRange(0, n * stride);
     a.needsUpdate = true;
   };
-  b.every((_dt, t, night) => {
+  let lastT = Infinity;
+  b.every((dt, t) => {
     const t0 = clock();
+    const now = trafficSim()?.now ?? 0;
     const busy = busyOf(viewer.crowdScale, mode === 'stress' ? 'stress' : 'on');
+    if (t < lastT) {
+      waited.fill(0); // the start, or the check's reset
+      rate.fill(1);
+    }
+    lastT = t;
     const cx = viewer.cam.x;
     const cy = viewer.cam.y;
     const cz = viewer.cam.z;
     // ---- people
     let drawnPeople = 0;
-    if (nPeople > 0 && blobs) {
-      nb[0] = nb[1] = nb[2] = 0;
+    if (people && blobs) {
+      people.begin(dt);
+      nb.fill(0);
       let nBlob = 0;
       const blobArr = blobs.instanceMatrix.array as Float32Array;
       const r2 = peopleR * peopleR;
@@ -283,98 +264,66 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
         if (!pathNear(w, cx, cz, peopleR)) continue;
         const first = walkFirst[wi];
         const n = walkerSlots(w);
+        const over = crossings[wi];
         for (let j = 0; j < n; j++) {
           const g = first + j;
           if (order[g] >= busy) continue;
           const k = params[g];
-          const p = walkerPose(w, k, t);
+          const h = habits[g];
+          const group = groups[g];
+          const lead = first + group.lead;
+          const p = strollPose(w, k, h, stops[g], group, t - waited[lead] - people.late(g));
+          if (over && g === lead) {
+            const want = walkRate(roads[wi], p.s, k.dir, k.pace * h.paceK, WAIT_M + seeds[g] * WAIT_SPREAD_M, w.length, now, signalState);
+            rate[g] += Math.max(-dt * 3, Math.min(dt * 3, want - rate[g]));
+            if (!people.held(g)) waited[g] += dt * (1 - rate[g]); // Lou has them: that time is counted there
+          }
+          const moving = p.moving * Math.min(1, rate[lead]);
           if (p.fade <= MIN_FADE) continue;
+          const stopped = people.note(g, p.x, p.y, p.z, p.fade);
           const dx = p.x - cx;
-          const dy = p.y - cy;
+          const y = over ? p.y - offCurb(roads[wi], p.s) * CURB_H : p.y; // a walk's one height is the sidewalk's
+          const dy = y - cy;
           const dz = p.z - cz;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 > r2) continue;
-          const lod = bodyLod(d2, nb[0]);
-          const c = bodies[lod];
+          if (over && rate[lead] > 0.2) {
+            // the traffic stops for whoever is in the lane or about to step into it; somebody Lou holds at the curb is not
+            for (let i = 0; i < over.length; i++) {
+              const to = (over[i].at - p.s) * p.dir;
+              if (inTheWay(to, over[i].reach, stopped > 0.5)) over[i].foot.until = now + 0.3;
+            }
+          }
+          const lod = bodyLod(d2, nb[0], nb[LOD_CLOSE]);
+          // the close-up body is made the first time somebody stands that near: most districts never need their copy
+          const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
           const slot = nb[lod]++;
-          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, scales[g]);
+          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, y - fy, p.z - fz, stopped ? turnTo(p.heading, Math.atan2(viewer.cat.x - p.x, viewer.cat.z - p.z), stopped) : p.heading, scales[g]);
           c.setLook(slot, looks[g]);
-          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace), phone[g] ? POSE.phone : POSE.free, seeds[g] * 0.999 + fadeLevel(p.fade));
-          yawMatrix(blobArr, nBlob++, p.x - fx, p.y - fy + 0.075, p.z - fz, 0, p.fade);
+          // on the phone; stopped by Lou, for him; with their other half; or, stopped on their own, looking up at the sights
+          const pose = phone[g] ? POSE.phone : stopped > 0.5 ? POSE.free : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
+          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace * h.paceK * Math.max(1, rate[lead])) * moving * (1 - stopped), pose, seeds[g] * 0.999 + fadeLevel(p.fade));
+          c.setPartner(slot, p.partner);
+          yawMatrix(blobArr, nBlob++, p.x - fx, y - fy + 0.075, p.z - fz, 0, p.fade);
           drawnPeople++;
         }
       }
-      for (let lod = 0; lod < 3; lod++) {
+      for (let lod = 0; lod < bodies.length; lod++) {
         const c = bodies[lod];
+        if (!c) continue;
         c.mesh.count = nb[lod];
         c.mesh.visible = nb[lod] > 0;
         if (nb[lod] > 0) c.touch(nb[lod]);
       }
+      people.end(dt);
       blobs.count = nBlob;
       blobs.visible = nBlob > 0;
       if (nBlob > 0) range(blobs.instanceMatrix, nBlob, 16);
     }
-    // ---- cars
-    let drawnCars = 0;
-    let lamps = 0;
-    if (nCars > 0 && head && tail) {
-      nk.fill(0);
-      const lampOn = night > 0.25;
-      const headArr = head.instanceMatrix.array as Float32Array;
-      const tailArr = tail.instanceMatrix.array as Float32Array;
-      const r2 = carsR * carsR;
-      for (let li = 0; li < lanes.length; li++) {
-        const l = lanes[li];
-        if (!pathNear(l, cx, cz, carsR)) continue;
-        const first = carFirst[li];
-        const n = carSlots(l);
-        for (let j = 0; j < n; j++) {
-          const g = first + j;
-          if (carOrder[g] >= busy) continue;
-          const p = carPose(l, carS0[g], t);
-          if (p.fade <= MIN_FADE) continue;
-          const dx = p.x - cx;
-          const dz = p.z - cz;
-          if (dx * dx + dz * dz > r2) continue;
-          const kind = carKind[g];
-          const bt = batches[kind];
-          const slot = nk[kind]++;
-          const grow = p.fade; // a car comes up out of the road over its first 3 m, instead of appearing
-          yawMatrix(bt.paint.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
-          yawMatrix(bt.trim.instanceMatrix.array as Float32Array, slot, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
-          const ca = (bt.paint.instanceColor as THREE.InstancedBufferAttribute).array as Float32Array;
-          ca[slot * 3] = carRgb[g * 3];
-          ca[slot * 3 + 1] = carRgb[g * 3 + 1];
-          ca[slot * 3 + 2] = carRgb[g * 3 + 2];
-          if (lampOn) {
-            yawMatrix(headArr, lamps, p.x - fx, p.y - fy, p.z - fz, p.heading, grow);
-            yawMatrix(tailArr, lamps, p.x - fx, p.y - fy, p.z - fz, p.heading + Math.PI, grow);
-            lamps++;
-          }
-          drawnCars++;
-        }
-      }
-      for (let k = 0; k < kinds; k++) {
-        const bt = batches[k];
-        bt.paint.count = bt.trim.count = nk[k];
-        bt.paint.visible = bt.trim.visible = nk[k] > 0;
-        if (nk[k] > 0) {
-          range(bt.paint.instanceMatrix, nk[k], 16);
-          range(bt.trim.instanceMatrix, nk[k], 16);
-          range(bt.paint.instanceColor as THREE.InstancedBufferAttribute, nk[k], 3);
-        }
-      }
-      head.count = tail.count = lamps;
-      head.visible = tail.visible = lamps > 0;
-      if (lamps > 0) {
-        range(head.instanceMatrix, lamps, 16);
-        range(tail.instanceMatrix, lamps, 16);
-      }
-    }
     // ---- what was drawn
-    let calls = 0;
-    let tris = 0;
-    for (let lod = 0; lod < 3 && nPeople > 0; lod++) {
+    let calls = stats.carCalls;
+    let tris = stats.carTris;
+    for (let lod = 0; lod < bodies.length; lod++) {
       if (nb[lod] > 0) {
         calls++;
         tris += nb[lod] * bodyTris[lod];
@@ -384,21 +333,10 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
       calls++;
       tris += drawnPeople * 2;
     }
-    for (let k = 0; k < kinds && nCars > 0; k++) {
-      if (nk[k] > 0) {
-        calls += 2;
-        tris += nk[k] * batches[k].tris;
-      }
-    }
-    if (lamps > 0) {
-      calls += 2;
-      tris += lamps * 2 * lampTris;
-    }
     stats.walkers = drawnPeople;
-    stats.cars = drawnCars;
     stats.calls = calls;
     stats.tris = tris;
-    stats.ms = clock() - t0;
+    stats.ms = clock() - t0 + stats.carMs;
   });
   return stats;
 }

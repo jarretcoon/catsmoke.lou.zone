@@ -1,5 +1,5 @@
 [
-  { "id": "mall-island-shops-north-day", "label": "Fashion Show mall: the shop island's north face, Drybar, Hammer Made, Hollister, Lip Lab and Shiekh (day)", "time": "day", "tp": [-67.2, 0.3, -438.4], "cam": [3.1416, 0.2, 9], "maxCalls": 1573 },
-  { "id": "mall-island-shops-south-day", "label": "Fashion Show mall: the shop island's south face, Soma, Steve Madden, The Goldsmith, True Religion and Tuscany Jewelers (day)", "time": "day", "tp": [-67.2, 0.3, -435.6], "cam": [0, 0.2, 9], "maxCalls": 1052 },
-  { "id": "mall-island-shops-night", "label": "Fashion Show mall: the shop island's north face after dark (night)", "time": "night", "tp": [-67.2, 0.3, -438.4], "cam": [3.1416, 0.2, 9], "maxCalls": 1356 }
+  { "id": "mall-island-shops-north-day", "label": "Fashion Show mall: the shop island's north face, Drybar, Hammer Made, Hollister, Lip Lab and Shiekh (day)", "time": "day", "tp": [-67.2, 0.3, -438.4], "cam": [3.1416, 0.2, 9], "maxCalls": 1580 },
+  { "id": "mall-island-shops-south-day", "label": "Fashion Show mall: the shop island's south face, Soma, Steve Madden, The Goldsmith, True Religion and Tuscany Jewelers (day)", "time": "day", "tp": [-67.2, 0.3, -435.6], "cam": [0, 0.2, 9], "maxCalls": 1054 },
+  { "id": "mall-island-shops-night", "label": "Fashion Show mall: the shop island's north face after dark (night)", "time": "night", "tp": [-67.2, 0.3, -438.4], "cam": [3.1416, 0.2, 9], "maxCalls": 1361 }
 ]

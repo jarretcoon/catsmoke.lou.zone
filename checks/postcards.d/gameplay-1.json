@@ -1,7 +1,7 @@
 [
-  {"id":"sit-bench-day","label":"Lou sitting on a Strip bench: the one sit verb on the first bench in the world (day)","time":"day","ride":"seat-bench-","cam":[0.6,0.22,3.4],"maxCalls":936},
-  {"id":"sit-lounger-day","label":"Lou stretched out on a pool lounger (day)","time":"day","ride":"seat-lounger-","cam":[0.6,0.25,4],"maxCalls":1309},
-  {"id":"sit-cabana-night","label":"Lou flopped on a cabana daybed under the awning (night)","time":"night","ride":"seat-cabana-","cam":[0.6,0.3,5],"maxCalls":798},
+  {"id":"sit-bench-day","label":"Lou sitting on a Strip bench: the one sit verb on the first bench in the world (day)","time":"day","ride":"seat-bench-","cam":[0.6,0.22,3.4],"maxCalls":918},
+  {"id":"sit-lounger-day","label":"Lou stretched out on a pool lounger (day)","time":"day","ride":"seat-lounger-","cam":[0.6,0.25,4],"maxCalls":1318},
+  {"id":"sit-cabana-night","label":"Lou flopped on a cabana daybed under the awning (night)","time":"night","ride":"seat-cabana-","cam":[0.6,0.3,5],"maxCalls":735},
   {"id":"sit-edge-day","label":"Lou sitting at the water’s edge of a pool, supervising (day)","time":"day","ride":"seat-edge-","cam":[0.6,0.22,3.4],"maxCalls":1202},
-  {"id":"sit-steps-day","label":"Lou sitting on a flight of steps (day)","time":"day","ride":"seat-step-","cam":[0.6,0.22,3.4],"maxCalls":1160}
+  {"id":"sit-steps-day","label":"Lou sitting on a flight of steps (day)","time":"day","ride":"seat-step-","cam":[0.6,0.22,3.4],"maxCalls":1166}
 ]

@@ -34,8 +34,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { callsAllowed, parseShard, shardViews, summaryLines, usableProblems } from './check-report.mjs';
-import { loadPostcards } from './postcards-config.mjs';
+import { callsAllowed, parseShard, realMapProblems, realMapTotal, shardViews, summaryLines, usableProblems } from './check-report.mjs';
+import { loadPostcards, viewsFor } from './postcards-config.mjs';
+import { firstLoadProblems } from './true-size.mjs';
+import { louInsideNames, louInsideOne, louRiderNames } from './louInside.mjs';
 import { runStreamingProbe } from './streaming-probe.mjs';
 
 const ROOT = process.cwd();
@@ -48,11 +50,25 @@ const OUT = path.resolve(ROOT, arg('out') ?? 'check-out');
 const useGpu = args.includes('--gpu');
 const only = arg('only')?.split(',');
 const shard = parseShard(arg('shard'));
-const picked = shardViews(only ? cfg.views.filter((v) => only.includes(v.id)) : cfg.views, shard);
+// --mode=golden takes the small set (checks/golden.json) and leaves out the checks of the whole world (walkability, canvas
+// pictures, vehicles, usable, lost context, streaming): a pull request of true-size files only cannot change them
+// (scripts/check-plan.mjs, and the first-load proof below). --break=<view id> gives that view a budget of one draw call, to
+// show that a run fails when a view does.
+const mode = arg('mode') ?? 'full';
+if (mode !== 'full' && mode !== 'golden') throw new Error(`--mode=${mode}: full or golden`);
+const all = viewsFor(ROOT, cfg, mode);
+const broken = arg('break');
+if (broken) {
+  const v = cfg.views.find((x) => x.id === broken);
+  if (!v || !all.includes(v)) throw new Error(`--break=${broken}: no such view in a ${mode} run`);
+  v.maxCalls = 1;
+}
+const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard);
 // --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
 const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.
 const firstShard = !shard || shard.i === 1;
+const worldChecks = firstShard && mode === 'full';
 
 if (args.includes('--list')) {
   console.log(views.map((v) => v.id).join('\n'));
@@ -116,6 +132,11 @@ const TYPES = {
 // What the player downloads before "Ready" (the first load): every file this server hands out until then,
 // raw and as Cloudflare would send it (text compressed; gzip here, Cloudflare's brotli is a little smaller).
 const firstLoad = { counting: true, bytes: 0, wire: 0 };
+// Every file the default page asks for, the whole run long (the first-load proof, scripts/true-size.mjs).
+const requested = new Set();
+let askedByThePage = requested;
+// Their names before Ready, without the build's hashes: the first-load file list, kept in metrics.json.
+const firstLoadFiles = new Set();
 const server = http.createServer((req, res) => {
   const p = decodeURIComponent(new URL(req.url, 'http://check').pathname);
   let file = path.join(SITE, p);
@@ -124,7 +145,9 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(SITE, 'index.html');
+  requested.add(path.relative(SITE, file).replaceAll('\\', '/'));
   if (firstLoad.counting) {
+    firstLoadFiles.add(path.relative(SITE, file).replaceAll('\\', '/').replace(/-[\w-]{8}(?=\.[a-z0-9]+$)/, ''));
     const body = fs.readFileSync(file);
     firstLoad.bytes += body.length;
     firstLoad.wire += /\.(html|js|css|svg|json|wasm)$/.test(file) ? zlib.gzipSync(body, { level: 6 }).length : body.length;
@@ -148,7 +171,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 // The same random numbers on every run (the world builds and the sim rolls the same way), and `__reseed` puts the
 // stream back at its start before each view. The page clock is frozen with the game loop (see `__game.freeze`).
-await page.addInitScript(() => {
+const pinnedPage = () => {
   window.__freezeEarly = true; // the game loop never starts: see `__game.freeze`
   const stream = (s) => {
     let a = s >>> 0;
@@ -165,7 +188,8 @@ await page.addInitScript(() => {
   window.__reseed = (s = 1) => {
     next = stream(s);
   };
-});
+};
+await page.addInitScript(pinnedPage);
 const errors = [];
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text());
@@ -203,7 +227,7 @@ try {
   // A canvas texture gives its canvas back once the GPU has the picture (src/world/textureKeep.ts) and draws it again from its `regen` if
   // anything needs it. Before any view: every picture drawn again must come back as it was (the first reads in the views below then
   // redraw them, so the postcards run on redrawn pictures). A few anti-aliasing pixels may differ (GPU or software raster); more is a failure.
-  if (firstShard) {
+  if (worldChecks) {
     const v = await page.evaluate(() => window.__game.keepVerify());
     textures = { verified: v.checked, minorDiffs: v.minor.length, bad: v.bad };
     for (const b of v.bad.slice(0, 5)) failures.push(`Canvas pictures: "${b.label}" (${b.w} x ${b.h}) is drawn differently the second time (${b.loud} pixels more than 8 levels apart, within x ${b.box[0]}-${b.box[2]}, y ${b.box[1]}-${b.box[3]}): its regen must draw the same picture (seeded dice, no Math.random, no state kept between draws).`);
@@ -307,7 +331,7 @@ try {
   }
 
   // ---------------------------------------------------------------- 4. walkability and Stuck? (last: the Stuck? test moves Lou and runs the game on, so every postcard above is taken exactly as it was without this)
-  if (firstShard) {
+  if (worldChecks) {
     try {
       const walk = await page.evaluate(() => window.__game.walkCheck({ grid: 0.5 }));
       walkInfo = { grid: walk.grid, spots: walk.nodes, pockets: walk.pockets.length, shoves: walk.glitches, seconds: +walk.seconds.toFixed(1) };
@@ -349,11 +373,13 @@ try {
     }
 
     // The Boulevard's far-car stream (src/world/stripFarTraffic.ts, at High and up on a desktop): every car in it must be a real car Lou can take.
-    // Walks him up to eight of them at random (a seeded pick) and presses G: each must turn into the full car, taken from where it stood.
+    // Walks him up to eight of them at random (a seeded pick) and presses G: that very car must turn into the full car he is driving.
+    // It starts from a reset game: the view before it can leave cars behind that are flagged as taken (the rideshare pickup's Waymos).
     try {
       if (await page.evaluate(() => document.querySelector('.intro')?.hidden === false)) await page.keyboard.press('Escape');
       await page.evaluate(() => {
         const g = window.__game;
+        g.resetSim();
         g.world.setTimePreset('night');
         g.tp(10, 0.3, -60);
         g.advance(4);
@@ -374,8 +400,17 @@ try {
           const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
           if (!lanes.length) return null;
           const f = lanes[Math.floor(r * lanes.length)];
-          g.tp(f.x + (f.x < 0 ? 2.6 : -2.6), 0.3, f.z);
+          // G takes the nearest car, so he stands beside this one where no other is nearer (a car can be alongside in the next lane)
+          const inward = f.x < 0 ? 1 : -1;
+          const nearest = (x) => {
+            const far = g.farCars.filter((o) => o !== f && o.src.live && !o.hidden && !o.taken).map((o) => Math.hypot(o.x - x, o.z - f.z));
+            const full = g.world.trafficVehicles.filter((c) => !c.hijacked && !c.away).map((c) => Math.hypot(c.mesh.position.x - x, c.mesh.position.z - f.z));
+            return Math.min(Infinity, ...far, ...full);
+          };
+          const off = [2.6, -2.6, 1.6, -1.6].find((d) => nearest(f.x + inward * d) > Math.abs(d) + 0.3) ?? 1.6;
+          g.tp(f.x + inward * off, 0.3, f.z);
           g.advance(0.02);
+          window.__pick = f;
           // [G] in the same turn as the walk: the game's own key handler, with no frame in between, so a slow frame on a busy machine (the car
           // keeps moving in real time) cannot carry the car out of his reach before the press
           const down = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g', bubbles: true }));
@@ -389,10 +424,10 @@ try {
         }
         const res = await page.evaluate(() => {
           const g = window.__game;
-          const car = g.world.trafficVehicles.find((c) => c.hijacked);
-          return { active: !!g.driving.active, far: !!(car && car.far), taken: !!(car && car.far && car.far.taken), kind: car && car.kind };
+          const car = g.driving.car;
+          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)] };
         });
-        if (res.active && res.far && res.taken) taken++;
+        if (res.active && res.picked && res.taken) taken++;
         else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
         if (res.active) await page.keyboard.press('g');
         await page.evaluate(() => window.__game.advance(0.5));
@@ -403,13 +438,77 @@ try {
     } catch (e) {
       failures.push(`the Boulevard stream steal check crashed: ${e.message.split('\n')[0]}`);
     }
+
+    // Lou inside (scripts/louInside.mjs): he takes every kind of vehicle the world offers with a real G, and the top of his head (ear tips and all, as drawn)
+    // must have a roof over it: each vertex of it is ray-cast straight up against the vehicle's own triangles. A bike has no roof and is left out.
+    // In a page of its own that is never reset: in a page that `resetSim` has been through, Lou's Drive pose measured 4 cm higher (a sedan's ear came out
+    // through its roof in the check and in no live page; the cause was not chased), and what the views leave behind has no place in a measure of how he sits.
+    // The same random stream and frozen clock as the views, one load more (about a minute of shard 1).
+    // Never a hang: every evaluate has a time limit (a kind takes about a second, a ride about ten; 40 s and 90 s mean the page is stuck) and the step as a whole five minutes (page load included). A stuck
+    // page stops the step with a WARNING (a stuck check is not a roof through his head) and the shard goes on (a first version of this step held shard 1 for 90 minutes).
+    const within = (p, ms, what) => {
+      let timer;
+      return Promise.race([p, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`${what} took longer than ${ms / 1000} s`)), ms)))]).finally(() => clearTimeout(timer));
+    };
+    const insideStart = Date.now();
+    let lp = null;
+    try {
+      lp = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+      await lp.addInitScript(pinnedPage);
+      lp.on('console', (m) => {
+        if (m.type() === 'error') errors.push(m.text());
+      });
+      lp.on('pageerror', (e) => errors.push(String(e)));
+      await lp.goto(url, { waitUntil: 'load' });
+      await lp.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
+        timeout: cfg.maxLoadSeconds * 1000,
+        polling: 500,
+      });
+      await lp.click('#btn-new-game');
+      await lp.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });
+      await lp.keyboard.press('Escape');
+      await lp.waitForFunction(() => document.querySelector('.intro')?.hidden === true, null, { timeout: 10000 });
+      await lp.evaluate(() => window.__game.freeze());
+      // every kind of vehicle he steals, then the four rideshare bodies he rides in the back of (the Uber's roof dropped behind his head once)
+      const names = [...(await within(lp.evaluate(louInsideNames), 40000, 'listing the vehicles')), ...(await within(lp.evaluate(louRiderNames), 40000, 'listing the rides'))];
+      let inside = 0;
+      let measured = 0;
+      let skipped = 0;
+      for (const name of names) {
+        if (Date.now() - insideStart > 300000) {
+          warnings.push(`Lou inside: stopped after ${measured} of ${names.length} vehicle kinds, the step had used its five minutes`);
+          break;
+        }
+        let r;
+        try {
+          r = await within(lp.evaluate(louInsideOne, name), name.startsWith('ride:') ? 90000 : 40000, `the ${name}`); // a ride takes 4 to 6 s of sim and about 10 s on this machine
+        } catch (e) {
+          warnings.push(`Lou inside: ${e.message}; the rest of the step was skipped (${measured} of ${names.length} vehicle kinds measured)`);
+          break;
+        }
+        if (r.skipped) {
+          // a vehicle that was never reached, or a ride never taken, measured nothing: a warning, never a failure
+          skipped++;
+          warnings.push(`Lou inside: the ${r.name ?? name} could not be measured, ${r.skipped}`);
+          continue;
+        }
+        measured++;
+        for (const pr of r.problems) failures.push(`Lou inside: the ${r.name ?? name} ${pr}. Lou must sit completely inside every vehicle he drives or rides in (src/world/vehicles.ts louSeatAt and the rider seat in cabinInterior, the cab of src/world/apron.ts, rig.ts, worksites.ts).`);
+        if (!r.problems.length) inside++;
+      }
+      console.log(`lou inside: ${inside} of ${names.length} vehicle kinds keep the whole of Lou's head under their roof, riders in the back of the rideshare cars included (${measured} measured${skipped ? `, ${skipped} not measured` : ''}, ${Math.round((Date.now() - insideStart) / 1000)} s with the page load)`);
+    } catch (e) {
+      failures.push(`the Lou inside check crashed: ${e.message.split('\n')[0]}`);
+    } finally {
+      await lp?.close().catch(() => {});
+    }
   }
 
   // ---------------------------------------------------------------- 5. usable (shard 1 only: it is about the world, not a view)
   // Everything the kits drew that invites F (a cabinet, a table, a cage, an ATM...) is paired with a real spot (src/world/usable.ts);
   // the ones left over look usable and are not, and checks/usable.json says how many each kind may still have: never more.
   // It runs last because it builds every interior that waits for the cat, which a view must not see.
-  if (firstShard) {
+  if (worldChecks) {
     usable = await page.evaluate(() => window.__game.usable());
     const baselinePath = path.join(ROOT, 'checks', 'usable.json');
     const baseline = fs.existsSync(baselinePath) ? JSON.parse(fs.readFileSync(baselinePath, 'utf8')) : null;
@@ -516,12 +615,39 @@ try {
       failures.push(`the streaming check crashed: ${e.message.split('\n')[0]}`);
     }
   }
+
+  // ---------------------------------------------------------------- 7b. the true-size map's count (shard 1, every mode)
+  // What `?map=real` has to do so far (src/gameplay/parity.ts): it may only go up (checks/real-map.json). It loads files the default page never asks for,
+  // so the first-load proof below reads the list as it was before.
+  if (firstShard) {
+    askedByThePage = new Set(requested);
+    try {
+      const counts = await page.evaluate(() => window.__game.realMapCounts());
+      const r = realMapProblems(counts, JSON.parse(fs.readFileSync(path.join(ROOT, 'checks', 'real-map.json'), 'utf8')));
+      failures.push(...r.failures);
+      warnings.push(...r.warnings);
+      console.log(`real-size map: ${Object.entries(realMapTotal(counts.places)).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    } catch (e) {
+      failures.push(`the real-size map count crashed: ${e.message.split('\n')[0]}`);
+    }
+  }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
   await page.screenshot({ path: path.join(OUT, 'snaps', shard ? `failure-shard-${shard.i}.jpg` : 'failure.jpg'), type: 'jpeg', quality: 80 }).catch(() => {});
 }
 await browser.close();
 server.close();
+
+// ---------------------------------------------------------------- 8. the first-load proof (shard 1, every mode)
+if (firstShard) {
+  const read = (name) => {
+    const f = path.join(ROOT, 'build-info', `${name}.json`);
+    return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
+  };
+  const problems = firstLoadProblems({ live: read('production'), check: read('check'), requested: [...askedByThePage] });
+  failures.push(...problems);
+  console.log(`first-load proof: ${problems.length ? `${problems.length} problem(s)` : `ok, no true-size file in any of the ${askedByThePage.size} files the default page asked for`}`);
+}
 
 for (const e of [...new Set(errors)]) failures.push(`console error: ${e.slice(0, 300)}`);
 
@@ -530,12 +656,14 @@ const metrics = {
   ok: failures.length === 0,
   sha: process.env.GITHUB_SHA ?? null,
   renderer: useGpu ? 'gpu' : 'software',
+  mode,
   shard: shard ? `${shard.i}/${shard.n}` : null,
   wallSeconds: +((Date.now() - t0) / 1000).toFixed(1),
   loadSeconds,
   firstLoadKB: firstShard ? Math.round(firstLoad.bytes / 1000) : null,
   firstLoadWireKB: firstShard ? Math.round(firstLoad.wire / 1000) : null,
   totalKB: firstShard ? totalKB : null,
+  firstLoadFiles: firstShard ? [...firstLoadFiles].sort() : null,
   chunks: firstShard ? chunks.map((c) => ({ name: c.name, kb: +c.kb.toFixed(1) })) : null,
   usable,
   textures,

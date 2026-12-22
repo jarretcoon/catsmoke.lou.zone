@@ -1,0 +1,11 @@
+{
+  "_note": "Resorts World at true size (src/districts/heroResorts*.ts). World metres (x east, y up, z south). North of the old compressed map.",
+  "views": [
+    {"id":"resorts-front-day","time":"day","at":[260,30,-1900],"look":[565,95,-2200],"fov":62},
+    {"id":"resorts-front-night","time":"night","at":[260,30,-1900],"look":[565,95,-2200],"fov":62},
+    {"id":"resorts-street-day","time":"day","at":[270,6,-1960],"look":[520,75,-2200],"fov":76},
+    {"id":"resorts-close-day","time":"day","at":[430,30,-2020],"look":[565,110,-2225],"fov":76},
+    {"id":"resorts-half-day","time":"day","at":[180,60,-1520],"look":[565,100,-2200],"fov":36},
+    {"id":"resorts-half-night","time":"night","at":[180,60,-1520],"look":[565,100,-2200],"fov":36}
+  ]
+}

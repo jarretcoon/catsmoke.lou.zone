@@ -1,0 +1,11 @@
+{"views":[
+  {"id":"bel-front-day","time":"day","at":[-30,14,198],"look":[-330,62,198],"fov":62},
+  {"id":"bel-front-night","time":"night","at":[-30,14,198],"look":[-330,62,198],"fov":62},
+  {"id":"bel-wide-day","time":"day","at":[-46,9,372],"look":[-260,48,200],"fov":68},
+  {"id":"bel-air-day","time":"day","at":[60,170,470],"look":[-240,30,215],"fov":48},
+  {"id":"bel-lake-night","time":"night","at":[-50,6,300],"look":[-250,45,185],"fov":72},
+  {"id":"bel-cupola-day","time":"day","at":[-185,45,240],"look":[-325,112,196],"fov":42},
+  {"id":"bel-houses-night","time":"night","at":[-132,5,250],"look":[-215,14,205],"fov":70},
+  {"id":"bel-half-day","time":"day","at":[430,40,198],"look":[-330,70,198],"fov":30},
+  {"id":"bel-half-night","time":"night","at":[430,40,198],"look":[-330,70,198],"fov":30}
+]}

@@ -1,5 +1,5 @@
 [
-  {"id": "south-hie-lobby-night", "label": "Holiday Inn Express on Polaris Ave: lit lobby door under the porte-cochere, Lou at the lobby spot (night)", "time": "night", "tp": [-289, 0.3, 866], "cam": [1.57, 0.45, 10], "maxCalls": 230},
-  {"id": "south-chevron-russell-day", "label": "Chevron ExtraMile on W Russell Rd: canopy, pumps and the store, Lou at the counter spot (day)", "time": "day", "tp": [-273.5, 0.3, 785.1], "cam": [0.8, 0.35, 10], "maxCalls": 291},
-  {"id": "south-inout-russell-day", "label": "In-N-Out on W Russell Rd across from Allegiant: front faces the road, Lou at the curb (day)", "time": "day", "tp": [-292, 0.3, 819.5], "cam": [3.14, 0.2, 14], "maxCalls": 319}
+  {"id": "south-hie-lobby-night", "label": "Holiday Inn Express on Polaris Ave: lit lobby door under the porte-cochere, Lou at the lobby spot (night)", "time": "night", "tp": [-289, 0.3, 866], "cam": [1.57, 0.45, 10], "maxCalls": 228},
+  {"id": "south-chevron-russell-day", "label": "Chevron ExtraMile on W Russell Rd: canopy, pumps and the store, Lou at the counter spot (day)", "time": "day", "tp": [-273.5, 0.3, 785.1], "cam": [0.8, 0.35, 10], "maxCalls": 283},
+  {"id": "south-inout-russell-day", "label": "In-N-Out on W Russell Rd across from Allegiant: front faces the road, Lou at the curb (day)", "time": "day", "tp": [-292, 0.3, 819.5], "cam": [3.14, 0.2, 14], "maxCalls": 310}
 ]

@@ -120,6 +120,9 @@ interface ChaseVehicle {
   car: TrafficCar;
 }
 
+/** Where the vans and cruisers drive: the kerb lane of the side that goes `dir` (1 = south) at `z`, or null where the road is not. */
+export type ChaseRoad = (z: number, dir: 1 | -1) => { x: number; yaw: number } | null;
+
 export interface WantedCallbacks {
   onBusted: (by: PursuerNPC) => void;
   onEscaped: (stars: number) => void;
@@ -146,6 +149,8 @@ export class WantedSystem {
   private readonly hud: HTMLElement;
   private shownStars = -1;
   private readonly tmp = new THREE.Vector3();
+  /** The real-size map's Boulevard, which bends (src/realMap/boulevard.ts); null: the old map's straight lanes. */
+  road: ChaseRoad | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -291,24 +296,25 @@ export class WantedSystem {
         const dz = cat.z - pos.z;
         if (Math.abs(dz) < 12) {
           v.state = 'parked';
-          pos.x = Math.sign(v.laneX) * 10.6;
+          if (!this.road) pos.x = Math.sign(v.laneX) * 10.6;
           // the officers get out and the car stands at the kerb, empty: Lou can take it
           v.car.scripted = false;
           v.car.parked = true;
           v.car.empty = true;
           v.car.speed = 0;
           v.car.laneX = pos.x;
-          for (let k = 0; k < (v.kind === 'van' ? 2 : 1); k++) this.crowd.spawnPursuer(v.kind === 'van' ? 'ac' : 'cop', pos.x - Math.sign(pos.x) * 2.2, pos.z + (k - 0.5) * 2);
+          for (let k = 0; k < (v.kind === 'van' ? 2 : 1); k++) this.crowd.spawnPursuer(v.kind === 'van' ? 'ac' : 'cop', pos.x - (this.road ? v.dir : Math.sign(pos.x)) * 2.2, pos.z + (k - 0.5) * 2);
         } else {
-          v.dir = dz > 0 ? 1 : -1;
+          if (!this.road) v.dir = dz > 0 ? 1 : -1; // (on the real-size map it stays on its side of the median, and leaves once it is past him)
+          else if (dz * v.dir < 0) v.state = 'leave';
           v.car.dir = v.dir;
-          v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
-          pos.z += v.dir * 19 * dt;
+          if (!this.road) v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
+          this.roll(v, 19 * dt);
           v.travelled += 19 * dt;
           if (v.travelled > 400) v.state = 'leave';
         }
       } else if (v.state === 'leave') {
-        pos.z += v.dir * 22 * dt;
+        this.roll(v, 22 * dt);
         v.travelled += 22 * dt;
         if (v.travelled > 520 || pos.distanceTo(cat) > 160) {
           this.drop(v);
@@ -344,12 +350,28 @@ export class WantedSystem {
     this.renderHud(!seen && this.unseen > 1);
   }
 
+  /** On along its lane by `metres`. */
+  private roll(v: ChaseVehicle, metres: number): void {
+    const pos = v.group.position;
+    const at = this.road?.(pos.z, v.dir);
+    if (at) {
+      pos.z += v.dir * Math.abs(Math.cos(at.yaw)) * metres;
+      const next = this.road!(pos.z, v.dir) ?? at;
+      pos.x = next.x;
+      v.group.rotation.y = next.yaw;
+    } else pos.z += v.dir * metres;
+  }
+
   private spawnVehicle(kind: 'van' | 'cop', cat: THREE.Vector3): void {
-    const built = chaseVehicle(kind);
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-    const laneX = (dir === 1 ? -1 : 1) * this.laneCenters[1];
-    built.group.position.set(laneX, 0, cat.z - dir * (95 + 16 * this.vehicles.length)); // one behind the other, not in the same place
-    built.group.rotation.y = dir === 1 ? 0 : Math.PI;
+    const z = cat.z - dir * (95 + 16 * this.vehicles.length); // one behind the other, not in the same place
+    const start = this.road?.(z, dir);
+    // away from the Boulevard they come on foot
+    if (this.road && (!start || Math.abs((this.road(cat.z, dir)?.x ?? Infinity) - cat.x) > 80)) return;
+    const built = chaseVehicle(kind);
+    const laneX = start?.x ?? (dir === 1 ? -1 : 1) * this.laneCenters[1];
+    built.group.position.set(laneX, 0, z);
+    built.group.rotation.y = start?.yaw ?? (dir === 1 ? 0 : Math.PI);
     this.scene.add(built.group);
     // a real car of the world: the traffic list holds it, the wanted level drives it until Lou takes it (or it parks at the kerb, empty)
     const car: TrafficCar = {
@@ -451,6 +473,14 @@ export class PropPhysics {
     for (const d of defs) {
       this.bodies.push({ ...d, vel: new THREE.Vector3(), tip: 0, tipVel: 0, axis: new THREE.Vector3(1, 0, 0), baseQuat: d.obj.quaternion.clone(), baseY: d.obj.position.y, awake: false, hitCooldown: 0 });
     }
+  }
+
+  /** These are gone from the world (their streamed district unloaded). */
+  unregister(defs: readonly PropDef[]): void {
+    const gone = new Set(defs.map((d) => d.obj));
+    let n = 0;
+    for (const b of this.bodies) if (!gone.has(b.obj)) this.bodies[n++] = b;
+    this.bodies.length = n;
   }
 
   /** Something moving at `vel` with radius `radius` hits props near `pos`. Returns the kinds hit. */

@@ -179,3 +179,134 @@ export function carPose(l: MetaLane, s0: number, time: number): AgentPose {
 export function carAt(districtId: string, l: MetaLane, index: number, time: number, seed: number): AgentPose {
   return carPose(l, carStart(districtId, l, index, seed), time);
 }
+
+// ---- walking like people: in pairs, at their own speed, stopping now and then -----------------------------------------------------
+// On top of walkerPose, and as closed-form as it is: two clients still agree, and nothing is stepped or stored.
+
+/** The room a walk needs (m, between its margins) for two to walk side by side. */
+export const PAIR_ROOM_M = 0.5;
+/** How long a walker takes to come to a stand, and to set off again (s). */
+export const STOP_RAMP_S = 1;
+
+/** Who a walker walks with: `mate` 0 alone, 1 the first of a pair, -1 the second (who goes by the first's numbers, `lead`). */
+export interface WalkerGroup {
+  readonly lead: number;
+  readonly mate: -1 | 0 | 1;
+  /** A pair holding hands, not talking. */
+  readonly hands: boolean;
+}
+
+/** About two in five slots walk in pairs (slots 2n and 2n + 1), where the walk is wide enough for two. */
+export function walkerGroup(districtId: string, w: MetaWalkway, index: number, seed: number): WalkerGroup {
+  const first = index - (index % 2);
+  const r = makeRng(hashString(`${districtId}|pair|${w.id}|${first}|${seed}`));
+  const paired = r() < 0.45 && first + 1 < walkerSlots(w) && w.width - 2 * EDGE_M >= PAIR_ROOM_M;
+  const hands = r() < 0.35;
+  if (!paired) return { lead: index, mate: 0, hands: false };
+  return { lead: first, mate: index === first ? 1 : -1, hands };
+}
+
+/**
+ * The order slot `index` fills in as it gets busier (isPresent): a pair arrives together. The singles keep their place; a pair takes
+ * the place of its number among the pairs, which is as evenly spread, so as many people are out at any hour as before.
+ */
+export function fillOrder(index: number, group: WalkerGroup): number {
+  return group.mate === 0 ? spread(index) : spread(group.lead / 2);
+}
+
+/** A walker's own ways: how fast against their pace, and whether they stop now and then. */
+export interface WalkerHabit {
+  readonly paceK: number;
+  /** Metres between the places they stop at (0 = never stops). */
+  readonly every: number;
+  /** Seconds standing at each. */
+  readonly stop: number;
+  /** 0 to 1: where the first of those places is. */
+  readonly first: number;
+  /** While stopped and alone: looks up at the sights (true), or just stands. */
+  readonly gawks: boolean;
+}
+
+/** The habits of slot `index` (a pair's are its first one's). About one in seven dawdles, one in ten hurries, one in four stops. */
+export function walkerHabit(districtId: string, w: MetaWalkway, index: number, seed: number): WalkerHabit {
+  const r = makeRng(hashString(`${districtId}|habit|${w.id}|${index}|${seed}`));
+  const p = r();
+  const paceK = p < 0.15 ? 0.62 + 0.16 * r() : p > 0.9 ? 1.2 + 0.15 * r() : 1;
+  const stops = paceK <= 1 && r() < 0.28;
+  return { paceK, every: stops ? 30 + 45 * r() : 0, stop: stops ? 5 + 9 * r() : 0, first: r(), gawks: r() < 0.6 };
+}
+
+/** No stop this near an end of a walk (m): people fade in and out there. */
+const END_M = 4;
+
+/**
+ * Where on the walk they stop, as metres walked from where they were at time 0 (so in the order they reach them), leaving out any
+ * place `clear` says no to (a traffic lane: nobody stops on a crossing).
+ */
+export function walkerStops(w: MetaWalkway, k: WalkerParams, h: WalkerHabit, clear: (x: number, z: number) => boolean = () => true): number[] {
+  const out: number[] = [];
+  if (h.every <= 0) return out;
+  for (let s = END_M + h.first * h.every; s < w.length - END_M; s += h.every) {
+    const p = pointAlong(w.points, s);
+    if (clear(p.x, p.z)) out.push(wrap(k.dir * (s - k.phase), w.length));
+  }
+  // a stand takes its ramps' room too: none right where the lap starts
+  return out.filter((q) => q > 2 && q < w.length - 2).sort((a, b) => a - b);
+}
+
+/**
+ * How far along their lap somebody is who walks `length` metres at `v` m/s and stands `stand` seconds at each of `stops`, and how
+ * much they are walking now (1 = in stride, 0 = standing). Coming to a stand and setting off each take STOP_RAMP_S.
+ */
+export function strollTime(stops: ReadonlyArray<number>, stand: number, v: number, length: number, time: number): { walked: number; moving: number } {
+  const R = STOP_RAMP_S;
+  const extra = stand + R; // what one stop adds to a lap
+  const u = wrap(time, length / v + stops.length * extra);
+  let j = 0;
+  for (; j < stops.length; j++) {
+    const at = stops[j] / v; // the walking time at which they would pass it
+    const x = u - (at - R / 2 + j * extra);
+    if (x < 0) break;
+    if (x < R) return { walked: v * (at - R / 2 + x - (x * x) / (2 * R)), moving: 1 - x / R };
+    if (x < R + stand) return { walked: stops[j], moving: 0 };
+    const y = x - R - stand;
+    if (y < R) return { walked: v * (at + (y * y) / (2 * R)), moving: y / R };
+  }
+  return { walked: v * (u - j * extra), moving: 1 };
+}
+
+export interface StrollPose extends AgentPose {
+  /** 1 in stride, 0 standing. */
+  readonly moving: number;
+  /** The side the other of the pair is on: +1 their left, -1 their right, 0 alone. */
+  readonly partner: -1 | 0 | 1;
+}
+
+/**
+ * Where a walker is at `time`: `k`, `h` and `stops` are those of `group.lead`. A pair walks side by side; whoever stops steps
+ * toward the nearer edge of the walk, out of the others' way, and a pair turns to each other.
+ */
+export function strollPose(w: MetaWalkway, k: WalkerParams, h: WalkerHabit, stops: ReadonlyArray<number>, group: WalkerGroup, time: number): StrollPose {
+  const { walked, moving } = strollTime(stops, h.stop, k.pace * h.paceK, w.length, time);
+  const s = wrap(k.phase + k.dir * walked, w.length);
+  const p = pointAlong(w.points, s);
+  const room = Math.max(0, w.width - 2 * EDGE_M);
+  const gap = group.mate === 0 ? 0 : Math.min(group.hands ? 0.68 : 0.6, room);
+  const spare = room - gap;
+  const walking = k.side * spare;
+  const aside = (k.side < 0 ? -spare : spare) / 2;
+  const off = walking + (aside - walking) * (1 - moving) + (group.mate * -gap) / 2;
+  // the other one is `mate * gap` further along the offset's way; the offset's way is to the right of somebody walking with the path
+  const partner = (group.mate === 0 ? 0 : -k.dir * group.mate) as -1 | 0 | 1;
+  return {
+    x: p.x - p.dz * off,
+    y: w.y,
+    z: p.z + p.dx * off,
+    heading: Math.atan2(k.dir * p.dx, k.dir * p.dz) + partner * (1 - moving) * 1.2,
+    dir: k.dir,
+    s,
+    fade: fadeAt(s, w.length),
+    moving,
+    partner,
+  };
+}

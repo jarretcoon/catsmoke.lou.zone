@@ -142,7 +142,12 @@ export class SkyDome {
           // ---- gradient: haze thickens toward the horizon, much more with dust in the air
           vec3 col = mix(horizon, top, pow(hp, mix(0.55, 0.32, dust)));
           // city glow on the horizon at night (the Strip lights up the haze); a storm deck bounces it back down
+          #ifdef TRUE_SIZE
+          // as night photos of Las Vegas: near black overhead, the city's warm glow lying low on the horizon
+          col += night * vec3(0.23, 0.13, 0.058) * pow(1.0 - hp, 12.0) * (1.0 + overcast * 0.6);
+          #else
           col += night * vec3(0.32, 0.16, 0.28) * pow(1.0 - hp, 6.0) * (1.0 + overcast * 0.6);
+          #endif
           // a layer of haze lying in the valley: a pale, slightly warm ribbon with a soft top edge, over the feet of the ranges
           float ribbon = exp(-pow((h - 0.04) / 0.05, 2.0));
           col = mix(col, horizon * 1.1 + vec3(0.04, 0.025, 0.0), ribbon * (0.3 + 0.4 * dust) * dayAmt * (1.0 - overcast * 0.6));
@@ -307,11 +312,19 @@ export class SkyDome {
     this.mesh.frustumCulled = false;
     // Drawn after every opaque surface: the dome's depth is the far plane, so it only shades the pixels nothing else covers.
     this.mesh.renderOrder = 1e6;
+    this.mesh.userData.farLayer = true; // with ?farring= the far pass draws it (src/farRing.ts)
   }
 
   /** Where the moon is drawn (unit vector toward it; y < 0 while it is down). The night key light shines from here when it is up. */
   get moonDir(): Readonly<THREE.Vector3> {
     return this.uniforms.moonDir.value;
+  }
+
+  /** The true-size map's night (`?map=real`, `?district=`): a warm, low city glow instead of the old map's violet one. Call before the first frame. */
+  useTrueSizeNight(): void {
+    const m = this.mesh.material as THREE.ShaderMaterial;
+    m.defines = { ...m.defines, TRUE_SIZE: '' };
+    m.needsUpdate = true;
   }
 
   /** Cloud detail: 5 octaves of noise on a good GPU, 3 on a phone. */

@@ -104,7 +104,7 @@ export function* buildSignPark(b: DistrictBuilder, sx: number, sz: number, y: nu
     [5.0, 0.4, 13.4, 43],
   ] as const) {
     // thick-trunked: a Canary Island date palm's trunk is nearly a metre across, with a crown as wide as it is tall
-    for (const p of palmPieces(h, false, seed)) {
+    for (const p of palmPieces(h, false, seed, 'date')) {
       const g = p.geo.clone().applyMatrix4(p.matrix);
       g.scale(1.7, 1, 1.7);
       g.translate(sx + dx, y, sz + dz);

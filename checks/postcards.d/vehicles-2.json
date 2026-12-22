@@ -13,7 +13,7 @@
       0.3,
       14
     ],
-    "maxCalls": 1455
+    "maxCalls": 1482
   },
   {
     "id": "vehicles-airport-gate3-day",
@@ -29,7 +29,7 @@
       0.25,
       12
     ],
-    "maxCalls": 1540
+    "maxCalls": 1569
   },
   {
     "id": "vehicles-excavator-dream-day",
@@ -45,7 +45,7 @@
       0.2,
       14
     ],
-    "maxCalls": 1688
+    "maxCalls": 1706
   },
   {
     "id": "vehicles-crawler-crane-day",
@@ -61,7 +61,7 @@
       0.45,
       9
     ],
-    "maxCalls": 805
+    "maxCalls": 804
   },
   {
     "id": "vehicles-rental-yard-day",
@@ -77,6 +77,6 @@
       0.55,
       26
     ],
-    "maxCalls": 790
+    "maxCalls": 776
   }
 ]

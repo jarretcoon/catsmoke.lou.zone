@@ -422,6 +422,7 @@ export class ParkedLotBuilder {
         pm.setColorAt(i, col.setHex(it.color));
         // a parked car Lou can steal: its instance goes when the full car takes its place
         const far = makeFarCar(farKindShared(k, it.color), it.color, farSrc, true);
+        far.look = k;
         far.x = it.x;
         far.y = it.y;
         far.z = it.z;
@@ -486,7 +487,9 @@ export function buildInstancedTraffic(
     for (let i = 0; i < lane.count; i++) {
       const kind = R() < 0.14 ? 2 : R() < 0.45 ? 1 : 0;
       const color = R() < 0.12 ? 0xf2c230 : CAR_COLORS[Math.floor(R() * CAR_COLORS.length)];
-      cars.push({ lane, pos: lane.min + ((i + R() * 0.45) / lane.count) * span, kind, color, far: makeFarCar(farKindShared(kind, color), color, farSrc) });
+      const far = makeFarCar(farKindShared(kind, color), color, farSrc);
+      far.look = kind;
+      cars.push({ lane, pos: lane.min + ((i + R() * 0.45) / lane.count) * span, kind, color, far });
     }
   }
   if (!cars.length) return;

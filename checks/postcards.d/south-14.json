@@ -1,4 +1,4 @@
 [
-  {"id": "south-skybridge-lift-day", "label": "Tropicana skybridge: the glass lift tower at the south-east corner, Lou at its street-side door (day)", "time": "day", "tp": [17, 0.3, 459.7], "face": 1.5708, "cam": [-1.5708, 0.25, 9], "maxCalls": 555},
-  {"id": "south-skybridge-lift-night", "label": "Tropicana skybridge: the lit glass lift tower at the south-east corner, Lou at its street-side door (night)", "time": "night", "tp": [17, 0.3, 459.7], "face": 1.5708, "cam": [-1.5708, 0.25, 9], "maxCalls": 548}
+  {"id": "south-skybridge-lift-day", "label": "Tropicana skybridge: the glass lift tower at the south-east corner, Lou at its street-side door (day)", "time": "day", "tp": [17, 0.3, 459.7], "face": 1.5708, "cam": [-1.5708, 0.25, 9], "maxCalls": 539},
+  {"id": "south-skybridge-lift-night", "label": "Tropicana skybridge: the lit glass lift tower at the south-east corner, Lou at its street-side door (night)", "time": "night", "tp": [17, 0.3, 459.7], "face": 1.5708, "cam": [-1.5708, 0.25, 9], "maxCalls": 534}
 ]

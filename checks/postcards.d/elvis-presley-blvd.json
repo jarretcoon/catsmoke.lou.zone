@@ -14,7 +14,7 @@
       0.16,
       12
     ],
-    "maxCalls": 545
+    "maxCalls": 530
   },
   {
     "id": "elvis-presley-night",
@@ -31,7 +31,7 @@
       0.16,
       12
     ],
-    "maxCalls": 528
+    "maxCalls": 515
   },
   {
     "id": "elvis-presley-west-night",
@@ -48,7 +48,7 @@
       0.16,
       14
     ],
-    "maxCalls": 743
+    "maxCalls": 720
   },
   {
     "id": "elvis-presley-end-day",
@@ -65,6 +65,6 @@
       0.18,
       14
     ],
-    "maxCalls": 358
+    "maxCalls": 312
   }
 ]

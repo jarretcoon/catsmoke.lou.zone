@@ -14,7 +14,7 @@
       0.12,
       6
     ],
-    "maxCalls": 816
+    "maxCalls": 795
   },
   {
     "id": "gcs-south-wall-day",
@@ -31,6 +31,6 @@
       0.2,
       4.5
     ],
-    "maxCalls": 1567
+    "maxCalls": 1562
   }
 ]

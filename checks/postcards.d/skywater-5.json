@@ -6,7 +6,7 @@
     "weather": "cloudy",
     "tp": [-150, 0.3, 905],
     "cam": [1.0, 0.04, 14],
-    "maxCalls": 332
+    "maxCalls": 322
   },
   {
     "id": "sky-anvil-storm-night",
@@ -15,7 +15,7 @@
     "weather": "storm",
     "tp": [-150, 0.3, 905],
     "cam": [1.0, 0.04, 14],
-    "maxCalls": 335
+    "maxCalls": 325
   },
   {
     "id": "sky-mountains-day",
@@ -23,7 +23,7 @@
     "time": "day",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 371
+    "maxCalls": 373
   },
   {
     "id": "sky-alpenglow-sunset",
@@ -31,6 +31,6 @@
     "time": "sunset",
     "tp": [1.5, 0.3, 915],
     "cam": [4.94, 0.1, 12],
-    "maxCalls": 383
+    "maxCalls": 386
   }
 ]

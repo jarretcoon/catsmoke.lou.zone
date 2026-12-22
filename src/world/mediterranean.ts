@@ -6,15 +6,15 @@
 // balconied cream and ochre fronts, and S2-D's street photos: white plaster, small windows, striped awnings). What is copied: the tile skirt round the roof, the arch rhythm of the ground floor, the iron
 // balconies on the upper floors, the dome, belfry and finials of the towers, tile and Mission-parapet pavilions on the roofline, striped awnings, window surrounds (the shared `med` picture).
 // What is not: the carved plaster mouldings and the spiral columns of the finest fronts.
-import { addBox, lin, part, ringArea } from './buildingGen.ts';
+import { addBox, inRing, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Part, Parts, Ring } from './buildingGen.ts';
 import { planBays } from './medBays.ts';
 import type { BayType } from './medBays.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
 export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
-/** Flat roofs seen from above are white and cream membrane (the 2018 aerial); only the street fronts carry tile. */
-export const MED_FLAT_ROOFS = [0xd9d4c8, 0xcfc9ba, 0xe0dcd2] as const;
+/** Flat roofs seen from above are warm cream-tan membrane (the 2018 oblique aerial, notes references S2/town-square-las-vegas/08: the roofs sample (195,176,140) in shade to (221,215,194) on the white boxes, never the cold grey-white they were; they render about 7% brighter than their colour); only the street fronts carry tile. */
+export const MED_FLAT_ROOFS = [0xc9b992, 0xbfae88, 0xd0c4a0] as const;
 /** Barrel tile: terracotta, three shades. */
 export const MED_TILES = [0xb4532d, 0xa8492a, 0xbf5d33] as const;
 /** The street fronts of Town Square change colour every few bays: mostly white plaster (the photos: the long fronts are white and cream with a tile band), butter, peach and ochre now and then, brown and sage rarely. */
@@ -35,6 +35,8 @@ const EAVE_OVERHANG_M = 0.5;
 const SKIRT_RUN_M = 3.2;
 const SKIRT_RISE_M = 1.75;
 const SKIRT_ROWS = 6;
+/** The inner slope of a tile skirt runs this far back (times its drop) to the flat roof. */
+const SKIRT_BACK_RATIO = 1.4;
 const ARCADE_MIN_EDGE_M = 14;
 /** With bays on, a front wall of 8 m or more gets its arcade and its bays (a shorter wall is a corner return). */
 const BAY_MIN_EDGE_M = 8;
@@ -53,7 +55,7 @@ const TOWER_MAX_AREA_M2 = 6000;
 /** How near a street (m) a wall has to be to be its front. */
 export const FRONT_REACH_M = 26;
 
-type V3 = [number, number, number];
+export type V3 = [number, number, number];
 
 /**
  * The look of a Town Square building: stucco facade picture (shared), a colour from the palette, a flat membrane roof colour (the tile skirt of the street fronts is added by `addMediterranean`), no rooftop units.
@@ -67,7 +69,7 @@ export function mediterraneanLook(base: Look, rnd: () => number, area: number): 
 }
 
 /** A quad of four points, wound so its front face looks along `n` whatever order the points came in. */
-function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, number]): void {
+export function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, number]): void {
   const base = p.pos.length / 3;
   for (const q of pts) {
     p.pos.push(q[0], q[1], q[2]);
@@ -87,7 +89,7 @@ function quad(p: Part, pts: [V3, V3, V3, V3], n: V3, col: [number, number, numbe
 }
 
 /** A triangle fan (the round top of an arch): `centre` plus `rim` points, wound toward `n`. */
-function fan(p: Part, centre: V3, rim: V3[], n: V3, col: [number, number, number]): void {
+export function fan(p: Part, centre: V3, rim: V3[], n: V3, col: [number, number, number]): void {
   const base = p.pos.length / 3;
   p.pos.push(centre[0], centre[1], centre[2]);
   p.nrm.push(n[0], n[1], n[2]);
@@ -137,7 +139,7 @@ function toStreet(x: number, z: number, streets: readonly Street[]): { d: number
   return best;
 }
 
-interface Edge {
+export interface Edge {
   ax: number;
   az: number;
   bx: number;
@@ -152,7 +154,7 @@ interface Edge {
   front: boolean;
 }
 
-function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M): Edge[] {
+export function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M): Edge[] {
   const out: Edge[] = [];
   for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i];
@@ -171,15 +173,37 @@ function edgesOf(ring: Ring, streets: readonly Street[], reach = FRONT_REACH_M):
   return out;
 }
 
-const shade = (c: [number, number, number], k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
+export const shade = (c: [number, number, number], k: number): [number, number, number] => [c[0] * k, c[1] * k, c[2] * k];
+
+/** How far it is from the middle of a wall, straight into the building, to the nearest other wall (Infinity if the ray meets none). */
+function depthAcross(e: Edge, edges: readonly Edge[]): number {
+  const mx = e.ax + e.tx * (e.len / 2);
+  const mz = e.az + e.tz * (e.len / 2);
+  const dx = -e.nx;
+  const dz = -e.nz;
+  let best = Infinity;
+  for (const f of edges) {
+    if (f === e) continue;
+    const sx = f.bx - f.ax;
+    const sz = f.bz - f.az;
+    const den = dx * sz - dz * sx;
+    if (Math.abs(den) < 1e-9) continue;
+    const s = ((f.ax - mx) * sz - (f.az - mz) * sx) / den;
+    const u = ((f.ax - mx) * dz - (f.az - mz) * dx) / den;
+    if (s > 0.05 && u >= 0 && u <= 1 && s < best) best = s;
+  }
+  return best;
+}
 
 /** The tile skirt: a sloped band of red tile along the roof edge of each street front (6 courses, a hair darker and lighter in turn), and the drop behind it down to the flat roof. */
-function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
+export function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number, number]): void {
   const roof = part(parts, 'roof');
   const yE = H + 0.75;
   for (const e of edges) {
     if (!e.front || e.len < 5.5) continue;
-    const run = Math.min(SKIRT_RUN_M, e.len / 2 - 0.2);
+    // a shallow building (the kiosk by the splash pad, a 5 m deep shop) has no room for 3.2 m of tile from each side: the two skirts meet at a ridge
+    const depth = depthAcross(e, edges);
+    const run = Math.min(SKIRT_RUN_M, e.len / 2 - 0.2, depth / 2 - 0.1);
     const rise = (SKIRT_RISE_M * run) / SKIRT_RUN_M;
     const inx = -e.nx;
     const inz = -e.nz;
@@ -199,15 +223,18 @@ function tileSkirt(parts: Parts, edges: Edge[], H: number, tile: [number, number
       const sl = Math.hypot(run, rise);
       quad(roof, [at(i0, false), at(i0, true), at(i1, true), at(i1, false)], [(e.nx * rise) / sl, run / sl, (e.nz * rise) / sl], col);
     }
-    // the drop from the top of the skirt to the flat roof, facing into the building
+    // behind the ridge the tile falls to the flat roof on a steeper inner slope, as the back of a hip roof does (S2-R: it was a bare vertical wall, a dark maroon slab from every street the far edge of a roof faces)
     const top0 = at(run, false);
     const top1 = at(run, true);
-    quad(roof, [top0, top1, [top1[0], H, top1[2]], [top0[0], H, top0[2]]], [inx, 0, inz], shade(tile, 0.62));
+    const drop = top0[1] - H;
+    const back = Math.min(drop * SKIRT_BACK_RATIO, Math.max(0.2, depth - run - 0.2));
+    const inner = Math.hypot(back, drop);
+    quad(roof, [top0, top1, [top1[0] + inx * back, H, top1[2] + inz * back], [top0[0] + inx * back, H, top0[2] + inz * back]], [(inx * drop) / inner, back / inner, (inz * drop) / inner], tile);
   }
 }
 
 /** A cornice under the eave: a deep cream band that overhangs the wall. */
-function cornice(parts: Parts, edges: Edge[], H: number, trim: [number, number, number]): void {
+export function cornice(parts: Parts, edges: Edge[], H: number, trim: [number, number, number]): void {
   const p = part(parts, 'paint');
   for (const e of edges) {
     if (e.len < 3) continue;
@@ -242,67 +269,240 @@ function awning(parts: Parts, e: Edge, uc: number, w: number, pair: [number, num
 const SHOP_INTERIORS = [0x8a6f52, 0xa38a68, 0x6d7a84, 0x7a5a45, 0xb09a7a, 0x5c4a3d] as const;
 const SHOP_UPPER = 0x46545d;
 
-function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M): void {
+/** What hangs in a shop window: apparel in a few clear colours. */
+const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a] as const;
+
+/** The black of a Raiders dome awning (photo S2/raiders-preview-center/04). */
+const DOME_BLACK = 0x17171a;
+/** The dome is a grid of 4 rings by 10 gores; its skirt drops 0.22 m below the spring line. */
+const DOME_RINGS = 4;
+const DOME_GORES = 10;
+const DOME_SKIRT_M = 0.22;
+
+type GridVertex = { pos: V3; nrm: V3; col: [number, number, number] };
+
+/** A grid of vertices with their own normals (rows of equal length), cut into triangles each wound toward the normals of its corners; the collapsed cells at a pole are skipped. */
+function smoothGrid(p: Part, rows: GridVertex[][]): void {
+  const base = p.pos.length / 3;
+  const w = rows[0].length;
+  for (const row of rows) {
+    for (const v of row) {
+      p.pos.push(v.pos[0], v.pos[1], v.pos[2]);
+      p.nrm.push(v.nrm[0], v.nrm[1], v.nrm[2]);
+      p.col.push(v.col[0], v.col[1], v.col[2]);
+      p.uv.push(0, 0);
+    }
+  }
+  const tri = (ia: [number, number], ib: [number, number], ic: [number, number]): void => {
+    const A = rows[ia[0]][ia[1]];
+    const B = rows[ib[0]][ib[1]];
+    const C = rows[ic[0]][ic[1]];
+    const ux = B.pos[0] - A.pos[0];
+    const uy = B.pos[1] - A.pos[1];
+    const uz = B.pos[2] - A.pos[2];
+    const vx = C.pos[0] - A.pos[0];
+    const vy = C.pos[1] - A.pos[1];
+    const vz = C.pos[2] - A.pos[2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * cx + cy * cy + cz * cz < 1e-12) return;
+    const dot = cx * (A.nrm[0] + B.nrm[0] + C.nrm[0]) + cy * (A.nrm[1] + B.nrm[1] + C.nrm[1]) + cz * (A.nrm[2] + B.nrm[2] + C.nrm[2]);
+    const i0 = base + ia[0] * w + ia[1];
+    const i1 = base + ib[0] * w + ib[1];
+    const i2 = base + ic[0] * w + ic[1];
+    if (dot >= 0) p.idx.push(i0, i1, i2);
+    else p.idx.push(i0, i2, i1);
+  };
+  for (let i = 0; i + 1 < rows.length; i++) {
+    for (let j = 0; j + 1 < w; j++) {
+      tri([i, j], [i, j + 1], [i + 1, j + 1]);
+      tri([i, j], [i + 1, j + 1], [i + 1, j]);
+    }
+  }
+}
+
+/**
+ * A dome awning over an arch window (photo S2/raiders-preview-center/04): a quarter of an ellipsoid standing on its spring line against the wall, `a` half-wide, `b` high and `c` out
+ * from the wall, with a normal at every vertex so the black fabric shades like cloth, ten gores in two alternating blacks, a straight skirt round the hem and a flat soffit under it
+ * (the pavement looks up into it). `uc` is the bay's centre along the wall, `y0` the spring line and `o0` the wall offset.
+ */
+function domeAwning(parts: Parts, e: Edge, uc: number, a: number, b: number, c: number, y0: number, o0: number): void {
+  const p = part(parts, 'paint');
+  const black = lin(DOME_BLACK);
+  const alt = shade(black, 2.4);
+  const at = (u: number, y: number, o: number): V3 => [e.ax + e.tx * (uc + u) + e.nx * (o0 + o), y0 + y, e.az + e.tz * (uc + u) + e.nz * (o0 + o)];
+  const out = (u: number, y: number, o: number): V3 => {
+    const nu = u / (a * a);
+    const ny = y / (b * b);
+    const no = o / (c * c);
+    const l = Math.hypot(nu, ny, no) || 1;
+    return [(e.tx * nu + e.nx * no) / l, ny / l, (e.tz * nu + e.nz * no) / l];
+  };
+  const rows: GridVertex[][] = [];
+  for (let i = 0; i <= DOME_RINGS; i++) {
+    const psi = (Math.PI / 2) * (i / DOME_RINGS);
+    const row: GridVertex[] = [];
+    for (let j = 0; j <= DOME_GORES; j++) {
+      const th = Math.PI * (j / DOME_GORES);
+      const u = a * Math.cos(psi) * Math.cos(th);
+      const y = b * Math.sin(psi);
+      const o = c * Math.cos(psi) * Math.sin(th);
+      row.push({ pos: at(u, y, o), nrm: out(u, y, o), col: j % 2 ? alt : black });
+    }
+    rows.push(row);
+  }
+  smoothGrid(p, rows);
+  // the skirt: the spring-line ring and the same ring dropped, normals level
+  const skirt: GridVertex[][] = [];
+  for (const y of [0, -DOME_SKIRT_M]) {
+    const row: GridVertex[] = [];
+    for (let j = 0; j <= DOME_GORES; j++) {
+      const th = Math.PI * (j / DOME_GORES);
+      const u = a * Math.cos(th);
+      const o = c * Math.sin(th);
+      row.push({ pos: at(u, y, o), nrm: out(u, 0, o), col: j % 2 ? alt : black });
+    }
+    skirt.push(row);
+  }
+  smoothGrid(p, skirt);
+  // the soffit: a flat half-ellipse at the hem, facing down
+  const rim: V3[] = [];
+  for (let j = 0; j <= DOME_GORES; j++) {
+    const th = Math.PI * (j / DOME_GORES);
+    rim.push(at(a * Math.cos(th), -DOME_SKIRT_M, c * Math.sin(th)));
+  }
+  fan(p, at(0, -DOME_SKIRT_M, 0), rim, [0, -1, 0], black);
+}
+
+/** A six-sided column shaft: one flat quad a side, outward normals, no caps (the base and the capital hide the ends). */
+function column(p: Part, cx: number, cz: number, r: number, y0: number, y1: number, col: [number, number, number]): void {
+  const SIDES = 6;
+  for (let i = 0; i < SIDES; i++) {
+    const a0 = (Math.PI * 2 * i) / SIDES;
+    const a1 = (Math.PI * 2 * (i + 1)) / SIDES;
+    const am = (a0 + a1) / 2;
+    quad(p, [[cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r], [cx + Math.cos(a1) * r, y1, cz + Math.sin(a1) * r], [cx + Math.cos(a0) * r, y1, cz + Math.sin(a0) * r]], [Math.cos(am), 0, Math.sin(am)], col);
+  }
+}
+
+/** The widths of the bays of an arcade: each 0.8 to 1.2 of an even share, scaled to fill the span exactly (a place's hash, not the random stream). */
+function arcadeWidths(e: Edge, nb: number, span: number): number[] {
+  const raw: number[] = [];
+  for (let k = 0; k < nb; k++) raw.push(0.8 + 0.4 * hash01(e.ax * 1.3 + k * 2.7, e.az * 0.7 + k * 5.1));
+  const sum = raw.reduce((s, v) => s + v, 0);
+  return raw.map((v) => (v * span) / sum);
+}
+
+function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M, place: { wall?: number; dome?: boolean } = {}): void {
   const glass = part(parts, 'shopglass');
   const paint = part(parts, 'paint');
   const dark = lin(SHOP_UPPER);
+  const colour = place.wall !== undefined ? lin(place.wall) : trim;
+  const capital = shade(colour, 0.78);
   for (const e of edges) {
     if (!e.front || e.len < minEdge || H < 7) continue;
     const margin = 1.2;
     const nb = Math.max(2, Math.floor((e.len - 2 * margin) / ARCADE_BAY_M));
-    const bw = (e.len - 2 * margin) / nb;
-    const ow = bw * 0.74;
+    const bws = arcadeWidths(e, nb, e.len - 2 * margin);
     const off = 0.06;
     const pt = (u: number, y: number, o = off): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
     const n: V3 = [e.nx, 0, e.nz];
+    let at0 = margin;
     for (let k = 0; k < nb; k++) {
-      const uc = margin + bw * (k + 0.5);
+      const bw = bws[k];
+      const uc = at0 + bw / 2;
+      at0 += bw;
+      const ow = bw * 0.74;
       const u0 = uc - ow / 2;
       const u1 = uc + ow / 2;
+      // the head of the opening: most are round, a quarter are segmental (a flatter arch), one in seven is nearly square (a lintel); never taller than the band over the arcade
+      const kind = hash01(e.ax + e.tx * uc, e.az + e.tz * uc + 3.3);
+      const rf = kind < 0.6 ? 1 : kind < 0.86 ? 0.55 : 0.14;
+      const rise = Math.min(ARCADE_FLOOR_M - 0.15 - ARCH_SPRING_M - 0.3, (ow / 2) * rf);
+      const arch = (s: number, rx: number, ry: number, o: number): V3 => {
+        const a = Math.PI * (s / 8);
+        return pt(uc + Math.cos(a) * rx, ARCH_SPRING_M + Math.sin(a) * ry, o);
+      };
       // the lower half shows a lit interior (a tone picked from the bay's place, not from the random stream), the upper half is reflective slate
       const tone = lin(SHOP_INTERIORS[Math.floor(Math.abs(Math.sin((e.ax + uc * e.tx) * 12.9898 + (e.az + uc * e.tz) * 78.233)) * 1000) % SHOP_INTERIORS.length]);
       quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, 2.3), pt(u0, 2.3)], n, tone);
       quad(glass, [pt(u0, 2.3), pt(u1, 2.3), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
       const rim: V3[] = [];
-      for (let s = 0; s <= 8; s++) {
-        const a = Math.PI * (s / 8);
-        rim.push(pt(uc + Math.cos(a) * (ow / 2), ARCH_SPRING_M + Math.sin(a) * (ow / 2)));
-      }
+      for (let s = 0; s <= 8; s++) rim.push(arch(s, ow / 2, rise, off));
       fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
       // the shop front in the arch: a centre mullion and a transom bar (dark iron), so the glass reads as a window and not a blank panel
       const sb = part(parts, 'steel');
       const ic = lin(MED_IRON);
-      quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + ow / 2, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + ow / 2, off + 0.015)], n, ic);
+      quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + rise, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + rise, off + 0.015)], n, ic);
       quad(sb, [pt(u0, 2.3, off + 0.015), pt(u1, 2.3, off + 0.015), pt(u1, 2.38, off + 0.015), pt(u0, 2.38, off + 0.015)], n, ic);
+      // the shop's own character: a sign board in the arch head with two cream lines of lettering (a round or segmental head only; the Raiders centre has none), and a door on one side of the glass
+      const hv = hash01(e.ax + e.tx * uc, e.az + e.tz * uc);
+      if (!place.dome && rise >= 0.6) {
+        const board = lin(PAD_SIGNS[Math.floor(hv * PAD_SIGNS.length) % PAD_SIGNS.length]);
+        const sw = Math.min(ow * 0.62, 2.0);
+        const cream = lin(0xf0e9d6);
+        const by0 = ARCH_SPRING_M + 0.55;
+        const bh = Math.min(0.55, rise * 0.6);
+        quad(paint, [pt(uc - sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0 + bh, off + 0.03), pt(uc - sw / 2, by0 + bh, off + 0.03)], n, board);
+        quad(paint, [pt(uc - sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.72, off + 0.04), pt(uc - sw * 0.38, by0 + bh * 0.72, off + 0.04)], n, cream);
+        quad(paint, [pt(uc - sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.4, off + 0.04), pt(uc - sw * 0.24, by0 + bh * 0.4, off + 0.04)], n, cream);
+      }
+      const dc = uc + (hv < 0.5 ? -1 : 1) * ow * 0.2;
+      quad(sb, [pt(dc - 0.5, 0.15, off + 0.02), pt(dc + 0.5, 0.15, off + 0.02), pt(dc + 0.5, 2.25, off + 0.02), pt(dc - 0.5, 2.25, off + 0.02)], n, ic);
+      quad(glass, [pt(dc - 0.4, 0.2, off + 0.03), pt(dc + 0.4, 0.2, off + 0.03), pt(dc + 0.4, 2.15, off + 0.03), pt(dc - 0.4, 2.15, off + 0.03)], n, lin(0xd9c9a0));
+      quad(sb, [pt(dc + 0.28, 0.95, off + 0.04), pt(dc + 0.34, 0.95, off + 0.04), pt(dc + 0.34, 1.25, off + 0.04), pt(dc + 0.28, 1.25, off + 0.04)], n, ic);
+      // the window across the rest of the glass: a rail and two or three hung garments in half the bays
+      if (hash01(e.ax + e.tx * uc + 1.9, e.az + e.tz * uc) < 0.55) {
+        const gu0 = hv < 0.5 ? dc + 0.55 : u0 + 0.2;
+        const gu1 = hv < 0.5 ? u1 - 0.2 : dc - 0.55;
+        if (gu1 - gu0 > 0.7) {
+          quad(sb, [pt(gu0, 1.88, off + 0.035), pt(gu1, 1.88, off + 0.035), pt(gu1, 1.93, off + 0.035), pt(gu0, 1.93, off + 0.035)], n, ic);
+          const cnt = gu1 - gu0 > 1.3 ? 3 : 2;
+          for (let j = 0; j < cnt; j++) {
+            const gw = Math.min(0.5, (gu1 - gu0) / cnt - 0.12);
+            const gx = gu0 + ((gu1 - gu0) / cnt) * (j + 0.5) - gw / 2;
+            const gh = 0.7 + 0.5 * hash01(uc + j, e.ax + e.az);
+            const gc = lin(DISPLAY_COLS[Math.floor(hash01(uc * 1.7 + j, e.az) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
+            quad(paint, [pt(gx, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88, off + 0.04), pt(gx, 1.88, off + 0.04)], n, gc);
+          }
+        }
+      }
       // the reveal: a dark ring just inside the moulding and a dark strip down each jamb, so the opening reads as set back into the wall
       const dk: [number, number, number] = [0.05, 0.05, 0.06];
       const rv = 0.2;
       for (let s = 0; s < 8; s++) {
-        const a0 = Math.PI * (s / 8);
-        const a1 = Math.PI * ((s + 1) / 8);
         const ro = ow / 2;
         const ri = ow / 2 - rv;
-        quad(glass, [pt(uc + Math.cos(a0) * ri, ARCH_SPRING_M + Math.sin(a0) * ri, off + 0.01), pt(uc + Math.cos(a0) * ro, ARCH_SPRING_M + Math.sin(a0) * ro, off + 0.01), pt(uc + Math.cos(a1) * ro, ARCH_SPRING_M + Math.sin(a1) * ro, off + 0.01), pt(uc + Math.cos(a1) * ri, ARCH_SPRING_M + Math.sin(a1) * ri, off + 0.01)], n, dk);
+        const yo = rise;
+        const yi = Math.max(0.05, rise - rv);
+        quad(glass, [arch(s, ri, yi, off + 0.01), arch(s, ro, yo, off + 0.01), arch(s + 1, ro, yo, off + 0.01), arch(s + 1, ri, yi, off + 0.01)], n, dk);
       }
       for (const [ua, ub] of [[u0, u0 + rv], [u1 - rv, u1]] as const) quad(glass, [pt(ua, 0.15, off + 0.01), pt(ub, 0.15, off + 0.01), pt(ub, ARCH_SPRING_M, off + 0.01), pt(ua, ARCH_SPRING_M, off + 0.01)], n, dk);
-      // a striped awning over some bays
-      if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
+      // over some bays a striped awning; over every bay of the Raiders centre a black quarter-dome awning with gores and a skirt (the photo S2/raiders-preview-center/04)
+      if (place.dome) {
+        const da = ow / 2 + 0.3;
+        const db = Math.min(ARCADE_FLOOR_M - 0.15 - ARCH_SPRING_M, 0.85 * da);
+        const dp = Math.min(1.35, Math.max(1.0, 0.7 * da));
+        domeAwning(parts, e, uc, da, db, dp, ARCH_SPRING_M, off + 0.04);
+        rnd();
+        rnd();
+      } else if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
       // the moulded ring round the arch
-      for (let s = 0; s < 8; s++) {
-        const a0 = Math.PI * (s / 8);
-        const a1 = Math.PI * ((s + 1) / 8);
-        const ro = ow / 2 + 0.3;
-        const ri = ow / 2;
-        quad(paint, [pt(uc + Math.cos(a0) * ri, ARCH_SPRING_M + Math.sin(a0) * ri, off + 0.02), pt(uc + Math.cos(a0) * ro, ARCH_SPRING_M + Math.sin(a0) * ro, off + 0.02), pt(uc + Math.cos(a1) * ro, ARCH_SPRING_M + Math.sin(a1) * ro, off + 0.02), pt(uc + Math.cos(a1) * ri, ARCH_SPRING_M + Math.sin(a1) * ri, off + 0.02)], n, trim);
-      }
+      for (let s = 0; s < 8; s++) quad(paint, [arch(s, ow / 2, rise, off + 0.02), arch(s, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2, rise, off + 0.02)], n, trim);
       // jambs of the same moulding up the sides
       for (const [ua, ub] of [[u0 - 0.3, u0], [u1, u1 + 0.3]] as const) quad(paint, [pt(ua, 0.15, off + 0.02), pt(ub, 0.15, off + 0.02), pt(ub, ARCH_SPRING_M, off + 0.02), pt(ua, ARCH_SPRING_M, off + 0.02)], n, trim);
     }
-    // pilasters between the bays, and the band over the arcade
+    // between the bays: a column on a base with a carved capital (a six-sided shaft, a plinth and an abacus), and the band over the arcade
     const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    let up = margin;
     for (let k = 0; k <= nb; k++) {
-      const u = margin + bw * k;
-      addBox(paint, e.ax + e.tx * u + e.nx * 0.2, 0, e.az + e.tz * u + e.nz * 0.2, 0.6, ARCADE_FLOOR_M, 0.4, yaw, trim);
+      const cx = e.ax + e.tx * up + e.nx * 0.3;
+      const cz = e.az + e.tz * up + e.nz * 0.3;
+      column(paint, cx, cz, 0.27, 0.35, ARCADE_FLOOR_M - 0.35, colour);
+      addBox(paint, cx, 0, cz, 0.78, 0.35, 0.78, yaw, shade(colour, 0.92));
+      addBox(paint, cx, ARCADE_FLOOR_M - 0.35, cz, 0.84, 0.35, 0.84, yaw, capital);
+      if (k < nb) up += bws[k];
     }
     addBox(paint, (e.ax + e.bx) / 2 + e.nx * 0.25, ARCADE_FLOOR_M, (e.az + e.bz) / 2 + e.nz * 0.25, e.len, 0.3, 0.5, yaw, trim);
   }
@@ -729,6 +929,53 @@ export function addPanelHotel(parts: Parts, ring: Ring, H: number, storeys: numb
 }
 
 /**
+ * The cream stone wall of the Guitar Center block (the photo of its entrance tower, notes look/references/S2/guitar-center: large limestone-coloured panels with thin joints, a stepped
+ * plinth, the red script sign on a white pick above): over the northernmost `northM` metres of a big box's walls the grey wall and tan band are covered by one cream colour, with a joint
+ * every metre up and every 2.4 m along, and a plinth ledge at the foot. Flat colour on the paint part. Returns the number of quads made.
+ */
+export function addStoneBlock(parts: Parts, ring: Ring, H: number, northM: number, wall: number): number {
+  const p = part(parts, 'paint');
+  const col = lin(wall);
+  const joint = shade(col, 0.8);
+  const ledge = shade(col, 0.93);
+  const limit = Math.min(...ring.map((q) => q[1])) + northM;
+  let n = 0;
+  for (const e of edgesOf(ring, [])) {
+    if (e.len < 8) continue;
+    // the part of the edge that lies in the north zone (z at or under the limit)
+    let u0 = 0;
+    let u1 = e.len;
+    if (Math.abs(e.tz) < 1e-6) {
+      if (e.az > limit) continue;
+    } else {
+      const uc = (limit - e.az) / e.tz;
+      if (e.tz > 0) u1 = Math.min(e.len, uc);
+      else u0 = Math.max(0, uc);
+    }
+    if (u1 - u0 < 3) continue;
+    const off = 0.07;
+    const pt = (u: number, y: number, o = off): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
+    const nn: V3 = [e.nx, 0, e.nz];
+    const top = H - 0.1;
+    quad(p, [pt(u0, 0, off), pt(u1, 0, off), pt(u1, top, off), pt(u0, top, off)], nn, col);
+    n++;
+    for (let y = 1; y < top - 0.4; y += 1) {
+      quad(p, [pt(u0, y, off + 0.005), pt(u1, y, off + 0.005), pt(u1, y + 0.035, off + 0.005), pt(u0, y + 0.035, off + 0.005)], nn, joint);
+      n++;
+    }
+    for (let u = u0 + 2.4; u < u1 - 0.5; u += 2.4) {
+      quad(p, [pt(u, 0.3, off + 0.005), pt(u + 0.035, 0.3, off + 0.005), pt(u + 0.035, top, off + 0.005), pt(u, top, off + 0.005)], nn, joint);
+      n++;
+    }
+    const yaw = Math.atan2(e.bz - e.az, e.bx - e.ax);
+    const mid = pt((u0 + u1) / 2, 0, 0.28);
+    addBox(p, mid[0], 0, mid[2], u1 - u0, 0.3, 0.42, yaw, ledge);
+    n += 6;
+  }
+  return n;
+}
+
+/**
  * The flat canopy of a retail pad (Tommy Bahama's in the photo S2/tommy-bahamas/08: a deep bronze-brown fascia, a cream underside, standing 2.2 m out over the walk) along each wall of 8 m or
  * more (a pad's shop front may face the street, the plaza or the car park: the map does not say which): three flat-colour quads a wall (fascia, underside, top). Returns the number of quads made.
  */
@@ -749,6 +996,116 @@ export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: reado
     quad(p, [at(u0, 0, y0), at(u1, 0, y0), at(u1, out, y0), at(u0, out, y0)], [0, -1, 0], under);
     quad(p, [at(u0, 0, y1), at(u1, 0, y1), at(u1, out, y1), at(u0, out, y1)], [0, 1, 0], bronze);
     n += 3;
+  }
+  return n;
+}
+
+/** The stacked-stone tones of Tommy Bahama's wall (photo S2/tommy-bahamas/08): rust, tan and brown. */
+const STONE_TONES = [0x9a6a4b, 0xb5805a, 0x7b5640, 0xc4915f, 0x8a6f5c, 0xa8785a] as const;
+/** The black aluminium of a pad's shop-front frames (photo S2/tommy-bahamas/08). */
+const PAD_FRAME = 0x1a1a1c;
+/** The brass marlin on Tommy Bahama's wall, as an outline in metres from its nose (u along the wall, y up), fanned from its middle. */
+const MARLIN: readonly [number, number][] = [[0, 0.4], [0.3, 0.52], [0.55, 0.62], [0.8, 0.95], [1.05, 0.7], [1.25, 0.62], [1.55, 0.8], [1.45, 0.5], [1.6, 0.2], [1.3, 0.3], [1.1, 0.25], [0.9, 0.05], [0.7, 0.22], [0.4, 0.3]];
+
+/**
+ * The front of a modern retail pad (Tommy Bahama's, Sleep Number, Verizon: `addPadCanopy`'s walls) as a row of shop-front bays: black frames with a stallriser and a transom, a lit interior
+ * (tan, sand, grey, walnut: the shop's own, by place) with apparel colour blocks in the window, and a double door in the middle bay (the photo S2/tommy-bahamas/08: one big black-framed glass
+ * front, a pair of doors in the middle). With `stone` (Tommy Bahama's only) the pylons at each end and the wall above the canopy are courses of stacked stone in six tones, and a brass marlin
+ * hangs on the left pylon of each long wall. Flat colour on the existing parts, no picture. Returns the number of quads made.
+ */
+export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: readonly Street[], stone: boolean): number {
+  const paint = part(parts, 'paint');
+  const glass = part(parts, 'shopglass');
+  const frame = lin(PAD_FRAME);
+  const dark = lin(SHOP_UPPER);
+  const edges = edgesOf(ring, streets).filter((e) => e.len >= 8);
+  const longest = edges.reduce((m, e) => Math.max(m, e.len), 0);
+  let n = 0;
+  for (const e of edges) {
+    const nrm: V3 = [e.nx, 0, e.nz];
+    const at = (u: number, d: number, y: number): V3 => [e.ax + e.tx * u + e.nx * d, y, e.az + e.tz * u + e.nz * d];
+    const seed = e.ax * 0.37 + e.az * 0.91;
+    const yc = Math.min(3.6, H - 1.2);
+    const pw = Math.min(2.4, e.len * 0.12);
+    if (stone) {
+      const course = (u0: number, u1: number, y0: number, y1: number): void => {
+        let y = y0;
+        for (let row = 0; y < y1 - 0.05; row++) {
+          const h = Math.min(y1 - y, 0.3 + 0.18 * hash01(seed, row));
+          let u = u0;
+          for (let k = 0; u < u1 - 0.05; k++) {
+            const w = Math.min(u1 - u, 0.45 + 0.7 * hash01(seed + row * 7.3, k));
+            const col = lin(STONE_TONES[Math.floor(hash01(seed + k * 3.1, row * 5.7) * STONE_TONES.length) % STONE_TONES.length]);
+            quad(paint, [at(u + 0.015, 0.03, y + 0.015), at(u + w - 0.015, 0.03, y + 0.015), at(u + w - 0.015, 0.03, y + h - 0.015), at(u + 0.015, 0.03, y + h - 0.015)], nrm, col);
+            n++;
+            u += w;
+          }
+          y += h;
+        }
+      };
+      course(0.05, pw, 0, H);
+      course(e.len - pw, e.len - 0.05, 0, H);
+      course(pw, e.len - pw, yc + 0.55, H);
+      if (e.len >= longest * 0.6) {
+        const mc = lin(0xc9a24a);
+        const mu = pw / 2 - 0.8;
+        const my = 1.5;
+        const rim: V3[] = MARLIN.map(([a, b]) => at(Math.max(0.1, mu + a), 0.06, my + b));
+        fan(paint, at(mu + 0.8, 0.06, my + 0.5), rim.concat([rim[0]]), nrm, mc);
+        n += MARLIN.length;
+      }
+    }
+    // the glass front between the pylons (the whole wall when there is no stone)
+    const gu0 = stone ? pw : 0.6;
+    const gu1 = stone ? e.len - pw : e.len - 0.6;
+    const nb = Math.max(1, Math.round((gu1 - gu0) / 2.6));
+    const bw = (gu1 - gu0) / nb;
+    const doorBay = Math.floor(nb / 2);
+    const yTop = yc - 0.15;
+    for (let k = 0; k < nb; k++) {
+      const u0 = gu0 + bw * k;
+      const u1 = u0 + bw;
+      const tone = lin(SHOP_INTERIORS[Math.floor(hash01(seed + u0, 3.7) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]);
+      const fr = 0.1;
+      // lit interior: the lower part in the shop's tone, the upper part dark
+      quad(glass, [at(u0 + fr, 0.05, 0.45), at(u1 - fr, 0.05, 0.45), at(u1 - fr, 0.05, 2.1), at(u0 + fr, 0.05, 2.1)], nrm, tone);
+      quad(glass, [at(u0 + fr, 0.05, 2.1), at(u1 - fr, 0.05, 2.1), at(u1 - fr, 0.05, yTop), at(u0 + fr, 0.05, yTop)], nrm, dark);
+      n += 2;
+      if (k !== doorBay) {
+        // apparel: a black rail across the window and two or three garments (colour blocks) hung from it
+        quad(paint, [at(u0 + fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.95), at(u0 + fr, 0.07, 1.95)], nrm, frame);
+        n++;
+        const cnt = 2 + Math.floor(hash01(seed + u0, 9.1) * 2);
+        for (let j = 0; j < cnt; j++) {
+          const bu = u0 + 0.3 + (bw - 0.9) * ((j + 0.5 * hash01(seed + u0, j)) / cnt);
+          const bwid = 0.35 + 0.25 * hash01(seed + u0, j + 4);
+          const bh = 0.7 + 0.5 * hash01(seed + u0, j + 8);
+          const col = lin(DISPLAY_COLS[Math.floor(hash01(seed + u0 * 1.7, j + 2) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
+          quad(paint, [at(bu, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9), at(bu, 0.07, 1.9)], nrm, col);
+          n++;
+        }
+      }
+      // the black frame: stallriser, head, two jambs, a transom
+      const fy = (y0: number, y1: number, a: number, b: number): void => {
+        quad(paint, [at(a, 0.08, y0), at(b, 0.08, y0), at(b, 0.08, y1), at(a, 0.08, y1)], nrm, frame);
+        n++;
+      };
+      fy(0.15, 0.45, u0, u1);
+      fy(yTop, yTop + 0.12, u0, u1);
+      fy(0.15, yTop + 0.12, u0, u0 + fr);
+      fy(0.15, yTop + 0.12, u1 - fr, u1);
+      fy(2.1, 2.2, u0 + fr, u1 - fr);
+      if (k === doorBay) {
+        // a pair of doors: a centre stile, a push bar on each leaf
+        const c = (u0 + u1) / 2;
+        fy(0.45, 2.1, c - 0.05, c + 0.05);
+        fy(1.0, 1.08, c - 0.45, c - 0.12);
+        fy(1.0, 1.08, c + 0.12, c + 0.45);
+      } else if (bw > 2) {
+        const c = (u0 + u1) / 2;
+        fy(0.45, yTop, c - 0.04, c + 0.04);
+      }
+    }
   }
   return n;
 }
@@ -787,6 +1144,106 @@ const hash01 = (a: number, b: number): number => {
   const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
   return s - Math.floor(s);
 };
+
+/** What stands on a Town Square flat roof: grey air-handling units, dark vent stacks and glass skylights (the 2018 aerial: every roof is stippled with them). */
+const ROOF_UNIT_COLS = [0xa7a59e, 0x95948f, 0xb4b1a8, 0x8d8d8d] as const;
+const ROOF_VENT = 0x5b5d61;
+const ROOF_SKYLIGHT = 0x3d4852;
+const ROOF_SKYLIGHT_FRAME = 0xd0ccc0;
+/** One air-handling unit to every 230 m2 of roof, one skylight to every 480 m2, 2.5 m clear of every wall, and few enough that the biggest roof stays under 40 and 16. */
+const ROOF_UNIT_M2 = 230;
+const ROOF_SKYLIGHT_M2 = 480;
+const ROOF_CLEAR_M = 2.5;
+
+/**
+ * The clutter on a flat roof (S2-N): the aerials (notes references S2/town-square-las-vegas 07 and 08) show every roof stippled with grey units, vent stacks and rows of skylights, not a blank slab.
+ * `ring` is the footprint, `H` the roof height. Positions come from a hash of the building's own corners (never the random stream, so nothing else on the block moves), laid in the frame of the
+ * longest wall, each box `ROOF_CLEAR_M` clear of every wall and clear of the last. Boxes only, in the `gear` and `steel` parts the kit already has. Returns how many were placed.
+ */
+export function addRoofUnits(parts: Parts, ring: Ring, H: number): number {
+  const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
+  const area = Math.abs(ringArea(ring));
+  if (H < 4 || area < 250) return 0;
+  let best = 0;
+  let yaw = 0;
+  let sx = 0;
+  let sz = 0;
+  for (let i = 0; i < r.length; i++) {
+    const a = r[i];
+    const b = r[(i + 1) % r.length];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len > best) {
+      best = len;
+      yaw = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    }
+    sx += a[0];
+    sz += a[1];
+  }
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minV = Infinity;
+  let maxV = -Infinity;
+  for (const q of r) {
+    const u = q[0] * c + q[1] * s;
+    const v = -q[0] * s + q[1] * c;
+    minU = Math.min(minU, u);
+    maxU = Math.max(maxU, u);
+    minV = Math.min(minV, v);
+    maxV = Math.max(maxV, v);
+  }
+  const placed: { x: number; z: number; r: number }[] = [];
+  const gear = part(parts, 'gear');
+  const steel = part(parts, 'steel');
+  const tryPlace = (k: number, w: number, d: number): [number, number] | null => {
+    const rad = Math.hypot(w, d) / 2;
+    for (let t = 0; t < 24; t++) {
+      const u = minU + (maxU - minU) * hash01(sx + k * 7.13 + t * 1.91, sz + k * 3.7);
+      const v = minV + (maxV - minV) * hash01(sz * 0.5 + k * 5.3 + t * 2.3, sx * 0.7 + k * 1.1);
+      const x = u * c - v * s;
+      const z = u * s + v * c;
+      const hw = w / 2 + ROOF_CLEAR_M;
+      const hd = d / 2 + ROOF_CLEAR_M;
+      const corner = (lx: number, lz: number): [number, number] => [x + lx * c - lz * s, z + lx * s + lz * c];
+      if (![corner(-hw, -hd), corner(hw, -hd), corner(hw, hd), corner(-hw, hd), corner(0, -hd), corner(0, hd), corner(-hw, 0), corner(hw, 0)].every((p) => inRing(p, r))) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + rad + 1.5)) continue;
+      placed.push({ x, z, r: rad });
+      return [x, z];
+    }
+    return null;
+  };
+  const nUnits = Math.min(40, Math.floor(area / ROOF_UNIT_M2));
+  const nSky = Math.min(16, Math.floor(area / ROOF_SKYLIGHT_M2));
+  let n = 0;
+  for (let k = 0; k < nUnits; k++) {
+    const kind = hash01(sx + k * 2.3, sz + k * 9.1);
+    if (kind < 0.15) {
+      // a vent stack
+      const at = tryPlace(k, 0.5, 0.5);
+      if (!at) continue;
+      addBox(steel, at[0], H, at[1], 0.5, 1.2 + 0.8 * hash01(k, sx), 0.5, yaw, lin(ROOF_VENT));
+    } else {
+      const big = kind > 0.8;
+      const w = big ? 3.6 : 1.8 + 1.4 * hash01(k * 1.7, sz);
+      const d = big ? 2.2 : 1.2 + 0.8 * hash01(sx, k * 2.9);
+      const h = big ? 1.5 : 0.9 + 0.5 * hash01(k * 3.1, sx + sz);
+      const at = tryPlace(k, w, d);
+      if (!at) continue;
+      addBox(gear, at[0], H, at[1], w, h, d, yaw, lin(ROOF_UNIT_COLS[Math.floor(hash01(k * 5.1, sx - sz) * ROOF_UNIT_COLS.length) % ROOF_UNIT_COLS.length]));
+    }
+    n++;
+  }
+  for (let k = 0; k < nSky; k++) {
+    const at = tryPlace(100 + k, 3.2, 1.6);
+    if (!at) continue;
+    // a low frame with dark glass on it
+    addBox(steel, at[0], H, at[1], 3.2, 0.25, 1.6, yaw, lin(ROOF_SKYLIGHT_FRAME));
+    addBox(steel, at[0], H + 0.25, at[1], 2.8, 0.1, 1.2, yaw, lin(ROOF_SKYLIGHT));
+    n++;
+  }
+  return n;
+}
 
 /**
  * Street fronts as rows of different bays (S2-E, `medBays.ts`): along each front wall of 14 m or more on a building of 8 m or more, the wall is cut into bays of 6 to 14 m; each takes a type
@@ -863,6 +1320,8 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
             quad(paint, [P(a - ft, yb - 0.1, 0.075), P(a, yb - 0.1, 0.075), P(a, yt, 0.075), P(a - ft, yt, 0.075)], n, trim);
             quad(paint, [P(c, yb - 0.1, 0.075), P(c + ft, yb - 0.1, 0.075), P(c + ft, yt, 0.075), P(c, yt, 0.075)], n, trim);
           }
+          // a small triangular pediment over each window of the plain arcade fronts (the photo S2/town-square-las-vegas/11: arched and triangular heads)
+          if (b.type === 'arcade' && !tall) fan(paint, P(a - ft - 0.1, yt + ft, 0.09), [P(c + ft + 0.1, yt + ft, 0.09), P(uc, yt + ft + 0.42, 0.09)], n, trim);
           // the sill, and a mullion cross
           quad(paint, [P(a - ft - 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.2, 0.11), P(c + ft + 0.1, yb - 0.02, 0.11), P(a - ft - 0.1, yb - 0.02, 0.11)], n, trim);
           quad(steel, [P(uc - 0.03, yb, 0.08), P(uc + 0.03, yb, 0.08), P(uc + 0.03, yt - (tall ? ww / 2 : 0), 0.08), P(uc - 0.03, yt - (tall ? ww / 2 : 0), 0.08)], n, iron);
@@ -918,7 +1377,19 @@ function bayFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
         }
       }
       // the roofline of each type
-      if (b.type === 'carved-yellow' || b.type === 'brown-carved') {
+      // a row of scroll brackets (a block over a smaller one) under the eave of the plain arcade and the carved fronts (the photo S2/town-square-las-vegas/11: big cream brackets under the cornice)
+      if (b.type === 'arcade' || b.type === 'carved-yellow' || b.type === 'brown-carved') {
+        const bc = shade(trim, 0.96);
+        const by = b.type === 'arcade' ? H - 0.95 : H - 1.05;
+        for (let q = 0; q * 2.0 + 1.0 < w; q++) {
+          const cp = P(u0 + 1.0 + q * 2.0, 0, 0.32);
+          addBox(paint, cp[0], by, cp[2], 0.3, 0.5, 0.42, yaw, bc);
+          addBox(paint, cp[0], by - 0.25, cp[2], 0.18, 0.26, 0.28, yaw, shade(bc, 0.9));
+        }
+      }
+      if (b.type === 'arcade') {
+        addBox(paint, P((u0 + u1) / 2, 0, 0.3)[0], H - 0.4, P((u0 + u1) / 2, 0, 0.3)[2], w + 0.1, 0.35, 0.66, yaw, trim);
+      } else if (b.type === 'carved-yellow' || b.type === 'brown-carved') {
         addBox(paint, P((u0 + u1) / 2, 0, 0.3)[0], H - 0.55, P((u0 + u1) / 2, 0, 0.3)[2], w + 0.3, 0.45, 0.7, yaw, b.type === 'carved-yellow' ? acc : trim);
       } else if (b.type === 'stepped-gable') {
         for (let s = 0; s < 3; s++) {
@@ -1020,18 +1491,39 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
   return nBays;
 }
 
-export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean } = {}): MediterraneanStats {
+/** Drops the tiny jogs of a footprint (an edge shorter than `minLen`) by removing the vertex that ends it, never below four vertices. */
+export function dropJogs(r: Ring, minLen = 1.6): Ring {
+  const out = [...r];
+  for (let guard = 0; guard < 64 && out.length > 4; guard++) {
+    const i = out.findIndex((p, k) => Math.hypot(out[(k + 1) % out.length][0] - p[0], out[(k + 1) % out.length][1] - p[1]) < minLen);
+    if (i < 0) break;
+    out.splice((i + 1) % out.length, 1);
+  }
+  return out;
+}
+
+/**
+ * The edges a free-standing building's tile roof runs along: all of them, all fronts, on the footprint without its tiny jogs (a 0.8 m notch in a kiosk wall would heap up wedges of tile).
+ */
+function hipEdges(r: Ring, streets: readonly Street[]): Edge[] {
+  return edgesOf(dropJogs(r), streets).map((e) => ({ ...e, front: true }));
+}
+
+export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean; hipAll?: boolean } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
   const H = look.height;
   const trim = lin(MED_TRIM);
   const tile = lin(MED_TILES[Math.floor(rnd() * MED_TILES.length) % MED_TILES.length]);
-  tileSkirt(parts, edges, H, tile);
+  // a building no street faces (the pavilions by the splash pad, a restroom, a kiosk) has its tile roof all round, not a bare tray with a parapet
+  // (a plain four-sided footprint only: the jogs of an L-shaped one would heap up wedges of tile)
+  const hip = opts.hipAll === true || (r.length <= 5 && !edges.some((e) => e.front && e.len >= 5.5));
+  tileSkirt(parts, hip ? hipEdges(r, streets) : edges, H, tile);
   cornice(parts, edges, H, trim);
-  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M);
-  let bays = 0;
   // a place with a look of its own (Brio's peach, the Raiders centre's ochre) keeps its wall colour; the bays only change tint a little
   const placeWall = look.name.startsWith('s2-spanish') ? look.wall : undefined;
+  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M, { wall: placeWall, dome: opts.domeAwnings });
+  let bays = 0;
   if (opts.bays && H >= 7) bays = bayFronts(parts, edges, H, rnd, placeWall);
   else if (opts.bays && H < 7) bays = padFronts(parts, edges, H, rnd, placeWall);
   if (!bays) {

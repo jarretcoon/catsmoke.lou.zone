@@ -1,0 +1,10 @@
+{ "_note": "Paris Las Vegas at true size (src/districts/heroParis.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Property x 0..346, z 204..392; the Eiffel Tower at x 46, z 270; the Boulevard runs at about x -20. No draw-call ceilings here: until the flip the old map is drawn over this ground.", "views": [
+  {"id":"par-front-day","time":"day","at":[-190,12,275],"look":[80,65,280],"fov":56},
+  {"id":"par-front-night","time":"night","at":[-190,12,275],"look":[80,65,280],"fov":56},
+  {"id":"par-air-day","time":"day","at":[-285,95,235],"look":[55,52,290],"fov":38},
+  {"id":"par-arc-day","time":"day","at":[-48,6,385],"look":[90,38,315],"fov":66},
+  {"id":"par-street-night","time":"night","at":[-30,3,335],"look":[45,45,285],"fov":72},
+  {"id":"par-blvd-day","time":"day","at":[-135,14,478],"look":[55,56,305],"fov":62},
+  {"id":"par-half-day","time":"day","at":[-650,40,700],"look":[80,70,280],"fov":30},
+  {"id":"par-half-night","time":"night","at":[-650,40,700],"look":[80,70,280],"fov":30}
+] }
