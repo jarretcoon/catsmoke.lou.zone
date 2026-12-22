@@ -355,19 +355,21 @@ export function lakeShow(b: WorldBuilder): void {
   const face = new THREE.Group();
   at(face, (k) => {
     const m = own();
-    const SKIN = 0xe8d2e4;
-    k.add(ball(1.55, 2.3, 1.65, 24), m, SKIN, 0, 1.4, 0);
-    k.add(ball(0.55, 0.62, 0.42, 14), m, SKIN, 1.32, 1.35, 0); // nose
+    const SKIN = 0xb889b0;
+    k.add(ball(1.45, 1.55, 1.5, 24), m, SKIN, 0, 2.15, 0);
+    k.add(ball(1.22, 1.55, 1.15, 22), m, SKIN, 0.06, 0.9, 0);
+    k.add(ball(1.52, 1.42, 1.58, 24), m, 0x4a58c0, -0.3, 2.65, 0); // a cap
+    k.add(ball(0.42, 0.52, 0.24, 14), m, SKIN, 1.3, 1.32, 0); // nose
     k.add(ball(0.4, 0.4, 0.9, 14), m, SKIN, 1.15, 2.25, 0); // brow
     for (const s of [-1, 1]) {
       k.add(ball(0.3, 0.3, 0.46, 12), m, 0x8a6aa8, 1.22, 1.88, s * 0.66);
       k.add(ball(0.24, 0.17, 0.3, 12), m, 0xf8f8ff, 1.38, 1.86, s * 0.66);
       k.add(ball(0.12, 0.13, 0.13, 10), m, 0x2a4ac8, 1.56, 1.86, s * 0.64);
-      k.add(ball(0.5, 0.5, 0.5, 12), m, 0xdcb8d8, 0.98, 1.1, s * 0.9); // cheeks
+      k.add(ball(0.5, 0.5, 0.5, 12), m, 0xc890b4, 0.84, 1.15, s * 0.62); // cheeks
     }
     k.add(ball(0.26, 0.13, 0.52, 14), m, 0xc84a7a, 1.36, 0.55, 0);
     k.add(ball(0.26, 0.15, 0.44, 14), m, 0xd85a8a, 1.34, 0.36, 0);
-    k.add(ball(0.55, 0.4, 0.6, 14), m, SKIN, 0.98, -0.15, 0); // chin
+    k.add(ball(0.5, 0.36, 0.46, 14), m, SKIN, 0.84, -0.18, 0); // chin
     k.cyl(m, 0xdac2d8, -0.1, -1.4, 0, 0.8, 1.2, 2, 18);
     // a clear helmet: only its rim is drawn
     k.add(new THREE.TorusGeometry(2.05, 0.1, 8, 40).rotateY(Math.PI / 2 - 0.25), m, 0x9fd8ff, 0.1, 1.4, 0);
