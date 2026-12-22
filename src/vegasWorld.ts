@@ -207,8 +207,10 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
   const real = isRealMap(location.search);
   let streamedAt = performance.now(); // (`?map=real`) when the last frame handed the loader its turn
+  // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
+  const desktop = !window.matchMedia('(pointer: coarse)').matches;
   let openings: DistrictOpenings | null = null; // `?map=real`: the insides of buildings, and how the buildings open for them
-  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, batchFar: !window.matchMedia('(pointer: coarse)').matches } : {}) });
+  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
   if (real) {
