@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { CABINS, CASINO_ID, CHAYO_ID, HUB_Y, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID } from '../../src/districts/heroLinqFacts.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { solidsOf } from './lib/districts-headless.mjs';
+import { FLY, FOUNTAIN, IN_N_OUT, PYLON, SHOPS, WALK } from '../../src/districts/heroLinqPlan.ts';
 
 test('H1 the High Roller is 550 ft tall and 520 ft across, with 28 cabins, clear of the ground', () => {
   assert.ok(Math.abs(TOP_M - 550 * 0.3048) < 0.1);
@@ -18,4 +20,71 @@ test('H2 the outlines it builds on are in the map data and the generic blocks le
     assert.ok(ids.has(id), `${id} is mapped`);
     assert.ok(HERO_IDS.has(id), `${id} is claimed in heroIds.ts`);
   }
+});
+
+const inWalk = (x, z) => WALK.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+
+test('H3 the shops stand side by side on the walk, none over another, and what they sell is on a list', () => {
+  for (const side of ['N', 'S']) {
+    const row = SHOPS.filter((s) => s.side === side).sort((a, b) => a.x0 - b.x0);
+    for (let i = 1; i < row.length; i++) assert.ok(row[i].x0 >= row[i - 1].x1 - 0.01, `${row[i - 1].id} runs into ${row[i].id}`);
+  }
+  const lists = ['shopCatalogs.ts', 'world/northBCatalogs.ts'].map((f) => fs.readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8')).join('');
+  for (const s of SHOPS) {
+    assert.ok(s.x1 - s.x0 >= 5.9, `${s.id} is wide enough for a door and a window`);
+    // where he buys: in front of the door, past the tables
+    const z = s.z + (s.side === 'N' ? 1 : -1) * (s.patio ? s.patio + 0.9 : 1.3);
+    assert.ok(inWalk((s.x0 + s.x1) / 2, z), `${s.id}: its door is on the walk`);
+    if (s.sells) assert.match(lists, new RegExp(`^  '?${s.sells}'?: `, 'm'), `${s.id} sells '${s.sells}', which is a list`);
+    assert.ok(!/[\u2013\u2014]/.test(`${s.name} ${s.hint ?? ''}`), s.id);
+  }
+  assert.ok(!SHOPS.some((s) => s.side === 'S' && s.x0 < IN_N_OUT.x1 - 0.2 && s.x1 > IN_N_OUT.x0 + 0.2), "the In-N-Out's bay is left to it");
+});
+
+test('H4 the sign tower is 130 ft, the zipline drops from its tower to the wheel, and the fountain is on the walk', () => {
+  assert.ok(Math.abs(PYLON.top - 130 * 0.3048) < 0.1);
+  const run = Math.hypot(FLY.land.x - FLY.x1, FLY.land.y - FLY.deck);
+  assert.ok(Math.abs(run - 1121 * 0.3048) < 25, `the wire is ${run.toFixed(0)} m`);
+  assert.ok(FLY.deck > FLY.land.y + 15);
+  for (const [x, z] of FOUNTAIN) assert.ok(inWalk(x, z), `${x}, ${z}`);
+});
+
+test('H5 both rides take him there and let him off on open ground, without a jump on the way', async () => {
+  const { builders, THREE } = await solidsOf(['heroLinq']);
+  const b = builders.get('hero-linq');
+  const solid = (p) => b.colliders.find((c) => c.isWall && p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ && p.y + 0.3 > c.minY && p.y + 0.3 < c.topY);
+  let t = 0;
+  const step = (dt) => {
+    t += dt;
+    for (const u of b.updaters) u(dt, t, 1);
+  };
+  for (const [id, secs, topM] of [['fly-linq-real', 30, 38], ['high-roller-real', 240, 160]]) {
+    const r = b.rideables.find((x) => x.id === id);
+    const at = r.boardPoint(new THREE.Vector3());
+    assert.ok(!solid(at), `${id}: he can stand where he gets on`);
+    r.onBoard();
+    const p = r.seat(new THREE.Vector3());
+    assert.ok(p.distanceTo(at) < 6, `${id}: it starts where he stands`);
+    const last = p.clone();
+    let top = 0;
+    let time = 0;
+    while (!r.wantsExit() && time < 400) {
+      step(1 / 30);
+      time += 1 / 30;
+      r.seat(p);
+      assert.ok(p.distanceTo(last) < 1.4, `${id}: jumps ${p.distanceTo(last).toFixed(1)} m after ${time.toFixed(1)} s`);
+      last.copy(p);
+      top = Math.max(top, p.y);
+    }
+    assert.ok(time < secs, `${id} takes ${time.toFixed(0)} s`);
+    assert.ok(top > topM - 6 && top < topM + 4, `${id} goes up to ${top.toFixed(1)} m`);
+    const out = r.exitPoint(new THREE.Vector3());
+    r.onExit();
+    assert.ok(out.distanceTo(p) < 8 && !solid(out), `${id}: he steps off at ${out.toArray().map((v) => v.toFixed(1))}, last at ${p.toArray().map((v) => v.toFixed(1))}`);
+  }
+  // what the place costs to draw
+  let vertices = 0;
+  b.root.traverse((o) => (vertices += (o.geometry?.getAttribute('position')?.count ?? 0)));
+  console.log(`hero-linq: ${vertices} vertices`);
+  assert.ok(vertices < 330000, `${vertices} vertices`);
 });

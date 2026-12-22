@@ -106,7 +106,22 @@ async function walk(w) {
   const near = async () => {
     await put(...w.from);
     await until(w.id, 'loaded');
-    await page.waitForTimeout(1500);
+    // its neighbours too (a big hero may take longer than the room itself): the counts below are of the whole page
+    await page.evaluate(() => (window.__settled = 0));
+    await page
+      .waitForFunction(
+        () => {
+          const l = window.__game.world.streaming.loader;
+          const all = l.buildingId() === null && l.wantedIds().every((i) => l.state(i) === 'loaded');
+          if (!all) window.__settled = 0;
+          else window.__settled ||= performance.now();
+          return window.__settled > 0 && performance.now() - window.__settled > 2500;
+        },
+        null,
+        { timeout: 90000, polling: 200 }
+      )
+      .catch(() => {});
+    await page.waitForTimeout(500);
   };
   await near();
   const first = await count();
@@ -127,7 +142,7 @@ async function walk(w) {
       await shoot('3-sitting');
     }
     await page.keyboard.press('KeyF');
-    await soon((id) => document.querySelector(id).open, w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
+    await soon((id) => document.querySelector(id).open, w.opens ? w.opens : w.buy ? '#abc-dialog' : w.eat ? '.food-dialog' : '#casino-dialog');
     const had = await cash();
     if (w.play) {
       if (!(await page.evaluate(() => document.querySelector('#casino-dialog').open))) bad('F did not open a game');
@@ -186,6 +201,7 @@ async function walk(w) {
         console.log(`  ${w.id}: bought for $${had - now}: "${(await page.locator('#abc-dialog .casino-result').innerText()).trim()}"`);
       }
     }
+    if (w.opens && !(await page.evaluate((id) => document.querySelector(id).open, w.opens))) bad(`F did not open ${w.opens}`);
     await shoot('4-using');
     if (await page.evaluate(() => !!document.querySelector('dialog[open]'))) await page.keyboard.press('Escape'); // (with nothing open it is the pause menu)
     await page.waitForTimeout(500);

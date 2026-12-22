@@ -18,6 +18,8 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
+import { DECK, ROOF_ROUNDS } from './heroBlvdPlan.ts';
+import { PROMENADE_ROUNDS } from './heroLinqPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -191,7 +193,11 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
-  plantLife(b, { walkways: offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings), traffic });
+  // and the people on the LINQ Promenade and on BLVD's roof
+  const rounds = [...PROMENADE_ROUNDS.map((r) => ({ ...r, y: 0 })), ...ROOF_ROUNDS.map((points) => ({ points, width: 1.1, y: DECK, density: 17 }))]
+    .map((r, i) => ({ ...r, id: `${tile.id}/round#${i}`, kind: 'plaza' as const, points: [...r.points], flow: 0 as const }))
+    .filter(({ points: [x, z] }) => x >= tile.x0 && x < tile.x1 && z >= tile.z0 && z < tile.z1);
+  plantLife(b, { walkways: [...offLanes(steerClear(life.walkways, solids, life.lanes), life.lanes, crossings), ...rounds], traffic });
   yield 'life';
 }
 

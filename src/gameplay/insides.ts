@@ -60,9 +60,37 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
 ]);
 
+/**
+ * The LINQ's casino: the old covered walk stands a hand behind the shop front at the west end of the Promenade's north side, its doors in the middle of that
+ * front. The room's roof is a little higher than the row's (9 m); the front's parapet hides it from the walk (insideLinq.district.ts closes it over).
+ */
+export const LINQ_CASINO = row('inside-linq-casino', makeTurn({ from: [30.7, -111.5], to: [52.6, -289.7] }), [
+  [26.9, 56.7, -138.8, -117.2, -0.3, 10], // the casino
+  [27.4, 33.1, -117.3, -111.6, -0.3, 4.9], // the covered walk
+  [28.4, 33, -111.7, -110.6, 0.02, 3.95], // the opening in the front
+  [28.4, 33, -110.6, -108.5, -0.3, 3.95, 'solids'],
+]);
+
+/** Brooklyn Bowl: the old hall behind the middle door of its brick front on the Promenade's south side. */
+export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6, -97], to: [287, -294.95] }), [
+  [113.95, 124.05, -97.02, -88.1, -0.3, 5.5], // the hall
+  [117.4, 119.8, -97.95, -96.6, 0.02, 3.95], // the opening in the front
+  [117.4, 119.8, -99.5, -97.95, -0.3, 3.95, 'solids'],
+]);
+
+/** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
+export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
+  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
+  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
+]);
+
 /** Every inside, one a line. */
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
+  LINQ_CASINO,
+  BROOKLYN_BOWL,
+  ABC_BLVD,
 ];

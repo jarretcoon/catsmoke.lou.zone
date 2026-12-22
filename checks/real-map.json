@@ -1,6 +1,23 @@
 {
   "note": "What the true-size map has so far, per place (src/gameplay/parity.ts). The check fails when the whole map has less of anything Lou can use, or more that looks usable and is not. Written by node scripts/real-map-counts.mjs --write.",
   "places": {
+    "inside-abc-blvd": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 28842
+    },
     "inside-abc-miracle-mile": {
       "shops": 1,
       "games": 0,
@@ -35,6 +52,23 @@
       "dead": 0,
       "vertices": 214967
     },
+    "inside-brooklyn-bowl": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 11539
+    },
     "inside-innout-linq": {
       "shops": 1,
       "games": 0,
@@ -51,6 +85,23 @@
       "usable": 2,
       "dead": 0,
       "vertices": 12125
+    },
+    "inside-linq-casino": {
+      "shops": 6,
+      "games": 4,
+      "seats": 3,
+      "stools": 21,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 2,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 27,
+      "dead": 0,
+      "vertices": 48228
     }
   }
 }
