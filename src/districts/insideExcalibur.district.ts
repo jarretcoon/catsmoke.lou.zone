@@ -44,6 +44,10 @@ function casino(b: WorldBuilder): void {
   buildExcaliburCasino(b, { indoors: true, entrance: { side: 'north', at: DOOR_X, width: 8 }, bare: ['east', 'west', 'south', 'north'], guard: { kick: [-32, 441.6] } });
 }
 
+/** The hotel's covered drive runs through the hall (way 567108267, one lane from the north-west to the south-east): z = x + this along its middle. */
+const DRIVE = 509.4;
+const DRIVE_TOP = 4.5;
+
 function hall(b: WorldBuilder): void {
   const stoneMap = stoneBlocks();
   const stone = new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.92 });
@@ -86,10 +90,14 @@ function hall(b: WorldBuilder): void {
   const T = 0.3;
   wall(-34.7, -34.7 + T, 449.9, 462.6 + T);
   wall(-40, -34.7, 462.6, 462.6 + T);
-  wall(-40, -40 + T, 462.6 + T, 471.4);
-  wall(-49.6, -40 + T, 471.1, 471.4); // beside the casino's own wall, which ends at x -49.4
+  wall(-40, -40 + T, 462.6 + T, 466.4);
+  wall(-40, -40 + T, 466.4, 471.4, DRIVE_TOP); // over the drive's way out, which takes the corner with it
+  wall(-49.6, -41.4, 471.1, 471.4); // beside the casino's own wall, which ends at x -49.4
+  wall(-41.4, -40 + T, 471.1, 471.4, DRIVE_TOP);
   wall(-63 - T, -63, 452.6 - T, 471.4);
-  wall(-63, -46 - T, 452.6 - T, 452.6);
+  wall(-63, -59.8, 452.6 - T, 452.6);
+  wall(-59.8, -53.6, 452.6 - T, 452.6, DRIVE_TOP); // over the drive's way in
+  wall(-53.6, -46 - T, 452.6 - T, 452.6);
   wall(-46 - T, -46, 444.3 - T, 452.6);
   wall(-46, -40.3, 444.3 - T, 444.3);
   // timber beams, iron candle wheels, banners between torches, shields over the inner door
@@ -122,13 +130,11 @@ function hall(b: WorldBuilder): void {
   };
   [454.8, 459.2, 463.6, 468].forEach((z, i) => hang(-63, z, Math.PI / 2, i));
   [457, 461.4, 465.8].forEach((z) => torch(-63, z, 1, 0));
-  [-60, -55.5, -51].forEach((x, i) => hang(x, 452.6, 0, i + 1));
-  [-57.75, -53.25].forEach((x) => torch(x, 452.6, 0, 1));
+  hang(-49.6, 452.6, 0, 3);
+  [-61, -52.2].forEach((x) => torch(x, 452.6, 0, 1));
   [452.6, 457.2].forEach((z, i) => hang(-34.7, z, -Math.PI / 2, i));
   torch(-34.7, 455, -1, 0);
-  torch(-40, 466.8, -1, 0);
   hang(-40, 464.6, -Math.PI / 2, 2);
-  hang(-40, 469.2, -Math.PI / 2, 3);
   // two suits of armour at the casino's door
   for (const x of [DOOR_X - 5.2, DOOR_X + 5.2]) {
     b.box(x, 0, 470.1, 1.1, 0.35, 1.1, pale, true);
@@ -219,14 +225,36 @@ function hall(b: WorldBuilder): void {
   usableDoor(GATE.x + D * 1.0, GATE.z - D * 1.0, D, -D, 0, 1.2, 3);
   // a red carpet from the gate to the casino's door
   const red = new THREE.MeshStandardMaterial({ map: makeCarpetTexture('#6a0a12', '#e8b84a', '#2a1a5a'), roughness: 0.9 });
-  red.map!.repeat.set(1, 6);
+  red.map!.repeat.set(1, 3);
   const [ax, az] = across(0, -1);
   const long = Math.hypot(DOOR_X - ax, 469 - az);
-  const runner = new THREE.Mesh(new THREE.PlaneGeometry(3.2, long).rotateX(-Math.PI / 2), red);
-  runner.position.set((DOOR_X + ax) / 2, 0.036, (469 + az) / 2);
-  runner.rotation.y = Math.atan2(DOOR_X - ax, 469 - az);
-  runner.receiveShadow = true;
-  b.add(runner);
+  const [ux, uz] = [(DOOR_X - ax) / long, (469 - az) / long];
+  const heading = Math.atan2(ux, uz);
+  const flat = (w: number, l: number, m: THREE.Material, x: number, z: number, y: number, yaw: number): void => {
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2), m);
+    g.position.set(x, y, z);
+    g.rotation.y = yaw;
+    g.receiveShadow = true;
+    b.add(g);
+  };
+  // it stops either side of the drive (HALF each way), where a crossing of white bars takes over
+  const HALF = 2.7;
+  const at = (ax + DRIVE - az) / (uz - ux); // how far along the carpet the drive's middle is
+  const reach = (HALF + 1.6 * Math.abs(D * (ux + uz))) / (D * (uz - ux));
+  for (const [from, to] of [[0, at - reach], [at + reach, long]]) {
+    flat(3.2, to - from, red, ax + (ux * (from + to)) / 2, az + (uz * (from + to)) / 2, 0.036, heading);
+  }
+  // the drive: dark setts between two pale kerb lines, across the hall and through both arches
+  const [d0, d1] = [-59, -37.4];
+  const setts = new THREE.MeshStandardMaterial({ map: makePaverTexture('#4b4844', '#2c2a28'), roughness: 0.9 });
+  setts.map!.repeat.set(2, 10);
+  const mid = (d0 + d1) / 2;
+  const run = (d1 - d0) / D;
+  flat(HALF * 2, run, setts, mid, mid + DRIVE, 0.034, Math.PI / 4);
+  const white = mat(0xe9e4d6, 0.8);
+  for (const s of [-1, 1]) flat(0.16, run, white, mid + s * D * HALF, mid + DRIVE - s * D * HALF, 0.04, Math.PI / 4);
+  const [kx, kz] = [ax + ux * at, az + uz * at];
+  for (let i = -2; i <= 2; i++) flat(0.5, 3.2, white, kx + i * D, kz - i * D, 0.042, Math.PI / 4);
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
