@@ -242,7 +242,7 @@ export const COUNTERS: readonly Stood[] = [
   { id: 'box-office', phi: 25 * D, r: 71.6, y: Y.l1, w: 9, d: 1, h: 1.1 },
   { id: 'lobby-bar', phi: -20 * D, r: 71.6, y: Y.l1, w: 8, d: 1, h: 1.1 },
   { id: 'store', phi: 34 * D, r: 66.2, y: Y.l2, w: 8, d: 1.1, h: 1.1 },
-  { id: 'atrium-bar', phi: -30.5 * D, r: 67.6, y: Y.l2, w: 9, d: 1.1, h: 1.1 },
+  { id: 'atrium-bar', phi: -30.5 * D, r: 68.4, y: Y.l2, w: 9, d: 1.1, h: 1.1 },
   { id: 'west-bar', phi: -61 * D, r: 60.4, y: Y.l2, w: 9, d: 1, h: 1.1 },
   { id: 'east-bar', phi: 61 * D, r: 60.4, y: Y.l2, w: 9, d: 1, h: 1.1 },
   { id: 'west-200', phi: -60 * D, r: 60.4, y: Y.l4, w: 9, d: 1, h: 1.1 },
