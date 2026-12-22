@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { BAZAAR, CANOPY, CASINO, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
-import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, screen, windows } from './rowKit.ts';
+import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
 
 const BASE_H = 22;
@@ -61,8 +61,8 @@ function* slabs(b: DistrictBuilder, glow: Glow): Generator<string> {
 
   // the west slab's end wall, proud of the tower, with the name running down it and the chip above
   slab(b, x(55), x(58), 14, TOWER_H + 6, z(154), z(172), tan);
-  const down = lettering(b, 'HORSESHOE', 7, 48, { color: '#2a2018', back: '#d9c5a0', down: true, font: 'bold 100px Georgia, serif', day: 0, night: 0.75 });
-  panel(b, down, x(54.9), 45, z(163), 7, 48, WEST);
+  const down = lettering(b, 'HORSESHOE', 7, 42, { color: '#2a2018', back: '#d9c5a0', down: true, font: 'bold 100px Georgia, serif', day: 0, night: 0.75 });
+  panel(b, down, x(54.9), 49, z(163), 7, 42, WEST);
   const art = picture(b, 256, 256, chip, false);
   const badge = lit(b, { map: art, emissiveMap: art, alphaTest: 0.45, roughness: 0.4 }, 0.1, 1);
   panel(b, badge, x(54.9), 76, z(163), 10, 10, WEST);
@@ -78,7 +78,9 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   const dark = std(b, { color: 0x4a4640, roughness: 0.9 });
   const tan = lit(b, { color: 0xcdb892, emissive: 0x8f6c3c, roughness: 0.85 }, 0, 0.5);
   const roof = std(b, { color: 0x8a8478, roughness: 0.95 });
-  openWalls(b, CASINO, ORIGIN, 0, BASE_H, base, 14, 4.4, ROADS);
+  const street = shopfront(b, { pier: '#c9b897', night: '#4a3824', fascia: ['#6b1d24', '#1f2430', '#6b1d24'] });
+  openWalls(b, CASINO, ORIGIN, 0, 5, street, 12, 5, ROADS);
+  openWalls(b, CASINO, ORIGIN, 5, BASE_H, base, 14, 4.25, ROADS);
   openWalls(b, CASINO, ORIGIN, BASE_H, BASE_H + 1.2, tan, 6, 1.2);
   lid(b, local(CASINO, ORIGIN), BASE_H, roof);
   clearSolid(b, CASINO, ORIGIN, 0, BASE_H, ROADS);
@@ -112,18 +114,21 @@ function* front(b: DistrictBuilder, glow: Glow): Generator<string> {
   const art = picture(b, 256, 256, chip, false);
   const badge = lit(b, { map: art, emissiveMap: art, alphaTest: 0.45, roughness: 0.4 }, 0.1, 1);
   // the Grand Bazaar: shop fronts under coloured roofs that glow at night
-  const shop = windows(b, { wall: '#7a6a5a', night: '#4a3522', glass: '#4a6072', room: '#ffdfa6', cols: 3, rows: 1, w: 0.82, h: 0.72 }, 1.15, 0.8);
+  const shop = shopfront(b, { pier: '#a8927a', night: '#3a2a1a', fascia: ['#8e1f5c', '#1d5f70', '#a8641a'] });
   const roofs = [0xc0392b, 0x2e74b8, 0xd99a1e, 0x7b3fa0, 0x1d8f70].map((c) => lit(b, { color: c, emissive: c, roughness: 0.5, metalness: 0.25 }, 0.02, 0.8));
+  const under = std(b, { color: 0x6b5a48, roughness: 0.9 });
   BAZAAR.forEach((ring, i) => {
-    openWalls(b, ring, ORIGIN, 0, 4, shop, 6, 4, ROADS);
+    openWalls(b, ring, ORIGIN, 0, 4, shop, 12, 4, ROADS);
     const pts = local(ring, ORIGIN);
     const eave = inset(pts, -0.7);
     const top = inset(pts, 1.4);
     walls(b, eave, 4, 5.8, roofs[i % roofs.length], 4, 2, top);
+    soffit(b, eave, 4, under);
     lid(b, top, 5.8, roofs[(i + 2) % roofs.length]);
     clearSolid(b, ring, ORIGIN, 0, 4, ROADS, 3);
   });
-  panel(b, lettering(b, 'GRAND BAZAAR SHOPS', 18, 2.2, { color: '#ffffff', back: '#8e1f5c', night: 1.3, day: 0.35 }), x(6), 7, z(104), 18, 2.2, WEST);
+  for (const wz of [98, 110]) slab(b, x(10.1), x(10.4), 5.8, 6.3, z(wz) - 0.15, z(wz) + 0.15, under);
+  panel(b, lettering(b, 'GRAND BAZAAR SHOPS', 13, 1.5, { color: '#ffffff', back: '#8e1f5c', night: 0.55, day: 0.2 }), x(10), 7, z(104), 13, 1.5, WEST);
   yield 'grand bazaar';
 
   // Ole Red on the corner and Giordano's behind it

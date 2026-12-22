@@ -14,6 +14,8 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
+import { atResortFronts, plantSolids, steerClear } from '../world/resortFronts.ts';
+import { PLANTING } from './plantingPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
@@ -26,7 +28,7 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipAcross, curbSpots } from './stripClip.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
-import { blades, crosswalks, curbLamps, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { blades, crosswalks, curbLamps, curbSolids, junctionPaint, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -83,6 +85,7 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
       paths.walkways.push({ id: `${tile.id}/${set.name}#${i}`, kind: 'bridge', points, width: d.w - 1.2, y, density: 9, flow: 0 });
     });
   }
+  paths.walkways = atResortFronts(paths); // the Boulevard's walks, thick at the resort fronts and thin between them
   return paths;
 }
 
@@ -168,7 +171,13 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[]): Genera
   plantStreet(b, spots, blades(roads, near, cx, cz), medianShrubs(roads, keepOut), lamps(roads, cx, cz), [...marked, ...mouths], cx, cz);
   yield 'street';
 
-  plantLife(b, life);
+  // nobody walks through the resort fronts' planting, the lamp posts and signal masts, or the curbs' posts and rails
+  const posts = roads.entities.flatMap((e) => {
+    const at = e.at as [number, number, number] | undefined;
+    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
+  });
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz)];
+  plantLife(b, { ...life, walkways: steerClear(life.walkways, solids, life.lanes) });
   yield 'life';
 }
 

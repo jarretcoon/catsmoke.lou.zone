@@ -2,6 +2,7 @@
 // trees are the Strip's (s1Trees.ts); pines, flower planters and clipped hedges are here. Everything that stands is solid.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { leafBlob } from './leafBlob.ts';
 import { cypressTree, palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
 import { plantTrees } from './s1Trees.ts';
@@ -29,12 +30,33 @@ interface Mats {
   bloom: THREE.Material[];
 }
 
+/** Small leaves, light and dark, to break up the flat faces of a clump seen from a step away. */
+function leafTexture(b: DistrictBuilder): THREE.Texture {
+  const canvas = b.res.canvas(128, 128);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = '#b4bcaa';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 520; i++) {
+    g.fillStyle = ['#ffffff', '#e4ecd4', '#8f9a82', '#6e7a64'][i % 4];
+    g.beginPath();
+    g.ellipse(b.rand() * 128, b.rand() * 128, 4.5, 2.2, b.rand() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 2);
+  return t;
+}
+
 function materials(b: DistrictBuilder): Mats {
+  const leaves = leafTexture(b);
   const std = (color: number, roughness = 0.95) => b.res.material(new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }));
   return {
     bark: std(0x5a3a22),
     pine: [std(0x35603a), std(0x476f38), std(0x55784a)],
-    hedge: [std(0x55843c), std(0x6a9446)],
+    // smooth-lit, unlike the rest: these are the leaf clumps of hedges and shrubs
+    hedge: [0x679c4a, 0x80ae58].map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
     kerb: std(0xcbbca6, 0.8),
     soil: std(0x35552a),
     bloom: [std(0xd94f7e, 0.7), std(0xe8b23a, 0.7), std(0xf2ede2, 0.7)],
@@ -67,7 +89,7 @@ function hedgeInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed:
   put(new THREE.BoxGeometry(0.6, 0.4, 2.05).translate(0, 0.2, 0), m.hedge[0]);
   for (let i = 0; i < 3; i++) {
     const r = 0.34 + (((seed >> i) & 3) * 0.04);
-    put(new THREE.IcosahedronGeometry(r, 0).scale(1.1, 0.85, 1.15).rotateY(seed + i).translate(0, 0.45, (i - 1) * 0.68), m.hedge[(seed + i) % 2]);
+    put(leafBlob(seed + i).scale(r * 1.1, r * 0.85, r * 1.15).rotateY(seed + i).translate(0, 0.45, (i - 1) * 0.68), m.hedge[(seed + i) % 2]);
   }
 }
 
@@ -76,7 +98,7 @@ function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: n
   for (let i = 0; i < 3; i++) {
     const a = seed + i * 2.1;
     const k = i === 0 ? 1 : 0.7;
-    mg.add(new THREE.IcosahedronGeometry(r * k, 0).scale(1, 0.85, 1).rotateY(a).translate(x + (i && Math.cos(a) * r * 0.8), r * k * 0.6, z + (i && Math.sin(a) * r * 0.8)), m.hedge[(seed + i) % 2]);
+    mg.add(leafBlob(seed + i).scale(r * k, r * k * 0.85, r * k).rotateY(a).translate(x + (i && Math.cos(a) * r * 0.8), r * k * 0.6, z + (i && Math.sin(a) * r * 0.8)), m.hedge[(seed + i) % 2]);
   }
 }
 

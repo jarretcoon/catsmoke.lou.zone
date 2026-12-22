@@ -13,12 +13,15 @@
 // Rules for everything under src/streaming/* (plan section 0.2): deterministic, erasable TypeScript only.
 
 import { CORE_RADIUS_M, coreDistricts } from './coreSet.ts';
+import { distanceToBounds } from './tiles.ts';
 import type { CoreRow, CoreSource } from './coreSet.ts';
 
 export interface CoreFirstOptions {
   /** The start point, world metres: where Lou stands when he is let loose (the saved position, or the spawn of a new game). */
   at: { x: number; z: number };
   registry: CoreSource;
+  /** A second point whose ground is built too, wherever the start is (see `?map=real` in src/main.ts). */
+  also?: { x: number; z: number };
   loader: { ensureIds(ids: ReadonlyArray<string>): Promise<void> };
   /** Resolves when the hero district files (`?district=`) have registered their districts; may reject (then there are none to wait for). */
   registered: Promise<unknown>;
@@ -59,6 +62,9 @@ export async function runCoreFirst(o: CoreFirstOptions): Promise<CoreReport> {
     // the hero chunk did not load: the registry holds what it holds (nothing), and the report says so by having no core
   }
   const core = coreDistricts(o.registry, o.at.x, o.at.z, CORE_RADIUS_M);
+  for (const d of o.also ? o.registry.within(o.also.x, o.also.z, 1) : []) {
+    if (!core.some((r) => r.id === d.id)) core.push({ id: d.id, distanceM: distanceToBounds(d.bounds, o.at.x, o.at.z) });
+  }
   const report: CoreReport = { at: { x: o.at.x, z: o.at.z }, radiusM: CORE_RADIUS_M, core, coreMs: 0, skylineMs: null, timedOut: false, failed: null };
 
   // 1. the core

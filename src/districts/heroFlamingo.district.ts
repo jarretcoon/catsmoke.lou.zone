@@ -10,7 +10,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { BACK_ID, CASINO_ID, CASINO_M, FLOORS, FRONT_ID, FRONT_M, LINK_ID, TOWER_ID, TOWER_M } from './heroFlamingoFacts.ts';
-import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Edge, type Pt } from './mandalayHeroKit.ts';
+import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 
 const ID = 'hero-flamingo';
 const SITE = { x0: -6, x1: 216, z0: -280, z1: -58 } as const;
@@ -105,7 +105,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   };
   const glass = mat(b, { map: picture(b, 512, 512, glassPaint(false)), emissiveMap: picture(b, 512, 512, glassPaint(true)), emissive: 0xffffff, roughness: 0.3, metalness: 0.2 }, 0.9, true);
   const cream = mat(b, { color: 0xeadcae, roughness: 0.85, emissive: 0xc05088 }, 0.3, true);
-  const flat = mat(b, { color: 0x8d8474, roughness: 0.95 }, 0, true);
+  const flat = deck(b, 0x9c8f78, true);
   const box = mat(b, { color: 0x4a2c68, roughness: 0.2, metalness: 0.5, emissive: 0x2a1438 }, 0.6, true);
   const yellow = mat(b, { color: 0xe9c768, roughness: 0.8, emissive: 0xb8602c }, 0.45);
   const pink = mat(b, { color: 0xe8609c, roughness: 0.6, emissive: 0xff4f9a }, 0.9);
@@ -142,7 +142,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
         c.put(roof([a, z, out(z), out(a)], top), cream);
       }
     }
-    c.put(roof(ring, TOWER_M), flat);
+    flatRoof(b, c, ring, TOWER_M, flat);
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
     yield `flamingo ${id}`;
   }
@@ -167,7 +167,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
         c.put(scallop, pink, false);
       }
     }
-    c.put(roof(ring, height + (id === FRONT_ID ? 0.05 : 0)), flat);
+    flatRoof(b, c, ring, height + (id === FRONT_ID ? 0.05 : 0), flat);
     standing.push(ring);
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `flamingo ${id}`;
