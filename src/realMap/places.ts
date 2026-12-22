@@ -65,6 +65,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'nyny', lou: [2.5, 1430], face: WEST, car: [6.8, 1430] },
   { id: 'mgm', lou: [-52.5, 1422], face: EAST, car: [-56.8, 1422] },
   { id: 'parkmgm', lou: [3, 1130], face: WEST, car: [6, 1133] },
+  { id: 'showcase', lou: [3, 1240], face: EAST, car: [3, 1233] },
   { id: 'blvd', lou: [1, 1000], face: EAST, car: [5, 1004] },
   { id: 'cosmopolitan', lou: [3, 604], face: -1.81, car: [6, 607] },
   { id: 'paris', lou: [-56, 360], face: 1.75, car: [-56, 365] },

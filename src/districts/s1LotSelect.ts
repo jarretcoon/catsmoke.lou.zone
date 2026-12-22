@@ -1,7 +1,7 @@
 // S1 parking-lot lamps, the choosing half (pure: no three.js). Surface lots in OpenStreetMap carry no lamp nodes, but every Las Vegas lot is lit by a grid of tall poles
 // (a double "cobra" head on a 30 ft pole every 90 to 100 ft), so a lot of at least 600 m2 gets one pole per 30 m of a grid laid on the lot's own bounding box, kept 4 m inside
 // its edge and out of any building. Deterministic: the grid is anchored at the lot's box, the order is the lots' ids.
-import { inRing } from '../world/buildingGen.ts';
+import { inRing, ringsAt } from '../world/buildingGen.ts';
 import type { Area, Ring } from '../world/buildingGen.ts';
 import { S1_EXCLUDE } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -51,6 +51,7 @@ export function lotLampsIn(
   const areas = [...all.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   const solids: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part') for (const p of a.polys) solids.push(p.o);
+  const built = ringsAt(solids);
   const out: Lamp[] = [];
   for (const a of areas) {
     if (a.k !== 'parking' || a.cls !== 'surface') continue;
@@ -71,7 +72,7 @@ export function lotLampsIn(
         for (let gz = z0 + LOT_SPACING_M / 2; gz < z1; gz += LOT_SPACING_M) {
           if (!inRing([gx, gz], p.o) || p.h.some((h) => inRing([gx, gz], h))) continue;
           if (edgeDistance(p.o, gx, gz) < LOT_INSET_M) continue;
-          if (solids.some((s) => inRing([gx, gz], s))) continue;
+          if (built(gx, gz)) continue;
           out.push({ x: gx - origin.x, z: gz - origin.z, yaw });
         }
       }
