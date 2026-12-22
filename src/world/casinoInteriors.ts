@@ -14,6 +14,7 @@ import {
   blackjack,
   buildFx,
   buildPeople,
+  peopleInGroups,
   buildSlots,
   slotBankSpots,
   cameraDome,
@@ -63,6 +64,8 @@ export interface InteriorOptions {
   slotThemes?: number[];
   /** 0..1 how densely free floor gets slot banks (default 1). */
   fill?: number;
+  /** The guests in groups, the far ones with the light figure (interiorKit.ts `peopleInGroups`): for a floor with a great many. */
+  groups?: boolean;
   /** Floor rectangles [minX, maxX, minZ, maxZ] kept clear of auto-placed dressing. */
   keepOut?: Array<[number, number, number, number]>;
   cashier?: boolean;
@@ -734,8 +737,11 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   buildSlots(group, slots, look.seat);
   slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots.filter((p) => !limitSlots.has(p))); // F works at any cabinet
   buildFx(group, fx);
-  buildPeople(group, 'sit', ppl.seated);
-  buildPeople(group, 'stand', ppl.standing);
+  if (io.groups) anim.push(peopleInGroups(group, ppl, 14, 16));
+  else {
+    buildPeople(group, 'sit', ppl.seated);
+    buildPeople(group, 'stand', ppl.standing);
+  }
   if (wheels.length) {
     const g = new THREE.CircleGeometry(0.5, 32);
     g.rotateX(-Math.PI / 2);

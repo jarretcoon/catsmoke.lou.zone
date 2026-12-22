@@ -756,6 +756,42 @@ function fillPeople(batch: CrowdBatch, list: Person[], pose: Pose): void {
   batch.touch(list.length);
 }
 
+/**
+ * Many people in one room, in groups by the square of floor they are on (`size` metres), so that a group out of view is not drawn; a group farther than
+ * `near` metres from the camera has the light figure. Call what it returns once a frame. `into` says where a person is drawn (the group itself when not given).
+ */
+export function peopleInGroups(group: THREE.Group, ppl: { seated: Person[]; standing: Person[] }, size: number, near: number, into: (p: Person) => THREE.Group = () => group): () => void {
+  const cells = new Map<string, { to: THREE.Group; sit: Person[]; stand: Person[] }>();
+  for (const pose of ['sit', 'stand'] as const)
+    for (const p of pose === 'sit' ? ppl.seated : ppl.standing) {
+      const to = into(p);
+      const key = `${to.id}|${Math.floor(p.x / size)}|${Math.floor(p.z / size)}`;
+      let c = cells.get(key);
+      if (!c) cells.set(key, (c = { to, sit: [], stand: [] }));
+      c[pose].push(p);
+    }
+  const list = [...cells.values()].map(({ to, sit, stand }) => {
+    const all = [...sit, ...stand];
+    const [close, far] = [new THREE.Group(), new THREE.Group()];
+    for (const [lod, g] of [[1, close], [2, far]] as const) {
+      buildPeople(g, 'sit', sit, lod);
+      buildPeople(g, 'stand', stand, lod);
+      to.add(g);
+    }
+    const mid = new THREE.Vector3();
+    for (const p of all) mid.add(new THREE.Vector3(p.x, p.y ?? 0, p.z));
+    mid.divideScalar(all.length);
+    const r = near + Math.max(...all.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z)));
+    return { close, far, mid, r2: r * r };
+  });
+  return () => {
+    for (const p of list) {
+      p.close.visible = viewer.cam.distanceToSquared(p.mid) < p.r2;
+      p.far.visible = !p.close.visible;
+    }
+  };
+}
+
 /** `lod`: the body they are drawn with, 1 as everywhere, 2 for people who are only ever seen from afar (humanKit.ts). */
 export function buildPeople(group: THREE.Group, pose: Pose, list: Person[], lod = 1): THREE.InstancedMesh | null {
   if (!list.length) return null;
