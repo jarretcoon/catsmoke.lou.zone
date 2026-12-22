@@ -55,14 +55,15 @@ test('W2 waits at the curb on red, goes when there is time to get over, hurries 
   assert.equal(walkRate([{ from: 20, to: 34, phase: -1, lanes: [] }], 18.9, 1, 1.3, 1.5, 60, 5, signalState), 1);
 });
 
-for (const [name, x, z] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Spring Mountain', 390, -1250]])
+// (seed 11 at the LINQ: slow turners took the whole green of the lane beside them, three times over, and a car stood 233 s)
+for (const [name, x, z, seed = 7, start = 0] of [['Harmon', 0, 700], ['the LINQ', 0, 380], ['Spring Mountain', 390, -1250], ['the LINQ with other cars', 0, 380, 11, 20]])
   test(`W3 five minutes of walkers at ${name}: nobody sets off on the cars' green or is still in the road when it comes, and the cars keep moving`, () => {
     const net = netRound(x, z, 500);
-    const sim = makeSim(net);
+    const sim = makeSim(net, { seed });
     const people = crowd(net, x, z, 260);
     const lit = people.filter((p) => p.roads.some((r) => r.phase >= 0));
     assert.ok(lit.length > 3, `${lit.length} people have a light on their way`);
-    sim.fill(x, z, 0);
+    sim.fill(x, z, start);
     let over = 0;
     let waits = 0;
     let longest = 0;

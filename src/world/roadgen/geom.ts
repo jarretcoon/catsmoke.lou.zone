@@ -60,6 +60,8 @@ export interface Row {
   /** Fractional original-node index (node i = i, halfway to node i+1 = i + 0.5). */
   t: number;
   seg: number;
+  /** How far the road's edges stand out past its own width here (curve.ts). */
+  wide?: number;
 }
 
 /** Rows along a polyline: every original node, plus extra rows so no segment is longer than RIBBON_STEP_M. */
@@ -69,7 +71,7 @@ export function rowsOf(pts: XZ[], step = RIBBON_STEP_M): Row[][] {
   const segs: Row[][] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const len = s[i + 1] - s[i];
-    const n = Math.max(1, Math.ceil(len / step));
+    const n = Math.max(1, Math.ceil(len / step - 1e-6)); // a length of exactly one step stays one, wherever on the map it is
     const rows: Row[] = [];
     for (let k = 0; k <= n; k++) {
       const f = k / n;
