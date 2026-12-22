@@ -19,6 +19,8 @@ export interface Walkers {
   begin(dt: number): void;
   /** Seconds walker `i` is behind their timetable. */
   late(i: number): number;
+  /** Is somebody standing for Lou right now? Then their time runs into `late`, and the lights add nothing to it. */
+  held(i: number): boolean;
   /** Notes where a drawn walker is; returns 0 (walking) to 1 (stopped, turned to Lou). */
   note(i: number, x: number, y: number, z: number, fade: number): number;
   /** End of a frame: the speech bubbles follow. */
@@ -133,6 +135,7 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
       }
     },
     late: (i) => behind[i],
+    held: (i) => hold[i] > 0,
     note(i, x, y, z, fade) {
       const dx = x - viewer.cat.x;
       const dz = z - viewer.cat.z;
