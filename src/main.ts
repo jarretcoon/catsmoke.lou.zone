@@ -1362,8 +1362,7 @@ const PERFORMER_ACT: Record<PerformerKind, { name: string; says: (cut: number) =
 function triggerBeg(): void {
   sfx.playMeow();
   playOneShot(actions.Beg, 1.35);
-  const { x: atX, z: atZ } = catHolder.position;
-  if (isRealMap(location.search) ? Math.hypot(atX - SIGN_X, atZ - SIGN_Z) < 14 : /Welcome to Fabulous/.test(world.getZoneName(atX, atZ))) {
+  if (/Welcome to Fabulous/.test(world.getZoneName(catHolder.position.x, catHolder.position.z))) {
     emit('photo-sign', {});
     if (!S.collectibles.includes('welcome-photo')) {
       S.collectibles.push('welcome-photo');
@@ -1522,6 +1521,18 @@ function nearestRideable(seats = false): Rideable | null {
     if (st && st.d < bestD) best = stoolRideable(st.seat, world);
   }
   return best;
+}
+
+/** The car [G] would take from where Lou stands. On the real-size map, where the traffic runs right along the kerb, a bench at his feet comes before a car farther off. */
+function carInReach(): ReturnType<typeof driving.nearestCar> {
+  const p = catHolder.position;
+  const car = driving.nearestCar(world.trafficVehicles, p);
+  if (!car || !isRealMap(location.search)) return car;
+  const seat = nearestRideable(true);
+  if (!seat?.casual) return car;
+  const at = seat.boardPoint(tmpV).distanceTo(p);
+  const c = 'mesh' in car ? car.mesh.position : car;
+  return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
 }
 
 function nearestDeuceStop() {
@@ -1703,7 +1714,7 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
+    const car = carInReach();
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
@@ -2580,7 +2591,7 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !driving.nearestCar(world.trafficVehicles, catHolder.position)) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
