@@ -549,6 +549,13 @@ export class PlayerDriving {
         }
         continue;
       }
+      if (REAL && c.restore) {
+        // a Deuce he left somewhere on the true-size map: back on its route once he cannot see it any more
+        if (c.mesh.position.distanceTo(catPos) < 340) continue;
+        c.restore(others);
+        this.abandoned.splice(i, 1);
+        continue;
+      }
       const lane = c.homeLane ?? c.laneX;
       if (REAL || !Number.isFinite(lane)) continue;
       // back at the start of its lane, which has to be beyond the draw distance
