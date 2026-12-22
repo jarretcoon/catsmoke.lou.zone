@@ -7,7 +7,7 @@ import { canvasTex, uvTo } from './themedKit';
 import { SignSheet, gateOf, glowDouble, pottedPalm, vcDouble } from './walkinKit';
 
 /*
- * Level 108 of the Strat's tower, 863 feet up in the pod: the lift that goes there, the deck behind its leaning windows with 108 Drinks, 108 Eats, the shop and
+ * Level 108 of the Strat's tower, 855 feet up in the pod: the lift that goes there, the deck behind its leaning windows with 108 Drinks, 108 Eats, the shop and
  * the lounge chairs, and the two rides that leave from it, the SkyJump down a wire to the landing pad and the Big Shot up the mast. From pictures of the present
  * deck: dark wood, blue panels under white tile round the middle, grey ribs, a warm band over the glass.
  *
@@ -223,7 +223,7 @@ export function liftRide(b: WorldBuilder, lift: Lift, cx: number, door: number, 
     },
     wantsExit: () => lift.t >= RIDE,
     boardPrompt: up ? 'Press [G] to take the lift to the observation deck, Level 108' : 'Press [G] to take the lift down to the casino',
-    ridingPrompt: up ? 'Going up. The deck is 863 feet over the Boulevard.' : 'Going down to the casino.',
+    ridingPrompt: up ? 'Going up. The deck is 855 feet over the Boulevard.' : 'Going down to the casino.',
     status: () => `Level ${lift.level}`,
     // from the back corner of the cabin, over his shoulder to the doors and the number over them
     view: (): RideView => ({ yaw: Math.PI - 0.42, pitch: 0.04, dist: 1.6, free: true, rigid: true, fov: 74 }),
@@ -477,7 +477,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
       exitPoint: (o) => o.set(at(a, 22.3)[0], 0.05, at(a, 22.3)[1]),
       canBoard: () => ({ ok: true }),
       boardPrompt: 'Press [G] to sit on the window ledge and look down',
-      ridingPrompt: 'The Boulevard, 863 feet under his paws.',
+      ridingPrompt: 'The Boulevard, 855 feet under his paws.',
       boardMessage: 'Do not look down. He looks down.',
       stateText: 'Looking Down',
       view: (): RideView => ({ yaw: out(a) + Math.PI, pitch: 0.52, dist: 2.3, free: true, fov: 70 }),
