@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { Foliage, foliageMaterial } from './foliage.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
@@ -133,13 +134,8 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   rock.mesh(b, solid(b, 0x8a7d68, 0.95), true);
   yield 'rock';
 
-  const dark = new Pile();
-  const light = new Pile();
-  const tree = (x: number, y: number, z: number, i: number) => {
-    const h = 6 + b.rand() * 5;
-    const g = new THREE.ConeGeometry(h * 0.3, h, 7);
-    (i % 3 ? dark : light).add(g, x, y + h * 0.4, z);
-  };
+  const pines = new Foliage();
+  const tree = (x: number, y: number, z: number, i: number) => pines.pine(x, y - 0.3, z, 6 + b.rand() * 5, i);
   let i = 0;
   for (const [x, z, r, h] of peaks) {
     for (let n = 0; n < r * 2.4; n++, i++) {
@@ -151,8 +147,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   }
   // the thicket along the street
   for (let z = -1322; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
-  dark.mesh(b, solid(b, 0x2f4a2a, 0.95), true);
-  light.mesh(b, solid(b, 0x49683a, 0.95), true);
+  b.add(pines.mesh(foliageMaterial(b))!);
 
   // water down the lake side of the two tall peaks
   const water = new Pile();
