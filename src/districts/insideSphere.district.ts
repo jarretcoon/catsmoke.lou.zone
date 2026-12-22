@@ -18,7 +18,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     origin: { x: CX, z: CZ },
     near: { loadM: 45, keepM: 90 },
     version: 1,
-    estimate: { vertices: 325000, geometryMB: 17, canvasMB: 14 },
+    estimate: { vertices: 252000, geometryMB: 8.8, canvasMB: 19 },
     build: (b) => buildInside(b, CX, CZ, R.y(CX, CZ)),
   });
   return [ID];

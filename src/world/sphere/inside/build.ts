@@ -238,22 +238,35 @@ export function* buildInside(b: DistrictBuilder, cx: number, cz: number, y0: num
 
   // ---- while Lou is deep inside, the rest of the city is not drawn
   const hidden = new Set<THREE.Object3D>();
+  /** What came while the city was away: never drawn yet. It comes back a piece a frame, the nearest first, or the game would stand still while the card takes it all. */
+  let fresh: THREE.Object3D[] = [];
+  let gone = false;
+  const middle = new THREE.Vector3();
+  const farTo = (o: THREE.Object3D): number => middle.setFromMatrixPosition(o.matrixWorld).distanceToSquared(viewer.cat);
   const city = (away: boolean): void => {
     if (!away) {
-      for (const o of hidden) o.visible = true;
-      hidden.clear();
+      if (gone) {
+        gone = false;
+        for (const o of hidden) if (!fresh.includes(o)) o.visible = true;
+        fresh = fresh.filter((o) => o.parent).sort((p, q) => farTo(q) - farTo(p));
+      }
+      const next = fresh.pop();
+      if (next) next.visible = true;
+      else hidden.clear();
       return;
     }
     for (const o of b.hostScene.children)
       if (o.visible && o !== b.mount && o.name.startsWith('district:')) {
         o.visible = false;
+        if (gone) fresh.push(o);
         hidden.add(o);
       }
+    gone = true;
   };
   b.res.onDispose(() => {
     sphereInside.open = false;
     viewer.belt.set(0, 0, 0);
-    city(false);
+    for (const o of hidden) o.visible = true;
     map.dispose();
     show.dispose();
   });
