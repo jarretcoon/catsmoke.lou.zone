@@ -97,6 +97,30 @@ export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
 ]);
 
+/** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
+export const PALAZZO = row('inside-palazzo', makeTurn({ from: [21, -337.7], to: [326.6, -987] }), [
+  [20.95, 47.7, -390.7, -317.3, -0.3, 9.9],
+  [47.6, 54.4, -341.8, -333.6, -0.3, 5.8],
+  [19, 21.1, -340, -335.4, 0.02, 4.4],
+  [16, 21.1, -340, -335.4, -0.3, 4.4, 'solids'],
+]);
+
+/** Encore: the casino and the Esplanade, eight metres behind the narrow west-facing front at the head of the drive it shares with the Wynn. */
+export const ENCORE = row('inside-encore', makeTurn({ from: [25.4, -510], to: [677.6, -1488.6] }), [
+  [25.35, 57.2, -546.7, -499.3, -0.3, 10.9],
+  [17.6, 25.4, -514.2, -505.8, -0.3, 9.3],
+  [35.9, 44.1, -554, -546.5, -0.3, 5.8],
+  [49.5, 56.8, -499.5, -492.7, -0.3, 5.8],
+  [16.6, 17.7, -513.8, -506.2, 0.02, 5.6],
+]);
+
+/** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */
+export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
+  [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
+  [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
+  [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
+]);
+
 /** Every inside, one a line. */
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
@@ -106,4 +130,7 @@ export const INSIDES: readonly InsideRow[] = [
   FORUM_SHOPS,
   VENETIAN,
   WYNN,
+  PALAZZO,
+  ENCORE,
+  TREASURE_ISLAND,
 ];

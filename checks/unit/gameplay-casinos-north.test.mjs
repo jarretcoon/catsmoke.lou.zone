@@ -20,6 +20,9 @@ const STANDS_IN = {
   // (the Doge's Palace, 26 m, stands in front of the outline; the last bit is the end of the canal's arm, which the lobby closes over)
   'inside-venetian': { of: ['relation/7770314', [193.5, 206.9, -842, -753], [206.8, 214.4, -778.5, -769.8]], roof: 13, front: [1, 2, 3], raised: [0] },
   'inside-wynn': { of: ['way/111322055', 'way/135291730', 'way/27910891'], roof: 17, front: [3] },
+  'inside-palazzo': { of: ['way/180584269'], roof: 18, front: [2] },
+  'inside-encore': { of: ['way/135291730', 'way/27910891'], roof: 17, front: [4] },
+  'inside-ti': { of: ['way/33959894'], roof: 15, front: [1] },
 };
 
 const areas = new Map();
