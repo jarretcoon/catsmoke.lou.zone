@@ -8,7 +8,7 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
-import { isRealMap, nearestPlace } from './realMap/places.ts';
+import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -115,6 +115,17 @@ const heatBar = $('heat-bar');
 const titleScreen = $('title-screen');
 const btnContinue = $<HTMLButtonElement>('btn-continue');
 const btnNewGame = $<HTMLButtonElement>('btn-new-game');
+const otherMap = mapSwitch(location.search, window.matchMedia('(pointer: coarse)').matches);
+if (otherMap) {
+  for (const row of document.querySelectorAll<HTMLElement>('[data-map-switch]')) {
+    const link = row.querySelector('a')!;
+    link.href = otherMap.href;
+    link.textContent = otherMap.label;
+    const note = row.querySelector<HTMLElement>('span:not(.setting-name)');
+    if (note) note.textContent = otherMap.note;
+    row.hidden = false;
+  }
+}
 const titleSaveInfo = $('title-save-info');
 const titleLoading = $('title-loading');
 const btnPuff = $<HTMLButtonElement>('btn-puff');
