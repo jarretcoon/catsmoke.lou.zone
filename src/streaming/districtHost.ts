@@ -119,6 +119,9 @@ export interface DistrictPrepRow {
   /** Resumptions of the district's own build, and the time in them. */
   buildSteps: number;
   buildMs: number;
+  /** The longest one of them, and the name it yielded ('end' for the work after the last): what the game stood still for. */
+  longestStepMs: number;
+  longestStep: string;
   /** Textures sent to the GPU before it appeared, and the time that took. */
   textures: number;
   uploadMs: number;
@@ -188,7 +191,7 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 }
 
 const LOG_ROWS = 256;
-const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
+const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, longestStepMs: 0, longestStep: '', textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
 const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
 
@@ -313,7 +316,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   };
 
   /** One resumption of the build alone (no uploads, no compile): what the detached purity builds run. */
-  const buildStep = (gen: Generator<unknown, void, void>): boolean => withRandom(draw, () => gen.next().done === true);
+  const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => gen.next());
 
   const free = (b: DistrictBuilder): void => {
     const p = preps.get(b);
@@ -339,14 +342,18 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       if (!p) preps.set(b, (p = { phase: 'build', queue: [], cancelled: false, linked: false, startedAt: 0, row: emptyRow(b.def.id), firstAt: realNow() }));
       if (p.phase === 'build') {
         const t0 = realNow();
-        const done = buildStep(gen);
+        const at = buildStep(gen);
         const took = realNow() - t0;
+        if (took > p.row.longestStepMs) {
+          p.row.longestStepMs = took;
+          p.row.longestStep = at.done ? 'end' : String(at.value);
+        }
         prep.buildSteps++;
         prep.buildMs += took;
         if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
         p.row.buildSteps++;
         p.row.buildMs += took;
-        if (!done) return false;
+        if (!at.done) return false;
         p.phase = 'people';
       }
       if (p.phase === 'people') {
@@ -483,7 +490,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       const b = api.open(def);
       try {
         const gen = def.build(b);
-        while (!buildStep(gen)) {
+        while (!buildStep(gen).done) {
           // every step of the build, back to back (no uploads, no compile: nothing is shown)
         }
         b.assertSupported();
