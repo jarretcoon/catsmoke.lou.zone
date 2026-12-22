@@ -6,6 +6,7 @@ import { Train } from '../../src/realMap/rail.ts';
 import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, RAIL_OPENINGS, SCREEN } from '../../src/realMap/railLines.ts';
 import { splitSolid } from '../../src/gameplay/carve.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
+import { eachDrawnPoint } from './lib/drawn.mjs';
 
 test('a train calls at every stop in turn, without a jump and without racing past', () => {
   for (const line of RAIL_LINES) for (const t of line.tracks) {
@@ -77,20 +78,17 @@ const HALLS = RAIL_OPENINGS.flatMap((o) => o.rooms);
 
 /** Everything drawn (not only what is solid) that a train would run through or that stands on a platform, one line for each mesh. */
 function drawnInTheWay(out, line, ours) {
-  const { THREE } = out;
   const cells = new Set();
-  const box = [Infinity, -Infinity, Infinity, -Infinity];
+  const box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity, y0: line.height - 0.4, y1: line.height + 3.4 };
   for (const { track } of line.tracks) for (let s = 0; s <= track.length; s += 0.5) {
     const p = track.at(s);
     for (let a = -5; a <= 5; a++) for (let c = -5; c <= 5; c++) cells.add(Math.floor(p.x + a) * 100000 + Math.floor(p.z + c));
-    box[0] = Math.min(box[0], p.x - 5); box[1] = Math.max(box[1], p.x + 5); box[2] = Math.min(box[2], p.z - 5); box[3] = Math.max(box[3], p.z + 5);
+    box.x0 = Math.min(box.x0, p.x - 5); box.x1 = Math.max(box.x1, p.x + 5); box.z0 = Math.min(box.z0, p.z - 5); box.z1 = Math.max(box.z1, p.z + 5);
   }
   const found = new Map();
-  const v = [0, 1, 2].map(() => new THREE.Vector3());
-  const m = new THREE.Matrix4();
-  const at = new THREE.Matrix4();
-  const point = (id, own, x, y, z, what) => {
-    if (y < line.height + (own ? 0.02 : -0.35) || y > line.height + 3.4 || !cells.has(Math.floor(x) * 100000 + Math.floor(z))) return;
+  eachDrawnPoint(out, box, ({ id, x, y, z, what }) => {
+    const own = ours(id);
+    if (id === `${line.id}-trains` || y < line.height + (own ? 0.02 : -0.35) || !cells.has(Math.floor(x) * 100000 + Math.floor(z))) return;
     if (!own && HALLS.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && y >= r.y0 && y <= r.y1)) return;
     for (const t of line.tracks) {
       const { s, d } = t.track.nearest(x, z);
@@ -100,34 +98,7 @@ function drawnInTheWay(out, line, ours) {
       const onIt = !own && d >= CAR.half && d < PLATFORM.to && y > line.height + FLOOR_UP + 0.1 && y < line.height + FLOOR_UP + 2.6 && t.calls.some((c) => c.side === side && Math.abs(c.s - s) < PLATFORM_HALF);
       if ((d < CAR.half || onIt) && !found.has(`${id} ${what}`)) found.set(`${id} ${what}`, `${id}, ${what}, ${onIt ? 'on a platform of' : 'in the way of'} the ${t.name} at ${[x, y, z].map((q) => q.toFixed(1))}, ${s.toFixed(0)} m along`);
     }
-  };
-  for (const [id, b] of out.builders) {
-    if (id === `${line.id}-trains`) continue;
-    b.root.updateMatrixWorld(true);
-    b.root.traverse((o) => {
-      const pos = o.isMesh && o.geometry.getAttribute('position');
-      if (!pos) return;
-      const index = o.geometry.index;
-      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-      for (let i = 0; i < (o.isInstancedMesh ? o.count : 1); i++) {
-        m.copy(o.matrixWorld);
-        if (o.isInstancedMesh) { o.getMatrixAt(i, at); m.multiply(at); }
-        const { center: c, radius: r } = o.geometry.boundingSphere.clone().applyMatrix4(m);
-        if (c.x + r < box[0] || c.x - r > box[1] || c.z + r < box[2] || c.z - r > box[3] || c.y + r < line.height - 0.4) continue;
-        for (let t = 0; t < (index ? index.count : pos.count); t += 3) {
-          for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(m);
-          const [a, e, f] = v;
-          if (Math.max(a.y, e.y, f.y) < line.height - 0.4 || Math.min(a.y, e.y, f.y) > line.height + 3.4 || Math.max(a.x, e.x, f.x) < box[0] || Math.min(a.x, e.x, f.x) > box[1] || Math.max(a.z, e.z, f.z) < box[2] || Math.min(a.z, e.z, f.z) > box[3]) continue;
-          const n = Math.max(1, Math.min(300, Math.ceil(Math.max(a.distanceTo(e), e.distanceTo(f), f.distanceTo(a)) / 0.3)));
-          for (let g = 0; g <= n; g++) for (let h = 0; h <= n - g; h++) {
-            const [w1, w2] = [g / n, h / n];
-            const w0 = 1 - w1 - w2;
-            point(id, ours(id), a.x * w0 + e.x * w1 + f.x * w2, a.y * w0 + e.y * w1 + f.y * w2, a.z * w0 + e.z * w1 + f.z * w2, o.name || o.material?.name || o.material?.color?.getHexString() || 'a mesh');
-          }
-        }
-      }
-    });
-  }
+  });
   return [...found.values()];
 }
 
