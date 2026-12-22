@@ -181,6 +181,19 @@ Object.assign(CATALOGS, {
       food('fbb-nuts', 'Warm Nuts', 'Tips ×1.15 for 2 min.', 12, 1.15, 1, 120, '🥜'),
     ],
   },
+  // ---------------------------------------------------------------- Treasure Island's lobby
+  'ti-pizza': {
+    title: 'The Slice Window',
+    sub: 'Pizza by the slice, from the wall',
+    greeting: 'Plain, pepperoni, or one of each?',
+    bye: 'Napkins are free',
+    items: [
+      food('tip-plain', 'Cheese Slice', 'Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🍕'),
+      food('tip-pepperoni', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('tip-knots', 'Garlic Knots', 'A little faster for 90 s.', 8, 1.1, 1.1, 90, '🧄'),
+      drink('tip-lemon', 'Lemonade (no booze)', 'Cold. 🍹 for 30 s.', 6, 30),
+    ],
+  },
   // ---------------------------------------------------------------- the hall to the Flamingo's garden
   'flamingo-gifts': {
     title: 'Flamingo Gifts',

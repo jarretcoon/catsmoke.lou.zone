@@ -283,7 +283,7 @@ export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], 
 export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
   [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
-  [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
+  [-112, -76, -417, -391.5, -0.3, 8.7], // the front lobby, behind the old north door
 ]);
 
 /**
