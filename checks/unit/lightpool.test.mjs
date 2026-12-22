@@ -288,3 +288,46 @@ test('the pool\'s lights get distinct ids', () => {
   const ids = new Set(poolLights(scene).map((l) => l.uuid));
   assert.equal(ids.size, 48);
 });
+
+// A district's spotlight (the Welcome sign's) went into the scene with its district and out again with it, and three.js builds every shader again
+// when the number of lights changes: unloading it froze the game for 12 s on the way north.
+const spotAnchor = (x, y, z) => {
+  const light = new THREE.SpotLight(0xfff2d8, 6, 14, 0.42, 0.55, 1.3);
+  light.position.set(x, y, z);
+  light.target.position.set(x, y + 3, z - 3);
+  return { light, day: 0, night: 6 };
+};
+const spotsIn = (scene) => scene.children.filter((o) => o.isSpotLight);
+
+test('the number of spot lights in the scene is the same with a district\'s spot and without it, and the spot lights what it aims at', () => {
+  const scene = new THREE.Scene();
+  const anchors = [anchor(0, 5, -20)];
+  const pool = createLightPool(scene, anchors, 3);
+  assert.equal(spotsIn(scene).length, 1, 'there before any district has one');
+  const [real] = spotsIn(scene);
+  settle(pool, [camAt(0, 2, 0)]);
+  assert.equal(real.intensity, 0);
+  anchors.push(spotAnchor(1, 0.25, -8));
+  settle(pool, [camAt(0, 2, 0)], 0.3);
+  assert.equal(spotsIn(scene).length, 1);
+  assert.equal(real.intensity, 6);
+  assert.deepEqual(real.position.toArray(), [1, 0.25, -8]);
+  assert.deepEqual(real.target.position.toArray(), [1, 3.25, -11]);
+  assert.ok(real.target.parent === scene, 'the renderer places the target');
+  assert.equal(real.angle, 0.42);
+  assert.equal(real.distance, 14);
+  anchors.pop(); // the district is unloaded
+  pool.rebind();
+  settle(pool, [camAt(0, 2, 0)], 0.1);
+  assert.equal(spotsIn(scene).length, 1);
+  assert.equal(real.intensity, 0);
+});
+
+test('a spot the world itself put in the scene is left alone', () => {
+  const scene = new THREE.Scene();
+  const mine = spotAnchor(0, 0.25, -8);
+  scene.add(mine.light);
+  const pool = createLightPool(scene, [mine], 3);
+  settle(pool, [camAt(0, 2, 0)]);
+  assert.equal(spotsIn(scene).find((l) => l !== mine.light).intensity, 0);
+});

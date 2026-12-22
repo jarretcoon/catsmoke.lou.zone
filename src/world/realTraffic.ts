@@ -123,6 +123,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       col.setHex(hex);
       rgb.set([col.r, col.g, col.b], c * 3);
       const f = makeFarCar(farKindShared(k, hex), hex, src);
+      f.look = k; // the close-up body it gets near Lou (nearCarDetail.ts)
       f.hidden = true;
       far.push(f);
     }
