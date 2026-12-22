@@ -153,12 +153,12 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 
   // the tall leaning sign at the corner of the Boulevard
   const slab = new Pile();
-  slab.add(new THREE.BoxGeometry(2.2, 27, 7), -70, y0 + 13.4, 1232, 0, 0, 0.07);
+  slab.add(new THREE.BoxGeometry(2.2, 27, 7), -61, y0 + 13.4, 1204, 0, 0, 0.07);
   slab.mesh(b, solid(b, 0x3c4036, 0.6, 0.3), true);
-  footprintColliders(b, rect(-70, 1232, 4.4, 7), y0, y0 + 4, 3);
+  footprintColliders(b, rect(-61, 1204, 4.4, 7), y0, y0 + 4, 3);
   for (const s of [1, -1])
     board(
-      b, 6.4, 20, -70 - 0.07 * 3 + s * 1.16, y0 + 16.4, 1232, s * east, 14,
+      b, 6.4, 20, -61 - 0.07 * 3 + s * 1.16, y0 + 16.4, 1204, s * east, 14,
       (c, w, h) => {
         c.fillStyle = '#2f342b';
         c.fillRect(0, 0, w, h);
