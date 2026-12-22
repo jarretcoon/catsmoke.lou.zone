@@ -725,6 +725,7 @@ function* golden(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   poles.build(b, k.dark);
   boards(k.signs, k.screens);
+  b.building(0, 0, 60, 116, '#8fa6c4', 'Casino Royale');
   yield* k.signs.build(0.3, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   yield* k.street.build(0.03, 0.85, { roughness: 0.35, metalness: 0.05 });
   kits.delete(b);

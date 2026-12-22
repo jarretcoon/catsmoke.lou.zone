@@ -690,6 +690,7 @@ function* fronts(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'corner';
 
   boards(s, k.screens);
+  for (const [z0, z1, name] of [[1115, 1186, 'Showcase Mall'], [1186, 1224, 'Hard Rock Cafe'], [1224, 1262, 'Coca-Cola Store'], [1262, 1296, "M&M'S World"], [1296, 1384, undefined]] as const) b.building(38 - ORIGIN.x, (z0 + z1) / 2 - ORIGIN.z, 56, z1 - z0, '#c9c2b4', name);
   // two draws for every sign and window on the block
   yield* s.build(0.32, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   yield* k.street.build(0.04, 0.85, { roughness: 0.25, metalness: 0.1 });
