@@ -43,7 +43,7 @@ export interface CigPickup {
   stolenCooldown: number;
 }
 
-export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling';
+export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling' | 'talk';
 export interface ShopSpot {
   kind: ShopKind;
   position: THREE.Vector3;
@@ -57,6 +57,8 @@ export interface ShopSpot {
   end?: THREE.Vector3;
   /** A gaming table that answers F with a menu (a private poker game): it works for a table that looks usable. */
   gaming?: boolean;
+  /** 'talk': somebody to talk to; what they say this time. */
+  say?: () => string;
 }
 
 export interface Zone {
@@ -103,12 +105,16 @@ export const viewer = {
   zone: '',
   /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */
   catVel: new THREE.Vector3(),
+  /** A moving stair under him: what it adds to his speed (m/s); its district sets it every frame. */
+  belt: new THREE.Vector3(),
   /** Lou is bowling things over this frame (a pounce, or a ragdoll at speed): the street crowd can be knocked down. */
   pounce: false,
   /** How full the street crowd is kept, 0-1 (the graphics level sets it: Low and Medium field fewer people, graphicsTiers.ts). */
   crowdScale: 1,
   /** The car the player is driving (`on` false on foot), for the street crowd to dodge, flinch from and be hit by. */
   car: { on: false, x: 0, y: 0, z: 0, yaw: 0, speed: 0, hl: 2.4, hw: 1.0 },
+  /** Lou is a passenger (the Deuce, a cab, the monorail …): the road traffic does not take him for somebody standing in the road. */
+  riding: false,
   /** Loud things main queues for the street crowd to flinch from and look at (it empties the queue each frame). */
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
@@ -129,7 +135,7 @@ export const viewer = {
 };
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. The smallest zone at a spot wins, so a room whose name has none of the words in the first line (a bar, a poker room, a mall) has to be named here too. */
-export const INDOOR_ZONE = /Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Shark Reef (?!Aquarium)|Garden Arena •/;
+export const INDOOR_ZONE = /Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Sphere (?:Bowl|Gallery)|Shark Reef (?!Aquarium)|Garden Arena •/;
 
 /** Shared state every district writes into while the world is assembled. */
 /** The zone name where no zone matches (a streamed district's meta is only asked when this comes back). */

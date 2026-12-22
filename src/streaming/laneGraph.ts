@@ -63,6 +63,8 @@ export interface Lane {
   density: number;
   /** Cars an hour at the busiest hour: how big the road is (paths.ts PEAK_FLOW), which decides who gives way. */
   rank: number;
+  /** Las Vegas Boulevard: the Deuce's road. */
+  main: boolean;
   right: Lane | null;
   left: Lane | null;
   segs: Seg[];
@@ -105,6 +107,9 @@ export interface Seg {
   len: number;
   /** The most a car does here, m/s: the road's own speed, less in a tight curve. */
   speed: number;
+  /** Past this many metres the tight part of it lies behind, and `ease` is the most it does. */
+  eased: number;
+  ease: number;
   width: number;
   rank: number;
   /** Cars per 100 m at the busiest hour. */
@@ -171,7 +176,7 @@ export const CLASH_M = 2.35;
 const MAX_TRIM = 24;
 const MAX_FORK = 48;
 /** Comfortable cornering, m/s². */
-const CORNER = 2.4;
+const CORNER = 2.8;
 
 const cumOf = (p: ArrayLike<number>): number[] => {
   const c = [0];
@@ -210,6 +215,7 @@ export function along(p: ArrayLike<number>, cum: ArrayLike<number>, s: number, o
 const spot = (): Spot => ({ x: 0, z: 0, dx: 1, dz: 0, i: 0 });
 const at = (l: { pts: ArrayLike<number>; cum: ArrayLike<number> }, s: number): Spot => along(l.pts, l.cum, s, spot());
 
+const MAIN_ROAD = /Las Vegas (Boulevard|Blvd)/;
 const LANE_ID = /^way\/(-?\d+)(.*)\/lane([+-])(\d+)$/;
 
 function readLane(l: GraphLane): Lane {
@@ -229,6 +235,7 @@ function readLane(l: GraphLane): Lane {
     y: l.y,
     density: l.density,
     rank: Math.round((l.density * l.speed * 36) / 10) * 10,
+    main: false,
     right: null,
     left: null,
     segs: [],
@@ -257,7 +264,7 @@ function makeSeg(id: string, tile: string, pts: number[], ys: number[], lane: La
     maxZ = Math.max(maxZ, pts[i + 1]);
   }
   return {
-    id, lane, o, link, inner: false, turn: 0, pts: Float64Array.from(pts), cum: Float64Array.from(cum), ys: Float64Array.from(ys), len: cum[cum.length - 1], speed: like.speed, width: like.width, rank: like.rank,
+    id, lane, o, link, inner: false, turn: 0, pts: Float64Array.from(pts), cum: Float64Array.from(cum), ys: Float64Array.from(ys), len: cum[cum.length - 1], speed: like.speed, eased: Infinity, ease: like.speed, width: like.width, rank: like.rank,
     density: like.density, next: [], prev: [], conflicts: [], past: [], forks: [], forkTo: [], joins: [], joinAt: [], hold: 0.4, clear: 0, closed: false, turns: false, lights: [], feet: [], phase: -1, yields: false, alive: true, tile, minX, maxX, minZ, maxZ,
     rear: -1, front: -1, held: 0, over: 0, inbound: 0, claim: -1, mark: 0, seen: 0, count: 0, roll: 0, ob: -1,
   };
@@ -324,7 +331,19 @@ function cornerSpeed(pts: ArrayLike<number>, top: number): number {
     if (bend < 0.02) continue;
     v = Math.min(v, Math.sqrt((CORNER * (la + lb)) / 2 / bend));
   }
-  return Math.max(2.6, v);
+  return Math.max(3.8, v);
+}
+
+/** A long way through a junction with one tight spot near its start is slow only there, not to its end. */
+function easeOut(s: Seg, top: number): void {
+  if (s.len < 20 || s.speed > 5) return;
+  for (let i = 4; i + 3 < s.pts.length && s.cum[i / 2] < s.len - 8; i += 2) {
+    const v = cornerSpeed(s.pts.subarray(i - 2), top);
+    if (v < s.speed + 1.2) continue;
+    s.eased = s.cum[i / 2];
+    s.ease = v;
+    return;
+  }
 }
 
 interface End {
@@ -421,6 +440,9 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
   return arms.filter((a) => a.ins.length || a.outs.length);
 }
 
+/** A turn sharper than this, in degrees, goes back the way it came. */
+const BACK = 125;
+
 const reachOf = (a: Arm): number => {
   let r = 0;
   for (const e of a.ins) r = Math.max(r, Math.abs(e.off) + e.lane.width / 2);
@@ -488,7 +510,11 @@ function movesFrom(a: Arm, arms: readonly Arm[]): Move[] {
   if (!ahead && opts.length === 1 && arms.length === 2) ahead = opts[0]; // a road that bends into the next one
   const mid = ahead ? ahead.th : 0;
   const rights = opts.filter((o) => o !== ahead && o.th > mid);
-  const lefts = opts.filter((o) => o !== ahead && o.th <= mid);
+  // the left lanes of a hotel's drive (a road with no name), where its two halves part a car's length before the big road: left means there, not back in round the end of the divider
+  const inside = ahead !== null && !!ahead.b.outs.length && ahead.b.outs.every((e) => e.lane.len - e.s < 45);
+  const painted = !a.way.tags.name && a.way.tags.oneway === 'yes' && /left/.test(a.way.tags['turn:lanes'] ?? '');
+  const back = (o: { b: Arm; th: number }): boolean => o.th < -BACK && inside && painted && o.b.way.tags.oneway === 'yes';
+  const lefts = opts.filter((o) => o !== ahead && o.th <= mid && !back(o));
   const oneway = a.way.tags.oneway === 'yes';
   const tag = oneway ? a.way.tags['turn:lanes'] : undefined;
   const tags = tag ? tag.split('|') : [];
@@ -675,6 +701,8 @@ function chainRuns(lanes: Lane[], runs: ReadonlyMap<string, Lane[]>, byWay: Map<
 export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, void> {
   const [x0, z0, x1, z1] = input.box;
   let lanes = input.lanes.map(readLane);
+  const main = new Set(input.ways.filter((w) => w.k === 'road' && MAIN_ROAD.test(w.tags.name ?? '')).map((w) => w.id));
+  for (const l of lanes) l.main = main.has(l.way);
   const byWay = new Map<number, Lane[]>();
   const runs = new Map<string, Lane[]>();
   for (const l of lanes) {
@@ -1054,6 +1082,7 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands
   const s = makeSeg(`${a.id}>${b.id}`, tile, pts, c ? c.ys : cum.map((v) => ya + ((yb - ya) * v) / (len || 1)), null, 0, true, a.lane!);
   s.turn = turn;
   s.speed = cornerSpeed(pts, Math.min(a.speed, b.speed) < 7 && s.turn === 0 ? Math.max(a.speed, 4) : a.lane!.speed);
+  easeOut(s, a.lane!.speed);
   s.next.push(b);
   s.prev.push(a);
   a.next.push(s);

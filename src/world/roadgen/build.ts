@@ -1,13 +1,16 @@
 // buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
-import { arcLengths, atT, clipPolyline, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
+import { buildCorners } from './corners.ts';
+import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
+import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
 import { signalPhases } from './signals.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
-import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, XZ } from './types.ts';
+import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
+import { pavedNear } from './paved.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -47,6 +50,50 @@ export function gather(sets: BuildInput['sets']): { ways: ChunkWay[]; feats: Chu
 
 const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+const halfWidth = (net: Net) => (w: ChunkWay): number => (specsOf(w, primOf(w, net), net)[0]?.width ?? 0) / 2;
+
+/**
+ * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail,
+ * freeways, service drives (parking lots) and anything that climbs or dips stay as mapped: freeway curves are drawn finely already
+ * and grades are worked from them; a parking aisle's corner is not worth its triangles.
+ */
+export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
+  const halfOf = halfWidth(net);
+  const carried = carriedOn(net.ways, halfOf);
+  return (w, rect) => {
+    if (w.k !== 'road' || /^(motorway|trunk|service)/.test(w.cls) || isUnderground(w) || heightsOf(net, w).some((h) => Math.abs(h) > 0.05)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
+    const ends: Ends = carried.get(w.id) ?? { half: halfOf(w) };
+    // a bend is rounded where this road has the node to itself, or shares it only with the one way that carries it on; a signal, stop or
+    // crossing holds its node, because what stands there is placed from the map's own point
+    const n = w.pts.length;
+    const held = (i: number): boolean => !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1);
+    return clipCurve(rounded(w.pts, ends, held), rect, w.pts);
+  };
+}
+
+/**
+ * The pavement as thick lines, [ax, az, bx, bz, half width] in world metres: every road on the ground, car park aisles too, from the same centre
+ * lines and widths the surface is swept from, without building it. For what stands near a road this district does not draw.
+ */
+export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number]): number[][] {
+  const { ways, feats } = gather(sets);
+  const net = buildNet(ways, feats);
+  const half = halfWidth(net);
+  const lines = drawnLines(net);
+  const out: number[][] = [];
+  for (const w of net.ways) {
+    if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
+    const hs = heightsOf(net, w);
+    for (const piece of lines(w, cut)) {
+      for (let i = 0; i + 1 < piece.pts.length; i++) {
+        if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
+        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w)]);
+      }
+    }
+  }
+  return out;
+}
+
 export function buildDistrict(input: BuildInput): District {
   const { ways, feats } = gather(input.sets);
   const net = buildNet(ways, feats);
@@ -56,9 +103,10 @@ export function buildDistrict(input: BuildInput): District {
   const out = new Out(origin.x, origin.z, input.ground);
   let pieces = 0;
   let built = 0;
+  const lines = drawnLines(net);
   for (const w of net.ways) {
     if (w.pts.length < 2) continue;
-    const clipped: Piece[] = input.cut ? clipPolyline(w.pts, input.cut) : [{ first: 0, t: w.pts.map((_, i) => i), pts: w.pts, whole: true }];
+    const clipped = lines(w, input.cut);
     if (!clipped.length) continue;
     built++;
     for (const piece of clipped) {
@@ -67,6 +115,8 @@ export function buildDistrict(input: BuildInput): District {
     }
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
+  // the corners first: a signal mast asks where all the pavement is, the curb returns' too
+  buildCorners(out, net, halfWidth(net), inCut);
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
   buildExitSigns(out, net, seed, inCut);
@@ -95,7 +145,7 @@ function leftTurning(w: ChunkWay): boolean {
   return cross < 0;
 }
 
-function buildPiece(out: Out, net: Net, w: ChunkWay, piece: Piece, seed: number): void {
+function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number): void {
   const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
@@ -103,13 +153,14 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: Piece, seed: number)
   const hs = piece.t.map((t) => atT(hsAll, t));
   const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
   const rows = rowsOf(piece.pts);
+  for (const seg of rows) for (const r of seg) r.wide = atT(piece.wide, r.t);
   const deck = isDeck(w);
   const bands = (j: number): Band[] => {
     const b = bandsOf(prim, segSpec(j), w);
     return deck ? [...b, ...deckBands(b)] : b;
   };
   const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
-  sweep(out, id, rows, bands, hs, tilt);
+  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2);
   const s = arcLengths(piece.pts);
   const centre: number[][] = piece.pts.map((p, j) => [p[0], out.ground.y(p[0], p[1]) + hs[j], p[1]]);
   const spec0 = specs[0];
@@ -241,9 +292,20 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
 
 // ---------------------------------------------------------------- features
 
+/** A mast's middle stays this far from any pavement (its own half width and a curb's); how far back from the street, and how far before or past
+ *  the stop line, it may stand to get there. */
+const MAST_ROOM_M = 0.3;
+const MAST_BACK_M = 16;
+const MAST_ALONG_M = 10;
+/** Every place a mast may stand, [back, along], the least moved first. */
+const MAST_PLACES = Array.from({ length: MAST_BACK_M * 2 + 1 }, (_, i) => i / 2)
+  .flatMap((back) => Array.from({ length: MAST_ALONG_M * 2 + 1 }, (_, i) => [back, i - MAST_ALONG_M] as const))
+  .sort((a, b) => a[0] + 1.2 * Math.abs(a[1]) - b[0] - 1.2 * Math.abs(b[1]) || a[1] - b[1]);
+
 function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
   void seed;
   const lights = signalPhases(net.byId.values(), net.feats.values());
+  const paved = pavedNear([...out.meshes.values()].map((m) => ({ material: m.material, positions: m.pos, indices: m.idx })));
   for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
     if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;
     const ways = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).filter((w) => w.k === 'road');
@@ -253,19 +315,25 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const d = i < w.pts.length - 1 ? dir(w.pts[i], w.pts[i + 1]) : dir(w.pts[i - 1], w.pts[i]);
     const l = left(d);
     const hw = (specsOf(w, primOf(w, net), net)[0]?.width ?? 7) / 2 + 1.2;
-    const x = f.x + l[0] * -hw;
-    const z = f.z + l[1] * -hw;
+    // beside its own street is not enough: a turn pocket, a second carriageway or a corner may lie there. The mast goes to the nearest curb, the
+    // arm reaches from it to the street, the heads stay on it over the lanes
+    const at = (back: number, along: number): [number, number] => [f.x - l[0] * (hw + back) + d[0] * along, f.z - l[1] * (hw + back) + d[1] * along];
+    const place = MAST_PLACES.find((p) => { const [px, pz] = at(p[0], p[1]); return !paved(px - out.ox, pz - out.oz, MAST_ROOM_M); });
+    const [x, z] = place ? at(place[0], place[1]) : at(0, 0); // nowhere to stand: the district leaves it out
+    const arm = Math.hypot(f.x - x, f.z - z);
+    const [ax, az] = [(f.x - x) / arm, (f.z - z) / arm];
     const y = out.ground.y(x, z) + (net.h.get(f.id) ?? 0);
     const eid = `node/${f.id}/signal`;
     const m = out.mesh(eid, 'signal');
     const yaw = Math.atan2(d[1], d[0]);
     box(m, x, y, z, 0.25, 6.0, 0.25, yaw);
     // a mast arm over the lanes with a head over every third of it (40 ft arms are what a six-lane boulevard has)
-    box(m, x + l[0] * hw * 0.5, y + 5.95, z + l[1] * hw * 0.5, 0.18, 0.18, hw + 0.2, yaw);
+    box(m, x + ax * arm * 0.5, y + 5.95, z + az * arm * 0.5, 0.18, 0.18, arm + 0.2, Math.atan2(ax, -az));
     const heads: [number, number, number][] = [];
-    for (const f of [0.35, 0.65, 0.95]) {
-      box(m, x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f, 0.35, 0.9, 0.3, yaw);
-      heads.push([x + l[0] * hw * f, y + 5.2, z + l[1] * hw * f]);
+    for (const k of [0.35, 0.65, 0.95]) {
+      const reach = arm - hw * (1 - k);
+      box(m, x + ax * reach, y + 5.2, z + az * reach, 0.35, 0.9, 0.3, yaw);
+      heads.push([x + ax * reach, y + 5.2, z + az * reach]);
     }
     // the heads' centres, and the unit vector they face (back along the approach); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
     out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: lights.phase(f.id, d[0], d[1]), stages: [false, false, true].map((left) => lights.stage(f.id, d[0], d[1], left)), at: [x, y, z] });

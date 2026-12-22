@@ -7,17 +7,28 @@ import { SHELL, m, skinFromR } from './spec';
  * out to the building's OSM outline (285 ft; not when `paved`, the real-size map lays its own there). S1 builds the plain wall and its colliders so the dome is solid; S2 adds the panel joints, the doors,
  * the vents and the equipment yard.
  */
-export function buildBase(b: WorldBuilder, cx: number, cz: number, paved = false): void {
+export function buildBase(b: WorldBuilder, cx: number, cz: number, paved = false, doors: ReadonlyArray<{ a: number; half: number; h: number }> = []): void {
   const wallR = m(SHELL.baseWallR);
   const apronR = m(SHELL.apronR);
   const h = m(SHELL.skinFromY);
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x95979a, roughness: 0.9, metalness: 0.05 });
   const apronMat = new THREE.MeshStandardMaterial({ color: 0x4d4f52, roughness: 0.95, metalness: 0 });
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(wallR, wallR, h, 128, 1, true), wallMat);
-  wall.position.set(cx, h / 2, cz);
-  wall.castShadow = true;
-  wall.receiveShadow = true;
-  b.add(wall);
+  /** The wall between two bearings, from y0 up. */
+  const piece = (from: number, to: number, y0: number): void => {
+    // (a cylinder's angle starts at +z and turns the other way)
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(wallR, wallR, h - y0, Math.max(4, Math.round(((to - from) / (2 * Math.PI)) * 128)), 1, true, doors.length ? Math.PI / 2 - to : 0, to - from), wallMat);
+    wall.position.set(cx, (h + y0) / 2, cz);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    b.add(wall);
+  };
+  if (doors.length) {
+    const cut = [...doors].sort((p, q) => p.a - q.a).map((d) => ({ from: d.a - Math.asin(d.half / wallR), to: d.a + Math.asin(d.half / wallR), h: d.h }));
+    cut.forEach((d, i) => {
+      piece(d.from, d.to, d.h);
+      piece(d.to, i + 1 < cut.length ? cut[i + 1].from : cut[0].from + 2 * Math.PI, 0);
+    });
+  } else piece(0, 2 * Math.PI, 0);
   // the wall's top: from the skin's lower ring out to the wall's face, so no gap shows
   const top = new THREE.Mesh(new THREE.RingGeometry(m(skinFromR()) - 0.3, wallR, 128), wallMat);
   top.rotation.x = -Math.PI / 2;
