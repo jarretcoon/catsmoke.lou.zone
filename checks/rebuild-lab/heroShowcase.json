@@ -1,0 +1,16 @@
+{"_note":"The Showcase block, north to south, from across the street, then the sidewalk and the roofs.","views":[
+  {"id":"a-north-day","time":"day","at":[-18,7,1140],"look":[8,11,1141],"fov":80},
+  {"id":"b-rock-day","time":"day","at":[-22,8,1196],"look":[10,12,1192],"fov":80},
+  {"id":"c-bottle-day","time":"day","at":[-26,8,1246],"look":[14,14,1254],"fov":80},
+  {"id":"d-mms-day","time":"day","at":[-20,8,1284],"look":[12,12,1288],"fov":80},
+  {"id":"e-food-day","time":"day","at":[-20,8,1322],"look":[12,11,1320],"fov":80},
+  {"id":"f-south-day","time":"day","at":[-14,6,1366],"look":[12,11,1366],"fov":80},
+  {"id":"g-top-day","time":"day","at":[-60,90,1250],"look":[30,0,1245],"fov":70},
+  {"id":"h-walk-day","time":"day","at":[3,1.8,1232],"look":[14,7,1290],"fov":75},
+  {"id":"a-north-night","time":"night","at":[-18,7,1140],"look":[8,11,1141],"fov":80},
+  {"id":"b-rock-night","time":"night","at":[-22,8,1196],"look":[10,12,1192],"fov":80},
+  {"id":"c-bottle-night","time":"night","at":[-26,8,1246],"look":[14,14,1254],"fov":80},
+  {"id":"d-mms-night","time":"night","at":[-20,8,1284],"look":[12,12,1288],"fov":80},
+  {"id":"e-food-night","time":"night","at":[-20,8,1322],"look":[12,11,1320],"fov":80},
+  {"id":"f-south-night","time":"night","at":[-14,6,1366],"look":[12,11,1366],"fov":80}
+]}

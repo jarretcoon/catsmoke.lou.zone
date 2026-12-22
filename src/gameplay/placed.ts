@@ -188,7 +188,10 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
       door: point(r.door),
       queue: r.queue.map(point),
       workers: r.workers.map(point),
-      tables: r.tables.map((s) => ({ ...s, pos: point(s.pos), yaw: s.yaw + t.yaw })),
+      tables: r.tables.map((s) => ({ ...s, pos: point(s.pos), yaw: s.yaw + t.yaw, ...(s.via ? { via: s.via.map(point) } : {}) })),
+      ...(r.staff ? { staff: r.staff.map((s) => ({ ...s, pos: point(s.pos), yaw: s.yaw + t.yaw, ...(s.to ? { to: point(s.to) } : {}) })) } : {}),
+      ...(r.tail ? { tail: r.tail.map(point) } : {}),
+      ...(r.waits ? { waits: r.waits.map(point) } : {}),
       bounds: t.rect(r.bounds),
     });
   }

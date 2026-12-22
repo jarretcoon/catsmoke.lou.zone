@@ -543,6 +543,75 @@ export function buildConservatory(b: WorldBuilder): void {
   b.staticMarkers.push({ x: maxX - 8, z: cz, color: '#5cff8a', glyph: '🎄', size: 2.8 });
 }
 
+const FORUM_LOBBY = { fx0: -46, fx1: -26, fz0: -162, fz1: -138 };
+/** Caesars Palace's casino floor (the true-size map stands it in the real building: src/districts/insideCaesars.district.ts). */
+export function buildCaesarsCasino(b: WorldBuilder): void {
+  buildCasinoFloor(b, {
+    id: 'caesars',
+    casinoName: 'Caesars Palace',
+    minX: -100,
+    maxX: -57,
+    minZ: -80,
+    maxZ: -24,
+    height: 12,
+    entrance: { side: 'east', at: -52, width: 8 },
+    carpet: ['#3a1e12', '#d8b25a', '#7a1414'],
+    wall: 0xe6dfd3,
+    ceiling: 0x8cb6e8,
+    ceilingGlow: 0x3b6ca8,
+    light: 0xffe2a8,
+    slots: {
+      accent: '#f7d560',
+      topper: 0xf7d560,
+      rows: [
+        { x: -96.5, z: -52, count: 8, along: 'z', facing: Math.PI / 2 },
+      ],
+    },
+    slotLabel: 'Caesars Colosseum Slots',
+    tables: [
+      { game: 'craps', x: -66, z: -36, label: 'Caesars Craps' },
+      { game: 'blackjack', x: -66, z: -68, label: 'Caesars Blackjack' },
+      { game: 'roulette', x: -91, z: -36, label: 'Caesars Roulette' },
+      { game: 'blackjack', x: -91, z: -68, label: 'Caesars Palace High-Limit Blackjack' },
+    ],
+    felt: 0x6b1414,
+    guard: { kick: [-44, -52] },
+    pickups: [
+      { x: -95, z: -30, amount: 3, label: 'Caesars Cocktail Lounge Pack' },
+      { x: -66, z: -36, y: 1.3, amount: 5, label: 'Caesars Craps Rail Pack!' },
+    ],
+    tourists: [{ pts: [[-60, -28], [-96, -28], [-96, -76], [-60, -76]], prop: 'cig' }, { pts: [[-70, -44], [-70, -64]], prop: 'yard-drink' }],
+  });
+}
+
+/** The Forum Shops' lobby on the Strip: its walls, floor and roof (the true-size map uses it too). */
+export function buildForumLobby(b: WorldBuilder): void {
+  const { fx0, fx1, fz0, fz1 } = FORUM_LOBBY;
+  const lobbyWall = mat(0xe6dfd3, 0.6);
+  // West side opens into the Roman street (the Forum Shops hall, grandCaesars.ts); walls beside the arch
+  b.box(fx0, 0, (fz0 + -156) / 2, 1, 10, -156 - fz0, lobbyWall, true);
+  b.box(fx0, 0, (-144 + fz1) / 2, 1, 10, fz1 + 144, lobbyWall, true);
+  b.box((fx0 + fx1) / 2, 0, fz0, fx1 - fx0, 10, 1, lobbyWall, true);
+  b.box((fx0 + fx1) / 2, 0, fz1, fx1 - fx0, 10, 1, lobbyWall, true);
+  b.box(fx1, 0, fz0 + 4.5, 1, 10, 9, lobbyWall, true);
+  b.box(fx1, 0, fz1 - 4.5, 1, 10, 9, lobbyWall, true);
+  b.box(fx1, 5, (fz0 + fz1) / 2, 1, 5, 6, lobbyWall, true);
+  b.box((fx0 + fx1) / 2, 10, (fz0 + fz1) / 2, fx1 - fx0, 0.5, fz1 - fz0, lobbyWall); // the painted sky hangs under it
+  b.floor((fx0 + fx1) / 2, (fz0 + fz1) / 2, fx1 - fx0, fz1 - fz0, new THREE.MeshStandardMaterial({ map: makeCarpetTexture('#d8ccb4', '#a88a5a'), roughness: 0.6 }), 0.03);
+}
+
+/** The boutique counter in that lobby. */
+export function buildForumBoutique(b: WorldBuilder): void {
+  const { fx0, fx1, fz0, fz1 } = FORUM_LOBBY;
+  // Boutique counter along the north wall, clear of the walk through to the street
+  const counter = barCounter(6, 0x111111, 0x5a3a12);
+  b.add(counter, -36, 0, fz0 + 2.5);
+  b.collider(-39, -33, fz0 + 1.9, fz0 + 3.1, 0, 1.15, true);
+  b.shopSpots.push({ kind: 'boutique', position: new THREE.Vector3(-36, 0, fz0 + 5), radius: 3.2, label: 'Forum Shops Boutique' });
+  b.zone('The Forum Shops at Caesars', fx0, fx1, fz0, fz1);
+  b.staticMarkers.push({ x: -36, z: fz0 + 4, color: '#ffd24d', glyph: '👒', size: 2.8 });
+}
+
 // ---------------------------------------------------------------- Caesars Palace
 function buildCaesars(b: WorldBuilder): void {
   const trav = travertine();
@@ -616,42 +685,7 @@ function buildCaesars(b: WorldBuilder): void {
   b.add(mesh(new THREE.BoxGeometry(3, 1.2, 58), marble, -54, 8.6, -53));
   // warm gold uplights wash the wall behind the colonnade after dark
   uplights(b, 1, -56.9, -80, -26, 11.5, 0xffd59a, 4.5);
-  buildCasinoFloor(b, {
-    id: 'caesars',
-    casinoName: 'Caesars Palace',
-    minX: -100,
-    maxX: -57,
-    minZ: -80,
-    maxZ: -24,
-    height: 12,
-    entrance: { side: 'east', at: -52, width: 8 },
-    carpet: ['#3a1e12', '#d8b25a', '#7a1414'],
-    wall: 0xe6dfd3,
-    ceiling: 0x8cb6e8,
-    ceilingGlow: 0x3b6ca8,
-    light: 0xffe2a8,
-    slots: {
-      accent: '#f7d560',
-      topper: 0xf7d560,
-      rows: [
-        { x: -96.5, z: -52, count: 8, along: 'z', facing: Math.PI / 2 },
-      ],
-    },
-    slotLabel: 'Caesars Colosseum Slots',
-    tables: [
-      { game: 'craps', x: -66, z: -36, label: 'Caesars Craps' },
-      { game: 'blackjack', x: -66, z: -68, label: 'Caesars Blackjack' },
-      { game: 'roulette', x: -91, z: -36, label: 'Caesars Roulette' },
-      { game: 'blackjack', x: -91, z: -68, label: 'Caesars Palace High-Limit Blackjack' },
-    ],
-    felt: 0x6b1414,
-    guard: { kick: [-44, -52] },
-    pickups: [
-      { x: -95, z: -30, amount: 3, label: 'Caesars Cocktail Lounge Pack' },
-      { x: -66, z: -36, y: 1.3, amount: 5, label: 'Caesars Craps Rail Pack!' },
-    ],
-    tourists: [{ pts: [[-60, -28], [-96, -28], [-96, -76], [-60, -76]], prop: 'cig' }, { pts: [[-70, -44], [-70, -64]], prop: 'yard-drink' }],
-  });
+  buildCaesarsCasino(b);
   // The 2026 marquee at Flamingo Rd, the temple front with the red name over the entrance (caesarsFront.ts)
   caesarsMarquee(b);
   caesarsTempleFront(b, -54, 9.2, -53, 16);
@@ -660,33 +694,14 @@ function buildCaesars(b: WorldBuilder): void {
   caesarsCasinoRoof(b);
 
   // Forum Shops: temple-front entrance + painted-sky lobby with the boutique
-  const fx0 = -46;
-  const fx1 = -26;
-  const fz0 = -162;
-  const fz1 = -138;
-  const lobbyWall = mat(0xe6dfd3, 0.6);
-  // West side opens into the Roman street (the Forum Shops hall, grandCaesars.ts); walls beside the arch
-  b.box(fx0, 0, (fz0 + -156) / 2, 1, 10, -156 - fz0, lobbyWall, true);
-  b.box(fx0, 0, (-144 + fz1) / 2, 1, 10, fz1 + 144, lobbyWall, true);
-  b.box((fx0 + fx1) / 2, 0, fz0, fx1 - fx0, 10, 1, lobbyWall, true);
-  b.box((fx0 + fx1) / 2, 0, fz1, fx1 - fx0, 10, 1, lobbyWall, true);
-  b.box(fx1, 0, fz0 + 4.5, 1, 10, 9, lobbyWall, true);
-  b.box(fx1, 0, fz1 - 4.5, 1, 10, 9, lobbyWall, true);
-  b.box(fx1, 5, (fz0 + fz1) / 2, 1, 5, 6, lobbyWall, true);
-  b.box((fx0 + fx1) / 2, 10, (fz0 + fz1) / 2, fx1 - fx0, 0.5, fz1 - fz0, lobbyWall); // the painted sky hangs under it
-  b.floor((fx0 + fx1) / 2, (fz0 + fz1) / 2, fx1 - fx0, fz1 - fz0, new THREE.MeshStandardMaterial({ map: makeCarpetTexture('#d8ccb4', '#a88a5a'), roughness: 0.6 }), 0.03);
+  const { fx0, fx1, fz0, fz1 } = FORUM_LOBBY;
+  buildForumLobby(b);
   // The Trevi-style entrance: paired giant columns, the arched lunette, the attic with the name and the
   // rotunda's dome rising behind (caesarsFront.ts); washed warm from ground uplights after dark
   forumEntrance(b, fx1, (fz0 + fz1) / 2, 10.5, (fx0 + fx1) / 2);
   for (const s of [-1, 1]) for (const off of [3.7, 5.3]) b.collider(fx1 + 0.6, fx1 + 2.0, (fz0 + fz1) / 2 + s * off - 0.7, (fz0 + fz1) / 2 + s * off + 0.7, 0, 10.3, true);
   uplights(b, 1, fx1 + 2.05, fz0 + 1, fz1 - 1, 13.5, 0xffe2b4, 3.2);
-  // Boutique counter along the north wall, clear of the walk through to the street
-  const counter = barCounter(6, 0x111111, 0x5a3a12);
-  b.add(counter, -36, 0, fz0 + 2.5);
-  b.collider(-39, -33, fz0 + 1.9, fz0 + 3.1, 0, 1.15, true);
-  b.shopSpots.push({ kind: 'boutique', position: new THREE.Vector3(-36, 0, fz0 + 5), radius: 3.2, label: 'Forum Shops Boutique' });
-  b.zone('The Forum Shops at Caesars', fx0, fx1, fz0, fz1);
-  b.staticMarkers.push({ x: -36, z: fz0 + 4, color: '#ffd24d', glyph: '👒', size: 2.8 });
+  buildForumBoutique(b);
   buildForumShops(b);
   b.box(-36, 0, -127, 20, 12, 16, mat(0xe2d8c4, 0.7), true);
   b.box(-36, 0, -172, 20, 12, 16, mat(0xe2d8c4, 0.7), true);

@@ -51,13 +51,262 @@ export const ABC_MIRACLE_MILE = row('inside-abc-miracle-mile', makeTurn({ from: 
   [19, 21.5, 156, 160, 0.02, 3.1, 'solids'],
 ]);
 
+/** M&M'S World at the Showcase: the old block's front wall stands behind the real bowed glass (x 11 to 14.4), its door on the real doors (z 1285.7). */
+export const MMS_WORLD = row('inside-mms-world', makeTurn({ from: [30, 394], to: [14.45, 1285.7] }), [
+  [30, 68.05, 375.15, 405.05, -0.3, 16.05],
+  [26.05, 30.02, 391, 397, 0.02, 3.15], // the lobby through the real front
+  [22, 26.05, 391, 397, 0.02, 3.15, 'solids'],
+]);
+
+/** ABC Stores #104 at the Showcase, under the Hard Rock Cafe's balconies. */
+export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 361], to: [13.4, 1198.6] }), [
+  [23.32, 40.75, 353.75, 368.25, -0.3, 5.52],
+  [20.6, 23.4, 359, 363, 0.02, 3.1], // the lobby through the real front
+  [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
+]);
+
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
- * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did.
+ * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did. The room behind it is
+ * this store's own (src/world/innoutRoom.ts, LINQ_PLAN), deeper than the old one.
  */
 export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97], to: [243.7, -282.75] }), [
   [92.7, 107.3, -96.5, -87.2, -0.3, 11.9], // the restaurant and the storey above it
+  [92.7, 107.3, -87.2, -80.3, -0.3, 4.5], // the kitchen, under the building's own roof
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
+]);
+
+/**
+ * In-N-Out at 4888 Dean Martin Drive, west of the freeway: a building of its own (src/world/innoutStore.ts, on the map's outline way/257307259), its short
+ * front to the west. The room is the front three quarters of it.
+ */
+export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ from: [0, 0], to: [-874.75, 1505.95], quarter: 1 }), [
+  [-6.54, 6.54, 0.31, 21.96, -0.3, 4.6],
+  [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3], // the doorway (over its paving; a wall left standing there may be no higher than 5 cm, or it stops him)
+]);
+
+/**
+ * In-N-Out at BLVD, Suite 3-150: on the roof deck (heroBlvdPlan.ts DECK), in the west arm of the third floor. The deck stays as it is under the room, and the
+ * wall over the awning too.
+ */
+export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to: [15.4, 950.97], quarter: 1, y: 14.4 }), [
+  [-6.5, 6.5, 0.31, 19.2, 0.02, 4.6],
+  [-6.5, 6.5, -0.45, 0.31, 0.02, 2.72], // the front under the awning, doors and windows (the wall is solid from x 15.0, in squares of a metre)
+]);
+
+/**
+ * Luxor: the old atrium stands inside the true pyramid behind its east face, on the entrance's own line. The old pyramid is steeper than the true one, so it
+ * stays inside it at every height; the rooms are its floors, each as wide as the old pyramid is at the floor's top. The way in runs from the middle doors
+ * under the sphinx (x -171) through the link building to the old tunnel.
+ */
+export const LUXOR = row('inside-luxor', makeTurn({ from: [-78, 1724 / 3], to: [-218.5, 2156] }), [
+  ...[[-0.3, 6, 23.06], [6, 9, 20.59], [9, 12, 18.12], [12, 15, 15.65], [15, 18, 13.18], [18, 21, 10.71], [21, 24, 8.24], [24, 28, 4.94]].map(([y0, y1, r]): OldRoom => [-78 - r, -78 + r, 1724 / 3 - r, 1724 / 3 + r, y0, y1]),
+  [-56.6, -45.7, 1724 / 3 - 3.4, 1724 / 3 + 3.4, -0.3, 4.95], // the old tunnel
+  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // the way in (insideLuxor.district.ts)
+  [-31, -30.2, 1724 / 3 - 3.1, 1724 / 3 + 3.1, 0.02, 4.4], // its doorway
+]);
+
+/**
+ * New York-New York: the main door is in the blue house of the Boulevard front (z 1406 to 1420), whose painted doors it opens; the old Brooklyn Bridge door
+ * comes out beside Nine Fine Irishmen. The house fronts are 4 to 6 m deep: the casino's own wall stands behind them.
+ */
+export const NYNY = row('inside-nyny', makeTurn({ from: [-44, 400.5], to: [-89.2, 1413] }), [
+  [-86.7, -43.3, 376.3, 424.3, -0.3, 10.9],
+  [-43.4, -37.9, 396.15, 404.85, -0.3, 4.95], // the way in from the blue house
+  [-38.1, -37.3, 396.5, 404.5, 0.02, 4.1],
+  [-43.4, -35.8, 409.65, 416.35, -0.3, 4.95], // the way in beside the Irishmen
+  [-36, -35.1, 410, 416, 0.02, 3.3],
+]);
+
+/**
+ * MGM Grand: the Lion Rotunda's doors stand in the recess of the Strip wall south of the tall sign (z 1452 to 1459), the rotunda and the casino floor behind
+ * them. The strip in front keeps its paving; the bushes in the way are gone while the inside is loaded.
+ */
+export const MGM_GRAND = row('inside-mgm', makeTurn({ from: [44, 414.7], to: [25.5, 1455.6] }), [
+  [67.9, 120.7, 379.3, 424.5, -0.3, 13.9], // the casino
+  [43.3, 69, 404.9, 424.5, -0.3, 13.9], // the Lion Rotunda
+  [40.8, 43.5, 409.9, 419.5, -0.3, 4.9], // the way in
+  [40, 41, 411.5, 417.9, 0.02, 4.6],
+  [31, 40.5, 411.6, 417.8, 0.03, 3], // the bushes in front
+]);
+
+/**
+ * The LINQ's casino: the old covered walk stands a hand behind the shop front at the west end of the Promenade's north side, its doors in the middle of that
+ * front. The room's roof is a little higher than the row's (9 m); the front's parapet hides it from the walk (insideLinq.district.ts closes it over).
+ */
+export const LINQ_CASINO = row('inside-linq-casino', makeTurn({ from: [30.7, -111.5], to: [52.6, -289.7] }), [
+  [26.9, 56.7, -138.8, -117.2, -0.3, 10], // the casino
+  [27.4, 33.1, -117.3, -111.6, -0.3, 4.9], // the covered walk
+  [28.4, 33, -111.7, -110.6, 0.02, 3.95], // the opening in the front
+  [28.4, 33, -110.6, -108.5, -0.3, 3.95, 'solids'],
+]);
+
+/** Brooklyn Bowl: the old hall behind the middle door of its brick front on the Promenade's south side. */
+export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6, -97], to: [287, -294.95] }), [
+  [113.95, 124.05, -97.02, -88.1, -0.3, 5.5], // the hall
+  [117.4, 119.8, -97.95, -96.6, 0.02, 3.95], // the opening in the front
+  [117.4, 119.8, -99.5, -97.95, -0.3, 3.95, 'solids'],
+]);
+
+/** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
+export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
+  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
+  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
+]);
+
+/**
+ * Caesars Palace: the casino's old front (x -56.4, facing east) stands behind the two lanes of the porte-cochère, which run through the building's front part
+ * behind the curved arcade. The arcade is opened in the middle and the lanes' lining is taken out between it and the doors; the road stays.
+ */
+export const CAESARS = row('inside-caesars', makeTurn({ from: [-56.4, -52], to: [-167, -140] }), [
+  [-100.8, -56.2, -80.8, -23.2, -0.3, 12.95],
+  [-56.2, -37.8, -59, -45, 0.12, 5.65],
+  [-56.2, -36, -56, -48, -0.3, 5.65, 'solids'],
+]);
+
+/** The Forum Shops: the lobby, the Roman street and its shops, behind the flat stretch of the real Strip front north of the Trevi fountain. */
+export const FORUM_SHOPS = row('inside-forum-shops', makeTurn({ from: [-25.5, -150], to: [-22.2, -502.8] }), [
+  [-90, -45.6, -180, -120, -0.3, 15.05],
+  [-46.6, -25.5, -162.6, -137.4, -0.3, 10.55],
+  [-26.6, -23.5, -153, -147, 0.02, 5],
+  [-26.6, -20, -153, -147, -0.3, 5, 'solids'],
+]);
+
+/**
+ * The Venetian: the lobby, the casino, the Grand Canal Shoppes and St. Mark's Square. The old front wall (x 43.4) stands a hand behind the Doge's Palace's
+ * painted arcade, its doors between two of the columns.
+ */
+export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to: [193.62, -797.3] }), [
+  [43.35, 88.8, -318.8, -245.2, -0.3, 18.05],
+  [42.9, 43.5, -279, -273, 0.02, 5], // the lobby's doors
+  [42.9, 43.5, -308, -302, 0.02, 4.2], // the casino's
+  [38.5, 43.5, -308, -302, 0.3, 5.1], // and their canopy, between the columns
+]);
+
+/** Wynn: the atrium and the casino, behind the short front that faces the drive between the two wings. */
+export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569.35, -1382.9] }), [
+  [52.45, 78.2, -496.4, -485.8, -0.3, 10.9],
+  [77.3, 100.3, -497.7, -422.3, -0.3, 10.9],
+  [84.4, 92.6, -422.4, -415.7, -0.3, 5.8],
+  [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+]);
+
+/** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
+export const PALAZZO = row('inside-palazzo', makeTurn({ from: [21, -337.7], to: [326.6, -987] }), [
+  [20.95, 47.7, -390.7, -317.3, -0.3, 9.9],
+  [47.6, 54.4, -341.8, -333.6, -0.3, 5.8],
+  [19, 21.1, -340, -335.4, 0.02, 4.4],
+  [16, 21.1, -340, -335.4, -0.3, 4.4, 'solids'],
+]);
+
+/** Encore: the casino and the Esplanade, eight metres behind the narrow west-facing front at the head of the drive it shares with the Wynn. */
+export const ENCORE = row('inside-encore', makeTurn({ from: [25.4, -510], to: [677.6, -1488.6] }), [
+  [25.35, 57.2, -546.7, -499.3, -0.3, 10.9],
+  [17.6, 25.4, -514.2, -505.8, -0.3, 9.3],
+  [35.9, 44.1, -554, -546.5, -0.3, 5.8],
+  [49.5, 56.8, -499.5, -492.7, -0.3, 5.8],
+  [16.6, 17.7, -513.8, -506.2, 0.02, 5.6],
+]);
+
+/** Harrah's: the casino behind the bowed Strip front, its wide door and its north door in the front's flattest part. */
+export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to: [27, -484] }), [
+  [43.9, 61.1, -185.7, -142.3, -0.3, 12.9],
+  [41, 44, -157.9, -148.1, 0.02, 4.4],
+  [41, 44, -179, -173, 0.02, 4.4],
+  [52.9, 73.1, -109.1, -95.9, 0.02, 9.9], // Carnaval Court's tent, on the paving south of the casino
+]);
+
+/** The Flamingo: the casino behind the low front between the neon plume and Flamingo Road. */
+export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to: [8.6, -102] }), [
+  [25.35, 66.7, -94.7, -37.3, -0.3, 12.9],
+  [18.6, 25.4, -88, -80, -0.3, 5.7],
+  [45.9, 54.1, -101.2, -94.5, -0.3, 5.8],
+  [23.5, 25.4, -51, -43, 0.02, 4.4],
+  [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
+]);
+
+/** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
+export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -765], to: [1062.6, -2489.6] }), [
+  [29.95, 46.1, -792.1, -737.9, -0.3, 12.9],
+  [12.8, 30, -769, -761, -0.3, 6.3],
+  [24, 30, -788.4, -782.6, -0.3, 5.3],
+]);
+
+/** Resorts World: the casino behind the base's front on the Boulevard side; the north doors reach the slanted front through a hall. */
+export const RESORTS_WORLD = row('inside-resorts', makeTurn({ from: [-30, -597], to: [647.3, -1998] }), [
+  [-66.1, -29.95, -668.1, -587.9, -0.3, 22.9],
+  [-30, -6, -663, -655, -0.3, 5.9],
+  [-30, -28.6, -600, -594, 0.02, 4.8],
+]);
+
+/** Slots-A-Fun: the floor at the Boulevard end of the building. */
+export const SLOTS_A_FUN = row('inside-slots', makeTurn({ from: [-24.5, -704.5], to: [891.6, -2327.4] }), [
+  [-46.2, -24.4, -712.2, -696.8, -0.3, 7.3],
+  [-24.6, -15.9, -708, -701, -0.3, 4.1],
+]);
+
+/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in. */
+export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], to: [333, -1357] }), [
+  [-104.1, -49.9, -475.4, -419.9, -0.3, 13.7],
+  [-50, -25.7, -462.9, -447.1, -0.3, 9.3],
+]);
+
+/** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */
+export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
+  [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
+  [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
+  [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
+]);
+
+/**
+ * Circus Circus: the big top's casino and Midway under the big striped tent of the front (heroCircusFront.ts: a round wall of 37 m, 16 m high, its peak at 39 m),
+ * in its north half: the entrance drive runs under the south one. The way in is through the round wall, beside the drive.
+ */
+export const CIRCUS = row('inside-circus', makeTurn({ from: [-54, -767], to: [857, -2443] }), [
+  [-72.6, -35.4, -785.6, -748.4, -0.3, 15],
+  [-67, -41, -780, -754, 14.9, 22.4],
+  [-36.4, -21.4, -771.2, -762.8, -0.3, 6.3],
+  [-21.4, -20.7, -771.2, -765.8, -0.3, 6.3],
+]);
+
+/**
+ * The Adventuredome under the real one's roof, and the Promenade that leads to it from the court north of the big top. Two service drives run under the
+ * building between the two (OpenStreetMap ways 1067886934 and 1216793170, `tunnel=building_passage`): the link between them crosses both at street level.
+ */
+export const ADVENTUREDOME = row('inside-adventuredome', makeTurn({ from: [-105.7, -711.4], to: [590, -2545] }), [
+  [-52.6, 9.1, -726.2, -712.9, -0.3, 9.1],
+  [-88, -52.5, -720.2, -715.2, -0.3, 4.9],
+  [-127, -84.4, -726.2, -696.6, -0.3, 17.4],
+  [-101, -90.8, -699.4, -694, -0.3, 5.7],
+  [9, 26.5, -723, -716.1, -0.3, 5.3],
+]);
+
+/** The Sahara: made for this map; counted from the blue wall under the round porch; the drive runs round behind that wall, and the doors are across it. The lobby behind them, the casino north of it. */
+export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1356.6, -3017] }), [
+  [2.4, 45.7, -62.7, -23.9, -0.3, 10.3],
+  [6, 16, -14, 8, -0.3, 6.3],
+  [4.6, 12.4, -24.5, -14, -0.3, 6.3],
+  [-1, 6, -3.5, 3.5, 0.02, 5], // the gap in the blue wall and the drive behind it, up to the doors
+]);
+
+/** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */
+export const VANDERPUMP = row('inside-vanderpump', makeTurn({ from: [0, 0], to: [4.7, -6.5] }), [
+  [9.4, 48.7, -29.7, 2.7, -0.3, 8.9],
+  [-0.4, 10, -4.2, 2.4, -0.3, 5.1],
+]);
+
+/** Casino Royale: made for this map; counted from its doors, in the middle of the slanted front on the Boulevard. */
+export const CASINO_ROYALE = row('inside-casino-royale', makeTurn({ from: [0, 0], to: [59, -644] }), [
+  [12.4, 48.7, -18.7, 14.7, -0.3, 8.1],
+  [1.3, 13, -3.4, 3.4, -0.3, 4.5],
+]);
+
+/** The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. */
+export const STRAT = row('inside-strat', makeTurn({ from: [0, 0], to: [1564.5, -3596] }), [
+  [-94.2, -48.8, -28.7, 8.7, -0.3, 10.9],
+  [-49.5, -6.5, -3.4, 4.6, -0.3, 6.3],
+  [-6.5, 0, -3, 3, -0.3, 5],
 ]);
 
 /** Every inside, one a line. */
@@ -65,4 +314,33 @@ export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
+  INNOUT_DEAN_MARTIN,
+  INNOUT_BLVD,
+  LUXOR,
+  NYNY,
+  MGM_GRAND,
+  LINQ_CASINO,
+  BROOKLYN_BOWL,
+  ABC_BLVD,
+  CAESARS,
+  FORUM_SHOPS,
+  VENETIAN,
+  WYNN,
+  PALAZZO,
+  ENCORE,
+  HARRAHS,
+  FLAMINGO,
+  FONTAINEBLEAU,
+  RESORTS_WORLD,
+  SLOTS_A_FUN,
+  FASHION_SHOW,
+  TREASURE_ISLAND,
+  VANDERPUMP,
+  CASINO_ROYALE,
+  STRAT,
+  CIRCUS,
+  ADVENTUREDOME,
+  SAHARA,
+  MMS_WORLD,
+  ABC_SHOWCASE,
 ];
