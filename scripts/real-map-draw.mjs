@@ -111,8 +111,8 @@ const cross = read('chunks', 'ways')
   .filter(([, a, b]) => overWater(a, b))
   .map(([w, a, b]) => [...tenth([a, b]), (WIDTH[w.cls.replace(/_link$/, '')] ?? 7) / 2 + 0.5, -2]);
 cross.push(
-  // Excalibur's drawbridge over the moat (heroExcaliburCastle.ts): its planks, and the Venetian's Rialto (heroVenetianFront.ts): its deck. Only on them.
-  [-150.4, 1673.4, -138.4, 1661.4, 4.6, 0.25],
+  // Excalibur's drawbridge over the moat (heroExcaliburCastle.ts) and the causeway to it (insideExcalibur.district.ts): their planks, and the Venetian's Rialto (heroVenetianFront.ts): its deck. Only on them.
+  [-150.4, 1673.4, -125.2, 1648.2, 4.6, 0.25],
   [138, -762, 192, -762, 5.5, 0.35],
 );
 const water = JSON.stringify({ bodies, cross });

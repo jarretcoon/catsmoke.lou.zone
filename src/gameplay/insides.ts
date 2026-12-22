@@ -99,11 +99,11 @@ export const MGM_GRAND = row('inside-mgm', makeTurn({ from: [44, 414.7], to: [25
 /** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */
 const gateSteps = (from: number, to: number, y0: number, solids?: 'solids'): OldRoom[] => {
   const steps: OldRoom[] = [];
-  for (let z = 441; z < 454; z += 0.5) {
+  for (let z = 417; z < 454; z += 0.5) {
     // the gate stands at x -37.5, z 447.1: `out` is how far a point is in front of it, `across` how far to its side
     let lo = Infinity;
     let hi = -Infinity;
-    for (let x = -45; x < -30; x += 0.05) {
+    for (let x = -45; x < -5; x += 0.05) {
       const out = (x + 37.5 - (z + 0.25 - 447.1)) * Math.SQRT1_2;
       const across = (x + 37.5 + (z + 0.25 - 447.1)) * Math.SQRT1_2;
       if (out > from && out < to && Math.abs(across) < 3.95) (lo = Math.min(lo, x)), (hi = Math.max(hi, x));
@@ -114,7 +114,7 @@ const gateSteps = (from: number, to: number, y0: number, solids?: 'solids'): Old
 };
 
 /**
- * Excalibur: over the drawbridge and through the castle gate into a hall behind it (insideExcalibur.district.ts), and from there through the north wall of
+ * Excalibur: along a causeway under the covered walkway, over the drawbridge and through the castle gate into a hall behind it (insideExcalibur.district.ts), and from there through the north wall of
  * the old casino, which stands in the middle of the podium. (Its old door was in the east wall.)
  */
 export const EXCALIBUR = row('inside-excalibur', makeTurn({ from: [-50, 472], to: [-164, 1699.4] }), [
@@ -125,6 +125,7 @@ export const EXCALIBUR = row('inside-excalibur', makeTurn({ from: [-50, 472], to
   [-40.3, -37.7, 446.8, 449.8, -0.3, 7.6],
   ...gateSteps(-2.2, 1.95, 0.02),
   ...gateSteps(1.9, 2.75, 0.42, 'solids'), // the corners of the gate's solid stick out over the planks
+  ...gateSteps(34.4, 37.9, 0.02), // the moat's stone edge, where the way out of the drawbridge meets the pavement
 ]);
 
 /**

@@ -179,6 +179,39 @@ function hall(b: WorldBuilder): void {
     const [x, z] = across(u, out);
     b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, h, false);
   }
+  // the causeway: the drawbridge's planks end in the middle of the moat, under the covered walkway. Planks on, over the moat's edge and down to the pavement
+  const END = 38;
+  const planks = mesh(new THREE.BoxGeometry(8.4, 0.3, END - 18.5), oak, 0, 0.25, 0);
+  const [mx, mz] = across(0, (END + 18.5) / 2);
+  planks.position.set(mx, 0.25, mz);
+  planks.rotation.y = turn;
+  b.add(planks);
+  for (const s of [-1, 1]) {
+    const [x, z] = across(s * 4.2, (END + 18.5) / 2);
+    const beam = mesh(new THREE.BoxGeometry(0.4, 1, END - 18.5), oak, x, 0.7, z);
+    beam.rotation.y = turn;
+    b.add(beam);
+    for (let out = 19; out < END; out += 1.6) {
+      const [bx, bz] = across(s * 4.2, out);
+      b.collider(bx - 0.6, bx + 0.6, bz - 0.6, bz + 0.6, 0, 1.2, true);
+    }
+  }
+  for (let out = 19; out < END; out += 1.55) for (let u = -3.1; u <= 3.2; u += 1.55) {
+    const [x, z] = across(u, out);
+    b.collider(x - 0.85, x + 0.85, z - 0.85, z + 0.85, 0, 0.4, false);
+  }
+  const ramp = new THREE.BufferGeometry();
+  ramp.setAttribute('position', new THREE.Float32BufferAttribute([...corner(-4.2, END, 0.4), ...corner(4.2, END, 0.4), ...corner(4.2, END + 1.6, 0.03), ...corner(-4.2, END + 1.6, 0.03)], 3));
+  ramp.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 2, 0.5, 0, 0.5], 2));
+  ramp.setIndex([0, 1, 2, 0, 2, 3]);
+  ramp.computeVertexNormals();
+  const down = new THREE.Mesh(ramp, slope.material);
+  down.receiveShadow = true;
+  b.add(down);
+  for (const [out, h] of [[END + 0.5, 0.27], [END + 1.1, 0.13]] as const) for (let u = -3.4; u <= 3.4; u += 0.85) {
+    const [x, z] = across(u, out);
+    b.collider(x - 0.42, x + 0.42, z - 0.42, z + 0.42, 0, h, false);
+  }
   const [rx, rz] = across(0, 1.3);
   const rail = mesh(new THREE.BoxGeometry(7, 0.1, 0.1), iron, rx, 5.0, rz);
   rail.rotation.y = turn;
