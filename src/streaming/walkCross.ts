@@ -61,3 +61,93 @@ export function walkCrossings(paths: ReadonlyArray<WalkPath>, graph: TileGraph):
     return found.sort((p, q) => p.at - q.at);
   });
 }
+
+/** One road (or one side of a divided road) a walkers' path crosses, from curb to curb. */
+export interface WalkRoad {
+  /** Metres along the path of the two edges. */
+  readonly from: number;
+  readonly to: number;
+  /** Which street's green sends cars across here, or -1: no light, the cars stop for whoever steps out. */
+  readonly phase: -1 | 0 | 1;
+  readonly lanes: WalkCrossing[];
+}
+
+/** Room for somebody to wait between two lanes (m). */
+const REFUGE_M = 2.6;
+/** The light that lets the cars of a lane onto a crossing is this close before it, or a step behind it (m). */
+const LIT_M = 45;
+
+/** The light that decides when cars come over this crossing straight on; -1 for a turning lane (it gives way) and for one without a light. */
+function lightOf(c: WalkCrossing): -1 | 0 | 1 {
+  const g = c.foot.seg;
+  if (g.turn !== 0) return -1;
+  for (let i = g.lights.length - 1; i >= 0; i--) if (g.lights[i].s <= c.foot.s + 3 && c.foot.s - g.lights[i].s < LIT_M) return g.lights[i].phase;
+  return g.phase;
+}
+
+/** The lanes of `crossings` (one path's) by the road they belong to: a gap to stand in parts two roads. */
+export function walkRoads(crossings: ReadonlyArray<WalkCrossing>): WalkRoad[] {
+  const byEdge = [...crossings].sort((p, q) => p.at - p.reach - (q.at - q.reach));
+  const out: { from: number; to: number; phase: -1 | 0 | 1; lanes: WalkCrossing[] }[] = [];
+  for (const c of byEdge) {
+    const last = out[out.length - 1];
+    if (last && c.at - c.reach - last.to < REFUGE_M) {
+      last.to = Math.max(last.to, c.at + c.reach);
+      last.lanes.push(c);
+    } else out.push({ from: c.at - c.reach, to: c.at + c.reach, phase: -1, lanes: [c] });
+  }
+  for (const r of out) {
+    const n = [0, 0];
+    for (const c of r.lanes) {
+      const p = lightOf(c);
+      if (p >= 0) n[p]++;
+    }
+    r.phase = n[0] + n[1] === 0 ? -1 : n[0] > n[1] ? 0 : 1;
+  }
+  return out;
+}
+
+/** How much faster somebody goes who is still in the road when its cars are about to get their green. */
+export const HURRY = 1.7;
+/** Nobody waits nearer to the first lane than this (m), and the last of a group stands `WAIT_SPREAD_M` further back. */
+export const WAIT_M = 0.8;
+export const WAIT_SPREAD_M = 2;
+
+type Signal = (phase: 0 | 1, t: number, stage: 0) => 'g' | 'y' | 'r';
+
+/** Do the cars of street `phase` stand for the whole of the next `need` seconds? */
+const standsFor = (signal: Signal, phase: 0 | 1, now: number, need: number): boolean =>
+  signal(phase, now, 0) === 'r' && signal(phase, now + need / 2, 0) === 'r' && signal(phase, now + need, 0) === 'r';
+
+/**
+ * How fast somebody walks now, as a share of their own pace: 0 while they wait at the curb for the light, HURRY when they are caught in the road, 1
+ * otherwise. `s` metres along the path, walking `dir` at `pace` m/s; `stand`: how far from the first lane this one waits. They set off only
+ * when they can be over before the cars get their green.
+ */
+export function walkRate(roads: ReadonlyArray<WalkRoad>, s: number, dir: 1 | -1, pace: number, stand: number, length: number, now: number, signal: Signal): number {
+  for (const r of roads) {
+    const phase = r.phase;
+    if (phase === -1) continue;
+    const to = dir > 0 ? r.from - s : s - r.to; // metres to the first lane
+    const out = dir > 0 ? r.to - s : s - r.from; // metres to be over
+    if (out <= 0) continue;
+    const gone = dir > 0 ? s : length - s; // a path can start at the very edge of the road: they wait there, not shown yet
+    if (to > stand || (to < WAIT_M - 0.4 && gone > 0.5)) {
+      if (to <= 0) return standsFor(signal, phase, now, out / pace) ? 1 : HURRY;
+      continue;
+    }
+    return standsFor(signal, phase, now, Math.min(38, out / pace)) ? 1 : 0;
+  }
+  return 1;
+}
+
+/** The asphalt goes on this far past the edge of the last lane, and the curb's ramp is this long (m). */
+const GUTTER_M = 0.7;
+const RAMP_M = 0.4;
+
+/** How far down from the sidewalk somebody `s` metres along is: 0 on it, 1 on the road. */
+export function offCurb(roads: ReadonlyArray<WalkRoad>, s: number): number {
+  let down = 0;
+  for (const r of roads) down = Math.max(down, Math.min(1, Math.min(s - (r.from - GUTTER_M), r.to + GUTTER_M - s) / RAMP_M + 1));
+  return down;
+}
