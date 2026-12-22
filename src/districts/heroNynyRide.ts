@@ -7,15 +7,21 @@ import { NYNY_TRACK } from './heroNynyMap.ts';
 // prettier-ignore
 const H = [
   10, 10, 10, 11, 12, 42, 54, 58, 62, 18, 20, 25, 30, 33, 34, 30, 28, 26, 28, 30,
-  33, 36, 38, 36, 34, 34, 30, 24, 30, 36, 41, 41, 37, 28, 24, 26, 28, 27, 26, 25,
-  24, 23, 20, 22, 28, 31, 33, 35, 33, 28, 24, 22, 21, 22, 23, 23, 22, 21, 21, 20,
-  19, 18, 18, 17, 17, 16, 16, 15, 15, 15, 14, 14, 14, 13, 13, 12, 10, 9, 9, 9.5,
+  33, 36, 38, 36, 34, 34, 30, 24, 28.5, 35.5, 41, 41, 37, 28, 24, 26, 28, 27, 26, 25,
+  24, 23, 20, 22, 28, 32, 34.5, 36.5, 34.5, 29, 25, 24, 24, 24.5, 24.5, 24, 23.5, 23, 22.5, 22,
+  21.5, 21, 20.5, 20, 19.5, 19, 18.6, 18.2, 17.9, 17.6, 17.4, 17.2, 17, 17, 17, 17, 16.4, 15.6, 11, 10,
   10, 10, 10,
 ];
 // The map lists the helix's lines 55 to 70 there and back again; a train goes round it one and a half times, down and out.
 // prettier-ignore
 const HELIX = [55, 56, 57, 58, 69, 68, 67, 66, 65, 64, 63, 62, 61, 60, 59, 70];
 const ORDER = NYNY_TRACK.map((_, i) => (i >= 55 && i <= 70 ? HELIX[i - 55] : i));
+
+/**
+ * The map has the track in the open until here and in a tunnel from here on (way/646113825): it goes down through the casino's roof, and the last stretch to
+ * the station runs indoors, under the ceiling (in photos of the casino's Greenwich Village one sees it overhead).
+ */
+export const TUNNEL_Z = 1379.5;
 
 const G = 9.81;
 /** Between two samples of the line, about. */
@@ -41,6 +47,8 @@ export interface RideLine {
   time: Float64Array;
   /** Samples from the stop to the top of the lift. */
   top: number;
+  /** Samples from the stop to the tunnel's mouth. */
+  tunnel: number;
 }
 
 function controlPoints(y0: number): THREE.Vector3[] {
@@ -66,6 +74,32 @@ function controlPoints(y0: number): THREE.Vector3[] {
   });
   if (pts[pts.length - 1].distanceTo(pts[0]) < 0.6) pts.pop();
   return pts;
+}
+
+/** The tunnel's inside, from the rail: half its width, and how far its floor and its ceiling are below and above. */
+export const BORE = { half: 2.4, down: 1.35, up: 3.9 } as const;
+/** The station's end wall, where the tunnel ends (world z; insideNynyStation.ts). */
+const STATION_Z = 1331.2;
+
+/** The tunnel's walls: for each sample of it, the rail and the points level with it on the left and on the right wall. */
+export function tunnelWalls(line: RideLine): { at: THREE.Vector3; l: THREE.Vector3; r: THREE.Vector3 }[] {
+  const out: { at: THREE.Vector3; l: THREE.Vector3; r: THREE.Vector3 }[] = [];
+  for (let k = line.tunnel; k < line.n; k++) {
+    const i = (line.stop + k) % line.n;
+    const at = line.pos[i];
+    if (at.z < STATION_Z) break;
+    const f = line.fwd[i];
+    const d = Math.hypot(f.x, f.z);
+    const across = (s: number) => new THREE.Vector3(at.x + (f.z / d) * s * BORE.half, at.y, at.z - (f.x / d) * s * BORE.half);
+    out.push({ at, l: across(1), r: across(-1) });
+  }
+  return out;
+}
+
+/** The hole in a roof at height `y` that the tunnel goes down through: as long as its ceiling is over the roof. */
+export function tunnelHole(line: RideLine, y: number): [number, number][] {
+  const over = tunnelWalls(line).filter((w) => w.at.y + BORE.up > y);
+  return [...over.map((w): [number, number] => [w.l.x, w.l.z]), ...over.reverse().map((w): [number, number] => [w.r.x, w.r.z])];
 }
 
 /** The whole line, `y0` the level of the block. */
@@ -98,6 +132,8 @@ export function rideLine(y0: number): RideLine {
   const at = (k: number): number => (((stop + k) % n) + n) % n;
   let top = 0;
   for (let k = 0; k < n; k++) if (pos[at(k)].y > pos[at(top)].y) top = k;
+  let tunnel = n - 1;
+  while (tunnel > 0 && pos[at(tunnel)].z < TUNNEL_Z) tunnel--;
 
   // how fast: a push out of the station, the chain up the hill, then only the height it has lost, less the drag, and the brakes at the end
   const time = new Float64Array(n + 1);
@@ -144,5 +180,5 @@ export function rideLine(y0: number): RideLine {
     up.push(u);
     left.push(new THREE.Vector3().crossVectors(u, fwd[i]).normalize());
   }
-  return { n, ds, length, pos, fwd, up, left, stop, time, top };
+  return { n, ds, length, pos, fwd, up, left, stop, time, top, tunnel };
 }

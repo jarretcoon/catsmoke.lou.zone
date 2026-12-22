@@ -3,8 +3,58 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, glowing, inside, solid } from './heroNynyKit.ts';
-import { rideLine } from './heroNynyRide.ts';
+import { BORE, rideLine, tunnelWalls } from './heroNynyRide.ts';
+import type { RideLine } from './heroNynyRide.ts';
 import { buildTrains } from './heroNynyTrain.ts';
+
+/** The last stretch, indoors: a brick housing on the roof with a black and yellow mouth, and behind it a lit tunnel down to the station. */
+function tunnel(b: DistrictBuilder, line: RideLine): void {
+  const walls = tunnelWalls(line);
+  const pos: number[] = [];
+  const quad = (p: THREE.Vector3, q: THREE.Vector3, a: number, c: number): void => {
+    // from p to q along the track, from height a to height c
+    pos.push(p.x, p.y + a, p.z, q.x, q.y + a, q.z, q.x, q.y + c, q.z, p.x, p.y + a, p.z, q.x, q.y + c, q.z, p.x, p.y + c, p.z);
+  };
+  const flat = (p: (typeof walls)[number], q: (typeof walls)[number], h: number): void => {
+    pos.push(p.l.x, p.l.y + h, p.l.z, q.l.x, q.l.y + h, q.l.z, q.r.x, q.r.y + h, q.r.z, p.l.x, p.l.y + h, p.l.z, q.r.x, q.r.y + h, q.r.z, p.r.x, p.r.y + h, p.r.z);
+  };
+  for (let i = 1; i < walls.length; i++) {
+    const [p, q] = [walls[i - 1], walls[i]];
+    quad(p.l, q.l, -BORE.down, BORE.up);
+    quad(p.r, q.r, -BORE.down, BORE.up);
+    flat(p, q, -BORE.down);
+    flat(p, q, BORE.up);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const brick = solid(b, 0x6e3a2c, 0.95);
+  brick.side = THREE.DoubleSide;
+  b.add(new THREE.Mesh(g, brick));
+
+  // the mouth: two posts and a beam, striped like the side of a cab
+  const [yellow, black] = [new Pile(), new Pile()];
+  const m = walls[0];
+  const yaw = Math.atan2(m.l.z - m.r.z, m.r.x - m.l.x);
+  const at = (s: number): THREE.Vector3 => m.r.clone().lerp(m.l, (s + 1) / 2);
+  const tall = BORE.up + BORE.down;
+  for (const s of [-1.1, 1.1]) for (let i = 0; i < 6; i++) (i % 2 ? black : yellow).add(new THREE.BoxGeometry(0.5, tall / 6, 0.6), at(s).x, m.at.y - BORE.down + ((i + 0.5) * tall) / 6, at(s).z, 0, yaw);
+  for (let i = 0; i < 9; i++) (i % 2 ? black : yellow).add(new THREE.BoxGeometry((BORE.half * 2 + 1) / 9, 0.7, 0.6), at((i - 4) / 3.7).x, m.at.y + BORE.up + 0.35, at((i - 4) / 3.7).z, 0, yaw);
+  yellow.mesh(b, solid(b, 0xf4c21b, 0.5));
+  black.mesh(b, solid(b, 0x15161a, 0.6));
+
+  // lamps along both walls, every four metres
+  const lamps = new Pile();
+  for (let i = 4; i < walls.length - 2; i += 5) {
+    for (const p of [walls[i].l, walls[i].r]) {
+      const w = p.clone().lerp(walls[i].at, 0.04);
+      const n = walls[i + 1].at;
+      lamps.add(new THREE.BoxGeometry(0.08, 0.14, 1.1), w.x, w.y + 2.3, w.z, 0, Math.atan2(n.x - walls[i].at.x, n.z - walls[i].at.z));
+    }
+  }
+  const glow = b.res.material(new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
+  lamps.mesh(b, glow);
+}
 
 export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const red = glowing(b, 0xb3233c, 0xff2440, 0.16); // the rails are picked out faintly at night
@@ -76,6 +126,8 @@ export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string,
   }
   posts.mesh(b, post);
   yield 'supports';
+  tunnel(b, line);
+  yield 'tunnel';
   buildTrains(b, line);
   yield 'trains';
 }

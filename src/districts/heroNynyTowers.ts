@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
+import { rideLine, tunnelHole } from './heroNynyRide.ts';
 import { Pile, Skin, box, footprintColliders, frame, glowing, rect, roof, solid } from './heroNynyKit.ts';
 import type { FacadeStyle, Flood, Pt, RGB } from './heroNynyKit.ts';
 
@@ -341,7 +342,7 @@ export function* buildTowers(b: DistrictBuilder, y0: number): Generator<string, 
     const p = NYNY_OSM['way/115661793'];
     skin('podium').prism(p, y0, y0 + 15, uplight(AMBER, 0.32, 12), y0);
     skin('podium').prism(p, y0 + 15, y0 + 16.1, uplight(AMBER, 0.32, 12), y0);
-    roof(b, p, y0 + 15.05, roofs);
+    roof(b, p, y0 + 15.05, roofs, tunnelHole(rideLine(y0), y0 + 15.05)); // the coaster goes down through it (heroNynyCoaster.ts)
     footprintColliders(b, p, y0, y0 + 15);
     const g = NYNY_OSM['way/29709970'];
     skin('garage').prism(g, y0, y0 + 24, uplight(WHITE, 0.05), y0);

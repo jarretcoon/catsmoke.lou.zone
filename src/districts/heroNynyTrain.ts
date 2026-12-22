@@ -8,11 +8,11 @@ import { NYNY_BOARD } from './heroNynyBoard.ts';
 import type { RideLine } from './heroNynyRide.ts';
 
 const CARS = 5;
-const TRAINS = 2;
+const TRAINS = 3;
 /** Metres from one car's middle to the next. */
 const GAP = 2.75;
 /** Seconds a train stands in the station. */
-const DWELL = 16;
+const DWELL = 9;
 
 type Paint = readonly [geo: THREE.BufferGeometry, color: number];
 
@@ -64,7 +64,7 @@ function riders(): THREE.BufferGeometry {
 }
 
 export function buildTrains(b: DistrictBuilder, line: RideLine): void {
-  const { n, ds, length, pos, fwd, up, left, stop, time, top } = line;
+  const { n, ds, length, pos, fwd, up, left, stop, time, top, tunnel } = line;
   const lap = time[n];
   const cycle = lap + DWELL;
   const total = CARS * TRAINS;
@@ -144,7 +144,7 @@ export function buildTrains(b: DistrictBuilder, line: RideLine): void {
     place();
   });
 
-  const waiting = (): number => heads.findIndex((_, k) => phase(k) < DWELL - 1.5);
+  const waiting = (): number => heads.findIndex((_, k) => phase(k) < DWELL - 0.2);
   const next = (): number => Math.ceil(Math.min(...heads.map((_, k) => cycle - phase(k))));
   const me = (): (typeof heads)[number] => heads[Math.max(0, mine)];
   const aim = new THREE.Vector3();
@@ -189,6 +189,9 @@ export function buildTrains(b: DistrictBuilder, line: RideLine): void {
       aim.normalize();
       view.yaw = Math.atan2(-aim.x, -aim.z);
       view.pitch = Math.asin(THREE.MathUtils.clamp(-aim.y, -0.8, 0.9)) + 0.28;
+      // in the tunnel the picture is taken from close behind, under its ceiling
+      const in0 = THREE.MathUtils.clamp((me().s - (tunnel - 6) * ds) / 6, 0, 1);
+      view.dist = 6 - 2.4 * in0;
       return view;
     },
   };
