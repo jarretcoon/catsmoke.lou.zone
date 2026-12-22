@@ -11,6 +11,7 @@ import { std } from './heroLuxorKit.ts';
 import { buildPyramid } from './heroLuxorPyramid.ts';
 import { buildSphinx } from './heroLuxorSphinx.ts';
 import { buildObelisk, buildTowers } from './heroLuxorTowers.ts';
+import { buildWalk } from './heroLuxorWalk.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { adopt } from './s1Welcome.ts';
 import type { PlantedTree } from './s2Trees.ts';
@@ -38,6 +39,7 @@ function* buildLuxor(b: DistrictBuilder): Generator<string, void, void> {
   yield* buildSphinx(b);
   yield 'sphinx';
   buildObelisk(b);
+  buildWalk(b);
   yield 'obelisk';
   buildTowers(b);
   yield 'towers';

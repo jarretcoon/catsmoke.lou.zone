@@ -11,6 +11,9 @@ import { lamps } from './heroCaesarsKit.ts';
 import { Pile, Skin, board, canvasTexture, footprintColliders, glowing, inside, merge, rect, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { PARKMGM_OSM } from './heroParkMgmMap.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds, led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
+import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 
 const ID = 'hero-parkmgm';
 const BOUNDS = { minX: -650, maxX: -50, minZ: 990, maxZ: 1475 };
@@ -81,7 +84,7 @@ function* tower(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
   // the name on both faces that look at the Boulevard
   for (const [x, z, nx, nz] of [[-267.95, 1086.7, 0.858, 0.514], [-270.65, 1170.7, 0.862, -0.507]] as const)
-    board(b, 48, 8, x + nx * 2, y0 + 107.4, z + nz * 2, Math.atan2(nx, nz), 9, parkName, 1.6, true);
+    board(b, 48, 8, x + nx * 2, y0 + 107.4, z + nz * 2, Math.atan2(nx, nz), 9, parkName, 0.88, true);
   // NoMad, the hotel on the top floors, on the south pylon
   board(
     b, 9, 9, -253.9 + 0.48 * 2.9, y0 + 108, 1210.95 + 0.877 * 2.9, Math.atan2(0.48, 0.877), 20,
@@ -90,7 +93,7 @@ function* tower(b: DistrictBuilder, y0: number): Generator<string, void, void> {
       words(c, 'NoMad', w / 2, h * 0.36, w * 0.92, h * 0.34, "600 #px Georgia, serif", '#f7f5ee');
       words(c, 'N', w / 2, h * 0.72, w * 0.5, h * 0.36, "400 #px Georgia, serif", '#f7f5ee');
     },
-    1.4, true,
+    0.88, true,
   );
   yield 'names';
 }
@@ -141,7 +144,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     0.3, true,
   );
   const face = (z: number, y: number, w: number, h: number, paint: (c: CanvasRenderingContext2D, w: number, h: number) => void) =>
-    board(b, w, h, -62.6, y, z, Math.PI / 2, 22, paint, 1.3, true);
+    board(b, w, h, -62.6, y, z, Math.PI / 2, 22, paint, 0.88, true);
   face(1164, y0 + 13, 20, 3.4, parkName);
   face(1164, y0 + 7.6, 15, 2.6, (c, w, h) => {
     c.clearRect(0, 0, w, h);
@@ -149,33 +152,33 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   });
 
   const east = Math.PI / 2;
-  board(b, 24, 3.6, -59.2, y0 + 12, 1094, east, 16, parkName, 1.3, true);
+  board(b, 24, 3.6, -59.2, y0 + 12, 1094, east, 16, parkName, 0.88, true);
   yield 'front';
 
-  // the tall leaning sign at the corner of the Boulevard
+  // the sign at the corner of the Boulevard: the name over a screen, on two legs, read by traffic from both ways
   const slab = new Pile();
-  slab.add(new THREE.BoxGeometry(2.2, 27, 7), -61, y0 + 13.4, 1204); // upright: a lean buried half of each face in it
+  const sx = -66.4;
+  slab.add(new THREE.BoxGeometry(12.6, 17.4, 1.8), sx, y0 + 17.2, 1204);
+  for (const s of [1, -1]) {
+    slab.add(new THREE.BoxGeometry(1.3, 9, 1.3), sx + s * 4.2, y0 + 4.5, 1204);
+    footprintColliders(b, rect(sx + s * 4.2, 1204, 1.3, 1.3), y0, y0 + 9, 1);
+  }
   slab.mesh(b, solid(b, 0x3c4036, 0.6, 0.3), true);
-  footprintColliders(b, rect(-61, 1204, 4.4, 7), y0, y0 + 4, 3);
-  for (const s of [1, -1])
-    board(
-      b, 6.4, 20, -61 + s * 1.16, y0 + 16.4, 1204, s * east, 14,
-      (c, w, h) => {
-        c.fillStyle = '#2f342b';
-        c.fillRect(0, 0, w, h);
-        words(c, 'PARK', w / 2, h * 0.09, w * 0.86, w * 0.34, "600 #px 'Segoe UI', sans-serif", '#f2efe6');
-        words(c, 'MGM', w / 2, h * 0.17, w * 0.86, w * 0.34, "600 #px 'Segoe UI', sans-serif", '#f2efe6');
-        const grad = c.createLinearGradient(0, h * 0.25, 0, h * 0.78);
-        grad.addColorStop(0, '#c9427a');
-        grad.addColorStop(1, '#3b56b8');
-        c.fillStyle = grad;
-        c.fillRect(w * 0.08, h * 0.25, w * 0.84, h * 0.53);
-        words(c, 'DOLBY LIVE', w / 2, h * 0.45, w * 0.76, w * 0.2, "700 #px 'Segoe UI', sans-serif", '#ffffff');
-        words(c, 'EATALY', w / 2, h * 0.62, w * 0.76, w * 0.2, "700 #px 'Segoe UI', sans-serif", '#ffffff');
-        words(c, 'NoMad', w / 2, h * 0.9, w * 0.7, w * 0.26, "600 #px Georgia, serif", '#f2efe6');
-      },
-      1.2,
-    );
+  const cream = letterFace(b, { color: 0xf2efe6, glow: 0xfff3dc, night: 0.8, day: 0.25 });
+  const back = solid(b, 0x24261f, 0.6, 0.3);
+  const plays = led(b, {
+    w: 11.8, h: 11.6, px: 26, hold: 7,
+    pages: [
+      show({ bg: ['#c9427a', '#241a5c'], art: 'singer', ink: '#ffd0e4', head: ['DOLBY LIVE'], sub: 'CONCERTS AT PARK MGM', move: 'rays', change: 'rise' }),
+      show({ bg: ['#a8281c', '#2a0806'], art: 'plate', head: ['EATALY'], sub: 'EAT, SHOP, LEARN', move: 'drift', change: 'wipe' }),
+      show({ bg: ['#24304a', '#0a0e18'], art: 'cocktail', ink: '#e8dcc0', head: ['NoMad'], sub: 'LAS VEGAS', font: SERIF, move: 'sparkle', change: 'fade' }),
+    ],
+  });
+  for (const s of [1, -1]) {
+    const turn = s > 0 ? 0 : Math.PI;
+    hang(b, placed(solidWords('PARK MGM', "600 #px 'Segoe UI', sans-serif", 11, 2.2, 0.3), sx, y0 + 23.9, 1204 + s * 0.9, turn), cream, back);
+    plays.face(sx, y0 + 15.8, 1204 + s * 0.96, turn);
+  }
   yield 'corner sign';
 }
 
@@ -261,31 +264,14 @@ function ribbon(at: ReadonlyArray<Pt>, cx: number, cz: number, y0: number, top: 
 
 /** The arena's screen: a curved band of glass and light standing off the north-east side of the drum, over the plaza. */
 function screen(b: DistrictBuilder, g: THREE.BufferGeometry): void {
-  const t = canvasTexture(b, 1024, 192, (c) => {
-    const grad = c.createLinearGradient(0, 0, 1024, 192);
-    grad.addColorStop(0, '#102a78');
-    grad.addColorStop(0.55, '#1f6fd0');
-    grad.addColorStop(1, '#0d1e52');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, 1024, 192);
-    c.fillStyle = 'rgba(255,255,255,0.16)';
-    for (let x = -100; x < 1100; x += 150) {
-      c.beginPath();
-      c.moveTo(x, 192);
-      c.lineTo(x + 90, 0);
-      c.lineTo(x + 130, 0);
-      c.lineTo(x + 40, 192);
-      c.fill();
-    }
-    c.fillStyle = 'rgba(8,16,40,0.55)';
-    for (let x = 0; x < 1024; x += 32) c.fillRect(x, 0, 3, 192);
-    for (let y = 0; y < 192; y += 38) c.fillRect(0, y, 1024, 3);
-    words(c, 'VEGAS BORN', 512, 80, 700, 104, "800 #px 'Segoe UI', sans-serif", '#ffffff');
-    words(c, 'HOCKEY  \u00b7  FIGHT NIGHT  \u00b7  CONCERTS', 512, 158, 760, 36, "600 #px 'Segoe UI', sans-serif", '#cfe0ff');
-  });
-  const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.45, roughness: 0.4 })));
-  b.nightGlow(m, 0.45, 1.1);
-  b.add(new THREE.Mesh(g, m));
+  led(b, {
+    w: 90, h: 19, px: 11, hold: 8,
+    pages: [
+      show({ bg: ['#8a6a1e', '#151313'], art: 'hockey', ink: '#ffe2a0', head: ['GOLDEN KNIGHTS'], sub: 'HOME ICE', color: '#ffd66a', move: 'sparkle', change: 'wipe' }),
+      show({ bg: ['#123aa0', '#070f38'], art: 'singer', ink: '#bfe0ff', head: ['LIVE IN CONCERT'], sub: 'T-MOBILE ARENA', move: 'rays', change: 'push' }),
+      show({ bg: ['#8a1410', '#1a0303'], art: 'ball', ink: '#ffb08a', head: ['FIGHT NIGHT'], sub: 'ON THE TOSHIBA PLAZA', move: 'flow', change: 'blocks' }),
+    ],
+  }).on(g);
 }
 
 function* arena(b: DistrictBuilder, y0: number): Generator<string, void, void> {
@@ -355,7 +341,7 @@ function* arena(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const day = canvasTexture(b, 640, 100, name('#d8107a'));
   const night = canvasTexture(b, 640, 100, name('#fff4fb'));
   const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: day, emissive: 0xffffff, emissiveMap: night, emissiveIntensity: 0, alphaTest: 0.5, roughness: 0.6, side: THREE.DoubleSide })));
-  b.nightGlow(m, 0, 1.5);
+  b.nightGlow(m, 0, 0.88);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(46, 7.2), m);
   sign.position.set(-421.5, y0 + 37.5, 1271.5);
   sign.rotation.y = Math.PI * 0.75;
@@ -401,6 +387,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* thePark(b, y0);
   yield* arena(b, y0);
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -412,7 +399,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 30000, geometryMB: 1, canvasMB: 3 },
+    estimate: { vertices: 30000, geometryMB: 1, canvasMB: 8.5 },
     build,
   });
   return [ID];

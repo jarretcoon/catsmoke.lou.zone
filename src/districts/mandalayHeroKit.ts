@@ -181,7 +181,7 @@ export function sign(b: DistrictBuilder, text: string, x: number, y: number, z: 
   };
   const map = picture(b, W, H, paint(look.day, look.board));
   const glow = picture(b, W, H, paint(look.night, look.board ? '#000000' : undefined));
-  const m = mat(b, { map, emissiveMap: glow, emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 1.2, look.tall);
+  const m = mat(b, { map, emissiveMap: glow, emissive: 0xffffff, alphaTest: 0.3, roughness: 0.6 }, 0.88, look.tall);
   const mesh = new THREE.Mesh(b.res.geometry(new THREE.PlaneGeometry(w, h)), m);
   mesh.position.set(x + n[0] * 0.35, y, z + n[1] * 0.35);
   mesh.rotation.y = Math.atan2(n[0], n[1]);
