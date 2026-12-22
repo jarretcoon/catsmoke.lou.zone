@@ -6,6 +6,7 @@
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s1` registers them. They are far from the compressed Strip, so a
 // normal visit loads nothing and no existing view changes.
+import { offLanes } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -77,7 +78,8 @@ export function roadsOf(index: number, sets: Chunk[]): District {
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
 export function lifeOf(index: number, sets: Chunk[]): LifePaths {
-  return pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
+  return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
 }
 
 /** Tan desert under the district until the terrain PR (streaming PR 11) brings the real ground: a flat quad, grain from a hash, not Math.random. */

@@ -93,7 +93,7 @@ function paintFront(f: Front, w: number, h: number, rand: () => number, c: Canva
     const x = (col + 0.14) * bay * k;
     const ww = bay * 0.72 * k;
     const door = col === Math.floor(f.cols / 2);
-    const y = base + (door ? 0.9 : 1.25) * k;
+    const y = base + (door ? 1.15 : 1.25) * k;
     const wh = H - y - (door ? 0 : 0.7 * k);
     c.fillStyle = '#2a211b';
     c.fillRect(x, y, ww, wh);
@@ -117,11 +117,12 @@ function paintFront(f: Front, w: number, h: number, rand: () => number, c: Canva
     }
   }
   if (f.name) {
-    const y = base - 0.15 * k;
+    // the name's board ends under the ledge at 4.4 m, which stands out from the wall and would cover anything painted behind it
+    const top = H - 4.35 * k;
     c.fillStyle = '#1c1a18';
-    c.fillRect(W * 0.08, y - 0.2 * k, W * 0.84, 1.15 * k);
-    words(c, f.name, W / 2, y + 0.38 * k, W * 0.8, 0.95 * k, 'bold #px Georgia, serif', '#f3e6c4');
-    words(lit, f.name, W / 2, y + 0.38 * k, W * 0.8, 0.95 * k, 'bold #px Georgia, serif', '#fff0c8');
+    c.fillRect(W * 0.08, top, W * 0.84, 1 * k);
+    words(c, f.name, W / 2, top + 0.52 * k, W * 0.8, 0.82 * k, 'bold #px Georgia, serif', '#f3e6c4');
+    words(lit, f.name, W / 2, top + 0.52 * k, W * 0.8, 0.82 * k, 'bold #px Georgia, serif', '#fff0c8');
   }
 }
 
@@ -462,7 +463,9 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
         1.25,
       );
       yield 'marquee name';
-      board(b, 15.4, 11.4, x, y0 + 32.6, z + dz * 0.7, ry, 18, (c, w, h) => {
+      // the panels hang in front of the two legs (1.2 m each side of the middle), or the legs cover their ends
+      const front = z + Math.sign(dz) * 1.27;
+      board(b, 15.4, 11.4, x, y0 + 32.6, front, ry, 18, (c, w, h) => {
         const g = c.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#7c1030');
         g.addColorStop(1, '#2a0a4a');
@@ -473,7 +476,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
         words(c, 'NEW YORK-NEW YORK THEATER', w / 2, h * 0.82, w * 0.86, h * 0.1, 'bold #px Arial, sans-serif', '#fff');
       }, 1.15);
       yield 'marquee show';
-      board(b, 15.4, 10, x, y0 + 20.4, z + dz * 0.7, ry, 18, (c, w, h) => {
+      board(b, 15.4, 10, x, y0 + 20.4, front, ry, 18, (c, w, h) => {
         c.fillStyle = '#0b2a57';
         c.fillRect(0, 0, w, h);
         words(c, 'THE BIG APPLE', w / 2, h * 0.3, w * 0.9, h * 0.24, 'bold #px Arial Black, sans-serif', '#fff');
@@ -482,7 +485,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
         c.fillRect(w * 0.08, h * 0.82, w * 0.84, h * 0.06);
       }, 1.15);
       yield 'marquee coaster';
-      board(b, 18.2, 2.7, x, y0 + 9.5, z + dz * 0.9, ry, 20, (c, w, h) => {
+      board(b, 18.2, 2.7, x, y0 + 9.5, z + Math.sign(dz) * 1.29, ry, 20, (c, w, h) => {
         c.fillStyle = '#0c0a08';
         c.fillRect(0, 0, w, h);
         words(c, "HERSHEY'S CHOCOLATE WORLD  *  NINE FINE IRISHMEN", w / 2, h / 2, w * 0.96, h * 0.62, 'bold #px "Courier New", monospace', '#ffa21f');

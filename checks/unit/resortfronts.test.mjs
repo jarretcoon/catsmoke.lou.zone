@@ -1,7 +1,7 @@
 // The crowd on the true-size sidewalks (src/world/resortFronts.ts): thick at the resort fronts, thin between them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { atResortFronts, boulevardX, FRONTS, outerWalks, plantSolids, steerClear } from '../../src/world/resortFronts.ts';
+import { atResortFronts, boulevardX, FRONTS, offLanes, outerWalks, plantSolids, steerClear } from '../../src/world/resortFronts.ts';
 
 const walk = (id, points, density = 8, kind = 'sidewalk') => ({ id, kind, points, width: 4, y: 0.15, density, flow: 0 });
 const of = (walkways) => atResortFronts({ walkways, lanes: [] });
@@ -93,4 +93,34 @@ test('a walk ends at a hedge right across it and starts again past it', () => {
   const out = steerClear([strip], hedge);
   assert.equal(out.length, 2);
   for (const w of out) for (const s of hedge) assert.ok(gap(w, s.x, s.z) >= s.r + 0.25, `${w.id} passes ${gap(w, s.x, s.z)} m from the hedge`);
+});
+
+const road = { id: 'way/9/lane+0', points: [0, -50, 0, 50], width: 4, y: 0 };
+const path2 = (points, width = 3) => ({ id: 'way/2', kind: 'sidewalk', points, width, y: 0.15, density: 8, flow: 0 });
+
+test('a walk that runs into a traffic lane ends before it, and starts again past it', () => {
+  const out = offLanes([path2([-20, 0, 20, 0])], [road]);
+  assert.equal(out.length, 2);
+  assert.ok(Math.max(...out[0].points.filter((_, i) => i % 2 === 0)) <= -2.2);
+  assert.ok(Math.min(...out[1].points.filter((_, i) => i % 2 === 0)) >= 2.2);
+  assert.notEqual(out[0].id, out[1].id);
+});
+
+test('a painted crossing lets the walk through', () => {
+  const zebras = [-2, -0.8, 0.4, 1.6].map((x) => ({ x, z: 0, w: 3 }));
+  const out = offLanes([path2([-20, 0, 20, 0])], [road], zebras);
+  assert.equal(out.length, 1);
+  assert.ok(Math.abs(length(out[0].points) - 40) < 0.01);
+});
+
+test('a walk beside a lane is narrowed until nobody spreads into it; one far from it comes back as it was', () => {
+  const [near] = offLanes([path2([2.6, -20, 2.6, 20])], [road]);
+  assert.ok(Math.max(0, near.width - 0.8) / 2 <= 2.6 - 2 - 0.25 + 1e-9);
+  const far = path2([8, -20, 8, 20]);
+  assert.equal(offLanes([far], [road])[0], far);
+});
+
+test('a lane on a bridge overhead leaves the walk under it alone', () => {
+  const under = path2([-20, 0, 20, 0]);
+  assert.equal(offLanes([under], [{ ...road, y: 6 }])[0], under);
 });

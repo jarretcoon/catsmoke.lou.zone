@@ -8,6 +8,7 @@
 // colour. (The road kit paints one small canvas per road material per district; the strip west of S1 has about five road materials: the PR body reports the count.)
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
+import { offLanes } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -82,7 +83,8 @@ export function roadsOf(sets: Chunk[]): District {
 export function lifeOf(sets: Chunk[]): LifePaths {
   const t = tileOf(0);
   const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
-  return pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y } });
+  return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
 }
 
 function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road: Lanes): Generator<string, void, void> {
