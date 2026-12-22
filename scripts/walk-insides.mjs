@@ -3,6 +3,8 @@
 // One line of data per place: checks/walk-insides.json.
 //
 //   bun run build:check && node scripts/walk-insides.mjs [inside-bellagio ...] [--shots=folder] [--part=1/2]
+//   ... --drive: he first arrives by car at 31 mph and gets out at the door ([G]): the place is not built on the way (a car going past builds no
+//       inside), and it is there to walk into afterwards. Ground floor places only.
 //   ... --street: the other half, a step of its own: on foot from the Boulevard's sidewalk to the door (`way`), then what a player sees standing in front of
 //       it (a picture, and nothing drawn may hide him or the door). A door only the test can reach is no door. --street=x,z finds a way from there and prints it.
 //
@@ -278,6 +280,45 @@ async function walk(w) {
     return;
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
+  /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */
+  const driveUp = async () => {
+    if (w.y) throw new Error('--drive: a place up on a roof has no road to its door');
+    // (he leaves the car 8 m short of where the walk starts and ends: parked on that very spot it stands in his way on the way back out)
+    const [x, z] = [w.from[0], w.from[1] + 8];
+    await page.evaluate(([a, b]) => window.__game.driveAt(a, b, Math.PI), far);
+    await until(w.id, 'unloaded');
+    await settle();
+    const early = await page.evaluate(
+      ([x, from, to, id]) =>
+        new Promise((done) => {
+          const g = window.__game;
+          const car = g.driving.car;
+          let start = 0;
+          let early = null;
+          const tick = (now) => {
+            start ||= now;
+            const at = Math.max(to, from - (14 * (now - start)) / 1000);
+            car.mesh.position.set(x, car.mesh.position.y, at);
+            car.mesh.rotation.set(0, Math.PI, 0);
+            car.speed = at > to ? 14 : 0;
+            const s = g.world.streaming.loader.state(id);
+            if (at > to + 2 && s !== 'unloaded') early ??= `${s} ${Math.round(at - to)} m before the door`;
+            if (at > to) requestAnimationFrame(tick);
+            else done(early);
+          };
+          requestAnimationFrame(tick);
+        }),
+      [x, far[1], z, w.id]
+    );
+    if (early) bad(`built for the car going past: ${early}`);
+    await page.waitForTimeout(500);
+    await page.keyboard.press('KeyG');
+    if (!(await soon(() => !window.__game.carPos(), null))) bad('[G] did not get him out of the car');
+    // (the car came off the street, so he is wanted for it: Animal Control must not collect him while the walk waits for the rooms)
+    await page.evaluate(() => window.__game.wanted.clearAll());
+    await until(w.id, 'loaded');
+    console.log(`${w.id}: drove up, ${early ? 'built on the way' : 'not built on the way'}, out and loaded`);
+  };
   const near = async () => {
     await put(...w.from, w.y);
     await until(w.id, 'loaded');
@@ -304,6 +345,7 @@ async function walk(w) {
     await page.waitForTimeout(500);
     await settle();
   };
+  if (process.argv.includes('--drive')) await driveUp();
   await near();
   const first = await count();
   await page.evaluate((c) => (window.__game.state().cash = c), w.cash ?? 500);
