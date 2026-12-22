@@ -1,5 +1,6 @@
 import type { GameState } from './state';
 import { swagFor } from './cosmetics';
+import { goalPossible } from './realMap/places.ts';
 import { claimLegend, legacyMult, legendGoals, legendUnlocked, nextLegendGoal, unlockLegend, type LegendGoal } from './legend';
 
 export interface GoalDef {
@@ -77,14 +78,17 @@ export class GoalTracker {
   }
 
   render(state: GameState): void {
-    const next = GOALS.filter((g) => !state.goalsDone.includes(g.id)).slice(0, 1)[0];
+    const left = GOALS.filter((g) => !state.goalsDone.includes(g.id));
+    const next = left.find((g) => goalPossible(g.id, location.search));
     const legend = legendUnlocked(state);
     const lg = legend ? nextLegendGoal(state) : null;
     this.trackerEl.textContent = next
       ? `Next goal: ${next.title} — ${next.hint} (+$${next.reward})`
       : lg
         ? `Legend goal: ${lg.title} (+$${lg.cash}, +${lg.points.toLocaleString()} Degen Points) [L]`
-        : 'All hustle goals complete. You own this Strip.';
+        : left.length
+          ? 'Every goal the new Strip has so far is done.'
+          : 'All hustle goals complete. You own this Strip.';
     const rows = GOALS.map((g) => {
       const li = document.createElement('li');
       const done = state.goalsDone.includes(g.id);
@@ -92,7 +96,7 @@ export class GoalTracker {
       const t = document.createElement('strong');
       t.textContent = `${done ? '✓ ' : ''}${g.title}`;
       const h = document.createElement('span');
-      h.textContent = `${g.hint} • +$${g.reward}`;
+      h.textContent = done || goalPossible(g.id, location.search) ? `${g.hint} • +$${g.reward}` : `${g.hint} • not on the new Strip yet`;
       li.append(t, h);
       return li;
     });

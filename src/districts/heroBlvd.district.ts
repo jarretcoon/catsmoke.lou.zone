@@ -539,6 +539,7 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
     mg.at(mat.white, new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), x, DECK + 1.25, z);
     mg.at(mat.red, new THREE.CylinderGeometry(0.1, 1.35, 0.3, 14), x, DECK + 2.5, z);
     for (let i = 0; i < 4; i++) mg.at(mat.white, new THREE.CylinderGeometry(0.2, 0.16, 0.46, 8), x + Math.cos(i * 1.57 + 0.78) * 1.05, DECK + 0.23, z + Math.sin(i * 1.57 + 0.78) * 1.05);
+    for (let i = 0; i < 4; i++) b.seat({ kind: 'bench', x: x + Math.cos(i * 1.57 + 0.78) * 1.05, y: DECK, z: z + Math.sin(i * 1.57 + 0.78) * 1.05, h: 0.46, yaw: Math.atan2(-Math.cos(i * 1.57 + 0.78), -Math.sin(i * 1.57 + 0.78)), exitBack: true });
     b.collider(x - 0.55, x + 0.55, z - 0.55, z + 0.55, DECK, DECK + 0.8, false);
   }
   yield 'blvd burgers';
