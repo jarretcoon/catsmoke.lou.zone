@@ -232,7 +232,7 @@ async function walk(w) {
       await page.waitForTimeout(250);
     }
   };
-  /** Looks at every frame: between two looks from here he may run up a whole flight, but in one frame more than 0.55 m up or down is a step he cannot take. */
+  /** Looks at every frame: between two looks from here he may run up a whole flight, but in one frame more than 0.52 m up or down (his own limit is 0.5) is a step he cannot take. */
   const watchSteps = () =>
     page.evaluate(() => {
       window.__steps = [];
@@ -240,7 +240,7 @@ async function walk(w) {
       const f = () => {
         const p = window.__game.catHolder.position;
         const flat = Math.hypot(p.x - last.x, p.z - last.z);
-        if (Math.abs(p.y - last.y) > 0.55 && flat < 3) window.__steps.push(`a step of ${(p.y - last.y).toFixed(2)} m at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+        if (Math.abs(p.y - last.y) > 0.52 && flat < 3) window.__steps.push(`a step of ${(p.y - last.y).toFixed(2)} m at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
         last = p.clone();
         requestAnimationFrame(f);
       };
