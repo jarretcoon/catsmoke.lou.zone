@@ -382,3 +382,49 @@ test('T15 a lane with a left arrow only turns left where the cars that go straig
   assert.ok(arrows > 100, `only ${arrows} arrow lanes`);
   assert.ok(bad.length <= 1, bad.join(' ')); // (one lane has two lights in a row, and its arrow is not the last)
 });
+
+test('T16 Lou stands across a lane in his car: whoever is behind honks, swings round him soon and touches nobody', () => {
+  const [x, z] = [3, -180];
+  const outs = [];
+  for (const seed of [4, 5, 8]) {
+    let honk = 0;
+    let first = -1;
+    const sim = makeSim(netRound(x, z, 620), { seed, cap: 420, radius: 420, onHonk: (c) => (honk += c === first && sim.now > from ? 1 : 0) });
+    let from = Infinity;
+    sim.fill(x, z, 100);
+    for (let i = 0; i < 600 + (seed - 1) * 200; i++) sim.step(x, z);
+    first = driving(sim).find((c) => {
+      const g = sim.segOf(c);
+      const p = at(sim, c);
+      if (g.link || !g.lane?.main || sim.v[c] < 7 || g.len - sim.sOf(c) < 55 || Math.hypot(p.x - x, p.z - z) > 250) return false;
+      return !driving(sim).some((o) => {
+        const q = at(sim, o);
+        const f = (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw);
+        return o !== c && f > 0 && f < 58 && Math.abs((q.x - p.x) * Math.cos(p.yaw) - (q.z - p.z) * Math.sin(p.yaw)) < 2;
+      });
+    });
+    if (first === undefined) continue;
+    const p = at(sim, first);
+    const lou = { x: p.x + Math.sin(p.yaw) * 45, y: p.y, z: p.z + Math.cos(p.yaw) * 45, yaw: p.yaw };
+    from = sim.now;
+    let stood = 0;
+    let out = 0;
+    for (let i = 0; i < 30 * 60 && !out; i++) {
+      Object.assign(sim.obstacles[0], { ...lou, vx: 0, vz: 0, hl: 2.3, hw: 0.95, foot: false });
+      sim.obstacleCount = 1;
+      sim.step(x, z);
+      if (sim.state[first] !== 1) break;
+      const q = at(sim, first);
+      const f = (lou.x - q.x) * Math.sin(p.yaw) + (lou.z - q.z) * Math.cos(p.yaw);
+      assert.ok(!hit(q, sim.half[first] - 0.1, lou, 2.2, 0.85), 'it touched his car');
+      if (!stood && sim.v[first] < 0.3 && f < 14) stood = sim.now;
+      if (Math.abs((lou.x - q.x) * Math.cos(p.yaw) - (lou.z - q.z) * Math.sin(p.yaw)) > 2.2 || f < -3) out = sim.now;
+    }
+    if (!stood) continue;
+    assert.ok(honk > 0, 'nobody honked');
+    assert.ok(out, `seed ${seed}: still behind him after a minute`);
+    outs.push(out - stood);
+  }
+  assert.ok(outs.length >= 2, `only ${outs.length} drivers met him`);
+  assert.ok(Math.max(...outs) < 15, `it took ${outs.map((s) => s.toFixed(0)).join(', ')} s`);
+});
