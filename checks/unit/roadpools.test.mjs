@@ -2,6 +2,7 @@
 // all between two. The road pools are wide and soft: a lane under lamps 115 ft apart is lit everywhere, and never far more in one place than another.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { ROAD_POOL, poolStops } from '../../src/districts/s1Pools.ts';
 
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -29,4 +30,19 @@ test('the lanes between lamps on both kerbs are lit everywhere and evenly', () =
   }
   assert.ok(low > 0.004, `darkest point of a lane ${low.toFixed(3)}`);
   assert.ok(high < 0.055, `brightest point of a lane ${high.toFixed(3)}`);
+});
+
+test('the glow is a warm white, not sodium orange: a faint orange over asphalt reads as mud', () => {
+  assert.ok(ROAD_POOL.color !== undefined, 'the road pools name their own colour');
+  const c = new THREE.Color(ROAD_POOL.color); // linear, as the renderer adds it
+  assert.ok(c.r >= c.g && c.g >= c.b, 'warm');
+  assert.ok(c.b / c.r > 0.5, `blue to red ${(c.b / c.r).toFixed(2)}`);
+});
+
+test('a lamp still shows: the road under it is brighter than the road half way to the next', () => {
+  const lamps = [];
+  for (let z = -140; z <= 140; z += 35) lamps.push([-14, z], [14, z]);
+  const at = (x, z) => lamps.reduce((s, [lx, lz]) => s + glowAt(Math.hypot(x - lx, z - lz)), 0);
+  const ratio = at(11, 0) / at(11, 17.5);
+  assert.ok(ratio > 1.7 && ratio < 4, `under over between ${ratio.toFixed(2)}`);
 });
