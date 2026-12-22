@@ -19,12 +19,33 @@ const TOP = 7;
 /** The hall's walls, clockwise from the gate's south jamb; the gate is the piece from the last corner to the first. */
 const HALL: ReadonlyArray<readonly [number, number]> = [[-34.7, 449.9], [-34.7, 462.6], [-40, 462.6], [-40, 471.4], [-63, 471.4], [-63, 452.6], [-46, 452.6], [-46, 444.3], [-40.3, 444.3]];
 
+/** Castle wall: rows of cut blocks, each row half a block along, no two quite the same grey. */
+function stoneBlocks(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#6e675b';
+  g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 4; y++)
+    for (let x = -1; x < 3; x++) {
+      const k = (y * 3 + ((x + 3) % 3) * 5) % 7;
+      g.fillStyle = `hsl(38, 13%, ${60 + k * 2.4}%)`;
+      g.fillRect(x * 85.33 + (y % 2) * 42.67 + 2, y * 64 + 2, 81, 60);
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      g.fillRect(x * 85.33 + (y % 2) * 42.67 + 2, y * 64 + 2, 81, 4);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 function casino(b: WorldBuilder): void {
   buildExcaliburCasino(b, { indoors: true, entrance: { side: 'north', at: DOOR_X, width: 8 }, bare: ['east', 'west', 'south', 'north'], guard: { kick: [-32, 441.6] } });
 }
 
 function hall(b: WorldBuilder): void {
-  const stoneMap = makePaverTexture('#cfc8b8', '#8f887a');
+  const stoneMap = stoneBlocks();
   const stone = new THREE.MeshStandardMaterial({ map: stoneMap, roughness: 0.92 });
   const pale = mat(0xe2dccd, 0.85);
   const oak = mat(0x4a2f18, 0.8);

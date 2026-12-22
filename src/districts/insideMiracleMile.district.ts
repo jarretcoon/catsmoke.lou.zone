@@ -244,7 +244,7 @@ function hall(b: WorldBuilder): void {
   for (const x of [22, 34, 46, 58]) {
     b.box(x, 0, 514, 1.3, 0.6, 1.3, dark, true);
     b.add(mesh(new THREE.BoxGeometry(1.15, 0.5, 1.15), green, x, 0.8, 514));
-    pottedPalm(plants, x, 514, 3.4, 0x5b4630);
+    b.add(mesh(new THREE.ConeGeometry(0.42, 0.9, 8), green, x, 1.45, 514));
     bench(x + 2.2, 514, 0);
   }
   for (const [x, z] of [[68.2, 506.4], [68.2, 521.6], [85, 506.4], [85, 521.6]] as const) {
