@@ -46,6 +46,7 @@ export function louInsideOne(name) {
   const RIDE_LABELS = { 0: 'Waymo Ojai rider', 1: 'Waymo I-PACE rider', 3: 'Uber sedan rider', 4: 'Uber SUV rider' }; // (Playwright serialises each function alone)
   const rideK = name.startsWith('ride:') ? Number(name.slice(5)) : -1;
   let car = null;
+  let stillDown = false;
   if (rideK >= 0) {
     // a rider: hail the fleet car of this body (the others are held out of the pick), wait for it, walk to its door, press G, and he sits in the back
     const tv = g.world.trafficVehicles;
@@ -84,6 +85,10 @@ export function louInsideOne(name) {
     if (rs.at(-1)?.state !== 'arrived') return { name, problems: [], skipped: `never arrived (${trail()})` };
     g.tp(tp.x + Math.cos(th) * 2.3, 0.3, tp.z - Math.sin(th) * 2.3);
     g.advance(1.5);
+    // He flops ([Z]) at the door and gets in while he is still down: a player does, and so does a knock from a passing car. Boarding once left
+    // the flop running on in the back seat, sprawled out through the side of the car (it failed this check by chance, whenever a car clipped him).
+    key('KeyZ');
+    g.advance(0.6);
     key('KeyG');
     for (let i = 0; i < 40 && rs.at(-1)?.state !== 'riding'; i++) g.advance(0.25);
     g.advance(1);
@@ -97,6 +102,7 @@ export function louInsideOne(name) {
       g.advance(0.25);
     }
     if (rs.at(-1)?.state !== 'riding') return { name, problems: [], skipped: `pressing G did not put Lou in the back (${trail()})` };
+    stillDown = g.flopped(); // judged with the rest at the end: he has to be measured and let out again either way
     car = target;
   } else {
   if (g.driving.car) {
@@ -273,7 +279,7 @@ export function louInsideOne(name) {
   }
   const { maxY, sampled, open, first } = worst;
   const gap = tightest;
-  const problems = [];
+  const problems = stillDown ? ['is still flopped after getting in (boarding did not end the flop)'] : [];
   // A rider sways a few centimetres and the I-PACE's roof leaves him about 3 mm: up to 3 of the 81 sampled vertices (the ear tips, under a millimetre
   // through the glass at the worst of ten moments) are not a head through the roof, so they cannot fail a shard (the bug this guards had 29 to 53 out).
   if (!OPEN.includes(name) && open > (rideK >= 0 ? 3 : 0)) {

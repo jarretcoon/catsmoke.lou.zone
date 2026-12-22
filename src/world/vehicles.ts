@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
+import { cabinSeats, HEAD_FLOOR } from './cabinSeats';
 import { carPaintMaterial } from './carPaint';
 import { buildFarCarGeos } from './farCars';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
@@ -1261,7 +1262,7 @@ function louBase(s: Spec, kind: BodyKind): [number, number] {
 }
 
 /** Seats, dash, wheel (and a Waymo's rider screens); returns where a back-seat rider sits (rear right). */
-function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THREE.Vector3 {
+function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind, rider = false): THREE.Vector3 {
   const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
@@ -1274,17 +1275,20 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
   const riderMin = Math.max(s.clear + 0.02, s.belt + 0.05 - LOU_HEAD_Y);
   let zR = s.seatR ?? rwAt(s, s.belt) + 0.42;
   for (let n = 0; n < 30 && riderMax(lead(zR)) < riderMin; n++) zR += 0.02;
-  const zF = Math.max(lou.z - 0.45, zR + 0.55); // the front seats, the driver's under Lou
+  const seats = cabinSeats(lou.z, zR, rider); // the front row: the driver's seat stays behind Lou, the passenger's ducks under a rider's head
+  // the rider's seat point; on a low or sloping roof he sits lower so the top of his head (LOU_TOP over the seat point) stays under the glass
+  const riderY = Math.max(s.clear + 0.02, Math.min(s.belt - 0.14, riderMax(seats.riderZ)));
   const halfIn = cabinHalf(s, s.belt) - 0.06;
   // nothing of the interior may come through the roof or the rear glass of a low or sloped body
   const headY = (y: number, h: number, z: number) => Math.min(y, roofAtZ(s, z - 0.1) - 0.1 - h / 2); // measured at the rear edge of the headrest, where a fastback's roof is lowest
-  for (const x of [-0.42, 0.42]) {
-    // the backrest's top stays under the roof (a coupé's cabin is only 0.36 m above the belt)
-    const topY = Math.min(s.belt + 0.39, roofAtZ(s, zF - 0.16) - 0.1);
-    const bh = Math.max(0.3, topY - (s.belt - 0.23));
-    p.add(seat, new THREE.BoxGeometry(0.5, bh, 0.12), x, s.belt - 0.23 + bh / 2, zF - 0.06, -0.16);
-    p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, headY(s.belt + 0.48, 0.18, zF - 0.14), zF - 0.14);
-    if (brand === 'waymo') p.raw(lamps, aquad(V(x, s.belt + 0.26, zF - 0.135), ...BACK(0.13, 0.075), R.screen));
+  for (const [x, z, low] of [[-0.42, seats.passengerZ, seats.passengerLow], [0.42, seats.driverZ, false]] as const) {
+    // the backrest's top stays under the roof (a coupé's cabin is only 0.36 m above the belt); a low one stops under the rider's head
+    const topY = Math.min(s.belt + 0.39, roofAtZ(s, z - 0.16) - 0.1, low ? riderY + HEAD_FLOOR - 0.01 : Infinity);
+    const bh = Math.max(low ? 0.06 : 0.3, topY - (s.belt - 0.23));
+    p.add(seat, new THREE.BoxGeometry(0.5, bh, 0.12), x, s.belt - 0.23 + bh / 2, z - 0.06, -0.16);
+    if (low) continue; // no headrest and no screen where his head is
+    p.add(seat, new THREE.BoxGeometry(0.27, 0.18, 0.1), x, headY(s.belt + 0.48, 0.18, z - 0.14), z - 0.14);
+    if (brand === 'waymo') p.raw(lamps, aquad(V(x, s.belt + 0.26, z - 0.135), ...BACK(0.13, 0.075), R.screen));
   }
   for (const z of [zR, ...(s.seatMore ?? [])]) {
     const ks = THREE.MathUtils.clamp((roofAtZ(s, z - 0.1) - 0.06 - s.belt) / 0.33, 0.3, 1); // a fastback's rear bench is low
@@ -1303,9 +1307,7 @@ function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind): THR
     p.add(dark, new THREE.TorusGeometry(0.17, 0.026, 6, 14), 0.4, yw, zw, 0.38);
     strut(p, dark, V(0.4, s.belt + 0.08, zd - 0.2), V(0.4, yw - 0.02, zw + 0.02), 0.045, 0.045);
   }
-  // the rider's seat point; on a low or sloping roof he sits lower so the top of his head (LOU_TOP over the seat point) stays under the glass
-  const sz = (zF + zR) / 2 - 0.04;
-  return V(-0.42, Math.max(s.clear + 0.02, Math.min(s.belt - 0.14, riderMax(sz))), sz);
+  return V(-0.42, riderY, seats.riderZ);
 }
 
 /** Waymo Driver hardware: roof hat + camera ring (the lidar on top spins separately), corner pods, nose and tail units, door wordmarks. */
@@ -1408,7 +1410,7 @@ function rideGeo(model: RideModel, brand: RideBrand): RideGeo {
   if (hit) return hit;
   const s = SPECS[model];
   const p = buildBody(s, model, true);
-  const seat = cabinInterior(p, s, brand, model);
+  const seat = cabinInterior(p, s, brand, model, true);
   let kit: ReturnType<typeof waymoKit> | null = null;
   if (brand === 'waymo') kit = waymoKit(p, s, paintMat(0xffffff), model);
   else tradeDress(p, s, brand);
