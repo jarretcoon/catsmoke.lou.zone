@@ -275,8 +275,9 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   swatch.needsUpdate = true;
   const paint = std({ map: swatch, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   for (const s of stripes) {
-    const g = swatched(new THREE.BoxGeometry(s.w, 0.012, s.len ?? 0.55));
-    mg.at(paint, g, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.yaw);
+    // flat: only the top of a mark is ever seen, and a box would cost six times the vertices
+    const g = swatched(new THREE.PlaneGeometry(s.w, s.len ?? 0.55).rotateX(-Math.PI / 2));
+    mg.at(paint, g, s.x, R.y(s.x + ox, s.z + oz) + 0.018, s.z, s.yaw);
   }
   const flat: number[] = [];
   for (let i = 0; i + 1 < marks.white.length; i += 2) flat.push(marks.white[i] - ox, R.y(marks.white[i], marks.white[i + 1]) + 0.014, marks.white[i + 1] - oz);
