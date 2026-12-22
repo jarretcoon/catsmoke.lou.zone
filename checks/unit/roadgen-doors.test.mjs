@@ -11,6 +11,7 @@ const { buildNet, heightsOf } = await import('../../src/world/roadgen/network.ts
 const { localChunks, oneOwner, stripTiles } = await import('../../src/districts/stripTiles.ts');
 const { INSIDES } = await import('../../src/gameplay/insides.ts');
 const { REAL_PLACES } = await import('../../src/realMap/places.ts');
+const { solidsOf } = await import('./lib/districts-headless.mjs');
 
 /** How far in front of a door or a start spot the ground has to be clear, how far to each side, and how high still counts as the ground. */
 const FRONT_M = 30;
@@ -111,5 +112,19 @@ test('D3 a short bridge over a covered service way lies on the ground, the way j
     assert.equal(heightsOf(net, net.byId.get(1))[0] > 1, high);
     const under = heightsOf(net, net.byId.get(2))[0];
     assert.ok(high ? under === 0 : under < 0 && under > -0.02, `the way beneath is at ${under}`);
+  }
+});
+
+test('D4 the Bellagio\'s paving lies under road level, so the drive across its forecourt is seen', { timeout: 300_000 }, async () => {
+  const { THREE, builders } = await solidsOf(['heroBellagio']);
+  const down = new THREE.Raycaster();
+  for (const [x, z] of [[-240, 323], [-222, 345], [-190, 385]]) {
+    down.set(new THREE.Vector3(x, 0.25, z), new THREE.Vector3(0, -1, 0)); // from just over the ground, under every roof
+    let top = -Infinity;
+    for (const b of builders.values()) {
+      b.mount.updateMatrixWorld(true);
+      for (const h of down.intersectObject(b.mount, true)) top = Math.max(top, h.point.y);
+    }
+    assert.ok(top > -0.03 && top < -0.008, `the paving at ${x},${z} is at ${top.toFixed(3)}, against a road at 0`);
   }
 });
