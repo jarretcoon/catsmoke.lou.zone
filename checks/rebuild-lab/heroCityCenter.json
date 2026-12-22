@@ -1,0 +1,14 @@
+{ "_note": "The Cosmopolitan, Aria and Vdara at true size (src/districts/heroCityCenter.district.ts) for scripts/rebuild-lab.mjs: run with --flag=strip and ?map=real. World metres (x east, y up, z south).", "views": [
+  {"id":"cc-cosmo-day","time":"day","at":[-200,18,230],"look":[-250,85,560],"fov":62},
+  {"id":"cc-cosmo-night","time":"night","at":[-200,18,230],"look":[-250,85,560],"fov":62},
+  {"id":"cc-aria-day","time":"day","at":[70,130,660],"look":[-340,95,800],"fov":62},
+  {"id":"cc-aria-night","time":"night","at":[70,130,660],"look":[-340,95,800],"fov":62},
+  {"id":"cc-strip-day","time":"day","at":[25,25,780],"look":[-300,90,720],"fov":74},
+  {"id":"cc-strip-night","time":"night","at":[25,25,780],"look":[-300,90,720],"fov":74},
+  {"id":"cc-vdara-day","time":"day","at":[-500,30,330],"look":[-485,80,590],"fov":62},
+  {"id":"cc-vdara-night","time":"night","at":[-500,30,330],"look":[-485,80,590],"fov":62},
+  {"id":"cc-half-mile-day","time":"day","at":[-60,60,1500],"look":[-300,90,720],"fov":46},
+  {"id":"cc-half-mile-night","time":"night","at":[-60,60,1500],"look":[-300,90,720],"fov":46},
+  {"id":"cc-aerial-day","time":"day","at":[120,420,1120],"look":[-330,40,690],"fov":55},
+  {"id":"cc-aerial-night","time":"night","at":[120,420,1120],"look":[-330,40,690],"fov":55}
+] }

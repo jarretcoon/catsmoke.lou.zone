@@ -5,28 +5,78 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: full (every view) or golden (the small run of a true-size pull request)
+        type: choice
+        options: [full, golden]
+        default: full
+      lab:
+        description: 'golden: lab view files or flags to run, comma separated (for example s1,s2)'
+        type: string
+      break:
+        description: a view id to break on purpose (a budget of one draw call), to see the run fail
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.ref }}
+  group: check-${{ github.event.pull_request.number || github.ref }}-${{ inputs.mode }}-${{ inputs.break }}
   cancel-in-progress: true
 
 jobs:
+  plan:
+    # Which run this is (scripts/check-plan.mjs). A pull request that changes only true-size work (src/districts/**,
+    # src/world/realBuildings*, data/osm/**, checks/rebuild-lab/**, checks/unit/**) takes the small run: the golden views on
+    # three machines and the lab views of the districts it touches. Anything else, and every push to main, takes every view on ten.
+    name: Plan the check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      shards: ${{ steps.plan.outputs.shards }}
+      count: ${{ steps.plan.outputs.count }}
+      lab: ${{ steps.plan.outputs.lab }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # a pull request checks out its merge commit, whose first parent is the base
+          sparse-checkout: |
+            scripts
+            checks
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          MODE: ${{ inputs.mode }}
+          LAB: ${{ inputs.lab }}
+        run: |
+          set -euo pipefail
+          : > changed.txt
+          # --no-renames: a file moved into src/districts also shows as removed from where it was
+          if [ "$EVENT" = "pull_request" ]; then git diff --name-only --no-renames HEAD^1 HEAD > changed.txt; fi
+          node scripts/check-plan.mjs --event="$EVENT" --changed=changed.txt --mode="${MODE:-auto}" --lab="$LAB"
+
   shard:
     # The postcards, dealt round-robin over parallel machines (scripts/check.mjs --shard=i/n), so the check stays
-    # quick as views are added: add a number to the matrix (and --shards= below) when the shards get slow.
+    # quick as views are added: raise FULL_SHARDS in scripts/check-plan.mjs when the shards get slow.
     # 12-03: six shards ran 52 to 60 minutes (two were cancelled at the 60 minute limit) once about 270 views were in, so ten.
+    # 12-21: the number comes from the plan (scripts/check-plan.mjs): ten for a full run, two for the golden one.
     # Each shard builds the game, loads it in a headless browser and takes its share of the snapshots.
     # Read-only: it never writes to the repo. Shard 1 also checks the build's file sizes and first download.
-    name: Game check (${{ matrix.shard }}/10)
+    name: Game check (${{ matrix.shard }}/${{ needs.plan.outputs.count }})
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 90 # ~35 postcards at 15-30 s each on software WebGL, plus the build and the load (was 40: slow runners cancelled shards at 40:15 on 12-02; 12-06: shard 1 reached 60 minutes after the canvas keepVerify groups grew, so 90)
     strategy:
       fail-fast: false # let every shard finish, so one run shows every problem
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
 
@@ -54,33 +104,20 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
 
       - name: Install the test browser
-        # `playwright install --with-deps` runs apt. On 12-10 it failed 8 times on fresh runners (exit 100: apt had no Ubuntu archive to read, "Unable to locate package
-        # fonts-unifont ...") and a rerun is only possible after the whole run ends, so a lost shard cost its PR an hour. Up to 3 tries, 15 s apart: every try is
-        # the same command, so nothing is weakened, and a failure that survives all 3 still fails the step (and the shard).
-        run: |
-          for attempt in 1 2 3; do
-            if bunx playwright install --with-deps chromium; then
-              exit 0
-            fi
-            echo "::warning title=Test browser install::attempt $attempt of 3 failed"
-            echo "--- apt sources on this runner (for the log) ---"
-            ls -la /etc/apt/sources.list.d/ /etc/apt/apt-mirrors.txt || true
-            if [ "$attempt" -lt 3 ]; then
-              sleep 15
-            fi
-          done
-          echo "::error title=Test browser install::all 3 attempts failed"
-          exit 1
+        run: bash scripts/ci-browser.sh
 
       - name: Load the game and take this shard's snapshots
-        run: node scripts/check.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          MODE: ${{ needs.plan.outputs.mode }}
+          BREAK: ${{ inputs.break }}
+        run: node scripts/check.mjs --shard=${{ matrix.shard }}/${{ strategy.job-total }} --mode="$MODE" --break="$BREAK"
 
       - name: Sphere spec (the true-size numbers agree with each other and the published ones)
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && needs.plan.outputs.mode == 'full'
         run: bun scripts/sphere-spec-check.ts
 
       - name: Sphere lab (the true-size Sphere on its own, with draw calls, console errors and the reachability test)
-        if: matrix.shard == 1
+        if: matrix.shard == 1 && needs.plan.outputs.mode == 'full'
         run: node scripts/sphere-lab.mjs --out=lab-out
 
       - name: Write the job summary
@@ -95,13 +132,67 @@ jobs:
           path: check-out
           retention-days: 1 # the merged copy (game-check) is the one that's kept
 
+  lab:
+    # The golden run's second half: the lab views (checks/rebuild-lab/) of the districts the pull request touches, each
+    # seen on its own with its draw-call budget and no console errors (scripts/rebuild-lab.mjs).
+    name: Lab views (${{ matrix.lab.name }})
+    needs: plan
+    if: needs.plan.outputs.lab != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        lab: ${{ fromJSON(needs.plan.outputs.lab) }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install packages
+        run: bun install --frozen-lockfile
+
+      - name: Build the check copy
+        run: bun run build:check
+
+      - name: Cache the test browser
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install the test browser
+        run: bash scripts/ci-browser.sh
+
+      - name: Take the district's views
+        env:
+          FLAG: ${{ matrix.lab.flag }}
+          VIEWS: checks/rebuild-lab/${{ matrix.lab.views }}.json
+          PART: ${{ matrix.lab.part }}
+        run: node scripts/rebuild-lab.mjs --flag="$FLAG" --views="$VIEWS" --shard="$PART" --out=lab-out
+
+      - name: Keep the pictures
+        if: always() && hashFiles('lab-out/metrics.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: lab-views-${{ matrix.lab.name }}
+          path: lab-out
+          retention-days: 14
+
   check:
     # Required to merge into main (the ruleset asks for a check named exactly "Game check"). Passes only if
-    # every shard passed. Runs even when a shard failed or was cancelled (always()), so the required check
+    # every planned shard and lab job passed. Runs even when a shard failed or was cancelled (always()), so the required check
     # always reports and a skipped job can never count as a pass. Joins the shards' snapshots and metrics
     # into one game-check artifact for "Post snapshots".
-    name: Game check
-    needs: shard
+    # A manual run goes by another name, so it can never stand in for (or block) the required check on a pull request's commit.
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Game check (manual run)' || 'Game check' }}
+    needs: [plan, shard, lab]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -125,7 +216,10 @@ jobs:
 
       - name: Join the shards
         id: merge
-        run: node scripts/merge-check.mjs shards check-out --shards=10 # = the shard matrix's size
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+          MODE: ${{ needs.plan.outputs.mode }}
+        run: node scripts/merge-check.mjs shards check-out --shards="$COUNT" --mode="$MODE"
 
       - name: Write the job summary
         if: always() && hashFiles('check-out/summary.md') != ''
@@ -139,12 +233,17 @@ jobs:
           path: check-out
           retention-days: 14
 
-      - name: Pass only if every shard passed
+      - name: Pass only if every planned job passed
         if: always()
         env:
+          PLAN: ${{ needs.plan.result }}
+          LAB: ${{ needs.lab.result }}
+          LAB_PLANNED: ${{ needs.plan.outputs.lab }}
           SHARDS: ${{ needs.shard.result }}
           MERGED: ${{ steps.merge.outcome }}
         run: |
+          if [ "$PLAN" != "success" ]; then echo "::error::The plan ended in: $PLAN"; exit 1; fi
+          if [ "$LAB_PLANNED" != "[]" ] && [ "$LAB" != "success" ]; then echo "::error::The lab views ended in: $LAB"; exit 1; fi
           if [ "$SHARDS" != "success" ]; then echo "::error::The Game check shards ended in: $SHARDS"; exit 1; fi
           if [ "$MERGED" != "success" ]; then echo "::error::The joined Game check found problems (see the summary)"; exit 1; fi
           echo "All shards passed."
@@ -153,9 +252,10 @@ jobs:
     # Posts the snapshots: main's go to the ci-snapshots branch as the baseline; a PR's go next to them
     # and into one PR comment that updates on every push. Skipped for PRs from forks (no write access).
     name: Post snapshots
-    needs: check
+    needs: [plan, check]
+    # A golden run never replaces main's baseline (it holds a few views only).
     # A manual run on another branch posts nothing (it would overwrite main's baseline).
-    if: always() && needs.check.result != 'cancelled' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    if: always() && needs.check.result != 'cancelled' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.plan.outputs.mode == 'full')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
