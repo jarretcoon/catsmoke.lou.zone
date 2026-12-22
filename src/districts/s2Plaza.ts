@@ -57,20 +57,6 @@ const bboxOf = (a: PlazaArea): Box => {
 const inside = (b: Box, o: Box): boolean => b.x0 >= o.x0 - 0.5 && b.x1 <= o.x1 + 0.5 && b.z0 >= o.z0 - 0.5 && b.z1 <= o.z1 + 0.5;
 export const boxesTouch = (a: Box, b: Box, gap = 0): boolean => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.z0 < b.z1 + gap && a.z1 > b.z0 - gap;
 
-/** How far (x, z) is from a building's outline; 0 inside it. */
-function near(ring: readonly (readonly [number, number])[], x: number, z: number): number {
-  let best = Infinity;
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[i];
-    const [bx, bz] = ring[j];
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) hit = !hit;
-    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
-    best = Math.min(best, Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t));
-  }
-  return hit ? 0 : best;
-}
-
 /** The plan of Town Square Park from the map's areas, or null where the areas do not hold it (the other district). Deterministic. */
 export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
   const park = areas.find((a) => a.tags.leisure === 'park' && a.tags.name === 'Town Square Park');
@@ -84,13 +70,11 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
   if (!lawns.length) return null;
   const lawn = lawns.reduce((p, q) => ({ x0: Math.min(p.x0, q.x0), x1: Math.max(p.x1, q.x1), z0: Math.min(p.z0, q.z0), z1: Math.max(p.z1, q.z1) }));
   const water = areas.filter((a) => a.k === 'water' && inside(bboxOf(a), pb)).map(bboxOf);
-  const houses = areas.filter((o) => o.k === 'building' && o !== gz && boxesTouch(bboxOf(o), pb, 0)).map((o) => o.polys[0].o); // (the pavilion on its east side)
   const gaz = { x: (g.x0 + g.x1) / 2, z: (g.z0 + g.z1) / 2, r: Math.max(g.x1 - g.x0, g.z1 - g.z0) / 2 };
   const keepClear = (x: number, z: number, r: number): boolean => {
     const c: Box = { x0: x - r, x1: x + r, z0: z - r, z1: z + r };
     if (boxesTouch(c, pad, 0.5)) return false;
     if (water.some((w) => boxesTouch(c, w, 0.5))) return false;
-    if (houses.some((ring) => near(ring, x, z) < r - 0.1)) return false;
     if (Math.hypot(x - gaz.x, z - gaz.z) < gaz.r + r + 0.5) return false;
     return x - r >= pb.x0 && x + r <= pb.x1 && z - r >= pb.z0 && z + r <= pb.z1;
   };
