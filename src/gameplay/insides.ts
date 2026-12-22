@@ -62,9 +62,19 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
 ]);
 
+/**
+ * In-N-Out at 4888 Dean Martin Drive, west of the freeway: a building of its own (src/world/innoutStore.ts, on the map's outline way/257307259), its short
+ * front to the west. The room is the front three quarters of it.
+ */
+export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ from: [0, 0], to: [-874.75, 1505.95], quarter: 1 }), [
+  [-6.54, 6.54, 0.31, 21.96, -0.3, 4.6],
+  [-1.5, 1.5, -0.7, 0.31, 0.06, 3.3], // the doorway
+]);
+
 /** Every inside, one a line. */
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
+  INNOUT_DEAN_MARTIN,
 ];

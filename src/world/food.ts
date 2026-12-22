@@ -183,7 +183,7 @@ function burgerTray(): THREE.Group {
 // the yellow arrow logo with red IN-N-OUT letters, red awnings with the white palm-tree valance, and a
 // red tile band low on the walls.
 let tileTex: THREE.CanvasTexture | null = null;
-function clayTileMat(): THREE.MeshStandardMaterial {
+export function clayTileMat(): THREE.MeshStandardMaterial {
   tileTex ??= (() => {
     const t = canvasTex(128, 128, (ctx) => {
       ctx.fillStyle = '#a9472e';
@@ -207,7 +207,7 @@ function clayTileMat(): THREE.MeshStandardMaterial {
 }
 
 let logoTex: THREE.CanvasTexture | null = null;
-function inNOutLogo(): THREE.CanvasTexture {
+export function inNOutLogo(): THREE.CanvasTexture {
   logoTex ??= canvasTex(512, 384, (ctx) => {
     ctx.clearRect(0, 0, 512, 384);
     // The yellow arrow: a bar running right into an arrowhead, with the diagonal stroke dropping from its tail.
@@ -248,7 +248,7 @@ function inNOutLogo(): THREE.CanvasTexture {
 }
 
 let valanceTex: THREE.CanvasTexture | null = null;
-function palmValance(): THREE.CanvasTexture {
+export function palmValance(): THREE.CanvasTexture {
   valanceTex ??= (() => {
     const t = canvasTex(256, 64, (ctx) => {
       ctx.fillStyle = '#fbfaf6';
