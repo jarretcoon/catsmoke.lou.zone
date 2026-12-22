@@ -74,36 +74,53 @@ function roadGrid(d: District, take: (material: string) => boolean): (x: number,
     });
 }
 
-/** Longest edge of a piece after cutting, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
-const CUT = 1.6;
+/** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
+const CUT = 0.8;
 const INSIDE = 0.3;
 
 /** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
- *  Boulevard at every crossing. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
+ *  Boulevard at every crossing. The generator sweeps each of them as a strip (two vertices a section), so it is cut straight across. Only the
+ *  drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
 export function clipAcross(d: District): District {
-  const onCar = roadGrid(d, carriageway);
-  const inside = (x: number, z: number) => onCar(x + INSIDE, z + INSIDE) && onCar(x - INSIDE, z - INSIDE) && onCar(x + INSIDE, z - INSIDE) && onCar(x - INSIDE, z + INSIDE);
+  const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
+    on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
+  const onCar = inside(roadGrid(d, carriageway));
+  const onCarOrMedian = inside(roadGrid(d, (m) => m === 'median' || carriageway(m))); // a walk stops at a median too
   const parts = d.parts.map((p) => {
     if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') return p;
+    const n = p.positions.length / 6;
+    if (!Number.isInteger(n) || p.indices.length !== (n - 1) * 6) return p; // not a two-vertex strip: drawn as it is
+    const gone = p.material === 'sidewalk' ? onCarOrMedian : onCar;
     const pos: number[] = [];
     const uv: number[] = [];
+    const index: number[] = [];
     let cut = false;
-    type V = number[]; // x, y, z, u, v
-    const keep = (a: V, b: V, c: V): void => {
-      const edges = [[a, b, c], [b, c, a], [c, a, b]].map(([s, t, o]) => ({ s, t, o, l: Math.hypot(t[0] - s[0], t[2] - s[2]) }));
-      const long = edges.reduce((m, e) => (e.l > m.l ? e : m));
-      if (long.l <= CUT) {
-        if (inside((a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3)) cut = true;
-        else for (const v of [a, b, c]) (pos.push(v[0], v[1], v[2]), uv.push(v[3], v[4]));
-        return;
+    for (let q = 0; q + 6 <= p.indices.length; q += 6) {
+      const tris = Array.from(p.indices.subarray(q, q + 6));
+      const low = Math.min(...tris) - (Math.min(...tris) % 2); // the quad's first vertex: two of one section, two of the next
+      const at = (v: number, f: number, o: number, size: number, from: Float32Array) => from[(low + v) * size + o] * (1 - f) + from[(low + v + 2) * size + o] * f;
+      const len = Math.hypot(at(0, 1, 0, 3, p.positions) - at(0, 0, 0, 3, p.positions), at(0, 1, 2, 3, p.positions) - at(0, 0, 2, 3, p.positions));
+      const slices = Math.max(1, Math.ceil(len / CUT));
+      for (let k = 0; k < slices; k++) {
+        const f0 = k / slices;
+        const f1 = (k + 1) / slices;
+        const fm = (f0 + f1) / 2;
+        const x = (at(0, fm, 0, 3, p.positions) + at(1, fm, 0, 3, p.positions)) / 2;
+        const z = (at(0, fm, 2, 3, p.positions) + at(1, fm, 2, 3, p.positions)) / 2;
+        if (gone(x, z)) {
+          cut = true;
+          continue;
+        }
+        // the slice keeps the quad's own winding
+        const base = pos.length / 3;
+        for (const [v, f] of [[0, f0], [1, f0], [0, f1], [1, f1]]) {
+          pos.push(at(v, f, 0, 3, p.positions), at(v, f, 1, 3, p.positions), at(v, f, 2, 3, p.positions));
+          uv.push(at(v, f, 0, 2, p.uvs), at(v, f, 1, 2, p.uvs));
+        }
+        for (const i of tris) index.push(base + i - low);
       }
-      const mid = long.s.map((n, i) => (n + long.t[i]) / 2);
-      keep(long.s, mid, long.o);
-      keep(mid, long.t, long.o);
-    };
-    const vert = (i: number): V => [p.positions[i * 3], p.positions[i * 3 + 1], p.positions[i * 3 + 2], p.uvs[i * 2], p.uvs[i * 2 + 1]];
-    for (let n = 0; n + 2 < p.indices.length; n += 3) keep(vert(p.indices[n]), vert(p.indices[n + 1]), vert(p.indices[n + 2]));
-    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from({ length: pos.length / 3 }, (_, i) => i) } : p;
+    }
+    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p;
   });
   return { ...d, parts: parts.filter((p) => p.indices.length) };
 }
