@@ -7,6 +7,7 @@ import { cypressTree, palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
+import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { adopt } from './s1Welcome.ts';
 
 export const FAN = 0;
@@ -112,8 +113,9 @@ function inLane(kind: number, x: number, z: number, size: number, blocked: (x: n
   return blocked(x, z, kind === SHRUB ? size * 0.7 : kind === CYPRESS ? 0.55 : 0.4);
 }
 
-/** Plants one resort's `plan` (world metres) into the district at `origin`, but nothing where `blocked` says a traffic lane is. */
-export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x: number; z: number }, blocked: (x: number, z: number, radius: number) => boolean = () => false): Generator<string> {
+/** Plants one resort's `plan` (world metres) into the district at `origin`, but nothing where `blocked` says a traffic lane is.
+ *  `woods`: its pines and street trees are the ones that grow on the Wynn's hill. */
+export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x: number; z: number }, blocked: (x: number, z: number, radius: number) => boolean = () => false, woods = false): Generator<string> {
   const m = materials(b);
   const items: [number, number, number, number][] = [];
   for (let i = 0; i < plan.length; i += 4) {
@@ -121,6 +123,15 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
   }
   // north to south, so that each batch is a short stretch of the front
   items.sort((p, q) => p[2] - q[2] || p[1] - q[1]);
+  if (woods) {
+    const tall = items.filter(([kind]) => kind === PINE || kind === LEAF);
+    // the row along each sidewalk, west and south: the first trees within a few metres' walk
+    const near = ([, x, z]: readonly number[]): boolean => !tall.some(([, px, pz]) => Math.abs(pz - z) < 4 && px < x - 4) || !tall.some(([, px, pz]) => Math.abs(px - x) < 4 && pz > z + 4);
+    hillWoods(b, tall.map(([kind, x, z, h]): HillTree => ({ x, y: 0, z, h, near: near([kind, x, z]), leafy: kind === LEAF, wide: kind === LEAF ? 1.1 : 0.75 })));
+    for (const [, x, z, h] of tall) b.collider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, h, true);
+    yield 'woods';
+    items.splice(0, items.length, ...items.filter((t) => !tall.includes(t)));
+  }
   for (let start = 0; start < items.length; start += BATCH) {
     const mg = new Merger();
     const trees: Tree[] = [];

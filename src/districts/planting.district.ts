@@ -34,7 +34,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       version: 1,
       estimate: { vertices: count * 700, geometryMB: Math.ceil(count * 0.03), canvasMB: 1 },
       // nor on the pavement, a car park's aisles included
-      build: (b) => plant(b, plan, origin, (x, z, r) => road.blocks(x, z, r) || road.paved(x, z, r + 0.35)),
+      build: (b) => plant(b, plan, origin, (x, z, r) => road.blocks(x, z, r) || road.paved(x, z, r + 0.35), id === 'planting-wynn'),
     });
   }
   return ids;

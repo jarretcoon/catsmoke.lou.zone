@@ -6,7 +6,6 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { boulder, bush, edging, falls, flagMat, flat, ponds, ribbon, stoneMat, type Pt } from '../world/gardenKit';
 import { glowMat, Kit, vcMat } from '../world/interiorKit';
-import { bench } from '../world/props';
 import { rng } from '../world/textures';
 import { written } from './heroWynnSign.ts';
 
@@ -62,8 +61,7 @@ function round(r: number, y0: number, y1: number, n: number, from = 0, to = n): 
   });
 }
 
-function rocks(b: DistrictBuilder): void {
-  const k = new Kit();
+function rocks(b: DistrictBuilder, k: Kit): void {
   const [cx, cz] = STEPS_AT;
   drum(k, STEPS[0].r, STEPS[0].y0, STEPS[0].y1, 5, 0x9a7865);
   drum(k, STEPS[1].r, STEPS[1].y0, STEPS[1].y1, 9, WET);
@@ -90,7 +88,6 @@ function rocks(b: DistrictBuilder): void {
   // stones round the pond, but for the bridge and the hill
   edging(b, k, POND, ROCKS, 83, [0.9, 2], (x, z) => x > 416 || (Math.abs(x - BRIDGE.x) < BRIDGE.half + 0.7 && z < -1229));
   k.add(ribbon([...POND, POND[0]], 2.2, 0.018, 2.4), stoneMat(), 0x6b5d50); // earth and gravel under them
-  k.flush(b.root);
   b.collider(cx - 6, 436, cz - 9, -1226, 0, 14, true);
   // the name, dark on the wet rock of the second step
   const name = written('Wynn', 4.6, 2, 0.05);
@@ -106,7 +103,7 @@ function rocks(b: DistrictBuilder): void {
   b.add(new THREE.Mesh(name.face, ink)).renderOrder = 4;
 }
 
-function water(b: DistrictBuilder): void {
+function water(b: DistrictBuilder, k: Kit): void {
   const [cx, cz] = STEPS_AT;
   const west = -Math.PI / 2;
   const list = [
@@ -125,9 +122,7 @@ function water(b: DistrictBuilder): void {
   const pool = ponds(b, [{ ring: POND, y: WATER_Y }], GREEN, 0.35);
   // the shelves of the steps hold water too
   const shelf = (r: number, x: number, z: number, y: number): THREE.BufferGeometry => new THREE.CircleGeometry(r, 20, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(x, y, z);
-  const sh = new Kit();
-  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) sh.add(shelf(r, x, z, y), vcMat(0.12, 0.2), 0x4f9468);
-  sh.flush(b.root);
+  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) k.add(shelf(r, x, z, y), vcMat(0.5), 0x4f9468);
   // lamps under the water at night
   const glow = new THREE.Color(0x0c5a44);
   b.every((_dt, _t, night) => {
@@ -139,8 +134,7 @@ function water(b: DistrictBuilder): void {
 }
 
 /** The path from the Boulevard, the bridge, and the terrace along the house. */
-function walk(b: DistrictBuilder): void {
-  const k = new Kit();
+function walk(b: DistrictBuilder, k: Kit): void {
   const { x, z0, z1, half, y } = BRIDGE;
   k.add(ribbon([[366.4, -1247.6], [371.3, -1249], [376.8, -1249.3], [381, -1248.2], [384, -1246.8], [387.6, -1245.8], [391.2, -1245.6], [x, z0 - 0.4]], 1.7, 0.03, 2.4), flagMat(), 0xd8cbb8);
   const terrace: Pt[] = [[x - half, z1 - 0.4], [x + half, z1 - 0.4], [401.6, -1230.4], [403.2, -1227.4], [398.4, -1224.2], [395.4, -1219], [393.8, -1217], [395.6, -1213], [395, -1206.4], [390.6, -1206], [388.4, -1208.6], [387.2, -1211], [386.4, -1214], [387, -1219], [388.6, -1223.6], [391.8, -1227.4]];
@@ -154,9 +148,9 @@ function walk(b: DistrictBuilder): void {
     k.box(stoneMat(), 0xd9b48c, x + s * (half + 0.16), y - 0.16, mid, 0.34, 0.52, len);
     k.box(stoneMat(), 0xf0e2c8, x + s * (half + 0.16), y + 0.13, mid, 0.44, 0.1, len);
     // iron rails between pillars
-    for (const [h, t] of [[1.12, 0.06], [0.3, 0.04]] as const) k.box(vcMat(0.5, 0.6), 0x3a2e26, x + s * (half + 0.16), y + h, mid, t, t, len);
+    for (const [h, t] of [[1.12, 0.06], [0.3, 0.04]] as const) k.box(vcMat(0.5), 0x3a2e26, x + s * (half + 0.16), y + h, mid, t, t, len);
     const bars = Math.round(len / 0.16);
-    for (let i = 1; i < bars; i++) k.box(vcMat(0.5, 0.6), 0x3a2e26, x + s * (half + 0.16), y + 0.7, z0 + (i / bars) * len, 0.022, 0.8, 0.022);
+    for (let i = 1; i < bars; i++) k.box(vcMat(0.5), 0x3a2e26, x + s * (half + 0.16), y + 0.7, z0 + (i / bars) * len, 0.022, 0.8, 0.022);
     for (const z of [z0 + 0.3, mid, z1 - 0.3]) {
       const px = x + s * (half + 0.2);
       k.box(stoneMat(), 0xeadbc0, px, y + 0.62, z, 0.62, 1.3, 0.62);
@@ -175,12 +169,22 @@ function walk(b: DistrictBuilder): void {
     [396.6, -1209.4, 0.8, 0xf2a7c0], [394.6, -1206.9, 0.8],
   ];
   shrubs.forEach(([sx, sz, r, bloom], i) => bush(k, sx, sz, r, 140 + i, bloom));
-  k.flush(b.root);
   for (const [bx, bz, yaw] of [[400.6, -1228.4, -Math.PI * 0.86], [396.2, -1222.6, -Math.PI * 0.62], [393.9, -1213.6, -Math.PI / 2]] as const) {
-    const s = bench();
-    s.position.set(bx, 0.03, bz);
-    s.rotation.y = yaw;
-    b.add(s);
+    k.at(bx, 0.03, bz, yaw, () => {
+      const m = vcMat(0.5);
+      for (let i = 0; i < 4; i++) k.box(m, 0x6a4a30, 0, 0.46, -0.18 + i * 0.12, 1.8, 0.05, 0.1);
+      for (let i = 0; i < 3; i++) k.box(m, 0x6a4a30, 0, 0.58 + i * 0.14, -0.23, 1.8, 0.1, 0.04);
+      for (const s of [-0.8, 0.8]) {
+        k.box(m, 0x23262c, s, 0.22, 0, 0.06, 0.45, 0.5);
+        k.box(m, 0x23262c, s * 1.07, 0.66, 0, 0.06, 0.06, 0.45);
+        k.box(m, 0x23262c, s, 0.7, -0.24, 0.05, 0.5, 0.05);
+      }
+    });
+    const seat = new THREE.Object3D(); // where Lou sits: the bench itself is part of the merge (seats.ts looks for the tag)
+    seat.userData.seat = { kind: 'bench', h: 0.49 };
+    seat.position.set(bx, 0.03, bz);
+    seat.rotation.y = yaw;
+    b.root.add(seat);
   }
 }
 
@@ -202,11 +206,13 @@ function lamp(k: Kit, x: number, y: number, z: number): void {
 }
 
 function* build(b: DistrictBuilder): Generator<string, void, void> {
-  rocks(b);
+  const k = new Kit(); // everything that stands still, one mesh for each material
+  rocks(b, k);
   yield 'rocks';
-  water(b);
+  water(b, k);
   yield 'water';
-  walk(b);
+  walk(b, k);
+  k.flush(b.root);
   b.zone('Wynn Waterfalls', 384, 424, -1250, -1206);
   yield 'bridge';
 }

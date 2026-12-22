@@ -129,7 +129,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   const tree = (x: number, y: number, z: number) => {
     const h = 6 + b.rand() * 5;
     if (x < 432 && z > -1249 && z < -1225) return; // where the waterfalls stand (wynnFalls.district.ts)
-    trees.push({ x, y: y - h * 0.1, z, h });
+    trees.push({ x, y: y - h * 0.1, z, h, near: x < 432 });
   };
   for (const [x, z, r, h] of peaks) {
     for (let n = 0; n < r * 2.4; n++) {

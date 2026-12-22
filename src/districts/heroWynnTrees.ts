@@ -1,4 +1,4 @@
-// The woods on the Wynn's hill as they are seen from the Boulevard: pines with crowns in dark, ragged clouds of needles, lighter leaf trees between them, and
+// The woods on the Wynn's hill and along its sidewalk as they are seen from the Boulevard: pines with crowns in dark, ragged clouds of needles, lighter leaf trees between them, and
 // here and there a weeping cedar that hangs like a grey curtain. A handful of shapes, drawn many times over, each turned and stretched its own way.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -11,10 +11,13 @@ export interface HillTree {
   readonly y: number;
   readonly z: number;
   readonly h: number;
+  /** Close to where people walk: drawn round, and throws a shadow. The rest, seen only from far off, has fewer faces. */
+  readonly near: boolean;
+  /** A leaf tree or a pine; left out, it is whichever comes. */
+  readonly leafy?: boolean;
+  /** How wide it stands for its height (1 is the hill's). */
+  readonly wide?: number;
 }
-
-/** What faces the walk is drawn round, the rest (behind it, and only seen from far off) with fewer faces. */
-const STREET_X = 432;
 
 type Shape = { pos: number[]; nor: number[]; uv: number[]; col: number[] };
 
@@ -158,12 +161,11 @@ const LEAVES = [0x8fae48, 0x7f9f42, 0xa0b858];
 export function hillWoods(b: DistrictBuilder, trees: readonly HillTree[]): void {
   const r = rng(2005);
   const m = b.res.material(new THREE.MeshStandardMaterial({ map: leafage(b), vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
-  const shapes = [pine(1, true), pine(2, true), leafTree(1, true), weeping(1), pine(3, false), pine(4, false), leafTree(2, false)];
+  const shapes = [pine(1, true), leafTree(1, true), weeping(1), pine(3, false), leafTree(2, false)];
   const at: HillTree[][] = shapes.map(() => []);
   trees.forEach((t, i) => {
-    const street = t.x < STREET_X;
-    const kind = i % 23 === 7 && street ? 3 : i % 3 === 1 ? 2 : i % 2;
-    at[street ? kind : kind === 2 ? 6 : 4 + (kind & 1)].push(t);
+    const leafy = t.leafy ?? i % 3 === 1;
+    at[t.near && t.leafy === undefined && i % 23 === 7 ? 2 : (t.near ? 0 : 3) + (leafy ? 1 : 0)].push(t);
   });
   const place = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
@@ -173,14 +175,14 @@ export function hillWoods(b: DistrictBuilder, trees: readonly HillTree[]): void 
     if (!mine.length) return g.dispose();
     const me = new THREE.InstancedMesh(b.res.geometry(g), m, mine.length);
     mine.forEach((t, i) => {
-      const wide = t.h * (0.95 + r() * 0.4);
+      const wide = t.h * (0.95 + r() * 0.4) * (t.wide ?? 1);
       turn.setFromEuler(new THREE.Euler((r() - 0.5) * 0.14, r() * 6.28, (r() - 0.5) * 0.14));
       me.setMatrixAt(i, place.compose(new THREE.Vector3(t.x, t.y, t.z), turn, new THREE.Vector3(wide, t.h, wide)));
-      const list = k === 3 ? [0xa8b8a4] : k === 2 || k === 6 ? LEAVES : PINES;
+      const list = k === 2 ? [0xa8b8a4] : k === 1 || k === 4 ? LEAVES : PINES;
       me.setColorAt(i, color.setHex(list[Math.floor(r() * list.length)]).multiplyScalar(0.85 + r() * 0.35));
     });
-    me.name = 'wynn-hill-trees';
-    me.castShadow = k < 4;
+    me.name = 'wynn-trees';
+    me.castShadow = k < 3;
     me.receiveShadow = true;
     me.computeBoundingSphere();
     b.root.add(me);
