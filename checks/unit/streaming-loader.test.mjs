@@ -554,3 +554,19 @@ test('without setTileRadii the loader does exactly what it did before: tiles and
   assert.deepEqual(b.log, a.log);
   assert.equal(b.loader.stats().recomputes, a.loader.stats().recomputes);
 });
+
+test('a district with a small radius of its own loads and unloads by it, whatever the big one says, and not for where he is going', () => {
+  const w = world({ n: 1, cfg: { loadM: 1000, keepM: 1500, cellM: 128, lookAheadS: 5 } });
+  w.registry.add({ id: 'inside', bounds: { minX: 500, maxX: 520, minZ: 40, maxZ: 60 }, near: { loadM: 110, keepM: 160 }, estimate: { vertices: 1 }, build: function* (ctx) { ctx.steps = STEPS; } });
+  const state = () => w.loader.state('inside');
+  run(w.loader, [at(300, 60)], 4);
+  assert.equal(state(), 'unloaded', '200 m away and driving at it: not yet');
+  run(w.loader, [at(389)], 4);
+  assert.equal(state(), 'unloaded', '111 m');
+  run(w.loader, [at(391)], 4); // the same 128 m cell as 389
+  assert.equal(state(), 'loaded', '109 m, a step of 2 m');
+  run(w.loader, [at(345)], 4);
+  assert.equal(state(), 'loaded', '155 m: kept');
+  run(w.loader, [at(339)], 4);
+  assert.equal(state(), 'unloaded', '161 m: gone');
+});

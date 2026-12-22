@@ -495,7 +495,16 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (r >= 0 && r % CAP !== c && room === Infinity) room = past + S[r] - halfOf(r) + (v[r % CAP] * v[r % CAP]) / 7;
       if (!g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear) {
         // it can wait here: is there room for it and for those already on their way?
+        const r1 = g.rear;
+        const l = g.lights.length ? g.lights[g.lights.length - 1] : null;
+        const flows = !l || ((r1 < 0 || v[r1 % CAP] > 4) && opt.signal(l.phase, sim.now, l.stage) === 'g' && opt.signal(l.phase, sim.now + 3 + (past + g.len) / Math.max(5, v[c]), l.stage) === 'g');
         if (room === Infinity) room = past + g.len + 1e3;
+        if (!flows) {
+          // whoever is on it may have to stop at its end: then they stand nose to tail from there
+          let stood = past + g.len - g.hold;
+          for (let o = r1; o >= 0; o = ahead[o]) stood -= halfOf(o) * 2 + 2;
+          if (stood < room) room = stood;
+        }
         room -= past + g.clear;
         const others = flags[k] & INBOUND ? g.inbound - 1 : g.inbound;
         room -= others * 7.2;

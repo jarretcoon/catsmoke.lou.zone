@@ -237,6 +237,25 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return s;
   };
 
+  /** The districts with distances of their own (`near`), and which ring each is in: 0 out of both, 1 kept, 2 wanted. */
+  let nearDefs: DistrictDef<Ctx>[] = [];
+  let nearRing: number[] = [];
+  const nearDist = (d: DistrictDef<Ctx>, focuses: ReadonlyArray<FocusPoint>): number => focuses.reduce((m, f) => Math.min(m, distanceToBounds(d.bounds, f.x, f.z)), Infinity);
+  /** True when one of them changed ring: the cells of `sign` are too coarse for a district that loads within a hundred metres. */
+  const nearMoved = (focuses: ReadonlyArray<FocusPoint>): boolean => {
+    let moved = false;
+    for (let i = 0; i < nearDefs.length; i++) {
+      const own = nearDefs[i].near as { loadM: number; keepM: number };
+      const dd = nearDist(nearDefs[i], focuses);
+      const ring = dd <= own.loadM ? 2 : dd <= own.keepM ? 1 : 0;
+      if (ring !== nearRing[i]) {
+        nearRing[i] = ring;
+        moved = true;
+      }
+    }
+    return moved;
+  };
+
   const recompute = (focuses: ReadonlyArray<FocusPoint>): void => {
     stats.recomputes++;
     const dist = new Map<string, number>();
@@ -247,7 +266,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
         const x = f.x + f.vx * t;
         const z = f.z + f.vz * t;
         for (const d of registry.within(x, z, cfg.keepM)) {
-          if (tileRadii && d.kind === 'tile') continue; // measured below, with the tile radii
+          if (d.near || (tileRadii && d.kind === 'tile')) continue; // measured below, with their own radii
           const dd = distanceToBounds(d.bounds, x, z);
           const old = dist.get(d.id);
           if (old === undefined || dd < old) dist.set(d.id, dd);
@@ -257,19 +276,21 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     if (tileRadii) {
       for (const f of focuses) {
         for (const d of registry.within(f.x, f.z, tileRadii.keepM)) {
-          if (d.kind !== 'tile') continue;
+          if (d.kind !== 'tile' || d.near) continue;
           const dd = distanceToBounds(d.bounds, f.x, f.z);
           const old = dist.get(d.id);
           if (old === undefined || dd < old) dist.set(d.id, dd);
         }
       }
     }
+    for (let i = 0; i < nearDefs.length; i++) if (nearRing[i] > 0) dist.set(nearDefs[i].id, nearDist(nearDefs[i], focuses));
     for (const id of demanded.keys()) if (registry.has(id)) dist.set(id, -1); // asked for by ensureLoaded: first in line, and kept
     const keep: string[] = [];
     const want: Array<[string, number]> = [];
     for (const [id, d] of dist) {
       keep.push(id);
-      if (d <= (tileRadii && registry.get(id)?.kind === 'tile' ? tileRadii.loadM : cfg.loadM)) want.push([id, d]);
+      const def = registry.get(id);
+      if (d <= (def?.near ? def.near.loadM : tileRadii && def?.kind === 'tile' ? tileRadii.loadM : cfg.loadM)) want.push([id, d]);
     }
     // asked for, then the road at hand, then the rest; each nearest first
     const rank = (id: string, d: number): number => (d < 0 ? 0 : d <= cfg.nearM && registry.get(id)?.ground ? 1 : 2);
@@ -455,8 +476,11 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       }
       if (registry.version !== seenVersion) {
         seenVersion = registry.version;
+        nearDefs = registry.all().filter((d) => d.near);
+        nearRing = nearDefs.map(() => -1);
         dirty = true;
       }
+      if (nearDefs.length && nearMoved(focuses)) dirty = true;
       const sig = sign(focuses);
       if (dirty || sig.length !== signature.length || sig.some((v, i) => v !== signature[i])) {
         signature = sig;

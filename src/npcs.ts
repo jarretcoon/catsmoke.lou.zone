@@ -1021,6 +1021,107 @@ const tmpV = new THREE.Vector3();
 /** How close a chaser comes while Lou's on his phone (catching is 0.95 m): near enough to feel the heat. */
 const HOLD_DIST = 2.6;
 
+/** The people of a crowd that is not the whole world's: what a streamed district holds (src/streaming/districtBuilder.ts). */
+export interface PeopleSet {
+  readonly tourists: TouristNPC[];
+  readonly performers: PerformerNPC[];
+  readonly guards: GuardNPC[];
+}
+
+/**
+ * Builds the people of `config` into `out`: the tourists, the performers and the guards, in that order, with a `yield` after every `every` people.
+ * `first` is the number the first of each gets (it picks who they are), `add` puts a person's group in the scene.
+ */
+export function* peopleSteps(config: CrowdConfig, out: PeopleSet, add: (g: THREE.Group) => void, first: number, every: number): Generator<void> {
+  let batch = 0;
+
+  for (const [k, r] of config.tourists.entries()) {
+    const idx = first + k;
+    const built = buildHuman(idx + 3, 'tourist', r.prop);
+    const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    built.group.position.copy(waypoints[0]);
+    add(built.group);
+    out.tourists.push({
+      ...built,
+      id: idx,
+      mesh: built.group,
+      waypoints,
+      wpIndex: 1 % waypoints.length,
+      speed: 1.35 + (idx % 4) * 0.25,
+      pauseTimer: 0,
+      begCooldown: 0,
+      reactCooldown: 0,
+      hasCig: r.prop === 'cig',
+      hasCamera: r.prop === 'camera',
+      holdsDrink: r.prop === 'yard-drink',
+      cigStolen: false,
+      speechSprite: null,
+      speechTimer: 0,
+      walkPhase: idx * 1.1,
+      lookAtCat: 0,
+    });
+    if (++batch % every === 0) yield;
+  }
+
+  for (const [k, p] of config.performers.entries()) {
+    const idx = first + k;
+    const built = buildHuman(idx * 7 + 2, p.kind, 'none');
+    built.group.position.set(p.x, (p.y ?? 0) + (p.kind === 'statue' ? STATUE_STAND : 0), p.z);
+    built.group.rotation.y = p.facing;
+    add(built.group);
+    out.performers.push({
+      ...built,
+      id: idx,
+      kind: p.kind,
+      mesh: built.group,
+      begCooldown: 0,
+      speechSprite: null,
+      speechTimer: 0,
+      chatterTimer: 3 + idx * 2.3,
+      tipTimer: 5 + ((idx * 3.7) % 9),
+      thanks: 0,
+    });
+    if (++batch % every === 0) yield;
+  }
+
+  for (const [k, gr] of config.guards.entries()) {
+    const idx = first + k;
+    const built = buildHuman(idx + 1, 'guard', 'none');
+    const waypoints = gr.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    built.group.position.copy(waypoints[0]);
+    add(built.group);
+    out.guards.push({
+      ...built,
+      id: idx,
+      mesh: built.group,
+      waypoints,
+      wpIndex: 1,
+      casinoName: gr.name,
+      kickPoint: new THREE.Vector3(gr.kick[0], 0, gr.kick[1]),
+      zone: gr.zone,
+      walkPhase: idx * 2.0,
+      mode: 'patrol',
+      lostTimer: 0,
+      speechSprite: null,
+      speechTimer: 0,
+    });
+    if (++batch % every === 0) yield;
+  }
+}
+
+/** Frees what each person has of their own (the bones' texture, a speech bubble); bodies and materials are everyone's. */
+export function freePeople(p: PeopleSet): void {
+  for (const n of [...p.tourists, ...p.performers, ...p.guards]) {
+    if (n.speechSprite) {
+      n.speechSprite.material.map?.dispose();
+      n.speechSprite.material.dispose();
+      n.speechSprite.removeFromParent();
+      n.speechSprite = null;
+    }
+    n.mesh.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose());
+  }
+}
+
 export class StripCrowdSystem {
   public readonly tourists: TouristNPC[] = [];
   public readonly performers: PerformerNPC[] = [];
@@ -1049,79 +1150,25 @@ export class StripCrowdSystem {
   }
 
   /** The tourists, the performers and the guards, in that order, with a `yield` after every 6 people. The one way to build them (the constructor runs it to the end unless told `later`). */
-  public *buildSteps(): Generator<void> {
-    const { scene, config } = this;
-    let batch = 0;
+  public buildSteps(): Generator<void> {
+    return peopleSteps(this.config, this, (g) => this.scene.add(g), 0, 6);
+  }
 
-    for (const [idx, r] of config.tourists.entries()) {
-      const built = buildHuman(idx + 3, 'tourist', r.prop);
-      const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
-      built.group.position.copy(waypoints[0]);
-      scene.add(built.group);
-      this.tourists.push({
-        ...built,
-        id: idx,
-        mesh: built.group,
-        waypoints,
-        wpIndex: 1 % waypoints.length,
-        speed: 1.35 + (idx % 4) * 0.25,
-        pauseTimer: 0,
-        begCooldown: 0,
-        reactCooldown: 0,
-        hasCig: r.prop === 'cig',
-        hasCamera: r.prop === 'camera',
-        holdsDrink: r.prop === 'yard-drink',
-        cigStolen: false,
-        speechSprite: null,
-        speechTimer: 0,
-        walkPhase: idx * 1.1,
-        lookAtCat: 0,
-      });
-      if (++batch % 6 === 0) yield;
-    }
+  /** People a streamed district brings (built with {@link peopleSteps}, already in the scene) join the street, and leave it when the district unloads. */
+  public join(p: PeopleSet): void {
+    this.tourists.push(...p.tourists);
+    this.performers.push(...p.performers);
+    this.guards.push(...p.guards);
+  }
 
-    for (const [idx, p] of config.performers.entries()) {
-      const built = buildHuman(idx * 7 + 2, p.kind, 'none');
-      built.group.position.set(p.x, (p.y ?? 0) + (p.kind === 'statue' ? STATUE_STAND : 0), p.z);
-      built.group.rotation.y = p.facing;
-      scene.add(built.group);
-      this.performers.push({
-        ...built,
-        id: idx,
-        kind: p.kind,
-        mesh: built.group,
-        begCooldown: 0,
-        speechSprite: null,
-        speechTimer: 0,
-        chatterTimer: 3 + idx * 2.3,
-        tipTimer: 5 + ((idx * 3.7) % 9),
-        thanks: 0,
-      });
-      if (++batch % 6 === 0) yield;
+  public leave(p: PeopleSet): void {
+    const gone = new Set<unknown>([...p.tourists, ...p.performers, ...p.guards]);
+    for (const list of [this.tourists, this.performers, this.guards] as unknown[][]) {
+      let n = 0;
+      for (const x of list) if (!gone.has(x)) list[n++] = x;
+      list.length = n;
     }
-
-    for (const [idx, gr] of config.guards.entries()) {
-      const built = buildHuman(idx + 1, 'guard', 'none');
-      const waypoints = gr.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
-      built.group.position.copy(waypoints[0]);
-      scene.add(built.group);
-      this.guards.push({
-        ...built,
-        id: idx,
-        mesh: built.group,
-        waypoints,
-        wpIndex: 1,
-        casinoName: gr.name,
-        kickPoint: new THREE.Vector3(gr.kick[0], 0, gr.kick[1]),
-        zone: gr.zone,
-        walkPhase: idx * 2.0,
-        mode: 'patrol',
-        lostTimer: 0,
-        speechSprite: null,
-        speechTimer: 0,
-      });
-      if (++batch % 6 === 0) yield;
-    }
+    for (const b of this.bills) if (b.p && gone.has(b.p)) b.p = null;
   }
 
   private setSpeech(holder: { mesh: THREE.Group; speechSprite: THREE.Sprite | null; speechTimer: number }, text: string, duration: number, accent?: string): void {
