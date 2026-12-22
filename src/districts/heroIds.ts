@@ -88,4 +88,15 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/114719023', // Bellagio (src/districts/heroBellagio.district.ts)
   'way/532400109', // Bellagio (src/districts/heroBellagio.district.ts)
   'way/1431583956', // Bellagio (src/districts/heroBellagio.district.ts)
+  // Planet Hollywood and the Miracle Mile (heroPlanet)
+  'relation/1606512', 'way/134921373', 'way/134921371', 'way/134921379', 'way/115670770', 'way/115670777',
+  'way/1255028419',
+  // the Horseshoe and the Grand Bazaar (heroHorseshoe)
+  'way/116867081', 'way/27897921', 'way/115673549', 'way/543422869', 'way/839503453', 'way/983892276',
+  'way/1254249180', 'way/1254249181', 'way/1254249182', 'way/1254249183', 'way/1254249184', 'way/1254249185',
+  'way/1254249190', 'way/839503452', 'way/839503455', 'way/839470825',
+  // the Vanderpump Hotel (heroCromwell)
+  'way/61239326', 'way/543423255',
+  // Fontainebleau (heroFontainebleau)
+  'way/134068317', 'way/134068318', 'way/543641007',
 ]);

@@ -1,0 +1,6 @@
+{ "_note": "Fontainebleau at true size (src/districts/heroFontainebleau.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). Property x 996..1371, z -2654..-2381; the tower reaches 224 m; the Boulevard runs north-east past its west face.", "views": [
+  {"id":"fb-strip-day","time":"day","at":[800,20,-2330],"look":[1170,95,-2530],"fov":60},
+  {"id":"fb-strip-night","time":"night","at":[800,20,-2330],"look":[1170,95,-2530],"fov":60},
+  {"id":"fb-street-night","time":"night","at":[990,3,-2425],"look":[1070,28,-2520],"fov":74},
+  {"id":"fb-air-day","time":"day","at":[860,280,-2200],"look":[1190,60,-2520],"fov":52}
+] }
