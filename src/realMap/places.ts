@@ -49,7 +49,6 @@ const WEST = -Math.PI / 2;
 
 // North is -z. The spots are read off data/osm: Lou and his car stand clear of the roads and buildings, so the car never blocks a lane.
 // Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
-// Look at a new or moved one: scripts/start-spots.mjs (it finds a good spot too); the car is beside him, never behind him, where the camera is.
 export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'sign', lou: [-7, 3664], face: NORTH, car: [-3, 3665.5] },
   { id: 'mandalay', lou: [5, 2548], face: WEST, car: [5, 2552.5] },
@@ -59,6 +58,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'nyny', lou: [1.5, 1426.5], face: WEST, car: [2.5, 1422.5] },
   { id: 'mgm', lou: [-52.5, 1422], face: EAST, car: [-53.5, 1418] },
   { id: 'parkmgm', lou: [3, 1132], face: WEST, car: [2, 1128] },
+  { id: 'showcase', lou: [3, 1240], face: EAST, car: [3, 1233] },
   { id: 'blvd', lou: [1, 1000], face: EAST, car: [1, 995.5] },
   { id: 'cosmopolitan', lou: [1.5, 603], face: -1.81, car: [2.5, 599] },
   { id: 'paris', lou: [-55, 353], face: 1.75, car: [-55, 348.5] },
