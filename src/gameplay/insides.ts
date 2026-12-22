@@ -282,12 +282,12 @@ export const ADVENTUREDOME = row('inside-adventuredome', makeTurn({ from: [-105.
   [9, 26.5, -723, -716.1, -0.3, 5.3],
 ]);
 
-/** The Sahara: made for this map; counted from the blue wall under the round porch; the drive runs round behind that wall, and the doors are across it. The lobby behind them, the casino north of it. */
-export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1356.6, -3017] }), [
+/** The Sahara: made for this map. The doors are in the curved lattice wall under the porte-cochere (heroSaharaFront.ts), between two of its lit columns; the lobby lies behind that wall, the casino north of it. */
+export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1362.1, -3018.7] }), [
   [2.4, 45.7, -62.7, -23.9, -0.3, 10.3],
-  [6, 16, -14, 8, -0.3, 6.3],
+  [6, 12.5, -14, 8, -0.3, 6.3],
   [4.6, 12.4, -24.5, -14, -0.3, 6.3],
-  [-1, 6, -3.5, 3.5, 0.02, 5], // the gap in the blue wall and the drive behind it, up to the doors
+  [4.6, 6, -2.4, 2.4, -0.3, 4.74], // the way through the lattice wall
 ]);
 
 /** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */
@@ -439,6 +439,16 @@ export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100
 ]);
 
 /** Every inside, one a line. */
+/**
+ * Via Bellagio: the real arcade runs west from the corner of Flamingo Road along the north shore, in the hotel's low building (11 m; its east wall there is
+ * x -65, z 70 to 77). The old one fits as it is, its Strip door in that wall; the roof opens over its glass vault, so the sky shows as in the real one.
+ */
+export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 116.2], to: [-64.97, 73.5] }), [
+  [-124.65, -24.4, 110.35, 122.05, -0.3, 11.6],
+  [-24.45, -23.9, 113.4, 119, 0.02, 4.4], // the doorway
+  [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   BELLAGIO,
   ABC_MIRACLE_MILE,
@@ -483,4 +493,5 @@ export const INSIDES: readonly InsideRow[] = [
   PARIS,
   HORSESHOE,
   GRAND_BAZAAR,
+  VIA_BELLAGIO,
 ];

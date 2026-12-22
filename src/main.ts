@@ -2901,7 +2901,7 @@ function step(now: number, render = true): void {
   viewer.car.on = driving.active;
   viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
-  world.update(dt, elapsed, catHolder.position, camera);
+  world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
   scoreStreetKnocks();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
@@ -3061,9 +3061,12 @@ function step(now: number, render = true): void {
   const zoneNow = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (!S.vip && zoneNow === 'VIP High-Roller Lounge' && catHolder.position.y < 6) {
     // inside the VIP rope without the rope dropped (the walls are 8 m now, but no way in may ever be a trap): a host walks Lou out
-    catHolder.position.set(-48.4, 0, 182);
+    // a step past the host, wherever the lounge stands on this map
+    const host = world.shopSpots.find((s) => s.kind === 'vip-host')?.position;
+    const [hx, hz] = host && onRealMap ? [host.x + 0.9, host.z] : [-48.4, 182];
+    catHolder.position.set(hx, 0, hz);
     catVelocity.set(0, 0, 0);
-    camTarget.set(-48.4, 0.75, 182);
+    camTarget.set(hx, 0.75, hz);
     showToast('VIP Host: "Members only, kitty. This way."', 3200);
   }
   wanted.update(dt, elapsed, catHolder.position, {
