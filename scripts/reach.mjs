@@ -139,9 +139,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (real) {
       const stops = await page.evaluate(() => [...window.__game.world.streaming.registry.all()].filter((d) => d.near).map((d) => [d.id, (d.bounds.minX + d.bounds.maxX) / 2, (d.bounds.minZ + d.bounds.maxZ) / 2]));
       stops.sort((a, b) => a[2] - b[2]);
-      for (const [id, x, z] of stops) {
+      // the first stop of all also waits for everything round it: a place that is not there in time gets another turn at the end
+      const late = [];
+      for (const [id, x, z, again] of (function* () { yield* stops; yield* late; })()) {
         await page.evaluate(([px, pz]) => window.__game.catHolder.position.set(px, 60, pz), [x, z]);
-        await page.waitForFunction((i) => window.__game.world.streaming.loader.state(i) === 'loaded' && window.__game.world.streaming.loader.buildingId() === null, id, { timeout: 90000, polling: 100 }).catch(() => console.log(`${id} did not load`));
+        await page.waitForFunction((i) => window.__game.world.streaming.loader.state(i) === 'loaded' && window.__game.world.streaming.loader.buildingId() === null, id, { timeout: 90000, polling: 100 }).catch(() => (again ? console.log(`${id} did not load`) : late.push([id, x, z, true])));
         await page.evaluate(harvest);
       }
       console.log(`stood at ${stops.length} places`);

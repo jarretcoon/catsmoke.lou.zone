@@ -343,6 +343,8 @@ test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pa
     assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, pad), 'a table is off the splash pad');
     for (const w of water) assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, w), 'a table is out of the water');
     assert.ok(Math.hypot(s.x - gazebo.x, s.z - gazebo.z) > gazebo.r + 1.5, 'a table is clear of the gazebo');
+    // (the pavilion, way 1254246719: three tables stood inside it)
+    assert.ok(!(s.x > -372 && s.x < -365 && s.z > 5194.5 && s.z < 5197.5), 'a table is out of the pavilion');
   }
   for (const b of plan.benches) assert.ok(inPark(b.x, b.z, 0.9) && Math.abs(Math.hypot(b.fx, b.fz) - 1) < 1e-9, 'a bench is in the park and faces a unit direction');
   assert.ok(plan.balustrade.x1 > plan.balustrade.x0, 'the balustrade has a length');

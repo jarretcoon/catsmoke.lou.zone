@@ -1,6 +1,7 @@
 // How much of the game the true-size map has so far (check builds only: `__game.realMapCounts()`).
 //
-// Every district that brings something to do (the insides of buildings, the people and stores of a block, the hand-built landmarks) is built once by itself,
+// Every district that brings something to do (the insides of buildings, the people and stores of a block, the hand-built landmarks, the roads with the benches
+// at their bus stops, Town Square) is built once by itself,
 // never shown, and what it brings is counted: what Lou can use there, and what looks usable and is not. checks/real-map.json holds the numbers; the check
 // fails when one of them goes down. `vertices` is only told for what loads close by; what the landmarks cost is in the check's own numbers. The pools, ponds
 // and canals of the map are in no district (realMap/water.ts): they are counted from their data, as the place 'map-water'.
@@ -13,7 +14,7 @@ import type { DistrictDef } from '../streaming/registry.ts';
 import { allStools, stoolAt } from '../world/seats';
 import { usableReport } from '../world/usable';
 
-const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside,street,hero}*.district.ts');
+const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside,street,hero,strip,s1,s2,rail}*.district.ts');
 
 /** What one district brings. `dead`: things that look usable there and do not work. `vertices` is its cost. */
 export type PlaceCounts = Record<'shops' | 'games' | 'seats' | 'stools' | 'rides' | 'restaurants' | 'cigarettes' | 'water' | 'people' | 'performers' | 'guards' | 'props' | 'usable' | 'dead' | 'vertices', number>;
