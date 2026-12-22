@@ -142,6 +142,9 @@ export function buildStrat(b: WorldBuilder): void {
     slots: { accent: '#2f8cff', topper: 0x3f9cff, rows: [
       { x: -62, z: -20.4, count: 6, along: 'x', facing: 0 },
       { x: -62, z: -21.5, count: 6, along: 'x', facing: Math.PI },
+      // what he sees first: a bank on either hand as he comes in
+      { x: -61.4, z: -4.9, count: 6, along: 'x', facing: 0 },
+      { x: -53, z: 6.6, count: 4, along: 'x', facing: Math.PI },
     ] },
     slotLabel: 'The Strat Slots',
     tables: [

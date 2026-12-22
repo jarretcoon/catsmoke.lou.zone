@@ -185,14 +185,15 @@ export function buildSahara(b: WorldBuilder): void {
 /** The lobby behind the doors: the desk under the wave wall, a coffee counter, sofas, palms. */
 export function buildSaharaLobby(b: WorldBuilder): void {
   const f = new Fitout(b, 'Sahara');
-  f.desk(14.4, -5.6, -Math.PI / 2, 9, { body: 0x8a5a30, top: 0x2a1c14, line: 0xffc060, back: 0x4a2418, shirt: 0xf4efe6, vest: 0x6a1a24 }, { text: 'SAHARA', sub: 'REGISTRATION', fg: '#ffe0a0', bg: '#2a1420' });
+  // the desk faces the doors: its lit name is the first thing he sees
+  f.desk(14.4, 0, -Math.PI / 2, 9, { body: 0x8a5a30, top: 0x2a1c14, line: 0xffc060, back: 0x4a2418, shirt: 0xf4efe6, vest: 0x6a1a24 }, { text: 'SAHARA', sub: 'REGISTRATION', fg: '#ffe0a0', bg: '#2a1420' });
   f.shop(10.2, 7.55, Math.PI, 6.4, 3.8, 0x5a3420, { text: 'LOBBY COFFEE', fg: '#ffe8c0', bg: '#4a2414' }, 'sa-coffee', 'Lobby Coffee (Sahara)', 'a date latte, a cinnamon roll', 0xffe0b0, 0xb98a58);
   f.sofa(7.2, 5.2, Math.PI / 2, 2.8, 0xb98a58, 0x141214, [0.8]);
   f.sofa(7.2, -10.4, Math.PI / 2, 2.8, 0xb98a58, 0x141214);
   for (const z of [-7.4, 3.4]) f.solid(6.7, 7.6, z - 0.45, z + 0.45, 1.2, (k) => pottedPalm(k, 7.15, z, 2.2, 0x7a4a2a));
   f.draw((k) => {
     floorRect(k, saharaCarpet(), 6.4, 12, -13.6, 4.6, 0.036, 5.2);
-    for (const [x, z, r] of [[9.4, -4.6, 3]] as Array<[number, number, number]>) {
+    for (const [x, z, r] of [[9.8, 0, 3]] as Array<[number, number, number]>) {
       const n = 26;
       for (let i = 0; i < n; i++) {
         const u = -r + ((i + 0.5) * 2 * r) / n;

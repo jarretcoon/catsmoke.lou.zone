@@ -23,7 +23,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
       for (const [x0, x1] of [[12, 16]]) b.box((x0 + x1) / 2, 0, -13.8, x1 - x0, 6, 0.4, wall, true);
     },
     (b) => hall(b, { name: 'Sahara Casino Lobby • The passage', x0: 4.6, x1: 12.4, z0: -24.5, z1: -14, h: 6, open: ['north', 'south'], ...look }),
-    (b) => doorway(b, { side: 'west', at: -0.4, mid: 0, width: 6.6, h: 4.6, trim: 0xf4f1e8 }),
+    (b) => doorway(b, { side: 'west', at: -0.4, mid: 0, width: 6.6, h: 4.6, trim: 0xf4f1e8, sign: { text: 'SAHARA', sub: 'CASINO', w: 6, bg: '#2a1420', fg: '#ffe0a0', out: 0.5 } }),
     (b) => doorway(b, { side: 'west', at: 5.8, mid: 0, width: 6.6, h: 4.6, trim: 0xd8a850 }),
     kickTo(-12, 0),
   ], { vertices: 130000, geometryMB: 9, canvasMB: 30 });

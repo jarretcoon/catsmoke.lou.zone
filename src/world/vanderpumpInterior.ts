@@ -19,10 +19,10 @@ const GOLD = 0xc99a3c;
 const BLACK = 0x0d0b0d;
 const WINE = 0x5a1026;
 
-const BAR: BarLook = { top: 0x1c181c, front: 0x141014, trim: GOLD, stool: WINE, glow: 0xffc878, bartender: [0x141414, 0x141414] };
+const BAR: BarLook = { top: 0x4a3a42, front: 0x3a2630, trim: GOLD, stool: WINE, glow: 0xffc878, bartender: [0x141414, 0x141414] };
 
 const flowers = () =>
-  carpet('vanderpump', '#17101a', (ctx, S, wrap) => {
+  carpet('vanderpump', '#2c2032', (ctx, S, wrap) => {
     const petals = ['#7a3a5a', '#8f6f9a', '#a8804a', '#5a2a48'];
     const spots: Array<[number, number, number]> = [[90, 100, 62], [330, 70, 50], [220, 250, 70], [440, 270, 58], [80, 390, 54], [330, 440, 64]];
     ctx.strokeStyle = '#3f3a2a';
@@ -111,6 +111,7 @@ export function buildVanderpump(b: WorldBuilder): void {
   f.draw((k) => {
     // the canopy over the bar: a black frame with filigree round it
     k.box(vcMat(0.4, 0.2), BLACK, 20.5, 3.5, -11.2, 9.4, 0.12, 4.4);
+    k.box(glowMat(), 0xffdca8, 20.5, 3.43, -11.2, 8.6, 0.02, 1.6); // (its lit underside)
     for (const s of [-1, 1]) {
       const g = new THREE.PlaneGeometry(9.4, 0.8);
       const uv = g.getAttribute('uv') as THREE.BufferAttribute;
@@ -146,8 +147,8 @@ export function buildVanderpump(b: WorldBuilder): void {
       ceilingY: CY,
       trim: GOLD,
       cove: 0xffb060,
-      wainscot: 0x120e12,
-      upperWall: 0x241a22,
+      wainscot: 0x2a1f27,
+      upperWall: 0x57404c,
       seat: 0x221a20,
       slotThemes: [1, 3, 6, 0, 2],
       columns: false,
@@ -167,9 +168,9 @@ export function buildVanderpump(b: WorldBuilder): void {
       keepOut: [[14, 27, -15.6, -6.8], [x0, 24.5, z0, -19.6], [36, 46, -2.6, z1]],
     },
     carpet: ['#17101a', '#7a3a5a', '#a8804a'],
-    wall: 0x1c151b,
-    ceiling: 0x0e0b0e,
-    light: 0xffb878,
+    wall: 0x4a3742,
+    ceiling: 0x261d22,
+    light: 0xffcf9c,
     slots: { accent: '#c99a3c', topper: GOLD, rows: [
       { x: 31.6, z: -21, count: 6, along: 'z', facing: -Math.PI / 2 },
       { x: 32.7, z: -21, count: 6, along: 'z', facing: Math.PI / 2 },
@@ -218,6 +219,9 @@ export function buildVanderpump(b: WorldBuilder): void {
     sheet.quad(k, monogram, x1 - 0.72, 3.3, -3.4, 1.9, 1.9, -Math.PI / 2);
     sheet.quad(k, monogram, 28.5, 3.4, z0 + 0.74, 1.9, 1.9, 0);
   });
+  // warm light over the bar and over the tables: a dark room, but one can read the cards
+  b.light(0xffc890, 30, 20, 20.5, 3.1, -7.6, 0.9);
+  b.light(0xffc890, 34, 24, 36.4, 4, -10.8, 0.9);
   b.zone('Vanderpump Hotel Lobby', 35, x1, -2.6, z1);
   b.zone('Vanderpump Casino Lounge', x0, 24.5, z0, -19.8);
   f.finish('vanderpump', gateOf(x0, x1, z0, z1, h, [{ side: 'west', at: door, width: 5 }]));
