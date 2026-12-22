@@ -26,6 +26,11 @@ export function heightOf(tags: Record<string, string>): number | null {
   return l !== null ? l * FLOOR_M : null;
 }
 
+/** Heights measured from photographs where the map's tag is wrong. */
+const SURVEYED: Record<string, number> = {
+  'way/111339081': 17, // the staff garage on Koval Lane beside the Sphere: five decks and an open roof, not the tag's 25 m
+};
+
 export function minHeightOf(tags: Record<string, string>): number {
   const h = metres(tags.min_height);
   if (h !== null) return h;
@@ -277,7 +282,7 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
     const [cx, cz] = centroid(a.polys[0].o);
     if (heroes.has(a.id) || !mine(cx, cz)) continue;
     const named = RESORTS[a.id];
-    const tagged = heightOf(a.tags);
+    const tagged = SURVEYED[a.id] ?? heightOf(a.tags);
     let resort = named;
     // an outline that is only a podium in the map, with its towers drawn as parts
     if (!resort && (partsOf.get(a.id) ?? []).some((p) => (heightOf(p.tags) ?? 0) >= TALL_M)) resort = genericTower(a);
