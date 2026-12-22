@@ -12,7 +12,7 @@ const HIGH_M = 130;
 /** The drawing's scale, pixels to a metre (a side street is a pixel and a half). */
 const PX_M = 0.22;
 
-const uniforms = { uCity: { value: 0 }, uBase: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const uniforms = { uCity: { value: 0 }, uNight: { value: 0 }, uBase: { value: null as THREE.Texture | null }, uBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 
 /** Teaches a floor's material the city, before its shader is compiled: the bare floor under everything, or (`tile`) the paving or sand a tile of the Strip
  *  lays over it, which keeps its own look near the mapped streets and turns into city only past them. Gives the material back. */
@@ -32,6 +32,8 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
         /* glsl */ `#include <common>
         varying vec2 vCityP;
         uniform float uCity;
+        uniform float uNight;
+        vec3 cityLit = vec3(0.0); // what the streets and porches past the mapped ground give off at night
         uniform sampler2D uBase;
         uniform vec4 uBox;
         float cityHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -76,16 +78,23 @@ export function cityGround<M extends THREE.MeshStandardMaterial>(m: M, tile = fa
           float big = max(cityRoad(cityLine(p.x, MILE * 0.5), 10.0, f), cityRoad(cityLine(p.y, MILE * 0.5), 10.0, f));
           big = max(big, max(cityRoad(cityLine(p.x, MILE), 17.0, f), cityRoad(cityLine(p.y, MILE), 17.0, f)));
           c = mix(c, tar, max(street, big * (1.0 - smoothstep(0.92, 1.05, out_))) * 0.85);
+          float gone = max(step(1900.0, w.x) * step(w.x, 4300.0) * step(2000.0, w.y) * step(w.y, 5300.0), smoothstep(0.93, 1.04, out_));
+          // a lamp before four houses in five, spread thinner the smaller it is on the screen
+          float spot = max(3.5, f * 1.1);
+          vec2 lamp = in_ - vec2(plot.x * (0.3 + 0.4 * h2), 4.0);
+          cityLit = vec3(1.0, 0.62, 0.3) * (0.16 * street + 0.5 * big) + mix(vec3(1.0, 0.6, 0.28), vec3(0.8, 0.9, 1.0), shops + step(0.9, h2)) * step(0.2, h) * built * (1.0 - park) * (2.2 + 4.0 * shops) * smoothstep(spot, 0.0, length(lamp)) * (12.25 / (spot * spot));
           // the airport's sand, and past the last houses the desert
-          c = mix(c, sand, max(step(1900.0, w.x) * step(w.x, 4300.0) * step(2000.0, w.y) * step(w.y, 5300.0), smoothstep(0.93, 1.04, out_)));
+          c = mix(c, sand, gone);
           // the ground that is mapped
           vec2 t = (w - uBox.xy) / (uBox.zw - uBox.xy);
           float on = step(0.0, t.x) * step(t.x, 1.0) * step(0.0, t.y) * step(t.y, 1.0);
           vec4 base = texture2D(uBase, vec2(t.x, 1.0 - t.y));
+          cityLit *= (1.0 - gone) * (1.0 - on * base.a);
           return ${tile ? 'mix(c, own, on * base.a)' : 'mix(c, base.rgb, on * base.a)'};
         }`,
       )
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uCity > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, cityColor(vCityP, diffuseColor.rgb), uCity);');
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uCity > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, cityColor(vCityP, diffuseColor.rgb), uCity);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cityLit * uCity * uNight;');
   };
   m.customProgramCacheKey = () => (tile ? 'city-tile' : 'city-ground');
   return m;
@@ -140,7 +149,8 @@ export function paintCity(data: RealMapData): void {
   uniforms.uBox.value.set(x0, z0, x1, z1);
 }
 
-/** Once a frame: how high the camera is. */
-export function cityFrom(height: number): void {
+/** Once a frame: how high the camera is and how dark the night. */
+export function cityFrom(height: number, night: number): void {
+  uniforms.uNight.value = night * night;
   uniforms.uCity.value = THREE.MathUtils.smoothstep(height, LOW_M, HIGH_M);
 }

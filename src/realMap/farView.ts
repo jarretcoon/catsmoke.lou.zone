@@ -152,7 +152,7 @@ export class FarView {
   /** The city as it looks from high up: its ground by day, its lights at night. */
   update(sky: { night: number }): void {
     const at = this.main.position;
-    cityFrom(at.y - R.y(at.x, at.z));
+    cityFrom(at.y - R.y(at.x, at.z), sky.night);
     this.lights.update(at, sky.night, performance.now() / 1000, Math.max(1, window.innerHeight / 900) * Math.min(2, window.devicePixelRatio));
   }
   // the far ring's other calls: nothing here is built per frame
