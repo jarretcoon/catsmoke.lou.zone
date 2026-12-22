@@ -8,15 +8,22 @@ import { buildAbcStore } from '../world/abcStore';
 import type { WorldBuilder } from '../world/builder';
 import { basic, mat } from '../world/props';
 
-/** BLVD: the lobby between the real front and the store's own, two metres deep (old map numbers). */
+/** BLVD: the way in between the two shop windows of the real front (shopWindows.ts), glass on both sides, to the store's own front (old map numbers). */
 function blvdLobby(b: WorldBuilder): void {
   const wall = mat(0xf0ede6, 0.8);
-  for (const z of [149.4, 166.6]) b.box(20.5, 0, z, 2.1, 5.2, 0.2, wall, true);
-  for (const [z, w] of [[153.1, 7.6], [162.9, 7.6]]) b.box(19.66, 0, z, 0.12, 5.2, w, wall, true); // behind the shop windows
-  b.box(19.66, 2.9, 158, 0.12, 2.3, 2.2, wall);
-  b.box(20.5, 5.2, 158, 2.2, 0.2, 17.4, wall);
-  b.floor(20.45, 158, 2.2, 17.2, new THREE.MeshStandardMaterial({ color: 0xcfc8ba, roughness: 0.5 }), 0.03);
-  for (const z of [153, 158, 163]) b.box(20.5, 5.13, z, 0.3, 0.06, 2.4, basic(0xfff6e0));
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false });
+  for (const z of [156.9, 159.1]) {
+    b.box(20.1, 0, z, 1.3, 0.34, 0.12, mat(0x1b1c20, 0.6), true);
+    b.box(20.1, 0.34, z, 1.3, 2.56, 0.05, glass, true);
+  }
+  b.box(20.1, 2.9, 158, 1.36, 0.12, 2.32, wall);
+  b.box(20.1, 2.86, 158, 0.9, 0.04, 0.3, basic(0xfff6e0));
+  // behind the windows, then the store
+  for (const [z, w] of [[153.1, 7.6], [162.9, 7.6]]) b.box(20.86, 0, z, 0.12, 5.2, w, wall, true);
+  b.box(20.86, 2.9, 158, 0.12, 2.3, 2.2, wall);
+  for (const z of [149.4, 166.6]) b.box(21.2, 0, z, 0.7, 5.2, 0.2, wall, true);
+  b.box(21.2, 5.2, 158, 0.8, 0.2, 17.4, wall);
+  b.floor(20.5, 158, 2.2, 2.2, new THREE.MeshStandardMaterial({ color: 0xcfc8ba, roughness: 0.5 }), 0.03);
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
