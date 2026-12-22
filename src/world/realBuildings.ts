@@ -91,7 +91,7 @@ export interface Resort {
   /** A band of another colour at the top, inside the height. */
   crown?: { h: number; color: number };
   sign?: SignSpec;
-  shape?: 'pyramid' | 'arena' | 'castle' | 'site' | 'obelisk' | 'turret' | 'bowl' | 'shards' | 'eiffel' | 'balloon' | 'sphere' | 'campanile' | 'wheel';
+  shape?: 'pyramid' | 'arena' | 'castle' | 'site' | 'obelisk' | 'turret' | 'bowl' | 'shards' | 'eiffel' | 'balloon' | 'sphere' | 'campanile';
   /** A dark floor band part way up. */
   band?: { y: number; h: number; color: number };
   /** The crown band is lit white at night. */
@@ -147,11 +147,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/364489406': { name: 'T-Mobile Arena', style: 'arena', wall: 0xffffff, height: 44, shape: 'bowl', sign: { text: 'T-Mobile ARENA', h: 6, face: [1, 0], count: 1, serif: true, day: '#e20074', night: '#ff2b93', y: 34 } },
   // on to Harmon: CityCenter and what stands round it (only with ?map=real: the old map sits there)
   'way/52194829': { name: 'Waldorf Astoria', style: 'hotel', wall: 0xc6d6e6, roof: 0x8b96a2, trim: 0xa9bccf, band: { y: 74, h: 7, color: 0x2c4866 } },
-  'way/134930088': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 6, color: 0xe6eaee }, litCrown: true },
-  'way/134930089': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 5, color: 0xe6eaee }, litCrown: true },
-  'way/134930090': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 7, color: 0xe6eaee }, litCrown: true },
-  'way/134930091': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 5, color: 0xe6eaee }, litCrown: true },
-  'way/134930092': { name: 'Aria', style: 'tint', wall: 0x9dbbd8, roof: 0x5b6470, crown: { h: 7, color: 0xe6eaee }, litCrown: true },
   'way/52134834': { name: 'Veer East', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134835': { name: 'Veer West', style: 'checker', wall: 0xffffff, roof: 0x6b6a62, trim: 0x9a9a90 },
   'way/52134608': { name: 'Crystals', style: 'tint', wall: 0xaab4bf, roof: 0xc3cad2, height: 30, shape: 'shards', sign: { text: 'CRYSTALS', h: 5, face: [1, 0], count: 1, serif: false, day: '#2b3037', night: '#ffffff', y: 17 } },
@@ -162,9 +157,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/276427203': { name: "Marriott's Grand Chateau", style: 'hotel', wall: 0xdcbd90, roof: 0x9a7a58 },
   'way/27897911': { name: 'Polo Towers', style: 'hotel', wall: 0xc9a783, roof: 0x8a6d55 },
   // Harmon north to Wynn and Encore (only with ?map=real). The west side's signs face east, the east side's face west
-  'way/27897905': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
-  'way/472669744': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
-  'way/134795273': { name: 'The Cosmopolitan', style: 'tint', wall: 0x7c93ab, roof: 0x4a5058 },
   'way/134921373': { name: 'Planet Hollywood', style: 'tint', wall: 0x565a78, roof: 0x3a3c46, sign: { text: 'planet hollywood', h: 5.5, face: [-1, 0], count: 1, serif: true, day: '#e8e4f4', night: '#ff5fd0' } },
   'way/134921371': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },
   'way/134921379': { name: 'Planet Hollywood towers', style: 'tint', wall: 0x7a8296 },
@@ -174,9 +166,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/27831699': { name: 'Eiffel Tower', style: 'stone', wall: 0x9a7650, height: 165, shape: 'eiffel' },
   'way/364846544': { name: 'Paris balloon', style: 'stone', wall: 0x2f62ad, height: 46, shape: 'balloon' },
   'way/116867081': { name: 'Horseshoe', style: 'hotel', wall: 0xe6d4b4, roof: 0x9a8a72, crown: { h: 6, color: 0x8a2d2d }, sign: { text: 'HORSESHOE', h: 5, face: [-1, 0], count: 1, serif: true, day: '#f4e2b0', night: '#ffcf4a' } },
-  'way/115766969': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
-  'way/115766957': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
-  'way/115766962': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba, sign: { text: 'Flamingo', h: 6, face: [-1, 0], count: 1, serif: true, day: '#ffffff', night: '#ff4fa0' } },
   'way/115769438': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
   'way/115768620': { name: 'Flamingo', style: 'tint', wall: 0xffbcd8, roof: 0x7a5a66, trim: 0xe8a0ba },
   'way/134944648': { name: 'Palace Tower', style: 'hotel', wall: 0xf2ecdc, roof: 0xc4bba4, trim: 0xe2d8c0, crown: { h: 5, color: 0xded3b8 } },
@@ -194,7 +183,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/30424125': { name: 'The Palazzo', style: 'hotel', wall: 0xf0dab2, roof: 0xb08a62, crown: { h: 8, color: 0xf6ecd6 }, sign: { text: 'THE PALAZZO', h: 5, face: [-1, 0], count: 1, serif: true, day: '#6a4a22', night: '#ffe2a0' } },
   'way/43875964': { name: 'The Campanile', style: 'stone', wall: 0xb4603f, height: 96, shape: 'campanile' },
   'way/33957359': { name: 'Hard Rock Las Vegas', style: 'tint', wall: 0xdfe6ee, height: 17, roof: 0x9aa0a8, base: { style: 'resort', wall: 0xd8cdb4 } },
-  'way/33959894': { name: 'Treasure Island', style: 'hotel', wall: 0xe59c7a, roof: 0x8a4a3c, base: { style: 'resort', wall: 0xd4a878 }, sign: { text: 'TREASURE ISLAND', h: 5.5, face: [1, 0], count: 1, serif: true, day: '#fff0d0', night: '#ffd060' } },
   'way/205501268': { name: 'Wynn', style: 'gold', wall: 0xc9865a, roof: 0x8a5c38, trim: 0xd8a070, sign: { text: 'Wynn', h: 11, face: [-1, 0], count: 1, serif: true, day: '#fff6e0', night: '#ffffff' } },
   'way/27910891': { name: 'Encore', style: 'gold', wall: 0xc9865a, roof: 0x8a5c38, trim: 0xd8a070, sign: { text: 'encore', h: 9, face: [-1, 0], count: 1, serif: true, day: '#fff6e0', night: '#ffffff' } },
   'way/111380666': { name: 'Trump International', style: 'gold', wall: 0xffffff, roof: 0xb89038, trim: 0xd8b050, sign: { text: 'TRUMP', h: 9, face: [1, 0], count: 1, serif: true, day: '#fff2c8', night: '#ffe08a' } },
@@ -207,7 +195,6 @@ export const RESORTS: Record<string, Resort> = {
   'way/134938479': { name: 'Rio', style: 'tint', wall: 0x9a3560, roof: 0x4a2234 },
   'way/27998220': { name: 'Rio', style: 'tint', wall: 0x9a3560, roof: 0x4a2234 },
   'way/976405284': { name: 'Sphere', style: 'stone', wall: 0x42464f, height: 112, shape: 'sphere' },
-  'synthetic/highroller': { name: 'High Roller', style: 'stone', wall: 0xe8ecf2, height: 167, shape: 'wheel' },
   'way/691478555': { name: 'Allegiant Stadium', style: 'arena', wall: 0xffffff, shape: 'arena', sign: { text: 'allegiant stadium', h: 7, face: [1, 0], count: 1, serif: false, day: '#f4f4f4', night: '#ffffff', y: 30 } },
   'way/1468590525': { name: 'ballpark construction site', style: 'panel', wall: 0xa9a69c, height: 15, shape: 'site' },
 };
@@ -248,9 +235,6 @@ function partHeight(p: Area, r: Resort): number | null {
   const lv = Number.parseFloat(p.tags['building:levels'] ?? '');
   return r.floorM && !p.tags.height && lv > 0 ? lv * r.floorM : heightOf(p.tags);
 }
-
-/** Things the map does not tag as buildings. The High Roller, at the east end of the LINQ promenade (36.1176 N, 115.1680 W). */
-export const EXTRAS: readonly Area[] = [{ id: 'synthetic/highroller', k: 'building', cls: '', tags: {}, polys: [{ o: [[415, -320], [435, -320], [435, -300], [415, -300]], h: [] }] }];
 
 export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => boolean, heroes: ReadonlySet<string>): Plan {
   const all = new Map<string, Area>();
@@ -774,34 +758,6 @@ function addCampanile(out: Built, g: Group, origin: [number, number]): void {
   out.footprints.push({ poly: { o: square(6).map((p): [number, number] => [p[0] + c[0], p[1] + c[1]]), h: [] }, top: 82 });
 }
 
-/** The High Roller: a 158 m wheel on an east-west axle (a circle seen from the Strip), 28 cabins, two pairs of legs. */
-function addWheel(out: Built, g: Group, origin: [number, number]): void {
-  const c = centroid(local(g.area.polys[0].o, origin));
-  const white = lin(g.resort.wall);
-  const r = 79;
-  const hub = g.height - r;
-  const rim = (a: number, radius = r): P3 => [c[0], hub + Math.sin(a) * radius, c[1] + Math.cos(a) * radius];
-  for (let i = 0; i < 56; i++) {
-    const a = (i / 56) * Math.PI * 2;
-    const b = ((i + 1) / 56) * Math.PI * 2;
-    strut(out.parts, 'trim', rim(a, r - 4), rim(b, r - 4), 1.2, white);
-    strut(out.parts, 'bulbs', rim(a, r - 2.4), rim(b, r - 2.4), 0.5, white);
-  }
-  for (let i = 0; i < 28; i++) {
-    const p = rim((i / 28) * Math.PI * 2);
-    addBlock(out.parts, 'trim', p[0], p[1] - 2.5, p[2], 6, 5, 5, lin(0x8fa8c0));
-    strut(out.parts, 'trim', [c[0], hub, c[1]], rim((i / 28) * Math.PI * 2, r - 4), 0.2, white);
-  }
-  addBlock(out.parts, 'trim', c[0], hub - 4, c[1], 14, 8, 8, white);
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const foot: P3 = [c[0] + sx * 26, 0, c[1] + sz * 22];
-      strut(out.parts, 'trim', foot, [c[0] + sx * 6, hub, c[1]], 1.6, white);
-      out.footprints.push({ poly: { o: square(2).map((p): [number, number] => [p[0] + foot[0], p[1] + foot[2]]), h: [] }, top: 8 });
-    }
-  }
-}
-
 /** The ballpark under construction: a half-built concrete bowl and two tower cranes on bare ground. */
 function addSite(out: Built, g: Group, origin: [number, number]): void {
   const o = outward(local(g.area.polys[0].o, origin));
@@ -921,7 +877,6 @@ export function build(groups: readonly Group[], origin: [number, number]): Built
     else if (g.resort.shape === 'sphere') addSphere(out, g, origin);
     else if (g.resort.shape === 'balloon') addBalloon(out, g, origin);
     else if (g.resort.shape === 'campanile') addCampanile(out, g, origin);
-    else if (g.resort.shape === 'wheel') addWheel(out, g, origin);
     else if (g.resort.shape === 'site') addSite(out, g, origin);
     else if (g.resort.shape === 'obelisk') addObelisk(out, g, origin);
     else if (g.resort.shape === 'turret') addTurret(out, g, origin);

@@ -5,7 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
-import { EXTRAS, RESORTS, TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
+import { RESORTS, TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const AREAS = path.join(ROOT, 'data', 'osm', 'areas', 'south');
@@ -78,14 +78,12 @@ for (const [area, pick] of [['south', /n\+02/], ['strip', /^e[+-]/]]) {
   const dir = path.join(ROOT, 'data', 'osm', 'areas', area);
   for (const f of fs.readdirSync(dir).filter((f) => pick.test(f)).sort()) for (const a of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).areas) north.set(a.id, a);
 }
-for (const a of EXTRAS) north.set(a.id, a);
 const northPlan = () => plan([...north.values()], (x, z) => x >= -1500 && x < 1300 && z >= -3300 && z < 660, new Set());
 
 test('R5 Harmon to Wynn and Encore: the landmarks stand, at their real heights', () => {
   const p = northPlan();
   for (const [id, lo, hi] of [
     ['way/27831699', 165, 165], // Paris's Eiffel Tower, 540 ft
-    ['synthetic/highroller', 167, 167], // High Roller, 550 ft
     ['way/976405284', 110, 114], // Sphere, 366 ft
     ['way/25723909', 150, 158], // Bellagio
     ['way/205501268', 180, 195], // Wynn, 614 ft

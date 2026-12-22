@@ -1,0 +1,12 @@
+{ "_note": "Fashion Show and its Cloud (src/districts/heroFashionShow.district.ts) for scripts/rebuild-lab.mjs: run with --flag=strip and ?map=real. World metres (x east, y up, z south).", "views": [
+  {"id":"fs-strip-day","time":"day","at":[480,14,-1250],"look":[330,28,-1345],"fov":58},
+  {"id":"fs-strip-night","time":"night","at":[480,14,-1250],"look":[330,28,-1345],"fov":58},
+  {"id":"fs-street-day","time":"day","at":[398,4,-1262],"look":[335,28,-1350],"fov":72},
+  {"id":"fs-street-night","time":"night","at":[398,4,-1262],"look":[335,28,-1350],"fov":72},
+  {"id":"fs-front-day","time":"day","at":[440,10,-1330],"look":[355,18,-1385],"fov":62},
+  {"id":"fs-front-night","time":"night","at":[440,10,-1330],"look":[355,18,-1385],"fov":62},
+  {"id":"fs-half-mile-day","time":"day","at":[560,45,-1760],"look":[340,30,-1340],"fov":34},
+  {"id":"fs-half-mile-night","time":"night","at":[560,45,-1760],"look":[340,30,-1340],"fov":34},
+  {"id":"fs-aerial-day","time":"day","at":[560,200,-1190],"look":[320,15,-1350],"fov":48},
+  {"id":"fs-aerial-night","time":"night","at":[560,200,-1190],"look":[320,15,-1350],"fov":48}
+] }

@@ -202,7 +202,7 @@ export function atlas(res: ResourceScope): Atlas {
 }
 
 /** Changes a material's shader: `tint` colours the glow by the vertex colour, `light` shows only the glow (no sun on it), `sky` applies the skyline rule (header). */
-function patch(m: THREE.Material, sky: boolean, tint: boolean, light = false): void {
+export function patch(m: THREE.Material, sky: boolean, tint: boolean, light = false): void {
   if (!sky && !tint && !light) return;
   m.onBeforeCompile = (s) => {
     if (light) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = totalEmissiveRadiance;\n#include <opaque_fragment>');
