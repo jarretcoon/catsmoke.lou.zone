@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
-import { Merger } from '../world/southKit.ts';
+import { beamGeo, Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
@@ -267,10 +267,12 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     const [hx, hy, hz] = lamp.head;
     const p = (f: number, up: number) => new THREE.Vector3(x + (hx - x) * f, y + up, z + (hz - z) * f);
     const h = lamp.height;
-    mg.beam(zinc, p(0, 0), p(0, h - 1.3), 0.17, 8, 0.1);
-    mg.beam(zinc, p(0, h - 1.3), p(0.14, h - 0.55), 0.1, 6, 0.085);
-    mg.beam(zinc, p(0.14, h - 0.55), p(0.45, h - 0.18), 0.085, 6, 0.07);
-    mg.beam(zinc, p(0.45, h - 0.18), p(0.95, h - 0.33), 0.07, 6, 0.06);
+    // each end is inside the next piece, the head or the foot, so none has a cap: they were half the vertices of a lamp
+    const tube = (a: THREE.Vector3, c: THREE.Vector3, r: number, seg: number, rTop: number) => mg.add(beamGeo(a, c, r, seg, rTop, true), zinc);
+    tube(p(0, 0), p(0, h - 1.3), 0.17, 8, 0.1);
+    tube(p(0, h - 1.3), p(0.14, h - 0.55), 0.1, 6, 0.085);
+    tube(p(0.14, h - 0.55), p(0.45, h - 0.18), 0.085, 6, 0.07);
+    tube(p(0.45, h - 0.18), p(0.95, h - 0.33), 0.07, 6, 0.06);
     mg.box(zinc, hx, hy + 0.14, hz, 0.42, 0.16, 0.85, Math.atan2(hx - x, hz - z));
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
