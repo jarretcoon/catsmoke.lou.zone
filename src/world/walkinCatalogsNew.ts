@@ -120,6 +120,31 @@ Object.assign(CATALOGS, {
       drink('std-shake', 'Blue Milkshake', 'Nobody knows the flavour. A little faster for 90 s.', 9, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
     ],
   },
+  'st-108-drinks': {
+    title: '108 Drinks',
+    sub: 'Level 108 • 863 feet over the Boulevard',
+    greeting: 'What will it be? The view is free.',
+    bye: 'Mind the glass',
+    items: [
+      drink('s8d-cloud', 'Over the Clouds', 'Gin, violet and a white foam on top. 🍹 for 2 min.', 21, 120, {}, 'NEW'),
+      drink('s8d-slush', 'Frozen Mojito', 'Out of the machine that never stops turning. 🍹 for 2 min.', 18, 120),
+      drink('s8d-wine', 'Glass of White', '🍹 for 90 s.', 15, 90),
+      drink('s8d-draft', 'Draft Beer', '🍹 for 60 s.', 11, 60),
+      drink('s8d-water', 'Bottled Water', '🍹 for 30 s.', 6, 30),
+    ],
+  },
+  'st-108-eats': {
+    title: '108 Eats',
+    sub: 'Something warm before the jump. Or after.',
+    greeting: 'Eat after the ride, that is my advice.',
+    bye: 'Hold on to it',
+    items: [
+      food('s8e-pretzel', 'Big Pretzel', 'With mustard. Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🥨'),
+      food('s8e-pizza', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('s8e-dog', 'Tower Dog', 'Longer than the bun. Tips ×1.25 for 2 min.', 13, 1.25, 1, 120, '🌭', 'NEW'),
+      drink('s8e-cola', 'Fountain Cola', 'A little faster for 90 s.', 6, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
+    ],
+  },
   // ---------------------------------------------------------------- Sahara
   'sa-casbar': {
     title: 'Casbar Lounge',
@@ -153,6 +178,44 @@ Object.assign(CATALOGS, {
       drink('saf-latte', 'Date Latte', 'Sweet, a little like the desert. A short sprint.', 7, 30, { speed: 1.12, secs: 90, icon: '☕' }),
       food('saf-roll', 'Cinnamon Roll', 'Tips ×1.15 for 2 min.', 6, 1.15, 1, 120, '🥐'),
       keep('saf-key', 'Old Brass Room Key', 'From when the doors had keys. Collectible.', 9),
+    ],
+  },
+  // ---------------------------------------------------------------- the Wynn's bar on the lake
+  'wynn-bar-parasol': {
+    title: 'Bar Parasol',
+    sub: 'By the Lake of Dreams • Wynn Las Vegas',
+    greeting: 'Sit where you can see the falls.',
+    bye: 'Mind the frog',
+    items: [
+      drink('wbp-frog', 'The Singing Frog', 'Green chartreuse, lime, a mint leaf for a hat. 🍹 for 2 min.', 26, 120, {}, 'NEW'),
+      drink('wbp-champagne', 'Champagne by the Lake', '🍹 for 90 s and Swag points for the view.', 30, 90, { degen: [8, 'Lakeside'] }),
+      drink('wbp-dream', 'Lake Water (no booze)', 'Blueberry, tonic, a violet. 🍹 for 45 s.', 14, 45),
+      food('wbp-olives', 'Warm Olives', 'Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🫒'),
+    ],
+  },
+  // ---------------------------------------------------------------- the hall to the Flamingo's garden
+  'flamingo-gifts': {
+    title: 'Flamingo Gifts',
+    sub: 'Everything here is pink',
+    greeting: 'If it is not pink, we do not sell it.',
+    bye: 'Stay pink',
+    items: [
+      keep('flg-plush', 'Plush Flamingo', 'One leg is longer. Collectible.', 24, 'NEW'),
+      keep('flg-float', 'Pool Float', 'A flamingo as big as a sofa, folded into a bag. Collectible.', 39),
+      keep('flg-boa', 'Feather Boa', 'It sheds nearly as much as Lou does. Collectible.', 28),
+      keep('flg-postcard', 'Postcard of the Pond', 'The birds looked at the camera. Collectible.', 3, 'DEAL'),
+    ],
+  },
+  'flamingo-snacks': {
+    title: 'Garden Snacks',
+    sub: 'Take it out to the pond',
+    greeting: 'Eat it before the ducks see it.',
+    bye: 'Do not feed the koi',
+    items: [
+      drink('fls-lemonade', 'Pink Lemonade (no booze)', 'Cold and pink. 🍹 for 30 s.', 8, 30),
+      drink('fls-frozen', 'Frozen Daiquiri', 'In a cup with a bird on it. 🍹 for 2 min.', 18, 120, {}, 'NEW'),
+      food('fls-pretzel', 'Soft Pretzel', 'Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🥨'),
+      food('fls-cone', 'Strawberry Soft Serve', 'A little faster for 90 s.', 9, 1.1, 1.1, 90, '🍦'),
     ],
   },
 });

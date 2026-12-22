@@ -35,23 +35,6 @@
       "dead": 0,
       "vertices": 0
     },
-    "hero-flamingo": {
-      "shops": 1,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 0
-    },
     "hero-linq": {
       "shops": 28,
       "games": 0,
@@ -252,9 +235,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 77,
+      "usable": 74,
       "dead": 0,
-      "vertices": 73202
+      "vertices": 75554
     },
     "inside-circus": {
       "shops": 17,
@@ -342,21 +325,38 @@
       "vertices": 58932
     },
     "inside-flamingo": {
-      "shops": 4,
+      "shops": 6,
       "games": 21,
-      "seats": 2,
+      "seats": 3,
       "stools": 69,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
-      "people": 2,
+      "people": 4,
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 172,
+      "usable": 173,
       "dead": 0,
-      "vertices": 59279
+      "vertices": 76657
+    },
+    "inside-flamingo-garden": {
+      "shops": 0,
+      "games": 0,
+      "seats": 9,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 281471
     },
     "inside-fontainebleau": {
       "shops": 5,
@@ -711,9 +711,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 90,
+      "usable": 88,
       "dead": 0,
-      "vertices": 105263
+      "vertices": 106807
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -750,11 +750,11 @@
       "vertices": 20205
     },
     "inside-strat": {
-      "shops": 7,
+      "shops": 10,
       "games": 13,
-      "seats": 3,
-      "stools": 49,
-      "rides": 0,
+      "seats": 11,
+      "stools": 56,
+      "rides": 7,
       "restaurants": 0,
       "cigarettes": 1,
       "water": 0,
@@ -762,9 +762,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 89,
+      "usable": 96,
       "dead": 0,
-      "vertices": 87454
+      "vertices": 125026
     },
     "inside-ti": {
       "shops": 3,
@@ -796,9 +796,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 48,
+      "usable": 47,
       "dead": 0,
-      "vertices": 81826
+      "vertices": 82610
     },
     "inside-venetian": {
       "shops": 33,
@@ -815,7 +815,7 @@
       "props": 0,
       "usable": 67,
       "dead": 0,
-      "vertices": 114884
+      "vertices": 119200
     },
     "inside-via-bellagio": {
       "shops": 22,
@@ -837,19 +837,36 @@
     "inside-wynn": {
       "shops": 5,
       "games": 33,
-      "seats": 2,
+      "seats": 3,
       "stools": 103,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
       "water": 0,
-      "people": 2,
+      "people": 3,
       "performers": 0,
       "guards": 1,
       "props": 0,
       "usable": 235,
       "dead": 0,
-      "vertices": 123496
+      "vertices": 127522
+    },
+    "inside-wynn-lake": {
+      "shops": 1,
+      "games": 0,
+      "seats": 22,
+      "stools": 13,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 13,
+      "dead": 0,
+      "vertices": 78721
     },
     "store-innout-deanmartin": {
       "shops": 0,

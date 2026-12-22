@@ -93,7 +93,7 @@ export function buildSahara(b: WorldBuilder): void {
       }
     }
   });
-  f.shop(x1 - 0.62, -55, -Math.PI / 2, 8, 4.2, 0x1a3a6a, { text: 'SPORTS GRILL', fg: '#ffffff', bg: '#16386e', sub: 'CRAB FRIES  •  WINGS  •  EVERY GAME' }, 'sa-crab', 'The Sports Grill (Sahara)', 'seasoned fries, wings, a pitcher', 0xffe8c0, 0xc8202a);
+  f.food(x1 - 0.62, -55, -Math.PI / 2, 8, 4.2, 0x1a3a6a, { text: 'SPORTS GRILL', fg: '#ffffff', bg: '#16386e', sub: 'CRAB FRIES  •  WINGS  •  EVERY GAME' }, 'sa-crab', 'The Sports Grill (Sahara)', 'seasoned fries, wings, a pitcher', 0xffe8c0, [0xd8882a, 0xb8501e], { shirt: 0xf4efe6, vest: 0x16386e });
   for (const [i, [x, z]] of ([[8.6, -44.4], [8.6, -34.4]] as Array<[number, number]>).entries()) {
     f.lowTable(x, z, 0x3a2416, GOLD);
     f.chair(x - 1.4, z, Math.PI / 2, 0xb98a58, 0x141214, i === 0);
@@ -187,8 +187,8 @@ export function buildSaharaLobby(b: WorldBuilder): void {
   const f = new Fitout(b, 'Sahara');
   // the desk faces the doors: its lit name is the first thing he sees
   f.desk(10.65, 0, -Math.PI / 2, 9, { body: 0x8a5a30, top: 0x2a1c14, line: 0xffc060, back: 0x4a2418, shirt: 0xf4efe6, vest: 0x6a1a24 }, { text: 'SAHARA', sub: 'REGISTRATION', fg: '#ffe0a0', bg: '#2a1420' });
-  f.shop(9.25, 7.55, Math.PI, 5.4, 3.8, 0x5a3420, { text: 'LOBBY COFFEE', fg: '#ffe8c0', bg: '#4a2414' }, 'sa-coffee', 'Lobby Coffee (Sahara)', 'a date latte, a cinnamon roll', 0xffe0b0, 0xb98a58);
-  f.sofa(7.2, 5.2, Math.PI / 2, 2.8, 0xb98a58, 0x141214, [0.8]);
+  f.food(9.25, 7.55, Math.PI, 5.4, 4.2, 0x5a3420, { text: 'LOBBY COFFEE', fg: '#ffe8c0', bg: '#4a2414' }, 'sa-coffee', 'Lobby Coffee (Sahara)', 'a date latte, a cinnamon roll', 0xffe0b0, [0xb9702f, 0xf0d8a8], { shirt: 0xf4efe6, vest: 0x4a2414 });
+  f.sofa(7.2, 5.1, Math.PI / 2, 2.4, 0xb98a58, 0x141214, [0.6]);
   f.sofa(7.2, -10.4, Math.PI / 2, 2.8, 0xb98a58, 0x141214);
   for (const z of [-7.4, 3.4]) f.solid(6.7, 7.6, z - 0.45, z + 0.45, 1.2, (k) => pottedPalm(k, 7.15, z, 2.2, 0x7a4a2a));
   f.draw((k) => {

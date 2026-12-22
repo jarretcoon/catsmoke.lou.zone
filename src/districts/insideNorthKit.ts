@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from '../world/builder';
 import { column, gold, Kit } from '../world/grandInteriors';
+import { Kit as ColorKit } from '../world/interiorKit';
 import { basic, bench, mat, mesh, neonSign } from '../world/props';
+import { floorRect } from '../world/walkinKit';
 
 export type Side = 'east' | 'west' | 'north' | 'south';
 
@@ -35,7 +37,12 @@ export function hall(b: WorldBuilder, o: Hall): void {
   const T = 0.4;
   const wall = mat(o.wall, 0.7);
   const gilt = gold();
-  b.floor(cx, cz, w, d, o.floor, 0.028);
+  if ((o.floor as THREE.MeshStandardMaterial).vertexColors) {
+    // a woven carpet (newFloorKit's): it takes its colour from the corners and repeats every few metres
+    const c = new ColorKit();
+    floorRect(c, o.floor, x0, x1, z0, z1, 0.028, 4);
+    c.flush(b.root);
+  } else b.floor(cx, cz, w, d, o.floor, 0.028);
   b.box(cx, h, cz, w, 0.25, d, mat(o.ceiling, 0.85, 0, { emissive: 0xfff0d8, emissiveIntensity: 0.18 }));
   const k = new Kit();
   const side = (s: Side, x: number, z: number, ww: number, dd: number, nx: number, nz: number): void => {

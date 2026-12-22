@@ -2,6 +2,8 @@
 // showing as broad hoops. The dome's shader is shared with the Sphere lab and the old map, which keep it as it is: this patches the
 // copy the district's own dome compiles. checks/unit/herosphere-day.test.mjs fails if a line it hangs on changes.
 import type * as THREE from 'three';
+import { BRIDGE, FRONT, Y } from '../world/sphere/inside/plan.ts';
+import { SHELL, m } from '../world/sphere/spec.ts';
 
 export const DAY_ANCHORS = ['  vec3 Rf = reflect(-uSun, n);', '(0.01 + 0.30 * steelM + 0.05 * fine', 'float steelN = steelM * uDay;'] as const;
 
@@ -25,12 +27,22 @@ const LATTICE = `  // a lattice six times finer than the big triangles, which gi
   }
 `;
 
+const TOWARD = FRONT + BRIDGE.phi;
+const f = (x: number): string => x.toFixed(4);
+const HOLE = `{
+    vec3 p = normalize(vDir) * ${f(m(SHELL.R))};
+    float up = p.y + ${f(m(SHELL.centreY))};
+    if (up > ${f(Y.l2 - 0.4)} && up < ${f(Y.l2 + 3.4)} && abs(p.z * ${f(Math.cos(TOWARD))} - p.x * ${f(Math.sin(TOWARD))}) < 3.25 && p.x * ${f(Math.cos(TOWARD))} + p.z * ${f(Math.sin(TOWARD))} > 0.0) discard;
+  }`;
+
 export function fineByDay(mat: THREE.ShaderMaterial): void {
   const [sheen, steel, frame] = DAY_ANCHORS;
   if (!DAY_ANCHORS.every((a) => mat.fragmentShader.includes(a))) throw new Error('heroSphere: the skin shader changed under its day lattice');
   // (the sheen on the big steel is turned down with it)
   mat.fragmentShader = mat.fragmentShader.replace(sheen, LATTICE + sheen).replace(steel, '(0.01 + 0.06 * steelM + 0.05 * fine')
     // and the big triangles do not cut a picture up by day either
-    .replace(frame, 'float steelN = steelM * uDay * 0.22;');
+    .replace(frame, 'float steelN = steelM * uDay * 0.22;')
+    // the footbridge goes in through the skin
+    .replace('void main() {\n', `void main() {\n  ${HOLE}\n`);
   mat.needsUpdate = true;
 }

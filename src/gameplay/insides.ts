@@ -188,8 +188,21 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
 export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569.35, -1382.9] }), [
   [52.45, 78.2, -496.4, -485.8, -0.3, 10.9],
   [77.3, 100.3, -497.7, -422.3, -0.3, 10.9],
-  [84.4, 92.6, -422.4, -415.7, -0.3, 5.8],
+  [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
+  [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+]);
+
+/**
+ * The Lake of Dreams, in the world's own numbers but one step up: the bar in the house on its east shore, the terrace before it (the old wall over it goes
+ * too, to under the roof), and the side of the mountain that the falls and the woods stand in the place of.
+ */
+export const WYNN_LAKE = row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0, 0], y: 0.3 }), [
+  [531.4, 567.95, -1284.1, -1262, -0.6, 7.4],
+  [514, 531.5, -1283.6, -1262.3, -0.6, 16.6],
+  [469.6, 500, -1306, -1240, -0.1, 45],
+  [466, 469.7, -1276, -1260, 13, 24], // the head of the mountain's old waterfall, and its small one to the south
+  [464.6, 476.4, -1239.6, -1230.4, -0.1, 17.5],
 ]);
 
 /** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
@@ -221,9 +234,20 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
 export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to: [8.6, -102] }), [
   [25.35, 66.7, -94.7, -37.3, -0.3, 12.9],
   [18.6, 25.4, -88, -80, -0.3, 5.7],
-  [45.9, 54.1, -101.2, -94.5, -0.3, 5.8],
+  [45.9, 54.1, -118, -94.5, -0.3, 5.8], // the way to the garden, from the old north door: north, then east under the towers
   [23.5, 25.4, -51, -43, 0.02, 4.4],
   [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
+  [54, 120.5, -118, -111.8, -0.3, 5.8],
+]);
+
+/**
+ * The Flamingo's garden behind its towers, in the world's own numbers: the passage to it from the LINQ Promenade, and nothing else to cut (it is open ground).
+ * The last box is only for the loader's rectangle: it lies in the air over the garden, where there is nothing.
+ */
+export const FLAMINGO_GARDEN = row('inside-flamingo-garden', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [103.7, 107.9, -274.5, -228.1, -0.3, 5],
+  [103.7, 104.9, -172.6, -167.2, 0.02, 4.2], // the garden's end of the hall from the casino (FLAMINGO's)
+  [104.25, 172, -226, -150.9, 60, 60.5, 'solids'],
 ]);
 
 /** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
@@ -302,11 +326,17 @@ export const CASINO_ROYALE = row('inside-casino-royale', makeTurn({ from: [0, 0]
   [1.3, 13, -3.4, 3.4, -0.3, 4.5],
 ]);
 
-/** The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. */
+/**
+ * The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. The last
+ * three are its lift and Level 108 (stratDeck.ts; the tower's axis is at -19.8, -11.4): the pod's glass at the deck's height, and the Big Shot's car on the mast.
+ */
 export const STRAT = row('inside-strat', makeTurn({ from: [0, 0], to: [1564.5, -3596] }), [
   [-94.2, -48.8, -28.7, 8.7, -0.3, 10.9],
   [-49.5, -6.5, -3.4, 4.6, -0.3, 6.3],
   [-6.5, 0, -3, 3, -0.3, 5],
+  [-23.3, -16.3, -6.6, -3.3, -0.3, 6.3],
+  [-46.5, 6.9, -38.1, 15.3, 262.8, 268.1],
+  [-24.1, -15.5, -15.7, -7.1, 301.1, 302.9],
 ]);
 
 /** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */
@@ -465,10 +495,12 @@ export const INSIDES: readonly InsideRow[] = [
   FORUM_SHOPS,
   VENETIAN,
   WYNN,
+  WYNN_LAKE,
   PALAZZO,
   ENCORE,
   HARRAHS,
   FLAMINGO,
+  FLAMINGO_GARDEN,
   FONTAINEBLEAU,
   RESORTS_WORLD,
   SLOTS_A_FUN,
