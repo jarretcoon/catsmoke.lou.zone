@@ -109,6 +109,8 @@ export interface Flight {
   to: [number, number];
   kind: 'stairs' | 'escalator';
   width: number;
+  /** No stone tower beside its head: a lane or a building is too close. */
+  bare?: boolean;
 }
 
 const TROPICANA_FLIGHTS: readonly Flight[] = [
@@ -336,7 +338,7 @@ const SPRING_MOUNTAIN: BridgeSet = {
     { from: [324.9, -1265], to: [333, -1279.7], kind: 'stairs', width: 2 },
     { from: [387.5, -1273], to: [380, -1257], kind: 'stairs', width: 2.4 },
     { from: [266, -1201], to: [251, -1201], kind: 'escalator', width: 1.7 },
-    { from: [201, -1158.6], to: [217, -1158.6], kind: 'stairs', width: 1.6 },
+    { from: [201, -1158.6], to: [217, -1158.6], kind: 'stairs', width: 1.6, bare: true },
     { from: [201, -1157.1], to: [217, -1157.1], kind: 'escalator', width: 1.3 }, // the map has it indoors,
     { from: [342, -1138.9], to: [360, -1136.6], kind: 'stairs', width: 2.6 },
     { from: [374, -1191.5], to: [391.4, -1188], kind: 'stairs', width: 2.6 },
@@ -668,7 +670,7 @@ export function plantBridges(b: DistrictBuilder, set: BridgeSet, ox: number, oz:
   // tower beside each stair head, just back from the deck (none where another flight runs alongside)
   if (set.towers) {
     const tan = std({ color: 0xbfa37c, roughness: 0.85 });
-    for (const f of set.flights) {
+    for (const f of set.flights.filter((f) => !f.bare)) {
       const len = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]);
       const ux = (f.to[0] - f.from[0]) / len;
       const uz = (f.to[1] - f.from[1]) / len;
