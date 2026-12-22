@@ -160,7 +160,7 @@ export class DistrictBuilder extends WorldBuilder {
     const l = new THREE.SpotLight(color, intensity, distance, angle, penumbra, 1.3);
     this.toWorld(from.x, from.y, from.z, l.position);
     this.toWorld(to.x, to.y, to.z, l.target.position);
-    this.worldObjects.push(l, l.target);
+    if (!this.pooledLights) this.worldObjects.push(l, l.target); // with the pool on, a record only: the pool's spot light is lent to it
     this.lights.push({ light: l, day: intensity * dayScale, night: intensity });
     return l;
   }
