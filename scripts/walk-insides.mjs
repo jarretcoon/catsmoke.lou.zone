@@ -231,8 +231,23 @@ async function walk(w) {
       await page.waitForTimeout(250);
     }
   };
+  /** Looks at every frame: between two looks from here he may run up a whole flight, but in one frame more than 0.55 m up or down is a step he cannot take. */
+  const watchSteps = () =>
+    page.evaluate(() => {
+      window.__steps = [];
+      let last = window.__game.catHolder.position.clone();
+      const f = () => {
+        const p = window.__game.catHolder.position;
+        const flat = Math.hypot(p.x - last.x, p.z - last.z);
+        if (Math.abs(p.y - last.y) > 0.55 && flat < 3) window.__steps.push(`a step of ${(p.y - last.y).toFixed(2)} m at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+        last = p.clone();
+        requestAnimationFrame(f);
+      };
+      f();
+    });
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
+    await page.evaluate(() => window.__steps?.splice(0)); // (being put somewhere is no step)
     let last = null;
     let still = 0;
     await page.keyboard.down('KeyW');
@@ -243,16 +258,15 @@ async function walk(w) {
             const g = window.__game;
             const p = g.catHolder.position;
             g.cam(Math.atan2(p.x - tx, p.z - tz), 0.2, 5);
-            return { x: p.x, y: p.y, z: p.z, t: performance.now() };
+            return { x: p.x, y: p.y, z: p.z, t: performance.now(), steps: window.__steps?.splice(0) ?? [] };
           },
           [x, z]
         );
+        for (const m of at.steps) bad(m);
         if (Math.hypot(at.x - x, at.z - z) < reach) return true;
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
           if (moved > 1 + (13 * (at.t - last.t)) / 1000) bad(`he jumped ${moved.toFixed(1)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
-          // (running up a moving stair he may gain more than a step between two looks)
-          if (Math.abs(at.y - last.y) > Math.max(0.6, 0.25 + 0.7 * moved)) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
           still = moved < 0.02 ? still + at.t - last.t : 0;
           if (still > 4000) {
             bad(`stuck at (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) on the way to (${x}, ${z})`);
@@ -275,6 +289,7 @@ async function walk(w) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
+  await watchSteps();
   if (street) {
     await fromStreet(page, w, { bad, go, put, shoot });
     await page.close();
