@@ -1,6 +1,6 @@
 // The sidewalk walkers of the true-size map (districtLife.ts) as people Lou can beg from and pose for: what the street crowd of the old map gives
 // `viewer.life` (builder.ts), for walkers whose place is worked out from the time. A walker who stops for him falls behind by as long as they stood, and walks
-// on from there; nothing else about them changes. Each district's walkers are one group; `viewer.life` asks them all.
+// on from there; nothing else about them changes. The other of a pair waits with them. Each district's walkers are one group; `viewer.life` asks them all.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { makeSpeechTexture } from '../npcs';
@@ -57,8 +57,8 @@ function install(): void {
   viewer.life.hustle = (id, text, secs) => (id < FIRST_ID ? old.hustle(id, text, secs) : of(id)[0]?.hustle(of(id)[1], text, secs));
 }
 
-/** `phone[i]`: has their phone out (would take his picture). `scales[i]`: how tall. */
-export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scales: Float32Array): Walkers {
+/** `phone[i]`: has their phone out (would take his picture). `scales[i]`: how tall. `mate(i)`: who they walk with (themselves when alone). */
+export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scales: Float32Array, mate: (i: number) => number): Walkers {
   const behind = new Float32Array(n);
   const hold = new Float32Array(n);
   const cool = new Float32Array(n);
@@ -93,8 +93,10 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
     hasCamera: (i) => phone[i] > 0,
     hustle(i, text, secs) {
       if (cool[i] <= 0) cool[i] = COOL_S;
-      hold[i] = secs + 0.4;
-      busy.add(i);
+      for (const one of [i, mate(i)]) {
+        hold[one] = secs + 0.4; // always both, so a pair stays side by side
+        busy.add(one);
+      }
       quiet();
       if (!bubble.sprite) {
         bubble.sprite = new THREE.Sprite(b.res.material(new THREE.SpriteMaterial({ transparent: true, depthWrite: false })));
