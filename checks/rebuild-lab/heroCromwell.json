@@ -1,0 +1,6 @@
+{ "_note": "The Vanderpump Hotel, the former Cromwell, at true size (src/districts/heroCromwell.district.ts) for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). The hotel x 5..181, z -51..6, roof 44 m; parking x 212..352; Flamingo Road runs south of it at z 10..40.", "views": [
+  {"id":"cr-corner-day","time":"day","at":[-75,12,65],"look":[35,26,-20],"fov":58},
+  {"id":"cr-corner-night","time":"night","at":[-75,12,65],"look":[35,26,-20],"fov":58},
+  {"id":"cr-street-night","time":"night","at":[-12,3,38],"look":[30,20,-12],"fov":74},
+  {"id":"cr-air-day","time":"day","at":[-40,130,110],"look":[120,20,-20],"fov":52}
+] }
