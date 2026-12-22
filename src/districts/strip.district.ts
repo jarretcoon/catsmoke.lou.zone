@@ -37,6 +37,7 @@ import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
+import { nearestSpot } from './verge.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { adopt } from './s1Welcome.ts';
@@ -163,7 +164,8 @@ const SOLID_KINDS = new Set(['parking', 'water', 'golf', 'pitch']);
 function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [number, number], road: Lanes): Generator<string, void, void> {
   const [ox, oz] = origin;
   // nothing thin stands in a driving lane: canopy columns, palms, trees and lot lamps there are left out, drawn and solid alike
-  const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3);
+  // (and off the pavement: a car park's aisles are roads with no traffic lane of their own)
+  const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3) || road.paved(x + ox, z + oz, 0.4);
   const inTile = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1 && mine(x, z);
   yield* paintGroundPictures(); // (painted once a game: without this the first tile stands still for half a second)
   const paving = yardTexture(b.res);
@@ -263,7 +265,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   // (north of Harmon the Boulevard bends east, so the row stops there)
   for (let z = (REAL_MAP ? HARMON_Z : PARK_Z) + 10; z < Z_SOUTH; z += 14) {
     const x = -55;
-    if (!inTile(x, z) || !clear(x, z) || road.blocks(x, z, 0.3) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
+    if (!inTile(x, z) || !clear(x, z) || road.blocks(x, z, 0.3) || road.paved(x, z, 0.75) || (z > 2325 && z < 2400) || Math.abs(z - TROPICANA_Z) < 35) continue; // Mandalay Bay Road, Tropicana Avenue
     if (FOOTBRIDGES.some(([a, c]) => z >= a && z <= c)) continue;
     const seed = hash32(`palm@${z}`) % 1000;
     const h = 11 + (seed % 5);
@@ -275,7 +277,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const c of d.areas) {
     for (const [wx, wz, kind, height] of c.trees ?? []) {
       // S1 plants its own box, but not the resort part of it
-      if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3)) continue;
+      if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3) || road.paved(wx, wz, 0.75)) continue;
       const seed = hash32(`tree@${wx},${wz}`);
       const u = ((seed >>> 8) % 1000) / 1000;
       trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
@@ -285,7 +287,11 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
+  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).flatMap((l) => {
+    // a lot lamp on an aisle moves off it, to between the rows
+    const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
+    return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
+  }));
   yield 'lot lamps';
 }
 
