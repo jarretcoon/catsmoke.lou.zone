@@ -1719,6 +1719,7 @@ function toggleRide(): void {
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
+  if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, benches, stools and chairs take [G] when you stand close.');
   if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
