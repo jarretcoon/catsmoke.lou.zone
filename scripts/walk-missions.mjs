@@ -205,6 +205,45 @@ try {
         await page.waitForTimeout(1500);
       }
     },
+    'the-whale': async () => {
+      await money(5000);
+      const host = await spotOf('shopSpots', "s.kind === 'vip-host'");
+      if (!host) return bad('the-whale: no VIP host in the Cosmopolitan');
+      const inLounge = () => page.evaluate((x) => window.__game.catHolder.position.x < x - 3, host[0]);
+      const west = async (ms) => {
+        await page.evaluate(() => window.__game.cam(Math.PI / 2, 0.2, 5));
+        await page.keyboard.down('KeyW');
+        await page.waitForTimeout(ms);
+        await page.keyboard.up('KeyW');
+      };
+      await put(host[0], host[1], host[2] + 0.2);
+      await west(1500);
+      if (await inLounge()) bad('the-whale: he walks through the rope before he is on the list');
+      await page.evaluate(([x, y, z]) => window.__game.catHolder.position.set(x - 5, y + 0.2, z), [host[0], host[2], host[1]]);
+      await page.waitForTimeout(1200);
+      if (await inLounge()) bad('the-whale: nobody walks him out of the lounge');
+      else if (await page.evaluate(([x, z]) => Math.hypot(window.__game.catHolder.position.x - x, window.__game.catHolder.position.z - z) > 4, host)) bad('the-whale: he is walked out to somewhere else');
+      await page.evaluate(() => (window.__game.state().stats.casinoWon = 500)); // (what the host asks for)
+      await put(host[0], host[1], host[2] + 0.2);
+      await page.keyboard.press('KeyF');
+      if (!(await step(1))) return bad('the-whale: the host does not put him on the list');
+      await west(2500);
+      if (!(await inLounge())) bad('the-whale: the rope is still shut');
+      await shoot('the-whale-lounge');
+      const table = await spotOf('gamblingSpots', "s.gameType === 'blackjack' && s.vipOnly");
+      if (!table) return bad('the-whale: no high-limit table');
+      await put(table[0], table[1], table[2] + 0.2);
+      await page.keyboard.press('KeyF');
+      await soon(() => document.querySelector('#casino-dialog').open);
+      for (let i = 0; i < 80 && (await now()); i++) {
+        await money(5000);
+        const before = (await page.locator('#casino-result').textContent()).trim();
+        await page.locator('[data-bj-bet="500"]').click({ timeout: 15000 }).catch(() => {});
+        await page.locator('#bj-stand').click({ timeout: 2000 }).catch(() => {});
+        await soon((was) => ((t) => t && t !== was && !t.endsWith('...'))(document.querySelector('#casino-result').textContent.trim()), before, 6000);
+      }
+      await close();
+    },
     'smoke-screen': async () => {
       await page.evaluate(() => {
         const g = window.__game;
@@ -310,6 +349,10 @@ try {
       window.__game.wanted.clearAll();
       window.__game.missions.refreshMarkers();
     });
+    if (m.id === 'the-whale') {
+      await put(-56, 572); // (his giver stands in a building, solid until its inside is loaded)
+      await loaded('inside-cosmo');
+    }
     await put(m.at[0], m.at[1]);
     const says = await page.evaluate(() => window.__game.prompt());
     if (!says.includes(m.title)) bad(`${m.id}: no offer at the marker, he reads "${says}"`);
