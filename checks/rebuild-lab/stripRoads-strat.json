@@ -1,0 +1,6 @@
+{ "views": [
+ { "id": "strat-blvd", "time": "day", "at": [1540, 30, -3480], "look": [1680, 0, -3760], "fov": 62 },
+ { "id": "strat-street", "time": "day", "at": [1690, 3, -3700], "look": [1790, 2, -3900], "fov": 66 },
+ { "id": "oakey-top", "time": "day", "at": [1845, 110, -4040], "look": [1845.1, 0, -4090], "fov": 60 },
+ { "id": "strat-night", "time": "night", "at": [1578, 4, -3580], "look": [1672, 2, -3758], "fov": 66 }
+] }
