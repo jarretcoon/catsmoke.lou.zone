@@ -48,6 +48,15 @@ test('every view of the repository is dealt once, and the times file holds secon
   assert.deepEqual(deal(all, 10, times, 260).flatMap(ids).sort(), ids(all).sort());
 });
 
+test('a main run that a newer push cancelled leaves nothing waiting for a machine, and a pull request\'s check always reports', () => {
+  const yml = fs.readFileSync(new URL('../../.github/workflows/check.yml', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const job = (name) => new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  \\w+:\\n|$)`).exec(yml)[1];
+  const when = (name) => /^ {4}if: (.*)$/m.exec(job(name))[1];
+  // a skipped required check counts as a pass, so only a push to main (which nothing is held back by) may skip it
+  assert.equal(when('check'), "always() && !(github.event_name == 'push' && cancelled())");
+  assert.match(when('report'), /^\$\{\{ !cancelled\(\) && /);
+});
+
 test('the new map\'s far view and the notes take the small run; files the old map loads do not', () => {
   const mode = (...changed) => planCheck({ event: 'pull_request', changed, files: {} }).mode;
   assert.equal(mode('src/realMap/farView.ts', 'README.md'), 'golden');
