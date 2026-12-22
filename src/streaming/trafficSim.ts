@@ -521,6 +521,18 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     return true;
   };
 
+  /** Does somebody who has stood far longer wait at the same green to drive way `o`? He sets off first: one slow turner could take his whole green. */
+  const older = (c: number, o: Seg, deep: number): boolean => {
+    for (let n = 0; n < o.prev.length; n++) {
+      const p = o.prev[n];
+      const q = p.front;
+      if (q >= 0) {
+        if (q >= CAP || q === c || v[q] > 1 || stuck[q] < 50 || stuck[q] < stuck[c] + 8 || p.len - S[q] - half[q] > 4 || sim.now - greenT[q] > 30) continue;
+        for (let i = head[q] + 1; i < end[q] && i <= head[q] + 4; i++) if (at(q, i) === o) return true;
+      } else if (deep > 0 && older(c, p, deep - 1)) return true;
+    }
+    return false;
+  };
   /** Is somebody who goes first about to drive way `o`? He is near it, free to go, and it lies on his route. */
   const coming = (c: number, o: Seg, d: number, deep: number): boolean => {
     for (let n = 0; n < o.prev.length; n++) {
@@ -573,6 +585,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const l = lamp[c];
     const last = l !== null && at(c, i).phase === l.phase && lampNow[l.phase * 5 + l.stage] !== 'g';
     let clash = false;
+    const fresh = l !== null && stuck[c] < 80;
     chainLit = chainGives = false;
     let room = Infinity;
     let past = 0;
@@ -589,14 +602,19 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
             clash = true;
             break;
           }
-          if (!last && !claims[c] && g.yields && !o.yields && coming(c, o, 0, 2)) {
+          if (!last && !claims[c] && ((g.yields && !o.yields && coming(c, o, 0, 2)) || (fresh && older(c, o, 1)))) {
             clash = true;
             break;
           }
         }
       const r = g.rear;
       if (r >= 0 && r % CAP !== c && room === Infinity) room = past + S[r] - halfOf(r) + (v[r % CAP] * v[r % CAP]) / 7;
-      if (!g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear && !(j < end[c] - 2 && through(g, at(c, i)))) {
+      // a queue on the way that parts from this one: its last car still stands across both
+      for (let n = 0; n < g.forks.length; n++) {
+        const q = g.forks[n].rear;
+        if (q >= 0 && q % CAP !== c && S[q] - halfOf(q) < g.forkTo[n]) room = Math.min(room, past + S[q] - halfOf(q) + (v[q % CAP] * v[q % CAP]) / 7);
+      }
+      if (rests(c, j, at(c, i))) {
         // it can wait here: is there room for it and for those already on their way?
         const r1 = g.rear;
         const l = g.lights.length ? g.lights[g.lights.length - 1] : null;
@@ -625,6 +643,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (clash) return 1;
     return chainRoom ? 0 : 2;
   };
+  /** Can it stand on the piece at ring position `j`, out of everybody's way, after the junction that starts with `from`? */
+  const rests = (c: number, j: number, from: Seg): boolean => {
+    const g = at(c, j);
+    // between the two lines of one junction only once it has waited long: then half the way on this green beats none
+    return !g.link && !g.inner && g.len - g.hold >= half[c] * 2 + 0.2 + g.clear && !(stuck[c] < 30 && j < end[c] - 2 && through(g, from));
+  };
   /** A stretch of a car or two between two lines of one junction, on the same green: nobody plans to stop on it. */
   const through = (g: Seg, from: Seg): boolean => g.len < 20 && g.lights.length > 0 && from.phase >= 0 && g.lights[g.lights.length - 1].phase === from.phase;
   const ahd = { d: 0.5, w: 0.5 }; // numbers handed over here are not wrapped up for the garbage collector
@@ -634,7 +658,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const w = ahd.w;
     for (let j = i + 1; j < end[c] && d < 75; j++) {
       const g = at(c, j);
-      if (!g.link && g.len >= 20) return false;
+      if (!g.link && (g.len >= 20 || (stuck[c] >= 30 && g.rear < 0 && rests(c, j, g)))) return false;
       if (g.lights.length) {
         const m = g.lights[g.lights.length - 1];
         return m.phase === phase && opt.signal(phase, sim.now + (w < 4 ? 2 : 0) + (d + m.s) / Math.max(7, w), m.stage) !== 'g';
@@ -763,7 +787,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     look(c);
     const push = sim.now < bumpT[c];
     const k0 = eager[c];
-    const top = cur.speed * k0;
+    const top = (S[c] - hl > cur.eased ? cur.ease : cur.speed) * k0;
     // IDM: free road and what is ahead
     pull.w = w;
     pull.top = top;
@@ -797,7 +821,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         let now = lampNow[g.lights[n].phase * 5 + g.lights[n].stage];
         lamp[c] = g.lights[n];
         // too late for the second line of the same junction: it stops at the first one, not between the two in everybody's way
-        if (now === 'g' && !goes[c]) {
+        if (now === 'g' && !goes[c] && !(to < 3.5 && w < 3 && cleared(c))) {
           ahd.d = to + g.len - g.lights[n].s;
           ahd.w = w;
           if (late(c, i, g.lights[n].phase)) now = 'y';
@@ -823,12 +847,15 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     // the next junction it has no leave to cross
     d = cur.len - S[c] - hl;
     let turn = 0;
+    let first: Seg | null = null; // the first way after the light
+    let rest = -1; // the end of the last place between the light and here where it can stand
     let blocked: 0 | 1 | 2 | 3 = 0;
     for (let i = head[c] + 1; i < end[c] && d < 70 + far; i++) {
       const g = at(c, i);
       if (!turn && g.turn !== 0 && d < 38) turn = g.turn;
+      if (!first && i > litAt && lit < Infinity && (g.link || g.conflicts.length)) first = g;
       if (g.conflicts.length && !(flags[c * RING + (i & MASK)] & HELD)) {
-        const stop = lit < d && d - lit < 50 ? lit : d - at(c, i - 1).hold;
+        const stop = lit < d && d - lit < 50 ? (rest >= 0 ? rest : lit) : d - at(c, i - 1).hold;
         const ask = g.yields ? 7 + w * 0.9 : 9 + w * 5;
         if (stop < ask && !(red && litAt < i) && halt > stop) {
           blocked = free(c, i);
@@ -837,8 +864,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
           if (blocked === 0 && chainEnd >= end[c] - 1 && end[c] - tail[c] >= RING - 2 && at(c, chainEnd).link) blocked = 2;
           if (blocked === 0) {
             grant(c, i);
-            unclaim(c);
-            wait[c] = 0;
+            // (a piece it only comes to stand on is asked for again every step: that is no reason to lose its turn at what comes after it)
+            if (i !== chainEnd || g.link) {
+              unclaim(c);
+              wait[c] = 0;
+            }
+            if (first && rests(c, i, first)) rest = d + g.len - g.hold;
             d += g.len;
             continue;
           }
@@ -880,6 +911,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         wall = Math.min(wall, Math.max(stop, stop > -0.6 ? 0 : stop));
         break;
       }
+      if (first && rests(c, i, first)) rest = d + g.len - g.hold;
       d += g.len;
     }
     if (red) {

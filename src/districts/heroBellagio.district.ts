@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
+import * as R from '../world/realScale.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { Glow } from './heroBellagioKit.ts';
 import { ORIGIN } from './heroBellagioPlan.ts';
 import { buildBase } from './heroBellagioBase.ts';
 import { SITE, buildFountains, buildLake } from './heroBellagioLake.ts';
+import { SIGN, bellagioSign } from './heroBellagioSign.ts';
 import { buildTower } from './heroBellagioTower.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
@@ -57,6 +59,8 @@ function* build(b: DistrictBuilder): Generator<string> {
   // after the bake: the moving water must not be merged, and the far lights are not meshes
   b.root.add(buildFountains(b, glow));
   b.root.add(...glow.build(b));
+  yield 'fountains';
+  yield* bellagioSign(b, R.y(SIGN.x, SIGN.z));
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Bellagio district. */

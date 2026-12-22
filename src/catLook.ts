@@ -498,8 +498,8 @@ export class CatLook {
         mat.needsUpdate = true;
         break;
       case 'NoseLeather':
-        mat.roughness = 0.32;
-        mat.envMapIntensity = 1.1;
+        mat.roughness = 0.48;
+        mat.envMapIntensity = 0.85;
         break;
       default:
         break;

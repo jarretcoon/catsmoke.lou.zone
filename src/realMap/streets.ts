@@ -31,7 +31,7 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
     c.group.position.set(p.car[0], 0, p.car[1]);
     c.group.rotation.y = Math.PI; // faces north
     b.scene.add(c.group);
-    return { mesh: c.group, laneX: p.car[0], dir: -1, speed: 0, cruise: 0, halfLen: c.length / 2 + 0.3, axis: 'z', parked: true, kind, color };
+    return { mesh: c.group, laneX: p.car[0], dir: -1, speed: 0, cruise: 0, halfLen: c.length / 2 + 0.3, axis: 'z', parked: true, empty: true, kind, color };
   });
   return {
     buses: lifeMode(location.search) === 'off' ? [] : buildDeuces(b),
