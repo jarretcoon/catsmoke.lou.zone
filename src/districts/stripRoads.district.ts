@@ -193,6 +193,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       bounds: { minX: tile.x0, maxX: tile.x1, minZ: tile.z0, maxZ: tile.z1 },
       origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 },
       version: 1,
+      ground: true,
       estimate: { vertices: 30000, geometryMB: 2, canvasMB: 1 },
       build: (b) => buildRoads(b, tile, sets),
     });

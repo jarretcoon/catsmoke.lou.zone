@@ -226,6 +226,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       bounds: { minX: S1_X[0], maxX: S1_X[1], minZ: z0, maxZ: z1 },
       origin: { x: (S1_X[0] + S1_X[1]) / 2, z: (z0 + z1) / 2 },
       version: 1,
+      ground: true,
       estimate: { vertices: 25000, geometryMB: 2, canvasMB: 1 },
       build: (b) => buildBoulevard(b, i, data),
     });
