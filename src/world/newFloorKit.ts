@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CATALOGS } from '../shopCatalogs';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, glassMat, type GateBox, type PeopleLists } from './interiorKit';
 import { sofaSeats } from './seats';
@@ -113,15 +114,25 @@ export class Fitout {
    */
   food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
-    const dishes = hint.split(',').map((s) => s.trim());
-    const menu = this.sheet.add(300, 90, (ctx, mw, mh) => {
-      ctx.fillStyle = '#17120e';
-      ctx.fillRect(0, 0, mw, mh);
-      ctx.fillStyle = '#fff0cc';
-      ctx.font = '600 20px Georgia, serif';
-      ctx.textBaseline = 'middle';
-      dishes.forEach((d, i) => ctx.fillText(d[0].toUpperCase() + d.slice(1), 14, ((i + 0.5) * mh) / dishes.length, mw - 28));
-    });
+    // what the counter really sells, with its prices, half on each board
+    const { items } = CATALOGS[catalog];
+    const half = Math.ceil(items.length / 2);
+    const menus = [items.slice(0, half), items.slice(half)].map((mine) =>
+      this.sheet.add(300, 90, (ctx, mw, mh) => {
+        ctx.fillStyle = '#17120e';
+        ctx.fillRect(0, 0, mw, mh);
+        ctx.fillStyle = '#fff0cc';
+        ctx.font = '600 18px Georgia, serif';
+        ctx.textBaseline = 'middle';
+        mine.forEach((d, i) => {
+          const y = ((i + 0.5) * mh) / mine.length;
+          ctx.textAlign = 'left';
+          ctx.fillText(d.name, 12, y, mw - 76);
+          ctx.textAlign = 'right';
+          ctx.fillText(`$${d.price}`, mw - 12, y);
+        });
+      }),
+    );
     const [sx, sz] = [Math.sin(rot), Math.cos(rot)];
     const at = (u: number, n: number): [number, number] => [x + sx * n + sz * u, z + sz * n - sx * u];
     const [ax, az] = at(-w / 2, 0.5);
@@ -139,7 +150,10 @@ export class Fitout {
         sheet.quad(k, px, 0, h - 0.62, 1.12, Math.min(w - 0.5, 5.2), 0.8);
         k.box(vcMat(0.4, 0.5), frame, 0, h - 0.62, 1.05, Math.min(w - 0.4, 5.4), 0.9, 0.1);
         const m = Math.min((w - 1.2) / 2, 2.6);
-        for (const s of [-1, 1]) sheet.quad(k, menu, s * (m / 2 + 0.12), 1.95, 0.115, m, m * 0.3);
+        // (a box in front of whatever pier the room's own wall has there, and over the clerk's head)
+        const my = Math.min(2.3, h - 1.16 - m * 0.15);
+        k.box(vcMat(0.4, 0.5), frame, 0, my, 0.3, m * 2 + 0.44, m * 0.3 + 0.12, 0.3);
+        menus.forEach((q, i) => sheet.quad(k, q, (i ? 1 : -1) * (m / 2 + 0.06), my, 0.456, m, m * 0.3));
         k.box(glowMat(), glow, 0, 1.5, 0.13, w - 0.6, 0.03, 0.03);
         for (let i = 0; i < 9; i++) k.cyl(vcMat(0.5), i % 3 ? 0xf4efe6 : wares[1], -w / 2 + 0.6 + (i * (w - 1.2)) / 8, 1.24, 0.2, 0.05, 0.04, 0.14, 8);
         // the counter, its glass case on one half and the till on the other

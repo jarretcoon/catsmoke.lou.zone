@@ -67,7 +67,7 @@ const mirror = (): THREE.MeshBasicMaterial =>
 
 export function buildCasinoRoyale(b: WorldBuilder): void {
   const { x0, x1, z0, z1, h, door } = CR;
-  const f = new Fitout(b, 'Casino Royale');
+  const f = new Fitout(b, 'Casino Royale', [1024, 640]);
   const cols: Array<[number, number]> = [[16.5, -4.4], [32.5, -4.4], [32.5, 4.2], [16.5, 4.2]];
   for (const [x, z] of cols) f.solid(x - 0.4, x + 0.4, z - 0.4, z + 0.4, h, (k) => {
     k.box(vcMat(0.12, 0.75), 0x8a6a48, x, CY / 2, z, 0.76, CY, 0.76); // mirror-clad, brass corners
