@@ -270,9 +270,14 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const pose: CarPose = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   const drawn = { calls: 0, tris: 0 };
   const nk = new Array<number>(kinds).fill(0);
+  const ranges = new Map<THREE.BufferAttribute, { start: number; count: number }>();
   const range = (a: THREE.BufferAttribute, n: number, stride: number): void => {
-    a.clearUpdateRanges();
-    a.addUpdateRange(0, n * stride);
+    // the renderer empties the list after each upload; the same range goes in again
+    let r = ranges.get(a);
+    if (!r) ranges.set(a, (r = { start: 0, count: 0 }));
+    r.count = n * stride;
+    a.updateRanges.length = 0;
+    a.updateRanges.push(r);
     a.needsUpdate = true;
   };
   const colourOf = (m: THREE.InstancedMesh): THREE.InstancedBufferAttribute => m.instanceColor as THREE.InstancedBufferAttribute;

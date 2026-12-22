@@ -21,7 +21,9 @@ const cruiser = (sim, room, x, z) =>
   driving(sim).find((c) => {
     const g = sim.segOf(c);
     const p = at(sim, c);
-    return !g.link && !g.inner && sim.v[c] > 7 && g.len - sim.sOf(c) > room && !g.lights.length && sim.blocker(c) !== 'x' && Math.hypot(p.x - x, p.z - z) < 380 && !driving(sim).some((o) => {
+    const on = {};
+    sim.pose(c, 45, on);
+    return Math.cos(on.yaw - p.yaw) > 0.9998 && sim.peek(c).t >= 1 && !g.link && !g.inner && sim.v[c] > 7 && g.len - sim.sOf(c) > room && !g.lights.length && sim.blocker(c) !== 'x' && Math.hypot(p.x - x, p.z - z) < 380 && !driving(sim).some((o) => {
       if (o === c) return false;
       const q = at(sim, o);
       const dx = q.x - p.x;
@@ -257,7 +259,7 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
       phase.set(n, e.phase);
     }
   }
-  // a lane that only turns left goes on its arrow, and nothing that comes toward it has green meanwhile
+  // a lane of a street that only turns left goes on its arrow (a casino's drive or a ramp may have none), and nothing that comes toward it has green meanwhile
   let arrows = 0;
   const met = [];
   const ways = new Map(trafficTiles().flatMap((t) => t.chunks.flatMap((c) => c.ways.map((w) => [`way/${w.id}`, w]))));
@@ -269,7 +271,7 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
       if (!mine) continue;
       const [, id, k] = /^(way\/\d+).*lane\+(\d+)/.exec(mine.p.id) ?? [];
       const says = ways.get(id)?.tags['turn:lanes']?.split('|').reverse();
-      const n = says && !ways.get(id).cls.endsWith('_link') && ways.get(id).tags.oneway === 'yes' && Number(ways.get(id).tags.lanes) === says.length ? says[k] : null;
+      const n = says && /^(trunk|primary|secondary|tertiary)$/.test(ways.get(id).cls) && ways.get(id).tags.oneway === 'yes' && Number(ways.get(id).tags.lanes) === says.length ? says[k] : null;
       if (n === 'left' && mine.p.id.startsWith(s.prev[0].id.split('@')[0])) {
         assert.ok(mine.l.stage % 2, `${mine.p.id} turns left on stage ${mine.l.stage}`);
         arrows++;

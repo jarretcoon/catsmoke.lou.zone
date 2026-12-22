@@ -282,9 +282,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const nearSegs: Seg[] = [];
   const spot: Spot = { x: 0, z: 0, dx: 1, dz: 0, i: 0 };
   /** The place on a polyline nearest a point: metres along it, and how far to its right the point is. */
-  let nearS = 0;
-  let nearLat = 0;
-  let nearD = 0;
+  const hit = { s: 0.5, lat: 0.5, d: 0.5 };
   const nearest = (seg: Seg, x: number, z: number): void => {
     let best = Infinity;
     const p = seg.pts;
@@ -301,12 +299,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (d2 >= best) continue;
       best = d2;
       const l = Math.sqrt(l2);
-      nearS = seg.cum[i / 2] + l * t;
-      nearLat = (-gx * bz + gz * bx) / l;
+      hit.s = seg.cum[i / 2] + l * t;
+      hit.lat = (-gx * bz + gz * bx) / l;
       spot.dx = bx / l;
       spot.dz = bz / l;
     }
-    nearD = Math.sqrt(best);
+    hit.d = Math.sqrt(best);
   };
   const place = (x: number, y: number, z: number, vx: number, vz: number, yaw: number, hl: number, hw: number, foot: boolean, owner: number): void => {
     const n = net.near(x, z, hl + 2, nearSegs);
@@ -318,12 +316,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const sn = Math.sqrt(Math.max(0, 1 - cs * cs));
       const long = cs * hl + sn * hw;
       const wide = sn * hl + cs * hw;
-      if (nearD > wide + HALF_W + 1.4 + long * (nearS <= 0 || nearS >= g.len ? 1 : 0)) continue;
-      if (Math.abs(nearLat) > wide + HALF_W + 1.4) continue;
+      if (hit.d > wide + HALF_W + 1.4 + long * (hit.s <= 0 || hit.s >= g.len ? 1 : 0)) continue;
+      if (Math.abs(hit.lat) > wide + HALF_W + 1.4) continue;
       const k = obN++;
       obSeg[k] = g;
-      obS[k] = nearS;
-      obLat[k] = nearLat;
+      obS[k] = hit.s;
+      obLat[k] = hit.lat;
       obLong[k] = long;
       obWide[k] = wide;
       obV[k] = Math.max(0, vx * spot.dx + vz * spot.dz);
@@ -351,25 +349,28 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   // ------------------------------------------------------------ looking ahead
-  let gapTo = Infinity; // bumper to bumper to what is ahead
-  let gapV = 0;
-  let gapWho = -1; // a car, or -2 for an obstacle, -1 nothing
-  let gapOb = -1;
-  const consider = (gap: number, speed: number, who: number, ob: number): void => {
-    if (gap >= gapTo) return;
-    gapTo = gap;
-    gapV = speed;
-    gapWho = who;
-    gapOb = ob;
+  // (objects here and below, not variables: a number a closure writes would be a new object on the heap every time)
+  const gap = {
+    to: Infinity, // bumper to bumper to what is ahead
+    v: 0.5, // its speed
+    who: -1, // a car, or -2 for an obstacle, -1 nothing
+    ob: -1,
+    far: 0.5, // how far the car looks
+  };
+  const consider = (to: number, speed: number, who: number, ob: number): void => {
+    if (to >= gap.to) return;
+    gap.to = to;
+    gap.v = speed;
+    gap.who = who;
+    gap.ob = ob;
   };
   /** Is this obstacle in the way of car `c`? `margin` widens it. */
   const inWay = (c: number, k: number, lat: number): boolean => obOwner[k] !== c && Math.abs(obLat[k] - lat) < obWide[k] + HALF_W + (obFoot[k] ? 0.7 : 0.25);
   const seeObstacles = (c: number, g: Seg, d: number, from: number): void => {
     for (let k = g.ob; k >= 0; k = obNext[k]) {
       if (!inWay(c, k, off[c] + shove[c])) continue;
-      const gap = d + obS[k] - obLong[k];
       if (d + obS[k] < from) continue; // it is behind us
-      consider(gap - half[c], obV[k], -2, k);
+      consider(d + obS[k] - obLong[k] - half[c], obV[k], -2, k);
     }
   };
   /** Two lanes that become one, `d` metres ahead: whoever is nearer to the end goes first, and the other falls in behind him before the lanes meet. */
@@ -385,10 +386,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
     }
   };
-  const look = (c: number, far: number): void => {
-    gapTo = Infinity;
-    gapWho = -1;
-    gapOb = -1;
+  const look = (c: number): void => {
+    const far = gap.far;
+    gap.to = Infinity;
+    gap.who = -1;
+    gap.ob = -1;
     const s = S[c];
     const hl = half[c];
     const cur = seg0(c);
@@ -411,7 +413,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (cur.joins.length) merge(c, cur, -s);
     if (cur.ob >= 0) seeObstacles(c, cur, -s, 0.5);
     let d = cur.len - s;
-    for (let i = head[c] + 1; i < end[c] && d < far && gapTo > d - hl; i++) {
+    for (let i = head[c] + 1; i < end[c] && d < far && gap.to > d - hl; i++) {
       const g = at(c, i);
       const o = g.rear;
       if (o >= 0 && o % CAP !== c) consider(d + S[o] - halfOf(o) - hl, v[o % CAP], o % CAP, -1);
@@ -531,8 +533,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
 
   // ------------------------------------------------------------ moving over
   let sideSeg: Seg | null = null;
-  let sideS = 0;
-  let sideLat = 0;
+  const side = { s: 0.5, lat: 0.5 };
   const beside = (c: number, dir: -1 | 1): boolean => {
     const cur = seg0(c);
     const lane = cur.lane;
@@ -547,39 +548,39 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const g = to.segs[i];
       if (g.link || g.inner || g.len < 20 || x < g.minX - 6 || x > g.maxX + 6 || z < g.minZ - 6 || z > g.maxZ + 6) continue;
       nearest(g, x, z);
-      if (nearD < best && nearS > half[c] + 4 && nearS < g.len - half[c] - 2) {
-        best = nearD;
+      if (hit.d < best && hit.s > half[c] + 4 && hit.s < g.len - half[c] - 2) {
+        best = hit.d;
         sideSeg = g;
-        sideS = nearS;
-        sideLat = nearLat;
+        side.s = hit.s;
+        side.lat = hit.lat;
       }
     }
-    return sideSeg !== null && Math.abs(sideLat) > 2;
+    return sideSeg !== null && Math.abs(side.lat) > 2;
   };
   /** Is there a place for car `c` beside it? Returns the room ahead there, or -1. */
   const roomBeside = (c: number, tight: boolean): number => {
     const g = sideSeg!;
-    if (g.inbound > 0 && sideS < 26) return -1;
+    if (g.inbound > 0 && side.s < 26) return -1;
     let a = g.rear;
     let b = -1;
-    while (a >= 0 && S[a] < sideS) {
+    while (a >= 0 && S[a] < side.s) {
       b = a;
       a = ahead[a];
     }
     const hl = half[c];
     if (b >= 0) {
       const w = v[b % CAP];
-      const gap = sideS - S[b] - hl - halfOf(b);
+      const gap = side.s - S[b] - hl - halfOf(b);
       if (gap < 1.6 + (tight ? 0.5 : 0.9) * w + Math.max(0, w * w - v[c] * v[c]) / 5) return -1;
-    } else if (sideS < 40) {
+    } else if (side.s < 40) {
       // somebody may be about to drive in behind
       for (let i = 0; i < g.prev.length; i++) {
         const o = g.prev[i].front;
-        if (o >= 0 && g.prev[i].len - S[o] + sideS - hl - halfOf(o) < 3 + v[o % CAP] * 1.6) return -1;
+        if (o >= 0 && g.prev[i].len - S[o] + side.s - hl - halfOf(o) < 3 + v[o % CAP] * 1.6) return -1;
       }
     }
-    for (let k = g.ob; k >= 0; k = obNext[k]) if (obOwner[k] !== c && Math.abs(obLat[k]) < obWide[k] + HALF_W + 0.4 && obS[k] > sideS - 8 && obS[k] < sideS + 22) return -1;
-    const room = a >= 0 ? S[a] - sideS - hl - halfOf(a) : g.len - sideS + 40;
+    for (let k = g.ob; k >= 0; k = obNext[k]) if (obOwner[k] !== c && Math.abs(obLat[k]) < obWide[k] + HALF_W + 0.4 && obS[k] > side.s - 8 && obS[k] < side.s + 22) return -1;
+    const room = a >= 0 ? S[a] - side.s - hl - halfOf(a) : g.len - side.s + 40;
     return room > 1.8 + v[c] * 0.5 ? room : -1;
   };
   const moveOver = (c: number, dir: -1 | 1): void => {
@@ -593,11 +594,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     unflag(c, head[c], HELD | INBOUND);
     take1(c);
     insert(c + CAP, old, s);
-    insert(c, sideSeg!, sideS);
+    insert(c, sideSeg!, side.s);
     const k = c * RING + (head[c] & MASK);
     route[k] = sideSeg;
     flags[k] = 0;
-    off[c] = offFrom[c] = off[c] + sideLat;
+    off[c] = offFrom[c] = off[c] + side.lat;
     offT[c] = 0;
     dodge[c] = 0;
     blink[c] = dir;
@@ -607,11 +608,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   // ------------------------------------------------------------ one car, one step
-  /** The intelligent driver model: how hard a car at `w` that wants `top` pulls or brakes `gap` metres behind something that goes at `lead`. */
-  const idm = (w: number, top: number, gap: number, lead: number): number => {
-    const want = STAND + Math.max(0, w * HEADWAY + (w * (w - lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
-    const r = want / Math.max(0.2, gap);
-    return ACCEL * (1 - Math.pow(w / Math.max(1, top), 4) - r * r);
+  const pull = { a: 0.5, w: 0.5, top: 0.5, to: 0.5, lead: 0.5 };
+  /** The intelligent driver model: how hard a car at `w` that wants `top` pulls or brakes (`a`, if that is less) `to` metres behind something that goes at `lead`. */
+  const idm = (): void => {
+    const w = pull.w;
+    const want = STAND + Math.max(0, w * HEADWAY + (w * (w - pull.lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
+    const r = want / Math.max(0.2, pull.to);
+    const f = w / Math.max(1, pull.top);
+    pull.a = Math.min(pull.a, ACCEL * (1 - f * f * f * f - r * r));
   };
   const drive = (c: number): void => {
     const dt = STEP;
@@ -620,14 +624,21 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const w = v[c];
     const far = 14 + w * 1.6 + (w * w) / 3.6;
     extend(c);
-    look(c, far);
+    gap.far = far;
+    look(c);
     const push = sim.now < bumpT[c];
     const k0 = eager[c];
     const top = cur.speed * k0;
     // IDM: free road and what is ahead
-    let a = ACCEL * (1 - Math.pow(w / Math.max(1, top), 4));
+    pull.w = w;
+    pull.top = top;
+    pull.lead = gap.v;
+    pull.to = gap.who === -2 && gap.v < 1 && !dodge[c] && offT[c] >= 1 ? gap.to - 3.2 : gap.to;
+    pull.a = ACCEL * (1 - (w / Math.max(1, top)) ** 4);
     // room to swing out is kept behind something that just stands there
-    if (gapWho !== -1) a = Math.min(a, idm(w, top, gapWho === -2 && gapV < 1 && !dodge[c] && offT[c] >= 1 ? gapTo - 3.2 : gapTo, gapV));
+    if (gap.who !== -1) idm();
+    pull.lead = 0;
+    let a = pull.a;
     // slower stretches ahead
     let d = cur.len - S[c];
     for (let i = head[c] + 1; i < end[c] && d < far; i++) {
@@ -679,7 +690,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         if (stop < ask && !(red && litAt < i)) {
           blocked = free(c, i);
           // nobody asks past a car that still has to ask itself: he would sit on the way through without using it
-          if (blocked === 0 && gapWho >= 0 && gapTo < stop && !cleared(gapWho)) blocked = 3;
+          if (blocked === 0 && gap.who >= 0 && gap.to < stop && !cleared(gap.who)) blocked = 3;
           if (blocked === 0 && chainEnd >= end[c] - 1 && end[c] - tail[c] >= RING - 2 && at(c, chainEnd).link) blocked = 2;
           if (blocked === 0) {
             grant(c, i);
@@ -735,9 +746,13 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     // it gives back a way it was given when the light stops it first
     if (red && w < 14) for (let i = litAt + 1; i < end[c]; i++) unflag(c, i, HELD | INBOUND);
     // and one it cannot use
-    else if (stuck[c] > 2 && !cur.link && !cur.inner && tail[c] === head[c] && gapWho >= 0 && gapTo < cur.len - S[c] - hl)
+    else if (stuck[c] > 2 && !cur.link && !cur.inner && tail[c] === head[c] && gap.who >= 0 && gap.to < cur.len - S[c] - hl)
       for (let i = head[c] + 1; i < end[c]; i++) unflag(c, i, HELD | INBOUND);
-    if (wall < far + 30) a = Math.min(a, idm(w, top, Math.max(0.05, wall + STAND - 0.5), 0));
+    pull.a = a;
+    if (wall < far + 30) {
+      pull.to = Math.max(0.05, wall + STAND - 0.5);
+      idm();
+    }
     // somebody on foot
     let feet = Infinity;
     for (let i = head[c], e = -S[c] - hl; i < end[c] && e < far; i++) {
@@ -746,30 +761,32 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         const f = g.feet[n];
         const to = e + f.s - f.half - 1;
         if (f.until <= sim.now || to < -0.9 || (w * w) / (2 * Math.max(0.1, to)) > 4.5) continue;
-        a = Math.min(a, idm(w, top, Math.max(0.05, to + STAND - 0.4), 0));
+        pull.to = Math.max(0.05, to + STAND - 0.4);
+        idm();
         feet = Math.min(feet, Math.max(0, to));
       }
       e += g.len;
     }
+    a = pull.a;
     if (sim.now < panicT[c]) a = Math.min(a, -7.5);
     a = Math.max(-HARD, a);
 
     // ---- moving over
     const change = offT[c] < 1;
-    const lead = gapWho;
-    const stopped = lead === -2 && gapTo < 14 && gapV < 1.2 && w < 2;
+    const lead = gap.who;
+    const stopped = lead === -2 && gap.to < 14 && gap.v < 1.2 && w < 2;
     if (!change && !dodge[c] && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > 12 + w * 2.6 && S[c] > hl + 2 && w > 0.01 - (stopped ? 1 : 0)) {
-      const slow = lead >= 0 && gapV < top - 3 && gapTo < 12 + w * 2.2;
+      const slow = lead >= 0 && gap.v < top - 3 && gap.to < 12 + w * 2.2;
       const onYellow = wall < 30 || red;
-      if (stopped && tootT[c] > 2.4 && gapTo > 3.6) {
+      if (stopped && tootT[c] > 2.4 && gap.to > 3.6) {
         for (const dir of [-1, 1] as const)
           if (beside(c, dir) && roomBeside(c, true) > 6) {
             moveOver(c, dir);
             cur = seg0(c);
             break;
           }
-      } else if ((slow || (onYellow && lead >= 0)) && w > 1.5 && gapTo > 8 + Math.max(0, w - gapV) * 1.6) {
-        let bestRoom = Math.min(gapTo, 90) + 12;
+      } else if ((slow || (onYellow && lead >= 0)) && w > 1.5 && gap.to > 8 + Math.max(0, w - gap.v) * 1.6) {
+        let bestRoom = Math.min(gap.to, 90) + 12;
         let bestDir: -1 | 1 | 0 = 0;
         for (const dir of [-1, 1] as const) {
           if (!beside(c, dir) || !sideSeg!.alive || cur.alive !== sideSeg!.alive) continue;
@@ -790,13 +807,13 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       tootT[c] += dt;
       if (tootT[c] > 1.2) honk(c);
       // no lane to move to: round it, when nobody comes
-      if (tootT[c] > 4.5 && !dodge[c] && !obFoot[gapOb] && !change) {
-        const lat = obLat[gapOb];
-        const need = obWide[gapOb] + HALF_W + 0.5;
+      if (tootT[c] > 4.5 && !dodge[c] && !obFoot[gap.ob] && !change) {
+        const lat = obLat[gap.ob];
+        const need = obWide[gap.ob] + HALF_W + 0.5;
         const left = lat - need;
         const right = lat + need;
         const to = Math.abs(left) <= Math.abs(right) ? left : right;
-        if (Math.abs(to) < 4.6 && clearAt(c, gapTo + hl + 4, to)) {
+        if (Math.abs(to) < 4.6 && clearAt(c, gap.to + hl + 4, to)) {
           dodge[c] = to || 0.01;
           offFrom[c] = off[c];
           offT[c] = 0;
@@ -826,8 +843,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     let go = nv * dt;
     // never into what is ahead, never over the line
-    if (gapWho >= 0) go = Math.min(go, Math.max(0, gapTo - 0.35));
-    else if (gapWho === -2 && !push) go = Math.min(go, Math.max(0, gapTo - 0.1));
+    if (gap.who >= 0) go = Math.min(go, Math.max(0, gap.to - 0.35));
+    else if (gap.who === -2 && !push) go = Math.min(go, Math.max(0, gap.to - 0.1));
     if (!push && wall < Infinity) go = Math.min(go, Math.max(0, wall));
     if (!push) go = Math.min(go, feet);
     if (push && wall < Infinity) go = Math.min(go, Math.max(0, d));
@@ -1216,8 +1233,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let c = 0; c < CAP; c++) {
         if (state[c] !== 1) continue;
         const g = seg0(c);
-        look(c, 30);
-        let why = gapWho >= 0 ? `behind ${gapWho} at ${gapTo.toFixed(1)}` : gapWho === -2 ? 'an obstacle' : 'free';
+        gap.far = 30;
+        look(c);
+        let why = gap.who >= 0 ? `behind ${gap.who} at ${gap.to.toFixed(1)}` : gap.who === -2 ? 'an obstacle' : 'free';
         for (let i = head[c] + 1; i < end[c]; i++) {
           const o = at(c, i);
           if (!o.conflicts.length || flags[c * RING + (i & MASK)] & HELD) continue;

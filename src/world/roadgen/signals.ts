@@ -28,7 +28,9 @@ export interface Signals {
 }
 
 /** The lights of one junction stand this close to each other: at the stop line of each approach, or where the carriageways cross. */
-const SAME_JUNCTION_M = 45;
+const SAME_JUNCTION_M = 55;
+/** Two stop lines that face each other over a wide junction can be this far apart (Harmon Avenue at the Boulevard: 90 m). */
+const FACING_M = 100;
 /** Approaches closer in direction than this are one street (a light in the middle of a block, or one that bends). */
 const ONE_STREET = (25 * Math.PI) / 180;
 
@@ -60,6 +62,7 @@ interface Run {
   dz: number;
   name: string;
   main: boolean;
+  oneway: boolean;
   left: boolean;
 }
 const LEFT_ONLY = /^(slight_|sharp_)?left$/;
@@ -86,14 +89,21 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
         if (!w.pts[j] || !w.pts[j - 1]) continue;
         const dx = w.pts[j][0] - w.pts[j - 1][0];
         const dz = w.pts[j][1] - w.pts[j - 1][1];
-        runs[n].push({ a: axis(dx, dz), dx, dz, name: w.tags?.name ?? '', main: MAIN.test(w.cls), left: leftLanes(w) });
+        runs[n].push({ a: axis(dx, dz), dx, dz, name: w.tags?.name ?? '', main: MAIN.test(w.cls), oneway: w.tags?.oneway === 'yes', left: leftLanes(w) });
       }
     }
   }
   // lights that stand together are one junction
   const root = lit.map((_, i) => i);
   const top = (i: number): number => (root[i] === i ? i : (root[i] = top(root[i])));
-  for (let i = 0; i < lit.length; i++) for (let j = i + 1; j < lit.length; j++) if (Math.hypot(lit[i].x - lit[j].x, lit[i].z - lit[j].z) < SAME_JUNCTION_M) root[top(j)] = top(i);
+  const faces = (i: number, x: number, z: number): boolean => runs[i].some((r) => r.main && r.oneway && r.dx * x + r.dz * z > 0.95 * Math.hypot(r.dx, r.dz) * Math.hypot(x, z));
+  for (let i = 0; i < lit.length; i++)
+    for (let j = i + 1; j < lit.length; j++) {
+      const x = lit[j].x - lit[i].x;
+      const z = lit[j].z - lit[i].z;
+      const d = Math.hypot(x, z);
+      if (d < SAME_JUNCTION_M || (d < FACING_M && faces(i, x, z) && faces(j, -x, -z))) root[top(j)] = top(i);
+    }
   const all = new Map<number, Run[]>();
   lit.forEach((_, i) => {
     const list = all.get(top(i)) ?? [];

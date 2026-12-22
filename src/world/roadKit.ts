@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import type { District, MeshPart } from './roadGen.ts';
 import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { signalState, type Stage } from './signalTime.ts';
+import { signalState, STAGES, type Stage } from './signalTime.ts';
 
 /** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD), in metres. */
 const CYCLE_M = 12.192;
@@ -256,6 +256,10 @@ export interface Furniture {
 }
 
 const LENS = { r: { on: 0xff3b30, off: 0x2a0b09 }, y: { on: 0xffc21a, off: 0x2b2205 }, g: { on: 0x2bff6a, off: 0x07260f } } as const;
+const LENS_LIT = { r: new THREE.Color(LENS.r.on), y: new THREE.Color(LENS.y.on), g: new THREE.Color(LENS.g.on) };
+const LENS_DARK = { r: new THREE.Color(LENS.r.off), y: new THREE.Color(LENS.y.off), g: new THREE.Color(LENS.g.off) };
+/** What each phase and stage shows now (one array for every tile: it is filled and read in the same call). */
+const shows = new Array<'g' | 'y' | 'r'>(2 * STAGES).fill('r');
 
 interface Quads {
   pos: number[];
@@ -278,8 +282,9 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
   const lamp: Quads = { pos: [], idx: [] };
   const lamps: [number, number, number][] = [];
   const pools: [number, number, number][] = [];
-  const lens = new Map<string, Quads>();
-  const heads: { phase: 0 | 1 }[] = [];
+  // the lenses of all the signals are one mesh: a corner's colour says whether its lens is lit
+  const lens: Quads = { pos: [], idx: [] };
+  const lenses: { c: 'r' | 'y' | 'g'; phase: 0 | 1; stage: Stage }[] = [];
   for (const e of d.entities) {
     if (e.kind === 'pole' && Array.isArray(e.lamp)) {
       const [x, y, z] = e.lamp as [number, number, number];
@@ -301,12 +306,9 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
         const stage = (e.stages as Stage[] | undefined)?.[n] ?? 0;
         const x = h[0] - d.origin.x + fx * 0.17;
         const z = h[2] - d.origin.z + fz * 0.17;
-        heads.push({ phase });
         for (const [c, dy] of [['r', 0.75], ['y', 0.45], ['g', 0.15]] as const) {
-          const key = `${c}${phase}${stage}`;
-          let q = lens.get(key);
-          if (!q) lens.set(key, (q = { pos: [], idx: [] }));
-          lensQuad(q, x, h[1] + dy, z, fx, fz, 0.11);
+          lensQuad(lens, x, h[1] + dy, z, fx, fz, 0.11);
+          lenses.push({ c, phase, stage });
         }
       });
     }
@@ -327,23 +329,30 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
   glowing.push(lampMat);
   const lm = mk(lamp, lampMat, 'road:lamp');
   if (lm) meshes.push(lm);
-  const lensMats = new Map<string, THREE.MeshBasicMaterial>();
-  for (const key of [...lens.keys()].sort()) {
-    const m = res.material(new THREE.MeshBasicMaterial({ color: LENS[key[0] as 'r' | 'y' | 'g'].off, side: THREE.DoubleSide }));
-    lensMats.set(key, m);
-    const mesh = mk(lens.get(key) as Quads, m, `road:lens:${key}`);
-    if (mesh) meshes.push(mesh);
+  const lensMesh = mk(lens, res.material(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), 'road:lens');
+  const shade = lensMesh ? new THREE.BufferAttribute(new Float32Array(lens.pos.length), 3).setUsage(THREE.DynamicDrawUsage) : null;
+  if (lensMesh && shade) {
+    lensMesh.geometry.setAttribute('color', shade);
+    meshes.push(lensMesh);
   }
+  const each = lenses.length ? lens.pos.length / 3 / lenses.length : 0;
+  const lit = new Int8Array(lenses.length).fill(-1);
   return {
     meshes,
     lamps,
     pools,
     glowing,
     update(t) {
-      for (const [key, m] of lensMats) {
-        const c = key[0] as 'r' | 'y' | 'g';
-        const on = signalState(Number(key[1]) as 0 | 1, t, Number(key[2]) as Stage) === c;
-        m.color.setHex(on ? LENS[c].on : LENS[c].off);
+      if (!shade) return;
+      for (let phase = 0; phase < 2; phase++) for (let stage = 0; stage < STAGES; stage++) shows[phase * STAGES + stage] = signalState(phase as 0 | 1, t, stage as Stage);
+      for (let i = 0; i < lenses.length; i++) {
+        const l = lenses[i];
+        const on = shows[l.phase * STAGES + l.stage] === l.c ? 1 : 0;
+        if (on === lit[i]) continue;
+        lit[i] = on;
+        const c = on ? LENS_LIT[l.c] : LENS_DARK[l.c];
+        for (let v = i * each; v < (i + 1) * each; v++) shade.setXYZ(v, c.r, c.g, c.b);
+        shade.needsUpdate = true;
       }
     },
   };
