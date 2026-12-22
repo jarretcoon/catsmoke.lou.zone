@@ -36,7 +36,7 @@ const FRONT_M = 75;
 
 /** Street acts where they really work (the Welcome sign's are by hand, streetLife.district.ts): kind, and a point near them (world metres). They stand on the nearest sidewalk. */
 const ACTS = [
-  ['drummer', -45, 1420, 'Tropicana bridge'], ['statue', 20, 1330, 'MGM Grand'], ['robot', -50, 1290, 'New York-New York'],
+  ['drummer', -45, 1412, 'Tropicana bridge'], ['statue', 20, 1330, 'MGM Grand'], ['robot', -50, 1290, 'New York-New York'],
   ['showgirl', 3, 775, 'Harmon corner'], ['slapper', 15, 690, 'Miracle Mile'], ['elvis', 15, 560, 'Planet Hollywood'], ['drummer', 15, 420, 'Paris'],
   ['elvis', -60, 300, 'Bellagio fountains'], ['robot', -60, 180, 'Bellagio lake'], ['water', -60, 90, 'Bellagio lake'], ['slapper', 15, 170, 'Horseshoe'],
   ['drummer', -60, -60, 'Flamingo bridge'], ['showgirl', -60, -160, 'Caesars'], ['statue', 10, -270, 'LINQ Promenade'], ['slapper', 10, -330, 'The LINQ'],
