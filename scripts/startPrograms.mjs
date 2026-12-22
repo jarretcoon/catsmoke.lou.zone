@@ -40,8 +40,9 @@ export function countDrawBuilds() {
 /** Where the start is tried, and how many programs may still be built inside a draw in the first seconds there. */
 export const START_SPOTS = ['sign', 'bellagio', 'linq'];
 export const SECONDS_WATCHED = 25;
-// With the warm-up: 0 to 2 at each spot on a desktop GPU. Without it: 6 to 13.
-export const START_PROGRAM_LIMIT = 4;
+// Measured after "Ready" at sign, bellagio, linq. CI's software graphics: with the warm-up 1, 1, 0 (a sprite made in play); without it 10, 11, 23.
+// A desktop GPU: with it 0, 0, 0; without it 3, 3, 5.
+export const START_PROGRAM_LIMIT = 2;
 
 /** Starts a new game at each spot of the real-size map in a page of its own; failures and notes go into the given lists. */
 export async function startProgramsStep(browser, url, { limit, loadSeconds, failures, log = console.log }) {
