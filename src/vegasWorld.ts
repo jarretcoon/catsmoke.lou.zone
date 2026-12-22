@@ -108,7 +108,7 @@ export interface VegasWorldContext {
   setDrawDistance: (scale: number) => void;
   /** How many instanced far cars the Boulevard's traffic stream drives (graphicsTiers.ts `farCars`; 0 on a phone or tablet). */
   setFarTraffic: (n: number) => void;
-  update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => void;
+  update: (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => void;
   /** PR check only: note where the traffic, the sidewalk crowd and anything else that moves starts (once the game is up), and put it all back there. */
   captureSim: () => void;
   resetSim: () => void;
@@ -443,7 +443,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heat = 0;
   let soundTimer = 0;
 
-  const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera) => {
+  const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
     indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
@@ -493,7 +493,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(4, (now - streamedAt) / 4)) });
       streamedAt = now;
     }
-    streaming.update(dt, focus); // before the pool: a district that just mounted brings its lights with it
+    streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
 
