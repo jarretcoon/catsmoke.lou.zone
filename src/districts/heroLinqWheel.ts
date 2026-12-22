@@ -1,5 +1,5 @@
 // The High Roller: 550 ft (167.6 m) to the top of its highest cabin, 520 ft (158.5 m) across. The axle runs east to west, so the wheel is a full
-// circle seen from the Strip: one tube rim on cable spokes, 28 glass ball cabins outside it, four white legs and a boarding hall underneath.
+// circle seen from the Strip: one tube rim on cable spokes, 28 ball cabins outside it, white below and dark glass above, four white legs and a boarding hall underneath.
 //
 // It turns. The real one takes half an hour for a loop; this one takes under four minutes. The cabins stay level while the rim carries them round, and
 // after dark the light on the rim and in the cabins drifts slowly from one colour to the next.
@@ -37,7 +37,9 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     white: lit(b, { color: 0xeef0f4, emissive: 0x8a96c0, roughness: 0.5, metalness: 0.25 }, 0, 0.28),
     cable: std(b, { color: 0xc6ced8, roughness: 0.5, metalness: 0.5 }),
     led: lit(b, { color: 0xdde4ff, roughness: 0.5 }, 0.05, 1.7),
-    glass: lit(b, { color: 0xa9cfe6, roughness: 0.04, metalness: 0.55, transparent: true, opacity: 0.34, depthWrite: false }, 0, 0.16),
+    shell: lit(b, { color: 0xe9e8e4, emissive: 0x8a96c0, roughness: 0.35, metalness: 0.15 }, 0, 0.2),
+    glass: lit(b, { color: 0x2c4350, roughness: 0.04, metalness: 0.7, transparent: true, opacity: 0.66, depthWrite: false }, 0, 0.1),
+    pane: std(b, { color: 0x2b2f35, roughness: 0.2, metalness: 0.4 }),
     inside: lit(b, { color: 0xd9dde4, emissive: 0xffe6c4, roughness: 0.8 }, 0.05, 0.75),
     wall: std(b, { color: 0x5e646d, roughness: 0.6, metalness: 0.15 }),
     grey: std(b, { color: 0x868c95, roughness: 0.7, metalness: 0.1 }),
@@ -72,21 +74,26 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
 
   // ---- the cabins, kept level
   const cab = new Merger();
-  for (const [rx, ry, r] of [[0, 0.42, 0], [0, -0.42, 0], [0, Math.PI / 2, 0], [Math.PI / 2, 0, 0]] as const) {
-    const band = new THREE.TorusGeometry(CABIN_R + 0.03, 0.11, 4, 22);
-    band.rotateX(rx);
-    band.rotateY(ry + r);
-    cab.add(band, mat.white, true);
+  // two rings side by side over the top and under the foot, and a thin one between the two rows of glass
+  for (const x of [-0.42, 0.42]) cab.at(mat.white, new THREE.TorusGeometry(CABIN_R, 0.13, 4, 22).rotateY(Math.PI / 2), x, 0, 0, 0, true);
+  const level = (y: number, t: number) => cab.at(mat.white, new THREE.TorusGeometry(Math.sqrt(CABIN_R * CABIN_R - y * y), t, 4, 22).rotateX(Math.PI / 2), 0, y, 0, 0, true);
+  level(1.75, 0.06);
+  // a white shell up to a little over the middle, dark wedges of glass low in it, a dark oval and the works of the door at either end
+  const EDGE = 0.455 * Math.PI;
+  level(CABIN_R * Math.cos(EDGE), 0.07);
+  cab.at(mat.shell, new THREE.SphereGeometry(CABIN_R, 20, 8, 0, Math.PI * 2, EDGE, Math.PI - EDGE), 0, 0, 0, 0, true);
+  for (const side of [0, Math.PI]) {
+    for (const u of [-0.62, -0.3, 0.3, 0.62]) cab.add(new THREE.SphereGeometry(CABIN_R + 0.03, 2, 3, Math.PI / 2 + side + u - 0.12, 0.24, Math.PI * 0.64, Math.PI * 0.16), mat.pane);
+    cab.add(new THREE.SphereGeometry(CABIN_R + 0.03, 5, 4, side - 0.4, 0.8, Math.PI * 0.5, Math.PI * 0.22), mat.pane);
   }
-  // the lower part is a white shell, with dark panes round the foot of it
-  cab.at(mat.white, new THREE.SphereGeometry(CABIN_R + 0.02, 18, 5, 0, Math.PI * 2, Math.PI * 0.67, Math.PI * 0.33), 0, 0, 0, 0, true);
+  for (const s of [-1, 1]) cab.box(mat.shell, s * (CABIN_R + 0.3), -0.75, 0, 0.9, 1.5, 1.7);
   cab.at(mat.inside, new THREE.CylinderGeometry(2.85, 2.5, 0.22, 16), 0, -1.75, 0);
   cab.at(mat.inside, new THREE.CylinderGeometry(1.5, 1.9, 0.14, 12), 0, 2.75, 0);
   for (const s of [-1, 1]) cab.box(mat.inside, 0, -1.4, s * 1.5, 3, 0.45, 0.6);
   const hoop = new THREE.TorusGeometry(2.1, 0.07, 4, 20);
   hoop.rotateX(Math.PI / 2);
   cab.at(mat.led, hoop, 0, 2.55, 0);
-  cab.add(new THREE.SphereGeometry(CABIN_R, 16, 11), mat.glass);
+  cab.add(new THREE.SphereGeometry(CABIN_R - 0.02, 18, 6, 0, Math.PI * 2, 0, EDGE), mat.glass);
   const cabins = cab.flush(b).map((m) => {
     m.removeFromParent();
     const o = new THREE.InstancedMesh(b.res.geometry(m.geometry), m.material as THREE.Material, CABINS);
@@ -97,14 +104,26 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     b.root.add(o);
     return o;
   });
+  // the cabin he rides in is clear all round while he is in it: he came for the view
+  const bubble = new THREE.Mesh(b.res.geometry(new THREE.SphereGeometry(CABIN_R, 18, 12)), mat.clear);
+  bubble.userData.dynamic = true;
+  bubble.visible = false;
+  bubble.renderOrder = 2;
+  b.root.add(bubble);
+  const walls = new Set<THREE.Material>([mat.shell, mat.glass, mat.pane]);
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
+  let riding = (): number => -1;
   const m4 = new THREE.Matrix4();
   let turn = 0;
   const place = () => {
     turning.rotation.x = -turn;
+    const his = riding();
+    bubble.visible = his >= 0;
     for (let i = 0; i < CABINS; i++) {
       const [y, z] = cabinAt(i, turn);
       m4.makeTranslation(cx, HUB_Y + y, cz + z);
-      for (const o of cabins) o.setMatrixAt(i, m4);
+      if (i === his) bubble.position.set(cx, HUB_Y + y, cz + z);
+      for (const o of cabins) o.setMatrixAt(i, i === his && walls.has(o.material as THREE.Material) ? none : m4);
     }
     for (const o of cabins) o.instanceMatrix.needsUpdate = true;
   };
@@ -120,6 +139,7 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     mat.led.emissive.setHSL(hue, 0.95, 0.55).multiplyScalar(near);
     mat.glass.emissive.setHSL(hue, 0.8, 0.5).multiplyScalar(near);
     mat.white.emissive.setHSL(hue, 0.45, 0.6);
+    mat.shell.emissive.copy(mat.white.emissive);
   });
 
   // ---- what stands still: the axle, the legs, the hall with its two platforms
@@ -168,11 +188,11 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
   pic(q, q.mat.signs, q.art.spot.highroller, cx - 16.64, 5.9, cz, 9.6, 2.1, -Math.PI / 2);
   q.k.box(q.mat.plain, 0x1a1030, cx - 16.5, 5.9, cz, 0.22, 2.3, 9.8);
   b.light(0xbfe0ff, 40, 34, cx - 15, 6, cz, 0);
-  board(b, cx, cz, () => turn);
+  riding = board(b, cx, cz, () => turn);
 }
 
 /** [G] at the door: up in the glass lift, into the next cabin that comes by, once round, and down to the door again. */
-function board(b: DistrictBuilder, cx: number, cz: number, turn: () => number): void {
+function board(b: DistrictBuilder, cx: number, cz: number, turn: () => number): () => number {
   const LIFT = 4;
   const STEP = 1.6;
   let on = false;
@@ -237,4 +257,5 @@ function board(b: DistrictBuilder, cx: number, cz: number, turn: () => number): 
     }
     if (cabin >= 0 && done < 0 && turn() - from >= Math.PI * 2) done = clock;
   });
+  return () => (on && done < 0 ? cabin : -1);
 }
