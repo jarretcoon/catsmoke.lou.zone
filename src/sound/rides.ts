@@ -56,7 +56,7 @@ export class Rides {
   }
 
   private status(d: RideDetail | undefined): void {
-    const service: Service = d?.kind === 'uber' ? 'uber' : 'waymo';
+    const service: Service = d?.kind === 'uber' || d?.kind === 'cab' ? 'uber' : 'waymo';
     const state = d?.state ?? '';
     if (state === 'unavailable' || state === 'cancelled') {
       this.riding = null;

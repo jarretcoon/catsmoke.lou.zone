@@ -28,7 +28,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
     href: query ? `/?${query}` : '/',
     label: real ? 'Back to the regular Strip' : 'Try the new Strip',
     note: real
-      ? 'You are on the new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. No bus yet.'
+      ? 'The new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. The Deuce and cabs run.'
       : 'Real size and unfinished. It has its own save, so your game here is safe.',
   };
 }
@@ -76,7 +76,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'linq', lou: [-37.5, -322.5], face: 1.9, car: [-37.5, -327] },
   { id: 'harrahs', lou: [-29, -418], face: 1.97, car: [-32.5, -421] },
   { id: 'guitar', lou: [87.5, -708], face: -1.44, car: [89, -712.5] },
-  { id: 'sphere', lou: [712.5, -557], face: 2.11, car: [715.5, -553.5] },
+  { id: 'sphere', lou: [1030, -570], face: -2.63, car: [1034, -572.5] },
   { id: 'venetian', lou: [109, -762.5], face: 1.86, car: [111, -758.5] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [269, -996] },
   { id: 'wynn', lou: [357, -1222.5], face: 1.82, car: [356.5, -1217.5] },

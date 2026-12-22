@@ -1,5 +1,5 @@
 import type { AbcItem, ShopCatalog } from './abcShop';
-import { NORTH_CATALOGS } from './northCatalogs';
+import { NORTH_CATALOGS } from './northCatalogs.ts';
 
 /*
  * Menus for the LINQ Promenade's working shops, bars and counters. They all open in the ABC Stores

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { POOLS, poolDecks } from '../../scripts/pool-decks.mjs';
+import { moveCat } from '../../src/catPhysics.ts';
 import { createWater } from '../../src/realMap/water.ts';
+import { solidsOf } from './lib/districts-headless.mjs';
 
 const pools = JSON.parse(readFileSync(POOLS, 'utf8'));
 
@@ -26,4 +28,25 @@ test('every lounger stands dry beside its pool, its feet to the water, with room
     });
     if (p.bar) for (const [x, z] of p.beds) assert.ok(Math.hypot(x - p.bar[0], z - p.bar[1]) > 5.9, `${p.id}: a lounger at the bar`);
   }
+});
+
+test('the pools on the roofs have a roof round them that holds: out of the water he stands on it, and can walk back in', async () => {
+  const { builders } = await solidsOf(['heroPlanet', 'heroCromwell']);
+  let pools = 0;
+  for (const [id, b] of builders) for (const q of b.waterZones) {
+    if (q.y < 5) continue;
+    pools++;
+    const [mx, mz] = [(q.minX + q.maxX) / 2, (q.minZ + q.maxZ) / 2];
+    // where the game puts him down after a splash (main.ts), on each side
+    for (const [x, z] of [[q.minX - 0.9, mz], [q.maxX + 0.9, mz], [mx, q.minZ - 0.9], [mx, q.maxZ + 0.9]]) {
+      const pos = { x, y: q.y + 0.2, z };
+      const vel = { x: 0, y: 4.5, z: 0 };
+      const go = (n) => { for (let i = 0; i < n; i++) { vel.y -= 18.5 / 60; const f = moveCat(pos, vel, 1 / 60, b.colliders); if (pos.y <= f) { pos.y = f; vel.y = 0; } } };
+      go(120);
+      assert.ok(pos.y > q.y - 1 && pos.y < q.y + 0.35, `${id}, ${q.name}: beside the water at ${x}, ${z} he ends up at ${pos.y.toFixed(1)} m, the water is at ${q.y.toFixed(1)}`);
+      for (let i = 0; i < 60; i++) { vel.x = Math.sign(Math.round(mx - x)) * 3; vel.z = Math.sign(Math.round(mz - z)) * 3; go(1); }
+      assert.ok(pos.x > q.minX && pos.x < q.maxX && pos.z > q.minZ && pos.z < q.maxZ, `${id}, ${q.name}: from ${x}, ${z} he cannot walk in`);
+    }
+  }
+  assert.equal(pools, 4);
 });

@@ -156,8 +156,8 @@ export const BROOKLYN_BOWL = row('inside-brooklyn-bowl', makeTurn({ from: [118.6
 
 /** ABC Stores at BLVD: the old store, narrower, set back two metres behind the real front, which has its doors at z 907.9. */
 export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to: [10.75, 907.9] }), [
-  [19.5, 39.8, 149.3, 166.7, -0.3, 5.6],
-  [18.7, 19.6, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door
+  [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
+  [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
 ]);
 
@@ -194,8 +194,21 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
 export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569.35, -1382.9] }), [
   [52.45, 78.2, -496.4, -485.8, -0.3, 10.9],
   [77.3, 100.3, -497.7, -422.3, -0.3, 10.9],
-  [84.4, 92.6, -422.4, -415.7, -0.3, 5.8],
+  [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
+  [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+]);
+
+/**
+ * The Lake of Dreams, in the world's own numbers but one step up: the bar in the house on its east shore, the terrace before it (the old wall over it goes
+ * too, to under the roof), and the side of the mountain that the falls and the woods stand in the place of.
+ */
+export const WYNN_LAKE = row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0, 0], y: 0.3 }), [
+  [531.4, 567.95, -1284.1, -1262, -0.6, 7.4],
+  [514, 531.5, -1283.6, -1262.3, -0.6, 16.6],
+  [469.6, 500, -1306, -1240, -0.1, 45],
+  [466, 469.7, -1276, -1260, 13, 24], // the head of the mountain's old waterfall, and its small one to the south
+  [464.6, 476.4, -1239.6, -1230.4, -0.1, 17.5],
 ]);
 
 /** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
@@ -227,9 +240,20 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
 export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to: [8.6, -102] }), [
   [25.35, 66.7, -94.7, -37.3, -0.3, 12.9],
   [18.6, 25.4, -88, -80, -0.3, 5.7],
-  [45.9, 54.1, -101.2, -94.5, -0.3, 5.8],
+  [45.9, 54.1, -118, -94.5, -0.3, 5.8], // the way to the garden, from the old north door: north, then east under the towers
   [23.5, 25.4, -51, -43, 0.02, 4.4],
   [17.9, 18.7, -87.5, -80.5, 0.02, 4.6],
+  [54, 120.5, -118, -111.8, -0.3, 5.8],
+]);
+
+/**
+ * The Flamingo's garden behind its towers, in the world's own numbers: the passage to it from the LINQ Promenade, and nothing else to cut (it is open ground).
+ * The last box is only for the loader's rectangle: it lies in the air over the garden, where there is nothing.
+ */
+export const FLAMINGO_GARDEN = row('inside-flamingo-garden', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [103.7, 107.9, -274.5, -228.1, -0.3, 5],
+  [103.7, 104.9, -172.6, -167.2, 0.02, 4.2], // the garden's end of the hall from the casino (FLAMINGO's)
+  [104.25, 172, -226, -150.9, 60, 60.5, 'solids'],
 ]);
 
 /** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
@@ -288,12 +312,12 @@ export const ADVENTUREDOME = row('inside-adventuredome', makeTurn({ from: [-105.
   [9, 26.5, -723, -716.1, -0.3, 5.3],
 ]);
 
-/** The Sahara: made for this map; counted from the blue wall under the round porch; the drive runs round behind that wall, and the doors are across it. The lobby behind them, the casino north of it. */
-export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1356.6, -3017] }), [
+/** The Sahara: made for this map. The doors are in the curved lattice wall under the porte-cochere (heroSaharaFront.ts), between two of its lit columns; the lobby lies behind that wall, the casino north of it. */
+export const SAHARA = row('inside-sahara', makeTurn({ from: [0, 0], to: [1362.1, -3018.7] }), [
   [2.4, 45.7, -62.7, -23.9, -0.3, 10.3],
-  [6, 16, -14, 8, -0.3, 6.3],
+  [6, 12.5, -14, 8, -0.3, 6.3],
   [4.6, 12.4, -24.5, -14, -0.3, 6.3],
-  [-1, 6, -3.5, 3.5, 0.02, 5], // the gap in the blue wall and the drive behind it, up to the doors
+  [4.6, 6, -2.4, 2.4, -0.3, 4.74], // the way through the lattice wall
 ]);
 
 /** The Vanderpump Hotel (the Cromwell until 2026): made for this map, so its numbers count from its doors on the round corner of Flamingo and the Boulevard. */
@@ -495,10 +519,12 @@ export const INSIDES: readonly InsideRow[] = [
   FORUM_SHOPS,
   VENETIAN,
   WYNN,
+  WYNN_LAKE,
   PALAZZO,
   ENCORE,
   HARRAHS,
   FLAMINGO,
+  FLAMINGO_GARDEN,
   FONTAINEBLEAU,
   RESORTS_WORLD,
   SLOTS_A_FUN,

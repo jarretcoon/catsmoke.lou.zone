@@ -7,6 +7,7 @@ import { INSIDES } from '../../src/gameplay/insides.ts';
 import { doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
+import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
 
 test('only ?map=real turns the true-size map on', () => {
   assert.equal(isRealMap('?map=real'), true);
@@ -27,7 +28,7 @@ test('the title screen links each map to the other, and never sends a phone to t
 test('the title note says what the real-size map has and has not, in a line', () => {
   const { note } = mapSwitch('?map=real', false);
   assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
-  assert.match(note, /No bus yet/);
+  assert.match(note, /The Deuce and cabs run\./);
   assert.match(note, /still being built/);
   assert.match(note, /Some casinos, shops, food, rides and missions are open/);
   for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `the note says it is open: ${id}`);
@@ -81,7 +82,8 @@ test('a start that was looked at in the running game (scripts/start-spots.mjs --
 
 test('the doors on the map stand at insides that exist, and the place text leads to them', () => {
   for (const d of DOORS) {
-    const b = INSIDES.find((i) => i.id === d.inside)?.bounds;
+    // (the Sphere's inside is no row of insides.ts: a plan of its own, round its axis)
+    const b = d.inside === 'inside-sphere' ? { minX: 955.7 - WALL_OUT, maxX: 955.7 + WALL_OUT, minZ: -704 - WALL_OUT, maxZ: -704 + WALL_OUT } : INSIDES.find((i) => i.id === d.inside)?.bounds;
     assert.ok(b, `${d.inside} is an inside`);
     assert.ok(d.x > b.minX - 2 && d.x < b.maxX + 2 && d.z > b.minZ - 2 && d.z < b.maxZ + 2, `${d.inside}: its door is at it`);
     assert.ok(d.name.length > 3 && d.name.length < 26, d.name);

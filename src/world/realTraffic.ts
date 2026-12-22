@@ -12,6 +12,8 @@ import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { curbsNear } from '../streaming/laneRoute.ts';
+import { BUS_AWAY, HIRES } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
@@ -94,14 +96,18 @@ export function plantTraffic(b: DistrictBuilder, graph: TileGraph, kit: CarKit, 
 
 function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress'): Traffic {
   const scene = first.hostScene;
-  const cap = mode === 'stress' ? CAP_STRESS : CAP;
+  const cars = mode === 'stress' ? CAP_STRESS : CAP;
+  // the Deuce's buses are the simulation's last slots: meshes of their own (src/realMap/deuce.ts), no far cars
+  const buses = trafficCalls.buses;
+  const cap = cars + HIRES + buses.length;
+  const hired = new Array<THREE.Object3D | null>(HIRES).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts)
   const kinds = kit.paint.length;
   const tiles = new Map<string, Tile>();
   const net = createLaneNet();
 
   // ---- the cars: what each slot looks like
-  const kindOf = new Uint8Array(cap);
-  const rgb = new Float32Array(cap * 3);
+  const kindOf = new Uint8Array(cars);
+  const rgb = new Float32Array(cars * 3);
   const perKind = new Array<number>(kinds).fill(0);
   const far: FarCar[] = [];
   const src: FarSource = {
@@ -112,7 +118,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   {
     const total = kit.share.reduce((a, v) => a + v, 0);
     const col = new THREE.Color();
-    for (let c = 0; c < cap; c++) {
+    for (let c = 0; c < cars; c++) {
       const R = makeRng(hashString(`traffic|car|${c}`));
       let pick = R() * total;
       let k = 0;
@@ -130,7 +136,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   }
   let unlist = (): void => {}; // takes them out of the game's list of cars again
   registerDistrictFarCars({ hostScene: scene, res: { onDispose: (fn) => (unlist = fn) } }, far);
-  const lat = new Float64Array(cap); // each car's `lat` as this file last wrote it: a difference is a shove
+  const lat = new Float64Array(cars); // each car's `lat` as this file last wrote it: a difference is a shove
 
   // ---- the meshes. They start in the first tile's own group, so its warm-up compiles their shaders, and move to the scene at the first tick.
   const group = new THREE.Group();
@@ -189,8 +195,11 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     cap,
     radius: mode === 'stress' ? 1e5 : TRAFFIC_R,
     seed: 11,
+    buses: buses.length,
+    hire: HIRES,
+    stops: trafficCalls.stops,
     signal: signalState,
-    halfOf: (c) => far[c].halfLen - 0.3,
+    halfOf: (c) => far[c].halfLen - 0.3, // the cars; the simulation knows the others
     seen(x, z) {
       ball.center.set(x, 1, z);
       return viewer.frustum.intersectsSphere(ball);
@@ -201,12 +210,62 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
 
   group.userData.sim = sim; // for the lab and the probes
 
+  trafficCalls.hire = {
+    send(x, z, mesh) {
+      for (let i = 0; i < HIRES; i++) {
+        if (sim.state[sim.hire0 + i]) continue;
+        const at = sim.send(sim.hire0 + i, x, z);
+        if (at) hired[i] = mesh;
+        return at && { slot: i, ...at };
+      }
+      return null;
+    },
+    guide: (i, x, z) => sim.guide(sim.hire0 + i, x, z),
+    toGo: (i) => sim.toGo(sim.hire0 + i),
+    speed: (i) => sim.v[sim.hire0 + i],
+    on: (i) => sim.state[sim.hire0 + i] === 1,
+    there: (i) => sim.atStop[sim.hire0 + i] >= 0,
+    letGo: (i) => sim.letGo(sim.hire0 + i),
+    curb(x, z) {
+      const p = curbsNear(net, x, z, 110)[0];
+      if (!p) return null;
+      const { pts, cum } = p.seg;
+      let k = 0;
+      while (k * 2 + 5 < pts.length && cum[k + 1] < p.s) k++;
+      const dx = pts[k * 2 + 2] - pts[k * 2];
+      const dz = pts[k * 2 + 3] - pts[k * 2 + 1];
+      const f = (p.s - cum[k]) / (Math.hypot(dx, dz) || 1);
+      return { x: pts[k * 2] + dx * f, z: pts[k * 2 + 1] + dz * f, yaw: Math.atan2(dx, dz) };
+    },
+    taken(i) {
+      hired[i] = null;
+      sim.take(sim.hire0 + i);
+      sim.release(sim.hire0 + i);
+    },
+  };
+  const drawHired = (t: number): void => {
+    for (let i = 0; i < HIRES; i++) {
+      const c = sim.hire0 + i;
+      const mesh = hired[i];
+      if (!mesh) continue;
+      if (sim.state[c] !== 1) {
+        hired[i] = null;
+        continue;
+      }
+      sim.pose(c, sim.v[c] * Math.max(0, t - sim.now), pose);
+      if (sim.now - sim.born[c] < 0.1) mesh.visible = true;
+      mesh.position.set(pose.x, pose.y, pose.z);
+      mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+    }
+  };
+
   /** Lou, the car he drives and the cars left standing: what the traffic has to mind. */
   const setObstacles = (): void => {
-    let n = 0;
     const list = sim.obstacles;
     const car = viewer.car;
-    const o = list[n++];
+    // a passenger is not in the road: the car he sits in would brake for him and never move again
+    let n = car.on || !viewer.riding ? 1 : 0;
+    const o = list[0];
     o.foot = !car.on;
     if (car.on) {
       o.x = car.x;
@@ -245,7 +304,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
 
   /** What the game did to the far cars since the last frame: taken, given back, hit. */
   const readHits = (): void => {
-    for (let c = 0; c < cap; c++) {
+    for (let c = 0; c < cars; c++) {
       const f = far[c];
       if (f.taken) {
         if (sim.state[c] === 1) sim.take(c);
@@ -291,6 +350,55 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     drawn.tris += n * each;
   };
 
+  /** The buses Lou has taken the wheel of are the game's; the others stand where their slot is. */
+  const readBuses = (): void => {
+    for (let i = 0; i < buses.length; i++) {
+      const bus = buses[i];
+      const c = sim.bus0 + i;
+      if (bus.driven) {
+        if (sim.state[c] === 1) sim.take(c);
+      } else if (sim.state[c] === 2) sim.release(c); // he left it, and it is gone: one drives in again, out of sight
+      if (!bus.ridden) sim.ridden[c] = 0;
+      else if (!sim.ridden[c]) sim.ridden[c] = 1;
+    }
+    sim.wanted = trafficCalls.waiting;
+  };
+
+  let busT = NaN;
+  const drawBuses = (t: number): void => {
+    const dt = t > busT ? Math.min(0.1, t - busT) : 0;
+    busT = t;
+    for (let i = 0; i < buses.length; i++) {
+      const bus = buses[i];
+      const c = sim.bus0 + i;
+      if (bus.driven) {
+        if (bus.door) bus.door.visible = false;
+        continue;
+      }
+      if (sim.state[c] !== 1) {
+        if (bus.mesh.position.x === BUS_AWAY) continue;
+        bus.mesh.position.set(BUS_AWAY, 0, BUS_AWAY + i * 100);
+        bus.mesh.visible = false;
+        bus.speed = bus.stopTimer = 0;
+        bus.atStop = -1;
+        continue;
+      }
+      if (bus.mesh.position.x === BUS_AWAY) bus.mesh.visible = true;
+      sim.pose(c, sim.v[c] * Math.max(0, t - sim.now), pose);
+      bus.mesh.position.set(pose.x, pose.y, pose.z);
+      bus.mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+      bus.laneX = pose.x;
+      bus.dir = Math.cos(pose.yaw) >= 0 ? 1 : -1;
+      bus.speed = sim.v[c];
+      bus.atStop = sim.atStop[c];
+      bus.stopTimer = bus.atStop >= 0 ? 1 : 0;
+      bus.ended = sim.ridden[c] === 2;
+      bus.swing = sim.segOf(c)?.lane?.k ?? 0;
+      if (bus.door) bus.door.visible = bus.atStop >= 0;
+      for (const w of bus.wheels) w.rotation.x += bus.speed * dt * 2;
+    }
+  };
+
   const draw = (t: number, night: number): void => {
     const on = Math.max(0, t - sim.now);
     const lampOn = night > 0.25;
@@ -304,7 +412,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     const tailArr = tail.instanceMatrix.array as Float32Array;
     const tailRgb = colourOf(tail).array as Float32Array;
     const turnArr = amber.instanceMatrix.array as Float32Array;
-    for (let c = 0; c < cap; c++) {
+    for (let c = 0; c < cars; c++) {
       const f = far[c];
       if (sim.state[c] !== 1) {
         if (!f.taken) f.hidden = true;
@@ -361,6 +469,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     remove(id) {
       if (!tiles.has(id)) return;
       sim.dropTile(id);
+      if (tiles.size === 1) drawBuses(busT); // the last road is going, and the buses on it with it
       net.remove(id);
       tiles.delete(id);
       sim.tilesChanged();
@@ -373,6 +482,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       for (const x of own) x.dispose();
       unlist();
       if (live?.sim === sim) live = null;
+      trafficCalls.hire = null;
     },
     tick(t, night, id) {
       const mine = tiles.get(id)!;
@@ -393,11 +503,15 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       sim.busy = busyOf(viewer.crowdScale, mode);
       if (!(t > lastT) || !((cx - camX) ** 2 + (cz - camZ) ** 2 < 200 * 200)) {
         // the start, the check's reset, or a jump across the map: the roads are full where he lands
-        for (let c = 0; c < cap; c++) if (!far[c].taken) far[c].hold = far[c].lat = lat[c] = 0;
+        for (let c = 0; c < cars; c++) if (!far[c].taken) far[c].hold = far[c].lat = lat[c] = 0;
+        readBuses();
         setObstacles();
+        busT = NaN;
+        for (const bus of buses) for (const w of bus.wheels) w.rotation.x = 0;
         sim.fill(cx, cz, t);
       } else {
         readHits();
+        readBuses();
         setObstacles();
         if (t - sim.now > 0.4) sim.now = t - STEP * 2; // a long hitch is not caught up with
         for (let n = 0; n < 6 && sim.now + STEP <= t + 1e-9; n++) sim.step(cx, cz);
@@ -406,6 +520,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       camX = cx;
       camZ = cz;
       draw(t, night);
+      drawBuses(t);
+      drawHired(t);
       mine.stats.carCalls = drawn.calls;
       mine.stats.carTris = drawn.tris;
       mine.stats.carMs = clock() - t0;

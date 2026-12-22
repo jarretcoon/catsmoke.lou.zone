@@ -53,6 +53,7 @@ import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from 
 import { createNearCars } from './world/nearCarDetail';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
+import { trafficCalls } from './world/trafficCalls';
 import { DriveFx } from './driveFx';
 import { DriveLights } from './driveLights';
 import { warmCarEnter } from './carEnterWarm';
@@ -74,6 +75,7 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
+import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
@@ -1542,6 +1544,8 @@ function nearestRideable(seats = false): Rideable | null {
   return best;
 }
 
+const deuceStopX = (s: { x?: number; side: 1 | -1 }): number => s.x ?? s.side * (STRIP.curb + 3.2);
+
 /** The car [G] would take from where Lou stands. On the real-size map, where the traffic runs right along the kerb, a bench at his feet comes before a car farther off. */
 function carInReach(): ReturnType<typeof driving.nearestCar> {
   const p = catHolder.position;
@@ -1556,15 +1560,30 @@ function carInReach(): ReturnType<typeof driving.nearestCar> {
 
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
-    const x = s.side * (STRIP.curb + 3.2);
+    const x = deuceStopX(s);
     if (Math.hypot(catHolder.position.x - x, catHolder.position.z - s.z) < 5) return s;
   }
   return null;
 }
 
-function deuceEta(stop: { z: number; side: 1 | -1 }): string {
+/** Is (x, z) over a bus's floor, `hw` metres to each side of its middle? */
+const REAL_MAP = isRealMap(location.search);
+function overDeuce(bus: { mesh: THREE.Object3D; halfLen: number }, x: number, z: number, hw: number): boolean {
+  const dx = x - bus.mesh.position.x;
+  const dz = z - bus.mesh.position.z;
+  const s = Math.sin(bus.mesh.rotation.y);
+  const c = Math.cos(bus.mesh.rotation.y);
+  return Math.abs(dx * c - dz * s) < hw && Math.abs(dx * s + dz * c) < bus.halfLen;
+}
+
+function deuceEta(stop: { x?: number; z: number; side: 1 | -1 }): string {
   const dir = stop.side < 0 ? 1 : -1;
   let best = Infinity;
+  if (stop.x !== undefined) {
+    // the true-size map: a bus is behind the stop on its side of the Boulevard, or one is on its way from further off
+    for (const bus of world.deuceBuses) if (bus.dir === dir && !bus.driven && (stop.z - bus.mesh.position.z) * dir > -2) best = Math.min(best, Math.hypot(stop.x - bus.mesh.position.x, stop.z - bus.mesh.position.z));
+    return best < 2000 ? `Next Deuce in ~${Math.max(5, Math.round(best / 40) * 5)}s.` : 'The next Deuce is on its way.';
+  }
   for (const bus of world.deuceBuses) {
     if (bus.dir !== dir) continue;
     const d = (stop.z - bus.mesh.position.z) * dir;
@@ -1577,19 +1596,19 @@ function deuceEta(stop: { z: number; side: 1 | -1 }): string {
 
 /** Board automatically when the bus we're waiting for pulls in (or we land on its roof). */
 function deuceAutoBoard(): void {
+  trafficCalls.waiting = waitingStop?.side ?? 0;
   if (riding || driving.active) return;
   const p = catHolder.position;
   world.deuceBuses.forEach((bus, i) => {
     if (riding || bus.driven) return;
-    const dx = Math.abs(p.x - bus.mesh.position.x);
-    const dz = Math.abs(p.z - bus.mesh.position.z);
-    const onRoof = p.y > 3.4 && dx < 1.5 && dz < bus.halfLen;
-    const arrived = waitingStop && bus.stopTimer > 0 && Math.abs(bus.mesh.position.z - waitingStop.z) < 1.5 && Math.sign(bus.laneX) === waitingStop.side;
+    const onRoof = p.y - bus.mesh.position.y > 3.4 && overDeuce(bus, p.x, p.z, 1.5);
+    const arrived = waitingStop && bus.stopTimer > 0 && (bus.atStop !== undefined ? world.deuceStops[bus.atStop] === waitingStop : Math.abs(bus.mesh.position.z - waitingStop.z) < 1.5 && Math.sign(bus.laneX) === waitingStop.side);
     if (!onRoof && !arrived) return;
     const ride = world.rideables.find((r) => r.id === `deuce-${i}`);
     if (!ride) return;
     endRagdoll(); // as getting into a car does: a flop left running lies sprawled across the seat
     riding = ride;
+    ride.onBoard?.();
     waitingStop = null;
     S.stats.deuceRides += 1;
     btnBus.innerHTML = 'Hop off <kbd>G</kbd>';
@@ -1598,8 +1617,7 @@ function deuceAutoBoard(): void {
     goals.check(S);
   });
   if (waitingStop) {
-    const x = waitingStop.side * (STRIP.curb + 3.2);
-    if (Math.hypot(p.x - x, p.z - waitingStop.z) > 7) waitingStop = null;
+    if (Math.hypot(p.x - deuceStopX(waitingStop), p.z - waitingStop.z) > 7) waitingStop = null;
   }
 }
 
@@ -1615,6 +1633,59 @@ function exitRide(msg?: string): void {
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
   if (!r.casual) sfx.playBusBell();
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
+}
+
+// Skipping a long ride ([C], src/realMap/rideSkip.ts)
+const rideSkip = createRideSkip();
+const rideDark = document.createElement('div');
+rideDark.className = 'ride-dark';
+canvas.after(rideDark);
+let skipped: Rideable | null = null;
+/** The skipped ride was the bus: its stops lie on the pavement. */
+let skippedBus = false;
+function skipRide(): boolean {
+  const to = riding?.skipTo?.();
+  if (!to) return false;
+  skipped = riding;
+  rideSkip.start(to);
+  return true;
+}
+/** Lou stands at (x, z), and the camera is there with him at once. */
+function putLou(x: number, z: number): void {
+  catHolder.position.set(x, 0.2, z);
+  catVelocity.set(0, 0, 0);
+  jumpQueued = false;
+  camTarget.set(x, 0.95, z);
+  camSwing = camSwingWant = camLeadX = camLeadZ = 0;
+}
+function stepSkip(dt: number): void {
+  rideSkip.update(dt, {
+    still: () => !!skipped && riding === skipped,
+    leave: (to) => {
+      const kind = riding!.kind;
+      riding!.arrive?.();
+      emit('ride', { kind });
+      skippedBus = kind === 'deuce';
+      exitRide(kind === 'deuce' ? `Hopped off THE DEUCE at ${to.name}.` : undefined);
+      skipped = null;
+      putLou(to.x, to.z);
+      landedAt(to.x, to.z);
+    },
+    // the road he is let out at, and what stands nearest it
+    ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    land: (to) => {
+      const c = trafficCalls.hire?.curb(to.x, to.z);
+      if (c) {
+        const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
+        const p = skippedBus && free(to.x, to.z) ? to : dropSpot(c, free);
+        return putLou(p.x, p.z);
+      }
+      const { lou } = nearestPlace(to.x, to.z);
+      putLou(lou[0], lou[1]);
+    },
+  });
+  if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
+  rideDark.style.opacity = String(rideSkip.dark);
 }
 
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
@@ -1737,7 +1808,7 @@ function toggleRide(): void {
     if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
-  if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, benches, stools and chairs take [G] when you stand close.');
+  if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, benches, stools and chairs take [G] when you stand close.');
   if (!r) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, the High Roller, the Eiffel elevator, Venetian gondolas, benches and loungers all take [G] when you stand close.');
   const can = r.canBoard();
   if (!can.ok) return showToast(can.reason ?? 'Not right now.');
@@ -1828,6 +1899,7 @@ function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
+  if (riding?.byF) return toggleRide();
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -1837,6 +1909,7 @@ function triggerInteract(): void {
   if (restaurants.interact(catHolder.position)) return;
   const { shop, game } = pickInteract();
   if (shop) {
+    if (shop.kind === 'talk') return showToast(shop.say?.() ?? shop.label, 4600);
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
@@ -1865,6 +1938,8 @@ function triggerInteract(): void {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
   }
+  const theatre = nearestRideable(true);
+  if (theatre?.byF) return takeSeat(theatre);
   if (isRealMap(location.search)) return showToast('Nothing to use right here. Stand close to a slot machine, a table, a shop or a food counter and press [F].');
   showToast('Find a slot bank or table inside a casino, ABC Stores (Miracle Mile), the Forum Shops boutique, or a bar.');
 }
@@ -1900,7 +1975,7 @@ window.addEventListener('keydown', (e) => {
   if (!started || anyDialogOpen()) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   keys.add(e.code);
-  if (e.repeat) return;
+  if (e.repeat || rideSkip.busy) return;
   switch (e.code) {
     case 'KeyE':
       if (S.deviceMode === 'vape' && S.vapeJuice > 0) vapeChargeStart = elapsed;
@@ -1949,7 +2024,7 @@ window.addEventListener('keydown', (e) => {
       unstick();
       break;
     case 'KeyC':
-      triggerPounce();
+      if (!skipRide()) triggerPounce();
       break;
     case 'KeyH':
       if (driving.active) {
@@ -2246,7 +2321,7 @@ function unstick(): void {
 }
 
 const guard = (fn: () => void) => () => {
-  if (started && !anyDialogOpen()) fn();
+  if (started && !anyDialogOpen() && !rideSkip.busy) fn();
 };
 btnPuff.addEventListener('click', guard(() => triggerSmokeOrVape(1.2)));
 btnDevice.addEventListener('click', guard(toggleDevice));
@@ -2288,6 +2363,7 @@ new Hud({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
     seated: !!riding?.casual,
+    skip: !!riding?.skipTo?.(),
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
@@ -2388,8 +2464,14 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  // a moving stair carries him along on top of his own steps (0 anywhere else)
+  const { x: beltX, z: beltZ } = viewer.belt;
+  catVelocity.x += beltX;
+  catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
+  if (catVelocity.x) catVelocity.x -= beltX;
+  if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2470,7 +2552,8 @@ function vehicleBumps(): void {
   for (const car of world.trafficVehicles) {
     const along = car.axis === 'z' ? Math.abs(p.z - car.mesh.position.z) : Math.abs(p.x - car.mesh.position.x);
     const across = car.axis === 'z' ? Math.abs(p.x - car.mesh.position.x) : Math.abs(p.z - car.mesh.position.z);
-    if (p.y < 1.8 && across < 1.2 && along < car.halfLen && car.speed > 1 && !rag.active) {
+    // the true-size Strip runs aslant for half its length: there the car's own box counts
+    if (p.y < 1.8 && (REAL_MAP ? overDeuce(car, p.x, p.z, 1.2) : across < 1.2 && along < car.halfLen) && car.speed > 1 && !rag.active) {
       const side = car.axis === 'z' ? Math.sign(p.x - car.laneX || 1) : Math.sign(p.z - car.laneX || 1);
       const fwd = car.dir * car.speed * 0.9;
       if (car.speed > 5) {
@@ -2487,10 +2570,11 @@ function vehicleBumps(): void {
     }
   }
   for (const bus of world.deuceBuses) {
-    const dx = Math.abs(p.x - bus.mesh.position.x);
-    const dz = Math.abs(p.z - bus.mesh.position.z);
-    if (p.y < 2.2 && dx < 1.5 && dz < bus.halfLen && bus.stopTimer <= 0 && !rag.active && !waitingStop) {
-      startRagdoll(new THREE.Vector3(Math.sign(p.x - bus.laneX || 1) * 7, 9, bus.dir * 8));
+    if (!bus.driven && bus.speed > 1.5 && bus.stopTimer <= 0 && !rag.active && !waitingStop && Math.abs(p.y - bus.mesh.position.y) < 2.2 && overDeuce(bus, p.x, p.z, 1.5)) {
+      const s = Math.sin(bus.mesh.rotation.y);
+      const c = Math.cos(bus.mesh.rotation.y);
+      const side = Math.sign((p.x - bus.mesh.position.x) * c - (p.z - bus.mesh.position.z) * s || 1) * 7;
+      startRagdoll(new THREE.Vector3(c * side + s * 8, 9, -s * side + c * 8));
       degen.add(120, 'Deuce Bumper Sticker');
       sfx.playMeow();
       showToast('Flattened by The Deuce. Next time wait at a gold stop and press [G].');
@@ -2600,7 +2684,7 @@ function describeNow(): string {
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
   if (shop) {
-    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
       : shop.kind === 'abc'
         ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
@@ -2825,8 +2909,9 @@ function step(now: number, render = true): void {
   // What the sidewalk crowd needs to know about Lou: how he is moving, and whether he is bowling people over
   viewer.catVel.copy(catVelocity);
   viewer.car.on = driving.active;
+  viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
-  world.update(dt, elapsed, catHolder.position, camera);
+  world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
   scoreStreetKnocks();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
@@ -2957,6 +3042,7 @@ function step(now: number, render = true): void {
     deuceAutoBoard();
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
+  stepSkip(dt);
   catHolder.rotation.y = catYaw;
   catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
   props.update(dt, world.colliders);
