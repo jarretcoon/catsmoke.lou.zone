@@ -33,6 +33,7 @@ const NAMES: [string, number, number][] = [
   ['MGM Grand', 255, 1352],
   ['Venetian', 362, -837],
   ['Resorts World', 510, -2189],
+  ['The Strat', 1545, -3596],
   ['Allegiant Stadium', -959, 2681],
   ['Luxor', -425, 2164],
   ['Excalibur', -310, 1774],
