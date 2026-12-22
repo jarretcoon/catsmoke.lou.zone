@@ -7,6 +7,7 @@
 // any other way, drops out of its batch and is drawn by itself again.
 
 import * as THREE from 'three';
+import { lods } from './weld.ts';
 
 /** Meshes with more triangles than this are left alone: one draw call for that much is cheap, and a second copy of it is not. */
 const MAX_TRIS = 5000;
@@ -439,7 +440,8 @@ export class FarBatch {
   /** Still the mesh that was copied? */
   private unchanged(s: Source): boolean {
     const { mesh, material, geometry } = s;
-    if (!mesh.parent || mesh.material !== material || mesh.geometry !== geometry || material.map !== s.map || material.emissiveMap !== s.glow) return false;
+    // (a district's smaller size is the same mesh without its small parts: the copy, made of the full one, still stands for it)
+    if (!mesh.parent || mesh.material !== material || (mesh.geometry !== geometry && mesh.geometry !== lods.get(mesh)?.far) || material.map !== s.map || material.emissiveMap !== s.glow) return false;
     if (material.version !== s.materialVersion || attributeVersion(geometry.attributes.position) !== s.positionVersion || attributeVersion(geometry.attributes.color) !== s.colorVersion) return false;
     if ((s.map && !sameTexture(s.map, s.mapState)) || (s.glow && !sameTexture(s.glow, s.glowState))) return false;
     const e = mesh.matrixWorld.elements;

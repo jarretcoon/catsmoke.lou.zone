@@ -9,8 +9,11 @@ import * as R from '../world/realScale.ts';
 import { MGM_OSM } from './heroMgmMap.ts';
 import { buildLion } from './heroMgmLion.ts';
 import { mgmStreet } from './heroMgmStreet.ts';
-import { Pile, Skin, board, box, canvasTexture, footprintColliders, merge, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { Pile, Skin, board, box, canvasTexture, footprintColliders, glowing, merge, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
+import { finishLeds, led } from './ledBoards.ts';
+import { SERIF, show } from './ledArt.ts';
+import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 
 const ID = 'hero-mgm';
 const BOUNDS = { minX: -5, maxX: 600, minZ: 785, maxZ: 1532 };
@@ -130,14 +133,14 @@ function* hotel(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
   // MGM, the badge at the inner corner, GRAND: facing the intersection
   const top = y0 + 82.6;
-  board(b, 22, 8, 273, top, 1397.6, 0, 9, lettering('MGM'), 1.5, true);
-  board(b, 7.4, 7.4, 287.2 - 0.4, top, 1400 + 0.4, -Math.PI / 4, 12, badge, 1.3);
-  board(b, 36, 8.6, 289.4, top, 1423, -Math.PI / 2, 9, lettering('GRAND'), 1.5, true);
+  board(b, 22, 8, 273, top, 1397.6, 0, 9, lettering('MGM'), 0.88, true);
+  board(b, 7.4, 7.4, 287.2 - 0.4, top, 1400 + 0.4, -Math.PI / 4, 12, badge, 0.88);
+  board(b, 36, 8.6, 289.4, top, 1423, -Math.PI / 2, 9, lettering('GRAND'), 0.88, true);
   // the great banners on the walls
-  board(b, 78, 14, 289.3, y0 + 68, 1447, -Math.PI / 2, 6, poster('#0f5c52', '#063a3c', 'LIVE AT MGM GRAND', 'SHOWS NIGHTLY'), 0.8);
-  board(b, 56, 13, 289.3, y0 + 62, 1322, -Math.PI / 2, 6, poster('#10574c', '#072f33', 'KÀ', 'CIRQUE DU SOLEIL'), 0.8);
+  board(b, 78, 14, 289.3, y0 + 68, 1447, -Math.PI / 2, 6, poster('#0f5c52', '#063a3c', 'LIVE AT MGM GRAND', 'SHOWS NIGHTLY'), 0.7);
+  board(b, 56, 13, 289.3, y0 + 62, 1322, -Math.PI / 2, 6, poster('#10574c', '#072f33', 'KÀ', 'CIRQUE DU SOLEIL'), 0.7);
   for (const [x, z, ry] of [[421.6, 1383.5, Math.PI / 2], [302.5, 1504.6, 0], [241.4, 1385.5, -Math.PI / 2]] as const)
-    board(b, 6, 6, x, top, z, ry, 10, badge, 1.2);
+    board(b, 6, 6, x, top, z, ry, 10, badge, 0.88);
   yield 'roof signs';
 }
 
@@ -202,6 +205,14 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     yield 'fret';
   }
   // the tall screens either side of it
+  const corner = led(b, {
+    w: 8.4, h: 13.6, px: 26, hold: 6,
+    pages: [
+      show({ bg: ['#0f6f9a', '#0a1b52'], art: 'ball', ink: '#8fe6ff', head: ['NIGHTCLUB'], move: 'bars', change: 'blinds' }),
+      show({ bg: ['#7a2410', '#1a0508'], art: 'acrobat', ink: '#ffc27a', head: ['K\u00c0'], sub: 'CIRQUE DU SOLEIL', color: '#ffdf9a', font: SERIF, move: 'sparkle', change: 'rise' }),
+      show({ bg: ['#0b4a86', '#0a1030'], art: 'dancers', head: ['JABBAWOCKEEZ'], sub: 'SHOWS NIGHTLY', move: 'flow', change: 'fade' }),
+    ],
+  });
   for (const s of [-1, 1]) {
     const [px, pz] = at(s * 15.4, 1.3);
     board(b, 8.4, 5.4, px, y0 + 21.8, pz, ry, 16, (c, w, h) => {
@@ -209,16 +220,27 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       c.fillRect(0, 0, w, h);
       words(c, '✱', w / 2, h * 0.3, w, h * 0.5, '700 #px Arial, sans-serif', '#ffffff');
       words(c, 'Hakkasan', w / 2, h * 0.75, w * 0.9, h * 0.3, "700 #px Georgia, serif", '#ffffff');
-    }, 1);
-    board(b, 8.4, 13.6, px, y0 + 12.2, pz, ry, 10, poster('#9fe8f4', '#1b63b8', 'NIGHTCLUB', ''), 1.35);
+    }, 0.88);
+    corner.face(px, y0 + 12.2, pz, ry);
   }
   // show boards along the front and down the Tropicana side
   const [lx, lz] = at(-24.5, 0.9);
   board(b, 10, 13, lx, y0 + 12, lz, ry, 10, poster('#0d3b33', '#04110f', 'MGM GRAND', 'BOX OFFICE CLOSED', GOLD), 1);
   const [rx, rz] = at(24, 0.9);
-  board(b, 7, 15, rx, y0 + 11.5, rz, ry, 10, poster('#7a1f16', '#160506', 'FIGHT NIGHT', 'GARDEN ARENA'), 1);
-  for (const [x, text, sub, a, c] of [[86, 'KÀ', 'CIRQUE DU SOLEIL', '#a3501c', '#1a0a2a'], [106, 'GRAND', 'LIVE MUSIC', '#123a6b', '#050b18'], [126, 'DINING', 'ON THE BOULEVARD', '#5a1530', '#14040c']] as const)
-    board(b, 11, 9, x, y0 + 18.2, 1513.1, 0, 9, poster(a, c, text, sub), 1); // over the 11 m annex that stands in front
+  led(b, {
+    w: 7, h: 15, px: 24, hold: 8,
+    pages: [
+      show({ bg: ['#7a1f16', '#160506'], art: 'singer', ink: '#ffb27a', head: ['GRAND', 'GARDEN', 'ARENA'], move: 'rays', change: 'rise' }),
+      show({ bg: ['#0c4a48', '#041a1c'], art: 'plate', head: ['DINE', 'TONIGHT'], sub: 'MGM GRAND', color: '#ffd66a', move: 'drift', change: 'wipe' }),
+    ],
+  }).face(rx, y0 + 11.5, rz, ry);
+  // three on the Tropicana side, over the 11 m annex that stands in front: the same pages, one behind the other
+  const side = [
+    show({ bg: ['#a3501c', '#1a0a2a'], art: 'acrobat', ink: '#ffd9a0', head: ['K\u00c0'], sub: 'CIRQUE DU SOLEIL', font: SERIF, move: 'sparkle', change: 'push' }),
+    show({ bg: ['#123a6b', '#050b18'], art: 'dancers', head: ['JABBAWOCKEEZ'], move: 'flow', change: 'push' }),
+    show({ bg: ['#5a1530', '#14040c'], art: 'cocktail', head: ['DINING'], sub: 'AND COCKTAILS', move: 'drift', change: 'push' }),
+  ];
+  for (const [i, x] of [86, 106, 126].entries()) led(b, { w: 11, h: 9, px: 20, hold: 7, pages: [side[i], side[(i + 1) % 3]] }).face(x, y0 + 18.2, 1513.1, 0);
   yield 'boards';
 
   // the plaza in front: a pool wall, the lion, and doors that are plainly shut
@@ -265,15 +287,27 @@ function* pylon(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   truss.bar(new THREE.Vector3(x, y0 + 76, z), new THREE.Vector3(x, y0 + 82, z), 0.14);
   truss.mesh(b, solid(b, 0x2c3a3c, 0.5, 0.5));
   yield 'pylon';
+  const gold = letterFace(b, { color: 0xe2b23c, glow: 0xffb52e, night: 0.86, day: 0.18, bulbs: 0.55 });
+  const bronze = glowing(b, 0x8a6420, 0x6b4310, 0.5);
+  const big = led(b, {
+    w: 19.6, h: 14, px: 22, hold: 7,
+    pages: [
+      show({ bg: ['#0a2c5e', '#04101f'], head: ['MGM GRAND'], sub: 'LAS VEGAS', color: '#ffd66a', font: SERIF, move: 'rays', change: 'wipe' }),
+      show({ bg: ['#7a2410', '#1a0508'], art: 'acrobat', ink: '#ffc27a', head: ['K\u00c0'], sub: 'CIRQUE DU SOLEIL', color: '#ffdf9a', font: SERIF, move: 'sparkle', change: 'blocks' }),
+      show({ bg: ['#0b4a86', '#0a1030'], art: 'dancers', ink: '#ffffff', head: ['JABBAWOCKEEZ'], sub: 'LIVE AT MGM GRAND', move: 'flow', change: 'push' }),
+      show({ bg: ['#5a0d18', '#120308'], art: 'singer', ink: '#ff9a6a', head: ['GRAND', 'GARDEN', 'ARENA'], sub: 'FIGHTS AND CONCERTS', move: 'rays', change: 'doors' }),
+    ],
+  });
   for (const [off, ry] of [[2.75, 0], [-2.75, Math.PI]] as const) {
-    board(b, 7.6, 7.6, x, y0 + 71, z + off, ry, 12, badge, 1.3);
-    board(b, 25, 12.4, x, y0 + 60.4, z + off * 1.04, ry, 9, lettering('MGM'), 1.6, true);
-    board(b, 19.6, 14, x, y0 + 38, z + off, ry, 9, poster('#1d6fd1', '#0b1440', 'MGM GRAND', 'LAS VEGAS'), 1.25);
+    board(b, 7.6, 7.6, x, y0 + 71, z + off, ry, 12, badge, 0.88);
+    // the three gold letters are as thick as a man is tall, and stand past the slab on both sides
+    hang(b, placed(solidWords('MGM', "900 #px 'Arial Black', Arial, sans-serif", 25, 10.6, 1.8, 0.02), x, y0 + 60.4, z + off * 0.96, ry), gold, bronze);
+    big.face(x, y0 + 38, z + off, ry);
     board(b, 19.6, 4.2, x, y0 + 27.6, z + off, ry, 12, (c, w, h) => {
       c.fillStyle = '#082c2b';
       c.fillRect(0, 0, w, h);
       words(c, 'THE CITY OF ENTERTAINMENT', w / 2, h / 2, w * 0.94, h * 0.6, '900 #px Arial, sans-serif', GOLD);
-    }, 1.3);
+    }, 0.88);
     yield 'pylon signs';
   }
 }
@@ -293,7 +327,7 @@ function* behind(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       c.fillStyle = '#0c4a48';
       c.fillRect(0, 0, w, h);
       words(c, 'MGM GRAND GARDEN ARENA', w / 2, h / 2, w * 0.95, h * 0.62, '900 #px Arial, sans-serif', GOLD);
-    }, 1.2);
+    }, 0.88);
   yield 'arena';
   const pale = new Skin(PALE);
   const crown = solid(b, 0xbdb8ac, 0.6, 0.2);
@@ -330,6 +364,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* pylon(b, y0);
   yield* behind(b, y0);
   yield* merge(b);
+  yield* finishLeds(b);
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -341,7 +376,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 110000, geometryMB: 4, canvasMB: 6 }, // measured: 104,615 vertices, 3.9 MB, 5.4 MB of painted canvas
+    estimate: { vertices: 110000, geometryMB: 4, canvasMB: 12 }, // measured: 34,472 vertices, 1.5 MB, 11.5 MB of painted canvas
     build,
   });
   return [ID];

@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lin, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
@@ -23,7 +23,7 @@ import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture } from '../world/stripGround.ts';
+import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -33,6 +33,7 @@ import { register as registerLinq } from './heroLinq.district.ts';
 import { register as registerShow } from './heroFashionShow.district.ts';
 import { register as registerStrat } from './heroStrat.district.ts';
 import { register as registerIsland } from './heroTreasureIsland.district.ts';
+import { MANDALAY_SIGN, mandalaySign } from './heroMandalaySign.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -166,6 +167,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   // nothing thin stands in a driving lane: canopy columns, palms, trees and lot lamps there are left out, drawn and solid alike
   const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3);
   const inTile = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1 && mine(x, z);
+  yield* paintGroundPictures(); // (painted once a game: without this the first tile stands still for half a second)
   const paving = yardTexture(b.res);
   const w = floor.x1 - floor.x0;
   const dz = floor.z1 - floor.z0;
@@ -264,7 +266,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     if (a.k === 'building' || a.k === 'part') for (const p of a.polys) walls.push(p.o);
     else if (a.k === 'water') for (const p of a.polys) wet.push(p.o);
   }
-  const clear = (x: number, z: number): boolean => !walls.some((r) => inRing([x, z], r)) && !wet.some((r) => inRing([x, z], r));
+  const [inWall, inWater] = [ringsAt(walls), ringsAt(wet)];
+  const clear = (x: number, z: number): boolean => !inWall(x, z) && !inWater(x, z);
   const mg = new Merger();
   // (north of Harmon the Boulevard bends east, so the row stops there)
   for (let z = (REAL_MAP ? HARMON_Z : PARK_Z) + 10; z < Z_SOUTH; z += 14) {
@@ -289,6 +292,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   }
   plantTrees(b, trees);
   yield 'planting';
+  if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
   plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).filter((l) => !inLane(l.x, l.z)));
   yield 'lot lamps';

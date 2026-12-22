@@ -1,6 +1,6 @@
 // Circus Circus, built by hand at true size on the map's footprints (`?district=heroCircus`): the white towers with the red
 // lettering, the pink-and-white striped big tops over the front of the casino, the maroon porte-cochere, the red dome of the
-// Adventuredome behind, Slots-A-Fun, and a tall clown sign by the Boulevard (our own clown, not the casino's mascot).
+// Adventuredome behind, Slots-A-Fun, and Lucky the Clown by the Boulevard (heroLucky.ts).
 // None of its doors open yet, so no door is painted as open.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
@@ -10,6 +10,7 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { bigTop, entranceCanopy, entranceTent } from './heroCircusFront.ts';
 import { CIRCUS_OSM } from './heroCircusMap.ts';
+import { lucky } from './heroLucky.ts';
 import { Pile, Skin, board, canvasTexture, footprintColliders, glowing, inside, merge, rect, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
 
@@ -108,13 +109,14 @@ function* front(b: DistrictBuilder, y0: number): Generator<string, void, void> {
 
   const slots = CIRCUS_OSM['way/180250495'];
   const low = new Skin(PLAIN);
-  low.prism(slots, y0, y0 + 8, lamps(y0, 8, 0.8), y0);
+  // one storey, as it is: Lucky stands up over it from the south
+  low.prism(slots, y0, y0 + 6, lamps(y0, 6, 0.8), y0);
   low.mesh(b);
-  roof(b, slots, y0 + 8.05, solid(b, 0x8d877c, 0.95));
-  footprintColliders(b, slots, y0, y0 + 8, 4);
+  roof(b, slots, y0 + 6.05, solid(b, 0x8d877c, 0.95));
+  footprintColliders(b, slots, y0, y0 + 6, 4);
   // on the east end, facing the Boulevard
   board(
-    b, 26, 3.4, 896 + 0.886 * 0.8, y0 + 6, -2322.7 + 0.462 * 0.8, Math.atan2(0.886, 0.462), 18,
+    b, 26, 3, 896 + 0.886 * 0.8, y0 + 4.3, -2322.7 + 0.462 * 0.8, Math.atan2(0.886, 0.462), 18,
     (c, w, h) => {
       c.fillStyle = '#5a1236';
       c.fillRect(0, 0, w, h);
@@ -164,74 +166,6 @@ function* dome(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   yield 'dome';
 }
 
-/** The tall sign by the Boulevard: a clown of our own with a lollipop, the name under it, and the boards. Faces both ways. */
-function* sign(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  // south of Circus Circus Drive, clear of the motel north of it
-  const x = 950;
-  const z = -2438;
-  const ry = 0.3;
-  const [ax, az] = [Math.cos(ry), -Math.sin(ry)]; // across the sign
-  const [nx, nz] = [Math.sin(ry), Math.cos(ry)]; // out of its face
-  const post = new Pile();
-  for (const d of [-3.4, 3.4]) post.add(new THREE.BoxGeometry(1.2, 30, 1.2), x + ax * d, y0 + 15, z + az * d, 0, ry);
-  post.mesh(b, solid(b, 0x8c1f45, 0.6, 0.2), true);
-  for (const d of [-3.4, 3.4]) footprintColliders(b, rect(x + ax * d, z + az * d, 1.4, 1.4), y0, y0 + 4, 1);
-  const clown = (c: CanvasRenderingContext2D, w: number, h: number) => {
-    c.clearRect(0, 0, w, h);
-    const disc = (px: number, py: number, r: number, color: string) => {
-      c.fillStyle = color;
-      c.beginPath();
-      c.arc(w * px, h * py, w * r, 0, Math.PI * 2);
-      c.fill();
-    };
-    // the lollipop
-    c.fillStyle = '#e8e4da';
-    c.fillRect(w * 0.79, h * 0.18, w * 0.025, h * 0.6);
-    for (let i = 4; i > 0; i--) disc(0.8, 0.18, 0.035 * i, i % 2 ? '#f4f1ea' : '#d62232');
-    for (const [px, py] of [[0.17, 0.42], [0.15, 0.55], [0.22, 0.34], [0.63, 0.42], [0.65, 0.55], [0.58, 0.34]] as const) disc(px, py, 0.1, '#2f9d6a');
-    disc(0.4, 0.54, 0.25, '#f6e2d2'); // face
-    disc(0.31, 0.49, 0.05, '#ffffff');
-    disc(0.49, 0.49, 0.05, '#ffffff');
-    disc(0.32, 0.5, 0.022, '#1c2440');
-    disc(0.48, 0.5, 0.022, '#1c2440');
-    disc(0.4, 0.58, 0.055, '#d62232'); // nose
-    c.strokeStyle = '#c0182a';
-    c.lineWidth = w * 0.045;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.arc(w * 0.4, h * 0.54, w * 0.15, Math.PI * 0.22, Math.PI * 0.78);
-    c.stroke();
-    c.fillStyle = '#2b63c9'; // the hat
-    c.beginPath();
-    c.moveTo(w * 0.22, h * 0.34);
-    c.lineTo(w * 0.4, h * 0.04);
-    c.lineTo(w * 0.58, h * 0.34);
-    c.fill();
-    disc(0.4, 0.06, 0.045, '#f6d477');
-    for (let i = 0; i < 7; i++) disc(0.16 + i * 0.08, 0.83 + (i % 2) * 0.04, 0.065, i % 2 ? '#f6d477' : '#d62232'); // ruff
-  };
-  const boards = (c: CanvasRenderingContext2D, w: number, h: number) => {
-    c.fillStyle = '#10162e';
-    c.fillRect(0, 0, w, h);
-    c.strokeStyle = '#f6d477';
-    c.lineWidth = w * 0.03;
-    c.strokeRect(w * 0.02, h * 0.01, w * 0.96, h * 0.98);
-    words(c, 'CIRCUS CIRCUS', w / 2, h * 0.1, w * 0.9, w * 0.14, "800 #px Georgia, serif", '#6fc3ff');
-    words(c, 'HOTEL \u00b7 CASINO', w / 2, h * 0.21, w * 0.9, w * 0.12, "800 #px Georgia, serif", '#6fc3ff');
-    for (const [i, [text, color]] of ([['ADVENTUREDOME', '#ffd34d'], ['FREE CIRCUS ACTS', '#ff7fb0'], ['THE MIDWAY', '#7ee08a'], ['STEAK HOUSE', '#ffffff']] as const).entries()) {
-      c.fillStyle = '#1d2447';
-      c.fillRect(w * 0.08, h * (0.31 + i * 0.165), w * 0.84, h * 0.13);
-      words(c, text, w / 2, h * (0.375 + i * 0.165), w * 0.76, w * 0.11, "700 #px 'Segoe UI', sans-serif", color);
-    }
-  };
-  for (const s of [1, -1]) {
-    const face = s > 0 ? ry : ry + Math.PI;
-    board(b, 13, 14, x + nx * s * 0.7, y0 + 36, z + nz * s * 0.7, face, 18, clown, 0.7, true);
-    board(b, 11, 20, x + nx * s * 0.7, y0 + 19, z + nz * s * 0.7, face, 16, boards, 1.3);
-  }
-  yield 'sign';
-}
-
 function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(750, -2500); // the block stands level
   b.zone('Circus Circus', 475, 960, -2710, -2300);
@@ -239,7 +173,8 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* towers(b, y0);
   yield* front(b, y0);
   yield* dome(b, y0);
-  yield* sign(b, y0);
+  // on the corner between the entrance drive and Circus Circus Drive, its two faces to the Boulevard's traffic
+  yield* lucky(b, { x: 929.5, z: -2417, y0, ry: -0.48 });
   yield* merge(b);
 }
 
@@ -252,7 +187,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 80000, geometryMB: 4, canvasMB: 4 },
+    estimate: { vertices: 80000, geometryMB: 4, canvasMB: 28 },
     build,
   });
   return [ID];

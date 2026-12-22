@@ -14,6 +14,9 @@ import { GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOU
 import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, screen, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
+import { led } from './ledBoards.ts';
+import { show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 
 const MALL_H = 20;
 const TOWER_H = 122;
@@ -136,7 +139,10 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
     0.2,
     1.2,
   );
-  const banners = [screen(b, '#1b2a6b', '#a63fbf', 'LIVE AT PH', 'THE AXIS'), screen(b, '#5a0d0d', '#e2792b', 'MIRACLE MILE', 'PLANET HOLLYWOOD')];
+  const banners = [
+    show({ bg: ['#1b2a6b', '#5a1a78'], art: 'singer', ink: '#ff9ad8', head: ['PH LIVE'], sub: 'CONCERTS', move: 'rays', change: 'rise' }),
+    show({ bg: ['#7a1410', '#1c0504'], art: 'ball', ink: '#ffb23c', head: ['PLANET', 'HOLLYWOOD'], move: 'sparkle', change: 'blocks' }),
+  ];
   faces.forEach((f, i) => {
     const [word, w] = words[i] ?? words[0];
     const face = Math.atan2(f.out.x, f.out.y);
@@ -145,7 +151,8 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
     const p = at(0, 1.4);
     panel(b, lettering(b, word, wide, 11, { color: '#c98e1f', night: 1.5, day: 0.2 }), p.x, TOWER_H + 5, p.y, wide, 11, face);
     const q = at(0, 0.45);
-    panel(b, banners[i], q.x, 62, q.y, Math.min(14, f.len - 4), 30, face);
+    const across = Math.min(14, f.len - 4);
+    led(b, { w: across, h: 30, px: 12, hold: 8, pages: [banners[i % 2], banners[(i + 1) % 2]] }).face(q.x, 62, q.y, face);
     if (i === 0) {
       const r = at(-f.len * 0.34, 0.5);
       panel(b, badge, r.x, TOWER_H - 24, r.y, 9, 9, face);
