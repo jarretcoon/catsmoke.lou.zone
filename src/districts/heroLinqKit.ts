@@ -65,9 +65,17 @@ function courses(b: DistrictBuilder, w: number, h: number, joint: string, tone: 
   });
 }
 
-/** Paint that takes its colour from the corners and, after dark, some of the walk's own light: the glow has the colour of the wall it falls on. */
-function washed(b: DistrictBuilder, p: THREE.MeshStandardMaterialParameters, night: number): THREE.MeshStandardMaterial {
-  const m = std(b, { ...p, vertexColors: true, emissive: 0xffe2bd, emissiveIntensity: 0 });
+const dots = new WeakMap<DistrictBuilder, THREE.Texture>();
+function whiteDot(b: DistrictBuilder): THREE.Texture {
+  let t = dots.get(b);
+  if (!t) dots.set(b, (t = picture(b, 4, 4, (g) => ((g.fillStyle = '#ffffff'), g.fillRect(0, 0, 4, 4)))));
+  return t;
+}
+
+/** Paint that takes its colour from the corners and, after dark, some of the walk's own light: the glow has the colour of the wall it falls on.
+ *  Always with a picture, a white dot where there is none: the GPU then builds one program for all of it (about 0.2 s each) instead of one with and one without. */
+export function washed(b: DistrictBuilder, p: THREE.MeshStandardMaterialParameters, night: number): THREE.MeshStandardMaterial {
+  const m = std(b, { ...p, map: p.map ?? whiteDot(b), vertexColors: true, emissive: 0xffe2bd, emissiveIntensity: 0 });
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;');
   };
@@ -186,7 +194,8 @@ export function spread(b: DistrictBuilder, parts: readonly { g: THREE.BufferGeom
       const mesh = new THREE.InstancedMesh(g, m, list.length);
       list.forEach((i, n) => {
         mesh.setMatrixAt(n, places[i]);
-        if (tint) mesh.setColorAt(n, color.setHex(tint[i]));
+        // (untinted ones in white: with and without a tint would be two programs)
+        if (tint || (m as THREE.MeshStandardMaterial).vertexColors) mesh.setColorAt(n, color.setHex(tint ? tint[i] : 0xffffff));
       });
       mesh.castShadow = cast;
       mesh.receiveShadow = cast;
