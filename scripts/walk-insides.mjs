@@ -220,7 +220,7 @@ async function walk(w) {
       const point = window.__game.catHolder.position.clone();
       const mesh = (q) => q.mesh.position;
       return { shops: n(g.shopSpots, pos), games: n(g.gamblingSpots, pos), seats: n(g.seats, self), rides: n(g.rideables, (q) => q.boardPoint(point)), packs: n(g.cigPickups, pos), people: n(crowd.tourists, mesh), guards: n(crowd.guards, mesh), stools: n(stools(), self) };
-    }, INSIDES.find((i) => i.id === w.id).bounds);
+    }, w.box ?? INSIDES.find((i) => i.id === w.id).bounds);
   /** Until nothing has loaded or unloaded for a second and a half. */
   const settle = async () => {
     let last = '';
@@ -251,7 +251,8 @@ async function walk(w) {
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
           if (moved > 1 + (13 * (at.t - last.t)) / 1000) bad(`he jumped ${moved.toFixed(1)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
-          if (Math.abs(at.y - last.y) > 0.6) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
+          // (running up a moving stair he may gain more than a step between two looks)
+          if (Math.abs(at.y - last.y) > Math.max(0.6, 0.25 + 0.7 * moved)) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
           still = moved < 0.02 ? still + at.t - last.t : 0;
           if (still > 4000) {
             bad(`stuck at (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) on the way to (${x}, ${z})`);

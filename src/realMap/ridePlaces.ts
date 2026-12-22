@@ -1,5 +1,5 @@
 // Where a cab, a Waymo or an Uber can take Lou on `?map=real` (realRides.ts). Pure, for the tests.
-/** Where the cars take him, by the place's own front on the map (world metres); the car stops at the curb nearest it. */
+/** Where the cars take him, by the place's own front on the map (world metres); the car stops at the curb nearest it, so it lies where a curb on its own side is (none is at a junction). */
 export const RIDE_PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
   { name: 'Town Square', x: -352, z: 5150 },
   { name: 'Welcome to Fabulous Las Vegas sign', x: -7, z: 3664 },
@@ -8,12 +8,12 @@ export const RIDE_PLACES: ReadonlyArray<{ name: string; x: number; z: number }> 
   { name: 'Excalibur', x: -50, z: 1760 },
   { name: 'New York-New York', x: -50, z: 1430 },
   { name: 'MGM Grand', x: 5, z: 1400 },
-  { name: 'Park MGM', x: -52, z: 1130 },
+  { name: 'Park MGM', x: -52, z: 1050 },
   { name: 'The Cosmopolitan', x: -48, z: 610 },
   { name: 'Planet Hollywood', x: 5, z: 640 },
   { name: 'Paris & the Eiffel Tower', x: 5, z: 360 },
   { name: 'Bellagio Fountains', x: -50, z: 350 },
-  { name: 'Caesars Palace', x: -45, z: -60 },
+  { name: 'Caesars Palace', x: -45, z: -150 },
   { name: 'The LINQ & High Roller', x: 0, z: -330 },
   { name: 'The Venetian', x: 109, z: -762 },
   { name: 'Treasure Island', x: 200, z: -1010 },

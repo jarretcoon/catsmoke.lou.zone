@@ -9,9 +9,14 @@ import * as R from '../world/realScale.ts';
 import { buildBase } from '../world/sphere/base.ts';
 import { buildSkin } from '../world/sphere/skin.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
+import { sphereInside } from '../world/sphere/inside/state.ts';
+import { viewer } from '../world/builder';
 import { fineByDay } from './heroSphereDay.ts';
-import { WALK, YARD_REACH, sphereYard } from './heroSphereYard.ts';
+import { YARD_REACH, sphereYard } from './heroSphereYard.ts';
+import { sphereBridge } from './heroSphereBridge.ts';
+import { PATH } from '../world/sphere/bridgePlan.ts';
 import { LOTS, spherePlaza } from './heroSpherePlaza.ts';
+import { ENTRIES, sphereEntries } from './heroSphereEntries.ts';
 import { sphereGrounds } from './heroSphereGrounds.ts';
 import { clearing, lanes, type Lanes } from './laneClear.ts';
 
@@ -22,7 +27,7 @@ const CX = 955.7;
 const CZ = -704;
 
 const REACH = m(SHELL.apronR) + 2;
-const BOUNDS = { minX: WALK[0][0] - 2, maxX: CX + LOTS[0], minZ: Math.min(CZ - REACH, ...WALK.map((p) => p[1] - 6)), maxZ: CZ + LOTS[1] };
+const BOUNDS = { minX: CX + PATH[0][0] - 2, maxX: CX + LOTS[0], minZ: Math.min(CZ - REACH, ...PATH.map((p) => CZ + p[1] - 7)), maxZ: CZ + LOTS[1] };
 
 /** The shared Sphere code makes its materials with `new`; hand every one to the district's scope. */
 function adopt(b: DistrictBuilder, root: THREE.Object3D): void {
@@ -64,16 +69,29 @@ function* build(b: DistrictBuilder, road: Lanes): Generator<string, void, void> 
   fineByDay(skin.mesh.material as THREE.ShaderMaterial);
   adopt(b, b.scene);
   yield 'skin';
-  buildBase(b, CX, CZ, true);
+  buildBase(b, CX, CZ, true, ENTRIES);
   adopt(b, b.root);
+  const core = [...b.colliders];
   // the shared code stands on y = 0; lift it all if the ground here is higher
   for (const o of [...b.scene.children, ...b.root.children]) o.position.y += y0;
   for (const c of b.colliders) {
     c.minY += y0;
     c.topY += y0;
   }
+  // while its inside is there and Lou is on foot, what is solid is worked out round him instead (insideSphere.district.ts)
+  const tops = core.map((c) => [c.minY, c.topY] as const);
+  let hollow = false;
+  b.every(() => {
+    if (hollow === (sphereInside.open && !viewer.car.on)) return;
+    hollow = !hollow;
+    core.forEach((c, i) => ([c.minY, c.topY] = hollow ? [-10000, -10000] : tops[i]));
+  });
   yield 'base';
+  sphereEntries(b, CX, CZ, y0);
+  yield 'entries';
   yield* sphereYard(b, CX, CZ, y0);
+  sphereBridge(b, CX, CZ, y0);
+  yield 'bridge';
   yield* spherePlaza(b, CX, CZ, y0, road.blocks);
   yield* sphereGrounds(b, y0, road.blocks);
 }
@@ -88,7 +106,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 46000, geometryMB: 1.8, canvasMB: 2.1 }, // measured: 45,271 vertices, 1.6 MB, plus the 1024 x 512 title sheet
+    estimate: { vertices: 152000, geometryMB: 4.8, canvasMB: 4 }, // measured: 151,412 vertices, 4.8 MB, with the doors, the grounds and the footbridge
     build: (b) => build(b, road),
   });
   return [ID];
