@@ -16,7 +16,7 @@ const ID = 'hero-venetian';
 const BOUNDS = { minX: 70, maxX: 760, minZ: -1145, maxZ: -565 };
 
 // cream walls and blue-grey glass, as photographed by day; the Palazzo is the warmer tan of the two. At night the floodlights turn both gold.
-const SHAFT: FacadeStyle = { wall: '#d8ccb2', glass: '#3a5878', trim: '#efe8d6', pattern: 'piers', bayW: 4.6, floorH: 3.9, lit: 0.14, light: '#ffd292', rough: 0.55, metal: 0.15 };
+const SHAFT: FacadeStyle = { wall: '#e4d0a8', glass: '#3a5878', trim: '#efe8d6', pattern: 'piers', bayW: 4.6, floorH: 3.9, lit: 0.14, light: '#ffd292', rough: 0.55, metal: 0.15 };
 const PALAZZO: FacadeStyle = { ...SHAFT, wall: '#cdb38a', glass: '#33506e' };
 const CROWN: FacadeStyle = { wall: '#e4dac6', glass: '#2b3f55', trim: '#f4eee0', pattern: 'arch', bayW: 4.6, floorH: 7, lit: 0.3, light: '#ffd292' };
 const PODIUM: FacadeStyle = { wall: '#dccdb0', glass: '#43464a', trim: '#f0e7d2', pattern: 'arch', bayW: 6, floorH: 6.5, lit: 0.18, light: '#ffcf8a' };
@@ -42,7 +42,7 @@ function letters(b: DistrictBuilder, text: string, w: number, h: number, x: numb
     (c, cw, ch) => {
       c.clearRect(0, 0, cw, ch);
       const serif = "700 #px 'Times New Roman', Georgia, serif";
-      if (!stack) words(c, text, cw / 2, ch * 0.55, cw * 0.98, ch, serif, '#6a4a28');
+      if (!stack) words(c, text, cw / 2, ch * 0.55, cw * 0.98, ch, serif, '#452a12');
       else
         [...text].forEach((l, i) => words(c, l, cw / 2, (ch * (i + 0.5)) / text.length, cw, (ch / text.length) * 1.02, serif, '#8a6434'));
     },
@@ -106,12 +106,14 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   warm.shaft.mesh(b);
   s.crown.mesh(b);
   yield 'tower walls';
+  // the fascia that carries the name across the top of the Boulevard end
+  t.stone.add(new THREE.BoxGeometry(1, 7, 31), west.x - 0.5, y0 + 143, west.z);
   t.mesh();
 
   letters(b, 'VENETIAN', 52, 7, 273, y0 + 145 - 10, -753.5, 0, -1, false);
   letters(b, 'VENETIAN', 52, 7, 273, y0 + 145 - 10, -719.5, 0, 1, false);
   // across the top of the Boulevard end, where the real name runs
-  letters(b, 'VENETIAN', 19, 4, west.x - 0.7, y0 + 143, west.z, -1, 0, false); // on the white pavilion's face
+  letters(b, 'VENETIAN', 30, 6.4, west.x - 0.9, y0 + 143, west.z, -1, 0, false);
   down(b, 'PALAZZO', sw, y0 + 196 - 30, 70);
   down(b, 'PALAZZO', north, y0 + 196 - 30, 70);
   yield 'names';
@@ -143,7 +145,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(250, -750); // the block stands level
   b.zone('The Venetian', 80, 420, -930, -570);
   b.zone('The Palazzo', 270, 550, -1140, -930);
-  b.building(317, -735, 184, 147, '#d8ccb2', 'The Venetian');
+  b.building(317, -735, 184, 147, '#e4d0a8', 'The Venetian');
   b.building(437, -1022, 137, 156, '#c99c70', 'The Palazzo');
   b.building(121.5, -733.5, 17, 17, '#9c4a38', 'The Campanile');
   yield* towers(b, y0);
