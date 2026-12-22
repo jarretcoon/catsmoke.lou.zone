@@ -296,10 +296,10 @@ export function buildCategory10(b: WorldBuilder): void {
   b.crowd.tourists.push({ pts: [slant(0, 3), [16, -260.2], [18.5, -268.5], [16, -260.2]], prop: 'yard-drink' });
   b.pickup(30.6, 1.14, -240.55, 3, 'Barrel Top Pack', true);
   b.pickup(x0 + 2, 0.56, -232.4, 3, 'Sofa Table Pack', true);
-  b.light(0xffc48a, 34, 26, 15, 3.6, -239, 0.9);
-  b.light(0xffc48a, 30, 24, 23, 3.5, -249, 0.9);
-  b.light(0xffd2a0, 26, 24, 20, 3.8, -268, 0.9);
-  b.light(0xffc48a, 24, 20, 6, 3.6, -256, 0.9);
+  b.light(0xffc48a, 28, 26, 15, 4.9, -239, 0.9);
+  b.light(0xffc48a, 30, 24, 23, 4.9, -249, 0.9);
+  b.light(0xffd2a0, 26, 24, 20, 4.9, -268, 0.9);
+  b.light(0xffc48a, 18, 20, 8, 4.9, -256, 0.9);
   b.zone('Category 10 • Hurricane Hall', x0, x1, mid, z1);
   b.zone('Category 10 • Hurricane Hall', xn, x1, z0, mid);
 
