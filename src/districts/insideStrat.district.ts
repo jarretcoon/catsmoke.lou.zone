@@ -36,14 +36,15 @@ export function register(all: DistrictRegistry<DistrictBuilder>): string[] {
       const zones = b.zones.length;
       yield* placeOld(b, { name: 'strat-108', turn: UP, parts: [(o) => stratDeck(o, lift, rides), (o) => liftCabin(o, lift, 0, LIFT.door, { half: 2.3, h: 4.35, color: 0x33445c }, { text: 'TO THE CASINO', sub: 'LEVEL 1' }), (o) => liftRide(o, lift, 0, LIFT.door, false)] });
       const deck = b.scene.children.at(-1)!;
-      const names = b.zones.slice(zones).map((z) => ({ z, minX: z.minX, maxX: z.maxX }));
+      const names = b.zones.map((z, i) => ({ z, up: i >= zones, minX: z.minX, maxX: z.maxX }));
       b.every(() => {
         const up = viewer.cam.y > UPSTAIRS || viewer.cat.y > UPSTAIRS;
         deck.visible = up;
         for (const n of names) {
-          // (a zone has no height: downstairs these lie nowhere)
-          n.z.minX = viewer.cat.y > UPSTAIRS ? n.minX : Infinity;
-          n.z.maxX = viewer.cat.y > UPSTAIRS ? n.maxX : -Infinity;
+          // (a zone has no height: the names of the floor he is not on lie nowhere)
+          const here = viewer.cat.y > UPSTAIRS === n.up;
+          n.z.minX = here ? n.minX : Infinity;
+          n.z.maxX = here ? n.maxX : -Infinity;
         }
       });
     } }),

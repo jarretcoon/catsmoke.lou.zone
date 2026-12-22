@@ -25,6 +25,8 @@ export const AXIS = { x: -19.8, z: -11.4 } as const;
 export const WINDOWS = [40, 180] as const;
 const JUMP = 63.7;
 const STAIRS = [50, 60] as const;
+/** Where he can sit on the window ledge, in degrees: the first looks down the Boulevard. */
+const LEDGE = [128, 91.5, 142] as const;
 const CORE = 11;
 /** The lift: its doors' plane and how far in it goes, counted from the axis. */
 export const LIFT = { door: 7.9, back: 5.15, half: 1.6 } as const;
@@ -113,7 +115,7 @@ function showLevel(level: number): void {
 /** The lift's cabin and doors at one end of its way: the doors' plane at z `door`, opening to +z; `wall` is the wall they are in (half its width, its height). */
 export function liftCabin(b: WorldBuilder, lift: Lift, cx: number, door: number, wall: { half: number; h: number; color: number }, sign: { text: string; sub: string }): void {
   const k = new Kit();
-  const steel = vcMat(0.28, 0.75);
+  const steel = vcMat(0.45, 0.12);
   const back = door - (LIFT.door - LIFT.back);
   const mid = (door + back) / 2;
   const deep = door - back;
@@ -121,10 +123,11 @@ export function liftCabin(b: WorldBuilder, lift: Lift, cx: number, door: number,
   // the cabin: steel, a dark mirror and a rail at the back, light from the ceiling
   k.box(vcMat(0.5), 0x2a2e34, cx, 0.03, mid, W, 0.04, deep);
   for (const s of [-1, 1]) {
-    k.box(steel, 0xa8aeb4, cx + s * (W / 2 + 0.05), H / 2, mid, 0.1, H, deep);
+    k.box(steel, 0xd6dade, cx + s * (W / 2 + 0.05), H / 2, mid, 0.1, H, deep);
+    k.box(glowMat(), 0xfff2d8, cx + s * (W / 2 - 0.005), H - 0.12, mid, 0.02, 0.06, deep - 0.3);
     k.box(steel, 0x7c8288, cx + s * (W / 2 - 0.01), 1.25, mid, 0.04, 0.06, deep - 0.3);
   }
-  k.box(steel, 0xa8aeb4, cx, H / 2, back - 0.05, W + 0.2, H, 0.1);
+  k.box(steel, 0xd6dade, cx, H / 2, back - 0.05, W + 0.2, H, 0.1);
   k.box(vcMat(0.08, 0.9), 0x5c6c7c, cx, 1.6, back + 0.012, W - 0.5, 1.7, 0.02);
   k.box(steel, 0x7c8288, cx, 0.68, back + 0.08, W - 0.4, 0.06, 0.05);
   k.box(vcMat(0.6), 0xdfe4e8, cx, H + 0.04, mid, W + 0.2, 0.08, deep);
@@ -142,6 +145,8 @@ export function liftCabin(b: WorldBuilder, lift: Lift, cx: number, door: number,
   b.collider(cx - W / 2, cx + W / 2, back - 0.2, back, 0, H, true);
   k.box(face, wall.color, cx, (wall.h + DOOR_H) / 2, door - 0.12, DOOR_W, wall.h - DOOR_H, 0.24);
   k.box(steel, 0xc4c9ce, cx, DOOR_H + 0.06, door + 0.02, DOOR_W + 0.22, 0.12, 0.12);
+  // (its own light: the doors shut the hall's out)
+  b.light(0xfff0d8, 7, 6, cx, H - 0.35, mid, 0.6);
   // the button by the doors, and the name over them
   k.box(steel, 0xb8bec4, cx + DOOR_W / 2 + 0.42, 1.05, door + 0.01, 0.16, 0.3, 0.03);
   k.cyl(glowMat(), 0xffc850, cx + DOOR_W / 2 + 0.42, 1.05, door + 0.03, 0.035, 0.035, 0.02, 10, 0, Math.PI / 2);
@@ -204,8 +209,8 @@ export function liftRide(b: WorldBuilder, lift: Lift, cx: number, door: number, 
     label: up ? 'the lift to Level 108' : 'the lift to the casino',
     boardRadius: 2.7,
     boardPoint: (o) => o.set(cx, 0, door - 0.4),
-    seat: (o) => o.set(cx + 0.75, y() + 0.05, door - 0.95),
-    yaw: () => 0.25,
+    seat: (o) => o.set(cx + 0.35, y() + 0.05, door - 1),
+    yaw: () => 0.15,
     exitPoint: (o) => o.set(cx, y() + 0.05, door + 1.1),
     canBoard: () => ({ ok: lift.t < 0 }),
     canExit: () => (lift.t > 0.7 ? { ok: false, reason: 'Not between floors. The doors open by themselves.' } : { ok: true }),
@@ -221,7 +226,7 @@ export function liftRide(b: WorldBuilder, lift: Lift, cx: number, door: number, 
     ridingPrompt: up ? 'Going up. The deck is 863 feet over the Boulevard.' : 'Going down to the casino.',
     status: () => `Level ${lift.level}`,
     // from the back corner of the cabin, over his shoulder to the doors and the number over them
-    view: (): RideView => ({ yaw: Math.PI + 0.8, pitch: 0.08, dist: 1.9, free: true, rigid: true, fov: 66 }),
+    view: (): RideView => ({ yaw: Math.PI - 0.42, pitch: 0.04, dist: 1.6, free: true, rigid: true, fov: 74 }),
   };
   b.rideables.push(r);
 }
@@ -236,7 +241,7 @@ export const makeRides = (): Rides => ({ car: 0 });
 /** The Big Shot's car at rest, over the deck's floor, and its ring. */
 const CAR = { y: 22.6, r: 3.4 } as const;
 /** What the car does: [seconds, metres over its rest]. Up at 45 miles an hour, then up and down on the air until it is still. */
-const SHOT: ReadonlyArray<readonly [number, number]> = [[0, 0], [3, 0], [5.3, 49], [7.3, 11], [8.9, 33], [10.4, 7], [11.7, 20], [13, 4], [14.2, 11], [15.6, 0], [16.6, 0]];
+const SHOT: ReadonlyArray<readonly [number, number]> = [[0, 0], [3, 0], [5.3, 43.9], [7.3, 11], [8.9, 30], [10.4, 7], [11.7, 20], [13, 4], [14.2, 11], [15.6, 0], [16.6, 0]];
 const shotAt = (t: number): number => {
   for (let i = 1; i < SHOT.length; i++) {
     const [t0, h0] = SHOT[i - 1];
@@ -455,6 +460,30 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     }
   }
 
+  // ---- places on the ledge itself: he sits against the glass and looks straight down
+  for (const a of LEDGE) {
+    const seat = at(a, 23.45);
+    b.rideables.push({
+      id: `strat-ledge-${a}`,
+      kind: 'seat',
+      casual: true,
+      pose: 'sit',
+      getUpOnMove: true,
+      label: 'the window ledge',
+      boardRadius: 1.5,
+      boardPoint: (o) => o.set(at(a, 22.5)[0], 0, at(a, 22.5)[1]),
+      seat: (o) => o.set(seat[0], 0.4, seat[1]),
+      yaw: () => out(a),
+      exitPoint: (o) => o.set(at(a, 22.3)[0], 0.05, at(a, 22.3)[1]),
+      canBoard: () => ({ ok: true }),
+      boardPrompt: 'Press [G] to sit on the window ledge and look down',
+      ridingPrompt: 'The Boulevard, 863 feet under his paws.',
+      boardMessage: 'Do not look down. He looks down.',
+      stateText: 'Looking Down',
+      view: (): RideView => ({ yaw: out(a) + Math.PI, pitch: 0.52, dist: 2.3, free: true, fov: 70 }),
+    });
+  }
+
   // ---- signs
   const jumpSign = f.sheet.add(384, 96, (ctx, w, h) => {
     ctx.fillStyle = '#12263c';
@@ -492,6 +521,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     const sill = vcDouble(0.6, 0.1);
     lathe(k, sill, 0x24282e, [[glassR(0) - 0.62, 0], [glassR(0) - 0.62, 0.32], [glassR(0.32) - 0.02, 0.34]], A0, A1);
     lathe(k, glowDouble(), 0xd9c9a0, [[glassR(3.25) - 0.1, 3.27], [22.7, TOP]], A0, A1);
+    for (const a of LEDGE) k.at(...three(a, 23.5), out(a), () => k.box(vcMat(0.75), 0x1f8a94, 0, 0.37, 0, 1.5, 0.06, 0.56));
     for (const y of [1.3, 3.2]) lathe(k, vcDouble(0.5, 0.4), 0x5c6064, [[glassR(y) - 0.16, y], [glassR(y) - 0.02, y], [glassR(y + 0.1) - 0.02, y + 0.1], [glassR(y + 0.1) - 0.16, y + 0.1], [glassR(y) - 0.16, y]], A0, A1);
     for (let a = A0; a <= A1 + 0.1; a += 3.5) {
       if (Math.abs(a - JUMP) < 2.4) continue;
@@ -523,7 +553,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     k.box(vcMat(0.7), 0x33445c, -17.5, TOP / 2, -0.12, 13.4, TOP, 0.24);
     k.at(...three(A0, 17.4), out(A0), () => k.box(vcMat(0.7), 0x33445c, 0.12, TOP / 2, 0, 0.24, TOP, 13.4));
     // ---- hanging lamps: flat black hoops with small lights, over the walk
-    for (const a of [70, 92, 113, 120, 150, 172]) {
+    for (const a of [82, 101, 120, 150, 172]) {
       const [x, z] = at(a, 18.6);
       const hoop = new THREE.CylinderGeometry(0.95, 0.95, 0.14, 28, 1, true);
       k.add(hoop, vcDouble(0.5, 0.4), 0x1a1c20, x, TOP - 0.3, z);
@@ -649,8 +679,9 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     label: 'the Big Shot',
     boardRadius: 2,
     boardPoint: (o) => o.set(at(gate, 12.4)[0], 0, at(gate, 12.4)[1]),
-    seat: (o) => o.set(at(113, CAR.r + 0.12)[0], CAR.y + rides.car + 0.55, at(113, CAR.r + 0.12)[1]),
-    yaw: () => out(113),
+    // the end seat of the side that looks east, so that nothing stands between him, the camera and the whole of the Strip behind him
+    seat: (o) => o.set(at(23, CAR.r + 0.12)[0] + Math.cos(out(23)) * 1.575, CAR.y + rides.car + 0.55, at(23, CAR.r + 0.12)[1] - Math.sin(out(23)) * 1.575),
+    yaw: () => out(23),
     exitPoint: (o) => o.set(at(gate, 12.9)[0], 0.05, at(gate, 12.9)[1]),
     canBoard: () => ({ ok: true }),
     canExit: () => (s > 2.6 ? { ok: false, reason: 'The bar stays down until it stops.' } : { ok: true }),
@@ -666,7 +697,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     boardPrompt: 'Press [G] to ride the Big Shot (up the mast at 45 miles an hour)',
     ridingPrompt: 'The Big Shot: the highest seat in Las Vegas.',
     status: () => (s < 3 ? `Going up in ${Math.max(1, Math.ceil(3 - s))}` : `${Math.round((HIGH + CAR.y + rides.car) * 3.2808)} feet up`),
-    view: () => ({ yaw: out(113) + Math.PI - 0.75, pitch: 0.28, dist: 5.2, free: true, rigid: true, fov: 70 }),
+    view: () => ({ yaw: out(23) + Math.PI - 1.4, pitch: 0.16, dist: 3.4, free: true, rigid: true, fov: 70 }),
   };
   b.rideables.push(shot);
   b.every((dt) => {
