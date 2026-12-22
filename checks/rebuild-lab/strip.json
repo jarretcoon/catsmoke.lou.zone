@@ -1,8 +1,8 @@
 {
-  "_note": "The real Strip blocks (src/districts/stripBlocks.district.ts) for scripts/rebuild-lab.mjs --flag=strip: world metres (x east, y up, z south); the Welcome sign is at (-8, 3644).",
+  "_note": "The real Strip blocks (src/districts/strip.district.ts) for scripts/rebuild-lab.mjs --flag=strip: world metres (x east, y up, z south); the Welcome sign is at (-8, 3644).",
   "views": [
-    {"id":"sn-from-sign","time":"day","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
-    {"id":"sn-from-sign-night","time":"night","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
+    {"id":"sn-from-sign","time":"day","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
+    {"id":"sn-from-sign-night","time":"night","at":[-8,2.6,3674],"look":[-9,9,3600],"fov":55},
     {"id":"sn-sign-north","time":"day","at":[-14,2.4,3590],"look":[-200,55,2200],"fov":60},
     {"id":"sn-sign-north-night","time":"night","at":[-14,2.4,3590],"look":[-200,55,2200],"fov":60},
     {"id":"sn-sign-north-tele","time":"day","at":[-14,2.4,3590],"look":[-230,50,2200],"fov":34},

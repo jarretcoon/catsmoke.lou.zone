@@ -4,6 +4,7 @@ import type { ClipName } from './catMotion';
 import { GOALS } from './goals';
 import { legendGoals, legendUnlocked, nextLegendGoal } from './legend';
 import type { MapFeature, MapMarker } from './minimap';
+import { isRealMap } from './realMap/places.ts';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
 import { type CatPin, StripMap } from './phoneMap';
@@ -69,7 +70,7 @@ interface Saved {
   read: Record<string, number>;
 }
 
-const APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
+const ALL_APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
   { id: 'map', label: 'Map', icon: '🗺️', key: '1' },
   { id: 'goals', label: 'Goals', icon: '🏆', key: '2' },
   { id: 'camera', label: 'Camera', icon: '📷', key: '3' },
@@ -77,6 +78,8 @@ const APPS: Array<{ id: AppId; label: string; icon: string; key: string }> = [
   { id: 'messages', label: 'Messages', icon: '💬', key: '5' },
   { id: 'settings', label: 'Settings', icon: '⚙️', key: '6' },
 ];
+// `?map=real` has no drawn map yet, so the phone offers none (the other apps close up and are numbered in order)
+const APPS = typeof location !== 'undefined' && isRealMap(location.search) ? ALL_APPS.filter((a) => a.id !== 'map').map((a, i) => ({ ...a, key: String(i + 1) })) : ALL_APPS;
 const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings' };
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
@@ -458,7 +461,8 @@ export class Phone {
     }
     if (this.current === 'home' && /^Digit[1-6]$/.test(e.code)) {
       e.stopPropagation();
-      return this.show(APPS[Number(e.code.slice(5)) - 1].id);
+      const app = APPS[Number(e.code.slice(5)) - 1];
+      return app ? this.show(app.id) : undefined;
     }
     if (this.current === 'map' && this.map) {
       const step = 60;
