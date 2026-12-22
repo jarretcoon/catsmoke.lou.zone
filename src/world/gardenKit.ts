@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { WorldBuilder } from './builder';
+import { viewer, type WorldBuilder } from './builder';
 import { Kit, vcMat } from './interiorKit';
 import { palmPieces } from './props';
 import { Merger } from './southKit';
@@ -400,4 +400,15 @@ function froth(): THREE.CanvasTexture {
       c.fill();
     }
   }));
+}
+
+/** Draws this district's part of the world only while the camera is within the box: a place that nothing outside it can see costs nothing out there. */
+export function seenFrom(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, top: number): void {
+  const scene = b.scene;
+  b.every(() => {
+    const c = viewer.cam;
+    const v = c.x > x0 && c.x < x1 && c.z > z0 && c.z < z1 && c.y < top;
+    b.root.visible = v;
+    scene.visible = v;
+  });
 }

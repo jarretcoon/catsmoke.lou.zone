@@ -188,8 +188,19 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
 export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569.35, -1382.9] }), [
   [52.45, 78.2, -496.4, -485.8, -0.3, 10.9],
   [77.3, 100.3, -497.7, -422.3, -0.3, 10.9],
-  [84.4, 92.6, -422.4, -415.7, -0.3, 5.8],
+  [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
+  [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+]);
+
+/**
+ * The Lake of Dreams, in the world's own numbers but one step up: the bar in the house on its east shore, the terrace before it (the old wall over it goes
+ * too, to under the roof), and the side of the mountain that the falls and the woods stand in the place of.
+ */
+export const WYNN_LAKE = row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0, 0], y: 0.3 }), [
+  [531.4, 567.94, -1284.1, -1262, -0.6, 7.4],
+  [514, 531.5, -1283.6, -1262.3, -0.6, 16.6],
+  [469.6, 500, -1306, -1240, -0.1, 45],
 ]);
 
 /** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
@@ -337,6 +348,7 @@ export const INSIDES: readonly InsideRow[] = [
   FORUM_SHOPS,
   VENETIAN,
   WYNN,
+  WYNN_LAKE,
   PALAZZO,
   ENCORE,
   HARRAHS,

@@ -8,7 +8,11 @@ import type { WorldBuilder } from '../world/builder';
 import { gold, Kit } from '../world/grandInteriors';
 import { basic, mat, neonSign } from '../world/props';
 import { buildWynnWalkIn } from '../world/wynnInterior';
-import { alcove, kickTo } from './insideNorthKit.ts';
+import { lakeWay, parasolCarpet } from '../world/wynnLake';
+import { hall, kickTo } from './insideNorthKit.ts';
+
+const WAY = 'Wynn Casino • The way to the lake';
+const wayLook = () => ({ floor: parasolCarpet(), wall: 0xead8b4, ceiling: 0xf6ead0, lamp: 0xffd8a8 });
 
 /**
  * The doors lie 100 m from the Boulevard, round the bend of the drive. A bronze slab with the name in lights stands at the corner of the south wing, where the
@@ -33,9 +37,12 @@ function signs(b: WorldBuilder): void {
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, WYNN, [
     buildWynnWalkIn,
-    // the old map's door to Sands Avenue: deep inside the real building
-    (b) => alcove(b, { name: 'Wynn Casino • The flower room', side: 'south', at: -423, mid: 88.5, width: 6, floor: mat(0xefe4cf, 0.25), wall: 0xead8b4, ceiling: 0xf6ead0, flowers: 0xe0315a }),
+    // the old map's door to Sands Avenue: deep inside the real building, and the way to the bar and the terrace on the lake (insideWynnLake.district.ts)
+    (b) => hall(b, { name: WAY, x0: 84.2, x1: 92.8, z0: -422.4, z1: -390.4, h: 5.4, open: ['north', 'south'], ...wayLook() }),
+    (b) => hall(b, { name: WAY, x0: 84.2, x1: 92.8, z0: -390.4, z1: -382.2, h: 5.4, open: ['north', 'west'], ...wayLook() }),
+    (b) => hall(b, { name: WAY, x0: 51.09, x1: 84.2, z0: -390.4, z1: -382.2, h: 5.4, open: ['west', 'east'], ...wayLook() }),
+    lakeWay,
     signs,
     kickTo(47, -491),
-  ], { vertices: 170000, geometryMB: 11, canvasMB: 40 });
+  ], { vertices: 185000, geometryMB: 12, canvasMB: 40 });
 }

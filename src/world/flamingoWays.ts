@@ -55,7 +55,7 @@ export function casinoWay(b: WorldBuilder): void {
   f.draw((k) => frames(k, [77.5, 80.4, 99.5, 102.6, 112], z0 + 0.45, 1));
   f.draw((k) => frames(k, [60, 73.4, 84, 95, 108], z1 - 0.45, -1));
   for (const [x, z] of [[56, z1 - 1], [103.9, z0 + 1], [118.6, z0 + 1.1], [118.6, z1 - 1.1], [47.4, z0 + 1.2]] as const) {
-    f.draw((k) => pottedPalm(k, x, z, 2.6, Math.round(x)));
+    f.draw((k) => pottedPalm(k, x, z, 2.6));
     b.collider(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, 1.6, true);
   }
   f.draw((k) => k.box(glowMat(), 0xff8ab8, 84, 5.02, z1 - 0.46, 66, 0.06, 0.05));

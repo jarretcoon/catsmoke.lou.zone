@@ -126,6 +126,10 @@ cross.push(
   // the two wooden bridges in the Flamingo's garden (src/world/flamingoGarden.ts)
   [108.2, -213.4, 108.2, -203.6, 1.5, 0.05],
   [120, -186.8, 120, -180.6, 1.5, 0.05],
+  // the terrace over the Wynn's lake and the walk along its shore (src/world/wynnLake.ts)
+  [521.1, -1276.5, 531, -1276.5, 7.2, 0.1],
+  [521.1, -1269.4, 531, -1269.4, 7.2, 0.1],
+  [516.4, -1263.4, 510.4, -1244.4, 1.2, 0.1],
 );
 const water = JSON.stringify({ bodies, cross });
 writeFileSync('public/realwater.json', water);

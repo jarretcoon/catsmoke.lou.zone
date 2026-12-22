@@ -155,6 +155,19 @@ Object.assign(CATALOGS, {
       keep('saf-key', 'Old Brass Room Key', 'From when the doors had keys. Collectible.', 9),
     ],
   },
+  // ---------------------------------------------------------------- the Wynn's bar on the lake
+  'wynn-bar-parasol': {
+    title: 'Bar Parasol',
+    sub: 'By the Lake of Dreams • Wynn Las Vegas',
+    greeting: 'Sit where you can see the falls.',
+    bye: 'Mind the frog',
+    items: [
+      drink('wbp-frog', 'The Singing Frog', 'Green chartreuse, lime, a mint leaf for a hat. 🍹 for 2 min.', 26, 120, {}, 'NEW'),
+      drink('wbp-champagne', 'Champagne by the Lake', '🍹 for 90 s and Swag points for the view.', 30, 90, { degen: [8, 'Lakeside'] }),
+      drink('wbp-dream', 'Lake Water (no booze)', 'Blueberry, tonic, a violet. 🍹 for 45 s.', 14, 45),
+      food('wbp-olives', 'Warm Olives', 'Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🫒'),
+    ],
+  },
   // ---------------------------------------------------------------- the hall to the Flamingo's garden
   'flamingo-gifts': {
     title: 'Flamingo Gifts',

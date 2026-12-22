@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import { ducks, flock, koi, statue } from './flamingoBirds';
-import { RED_ROCK, boulder, bush, edging, falls, flagMat, flat, inRing, lawnMat, palms, ponds, ribbon, stoneMat, toRing, type Pt } from './gardenKit';
+import { RED_ROCK, boulder, bush, edging, falls, flagMat, flat, inRing, lawnMat, palms, ponds, ribbon, seenFrom, stoneMat, toRing, type Pt } from './gardenKit';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, type Person } from './interiorKit';
 import { bench, planter } from './props';
 import { canvasTex, fitText } from './themedKit';
@@ -346,4 +346,6 @@ export function gardenLife(b: WorldBuilder): void {
   );
   b.light(0xffd9a8, 8, 13, 121, 3.2, -190, 0);
   b.zone('Flamingo Wildlife Habitat', 103.6, 172, -229, -150.9);
+  // seen from in here, from the end of the casino's hall, and its gate from the Promenade; from nowhere else
+  seenFrom(b, 40, 240, -330, -105, 70);
 }
