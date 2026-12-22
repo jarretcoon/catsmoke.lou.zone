@@ -1806,6 +1806,7 @@ function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
+  if (riding?.byF) return toggleRide();
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -1815,6 +1816,7 @@ function triggerInteract(): void {
   if (restaurants.interact(catHolder.position)) return;
   const { shop, game } = pickInteract();
   if (shop) {
+    if (shop.kind === 'talk') return showToast(shop.say?.() ?? shop.label, 4600);
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
@@ -1843,6 +1845,8 @@ function triggerInteract(): void {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
   }
+  const theatre = nearestRideable(true);
+  if (theatre?.byF) return takeSeat(theatre);
   showToast('Find a slot bank or table inside a casino, ABC Stores (Miracle Mile), the Forum Shops boutique, or a bar.');
 }
 
@@ -2365,7 +2369,13 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  // a moving stair carries him along on top of his own steps (0 anywhere else)
+  const { x: beltX, z: beltZ } = viewer.belt;
+  catVelocity.x += beltX;
+  catVelocity.z += beltZ;
   const floorY = moveCat(pos, catVelocity, dt, world.colliders, playerGround());
+  if (catVelocity.x) catVelocity.x -= beltX;
+  if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2576,7 +2586,7 @@ function describeNow(): string {
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
   if (shop) {
-    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
       : shop.kind === 'abc'
         ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'

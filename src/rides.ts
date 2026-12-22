@@ -44,6 +44,8 @@ export interface Rideable {
    * or a car to steal wins over it, and it doesn't count as a ride (no bus bell, no "Boarded").
    */
   casual?: boolean;
+  /** A seat for a show: [F] takes it (and gives it up), as well as [G]. */
+  byF?: boolean;
   /** How Lou sits: on his haunches, or stretched out on his side (a lounger). */
   pose?: 'sit' | 'lounge';
   /** Walking off, or jumping, stands him up (once the keys he boarded with are let go). */

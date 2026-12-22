@@ -841,7 +841,7 @@ function auraPlinth(root: THREE.Group): void {
   for (const a of [0.8, 2.37, 3.94, 5.5]) root.add(cyl(0.11, 0.11, 0.02, grille, Math.cos(a) * 0.78, 0.275, Math.sin(a) * 0.78, 14));
 }
 
-function auraRobot(parent: THREE.Group, x: number, z: number, yaw: number, phase: number): Robot {
+export function auraRobot(parent: THREE.Group, x: number, z: number, yaw: number, phase: number): Robot {
   // The real Aura: a silver-white humanoid, grey skin on the head and a round speaker in the chest, knees that glow cyan, shoulders on exposed struts
   const white = mat(0xe9edf2, 0.24, 0.1);
   const silver = mat(0xb9c0cb, 0.3, 0.55);

@@ -66,7 +66,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'linq', lou: [-37.5, -322], face: 1.9, car: [-33.5, -323] },
   { id: 'harrahs', lou: [-29, -418], face: 1.97, car: [-25, -419] },
   { id: 'guitar', lou: [87.5, -708], face: -1.44, car: [90.5, -711] },
-  { id: 'sphere', lou: [712.5, -557], face: 2.11, car: [715.5, -554] },
+  { id: 'sphere', lou: [1030, -570], face: -2.63, car: [1034, -567] },
   { id: 'venetian', lou: [109, -762], face: 1.86, car: [112, -759] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [263.7, -992] },
   { id: 'wynn', lou: [357, -1223], face: 1.82, car: [352.7, -1223] },

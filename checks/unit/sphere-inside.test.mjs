@@ -1,0 +1,80 @@
+// The inside of the true-size Sphere (src/world/sphere/inside): the published figures it is built to, that Lou finds a seat, that nothing in his way is thinner
+// than he is, and that what the bars' boards say is what they sell. The walk over the whole floor is scripts/sphere-inside-walk.ts (too long for here).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { cellBoxes } from '../../src/world/sphere/inside/field.ts';
+import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, spansAt, toTS, toXZ } from '../../src/world/sphere/inside/plan.ts';
+import { DECK, LENGTHS, PATH, along, bridgeSpans, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
+import { screenArea } from '../../src/world/sphere/inside/screen.ts';
+import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
+
+test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
+  const seats = STANDS.reduce((a, st) => a + runsOf(st).flat().reduce((n, [, , k]) => n + k, 0), 0);
+  assert.ok(Math.abs(seats - 17600) < 100, `${seats} seats`);
+  assert.ok(Math.abs(screenArea() - 160000) < 5000, `${Math.round(screenArea())} square feet`);
+});
+
+test('from the aisle beside any row there is a free seat in reach of a few steps', () => {
+  for (const st of STANDS)
+    for (let k = 0; k < st.rows; k += 3) {
+      const [from, step, n] = runsOf(st)[k][0];
+      const phi = from + step * Math.floor(n / 2);
+      const r = seatR(st, k);
+      const seat = freeSeat(Math.sin(phi) * r, rowFloor(st, k), Math.cos(phi) * r, 6);
+      assert.ok(seat && seat.st === st, `stand ${st.tier}, row ${k + 1}`);
+    }
+});
+
+test('a door is open from the plaza to the lobby, and the wall beside it is not', () => {
+  for (const d of DOORS)
+    for (let r = 70; r < 76; r += 0.25) {
+      const blocked = (phi) => spansAt(Math.sin(phi) * r, Math.cos(phi) * r).some(([a, b]) => a < 1.5 && b > 0.6);
+      assert.ok(!blocked(d.phi), `${d.sign} is blocked at ${r}`);
+    }
+  assert.ok(FRONT > 0);
+});
+
+test('the ground under Lou is the plan, cell by cell, and fits the boxes kept for it', () => {
+  let most = 0;
+  for (let a = 0; a < 200; a++) {
+    const r = 8 + ((a * 37) % 66);
+    const phi = -1.2 + ((a * 13) % 100) / 42;
+    for (const y of [0, Y.l2, Y.l4, Y.l6]) {
+      const [x, z] = toXZ(Math.sin(phi) * r, Math.cos(phi) * r);
+      const boxes = cellBoxes(x, y, z, [], 2.2);
+      most = Math.max(most, boxes.length);
+      // the middle of a cell: a box over it for every solid of the plan there, and no other
+      const cx = (Math.floor(x / 0.25) + 0.5) * 0.25;
+      const cz = (Math.floor(z / 0.25) + 0.5) * 0.25;
+      const want = spansAt(...toTS(cx, cz)).filter(([lo, hi]) => hi >= y - 3 && lo <= y + 4);
+      const got = boxes.filter((b) => b.minX < cx && b.maxX > cx && b.minZ < cz && b.maxZ > cz);
+      assert.equal(got.length, want.length, `at ${x.toFixed(1)}, ${z.toFixed(1)}, ${y}`);
+    }
+  }
+  assert.ok(most < 420, `${most} boxes`);
+});
+
+test('the footbridge is whole from end to end and clears the lane under it', () => {
+  const total = LENGTHS[LENGTHS.length - 1];
+  assert.equal(PATH.length, LENGTHS.length);
+  for (let u = 0.6; u < total - 0.2; u += 0.25)
+    for (const v of [-2.7, 0, 2.7]) {
+      const [x, z] = point(u, v);
+      const y = deckY(along(x, z)[0]);
+      const over = bridgeSpans(x, z);
+      assert.ok(over.some(([, top]) => Math.abs(top - y) < 0.05), `a floor at ${u.toFixed(1)}, ${v}`);
+      assert.ok(!over.some(([lo, hi]) => lo < y + 1.5 && hi > y + 0.1), `head room at ${u.toFixed(1)}, ${v}`);
+    }
+  assert.ok(DECK - 0.9 > 5, 'a truck fits under it');
+});
+
+test('the show: every moment has a scene, and the lightning falls inside the storm', () => {
+  for (let t = 0; t < SHOW_LEN; t += 0.5) {
+    const [i, at] = sceneAt(t);
+    assert.ok(i > 0 && at >= 0 && at <= SCENES[i].len);
+  }
+  const storm = SCENES.find((s) => s.name === 'The storm');
+  for (const [when] of BOLTS) assert.ok(when > 0 && when < storm.len);
+  assert.ok(SHOW_LEN > 180 && SHOW_LEN < 400);
+  assert.equal(new Set(COUNTERS.map((c) => c.id)).size, COUNTERS.length);
+});

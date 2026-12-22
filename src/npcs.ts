@@ -13,6 +13,8 @@ export type PerformerKind = 'elvis' | 'showgirl' | 'slapper' | 'robot' | 'statue
 export interface TouristRoute {
   pts: Array<[number, number]>;
   prop: TouristProp;
+  /** The floor they walk on, when it is not the street's. */
+  y?: number;
 }
 export interface PerformerSpot {
   kind: PerformerKind;
@@ -1038,7 +1040,7 @@ export function* peopleSteps(config: CrowdConfig, out: PeopleSet, add: (g: THREE
   for (const [k, r] of config.tourists.entries()) {
     const idx = first + k;
     const built = buildHuman(idx + 3, 'tourist', r.prop);
-    const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, 0, z));
+    const waypoints = r.pts.map(([x, z]) => new THREE.Vector3(x, r.y ?? 0, z));
     built.group.position.copy(waypoints[0]);
     add(built.group);
     out.tourists.push({
@@ -1628,7 +1630,7 @@ export class StripCrowdSystem {
           t.rightArm.rotation.set(-0.3, 0, -0.07);
           t.rightFore.rotation.x = -1.05;
         }
-        t.mesh.position.y = 0;
+        t.mesh.position.y = target.y;
       }
     }
 
