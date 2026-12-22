@@ -10,10 +10,17 @@ const SERIF = "700 #px Georgia, 'Times New Roman', serif";
 export const HOUSE = ['S', '\u039b', 'H', '\u039b', 'R', '\u039b'];
 
 /** The canopy's edge, clockwise from its north tip. The side facing the Boulevard runs from the south tip back to the north one. */
-const OVAL: ReadonlyArray<Pt> = [
+const CORNERS: ReadonlyArray<Pt> = [
   [1330, -3043], [1333, -3045.8], [1342, -3046.5], [1353, -3044], [1363, -3037], [1370.5, -3028], [1374, -3019], [1373.3, -3010],
   [1369, -3002.5], [1362.5, -2997.5], [1356, -2995.8], [1350, -3000.3], [1343.3, -3006.3], [1337, -3014], [1333, -3021.7], [1330.3, -3032.5],
 ];
+/** The same edge as a smooth line, still pointed at both tips. */
+const OVAL: ReadonlyArray<Pt> = [CORNERS.slice(0, 11), [...CORNERS.slice(10), CORNERS[0]]].flatMap((side) =>
+  new THREE.CatmullRomCurve3(side.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, 'centripetal')
+    .getPoints((side.length - 1) * 3)
+    .slice(0, -1)
+    .map((v): Pt => [v.x, v.z]),
+);
 /** The casino's curved entrance wall under it, south to north. */
 export const ENTRANCE_WALL: ReadonlyArray<Pt> = [
   [1358.5, -2991.7], [1364, -3000], [1367.5, -3010], [1368, -3020], [1365, -3029], [1360, -3036], [1352, -3041], [1345, -3043],
@@ -188,10 +195,10 @@ function eye(b: DistrictBuilder, y0: number): void {
       if (r > 3.6) continue;
       const len = 1 + b.rand() * 1.1 + (1 - r / 3.6) * 0.9;
       const top = UNDER - 0.5 - b.rand() * 0.5;
-      drops.add(new THREE.CylinderGeometry(0.17, 0.17, len, 6), ex + x, y0 + top - len / 2, ez + z);
+      drops.add(new THREE.CylinderGeometry(0.11, 0.11, len, 6), ex + x, y0 + top - len / 2, ez + z);
       rods.add(new THREE.CylinderGeometry(0.03, 0.03, UNDER - top, 3, 1, true), ex + x, y0 + (UNDER + top) / 2, ez + z);
     }
-  const glass = glowing(b, 0xf2f8ff, 0xdff4ff, 0.95, 0.35);
+  const glass = glowing(b, 0xf2f8ff, 0xdff4ff, 0.55, 0.2);
   drops.mesh(b, glass);
   rods.mesh(b, solid(b, 0xb9bcc0, 0.35, 0.7));
 
@@ -251,7 +258,18 @@ function wall(b: DistrictBuilder, y0: number): void {
     return segs[segs.length - 1].c;
   };
   const line = (out: number) => Array.from({ length: 41 }, (_, k) => at((k / 40) * total, out));
-  b.add(new THREE.Mesh(band(line(0.3), y0, y0 + UNDER, 1, false), glowing(b, 0xd9d6d0, 0x3f7bff, 0.4)));
+  const wash = canvasTexture(b, 16, 128, (c) => {
+    const g = c.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#10142a');
+    g.addColorStop(0.55, '#24356e');
+    g.addColorStop(1, '#5f8dff');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 16, 128);
+  });
+  wash.wrapS = THREE.RepeatWrapping;
+  const pale = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ color: 0xd9d6d0, roughness: 0.7, emissive: 0xffffff, emissiveMap: wash, emissiveIntensity: 0 })));
+  b.nightGlow(pale, 0, 0.7);
+  b.add(new THREE.Mesh(band(line(0.3), y0, y0 + UNDER, 8, false), pale));
   const lattice = new Pile();
   for (let s = 0; s < total; s += 3.6)
     for (const [from, to] of [[0, 1], [1, 0]]) {
@@ -302,7 +320,7 @@ export function canopy(b: DistrictBuilder, y0: number): void {
         if (Math.hypot((p.x + q.x) / 2 - EYE[0], (p.z + q.z) / 2 - EYE[1]) > 5.2) beams.bar(p, q, 0.3, 4);
       }
     }
-  beams.mesh(b, glowing(b, 0x9c6f2e, 0xd8902f, 0.3), true);
+  beams.mesh(b, glowing(b, 0x8a5e28, 0xb4721f, 0.28), true);
   b.add(new THREE.Mesh(band(grown(1.004), y0 + UNDER - 0.45, y0 + LIP, 1, true), glowing(b, 0x6f5432, 0x8a5a20, 0.35)));
   b.add(new THREE.Mesh(band(grown(1.008), y0 + UNDER - 0.45, y0 + UNDER - 0.15, 1, true), glowing(b, 0xf0d08a, 0xffc766, 0.95, 0.1)));
   fascia(b, y0);
@@ -342,31 +360,27 @@ function stone(w: number, h: number, d: number): THREE.BufferGeometry {
   return g;
 }
 
-/** The house S: two curls joined, a double line studded with bulbs. The groove is painted in `hole`, or cut right through. */
-function crest(c: CanvasRenderingContext2D, x: number, y: number, k: number, gold: string, hole: string | null): void {
-  const stroke = (width: number, colour: string) => {
-    c.strokeStyle = colour;
-    c.lineWidth = k * width;
-    c.beginPath();
-    c.moveTo(x + 0.08 * k, y - 0.23 * k);
-    const to = (a: number, d: number, e: number, f: number, g: number, i: number) => c.bezierCurveTo(x + a * k, y + d * k, x + e * k, y + f * k, x + g * k, y + i * k);
-    to(0.17, -0.21, 0.23, -0.29, 0.2, -0.37);
-    to(0.14, -0.51, -0.13, -0.52, -0.21, -0.37);
-    to(-0.3, -0.19, -0.13, -0.09, 0, 0);
-    to(0.13, 0.09, 0.3, 0.19, 0.21, 0.37);
-    to(0.13, 0.52, -0.14, 0.51, -0.2, 0.37);
-    to(-0.23, 0.29, -0.17, 0.21, -0.08, 0.23);
-    c.stroke();
-  };
+/** The house S as the sign has it: three strands of bulbs running side by side, curled at the top and, turned about, at the foot. */
+function crest(c: CanvasRenderingContext2D, x: number, y: number, k: number, gold: string, bulb: string): void {
+  const turn = Math.PI / 180;
   c.lineCap = 'round';
-  stroke(0.11, gold);
-  c.setLineDash([0.1, k * 0.038]);
-  stroke(0.094, '#fff4d2');
-  c.setLineDash([]);
-  stroke(0.06, gold);
-  if (!hole) c.globalCompositeOperation = 'destination-out';
-  stroke(0.038, hole ?? '#000000');
-  c.globalCompositeOperation = 'source-over';
+  for (const side of [-1, 0, 1]) {
+    const path = () => {
+      c.beginPath();
+      c.arc(x + 0.07 * k, y - 0.27 * k, (0.17 + side * 0.066) * k, 50 * turn, 157 * turn, true);
+      c.arc(x - 0.07 * k, y + 0.27 * k, (0.17 - side * 0.066) * k, -23 * turn, 230 * turn, false);
+    };
+    c.strokeStyle = gold;
+    c.lineWidth = k * 0.026;
+    path();
+    c.stroke();
+    c.strokeStyle = bulb;
+    c.lineWidth = k * 0.032;
+    c.setLineDash([0.1, k * 0.042]);
+    path();
+    c.stroke();
+    c.setLineDash([]);
+  }
 }
 
 const FRAMES = 3;
@@ -384,7 +398,7 @@ function reel(c: CanvasRenderingContext2D, W: number, H: number): void {
   c.save();
   c.fillStyle = '#0b0a09';
   c.fillRect(0, 0, w, H);
-  crest(c, w / 2, H / 2, H * 0.7, '#e0b04a', '#0b0a09');
+  crest(c, w / 2, H / 2, H * 0.72, '#8a6420', '#fff0c0');
   border();
   // the slogan over neon lines
   c.translate(w, 0);
@@ -465,9 +479,9 @@ export function signTower(b: DistrictBuilder, y0: number): void {
     const [cx, cz] = spot(0, side * (deep / 2 + 0.06));
     board(b, 11.6, 9.8, cx, y0 + 14.3, cz, yaw, 36, (c, w, h) => {
       c.clearRect(0, 0, w, h);
-      crest(c, w / 2, h * 0.29, h * 0.54, '#a9802f', null);
-      for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], w * 0.05 + (w * 0.9 * (i + 0.5)) / HOUSE.length, h * 0.7, (w / HOUSE.length) * 0.82, h * 0.2, SERIF, '#a9802f');
-      words(c, 'LAS VEGAS', w / 2, h * 0.9, w * 0.55, h * 0.09, SERIF, '#8a6a2c');
+      crest(c, w / 2, h * 0.29, h * 0.54, '#8a6420', '#c9992f');
+      for (let i = 0; i < HOUSE.length; i++) words(c, HOUSE[i], w * 0.05 + (w * 0.9 * (i + 0.5)) / HOUSE.length, h * 0.7, (w / HOUSE.length) * 0.82, h * 0.2, SERIF, '#8a6420');
+      words(c, 'LAS VEGAS', w / 2, h * 0.9, w * 0.55, h * 0.09, SERIF, '#6f5220');
     }, 1.4, true);
     const [nx, nz] = spot(0, side * (deep / 2 + 0.34));
     board(b, 11, 2.5, nx, y0 + top - 1.5, nz, yaw, 36, (c, w, h) => {
