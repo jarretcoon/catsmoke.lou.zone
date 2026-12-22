@@ -24,6 +24,7 @@
       "seats": 6,
       "stools": 39,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
       "people": 2,
@@ -32,7 +33,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 80518
+      "vertices": 80590
     },
     "inside-bellagio": {
       "shops": 5,
@@ -57,6 +58,7 @@
       "seats": 4,
       "stools": 14,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 5,
       "water": 0,
       "people": 2,
@@ -73,6 +75,7 @@
       "seats": 0,
       "stools": 39,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
       "people": 2,
@@ -81,7 +84,7 @@
       "props": 0,
       "usable": 82,
       "dead": 0,
-      "vertices": 58076
+      "vertices": 57877
     },
     "inside-grand-bazaar": {
       "shops": 9,
@@ -89,6 +92,7 @@
       "seats": 0,
       "stools": 0,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 0,
       "water": 0,
       "people": 2,
@@ -105,6 +109,7 @@
       "seats": 0,
       "stools": 57,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 1,
       "water": 0,
       "people": 1,
@@ -138,6 +143,7 @@
       "seats": 0,
       "stools": 14,
       "rides": 8,
+      "restaurants": 0,
       "cigarettes": 3,
       "water": 0,
       "people": 3,
@@ -154,6 +160,7 @@
       "seats": 0,
       "stools": 41,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 3,
       "water": 0,
       "people": 2,
@@ -162,7 +169,7 @@
       "props": 0,
       "usable": 102,
       "dead": 0,
-      "vertices": 83479
+      "vertices": 83551
     },
     "inside-mgm": {
       "shops": 8,
@@ -170,6 +177,7 @@
       "seats": 0,
       "stools": 20,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 7,
       "water": 0,
       "people": 5,
@@ -178,7 +186,7 @@
       "props": 0,
       "usable": 39,
       "dead": 0,
-      "vertices": 135979
+      "vertices": 136539
     },
     "inside-miracle-mile-shops": {
       "shops": 11,
@@ -186,6 +194,7 @@
       "seats": 7,
       "stools": 0,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 0,
       "water": 0,
       "people": 3,
@@ -194,7 +203,7 @@
       "props": 0,
       "usable": 12,
       "dead": 0,
-      "vertices": 14553
+      "vertices": 13149
     },
     "inside-nyny": {
       "shops": 13,
@@ -202,6 +211,7 @@
       "seats": 1,
       "stools": 10,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 6,
       "water": 0,
       "people": 3,
@@ -218,6 +228,7 @@
       "seats": 0,
       "stools": 58,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
       "people": 2,
@@ -234,6 +245,7 @@
       "seats": 0,
       "stools": 12,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
       "people": 2,
@@ -242,7 +254,7 @@
       "props": 0,
       "usable": 22,
       "dead": 0,
-      "vertices": 45166
+      "vertices": 45534
     },
     "inside-planet-hollywood": {
       "shops": 8,
@@ -250,6 +262,7 @@
       "seats": 0,
       "stools": 34,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
       "people": 2,
@@ -258,7 +271,7 @@
       "props": 0,
       "usable": 44,
       "dead": 0,
-      "vertices": 66929
+      "vertices": 67441
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -266,6 +279,7 @@
       "seats": 0,
       "stools": 0,
       "rides": 0,
+      "restaurants": 0,
       "cigarettes": 1,
       "water": 0,
       "people": 1,
