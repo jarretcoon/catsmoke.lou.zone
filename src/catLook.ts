@@ -291,6 +291,12 @@ const RIM_FRAG = /* glsl */ `
   vec3 louRim = mix(vec3(0.52, 0.56, 1.0), vec3(1.0, 0.66, 0.40), smoothstep(-0.7, 0.7, normal.x));
   float louK = uRimNight * mix(0.35, 1.0, louDark);
   outgoingLight += louK * (louRim * louFre * louTop * (diffuseColor.rgb * 2.2 + 0.05) * 0.9 + diffuseColor.rgb * 0.06 * louDark);
+  // his white fur (muzzle, chin, locket) stays white-grey under the warm night lamps instead of turning pink
+  float louHi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+  float louLo = min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b);
+  float louWhite = (1.0 - smoothstep(0.22, 0.42, (louHi - louLo) / max(louHi, 0.001))) * smoothstep(0.18, 0.45, louLo);
+  float louGrey = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+  outgoingLight = mix(outgoingLight, louGrey * vec3(0.97, 1.0, 1.04), louWhite * uRimNight * 0.9);
 }
 #include <opaque_fragment>
 `;
@@ -500,8 +506,10 @@ export class CatLook {
         mat.needsUpdate = true;
         break;
       case 'NoseLeather':
-        mat.roughness = 0.48;
-        mat.envMapIntensity = 0.85;
+        // matte, as on the real Lou: glossier it reads as a red button under the street lights
+        mat.roughness = 0.82;
+        mat.envMapIntensity = 0.45;
+        if (mat.isMeshPhysicalMaterial) mat.specularIntensity = Math.min(mat.specularIntensity, 0.2);
         break;
       default:
         break;

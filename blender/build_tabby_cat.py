@@ -1728,7 +1728,7 @@ def build_lids(lid_mat, rim_mat, rim_low_mat):
             n_up, b_up, n_lo, b_lo = lid_axes(s)
             if part == "upper":
                 # 12-02 (L2): more rings = a thinner dark liner band (the last ring's width; was 12 / 10 rings)
-                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0007, rings=20, segs=32, rim=math.radians(2.1))
+                _, rows_f = cap_mesh(bm, EYE_C[s], n_up, b_up, EYE_R + 0.0012, rings=20, segs=32, rim=math.radians(2.1))
             else:
                 _, rows_f = cap_mesh(bm, EYE_C[s], n_lo, b_lo, EYE_R + 0.0005, rings=18, segs=32, rim=math.radians(1.8))
             for f in rows_f[-1]:      # a dark band along each lid edge: Lou's eyeliner (fur-coloured lid behind it)
@@ -1755,8 +1755,13 @@ def build_lids(lid_mat, rim_mat, rim_low_mat):
 
 
 def build_nose():
-    leather = make_mat("NoseLeather", srgb_to_lin((0.61, 0.39, 0.36)), roughness=0.42, spec=0.55)   # brick pink, barely wet (12-22: beside his photo the old one was a glossy red button)
+    leather = make_mat("NoseLeather", srgb_to_lin((0.60, 0.42, 0.38)), roughness=0.78, spec=0.22)   # dusty brick pink, matte (12-22: beside his photo it was still red and glossy)
     k = NOSE_SIZE
+    # 12-22: the lower half is longer, so the leather reaches down to the mouth as on the real Lou
+    def longer(uz):
+        return uz * (1.0 + 0.45 * smooth01(0.2, -0.6, uz))
+    def forward(uz):
+        return -0.0030 * smooth01(0.1, -0.9, uz)      # the longer tip comes forward, clear of the upper lip
     nostril = make_mat("Nostril", srgb_to_lin((0.09, 0.05, 0.05)), roughness=0.5)
     rim = make_mat("NoseRim", srgb_to_lin((0.12, 0.08, 0.07)), roughness=0.45)
     bm = bmesh.new()
@@ -1764,20 +1769,26 @@ def build_nose():
     for v in bm.verts:
         u = v.co.copy()
         wf = 0.34 + 0.66 * ((u.z + 1.0) / 2.0) ** 0.65   # a wide top tapering to a point (his photo)
-        p = Vector((0.0222 * k.x * u.x * wf, 0.0105 * k.y * u.y, 0.0138 * k.z * u.z))
+        p = Vector((0.0222 * k.x * u.x * wf, 0.0105 * k.y * u.y + forward(u.z), 0.0138 * k.z * longer(u.z)))
         front = 1.0 if u.y < 0 else 0.0
         # philtrum notch at the bottom centre
         p.y += 0.0025 * math.exp(-((u.x / 0.18) ** 2 + ((u.z + 0.95) / 0.25) ** 2))
         # 12-10 (nose): the groove down the middle that splits his nose into two lobes at the bottom (photo), deepest low down
         p.y += 0.0024 * front * math.exp(-(u.x / 0.06) ** 2) * (0.35 + 0.65 * smooth01(0.6, -0.9, u.z))
         v.co = p
+    # his leather darkens at the very tip, where it runs into the mouth line
+    bm.faces.ensure_lookup_table()
+    tip_z = -0.0138 * k.z * 1.45 * 0.82
+    for f in bm.faces:
+        if f.calc_center_median().z < tip_z:
+            f.material_index = 2
     # 12-10 (nose): the nostrils are flat dark ellipsoids sunk into the leather, so their edges are smooth curves (the old ones were
     # a few quads of the sphere tagged black, which read as saw teeth up close). Each is a slanted slit, high and wide, curling down
     # towards the centre; plus a thin dark wedge at the bottom tip, as in the photo
     def surf(ux, uz):
         uy = -math.sqrt(max(0.0, 1.0 - ux * ux - uz * uz))
         wf = 0.34 + 0.66 * ((uz + 1.0) / 2.0) ** 0.65
-        return Vector((0.0222 * k.x * ux * wf, 0.0105 * k.y * uy, 0.0138 * k.z * uz))
+        return Vector((0.0222 * k.x * ux * wf, 0.0105 * k.y * uy + forward(uz), 0.0138 * k.z * longer(uz)))
     pieces = []
     for sx in (1, -1):
         pieces.append((surf(0.50 * sx, -0.20), (0.0054, 0.0014, 0.0018), Matrix.Rotation(math.radians(-34.0 * sx), 4, "Y")))
@@ -1801,7 +1812,7 @@ def build_nose():
     for v in bm2.verts:
         u = v.co.copy()
         wf = 0.34 + 0.66 * ((u.z + 1.0) / 2.0) ** 0.65   # a wide top tapering to a point (his photo)
-        v.co = Vector((0.0240 * k.x * u.x * wf, 0.0098 * k.y * u.y + 0.0022, 0.0146 * k.z * u.z - 0.0009 + 0.0018 * max(u.z, 0.0)))   # the dusky top edge
+        v.co = Vector((0.0240 * k.x * u.x * wf, 0.0098 * k.y * u.y + 0.0022 + forward(u.z), 0.0146 * k.z * longer(u.z) - 0.0009 + 0.0018 * max(u.z, 0.0)))   # the dusky top edge
     bmesh.ops.transform(bm2, matrix=mw, verts=bm2.verts)
     me2 = bpy.data.meshes.new("tmp")
     bm2.to_mesh(me2)
