@@ -393,10 +393,12 @@ test('T16 Lou stands across a lane in his car: whoever is behind honks, swings r
     let from = Infinity;
     sim.fill(x, z, 100);
     for (let i = 0; i < 600 + (seed - 1) * 200; i++) sim.step(x, z);
-    first = driving(sim).find((c) => {
+    // the nearest one with nobody close ahead of it
+    const off = (c) => Math.hypot(at(sim, c).x - x, at(sim, c).z - z);
+    first = driving(sim).sort((a, b) => off(a) - off(b)).find((c) => {
       const g = sim.segOf(c);
       const p = at(sim, c);
-      if (g.link || !g.lane?.main || sim.v[c] < 7 || g.len - sim.sOf(c) < 55 || Math.hypot(p.x - x, p.z - z) > 250) return false;
+      if (g.link || !g.lane?.main || sim.v[c] < 7 || g.len - sim.sOf(c) < 55) return false;
       return !driving(sim).some((o) => {
         const q = at(sim, o);
         const f = (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw);
