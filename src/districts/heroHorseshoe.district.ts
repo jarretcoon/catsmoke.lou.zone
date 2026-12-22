@@ -10,6 +10,7 @@ import type { Ctx, Glow } from './heroParisKit.ts';
 import { BAZAAR, CANOPY, CASINO, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
 import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, screen, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
+import { clearing } from './laneClear.ts';
 
 const BASE_H = 22;
 const TOWER_H = 80;
@@ -166,6 +167,7 @@ function* front(b: DistrictBuilder, glow: Glow): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Horseshoe district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   return raiseDistrict(registry, {
     id: 'hero-horseshoe',
     zone: 'Horseshoe',

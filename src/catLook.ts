@@ -116,12 +116,15 @@ function furAt(p: THREE.Vector3, n: THREE.Vector3, ear: boolean, comb: THREE.Vec
   if (legW > 0.01) comb.lerp(V(0, 0.12, -1), legW);
   len *= sstep(0.008, 0.02, p.z);
 
+  // the back end: longer on the rump and thighs, so his outline from behind is soft fur and not a hard shell
+  len = lerp(len, 0.017, sstep(0.14, 0.21, p.y) * sstep(0.14, 0.2, p.z) * (1 - belly));
+
   // tail: full and fluffy, combed toward the tip
   if (p.y > 0.2) {
     const t = polyDist(p, TAIL_PTS);
-    const tw = sstep(0.065, 0.04, t.d) * sstep(0.0, 0.04, t.arc);
+    const tw = sstep(0.076, 0.053, t.d) * sstep(0.0, 0.04, t.arc);
     if (tw > 0) {
-      len = lerp(len, 0.016, tw);
+      len = lerp(len, 0.023, tw);
       comb.lerp(t.dir, tw);
     }
   }
