@@ -15,6 +15,8 @@ const BATCH = 3000;
 const TALL = 3;
 /** How far along a lane from where a wall was cut its lining begins, so a wall met at a slant leaves no gap beside the way in. */
 const REACH = 2.5;
+/** How far past a lane's edges a building has to go on, to both sides, for the lane to be well inside it (solids overshoot walls by less). */
+const DEEP = 3;
 
 /** A corner of a triangle being cut: where it is in the world, and its weights of the triangle's three corners. */
 type P = [number, number, number, number, number, number];
@@ -289,7 +291,7 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
   return next;
 }
 
-/** The two walls and the soffit of every way through that the cuts opened in a building. */
+/** The two walls and the soffit of every stretch of lane inside a building: where the cuts opened a way in, and deep inside, cut or not. */
 function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<number, LaneSeg[]>, buildings: readonly PlatformBox[]): Generator<string, void, void> {
   const squares = new Map<string, PlatformBox[]>();
   for (const c of buildings) {
@@ -308,9 +310,10 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
     for (const i of [0, 1, 2, 0, 2, 3]) positions.push(p[i][0] - origin.x, p[i][1] - origin.y, p[i][2] - origin.z);
   };
   let walked = 0;
-  for (const [lane, list] of cuts) {
+  for (const [lane, stretches] of lanes) {
     if (++walked % 8 === 0) yield 'lane openings';
-    const segs = lanes.get(lane)!.sort((p, q) => p.at - q.at);
+    const list = cuts.get(lane) ?? [];
+    const segs = stretches.sort((p, q) => p.at - q.at);
     // a lane that begins or ends under a building is through its wall there already
     const [head, tail] = [segs[0], segs[segs.length - 1]];
     const begins = behind(head.ax, head.az) - head.y >= TALL;
@@ -326,13 +329,15 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
         const a0 = (s.len * i) / steps;
         const a1 = (s.len * (i + 1)) / steps;
         const mid = s.at + (a0 + a1) / 2;
-        if (mid < first - REACH || mid > last + REACH) continue;
         const cx = s.ax + ux * ((a0 + a1) / 2);
         const cz = s.az + uz * ((a0 + a1) / 2);
         // inside a building: under its roof, at one of the walls the lane goes through or between two of them
         const under = behind(cx, cz) - s.y;
+        if (under < TALL && (mid < first - REACH || mid > last + REACH)) continue;
+        // well inside: solid to both sides too, so an aisle that meets no wall of its own (in a garage) is not walled by nothing
+        const deep = [-1, 1].every((side) => behind(cx - uz * side * (s.r + DEEP), cz + ux * side * (s.r + DEEP)) - s.y >= TALL);
         const here = list.filter((c) => mid >= c.from - REACH && mid <= c.to + REACH);
-        const through = under >= TALL && (here.length > 0 || ((begins || list.some((c) => c.to <= mid)) && (ends || list.some((c) => c.from >= mid))));
+        const through = under >= TALL && (deep || here.length > 0 || (list.length > 0 && (begins || list.some((c) => c.to <= mid)) && (ends || list.some((c) => c.from >= mid))));
         const point = (along: number, side: number, y: number) => [s.ax + ux * along - uz * side, s.y + y, s.az + uz * along + ux * side];
         let walls = 0;
         for (const side of [-1, 1]) {
@@ -405,7 +410,7 @@ export function* openLanes(b: DistrictBuilder, index: LaneIndex): Generator<stri
   }
   const lanes = new Map<number, LaneSeg[]>();
   const drawn = new THREE.Box3().setFromObject(b.mount);
-  if (cuts.size) for (const s of index.segments(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) lanes.set(s.lane, [...(lanes.get(s.lane) ?? []), s]);
+  for (const s of index.segments(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) lanes.set(s.lane, [...(lanes.get(s.lane) ?? []), s]);
   yield* linings(
     b,
     index,
