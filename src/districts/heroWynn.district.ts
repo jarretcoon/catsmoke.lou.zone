@@ -10,6 +10,7 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { WYNN_OSM } from './heroWynnMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spans, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { scriptOf, written, wynnSigns, type Script } from './heroWynnSign.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds } from './ledBoards.ts';
@@ -124,26 +125,22 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   rock.mesh(b, solid(b, 0x8a7d68, 0.95), true);
   yield 'rock';
 
-  const dark = new Pile();
-  const light = new Pile();
-  const tree = (x: number, y: number, z: number, i: number) => {
+  const trees: HillTree[] = [];
+  const tree = (x: number, y: number, z: number) => {
     const h = 6 + b.rand() * 5;
-    const g = new THREE.ConeGeometry(h * 0.3, h, 7);
-    (i % 3 ? dark : light).add(g, x, y + h * 0.4, z);
+    trees.push({ x, y: y - h * 0.1, z, h });
   };
-  let i = 0;
   for (const [x, z, r, h] of peaks) {
-    for (let n = 0; n < r * 2.4; n++, i++) {
+    for (let n = 0; n < r * 2.4; n++) {
       const a = b.rand() * Math.PI * 2;
       const d = Math.sqrt(b.rand()) * r * 0.95;
-      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d, i);
+      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d);
     }
-    yield 'trees';
   }
   // the thicket along the street
-  for (let z = -1322; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
-  dark.mesh(b, solid(b, 0x2f4a2a, 0.95), true);
-  light.mesh(b, solid(b, 0x49683a, 0.95), true);
+  for (let z = -1322; z <= -1190; z += 4.5) tree(415 + b.rand() * 9, y0, z + b.rand() * 3);
+  hillWoods(b, trees);
+  yield 'trees';
 
   // water down the lake side of the two tall peaks
   const water = new Pile();
