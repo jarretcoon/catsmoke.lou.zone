@@ -114,7 +114,7 @@ function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
   const c3 = (y: number): V3 => [X(CORNER[0] + out), y, Z(CORNER[1] - 1.2)];
   const far = (y: number): V3 => [X(CORNER[0] + out), y, Z(971)];
   const back = (y: number): V3 => l3(17, y, 1.4);
-  boards(signs, [
+  boards(b, [
     { id: 'waldorf-strip', art: signs.cell(26 * 26, 9.3 * 26, paint(false)), tl: far(s1), tr: c3(s1), br: c3(s0), bl: far(s0) },
     { id: 'waldorf-north', art: signs.cell(17 * 26, 9.3 * 26, paint(true)), tl: c3(s1), tr: back(s1), br: back(s0), bl: c3(s0) },
   ]);

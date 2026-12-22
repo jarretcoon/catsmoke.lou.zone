@@ -11,6 +11,7 @@ import type { Ctx } from './heroParisKit.ts';
 import { HEADROOM, LANE, local, near } from './rowGeo.ts';
 import type { Place, Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
+import { joinPieces } from './joinPieces.ts';
 import { finishLeds } from './ledBoards.ts';
 
 export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, within } from './rowGeo.ts';
@@ -360,6 +361,7 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
     yield `piece ${i} baked`;
   }
   b.root.add(...parts);
+  yield* joinPieces(b.root);
   // the merged meshes and the batcher's own materials go on the district's books, so unloading gives back what is its own
   const baked: THREE.Mesh[] = [];
   b.root.traverse((o) => {

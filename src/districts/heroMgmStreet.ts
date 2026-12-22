@@ -145,7 +145,7 @@ export function* mgmStreet(b: DistrictBuilder, y0: number): Generator<string, vo
     slab(b, WALL - 0.86, WALL + 0.1, y0 + 8.7, y0 + 20.8, (z0 as number) - 0.3, (z1 as number) + 0.3, dark);
     return { id: id as string, art: signs.cell(8 * 24, 11.5 * 24, paint as (g: Ctx, w: number, h: number) => void), tl, tr, br, bl };
   });
-  boards(signs, screens);
+  boards(b, screens);
   yield* windows.build(0.04, 0.85, { roughness: 0.25, metalness: 0.1 });
   yield* signs.build(0.3, 0.9, { alphaTest: 0.5, roughness: 0.5 });
   shop(b, { x: 0, z: 0 }, FACE - 1.3, 1416.5, 'Level Up (MGM Grand)', 'games, a bar and no clock', 'street-level-up', 'bar');

@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { barCounter, basic, mat } from '../world/props';
 import '../world/realShopCatalogs';
-import { arcSlots } from '../world/seats';
+import { addStool, arcSlots } from '../world/seats';
 import { Merger } from '../world/southKit';
 
 const [X0, X1, Z0, Z1, H] = [845.6, 881.4, -2092.2, -2069.2, 3.05];
@@ -154,6 +154,7 @@ function fireside(b: WorldBuilder): void {
   const [bx, bz] = [874, Z0 + 1.7];
   b.add(barCounter(9, 0x1a1a22, 0x3a1640), bx, 0, bz);
   b.collider(bx - 4.5, bx + 4.5, bz - 0.45, bz + 0.45, 0, 1.15, true);
+  for (let i = 0; i < 8; i++) addStool({ x: bx - 3.9 + i * 1.1, y: 0, z: bz + 0.85, h: 0.82, yaw: Math.PI }); // the stools barCounter draws
   m.box(basic(0x7a3aff), bx, 1.75, Z0 + 0.32, 9, 1.5, 0.05);
   for (let i = 0; i < 34; i++) m.at(mat([0x2f7a5a, 0xc8762a, 0xb8c8d8, 0x7a2430][i % 4], 0.2, 0.1), new THREE.CylinderGeometry(0.045, 0.05, 0.32, 7), bx - 4.2 + (i % 17) * 0.52, i < 17 ? 1.4 : 1.95, Z0 + 0.5);
   for (const y of [1.22, 1.77]) m.box(mat(0x1a1a22, 0.3, 0.4), bx, y, Z0 + 0.5, 9, 0.04, 0.34);

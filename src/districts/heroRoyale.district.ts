@@ -4,7 +4,7 @@
 // entrance; then McDonald's behind its single golden arch. Numbers: heroRoyalePlan.ts; the signs: heroRoyaleArt.ts. Lab entry: `?district=heroRoyale`.
 //
 // Every lit door sells something (press F). The casino's two real ways in are DOORS in the plan, for the room behind them. The screens are one list
-// (placeKit.ts `boards`), still pictures until the shared LED board is there.
+// (placeKit.ts `boards`), each its own art and a page more (MORE).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -16,6 +16,8 @@ import type { Glow } from './heroParisKit.ts';
 import * as art from './heroRoyaleArt.ts';
 import { ARCH, CORNER, DOME, FRONT, GARAGE, HOUSES, MCDONALDS, MCDONALDS_H, ORIGIN, ROOMS, ROOMS_H, ROYALE, ROYALE_H, SIDE, SITE, at, face } from './heroRoyalePlan.ts';
 import type { Face } from './heroRoyalePlan.ts';
+import { SERIF, show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 import { clearing } from './laneClear.ts';
 import { Sheet, boards, glass, panels, shop } from './placeKit.ts';
 import type { Board, Cell, Glass, Paint, V3 } from './placeKit.ts';
@@ -24,6 +26,11 @@ import type { Ring } from './rowKit.ts';
 
 const PX = 30;
 const GLASS_PX = 34;
+/** What each screen shows after its own art. */
+const MORE: Record<string, readonly LedPage[]> = {
+  'casino-royale-tower': [show({ bg: ['#1f4aa8', '#0a1238'], art: 'cards', head: ['CASINO', 'ROYALE'], sub: 'ON THE STRIP', color: '#ffe066', font: SERIF, move: 'sparkle', change: 'wipe' })],
+  'casino-royale-corner': [show({ bg: ['#7a1f8a', '#1a0628'], art: 'cocktail', ink: '#ffd0f4', head: ['COLD', 'DRINKS'], sub: 'AT THE BAR', move: 'drift', change: 'blocks' })],
+};
 const CREAM = 0xf6f1e6;
 
 interface Kit {
@@ -724,7 +731,7 @@ function* golden(b: DistrictBuilder, glow: Glow): Generator<string> {
     }
   }
   poles.build(b, k.dark);
-  boards(k.signs, k.screens);
+  boards(b, k.screens, MORE);
   b.building(0, 0, 60, 116, '#8fa6c4', 'Casino Royale');
   yield* k.signs.build(0.3, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   yield* k.street.build(0.03, 0.85, { roughness: 0.35, metalness: 0.05 });

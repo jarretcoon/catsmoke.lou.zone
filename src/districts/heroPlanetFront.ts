@@ -2,6 +2,8 @@
 // over the doors, Sephora's drum, the walls of bubbles that change colour at night, the big screens, Chick-fil-A; then Harmon Corner's shops, the open
 // terrace upstairs and the curved screen over it, 93 m long and 18 m high (the operator's sheet, 2026). Used by heroPlanet.district.ts.
 import * as THREE from 'three';
+import { show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import '../world/midStripCatalogs';
 import '../world/frontageCatalogs';
@@ -71,6 +73,18 @@ function arrow(g: Ctx, x: number, y: number, r: number): void {
   for (const [i, [dx, dy]] of ([[-0.5, -1], [0, -0.7], [0.5, -1], [0.5, 0.1], [1, 0.1], [0, 1], [-1, 0.1], [-0.5, 0.1]] as const).entries()) g[i ? 'lineTo' : 'moveTo'](x + dx * r, y + dy * r);
   g.fill();
 }
+
+/** What each screen shows after its own art. */
+const MORE: Record<string, readonly LedPage[]> = {
+  'mile-north': [show({ bg: ['#5a0d78', '#14062c'], art: 'fashion', ink: '#ffc0f0', head: ['MIRACLE MILE'], sub: 'SHOPS ALL THE WAY ROUND', move: 'flow', change: 'wipe' })],
+  live: [
+    show({ bg: ['#8a0f3c', '#16040c'], art: 'curtain', ink: '#ff5a7a', head: ['V THEATER'], sub: 'SHOWS EVERY NIGHT', color: '#ffd66a', move: 'sparkle', change: 'doors' }),
+    show({ bg: ['#0a5a8a', '#04142c'], art: 'singer', ink: '#9fe4ff', head: ['PH LIVE'], sub: 'THROUGH THE CASINO', move: 'rays', change: 'blinds' }),
+  ],
+  ph: [show({ bg: ['#1a0a4a', '#05020f'], art: 'ball', ink: '#ff9ae0', head: ['PLAY', 'ALL', 'NIGHT'], sub: 'PLANET HOLLYWOOD', move: 'bars', change: 'iris' })],
+  'mile-south': [show({ bg: ['#b0208a', '#1a0630'], art: 'bloom', ink: '#ffd0f0', head: ['FIND IT', 'INSIDE'], sub: 'MIRACLE MILE SHOPS', move: 'drift', change: 'push' })],
+  harmon: [show({ bg: ['#0b7a5e', '#8c1c4a', '#24063c'], head: ['EAT WITH A VIEW'], over: 'HARMON CORNER', sub: 'LEVELS 2 AND 3', move: 'flow', change: 'wipe' })],
+};
 
 /** Blue light out of focus: the mall's own screens. */
 function haze(g: Ctx, w: number, h: number, a: string, c: string, spots: readonly string[]): void {
@@ -297,7 +311,7 @@ export function* stripFront(b: DistrictBuilder, glow: Glow): Generator<string> {
   const led = (id: string, s0: number, s1: number, y0: number, y1: number, out: number, paint: Paint) => {
     ledge(b, path, s0, s1, y0 - 0.25, y1 + 0.25, 0, out - 0.08, dark);
     const art = signs.cell((s1 - s0) * LED, (y1 - y0) * LED, paint);
-    // one flat piece a bend: the shared board takes them over by their corners
+    // one flat piece a bend: together they are one sign (`boards`)
     const cuts = path.cuts(s0, s1);
     for (let i = 0; i + 1 < cuts.length; i++) {
       const [ax, az] = path.p(cuts[i], out);
@@ -363,7 +377,7 @@ export function* stripFront(b: DistrictBuilder, glow: Glow): Generator<string> {
   stalls(b, path, street, signs, [[path.len - 4.9, path.len - 0.3, 'Rosa Mexicano', '#e02a9a', '#ffffff', SCRIPT, { goods: 'tables', room: '#ff7ac8', paint: ['#e02a9a', '#ffd24d'] }, ['Rosa Mexicano', 'guacamole made at the table', 'rosa-mexicano']]], 3.4);
   yield 'south end';
 
-  boards(signs, screens);
+  boards(b, screens, MORE);
   yield* street.build(0.04, 0.85, { roughness: 0.3, metalness: 0.08 });
   yield* signs.build(0.35, 0.85, { alphaTest: 0.5, roughness: 0.5 });
   const cold = new THREE.Color(0x9ab8ff);
@@ -453,7 +467,7 @@ export function* harmon(b: DistrictBuilder, glow: Glow): Generator<string> {
     const [cx, cz] = path.p(cuts[i + 1], 0.6);
     list.push({ id: `harmon-${i}`, art: { ...art, u0: (cuts[i] - f0) / (f1 - f0), u1: (cuts[i + 1] - f0) / (f1 - f0) }, tl: [X(ax), HARMON.led1, Z(az)], tr: [X(cx), HARMON.led1, Z(cz)], br: [X(cx), HARMON.led0, Z(cz)], bl: [X(ax), HARMON.led0, Z(az)] });
   }
-  boards(signs, list);
+  boards(b, list, MORE);
   yield* street.build(0.04, 0.85, { roughness: 0.3, metalness: 0.08 });
   yield* signs.build(0.4, 0.8, { alphaTest: 0.5, roughness: 0.5 });
   b.light(0x6a8aff, 90, 70, X(2), 12, Z(690), 0);

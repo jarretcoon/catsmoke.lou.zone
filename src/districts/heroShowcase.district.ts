@@ -4,7 +4,7 @@
 // Numbers: heroShowcasePlan.ts; the signs: heroShowcaseArt.ts. Lab entry: `?district=heroShowcase`.
 //
 // Every lit door sells something (press F). The one shutter is a real one: that shop is shut. The garage's drive can be walked and driven into; its gate is
-// down at the back. The big screens are one list (`placeKit.ts` boards), still pictures until the shared LED board is there.
+// down at the back. The big screens are one list (`placeKit.ts` boards), each its own art and a page or two more (MORE).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -14,6 +14,8 @@ import type { Glow } from './heroParisKit.ts';
 import * as art from './heroShowcaseArt.ts';
 import { BOTTLE, DRIVE, FRONTS, NORTH, NORTH_H, ORIGIN, ROCK, ROCK_H, SHOWCASE, SITE, rockX } from './heroShowcasePlan.ts';
 import { clearing } from './laneClear.ts';
+import { SERIF, show } from './ledArt.ts';
+import type { LedPage } from './ledBoards.ts';
 import { SCRIPT, SANS, Sheet, boards, glass, panels, shop } from './placeKit.ts';
 import type { Board, Cell, Glass, Paint, V3 } from './placeKit.ts';
 import { clearSolid, local, raiseDistrict, rect, rim, soffit } from './rowKit.ts';
@@ -24,6 +26,23 @@ const Z = (wz: number) => wz - ORIGIN.z;
 /** Metres to sign-sheet and window-sheet pixels. */
 const PX = 30;
 const GLASS_PX = 36;
+
+/** What each screen shows after its own art. */
+const MORE: Record<string, readonly LedPage[]> = {
+  'olive-garden': [show({ bg: ['#5a7a2a', '#1c2c0e'], art: 'plate', ink: '#ffe9b8', head: ['BREADSTICKS', 'COME WITH IT'], font: SERIF, color: '#fff4d8', move: 'drift', change: 'wipe' })],
+  'tj-maxx': [show({ bg: ['#c8102e', '#4a0612'], art: 'fashion', ink: '#ffd0d6', head: ['NEW', 'EVERY', 'DAY'], sub: 'UPSTAIRS', move: 'flow', change: 'push' })],
+  burlington: [show({ bg: ['#a80f2c', '#2a0410'], art: 'fashion', ink: '#ffffff', head: ['COATS', 'AND ALL', 'THE REST'], move: 'drift', change: 'rise' })],
+  ross: [show({ bg: ['#0a4a9a', '#041a3c'], art: 'fashion', ink: '#9fd0ff', head: ['DRESS', 'FOR LESS'], sub: 'OPEN LATE', move: 'rays', change: 'blocks' })],
+  'hard-rock': [
+    show({ bg: ['#3a1206', '#0a0402'], art: 'guitar', ink: '#ffb23c', head: ['LIVE', 'TONIGHT'], sub: 'HARD ROCK CAFE', color: '#ffe0a0', move: 'rays', change: 'blinds' }),
+    show({ bg: ['#5a1a10', '#120503'], art: 'plate', ink: '#ffd9a0', head: ['LEGENDARY', 'BURGERS'], move: 'sparkle', change: 'fade' }),
+  ],
+  stage: [show({ bg: ['#7a1fb0', '#12062a'], art: 'dancers', ink: '#ff9ae8', head: ['FOOD', 'COURT'], sub: 'THIS WAY IN', move: 'bars', change: 'iris' })],
+  aerie: [show({ bg: ['#f0b8b0', '#8a5a7a'], art: 'bloom', ink: '#fff2ee', head: ['SOFT', 'THINGS'], font: SERIF, move: 'drift', change: 'fade' })],
+  canes: [show({ bg: ['#c8102e', '#3a0410'], art: 'plate', ink: '#ffd23c', head: ['CHICKEN', 'FINGERS', 'AND SAUCE'], color: '#ffe680', move: 'rays', change: 'rise' })],
+  't-mobile': [show({ bg: ['#e20074', '#4a0028'], art: 'ball', ink: '#ffc0e2', head: ['MAGENTA', 'ALL OVER'], move: 'bars', change: 'wipe' })],
+  lids: [show({ bg: ['#0f3a44', '#04141a'], art: 'hockey', ink: '#8fe0f0', head: ['YOUR TEAM', 'YOUR HAT'], move: 'flow', change: 'blocks' })],
+};
 
 interface Kit {
   signs: Sheet;
@@ -38,9 +57,38 @@ interface Kit {
   dark: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
   roof: THREE.MeshStandardMaterial;
+  /** Every candy colour in one picture: `dyed` picks a shape's. */
+  candy: THREE.MeshStandardMaterial;
   lamp: THREE.MeshStandardMaterial;
   red: THREE.MeshStandardMaterial;
 }
+const SWEETS = { red: '#d61f26', orange: '#f07a1c', yellow: '#f5c71c', green: '#2b9a45', blue: '#1f63c4', brown: '#5b3420', white: '#e6e4e0' } as const;
+type Sweet = keyof typeof SWEETS;
+const COLORS = ['red', 'orange', 'yellow', 'green', 'blue', 'brown'] as const;
+
+/** One shiny shell for all the candy, its colours side by side in a small picture. */
+function candyShell(b: DistrictBuilder): THREE.MeshStandardMaterial {
+  const all = Object.values(SWEETS);
+  const c = b.res.canvas(all.length * 8, 8);
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  for (const [i, color] of all.entries()) {
+    g.fillStyle = color;
+    g.fillRect(i * 8, 0, 8, 8);
+  }
+  const t = b.res.texture(new THREE.CanvasTexture(c));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.minFilter = THREE.LinearFilter;
+  t.generateMipmaps = false;
+  return lit(b, { map: t, emissiveMap: t, roughness: 0.22 }, 0.06, 0.4);
+}
+/** The whole of a shape in one of the candy's colours. */
+function dyed(g: THREE.BufferGeometry, color: Sweet): THREE.BufferGeometry {
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const names = Object.keys(SWEETS);
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (names.indexOf(color) + 0.5) / names.length, 0.5);
+  return g;
+}
+
 const kits = new WeakMap<DistrictBuilder, Kit>();
 function kitOf(b: DistrictBuilder): Kit {
   let k = kits.get(b);
@@ -58,6 +106,7 @@ function kitOf(b: DistrictBuilder): Kit {
       dark: std(b, { color: 0x2a2a2d, roughness: 0.6, metalness: 0.3 }),
       metal: std(b, { color: 0xc3c8cc, roughness: 0.35, metalness: 0.7 }),
       roof: std(b, { color: 0x8d8a84, roughness: 0.95 }),
+      candy: candyShell(b),
       lamp: lit(b, { color: 0xfff1d0, emissive: 0xffdc9a }, 0.25, 1.5),
       red: lit(b, { color: 0xc4152a, emissive: 0xff1c30, roughness: 0.5 }, 0.05, 0.9),
     };
@@ -477,10 +526,8 @@ function net(b: DistrictBuilder, tint: string, clear: number, night: string, lam
 // ---- M&M'S World -------------------------------------------------------------------------------------------------------------------------------------------
 
 /** A candy with arms, legs, white gloves and shoes: `s` metres from sole to crown, looking west. */
-function candy(b: DistrictBuilder, k: Kit, color: number, wx: number, y: number, wz: number, s: number, arms: readonly [V3, V3], boots = 0xf4f2ee, lean = 0): void {
-  const shell = lit(b, { color, emissive: color, roughness: 0.22 }, 0.06, 0.4);
+function candy(b: DistrictBuilder, k: Kit, color: Sweet, wx: number, y: number, wz: number, s: number, arms: readonly [V3, V3], boots = 0xf4f2ee, lean = 0): void {
   const skin = std(b, { color: 0xe8c49a, roughness: 0.6 });
-  const white = lit(b, { color: 0xf8f6f2, emissive: 0xf8f6f2, roughness: 0.4 }, 0, 0.3);
   const boot = std(b, { color: boots, roughness: 0.4 });
   const at = (dx: number, dy: number, dz: number) => new THREE.Vector3(X(wx) + dx * s, y + dy * s, Z(wz) + dz * s + lean * dy * s);
   const put = (g: THREE.BufferGeometry, m: THREE.Material, v: THREE.Vector3) => mesh(b, g, m, v.x, v.y, v.z);
@@ -489,10 +536,10 @@ function candy(b: DistrictBuilder, k: Kit, color: number, wx: number, y: number,
     const o = put(g, m, a.clone().add(c).multiplyScalar(0.5));
     o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.clone().sub(a).normalize());
   };
-  const body = put(new THREE.SphereGeometry(1, 24, 16), shell, at(0, 0.62, 0));
+  const body = put(dyed(new THREE.SphereGeometry(1, 24, 16), color), k.candy, at(0, 0.62, 0));
   body.scale.set(0.24 * s, 0.38 * s, 0.33 * s);
   for (const e of [-1, 1]) {
-    const eye = put(new THREE.SphereGeometry(0.085 * s, 12, 10), white, at(-0.185, 0.78, e * 0.085));
+    const eye = put(dyed(new THREE.SphereGeometry(0.085 * s, 12, 10), 'white'), k.candy, at(-0.185, 0.78, e * 0.085));
     eye.scale.set(0.7, 1.25, 1);
     put(new THREE.SphereGeometry(0.04 * s, 10, 8), k.dark, at(-0.235, 0.77, e * 0.07));
     limb(at(0, 0.3, e * 0.13), at(-0.02, 0.06, e * 0.15), 0.028 * s, skin);
@@ -500,10 +547,16 @@ function candy(b: DistrictBuilder, k: Kit, color: number, wx: number, y: number,
     shoe.scale.set(1.5, 0.55, 0.9);
     const hand = arms[e < 0 ? 0 : 1];
     limb(at(0, 0.6, e * 0.3), at(hand[0], hand[1], hand[2]), 0.026 * s, skin);
-    put(new THREE.SphereGeometry(0.062 * s, 10, 8), white, at(hand[0], hand[1], hand[2]));
+    put(dyed(new THREE.SphereGeometry(0.062 * s, 10, 8), 'white'), k.candy, at(hand[0], hand[1], hand[2]));
   }
   const smile = put(new THREE.TorusGeometry(0.11 * s, 0.013 * s, 6, 14, Math.PI), k.dark, at(-0.222, 0.62, 0));
   smile.rotation.set(0, Math.PI / 2, Math.PI);
+  // the m on the belly, tipped to lie on the shell
+  for (const dz of [-0.075, 0, 0.075]) put(dyed(new THREE.BoxGeometry(0.014 * s, 0.085 * s, 0.027 * s), 'white'), k.candy, at(-0.2 + (dz / 0.33) ** 2 * 0.1, 0.4, dz)).rotation.z = 0.42;
+  for (const dz of [-0.0375, 0.0375]) {
+    const arch = put(dyed(new THREE.TorusGeometry(0.0375 * s, 0.0135 * s, 5, 8, Math.PI), 'white'), k.candy, at(-0.216 + (dz / 0.33) ** 2 * 0.1, 0.44, dz));
+    arch.rotation.set(0, Math.PI / 2, -0.42, 'ZYX');
+  }
 }
 
 function* mms(b: DistrictBuilder): Generator<string> {
@@ -538,7 +591,6 @@ function* mms(b: DistrictBuilder): Generator<string> {
   const tilt = -0.36;
   const [bz, by, bw, bh] = [1288.4, 13.6, 6.2, 12.6];
   const bagX = 9.6;
-  const pillow = lit(b, { color: 0xf5bc1a, emissive: 0xf5a800, roughness: 0.35 }, 0.03, 0.45);
   const bagG = new THREE.BoxGeometry(1.5, bh * 0.94, bw, 1, 8, 4);
   const bp = bagG.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < bp.count; i++) {
@@ -546,7 +598,7 @@ function* mms(b: DistrictBuilder): Generator<string> {
     bp.setX(i, bp.getX(i) * (1 - 0.8 * v ** 3));
   }
   bagG.computeVertexNormals();
-  const pill = mesh(b, bagG, pillow, X(bagX), by, Z(bz));
+  const pill = mesh(b, dyed(bagG, 'yellow'), k.candy, X(bagX), by, Z(bz));
   pill.rotation.x = tilt;
   const face = sign(k, bw, bh, art.bag, 40);
   const strips = 8; // the picture bends with the pillow
@@ -564,18 +616,16 @@ function* mms(b: DistrictBuilder): Generator<string> {
   const hold = new Beams();
   for (const [dy, dz] of [[3, 0], [-3, 0], [0, 1.5]] as const) hold.add(new THREE.Vector3(X(bagX + 0.3), by + dy, Z(bz + dz)), new THREE.Vector3(X(15), by + dy, Z(bz + dz)), 0.3);
   hold.build(b, k.dark);
-  const colors = [0xd61f26, 0xf07a1c, 0xf5c71c, 0x2b9a45, 0x1f63c4, 0x5b3420];
   for (let i = 0; i < 13; i++) {
-    const sweet = lit(b, { color: colors[i % 6], emissive: colors[i % 6], roughness: 0.2 }, 0.05, 0.4);
-    const g = mesh(b, new THREE.SphereGeometry(0.5, 14, 10), sweet, X(bagX - 0.4 + b.rand() * 0.8), 5.6 + (i % 5) * 0.52 + b.rand() * 0.2, Z(1289.8 + ((i * 5) % 7) * 0.52));
+    const g = mesh(b, dyed(new THREE.SphereGeometry(0.5, 14, 10), COLORS[i % 6]), k.candy, X(bagX - 0.4 + b.rand() * 0.8), 5.6 + (i % 5) * 0.52 + b.rand() * 0.2, Z(1289.8 + ((i * 5) % 7) * 0.52));
     g.scale.set(0.6, 1, 1);
     g.rotation.x = b.rand() * 3;
   }
   yield 'candy bag';
-  candy(b, k, 0xf5c71c, 9.7, 4.9, 1283.4, 6.8, [[-0.1, 0.42, -0.46], [-0.12, 0.8, 0.5]]);
-  candy(b, k, 0xd61f26, 10.6, 4.9, 1295.6, 5.6, [[-0.1, 0.86, -0.42], [-0.1, 0.5, 0.48]]);
+  candy(b, k, 'yellow', 9.7, 4.9, 1283.4, 6.8, [[-0.1, 0.42, -0.46], [-0.12, 0.8, 0.5]]);
+  candy(b, k, 'red', 10.6, 4.9, 1295.6, 5.6, [[-0.1, 0.86, -0.42], [-0.1, 0.5, 0.48]]);
   // Green sits on the bag's high corner
-  candy(b, k, 0x2b9a45, 9.8, 16.4, 1282.3, 6.2, [[-0.05, 0.42, -0.45], [-0.1, 0.52, 0.5]], 0xf6f4f0);
+  candy(b, k, 'green', 9.8, 16.4, 1282.3, 6.2, [[-0.05, 0.42, -0.45], [-0.1, 0.52, 0.5]], 0xf6f4f0);
   yield 'candy people';
 }
 
@@ -716,7 +766,7 @@ function* fronts(b: DistrictBuilder, glow: Glow): Generator<string> {
   for (const [rx, rz, w, d, y] of [[30, 1236, 7, 5, 21], [36, 1308, 9, 6, 21], [28, 1322, 5, 5, 21], [34, 1346, 8, 6, 15.6], [32, 1368, 6, 5, 21], [40, 1290, 6, 6, 21.4]] as const) box(b, rx, rx + w, y, y + 2.2, rz, rz + d, k.metal);
   yield 'corner';
 
-  boards(s, k.screens);
+  boards(b, k.screens, MORE);
   for (const [z0, z1, name] of [[1115, 1186, 'Showcase Mall'], [1186, 1224, 'Hard Rock Cafe'], [1224, 1262, 'Coca-Cola Store'], [1262, 1296, "M&M'S World"], [1296, 1384, undefined]] as const) b.building(38 - ORIGIN.x, (z0 + z1) / 2 - ORIGIN.z, 56, z1 - z0, '#c9c2b4', name);
   // two draws for every sign and window on the block
   yield* s.build(0.32, 0.85, { alphaTest: 0.5, roughness: 0.5 });
