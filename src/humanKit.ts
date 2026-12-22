@@ -177,10 +177,11 @@ function headPoint(ux: number, uy: number, uz: number): [number, number, number]
   const yo = y;
   if (yo < 0) {
     const t = -yo;
-    x *= 1 + 0.3 * t * t * t; // the jaw holds its width, and closes in late
+    const low = Math.min(1, Math.max(0, (t - 0.68) / 0.32));
+    x *= (1 + 0.22 * t * t * t) * (1 - 0.24 * low * low); // the jaw holds its width to the angle, then rounds in to the chin
     z *= 1 - 0.1 * t * t;
     if (z > 0) z *= 1 + 0.2 * Math.min(1, Math.max(0, (t - 0.5) / 0.45)); // the chin comes forward
-    if (yo < -0.78) y = -0.78 + (yo + 0.78) * 0.6; // a flat-bottomed chin, with an edge to the neck
+    if (yo < -0.78) y = -0.78 + (yo + 0.78) * 0.72; // a shallow chin, with an edge to the neck
   }
   if (z < 0) z *= 1.1 - 0.12 * Math.max(0, -yo); // fuller back of the skull, a nape
   if (z > 0.55) z = 0.55 + (z - 0.55) * 0.72; // a flatter face
@@ -429,8 +430,8 @@ export class Body {
 const WHITE = 0xffffff;
 
 // ---------------------------------------------------------------- the body recipe
-const TORSO_M: Array<[number, number]> = [[0.195, 0.885], [0.184, 0.92], [0.168, 0.97], [0.158, 1.03], [0.156, 1.08], [0.166, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.194, 1.386], [0.182, 1.412], [0.152, 1.436], [0.105, 1.456], [0.06, 1.476], [0, 1.49]];
-const TORSO_F: Array<[number, number]> = [[0.197, 0.885], [0.186, 0.92], [0.162, 0.98], [0.142, 1.035], [0.132, 1.09], [0.142, 1.16], [0.158, 1.24], [0.162, 1.3], [0.168, 1.34], [0.176, 1.375], [0.172, 1.402], [0.15, 1.428], [0.105, 1.45], [0.058, 1.47], [0, 1.482]];
+const TORSO_M: Array<[number, number]> = [[0.182, 0.885], [0.176, 0.92], [0.169, 0.97], [0.164, 1.03], [0.163, 1.08], [0.169, 1.16], [0.18, 1.25], [0.188, 1.31], [0.19, 1.355], [0.194, 1.386], [0.182, 1.412], [0.152, 1.436], [0.105, 1.456], [0.06, 1.476], [0, 1.49]];
+const TORSO_F: Array<[number, number]> = [[0.18, 0.885], [0.174, 0.92], [0.159, 0.98], [0.148, 1.035], [0.143, 1.09], [0.148, 1.16], [0.158, 1.24], [0.162, 1.3], [0.168, 1.34], [0.176, 1.375], [0.172, 1.402], [0.15, 1.428], [0.105, 1.45], [0.058, 1.47], [0, 1.482]];
 // The pelvis stops at the crotch line (0.885), where the thigh tops meet: nothing of it shows below or in front of
 // the thighs in any pose, and it stays inside the shirt hem (narrower and shallower than the hem), so trousers,
 // shorts and skirts keep a clean, neutral shape.
@@ -2994,6 +2995,7 @@ export const POSE = { free: 0, phone: 1, film: 2, pockets: 3, sit: 4, talk: 5, p
 export class CrowdBatch {
   readonly mesh: THREE.InstancedMesh;
   private readonly attrs: THREE.InstancedBufferAttribute[];
+  private readonly extra: THREE.InstancedBufferAttribute;
   constructor(lod: number, cap: number) {
     let base = crowdGeoCache.get(lod);
     if (!base) crowdGeoCache.set(lod, (base = crowdGeometry(lod)));
@@ -3004,7 +3006,9 @@ export class CrowdBatch {
       return a;
     });
     // adults carrying nothing (zeros): the attribute the crowd shader reads for children and what people carry
-    g.setAttribute('iExtra', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
+    const extra = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+    g.setAttribute('iExtra', extra);
+    this.extra = extra;
     this.mesh = new THREE.InstancedMesh(g, crowdMaterial().mat, cap);
   }
   /** A look from crowdLook (12 floats). */
@@ -3014,9 +3018,13 @@ export class CrowdBatch {
   setAnim(k: number, phase: number, walk: number, pose: number, seed: number): void {
     (this.attrs[3].array as Float32Array).set([phase, walk, pose, seed], k * 4);
   }
+  /** The side the person they are with is on, for the talking and hand-holding poses: +1 left, -1 right, 0 nobody. */
+  setPartner(k: number, side: number): void {
+    (this.extra.array as Float32Array)[k * 4 + 2] = side;
+  }
   /** Mark the first n people as changed (just the stride and pose when looks is false). */
   touch(n: number, looks = true): void {
-    for (const a of looks ? this.attrs : [this.attrs[3]]) {
+    for (const a of looks ? [...this.attrs, this.extra] : [this.attrs[3]]) {
       a.clearUpdateRanges();
       a.addUpdateRange(0, n * 4);
       a.needsUpdate = true;
