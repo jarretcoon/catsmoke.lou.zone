@@ -117,13 +117,13 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     yield 'tower';
   }
   // the West Tower's long face looks east across the front: the name in two lines at the top
-  letters(b, 667.6, y0 + 81, -2530.2, 0.887, -0.462, 46, 22, false);
+  letters(b, 666.6, y0 + 81, -2530.1, 0.888, 0.459, 46, 22, false);
   // and down its south end, letter by letter
-  letters(b, 637.4, y0 + 62, -2495.8, 0.454, 0.891, 15, 62, true);
+  letters(b, 637.4, y0 + 62, -2495.8, -0.455, 0.89, 15, 62, true);
   // the Skyrise Tower's east end
   letters(b, 756.1, y0 + 60, -2589.7, 0.85, 0.527, 15, 60, true);
   const stripe = new Pile();
-  stripe.add(new THREE.BoxGeometry(0.9, 90, 0.9), 637.4 + 0.454 * 0.6, y0 + 48, -2495.8 + 0.891 * 0.6, 0, Math.atan2(0.454, 0.891));
+  stripe.add(new THREE.BoxGeometry(0.9, 90, 0.9), 637.4 - 0.455 * 0.6, y0 + 48, -2495.8 + 0.89 * 0.6, 0, Math.atan2(-0.455, 0.89));
   stripe.add(new THREE.BoxGeometry(0.9, 88, 0.9), 756.1 + 0.85 * 0.6, y0 + 47, -2589.7 + 0.527 * 0.6, 0, Math.atan2(0.85, 0.527));
   stripe.mesh(b, glowing(b, PINK, PINK, 0.8), true);
   yield 'names';
@@ -325,6 +325,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,

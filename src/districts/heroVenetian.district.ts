@@ -76,13 +76,13 @@ function tower(b: DistrictBuilder, t: Roman, skins: { shaft: Skin; crown: Skin }
     t.stone.add(new THREE.BoxGeometry(e.w * 0.66, 8, 11.4), px, eave + 3, pz, 0, yaw);
     t.stone.add(new THREE.BoxGeometry(e.w * 0.66 + 1.8, 1.2, 13.2), px, eave + 7.4, pz, 0, yaw);
     // the flat pilaster up the middle of the end wall, where the name runs
-    t.stone.add(new THREE.BoxGeometry(e.w * 0.32, H - 20, 1), e.x + e.nx * 0.1, y0 + 14 + (H - 20) / 2, e.z + e.nz * 0.1, 0, yaw);
+    t.stone.add(new THREE.BoxGeometry(e.w * 0.32, H - 20, 1.8), e.x + e.nx * 0.5, y0 + 14 + (H - 20) / 2, e.z + e.nz * 0.5, 0, yaw);
   }
   footprintColliders(b, ring, y0, eave, 3);
 }
 
 /** The name running down a wing's end. */
-const down = (b: DistrictBuilder, text: string, e: End, top: number, h: number) => letters(b, text, h / text.length, h, e.x + e.nx * 0.5, top - h / 2, e.z + e.nz * 0.5, e.nx, e.nz, true);
+const down = (b: DistrictBuilder, text: string, e: End, top: number, h: number) => letters(b, text, h / text.length, h, e.x + e.nx * 1.2, top - h / 2, e.z + e.nz * 1.2, e.nx, e.nz, true);
 
 function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const t = new Roman(b);
@@ -95,7 +95,7 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   tower(b, t, s, VENETIAN_OSM['way/111322067'], [venezia], y0, 99);
   yield 'venezia tower';
   const warm = { shaft: new Skin(PALAZZO), crown: s.crown };
-  const sw: End = { x: 374, z: -952, nx: -0.83, nz: 0.56, w: 30 };
+  const sw: End = { x: 372.2, z: -950.8, nx: -0.83, nz: 0.56, w: 30 };
   const north: End = { x: 453, z: -1094.5, nx: 0, nz: -1, w: 28 };
   const se: End = { x: 498.8, z: -974.5, nx: 0.87, nz: 0.49, w: 30 };
   tower(b, t, warm, VENETIAN_OSM['way/30424125'], [sw, north, se], y0, 196);
@@ -151,6 +151,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,

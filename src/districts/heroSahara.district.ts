@@ -58,7 +58,7 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'blanca';
   board(b, 44, 7, 1502, y0 + 82, -3132, 0, 9, name('#f4f1e8'), 1.7, true);
   board(b, 44, 7, 1502, y0 + 82, -3152, Math.PI, 9, name('#f4f1e8'), 1.7, true);
-  board(b, 36, 6, 1479.6, y0 + 73, -3053.6, -Math.PI / 2 + 0.05, 10, name('#2b2a28'), 0.2, true);
+  board(b, 36, 6, 1482.5, y0 + 73, -3053.6, -Math.PI / 2 - 0.052, 10, name('#2b2a28'), 0.2, true);
   yield 'names';
 }
 
@@ -163,6 +163,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,

@@ -132,7 +132,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   drum.mesh(b, glowing(b, 0xebe9e3, 0x5a78c4, 0.35), true);
   roof(b, hall, y0 + 23.9, solid(b, 0xd9d6ce, 0.8));
   board(
-    b, 22, 4.2, -146.5 + 0.86 * 1.9, y0 + 19.5, 1221.65 + 0.51 * 1.9, Math.atan2(0.86, 0.51), 18,
+    b, 22, 4.2, -146.5 + 0.86 * 1.9, y0 + 20.8, 1221.65 + 0.51 * 1.9, Math.atan2(0.86, 0.51), 18,
     (c, w, h) => {
       c.clearRect(0, 0, w, h);
       words(c, 'DOLBY LIVE', w / 2, h / 2, w * 0.95, h * 0.85, "700 #px 'Segoe UI', sans-serif", '#17181c');
@@ -153,12 +153,12 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 
   // the tall leaning sign at the corner of the Boulevard
   const slab = new Pile();
-  slab.add(new THREE.BoxGeometry(2.2, 27, 7), -61, y0 + 13.4, 1204, 0, 0, 0.07);
+  slab.add(new THREE.BoxGeometry(2.2, 27, 7), -61, y0 + 13.4, 1204); // upright: a lean buried half of each face in it
   slab.mesh(b, solid(b, 0x3c4036, 0.6, 0.3), true);
   footprintColliders(b, rect(-61, 1204, 4.4, 7), y0, y0 + 4, 3);
   for (const s of [1, -1])
     board(
-      b, 6.4, 20, -61 - 0.07 * 3 + s * 1.16, y0 + 16.4, 1204, s * east, 14,
+      b, 6.4, 20, -61 + s * 1.16, y0 + 16.4, 1204, s * east, 14,
       (c, w, h) => {
         c.fillStyle = '#2f342b';
         c.fillRect(0, 0, w, h);
@@ -403,6 +403,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  if (registry.has(ID)) return [ID]; // already there: the true-size map registers every district file
   await ensureTerrain(BOUNDS); // `?terrain=` only: the ground under the block, before it exists
   registry.add({
     id: ID,
