@@ -1,8 +1,8 @@
 {"views":[
 {"id":"pl-mandalay","time":"day","at":[30,22,2500],"look":[-110,4,2440],"fov":60},
 {"id":"pl-luxor","time":"day","at":[10,14,2100],"look":[-90,6,2160],"fov":62},
-{"id":"pl-caesars","time":"day","at":[25,16,-70],"look":[-70,6,-200],"fov":62},
-{"id":"pl-flamingo","time":"day","at":[-42,5,-90],"look":[10,9,-210],"fov":62},
+{"id":"pl-caesars","time":"day","at":[-24,17,-25],"look":[-85,4,-190],"fov":62},
+{"id":"pl-flamingo","time":"day","at":[-27,13,-62],"look":[6,8,-190],"fov":62},
 {"id":"pl-bellagio","time":"day","at":[10,20,470],"look":[-130,4,400],"fov":60},
 {"id":"pl-wynn","time":"day","at":[300,28,-1150],"look":[430,4,-1310],"fov":60},
 {"id":"pl-mgm","time":"day","at":[-30,8,1190],"look":[25,6,1330],"fov":62},

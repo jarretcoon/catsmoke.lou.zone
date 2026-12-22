@@ -22,7 +22,7 @@ const BATCH = 90;
 interface Mats {
   bark: THREE.Material;
   pine: THREE.Material[];
-  hedge: THREE.Material;
+  hedge: THREE.Material[];
   kerb: THREE.Material;
   soil: THREE.Material;
   bloom: THREE.Material[];
@@ -32,8 +32,8 @@ function materials(b: DistrictBuilder): Mats {
   const std = (color: number, roughness = 0.95) => b.res.material(new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }));
   return {
     bark: std(0x5a3a22),
-    pine: [std(0x2a5a30), std(0x3a6b36)],
-    hedge: std(0x3b6a30),
+    pine: [std(0x35603a), std(0x476f38), std(0x55784a)],
+    hedge: [std(0x55843c), std(0x6a9446)],
     kerb: std(0xcbbca6, 0.8),
     soil: std(0x35552a),
     bloom: [std(0xd94f7e, 0.7), std(0xe8b23a, 0.7), std(0xf2ede2, 0.7)],
@@ -43,7 +43,7 @@ function materials(b: DistrictBuilder): Mats {
 /** A pine in two tiers on a short trunk. */
 function pineInto(mg: Merger, m: Mats, x: number, z: number, h: number, seed: number): void {
   mg.add(new THREE.CylinderGeometry(0.12, 0.2, h * 0.3, 5, 1, true).translate(x, h * 0.15, z), m.bark);
-  const leaf = m.pine[seed % 2];
+  const leaf = m.pine[seed % 3];
   mg.add(new THREE.ConeGeometry(h * 0.3, h * 0.6, 7, 1, true).rotateY(seed).translate(x, h * 0.5, z), leaf, true);
   mg.add(new THREE.ConeGeometry(h * 0.22, h * 0.48, 7, 1, true).rotateY(seed * 2).translate(x, h * 0.76, z), leaf, true);
 }
@@ -60,9 +60,14 @@ function bedInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed: n
   }
 }
 
-/** A stretch of clipped hedge, 2.05 m along its heading so that neighbours touch. */
-function hedgeInto(mg: Merger, m: Mats, x: number, z: number, yaw: number): void {
-  mg.add(new THREE.BoxGeometry(0.7, 0.75, 2.05).rotateY(yaw).translate(x, 0.375, z), m.hedge, true);
+/** A stretch of hedge, 2.05 m along its heading so that neighbours touch: a low base with three rounded heads. */
+function hedgeInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed: number): void {
+  const put = (g: THREE.BufferGeometry, mat: THREE.Material) => mg.add(g.rotateY(yaw).translate(x, 0, z), mat, true);
+  put(new THREE.BoxGeometry(0.6, 0.4, 2.05).translate(0, 0.2, 0), m.hedge[0]);
+  for (let i = 0; i < 3; i++) {
+    const r = 0.34 + (((seed >> i) & 3) * 0.04);
+    put(new THREE.IcosahedronGeometry(r, 0).scale(1.1, 0.85, 1.15).rotateY(seed + i).translate(0, 0.45, (i - 1) * 0.68), m.hedge[(seed + i) % 2]);
+  }
 }
 
 /** Plants one resort's `plan` (world metres) into the district at `origin`. */
@@ -99,7 +104,7 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
         const hz = (w * sin + len * cos) / 2;
         b.collider(x - hx, x + hx, z - hz, z + hz, 0, h, false);
         if (kind === BED) bedInto(mg, m, x, z, size, seed);
-        else hedgeInto(mg, m, x, z, size);
+        else hedgeInto(mg, m, x, z, size, seed);
       }
     }
     adopt(b, mg.flush(b));
