@@ -51,6 +51,54 @@
       "usable": 2,
       "dead": 0,
       "vertices": 12125
+    },
+    "inside-luxor": {
+      "shops": 8,
+      "games": 7,
+      "seats": 0,
+      "stools": 14,
+      "rides": 8,
+      "cigarettes": 3,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 19,
+      "dead": 0,
+      "vertices": 31782
+    },
+    "inside-mgm": {
+      "shops": 8,
+      "games": 7,
+      "seats": 0,
+      "stools": 20,
+      "rides": 0,
+      "cigarettes": 7,
+      "water": 0,
+      "people": 5,
+      "performers": 2,
+      "guards": 1,
+      "props": 0,
+      "usable": 39,
+      "dead": 0,
+      "vertices": 135979
+    },
+    "inside-nyny": {
+      "shops": 13,
+      "games": 6,
+      "seats": 1,
+      "stools": 10,
+      "rides": 0,
+      "cigarettes": 6,
+      "water": 0,
+      "people": 3,
+      "performers": 2,
+      "guards": 1,
+      "props": 0,
+      "usable": 25,
+      "dead": 0,
+      "vertices": 87314
     }
   }
 }
