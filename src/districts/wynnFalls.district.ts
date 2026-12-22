@@ -19,7 +19,7 @@ const POND: readonly Pt[] = [
   [384.2, -1212.6], [386.1, -1210.4], [384.2, -1207.3], [380.8, -1206.6], [378.1, -1204.2], [374.7, -1203.9],
 ];
 const WATER_Y = 0.06;
-const GREEN = 0x1f7f5e;
+const GREEN = 0x0b4d33;
 const ROCKS = [0x8d6f5e, 0xa07f6b, 0x7a6257, 0xab8a72, 0x6f5a50] as const;
 const WET = 0x6e5547;
 /** The round steps: their middle, and each step's radius, foot and top. */
@@ -125,7 +125,7 @@ function water(b: DistrictBuilder): void {
   // the shelves of the steps hold water too
   const shelf = (r: number, x: number, z: number, y: number): THREE.BufferGeometry => new THREE.CircleGeometry(r, 20, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(x, y, z);
   const sh = new Kit();
-  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) sh.add(shelf(r, x, z, y), vcMat(0.12, 0.2), 0x5fa594);
+  for (const [r, x, z, y] of [[6.1, cx, cz, STEPS[0].y1 + 0.02], [4.4, cx, cz, STEPS[1].y1 + 0.02], [2.8, 428.8, -1229.6, 1.95]] as const) sh.add(shelf(r, x, z, y), vcMat(0.12, 0.2), 0x3f8a74);
   sh.flush(b.root);
   // lamps under the water at night
   const glow = new THREE.Color(0x0c5a44);
