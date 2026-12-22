@@ -12,7 +12,7 @@ import type { WorldBuilder } from '../world/builder';
 import { hashDistrict } from './districtHash.ts';
 import { createDistrictHost, realNow } from './districtHost.ts';
 import type { DeviceFacts } from './budget.ts';
-import type { DistrictHostApi, DistrictOpenings, GameHooks, GpuHandle, PrepStats } from './districtHost.ts';
+import type { DistrictHostApi, DistrictOpenings, GameHooks, GpuHandle, PrepStats, RestaurantHooks } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
 import { createJumps } from './jumps.ts';
 import { createLoader } from './loader.ts';
@@ -123,6 +123,8 @@ export interface Streaming {
   attach(gpu: GpuHandle | null): void;
   /** Gives it the crowd and the props physics: the people and the knockable things of a district join them with it and leave with it. */
   attachGame(game: GameHooks): void;
+  /** And the restaurants, which the game makes later. */
+  attachRestaurants(r: RestaurantHooks): void;
   /** Turns the upload drip and the shader compile off and on again (the hitch gate runs the same field without them to show what they save). */
   setPrepare(on: boolean): void;
   /** Zeroes the timing numbers (the loader's longest step and update, the host's upload and compile totals). */
@@ -323,6 +325,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
       host.attach(handle);
     },
     attachGame: (game) => host.attachGame(game),
+    attachRestaurants: (r) => host.attachRestaurants(r),
     setPrepare: (on) => host.attach(on ? gpu : null),
     resetTimings() {
       loader.resetTimings();
