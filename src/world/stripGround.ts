@@ -1,0 +1,327 @@
+// The ground and roofs of the true-size Strip, between the buildings: the yard paving where the map names nothing, concrete aprons round every
+// building, gravel on the vacant lots, planted beds round the parking lots, and membrane roofs with their rooftop plant. Every picture and every
+// placing comes from a hash of its own position, never from Math.random.
+import * as THREE from 'three';
+import type { ResourceScope } from '../streaming/resources.ts';
+import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea } from './buildingGen.ts';
+import type { Area, Parts, Ring } from './buildingGen.ts';
+
+/** Metres one repeat of each picture covers. */
+export const YARD_TILE_M = 64;
+export const APRON_TILE_M = 12;
+export const GRAVEL_TILE_M = 8;
+export const DECK_TILE_M = 24;
+
+/** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
+const rand = (s: string): number => {
+  let h = hash32(s);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+
+type Pixel = (x: number, y: number, n: number) => [number, number, number];
+
+function picture(res: ResourceScope, size: number, seed: string, pixel: Pixel): THREE.CanvasTexture {
+  const canvas = res.canvas(size, size);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const [r, gr, b] = pixel(x, y, rand(`${seed}${x},${y}`) - 0.5);
+      const i = (y * size + x) * 4;
+      img.data[i] = r;
+      img.data[i + 1] = gr;
+      img.data[i + 2] = b;
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+
+/** Smooth noise, 0 to 1, that repeats every `cells` cells. */
+function noise(seed: string, x: number, y: number, cells: number): number {
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  const ease = (t: number): number => t * t * (3 - 2 * t);
+  const [fx, fy] = [ease(x - ix), ease(y - iy)];
+  const at = (i: number, j: number): number => rand(`${seed} ${(ix + i) % cells},${(iy + j) % cells}`);
+  return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+}
+
+/** Service yards and drives: dusty asphalt with patches of old concrete and bare grit (64 m repeat). */
+export function yardTexture(res: ResourceScope): THREE.CanvasTexture {
+  const S = 512;
+  const px = S / YARD_TILE_M;
+  return picture(res, S, 'yard', (x, y, n) => {
+    const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, S / cell);
+    const v = at(128, 'yard-a') * 0.7 + at(32, 'yard-b') * 0.3;
+    const mix = (from: number[], to: number[], lo: number, hi: number): number[] => {
+      const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+      return from.map((c, k) => c + (to[k] - c) * t);
+    };
+    let c = mix([93, 90, 85], [108, 103, 94], 0.55, 0.7);
+    if (v < 0.5) c = mix([102, 94, 81], c, 0.3, 0.48);
+    const joint = x % (8 * px) === 0 || y % (16 * px) === 0 ? -7 : 0;
+    const stain = at(16, 'yard-stain') * 7 - 3.5;
+    return [c[0] + joint + stain + n * 22, c[1] + joint + stain + n * 22, c[2] + joint + stain + n * 22];
+  });
+}
+
+/** Pale concrete with a joint every 3 m (12 m repeat). */
+function apronTexture(res: ResourceScope): THREE.CanvasTexture {
+  return picture(res, 256, 'apron', (x, y, n) => {
+    const joint = x % 64 === 0 || y % 64 === 0;
+    const v = (joint ? -30 : rand(`apron-slab ${x >> 6},${y >> 6}`) * 14) + n * 14;
+    return [150 + v, 141 + v, 126 + v];
+  });
+}
+
+/** Loose stone, white so the vertex colour gives it its own (8 m repeat). */
+function gravelTexture(res: ResourceScope): THREE.CanvasTexture {
+  return picture(res, 256, 'gravel', (x, y, n) => {
+    const stone = (rand(`stone ${x >> 2},${y >> 2}`) - 0.5) * 56;
+    const v = 222 + stone + n * 34;
+    return [v, v, v];
+  });
+}
+
+let decks: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
+/** A flat roof: speckled membrane with a seam every 4 m and a few patches, white so the vertex colour tints it (24 m repeat). */
+export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
+  let t = decks.get(res);
+  if (!t) {
+    t = picture(res, 256, 'deck', (x, y, n) => {
+      const seam = y % 43 === 0 || (x % 128 === 0 && y % 86 < 43);
+      const patch = rand(`deck-patch ${x >> 5},${y >> 5}`);
+      const v = 226 + (patch < 0.08 ? -30 : patch * 14) + (seam ? -38 : 0) + n * 34;
+      return [v, v, v];
+    });
+    decks.set(res, t);
+  }
+  return t;
+}
+
+/** A ground-cover material: painter's order (it writes no depth), one unit nearer than the floor under it. */
+function cover(res: ResourceScope, map: THREE.Texture): THREE.MeshStandardMaterial {
+  return res.material(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+}
+
+/** One flat mesh of a part, its picture laid in world metres so it runs on from tile to tile. Null where there is nothing. */
+function flatMesh(parts: Parts, key: string, res: ResourceScope, material: THREE.Material, tileM: number, origin: [number, number], order: number): THREE.Mesh | null {
+  const p = parts.get(key);
+  if (!p || !p.idx.length) return null;
+  const uv = new Float32Array((p.pos.length / 3) * 2);
+  for (let i = 0; i < p.pos.length / 3; i++) {
+    uv[i * 2] = (p.pos[i * 3] + origin[0]) / tileM;
+    uv[i * 2 + 1] = (p.pos[i * 3 + 2] + origin[1]) / tileM;
+  }
+  const g = res.geometry(new THREE.BufferGeometry());
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.pos), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(p.nrm), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(p.col), 3));
+  g.setIndex(new THREE.BufferAttribute(p.pos.length / 3 > 65535 ? new Uint32Array(p.idx) : new Uint16Array(p.idx), 1));
+  const mesh = new THREE.Mesh(g, material);
+  mesh.name = `strip/${key}`;
+  mesh.renderOrder = order;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const local = (r: Ring, origin: [number, number]): Ring => r.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]);
+
+/**
+ * A band `width` m wide outside a ring, flat at y: a quad per edge and a fan at each convex corner. Returns the middle of the band, a point every
+ * `step` m, for whatever stands on it.
+ */
+export function addBorder(parts: Parts, key: string, ring: Ring, width: number, y: number, color: number, step = 0): [number, number][] {
+  const p = part(parts, key);
+  const col = lin(color);
+  const sign = ringArea(ring) > 0 ? 1 : -1;
+  const spots: [number, number][] = [];
+  const push = (pts: Ring): void => {
+    const base = p.pos.length / 3;
+    for (const q of pts) {
+      p.pos.push(q[0], y, q[1]);
+      p.nrm.push(0, 1, 0);
+      p.uv.push(0, 0);
+      p.col.push(col[0], col[1], col[2]);
+    }
+    for (let k = 1; k + 1 < pts.length; k++) p.idx.push(base, base + k, base + k + 1);
+  };
+  const normal = (a: readonly [number, number], b: readonly [number, number]): [number, number] | null => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return len < 0.05 ? null : [(sign * (b[1] - a[1])) / len, (-sign * (b[0] - a[0])) / len];
+  };
+  let run = step / 2;
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i];
+    const b = ring[(i + 1) % ring.length];
+    const n = normal(a, b);
+    if (!n) continue;
+    const out = (q: readonly [number, number], m: readonly [number, number]): [number, number] => [q[0] + m[0] * width, q[1] + m[1] * width];
+    push([a, b, out(b, n), out(a, n)]);
+    const next = normal(b, ring[(i + 2) % ring.length]);
+    if (next) push([b, out(b, n), out(b, next)]);
+    if (step > 0) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (; run < len; run += step) spots.push([a[0] + ((b[0] - a[0]) * run) / len + (n[0] * width) / 2, a[1] + ((b[1] - a[1]) * run) / len + (n[1] * width) / 2]);
+      run -= len;
+    }
+  }
+  return spots;
+}
+
+/** A small bush: two five-sided points base to base, into a vertex-coloured part. */
+function addBush(parts: Parts, key: string, x: number, z: number, r: number, color: number): void {
+  const p = part(parts, key);
+  const col = lin(color);
+  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]): void => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1;
+    const base = p.pos.length / 3;
+    for (const q of [a, b, c]) {
+      p.pos.push(q[0], q[1], q[2]);
+      p.nrm.push(n[0] / l, n[1] / l, n[2] / l);
+      p.uv.push(0, 0);
+      p.col.push(col[0], col[1], col[2]);
+    }
+    p.idx.push(base, base + 1, base + 2);
+  };
+  for (let i = 0; i < 5; i++) {
+    const a0 = (i / 5) * Math.PI * 2;
+    const a1 = ((i + 1) / 5) * Math.PI * 2;
+    const p0: [number, number, number] = [x + Math.cos(a0) * r, r * 0.55, z + Math.sin(a0) * r];
+    const p1: [number, number, number] = [x + Math.cos(a1) * r, r * 0.55, z + Math.sin(a1) * r];
+    tri(p1, p0, [x, r * 1.35, z]);
+    tri(p0, p1, [x, 0, z]);
+  }
+}
+
+const BUSHES = [0x55713a, 0x6c8742, 0x87925e, 0x4f6b45];
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f };
+
+export interface GroundCover {
+  meshes: THREE.Mesh[];
+}
+
+/**
+ * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, gravel (textured) on its bare ground, and a gravel bed with
+ * bushes round each of its parking lots. Bushes go into `parts` under 'paint' (the tile's vertex-coloured material). `inTile` asks by centroid.
+ */
+export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number): GroundCover {
+  const flat: Parts = new Map();
+  const blocked: Ring[] = [];
+  for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
+  for (const a of areas) {
+    const [cx, cz] = centroid(a.polys[0].o);
+    if (!inTile(cx, cz)) continue;
+    if (a.k === 'building') {
+      for (const poly of a.polys) {
+        const size = polyArea(poly);
+        if (size < 60) continue;
+        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : 4.5, y, GRAVEL.apron);
+      }
+    } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
+      for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
+    } else if (a.k === 'parking') {
+      for (const poly of a.polys) {
+        if (polyArea(poly) < 400) continue;
+        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 6.5);
+        for (const [x, z] of spots) {
+          const wx = x + origin[0];
+          const wz = z + origin[1];
+          if (blocked.some((r) => inRing([wx, wz], r))) continue;
+          const seed = hash32(`bush@${Math.round(wx)},${Math.round(wz)}`);
+          if (seed % 5 === 0) continue;
+          addBush(parts, 'paint', x, z, 0.55 + ((seed >>> 4) % 40) / 100, BUSHES[(seed >>> 12) % BUSHES.length]);
+        }
+      }
+    }
+  }
+  const gravel = cover(res, gravelTexture(res));
+  const meshes = [
+    flatMesh(flat, 'apron', res, cover(res, apronTexture(res)), APRON_TILE_M, origin, 1.5),
+    flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
+    flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
+  ].filter((m): m is THREE.Mesh => m !== null);
+  return { meshes };
+}
+
+// ---------------------------------------------------------------- roofs
+
+/** Gravel tan, weathered and mid grey, a few white membranes, a few dark. */
+const DECKS = [0xa08f74, 0x9c978c, 0x8b8b87, 0x8f7f68, 0xa9a49a, 0x6f6d69, 0xbdbbb4];
+
+/** A roof's colour: a coloured roof (terracotta, slate) keeps its own; a pale one gets a membrane picked by its building. */
+export function deckColor(wanted: number | undefined, id: string): number {
+  if (wanted !== undefined) {
+    const [r, g, b] = [(wanted >> 16) & 255, (wanted >> 8) & 255, wanted & 255];
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 45 || (r + g + b) / 3 < 130) return wanted;
+  }
+  return DECKS[hash32(`deck:${id}`) % DECKS.length];
+}
+
+/** The parts' roof pictures, laid in world metres. */
+export function layDeck(parts: Parts, key: string, origin: [number, number]): void {
+  const p = parts.get(key);
+  if (!p) return;
+  for (let i = 0; i < p.pos.length / 3; i++) {
+    p.uv[i * 2] = (p.pos[i * 3] + origin[0]) / DECK_TILE_M;
+    p.uv[i * 2 + 1] = (p.pos[i * 3 + 2] + origin[1]) / DECK_TILE_M;
+  }
+}
+
+export interface Plant {
+  x: number;
+  z: number;
+  w: number;
+  h: number;
+  d: number;
+  color: number;
+}
+
+/**
+ * What stands on a flat roof: air units with their fan caps, duct runs, bigger cooling plant and a stair bulkhead on the large ones. A box only where
+ * all four corners are on the roof; none on top of another.
+ */
+export function rooftopPlant(ring: Ring, holes: readonly Ring[], seed: string): Plant[] {
+  const size = Math.abs(ringArea(ring));
+  if (size < 150) return [];
+  const xs = ring.map((p) => p[0]);
+  const zs = ring.map((p) => p[1]);
+  const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  const want = Math.min(36, Math.ceil(size / 220));
+  const out: Plant[] = [];
+  const spans: [number, number, number, number][] = [];
+  const onRoof = (x: number, z: number): boolean => inRing([x, z], ring) && !holes.some((h) => inRing([x, z], h));
+  for (let t = 0; t < want * 8 && spans.length < want; t++) {
+    const r = (k: string): number => rand(`plant|${seed}|${t}|${k}`);
+    const x = x0 + r('x') * (x1 - x0);
+    const z = z0 + r('z') * (z1 - z0);
+    const kind = spans.length === 0 && size > 900 ? 'bulkhead' : r('kind') < 0.62 ? 'unit' : r('kind') < 0.86 ? 'duct' : 'tower';
+    const along = r('turn') < 0.5;
+    const [long, short] = kind === 'bulkhead' ? [6, 4.5] : kind === 'duct' ? [6 + r('l') * 8, 0.8] : kind === 'tower' ? [3.4, 3.4] : [2 + r('l') * 2.4, 1.6 + r('s')];
+    const [w, d] = along ? [long, short] : [short, long];
+    // a metre of walkway round everything
+    const [hw, hd] = [w / 2 + 1, d / 2 + 1];
+    if (![[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]].every(([px, pz]) => onRoof(px, pz))) continue;
+    if (spans.some(([ax0, ax1, az0, az1]) => x + hw > ax0 && x - hw < ax1 && z + hd > az0 && z - hd < az1)) continue;
+    spans.push([x - hw, x + hw, z - hd, z + hd]);
+    if (kind === 'bulkhead') out.push({ x, z, w, h: 3, d, color: 0x9d9486 });
+    else if (kind === 'duct') out.push({ x, z, w, h: 0.7, d, color: 0x8f9499 });
+    else if (kind === 'tower') out.push({ x, z, w, h: 2.6, d, color: 0x6b6f73 });
+    else {
+      const h = 0.9 + r('h') * 0.8;
+      out.push({ x, z, w, h, d, color: r('c') < 0.5 ? 0xb4b2ab : 0x9a9c9e }, { x, z, w: Math.min(w, d) * 0.6, h: h + 0.3, d: Math.min(w, d) * 0.6, color: 0x43474b });
+    }
+  }
+  return out;
+}

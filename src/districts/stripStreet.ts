@@ -9,6 +9,7 @@ import { adopt } from './s1Welcome.ts';
 import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
+import type { Solid } from '../world/resortFronts.ts';
 import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
 import { carriageway, roadGrid } from './stripClip.ts';
 
@@ -488,6 +489,23 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   for (const mesh of meshes) mesh.castShadow = false;
   adopt(b, meshes);
   b.nightGlow(band, 0.02, 0.7); // reflective tape catches headlights
+}
+
+/** What of the curbs stands in a walker's way, in world metres (spots are local to the district at (ox, oz)): the posts plantStreet stands, and circles along its bridge rails. */
+export function curbSolids(spots: readonly CurbSpot[], ox: number, oz: number): Solid[] {
+  const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
+  const out: Solid[] = [];
+  spots.forEach((s, i) => {
+    if (!s.post) return;
+    if (!rail[i]) {
+      if (s.k % 2 === 0) out.push({ x: s.x + ox, z: s.z + oz, r: 0.13 });
+      return;
+    }
+    const next = spots[i + 1];
+    const joined = next && next.post && rail[i + 1] && next.run === s.run && next.k === s.k + 1;
+    for (const f of joined ? [0, 0.25, 0.5, 0.75] : [0]) out.push({ x: s.x + (next ? (next.x - s.x) * f : 0) + ox, z: s.z + (next ? (next.z - s.z) * f : 0) + oz, r: 0.08 });
+  });
+  return out;
 }
 
 /** A green blade with the street's name in white, as wide as it is read. */

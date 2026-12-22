@@ -9,7 +9,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
-import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt } from './mandalayHeroKit.ts';
+import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 
 const ID = 'hero-fashionshow';
 const SITE = { x0: 190, x1: 425, z0: -1502, z1: -1195 } as const;
@@ -54,7 +54,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     for (let y = 0; y < 256; y += 64) g.fillRect(0, y, 256, 8);
   }, 0.85, 0.3);
   const led = mat(b, { color: 0xf4e8c8, emissive: 0xffd080 }, 1.4);
-  const flat = mat(b, { color: 0x8f8a82, roughness: 0.95 });
+  const flat = deck(b, 0x989287);
 
   const standing: Pt[][] = [];
   for (const [id, height] of [[FRONT_ID, FRONT_M], [MALL_ID, MALL_M]] as const) {
@@ -70,7 +70,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
         c.put(roof([e.p, e.q, out(e.q), out(e.p)], height + 0.1), flat, false);
       }
     }
-    c.put(roof(ring, height), flat);
+    flatRoof(b, c, ring, height, flat);
     standing.push(ring);
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `fashion show ${id}`;

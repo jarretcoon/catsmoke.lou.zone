@@ -12,13 +12,14 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lin, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { GROUND_FLOOR_OFFSET, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
-import { TALL_M, build, heightOf, plan } from '../world/realBuildings.ts';
+import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
+import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -114,32 +115,6 @@ function data(): Promise<Data> {
   return loaded;
 }
 
-/** Paving with joints every 4 m and a little wear: what lies between the buildings where the map names nothing. */
-function pavingTexture(b: DistrictBuilder): THREE.Texture {
-  const canvas = b.res.canvas(256, 256);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(256, 256);
-  for (let y = 0; y < 256; y++) {
-    for (let x = 0; x < 256; x++) {
-      const n = hash32(`p${x},${y}`) / 4294967296;
-      const slab = hash32(`s${x >> 6},${y >> 6}`) / 4294967296;
-      const joint = x % 64 === 0 || y % 64 === 0;
-      const v = (joint ? 118 : 142 + slab * 16) + (n - 0.5) * 18;
-      const i = (y * 256 + x) * 4;
-      img.data[i] = v + 6;
-      img.data[i + 1] = v + 1;
-      img.data[i + 2] = v - 8;
-      img.data[i + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  const t = b.res.texture(new THREE.CanvasTexture(canvas));
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
-}
-
 /** Solid boxes for footprints; `b.collider` takes district-local numbers. */
 function solid(b: DistrictBuilder, polys: readonly { poly: AreaPoly; top: number }[]): void {
   for (const { poly, top } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
@@ -173,10 +148,11 @@ const SOLID_KINDS = new Set(['parking', 'water', 'golf', 'pitch']);
 function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [number, number]): Generator<string, void, void> {
   const [ox, oz] = origin;
   const inTile = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1 && mine(x, z);
-  const paving = pavingTexture(b);
+  const paving = yardTexture(b.res);
   const w = floor.x1 - floor.x0;
   const dz = floor.z1 - floor.z0;
-  paving.repeat.set(w / 16, dz / 16);
+  paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
+  paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
   b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 })), -0.035);
   b.zone('Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
@@ -192,7 +168,9 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     if (inTile(cx, cz) && (SOLID_KINDS.has(a.k) || !inS1Box(cx, cz))) cover.push({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) });
   }
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
-  for (const { a } of cover) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
+  // bare ground is laid as textured gravel (stripGround)
+  for (const { a } of cover) if (a.k !== 'dirt' && a.k !== 'sand' && a.k !== 'scrub') addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
+  for (const m of stripGround(parts, b.res, d.all, inTile, origin, GROUND_Y).meshes) b.add(m);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
@@ -203,14 +181,24 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     const rnd = rng(hash32(a.id));
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
-    const look = { ...base, height: heightOf(a.tags) ?? base.height };
+    // the roof takes a membrane of its own, and its plant is laid out here rather than by the shared generator
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
     posts.push(...addBuilding(parts, a, origin, look, rnd));
+    if (!look.canopy && !look.gable) for (const p of a.polys) {
+      const local = shift(p, origin);
+      for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
+    }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
   }
   yield 'buildings';
 
+  layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
-  for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
+  const deck = b.res.material(new THREE.MeshStandardMaterial({ map: deckTexture(b.res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+  for (const m of frontageMeshes(parts, mats, b.res)) {
+    if (m.name === 'roof') m.material = deck;
+    b.add(m);
+  }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : 1.5);
   yield 'building meshes';
   solid(b, boxes);

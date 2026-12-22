@@ -8,6 +8,7 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { isRealMap, nearestPlace } from './realMap/places.ts';
+import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -185,7 +186,8 @@ const farRing = isRealMap(location.search)
   : parseFarRingFlag(location.search)
     ? new (await import('./farRing')).FarRing(scene, camera)
     : null;
-const loaderCore = parseLoaderFlag(location.search) === 'core'; // without the flag nothing below runs and the load is the one it was
+// `?map=real` always builds the nearby ground before the shaders compile: Lou starts on real ground, not on desert that fills in under him.
+const loaderCore = parseLoaderFlag(location.search) === 'core' || isRealMap(location.search); // otherwise nothing below runs and the load is the one it was
 let coreReport: CoreReport | null = null;
 if (loaderCore) {
   const { runCoreFirst } = await import('./streaming/coreFirst');
@@ -196,6 +198,9 @@ if (loaderCore) {
   coreReport = await runCoreFirst({
     at,
     registry: world.streaming.registry,
+    // The Welcome sign's spot light is the one light a district adds. Arriving later it made every shader on screen compile again at once
+    // (a 3 s freeze), so the sign is built with the start wherever that is.
+    also: isRealMap(location.search) ? { x: SIGN_X, z: SIGN_Z } : undefined,
     loader: world.streaming.loader,
     registered: world.heroesLoaded,
     pump: () => world.streaming.update(1 / 60, focus),

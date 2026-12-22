@@ -6,7 +6,7 @@ import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
 import { adopt } from './s1Welcome.ts';
-import { collector, edges, mat, onOutline, picture, roof, sign, wall, type Ctx, type Edge, type Pt } from './mandalayHeroKit.ts';
+import { collector, edges, mat, onOutline, picture, sign, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 
 const TOWER_M = 66;
 const CASINO_M = 24;
@@ -146,7 +146,7 @@ export function buildStreet(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>
   const solid = (ring: Pt[], top: number) => {
     for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
   };
-  const flat = mat(b, { color: 0xb8b2a8, roughness: 0.95 });
+  const flat = deck(b, 0xa89a80, true);
   const casino = local(CASINO_ID);
   const onCasino = (e: Edge) => onOutline((e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2, casino);
 
@@ -162,7 +162,7 @@ export function buildStreet(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>
     c.put(wall(e.p, e.q, y0, TOWER_M, e.n, e.at / 12.8, (e.at + e.len) / 12.8, y0 / 13.2, TOWER_M / 13.2), isEnd ? end : rooms);
     c.put(wall(e.p, e.q, TOWER_M, TOWER_M + 1.6, e.n, 0, 1, 0, 1), end);
   }
-  c.put(roof(tower, TOWER_M), flat);
+  flatRoof(b, c, tower, TOWER_M, flat);
   solid(tower, TOWER_M);
   // its name, high on the westernmost end wall (the one the Strip sees) and on the easternmost
   const ends = edges(tower).filter((e) => Math.abs(e.n[0]) > 0.9 && e.len >= 12);
@@ -179,7 +179,7 @@ export function buildStreet(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>
     const west = Math.max(e.p[0], e.q[0]) + ox <= 106;
     c.put(wall(e.p, e.q, 0, CASINO_M, e.n, e.at / 48, (e.at + e.len) / 48, 0, 1), west ? hex : panel);
   }
-  c.put(roof(casino, CASINO_M), flat);
+  flatRoof(b, c, casino, CASINO_M, flat);
   solid(casino, CASINO_M);
   // the Strip side is the west end (x under 20), not the back faces that also look west
   const fronts = edges(casino).filter((e) => e.n[0] < -0.9 && e.len >= 14 && Math.max(e.p[0], e.q[0]) + ox < 20).sort((a, z) => z.len - a.len).slice(0, 2);
@@ -209,7 +209,7 @@ export function buildStreet(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>
       }
       if (onWalk) faces.push({ row, x0: Math.min(e.p[0], e.q[0]), x1: Math.max(e.p[0], e.q[0]), z: (e.p[1] + e.q[1]) / 2, n: e.n });
     }
-    c.put(roof(ring, SHOPS_M), flat);
+    flatRoof(b, c, ring, SHOPS_M, flat);
     solid(ring, SHOPS_M);
     drawn.push(ring);
   }
