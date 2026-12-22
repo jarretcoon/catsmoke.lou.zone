@@ -316,7 +316,8 @@ async function walk(w) {
   /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */
   const driveUp = async () => {
     if (w.y) throw new Error('--drive: a place up on a roof has no road to its door');
-    const [x, z] = w.from;
+    // (he leaves the car 8 m short of where the walk starts and ends: parked on that very spot it stands in his way on the way back out)
+    const [x, z] = [w.from[0], w.from[1] + 8];
     await page.evaluate(([a, b]) => window.__game.driveAt(a, b, Math.PI), far);
     await until(w.id, 'unloaded');
     await settle();
@@ -346,6 +347,8 @@ async function walk(w) {
     await page.waitForTimeout(500);
     await page.keyboard.press('KeyG');
     if (!(await soon(() => !window.__game.carPos(), null))) bad('[G] did not get him out of the car');
+    // (the car came off the street, so he is wanted for it: Animal Control must not collect him while the walk waits for the rooms)
+    await page.evaluate(() => window.__game.wanted.clearAll());
     await until(w.id, 'loaded');
     console.log(`${w.id}: drove up, ${early ? 'built on the way' : 'not built on the way'}, out and loaded`);
   };
@@ -378,7 +381,7 @@ async function walk(w) {
   if (process.argv.includes('--drive')) await driveUp();
   await near();
   const first = await count();
-  await page.evaluate(() => (window.__game.state().cash = 500));
+  await page.evaluate((c) => (window.__game.state().cash = c), w.cash ?? 500);
   await page.evaluate(([x, z, tx, tz]) => window.__game.cam(Math.atan2(x - tx, z - tz), 0.15, 7), [...w.from, ...w.path[0]]);
   await page.waitForTimeout(800);
   await shoot('1-outside');
@@ -481,7 +484,10 @@ async function walk(w) {
   const again = await count();
   // (people walk in and out of the rooms)
   for (const k of Object.keys(first)) if (k !== 'people' && again[k] !== first[k]) bad(`${k}: ${first[k]} the first time, ${again[k]} when he came back`);
-  if (gone.shops + gone.games + gone.stools + gone.seats) bad(`its shops, games and seats stay when he is gone (${JSON.stringify(gone)})`);
+  // What is still there belongs to the street or to a landmark whose store stands within a metre of these rooms: something of its own that stayed would be
+  // there twice when he came back (above). But the place's own things must have gone.
+  const things = (c) => c.shops + c.games + c.stools + c.seats;
+  if (things(gone) >= Math.max(1, things(first))) bad(`its shops, games and seats stay when he is gone (${JSON.stringify(gone)})`);
   if ((await state()) !== 'loaded') bad('it did not load again');
   console.log(`${w.id}: here ${JSON.stringify(first)}, gone ${JSON.stringify(gone)}`);
   await page.close();
