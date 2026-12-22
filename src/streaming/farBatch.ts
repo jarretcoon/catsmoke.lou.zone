@@ -129,7 +129,7 @@ function tierFor(mesh: THREE.Mesh, t: THREE.Texture): number | null {
 /** What a mesh needs to go into a batch, and what it must share with the others there; null for a mesh that stays by itself. */
 function candidate(o: THREE.Object3D): { key: string; c: Candidate } | null {
   const mesh = o as THREE.Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean };
-  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.children.length || mesh.layers.mask !== 1) return null;
+  if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh || mesh.userData.small || mesh.children.some((c) => !c.userData.small) || mesh.layers.mask !== 1) return null;
   const m = mesh.material as THREE.MeshStandardMaterial;
   if (Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.transparent || m.opacity !== 1 || m.alphaTest !== 0 || !m.visible || m.wireframe) return null;
   if (m.blending !== THREE.NormalBlending || !m.colorWrite || !m.depthWrite || !m.depthTest || m.clippingPlanes) return null;

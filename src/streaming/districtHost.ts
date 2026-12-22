@@ -25,6 +25,7 @@ import type { WorldBuilder } from '../world/builder';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
 import { weldSteps } from './weld.ts';
+import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
 import { counterRandom, withRandom } from './isolation.ts';
 import type { DistrictHost } from './loader.ts';
@@ -41,6 +42,8 @@ export interface HostOptions {
   lightPool: () => { rebind(): void } | null;
   /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
   batchFar?: boolean;
+  /** Parts under this many m2 are split off, to be shown only near (farLite.ts). */
+  splitSmall?: number;
 }
 
 /** What the host needs of the game's renderer to prepare a district before it appears. */
@@ -110,6 +113,10 @@ export interface DistrictHostApi extends DistrictHost<DistrictBuilder> {
   resetPrepStats(): void;
   /** Districts that are in the world right now. */
   mountedCount(): number;
+  /** Shows or hides a district's small parts; hiding frees their GPU buffers. */
+  showSmall(id: string, on: boolean): void;
+  /** The districts that have small parts, and whether they are shown. */
+  smallState(): Map<string, boolean>;
   /** Builds a district to the end without putting it in the world (the purity check); the caller frees it with `abort`. */
   buildDetached(def: DistrictDef<DistrictBuilder>): DistrictBuilder;
   /** What three.js's uuid draws are sent to while a district builds: a counter by default; the purity check passes real entropy. */
@@ -159,6 +166,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, Merged>();
   const preps = new WeakMap<DistrictBuilder, Prep>();
   const batched = new WeakMap<DistrictBuilder, FarBatch>();
+  const smalls = new Map<string, { meshes: THREE.Mesh[]; on: boolean }>();
   let gpu: GpuHandle | null = null;
   let prep: PrepStats = emptyPrep();
   let log: DistrictPrepRow[] = [];
@@ -312,7 +320,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         return false;
       }
       if (p.phase === 'weld') {
-        p.welding ??= weldSteps(b.mount, b.res);
+        p.welding ??= weldSteps(b.mount, b.res, o.splitSmall ? trimSmall(o.splitSmall, { saved: 0, dropped: 0 }) : undefined);
         const from = realNow();
         let done = false;
         do {
@@ -357,6 +365,12 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         b.mount.updateMatrixWorld(true);
       });
       mounted.set(def.id, merged);
+      const small: THREE.Mesh[] = [];
+      b.mount.traverse((x) => {
+        if (x.userData.small) small.push(x as THREE.Mesh);
+      });
+      for (const m of small) m.visible = false; // the next look shows the near ones
+      if (small.length) smalls.set(def.id, { meshes: small, on: false });
       const far = preps.get(b)?.far;
       if (far) {
         farBatches.add(far);
@@ -380,6 +394,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     unload(def, b) {
+      smalls.delete(def.id);
       const merged = mounted.get(def.id);
       if (merged) {
         for (const [k, gone] of merged) removeAll(o.target[k] as unknown[], gone);
@@ -391,6 +406,16 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       free(b);
     },
     mountedCount: () => mounted.size,
+    showSmall(id, on) {
+      const s = smalls.get(id);
+      if (!s || s.on === on) return;
+      s.on = on;
+      for (const m of s.meshes) {
+        m.visible = on;
+        if (!on) m.geometry.dispose(); // off the GPU; it goes up again when shown
+      }
+    },
+    smallState: () => new Map([...smalls].map(([id, s]) => [id, s.on])),
     attach(handle) {
       gpu = handle;
     },

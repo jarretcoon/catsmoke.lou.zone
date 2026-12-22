@@ -14,6 +14,8 @@ import { createDistrictHost, realNow } from './districtHost.ts';
 import type { DeviceFacts } from './budget.ts';
 import type { DistrictHostApi, GpuHandle, PrepStats } from './districtHost.ts';
 import type { DistrictBuilder } from './districtBuilder.ts';
+import { FULL_DETAIL_M, MIN_PART_M2 } from './farLite.ts';
+import { distanceToBounds } from './tiles.ts';
 import { createJumps } from './jumps.ts';
 import { createLoader } from './loader.ts';
 import type { DistrictLoader, FocusPoint, LoaderConfig } from './loader.ts';
@@ -38,6 +40,8 @@ export interface StreamingOptions {
   config?: Partial<LoaderConfig>;
   /** Draw each district's plain meshes as batches in the far pass (farBatch.ts). */
   batchFar?: boolean;
+  /** Districts' small parts are shown only near somebody, so the far ones cost less (farLite.ts). */
+  lighterFar?: boolean;
   /** Milliseconds, for the loader's build budget. Default: the real clock (not the check's frozen one). */
   clock?: () => number;
 }
@@ -159,7 +163,18 @@ function entropy(): number {
 
 export function createStreaming(o: StreamingOptions): Streaming {
   const registry = createRegistry<DistrictBuilder>();
-  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar });
+  const host = createDistrictHost({ scene: o.scene, target: o.target, pooledLights: o.pooledLights, lightPool: o.lightPool, batchFar: o.batchFar, splitSmall: o.lighterFar ? MIN_PART_M2 : 0 });
+  let looks = 0;
+  /** Which districts show their small parts: the near ones (50 m of slack on the way out, so one does not flicker). */
+  const showNear = (): void => {
+    if (looks++ % 10) return;
+    for (const [id, on] of host.smallState()) {
+      const def = registry.get(id);
+      if (!def) continue;
+      const d = Math.min(...focuses.map((f) => distanceToBounds(def.bounds, f.x, f.z)));
+      host.showSmall(id, d <= FULL_DETAIL_M + (on ? 50 : 0));
+    }
+  };
   const loader = createLoader(registry, host, o.config, o.clock ?? realNow);
   const meta = createMetaStore({});
   const pyramid = createMapPyramid({});
@@ -296,6 +311,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
       if (!meta.idle()) meta.setFocus(focuses);
       if (tileLayer) tileLayer.update(dt * 1000, focuses); // the tiles it registers are the loader's to build, in this same frame
       loader.update(focuses);
+      showNear();
       if (jumps.size) jumps.settle(dt);
     },
     reset() {
@@ -329,6 +345,7 @@ export function createStreaming(o: StreamingOptions): Streaming {
       resident: loader.resident(),
       loader: loader.stats(),
       prep: host.prepStats(),
+      small: host.smallState(),
       meta: meta.stats(),
       map: pyramid.stats(),
       tiles: tileLayer ? tileLayer.stats() : null,
