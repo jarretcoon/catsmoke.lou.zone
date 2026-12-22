@@ -5,20 +5,13 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
+import { TOTEMS, arrowTo } from '../world/sphere/wayfinding.ts';
 import { Pile, board, canvasTexture, glowing, solid } from './heroNynyKit.ts';
 
 const WALL_R = m(SHELL.baseWallR);
 /** The paving's outer edge: just short of the ring road. */
 const EDGE = 89.4;
 const TAU = Math.PI * 2;
-
-/** The totems: bearing (radians from east toward south), and what each says. */
-export const TOTEMS: ReadonlyArray<{ a: number; r: number; lines: readonly string[] }> = [
-  { a: 1.235 * Math.PI, r: 87, lines: ['WEST ENTRY  ↑', 'BOX OFFICE  ↑', 'PARKING  →'] },
-  { a: 1.6 * Math.PI, r: 87, lines: ['PLAZA ENTRY  ↑', '←  WEST ENTRY', 'PARKING  →'] },
-  { a: 0.16 * Math.PI, r: 87, lines: ['←  ENTRANCES', 'DROP OFF  ↑', 'PARKING  →'] },
-  { a: 0.42 * Math.PI, r: 87, lines: ['ENTRANCES  →', 'PARKING  ↓'] },
-];
 
 /** How far east and south of the middle the lots reach (m). */
 export const LOTS = [140, 216] as const;
@@ -203,9 +196,13 @@ export function* spherePlaza(b: DistrictBuilder, cx: number, cz: number, y0: num
           rounded(c, W * 0.1, H * 0.24, W * 0.8, 5, 2);
           c.fillStyle = '#ffffff';
           c.font = '600 30px Arial, sans-serif';
-          // read from behind, the arrows point the other way
-          const flip: Record<string, string> = { '←': '→', '→': '←', '↑': '↓', '↓': '↑' };
-          t.lines.forEach((l, k) => c.fillText(back ? l.replace(/[←→↑↓]/g, (x) => flip[x]) : l, W / 2, H * (0.36 + k * 0.13), W * 0.86));
+          t.goals.forEach((g, k) => {
+            const y = H * (0.37 + k * 0.17);
+            c.font = '700 54px Arial, sans-serif';
+            c.fillText(arrowTo(t, g, back === 1), W * 0.14, y);
+            c.font = '600 32px Arial, sans-serif';
+            c.fillText(g.name, W * 0.59, y, W * 0.7);
+          });
         },
         0.95,
       ).name = `sphere-totem-${i}`;

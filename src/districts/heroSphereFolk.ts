@@ -11,7 +11,7 @@ import { HALF, LENGTHS, STAIRS, along, bridgeWalk, deckY, point } from '../world
 import { buildGuests } from '../world/sphere/inside/guests.ts';
 import type { Guest } from '../world/sphere/inside/guests.ts';
 import { ER, toTS, toXZ } from '../world/sphere/inside/plan.ts';
-import { TOTEMS } from './heroSpherePlaza.ts';
+import { TOTEMS } from '../world/sphere/wayfinding.ts';
 
 /** Clear of the planters (82 to 84 m from the axis) on both sides: [radius, width, people per 100 m]. */
 const RINGS = [[78.4, 3.8, 9], [85.4, 1.5, 5]] as const;
