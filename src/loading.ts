@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { markStage } from './fatal';
 import { sceneTextures, uploadTextures } from './startWarm';
 import { programsOf, shadowPrograms, useOnce } from './streaming/firstUse';
@@ -335,11 +336,10 @@ const lateKind = (m: THREE.MeshStandardMaterial): boolean => (m.alphaTest > 0 &&
  * under a stand-in parent that doesn't re-parent them. Everything else compiles when it first shows up, as
  * before; only the opening view (and those three) waits on its shaders.
  */
-function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = false): THREE.Object3D {
+function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = false, sigs = new Set<string>()): THREE.Object3D {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const sigs = new Set<string>();
   const picks: THREE.Object3D[] = [];
   const take = (o: THREE.Object3D, keep: (m: THREE.Material) => boolean): void => {
     const mat = (o as THREE.Mesh).material;
@@ -375,8 +375,11 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = fal
  * will have; the target is the one the composer will draw into. Measured on a real GPU (notes: loader-step1-experiment.md): without the stand-in none of
  * the early programs were reused. Everything is put back as it was, and nothing here may draw from `Math.random` (the check pins that stream
  * and counts every UUID): the objects made here (the stand-in, the render target, the gather group) get a generator of their own.
+ *
+ * `asked`: everything built so far instead of the opening view, except the kinds of program already in this set, and the shadows' shaders with it.
+ * `?map=real` calls it again and again while the start area is built, so the GPU links while the page builds, not after it.
  */
-export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, keys: ProgramKeys, pose: OpeningPose): void {
+export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, keys: ProgramKeys, pose: OpeningPose, asked?: Set<string>): void {
   const random = Math.random;
   let seed = 0x2545f491;
   Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -396,8 +399,10 @@ export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
     if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap; // as warmShaders does: the type is part of every lit program
     target = keys.offscreen ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
     renderer.setRenderTarget(target);
-    renderer.compile(inFirstFrame(scene, camera), camera, scene);
-    performance.mark('early-compile');
+    const stand = inFirstFrame(scene, camera, !!asked, asked);
+    if (stand.children.length) renderer.compile(stand, camera, scene);
+    if (asked) shadowPrograms(renderer, scene, camera, [scene]);
+    else performance.mark('early-compile');
   } catch (e) {
     console.warn('Early shader compile skipped:', e);
   } finally {
@@ -408,6 +413,28 @@ export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
     target?.dispose();
     Math.random = random;
   }
+}
+
+/**
+ * Starts linking what is drawn off to the side of the world: a scene of its own (the sky, a second and more by itself) and the materials of full-screen
+ * passes. No walk through the world finds them, so the first frame asked for them one after another and waited for each.
+ */
+export function warmAside(renderer: THREE.WebGLRenderer, scene: THREE.Scene | null, camera: THREE.Camera, screens: Iterable<unknown> = []): void {
+  const prev = renderer.getRenderTarget();
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); // drawn off screen, all of them (a shader is written for a target or for the screen)
+  withRandom(counterRandom(0x51de), () => {
+    try {
+      if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap; // as in warmEarly
+      renderer.setRenderTarget(target);
+      if (scene) renderer.compile(scene, camera);
+      for (const m of screens) if ((m as THREE.ShaderMaterial | null)?.isShaderMaterial) renderer.compile((new FullScreenQuad(m as THREE.ShaderMaterial) as unknown as { _mesh: THREE.Mesh })._mesh, camera);
+    } catch (e) {
+      console.warn('Early shader compile skipped:', e);
+    } finally {
+      renderer.setRenderTarget(prev);
+      target.dispose();
+    }
+  });
 }
 
 /**

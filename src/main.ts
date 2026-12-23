@@ -3,7 +3,7 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
+import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmAside, warmEarly, warmLou, warmWorld } from './loading';
 import { warmFonts } from './realMap/warmFonts';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
@@ -227,6 +227,16 @@ if (loaderCore) {
   farRing?.prime(at.x, at.z); // the skyline around the start, not around wherever the camera is before Lou's pose is set
   // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
   if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
+  if (onRealMap && farRing) warmAside(renderer, farRing.farScene, farRing.camera);
+  const keys = onRealMap ? programKeys(deviceClass(), location.search, TIERS[startTier]) : null;
+  const asked = new Set<string>();
+  let warmed = { loads: 0, at: 0 };
+  const warm = (): void => {
+    const loads = world.streaming.loader.stats().loads;
+    if (!keys || loads === warmed.loads || performance.now() - warmed.at < 500) return;
+    warmEarly(renderer, scene, camera, keys, openingPose(S.position, S.yaw, S === saved), asked);
+    warmed = { loads, at: performance.now() };
+  };
   coreReport = await runCoreFirst({
     at,
     registry: world.streaming.registry,
@@ -237,6 +247,7 @@ if (loaderCore) {
     loader: world.streaming.loader,
     registered: world.heroesLoaded,
     pump: () => world.streaming.update(1 / 60, focus),
+    warm,
     skyline: farRing ? { pump: () => farRing.buildSome(), pending: () => farRing.pending() } : undefined,
     pause: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
     now: () => performance.now(),
@@ -372,6 +383,8 @@ function applyQuality(): void {
     composer.addPass(grade);
     output = makeOutputPass(ss);
     composer.addPass(output);
+    // (not the output pass: it writes its shader when it first draws)
+    if (onRealMap) warmAside(renderer, null, camera, [bloom, grade, farRing && 'plate' in farRing ? farRing.plate : null].flatMap((p) => Object.values(p ?? {}).flat()));
   }
   world.setDrawDistance(tier.drawDistance);
   world.setFarTraffic(deviceClass() === 'desktop' ? tier.farCars : 0); // the Boulevard's traffic stream: desktop-class devices only, none on a phone or tablet at any level
