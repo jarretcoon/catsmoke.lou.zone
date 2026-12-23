@@ -980,12 +980,12 @@ export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e):
 export function cigPack(): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(0.24, 0.34, 0.11), mat(0xd9362b, 0.35, 0, { emissive: 0xff6224, emissiveIntensity: 0.45 })));
-  g.add(mesh(new THREE.BoxGeometry(0.25, 0.1, 0.115), mat(0xf7efe0, 0.4), 0, 0.08, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.25, 0.1, 0.115), mat(0xf7efe0, 0.6), 0, 0.08, 0));
   for (const ox of [-0.04, 0.04]) {
     g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), mat(0xffffff, 0.6), ox, 0.21, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.04, 8), mat(0xc97b32, 0.7), ox, 0.26, 0));
   }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.33, 20), basic(0xffb347, { side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.33, 20), basic(0xffb347, { side: THREE.DoubleSide, transparent: true, opacity: 0.85, forceSinglePass: true }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = -0.16;
   g.add(ring);

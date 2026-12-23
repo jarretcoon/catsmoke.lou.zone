@@ -121,10 +121,10 @@ export interface GroundOptions {
   /** World x of each lane's centre (asphalt, up to 6): the wheel tracks and the oil line between them are worn into the lane. */
   lanes?: number[];
   /**
-   * The same wear for a road that bends (roadKit.ts): its picture's v runs across the road, so the lanes are found from that, not from world x.
-   * Lane width, the width the whole picture covers and the lanes' outer edge from the middle, all in metres.
+   * Roads that bend (roadKit.ts): their pictures are layers of one texture (roadStack.ts), every corner has its layer and number of lanes, and its uv
+   * is metres along and across the road, so the same wear is found from that, not from world x. Lane width, and a layer's length and width, in metres.
    */
-  road?: { lane: number; cover: number; edge: number };
+  roads?: { pictures: THREE.DataArrayTexture; lane: number; length: number; width: number };
 }
 
 const PARS = /* glsl */ `
@@ -135,7 +135,12 @@ uniform float uGdKind, uGdSlab, uGdWear;
 uniform vec3 uGdOrigin;
 uniform float uGdLanes[6];
 uniform float uGdLaneN;
-uniform vec3 uGdRoad;
+#ifdef GD_ROADS
+uniform highp sampler2DArray uGdRoads;
+uniform vec3 uGdRoadsSize;
+varying vec2 vGdUv;
+varying vec2 vGdLook;
+#endif
 float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 gdHash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 vec3 gdPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDirection) {
@@ -202,14 +207,11 @@ const COLOR = /* glsl */ `
       tracks = max(tracks, smoothstep(0.42, 0.06, abs(a - 0.85)));
       drip = max(drip, smoothstep(0.14, 0.0, a));
     }
-#ifdef USE_MAP
-    if (uGdRoad.x > 0.0) {
-      float across = (vMapUv.y - 0.5) * uGdRoad.y;
-      if (abs(across) < uGdRoad.z) {
-        float a = abs(mod(across + uGdRoad.z, uGdRoad.x) - uGdRoad.x * 0.5);
-        tracks = smoothstep(0.42, 0.06, abs(a - 0.85));
-        drip = smoothstep(0.2, 0.0, a);
-      }
+#ifdef GD_ROADS
+    if (abs(vGdUv.y) < gdEdge) {
+      float a = abs(mod(vGdUv.y + gdEdge, uGdRoadsSize.x) - uGdRoadsSize.x * 0.5);
+      tracks = smoothstep(0.42, 0.06, abs(a - 0.85));
+      drip = smoothstep(0.2, 0.0, a);
     }
 #endif
     tracks *= 0.5 + 0.5 * nB.g;
@@ -258,6 +260,13 @@ const COLOR = /* glsl */ `
     diffuseColor.rgb *= mix(1.0, 0.72, uGdWet) * mix(1.0, 0.7, gdPuddle);
   }
 }
+`;
+
+// in place of the map, before COLOR: the road's own layer. A road wider than a layer is drawn smaller in it, as paintLook does.
+const ROADS = /* glsl */ `
+float gdEdge = floor(vGdLook.y + 0.5) * uGdRoadsSize.x * 0.5;
+float gdFit = min(1.0, uGdRoadsSize.z * 0.5 / max(5.5, gdEdge + 0.8));
+diffuseColor *= texture(uGdRoads, vec3(vGdUv.x / uGdRoadsSize.y, 0.5 + vGdUv.y * gdFit / uGdRoadsSize.z, floor(vGdLook.x + 0.5)));
 `;
 
 // after #include <roughnessmap_fragment>: glossier where wet, oily or stained
@@ -309,23 +318,27 @@ export function addGroundDetail(mat: THREE.MeshStandardMaterial, opts: GroundOpt
     uGdOrigin: { value: new THREE.Vector3(...(opts.origin ?? [0, 0, 1])) },
     uGdLanes: { value: Array.from({ length: 6 }, (_, i) => (opts.lanes ?? [])[i] ?? 0) },
     uGdLaneN: { value: Math.min(6, opts.lanes?.length ?? 0) },
-    uGdRoad: { value: new THREE.Vector3(opts.road?.lane ?? 0, opts.road?.cover ?? 0, opts.road?.edge ?? 0) },
   };
+  const roads = opts.roads;
+  if (roads) {
+    Object.assign(own, { uGdRoads: { value: roads.pictures }, uGdRoadsSize: { value: new THREE.Vector3(roads.lane, roads.length, roads.width) } });
+    Object.assign(mat, { roadPictures: roads.pictures }); // (where the streaming finds a material's textures, to upload them before the district appears)
+  }
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => {
     prev.call(mat, shader, renderer);
     Object.assign(shader.uniforms, ground, own);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGdWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvGdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGdWorld;${roads ? '\nattribute vec4 roadLook;\nvarying vec2 vGdUv;\nvarying vec2 vGdLook;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n\tvGdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${roads ? '\n\tvGdUv = uv;\n\tvGdLook = roadLook.xy;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${COLOR}`)
+      .replace('#include <common>', `#include <common>\n${roads ? '#define GD_ROADS\n' : ''}${PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${roads ? ROADS : ''}${COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-3`;
+  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-4${roads ? '|roads' : ''}`;
   mat.needsUpdate = true;
   return mat;
 }

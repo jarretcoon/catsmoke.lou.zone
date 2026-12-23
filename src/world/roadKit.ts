@@ -6,6 +6,8 @@
 // (positive to the left of travel) on every flat band, and height on walls. So a road's lane paint is a texture that repeats along u and
 // is laid on v in metres: nothing here reads a world position, and a road anywhere in the world gets the same paint (rebuild rule 4).
 //
+// All of a district's lanes are one mesh whatever their number and paint: their pictures are layers of one texture (roadStack.ts).
+//
 // Paint is the US standard (MUTCD): a 10 ft dash in a 40 ft cycle; yellow for the line that separates opposing traffic or sits on the
 // median side of a one-way carriageway, white between lanes going the same way; no edge line against a curb.
 //
@@ -16,30 +18,11 @@ import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { signalState, STAGES, type Stage } from './signalTime.ts';
 import { addGroundDetail } from './groundDetail.ts';
-
-/** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD), in metres. */
-const CYCLE_M = 12.192;
-const DASH_M = 3.048;
-const LINE_W = 0.125; // a 5 in line
-const PX_M = 20; // texture pixels per metre
-const CYCLE_PX = Math.round(CYCLE_M * PX_M);
+import { CYCLE_M, grain, halfCover, LAYER_M, layerFor, LINE_W, roadStack } from './roadStack.ts';
+import type { Line } from './roadStack.ts';
 
 const WHITE = '#e9e7df';
 const YELLOW = '#e2b523';
-
-/** FNV-style hash of a string and two integers to [0, 1): the asphalt grain. */
-function grain(seed: number, x: number, y: number): number {
-  let h = (seed ^ Math.imul(x, 0x9e3779b1) ^ Math.imul(y, 0x85ebca6b)) >>> 0;
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
-  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-
-const seedOf = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
-  return h;
-};
 
 interface RoadKey {
   prim: string;
@@ -51,16 +34,6 @@ interface RoadKey {
 export function parseRoadKey(name: string): RoadKey | null {
   const m = /^road\/(P\d+)\/(one|two|two-turn)\/(\d+)$/.exec(name);
   return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
-}
-
-/** Half the width the texture covers, metres: a road is never wider than the paint plus its asphalt (wider roads repeat the edge pixel, plain asphalt). */
-export const halfCover = (lanes: number): number => Math.max(5.5, (lanes * C.LANE_M) / 2 + 0.8);
-
-interface Line {
-  /** Centre of the line, metres from the way's centreline (left positive). */
-  o: number;
-  colour: string;
-  dashed: boolean;
 }
 
 /** The paint of one road section: which lines, where. Pure, so a test can read it without a canvas. */
@@ -97,37 +70,6 @@ export function linesOf(k: RoadKey): Line[] {
   return out;
 }
 
-function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
-  const half = halfCover(k.lanes);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const w = canvas.width;
-  const h = canvas.height;
-  const seed = seedOf(name);
-  const img = g.createImageData(w, h);
-  for (let y = 0; y < h; y++) {
-    // asphalt: dark grey with a fine grain and a faint wheel-path polish in the lanes; stones, cracks, patches and oil are the shader's (groundDetail.ts)
-    const o = (y / h) * 2 * half - half;
-    const lane = Math.abs(((o % C.LANE_M) + C.LANE_M) % C.LANE_M - C.LANE_M / 2);
-    const polish = lane < 0.9 ? 6 : 0;
-    for (let x = 0; x < w; x++) {
-      const v = 80 + polish + (y < 3 || y > h - 4 ? 0 : grain(seed, x, y) - 0.5) * 10;
-      const i = (y * w + x) * 4;
-      img.data[i] = v + 1;
-      img.data[i + 1] = v - 1;
-      img.data[i + 2] = v - 6; // (a clear sky lights it blue)
-      img.data[i + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  for (const l of linesOf(k)) {
-    g.fillStyle = l.colour;
-    const y0 = Math.round(((l.o + half - LINE_W / 2) / (2 * half)) * h);
-    const lh = Math.max(1, Math.round((LINE_W / (2 * half)) * h));
-    if (l.dashed) g.fillRect(0, y0, Math.round(DASH_M * PX_M), lh);
-    else g.fillRect(0, y0, w, lh);
-  }
-}
-
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   shoulder: { color: 0x565550, rough: 0.95 },
   corner: { color: 0x51504a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
@@ -151,6 +93,9 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   ceiling: { color: 0x5a5a60, rough: 0.95 },
   canopy: { color: 0xbcbcc6, rough: 0.8 },
 };
+
+/** What the mesh of all of a district's lanes is called, here and in the kit. */
+const ROAD = 'road';
 
 /** The generator's materials that are the ground itself: the lanes, what borders them, a deck's top. */
 const GROUND = /^(road|shoulder|sidewalk|median|deck|ballast)(\/|$)/;
@@ -222,20 +167,10 @@ export function createRoadKit(res: ResourceScope): RoadKit {
       const hit = made.get(name);
       if (hit) return hit;
       let m: THREE.Material;
-      const k = parseRoadKey(name);
-      if (k) {
-        const half = halfCover(k.lanes);
-        const tex = picture(res, name, CYCLE_PX, Math.round(2 * half * PX_M), (c) => paintRoad(c, name, k));
-        tex.flipY = false;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.generateMipmaps = true;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        // u = arc metres: one image is one dash cycle; v = offset metres from the centreline: the image spans [-half, half]
-        tex.repeat.set(1 / CYCLE_M, 1 / (2 * half));
-        tex.offset.set(0, 0.5);
-        tex.updateMatrix();
-        m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 }), { kind: 'asphalt', wear: 0.9, road: { lane: C.LANE_M, cover: 2 * half, edge: (k.lanes * C.LANE_M) / 2 } });
+      if (name === ROAD) {
+        // the picture is one dash cycle long and spans LAYER_M across, the centreline in its middle; which layer and how many lanes is on the corners
+        const look = { kind: 'asphalt', wear: 0.9, roads: { pictures: res.shared(roadStack()), lane: C.LANE_M, length: CYCLE_M, width: LAYER_M } } as const;
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), look);
       } else if (name === 'median') {
         const tex = picture(res, name, 128, 128, paintGravel);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -356,7 +291,7 @@ export function lapEnds(p: MeshPart): MeshPart {
   return { ...p, positions, uvs };
 }
 
-/** One mesh per material name: the district's road, kerb, sidewalk, poles and signals. Geometry is district-local (the group sits at the origin). */
+/** One mesh per material name, and one for all the lanes: the district's road, kerb, sidewalk, poles and signals. Geometry is district-local (the group sits at the origin). */
 export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE.Mesh[] {
   const byMaterial = new Map<string, MeshPart[]>();
   for (const made of d.parts) {
@@ -367,11 +302,26 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
   }
   foldCorners(byMaterial);
   const out: THREE.Mesh[] = [];
+  // every kind of lane in one mesh, each corner with the layer of its picture and its number of lanes
+  const looks: number[] = [];
+  const roads: MeshPart[] = [];
+  for (const name of [...byMaterial.keys()].sort()) {
+    const k = parseRoadKey(name);
+    if (!k) continue;
+    const layer = layerFor(k.lanes, linesOf(k));
+    for (const p of byMaterial.get(name) as MeshPart[]) {
+      roads.push(p);
+      for (let i = 0; i < p.positions.length; i += 3) looks.push(layer, k.lanes, 0, 0);
+    }
+    byMaterial.delete(name);
+  }
+  if (roads.length) byMaterial.set(ROAD, roads);
   for (const name of [...byMaterial.keys()].sort()) {
     const { positions, uvs, indices } = merge(byMaterial.get(name) as MeshPart[]);
     const g = res.geometry(new THREE.BufferGeometry());
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    if (name === ROAD) g.setAttribute('roadLook', new THREE.BufferAttribute(new Uint8Array(looks), 4));
     g.setIndex(new THREE.BufferAttribute(indices, 1));
     g.computeVertexNormals();
     g.computeBoundingSphere();
