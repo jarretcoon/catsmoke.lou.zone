@@ -1,8 +1,17 @@
-// Where Category 10 stands in the Flamingo's north corner, and where its doors are. Only a type is imported, so that rooms, checks and the phone's map can read it.
+// Where Category 10 stands in the Flamingo's north corner, and where its doors are. Nothing is imported, so that rooms, checks and the phone's map can read it.
 //
 // The street door is a real opening in the front (heroCategory10.ts builds nothing across it but two shut leaves). A room behind it takes the leaves and
 // the Flamingo's solids away through its own box (src/gameplay/insides.ts).
-import type { Edge } from './mandalayHeroKit.ts';
+/** The shape of an edge as mandalayHeroKit.ts has it, written out: the game’s first file reads this one, and it must lead to no road data. */
+interface Edge {
+  p: [number, number];
+  q: [number, number];
+  /** Outward. */
+  n: [number, number];
+  len: number;
+  /** Metres round the ring to `p`. */
+  at: number;
+}
 
 export type Pt = readonly [number, number];
 
