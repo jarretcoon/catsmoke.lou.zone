@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Train } from '../realMap/rail.ts';
-import { CAR, FLOOR_UP, HALL, PLATFORM, PLATFORM_HALF, RAIL_LINES, SCREEN, columns, onward, stationId } from '../realMap/railLines.ts';
+import { CAR, FLOOR_UP, HALL, PLATFORM, PLATFORM_HALF, RAIL_LINES, SCREEN, columns, lift, onward, stationId } from '../realMap/railLines.ts';
 import type { Call, Column, RailLine, RailTrack } from '../realMap/railLines.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -25,10 +25,11 @@ const DOOR_H = 2.15;
 const ROOF_UP = 3.05; // a train's roof, over the running surface
 const CANOPY = 3.7; // a station's roof, over its floor
 /** The way down from a platform, metres over the ground. */
-const stepM = (c: Call): number => (typeof c.stairs === 'object' ? c.stairs.long : undefined) ?? 11.8;
-const pitch = CAR.long + CAR.gap;
+const stepM = (line: RailLine, c: Call): number => (typeof c.stairs === 'object' ? c.stairs.long : undefined) ?? line.stairs;
 /** The middles of the cars, metres from the train's middle. */
-const CARS = Array.from({ length: CAR.count }, (_, i) => (i - (CAR.count - 1) / 2) * pitch);
+const carsOf = ({ cars: { count, long, gap } }: RailLine): number[] => Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * (long + gap));
+/** A monorail's beam: half its width, and its depth. */
+const BEAM = { half: 0.33, deep: 1.3 } as const;
 
 const std = (b: DistrictBuilder, o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => b.res.material(new THREE.MeshStandardMaterial(o));
 
@@ -41,11 +42,13 @@ function* way(b: DistrictBuilder, line: RailLine, stretch: number, posts: readon
   const mg = new Merger();
   for (const { track } of line.tracks) {
     const n = stretches(line);
-    mg.add(truss(track, (track.length * stretch) / n, (track.length * (stretch + 1)) / n, line.height, ox, oz), steel, true);
+    const [from, to] = [(track.length * stretch) / n, (track.length * (stretch + 1)) / n];
+    if (line.way === 'truss') mg.add(truss(track, from, to, line.height, ox, oz), steel, true);
+    else mg.add(along(track, from, to, boxOf(-BEAM.half, BEAM.half, line.height - BEAM.deep, line.height), ox, oz, 4, (x, z) => lift(line, x, z)), concrete, true);
   }
-  yield 'the truss';
-  const under = line.height - 1;
+  yield 'the way';
   for (const c of posts) {
+    const under = line.height - (line.way === 'truss' ? 1 : BEAM.deep) + lift(line, c.x, c.z);
     const yaw = Math.atan2(c.ux, c.uz);
     mg.at(concrete, new THREE.CylinderGeometry(0.52, 0.52, under - 0.6, 12), c.x - ox, (under - 0.6) / 2, c.z - oz, 0, true);
     // the head: a beam across, thinner toward its ends
@@ -61,6 +64,9 @@ function* way(b: DistrictBuilder, line: RailLine, stretch: number, posts: readon
 }
 
 const stretches = (line: RailLine): number => Math.max(1, Math.round(line.tracks[0].track.length / WAY_M));
+
+/** What a train is called: 'Local', or 'Red Train' on the monorail. */
+const calledOf = (line: RailLine, t: RailTrack): string => (line.ride === 'monorail' ? `${t.name} Train` : t.name);
 
 // ---------------------------------------------------------------- a platform
 
@@ -144,7 +150,7 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   yield 'the platform';
 
   // the screens along the track, with a doorway at each car's door (the leaves move with the trains)
-  const doors = CARS.map((c) => call.s + c);
+  const doors = carsOf(line).map((c) => call.s + c);
   const edges = [s0, ...doors.flatMap((d) => [d - DOOR, d + DOOR]), s1];
   for (let k = 0; k < edges.length; k += 2) {
     run(wall ? stucco : glass, edges[k], edges[k + 1], SCREEN - (wall ? 0.08 : 0.03), SCREEN + (wall ? 0.08 : 0.03), floor, floor + DOOR_H);
@@ -237,12 +243,16 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
 
   // its name along the roof's edge toward the street and over the platform, and where the trains go at the foot of the stairs
   const here = line.stations[call.station].name;
+  const [first, last] = [t.calls[0], t.calls[t.calls.length - 1]].map((c) => line.stations[c.station].name);
   const others = t.calls.filter((c) => c !== call).map((c) => line.stations[c.station].name).join(' and ');
   const board = std(b, { map: boardTexture(b, `${here.toUpperCase()} STATION`, line.tag), roughness: 0.6 });
   board.emissiveMap = board.map;
   board.emissive.set(0xffffff);
   b.nightGlow(board, 0.05, 0.6);
-  const way1 = std(b, { map: boardTexture(b, `${t.name.toUpperCase()} TO ${others.toUpperCase()}`, `${line.tag} • STAIRS UP`), roughness: 0.6 });
+  const way1 = std(b, { map: boardTexture(b, (t.calls.length > 3 ? `${calledOf(line, t)}: ${first} to ${last}` : `${calledOf(line, t)} to ${others}`).toUpperCase(), `${line.tag} • STAIRS UP`), roughness: 0.6 });
+  way1.emissiveMap = way1.map;
+  way1.emissive.set(0xffffff);
+  b.nightGlow(way1, 0.05, 0.6);
   const plate = (m: THREE.Material, x: number, y: number, z: number, nx: number, nz: number, w: number, h: number): void => {
     const g = new THREE.PlaneGeometry(w, h).rotateY(Math.atan2(nx, nz));
     mg.at(m, g, x - ox, y, z - oz);
@@ -264,8 +274,8 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   yield 'its roof and signs';
 
   // the stairs down to the street
-  const STEP_M = stepM(call);
-  const steps = 36;
+  const STEP_M = stepM(line, call);
+  const steps = Math.max(36, Math.round(floor / 0.2));
   const yaw = Math.atan2(st.ux, st.uz);
   const rise = floor / steps;
   for (let k = 0; k < steps; k++) {
@@ -285,29 +295,33 @@ function* platform(b: DistrictBuilder, line: RailLine, t: RailTrack, i: number):
   for (const q of [-STAIR_W / 2, STAIR_W / 2]) {
     slanted(glass, q, 0.55, 0.04, 0.8);
     slanted(dark, q, 1.0, 0.09, 0.07);
-    for (let k = 1; k < 30; k++) {
-      const m = (STEP_M * k) / 30;
-      const y = floor * (1 - k / 30);
+    const rails = Math.round(STEP_M / 0.39);
+    for (let k = 1; k < rails; k++) {
+      const m = (STEP_M * k) / rails;
+      const y = floor * (1 - k / rails);
       solid(st.x + st.ux * m - st.uz * q, st.z + st.uz * m + st.ux * q, 0.1, Math.max(0, y - 0.3), y + 0.95, true);
     }
   }
   // the board at the foot, beside the way up
   const foot = STEP_M + 0.5;
   if (!land?.long) { // (no room for it beside the short ones)
-    const beside = (STAIR_W / 2 + 1.5) * (land ? -1 : side * (call.stairs as number)); // clear of the columns
+    // clear of the columns; between a monorail's two stairs, where both are at this end, the second train's board goes over the first one's
+    const beside = (line.way === 'beam' ? 3.2 : STAIR_W / 2 + 1.5) * (land ? -1 : side * (call.stairs as number));
+    const other = line.tracks.find((o) => o !== t);
+    const up = other === line.tracks[0] && line.way === 'beam' && other.calls.some((c) => c.station === call.station && c.stairs === call.stairs) ? 0.7 : 0;
     const [fx, fz] = [st.x + st.ux * foot - st.uz * beside, st.z + st.uz * foot + st.ux * beside];
-    for (const q of [-1.2, 1.2]) mg.box(dark, fx - st.uz * q - ox, 1.25, fz + st.ux * q - oz, 0.09, 2.5, 0.09, yaw);
-    mg.box(dark, fx - ox, 2.1, fz - oz, 2.6, 0.62, 0.08, yaw);
-    for (const f of [-1, 1]) plate(way1, fx + st.ux * f * 0.05, 2.1, fz + st.uz * f * 0.05, st.ux * f, st.uz * f, 2.5, 0.39);
+    for (const q of [-1.2, 1.2]) mg.box(dark, fx - st.uz * q - ox, 1.25 + up / 2, fz + st.ux * q - oz, 0.09, 2.5 + up, 0.09, yaw);
+    mg.box(dark, fx - ox, 2.1 + up, fz - oz, 2.6, 0.62, 0.08, yaw);
+    for (const f of [-1, 1]) plate(way1, fx + st.ux * f * 0.05, 2.1 + up, fz + st.uz * f * 0.05, st.ux * f, st.uz * f, 2.5, 0.39);
     solid(fx, fz, 0.16, 0, 2.4, true);
   }
 
   adopt(b, mg.flush(b));
   const [px, pz] = track.beside(call.s + 15 * (call.stairs === 1 ? -1 : 1), side * 4);
-  if (i === t.calls.length - 1) b.pickup(px - ox, floor + 0.45, pz - oz, 2, 'Tram Platform Pack', false);
+  if (i === t.calls.length - 1) b.pickup(px - ox, floor + 0.45, pz - oz, 2, line.pack, false);
   const [cx, cz] = track.beside(call.s, side * 3);
   b.zone(line.stations[call.station].zone, cx - ox - 15, cx - ox + 15, cz - oz - 19, cz - oz + 19);
-  b.staticMarkers.push({ x: cx, z: cz, color: '#9fe8ff', glyph: 'T', size: 2.4 });
+  b.staticMarkers.push({ x: cx, z: cz, color: '#9fe8ff', glyph: line.glyph, size: 2.4 });
   yield 'the way up';
 }
 
@@ -346,10 +360,14 @@ function lining(mg: Merger, wall: THREE.Material, dark: THREE.Material, line: Ra
 
 // ---------------------------------------------------------------- the trains
 
-/** A car's cross-section from the skirt up, right half: metres out, metres over the running surface. */
-const SHELL: readonly (readonly [number, number])[] = [[1.05, 0.12], [CAR.half, 0.42], [CAR.half, 2.35], [1.12, 2.82], [0.8, ROOF_UP]];
-const ring = (scale = 1, drop = 0): [number, number][] => {
-  const half = SHELL.map(([x, y]) => [x * scale, y > 1 ? 1 + (y - 1) * (1 - drop) : y] as [number, number]);
+type Profile = readonly (readonly [number, number])[];
+/** A car's cross-section from the skirt up, right half: metres out, metres over the running surface. A monorail's reaches down past the sides of its beam. */
+const SHELL: Record<RailLine['way'], Profile> = {
+  truss: [[1.05, 0.12], [CAR.half, 0.42], [CAR.half, 2.35], [1.12, 2.82], [0.8, ROOF_UP]],
+  beam: [[1.02, -0.95], [1.18, -0.7], [CAR.half, 0.1], [CAR.half, 2.3], [1.16, 2.68], [0.94, 2.93], [0.6, ROOF_UP]],
+};
+const ring = (shell: Profile, scale = 1, drop = 0): [number, number][] => {
+  const half = shell.map(([x, y]) => [x * scale, y > 1 ? 1 + (y - 1) * (1 - drop) : y] as [number, number]);
   return [...half, ...half.map(([x, y]) => [-x, y] as [number, number]).reverse()];
 };
 
@@ -392,29 +410,42 @@ const painted = (g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => 
 const slab = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
 /** A car: its shell (white, tinted car by car), its windows and its lit doorways, and the bellows behind it. */
-function carParts(): { shell: THREE.BufferGeometry; glow: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
-  const L = CAR.long / 2;
-  const shell = painted(hull([{ z: -L, ring: ring() }, { z: L, ring: ring() }]), 0xffffff);
+function carParts({ way, cars, stripe }: RailLine): { shell: THREE.BufferGeometry; glow: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
+  const L = cars.long / 2;
+  const side0 = ring(SHELL[way]);
+  const shell = painted(hull([{ z: -L, ring: side0 }, { z: L, ring: side0 }]), 0xffffff);
   const glow: THREE.BufferGeometry[] = [];
-  const trim: THREE.BufferGeometry[] = [slab(1.9, 0.12, CAR.long - 1.6, 0, ROOF_UP - 0.02, 0), slab(1.7, 2.3, CAR.gap + 0.1, 0, 1.5, L + CAR.gap / 2)];
+  const trim: THREE.BufferGeometry[] = [slab(way === 'truss' ? 1.9 : 1.1, 0.12, cars.long - 1.6, 0, ROOF_UP - 0.02, 0), slab(1.7, 2.3, cars.gap + 0.1, 0, 1.5, L + cars.gap / 2)];
+  const lines: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
     for (const s of [-1, 1]) glow.push(slab(0.02, 0.95, L - DOOR - 0.55, side * (CAR.half + 0.005), 1.72, s * (DOOR + 0.2 + (L - DOOR - 0.55) / 2)));
     glow.push(slab(0.02, DOOR_H - 0.12, DOOR * 2 - 0.06, side * (CAR.half + 0.005), FLOOR_UP + (DOOR_H - 0.12) / 2, 0)); // the lit car behind its doors
-    trim.push(slab(0.03, 0.1, CAR.long, side * (CAR.half + 0.002), 0.46, 0));
+    lines.push(slab(0.03, way === 'truss' ? 0.1 : 0.22, cars.long, side * (CAR.half + 0.002), way === 'truss' ? 0.46 : 0.3, 0));
   }
   const all = (g: THREE.BufferGeometry[], hex: number): THREE.BufferGeometry => mergeGeometries(g.map((x) => painted(x, hex)), false)!;
-  return { shell, glow: all(glow, 0xffffff), trim: all(trim, 0x23282d) };
+  return { shell, glow: all(glow, 0xffffff), trim: mergeGeometries([all(trim, 0x23282d), all(lines, stripe)], false)! };
 }
 
 /** The nose at each end: the shell drawn in and down over 1.6 m, dark glass in front, two lamps. */
-function nose(): THREE.BufferGeometry {
-  const sections = [{ z: 0, ring: ring() }, { z: 0.8, ring: ring(0.95, 0.12) }, { z: 1.35, ring: ring(0.82, 0.42) }, { z: 1.6, ring: ring(0.7, 0.72) }];
-  const g = painted(hull(sections), 0x18212a);
+function nose({ way }: RailLine): THREE.BufferGeometry {
+  const at = (z: number, scale: number, drop: number): { z: number; ring: [number, number][] } => ({ z, ring: ring(SHELL[way], scale, drop) });
+  if (way === 'beam') {
+    // a bullet: the white shell round it, the dark windscreen in the upper front, two lamps low down
+    const front = [at(0, 1, 0), at(0.5, 0.985, 0.02), at(1.0, 0.93, 0.12), at(1.45, 0.83, 0.3), at(1.8, 0.68, 0.52), at(2.0, 0.5, 0.74)];
+    const skin = painted(hull(front), 0xffffff);
+    const p = skin.getAttribute('position');
+    const c = skin.getAttribute('color');
+    const glass = new THREE.Color(0x141c24);
+    for (let i = 0; i < p.count; i += 3) {
+      const [y, z] = [0, 1].map((k) => (k ? p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2) : p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3);
+      if (y > 1.15 && z > 0.55) for (let k = 0; k < 3; k++) c.setXYZ(i + k, glass.r, glass.g, glass.b);
+    }
+    return mergeGeometries([skin, ...[-0.55, 0.55].map((x) => painted(slab(0.34, 0.12, 0.08, x, 0.62, 1.86), 0xfff4d6))], false)!;
+  }
+  const g = painted(hull([at(0, 1, 0), at(0.8, 0.95, 0.12), at(1.35, 0.82, 0.42), at(1.6, 0.7, 0.72)]), 0x18212a);
   const lamps = [-0.62, 0.62].map((x) => painted(slab(0.3, 0.14, 0.06, x, 0.75, 1.5), 0xfff4d6));
   return mergeGeometries([g, ...lamps], false)!;
 }
-
-const PAINT = [0x2f8fd0, 0xf2f3f0, 0xe9964a, 0x35607a, 0x5fc4c9];
 
 function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, void> {
   const { x: ox, z: oz } = b.frame;
@@ -422,14 +453,18 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
   const roofY = line.height + ROOF_UP + 0.06;
   const run = line.tracks.map((t, i) => ({
     t,
-    train: new Train(t.calls.map((c) => c.s), t.round, [PLATFORM_HALF + 1.2, t.track.length - PLATFORM_HALF - 1.2], i, 6 + i * 3),
+    train: new Train(t.calls.map((c) => c.s), t.round, [PLATFORM_HALF + 1.2, t.track.length - PLATFORM_HALF - 1.2], i, 6 + i * 3, line.pace),
     open: 0,
     /** Where along the track it was drawn last: Lou at the controls moves it between two frames of this district. */
     drawn: NaN,
     ridden: false,
+    /** Seconds more that the camera is turned to look along the train, from behind him: from the side, a station's roof hides him. */
+    look: 0,
   }));
-  const many = run.length * CAR.count;
-  const parts = carParts();
+  const { paint: PAINT, cars: { count: COUNT, long: LONG } } = line;
+  const CARS = carsOf(line);
+  const many = run.length * COUNT;
+  const parts = carParts(line);
   const paint = std(b, { vertexColors: true, roughness: 0.35, metalness: 0.25 });
   const inside = b.nightGlow(std(b, { color: 0x31424d, roughness: 0.15, metalness: 0.4, emissive: 0xffe6b8, emissiveIntensity: 0.12 }), 0.12, 0.9);
   const leafMat = std(b, { color: 0xaeb6bc, roughness: 0.3, metalness: 0.5 });
@@ -444,28 +479,35 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
   const shells = mesh(parts.shell, paint, many, true);
   const glows = mesh(parts.glow, inside, many);
   const trims = mesh(parts.trim, paint, many);
-  const noses = mesh(nose(), paint, run.length * 2);
+  const noses = mesh(nose(line), paint, run.length * 2);
   const c = new THREE.Color();
-  for (let i = 0; i < many; i++) shells.setColorAt(i, c.setHex(PAINT[(i + (i >= CAR.count ? 2 : 0)) % PAINT.length]));
+  for (let i = 0; i < many; i++) shells.setColorAt(i, c.setHex(PAINT[(line.way === 'beam' ? Math.floor(i / COUNT) : i + (i >= COUNT ? 2 : 0)) % PAINT.length]));
+  if (line.way === 'beam') for (let i = 0; i < run.length * 2; i++) noses.setColorAt(i, c.setHex(PAINT[Math.floor(i / 2) % PAINT.length]));
   yield 'the trains';
 
   // the doors: two leaves to a doorway, on both sides of every car and in every platform's screens
-  const leaf = mesh(new THREE.BoxGeometry(0.05, DOOR_H - 0.06, DOOR), leafMat, many * 4 + run.reduce((n, r) => n + r.t.calls.length * CAR.count * 2, 0));
+  const leaf = mesh(new THREE.BoxGeometry(0.05, DOOR_H - 0.06, DOOR), leafMat, many * 4 + run.reduce((n, r) => n + r.t.calls.length * COUNT * 2, 0));
   yield 'their doors';
 
   const m4 = new THREE.Matrix4();
   const q4 = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
   const pos = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
-  const put = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, yaw: number): void => void m.setMatrixAt(i, m4.compose(pos.set(x - ox, y, z - oz), q4.setFromAxisAngle(up, yaw), one));
+  const turn = new THREE.Euler(0, 0, 0, 'YXZ');
+  const put = (m: THREE.InstancedMesh, i: number, x: number, y: number, z: number, yaw: number, pitch = 0): void => void m.setMatrixAt(i, m4.compose(pos.set(x - ox, y, z - oz), q4.setFromEuler(turn.set(pitch, yaw, 0)), one));
+  /** The running surface at a place on a track, and how a car there leans back going up. */
+  const surface = (p: { x: number; z: number; ux: number; uz: number }): [y: number, pitch: number] => {
+    if (!line.hill) return [line.height, 0];
+    const h = (d: number): number => lift(line, p.x + p.ux * d, p.z + p.uz * d);
+    return [line.height + h(0), -Math.atan2(h(3) - h(-3), 6)];
+  };
   /** A pair of leaves in the doorway at `s`, `side` metres off the track, slid `open` (0 to 1) apart. */
   const leaves = (n: number, r: (typeof run)[number], s: number, side: number, open: number): void => {
     const p = r.t.track.at(s);
     const yaw = Math.atan2(p.ux, p.uz);
     for (const d of [-1, 1]) {
       const by = d * (DOOR / 2 + open * DOOR * 0.94);
-      put(leaf, n + (d > 0 ? 1 : 0), p.x - p.uz * side + p.ux * by, floor + DOOR_H / 2 - 0.02, p.z + p.ux * side + p.uz * by, yaw);
+      put(leaf, n + (d > 0 ? 1 : 0), p.x - p.uz * side + p.ux * by, floor + lift(line, p.x, p.z) + DOOR_H / 2 - 0.02, p.z + p.ux * side + p.uz * by, yaw);
     }
   };
   const place = (k: number): void => {
@@ -478,17 +520,19 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
       const s = r.train.s + d;
       const p = track.at(s);
       const yaw = Math.atan2(p.ux, p.uz);
-      const n = k * CAR.count + i;
-      for (const m of i === CAR.count - 1 ? [shells, glows] : [shells, glows, trims]) put(m, n, p.x, line.height, p.z, yaw);
-      if (i === CAR.count - 1) put(trims, n, p.x, line.height, p.z, yaw + Math.PI); // the last car's bellows point back into the train
+      const [y, pitch] = surface(p);
+      const n = k * COUNT + i;
+      for (const m of i === COUNT - 1 ? [shells, glows] : [shells, glows, trims]) put(m, n, p.x, y, p.z, yaw, pitch);
+      if (i === COUNT - 1) put(trims, n, p.x, y, p.z, yaw + Math.PI, -pitch); // the last car's bellows point back into the train
       for (const [j, w] of [-1, 1].entries()) leaves((n * 2 + j) * 2, r, s, w * (CAR.half + 0.04), w === side ? r.open : 0);
     });
-    const end = CARS[CAR.count - 1] + CAR.long / 2;
+    const end = CARS[COUNT - 1] + LONG / 2;
     for (const [j, w] of [-1, 1].entries()) {
       const p = track.at(r.train.s + w * end);
-      put(noses, k * 2 + j, p.x, line.height, p.z, Math.atan2(p.ux * w, p.uz * w));
+      const [y, pitch] = surface(p);
+      put(noses, k * 2 + j, p.x, y, p.z, Math.atan2(p.ux * w, p.uz * w), pitch * w);
     }
-    let n = many * 4 + run.slice(0, k).reduce((a, o) => a + o.t.calls.length * CAR.count * 2, 0);
+    let n = many * 4 + run.slice(0, k).reduce((a, o) => a + o.t.calls.length * COUNT * 2, 0);
     r.t.calls.forEach((call, ci) => {
       for (const d of CARS) {
         leaves(n, r, call.s + d, call.side * SCREEN, ci === at ? r.open : 0);
@@ -544,6 +588,11 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     const i = r.t.calls.findIndex((call) => Math.abs(call.s - near.s) < PLATFORM_HALF + NEAR);
     return [i, i >= 0 && Math.abs(y - floor) < 1.2 && Math.abs(r.t.calls[i].s - near.s) < PLATFORM_HALF + 1 && near.d < PLATFORM.to + 1];
   };
+  const FAR = 1300;
+  const seen = (r: (typeof run)[number]): boolean => {
+    const p = r.t.track.at(r.train.s);
+    return Math.hypot(viewer.cat.x - p.x, viewer.cat.z - p.z) < FAR;
+  };
   let tick = 0;
   b.every((dt) => {
     tick -= dt;
@@ -560,16 +609,20 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     run.forEach((r, k) => {
       const o = r.open;
       r.train.step(dt);
+      r.look = Math.max(0, r.look - dt);
       const want = r.train.open >= 0 && (r.train.driven || r.train.dwell > 1.6) ? 1 : 0;
       r.open += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - r.open));
-      if (r.drawn !== r.train.s || o !== r.open) place(k);
+      // miles off on a long line, nobody sees it: it is drawn again once it is near him
+      if ((r.drawn !== r.train.s || o !== r.open) && (r.ridden || seen(r))) place(k);
     });
   });
 
   // riding: from every platform's doorways, whichever is nearest to Lou
   const far = 24;
   for (const r of run) {
-    const { track, calls, name } = r.t;
+    const { track, calls } = r.t;
+    const name = calledOf(line, r.t);
+    const whole = line.ride === 'monorail' ? `${line.name}'s ${name}` : `${name} ${line.name}`;
     const stationName = (i: number): string => line.stations[calls[i].station].name;
     /** The platform he gets off on: where the doors are open, else the nearest. */
     const outAt = (out: THREE.Vector3): THREE.Vector3 => {
@@ -581,8 +634,8 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     calls.forEach((call, i) => {
       const mid = track.beside(call.s, call.side * 2.4);
       b.rideables.push({
-        id: `${line.id}-${name.toLowerCase()}-${stationName(i).toLowerCase().replace(/[^a-z]+/g, '-')}`,
-        kind: 'tram',
+        id: `${line.id}-${r.t.name.toLowerCase()}-${stationName(i).toLowerCase().replace(/[^a-z]+/g, '-')}`,
+        kind: line.ride,
         label: `${line.name} (${name})`,
         boardRadius: 2,
         boardPoint: (out) => {
@@ -594,11 +647,16 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
         },
         seat: (out) => {
           const p = track.at(r.train.s + 1.5 * r.train.way);
-          return out.set(p.x, roofY, p.z);
+          return out.set(p.x, roofY + lift(line, p.x, p.z), p.z);
         },
         yaw: () => {
           const p = track.at(r.train.s);
           return Math.atan2(p.ux * r.train.way, p.uz * r.train.way);
+        },
+        view: () => {
+          if (!r.ridden || r.look <= 0) return null;
+          const p = track.at(r.train.s);
+          return { yaw: Math.atan2(-p.ux * r.train.way, -p.uz * r.train.way), pitch: 0.2, dist: 7 };
         },
         exitPoint: outAt,
         canBoard: () => {
@@ -611,13 +669,14 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
         },
         onBoard: () => {
           r.ridden = true;
+          r.look = 2.5;
         },
         onExit: () => {
           r.ridden = false;
           if (r.train.driven) r.train.release();
         },
         get boardPrompt() {
-          if (r.train.open === i) return `Press [G] to surf the ${name} ${line.name} (free)`;
+          if (r.train.open === i) return `Press [G] to surf the ${whole} (free)`;
           return `${line.name}, free: the next ${name} is here in ${Math.max(1, r.train.eta(i))} seconds`;
         },
         ridingPrompt: `Riding the ${line.name} on the roof. [E] smoke • [F] take the controls • [G] hop off at a station`,
@@ -674,7 +733,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     }
     for (const t of line.tracks) t.calls.forEach((call, i) => {
       const s = stairsOf(t, i);
-      const points = [...every(t, call.s - PLATFORM_HALF, call.s + PLATFORM_HALF), [s.x + s.ux * (stepM(call) + 2), s.z + s.uz * (stepM(call) + 2)] as [number, number]];
+      const points = [...every(t, call.s - PLATFORM_HALF, call.s + PLATFORM_HALF), [s.x + s.ux * (stepM(line, call) + 2), s.z + s.uz * (stepM(line, call) + 2)] as [number, number]];
       add(open, stationId(line, t, call), boxRound(points, 6), STATION, 9000, (b) => platform(b, line, t, i));
     });
     add(registry, `${line.id}-trains`, boxRound(line.tracks.flatMap((t) => every(t, 0, t.track.length)), 4), TRAINS, 9000, (b) => trains(b, line));

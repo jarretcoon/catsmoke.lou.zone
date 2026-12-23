@@ -1,12 +1,19 @@
 // The lines of the Strip's trains: routes as mapped (© OpenStreetMap contributors, ODbL; data/osm/NOTICE.md), in world metres (x east, z south).
 // Pure data and sums: the planting and the street lamps read it too, so nothing stands where a train goes.
 import { Track } from './rail.ts';
-import type { XZ } from './rail.ts';
+import type { Pace, XZ } from './rail.ts';
+import { NORTHBOUND, SOUTHBOUND } from './monorailRoute.ts';
 import type { Space } from '../gameplay/carve.ts';
 import type { Inside } from '../gameplay/openings.ts';
 
-/** A train is this wide each side of its track, and its cars are this long (a five-car cable train, about 120 feet). */
-export const CAR = { half: 1.25, long: 7.2, gap: 0.45, count: 5 } as const;
+/** A train is this wide each side of its track. */
+export const CAR = { half: 1.25 } as const;
+/** How many cars a train has, how long they are and how far apart (metres). Every train is about as long as a platform. */
+export interface Cars {
+  readonly count: number;
+  readonly long: number;
+  readonly gap: number;
+}
 /** Half a platform, along the track. */
 export const PLATFORM_HALF = 18;
 /** A platform reaches from beside the train to here, metres from the middle of the track; its screens stand at `SCREEN`. */
@@ -40,13 +47,36 @@ export interface RailLine {
   readonly tag: string;
   /** Top of the running surface; the trains' and platforms' floor is `FLOOR_UP` above it. */
   readonly height: number;
+  /** A rise in the way, over something high: `up` metres more at `at`, nothing from `reach` metres round it on. No station stands on it. */
+  readonly hill?: { readonly at: XZ; readonly up: number; readonly reach: number };
   /** `look`: 'castle' (battlements), 'stone' or 'stucco'; `wall`: the platform stands behind a wall down to the ground, with a glass door for each car. */
   readonly stations: readonly { readonly name: string; readonly zone: string; readonly look: 'castle' | 'stone' | 'stucco'; readonly wall?: boolean }[];
   readonly tracks: readonly RailTrack[];
+  /** A cable train's steel truss, or a monorail's one concrete beam, which its cars reach down round. */
+  readonly way: 'truss' | 'beam';
+  readonly cars: Cars;
+  /** The colours of the cars in turn, or of a monorail's whole trains, and the stripe along their skirts. */
+  readonly paint: readonly number[];
+  readonly stripe: number;
+  /** What the ride is to the game (src/rides.ts), the letter of its stations on the map, and the souvenirs left on its last platforms. */
+  readonly ride: 'tram' | 'monorail';
+  readonly glyph: string;
+  readonly pack: string;
+  readonly pace: Pace;
+  /** Metres between its columns, and over the ground down a platform's stairs. */
+  readonly spacing: number;
+  readonly stairs: number;
   /** Where no column may stand: x from, x to, z from, z to. */
   readonly keepOut?: readonly (readonly [number, number, number, number])[];
 }
 export const FLOOR_UP = 0.5;
+
+/** How much higher than `height` a line runs at (x, z). */
+export function lift({ hill }: RailLine, x: number, z: number): number {
+  if (!hill) return 0;
+  const d = Math.hypot(x - hill.at[0], z - hill.at[1]) / hill.reach;
+  return d < 1 ? (hill.up * (1 + Math.cos(Math.PI * d))) / 2 : 0;
+}
 
 const LOCAL: readonly XZ[] = [
   [-79.3, 1660.0], [-89.9, 1678.8], [-94.5, 1686.7], [-97.0, 1692.4], [-100.2, 1699.9], [-106.6, 1714.2], [-113.5, 1727.2], [-120.1, 1739.5], [-126.9, 1754.2],
@@ -83,6 +113,16 @@ export const MANDALAY_TRAM: RailLine = {
   name: 'Mandalay Bay Tram',
   tag: 'MANDALAY BAY TRAM • FREE',
   height: 6.6,
+  way: 'truss',
+  cars: { count: 5, long: 7.2, gap: 0.45 }, // about 120 feet
+  paint: [0x2f8fd0, 0xf2f3f0, 0xe9964a, 0x35607a, 0x5fc4c9],
+  stripe: 0x23282d,
+  ride: 'tram',
+  glyph: 'T',
+  pack: 'Tram Platform Pack',
+  pace: {},
+  spacing: 24,
+  stairs: 11.8,
   keepOut: [[-96, -69, 2138.5, 2140.5], [-96, -69, 2171.5, 2173.5]], // the walls of the Luxor's garden
   stations: [
     { name: 'Excalibur North', zone: 'Excalibur North Tram Station', look: 'castle' },
@@ -114,7 +154,51 @@ export const MANDALAY_TRAM: RailLine = {
   ],
 };
 
-export const RAIL_LINES: readonly RailLine[] = [MANDALAY_TRAM];
+const [north, south] = [new Track(NORTHBOUND), new Track(SOUTHBOUND)];
+/** Its stations, south to north: a point between the two tracks, abreast of the middle of the platforms. */
+const MONORAIL_STOPS: readonly { readonly name: string; readonly at: XZ }[] = [
+  { name: 'MGM Grand', at: [440, 1372] },
+  { name: 'Horseshoe and Paris', at: [471, 297] },
+  { name: 'Flamingo and Caesars Palace', at: [370, -124] },
+  { name: "Harrah's and The LINQ", at: [375, -432] },
+  { name: 'Convention Center', at: [1640, -1602] },
+  { name: 'Westgate', at: [1782.5, -2453] },
+  { name: 'Sahara', at: [1625.7, -3054] },
+];
+const LAST = MONORAIL_STOPS.length - 1;
+/** Which end of the platforms the stairs are at, for each track: down to the pavement, not into a lane. */
+const EAST_STAIRS: readonly (1 | -1)[] = [1, 1, 1, 1, -1, -1, 1];
+const WEST_STAIRS: readonly (1 | -1)[] = [-1, -1, -1, 1, -1, -1];
+const EAST_ROUND = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1];
+const WEST_ROUND = [5, 4, 3, 2, 1, 0, 1, 2, 3, 4];
+
+/** The Las Vegas Monorail: 3.6 miles behind the east side's resorts, from the MGM Grand to the Sahara. */
+export const MONORAIL: RailLine = {
+  id: 'monorail',
+  name: 'Las Vegas Monorail',
+  tag: 'LAS VEGAS MONORAIL',
+  height: 10.6,
+  hill: { at: [780, -807], up: 3.7, reach: 170 }, // over the Sphere's footbridge
+  way: 'beam',
+  cars: { count: 4, long: 9.1, gap: 0.45 },
+  paint: [0xc23a34, 0x2b74b8], // a train each
+  stripe: 0xf4f6f7,
+  ride: 'monorail',
+  glyph: 'M',
+  pack: 'Monorail Platform Pack',
+  pace: { cruise: 18, unseen: 700 },
+  spacing: 30,
+  stairs: 18,
+  stations: MONORAIL_STOPS.map(({ name }) => ({ name, zone: `Monorail • ${name} Station`, look: 'stucco' })),
+  // The platforms are between the tracks, but at the Sahara, where the tracks run side by side: the west one's platform there hangs over Paradise Road,
+  // with no pavement for its stairs, so the Blue Train turns round at the Westgate.
+  tracks: [
+    { name: 'Red', track: north, calls: MONORAIL_STOPS.map(({ at }, i) => ({ station: i, s: north.nearest(...at).s, side: i === LAST ? 1 : -1, stairs: EAST_STAIRS[i] })), round: EAST_ROUND },
+    { name: 'Blue', track: south, calls: MONORAIL_STOPS.slice(0, LAST).map(({ at }, i) => ({ station: i, s: south.nearest(...at).s, side: 1, stairs: WEST_STAIRS[i] })), round: WEST_ROUND },
+  ],
+};
+
+export const RAIL_LINES: readonly RailLine[] = [MANDALAY_TRAM, MONORAIL];
 
 /** The box round a line, for the quick no. */
 const boxes = RAIL_LINES.map((l) => {
@@ -153,7 +237,6 @@ export interface Column {
   readonly uz: number;
   readonly reach: number;
 }
-const SPACING = 24;
 
 /** `taken`: whether a column of that radius would stand in a lane or in something else. Moves one along the track until it stands free. */
 export function columns(line: RailLine, taken: (x: number, z: number, r: number) => boolean): Column[] {
@@ -173,7 +256,7 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
     const p = track.at(s);
     return { x: p.x, z: p.z, ux: -p.uz, uz: p.ux, reach: 1.2 };
   };
-  for (let s = 2; s < a.track.length; s += SPACING) {
+  for (let s = 2; s < a.track.length; s += line.spacing) {
     const p = a.track.at(s);
     const near = rest.map((r) => ({ r, ...r.track.nearest(p.x, p.z) })).find((n) => n.d < 6);
     if (!near) {
@@ -187,7 +270,7 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
       return { x: (q.x + o.x) / 2, z: (q.z + o.z) / 2, ux: (o.x - q.x) / d, uz: (o.z - q.z) / d, reach: d / 2 + 1.1 };
     });
   }
-  for (const r of rest) for (let s = 2; s < r.track.length; s += SPACING) {
+  for (const r of rest) for (let s = 2; s < r.track.length; s += line.spacing) {
     const p = r.track.at(s);
     if (a.track.nearest(p.x, p.z).d >= 6) find(r.track, s, single(r.track));
   }

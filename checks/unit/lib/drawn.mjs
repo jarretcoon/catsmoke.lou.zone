@@ -1,8 +1,8 @@
 // Walks over everything districts draw, not only what they make solid: palms, lamps and signs often have a low solid foot and a wide top.
 // `out` comes from solidsOf() in districts-headless.mjs. The buildings are as built: openings (src/gameplay/openings.ts) are not cut yet.
 
-/** Calls `visit` with a point every `every` metres or less on each triangle that touches `box` (world metres), copies of instanced meshes included. */
-export function eachDrawnPoint(out, box, visit, every = 0.3) {
+/** Calls `visit` with a point every `every` metres or less on each triangle that touches `box` (world metres), copies of instanced meshes included. `skip(x0, x1, z0, z1)`: whether nothing in there matters. */
+export function eachDrawnPoint(out, box, visit, every = 0.3, skip = () => false) {
   const { THREE } = out;
   const v = [0, 1, 2].map(() => new THREE.Vector3());
   const m = new THREE.Matrix4();
@@ -24,11 +24,22 @@ export function eachDrawnPoint(out, box, visit, every = 0.3) {
           m.multiply(copy);
         }
         const { center: c, radius: r } = sphere.copy(o.geometry.boundingSphere).applyMatrix4(m);
-        if (misses(c.x - r, c.x + r, box.x0, box.x1) || misses(c.z - r, c.z + r, box.z0, box.z1) || misses(c.y - r, c.y + r, box.y0, box.y1)) continue;
+        if (misses(c.x - r, c.x + r, box.x0, box.x1) || misses(c.z - r, c.z + r, box.z0, box.z1) || misses(c.y - r, c.y + r, box.y0, box.y1) || skip(c.x - r, c.x + r, c.z - r, c.z + r)) continue;
         for (let t = 0; t < (index ? index.count : pos.count); t += 3) {
+          // its height first: most of what is drawn is over or under the box
+          const e = m.elements;
+          let [low, high] = [Infinity, -Infinity];
+          for (let k = 0; k < 3; k++) {
+            const at = index ? index.getX(t + k) : t + k;
+            const y = e[1] * pos.getX(at) + e[5] * pos.getY(at) + e[9] * pos.getZ(at) + e[13];
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+          }
+          if (high < box.y0 || low > box.y1) continue;
           for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, index ? index.getX(t + k) : t + k).applyMatrix4(m);
           const [p, q, s] = v;
           if (['x', 'y', 'z'].some((k) => misses(Math.min(p[k], q[k], s[k]), Math.max(p[k], q[k], s[k]), box[`${k}0`], box[`${k}1`]))) continue;
+          if (skip(Math.min(p.x, q.x, s.x), Math.max(p.x, q.x, s.x), Math.min(p.z, q.z, s.z), Math.max(p.z, q.z, s.z))) continue;
           const n = Math.max(1, Math.min(300, Math.ceil(Math.max(p.distanceTo(q), q.distanceTo(s), s.distanceTo(p)) / every)));
           for (let g = 0; g <= n; g++) for (let h = 0; h <= n - g; h++) {
             const [w1, w2] = [g / n, h / n];
