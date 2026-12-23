@@ -9,6 +9,8 @@ export interface Door {
   /** The middle of the doorway, world metres. */
   readonly x: number;
   readonly z: number;
+  /** Its floor, where that is not the street. */
+  readonly y?: number;
   readonly glyph: string;
   readonly color: string;
   /** What the place text calls it. */
@@ -19,7 +21,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-bellagio', x: -258, z: 323, glyph: '🎰', color: '#ffd24d', name: 'Bellagio door' },
   { inside: 'inside-abc-miracle-mile', x: 24, z: 632, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-innout-linq', x: 243.7, z: -282.75, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
-  { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
+  { inside: 'inside-innout-blvd', x: 15.4, z: 950.97, y: 14.4, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out on the BLVD roof' },
   { inside: 'inside-innout-deanmartin', x: -874.75, z: 1505.95, glyph: '🍔', color: '#ffc72c', name: 'In-N-Out' },
   { inside: 'inside-sphere', x: 924.2, z: -771.1, glyph: '🔮', color: '#7fc4ff', name: 'Sphere main entry' },
   { inside: 'inside-sphere', x: 982.9, z: -772.7, glyph: '🔮', color: '#7fc4ff', name: 'Sphere plaza entry' },
@@ -74,11 +76,39 @@ export function doorMarkers(shown: readonly MapMarker[]): MapMarker[] {
 
 const WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];
 
-/** The nearest door and where it is, to 10 yards; empty when none is within a quarter of a mile or he is at it. */
-export function doorHint(x: number, z: number): string {
-  const far = (e: Door): number => Math.hypot(e.x - x, e.z - z) / 0.9144;
-  const d = DOORS.reduce((a, b) => (far(b) < far(a) ? b : a));
-  const yards = Math.round(far(d) / 10) * 10;
-  if (yards < 20 || yards > 440) return '';
+/** How far the place text tells of a door, in yards. */
+const TELLS = 440;
+const yardsTo = (d: Door, x: number, z: number): number => Math.hypot(d.x - x, d.z - z) / 0.9144;
+const nearest = (doors: readonly Door[], x: number, z: number): Door => doors.reduce((a, b) => (yardsTo(b, x, z) < yardsTo(a, x, z) ? b : a));
+
+/** Whether a door is that of the place whose name he reads ("Excalibur" and the Excalibur door). */
+export function isDoorOf(d: Door, zone: string): boolean {
+  const place = d.name.replace(/^The /, '').replace(/( casino)? door$/, '').toLowerCase();
+  return zone.toLowerCase().includes(place);
+}
+
+/**
+ * The door the place text leads him to: that of the place whose name it shows, else the nearest. It stays with `now` until another is clearly nearer (a fifth
+ * of the way, or 30 yards), or it would flip to and fro half way between two. Null when none is within a quarter of a mile.
+ */
+export function chooseDoor(x: number, z: number, zone: string, now: Door | null): Door | null {
+  const near = DOORS.filter((d) => yardsTo(d, x, z) <= TELLS);
+  const named = near.filter((d) => isDoorOf(d, zone));
+  const from = named.length ? named : near;
+  if (!from.length) return null;
+  const best = nearest(from, x, z);
+  if (!now || !from.includes(now)) return best;
+  const [a, b] = [yardsTo(now, x, z), yardsTo(best, x, z)];
+  return b < a * 0.8 || b < a - 30 ? best : now;
+}
+
+/** That door on the radar and the maps: ringed, and held at the radar's edge while it is out of range. */
+export const doorPin = (d: Door): MapMarker => ({ x: d.x, z: d.z, color: d.color, glyph: d.glyph, size: 3, pin: true });
+
+/** Where a door is, to 10 yards (without one, the nearest); empty when it is over a quarter of a mile away or he is at it. */
+export function doorHint(x: number, z: number, d: Door | null = nearest(DOORS, x, z)): string {
+  if (!d) return '';
+  const yards = Math.round(yardsTo(d, x, z) / 10) * 10;
+  if (yards < 20 || yards > TELLS) return '';
   return `${d.name} ${yards} yd ${WAYS[(Math.round(Math.atan2(d.z - z, d.x - x) / (Math.PI / 4)) + 8) % 8]}`;
 }
