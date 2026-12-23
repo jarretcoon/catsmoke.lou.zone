@@ -3327,7 +3327,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
-const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
