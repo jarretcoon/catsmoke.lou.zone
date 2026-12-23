@@ -84,6 +84,7 @@ import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { NEAR_ONLY_LAYER } from './world/lifeMath';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
@@ -186,6 +187,7 @@ setTextureDetail(startTier === 'ultra' ? 2 : 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
+camera.layers.enable(NEAR_ONLY_LAYER); // people (world/lifeMath.ts)
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = await buildInStages(buildVegasStripSteps(scene));
