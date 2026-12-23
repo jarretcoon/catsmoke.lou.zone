@@ -22,6 +22,8 @@ export interface RealMapCounts {
   places: Record<string, PlaceCounts>;
   /** The first few things that look usable and are not, to go and look at. */
   dead: Array<{ place: string; kind: string; at: [number, number] }>;
+  /** What the shops and rides are called, to hold against the old map's (scripts/real-map-counts.mjs --names). */
+  names: { shops: string[]; rides: string[] };
 }
 
 function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCounts['dead']): PlaceCounts {
@@ -50,13 +52,15 @@ function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCoun
 export async function realMapCounts(host: Pick<DistrictHostApi, 'buildDetached' | 'abort'>): Promise<RealMapCounts> {
   const registry = createRegistry<DistrictBuilder>();
   for (const key of Object.keys(MODULES).sort()) await (await MODULES[key]()).register(registry);
-  const out: RealMapCounts = { places: {}, dead: [] };
+  const out: RealMapCounts = { places: {}, dead: [], names: { shops: [], rides: [] } };
   const all: DistrictDef<DistrictBuilder>[] = [...registry.all()];
   for (const def of all.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     const stools = allStools().length;
     const b = host.buildDetached(def);
     try {
       const c = count(b, stools, def.id, out.dead);
+      out.names.shops.push(...b.shopSpots.map((s) => s.label));
+      out.names.rides.push(...b.rideables.filter((r) => r.kind !== 'seat').map((r) => `${r.kind}|${r.label}`));
       if (!def.near) c.vertices = 0;
       if (def.near || Object.values(c).some((n) => n > 0)) out.places[def.id] = c;
     } finally {
