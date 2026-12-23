@@ -631,3 +631,38 @@ test('ensureLoaded and a second, slow focus both start a district with a top spe
   run(far.loader, [car(950, 15), at(0, 0, 'other')], 3);
   assert.ok(!far.log.includes('open inside-x'), 'a slow focus far away does not count');
 });
+
+// A row of shops, each with its own room (`near.among`): never more than the nearest few of them at once.
+test('of a group only the nearest two are loaded; walking along the row swaps them, standing between two doors does not', () => {
+  const w = world({ n: 0 });
+  for (let i = 0; i < 5; i++) {
+    w.registry.add({
+      id: `shop-${i}`,
+      bounds: { minX: i * 12, maxX: i * 12 + 10, minZ: 10, maxZ: 20 },
+      near: { loadM: 26, keepM: 42, among: { group: 'shops', most: 2 } },
+      estimate: { vertices: 100 },
+      build: function* (ctx) {
+        for (let s = 0; s < STEPS; s++) {
+          ctx.steps++;
+          yield s;
+        }
+      },
+    });
+  }
+  const shops = () => w.loader.loadedIds().filter((id) => id.startsWith('shop-')).sort();
+  const on = (x) => ({ ...at(x), z: 5 });
+  run(w.loader, [on(5)], 10);
+  assert.deepEqual(shops(), ['shop-0', 'shop-1']);
+  let most = 0;
+  for (let x = 5; x <= 55; x += 0.5) {
+    run(w.loader, [on(x)], 3);
+    most = Math.max(most, shops().length);
+    assert.ok(shops().includes(`shop-${Math.min(4, Math.floor(x / 12))}`) || x % 12 > 9.9 || x % 12 < 3, `the one he stands in front of is there (x ${x}: ${shops()})`);
+  }
+  assert.equal(most, 2);
+  assert.deepEqual(shops(), ['shop-3', 'shop-4']);
+  const calls = w.log.length;
+  for (let i = 0; i < 40; i++) run(w.loader, [on(35 + (i % 2) * 0.5)], 1);
+  const opened = w.log.slice(calls).filter((l) => l.startsWith('open')).length;
+  assert.ok(opened <= 2, `shuffling about on one spot built ${opened}`);
+});

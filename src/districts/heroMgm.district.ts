@@ -1,6 +1,6 @@
 // MGM Grand, built by hand at true size on the map's footprints (`?district=heroMgm`): the green glass cross of the hotel, the gold
 // lion on the Tropicana corner, the tall sign on the Boulevard, the stone front with its screens, the Garden Arena and the three
-// Signature towers behind. None of its doors open yet, so no door is painted as open.
+// Signature towers behind. Level Up, on the street, is open (heroMgmStreet.ts); the casino's own doors are not yet, so none is painted as open.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -8,6 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { MGM_OSM } from './heroMgmMap.ts';
 import { buildLion } from './heroMgmLion.ts';
+import { mgmStreet } from './heroMgmStreet.ts';
 import { Pile, Skin, board, box, canvasTexture, footprintColliders, glowing, merge, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds, led } from './ledBoards.ts';
@@ -359,6 +360,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   for (const z of [980, 898, 822]) b.building(545, z, 60, 60, '#d6d2c8', 'The Signature');
   yield* hotel(b, y0);
   yield* podium(b, y0);
+  yield* mgmStreet(b, y0);
   yield* pylon(b, y0);
   yield* behind(b, y0);
   yield* merge(b);

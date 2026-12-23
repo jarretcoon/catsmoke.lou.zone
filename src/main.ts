@@ -2748,6 +2748,7 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
   return '';
 }
 
+
 function updatePrompt(): void {
   let text = '';
   promptUse = null;

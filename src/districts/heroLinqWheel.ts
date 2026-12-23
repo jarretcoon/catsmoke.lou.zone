@@ -11,6 +11,7 @@ import { viewer } from '../world/builder.ts';
 import { CABINS, HUB_Y, RADIUS_M } from './heroLinqFacts.ts';
 import { ORIGIN, paint, pic } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
+import { cabinRoom } from './heroLinqCabin.ts';
 
 const CABIN_R = 3.35;
 const RIM_R = 72.5;
@@ -88,7 +89,6 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
   for (const s of [-1, 1]) cab.box(mat.shell, s * (CABIN_R + 0.3), -0.75, 0, 0.9, 1.5, 1.7);
   cab.at(mat.inside, new THREE.CylinderGeometry(2.85, 2.5, 0.22, 16), 0, -1.75, 0);
   cab.at(mat.inside, new THREE.CylinderGeometry(1.5, 1.9, 0.14, 12), 0, 2.75, 0);
-  for (const s of [-1, 1]) cab.box(mat.inside, 0, -1.4, s * 1.5, 3, 0.45, 0.6);
   const hoop = new THREE.TorusGeometry(2.1, 0.07, 4, 20);
   hoop.rotateX(Math.PI / 2);
   cab.at(mat.led, hoop, 0, 2.55, 0);
@@ -103,13 +103,14 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
     b.root.add(o);
     return o;
   });
-  // the cabin he rides in is clear all round while he is in it: he came for the view
+  // the cabin he rides in is clear all round while he is in it: he came for the view. The others show only a lit floor and ceiling through their glass
+  const room = cabinRoom(q);
   const bubble = new THREE.Mesh(b.res.geometry(new THREE.SphereGeometry(CABIN_R, 18, 12)), mat.clear);
   bubble.userData.dynamic = true;
   bubble.visible = false;
   bubble.renderOrder = 2;
   b.root.add(bubble);
-  const walls = new Set<THREE.Material>([mat.shell, mat.glass, mat.pane]);
+  const walls = new Set<THREE.Material>([mat.shell, mat.glass, mat.pane, mat.inside]);
   const none = new THREE.Matrix4().makeScale(0, 0, 0);
   let riding = (): number => -1;
   const m4 = new THREE.Matrix4();
@@ -117,11 +118,14 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
   const place = () => {
     turning.rotation.x = -turn;
     const his = riding();
-    bubble.visible = his >= 0;
+    bubble.visible = room.visible = his >= 0;
     for (let i = 0; i < CABINS; i++) {
       const [y, z] = cabinAt(i, turn);
       m4.makeTranslation(cx, HUB_Y + y, cz + z);
-      if (i === his) bubble.position.set(cx, HUB_Y + y, cz + z);
+      if (i === his) {
+        bubble.position.set(cx, HUB_Y + y, cz + z);
+        room.position.copy(bubble.position);
+      }
       for (const o of cabins) o.setMatrixAt(i, i === his && walls.has(o.material as THREE.Material) ? none : m4);
     }
     for (const o of cabins) o.instanceMatrix.needsUpdate = true;

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CABINS, CASINO_ID, CHAYO_ID, HUB_Y, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID } from '../../src/districts/heroLinqFacts.ts';
+import { CABIN_FLOOR as FLOOR_Y, CABINS, CASINO_ID, CHAYO_ID, HUB_Y, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID } from '../../src/districts/heroLinqFacts.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { FLY, FOUNTAIN, IN_N_OUT, lineAt, PYLON, SHOPS, WALK } from '../../src/districts/heroLinqPlan.ts';
@@ -22,6 +22,35 @@ test('H2 the outlines it builds on are in the map data and the generic blocks le
     assert.ok(HERO_IDS.has(id), `${id} is claimed in heroIds.ts`);
   }
 });
+
+/** The cabin's inside is there only while he rides, right side out, and Lou stands on its floor clear of the seats. */
+function cabinStands(THREE, b, there, lou) {
+  const room = b.root.getObjectByName('high-roller-room');
+  assert.equal(room.visible, there, 'the cabin inside is there while he rides, and only then');
+  if (!there) return;
+  room.updateMatrixWorld(true);
+  const p = [0, 1, 2].map(() => new THREE.Vector3());
+  const n = new THREE.Vector3();
+  const cross = new THREE.Vector3();
+  const his = room.worldToLocal(lou.clone().sub(new THREE.Vector3(224, 0, -332.5)));
+  assert.ok(Math.abs(his.y - FLOOR_Y) < 0.05, `he stands ${his.y.toFixed(2)}, the floor is at ${FLOOR_Y}`);
+  let wrong = 0;
+  let near = 9;
+  for (const m of room.children) {
+    const at = m.geometry.getAttribute('position');
+    const normals = m.geometry.getAttribute('normal');
+    const index = m.geometry.getIndex();
+    for (let i = 0; i < (index ?? at).count; i += 3) {
+      p.forEach((v, k) => v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k));
+      n.fromBufferAttribute(normals, index ? index.getX(i) : i);
+      cross.crossVectors(p[1].clone().sub(p[0]), p[2].clone().sub(p[0]));
+      if (cross.lengthSq() > 1e-10 && cross.dot(n) < 0) wrong++;
+    }
+    for (let i = 0; i < at.count; i++) if (at.getY(i) > FLOOR_Y + 0.1 && at.getY(i) < 0) near = Math.min(near, Math.hypot(at.getX(i) - his.x, at.getZ(i) - his.z));
+  }
+  assert.equal(wrong, 0, `${wrong} faces are inside out`);
+  assert.ok(near > 0.5, `something stands ${near.toFixed(2)} m from him`);
+}
 
 const inWalk = (x, z) => WALK.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
@@ -63,6 +92,7 @@ test('H5 both rides take him there and let him off on open ground, without a jum
     const r = b.rideables.find((x) => x.id === id);
     const at = r.boardPoint(new THREE.Vector3());
     assert.ok(!solid(at), `${id}: he can stand where he gets on`);
+    if (id === 'high-roller-real') cabinStands(THREE, b, false);
     r.onBoard();
     const p = r.seat(new THREE.Vector3());
     assert.ok(p.distanceTo(at) < 6, `${id}: it starts where he stands`);
@@ -73,6 +103,7 @@ test('H5 both rides take him there and let him off on open ground, without a jum
       step(1 / 30);
       time += 1 / 30;
       r.seat(p);
+      if (id === 'high-roller-real' && Math.abs(time - 60) < 0.02) cabinStands(THREE, b, true, p);
       assert.ok(p.distanceTo(last) < 1.4, `${id}: jumps ${p.distanceTo(last).toFixed(1)} m after ${time.toFixed(1)} s`);
       last.copy(p);
       top = Math.max(top, p.y);
