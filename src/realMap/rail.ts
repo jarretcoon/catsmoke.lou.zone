@@ -12,11 +12,14 @@ export interface OnTrack {
 }
 
 const STEP = 2;
+const CHUNK = 32;
 
 /** One track: a mapped line with its corners rounded, measured along itself in metres. */
 export class Track {
   readonly length: number;
   private readonly pts: XZ[] = [];
+  /** The box round every `CHUNK` steps, so that looking for the nearest place on miles of track passes over most of it. */
+  private readonly chunks: (readonly [x0: number, x1: number, z0: number, z1: number])[] = [];
 
   /**
    * `points` is the mapped line; `trim` metres are left off its start and its end (where the map runs it into a building). */
@@ -43,6 +46,11 @@ export class Track {
       }
       this.pts.push([x / (2 * r + 1), z / (2 * r + 1)]);
     }
+    for (let i = 0; i < n; i += CHUNK) {
+      const of = this.pts.slice(i, i + CHUNK + 1);
+      const [xs, zs] = [of.map((p) => p[0]), of.map((p) => p[1])];
+      this.chunks.push([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)]);
+    }
   }
 
   at(s: number): OnTrack {
@@ -64,20 +72,31 @@ export class Track {
 
   /** How far along the track the point nearest to (x, z) is, and how far from it. */
   nearest(x: number, z: number): { s: number; d: number } {
-    let best = Infinity;
+    let best = Infinity; // squared
     let at = 0;
-    const n = this.pts.length - 1;
-    for (let i = 0; i < n; i++) {
-      const [a, b] = [this.pts[i], this.pts[i + 1]];
-      const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-      const f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
-      const d = Math.hypot(x - a[0] - dx * f, z - a[1] - dz * f);
-      if (d < best) {
-        best = d;
-        at = ((i + f) / n) * this.length;
+    const { pts } = this;
+    const n = pts.length - 1;
+    for (let c = 0; c < this.chunks.length; c++) {
+      const [x0, x1, z0, z1] = this.chunks[c];
+      const ox = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+      const oz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
+      if (ox * ox + oz * oz >= best) continue;
+      for (let i = c * CHUNK, to = Math.min(n, i + CHUNK); i < to; i++) {
+        const a = pts[i];
+        const b = pts[i + 1];
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+        const px = x - a[0] - dx * f;
+        const pz = z - a[1] - dz * f;
+        const d = px * px + pz * pz;
+        if (d < best) {
+          best = d;
+          at = ((i + f) / n) * this.length;
+        }
       }
     }
-    return { s: at, d: best };
+    return { s: at, d: Math.sqrt(best) };
   }
 
   /** The point `side` metres to the right of the way the track runs (negative: to the left) at `s`. */
@@ -97,6 +116,14 @@ const HURRY_PULL = 2.4;
 /** With Lou at the controls. */
 const VMAX = 13;
 
+/** How a line's trains run where they are not a short people mover's. */
+export interface Pace {
+  /** Metres a second between stations, and at the most with Lou at the controls. */
+  readonly cruise?: number;
+  /** A long line's one train to a track may be miles off when he comes to a platform. It is then taken to this far off, metres, where he cannot see it. */
+  readonly unseen?: number;
+}
+
 /** A train that calls at its stops in turn (`round`: indices into `stops`, over and over), or goes where Lou drives it. */
 export class Train {
   /** Its middle, metres along the track, and its speed (signed: positive toward the track's end). */
@@ -109,8 +136,10 @@ export class Train {
   private readonly round: readonly number[];
   private readonly ends: readonly [number, number];
   private k: number;
+  private readonly pace: Pace;
 
-  constructor(stops: readonly number[], round: readonly number[], ends: readonly [number, number], start = 0, dwell = DWELL) {
+  constructor(stops: readonly number[], round: readonly number[], ends: readonly [number, number], start = 0, dwell = DWELL, pace: Pace = {}) {
+    this.pace = pace;
     this.stops = stops;
     this.round = round;
     this.ends = ends;
@@ -154,6 +183,15 @@ export class Train {
     if (stop === this.called) return;
     this.called = stop;
     if (stop < 0 || (this.dwell > 0 && this.next === stop)) return;
+    const { unseen } = this.pace;
+    const off = this.s - this.stops[stop];
+    if (unseen && Math.abs(off) > unseen) {
+      this.s = this.stops[stop] + Math.sign(off) * unseen;
+      this.v = -Math.sign(off) * HURRY;
+      this.dwell = 0;
+      this.k = this.turnTo(stop);
+      return;
+    }
     if (this.dwell > 0) this.dwell = Math.min(this.dwell, 1.5); // the doors close
     else this.k = this.turnTo(stop);
   }
@@ -181,7 +219,7 @@ export class Train {
     }
     const to = this.stops[this.next];
     const left = to - this.s;
-    const [cruise, pull] = this.called === this.next ? [HURRY, HURRY_PULL] : [CRUISE, PULL];
+    const [cruise, pull] = this.called === this.next ? [HURRY, HURRY_PULL] : [this.pace.cruise ?? CRUISE, PULL];
     // as fast as it may go and still stand at the stop, and never from one speed to another at once
     const want = Math.sign(left) * Math.min(cruise, Math.sqrt(2 * pull * Math.abs(left)) + 0.05);
     const by = (Math.abs(want) < Math.abs(this.v) || want * this.v < 0 ? HURRY_PULL * 1.3 : pull) * dt;
@@ -214,7 +252,7 @@ export class Train {
 
   /** W and S: it picks up speed gently, brakes harder, and rolls to a stop when nobody holds the throttle. */
   drive(throttle: number, dt: number): void {
-    const want = throttle * VMAX;
+    const want = throttle * (this.pace.cruise ?? VMAX);
     const braking = Math.abs(want) < Math.abs(this.v) || Math.sign(want) !== Math.sign(this.v);
     const by = (throttle === 0 ? 1.4 : braking ? 4.5 : 2.4) * dt;
     this.v += Math.max(-by, Math.min(by, want - this.v));

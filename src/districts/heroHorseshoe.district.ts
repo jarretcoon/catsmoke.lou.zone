@@ -7,7 +7,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
-import { BAZAAR, CANOPY, CASINO, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
+import { BAZAAR, CANOPY, CASINO_BACK, CASINO_MAIN, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
 import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
 import { clearing } from './laneClear.ts';
@@ -15,6 +15,8 @@ import { led } from './ledBoards.ts';
 import { SERIF, show } from './ledArt.ts';
 
 const BASE_H = 22;
+/** The back wing, under the monorail. */
+const BACK_H = 8.2;
 const TOWER_H = 80;
 /** Where the tall sign stands on the sidewalk. */
 export const PYLON = { x: 13, z: 122, w: 9, d: 2.6, h: 46 } as const;
@@ -82,11 +84,13 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   const tan = lit(b, { color: 0xcdb892, emissive: 0x8f6c3c, roughness: 0.85 }, 0, 0.5);
   const roof = std(b, { color: 0x8a8478, roughness: 0.95 });
   const street = shopfront(b, { pier: '#c9b897', night: '#4a3824', fascia: ['#6b1d24', '#1f2430', '#6b1d24'] });
-  openWalls(b, CASINO, ORIGIN, 0, 5, street, 12, 5, ROADS);
-  openWalls(b, CASINO, ORIGIN, 5, BASE_H, base, 14, 4.25, ROADS);
-  openWalls(b, CASINO, ORIGIN, BASE_H, BASE_H + 1.2, tan, 6, 1.2);
-  lid(b, local(CASINO, ORIGIN), BASE_H, roof);
-  clearSolid(b, CASINO, ORIGIN, 0, BASE_H, ROADS);
+  for (const [ring, high, rim] of [[CASINO_MAIN, BASE_H, 1.2], [CASINO_BACK, BACK_H, 0.5]] as [Ring, number, number][]) {
+    openWalls(b, ring, ORIGIN, 0, 5, street, 12, 5, ROADS);
+    openWalls(b, ring, ORIGIN, 5, high, base, 14, 4.25, ROADS);
+    openWalls(b, ring, ORIGIN, high, high + rim, tan, 6, 1.2);
+    lid(b, local(ring, ORIGIN), high, roof);
+    clearSolid(b, ring, ORIGIN, 0, high, ROADS);
+  }
   yield 'horseshoe casino';
 
   // the porte-cochere: a deep flat roof with a lit underside on its columns, the name on the edge that faces the Strip

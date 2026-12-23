@@ -42,6 +42,11 @@ const ACTS = [
   ['drummer', -60, -60, 'Flamingo bridge'], ['showgirl', -60, -160, 'Caesars'], ['statue', 10, -270, 'LINQ Promenade'], ['slapper', 10, -330, 'The LINQ'],
   ['elvis', 10, -430, "Harrah's"], ['water', -40, -520, 'Forum Shops'], ['showgirl', 60, -760, 'Venetian'], ['slapper', 110, -900, 'Palazzo'],
   ['drummer', 139, -945, 'Treasure Island'], ['robot', 330, -1330, 'Fashion Show'], ['showgirl', 420, -1430, 'Wynn'],
+  ['showgirl', -60, 2480, 'Mandalay Bay'], ['statue', -70, 2110, 'Luxor'], ['robot', -60, 1690, 'Excalibur'], ['water', 20, 1500, 'Tropicana corner'],
+  ['elvis', -55, 1130, 'The Park'], ['water', 15, 1190, 'Showcase'], ['slapper', 10, 930, 'The BLVD'], ['drummer', -60, 860, 'Crystals'],
+  ['statue', -55, 590, 'The Cosmopolitan'], ['robot', 15, 30, 'The Cromwell'], ['water', 45, -680, 'Casino Royale'], ['drummer', 520, -1590, 'Encore'],
+  ['slapper', 690, -1990, 'Resorts World'], ['robot', 880, -2380, 'Circus Circus'], ['elvis', 1010, -2560, 'Fontainebleau'], ['showgirl', 1340, -3040, 'Sahara'],
+  ['drummer', 1500, -3520, 'The Strat'],
 ];
 
 const read = (area, pick) => fs.readdirSync(path.join(ROOT, 'data/osm/chunks', area)).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/chunks', area, f), 'utf8')));

@@ -180,6 +180,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
   'way/567108265', // the Mandalay Bay Tram's platform at the Excalibur (rail)
+  // the Las Vegas Monorail's stations (rail)
+  'way/1557762828', 'way/1243659189', 'way/395437079', 'way/395437078', 'relation/19589022', 'way/134689730',
   // two footbridge lift shafts OpenStreetMap also maps as little buildings (stripBridges draws the lifts)
   'way/1421481079', 'way/1421481101',
 ]);

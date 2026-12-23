@@ -263,14 +263,16 @@ function addBush(parts: Parts, key: string, x: number, z: number, r: number, col
 }
 
 const BUSHES = [0x55713a, 0x6c8742, 0x87925e, 0x4f6b45];
-const GRAVEL = { apron: 0xffffff, bed: 0xa5855f };
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, deck: 0xfff0d6 };
+/** Metres of paved deck round a swimming pool and round a hot tub. */
+const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
 export interface GroundCover {
   meshes: THREE.Mesh[];
 }
 
 /**
- * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, gravel (textured) on its bare ground, and a gravel bed with
+ * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
  * bushes round each of its parking lots. Bushes go into `parts` under 'paint' (the tile's vertex-coloured material). `inTile` asks by centroid.
  */
 export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number): GroundCover {
@@ -287,6 +289,9 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
         if (size < 60) continue;
         addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : 4.5, y, GRAVEL.apron);
       }
+    } else if (a.k === 'water') {
+      const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
+      if (deck) for (const poly of a.polys) addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {

@@ -10,12 +10,12 @@ export const boxOf = (a: number, b: number, y0: number, y1: number): Corner[] =>
   return [[l, y0], [r, y0], [r, y1], [l, y1]];
 };
 
-/** `profile` (convex, any way round) drawn along the track from `s0` to `s1`, closed at both ends. World metres less (ox, oz). */
-export function along(track: Track, s0: number, s1: number, profile: readonly Corner[], ox: number, oz: number, step = 3): THREE.BufferGeometry {
+/** `profile` (convex, any way round) drawn along the track from `s0` to `s1`, closed at both ends. World metres less (ox, oz); `up`: how much higher it is at a place. */
+export function along(track: Track, s0: number, s1: number, profile: readonly Corner[], ox: number, oz: number, step = 3, up: (x: number, z: number) => number = () => 0): THREE.BufferGeometry {
   const n = Math.max(1, Math.ceil((s1 - s0) / step));
   const ring = (s: number): THREE.Vector3[] => profile.map(([side, y]) => {
     const [x, z] = track.beside(s, side);
-    return new THREE.Vector3(x - ox, y, z - oz);
+    return new THREE.Vector3(x - ox, y + up(x, z), z - oz);
   });
   const pos: number[] = [];
   const nor: number[] = [];
