@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, FLAG, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, setNpcClock, SLOT, type HairStyle, type Palette, type Recipe } from './humanKit';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 /** How high a living statue stands: its plinth is part of the figure, so the act is lifted by this much (the worlds add a matching solid box). */
 export const STATUE_STAND = 0.26;
 
@@ -287,6 +288,8 @@ export function makeSpeechTexture(text: string, accent = '#ffd25a'): THREE.Canva
 // with the outfit's extras baked in, coloured per vertex and shared by everyone who looks the same. Two levels of
 // detail swap by camera distance. Only special bits (glowing yard cups, the cigarette, the guard's torch beam)
 // add their own small meshes. The bones ARE the Rig's limbs, so `leftLeg.rotation.x = …` still poses them.
+const CLOSE_IN = 6 * 6;
+const CLOSE_OUT = 7.5 * 7.5;
 const NEAR_IN = 19 * 19;
 const NEAR_OUT = 23 * 23;
 const BONE_INV = JOINT.map(([x, y, z]) => new THREE.Matrix4().makeTranslation(-x, -y, -z));
@@ -715,11 +718,11 @@ function prepGeo(g: THREE.BufferGeometry): THREE.BufferGeometry {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.6);
   return g;
 }
-function npcGeometry(L: Look, seed: number, lod: number): THREE.BufferGeometry {
-  const key = `${lod}|${JSON.stringify(L)}|${L.prop === 'bag' ? seed % 3 : 0}`;
+function npcGeometry(L: Look, seed: number, lod: number, close = false): THREE.BufferGeometry {
+  const key = `${lod}${close ? 'c' : ''}|${JSON.stringify(L)}|${L.prop === 'bag' ? seed % 3 : 0}`;
   let g = npcGeoCache.get(key);
   if (!g) {
-    const b = recipeBody(lod, L.recipe, L.hatCol, L.pal.acc);
+    const b = recipeBody(lod, L.recipe, L.hatCol, L.pal.acc, close);
     outfitExtras(b, L, seed);
     applyHeft(b, L.recipe.heft, L.recipe.female);
     // geometry made with `new` in outfitExtras is single-use: index it the way bodyGeometry expects
@@ -775,23 +778,21 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   let near: THREE.BufferGeometry | null = null;
   const mesh = new THREE.SkinnedMesh(far, npcMaterial());
   mesh.castShadow = true;
+  mesh.renderOrder = ABOVE_POOLS;
   mesh.frustumCulled = true;
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.6);
   g.add(mesh);
   mesh.bind(new THREE.Skeleton(bones, inv), ID4);
-  // swap to the detailed body up close (built the first time someone gets near)
-  let isNear = false;
+  // swap to the detailed body up close, and to the close-up one (lids, lips, ears, jointed hands) right beside the camera: each built the first time it is needed
+  let close: THREE.BufferGeometry | null = null;
+  let level = 0;
   mesh.onBeforeRender = (_r, _s, cam) => {
     mesh.getWorldPosition(_wp);
     const d2 = _wp.distanceToSquared(cam.position);
-    if (!isNear && d2 < NEAR_IN) {
-      near ??= npcGeometry(L, seed, 0);
-      mesh.geometry = near;
-      isNear = true;
-    } else if (isNear && d2 > NEAR_OUT) {
-      mesh.geometry = far;
-      isNear = false;
-    }
+    const want = d2 < (level === 2 ? CLOSE_OUT : CLOSE_IN) ? 2 : d2 < (level ? NEAR_OUT : NEAR_IN) ? 1 : 0;
+    if (want === level) return;
+    level = want;
+    mesh.geometry = want === 2 ? (close ??= npcGeometry(L, seed, 0, true)) : want === 1 ? (near ??= npcGeometry(L, seed, 0)) : far;
   };
 
   const [hips, spine, head, leftArm, leftFore, rightArm, rightFore, leftLeg, leftShin, rightLeg, rightShin] = bones;

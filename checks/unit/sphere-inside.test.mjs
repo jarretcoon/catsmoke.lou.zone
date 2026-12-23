@@ -8,6 +8,8 @@ import { DECK, LENGTHS, PATH, along, bridgeSpans, deckY, point } from '../../src
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
 import { buildSigns } from '../../src/world/sphere/inside/signs.ts';
 import { seenThrough, wedge } from '../../src/world/sphere/inside/wedge.ts';
+import { MAIN, PLAZA, TOTEMS, WEST, arrowTo } from '../../src/world/sphere/wayfinding.ts';
+import { REAL_PLACES } from '../../src/realMap/places.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
 test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
@@ -100,4 +102,30 @@ test('from inside, the city through a door: what is in the opening is drawn, wha
     assert.ok(!seenThrough(w, box(0, 400)), 'behind');
     assert.ok(seenThrough(wedge({ x: 0, z: -59.5 }, a, b), box(0, 400)), 'in the door: all of it');
   }
+});
+
+test('a player set down at the Sphere faces a door that opens, less than 60 yards off', () => {
+  const { lou, face } = REAL_PLACES.find((p) => p.id === 'sphere');
+  const near = DOORS.map((d) => {
+    const [x, z] = toXZ(Math.sin(d.phi) * 74, Math.cos(d.phi) * 74);
+    const [dx, dz] = [955.7 + x - lou[0], -704 + z - lou[1]];
+    return { yards: Math.hypot(dx, dz) / 0.9144, off: Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - face), Math.cos(Math.atan2(dx, dz) - face))) };
+  }).sort((a, b) => a.yards - b.yards)[0];
+  assert.ok(near.yards < 60, `${near.yards.toFixed(0)} yards`);
+  assert.ok(near.off < 0.08, `${near.off.toFixed(2)} radians off`);
+});
+
+test('the arrows on the plaza lead the short way to the doors', () => {
+  // walk along the wall the way the arrow says, a step at a time: he is there in less than half a turn
+  for (const t of TOTEMS)
+    for (const g of [MAIN, PLAZA, WEST]) {
+      const say = arrowTo(t, g);
+      const way = Math.atan2(Math.sin(g.a - t.a), Math.cos(g.a - t.a));
+      if (say === '↑') assert.ok(Math.abs(way) < 0.2, g.name);
+      // before the stone, looking at the building: more bearing (east toward south) is on the left
+      else assert.equal(say, way > 0 ? '←' : '→', `${g.name} from ${t.a.toFixed(2)}`);
+    }
+  // seen from the north with the building ahead (south), west is on the right hand
+  assert.equal(arrowTo({ a: PLAZA.a, r: 87 }, WEST), '→');
+  assert.equal(arrowTo({ a: PLAZA.a, r: 87 }, WEST, true), '←', 'and on the back of the stone the other way');
 });

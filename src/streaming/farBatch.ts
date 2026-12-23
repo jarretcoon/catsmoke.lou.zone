@@ -290,7 +290,7 @@ export class FarBatch {
   private readonly hidden: THREE.Object3D[] = [];
   private readonly row = new Float32Array(8);
   private turn = 0;
-  private readonly mount: THREE.Object3D;
+  readonly mount: THREE.Object3D;
 
   private constructor(mount: THREE.Object3D) {
     this.mount = mount;

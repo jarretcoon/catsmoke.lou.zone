@@ -19,7 +19,7 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000), new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }));
   floor.name = 'real-floor';
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(SIGN_X, -0.35, SIGN_Z);
+  floor.position.set(SIGN_X, -0.09, SIGN_Z); // just under the districts' sand (-0.08); Lou stands at 0, so any lower and he floats over it
   floor.receiveShadow = true;
   b.scene.add(floor);
   buildMountains(b);

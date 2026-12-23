@@ -120,6 +120,31 @@ Object.assign(CATALOGS, {
       drink('std-shake', 'Blue Milkshake', 'Nobody knows the flavour. A little faster for 90 s.', 9, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
     ],
   },
+  'st-108-drinks': {
+    title: '108 Drinks',
+    sub: 'Level 108 • 863 feet over the Boulevard',
+    greeting: 'What will it be? The view is free.',
+    bye: 'Mind the glass',
+    items: [
+      drink('s8d-cloud', 'Over the Clouds', 'Gin, violet and a white foam on top. 🍹 for 2 min.', 21, 120, {}, 'NEW'),
+      drink('s8d-slush', 'Frozen Mojito', 'Out of the machine that never stops turning. 🍹 for 2 min.', 18, 120),
+      drink('s8d-wine', 'Glass of White', '🍹 for 90 s.', 15, 90),
+      drink('s8d-draft', 'Draft Beer', '🍹 for 60 s.', 11, 60),
+      drink('s8d-water', 'Bottled Water', '🍹 for 30 s.', 6, 30),
+    ],
+  },
+  'st-108-eats': {
+    title: '108 Eats',
+    sub: 'Something warm before the jump. Or after.',
+    greeting: 'Eat after the ride, that is my advice.',
+    bye: 'Hold on to it',
+    items: [
+      food('s8e-pretzel', 'Big Pretzel', 'With mustard. Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🥨'),
+      food('s8e-pizza', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('s8e-dog', 'Tower Dog', 'Longer than the bun. Tips ×1.25 for 2 min.', 13, 1.25, 1, 120, '🌭', 'NEW'),
+      drink('s8e-cola', 'Fountain Cola', 'A little faster for 90 s.', 6, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
+    ],
+  },
   // ---------------------------------------------------------------- Sahara
   'sa-casbar': {
     title: 'Casbar Lounge',

@@ -24,6 +24,6 @@ test('S2-K a 60 m bay front has rows of eave brackets and window pediments, flat
   let tops = 0;
   for (let i = 1; i < pos.length; i += 3) if (Math.abs(pos[i] - (H - 0.45)) < 1e-4 || Math.abs(pos[i] - (H - 0.55)) < 1e-4) tops++;
   assert.ok(tops >= 40, `${tops} vertices at the top of a bracket`);
-  for (const k of a.keys()) assert.ok(['paint', 'roof', 'shopglass', 'steel', 'gear'].includes(k) || k.startsWith('wall/'), `${k}: no new part`);
+  for (const k of a.keys()) assert.ok(['paint', 'roof', 'shopglass', 'shopfront', 'steel', 'gear'].includes(k) || k.startsWith('wall/'), `${k}: no new part`);
   assert.ok(pos.every(Number.isFinite), 'finite');
 });

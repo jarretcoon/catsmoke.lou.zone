@@ -37,14 +37,13 @@ function fakePage(search) {
 }
 
 /** Every collider (world metres) each district of `names` (files in src/districts) builds with `?map=real`, by district id. The same map
- * carries `builders` (each district's builder, with what it drew), `THREE` (the bundle's own copy, to read them with) and `modules`: what each of
- * `also` (more files in src that node cannot import by itself) exports, in the same order. */
-export async function solidsOf(names, search = '?district=strip&map=real', also = []) {
+ * carries `builders` (each district's builder, with what it drew) and `THREE` (the bundle's own copy, to read them with). */
+export async function solidsOf(names, search = '?district=strip&map=real', extra = []) {
   fakePage(search);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'district-solids-'));
   const src = (f) => JSON.stringify(path.join(ROOT, 'src', f).replaceAll('\\', '/'));
   const entry = path.join(dir, 'entry.js');
-  fs.writeFileSync(entry, [`export { DistrictBuilder } from ${src('streaming/districtBuilder.ts')};`, `export * as THREE from 'three';`, ...names.map((n, i) => `export { register as r${i} } from ${src(`districts/${n}.district.ts`)};`), ...also.map((f, i) => `export * as m${i} from ${src(f)};`)].join('\n'));
+  fs.writeFileSync(entry, [`export { DistrictBuilder } from ${src('streaming/districtBuilder.ts')};`, `export * as THREE from 'three';`, ...names.map((n, i) => `export { register as r${i} } from ${src(`districts/${n}.district.ts`)};`), ...extra.map((f) => `export * from ${src(f)};`)].join('\n'));
   try {
     await build({ root: ROOT, configFile: false, logLevel: 'error', resolve: { alias: { three: path.join(ROOT, 'node_modules', 'three') } }, ssr: { noExternal: true }, build: { ssr: entry, outDir: path.join(dir, 'out'), minify: false } });
     fs.writeFileSync(path.join(dir, 'out', 'package.json'), '{"type":"module"}');
@@ -56,7 +55,7 @@ export async function solidsOf(names, search = '?district=strip&map=real', also 
     const out = new Map();
     out.builders = new Map();
     out.THREE = game.THREE;
-    out.modules = also.map((_, i) => game[`m${i}`]);
+    out.game = game; // and whatever `extra` asked for
     for (const d of defs.values()) {
       const def = { ...d, frame: { x: d.origin.x, y: 0, z: d.origin.z }, seed: d.seed ?? 0 };
       const b = new game.DistrictBuilder(new game.THREE.Scene(), def, true);

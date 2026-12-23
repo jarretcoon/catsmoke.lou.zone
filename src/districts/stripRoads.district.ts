@@ -44,7 +44,8 @@ import { stopSigns, tangentOf } from './s1StopSelect.ts';
 import { plantStops } from './s1Stops.ts';
 import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
 import { underRail } from '../realMap/railLines.ts';
-import { blades, curbLamps, curbSolids, lamps, medianShrubs, nearDeck, plantStreet } from './stripStreet.ts';
+import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
+import { nearDeck } from './decks.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 
 /** A post's middle stays this far from the pavement (half its width and a curb's), and a palm's this far (it needs soil). */
@@ -118,7 +119,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const edge = (x: number, z: number): boolean => x + cx < tile.x0 + 8 || x + cx > tile.x1 - 8 || z + cz < tile.z0 + 8 || z + cz > tile.z1 - 8;
   const paved = (x: number, z: number, reach: number): boolean => own2(x, z, reach) || shared.paved(x + cx, z + cz, edge(x, z) ? reach + 1.5 : reach);
   // a lamp post with no legal spot where the generator stood it moves to the nearest walk or median, clear of the footbridges
-  const stands = (x: number, z: number): boolean => !blocked(x + cx, z + cz) && !paved(x, z, POST_ROOM) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+  const stands = (x: number, z: number): boolean => !blocked(x + cx, z + cz) && !paved(x, z, POST_ROOM) && !nearDeck(x + cx, z + cz) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
   const raised = roadGrid(asMade, (m) => m === 'median' || m === 'sidewalk');
   const generated = movePosts(asMade, { x: cx, z: cz }, stands, raised);
   // a signal mast was walked back by the generator; one that still has nowhere to stand is left out
@@ -137,7 +138,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const near = localChunks(tile, sets);
   const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && (blocked(s.x + cx, s.z + cz) || paved(s.x, s.z, POST_ROOM)) ? { ...s, post: false } : s));
   // a curb lamp stands a step behind its post, which may be on the next road: then it moves like the others
-  const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, (x, z) => stands(x, z) && !nearDeck(x + cx, z + cz), raised).entities;
+  const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
   const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }));
