@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
 import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
+import { boulevardX, spread } from '../../src/realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
@@ -133,6 +134,19 @@ test('the map drawing covers every starting place and is drawn from built ground
   const [minX, minZ, maxX, maxZ] = map.box;
   for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < maxX && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
-  // the districts build nothing north of z -3300 or south of z 5760: nor does the map draw a building there
-  for (const ring of map.buildings) assert.ok(ring[1] > -3600 && ring[1] < 6000, `a building at z ${ring[1]}`);
+  // the districts build nothing north of z -4500 or south of z 5760: nor does the map draw a building there
+  for (const ring of map.buildings) assert.ok(ring[1] > -4600 && ring[1] < 6000, `a building at z ${ring[1]}`);
+  for (const d of DOORS) assert.ok(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ, `${d.name} is off the map`);
+});
+
+test('the names beside the Boulevard never overlap and keep their order', () => {
+  assert.deepEqual(spread([0, 100], 15), [0, 100], 'names with room stay where they are');
+  assert.deepEqual(spread([50, 50, 50], 10), [40, 50, 60], 'a crowd spreads both ways');
+  const want = [3, 9, 11, 40, 41, 90, 200, 201, 202, 203];
+  const got = spread(want, 14);
+  for (let i = 1; i < got.length; i++) assert.ok(got[i] - got[i - 1] > 13.99, `${got[i - 1]} and ${got[i]}`);
+  assert.equal(Math.round(boulevardX(0)), -20);
+  assert.ok(boulevardX(-3600) > 1550 && boulevardX(-3600) < 1650, 'past the Strat');
+  assert.equal(boulevardX(-9000), 1865);
+  assert.equal(boulevardX(9000), 34);
 });
