@@ -1,7 +1,7 @@
 // Counts what the true-size map has so far (shops, games, seats, people, cigarettes...), place by place, and compares with checks/real-map.json: the numbers
 // may only go up. The PR check does the same on shard 1 (scripts/check.mjs); this is for a quick look, and for writing the new numbers down.
 //
-//   bun run build:check && node scripts/real-map-counts.mjs [--write] [--swiftshader]
+//   bun run build:check && node scripts/real-map-counts.mjs [--write] [--names <file>] [--swiftshader]
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -33,6 +33,8 @@ try {
   console.log(`whole map: ${Object.entries(realMapTotal(counts.places)).map(([k, v]) => `${k} ${v}`).join(', ')}`);
   console.log(realMapScoreboard(counts.places).join('\n'));
   for (const d of counts.dead) console.log(`looks usable and does not work: ${d.kind} in ${d.place} at (${d.at.join(', ')})`);
+  const names = process.argv.indexOf('--names');
+  if (names > 0) fs.writeFileSync(process.argv[names + 1], JSON.stringify(counts.names, null, 1));
   if (process.argv.includes('--write')) {
     fs.writeFileSync(FILE, JSON.stringify({ note: 'What the true-size map has so far, per place (src/gameplay/parity.ts). The check fails when the whole map has less of anything Lou can use, or more that looks usable and is not. Written by node scripts/real-map-counts.mjs --write.', places: counts.places }, null, 2) + '\n');
     console.log('wrote checks/real-map.json');

@@ -13,11 +13,21 @@ export interface RealMapData {
   buildings: number[][];
 }
 
+export interface MapName {
+  x: number;
+  z: number;
+  label: string;
+  /** Which side of the Boulevard the whole-Strip map writes it on. A resort without one stands off the Boulevard: its name goes to the edge of that map. */
+  side?: 'w' | 'e';
+}
+
 /** What a map view needs from the drawing: how far it reaches, its names, and a painter that works in world metres. */
 export interface MapBase {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Most important first: a map that has no room for all of them draws the first ones. */
-  readonly labels: ReadonlyArray<{ x: number; z: number; label: string }>;
+  readonly labels: ReadonlyArray<MapName>;
+  /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
+  readonly streets: ReadonlyArray<MapName>;
   /** Paint the ground, roads and buildings. The context's transform is already world metres; `k` is canvas pixels per metre. */
   paint(g: CanvasRenderingContext2D, k: number): void;
 }
@@ -25,35 +35,95 @@ export interface MapBase {
 /** Floor plans of insides that are loaded, painted over the drawing in world metres: a district adds its own and takes it away again. */
 export const roomPlans = new Set<(g: CanvasRenderingContext2D) => void>();
 
-const NAMES: [string, number, number][] = [
-  ['Welcome Sign', -8, 3644],
-  ['Bellagio', -350, 290],
-  ['Caesars Palace', -318, -121],
+const NAMES: [string, number, number, ('w' | 'e')?][] = [
+  ['Welcome Sign', -8, 3644, 'e'],
+  ['Bellagio', -350, 290, 'w'],
+  ['Caesars Palace', -318, -121, 'w'],
+  ['The Strat', 1488, -3613, 'w'],
   ['Sphere', 956, -704],
-  ['Mandalay Bay', -256, 2503],
-  ['Wynn', 635, -1304],
-  ['Town Square', -300, 5300],
-  ['MGM Grand', 255, 1352],
-  ['Venetian', 362, -837],
-  ['Resorts World', 510, -2189],
+  ['Mandalay Bay', -256, 2503, 'w'],
+  ['Wynn', 635, -1304, 'e'],
+  ['Town Square', -300, 5300, 'w'],
+  ['MGM Grand', 255, 1352, 'e'],
+  ['Venetian', 362, -837, 'e'],
+  ['Resorts World', 510, -2189, 'w'],
   ['Allegiant Stadium', -959, 2681],
-  ['Luxor', -425, 2164],
-  ['Excalibur', -310, 1774],
-  ['New York-New York', -229, 1414],
-  ['Park MGM', -350, 1105],
-  ['Aria', -383, 800],
-  ['BLVD', 48, 980],
-  ['Cosmopolitan', -245, 544],
-  ['Planet Hollywood', 268, 536],
-  ['Paris', 239, 301],
-  ['Flamingo', 131, -136],
-  ['The LINQ', 138, -383],
-  ["Harrah's", 182, -508],
-  ['Guitar Hotel', -28, -693],
-  ['Treasure Island', 54, -1086],
-  ['Fashion Show', 98, -1369],
-  ['Encore', 716, -1615],
+  ['Luxor', -425, 2164, 'w'],
+  ['Circus Circus', 712, -2520, 'w'],
+  ['Sahara', 1446, -3015, 'e'],
+  ['Fontainebleau', 1203, -2544, 'e'],
+  ['Excalibur', -310, 1774, 'w'],
+  ['New York-New York', -229, 1414, 'w'],
+  ['Park MGM', -350, 1105, 'w'],
+  ['Aria', -383, 800, 'w'],
+  ['BLVD', 48, 980, 'e'],
+  ['Cosmopolitan', -245, 544, 'w'],
+  ['Planet Hollywood', 268, 536, 'e'],
+  ['Paris', 239, 301, 'e'],
+  ['Horseshoe', 368, 160, 'e'],
+  ['Flamingo', 131, -136, 'e'],
+  ['The LINQ', 138, -383, 'e'],
+  ["Harrah's", 182, -508, 'e'],
+  ['Guitar Hotel', -28, -693, 'w'],
+  ['Treasure Island', 54, -1086, 'w'],
+  ['Fashion Show', 98, -1369, 'w'],
+  ['Encore', 716, -1615, 'e'],
+  ['Vanderpump', 53, -11, 'e'],
+  ['Casino Royale', 88, -622, 'e'],
+  ['Palazzo', 346, -1033, 'e'],
+  ['T-Mobile Arena', -493, 1350],
+  ['Convention Center', 1882, -1731],
 ];
+
+/** Where the Boulevard runs, [z, x] from north to south: it is straight as far as Spring Mountain Road, then bends away to the northeast. */
+const BOULEVARD: [number, number][] = [[-4200, 1865], [-3400, 1494], [-3000, 1266], [-2600, 1063], [-2200, 847], [-1800, 641], [-1400, 427], [-1000, 191], [-600, 27], [-200, -21], [4200, -4], [5000, 26], [6200, 34]];
+
+export function boulevardX(z: number): number {
+  const next = BOULEVARD.findIndex(([to]) => to >= z);
+  const i = next < 0 ? BOULEVARD.length - 1 : Math.max(1, next);
+  const [z0, x0] = BOULEVARD[i - 1];
+  const [z1, x1] = BOULEVARD[i];
+  return x0 + (x1 - x0) * Math.min(1, Math.max(0, (z - z0) / (z1 - z0)));
+}
+
+const STREETS: [string, number, number, 'w'?][] = [
+  ['Sahara Ave', -500, -3254, 'w'],
+  ['Desert Inn Rd', -464, -1673, 'w'],
+  ['Spring Mountain Rd', -492, -1251, 'w'],
+  ['Flamingo Rd', -477, 6, 'w'],
+  ['Harmon Ave', -499, 745, 'w'],
+  ['Tropicana Ave', -502, 1582, 'w'],
+  ['Russell Rd', -530, 3204, 'w'],
+  ['Sunset Rd', -510, 4880, 'w'],
+  ['Sahara Ave', 1371, -3183],
+  ['Elvis Presley Blvd', 974, -2373],
+  ['Convention Center Dr', 1011, -1934],
+  ['Desert Inn Rd', 1008, -1637],
+  ['Sands Ave', 500, -1080],
+  ['Koval Ln', 767, -840],
+  ['Flamingo Rd', 500, 32],
+  ['Harmon Ave', 500, 757],
+  ['Tropicana Ave', 500, 1545],
+  ['Reno Ave', 281, 1955],
+  ['Mandalay Bay Rd', 342, 2372],
+  ['Sunset Rd', 364, 4853],
+  ...[-3900, -3300, -2750, -2150, -1250, -900, -330, 420, 1230, 1850, 2500, 3400, 4300, 5150].map((z): [string, number, number] => ['Las Vegas Blvd', Math.round(boulevardX(z)), z]),
+];
+
+/** Rows of names at least `gap` apart, each as near its own place as that allows: `want` from top to bottom, the answer in the same order. */
+export function spread(want: readonly number[], gap: number): number[] {
+  // names that would touch become one block, centred on where its names want to be
+  const blocks: { n: number; sum: number }[] = [];
+  want.forEach((y, i) => {
+    let b = { n: 1, sum: y - i * gap };
+    for (let last = blocks[blocks.length - 1]; last && last.sum / last.n > b.sum / b.n; last = blocks[blocks.length - 1]) {
+      blocks.pop();
+      b = { n: b.n + last.n, sum: b.sum + last.sum };
+    }
+    blocks.push(b);
+  });
+  return blocks.flatMap((b) => Array<number>(b.n).fill(b.sum / b.n)).map((y, i) => y + i * gap);
+}
 
 /** Draw order and colour of the filled layers. */
 const FILLS: [Exclude<keyof RealMapData, 'box' | 'roads'>, string][] = [
@@ -88,7 +158,8 @@ export function mapBase(data: RealMapData): MapBase {
   }
   return {
     bounds: { minX, maxX, minZ, maxZ },
-    labels: NAMES.map(([label, x, z]) => ({ x, z, label })),
+    labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
+    streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
     paint(g, k) {
       for (const { path, color } of fills) {
         g.fillStyle = color;

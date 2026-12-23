@@ -17,20 +17,28 @@ export interface MapMarker {
   glyph?: string;
 }
 
-import type { MapBase } from './realMap/mapDrawing.ts';
+import { boulevardX, roomPlans, spread, type MapBase, type MapName } from './realMap/mapDrawing.ts';
+
+const RADAR_PX = 200;
+/** How much ground the big map round Lou shows from top to bottom: about a mile. */
+const NEAR_SPAN_M = 1600;
 
 /**
  * North-up radar. World +x = east, +z = south, so screen x = world x and screen y = world z.
- * M cycles: local radar → whole-Strip map → hidden.
+ * M cycles: local radar → whole-Strip map → hidden. With `?map=real`: radar → a big map of the streets round Lou → a big map of the whole Strip → hidden.
  */
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private mode: 'local' | 'full' | 'off' = 'local';
+  private mode: 'local' | 'near' | 'full' | 'off' = 'local';
   private staticLayer: HTMLCanvasElement | null = null;
   private bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
   /** `?map=real`: a drawing painted fresh each time, in place of the pre-rendered features. */
   private base: MapBase | null = null;
+  /** The drawing as last painted for a big map: thousands of streets, so it is painted again only when the view has moved on. */
+  private sheet: { canvas: HTMLCanvasElement; key: string } | null = null;
+  /** Canvas pixels per CSS pixel. The radar is drawn at one size and stretched. */
+  private dpr = 1;
 
   constructor(private readonly features: MapFeature[]) {
     this.canvas = document.getElementById('minimap') as HTMLCanvasElement;
@@ -50,10 +58,206 @@ export class Minimap {
   }
 
   cycle(): string {
-    this.mode = this.mode === 'local' ? 'full' : this.mode === 'full' ? 'off' : 'local';
+    const order: (typeof this.mode)[] = this.base ? ['local', 'near', 'full', 'off'] : ['local', 'full', 'off'];
+    this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
     this.canvas.hidden = this.mode === 'off';
-    this.canvas.classList.toggle('minimap--full', this.mode === 'full');
-    return this.mode === 'local' ? 'Radar' : this.mode === 'full' ? 'Strip map' : 'Map hidden';
+    const big = !!this.base && (this.mode === 'near' || this.mode === 'full');
+    this.canvas.classList.toggle('minimap--big', big);
+    this.canvas.classList.toggle('minimap--full', !big && this.mode === 'full');
+    if (!big) {
+      this.sheet = null;
+      this.dpr = 1;
+      if (this.canvas.width !== RADAR_PX || this.canvas.height !== RADAR_PX) this.canvas.width = this.canvas.height = RADAR_PX;
+    }
+    if (this.mode === 'local') return 'Radar';
+    if (this.mode === 'off') return 'Map hidden';
+    return !big ? 'Strip map' : this.mode === 'near' ? 'Map around Lou. M again for the whole Strip' : 'The whole Strip. M again to close';
+  }
+
+  /** The big maps, at the size they have on the screen. */
+  private drawBig(base: MapBase, catX: number, catZ: number, heading: number, markers: MapMarker[]): void {
+    const ctx = this.ctx;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const pw = Math.round(w * this.dpr);
+    const ph = Math.round(h * this.dpr);
+    if (this.canvas.width !== pw || this.canvas.height !== ph) [this.canvas.width, this.canvas.height] = [pw, ph];
+    const b = base.bounds;
+    const whole = this.mode === 'full';
+    const k = whole ? (h - 24) / (b.maxZ - b.minZ) : h / NEAR_SPAN_M; // CSS px per metre
+    const cx = whole ? (b.minX + b.maxX) / 2 : catX;
+    const cz = whole ? (b.minZ + b.maxZ) / 2 : catZ;
+    const at = (x: number, z: number): [number, number] => [(x - cx) * k + w / 2, (z - cz) * k + h / 2];
+
+    const margin = whole ? 0 : 60;
+    const step = margin / k;
+    const [sx, sz] = whole ? [cx, cz] : [Math.round(cx / step) * step, Math.round(cz / step) * step];
+    const key = `${this.mode} ${pw} ${ph} ${sx} ${sz} ${roomPlans.size}`;
+    if (this.sheet?.key !== key) {
+      const canvas = this.sheet?.canvas ?? document.createElement('canvas');
+      canvas.width = Math.round((w + margin * 2) * this.dpr);
+      canvas.height = Math.round((h + margin * 2) * this.dpr);
+      const g = canvas.getContext('2d')!;
+      g.fillStyle = '#100e0b';
+      g.fillRect(0, 0, canvas.width, canvas.height);
+      const f = k * this.dpr;
+      g.setTransform(f, 0, 0, f, canvas.width / 2 - sx * f, canvas.height / 2 - sz * f);
+      base.paint(g, k);
+      this.sheet = { canvas, key };
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.sheet.canvas, ((sx - cx) * k - margin) * this.dpr, ((sz - cz) * k - margin) * this.dpr);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.lineJoin = 'round';
+    ctx.textBaseline = 'middle';
+
+    if (whole) {
+      ctx.fillStyle = 'rgba(16,14,11,0.35)'; // the streets step back behind the names
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#ffb84d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let z = b.minZ; z <= b.maxZ; z += 100) ctx.lineTo(...at(boulevardX(z), z));
+      ctx.stroke();
+    }
+
+    // marks: up close every one with its sign; over the whole Strip only what he is after, or what is after him
+    const marks = markers.filter((m) => !whole || m.shape === 'diamond' || m.glyph === '!' || m.glyph === '◆');
+    const taken: [number, number, number, number][] = [];
+    const free = (x0: number, y0: number, x1: number, y1: number): boolean => !taken.some((t) => x0 < t[2] && x1 > t[0] && y0 < t[3] && y1 > t[1]);
+    for (const m of marks) {
+      const [px, py] = at(m.x, m.z);
+      if (px < -8 || py < -8 || px > w + 8 || py > h + 8) continue;
+      this.mark(m, px, py, whole ? 1.3 : 1.6);
+      if (m.glyph) taken.push([px - 10, py - 10, px + 10, py + 10]);
+    }
+
+    const write = (n: MapName, px: number, py: number, align: CanvasTextAlign, font: string, color: string): void => {
+      ctx.font = font;
+      ctx.textAlign = align;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+      ctx.strokeText(n.label, px, py);
+      ctx.fillStyle = color;
+      ctx.fillText(n.label, px, py);
+    };
+    const NAME = 'bold 12px system-ui, sans-serif';
+    const STREET = 'italic 11px system-ui, sans-serif';
+    if (whole) {
+      for (const side of ['w', 'e'] as const) {
+        const row = base.labels.filter((n) => n.side === side).sort((a, c) => a.z - c.z);
+        const ys = spread(row.map((n) => at(0, n.z)[1]), 14);
+        const out = side === 'w' ? -1 : 1;
+        row.forEach((n, i) => {
+          const road = at(boulevardX(n.z), n.z);
+          const px = at(boulevardX((ys[i] - h / 2) / k + cz), 0)[0] + out * 20;
+          ctx.strokeStyle = 'rgba(255,244,214,0.55)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(road[0] + out * 3, road[1]);
+          ctx.lineTo(px - out * 3, ys[i]);
+          ctx.stroke();
+          write(n, px, ys[i], side === 'w' ? 'right' : 'left', NAME, '#fff4d6');
+        });
+      }
+      // down the two edges: the streets, and the places that stand off the Boulevard, each with a line to its dot
+      const far = base.labels.filter((n) => !n.side);
+      for (const out of [-1, 1]) {
+        const off = far.filter((n) => Math.sign(n.x - boulevardX(n.z)) === out);
+        const row = [...off, ...(out < 0 ? base.streets.filter((n) => n.side) : [])].sort((a, c) => a.z - c.z);
+        const ys = spread(row.map((n) => at(0, n.z)[1]), 14);
+        const edge = at(out < 0 ? b.minX : b.maxX, 0)[0] + out * (out < 0 ? 26 : 6);
+        row.forEach((n, i) => {
+          const place = off.includes(n);
+          if (place) {
+            const [px, py] = at(n.x, n.z);
+            ctx.strokeStyle = 'rgba(159,216,255,0.7)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(edge - out * 3, ys[i]);
+            ctx.stroke();
+            ctx.fillStyle = '#9fd8ff';
+            ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
+          }
+          write(n, edge, ys[i], out < 0 ? 'right' : 'left', place ? NAME : STREET, place ? '#9fd8ff' : '#c9bda3');
+        });
+      }
+    } else {
+      // names round Lou, most important first, never on top of each other or of a mark
+      for (const [names, font, color] of [[base.labels, NAME, '#fff4d6'], [base.streets, STREET, '#c9bda3']] as const) {
+        ctx.font = font;
+        for (const n of names) {
+          const [x, y] = at(n.x, n.z);
+          const half = ctx.measureText(n.label).width / 2 + 3;
+          if (x < -half || x > w + half || y < -8 || y > h + 8) continue;
+          const px = Math.min(w - half, Math.max(half, x));
+          const py = [0, -15, 15, -30, 30].map((dy) => y + dy).find((q) => free(px - half, q - 8, px + half, q + 8));
+          if (py === undefined) continue;
+          taken.push([px - half, py - 8, px + half, py + 8]);
+          write(n, px, py, 'center', font, color);
+        }
+      }
+    }
+
+    this.arrow(...at(catX, catZ), heading, 1.25);
+    write({ x: 0, z: 0, label: whole ? 'N ↑   The Strip' : 'N ↑' }, 10, 16, 'left', 'bold 13px system-ui, sans-serif', 'rgba(255,255,255,0.85)');
+  }
+
+  private mark(m: MapMarker, px: number, py: number, grow: number): void {
+    const ctx = this.ctx;
+    const r = (m.size ?? 3) * grow;
+    ctx.fillStyle = m.color;
+    if (m.glyph) {
+      ctx.font = `bold ${Math.round(r * 4)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+      ctx.strokeText(m.glyph, px, py);
+      ctx.fillText(m.glyph, px, py);
+    } else if (m.shape === 'square') {
+      ctx.fillRect(px - r, py - r, r * 2, r * 2);
+    } else if (m.shape === 'diamond') {
+      // A different shape with a white edge, so "chasing" doesn't depend on telling red from blue apart.
+      const d = r * 1.35;
+      ctx.beginPath();
+      ctx.moveTo(px, py - d);
+      ctx.lineTo(px + d, py);
+      ctx.lineTo(px, py + d);
+      ctx.lineTo(px - d, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /** Lou's arrow (heading: 0 = facing +z / south). */
+  private arrow(px: number, py: number, heading: number, grow: number): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-heading + Math.PI);
+    ctx.scale(grow, grow);
+    ctx.fillStyle = '#ff9a3c';
+    ctx.strokeStyle = '#1b0e02';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -9);
+    ctx.lineTo(6, 7);
+    ctx.lineTo(0, 3);
+    ctx.lineTo(-6, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   /** Pre-render every static feature once at 2 px per meter. */
@@ -95,27 +299,8 @@ export class Minimap {
     this.staticLayer = c;
   }
 
-  /** Names on the whole-Strip view, most important first, never on top of each other. */
-  private drawNames(base: MapBase, toScreen: (x: number, z: number) => readonly [number, number]): void {
-    const ctx = this.ctx;
-    ctx.font = 'bold 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.fillStyle = '#fff4d6';
-    const placed: [number, number, number][] = [];
-    for (const n of base.labels) {
-      const [px, py] = toScreen(n.x, n.z);
-      const half = ctx.measureText(n.label).width / 2;
-      if (placed.some(([x, y, w]) => Math.abs(x - px) < w + half + 3 && Math.abs(y - py) < 12)) continue;
-      placed.push([px, py, half]);
-      ctx.strokeText(n.label, px, py);
-      ctx.fillText(n.label, px, py);
-    }
-  }
-
   draw(catX: number, catZ: number, heading: number, markers: MapMarker[]): void {
+    if (this.base && (this.mode === 'near' || this.mode === 'full') && this.canvas.offsetWidth) return this.drawBig(this.base, catX, catZ, heading, markers);
     // (hidden by CSS on phone screens, where the map lives in Lou's phone: nothing to draw)
     if (this.mode === 'off' || !this.staticLayer || !this.canvas.offsetWidth) return;
     const ctx = this.ctx;
@@ -140,7 +325,6 @@ export class Minimap {
       ctx.transform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
       this.base.paint(ctx, scale);
       ctx.restore();
-      if (this.mode === 'full') this.drawNames(this.base, toScreen);
     } else {
       const sx = (cx - span / 2 - b.minX) * ppm;
       const sz = (cz - span / 2 - b.minZ) * ppm;
@@ -151,53 +335,9 @@ export class Minimap {
     for (const m of markers) {
       const [px, py] = toScreen(m.x, m.z);
       if (px < -8 || py < -8 || px > W + 8 || py > H + 8) continue;
-      const r = (m.size ?? 3) * (this.mode === 'full' ? 0.9 : 1.2);
-      ctx.fillStyle = m.color;
-      if (m.glyph) {
-        ctx.font = `bold ${Math.round(r * 4)}px system-ui, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,0.8)';
-        ctx.strokeText(m.glyph, px, py);
-        ctx.fillText(m.glyph, px, py);
-      } else if (m.shape === 'square') {
-        ctx.fillRect(px - r, py - r, r * 2, r * 2);
-      } else if (m.shape === 'diamond') {
-        // A different shape with a white edge, so "chasing" doesn't depend on telling red from blue apart.
-        const d = r * 1.35;
-        ctx.beginPath();
-        ctx.moveTo(px, py - d);
-        ctx.lineTo(px + d, py);
-        ctx.lineTo(px, py + d);
-        ctx.lineTo(px - d, py);
-        ctx.closePath();
-        ctx.fill();
-        ctx.lineWidth = 1.5;
-        ctx.strokeStyle = '#fff';
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      this.mark(m, px, py, this.mode === 'full' ? 0.9 : 1.2);
     }
-
-    // Cat arrow (heading: 0 = facing +z / south).
-    const [px, py] = toScreen(catX, catZ);
-    ctx.translate(px, py);
-    ctx.rotate(-heading + Math.PI);
-    ctx.fillStyle = '#ff9a3c';
-    ctx.strokeStyle = '#1b0e02';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, -9);
-    ctx.lineTo(6, 7);
-    ctx.lineTo(0, 3);
-    ctx.lineTo(-6, 7);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    this.arrow(...toScreen(catX, catZ), heading, 1);
     ctx.restore();
 
     ctx.fillStyle = 'rgba(255,255,255,0.75)';

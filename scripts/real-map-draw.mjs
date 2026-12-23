@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** The ground the map shows, metres in the frame of src/realScale.ts: north of the Strat's latitude down past Town Square. */
-const BOX = { minX: -1500, maxX: 2000, minZ: -3200, maxZ: 6200 };
+const BOX = { minX: -1500, maxX: 2100, minZ: -4300, maxZ: 6200 };
 
 function read(kind, key) {
   const seen = new Map();
@@ -53,7 +53,7 @@ function built(ring) {
   });
   const [x, z] = [cx / (3 * a), cz / (3 * a)];
   const within = (x0, x1, z0, z1) => x >= x0 && x < x1 && z >= z0 && z < z1;
-  return within(z < 660 ? -1500 : -1200, 1300, -3300, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
+  return within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
 }
 
 const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8, residential: 7, unclassified: 7 };
