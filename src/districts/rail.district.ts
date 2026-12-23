@@ -594,10 +594,13 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     return Math.hypot(viewer.cat.x - p.x, viewer.cat.z - p.z) < FAR;
   };
   let tick = 0;
+  /** Counts half seconds: how old a promised time may get. */
+  let beat = 0;
   b.every((dt) => {
     tick -= dt;
     if (tick <= 0) {
       tick = 0.5;
+      beat++;
       for (const r of run) r.train.come(...waiting(r));
       for (const { r, i, show } of clocks) {
         const [x, z] = r.t.track.beside(r.t.calls[i].s, 0);
@@ -633,6 +636,12 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     };
     calls.forEach((call, i) => {
       const mid = track.beside(call.s, call.side * 2.4);
+      // finding it out runs the train up to a quarter of an hour ahead: once every half second, and only for somebody who reads it
+      let known = { beat: -1, s: 0 };
+      const seconds = (): number => {
+        if (known.beat !== beat) known = { beat, s: Math.max(1, r.train.eta(i)) };
+        return known.s;
+      };
       b.rideables.push({
         id: `${line.id}-${r.t.name.toLowerCase()}-${stationName(i).toLowerCase().replace(/[^a-z]+/g, '-')}`,
         kind: line.ride,
@@ -661,7 +670,13 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
         exitPoint: outAt,
         canBoard: () => {
           if (r.train.open === i && r.open > 0.5) return { ok: true };
-          return { ok: false, reason: `The next ${name} is here in ${Math.max(1, r.train.eta(i))} seconds.` };
+          return {
+            ok: false,
+            // (the platform's sound asks every frame whether the doors are open, never why not)
+            get reason() {
+              return `The next ${name} is here in ${seconds()} seconds.`;
+            },
+          };
         },
         canExit: () => {
           if (r.train.open >= 0) return { ok: true };
@@ -677,7 +692,7 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
         },
         get boardPrompt() {
           if (r.train.open === i) return `Press [G] to surf the ${whole} (free)`;
-          return `${line.name}, free: the next ${name} is here in ${Math.max(1, r.train.eta(i))} seconds`;
+          return `${line.name}, free: the next ${name} is here in ${seconds()} seconds`;
         },
         ridingPrompt: `Riding the ${line.name} on the roof. [E] smoke • [F] take the controls • [G] hop off at a station`,
         status: () => {
