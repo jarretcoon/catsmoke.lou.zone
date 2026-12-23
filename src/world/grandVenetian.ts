@@ -85,6 +85,9 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
       topper: 0xffc34d,
       rows: [
         { x: 47.4, z: -305, count: 6, along: 'z', facing: Math.PI / 2 },
+        { x: 50, z: -316.8, count: 3, along: 'x', facing: 0 },
+        { x: 58.5, z: -316.8, count: 4, along: 'x', facing: 0 },
+        { x: 60.7, z: -299, count: 7, along: 'z', facing: -Math.PI / 2 },
       ],
     },
     slotLabel: 'Venetian Carnevale Slots',
