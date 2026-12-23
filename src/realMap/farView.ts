@@ -1,6 +1,7 @@
 // `?map=real`: seeing miles. The game camera stops at 1,600 m (1 mile) and one depth buffer from 0.25 m to 6 miles would flicker, so the frame is drawn
 // in three passes, the way the far ring (src/farRing.ts) does it: the sky and the mountains, then the world beyond 300 m (1,000 ft) with a camera
 // that reaches VIEW_FAR_M, then everything nearer over it with a fresh depth buffer. No stand-in buildings: what you see is what is built.
+// With a composer the first two are not drawn every frame: farPlate.ts.
 // It has the far ring's face (passes, drawDirect, update, prime, pending, buildSome), so src/main.ts treats the two alike.
 
 import * as THREE from 'three';
@@ -8,6 +9,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { farBatches } from '../streaming/farBatch.ts';
 import { districtParts } from '../streaming/partCull.ts';
 import { NEAR_ONLY_LAYER } from '../world/lifeMath.ts';
+import { FarPlate } from './farPlate.ts';
+import { EARLIER_M, MAX_PIXELS } from './plateMath.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
 const SPLIT_M = 300;
@@ -20,15 +23,17 @@ export const VIEW_FAR_M = 12000;
  * renderer changes programs a hundred times a frame and not five hundred. Far away nothing depends on the order within one renderOrder;
  * the near pass keeps three's own order.
  */
-function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.Camera, draw: () => void): void {
+function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.Camera, draw: () => void, leaveOut?: () => () => void): void {
   const program = (m: THREE.Material): number => (renderer.properties.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || program(a.material!) - program(b.material!) || a.material!.id - b.material!.id || a.z - b.z || a.id - b.id);
   districtParts.hideUnseen(camera);
   const batches = [...farBatches].filter((b) => b.mount.visible);
   for (const b of batches) b.begin();
+  const back = leaveOut?.();
   try {
     draw();
   } finally {
+    back?.();
     for (const b of batches) b.end();
     districtParts.show();
     districtParts.measure();
@@ -62,6 +67,9 @@ export class FarView {
   readonly farScene = new THREE.Scene();
   /** The far ring's counters (main.ts prints them); no cells here. */
   readonly stats = { cells: 0, wanted: 0, vertices: 0, builtTotal: 0 };
+  /** False: the far world is drawn every frame (the timing scripts switch it). */
+  plateOn = true;
+  plate: FarPlate | null = null;
   private readonly main: THREE.PerspectiveCamera;
   private readonly ranges: THREE.Object3D[] = [];
 
@@ -104,21 +112,36 @@ export class FarView {
     this.midCamera.layers.disable(NEAR_ONLY_LAYER);
   }
 
-  /** The composer's three passes. */
+  /** The composer's three passes; the plate stands for the first two. */
   passes(scene: THREE.Scene, _camera: THREE.Camera): RenderPass[] {
     const sync = () => this.syncCamera();
+    this.plate?.dispose();
+    const plate = new FarPlate({
+      sky: this.farScene,
+      skyCamera: new THREE.PerspectiveCamera(56, 1, this.camera.near, this.camera.far),
+      world: scene,
+      worldCamera: new THREE.PerspectiveCamera(56, 1, this.midCamera.near - EARLIER_M, this.midCamera.far),
+      drawWorld: (renderer, camera, leaveOut) => drawFar(renderer, camera, () => renderer.render(scene, camera), leaveOut),
+    });
+    this.plate = plate;
+    const plated = (target: THREE.WebGLRenderTarget): boolean => this.plateOn && target.width * target.height <= MAX_PIXELS;
     const sky = new (class extends RenderPass {
       override render(...args: Parameters<RenderPass['render']>): void {
         sync();
-        super.render(...args);
+        if (!plated(args[2])) super.render(...args);
       }
     })(this.farScene, this.camera);
     const mid = new (class extends RenderPass {
       override render(...args: Parameters<RenderPass['render']>): void {
+        if (plated(args[2])) return plate.render(args[0], args[2], this.camera as THREE.PerspectiveCamera, args[3] > 0);
         const shadows = args[0].shadowMap.autoUpdate;
         args[0].shadowMap.autoUpdate = false; // the near pass draws the shadow map
         drawFar(args[0], this.camera, () => super.render(...args));
         args[0].shadowMap.autoUpdate = shadows;
+      }
+      override dispose(): void {
+        plate.dispose();
+        super.dispose();
       }
     })(scene, this.midCamera);
     const near = new (class extends RenderPass {
