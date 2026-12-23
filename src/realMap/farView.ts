@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { farBatches } from '../streaming/farBatch.ts';
+import { districtParts } from '../streaming/partCull.ts';
 import { NEAR_ONLY_LAYER } from '../world/lifeMath.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
@@ -19,25 +20,34 @@ export const VIEW_FAR_M = 12000;
  * renderer changes programs a hundred times a frame and not five hundred. Far away nothing depends on the order within one renderOrder;
  * the near pass keeps three's own order.
  */
-function drawFar(renderer: THREE.WebGLRenderer, draw: () => void): void {
+function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.Camera, draw: () => void): void {
   const program = (m: THREE.Material): number => (renderer.properties.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || program(a.material!) - program(b.material!) || a.material!.id - b.material!.id || a.z - b.z || a.id - b.id);
-  for (const b of farBatches) b.begin();
+  districtParts.hideUnseen(camera);
+  const batches = [...farBatches].filter((b) => b.mount.visible);
+  for (const b of batches) b.begin();
   try {
     draw();
   } finally {
-    for (const b of farBatches) b.end();
+    for (const b of batches) b.end();
+    districtParts.show();
+    districtParts.measure();
     renderer.setOpaqueSort(null as unknown as (a: unknown, b: unknown) => number); // three's own again
   }
 }
 
-/** The near pass's draw: the far pass has just placed every object, so the renderer need not go through them all again. */
-function keepMatrices(scene: THREE.Scene, draw: () => void): void {
+/**
+ * The near pass's draw: the far pass has just placed every object, so the renderer need not go through them all again. Districts out of its reach
+ * are left out of it, and of the shadow map it draws (that one reaches 260 m, src/vegasWorld.ts).
+ */
+function drawNear(scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () => void): void {
   const auto = scene.matrixWorldAutoUpdate;
   scene.matrixWorldAutoUpdate = false;
+  districtParts.hideBeyond(camera.position.x, camera.position.z, camera.far);
   try {
     draw();
   } finally {
+    districtParts.show();
     scene.matrixWorldAutoUpdate = auto;
   }
 }
@@ -75,7 +85,6 @@ export class FarView {
   }
 
   syncCamera(): void {
-    // (below) the mid pass leaves out what is only ever close: it could not show it, and would still send it all to be drawn
     const m = this.main;
     // far mountains stay on the horizon however high the camera is: the floor drawn after them would otherwise swallow their feet
     for (const r of this.ranges) r.position.y = Math.max(0, m.position.y - 3);
@@ -91,6 +100,7 @@ export class FarView {
       }
       c.updateMatrixWorld(true);
     }
+    // the mid pass could not show what is only ever close, and would still send it all to be drawn
     this.midCamera.layers.disable(NEAR_ONLY_LAYER);
   }
 
@@ -107,13 +117,13 @@ export class FarView {
       override render(...args: Parameters<RenderPass['render']>): void {
         const shadows = args[0].shadowMap.autoUpdate;
         args[0].shadowMap.autoUpdate = false; // the near pass draws the shadow map
-        drawFar(args[0], () => super.render(...args));
+        drawFar(args[0], this.camera, () => super.render(...args));
         args[0].shadowMap.autoUpdate = shadows;
       }
     })(scene, this.midCamera);
     const near = new (class extends RenderPass {
       override render(...args: Parameters<RenderPass['render']>): void {
-        keepMatrices(scene, () => super.render(...args));
+        drawNear(scene, this.camera as THREE.PerspectiveCamera, () => super.render(...args));
       }
     })(scene, this.nearCamera);
     for (const p of [mid, near]) {
@@ -133,10 +143,10 @@ export class FarView {
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.shadowMap.autoUpdate = false;
-    drawFar(renderer, () => renderer.render(scene, this.midCamera));
+    drawFar(renderer, this.midCamera, () => renderer.render(scene, this.midCamera));
     renderer.shadowMap.autoUpdate = shadows;
     renderer.clearDepth();
-    keepMatrices(scene, () => renderer.render(scene, this.nearCamera));
+    drawNear(scene, this.nearCamera, () => renderer.render(scene, this.nearCamera));
     renderer.autoClear = auto;
   }
 
