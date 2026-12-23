@@ -99,6 +99,7 @@ import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, r
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 // public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
 // never opens this gate: the game does not start); every other load goes straight on.
@@ -1071,6 +1072,7 @@ loadLou().then(
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.renderOrder = ABOVE_POOLS; // Lou stands over the lamp glow, not under it (drawOrder.ts)
         const m = mesh.material as THREE.MeshStandardMaterial;
         if (m?.name === 'CigEmber') cigEmberMat = m;
         if (mesh.name.startsWith('Cig')) cigMeshes.push(mesh);

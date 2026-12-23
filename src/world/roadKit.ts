@@ -151,6 +151,9 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   canopy: { color: 0xbcbcc6, rough: 0.8 },
 };
 
+/** The generator's materials that are the ground itself: the lanes, what borders them, a deck's top. */
+const GROUND = /^(road|shoulder|sidewalk|median|deck|ballast)(\/|$)/;
+
 export interface RoadKit {
   /** The material for a generator material name, made once per kit. */
   material(name: string): THREE.Material;
@@ -284,6 +287,7 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, kit.material(name));
     mesh.name = `road:${name}`;
+    mesh.userData.ground = GROUND.test(name); // the rest stands on it and covers the lamp glow (drawOrder.ts)
     mesh.receiveShadow = true;
     mesh.castShadow = name === 'pole' || name === 'signal' || name === 'steel' || name === 'barrier';
     out.push(mesh);
