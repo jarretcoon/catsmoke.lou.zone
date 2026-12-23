@@ -3114,6 +3114,13 @@ export class CrowdBatch {
   setAnim(k: number, phase: number, walk: number, pose: number, seed: number): void {
     (this.attrs[3].array as Float32Array).set([phase, walk, pose, seed], k * 4);
   }
+  /** After `setLook`: a head turn (radians) and a flinch (0 to 1); for somebody knocked down (pose 20 + seconds) `flinch` 1 = fell forward. `drop` = option bits to take away. */
+  setReact(k: number, look: number, flinch: number, drop = 0): void {
+    const style = this.attrs[2].array as Float32Array;
+    style[k * 4] -= drop;
+    style[k * 4 + 2] = look;
+    style[k * 4 + 3] = flinch;
+  }
   /** The side the person they are with is on, for the talking and hand-holding poses: +1 left, -1 right, 0 nobody. */
   setPartner(k: number, side: number): void {
     (this.extra.array as Float32Array)[k * 4 + 2] = side;

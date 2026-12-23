@@ -6,7 +6,7 @@
 // It is planted by the road tiles of `?map=real` and by the S1 and S2 districts, so the compressed map's street crowd (streetCrowd.ts) and Strip
 // (strip.ts) are untouched. `?life=off` draws nothing (to measure what the life costs), `?life=stress` fills every slot and drives every loaded road.
 //
-// What it does not do yet (each is its own PR): parties, children, props and strollers; people stepping round Lou or each other, or waiting at a light;
+// What it does not do yet (each is its own PR): parties, children, props and strollers; people stepping round each other;
 // the walkways of pedestrian streets and plazas (only the sidewalks the road generator builds are here).
 //
 // The car kit is a hook: `plantLife(b, paths, { carKit })` takes any object of the `CarKit` shape, so the cars lane's detail pass plugs in by
@@ -103,6 +103,10 @@ export interface LifePaths {
 const CURB_H = 0.15;
 /** From heading `a` a share `k` of the way round to `b`, the short way. */
 const turnTo = (a: number, b: number, k: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+/** The crowd shader's fall starts at this pose number; the seconds since the hit are added to it (humanKit.ts). */
+const POSE_DOWN = 20;
+/** The stride of somebody running out of a car's way. */
+const RUN_STRENGTH = 1.7;
 const clock = (): number => Performance.prototype.now.call(performance);
 
 /**
@@ -249,6 +253,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
     if (t < lastT) {
       waited.fill(0); // the start, or the check's reset
       rate.fill(1);
+      people?.reset();
     }
     lastT = t;
     const cx = viewer.cam.x;
@@ -284,10 +289,14 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           const moving = p.moving * Math.min(1, rate[lead]);
           if (p.fade <= MIN_FADE) continue;
           const stopped = people.note(g, p.x, p.y, p.z, p.fade);
-          const dx = p.x - cx;
           const y = over ? p.y - offCurb(roads[wi], p.s) * CURB_H : p.y; // a walk's one height is the sidewalk's
+          const facing = stopped ? turnTo(p.heading, Math.atan2(viewer.cat.x - p.x, viewer.cat.z - p.z), stopped) : p.heading;
+          const hurt = p.fade >= 0.5 ? people.react(g, p.x, y, p.z, facing, dt) : null;
+          const px = hurt ? hurt.x : p.x;
+          const pz = hurt ? hurt.z : p.z;
+          const dx = px - cx;
           const dy = y - cy;
-          const dz = p.z - cz;
+          const dz = pz - cz;
           const d2 = dx * dx + dy * dy + dz * dz;
           if (d2 > r2) continue;
           if (over && rate[lead] > 0.2) {
@@ -298,18 +307,20 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
             }
           }
           // behind the camera or far off to the side: they walk on, and nothing is sent to be drawn
-          if (!personInView(viewer.frustum, p.x, y, p.z, Math.sqrt(d2))) continue;
+          if (!personInView(viewer.frustum, px, y, pz, Math.sqrt(d2))) continue;
           const lod = bodyLod(d2, nb[0], nb[LOD_CLOSE]);
           // the close-up body is made the first time somebody stands that near: most districts never need their copy
           const c = (bodies[lod] ??= addBody(lod, Math.min(nPeople, CLOSE_MAX)));
           const slot = nb[lod]++;
-          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, p.x - fx, y - fy, p.z - fz, stopped ? turnTo(p.heading, Math.atan2(viewer.cat.x - p.x, viewer.cat.z - p.z), stopped) : p.heading, scales[g]);
+          yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, px - fx, y - fy, pz - fz, hurt ? hurt.yaw : facing, scales[g]);
           c.setLook(slot, looks[g]);
+          const down = hurt !== null && hurt.down >= 0;
+          if (hurt) c.setReact(slot, hurt.look, down ? (hurt.forward ? 1 : 0) : hurt.startle, down && phone[g] ? bit(OPT.phone) : 0);
           // on the phone; stopped by Lou, for him; with their other half; or, stopped on their own, looking up at the sights
-          const pose = phone[g] ? POSE.phone : stopped > 0.5 ? POSE.free : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
-          c.setAnim(slot, p.dir * p.s * STRIDE, walkStrength(k.pace * h.paceK * Math.max(1, rate[lead])) * moving * (1 - stopped), pose, seeds[g] * 0.999 + fadeLevel(p.fade));
+          const pose = down ? POSE_DOWN + hurt.down : hurt?.run ? POSE.free : phone[g] ? POSE.phone : stopped > 0.5 ? POSE.free : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
+          c.setAnim(slot, p.dir * p.s * STRIDE, down ? 0 : hurt?.run ? RUN_STRENGTH : walkStrength(k.pace * h.paceK * Math.max(1, rate[lead])) * moving * (1 - stopped), pose, seeds[g] * 0.999 + fadeLevel(p.fade));
           c.setPartner(slot, p.partner);
-          yawMatrix(blobArr, nBlob++, p.x - fx, y - fy + 0.075, p.z - fz, 0, p.fade);
+          yawMatrix(blobArr, nBlob++, px - fx, y - fy + 0.075, pz - fz, 0, p.fade);
           drawnPeople++;
         }
       }
