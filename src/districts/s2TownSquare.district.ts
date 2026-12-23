@@ -8,7 +8,7 @@
 // colour. (The road kit paints one small canvas per road material per district; the strip west of S1 has about five road materials: the PR body reports the count.)
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
-import { offLanes } from '../world/resortFronts.ts';
+import { offLanes, steerClear } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -18,6 +18,7 @@ import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
+import type { LifePaths as LifeWays } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
@@ -31,6 +32,9 @@ import { roadGrid } from './stripClip.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
 import { plantFurniture } from './s2Furniture.ts';
+import { paintShops } from './s2ShopArt.ts';
+import { SHEET } from '../world/shopCells.ts';
+import { sitters } from './sitters.ts';
 import { plantAmc } from './s2Amc.ts';
 import { monumentPalms, monumentSigns, monumentsOf } from './s2Monument.ts';
 import { TENANTS } from './s2Tenants.ts';
@@ -46,7 +50,7 @@ import { register as registerS1 } from './s1Boulevard.district.ts';
 import { plantLanterns } from './s2Lanterns.ts';
 import { plantStrings } from './s2Strings.ts';
 import { stringSpans } from './s2StringsPlan.ts';
-import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
+import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, shopperWalks, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
 import { plazaPlan } from './s2Plaza.ts';
@@ -59,6 +63,9 @@ import { withoutPolesIn } from './s1Median.ts';
 /** The four one-mile cells the site lies in; vite makes one lazy chunk of each (the same files S1 reads, so they are not downloaded twice). */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+
+/** Lou looks into these windows from a yard away: 130 dots a metre. */
+const SHEET_SCALE = 1.5;
 
 export interface S2Data {
   roads: Chunk[];
@@ -106,6 +113,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   b.floor((gx0 + t.x1) / 2 - cx, 0, t.x1 - gx0, d, b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
 
   let onRoad: ((x: number, z: number) => boolean) | undefined;
+  let onWest: LifeWays = { walkways: [] };
   if (west) {
     // plain colour desert under the strip (S1 grains its own with a canvas; a flat colour costs no picture and matches its mean)
     const fx = (t.x0 + S2_WEST_EDGE) / 2 - cx;
@@ -151,8 +159,8 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     // people on its sidewalks (world/districtLife.ts), cars in its lanes (world/realTraffic.ts)
     const life = lifeOf(data.roads);
     const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
-    plantLife(b, { walkways: life.walkways, traffic });
     yield 'life';
+    onWest = { walkways: life.walkways, traffic };
   }
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });
@@ -163,7 +171,17 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   // the shop glass of the arcades: slate by day, a warm glow by night (calmer than the lit canopy ceilings the kit's own glowing material is made for)
   const shopGlass = b.res.material(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.35, metalness: 0.2 }));
   b.nightGlow(shopGlass, 0, 0.55);
-  const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : kitMats.forKey(key)) };
+  // the shops behind the arches: one picture for all of them, bright enough by day to look into and lit up at night
+  const sheet = b.res.canvas(SHEET.w * SHEET_SCALE, SHEET.h * SHEET_SCALE);
+  const pen = sheet.getContext('2d') as CanvasRenderingContext2D;
+  pen.scale(SHEET_SCALE, SHEET_SCALE);
+  paintShops(pen);
+  const shops = b.res.texture(new THREE.CanvasTexture(sheet));
+  shops.colorSpace = THREE.SRGBColorSpace;
+  shops.anisotropy = 8;
+  const shopFront = b.res.material(new THREE.MeshStandardMaterial({ map: shops, emissive: 0xffffff, emissiveMap: shops, emissiveIntensity: 0.12, roughness: 0.25, metalness: 0.1 }));
+  b.nightGlow(shopFront, 0.12, 0.5);
+  const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : key === 'shopfront' ? shopFront : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   yield 'frontage meshes';
@@ -189,14 +207,33 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
   plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })].filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.75)));
   yield 'trees';
-  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads).filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.45));
+  // a post that would stand on the asphalt goes to the nearest sidewalk instead (left out, whole streets had none and were black at night)
+  const offRoad = (x: number, z: number, r: number): boolean => !road.blocks(x + cx, z + cz, r) && !road.paved(x + cx, z + cz, r);
+  const lanterns = lanternsOf(t, { x: cx, z: cz }, data.areas, data.roads).flatMap((p) => {
+    const spot = nearestSpot(p.x, p.z, (x, z) => offRoad(x, z, 0.45));
+    return spot ? [{ ...p, x: spot[0], z: spot[1] }] : [];
+  });
   plantLanterns(b, lanterns);
+  // and what they light: the globe hangs 1.4 m out over the kerb
+  plantLightPools(b, lanterns.map((l) => [l.x + Math.cos(l.yaw) * 1.2, 0, l.z + Math.sin(l.yaw) * 1.2] as const), { radius: 9.5, glow: 0.34, lift: 0.17, color: 0xffd9a8, stops: [[0, 255], [0.25, 190], [0.6, 80], [1, 0]] });
   // festoon lighting: a string of bulbs, and a bell lamp on every second one, between the posts that face each other across a street
   plantStrings(b, stringSpans(lanterns));
   yield 'lanterns';
   // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
-  plantFurniture(b, furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns)));
+  const all = furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns));
+  const benches = all.benches.filter((p) => offRoad(p.x, p.z, 0.95));
+  // (a bin goes with its bench: alone at a corner it stands in the road)
+  const pieces = { benches, bins: all.bins.filter((p) => offRoad(p.x, p.z, 0.4) && benches.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2)), planters: all.planters.filter((p) => offRoad(p.x, p.z, 0.6)) };
+  plantFurniture(b, pieces);
+  // two benches in five have somebody on them
+  sitters(b, (s) => s.kind === 'bench', (i) => i % 5 === 1 || i % 5 === 3);
   yield 'street furniture';
+  // the shoppers: along the brick past the shops, round whatever stands on it
+  const solid = (r: number) => (p: { x: number; z: number }) => ({ x: p.x + cx, z: p.z + cz, r });
+  const inTheWay = [...trees.map(solid(0.3)), ...lanterns.map(solid(0.4)), ...pieces.benches.map(solid(0.9)), ...pieces.bins.map(solid(0.35)), ...pieces.planters.map(solid(0.5))];
+  const shoppers = steerClear(shopperWalks(t, data.areas, data.roads, (x, z) => road.blocks(x, z, 0.3) || road.paved(x, z, 0.5)), inTheWay);
+  if (shoppers.length || onWest.walkways.length) plantLife(b, { ...onWest, walkways: [...onWest.walkways, ...shoppers] });
+  yield 'shoppers';
   // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
   const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
   if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
@@ -236,7 +273,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin: { x: (t.x0 + t.x1) / 2, z: (S2_Z[0] + S2_Z[1]) / 2 },
       version: 1,
       // measured 12-09 (loader.resident() after each district loads, canvases counted as they are made): district 1 = 262,000 vertices, 9.6 MB of geometry, 8 canvases / 0.46 MB (six road strips and two lamp-pool discs); district 2 = 80,000, 3.1 MB, 1 canvas / 0.06 MB
-      estimate: i === 0 ? { vertices: 265000, geometryMB: 9.8, canvasMB: 0.5 } : { vertices: 82000, geometryMB: 3.2, canvasMB: 0.1 },
+      estimate: i === 0 ? { vertices: 330000, geometryMB: 12.5, canvasMB: 19 } : { vertices: 120000, geometryMB: 4.8, canvasMB: 19 },
       build: function* (b) {
         yield* buildTownSquare(b, i, data, road);
         yield* road.keepClear(b);

@@ -6,16 +6,18 @@ import { SKIN_FRAG as OLD_SKIN_FRAG } from '../sphereShaders';
  * himself, a mirror ball, falling stars, a basketball, a lava lamp and fireworks. Six of them (eye, Earth, Moon, ball, cat, fireworks) are
  * the ones the old map's dome shows, taken from its text; the others are new. No brand's picture is copied.
  *
- * Each light is asked for ONE picture only: at a change the new one comes in light by light behind a moving edge (`skinFrag`'s main), so the
- * shader holds each picture once and costs one of them, not two.
+ * Every picture is a shader of its own (skin.ts draws the dome with the one that is on). All fourteen in one program took the graphics driver on
+ * Windows 22 to 33 s to build, in one frame, the first time the dome came into view. At a change the new one comes in light by light behind a moving
+ * edge, so a light still costs one picture, not two.
  */
 
-/** One function out of the old map's shader text, by its first line. */
-function pick(head: string): string {
-  const from = OLD_SKIN_FRAG.indexOf(head);
-  const to = OLD_SKIN_FRAG.indexOf('\n}\n', from);
-  if (from < 0 || to < 0) throw new Error(`skinShows: "${head}" is gone from sphereShaders.ts`);
-  return OLD_SKIN_FRAG.slice(from, to + 3);
+/** One function out of a shader text, by its first line: out of the old map's when no other is named. */
+function pick(head: string, text = OLD_SKIN_FRAG): string {
+  const from = text.indexOf(head);
+  const line = text.slice(from, text.indexOf('\n', from));
+  const to = line.endsWith('}') ? from + line.length - 2 : text.indexOf('\n}\n', from);
+  if (from < 0 || to < 0) throw new Error(`skinShows: "${head}" is gone`);
+  return text.slice(from, to + 3);
 }
 
 const HEAD = OLD_SKIN_FRAG.slice(0, OLD_SKIN_FRAG.indexOf('vec3 showEye('));
@@ -304,41 +306,45 @@ export const REAL_ROWS: ReadonlyArray<readonly [string, string]> = [
   ['', 'bold 96px Arial, sans-serif'],
 ];
 
-export const REAL_LIB = /* glsl */ `
+/** Each picture's own functions and the call that draws it, in the order of REAL_SHOWS. */
+const DRAW: ReadonlyArray<readonly [fns: string, call: string]> = [
+  [pick('vec3 showEye('), 'showEye(n, t)'],
+  [pick('vec3 showYarn(', OWN), 'showYarn(n, t)'],
+  [pick('vec3 showEarth('), 'showEarth(n, t, ndv)'],
+  [pick('vec3 showFacets(', OWN), 'showFacets(n, t)'],
+  [pick('vec3 showBowl(', OWN), 'showBowl(n, p, facing, t)'],
+  [pick('vec3 showMoon('), 'showMoon(n, t, ndv)'],
+  [pick('vec3 reelSign(', OWN) + pick('vec3 showReels(', OWN), 'showReels(n, p, facing, t)'],
+  [pick('vec3 showSwirl(', OWN), 'showSwirl(n, t)'],
+  [pick('vec3 showCat('), 'showCat(n, p, facing, t)'],
+  [pick('vec3 showMirror(', OWN), 'showMirror(n, t)'],
+  [pick('vec3 showStars(', OWN), 'showStars(n, t)'],
+  [pick('vec3 showBall('), 'showBall(n, t)'],
+  [pick('vec3 showLava(', OWN), 'showLava(n, t)'],
+  [pick('vec3 showFireworks('), 'showFireworks(n, t)'],
+];
+
+/** The shader text of one picture alone: what they all use, its own functions and `show`. */
+export function realLib(i: number): string {
+  const [fns, call] = DRAW[i];
+  return /* glsl */ `
 ${HEAD}
 const float PI_ = 3.14159265359;
-${pick('vec3 showEye(')}
-${pick('vec3 showEarth(')}
-${pick('vec3 showMoon(')}
-${pick('vec3 showBall(')}
-${pick('vec3 showFireworks(')}
-${pick('vec3 showCat(')}
-${OWN}
-vec3 showById(int id, vec3 n, float t, float ndv) {
+${pick('float frontLon(', OWN)}
+${fns}
+const int MINE = ${i};
+vec3 show(vec3 n, float t, float ndv) {
   vec2 p = vec2(dot(n, uRight), dot(n, uUp));
   float facing = dot(n, uFront);
-  vec3 c = vec3(0.0);
-  if (id == 0) c = showEye(n, t);
-  else if (id == 1) c = showYarn(n, t);
-  else if (id == 2) c = showEarth(n, t, ndv);
-  else if (id == 3) c = showFacets(n, t);
-  else if (id == 4) c = showBowl(n, p, facing, t);
-  else if (id == 5) c = showMoon(n, t, ndv);
-  else if (id == 6) c = showReels(n, p, facing, t);
-  else if (id == 7) c = showSwirl(n, t);
-  else if (id == 8) c = showCat(n, p, facing, t);
-  else if (id == 9) c = showMirror(n, t);
-  else if (id == 10) c = showStars(n, t);
-  else if (id == 11) c = showBall(n, t);
-  else if (id == 12) c = showLava(n, t);
-  else c = showFireworks(n, t);
-  return c;
+  return ${call};
 }
 `;
+}
 
-/** One picture per light: behind the moving edge the next one, ahead of it the one that is going. */
+/** One picture per light: behind the moving edge the next one, ahead of it the one that is going. A light that is the other picture's is left to the other's mesh. */
 export const REAL_PICK = `  float edgeAt = 0.5 + 0.42 * dot(ns, normalize(vec3(uRight.x, 0.55, uRight.z))) + 0.10 * (hash13(floor(nc * 90.0)) - 0.5);
   bool nextOne = uMix > 0.001 && edgeAt < uMix * 1.2 - 0.1;
-  vec3 img = showById(nextOne ? uShowB : uShowA, ns, nextOne ? uTB : uTA, ndv);
+  if ((nextOne ? uShowB : uShowA) != MINE) discard;
+  vec3 img = show(ns, nextOne ? uTB : uTA, ndv);
   img += vec3(0.9, 0.95, 1.0) * uMix * (1.0 - uMix) * 4.0 * exp(-abs(edgeAt - (uMix * 1.2 - 0.1)) * 60.0);
 `;

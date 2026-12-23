@@ -81,3 +81,38 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
   }
   return floorY;
 }
+
+/** How far round its middle a `NearSolids` list reaches (m), and how far from it something may be asked about. */
+const NEAR_REACH_M = 48;
+const NEAR_ASK_M = 32;
+/** Boxes come, go and move: the list is made afresh after this many questions (a few frames). */
+const NEAR_ASKS = 12;
+
+/** The solid boxes around one place. The whole map has tens of thousands, and Lou and his camera ask about them several times a frame. */
+export class NearSolids {
+  private readonly near: PlatformBox[] = [];
+  private from: readonly PlatformBox[] | null = null;
+  private count = -1;
+  private x = 0;
+  private z = 0;
+  private asks = 0;
+
+  /** Every box of `all` that can touch the way from a to b (and some more); `all` itself when that way is too long for the list. */
+  along(all: readonly PlatformBox[], ax: number, az: number, bx = ax, bz = az): readonly PlatformBox[] {
+    if (Math.max(Math.abs(bx - ax), Math.abs(bz - az)) > NEAR_ASK_M) return all;
+    const { x, z } = this;
+    const far = Math.max(Math.abs(ax - x), Math.abs(az - z), Math.abs(bx - x), Math.abs(bz - z));
+    if (this.from !== all || this.count !== all.length || ++this.asks > NEAR_ASKS || !(far <= NEAR_ASK_M)) this.gather(all, ax, az);
+    return this.near;
+  }
+
+  private gather(all: readonly PlatformBox[], x: number, z: number): void {
+    this.from = all;
+    this.count = all.length;
+    this.x = x;
+    this.z = z;
+    this.asks = 0;
+    this.near.length = 0;
+    for (const c of all) if (c.maxX >= x - NEAR_REACH_M && c.minX <= x + NEAR_REACH_M && c.maxZ >= z - NEAR_REACH_M && c.minZ <= z + NEAR_REACH_M) this.near.push(c);
+  }
+}

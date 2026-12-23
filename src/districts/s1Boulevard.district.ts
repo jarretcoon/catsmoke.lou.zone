@@ -20,7 +20,7 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
-import { roadGrid } from './stripClip.ts';
+import { clipAcross, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -35,7 +35,7 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { shifted } from './shifted.ts';
 import { withOwner } from '../world/ownership.ts';
-import { WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
+import { WELCOME_ISLAND, WELCOME_SIGN_STRIP_Z, buildWelcomeSign } from '../world/welcomeSign.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
 import type { CartPath } from './s1Frontage.ts';
@@ -71,18 +71,23 @@ function chunks(): Promise<S1Data> {
   return loaded;
 }
 
-/** The generated road data of one S1 district (no three.js: the lab and the tests read it too). */
+/** The Boulevard's walks are mapped as ways of their own (sidewalk:right=separate), which the chunks don't carry: they are drawn beside the road. */
+function withWalks(sets: Chunk[]): Chunk[] {
+  return sets.map((c) => ({ ...c, ways: c.ways.map((w) => (w.tags.name === 'South Las Vegas Boulevard' && w.tags['sidewalk:right'] === 'separate' ? { ...w, tags: { ...w.tags, 'sidewalk:right': 'yes' } } : w)) }));
+}
+
+/** The generated road data of one S1 district (no three.js: the lab and the tests read it too). Walks, curbs and medians stop where a road crosses them. */
 export function roadsOf(index: number, sets: Chunk[]): District {
   const z0 = S1_Z[index];
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
+  return clipAcross(buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } }));
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
 export function lifeOf(index: number, sets: Chunk[]): LifePaths {
-  const paths = pathsOf({ sets: [{ id: 'south', chunks: sets }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
+  const paths = pathsOf({ sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
   return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
 }
 
@@ -243,6 +248,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     yield* buildSignPark(b, sx, sz, MEDIAN_TOP);
     // the sign's textures and materials belong to this district's scope, so unloading frees them (world/ownership.ts)
     withOwner({ texture: (t) => b.res.texture(t), material: (m) => b.res.material(m) }, () => buildWelcomeSign(shifted(b, { dx: sx, dz: sz - WELCOME_SIGN_STRIP_Z, dy: MEDIAN_TOP }), { people: false, centrePalms: false, asItStands: true }));
+    // he walks on the island and its lot, not 9 in into them (a low solid is a floor to him, and cars roll over it)
+    const { x0, x1, z0, z1, top } = WELCOME_ISLAND;
+    b.collider(sx + x0, sx + x1, sz + z0 - WELCOME_SIGN_STRIP_Z, sz + z1 - WELCOME_SIGN_STRIP_Z, 0, MEDIAN_TOP + top);
     yield 'welcome sign';
   }
 }

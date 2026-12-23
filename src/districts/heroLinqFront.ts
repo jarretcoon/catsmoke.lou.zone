@@ -2,11 +2,10 @@
 // its sweeping grey bands; the open steel tower Fly LINQ leaves from; and the three-sided sign tower at the mouth of the walk.
 import * as THREE from 'three';
 import { hash32, rng } from '../world/buildingGen.ts';
-import { block, finish, pic, X, Z } from './heroLinqKit.ts';
+import { block, finish, paint, pic, washed, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { shape } from './heroLinqArt.ts';
 import { FLY, PYLON } from './heroLinqPlan.ts';
-import { lit } from './heroParisKit.ts';
 
 const WHITE = 0xe9ebee;
 const FIN = 0xf2f3f5;
@@ -211,7 +210,7 @@ function pylon(q: LinqKit): void {
   const side = PYLON.r * Math.sqrt(3);
   const inner = PYLON.r / 2;
   const map = b.res.texture(art.shows.clone());
-  const screen = lit(b, { map, emissiveMap: map, roughness: 0.4 }, 0.55, 1.15);
+  const screen = paint(b, { map, roughness: 0.4 }, 0.55, 1.15, 1);
   const [u0, v0, u1, v1] = art.show[0];
   for (const a of [0, 1, 2]) {
     // the outward normals: north-west, south-west, east
@@ -246,14 +245,9 @@ function pylon(q: LinqKit): void {
 
 export function* buildFront(q: LinqKit): Generator<string, void, void> {
   const { b } = q;
-  const strip = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9aa0aa, vertexColors: true, roughness: 0.6 }));
-  strip.emissive.setHex(0xffffff);
-  strip.emissiveIntensity = 0;
-  strip.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
-  };
-  strip.customProgramCacheKey = () => 'linq-strip';
-  b.nightGlow(strip, 0, 1.3);
+  // the same paint as the walls (one GPU program); its glow is the corners' colour alone, so the grey of the paint is taken out of it again
+  const strip = washed(b, { color: 0x9aa0aa, roughness: 0.6 }, 1.3);
+  strip.emissive.setRGB(1 / strip.color.r, 1 / strip.color.g, 1 / strip.color.b, THREE.LinearSRGBColorSpace);
   strips.set(q, strip);
   casinoFront(q);
   rematch(q);

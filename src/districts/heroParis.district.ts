@@ -10,6 +10,7 @@ import { Glow, std } from './heroParisKit.ts';
 import { ORIGIN } from './heroParisPlan.ts';
 import { buildEiffel } from './heroParisEiffel.ts';
 import { buildHotel } from './heroParisHotel.ts';
+import { runLift } from './heroParisLift.ts';
 import { buildFront } from './heroParisFront.ts';
 import { adopt } from './s1Welcome.ts';
 import { finishLeds } from './ledBoards.ts';
@@ -62,6 +63,7 @@ function* build(b: DistrictBuilder): Generator<string> {
   });
   adopt(b, baked);
   // after the bake, which drops whatever is not a mesh
+  runLift(b);
   b.root.add(...glow.build(b));
   yield* finishLeds(b);
 }

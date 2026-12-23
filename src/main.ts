@@ -39,7 +39,7 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { moveCat } from './catPhysics';
+import { moveCat, NearSolids } from './catPhysics';
 import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
@@ -84,6 +84,7 @@ import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { NEAR_ONLY_LAYER } from './world/lifeMath';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
@@ -99,6 +100,7 @@ import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, r
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 // public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
 // never opens this gate: the game does not start); every other load goes straight on.
@@ -185,6 +187,7 @@ setTextureDetail(startTier === 'ultra' ? 2 : 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
+camera.layers.enable(NEAR_ONLY_LAYER); // people (world/lifeMath.ts)
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = await buildInStages(buildVegasStripSteps(scene));
@@ -1071,6 +1074,7 @@ loadLou().then(
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.renderOrder = ABOVE_POOLS; // Lou stands over the lamp glow, not under it (drawOrder.ts)
         const m = mesh.material as THREE.MeshStandardMaterial;
         if (m?.name === 'CigEmber') cigEmberMat = m;
         if (mesh.name.startsWith('Cig')) cigMeshes.push(mesh);
@@ -1150,6 +1154,8 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.legacy = carry.legacy;
     }
     catHolder.position.copy(world.spawn);
+    // the camera is there at once: it glided in from the old map's start, up to two miles off, and a slow first second was a picture without Lou
+    if (onRealMap) camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
     landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
     // behind him when `?map=real` starts him facing a landmark; 0 as before for every other start
@@ -2133,6 +2139,9 @@ const camDistBlend = new BlendNum();
 const camAimBlend = new BlendVec();
 const camAimWant = new THREE.Vector3();
 
+/** The solid boxes around Lou, for him and his camera. */
+const nearSolids = new NearSolids();
+
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
@@ -2147,7 +2156,7 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   const z0 = Math.min(az, bz) - r;
   const z1 = Math.max(az, bz) + r;
   let best = 1;
-  for (const box of world.colliders) {
+  for (const box of nearSolids.along(world.colliders, ax, az, bx, bz)) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
     if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
     // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
@@ -2498,7 +2507,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
-  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
+  const solids = nearSolids.along(world.colliders, pos.x, pos.z);
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? solids.concat(cars) : solids, playerGround());
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -3360,7 +3370,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
-const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
@@ -3440,6 +3450,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
     /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    /** What makes the real-size map's frames cheaper, for a timing script to switch off and on. */
+    savings: { nearSolids, farBatches: async () => (await import('./streaming/farBatch')).farBatches },
     realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),

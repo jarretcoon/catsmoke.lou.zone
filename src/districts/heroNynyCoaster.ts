@@ -1,66 +1,78 @@
-// The Big Apple Coaster's red track, along the map's track lines (heroNynyMap.ts), with heights set from the published ride: the
-// highest point is 203 ft (62 m), at the top of the lift hill. No train stands on it: nothing here can be ridden yet, so it is
-// only the structure.
+// The Big Apple Coaster's red track, along its line (heroNynyRide.ts), on the columns that carry it. The trains are in heroNynyTrain.ts.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { NYNY_OSM, NYNY_TRACK } from './heroNynyMap.ts';
+import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, glowing, inside, solid } from './heroNynyKit.ts';
+import { BORE, rideLine, tunnelWalls } from './heroNynyRide.ts';
+import type { RideLine } from './heroNynyRide.ts';
+import { buildTrains } from './heroNynyTrain.ts';
 
-// heights in metres at each point of the map's circuit, in its order
-// prettier-ignore
-const H = [
-  10, 10, 10, 11, 12, 42, 54, 58, 62, 18, 20, 25, 30, 33, 34, 30, 28, 26, 28, 30,
-  33, 36, 38, 36, 34, 34, 30, 24, 30, 36, 41, 41, 37, 28, 24, 26, 28, 27, 26, 25,
-  24, 23, 20, 22, 28, 31, 33, 35, 33, 28, 24, 22, 21, 22, 23, 23, 22, 21, 21, 20,
-  19, 18, 18, 17, 17, 16, 16, 15, 15, 15, 14, 14, 14, 13, 13, 12, 10, 9, 8, 8,
-  9, 10, 10,
-];
+/** The last stretch, indoors: a brick housing on the roof with a black and yellow mouth, and behind it a lit tunnel down to the station. */
+function tunnel(b: DistrictBuilder, line: RideLine): void {
+  const walls = tunnelWalls(line);
+  const pos: number[] = [];
+  const quad = (p: THREE.Vector3, q: THREE.Vector3, a: number, c: number): void => {
+    // from p to q along the track, from height a to height c
+    pos.push(p.x, p.y + a, p.z, q.x, q.y + a, q.z, q.x, q.y + c, q.z, p.x, p.y + a, p.z, q.x, q.y + c, q.z, p.x, p.y + c, p.z);
+  };
+  const flat = (p: (typeof walls)[number], q: (typeof walls)[number], h: number): void => {
+    pos.push(p.l.x, p.l.y + h, p.l.z, q.l.x, q.l.y + h, q.l.z, q.r.x, q.r.y + h, q.r.z, p.l.x, p.l.y + h, p.l.z, q.r.x, q.r.y + h, q.r.z, p.r.x, p.r.y + h, p.r.z);
+  };
+  for (let i = 1; i < walls.length; i++) {
+    const [p, q] = [walls[i - 1], walls[i]];
+    quad(p.l, q.l, -BORE.down, BORE.up);
+    quad(p.r, q.r, -BORE.down, BORE.up);
+    flat(p, q, -BORE.down);
+    flat(p, q, BORE.up);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  const brick = solid(b, 0x6e3a2c, 0.95);
+  brick.side = THREE.DoubleSide;
+  b.add(new THREE.Mesh(g, brick));
+
+  // the mouth: two posts and a beam, striped like the side of a cab
+  const [yellow, black] = [new Pile(), new Pile()];
+  const m = walls[0];
+  const yaw = Math.atan2(m.l.z - m.r.z, m.r.x - m.l.x);
+  const at = (s: number): THREE.Vector3 => m.r.clone().lerp(m.l, (s + 1) / 2);
+  const tall = BORE.up + BORE.down;
+  for (const s of [-1.1, 1.1]) for (let i = 0; i < 6; i++) (i % 2 ? black : yellow).add(new THREE.BoxGeometry(0.5, tall / 6, 0.6), at(s).x, m.at.y - BORE.down + ((i + 0.5) * tall) / 6, at(s).z, 0, yaw);
+  for (let i = 0; i < 9; i++) (i % 2 ? black : yellow).add(new THREE.BoxGeometry((BORE.half * 2 + 1) / 9, 0.7, 0.6), at((i - 4) / 3.7).x, m.at.y + BORE.up + 0.35, at((i - 4) / 3.7).z, 0, yaw);
+  yellow.mesh(b, solid(b, 0xf4c21b, 0.5));
+  black.mesh(b, solid(b, 0x15161a, 0.6));
+
+  // lamps along both walls, every four metres
+  const lamps = new Pile();
+  for (let i = 4; i < walls.length - 2; i += 5) {
+    for (const p of [walls[i].l, walls[i].r]) {
+      const w = p.clone().lerp(walls[i].at, 0.04);
+      const n = walls[i + 1].at;
+      lamps.add(new THREE.BoxGeometry(0.08, 0.14, 1.1), w.x, w.y + 2.3, w.z, 0, Math.atan2(n.x - walls[i].at.x, n.z - walls[i].at.z));
+    }
+  }
+  const glow = b.res.material(new THREE.MeshBasicMaterial({ color: 0xffe2b0 }));
+  lamps.mesh(b, glow);
+}
 
 export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const red = glowing(b, 0xb3233c, 0xff2440, 0.16); // the rails are picked out faintly at night
   const post = solid(b, 0xd8cba6, 0.6, 0.25);
-  const pts: THREE.Vector3[] = [];
-  NYNY_TRACK.forEach(([x, z, way], i) => {
-    const p = new THREE.Vector3(x, y0 + (H[i] ?? 12), z);
-    if (i && pts[pts.length - 1].distanceTo(p) < 0.6) return;
-    pts.push(p);
-    // the vertical loop on the long south straight, between its two map points
-    const next = NYNY_TRACK[i + 1];
-    if (way === 'w1035252211' && next && next[2] === way && Math.abs(next[0] - x) > 90) {
-      const base = y0 + (H[i] ?? 30);
-      const dir = Math.sign(next[0] - x);
-      const cx = x + (next[0] - x) * 0.45;
-      const R = 9.5;
-      pts.push(new THREE.Vector3(cx - dir * 24, base, z - 1));
-      for (let k = 0; k <= 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        pts.push(new THREE.Vector3(cx + dir * (Math.sin(a) * R + (k - 4) * 0.6), base + R - Math.cos(a) * R, z - 1 + k * 0.4));
-      }
-      pts.push(new THREE.Vector3(cx + dir * 24, base, z + 1));
-    }
-  });
-  if (pts[pts.length - 1].distanceTo(pts[0]) < 0.6) pts.pop();
-  const curve = new THREE.CatmullRomCurve3(pts, true, 'centripetal', 0.5);
-  const length = curve.getLength();
-  const SEG = Math.round(length / 1.5);
-  const up = new THREE.Vector3(0, 1, 0);
+  const line = rideLine(y0);
+  yield 'line';
+  // a tie every metre and a half: two rails, and the spine under them
+  const SEG = Math.floor(line.n / 2);
   const left: THREE.Vector3[] = [];
   const right: THREE.Vector3[] = [];
   const spine: THREE.Vector3[] = [];
   const ties = new Pile();
   for (let i = 0; i < SEG; i++) {
     if (i % 200 === 199) yield 'track';
-    const t = i / SEG;
-    const p = curve.getPointAt(t);
-    const d = curve.getTangentAt(t);
-    const side = new THREE.Vector3().crossVectors(d, up);
-    if (side.lengthSq() < 0.04) side.set(0, 0, 1);
-    side.normalize();
-    const down = new THREE.Vector3().crossVectors(d, side).normalize();
-    if (down.y > 0 && Math.abs(d.y) < 0.7) down.negate();
+    const [p, side, up] = [line.pos[i * 2], line.left[i * 2], line.up[i * 2]];
     const l = p.clone().addScaledVector(side, 0.6);
     const r = p.clone().addScaledVector(side, -0.6);
-    const s = p.clone().addScaledVector(down, 0.75);
+    const s = p.clone().addScaledVector(up, -0.75);
     left.push(l);
     right.push(r);
     spine.push(s);
@@ -84,10 +96,15 @@ export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string,
   // a column about every twelve metres, braced to the one before it
   const posts = new Pile();
   const block = NYNY_OSM['way/115661793'];
-  const every = Math.round(12 / (length / SEG));
+  const every = Math.round(12 / (line.length / SEG));
   let prev: { foot: THREE.Vector3; head: THREE.Vector3 } | null = null;
   for (let i = 0; i < SEG; i += every) {
     const head = spine[i];
+    // (no column in the loop, where the spine is over the rails)
+    if (line.up[i * 2].y < 0.3) {
+      prev = null;
+      continue;
+    }
     const roofed = inside(block, head.x, head.z);
     const ground = roofed ? y0 + 15 : y0;
     if (head.y - ground < 1.5) {
@@ -109,4 +126,8 @@ export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string,
   }
   posts.mesh(b, post);
   yield 'supports';
+  tunnel(b, line);
+  yield 'tunnel';
+  buildTrains(b, line);
+  yield 'trains';
 }

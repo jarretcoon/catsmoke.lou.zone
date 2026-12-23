@@ -17,9 +17,9 @@ function roadDistricts() {
   const s1 = read('south', (f) => /^e(-01|\+00)_n(-02|-01|\+00)\.json$/.test(f));
   const make = (id, chunks, cut) => buildDistrict({ id, sets: [{ id: 'south', chunks }], cut, ground: { y: () => 0 }, origin: { x: 0, z: 0 } });
   return [
-    // the Strip's tiles cut their walks and medians off the carriageways before drawing them (stripClip.ts); S1 and Town Square draw them as made
+    // the Strip's tiles and S1's districts cut their walks and medians off the carriageways before drawing them (stripClip.ts); Town Square does not
     ...stripTiles(S1_Z[0]).map((t) => clipAcross(make(t.id, localChunks(t, sets), [t.x0, t.z0, t.x1, t.z1]))),
-    ...S1_Z.slice(1).map((z1, i) => make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1])),
+    ...S1_Z.slice(1).map((z1, i) => clipAcross(make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1]))),
     make('s2', s1, [-690, 4860, -460, 5760]),
   ];
 }

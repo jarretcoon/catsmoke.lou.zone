@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kit, V, archPoints, profile } from './truckKit';
 
 /*
- * The shaped models behind every parked and far-away car (westKit.getCarGeos): a sedan, an SUV and a cargo van.
+ * The shaped models behind every parked and far-away car (westKit.getCarGeos): a sedan, an SUV, a cargo van and a pickup.
  * Each is two geometries, one for the paint (tinted per instance) and one for everything dark (glass, tyres, bumpers), so a
  * model is still exactly two instanced draws. About 250 to 450 triangles a model: a side-profile extrusion with a rounded edge,
  * wheel arches cut in, and raked glass, instead of two stacked boxes. They face +z with the wheels on y = 0 and keep the
@@ -70,11 +70,25 @@ function van(k: Kit): void {
   wheels(k, 0.9, 0.34, 0.26, [1.6, -1.6]);
 }
 
-/** Paint and trim geometries for the three far models (0 sedan, 1 SUV, 2 cargo van). */
+function pickup(k: Kit): void {
+  const tub: Pts = archPoints(0.42, [{ z: 1.85, r: 0.49 }, { z: -1.75, r: 0.49 }], -2.73, 2.73, 4);
+  tub.push([-2.75, 1.36], [-0.8, 1.36], [1.2, 1.32], [2.45, 1.24], [2.75, 1.08], [2.74, 0.62]);
+  k.add('paint', profile(tub, 2.0, 0.07, 1));
+  k.add('paint', profile([[-0.78, 1.28], [-0.68, 1.95], [0.48, 1.97], [1.22, 1.3]], 1.78, 0.08, 1));
+  for (const s of [-1, 1]) sideWindow(k, s, s * 0.9, [-0.66, 1.38], [-0.58, 1.86], [0.42, 1.88], [1.06, 1.38]);
+  k.quad('trim', V(-0.8, 1.4, 1.2), V(0.8, 1.4, 1.2), V(0.8, 1.9, 0.62), V(-0.8, 1.9, 0.62)); // windscreen
+  k.quad('trim', V(0.74, 1.4, -0.815), V(-0.74, 1.4, -0.815), V(-0.74, 1.88, -0.745), V(0.74, 1.88, -0.745)); // rear glass
+  k.quad('trim', V(-0.84, 1.445, -2.62), V(-0.84, 1.445, -0.9), V(0.84, 1.445, -0.9), V(0.84, 1.445, -2.62)); // the open bed
+  k.box('trim', 1.98, 0.26, 0.2, 0, 0.62, 2.7);
+  k.box('trim', 1.98, 0.22, 0.2, 0, 0.62, -2.7);
+  wheels(k, 0.89, 0.41, 0.28, [1.85, -1.75]);
+}
+
+/** Paint and trim geometries for the four far models (0 sedan, 1 SUV, 2 cargo van, 3 pickup). */
 export function buildFarCarGeos(): { paint: THREE.BufferGeometry[]; trim: THREE.BufferGeometry[] } {
   const paint: THREE.BufferGeometry[] = [];
   const trim: THREE.BufferGeometry[] = [];
-  for (const make of [sedan, suv, van]) {
+  for (const make of [sedan, suv, van, pickup]) {
     const k = new Kit();
     make(k);
     const m = k.merged();

@@ -386,6 +386,60 @@ export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, area
   return out;
 }
 
+/** Where shoppers walk: this far from a street's middle, whichever is clear, tried from the middle of the brick outward and then in toward the kerb. */
+const WALK_OFFSETS_M = [9.6, 10.2, 9, 10.8, 8.4, 11.4, 7.6];
+const WALK_STEP_M = 2;
+/** Clear of the wall: the arcades' columns stand 0.7 m out from it. */
+const WALK_WALL_M = 1.7;
+/** People per 100 m of each side at its busiest: a shopping street in the evening, about as thick as the Boulevard at a resort's front. */
+export const SHOPPERS = 22;
+
+/**
+ * The walks along both sides of the shopping streets, world metres: on the brick between the planters and the arcades, off the roads (`onRoad`) and the buildings, only where there are
+ * shops to walk past. What still stands in the way (trees, benches, pots) is steered round afterwards. Deterministic.
+ */
+export function shopperWalks(tile: S2Tile, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[], onRoad: (x: number, z: number) => boolean): { id: string; kind: 'sidewalk'; points: number[]; width: number; y: number; density: number; flow: 0 }[] {
+  const rings = buildingRings(areas);
+  const out: ReturnType<typeof shopperWalks> = [];
+  const round = (v: number): number => Math.round(v * 1000) / 1000;
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      let run: number[] = [];
+      let last = 0;
+      const end = (): void => {
+        if (run.length >= 2 * 5) out.push({ id: `shoppers/${w.id}/${side}/${out.length}`, kind: 'sidewalk', points: run, width: 1.8, y: 0, density: SHOPPERS, flow: 0 });
+        run = [];
+        last = 0;
+      };
+      for (let i = 0; i + 1 < w.pts.length; i++) {
+        const [ax, az] = w.pts[i];
+        const [bx, bz] = w.pts[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const n = Math.max(1, Math.ceil(len / WALK_STEP_M));
+        for (let k = i ? 1 : 0; k <= n && len > 0.5; k++) {
+          const [mx, mz] = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n];
+          const at = (o: number): [number, number] => [mx + ((bz - az) / len) * o * side, mz - ((bx - ax) / len) * o * side];
+          const ok = (o: number): boolean => {
+            const [x, z] = at(o);
+            if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1 || onRoad(x, z)) return false;
+            return free(rings, x, z, WALK_WALL_M) && rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M);
+          };
+          // the line they are on as long as it is clear, else the first that is and is one step to the side
+          const o = last && ok(last) ? last : WALK_OFFSETS_M.find((q) => (!last || Math.abs(q - last) <= 1.3) && ok(q));
+          if (o === undefined) {
+            end();
+            continue;
+          }
+          last = o;
+          run.push(...at(o).map(round));
+        }
+      }
+      end();
+    }
+  }
+  return out;
+}
+
 export interface Lantern {
   /** District-local metres. */
   x: number;

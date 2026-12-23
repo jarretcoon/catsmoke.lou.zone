@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Beams, lit, mesh, picture } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
+import { buildLiftHall } from './heroParisLift.ts';
 import { EIFFEL, ORIGIN, PROFILE } from './heroParisPlan.ts';
 
 const DECK = { y0: 32, y1: 42, half: 17 } as const;
@@ -54,8 +55,8 @@ export function* buildEiffel(b: DistrictBuilder, glow: Glow): Generator<string> 
       for (let c = 0; c < 4; c++) {
         const d = (c + 1) % 4;
         steel.add(lo[c], hi[c], c === 0 ? 1.35 : 1.05);
-        steel.add(lo[c], hi[d], 0.45);
-        steel.add(lo[d], hi[c], 0.45);
+        // (the lift's doors are between the Strip leg's two inner faces: no braces across them)
+        if (k || i || !(c % 3)) steel.add(lo[c], hi[d], 0.45), steel.add(lo[d], hi[c], 0.45);
         steel.add(hi[c], hi[d], 0.55);
       }
       // just outside the steel, or the steel would hide its own light
@@ -137,7 +138,7 @@ export function* buildEiffel(b: DistrictBuilder, glow: Glow): Generator<string> 
   box(DECK.half + 0.8, DECK.y1 - 1.4, DECK.y1, iron);
   box(9.6, 63, 66, iron);
   box(5.2, 145, 147, iron);
-  box(3.4, 147, 151, deck);
+  buildLiftHall(b, iron);
   box(4.2, 151, 152, iron);
   mesh(b, new THREE.SphereGeometry(2.8, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), iron, x, 152, z);
   mesh(b, new THREE.CylinderGeometry(0.7, 1.1, 5, 8), iron, x, 157, z);
@@ -154,6 +155,6 @@ export function* buildEiffel(b: DistrictBuilder, glow: Glow): Generator<string> 
   for (let k = 0; k < 4; k++) {
     const p = at(k, reach(0) - 5, 0);
     b.collider(p.x - 4, p.x + 4, p.z - 4, p.z + 4, 0, 13, true);
-    mesh(b, new THREE.CylinderGeometry(5.5, 7, 3, 4), iron, p.x, 1.5, p.z);
+    mesh(b, new THREE.CylinderGeometry(k ? 5.5 : 4.2, k ? 7 : 5.6, 3, 4), iron, p.x, 1.5, p.z); // (the lift stands behind the first)
   }
 }
