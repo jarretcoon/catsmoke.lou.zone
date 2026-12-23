@@ -304,7 +304,8 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       }
     }
     for (let i = 0; i < nearDefs.length; i++) if (nearRing[i] > 0) dist.set(nearDefs[i].id, nearDist(nearDefs[i], focuses));
-    for (const id of demanded.keys()) if (registry.has(id)) dist.set(id, -1); // asked for by ensureLoaded: first in line, and kept
+    let ahead = demanded.size;
+    for (const id of demanded.keys()) if (registry.has(id)) dist.set(id, -ahead--); // asked for by ensureLoaded: first in line (the first asked for first), and kept
     const keep: string[] = [];
     const want: Array<[string, number]> = [];
     for (const [id, d] of dist) {

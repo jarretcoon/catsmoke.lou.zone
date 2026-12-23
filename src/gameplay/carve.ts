@@ -148,7 +148,14 @@ export function* cutSteps(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces:
     for (const a of attrs) for (let k = 0; k < a.itemSize; k++) c.push(a.array[i * a.itemSize + k]);
     return c;
   };
-  const stay: number[] = [];
+  const stay = new Uint32Array(count);
+  let staying = 0;
+  const keepWhole = (ia: number, ib: number, ic: number): void => {
+    stay[staying] = ia;
+    stay[staying + 1] = ib;
+    stay[staying + 2] = ic;
+    staying += 3;
+  };
   const kept: Corner[] = [];
   const gone: Corner[] = [];
   const fan = (poly: Corner[], into: Corner[]): void => {
@@ -163,14 +170,23 @@ export function* cutSteps(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces:
     const ia = at(t);
     const ib = at(t + 1);
     const ic = at(t + 2);
+    // (plain numbers, no lists: a building has hundreds of thousands of triangles, and nearly all of them are nowhere near a room)
+    const a = ia * 3;
+    const c = ib * 3;
+    const d = ic * 3;
+    const x0 = Math.min(wp[a], wp[c], wp[d]);
+    const x1 = Math.max(wp[a], wp[c], wp[d]);
+    const y0 = Math.min(wp[a + 1], wp[c + 1], wp[d + 1]);
+    const y1 = Math.max(wp[a + 1], wp[c + 1], wp[d + 1]);
+    const z0 = Math.min(wp[a + 2], wp[c + 2], wp[d + 2]);
+    const z1 = Math.max(wp[a + 2], wp[c + 2], wp[d + 2]);
     let near = false;
-    const [a, c, d] = [ia * 3, ib * 3, ic * 3];
-    const [x0, x1] = [Math.min(wp[a], wp[c], wp[d]), Math.max(wp[a], wp[c], wp[d])];
-    const [y0, y1] = [Math.min(wp[a + 1], wp[c + 1], wp[d + 1]), Math.max(wp[a + 1], wp[c + 1], wp[d + 1])];
-    const [z0, z1] = [Math.min(wp[a + 2], wp[c + 2], wp[d + 2]), Math.max(wp[a + 2], wp[c + 2], wp[d + 2])];
-    for (const s of spaces) if (x0 < s.x1 && x1 > s.x0 && y0 < s.y1 && y1 > s.y0 && z0 < s.z1 && z1 > s.z0) near = true;
+    for (let k = 0; k < spaces.length && !near; k++) {
+      const s = spaces[k];
+      near = x0 < s.x1 && x1 > s.x0 && y0 < s.y1 && y1 > s.y0 && z0 < s.z1 && z1 > s.z0;
+    }
     if (!near) {
-      stay.push(ia, ib, ic);
+      keepWhole(ia, ib, ic);
       continue;
     }
     work += 30;
@@ -187,7 +203,7 @@ export function* cutSteps(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces:
       }
       pieces = next;
     }
-    if (!hit) stay.push(ia, ib, ic);
+    if (!hit) keepWhole(ia, ib, ic);
     else for (const p of pieces) fan(p, kept);
   }
   if (!gone.length) return null;
@@ -209,9 +225,12 @@ export function* cutSteps(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces:
       off += size;
     }
     yield 'opening';
-    const index = base ? stay.slice() : [];
-    for (let i = 0; i < extra.length; i++) index.push(first + i);
-    out.setIndex(index);
+    const old = base ? staying : 0;
+    const Index = first + extra.length > 65535 ? Uint32Array : Uint16Array;
+    const index = new Index(old + extra.length);
+    if (base) index.set(stay.subarray(0, staying));
+    for (let i = 0; i < extra.length; i++) index[old + i] = first + i;
+    out.setIndex(new THREE.BufferAttribute(index, 1));
     yield 'opening';
     out.computeBoundingSphere();
     return out;
