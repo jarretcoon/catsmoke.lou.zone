@@ -174,7 +174,7 @@ export function* entranceTent(b: DistrictBuilder, y0: number, wallStyle: FacadeS
   bulbs.mesh(b, glowing(b, 0xfff1cf, 0xffd27a, 2.2, 0.15));
   yield 'big top bulbs';
 
-  // two words of bulb letters low on the roof, the crest of the porte-cochere standing in the gap between them, on a rail held
+  // two words of bulb letters low on the roof, a gap between them, on a rail held
   // off the roof. Low, so from across the Boulevard they stay under the name on the tower behind.
   const rail = new Pile();
   const nameOut = 34.5;
@@ -222,14 +222,7 @@ export function* entranceCanopy(b: DistrictBuilder, y0: number): Generator<strin
       const [s0, s1] = [ss[i], ss[i + 2]];
       gold.bar(v(s0, reach(s0) * (k / 4.6), lift(s0) - 0.15), v(s1, reach(s1) * (k / 4.6), lift(s1) - 0.15), 0.18, 4);
     }
-  // a crest over the middle and two smaller curls beside it
-  const ry = Math.atan2(N[0], N[1]);
-  for (const [s, r] of [[0, 2.6], [4.4, 1.3], [-4.4, 1.3]] as const) {
-    const [x, z] = at(s, reach(s) - 0.4);
-    gold.add(new THREE.CircleGeometry(r, 14, 0, Math.PI), x, y0 + lift(s) + FASCIA, z, 0, ry);
-    gold.add(new THREE.TorusGeometry(r, 0.22, 5, 14, Math.PI), x, y0 + lift(s) + FASCIA, z, 0, ry);
-    gold.add(new THREE.SphereGeometry(r * 0.22, 8, 6), x, y0 + lift(s) + FASCIA + r + 0.1, z);
-  }
+  // the top runs flat, as the real one does: a crest here stood across the name on the roof behind it, seen from the Boulevard
   const posts: Pt[] = [];
   for (const s of [-17, 17]) {
     const [x, z] = at(s, reach(s) - 1.4);
