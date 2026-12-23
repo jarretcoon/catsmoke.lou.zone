@@ -4,6 +4,7 @@ import { birdGeometry, critterMaterial, critterTime, quadGeometry } from './crit
 import { lifeSpots } from './lifeSpots';
 import { CROSSWALKS } from './strip';
 import { rng } from './textures';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 /**
  * The animals out of doors, as two instanced bodies (critterKit.ts: a bird and a four-legged animal, posed in the shader) and
@@ -265,6 +266,7 @@ export function buildStreetAnimals(b: WorldBuilder): void {
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.count = 0;
     mesh.visible = false;
+    mesh.renderOrder = ABOVE_POOLS;
     b.scene.add(mesh);
     return { mesh, colA, colB, anim, shape, cap };
   };

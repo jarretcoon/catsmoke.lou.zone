@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cloneData } from './geoClone';
 import { LOD_CLOSE } from './world/lifeMath.ts';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 /**
  * People, shared by the Strip's NPCs (npcs.ts, skinned: one draw call per person) and the instanced sidewalk crowd
@@ -3084,6 +3085,7 @@ export class CrowdBatch {
     g.setAttribute('iExtra', extra);
     this.extra = extra;
     this.mesh = new THREE.InstancedMesh(g, crowdMaterial().mat, cap);
+    this.mesh.renderOrder = ABOVE_POOLS; // people stand on the ground, over the lamp glow (drawOrder.ts)
   }
   /** A look from crowdLook (12 floats). */
   setLook(k: number, look: ArrayLike<number>): void {
