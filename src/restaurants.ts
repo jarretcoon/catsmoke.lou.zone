@@ -344,7 +344,7 @@ export class RestaurantSystem {
     if (!n) {
       if (this.cat.state === 'ordered') return `Order #${this.cat.number} — wait for your number (${Math.ceil(this.cat.timer)}s)`;
       if (this.cat.state === 'ready') return `Order #${this.cat.number} is READY — grab it at the pickup counter`;
-      if (this.cat.state === 'carrying') return 'Find a FREE table and press [F] — move fast, it’s a war zone';
+      if (this.cat.state === 'carrying') return this.cat.place?.def.kind === 'whataburger' ? 'Pick a table and press [F] (take your time)' : 'Find a FREE table and press [F] — move fast, it’s a war zone';
       return null;
     }
     if (n.what === 'counter') return n.place.def.kind === 'innout' ? 'Press [F] to order at In-N-Out (the line is real)' : 'Press [F] to order at Whataburger (no line. no anything.)';

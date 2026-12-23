@@ -1185,6 +1185,11 @@ export class StripCrowdSystem {
     sprite.position.set(0, 2.32, 0);
     sprite.scale.set(2.3, 0.72, 1);
     holder.mesh.add(sprite);
+    // one right before the camera would fill the screen: it fades out over the last two metres
+    sprite.onBeforeRender = (_r, _s, camera) => {
+      const d = Math.hypot(camera.matrixWorld.elements[12] - sprite.matrixWorld.elements[12], camera.matrixWorld.elements[13] - sprite.matrixWorld.elements[13], camera.matrixWorld.elements[14] - sprite.matrixWorld.elements[14]);
+      mat.opacity = Math.min(1, Math.max(0, (d - 1.8) / 1.4));
+    };
     holder.speechSprite = sprite;
     holder.speechTimer = duration;
   }
