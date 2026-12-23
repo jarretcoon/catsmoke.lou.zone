@@ -60,3 +60,39 @@ for (const [name, x, z, want, seed = 7] of [['Bellagio', -26, 450, ['Bellagio', 
     assert.deepEqual(r.reds, [], 'red lights run');
     assert.ok(on > 600 * 30 * 2.5, 'buses are about all the time');
   });
+
+// a bus used to drive past where the curb lane only turns off (Excalibur); where a
+// junction leaves no room beside it (the Welcome sign), and where it came along in the third lane: 55 of 277 on these stretches
+test('no bus drives past a stop on its way', () => {
+  for (const [x, z] of [[-26, 1650], [-10, 3660]]) {
+    const sim = makeSim(netRound(x, z, 900), { seed: 1, cap: 427, buses: 4, hire: 3, stops: STOPS, radius: 420 });
+    sim.busy = 1;
+    sim.fill(x, z, 100);
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const near = new Map();
+    let served = 0;
+    const missed = [];
+    drive(sim, x, z, 300, () => {
+      for (let c = sim.bus0; c < sim.cap; c++) {
+        if (!sim.segOf(c)) {
+          for (const k of near.keys()) if (k.startsWith(`${c}:`)) near.delete(k);
+          continue;
+        }
+        sim.pose(c, 0, p);
+        const dx = Math.sin(p.yaw);
+        const dz = Math.cos(p.yaw);
+        STOPS.forEach((q, i) => {
+          const on = (q.x - p.x) * dx + (q.z - p.z) * dz;
+          if (q.side * dz > -0.3 || Math.abs(on) > 60 || Math.abs((q.x - p.x) * dz - (q.z - p.z) * dx) > 25) return;
+          const k = `${c}:${i}`;
+          // (one that comes onto the road beside a stop, lanes away from it, is let off)
+          if (on > 50 && !near.has(k)) near.set(k, 0);
+          if (sim.atStop[c] === i && near.get(k) === 0) near.set(k, ++served);
+          if (on < -28 && near.get(k) === 0) near.set(k, missed.push(q.name));
+        });
+      }
+    });
+    assert.ok(served >= 4, `${served} served at ${x}, ${z}`);
+    assert.ok(missed.length <= 1, `at ${x}, ${z}: past ${missed.join(', ')}, ${served} served`);
+  }
+});

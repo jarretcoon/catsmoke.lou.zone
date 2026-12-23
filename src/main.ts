@@ -76,6 +76,8 @@ import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
+import { means } from './reach.ts';
+import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
@@ -1558,6 +1560,33 @@ function carInReach(): ReturnType<typeof driving.nearestCar> {
   return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
 }
 
+const gRide: InReach = { x: 0, z: 0 };
+const gCar: InReach = { x: 0, z: 0 };
+const gLou = { x: 0, z: 0, yaw: 0 };
+/** The car [G] takes: one in reach, unless a ride or a Deuce stop is nearer or is what Lou faces (src/reach.ts). The prompt asks this too. */
+function carToTake(): ReturnType<typeof driving.nearestCar> {
+  const car = carInReach();
+  if (!car) return null;
+  const ride = nearestRideable();
+  const stop = ride ? null : nearestDeuceStop();
+  if (!ride && !stop) return car;
+  const at = 'mesh' in car ? car.mesh.position : car;
+  Object.assign(gLou, { x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw });
+  Object.assign(gCar, { x: at.x, z: at.z, yaw: 'mesh' in car ? car.mesh.rotation.y : car.yaw, hl: car.halfLen - 0.3, hw: 0.95 });
+  const bus = ride?.kind === 'deuce' ? world.deuceBuses.find((_, i) => `deuce-${i}` === ride.id) : undefined;
+  if (stop) Object.assign(gRide, { x: deuceStopX(stop), z: stop.z, yaw: 0, hl: 0, hw: 0 });
+  else if (bus) Object.assign(gRide, { x: bus.mesh.position.x, z: bus.mesh.position.z, yaw: bus.mesh.rotation.y, hl: bus.halfLen, hw: 1.3 });
+  else {
+    ride!.boardPoint(tmpV);
+    // the car is the ride: the Waymo that came for him
+    if (Math.hypot(tmpV.x - at.x, tmpV.z - at.z) < car.halfLen + 1) return null;
+    Object.assign(gRide, { x: tmpV.x, z: tmpV.z, yaw: 0, hl: 0, hw: 0 });
+  }
+  return means(gLou, gRide, gCar) ? car : null;
+}
+const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
+  `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = deuceStopX(s);
@@ -1791,6 +1820,8 @@ function toggleRide(): void {
     if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
     return exitRide();
   }
+  const car = carToTake();
+  if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -1804,8 +1835,6 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = carInReach();
-    if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
   if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, benches, stools and chairs take [G] when you stand close.');
@@ -2717,7 +2746,8 @@ function updatePrompt(): void {
   else if (missions.nearbyOffer(catHolder.position)) {
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
-    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+    const car = ride && carToTake();
+    if (ride) text = `${text} · ${car ? carPrompt(car) : ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
   }
   else {
     const { shop, game } = pickInteract();
@@ -2725,7 +2755,8 @@ function updatePrompt(): void {
     if (shop || game) {
       text = interactPrompt(shop, game);
     } else if (ride) {
-      text = ride.boardPrompt;
+      const car = carToTake();
+      text = car ? carPrompt(car) : ride.boardPrompt;
     } else {
       for (const p of world.cigPickups) {
         if (p.stolenCooldown === 0 && p.position.distanceTo(catHolder.position) < 3.2) {
@@ -2737,7 +2768,9 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        const stop = nearestDeuceStop();
+        if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
+        else if (seat && !stop && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2757,8 +2790,8 @@ function updatePrompt(): void {
         if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
-        const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        const car = carToTake();
+        if (car) text = carPrompt(car);
       }
     }
   }

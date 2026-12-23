@@ -40,8 +40,10 @@ const BUS_DOOR = 5;
 const BUS_ACCEL = 1.15;
 const DWELL = 9;
 const DWELL_MORE = 5;
-/** A stop is served from any lane that passes it this close, metres. */
-const STOP_NEAR = 11;
+/** A stop is served from the two right-hand lanes a bus can go on in, if they pass it this close, metres (a lane that only turns off may lie between). */
+const STOP_NEAR = 17;
+/** A bus further out than those moves over for the stop from this far back. */
+const STOP_ASK = 170;
 
 /** Something in the road that is not a car of the simulation: Lou, his car, a car left standing. */
 export interface Obstacle {
@@ -879,7 +881,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
           }
           if (w < 1 && stop < 4) {
             wait[c] += dt;
-            if (claims[c] && (!chainRoom || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
+            // (those already on their way when it asked still drive over the place it wants: that is no reason to give up its turn)
+            if (claims[c] && ((!chainRoom && sim.now > claimT[c] + 4) || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
               unclaim(c);
               claimT[c] = sim.now + 5;
             }
@@ -964,8 +967,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const lead = gap.who;
     const stopped = lead === -2 && gap.to < 14 && gap.v < 1.2 && w < 2;
     if (c >= BUS0 && atStop[c] < 0 && !change && !dodge[c] && !stopped && sim.now > laneT[c] && !push && !cur.link && !cur.inner && cur.len - S[c] > hl + 3 && S[c] > hl + 2) {
-      const must = mainRun(cur, S[c]) < 130; // its lane is about to leave the Boulevard: any gap will do
-      const dir = must || cur.len - S[c] > hl + 12 ? busSide(c) : 0;
+      const late = stopRight(c);
+      const must = late > 0 || mainRun(cur, S[c]) < 130; // its lane is about to leave the Boulevard, or its stop is lanes away: any gap will do
+      const dir = must || cur.len - S[c] > hl + 12 ? busSide(c, late) : 0;
       laneT[c] = sim.now + (must ? 0.1 : 0.5 + rnd(c) * 0.3);
       if (dir && halt > 24 && beside(c, dir)) {
         if (roomBeside(c, true) > (must ? 1 : 8)) {
@@ -1162,23 +1166,59 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   /** For each lane that passes a stop: which one, and how far along a bus's middle is when its front door is there. */
   const stopsOn = new Map<Seg, number[]>();
   let stopsV = -1;
+  /** The lanes further out that pass a stop: a bus there has to move over in time. */
+  const passOn = new Map<Seg, number[]>();
+  const listStop = (m: Map<Seg, number[]>, g: Seg, i: number, at: number): void => {
+    const list = m.get(g);
+    if (!list) m.set(g, [i, at]);
+    else if (!list.includes(i)) list.push(i, at);
+  };
+  const holdsBus = (g: Seg): boolean => !g.link && !g.inner && g.len >= BUS_HALF * 2 + 1.5;
   const placeStops = (): void => {
     stopsOn.clear();
+    passOn.clear();
     stopsV = net.version;
     for (let i = 0; i < STOPS.length; i++) {
       const p = STOPS[i];
-      const n = net.near(p.x, p.z, STOP_NEAR + 2, nearSegs);
-      for (let k = 0; k < n; k++) {
-        const g = nearSegs[k];
-        if (g.link || g.inner || !g.lane?.main || g.len < BUS_HALF * 2 + 1.5) continue;
-        nearest(g, p.x, p.z);
-        if (hit.lat < 0.5 || hit.d > STOP_NEAR || spot.dz * p.side > 0) continue;
-        const s = Math.max(BUS_HALF + 0.6 + g.clear, Math.min(g.len - g.hold - BUS_HALF - 0.4, hit.s - BUS_DOOR));
-        const list = stopsOn.get(g);
-        if (list) list.push(i, s);
-        else stopsOn.set(g, [i, s]);
-      }
+      const n = net.near(p.x, p.z, STOP_NEAR + 9, nearSegs);
+      // which of these pass it: `lat` is how far the stop lies to the lane's right
+      let curb = Infinity;
+      for (let pass = 0; pass < 2; pass++)
+        for (let k = 0; k < n; k++) {
+          const g = nearSegs[k];
+          if (g.link || !g.lane?.main || !g.alive || g.turns) continue;
+          nearest(g, p.x, p.z);
+          if (hit.lat < -1.5 || hit.d > hit.lat + 3 || spot.dz * p.side > 0) continue;
+          if (!pass) {
+            curb = Math.min(curb, hit.lat);
+            continue;
+          }
+          if (curb > STOP_NEAR || hit.lat > curb + 20) continue;
+          const on = hit.lat < curb + 5.2 ? stopsOn : passOn;
+          let at = hit.s - BUS_DOOR;
+          let to: Seg | null = g;
+          // no room for a bus there, between two lines of a junction: past it
+          for (let h = 0, d = 0; to && !holdsBus(to); h++) {
+            d += to.len;
+            at = 0;
+            to = h < 6 && d < 60 ? busWay(to.next) : null;
+          }
+          if (to) listStop(on, to, i, Math.max(BUS_HALF + 0.6 + to.clear, Math.min(to.len - to.hold - BUS_HALF - 0.4, at)));
+        }
     }
+  };
+  /** Metres to bus `c`'s next stop when it is in a lane too far out for it, or 0. */
+  const stopRight = (c: number): number => {
+    let e = -S[c];
+    for (let i = head[c]; i < end[c] && e < STOP_ASK; i++) {
+      const g = at(c, i);
+      const near = stopsOn.get(g);
+      if (near) for (let n = 0; n < near.length; n += 2) if (near[n] !== served[c] && e + near[n + 1] > 0) return 0;
+      const list = passOn.get(g);
+      if (list) for (let n = 0; n < list.length; n += 2) if (list[n] !== served[c] && e + list[n + 1] > 0) return e + list[n + 1];
+      e += g.len;
+    }
+    return 0;
   };
   /** How far a bus may go before it has to stand at its next stop (or at the end of the line, with somebody on board). It opens its doors there and shuts them again. */
   const busHalt = (c: number): number => {
@@ -1284,11 +1324,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       }
     return to;
   };
-  /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, however many lanes away that is, and among those to the right-hand one. */
-  const busSide = (c: number): -1 | 0 | 1 => {
+  /** Which way a bus wants to move over: to the lane that goes on along the Boulevard, however many lanes away that is, and among those to the right-hand one.
+   *  `stop`: metres to a stop it is too far out for; then any lane to the right that gets there will do. */
+  const busSide = (c: number, stop: number): -1 | 0 | 1 => {
     const mine = mainRun(seg0(c), S[c]);
     const right = beside(c, 1) ? mainRun(sideSeg!, side.s) : -1;
-    if (right >= Math.max(mine - 1, 330)) return 1;
+    if (right >= Math.max(mine - 1, 330) || (stop > 0 && right > stop + BUS_HALF * 2)) return 1;
     if (mine >= 330) return 0;
     const r = lanesTo(c, 1);
     const l = lanesTo(c, -1);
@@ -1698,6 +1739,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       for (let k = 0; k < obN; k++) obSeg[k]!.ob = -1;
       obN = 0;
       stopsOn.clear();
+      passOn.clear();
       nearSegs.length = roads.length = all.length = 0;
       roadN = 0;
       sumAll = 0;
