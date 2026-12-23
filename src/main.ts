@@ -1152,6 +1152,8 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.legacy = carry.legacy;
     }
     catHolder.position.copy(world.spawn);
+    // the camera is there at once: it glided in from the old map's start, up to two miles off, and a slow first second was a picture without Lou
+    if (onRealMap) camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
     landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
     // behind him when `?map=real` starts him facing a landmark; 0 as before for every other start
