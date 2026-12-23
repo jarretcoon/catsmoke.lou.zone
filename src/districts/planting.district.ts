@@ -1,6 +1,7 @@
 // The planting in front of the resorts along the true-size Strip: palms, pines, cypress, street trees, hedges and flower planters, one district
 // per resort so that each loads with its own front. Where everything stands: plantingPlan.ts. Lab entry: `?district=planting`.
 // The palm row along the Boulevard is the Strip builder's own and is left as it is.
+import { PLANTING_NEAR } from './seenFrom.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -32,6 +33,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       bounds: { minX: box.minX - SEEN_FROM, maxX: box.maxX + SEEN_FROM, minZ: box.minZ - SEEN_FROM, maxZ: box.maxZ + SEEN_FROM },
       origin,
       version: 1,
+      near: PLANTING_NEAR,
       estimate: { vertices: count * 700, geometryMB: Math.ceil(count * 0.03), canvasMB: 1 },
       // nor on the pavement, a car park's aisles included
       build: (b) => plant(b, plan, origin, (x, z, r) => road.blocks(x, z, r) || road.paved(x, z, r + 0.35), id === 'planting-wynn'),

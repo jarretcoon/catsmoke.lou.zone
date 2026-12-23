@@ -184,6 +184,8 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
 
 /** `?map=real`: districts load 3 miles out (the old 0.3 mile is the street band of a map that streams its far half as tiles; here there are none yet). */
 const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M };
+/** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
+const REAL_DESKTOP_CAP = { vertices: 9e6, geometryMB: 420, canvasMB: 1500 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
 const REAL_FOG_DAY = 0.00011;
 const REAL_FOG_NIGHT = 0.00009;
@@ -210,7 +212,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
   const desktop = !window.matchMedia('(pointer: coarse)').matches;
   let openings: DistrictOpenings | null = null; // `?map=real`: the insides of buildings, and how the buildings open for them
-  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
+  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
   if (real) {
