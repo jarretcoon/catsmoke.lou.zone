@@ -199,6 +199,9 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   const sign = ringArea(ring) > 0 ? 1 : -1;
   const spots: [number, number][] = [];
   const push = (pts: Ring): void => {
+    // it must face up whichever way the outline runs and the corner bends: seen from behind it would be lit from below, a dark wedge in the concrete
+    const facing = pts.reduce((s, q, i) => s + q[1] * pts[(i + 1) % pts.length][0] - q[0] * pts[(i + 1) % pts.length][1], 0);
+    if (facing < 0) pts = [...pts].reverse();
     const base = p.pos.length / 3;
     for (const q of pts) {
       p.pos.push(q[0], y, q[1]);
