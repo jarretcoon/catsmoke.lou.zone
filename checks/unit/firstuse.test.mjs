@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { GpuQueue, programsOf, shadowPrograms, shadowSig, useOnce } from '../../src/streaming/firstUse.ts';
+import { GpuQueue, QUEUE_WAIT_MS, programsOf, shadowPrograms, shadowSig, useOnce } from '../../src/streaming/firstUse.ts';
 
 const program = () => ({ asked: 0, isReady: () => true, getUniforms() { this.asked++; }, getAttributes() {} });
 function fakeRenderer() {
@@ -82,4 +82,24 @@ test('the GPU queue is empty once what was queued before the first question is d
   gl.lost = true;
   assert.equal(q.done(), true, 'a lost graphics context has nothing to wait for');
   assert.equal(new GpuQueue({}).done(), true);
+});
+
+test('a browser that never says the queue is empty holds a district back once, and only for a while', async () => {
+  let now = 1e9;
+  const made = [];
+  const gl = { SYNC_STATUS: 1, SIGNALED: 2, SYNC_GPU_COMMANDS_COMPLETE: 3, flush() {}, isContextLost: () => false, fenceSync() { made.push(1); return {}; }, getSyncParameter: () => 0, deleteSync() {} };
+  const queue = () => new GpuQueue({ getContext: () => gl }, () => now);
+  const q = queue();
+  assert.equal(q.done(), false);
+  now += QUEUE_WAIT_MS - 1;
+  assert.equal(q.done(), false);
+  now += 1;
+  assert.equal(q.done(), true);
+  assert.equal(q.gaveUp, 1);
+  await null;
+  assert.equal(q.done(), true, 'the next shader does not wait again');
+  assert.equal(queue().done(), true, 'nor does the next district');
+  assert.equal(made.length, 1);
+  now += 60000;
+  assert.equal(queue().done(), false, 'and later it is asked again');
 });

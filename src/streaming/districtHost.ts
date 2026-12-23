@@ -113,6 +113,10 @@ export interface PrepStats {
   longestCompileSyncMs: number;
   /** Updates a district spent waiting for the GPU to link its shaders. */
   waits: number;
+  /** Steps a finished shader waited for the GPU's queue to be empty, steps a depth shader was still linking, and questions about the queue that got no answer (firstUse.ts). */
+  queueWaits: number;
+  shadowWaits: number;
+  queueGaveUp: number;
   /** Compiles that gave up waiting (a driver that never says ready) and carried on. */
   timeouts: number;
   /** Compiles that threw (reported to the console, the district carries on). */
@@ -210,7 +214,7 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 const LOG_ROWS = 256;
 const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, longestStepMs: 0, longestStep: '', textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
-const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, queueWaits: 0, shadowWaits: 0, queueGaveUp: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
@@ -355,10 +359,16 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       const late = realNow() - p.startedAt > LINK_TIMEOUT_MS;
       const at = list.findIndex((x) => x.isReady());
       if (at >= 0 && !late) {
-        if (!p.gpuQueue!.done()) return 'wait';
+        if (!p.gpuQueue!.done()) {
+          prep.queueWaits++;
+          return 'wait';
+        }
         useOnce(list.splice(at, 1)[0]);
-      } else if (list.length && !late) return 'wait'; // a depth shader still linking
-      else {
+      } else if (list.length && !late) {
+        prep.shadowWaits++; // a depth shader still linking
+        return 'wait';
+      } else {
+        prep.queueGaveUp += p.gpuQueue!.gaveUp;
         p.gpuQueue!.drop();
         p.phase = 'ready';
       }

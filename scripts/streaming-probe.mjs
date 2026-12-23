@@ -57,9 +57,12 @@ export async function streamingPageProbe(opts) {
   const sleep = () => new Promise((r) => setTimeout(r, 0));
   // one frame, drawn and waited for (the standalone --frames run measures whole frames; the PR check never draws here)
   const gl = r.getContext();
+  const pixel = new Uint8Array(4);
+  // Reading a pixel back is what waits: Chrome sends the work off at `finish()` and returns. Without a graphics card a frame is seconds of work, and a
+  // district only appears once what was queued before it is done, so frames left in the queue used up all the turns of the loop that waits for it.
   const frame = () => {
     g.drawNow();
-    gl.finish();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   };
   // Updates until `done()`, with a turn for the event loop between them: a district is only shown once the GPU has linked its shaders, and
   // the promise that says so cannot settle inside a loop that never yields.
@@ -481,7 +484,7 @@ export async function streamingPageProbe(opts) {
     s.loader.setBudget({ budgetMs: BUDGET_MS, stepsPerUpdate: 64 });
     report.hitch = { budgetMs: BUDGET_MS, stepLimitMs: STEP_LIMIT_MS, slicedAttempts: attempts, sliced, unsliced, ...(noPrep ? { noPrep } : {}) };
     for (const row of [sliced, unsliced]) {
-      expect(row.loaded === 4 && row.failures === 0 && row.aborts === 0, `hitch: the ${row.label} run loaded ${row.loaded} of 4 heavy districts (${row.failures} failures, ${row.aborts} aborts)`);
+      expect(row.loaded === 4 && row.failures === 0 && row.aborts === 0, `hitch: the ${row.label} run loaded ${row.loaded} of 4 heavy districts (${row.failures} failures, ${row.aborts} aborts; steps waited: ${row.prep.queueWaits} for the GPU's queue, ${row.prep.shadowWaits} for a depth shader)`);
       expect(row.prep.textures === 32 && row.prep.compiles === 4 && row.prep.districts === 4, `hitch: the ${row.label} run uploaded ${row.prep.textures} textures (want 32) and compiled ${row.prep.compiles} times (want 4)`);
       // the per-district log adds up to the totals: one row per district, each its own, its parts inside its whole
       const d = row.districts;

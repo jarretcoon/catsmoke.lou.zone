@@ -43,24 +43,40 @@ export function useOnce(p: Program): void {
   p.getAttributes();
 }
 
+/** The longest a district waits for one answer about the queue. The question is there to save a pause, so no answer must never keep a building away. */
+export const QUEUE_WAIT_MS = 5000;
+/** After no answer, nobody asks for this long: every district after it would wait in vain as well. */
+const QUEUE_MUTE_MS = 30000;
+let muteUntil = -Infinity;
+
 /** Tells when the GPU has worked through what was queued up to now, without waiting for it. */
 export class GpuQueue {
   private readonly gl: WebGL2RenderingContext | null;
   private marker: WebGLSync | null = null;
   private clear = false;
-  constructor(renderer: THREE.WebGLRenderer) {
+  private askedAt = 0;
+  /** How often the browser gave no answer in time. */
+  gaveUp = 0;
+  private readonly now: () => number;
+  constructor(renderer: THREE.WebGLRenderer, now: () => number = () => Performance.prototype.now.call(performance)) {
+    this.now = now;
     this.gl = (renderer.getContext?.() as WebGL2RenderingContext | undefined) ?? null;
   }
   /** False until all that was queued when it was first asked is done; then true for the rest of this turn of the page (a frame), and the next question is about what is queued by then. */
   done(): boolean {
     const gl = this.gl;
-    if (this.clear || !gl?.fenceSync) return true;
+    if (this.clear || !gl?.fenceSync || this.now() < muteUntil) return true;
     if (!this.marker) {
+      this.askedAt = this.now();
       this.marker = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       if (!this.marker) return true; // the graphics context is lost: nothing to wait for
     }
-    if (!gl.isContextLost() && gl.getSyncParameter(this.marker, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    if (!gl.isContextLost() && gl.getSyncParameter(this.marker, gl.SYNC_STATUS) !== gl.SIGNALED) {
+      if (this.now() - this.askedAt < QUEUE_WAIT_MS) return false;
+      this.gaveUp++;
+      muteUntil = this.now() + QUEUE_MUTE_MS;
+    }
     this.drop();
     this.clear = true;
     queueMicrotask(() => (this.clear = false));
