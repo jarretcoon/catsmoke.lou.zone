@@ -27,6 +27,14 @@ const TILES: readonly StripTile[] = [...stripTiles(ROADS_S1_Z[0]), ...S1_TILES];
 const SQUARE = 400;
 /** Past a square's edges, so a lane that crosses a border is whole on both sides of it. */
 const OVER = 30;
+/** Whether the road tiles (no two overlap) cover all of a square: its lanes are theirs then, and working them out again took the start a second. */
+const onTiles = (x0: number, z0: number): boolean => {
+  let covered = 0;
+  for (const t of TILES) covered += Math.max(0, Math.min(t.x1, x0 + SQUARE) - Math.max(t.x0, x0)) * Math.max(0, Math.min(t.z1, z0 + SQUARE) - Math.max(t.z0, z0));
+  return covered >= SQUARE * SQUARE - 1;
+};
+/** The squares read the map a block of this many metres at a time, not all of it for each. */
+const BLOCK = 4 * SQUARE;
 
 export interface Lanes {
   /** The last step of a district's build: whatever it drew or made solid in a lane is cut back to the lane's edge, up to a truck's height. */
@@ -74,10 +82,20 @@ function lanesFrom(sets: Chunk[]): Lanes {
   const done = new Set<string>();
   const asphalt = pavementIndex();
   const laid = new Set<string>();
+  const blocks = new Map<string, Chunk[]>();
+  /** The map around an area: a square's from its block's, which holds everything within the same reach of it. */
+  const near = (area: StripTile, over: number): Chunk[] => {
+    if (!over) return localChunks(area, sets);
+    const [x0, z0] = [Math.floor(area.x0 / BLOCK) * BLOCK, Math.floor(area.z0 / BLOCK) * BLOCK];
+    const id = `block-${x0},${z0}`;
+    let block = blocks.get(id);
+    if (!block) blocks.set(id, (block = localChunks({ id, x0, x1: x0 + BLOCK, z0, z1: z0 + BLOCK }, sets)));
+    return localChunks(area, block);
+  };
   const work = (area: StripTile, over: number): boolean => {
     if (done.has(area.id)) return false;
     done.add(area.id);
-    const paths = pathsOf({ sets: [{ id: 'south', chunks: localChunks(area, sets) }], cut: [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over], ground: { y: R.y } });
+    const paths = pathsOf({ sets: [{ id: 'south', chunks: near(area, over) }], cut: [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over], ground: { y: R.y } });
     index.add(paths.lanes);
     return true;
   };
@@ -88,7 +106,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
     const tiled = [a, c].every((x) => [d, e].every((z) => TILES.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1)));
     if (tiled) return out;
     for (let i = Math.floor(a / SQUARE); i <= Math.floor(c / SQUARE); i++) {
-      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
+      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
     }
     return out;
   };
@@ -97,7 +115,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
       for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) {
         if (laid.has(area.id)) continue;
         laid.add(area.id);
-        asphalt.add(pavedLines([{ id: 'south', chunks: localChunks(area, sets) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+        asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
       }
       return asphalt.near(x, z, reach);
     },
