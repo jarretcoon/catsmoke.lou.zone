@@ -6,8 +6,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, board, canvasTexture, glowing, rect, roof, solid, spans, words } from './heroNynyKit.ts';
 import type { Pt } from './heroNynyKit.ts';
-import { led } from './ledBoards.ts';
-import { SERIF, show } from './ledArt.ts';
+import { nynySign } from './heroNynySign.ts';
 
 interface Front {
   z0: number;
@@ -408,90 +407,11 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
   }
   yield 'bridge';
 
-  // ---- the roadside marquee (222 ft / 68 m), north-east corner, read by traffic both ways --------------------------------------
+  // ---- the roadside marquee (222 ft / 68 m), north-east corner, read by traffic both ways: heroNynySign.ts
+  yield* nynySign(b, y0);
   {
-    const x = -62;
-    const z = 1300;
     const bronze = solid(b, 0x3b332a, 0.45, 0.6);
-    const neonGreen = glowing(b, 0x1f6b3a, 0x52ff8a, 1.6);
-    const ray = glowing(b, 0xc9a24a, 0xffcf4a, 0.95, 0.1);
-    for (const dx of [-7.5, 7.5]) {
-      cube(bronze, x + dx, 0, z, 3.2, 40, 2.4);
-      b.collider(x + dx - 1.6, x + dx + 1.6, z - 1.2, z + 1.2, y0, y0 + 40, true);
-    }
-    cube(bronze, x, 8, z, 18.6, 3, 1.4);
-    cube(bronze, x, 14, z, 17, 26, 1.1);
-    cube(bronze, x, 40, z, 19, 17, 1.6);
-    cube(bronze, x - 5, 57, z, 3.4, 4, 1.4);
-    cube(bronze, x - 5, 61, z, 2.2, 3.4, 1.2);
-    b.add(new THREE.Mesh(new THREE.ConeGeometry(0.7, 4, 6), bronze), x - 5, y0 + 66.4, z);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.9, 24, 1, false, -Math.PI / 2, Math.PI), ray);
-    disc.rotation.x = -Math.PI / 2;
-    b.add(disc, x + 2.5, y0 + 57, z);
-    for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.2, 4), ray);
-      spike.rotation.z = a - Math.PI / 2;
-      b.add(spike, x + 2.5 + Math.cos(a) * 5, y0 + 57 + Math.sin(a) * 5, z);
-    }
-    // two screens, one over the other (the hotel's Cirque show closed in September 2026, so it is not on them)
-    const upper = led(b, {
-      w: 15.4, h: 11.4, px: 26, hold: 7,
-      pages: [
-        show({ bg: ['#0f3f8a', '#06122c'], art: 'coaster', ink: '#ff5a3c', head: ['THE BIG APPLE', 'COASTER'], move: 'flow', change: 'push' }),
-        show({ bg: ['#5a2c14', '#1c0c05'], art: 'bloom', ink: '#ffcf8a', head: ["HERSHEY'S", 'CHOCOLATE WORLD'], color: '#fff0dc', move: 'sparkle', change: 'iris' }),
-        show({ bg: ['#0f5a34', '#04180e'], art: 'guitar', ink: '#ffd23c', head: ['NINE FINE', 'IRISHMEN'], sub: 'LIVE MUSIC NIGHTLY', font: SERIF, move: 'rays', change: 'doors' }),
-      ],
-    });
-    const lower = led(b, {
-      w: 15.4, h: 10, px: 26, hold: 6,
-      pages: [
-        show({ bg: ['#7c1030', '#240410'], art: 'cocktail', head: ['THE BAR AT', 'TIMES SQUARE'], sub: 'DUELING PIANOS', move: 'bars', change: 'blinds' }),
-        show({ bg: ['#123a7a', '#050f24'], art: 'crown', ink: '#7fe0c0', head: ['NEW YORK-', 'NEW YORK'], sub: 'LAS VEGAS', font: SERIF, move: 'drift', change: 'wipe' }),
-      ],
-    });
-    for (const [dz, ry] of [
-      [0.85, 0],
-      [-0.85, Math.PI],
-    ] as const) {
-      board(
-        b,
-        18,
-        14,
-        x,
-        y0 + 49,
-        z + dz,
-        ry,
-        26,
-        (c, w, h) => {
-          c.fillStyle = '#17130f';
-          c.fillRect(0, 0, w, h);
-          for (const [line, y] of [
-            ['NEW YORK', 0.29],
-            ['NEW YORK', 0.71],
-          ] as const)
-            words(c, line, w / 2, h * y, w * 0.9, h * 0.36, 'bold #px "Times New Roman", serif', '#fbf6e6');
-          c.fillStyle = '#ffd36a';
-          for (let i = 0; i < w; i += 16) {
-            c.fillRect(i + 5, 6, 6, 6);
-            c.fillRect(i + 5, h - 12, 6, 6);
-            c.fillRect(i + 5, h / 2 - 3, 6, 6);
-          }
-        },
-        0.9,
-      );
-      yield 'marquee name';
-      // the panels hang in front of the two legs (1.2 m each side of the middle), or the legs cover their ends
-      const front = z + Math.sign(dz) * 1.27;
-      upper.face(x, y0 + 32.6, front, ry);
-      lower.face(x, y0 + 20.4, front, ry);
-      board(b, 18.2, 2.7, x, y0 + 9.5, z + Math.sign(dz) * 1.29, ry, 20, (c, w, h) => {
-        c.fillStyle = '#0c0a08';
-        c.fillRect(0, 0, w, h);
-        words(c, "HERSHEY'S CHOCOLATE WORLD  *  NINE FINE IRISHMEN", w / 2, h / 2, w * 0.96, h * 0.62, 'bold #px "Courier New", monospace', '#ffa21f');
-      }, 0.88);
-      yield 'marquee ticker';
-    }
+    const neonGreen = glowing(b, 0x1f6b3a, 0x52ff8a, 0.9);
     // the tall green sign on the corner block beside it
     cube(bronze, -77.9, 13, 1310, 1.6, 22.4, 3.8);
     board(b, 3.4, 22, -77.05, y0 + 24.2, 1310, Math.PI / 2, 18, (c, w, h) => {
@@ -507,7 +427,6 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
       c.restore();
     }, 0.88);
     cube(neonGreen, -77.9, 35.4, 1310, 1.8, 0.5, 4);
-    b.building(x, z, 18, 3, '#e0b85a', 'New York-New York');
   }
   yield 'marquee';
 
