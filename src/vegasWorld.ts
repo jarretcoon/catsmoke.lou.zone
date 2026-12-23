@@ -183,7 +183,9 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
 ];
 
 /** `?map=real`: districts load 3 miles out (the old 0.3 mile is the street band of a map that streams its far half as tiles; here there are none yet). */
-const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M };
+// the road he is on comes first, then the buildings around him: six road tiles, two of them side streets a quarter mile off, used to be built
+// before the first building, and he stood in bare sand for 8 to 11 seconds after every jump
+const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 };
 /** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
 const REAL_DESKTOP_CAP = { vertices: 9e6, geometryMB: 420, canvasMB: 1500 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */

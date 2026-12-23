@@ -65,6 +65,17 @@ test('a road near the focus is built before a building that is nearer still', ()
   assert.deepEqual(w.loader.loadedIds(), ['b-road']);
 });
 
+test('a side street beyond groundFirstM waits its turn: the buildings at hand come before it', () => {
+  const defs = [
+    { id: 'a-side-road', bounds: { minX: 400, maxX: 500, minZ: 0, maxZ: 100 }, cost: 100, ground: true },
+    { id: 'b-house', bounds: { minX: 120, maxX: 220, minZ: 0, maxZ: 100 }, cost: 100 },
+    { id: 'c-road', bounds: { minX: 0, maxX: 100, minZ: 0, maxZ: 100 }, cost: 100, ground: true },
+  ];
+  const w = make({ cfg: { ...wantAll, groundFirstM: 200, cap: vertices(1000) }, defs });
+  run(w.loader, at(50), 1);
+  assert.deepEqual(w.loader.wantedIds(), ['c-road', 'b-house', 'a-side-road']);
+});
+
 test('ensureLoaded gets room from a cap full of wanted districts', async () => {
   const w = make({ cfg: { ...wantAll, cap: vertices(400) }, defs: row(12) });
   run(w.loader, at(50), 20);
@@ -85,7 +96,7 @@ test('a drive from the Welcome sign to Oakey: the road underfoot is always there
     const x = i % 2 ? 300 + Math.max(0, -z) * 0.45 : -300 + Math.max(0, -z) * 0.3;
     return { id: `house-${i}`, bounds: { minX: x - 80, maxX: x + 80, minZ: z - 80, maxZ: z + 80 }, cost: 150e3 };
   });
-  const w = make({ cfg: { loadM: 4828, keepM: 5633, lookAheadS: 8, stepsPerUpdate: 1, cellM: 128, cap: vertices(6.5e6) }, defs: [...roads, ...builds] });
+  const w = make({ cfg: { loadM: 4828, keepM: 5633, lookAheadS: 8, stepsPerUpdate: 1, cellM: 128, groundFirstM: 200, cap: vertices(6.5e6) }, defs: [...roads, ...builds] });
   const path = [[-3, 2290], [-9, 636], [-9, -67], [113, -791], [472, -1462], [808, -2096], [1100, -2650], [1391, -3200], [1620, -3700], [1871, -4130]];
   const under = (x, z) => roads.find((r) => x >= r.bounds.minX && x < r.bounds.maxX && z >= r.bounds.minZ && z < r.bounds.maxZ);
   run(w.loader, { id: 'cat', x: -3, z: 3640, vx: 0, vz: 0 }, 600); // the wait at the sign
