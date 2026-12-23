@@ -130,7 +130,7 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   shoulder: { color: 0x4d4d50, rough: 0.95 },
   corner: { color: 0x37373a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
-  sidewalk: { color: 0xd0ccc3, rough: 0.92 },
+  sidewalk: { color: 0xaba79e, rough: 0.92 }, // weathered concrete: 0xd0ccc3 burned out to white in the afternoon sun
   curb: { color: 0xbcb8ae, rough: 0.9 },
   median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
   deck: { color: 0x8c8c8e, rough: 0.9 },
@@ -154,6 +154,23 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
 export interface RoadKit {
   /** The material for a generator material name, made once per kit. */
   material(name: string): THREE.Material;
+}
+
+/** The planted median's crushed rock as a picture: GRAVEL_M metres of stones round FLAT.median's colour. */
+const GRAVEL_M = 2;
+const STONES = ['#a8664a', '#a8664a', '#b97a5c', '#94563e', '#c28a6b', '#844a35'];
+
+function paintGravel(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = STONES[0];
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  // stones of 3 to 6 cm, in rows of the picture, so it tiles
+  for (let y = 0; y < canvas.height; y += 3) {
+    for (let x = 0; x < canvas.width; x += 3) {
+      g.fillStyle = STONES[Math.floor(grain(7, x, y) * STONES.length)];
+      g.fillRect(x, y, 2 + Math.floor(grain(11, x, y) * 3), 2 + Math.floor(grain(13, x, y) * 3));
+    }
+  }
 }
 
 /** A kit that makes every texture and material through the district's resource scope, so unload frees them. */
@@ -182,6 +199,15 @@ export function createRoadKit(res: ResourceScope): RoadKit {
         tex.offset.set(0, 0.5);
         tex.updateMatrix();
         m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
+      } else if (name === 'median') {
+        const canvas = res.canvas(128, 128);
+        paintGravel(canvas);
+        const tex = res.texture(new THREE.CanvasTexture(canvas));
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = 8;
+        tex.repeat.set(1 / GRAVEL_M, 1 / GRAVEL_M); // u and v are metres
+        m = new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.median.rough });
       } else {
         const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
         m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
