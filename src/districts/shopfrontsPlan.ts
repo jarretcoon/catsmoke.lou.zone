@@ -2,6 +2,7 @@
 // given by its two ends as a person in the street sees it, left end first; the shops stand along it in order, evenly spaced. World metres.
 // Pure data, read by checks/unit/shopfronts.test.mjs.
 import type { Goods } from './placeKit.ts';
+import { MORE_STREETS } from './shopfrontsMore.ts';
 
 export interface Front {
   /** The label of the F spot, and the menu it opens. */
@@ -62,8 +63,8 @@ export const STREETS: readonly Street[] = [
         ],
       },
       {
-        left: [155.7, -717.7],
-        right: [154.9, -695],
+        left: [154.9, -695],
+        right: [155.7, -717.7],
         fronts: [
           { label: 'Tumi (Venetian)', catalog: 'tumi', hint: 'luggage a cat can sleep in', sign: 'TUMI', font: 'heavy', w: 5, wall: '#1c1c22', ink: '#ffffff', board: '#101014', goods: 'shelves', paint: ['#1a1a1e', '#3a3a42', '#7a2a2a'], room: '#e8ecff' },
           { label: 'Venetzia Fine Jewelry', catalog: 'venetzia', hint: 'shell cameos, gold chains', sign: 'VENETZIA', sub: 'FINE JEWELRY', font: 'serif', w: 5, wall: '#2a1a30', ink: '#f0d890', board: '#1c1022', goods: 'shelves', paint: JEWELS, room: '#fff0c8' },
@@ -226,6 +227,7 @@ export const STREETS: readonly Street[] = [
       },
     ],
   },
+  ...MORE_STREETS,
 ];
 
 export interface Placed {

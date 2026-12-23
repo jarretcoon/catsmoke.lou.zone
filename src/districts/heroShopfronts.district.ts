@@ -1,14 +1,29 @@
-// Shops, bars and restaurants on the Boulevard in the walls of Paris, Planet Hollywood, Caesars Palace, the Flamingo, the LINQ, Harrah's, the Venetian and the
-// Palazzo: a lit window with its room behind it, two doors, a sign, an awning, a menu board by the door, and F opens the menu. Which and where: shopfrontsPlan.ts.
+// Shops, bars and restaurants on the Boulevard in other people's walls, from the road south of the Welcome sign to Sahara Avenue: a lit window with its room behind it, two doors, a sign, an awning, a menu board by the door, and F opens the menu. Which and where: shopfrontsPlan.ts.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import '../world/caesarsCatalogs';
+import '../world/convFrontCatalogs';
+import '../world/crystalsCatalogs';
+import '../world/deanMartinCatalogs';
+import '../world/doorOddsCatalogs';
+import '../world/fashionMallCatalogs';
 import '../world/flamingoCatalogs';
 import '../world/frontageCatalogs';
+import '../world/harmonUpstairsCatalogs';
+import '../world/mandalayBeachCatalogs';
+import '../world/mandalayPlaceCatalogs';
 import '../world/midStripCatalogs';
 import '../world/monAmiGabi';
 import '../world/northBCatalogs';
+import '../world/northBlockCatalogs';
+import '../world/northFrontCatalogs';
+import '../world/northStreetCatalogs';
+import '../world/northStripCatalogs';
+import '../world/realShopCatalogs';
+import '../world/tiVillageCatalogs';
+import '../world/vacantLotCatalogs';
+import '../world/wynnFrontCatalogs';
 import * as R from '../world/realScale.ts';
 import { mesh, std } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
@@ -76,6 +91,12 @@ function* front(b: DistrictBuilder, glow: Glow, sheet: Sheet, s: Street, p: Plac
   };
   const face = (c: ReturnType<Sheet['cell']>, u0: number, u1: number, ya: number, yb: number, d: number) => sheet.quad(c, P(u0, yb, d), P(u1, yb, d), P(u1, ya, d), P(u0, ya, d));
 
+  /** F along the front, from its door to the far pier. */
+  const open = (from: number, to: number) => {
+    const [[sx, , sz], [ex, , ez]] = [P(from, 0, 1.5), P(to, 0, 1.5)];
+    b.shopSpots.push({ kind: 'store', position: b.toWorld(sx, y0, sz), end: b.toWorld(ex, y0, ez), radius: 2.2, label: f.label, hint: f.hint, catalog: f.catalog });
+  };
+
   const wall = std(b, { color: new THREE.Color(f.wall), roughness: 0.75 });
   const pier = 0.32;
   // the front stands a foot off the building's own wall: two piers, a sill, the head over the glass
@@ -111,9 +132,7 @@ function* front(b: DistrictBuilder, glow: Glow, sheet: Sheet, s: Street, p: Plac
     b.collider(Math.min(...pts.map((q) => q[0])), Math.max(...pts.map((q) => q[0])), Math.min(...pts.map((q) => q[2])), Math.max(...pts.map((q) => q[2])), y0, y0 + tall + 1, true);
   }
   const du = -half + pier + inner * door;
-  const [sx, , sz] = P(du, 0, 1.5);
-  const [ex, , ez] = P(du > 0 ? -half + 1.2 : half - 1.6, 0, 1.5);
-  b.shopSpots.push({ kind: 'store', position: b.toWorld(sx, y0, sz), end: b.toWorld(ex, y0, ez), radius: 2.2, label: f.label, hint: f.hint, catalog: f.catalog });
+  open(du, du > 0 ? -half + 1.2 : half - 1.6);
   yield f.catalog;
 }
 
