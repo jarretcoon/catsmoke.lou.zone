@@ -119,6 +119,8 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /** Is there something solid (a wall, a post, a parked car) where somebody standing at this spot would be? main answers it. */
+  solid: (_x: number, _y: number, _z: number): boolean => false,
   /**
    * The street crowd's people, for Lou's hustle [B] (streetCrowd.ts fills these in): `nearest` is the closest adult within `r` m of a
    * spot who can be hustled (-1 for nobody), `cooling` says they were hustled lately, `hasCamera` that they would take a photo, and
