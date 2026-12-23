@@ -12,6 +12,7 @@ import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
 import { MODERN_BANDS, MODERN_PREFIX, TILE_ALL_ROUND, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
+import { mayReach } from './ringBox.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
 export const S2_X = [-690, -290, 100] as const;
@@ -213,7 +214,7 @@ export function nearRuns(pts: readonly Pt[], rings: readonly Pt[][], within: num
     for (let k = 0; k < n; k++) dense.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
   }
   if (pts.length) dense.push(pts[pts.length - 1]);
-  const near = dense.map(([x, z]) => rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) <= within));
+  const near = dense.map(([x, z]) => rings.some((r) => mayReach(r, x, z, within) && (inRing([x, z], r) || edgeDist(r, x, z) <= within)));
   const runs: Pt[][] = [];
   let i = 0;
   while (i < dense.length) {
@@ -278,7 +279,7 @@ const edgeDist = (r: Pt[], x: number, z: number): number => {
 };
 
 /** A point is free when it is outside every building and at least `margin` m from its walls. */
-const free = (rings: readonly Pt[][], x: number, z: number, margin: number): boolean => !rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) < margin);
+const free = (rings: readonly Pt[][], x: number, z: number, margin: number): boolean => !rings.some((r) => mayReach(r, x, z, margin) && (inRing([x, z], r) || edgeDist(r, x, z) < margin));
 
 /** Points every `step` m along a polyline, `off` m to one side (+1 left of the direction of travel, -1 right), with their unit direction. Deterministic: the phase comes from `seed`. */
 function alongSide(pts: readonly Pt[], step: number, off: number, side: 1 | -1, seed: number, each: (x: number, z: number, tx: number, tz: number) => void): void {
@@ -357,7 +358,7 @@ export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, area
     if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return false;
     if (!free(rings, x, z, 2)) return false;
     // only where a shop front is close (a street along a car park or the desert gets none)
-    if (!rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
+    if (!rings.some((r) => mayReach(r, x, z, FURNITURE_FRONT_M) && edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
     if (clear.some((c) => Math.hypot(c.x - x, c.z - z) < SIGN_CLEAR_M)) return false;
     if (trees.some((t) => Math.hypot(t.x + origin.x - x, t.z + origin.z - z) < treeGap)) return false;
     if (lanterns.some((l) => Math.hypot(l.x + origin.x - x, l.z + origin.z - z) < poleGap)) return false;
@@ -422,7 +423,7 @@ export function shopperWalks(tile: S2Tile, areas: readonly AreaChunk[], roads: r
           const ok = (o: number): boolean => {
             const [x, z] = at(o);
             if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1 || onRoad(x, z)) return false;
-            return free(rings, x, z, WALK_WALL_M) && rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M);
+            return free(rings, x, z, WALK_WALL_M) && rings.some((r) => mayReach(r, x, z, FURNITURE_FRONT_M) && edgeDist(r, x, z) < FURNITURE_FRONT_M);
           };
           // the line they are on as long as it is clear, else the first that is and is one step to the side
           const o = last && ok(last) ? last : WALK_OFFSETS_M.find((q) => (!last || Math.abs(q - last) <= 1.3) && ok(q));

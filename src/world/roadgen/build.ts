@@ -23,6 +23,19 @@ function hash32(s: string, seed: number): number {
 const dress01 = (id: string, seed: number): number => hash32(id, seed) / 4294967296;
 
 /** Flattens the chunk sets; one way (or tagged node) may be carried by exactly one chunk of exactly one set. */
+const nets: { chunks: unknown; net: Net }[] = [];
+/** The road network of some chunks. What is drawn, the lanes and the paving of one tile all start from the same one, so the last few are kept. */
+export function netOf(sets: BuildInput['sets']): Net {
+  const only = sets.length === 1 ? sets[0].chunks : null;
+  const had = only && nets.find((n) => n.chunks === only);
+  if (had) return had.net;
+  const { ways, feats } = gather(sets);
+  const net = buildNet(ways, feats);
+  if (only) nets.unshift({ chunks: only, net });
+  nets.length = Math.min(nets.length, 4);
+  return net;
+}
+
 export function gather(sets: BuildInput['sets']): { ways: ChunkWay[]; feats: ChunkNode[] } {
   const ways: ChunkWay[] = [];
   const feats: ChunkNode[] = [];
@@ -76,8 +89,7 @@ export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => C
  * lines and widths the surface is swept from, without building it. For what stands near a road this district does not draw.
  */
 export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number]): number[][] {
-  const { ways, feats } = gather(sets);
-  const net = buildNet(ways, feats);
+  const net = netOf(sets);
   const half = halfWidth(net);
   const lines = drawnLines(net);
   const out: number[][] = [];
@@ -95,8 +107,7 @@ export function pavedLines(sets: BuildInput['sets'], cut: [number, number, numbe
 }
 
 export function buildDistrict(input: BuildInput): District {
-  const { ways, feats } = gather(input.sets);
-  const net = buildNet(ways, feats);
+  const net = netOf(input.sets);
   const seed = input.seed ?? 0;
   const first = net.ways[0]?.pts[0] ?? [0, 0];
   const origin = input.origin ?? (input.cut ? { x: (input.cut[0] + input.cut[2]) / 2, z: (input.cut[1] + input.cut[3]) / 2 } : { x: first[0], z: first[1] });

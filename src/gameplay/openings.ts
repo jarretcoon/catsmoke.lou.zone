@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictOpenings } from '../streaming/districtHost.ts';
 import type { PlatformBox } from '../world/builder';
-import { cutGeometry, splitSolid } from './carve.ts';
+import { cutSteps, splitSolid } from './carve.ts';
+import type { CutGeometry } from './carve.ts';
 import type { Space } from './carve.ts';
 
 export interface Inside {
@@ -52,16 +53,16 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
     }
   };
 
-  const cutMesh = (b: DistrictBuilder, m: THREE.Mesh, rooms: readonly Space[], p: Plug): void => {
+  const cutMesh = function* (b: DistrictBuilder, m: THREE.Mesh, rooms: readonly Space[], p: Plug): Generator<string, void, void> {
     const g = m.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     const box = new THREE.Box3().copy(g.boundingBox!).applyMatrix4(m.matrixWorld);
     const near = rooms.filter((s) => !s.solids && touches(box, s));
     if (!near.length) return;
-    let parts: ReturnType<typeof cutGeometry>;
+    let parts: CutGeometry | null;
     try {
       if (Array.isArray(m.material)) throw new Error('carve: a mesh with several materials');
-      parts = cutGeometry(g, m.matrixWorld, near);
+      parts = yield* cutSteps(g, m.matrixWorld, near);
     } catch (e) {
       console.warn(`Openings: ${m.name || 'a mesh'} of ${b.def.id} stays whole in a room:`, e);
       return;
@@ -112,7 +113,7 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
           if ((m as THREE.InstancedMesh).isInstancedMesh) cutCopies(m as THREE.InstancedMesh, inside.rooms, p);
           else {
             const before = p.meshes.length;
-            cutMesh(b, m, inside.rooms, p);
+            yield* cutMesh(b, m, inside.rooms, p);
             if (p.meshes.length > before) yield `opened ${inside.id}`;
           }
         }

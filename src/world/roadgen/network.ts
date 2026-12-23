@@ -62,13 +62,12 @@ const mid = (a: XZ, b: XZ): XZ => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 function pairGaps(a: ChunkWay, b: ChunkWay, maxGap: number): number[] | null {
   if (a.pts.length < 2 || b.pts.length < 2) return null;
   const gaps: number[] = [];
-  let near = 0;
   for (let i = 0; i < a.pts.length - 1; i++) {
     const g = minDistToPolyline(mid(a.pts[i], a.pts[i + 1]), b.pts);
+    if (!(g <= maxGap)) return null; // one stretch too far apart settles it
     gaps.push(g);
-    if (g <= maxGap) near++;
   }
-  return near === gaps.length ? gaps : null;
+  return gaps;
 }
 
 /** What a bridge level means for the way beneath: a bridge is at least layer 1, anything else is its own layer tag. */
@@ -341,13 +340,14 @@ export const MAX_COUPLET_PAIR_M = 260;
 
 function findPairs(net: Net): void {
   const oneWay = net.ways.filter((w) => w.k === 'road' && w.tags.oneway === 'yes' && !isLink(w) && !isUnderground(w) && w.pts.length >= 2 && (ARTERIAL.has(w.cls) || w.cls === 'motorway'));
+  const chords = new Map(oneWay.map((w) => [w, chord(w)]));
   for (const a of oneWay) {
+    const ca = chords.get(a)!;
     let bestSame: { id: number; gap: number[]; mean: number } | undefined;
     let bestOther: { id: number; gap: number[]; mean: number } | undefined;
     for (const b of oneWay) {
       if (b.id === a.id) continue;
-      const ca = chord(a);
-      const cb = chord(b);
+      const cb = chords.get(b)!;
       if (ca[0] * cb[0] + ca[1] * cb[1] > -0.5) continue;
       const sameName = !!a.tags.name && a.tags.name === b.tags.name;
       const maxGap = sameName ? MAX_MEDIAN_PAIR_M : MAX_COUPLET_PAIR_M;

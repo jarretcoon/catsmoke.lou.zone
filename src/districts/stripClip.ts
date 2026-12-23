@@ -2,6 +2,7 @@
 // page), so checks/unit can hold every traffic lane to it.
 import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
+import { allAtOnce } from '../world/steps.ts';
 
 export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m === 'corner' || m.startsWith('road/');
 
@@ -16,7 +17,8 @@ export function roadGrid(d: District, take: (material: string) => boolean): (x: 
     const v = p.positions;
     const ix = p.indices;
     for (let n = 0; n + 2 < ix.length; n += 3) {
-      const t = [0, 1, 2].flatMap((c) => [v[ix[n + c] * 3], v[ix[n + c] * 3 + 2]]);
+      const [a, b, c] = [ix[n] * 3, ix[n + 1] * 3, ix[n + 2] * 3];
+      const t = [v[a], v[a + 2], v[b], v[b + 2], v[c], v[c + 2]];
       for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++)
         for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
           const list = cells.get(key(i, j));
@@ -25,13 +27,18 @@ export function roadGrid(d: District, take: (material: string) => boolean): (x: 
         }
     }
   }
-  return (x, z) =>
-    !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some(([ax, az, bx, bz, cx, cz]) => {
-      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
-      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
-      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    });
+  return (x, z) => {
+    const list = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!list) return false;
+    for (let n = 0; n < list.length; n++) {
+      const t = list[n]; // [ax, az, bx, bz, cx, cz] (read by number: this is asked hundreds of thousands of times)
+      const d1 = (x - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (z - t[3]);
+      const d2 = (x - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (z - t[5]);
+      const d3 = (x - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (z - t[1]);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+    }
+    return false;
+  };
 }
 
 /** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
@@ -43,19 +50,29 @@ const QUAD = [0, 2, 1, 1, 2, 3];
 /** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
  *  Boulevard at every crossing. The generator sweeps each of them as a strip (two vertices a section), so it is cut into pieces
  *  along and across. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
-export function clipAcross(d: District): District {
+export const clipAcross = (d: District): District => allAtOnce(clipSteps(d));
+
+/** The same, a part of the street a step. */
+export function* clipSteps(d: District): Generator<string, District, void> {
   const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
     on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
   const onCar = inside(roadGrid(d, carriageway));
   const onCarOrMedian = inside(roadGrid(d, (m) => m === 'median' || carriageway(m))); // a walk stops at a median too
-  const parts = d.parts.map((p) => {
-    if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') return p;
+  yield 'road clip';
+  let quads = 0;
+  const parts: District['parts'][number][] = [];
+  for (const p of d.parts) {
+    if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') {
+      parts.push(p);
+      continue;
+    }
     const gone = p.material === 'sidewalk' ? onCarOrMedian : onCar;
     const pos: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
     let cut = false;
     for (let q = 0; q < p.indices.length; q += 6) {
+      if (++quads % 400 === 0) yield 'road clip';
       const tris = Array.from(p.indices.subarray(q, q + 6));
       const low = tris[0]; // the quad's first vertex: two of one section, two of the next
       // a part is many strips end to end (mesh.ts sweep), each quad laid out the same way; anything else in it is drawn as it is
@@ -107,8 +124,8 @@ export function clipAcross(d: District): District {
         if (next) [first, runs] = [k, next];
       }
     }
-    return cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p;
-  });
+    parts.push(cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p);
+  }
   return { ...d, parts: parts.filter((p) => p.indices.length) };
 }
 

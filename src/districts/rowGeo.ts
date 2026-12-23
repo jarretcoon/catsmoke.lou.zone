@@ -2,6 +2,7 @@
 // that keep off the roads. No pictures and no scene objects, so the unit tests read it straight.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { mayReach } from './ringBox.ts';
 
 export type Ring = ReadonlyArray<readonly [number, number]>;
 export interface Place {
@@ -16,6 +17,7 @@ export const HEADROOM = 5.5;
 /** Whether (x, z), in world metres, is within `d` of any of the centrelines. */
 export function near(x: number, z: number, roads: readonly Ring[], d: number): boolean {
   for (const r of roads) {
+    if (!mayReach(r, x, z, d)) continue;
     for (let i = 1; i < r.length; i++) {
       const [ax, az] = r[i - 1];
       const [cx, cz] = r[i];
@@ -28,14 +30,31 @@ export function near(x: number, z: number, roads: readonly Ring[], d: number): b
   return false;
 }
 
-export function within(ring: Ring, x: number, z: number): boolean {
-  let hit = false;
+/** Where an outline crosses the line at `z`: asked once for a whole row of points. */
+export function crossings(ring: Ring, z: number): number[] {
+  const out: number[] = [];
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, zi] = ring[i];
     const [xj, zj] = ring[j];
-    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) hit = !hit;
+    if (zi > z !== zj > z) out.push(((xj - xi) * (z - zi)) / (zj - zi) + xi);
   }
+  return out;
+}
+
+/** Whether `x` is inside the outline those are the crossings of: an odd number of them lies beyond it. */
+export function past(walls: readonly number[], x: number): boolean {
+  let hit = false;
+  for (const w of walls) if (x < w) hit = !hit;
   return hit;
+}
+
+/** The last row asked of each outline: whatever fills a floor asks for one row after another. */
+const rows = new WeakMap<Ring, { z: number; walls: number[] }>();
+
+export function within(ring: Ring, x: number, z: number): boolean {
+  let row = rows.get(ring);
+  if (row?.z !== z) rows.set(ring, (row = { z, walls: crossings(ring, z) }));
+  return past(row!.walls, x);
 }
 
 export const rect = (x0: number, x1: number, z0: number, z1: number): Ring => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
@@ -78,10 +97,11 @@ export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number,
   let open = new Map<string, number>();
   for (let k = 0; k <= nz; k++) {
     const runs = new Set<string>();
+    const cz = z0 + (k + 0.5) * cell;
+    const walls = k < nz ? crossings(ring, cz) : [];
     for (let i = 0, from = -1; i <= nx; i++) {
       const cx = x0 + (i + 0.5) * cell;
-      const cz = z0 + (k + 0.5) * cell;
-      const on = k < nz && i < nx && within(ring, cx, cz) && !(y0 < HEADROOM && near(cx, cz, roads, keep));
+      const on = k < nz && i < nx && past(walls, cx) && !(y0 < HEADROOM && near(cx, cz, roads, keep));
       if (on && from < 0) from = i;
       if (!on && from >= 0) {
         runs.add(`${from}:${i}`);

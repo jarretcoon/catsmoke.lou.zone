@@ -28,6 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { onPlainCanvas } from './plainCanvas.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
 import { lods, weldSteps } from './weld.ts';
@@ -340,7 +341,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   };
 
   /** One resumption of the build alone (no uploads, no compile): what the detached purity builds run. */
-  const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => gen.next());
+  const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => onPlainCanvas(() => gen.next()));
 
   const free = (b: DistrictBuilder): void => {
     const p = preps.get(b);

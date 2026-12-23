@@ -182,8 +182,8 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
-/** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): void {
+/** Builds the lot into `b`, a kind of thing a step. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
+export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): Generator<string, void, void> {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
@@ -210,6 +210,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     g.computeVertexNormals();
     mg.add(g, walk, false);
   }
+  yield 'street walks';
 
   spots.forEach((s, i) => {
     const next = spots[i + 1];
@@ -236,6 +237,8 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     b.collider(s.x - 0.13, s.x + 0.13, s.z - 0.13, s.z + 0.13, s.y, s.y + 1.0, true);
   });
 
+  yield 'street posts';
+
   // street lamps: a tapered grey pole, an arm that sweeps up and over, and the flat head the light comes from
   const zinc = std({ color: 0x8b9299, roughness: 0.45, metalness: 0.65 });
   for (const lamp of posts) {
@@ -251,6 +254,8 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
   }
+
+  yield 'street lamps';
 
   // the crosswalks' bars, a finger above the asphalt
   const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -268,6 +273,8 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     }
   }
 
+  yield 'street names';
+
   const bush = leafBlob(1);
   for (const s of shrubs) {
     const g = bush.clone();
@@ -275,6 +282,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     mg.at(greens[s.tone], g, s.x, s.y + s.r * 0.5, s.z, (s.x * 7 + s.z * 3) % 6.28);
   }
   bush.dispose();
+  yield 'street shrubs';
 
   const meshes = mg.flush(b);
   for (const mesh of meshes) mesh.castShadow = false;

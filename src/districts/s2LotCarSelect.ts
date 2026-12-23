@@ -96,6 +96,9 @@ export function carCorners(x: number, z: number, yaw: number, len: number, wid: 
 }
 
 const hit = (k: Keepout, x: number, z: number, yaw: number, len: number, wid: number): boolean => {
+  // further apart than the two could reach however they were turned: nearly always
+  const reach = (Math.hypot(len, wid) + (k.len === undefined || k.wid === undefined ? 2 * (k.radius ?? 0.5) : Math.hypot(k.len, k.wid))) / 2 + 1e-6;
+  if (Math.abs(k.x - x) > reach || Math.abs(k.z - z) > reach) return false;
   if (k.len === undefined || k.wid === undefined) {
     // a disc: does it touch the car's box? (the nearest point of the box to the disc's middle)
     const dx = k.x - x;

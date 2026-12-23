@@ -103,11 +103,12 @@ export function reach(s: { ax: number; az: number; bx: number; bz: number; r: nu
 }
 
 export function createLaneIndex(): LaneIndex {
-  const cells = new Map<string, LaneSeg[]>();
+  const cells = new Map<number, LaneSeg[]>();
+  const cell = (i: number, j: number): number => i * 65536 + j;
   let count = 0;
   const near = (x0: number, x1: number, z0: number, z1: number): Set<LaneSeg> => {
     const out = new Set<LaneSeg>();
-    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const s of cells.get(`${i},${j}`) ?? []) out.add(s);
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const s of cells.get(cell(i, j)) ?? []) out.add(s);
     return out;
   };
   const distance = (s: Seg, x: number, z: number): number => {
@@ -181,7 +182,7 @@ export function createLaneIndex(): LaneIndex {
           at += len;
           for (let cx = Math.floor((Math.min(s.ax, s.bx) - r) / CELL); cx <= Math.floor((Math.max(s.ax, s.bx) + r) / CELL); cx++) {
             for (let cz = Math.floor((Math.min(s.az, s.bz) - r) / CELL); cz <= Math.floor((Math.max(s.az, s.bz) + r) / CELL); cz++) {
-              const key = `${cx},${cz}`;
+              const key = cell(cx, cz);
               const list = cells.get(key);
               if (list) list.push(s);
               else cells.set(key, [s]);
@@ -220,7 +221,7 @@ export function createLaneIndex(): LaneIndex {
     },
     touches(x0, x1, z0, z1) {
       for (let i = Math.floor((x0 - LANE_HALF_MAX) / CELL); i <= Math.floor((x1 + LANE_HALF_MAX) / CELL); i++) {
-        for (let j = Math.floor((z0 - LANE_HALF_MAX) / CELL); j <= Math.floor((z1 + LANE_HALF_MAX) / CELL); j++) if (cells.has(`${i},${j}`)) return true;
+        for (let j = Math.floor((z0 - LANE_HALF_MAX) / CELL); j <= Math.floor((z1 + LANE_HALF_MAX) / CELL); j++) if (cells.has(cell(i, j))) return true;
       }
       return false;
     },

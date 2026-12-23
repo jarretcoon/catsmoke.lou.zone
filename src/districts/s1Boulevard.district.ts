@@ -21,7 +21,7 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
-import { clipAcross, roadGrid } from './stripClip.ts';
+import { clipAcross, clipSteps, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -44,6 +44,7 @@ import type { CartPath } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
+import { netOf } from '../world/roadgen/build.ts';
 
 /** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -74,17 +75,24 @@ function chunks(): Promise<S1Data> {
 }
 
 /** The Boulevard's walks are mapped as ways of their own (sidewalk:right=separate), which the chunks don't carry: they are drawn beside the road. */
+const walked = new WeakMap<Chunk[], Chunk[]>();
 function withWalks(sets: Chunk[]): Chunk[] {
-  return sets.map((c) => ({ ...c, ways: c.ways.map((w) => (w.tags.name === 'South Las Vegas Boulevard' && w.tags['sidewalk:right'] === 'separate' ? { ...w, tags: { ...w.tags, 'sidewalk:right': 'yes' } } : w)) }));
+  const had = walked.get(sets);
+  if (had) return had;
+  const made = sets.map((c) => ({ ...c, ways: c.ways.map((w) => (w.tags.name === 'South Las Vegas Boulevard' && w.tags['sidewalk:right'] === 'separate' ? { ...w, tags: { ...w.tags, 'sidewalk:right': 'yes' } } : w)) }));
+  walked.set(sets, made);
+  return made;
 }
 
 /** The generated road data of one S1 district (no three.js: the lab and the tests read it too). Walks, curbs and medians stop where a road crosses them. */
-export function roadsOf(index: number, sets: Chunk[]): District {
+export const roadsOf = (index: number, sets: Chunk[]): District => clipAcross(planOf(index, sets));
+
+function planOf(index: number, sets: Chunk[]): District {
   const z0 = S1_Z[index];
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return clipAcross(buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } }));
+  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
@@ -129,8 +137,12 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cx0 = (S1_X[0] + S1_X[1]) / 2;
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
-  const generated = roadsOf(index, data.roads);
+  netOf([{ id: 'south', chunks: withWalks(data.roads) }]); // (kept: the plan and the lanes both start from it)
+  yield 'road network';
+  const plan = planOf(index, data.roads);
   yield 'road plan';
+  const generated = yield* clipSteps(plan);
+  yield 'road clip';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
   // no lamp post or signal mast standing in a driving lane, or anywhere on the pavement (district-local; a post's middle 0.3 m off it)
@@ -140,6 +152,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const inSign = signHere ? signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0) : null;
   const stands = (x: number, z: number): boolean => !road.blocks(x + cx0, z + cz0, 0) && !underRail(x + cx0, z + cz0, 11) && !paved(x, z, 0.3) && !(inSign && x >= inSign.x0 && x <= inSign.x1 && z >= inSign.z0 && z <= inSign.z1);
   const moved = movePosts(walked, { x: cx0, z: cz0 }, stands, roadGrid(walked, (m) => m === 'median' || m === 'sidewalk'));
+  yield 'posts moved';
   const roads = moved.entities.reduce((d, e) => {
     const at = e.at as [number, number, number] | undefined;
     if (!at || e.kind !== 'signal' || !(road.blocks(at[0], at[2], 0) || underRail(at[0], at[2], 11) || paved(at[0] - cx0, at[2] - cz0, 0.3))) return d;
@@ -199,6 +212,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
   const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : [], (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 1) && !paved(x, z, 0.75));
+  yield 'palms placed';
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
