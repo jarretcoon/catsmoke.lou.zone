@@ -15,12 +15,13 @@ import type { District, MeshPart } from './roadGen.ts';
 import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { signalState, STAGES, type Stage } from './signalTime.ts';
+import { addGroundDetail } from './groundDetail.ts';
 
 /** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD), in metres. */
 const CYCLE_M = 12.192;
 const DASH_M = 3.048;
 const LINE_W = 0.125; // a 5 in line
-const PX_M = 10; // texture pixels per metre
+const PX_M = 20; // texture pixels per metre
 const CYCLE_PX = Math.round(CYCLE_M * PX_M);
 
 const WHITE = '#e9e7df';
@@ -104,16 +105,16 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
   const seed = seedOf(name);
   const img = g.createImageData(w, h);
   for (let y = 0; y < h; y++) {
-    // asphalt: dark grey with a coarse and a fine grain, and a faint wheel-path polish in the lanes
+    // asphalt: dark grey with a fine grain and a faint wheel-path polish in the lanes; stones, cracks, patches and oil are the shader's (groundDetail.ts)
     const o = (y / h) * 2 * half - half;
     const lane = Math.abs(((o % C.LANE_M) + C.LANE_M) % C.LANE_M - C.LANE_M / 2);
     const polish = lane < 0.9 ? 6 : 0;
     for (let x = 0; x < w; x++) {
-      const v = 54 + polish + (grain(seed, x, y) - 0.5) * 16 + (grain(seed ^ 0x55, x >> 2, y >> 2) - 0.5) * 8;
+      const v = 80 + polish + (y < 3 || y > h - 4 ? 0 : grain(seed, x, y) - 0.5) * 10;
       const i = (y * w + x) * 4;
-      img.data[i] = v;
-      img.data[i + 1] = v;
-      img.data[i + 2] = v + 2;
+      img.data[i] = v + 1;
+      img.data[i + 1] = v - 1;
+      img.data[i + 2] = v - 6; // (a clear sky lights it blue)
       img.data[i + 3] = 255;
     }
   }
@@ -128,8 +129,8 @@ function paintRoad(canvas: HTMLCanvasElement, name: string, k: RoadKey): void {
 }
 
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
-  shoulder: { color: 0x4d4d50, rough: 0.95 },
-  corner: { color: 0x37373a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
+  shoulder: { color: 0x565550, rough: 0.95 },
+  corner: { color: 0x51504a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
   sidewalk: { color: 0xaba79e, rough: 0.92 }, // weathered concrete: 0xd0ccc3 burned out to white in the afternoon sun
   curb: { color: 0xbcb8ae, rough: 0.9 },
   median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
@@ -176,7 +177,44 @@ function paintGravel(canvas: HTMLCanvasElement): void {
   }
 }
 
-/** A kit that makes every texture and material through the district's resource scope, so unload frees them. */
+/** A sidewalk's concrete as a picture: SLABS slabs of 5 ft each way, each its own shade, a tooled joint round every one. */
+const SLAB_M = 1.524;
+const SLABS = 4;
+
+function paintSlabs(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const px = canvas.width / SLABS;
+  for (let j = 0; j < SLABS; j++) {
+    for (let i = 0; i < SLABS; i++) {
+      const v = (grain(23, i, j) - 0.5) * 16;
+      g.fillStyle = `rgb(${Math.round(173 + v)}, ${Math.round(169 + v)}, ${Math.round(160 + v)})`;
+      g.fillRect(i * px, j * px, px, px);
+    }
+  }
+  g.fillStyle = '#7d796f';
+  for (let i = 0; i < SLABS; i++) {
+    g.fillRect(i * px, 0, 1, canvas.height);
+    g.fillRect(0, i * px, canvas.width, 1);
+  }
+}
+
+/** Every road picture is the same wherever it is laid: painted once, kept for all districts. */
+const pictures = new Map<string, THREE.CanvasTexture>();
+function picture(res: ResourceScope, name: string, w: number, h: number, paint: (c: HTMLCanvasElement) => void): THREE.CanvasTexture {
+  const hit = pictures.get(name);
+  if (hit) return hit;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  paint(canvas);
+  const tex = res.shared(new THREE.CanvasTexture(canvas));
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  pictures.set(name, tex);
+  return tex;
+}
+
+/** A kit that makes every material through the district's resource scope, so unload frees them. The pictures are shared by all districts. */
 export function createRoadKit(res: ResourceScope): RoadKit {
   const made = new Map<string, THREE.Material>();
   return {
@@ -187,30 +225,29 @@ export function createRoadKit(res: ResourceScope): RoadKit {
       const k = parseRoadKey(name);
       if (k) {
         const half = halfCover(k.lanes);
-        const canvas = res.canvas(CYCLE_PX, Math.round(2 * half * PX_M));
-        paintRoad(canvas, name, k);
-        const tex = res.texture(new THREE.CanvasTexture(canvas));
-        tex.colorSpace = THREE.SRGBColorSpace;
+        const tex = picture(res, name, CYCLE_PX, Math.round(2 * half * PX_M), (c) => paintRoad(c, name, k));
         tex.flipY = false;
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.anisotropy = 8;
         tex.generateMipmaps = true;
         tex.minFilter = THREE.LinearMipmapLinearFilter;
         // u = arc metres: one image is one dash cycle; v = offset metres from the centreline: the image spans [-half, half]
         tex.repeat.set(1 / CYCLE_M, 1 / (2 * half));
         tex.offset.set(0, 0.5);
         tex.updateMatrix();
-        m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 });
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0 }), { kind: 'asphalt', wear: 0.9, road: { lane: C.LANE_M, cover: 2 * half, edge: (k.lanes * C.LANE_M) / 2 } });
       } else if (name === 'median') {
-        const canvas = res.canvas(128, 128);
-        paintGravel(canvas);
-        const tex = res.texture(new THREE.CanvasTexture(canvas));
-        tex.colorSpace = THREE.SRGBColorSpace;
+        const tex = picture(res, name, 128, 128, paintGravel);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.anisotropy = 8;
         tex.repeat.set(1 / GRAVEL_M, 1 / GRAVEL_M); // u and v are metres
         m = new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.median.rough });
+      } else if (name === 'sidewalk') {
+        const tex = picture(res, name, 512, 512, paintSlabs);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1 / (SLABS * SLAB_M), 1 / (SLABS * SLAB_M)); // u and v are metres
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.sidewalk.rough }), { kind: 'concrete', wear: 0.8 });
+      } else if (name === 'shoulder' || name === 'corner') {
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ color: FLAT[name].color, roughness: FLAT[name].rough }), { kind: 'asphalt', wear: 0.9 });
       } else {
         const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
         m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
@@ -267,10 +304,63 @@ export function foldCorners(byMaterial: Map<string, MeshPart[]>): void {
   byMaterial.delete('corner');
 }
 
+/** How far a stretch of road runs on past its own ends, metres. */
+const LAP_M = 0.3;
+
+/**
+ * A stretch of road (one way of the map) with both ends run on a little, into the stretch it meets. Ended on the same line, two stretches of
+ * different width or height let the sand through in a pale thread across the lanes. What is drawn only: walks, lanes and solids keep the plan.
+ */
+export function lapEnds(p: MeshPart): MeshPart {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let i = 0; i < p.uvs.length; i += 2) {
+    lo = Math.min(lo, p.uvs[i]);
+    hi = Math.max(hi, p.uvs[i]);
+  }
+  if (!(hi - lo > 1)) return p;
+  // the middle of the row of points at `u`, and of the row next to it further in
+  const middle = (u: number): [number, number] => {
+    let x = 0;
+    let z = 0;
+    let n = 0;
+    for (let i = 0; i < p.uvs.length; i += 2) {
+      if (Math.abs(p.uvs[i] - u) > 0.001) continue;
+      x += p.positions[i * 1.5];
+      z += p.positions[i * 1.5 + 2];
+      n++;
+    }
+    return [x / n, z / n];
+  };
+  let after = hi;
+  let before = lo;
+  for (let i = 0; i < p.uvs.length; i += 2) {
+    const u = p.uvs[i];
+    if (u > lo + 0.5 && u < after) after = u;
+    if (u < hi - 0.5 && u > before) before = u;
+  }
+  const positions = p.positions.slice();
+  const uvs = p.uvs.slice();
+  for (const [end, inner] of [[lo, after], [hi, before]]) {
+    const [ex, ez] = middle(end);
+    const [ix, iz] = middle(inner);
+    const len = Math.hypot(ex - ix, ez - iz);
+    if (len < 0.1) continue;
+    for (let i = 0; i < p.uvs.length; i += 2) {
+      if (Math.abs(p.uvs[i] - end) > 0.001) continue;
+      positions[i * 1.5] += ((ex - ix) / len) * LAP_M;
+      positions[i * 1.5 + 2] += ((ez - iz) / len) * LAP_M;
+      uvs[i] += Math.sign(end - inner) * LAP_M;
+    }
+  }
+  return { ...p, positions, uvs };
+}
+
 /** One mesh per material name: the district's road, kerb, sidewalk, poles and signals. Geometry is district-local (the group sits at the origin). */
 export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE.Mesh[] {
   const byMaterial = new Map<string, MeshPart[]>();
-  for (const p of d.parts) {
+  for (const made of d.parts) {
+    const p = made.material.startsWith('road/') ? lapEnds(made) : made;
     const list = byMaterial.get(p.material);
     if (list) list.push(p);
     else byMaterial.set(p.material, [p]);

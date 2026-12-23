@@ -120,6 +120,11 @@ export interface GroundOptions {
   wear?: number;
   /** World x of each lane's centre (asphalt, up to 6): the wheel tracks and the oil line between them are worn into the lane. */
   lanes?: number[];
+  /**
+   * The same wear for a road that bends (roadKit.ts): its picture's v runs across the road, so the lanes are found from that, not from world x.
+   * Lane width, the width the whole picture covers and the lanes' outer edge from the middle, all in metres.
+   */
+  road?: { lane: number; cover: number; edge: number };
 }
 
 const PARS = /* glsl */ `
@@ -130,6 +135,7 @@ uniform float uGdKind, uGdSlab, uGdWear;
 uniform vec3 uGdOrigin;
 uniform float uGdLanes[6];
 uniform float uGdLaneN;
+uniform vec3 uGdRoad;
 float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 gdHash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 vec3 gdPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDirection) {
@@ -196,6 +202,16 @@ const COLOR = /* glsl */ `
       tracks = max(tracks, smoothstep(0.42, 0.06, abs(a - 0.85)));
       drip = max(drip, smoothstep(0.14, 0.0, a));
     }
+#ifdef USE_MAP
+    if (uGdRoad.x > 0.0) {
+      float across = (vMapUv.y - 0.5) * uGdRoad.y;
+      if (abs(across) < uGdRoad.z) {
+        float a = abs(mod(across + uGdRoad.z, uGdRoad.x) - uGdRoad.x * 0.5);
+        tracks = smoothstep(0.42, 0.06, abs(a - 0.85));
+        drip = smoothstep(0.2, 0.0, a);
+      }
+    }
+#endif
     tracks *= 0.5 + 0.5 * nB.g;
     drip *= smoothstep(0.5, 0.75, nC.g) * wear;
     gdGloss = max(gdGloss, tracks * 0.35 + drip * 0.6);
@@ -293,6 +309,7 @@ export function addGroundDetail(mat: THREE.MeshStandardMaterial, opts: GroundOpt
     uGdOrigin: { value: new THREE.Vector3(...(opts.origin ?? [0, 0, 1])) },
     uGdLanes: { value: Array.from({ length: 6 }, (_, i) => (opts.lanes ?? [])[i] ?? 0) },
     uGdLaneN: { value: Math.min(6, opts.lanes?.length ?? 0) },
+    uGdRoad: { value: new THREE.Vector3(opts.road?.lane ?? 0, opts.road?.cover ?? 0, opts.road?.edge ?? 0) },
   };
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey;
@@ -308,7 +325,7 @@ export function addGroundDetail(mat: THREE.MeshStandardMaterial, opts: GroundOpt
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-2`;
+  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-3`;
   mat.needsUpdate = true;
   return mat;
 }
