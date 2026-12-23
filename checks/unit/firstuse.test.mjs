@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { programsOf, shadowPrograms, shadowSig, useOnce } from '../../src/streaming/firstUse.ts';
+import { GpuQueue, programsOf, shadowPrograms, shadowSig, useOnce } from '../../src/streaming/firstUse.ts';
 
 const program = () => ({ asked: 0, isReady: () => true, getUniforms() { this.asked++; }, getAttributes() {} });
 function fakeRenderer() {
@@ -56,4 +56,30 @@ test('a program is asked about once', () => {
   for (const x of [...list, p]) useOnce(x);
   assert.equal(p.asked, 1);
   assert.equal(programsOf(r, [mesh]).length, 0);
+});
+
+test('the GPU queue is empty once what was queued before the first question is done, and never holds the page', async () => {
+  const made = [];
+  const gl = {
+    SYNC_GPU_COMMANDS_COMPLETE: 1, SYNC_STATUS: 2, SIGNALED: 3, lost: false, flushed: 0,
+    fenceSync() { const s = { done: false, gone: false }; made.push(s); return gl.lost ? null : s; },
+    getSyncParameter: (s) => (s.done ? 3 : 4), deleteSync(s) { s.gone = true; }, flush() { gl.flushed++; }, isContextLost: () => gl.lost,
+  };
+  const q = new GpuQueue({ getContext: () => gl });
+  assert.equal(q.done(), false);
+  assert.equal(q.done(), false);
+  assert.equal(made.length, 1, 'one marker, however often it is asked');
+  assert.equal(gl.flushed, 1, 'the marker is sent off, or it would never come back');
+  made[0].done = true;
+  assert.equal(q.done(), true);
+  assert.ok(made[0].gone);
+  assert.equal(q.done(), true, 'more questions in the same frame need no new marker');
+  assert.equal(made.length, 1);
+  await null;
+  assert.equal(q.done(), false, 'the next question is about what is queued by then');
+  q.drop();
+  assert.ok(made[1].gone);
+  gl.lost = true;
+  assert.equal(q.done(), true, 'a lost graphics context has nothing to wait for');
+  assert.equal(new GpuQueue({}).done(), true);
 });
