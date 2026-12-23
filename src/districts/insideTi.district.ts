@@ -9,7 +9,8 @@ import type { WorldBuilder } from '../world/builder';
 import { Kit } from '../world/grandInteriors';
 import { basic, mat, neonSign } from '../world/props';
 import { buildTIWalkIn } from '../world/tiInterior';
-import { alcove, doorway, hall, kickTo } from './insideNorthKit.ts';
+import { buildTiLobby } from '../world/tiLobby';
+import { doorway, hall, kickTo } from './insideNorthKit.ts';
 
 /**
  * The wooden bridge over the cove, from the Boulevard's sidewalk straight to the doors, the way people have always walked in here. (Old map numbers: the
@@ -57,8 +58,9 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     buildTIWalkIn,
     (b) => hall(b, { name: 'Treasure Island Lobby • The way in', x0: -73, x1: -63.2, z0: -377.2, z1: -370.8, h: 5, open: ['west', 'east'], floor: deck, wall: 0xe2c49a, ceiling: 0xf0dcb8 }),
     (b) => doorway(b, { side: 'east', at: -63.2, mid: -374, width: 5.6, h: 4.4, trim: 0x8a5a30, sign: { text: 'TREASURE ISLAND', w: 6, bg: '#7a2a18', fg: '#ffdf9a' } }),
-    (b) => alcove(b, { name: 'Treasure Island Casino • The palm room', side: 'north', at: -391, mid: -86, width: 6, floor: deck, wall: 0xe2c49a, ceiling: 0xf0dcb8, flowers: 0xf07a2a }),
+    // the old north door, which has no street of its own here: the front lobby with the long desk
+    buildTiLobby,
     boardwalk,
     kickTo(-13.8, -373),
-  ], { vertices: 100000, geometryMB: 8, canvasMB: 30 });
+  ], { vertices: 135000, geometryMB: 10, canvasMB: 40 });
 }

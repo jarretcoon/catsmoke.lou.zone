@@ -193,6 +193,32 @@ Object.assign(CATALOGS, {
       food('wbp-olives', 'Warm Olives', 'Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🫒'),
     ],
   },
+  // ---------------------------------------------------------------- the Fontainebleau's tall room
+  'fb-bleau-bar': {
+    title: 'Bleau Bar',
+    sub: 'Under the gold rods',
+    greeting: 'Sit anywhere. Do not bat at the crystals.',
+    bye: 'Mind the chandelier',
+    items: [
+      drink('fbb-martini', 'Midnight Martini', 'Very cold, very blue. 🍹 for 2 min.', 24, 120, {}, 'NEW'),
+      drink('fbb-gold', 'Gold Leaf Old Fashioned', 'There is real gold in it. 🍹 for 2 min.', 28, 120),
+      drink('fbb-soda', 'Yuzu Soda (no booze)', 'Sour and bright. 🍹 for 40 s.', 12, 40),
+      food('fbb-nuts', 'Warm Nuts', 'Tips ×1.15 for 2 min.', 12, 1.15, 1, 120, '🥜'),
+    ],
+  },
+  // ---------------------------------------------------------------- Treasure Island's lobby
+  'ti-pizza': {
+    title: 'The Slice Window',
+    sub: 'Pizza by the slice, from the wall',
+    greeting: 'Plain, pepperoni, or one of each?',
+    bye: 'Napkins are free',
+    items: [
+      food('tip-plain', 'Cheese Slice', 'Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🍕'),
+      food('tip-pepperoni', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('tip-knots', 'Garlic Knots', 'A little faster for 90 s.', 8, 1.1, 1.1, 90, '🧄'),
+      drink('tip-lemon', 'Lemonade (no booze)', 'Cold. 🍹 for 30 s.', 6, 30),
+    ],
+  },
   // ---------------------------------------------------------------- the hall to the Flamingo's garden
   'flamingo-gifts': {
     title: 'Flamingo Gifts',
