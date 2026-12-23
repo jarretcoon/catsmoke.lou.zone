@@ -157,6 +157,32 @@ Object.assign(CATALOGS, {
       item('pm-cap', 'Apparel', 'Leaping-Cat Cap', 'Wearable • +1 Swag', 28, { wear: 'trucker-hat' }),
     ],
   },
+  'abercrombie-blvd': {
+    title: 'Abercrombie & Fitch',
+    sub: 'BLVD • Jeans, sweaters and one very loud perfume',
+    greeting: 'Hi, welcome in. The jeans run long. On you, very long.',
+    bye: 'See you soon',
+    items: [
+      item('anf-jeans', 'Jeans', '90s Relaxed Jean', 'Lou sleeps in one leg. Collectible.', 90, { collect: true, degen: [4, 'Denim Cat'] }),
+      item('anf-sweater', 'Clothes', 'Cable Sweater', 'He made it softer. And hairier. Collectible.', 80, { collect: true }),
+      item('anf-ypb', 'Clothes', 'YPB Training Tee', 'For the gym. Sprint +15% for 2 min.', 40, { speed: 1.15, secs: 120, icon: '💪' }),
+      item('anf-fierce', 'Fragrance', 'Fierce, 50 ml', 'Tourists smell him coming. Tips ×1.15 for 3 min.', 74, { tip: 1.15, secs: 180, icon: '🧴' }),
+    ],
+  },
+  'howya-blvd': {
+    title: 'HOW YA DOUGH’N?',
+    sub: 'BLVD, up on the roof • Better with sourdough pizza',
+    greeting: 'How ya dough’n? Twelve inches or sixteen? Lou is about sixteen.',
+    bye: 'Take the box, Lou will want it',
+    items: [
+      item('hyd-og', 'Pizza', 'The OG', 'Mozzarella, basil, sauce. Tips ×1.25 for 2 min.', 18, { tip: 1.25, secs: 120, icon: '🍕' }),
+      item('hyd-hot', 'Pizza', 'Hot Mozz', 'Soppressata and hot honey. Sprint +25% for 90 s.', 20, { speed: 1.25, secs: 90, icon: '🌶️' }, 'SPICY'),
+      item('hyd-pistachio', 'Pizza', 'Pistachio', 'No sauce, a lot of nuts. Tips ×1.35 for 3 min.', 20, { tip: 1.35, secs: 180, icon: '🍕' }),
+      item('hyd-wings', 'Hot Stuff', 'Lollipop Wings', 'With a handle, for those who have hands. Tips ×1.15, sprint +10% for 2 min.', 14, { tip: 1.15, speed: 1.1, secs: 120, icon: '🍗' }),
+      item('hyd-meatballs', 'Hot Stuff', 'Meatballs', 'Lou eats two and rolls the third across the roof. Tips ×1.2 for 2 min.', 13, { tip: 1.2, secs: 120, icon: '🍝' }),
+      item('hyd-box', 'Souvenirs', 'An Empty Pizza Box', 'If it fits, he sits. Collectible.', 1, { collect: true, degen: [6, 'Boxed In'] }, 'LOU’S PICK'),
+    ],
+  },
   'pandora-blvd': {
     title: 'Pandora',
     sub: 'BLVD • Charms • Bracelets',

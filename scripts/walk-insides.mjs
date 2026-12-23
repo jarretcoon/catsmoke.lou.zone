@@ -7,6 +7,8 @@
 //       inside), and it is there to walk into afterwards. Ground floor places only.
 //   ... --street: the other half, a step of its own: on foot from the Boulevard's sidewalk to the door (`way`), then what a player sees standing in front of
 //       it (a picture, and nothing drawn may hide him or the door). A door only the test can reach is no door. --street=x,z finds a way from there and prints it.
+//   ... --sprint=50: a step of its own too: from 50 m south of the door (-50: north) with the place not loaded he runs there with Shift held, and it has to
+//       be there when he arrives.
 //
 // Fails on: a door he cannot get through, a jump (more than he can run in the time) or a step of more than 0.6 m, a game or shop that does not open or does
 // not take the click, a seat that does not take him, anything left behind when he is gone, and a different count when he comes back.
@@ -247,6 +249,7 @@ async function walk(w) {
       f();
     });
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
+  const run = []; // where he was and when, for the sprint
   const go = async (x, z, reach = 0.7) => {
     await page.evaluate(() => window.__steps?.splice(0)); // (being put somewhere is no step)
     let last = null;
@@ -264,6 +267,7 @@ async function walk(w) {
           [x, z]
         );
         for (const m of at.steps) bad(m);
+        run.push(at);
         if (Math.hypot(at.x - x, at.z - z) < reach) return true;
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
@@ -311,6 +315,35 @@ async function walk(w) {
     if (on && (await state()) !== 'loaded') bad('he is through the door and there is no inside');
     if (on) console.log(`  ${w.id}: from the start "${w.start.place}" straight to the door, ${Math.round(Math.hypot(lou[0] - x, lou[1] - z) / 0.9144)} yards, and in`);
     await shoot('0-in-from-the-start');
+  }
+  if (arg('sprint')) {
+    const start = [w.from[0], w.from[1] + Number(arg('sprint'))];
+    await put(...start);
+    await settle();
+    if ((await state()) !== 'unloaded') bad(`${await state()} before he starts to run`);
+    // round what stands in the way (columns, planters), as a player would
+    const way = (await page.evaluate(findWay, [start, w.from])) ?? [w.from];
+    run.length = 0;
+    await page.keyboard.down('ShiftLeft');
+    let there = true;
+    for (const [x, z] of [...way.slice(1, -1), w.from]) if (there) there = await go(x, z, 1);
+    // his best second: a busy machine draws few frames, and then he covers less ground by the clock than he does in the game
+    let speed = 0;
+    for (let i = 0, j = 0; j < run.length; j++) {
+      while (run[j].t - run[i].t > 1000) i++;
+      if (run[j].t - run[i].t > 500) speed = Math.max(speed, (Math.hypot(run[j].x - run[i].x, run[j].z - run[i].z) / (run[j].t - run[i].t)) * 1000);
+    }
+    if (there) there = await go(...w.path[0]);
+    const found = await state();
+    await shoot('sprint-at-the-door');
+    if (found !== 'loaded') bad(`he ran to the door and the place was ${found}`);
+    for (const [x, z] of w.path.slice(1)) if (there) there = await go(x, z);
+    await page.keyboard.up('ShiftLeft');
+    await shoot('sprint-inside');
+    if (speed < 7) bad(`that was no sprint: ${speed.toFixed(1)} m/s at best`);
+    console.log(`${w.id}: ran ${Math.abs(Number(arg('sprint')))} m at ${(speed * 2.237).toFixed(0)} mph, ${found} at the door, ${there ? 'went in' : 'did NOT get in'}`);
+    await page.close();
+    return;
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
   /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */
