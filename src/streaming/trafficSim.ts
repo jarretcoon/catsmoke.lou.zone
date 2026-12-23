@@ -187,6 +187,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const letT = new Float64Array(CAP);
   const bumpT = new Float64Array(CAP);
   const bumpV = new Float64Array(CAP);
+  const startT = new Float64Array(CAP); // standing: when its driver has seen that it can go
+  const swing = new Float64Array(CAP).fill(9); // going round something: the metres it takes to swing out
+  const brakeT = new Float64Array(CAP); // braking: how long the lights stay on at least
   const claimT = new Float64Array(CAP); // when it took the next turn, or when it may again
   const lamp: (Light | null)[] = new Array(CAP).fill(null); // the last light it came to
   const greenT = new Float64Array(CAP); // since when its light lets it go
@@ -595,7 +598,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     chainLit = chainGives = false;
     let room = Infinity;
     let past = 0;
-    const need = half[c] * 2 + 1.6;
+    let need = half[c] * 2 + 1.6;
     for (; j < end[c]; j++) {
       const g = at(c, j);
       const k = c * RING + (j & MASK);
@@ -635,6 +638,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         room -= past + g.clear;
         const others = flags[k] & INBOUND ? g.inbound - (c >= BUS0 ? 2 : 1) : g.inbound;
         room -= others * 7.2;
+        // a short piece before the next light, and nobody on it: it fits if it is no longer than the piece
+        if (r1 < 0 && others <= 0 && !chainLit) need -= 1.6;
         break;
       }
       // a light of the same green on the way through: it has to make that one too
@@ -773,11 +778,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   };
 
   // ------------------------------------------------------------ one car, one step
-  const pull = { a: 0.5, w: 0.5, top: 0.5, to: 0.5, lead: 0.5, k: ACCEL };
+  const pull = { a: 0.5, w: 0.5, top: 0.5, to: 0.5, lead: 0.5, k: ACCEL, stand: STAND };
   /** The intelligent driver model: how hard a car at `w` that wants `top` pulls or brakes (`a`, if that is less) `to` metres behind something that goes at `lead`. */
   const idm = (): void => {
     const w = pull.w;
-    const want = STAND + Math.max(0, w * HEADWAY + (w * (w - pull.lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
+    const want = pull.stand + Math.max(0, w * HEADWAY + (w * (w - pull.lead)) / (2 * Math.sqrt(ACCEL * BRAKE)));
     const r = want / Math.max(0.2, pull.to);
     const f = w / Math.max(1, pull.top);
     pull.a = Math.min(pull.a, pull.k * (1 - f * f * f * f - r * r));
@@ -799,10 +804,21 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     pull.top = top;
     pull.lead = gap.v;
     pull.to = gap.who === -2 && gap.v < 1 && !dodge[c] && offT[c] >= 1 ? gap.to - 3.2 : gap.to;
-    pull.k = c >= BUS0 ? BUS_ACCEL : ACCEL;
+    // every driver has a way of his own: how close he stops, how briskly he pulls away
+    const own = (k0 * 997) % 1;
+    const own2 = (k0 * 7919) % 1;
+    const roomy = cur.len > 30 && S[c] > hl + 9; // (its tail keeps clear of the junction behind it)
+    pull.k = c >= BUS0 ? BUS_ACCEL : ACCEL * (0.82 + own2 * 0.42);
+    pull.stand = STAND + (roomy && gap.who >= 0 ? own * 1.9 - 0.6 : gap.who === -2 && dodge[c] ? -1.4 : 0);
     pull.a = pull.k * (1 - (w / Math.max(1, top)) ** 4);
     // room to swing out is kept behind something that just stands there
     if (gap.who !== -1) idm();
+    // no harder than it takes: somebody who comes in close ahead at the same speed is let go, not braked for with all four wheels
+    if (gap.who >= 0 && pull.a < -3.5) {
+      const over = Math.max(0, w - gap.v);
+      pull.a = Math.max(pull.a, -Math.max(3.5, (over * over) / (1.4 * Math.max(0.3, gap.to - 0.8))));
+    }
+    pull.stand = STAND;
     pull.lead = 0;
     let a = pull.a;
     // slower stretches ahead
@@ -882,11 +898,12 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
           if (w < 1 && stop < 4) {
             wait[c] += dt;
             // (those already on their way when it asked still drive over the place it wants: that is no reason to give up its turn)
-            if (claims[c] && ((!chainRoom && sim.now > claimT[c] + 4) || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
+            if (claims[c] && ((!chainRoom && stuck[c] < 40 && sim.now > claimT[c] + 4) || sim.now > claimT[c] + (stuck[c] > 60 ? 17 : 8))) {
               unclaim(c);
               claimT[c] = sim.now + 5;
             }
-            if (blocked === 1 && chainRoom && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 60 ? 1 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
+            // (a bus needs a gap twice as long as the cars that keep filling it: after a while it asks for the way before there is room)
+            if ((blocked === 1 && chainRoom || stuck[c] >= 40 && !chainLit) && !claims[c] && sim.now > claimT[c] && (chainLit ? (chainGives ? sim.now - greenT[c] > (stuck[c] >= 60 ? 1 : (lamp[c]?.stage ?? 0) % 2 ? 5 : stuck[c] < 45 ? 16 : 11) : wait[c] > 4) : wait[c] > 9)) {
               let other = false;
               for (let j = i; j <= chainEnd && !other; j++) {
                 const q = at(c, j);
@@ -941,7 +958,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       idm();
     }
     if (wall < far + 30) {
-      pull.to = Math.max(0.05, wall + STAND - 0.5);
+      pull.to = Math.max(0.05, wall + STAND - 0.5 - (red && roomy ? own * 1.1 : 0));
       idm();
     }
     // somebody on foot
@@ -961,6 +978,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     a = pull.a;
     if (sim.now < panicT[c]) a = Math.min(a, -7.5);
     a = Math.max(-HARD, a);
+    // a moment before the foot is off the brake
+    if (w > 0.05 || a < 0.15) startT[c] = sim.now + 0.1 + own2 * 0.7;
+    else if (sim.now < startT[c] && !push) a = 0;
 
     // ---- moving over
     const change = offT[c] < 1;
@@ -998,7 +1018,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
             moveOver(c, dir);
             cur = seg0(c);
             break;
-          }
+          } else if (sideSeg && tootT[c] > 4) letIn(); // somebody there lets him in
       } else if ((slow || (onYellow && lead >= 0)) && w > 1.5 && gap.to > 8 + Math.max(0, w - gap.v) * 1.6) {
         let bestRoom = Math.min(gap.to, 90) + 12;
         let bestDir: -1 | 1 | 0 = 0;
@@ -1031,6 +1051,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         const to = Math.abs(left) <= Math.abs(right) ? left : right;
         if (Math.abs(to) < 4.6 && clearAt(c, gap.to + hl + 4, to)) {
           dodge[c] = to || 0.01;
+          // from right behind it he turns the wheel all the way
+          swing[c] = Math.max(4, Math.min(9, gap.to - 0.9));
           offFrom[c] = off[c];
           offT[c] = 0;
         }
@@ -1078,12 +1100,16 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (go < nv * dt - 1e-9) nv = go / dt;
     acc[c] = (nv - w) / dt;
     v[c] = nv;
-    brake[c] = nv < 0.25 || a < -0.9 ? 1 : a > -0.35 ? 0 : brake[c];
+    // the foot stays on the brake as it rolls to a stop, and does not flutter on and off
+    if (nv < 0.25 || a < -0.9) {
+      brake[c] = 1;
+      brakeT[c] = sim.now + 0.5;
+    } else if (nv < 2.5 ? a > 0.15 : a > -0.35 && sim.now > brakeT[c]) brake[c] = 0;
     S[c] += go;
     stuck[c] = nv < 0.2 ? stuck[c] + dt : 0;
     if (offT[c] < 1) {
       // sideways only as it rolls
-      const run = dodge[c] || !on[c + CAP] ? 9 : Math.max(9, nv * 2.4);
+      const run = dodge[c] ? swing[c] : Math.max(9, nv * 2.4); // (the same to the very end, or it snaps straight at the last foot)
       offT[c] = Math.min(1, offT[c] + go / run);
       const f = offT[c] * offT[c] * (3 - 2 * offT[c]);
       off[c] = offFrom[c] + (dodge[c] - offFrom[c]) * f;
@@ -1270,10 +1296,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     return best;
   };
   /** Whoever comes up behind the place beside car `c` slows down for it; and `c` does not drive past its last chance, for 20 seconds. */
-  const askIn = (c: number): void => {
+  /** The first car behind the place in the lane beside (`sideSeg`, `side.s`) holds back. */
+  const letIn = (): void => {
     let b = -1;
     for (let o = sideSeg!.rear; o >= 0 && S[o] + halfOf(o) * 0.3 < side.s; o = ahead[o]) b = o;
     if (b >= 0 && b < CAP && side.s - S[b] < 22) letT[b] = sim.now + 0.3;
+  };
+  const askIn = (c: number): void => {
+    letIn();
     if (hung[c] < 20) hangT[c] = sim.now + 0.3;
   };
   const over = { s: 0.5 };
@@ -1455,7 +1485,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     offT[c] = 1;
     brake[c] = goes[c] = 0;
     blink[c] = 0;
-    honkT[c] = panicT[c] = bumpT[c] = greenT[c] = claimT[c] = -1;
+    honkT[c] = panicT[c] = bumpT[c] = greenT[c] = claimT[c] = startT[c] = brakeT[c] = -1;
     laneT[c] = sim.now + 1 + rnd(c) * 6;
     claims[c] = 0;
     insert(c, g, s);
@@ -1619,7 +1649,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       out.y = (fy + py) / 2;
       out.pitch = Math.atan2(fy - py, l);
       if (offT[c] < 1) {
-        const run = dodge[c] || !on[c + CAP] ? 9 : Math.max(9, v[c] * 2.4);
+        const run = dodge[c] ? swing[c] : Math.max(9, v[c] * 2.4);
         yaw -= Math.atan(((dodge[c] - offFrom[c]) * 6 * offT[c] * (1 - offT[c])) / run);
       }
       out.yaw = yaw;
