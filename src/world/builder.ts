@@ -18,6 +18,8 @@ export interface PlatformBox {
   isWall?: boolean;
   /** A bridge approach or deck slab: cars drive up it rather than into it. */
   ramp?: boolean;
+  /** A thin fence along this line, [x0, z0, x1, z1]: nothing steps over it, however fast (fences.ts). */
+  line?: readonly [number, number, number, number];
 }
 
 export type GameType = 'slots' | 'roulette' | 'blackjack' | 'craps';

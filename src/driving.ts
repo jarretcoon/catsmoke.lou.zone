@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
+import { crossesFence } from './world/fences';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
 import { wadeCar } from './world/garageFlood';
@@ -217,6 +218,7 @@ export class PlayerDriving {
     this.fwd.set(Math.sin(d.heading), 0, Math.cos(d.heading));
     this.velocity.set(d.vx, 0, d.vz);
     const p = car.mesh.position;
+    const [fromX, fromZ, fromYaw] = [p.x, p.z, car.mesh.rotation.y];
     p.addScaledVector(this.velocity, dt);
     car.speed = Math.abs(d.forward);
     this.impact = 0;
@@ -284,6 +286,22 @@ export class PlayerDriving {
     if (!REAL) {
       p.x = THREE.MathUtils.clamp(p.x, DRIVE_WEST, DRIVE_EAST);
       p.z = THREE.MathUtils.clamp(p.z, STRIP.north + 4, STRIP.south - 4);
+    }
+    // A thin fence: fast enough, the car would be across it before a push-out saw it, so each probe's step is held against its line.
+    const through = probes.some((off) =>
+      crossesFence(colliders, fromX + Math.sin(fromYaw) * off, fromZ + Math.cos(fromYaw) * off, p.x + Math.sin(d.heading) * off, p.z + Math.cos(d.heading) * off, p.y),
+    );
+    if (through) {
+      this.impact = Math.max(this.impact, Math.hypot(d.vx, d.vz));
+      p.x = fromX;
+      p.z = fromZ;
+      d.heading = fromYaw;
+      d.yawRate = 0;
+      d.spin = 0;
+      d.vx = 0;
+      d.vz = 0;
+      this.fwd.set(Math.sin(fromYaw), 0, Math.cos(fromYaw));
+      if (this.impact > 5) crashed = true;
     }
     this.velocity.set(d.vx, 0, d.vz);
 

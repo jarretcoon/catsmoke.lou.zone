@@ -94,6 +94,7 @@ import { wadeCurrent, wadeFactor } from './world/garageFlood';
 import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutputPass, softShadowFilter } from './graphicsTiers';
 import { setTextureDetail } from './world/textures';
 import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
+import { crossesFence } from './world/fences';
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
@@ -1775,7 +1776,11 @@ function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
 }
 
 function exitCar(): void {
+  const { x, z } = driving.car!.mesh.position;
   driving.exit(tmpV);
+  // beside a fence, the door he would step out of may be on its far side: he takes the other one
+  if (crossesFence(world.colliders, x, z, tmpV.x, tmpV.z, tmpV.y)) tmpV.set(2 * x - tmpV.x, tmpV.y, 2 * z - tmpV.z);
+  if (crossesFence(world.colliders, x, z, tmpV.x, tmpV.z, tmpV.y)) tmpV.set(x, tmpV.y, z);
   catHolder.position.copy(tmpV);
   catVelocity.set(0, 0, 0);
   sfx.stopEngine();

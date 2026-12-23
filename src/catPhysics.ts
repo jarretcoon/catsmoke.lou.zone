@@ -1,4 +1,5 @@
 import type { PlatformBox } from './world/builder';
+import { crossesFence } from './world/fences.ts';
 
 /**
  * How Lou moves through the world's boxes: the one place the walls, steps, floors and ceilings are worked out.
@@ -37,6 +38,7 @@ const overlapsXZ = (x: number, z: number, r: number, b: PlatformBox) => x + r > 
  */
 export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly PlatformBox[], ground?: (x: number, z: number) => number): number {
   const radius = CAT_RADIUS;
+  const [fromX, fromZ] = [pos.x, pos.z];
   pos.x += vel.x * dt;
   for (const box of cols) {
     if (pos.y + CAT_HEAD <= box.minY || box.minY > pos.y + 3) continue;
@@ -60,6 +62,13 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
         vel.z = 0;
       }
     }
+  }
+  // a throw fast enough to clear a thin fence's box in one step is stopped at the fence's line
+  if (crossesFence(cols, fromX, fromZ, pos.x, pos.z, pos.y)) {
+    pos.x = fromX;
+    pos.z = fromZ;
+    vel.x = 0;
+    vel.z = 0;
   }
   const gy = ground ? ground(pos.x, pos.z) : undefined;
   let floorY = gy ?? 0;
