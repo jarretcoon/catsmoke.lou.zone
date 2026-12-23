@@ -11,6 +11,8 @@ import type { LaneIndex, LaneSeg } from '../world/laneBoxes.ts';
 
 /** Triangles worked on between two yields: a few milliseconds of them. */
 const BATCH = 3000;
+/** What a triangle in a lane counts for in a batch: it is looked at corner by corner, the others only passed. */
+const IN_LANE = 20;
 /** A building, for the lining: solid from the ground to at least this. */
 const TALL = 3;
 /** How far along a lane from where a wall was cut its lining begins, so a wall met at a slant leaves no gap beside the way in. */
@@ -220,10 +222,15 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
     },
   };
   const hit = new Map<number, LaneSeg[]>();
+  let work = 0;
   for (let t = 0; t < count; t++) {
-    if (t % BATCH === BATCH - 1) yield 'lane openings';
+    if (++work >= BATCH) {
+      work = 0;
+      yield 'lane openings';
+    }
     const [x0, x1, z0, z1] = tris.plan(t);
     if (!index.touches(x0, x1, z0, z1)) continue;
+    work += IN_LANE;
     const tri = tris.at(t);
     const corners = whole(tri);
     const near = reached(index, tri).filter((s) => !apart(corners, planes(s)));
@@ -252,7 +259,7 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
   for (const group of groups) {
     const start = written;
     for (let t = group.start / 3; t < Math.min(total, group.start + group.count) / 3 && t < count; t++) {
-      if (++done % BATCH === 0) yield 'lane openings';
+      if (++done % 1000 === 0) yield 'lane openings';
       if (out.has(t)) continue;
       const segs = small.has(t) ? undefined : hit.get(t);
       if (!segs) {
@@ -284,7 +291,8 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
     const a = sources[n];
     const Type = (a as THREE.BufferAttribute).array.constructor as Float32ArrayConstructor;
     const attribute = new THREE.BufferAttribute(new Type(made[n].length), a.itemSize, a.normalized);
-    for (let i = 0; i < made[n].length; i++) attribute.setComponent(Math.floor(i / a.itemSize), i % a.itemSize, made[n][i]);
+    if (!a.normalized) attribute.array.set(made[n]);
+    else for (let i = 0; i < made[n].length; i++) attribute.setComponent(Math.floor(i / a.itemSize), i % a.itemSize, made[n][i]);
     next.setAttribute(names[n], attribute);
   }
   next.computeBoundingSphere();
@@ -311,7 +319,7 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
   };
   let walked = 0;
   for (const [lane, stretches] of lanes) {
-    if (++walked % 8 === 0) yield 'lane openings';
+    if (++walked % 3 === 0) yield 'lane openings';
     const list = cuts.get(lane) ?? [];
     const segs = stretches.sort((p, q) => p.at - q.at);
     // a lane that begins or ends under a building is through its wall there already

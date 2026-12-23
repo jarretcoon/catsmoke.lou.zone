@@ -1,5 +1,6 @@
 // The true-size Strip road tiles and the part of the map each one reads (stripRoads.district.ts). Plain data, so checks/unit can walk every tile.
 import type { Chunk } from '../world/roadGen.ts';
+import { boxOf } from './ringBox.ts';
 
 /** Three columns (west of the resorts' Boulevard frontage, the Boulevard with S1's width, east to Koval Lane and past it). */
 export const STRIP_X = [-1200, -460, 440, 1300] as const;
@@ -47,10 +48,25 @@ const below = (w: Chunk['ways'][number]) => w.tags.tunnel === 'yes' || w.tags.tu
 /** The part of the chunks within reach of a tile. The road generator's cost grows with the square of what it is given: all of the south data was
  *  seconds a tile (a freeze each time one streamed in), this is tens of milliseconds, with the same roads out. */
 export function localChunks(tile: StripTile, sets: Chunk[]): Chunk[] {
+  // one tile asks for its part several times over while it is built: the last few are kept
+  const had = lately.find((p) => p.sets === sets && p.x0 === tile.x0 && p.x1 === tile.x1 && p.z0 === tile.z0 && p.z1 === tile.z1);
+  if (had) return had.chunks;
+  const chunks = partOf(tile, sets);
+  lately.unshift({ sets, x0: tile.x0, x1: tile.x1, z0: tile.z0, z1: tile.z1, chunks });
+  lately.length = Math.min(lately.length, 4);
+  return chunks;
+}
+
+const lately: { sets: Chunk[]; x0: number; x1: number; z0: number; z1: number; chunks: Chunk[] }[] = [];
+
+function partOf(tile: StripTile, sets: Chunk[]): Chunk[] {
   const x0 = tile.x0 - REACH;
   const x1 = tile.x1 + REACH;
   const z0 = tile.z0 - REACH;
   const z1 = tile.z1 + REACH;
-  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => pts.some(([x]) => x >= x0) && pts.some(([x]) => x <= x1) && pts.some(([, z]) => z >= z0) && pts.some(([, z]) => z <= z1);
+  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => {
+    const [a, b, c, d] = boxOf(pts);
+    return b >= x0 && a <= x1 && d >= z0 && c <= z1;
+  };
   return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !below(w) && reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
 }

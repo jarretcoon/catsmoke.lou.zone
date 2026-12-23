@@ -134,6 +134,6 @@ test('nor on the south districts, where no crossing is painted', () => {
 });
 
 test('the road districts put their walkers through this rule', () => {
-  for (const [file, call] of [['stripRoads', /const steered = steerClear\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(paths\.walkways, paths\.lanes\)/], ['s2TownSquare', /offLanes\(paths\.walkways, paths\.lanes\)/]])
+  for (const [file, call] of [['stripRoads', /const steered = yield\* steerSteps\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(paths\.walkways, paths\.lanes\)/], ['s2TownSquare', /offLanes\(paths\.walkways, paths\.lanes\)/]])
     assert.match(fs.readFileSync(`src/districts/${file}.district.ts`, 'utf8'), call);
 });

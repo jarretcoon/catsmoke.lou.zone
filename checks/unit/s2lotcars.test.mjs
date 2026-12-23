@@ -126,7 +126,7 @@ test('S2-W6 the choosing half is pure, the building half uses the car kit (no ne
   const planter = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2LotCars.ts'), 'utf8');
   assert.match(planter, /getCarGeos\(\)/, 'the Strip\'s own car kit');
   const district = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2TownSquare.district.ts'), 'utf8');
-  assert.match(district, /plantLotCars\(b, lotCarsIn\(/, 'the district plants them');
+  assert.match(district, /const lotCars = lotCarsIn\([\s\S]*plantLotCars\(b, lotCars\)/, 'the district plants them');
   assert.match(district, /islandKeepouts\(lotTrees\)/, 'and keeps them off the tree islands');
 });
 

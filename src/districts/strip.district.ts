@@ -199,9 +199,11 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
   const fronted: Fronted[] = [];
+  let raised = 0;
   for (const a of d.plan.generic) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
+    if (++raised % 12 === 0) yield 'buildings';
     const rnd = rng(hash32(a.id));
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
@@ -270,6 +272,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     else if (a.k === 'water') for (const p of a.polys) wet.push(p.o);
   }
   const [inWall, inWater] = [ringsAt(walls), ringsAt(wet)];
+  yield 'planting';
   const clear = (x: number, z: number): boolean => !inWall(x, z) && !inWater(x, z);
   const mg = new Merger();
   // (north of Harmon the Boulevard bends east, so the row stops there)
@@ -283,8 +286,10 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     b.collider(x - ox - 0.3, x - ox + 0.3, z - oz - 0.3, z - oz + 0.3, 0, h, true);
   }
   adopt(b, mg.flush(b));
+  yield 'planting';
   const trees: Tree[] = [];
   for (const c of d.areas) {
+    yield 'planting';
     for (const [wx, wz, kind, height] of c.trees ?? []) {
       // S1 plants its own box, but not the resort part of it
       if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3) || underRail(wx, wz, 12, 1) || road.paved(wx, wz, 0.75)) continue;
@@ -293,6 +298,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
     }
   }
+  yield 'trees placed';
   plantTrees(b, trees);
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);

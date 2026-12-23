@@ -17,7 +17,7 @@ import { plantLife } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
-import { atResortFronts, plantSolids, offLanes, steerClear } from '../world/resortFronts.ts';
+import { atResortFronts, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
 import { DECK, ROOF_ROUNDS } from './heroBlvdPlan.ts';
@@ -31,7 +31,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { clipAcross, curbSpots, roadGrid } from './stripClip.ts';
+import { clipSteps, curbSpots, roadGrid } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
 import { movePosts, nearestSpot } from './verge.ts';
@@ -48,6 +48,7 @@ import { underRail } from '../realMap/railLines.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
+import { netOf } from '../world/roadgen/build.ts';
 
 /** A post's middle stays this far from the pavement (half its width and a curb's), and a palm's this far (it needs soil). */
 const POST_ROOM = 0.3;
@@ -104,6 +105,8 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
   const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
+  netOf([{ id: 'south', chunks: localChunks(tile, sets) }]); // (kept: the lanes, the plan and the paving all start from it)
+  yield 'road network';
   const life = lifeOf(tile, sets);
   yield 'road lanes'; // (each job here is 20 to 100 ms: a build step runs without a break, so they take one each)
   // a lane of the tile next door comes right up to the border, so what stands here is checked against the shared lanes too (laneClear.ts)
@@ -122,7 +125,9 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   // a lamp post with no legal spot where the generator stood it moves to the nearest walk or median, clear of the footbridges
   const stands = (x: number, z: number): boolean => !blocked(x + cx, z + cz) && !paved(x, z, POST_ROOM) && !nearDeck(x + cx, z + cz) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
   const raised = roadGrid(asMade, (m) => m === 'median' || m === 'sidewalk');
+  yield 'road ground';
   const generated = movePosts(asMade, { x: cx, z: cz }, stands, raised);
+  yield 'posts moved';
   // a signal mast was walked back by the generator; one that still has nowhere to stand is left out
   for (const e of generated.entities) {
     const at = e.at as [number, number, number] | undefined;
@@ -138,6 +143,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
   const near = localChunks(tile, sets);
   const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && (blocked(s.x + cx, s.z + cz) || paved(s.x, s.z, POST_ROOM)) ? { ...s, post: false } : s));
+  yield 'curb posts';
   // a curb lamp stands a step behind its post, which may be on the next road: then it moves like the others
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
   const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
@@ -147,7 +153,7 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   yield 'roads';
 
   const kit = createRoadKit(b.res);
-  const drawn = clipAcross(roads);
+  const drawn = yield* clipSteps(roads);
   yield 'road clip';
   // stripStreet draws the lamps
   for (const m of roadMeshes({ ...drawn, parts: drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
@@ -204,9 +210,12 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
   const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
   yield 'junction paint';
   const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
-  const [signs, shrubs, posted] = [blades(roads, near, cx, cz), medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H)), lamps(roads, cx, cz)];
+  yield 'side crossings';
+  const signs = blades(roads, near, cx, cz);
+  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H));
+  const posted = lamps(roads, cx, cz);
   yield 'street plan';
-  plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);
+  yield* plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);
   yield 'street';
 
   plantStops(b, stops);
@@ -233,7 +242,8 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
     .map((r, i) => ({ ...r, id: `${tile.id}/round#${i}`, kind: 'plaza' as const, points: [...r.points], flow: 0 as const }))
     .filter(({ points: [x, z] }) => x >= tile.x0 && x < tile.x1 && z >= tile.z0 && z < tile.z1);
   const over = crossingWalks(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, (x, z) => R.y(x, z) + CURB_H);
-  const steered = steerClear([...life.walkways, ...over], solids, life.lanes);
+  yield 'walks over';
+  const steered = yield* steerSteps([...life.walkways, ...over], solids, life.lanes);
   yield 'walks steered';
   const walkways = offLanes(steered, life.lanes, crossings);
   yield 'walks';

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
 import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
+import { warmFonts } from './realMap/warmFonts';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
@@ -17,6 +18,7 @@ import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
+import { DEFAULT_LOADER } from './streaming/loader';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
@@ -222,6 +224,8 @@ if (loaderCore) {
   const at = (import.meta.env.DEV || import.meta.env.MODE === 'check' ? parseCoreAt(location.search) : null) ?? start; // `?coreat=x,z`: check and dev builds only
   const focus = new THREE.Vector3(at.x, 0, at.z);
   farRing?.prime(at.x, at.z); // the skyline around the start, not around wherever the camera is before Lou's pose is set
+  // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
+  if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
   coreReport = await runCoreFirst({
     at,
     registry: world.streaming.registry,
@@ -237,6 +241,7 @@ if (loaderCore) {
     now: () => performance.now(),
     mark: (name) => performance.mark(name),
   });
+  if (onRealMap) world.streaming.loader.setBudget({ budgetMs: DEFAULT_LOADER.budgetMs, stepsPerUpdate: DEFAULT_LOADER.stepsPerUpdate });
   console.info(`Loader: core ${coreReport.core.map((r) => `${r.id} (${Math.round(r.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(coreReport.coreMs)} ms${coreReport.skylineMs === null ? '' : `, skyline ${farRing?.stats.cells ?? 0} cells in ${Math.round(coreReport.skylineMs)} ms`}${coreReport.timedOut ? ' (timed out)' : ''}${coreReport.failed ? `; failed: ${coreReport.failed}` : ''}`);
 }
 // Loader step 3: on a desktop the opening view's shaders start compiling here, while the rest of the setup goes on (loading.ts warmEarly; nothing else changes).
@@ -3395,6 +3400,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
+if (isRealMap(location.search) && deviceClass() === 'desktop') warmFonts(); // (the signs of the new map are lettered while Lou drives)
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({

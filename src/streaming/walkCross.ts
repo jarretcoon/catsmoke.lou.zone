@@ -56,6 +56,8 @@ function crossed(w: { points: ReadonlyArray<number>; width: number; y?: number }
         const bz = g.pts[2 * j + 1];
         const vx = g.pts[2 * j + 2] - bx;
         const vz = g.pts[2 * j + 3] - bz;
+        // this piece of the lane is nowhere near: nearly always
+        if (Math.max(bx, bx + vx) < x0 - 0.01 || Math.min(bx, bx + vx) > x1 + 0.01 || Math.max(bz, bz + vz) < z0 - 0.01 || Math.min(bz, bz + vz) > z1 + 0.01) continue;
         const l = Math.hypot(vx, vz);
         const cross = ux * vz - uz * vx;
         const sine = Math.abs(cross) / (len * l || 1);

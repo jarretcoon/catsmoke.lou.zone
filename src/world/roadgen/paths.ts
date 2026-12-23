@@ -17,8 +17,8 @@
 
 import { CURB_H, SIDEWALK_M } from './consts.ts';
 import { atT, miter } from './geom.ts';
-import { drawnLines, gather } from './build.ts';
-import { buildNet, heightsOf, isUnderground, primOf } from './network.ts';
+import { drawnLines, netOf } from './build.ts';
+import { heightsOf, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
 import type { SegSpec } from './section.ts';
 import type { BuildInput, ChunkWay, Rect, XZ } from './types.ts';
@@ -110,8 +110,7 @@ const lengthOf = (flat: number[]): number => {
 
 /** The paths of the district `input` describes (the same `sets` and `cut` as `buildDistrict`; the ground is only asked for its height). */
 export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rect }): LifePaths {
-  const { ways, feats } = gather(input.sets);
-  const net = buildNet(ways, feats);
+  const net = netOf(input.sets);
   const walkways: LifeWalkway[] = [];
   const lanes: LifeLane[] = [];
   const lines = drawnLines(net);

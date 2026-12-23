@@ -1,3 +1,4 @@
+import { allAtOnce } from './steps.ts';
 // Where people walk on the true-size Strip, and how many: thick at the resort fronts, thin between them. It takes the paths a road tile
 // works out (roadgen/paths.ts), adds the Boulevard's outer walks where the map gives none, cuts them all at the edges of each front and
 // gives each piece its density. Pure function of the paths, no clock and no random stream. Erasable TypeScript only.
@@ -125,18 +126,18 @@ const CELL_M = 16;
 
 /** Stretches `[x0, z0, x1, z1]` filed by the cells they pass, so "is one within `reach` of here" looks at a handful and not at thousands. */
 function stretches(list: number[][], reach: number): (x: number, z: number) => boolean {
-  const cells = new Map<string, number[][]>();
+  const cells = new Map<number, number[][]>();
   for (const s of list) {
     for (let i = Math.floor((Math.min(s[0], s[2]) - reach) / CELL_M); i <= Math.floor((Math.max(s[0], s[2]) + reach) / CELL_M); i++)
       for (let j = Math.floor((Math.min(s[1], s[3]) - reach) / CELL_M); j <= Math.floor((Math.max(s[1], s[3]) + reach) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = i * 65536 + j;
         const cell = cells.get(key);
         if (cell) cell.push(s);
         else cells.set(key, [s]);
       }
   }
   return (x, z) =>
-    (cells.get(`${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`) ?? []).some((s) => {
+    (cells.get(Math.floor(x / CELL_M) * 65536 + Math.floor(z / CELL_M)) ?? []).some((s) => {
       const dx = s[2] - s[0];
       const dz = s[3] - s[1];
       const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)));
@@ -266,21 +267,34 @@ const SAMPLE_M = 1;
  * The walks moved aside where something stands in them, and ended where there is no way past (a hedge across the way), so that
  * nobody walks through the planting or the street furniture. A walk with nothing in it is handed back as it came. Bridges are left.
  */
-export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): CrowdWalk[] {
-  const cells = new Map<string, Solid[]>();
-  const reach = STEER_M + 4;
-  for (const s of solids)
+export const steerClear = (walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): CrowdWalk[] => allAtOnce(steerSteps(walks, solids, lanes));
+
+/** The same, a few walks a step. */
+export function* steerSteps(walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): Generator<string, CrowdWalk[], void> {
+  const cells = new Map<number, Solid[]>();
+  // filed by every cell somebody in it could touch them from, and no further
+  const widest = walks.reduce((m, w) => Math.max(m, w.width - 2 * EDGE_M), NARROW_M) / 2 + BODY_M;
+  for (const s of solids) {
+    const reach = s.r + widest;
     for (let i = Math.floor((s.x - reach) / CELL_M); i <= Math.floor((s.x + reach) / CELL_M); i++)
       for (let j = Math.floor((s.z - reach) / CELL_M); j <= Math.floor((s.z + reach) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = i * 65536 + j;
         const cell = cells.get(key);
         if (cell) cell.push(s);
         else cells.set(key, [s]);
       }
-  const near = (x: number, z: number): readonly Solid[] => cells.get(`${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`) ?? [];
+  }
+  const none: readonly Solid[] = [];
+  const near = (x: number, z: number): readonly Solid[] => cells.get(Math.floor(x / CELL_M) * 65536 + Math.floor(z / CELL_M)) ?? none;
   const onLane = stretches(lanes.flatMap((l) => stretchesOf(l.points)), LANE_M);
   const out: CrowdWalk[] = [];
+  yield 'walks steered';
+  let work = 0;
   for (const w of walks) {
+    if (work > 150) {
+      work = 0;
+      yield 'walks steered';
+    }
     // the walk sampled finely, with the direction it runs at each sample
     const samples: { x: number; z: number; nx: number; nz: number; corner: boolean }[] = [];
     for (let i = 0; i + 3 < w.points.length; i += 2) {
@@ -291,12 +305,13 @@ export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[]
       for (let k = samples.length === 0 ? 0 : 1; k <= steps; k++)
         samples.push({ x: x0 + ((x1 - x0) * k) / steps, z: z0 + ((z1 - z0) * k) / steps, nx: -(z1 - z0) / len, nz: (x1 - x0) / len, corner: k === steps });
     }
-    const hit = (x: number, z: number, half: number): boolean => near(x, z).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + half + BODY_M);
+    const hit = (x: number, z: number, half: number): boolean => near(x, z).some((s) => Math.abs(x - s.x) < s.r + half + BODY_M && Math.hypot(x - s.x, z - s.z) < s.r + half + BODY_M);
     const half = Math.max(0, w.width - 2 * EDGE_M) / 2;
     if (w.kind === 'bridge' || !samples.some((p) => hit(p.x, p.z, half))) {
       out.push(w);
       continue;
     }
+    work += samples.length;
     const width = Math.min(w.width, NARROW_M);
     const slim = Math.max(0, width - 2 * EDGE_M) / 2;
     const runs: number[][] = [];

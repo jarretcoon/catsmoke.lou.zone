@@ -2,6 +2,7 @@
 // stays and the part that was in the way. The part in the way is kept too: it is what stands there while the room is not loaded (openings.ts).
 // Three.js only for its geometry classes, so node can run it (checks/unit/gameplay-carve.test.mjs). Erasable TypeScript only.
 import * as THREE from 'three';
+import { allAtOnce } from '../world/steps.ts';
 
 /** A space along the axes, world metres. */
 export interface Space {
@@ -118,7 +119,10 @@ export interface CutGeometry {
  * Cuts the spaces out of a mesh's triangles. `world` places the geometry in the world. Null when no triangle is inside one (the geometry can stay).
  * Throws on what it cannot cut (interleaved corners, one mesh with several materials): the caller decides what to do with such a mesh.
  */
-export function cutGeometry(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces: readonly Space[]): CutGeometry | null {
+export const cutGeometry = (g: THREE.BufferGeometry, world: THREE.Matrix4, spaces: readonly Space[]): CutGeometry | null => allAtOnce(cutSteps(g, world, spaces));
+
+/** The same, a few thousand triangles a step. */
+export function* cutSteps(g: THREE.BufferGeometry, world: THREE.Matrix4, spaces: readonly Space[]): Generator<string, CutGeometry | null, void> {
   const pos = g.getAttribute('position') as THREE.BufferAttribute | undefined;
   if (!pos) return null;
   const names = Object.keys(g.attributes);
@@ -136,6 +140,7 @@ export function cutGeometry(g: THREE.BufferGeometry, world: THREE.Matrix4, space
     wp[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
     wp[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
   }
+  yield 'opening';
   const count = g.index ? g.index.count : n;
   const at = (k: number): number => (g.index ? g.index.getX(k) : k);
   const corner = (i: number): Corner => {
@@ -149,20 +154,26 @@ export function cutGeometry(g: THREE.BufferGeometry, world: THREE.Matrix4, space
   const fan = (poly: Corner[], into: Corner[]): void => {
     for (let i = 1; i + 1 < poly.length; i++) into.push(poly[0], poly[i], poly[i + 1]);
   };
+  let work = 0;
   for (let t = 0; t + 2 < count; t += 3) {
+    if (++work >= 6000) {
+      work = 0;
+      yield 'opening';
+    }
     const ia = at(t);
     const ib = at(t + 1);
     const ic = at(t + 2);
     let near = false;
-    for (const s of spaces) {
-      const lo = (k: number): number => Math.min(wp[ia * 3 + k], wp[ib * 3 + k], wp[ic * 3 + k]);
-      const hi = (k: number): number => Math.max(wp[ia * 3 + k], wp[ib * 3 + k], wp[ic * 3 + k]);
-      if (lo(0) < s.x1 && hi(0) > s.x0 && lo(1) < s.y1 && hi(1) > s.y0 && lo(2) < s.z1 && hi(2) > s.z0) near = true;
-    }
+    const [a, c, d] = [ia * 3, ib * 3, ic * 3];
+    const [x0, x1] = [Math.min(wp[a], wp[c], wp[d]), Math.max(wp[a], wp[c], wp[d])];
+    const [y0, y1] = [Math.min(wp[a + 1], wp[c + 1], wp[d + 1]), Math.max(wp[a + 1], wp[c + 1], wp[d + 1])];
+    const [z0, z1] = [Math.min(wp[a + 2], wp[c + 2], wp[d + 2]), Math.max(wp[a + 2], wp[c + 2], wp[d + 2])];
+    for (const s of spaces) if (x0 < s.x1 && x1 > s.x0 && y0 < s.y1 && y1 > s.y0 && z0 < s.z1 && z1 > s.z0) near = true;
     if (!near) {
       stay.push(ia, ib, ic);
       continue;
     }
+    work += 30;
     let pieces: Corner[][] = [[corner(ia), corner(ib), corner(ic)]];
     let hit = false;
     for (const s of spaces) {
@@ -180,12 +191,14 @@ export function cutGeometry(g: THREE.BufferGeometry, world: THREE.Matrix4, space
     else for (const p of pieces) fan(p, kept);
   }
   if (!gone.length) return null;
+  yield 'opening';
 
-  const make = (base: boolean, extra: Corner[]): THREE.BufferGeometry => {
+  const make = function* (base: boolean, extra: Corner[]): Generator<string, THREE.BufferGeometry, void> {
     const out = new THREE.BufferGeometry();
     let off = 3;
     const first = base ? n : 0;
-    attrs.forEach((a, k) => {
+    for (const [k, a] of attrs.entries()) {
+      yield 'opening';
       const size = a.itemSize;
       const Kind = a.array.constructor as new (len: number) => THREE.TypedArray;
       const arr = new Kind((first + extra.length) * size);
@@ -194,12 +207,14 @@ export function cutGeometry(g: THREE.BufferGeometry, world: THREE.Matrix4, space
       for (let i = 0; i < extra.length; i++) for (let j = 0; j < size; j++) arr[(first + i) * size + j] = whole ? Math.round(extra[i][off + j]) : extra[i][off + j];
       out.setAttribute(names[k], new THREE.BufferAttribute(arr, size, a.normalized));
       off += size;
-    });
+    }
+    yield 'opening';
     const index = base ? stay.slice() : [];
     for (let i = 0; i < extra.length; i++) index.push(first + i);
     out.setIndex(index);
+    yield 'opening';
     out.computeBoundingSphere();
     return out;
   };
-  return { keep: make(true, kept), cut: make(false, gone) };
+  return { keep: yield* make(true, kept), cut: yield* make(false, gone) };
 }

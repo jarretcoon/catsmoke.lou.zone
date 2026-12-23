@@ -8,7 +8,7 @@
 // colour. (The road kit paints one small canvas per road material per district; the strip west of S1 has about five road materials: the PR body reports the count.)
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
-import { offLanes, steerClear } from '../world/resortFronts.ts';
+import { offLanes, steerSteps } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -165,6 +165,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });
   const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets));
+  yield 'fronts';
   addPavement(front.parts, data.roads, t, { x: cx, z: cz }, buildingRings(data.areas));
   yield 'frontage';
   const kitMats = createFrontageMaterials(b.res);
@@ -176,6 +177,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const pen = sheet.getContext('2d') as CanvasRenderingContext2D;
   pen.scale(SHEET_SCALE, SHEET_SCALE);
   paintShops(pen);
+  yield 'shop picture';
   const shops = b.res.texture(new THREE.CanvasTexture(sheet));
   shops.colorSpace = THREE.SRGBColorSpace;
   shops.anisotropy = 8;
@@ -192,12 +194,14 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const flatAreas = data.areas.flatMap((c) => c.areas);
   const shopStreets = streetWays(data.roads, FRONT_STREETS).map((w) => w.pts);
   const allSigns = placeSigns(flatAreas, PLACES, shopStreets);
+  yield 'named signs';
   const homeOf = (s: { x: number; home?: number }): number => s.home ?? s.x;
   const here = allSigns.filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
   // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
   const monuments = monumentsOf(flatAreas).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
   // a fascia sign for every shop of the map (s2TenantSigns.ts), clear of the named places' and the monuments' signs
   const shopSigns = placeTenants(flatAreas, TENANTS, [...allSigns, ...monuments.flatMap(monumentSigns)], shopStreets).filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
+  yield 'shop signs';
   plantSigns(b, [...here, ...monuments.flatMap(monumentSigns), ...shopSigns], { x: cx, z: cz });
   plantEntrances(b, here, { x: cx, z: cz });
   plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
@@ -205,6 +209,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
 
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
   const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
+  yield 'street trees placed';
   plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })].filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.75)));
   yield 'trees';
   // a post that would stand on the asphalt goes to the nearest sidewalk instead (left out, whole streets had none and were black at night)
@@ -213,7 +218,9 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const spot = nearestSpot(p.x, p.z, (x, z) => offRoad(x, z, 0.45));
     return spot ? [{ ...p, x: spot[0], z: spot[1] }] : [];
   });
+  yield 'lanterns placed';
   plantLanterns(b, lanterns);
+  yield 'lanterns built';
   // and what they light: the globe hangs 1.4 m out over the kerb
   plantLightPools(b, lanterns.map((l) => [l.x + Math.cos(l.yaw) * 1.2, 0, l.z + Math.sin(l.yaw) * 1.2] as const), { radius: 9.5, glow: 0.34, lift: 0.17, color: 0xffd9a8, stops: [[0, 255], [0.25, 190], [0.6, 80], [1, 0]] });
   // festoon lighting: a string of bulbs, and a bell lamp on every second one, between the posts that face each other across a street
@@ -221,6 +228,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   yield 'lanterns';
   // benches with a trash can each, and terracotta planters, by rule along the shopping streets (s2Frontage.ts `furnitureOf`)
   const all = furnitureOf(t, { x: cx, z: cz }, data.areas, data.roads, trees, lanterns, signFronts(allSigns));
+  yield 'street furniture placed';
   const benches = all.benches.filter((p) => offRoad(p.x, p.z, 0.95));
   // (a bin goes with its bench: alone at a corner it stands in the road)
   const pieces = { benches, bins: all.bins.filter((p) => offRoad(p.x, p.z, 0.4) && benches.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2)), planters: all.planters.filter((p) => offRoad(p.x, p.z, 0.6)) };
@@ -231,7 +239,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   // the shoppers: along the brick past the shops, round whatever stands on it
   const solid = (r: number) => (p: { x: number; z: number }) => ({ x: p.x + cx, z: p.z + cz, r });
   const inTheWay = [...trees.map(solid(0.3)), ...lanterns.map(solid(0.4)), ...pieces.benches.map(solid(0.9)), ...pieces.bins.map(solid(0.35)), ...pieces.planters.map(solid(0.5))];
-  const shoppers = steerClear(shopperWalks(t, data.areas, data.roads, (x, z) => road.blocks(x, z, 0.3) || road.paved(x, z, 0.5)), inTheWay);
+  const walks = shopperWalks(t, data.areas, data.roads, (x, z) => road.blocks(x, z, 0.3) || road.paved(x, z, 0.5));
+  yield 'shopper walks';
+  const shoppers = yield* steerSteps(walks, inTheWay);
+  yield 'shoppers steered';
   if (shoppers.length || onWest.walkways.length) plantLife(b, { ...onWest, walkways: [...onWest.walkways, ...shoppers] });
   yield 'shoppers';
   // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
@@ -254,7 +265,9 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   plantLotTrees(b, lotTrees);
   yield 'lot trees';
   // and the stalls painted in them are not empty: cars by rule in the real mix of bodies and colours, thickest by the shops (s2LotCarSelect.ts)
-  plantLotCars(b, lotCarsIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, islandKeepouts(lotTrees), isTownSquare));
+  const lotCars = lotCarsIn(t, { x: cx, z: cz }, data.areas, data.roads, lotLamps, islandKeepouts(lotTrees), isTownSquare);
+  yield 'lot cars placed';
+  plantLotCars(b, lotCars);
   yield 'lot cars';
 }
 
