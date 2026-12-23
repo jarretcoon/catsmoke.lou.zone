@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { PuffCloud } from './smokePuffs';
+import type { Puff } from './smokePuffs';
 
 export type VapeFlavor = 'Blue Razz' | 'Mango Sunset' | 'Mint Chill' | 'Cotton Candy' | 'Watermelon Ice' | 'Vegas Strawberry' | 'Tobacco Gold';
 export type VapeTrick = 'orings' | 'french' | 'ghost' | 'tornado';
@@ -14,7 +16,7 @@ export const FLAVOR_COLORS: Record<VapeFlavor, number> = {
 };
 
 interface SmokeParticle {
-  sprite: THREE.Sprite;
+  puff: Puff;
   velocity: THREE.Vector3;
   age: number;
   maxAge: number;
@@ -73,7 +75,8 @@ function createSmokeTexture(): THREE.CanvasTexture {
 
 export class SmokeSystem {
   private readonly scene: THREE.Scene;
-  private readonly texture: THREE.CanvasTexture;
+  /** All the puffs as one mesh; the rings are meshes of their own. */
+  private readonly cloud: PuffCloud;
   private readonly particles: SmokeParticle[] = [];
   private readonly rings: SmokeRing[] = [];
   private readonly ringGeo: THREE.TorusGeometry;
@@ -84,7 +87,8 @@ export class SmokeSystem {
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
-    this.texture = createSmokeTexture();
+    this.cloud = new PuffCloud(createSmokeTexture());
+    scene.add(this.cloud.mesh);
     this.ringGeo = new THREE.TorusGeometry(0.055, 0.015, 10, 26);
   }
 
@@ -95,28 +99,17 @@ export class SmokeSystem {
     awayFromFace?: THREE.Vector3
   ): void {
     const baseColor = new THREE.Color(0xdce3f2);
-    const mat = new THREE.SpriteMaterial({
-      map: this.texture,
-      transparent: true,
-      depthWrite: false,
-      opacity: intense ? 0.58 : 0.38,
-      color: baseColor.clone(),
-    });
-
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.copy(origin);
-    sprite.position.x += (this.rand() - 0.5) * 0.025;
-    sprite.position.z += (this.rand() - 0.5) * 0.025;
+    const at = origin.clone();
+    at.x += (this.rand() - 0.5) * 0.025;
+    at.z += (this.rand() - 0.5) * 0.025;
     const startScale = intense ? 0.08 : 0.044;
-    sprite.scale.set(startScale, startScale, startScale);
-    mat.rotation = this.rand() * Math.PI * 2;
-    this.scene.add(sprite);
+    const puff = this.newPuff(baseColor, at, startScale, intense ? 0.58 : 0.38);
 
     const speedBoost = intense ? 1.5 : 1.0;
     const thin = !!awayFromFace && !intense;
     const drift = thin ? 0.2 : 0;
     this.particles.push({
-      sprite,
+      puff,
       velocity: new THREE.Vector3(
         catVelocity.x * 0.16 + (this.rand() - 0.5) * 0.14 + (awayFromFace?.x ?? 0) * drift,
         (0.42 + this.rand() * 0.24) * speedBoost,
@@ -160,8 +153,7 @@ export class SmokeSystem {
   /** PR check only (`__game.resetSim`): no puffs or rings in the air, and the wisp timer starts over. */
   public reset(): void {
     for (const p of this.particles) {
-      this.scene.remove(p.sprite);
-      p.sprite.material.dispose();
+      p.puff.shown = false;
     }
     for (const r of this.rings) {
       this.scene.remove(r.mesh);
@@ -169,6 +161,7 @@ export class SmokeSystem {
     }
     this.particles.length = 0;
     this.rings.length = 0;
+    this.cloud.write([]);
     this.emitTimer = 0;
     this.windTime = 0;
     let a = 0x5eed;
@@ -181,14 +174,8 @@ export class SmokeSystem {
     };
   }
 
-  private cloudSprite(color: THREE.Color, pos: THREE.Vector3, startScale: number, opacity: number): THREE.Sprite {
-    const mat = new THREE.SpriteMaterial({ map: this.texture, transparent: true, depthWrite: false, opacity, color: color.clone() });
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.copy(pos);
-    sprite.scale.setScalar(startScale);
-    mat.rotation = this.rand() * Math.PI * 2;
-    this.scene.add(sprite);
-    return sprite;
+  private newPuff(color: THREE.Color, position: THREE.Vector3, size: number, opacity: number): Puff {
+    return { position, color: color.clone(), size, opacity, turn: this.rand() * Math.PI * 2, shown: false };
   }
 
   /** Vape tricks. `mouth` = mouthpiece position, `forwardDir` = facing. */
@@ -233,9 +220,9 @@ export class SmokeSystem {
         maxAge = 3.4;
       }
       const startScale = trick === 'tornado' ? 0.18 : 0.12;
-      const sprite = this.cloudSprite(color, start, startScale, 0.75);
+      const puff = this.newPuff(color, start, startScale, 0.75);
       this.particles.push({
-        sprite,
+        puff,
         velocity: vel,
         age: trick === 'tornado' ? -i * 0.03 : 0,
         maxAge,
@@ -286,28 +273,18 @@ export class SmokeSystem {
       });
     }
 
-    // Thick sub-ohm plume: more and bigger sprites the longer the rip was held
+    // Thick sub-ohm plume: more and bigger puffs the longer the rip was held
     const count = Math.round(14 + power * 14);
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: this.texture,
-        transparent: true,
-        depthWrite: false,
-        opacity: 0.72,
-        color: cloudColor.clone(),
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.position
-        .copy(origin)
+      const at = origin
+        .clone()
         .addScaledVector(forwardDir, 0.06 + this.rand() * 0.45)
         .add(new THREE.Vector3((this.rand() - 0.5) * 0.25, (this.rand() - 0.5) * 0.16, (this.rand() - 0.5) * 0.25));
       const startScale = (0.14 + this.rand() * 0.1) * (0.8 + power * 0.3);
-      sprite.scale.set(startScale, startScale, startScale);
-      mat.rotation = this.rand() * Math.PI * 2;
-      this.scene.add(sprite);
+      const puff = this.newPuff(cloudColor, at, startScale, 0.72);
 
       this.particles.push({
-        sprite,
+        puff,
         velocity: new THREE.Vector3(
           forwardDir.x * (1.2 + this.rand() * 1.1) * (0.7 + power * 0.4) + catVelocity.x * 0.22 + (this.rand() - 0.5) * 0.45 * power,
           0.35 + this.rand() * 0.55,
@@ -351,16 +328,14 @@ export class SmokeSystem {
       const p = this.particles[i];
       p.age += dt;
       if (p.age >= p.maxAge) {
-        this.scene.remove(p.sprite);
-        p.sprite.material.dispose();
         this.particles.splice(i, 1);
         continue;
       }
       if (p.age < 0) {
-        p.sprite.visible = false;
+        p.puff.shown = false;
         continue;
       }
-      p.sprite.visible = true;
+      p.puff.shown = true;
       const t = p.age / p.maxAge;
       const swirl = Math.sin(p.age * p.swirlFreq + p.swirlPhase) * 0.16;
 
@@ -368,37 +343,39 @@ export class SmokeSystem {
         const o = p.orbit;
         const a = o.a + p.age * o.w;
         const r = o.r * (1 + t * 1.6);
-        p.sprite.position.set(o.cx + Math.cos(a) * r, p.sprite.position.y + o.rise * dt, o.cz + Math.sin(a) * r);
+        p.puff.position.set(o.cx + Math.cos(a) * r, p.puff.position.y + o.rise * dt, o.cz + Math.sin(a) * r);
       } else if (p.pull && p.age > p.pull.at) {
-        const toMouth = p.pull.to.clone().sub(p.sprite.position);
-        p.sprite.position.addScaledVector(toMouth, Math.min(1, dt * 5));
+        const toMouth = p.pull.to.clone().sub(p.puff.position);
+        p.puff.position.addScaledVector(toMouth, Math.min(1, dt * 5));
       } else {
-        p.sprite.position.x += (p.velocity.x + windX + swirl) * dt;
-        p.sprite.position.y += p.velocity.y * dt;
-        p.sprite.position.z += (p.velocity.z + windZ + Math.cos(p.age * p.swirlFreq) * 0.12) * dt;
+        p.puff.position.x += (p.velocity.x + windX + swirl) * dt;
+        p.puff.position.y += p.velocity.y * dt;
+        p.puff.position.z += (p.velocity.z + windZ + Math.cos(p.age * p.swirlFreq) * 0.12) * dt;
       }
 
       p.velocity.x *= Math.max(0, 1 - dt * 1.45);
       p.velocity.z *= Math.max(0, 1 - dt * 1.45);
 
       const scale = THREE.MathUtils.lerp(p.startScale, p.endScale, Math.pow(t, 0.7));
-      p.sprite.scale.set(scale, scale, scale);
-      p.sprite.material.rotation += dt * 0.32;
+      p.puff.size = scale;
+      p.puff.turn += dt * 0.32;
 
       const fadeIn = Math.min(1, t * 8);
       const fadeOut = Math.pow(1 - t, 1.4);
       const thread = p.thinNearFace ? 0.18 + 0.82 * THREE.MathUtils.smoothstep(t, 0.08, 0.45) : 1;
-      p.sprite.material.opacity = p.baseOpacity * fadeIn * fadeOut * thread;
+      p.puff.opacity = p.baseOpacity * fadeIn * fadeOut * thread;
 
       if (p.warmTint > 0) {
         const emberFade = Math.max(0, 1 - t * 4) * p.warmTint;
-        p.sprite.material.color.setRGB(
+        p.puff.color.setRGB(
           p.baseColor.r + emberFade * 0.16,
           p.baseColor.g - emberFade * 0.18,
           p.baseColor.b - emberFade * 0.42
         );
       }
     }
+
+    this.cloud.write(this.particles.map((p) => p.puff));
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
