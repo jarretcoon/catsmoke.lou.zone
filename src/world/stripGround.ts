@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
+import { addDesertPlant } from './desertPlants.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
@@ -234,35 +235,6 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   return spots;
 }
 
-/** A small bush: two five-sided points base to base, into a vertex-coloured part. */
-function addBush(parts: Parts, key: string, x: number, z: number, r: number, color: number): void {
-  const p = part(parts, key);
-  const col = lin(color);
-  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]): void => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const l = Math.hypot(n[0], n[1], n[2]) || 1;
-    const base = p.pos.length / 3;
-    for (const q of [a, b, c]) {
-      p.pos.push(q[0], q[1], q[2]);
-      p.nrm.push(n[0] / l, n[1] / l, n[2] / l);
-      p.uv.push(0, 0);
-      p.col.push(col[0], col[1], col[2]);
-    }
-    p.idx.push(base, base + 1, base + 2);
-  };
-  for (let i = 0; i < 5; i++) {
-    const a0 = (i / 5) * Math.PI * 2;
-    const a1 = ((i + 1) / 5) * Math.PI * 2;
-    const p0: [number, number, number] = [x + Math.cos(a0) * r, r * 0.55, z + Math.sin(a0) * r];
-    const p1: [number, number, number] = [x + Math.cos(a1) * r, r * 0.55, z + Math.sin(a1) * r];
-    tri(p1, p0, [x, r * 1.35, z]);
-    tri(p0, p1, [x, 0, z]);
-  }
-}
-
-const BUSHES = [0x55713a, 0x6c8742, 0x87925e, 0x4f6b45];
 const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, deck: 0xfff0d6 };
 /** Metres of paved deck round a swimming pool and round a hot tub. */
 const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
@@ -273,9 +245,10 @@ export interface GroundCover {
 
 /**
  * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
- * bushes round each of its parking lots. Bushes go into `parts` under 'paint' (the tile's vertex-coloured material). `inTile` asks by centroid.
+ * desert plants round each of its parking lots. The plants go into `parts` under 'paint' (the tile's vertex-coloured material), and none where `open` says
+ * no: a bed runs right across the lot's own driveways and along the street. `inTile` asks by centroid.
  */
-export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number): GroundCover {
+export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true): GroundCover {
   const flat: Parts = new Map();
   const blocked: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
@@ -297,14 +270,15 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
         if (polyArea(poly) < 400) continue;
-        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 6.5);
+        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 4.5);
         for (const [x, z] of spots) {
           const wx = x + origin[0];
           const wz = z + origin[1];
           if (taken(wx, wz)) continue;
           const seed = hash32(`bush@${Math.round(wx)},${Math.round(wz)}`);
-          if (seed % 5 === 0) continue;
-          addBush(parts, 'paint', x, z, 0.55 + ((seed >>> 4) % 40) / 100, BUSHES[(seed >>> 12) % BUSHES.length]);
+          if (seed % 4 === 0) continue;
+          const r = 0.42 + ((seed >>> 4) % 36) / 100;
+          if (open(wx, wz, r)) addDesertPlant(parts, 'paint', x, y, z, r, seed);
         }
       }
     }

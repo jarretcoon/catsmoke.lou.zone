@@ -41,6 +41,7 @@ import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { nearestSpot } from './verge.ts';
 import { plantTrees } from './s1Trees.ts';
+import { BRIDGE_SETS, bridgeKeepOut } from './stripBridges.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { adopt } from './s1Welcome.ts';
@@ -193,7 +194,10 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
   // bare ground is laid as textured gravel (stripGround)
   for (const { a } of cover) if (a.k !== 'dirt' && a.k !== 'sand' && a.k !== 'scrub') addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
-  for (const m of stripGround(parts, b.res, d.all, inTile, origin, GROUND_Y).meshes) b.add(m);
+  // the plants round a lot keep off the roads and driveways, and out of the footbridges' stairs and lifts
+  const bridges = REAL_MAP ? BRIDGE_SETS.flatMap((set) => bridgeKeepOut(set, 0, 0)) : [];
+  const open = (x: number, z: number, r: number): boolean => !bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) && !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
+  for (const m of stripGround(parts, b.res, d.all, inTile, origin, GROUND_Y, open).meshes) b.add(m);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
