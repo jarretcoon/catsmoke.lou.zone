@@ -1021,16 +1021,26 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   }
   for (const s of segs) s.lights.sort((p, q) => p.s - q.s);
   // which light a link is behind: the last one before it, back through the short pieces of the same junction
+  const past = new Set<Seg>();
   for (const s of links) {
     let p: Seg | undefined = s.prev[0];
     for (let hop = 0, d = 0; p && hop < 6 && d < 50; hop++) {
       if (p.lights.length) {
-        s.phase = p.lights[p.lights.length - 1].phase;
+        const l = p.lights[p.lights.length - 1];
+        s.phase = l.phase;
+        // a lane with an arrow of its own only turns: straight on it would squeeze into the lane beside it
+        if (s.turn === 0 && l.stage % 2 && s.prev[0].next.some((o) => o.turn < 0) && s.next[0]?.prev.some((o) => o !== s && o.turn === 0 && !past.has(o))) past.add(s);
         break;
       }
       d += p.len;
       p = p.prev.find((q) => q.turn === 0) ?? p.prev[0];
     }
+  }
+  for (const s of past) {
+    s.prev[0].next.splice(s.prev[0].next.indexOf(s), 1);
+    s.next[0].prev.splice(s.next[0].prev.indexOf(s), 1);
+    links.splice(links.indexOf(s), 1);
+    segs.splice(segs.indexOf(s), 1);
   }
   yield* standSteps(segs, () => merge(segs, new Set(edgeEnds), links, input.id, stands));
   // a light's stop line moves back with the place to wait

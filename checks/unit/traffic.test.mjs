@@ -324,3 +324,109 @@ test('T13 a turn on green gets its turn beside a slip road that feeds the same l
   assert.ok(r.longest < 200, `somebody stood ${r.longest.toFixed(0)} s`);
   assert.deepEqual(r.reds, []);
 });
+
+test('T14 every driver in a way of his own: queues do not stand at one distance, and no car snaps round at the end of a lane change', () => {
+  const [x, z] = [3, -180];
+  const sim = makeSim(netRound(x, z, 700), { seed: 1, cap: 420, radius: 420 });
+  sim.fill(x, z, 100);
+  const yaw = new Float64Array(sim.cap).fill(NaN);
+  const born = new Float64Array(sim.cap);
+  const gaps = [];
+  let changes = 0;
+  const snaps = [];
+  for (let i = 0; i < 30 * 100; i++) {
+    sim.step(x, z);
+    for (const c of driving(sim)) {
+      const p = at(sim, c);
+      const g = sim.segOf(c);
+      if (born[c] === sim.born[c] && !g.link && !g.inner && sim.v[c] > 8 && sim.peek(c).t < 1) {
+        changes++;
+        const turned = Math.abs(Math.atan2(Math.sin(p.yaw - yaw[c]), Math.cos(p.yaw - yaw[c])));
+        if (turned > 0.12) snaps.push(`${g.id} ${turned.toFixed(2)}`);
+      }
+      yaw[c] = p.yaw;
+      born[c] = sim.born[c];
+    }
+    for (let c = 0; c < sim.cap; c++) if (sim.state[c] !== 1) yaw[c] = NaN;
+    if (i % 300 !== 299) continue;
+    const by = new Map();
+    for (const c of driving(sim)) if (sim.v[c] < 0.05 && !sim.segOf(c).link) by.set(sim.segOf(c), [...(by.get(sim.segOf(c)) ?? []), c]);
+    for (const row of by.values()) {
+      row.sort((a, b) => sim.sOf(a) - sim.sOf(b));
+      for (let n = 1; n < row.length; n++) gaps.push(sim.sOf(row[n]) - sim.sOf(row[n - 1]) - sim.half[row[n]] - sim.half[row[n - 1]]);
+    }
+  }
+  gaps.sort((a, b) => a - b);
+  const near = gaps.filter((g) => g < 6);
+  assert.ok(near.length > 40, `only ${near.length} gaps seen`);
+  const [lo, hi] = [near[Math.floor(near.length * 0.1)], near[Math.floor(near.length * 0.9)]];
+  assert.ok(lo > 1.2 && hi - lo > 0.7, `gaps from ${lo.toFixed(2)} to ${hi.toFixed(2)} m`);
+  assert.ok(changes > 200, `only ${changes} frames of lane changes`);
+  assert.deepEqual(snaps, []);
+});
+
+test('T15 a lane with a left arrow only turns left where the cars that go straight have a lane of their own', () => {
+  const net = createLaneNet();
+  for (const t of trafficTiles()) net.add(graphOf(t));
+  let arrows = 0;
+  const bad = [];
+  const segs = [...net.tiles.values()].flatMap((t) => t.segs);
+  // who else drives straight into a lane
+  const straight = new Map();
+  for (const g of segs) if (g.link && g.turn === 0 && g.next[0]) straight.set(g.next[0], (straight.get(g.next[0]) ?? 0) + 1);
+  for (const g of segs) {
+    if (g.link || !g.lights.some((l) => l.stage % 2) || !g.next.some((n) => n.turn < 0)) continue;
+    arrows++;
+    for (const n of g.next) if (n.turn === 0 && n.next[0]?.alive && straight.get(n.next[0]) > 1) bad.push(`${n.id}`);
+  }
+  assert.ok(arrows > 100, `only ${arrows} arrow lanes`);
+  assert.ok(bad.length <= 1, bad.join(' ')); // (one lane has two lights in a row, and its arrow is not the last)
+});
+
+test('T16 Lou stands across a lane in his car: whoever is behind honks, swings round him soon and touches nobody', () => {
+  const [x, z] = [3, -180];
+  const outs = [];
+  for (const seed of [4, 5, 8]) {
+    let honk = 0;
+    let first = -1;
+    const sim = makeSim(netRound(x, z, 620), { seed, cap: 420, radius: 420, onHonk: (c) => (honk += c === first && sim.now > from ? 1 : 0) });
+    let from = Infinity;
+    sim.fill(x, z, 100);
+    for (let i = 0; i < 600 + (seed - 1) * 200; i++) sim.step(x, z);
+    // the nearest one with nobody close ahead of it
+    const off = (c) => Math.hypot(at(sim, c).x - x, at(sim, c).z - z);
+    first = driving(sim).sort((a, b) => off(a) - off(b)).find((c) => {
+      const g = sim.segOf(c);
+      const p = at(sim, c);
+      if (g.link || !g.lane?.main || sim.v[c] < 7 || g.len - sim.sOf(c) < 55) return false;
+      return !driving(sim).some((o) => {
+        const q = at(sim, o);
+        const f = (q.x - p.x) * Math.sin(p.yaw) + (q.z - p.z) * Math.cos(p.yaw);
+        return o !== c && f > 0 && f < 58 && Math.abs((q.x - p.x) * Math.cos(p.yaw) - (q.z - p.z) * Math.sin(p.yaw)) < 2;
+      });
+    });
+    if (first === undefined) continue;
+    const p = at(sim, first);
+    const lou = { x: p.x + Math.sin(p.yaw) * 45, y: p.y, z: p.z + Math.cos(p.yaw) * 45, yaw: p.yaw };
+    from = sim.now;
+    let stood = 0;
+    let out = 0;
+    for (let i = 0; i < 30 * 60 && !out; i++) {
+      Object.assign(sim.obstacles[0], { ...lou, vx: 0, vz: 0, hl: 2.3, hw: 0.95, foot: false });
+      sim.obstacleCount = 1;
+      sim.step(x, z);
+      if (sim.state[first] !== 1) break;
+      const q = at(sim, first);
+      const f = (lou.x - q.x) * Math.sin(p.yaw) + (lou.z - q.z) * Math.cos(p.yaw);
+      assert.ok(!hit(q, sim.half[first] - 0.1, lou, 2.2, 0.85), 'it touched his car');
+      if (!stood && sim.v[first] < 0.3 && f < 14) stood = sim.now;
+      if (Math.abs((lou.x - q.x) * Math.cos(p.yaw) - (lou.z - q.z) * Math.sin(p.yaw)) > 2.2 || f < -3) out = sim.now;
+    }
+    if (!stood) continue;
+    assert.ok(honk > 0, 'nobody honked');
+    assert.ok(out, `seed ${seed}: still behind him after a minute`);
+    outs.push(out - stood);
+  }
+  assert.ok(outs.length >= 2, `only ${outs.length} drivers met him`);
+  assert.ok(Math.max(...outs) < 15, `it took ${outs.map((s) => s.toFixed(0)).join(', ')} s`);
+});
