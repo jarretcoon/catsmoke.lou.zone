@@ -83,6 +83,10 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'fashionshow', lou: [414, -1323.5], face: -1.85, car: [417.5, -1327] },
   { id: 'encore', lou: [525, -1545], face: 1.92, car: [527.5, -1541] },
   { id: 'resortsworld', lou: [869, -2129], face: -1.74, car: [870, -2133] },
+  { id: 'circus', lou: [991.5, -2404.5], face: -2, car: [990, -2400] },
+  { id: 'fontainebleau', lou: [985.5, -2495], face: 1.85, car: [985.5, -2499.5] },
+  { id: 'sahara', lou: [1262, -3029], face: 1.46, car: [1263, -3033] },
+  { id: 'strat', lou: [1612, -3600], face: -1.97, car: [1613, -3604] },
   { id: 'townsquare', lou: [-361, 5148], face: NORTH, car: [-357, 5147] },
 ];
 

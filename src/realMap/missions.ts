@@ -60,6 +60,12 @@ const REAL: Record<string, Real> = {
       { text: 'Order a burger, wait for your number, find a seat and finish it', event: 'burger-eaten' },
     ],
   },
+  'whataburger-pity': {
+    giver: 'Whataburger cashier (Waldorf Astoria corner)',
+    at: [-66, 970.5],
+    intro: '“Hi. Hello. Welcome. You’re… our first customer since Tuesday. Everybody goes to the In-N-Out across the street. Could you just… eat something here? Anything? Please?”',
+    steps: [{ text: 'Eat at Whataburger, by the Waldorf Astoria (it has tables. all of them.)' }],
+  },
   'table-wars': {
     at: [252.5, -289],
     intro: '“Look, I can’t officially endorse seat combat. Unofficially? Win three seats during the rush and lunch is on me.”',
@@ -103,9 +109,7 @@ const REAL: Record<string, Real> = {
 };
 
 /** What each of the others waits for. */
-export const MISSIONS_NOT_YET: Record<string, string> = {
-  'whataburger-pity': 'the Whataburger',
-};
+export const MISSIONS_NOT_YET: Record<string, string> = {};
 
 export const REAL_MISSIONS: MissionDef[] = MISSIONS.filter((m) => m.id in REAL).map((m) => {
   const { steps, at: where, after, ...words } = REAL[m.id];

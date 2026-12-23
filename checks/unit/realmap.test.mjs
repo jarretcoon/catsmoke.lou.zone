@@ -38,7 +38,7 @@ test('the title note says what the real-size map has and has not, in a line', ()
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
   assert.deepEqual(REAL_PLACES.map((p) => p.id), [
     'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'showcase', 'blvd', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
-    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'townsquare',
+    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'circus', 'fontainebleau', 'sahara', 'strat', 'townsquare',
   ]);
   for (const p of REAL_PLACES) {
     const d = Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]);
