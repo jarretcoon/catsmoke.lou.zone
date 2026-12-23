@@ -70,11 +70,13 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
   if (!lawns.length) return null;
   const lawn = lawns.reduce((p, q) => ({ x0: Math.min(p.x0, q.x0), x1: Math.max(p.x1, q.x1), z0: Math.min(p.z0, q.z0), z1: Math.max(p.z1, q.z1) }));
   const water = areas.filter((a) => a.k === 'water' && inside(bboxOf(a), pb)).map(bboxOf);
+  const built = areas.filter((o) => o.k === 'building' && o !== gz).map(bboxOf);
   const gaz = { x: (g.x0 + g.x1) / 2, z: (g.z0 + g.z1) / 2, r: Math.max(g.x1 - g.x0, g.z1 - g.z0) / 2 };
   const keepClear = (x: number, z: number, r: number): boolean => {
     const c: Box = { x0: x - r, x1: x + r, z0: z - r, z1: z + r };
     if (boxesTouch(c, pad, 0.5)) return false;
     if (water.some((w) => boxesTouch(c, w, 0.5))) return false;
+    if (built.some((w) => boxesTouch(c, w))) return false;
     if (Math.hypot(x - gaz.x, z - gaz.z) < gaz.r + r + 0.5) return false;
     return x - r >= pb.x0 && x + r <= pb.x1 && z - r >= pb.z0 && z + r <= pb.z1;
   };
@@ -87,7 +89,7 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
   for (const t of [0.3, 0.7]) benches.push({ x: lawn.x0 + lw * t, z: lawn.z1 + 1.3, fx: 0, fz: -1 });
   const benchesOk = benches.filter((b) => keepClear(b.x, b.z, 0.9));
 
-  // tables on the paving east of the lawn and north of the pad: two rows, staggered
+  // tables on the paving east of the lawn and north of the pad, two rows, staggered, and one row down the pad's west side: none in a wall
   const sets: PlazaPlan['sets'] = [];
   const gapZ0 = Math.max(lawn.z0 + ld * 0.55, ...water.map((w) => w.z1 + 3));
   const gapZ1 = pad.z0 - 3.5;
@@ -98,6 +100,7 @@ export function plazaPlan(areas: readonly PlazaArea[]): PlazaPlan | null {
       if (keepClear(x, z, 1.5)) sets.push({ x, z, tone: n++ % 3 });
     }
   });
+  for (let z = pad.z0 + 2; z < pad.z1 - 1; z += 3.4) if (keepClear(pad.x0 - 5, z, 1.5)) sets.push({ x: pad.x0 - 5, z, tone: n++ % 3 });
 
   const pots: PlazaPlan['pots'] = [];
   for (let k = 0; k < 4; k++) {

@@ -134,8 +134,9 @@ export default defineConfig({
             // a change to one area only re-downloads that chunk.
             { name: 'interiors', test: /src[\\/]world[\\/](sphere|grand|interior|casino|circus|mgm|nyny|via|cosmo|themed)/, priority: 1 },
             { name: 'signs', test: /src[\\/]world[\\/](signKit|stripSigns|westSigns|luckySign)/, priority: 1 },
-            // not realBuildings*: that is the true-size map, a lazy chunk the default page never loads (scripts/true-size.mjs)
-            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings)/, priority: 0 },
+            // not realBuildings* nor the rooms only the true-size map has: lazy chunks the default page never loads (scripts/true-size.mjs,
+            // checks/unit/firstload.test.mjs)
+            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|howYaDoughn|stripShopRoom|category10Interior)/, priority: 0 },
           ],
         },
       },

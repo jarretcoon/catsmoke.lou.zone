@@ -16,3 +16,5 @@ export const CHAYO_ID = 'way/402543937';
 export const HALL_ID = 'way/1424252908';
 export const SHADE_ID = 'way/402543934';
 export const SHELTER_ID = 'way/1424252911';
+/** Top of a cabin's floor, from the cabin's middle. */
+export const CABIN_FLOOR = -1.64;

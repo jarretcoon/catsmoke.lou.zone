@@ -174,7 +174,7 @@ export class Beams {
     const far = [q(c, -1, -1), q(c, 1, -1), q(c, 1, 1), q(c, -1, 1)];
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
-      for (const v of [near[i], near[j], far[j], near[i], far[j], far[i]]) this.pos.push(v.x, v.y, v.z);
+      for (const v of [near[i], near[j], far[j], far[i]]) this.pos.push(v.x, v.y, v.z);
     }
   }
 
@@ -182,6 +182,8 @@ export class Beams {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((this.pos.length / 3) * 2), 2));
+    // four corners to a side, shared by its two triangles
+    g.setIndex(Array.from({ length: this.pos.length / 12 }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
     g.computeVertexNormals();
     return mesh(b, g, m);
   }

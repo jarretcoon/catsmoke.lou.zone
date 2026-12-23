@@ -370,6 +370,10 @@ test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pa
     const zs = a.polys[0].o.map((p) => p[1]);
     return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   });
+  const built = all.filter((a) => a.k === 'building' && a.cls !== 'gazebo').map((a) => {
+    const at = a.polys.flatMap((p) => p.o);
+    return { x0: Math.min(...at.map((p) => p[0])), x1: Math.max(...at.map((p) => p[0])), z0: Math.min(...at.map((p) => p[1])), z1: Math.max(...at.map((p) => p[1])) };
+  });
   const inPark = (x, z, r) => x - r >= park.x0 && x + r <= park.x1 && z - r >= park.z0 && z + r <= park.z1;
   assert.ok(plan.sets.length >= 6, `${plan.sets.length} tables`);
   assert.ok(plan.benches.length >= 2, `${plan.benches.length} benches`);
@@ -377,6 +381,7 @@ test('S2-9 the lawn plaza stands inside Town Square Park, clear of the splash pa
     assert.ok(inPark(s.x, s.z, 1.5), 'a table is inside the park');
     assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, pad), 'a table is off the splash pad');
     for (const w of water) assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, w), 'a table is out of the water');
+    for (const w of built) assert.ok(!boxesTouch({ x0: s.x - 1.5, x1: s.x + 1.5, z0: s.z - 1.5, z1: s.z + 1.5 }, w), 'a table is not in a wall');
     assert.ok(Math.hypot(s.x - gazebo.x, s.z - gazebo.z) > gazebo.r + 1.5, 'a table is clear of the gazebo');
   }
   for (const b of plan.benches) assert.ok(inPark(b.x, b.z, 0.9) && Math.abs(Math.hypot(b.fx, b.fz) - 1) < 1e-9, 'a bench is in the park and faces a unit direction');

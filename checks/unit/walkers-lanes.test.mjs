@@ -95,6 +95,36 @@ test('no walker is in a traffic lane off a painted crossing, on any road tile', 
   assert.deepEqual(bad.slice(0, 20), [], `${bad.length} places in a lane`);
 });
 
+/** Half of what Lou needs to walk through (m). */
+const LOU = 0.35;
+
+test('the ends of the crossings at the lights are open: no plant on the way over and on along the sidewalk', () => {
+  const plants = PLANTING.flatMap(([name, plan]) => plantSolids(plan).map((s) => ({ ...s, name })));
+  const shut = new Set();
+  let walks = 0;
+  for (const tile of stripTiles(SOUTH_EDGE)) {
+    const cx = (tile.x0 + tile.x1) / 2;
+    const cz = (tile.z0 + tile.z1) / 2;
+    const near = localChunks(tile, sets);
+    const cut = [tile.x0, tile.z0, tile.x1, tile.z1];
+    const roads = buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: near }], cut, ground: { y: R.y }, origin: { x: cx, z: cz } });
+    for (const w of crossingWalks(roads, near, cut, cx, cz, () => 0)) {
+      walks++;
+      for (let i = 0; i + 3 < w.points.length; i += 2) {
+        const [ax, az, bx, bz] = w.points.slice(i, i + 4);
+        const l2 = (bx - ax) ** 2 + (bz - az) ** 2 || 1;
+        for (const p of plants) {
+          const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / l2));
+          const d = Math.hypot(p.x - ax - t * (bx - ax), p.z - az - t * (bz - az));
+          if (d < p.r + LOU) shut.add(`${w.id}: ${p.name} at ${p.x.toFixed(1)}, ${p.z.toFixed(1)}`);
+        }
+      }
+    }
+  }
+  assert.ok(walks > 200, `${walks} crossings`);
+  assert.deepEqual([...shut], [], 'src/districts/plantingPlan.ts');
+});
+
 test('nor on the south districts, where no crossing is painted', () => {
   const kept = south.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.tags.bridge) }));
   const paths = pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [-1100, SOUTH_EDGE, 1100, 5700], ground: { y: R.y } });

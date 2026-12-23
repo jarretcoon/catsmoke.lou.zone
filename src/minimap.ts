@@ -15,6 +15,8 @@ export interface MapMarker {
   size?: number;
   shape?: 'dot' | 'square' | 'diamond';
   glyph?: string;
+  /** The one place he is being led to: a ring round it, and on the radar it stays at the edge, with a point toward it, while it is out of range. */
+  pin?: boolean;
 }
 
 import { boulevardX, roomPlans, spread, type MapBase, type MapName } from './realMap/mapDrawing.ts';
@@ -123,11 +125,17 @@ export class Minimap {
     }
 
     // marks: up close every one with its sign; over the whole Strip only what he is after, or what is after him
-    const marks = markers.filter((m) => !whole || m.shape === 'diamond' || m.glyph === '!' || m.glyph === '◆');
+    const marks = markers.filter((m) => !whole || m.pin || m.shape === 'diamond' || m.glyph === '!' || m.glyph === '◆');
     const taken: [number, number, number, number][] = [];
     const free = (x0: number, y0: number, x1: number, y1: number): boolean => !taken.some((t) => x0 < t[2] && x1 > t[0] && y0 < t[3] && y1 > t[1]);
     for (const m of marks) {
-      const [px, py] = at(m.x, m.z);
+      let [px, py] = at(m.x, m.z);
+      if (m.pin) {
+        const [dx, dy] = [px - w / 2, py - h / 2];
+        const out = Math.max(Math.abs(dx) / (w / 2 - 24), Math.abs(dy) / (h / 2 - 24));
+        if (out > 1) [px, py] = [w / 2 + dx / out, h / 2 + dy / out];
+        this.drawPin(px, py, out > 1 ? Math.atan2(dy, dx) : null);
+      }
       if (px < -8 || py < -8 || px > w + 8 || py > h + 8) continue;
       this.mark(m, px, py, whole ? 1.3 : 1.6);
       if (m.glyph) taken.push([px - 10, py - 10, px + 10, py + 10]);
@@ -299,6 +307,31 @@ export class Minimap {
     this.staticLayer = c;
   }
 
+  /** The ring under a pinned marker, with a point toward `way` when the place is further out. */
+  private drawPin(px: number, py: number, way: number | null): void {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.fillStyle = 'rgba(16,14,11,0.75)';
+    ctx.strokeStyle = '#ffd24d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (way !== null) {
+      ctx.rotate(way);
+      ctx.fillStyle = '#ffd24d';
+      ctx.beginPath();
+      ctx.moveTo(19, 0);
+      ctx.lineTo(13, -5);
+      ctx.lineTo(13, 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   draw(catX: number, catZ: number, heading: number, markers: MapMarker[]): void {
     if (this.base && (this.mode === 'near' || this.mode === 'full') && this.canvas.offsetWidth) return this.drawBig(this.base, catX, catZ, heading, markers);
     // (hidden by CSS on phone screens, where the map lives in Lou's phone: nothing to draw)
@@ -333,7 +366,13 @@ export class Minimap {
     }
 
     for (const m of markers) {
-      const [px, py] = toScreen(m.x, m.z);
+      let [px, py] = toScreen(m.x, m.z);
+      if (m.pin) {
+        const [dx, dy] = [px - W / 2, py - H / 2];
+        const out = Math.max(Math.abs(dx) / (W / 2 - 20), Math.abs(dy) / (H / 2 - 20));
+        if (out > 1) [px, py] = [W / 2 + dx / out, H / 2 + dy / out];
+        this.drawPin(px, py, out > 1 ? Math.atan2(dy, dx) : null);
+      }
       if (px < -8 || py < -8 || px > W + 8 || py > H + 8) continue;
       this.mark(m, px, py, this.mode === 'full' ? 0.9 : 1.2);
     }

@@ -1,10 +1,12 @@
 // What the hand-made shop rows share (the Showcase block, Casino Royale's row): one painted sheet for all of a district's signs and one for its street
 // windows, so a row with forty names on it is two meshes and not forty; quads cut from those sheets; and the shops' own spots.
 //
-// The big moving screens are not here on purpose. Each row keeps its screens in one list (`Board`) and draws them all with `boards` below: a still
-// picture for now. When the shared LED board lands, that one function is what changes.
+// Each row keeps its big screens in one list (`Board`), and `boards` below makes moving LED signs of them (ledBoards.ts), so what it calls must end with
+// finishLeds (raiseDistrict does).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { led } from './ledBoards.ts';
+import type { Led, LedPage } from './ledBoards.ts';
 import type { ShopKind } from '../world/builder.ts';
 import { lit, mesh } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
@@ -86,13 +88,16 @@ export class Sheet {
   /** Paints the sheet and makes the mesh of every piece cut from it; `day` and `night` are how much it glows. Once, when all pieces are known. */
   *build(day: number, night: number, params: THREE.MeshStandardMaterialParameters = {}): Generator<string, THREE.Mesh, void> {
     const { b, w } = this;
-    const h = pack(this.patches, w);
+    // art that no piece uses (a screen's: `boards` paints it) takes no room
+    const used = new Set(this.uv.map((v) => v.c.patch));
+    const patches = this.patches.filter((p) => used.has(p));
+    const h = pack(patches, w);
     if (h > 4096) throw new Error(`placeKit: a sheet ${w} by ${h}`);
     const texs: THREE.CanvasTexture[] = [];
     for (const dark of this.two ? [false, true] : [false]) {
       const c = b.res.canvas(w, h);
       const g = c.getContext('2d') as Ctx;
-      for (const [i, p] of this.patches.entries()) {
+      for (const [i, p] of patches.entries()) {
         g.save();
         g.beginPath();
         g.rect(p.x, p.y, p.w, p.h);
@@ -120,7 +125,7 @@ export class Sheet {
   }
 }
 
-/** A screen or a big lit board on a row's front: what the shared LED board will take over. The corners are in the district's own numbers. */
+/** A screen or a big lit board on a row's front. The corners are in the district's own numbers. */
 export interface Board {
   readonly id: string;
   readonly art: Cell;
@@ -130,9 +135,30 @@ export interface Board {
   readonly bl: V3;
 }
 
-/** Draws a row's screens. A still picture each, until the shared LED board is there: then this is the one place to change. */
-export function boards(sheet: Sheet, list: readonly Board[]): void {
-  for (const s of list) sheet.quad(s.art, s.tl, s.tr, s.br, s.bl);
+/** The screens' texels for each one their art was drawn with on a sign sheet, and the widest page (a district's one picture is 2048 across). */
+const SCREEN_PX = 0.72;
+const SCREEN_MAX = 1980;
+
+/**
+ * Draws a row's screens as moving LED signs (ledBoards.ts; the district ends with finishLeds). A screen shows its own art first, then the pages `more`
+ * has for its id. A long screen that bends is several boards cut from one art: they are one sign.
+ */
+export function boards(b: DistrictBuilder, list: readonly Board[], more: Readonly<Record<string, readonly LedPage[]>> = {}): void {
+  const signs = new Map<Patch, Led>();
+  for (const s of list) {
+    const p = s.art.patch;
+    let sign = signs.get(p);
+    if (!sign) {
+      const px = Math.min(SCREEN_PX, SCREEN_MAX / p.w);
+      const own: LedPage = { paint: (g, w, h) => p.paint(g, w, h, false), move: 'drift', change: 'wipe' };
+      signs.set(p, (sign = led(b, { w: p.w, h: p.h, px, hold: 8, pages: [own, ...(more[s.id.replace(/-\d+$/, '')] ?? [])] })));
+    }
+    const { u0, u1, v0, v1 } = s.art;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([...s.bl, ...s.br, ...s.tr, ...s.bl, ...s.tr, ...s.tl], 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], 2));
+    sign.on(g);
+  }
 }
 
 export interface Type {

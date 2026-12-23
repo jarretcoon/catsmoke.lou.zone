@@ -1,5 +1,6 @@
 // Excalibur at true size, by hand, where the map puts it: the castle and its coloured turrets, the two white hotel towers, the moat with its walkway
 // and drawbridge, and the marquee on the Boulevard. Numbers: heroExcaliburPlan.ts (FRAMES.md coordinates). Lab entry: `?district=heroExcalibur`.
+import { underRail } from '../realMap/railLines.ts';
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -53,6 +54,7 @@ function* build(b: DistrictBuilder): Generator<string> {
   for (let i = 0; i < 7; i++) spots.push([-139 + i * 0.4, 1780 + i * 9]);
   for (let i = 0; i < 5; i++) spots.push([-214 + i * 7.5, 1667]);
   for (const [wx, wz] of spots) {
+    if (underRail(wx, wz, 10.4, 1.1)) continue; // the tram passes there
     mesh(b, cypress, green, x(wx), 5.4, z(wz));
     b.collider(x(wx) - 0.4, x(wx) + 0.4, z(wz) - 0.4, z(wz) + 0.4, 0, 3, true);
   }

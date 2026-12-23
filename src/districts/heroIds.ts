@@ -50,9 +50,16 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/95223232', // The Signature at MGM Grand Tower II (heroMgm)
   'way/95223231', // The Signature at MGM Grand Tower III (heroMgm)
   'relation/6022477', // The Mansion at MGM Grand (heroMgm)
+  'way/160585815', // the Peppermill (heroPeppermill)
+  'way/564120640', // Guardian Angel Cathedral (heroCathedral)
+  'way/52134170', // the Waldorf Astoria's podium with Whataburger (heroWaldorf)
+  'way/1468590525', // the A's ballpark, half built (heroBallpark)
   'way/27897909', // Showcase, the bottle to Lids (heroShowcase)
   'way/115649937', // Hard Rock Cafe, Ross (heroShowcase)
   'way/115649938', // Target, Burlington (heroShowcase)
+  'way/181282568', // Best Western Plus Casino Royale (heroRoyale)
+  'way/345534561', // McDonald's behind the arch (heroRoyale)
+  'way/313625620', // the garage behind them (heroRoyale)
   'way/115672893', // Caesars Palace Hotel and Casino (heroCaesars)
   'way/34068416', // The Forum Shops at Caesars (heroCaesars)
   'way/134944648', // Palace Tower (heroCaesars)
@@ -171,6 +178,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/61239326', 'way/543423255',
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
+  'way/567108265', // the Mandalay Bay Tram's platform at the Excalibur (rail)
   // two footbridge lift shafts OpenStreetMap also maps as little buildings (stripBridges draws the lifts)
   'way/1421481079', 'way/1421481101',
 ]);

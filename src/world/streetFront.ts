@@ -1,10 +1,13 @@
-// Street level on the true-size Strip: shop windows, closed doors, shutters, awnings and name boards on the walls that face the Boulevard, so there is no
-// blank wall at eye height. One mesh per district, all pictures from one painted atlas. Nothing here opens: doors carry a CLOSED card, and no colliders
-// are added (the fronts sit 14 cm off walls that are solid already). The shop names are made up.
+// Street level on the true-size Strip: shop windows, doors, awnings and name boards on the walls that face the Boulevard, so there is no blank wall at eye
+// height. One mesh per district, all pictures from one painted atlas. The names are the real shops (realShops.ts): each has its lit window, its board and
+// a glass door where F opens what it sells. A wall with no known shop gets blinds, panels, posters and a steel door without a handle: nothing on it looks
+// like a way in. No colliders are added (the fronts sit 14 cm off walls that are solid already).
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { hash32, inRing, polyArea, ringArea } from './buildingGen.ts';
 import type { AreaPoly, Ring } from './buildingGen.ts';
+import { STREET_SHOPS } from './realShops.ts';
+import type { StreetShop } from './realShops.ts';
 
 /** Las Vegas Boulevard's centre line, south to north, traced from the road data (x, z). */
 export const BOULEVARD: [number, number][] = [
@@ -119,51 +122,100 @@ export function streetWalls(solids: readonly Fronted[], others: readonly Ring[],
 
 // ---------------------------------------------------------------- the bays
 
-/** Atlas cells: 0..3 are lit windows, then the closed ones. */
-export const CELL = { display: 0, cafe: 1, gifts: 2, fashion: 3, doors: 4, shutter: 5, poster: 6, grille: 7 } as const;
-
-export const SHOP_NAMES = ['DESERT GIFTS', 'PIZZA BY THE SLICE', 'FROZEN DRINKS', 'BOOTS AND HATS', 'SOUVENIRS', 'CACTUS CAFE', 'SHADES AND WATCHES', 'BURGERS', 'SWEET TOOTH', 'TEES 3 FOR 20', 'ICE CREAM', 'NOODLE BAR', 'SUNDOWN DINER', 'CANDY STOP', 'SILVER SPUR', 'TACOS'];
+/** Atlas cells: 0..3 are lit shop windows and 4 their open door; the rest are for walls with no shop. */
+export const CELL = { display: 0, cafe: 1, gifts: 2, fashion: 3, doors: 4, shutter: 5, poster: 6, grille: 7, blinds: 8, steel: 9, lobby: 10, panel: 11 } as const;
 
 export interface Bay {
   cell: number;
-  /** Index into SHOP_NAMES, or -1 for a bay with no board. */
+  /** Index into STREET_SHOPS, or -1 for a bay with no board. */
   sign: number;
   /** Awning colour, or -1 for none. */
   awning: number;
 }
 
-/** What stands in each bay of a wall. Every wall of five bays or more has a door. */
-export function bays(wall: Wall): Bay[] {
-  const len = Math.hypot(wall.b[0] - wall.a[0], wall.b[1] - wall.a[1]);
-  const n = Math.max(1, Math.round(len / BAY_M));
-  const seed = `${wall.id}@${Math.round(wall.a[0])},${Math.round(wall.a[1])}`;
-  const out: Bay[] = [];
-  const door = n >= 2 ? hash32(`door ${seed}`) % n : -1;
-  for (let k = 0; k < n; k++) {
-    const h = hash32(`${k} ${seed}`);
-    if (wall.plain) {
-      out.push({ cell: k === door ? CELL.doors : h % 5 === 0 ? CELL.shutter : h % 3 === 0 ? CELL.poster : CELL.grille, sign: -1, awning: -1 });
-      continue;
+/** A shop on a wall: which one, and how far along the wall its door is (0..1). */
+export interface Placed {
+  wall: Wall;
+  /** Index into `shops`. */
+  shop: number;
+  t: number;
+}
+
+const wallLen = (w: Wall): number => Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+
+/**
+ * Which wall each shop is on and where. A shop that shares its building goes to the nearest point of the nearest wall that is long enough; one that has it to
+ * itself takes the middle of the wall that looks at the Boulevard best.
+ */
+export function placeShops(walls: readonly Wall[], shops: readonly StreetShop[] = STREET_SHOPS): Placed[] {
+  const out: Placed[] = [];
+  for (const [shop, s] of shops.entries()) {
+    const own = walls.filter((w) => w.id === s.id);
+    if (!own.length) continue;
+    const longest = Math.max(...own.map(wallLen));
+    let best: Placed | null = null;
+    let bestScore = -Infinity;
+    for (const wall of own) {
+      const len = wallLen(wall);
+      const mx = (wall.a[0] + wall.b[0]) / 2;
+      const mz = (wall.a[1] + wall.b[1]) / 2;
+      let t = 0.5;
+      let score: number;
+      if (s.at) {
+        t = ((s.at[0] - wall.a[0]) * (wall.b[0] - wall.a[0]) + (s.at[1] - wall.a[1]) * (wall.b[1] - wall.a[1])) / (len * len);
+        const edge = Math.min(0.5, BAY_M / len);
+        t = Math.max(edge, Math.min(1 - edge, t));
+        score = -Math.hypot(wall.a[0] + (wall.b[0] - wall.a[0]) * t - s.at[0], wall.a[1] + (wall.b[1] - wall.a[1]) * t - s.at[1]) - (len < BAY_M * 1.6 ? 30 : 0);
+      } else {
+        const street = nearestBoulevard(mx, mz);
+        const facing = (wall.nx * (street.x - mx) + wall.nz * (street.z - mz)) / street.d;
+        score = facing + 0.6 * Math.min(1, len / Math.min(longest, 20));
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = { wall, shop, t };
+      }
     }
-    // two bays to a shop: its name and its awning run across both
-    const shop = hash32(`shop ${k >> 1} ${seed}`);
-    const cell = k === door || k % 6 === 5 ? CELL.doors : h % 11 === 0 ? CELL.shutter : h % 9 === 0 ? CELL.poster : (shop % 4);
-    const open = cell < 4;
-    out.push({ cell, sign: open || cell === CELL.doors ? (shop >>> 4) % SHOP_NAMES.length : -1, awning: open && shop % 3 === 0 ? (shop >>> 9) % 4 : -1 });
+    if (best) out.push(best);
   }
   return out;
 }
 
-/** The name boards of a row of bays: one to a shop, centred over its two bays, in bay widths from the wall's right end. */
-export function boards(row: readonly Bay[]): { at: number; sign: number }[] {
-  const out: { at: number; sign: number }[] = [];
-  for (let i = 0; i < row.length; i++) {
-    if (row[i].sign < 0) continue;
-    const pair = i % 2 === 0 && row[i + 1]?.sign === row[i].sign;
-    out.push({ at: pair ? i + 1 : i + 0.5, sign: row[i].sign });
-    if (pair) i++;
+/** What stands in each bay of a wall. `here` are the shops on it, `within` the ones in its building (their windows run round the corner, without a door). */
+export function bays(wall: Wall, here: readonly Placed[] = [], within: readonly number[] = [], shops: readonly StreetShop[] = STREET_SHOPS): Bay[] {
+  const n = Math.max(1, Math.round(wallLen(wall) / BAY_M));
+  const seed = `${wall.id}@${Math.round(wall.a[0])},${Math.round(wall.a[1])}`;
+  const out: Bay[] = [];
+  const service = n >= 4 ? hash32(`door ${seed}`) % n : -1;
+  const doorOf = (p: Placed): number => Math.min(n - 1, Math.floor(p.t * n));
+  for (let k = 0; k < n; k++) {
+    const h = hash32(`${k} ${seed}`);
+    if (here.length) {
+      const near = here.reduce((p, q) => (Math.abs((k + 0.5) / n - q.t) < Math.abs((k + 0.5) / n - p.t) ? q : p));
+      const shop = shops[near.shop];
+      const far = Math.abs(k - doorOf(near));
+      // three bays either side of its door are the shop's own; past that the wall is anybody's
+      if (far <= 3) {
+        const door = far === 0 && !!shop.catalog;
+        out.push({ cell: door ? CELL.doors : shop.catalog ? CELL[shop.look] : CELL.lobby, sign: near.shop, awning: !door && far === 1 && near.shop % 3 === 0 ? near.shop % 4 : -1 });
+        continue;
+      }
+    } else if (within.length && shops[within[0]].catalog) {
+      out.push({ cell: h % 4 === 0 ? CELL.poster : h % 3 === 0 ? CELL.panel : CELL[shops[within[0]].look], sign: -1, awning: -1 });
+      continue;
+    }
+    if (wall.plain) out.push({ cell: k === service ? CELL.steel : h % 5 === 0 ? CELL.shutter : h % 3 === 0 ? CELL.poster : CELL.grille, sign: -1, awning: -1 });
+    else out.push({ cell: k === service ? CELL.steel : [CELL.blinds, CELL.blinds, CELL.lobby, CELL.panel, CELL.blinds, CELL.panel, CELL.poster][h % 7], sign: -1, awning: -1 });
   }
   return out;
+}
+
+/** World (x, z) of the spot in front of a placed shop's door, `out` metres off its wall. */
+export function doorSpot(p: Placed, out: number): [number, number] {
+  const n = Math.max(1, Math.round(wallLen(p.wall) / BAY_M));
+  const t = (Math.min(n - 1, Math.floor(p.t * n)) + 0.5) / n;
+  const { a, b, nx, nz } = p.wall;
+  return [a[0] + (b[0] - a[0]) * t + nx * out, a[1] + (b[1] - a[1]) * t + nz * out];
 }
 
 export interface FrontPart {
@@ -174,11 +226,14 @@ export interface FrontPart {
 }
 
 const ATLAS = 1024;
+const AWNING_Y = 768;
+const SIGN_Y = 832;
+const ATLAS_H = SIGN_Y + Math.ceil(STREET_SHOPS.length / 4) * 64;
 /** A rectangle of the atlas in pixels, as texture coordinates [u0, v0, u1, v1] (v up). */
-const uvRect = (x: number, y: number, w: number, h: number): [number, number, number, number] => [(x + 1) / ATLAS, 1 - (y + h - 1) / ATLAS, (x + w - 1) / ATLAS, 1 - (y + 1) / ATLAS];
+const uvRect = (x: number, y: number, w: number, h: number): [number, number, number, number] => [(x + 1) / ATLAS, 1 - (y + h - 1) / ATLAS_H, (x + w - 1) / ATLAS, 1 - (y + 1) / ATLAS_H];
 const bayUv = (cell: number): [number, number, number, number] => uvRect((cell % 4) * 256, Math.floor(cell / 4) * 256, 256, 256);
-const signUv = (i: number): [number, number, number, number] => uvRect((i % 4) * 256, 512 + Math.floor(i / 4) * 64, 256, 64);
-const awningUv = (i: number): [number, number, number, number] => uvRect(i * 256, 768, 256, 64);
+const signUv = (i: number): [number, number, number, number] => uvRect((i % 4) * 256, SIGN_Y + Math.floor(i / 4) * 64, 256, 64);
+const awningUv = (i: number): [number, number, number, number] => uvRect(i * 256, AWNING_Y, 256, 64);
 
 /** The fronts of `walls` as one indexed buffer, in district-local metres. */
 export function frontPart(walls: readonly Wall[], origin: [number, number]): FrontPart {
@@ -194,8 +249,10 @@ export function frontPart(walls: readonly Wall[], origin: [number, number]): Fro
     }
     out.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   };
+  const placed = placeShops(walls);
   for (const w of walls) {
-    const row = bays(w);
+    const here = placed.filter((p) => p.wall === w);
+    const row = bays(w, here, here.length ? [] : placed.filter((p) => p.wall.id === w.id).map((p) => p.shop));
     const k = Math.min(1, w.top / FULL_H);
     const dx = w.b[0] - w.a[0];
     const dz = w.b[1] - w.a[1];
@@ -214,8 +271,12 @@ export function frontPart(walls: readonly Wall[], origin: [number, number]): Fro
         quad([at(t0 + inset, 1.15, low), at(t1 - inset, 1.15, low), at(t1 - inset, OFF_M + 0.06, high), at(t0 + inset, OFF_M + 0.06, high)], [w.nx * 0.45, 0.89, w.nz * 0.45], awningUv(row[i].awning));
       }
     }
-    const half = 0.45 / row.length;
-    for (const b of boards(row)) span(b.at / row.length - half, b.at / row.length + half, 3.55 * k, 4.4 * k, OFF_M + 0.04, signUv(b.sign));
+    // one board to a shop, over its door, as wide as the letters need and the wall allows
+    for (const p of here) {
+      const half = Math.min(4.4, wallLen(w) * 0.46) / 2 / wallLen(w);
+      const t = Math.max(half, Math.min(1 - half, (Math.min(row.length - 1, Math.floor(p.t * row.length)) + 0.5) / row.length));
+      span(t - half, t + half, 3.52 * k, 4.6 * k, OFF_M + 0.04, signUv(p.shop));
+    }
   }
   return out;
 }
@@ -226,9 +287,9 @@ type Ctx = CanvasRenderingContext2D;
 
 function paint(map: Ctx, glow: Ctx): void {
   map.fillStyle = '#777';
-  map.fillRect(0, 0, ATLAS, ATLAS);
+  map.fillRect(0, 0, ATLAS, ATLAS_H);
   glow.fillStyle = '#000';
-  glow.fillRect(0, 0, ATLAS, ATLAS);
+  glow.fillRect(0, 0, ATLAS, ATLAS_H);
   const both = (color: string, light: string | null, x: number, y: number, w: number, h: number): void => {
     map.fillStyle = color;
     map.fillRect(x, y, w, h);
@@ -275,23 +336,24 @@ function paint(map: Ctx, glow: Ctx): void {
     both('#8d8577', '#4a4436', mx - 4, 170, 6, 46);
     both('#8d8577', '#4a4436', mx + 10, 170, 6, 46);
   }
-  // closed doors: dark glass in metal frames, a push bar across each leaf, a CLOSED card
-  both('#b4ab9b', null, 0, 256, 256, 256);
-  both('#3a3d42', null, 40, 286, 176, 226);
-  for (const x of [48, 132]) {
-    both('#15181d', null, x, 294, 76, 218);
-    both('#aeb4ba', null, x + 6, 400, 64, 8);
-    both('#24282e', null, x + 8, 302, 60, 84);
+  // a shop's glass doors in a metal frame, the lit room behind them, an OPEN card
+  both('#c9bfae', null, 0, 256, 256, 256);
+  both('#3a3d42', null, 30, 286, 196, 226);
+  for (const x of [38, 132]) {
+    both('#5d6a72', '#9a7c4a', x, 294, 86, 218);
+    both('#8a7458', '#7a5f34', x, 440, 86, 72);
+    both('#e0c07a', '#c8a25a', x + 12, 330, 62, 8);
+    both('#e4e8ea', '#4a463c', x === 38 ? x + 72 : x + 6, 380, 7, 74);
   }
-  both('#8f9499', null, 126, 294, 4, 218);
-  both('#f1ead8', '#2a2822', 66, 330, 124, 40);
-  both('#b02a22', null, 70, 334, 116, 32);
-  for (const [ctx, color] of [[map, '#f6f1e4'], [glow, '#6a665c']] as const) {
+  both('#8f9499', null, 125, 294, 6, 218);
+  both('#e4dccd', null, 0, 256, 256, 14);
+  both('#0f6a3a', null, 48, 316, 66, 30);
+  for (const [ctx, color] of [[map, '#ffffff'], [glow, '#8affb0']] as const) {
     ctx.fillStyle = color;
-    ctx.font = 'bold 25px Arial, Helvetica, sans-serif';
+    ctx.font = 'bold 21px Arial, Helvetica, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('CLOSED', 128, 351);
+    ctx.fillText('OPEN', 81, 332);
   }
   // roller shutter, pulled down
   both('#b4ab9b', null, 256, 256, 256, 256);
@@ -312,26 +374,57 @@ function paint(map: Ctx, glow: Ctx): void {
   both('#4a4c4f', null, 788, 292, 216, 150);
   for (let r = 0; r < 9; r++) both('#8b8e90', null, 788, 298 + r * 16, 216, 6);
   both('#8d877c', null, 768, 470, 256, 42);
+  // an office window with its blinds down
+  both('#beb4a4', null, 0, 512, 256, 256);
+  both('#4a4d52', null, 24, 556, 208, 140);
+  both('#8d9296', '#2c2a24', 32, 564, 192, 124);
+  for (let r = 0; r < 15; r++) both('#70757a', '#1c1b18', 32, 570 + r * 8, 192, 3);
+  both('#4a4d52', null, 125, 556, 6, 140);
+  both('#8a8174', null, 0, 742, 256, 26);
+  both('#d8d0c2', null, 14, 700, 228, 8);
+  // a flush steel door with a kick plate, no handle on this side
+  both('#b8ae9d', null, 256, 512, 256, 256);
+  both('#5c6166', null, 330, 572, 108, 196);
+  both('#74797e', null, 338, 580, 92, 188);
+  both('#8f9499', null, 338, 736, 92, 28);
+  both('#5c6166', null, 338, 660, 92, 2);
+  both('#d8b860', '#8a7440', 372, 548, 24, 12);
+  both('#8a8174', null, 256, 742, 74, 26);
+  both('#8a8174', null, 438, 742, 74, 26);
+  // a lobby's tall glass behind sheer curtains
+  both('#c4baa9', null, 512, 512, 256, 256);
+  both('#2c3036', null, 524, 534, 232, 212);
+  both('#8c8474', '#6a5836', 532, 542, 216, 196);
+  for (let i = 0; i < 18; i++) both(i % 2 ? '#a59c8a' : '#948b7a', i % 2 ? '#7a663e' : '#5c4c2e', 532 + i * 12, 542, 12, 196);
+  for (const x of [600, 672]) both('#2c3036', null, x, 542, 6, 196);
+  // stone panels
+  both('#b9ae9c', null, 768, 512, 256, 256);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
+    const v = 176 + Math.floor(noise(300 + r * 2 + c) * 22);
+    both(`rgb(${v},${v - 11},${v - 28})`, null, 768 + c * 128 + 2, 512 + r * 64 + 2, 124, 60);
+  }
   // name boards
-  const boards: [string, string, string][] = [['#1d2b45', '#ffd66b', '#ffcf55'], ['#7a1f1f', '#fff3dc', '#ffe6b0'], ['#12403a', '#e8f7ef', '#9fffd4'], ['#2b1d3a', '#ff9bd2', '#ff7ac6'], ['#e9e2d0', '#33261d', '#000000'], ['#15171c', '#7fd8ff', '#5ccfff']];
-  for (let i = 0; i < SHOP_NAMES.length; i++) {
-    const [ground, ink, light] = boards[i % boards.length];
+  for (const [i, shop] of STREET_SHOPS.entries()) {
+    const [ground, ink] = shop.colors;
     const x = (i % 4) * 256;
-    const y = 512 + Math.floor(i / 4) * 64;
-    both(ground, light === '#000000' ? '#4a463c' : null, x, y, 256, 64);
-    for (const [ctx, color] of [[map, ink], [glow, light]] as const) {
-      ctx.fillStyle = color;
+    const y = SIGN_Y + Math.floor(i / 4) * 64;
+    // a pale board is lit from inside, a dark one only by its letters
+    const pale = parseInt(ground.slice(1, 3), 16) + parseInt(ground.slice(3, 5), 16) + parseInt(ground.slice(5, 7), 16) > 560;
+    both(ground, pale ? '#8a857a' : null, x, y, 256, 64);
+    both(ink, null, x + 4, y + 57, 248, 3);
+    for (const ctx of [map, glow]) {
+      ctx.fillStyle = ink;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = 'bold 30px Arial, Helvetica, sans-serif';
-      ctx.fillText(SHOP_NAMES[i], x + 128, y + 33, 232);
+      ctx.font = 'bold 38px Arial, Helvetica, sans-serif';
+      ctx.fillText(shop.name, x + 128, y + 31, 236);
     }
   }
   // awnings: broad stripes with a darker hem
   const cloth = [['#a8322c', '#f1e6d2'], ['#1f5f8b', '#e9eef2'], ['#2f6b4a', '#eae6cf'], ['#2b2b30', '#c9a24a']];
   for (let i = 0; i < 4; i++) {
-    for (let s = 0; s < 8; s++) both(cloth[i][s % 2], null, i * 256 + s * 32, 768, 32, 64);
-    both(cloth[i][0], null, i * 256, 820, 256, 12);
+    for (let s = 0; s < 8; s++) both(cloth[i][s % 2], null, i * 256 + s * 32, AWNING_Y, 32, 64);
+    both(cloth[i][0], null, i * 256, AWNING_Y + 52, 256, 12);
   }
 }
 
@@ -345,7 +438,7 @@ let shared: Pictures | null = null;
 function atlasOf(res: ResourceScope): Pictures {
   if (shared) return shared;
   // the night picture is half size: it is only ever seen as glow
-  const canvases = [ATLAS, ATLAS / 2].map((size) => Object.assign(document.createElement('canvas'), { width: size, height: size }));
+  const canvases = [ATLAS, ATLAS / 2].map((size) => Object.assign(document.createElement('canvas'), { width: size, height: (ATLAS_H * size) / ATLAS }));
   const [map, glow] = canvases.map((c) => c.getContext('2d') as Ctx);
   glow.scale(0.5, 0.5);
   paint(map, glow);

@@ -6,6 +6,8 @@
 //
 // Pure data (node reads it in checks/unit/gameplay-insides.test.mjs).
 
+import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
+import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
 import { makeTurn } from './turn.ts';
@@ -65,6 +67,13 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
+/** The Peppermill, booths and Fireside Lounge. New: its own numbers are the true-size map's. The door is in the west side, towards the Boulevard. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [844.6, -2081.1] }), [
+  [845.5, 881.5, -2092.3, -2069.1, -0.3, 3.2],
+  [843.9, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.8, 843.9, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+]);
+
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
  * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did. The room behind it is
@@ -74,6 +83,12 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
   [92.7, 107.3, -96.5, -87.2, -0.3, 11.9], // the restaurant and the storey above it
   [92.7, 107.3, -87.2, -80.3, -0.3, 4.5], // the kitchen, under the building's own roof
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
+]);
+
+/** Whataburger at the Waldorf Astoria's corner. New: its own numbers are the true-size map's. While it is there its real glass takes the painted front's place. */
+export const WHATABURGER_WALDORF = row('inside-whataburger', makeTurn({ from: [-71.1, 967.1], to: [-71.1, 967.1] }), [
+  [-84.05, -70.9, 959.55, 979.45, -0.3, 4.42],
+  [-70.9, -68.6, 966, 968.2, 0.02, 2.9, 'solids'],
 ]);
 
 /**
@@ -158,6 +173,31 @@ export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to:
   [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
   [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
+]);
+
+/** The other shops at BLVD (src/world/stripShopRoom.ts): made for their place, so their numbers are the world's own. Each is a room and its ways in. */
+const HERE = makeTurn({ from: [0, 0], to: [0, 0] });
+const shopRooms = (r: ShopRoom): OldRoom[] => [
+  [r.x0, r.x1 + 0.16, r.z0 - 0.16, r.z1 + 0.16, -0.3, r.h + 0.2],
+  ...r.doors.flatMap((z): OldRoom[] => [
+    [r.wall - 0.6, r.x0 + 0.02, z - 1.03, z + 1.03, 0.02, r.doorH],
+    [r.wall - 2, r.wall - 0.6, z - 1.03, z + 1.03, -0.3, r.doorH, 'solids'],
+  ]),
+];
+export const JD_BLVD = row('inside-jd-blvd', HERE, shopRooms(SHOP_ROOMS.jd));
+export const HM_BLVD = row('inside-hm-blvd', HERE, shopRooms(SHOP_ROOMS.hm));
+export const ADIDAS_BLVD = row('inside-adidas-blvd', HERE, shopRooms(SHOP_ROOMS.adidas));
+export const LULULEMON_BLVD = row('inside-lululemon-blvd', HERE, shopRooms(SHOP_ROOMS.lululemon));
+export const ABERCROMBIE_BLVD = row('inside-abercrombie-blvd', HERE, shopRooms(SHOP_ROOMS.abercrombie));
+export const PANDORA_BLVD = row('inside-pandora-blvd', HERE, shopRooms(SHOP_ROOMS.pandora));
+export const PUMA_BLVD = row('inside-puma-blvd', HERE, shopRooms(SHOP_ROOMS.puma));
+
+/** How Ya Dough'n on the roof deck, under the band with its name. Its front stands at a slant, so the space is taken out in slices a metre deep. */
+const slice = (z0: number, z1: number): OldRoom => [Math.min(doughFront(z0), doughFront((z0 + z1) / 2), doughFront(z1)) - 0.3, DOUGH.x1 + 0.15, z0, z1, 0.02, DOUGH.glass];
+export const HOWYA_BLVD = row('inside-howya-blvd', makeTurn({ from: [0, 0], to: [0, 0], y: DECK }), [
+  [DOUGH.a[0] - 0.3, DOUGH.x1 + 0.15, 983.8, 984.1, 0.02, DOUGH.glass],
+  ...Array.from({ length: 10 }, (_, i) => slice(984.1 + i, 985.1 + i)),
+  slice(994.1, 994.26),
 ]);
 
 /**
@@ -384,6 +424,7 @@ export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: 
   [-84.7, -45.3, 647.3, 698.7, -0.3, 12.9],
   [-45.4, -39.8, 658.65, 665.35, -0.3, 5.15], // the way in
   [-40.2, -39.2, 659, 665, 0.02, 4.7],
+  [-156.5, -84.5, 643.5, 680.5, -0.3, 6.5], // the restaurants behind it (insideMandalayRow.ts)
 ]);
 
 /**
@@ -496,6 +537,14 @@ export const INSIDES: readonly InsideRow[] = [
   LINQ_CASINO,
   BROOKLYN_BOWL,
   ABC_BLVD,
+  JD_BLVD,
+  HM_BLVD,
+  ADIDAS_BLVD,
+  LULULEMON_BLVD,
+  ABERCROMBIE_BLVD,
+  PANDORA_BLVD,
+  PUMA_BLVD,
+  HOWYA_BLVD,
   CAESARS,
   FORUM_SHOPS,
   VENETIAN,
@@ -519,6 +568,8 @@ export const INSIDES: readonly InsideRow[] = [
   SAHARA,
   MMS_WORLD,
   ABC_SHOWCASE,
+  PEPPERMILL,
+  WHATABURGER_WALDORF,
   EXCALIBUR,
   MANDALAY,
   SHARK_REEF,
