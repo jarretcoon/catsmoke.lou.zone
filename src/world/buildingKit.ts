@@ -6,6 +6,7 @@
 // Math.random, so it is the same picture on every machine. Pictures are in metres (FACADE_TILE): u along the wall, v up, so a window is the same size on a
 // 6 m shed and a 60 m wall. A wall's colour is its vertex colour times the picture, which is why the stucco is painted near white and the glass dark.
 import * as THREE from 'three';
+import { addGroundDetail } from './groundDetail.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
@@ -289,9 +290,10 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       // Painter's order, not depth order: ground cover never writes depth, so polygons laid over one another (a bunker on a fairway on the rough) show
       // in the order they were emitted. Depth order only has to put the cover between the district's floor (y -0.04, pushed 3 units away: GROUND_FLOOR_OFFSET)
       // and the roads (y 0, no offset), so every layer is pushed one unit away.
-      return res.material(
+      const m = res.material(
         new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
+      return asphalt ? addGroundDetail(m, { kind: 'asphalt', wear: 1 }) : m;
     }
     return null;
   };
