@@ -51,6 +51,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/95223231', // The Signature at MGM Grand Tower III (heroMgm)
   'relation/6022477', // The Mansion at MGM Grand (heroMgm)
   'way/160585815', // the Peppermill (heroPeppermill)
+  'way/567194734', // the long roof over the restaurants at The Park (heroThePark)
   'way/564120640', // Guardian Angel Cathedral (heroCathedral)
   'way/52134170', // the Waldorf Astoria's podium with Whataburger (heroWaldorf)
   'way/1468590525', // the A's ballpark, half built (heroBallpark)

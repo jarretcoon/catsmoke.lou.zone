@@ -4,6 +4,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, glowing, inside, solid } from './heroNynyKit.ts';
 import { BORE, rideLine, tunnelWalls } from './heroNynyRide.ts';
+import { roofAt } from './theParkPlan.ts';
 import type { RideLine } from './heroNynyRide.ts';
 import { buildTrains } from './heroNynyTrain.ts';
 
@@ -106,14 +107,14 @@ export function* buildCoaster(b: DistrictBuilder, y0: number): Generator<string,
       continue;
     }
     const roofed = inside(block, head.x, head.z);
-    const ground = roofed ? y0 + 15 : y0;
+    const ground = roofed ? y0 + 15 : y0 + roofAt(head.x, head.z);
     if (head.y - ground < 1.5) {
       prev = null;
       continue;
     }
     const foot = new THREE.Vector3(head.x, ground, head.z);
     posts.bar(foot, head, 0.34, 6);
-    if (!roofed) b.collider(head.x - 0.35, head.x + 0.35, head.z - 0.35, head.z + 0.35, y0, head.y - 0.5, true);
+    if (!roofed) b.collider(head.x - 0.35, head.x + 0.35, head.z - 0.35, head.z + 0.35, ground, head.y - 0.5, true);
     if (prev && prev.head.distanceTo(head) < 20) {
       posts.bar(prev.foot, head, 0.13, 4);
       posts.bar(foot, prev.head, 0.13, 4);

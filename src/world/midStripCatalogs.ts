@@ -339,6 +339,19 @@ Object.assign(CATALOGS, {
       gear('bh-stein', 'Souvenirs', 'Beerhaus Stein', 'Glass, heavy, a little too big for a cat. Collectible.', 22, true, [6, 'Souvenir Hoarder']),
     ],
   },
+  'nusret-park': {
+    title: 'Nusr-Et Steakhouse',
+    sub: 'The Park • steaks carved at the table, salted from a great height',
+    greeting: 'Welcome to Nusr-Et. The salt falls off the elbow. Lou holds still and catches some.',
+    bye: 'A pinch for the road',
+    items: [
+      food('ne-tomahawk', 'Tomahawk Steak', 'Bone as long as the cat. Tips ×1.6 for 4 min, sprint −5%.', 275, 1.6, 0.95, 240, '🥩', 'SALTED'),
+      food('ne-burger', 'Wagyu Burger', 'Caramelised onion, a bun with a stamp on it. Tips ×1.3 for 3 min.', 30, 1.3, 1, 180, '🍔'),
+      food('ne-baklava', 'Baklava', 'Cut at the table, ice cream folded in. Sprint +10% for 90 s.', 25, 1, 1.1, 90, '🍯'),
+      drink('ne-tea', 'Turkish Tea', 'Small glass, two sugars. Sprint +12% for 60 s.', 6, 0, { speed: 1.12, secs: 60, icon: '🍵' }),
+      gear('ne-salt', 'Souvenirs', 'Tin of Salt Flakes', 'For sprinkling from the elbow. Collectible.', 18, true),
+    ],
+  },
   'top-round': {
     title: 'Top Round',
     sub: 'The Park • roast beef sandwiches and frozen custard',

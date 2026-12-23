@@ -205,6 +205,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-the-park": {
+      "shops": 13,
+      "games": 0,
+      "seats": 217,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-waldorf": {
       "shops": 1,
       "games": 0,
