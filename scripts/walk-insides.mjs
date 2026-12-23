@@ -15,6 +15,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSIDES } from '../src/gameplay/insides.ts';
+import { REAL_PLACES } from '../src/realMap/places.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -231,8 +232,23 @@ async function walk(w) {
       await page.waitForTimeout(250);
     }
   };
+  /** Looks at every frame: between two looks from here he may run up a whole flight, but in one frame more than 0.52 m up or down (his own limit is 0.5) is a step he cannot take. */
+  const watchSteps = () =>
+    page.evaluate(() => {
+      window.__steps = [];
+      let last = window.__game.catHolder.position.clone();
+      const f = () => {
+        const p = window.__game.catHolder.position;
+        const flat = Math.hypot(p.x - last.x, p.z - last.z);
+        if (Math.abs(p.y - last.y) > 0.52 && flat < 3) window.__steps.push(`a step of ${(p.y - last.y).toFixed(2)} m at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+        last = p.clone();
+        requestAnimationFrame(f);
+      };
+      f();
+    });
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
   const go = async (x, z, reach = 0.7) => {
+    await page.evaluate(() => window.__steps?.splice(0)); // (being put somewhere is no step)
     let last = null;
     let still = 0;
     await page.keyboard.down('KeyW');
@@ -243,16 +259,15 @@ async function walk(w) {
             const g = window.__game;
             const p = g.catHolder.position;
             g.cam(Math.atan2(p.x - tx, p.z - tz), 0.2, 5);
-            return { x: p.x, y: p.y, z: p.z, t: performance.now() };
+            return { x: p.x, y: p.y, z: p.z, t: performance.now(), steps: window.__steps?.splice(0) ?? [] };
           },
           [x, z]
         );
+        for (const m of at.steps) bad(m);
         if (Math.hypot(at.x - x, at.z - z) < reach) return true;
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
           if (moved > 1 + (13 * (at.t - last.t)) / 1000) bad(`he jumped ${moved.toFixed(1)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
-          // (running up a moving stair he may gain more than a step between two looks)
-          if (Math.abs(at.y - last.y) > Math.max(0.6, 0.25 + 0.7 * moved)) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
           still = moved < 0.02 ? still + at.t - last.t : 0;
           if (still > 4000) {
             bad(`stuck at (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) on the way to (${x}, ${z})`);
@@ -275,10 +290,27 @@ async function walk(w) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
+  await watchSteps();
   if (street) {
     await fromStreet(page, w, { bad, go, put, shoot });
     await page.close();
     return;
+  }
+  if (w.start) {
+    // from where `&at=<place>` sets a player down: he has the door in the picture, and straight on it lets him in
+    const { lou, face } = REAL_PLACES.find((p) => p.id === w.start.place);
+    await put(...lou);
+    await page.evaluate((a) => window.__game.cam(a + Math.PI, 0.26, 4.2), face);
+    await page.waitForTimeout(3000);
+    await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 90000, polling: 200 }).catch(() => {});
+    await shoot('0-start');
+    const [x, z] = w.start.path[0];
+    for (const h of await page.evaluate(sight, [x, 1.2, z])) bad(`from the start: ${h}`);
+    let on = true;
+    for (const p of w.start.path) if (on) on = await go(...p);
+    if (on && (await state()) !== 'loaded') bad('he is through the door and there is no inside');
+    if (on) console.log(`  ${w.id}: from the start "${w.start.place}" straight to the door, ${Math.round(Math.hypot(lou[0] - x, lou[1] - z) / 0.9144)} yards, and in`);
+    await shoot('0-in-from-the-start');
   }
   const far = [w.from[0], w.from[1] + (w.far ?? 260)];
   /** `--drive`: from far south of the door to it at 31 mph, the car put along the way by the clock (no traffic, no lights), then out with [G]. */

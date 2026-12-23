@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { START_PROGRAM_LIMIT, startProgramsStep } from './startPrograms.mjs';
 import { callsAllowed, parseShard, realMapProblems, realMapTotal, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards, viewsFor } from './postcards-config.mjs';
 import { firstLoadProblems } from './true-size.mjs';
@@ -644,6 +645,12 @@ try {
     } catch (e) {
       failures.push(`the real-size map count crashed: ${e.message.split('\n')[0]}`);
     }
+  }
+
+  // ---------------------------------------------------------------- 8. the real-size map's start stays warmed (the second shard, or a whole run)
+  // Three loads of its own with a new game each (scripts/startPrograms.mjs): shader programs still built inside draws after "Ready" are counted.
+  if (!shard || shard.i === Math.min(2, shard.n)) {
+    await startProgramsStep(browser, url, { limit: START_PROGRAM_LIMIT, loadSeconds: Math.max(cfg.maxLoadSeconds, 300), failures });
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);

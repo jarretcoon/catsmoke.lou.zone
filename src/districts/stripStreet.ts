@@ -10,7 +10,8 @@ import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import type { Solid } from '../world/resortFronts.ts';
-import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
+import { BRIDGE_SETS } from './stripBridges.ts';
+import { nearDeck } from './decks.ts';
 import { leafBlob } from './leafBlob.ts';
 import { OUT, carriageway, roadGrid } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
@@ -97,9 +98,6 @@ export interface Lamp {
   /** A curb lamp of this file's own: it needs its solid (the generator's poles have theirs). */
   solid: boolean;
 }
-
-/** Under or beside a footbridge deck: no lamp stands there. */
-export const nearDeck = (x: number, z: number): boolean => BRIDGE_SETS.some((set) => set.decks.some((d) => inSpan(x, z, { ...d, w: d.w + 6 })));
 
 /** A curb lamp every LAMP_EVERY curb points (36 m), this high. */
 const LAMP_EVERY = 30;

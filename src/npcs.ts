@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, FLAG, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, setNpcClock, SLOT, type HairStyle, type Palette, type Recipe } from './humanKit';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 /** How high a living statue stands: its plinth is part of the figure, so the act is lifted by this much (the worlds add a matching solid box). */
 export const STATUE_STAND = 0.26;
 
@@ -777,6 +778,7 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   let near: THREE.BufferGeometry | null = null;
   const mesh = new THREE.SkinnedMesh(far, npcMaterial());
   mesh.castShadow = true;
+  mesh.renderOrder = ABOVE_POOLS;
   mesh.frustumCulled = true;
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.6);
   g.add(mesh);

@@ -66,7 +66,7 @@ function* build(b: DistrictBuilder, road: Lanes): Generator<string, void, void> 
     glow.color.setRGB(s.r / top, s.g / top, s.b / top);
     glow.intensity = GLOW * top;
   });
-  fineByDay(skin.mesh.material as THREE.ShaderMaterial);
+  skin.materials.forEach((mat) => fineByDay(b.res.material(mat)));
   adopt(b, b.scene);
   yield 'skin';
   buildBase(b, CX, CZ, true, ENTRIES);

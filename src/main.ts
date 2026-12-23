@@ -39,7 +39,7 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { moveCat } from './catPhysics';
+import { moveCat, NearSolids } from './catPhysics';
 import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
@@ -76,12 +76,15 @@ import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
+import { means } from './reach.ts';
+import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { INDOOR_ZONE, viewer } from './world/builder';
+import { NEAR_ONLY_LAYER } from './world/lifeMath';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
@@ -97,6 +100,7 @@ import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, r
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 // public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
 // never opens this gate: the game does not start); every other load goes straight on.
@@ -183,6 +187,7 @@ setTextureDetail(startTier === 'ultra' ? 2 : 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
+camera.layers.enable(NEAR_ONLY_LAYER); // people (world/lifeMath.ts)
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = await buildInStages(buildVegasStripSteps(scene));
@@ -1069,6 +1074,7 @@ loadLou().then(
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.renderOrder = ABOVE_POOLS; // Lou stands over the lamp glow, not under it (drawOrder.ts)
         const m = mesh.material as THREE.MeshStandardMaterial;
         if (m?.name === 'CigEmber') cigEmberMat = m;
         if (mesh.name.startsWith('Cig')) cigMeshes.push(mesh);
@@ -1148,6 +1154,8 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.legacy = carry.legacy;
     }
     catHolder.position.copy(world.spawn);
+    // the camera is there at once: it glided in from the old map's start, up to two miles off, and a slow first second was a picture without Lou
+    if (onRealMap) camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
     landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
     // behind him when `?map=real` starts him facing a landmark; 0 as before for every other start
@@ -1558,6 +1566,33 @@ function carInReach(): ReturnType<typeof driving.nearestCar> {
   return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
 }
 
+const gRide: InReach = { x: 0, z: 0 };
+const gCar: InReach = { x: 0, z: 0 };
+const gLou = { x: 0, z: 0, yaw: 0 };
+/** The car [G] takes: one in reach, unless a ride or a Deuce stop is nearer or is what Lou faces (src/reach.ts). The prompt asks this too. */
+function carToTake(): ReturnType<typeof driving.nearestCar> {
+  const car = carInReach();
+  if (!car) return null;
+  const ride = nearestRideable();
+  const stop = ride ? null : nearestDeuceStop();
+  if (!ride && !stop) return car;
+  const at = 'mesh' in car ? car.mesh.position : car;
+  Object.assign(gLou, { x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw });
+  Object.assign(gCar, { x: at.x, z: at.z, yaw: 'mesh' in car ? car.mesh.rotation.y : car.yaw, hl: car.halfLen - 0.3, hw: 0.95 });
+  const bus = ride?.kind === 'deuce' ? world.deuceBuses.find((_, i) => `deuce-${i}` === ride.id) : undefined;
+  if (stop) Object.assign(gRide, { x: deuceStopX(stop), z: stop.z, yaw: 0, hl: 0, hw: 0 });
+  else if (bus) Object.assign(gRide, { x: bus.mesh.position.x, z: bus.mesh.position.z, yaw: bus.mesh.rotation.y, hl: bus.halfLen, hw: 1.3 });
+  else {
+    ride!.boardPoint(tmpV);
+    // the car is the ride: the Waymo that came for him
+    if (Math.hypot(tmpV.x - at.x, tmpV.z - at.z) < car.halfLen + 1) return null;
+    Object.assign(gRide, { x: tmpV.x, z: tmpV.z, yaw: 0, hl: 0, hw: 0 });
+  }
+  return means(gLou, gRide, gCar) ? car : null;
+}
+const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
+  `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = deuceStopX(s);
@@ -1791,6 +1826,8 @@ function toggleRide(): void {
     if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
     return exitRide();
   }
+  const car = carToTake();
+  if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -1804,8 +1841,6 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = carInReach();
-    if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
   if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, benches, stools and chairs take [G] when you stand close.');
@@ -2104,6 +2139,9 @@ const camDistBlend = new BlendNum();
 const camAimBlend = new BlendVec();
 const camAimWant = new THREE.Vector3();
 
+/** The solid boxes around Lou, for him and his camera. */
+const nearSolids = new NearSolids();
+
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
@@ -2118,7 +2156,7 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   const z0 = Math.min(az, bz) - r;
   const z1 = Math.max(az, bz) + r;
   let best = 1;
-  for (const box of world.colliders) {
+  for (const box of nearSolids.along(world.colliders, ax, az, bx, bz)) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
     if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
     // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
@@ -2469,7 +2507,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
-  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
+  const solids = nearSolids.along(world.colliders, pos.x, pos.z);
+  const floorY = moveCat(pos, catVelocity, dt, cars.length ? solids.concat(cars) : solids, playerGround());
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -2717,7 +2756,8 @@ function updatePrompt(): void {
   else if (missions.nearbyOffer(catHolder.position)) {
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
-    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+    const car = ride && carToTake();
+    if (ride) text = `${text} · ${car ? carPrompt(car) : ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
   }
   else {
     const { shop, game } = pickInteract();
@@ -2725,7 +2765,8 @@ function updatePrompt(): void {
     if (shop || game) {
       text = interactPrompt(shop, game);
     } else if (ride) {
-      text = ride.boardPrompt;
+      const car = carToTake();
+      text = car ? carPrompt(car) : ride.boardPrompt;
     } else {
       for (const p of world.cigPickups) {
         if (p.stolenCooldown === 0 && p.position.distanceTo(catHolder.position) < 3.2) {
@@ -2737,7 +2778,9 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        const stop = nearestDeuceStop();
+        if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
+        else if (seat && !stop && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2757,8 +2800,8 @@ function updatePrompt(): void {
         if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
-        const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        const car = carToTake();
+        if (car) text = carPrompt(car);
       }
     }
   }
@@ -3327,7 +3370,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
-const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
@@ -3407,6 +3450,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
     /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    /** What makes the real-size map's frames cheaper, for a timing script to switch off and on. */
+    savings: { nearSolids, farBatches: async () => (await import('./streaming/farBatch')).farBatches },
     realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),

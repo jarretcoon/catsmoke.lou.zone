@@ -17,7 +17,7 @@ test('S2-M the dome awnings are smooth quarter-domes standing on the spring line
   const plain = run({ bays: true });
   const dome = run({ bays: true, domeAwnings: true });
   assert.deepEqual(dome.get('paint').pos, run({ bays: true, domeAwnings: true }).get('paint').pos, 'the same every time');
-  assert.deepEqual(Object.keys(Object.fromEntries(dome)).sort(), Object.keys(Object.fromEntries(plain)).sort(), 'no new part');
+  assert.deepEqual([...plain.keys()].filter((k) => k !== 'shopfront').sort(), [...dome.keys()].sort(), 'no new part (and the dark glass of the Raiders centre in place of the shops)');
   const p = dome.get('paint');
   assert.ok(p.pos.every(Number.isFinite) && p.nrm.every(Number.isFinite), 'finite');
   assert.equal(p.pos.length, p.nrm.length, 'a normal for every vertex');

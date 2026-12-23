@@ -8,6 +8,8 @@ import type { Span } from './inside/plan.ts';
 
 const CX = 955.7;
 const CZ = -704;
+/** The dome's axis: what PATH is measured from. */
+export const AXIS = [CX, CZ] as const;
 const at = (r: number): [number, number] => toXZ(Math.sin(BRIDGE.phi) * r, Math.cos(BRIDGE.phi) * r);
 /** Its middle line. The first point is just off the halls' east wall. */
 export const PATH: ReadonlyArray<readonly [number, number]> = [

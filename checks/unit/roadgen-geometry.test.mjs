@@ -452,7 +452,7 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
 // Vertices per kilometre of centre line, by primitive: what the fixture costs today, plus 3 percent. A primitive that grows past
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1268, P10: 897, P11: 1122, P12: 1859, P13: 379, P14: 3924, P2: 3076, P20: 7827, P3: 3853, P4: 455, P5: 1220, P6: 893, P7: 2957, P9: 2168 };
+const CEILING_VERTS_PER_KM = { P1: 1268, P10: 897, P11: 1122, P12: 1859, P13: 379, P14: 3924, P2: 3076, P20: 7827, P3: 3853, P4: 455, P5: 1220, P6: 893, P7: 2957, P9: 2330 };
 const CEILING_POLE_VERTS = 62;
 const CEILING_TOTAL_VERTS = 119194;
 

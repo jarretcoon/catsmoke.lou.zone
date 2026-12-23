@@ -28,6 +28,8 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { districtParts } from './partCull.ts';
+import { coverGlow } from '../world/drawOrder.ts';
 import { lods, weldSteps } from './weld.ts';
 import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
@@ -346,6 +348,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     preps.delete(b);
     const far = batched.get(b);
     if (far) farBatches.delete(far);
+    districtParts.delete(b.mount);
     b.mount.traverse((o) => {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
@@ -443,8 +446,14 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           merged.set(k, new Set(items));
         }
         b.mount.updateMatrixWorld(true);
+        coverGlow(b.mount); // only now: the far batches were built from the plain order, so they cost no extra draws
+        for (const obj of b.worldObjects) {
+          obj.updateMatrixWorld(true);
+          coverGlow(obj);
+        }
       });
       mounted.set(def.id, { merged, b });
+      if (o.batchFar) districtParts.add(b.mount, def.bounds);
       const small: THREE.Mesh[] = [];
       b.mount.traverse((x) => {
         if (lods.has(x) || x.userData.small) small.push(x as THREE.Mesh);

@@ -405,8 +405,9 @@ export class Skin {
 // ---- odds and ends -------------------------------------------------------------------------------------------------------------------
 
 /** A flat roof over a footprint. */
-export function roof(b: DistrictBuilder, ring: ReadonlyArray<Pt>, y: number, m: THREE.Material): void {
+export function roof(b: DistrictBuilder, ring: ReadonlyArray<Pt>, y: number, m: THREE.Material, hole?: ReadonlyArray<Pt>): void {
   const shape = new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, -z)));
+  if (hole) shape.holes.push(new THREE.Path(hole.map(([x, z]) => new THREE.Vector2(x, -z))));
   const g = new THREE.ShapeGeometry(shape);
   g.rotateX(-Math.PI / 2);
   g.translate(0, y, 0);

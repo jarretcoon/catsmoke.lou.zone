@@ -8,8 +8,8 @@ import { eachDrawnPoint } from './lib/drawn.mjs';
 
 const HEROES = ['Mgm', 'Nyny', 'Excalibur', 'ParkMgm', 'Showcase', 'Planet', 'Blvd', 'CityCenter', 'Bellagio', 'Caesars', 'Cromwell', 'Horseshoe', 'TreasureIsland', 'Venetian', 'FashionShow', 'Wynn'];
 const out = await solidsOf([...HEROES.map((h) => `hero${h}`), 'strip', 'stripRoads', 'planting', 'streetLife', 'streetBridges'], undefined, ['districts/stripBridges.ts', 'districts/bridgeOpenings.ts']);
-const { BRIDGE_SETS, DECK_TOP, frameOf, inSpan } = out.modules[0];
-const rooms = out.modules[1].BRIDGE_OPENINGS.flatMap((i) => i.rooms);
+const { BRIDGE_SETS, DECK_TOP, frameOf, inSpan } = out.game;
+const rooms = out.game.BRIDGE_OPENINGS.flatMap((i) => i.rooms);
 /** As tall as people are. */
 const TALL = 1.9;
 const DOORWAY = 2.6;
@@ -99,7 +99,7 @@ test("Excalibur's walkway joins the bridge over Tropicana to the one over the Bo
 
 test('he can walk to the foot of every stair, escalator and lift, and away from it', () => {
   const wrong = [];
-  const { liftDoors } = out.modules[0];
+  const { liftDoors } = out.game;
   for (const set of BRIDGE_SETS) {
     const [x0, x1, z0, z1] = [set.zone[0] - 40, set.zone[1] + 40, set.zone[2] - 40, set.zone[3] + 40];
     const near = solids.filter((c) => c.maxX > x0 && c.minX < x1 && c.maxZ > z0 && c.minZ < z1 && c.topY > 0.56 && c.minY < 0.65);

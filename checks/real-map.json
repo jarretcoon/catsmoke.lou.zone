@@ -52,6 +52,40 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-nyny": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 1,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-paris": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 2,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-planet": {
       "shops": 0,
       "games": 0,
@@ -101,7 +135,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 28914
+      "vertices": 28950
     },
     "inside-abc-miracle-mile": {
       "shops": 1,
@@ -118,7 +152,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 34974
+      "vertices": 35010
     },
     "inside-abc-showcase": {
       "shops": 1,
@@ -135,7 +169,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 26910
+      "vertices": 26946
     },
     "inside-adventuredome": {
       "shops": 10,
@@ -599,19 +633,19 @@
     "inside-nyny": {
       "shops": 13,
       "games": 6,
-      "seats": 1,
+      "seats": 2,
       "stools": 10,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 6,
       "water": 0,
-      "people": 3,
+      "people": 4,
       "performers": 2,
       "guards": 1,
       "props": 0,
-      "usable": 25,
+      "usable": 26,
       "dead": 0,
-      "vertices": 87314
+      "vertices": 90270
     },
     "inside-palazzo": {
       "shops": 7,
@@ -749,6 +783,23 @@
       "dead": 0,
       "vertices": 20205
     },
+    "inside-sphere": {
+      "shops": 16,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 1,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 14,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 252092
+    },
     "inside-strat": {
       "shops": 10,
       "games": 13,
@@ -867,23 +918,6 @@
       "usable": 13,
       "dead": 0,
       "vertices": 78721
-    },
-    "map-water": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 0,
-      "water": 312
     },
     "store-innout-deanmartin": {
       "shops": 0,
@@ -3077,6 +3111,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0
+    },
+    "map-water": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0,
+      "water": 312
     }
   }
 }
