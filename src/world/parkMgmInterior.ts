@@ -45,7 +45,6 @@ const BAVETTE: Rect = [-43.4, -33.4, 331.8, iz1];
 type Table = { game: 'blackjack' | 'roulette' | 'craps'; x: number; z: number; rot?: number; label: string; vipOnly?: boolean };
 const TABLES: Table[] = [
   { game: 'blackjack', x: -50.6, z: 324.6, label: 'Park MGM Blackjack' },
-  { game: 'blackjack', x: -46.4, z: 325.2, label: 'Park MGM Blackjack' },
   { game: 'roulette', x: -42.2, z: 325.4, label: 'Park MGM Roulette' },
 ];
 
@@ -209,7 +208,12 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
     ceiling: 0x141c18,
     ceilingGlow: 0x2a6a5a,
     light: 0xffe0b0,
-    slots: { accent: '#40e0c0', topper: 0x40e0c0, rows: [] },
+    // one island between the tables, and a row that keeps the front desk's queue off the way in
+    slots: { accent: '#40e0c0', topper: 0x40e0c0, rows: [
+        { x: -46.76, z: 325.2, count: 4, along: 'z', facing: -Math.PI / 2 },
+        { x: -46.04, z: 325.2, count: 4, along: 'z', facing: Math.PI / 2 },
+        { x: -35.6, z: 326.6, count: 6, along: 'x', facing: 0 },
+      ] },
     slotLabel: 'Park MGM Slots',
     tables: TABLES,
     felt: 0x1a4a3a,
@@ -220,7 +224,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
     ],
     tourists: [
       { pts: [[-16, DOOR_Z], [-30, DOOR_Z], [-44, 330], [-56, 330]], prop: 'camera' },
-      { pts: [[-16, 328], [-32, 326], [-38, 322]], prop: 'bag' },
+      { pts: [[-16, 328], [-31, 328], [-31.2, 325.2], [-38, 325.2]], prop: 'bag' },
     ],
     ...o,
   });

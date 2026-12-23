@@ -170,7 +170,11 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     ceiling: 0x120a22,
     ceilingGlow: 0x6a3ad8,
     light: 0xe8d8ff,
-    slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [] },
+    // down the west wall beside the way in, and a short row by Chayo's window
+    slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [
+        { x: 28.9, z: -125.5, count: 7, along: 'z', facing: Math.PI / 2 },
+        { x: 35.7, z: -119.3, count: 4, along: 'x', facing: Math.PI },
+      ] },
     slotLabel: 'LINQ Slots',
     tables: TABLES,
     felt: 0x3a1a6a,
@@ -181,7 +185,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     ],
     tourists: [
       { pts: [[30.7, -108.6], [30.7, -120], [36, -123], [46, -123]], prop: 'yard-drink' },
-      { pts: [[32, -109], [32, -119], [30, -126]], prop: 'camera' },
+      { pts: [[32, -109], [32, -119], [31.6, -126]], prop: 'camera' },
     ],
   });
   b.zone('The LINQ Casino', ix0, ix1, iz0, iz1);

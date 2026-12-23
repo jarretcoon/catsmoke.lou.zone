@@ -532,19 +532,16 @@ export function buildLuxorAtrium(b: WorldBuilder, px: number, pz: number, half: 
 
   b.zone('Luxor Casino & Atrium', px - R0, px + R0, pz - R0, pz + R0);
   b.zone('Luxor Entrance Tunnel', px + R0, px + half + 4.5, pz - doorHalf, pz + doorHalf);
+  // once round the floor: outside the obelisks, and inside the inclinators' landings in the corners
+  const round: Array<[number, number]> = ([[17, 11], [17, -11], [11, -17], [-11, -17], [-17, -11], [-17, 11], [-11, 17], [11, 17]] as const).map(([x, z]) => [px + x, pz + z]);
   b.crowd.guards.push({
     name: 'Luxor',
-    pts: [
-      [px - 15, pz - 15],
-      [px + 15, pz - 15],
-      [px + 15, pz + 15],
-      [px - 15, pz + 15],
-    ],
+    pts: round,
     kick: [px + half + 8, pz],
     zone: { minX: px - R0, maxX: px + R0, minZ: pz - R0, maxZ: pz + R0 },
   });
   b.crowd.tourists.push(
-    { pts: [[px + 26, pz], [px + 12, pz], [px + 12, pz - 14], [px - 14, pz - 14], [px - 14, pz + 14], [px + 12, pz + 14]], prop: 'camera' },
+    { pts: [[px + 26, pz], [px + 17, pz - 1], ...round.slice(1), round[0], [px + 17, pz + 1]], prop: 'camera' },
     { pts: [[px - 19, pz - 19], [px + 19, pz - 19], [px + 19, pz + 19], [px - 19, pz + 19]], prop: 'bag' },
     { pts: [[px + 6, pz + 4], [px + 6, pz - 4], [px - 5, pz - 5], [px - 5, pz + 5]], prop: 'yard-drink' }
   );

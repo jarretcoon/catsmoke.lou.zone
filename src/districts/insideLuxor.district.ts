@@ -8,8 +8,9 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { buildLuxorAtrium, luxorColliders } from '../world/grandLuxor';
 import { CATALOGS } from '../shopCatalogs';
-import { Kit, buildPeople, glowMat, vcMat } from '../world/interiorKit';
-import type { PeopleLists } from '../world/interiorKit';
+import { GUEST_SHIRTS, Kit, buildPeople, buildSlots, glowMat, slotBankSpots, vcMat } from '../world/interiorKit';
+import type { PeopleLists, SlotPlacement } from '../world/interiorKit';
+import { R as ART } from '../world/interiorAtlas.ts';
 import '../world/mandalayPlaceCatalogs';
 import { decor } from '../world/usable';
 import { cageCatalog, deskCatalog, fixtureSpot } from '../world/walkinFixtures';
@@ -118,6 +119,90 @@ function fronts(b: WorldBuilder): void {
   b.add(g);
 }
 
+/** The rest of the casino floor: islands of machines wherever the atrium is open, and people at the tables. */
+function gamingFloor(b: WorldBuilder): void {
+  const k = new Kit();
+  const slots: SlotPlacement[] = [];
+  const people: PeopleLists = { seated: [], standing: [] };
+  let seed = 4217;
+  const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const shirt = (): number => GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)];
+
+  // what an island has to stay clear of: [x0, x1, z0, z1]
+  const taken: Array<[number, number, number, number]> = [[PX + 4, PX + HALF, PZ - 3.4, PZ + 3.4]]; // the way in from the doors
+  const round = (x: number, z: number, r: number): void => void taken.push([x - r, x + r, z - r, z + r]);
+  for (const c of b.colliders) if (c.minY < 2.4 && c.topY > 0.15 && c.maxX - c.minX < 40 && c.maxZ - c.minZ < 40) taken.push([c.minX - 0.9, c.maxX + 0.9, c.minZ - 0.9, c.maxZ + 0.9]);
+  for (const s of b.shopSpots) round(s.position.x, s.position.z, s.radius + 0.6);
+  for (const s of b.gamblingSpots) round(s.position.x, s.position.z, s.gameType === 'slots' ? 1 : 3);
+  for (const p of b.cigPickups) round(p.position.x, p.position.z, 1.2);
+  const at = new THREE.Vector3();
+  for (const r of b.rideables) {
+    r.boardPoint(at);
+    round(at.x, at.z, 2.8);
+  }
+  for (const route of [...b.crowd.tourists, ...b.crowd.guards]) {
+    route.pts.forEach(([ax, az], i) => {
+      const [bx, bz] = route.pts[(i + 1) % route.pts.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az)));
+      for (let j = 0; j <= n; j++) round(ax + ((bx - ax) * j) / n, az + ((bz - az) * j) / n, 0.9);
+    });
+  }
+
+  const themes = [1, 3, 0, 5, 2, 4];
+  const accents = [0xe8c35a, 0x3a7aff, 0xff9a3a];
+  let n = 0;
+  for (const [COUNT, turned] of [[4, false], [4, true], [3, false], [3, true], [2, false], [2, true]] as const) { // machines a side, and which way the island runs
+    const L = COUNT * 0.95;
+    const [hx, hz] = turned ? [1.7, L / 2 + 0.5] : [L / 2 + 0.5, 1.7];
+    for (let z = PZ - 18; z <= PZ + 18; z += 0.5) for (let x = PX - 18; x <= PX + 18; x += 0.5) {
+      const box = [x - hx, x + hx, z - hz, z + hz] as const;
+      if (taken.some((q) => q[0] < box[1] && q[1] > box[0] && q[2] < box[3] && q[3] > box[2])) continue;
+      taken.push([box[0] - 0.6, box[1] + 0.6, box[2] - 0.6, box[3] + 0.6]);
+      const theme = themes[n % themes.length];
+      const accent = accents[n % accents.length];
+      for (let i = 0; i < COUNT; i++) {
+        for (const side of [1, -1]) {
+          const u = (i - (COUNT - 1) / 2) * 0.95;
+          const rot = (side > 0 ? 0 : Math.PI) + (turned ? Math.PI / 2 : 0);
+          const [nx, nz] = [Math.round(Math.sin(rot)), Math.round(Math.cos(rot))];
+          const sx = x + (turned ? 0 : u) + nx * 0.36;
+          const sz = z + (turned ? u : 0) + nz * 0.36;
+          const played = rnd() < 0.36;
+          slots.push({ x: sx, z: sz, rot, theme, style: 'video', accent, played });
+          if (played) people.seated.push({ x: sx + nx * 0.86, z: sz + nz * 0.86, rot: rot + Math.PI, shirt: shirt() });
+        }
+      }
+      k.at(x, 0, z, turned ? Math.PI / 2 : 0, () => {
+        for (const s of [-1, 1]) k.box(vcMat(0.35, 0.6), 0x16161c, s * (L / 2 + 0.08), 1.1, 0, 0.16, 2.2, 0.8);
+        k.box(glowMat(), accent, 0, 0.05, 0, L, 0.04, 0.78);
+        k.cyl(vcMat(0.3, 0.8), 0xd4a640, 0, 2.6, 0, 0.04, 0.04, 0.8, 6);
+        const w = Math.min(2.2, L - 0.4);
+        k.sign([ART.bankSign[0] + theme * 256, ART.bankSign[1], ART.bankSign[2], ART.bankSign[3]], 0, 3.35, 0, w, w * 0.42, 0, 0x0a0a0e);
+      });
+      const [cx, cz] = turned ? [0.72, L / 2 + 0.15] : [L / 2 + 0.15, 0.72];
+      b.collider(x - cx, x + cx, z - cz, z + cz, 0, 2, true);
+      n++;
+    }
+  }
+
+  // a dealer and a few players at each table
+  for (const s of b.gamblingSpots) {
+    if (s.gameType === 'slots') continue;
+    const { x, z } = s.position;
+    const craps = s.gameType === 'craps';
+    people.standing.push({ x, z: z - 1.45, rot: 0, shirt: 0xf4f4f0, vest: 0x1a2a5a });
+    for (const u of craps ? [-1.7, -0.6, 0.9, 1.8] : [-1.1, 0.2, 1.2]) people.standing.push({ x: x + u, z: z + (craps ? 1.55 : 1.75), rot: Math.PI, shirt: shirt() });
+  }
+
+  const g = new THREE.Group();
+  k.flush(g);
+  buildSlots(g, slots, 0x6a1a1a);
+  buildPeople(g, 'sit', people.seated);
+  buildPeople(g, 'stand', people.standing);
+  slotBankSpots(b.gamblingSpots, 'Luxor', 'Luxor Slots', 'luxor-floor', slots);
+  b.add(g);
+}
+
 /** From the drive to the old tunnel, and the tunnel's own floor, which was the pavement's. */
 function entrance(b: WorldBuilder): void {
   wayIn(b, { side: 'east', at: PZ, width: 6.2, wall: 0xb39669, ceiling: 0xe8dcc0, carpet: ['#141a36', '#c9a04a', '#8a2a1e'], outer: DRIVE, inner: PX + HALF + 4.1, height: 4.4, floorTo: PX + 21.5, name: { text: 'LUXOR', sub: 'CASINO • ATRIUM • INCLINATORS', bg: '#1a1408', fg: '#ffd98a' } });
@@ -127,5 +212,5 @@ function entrance(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, LUXOR, [shell, atrium, fronts, entrance], { vertices: 50000, geometryMB: 3, canvasMB: 40 });
+  return insideDistrict(registry, LUXOR, [shell, atrium, fronts, gamingFloor, entrance], { vertices: 50000, geometryMB: 3, canvasMB: 40 });
 }
