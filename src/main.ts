@@ -2141,6 +2141,8 @@ const camAimWant = new THREE.Vector3();
 
 /** The solid boxes around Lou, for him and his camera. */
 const nearSolids = new NearSolids();
+const crowdSolids = new NearSolids();
+viewer.solid = (x, y, z) => crowdSolids.along(world.colliders, x, z).some((c) => c.maxX > x - 0.25 && c.minX < x + 0.25 && c.maxZ > z - 0.25 && c.minZ < z + 0.25 && c.minY < y + 1.5 && c.topY > y + 0.45);
 
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
@@ -2954,7 +2956,10 @@ function step(now: number, render = true): void {
   viewer.car.on = driving.active;
   viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
+  const lastNoise = viewer.noises.at(-1);
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
+  // everybody has heard these now; what was knocked over just now is heard in the next frame
+  if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
