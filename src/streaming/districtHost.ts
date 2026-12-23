@@ -28,7 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
-import { programsOf, shadowPrograms, useOnce } from './firstUse.ts';
+import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
@@ -182,6 +182,7 @@ interface Prep {
   /** The depth shaders it was the first to need, and the programs still to be asked about (firstUse.ts). */
   shadows?: THREE.Material[];
   use?: ReturnType<typeof programsOf>;
+  gpuQueue?: GpuQueue;
   /** Set by `abort`: a compile that comes back later finds nobody waiting. */
   cancelled: boolean;
   linked: boolean;
@@ -344,16 +345,23 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       }
       p.phase = 'use';
       p.use = programsOf(g.renderer, [b.mount, ...b.worldObjects], p.shadows);
+      p.gpuQueue = new GpuQueue(g.renderer);
       p.row.linkWaitMs = realNow() - p.startedAt;
       prep.districts++;
     }
     if (p.phase === 'use') {
-      // one a step: each can hold the page until the GPU process has caught up
+      // one a step, and none while the GPU has work queued: the question would hold the page until that is done
       const list = p.use ?? [];
+      const late = realNow() - p.startedAt > LINK_TIMEOUT_MS;
       const at = list.findIndex((x) => x.isReady());
-      if (at >= 0) useOnce(list.splice(at, 1)[0]);
-      else if (list.length && realNow() - p.startedAt <= LINK_TIMEOUT_MS) return 'wait'; // a depth shader still linking
-      else p.phase = 'ready';
+      if (at >= 0 && !late) {
+        if (!p.gpuQueue!.done()) return 'wait';
+        useOnce(list.splice(at, 1)[0]);
+      } else if (list.length && !late) return 'wait'; // a depth shader still linking
+      else {
+        p.gpuQueue!.drop();
+        p.phase = 'ready';
+      }
       if (p.phase === 'use') return false;
     }
     return true;
@@ -365,6 +373,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const free = (b: DistrictBuilder): void => {
     const p = preps.get(b);
     if (p) p.cancelled = true;
+    p?.gpuQueue?.drop();
     preps.delete(b);
     const far = batched.get(b);
     if (far) farBatches.delete(far);
