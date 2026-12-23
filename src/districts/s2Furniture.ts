@@ -6,6 +6,21 @@ import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Furniture } from './s2Frontage.ts';
 
+const POT = [[0.27, 0], [0.31, 0.03], [0.3, 0.07], [0.37, 0.26], [0.42, 0.46], [0.43, 0.6], [0.41, 0.68], [0.47, 0.7], [0.5, 0.74], [0.49, 0.79], [0.42, 0.8], [0.4, 0.7]].map(([x, y]) => new THREE.Vector2(x, y));
+
+/** A clipped shrub: a round of small tufts, no two alike. */
+function bush(seed: number): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(0.46, 16, 11);
+  const at = g.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    const k = 1 + 0.09 * Math.sin(x * 23 + seed) * Math.sin(y * 21 + seed * 2) + 0.07 * Math.sin(z * 27 + x * 9 + seed * 3);
+    at.setXYZ(i, x * k, y * k * 0.94, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Plants the furniture of one district. Returns the number of pieces. */
 export function plantFurniture(b: DistrictBuilder, f: Furniture): number {
   const n = f.benches.length + f.bins.length + f.planters.length;
@@ -43,11 +58,10 @@ export function plantFurniture(b: DistrictBuilder, f: Furniture): number {
     b.collider(bin.x - 0.3, bin.x + 0.3, bin.z - 0.3, bin.z + 0.3, 0, 1, true);
   }
   for (const p of f.planters) {
-    mg.at(terracotta, new THREE.CylinderGeometry(0.46, 0.32, 0.72, 10, 1), p.x, 0.36, p.z, 0, true);
-    mg.at(terracotta, new THREE.CylinderGeometry(0.5, 0.5, 0.1, 10, 1), p.x, 0.75, p.z, 0, true);
-    mg.at(soil, new THREE.CylinderGeometry(0.4, 0.4, 0.02, 10, 1), p.x, 0.8, p.z, 0, false);
-    mg.at(shrub, new THREE.SphereGeometry(0.5, 7, 5), p.x, 1.1, p.z, 0, true);
-    mg.at(shrub, new THREE.SphereGeometry(0.3, 6, 4), p.x + 0.28, 0.98, p.z + 0.1, 0, false);
+    // a thrown pot (foot, belly, a rolled rim) with a clipped shrub in it, its leaves in tufts so that the edge is not a ball's
+    mg.at(terracotta, new THREE.LatheGeometry(POT, 18), p.x, 0, p.z, 0, true);
+    mg.at(soil, new THREE.CylinderGeometry(0.39, 0.39, 0.02, 14, 1), p.x, 0.72, p.z, 0, false);
+    mg.at(shrub, bush(p.x * 1.7 + p.z), p.x, 1.08, p.z, 0, true);
     b.collider(p.x - 0.5, p.x + 0.5, p.z - 0.5, p.z + 0.5, 0, 0.8, true);
   }
   adopt(b, mg.flush(b));
