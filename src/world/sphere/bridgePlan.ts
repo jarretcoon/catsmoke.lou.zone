@@ -114,3 +114,22 @@ export function bridgeSpans(x: number, z: number, out: Span[] = []): Span[] {
   else out.push([y - THICK, y, false], [y + HIGH, y + HIGH + 0.6, true]);
   return out;
 }
+
+/** From a stair's foot up, through the gate and along the bridge to the Sphere: the way on the ground plan, and its height along it. */
+export function bridgeWalk(i: number): { points: number[]; height: (s: number) => number; length: number } {
+  const st = STAIRS[i];
+  const v = (st.side * (STEP_IN + STEP_OUT)) / 2;
+  const top = st.u + st.dir * GATE;
+  const run = STEPS * TREAD;
+  const end = LENGTHS[LENGTHS.length - 1] - 0.4;
+  const way = [point(top + st.dir * (run + 1.4), v), point(top, v), point(st.u, v), point(st.u, 0)];
+  const flat = 1.4 + run;
+  const before = flat + GATE + Math.abs(v);
+  LENGTHS.forEach((l, k) => l > st.u + 0.5 && l < end - 0.5 && way.push([PATH[k][0], PATH[k][1]]));
+  way.push(point(end, 0));
+  return {
+    points: way.flat(),
+    length: before + end - st.u,
+    height: (s) => (s < 1.4 ? 0 : s < flat ? (DECK * (s - 1.4)) / run : s < before ? DECK : deckY(st.u + s - before)),
+  };
+}

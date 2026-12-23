@@ -17,6 +17,7 @@ import { sphereBridge } from './heroSphereBridge.ts';
 import { PATH } from '../world/sphere/bridgePlan.ts';
 import { LOTS, spherePlaza } from './heroSpherePlaza.ts';
 import { ENTRIES, sphereEntries } from './heroSphereEntries.ts';
+import { sphereFolk } from './heroSphereFolk.ts';
 import { sphereGrounds } from './heroSphereGrounds.ts';
 import { clearing, lanes, type Lanes } from './laneClear.ts';
 
@@ -92,6 +93,8 @@ function* build(b: DistrictBuilder, road: Lanes): Generator<string, void, void> 
   yield* sphereYard(b, CX, CZ, y0);
   sphereBridge(b, CX, CZ, y0);
   yield 'bridge';
+  sphereFolk(b, CX, CZ, y0);
+  yield 'people';
   yield* spherePlaza(b, CX, CZ, y0, road.blocks);
   yield* sphereGrounds(b, y0, road.blocks);
 }
@@ -106,7 +109,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 152000, geometryMB: 4.8, canvasMB: 4 }, // measured: 151,412 vertices, 4.8 MB, with the doors, the grounds and the footbridge
+    estimate: { vertices: 196000, geometryMB: 7.9, canvasMB: 4 }, // measured: 195,748 vertices, 7.9 MB, with the doors, the grounds, the footbridge and the people
     build: (b) => build(b, road),
   });
   return [ID];

@@ -1,9 +1,10 @@
 import { SKIN_FRAG as OLD_SKIN_FRAG } from '../sphereShaders';
 
 /**
- * What plays on the outside of the true-size Sphere (the real-size map). Fourteen pictures of our own, drawn by a formula per light: the eye
+ * What plays on the outside of the true-size Sphere (the real-size map). Eighteen pictures of our own, drawn by a formula per light: the eye
  * that follows Lou, a ball of yarn, the Earth, folded triangles, a fish bowl with a paw in it, the Moon, slot reels, a tie-dye swirl, Lou
- * himself, a mirror ball, falling stars, a basketball, a lava lamp and fireworks. Six of them (eye, Earth, Moon, ball, cat, fireworks) are
+ * himself, a mirror ball, falling stars, a basketball, a lava lamp, fireworks, a round face that makes faces at Lou, a
+ * snow globe with a desert city in it, a planet of bands and storms, and a neon sundown. Six of them (eye, Earth, Moon, ball, cat, fireworks) are
  * the ones the old map's dome shows, taken from its text; the others are new. No brand's picture is copied.
  *
  * Every picture is a shader of its own (skin.ts draws the dome with the one that is on). All fourteen in one program took the graphics driver on
@@ -278,6 +279,182 @@ vec3 showLava(vec3 n, float t) {
   col += vec3(0.75, 0.10, 0.12) * smoothstep(0.30, 0.90, field) * 0.55;
   return mix(col, wax, body);
 }
+
+/** A round yellow face that turns to Lou: it smiles, winks, laughs, and is amazed. */
+vec3 showFace(vec3 n, float t) {
+  vec3 L = uLook;
+  vec3 t1 = normalize(cross(vec3(0.0, 1.0, 0.0), L) + vec3(1e-4));
+  vec3 t2 = cross(L, t1);
+  float ang = acos(clamp(dot(n, L), -1.0, 1.0));
+  vec2 q = vec2(dot(n, t1), dot(n, t2));
+  q *= ang / max(sin(ang), 0.05);
+  q = rot2(0.09 * sin(t * 1.1)) * (q - vec2(0.0, 0.32));
+  vec3 col = mix(vec3(0.92, 0.52, 0.03), vec3(0.62, 0.18, 0.01), smoothstep(0.3, 1.9, ang));
+  if (ang > 1.55) return col;
+  vec3 dark = vec3(0.05, 0.015, 0.0);
+  float mood = floor(mod(t, 14.0) / 3.5); // 0 smile, 1 wink, 2 laugh, 3 amazed
+  float into = clamp(fract(mod(t, 14.0) / 3.5) * 9.0, 0.0, 1.0);
+  vec2 a = vec2(abs(q.x), q.y);
+  float blink = step(0.93, fract(t * 0.31));
+  bool shut = (mood > 0.5 && mood < 1.5 && q.x > 0.0) || (mood > 1.5 && mood < 2.5) || blink > 0.5;
+  vec2 e = a - vec2(0.33, 0.24);
+  if (shut) {
+    float arc = abs(length(e + vec2(0.0, 0.10)) - 0.17);
+    if (arc < 0.035 && e.y > -0.06) col = dark;
+  } else {
+    float big = mood > 2.5 ? 1.0 + 0.25 * into : 1.0;
+    float d = length(e / (vec2(0.115, 0.17) * big));
+    if (d < 1.0) col = dark;
+    if (length(e - vec2(-0.03 * sign(q.x), 0.07)) < 0.042) col = vec3(1.3);
+  }
+  // brows
+  float lift = mood > 2.5 ? 0.12 * into : 0.0;
+  if (abs(length(a - vec2(0.33, 0.30 + lift)) - 0.24) < 0.026 && a.y > 0.44 + lift) col = vec3(0.45, 0.20, 0.02);
+  // cheeks
+  col = mix(col, vec3(1.1, 0.20, 0.10), (1.0 - smoothstep(0.05, 0.20, length(a - vec2(0.60, -0.06)))) * 0.55);
+  // mouth
+  if (mood > 2.5) {
+    float d = length((q - vec2(0.0, -0.40)) / (vec2(0.17, 0.22) * (0.5 + 0.5 * into)));
+    if (d < 1.0) col = mix(vec3(0.75, 0.10, 0.12), dark, smoothstep(0.2, 0.9, q.y + 0.75));
+  } else if (mood > 1.5) {
+    float gape = 0.9 + 0.1 * sin(t * 16.0);
+    vec2 m_ = (q - vec2(0.0, -0.14)) / vec2(0.50, 0.50 * gape);
+    if (length(m_) < 1.0 && m_.y < 0.0) {
+      col = dark;
+      if (m_.y > -0.22) col = vec3(1.1, 1.08, 1.0);
+      if (length((q - vec2(0.0, -0.58)) / vec2(0.26, 0.16)) < 1.0) col = vec3(0.95, 0.16, 0.18);
+    }
+  } else {
+    float r = length(q - vec2(0.0, 0.05));
+    if (abs(r - 0.52) < 0.038 && q.y < -0.16) col = dark;
+    if (length(a - vec2(0.478, -0.165)) < 0.05) col = dark;
+  }
+  return col;
+}
+
+/** A snow globe with a little desert city in it: our own towers, a wheel and a palm, snow that swirls up and settles. */
+vec3 showGlobe(vec3 n, float t) {
+  float lon = frontLon(n);
+  float el = asin(clamp(n.y, -1.0, 1.0));
+  vec3 col = mix(vec3(0.42, 0.20, 0.46), vec3(0.02, 0.05, 0.24), smoothstep(-0.2, 1.0, el));
+  float ground = -0.13 + 0.02 * sin(lon * 5.0) + 0.012 * sin(lon * 13.0);
+  // far ridge, then two rows of towers
+  float ridge = 0.02 + 0.09 * fbm2(vec2(lon * 3.0, 2.0));
+  col = mix(col, vec3(0.10, 0.06, 0.20), step(el, ridge));
+  for (int i = 0; i < 2; i++) {
+    float fi = float(i);
+    float w = (lon / TAU + 0.5) * (30.0 - 8.0 * fi);
+    float id = floor(w);
+    float h1 = hash12(vec2(id, 3.0 + fi));
+    float top = (0.10 + 0.34 * h1 * h1) * (1.0 - 0.18 * fi) + 0.05;
+    float half_ = 0.30 + 0.16 * hash12(vec2(id, 7.0 + fi));
+    float x = fract(w) - 0.5;
+    float shape = h1 > 0.6 ? half_ * smoothstep(top + 0.10, top - 0.06, el) : half_; // some taper to a point
+    if (abs(x) < shape && el < top + (h1 > 0.6 ? 0.10 : 0.0)) {
+      vec2 c = vec2(floor(x * 14.0), floor(el * 62.0));
+      float litw = step(0.42, hash12(c + id * 3.1 + fi * 17.0));
+      vec3 wall = mix(vec3(0.16, 0.10, 0.30), vec3(0.30, 0.13, 0.26), fi);
+      vec3 lamp = 0.6 + 0.6 * cos(TAU * (h1 * 3.0 + vec3(0.0, 0.33, 0.67)));
+      vec2 g = abs(fract(vec2(x * 14.0, el * 62.0)) - 0.5);
+      col = mix(wall, mix(vec3(1.3, 0.85, 0.35), lamp, step(0.65, h1)), litw * step(max(g.x, g.y), 0.34));
+      col = mix(col, vec3(1.25), smoothstep(top - 0.018, top - 0.008, el) * step(h1, 0.6)); // snow on the roofs
+    }
+  }
+  // the wheel, at the front and at the back
+  float wl = mod(lon + 0.62 + PI_ * 0.5, PI_) - PI_ * 0.5;
+  vec2 q = vec2(wl * cos(el), el - 0.17);
+  float r = length(q);
+  float a = atan(q.y, q.x) + t * 0.15;
+  if (abs(r - 0.235) < 0.010 || (r < 0.235 && abs(fract(a / TAU * 14.0) - 0.5) * r < 0.004 * 14.0 / TAU * 0.6)) col = vec3(0.95, 0.25, 0.85);
+  if (abs(r - 0.262) < 0.017 && abs(fract(a / TAU * 14.0) - 0.5) < 0.17) col = vec3(0.4, 1.0, 1.25);
+  // snow on the ground and the wooden stand
+  col = mix(col, mix(vec3(0.62, 0.70, 0.95), vec3(1.15, 1.18, 1.25), smoothstep(-0.32, -0.08, el)), smoothstep(ground + 0.006, ground - 0.006, el));
+  // flakes: three sheets, shaken at the start and settling
+  float shake = exp(-t * 0.22);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float k = 26.0 + fi * 14.0;
+    float around = lon * k / TAU * 2.0 + sin(el * 4.0 + t * (0.5 + 0.2 * fi)) * (0.3 + 2.5 * shake) + t * (fi - 1.0) * 0.12;
+    float fall = el * k * 0.32 + t * (0.55 + 0.18 * fi) * (1.0 - 1.6 * shake);
+    vec2 cell = vec2(floor(around), floor(fall));
+    vec2 f = fract(vec2(around, fall)) - 0.5;
+    vec2 off = (vec2(hash12(cell + fi * 11.0), hash12(cell + 5.0 + fi * 7.0)) - 0.5) * 0.6;
+    float size = 0.10 + 0.09 * hash12(cell + 2.0);
+    col = mix(col, vec3(1.25), (1.0 - smoothstep(size * 0.6, size, length((f - off) * vec2(max(cos(el), 0.2), 1.0)))) * step(0.35, hash12(cell + 9.0 + fi)) * 0.9);
+  }
+  col += vec3(0.5, 0.55, 0.7) * pow(max(dot(n, normalize(uFront + uUp * 0.9 - uRight * 0.7)), 0.0), 40.0);
+  return col;
+}
+
+/** A giant of a planet: bands of cloud that slide past each other, and one great storm. */
+vec3 showGiant(vec3 n, float t, float ndv) {
+  vec3 q = n;
+  q.xy = rot2(0.32) * q.xy;
+  float lat = q.y;
+  float lon = atan(q.z, q.x) + t * 0.10;
+  float jet = 0.35 * sin(lat * 17.0) * t * 0.10;
+  float l2 = lon + jet;
+  vec3 w = vec3(cos(l2), lat * 3.0, sin(l2));
+  float curl = fbm3(w * vec3(3.2, 3.0, 3.2) + 5.0);
+  float y = lat + 0.050 * (curl - 0.5) + 0.018 * (vnoise3(w * 12.0) - 0.5);
+  float bands = 0.5 + 0.5 * sin(y * 21.0 + 2.2 * sin(y * 5.0));
+  vec3 col = mix(vec3(0.62, 0.26, 0.10), vec3(1.0, 0.82, 0.58), bands);
+  col = mix(col, vec3(0.95, 0.52, 0.26), smoothstep(0.55, 0.9, fbm3(w * vec3(5.0, 14.0, 5.0))) * 0.7);
+  col = mix(col, vec3(0.30, 0.34, 0.46), smoothstep(0.62, 0.95, abs(lat)));
+  // the storm, twice round so one is always on the Strip's side
+  vec2 s = vec2(mod(frontLon(n) + t * 0.05 + 0.1, PI_) - PI_ * 0.5, lat - 0.02);
+  float d = length(s / vec2(0.40, 0.17));
+  if (d < 1.25) {
+    float sp = 0.5 + 0.5 * sin(d * 15.0 - atan(s.y / 0.17, s.x / 0.40) * 2.0 + t * 1.2 + curl * 5.0);
+    vec3 st = mix(vec3(0.72, 0.13, 0.05), vec3(1.15, 0.50, 0.24), sp);
+    col = mix(st, mix(vec3(1.05, 0.90, 0.72), col, smoothstep(1.05, 1.25, d)), smoothstep(0.86, 1.0, d));
+  }
+  return col * (0.22 + 0.42 * smoothstep(0.0, 0.8, ndv));
+}
+
+/** The road at night: a neon sun going down over a grid that rolls toward the Strip, palms at its sides. */
+vec3 showNeon(vec3 n, vec2 p, float facing, float t) {
+  float lon = frontLon(n);
+  float el = asin(clamp(n.y, -1.0, 1.0));
+  float hor = 0.02;
+  vec3 col = mix(vec3(0.85, 0.10, 0.50), vec3(0.05, 0.01, 0.20), smoothstep(hor, 0.75, el));
+  col += vec3(1.2) * step(0.988, hash12(floor(vec2(lon * 40.0, el * 50.0)))) * smoothstep(0.35, 0.7, el) * (0.5 + 0.5 * sin(t * 3.0 + lon * 40.0));
+  // a sun at the front and one at the back
+  float sl = mod(lon + PI_ * 0.5, PI_) - PI_ * 0.5;
+  vec2 s = vec2(sl * cos(el), el - 0.36);
+  float r = length(s);
+  float slit = step(0.5 - 0.42 * smoothstep(0.36, -0.30, s.y), fract(s.y * 13.0 + t * 0.25));
+  if (r < 0.42) col = mix(col, mix(vec3(1.25, 0.12, 0.55), vec3(1.35, 0.95, 0.15), smoothstep(-0.35, 0.40, s.y)), max(slit, step(0.12, s.y)));
+  col += vec3(0.9, 0.12, 0.45) * exp(-max(r - 0.42, 0.0) * 7.0) * step(0.42, r) * 0.6;
+  // hills
+  float hill = hor + 0.10 * abs(sin(lon * 4.0)) * vnoise2(vec2(lon * 6.0, 1.0)) + 0.02;
+  if (el < hill) col = vec3(0.07, 0.01, 0.16);
+  col += vec3(0.1, 0.9, 1.2) * (1.0 - smoothstep(0.0, 0.010, abs(el - hill))) * step(hor, el);
+  if (el < hor) {
+    float dep = 0.16 / (hor - el + 0.012);
+    vec2 g = vec2(sl * dep * 4.2, dep * 2.4 + t * 1.6);
+    vec2 f = abs(fract(g) - 0.5);
+    vec2 wide = vec2(0.030 * dep + 0.03, 0.040 * dep + 0.04);
+    float line = max(smoothstep(0.5 - wide.x, 0.5, f.x), smoothstep(0.5 - wide.y, 0.5, f.y));
+    col = mix(vec3(0.05, 0.0, 0.13), vec3(0.95, 0.10, 1.05), line * exp(-dep * 0.10));
+    col += vec3(0.6, 0.08, 0.35) * exp(-(hor - el) * 22.0);
+  }
+  // four palms: trunks that bend, crowns of fronds
+  for (int i = 0; i < 4; i++) {
+    float fi = float(i);
+    float at_ = (fi < 1.5 ? -1.0 : 1.0) * (0.62 + 0.36 * mod(fi, 2.0));
+    vec2 q = vec2(sl * cos(el) - at_ * 0.95, el + 0.16);
+    float tall = 0.62 - 0.12 * mod(fi, 2.0);
+    float bend = 0.07 * sign(at_) * q.y * q.y * 3.0;
+    if (q.y > 0.0 && q.y < tall && abs(q.x - bend) < 0.016) col = vec3(0.02, 0.0, 0.05);
+    vec2 c = q - vec2(0.07 * sign(at_) * tall * tall * 3.0, tall);
+    float ca = atan(c.y, c.x);
+    float cr = length(c);
+    float fr = abs(fract(ca / TAU * 9.0 + 0.04 * sin(t + fi)) - 0.5) * 2.0;
+    if (cr < 0.24 * (0.55 + 0.45 * smoothstep(0.1, 0.9, fr)) * (0.8 + 0.2 * sin(ca)) && fr > 0.45 + cr * 1.2) col = vec3(0.02, 0.0, 0.05);
+  }
+  return col;
+}
 `;
 
 /** The order they play in, with what each one throws on the ground round the dome (its average colour, 0 to 1). */
@@ -296,6 +473,10 @@ export const REAL_SHOWS: ReadonlyArray<{ name: string; spill: readonly [number, 
   { name: 'ball', spill: [0.75, 0.32, 0.08] },
   { name: 'lava', spill: [0.7, 0.18, 0.16] },
   { name: 'fireworks', spill: [0.34, 0.24, 0.4] },
+  { name: 'face', spill: [0.85, 0.5, 0.06] },
+  { name: 'globe', spill: [0.42, 0.36, 0.56] },
+  { name: 'giant', spill: [0.72, 0.46, 0.26] },
+  { name: 'neon', spill: [0.62, 0.12, 0.6] },
 ];
 
 /** The words the shows carry (the title sheet's four rows). */
@@ -322,6 +503,10 @@ const DRAW: ReadonlyArray<readonly [fns: string, call: string]> = [
   [pick('vec3 showBall('), 'showBall(n, t)'],
   [pick('vec3 showLava(', OWN), 'showLava(n, t)'],
   [pick('vec3 showFireworks('), 'showFireworks(n, t)'],
+  [pick('vec3 showFace(', OWN), 'showFace(n, t)'],
+  [pick('vec3 showGlobe(', OWN), 'showGlobe(n, t)'],
+  [pick('vec3 showGiant(', OWN), 'showGiant(n, t, ndv)'],
+  [pick('vec3 showNeon(', OWN), 'showNeon(n, p, facing, t)'],
 ];
 
 /** The shader text of one picture alone: what they all use, its own functions and `show`. */
