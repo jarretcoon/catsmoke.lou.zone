@@ -192,6 +192,12 @@ class Occ {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.cells[j * this.nx + i]) return false;
     return true;
   }
+  /** How much of the floor nothing stands on (0..1). */
+  share(): number {
+    let n = 0;
+    for (const c of this.cells) if (!c) n++;
+    return Math.round((n / this.cells.length) * 100) / 100;
+  }
   seg(ax: number, az: number, bx: number, bz: number, r: number): void {
     const len = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.ceil(len / (this.res * 0.8)));
@@ -333,7 +339,6 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       const [ax, az] = tr.pts[i];
       const [cx, cz] = tr.pts[(i + 1) % tr.pts.length];
       if (!inside(ax, az, 3) && !inside(cx, cz, 3)) continue;
-      both(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz));
       hard.seg(ax, az, cx, cz, 1.0);
       soft.seg(ax, az, cx, cz, 1.4);
     }
@@ -560,7 +565,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   const door = { x: s.entrance.side === 'east' ? s.maxX : s.entrance.side === 'west' ? s.minX : s.entrance.at, z: s.entrance.side === 'north' ? s.minZ : s.entrance.side === 'south' ? s.maxZ : s.entrance.at };
   const freeBoth = (ax: number, bx: number, az: number, bz: number) => hard.free(ax, bx, az, bz) && soft.free(ax, bx, az, bz);
   const limitSlots = new Set<SlotPlacement>(); // the high-limit carousel: a VIP-only spot, not part of the bank spots
-  const carousel = (cx: number, cz: number, theme: number, accent: number, style: 'video' | 'wheel', n = 8) => {
+  const carousel = (cx: number, cz: number, theme: number, accent: number, style: 'video' | 'wheel', vip: boolean, n = 8) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const x = cx + Math.sin(a) * 1.3;
@@ -568,7 +573,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       const played = rnd() < 0.35;
       const p: SlotPlacement = { x, z, rot: a, theme, style, accent, played };
       slots.push(p);
-      limitSlots.add(p);
+      if (vip) limitSlots.add(p);
       if (played) seatPlayer(x, z, a);
     }
     k.cyl(vcMat(0.4, 0.5), 0x101014, cx, 1.4, cz, 0.85, 0.95, 2.8, 16);
@@ -598,7 +603,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     if (best) {
       const [hx, hz] = best;
       both(hx - R2, hx + R2, hz - R2, hz + R2);
-      carousel(hx, hz, 1, 0xffd27a, 'video', 8);
+      carousel(hx, hz, 1, 0xffd27a, 'video', true);
       b.gamblingSpots.push({ id: `${s.id}-high-limit`, casinoName: s.casinoName, gameType: 'slots', position: new THREE.Vector3(hx, 0, hz), label: `${s.casinoName} High-Limit Slots`, vipOnly: true });
       const r = R2 - 0.4;
       ropeLine(k, hx - r, hz - r, hx + r, hz - r, look.trim);
@@ -619,10 +624,9 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   const fill = io.fill ?? 1;
   let blocks = 0;
   const maxBlocks = Math.floor(((W * D) / 30) * fill);
-  const tryBank = (x: number, z: number, alongX: boolean, n: number, wheel: boolean): boolean => {
+  const tryBank = (x: number, z: number, alongX: boolean, n: number, wheel: boolean, hd = 2.4): boolean => {
     const L = n * 0.95;
     const hl = L / 2 + 0.6;
-    const hd = 2.4;
     const [ax, bx, az, bz] = alongX ? [x - hl, x + hl, z - hd, z + hd] : [x - hd, x + hd, z - hl, z + hl];
     if (!freeBoth(ax, bx, az, bz)) return false;
     both(ax - 0.5, bx + 0.5, az, bz);
@@ -665,7 +669,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     const r = 3.4;
     if (!freeBoth(x - r, x + r, z - r, z + r)) return false;
     both(x - r, x + r, z - r, z + r);
-    carousel(x, z, themeOf(blocks + 2), accentOf(blocks + 1), 'video', 8);
+    carousel(x, z, themeOf(blocks + 2), accentOf(blocks + 1), 'video', false);
     blocks++;
     return true;
   };
@@ -676,6 +680,44 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       if (tryBank(x + 3, z + 2.4, W >= D, pick === 3 ? 4 : pick === 4 ? 3 : 5, pick === 2 && blocks % 3 === 0)) continue;
       tryBank(x + 2.4, z + 3, W < D, 3, false);
     }
+  }
+  // what is still open: shorter islands, turned whichever way they fit, a walkway kept on every side (a stool's guest sits 1.5 m out)
+  for (let z = iz0 + 0.5; z < iz1 && blocks < maxBlocks; z += 0.5) {
+    for (let x = ix0 + 0.5; x < ix1 && blocks < maxBlocks; x += 0.5) {
+      if (!freeBoth(x, x + 0.5, z, z + 0.5)) continue;
+      for (const n of [4, 3, 2]) {
+        const hl = (n * 0.95) / 2 + 0.6;
+        const hd = 2.05;
+        if (tryBank(x + hl, z + hd, true, n, false, hd) || tryBank(x + hd, z + hl, false, n, false, hd)) break;
+      }
+    }
+  }
+  // and a row against each open stretch of wall. The guard's round passes 2.4 m out, so only the hard things count here.
+  const wallBank = (f: Frame, u: number, n: number): boolean => {
+    const L = n * 0.95;
+    const [ax, bx, az, bz] = wallRect(f, u - L / 2 - 0.4, u + L / 2 + 0.4, 1.8);
+    if (!hard.free(ax, bx, az, bz)) return false;
+    both(...wallRect(f, u - L / 2 - 1.4, u + L / 2 + 1.4, 1.8));
+    const theme = themeOf(blocks);
+    const accent = accentOf(blocks);
+    onWall(f, u, () => {
+      for (let i = 0; i < n; i++) {
+        const w = k.world((i - (n - 1) / 2) * 0.95, 0, 0.62);
+        const played = rnd() < 0.3;
+        slots.push({ x: w.x, z: w.z, rot: f.rot, theme, style: 'video', accent, played });
+        if (played) seatPlayer(w.x, w.z, f.rot);
+      }
+      for (const sx of [-1, 1]) k.box(vcMat(0.35, 0.6), 0x16161c, sx * (L / 2 + 0.08), 1.1, 0.55, 0.16, 2.2, 0.8);
+      k.box(glowMat(), accent, 0, 0.05, 0.62, L, 0.04, 0.78);
+      k.sign(bankRegion(theme), 0, 2.85, 0.45, Math.min(L - 0.4, 2.2), Math.min(L - 0.4, 2.2) * 0.42, 0, 0x0a0a0e);
+    });
+    const [cx0, cx1, cz0, cz1] = wallRect(f, u - L / 2 - 0.15, u + L / 2 + 0.15, 0.98);
+    b.collider(cx0, cx1, cz0, cz1, 0, 2.0, true);
+    blocks++;
+    return true;
+  };
+  for (const f of frames) {
+    for (const n of [6, 5, 4, 3]) for (let u = f.lo + n * 0.475 + 0.9; u < f.hi - n * 0.475 - 0.9 && blocks < maxBlocks; u += 0.5) wallBank(f, u, n);
   }
 
   // ---------- columns on a loose grid
@@ -729,7 +771,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
 
   // ---------- emit
   const dbg = ((window as unknown as { __interiors?: Record<string, unknown> }).__interiors ??= {});
-  dbg[s.id] = { slots: slots.length, blocks, seated: ppl.seated.length, standing: ppl.standing.length };
+  dbg[s.id] = { slots: slots.length, blocks, maxBlocks, area: Math.round(W * D), open: soft.share(), size: [s.minX, s.maxX, s.minZ, s.maxZ], seated: ppl.seated.length, standing: ppl.standing.length };
   k.flush(group);
   buildSlots(group, slots, look.seat);
   slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots.filter((p) => !limitSlots.has(p))); // F works at any cabinet

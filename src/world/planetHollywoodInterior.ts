@@ -265,7 +265,13 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpe
     ceiling: 0x1a1022,
     ceilingGlow: 0x5a2070,
     light: 0xffd0f0,
-    slots: { accent: '#ff4aa8', topper: 0xff4aa8, rows: [] },
+    // two islands between the tables and the Heart Bar
+    slots: { accent: '#ff4aa8', topper: 0xff4aa8, rows: [
+        { x: 33.6, z: 135.84, count: 5, along: 'x', facing: Math.PI },
+        { x: 33.6, z: 136.56, count: 5, along: 'x', facing: 0 },
+        { x: 33.2, z: 126.64, count: 4, along: 'x', facing: Math.PI },
+        { x: 33.2, z: 127.36, count: 4, along: 'x', facing: 0 },
+      ] },
     slotLabel: 'Planet Hollywood Slots',
     tables: TABLES,
     felt: 0x4a1060,

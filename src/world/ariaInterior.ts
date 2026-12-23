@@ -181,7 +181,13 @@ export function buildAriaWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}): v
     ceiling: 0x1c1410,
     ceilingGlow: 0x8a5a20,
     light: 0xffd8a8,
-    slots: { accent: '#ffb860', topper: 0xffb860, rows: [] },
+    // both sides of the wide walk in from the doors; 10 ft stay open between the players
+    slots: { accent: '#ffb860', topper: 0xffb860, rows: [
+        { x: -86.6, z: 277.2, count: 7, along: 'x', facing: 0 },
+        { x: -77.4, z: 277.2, count: 7, along: 'x', facing: 0 },
+        { x: -86.6, z: 282.8, count: 7, along: 'x', facing: Math.PI },
+        { x: -77.4, z: 282.8, count: 7, along: 'x', facing: Math.PI },
+      ] },
     slotLabel: 'Aria Slots',
     tables: TABLES,
     felt: 0x2a3a2a,

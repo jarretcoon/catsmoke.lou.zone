@@ -190,9 +190,9 @@
     },
     "inside-aria": {
       "shops": 11,
-      "games": 9,
+      "games": 21,
       "seats": 6,
-      "stools": 39,
+      "stools": 59,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -201,15 +201,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 58,
+      "usable": 112,
       "dead": 0,
-      "vertices": 80594
+      "vertices": 81026
     },
     "inside-bellagio": {
       "shops": 5,
-      "games": 14,
+      "games": 37,
       "seats": 5,
-      "stools": 41,
+      "stools": 98,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 6,
@@ -218,9 +218,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 100,
+      "usable": 243,
       "dead": 0,
-      "vertices": 214967
+      "vertices": 216807
     },
     "inside-brooklyn-bowl": {
       "shops": 1,
@@ -241,9 +241,9 @@
     },
     "inside-caesars": {
       "shops": 4,
-      "games": 26,
+      "games": 51,
       "seats": 0,
-      "stools": 96,
+      "stools": 154,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
@@ -252,15 +252,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 223,
+      "usable": 368,
       "dead": 0,
-      "vertices": 79895
+      "vertices": 81719
     },
     "inside-casino-royale": {
       "shops": 6,
-      "games": 13,
+      "games": 18,
       "seats": 5,
-      "stools": 46,
+      "stools": 57,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 1,
@@ -269,9 +269,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 74,
+      "usable": 100,
       "dead": 0,
-      "vertices": 75554
+      "vertices": 75866
     },
     "inside-circus": {
       "shops": 17,
@@ -292,9 +292,9 @@
     },
     "inside-cosmo": {
       "shops": 7,
-      "games": 6,
+      "games": 12,
       "seats": 4,
-      "stools": 14,
+      "stools": 34,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 5,
@@ -303,9 +303,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 28,
+      "usable": 78,
       "dead": 0,
-      "vertices": 96280
+      "vertices": 97144
     },
     "inside-encore": {
       "shops": 7,
@@ -326,9 +326,9 @@
     },
     "inside-excalibur": {
       "shops": 4,
-      "games": 13,
+      "games": 30,
       "seats": 0,
-      "stools": 39,
+      "stools": 79,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -337,9 +337,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 82,
+      "usable": 176,
       "dead": 0,
-      "vertices": 57877
+      "vertices": 59101
     },
     "inside-fashion": {
       "shops": 62,
@@ -360,9 +360,9 @@
     },
     "inside-flamingo": {
       "shops": 6,
-      "games": 21,
+      "games": 54,
       "seats": 3,
-      "stools": 69,
+      "stools": 145,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -371,9 +371,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 173,
+      "usable": 356,
       "dead": 0,
-      "vertices": 76657
+      "vertices": 78793
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -462,9 +462,9 @@
     },
     "inside-horseshoe": {
       "shops": 6,
-      "games": 15,
+      "games": 40,
       "seats": 0,
-      "stools": 57,
+      "stools": 107,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 1,
@@ -473,9 +473,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 130,
+      "usable": 261,
       "dead": 0,
-      "vertices": 57068
+      "vertices": 58644
     },
     "inside-innout-blvd": {
       "shops": 0,
@@ -530,9 +530,9 @@
     },
     "inside-linq-casino": {
       "shops": 6,
-      "games": 4,
+      "games": 10,
       "seats": 3,
-      "stools": 21,
+      "stools": 30,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -541,15 +541,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 27,
+      "usable": 47,
       "dead": 0,
-      "vertices": 48228
+      "vertices": 48846
     },
     "inside-luxor": {
       "shops": 8,
-      "games": 7,
+      "games": 13,
       "seats": 0,
-      "stools": 14,
+      "stools": 37,
       "rides": 8,
       "restaurants": 0,
       "cigarettes": 3,
@@ -558,15 +558,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 19,
+      "usable": 82,
       "dead": 0,
-      "vertices": 31782
+      "vertices": 41108
     },
     "inside-mandalay": {
       "shops": 7,
-      "games": 15,
+      "games": 22,
       "seats": 0,
-      "stools": 41,
+      "stools": 59,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
@@ -575,15 +575,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 102,
+      "usable": 146,
       "dead": 0,
-      "vertices": 83551
+      "vertices": 84335
     },
     "inside-mgm": {
       "shops": 8,
-      "games": 7,
+      "games": 33,
       "seats": 0,
-      "stools": 20,
+      "stools": 80,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 7,
@@ -592,9 +592,9 @@
       "performers": 2,
       "guards": 1,
       "props": 0,
-      "usable": 39,
+      "usable": 178,
       "dead": 0,
-      "vertices": 136539
+      "vertices": 137995
     },
     "inside-miracle-mile-shops": {
       "shops": 11,
@@ -632,9 +632,9 @@
     },
     "inside-nyny": {
       "shops": 13,
-      "games": 6,
+      "games": 10,
       "seats": 2,
-      "stools": 10,
+      "stools": 24,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 6,
@@ -643,15 +643,15 @@
       "performers": 2,
       "guards": 1,
       "props": 0,
-      "usable": 26,
+      "usable": 60,
       "dead": 0,
-      "vertices": 90270
+      "vertices": 90846
     },
     "inside-palazzo": {
       "shops": 7,
-      "games": 19,
+      "games": 21,
       "seats": 2,
-      "stools": 61,
+      "stools": 66,
       "rides": 2,
       "restaurants": 0,
       "cigarettes": 3,
@@ -660,15 +660,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 130,
+      "usable": 145,
       "dead": 0,
-      "vertices": 103748
+      "vertices": 104036
     },
     "inside-paris": {
       "shops": 4,
-      "games": 19,
+      "games": 39,
       "seats": 0,
-      "stools": 58,
+      "stools": 101,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -677,15 +677,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 148,
+      "usable": 255,
       "dead": 0,
-      "vertices": 62518
+      "vertices": 63886
     },
     "inside-park-mgm": {
       "shops": 11,
-      "games": 3,
+      "games": 7,
       "seats": 0,
-      "stools": 12,
+      "stools": 17,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -694,15 +694,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 22,
+      "usable": 40,
       "dead": 0,
-      "vertices": 45534
+      "vertices": 43221
     },
     "inside-planet-hollywood": {
       "shops": 8,
-      "games": 5,
+      "games": 10,
       "seats": 0,
-      "stools": 34,
+      "stools": 47,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -711,15 +711,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 44,
+      "usable": 75,
       "dead": 0,
-      "vertices": 67441
+      "vertices": 68283
     },
     "inside-resorts": {
       "shops": 10,
-      "games": 18,
+      "games": 27,
       "seats": 4,
-      "stools": 49,
+      "stools": 71,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -728,15 +728,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 96,
+      "usable": 150,
       "dead": 0,
-      "vertices": 98799
+      "vertices": 99543
     },
     "inside-sahara": {
       "shops": 7,
-      "games": 12,
+      "games": 28,
       "seats": 6,
-      "stools": 46,
+      "stools": 84,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 1,
@@ -745,9 +745,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 88,
+      "usable": 177,
       "dead": 0,
-      "vertices": 106807
+      "vertices": 107967
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -802,9 +802,9 @@
     },
     "inside-strat": {
       "shops": 10,
-      "games": 13,
+      "games": 22,
       "seats": 11,
-      "stools": 56,
+      "stools": 79,
       "rides": 7,
       "restaurants": 0,
       "cigarettes": 1,
@@ -813,9 +813,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 96,
+      "usable": 147,
       "dead": 0,
-      "vertices": 125026
+      "vertices": 125650
     },
     "inside-ti": {
       "shops": 3,
@@ -836,9 +836,9 @@
     },
     "inside-vanderpump": {
       "shops": 6,
-      "games": 8,
+      "games": 18,
       "seats": 4,
-      "stools": 25,
+      "stools": 53,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 1,
@@ -847,15 +847,15 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 47,
+      "usable": 107,
       "dead": 0,
-      "vertices": 82610
+      "vertices": 83418
     },
     "inside-venetian": {
       "shops": 33,
-      "games": 6,
+      "games": 12,
       "seats": 12,
-      "stools": 19,
+      "stools": 28,
       "rides": 2,
       "restaurants": 0,
       "cigarettes": 5,
@@ -864,9 +864,9 @@
       "performers": 1,
       "guards": 1,
       "props": 0,
-      "usable": 67,
+      "usable": 90,
       "dead": 0,
-      "vertices": 119200
+      "vertices": 119416
     },
     "inside-via-bellagio": {
       "shops": 22,
@@ -887,9 +887,9 @@
     },
     "inside-wynn": {
       "shops": 5,
-      "games": 33,
+      "games": 34,
       "seats": 3,
-      "stools": 103,
+      "stools": 105,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
@@ -898,9 +898,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 235,
+      "usable": 240,
       "dead": 0,
-      "vertices": 127522
+      "vertices": 127706
     },
     "inside-wynn-lake": {
       "shops": 1,
@@ -1489,7 +1489,7 @@
       "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
-      "people": 6,
+      "people": 5,
       "performers": 0,
       "guards": 0,
       "props": 4,
@@ -1768,108 +1768,6 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0
-    },
-    "street-bridge-citycenter": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 4,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 3,
-      "dead": 0,
-      "vertices": 168
-    },
-    "street-bridge-flamingo-road": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 24,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 17,
-      "dead": 0,
-      "vertices": 168
-    },
-    "street-bridge-harmon-avenue": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 2,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 2,
-      "dead": 0,
-      "vertices": 24
-    },
-    "street-bridge-park-avenue": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 5,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 4,
-      "dead": 0,
-      "vertices": 168
-    },
-    "street-bridge-spring-mountain-road": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 11,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 7,
-      "dead": 0,
-      "vertices": 168
-    },
-    "street-bridge-tropicana-avenue": {
-      "shops": 0,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 17,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 10,
-      "dead": 0,
-      "vertices": 168
     },
     "street-pool-0": {
       "shops": 0,
