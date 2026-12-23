@@ -9,6 +9,7 @@ export const SHOULDER_OUT_M = 3.05; // 10 ft right shoulder on freeways (estimat
 export const SHOULDER_IN_M = 1.22; // 4 ft left shoulder, narrow (estimate)
 export const SIDEWALK_M = 1.52; // 5 ft sidewalk (estimate)
 export const CURB_H = 0.15; // curb face height (6 in)
+export const CURB_TOP_M = 0.3; // the width of a median curb's top (1 ft)
 export const MEDIAN_MIN_M = 1.2;
 export const MEDIAN_LAP_M = 0.3; // each carriageway's half of a median reaches this far past the middle of the gap, so the wedge that opens where the two carriageways drift apart (a median crack, 5 to 20 cm, light as a line down the planted median) is covered by the other half
 export const MEDIAN_DEFAULT_M = 4.6; // 15 ft raised median when no partner way gives a width (estimate, low end of 15 to 50 ft)

@@ -75,6 +75,9 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
+import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
+import { means } from './reach.ts';
+import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
@@ -97,6 +100,7 @@ import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, r
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 // public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
 // never opens this gate: the game does not start); every other load goes straight on.
@@ -1070,6 +1074,7 @@ loadLou().then(
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.renderOrder = ABOVE_POOLS; // Lou stands over the lamp glow, not under it (drawOrder.ts)
         const m = mesh.material as THREE.MeshStandardMaterial;
         if (m?.name === 'CigEmber') cigEmberMat = m;
         if (mesh.name.startsWith('Cig')) cigMeshes.push(mesh);
@@ -1559,6 +1564,33 @@ function carInReach(): ReturnType<typeof driving.nearestCar> {
   return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
 }
 
+const gRide: InReach = { x: 0, z: 0 };
+const gCar: InReach = { x: 0, z: 0 };
+const gLou = { x: 0, z: 0, yaw: 0 };
+/** The car [G] takes: one in reach, unless a ride or a Deuce stop is nearer or is what Lou faces (src/reach.ts). The prompt asks this too. */
+function carToTake(): ReturnType<typeof driving.nearestCar> {
+  const car = carInReach();
+  if (!car) return null;
+  const ride = nearestRideable();
+  const stop = ride ? null : nearestDeuceStop();
+  if (!ride && !stop) return car;
+  const at = 'mesh' in car ? car.mesh.position : car;
+  Object.assign(gLou, { x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw });
+  Object.assign(gCar, { x: at.x, z: at.z, yaw: 'mesh' in car ? car.mesh.rotation.y : car.yaw, hl: car.halfLen - 0.3, hw: 0.95 });
+  const bus = ride?.kind === 'deuce' ? world.deuceBuses.find((_, i) => `deuce-${i}` === ride.id) : undefined;
+  if (stop) Object.assign(gRide, { x: deuceStopX(stop), z: stop.z, yaw: 0, hl: 0, hw: 0 });
+  else if (bus) Object.assign(gRide, { x: bus.mesh.position.x, z: bus.mesh.position.z, yaw: bus.mesh.rotation.y, hl: bus.halfLen, hw: 1.3 });
+  else {
+    ride!.boardPoint(tmpV);
+    // the car is the ride: the Waymo that came for him
+    if (Math.hypot(tmpV.x - at.x, tmpV.z - at.z) < car.halfLen + 1) return null;
+    Object.assign(gRide, { x: tmpV.x, z: tmpV.z, yaw: 0, hl: 0, hw: 0 });
+  }
+  return means(gLou, gRide, gCar) ? car : null;
+}
+const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
+  `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = deuceStopX(s);
@@ -1634,6 +1666,59 @@ function exitRide(msg?: string): void {
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
   if (!r.casual) sfx.playBusBell();
   showToast(msg ?? r.exitMessage?.() ?? `Hopped off ${r.label}.`, r.kind === 'rideshare' ? 4200 : undefined);
+}
+
+// Skipping a long ride ([C], src/realMap/rideSkip.ts)
+const rideSkip = createRideSkip();
+const rideDark = document.createElement('div');
+rideDark.className = 'ride-dark';
+canvas.after(rideDark);
+let skipped: Rideable | null = null;
+/** The skipped ride was the bus: its stops lie on the pavement. */
+let skippedBus = false;
+function skipRide(): boolean {
+  const to = riding?.skipTo?.();
+  if (!to) return false;
+  skipped = riding;
+  rideSkip.start(to);
+  return true;
+}
+/** Lou stands at (x, z), and the camera is there with him at once. */
+function putLou(x: number, z: number): void {
+  catHolder.position.set(x, 0.2, z);
+  catVelocity.set(0, 0, 0);
+  jumpQueued = false;
+  camTarget.set(x, 0.95, z);
+  camSwing = camSwingWant = camLeadX = camLeadZ = 0;
+}
+function stepSkip(dt: number): void {
+  rideSkip.update(dt, {
+    still: () => !!skipped && riding === skipped,
+    leave: (to) => {
+      const kind = riding!.kind;
+      riding!.arrive?.();
+      emit('ride', { kind });
+      skippedBus = kind === 'deuce';
+      exitRide(kind === 'deuce' ? `Hopped off THE DEUCE at ${to.name}.` : undefined);
+      skipped = null;
+      putLou(to.x, to.z);
+      landedAt(to.x, to.z);
+    },
+    // the road he is let out at, and what stands nearest it
+    ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    land: (to) => {
+      const c = trafficCalls.hire?.curb(to.x, to.z);
+      if (c) {
+        const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
+        const p = skippedBus && free(to.x, to.z) ? to : dropSpot(c, free);
+        return putLou(p.x, p.z);
+      }
+      const { lou } = nearestPlace(to.x, to.z);
+      putLou(lou[0], lou[1]);
+    },
+  });
+  if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
+  rideDark.style.opacity = String(rideSkip.dark);
 }
 
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
@@ -1739,6 +1824,8 @@ function toggleRide(): void {
     if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
     return exitRide();
   }
+  const car = carToTake();
+  if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -1752,8 +1839,6 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = carInReach();
-    if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
   if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, benches, stools and chairs take [G] when you stand close.');
@@ -1847,6 +1932,7 @@ function triggerInteract(): void {
   if (riding?.kind === 'deuce') return takeDeuceWheel();
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
+  if (riding?.byF) return toggleRide();
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -1856,6 +1942,7 @@ function triggerInteract(): void {
   if (restaurants.interact(catHolder.position)) return;
   const { shop, game } = pickInteract();
   if (shop) {
+    if (shop.kind === 'talk') return showToast(shop.say?.() ?? shop.label, 4600);
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
@@ -1884,6 +1971,8 @@ function triggerInteract(): void {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
     return casino.open(game);
   }
+  const theatre = nearestRideable(true);
+  if (theatre?.byF) return takeSeat(theatre);
   if (isRealMap(location.search)) return showToast('Nothing to use right here. Stand close to a slot machine, a table, a shop or a food counter and press [F].');
   showToast('Find a slot bank or table inside a casino, ABC Stores (Miracle Mile), the Forum Shops boutique, or a bar.');
 }
@@ -1919,7 +2008,7 @@ window.addEventListener('keydown', (e) => {
   if (!started || anyDialogOpen()) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   keys.add(e.code);
-  if (e.repeat) return;
+  if (e.repeat || rideSkip.busy) return;
   switch (e.code) {
     case 'KeyE':
       if (S.deviceMode === 'vape' && S.vapeJuice > 0) vapeChargeStart = elapsed;
@@ -1968,7 +2057,7 @@ window.addEventListener('keydown', (e) => {
       unstick();
       break;
     case 'KeyC':
-      triggerPounce();
+      if (!skipRide()) triggerPounce();
       break;
     case 'KeyH':
       if (driving.active) {
@@ -2265,7 +2354,7 @@ function unstick(): void {
 }
 
 const guard = (fn: () => void) => () => {
-  if (started && !anyDialogOpen()) fn();
+  if (started && !anyDialogOpen() && !rideSkip.busy) fn();
 };
 btnPuff.addEventListener('click', guard(() => triggerSmokeOrVape(1.2)));
 btnDevice.addEventListener('click', guard(toggleDevice));
@@ -2307,6 +2396,7 @@ new Hud({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
     riding: !!riding,
     seated: !!riding?.casual,
+    skip: !!riding?.skipTo?.(),
     driving: driving.active,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
@@ -2407,8 +2497,14 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
 
   const pos = catHolder.position;
   // walls, steps, floors and ceilings: src/catPhysics.ts (the walkability check runs the same function)
+  // a moving stair carries him along on top of his own steps (0 anywhere else)
+  const { x: beltX, z: beltZ } = viewer.belt;
+  catVelocity.x += beltX;
+  catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
+  if (catVelocity.x) catVelocity.x -= beltX;
+  if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
     pos.y = floorY;
     const impact = catVelocity.y;
@@ -2621,7 +2717,7 @@ function describeNow(): string {
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
   if (shop) {
-    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar'
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
       : shop.kind === 'abc'
         ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
@@ -2654,7 +2750,8 @@ function updatePrompt(): void {
   else if (missions.nearbyOffer(catHolder.position)) {
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
-    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+    const car = ride && carToTake();
+    if (ride) text = `${text} · ${car ? carPrompt(car) : ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
   }
   else {
     const { shop, game } = pickInteract();
@@ -2662,7 +2759,8 @@ function updatePrompt(): void {
     if (shop || game) {
       text = interactPrompt(shop, game);
     } else if (ride) {
-      text = ride.boardPrompt;
+      const car = carToTake();
+      text = car ? carPrompt(car) : ride.boardPrompt;
     } else {
       for (const p of world.cigPickups) {
         if (p.stolenCooldown === 0 && p.position.distanceTo(catHolder.position) < 3.2) {
@@ -2674,7 +2772,9 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        const stop = nearestDeuceStop();
+        if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
+        else if (seat && !stop && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2694,8 +2794,8 @@ function updatePrompt(): void {
         if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
-        const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        const car = carToTake();
+        if (car) text = carPrompt(car);
       }
     }
   }
@@ -2979,6 +3079,7 @@ function step(now: number, render = true): void {
     deuceAutoBoard();
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
+  stepSkip(dt);
   catHolder.rotation.y = catYaw;
   catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
   props.update(dt, world.colliders);
@@ -3263,7 +3364,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
-const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,

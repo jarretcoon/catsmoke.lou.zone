@@ -1,4 +1,5 @@
 // The traffic of the true-size map (src/streaming/laneGraph.ts, trafficSim.ts, walkCross.ts) on the shipped roads, with nothing drawn.
+import { DEUCE_STOPS_REAL } from '../../src/realMap/deuceStops.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
@@ -296,4 +297,30 @@ test('the traffic waits for whoever is in the lane or about to step into it, not
   assert.equal(inTheWay(0.5, 1.5, true), true, 'held in the lane');
   assert.equal(inTheWay(-1.6, 1.5, false), false, 'across');
   assert.equal(inTheWay(3.2, 1.5, false), false, 'still far off');
+});
+
+test('the Four Seasons drive empties: its left lanes lead out to the Boulevard, not back round the end of the divider', () => {
+  const [x, z] = [-20, 2800];
+  const net = netRound(x, z, 900);
+  const all = [];
+  for (let i = net.near(x, z, 60, all) - 1; i >= 0; i--) {
+    const g = all[i];
+    if (/^way\/1057650147\/lane/.test(g.id) && !g.link) assert.ok(g.next.some((n) => /way\/14296762\//.test(n.id)), `${g.id} has no way out`);
+  }
+  const sim = makeSim(net, { seed: 1, cap: 420, radius: 420 });
+  sim.busy = 1;
+  sim.fill(x, z, 100);
+  const out = drive(sim, x, z, 600);
+  assert.equal(out.reds.length, 0);
+  assert.ok(out.longest < 200, `somebody stood ${out.longest.toFixed(0)} s`); // it was over 400
+});
+
+test('T13 a turn on green gets its turn beside a slip road that feeds the same lane', () => {
+  // east of Mandalay Bay: a car on its way past the exit made the one at the light give up its claim, green after green (704 s)
+  const sim = makeSim(netRound(-26, 2350, 900), { seed: 6, cap: 427, buses: 4, hire: 3, stops: DEUCE_STOPS_REAL, radius: 420 });
+  sim.busy = 1;
+  sim.fill(-26, 2350, 100);
+  const r = drive(sim, -26, 2350, 720);
+  assert.ok(r.longest < 200, `somebody stood ${r.longest.toFixed(0)} s`);
+  assert.deepEqual(r.reds, []);
 });

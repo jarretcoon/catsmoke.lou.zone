@@ -34,7 +34,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
 }
 
 /** Goals (src/goals.ts) whose place or ride is not on the real map yet. Take one out when what it needs is there. */
-const GOALS_NOT_YET: ReadonlySet<string> = new Set(['deuce']);
+const GOALS_NOT_YET: ReadonlySet<string> = new Set();
 
 /** Can goal `id` be done on the map in use? The tracker never sends Lou to something that is not there. */
 export function goalPossible(id: string, search: string): boolean {
@@ -76,7 +76,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'linq', lou: [-37.5, -322.5], face: 1.9, car: [-37.5, -327] },
   { id: 'harrahs', lou: [-29, -418], face: 1.97, car: [-32.5, -421] },
   { id: 'guitar', lou: [87.5, -708], face: -1.44, car: [89, -712.5] },
-  { id: 'sphere', lou: [712.5, -557], face: 2.11, car: [715.5, -553.5] },
+  { id: 'sphere', lou: [1030, -570], face: -2.63, car: [1034, -572.5] },
   { id: 'venetian', lou: [109, -762.5], face: 1.86, car: [111, -758.5] },
   { id: 'treasureisland', lou: [268, -992], face: -1.98, car: [269, -996] },
   { id: 'wynn', lou: [357, -1222.5], face: 1.82, car: [356.5, -1217.5] },

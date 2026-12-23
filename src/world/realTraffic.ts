@@ -12,18 +12,22 @@ import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { curbsNear } from '../streaming/laneRoute.ts';
 import { BUS_AWAY, HIRES } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
 import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
-import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
+import { busyOf, lampStretch, lifeMode, placeLamp, poseMatrix, stretchZ, TRAFFIC_R, TRAFFIC_R_NEAR, type LampSpot } from './lifeMath.ts';
+import { lampSpots } from './carShape.ts';
+import { closeReach, hasBody } from './nearBodies.ts';
 import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
 import { signalPhases } from './roadgen/signals.ts';
 import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
 import { trafficCalls } from './trafficCalls';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 const CAR_YELLOW = 0xf2c230;
 /** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */
@@ -156,6 +160,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
+    mesh.renderOrder = ABOVE_POOLS;
     group.add(mesh);
     meshes.push(mesh);
     return mesh;
@@ -172,19 +177,14 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   first.res.shared(kit.lights);
   const head = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xfff2cc })), cap, false);
   const tail = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xff2c22 })), cap, true);
-  // the turn signals of the car's left side, front and back; turned round they are the right side's
-  const turnGeo = new THREE.BufferGeometry();
-  {
-    const at: number[] = [];
-    for (const z of [2.24, -2.24]) {
-      const box = new THREE.BoxGeometry(0.2, 0.15, 0.1).translate(0.84, 0.62, z).toNonIndexed();
-      at.push(...box.getAttribute('position').array);
-      box.dispose();
-    }
-    turnGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  }
-  const amber = make(keep(turnGeo), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap, false);
+  // one turn signal; a car that blinks shows two, at its front and rear corners on one side
+  const amber = make(keep(new THREE.BoxGeometry(0.2, 0.15, 0.1)), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap * 2, false);
   const lampTris = tri(kit.lights);
+  const nose = (g: THREE.BufferGeometry): number => (g.computeBoundingBox(), g.boundingBox!.max.z);
+  const stretch = kit.paint.map((p, k) => lampStretch(Math.max(nose(p), nose(kit.trim[k])))); // the lamps reach the ends of a longer car
+  // where the lamps go on a close body, and the two signal corners of each far shape
+  const onBody = stretch.map((_, k) => (hasBody(k) ? lampSpots(k) : undefined));
+  const onFar = stretch.map((by): LampSpot[] => [2.24, -2.24].map((z) => ({ from: [0, 0, 0], to: [0.84, 0.62, z * by], scale: [1, 1, by] })));
 
   first.mount.add(group);
 
@@ -225,6 +225,17 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     on: (i) => sim.state[sim.hire0 + i] === 1,
     there: (i) => sim.atStop[sim.hire0 + i] >= 0,
     letGo: (i) => sim.letGo(sim.hire0 + i),
+    curb(x, z) {
+      const p = curbsNear(net, x, z, 110)[0];
+      if (!p) return null;
+      const { pts, cum } = p.seg;
+      let k = 0;
+      while (k * 2 + 5 < pts.length && cum[k + 1] < p.s) k++;
+      const dx = pts[k * 2 + 2] - pts[k * 2];
+      const dz = pts[k * 2 + 3] - pts[k * 2 + 1];
+      const f = (p.s - cum[k]) / (Math.hypot(dx, dz) || 1);
+      return { x: pts[k * 2] + dx * f, z: pts[k * 2 + 1] + dz * f, yaw: Math.atan2(dx, dz) };
+    },
     taken(i) {
       hired[i] = null;
       sim.take(sim.hire0 + i);
@@ -428,14 +439,28 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       ca[slot * 3 + 1] = rgb[c * 3 + 1];
       ca[slot * 3 + 2] = rgb[c * 3 + 2];
       const back = pose.yaw + Math.PI;
-      if (lampOn) poseMatrix(headArr, lamps++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      // close to the camera the car is its close body (nearBodies.ts), whose lamps are elsewhere
+      const close = Math.hypot(pose.x - viewer.cam.x, pose.z - viewer.cam.z) < closeReach(k) ? onBody[k] : undefined;
+      if (lampOn) {
+        poseMatrix(headArr, lamps, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        if (close) placeLamp(headArr, lamps++, close.head);
+        else stretchZ(headArr, lamps++, stretch[k]);
+      }
       const stop = sim.brake[c] > 0;
       if (lampOn || stop) {
         // the brake lamps are the tail lamps lit up; by day they only show when it brakes
         tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
-        poseMatrix(tailArr, tails++, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        poseMatrix(tailArr, tails, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        if (close) placeLamp(tailArr, tails++, close.tail);
+        else stretchZ(tailArr, tails++, stretch[k]);
       }
-      if (flash && sim.blink[c]) poseMatrix(turnArr, turns++, pose.x, pose.y, pose.z, sim.blink[c] < 0 ? pose.yaw : back, sim.blink[c] < 0 ? pose.pitch : -pose.pitch, grow);
+      if (flash && sim.blink[c]) {
+        const side = sim.blink[c] < 0 ? 1 : -1;
+        poseMatrix(turnArr, turns, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        placeLamp(turnArr, turns++, close ? close.turnFront : onFar[k][0], side);
+        poseMatrix(turnArr, turns, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        placeLamp(turnArr, turns++, close ? close.turnRear : onFar[k][1], side);
+      }
       const tile = tiles.get(sim.segOf(c)!.tile);
       if (tile) tile.stats.cars++;
     }
@@ -446,7 +471,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     }
     show(head, lamps, lampTris);
     show(tail, tails, lampTris);
-    show(amber, turns, 24);
+    show(amber, turns, 12);
   };
 
   return {

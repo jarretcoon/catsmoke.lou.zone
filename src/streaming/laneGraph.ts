@@ -440,6 +440,9 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
   return arms.filter((a) => a.ins.length || a.outs.length);
 }
 
+/** A turn sharper than this, in degrees, goes back the way it came. */
+const BACK = 125;
+
 const reachOf = (a: Arm): number => {
   let r = 0;
   for (const e of a.ins) r = Math.max(r, Math.abs(e.off) + e.lane.width / 2);
@@ -507,7 +510,11 @@ function movesFrom(a: Arm, arms: readonly Arm[]): Move[] {
   if (!ahead && opts.length === 1 && arms.length === 2) ahead = opts[0]; // a road that bends into the next one
   const mid = ahead ? ahead.th : 0;
   const rights = opts.filter((o) => o !== ahead && o.th > mid);
-  const lefts = opts.filter((o) => o !== ahead && o.th <= mid);
+  // the left lanes of a hotel's drive (a road with no name), where its two halves part a car's length before the big road: left means there, not back in round the end of the divider
+  const inside = ahead !== null && !!ahead.b.outs.length && ahead.b.outs.every((e) => e.lane.len - e.s < 45);
+  const painted = !a.way.tags.name && a.way.tags.oneway === 'yes' && /left/.test(a.way.tags['turn:lanes'] ?? '');
+  const back = (o: { b: Arm; th: number }): boolean => o.th < -BACK && inside && painted && o.b.way.tags.oneway === 'yes';
+  const lefts = opts.filter((o) => o !== ahead && o.th <= mid && !back(o));
   const oneway = a.way.tags.oneway === 'yes';
   const tag = oneway ? a.way.tags['turn:lanes'] : undefined;
   const tags = tag ? tag.split('|') : [];
@@ -887,6 +894,8 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
         stands.push(p.x, p.z);
       }
 
+  yield;
+
   // ---- lanes to segments
   const segs: Seg[] = [];
   const endOf = new Map<string, Seg>(); // lane id + node -> the segment that ends there
@@ -938,6 +947,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const links: Seg[] = [];
   const linked = new Set<string>();
   for (const { m, node } of moves) {
+    if (++work % 60 === 0) yield;
     const a = endOf.get(`${m.from.lane.id}|${node}`);
     const b = startOf.get(`${m.to.lane.id}|${node}`);
     if (!a || !b) continue;
@@ -947,12 +957,17 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     join(a, b, m, links, input.id, stands);
   }
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
+  yield;
   const spent = sweepTurns(links, input.id, over, stands);
+  yield;
   bridge(links, input.id, over, stands);
+  yield;
   unswing(links, input.id, stands);
+  yield;
   abreast(links);
   uncross(links);
   segs.push(...links);
+  yield;
 
   // ---- lanes that stop short of the next one (the generator drops stretches under 6 m)
   const open = segs.filter((s) => !s.link && !s.next.length && !spent.has(s));
@@ -1446,7 +1461,7 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
     }
   };
   for (let i = 0; i < segs.length; i++) {
-    if (i % 250 === 249) yield;
+    if (i % 90 === 89) yield;
     put(i);
   }
   const q = spot();
@@ -1481,6 +1496,7 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
       }
     return false;
   };
+  yield;
   // two directions drawn into each other: only one of the two lanes is driven
   const other = spot();
   for (const w of segs) {
@@ -1499,12 +1515,13 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
       }
     }
   }
+  yield;
   const had = segs.length;
   mend();
   for (let i = had; i < segs.length; i++) put(i);
   yield;
   for (let i = 0; i < segs.length; i++) {
-    if (i % 120 === 119) yield;
+    if (i % 40 === 39) yield;
     const w = segs[i];
     if (w.link) continue;
     for (const front of [false, true]) {
@@ -1591,7 +1608,7 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
   yield;
   const near = new Set<number>();
   for (let i = 0; i < links.length; i++) {
-    if (i % 150 === 149) yield;
+    if (i % 50 === 49) yield;
     const a = links[i];
     const p = pts[i];
     near.clear();

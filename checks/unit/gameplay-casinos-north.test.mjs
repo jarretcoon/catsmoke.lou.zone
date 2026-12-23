@@ -35,7 +35,8 @@ const STANDS_IN = {
   'inside-ti': { of: ['way/33959894'], roof: 15, front: [1] },
   'inside-vanderpump': { of: ['way/61239326'], roof: 10, front: [1] },
   'inside-casino-royale': { of: ['way/181282568'], roof: 10.8, front: [1] },
-  'inside-strat': { of: ['way/135456188'], roof: 14, front: [1, 2] },
+  // (the lift stands in the tower's foot; the last two are up in the pod and on its mast, over 260 m)
+  'inside-strat': { of: ['way/135456188'], roof: 14, front: [1, 2, 3, 4, 5] },
   // (the second room is the peak of the old tent, under the peak of the real one)
   'inside-circus': { of: ['way/135332959', [838.3, 890.1, -2461.7, -2424.3]], roof: 16, front: [], raised: [1] }, // (the round tent, 37 m about (856.9, -2425.7), is not on the map at this size)
   // (its third room is under the real dome, 26 m and more there)
@@ -73,7 +74,7 @@ test('no floor of these insides is water: Lou is never pushed about in a room th
   const wet = [];
   for (const id of Object.keys(STANDS_IN)) {
     for (const [n, r] of INSIDES.find((i) => i.id === id).rooms.entries()) {
-      if (r.solids || STANDS_IN[id].lake?.includes(n)) continue;
+      if (r.solids || r.y0 > 100 || STANDS_IN[id].lake?.includes(n)) continue;
       for (let x = r.x0 + 0.5; x < r.x1; x += 0.5) for (let z = r.z0 + 0.5; z < r.z1; z += 0.5) if (water.push(x, 0.05, z, 0.3)) wet.push(`${id} (${x.toFixed(1)}, ${z.toFixed(1)})`);
     }
   }
@@ -103,7 +104,7 @@ test('no car drives through a room of these insides, but for the few that stand 
         for (let q = 0; q <= n; q++) {
           const x = ax + ((bx - ax) * q) / n;
           const z = az + ((bz - az) * q) / n;
-          const hit = rooms.findIndex((r, i) => !r.solids && !s.drive?.includes(i) && Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)) < half);
+          const hit = rooms.findIndex((r, i) => !r.solids && r.y0 < 100 && !s.drive?.includes(i) && Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1)) < half);
           assert.equal(hit, -1, `${id}: lane ${l.id} runs through room ${hit} at (${x.toFixed(1)}, ${z.toFixed(1)})`);
         }
       }

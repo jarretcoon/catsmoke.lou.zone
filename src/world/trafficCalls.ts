@@ -16,6 +16,8 @@ export interface HireDesk {
   there(slot: number): boolean;
   /** Nobody's any more: it drives off. */
   letGo(slot: number): void;
+  /** Where a car stands at the curb near (x, z) and which way it points; null while the roads there are not loaded. */
+  curb(x: number, z: number): { x: number; z: number; yaw: number } | null;
   /** Lou has taken the wheel. */
   taken(slot: number): void;
 }

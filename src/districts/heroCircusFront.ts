@@ -18,7 +18,7 @@ const R_TENT = 37;
 /** The big top's centre: its round wall comes just past the entrance wall. */
 const C: Pt = [WALL[0] - N[0] * (R_TENT - 1.5), WALL[1] - N[1] * (R_TENT - 1.5)];
 const EAVE = 16;
-const PEAK = 39;
+const PEAK = 28; // a broad, shallow roof: any taller and it hides the name on the tower behind it from the Boulevard
 const STRIPES = 32;
 
 const at = (s: number, d: number): Pt => [WALL[0] + T[0] * s + N[0] * d, WALL[1] + T[1] * s + N[1] * d];
@@ -102,6 +102,29 @@ function strip(a: ReadonlyArray<THREE.Vector3>, c: ReadonlyArray<THREE.Vector3>)
   return g;
 }
 
+/** CIRCUS in spaced bulb letters: warm orange faces, a dark red edge and a row of lamps down the middle of every stroke. */
+function bulbName(c: CanvasRenderingContext2D, w: number, h: number): void {
+  c.clearRect(0, 0, w, h);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = `900 ${Math.round(h * 0.96)}px Georgia, serif`;
+  [...'CIRCUS'].forEach((ch, i) => {
+    const x = (w * (i + 0.5)) / 6;
+    const most = (w / 6) * 0.86;
+    c.lineWidth = h * 0.09;
+    c.strokeStyle = '#8a1420';
+    c.strokeText(ch, x, h * 0.54, most);
+    c.fillStyle = '#ff8a1e';
+    c.fillText(ch, x, h * 0.54, most);
+    c.setLineDash([0.1, h * 0.085]);
+    c.lineCap = 'round';
+    c.lineWidth = h * 0.045;
+    c.strokeStyle = '#ffeeb0';
+    c.strokeText(ch, x, h * 0.54, most);
+    c.setLineDash([]);
+  });
+}
+
 /** The round wall, the big top on it, the gold band at the eaves, the bulbs down the seams and the name on the roof. */
 export function* entranceTent(b: DistrictBuilder, y0: number, wallStyle: FacadeStyle): Generator<string, void, void> {
   const ring: Pt[] = Array.from({ length: STRIPES * 2 }, (_, i) => {
@@ -151,23 +174,22 @@ export function* entranceTent(b: DistrictBuilder, y0: number, wallStyle: FacadeS
   bulbs.mesh(b, glowing(b, 0xfff1cf, 0xffd27a, 2.2, 0.15));
   yield 'big top bulbs';
 
-  // the letters stand on a rail held off the roof
+  // two words of bulb letters low on the roof, the crest of the porte-cochere standing in the gap between them, on a rail held
+  // off the roof. Low, so from across the Boulevard they stay under the name on the tower behind.
   const rail = new Pile();
-  const nameOut = R_TENT * 0.5;
-  const foot = y0 + mid - 0.6;
+  const nameOut = 34.5;
+  const roofAt = y0 + EAVE + ((R_TENT - nameOut) / (R_TENT * 0.55)) * (PEAK - EAVE) * 0.42;
+  const foot = roofAt + 0.2;
   const P = (s: number, d: number, y: number) => new THREE.Vector3(C[0] + N[0] * d + T[0] * s, y, C[1] + N[1] * d + T[1] * s);
-  rail.bar(P(-17, nameOut, foot), P(17, nameOut, foot), 0.22, 5);
-  for (const s of [-15, -7.5, 0, 7.5, 15]) rail.bar(P(s, nameOut, foot), P(s * 0.8, R_TENT * 0.36, foot + 0.4), 0.16, 4);
+  rail.bar(P(-16.4, nameOut, foot), P(16.4, nameOut, foot), 0.18, 5);
+  for (const s of [-16, -10, -4, 4, 10, 16]) rail.bar(P(s, nameOut, foot), P(s * 0.9, nameOut - 2.2, foot), 0.14, 4);
   rail.mesh(b, solid(b, 0xd9b25a, 0.35, 0.6));
   const ry = Math.atan2(N[0], N[1]);
-  board(
-    b, 34, 4.6, C[0] + N[0] * (R_TENT * 0.5), y0 + mid + 1.6, C[1] + N[1] * (R_TENT * 0.5), ry, 14,
-    (c, w, h) => {
-      c.clearRect(0, 0, w, h);
-      words(c, 'CIRCUS CIRCUS', w / 2, h * 0.52, w * 0.98, h * 0.92, "900 #px Georgia, serif", '#d4172a');
-    },
-    1.9, true,
-  );
+  // the name runs from the left as the Boulevard sees it, which is +T to -T
+  for (const s of [9.9, -9.9]) {
+    const at = P(s, nameOut + 0.2, foot + 1.33);
+    board(b, 12.6, 2.6, at.x, at.y, at.z, ry, 22, bulbName, 1.9, true);
+  }
   yield 'big top name';
 }
 

@@ -722,3 +722,5 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
 
 /** Where the sign stands in the compressed Strip's own metres: the shifted real-scale mount subtracts it. */
 export const WELCOME_SIGN_STRIP_Z = zFromS(-3635);
+/** The island's plan in this file's own coordinates, and how high its paving and lot are drawn: what he stands on. */
+export const WELCOME_ISLAND = { x0: -2.1, x1: 2.1, z0: 890.6, z1: 951.4, top: L1 } as const;

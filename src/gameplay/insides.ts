@@ -326,11 +326,17 @@ export const CASINO_ROYALE = row('inside-casino-royale', makeTurn({ from: [0, 0]
   [1.3, 13, -3.4, 3.4, -0.3, 4.5],
 ]);
 
-/** The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. */
+/**
+ * The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. The last
+ * three are its lift and Level 108 (stratDeck.ts; the tower's axis is at -19.8, -11.4): the pod's glass at the deck's height, and the Big Shot's car on the mast.
+ */
 export const STRAT = row('inside-strat', makeTurn({ from: [0, 0], to: [1564.5, -3596] }), [
   [-94.2, -48.8, -28.7, 8.7, -0.3, 10.9],
   [-49.5, -6.5, -3.4, 4.6, -0.3, 6.3],
   [-6.5, 0, -3, 3, -0.3, 5],
+  [-23.3, -16.3, -6.6, -3.3, -0.3, 6.3],
+  [-46.5, 6.9, -38.1, 15.3, 262.8, 268.1],
+  [-24.1, -15.5, -15.7, -7.1, 301.1, 302.9],
 ]);
 
 /** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */

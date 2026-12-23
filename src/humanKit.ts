@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cloneData } from './geoClone';
 import { LOD_CLOSE } from './world/lifeMath.ts';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 /**
  * People, shared by the Strip's NPCs (npcs.ts, skinned: one draw call per person) and the instanced sidewalk crowd
@@ -168,6 +169,8 @@ const Q = (b: Body, near: number, mid: number, far: number) => (b.lod === 0 ? ne
  * comes forward (so there is an edge where the jaw meets the neck, and not an egg's point); cheekbones, sockets under the brow, a
  * hollow under the lip and a bump on the chin give the face relief for the light to find.
  */
+/** A ball is widest at eye height and comes to a round point, which reads as an egg; a skull is fuller above the ears. */
+const skullFull = (uy: number) => 1 + 0.055 * Math.exp(-(((uy - 0.55) / 0.3) ** 2));
 /** A point of the unit sphere shaped into the skull, in metres from HEAD_C. */
 function headPoint(ux: number, uy: number, uz: number): [number, number, number] {
   const bump = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) => Math.exp(-(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2));
@@ -177,11 +180,16 @@ function headPoint(ux: number, uy: number, uz: number): [number, number, number]
   const yo = y;
   if (yo < 0) {
     const t = -yo;
-    const low = Math.min(1, Math.max(0, (t - 0.55) / 0.45));
-    x *= (1 + 0.22 * t * t * t) * (1 - 0.34 * low * low); // the jaw holds its width to the angle, then rounds in to the chin
+    const low = Math.min(1, Math.max(0, (t - 0.48) / 0.52));
+    x *= (1 + 0.14 * t * t * t) * (1 - 0.34 * low * low); // the jaw holds some width to the angle, then rounds in to the chin
     z *= 1 - 0.1 * t * t;
     if (z > 0) z *= 1 + 0.2 * Math.min(1, Math.max(0, (t - 0.5) / 0.45)); // the chin comes forward
     if (yo < -0.78) y = -0.78 + (yo + 0.78) * 0.72; // a shallow chin, with an edge to the neck
+  }
+  if (yo > 0) {
+    x *= skullFull(yo);
+    if (z < 0) z *= skullFull(yo);
+    if (y > 0.8) y = 0.8 + (y - 0.8) * 0.72; // a flatter crown
   }
   if (z < 0) z *= 1.1 - 0.12 * Math.max(0, -yo); // fuller back of the skull, a nape
   if (z > 0.55) z = 0.55 + (z - 0.55) * 0.72; // a flatter face
@@ -290,21 +298,29 @@ function ridgeGeo(key: string, x0: number, x1: number, y: (t: number) => number,
   });
 }
 /** An ear: the rim curving over and down the back, the darker bowl inside it, the flap in front of the canal and the lobe. */
-function ear(b: Body, s: number): void {
-  const yc = HEAD_C[1] - 0.007;
-  const zc = HEAD_C[2] - 0.012;
-  const rim = prim(`earrim${s}`, () => {
-    const pts = [35, 75, 115, 155, 195, 235, 270, 300].map((deg) => {
-      const a = (deg * Math.PI) / 180;
-      return new THREE.Vector3(s * (0.0842 + 0.0072 * Math.max(0, -Math.cos(a))), yc + 0.029 * Math.sin(a), zc + 0.0135 * Math.cos(a));
-    });
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.0038, 6, false);
+/** An ear in one piece: an oval wider at the top, its outer side hollowed inside a rolled rim, with a soft lobe. */
+function earGeo(side: number): THREE.BufferGeometry {
+  return prim(`ear${side}`, () => {
+    const g = new THREE.SphereGeometry(1, 16, 12);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) * side; // +1 is the face of the ear away from the head
+      const y = p.getY(i);
+      const z = p.getZ(i);
+      const dish = x > 0 ? Math.exp(-(((y + 0.06) / 0.46) ** 2) - ((z - 0.08) / 0.46) ** 2) : 0;
+      const wide = 1 + 0.2 * y - 0.22 * Math.max(0, -y - 0.55); // broad above, narrowing to the lobe
+      p.setXYZ(i, side * (x * 0.0064 - dish * 0.0058), y * 0.0305, (z * 0.0165 - Math.max(0, y) * 0.004) * wide);
+    }
+    g.computeVertexNormals();
+    return g;
   });
-  b.add(ell(0.0048, 0.03, 0.0152, 10, 7), BONE.head, SLOT.skin, 0xf6e6e0, s * 0.0822, yc, zc, 0, s * 0.3, 0); // the shell of the ear, so the rim is not a loop
-  b.add(rim, BONE.head, SLOT.skin, 0xf0dcd4, 0, 0, 0);
-  b.add(ell(0.0042, 0.019, 0.0095, 10, 7), BONE.head, SLOT.skin, 0xe6c4b8, s * 0.0842, yc - 0.001, zc - 0.001, 0, s * 0.3, 0);
-  b.add(ell(0.0048, 0.0062, 0.0046, 7, 5), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0855, yc - 0.006, zc + 0.012);
-  b.add(ell(0.0055, 0.0088, 0.0085, 8, 6), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0858, yc - 0.028, zc + 0.003);
+}
+function ear(b: Body, s: number): void {
+  const yc = HEAD_C[1] - 0.008;
+  const zc = HEAD_C[2] - 0.012;
+  b.add(earGeo(s), BONE.head, SLOT.skin, 0xf2ded6, s * 0.0838, yc, zc, -0.14, s * 0.34, 0);
+  b.add(ell(0.0026, 0.0125, 0.0068, 8, 6), BONE.head, SLOT.skin, 0xc99a8c, s * 0.0842, yc - 0.003, zc + 0.001, -0.14, s * 0.34, 0); // the dark of the hollow
+  b.add(ell(0.0042, 0.0058, 0.0042, 7, 5), BONE.head, SLOT.skin, 0xf0dcd4, s * 0.0845, yc - 0.007, zc + 0.012); // the flap before it
 }
 /** Lids round the painted eyes, one nose and two lips laid on the face's surface: what a face has from a few steps away. */
 function closeFace(b: Body): void {
@@ -356,7 +372,17 @@ function hairCap(lod: number, puff: number, line: number, from = 0, phi0 = 0, ph
       // a lumpy surface and an uneven rim: hair is never a perfect dome
       let k = 1 + 0.03 * Math.sin(x * 9.3 + 1.7) * Math.sin(z * 8.1 - y * 4.7) + 0.02 * Math.sin(y * 11 + x * 3.7);
       if (fine) k += 0.014 * Math.sin(Math.atan2(x, z) * 19 + y * 6); // locks running down from the crown
-      p.setXYZ(i, x * HEAD_R[0] * puff * k, y * HEAD_R[1] * (puff * 0.5 + 0.5) * k, z * HEAD_R[2] * puff * k);
+      const full = y > 0 ? skullFull(y) : 1; // the hair follows the skull out
+      p.setXYZ(i, x * HEAD_R[0] * puff * k * full, y * HEAD_R[1] * (puff * 0.5 + 0.5) * k, z * HEAD_R[2] * puff * k * (z < 0 ? full : 1));
+    }
+    if (fine) {
+      // the rim in uneven points, drawn in to the skin, so the hair does not end in one ruled line
+      const g0 = g.parameters as { widthSegments: number; heightSegments: number };
+      for (let j = 0; j <= g0.widthSegments; j++) {
+        const i = g0.heightSegments * (g0.widthSegments + 1) + j;
+        const tooth = (j % 2 ? 1 : -0.35) * (0.55 + 0.45 * Math.sin(j * 2.3));
+        p.setXYZ(i, p.getX(i) * 0.965, p.getY(i) - 0.0042 * tooth, p.getZ(i) * 0.965);
+      }
     }
     g.computeVertexNormals();
     g.translate(HEAD_C[0], HEAD_C[1] + 0.006, HEAD_C[2] - 0.006);
@@ -540,7 +566,7 @@ function hairBase(b: Body, style: HairStyle): void {
 /** What a style adds on top of the cap: a fringe, locks of long hair, a ponytail, a bun. */
 function hairStyle(b: Body, style: HairStyle): void {
   const near = b.lod === 0;
-  const lk = b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
+  const lk = b.tier === 'close' ? 9 : b.opt ? 5 : 7; // sides of a lock: the crowd's are thin and flattened
   const H = SLOT.hair;
   const [cx, cy, cz] = HEAD_C;
   if (style === 'side') {
@@ -562,7 +588,10 @@ function hairStyle(b: Body, style: HairStyle): void {
         const t = (i - 3) / 3;
         b.add(lockG(0.04, 0.3 - 0.016 * t * t - 0.014 * (i % 2), lk), BONE.head, H, WHITE, t * 0.07, cy + 0.03, cz - 0.078 - 0.018 * (1 - t * t), 0.1 + 0.05 * (1 - t * t), 0, t * 0.04, 1, 1, 0.55);
       }
-      for (const s of [-1, 1]) b.add(lockG(0.026, 0.2, lk), BONE.head, H, WHITE, s * 0.092, cy + 0.035, cz - 0.03, 0.03, 0, -s * 0.03, 1, 1, 0.55);
+      for (const s of [-1, 1]) {
+        b.add(lockG(0.027, 0.22, lk), BONE.head, H, WHITE, s * 0.091, cy + 0.04, cz - 0.04, 0.05, 0, -s * 0.02, 0.55, 1, 1.9);
+        b.add(lockG(0.022, 0.16, lk), BONE.head, H, 0xe2e2e2, s * 0.089, cy + 0.035, cz - 0.012, 0.1, 0, -s * 0.05, 0.5, 1, 1.5);
+      }
     } else {
       b.add(ell(HEAD_R[0] * 1.12, 0.15, 0.06, Q(b, 14, 8, 5), Q(b, 8, 5, 3)), BONE.head, H, WHITE, cx, cy - 0.05, cz - 0.06);
       if (b.lod < 2) for (const s of [-1, 1]) b.add(ell(0.022, 0.1, 0.05, 6, 4), BONE.head, H, WHITE, s * 0.08, cy - 0.06, cz - 0.01, 0, 0, s * 0.08);
@@ -854,9 +883,10 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
   const k = `${side}|${wear === 'long' ? 1 : 0}|${near ? 1 : 0}`;
   const uRings = limbRings(uList, [sx, sy, sz], [ex, ey, ez], wear === 'long' ? 1.08 : 1);
   const top0 = uRings[0]!;
-  uRings.unshift({ ...top0, y: sy + 0.016, rx: top0.rx * 0.68, cx: (top0.cx ?? 0) - side * 0.016 }, { ...top0, y: sy + 0.004, rx: top0.rx * 0.9, cx: (top0.cx ?? 0) - side * 0.007 });
+  const tuck = wear === 'short' ? 0.012 : 0; // under a short sleeve the arm's round top sits lower, and the sleeve's with it
+  uRings.unshift({ ...top0, y: sy + 0.016 - tuck, rx: top0.rx * 0.68, cx: (top0.cx ?? 0) - side * 0.016 }, { ...top0, y: sy + 0.004 - tuck, rx: top0.rx * 0.9, cx: (top0.cx ?? 0) - side * 0.007 });
   const fRings = limbRings(fList, [ex, ey, ez], [ex, ey, ez], loose);
-  b.addBlend(ringTube(`uarm${k}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
+  b.addBlend(ringTube(`uarm${k}|${tuck}`, uRings, seg + 2, true, false, belowJoint(ey), 0.45, 'bottom'), up, fore, upSlot, upFlag);
   b.addBlend(ringTube(`farm${k}`, fRings, seg + 2, false, true, (y) => 1 - belowJoint(ey)(y), 1, 'top'), fore, up, foreSlot, foreFlag);
   if (wear === 'short') {
     // a short sleeve over the upper arm: it takes the round of the shoulder, hangs to a hem a hand above the elbow
@@ -867,6 +897,9 @@ function arm(b: Body, side: number, wear: ArmWear | 'crowd', fit?: Fit): void {
     if (hemS < 1.28) rowsS.push([1.29, 0.0565 * (1 + (roomS - 1) * 0.5)]);
     rowsS.push([hemS, 0.056 * roomS]);
     const sl = limbRings(rowsS, [sx, sy, sz], [ex, ey, ez]);
+    // the same round top as the arm under it, a little larger: without it a dome of bare shoulder stands out above the sleeve
+    const head = sl[0]!;
+    sl.unshift({ ...head, y: sy + 0.022 - tuck, rx: head.rx * 0.68, cx: (head.cx ?? 0) - side * 0.016 }, { ...head, y: sy + 0.008 - tuck, rx: head.rx * 0.9, cx: (head.cx ?? 0) - side * 0.007 });
     b.add(ringTube(`sleeve${k}|${hemS.toFixed(2)}|${roomS.toFixed(2)}`, sl, seg + 2, true, false, undefined, 0.45), up, SLOT.top, WHITE, 0, 0, 0, 0, 0, 0, 1, 1, 1, FLAG.print);
   }
   if (wear === 'long' && near) b.add(cyl(0.034, 0.033, 0.035, seg, true), fore, SLOT.top, 0xdadada, ex, ey - 0.225, ez);
@@ -926,10 +959,9 @@ function closeHand(b: Body, side: number, fore: number, hx: number, ez: number):
     { y: 0.77, rx: 0.034, rz: 0.0145, cx: hx, cz: ez + 0.01 },
   ], 14, false, true, undefined, 0.45));
   // little finger (outside) to index: [across, length, radius]
-  const fingers: Array<[number, number, number]> = [[0.0262, 0.058, 0.0072], [0.0088, 0.078, 0.0081], [-0.0088, 0.082, 0.0084], [-0.0262, 0.072, 0.008]];
-  fingers.forEach(([dx, len, r], i) => {
-    const curl = 0.019 + 0.005 * (i === 0 ? 1 : 0);
-    const at = (t: number, k: number): Ring => ({ y: 0.779 - len * t, rx: r * k, rz: r * k * 0.93, cx: hx + side * dx * (1 + 0.08 * t), cz: ez + 0.0095 + curl * t * t });
+  const fingers: Array<[number, number, number, number]> = [[0.0262, 0.058, 0.0074, 0.033], [0.0088, 0.078, 0.0083, 0.028], [-0.0088, 0.082, 0.0086, 0.022], [-0.0262, 0.072, 0.0082, 0.016]];
+  fingers.forEach(([dx, len, r, curl], i) => {
+    const at = (t: number, k: number): Ring => ({ y: 0.779 - len * t, rx: r * k, rz: r * k * 0.93, cx: hx + side * dx * (1 - 0.04 * t), cz: ez + 0.0095 + curl * t * t });
     skin(ringTube(`fingerc${side}|${i}`, [at(0, 1.04), at(0.22, 0.94), at(0.4, 1), at(0.57, 0.88), at(0.72, 0.93), at(0.87, 0.82), at(1, 0.72)], 8, false, true, undefined, 1));
     const tip = at(0.93, 0.77);
     nail(tip.cx!, tip.y, tip.cz! - tip.rz! * 0.86, r);
@@ -1145,8 +1177,8 @@ function props(b: Body): void {
 }
 
 /** A whole person to a recipe (NPCs). `acc` is the accessory colour (bags, the shirt under a jacket). */
-export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number): Body {
-  const b = new Body(lod);
+export function recipeBody(lod: number, r: Recipe, hatCol: number, acc: number, close = false): Body {
+  const b = new Body(lod, close ? 'close' : 'npc');
   const belly = r.female ? 0 : Math.min(1, Math.max(0, (r.heft - 1.1) / 0.16));
   core(b, r.female, belly, r.skirt !== 'none', r.fit ? r.fit.shirt : 0);
   neckAndHead(b);
@@ -1322,6 +1354,7 @@ float pplSoft(float d, float w) { return 1.0 - smoothstep(-w, w, d); }
 bool pplBit(float st, float n) { return mod(floor(st / n), 2.0) > 0.5; }
 // a rounded box: d < 0 inside (half sizes h, corner radius r)
 float pplBox(vec2 p, vec2 h, float r) { vec2 d = abs(p) - h + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }
+float pplClock = 0.0; // seconds, set by the shader that has a clock: faces blink and look about by it
 vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   vec3 q = (rest - vec3(${HEAD_C.join(', ')})) / vec3(${HEAD_R.join(', ')});
   if (q.z < 0.2) return base;
@@ -1343,6 +1376,17 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   bool thick = pplBit(st, 4096.0);
   vec3 hairc = aged ? mix(brow, vec3(0.7, 0.7, 0.72), 0.4) : brow;
   vec3 c = base;
+  // skin is never one colour: broad uneven patches, a warmer nose and chin, a paler brow
+  {
+    vec2 nq = vec2(q.x * 7.0 + base.r * 31.0, q.y * 7.0);
+    vec2 ni = floor(nq), nf = nq - ni;
+    nf = nf * nf * (3.0 - 2.0 * nf);
+    float n = mix(mix(pplHash(ni), pplHash(ni + vec2(1.0, 0.0)), nf.x), mix(pplHash(ni + vec2(0.0, 1.0)), pplHash(ni + vec2(1.0)), nf.x), nf.y);
+    c *= 0.95 + 0.1 * n;
+    c.r *= 1.0 + 0.04 * (n - 0.5);
+    c = mix(c, c * vec3(1.08, 0.92, 0.9), 0.7 * max(pplSoft(pplEll(p, vec2(0.0, -0.22), vec2(0.11, 0.08)), 0.08), pplSoft(pplEll(vec2(q.x, q.y), vec2(0.0, -0.74), vec2(0.18, 0.09)), 0.07) * 0.6));
+    c *= 1.0 + 0.05 * pplSoft(pplEll(vec2(q.x, q.y), vec2(0.0, 0.5), vec2(0.4, 0.18)), 0.2);
+  }
   // soft shading: sockets under the brow, cheeks, the sides of the nose, a shadow under the nose and the lower lip
   c *= 1.0 - 0.22 * pplSoft(pplEll(p, vec2(0.38, 0.12), vec2(0.27, 0.15)) + 0.04, 0.07);
   c *= 1.0 - 0.09 * pplSoft(pplEll(p, vec2(0.17, -0.1), vec2(0.055, 0.2)) + 0.01, 0.035);
@@ -1383,7 +1427,7 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   vec2 mq = vec2(q.x, q.y + 0.46);
   float lipW = 0.28;
   float lips = pplAA(pplEll(mq, vec2(0.0, -0.005), vec2(lipW, lipstick ? 0.09 : 0.065)));
-  c = mix(c, lipstick ? vec3(0.42, 0.04, 0.08) : c * vec3(0.76, 0.54, 0.52), lips * (lipstick ? 0.92 : 0.8));
+  c = mix(c, lipstick ? vec3(0.42, 0.04, 0.08) : base * vec3(0.76, 0.54, 0.52), lips * (lipstick ? 0.92 : 0.86));
   float ml = smile ? 0.05 * (mq.x / lipW) * (mq.x / lipW) - 0.014 : 0.0;
   if (grin) {
     float open = pplAA(pplEll(vec2(mq.x, mq.y - ml * 0.8), vec2(0.0, -0.012), vec2(0.2, 0.05)));
@@ -1422,8 +1466,14 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   float inEye = pplAA(eye);
   c *= 1.0 - 0.2 * pplAA(abs(pplEll(eq, vec2(0.0, 0.012), vec2(0.18, 0.1))) - 0.007) * step(0.02, eq.y);
   c = mix(c, mix(base, vec3(0.86, 0.84, 0.8), 0.85), inEye);
-  vec3 iris = blue ? vec3(0.16, 0.32, 0.5) : vec3(0.24, 0.13, 0.06);
-  vec2 ic = eq - vec2(-0.012, -0.002);
+  float ih = pplHash(vec2(st * 0.53 + 1.0, brow.g * 71.0 + brow.r * 13.0));
+  vec3 iris = blue ? (ih < 0.3 ? vec3(0.3, 0.36, 0.4) : vec3(0.16, 0.32, 0.5))
+    : ih < 0.1 ? vec3(0.17, 0.25, 0.12) : ih < 0.24 ? vec3(0.34, 0.21, 0.06) : ih < 0.55 ? vec3(0.1, 0.055, 0.03) : vec3(0.24, 0.13, 0.06);
+  // where they are looking: a new spot every couple of seconds, both eyes the same way
+  float tic = fract(sin(st * 0.117 + brow.r * 91.7 + brow.g * 47.3) * 43758.5453);
+  float look = floor((pplClock + tic * 7.0) / (1.3 + 1.6 * tic));
+  vec2 gaze = (vec2(pplHash(vec2(look, tic * 13.0)), pplHash(vec2(look + 5.0, tic * 29.0))) - 0.5) * vec2(0.046, 0.014);
+  vec2 ic = eq - vec2(-0.012 + gaze.x * sign(q.x), -0.002 + gaze.y);
   c = mix(c, iris, inEye * pplAA(length(ic) - 0.064));
   c = mix(c, iris * 0.55, inEye * pplAA(abs(length(ic) - 0.062) - 0.007));
   c = mix(c, vec3(0.02), inEye * pplAA(length(ic) - 0.03));
@@ -1431,6 +1481,12 @@ vec3 pplFace(vec3 base, vec3 rest, vec3 brow, float style) {
   float lid = abs(eye + 0.004) - (lashes ? 0.013 : 0.008);
   c = mix(c, vec3(0.05, 0.03, 0.03), pplAA(lid) * step(-0.014, eq.y) * 0.95);
   if (lashes) c = mix(c, vec3(0.04, 0.02, 0.02), pplAA(max(abs(eq.y - 0.036 - eq.x * 0.28) - 0.013, abs(eq.x - 0.17) - 0.03)) * 0.9);
+  // a blink: every few seconds the lid comes down for an eighth of a second
+  float wink = 3.0 + 3.5 * tic;
+  if (mod(pplClock + tic * wink, wink) > wink - 0.13) {
+    c = mix(c, base * 0.93, inEye);
+    c = mix(c, vec3(0.07, 0.04, 0.03), inEye * pplAA(abs(eq.y + 0.016) - 0.011));
+  }
   if (glasses) {
     vec2 gq = p - vec2(0.4, 0.085);
     float sd = pplBox(gq, vec2(0.22, 0.135), 0.05);
@@ -1515,6 +1571,7 @@ export function npcMaterial(): THREE.MeshStandardMaterial {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        pplClock = uNpcT;
         if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
         else if (vPaint.x > 2.5 && vPaint.x < 3.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
         else if (vPaint.x > 1.5 && vPaint.x < 2.5) diffuseColor.rgb = pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y);`
@@ -2406,6 +2463,16 @@ void pplPose(inout vec3 p, inout vec3 n) {
     p = vec3(0.0, 1.5, 0.0) + (p - vec3(0.0, 1.5, 0.0)) * (1.0 + 0.42 * kid) - vec3(0.0, 0.025 * kid, 0.0);
   }
   if (bi == 2 && iExtra.x < 0.001) {
+    // the whole head, hair and all: wider or narrower, longer or shorter (from the chin up, so it stays on its neck)
+    vec4 hv = pplFaceVar();
+    float up = smoothstep(1.5, 1.545, p.y);
+    float wide = fract(hv.x * 7.31 + hv.z * 3.17) * 2.0 - 1.0;
+    float long_ = fract(hv.y * 5.93 + hv.w * 2.71) * 2.0 - 1.0;
+    p.x *= 1.0 + 0.045 * wide * up;
+    p.z = ${HEAD_C[2]} + (p.z - ${HEAD_C[2]}) * (1.0 + 0.025 * wide * up);
+    p.y = mix(p.y, 1.53 + (p.y - 1.53) * (1.0 + 0.04 * long_), up);
+  }
+  if (bi == 2 && iExtra.x < 0.001) {
     // a thicker or slighter neck (its lower part: the skin that is not the face or an ear), and a wider or narrower jaw
     vec4 pa2, pc2;
     pplBody(pa2, pc2);
@@ -2422,13 +2489,14 @@ void pplPose(inout vec3 p, inout vec3 n) {
     float ff = clamp((iColB.z - 1.0) * 3.0, -0.4, 1.0);
     vec3 hq = (p - vec3(${HEAD_C.join(', ')})) / vec3(${HEAD_R.join(', ')});
     float lowJaw = 1.0 - smoothstep(-0.8, -0.15, hq.y);
+    float fem = pplOn(${OPT.torsoF}.0) ? 1.0 : 0.0;
     float cheekF = exp(-pow((hq.y + 0.3) / 0.3, 2.0));
     if (abs(hq.x) < 0.95) {
-      p.x *= 1.0 + (0.06 * fv.x + 0.05 * ff) * lowJaw + 0.06 * ff * cheekF;
+      p.x *= 1.0 + (0.07 * fv.x + 0.05 * ff - 0.05 * fem) * lowJaw + 0.06 * ff * cheekF;
       if (hq.z > 0.0) {
         p.z += (0.011 * fv.y + 0.004 * ff) * (1.0 - smoothstep(-0.9, -0.55, hq.y)) * min(hq.z * 2.0, 1.0);
         float nose = exp(-pow(hq.x / 0.22, 2.0) - pow((hq.y + 0.12) / 0.3, 2.0)) * smoothstep(0.55, 0.9, hq.z);
-        p.z += 0.007 * fv.z * nose;
+        p.z += (0.007 * fv.z - 0.0022 * fem) * nose;
         p.x *= 1.0 + 0.1 * fv.z * nose;
       }
       p.y -= 0.014 * ff * ff * (1.0 - smoothstep(-1.0, -0.7, hq.y));
@@ -2575,7 +2643,7 @@ export function crowdMaterial(): CrowdMaterial {
         vTat = pslot > 8.5 ? pplTat() : 0.0;`
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL + CROWD_FOLD_GLSL + (printAtlas ? CROWD_PRINT_GLSL : ''))
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uScreen;\nvarying float vCut;\nvarying float vFade;\nvarying vec3 vSkin;\nvarying vec3 vBot;\nvarying vec4 vHem;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vEmit;\n' + PEOPLE_GLSL + CROWD_FOLD_GLSL + (printAtlas ? CROWD_PRINT_GLSL : ''))
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -2589,11 +2657,15 @@ export function crowdMaterial(): CrowdMaterial {
         }
         else {
           bool bare = false;
-          if (vHem.z > 0.2 && vRest.z > 0.0 && vRest.y > 1.4) {
-            float nx = abs(vRest.x);
-            float ny = vHem.y;
-            bool open = vHem.z < 0.5 ? (nx < 0.078 && vRest.y > 1.457 - 0.04 * sqrt(1.0 - (nx / 0.078) * (nx / 0.078))) : vHem.z < 1.5 ? vRest.y > 1.455 - ny + nx * 1.1 : (nx < 0.07 && vRest.y > 1.455 - ny * sqrt(1.0 - (nx / 0.07) * (nx / 0.07)));
-            if (open) { diffuseColor.rgb = vSkin; bare = true; }
+          if (vHem.z > 0.2 && vRest.z > 0.0 && vRest.y > 1.37) {
+            // the neckline (crew, V or scoop), with a ribbed band sewn round it so it has an edge like a shirt's and not a hole's
+            float nx = abs(vRest.x), ny = vHem.y;
+            float nw = vHem.z < 0.5 ? 0.063 : vHem.z < 1.5 ? 0.064 : 0.07;
+            float nu = clamp(nx / nw, 0.0, 1.0);
+            float edge = vHem.z < 0.5 ? 1.464 - 0.036 * sqrt(1.0 - nu * nu) : vHem.z < 1.5 ? 1.455 - ny + nx * 1.1 : 1.46 - ny * sqrt(1.0 - nu * nu);
+            float over = vHem.z > 0.5 && vHem.z < 1.5 ? (vRest.y - edge) * 0.68 : nx < nw ? vRest.y - edge : -length(vec2(nx - nw, vRest.y - edge));
+            if (over > 0.0) { diffuseColor.rgb = vSkin * (1.0 - 0.16 * smoothstep(0.006, 0.0, over)); bare = true; }
+            else if (over > -0.012) { diffuseColor.rgb = vColor.rgb * (0.7 + 0.12 * step(-0.0095, over) * step(over, -0.0025)) + 0.028; bare = true; } // (lifted, so it shows on a black shirt too)
           }
           if (vHem.w > 0.99) {
             float ax = abs(vRest.x);
@@ -2609,6 +2681,7 @@ export function crowdMaterial(): CrowdMaterial {
             if (vFold.x < 2.5) diffuseColor.rgb *= 1.0 - 0.1 * exp(-(pow(abs(vRest.x) - 0.19, 2.0) + pow(vRest.y - 1.3, 2.0)) / 0.003);
             ${printAtlas ? 'diffuseColor.rgb *= 1.0 + 0.2 * pplWeave(vRest, vFold.x) * (1.0 - smoothstep(3.0, 8.0, length(vViewPosition)));' : ''}
           }
+          pplClock = uTime;
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
           else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
           else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = ${printAtlas ? 'pplPrintA(diffuseColor.rgb, vAlt, vRest, vPaint.y, vFold.w)' : 'pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y)'};
@@ -3012,6 +3085,7 @@ export class CrowdBatch {
     g.setAttribute('iExtra', extra);
     this.extra = extra;
     this.mesh = new THREE.InstancedMesh(g, crowdMaterial().mat, cap);
+    this.mesh.renderOrder = ABOVE_POOLS; // people stand on the ground, over the lamp glow (drawOrder.ts)
   }
   /** A look from crowdLook (12 floats). */
   setLook(k: number, look: ArrayLike<number>): void {

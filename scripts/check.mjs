@@ -23,8 +23,8 @@
 //
 // Options: --gpu (use this machine's GPU instead of software WebGL; faster, numbers differ slightly)
 //          --only=id1,id2 (just those views)
-//          --shard=i/n (just every n-th view starting at the i-th, 1-based; CI runs n of these side by side and
-//                       scripts/merge-check.mjs joins them. The size and first-load parts run in shard 1 only.)
+//          --shard=i/n (just the i-th of n shares of the views, 1-based, dealt so they take about as long as each other; CI runs
+//                       n of these side by side and scripts/merge-check.mjs joins them. The size and first-load parts run in shard 1 only.)
 //          --out=dir (write there instead of check-out/)
 //          --list (print the views this run would take, and stop)
 //          --reverse (take the views in the opposite order: the counts must come out the same)
@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { START_PROGRAM_LIMIT, startProgramsStep } from './startPrograms.mjs';
 import { callsAllowed, parseShard, realMapProblems, realMapTotal, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards, viewsFor } from './postcards-config.mjs';
 import { firstLoadProblems } from './true-size.mjs';
@@ -63,7 +64,11 @@ if (broken) {
   if (!v || !all.includes(v)) throw new Error(`--break=${broken}: no such view in a ${mode} run`);
   v.maxCalls = 1;
 }
-const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard);
+// The shards are dealt by how long each view takes (checks/view-seconds.json, written by scripts/view-seconds.mjs), so the
+// machines finish together. In a full run the first one also checks the whole world, about 260 s of work.
+const timesFile = path.join(ROOT, 'checks', 'view-seconds.json');
+const viewSeconds = fs.existsSync(timesFile) ? JSON.parse(fs.readFileSync(timesFile, 'utf8')).seconds : null;
+const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard, viewSeconds, mode === 'full' ? 260 : 0);
 // --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
 const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.
@@ -396,27 +401,35 @@ try {
           // taken to the shelter): this step is about the cars, so every try starts with a clean slate.
           g.wanted.clearAll();
           const cars = g.farCars.filter((f) => f.src.live && !f.hidden && !f.taken && Math.abs(f.x) < 12 && f.speed < 40);
-          // a car of the stream: it sits in one of the four through lanes
-          const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3));
-          if (!lanes.length) return null;
-          const f = lanes[Math.floor(r * lanes.length)];
-          // G takes the nearest car, so he stands beside this one where no other is nearer (a car can be alongside in the next lane)
-          const inward = f.x < 0 ? 1 : -1;
-          const nearest = (x) => {
+          // G takes the nearest car, so he stands beside one where no other is nearer (a car can be alongside in the next lane), and it takes
+          // anything he can board from where he stands before any car (a Deuce bus passing by), so no bus or other ride may be in reach there
+          const nearest = (f, x) => {
             const far = g.farCars.filter((o) => o !== f && o.src.live && !o.hidden && !o.taken).map((o) => Math.hypot(o.x - x, o.z - f.z));
             const full = g.world.trafficVehicles.filter((c) => !c.hijacked && !c.away).map((c) => Math.hypot(c.mesh.position.x - x, c.mesh.position.z - f.z));
             return Math.min(Infinity, ...far, ...full);
           };
-          const off = [2.6, -2.6, 1.6, -1.6].find((d) => nearest(f.x + inward * d) > Math.abs(d) + 0.3) ?? 1.6;
-          g.tp(f.x + inward * off, 0.3, f.z);
+          const v = g.catHolder.position.clone();
+          const ride = (x, z) => g.world.rideables.some((o) => !o.casual && (o.boardPoint(v), Math.hypot(v.x - x, v.y - 0.3, v.z - z) < o.boardRadius + 0.5));
+          const inward = (f) => (f.x < 0 ? 1 : -1);
+          const offset = (f) => [2.6, -2.6, 1.6, -1.6].find((d) => nearest(f, f.x + inward(f) * d) > Math.abs(d) + 0.3 && !ride(f.x + inward(f) * d, f.z));
+          // a car of the stream: it sits in one of the four through lanes
+          const lanes = cars.filter((f) => [3.1, 6.5].some((x) => Math.abs(Math.abs(f.x) - x) < 0.3) && offset(f) !== undefined);
+          if (!lanes.length) return null;
+          const f = lanes[Math.floor(r * lanes.length)];
+          const off = offset(f);
+          g.tp(f.x + inward(f) * off, 0.3, f.z);
           g.advance(0.02);
           window.__pick = f;
           // [G] in the same turn as the walk: the game's own key handler, with no frame in between, so a slow frame on a busy machine (the car
           // keeps moving in real time) cannot carry the car out of his reach before the press
           const down = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyG', key: 'g', bubbles: true }));
+          // (for the failure line only: what besides a car [G] can reach from here, which it takes first, and what the game said it did)
+          const inReach = g.world.rideables.filter((x) => (x.boardPoint(v), v.distanceTo(g.catHolder.position) < x.boardRadius)).map((x) => `${x.kind} ${x.id}`);
+          const banner = document.getElementById('toast-banner');
+          banner.textContent = '';
           down('keydown');
           down('keyup');
-          return { x: f.x, z: f.z, kind: f.kind };
+          return { x: f.x, z: f.z, kind: f.kind, inReach, said: banner.textContent };
         }, rnd());
         if (!pick) {
           lost.push(`#${k + 1}: no stream car to walk to`);
@@ -425,10 +438,12 @@ try {
         const res = await page.evaluate(() => {
           const g = window.__game;
           const car = g.driving.car;
-          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)] };
+          // (for the failure line only: how far the car had got from him, the wanted level, and where he is, so that a miss says which it was)
+          const me = g.driving.active && car ? car.mesh.position : g.catHolder.position;
+          return { active: !!g.driving.active, picked: !!car && car.far === window.__pick, taken: !!window.__pick.taken, kind: car?.kind ?? 'none', at: car && [+car.mesh.position.x.toFixed(1), +car.mesh.position.z.toFixed(0)], gap: +Math.hypot(window.__pick.x - me.x, window.__pick.z - me.z).toFixed(1), stars: g.wanted.stars, lou: [+me.x.toFixed(1), +me.z.toFixed(0)] };
         });
         if (res.active && res.picked && res.taken) taken++;
-        else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify(res)})`);
+        else lost.push(`#${k + 1}: a ${pick.kind} at ${pick.x.toFixed(1)}, ${pick.z.toFixed(0)} did not become a car Lou could take (${JSON.stringify({ ...res, inReach: pick.inReach, said: pick.said })})`);
         if (res.active) await page.keyboard.press('g');
         await page.evaluate(() => window.__game.advance(0.5));
       }
@@ -630,6 +645,12 @@ try {
     } catch (e) {
       failures.push(`the real-size map count crashed: ${e.message.split('\n')[0]}`);
     }
+  }
+
+  // ---------------------------------------------------------------- 8. the real-size map's start stays warmed (the second shard, or a whole run)
+  // Three loads of its own with a new game each (scripts/startPrograms.mjs): shader programs still built inside draws after "Ready" are counted.
+  if (!shard || shard.i === Math.min(2, shard.n)) {
+    await startProgramsStep(browser, url, { limit: START_PROGRAM_LIMIT, loadSeconds: Math.max(cfg.maxLoadSeconds, 300), failures });
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);
