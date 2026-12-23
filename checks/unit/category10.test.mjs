@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { solidsOf } from './lib/districts-headless.mjs';
+import { splitSolid } from '../../src/gameplay/carve.ts';
+import { CATEGORY_TEN } from '../../src/gameplay/insides.ts';
 import { CATEGORY10_DOOR as DOOR, HURRICANE_BAR as BAR, besideCategory10 } from '../../src/districts/heroCategory10Facts.ts';
 
 const at = { x: 105, z: -169 };
@@ -32,4 +34,17 @@ test('C3 nothing solid before the door or the bar, and the door is shut', async 
   for (const d of [1.2, 2, 3]) assert.ok(!hit(DOOR.x + DOOR.out[0] * d, DOOR.z + DOOR.out[1] * d), `clear ${d} m out`);
   assert.ok(hit(DOOR.x - DOOR.out[0] * 1.2, DOOR.z - DOOR.out[1] * 1.2), 'shut');
   for (const x of [BAR.x - 2, BAR.x, BAR.x + 2]) assert.ok(!hit(x, BAR.z - 1.5), `clear before the bar at ${x}`);
+});
+
+test('C4 the open door is a way in: no sliver of the Flamingo is left between the street and the hall', async () => {
+  const { builders } = await solidsOf(['heroFlamingo', 'insideCategory10']);
+  const left = [...builders.get('hero-flamingo').colliders].flatMap((c) => splitSolid(c, CATEGORY_TEN.rooms)?.out ?? [c]);
+  const solids = [...left, ...builders.get('inside-category10').colliders].filter((c) => c.topY > 0.3 && c.minY < 0.8);
+  const [ox, oz] = DOOR.out;
+  const R = 0.3;
+  for (const s of [-0.7, -0.35, 0, 0.35, 0.7]) for (let d = -3; d <= 3.4; d += 0.1) {
+    const [x, z] = [DOOR.x - ox * d - oz * s, DOOR.z - oz * d + ox * s];
+    const c = solids.find((q) => q.minX < x + R && q.maxX > x - R && q.minZ < z + R && q.maxZ > z - R);
+    assert.ok(!c, `something solid ${d.toFixed(1)} m in, ${s} m aside: ${JSON.stringify(c)}`);
+  }
 });

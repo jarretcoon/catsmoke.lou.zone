@@ -8,6 +8,7 @@
 
 import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
+import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
 import { makeTurn } from './turn.ts';
@@ -528,7 +529,31 @@ export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 
   [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
 ]);
 
+/** Boxes along the slanted corner wall of Category 10: a stair of thin ones from `s0` to `s1` metres along it, from `n0` to `n1` metres into the building. */
+const slantBoxes = (s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids'): OldRoom[] => {
+  const { x, z, out } = CATEGORY10_DOOR;
+  const boxes: OldRoom[] = [];
+  for (let s = s0; s < s1 - 0.01; s += step) {
+    // along the wall is (-out z, out x); a step's box reaches from its outer to its inner side at its own middle
+    const m = s + step / 2;
+    const [ax, bx] = [x - out[1] * s, x - out[1] * (s + step)];
+    const mid = z + out[0] * m;
+    boxes.push([ax, bx, mid + n0 / -out[1], mid + n1 / -out[1], y0, y1, ...(solids ? [solids] as const : [])] as OldRoom);
+  }
+  return boxes;
+};
+
+/** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
+export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [1.1, 33.4, -261.9, -228, -0.3, 5.7],
+  [9.3, 33.4, -277.2, -261.9, -0.3, 5.7],
+  ...slantBoxes(-2.8, 5.6, 0.55, 5, -0.3, 5.7, 0.7), // the corner behind the slanted wall
+  ...slantBoxes(-1.65, 1.65, -0.2, 0.2, 0.02, 2.98, 0.33), // the two shut leaves
+  ...slantBoxes(-1.65, 1.65, -1.6, 1.6, 0.02, 2.98, 0.33, 'solids'), // well into the hall, or slivers of the front stand in the way
+]);
+
 export const INSIDES: readonly InsideRow[] = [
+  CATEGORY_TEN,
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,

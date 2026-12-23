@@ -298,6 +298,18 @@ export const CATALOGS: Record<string, ShopCatalog> = {
       item('cowboy-hat', 'Merch', 'Rhinestone Cowboy Hat', 'Wearable • +2 Swag', 48, { wear: 'cowboy-hat' }),
     ],
   },
+  'category10-store': {
+    title: 'Category 10 Store',
+    sub: 'Hats • Tees • Lucky picks',
+    greeting: 'Hat first. Then we talk.',
+    bye: 'Y’all come back',
+    items: [
+      item('cowboy-hat', 'Merch', 'Rhinestone Cowboy Hat', 'Wearable • +2 Swag', 48, { wear: 'cowboy-hat' }),
+      item('c10-tee', 'Merch', 'Hurricane Hall Tee', 'Navy, soft, a storm on the back. Lou sleeps on it. Collectible.', 32, { collect: true, degen: [8, 'Outlaw'] }),
+      item('c10-pick', 'Merch', 'Lucky Guitar Pick', 'Off the stage floor, or so they say. Collectible.', 6, { collect: true, degen: [5, 'Souvenir Hoarder'] }),
+      item('c10-koozie', 'Merch', 'Can Cooler', 'Fits a can. Fits a paw. Collectible.', 9, { collect: true, degen: [5, 'Souvenir Hoarder'] }),
+    ],
+  },
   'icebar': {
     title: 'ICEBAR • minus5°',
     sub: 'A bar made of ice. Parkas included.',
