@@ -48,6 +48,7 @@ import { moveCat, NearSolids } from './catPhysics';
 import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
+import { warmScreen } from './warmScreen';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
 import { pedals, steerKeys } from './driveModel';
@@ -3400,6 +3401,7 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
+if (deviceClass() === 'desktop') void warmScreen(intro);
 if (isRealMap(location.search) && deviceClass() === 'desktop') warmFonts(); // (the signs of the new map are lettered while Lou drives)
 const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });

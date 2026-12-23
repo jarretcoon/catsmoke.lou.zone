@@ -2137,6 +2137,17 @@ html[data-hand="left"] .title-touch .hand-l {
 .intro[hidden] {
   display: none;
 }
+/* Drawn once behind the title card, all but invisible, so nothing has to be prepared when it is really shown (src/warmScreen.ts). */
+.intro.is-warming,
+.game-root.is-title.is-warming :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-context) {
+  visibility: visible;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.intro.is-warming,
+.intro.is-warming .intro-panel {
+  animation: none;
+}
 @keyframes intro-fade {
   from {
     opacity: 0;

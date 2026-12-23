@@ -66,6 +66,7 @@ const PANELS: Panel[] = [
 export class IntroComic {
   private readonly root: HTMLElement;
   private index = 0;
+  private warming = false;
   private resolveDone: (() => void) | null = null;
   private readonly onKey = (e: KeyboardEvent) => {
     if (e.code === 'Escape') this.finish();
@@ -87,7 +88,32 @@ export class IntroComic {
     });
   }
 
+  /**
+   * Draws every page once, all but invisible, while the title card is up. The browser prepares big emoji and slanted boxes the first
+   * time it draws them, and that stopped the game for 0.15 s right after New Game.
+   */
+  async warm(): Promise<void> {
+    this.warming = true;
+    this.root.classList.add('is-warming');
+    this.root.inert = true;
+    this.root.hidden = false;
+    for (let i = 0; i < PANELS.length && this.warming; i++) {
+      this.index = i;
+      this.render();
+      await new Promise((r) => setTimeout(r, 90));
+    }
+    if (this.warming) this.root.hidden = true;
+    this.endWarm();
+  }
+
+  private endWarm(): void {
+    this.warming = false;
+    this.root.classList.remove('is-warming');
+    this.root.inert = false;
+  }
+
   play(): Promise<void> {
+    this.endWarm();
     this.index = 0;
     this.root.hidden = false;
     this.render();
