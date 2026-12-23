@@ -28,6 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
@@ -170,7 +171,7 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
   welding?: Generator<void, void, void>;
@@ -178,6 +179,9 @@ interface Prep {
   batching?: ReturnType<typeof FarBatch.build>;
   far?: FarBatch | null;
   queue: THREE.Texture[];
+  /** The depth shaders it was the first to need, and the programs still to be asked about (firstUse.ts). */
+  shadows?: THREE.Material[];
+  use?: ReturnType<typeof programsOf>;
   /** Set by `abort`: a compile that comes back later finds nobody waiting. */
   cancelled: boolean;
   linked: boolean;
@@ -320,6 +324,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     }
     if (p.phase === 'compile') {
       startCompile(b, p);
+      p.phase = 'shadows';
+      return false;
+    }
+    if (p.phase === 'shadows') {
+      p.shadows = withRandom(draw, () => shadowPrograms(g.renderer, o.scene, g.camera, [b.mount, ...b.worldObjects]));
       p.phase = 'linking';
       if (!p.linked) return 'wait';
     }
@@ -333,9 +342,19 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         prep.waits++;
         return 'wait';
       }
-      p.phase = 'ready';
+      p.phase = 'use';
+      p.use = programsOf(g.renderer, [b.mount, ...b.worldObjects], p.shadows);
       p.row.linkWaitMs = realNow() - p.startedAt;
       prep.districts++;
+    }
+    if (p.phase === 'use') {
+      // one a step: each can hold the page until the GPU process has caught up
+      const list = p.use ?? [];
+      const at = list.findIndex((x) => x.isReady());
+      if (at >= 0) useOnce(list.splice(at, 1)[0]);
+      else if (list.length && realNow() - p.startedAt <= LINK_TIMEOUT_MS) return 'wait'; // a depth shader still linking
+      else p.phase = 'ready';
+      if (p.phase === 'use') return false;
     }
     return true;
   };
