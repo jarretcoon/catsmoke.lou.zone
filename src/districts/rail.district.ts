@@ -424,6 +424,8 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
     t,
     train: new Train(t.calls.map((c) => c.s), t.round, [PLATFORM_HALF + 1.2, t.track.length - PLATFORM_HALF - 1.2], i, 6 + i * 3),
     open: 0,
+    /** Where along the track it was drawn last: Lou at the controls moves it between two frames of this district. */
+    drawn: NaN,
     ridden: false,
   }));
   const many = run.length * CAR.count;
@@ -468,6 +470,7 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
   };
   const place = (k: number): void => {
     const r = run[k];
+    r.drawn = r.train.s;
     const { track } = r.t;
     const at = r.train.open;
     const side = at >= 0 ? r.t.calls[at].side : 0;
@@ -555,11 +558,11 @@ function* trains(b: DistrictBuilder, line: RailLine): Generator<string, void, vo
       }
     }
     run.forEach((r, k) => {
-      const [s, o] = [r.train.s, r.open];
+      const o = r.open;
       r.train.step(dt);
       const want = r.train.open >= 0 && (r.train.driven || r.train.dwell > 1.6) ? 1 : 0;
       r.open += Math.max(-dt / 0.9, Math.min(dt / 0.9, want - r.open));
-      if (s !== r.train.s || o !== r.open) place(k);
+      if (r.drawn !== r.train.s || o !== r.open) place(k);
     });
   });
 

@@ -106,6 +106,14 @@ export class DegenScore {
   }
 }
 
+/** Paints a light's shape with how strong it is at each point (0 to 1 and a bit), for an additive material with vertex colours. */
+function fade(g: THREE.BufferGeometry, at: (x: number, y: number, z: number) => number): void {
+  const p = g.getAttribute('position');
+  const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.fill(at(p.getX(i), p.getY(i), p.getZ(i)), i * 3, i * 3 + 3);
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+}
+
 // ============================================================ Wanted level: Clark County Animal Control → Metro → helicopter
 interface ChaseVehicle {
   group: THREE.Group;
@@ -343,6 +351,12 @@ export class WantedSystem {
         beam.lookAt(cat.x, cat.y, cat.z);
         beam.scale.set(1, 1, len);
       }
+      const pool = this.heli.getObjectByName('pool');
+      if (pool) {
+        this.heli.updateMatrixWorld();
+        pool.position.copy(this.heli.worldToLocal(this.tmp.set(cat.x, cat.y + 0.06, cat.z)));
+        pool.quaternion.copy(this.heli.quaternion).invert(); // flat on the ground, however the helicopter hangs
+      }
       // a search light shows against the dark: a clear cone at night, a trace of one by day (it was a beige slab across the road at noon)
       if (this.beamMat) this.beamMat.opacity = opts.indoors || inCloud ? 0.04 * (0.3 + 0.7 * opts.dark) : 0.012 + 0.15 * opts.dark;
     }
@@ -423,13 +437,22 @@ export class WantedSystem {
     this.heliRotor = mesh(new THREE.BoxGeometry(11, 0.06, 0.35), mat(0x111111, 0.5), 0, 1.6, 0);
     g.add(this.heliRotor);
     g.add(mesh(new THREE.SphereGeometry(0.25, 8, 6), basic(0xff2020), 0, 1.4, -6.7));
-    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending });
-    const beamGeo = new THREE.ConeGeometry(4, 1, 20, 1, true);
+    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, fog: false });
+    // the shaft: seen near the lamp and gone before it is down where the camera is (it was a pale disc over half the picture, with a hard edge)
+    const beamGeo = new THREE.ConeGeometry(4, 1, 28, 8, true);
     beamGeo.rotateX(-Math.PI / 2);
     beamGeo.translate(0, 0, 0.5);
+    fade(beamGeo, (_x, _y, z) => Math.max(0, 1 - z / 0.86) ** 1.4);
     const beam = new THREE.Mesh(beamGeo, this.beamMat);
     beam.name = 'beam';
     g.add(beam);
+    // and the pool it throws on the ground round him, soft at its edge
+    const poolGeo = new THREE.RingGeometry(0, 5.2, 36, 6);
+    poolGeo.rotateX(-Math.PI / 2);
+    fade(poolGeo, (x, _y, z) => { const d = Math.min(1, Math.hypot(x, z) / 5.2); return 1.5 * (1 - d * d) ** 2; });
+    const pool = new THREE.Mesh(poolGeo, this.beamMat);
+    pool.name = 'pool';
+    g.add(pool);
     g.position.set(cat.x + 40, 42, cat.z + 40);
     this.scene.add(g);
     this.heli = g;

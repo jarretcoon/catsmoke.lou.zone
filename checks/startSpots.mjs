@@ -6,6 +6,9 @@ import { createWater } from '../src/realMap/water.ts';
 /** Half the footprint of the largest start car, parked north-south, and how far the camera stands behind him. */
 const CAR = [1.15, 2.9];
 const CAMERA = 5;
+/** Farther than this from him [G] does not take the car; and this much road it needs in front of it (it faces north) to get going. */
+const REACH = 5.6;
+const RUN_UP = 9;
 
 /** (x, z) seen from Lou: metres ahead of him and metres to his side. */
 const seen = (p, x, z) => {
@@ -19,6 +22,7 @@ export function layout(p) {
   const wrong = [];
   const near = [Math.max(0, Math.abs(p.car[0] - p.lou[0]) - CAR[0]), Math.max(0, Math.abs(p.car[1] - p.lou[1]) - CAR[1])];
   if (Math.hypot(...near) < 0.9) wrong.push('the car stands on him');
+  if (Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]) > REACH) wrong.push('the car is out of his reach');
   for (let a = -CAR[0]; a <= CAR[0]; a += CAR[0] / 2) {
     for (let b = -CAR[1]; b <= CAR[1]; b += CAR[1] / 4) {
       const [ahead, side] = seen(p, p.car[0] + a, p.car[1] + b);
@@ -37,6 +41,7 @@ export function stands(p, solids) {
   for (const s of solids) {
     if (low(s) && gap(s, ...p.lou) < 0.8) wrong.push('he stands on or against something solid');
     if (low(s) && s[0] < p.car[0] + CAR[0] && s[1] > p.car[0] - CAR[0] && s[2] < p.car[1] + CAR[1] && s[3] > p.car[1] - CAR[1]) wrong.push('the car stands in something solid');
+    else if (low(s) && s[0] < p.car[0] + CAR[0] && s[1] > p.car[0] - CAR[0] && s[2] < p.car[1] && s[3] > p.car[1] - CAR[1] - RUN_UP) wrong.push('the car cannot drive off');
     // the camera: 4.2 m behind him, a good metre up
     for (let d = 0.8; d <= CAMERA; d += 0.4) if (s[5] > 0.6 && s[4] < 2.4 && gap(s, p.lou[0] - Math.sin(p.face) * d, p.lou[1] - Math.cos(p.face) * d) < 0.5) wrong.push('something solid is where the camera stands');
   }

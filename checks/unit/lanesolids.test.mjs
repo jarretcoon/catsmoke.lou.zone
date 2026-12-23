@@ -8,7 +8,7 @@ import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
-import { before, doorsOf, streets } from './lib/ways-to-doors.mjs';
+import { before, doorsOf, inTheWay, streets } from './lib/ways-to-doors.mjs';
 
 const EDGE = 2300;
 /** The cars lane's own line: half a car and a post (stripRoads.district.ts LANE_CLEAR). Walls are cut further back, to the lane's edge. */
@@ -133,9 +133,12 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
   const lanes = streets(EDGE);
   /**
    * The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. Vanderpump's door is behind
-   * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing.
+   * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing. The Flamingo Road footbridge lands before
+   * Spanish Steps: the way round the foot of its stairs is held below.
    */
-  const known = new Set(['Sugar Factory', 'inside-vanderpump']);
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps']);
+  const round = [[-40.6, -35], [-47, -35], [-69.4, -38.7]];
+  for (let i = 0; i + 1 < round.length; i++) assert.deepEqual(inTheWay(got, round[i], round[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way round the footbridge to Spanish Steps');
   const shut = [];
   const say = ([id, c]) => `${id} at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)}`;
   for (const d of doors) {

@@ -14,6 +14,8 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const args = process.argv.slice(2);
 const wanted = args.filter((a) => !a.startsWith('--'));
 const shots = args.find((a) => a.startsWith('--shots='))?.slice(8);
+/** --keep=x0,x1,z0,z1: ground to stay off besides (the way to a footbridge's stairs, checks/unit/bridge-clear.test.mjs). */
+const keep = args.find((a) => a.startsWith('--keep='))?.slice(7).split(',').map(Number);
 const server = http.createServer((req, res) => {
   const p = path.join(SITE, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   const file = p.startsWith(SITE) && fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(SITE, 'index.html');
@@ -27,7 +29,7 @@ const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : '
 /** The nearest spot within 45 m where everything is right: the car straight to one side of him (or a little back, when he faces along the street). */
 function find(p, solids) {
   const beside = [];
-  for (let x = -7; x <= 7; x += 0.5) for (let z = -8; z <= 8; z += 0.5) if (Math.hypot(x, z) > 4.05 && Math.hypot(x, z) < 8.5 && !layout({ lou: [0, 0], car: [x, z], face: p.face }).length) beside.push([x, z]);
+  for (let x = -7; x <= 7; x += 0.5) for (let z = -8; z <= 8; z += 0.5) if (Math.hypot(x, z) > 4.05 && Math.hypot(x, z) < 5.6 && !layout({ lou: [0, 0], car: [x, z], face: p.face }).length) beside.push([x, z]);
   beside.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
   const spots = [];
   for (let x = -12; x <= 12; x += 0.5) for (let z = -45; z <= 45; z += 0.5) spots.push([x, z]);
@@ -65,6 +67,7 @@ try {
     };
     await at(p);
     const solids = await page.evaluate(([x, z]) => window.__game.world.colliders.filter((c) => c.maxX > x - 26 && c.minX < x + 26 && c.maxZ > z - 58 && c.minZ < z + 58 && c.minY < 3 && c.topY > 0.35).map((c) => [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY]), p.lou);
+    if (keep) solids.push([...keep, 0, 1]);
     const wrong = [...layout(p), ...stands(p, solids), ...offRoad(p), ...dry(p)];
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
