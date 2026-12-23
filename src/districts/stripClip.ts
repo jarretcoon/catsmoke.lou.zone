@@ -3,6 +3,8 @@
 import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
 import { allAtOnce } from '../world/steps.ts';
+import { ontoSidewalks } from '../world/resortFronts.ts';
+import type { CrowdWalk } from '../world/resortFronts.ts';
 
 export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m === 'corner' || m.startsWith('road/');
 
@@ -39,6 +41,21 @@ export function roadGrid(d: District, take: (material: string) => boolean): (x: 
     }
     return false;
   };
+}
+
+/** The walks of a district moved back onto its drawn sidewalks where the road is wider than their own way (resortFronts.ts), a few a step.
+ *  `drawn` is district-local, the walks are in world metres round (cx, cz). */
+export function* onSidewalkSteps(walks: readonly CrowdWalk[], drawn: District, cx: number, cz: number): Generator<string, CrowdWalk[], void> {
+  const asphalt = roadGrid(drawn, carriageway);
+  yield 'walks: road';
+  const sidewalk = roadGrid(drawn, (m) => m === 'sidewalk');
+  yield 'walks: sidewalk';
+  const out: CrowdWalk[] = [];
+  for (let i = 0; i < walks.length; i += 24) {
+    out.push(...ontoSidewalks(walks.slice(i, i + 24), (x, z) => asphalt(x - cx, z - cz), (x, z) => sidewalk(x - cx, z - cz)));
+    yield 'walks: moved';
+  }
+  return out;
 }
 
 /** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */

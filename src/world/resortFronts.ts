@@ -357,6 +357,60 @@ export function* steerSteps(walks: readonly CrowdWalk[], solids: readonly Solid[
   return out;
 }
 
+/** How far a walk is moved sideways to find its sidewalk again (m), and the shortest stretch on asphalt worth it: less is a driveway crossed. */
+const WIDEN_M = 6;
+const STRAY_M = 1.5;
+
+/**
+ * Back onto the sidewalk where the road widens. A way's walk is a line beside that way; where the next carriageway or a turn pocket is wider,
+ * its asphalt covers that line and the drawn sidewalk runs farther out, so people walked along in the road for twenty metres. Each such
+ * point moves straight sideways to the nearest spot with sidewalk under it; where there is none within reach (a driveway, a mouth) it
+ * stays. `asphalt` and `sidewalk` say what is drawn at a point, in world metres. Before `offLanes`.
+ */
+export function ontoSidewalks(walks: readonly CrowdWalk[], asphalt: (x: number, z: number) => boolean, sidewalk: (x: number, z: number) => boolean): CrowdWalk[] {
+  return walks.map((w) => {
+    if (w.kind !== 'sidewalk') return w;
+    const at: { x: number; z: number; nx: number; nz: number; corner: boolean; to: number }[] = [];
+    for (let i = 0; i + 3 < w.points.length; i += 2) {
+      const [x0, z0, x1, z1] = w.points.slice(i, i + 4);
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.01) continue;
+      const steps = Math.max(1, Math.ceil(len));
+      for (let k = at.length ? 1 : 0; k <= steps; k++) at.push({ x: x0 + ((x1 - x0) * k) / steps, z: z0 + ((z1 - z0) * k) / steps, nx: -(z1 - z0) / len, nz: (x1 - x0) / len, corner: k === 0 || k === steps, to: 0 });
+    }
+    let moved = false;
+    for (const p of at) {
+      if (!asphalt(p.x, p.z) || sidewalk(p.x, p.z)) continue;
+      for (let d = 0.5; d <= WIDEN_M && !p.to; d += 0.5)
+        for (const s of [d, -d]) {
+          // and half a metre more: on the walk, not on its edge
+          const more = s + Math.sign(s) * 0.5;
+          if (sidewalk(p.x + p.nx * s, p.z + p.nz * s) && sidewalk(p.x + p.nx * more, p.z + p.nz * more)) {
+            p.to = more;
+            break;
+          }
+        }
+    }
+    // a single point aside is the edge of a mouth, not a walk that lost its sidewalk
+    for (let i = 0; i < at.length; ) {
+      let j = i;
+      while (j < at.length && at[j].to) j++;
+      if (j > i) {
+        const [a, b] = [at[i], at[j - 1]];
+        if (Math.hypot(b.x - a.x, b.z - a.z) < STRAY_M) for (let k = i; k < j; k++) at[k].to = 0;
+        else moved = true;
+      }
+      i = Math.max(j, i + 1);
+    }
+    if (!moved) return w;
+    const points: number[] = [];
+    at.forEach((p, i) => {
+      if (p.corner || p.to || at[i - 1]?.to || at[i + 1]?.to) points.push(round3(p.x + p.nx * p.to), round3(p.z + p.nz * p.to));
+    });
+    return { ...w, points };
+  });
+}
+
 /** The steps a walk is looked at for traffic (m), and the shortest piece worth keeping. */
 const LOOK_M = 0.5;
 const KEEP_M = 3;

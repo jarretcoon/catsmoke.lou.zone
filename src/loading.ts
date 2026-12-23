@@ -3,6 +3,8 @@ import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACO
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { markStage } from './fatal';
 import { sceneTextures, uploadTextures } from './startWarm';
+import { programsOf, shadowPrograms, useOnce } from './streaming/firstUse';
+import { counterRandom, withRandom } from './streaming/isolation';
 import { EMBER_LIGHT, type OpeningPose, type ProgramKeys } from './tier';
 import type { BuildStep } from './vegasWorld';
 
@@ -429,6 +431,14 @@ export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
     if (wholeStart) {
       await uploadTextures(renderer, sceneTextures(scene), stageGap);
       performance.mark('strip-textures-ready');
+      // and the shadows' shaders, and each shader's first use, which a district loaded later gets from the district host (streaming/firstUse.ts)
+      const depth = withRandom(counterRandom(0x5d17), () => shadowPrograms(renderer, scene, camera, [scene]));
+      const list = programsOf(renderer, [scene], depth);
+      for (let until = performance.now() + 20000; list.length && performance.now() < until; ) {
+        for (let i = list.length - 1; i >= 0; i--) if (list[i].isReady()) useOnce(list.splice(i, 1)[0]);
+        await sleep(list.length ? 16 : 0);
+      }
+      performance.mark('strip-shaders-used');
     }
     worldWarmDone();
   });

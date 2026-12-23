@@ -31,7 +31,7 @@ import { adopt } from './s1Welcome.ts';
 import { register as registerS1, S1_Z } from './s1Boulevard.district.ts';
 import { boundsOf, BRIDGE_SETS, bridgeKeepOut, DECK_TOP, frameOf, plantBridges } from './stripBridges.ts';
 import type { BridgeSet } from './stripBridges.ts';
-import { clipSteps, curbSpots, roadGrid } from './stripClip.ts';
+import { clipSteps, curbSpots, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
 import { movePosts, nearestSpot } from './verge.ts';
@@ -243,7 +243,8 @@ function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared:
     .filter(({ points: [x, z] }) => x >= tile.x0 && x < tile.x1 && z >= tile.z0 && z < tile.z1);
   const over = crossingWalks(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, (x, z) => R.y(x, z) + CURB_H);
   yield 'walks over';
-  const steered = yield* steerSteps([...life.walkways, ...over], solids, life.lanes);
+  const beside = yield* onSidewalkSteps(life.walkways, drawn, cx, cz);
+  const steered = yield* steerSteps([...beside, ...over], solids, life.lanes);
   yield 'walks steered';
   const walkways = offLanes(steered, life.lanes, crossings);
   yield 'walks';

@@ -241,3 +241,24 @@ test('the way is clear, the columns stand free, and every platform can be walked
   }
   assert.deepEqual(bad, []);
 });
+
+test('asking whether the doors are open does not run the train ahead; reading why not does, once', async () => {
+  const out = await solidsOf(['rail']);
+  const rails = [...out.builders].filter(([id]) => id.endsWith('-trains')).flatMap(([, b]) => b.rideables);
+  assert.ok(rails.length > 4);
+  const { eta } = Train.prototype;
+  let asked = 0;
+  Train.prototype.eta = function (stop) {
+    asked++;
+    return eta.call(this, stop);
+  };
+  try {
+    const shut = rails.map((r) => r.canBoard()).filter((c) => !c.ok);
+    assert.ok(shut.length);
+    assert.equal(asked, 0);
+    for (const c of [...shut, ...shut]) assert.match(c.reason, /is here in \d+ seconds/);
+    assert.ok(asked <= shut.length, `${asked} times for ${shut.length} platforms`);
+  } finally {
+    Train.prototype.eta = eta;
+  }
+});

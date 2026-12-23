@@ -28,6 +28,7 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
@@ -112,6 +113,10 @@ export interface PrepStats {
   longestCompileSyncMs: number;
   /** Updates a district spent waiting for the GPU to link its shaders. */
   waits: number;
+  /** Steps a finished shader waited for the GPU's queue to be empty, steps a depth shader was still linking, and questions about the queue that got no answer (firstUse.ts). */
+  queueWaits: number;
+  shadowWaits: number;
+  queueGaveUp: number;
   /** Compiles that gave up waiting (a driver that never says ready) and carried on. */
   timeouts: number;
   /** Compiles that threw (reported to the console, the district carries on). */
@@ -170,7 +175,7 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
   welding?: Generator<void, void, void>;
@@ -178,6 +183,10 @@ interface Prep {
   batching?: ReturnType<typeof FarBatch.build>;
   far?: FarBatch | null;
   queue: THREE.Texture[];
+  /** The depth shaders it was the first to need, and the programs still to be asked about (firstUse.ts). */
+  shadows?: THREE.Material[];
+  use?: ReturnType<typeof programsOf>;
+  gpuQueue?: GpuQueue;
   /** Set by `abort`: a compile that comes back later finds nobody waiting. */
   cancelled: boolean;
   linked: boolean;
@@ -205,7 +214,7 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 const LOG_ROWS = 256;
 const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, longestStepMs: 0, longestStep: '', textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
-const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, queueWaits: 0, shadowWaits: 0, queueGaveUp: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
@@ -320,6 +329,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     }
     if (p.phase === 'compile') {
       startCompile(b, p);
+      p.phase = 'shadows';
+      return false;
+    }
+    if (p.phase === 'shadows') {
+      p.shadows = withRandom(draw, () => shadowPrograms(g.renderer, o.scene, g.camera, [b.mount, ...b.worldObjects]));
       p.phase = 'linking';
       if (!p.linked) return 'wait';
     }
@@ -333,9 +347,32 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         prep.waits++;
         return 'wait';
       }
-      p.phase = 'ready';
+      p.phase = 'use';
+      p.use = programsOf(g.renderer, [b.mount, ...b.worldObjects], p.shadows);
+      p.gpuQueue = new GpuQueue(g.renderer);
       p.row.linkWaitMs = realNow() - p.startedAt;
       prep.districts++;
+    }
+    if (p.phase === 'use') {
+      // one a step, and none while the GPU has work queued: the question would hold the page until that is done
+      const list = p.use ?? [];
+      const late = realNow() - p.startedAt > LINK_TIMEOUT_MS;
+      const at = list.findIndex((x) => x.isReady());
+      if (at >= 0 && !late) {
+        if (!p.gpuQueue!.done()) {
+          prep.queueWaits++;
+          return 'wait';
+        }
+        useOnce(list.splice(at, 1)[0]);
+      } else if (list.length && !late) {
+        prep.shadowWaits++; // a depth shader still linking
+        return 'wait';
+      } else {
+        prep.queueGaveUp += p.gpuQueue!.gaveUp;
+        p.gpuQueue!.drop();
+        p.phase = 'ready';
+      }
+      if (p.phase === 'use') return false;
     }
     return true;
   };
@@ -346,6 +383,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const free = (b: DistrictBuilder): void => {
     const p = preps.get(b);
     if (p) p.cancelled = true;
+    p?.gpuQueue?.drop();
     preps.delete(b);
     const far = batched.get(b);
     if (far) farBatches.delete(far);

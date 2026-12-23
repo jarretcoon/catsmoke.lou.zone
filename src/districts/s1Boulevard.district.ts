@@ -21,7 +21,7 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
-import { clipAcross, clipSteps, roadGrid } from './stripClip.ts';
+import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { frontageOf, splitCartPaths } from './s1Frontage.ts';
@@ -256,7 +256,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const life = lifeOf(index, data.roads);
   yield 'paths';
   const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
-  plantLife(b, { walkways: life.walkways, traffic });
+  const beside = yield* onSidewalkSteps(life.walkways, generated, cx0, cz0);
+  plantLife(b, { walkways: offLanes(beside, life.lanes), traffic }); // (moved, so looked at again)
   yield 'life';
 
   if (hasSign) {
