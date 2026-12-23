@@ -52,6 +52,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-flamingo": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-linq": {
       "shops": 28,
       "games": 0,
@@ -392,6 +409,23 @@
       "dead": 0,
       "vertices": 75866
     },
+    "inside-category10": {
+      "shops": 2,
+      "games": 0,
+      "seats": 16,
+      "stools": 14,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 2,
+      "water": 0,
+      "people": 7,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 16,
+      "dead": 0,
+      "vertices": 63620
+    },
     "inside-circus": {
       "shops": 17,
       "games": 49,
@@ -512,10 +546,10 @@
       "vertices": 281471
     },
     "inside-fontainebleau": {
-      "shops": 5,
-      "games": 12,
-      "seats": 4,
-      "stools": 29,
+      "shops": 6,
+      "games": 16,
+      "seats": 25,
+      "stools": 56,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -524,9 +558,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 54,
+      "usable": 91,
       "dead": 0,
-      "vertices": 63739
+      "vertices": 121476
     },
     "inside-forum-shops": {
       "shops": 28,
@@ -733,21 +767,21 @@
       "vertices": 9788
     },
     "inside-luxor": {
-      "shops": 8,
-      "games": 13,
-      "seats": 0,
-      "stools": 37,
+      "shops": 18,
+      "games": 131,
+      "seats": 22,
+      "stools": 480,
       "rides": 8,
       "restaurants": 0,
-      "cigarettes": 3,
+      "cigarettes": 5,
       "water": 0,
       "people": 3,
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 82,
+      "usable": 1069,
       "dead": 0,
-      "vertices": 41108
+      "vertices": 569279
     },
     "inside-mandalay": {
       "shops": 16,
@@ -1056,21 +1090,21 @@
       "vertices": 125650
     },
     "inside-ti": {
-      "shops": 3,
+      "shops": 5,
       "games": 11,
-      "seats": 2,
+      "seats": 3,
       "stools": 22,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
-      "people": 1,
+      "people": 3,
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 46,
+      "usable": 47,
       "dead": 0,
-      "vertices": 57215
+      "vertices": 88142
     },
     "inside-vanderpump": {
       "shops": 6,

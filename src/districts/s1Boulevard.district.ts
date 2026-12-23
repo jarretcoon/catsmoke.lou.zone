@@ -20,6 +20,7 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
+import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
@@ -272,6 +273,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin: { x: (S1_X[0] + S1_X[1]) / 2, z: (z0 + z1) / 2 },
       version: 1,
       ground: true,
+      near: ROADS_NEAR,
       estimate: { vertices: 25000, geometryMB: 2, canvasMB: 1 },
       build: function* (b) {
         yield* buildBoulevard(b, i, data, road);

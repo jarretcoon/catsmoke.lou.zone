@@ -101,11 +101,11 @@ export class Fitout {
   }
 
   /** A counter or shop in the wall that answers F, `w` wide, looking out along `rot`. */
-  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number): void {
+  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number, show?: (k: Kit, x: number, z: number, i: number) => void): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     const out = 1.2;
     this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, 0, z + Math.cos(rot) * out), radius: 2.1, label, hint });
-    this.draws.push((k, _ppl, sheet) => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales));
+    this.draws.push((k, _ppl, sheet) => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show));
   }
 
   /**

@@ -8,8 +8,10 @@
 
 import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
+import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
+import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 
@@ -110,14 +112,19 @@ export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to
 ]);
 
 /**
- * Luxor: the old atrium stands inside the true pyramid behind its east face, on the entrance's own line. The old pyramid is steeper than the true one, so it
- * stays inside it at every height; the rooms are its floors, each as wide as the old pyramid is at the floor's top. The way in runs from the middle doors
- * under the sphinx (x -171) through the link building to the old tunnel.
+ * Luxor: the whole pyramid (luxorAtrium.ts): the floors under the galleries, then two galleries at a time, each room as wide as the lower one is at the doors of
+ * its hotel rooms, so all of it is well inside the glass. The way in runs from the middle doors under the sphinx (x -171) through the link building.
  */
+const LX = LUXOR_ATRIUM;
 export const LUXOR = row('inside-luxor', makeTurn({ from: [-78, 1724 / 3], to: [-218.5, 2156] }), [
-  ...[[-0.3, 6, 23.06], [6, 9, 20.59], [9, 12, 18.12], [12, 15, 15.65], [15, 18, 13.18], [18, 21, 10.71], [21, 24, 8.24], [24, 28, 4.94]].map(([y0, y1, r]): OldRoom => [-78 - r, -78 + r, 1724 / 3 - r, 1724 / 3 + r, y0, y1]),
-  [-56.6, -45.7, 1724 / 3 - 3.4, 1724 / 3 + 3.4, -0.3, 4.95], // the old tunnel
-  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // the way in (insideLuxor.district.ts)
+  [LX.x - LX.half, LX.x + LX.half, LX.z - LX.half, LX.z + LX.half, -0.3, LX.first - 0.4],
+  ...Array.from({ length: LX.floors / 2 }, (_, i): OldRoom => {
+    const y = LX.first + i * 2 * LX.step;
+    const r = LX.railing(y) + 2.5;
+    return [LX.x - r, LX.x + r, LX.z - r, LX.z + r, y - 0.4, y + 2 * LX.step - 0.4];
+  }),
+  [LX.x + LX.half - 0.1, -45.7, LX.z - 3.4, LX.z + 3.4, -0.3, 4.95], // the way in, under the first rooms
+  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // and through the link building (insideLuxor.district.ts)
   [-31, -30.2, 1724 / 3 - 3.1, 1724 / 3 + 3.1, 0.02, 4.4], // its doorway
 ]);
 
@@ -300,6 +307,9 @@ export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -
   [29.95, 46.1, -792.1, -737.9, -0.3, 12.9],
   [12.8, 30, -769, -761, -0.3, 6.3],
   [24, 30, -788.4, -782.6, -0.3, 5.3],
+  [21.4, 29.9, -761, -737.3, -0.3, 6.3], // to the tall room with the Bleau Bar and the south lobby
+  [8, 66, -737.3, -704, -0.3, 16.4],
+  [-9.4, 8, -726, -719, -0.3, 6.3], // its own door at the corner
 ]);
 
 /** Resorts World: the casino behind the base's front on the Boulevard side; the north doors reach the slanted front through a hall. */
@@ -325,7 +335,7 @@ export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], 
 export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
   [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
-  [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
+  [-112, -76, -417, -391.5, -0.3, 8.7], // the front lobby, behind the old north door
 ]);
 
 /**
@@ -525,7 +535,31 @@ export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 
   [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
 ]);
 
+/** Boxes along the slanted corner wall of Category 10: a stair of thin ones from `s0` to `s1` metres along it, from `n0` to `n1` metres into the building. */
+const slantBoxes = (s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids'): OldRoom[] => {
+  const { x, z, out } = CATEGORY10_DOOR;
+  const boxes: OldRoom[] = [];
+  for (let s = s0; s < s1 - 0.01; s += step) {
+    // along the wall is (-out z, out x); a step's box reaches from its outer to its inner side at its own middle
+    const m = s + step / 2;
+    const [ax, bx] = [x - out[1] * s, x - out[1] * (s + step)];
+    const mid = z + out[0] * m;
+    boxes.push([ax, bx, mid + n0 / -out[1], mid + n1 / -out[1], y0, y1, ...(solids ? [solids] as const : [])] as OldRoom);
+  }
+  return boxes;
+};
+
+/** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
+export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [1.1, 33.4, -261.9, -228, -0.3, 5.7],
+  [9.3, 33.4, -277.2, -261.9, -0.3, 5.7],
+  ...slantBoxes(-2.8, 5.6, 0.55, 5, -0.3, 5.7, 0.7), // the corner behind the slanted wall
+  ...slantBoxes(-1.65, 1.65, -0.2, 0.2, 0.02, 2.98, 0.33), // the two shut leaves
+  ...slantBoxes(-1.65, 1.65, -1.6, 1.6, 0.02, 2.98, 0.33, 'solids'), // well into the hall, or slivers of the front stand in the way
+]);
+
 export const INSIDES: readonly InsideRow[] = [
+  CATEGORY_TEN,
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,

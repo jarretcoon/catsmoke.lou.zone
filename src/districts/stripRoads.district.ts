@@ -35,6 +35,7 @@ import { clipAcross, curbSpots, roadGrid } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
 import { movePosts, nearestSpot } from './verge.ts';
+import { ROADS_NEAR } from './seenFrom.ts';
 import type { Lanes } from './laneClear.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -254,6 +255,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 },
       version: 1,
       ground: true,
+      near: ROADS_NEAR,
       estimate: { vertices: 30000, geometryMB: 2, canvasMB: 1 },
       build: (b) => buildRoads(b, tile, sets, shared),
     });

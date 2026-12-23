@@ -5,12 +5,12 @@
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { Foliage, foliageMaterial } from './foliage.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { WYNN_OSM } from './heroWynnMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spans, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { scriptOf, written, wynnSigns, type Script } from './heroWynnSign.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds } from './ledBoards.ts';
@@ -125,20 +125,23 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   rock.mesh(b, solid(b, 0x8a7d68, 0.95), true);
   yield 'rock';
 
-  const pines = new Foliage();
-  const tree = (x: number, y: number, z: number, i: number) => pines.pine(x, y - 0.3, z, 6 + b.rand() * 5, i);
-  let i = 0;
+  const trees: HillTree[] = [];
+  const tree = (x: number, y: number, z: number) => {
+    const h = 6 + b.rand() * 5;
+    if (x < 432 && z > -1249 && z < -1225) return; // where the waterfalls stand (wynnFalls.district.ts)
+    trees.push({ x, y: y - h * 0.1, z, h, near: x < 432 });
+  };
   for (const [x, z, r, h] of peaks) {
-    for (let n = 0; n < r * 2.4; n++, i++) {
+    for (let n = 0; n < r * 2.4; n++) {
       const a = b.rand() * Math.PI * 2;
       const d = Math.sqrt(b.rand()) * r * 0.95;
-      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d, i);
+      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d);
     }
-    yield 'trees';
   }
   // the thicket along the street
-  for (let z = -1322; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
-  b.add(pines.mesh(foliageMaterial(b))!);
+  for (let z = -1322; z <= -1190; z += 4.5) tree(415 + b.rand() * 9, y0, z + b.rand() * 3);
+  hillWoods(b, trees);
+  yield 'trees';
 
   // water down the lake side of the two tall peaks
   const water = new Pile();

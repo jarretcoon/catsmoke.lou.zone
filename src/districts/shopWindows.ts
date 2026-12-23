@@ -113,6 +113,9 @@ export const things = {
 } satisfies Record<string, () => THREE.BufferGeometry>;
 export type Thing = keyof typeof things;
 
+/** A dressed mannequin in its three pieces (feet at y 0, facing +z), for a shop window that is not one of these. */
+export const mannequin = { figure: things.figure, top: things.top, trousers: things.trousers };
+
 /** Lit by its own shop: what it shows after dark (and in the shade of the awning by day) is its own colour. */
 function lamplit(b: DistrictBuilder, day: number, night: number): THREE.MeshStandardMaterial {
   const m = std(b, { color: 0xffffff, vertexColors: true, roughness: 0.75, emissive: 0xfff0dc, emissiveIntensity: day });

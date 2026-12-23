@@ -109,9 +109,10 @@ function stones(count: number, r: number, y: number, size: number, sz = 1, from 
 const HAT_Y = 0.6;
 const HAT_Z = 0.275;
 
-export function cowboyHat(body: THREE.Material, gem: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const SZ = 1.1;
+const HAT_LONG = 1.1;
+/** The cowboy hat's felt (dented crown, curled brim) and its band, each one piece round the origin: Lou's own (cowboyHat), and the ones for sale on a table. */
+export function cowboyHatShapes(): { felt: THREE.BufferGeometry; band: THREE.BufferGeometry } {
+  const SZ = HAT_LONG;
   const crown = lathe(
     [[0, 0.122], [0.026, 0.125], [0.05, 0.122], [0.07, 0.11], [0.082, 0.08], [0.088, 0.04], [0.092, 0.01], [0.114, 0.006], [0.138, 0.008], [0.158, 0.014], [0.168, 0.02], [0.168, 0.012], [0.152, 0.004], [0.128, 0.0], [0.09, -0.004]],
     40,
@@ -131,10 +132,15 @@ export function cowboyHat(body: THREE.Material, gem: THREE.Material): THREE.Grou
       p.x *= 1 - 0.14 * Math.max(0, zr / 0.09) * ((p.y - 0.1) / 0.02);
     }
   });
-  const band = lathe([[0.0935, 0.012], [0.0975, 0.014], [0.0975, 0.034], [0.0935, 0.036]], 40, SZ);
-  const top = join([smooth(tint(crown, 0xf2e9d2)), smooth(tint(band, 0x5b3d26))]);
+  return { felt: crown, band: lathe([[0.0935, 0.012], [0.0975, 0.014], [0.0975, 0.034], [0.0935, 0.036]], 40, SZ) };
+}
+
+export function cowboyHat(body: THREE.Material, gem: THREE.Material): THREE.Group {
+  const g = new THREE.Group();
+  const { felt, band } = cowboyHatShapes();
+  const top = join([smooth(tint(felt, 0xf2e9d2)), smooth(tint(band, 0x5b3d26))]);
   put(g, top, cloth({ roughness: 0.8 }));
-  put(g, stones(22, 0.1, 0.0235, 0.0052, SZ), gem);
+  put(g, stones(22, 0.1, 0.0235, 0.0052, HAT_LONG), gem);
   g.position.set(0, HAT_Y - 0.008, HAT_Z);
   g.rotation.set(-0.06, 0, 0.05);
   return g;
