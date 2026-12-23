@@ -2,7 +2,8 @@
 //
 //   first use   three.js asks the driver for a program's uniforms and attributes the first time it draws with it, and the page stands still
 //               until the GPU process has worked through everything queued before the question (15 to 60 ms each, measured). `programsOf`
-//               lists the programs not asked about yet; the host asks one a step (`useOnce`).
+//               lists the programs not asked about yet; the host asks one a step (`useOnce`), and only when `GpuQueue` says that nothing is
+//               queued before the question, so that there is no wait in it (2 s on a machine that draws without a graphics card).
 //   shadows     what casts a shadow is drawn with a depth shader that hangs on no object, so `renderer.compile` never sees it: the first
 //               person, tree or batch of a new kind to reach the shadow map had its shader written, linked and waited for in that draw.
 //               `shadowPrograms` has them made with the rest.
@@ -40,6 +41,35 @@ export function useOnce(p: Program): void {
   met.add(p);
   p.getUniforms();
   p.getAttributes();
+}
+
+/** Tells when the GPU has worked through what was queued up to now, without waiting for it. */
+export class GpuQueue {
+  private readonly gl: WebGL2RenderingContext | null;
+  private marker: WebGLSync | null = null;
+  private clear = false;
+  constructor(renderer: THREE.WebGLRenderer) {
+    this.gl = (renderer.getContext?.() as WebGL2RenderingContext | undefined) ?? null;
+  }
+  /** False until all that was queued when it was first asked is done; then true for the rest of this turn of the page (a frame), and the next question is about what is queued by then. */
+  done(): boolean {
+    const gl = this.gl;
+    if (this.clear || !gl?.fenceSync) return true;
+    if (!this.marker) {
+      this.marker = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (!this.marker) return true; // the graphics context is lost: nothing to wait for
+    }
+    if (!gl.isContextLost() && gl.getSyncParameter(this.marker, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    this.drop();
+    this.clear = true;
+    queueMicrotask(() => (this.clear = false));
+    return true;
+  }
+  drop(): void {
+    if (this.marker) this.gl!.deleteSync(this.marker);
+    this.marker = null;
+  }
 }
 
 /** The side the shadow map draws of a material's own (three's WebGLShadowMap). */
