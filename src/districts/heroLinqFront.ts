@@ -44,6 +44,9 @@ function letters(q: LinqKit, x: number, y: number, w: number, z = 0.45): void {
   pic(q, q.mat.letters, s, x + w / 2 + 0.05, y - h / 2 - 0.05, z - 0.14, w, h, 0, 0, 0xb8bec8);
 }
 
+/** The light strips stand here (m), clear of every wall behind them: the casino's comes out 0.12, the dark glass at RE:MATCH 0.06. */
+const STRIP_M = 0.18;
+
 /** Upright fins along the pavement; between them strips that glow in colours after dark. */
 function fins(q: LinqKit, x0: number, x1: number, y1: number, seed: string): void {
   const r = rng(hash32(seed));
@@ -54,7 +57,7 @@ function fins(q: LinqKit, x0: number, x1: number, y1: number, seed: string): voi
     const top = y1 - r() * 1.4;
     q.k.box(q.mat.plain, FIN, x + w / 2, top / 2 + 0.15, 0.32, Math.min(w, x1 - x), top - 0.3, 0.64);
     const gap = 0.45 + r() * 0.5;
-    if (x + w + gap < x1) q.k.add(new THREE.PlaneGeometry(gap - 0.14, top - 1.6), strips.get(q)!, glow[i % glow.length], x + w + gap / 2, top / 2 + 0.4, 0.06);
+    if (x + w + gap < x1) q.k.add(new THREE.PlaneGeometry(gap - 0.14, top - 1.6), strips.get(q)!, glow[i % glow.length], x + w + gap / 2, top / 2 + 0.4, STRIP_M);
     x += w + gap;
   }
 }
