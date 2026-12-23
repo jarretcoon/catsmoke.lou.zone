@@ -15,6 +15,11 @@ interface Part {
   always: boolean;
   /** What moves; measured again now and then. */
   moving: THREE.Mesh[];
+  /** What is see-through, and what is solid and can be left out without leaving out anything see-through (`layersOf`). */
+  clear: THREE.Object3D[];
+  solid: THREE.Object3D[];
+  /** How many things it has to draw. */
+  weight: number;
 }
 
 const sphere = new THREE.Sphere();
@@ -39,6 +44,27 @@ function take(part: Part, m: THREE.Mesh): void {
   else part.box.union(sphere.getBoundingBox(around));
 }
 
+/** Sorts what `o` draws into see-through and solid. False when something see-through is in it: what is solid but holds such a thing is in neither list. */
+export function layersOf(o: THREE.Object3D, clear: THREE.Object3D[], solid: THREE.Object3D[]): boolean {
+  const material = (o as THREE.Mesh).material;
+  if (material && [material].flat().some((m) => m.transparent)) {
+    clear.push(o); // and all that hangs on it goes with it
+    return false;
+  }
+  let all = true;
+  for (const c of o.children) if (!layersOf(c, clear, solid)) all = false;
+  if (material && all) solid.push(o);
+  return all;
+}
+
+/** One district, for a pass that draws the world in two goes. */
+export interface SeenPart {
+  mount: THREE.Object3D;
+  weight: number;
+  clear: readonly THREE.Object3D[];
+  solid: readonly THREE.Object3D[];
+}
+
 export class PartCull {
   private readonly parts = new Map<THREE.Object3D, Part>();
   private readonly fresh: THREE.Object3D[] = [];
@@ -49,12 +75,21 @@ export class PartCull {
   /** `mount` is in the scene; `bounds` is the ground it stands on. It is drawn as ever until it has been measured (one a frame). */
   add(mount: THREE.Object3D, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
     const box = new THREE.Box3(new THREE.Vector3(bounds.minX, 0, bounds.minZ), new THREE.Vector3(bounds.maxX, 10, bounds.maxZ));
-    this.parts.set(mount, { box, always: true, moving: [] });
+    this.parts.set(mount, { box, always: true, moving: [], clear: [], solid: [], weight: 0 });
     this.fresh.push(mount);
+    this.version++;
   }
+
+  has(o: THREE.Object3D): boolean {
+    return this.parts.has(o);
+  }
+
+  /** Changes whenever a district comes or goes. */
+  version = 0;
 
   delete(mount: THREE.Object3D): void {
     this.parts.delete(mount);
+    this.version++;
     this.order = [...this.parts.values()];
     const i = this.fresh.indexOf(mount);
     if (i >= 0) this.fresh.splice(i, 1);
@@ -71,8 +106,10 @@ export class PartCull {
         if ((o as THREE.Light).isLight) part.always = true;
         if (!m.geometry || !m.geometry.attributes.position) return;
         take(part, m);
+        part.weight++;
         if (o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) part.moving.push(m);
       });
+      layersOf(mount, part.clear, part.solid);
       this.order = [...this.parts.values()];
       return;
     }
@@ -91,6 +128,16 @@ export class PartCull {
   hideUnseen(camera: THREE.Camera): void {
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     this.hide((box) => !frustum.intersectsBox(around.copy(box).expandByScalar(PART_SLACK_M)));
+  }
+
+  /** The districts `camera` may see, without those that are always drawn. */
+  seenBy(camera: THREE.Camera): SeenPart[] {
+    frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+    const found: SeenPart[] = [];
+    for (const [mount, part] of this.parts) {
+      if (!part.always && mount.visible && frustum.intersectsBox(around.copy(part.box).expandByScalar(PART_SLACK_M))) found.push({ mount, weight: part.weight, clear: part.clear, solid: part.solid });
+    }
+    return found;
   }
 
   /** The pass is drawn: everything is back. */
