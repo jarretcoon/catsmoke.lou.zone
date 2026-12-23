@@ -98,6 +98,7 @@ import { Anisotropy, DepthAOPass, ShadowFit, TIERS, makeOutputPass, resizeOutput
 import { setTextureDetail } from './world/textures';
 import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, reviveReport, sweepKeep, textureStats, verifyRegen } from './world/textureKeep';
 import { Hud, menuOpen } from './hud';
+import { useOf, type Use } from './useLabel';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
 import { ABOVE_POOLS } from './world/drawOrder.ts';
@@ -2399,6 +2400,7 @@ new Hud({
   started: () => started,
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
+    use: promptUse,
     riding: !!riding,
     seated: !!riding?.casual,
     skip: !!riding?.skipTo?.(),
@@ -2739,8 +2741,12 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
   return '';
 }
 
+/** What [F] does in reach of a shop or a game, for the HUD's button. */
+let promptUse: Use | null = null;
+
 function updatePrompt(): void {
   let text = '';
+  promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (foodPrompt && !driving.active && !riding) text = foodPrompt;
   else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
@@ -2750,6 +2756,7 @@ function updatePrompt(): void {
       // sitting at a slot, a bar or a table: [F] still plays it from the seat
       const { shop, game } = pickInteract();
       if (shop || game) text = `${text} · ${interactPrompt(shop, game)}`;
+      promptUse = useOf(shop, game);
     }
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
@@ -2764,6 +2771,7 @@ function updatePrompt(): void {
     const ride = nearestRideable();
     if (shop || game) {
       text = interactPrompt(shop, game);
+      promptUse = useOf(shop, game);
     } else if (ride) {
       const car = carToTake();
       text = car ? carPrompt(car) : ride.boardPrompt;

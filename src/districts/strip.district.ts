@@ -18,8 +18,10 @@ import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageM
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
-import { BY_HAND, frontMesh, frontPart, streetWalls } from '../world/streetFront.ts';
+import { BY_HAND, doorSpot, frontMesh, frontPart, placeShops, streetWalls } from '../world/streetFront.ts';
 import type { Fronted } from '../world/streetFront.ts';
+import '../world/realShopCatalogs';
+import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -236,7 +238,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   solid(b, built.footprints);
   yield 'resorts';
 
-  // shop fronts and closed doors on the walls that face the Boulevard, the towers' podiums included
+  // shop fronts on the walls that face the Boulevard, the towers' podiums included
   const tall = build(d.plan.groups.filter((g) => {
     const [cx, cz] = centroid(g.area.polys[0].o);
     return g.top >= TALL_M && inTile(cx, cz);
@@ -245,7 +247,14 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     const poly = shift(f.poly, [-ox, -oz]);
     fronted.push({ poly, top: f.top, plain: false, id: `${Math.round(poly.o[0][0])},${Math.round(poly.o[0][1])}` });
   }
-  const front = frontMesh(frontPart(streetWalls(fronted, d.outlines, d.byHand), origin), b.res);
+  const street = streetWalls(fronted, d.outlines, d.byHand);
+  for (const p of placeShops(street)) {
+    const shop = STREET_SHOPS[p.shop];
+    if (!shop.catalog) continue;
+    const [x, z] = doorSpot(p, 1.1);
+    b.shopSpots.push({ kind: 'store', position: b.toWorld(x - ox, 0, z - oz), radius: 2.4, label: shop.name, hint: shop.hint ?? '', catalog: shop.catalog });
+  }
+  const front = frontMesh(frontPart(street, origin), b.res);
   if (front) {
     b.add(front.mesh);
     b.nightGlow(front.material, 0, 1.15);

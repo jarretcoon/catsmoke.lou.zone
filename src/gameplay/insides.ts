@@ -65,6 +65,13 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
+/** The Peppermill, booths and Fireside Lounge. New: its own numbers are the true-size map's. The door is in the west side, towards the Boulevard. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [844.6, -2081.1] }), [
+  [845.5, 881.5, -2092.3, -2069.1, -0.3, 3.2],
+  [843.9, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.8, 843.9, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+]);
+
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
  * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did. The room behind it is
@@ -74,6 +81,12 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
   [92.7, 107.3, -96.5, -87.2, -0.3, 11.9], // the restaurant and the storey above it
   [92.7, 107.3, -87.2, -80.3, -0.3, 4.5], // the kitchen, under the building's own roof
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
+]);
+
+/** Whataburger at the Waldorf Astoria's corner. New: its own numbers are the true-size map's. While it is there its real glass takes the painted front's place. */
+export const WHATABURGER_WALDORF = row('inside-whataburger', makeTurn({ from: [-71.1, 967.1], to: [-71.1, 967.1] }), [
+  [-84.05, -70.9, 959.55, 979.45, -0.3, 4.42],
+  [-70.9, -68.6, 966, 968.2, 0.02, 2.9, 'solids'],
 ]);
 
 /**
@@ -520,6 +533,8 @@ export const INSIDES: readonly InsideRow[] = [
   SAHARA,
   MMS_WORLD,
   ABC_SHOWCASE,
+  PEPPERMILL,
+  WHATABURGER_WALDORF,
   EXCALIBUR,
   MANDALAY,
   SHARK_REEF,

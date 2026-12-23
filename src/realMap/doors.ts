@@ -51,6 +51,8 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-abc-blvd', x: 10.75, z: 907.9, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-abc-showcase', x: 8, z: 1198.6, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-mms-world', x: 8, z: 1285.7, glyph: '🍬', color: '#ff5a5a', name: 'M&M\'S World door' },
+  { inside: 'inside-peppermill', x: 844.6, z: -2081.1, glyph: '🍸', color: '#ff7ad8', name: 'Peppermill door' },
+  { inside: 'inside-whataburger', x: -71, z: 967.1, glyph: '🍔', color: '#ff8a2a', name: 'Whataburger' },
   { inside: 'inside-excalibur', x: -125, z: 1648, glyph: '🎰', color: '#ffd24d', name: 'Excalibur door' },
   { inside: 'inside-mandalay', x: -165, z: 2512.5, glyph: '🎰', color: '#ffd24d', name: 'Mandalay Bay door' },
   { inside: 'inside-park-mgm', x: -63.5, z: 1120, glyph: '🎰', color: '#ffd24d', name: 'Park MGM door' },

@@ -1,0 +1,12 @@
+{"_note":"The Casino Royale row from across the street, the arch, the sidewalk and the roofs.","views":[
+  {"id":"a-corner-day","time":"day","at":[8,3,-566],"look":[62,11,-610],"fov":62},
+  {"id":"a-corner-night","time":"night","at":[8,3,-566],"look":[62,11,-610],"fov":62},
+  {"id":"b-mid-day","time":"day","at":[24,3,-640],"look":[60,10,-632],"fov":70},
+  {"id":"b-mid-night","time":"night","at":[24,3,-640],"look":[60,10,-632],"fov":70},
+  {"id":"c-north-day","time":"day","at":[38,3,-690],"look":[68,9,-660],"fov":66},
+  {"id":"c-north-night","time":"night","at":[38,3,-690],"look":[68,9,-660],"fov":66},
+  {"id":"d-arch-day","time":"day","at":[22,3,-556],"look":[56,9,-582],"fov":66},
+  {"id":"d-arch-night","time":"night","at":[22,3,-556],"look":[56,9,-582],"fov":66},
+  {"id":"e-walk-day","time":"day","at":[56.5,1.7,-645],"look":[50,5,-615],"fov":70},
+  {"id":"f-top-day","time":"day","at":[0,70,-640],"look":[90,5,-625],"fov":60}
+]}
