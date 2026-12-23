@@ -44,6 +44,18 @@ export function covers(turn: Turn3, tanX: number, tanY: number, plateTanX: numbe
   return true;
 }
 
+/** The most frames one plate is spread over, and how far (m, degrees) the camera may go while it is made and shown for that. */
+export const MOST_SLICES = 4;
+const DRIFT_M = 1.2;
+const DRIFT_DEG = 1.5;
+
+/** Over how many frames the next plate is drawn, from how far the camera went and turned in the last frame: two when it is quick, more when it is calm. A plate is shown
+ *  until the next one is done, so it gets twice that old. */
+export function slicesFor(movedM: number, turnedDeg: number): number {
+  const frames = Math.min(DRIFT_M / Math.max(movedM, 1e-6), DRIFT_DEG / Math.max(turnedDeg, 1e-6));
+  return Math.min(MOST_SLICES, Math.max(2, Math.floor(frames / 2)));
+}
+
 /** Which of `parts` (their draws, in order) go first so that both halves cost about the same: the first ones up to `share` of the whole. */
 export function firstHalf(weights: readonly number[], share: number): number {
   const want = weights.reduce((a, b) => a + b, 0) * share;

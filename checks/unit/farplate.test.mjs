@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { layersOf } from '../../src/streaming/partCull.ts';
-import { covers, EARLIER_M, firstHalf, plateSize } from '../../src/realMap/plateMath.ts';
+import { covers, EARLIER_M, firstHalf, MOST_SLICES, plateSize, slicesFor } from '../../src/realMap/plateMath.ts';
 
 const W = 1920;
 const H = 1080;
@@ -41,6 +41,15 @@ test('the first half takes about its share', () => {
   assert.equal(firstHalf([], 0.5), 0);
   assert.equal(firstHalf([10, 10], 0), 0);
   assert.equal(firstHalf([10, 10], 1), 2);
+});
+
+test('a calm camera gets a plate in more slices, a quick one in two as ever', () => {
+  assert.equal(slicesFor(0, 0), MOST_SLICES);
+  assert.equal(slicesFor(0.05, 0.1), MOST_SLICES); // a walk
+  assert.equal(slicesFor(0.19, 0), 3); // 19 mph at 45 frames a second
+  assert.equal(slicesFor(0.6, 0), 2);
+  assert.equal(slicesFor(0, 1), 2);
+  assert.equal(slicesFor(50, 180), 2);
 });
 
 test('solid and see-through are told apart, and nothing see-through hangs on what is called solid', () => {

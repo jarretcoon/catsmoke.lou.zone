@@ -1,15 +1,16 @@
 // `?map=real`: the world beyond 300 m is a third of what a frame costs, and from one frame to the next hardly anything of it changes but the way the
-// camera looks. So it is drawn onto a plate, a picture somewhat wider than the screen: half of it in one frame, half in the next. Every frame lays the
+// camera looks. So it is drawn onto a plate, a picture somewhat wider than the screen: half of it in one frame, half in the next, or a third or a quarter
+// a frame while the camera is calm (plateMath.ts slicesFor). Every frame lays the
 // last finished plate behind the near world, turned to where the camera looks now.
 //
-// A plate is one or two frames old. Whatever would show that draws a whole new one at once: a turn past the plate's edge, a jump, a change of view or
+// A plate is a few frames old. Whatever would show that draws a whole new one at once: a turn past the plate's edge, a jump, a change of view or
 // size, and any picture that is not part of the running game (deltaTime 0: photos, the checks).
 
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { districtParts } from '../streaming/partCull.ts';
 import type { SeenPart } from '../streaming/partCull.ts';
-import { covers, firstHalf, MOVED_M, plateSize } from './plateMath.ts';
+import { covers, firstHalf, MOST_SLICES, MOVED_M, plateSize, slicesFor } from './plateMath.ts';
 
 const LAY = {
   vertexShader: 'varying vec2 vAt;\nvoid main() {\n  vAt = position.xy;\n  gl_Position = vec4(position.xy, 1.0, 1.0);\n}',
@@ -47,22 +48,30 @@ const turning = new THREE.Matrix4();
 const rows = new Float64Array(9);
 
 export class FarPlate {
-  /** What it did, for the timing scripts: whole plates and halves drawn, and the draws of the last two halves. */
-  readonly stats = { whole: 0, halves: 0, calls: [0, 0], share: 0.5 };
+  /** What it did, for the timing scripts: whole plates, finished ones and slices drawn, and how many slices the plate in the making has. */
+  readonly stats = { whole: 0, done: 0, slices: 0, of: 2 };
   private readonly s: PlateScenes;
   private back: THREE.WebGLRenderTarget | null = null;
   private front: THREE.WebGLRenderTarget | null = null;
   private shown = newShot();
   private coming = newShot();
   private ready = false;
-  private halfDone = false;
-  /** The districts whose solid things the first half draws. What is see-through needs all that is behind it: the second half draws that. */
+  /** The plate in the making: how many slices it has, and the draws each one took so far. */
+  private slices = 2;
+  private calls: number[] = [];
+  /** The districts the camera sees, in the order they are drawn; how many of them have been. */
+  private parts: SeenPart[] = [];
+  private taken = 0;
+  /** The districts whose solid things this slice draws. What is see-through needs all that is behind it: the last slice draws that, and what no other has. */
   private readonly chosen = new Map<THREE.Object3D, SeenPart>();
-  /** What the first half leaves out besides districts: all but the lights, for a light left out would change every shader. */
+  /** Where the camera was in the last frame. */
+  private readonly was = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
+  /** What every slice but the last leaves out besides districts: all but the lights, for a light left out would change every shader. */
   private rest: THREE.Object3D[] = [];
   private restAge = Infinity;
   private restOf = '';
-  private share = 0.5;
+  /** How much of the districts' solid things is drawn before the last slice, by the number of slices. */
+  private readonly shares = Array.from({ length: MOST_SLICES + 1 }, (_, n) => (n > 1 ? (n - 1) / n : 0));
   private readonly lay = flat(LAY, { plate: { value: null }, turn: { value: new THREE.Matrix3() }, screenTan: { value: new THREE.Vector2() }, plateTan: { value: new THREE.Vector2() } });
   private readonly copy = flat(COPY, { plate: { value: null } });
   private readonly quad = new FullScreenQuad();
@@ -76,6 +85,9 @@ export class FarPlate {
     this.fit(target);
     const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const tanX = tanY * camera.aspect;
+    const slices = slicesFor(this.was.position.distanceTo(camera.position), THREE.MathUtils.radToDeg(this.was.quaternion.angleTo(camera.quaternion)));
+    this.was.position.copy(camera.position);
+    this.was.quaternion.copy(camera.quaternion);
     const auto = renderer.autoClear;
     renderer.autoClear = false;
     try {
@@ -85,20 +97,23 @@ export class FarPlate {
         this.world(renderer, null);
         this.finish(renderer);
         this.stats.whole++;
-      } else if (!this.halfDone) {
-        this.aim(camera, tanX, tanY, target);
-        this.sky(renderer);
-        this.choose();
-        this.stats.calls[0] = this.world(renderer, true);
-        this.halfDone = true;
-        this.stats.halves++;
       } else {
-        this.stats.calls[1] = this.world(renderer, false);
-        const [a, b] = this.stats.calls;
-        if (a + b > 0) this.share = THREE.MathUtils.clamp(this.share + (0.25 * (b - a)) / (a + b), 0.05, 0.95);
-        this.stats.share = this.share;
-        this.finish(renderer);
-        this.stats.halves++;
+        if (!this.calls.length) {
+          this.aim(camera, tanX, tanY, target);
+          this.sky(renderer);
+          this.see();
+          this.slices = this.stats.of = slices;
+        }
+        this.stats.slices++;
+        // the camera has become quick since: what is left is drawn now
+        const last = this.calls.length >= this.slices - 1 || (this.calls.length > 0 && slices < this.slices);
+        if (!last) this.choose();
+        this.calls.push(this.world(renderer, !last));
+        if (last) {
+          if (this.calls.length === this.slices) this.balance();
+          this.finish(renderer);
+          this.stats.done++;
+        }
       }
       this.turnTo(camera);
       const u = this.lay.uniforms;
@@ -118,7 +133,8 @@ export class FarPlate {
     this.back?.dispose();
     this.front?.dispose();
     this.back = this.front = null;
-    this.ready = this.halfDone = false;
+    this.ready = false;
+    this.calls = [];
     this.lay.dispose();
     this.copy.dispose();
     this.quad.dispose();
@@ -131,7 +147,8 @@ export class FarPlate {
     this.front?.dispose();
     this.back = new THREE.WebGLRenderTarget(width, height, { type: target.texture.type, samples: target.samples });
     this.front = new THREE.WebGLRenderTarget(width, height, { type: target.texture.type, depthBuffer: false });
-    this.ready = this.halfDone = false;
+    this.ready = false;
+    this.calls = [];
   }
 
   /** The rotation from the camera's view into the shown plate's, into `rows`. */
@@ -166,7 +183,7 @@ export class FarPlate {
       to.updateProjectionMatrix();
       to.updateMatrixWorld(true);
     }
-    this.halfDone = false;
+    this.calls = [];
   }
 
   private sky(renderer: THREE.WebGLRenderer): void {
@@ -176,12 +193,27 @@ export class FarPlate {
     renderer.clearDepth();
   }
 
-  /** Which districts the first half takes: up to its share. All that is in no district comes last. */
+  /** Which districts this slice takes: an equal part of what is drawn before the last one. */
   private choose(): void {
+    const early = this.slices - 1;
+    const to = Math.max(this.taken, firstHalf(this.parts.map((p) => p.weight), (this.shares[this.slices] * (this.calls.length + 1)) / early));
     this.chosen.clear();
-    const parts = districtParts.seenBy(this.s.worldCamera);
-    const n = firstHalf(parts.map((p) => p.weight), this.share);
-    for (let i = 0; i < n; i++) this.chosen.set(parts[i].mount, parts[i]);
+    for (let i = this.taken; i < to; i++) this.chosen.set(this.parts[i].mount, this.parts[i]);
+    this.taken = to;
+  }
+
+  /** The last slice also draws all that is in no district: the others take more or less of the rest, so that each costs about the same. */
+  private balance(): void {
+    const last = this.calls[this.calls.length - 1];
+    const all = this.calls.reduce((a, b) => a + b, 0);
+    const early = (all - last) / (this.slices - 1);
+    if (all > 0) this.shares[this.slices] = THREE.MathUtils.clamp(this.shares[this.slices] + (0.25 * (last - early)) / all, 0.05, 0.95);
+  }
+
+  /** What there is to draw: the districts in view, and what is in none. */
+  private see(): void {
+    this.parts = districtParts.seenBy(this.s.worldCamera);
+    this.taken = 0;
     const of = `${districtParts.version} ${this.s.world.children.length}`;
     if (++this.restAge > 60 || of !== this.restOf) {
       this.restOf = of;
@@ -191,20 +223,22 @@ export class FarPlate {
     }
   }
 
-  /** The far world onto the plate: all of it (null), the first half or the second. Returns the draws it took. */
-  private world(renderer: THREE.WebGLRenderer, first: boolean | null): number {
+  /** The far world onto the plate: all of it (null), the solid things of the chosen districts (true), or all that no slice has drawn yet (false). Returns the draws it took. */
+  private world(renderer: THREE.WebGLRenderer, some: boolean | null): number {
     const away: THREE.Object3D[] = [];
     const hide = (list: readonly THREE.Object3D[]): void => {
       for (const o of list) {
-        if (!o.visible || (first && this.chosen.has(o))) continue;
+        if (!o.visible || (some && this.chosen.has(o))) continue;
         away.push(o);
         o.visible = false;
       }
     };
     // (after the far batches are in place: they go by what is visible)
     const leaveOut = (): (() => void) => {
-      if (first) hide(this.rest);
-      if (first !== null) for (const p of this.chosen.values()) hide(first ? p.clear : p.solid);
+      if (some) {
+        hide(this.rest);
+        for (const p of this.chosen.values()) hide(p.clear);
+      } else if (some === false) for (let i = 0; i < this.taken; i++) hide(this.parts[i].solid);
       return () => {
         for (const o of away) o.visible = true;
       };
@@ -227,7 +261,8 @@ export class FarPlate {
     this.quad.render(renderer);
     [this.shown, this.coming] = [this.coming, this.shown];
     this.ready = true;
-    this.halfDone = false;
+    this.calls = [];
+    this.parts = [];
   }
 }
 
