@@ -101,7 +101,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 28914
+      "vertices": 28950
     },
     "inside-abc-miracle-mile": {
       "shops": 1,
@@ -118,7 +118,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 34974
+      "vertices": 35010
     },
     "inside-abc-showcase": {
       "shops": 1,
@@ -135,7 +135,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 26910
+      "vertices": 26946
     },
     "inside-adventuredome": {
       "shops": 10,
@@ -748,6 +748,23 @@
       "usable": 62,
       "dead": 0,
       "vertices": 20205
+    },
+    "inside-sphere": {
+      "shops": 16,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 1,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 14,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 251774
     },
     "inside-strat": {
       "shops": 10,

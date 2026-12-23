@@ -1,6 +1,6 @@
 // The Mediterranean building kit of Town Square (S2): cream, sand and ochre stucco, red barrel-tile roofs, arcades of round arches along the street fronts, iron balconies,
-// and bell towers with copper domes. Pure geometry (vertex colours and the part keys buildingKit.ts already has: no DOM, no canvas, no texture, no Math.random), so this kit
-// adds no picture memory at all: the windows come from the shared `stucco` facade picture, everything else is colour on vertices. checks/unit/s2.test.mjs holds it to that.
+// and bell towers with copper domes. Pure geometry (no DOM, no canvas, no texture, no Math.random), so this kit
+// adds no picture memory itself: the upper windows come from the shared `stucco` facade picture, the shops from cells of one sheet (shopCells.ts), everything else is colour on vertices. checks/unit/s2.test.mjs holds it to that.
 //
 // Look standard: Town Square Las Vegas as the photos show it (references S2/town-square-las-vegas: the corner building with two bell towers, the arcaded street frontage, the
 // balconied cream and ochre fronts, and S2-D's street photos: white plaster, small windows, striped awnings). What is copied: the tile skirt round the roof, the arch rhythm of the ground floor, the iron
@@ -10,6 +10,8 @@ import { addBox, inRing, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Part, Parts, Ring } from './buildingGen.ts';
 import { planBays } from './medBays.ts';
 import type { BayType } from './medBays.ts';
+import { roomCell, signCell, tradeOf } from './shopCells.ts';
+import type { Cell } from './shopCells.ts';
 
 /** Wall colours measured on the Town Square photos: cream, sand, ochre, peach, pale yellow, white and a tan. */
 export const MED_WALLS = [0xf4efe3, 0xf1ebdc, 0xece0c4, 0xf4efe3, 0xe3d0a0, 0xdcb98a, 0xe6c9a4, 0xf1ebdc, 0xe9dc9c, 0xd7b79a] as const;
@@ -111,6 +113,41 @@ export function fan(p: Part, centre: V3, rim: V3[], n: V3, col: [number, number,
     const d = cross * n[0] + crossY * n[1] + crossZ * n[2];
     if (d >= 0) p.idx.push(base, base + 1 + i, base + 2 + i);
     else p.idx.push(base, base + 2 + i, base + 1 + i);
+  }
+}
+
+/** The shop picture on a wall (shopCells.ts, the `shopfront` part): `cell` spread over the opening `u0` to `u1`, `y0` to `y1`. */
+interface Pane {
+  cell: Cell;
+  u0: number;
+  u1: number;
+  y0: number;
+  y1: number;
+}
+const WHITE: [number, number, number] = [1, 1, 1];
+
+/** Lays points of a wall ([along, up]) as a quad of the picture; `put` places one in the world. Lettering reads the right way round whichever way the wall was drawn. */
+function pane(parts: Parts, e: Edge, put: (u: number, y: number) => V3, pts: readonly [number, number][], w: Pane): void {
+  const p = part(parts, 'shopfront');
+  const first = p.uv.length / 2;
+  const n: V3 = [e.nx, 0, e.nz];
+  if (pts.length === 4) quad(p, pts.map(([u, y]) => put(u, y)) as [V3, V3, V3, V3], n, WHITE);
+  else fan(p, put(pts[0][0], pts[0][1]), pts.slice(1).map(([u, y]) => put(u, y)), n, WHITE);
+  const readsForward = e.tx * e.nz - e.tz * e.nx > 0;
+  pts.forEach(([u, y], i) => {
+    const k = (u - w.u0) / (w.u1 - w.u0);
+    p.uv[(first + i) * 2] = w.cell[0] + (w.cell[2] - w.cell[0]) * (readsForward ? k : 1 - k);
+    p.uv[(first + i) * 2 + 1] = w.cell[1] + ((w.cell[3] - w.cell[1]) * (y - w.y0)) / (w.y1 - w.y0);
+  });
+}
+
+/** Shop windows side by side from `u0` to `u1`, about 3 m each: the two rooms of one trade by turns. */
+function shopRow(parts: Parts, e: Edge, put: (u: number, y: number) => V3, u0: number, u1: number, y0: number, y1: number, trade: number): void {
+  const n = Math.max(1, Math.round((u1 - u0) / 3));
+  for (let k = 0; k < n; k++) {
+    const a = u0 + ((u1 - u0) * k) / n;
+    const b = u0 + ((u1 - u0) * (k + 1)) / n;
+    pane(parts, e, put, [[a, y0], [b, y0], [b, y1], [a, y1]], { cell: roomCell(trade, (k & 1) as 0 | 1), u0: a, u1: b, y0, y1 });
   }
 }
 
@@ -269,9 +306,6 @@ function awning(parts: Parts, e: Edge, uc: number, w: number, pair: [number, num
 const SHOP_INTERIORS = [0x8a6f52, 0xa38a68, 0x6d7a84, 0x7a5a45, 0xb09a7a, 0x5c4a3d] as const;
 const SHOP_UPPER = 0x46545d;
 
-/** What hangs in a shop window: apparel in a few clear colours. */
-const DISPLAY_COLS = [0x2f6f8f, 0xd9694a, 0xf0ebe0, 0x24344f, 0x6aa38a, 0xe0b84a] as const;
-
 /** The black of a Raiders dome awning (photo S2/raiders-preview-center/04). */
 const DOME_BLACK = 0x17171a;
 /** The dome is a grid of 4 rings by 10 gores; its skirt drops 0.22 m below the spring line. */
@@ -408,6 +442,8 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
     const off = 0.06;
     const pt = (u: number, y: number, o = off): V3 => [e.ax + e.tx * u + e.nx * o, y, e.az + e.tz * u + e.nz * o];
     const n: V3 = [e.nx, 0, e.nz];
+    const front = hash01(e.ax, e.az);
+    let signed = -1;
     let at0 = margin;
     for (let k = 0; k < nb; k++) {
       const bw = bws[k];
@@ -424,50 +460,24 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
         const a = Math.PI * (s / 8);
         return pt(uc + Math.cos(a) * rx, ARCH_SPRING_M + Math.sin(a) * ry, o);
       };
-      // the lower half shows a lit interior (a tone picked from the bay's place, not from the random stream), the upper half is reflective slate
-      const tone = lin(SHOP_INTERIORS[Math.floor(Math.abs(Math.sin((e.ax + uc * e.tx) * 12.9898 + (e.az + uc * e.tz) * 78.233)) * 1000) % SHOP_INTERIORS.length]);
-      quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, 2.3), pt(u0, 2.3)], n, tone);
-      quad(glass, [pt(u0, 2.3), pt(u1, 2.3), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
+      // the shop behind the glass: a room of the shop picture over the whole opening (the Raiders centre keeps its dark glass)
       const rim: V3[] = [];
       for (let s = 0; s <= 8; s++) rim.push(arch(s, ow / 2, rise, off));
-      fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
+      const trade = tradeOf(front, k);
+      if (place.dome) {
+        quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
+        fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
+      } else {
+        const w: Pane = { cell: roomCell(trade, (k & 1) as 0 | 1), u0, u1, y0: 0.15, y1: ARCH_SPRING_M + rise };
+        pane(parts, e, pt, [[u0, 0.15], [u1, 0.15], [u1, ARCH_SPRING_M], [u0, ARCH_SPRING_M]], w);
+        const head = Array.from({ length: 9 }, (_, s): [number, number] => [uc + Math.cos((Math.PI * s) / 8) * (ow / 2), ARCH_SPRING_M + Math.sin((Math.PI * s) / 8) * rise]);
+        pane(parts, e, pt, [[uc, ARCH_SPRING_M], ...head], w);
+      }
       // the shop front in the arch: a centre mullion and a transom bar (dark iron), so the glass reads as a window and not a blank panel
       const sb = part(parts, 'steel');
       const ic = lin(MED_IRON);
       quad(sb, [pt(uc - 0.04, 0.15, off + 0.015), pt(uc + 0.04, 0.15, off + 0.015), pt(uc + 0.04, ARCH_SPRING_M + rise, off + 0.015), pt(uc - 0.04, ARCH_SPRING_M + rise, off + 0.015)], n, ic);
       quad(sb, [pt(u0, 2.3, off + 0.015), pt(u1, 2.3, off + 0.015), pt(u1, 2.38, off + 0.015), pt(u0, 2.38, off + 0.015)], n, ic);
-      // the shop's own character: a sign board in the arch head with two cream lines of lettering (a round or segmental head only; the Raiders centre has none), and a door on one side of the glass
-      const hv = hash01(e.ax + e.tx * uc, e.az + e.tz * uc);
-      if (!place.dome && rise >= 0.6) {
-        const board = lin(PAD_SIGNS[Math.floor(hv * PAD_SIGNS.length) % PAD_SIGNS.length]);
-        const sw = Math.min(ow * 0.62, 2.0);
-        const cream = lin(0xf0e9d6);
-        const by0 = ARCH_SPRING_M + 0.55;
-        const bh = Math.min(0.55, rise * 0.6);
-        quad(paint, [pt(uc - sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0, off + 0.03), pt(uc + sw / 2, by0 + bh, off + 0.03), pt(uc - sw / 2, by0 + bh, off + 0.03)], n, board);
-        quad(paint, [pt(uc - sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.5, off + 0.04), pt(uc + sw * 0.38, by0 + bh * 0.72, off + 0.04), pt(uc - sw * 0.38, by0 + bh * 0.72, off + 0.04)], n, cream);
-        quad(paint, [pt(uc - sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.16, off + 0.04), pt(uc + sw * 0.24, by0 + bh * 0.4, off + 0.04), pt(uc - sw * 0.24, by0 + bh * 0.4, off + 0.04)], n, cream);
-      }
-      const dc = uc + (hv < 0.5 ? -1 : 1) * ow * 0.2;
-      quad(sb, [pt(dc - 0.5, 0.15, off + 0.02), pt(dc + 0.5, 0.15, off + 0.02), pt(dc + 0.5, 2.25, off + 0.02), pt(dc - 0.5, 2.25, off + 0.02)], n, ic);
-      quad(glass, [pt(dc - 0.4, 0.2, off + 0.03), pt(dc + 0.4, 0.2, off + 0.03), pt(dc + 0.4, 2.15, off + 0.03), pt(dc - 0.4, 2.15, off + 0.03)], n, lin(0xd9c9a0));
-      quad(sb, [pt(dc + 0.28, 0.95, off + 0.04), pt(dc + 0.34, 0.95, off + 0.04), pt(dc + 0.34, 1.25, off + 0.04), pt(dc + 0.28, 1.25, off + 0.04)], n, ic);
-      // the window across the rest of the glass: a rail and two or three hung garments in half the bays
-      if (hash01(e.ax + e.tx * uc + 1.9, e.az + e.tz * uc) < 0.55) {
-        const gu0 = hv < 0.5 ? dc + 0.55 : u0 + 0.2;
-        const gu1 = hv < 0.5 ? u1 - 0.2 : dc - 0.55;
-        if (gu1 - gu0 > 0.7) {
-          quad(sb, [pt(gu0, 1.88, off + 0.035), pt(gu1, 1.88, off + 0.035), pt(gu1, 1.93, off + 0.035), pt(gu0, 1.93, off + 0.035)], n, ic);
-          const cnt = gu1 - gu0 > 1.3 ? 3 : 2;
-          for (let j = 0; j < cnt; j++) {
-            const gw = Math.min(0.5, (gu1 - gu0) / cnt - 0.12);
-            const gx = gu0 + ((gu1 - gu0) / cnt) * (j + 0.5) - gw / 2;
-            const gh = 0.7 + 0.5 * hash01(uc + j, e.ax + e.az);
-            const gc = lin(DISPLAY_COLS[Math.floor(hash01(uc * 1.7 + j, e.az) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
-            quad(paint, [pt(gx, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88 - gh, off + 0.04), pt(gx + gw, 1.88, off + 0.04), pt(gx, 1.88, off + 0.04)], n, gc);
-          }
-        }
-      }
       // the reveal: a dark ring just inside the moulding and a dark strip down each jamb, so the opening reads as set back into the wall
       const dk: [number, number, number] = [0.05, 0.05, 0.06];
       const rv = 0.2;
@@ -488,6 +498,14 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
         rnd();
         rnd();
       } else if (rnd() < 0.42) awning(parts, e, uc, ow * 0.96, AWNING_PAIRS[Math.floor(rnd() * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
+      else if (rise >= 0.6 && signed !== k >> 1) {
+        // the shop's sign in the head of the arch, where it is round enough to hold one and no awning hides it: one a shop
+        signed = k >> 1;
+        const sw = Math.min(ow * 0.7, 2.1);
+        const by0 = ARCH_SPRING_M + 0.12;
+        const w: Pane = { cell: signCell(trade), u0: uc - sw / 2, u1: uc + sw / 2, y0: by0, y1: by0 + Math.min(sw / 2, rise * 0.62) };
+        pane(parts, e, (u, y) => pt(u, y, off + 0.035), [[w.u0, w.y0], [w.u1, w.y0], [w.u1, w.y1], [w.u0, w.y1]], w);
+      }
       // the moulded ring round the arch
       for (let s = 0; s < 8; s++) quad(paint, [arch(s, ow / 2, rise, off + 0.02), arch(s, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2 + 0.3, rise + 0.3, off + 0.02), arch(s + 1, ow / 2, rise, off + 0.02)], n, trim);
       // jambs of the same moulding up the sides
@@ -1009,15 +1027,13 @@ const MARLIN: readonly [number, number][] = [[0, 0.4], [0.3, 0.52], [0.55, 0.62]
 
 /**
  * The front of a modern retail pad (Tommy Bahama's, Sleep Number, Verizon: `addPadCanopy`'s walls) as a row of shop-front bays: black frames with a stallriser and a transom, a lit interior
- * (tan, sand, grey, walnut: the shop's own, by place) with apparel colour blocks in the window, and a double door in the middle bay (the photo S2/tommy-bahamas/08: one big black-framed glass
- * front, a pair of doors in the middle). With `stone` (Tommy Bahama's only) the pylons at each end and the wall above the canopy are courses of stacked stone in six tones, and a brass marlin
+ * (the clothing rooms of the shop picture; no doors: nobody can go in) (the photo S2/tommy-bahamas/08: one big black-framed glass
+ * front). With `stone` (Tommy Bahama's only) the pylons at each end and the wall above the canopy are courses of stacked stone in six tones, and a brass marlin
  * hangs on the left pylon of each long wall. Flat colour on the existing parts, no picture. Returns the number of quads made.
  */
 export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: readonly Street[], stone: boolean): number {
   const paint = part(parts, 'paint');
-  const glass = part(parts, 'shopglass');
   const frame = lin(PAD_FRAME);
-  const dark = lin(SHOP_UPPER);
   const edges = edgesOf(ring, streets).filter((e) => e.len >= 8);
   const longest = edges.reduce((m, e) => Math.max(m, e.len), 0);
   let n = 0;
@@ -1060,31 +1076,15 @@ export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: reado
     const gu1 = stone ? e.len - pw : e.len - 0.6;
     const nb = Math.max(1, Math.round((gu1 - gu0) / 2.6));
     const bw = (gu1 - gu0) / nb;
-    const doorBay = Math.floor(nb / 2);
     const yTop = yc - 0.15;
     for (let k = 0; k < nb; k++) {
       const u0 = gu0 + bw * k;
       const u1 = u0 + bw;
-      const tone = lin(SHOP_INTERIORS[Math.floor(hash01(seed + u0, 3.7) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]);
       const fr = 0.1;
-      // lit interior: the lower part in the shop's tone, the upper part dark
-      quad(glass, [at(u0 + fr, 0.05, 0.45), at(u1 - fr, 0.05, 0.45), at(u1 - fr, 0.05, 2.1), at(u0 + fr, 0.05, 2.1)], nrm, tone);
-      quad(glass, [at(u0 + fr, 0.05, 2.1), at(u1 - fr, 0.05, 2.1), at(u1 - fr, 0.05, yTop), at(u0 + fr, 0.05, yTop)], nrm, dark);
-      n += 2;
-      if (k !== doorBay) {
-        // apparel: a black rail across the window and two or three garments (colour blocks) hung from it
-        quad(paint, [at(u0 + fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.9), at(u1 - fr, 0.07, 1.95), at(u0 + fr, 0.07, 1.95)], nrm, frame);
-        n++;
-        const cnt = 2 + Math.floor(hash01(seed + u0, 9.1) * 2);
-        for (let j = 0; j < cnt; j++) {
-          const bu = u0 + 0.3 + (bw - 0.9) * ((j + 0.5 * hash01(seed + u0, j)) / cnt);
-          const bwid = 0.35 + 0.25 * hash01(seed + u0, j + 4);
-          const bh = 0.7 + 0.5 * hash01(seed + u0, j + 8);
-          const col = lin(DISPLAY_COLS[Math.floor(hash01(seed + u0 * 1.7, j + 2) * DISPLAY_COLS.length) % DISPLAY_COLS.length]);
-          quad(paint, [at(bu, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9 - bh), at(bu + bwid, 0.07, 1.9), at(bu, 0.07, 1.9)], nrm, col);
-          n++;
-        }
-      }
+      // clothes in every window: these are clothing shops
+      const w: Pane = { cell: roomCell(0, (k & 1) as 0 | 1), u0: u0 + fr, u1: u1 - fr, y0: 0.45, y1: yTop };
+      pane(parts, e, (u, y) => at(u, 0.05, y), [[w.u0, w.y0], [w.u1, w.y0], [w.u1, w.y1], [w.u0, w.y1]], w);
+      n++;
       // the black frame: stallriser, head, two jambs, a transom
       const fy = (y0: number, y1: number, a: number, b: number): void => {
         quad(paint, [at(a, 0.08, y0), at(b, 0.08, y0), at(b, 0.08, y1), at(a, 0.08, y1)], nrm, frame);
@@ -1094,17 +1094,6 @@ export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: reado
       fy(yTop, yTop + 0.12, u0, u1);
       fy(0.15, yTop + 0.12, u0, u0 + fr);
       fy(0.15, yTop + 0.12, u1 - fr, u1);
-      fy(2.1, 2.2, u0 + fr, u1 - fr);
-      if (k === doorBay) {
-        // a pair of doors: a centre stile, a push bar on each leaf
-        const c = (u0 + u1) / 2;
-        fy(0.45, 2.1, c - 0.05, c + 0.05);
-        fy(1.0, 1.08, c - 0.45, c - 0.12);
-        fy(1.0, 1.08, c + 0.12, c + 0.45);
-      } else if (bw > 2) {
-        const c = (u0 + u1) / 2;
-        fy(0.45, yTop, c - 0.04, c + 0.04);
-      }
     }
   }
   return n;
@@ -1449,9 +1438,8 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
       const g0 = u0 + 0.9;
       const g1 = u1 - 0.9;
       const gh = Math.min(H - 1.3, 3.4);
-      const tone = lin(SHOP_INTERIORS[Math.floor(hash01(e.ax + e.tx * uc, e.az + e.tz * uc) * SHOP_INTERIORS.length) % SHOP_INTERIORS.length]);
-      quad(glass, [P(g0, 0.15, 0.06), P(g1, 0.15, 0.06), P(g1, gh * 0.64, 0.06), P(g0, gh * 0.64, 0.06)], n, tone);
-      quad(glass, [P(g0, gh * 0.64, 0.06), P(g1, gh * 0.64, 0.06), P(g1, gh, 0.06), P(g0, gh, 0.06)], n, dark);
+      const trade = tradeOf(hash01(e.ax + e.tx * uc, e.az + e.tz * uc), 0);
+      shopRow(parts, e, (u, y) => P(u, y, 0.06), g0, g1, 0.15, gh, trade);
       const nm = Math.max(1, Math.round((g1 - g0) / 1.5));
       for (let k = 0; k <= nm; k++) {
         const um = g0 + ((g1 - g0) * k) / nm;
@@ -1465,6 +1453,10 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
       // the sign board
       const sg = lin(PAD_SIGNS[Math.floor(hash01(uc * 3.1 + e.ax, e.az - uc) * PAD_SIGNS.length) % PAD_SIGNS.length]);
       if (H >= gh + 1.0) quad(paint, [P(g0, gh + 0.3, 0.085), P(g1, gh + 0.3, 0.085), P(g1, gh + 0.85, 0.085), P(g0, gh + 0.85, 0.085)], n, sg);
+      if (H >= gh + 1.0) {
+        const w: Pane = { cell: signCell(trade), u0: uc - 0.75, u1: uc + 0.75, y0: gh + 0.22, y1: gh + 0.97 };
+        pane(parts, e, (u, y) => P(u, y, 0.1), [[w.u0, w.y0], [w.u1, w.y0], [w.u1, w.y1], [w.u0, w.y1]], w);
+      }
       if (hash01(uc, e.ax * 0.37 + e.az) < 0.45) awning(parts, e, uc, (g1 - g0) * 0.92, AWNING_PAIRS[Math.floor(hash01(e.az, uc) * AWNING_PAIRS.length) % AWNING_PAIRS.length]);
       // the roofline
       if (b.type === 'curved-eave') {
