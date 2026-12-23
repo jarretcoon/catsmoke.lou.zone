@@ -529,10 +529,10 @@
       "vertices": 31782
     },
     "inside-mandalay": {
-      "shops": 7,
+      "shops": 16,
       "games": 15,
       "seats": 0,
-      "stools": 41,
+      "stools": 108,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
@@ -541,9 +541,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 102,
+      "usable": 170,
       "dead": 0,
-      "vertices": 83551
+      "vertices": 175873
     },
     "inside-mgm": {
       "shops": 8,
@@ -833,6 +833,23 @@
       "usable": 67,
       "dead": 0,
       "vertices": 119200
+    },
+    "inside-via-bellagio": {
+      "shops": 22,
+      "games": 0,
+      "seats": 2,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 2,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 23,
+      "dead": 0,
+      "vertices": 114486
     },
     "inside-via-bellagio": {
       "shops": 22,

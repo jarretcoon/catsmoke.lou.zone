@@ -384,6 +384,7 @@ export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: 
   [-84.7, -45.3, 647.3, 698.7, -0.3, 12.9],
   [-45.4, -39.8, 658.65, 665.35, -0.3, 5.15], // the way in
   [-40.2, -39.2, 659, 665, 0.02, 4.7],
+  [-156.5, -84.5, 643.5, 680.5, -0.3, 6.5], // the restaurants behind it (insideMandalayRow.ts)
 ]);
 
 /**
