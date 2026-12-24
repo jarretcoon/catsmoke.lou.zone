@@ -54,8 +54,9 @@ export function transitGain(level: number, range: number, d: number): number {
 }
 
 export class Transit {
-  private buses = new Map<object, BusTrack>();
-  private trams = new Map<object, boolean>();
+  // weak: a train that left with its district must not be remembered here, or the whole district stays in memory
+  private buses = new WeakMap<object, BusTrack>();
+  private trams = new WeakMap<object, boolean>();
   private point: TransitPoint = {
     x: 0,
     y: 0,

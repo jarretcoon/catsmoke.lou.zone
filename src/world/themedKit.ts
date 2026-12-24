@@ -48,7 +48,7 @@ export function uvScale<T extends THREE.BufferGeometry>(g: T, su: number, sv: nu
   return g;
 }
 
-const glowCache = new Map<THREE.Texture, THREE.MeshBasicMaterial>();
+const glowCache = new WeakMap<THREE.Texture, THREE.MeshBasicMaterial>(); // weak, as in interiorKit.ts
 const litCache = new Map<string, THREE.MeshStandardMaterial>();
 /** Unlit textured material; vertex colour scales brightness (signs, screens, painted skies). */
 export function mapGlow(t: THREE.Texture): THREE.MeshBasicMaterial {

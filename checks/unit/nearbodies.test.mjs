@@ -36,6 +36,13 @@ test('picking every frame reuses the same arrays', () => {
   assert.deepEqual(picked(into)[0].map((c) => c.x), [7]);
 });
 
+test('a car that left is let go: a list that still names it would keep its whole street in memory', () => {
+  const picked = pickBodies([car(5, 0), car(6, 1), car(7, 2)], { x: 0, z: 0 });
+  assert.ok(picked.lists.flat().some(Boolean), 'the cars are picked first');
+  pickBodies([], { x: 0, z: 0 }, picked);
+  assert.equal(picked.lists.flat().filter(Boolean).length, 0);
+});
+
 test('the far geometry is marked with its kind and the far material learns to stand aside', () => {
   const g = tagFar(new THREE.BoxGeometry(), 1);
   assert.equal(g.attributes.carLook.count, g.attributes.position.count);
