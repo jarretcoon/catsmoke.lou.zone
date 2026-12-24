@@ -16,8 +16,8 @@ const picked = (p) => p.lists.map((l, k) => l.slice(0, p.n[k]));
 test('cars in reach are picked by body kind; far, hidden, taken and unloaded ones are not', () => {
   const cars = [car(5), car(10, 1), car(12, 2), car(BODY_M + 1), car(6, 0, { hidden: true }), car(7, 0, { taken: true }), car(8, 0, { src: { live: false } }), car(9, 4), car(4, 0, { look: undefined })];
   const p = pickBodies(cars, eye);
-  assert.deepEqual(picked(p).map((l) => l.map((c) => c.x)), [[5], [10], [], []]); // the van at 12 m has no close body
-  assert.deepEqual([...p.reach], [BODY_M, BODY_M, 0, BODY_M]);
+  assert.deepEqual(picked(p).map((l) => l.map((c) => c.x)), [[5], [10], [12], []]); // the box car at 9 m has no close body
+  assert.deepEqual([...p.reach], [BODY_M, BODY_M, BODY_M, BODY_M]);
 });
 
 test('past the cap the reach closes in, so every car beyond it keeps its far body', () => {
@@ -63,7 +63,7 @@ test('a car still growing out of its lane keeps its far model: it has no close b
 test('the close bodies are drawn only where a car is, in its colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  assert.equal(scene.children.length, 3, 'one draw for each of three kinds; the van keeps its far model');
+  assert.equal(scene.children.length, 4, 'one draw for each of four kinds');
   near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
   const drawn = scene.children.filter((m) => m.count > 0);
   assert.deepEqual(drawn.map((m) => m.name), ['near-car-body-1']);
@@ -101,12 +101,12 @@ test('the night lamps of a moving car show at its own ends: a longer car gets th
   assert.equal(lampStretch(2.0), 1);
 });
 
-test('the van keeps its far model and the detail over it: its close body is held back', () => {
-  assert.deepEqual([0, 1, 2, 3, 4].map(hasBody), [true, true, false, true, false]);
+test('a cargo van has a whole close body too, and never a taxi sign', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(hasBody), [true, true, true, true, false]);
   const scene = new THREE.Scene();
   const near = createNearCars(scene);
-  assert.ok(scene.getObjectByName('near-car-detail-2'), 'the far van still gets its wheels, lamps and door lines');
-  assert.equal(scene.getObjectByName('near-car-detail-0'), undefined, 'a sedan has its whole body instead');
+  assert.ok(scene.getObjectByName('near-car-detail-4'), 'a box car still gets its wheels, lamps and door lines');
+  for (const look of [0, 1, 2, 3]) assert.equal(scene.getObjectByName(`near-car-detail-${look}`), undefined, `kind ${look} has its whole body instead`);
   near.update(new THREE.Vector3(0, 2, 0), [car(8, 2, { kind: 'taxi', color: 0xf2c230 })]);
   assert.equal(scene.getObjectByName('car-taxi-sign').count, 0, 'no taxi sign on a yellow cargo van');
 });

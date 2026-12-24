@@ -55,11 +55,8 @@ export function givesWay<M extends THREE.Material>(material: M): M {
 
 type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src'>;
 
-/**
- * Whether a kind has a close body fit to show. The others keep their far model and the detail laid over it (nearCarDetail.ts): the
- * van's is held back, it reads as a small car with a box on top.
- */
-export const hasBody = (look: number): boolean => look < BODIES.length && BODIES[look].name !== 'van';
+/** Whether a kind has a close body. The others (the box cars behind the resorts) keep their model and the detail laid over it (nearCarDetail.ts). */
+export const hasBody = (look: number): boolean => look < BODIES.length;
 
 /**
  * The nearest cars of each kind, held in arrays made once: this runs every frame, so it must not allocate (BUDGETS.md).
