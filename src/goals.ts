@@ -1,6 +1,6 @@
 import type { GameState } from './state';
 import { swagFor } from './cosmetics';
-import { goalPossible } from './realMap/places.ts';
+import { goalPossible, isRealMap } from './realMap/places.ts';
 import { claimLegend, legacyMult, legendGoals, legendUnlocked, nextLegendGoal, unlockLegend, type LegendGoal } from './legend';
 
 export interface GoalDef {
@@ -27,6 +27,7 @@ export const GOALS: GoalDef[] = [
   { id: 'high-roller', title: 'Top of the Wheel', hint: 'Ride the High Roller at the end of the LINQ Promenade', reward: 40, done: (s) => s.stats.highRollerRides >= 1 },
   { id: 'drip', title: 'Dripped Out', hint: 'Reach 4 Swag at the Forum Shops boutique', reward: 50, done: (s) => swagFor(s.cosmetics.equipped) >= 4 },
   { id: 'sit', title: 'Take a Load Off', hint: 'Sit on 5 different benches, loungers or pool edges [G]', reward: 25, done: (s) => s.stats.seatsVisited.length >= 5 },
+  { id: 'cab', title: 'Kitty Cab', hint: 'Steal a taxi [G] and get a fare there on time', reward: 40, done: (s) => s.stats.cabFares >= 1 },
   { id: 'tourist', title: 'Seen It All', hint: 'Visit 12 different spots on the Strip', reward: 60, done: (s) => s.stats.zonesVisited.length >= 12 },
   { id: 'vip', title: 'Behind the Velvet Rope', hint: 'Get into the Cosmopolitan VIP lounge', reward: 100, done: (s) => s.vip },
   { id: 'bankroll', title: 'Whale', hint: 'Hold $2,000 cash at once', reward: 250, done: (s) => s.cash >= 2000 },
@@ -61,7 +62,7 @@ export class GoalTracker {
         this.onComplete(g, cash);
       }
     }
-    if (!legendUnlocked(state) && GOALS.every((g) => state.goalsDone.includes(g.id))) {
+    if (!legendUnlocked(state) && GOALS.every((g) => state.goalsDone.includes(g.id) || !goalPossible(g.id, location.search))) {
       const bonus = unlockLegend(state);
       changed = true;
       this.hooks?.unlocked(bonus);
@@ -96,7 +97,7 @@ export class GoalTracker {
       const t = document.createElement('strong');
       t.textContent = `${done ? '✓ ' : ''}${g.title}`;
       const h = document.createElement('span');
-      h.textContent = done || goalPossible(g.id, location.search) ? `${g.hint} • +$${g.reward}` : `${g.hint} • not on the new Strip yet`;
+      h.textContent = done || goalPossible(g.id, location.search) ? `${g.hint} • +$${g.reward}` : `${g.hint} • ${isRealMap(location.search) ? 'not on the new Strip yet' : 'only on the new Strip'}`;
       li.append(t, h);
       return li;
     });

@@ -2459,6 +2459,46 @@ html[data-hand="left"] .title-touch .hand-l {
   letter-spacing: 0.06em;
   font-size: 0.72rem;
 }
+/* The cab game's clock, where to, and tips: top middle, under the toast's line */
+.cab-hud {
+  position: absolute;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 7rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-width: 11rem;
+  padding: 0.4rem 1.1rem 0.5rem;
+  border-radius: 12px;
+  background: rgba(24, 20, 6, 0.86);
+  border: 1px solid #ffd24d;
+  color: #fff8e0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  z-index: 11;
+}
+.cab-hud[hidden] {
+  display: none;
+}
+.cab-clock {
+  color: #ffd24d;
+  font-size: 1.7rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.cab-pay {
+  color: #9dffb8;
+  font-size: 0.76rem;
+}
+.cab-hud.is-late {
+  border-color: #ff5a4a;
+}
+.cab-hud.is-late .cab-clock {
+  color: #ff6a5a;
+}
 .mission-dialog {
   position: absolute;
   left: 50%;

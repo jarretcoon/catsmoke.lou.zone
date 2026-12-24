@@ -51,6 +51,7 @@ import { IntroComic } from './intro';
 import { warmScreen } from './warmScreen';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { CabFares } from './cabFares';
 import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
@@ -908,6 +909,27 @@ const missions = new MissionManager(
   },
   (msg) => showToast(msg, 3600)
 );
+/** Fares for a cab he took: the true-size map's own game (its kerbs and places). */
+const cab = onRealMap
+  ? new CabFares({
+      scene,
+      camera,
+      driving,
+      toast: showToast,
+      paid: (cash, streak) => {
+        S.cash += cash;
+        S.stats.cabFares += 1;
+        S.stats.cabBest = Math.max(S.stats.cabBest, streak);
+        sfx.playCash();
+        updateHUD();
+        goals.check(S);
+        save();
+      },
+      points: (n, label) => degen.add(n, label),
+      leaves: (x, z, toX, toZ, line) => void crowd.spawnBystander(x, z, toX, toZ, line),
+    })
+  : null;
+if (cab) void import('./realMap/boulevard').then((m) => cab.onto(m.kerbLane));
 function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }
@@ -1833,11 +1855,13 @@ function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
 
 function exitCar(): void {
   driving.exit(tmpV);
+  const riderLeft = cab?.reading().state === 'riding';
+  cab?.update(0, { impact: 0, nearMiss: 0 });
   catHolder.position.copy(tmpV);
   catVelocity.set(0, 0, 0);
   sfx.stopEngine();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
-  showToast('Lou ditched the car. Somebody else can explain the scratches.');
+  showToast(riderLeft ? 'Lou ditched the cab, and his fare got out too. No pay.' : 'Lou ditched the car. Somebody else can explain the scratches.');
 }
 
 function toggleRide(): void {
@@ -2453,7 +2477,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
@@ -2775,7 +2799,7 @@ function updatePrompt(): void {
   promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
-  else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
+  else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {
@@ -3053,6 +3077,7 @@ function step(now: number, render = true): void {
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
+    cab?.update(dt, res);
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
@@ -3249,7 +3274,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
@@ -3473,6 +3498,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     restaurants,
     /** Check and dev builds: the missions of the map in use (start, snapshot). */
     missions,
+    /** Check and dev builds: the cab game (null on the old map). */
+    cab,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
