@@ -936,6 +936,23 @@
       "dead": 0,
       "vertices": 25476
     },
+    "inside-abc-fremont": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 2,
+      "dead": 0,
+      "vertices": 19528
+    },
     "inside-abc-miracle-mile": {
       "shops": 1,
       "games": 0,
@@ -1054,6 +1071,23 @@
       "usable": 243,
       "dead": 0,
       "vertices": 216807
+    },
+    "inside-binions": {
+      "shops": 0,
+      "games": 18,
+      "seats": 0,
+      "stools": 45,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 103,
+      "dead": 0,
+      "vertices": 35317
     },
     "inside-brooklyn-bowl": {
       "shops": 1,
@@ -1275,6 +1309,23 @@
       "usable": 29,
       "dead": 0,
       "vertices": 53849
+    },
+    "inside-golden-nugget": {
+      "shops": 2,
+      "games": 15,
+      "seats": 0,
+      "stools": 43,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 100,
+      "dead": 0,
+      "vertices": 43714
     },
     "inside-grand-bazaar": {
       "shops": 9,
