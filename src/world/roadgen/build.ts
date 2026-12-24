@@ -7,7 +7,7 @@ import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from '.
 import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
-import { signalPhases } from './signals.ts';
+import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 import { pavedNear } from './paved.ts';
@@ -321,9 +321,21 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;
     const ways = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!).filter((w) => w.k === 'road');
     if (!ways.length) continue;
-    const w = ways[0];
-    const i = w.nodes.indexOf(f.id);
-    const d = i < w.pts.length - 1 ? dir(w.pts[i], w.pts[i + 1]) : dir(w.pts[i - 1], w.pts[i]);
+    // most lights stand at the stop line of one street; where one stands in the middle of a crossing, each of the two streets has its own mast
+    const streets: { w: (typeof ways)[number]; d: [number, number]; phase: 0 | 1; both: boolean }[] = [];
+    for (const w of ways) {
+      const i = w.nodes.indexOf(f.id);
+      const d = i < w.pts.length - 1 ? dir(w.pts[i], w.pts[i + 1]) : dir(w.pts[i - 1], w.pts[i]);
+      const phase = lights.phase(f.id, d[0], d[1]);
+      const both = w.tags.oneway !== 'yes';
+      const had = streets.find((s) => s.phase === phase);
+      if (had) had.both ||= both;
+      else streets.push({ w, d, phase, both });
+    }
+    streets.forEach((s, n) => mast(f, s.w, s.d, s.phase, s.both, n));
+  }
+
+  function mast(f: ChunkNode, w: ChunkWay, d: [number, number], phase: 0 | 1, both: boolean, n: number): void {
     const l = left(d);
     const hw = (specsOf(w, primOf(w, net), net)[0]?.width ?? 7) / 2 + 1.2;
     // beside its own street is not enough: a turn pocket, a second carriageway or a corner may lie there. The mast goes to the nearest curb, the
@@ -334,7 +346,7 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const arm = Math.hypot(f.x - x, f.z - z);
     const [ax, az] = [(f.x - x) / arm, (f.z - z) / arm];
     const y = out.ground.y(x, z) + (net.h.get(f.id) ?? 0);
-    const eid = `node/${f.id}/signal`;
+    const eid = n ? `node/${f.id}/signal#${n + 1}` : `node/${f.id}/signal`;
     const m = out.mesh(eid, 'signal');
     const yaw = Math.atan2(d[1], d[0]);
     box(m, x, y, z, 0.25, 6.0, 0.25, yaw);
@@ -343,11 +355,12 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const heads: [number, number, number][] = [];
     for (const k of [0.35, 0.65, 0.95]) {
       const reach = arm - hw * (1 - k);
-      box(m, x + ax * reach, y + 5.2, z + az * reach, 0.35, 0.9, 0.3, yaw);
+      box(m, x + ax * reach, y + 5.2, z + az * reach, SIGNAL_HEAD.deep, SIGNAL_HEAD.high, SIGNAL_HEAD.wide, yaw);
+      box(m, x + ax * reach, y + 5.2 - SIGNAL_PLATE.drop, z + az * reach, 0.05, SIGNAL_PLATE.high, SIGNAL_PLATE.wide, yaw);
       heads.push([x + ax * reach, y + 5.2, z + az * reach]);
     }
-    // the heads' centres, and the unit vector they face (back along the approach); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
-    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], phase: lights.phase(f.id, d[0], d[1]), stages: [false, false, true].map((left) => lights.stage(f.id, d[0], d[1], left)), at: [x, y, z] });
+    // the heads' feet, and the unit vector they face (back along the approach; `both`: a two-way street, whose drivers come from either side); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
+    out.entity({ id: eid, kind: 'signal', prim: 'P4', role: 'solid', yaw, heads, face: [-d[0], -d[1]], both, phase, stages: [false, false, true].map((left) => lights.stage(f.id, d[0], d[1], left)), at: [x, y, z] });
     out.collide(eid, 'signal', 0, 'box', [x - out.ox, y, z - out.oz, 0.25, 6.0, 0.25]);
   }
 }

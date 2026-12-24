@@ -273,8 +273,8 @@ test('T10 no two streets that cross are green together, and the lamps and the ca
       if (e.kind !== 'signal') continue;
       const n = Number(/node\/(\d+)/.exec(e.id)[1]);
       assert.equal(e.phase, of.phase(n, e.face[0], e.face[1]), `the lamp at node ${n} in ${t.id}`);
-      if (phase.has(n)) assert.equal(e.phase, phase.get(n), `node ${n} in two tiles`);
-      phase.set(n, e.phase);
+      if (phase.has(e.id)) assert.equal(e.phase, phase.get(e.id), `${e.id} in two tiles`);
+      phase.set(e.id, e.phase);
     }
   }
   // a lane of a street that only turns left goes on its arrow (a casino's drive or a ramp may have none), and nothing that comes toward it has green meanwhile
