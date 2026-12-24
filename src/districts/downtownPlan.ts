@@ -64,7 +64,7 @@ export const HAND_PARTS: readonly Area[] = [
 const NAME = { serif: true, day: '#3a2410', night: '#ffd36a' } as const;
 const PLAIN = { serif: false, day: '#f4efe4', night: '#ffffff' } as const;
 /** Drawn by hand in a later slice, so not from the outline: the Fremont Street Experience's canopy, which the map has as one long roof. */
-export const BY_HAND_LATER: ReadonlySet<string> = new Set(['way/1428180251']);
+export const BY_HAND_LATER: ReadonlySet<string> = new Set(['way/1428180251', 'way/1093169256']);
 
 /** Which way a name faces, [x, z]: east down the way Fremont Street runs from Main Street, and south, toward the Strip. */
 const EAST: [number, number] = [0.89, 0.45];

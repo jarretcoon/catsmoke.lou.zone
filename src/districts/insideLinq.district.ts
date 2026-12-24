@@ -10,6 +10,7 @@ import type { WorldBuilder } from '../world/builder';
 import { Kit, vcMat } from '../world/interiorKit';
 import { buildLinqWalkIn } from '../world/linqInterior';
 import { basic, mat, mesh } from '../world/props';
+import { linqCeiling, planks } from './insideMidStrip.ts';
 
 /** Dark metal round an opening cut into a shop front, and a mat of light on its underside. Old map numbers; `out` is the way to the street in z. */
 function frame(b: WorldBuilder, x0: number, x1: number, z: number, out: number, h: number, glow: number): void {
@@ -42,7 +43,7 @@ function bowl(b: WorldBuilder): void {
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
-    ...insideDistrict(registry, LINQ_CASINO, [buildLinqWalkIn, casinoRoof, (b) => frame(b, 28.4, 33, -111.5, 1, 3.95, 0xd090ff)], { vertices: 260000, geometryMB: 12, canvasMB: 40 }),
+    ...insideDistrict(registry, LINQ_CASINO, [(b) => buildLinqWalkIn(b, { map: planks(), metres: 2.6 }), (b) => linqCeiling(b, 6.2, [27.6, 56, -138, -117.8]), casinoRoof, (b) => frame(b, 28.4, 33, -111.5, 1, 3.95, 0xd090ff)], { vertices: 260000, geometryMB: 12, canvasMB: 40 }),
     ...insideDistrict(registry, BROOKLYN_BOWL, [bowl, brooklynBowlInterior, (b) => frame(b, 117.4, 119.8, -97, -1, 3.95, 0xff4a5a)], { vertices: 60000, geometryMB: 4, canvasMB: 8 }),
   ];
 }

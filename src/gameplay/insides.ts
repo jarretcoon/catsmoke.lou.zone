@@ -502,9 +502,10 @@ export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [
 
 /**
  * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
+ * The room runs 24 m further east than the old map's, so that the tower's east leg lands in the middle of it, as it does.
  */
 export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
-  [35.3, 86.7, 57.3, 98.7, -0.3, 12.9],
+  [35.3, 110.7, 57.3, 98.7, -0.3, 12.9],
   [30.7, 35.5, 88.1, 95.9, -0.3, 5.05], // the way in
   [29.9, 30.9, 88.7, 95.3, 0.02, 4.6],
   [27.5, 30.5, 88.7, 95.3, 0.02, 4.6, 'solids'], // the building's solid stands two metres in front of its wall here
