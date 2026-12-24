@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, kitSeat, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { canvasTex, fitText, mapGlow, mapLit, prng, uvScale, uvTo, type Px } from './themedKit';
@@ -505,7 +506,7 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * Math.PI * 2;
         const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a, 0x8a5a2a][Math.floor(rnd() * 7)];
-        k.cyl(glowMat(), c, x + Math.cos(a) * 0.86, y + 0.16, z + Math.sin(a) * 0.86, 0.025, 0.04, 0.3, 5);
+        bottle(k, c, x + Math.cos(a) * 0.86, y + 0.17, z + Math.sin(a) * 0.86, 0.32);
       }
     }
     const n = Math.floor((Math.PI * 2 * (r + 0.6)) / 0.85);
@@ -540,7 +541,7 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
     for (let i = 0; i < Math.floor((w - 2.6) / 0.18); i++) {
       const bx = x - (w - 2.6) / 2 + 0.1 + i * 0.18;
       const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][Math.floor(rnd() * 6)];
-      for (const s of [-1, 1]) k.cyl(glowMat(), c, bx, y + 0.15, z + s * ((d - 2.6) / 2 + 0.05), 0.025, 0.04, 0.3, 5);
+      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * ((d - 2.6) / 2 + 0.05), 0.31);
     }
     k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, d - 2.5);
   }

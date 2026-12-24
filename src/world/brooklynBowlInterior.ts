@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import { Kit, glowMat, vcMat } from './interiorKit';
 import { LINQ_ATLAS, LINQ_ATLAS_H, linqRect, linqTex } from './linqAtlas';
@@ -130,10 +131,10 @@ function bar(k: Kit): void {
   k.box(M(), 0x8a5a2a, cx, 1.12, -95.4, x1 - x0 + 0.1, 0.06, 0.85);
   k.box(glowMat(), 0xff3aa8, cx, 0.25, -95.04, x1 - x0, 0.06, 0.02);
   // the back bar: three lit shelves of bottles on the front wall
-  const bottle = [0x2a8a3a, 0xc8801a, 0xd8d8e0, 0x7a2a8a, 0xb02a2a, 0x2a5ac8];
+  const glass = [0x2a8a3a, 0xc8801a, 0xd8d8e0, 0x7a2a8a, 0xb02a2a, 0x2a5ac8];
   for (let r = 0; r < 3; r++) {
     k.box(glowMat(), 0xd8b070, cx, 1.35 + r * 0.55, -96.55, x1 - x0, 0.04, 0.2);
-    for (let i = 0; i < 14; i++) k.box(glowMat(), bottle[(i + r * 2) % bottle.length], x0 + 0.12 + i * ((x1 - x0 - 0.24) / 13), 1.5 + r * 0.55, -96.55, 0.1, 0.24, 0.1);
+    for (let i = 0; i < 14; i++) bottle(k, glass[(i + r * 2) % glass.length], x0 + 0.12 + i * ((x1 - x0 - 0.24) / 13), 1.53 + r * 0.55, -96.55, 0.3);
   }
   k.box(glowMat(), 0xffd8a0, cx, 3.1, -96.62, x1 - x0, 0.1, 0.02);
   for (let i = 0; i < 4; i++) {

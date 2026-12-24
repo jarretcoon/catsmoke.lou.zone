@@ -1,6 +1,7 @@
 // Mandalay Bay's restaurants on the true-size map: a wide walk on from the casino's west side, as at the real one on the way to the beach, with an open dining
 // room behind every sign (the names on Mandalay Bay's own list, December 2026) and the Vinyl Room at its end. Old numbers, like every inside: the walk runs
 // along z 662, from the casino's west wall (x -84) to x -158.
+import { bottle } from '../world/barBottles';
 import * as THREE from 'three';
 import type { AbcItem } from '../abcShop';
 import { CATALOGS } from '../shopCatalogs';
@@ -160,7 +161,7 @@ function backWall(k: Kit, p: Place, d: number, w: number): void {
     for (const y of [1.5, 2.05, 2.6]) {
       k.box(vcMat(0.5), 0x3a2414, 0, y, d - 0.16, w * 0.6, 0.05, 0.3);
       k.box(glowMat(), p.lamp, 0, y + 0.03, d - 0.05, w * 0.6, 0.02, 0.06);
-      for (let u = -w * 0.28, i = 0; u < w * 0.28; u += 0.24, i++) k.cyl(vcMat(0.15, 0.1), [0x3a7a4a, 0x9a5a2a, 0xd8c890, 0x5a8ab8, 0x8a1a2a][i % 5], u, y + 0.17, d - 0.16, 0.03, 0.045, 0.3, 6);
+      for (let u = -w * 0.28, i = 0; u < w * 0.28; u += 0.24, i++) bottle(k, [0x3a7a4a, 0x9a5a2a, 0xd8c890, 0x5a8ab8, 0x8a1a2a][i % 5], u, y + 0.18, d - 0.16, 0.32);
     }
   } else if (p.back === 'fire') {
     k.box(vcMat(0.9), 0x5a4a42, 0, 1.9, d - 0.3, 5, 3.6, 0.5);
@@ -257,7 +258,7 @@ function vinylRoom(b: WorldBuilder, k: Kit, sheet: SignSheet, name: Px, ppl: Peo
   k.cyl(vcMat(0.2, 0.3), 0x18100e, cx, 1.09, MID, 2.65, 2.65, 0.06, 28);
   k.cyl(glowMat(), 0xff7a4a, cx, 0.1, MID, 2.44, 2.44, 0.05, 28);
   k.cyl(vcMat(0.4), 0x2a1018, cx, 1.7, MID, 0.5, 0.9, 1.2, 16);
-  for (let i = 0; i < 18; i++) k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][i % 5], cx + Math.cos((i / 18) * Math.PI * 2) * 0.95, 1.27, MID + Math.sin((i / 18) * Math.PI * 2) * 0.95, 0.035, 0.05, 0.3, 6);
+  for (let i = 0; i < 18; i++) bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][i % 5], cx + Math.cos((i / 18) * Math.PI * 2) * 0.95, 1.28, MID + Math.sin((i / 18) * Math.PI * 2) * 0.95, 0.32);
   k.cyl(vcMat(0.25, 0.4), 0x0c0c10, cx, 4.6, MID, 2.5, 2.5, 0.08, 40);
   for (const r of [1.2, 1.55, 1.9, 2.25]) k.add(new THREE.TorusGeometry(r, 0.012, 3, 40).rotateX(Math.PI / 2), vcMat(0.2, 0.6), 0x5a5a66, cx, 4.55, MID);
   k.cyl(glowMat(), 0xff9a5a, cx, 4.54, MID, 0.8, 0.8, 0.04, 28);
