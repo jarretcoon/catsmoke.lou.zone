@@ -4,7 +4,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import type { AreaChunk } from './s1Frontage.ts';
-import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SHADE_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
+import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SHADE_ID, SOUTH_ROW_ID, TOWER_ID, WHEEL_AT } from './heroLinqFacts.ts';
 import { buildBlocks } from './heroLinqBlocks.ts';
 import { buildFront } from './heroLinqFront.ts';
 import { finish, linqKit, onePaint, settle, ORIGIN } from './heroLinqKit.ts';
@@ -18,8 +18,6 @@ import { lanes } from './laneClear.ts';
 import { sitters } from './sitters.ts';
 
 const ID = 'hero-linq';
-/** The wheel's centre, world metres. */
-const WHEEL_AT: Pt = [424, -310];
 const SITE = { x0: 0, x1: 448, z0: -440, z1: -225 } as const;
 /** Half a mile: how far off the district is already asked for. */
 const SEEN_FROM = 800;
