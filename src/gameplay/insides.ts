@@ -69,11 +69,13 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
-/** The Peppermill, booths and Fireside Lounge. New: its own numbers are the true-size map's. The door is in the west side, towards the Boulevard. */
-export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [844.6, -2081.1] }), [
-  [845.5, 881.5, -2092.3, -2069.1, -0.3, 3.2],
-  [843.9, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
-  [841.8, 843.9, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+/** The Peppermill, booths and Fireside Lounge. New. The door is in the north side, by the corner towards the Boulevard; he walks in along his own +x. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [857.5, -2093.7], quarter: 3 }), [
+  [845.5, 868.7, -2105.1, -2069.1, -0.3, 3.2],
+  [843.7, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.6, 843.7, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+  [849.3, 866.7, -2086.4, -2073.3, 3.2, 4.3], // the high ceiling over the dining room, and over the fire
+  [850.5, 858.1, -2102.5, -2094.9, 3.2, 4.2],
 ]);
 
 /**
@@ -500,9 +502,10 @@ export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [
 
 /**
  * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
+ * The room runs 24 m further east than the old map's, so that the tower's east leg lands in the middle of it, as it does.
  */
 export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
-  [35.3, 86.7, 57.3, 98.7, -0.3, 12.9],
+  [35.3, 110.7, 57.3, 98.7, -0.3, 12.9],
   [30.7, 35.5, 88.1, 95.9, -0.3, 5.05], // the way in
   [29.9, 30.9, 88.7, 95.3, 0.02, 4.6],
   [27.5, 30.5, 88.7, 95.3, 0.02, 4.6, 'solids'], // the building's solid stands two metres in front of its wall here

@@ -357,7 +357,7 @@ function buildVanderpump(b: WorldBuilder): void {
 }
 
 /** The Flamingo's casino floor (the true-size map stands it in the real building: src/districts/insideFlamingo.district.ts). */
-export function buildFlamingoCasino(b: WorldBuilder): void {
+export function buildFlamingoCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'flamingo',
     casinoName: 'Flamingo',
@@ -394,6 +394,7 @@ export function buildFlamingoCasino(b: WorldBuilder): void {
       { x: 62, z: -42, amount: 3, label: 'Flamingo Pink Slots Pack' },
     ],
     tourists: [{ pts: [[30, -42], [62, -42], [62, -90], [30, -90]], prop: 'cig' }, { pts: [[52, -48], [52, -88]], prop: 'bag' }],
+    ...o,
   });
 }
 

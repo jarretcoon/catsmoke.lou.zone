@@ -134,7 +134,7 @@ function lounger(k: Kit, x: number, z: number, ry: number, len: number, col: num
 }
 
 // ---------------------------------------------------------------- build
-export function buildLinqWalkIn(b: WorldBuilder): void {
+export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; metres: number }): void {
   buildCasinoFloor(b, {
     id: 'linq-hotel',
     casinoName: 'The LINQ',
@@ -375,10 +375,10 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     const shirt = () => GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)];
 
     // ---- the hexagon carpet over the whole floor
-    floorRect(k, mapLit(hexCarpet(), 0.5), ix0, ix1, iz0, iz1, 0.036, 3.2);
+    floorRect(k, mapLit(floor?.map ?? hexCarpet(), 0.5), ix0, ix1, iz0, iz1, 0.036, floor?.metres ?? 3.2);
 
     // ---- hex pendants along the aisle and the entry
-    for (const [x, z, c] of [[31, -126.5, 0xe83aa8], [37, -123.2, 0xb060ff], [43.6, -123.2, 0x3ad8e0], [50, -123.2, 0xe83aa8], [31, -121, 0xb060ff]] as Array<[number, number, number]>) hexLamp(k, x, CY - 0.9, z, 0.7, c, TOP);
+    for (const [x, z, c] of [[31, -126.5, 0xe83aa8], [37, -123.2, 0xb060ff], [43.6, -123.2, 0x3ad8e0], [50, -123.2, 0xe83aa8], [31, -121, 0xb060ff]] as Array<[number, number, number]>) if (!floor || z !== -123.2) hexLamp(k, x, CY - 0.9, z, 0.7, c, TOP);
 
     // ---- the front desk under the THE LINQ hex wall
     const dxm = (DESK[0] + DESK[1]) / 2;

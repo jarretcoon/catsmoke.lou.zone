@@ -239,7 +239,7 @@ export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
   const anim: Array<(t: number, dt: number) => void> = [];
 
   // ---------------------------------------------------------------- the Chandelier
-  const beadMat = new THREE.MeshBasicMaterial({ map: beadTexture(), color: 0xd8c0ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beadMat = new THREE.MeshBasicMaterial({ map: beadTexture(), color: 0x7c68ac, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const strands: THREE.BufferGeometry[] = [];
   const drops = new Kit();
   const rings = [1.9, 2.6, 3.3, 4.0, 4.7, 5.35];
@@ -259,7 +259,7 @@ export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
         g.translate(x, bottom + L / 2, z);
         strands.push(g);
       }
-      drops.add(new THREE.OctahedronGeometry(0.06, 0).scale(1, 1.8, 1), glow, 0xe8dcff, x, bottom - 0.08, z);
+      drops.add(new THREE.OctahedronGeometry(0.06, 0).scale(1, 1.8, 1), glow, 0xa898cc, x, bottom - 0.08, z);
     }
   });
   const merged = strands.length ? (strands.length === 1 ? strands[0] : mergeAll(strands)) : null;
@@ -269,9 +269,12 @@ export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
     group.add(cm);
   }
   drops.flush(group);
+  // the glow round bright things is stronger after dark: the beads dim with it, or they melt into one white patch
+  const beadDay = beadMat.color.clone();
+  b.every((_dt, _t, night) => void beadMat.color.copy(beadDay).multiplyScalar(1 - 0.62 * night));
   // glowing core haze and the canopy ring at the ceiling
-  k.cyl(add, 0x1a0a2a, CX, 6.2, CZ, 1.5, 1.5, 7.6, 20);
-  k.cyl(add, 0x14081e, CX, 7.0, CZ, 5.6, 5.6, 6.6, 32);
+  k.cyl(add, 0x0c0516, CX, 6.2, CZ, 1.5, 1.5, 7.6, 20);
+  k.cyl(add, 0x08030e, CX, 7.0, CZ, 5.6, 5.6, 6.6, 32);
   k.add(new THREE.TorusGeometry(5.6, 0.12, 6, 48).rotateX(Math.PI / 2), met, BRASS, CX, CEIL - 0.1, CZ);
   k.add(new THREE.TorusGeometry(2.0, 0.08, 6, 32).rotateX(Math.PI / 2), met, BRASS, CX, CEIL - 0.1, CZ);
   // back-bar island inside the ring: lit bottle shelves round a violet column

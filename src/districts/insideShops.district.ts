@@ -4,9 +4,9 @@ import { ABC_BLVD, ABC_MIRACLE_MILE } from '../gameplay/insides.ts';
 import { SMALL_SHOP, insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { buildAbcStore } from '../world/abcStore';
 import type { WorldBuilder } from '../world/builder';
 import { basic, mat } from '../world/props';
+import { abcStoreReal } from './abcStoreReal.ts';
 
 /** BLVD: the way in between the two shop windows of the real front (shopWindows.ts), glass on both sides, to the store's own front (old map numbers). */
 function blvdLobby(b: WorldBuilder): void {
@@ -28,7 +28,7 @@ function blvdLobby(b: WorldBuilder): void {
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
-    ...insideDistrict(registry, ABC_BLVD, [(b) => void buildAbcStore(b, 30.5, 158, -Math.PI / 2, { label: 'ABC Stores (BLVD)', w: 17, d: 18 }), blvdLobby], { vertices: 60000, geometryMB: 4, canvasMB: 6 }, SMALL_SHOP),
-    ...insideDistrict(registry, ABC_MIRACLE_MILE, [(b) => void buildAbcStore(b, 30.5, 158, -Math.PI / 2, { label: 'ABC Stores #103 (Miracle Mile)', w: 26, d: 18 })], { vertices: 60000, geometryMB: 4, canvasMB: 6 }),
+    ...insideDistrict(registry, ABC_BLVD, [(b) => abcStoreReal(b, 30.5, 158, -Math.PI / 2, { label: 'ABC Stores (BLVD)', w: 17, d: 18 }), blvdLobby], { vertices: 60000, geometryMB: 4, canvasMB: 14 }, SMALL_SHOP),
+    ...insideDistrict(registry, ABC_MIRACLE_MILE, [(b) => abcStoreReal(b, 30.5, 158, -Math.PI / 2, { label: 'ABC Stores #103 (Miracle Mile)', w: 26, d: 18, windows: true })], { vertices: 60000, geometryMB: 4, canvasMB: 14 }),
   ];
 }

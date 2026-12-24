@@ -86,6 +86,8 @@ export const ABC_ITEMS: AbcItem[] = [
   { id: 'shot-glass', cat: 'Souvenirs', name: 'Shot Glass', desc: 'Collectible. For milk.', price: 5 },
   { id: 'snow-globe', cat: 'Souvenirs', name: 'Strip Snow Globe', desc: 'Collectible. It never snows here.', price: 9 },
   { id: 'magnet', cat: 'Souvenirs', name: 'Welcome Sign Magnet', desc: 'Collectible.', price: 4 },
+  { id: 'abc-plate', cat: 'Souvenirs', name: 'Nevada Plate: LOU', desc: 'Collectible. They had LUKE, LUCY and, at the bottom, LOU.', price: 13, fx: { collect: true }, tag: 'LOU’S PICK' },
+  { id: 'abc-choc', cat: 'Snacks & Drinks', name: 'Las Vegas Chocolate Bar', desc: 'A roulette wheel on the wrapper. Tips ×1.2 for 90 s.', price: 6, fx: { tip: 1.2, secs: 90, icon: '🍫' } },
   { id: 'cards', cat: 'Essentials', name: 'Playing Cards', desc: 'Lou practices card counting. Gets to four.', price: 3 },
   { id: 'sunscreen', cat: 'Essentials', name: 'SPF 50 Sunscreen', desc: 'For the ears. The ears burn.', price: 11 },
   { id: 'charger', cat: 'Essentials', name: 'Phone Charger', desc: 'Lou does not have a phone. Peak degen purchase.', price: 25 },

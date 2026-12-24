@@ -83,7 +83,7 @@ export function installRealRides(h: RideshareHooks, drivers: readonly RideDriver
   const emit = (service: RideService, state: string, eta?: number, label?: string): void => {
     window.dispatchEvent(new CustomEvent('catsmoke:ride-status', { detail: { kind: service, state, etaSeconds: eta === undefined ? undefined : Math.max(0, Math.round(eta)), label } }));
   };
-  const etaOf = (j: Job): number => (trafficCalls.hire?.toGo(j.ride.slot) ?? 0) / PACE + 3;
+  const etaOf = (j: Job): number => (j.phase === 'arriving' ? (trafficCalls.hire?.eta(j.ride.slot) ?? 0) : (trafficCalls.hire?.toGo(j.ride.slot) ?? 0) / PACE + 3);
   const money = (n: number): string => `$${n.toFixed(2)}`;
 
   // ---- the cars: built the first time one is sent, and kept
