@@ -14,5 +14,5 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     (b) => hall(b, { name: 'Vanderpump Lobby • The way in', x0: -0.4, x1: 10, z0: -4.2, z1: 2.4, h: 4.8, open: ['west', 'east'], floor: mat(0x1c181a, 0.12), wall: 0x1a1419, ceiling: 0x100d10, lamp: 0xffb878 }),
     (b) => doorway(b, { side: 'west', at: -0.4, mid: -0.9, width: 5.8, h: 4.2, sign: { text: 'VANDERPUMP', w: 5, bg: '#120d12', fg: '#e8c878' } }),
     kickTo(-5, -0.9),
-  ], { vertices: 90000, geometryMB: 7, canvasMB: 26 });
+  ], { vertices: 110000, geometryMB: 7, canvasMB: 26 });
 }

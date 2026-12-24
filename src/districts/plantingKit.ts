@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
-import { blooms, type Mound } from './flowerBed.ts';
+import { blooms, type Mound } from '../world/flowerBed.ts';
 import { leafBlob } from './leafBlob.ts';
 import { cypressTree, palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
