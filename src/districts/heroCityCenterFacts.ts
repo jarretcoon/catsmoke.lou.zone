@@ -14,10 +14,9 @@ export interface Tower {
 }
 
 export const TOWERS: readonly Tower[] = [
-  // The Cosmopolitan: the slim tower by the Strip, the long bent slab behind it, and the podium between them and the sidewalk
+  // The Cosmopolitan: the slim tower by the Strip and the long bent slab behind it (the podium under them is heroCosmo's)
   { id: 'way/134795273', poly: 0, skin: 'cosmo', height: 184, crown: 3 },
   { id: 'way/27897905', poly: 0, skin: 'cosmo', height: 184, crown: 4 },
-  { id: 'way/472669744', poly: 0, skin: 'podium', height: 50, crown: 0 },
   // Aria: two tall curved wings, a third, and the two low ones
   { id: 'way/134930092', poly: 0, skin: 'aria', height: 183, crown: 7 },
   { id: 'way/134930090', poly: 0, skin: 'aria', height: 163, crown: 7 },

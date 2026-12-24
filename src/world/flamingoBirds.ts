@@ -175,9 +175,8 @@ export function pose(at: THREE.Matrix4, s: Stance, put: Limbs): void {
 }
 
 /** A flamingo that does not move: painted, as big as wanted (the pink ones in the fountain and by the garden's gate). */
-export function statue(k: Kit, x: number, y: number, z: number, yaw: number, size: number, feed: number, pink = 0xff7fae): void {
+export function statue(k: Pick<Kit, 'add'>, x: number, y: number, z: number, yaw: number, size: number, feed: number, pink = 0xff7fae, m: THREE.Material = vcMat(0.32)): void {
   const at = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(size, size, size)).setPosition(x, y, z);
-  const m = vcMat(0.32);
   const add = (g: THREE.BufferGeometry, t: THREE.Matrix4, c: number): void => k.add(g.applyMatrix4(t), m, c);
   pose(at, { mix: [1 - feed, feed, 0], walked: 0.12, pace: 0.5, t: 0 }, {
     body: (t) => add(bodyGeo(), t, pink),

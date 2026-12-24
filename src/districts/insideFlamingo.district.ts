@@ -13,6 +13,8 @@ import { doorway, hall, kickTo, raisedRoof } from './insideNorthKit.ts';
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, FLAMINGO, [
     (b) => buildFlamingoCasino(b, {
+      indoors: true,
+      bare: ['north', 'south', 'west', 'east'],
       // cream walls, a low ceiling with pink light behind its lips, grey stools: the floor as it is now
       wall: 0x8a6a62,
       ceiling: 0xe8dccb,

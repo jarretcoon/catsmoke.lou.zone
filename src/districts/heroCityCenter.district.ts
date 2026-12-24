@@ -1,5 +1,5 @@
 // The Cosmopolitan, Aria and Vdara at true size, by hand, on the map's outlines (`?district=heroCityCenter`; the strip district brings it along with the
-// north). Cosmopolitan: dark blue glass ribbed by balcony slabs, the video screen on the slim tower, the name on the slab. Aria: bright curved glass
+// north). Cosmopolitan: two towers of dark blue glass ribbed by balcony slabs, screens and the name crowning the slim one (its podium: heroCosmo). Aria: bright curved glass
 // under white louvred crowns. Vdara: three stepped crescents banded in white.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -27,7 +27,7 @@ const TILE_H = 25.6;
 
 /** Glass, slab edges and mullions per skin, and which rooms are lit at night. */
 const LOOK: Record<Skin, { glass: string[]; slab: string; slabPx: number; mullion: string; night: string; lit: number; nightSlab: string }> = {
-  cosmo: { glass: ['#27456f', '#315482', '#3d6494', '#223a60'], slab: '#c3cedd', slabPx: 10, mullion: '#4a5c7c', night: '#ffd9a0', lit: 0.14, nightSlab: '#10182c' },
+  cosmo: { glass: ['#243b5a', '#2c4869', '#375879', '#1e314b'], slab: '#bfc8d3', slabPx: 10, mullion: '#4a5c7c', night: '#ffd9a0', lit: 0.14, nightSlab: '#10182c' },
   aria: { glass: ['#3f74ac', '#4f86bd', '#6a9fd0', '#35659a'], slab: '#dbe6f0', slabPx: 3, mullion: '#a9c4dc', night: '#dfeaff', lit: 0.16, nightSlab: '#1a2a44' },
   vdara: { glass: ['#3a5878', '#476a8c', '#314a66', '#557a9c'], slab: '#eef1f4', slabPx: 9, mullion: '#7b90a6', night: '#ffd28c', lit: 0.13, nightSlab: '#202a38' },
 };
@@ -94,7 +94,7 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
     yield `citycenter ${t.id} ${t.poly}`;
   }
 
-  // ---- The Cosmopolitan: the video screen crowning the slim tower, the name along the slab, the marquee screens on the podium's Strip side
+  // ---- The Cosmopolitan: the video screens crowning the slim tower, the names
   // moving art rather than advertisements, as the hotel likes it
   const art: LedPage[] = [
     show({ bg: ['#1a0f5c', '#6a2bd0', '#0a5f6a'], art: 'bloom', ink: '#ff9ad8', head: ['THE', 'CHANDELIER'], font: SERIF, move: 'flow', change: 'iris' }),
@@ -106,22 +106,53 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
     led(b, { w: e.len, h: y1 - y0, px: Math.min(18, 1000 / e.len), hold: 8, pages: art }).on(wall(out(e.p), out(e.q), y0, y1, e.n, 0, 1, 0, 1));
   };
   const slim = local('way/134795273', 0);
-  for (const d of [[0, -1], [1, 0]] as Pt[]) {
+  // the screens crown its north and south faces, the name the one towards the Boulevard; all three on a dark band
+  const name = { day: '#f4f6fa', night: '#ffffff', tall: true };
+  for (const d of [[0, -1], [0, 1], [1, 0]] as Pt[]) {
     const e = facing(slim, d);
-    if (e) screen(e, 172, 184);
-  }
-  const marquee = facing(local('way/472669744', 0), [1, 0]);
-  if (marquee) {
-    screen(marquee, 12, 34);
-    const [x, z] = mid(marquee);
-    sign(b, 'THE COSMOPOLITAN', x + marquee.n[0] * 0.2, 40, z + marquee.n[1] * 0.2, marquee.n, Math.min(30, marquee.len), 4, { day: '#10141c', night: '#f4f0ff' });
+    if (!e) continue;
+    const off: (p: Pt, by: number) => Pt = (p, by) => [p[0] + e.n[0] * by, p[1] + e.n[1] * by];
+    c.put(wall(off(e.p, 0.15), off(e.q, 0.15), 171.4, 184.6, e.n, 0, 1, 0, 1), dark);
+    if (d[1]) screen(e, 172, 184);
+    else {
+      // a small THE beside letters as tall as the band, edge to edge
+      const letters = (ink: string) => (g: Ctx) => {
+        g.fillStyle = '#05070c';
+        g.fillRect(0, 0, 1024, 224);
+        g.fillStyle = ink;
+        g.textBaseline = 'middle';
+        for (const [text, x, y, wide, tall] of [['THE', 26, 74, 88, 62], ['COSMOPOLITAN', 128, 118, 872, 172]] as const) {
+          g.save();
+          g.font = `bold ${tall}px 'Arial Narrow', Arial`;
+          g.translate(x, y);
+          g.scale(wide / g.measureText(text).width, 1);
+          g.fillText(text, 0, 0);
+          g.restore();
+        }
+      };
+      const board = mat(b, { map: picture(b, 1024, 224, letters('#f4f6fa')), emissiveMap: picture(b, 1024, 224, letters('#ffffff')), emissive: 0xffffff, roughness: 0.6 }, 0.95, true);
+      c.put(wall(off(e.p, 0.35), off(e.q, 0.35), 173.6, 182.2, e.n, 0, 1, 0, 1), board);
+    }
   }
   const slab = local('way/27897905', 0);
-  // the name runs along the straight stretch of the north face at the west end (two edges of the outline, x -385 to -341), and on the Strip-facing end
-  const name = { day: '#f4f6fa', night: '#ffffff', tall: true };
+  // on the slab the name runs along the straight stretch at the west end (x -385 to -341), on both of its long faces
   sign(b, 'THE COSMOPOLITAN', -363 - ORIGIN.x, 180.5, 537 - ORIGIN.z, [0, -1], 42, 6.5, name);
-  const east = facing(slab, [1, 0]);
-  if (east) sign(b, 'THE COSMOPOLITAN', mid(east)[0], 180.5, mid(east)[1], east.n, east.len - 1, 5, name);
+  sign(b, 'THE COSMOPOLITAN', -372 - ORIGIN.x, 180.5, 562.8 - ORIGIN.z, [0, 1], 38, 6.5, name);
+  // at night a few balconies carry a line of blue light
+  const blue = mat(b, { color: 0x2a4a9a, emissive: 0x2f5cff }, 1.5, true);
+  const r = rng(hash32('cosmo balconies'));
+  for (const ring of [slim, slab]) {
+    for (const e of edges(ring)) {
+      if (e.len < 20) continue;
+      for (let i = 0; i < e.len * 0.62; i++) {
+        const long = 3.2 * (1 + Math.floor(r() * 4));
+        const s = r() * (e.len - long);
+        const y = 24 + Math.floor(r() * 45) * 3.2 + 0.2;
+        const at: (k: number) => Pt = (k) => [e.p[0] + ((e.q[0] - e.p[0]) * k) / e.len + e.n[0] * 0.12, e.p[1] + ((e.q[1] - e.p[1]) * k) / e.len + e.n[1] * 0.12];
+        c.put(wall(at(s), at(s + long), y, y + 0.32, e.n, 0, 1, 0, 1), blue);
+      }
+    }
+  }
   // ---- the names on Aria's tallest wing and on Vdara
   const aria = facing(local('way/134930092', 0), [1, 0]);
   if (aria) sign(b, 'ARIA', mid(aria)[0], 171, mid(aria)[1], aria.n, 30, 9, { day: '#f8fafc', night: '#ffffff', tall: true });

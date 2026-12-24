@@ -77,14 +77,6 @@ export function casinoWay(b: WorldBuilder): void {
 /** What stands at the garden's other door, on the LINQ Promenade: two pink birds as tall as a car is long. World numbers. */
 export function promenadeGate(b: WorldBuilder): void {
   const f = new Fitout(b, 'Flamingo', [64, 64]);
-  for (const [x, yaw] of [[102.2, 0.5], [109.6, -0.5]] as const) {
-    f.draw((k) => {
-      k.box(vcMat(0.6), 0xe9ddca, x, 0.2, -275.6, 1.3, 0.4, 1.1);
-      statue(k, x, 0.4, -275.6, Math.PI + yaw, 2.3, 0);
-    });
-    b.collider(x - 0.65, x + 0.65, -276.15, -275.05, 0, 0.42);
-    b.collider(x - 0.3, x + 0.3, -275.9, -275.3, 0, 3, true);
-  }
   // inside: pictures all the way down, on both walls in turn
   f.draw((k) => {
     for (let i = 0; i < 11; i++) k.at(105.8 + (i % 2 ? 1.66 : -1.66), 0, -270 + i * 3.9, i % 2 ? -Math.PI / 2 : Math.PI / 2, () => frames(k, [(i * 7) % 4 ? 0 : 0.2], 0, 1, i));

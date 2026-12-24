@@ -108,6 +108,26 @@ export function solidWords(text: string, font: string, w: number, h: number, dep
   });
 }
 
+/** The Flamingo's hand. */
+export const FLAMINGO_HAND = 'italic bold #px "Brush Script MT", "Segoe Script", cursive';
+/** Its name, solid, drawn heavy: on the plumes, over its doors. */
+export const flamingoName = (w: number, h: number, depth: number, heavy: number): Letters =>
+  solidShape(`flamingo-name|${heavy}`, w, h, depth, (g, cw, ch) => {
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.lineJoin = g.lineCap = 'round';
+    g.font = FLAMINGO_HAND.replace('#', '200');
+    const m = g.measureText('Flamingo');
+    const wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const k = Math.min((cw - 6) / (wide + 200 * heavy), (ch - 6) / (tall + 200 * heavy));
+    g.setTransform(k, 0, 0, k, cw / 2 + ((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2) * k, ch / 2 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) * k);
+    g.lineWidth = 200 * heavy;
+    g.strokeText('Flamingo', 0, 0);
+    g.fillText('Flamingo', 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  });
+
 /** Bends solid letters round an upright post `r` metres behind their backs, climbing `rise` metres to each metre along. The post ends up at the origin. */
 export function bent(l: Letters, r: number, rise = 0): Letters {
   for (const g of [l.face, l.side]) {
