@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { planLot, STORE_HALF } from '../../src/districts/bareLotsPlan.ts';
+import { DEUCE_STOPS_REAL } from '../../src/realMap/deuceStops.ts';
+import { REAL_PLACES } from '../../src/realMap/places.ts';
 import { inRing } from '../../src/world/buildingGen.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, solidsOnPavement } from './lib/paved.mjs';
@@ -63,6 +65,15 @@ test('L4 a road through a lot stays open: no post, pile, store or bush on it', (
     for (const q of p.fence.flat()) assert.ok(Math.abs(q[0] - x) >= 16, `${lot.id} a post at ${q}`);
     for (const f of p.fence) for (let i = 1; i < f.length; i++) assert.ok(Math.sign(f[i][0] - x) === Math.sign(f[i - 1][0] - x), `${lot.id} the wire crosses the road at ${f[i]}`);
     for (const [px, , r] of [...p.piles, ...p.plants]) assert.ok(Math.abs(px - x) >= 12 + r * 0.8, `${lot.id} something on the road at ${px}`);
+  }
+});
+
+test('L6 where the game sets him down stays open, and so do the bus stops', () => {
+  for (const lot of LOTS) {
+    const p = plan(lot);
+    const solid = [...p.fence.flat(), ...p.piles, ...p.stores.map((s) => [s.x, s.z])];
+    for (const s of REAL_PLACES) for (const q of solid) for (const at of [s.lou, s.car]) assert.ok(Math.hypot(q[0] - at[0], q[1] - at[1]) > 6.5, `${lot.id} something at ${q} by the start ${s.id}`);
+    for (const s of DEUCE_STOPS_REAL) for (const q of solid) assert.ok(Math.hypot(q[0] - s.x, q[1] - s.z) > 5.5, `${lot.id} something at ${q} by the stop ${s.name}`);
   }
 });
 

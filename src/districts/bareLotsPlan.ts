@@ -1,6 +1,8 @@
 // What stands on the bare lots along the Boulevard, worked out from their outlines (data/street/lots.json, scripts/bare-lots.mjs): the fence with its two ways
 // in, the ruts between them, scrub, dirt piles, and on a building site the stores. A pure function of the lot and the roads; nothing in a lane, on pavement,
 // in a building or on another thing. World metres. No three.js (checks/unit/barelots.test.mjs reads it).
+import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
+import { REAL_PLACES } from '../realMap/places.ts';
 import { nearestBoulevard } from '../world/boulevardLine.ts';
 import { centroid, hash32, inRing, rng, ringArea } from '../world/buildingGen.ts';
 
@@ -43,6 +45,26 @@ export const POST_M = 3;
 /** From the fence to the pavement: the sidewalk's room. */
 const WALK_M = 4.2;
 
+/** What must stay open on a lot besides the roads: where the game sets him down (his car, the camera behind him, the view ahead), and the Deuce's stops. */
+const OPEN: readonly (readonly [ax: number, az: number, bx: number, bz: number, r: number])[] = [
+  ...REAL_PLACES.map((p) => {
+    const [fx, fz] = [Math.sin(p.face), Math.cos(p.face)];
+    return [p.lou[0] - fx * 10, p.lou[1] - fz * 10, p.lou[0] + fx * 26, p.lou[1] + fz * 26, 7] as const;
+  }),
+  ...REAL_PLACES.map((p) => [p.car[0], p.car[1], p.car[0], p.car[1], 7] as const),
+  ...DEUCE_STOPS_REAL.map((s) => [s.x, s.z, s.x, s.z, 6] as const),
+];
+/** The roads, and the places above as if they were road too. */
+function withOpen(road: Roads): Roads {
+  const open = (x: number, z: number, reach: number): boolean =>
+    OPEN.some(([ax, az, bx, bz, r]) => {
+      const [dx, dz] = [bx - ax, bz - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t) < r + reach;
+    });
+  return { blocks: (x, z, r = 0.3) => road.blocks(x, z, r) || open(x, z, r), paved: (x, z, r = 0) => road.paved(x, z, r) || open(x, z, r) };
+}
+
 const toEdge = (x: number, z: number, ring: readonly Pt[]): number => {
   let best = Infinity;
   for (let i = 0; i < ring.length; i++) {
@@ -53,7 +75,8 @@ const toEdge = (x: number, z: number, ring: readonly Pt[]): number => {
   return best;
 };
 
-export function* planLot(lot: Lot, road: Roads): Generator<string, LotPlan, void> {
+export function* planLot(lot: Lot, roads: Roads): Generator<string, LotPlan, void> {
+  const road = withOpen(roads);
   const { out, no } = lot;
   const rnd = rng(hash32(lot.id));
   const xs = out.map((p) => p[0]), zs = out.map((p) => p[1]);
