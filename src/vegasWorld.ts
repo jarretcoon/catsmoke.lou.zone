@@ -187,6 +187,13 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
 // the road he is on comes first, then the buildings around him: six road tiles, two of them side streets a quarter mile off, used to be built
 // before the first building, and he stood in bare sand for 8 to 11 seconds after every jump
 const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 };
+/**
+ * How much of a frame goes into building, and the least milliseconds. A slow machine draws few frames, and 4 ms of building in each would leave
+ * a resort missing for minutes, so it is a share of the time the last frame took. Once all within half a mile stands the rest is only the
+ * skyline: it gets less, which took New York-New York from 38 to 46 frames a second while it came up, and the last of it about 15 seconds more.
+ */
+const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
+const BUILD_FAR = { share: 0.1, leastMs: 2 };
 /** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
 const REAL_DESKTOP_CAP = { vertices: 9e6, geometryMB: 420, canvasMB: 1500 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
@@ -500,10 +507,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       }
     }
     if (real) {
-      // A slow machine draws few frames, and 4 ms of building a frame would leave a resort missing for minutes: a quarter of the time the last
-      // frame really took (`dt` is capped), from the usual 4 ms up to 100.
-      const now = performance.now();
-      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(4, (now - streamedAt) / 4)) });
+      const now = performance.now(); // (the time the last frame really took: `dt` is capped)
+      const pace = streaming.loader.waitingWithin(BUILD_NEAR.withinM) ? BUILD_NEAR : BUILD_FAR;
+      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(pace.leastMs, (now - streamedAt) * pace.share)) });
       streamedAt = now;
     }
     streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it

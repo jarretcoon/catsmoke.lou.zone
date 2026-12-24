@@ -144,6 +144,8 @@ export interface DistrictLoader {
   resetTimings(): void;
   /** Change how much work an update does (the hitch gate runs the same field with no limit to show the gate can fail). Validated like the config. */
   setBudget(b: Partial<Pick<LoaderConfig, 'budgetMs' | 'stepsPerUpdate'>>): void;
+  /** Whether a district within `m` metres of somebody (or of where they are going) is still to be built or being built: a host can take its time over the rest. */
+  waitingWithin(m: number): boolean;
   /**
    * The distances GENERATED TILE districts (kind 'tile') are loaded and kept at, in place of `loadM` and `keepM`, which keep applying to every other district
    * (the street band stays 0.3 mile; the tiles reach out to the light radius of the device class). A tile's distance is measured from the focus points
@@ -574,6 +576,17 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     state: (id) => entries.get(id)?.state ?? 'unloaded',
     loadedIds: () => [...entries.values()].filter((e) => e.state === 'loaded').map((e) => e.def.id).sort(),
     buildingId: () => current?.def.id ?? null,
+    waitingWithin(m) {
+      for (const id of wanted) {
+        if ((distOf.get(id) ?? 0) > m) continue;
+        const e = entries.get(id);
+        if (e?.state === 'building') return true;
+        if (e) continue; // loaded, or failed
+        const def = registry.get(id);
+        if (def && !goingPast(def)) return true;
+      }
+      return false;
+    },
     resident: () => resident,
     committed: () => add(resident, current?.reserved ?? ZERO),
     wantedIds: () => [...wanted],
