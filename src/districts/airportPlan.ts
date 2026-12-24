@@ -12,6 +12,8 @@ export interface AirportData {
   stopways: { w: number; pts: Pt[] }[];
   helipads: Pt[];
   portals: { at: Pt; out: Pt; lanes: number }[];
+  jetBridges: Pt[][];
+  stands: { ref: string; pts: Pt[] }[];
 }
 
 export interface Box {
@@ -253,6 +255,88 @@ export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly 
       if (u < 0.28 || !clear(px, pz, 14 * scale)) continue;
       out.push({ x: px, z: pz, yaw: (row % 2 ? Math.PI : 0) + (chance(x, z, 4) - 0.5) * 0.3, scale, paint: Math.floor(chance(x, z, 5) * 4) });
     }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- the terminals and what stands round them
+
+/** The control tower (2016, 352 ft): OpenStreetMap has no outline of it. */
+export const TOWER: Pt = [2800, 3323];
+/** The mapped outline of the tower's shaft (109 m): buildTower draws it, so it is not also walled up as a shed. */
+export const TOWER_ID = 'way/340018195';
+
+export interface Landmark {
+  style: 't1' | 't3' | 'concourse' | 'garage' | 'stone';
+  height: number;
+  /** Written on its longest front; `face` is a point that front looks towards. */
+  sign?: string;
+  face?: Pt;
+}
+export const LANDMARKS: Readonly<Record<string, Landmark>> = {
+  'way/543168097': { style: 't1', height: 19, sign: 'TERMINAL 1', face: [2075, 3330] },
+  'way/18544876': { style: 'concourse', height: 12, sign: 'A GATES', face: [1750, 3000] },
+  'way/543168103': { style: 'concourse', height: 12, sign: 'B GATES', face: [1873, 3800] },
+  'way/18545080': { style: 'concourse', height: 13, sign: 'C GATES', face: [2600, 3450] },
+  'way/143887543': { style: 'concourse', height: 16, sign: 'D GATES', face: [3150, 3400] },
+  'way/143878600': { style: 't3', height: 22, sign: 'TERMINAL 3', face: [3200, 3000] },
+  'way/142900604': { style: 'garage', height: 24, sign: 'TERMINAL 3 PARKING', face: [3204, 3150] },
+  'way/111339177': { style: 'garage', height: 19, sign: 'TERMINAL 1 PARKING', face: [2100, 3300] },
+  'way/111394030': { style: 'garage', height: 20 },
+  'way/340018196': { style: 'stone', height: 19 }, // the building at the foot of the tower
+};
+/** An outline the map holds twice (it is way/111394030 with a corner more). */
+export const DOUBLED = 'way/372750765';
+
+/** Whether a road passes here (a building drawn over it keeps clear underneath). Every road of the chunks, the field's service roads too. */
+export function passageOf(ways: readonly Way[]): (x: number, z: number, more?: number) => boolean {
+  const cells = new Map<number, { a: Pt; b: Pt; half: number }[]>();
+  const key = (i: number, j: number): number => i * 10000 + j;
+  for (const w of ways) {
+    if (w.k !== 'road' || isConnectorTunnel(w) || w.tags.tunnel === 'yes') continue;
+    const half = halfRoad(w) ?? 3;
+    for (const s of pieces(w.pts as Pt[], 20)) {
+      for (let i = Math.floor((Math.min(s.a[0], s.b[0]) - 12) / 40); i <= Math.floor((Math.max(s.a[0], s.b[0]) + 12) / 40); i++) {
+        for (let j = Math.floor((Math.min(s.a[1], s.b[1]) - 12) / 40); j <= Math.floor((Math.max(s.a[1], s.b[1]) + 12) / 40); j++) {
+          let list = cells.get(key(i, j));
+          if (!list) cells.set(key(i, j), (list = []));
+          list.push({ a: s.a, b: s.b, half });
+        }
+      }
+    }
+  }
+  return (x, z, more = 0.8) => (cells.get(key(Math.floor(x / 40), Math.floor(z / 40))) ?? []).some((r) => nearSeg(x, z, r.a, r.b) < r.half + more);
+}
+
+export interface Airliner {
+  /** Where the nose wheel stands, and the way the nose points. */
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  /** 0 is Southwest's blue, 1 to 4 the others. */
+  paint: number;
+}
+
+const nearRings = (x: number, z: number, rings: readonly (readonly Pt[])[]): number => Math.min(...rings.map((r) => (inRing(x, z, r) ? 0 : Math.min(...r.map((p, i) => nearSeg(x, z, p, r[(i + 1) % r.length]))))));
+
+/** An airliner at the end of a gate's parking line, the end by the building; not one on top of another, and not every gate taken. */
+export function parkedAirliners(stands: AirportData['stands'], buildings: readonly (readonly Pt[])[]): Airliner[] {
+  const out: Airliner[] = [];
+  const middle = (p: Airliner): Pt => [p.x - p.dx * 16, p.z - p.dz * 16];
+  for (const s of [...stands].sort((a, b) => (a.ref < b.ref ? -1 : 1) || a.pts[0][0] - b.pts[0][0])) {
+    const [first, last] = [s.pts[0], s.pts[s.pts.length - 1]];
+    const atLast = nearRings(last[0], last[1], buildings) <= nearRings(first[0], first[1], buildings);
+    const nose = atLast ? last : first;
+    const back = atLast ? s.pts[s.pts.length - 2] : s.pts[1];
+    const len = Math.hypot(nose[0] - back[0], nose[1] - back[1]) || 1;
+    const u = chance(nose[0], nose[1]);
+    const p: Airliner = { x: nose[0], z: nose[1], dx: (nose[0] - back[0]) / len, dz: (nose[1] - back[1]) / len, paint: /^C/.test(s.ref) || (/^B/.test(s.ref) && u < 0.4) ? 0 : 1 + Math.floor(chance(nose[0], nose[1], 2) * 4) };
+    if (chance(nose[0], nose[1], 1) < 0.2) continue;
+    const [mx, mz] = middle(p);
+    if ([0, 12, 24, 34].some((d) => nearRings(p.x - p.dx * d, p.z - p.dz * d, buildings) < 4)) continue;
+    if (out.some((q) => Math.hypot(middle(q)[0] - mx, middle(q)[1] - mz) < 36)) continue;
+    out.push(p);
   }
   return out;
 }

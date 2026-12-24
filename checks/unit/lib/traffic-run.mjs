@@ -2,17 +2,19 @@
 import { createLaneNet, along } from '../../../src/streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../../../src/streaming/trafficSim.ts';
 import { signalState } from '../../../src/world/signalTime.ts';
-import { graphOf, trafficTiles } from './traffic-tiles.mjs';
+import { airportTiles, graphOf, trafficTiles } from './traffic-tiles.mjs';
 
 export const signal = signalState;
-export function netRound(x, z, r) {
+export function netRound(x, z, r, tiles = trafficTiles()) {
   const net = createLaneNet();
-  for (const t of trafficTiles()) {
+  for (const t of tiles) {
     if (t.box[0] > x + r || t.box[2] < x - r || t.box[1] > z + r || t.box[3] < z - r) continue;
     net.add(graphOf(t));
   }
   return net;
 }
+/** The net a ride to (x, z) finds: the airport's roads are districts of their own. */
+export const rideNet = (x, z) => netRound(x, z, 300, x > 1500 && z > 2300 ? airportTiles() : trafficTiles());
 const HALVES = [2.35, 2.5, 2.65];
 export const makeSim = (net, o = {}) => createTrafficSim(net, { cap: 700, radius: 400, seed: 7, signal, halfOf: (_c, r) => HALVES[Math.floor(r * 3)], seen: () => false, ...o });
 

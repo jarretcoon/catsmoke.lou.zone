@@ -26,14 +26,14 @@ const DOOR_S = 19.6;
 const HANGAR_HEIGHT: Record<string, number> = { 'way/172577644': 15, 'way/172577645': 9, 'way/172577647': 8, 'way/172577648': 15, 'way/457939133': 11 };
 const PAINTS = [0x1f2f52, 0x8c1f24, 0xb0883a, 0x2f3338];
 
-interface Kit {
+export interface Kit {
   b: DistrictBuilder;
   o: Pt;
   mg: Merger;
   mat: (color: number, roughness?: number, metalness?: number) => THREE.MeshStandardMaterial;
 }
 
-function kit(b: DistrictBuilder, o: Pt): Kit {
+export function kit(b: DistrictBuilder, o: Pt): Kit {
   const made = new Map<string, THREE.MeshStandardMaterial>();
   return {
     b,
@@ -49,7 +49,7 @@ function kit(b: DistrictBuilder, o: Pt): Kit {
 }
 
 /** An upright rectangle from a to c (world), y0 to y1, facing (c - a) turned to the left seen from above when `left`; uv in metres / `tile`. */
-function panel(k: Kit, m: THREE.Material, a: Pt, c: Pt, y0: number, y1: number, facing: Pt, tile = 3.2, off = 0): void {
+export function panel(k: Kit, m: THREE.Material, a: Pt, c: Pt, y0: number, y1: number, facing: Pt, tile = 3.2, off = 0): void {
   const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
   if (len < 0.05) return;
   const g = new THREE.PlaneGeometry(len, y1 - y0);
@@ -61,7 +61,7 @@ function panel(k: Kit, m: THREE.Material, a: Pt, c: Pt, y0: number, y1: number, 
 }
 
 /** A ring's edges with the unit normal pointing out of it. */
-function edges(ring: readonly Pt[]): { a: Pt; c: Pt; n: Pt; len: number }[] {
+export function edges(ring: readonly Pt[]): { a: Pt; c: Pt; n: Pt; len: number }[] {
   return ring.flatMap((a, i) => {
     const c = ring[(i + 1) % ring.length];
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -73,7 +73,7 @@ function edges(ring: readonly Pt[]): { a: Pt; c: Pt; n: Pt; len: number }[] {
 }
 
 /** A flat lid (a roof, a porch's underside, a paved strip) in one colour. */
-function lid(k: Kit, m: THREE.Material, ring: readonly Pt[], y: number, down = false): void {
+export function lid(k: Kit, m: THREE.Material, ring: readonly Pt[], y: number, down = false): void {
   const p: Part = { pos: [], nrm: [], uv: [], col: [], idx: [] };
   addFlat(p, ring.map((q): Pt => [q[0] - k.o[0], q[1] - k.o[1]]), [], y, [1, 1, 1], () => [0, 0]);
   const g = new THREE.BufferGeometry();
@@ -88,7 +88,7 @@ function solid(b: DistrictBuilder, ring: readonly Pt[], o: Pt, top: number): voi
 }
 
 /** Horizontal ribs, the metal the terminal is clad in: one repeat is 3.2 m. */
-function ribbed(b: DistrictBuilder, base: string, dark: string, light: string): THREE.MeshStandardMaterial {
+export function ribbed(b: DistrictBuilder, base: string, dark: string, light: string): THREE.MeshStandardMaterial {
   const canvas = b.res.canvas(64, 256);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = base;
@@ -106,12 +106,12 @@ function ribbed(b: DistrictBuilder, base: string, dark: string, light: string): 
   return b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide }));
 }
 
-function signs(k: Kit, list: readonly Sign[]): void {
+export function signs(k: Kit, list: readonly Sign[]): void {
   const made = signMeshes(list.map((s) => ({ ...s, x: s.x - k.o[0], z: s.z - k.o[1] })), k.b.res);
   for (const m of made.meshes) k.b.add(m);
   for (const { material, glow } of made.glowing) k.b.nightGlow(material, 0, glow);
 }
-const lettering = (text: string, at: Pt, n: Pt, y: number, w: number, h: number): Sign => ({ art: `text:none:ffffff:${text}`, x: at[0], y, z: at[1], nx: n[0], nz: n[1], w, h, sides: 1, glow: 0.7 });
+export const lettering = (text: string, at: Pt, n: Pt, y: number, w: number, h: number): Sign => ({ art: `text:none:ffffff:${text}`, x: at[0], y, z: at[1], nx: n[0], nz: n[1], w, h, sides: 1, glow: 0.7 });
 
 /** The two slanted bars beside the name. */
 function logo(k: Kit, at: Pt, n: Pt, y: number, h: number): void {

@@ -10,6 +10,7 @@ import { atResortFronts, offLanes, plantSolids, steerClear } from '../../../src/
 import { crossingWalks, crosswalks, junctionPaint } from '../../../src/districts/stripCrossings.ts';
 import { PLANTING } from '../../../src/districts/plantingPlan.ts';
 import { LANDMARK_SOLIDS } from '../../../src/districts/landmarkSolids.ts';
+import { ROAD_TILES, flatRoads } from '../../../src/districts/airportPlan.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 export const EDGE = 2300;
@@ -23,6 +24,11 @@ export function trafficTiles() {
     ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })),
     ...S1_Z.slice(1).map((z1, i) => ({ id: `s1-boulevard-${i + 1}`, chunks: s1, box: [-460, S1_Z[i], 440, z1] })),
   ];
+}
+/** The road tiles round the airport (airportRoads.district.ts), for what is tried out there. */
+export function airportTiles() {
+  const sets = flatRoads(read('south', /^e(-01|\+0[012])_n(-0[12]|\+0[01])\.json$/), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
+  return ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
 }
 export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });

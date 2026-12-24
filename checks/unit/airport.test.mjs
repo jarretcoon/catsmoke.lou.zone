@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { HANGAR_IDS, MAVERICK_ID, SIGNATURE_ID, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, rampJets, runwayPaint } from '../../src/districts/airportPlan.ts';
+import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_ID, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint } from '../../src/districts/airportPlan.ts';
 
 const data = JSON.parse(readFileSync('data/osm/airport.json', 'utf8'));
 const cells = ['00', '01', '02'].flatMap((e) => ['-02', '-01', '+00', '+01'].map((n) => `e+${e}_n${n}.json`));
@@ -57,4 +57,27 @@ test('the business jets stand on the ramp, off every road', () => {
     });
     assert.deepEqual(near, [], `a jet at ${j.x.toFixed(0)},${j.z.toFixed(0)} is on a road`);
   }
+});
+
+test('the terminals and garages are all in the areas, and a road through one keeps its passage', () => {
+  for (const id of Object.keys(LANDMARKS)) assert.ok(areas.some((a) => a.id === id && a.k === 'building'), id);
+  const pass = passageOf(ways);
+  // Terminal 1's departures road runs on through the terminal's own outline
+  const t1 = areas.find((a) => a.id === 'way/543168097').polys[0].o;
+  const under = ways.filter((w) => w.tags.name === 'Terminal 1 Departures').flatMap((w) => w.pts).filter(([x, z]) => inRing(x, z, t1));
+  assert.ok(under.length > 0, 'the road goes through');
+  for (const [x, z] of under) assert.ok(pass(x, z));
+  assert.equal(pass(0, 0, -100), false);
+});
+
+test('airliners stand at the gates, nose to a building, clear of the buildings and of each other', () => {
+  const rings = Object.entries(LANDMARKS).filter(([, m]) => m.style !== 'garage').map(([id]) => areas.find((a) => a.id === id).polys[0].o);
+  const list = parkedAirliners(data.stands, rings);
+  assert.ok(list.length > 60, `${list.length} airliners`);
+  assert.ok(list.filter((p) => p.paint === 0).length > 15, 'some in the blue of the airline Lou flew');
+  for (const p of list) {
+    assert.ok(Math.abs(Math.hypot(p.dx, p.dz) - 1) < 1e-6);
+    for (const r of rings) assert.ok(!inRing(p.x - p.dx * 18, p.z - p.dz * 18, r), `an airliner inside a terminal at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
+  }
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) assert.ok(Math.hypot(list[i].x - list[i].dx * 16 - list[j].x + list[j].dx * 16, list[i].z - list[i].dz * 16 - list[j].z + list[j].dz * 16) >= 36);
 });

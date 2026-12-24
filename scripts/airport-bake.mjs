@@ -1,6 +1,6 @@
 // scripts/airport-bake.mjs: what the area and road chunks do not carry of Harry Reid International Airport, from the same OpenStreetMap raw
 // captures (a sha256-checked local cache), in the one world frame: the airfield boundary (where the fence stands), runways, taxiways, aprons,
-// stopways, helipads and the two mouths of the Airport Connector's tunnel. Buildings, car parks and roads stay in data/osm/areas and data/osm/chunks.
+// stopways, helipads, jet bridges, parking positions and the two mouths of the Airport Connector's tunnel. Buildings, car parks and roads stay in data/osm/areas and data/osm/chunks.
 //
 //   node scripts/airport-bake.mjs build --cache <dir>     writes data/osm/airport.json
 //   node scripts/airport-bake.mjs check --cache <dir>     the committed file is what this tool builds from the raw cache
@@ -93,7 +93,11 @@ export function extractAirport(nodes, ways, relations, frame) {
     }
   }
   portals.sort((p, q) => p.at[1] - q.at[1] || p.at[0] - q.at[0]);
-  return { boundary: boundary ?? [], runways, taxiways, aprons, stopways, helipads, portals };
+
+  // the gates' jet bridges and the lines the airliners stop on (each ends where the nose wheel stands)
+  const jetBridges = of('jet_bridge').map(line).filter((p) => p.length > 1);
+  const stands = of('parking_position').map((w) => ({ ref: w.tags.ref ?? '', pts: line(w) })).filter((s) => s.pts.length > 1);
+  return { boundary: boundary ?? [], runways, taxiways, aprons, stopways, helipads, portals, jetBridges, stands };
 }
 
 export function airportText(data, files) {

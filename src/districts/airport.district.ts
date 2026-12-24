@@ -9,7 +9,13 @@ import type { Area } from '../world/buildingGen.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
-import { GROUND_TILES, HANGAR_IDS, MAVERICK_ID, SIGNATURE_ID, clipRing, fenceRuns, inBox, midOf, ownedByOthers, pieces } from './airportPlan.ts';
+import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, clipRing, fenceRuns, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
+import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
+import { flyAirliners, parkAirliners } from './airportPlanes.ts';
+import { buildTown, clearOfRoads } from './airportTown.ts';
+import { GANTRIES, buildGantries } from './airportWayfinding.ts';
+import { HERO_IDS } from './heroIds.ts';
+import { heightOf } from '../world/realBuildings.ts';
 import type { AirportData, Box, Pt, Seg } from './airportPlan.ts';
 import { buildCover, buildFence, buildField, buildPortal, isCover } from './airportField.ts';
 import { buildSignature } from './airportSignature.ts';
@@ -20,6 +26,8 @@ const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02}_n{-02
 
 /** The flat airfield shows from a long way off; a fence and a ramp only matter close up. */
 const FIELD_NEAR = { loadM: 1600, keepM: 1900 } as const;
+const TOWN_NEAR = { loadM: 800, keepM: 1000 } as const;
+const TOWN_SQUARE = 500;
 const WEST_NEAR = { loadM: 900, keepM: 1200 } as const;
 const FENCE_NEAR = { loadM: 700, keepM: 900 } as const;
 const COVER_NEAR = { loadM: 1100, keepM: 1400 } as const;
@@ -91,6 +99,65 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   });
   for (const [key, list, box] of squares(cover, COVER_SQUARE, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-cover-${key}`, box, COVER_NEAR, 6000, (b, origin) => buildCover(b, list, origin));
+  }
+
+  // ---- the terminals, the sheds inside the fence and the town outside it
+  const pass = passageOf(ways);
+  const built = areas.filter((a) => a.k === 'building' && a.id !== DOUBLED && a.id !== TOWER_ID && a.id !== SIGNATURE_CANOPY_ID && a.id !== SIGNATURE_ID && a.id !== MAVERICK_ID && !(HANGAR_IDS as readonly string[]).includes(a.id) && !HERO_IDS.has(a.id));
+  const marks = built.filter((a) => LANDMARKS[a.id]);
+  const rings = marks.filter((a) => LANDMARKS[a.id].style !== 'garage').map((a) => a.polys[0].o as Pt[]);
+  const airliners = parkedAirliners(data.stands, rings);
+  const inField = (a: Area): boolean => inRing(...centroid(a.polys[0].o), data.boundary);
+  for (const [id, name, box] of [
+    ['airport-t1', 'Terminal 1', { x0: 1550, x1: 2520, z0: 2850, z1: 4000 }],
+    ['airport-t3', 'Terminal 3', { x0: 2520, x1: 3700, z0: 2850, z1: 4100 }],
+  ] as const) {
+    add(kept, id, box, FIELD_NEAR, 120000, function* (b, origin) {
+      const f = facades(b);
+      const k = blockKit(b, origin);
+      for (const a of marks) {
+        if (!inBox(box, ...centroid(a.polys[0].o))) continue;
+        const mark = LANDMARKS[a.id];
+        for (const p of a.polys) buildBlock(k, f, p.o as Pt[], mark.style, mark.height, pass, mark);
+        yield 'terminal buildings';
+      }
+      const zone = id === 'airport-t1' ? { x0: 1850, x1: 2250, z0: 3050, z1: 3550 } : { x0: 2900, x1: 3600, z0: 3000, z1: 3300 };
+      b.zone(name, zone.x0 - origin[0], zone.x1 - origin[0], zone.z0 - origin[1], zone.z1 - origin[1]);
+      if (inBox(box, ...TOWER)) buildTower(k, f);
+      buildBridges(k, data.jetBridges.filter((p) => inBox(box, ...p[0])), rings);
+      yield 'jet bridges';
+      done(k);
+      yield 'terminal meshes';
+      parkAirliners(b, airliners.filter((p) => inBox(box, p.x, p.z)), origin);
+      if (id === 'airport-t1') flyAirliners(b, data.runways, origin);
+    });
+  }
+  // (what stands inside the fence and is none of those: hangars, cargo sheds, the fire station)
+  const sheds = built.filter((a) => !LANDMARKS[a.id] && inField(a) && clearOfRoads(a, pass));
+  for (const [key, list, box] of squares(sheds, 800, (a) => centroid(a.polys[0].o))) {
+    add(kept, `airport-sheds-${key}`, box, COVER_NEAR, 8000, function* (b, origin) {
+      const f = facades(b);
+      const k = blockKit(b, origin);
+      for (const a of list) {
+        for (const p of a.polys) buildBlock(k, f, p.o as Pt[], 'shed', heightOf(a.tags) ?? (a.cls === 'hangar' ? 13 : 8), pass);
+        yield 'sheds';
+      }
+      done(k);
+    });
+  }
+  const town = built.filter((a) => {
+    const [x, z] = centroid(a.polys[0].o);
+    return !LANDMARKS[a.id] && x >= 440 && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
+  });
+  for (const [key, list, box] of squares(town, TOWN_SQUARE, (a) => centroid(a.polys[0].o))) {
+    add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin));
+  }
+
+  for (const [key, list, box] of squares(GANTRIES, 400, (g) => g.at)) {
+    add(kept, `airport-signs-${key}`, box, PORTAL_NEAR, 2000, function* (b, origin) {
+      buildGantries(b, list, ways, pass, origin);
+      yield 'direction signs';
+    });
   }
 
   for (const [key, list, box] of squares(data.portals, 400, (p) => p.at)) {
