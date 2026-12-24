@@ -11,6 +11,7 @@ import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedLines } from '../world/roadgen/build.ts';
+import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -19,11 +20,12 @@ const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => 
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const DOWNTOWN = import.meta.glob('../../data/osm/chunks/downtown/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** S1's own districts (s1Boulevard.district.ts, S1_X and S1_Z; checks/unit/lanesolids.test.mjs holds them equal): the road tiles begin where they end. */
 export const ROADS_S1_Z = [2300, 3165, 4030, 4895, 5700] as const;
 const S1_TILES: StripTile[] = ROADS_S1_Z.slice(1).map((z1, i) => ({ id: `s1-${i}`, x0: -460, x1: 440, z0: ROADS_S1_Z[i], z1 }));
-const TILES: readonly StripTile[] = [...stripTiles(ROADS_S1_Z[0]), ...S1_TILES];
+const TILES: readonly StripTile[] = [...stripTiles(ROADS_S1_Z[0]), ...S1_TILES, ...DOWNTOWN_TILES];
 const SQUARE = 400;
 /** Past a square's edges, so a lane that crosses a border is whole on both sides of it. */
 const OVER = 30;
@@ -147,7 +149,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */
 export function lanes(): Promise<Lanes> {
-  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT)]).then(([south, north, strat]) => lanesFrom(oneOwner(oneOwner(south, north), strat)));
+  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN)]).then(([south, north, strat, downtown]) => lanesFrom(oneOwner(oneOwner(oneOwner(south, north), strat), downtown)));
   return loaded;
 }
 

@@ -100,7 +100,7 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
 /** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
 const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
 
-function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
+export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
