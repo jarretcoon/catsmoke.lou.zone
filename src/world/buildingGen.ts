@@ -522,7 +522,7 @@ export interface GroundLook {
   layer: Layer;
   color: number;
   /** 'asphalt' paints the stalls (UV along the lot's long side, metres). */
-  textured?: 'asphalt' | 'gravel';
+  textured?: 'asphalt' | 'gravel' | 'pool' | 'lake';
 }
 
 /** What a ground area looks like; null = not drawn (`part` and `building` are the buildings'). */
@@ -536,7 +536,7 @@ export function groundLook(a: Area): GroundLook | null {
       if (c === 'green') return { layer: 3, color: 0x8fd052 };
       if (c === 'tee') return { layer: 3, color: 0x7fc04a };
       if (c === 'bunker') return { layer: 3, color: 0xf2f0e8 };
-      if (c === 'water_hazard' || c === 'lateral_water_hazard') return { layer: 3, color: 0x4f94b8 };
+      if (c === 'water_hazard' || c === 'lateral_water_hazard') return { layer: 3, color: 0x3f7488, textured: 'lake' };
       // the Las Vegas Golf Center is mapped as one 43-acre golf_course polygon; the real lot is tan dirt and sand with a small green par-3 patch (look check 12-09, aerial in referencesS1las-vegas-golf-center)
       if (c === 'golf_course') return /golf center/i.test(a.tags.name ?? '') ? { layer: 1, color: 0xb9a37b } : { layer: 1, color: 0x5f8f3e };
       return { layer: 2, color: 0x6fa844 };
@@ -553,7 +553,7 @@ export function groundLook(a: Area): GroundLook | null {
     case 'pitch':
       return { layer: 2, color: 0x6fa24f };
     case 'water':
-      return { layer: 3, color: c === 'swimming_pool' || c === 'hot_tub' ? 0x56b7d9 : 0x4f94b8 };
+      return c === 'swimming_pool' || c === 'hot_tub' ? { layer: 3, color: 0x4fc0dc, textured: 'pool' } : { layer: 3, color: 0x3f7488, textured: 'lake' };
     default:
       return null;
   }
@@ -568,7 +568,10 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     if (o.length < 3) continue;
     const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     let uvOf: (x: number, z: number) => [number, number] = () => [0, 0];
-    if (g.textured === 'gravel') {
+    if (g.textured === 'pool' || g.textured === 'lake') {
+      const [ox, oz] = origin.map((v) => ((v % WATER_REPEAT_M) + WATER_REPEAT_M) % WATER_REPEAT_M);
+      uvOf = (x, z) => [(x + ox) / WATER_REPEAT_M, (z + oz) / WATER_REPEAT_M];
+    } else if (g.textured === 'gravel') {
       // in step with the squares round it, and in small numbers wherever the district stands
       const [ox, oz] = origin.map((v) => ((v % GRAVEL_REPEAT_M) + GRAVEL_REPEAT_M) % GRAVEL_REPEAT_M);
       uvOf = (x, z) => [(x + ox) / GRAVEL_REPEAT_M, (z + oz) / GRAVEL_REPEAT_M];
@@ -595,6 +598,8 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
 
 /** One repeat of the picture of stones on bare ground (stripGround.ts). */
 export const GRAVEL_REPEAT_M = 8;
+/** Metres one picture of water covers (poolWater.ts). */
+export const WATER_REPEAT_M = 6;
 
 /** One repeat of the asphalt picture: two stalls (2.7 m each) wide, one double row with its aisle (5.5 + 7 + 5.5 m) deep. */
 export const PARKING_TILE: [number, number] = [5.4, 18];

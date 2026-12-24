@@ -48,6 +48,8 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
 import { netOf } from '../world/roadgen/build.ts';
+import { nameSignMesh } from '../world/nameSignsPaint.ts';
+import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 
 /** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -198,6 +200,14 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const onRoad = onRoadSurface(roads); // built once: the ground cover under the road, then the trees off it
   const front = frontageOf({ x0: S1_X[0], x1: S1_X[1], z0, z1 }, { x: cx, z: cz }, data.areas, data.paths, undefined, onRoad);
   yield 'frontage';
+  const o: [number, number] = [cx, cz];
+  const box = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
+  const names = nameSignMesh(yield* hangNames(b, front.parts, front.named, o, surroundings(data.areas.flatMap((c) => c.areas), box, o, road, () => false)), b.res);
+  if (names) {
+    b.add(names.mesh);
+    b.nightGlow(names.material, 0, NAMES_GLOW);
+  }
+  yield 'names';
   const mats = createFrontageMaterials(b.res);
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);

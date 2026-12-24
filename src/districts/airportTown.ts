@@ -7,7 +7,11 @@ import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { heightOf } from '../world/realBuildings.ts';
 import { deckColor } from '../world/stripGround.ts';
-import type { Pt } from './airportPlan.ts';
+import { nameSignMesh } from '../world/nameSignsPaint.ts';
+import type { Box, Pt } from './airportPlan.ts';
+import type { Lanes } from './laneClear.ts';
+import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
+import type { Named } from './streetNames.ts';
 import { lettering, signs, edges } from './airportSignature.ts';
 import { blockKit } from './airportTerminals.ts';
 import type { Passage } from './airportTerminals.ts';
@@ -20,11 +24,13 @@ export const clearOfRoads = (a: Area, pass: Passage): boolean =>
     return Array.from({ length: n }, (_, k) => pass(x + ((u - x) * k) / n, z + ((v - z) * k) / n, -0.5)).some(Boolean);
   }));
 
-export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt): Generator<string, void, void> {
+/** `all` is every building near the airport (one can stand before another's sign). */
+export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt, all: readonly Area[], box: Box, road: Pick<Lanes, 'blocks' | 'paved'>): Generator<string, void, void> {
   const parts: Parts = new Map();
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
   const hotels: { a: Area; top: number }[] = [];
+  const named: Named[] = [];
   let n = 0;
   for (const a of list) {
     if (++n % 12 === 0) yield 'buildings';
@@ -34,8 +40,15 @@ export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt
     posts.push(...addBuilding(parts, a, origin, look, rnd));
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: { o: p.o.map(([x, z]): Pt => [x - origin[0], z - origin[1]]), h: p.h.map((r) => r.map(([x, z]): Pt => [x - origin[0], z - origin[1]])) }, top: look.height });
     if (a.tags.name && a.tags.tourism === 'hotel') hotels.push({ a, top: look.height });
+    else if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
+  const names = nameSignMesh(yield* hangNames(b, parts, named, origin, surroundings(all, box, origin, road, () => false)), b.res);
+  if (names) {
+    b.add(names.mesh);
+    b.nightGlow(names.material, 0, NAMES_GLOW);
+  }
+  yield 'names';
   const mats = createFrontageMaterials(b.res);
   for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, (m as THREE.MeshStandardMaterial).map ? 1.15 : UNDERSIDE_GLOW);
