@@ -262,6 +262,7 @@ test('S2B-9 a district\'s signs make one canvas and one mesh a page of 32 pictur
     },
     add: () => made.meshes++,
     nightGlow: () => made.glow++,
+    paints: [],
   };
   const signs = placeSigns(all, PLACES, streets);
   for (let i = 0; i < 2; i++) {
@@ -276,9 +277,14 @@ test('S2B-9 a district\'s signs make one canvas and one mesh a page of 32 pictur
   assert.equal(made.glow, made.meshes);
   const px = made.canvases.reduce((s, [w, h]) => s + w * h, 0);
   assert.ok(px <= 2 * MAX_PAGES * 2048 * 1024, `${px} px in all`);
+  // the pictures are left for later, one a step, and every one of them paints
+  assert.ok(b.paints.length >= made.canvases.length, `${b.paints.length} pictures left for later`);
+  for (const paint of b.paints) paint();
   const none = made.canvases.length;
+  const queued = b.paints.length;
   plantSigns(b, [], { x: 0, z: 0 });
   assert.equal(made.canvases.length, none, 'no signs, no canvas');
+  assert.equal(b.paints.length, queued, 'and nothing to paint');
 });
 
 test('S2B-10 each sign belongs to exactly one district tile', () => {

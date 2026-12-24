@@ -23,7 +23,7 @@ import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGround, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
+import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -197,7 +197,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   // the plants round a lot keep off the roads and driveways, and out of the footbridges' stairs and lifts
   const bridges = REAL_MAP ? BRIDGE_SETS.flatMap((set) => bridgeKeepOut(set, 0, 0)) : [];
   const open = (x: number, z: number, r: number): boolean => !bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) && !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  for (const m of stripGround(parts, b.res, d.all, inTile, origin, GROUND_Y, open).meshes) b.add(m);
+  for (const m of (yield* stripGroundSteps(parts, b.res, d.all, inTile, origin, GROUND_Y, open)).meshes) b.add(m);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];

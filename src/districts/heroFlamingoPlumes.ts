@@ -240,7 +240,7 @@ const LIGHT = /* glsl */ `#include <color_fragment>
 }`;
 
 /** The three plumes; `origin` is the district's. */
-export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: number }): void {
+export function* flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: number }): Generator<string, void, void> {
   const neon = new Neon();
   const stand = (p: { x: number; z: number; out: readonly [number, number] | readonly number[] }): number => {
     const turn = Math.atan2(p.out[0], p.out[1]);
@@ -301,7 +301,9 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
     for (const x of [-3.6, -1.6, 1.6, 3.6]) neon.pipe(PAINT, 0x7a2230, 0.1, 1, (t) => v3(x * (0.75 + 0.25 * t), y + 5.6 + t * (3.5 - Math.abs(x) * 0.12), -1.6 + t * 0.2), 4);
     neon.pipe(PAINT, 0x7a2230, 0.13, 12, (t) => v3((t - 0.5) * 9.4, y + 9.1 - Math.pow((t - 0.5) * 9.4, 2) * 0.035, -1.4), 4);
     const turn = stand(p);
+    yield 'great plume';
     const big = name(11.4, 4.4, 0.35, 0.1);
+    yield 'great name';
     for (const g of [big.face, big.side]) {
       const q = g.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) - q.getX(i) * q.getX(i) * 0.035);
@@ -311,6 +313,7 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
     hang(b, placed(big, nx, y + 10.9, nz, turn), letterFace(b, { color: 0xf6e4b4, glow: 0xffd890, night: 0.98, day: 0.45, bulbs: 0.24 }), glowing(b, 0xa83a34, 0xc04a30, 0.4));
   }
 
+  yield 'great plume and name';
   // ---- the lotus, on the long front over the doors
   {
     const p = PLUMES.lotus;
@@ -334,6 +337,7 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
     hang(b, placed(name(5.8, 2.1, 0.2, 0.05), nx, 6.95, nz, turn), letterFace(b, { color: 0xff7aa8, glow: 0xff5a96, night: 0.86, day: 0.3 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x7a1c40, roughness: 0.5 })));
   }
 
+  yield 'lotus';
   // ---- the north point: red wings on a stepped urn, the framed board on its mast, the gold crest over it
   {
     const p = PLUMES.north;
@@ -390,6 +394,7 @@ export function flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numbe
     }
   }
 
+  yield 'north plume';
   // ---- one mesh, one material
   const uniforms = { plumeClock: { value: 0 }, plumeNight: { value: 0.2 } };
   const m = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }));

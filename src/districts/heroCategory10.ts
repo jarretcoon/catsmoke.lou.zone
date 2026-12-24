@@ -505,6 +505,7 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
   {
     const p = local(north, s, 5.4, 0.42);
     hang(b, placed(solidWords('HURRICANE BAR', BLOCK, w, 0.9, 0.14), p.x, p.y, p.z, north.turn), white, edge);
+    yield 'category 10 bar';
   }
   b.shopSpots.push({ kind: 'store', position: b.toWorld(HURRICANE_BAR.x - origin.x, 0, HURRICANE_BAR.z - 2 - origin.z), radius: 2.6, label: 'Category 10', catalog: 'category10', hint: 'frozen drinks to go' });
   // the upright sign stands out from the wall by the corner, read from both ways along the Promenade
@@ -514,8 +515,12 @@ export function* category10(b: DistrictBuilder, origin: { x: number; z: number }
   for (const way of [1, -1]) {
     const p = local(north, mast - way * 0.28, 0, 1.3);
     const turn = north.turn - (way * Math.PI) / 2;
-    [...'CATEGORY'].forEach((c, i) => hang(b, placed(solidWords(c, BLOCK, 0.8, 0.58, 0.1), p.x, 11.1 - i * 0.7, p.z, turn), white, edge));
+    for (const [i, c] of [...'CATEGORY'].entries()) {
+      hang(b, placed(solidWords(c, BLOCK, 0.8, 0.58, 0.1), p.x, 11.1 - i * 0.7, p.z, turn), white, edge);
+      yield 'category 10 letter';
+    }
     hang(b, placed(solidWords('10', BLOCK, 1.15, 0.85, 0.12), p.x, 5, p.z, turn), gold, edge);
+    yield 'category 10 letter';
   }
   const tube = glowing(b, 0x4fb8dc, 0x39c8ff, 0.85, 0.15);
   const neon = new Pile();

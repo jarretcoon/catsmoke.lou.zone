@@ -54,12 +54,15 @@ export async function solidsOf(names, search = '?district=strip&map=real', extra
     for (let i = 0; i < names.length; i++) await game[`r${i}`](registry);
     const out = new Map();
     out.builders = new Map();
+    out.paints = new Map(); // how many pictures each left for later
     out.THREE = game.THREE;
     out.game = game; // and whatever `extra` asked for
     for (const d of defs.values()) {
       const def = { ...d, frame: { x: d.origin.x, y: 0, z: d.origin.z }, seed: d.seed ?? 0 };
       const b = new game.DistrictBuilder(new game.THREE.Scene(), def, true);
       for (const _ of d.build(b) ?? []);
+      out.paints.set(d.id, b.paints.length);
+      for (const paint of b.paints.splice(0)) paint(); // as the host does when the build is over
       out.set(d.id, b.colliders.concat(b.vipColliders));
       out.builders.set(d.id, b);
     }

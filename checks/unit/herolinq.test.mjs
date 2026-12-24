@@ -18,6 +18,12 @@ test('H1 the High Roller is 550 ft tall and 520 ft across, with 28 cabins, clear
   assert.ok(LEG.z < 24, 'the four feet stand on a narrow base, out of the street south of it');
 });
 
+test('H1b its signs are painted one a step, not a whole sheet in one frame', async () => {
+  const made = await solidsOf(['heroLinq']);
+  const n = [...made.paints.values()].reduce((a, b) => a + b, 0);
+  assert.ok(n > 60, `${n} pictures left for the steps after the build`);
+});
+
 test('H2 the outlines it builds on are in the map data and the generic blocks leave them alone', () => {
   const ids = new Set(JSON.parse(fs.readFileSync(new URL('../../data/osm/areas/strip/e+00_n+02.json', import.meta.url))).areas.map((a) => a.id));
   for (const id of [TOWER_ID, CASINO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, CHAYO_ID]) {

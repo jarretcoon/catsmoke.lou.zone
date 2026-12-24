@@ -248,11 +248,12 @@ export interface GroundCover {
  * desert plants round each of its parking lots. The plants go into `parts` under 'paint' (the tile's vertex-coloured material), and none where `open` says
  * no: a bed runs right across the lot's own driveways and along the street. `inTile` asks by centroid.
  */
-export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true): GroundCover {
+export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true): Generator<string, GroundCover, void> {
   const flat: Parts = new Map();
   const blocked: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
   const taken = ringsAt(blocked);
+  let planted = 0;
   for (const a of areas) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
@@ -272,6 +273,7 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
         if (polyArea(poly) < 400) continue;
         const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 4.5);
         for (const [x, z] of spots) {
+          if (++planted % 24 === 0) yield 'plants round the lots';
           const wx = x + origin[0];
           const wz = z + origin[1];
           if (taken(wx, wz)) continue;
@@ -283,6 +285,7 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
       }
     }
   }
+  yield 'plants round the lots';
   const gravel = cover(res, picture(res, GRAVEL_STONES));
   const meshes = [
     flatMesh(flat, 'apron', res, cover(res, picture(res, APRON)), APRON_TILE_M, origin, 1.5),
@@ -290,6 +293,15 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
   return { meshes };
+}
+
+/** The same in one go. */
+export function stripGround(...args: Parameters<typeof stripGroundSteps>): GroundCover {
+  const steps = stripGroundSteps(...args);
+  for (;;) {
+    const at = steps.next();
+    if (at.done) return at.value;
+  }
 }
 
 // ---------------------------------------------------------------- roofs
