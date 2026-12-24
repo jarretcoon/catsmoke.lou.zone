@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { marbleFigure } from './marble.ts';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -273,36 +274,15 @@ export function chandelier(k: Kit, x: number, y: number, z: number, r: number, c
 }
 
 /**
- * A draped classical statue (plinth, robed body, head, raised arm) merged into a kit, ~h tall on the plinth.
- * `pose` turns the raised arm (0 = right arm up, 1 = left arm forward).
+ * A marble figure merged into a kit, ~h tall on the plinth: 0 is a goddess holding up a wreath, 1 a senator with a scroll.
  */
 export function statue(k: Kit, m: THREE.Material, x: number, y: number, z: number, h: number, facing: number, pose = 0, plinth?: THREE.Material): void {
   const s = h / 2.4;
-  const P = (lx: number, ly: number, lz: number): [number, number, number] => {
-    const c = Math.cos(facing);
-    const sn = Math.sin(facing);
-    return [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];
-  };
   if (plinth) {
     k.box(plinth, x, y - 0.8 * s, z, 1.3 * s, 1.6 * s, 1.3 * s, facing);
     k.box(plinth, x, y - 0.05 * s, z, 1.5 * s, 0.1 * s, 1.5 * s, facing);
   }
-  const at = (g: THREE.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, rz = 0) => {
-    const [wx, wy, wz] = P(lx, ly, lz);
-    k.at(m, g, wx, wy, wz, facing, rx, rz);
-  };
-  at(new THREE.CylinderGeometry(0.28 * s, 0.42 * s, 1.3 * s, 10), 0, 0.65 * s, 0); // robe
-  at(new THREE.CylinderGeometry(0.24 * s, 0.28 * s, 0.6 * s, 10), 0, 1.6 * s, 0); // torso
-  at(new THREE.SphereGeometry(0.17 * s, 10, 8), 0, 2.1 * s, 0.02 * s); // head
-  at(new THREE.CylinderGeometry(0.2 * s, 0.24 * s, 0.25 * s, 10), 0, 1.3 * s, 0); // belt drape
-  at(new THREE.BoxGeometry(0.5 * s, 0.9 * s, 0.12 * s), -0.1 * s, 1.35 * s, -0.22 * s, 0.15, 0.25); // cloak fold
-  if (pose === 0) {
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.85 * s, 6), 0.32 * s, 2.15 * s, 0, 0, -0.25); // raised right arm
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), -0.3 * s, 1.45 * s, 0.08 * s, 0, 0.15);
-  } else {
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), -0.3 * s, 1.7 * s, 0.3 * s, 1.2, 0); // arm forward
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), 0.3 * s, 1.45 * s, 0.05 * s, 0, -0.15);
-  }
+  k.at(m, marbleFigure(pose ? 'senator' : 'goddess', h * 0.96), x, y, z, facing);
 }
 
 /** Piazza lamp post: dark iron column, scrolled arms, three glowing globes. */

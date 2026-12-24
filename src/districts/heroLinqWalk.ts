@@ -1,9 +1,10 @@
 // The LINQ Promenade itself: pavers, the lamps with their three lanterns, palms and leafy trees, bulbs strung across, the fountain with its crossed palms,
-// the round tower over the Icebar, the Flamingo's pink wall, and the zipline's ten wires overhead.
+// the round tower over the Icebar, the Flamingo's door, and the zipline's ten wires overhead.
 import * as THREE from 'three';
 import { fillSolid } from './heroBlvdKit.ts';
 import { at, block, finish, many, nearOnly, paint, palms, pic, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
+import { flamingoDoor } from './heroLinqFlamingo.ts';
 import { wireAt } from './heroLinqZip.ts';
 import { FLY, FOUNTAIN, IN_N_OUT, WALK } from './heroLinqPlan.ts';
 import { edgesAt, lampSpots, treeSpots } from './heroLinqTrees.ts';
@@ -266,14 +267,7 @@ export function* buildWalk(q: LinqKit): Generator<string, void, void> {
   block(q, mat.stone, 0xcfc0a2, X(IN_N_OUT.x0), X(IN_N_OUT.x1), 0, 9, Z(IN_N_OUT.z), Z(IN_N_OUT.z) + 0.3, 2.4);
   // its name, for whoever is too far away for the restaurant itself to be there (that takes the wall's place, sign and all)
   pic(q, mat.signs, q.art.spot.innout, X(243.7), 6.9, Z(IN_N_OUT.z) - 0.04, 11.4, 1.9, Math.PI);
-  // the Flamingo's side of the square: pink, with its name
-  block(q, mat.plain, 0xe88aa8, X(91.3), X(112.7), 0, 8.5, Z(-274), Z(-273.4));
-  for (let i = 0; i < 9; i++) k.box(mat.plain, i % 2 ? 0xf6b8c8 : 0xd86a92, X(93 + i * 2.25), 4.2, Z(-274.1), 0.7, 8.4, 0.3);
-  k.at(X(102), 0, Z(-274.3), Math.PI, () => {
-    k.box(mat.metal, 0x16161a, 0, 6, 0.1, 10.2, 2.75, 0.2);
-    pic(q, mat.signs, art.spot.flamingo, 0, 6, 0.22, 10, 2.5);
-  });
-  b.collider(X(91.3), X(112.7), Z(-274.4), Z(-273.4), 0, 8.5, true);
+  flamingoDoor(q);
   finish(q);
   // the zipline's wires, from the tower at the Strip to the landing by the wheel
   const wires: number[] = [];

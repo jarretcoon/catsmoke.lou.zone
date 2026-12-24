@@ -35,6 +35,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-cosmo": {
+      "shops": 2,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-cromwell": {
       "shops": 0,
       "games": 0,
@@ -1138,7 +1155,7 @@
       "props": 0,
       "usable": 368,
       "dead": 0,
-      "vertices": 81719
+      "vertices": 102260
     },
     "inside-casino-royale": {
       "shops": 6,
@@ -1274,7 +1291,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 79240
+      "vertices": 77572
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1291,7 +1308,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 281471
+      "vertices": 279579
     },
     "inside-fontainebleau": {
       "shops": 6,
@@ -1325,7 +1342,7 @@
       "props": 0,
       "usable": 29,
       "dead": 0,
-      "vertices": 53849
+      "vertices": 91495
     },
     "inside-golden-nugget": {
       "shops": 2,
@@ -1903,7 +1920,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 119416
+      "vertices": 122669
     },
     "inside-via-bellagio": {
       "shops": 22,

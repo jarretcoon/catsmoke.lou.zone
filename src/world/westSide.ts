@@ -553,7 +553,8 @@ export function buildConservatory(b: WorldBuilder): void {
 
 const FORUM_LOBBY = { fx0: -46, fx1: -26, fz0: -162, fz1: -138 };
 /** Caesars Palace's casino floor (the true-size map stands it in the real building: src/districts/insideCaesars.district.ts). */
-export function buildCaesarsCasino(b: WorldBuilder): void {
+/** `more`: what the true-size map changes, where the room stands inside the real building. */
+export function buildCaesarsCasino(b: WorldBuilder, more: Partial<CasinoSpec> = {}): void {
   buildCasinoFloor(b, {
     id: 'caesars',
     casinoName: 'Caesars Palace',
@@ -589,6 +590,7 @@ export function buildCaesarsCasino(b: WorldBuilder): void {
       { x: -66, z: -36, y: 1.3, amount: 5, label: 'Caesars Craps Rail Pack!' },
     ],
     tourists: [{ pts: [[-60, -28], [-96, -28], [-96, -76], [-60, -76]], prop: 'cig' }, { pts: [[-70, -44], [-70, -64]], prop: 'yard-drink' }],
+    ...more,
   });
 }
 

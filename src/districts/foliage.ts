@@ -6,10 +6,11 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 
 const W = 512;
 const H = 256;
-/** The picture's three parts, as texture coordinates: a pine bough (its stem at the left), a clump of leaves, and a solid dot for the bark. */
+/** The picture's two parts, as texture coordinates: a pine bough (its stem at the left) and a clump of leaves. The bark takes its white from the middle of the
+ *  clump's last leaf: a patch of its own would have to lie in a part, and was a solid square in the corner of every clump. */
 const BOUGH = [0.004, 0.496] as const;
 const CLUMP = [0.504, 0.996] as const;
-const DOT = [(W - 8) / W, 8 / H] as const;
+const DOT = [0.75, 0.5] as const;
 
 /** A fixed little random run, so a picture or a tree is the same on every visit and takes nothing from the district's own numbers. */
 function run(seed: number): () => number {
@@ -69,7 +70,9 @@ function paint(b: DistrictBuilder): THREE.Texture {
     g.fill();
   }
   g.fillStyle = '#ffffff';
-  g.fillRect(W - 16, H - 16, 16, 16);
+  g.beginPath();
+  g.ellipse(DOT[0] * W, DOT[1] * H, 9.5, 5, 0.6, 0, Math.PI * 2);
+  g.fill();
   const t = b.res.texture(new THREE.CanvasTexture(canvas));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;

@@ -2,7 +2,8 @@
 // Oceanus, the lit name over it and the statues along the top. Its spot along the mall's front is judged from photos.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { Roman, statue } from './heroCaesarsKit.ts';
+import { Roman } from './heroCaesarsKit.ts';
+import { people, type Stand } from './heroCaesarsPorch.ts';
 import { Pile, board, solid, throughHaze, words } from './heroNynyKit.ts';
 
 const W = 42; // the whole front, north to south
@@ -74,11 +75,93 @@ const sign = (c: CanvasRenderingContext2D, w: number, h: number) => {
   words(c, 'CAESARS PALACE', w / 2, h * 0.72, w * 0.42, h * 0.17, font, '#ffffff');
 };
 
+/** A niche beside the great one: a shell over a lamp-lit hollow, and a carved panel of figures above it. */
+const sideNiche = (c: CanvasRenderingContext2D, w: number, h: number) => {
+  c.fillStyle = '#cbbd9f';
+  c.fillRect(0, 0, w, h);
+  const u = w / 100;
+  const frame = (x: number, y: number, fw: number, fh: number) => {
+    c.fillStyle = '#efe5cd';
+    c.fillRect(x, y, fw, fh);
+    c.fillStyle = '#9c8c6c';
+    c.fillRect(x + 3 * u, y + 3 * u, fw - 6 * u, fh - 6 * u);
+  };
+  frame(8 * u, h * 0.05, 84 * u, h * 0.24);
+  // the panel: people side by side in low relief, lit from the left
+  for (let i = 0; i < 6; i++) {
+    const x = (20 + i * 12) * u;
+    const y = h * 0.265;
+    const tall = h * (0.165 + 0.012 * ((i * 7) % 3));
+    for (const [off, tone] of [[1.6, '#6f6046'], [0, '#e2d6b8']] as const) {
+      c.fillStyle = tone;
+      c.beginPath();
+      c.arc(x + off * u, y - tall, 3 * u, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.moveTo(x + (off - 4) * u, y - tall + 4 * u);
+      c.lineTo(x + (off + 4) * u, y - tall + 4 * u);
+      c.lineTo(x + (off + 5.5) * u, y);
+      c.lineTo(x + (off - 5.5) * u, y);
+      c.fill();
+      c.lineWidth = 2.2 * u;
+      c.strokeStyle = tone;
+      c.beginPath();
+      c.moveTo(x + (off + 3) * u, y - tall + 7 * u);
+      c.lineTo(x + (off + (i % 2 ? 9 : 6)) * u, y - tall + (i % 2 ? 1 : 14) * u);
+      c.stroke();
+    }
+    c.strokeStyle = 'rgba(90,75,50,0.6)';
+    c.lineWidth = 0.7 * u;
+    for (const d of [-2, 0.4, 2.6]) {
+      c.beginPath();
+      c.moveTo(x + d * u, y - tall * 0.6);
+      c.lineTo(x + d * 1.5 * u, y);
+      c.stroke();
+    }
+  }
+  // the hollow
+  const hollow = (r: number) => {
+    c.beginPath();
+    c.arc(w / 2, h * 0.5, r * u, Math.PI, 0);
+    c.lineTo(w / 2 + r * u, h);
+    c.lineTo(w / 2 - r * u, h);
+    c.closePath();
+  };
+  c.fillStyle = '#efe5cd';
+  hollow(42);
+  c.fill();
+  const deep = c.createLinearGradient(0, h * 0.35, 0, h);
+  deep.addColorStop(0, '#6d5f49');
+  deep.addColorStop(0.55, '#a48a5e');
+  deep.addColorStop(1, '#f0c078');
+  c.fillStyle = deep;
+  hollow(35);
+  c.fill();
+  const side = c.createLinearGradient(w / 2 - 35 * u, 0, w / 2 + 35 * u, 0);
+  side.addColorStop(0, 'rgba(40,28,12,0.6)');
+  side.addColorStop(0.4, 'rgba(40,28,12,0)');
+  side.addColorStop(1, 'rgba(40,28,12,0.4)');
+  c.fillStyle = side;
+  hollow(35);
+  c.fill();
+  c.strokeStyle = '#d8c8a4';
+  c.lineWidth = 1.4 * u;
+  for (let i = 1; i < 10; i++) {
+    const a = Math.PI + (i / 10) * Math.PI;
+    c.beginPath();
+    c.moveTo(w / 2, h * 0.5);
+    c.lineTo(w / 2 + Math.cos(a) * 34 * u, h * 0.5 + Math.sin(a) * 34 * u);
+    c.stroke();
+  }
+  c.fillStyle = '#efe5cd';
+  c.fillRect(w / 2 - 44 * u, h * 0.495, 88 * u, 3.4 * u);
+};
+
 /**
  * Stands with its back to the mall at `x` and faces the Boulevard (east), centred on `z`.
  * `water` is the court's pool material.
  */
-export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number, water: THREE.Material): void {
+export function* forumFront(b: DistrictBuilder, x: number, y0: number, z: number, water: THREE.Material): Generator<string, void, void> {
   // one stone of its own, so it can take the purple floodlight the real one wears at night
   const lit = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ color: 0xcfc3a6, roughness: 0.75, emissive: 0x6d3aa8, emissiveIntensity: 0 })));
   b.nightGlow(lit, 0, 0.42);
@@ -102,19 +185,13 @@ export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number,
   }
   t.mesh();
 
-  const white = new Pile();
-  for (const u of [-12, -6.4, 6.4, 12]) statue(white, x + 0.9, y0 + 19.6, z + u, 4.6);
-  for (const u of [-9.2, 9.2]) statue(white, x + 0.6, y0 + 4, z + u, 5);
-  statue(white, x + 3.4, y0 + 2.6, z, 6.2); // Oceanus
-  for (const s of [-1, 1]) {
-    // a sea horse rearing on each side of him
-    const body = new THREE.SphereGeometry(1, 10, 8);
-    body.scale(1, 0.8, 1.5);
-    white.add(body, x + 6.2, y0 + 2.1, z + s * 7, s * 0.5, 0, 0);
-    white.bar(new THREE.Vector3(x + 6.2, y0 + 2.3, z + s * 7.7), new THREE.Vector3(x + 6.4, y0 + 4.3, z + s * 8.8), 0.42, 7);
-    white.add(new THREE.BoxGeometry(0.6, 0.65, 1.4), x + 6.5, y0 + 4.5, z + s * 9.2, s * 0.6, 0, 0);
-  }
-  white.mesh(b, solid(b, 0xe4ded0, 0.6), true);
+  // the marble: four along the top, one in each side niche, and the sea god with his two horses over the water
+  const east = Math.PI / 2;
+  const row = (kinds: readonly Stand['kind'][], u: readonly number[], out: number, h: number, on: number): Stand[] => kinds.map((kind, i) => ({ kind, x: x + out, z: z + u[i], h, yaw: east, on }));
+  yield* people(b, y0 + 19.2, row(['goddess', 'senator', 'goddess', 'senator'], [-12, -6.4, 6.4, 12], 1.2, 3.6, 0.7), false);
+  yield* people(b, y0 + 3.4, row(['goddess', 'senator'], [-9.2, 9.2], 1, 3.6, 1.1));
+  yield* people(b, y0 + 0.6, [...row(['oceanus'], [0], 3, 5.4, 2.3), { kind: 'seahorse', x: x + 4, z: z - 5.6, h: 3.1, yaw: east + 0.55, on: 0.9 }, { kind: 'seahorse', x: x + 4, z: z + 5.6, h: 3.1, yaw: east - 0.55, on: 0.9 }], true, false);
+  yield 'forum marble';
 
   const rock = new Pile();
   for (let i = 0; i < 26; i++) {
@@ -139,5 +216,9 @@ export function forumFront(b: DistrictBuilder, x: number, y0: number, z: number,
   b.collider(x, x + 7.2, z - 15.6, z + 15.6, y0, y0 + 0.9, true);
 
   board(b, 9.8, 15.6, x + 0.12, y0 + 9.2, z, Math.PI / 2, 26, niche, 0.55, true);
+  for (const s of [-1, 1]) {
+    board(b, 4.2, 12.6, x + 0.13, y0 + 9.6, z + s * 9.2, Math.PI / 2, 30, sideNiche, 0.5, true);
+    board(b, 4.6, 12.6, x + 0.13, y0 + 9.6, z + s * 15.5, Math.PI / 2, 30, sideNiche, 0.5, true);
+  }
   board(b, 27, 7.4, x + 0.14, y0 + 22.7, z, Math.PI / 2, 24, sign, 0.88);
 }

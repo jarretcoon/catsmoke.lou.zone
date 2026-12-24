@@ -104,6 +104,8 @@ export interface FacadeStyle {
   light?: string;
   rough?: number;
   metal?: number;
+  /** 'arch' only, for walls one walks past: four bays painted sharp (stones, frames, a keystone) instead of eight small ones. */
+  fine?: boolean;
 }
 
 const CELLS = 8;
@@ -242,6 +244,133 @@ function paintTile(s: FacadeStyle, rand: () => number, c: CanvasRenderingContext
   }
 }
 
+/** Four by four round-headed windows, sharp enough to stand before: dressed stone, a moulded arch with its keystone, bronze frames, curtains and lamps behind. */
+function paintArches(s: FacadeStyle, rand: () => number, c: CanvasRenderingContext2D, e: CanvasRenderingContext2D, cells: number, px: number): void {
+  const S = cells * px;
+  const k = px / 32;
+  c.fillStyle = s.wall;
+  c.fillRect(0, 0, S, S);
+  e.fillStyle = '#000';
+  e.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    c.fillStyle = rand() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(70,50,20,0.05)';
+    c.fillRect(rand() * S, rand() * S, 2 + rand() * 7, 1 + rand() * 3);
+  }
+  // the joints of the stones
+  for (let y = 0; y < S; y += 4 * k) {
+    c.fillStyle = 'rgba(60,45,25,0.16)';
+    c.fillRect(0, y, S, 0.35 * k);
+    c.fillStyle = 'rgba(255,255,255,0.14)';
+    c.fillRect(0, y + 0.35 * k, S, 0.3 * k);
+    c.fillStyle = 'rgba(60,45,25,0.13)';
+    for (let x = ((y / (4 * k)) % 2) * 4 * k; x < S; x += 8 * k) c.fillRect(x, y, 0.3 * k, 4 * k);
+  }
+  const warm = s.light ?? '#ffd48a';
+  for (let row = 0; row < cells; row++) {
+    for (let col = 0; col < cells; col++) {
+      const x = col * px;
+      const y = row * px;
+      const X = (u: number) => x + u * k;
+      const Y = (v: number) => y + v * k;
+      const opening = (g: CanvasRenderingContext2D, r: number, foot: number) => {
+        g.beginPath();
+        g.arc(X(16), Y(13), r * k, Math.PI, 0);
+        g.lineTo(X(16 + r), Y(foot));
+        g.lineTo(X(16 - r), Y(foot));
+        g.closePath();
+      };
+      // the moulding round the opening, cut into its stones, and the keystone
+      c.fillStyle = 'rgba(50,35,15,0.28)';
+      opening(c, 11.4, 29.4);
+      c.fill();
+      c.fillStyle = s.trim;
+      opening(c, 10.9, 29);
+      c.fill();
+      c.strokeStyle = 'rgba(90,70,40,0.4)';
+      c.lineWidth = 0.3 * k;
+      for (let i = 1; i < 12; i++) {
+        const a = Math.PI + (i / 12) * Math.PI;
+        c.beginPath();
+        c.moveTo(X(16) + Math.cos(a) * 8 * k, Y(13) + Math.sin(a) * 8 * k);
+        c.lineTo(X(16) + Math.cos(a) * 10.9 * k, Y(13) + Math.sin(a) * 10.9 * k);
+        c.stroke();
+      }
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      c.fillRect(X(4.4), Y(12.4), 3.8 * k, 1.5 * k);
+      c.fillRect(X(23.8), Y(12.4), 3.8 * k, 1.5 * k);
+      // the deep side of the opening, then the glass
+      c.fillStyle = 'rgba(40,28,12,0.75)';
+      opening(c, 8.2, 28.4);
+      c.fill();
+      const lit = rand() < s.lit;
+      const sky = c.createLinearGradient(0, Y(5), 0, Y(28));
+      sky.addColorStop(0, '#8fa9c4');
+      sky.addColorStop(0.35, s.glass);
+      sky.addColorStop(1, '#1d2126');
+      c.fillStyle = sky;
+      opening(c, 7.4, 28);
+      c.fill();
+      if (lit) {
+        const room = e.createLinearGradient(0, Y(5), 0, Y(28));
+        room.addColorStop(0, warm);
+        room.addColorStop(1, '#6b4418');
+        e.globalAlpha = 0.5 + rand() * 0.35;
+        e.fillStyle = room;
+        opening(e, 7.4, 28);
+        e.fill();
+        e.globalAlpha = 1;
+      }
+      // curtains drawn back at the sides, and the bronze frame
+      for (const g of [c, e]) {
+        g.save();
+        opening(g, 7.4, 28);
+        g.clip();
+        g.fillStyle = g === c ? 'rgba(150,120,80,0.35)' : 'rgba(0,0,0,0.4)';
+        for (const side of [-1, 1]) {
+          g.beginPath();
+          g.moveTo(X(16 + side * 7.6), Y(4));
+          g.quadraticCurveTo(X(16 + side * 3), Y(14), X(16 + side * 6.4), Y(22));
+          g.lineTo(X(16 + side * 7.6), Y(28));
+          g.fill();
+        }
+        g.fillStyle = g === c ? '#2b2116' : '#000';
+        for (const u of [12.1, 15.7, 19.3]) g.fillRect(X(u), Y(13), 0.6 * k, 15 * k);
+        for (const v of [12.8, 20]) g.fillRect(X(8), Y(v), 16 * k, 0.7 * k);
+        g.strokeStyle = g.fillStyle;
+        g.lineWidth = 0.55 * k;
+        for (const a of [-2.36, -1.57, -0.78]) {
+          g.beginPath();
+          g.moveTo(X(16), Y(13));
+          g.lineTo(X(16) + Math.cos(a) * 8 * k, Y(13) + Math.sin(a) * 8 * k);
+          g.stroke();
+        }
+        g.beginPath();
+        g.arc(X(16), Y(13), 3 * k, Math.PI, 0);
+        g.stroke();
+        g.restore();
+      }
+      c.fillStyle = s.trim;
+      c.beginPath();
+      c.moveTo(X(14.6), Y(5.6));
+      c.lineTo(X(14), Y(0.8));
+      c.lineTo(X(18), Y(0.8));
+      c.lineTo(X(17.4), Y(5.6));
+      c.fill();
+      c.strokeStyle = 'rgba(90,70,40,0.5)';
+      c.lineWidth = 0.3 * k;
+      c.stroke();
+      // the sill, and the band between the floors
+      c.fillRect(X(4), Y(28), 24 * k, 1.4 * k);
+      c.fillStyle = 'rgba(60,40,15,0.3)';
+      c.fillRect(X(4), Y(29.4), 24 * k, 0.5 * k);
+      c.fillStyle = s.trim;
+      c.fillRect(x, Y(30.3), px, 1.7 * k);
+      c.fillStyle = 'rgba(60,40,15,0.22)';
+      c.fillRect(x, Y(31.5), px, 0.5 * k);
+    }
+  }
+}
+
 export function canvasTexture(b: DistrictBuilder, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const cv = b.res.canvas(w, h);
   paint(cv.getContext('2d')!);
@@ -284,8 +413,11 @@ export class Skin {
   private uv: number[] = [];
   private flood: number[] = [];
   readonly style: FacadeStyle;
+  /** Bays across the painted tile. */
+  private readonly cells: number;
   constructor(style: FacadeStyle) {
     this.style = style;
+    this.cells = style.fine ? 4 : CELLS;
   }
 
   private vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, f: RGB): void {
@@ -304,8 +436,8 @@ export class Skin {
     const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
     if (len < 0.05 || y1 - y0 < 0.05) return;
     const bays = plain ? 0 : Math.max(len < this.style.bayW * 0.7 ? 0 : 1, Math.round(len / this.style.bayW));
-    const u1 = bays / CELLS || 0.002;
-    const vOf = (y: number) => (plain || !bays ? 0.001 : (y - base) / (this.style.floorH * CELLS));
+    const u1 = bays / this.cells || 0.002;
+    const vOf = (y: number) => (plain || !bays ? 0.001 : (y - base) / (this.style.floorH * this.cells));
     const rows = Math.max(1, Math.ceil((y1 - y0) / 12));
     for (let i = 0; i < rows; i++) {
       const lo = y0 + ((y1 - y0) * i) / rows;
@@ -374,9 +506,11 @@ export class Skin {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     g.setAttribute('flood', new THREE.Float32BufferAttribute(this.flood, 3));
     const s = this.style;
-    const cv = b.res.canvas(CELLS * CELL, CELLS * CELL);
-    const ev = b.res.canvas(CELLS * CELL, CELLS * CELL);
-    paintTile(s, b.rand, cv.getContext('2d')!, ev.getContext('2d')!);
+    const px = s.fine ? 128 : CELL;
+    const cv = b.res.canvas(this.cells * px, this.cells * px);
+    const ev = b.res.canvas(this.cells * px, this.cells * px);
+    if (s.fine) paintArches(s, b.rand, cv.getContext('2d')!, ev.getContext('2d')!, this.cells, px);
+    else paintTile(s, b.rand, cv.getContext('2d')!, ev.getContext('2d')!);
     const tex = [cv, ev].map((canvas) => {
       const t = b.res.texture(new THREE.CanvasTexture(canvas));
       t.colorSpace = THREE.SRGBColorSpace;

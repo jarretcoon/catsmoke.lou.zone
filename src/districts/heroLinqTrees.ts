@@ -59,6 +59,8 @@ export function treeSpots(): Tree[] {
     if (doorAt(t.side, t.x0, 3)) continue;
     trees.push({ x: t.x0, z, kind: kindOf(trees.length + 1, t.x0) });
   }
+  // the two old date palms before the Flamingo's door
+  trees.push({ x: 94.6, z: -280.4, kind: 'date' }, { x: 110.4, z: -280.6, kind: 'date' });
   const lamp = lampSpots();
   let n = 0;
   for (const side of ['N', 'S'] as const) {

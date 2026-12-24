@@ -17,8 +17,8 @@ const BOUNDS = { minX: 70, maxX: 760, minZ: -1145, maxZ: -565 };
 
 const SHAFT: FacadeStyle = { wall: '#b47459', glass: '#16304e', trim: '#e6d9c4', pattern: 'piers', bayW: 4.6, floorH: 3.9, lit: 0.14, light: '#ffd292', rough: 0.55, metal: 0.15 };
 const PALAZZO: FacadeStyle = { ...SHAFT, wall: '#bb8250', glass: '#1d3347' };
-const CROWN: FacadeStyle = { wall: '#e4dac6', glass: '#2b3f55', trim: '#f4eee0', pattern: 'arch', bayW: 4.6, floorH: 7, lit: 0.3, light: '#ffd292' };
-const PODIUM: FacadeStyle = { wall: '#dccdb0', glass: '#43464a', trim: '#f0e7d2', pattern: 'arch', bayW: 6, floorH: 6.5, lit: 0.18, light: '#ffcf8a' };
+const CROWN: FacadeStyle = { wall: '#e4dac6', glass: '#2b3f55', trim: '#f4eee0', pattern: 'arch', bayW: 4.6, floorH: 7, lit: 0.3, light: '#ffd292', fine: true };
+const PODIUM: FacadeStyle = { wall: '#dccdb0', glass: '#43464a', trim: '#f0e7d2', pattern: 'arch', bayW: 6, floorH: 6.5, lit: 0.36, light: '#ffcf8a', fine: true };
 const EXPO: FacadeStyle = { wall: '#c9b699', glass: '#3c3d40', trim: '#bda98c', pattern: 'punched', bayW: 7, floorH: 6, lit: 0.04 };
 
 /** The towers' floodlights are yellower than plain lamps. */
@@ -161,7 +161,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 115000, geometryMB: 5.5, canvasMB: 6 }, // measured: 109,908 vertices, 4.8 MB, 5.2 MB of painted canvas
+    estimate: { vertices: 135000, geometryMB: 5.6, canvasMB: 13 }, // measured: 128,084 vertices, 5.2 MB, 12.2 MB of painted canvas
     build,
   });
   return [ID];

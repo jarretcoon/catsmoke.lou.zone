@@ -9,8 +9,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { carry, glowing } from './heroNynyKit.ts';
 import { show } from './ledArt.ts';
 import { led } from './ledBoards.ts';
-import { bent, hang, letterFace, placed, solidShape } from './signLetters.ts';
-import type { Letters } from './signLetters.ts';
+import { bent, flamingoName as name, FLAMINGO_HAND as FONT, hang, letterFace, placed } from './signLetters.ts';
 
 type V = THREE.Vector3;
 const v3 = (x: number, y: number, z: number): V => new THREE.Vector3(x, y, z);
@@ -40,26 +39,6 @@ const NEAR_M = 700;
 const SEEN_S = 0.3;
 /** The clock starts over here: whole turns of the six tubes at 22 steps a second. */
 const TURN_S = 60;
-/** The name in the house's hand, drawn heavy. */
-const name = (w: number, h: number, depth: number, heavy: number): Letters =>
-  solidShape(`flamingo-name|${heavy}`, w, h, depth, (g, cw, ch) => {
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    g.lineJoin = g.lineCap = 'round';
-    g.font = FONT.replace('#', '200');
-    const m = g.measureText('Flamingo');
-    const wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-    const tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-    const k = Math.min((cw - 6) / (wide + 200 * heavy), (ch - 6) / (tall + 200 * heavy));
-    g.setTransform(k, 0, 0, k, cw / 2 + ((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2) * k, ch / 2 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) * k);
-    g.lineWidth = 200 * heavy;
-    g.strokeText('Flamingo', 0, 0);
-    g.fillText('Flamingo', 0, 0);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-  });
-
-const FONT = 'italic bold #px "Brush Script MT", "Segoe Script", cursive';
-
 /** Petals, bulbs and paint of one sign, in the sign's own frame: x to the right as seen from the street, y up, z towards the viewer. */
 class Neon {
   private geos: THREE.BufferGeometry[] = [];
@@ -320,10 +299,10 @@ export function* flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numb
     const y = p.foot;
     // the canopy it grows from
     const fascia = (at: number): V => v3((at - 0.5) * 19, 0, 0.9 - 1.1 * Math.pow((at - 0.5) * 2, 4));
-    neon.sheet(PAINT, 0x8a5a2a, 14, 1, (s, t) => fascia((s + 1) / 2).setY(5.4 + t * 3.1), () => 9.5, () => v3(0, 0, 1));
+    neon.sheet(PAINT, 0xd9cbbb, 14, 1, (s, t) => fascia((s + 1) / 2).setY(5.4 + t * 3.1), () => 9.5, () => v3(0, 0, 1));
     neon.sheet(PAINT, 0x5a3a22, 14, 1, (s, t) => { const f = fascia((s + 1) / 2); return v3(f.x, 8.5, f.z + (-1.4 - f.z) * t); }, () => 9.5, () => v3(0, 1, 0));
     neon.sheet(PAINT, CREAM, 14, 1, (s, t) => { const f = fascia((s + 1) / 2); return v3(f.x, 5.4, f.z + (-1.4 - f.z) * t); }, () => 9.5, () => v3(0, -1, 0));
-    for (const [h, color] of [[8.35, CYAN], [5.55, VIOLET]] as const) neon.pipe(LINE, color, 0.07, 20, (t) => fascia(t).setY(h).add(v3(0, 0, 0.06)));
+    for (const [h, color] of [[8.35, CYAN], [7.6, PINK], [6.85, PINK], [6.1, PINK], [5.55, VIOLET]] as const) neon.pipe(LINE, color, 0.07, 20, (t) => fascia(t).setY(h).add(v3(0, 0, 0.06)));
     neon.pipe(BULBS, GOLD, 0.14, 20, (t) => fascia(t).setY(8.6));
     for (const s of [-1, 1]) {
       neon.feather(PINK, 1.7, curve(s * 1.4, y + 0.1, 0.1, s * 1.02, 8.3, s * -0.14), { rim: 0.12, steps: 10 });
@@ -334,7 +313,7 @@ export function* flamingoPlumes(b: DistrictBuilder, origin: { x: number; z: numb
     heart(y, 6.3, 2.7, 1.5, -0.2, [ORANGE, ORANGE, PINK, PINK, ORANGE, ORANGE], 1.5, (i) => i === 2 || i === 4);
     const turn = stand(p);
     const [nx, nz] = world(p, turn, 0, 0.92);
-    hang(b, placed(name(5.8, 2.1, 0.2, 0.05), nx, 6.95, nz, turn), letterFace(b, { color: 0xff7aa8, glow: 0xff5a96, night: 0.86, day: 0.3 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x7a1c40, roughness: 0.5 })));
+    hang(b, placed(name(9.6, 3.5, 0.3, 0.08), nx, 7.1, nz, turn), letterFace(b, { color: 0xe8457e, glow: 0xff5a96, night: 0.9, day: 0.25, bulbs: 0.2 }), b.res.material(new THREE.MeshStandardMaterial({ color: 0x7a1c40, roughness: 0.5 })));
   }
 
   yield 'lotus';

@@ -40,6 +40,10 @@ const server = http.createServer((req, res) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const { chromium } = await import('playwright');
 const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+// (a page that dies says only "Page crashed": the browser knows why)
+const cdp = await browser.newBrowserCDPSession();
+cdp.on('Target.targetCrashed', (e) => console.log(`  the page died: ${e.status}, code ${e.errorCode}`));
+await cdp.send('Target.setDiscoverTargets', { discover: true });
 const problems = [];
 
 /** On foot from the street to the door, and what is to be seen there. */
