@@ -3,7 +3,7 @@
 // placing comes from a hash of its own position, never from Math.random.
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
+import { elongation, isHome, addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
 import { addDesertPlant } from './desertPlants.ts';
 
@@ -235,7 +235,9 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   return spots;
 }
 
-const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, deck: 0xfff0d6 };
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6 };
+/** How far a house's yard reaches from its walls. */
+const YARD_M = 6;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
 const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
@@ -261,7 +263,14 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       for (const poly of a.polys) {
         const size = polyArea(poly);
         if (size < 60) continue;
-        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : 4.5, y, GRAVEL.apron);
+        const home = isHome(a, size, elongation(poly.o));
+        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : home ? 1.1 : 4.5, y, GRAVEL.apron);
+        // a house has a path round it and then a yard of stones, with a few plants
+        if (home) for (const [x, z] of addBorder(flat, 'bed', local(poly.o, origin), YARD_M, y, GRAVEL.yard, 10)) {
+          if (++planted % 24 === 0) yield 'plants round the lots';
+          const wx = x + origin[0], wz = z + origin[1], seed = hash32(`yard@${Math.round(wx)},${Math.round(wz)}`), r = 0.36 + ((seed >>> 4) % 40) / 100;
+          if (seed % 3 === 0 && !taken(wx, wz) && open(wx, wz, r)) addDesertPlant(parts, 'paint', x, y, z, r, seed);
+        }
       }
     } else if (a.k === 'water') {
       const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];

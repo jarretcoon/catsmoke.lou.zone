@@ -19,7 +19,7 @@ import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageM
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
-import { BY_HAND, doorSpot, frontMesh, frontPart, placeShops, streetWalls } from '../world/streetFront.ts';
+import { BY_HAND, doorSpot, FRONT_REACH_M, frontMesh, frontPart, nearestBoulevard, placeShops, streetWalls } from '../world/streetFront.ts';
 import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
@@ -205,6 +205,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
   const fronted: Fronted[] = [];
+  const shopFront = (x: number, z: number): boolean => nearestBoulevard(x + origin[0], z + origin[1]).d < FRONT_REACH_M; // these walls get fronts below
   let raised = 0;
   for (const a of d.plan.generic) {
     const [cx, cz] = centroid(a.polys[0].o);
@@ -214,8 +215,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
     // the roof takes a membrane of its own, and its plant is laid out here rather than by the shared generator
-    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
-    posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), gear: 0 };
+    posts.push(...addBuilding(parts, a, origin, look, rnd, inLane, shopFront));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));

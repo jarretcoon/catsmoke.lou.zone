@@ -30,7 +30,7 @@ export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt
     if (++n % 12 === 0) yield 'buildings';
     const rnd = rng(hash32(a.id));
     const base = lookOf(a, a.polys.reduce((s, p) => s + polyArea(p), 0), elongation(a.polys[0].o), rnd);
-    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), gear: 0 };
     posts.push(...addBuilding(parts, a, origin, look, rnd));
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: { o: p.o.map(([x, z]): Pt => [x - origin[0], z - origin[1]]), h: p.h.map((r) => r.map(([x, z]): Pt => [x - origin[0], z - origin[1]])) }, top: look.height });
     if (a.tags.name && a.tags.tourism === 'hotel') hotels.push({ a, top: look.height });

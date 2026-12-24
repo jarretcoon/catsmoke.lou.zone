@@ -140,7 +140,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     const rnd = rng(hash32(a.id));
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
-    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), gear: 0 };
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
