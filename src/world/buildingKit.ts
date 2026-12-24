@@ -291,14 +291,16 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
     if (key.startsWith('ground/')) {
       const layer = Number(key.split('/')[1]);
       const asphalt = key.endsWith('/asphalt');
+      const brick = key.endsWith('/brick');
       // Painter's order, not depth order: ground cover never writes depth, so polygons laid over one another (a bunker on a fairway on the rough) show
       // in the order they were emitted. Depth order only has to put the cover between the district's floor (y -0.04, pushed 3 units away: GROUND_FLOOR_OFFSET)
       // and the roads (y 0, no offset), so every layer is pushed one unit away.
       const m = res.material(
-        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
       if (asphalt) lamps.push(lampLit(m));
-      return asphalt ? addGroundDetail(m, { kind: 'asphalt', wear: 1 }) : m;
+      if (brick) lamps.push(lampLit(m, 0x7e4433));
+      return asphalt || brick ? addGroundDetail(m, { kind: asphalt ? 'asphalt' : 'paver', wear: asphalt ? 1 : 0.7 }) : m;
     }
     return null;
   };
@@ -317,6 +319,36 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
 }
 
 /** Meshes (one per material, in key order so draw order is stable) from the Parts. Ground meshes draw after the floor, in layer order. */
+/** Bricks in herringbone, near white: the vertex colour makes them red. Its uv is metres; the picture is 1.6 m across. */
+function brickPicture(res: ResourceScope): THREE.Texture {
+  const N = 16; // half bricks along the picture, each 10 cm
+  const px = 32;
+  const c = document.createElement('canvas');
+  c.width = c.height = N * px;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#8f8781';
+  g.fillRect(0, 0, c.width, c.height);
+  let s = 77;
+  const r = (): number => (s = (s * 48271) % 2147483647) / 2147483647;
+  const lay = (x: number, y: number, w: number, h: number): void => {
+    const v = Math.floor(206 + r() * 49);
+    g.fillStyle = `rgb(${v},${v - 5},${v - 9})`;
+    for (const ox of [0, -N]) for (const oy of [0, -N]) g.fillRect((x + ox) * px + 2, (y + oy) * px + 2, w * px - 4, h * px - 4);
+  };
+  // each step of the stair lays one brick along and one across
+  for (let y = 0; y < N; y++) for (let k = 0; k < N / 4; k++) {
+    const x = (y + k * 4) % N;
+    lay(x, y, 2, 1);
+    lay((x + 3) % N, y, 1, 2);
+  }
+  const t = res.texture(new THREE.CanvasTexture(c));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / (N * 0.1), 1 / (N * 0.1));
+  t.anisotropy = 8;
+  return t;
+}
+
 export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: ResourceScope): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const key of [...parts.keys()].sort()) {

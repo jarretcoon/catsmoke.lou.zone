@@ -20,7 +20,7 @@ const ID = 'hero-wynn';
 const BOUNDS = { minX: 400, maxX: 940, minZ: -1700, maxZ: -1140 };
 
 const TOWER: FacadeStyle = { wall: '#6c2600', glass: '#742a00', trim: '#e9bd74', pattern: 'banded', bayW: 2.6, floorH: 3.9, lit: 0.07, light: '#ffc36a', rough: 0.6, metal: 0 };
-const CASINO: FacadeStyle = { wall: '#c9ab82', glass: '#4a352a', trim: '#e6d3ae', pattern: 'arch', bayW: 3.8, floorH: 5.4, lit: 0.45, light: '#d99a4c' };
+const CASINO: FacadeStyle = { wall: '#c9ab82', glass: '#4a352a', trim: '#e6d3ae', pattern: 'arch', bayW: 3.8, floorH: 5.4, lit: 0.45, light: '#d99a4c', fine: true };
 const DECK: FacadeStyle = { wall: '#c9b79a', glass: '#2c2824', trim: '#ddcfb2', pattern: 'deck', bayW: 6, floorH: 3.4, lit: 0.6, light: '#ffe0b0' };
 
 /** Letters drawn flat, laid along the curve of a tower's west wall: their middle at `z`, `y`, their backs a hand's width off the glass. */

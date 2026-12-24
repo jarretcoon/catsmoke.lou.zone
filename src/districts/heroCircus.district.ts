@@ -18,7 +18,7 @@ const ID = 'hero-circus';
 const BOUNDS = { minX: 405, maxX: 960, minZ: -2710, maxZ: -2300 };
 
 const TOWER: FacadeStyle = { wall: '#ece9e1', glass: '#47525e', trim: '#d6d2c8', pattern: 'punched', bayW: 2.7, floorH: 3.0, lit: 0.2, light: '#ffd9a0', rough: 0.75 };
-const CASINO: FacadeStyle = { wall: '#e9e3d4', glass: '#3f3a40', trim: '#c7a356', pattern: 'arch', bayW: 5.5, floorH: 6, lit: 0.55, light: '#ffc46a' };
+const CASINO: FacadeStyle = { wall: '#e9e3d4', glass: '#3f3a40', trim: '#c7a356', pattern: 'arch', bayW: 5.5, floorH: 6, lit: 0.55, light: '#ffc46a', fine: true };
 const PLAIN: FacadeStyle = { wall: '#d9d3c6', glass: '#4b5159', trim: '#c2bcae', pattern: 'ribbon', bayW: 5, floorH: 3.8, lit: 0.2, light: '#ffdca6' };
 const DOME: FacadeStyle = { wall: '#9c2a45', glass: '#b8476a', trim: '#d5708c', pattern: 'curtain', bayW: 4, floorH: 4, lit: 0.55, light: '#ff5d93', rough: 0.3, metal: 0.35 };
 
