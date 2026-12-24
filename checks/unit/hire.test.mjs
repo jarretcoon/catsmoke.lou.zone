@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RIDE_PLACES } from '../../src/realMap/ridePlaces.ts';
 import { curbsNear } from '../../src/streaming/laneRoute.ts';
-import { makeSim, netRound } from './lib/traffic-run.mjs';
+import { makeSim, netRound, rideNet } from './lib/traffic-run.mjs';
 
 const at = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
 
@@ -101,7 +101,7 @@ test('a called car does not keep him waiting: it comes from this side of the lig
 
 test('every place on the list has a curb where a car can let him out', () => {
   for (const p of RIDE_PLACES) {
-    const curb = curbsNear(netRound(p.x, p.z, 300), p.x, p.z, 110)[0];
+    const curb = curbsNear(rideNet(p.x, p.z), p.x, p.z, 110)[0];
     assert.ok(curb && curb.d < 90, `${p.name}: ${curb ? `the nearest counts as ${curb.d.toFixed(0)} m` : 'none'}`);
   }
 });
@@ -109,7 +109,7 @@ test('every place on the list has a curb where a car can let him out', () => {
 test('and it is on the side of the Boulevard where the place is', () => {
   // Caesars and Park MGM used to let him out across all the lanes from their doors
   for (const p of RIDE_PLACES) {
-    const { seg, s } = curbsNear(netRound(p.x, p.z, 300), p.x, p.z, 110)[0];
+    const { seg, s } = curbsNear(rideNet(p.x, p.z), p.x, p.z, 110)[0];
     let k = 0;
     while (k * 2 + 5 < seg.pts.length && seg.cum[k + 1] < s) k++;
     const dx = seg.pts[k * 2 + 2] - seg.pts[k * 2];

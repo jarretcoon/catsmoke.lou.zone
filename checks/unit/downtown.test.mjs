@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BUILDING_TILES, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, ROAD_TILES, ROADS_Z, downtownOwns } from '../../src/districts/downtownPlan.ts';
 import { stripTiles } from '../../src/districts/stripTiles.ts';
-import { FRONTS, MALL, carFree, mallST } from '../../src/districts/fremontPlan.ts';
+import { CROSSING, FRONTS, MALL, mallST } from '../../src/districts/fremontPlan.ts';
 
 const holds = (t, x, z) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1;
 
@@ -38,19 +38,20 @@ test('every height and look is for something the map has', () => {
   for (const p of HAND_PARTS) assert.ok(!ids.has(p.id) && Number(p.tags.height) > 30);
 });
 
-test('no road comes onto the Fremont Street mall, and Casino Center still runs up to it from both sides', () => {
+test('only Casino Center crosses the Fremont Street mall, inside the gap left for it', () => {
   const dir = new URL('../../data/osm/chunks/downtown/', import.meta.url);
-  const chunks = readdirSync(dir).filter((f) => f.startsWith('e')).map((f) => JSON.parse(readFileSync(new URL(f, dir))));
-  const cut = carFree(chunks);
   const sides = new Set();
-  for (const w of cut.flatMap((c) => c.ways)) {
-    if (w.k !== 'road') continue;
-    assert.equal(w.nodes.length, w.pts.length);
-    for (let i = 1; i < w.pts.length; i++) {
-      for (let k = 0; k <= 20; k++) {
-        const [s, t] = mallST(w.pts[i - 1][0] + ((w.pts[i][0] - w.pts[i - 1][0]) * k) / 20, w.pts[i - 1][1] + ((w.pts[i][1] - w.pts[i - 1][1]) * k) / 20);
-        assert.ok(!(s > 0 && s < MALL.length && t > -12.9 && t < 11.9), `way ${w.id} is on the mall at s ${s.toFixed(0)} t ${t.toFixed(0)}`);
-        if (/Casino Center/.test(w.tags.name ?? '') && s > 180 && s < 240 && Math.abs(t) < 20) sides.add(Math.sign(t));
+  for (const f of readdirSync(dir).filter((n) => n.startsWith('e'))) {
+    for (const w of JSON.parse(readFileSync(new URL(f, dir))).ways) {
+      if (w.k !== 'road') continue;
+      for (let i = 1; i < w.pts.length; i++) {
+        for (let k = 0; k <= 20; k++) {
+          const [s, t] = mallST(w.pts[i - 1][0] + ((w.pts[i][0] - w.pts[i - 1][0]) * k) / 20, w.pts[i - 1][1] + ((w.pts[i][1] - w.pts[i - 1][1]) * k) / 20);
+          if (!(s > 0 && s < MALL.length && t > -12.9 && t < 11.9)) continue;
+          assert.match(w.tags.name ?? '', /Casino Center/, `way ${w.id} is on the mall at s ${s.toFixed(0)}`);
+          assert.ok(s > CROSSING.s0 + 2 && s < CROSSING.s1 - 2, `Casino Center at s ${s.toFixed(0)} is outside the gap`);
+          sides.add(Math.sign(t));
+        }
       }
     }
   }

@@ -1,6 +1,8 @@
 // Where a cab, a Waymo or an Uber can take Lou on `?map=real` (realRides.ts). Pure, for the tests.
 /** Where the cars take him, by the place's own front on the map (world metres); the car stops at the curb nearest it, so it lies where a curb on its own side is (none is at a junction). */
 export const RIDE_PLACES: ReadonlyArray<{ name: string; x: number; z: number }> = [
+  { name: 'Airport Terminal 1', x: 2105, z: 3350 },
+  { name: 'Airport Terminal 3', x: 3150, z: 3128 },
   { name: 'Town Square', x: -352, z: 5150 },
   { name: 'Welcome to Fabulous Las Vegas sign', x: -7, z: 3664 },
   { name: 'Mandalay Bay', x: -50, z: 2470 },
