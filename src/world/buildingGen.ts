@@ -467,8 +467,9 @@ export type Box = [number, number, number, number];
  * A footprint as axis-aligned boxes: the polygon is cut into strips of about `strip` metres along z, each strip's inside intervals (even-odd, so
  * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (all of a box's strips within `tol` of each other, so a slanted wall's
  * box cannot grow away from it) are merged. A rectangle on the compass is one box; a turned one is a staircase of boxes that hugs the wall within half a strip.
+ * At these steps nothing gets further into a slanted wall than half a metre; at 3 m, one stretch of wall in eight let Lou in until only his tail showed.
  */
-export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
+export function footprintBoxes(poly: AreaPoly, strip = 1, tol = 0.35): Box[] {
   const rings = [poly.o, ...poly.h];
   let zmin = Infinity;
   let zmax = -Infinity;

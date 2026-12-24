@@ -49,7 +49,7 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   const local = (id: string): Pt[] => rings.get(id)!.map(([x, z]) => [X(x), Z(z)]);
   const c = collector();
   const solid = (ring: Pt[], top: number) => {
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) {
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) {
       // (the boxes stand on a grid and reach past the wall here and there; at the In-N-Out's front that would shut its door)
       const bay = x1 > X(IN_N_OUT.x0) + 0.2 && x0 < X(IN_N_OUT.x1) - 0.2 && z0 < Z(IN_N_OUT.z) && z1 > Z(IN_N_OUT.z);
       b.collider(x0, x1, bay ? Z(IN_N_OUT.z) : z0, z1, 0, top, true);

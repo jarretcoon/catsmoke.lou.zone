@@ -62,6 +62,6 @@ export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt
     const w = Math.min(e.len - 2, name.length * 1.1);
     return [lettering(name, [(e.a[0] + e.c[0]) / 2 + e.n[0] * 0.4, (e.a[1] + e.c[1]) / 2 + e.n[1] * 0.4], e.n, Math.max(2.5, top - 2), w, Math.min(1.6, (w / name.length) * 1.6))];
   }));
-  for (const { poly, top } of boxes) for (const [x0, x1, z0, z1] of footprintBoxes(poly, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
+  for (const { poly, top } of boxes) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, 0, top, true);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
 }

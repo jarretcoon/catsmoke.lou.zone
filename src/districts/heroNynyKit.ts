@@ -75,14 +75,16 @@ export function spans(p: ReadonlyArray<Pt>, z: number): Array<[number, number]> 
 }
 
 /** Solid walls for a footprint: scanline slices of `step` metres, neighbours with the same span merged. */
-export function footprintColliders(b: DistrictBuilder, p: ReadonlyArray<Pt>, y0: number, y1: number, step = 3): void {
+export function footprintColliders(b: DistrictBuilder, p: ReadonlyArray<Pt>, y0: number, y1: number, high = 3): void {
+  // where Lou can stand beside it, in steps as fine as footprintBoxes' own; `high` is the step of what is up on a roof
+  const [step, tol] = y0 < 4 ? [1, 0.35] : [high, 0.6];
   const bb = box(p);
   let open: Array<{ a: number; c: number; z0: number }> = [];
   const close = (o: { a: number; c: number; z0: number }, z1: number) => b.collider(o.a, o.c, o.z0, z1, y0, y1, true);
   for (let z = bb.z0; z < bb.z1; z += step) {
     const next: typeof open = [];
     for (const [a, c] of spans(p, Math.min(z + step / 2, bb.z1 - 0.05))) {
-      const same = open.findIndex((o) => Math.abs(o.a - a) < 0.6 && Math.abs(o.c - c) < 0.6);
+      const same = open.findIndex((o) => Math.abs(o.a - a) < tol && Math.abs(o.c - c) < tol);
       if (same >= 0) next.push(...open.splice(same, 1));
       else next.push({ a, c, z0: z });
     }
