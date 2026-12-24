@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { Glow, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
@@ -375,10 +375,9 @@ export interface Site {
 function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   const { x0, x1, z0, z1 } = s.site;
   b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
-  const under = { polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET };
   if (s.paving !== null) {
-    const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...under }) : s.paving(b, under);
-    b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving);
+    const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...SITE_PAVING }) : s.paving(b, SITE_PAVING);
+    b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving, SITE_PAVING_Y);
   }
   yield 'ground';
   const glow = new Glow();

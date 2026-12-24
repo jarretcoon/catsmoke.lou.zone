@@ -137,6 +137,8 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
         n++;
       }
       bt.paint.count = bt.trim.count = n;
+      bt.paint.visible = bt.trim.visible = n > 0; // (a lot out of reach costs no draw)
+      if (!n) continue;
       range(bt.paint.instanceMatrix, n, 16);
       range(bt.trim.instanceMatrix, n, 16);
       range(bt.paint.instanceColor as THREE.InstancedBufferAttribute, n, 3);

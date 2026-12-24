@@ -334,6 +334,11 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
 /** The district's floor is pushed this many depth units away so the ground cover (2 cm above it) wins at any distance. */
 export const GROUND_FLOOR_OFFSET = 3;
 
+/** A landmark's own sheet of paving, laid over the district's floor and under the map's lots, lawns and roads: by its height close to, and by its depth
+ *  offset from afar. (Above road level it covered the Boulevard at the Fontainebleau.) */
+export const SITE_PAVING_Y = -0.028;
+export const SITE_PAVING = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 } as const;
+
 // ---------------------------------------------------------------- signs of the named places (namedPlaces.ts)
 //
 // Painted per district through the district's own resource scope (a sign picture is not shared: only a district with a named place has any). Every picture is

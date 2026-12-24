@@ -20,6 +20,7 @@ import * as FLOW from '../src/world/stripFlow.ts';
 import * as KIT from '../src/world/carKit.ts';
 import * as KSPEC from '../src/world/carKitSpecs.ts';
 import * as CG from '../src/world/carveGrid.ts';
+import { plainColour } from '../src/world/foldable.ts';
 
 let passed = 0;
 const failed = [];
@@ -1680,6 +1681,15 @@ test('a moved mesh is scanned with its matrix, and a small one never gets a grid
   const M = new THREE.Matrix4().makeTranslation(100, 0, 100);
   const hits = CG.carveGeometry(g, M, { x: 100 + 20, y: 0, z: 100 + 30, yaw: 0, halfL: 40, halfW: 40, h: 5 });
   assert.ok(hits > 0, 'the translated mesh is cut where its world position is, grid ignored');
+});
+
+// ---------------------------------------------------------------- baked colours
+test('paving laid to lie under the roads keeps its depth offset when a landmark is baked', () => {
+  const paint = (o) => new THREE.MeshStandardMaterial({ color: 0xaaa296, roughness: 0.95, ...o });
+  assert.equal(plainColour(paint({})), true, 'a plain colour folds');
+  assert.equal(plainColour(paint({ polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })), false, 'a sheet under the road does not');
+  assert.equal(plainColour(paint({ transparent: true })), false);
+  assert.equal(plainColour(paint({ side: THREE.DoubleSide })), false);
 });
 
 if (failed.length) {

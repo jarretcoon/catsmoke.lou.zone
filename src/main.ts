@@ -2187,6 +2187,8 @@ const camAimWant = new THREE.Vector3();
 /** The solid boxes around Lou, for him and his camera. */
 const nearSolids = new NearSolids();
 const crowdSolids = new NearSolids();
+/** And round the car he drives, which asks about them for each wheel and corner. */
+const driveSolids = new NearSolids();
 viewer.solid = (x, y, z) => crowdSolids.along(world.colliders, x, z).some((c) => c.maxX > x - 0.25 && c.minX < x + 0.25 && c.maxZ > z - 0.25 && c.minZ < z + 0.25 && c.minY < y + 1.5 && c.topY > y + 0.45);
 
 /**
@@ -3045,7 +3047,7 @@ function step(now: number, render = true): void {
     const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
-    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
+    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
     if (res.crashed) {
       sfx.playCrash();

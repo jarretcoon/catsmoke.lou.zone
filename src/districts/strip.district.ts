@@ -40,6 +40,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { nearestSpot } from './verge.ts';
+import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { plantTrees } from './s1Trees.ts';
 import { BRIDGE_SETS, bridgeKeepOut } from './stripBridges.ts';
 import type { Tree } from './s1TreeSelect.ts';
@@ -307,12 +308,18 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).flatMap((l) => {
+  const lotLamps = lotLampsIn(box, { x: ox, z: oz }, d.areas, (_a, cx, cz) => mine(cx, cz)).flatMap((l) => {
     // a lot lamp on an aisle moves off it, to between the rows
     const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && !underRail(x + ox, z + oz, 9, 1.9) && clear(x + ox, z + oz));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
-  }));
+  });
+  plantLotLamps(b, lotLamps);
   yield 'lot lamps';
+
+  // and cars in the lots, clear of what stands in them, of the aisles, and of the trains' columns and the footbridges' stairs
+  const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear({ x: ox, z: oz })];
+  const free = (x: number, z: number): boolean => open(x + ox, z + oz, 0.3) && !underRail(x + ox, z + oz, 99, 1.5);
+  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lotLamps, standing, (_a, cx, cz) => mine(cx, cz), free);
 }
 
 /** The hero loader's entry (`?district=strip`). */
