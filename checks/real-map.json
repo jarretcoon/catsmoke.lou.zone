@@ -1,6 +1,23 @@
 {
   "note": "What the true-size map has so far, per place (src/gameplay/parity.ts). The check fails when the whole map has less of anything Lou can use, or more that looks usable and is not. Written by node scripts/real-map-counts.mjs --write.",
   "places": {
+    "hero-arena": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-blvd": {
       "shops": 0,
       "games": 0,
