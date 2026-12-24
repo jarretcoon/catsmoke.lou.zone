@@ -267,7 +267,8 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
 const PARAPET_M = 0.8;
 const MIN_EDGE_M = 0.05;
 
-function clean(r: Ring): Ring {
+/** The outline without its doubled corners, as the walls are built from it. */
+export function cleanRing(r: Ring): Ring {
   const out: Ring = [];
   for (const p of r) {
     const q = out[out.length - 1];
@@ -381,9 +382,9 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     // a gabled hallmark (the chapel) is its first ring only: the other rings of the same relation are the plain stucco buildings round it
     const gableHere = look.gable && (pi === 0 || look.name === 'house');
     const annex = look.gable && pi > 0 && look.name !== 'house';
-    const o = clean(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
+    const o = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (o.length < 3) continue;
-    const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
+    const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     const H = look.height;
     const tile = FACADE_TILE[look.facade];
     const uOff = Math.floor(rnd() * 8) * 1.5; // a different window pattern per building
@@ -429,7 +430,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     for (const h of holes) addWalls(w, h, 0, top, wallCol, tile, uOff);
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
     if (look.name === 'house') addHouse(parts, o, H, look, trims);
-    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
+    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy, !!a.tags.name);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
     if (n > 0) {
@@ -563,9 +564,9 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
   const key = g.textured ? `ground/${g.layer}/${g.textured}` : `ground/${g.layer}`;
   const col = lin(g.color);
   for (const poly of a.polys) {
-    const o = clean(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
+    const o = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (o.length < 3) continue;
-    const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
+    const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     let uvOf: (x: number, z: number) => [number, number] = () => [0, 0];
     if (g.textured === 'gravel') {
       // in step with the squares round it, and in small numbers wherever the district stands

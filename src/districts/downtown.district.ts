@@ -24,6 +24,9 @@ import { plantLotLamps } from './s1LotLights.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
+import { nameSignMesh } from '../world/nameSignsPaint.ts';
+import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
+import type { Named } from './streetNames.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
 
@@ -132,6 +135,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
+  const named: Named[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
     const [cx, cz] = centroid(a.polys[0].o);
@@ -147,8 +151,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
+    if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
+  const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, () => false));
+  yield 'names';
 
   layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
@@ -159,6 +166,12 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   yield 'building meshes';
+  const names = nameSignMesh(signs, b.res);
+  if (names) {
+    b.add(names.mesh);
+    b.nightGlow(names.material, 0, NAMES_GLOW);
+  }
+  yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
   yield 'building colliders';
