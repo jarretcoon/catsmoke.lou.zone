@@ -257,7 +257,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
 
   // and cars in them, off the aisles and clear of the trees and the trains' columns
   const free = (x: number, z: number): boolean => !road.blocks(x + cx, z + cz, 0.3) && !paved(x, z, 0.3) && !underRail(x + cx, z + cz, 99, 1.5);
-  yield* parkLotCars(b, tile, { x: cx, z: cz }, data.areas, lotLamps, [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...standsNear({ x: cx, z: cz })], (a, x, z) => !S1_EXCLUDE.some((e) => e.test(a, x, z)), free);
+  yield* parkLotCars(b, tile, { x: cx, z: cz }, data.areas, lotLamps, [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...standsNear(tile, { x: cx, z: cz })], (a, x, z) => !S1_EXCLUDE.some((e) => e.test(a, x, z)), free);
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
   const life = lifeOf(index, data.roads);

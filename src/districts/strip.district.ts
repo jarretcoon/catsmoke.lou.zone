@@ -317,7 +317,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'lot lamps';
 
   // and cars in the lots, clear of what stands in them, of the aisles, and of the trains' columns and the footbridges' stairs
-  const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear({ x: ox, z: oz })];
+  const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear(box, { x: ox, z: oz })];
   const free = (x: number, z: number): boolean => open(x + ox, z + oz, 0.3) && !underRail(x + ox, z + oz, 99, 1.5);
   yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lotLamps, standing, (_a, cx, cz) => mine(cx, cz), free);
 }

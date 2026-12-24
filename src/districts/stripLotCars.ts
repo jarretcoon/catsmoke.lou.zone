@@ -2,7 +2,9 @@
 // (s2LotCars.ts). The lots are filled a slice at a time, so that a tile with three thousand cars holds up no picture.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Area } from '../world/buildingGen.ts';
+import { plantSolids } from '../world/resortFronts.ts';
 import { STANDS } from './heroStandsPlan.ts';
+import { PLANTING } from './plantingPlan.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import type { Lamp } from './s1LotSelect.ts';
 import { FILL_FAR_M, KIND_LEN_M, KIND_WID_M, carCorners, lotCarsIn } from './s2LotCarSelect.ts';
@@ -42,8 +44,17 @@ function areasNear(box: Box, chunks: readonly AreaChunk[]): AreaChunk[] {
   return chunks.map((c) => ({ ...c, areas: c.areas.filter(beside) })).filter((c) => c.areas.length).concat({ ...chunks[0], areas: lots });
 }
 
-/** The ticket booths and valet stands, with room to walk up to them (some stand in a lot). */
-export const standsNear = (origin: { x: number; z: number }): Keepout[] => STANDS.map((s) => ({ x: s.x - origin.x, z: s.z - origin.z, radius: 5 }));
+/** How far beyond its tile a lot can reach (m), generously. */
+const LOT_REACH_M = 500;
+
+/** What stands in or at the edge of the lots of a tile: the ticket booths and valet stands, with room to walk up to them, and the resorts' hedges, planters and trees. */
+export function standsNear(box: Box, origin: { x: number; z: number }): Keepout[] {
+  const near = ({ x, z }: { x: number; z: number }): boolean => x > box.x0 - LOT_REACH_M && x < box.x1 + LOT_REACH_M && z > box.z0 - LOT_REACH_M && z < box.z1 + LOT_REACH_M;
+  return [
+    ...STANDS.filter(near).map((s) => ({ x: s.x - origin.x, z: s.z - origin.z, radius: 5 })),
+    ...PLANTING.flatMap(([, plan]) => plantSolids(plan)).filter(near).map((s) => ({ x: s.x - origin.x, z: s.z - origin.z, radius: s.r + 0.15 })),
+  ];
+}
 
 /** The cars of the lots that begin in `box`, around `origin`. `open` says whether a point (local) may have a car over it: no road, aisle or stair there. */
 export function* lotCarSteps(
