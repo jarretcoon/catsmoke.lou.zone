@@ -2025,7 +2025,7 @@
       "vertices": 132416
     },
     "inside-wynn-lake": {
-      "shops": 1,
+      "shops": 2,
       "games": 0,
       "seats": 22,
       "stools": 13,
@@ -2039,7 +2039,7 @@
       "props": 0,
       "usable": 13,
       "dead": 0,
-      "vertices": 86370
+      "vertices": 89132
     },
     "mandalay-tram-express-excalibur-north": {
       "shops": 0,
