@@ -57,12 +57,31 @@ function area(poly: P[]): number {
 
 /** `planes`, kept: a stretch of lane is asked about by every triangle near it. */
 const made = new WeakMap<LaneSeg, Plane[]>();
+const madeDown = new WeakMap<LaneSeg, Plane[]>();
 
-/** The six faces of one stretch of lane's clear space; inside all of them is in the way. Run on a little at both ends, so bends leave no wedge. */
-function planes(s: LaneSeg): Plane[] {
+/**
+ * The six faces of one stretch of lane's clear space; inside all of them is in the way. Run on a little at both ends, so bends leave no wedge.
+ * `down`: for a wall, without the lowest face. Paving and kerbs under FLOOR are the ground and stay, but a wall cut only from there up left a
+ * stump a foot high across the road (its solid was already cut to the ground, `band` in laneBoxes.ts). A raised lane keeps the face: what is
+ * under it carries it.
+ */
+function planes(s: LaneSeg, down = false): Plane[] {
+  if (down && s.y < 1) {
+    let open = madeDown.get(s);
+    if (!open) madeDown.set(s, (open = planes(s).slice(1)));
+    return open;
+  }
   let out = made.get(s);
   if (!out) made.set(s, (out = faces(s)));
   return out;
+}
+
+/** Whether a triangle stands up (a wall, a door, a column's side) and does not lie (paving, a step's top, a ramp). */
+function upright([a, b, c]: number[][]): boolean {
+  const [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const y = uz * vx - ux * vz;
+  return Math.abs(y) < 0.5 * Math.hypot(uy * vz - uz * vy, y, ux * vy - uy * vx);
 }
 
 function faces(s: LaneSeg): Plane[] {
@@ -233,8 +252,11 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
     work += IN_LANE;
     const tri = tris.at(t);
     const corners = whole(tri);
-    const near = reached(index, tri).filter((s) => !apart(corners, planes(s)));
-    if (near.some((s) => subtract(corners, planes(s)).gone.length > 0)) hit.set(t, near);
+    const reach = reached(index, tri);
+    if (!reach.length) continue;
+    const down = upright(tri);
+    const near = reach.filter((s) => !apart(corners, planes(s, down)));
+    if (near.some((s) => subtract(corners, planes(s, down)).gone.length > 0)) hit.set(t, near);
   }
   if (!hit.size) return null;
   const { small, gone: out } = smallThings(tris, hit);
@@ -268,9 +290,11 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
         written += 3;
         continue;
       }
-      let polys: P[][] = [whole(tris.at(t))];
+      const tri = tris.at(t);
+      const down = upright(tri);
+      let polys: P[][] = [whole(tri)];
       for (const s of segs) {
-        const faces = planes(s);
+        const faces = planes(s, down);
         polys = polys.flatMap((poly) => {
           const { gone, left } = subtract(poly, faces);
           if (gone.length) note(cuts, s, gone);

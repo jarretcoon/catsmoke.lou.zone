@@ -8,7 +8,7 @@ import type { Rideable } from '../rides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { viewer } from '../world/builder.ts';
-import { CABINS, HUB_Y, RADIUS_M } from './heroLinqFacts.ts';
+import { BRACE_X, CABINS, HUB_Y, LEG, RADIUS_M } from './heroLinqFacts.ts';
 import { ORIGIN, paint, pic } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { cabinRoom } from './heroLinqCabin.ts';
@@ -149,13 +149,19 @@ export function buildWheel(q: LinqKit, cx: number, cz: number): void {
   const c = new Merger();
   c.at(mat.white, new THREE.CylinderGeometry(2.3, 2.3, 26, 18).rotateZ(Math.PI / 2), cx, HUB_Y, cz, 0, true);
   for (const x of [-12, 12]) c.at(mat.white, new THREE.CylinderGeometry(4.3, 4.3, 1.6, 22).rotateZ(Math.PI / 2), cx + x, HUB_Y, cz, 0, true);
+  const foot = (x: number, z: number) => {
+    c.at(mat.floor, new THREE.CylinderGeometry(3.1, 3.4, 1.1, 16), x, 0.55, z);
+    b.collider(x - 2.6, x + 2.6, z - 2.6, z + 2.6, 0, 12, true);
+  };
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      c.beam(mat.white, V(cx + sx * 19, 0, cz + sz * 30), V(cx + sx * 12.5, HUB_Y - 1, cz), 1.9, 12, 1.25, true);
-      c.at(mat.floor, new THREE.CylinderGeometry(3.1, 3.4, 1.1, 16), cx + sx * 19, 0.55, cz + sz * 30);
-      b.collider(cx + sx * 19 - 2.6, cx + sx * 19 + 2.6, cz + sz * 30 - 2.6, cz + sz * 30 + 2.6, 0, 12, true);
+      c.beam(mat.white, V(cx + sx * LEG.x, 0, cz + sz * LEG.z), V(cx + sx * LEG.hub, HUB_Y - 1, cz), 1.9, 12, 1.25, true);
+      foot(cx + sx * LEG.x, cz + sz * LEG.z);
     }
   }
+  // the brace, out from the hub's east end
+  c.beam(mat.white, V(cx + BRACE_X, 0, cz), V(cx + LEG.hub, HUB_Y - 1, cz), 1.6, 12, 1.2, true);
+  foot(cx + BRACE_X, cz);
   const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, cast = false) => c.box(m, cx + (x0 + x1) / 2, (y0 + y1) / 2, cz + (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0, cast);
   // the hall, as the real one is: dark grey steel, storey over storey with a ledge between, its roof low enough for the cabins to pass
   box(mat.wall, -10, 10, 0, 7.6, -17, 17, true);

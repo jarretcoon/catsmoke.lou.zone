@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { SIGHT_GLSL, sightLou } from './sightLine.ts';
+import { cameraRel } from './world/worldFrame.ts';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cloneData } from './geoClone';
 import { LOD_CLOSE } from './world/lifeMath.ts';
@@ -1583,14 +1585,16 @@ export function npcMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcT = npcClock;
+    sh.uniforms.uSightLou = sightLou;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 aPaint;\nattribute vec3 aAlt;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;\nvPaint = aPaint;\nvAlt = aAlt;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aPaint;\nattribute vec3 aAlt;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vShown;\n' + SIGHT_GLSL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = pplShown(' + cameraRel('vec3(0.0)') + ');\nvRest = position;\nvPaint = aPaint;\nvAlt = aAlt;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uNpcT;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\n' + PEOPLE_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float uNpcT;\nvarying float vShown;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\n' + PEOPLE_GLSL)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        if (vShown < 0.97 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vShown) discard;
         pplClock = uNpcT;
         if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
         else if (vPaint.x > 2.5 && vPaint.x < 3.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
@@ -2595,12 +2599,13 @@ export function crowdMaterial(): CrowdMaterial {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
     sh.uniforms.uScreen = screen;
+    sh.uniforms.uSightLou = sightLou;
     if (printAtlas) {
       sh.uniforms.uPrintAtlas = { value: printAtlas.tex };
       sh.uniforms.uPrintMean = { value: printAtlas.mean };
     }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + CROWD_VERT_HEAD)
+      .replace('#include <common>', '#include <common>\n' + CROWD_VERT_HEAD + SIGHT_GLSL)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;\nvec3 pplPos = position;\npplPose(pplPos, objectNormal);')
       .replace('#include <begin_vertex>', 'vec3 transformed = pplPos;')
       .replace(
@@ -2641,6 +2646,9 @@ export function crowdMaterial(): CrowdMaterial {
         }
         vCut = cut;
         vFade = floor(iAnim.w) / 9.0;
+        // someone between the camera and Lou: see-through while they are (sightLine.ts)
+        float pshown = pplShown(${cameraRel('instanceMatrix[3].xyz')});
+        if (pshown < 0.97) vFade = (vFade > 0.0 ? vFade : 1.0) * pshown;
         vSkin = pplUnpack(iColA.x);
         vColor.rgb = color.rgb * sc;
         vEmit = pslot > 6.5 && pslot < 7.5 ? 1.0 : 0.0;

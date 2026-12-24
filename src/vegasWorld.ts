@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setSightLine } from './sightLine.ts';
 import type { AtmosphereState } from './look';
 import type { MapFeature, MapMarker } from './minimap';
 import type { CrowdConfig } from './npcs';
@@ -487,6 +488,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     updateViewFrustum(camera);
     viewer.sun.copy(sunDir);
     viewer.cat.copy(focus);
+    setSightLine(viewer.cam, viewer.cat, !viewer.car.on && !viewer.riding);
     for (const fn of b.updaters) fn(dt, elapsed, night);
     for (const p of b.cigPickups) {
       if (p.stolenCooldown > 0) {
