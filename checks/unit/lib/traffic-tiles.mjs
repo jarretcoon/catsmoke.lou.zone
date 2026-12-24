@@ -27,7 +27,7 @@ export function trafficTiles() {
 }
 /** The road tiles round the airport (airportRoads.district.ts), for what is tried out there. */
 export function airportTiles() {
-  const sets = flatRoads(read('south', /^e(-01|\+0[012])_n(-0[12]|\+0[01])\.json$/), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
+  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[012])_n(-0[12]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
   return ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
 }
 export function graphOf(t) {

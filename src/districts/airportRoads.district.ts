@@ -9,10 +9,12 @@ import { ROAD_TILES, flatRoads } from './airportPlan.ts';
 import type { AirportData } from './airportPlan.ts';
 import { lanes } from './laneClear.ts';
 import { buildRoads } from './stripRoads.district.ts';
-import { localChunks } from './stripTiles.ts';
+import { localChunks, oneOwner } from './stripTiles.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+/** North of lat 36.112 the roads are in the Strip's download. */
+const NORTH = import.meta.glob('../../data/osm/chunks/strip/e{+00,+01}_n*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** Nearer than the Strip's own roads, so the Strip pays little for them. */
 const NEAR = { loadM: 1000, keepM: 1300 } as const;
@@ -21,7 +23,8 @@ const read = <T>(files: Record<string, () => Promise<T>>): Promise<T[]> => Promi
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   if (registry.has(ROAD_TILES[0].id)) return ROAD_TILES.map((t) => t.id);
-  const [[data], chunks, shared] = await Promise.all([read(DATA), read(ROADS), lanes()]);
+  const [[data], south, north, shared] = await Promise.all([read(DATA), read(ROADS), read(NORTH), lanes()]);
+  const chunks = oneOwner(south, north);
   await ensureTerrain({ minX: Math.min(...ROAD_TILES.map((t) => t.x0)), minZ: Math.min(...ROAD_TILES.map((t) => t.z0)), maxX: Math.max(...ROAD_TILES.map((t) => t.x1)), maxZ: Math.max(...ROAD_TILES.map((t) => t.z1)) });
   const sets = flatRoads(chunks, data.boundary);
   const ids: string[] = [];
