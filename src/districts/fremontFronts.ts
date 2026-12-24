@@ -8,6 +8,7 @@ import type { WorldBuilder } from '../world/builder.ts';
 import '../world/fremontCatalogs.ts';
 import { FRONTS, mallAt } from './fremontPlan.ts';
 import type { MallFrame } from './fremontCanopy.ts';
+import { buildFigures } from './fremontFigures.ts';
 import { HEAVY, NARROW, SCRIPT, SERIF, SLAB, Sheet, shop, type } from './placeKit.ts';
 import type { Cell, Ctx, V3 } from './placeKit.ts';
 import { adopt } from './s1Welcome.ts';
@@ -205,7 +206,7 @@ export const CARTS: readonly (readonly [number, 1 | -1, string, number, string, 
   [28, 1, 'FROZEN DRINKS', 0x7a2aa8, 'fse-frozen', 'walk with it'],
   [56, -1, 'SOUVENIRS', 0x1d6a9a, 'fse-souvenirs', 'tiny hats and dice'],
   [140, 1, 'HOT DOGS', 0xb82a1a, 'fse-grill', 'the footlong'],
-  [168, -1, 'SUNGLASSES • HATS', 0x1a1a22, 'fse-souvenirs', 'look the part'],
+  [128, -1, 'SUNGLASSES • HATS', 0x1a1a22, 'fse-souvenirs', 'look the part'],
   [252, 1, 'YARD DRINKS', 0x0f8a6a, 'fse-frozen', 'taller than him'],
   [308, -1, 'GIFTS', 0xc02a72, 'fse-souvenirs', 'something small'],
   [364, 1, 'LATE BITES', 0xd87a10, 'fse-grill', 'correct at any hour'],
@@ -393,67 +394,37 @@ export function* buildFronts(b: DistrictBuilder, f: MallFrame, origin: { x: numb
     shop(b, origin, wx, wz, 'Slotzilla ticket window', 'the gift shelf under the zip line', 'fse-souvenirs');
   }
 
-  // --- Vegas Vic across from Circa, and Vickie kicking at Circa's door: cut-out neon figures seen from both ways along the mall
-  const figure = (paint: (g: Ctx, w: number, h: number, dark: boolean) => void, s: number, t: number, wide: number, y0: number, high: number): void => {
-    const c = sheet.cell(wide * 30, high * 30, paint);
-    const [t0, t1] = [t - wide / 2, t + wide / 2];
-    sheet.quad(c, P(s, t0, y0 + high), P(s, t1, y0 + high), P(s, t1, y0), P(s, t0, y0));
-    sheet.quad(c, P(s + 0.12, t1, y0 + high), P(s + 0.12, t0, y0 + high), P(s + 0.12, t0, y0), P(s + 0.12, t1, y0));
-    box(trim(0x22242a), s + 0.06, y0 / 2, t, 0.1, y0 + 1, 0.4);
-    const [px, , pz] = f.local(s + 0.06, t);
-    b.collider(px - 0.2, px + 0.2, pz - 0.2, pz + 0.2, 0, y0, true);
-  };
-  const shapes = (g: Ctx, w: number, h: number) => ({
-    poly(color: string, ...p: number[]): void {
-      g.fillStyle = color;
-      g.strokeStyle = '#fff6c8';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(p[0] * w, p[1] * h);
-      for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * w, p[i + 1] * h);
-      g.closePath();
-      g.fill();
-      g.stroke();
-    },
-    dot(color: string, x: number, y: number, r: number): void {
-      g.fillStyle = color;
-      g.beginPath();
-      g.arc(x * w, y * h, r * w, 0, Math.PI * 2);
-      g.fill();
-    },
-  });
-  figure((g, w, h) => {
-    const s = shapes(g, w, h);
-    s.poly('#2a5acc', 0.3, 0.58, 0.7, 0.58, 0.72, 0.9, 0.55, 0.9, 0.5, 0.68, 0.45, 0.9, 0.28, 0.9); // jeans
-    s.poly('#6a3414', 0.24, 0.9, 0.45, 0.9, 0.45, 0.97, 0.18, 0.97); // boots
-    s.poly('#6a3414', 0.55, 0.9, 0.73, 0.9, 0.8, 0.97, 0.55, 0.97);
-    s.poly('#e87820', 0.28, 0.3, 0.72, 0.3, 0.7, 0.58, 0.3, 0.58); // the orange checked shirt
-    for (let y = 0.33; y < 0.57; y += 0.045) s.poly('#ffd040', 0.3, y, 0.7, y, 0.7, y + 0.01, 0.3, y + 0.01);
-    s.poly('#e87820', 0.72, 0.31, 0.95, 0.2, 0.92, 0.13, 0.66, 0.34); // the waving arm
-    s.dot('#f0b890', 0.93, 0.125, 0.07);
-    s.poly('#e87820', 0.28, 0.31, 0.12, 0.5, 0.2, 0.56, 0.34, 0.38);
-    s.poly('#d81e1e', 0.4, 0.29, 0.6, 0.29, 0.5, 0.36); // neckerchief
-    s.dot('#f0b890', 0.5, 0.22, 0.15);
-    s.dot('#1a1a1a', 0.45, 0.205, 0.018);
-    s.dot('#1a1a1a', 0.56, 0.205, 0.018);
-    s.poly('#f4f0e8', 0.56, 0.255, 0.86, 0.275, 0.86, 0.29, 0.56, 0.27); // his cigarette
-    s.poly('#e8e0c0', 0.12, 0.16, 0.3, 0.13, 0.33, 0.03, 0.67, 0.03, 0.7, 0.13, 0.88, 0.16, 0.5, 0.19); // the hat
-    type(g, 'HOWDY PARDNER', w * 0.5, h * 0.99, w * 0.9, h * 0.035, { font: HEAVY, color: '#ff3a30' });
-  }, 66, FACE.pioneer - 3.2, 6, 5.2, 12);
-  figure((g, w, h) => {
-    const s = shapes(g, w, h);
-    s.poly('#f0b890', 0.44, 0.55, 0.58, 0.58, 0.4, 0.93, 0.3, 0.9); // the standing leg
-    s.poly('#f0b890', 0.52, 0.52, 0.62, 0.6, 0.95, 0.42, 0.9, 0.35); // the kicking one
-    s.poly('#ffffff', 0.86, 0.33, 0.98, 0.42, 0.99, 0.3, 0.9, 0.27);
-    s.poly('#ffffff', 0.28, 0.87, 0.42, 0.91, 0.36, 0.98, 0.18, 0.96);
-    s.poly('#e8243a', 0.34, 0.34, 0.6, 0.34, 0.66, 0.58, 0.4, 0.6);
-    s.poly('#f0b890', 0.36, 0.36, 0.12, 0.24, 0.1, 0.29, 0.34, 0.43);
-    s.poly('#f0b890', 0.58, 0.36, 0.78, 0.2, 0.83, 0.23, 0.62, 0.44);
-    s.dot('#f0b890', 0.47, 0.25, 0.13);
-    s.poly('#e8c040', 0.34, 0.22, 0.3, 0.36, 0.4, 0.33, 0.4, 0.22);
-    s.poly('#ffffff', 0.2, 0.19, 0.36, 0.17, 0.4, 0.08, 0.58, 0.08, 0.62, 0.17, 0.78, 0.19, 0.49, 0.22);
-    type(g, 'Vickie', w * 0.68, h * 0.8, w * 0.55, h * 0.09, { font: SCRIPT, color: '#ff4fa0' });
-  }, 58, FACE.circa + 2.9, 5, 5.2, 8);
+  // --- Vegas Vic across from Circa, over his souvenir sign, and Vickie at Circa's door (fremontFigures.ts)
+  {
+    const vic = [66, FACE.pioneer - 3.2] as const;
+    const vickie = [63, FACE.circa + 3.8] as const;
+    buildFigures(b, f, { vic, vickie });
+    const post = (s: number, t: number, top: number): void => {
+      box(trim(0x22242a), s, top / 2, t, 0.3, top, 0.3);
+      const [px, , pz] = f.local(s, t);
+      b.collider(px - 0.2, px + 0.2, pz - 0.2, pz + 0.2, 0, top, true);
+    };
+    post(vic[0], vic[1], 5.5);
+    post(vickie[0], vickie[1], 6);
+    box(gold, vickie[0], 6.6, vickie[1] - 1.3, 1, 0.45, 3.6); // the ledge she sits on
+    const stock = cell(5.2, 3.2, (m, _g, dark) => {
+      m.box(0, 0, 5.2, 3.2, dark ? '#8a0c0c' : '#a81414');
+      for (const [word, y] of [['SOUVENIRS', 2.55], ['GIFTS', 1.6], ['T-SHIRTS', 0.65]] as const) m.word(word, 2.6, y, 4.6, 0.85, SLAB, '#ffd040');
+      for (let x = 0.15; x < 5.2; x += 0.45) for (const y of [0.05, 3]) m.box(x, y, 0.15, 0.15, '#fff0a0');
+    });
+    const [t0, t1] = [vic[1] - 2.6, vic[1] + 2.6];
+    for (const [ds, l, r] of [[-0.35, t0, t1], [0.35, t1, t0]]) sheet.quad(stock, P(vic[0] + ds, l, 5.3), P(vic[0] + ds, r, 5.3), P(vic[0] + ds, r, 2.6), P(vic[0] + ds, l, 2.6));
+    const plate = cell(3.6, 1.3, (m) => {
+      m.box(0, 0, 3.6, 1.3, '#c89a34');
+      m.box(0.08, 0.08, 3.44, 1.14, '#171018');
+      m.word('VEGAS VICKIE', 1.8, 0.95, 3, 0.45, SERIF, '#ffd870');
+      m.word("Her home is Circa's lobby now.", 1.8, 0.56, 3.2, 0.3, NARROW, '#ffffff');
+      m.word('Here she is out front.', 1.8, 0.24, 3.2, 0.3, NARROW, '#ffffff');
+    });
+    const p = vickie[1] + 0.2;
+    wall(plate, vickie[0] - 1.8, vickie[0] + 1.8, p, 1.2, 2.5);
+    box(trim(0x22242a), vickie[0], 0.6, p - 0.1, 0.12, 1.2, 0.12);
+  }
 
   // --- the carts between the columns
   for (const [s, side, name, color, catalog, hint] of CARTS) {
