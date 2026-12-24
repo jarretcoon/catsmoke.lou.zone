@@ -13,6 +13,7 @@ import { ENDS } from './heroLinqStation.ts';
 import type { Shop } from './heroLinqPlan.ts';
 import type { Spot } from './signSheet.ts';
 // (the price lists of the shops that only the normal map had until now)
+import '../world/frontageCatalogs.ts';
 import '../world/northBCatalogs.ts';
 
 /** How far the fronts stand out from the map's outline. */

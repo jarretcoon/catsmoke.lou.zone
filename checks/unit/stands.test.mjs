@@ -37,7 +37,7 @@ test('SD1 no stand is in a building or in the water', () => {
 });
 
 test('SD2 each stands clear of every solid and lane, somebody can reach its front, and F has a menu there', { timeout: 300000 }, async () => {
-  const out = await solidsOf(['heroStands', 'strip', 'stripRoads', 's1Boulevard', 'streetLife', 'streetPools', 'planting', 'rail', 'heroBellagio', 'heroWynn', 'heroMgm', 'heroCircus', 'insideMandalay', 'insideSharkReef'], '?district=strip&map=real', ['districts/laneClear.ts', 'shopCatalogs.ts']);
+  const out = await solidsOf(['heroStands', 'strip', 'stripRoads', 's1Boulevard', 'streetLife', 'streetPools', 'planting', 'rail', 'heroBellagio', 'heroLinq', 'heroWynn', 'heroMgm', 'heroCircus', 'insideMandalay', 'insideSharkReef'], '?district=strip&map=real', ['districts/laneClear.ts', 'shopCatalogs.ts']);
   const lanes = await out.game.lanes();
   const others = [...out].filter(([id]) => !id.startsWith('hero-stand-')).flatMap(([id, cs]) => cs.map((c) => ({ ...c, id })));
   const bad = [];

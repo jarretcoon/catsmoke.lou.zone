@@ -336,10 +336,11 @@ export const SLOTS_A_FUN = row('inside-slots', makeTurn({ from: [-24.5, -704.5],
   [-24.6, -15.9, -708, -701, -0.3, 4.1],
 ]);
 
-/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in. */
+/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in, and the ABC Store beside it. */
 export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], to: [333, -1357] }), [
   [-104.1, -49.9, -475.4, -419.9, -0.3, 13.7],
   [-50, -25.7, -462.9, -447.1, -0.3, 9.3],
+  [-49.97, -36.2, -447.2, -434.2, -0.3, 5.6],
 ]);
 
 /** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */

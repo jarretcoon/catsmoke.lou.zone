@@ -5,7 +5,7 @@ import type { Area, Look, Ring } from './buildingGen.ts';
 
 export type SignKind = 'board' | 'letters' | 'neon' | 'script' | 'pole' | 'door';
 /** What a shop sells: which menu its door opens (sideShopCatalogs.ts). */
-export type SideKind = 'diner' | 'burger' | 'taco' | 'chicken' | 'sub' | 'pizza' | 'noodle' | 'coffee' | 'corner' | 'liquor' | 'smoke' | 'gifts' | 'sweets' | 'thrift';
+export type SideKind = 'diner' | 'burger' | 'taco' | 'chicken' | 'sub' | 'pizza' | 'noodle' | 'coffee' | 'corner' | 'liquor' | 'smoke' | 'gifts' | 'sweets' | 'thrift' | 'motel' | 'chapel';
 
 export interface NameSign {
   kind: SignKind;
@@ -77,12 +77,18 @@ const SHOPS: Record<string, SideKind> = {
   bakery: 'sweets', confectionery: 'sweets', pastry: 'sweets', coffee: 'coffee', pawnbroker: 'thrift', antiques: 'thrift', second_hand: 'thrift', jewelry: 'thrift', music: 'thrift', books: 'thrift', Vintage: 'thrift',
 };
 
+/** The first of the names where one building has several. */
+const firstName = (a: Area): string => (a.tags.name ?? '').split(/;|\s+[-–|]\s+/)[0].trim();
+
 /** What Lou can buy in there, or null: a law office has a name and no counter. */
 export function sells(a: Area): SideKind | 'bar' | null {
-  const { name = '', shop = '', amenity = '' } = a.tags;
+  const { shop = '', amenity = '', tourism = '' } = a.tags;
+  const name = firstName(a);
+  if (/chapel|wedding/i.test(name) && !/hospital|school|cemetery/i.test(name)) return 'chapel';
   if (/^(bar|pub|nightclub)$/.test(amenity)) return 'bar';
   if (shop) return SHOPS[shop] ?? null;
   if (amenity === 'fuel' || amenity === 'pharmacy') return 'corner';
+  if (/^(motel|hotel|hostel)$/.test(tourism) && !/parking|garage|tower [ivx\d]+$|resort & casino|rio all|golden gate|hotel apache/i.test(name)) return 'motel'; // the front desk
   if (!/^(restaurant|fast_food|cafe|ice_cream|food_court)$/.test(amenity)) return null;
   return SELLS.find(([re]) => re.test(name))?.[1] ?? (amenity === 'cafe' ? 'coffee' : amenity === 'fast_food' ? 'burger' : 'diner');
 }
@@ -190,7 +196,7 @@ export function nameSigns(a: Area, look: Look, o: Ring, near: Surroundings, door
   if (goods && list[0].len > 3 && !near.lane(list[0].mx + list[0].nx * 1.2, list[0].mz + list[0].nz * 1.2, 0.8)) {
     // the way in: a lit glass door in the middle of the wall under the name
     const f = list[0], off = near.busy(f.mx, f.mz) ? 0.3 : 0.14;
-    out.push({ kind: 'door', lines: ['OPEN'], bg: '3a3d42', fg: 'ff3b5c', font: 0, x: f.mx + f.nx * off, y: 0.03, z: f.mz + f.nz * off, nx: f.nx, nz: f.nz, w: 2.1, h: 2.6, deep: 0, sells: goods, shop: name.split(/;|\s+[-–|]\s+/)[0].trim() });
+    out.push({ kind: 'door', lines: ['OPEN'], bg: '3a3d42', fg: 'ff3b5c', font: 0, x: f.mx + f.nx * off, y: 0.03, z: f.mz + f.nz * off, nx: f.nx, nz: f.nz, w: 2.1, h: 2.6, deep: 0, sells: goods, shop: firstName(a) });
   }
   if ((motel || chapel) && list[0].street < LOT_M) {
     // no room for a pole: the same sign stands out from the wall, over people's heads

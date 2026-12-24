@@ -119,6 +119,22 @@ export const SIDE_MENUS: Readonly<Record<SideKind, Menu>> = {
     keep('record', 'Lounge Record', 'Live at the Sands. There is a scratch in the best part.', 9),
     keep('jacket-pin', 'Rhinestone Pin', 'A small cat, by accident.', 8),
   ] },
+  motel: { hint: 'the front desk: coffee, ice, a key', sub: 'The front desk is open all night • ice down the hall', greeting: 'One night or two? …Is he with you?', bye: 'Checkout is at eleven', items: [
+    food('desk-coffee', 'Front Desk Coffee', 'The pot by the bell, since this morning. Sprint +15% for 60 s.', 2, 1, 1.15, 60, '☕'),
+    food('vending', 'Vending Machine Chips', 'Slot B4. They get stuck. Lou gets them unstuck. Tips ×1.1 for 2 min.', 3, 1.1, 1, 120, '🥔'),
+    food('waffle', 'Lobby Waffle', 'He pours, he flips, it beeps. Tips ×1.2 for 3 min.', 5, 1.2, 1, 180, '🧇', 'TILL TEN'),
+    pack,
+    keep('room-key', 'Room Key on a Plastic Diamond', 'Room 9. Drop in any mailbox.', 6),
+    keep('disturb', 'Do Not Disturb Sign', 'For the one napping on the car.', 5),
+  ] },
+  chapel: { hint: 'get married, or just get the hat', sub: 'Walk-ins welcome • Elvis on request', greeting: 'Congratulations! And who is the lucky… cat?', bye: 'Many happy years', items: [
+    item('vows', 'Ceremony', 'Vows by Elvis', 'Two songs and a blessing. Everybody cries, then tips. Tips ×1.4 for 4 min.', 60, { tip: 1.4, speed: 1, secs: 240, icon: '💒' }, 'THE KING'),
+    food('cake', 'Slice of Wedding Cake', 'From the last couple. They left in a hurry. Sprint +15% for 90 s.', 7, 1, 1.15, 90, '🍰'),
+    drink('toast', 'Plastic Flute of Bubbly', 'To love. 🍹 for 90 s.', 9, 90),
+    keep('certificate', 'Marriage Certificate', 'Lou, and a pack of smokes. Not legal in any state.', 20),
+    keep('bouquet', 'Silk Bouquet', 'Thrown four hundred times.', 14),
+    keep('topper', 'Cake Topper', 'Two little people and a chewed edge.', 9),
+  ] },
 };
 
 /** The menu id of a shop called `name`; the menu is made the first time somebody builds its street. */

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { DOOR_SHOPS } from '../world/doorOddsCatalogs';
+import '../world/frontageCatalogs';
 import '../world/mandalayBeachCatalogs';
 import '../world/northBlockCatalogs';
 import '../world/northStreetCatalogs';

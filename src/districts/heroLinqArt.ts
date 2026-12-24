@@ -35,6 +35,7 @@ const NAMES: Record<string, SignSpec> = {
   gordon: { text: 'GORDON RAMSAY', sub: 'FISH & CHIPS', style: 'sans', fg: '#ffffff', bg: '#0c1a3a', look: 'panel', border: '#d62a2a' },
   breeze: { text: 'BREEZE', sub: 'DAIQUIRI BAR', style: 'block', fg: '#7df9ff', bg: '#06141a', look: 'neon', border: '#ff6ec7' },
   flamingo: { text: 'Flamingo', style: 'script', fg: '#ff5fb4', bg: '#1a060e', look: 'neon' },
+  candymartini: { text: 'CANDY MARTINI', sub: 'BAR  •  I LOVE SUGAR', style: 'block', fg: '#ff9ad2', bg: '#1a0814', look: 'neon', border: '#ffe04a' },
   honolulu: { text: 'HONOLULU COOKIE CO.', style: 'serif', fg: '#fff2d8', bg: '#7a4a22', look: 'panel' },
   kilt: { text: 'TILTED KILT', sub: 'PUB & EATERY', style: 'slab', fg: '#ff5a48', bg: '#1a1712', look: 'channel', border: '#f0d8a0' },
   flour: { text: 'FLOUR & BARLEY', sub: 'BRICK OVEN PIZZA', style: 'slab', fg: '#f4e8c8', bg: '#2a1a12', look: 'channel', border: '#e8641c' },
@@ -414,20 +415,6 @@ export function paintLinq(b: DistrictBuilder): LinqArt {
     for (const [x, y] of [[26, 48], [66, 18], [66, 36], [104, 36], [104, 60], [66, 60], [66, 78]]) g.lineTo(x, y);
     g.fill();
     type(g, 'BOARDING AT THE WHEEL', `bold $ ${SANS}`, '#ffffff', 130, 32, w - 160, 32);
-  });
-  s.add('roller2', 512, 276, (g, w, h) => {
-    const wash = g.createLinearGradient(0, 0, 0, h);
-    wash.addColorStop(0, '#0c1030');
-    wash.addColorStop(0.62, '#7a2f86');
-    wash.addColorStop(1, '#f08a4a');
-    fill(g, wash, 0, 0, w, h);
-    // the Strip at dusk, small under the wheel
-    g.fillStyle = '#1a1030';
-    for (let i = 0; i < 26; i++) g.fillRect(i * 20, h * 0.86 - ((i * 37) % 44), 17, h);
-    wheel(g, w * 0.76, h * 0.52, h * 0.4, '#ffffff');
-    type(g, 'HIGH ROLLER', THIN, '#ffffff', w * 0.05, h * 0.2, w * 0.46, h * 0.14);
-    type(g, '550 FEET UP', `900 $ ${SANS}`, '#5fd8ff', w * 0.05, h * 0.42, w * 0.38, h * 0.1);
-    type(g, '28 CABINS', `bold $ ${SANS}`, '#ffffff', w * 0.05, h * 0.58, w * 0.25, h * 0.07);
   });
   s.add('roller-mural', 512, 352, (g, w, h) => {
     fill(g, '#e2483c', 0, 0, w, h);
