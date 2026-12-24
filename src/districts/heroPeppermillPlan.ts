@@ -10,5 +10,5 @@ export function corner(u: number, v: number): [number, number] {
   const mix = (a: readonly [number, number], c: readonly [number, number], t: number): [number, number] => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
   return mix(mix(nw, ne, u), mix(sw, se, u), v);
 }
-/** The door, in the middle of the west side, towards the Boulevard. */
-export const DOOR = corner(0, 0.5);
+/** The door, in the north side, a third of the way from the Boulevard's corner. The long windows, the hedge and the name face the Boulevard, to the west. */
+export const DOOR = corner(0.34, 0);
