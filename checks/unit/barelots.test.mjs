@@ -72,7 +72,7 @@ test('L6 where the game sets him down stays open, and so do the bus stops', () =
   for (const lot of LOTS) {
     const p = plan(lot);
     const solid = [...p.fence.flat(), ...p.piles, ...p.stores.map((s) => [s.x, s.z])];
-    for (const s of REAL_PLACES) for (const q of solid) for (const at of [s.lou, s.car]) assert.ok(Math.hypot(q[0] - at[0], q[1] - at[1]) > 6.5, `${lot.id} something at ${q} by the start ${s.id}`);
+    for (const s of REAL_PLACES) for (const q of solid) for (const at of [s.lou, s.car, [s.car[0], s.car[1] - 10], [s.car[0], s.car[1] - 18]]) assert.ok(Math.hypot(q[0] - at[0], q[1] - at[1]) > 6.5, `${lot.id} something at ${q} by the start ${s.id}`);
     for (const s of DEUCE_STOPS_REAL) for (const q of solid) assert.ok(Math.hypot(q[0] - s.x, q[1] - s.z) > 5.5, `${lot.id} something at ${q} by the stop ${s.name}`);
   }
 });

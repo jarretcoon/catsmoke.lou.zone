@@ -51,7 +51,8 @@ const OPEN: readonly (readonly [ax: number, az: number, bx: number, bz: number, 
     const [fx, fz] = [Math.sin(p.face), Math.cos(p.face)];
     return [p.lou[0] - fx * 10, p.lou[1] - fz * 10, p.lou[0] + fx * 26, p.lou[1] + fz * 26, 7] as const;
   }),
-  ...REAL_PLACES.map((p) => [p.car[0], p.car[1], p.car[0], p.car[1], 7] as const),
+  // the car points north, and needs a run-up (checks/startSpots.mjs)
+  ...REAL_PLACES.map((p) => [p.car[0], p.car[1], p.car[0], p.car[1] - 20, 7] as const),
   ...DEUCE_STOPS_REAL.map((s) => [s.x, s.z, s.x, s.z, 6] as const),
 ];
 /** The roads, and the places above as if they were road too. */
