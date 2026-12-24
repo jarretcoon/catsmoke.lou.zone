@@ -48,7 +48,7 @@ test('N4 every sign has its own room on the picture', () => {
 });
 
 test('N5 on the real map: hundreds of names, no picture too big for a phone, every door opens a menu, no sign or pole in the road', { timeout: 110000 }, async () => {
-  const out = await solidsOf(['strip', 'downtown'], undefined, ['shopCatalogs.ts', 'districts/laneClear.ts']);
+  const out = await solidsOf(['strip', 'downtown', 's1Boulevard', 'airport'], undefined, ['shopCatalogs.ts', 'districts/laneClear.ts']);
   const road = await out.game.lanes();
   const over = [];
   let signs = 0, doors = 0, poles = 0;

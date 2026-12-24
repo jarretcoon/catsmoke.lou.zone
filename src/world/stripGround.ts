@@ -243,7 +243,7 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   return spots;
 }
 
-const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6 };
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6, coping: 0xfffaf0 };
 /** How far a house's yard reaches from its walls. */
 const YARD_M = 6;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
@@ -282,7 +282,10 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
     } else if (a.k === 'water') {
       const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
-      if (deck) for (const poly of a.polys) addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
+      if (deck) for (const poly of a.polys) {
+        addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
+        addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
+      }
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {

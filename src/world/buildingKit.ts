@@ -6,6 +6,7 @@
 // Math.random, so it is the same picture on every machine. Pictures are in metres (FACADE_TILE): u along the wall, v up, so a window is the same size on a
 // 6 m shed and a 60 m wall. A wall's colour is its vertex colour times the picture, which is why the stucco is painted near white and the glass dark.
 import * as THREE from 'three';
+import { driftWater, waterMaterial } from './poolWater.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
@@ -336,6 +337,12 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
     }
     if (key.startsWith('ground/')) {
       const layer = Number(key.split('/')[1]);
+      const pool = key.endsWith('/pool');
+      if (pool || key.endsWith('/lake')) {
+        const water = res.material(waterMaterial(res, pool, { vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        if (pool) glowing.push(water);
+        return water;
+      }
       const asphalt = key.endsWith('/asphalt');
       const brick = key.endsWith('/brick');
       const stones = key.endsWith('/gravel');
@@ -412,6 +419,7 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
     const mesh = new THREE.Mesh(g, m);
     mesh.name = key;
     if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]);
+    if (key.endsWith('/pool') || key.endsWith('/lake')) mesh.onBeforeRender = driftWater;
     out.push(mesh);
   }
   return out;

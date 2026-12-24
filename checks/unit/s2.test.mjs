@@ -32,7 +32,7 @@ const frontOf = (i) => {
   return frontageOf(tileOf(i), o, areas, [], [], undefined, townSquareStyle(frontStreets(roads, o)));
 };
 const sq = (x, z, w, d) => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
-const KNOWN_KEYS = /^(wall\/stucco|wall\/med|wall\/garage|wall\/shop|wall\/glass|wall\/panel|wall\/board|roof|paint|steel|gear|shopglass|shopfront|underside|ground\/[123](\/asphalt)?)$/;
+const KNOWN_KEYS = /^(wall\/stucco|wall\/med|wall\/garage|wall\/shop|wall\/glass|wall\/panel|wall\/board|roof|paint|steel|gear|shopglass|shopfront|underside|ground\/[123](\/(asphalt|pool|lake))?)$/;
 
 test('S2-1 the districts tile the site without a gap or an overlap, and the west edge is S1\'s east edge', () => {
   assert.equal(S2_IDS.length, S2_X.length - 1);

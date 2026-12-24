@@ -99,6 +99,8 @@ export interface Frontage {
   colliders: { box: Box; top: number }[];
   /** Wall and pole signs of the named places, local metres (the kit paints them: buildingKit.signMeshes). */
   signs: Sign[];
+  /** The buildings with a name and no hallmark of their own: streetNames.ts hangs it. */
+  named: { a: Area; look: Look }[];
   stats: { buildings: number; ground: number; cartPaths: number; excluded: number; superseded: number; byLook: Record<string, number> };
 }
 
@@ -166,6 +168,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   const parts: Parts = new Map();
   const colliders: Frontage['colliders'] = [];
   const signs: Sign[] = [];
+  const named: Frontage['named'] = [];
   const stats: Frontage['stats'] = { buildings: 0, ground: 0, cartPaths: 0, excluded: 0, superseded: 0, byLook: {} };
   const o: [number, number] = [origin.x, origin.z];
 
@@ -205,6 +208,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       } else if (style?.dress && look !== plain) {
         style.dress(parts, a.polys[0].o.map(([x, z]): [number, number] => [x - o[0], z - o[1]]), look, area, rnd);
       }
+      if (a.tags.name && !look.hallmark && look === plain) named.push({ a, look });
       stats.buildings++;
       stats.byLook[look.name] = (stats.byLook[look.name] ?? 0) + 1;
       if (look.canopy) {
@@ -242,5 +246,5 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
     addRibbon(parts, 'ground/2', p.pts, o, CART_PATH_M / 2, GROUND_Y, 0xb9b4a8);
     stats.cartPaths++;
   }
-  return { parts, colliders, signs, stats };
+  return { parts, colliders, signs, named, stats };
 }

@@ -122,7 +122,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
     rock.add(g, x, y0 + h / 2, z);
     b.collider(x - r * 0.65, x + r * 0.65, z - r * 0.65, z + r * 0.65, y0, y0 + h * 0.5, true);
   }
-  rock.mesh(b, solid(b, 0x8a7d68, 0.95), true);
+  rock.mesh(b, solid(b, 0x4b4a30, 0.98), true); // needles, ivy and shade under the pines, not bare sand
   yield 'rock';
 
   const trees: HillTree[] = [];

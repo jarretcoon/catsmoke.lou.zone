@@ -151,7 +151,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     return !LANDMARKS[a.id] && x >= 440 && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
   });
   for (const [key, list, box] of squares(town, TOWN_SQUARE, (a) => centroid(a.polys[0].o))) {
-    add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin));
+    add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin, built, box, road));
   }
 
   // the palms and shrubs of the beds inside the road loops
