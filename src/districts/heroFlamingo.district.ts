@@ -186,7 +186,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
   }
 
   // ---- the three neon plumes and their names
-  flamingoPlumes(b, ORIGIN);
+  yield* flamingoPlumes(b, ORIGIN);
   yield 'flamingo plumes';
 
   // ---- the name on the tower, and the emblem on its south-west corner

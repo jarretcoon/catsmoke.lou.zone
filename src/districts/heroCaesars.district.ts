@@ -295,7 +295,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* grounds(b, y0);
   yield* court(b, y0);
   marquee(b, y0);
-  caesarsMarquee(b, y0);
+  yield* caesarsMarquee(b, y0);
   yield 'marquee';
   yield* merge(b);
   yield* finishLeds(b);

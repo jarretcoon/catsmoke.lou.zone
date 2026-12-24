@@ -48,7 +48,7 @@ const BILL: Bill[] = [
 /** Where it stands: on the corner lawn, west of the temple, clear of the bridge's stairs. */
 export const MARQUEE = { x: -66, z: -45, w: 18.9, d: 4, top: 64 } as const;
 
-export function caesarsMarquee(b: DistrictBuilder, y0: number): void {
+export function* caesarsMarquee(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const { x, z, w, d } = MARQUEE;
   const stone = new Pile();
   const white = new Pile();
@@ -84,6 +84,7 @@ export function caesarsMarquee(b: DistrictBuilder, y0: number): void {
   stone.mesh(b, solid(b, 0xc9c5bb, 0.8), true);
   white.mesh(b, glowing(b, 0xf3f0e8, 0xfff0d8, 0.16), true);
   gold.mesh(b, glowing(b, 0xd9a93e, 0xffb84a, 0.5));
+  yield 'marquee frame';
 
   const red = letterFace(b, { color: 0xc4161c, glow: 0xff2418, night: 0.92, day: 0.2 });
   const deep = solid(b, 0x7a0e12, 0.5);
@@ -129,7 +130,9 @@ export function caesarsMarquee(b: DistrictBuilder, y0: number): void {
     plays.face(x, mid, z + s * (d / 2 + 0.06), turn);
     disc.on(new THREE.CircleGeometry(2.7, 40).rotateY(turn).translate(x, cy, z + s * (d / 2 + 0.56)));
     hang(b, placed(solidWords('CAESARS PALACE', ROMAN, 17.6, 2.1, 0.35, 0.04), x, head + 2.25, z + s * (d / 2 + 0.1), turn), red, deep);
+    yield 'marquee name';
     hang(b, placed(solidShape('laurel', 5, 5, 0.18, laurel, 256), x, y0 + 5.4, z + s * (d / 2 - 0.2), turn), leaf, leaf);
+    yield 'marquee laurel';
     hang(b, placed(solidWords('C', ROMAN, 1.8, 1.8, 0.18), x, y0 + 5.4, z + s * (d / 2 - 0.2), turn), leaf, leaf);
     edges.face(x + s * (w / 2 + 0.06), mid, z, (s * Math.PI) / 2);
   }
