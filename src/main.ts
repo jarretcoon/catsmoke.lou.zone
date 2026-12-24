@@ -90,7 +90,7 @@ import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
 import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
-import { INDOOR_ZONE, viewer } from './world/builder';
+import { viewer } from './world/builder';
 import { NEAR_ONLY_LAYER } from './world/lifeMath';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
@@ -3194,7 +3194,7 @@ function step(now: number, render = true): void {
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active,
-    indoors: INDOOR_ZONE.test(zoneNow),
+    indoors: viewer.indoors,
     dark: world.getNight(),
   });
   ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
@@ -3206,7 +3206,7 @@ function step(now: number, render = true): void {
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   motion.handsFull = restaurants.cat.state === 'carrying';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
-  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, viewer.indoors, motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
@@ -3454,7 +3454,7 @@ startStats({
   // schema s2 (src/stats.ts): read-only views of what the game already knows
   qualityChoice: () => graphics.choice,
   mission: () => missions.snapshot()?.id ?? '',
-  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : INDOOR_ZONE.test(world.getZoneName(catHolder.position.x, catHolder.position.z)) ? 'interior' : 'foot'),
+  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : world.isIndoors(catHolder.position) ? 'interior' : 'foot'),
   position: () => (driving.active && driving.car ? driving.car.mesh.position : catHolder.position),
   driving: () => driving.active,
   stars: () => wanted.stars,

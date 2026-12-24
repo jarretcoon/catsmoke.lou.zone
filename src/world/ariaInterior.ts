@@ -153,6 +153,7 @@ export function buildAriaWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}): v
     entrance: { side: 'east', at: DOOR_Z, width: DOOR_W },
     interior: {
       ceiling: 'tray',
+      ceil: 0x7a5636,
       ceilingY: CY,
       chandeliers: false,
       bar: false,

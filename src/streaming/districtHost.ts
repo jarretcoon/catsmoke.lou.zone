@@ -67,6 +67,8 @@ export interface DistrictOpenings {
   /** A district is in the world, or is leaving it. */
   mounted(id: string, b: DistrictBuilder): void;
   unmounted(id: string, b: DistrictBuilder): void;
+  /** The inside whose room that spot is in, if it is there now, and the house light it wants (0 to 1). */
+  room(x: number, y: number, z: number): { readonly id: string; readonly house?: number } | null;
 }
 
 /** The parts of the game that keep lists of their own of what a district brings. */

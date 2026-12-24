@@ -982,7 +982,7 @@ export function buildStreetAnimals(b: WorldBuilder): void {
   b.every((dt, t, night) => {
     const cam = viewer.cam;
     // not drawn (nor kept up) while the camera is indoors or high above the city
-    const on = Math.abs(cam.x) < 330 && cam.y < 160 && !INDOOR_ZONE.test(viewer.zone);
+    const on = Math.abs(cam.x) < 330 && cam.y < 160 && !viewer.indoors;
     if (!on) {
       birdBody.mesh.visible = quadBody.mesh.visible = blobs.visible = false;
       return;
