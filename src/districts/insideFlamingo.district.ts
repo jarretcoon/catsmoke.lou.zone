@@ -5,13 +5,22 @@ import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { buildFlamingoCasino } from '../world/eastSide';
+import { FLAMINGO_CEILING, feathers, flamingoCeiling } from './insideMidStrip.ts';
 import { casinoWay, gardenCarpet } from '../world/flamingoWays';
 import { mat } from '../world/props';
 import { doorway, hall, kickTo, raisedRoof } from './insideNorthKit.ts';
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, FLAMINGO, [
-    buildFlamingoCasino,
+    (b) => buildFlamingoCasino(b, {
+      // cream walls, a low ceiling with pink light behind its lips, grey stools: the floor as it is now
+      wall: 0x8a6a62,
+      ceiling: 0xe8dccb,
+      light: 0xffe0cc,
+      carpetMap: { map: feathers(), metres: 4.4 },
+      interior: { ceilingY: FLAMINGO_CEILING, ceiling: 'drop', trim: 0xf2e6d4, cove: 0xff70b0, wainscot: 0x5a3440, upperWall: 0xe6cfc0, columnWrap: 0xf0e4d8, seat: 0x5a5458, chandeliers: false },
+    }),
+    flamingoCeiling,
     // the real front bows out six metres before the north doors
     (b) => hall(b, { name: 'Flamingo Casino • North doors', x0: 18.6, x1: 25.4, z0: -88, z1: -80, h: 5.4, open: ['west', 'east'], floor: mat(0xd9a0c0, 0.3), wall: 0x5a2048, ceiling: 0xf6d0e4, lamp: 0xff9ad0 }),
     (b) => doorway(b, { side: 'west', at: 18.6, mid: -84, width: 7, h: 4.6, trim: 0xff5fb0, sign: { text: 'FLAMINGO', w: 5.6, bg: '#3a1030', fg: '#ff8ad0' } }),
