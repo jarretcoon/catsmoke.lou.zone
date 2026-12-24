@@ -524,6 +524,8 @@ export function groundLook(a: Area): GroundLook | null {
       if (c === 'golf_course') return /golf center/i.test(a.tags.name ?? '') ? { layer: 1, color: 0xb9a37b } : { layer: 1, color: 0x5f8f3e };
       return { layer: 2, color: 0x6fa844 };
     case 'grass':
+      // (mapped as a recreation ground: 37 acres of worn asphalt that has never grown a blade; heroFestival.district.ts lays the wear and what stands on it)
+      if (a.tags.amenity === 'festival_grounds') return { layer: 1, color: 0x4b4a48 };
       return { layer: 1, color: 0x7a9a55 };
     case 'sand':
       return { layer: 1, color: 0xd9c59d };

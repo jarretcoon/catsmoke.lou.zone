@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { ORIGIN } from './heroExcaliburPlan.ts';
 import { mesh, std } from './heroLuxorKit.ts';
@@ -29,8 +29,8 @@ function* build(b: DistrictBuilder): Generator<string> {
   const x = (wx: number) => wx - ORIGIN.x;
   const z = (wz: number) => wz - ORIGIN.z;
   b.zone('Excalibur', x(SITE.x0), x(SITE.x1), z(SITE.z0), z(SITE.z1));
-  const paving = std(b, { color: 0xb3a894, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET });
-  b.floor(x((SITE.x0 + SITE.x1) / 2), z((SITE.z0 + SITE.z1) / 2), SITE.x1 - SITE.x0, SITE.z1 - SITE.z0, paving);
+  const paving = std(b, { color: 0xb3a894, roughness: 0.95, ...SITE_PAVING });
+  b.floor(x((SITE.x0 + SITE.x1) / 2), z((SITE.z0 + SITE.z1) / 2), SITE.x1 - SITE.x0, SITE.z1 - SITE.z0, paving, SITE_PAVING_Y);
   yield 'ground';
 
   const lights: Lights = { pos: [], col: [] };

@@ -82,7 +82,7 @@ export class PlayerDriving {
   }
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
-  private groundAt(x: number, z: number, y: number, colliders: PlatformBox[]): number {
+  private groundAt(x: number, z: number, y: number, colliders: readonly PlatformBox[]): number {
     const bare = playerGround(); // the real ground under `?terrain=`, flat 0 otherwise
     let g = bare ? bare(x, z) : 0;
     for (const b of colliders) {
@@ -160,7 +160,7 @@ export class PlayerDriving {
    * Drive one step. Returns impacts so the game can score them / raise the wanted level, and the closing speed of
    * a car that just went by with a hand's width to spare (0 when nothing did).
    */
-  update(dt: number, input: DriveInput, colliders: PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): { crashed: boolean; impact: number; nearMiss: number } {
+  update(dt: number, input: DriveInput, colliders: readonly PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): { crashed: boolean; impact: number; nearMiss: number } {
     const car = this.car!;
     const d = this.d;
     const spec = this.spec;
@@ -440,7 +440,7 @@ export class PlayerDriving {
   }
 
   /** The trailer against walls and poles: whatever it touches pushes the tractor (and so the whole rig) back and takes the speed. */
-  private trailerWalls(p: THREE.Vector3, rig: TrailerRig, colliders: PlatformBox[]): void {
+  private trailerWalls(p: THREE.Vector3, rig: TrailerRig, colliders: readonly PlatformBox[]): void {
     const d = this.d;
     const kx = p.x - Math.sin(d.heading) * rig.kp;
     const kz = p.z - Math.cos(d.heading) * rig.kp;
@@ -528,7 +528,7 @@ export class PlayerDriving {
    * into traffic: a far-born car to its own district, a Strip car to the end of its lane, which is out of sight,
    * so nothing pops up in view.
    */
-  tickAbandoned(dt: number, catPos: THREE.Vector3, colliders: PlatformBox[] = [], others: TrafficCar[] = []): void {
+  tickAbandoned(dt: number, catPos: THREE.Vector3, colliders: readonly PlatformBox[] = [], others: TrafficCar[] = []): void {
     for (let i = this.abandoned.length - 1; i >= 0; i--) {
       const a = this.abandoned[i];
       const c = a.car;
@@ -581,7 +581,7 @@ export class PlayerDriving {
   }
 
   /** A car Lou bailed out of at speed keeps going straight, braking, until it stops or something is in the way. */
-  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number }, dt: number, colliders: PlatformBox[], others: TrafficCar[]): void {
+  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number }, dt: number, colliders: readonly PlatformBox[], others: TrafficCar[]): void {
     const c = a.car;
     const p = c.mesh.position;
     const sn = Math.sin(c.mesh.rotation.y);

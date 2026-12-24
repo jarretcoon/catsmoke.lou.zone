@@ -20,11 +20,12 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
+import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
-import { frontageOf, splitCartPaths } from './s1Frontage.ts';
+import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
@@ -236,7 +237,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'palms';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
-  plantTrees(b, treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45)));
+  const trees = treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45));
+  plantTrees(b, trees);
   yield 'trees';
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
@@ -245,12 +247,17 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)
-  plantLotLamps(b, lotLampsIn(tile, { x: cx, z: cz }, data.areas).flatMap((l) => {
+  const lotLamps = lotLampsIn(tile, { x: cx, z: cz }, data.areas).flatMap((l) => {
     // a lot lamp on an aisle moves off it, to between the rows
     const spot = nearestSpot(l.x, l.z, (x, z) => !road.blocks(x + cx, z + cz, 0.2) && !underRail(x + cx, z + cz, 9, 1.9) && !paved(x, z, 0.35));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
-  }));
+  });
+  plantLotLamps(b, lotLamps);
   yield 'lot lamps';
+
+  // and cars in them, off the aisles and clear of the trees and the trains' columns
+  const free = (x: number, z: number): boolean => !road.blocks(x + cx, z + cz, 0.3) && !paved(x, z, 0.3) && !underRail(x + cx, z + cz, 99, 1.5);
+  yield* parkLotCars(b, tile, { x: cx, z: cz }, data.areas, lotLamps, [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...standsNear(tile, { x: cx, z: cz })], (a, x, z) => !S1_EXCLUDE.some((e) => e.test(a, x, z)), free);
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
   const life = lifeOf(index, data.roads);
