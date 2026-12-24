@@ -4,6 +4,8 @@
 export interface RealMapData {
   /** The ground the map shows: [minX, minZ, maxX, maxZ], world metres. */
   box: number[];
+  /** How far east the drawing goes past the box (the airport). */
+  east?: number;
   /** [width in metres, x0, z0, x1, z1, ...] */
   roads: [number, number[]][];
   /** Closed rings, [x0, z0, x1, z1, ...] */
@@ -24,6 +26,8 @@ export interface MapName {
 /** What a map view needs from the drawing: how far it reaches, its names, and a painter that works in world metres. */
 export interface MapBase {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** What the whole-Strip view frames: the bounds without the airport. */
+  readonly frame: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Most important first: a map that has no room for all of them draws the first ones. */
   readonly labels: ReadonlyArray<MapName>;
   /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
@@ -73,6 +77,7 @@ const NAMES: [string, number, number, ('w' | 'e')?][] = [
   ['Palazzo', 346, -1033, 'e'],
   ['T-Mobile Arena', -493, 1350],
   ['Convention Center', 1882, -1731],
+  ['Harry Reid Airport', 1900, 3900],
 ];
 
 /** Where the Boulevard runs, [z, x] from north to south: it is straight as far as Spring Mountain Road, then bends away to the northeast. */
@@ -126,7 +131,7 @@ export function spread(want: readonly number[], gap: number): number[] {
 }
 
 /** Draw order and colour of the filled layers. */
-const FILLS: [Exclude<keyof RealMapData, 'box' | 'roads'>, string][] = [
+const FILLS: [Exclude<keyof RealMapData, 'box' | 'east' | 'roads'>, string][] = [
   ['lots', '#2b2721'],
   ['green', '#27351f'],
   ['water', '#2d5f7d'],
@@ -157,7 +162,8 @@ export function mapBase(data: RealMapData): MapBase {
     trace(path, pts);
   }
   return {
-    bounds: { minX, maxX, minZ, maxZ },
+    bounds: { minX, maxX: data.east ?? maxX, minZ, maxZ },
+    frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
     paint(g, k) {

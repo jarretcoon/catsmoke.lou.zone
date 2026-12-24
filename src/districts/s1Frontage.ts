@@ -81,8 +81,8 @@ export const S1_EXCLUDE: Exclusion[] = [
   },
   {
     name: 'airport-east-fence-s12',
-    why: 'Signature Aviation, Maverick Helicopters and the hangars on the airport fence are S12.',
-    test: (a) => a.cls === 'hangar' || /signature aviation|maverick helicopters/.test(NAME(a)),
+    why: 'Signature Aviation and its porch, Maverick Helicopters and the hangars on the airport fence are airport.district.ts (S12).',
+    test: (a) => a.cls === 'hangar' || a.id === 'way/276437575' || /signature aviation|maverick helicopters/.test(NAME(a)),
   },
 ];
 

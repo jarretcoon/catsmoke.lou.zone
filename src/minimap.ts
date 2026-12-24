@@ -85,8 +85,8 @@ export class Minimap {
     const pw = Math.round(w * this.dpr);
     const ph = Math.round(h * this.dpr);
     if (this.canvas.width !== pw || this.canvas.height !== ph) [this.canvas.width, this.canvas.height] = [pw, ph];
-    const b = base.bounds;
     const whole = this.mode === 'full';
+    const b = whole ? base.frame : base.bounds;
     const k = whole ? (h - 24) / (b.maxZ - b.minZ) : h / NEAR_SPAN_M; // CSS px per metre
     const cx = whole ? (b.minX + b.maxX) / 2 : catX;
     const cz = whole ? (b.minZ + b.maxZ) / 2 : catZ;
@@ -209,7 +209,7 @@ export class Minimap {
       }
     }
 
-    this.arrow(...at(catX, catZ), heading, 1.25);
+    this.arrow(...at(whole ? Math.min(catX, cx + (w / 2 - 10) / k) : catX, catZ), heading, 1.25); // (out at the far end of the airport: at the edge)
     write({ x: 0, z: 0, label: whole ? 'N ↑   The Strip' : 'N ↑' }, 10, 16, 'left', 'bold 13px system-ui, sans-serif', 'rgba(255,255,255,0.85)');
   }
 

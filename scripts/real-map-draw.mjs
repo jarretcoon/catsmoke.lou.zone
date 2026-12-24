@@ -6,6 +6,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** The ground the map shows, metres in the frame of src/realScale.ts: north of the Strat's latitude down past Town Square. */
 const BOX = { minX: -1500, maxX: 2100, minZ: -4300, maxZ: 6200 };
+/** East of that lies the airport: drawn too, and the maps follow Lou out there; the whole-Strip view keeps to BOX. */
+const EAST = 4900;
 
 function read(kind, key) {
   const seen = new Map();
@@ -32,7 +34,7 @@ function thin(pts, tol) {
   return far <= tol ? [pts[0], pts[pts.length - 1]] : [...thin(pts.slice(0, at + 1), tol).slice(0, -1), ...thin(pts.slice(at), tol)];
 }
 
-const inBox = (pts) => pts.some(([x, z]) => x > BOX.minX && x < BOX.maxX && z > BOX.minZ && z < BOX.maxZ);
+const inBox = (pts) => pts.some(([x, z]) => x > BOX.minX && x < EAST && z > BOX.minZ && z < BOX.maxZ);
 const flat = (pts) => pts.flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
 const size = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
 
@@ -56,6 +58,9 @@ function built(ring) {
   return within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
 }
 
+/** The ground the airport districts cover east of those (airport.district.ts): water, grass and lots there, no buildings yet. */
+const onAirport = (ring) => ring.every(([x, z]) => x >= 440 && x < 4820 && z >= 425 && z < 6200);
+
 const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8, residential: 7, unclassified: 7 };
 const roads = read('chunks', 'ways')
   .filter((w) => w.k === 'road' && inBox(w.pts))
@@ -64,18 +69,28 @@ const roads = read('chunks', 'ways')
   .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2))]);
 
 const areas = read('areas', 'areas');
-function rings(kinds, least) {
+function rings(kinds, least, on = built) {
   return areas
     .filter((a) => kinds.includes(a.k))
     .flatMap((a) => a.polys.map((p) => p.o))
-    .filter((r) => size(r) >= least && built(r))
+    .filter((r) => size(r) >= least && on(r))
     .map((r) => flat(thin([...r, r[0]], 2).slice(0, -1)))
     .filter((r) => r.length >= 6);
 }
 
-const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: rings(['parking'], 2500), buildings: rings(['building'], 400) };
+// the airfield's runways and aprons, drawn as lots (data/osm/airport.json)
+const airport = JSON.parse(readFileSync('data/osm/airport.json', 'utf8'));
+const strip = ({ a, b, width }) => {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [px, pz] = [((a[1] - b[1]) / len) * (width / 2), ((b[0] - a[0]) / len) * (width / 2)];
+  return [[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]];
+};
+const airfield = [...airport.runways.map(strip), ...airport.aprons.map((a) => a.ring ?? a)].map(flat);
+const either = (ring) => built(ring) || onAirport(ring);
+
+const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], east: EAST, roads, water: rings(['water'], 150, either), green: rings(['grass', 'golf'], 2500, either), lots: [...airfield, ...rings(['parking'], 2500, either)], buildings: rings(['building'], 400) };
 writeFileSync('public/realmap.json', JSON.stringify(data));
-console.log(Object.entries(data).slice(1).map(([k, v]) => `${k} ${v.length}`).join(', '), `| ${Math.round(JSON.stringify(data).length / 1024)} KB`);
+console.log(Object.entries(data).slice(2).map(([k, v]) => `${k} ${v.length}`).join(', '), `| ${Math.round(JSON.stringify(data).length / 1024)} KB`);
 
 // public/realwater.json, what keeps Lou and the cars out of the water (src/realMap/water.ts): every mapped water area, of any size, the hand-made
 // water the map does not have, and the ways over it.
