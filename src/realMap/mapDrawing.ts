@@ -78,10 +78,12 @@ const NAMES: [string, number, number, ('w' | 'e')?][] = [
   ['T-Mobile Arena', -493, 1350],
   ['Convention Center', 1882, -1731],
   ['Harry Reid Airport', 1900, 3900],
+  ['Circa', 2432, -6330, 'w'],
+  ['Golden Nugget', 2453, -6121, 'w'],
 ];
 
 /** Where the Boulevard runs, [z, x] from north to south: it is straight as far as Spring Mountain Road, then bends away to the northeast. */
-const BOULEVARD: [number, number][] = [[-4200, 1865], [-3400, 1494], [-3000, 1266], [-2600, 1063], [-2200, 847], [-1800, 641], [-1400, 427], [-1000, 191], [-600, 27], [-200, -21], [4200, -4], [5000, 26], [6200, 34]];
+const BOULEVARD: [number, number][] = [[-6060, 2889], [-4886, 2277], [-4200, 1865], [-3400, 1494], [-3000, 1266], [-2600, 1063], [-2200, 847], [-1800, 641], [-1400, 427], [-1000, 191], [-600, 27], [-200, -21], [4200, -4], [5000, 26], [6200, 34]];
 
 export function boulevardX(z: number): number {
   const next = BOULEVARD.findIndex(([to]) => to >= z);
@@ -112,7 +114,9 @@ const STREETS: [string, number, number, 'w'?][] = [
   ['Reno Ave', 281, 1955],
   ['Mandalay Bay Rd', 342, 2372],
   ['Sunset Rd', 364, 4853],
-  ...[-3900, -3300, -2750, -2150, -1250, -900, -330, 420, 1230, 1850, 2500, 3400, 4300, 5150].map((z): [string, number, number] => ['Las Vegas Blvd', Math.round(boulevardX(z)), z]),
+  ['Charleston Blvd', 1750, -4886],
+  ['Fremont St', 2700, -6131],
+  ...[-5500, -4600, -3900, -3300, -2750, -2150, -1250, -900, -330, 420, 1230, 1850, 2500, 3400, 4300, 5150].map((z): [string, number, number] => ['Las Vegas Blvd', Math.round(boulevardX(z)), z]),
 ];
 
 /** Rows of names at least `gap` apart, each as near its own place as that allows: `want` from top to bottom, the answer in the same order. */

@@ -221,6 +221,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     },
     guide: (i, x, z) => sim.guide(sim.hire0 + i, x, z),
     toGo: (i) => sim.toGo(sim.hire0 + i),
+    eta: (i) => sim.eta(sim.hire0 + i),
     speed: (i) => sim.v[sim.hire0 + i],
     on: (i) => sim.state[sim.hire0 + i] === 1,
     there: (i) => sim.atStop[sim.hire0 + i] >= 0,

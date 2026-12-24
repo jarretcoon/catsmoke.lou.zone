@@ -4,14 +4,16 @@
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-/** The ground the map shows, metres in the frame of src/realScale.ts: north of the Strat's latitude down past Town Square. */
-const BOX = { minX: -1500, maxX: 2100, minZ: -4300, maxZ: 6200 };
+/** The ground the map shows, metres in the frame of src/realScale.ts: downtown in the north down past Town Square. */
+const BOX = { minX: -1500, maxX: 3840, minZ: -7000, maxZ: 6200 };
 /** East of that lies the airport: drawn too, and the maps follow Lou out there; the whole-Strip view keeps to BOX. */
 const EAST = 4900;
 
+/** Added after the first drawing: read last, so that what was drawn before keeps its place (a pool deck is named after its water's place). */
+const LATER = ['downtown'];
 function read(kind, key) {
   const seen = new Map();
-  for (const area of readdirSync(`data/osm/${kind}`)) {
+  for (const area of readdirSync(`data/osm/${kind}`).sort((a, b) => LATER.indexOf(a) - LATER.indexOf(b))) {
     for (const file of readdirSync(`data/osm/${kind}/${area}`).filter((f) => /^e[+-]/.test(f))) {
       for (const row of JSON.parse(readFileSync(`data/osm/${kind}/${area}/${file}`, 'utf8'))[key]) seen.set(row.id, row);
     }
@@ -39,7 +41,7 @@ const flat = (pts) => pts.flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
 const size = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
 
 /**
- * The ground the game builds things on (the boxes of the strip, s1Boulevard and s2TownSquare districts): a building or lot drawn outside it would
+ * The ground the game builds things on (the boxes of the downtown, strip, s1Boulevard and s2TownSquare districts): a building or lot drawn outside it would
  * be a map of something that is not there.
  */
 function built(ring) {
@@ -55,7 +57,7 @@ function built(ring) {
   });
   const [x, z] = [cx / (3 * a), cz / (3 * a)];
   const within = (x0, x1, z0, z1) => x >= x0 && x < x1 && z >= z0 && z < z1;
-  return within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
+  return within(1000, 3840, -7000, -4500) || within(1950, 3840, -4500, -3700) || within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
 }
 
 /** The ground the airport districts cover east of those (airport.district.ts): water, grass and lots there, no buildings yet. */

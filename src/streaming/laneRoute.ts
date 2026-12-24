@@ -1,5 +1,5 @@
 // The way from everywhere to one place at the curb, over the traffic's lanes: what a hailed car follows (trafficSim.ts `send`, `guide`). Pure.
-import type { LaneNet, Seg } from './laneGraph.ts';
+import type { LaneNet, Light, Seg } from './laneGraph.ts';
 
 /** What a lane change counts for, metres: worth it to save a detour, not to save a car length. */
 const CHANGE_M = 30;
@@ -73,7 +73,7 @@ export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most 
       for (const h of lane.segs) {
         if (h.link || h.inner || h.closed || !h.alive || h.len < 30) continue;
         const k = (h.pts.length >> 2) * 2; // a point about half way
-        const at = alongside(g, h.pts[k], h.pts[k + 1]);
+        const at = abreast(g, h.pts[k], h.pts[k + 1]);
         if (at < 0 || (stand && at > stand.s - 15)) continue;
         push(Math.max(d - at + h.cum[k >> 1] + CHANGE_M, d + 1), h);
       }
@@ -83,7 +83,7 @@ export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most 
 }
 
 /** How far along `g` the point is beside it, or -1 when it is not. */
-function alongside(g: Seg, x: number, z: number): number {
+export function abreast(g: Seg, x: number, z: number): number {
   if (x < g.minX - 6 || x > g.maxX + 6 || z < g.minZ - 6 || z > g.maxZ + 6) return -1;
   let best = 5.5;
   let at = -1;
@@ -111,18 +111,43 @@ export function toGo(goal: Goal, g: Seg, s: number): number {
   return Math.max(0, (goal.from.get(g) ?? Infinity) - s);
 }
 
-/** Does the car get there from `s` metres into `g` without changing lanes? */
-export function straightTo(goal: Goal, g: Seg, s: number): boolean {
+/** Metres a second a car makes in traffic between two lights, and the seconds it loses pulling away from one or up to the curb. */
+const FLOW = 8.5;
+const PULL_S = 4;
+/** What every car ahead of it in the line at a light costs, seconds: a line on the Strip moves up a few cars at a green, and the next light holds it again. */
+const LINE_S = 7;
+/** The same for one that stands where there is no light. */
+const SLOW_S = 2.5;
+
+/**
+ * Seconds until a car `s` metres into `g` stands there, without changing lanes: the road, the lights as they will be when it gets to them, and the cars
+ * in its way (`ahead(seg, from, to, still)`: how many, or how many of them stand). Infinity: it does not get there like that.
+ */
+export function timeTo(goal: Goal, g: Seg, s: number, green: (l: Light, after: number) => boolean, ahead: (g: Seg, from: number, to: number, still: boolean) => number): number {
   let at = s;
+  let t = PULL_S;
   for (let i = 0; i < 60; i++) {
-    if (goal.curbs.some((c) => c.seg === g && c.s > at)) return true;
+    const curb = goal.curbs.find((c) => c.seg === g && c.s > at);
+    const end = curb ? curb.s : g.len;
+    for (const l of g.lights) {
+      if (l.s <= at || l.s > end) continue;
+      const line = ahead(g, at, l.s, false) * LINE_S;
+      t += (l.s - at) / FLOW;
+      at = l.s;
+      t += line;
+      if (green(l, t)) continue;
+      for (let w = 0; w < 120 && !green(l, t); w++) t++;
+      t += PULL_S;
+    }
+    t += (end - at) / FLOW + ahead(g, at, end, true) * SLOW_S;
+    if (curb) return t;
     let best: Seg | null = null;
     for (const n of g.next) if ((goal.from.get(n) ?? Infinity) < (best ? goal.from.get(best)! : Infinity)) best = n;
-    if (!best || Math.abs(goal.from.get(best)! + g.len - goal.from.get(g)!) > 0.01) return false;
+    if (!best || Math.abs(goal.from.get(best)! + g.len - goal.from.get(g)!) > 0.01) return Infinity;
     g = best;
     at = 0;
   }
-  return false;
+  return Infinity;
 }
 
 /**
