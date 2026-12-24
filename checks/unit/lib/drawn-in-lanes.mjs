@@ -37,19 +37,30 @@ function grid(lanes, half) {
 }
 
 /** The point (in the lane) of the part of `tri` that is in `s`'s room, or null. */
-function within(tri, s, half) {
+function within(tri, s, half, low) {
   const along = (v) => (v[0] - s.ax) * s.ux + (v[2] - s.az) * s.uz;
   const across = (v) => (v[2] - s.az) * s.ux - (v[0] - s.ax) * s.uz;
   let p = tri;
-  for (const f of [(v) => v[1] - (s.y + 0.4), (v) => s.y + 1.5 - v[1], along, (v) => s.len - along(v), (v) => half - across(v), (v) => half + across(v)]) {
+  for (const f of [(v) => v[1] - (s.y + low), (v) => s.y + 1.5 - v[1], along, (v) => s.len - along(v), (v) => half - across(v), (v) => half + across(v)]) {
     p = keep(p, f);
     if (p.length < 3) return null;
   }
   return [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[2], 0) / p.length];
 }
 
-/** By district id: the places (`x,z (lane)`) where something is drawn in a lane. */
-export function drawnInLanes(districts, lanes, half) {
+/** Whether a triangle stands up: a wall's or a post's, not paving's. */
+function upright([a, b, c]) {
+  const u = b.map((v, k) => v - a[k]);
+  const w = c.map((v, k) => v - a[k]);
+  const y = u[2] * w[0] - u[0] * w[2];
+  return Math.abs(y) < 0.5 * Math.hypot(u[1] * w[2] - u[2] * w[1], y, u[0] * w[1] - u[1] * w[0]);
+}
+
+/**
+ * By district id: the places (`x,z (lane)`) where something is drawn in a lane, from `low` metres over the road up. `standing` counts only what
+ * stands up, on roads on the ground: asked for with a `low` under a kerb's height, where paving is no fault.
+ */
+export function drawnInLanes(districts, lanes, half, { low = 0.4, standing = false } = {}) {
   const { THREE, builders } = districts;
   const cells = grid(lanes, half);
   const found = new Map();
@@ -67,7 +78,7 @@ export function drawnInLanes(districts, lanes, half) {
         for (let t = 0; t + 2 < n; t += 3) {
           const tri = [0, 1, 2].map((k) => v.fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m).toArray());
           const ys = tri.map((p) => p[1]);
-          if (Math.max(...ys) < 0.4 || Math.min(...ys) > 3) continue;
+          if (Math.max(...ys) < low || Math.min(...ys) > 3 || (standing && !upright(tri))) continue;
           const xs = tri.map((p) => p[0]);
           const zs = tri.map((p) => p[2]);
           const tried = new Set();
@@ -76,7 +87,8 @@ export function drawnInLanes(districts, lanes, half) {
               for (const s of cells.get(`${x},${z}`) ?? []) {
                 if (tried.has(s)) continue;
                 tried.add(s);
-                const at = within(tri, s, half);
+                if (standing && Math.abs(s.y) >= 1) continue;
+                const at = within(tri, s, half, low);
                 if (!at) continue;
                 if (!found.has(id)) found.set(id, new Set());
                 found.get(id).add(`${at[0].toFixed(0)},${at[1].toFixed(0)} (${s.id})`);
