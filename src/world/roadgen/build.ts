@@ -308,6 +308,8 @@ function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, h
 const MAST_ROOM_M = 0.3;
 const MAST_BACK_M = 16;
 const MAST_ALONG_M = 10;
+/** The second mast of a crossing's middle stands no further from it than this. */
+const SECOND_ARM_M = 15;
 /** Every place a mast may stand, [back, along], the least moved first. */
 const MAST_PLACES = Array.from({ length: MAST_BACK_M * 2 + 1 }, (_, i) => i / 2)
   .flatMap((back) => Array.from({ length: MAST_ALONG_M * 2 + 1 }, (_, i) => [back, i - MAST_ALONG_M] as const))
@@ -344,6 +346,7 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     const place = MAST_PLACES.find((p) => { const [px, pz] = at(p[0], p[1]); return !paved(px - out.ox, pz - out.oz, MAST_ROOM_M); });
     const [x, z] = place ? at(place[0], place[1]) : at(0, 0); // nowhere to stand: the district leaves it out
     const arm = Math.hypot(f.x - x, f.z - z);
+    if (n && (!place || arm > SECOND_ARM_M)) return; // no curb near enough for the second street's own mast
     const [ax, az] = [(f.x - x) / arm, (f.z - z) / arm];
     const y = out.ground.y(x, z) + (net.h.get(f.id) ?? 0);
     const eid = n ? `node/${f.id}/signal#${n + 1}` : `node/${f.id}/signal`;
@@ -356,7 +359,7 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
     for (const k of [0.35, 0.65, 0.95]) {
       const reach = arm - hw * (1 - k);
       box(m, x + ax * reach, y + 5.2, z + az * reach, SIGNAL_HEAD.deep, SIGNAL_HEAD.high, SIGNAL_HEAD.wide, yaw);
-      box(m, x + ax * reach, y + 5.2 - SIGNAL_PLATE.drop, z + az * reach, 0.05, SIGNAL_PLATE.high, SIGNAL_PLATE.wide, yaw);
+      for (const flip of [false, true]) panel(m, x + ax * reach, y + 5.2 - SIGNAL_PLATE.drop + SIGNAL_PLATE.high / 2, z + az * reach, SIGNAL_PLATE.wide, SIGNAL_PLATE.high, yaw + Math.PI / 2, [0, 0, 1, 1], flip);
       heads.push([x + ax * reach, y + 5.2, z + az * reach]);
     }
     // the heads' feet, and the unit vector they face (back along the approach; `both`: a two-way street, whose drivers come from either side); `phase` says which of the two streets they serve, `stages` which part of its green each head shows: the last is over the lanes that turn left (signals.ts)
