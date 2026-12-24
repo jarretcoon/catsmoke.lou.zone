@@ -38,7 +38,7 @@ test('the title note says what the real-size map has and has not, in a line', ()
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
   assert.deepEqual(REAL_PLACES.map((p) => p.id), [
     'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'showcase', 'blvd', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
-    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'circus', 'fontainebleau', 'sahara', 'strat', 'fremont', 'townsquare',
+    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'circus', 'fontainebleau', 'sahara', 'strat', 'fremont', 'townsquare', 'airport',
   ]);
   for (const p of REAL_PLACES) {
     const d = Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]);
@@ -132,7 +132,7 @@ test('the doors on the map stand at insides that exist, and the place text leads
 test('the map drawing covers every starting place and is drawn from built ground', () => {
   const map = JSON.parse(readFileSync(new URL('../../public/realmap.json', import.meta.url), 'utf8'));
   const [minX, minZ, maxX, maxZ] = map.box;
-  for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < maxX && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
+  for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < (map.east ?? maxX) && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
   // the districts build nothing north of z -4500 or south of z 5760: nor does the map draw a building there
   for (const ring of map.buildings) assert.ok(ring[1] > -7100 && ring[1] < 6000, `a building at z ${ring[1]}`);

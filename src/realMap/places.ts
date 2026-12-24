@@ -92,6 +92,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'strat', lou: [1612, -3600], face: -1.97, car: [1613, -3604] },
   { id: 'fremont', lou: [2800, -6078], face: -2.06, car: [2798, -6073] },
   { id: 'townsquare', lou: [-361, 5148], face: NORTH, car: [-357, 5147] },
+  { id: 'airport', lou: [2111, 3352], face: NORTH, car: [2115, 3354] }, // Terminal 1's curb
 ];
 
 /** The place `&at=` names (any case); the Welcome sign when it names none. */

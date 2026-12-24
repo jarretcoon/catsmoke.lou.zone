@@ -1,0 +1,54 @@
+// The town round the airport on the true-size map (airport.district.ts): every mapped building east of the Strip's blocks and outside the fence, the
+// hotels on Paradise Road, the offices and the rental counters, on their outlines with their mapped heights (the same generic walls as downtown's).
+import * as THREE from 'three';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { addBuilding, elongation, footprintBoxes, hash32, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
+import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { heightOf } from '../world/realBuildings.ts';
+import { deckColor } from '../world/stripGround.ts';
+import type { Pt } from './airportPlan.ts';
+import { lettering, signs, edges } from './airportSignature.ts';
+import { blockKit } from './airportTerminals.ts';
+import type { Passage } from './airportTerminals.ts';
+
+/** A building no public road runs through (one that does would stand in the road). */
+export const clearOfRoads = (a: Area, pass: Passage): boolean =>
+  !a.polys.some((p) => p.o.some(([x, z], i) => {
+    const [u, v] = p.o[(i + 1) % p.o.length];
+    const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 3));
+    return Array.from({ length: n }, (_, k) => pass(x + ((u - x) * k) / n, z + ((v - z) * k) / n, -0.5)).some(Boolean);
+  }));
+
+export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt): Generator<string, void, void> {
+  const parts: Parts = new Map();
+  const boxes: { poly: AreaPoly; top: number }[] = [];
+  const posts: [number, number][] = [];
+  const hotels: { a: Area; top: number }[] = [];
+  let n = 0;
+  for (const a of list) {
+    if (++n % 12 === 0) yield 'buildings';
+    const rnd = rng(hash32(a.id));
+    const base = lookOf(a, a.polys.reduce((s, p) => s + polyArea(p), 0), elongation(a.polys[0].o), rnd);
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: deckColor(undefined, a.id), gear: 0 };
+    posts.push(...addBuilding(parts, a, origin, look, rnd));
+    if (!look.canopy) for (const p of a.polys) boxes.push({ poly: { o: p.o.map(([x, z]): Pt => [x - origin[0], z - origin[1]]), h: p.h.map((r) => r.map(([x, z]): Pt => [x - origin[0], z - origin[1]])) }, top: look.height });
+    if (a.tags.name && a.tags.tourism === 'hotel') hotels.push({ a, top: look.height });
+  }
+  yield 'buildings';
+  const mats = createFrontageMaterials(b.res);
+  for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
+  for (const m of mats.glowing) b.nightGlow(m, 0, (m as THREE.MeshStandardMaterial).map ? 1.15 : UNDERSIDE_GLOW);
+  yield 'building meshes';
+  // a hotel's name, high on its longest wall
+  const k = blockKit(b, origin);
+  signs(k, hotels.flatMap(({ a, top }) => {
+    const e = edges(a.polys[0].o as Pt[]).sort((p, q) => q.len - p.len)[0];
+    if (!e || e.len < 10) return [];
+    const name = a.tags.name!.replace(/ (Las Vegas|by Hilton|by Marriott)\b/g, '');
+    const w = Math.min(e.len - 2, name.length * 1.1);
+    return [lettering(name, [(e.a[0] + e.c[0]) / 2 + e.n[0] * 0.4, (e.a[1] + e.c[1]) / 2 + e.n[1] * 0.4], e.n, Math.max(2.5, top - 2), w, Math.min(1.6, (w / name.length) * 1.6))];
+  }));
+  for (const { poly, top } of boxes) for (const [x0, x1, z0, z1] of footprintBoxes(poly, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
+  for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+}
