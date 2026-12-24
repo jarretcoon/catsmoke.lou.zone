@@ -136,11 +136,14 @@ export function spread(want: readonly number[], gap: number): number[] {
 
 /** Draw order and colour of the filled layers. */
 const FILLS: [Exclude<keyof RealMapData, 'box' | 'east' | 'roads'>, string][] = [
-  ['lots', '#2b2721'],
-  ['green', '#27351f'],
+  ['lots', '#413a2f'],
+  ['green', '#34492b'],
   ['water', '#2d5f7d'],
   ['buildings', '#7d705c'],
 ];
+
+/** The open ground, laid thin over what is there so the phone map's grid still shows: dark, but not the black of nothing. */
+const GROUND = 'rgba(255,236,200,0.12)';
 
 /** Roads this wide or wider are the ones to steer by. */
 const MAIN_M = 11;
@@ -171,6 +174,8 @@ export function mapBase(data: RealMapData): MapBase {
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
     paint(g, k) {
+      g.fillStyle = GROUND;
+      g.fillRect(minX, minZ, (data.east ?? maxX) - minX, maxZ - minZ);
       for (const { path, color } of fills) {
         g.fillStyle = color;
         g.fill(path);
