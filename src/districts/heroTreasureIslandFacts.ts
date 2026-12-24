@@ -9,4 +9,5 @@ export const COVE_IDS = ['way/180771078', 'way/543638190', 'way/180771079'] as c
 
 export const TOWER_M = 112;
 export const CASINO_M = 15;
-export const COVE_M = 9;
+/** The roofs of COVE_IDS, in their order: Señor Frog's, the cliff's side with the corner shops, the cove shop. */
+export const COVE_M = [10, 9.6, 7.6] as const;
