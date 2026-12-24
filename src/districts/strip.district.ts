@@ -40,6 +40,9 @@ import type { Lanes } from './laneClear.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
+import { nameSignMesh } from '../world/nameSignsPaint.ts';
+import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
+import type { Named } from './streetNames.ts';
 import { nearestSpot } from './verge.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { plantTrees } from './s1Trees.ts';
@@ -205,6 +208,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const boxes: { poly: AreaPoly; top: number }[] = [];
   const posts: [number, number][] = [];
   const fronted: Fronted[] = [];
+  const named: Named[] = [];
   const shopFront = (x: number, z: number): boolean => nearestBoulevard(x + origin[0], z + origin[1]).d < FRONT_REACH_M; // these walls get fronts below
   let raised = 0;
   for (const a of d.plan.generic) {
@@ -222,9 +226,12 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
+    if (a.tags.name) named.push({ a, look });
     if (!look.canopy && !look.gable) for (const p of a.polys) fronted.push({ poly: p, top: look.height, plain: look.facade === 'garage' || look.facade === 'panel', id: a.id });
   }
   yield 'buildings';
+  const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, shopFront));
+  yield 'names';
 
   layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
@@ -236,6 +243,12 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'building meshes';
+  const names = nameSignMesh(signs, b.res);
+  if (names) {
+    b.add(names.mesh);
+    b.nightGlow(names.material, 0, NAMES_GLOW);
+  }
+  yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
   yield 'building colliders';

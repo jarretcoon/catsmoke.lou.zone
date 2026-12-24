@@ -100,6 +100,40 @@ function paintMed(g: Ctx, m: Pen, l: Pen, tw: number, th: number, seed: number, 
   }
 }
 
+const mixHex = (a: string, b: string, f: number): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('')}`;
+const GOODS = ['#a8452f', '#4d7f96', '#c08f3a', '#6b8a4a', '#8a5a86', '#c9b48a'];
+
+/** What a window shows with the light on: brightest at the ceiling, darker to the floor, with shelves, a counter or somebody standing there. */
+function litRoom(l: Pen, x: number, y: number, w: number, h: number, seed: number, look: 'shop' | 'office' | 'home'): void {
+  const [top, foot] = look === 'office' ? ['#9fb0b8', '#39444c'] : look === 'home' ? ['#b98a4e', '#5e4021'] : ['#c39a5e', '#4f3a22'];
+  for (let i = 0; i < 8; i++) l.rect(x, y + (h * i) / 8, w, h / 8 + 0.01, mixHex(foot, top, (i + 0.5) / 8));
+  if (look === 'home') {
+    // curtains to the sides, and a lamp
+    for (const [u, v] of [[0, 0.24], [0.78, 0.22]]) l.rect(x + w * u, y, w * v, h, '#6b4a2a');
+    if (hashPx(seed, 3, 11) < 0.6) l.rect(x + w * 0.4, y + h * 0.28, w * 0.16, h * 0.2, '#fff0c6');
+    return;
+  }
+  l.rect(x, y + h * 0.95, w, h * 0.05, '#fff3d8');
+  for (let i = 0; i < 3; i++) l.rect(x + w * (0.08 + i * 0.33), y + h * 0.88, w * 0.2, h * 0.035, '#fffbe8');
+  if (look === 'office') {
+    for (let i = 0; i < 3; i++) if (hashPx(seed, i, 5) < 0.7) l.rect(x + w * (0.08 + i * 0.32), y, w * 0.22, h * (0.3 + hashPx(seed, i, 6) * 0.15), '#2a3238');
+    return;
+  }
+  // three shelves of goods against the back wall, a dark counter in front, sometimes a person behind it
+  for (let row = 0; row < 3; row++) {
+    const sy = y + h * (0.36 + row * 0.16);
+    l.rect(x + w * 0.05, sy, w * 0.9, h * 0.02, '#3a2a19');
+    for (let i = 0; i < 9; i++) if (hashPx(seed + i, row, 8) < 0.82) l.rect(x + w * (0.07 + i * 0.097), sy + h * 0.02, w * 0.07, h * (0.05 + hashPx(i, seed + row, 9) * 0.06), GOODS[Math.floor(hashPx(seed + i * 3, row, 10) * GOODS.length)]);
+  }
+  l.rect(x, y, w, h * 0.24, '#33251a');
+  l.rect(x, y + h * 0.24, w, h * 0.025, '#8d6a42');
+  if (hashPx(seed, 4, 12) < 0.55) {
+    const px = x + w * (0.2 + hashPx(seed, 5, 13) * 0.5);
+    l.rect(px, y + h * 0.1, w * 0.11, h * 0.42, '#1f1712');
+    l.rect(px + w * 0.02, y + h * 0.53, w * 0.07, h * 0.1, '#1f1712');
+  }
+}
+
 function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCanvasElement } {
   const tile = PICTURE_TILE[kind];
   const map = document.createElement('canvas');
@@ -127,13 +161,21 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
       m.rect(x + 1.55, 0.35, 0.1, 2.9, '#252c31');
       m.rect(x, 3.2, 3.2, 0.1, '#7e8184');
       m.rect(x - 0.1, 0.0, 3.4, 0.35, '#9a948a');
-      if (lit(i, 0.8)) l.rect(x + 0.1, 0.5, 3.0, 2.6, WARM);
+      // by day: the ceiling lights and the first shelves through the glass, and a poster
+      m.rect(x + 0.1, 2.75, 3.0, 0.12, '#5f707b');
+      for (let k = 0; k < 7; k++) m.rect(x + 0.2 + k * 0.42, 1.0, 0.3, 0.35 + hashPx(i, k, seed) * 0.4, mixHex(GOODS[(i * 3 + k) % GOODS.length], '#44535d', 0.62));
+      m.rect(x + 0.1, 0.45, 3.0, 0.55, '#38454d');
+      m.rect(x + 1.55, 0.35, 0.1, 2.9, '#252c31');
+      if (hashPx(i, 3, seed) < 0.7) m.rect(x + 0.25, 1.7, 0.7, 0.95, ['#c8b89a', '#a84a3a', '#3f6d8a'][i]);
+      if (lit(i, 0.8)) {
+        litRoom(l, x + 0.1, 0.5, 3.0, 2.6, i + 3, 'shop');
+        l.rect(x + 1.55, 0.35, 0.1, 2.9, '#000000');
+      }
     }
     m.rect(0, 3.9, tw, 1.5, '#dcd8cf');
     m.rect(0, 3.9, tw, 0.08, '#8d8a83');
     m.rect(0, 5.4, tw, 0.08, '#8d8a83');
     m.rect(0, 5.6, tw, 0.18, '#cfcbc2');
-    for (let i = 0; i < 3; i++) if (lit(i + 9, 0.5)) l.rect(i * 4 + 1, 4.2, 2.0, 0.9, '#6a5a40');
   } else if (kind === 'glass') {
     grain(g, MAP_W, MAP_H, [232, 232, 230], 10, seed);
     for (let f = 0; f < 2; f++) {
@@ -143,7 +185,7 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
       m.rect(0, y + 0.85, tw, 0.08, '#7d8588');
       for (let i = 0; i < 4; i++) {
         m.rect(i * 3 - 0.05, y + 0.9, 0.12, 2.0, '#22292e');
-        if (lit(i + f * 4, 0.45)) l.rect(i * 3 + 0.1, y + 1.0, 2.8, 1.8, hashPx(i, f, seed) < 0.3 ? COOL : WARM);
+        if (lit(i + f * 4, 0.45)) litRoom(l, i * 3 + 0.1, y + 1.0, 2.8, 1.8, i * 2 + f * 9 + 1, 'office');
       }
     }
   } else if (kind === 'stucco' || kind === 'boarded') {
@@ -162,7 +204,10 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
           m.rect(x, y + 1.0, 1.7, 1.7, '#3b4650');
           m.rect(x, y + 1.0, 1.7, 0.18, '#27303a');
           m.rect(x + 0.82, y + 1.0, 0.06, 1.7, '#d9d9d9');
-          if (lit(i + f * 3, 0.25)) l.rect(x, y + 1.0, 1.7, 1.7, WARM);
+          if (lit(i + f * 3, 0.25)) {
+            litRoom(l, x, y + 1.0, 1.7, 1.7, i + f * 3, 'home');
+            l.rect(x + 0.82, y + 1.0, 0.06, 1.7, '#000000');
+          }
         }
       }
       // the walkway edge and its rail between the floors (a motel's second storey is reached from outside)
