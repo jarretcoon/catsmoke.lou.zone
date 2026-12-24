@@ -232,6 +232,15 @@ export function coasterCar(lead: boolean): THREE.Group {
   };
   for (const s of [-1, 1]) k.at(s * 0.62, 0, 0, 0, () => slab(0.08, 0xf3f1ec, 0));
   slab(1.1, 0x1b1c20, -0.06, pad);
+  // the hood across the front, with a green band on the first car's
+  const hood = new THREE.Shape();
+  hood.moveTo(0.74, 0.22);
+  hood.lineTo(0.92, 0.2);
+  if (lead) hood.quadraticCurveTo(1.5, 0.24, 1.46, 0.5).quadraticCurveTo(1.34, 0.86, 0.86, 0.95);
+  else hood.quadraticCurveTo(1.04, 0.24, 1.04, 0.5).quadraticCurveTo(1.02, 0.82, 0.84, 0.88);
+  hood.lineTo(0.74, 0.8);
+  k.add(new THREE.ExtrudeGeometry(hood, { depth: 1.2, bevelEnabled: false, curveSegments: 8, steps: 1 }).translate(0, 0.012, -0.6).rotateY(-Math.PI / 2), shell, 0xf3f1ec, 0, 0, 0);
+  if (lead) k.box(shell, 0x5fae3a, 0, 0.66, 1.36, 1.18, 0.1, 0.12, 0, -0.45);
   for (const s of [-1, 1]) {
     k.box(shell, 0x5fae3a, s * 0.72, 0.38, 0, 0.012, 0.13, 1.7);
     k.box(shell, 0xd8327c, s * 0.722, 0.49, 0, 0.012, 0.035, 1.7);
