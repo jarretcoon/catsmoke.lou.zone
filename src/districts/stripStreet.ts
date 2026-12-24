@@ -6,13 +6,14 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
+import type { Parts } from '../world/buildingGen.ts';
+import { addDesertPlant } from '../world/desertPlants.ts';
 import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import type { Solid } from '../world/resortFronts.ts';
 import { BRIDGE_SETS } from './stripBridges.ts';
 import { nearDeck } from './decks.ts';
-import { leafBlob } from './leafBlob.ts';
 import { OUT, carriageway, roadGrid } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
 import type { Stripe } from './stripCrossings.ts';
@@ -146,7 +147,7 @@ export interface Shrub {
   y: number;
   z: number;
   r: number;
-  tone: number;
+  seed: number;
 }
 
 /** Low planting down the median bands, staggered about their middle, never over a carriageway (where two run close, one's median can lie under the other). */
@@ -174,7 +175,7 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
         const z = a.z + (c.z - a.z) * f + ((c.x - a.x) / run) * off;
         k++;
         if (w < 1.3 || (seed >>> 16) % 5 === 0 || [-r, 0, r].some((q) => onCar(x + q, z) || onCar(x, z + q)) || keepOut.some((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) continue;
-        out.push({ x, y: a.y + (c.y - a.y) * f, z, r, tone: (seed >>> 4) % 3 });
+        out.push({ x, y: a.y + (c.y - a.y) * f, z, r, seed });
       }
       walked += run;
     }
@@ -188,7 +189,6 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
   const iron = std({ color: 0x141518, roughness: 0.6, metalness: 0.5 });
-  const greens = [0x3f5f2c, 0x5d7a35, 0x7d8d52].map((color) => std({ color, roughness: 1 }));
   const mg = new Merger();
 
   const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
@@ -275,13 +275,18 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
 
   yield 'street names';
 
-  const bush = leafBlob(1);
-  for (const s of shrubs) {
-    const g = bush.clone();
-    g.scale(s.r, s.r * 0.65, s.r);
-    mg.at(greens[s.tone], g, s.x, s.y + s.r * 0.5, s.z, (s.x * 7 + s.z * 3) % 6.28);
+  // the medians' planting: shrubs, agaves and bunch grass, all in one mesh
+  const beds: Parts = new Map();
+  for (const s of shrubs) addDesertPlant(beds, 'plants', s.x, s.y, s.z, s.r * 1.25, s.seed);
+  const bed = beds.get('plants');
+  if (bed) {
+    const g = b.res.geometry(new THREE.BufferGeometry());
+    for (const [name, list, size] of [['position', bed.pos, 3], ['normal', bed.nrm, 3], ['uv', bed.uv, 2], ['color', bed.col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+    g.setIndex(bed.idx);
+    const m = new THREE.Mesh(g, std({ vertexColors: true, roughness: 0.95 }));
+    m.receiveShadow = true;
+    b.add(m);
   }
-  bush.dispose();
   yield 'street shrubs';
 
   const meshes = mg.flush(b);
