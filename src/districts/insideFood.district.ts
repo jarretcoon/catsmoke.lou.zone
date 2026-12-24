@@ -9,9 +9,11 @@ import { innoutRoom, LINQ_PLAN } from '../world/innoutRoom';
 import { BLVD_PLAN, blvdFront, DEAN_MARTIN_PLAN, DEAN_MARTIN_STORE, innoutStore } from '../world/innoutStore';
 import { Kit } from '../world/interiorKit';
 import { inNOutFront } from '../world/linqInNOut';
+import { innoutDress } from './innoutDress.ts';
 
 function linqRestaurant(b: WorldBuilder): void {
   b.restaurants.push(innoutRoom(b, LINQ_PLAN));
+  innoutDress(b, LINQ_PLAN, true);
 }
 
 function linqFront(b: WorldBuilder): void {
@@ -23,10 +25,12 @@ function linqFront(b: WorldBuilder): void {
 
 function deanMartinRestaurant(b: WorldBuilder): void {
   b.restaurants.push(innoutRoom(b, DEAN_MARTIN_PLAN));
+  innoutDress(b, DEAN_MARTIN_PLAN);
 }
 
 function blvdRestaurant(b: WorldBuilder): void {
   b.restaurants.push(innoutRoom(b, BLVD_PLAN));
+  innoutDress(b, BLVD_PLAN);
 }
 
 /** The building at Dean Martin Drive from outside: seen from the freeway and Tropicana, so it is there long before its room is. */

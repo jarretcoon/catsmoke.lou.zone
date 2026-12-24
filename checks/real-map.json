@@ -934,7 +934,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 28950
+      "vertices": 25476
     },
     "inside-abc-miracle-mile": {
       "shops": 1,
@@ -945,13 +945,13 @@
       "restaurants": 0,
       "cigarettes": 1,
       "water": 0,
-      "people": 2,
+      "people": 3,
       "performers": 0,
       "guards": 0,
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 35010
+      "vertices": 33932
     },
     "inside-abc-showcase": {
       "shops": 1,
@@ -968,7 +968,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 26946
+      "vertices": 22145
     },
     "inside-abercrombie-blvd": {
       "shops": 1,
@@ -1155,7 +1155,7 @@
       "props": 0,
       "usable": 78,
       "dead": 0,
-      "vertices": 97144
+      "vertices": 107250
     },
     "inside-encore": {
       "shops": 7,
@@ -1223,7 +1223,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 78793
+      "vertices": 79240
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1376,7 +1376,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 9392
+      "vertices": 14663
     },
     "inside-innout-deanmartin": {
       "shops": 0,
@@ -1393,7 +1393,7 @@
       "props": 0,
       "usable": 1,
       "dead": 0,
-      "vertices": 10244
+      "vertices": 16916
     },
     "inside-innout-linq": {
       "shops": 1,
@@ -1410,7 +1410,7 @@
       "props": 0,
       "usable": 2,
       "dead": 0,
-      "vertices": 10799
+      "vertices": 23698
     },
     "inside-jd-blvd": {
       "shops": 1,
@@ -1444,7 +1444,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 48846
+      "vertices": 48834
     },
     "inside-lululemon-blvd": {
       "shops": 1,

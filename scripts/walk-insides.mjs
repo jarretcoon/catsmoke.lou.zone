@@ -505,7 +505,7 @@ async function walk(w) {
       await page.waitForTimeout(1200);
     }
     let out = true;
-    for (const [x, z] of [...(w.eat ? [] : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
+    for (const [x, z] of [...(w.eat ? (w.eat.out ?? []) : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
     await page.waitForTimeout(500);
     await shoot('5-out-again');
   }
