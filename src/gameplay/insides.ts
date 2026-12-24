@@ -29,6 +29,8 @@ const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
 };
+/** The ones under the open sky: he is not indoors there. */
+const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
 
 function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   const rooms: Space[] = old.map(([x0, x1, z0, z1, y0, y1, solids]) => {
@@ -37,7 +39,7 @@ function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   });
   const bounds = { minX: Math.min(...rooms.map((r) => r.x0)), maxX: Math.max(...rooms.map((r) => r.x1)), minZ: Math.min(...rooms.map((r) => r.z0)), maxZ: Math.max(...rooms.map((r) => r.z1)) };
   const floor = Math.max(...rooms.map((r) => (r.solids ? 0 : (r.x1 - r.x0) * (r.z1 - r.z0))));
-  return { id, turn, rooms, bounds, house: HOUSE[id] ?? (floor > 600 ? 1 : 0) };
+  return { id, turn, rooms, bounds, house: HOUSE[id] ?? (floor > 600 ? 1 : 0), ...(OUTDOORS.has(id) ? { outdoors: true } : {}) };
 }
 
 /**
@@ -258,13 +260,13 @@ export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569
  * The Lake of Dreams, in the world's own numbers but one step up: the bar in the house on its east shore, the terrace before it (the old wall over it goes
  * too, to under the roof), and the side of the mountain that the falls and the woods stand in the place of.
  */
-export const WYNN_LAKE: InsideRow = { ...row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0, 0], y: 0.3 }), [
+export const WYNN_LAKE = row('inside-wynn-lake', makeTurn({ from: [0, 0], to: [0, 0], y: 0.3 }), [
   [531.4, 567.95, -1284.1, -1262, -0.6, 7.4],
   [514, 531.5, -1283.6, -1262.3, -0.6, 16.6],
   [469.6, 500, -1306, -1240, -0.1, 45],
   [466, 469.7, -1276, -1260, 13, 24], // the head of the mountain's old waterfall, and its small one to the south
   [464.6, 476.4, -1239.6, -1230.4, -0.1, 17.5],
-]), outdoors: true };
+]);
 
 /** The Palazzo: the casino and the waterfall atrium, behind the innermost point of the bowed front of its drive. */
 export const PALAZZO = row('inside-palazzo', makeTurn({ from: [21, -337.7], to: [326.6, -987] }), [
@@ -305,11 +307,11 @@ export const FLAMINGO = row('inside-flamingo', makeTurn({ from: [25.4, -47], to:
  * The Flamingo's garden behind its towers, in the world's own numbers: the passage to it from the LINQ Promenade, and nothing else to cut (it is open ground).
  * The last box is only for the loader's rectangle: it lies in the air over the garden, where there is nothing.
  */
-export const FLAMINGO_GARDEN: InsideRow = { ...row('inside-flamingo-garden', makeTurn({ from: [0, 0], to: [0, 0] }), [
+export const FLAMINGO_GARDEN = row('inside-flamingo-garden', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [103.7, 107.9, -274.5, -228.1, -0.3, 5],
   [103.7, 104.9, -172.6, -167.2, 0.02, 4.2], // the garden's end of the hall from the casino (FLAMINGO's)
   [104.25, 172, -226, -150.9, 60, 60.5, 'solids'],
-]), outdoors: true };
+]);
 
 /** Fontainebleau: the casino behind the slanted Strip front, its two doors led out to it. */
 export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -765], to: [1062.6, -2489.6] }), [
@@ -529,10 +531,10 @@ export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: 
  * The Grand Bazaar Shops: the tenants' fronts in the lane between the market's roofs, outdoors. Nothing is taken out of the buildings, so its rooms lie
  * under the ground: they only say where the loader measures to.
  */
-export const GRAND_BAZAAR: InsideRow = { ...row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
+export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
   [39, 46, 87, 119, -0.3, -0.2, 'solids'],
   [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
-]), outdoors: true };
+]);
 
 /** Every inside, one a line. */
 /**

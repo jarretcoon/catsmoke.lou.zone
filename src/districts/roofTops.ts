@@ -5,6 +5,7 @@
 // else stands on a roof: the towers, the signs, the pools.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { underRail } from '../realMap/railLines.ts';
 
 type Pt = readonly [number, number];
 interface Roof {
@@ -241,6 +242,7 @@ function furnish(b: DistrictBuilder, roof: Roof, all: readonly Roof[]): void {
     if (above.some((a) => within(a.ring, x, z) || edge(a.ring, x, z) < r + 1.5)) return false;
     const [wx, wz] = [x + o.x, z + o.z];
     if (solids.some((k) => wx > k.minX - r - 1 && wx < k.maxX + r + 1 && wz > k.minZ - r - 1 && wz < k.maxZ + r + 1)) return false;
+    if (underRail(wx, wz, o.y + y + 5, r + 1)) return false; // the Monorail runs over the low roofs behind the Strip
     if (pools.some((w) => wx > w.minX - r - 12 && wx < w.maxX + r + 12 && wz > w.minZ - r - 12 && wz < w.maxZ + r + 12)) return false;
     return !used.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < ur + r);
   };

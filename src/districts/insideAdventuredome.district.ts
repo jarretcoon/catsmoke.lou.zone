@@ -124,5 +124,5 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     (b) => alcove(b, { name: 'Adventuredome Arcade • The picnic room', side: 'south', at: -699.7, mid: -95.9, width: 8, depth: 5, floor: mat(0xb98a5a, 0.7), wall: 0xe8a0b8, ceiling: 0xfbe4ec, flowers: 0xffd23a }),
     (b) => hall(b, { name: 'Circus Circus Promenade Shoppes • The way in', x0: 9, x1: 26.5, z0: -723, z1: -716.1, h: 5, open: ['west', 'east'], floor: mat(0xe8d6c0, 0.3), wall: 0xe85a9a, ceiling: 0xfbf4f6, lamp: 0xffe0c0 }),
     (b) => doorway(b, { side: 'east', at: 26.5, mid: -719.55, width: 6.2, h: 4.4, trim: 0xe8237a, sign: { text: 'ADVENTUREDOME', sub: 'THROUGH THE PROMENADE', w: 8.4, bg: '#7d1738', fg: '#f9e6ae' } }),
-  ], { vertices: 170000, geometryMB: 12, canvasMB: 34 });
+  ], { vertices: 100000, geometryMB: 4.4, canvasMB: 9 });
 }

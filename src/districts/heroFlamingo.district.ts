@@ -427,7 +427,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM },
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 46000, geometryMB: 2.4, canvasMB: 9 },
+    estimate: { vertices: 49000, geometryMB: 2.4, canvasMB: 22 },
     build: function* (b) {
       yield* buildFlamingo(b, rings);
       yield* category10(b, ORIGIN);
