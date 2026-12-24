@@ -340,3 +340,62 @@ export function parkedAirliners(stands: AirportData['stands'], buildings: readon
   }
   return out;
 }
+
+export type PavedKind = 'apron' | 'walk' | 'gravel';
+export interface Paved {
+  kind: PavedKind;
+  ring: Pt[];
+}
+const paved = (kind: PavedKind, ...n: number[]): Paved => ({ kind, ring: Array.from({ length: n.length / 2 }, (_, i): Pt => [n[2 * i], n[2 * i + 1]]) });
+/**
+ * What is not sand round the terminals (traced on a plan of the mapped taxiways, roads and buildings; the map has aprons only at the D and Terminal 3
+ * gates): concrete apron from the gates out to the taxiways, sidewalk and plaza from the roads to the walls, gravel beds inside the road loops.
+ * Roads and buildings lie over it all.
+ */
+export const PAVED: readonly Paved[] = [
+  // the A, B and C gates
+  paved('apron', 1524, 2978, 1820, 2978, 1903, 3078, 1909, 3191, 1855, 3357, 1909, 3445, 2033, 3463, 2145, 3469, 2258, 3617, 2329, 3617, 2436, 3653, 2518, 3818, 2518, 4032, 2282, 4032, 2163, 3783, 2057, 3570, 1950, 3670, 1784, 3706, 1630, 3629, 1536, 3499, 1524, 3333),
+  // the D gates and Terminal 3's
+  paved('apron', 2785, 3511, 2921, 3398, 3347, 3398, 3578, 3546, 3578, 4032, 3407, 4037, 3146, 3848, 2897, 4037, 2785, 4032),
+  paved('apron', 2820, 3209, 3637, 3209, 3637, 3499, 3513, 3499, 3406, 3380, 2939, 3366, 2820, 3351),
+  // the service yard between Terminal 1 and the road out
+  paved('apron', 2163, 3469, 2258, 3463, 2353, 3481, 2518, 3487, 2566, 3582, 2542, 3664, 2436, 3653, 2329, 3617, 2258, 3617),
+  // Terminal 1's land side
+  paved('walk', 1914, 3078, 1962, 2942, 2057, 2918, 2317, 3090, 2388, 3297, 2376, 3357, 2258, 3463, 2145, 3467, 2057, 3416, 1997, 3250),
+  // Terminal 3's, and round its garage
+  paved('walk', 2803, 3090, 3726, 3090, 3726, 3155, 3578, 3155, 3578, 3209, 2874, 3209, 2874, 3155, 2803, 3155),
+  paved('walk', 3028, 2954, 3466, 2954, 3466, 3090, 3028, 3090),
+  // the beds inside the road loops
+  paved('gravel', 2536, 2960, 2755, 2960, 2767, 3096, 2637, 3138, 2548, 3102),
+  paved('gravel', 1997, 2948, 2057, 2936, 2199, 3049, 2145, 3075, 2057, 3049),
+  paved('gravel', 2785, 2954, 3016, 2954, 3016, 3031, 2797, 3031),
+  paved('gravel', 2560, 3179, 2684, 3161, 2732, 3191, 2566, 3297),
+  paved('gravel', 2329, 3084, 2400, 3096, 2483, 3274, 2424, 3286),
+];
+
+export interface Plant {
+  x: number;
+  z: number;
+  /** A palm, or a shrub of this reach (m). */
+  palm: boolean;
+  r: number;
+  seed: number;
+}
+/** What grows in the gravel beds: palms and low shrubs, none where `taken` says a road or a building is. */
+export function bedPlants(beds: readonly Paved[], taken: (x: number, z: number, r: number) => boolean): Plant[] {
+  const out: Plant[] = [];
+  for (const b of beds) {
+    if (b.kind !== 'gravel') continue;
+    const xs = b.ring.map((p) => p[0]);
+    const zs = b.ring.map((p) => p[1]);
+    for (let gx = Math.min(...xs); gx < Math.max(...xs); gx += 7) {
+      for (let gz = Math.min(...zs); gz < Math.max(...zs); gz += 7) {
+        const [x, z] = [gx + chance(gx, gz, 1) * 5, gz + chance(gx, gz, 2) * 5];
+        const u = chance(gx, gz, 3);
+        if (u > 0.6 || !inRing(x, z, b.ring) || taken(x, z, u < 0.1 ? 2.5 : 1.5)) continue;
+        out.push({ x, z, palm: u < 0.1, r: 0.5 + chance(gx, gz, 4) * 0.8, seed: Math.floor(chance(gx, gz, 5) * 100000) });
+      }
+    }
+  }
+  return out;
+}

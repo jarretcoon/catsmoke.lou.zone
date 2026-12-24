@@ -9,9 +9,10 @@ import type { Area } from '../world/buildingGen.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
-import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, clipRing, fenceRuns, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
+import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
 import { flyAirliners, parkAirliners } from './airportPlanes.ts';
+import { buildBeds } from './airportBeds.ts';
 import { buildTown, clearOfRoads } from './airportTown.ts';
 import { GANTRIES, buildGantries } from './airportWayfinding.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -151,6 +152,14 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   });
   for (const [key, list, box] of squares(town, TOWN_SQUARE, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin));
+  }
+
+  // the palms and shrubs of the beds inside the road loops
+  // (a car park the map has inside a loop keeps its stalls clear)
+  const full = areas.filter((a) => a.k === 'building' || a.k === 'parking').flatMap((a) => a.polys.map((p) => p.o as Pt[]));
+  const taken = (x: number, z: number, r: number): boolean => pass(x, z, r) || full.some((o) => inRing(x, z, o));
+  for (const [key, list, box] of squares(bedPlants(PAVED, taken), 400, (p) => [p.x, p.z])) {
+    add(kept, `airport-beds-${key}`, box, COVER_NEAR, 12000, (b, origin) => buildBeds(b, list, origin));
   }
 
   for (const [key, list, box] of squares(GANTRIES, 400, (g) => g.at)) {

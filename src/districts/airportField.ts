@@ -7,7 +7,7 @@ import type { Area, Part, Parts } from '../world/buildingGen.ts';
 import { createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
-import { chance, clipRing, inBox, midOf, pieces, runwayPaint } from './airportPlan.ts';
+import { chance, clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
 import type { AirportData, Pt, Seg, Tile } from './airportPlan.ts';
 
 type Rgb = [number, number, number];
@@ -95,6 +95,9 @@ function numberPlate(b: DistrictBuilder, text: string, x: number, z: number, dx:
   b.add(mesh);
 }
 
+const PAVED_Y = { apron: -0.028, walk: -0.026, gravel: -0.023 } as const;
+const PAVED_COLOR = { apron: 0x9b978e, walk: 0xb4ada0, gravel: 0x9a8064 } as const;
+
 /** One tile of the airfield: aprons, taxiways, runways, their paint, helipads and lamps. */
 export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, origin: Pt): Generator<string, void, void> {
   const p: Part = { pos: [], nrm: [], uv: [], col: [], idx: [] };
@@ -106,6 +109,14 @@ export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, o
     lampCol.push(...col);
   };
 
+  // concrete and gravel up to the walls, under the airfield's own surfaces and under every road
+  const ground: Part = { pos: [], nrm: [], uv: [], col: [], idx: [] };
+  for (const { kind, ring } of PAVED) {
+    const cut = clipRing(ring, tile);
+    if (cut.length >= 3) addFlat(ground, cut.map((q): Pt => [q[0] - origin[0], q[1] - origin[1]]), [], PAVED_Y[kind], lin(PAVED_COLOR[kind]), () => [0, 0]);
+  }
+  // (buildingKit's SITE_PAVING: below the roads, and offset so that they stay on top from far off)
+  meshOf(b, ground, b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 })), 'airport/paving', 0);
   for (const ring of data.aprons) {
     const cut = clipRing(ring, tile);
     if (cut.length >= 3) addFlat(p, cut.map((q): Pt => [q[0] - origin[0], q[1] - origin[1]]), [], -0.015, lin(0x9b978e), () => [0, 0]);

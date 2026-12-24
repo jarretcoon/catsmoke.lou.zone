@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_ID, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint } from '../../src/districts/airportPlan.ts';
+import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, SIGNATURE_ID, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint } from '../../src/districts/airportPlan.ts';
 
 const data = JSON.parse(readFileSync('data/osm/airport.json', 'utf8'));
 const cells = ['00', '01', '02'].flatMap((e) => ['-02', '-01', '+00', '+01'].map((n) => `e+${e}_n${n}.json`));
@@ -80,4 +80,18 @@ test('airliners stand at the gates, nose to a building, clear of the buildings a
     for (const r of rings) assert.ok(!inRing(p.x - p.dx * 18, p.z - p.dz * 18, r), `an airliner inside a terminal at ${p.x.toFixed(0)},${p.z.toFixed(0)}`);
   }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) assert.ok(Math.hypot(list[i].x - list[i].dx * 16 - list[j].x + list[j].dx * 16, list[i].z - list[i].dz * 16 - list[j].z + list[j].dz * 16) >= 36);
+});
+
+test('the gate stands of the A to D gates are on concrete, and nothing grows on a road or in a building', () => {
+  const on = (x, z) => PAVED.some((p) => p.kind === 'apron' && inRing(x, z, p.ring)) || data.aprons.some((a) => inRing(x, z, a.ring ?? a));
+  const gates = data.stands.filter((s) => /^[ABCD]\d/.test(s.ref));
+  const bare = gates.filter((s) => !on(...s.pts[s.pts.length >> 1]));
+  assert.ok(bare.length <= gates.length * 0.05, `${bare.length} of ${gates.length} stands on sand: ${bare.map((s) => s.ref)}`);
+  const pass = passageOf(ways);
+  const rings = areas.filter((a) => a.k === 'building' || a.k === 'parking').flatMap((a) => a.polys.map((p) => p.o));
+  const taken = (x, z, r) => pass(x, z, r) || rings.some((o) => inRing(x, z, o));
+  const plants = bedPlants(PAVED, taken);
+  assert.ok(plants.filter((p) => p.palm).length > 10 && plants.length > 40, `${plants.length} plants`);
+  for (const p of plants) assert.ok(!taken(p.x, p.z, 1));
+  assert.deepEqual(bedPlants(PAVED, taken), plants);
 });

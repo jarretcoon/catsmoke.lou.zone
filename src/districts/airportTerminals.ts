@@ -159,7 +159,20 @@ export function buildBlock(k: Kit, f: Facades, ring: readonly Pt[], style: Facad
   const fronts = new Set(curb.map((e) => `${e.a}`));
   // glass along the curb side, the style's wall round the rest
   const over = walls(k, f.wall[style], ring, h, pass);
-  for (const e of curb) if (!pass((e.a[0] + e.c[0]) / 2, (e.a[1] + e.c[1]) / 2)) panel(k, f.glass.m, e.a, e.c, 0.3, h - 3.5, e.n, f.glass.tile, 0.08);
+  // (piece by piece, as the walls are: over a road it starts above it, never a sheet of glass standing in the way)
+  for (const e of curb) {
+    const n = Math.max(1, Math.ceil(e.len / 2));
+    const at = (i: number): Pt => [e.a[0] + ((e.c[0] - e.a[0]) * i) / n, e.a[1] + ((e.c[1] - e.a[1]) * i) / n];
+    let from = 0;
+    let raised = pass(...at(0.5));
+    for (let i = 1; i <= n; i++) {
+      const up = i < n && pass(...at(i + 0.5));
+      if (i < n && up === raised) continue;
+      panel(k, f.glass.m, at(from), at(i), raised ? OVER + 0.3 : 0.3, h - 3.5, e.n, f.glass.tile, 0.08);
+      from = i;
+      raised = up;
+    }
+  }
   const roof = k.mat(style === 'garage' ? 0x8d897f : style === 'concourse' ? 0xd9d5cc : 0xa9a296, 0.9);
   lid(k, roof, ring, h);
   if (over) lid(k, k.mat(0x6f6a60, 0.95), ring, OVER, true);
