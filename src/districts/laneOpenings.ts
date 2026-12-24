@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { PlatformBox } from '../world/builder.ts';
+import { LINING_M, ceilingV, liningMaterial, wallV } from './laneLining.ts';
 import { FLOOR, HEADROOM, POST_CLEAR, POST_SIDE } from '../world/laneBoxes.ts';
 import type { LaneIndex, LaneSeg } from '../world/laneBoxes.ts';
 
@@ -13,6 +14,10 @@ import type { LaneIndex, LaneSeg } from '../world/laneBoxes.ts';
 const BATCH = 3000;
 /** What a triangle in a lane counts for in a batch: it is looked at corner by corner, the others only passed. */
 const IN_LANE = 20;
+/** Pieces to a metre where a wall meets the next lane's, so no slit is left between them. */
+const FINE = 5;
+/** How far a wall runs on past the end of its stretch, in metres, unless that is in a lane. */
+const BEND = 0.4;
 /** A building, for the lining: solid from the ground to at least this. */
 const TALL = 3;
 /** How far along a lane from where a wall was cut its lining begins, so a wall met at a slant leaves no gap beside the way in. */
@@ -323,7 +328,7 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
   return next;
 }
 
-/** The two walls and the soffit of every stretch of lane inside a building: where the cuts opened a way in, and deep inside, cut or not. */
+/** The two walls and the soffit of every stretch of lane inside a building: where the cuts opened a way in, and deep inside, cut or not; and a wall across the end of a lane that stops in one. */
 function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<number, LaneSeg[]>, buildings: readonly PlatformBox[]): Generator<string, void, void> {
   const squares = new Map<string, PlatformBox[]>();
   for (const c of buildings) {
@@ -337,9 +342,16 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
   }
   const behind = (x: number, z: number) => (squares.get(`${Math.floor(x / 16)},${Math.floor(z / 16)}`) ?? []).reduce((top, c) => (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ ? Math.max(top, c.topY) : top), 0);
   const positions: number[] = [];
+  const uvs: number[] = [];
   const origin = b.mount.position;
-  const quad = (p: number[][]) => {
-    for (const i of [0, 1, 2, 0, 2, 3]) positions.push(p[i][0] - origin.x, p[i][1] - origin.y, p[i][2] - origin.z);
+  /** Corners at the way's start, end, end, start; the picture runs with the way, `v0` at the first two and `v1` at the others. */
+  const quad = (p: number[][], at: number, long: number, v0: number, v1: number) => {
+    const u0 = (at / LINING_M) % 1;
+    const u1 = u0 + long / LINING_M;
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      positions.push(p[i][0] - origin.x, p[i][1] - origin.y, p[i][2] - origin.z);
+      uvs.push(i === 1 || i === 2 ? u1 : u0, i > 1 ? v1 : v0);
+    }
   };
   let walked = 0;
   for (const [lane, stretches] of lanes) {
@@ -352,6 +364,34 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
     const ends = behind(tail.bx, tail.bz) - tail.y >= TALL;
     const first = begins ? 0 : Math.min(...list.map((c) => c.from));
     const last = ends ? Infinity : Math.max(...list.map((c) => c.to));
+    // a lane that stops in a building (a wide road that goes on as one narrow drive) gets a wall at its end, or you would look into the hollow beside the drive
+    for (const [s, way] of [[head, -1], [tail, 1]] as const) {
+      if (s.len < 1e-3) continue;
+      const ux = ((s.bx - s.ax) / s.len) * way;
+      const uz = ((s.bz - s.az) / s.len) * way;
+      const past = s.r + 0.03; // (its solids are cut away that far)
+      const [ex, ez] = way > 0 ? [s.bx, s.bz] : [s.ax, s.az];
+      const at = (along: number, side: number): [number, number] => [ex + ux * along - uz * side, ez + uz * along + ux * side];
+      const corner = (along: number, side: number, y: number): number[] => {
+        const [x, z] = at(along, side);
+        return [x, s.y + y, z];
+      };
+      const parts = Math.ceil(s.r * 2 * FINE);
+      for (let i = 0; i < parts; i++) {
+        const [w0, w1] = [i, i + 1].map((k) => ((s.r + 0.03) * (2 * k - parts)) / parts);
+        const top = behind(...at(past + 0.6, (w0 + w1) / 2)) - s.y;
+        if (top < TALL || [w0, w1].some((w) => index.inside(...at(past, w), 0.02))) continue;
+        const h = Math.min(top, HEADROOM);
+        quad([corner(past, w0, 0), corner(past, w1, 0), corner(past, w1, h), corner(past, w0, h)], w0 + LINING_M, w1 - w0, wallV(0), wallV(h / HEADROOM));
+        if (top > HEADROOM) quad([corner(0, w0, HEADROOM), corner(0, w1, HEADROOM), corner(past, w1, HEADROOM), corner(past, w0, HEADROOM)], w0 + LINING_M, w1 - w0, ceilingV(0), ceilingV(0.2));
+      }
+      for (const w of [-past, past]) {
+        const top = behind(...at(past / 2, w + Math.sign(w) * 0.6)) - s.y;
+        if (top < TALL || behind(...at(past + 0.6, 0)) - s.y < TALL || [0.1, past / 2, past - 0.1].some((a) => index.inside(...at(a, w), 0.02))) continue;
+        const h = Math.min(top, HEADROOM);
+        quad([corner(0, w, 0), corner(past, w, 0), corner(past, w, h), corner(0, w, h)], 0, past, wallV(0), wallV(h / HEADROOM));
+      }
+    }
     for (const s of segs) {
       if (s.len < 1e-3) continue;
       const ux = (s.bx - s.ax) / s.len;
@@ -368,22 +408,37 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
         if (under < TALL && (mid < first - REACH || mid > last + REACH)) continue;
         // well inside: solid to both sides too, so an aisle that meets no wall of its own (in a garage) is not walled by nothing
         const deep = [-1, 1].every((side) => behind(cx - uz * side * (s.r + DEEP), cz + ux * side * (s.r + DEEP)) - s.y >= TALL);
+        // under the building from one edge of the lane to the other: no solid overshoots its wall by a lane's width, so this is indoors, lined where there is something beside it
+        const indoors = under >= TALL && [-1, 1].every((side) => behind(cx - uz * side * s.r, cz + ux * side * s.r) - s.y >= TALL);
         const here = list.filter((c) => mid >= c.from - REACH && mid <= c.to + REACH);
-        const through = under >= TALL && (deep || here.length > 0 || (list.length > 0 && (begins || list.some((c) => c.to <= mid)) && (ends || list.some((c) => c.from >= mid))));
+        const through = under >= TALL && (deep || indoors || here.length > 0 || (list.length > 0 && (begins || list.some((c) => c.to <= mid)) && (ends || list.some((c) => c.from >= mid))));
         const point = (along: number, side: number, y: number) => [s.ax + ux * along - uz * side, s.y + y, s.az + uz * along + ux * side];
         let walls = 0;
         for (const side of [-1, 1]) {
           const off = side * (s.r + 0.03);
-          const top = behind(cx - uz * side * (s.r + 0.6), cz + ux * side * (s.r + 0.6)) - s.y;
+          // (indoors a little further too: a round building's solid is a staircase, with steps up to its grid)
+          const top = Math.max(...(indoors ? [0.6, DEEP] : [0.6]).map((d) => behind(cx - uz * side * (s.r + d), cz + ux * side * (s.r + d)))) - s.y;
           const open = through || here.some((c) => c.side === side);
-          if (!open || top < TALL || [a0, (a0 + a1) / 2, a1].some((a) => index.inside(s.ax + ux * a - uz * off, s.az + uz * a + ux * off, 0.02))) continue;
+          if (!open || top < TALL) continue;
           const h = Math.min(top, HEADROOM);
-          quad([point(a0, off, 0), point(a1, off, 0), point(a1, off, h), point(a0, off, h)]);
-          walls++;
+          const taken = (a: number): boolean => index.inside(s.ax + ux * a - uz * off, s.az + uz * a + ux * off, 0.02);
+          const stand = (p: number, q: number) => quad([point(p, off, 0), point(q, off, 0), point(q, off, h), point(p, off, h)], s.at + p, q - p, wallV(0), wallV(h / HEADROOM));
+          const ats = [a0, (a0 + a1) / 2, a1].map(taken);
+          if (!ats.includes(true)) {
+            // on past a bend's outer corner, where the next stretch's wall begins further on
+            stand(i === 0 && !taken(-BEND) ? -BEND : a0, i === steps - 1 && !taken(s.len + BEND) ? s.len + BEND : a1);
+            walls++;
+          } else if (ats.includes(false)) {
+            // another lane comes in here: up to its edge
+            for (let k = 0; k < FINE; k++) {
+              const [p, q] = [k, k + 1].map((j) => a0 + ((a1 - a0) * j) / FINE);
+              if (!taken(p) && !taken(q)) stand(p, q);
+            }
+          }
         }
         if (under > HEADROOM && (through || walls === 2)) {
           const w = s.r + 0.03;
-          quad([point(a0, -w, HEADROOM), point(a1, -w, HEADROOM), point(a1, w, HEADROOM), point(a0, w, HEADROOM)]);
+          quad([point(a0, -w, HEADROOM), point(a1, -w, HEADROOM), point(a1, w, HEADROOM), point(a0, w, HEADROOM)], s.at + a0, a1 - a0, ceilingV(0), ceilingV(1));
         }
       }
     }
@@ -391,8 +446,9 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
   if (!positions.length) return;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, b.res.material(new THREE.MeshStandardMaterial({ color: 0x6e675c, roughness: 1, side: THREE.DoubleSide })));
+  const mesh = new THREE.Mesh(geometry, liningMaterial(b));
   mesh.name = 'lane-lining';
   b.add(mesh);
 }
