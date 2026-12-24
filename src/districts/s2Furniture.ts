@@ -8,17 +8,61 @@ import type { Furniture } from './s2Frontage.ts';
 
 const POT = [[0.27, 0], [0.31, 0.03], [0.3, 0.07], [0.37, 0.26], [0.42, 0.46], [0.43, 0.6], [0.41, 0.68], [0.47, 0.7], [0.5, 0.74], [0.49, 0.79], [0.42, 0.8], [0.4, 0.7]].map(([x, y]) => new THREE.Vector2(x, y));
 
-/** A clipped shrub: a round of small tufts, no two alike. */
-function bush(seed: number): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(0.46, 16, 11);
-  const at = g.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    const k = 1 + 0.09 * Math.sin(x * 23 + seed) * Math.sin(y * 21 + seed * 2) + 0.07 * Math.sin(z * 27 + x * 9 + seed * 3);
-    at.setXYZ(i, x * k, y * k * 0.94, z * k);
+const BLOOMS = [0xd8417a, 0xf2ead8, 0xe8a32c, 0xb25bc0];
+
+/** Leaves as folded blades: `list` holds where each starts, which way it points and how long and wide it is; `droop` bends its tip down. */
+function blades(list: readonly { at: THREE.Vector3; to: THREE.Vector3; long: number; wide: number; droop: number }[]): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const side = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (const { at, to, long, wide, droop } of list) {
+    side.crossVectors(to, up);
+    if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+    side.normalize().multiplyScalar(wide / 2);
+    const mid = at.clone().addScaledVector(to, long * 0.55);
+    const tip = at.clone().addScaledVector(to, long);
+    tip.y -= droop;
+    const [l, r] = [mid.clone().add(side), mid.clone().sub(side)];
+    mid.y -= wide * 0.22; // the fold along the middle
+    for (const v of [at, l, mid, at, mid, r, l, tip, mid, mid, tip, r]) pos.push(v.x, v.y, v.z);
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
   g.computeVertexNormals();
   return g;
+}
+
+/** What grows in a pot: a flowering bush, or a spiky dracaena with flowers at its foot. y 0 is the soil. */
+function potPlant(seed: number): { core: THREE.BufferGeometry | null; leaves: THREE.BufferGeometry; blooms: THREE.BufferGeometry[]; color: number } {
+  let s = Math.abs(Math.round(seed * 97)) % 2147483647 || 1;
+  const r = (): number => (s = (s * 48271) % 2147483647) / 2147483647;
+  const spiky = r() < 0.35;
+  const out: { at: THREE.Vector3; to: THREE.Vector3; long: number; wide: number; droop: number }[] = [];
+  const blooms: THREE.BufferGeometry[] = [];
+  const flower = (at: THREE.Vector3, size: number): void => void blooms.push(new THREE.OctahedronGeometry(size, 0).scale(1, 0.62, 1).rotateY(r() * 3).translate(at.x, at.y, at.z));
+  const dir = (up: number): THREE.Vector3 => {
+    const a = r() * Math.PI * 2;
+    const h = Math.sqrt(1 - up * up);
+    return new THREE.Vector3(Math.cos(a) * h, up, Math.sin(a) * h);
+  };
+  if (spiky) {
+    for (let i = 0; i < 26; i++) out.push({ at: new THREE.Vector3(0, 0.12, 0), to: dir(0.35 + r() * 0.62), long: 0.75 + r() * 0.35, wide: 0.055, droop: 0.05 + r() * 0.22 });
+    for (let i = 0; i < 26; i++) out.push({ at: dir(0.1).multiplyScalar(0.18 + r() * 0.16), to: dir(0.2 + r() * 0.5), long: 0.2 + r() * 0.1, wide: 0.1, droop: 0.05 });
+    for (let i = 0; i < 12; i++) flower(dir(0.25).multiplyScalar(0.3 + r() * 0.13).setY(0.1 + r() * 0.12), 0.05 + r() * 0.025);
+    return { core: null, leaves: blades(out), blooms, color: BLOOMS[Math.floor(r() * BLOOMS.length)] };
+  }
+  const tall = 0.82 + r() * 0.3;
+  for (let i = 0; i < 84; i++) {
+    const d = dir(-0.35 + r() * 1.3);
+    const at = new THREE.Vector3(d.x * 0.33, 0.36 + d.y * 0.33 * tall, d.z * 0.33);
+    out.push({ at, to: d.clone().setY(d.y + 0.35).normalize(), long: 0.17 + r() * 0.11, wide: 0.09 + r() * 0.03, droop: 0.03 });
+  }
+  for (let i = 0; i < 16; i++) {
+    const d = dir(r() * 0.95);
+    flower(new THREE.Vector3(d.x * 0.47, 0.4 + d.y * 0.47 * tall, d.z * 0.47), 0.05 + r() * 0.03);
+  }
+  return { core: new THREE.IcosahedronGeometry(0.36, 1).scale(1, tall, 1).translate(0, 0.36, 0), leaves: blades(out), blooms, color: BLOOMS[Math.floor(r() * BLOOMS.length)] };
 }
 
 /** Plants the furniture of one district. Returns the number of pieces. */
@@ -30,7 +74,10 @@ export function plantFurniture(b: DistrictBuilder, f: Furniture): number {
   const wood = mat(0x7a5a3c, 0.85);
   const iron = mat(0x2a2a2c, 0.5, 0.4);
   const terracotta = mat(0xb4532d, 0.85);
-  const shrub = mat(0x3c6b3a, 1);
+  const shade = mat(0x24421f, 1); // the dark inside of a bush
+  const leaf = mat(0x4f7f3c, 0.85);
+  leaf.side = THREE.DoubleSide;
+  const petals = new Map(BLOOMS.map((c) => [c, mat(c, 0.75)]));
   const soil = mat(0x3a2c22, 1);
   for (const bn of f.benches) {
     const ry = Math.atan2(bn.fx, bn.fz);
@@ -58,10 +105,13 @@ export function plantFurniture(b: DistrictBuilder, f: Furniture): number {
     b.collider(bin.x - 0.3, bin.x + 0.3, bin.z - 0.3, bin.z + 0.3, 0, 1, true);
   }
   for (const p of f.planters) {
-    // a thrown pot (foot, belly, a rolled rim) with a clipped shrub in it, its leaves in tufts so that the edge is not a ball's
+    // a thrown pot (foot, belly, a rolled rim) with something growing in it
     mg.at(terracotta, new THREE.LatheGeometry(POT, 18), p.x, 0, p.z, 0, true);
     mg.at(soil, new THREE.CylinderGeometry(0.39, 0.39, 0.02, 14, 1), p.x, 0.72, p.z, 0, false);
-    mg.at(shrub, bush(p.x * 1.7 + p.z), p.x, 1.08, p.z, 0, true);
+    const plant = potPlant(p.x * 1.7 + p.z);
+    if (plant.core) mg.at(shade, plant.core, p.x, 0.72, p.z, 0, false);
+    mg.at(leaf, plant.leaves, p.x, 0.72, p.z, 0, true);
+    for (const g of plant.blooms) mg.at(petals.get(plant.color)!, g, p.x, 0.72, p.z, 0, false);
     b.collider(p.x - 0.5, p.x + 0.5, p.z - 0.5, p.z + 0.5, 0, 0.8, true);
   }
   adopt(b, mg.flush(b));

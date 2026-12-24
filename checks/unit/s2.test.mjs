@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
 import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, mediterraneanLook } from '../../src/world/mediterranean.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
-import { S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, shopperWalks, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
+import { BRICK_KEY, S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, shopperWalks, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { TRADES, roomCell, signCell, tradeOf } from '../../src/world/shopCells.ts';
 import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, monumentPalms, monumentSigns, monumentsOf } from '../../src/districts/s2Monument.ts';
@@ -271,9 +271,13 @@ test('S2-7 the pavement is vertex colour in the ground layers, and the buildings
   const parts = new Map();
   const n = addPavement(parts, roads, tileOf(0), originOf(0));
   assert.ok(n >= 3, `${n} streets paved in the first district`);
-  assert.deepEqual([...parts.keys()], ['ground/1']);
+  assert.deepEqual([...parts.keys()], ['ground/1', BRICK_KEY]);
   const p = parts.get('ground/1');
-  assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates');
+  assert.ok(p.pos.every(Number.isFinite) && p.uv.every((v) => v === 0), 'no picture coordinates on the concrete');
+  const brick = parts.get(BRICK_KEY);
+  assert.ok(brick.pos.every(Number.isFinite) && brick.uv.every(Number.isFinite) && brick.uv.length / 2 === brick.pos.length / 3, 'the brick has its metres');
+  const slab = Math.hypot(brick.pos[3] - brick.pos[0], brick.pos[5] - brick.pos[2]);
+  assert.ok(Math.abs(slab - (brick.uv[2] - brick.uv[0])) < 1e-6, 'a metre of ground is a metre of picture');
 });
 
 test('S2-12 the pavement follows the buildings: a street is paved only where one stands beside it, so the car-park approaches are not plazas', () => {
@@ -292,8 +296,8 @@ test('S2-12 the pavement follows the buildings: a street is paved only where one
   const some = new Map();
   addPavement(all, roads, tileOf(0), originOf(0));
   addPavement(some, roads, tileOf(0), originOf(0), buildingRings(areas));
-  const na = all.get('ground/1').pos.length;
-  const ns = some.get('ground/1').pos.length;
+  const na = all.get(BRICK_KEY).pos.length;
+  const ns = some.get(BRICK_KEY).pos.length;
   assert.ok(ns > 0 && ns < na, `the paving shrinks from ${na / 3} to ${ns / 3} vertices and does not vanish`);
 });
 

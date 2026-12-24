@@ -114,8 +114,8 @@ export const GUITAR_CENTER_WALL = 0xe6d3a6;
 export const PLAZA_HALF_WIDTH_M = 30;
 export const PAVEMENT_HALF_WIDTH_M = 14;
 /** A flat ribbon of constant width along a polyline (buildingGen `addRibbon`), but with the quads of a bend overlapped by at most 2 m instead of half the width: a 9 m half width would stick a spike out of every street end. */
-function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number): void {
-  const p = part(parts, 'ground/1');
+function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number, brick = false): void {
+  const p = part(parts, brick ? BRICK_KEY : 'ground/1');
   const col = lin(color);
   const ext = Math.min(half * 0.5, 2);
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -131,16 +131,19 @@ function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x:
     const ez = ((bz - az) / len) * ext;
     const base = p.pos.length / 3;
     p.pos.push(ax - ex + nx, y, az - ez + nz, bx + ex + nx, y, bz + ez + nz, bx + ex - nx, y, bz + ez - nz, ax - ex - nx, y, az - ez - nz);
-    for (let k = 0; k < 4; k++) {
+    for (const [s, u] of [[-ext, half], [len + ext, half], [len + ext, -half], [-ext, -half]]) {
       p.nrm.push(0, 1, 0);
       p.col.push(col[0], col[1], col[2]);
-      p.uv.push(0, 0);
+      p.uv.push(brick ? s : 0, brick ? u : 0); // metres, the same as the slabs' on top
     }
     const up = (bz - az) * (bx + ex + nx - (ax - ex + nx)) - (bx - ax) * (bz + ez + nz - (az - ez + nz));
     if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
 }
+
+/** The part the brick goes in: drawn after the concrete of `ground/1` (the number is its place in the order) and before what lies on either. */
+export const BRICK_KEY = 'ground/1.5/brick';
 
 /** Slab size of the stamped pavement, metres along and across the street. */
 export const SLAB_ALONG_M = 3;
@@ -150,7 +153,7 @@ export const slabTint = (wayId: number, row: number, col: number): number => MED
 
 /** The brick layer as tinted slabs (flat quads, vertex colour, same y and layer as the ribbon, drawn on top of it): rows of SLAB_ALONG_M along each segment, columns of SLAB_ACROSS_M across, every other row shifted half a slab (running bond). */
 function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number): number {
-  const p = part(parts, 'ground/1');
+  const p = part(parts, BRICK_KEY);
   const cols = Math.round((2 * half) / SLAB_ACROSS_M);
   const across = (2 * half) / cols;
   let row0 = 0;
@@ -179,10 +182,10 @@ function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][]
         const u1 = u0 + across;
         const base = p.pos.length / 3;
         p.pos.push(ax + tx * s0 + nx * u0, y, az + tz * s0 + nz * u0, ax + tx * s1 + nx * u0, y, az + tz * s1 + nz * u0, ax + tx * s1 + nx * u1, y, az + tz * s1 + nz * u1, ax + tx * s0 + nx * u1, y, az + tz * s0 + nz * u1);
-        for (let k = 0; k < 4; k++) {
+        for (const [s, u] of [[s0, u0], [s1, u0], [s1, u1], [s0, u1]]) {
           p.nrm.push(0, 1, 0);
           p.col.push(col[0], col[1], col[2]);
-          p.uv.push(0, 0);
+          p.uv.push(s, u); // metres, for the bricks (buildingKit.ts)
         }
         const up = tz * nx - tx * nz;
         if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -240,7 +243,7 @@ export function addPavement(parts: Parts, chunks: readonly { ways: readonly Name
   const runsOf = (pts: [number, number][], within: number): [number, number][][] => (rings ? (nearRuns(pts, rings, within) as [number, number][][]) : [pts]);
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
   for (const w of here) for (const r of runsOf(w.pts, PLAZA_NEAR_M)) paveRibbon(parts, r, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
-  for (const w of here) for (const r of runsOf(w.pts, PAVER_NEAR_M)) paveRibbon(parts, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) for (const r of runsOf(w.pts, PAVER_NEAR_M)) paveRibbon(parts, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER, true);
   for (const w of here) runsOf(w.pts, PAVER_NEAR_M).forEach((r, k) => paveSlabs(parts, w.id * 100 + k, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y));
   return here.length;
 }
