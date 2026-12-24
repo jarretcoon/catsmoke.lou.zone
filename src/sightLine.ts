@@ -16,23 +16,23 @@ export const SIGHT_GAP = 0.35;
 export const SIGHT_HEAD = 1.95;
 export const SIGHT_LOU = 0.4;
 
-/** The two ends of the line, shared by both materials: xyz and, in `lou.w`, 1 while it counts. */
-export const sightCam = { value: { x: 0, y: 0, z: 0 } };
+/** Lou as seen from the camera (world axes, camera at 0: exact at any distance, world/worldFrame.ts) and, in `w`, 1 while it counts. Both materials share it. */
 export const sightLou = { value: { x: 0, y: 0, z: 0, w: 0 } };
+/** Where the camera was then, for `shownShare`. */
+const sightCam = { x: 0, y: 0, z: 0 };
 
 type P3 = { x: number; y: number; z: number };
 
 /** Once a frame. `on` is false in a car, on a ride and wherever else the picture is not about him on foot. */
 export function setSightLine(cam: P3, lou: P3, on: boolean): void {
-  const c = sightCam.value;
   const l = sightLou.value;
-  c.x = cam.x;
-  c.y = cam.y;
-  c.z = cam.z;
-  l.x = lou.x;
-  l.y = lou.y;
-  l.z = lou.z;
-  l.w = on && Math.hypot(cam.x - lou.x, cam.y - lou.y, cam.z - lou.z) < SIGHT_MAX ? 1 : 0;
+  sightCam.x = cam.x;
+  sightCam.y = cam.y;
+  sightCam.z = cam.z;
+  l.x = lou.x - cam.x;
+  l.y = lou.y - cam.y;
+  l.z = lou.z - cam.z;
+  l.w = on && Math.hypot(l.x, l.y, l.z) < SIGHT_MAX ? 1 : 0;
 }
 
 const smooth = (a: number, b: number, v: number): number => {
@@ -41,16 +41,14 @@ const smooth = (a: number, b: number, v: number): number => {
 };
 
 /** The share of a person standing at `p` (their feet) to draw: 1 = all of them. The shader's `pplShown`, line for line. */
-export function shownShare(p: P3, cam: P3 = sightCam.value, lou: P3 & { w: number } = sightLou.value): number {
+export function shownShare(at: P3): number {
+  const lou = sightLou.value;
   if (lou.w < 0.5) return 1;
-  const dx = lou.x - cam.x;
-  const dz = lou.z - cam.z;
-  const len = Math.max(Math.hypot(dx, dz), 0.01);
-  const rx = p.x - cam.x;
-  const rz = p.z - cam.z;
-  const along = (rx * dx + rz * dz) / len;
-  const off = Math.abs(rx * dz - rz * dx) / len;
-  const eye = cam.y + (lou.y + SIGHT_LOU - cam.y) * Math.max(0, Math.min(1, along / len));
+  const p = { x: at.x - sightCam.x, y: at.y - sightCam.y, z: at.z - sightCam.z };
+  const len = Math.max(Math.hypot(lou.x, lou.z), 0.01);
+  const along = (p.x * lou.x + p.z * lou.z) / len;
+  const off = Math.abs(p.x * lou.z - p.z * lou.x) / len;
+  const eye = (lou.y + SIGHT_LOU) * Math.max(0, Math.min(1, along / len));
   const cover =
     (1 - smooth(SIGHT_IN, SIGHT_OUT, off)) *
     smooth(-0.6, -0.3, along) *
@@ -62,18 +60,15 @@ export function shownShare(p: P3, cam: P3 = sightCam.value, lou: P3 & { w: numbe
 
 const f = (n: number): string => n.toFixed(3);
 
-/** For the vertex shader's head. */
+/** For the vertex shader's head: `pplShown` takes a person's feet from the camera (`cameraRel`). */
 export const SIGHT_GLSL = `
-uniform vec3 uSightCam;
 uniform vec4 uSightLou;
 float pplShown(vec3 p) {
   if (uSightLou.w < 0.5) return 1.0;
-  vec2 d = uSightLou.xz - uSightCam.xz;
-  float len = max(length(d), 0.01);
-  vec2 r = p.xz - uSightCam.xz;
-  float along = dot(r, d) / len;
-  float off = abs(r.x * d.y - r.y * d.x) / len;
-  float eye = mix(uSightCam.y, uSightLou.y + ${f(SIGHT_LOU)}, clamp(along / len, 0.0, 1.0));
+  float len = max(length(uSightLou.xz), 0.01);
+  float along = dot(p.xz, uSightLou.xz) / len;
+  float off = abs(p.x * uSightLou.z - p.z * uSightLou.x) / len;
+  float eye = (uSightLou.y + ${f(SIGHT_LOU)}) * clamp(along / len, 0.0, 1.0);
   float cover = (1.0 - smoothstep(${f(SIGHT_IN)}, ${f(SIGHT_OUT)}, off))
     * smoothstep(-0.6, -0.3, along)
     * (1.0 - smoothstep(len - ${f(SIGHT_GAP + 0.25)}, len - ${f(SIGHT_GAP)}, along))

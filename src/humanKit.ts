@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SIGHT_GLSL, sightCam, sightLou } from './sightLine.ts';
+import { SIGHT_GLSL, sightLou } from './sightLine.ts';
+import { cameraRel } from './world/worldFrame.ts';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { cloneData } from './geoClone';
 import { LOD_CLOSE } from './world/lifeMath.ts';
@@ -1584,11 +1585,10 @@ export function npcMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.0 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcT = npcClock;
-    sh.uniforms.uSightCam = sightCam;
     sh.uniforms.uSightLou = sightLou;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aPaint;\nattribute vec3 aAlt;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\nvarying float vShown;\n' + SIGHT_GLSL)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = pplShown(modelMatrix[3].xyz);\nvRest = position;\nvPaint = aPaint;\nvAlt = aAlt;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShown = pplShown(' + cameraRel('vec3(0.0)') + ');\nvRest = position;\nvPaint = aPaint;\nvAlt = aAlt;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNpcT;\nvarying float vShown;\nvarying vec3 vRest;\nvarying vec4 vPaint;\nvarying vec3 vAlt;\n' + PEOPLE_GLSL)
       .replace(
@@ -2599,7 +2599,6 @@ export function crowdMaterial(): CrowdMaterial {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = time;
     sh.uniforms.uScreen = screen;
-    sh.uniforms.uSightCam = sightCam;
     sh.uniforms.uSightLou = sightLou;
     if (printAtlas) {
       sh.uniforms.uPrintAtlas = { value: printAtlas.tex };
@@ -2648,7 +2647,7 @@ export function crowdMaterial(): CrowdMaterial {
         vCut = cut;
         vFade = floor(iAnim.w) / 9.0;
         // someone between the camera and Lou: see-through while they are (sightLine.ts)
-        float pshown = pplShown((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
+        float pshown = pplShown(${cameraRel('instanceMatrix[3].xyz')});
         if (pshown < 0.97) vFade = (vFade > 0.0 ? vFade : 1.0) * pshown;
         vSkin = pplUnpack(iColA.x);
         vColor.rgb = color.rgb * sc;
