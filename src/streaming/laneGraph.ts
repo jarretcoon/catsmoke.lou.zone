@@ -606,7 +606,15 @@ function widen(moves: Move[]): void {
 
 const touching = (p: ArrayLike<number>, q: ArrayLike<number>, d: number): boolean => {
   const d2 = d * d;
-  for (let i = 0; i < p.length; i += 2)
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let j = 0; j < q.length; j += 2) {
+    x0 = Math.min(x0, q[j]);
+    x1 = Math.max(x1, q[j]);
+    z0 = Math.min(z0, q[j + 1]);
+    z1 = Math.max(z1, q[j + 1]);
+  }
+  for (let i = 0; i < p.length; i += 2) {
+    if (p[i] < x0 - d || p[i] > x1 + d || p[i + 1] < z0 - d || p[i + 1] > z1 + d) continue; // nowhere near it: most
     for (let j = 0; j + 3 < q.length; j += 2) {
       const dx = q[j + 2] - q[j];
       const dz = q[j + 3] - q[j + 1];
@@ -615,6 +623,7 @@ const touching = (p: ArrayLike<number>, q: ArrayLike<number>, d: number): boolea
       const z = p[i + 1] - q[j + 1] - dz * t;
       if (x * x + z * z < d2) return true;
     }
+  }
   return false;
 };
 
