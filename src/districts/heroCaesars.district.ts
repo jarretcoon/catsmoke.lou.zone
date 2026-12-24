@@ -1,6 +1,6 @@
 // Caesars Palace, built by hand at true size on the map's footprints (`?district=heroCaesars`): the white towers with their
 // pediments and red roofs, the fountain court and porte-cochere, the Colosseum, the temple forecourt on the corner and the long
-// outline of the Forum Shops. None of its doors open yet, so no door is painted as open.
+// outline of the Forum Shops. Its casino stands in insideCaesars.district.ts.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -8,8 +8,9 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { forumFront } from './heroCaesarsForum.ts';
 import { CAESARS_OSM } from './heroCaesarsMap.ts';
-import { ARCHES, BALCONY, Roman, WHITE_WALL, cypresses, jetRing, lamps, palms, romanTower, statue, type TowerSkins } from './heroCaesarsKit.ts';
+import { ARCHES, BALCONY, Roman, WHITE_WALL, cypresses, lamps, palms, romanTower, type TowerSkins } from './heroCaesarsKit.ts';
 import { Pile, Skin, board, box, footprintColliders, frame, merge, roof, solid, spans, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { people, porch, waters, type Fountain, type Stand } from './heroCaesarsPorch.ts';
 import { caesarsMarquee } from './heroCaesarsSign.ts';
 import { clearing } from './laneClear.ts';
 import { SERIF, show } from './ledArt.ts';
@@ -19,10 +20,29 @@ import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 const ID = 'hero-caesars';
 const BOUNDS = { minX: -648, maxX: 6, minZ: -552, maxZ: -8 };
 
-const MALL: FacadeStyle = { wall: '#d6c3a0', glass: '#3a3f46', trim: '#eee2c6', pattern: 'arch', bayW: 6, floorH: 8, lit: 0.22, light: '#ffcf8a' };
-const DRUM: FacadeStyle = { wall: '#d9c9a6', glass: '#6e5f49', trim: '#f0e4c8', pattern: 'arch', bayW: 6.2, floorH: 10, lit: 0, light: '#ffc374' };
+const MALL: FacadeStyle = { wall: '#d6c3a0', glass: '#3a3f46', trim: '#eee2c6', pattern: 'arch', bayW: 6, floorH: 8, lit: 0.45, light: '#ffcf8a', fine: true };
+const DRUM: FacadeStyle = { wall: '#d9c9a6', glass: '#6e5f49', trim: '#f0e4c8', pattern: 'arch', bayW: 6.2, floorH: 10, lit: 0.3, light: '#ffc374', fine: true };
 const GARAGE: FacadeStyle = { wall: '#cfc6b2', glass: '#2b2d30', trim: '#c8bfaa', pattern: 'deck', bayW: 8, floorH: 3.2, lit: 0.5, light: '#ffe2ac' };
-const BASE: FacadeStyle = { wall: '#d8d0bd', glass: '#444b52', trim: '#efe8d7', pattern: 'arch', bayW: 6.5, floorH: 6.5, lit: 0.14 };
+const BASE: FacadeStyle = { wall: '#d8d0bd', glass: '#444b52', trim: '#efe8d7', pattern: 'arch', bayW: 6.5, floorH: 6.5, lit: 0.42, light: '#ffcf8a', fine: true };
+
+/** The oval basin before the door is on the map (the ground draws its water): its rim, and its middle. */
+const OVAL: Pt[] = Array.from({ length: 44 }, (_, i) => [-134.3 + Math.cos((i / 44) * Math.PI * 2) * 6.5, -138.2 + Math.sin((i / 44) * Math.PI * 2) * 13.9]);
+const EAST = Math.PI / 2;
+const PEOPLE: readonly Stand[] = [
+  { kind: 'victory', x: -43, z: -124, h: 5.2, yaw: EAST, on: 2.6 }, // at the Boulevard end of the fountains, as the real one
+  { kind: 'augustus', x: -134.3, z: -138.2, h: 4.4, yaw: EAST, on: 2.8 },
+  { kind: 'goddess', x: -134.5, z: -122.2, h: 3.1, yaw: EAST, on: 1.7 },
+  { kind: 'senator', x: -135, z: -153.6, h: 3.1, yaw: EAST, on: 1.7 },
+  { kind: 'senator', x: -136, z: -110, h: 3.1, yaw: EAST, on: 1.7 },
+  { kind: 'goddess', x: -136, z: -168, h: 3.1, yaw: EAST, on: 1.7 },
+  { kind: 'augustus', x: -122, z: -92, h: 3.1, yaw: EAST, on: 1.7 },
+];
+const FOUNTAINS: readonly Fountain[] = [
+  { x: -92, z: -136, rx: 6.4, rz: 6.4, h: 8.5 },
+  { x: -73, z: -137, rx: 6.4, rz: 6.4, h: 10.5 },
+  { x: -56, z: -136, rx: 5.4, rz: 5.4, h: 8 },
+  { x: -134.3, z: -138.2, rx: 4.6, rz: 10.6, h: 0, bare: true },
+];
 
 /** The Colosseum's round wall, measured off the bulge in the casino's outline. */
 const DRUM_AT: Pt = [-200, -334];
@@ -113,7 +133,7 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   const fz = -139;
   const fx = Math.max(...spans(julius, fz).map((v) => v[1])) + 1.6;
   const gilt = new Roman(b);
-  for (let i = -2; i <= 2; i++) gilt.column(fx, y0 + 14, fz + i * 5.6, 30, 1, true);
+  for (let i = -2; i <= 2; i++) gilt.column(fx, y0 + 14, fz + i * 5.6, 30, 1, true, true);
   gilt.stone.add(new THREE.BoxGeometry(2.8, 6, 28), fx - 0.2, y0 + 47, fz);
   gilt.pediment(fx - 2, y0 + 50.6, fz, Math.PI / 2, 28, 8, 4);
   gilt.mesh();
@@ -184,25 +204,11 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
   b.collider(tent.cx - r * 0.8, tent.cx + r * 0.8, tent.cz - r * 0.8, tent.cz + r * 0.8, y0, y0 + 4.5, true);
   yield 'forecourt';
 
-  // the curved porte-cochere, the front door behind it closed
-  const porch = new Roman(b);
-  const curve = new THREE.CatmullRomCurve3([[-158, -175], [-148, -160], [-145, -140], [-148, -120], [-158, -104]].map(([x, z]) => new THREE.Vector3(x, y0 + 10, z)));
-  for (let i = 0; i < 16; i++) {
-    const p = curve.getPoint((i + 0.5) / 16);
-    const d = curve.getTangent((i + 0.5) / 16);
-    porch.stone.add(new THREE.BoxGeometry(curve.getLength() / 16 + 0.6, 2.6, 15), p.x - 4, p.y + 1.3, p.z, 0, Math.atan2(-d.z, d.x));
-    if (i % 3 === 0) {
-      porch.column(p.x + 1.5, y0, p.z, 10, 0.8, true);
-      b.collider(p.x + 0.7, p.x + 2.3, p.z - 0.8, p.z + 0.8, y0, y0 + 10, true);
-    }
-  }
-  porch.mesh();
-  const marble = new Pile();
-  for (const z of [-168, -146, -126, -110]) statue(marble, -136, y0, z, 5.5);
-  statue(marble, -43, y0, -124, 7);
-  statue(marble, -122, y0, -92, 5);
-  marble.mesh(b, solid(b, 0xf2efe6, 0.55), true);
-  yield 'porch';
+  // the curved porte-cochere before the front door, and the marble people about it
+  const front = new Roman(b);
+  yield* porch(b, front, y0);
+  front.mesh();
+  yield* people(b, y0, PEOPLE);
 }
 
 /** The fountain court between the Boulevard and the door, with its cypresses and palms. */
@@ -221,14 +227,15 @@ function* court(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     }
     footprintColliders(b, ring, y0, y0 + 0.8, 2);
   }
+  for (let i = 0; i < OVAL.length; i++) {
+    const a = OVAL[i];
+    const c = OVAL[(i + 1) % OVAL.length];
+    stone.add(new THREE.BoxGeometry(Math.hypot(c[0] - a[0], c[1] - a[1]) + 0.12, 0.55, 0.6), (a[0] + c[0]) / 2, y0 + 0.27, (a[1] + c[1]) / 2, 0, Math.atan2(-(c[1] - a[1]), c[0] - a[0]));
+  }
+  footprintColliders(b, OVAL, y0, y0 + 0.55, 2);
   stone.mesh(b, solid(b, 0xd6cfbd, 0.8));
-  const spray = new Pile();
-  for (const [x, z, r, h] of [[-92, -136, 7, 11], [-73, -137, 7, 14], [-56, -136, 6, 10]] as const) jetRing(spray, x, y0 + 0.45, z, r, h);
-  const white = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ color: 0xe6f4fa, emissive: 0xbfe6ff, emissiveIntensity: 0.12, roughness: 0.25, transparent: true, opacity: 0.62, depthWrite: false })));
-  b.nightGlow(white, 0.12, 0.8);
-  spray.mesh(b, white);
   yield 'fountains';
-  forumFront(b, -29, y0, -470, water); // the mall's front, standing about proud of its outline
+  yield* forumFront(b, -29, y0, -470, water); // the mall's front, standing about proud of its outline
   yield 'forum front';
   const trees: Pt[] = [];
   for (let x = -106; x <= -40; x += 9) trees.push([x, -159], [x + 3, -115]);
@@ -298,6 +305,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* caesarsMarquee(b, y0);
   yield 'marquee';
   yield* merge(b);
+  b.add(waters(b, y0 + 0.45, FOUNTAINS));
   yield* finishLeds(b);
 }
 
@@ -310,7 +318,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 145000, geometryMB: 7, canvasMB: 16 }, // measured: 98,882 vertices, 4.3 MB, 15.9 MB of painted canvas
+    estimate: { vertices: 195000, geometryMB: 7.5, canvasMB: 28 }, // measured: 186,634 vertices, 7.1 MB, 26.8 MB of painted canvas
     build,
   });
   return [ID];

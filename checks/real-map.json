@@ -1121,7 +1121,7 @@
       "props": 0,
       "usable": 368,
       "dead": 0,
-      "vertices": 81719
+      "vertices": 102260
     },
     "inside-casino-royale": {
       "shops": 6,
@@ -1308,7 +1308,7 @@
       "props": 0,
       "usable": 29,
       "dead": 0,
-      "vertices": 53849
+      "vertices": 91495
     },
     "inside-grand-bazaar": {
       "shops": 9,
@@ -1869,7 +1869,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 119416
+      "vertices": 122669
     },
     "inside-via-bellagio": {
       "shops": 22,

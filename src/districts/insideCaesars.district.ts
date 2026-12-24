@@ -62,7 +62,7 @@ const entrance = (b: WorldBuilder): void => {
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
-    ...insideDistrict(registry, CAESARS, [buildCaesarsCasino, buildCaesarsCasinoDressing, drive, kickTo(-37, -52)], { vertices: 120000, geometryMB: 8, canvasMB: 40 }),
+    ...insideDistrict(registry, CAESARS, [(b) => buildCaesarsCasino(b, { indoors: true, bare: ['north', 'south', 'west', 'east'] }), buildCaesarsCasinoDressing, drive, kickTo(-37, -52)], { vertices: 120000, geometryMB: 8, canvasMB: 40 }),
     ...insideDistrict(registry, FORUM_SHOPS, [buildForumLobby, entrance, buildForumBoutique, buildForumShops, buildForumAtlantis], { vertices: 80000, geometryMB: 5, canvasMB: 40 }),
   ];
 }

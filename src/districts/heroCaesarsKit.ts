@@ -2,11 +2,13 @@
 // statues and fountain rings. Everything goes through `b.res` and every random number is b.rand.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { marbleFigure, plinth, type Figure } from '../world/marble.ts';
 import { Pile, Skin, footprintColliders, frame, roof, solid, type FacadeStyle, type Pt, type RGB } from './heroNynyKit.ts';
+import { palms as boulevardPalms } from './heroLinqKit.ts';
 
 export const WHITE_WALL: FacadeStyle = { wall: '#ded8ca', glass: '#2f3943', trim: '#c4bcaa', pattern: 'piers', bayW: 4.2, floorH: 3.9, lit: 0.13, light: '#ffd9a0', rough: 0.7 };
 export const BALCONY: FacadeStyle = { wall: '#d8d0bf', glass: '#333c44', trim: '#efe9da', pattern: 'ribbon', bayW: 3.6, floorH: 3.4, lit: 0.16, light: '#ffd9a0' };
-export const ARCHES: FacadeStyle = { wall: '#ddd6c6', glass: '#333b44', trim: '#f0eadb', pattern: 'arch', bayW: 4.2, floorH: 6.5, lit: 0.3, light: '#ffd292' };
+export const ARCHES: FacadeStyle = { wall: '#ddd6c6', glass: '#333b44', trim: '#f0eadb', pattern: 'arch', bayW: 4.2, floorH: 6.5, lit: 0.3, light: '#ffd292', fine: true };
 
 /** Lamps at the foot of a wall, fading as they climb. */
 export const lamps = (from: number, reach: number, s: number) => (y: number): RGB => {
@@ -87,11 +89,43 @@ export class Roman {
     }
   }
 
-  /** A round column with a base and a gilded capital. */
-  column(x: number, y: number, z: number, h: number, r: number, gilt = false): void {
-    this.stone.add(new THREE.CylinderGeometry(r * 0.85, r, h, 10, 1, true), x, y + h / 2, z);
-    this.stone.add(new THREE.BoxGeometry(r * 2.6, r * 0.8, r * 2.6), x, y + r * 0.4, z);
-    (gilt ? this.gold : this.stone).add(new THREE.CylinderGeometry(r * 1.45, r * 0.85, r * 1.7, 10), x, y + h - r * 0.85, z);
+  /** A fluted column on a moulded base, with a leafed capital (gilded when `gilt`). `plain` is for one high up: a round shaft and a bell. */
+  column(x: number, y: number, z: number, h: number, r: number, gilt = false, plain = false): void {
+    const top = gilt ? this.gold : this.stone;
+    this.stone.add(new THREE.BoxGeometry(r * 2.7, r * 0.45, r * 2.7), x, y + r * 0.22, z);
+    if (plain) {
+      this.stone.add(new THREE.CylinderGeometry(r * 0.85, r, h, 10, 1, true), x, y + h / 2, z);
+      top.add(new THREE.CylinderGeometry(r * 1.45, r * 0.85, r * 1.7, 10), x, y + h - r * 0.85, z);
+      return;
+    }
+    for (const [wide, at] of [[1.3, 0.58], [1.14, 0.84]]) this.stone.add(new THREE.CylinderGeometry(r * wide * 0.94, r * wide, r * 0.26, 18), x, y + r * at, z);
+    const shaft = h - r * 3.1;
+    const flutes = new THREE.CylinderGeometry(r * 0.84, r, shaft, 40, 1, true);
+    const p = flutes.getAttribute('position');
+    for (let i = 0; i < p.count; i++) if (i % 2) p.setXYZ(i, p.getX(i) * 0.93, p.getY(i), p.getZ(i) * 0.93);
+    flutes.computeVertexNormals();
+    this.stone.add(flutes, x, y + r * 0.95 + shaft / 2, z);
+    const cap = y + h - r * 2.15; // where the capital begins
+    top.add(new THREE.CylinderGeometry(r * 0.98, r * 0.98, r * 0.16, 18), x, cap + r * 0.02, z);
+    top.add(new THREE.CylinderGeometry(r * 1.2, r * 0.82, r * 1.8, 14, 1, true), x, cap + r * 0.95, z);
+    for (const [row, high, out] of [[0, 0.95, 1.02], [1, 1.5, 1.12]]) {
+      for (let i = 0; i < 8; i++) {
+        const a = ((i + row / 2) / 8) * Math.PI * 2; // leaves, the upper row between the lower, their tips curling out
+        const leaf = new THREE.BoxGeometry(r * 0.52, r * high, r * 0.12, 1, 3, 1);
+        const q = leaf.getAttribute('position');
+        for (let k = 0; k < q.count; k++) {
+          const t = q.getY(k) / (r * high) + 0.5;
+          q.setXYZ(k, q.getX(k) * (t > 0.9 ? 0.45 : 1), q.getY(k) - (t > 0.9 ? r * 0.1 : 0), q.getZ(k) + r * (0.1 * t + (t > 0.9 ? 0.34 : 0)));
+        }
+        leaf.computeVertexNormals();
+        top.add(leaf, x + Math.sin(a) * r * (out - 0.14), cap + r * (0.1 + high / 2), z + Math.cos(a) * r * (out - 0.14), 0, a);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + (i * Math.PI) / 2; // a scroll at each corner
+      top.add(new THREE.CylinderGeometry(r * 0.24, r * 0.24, r * 0.3, 8), x + Math.sin(a) * r * 1.42, cap + r * 1.62, z + Math.cos(a) * r * 1.42, 0, a, Math.PI / 2);
+    }
+    this.stone.add(new THREE.BoxGeometry(r * 2.7, r * 0.28, r * 2.7), x, y + h - r * 0.14, z);
   }
 
   /** A temple front or porch: rows of columns round a rectangle, a beam, and a red gable along its long side. */
@@ -115,7 +149,7 @@ export class Roman {
 
   mesh(): void {
     const b = this.b;
-    this.stone.mesh(b, solid(b, 0xd9d2c1, 0.75), true);
+    this.stone.mesh(b, floodlit(b, solid(b, 0xd9d2c1, 0.75), 0.3), true);
     this.tile.mesh(b, solid(b, 0xa13f30, 0.8), true);
     this.gold.mesh(b, solid(b, 0xc99b3c, 0.45, 0.35));
   }
@@ -159,60 +193,64 @@ export function romanTower(b: DistrictBuilder, t: Roman, s: TowerSkins, ring: Re
   footprintColliders(b, ring, y0, eave, 3);
 }
 
-/** Tall thin cypresses, one merged pile. */
+/** Tall thin cypresses, one merged pile: dense, a little ragged, widest low down. */
 export function cypresses(b: DistrictBuilder, at: ReadonlyArray<Pt>, y0: number): void {
   const green = new Pile();
-  for (const [x, z] of at) {
-    const h = 5 + b.rand() * 3;
-    const r = 0.65 + b.rand() * 0.25;
-    green.add(new THREE.ConeGeometry(r, h * 0.62, 8), x, y0 + h * 0.67, z);
-    green.add(new THREE.CylinderGeometry(r, r * 0.7, h * 0.36, 8), x, y0 + h * 0.18, z);
-  }
-  green.mesh(b, solid(b, 0x3d6237, 0.95), true);
-}
-
-/** Tall Washington palms, the kind that line the front. */
-export function palms(b: DistrictBuilder, at: ReadonlyArray<Pt>, y0: number): void {
   const trunk = new Pile();
-  const crown = new Pile();
   for (const [x, z] of at) {
-    const h = 13 + b.rand() * 6;
-    trunk.add(new THREE.CylinderGeometry(0.2, 0.34, h, 7), x, y0 + h / 2, z);
-    trunk.add(new THREE.SphereGeometry(0.75, 8, 6), x, y0 + h - 0.5, z);
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2 + b.rand() * 0.3;
-      const droop = (i % 3) * 0.32 - 0.25;
-      const leaf = new THREE.ConeGeometry(0.62, 3.4, 4);
-      leaf.scale(1, 1, 0.14);
-      leaf.rotateZ(-Math.PI / 2 - droop); // lie it out along x, tip away from the trunk
-      crown.add(leaf, x + Math.cos(a) * 1.55, y0 + h - droop * 1.6, z - Math.sin(a) * 1.55, 0, a);
+    const h = 5.5 + b.rand() * 3;
+    const r = 0.62 + b.rand() * 0.2;
+    const g = new THREE.CylinderGeometry(1, 1, h, 13, 14, true);
+    const p = g.getAttribute('position');
+    const rough = Array.from({ length: 15 * 13 }, () => b.rand());
+    for (let i = 0; i < p.count; i++) {
+      const row = Math.floor(i / 14); // 0 is the tip
+      const side = (i % 14) % 13;
+      const t = 1 - row / 14;
+      const wide = r * Math.min(1, 0.55 + t * 2.4) * Math.pow(Math.max(0.0004, 1 - t), 0.6) * 1.12;
+      const k = 0.8 + 0.4 * rough[row * 13 + side];
+      const q = (side / 13) * Math.PI * 2 + row * 0.24;
+      p.setXYZ(i, Math.cos(q) * wide * k, p.getY(i) + (row ? (rough[row * 13 + side] - 0.5) * 0.35 : 0), -Math.sin(q) * wide * k);
     }
+    g.computeVertexNormals();
+    // (out from the middle: the bark side of a leaf is never seen)
+    const n = g.getAttribute('normal');
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(n, i);
+      if (v.x * p.getX(i) + v.z * p.getZ(i) < 0) v.negate();
+      n.setXYZ(i, v.x, v.y + 0.25, v.z);
+    }
+    green.add(g, x, y0 + h / 2 + 0.3, z);
+    trunk.add(new THREE.CylinderGeometry(0.09, 0.13, 0.7, 6, 1, true), x, y0 + 0.35, z);
   }
-  trunk.mesh(b, solid(b, 0x8d7150, 0.95), true);
-  crown.mesh(b, solid(b, 0x4c6b2c, 0.9), true);
+  const leaf = solid(b, 0x3b5a35, 0.95);
+  leaf.side = THREE.DoubleSide;
+  green.mesh(b, leaf, true);
+  trunk.mesh(b, solid(b, 0x6b5238, 0.95));
 }
 
-/** A white figure on a plinth, one arm raised. */
-export function statue(pile: Pile, x: number, y: number, z: number, h: number): void {
-  pile.add(new THREE.BoxGeometry(h * 0.5, h * 0.5, h * 0.5), x, y + h * 0.25, z);
-  const Y = y + h * 0.5;
-  pile.add(new THREE.CylinderGeometry(h * 0.1, h * 0.19, h * 0.62, 9), x, Y + h * 0.31, z);
-  pile.add(new THREE.CylinderGeometry(h * 0.14, h * 0.1, h * 0.24, 9), x, Y + h * 0.72, z);
-  pile.add(new THREE.SphereGeometry(h * 0.085, 10, 8), x, Y + h * 0.93, z);
-  pile.bar(new THREE.Vector3(x + h * 0.12, Y + h * 0.8, z), new THREE.Vector3(x + h * 0.32, Y + h * 1.08, z + h * 0.1), h * 0.035, 6);
-  pile.bar(new THREE.Vector3(x - h * 0.12, Y + h * 0.8, z), new THREE.Vector3(x - h * 0.2, Y + h * 0.5, z + h * 0.08), h * 0.035, 6);
+/** Tall Washington palms, the kind that line the front: the same ones as on the rest of the Boulevard. */
+export function palms(b: DistrictBuilder, at: ReadonlyArray<Pt>, y0: number): void {
+  boulevardPalms(b, 'fan', [13, 15, 17.5], at.map(([x, z]) => new THREE.Matrix4().makeRotationY(b.rand() * 6).setPosition(x, y0, z)));
 }
 
-/** A ring of jets standing in a basin. */
-export function jetRing(spray: Pile, x: number, y: number, z: number, r: number, h: number): void {
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    spray.add(new THREE.ConeGeometry(0.09, h * 0.3, 5), x + Math.cos(a) * r, y + h * 0.15, z + Math.sin(a) * r);
-  }
-  for (const [off, top] of [[0, 1], [r * 0.3, 0.72], [-r * 0.3, 0.64]] as const) {
-    spray.add(new THREE.CylinderGeometry(0.34, 0.1, h * top, 8, 1, true), x + off, y + (h * top) / 2, z);
-    const head = new THREE.SphereGeometry(0.5, 8, 6);
-    head.scale(1, 1.9, 1);
-    spray.add(head, x + off, y + h * top, z);
-  }
+/** Stone under floodlights after dark: brightest on what faces down and out, as the lamps stand in the ground before it. */
+export function floodlit(b: DistrictBuilder, m: THREE.MeshStandardMaterial, night: number): THREE.MeshStandardMaterial {
+  m.emissive.set(0xffd2a0);
+  m.emissiveIntensity = 0;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nvec3 floodN = inverseTransformDirection(normal, viewMatrix);\ntotalEmissiveRadiance *= diffuseColor.rgb * (0.42 + 0.58 * clamp(dot(floodN, vec3(0.68, -0.55, 0.49)), 0.0, 1.0) + 0.2 * clamp(floodN.x, 0.0, 1.0));',
+    );
+  };
+  m.customProgramCacheKey = () => 'caesars-flood';
+  return b.nightGlow(m, 0, night);
+}
+
+/** A marble figure on its stone, `h` high from the ground to where the old plain ones raised their hands; far off or high up, so with few corners. */
+export function statue(pile: Pile, x: number, y: number, z: number, h: number, kind: Figure = 'senator', yaw = 0): void {
+  pile.add(plinth(h * 0.42, h * 0.5), x, y, z, 0, yaw);
+  pile.add(marbleFigure(kind, h, false), x, y + h * 0.5, z, 0, yaw);
 }
