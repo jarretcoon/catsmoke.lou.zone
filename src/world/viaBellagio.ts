@@ -454,6 +454,8 @@ export function buildViaBellagio(b: WorldBuilder): void {
   const urnZ = 118.6;
   k.cyl(met, GOLD, urnX, 0.55, urnZ, 0.95, 0.6, 1.1, 16);
   k.cyl(met, GOLD, urnX, 1.16, urnZ, 1.05, 1.0, 0.12, 16);
+  // the shoppers on the benches further on are dealt from the same numbers: the 360 that the old bouquet used are still taken, so they keep their seats
+  for (let i = 0; i < 360; i++) r();
   // (made at half size, so that these are peonies and not bedding flowers)
   k.painted(clippedBall(1, 420, 0.17, 5).scale(1.2, 1.05, 1.2), m8, urnX, 1.45, urnZ);
   k.painted(blooms([{ y: 0, z: 0, rx: 0.62, ry: 0.56, rz: 0.62 }], 1.24, 170, 2).scale(2, 2, 2), m8, urnX, 1.45, urnZ);
