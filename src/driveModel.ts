@@ -121,6 +121,11 @@ export function specOf(car: { kind?: CarKind | string; halfLen: number; spec?: s
   return SPEC.sedan;
 }
 
+/** The horn of a car in the traffic: its own, or a bus's or a cab's where the slot has no car behind it (the Deuce, a cab that was sent for). */
+export function hornOf(car: Parameters<typeof specOf>[0] | undefined, bus: boolean): VehicleSpec['horn'] {
+  return (car ? specOf(car) : bus ? SPEC.bus : SPEC.sedan).horn;
+}
+
 /** Mass in kg of anything with a half length (for the other cars in a crash). */
 export function massOf(car: { kind?: CarKind | string; halfLen: number; spec?: string }): number {
   return specOf(car).mass;

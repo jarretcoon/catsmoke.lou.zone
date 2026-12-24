@@ -71,7 +71,7 @@ test('H3 the shops stand side by side on the walk, none over another, and what t
     const row = SHOPS.filter((s) => s.side === side).sort((a, b) => a.x0 - b.x0);
     for (let i = 1; i < row.length; i++) assert.ok(row[i].x0 >= row[i - 1].x1 - 0.01, `${row[i - 1].id} runs into ${row[i].id}`);
   }
-  const lists = ['shopCatalogs.ts', 'world/northBCatalogs.ts'].map((f) => fs.readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8')).join('');
+  const lists = ['shopCatalogs.ts', 'world/northBCatalogs.ts', 'world/frontageCatalogs.ts'].map((f) => fs.readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8')).join('');
   for (const s of SHOPS) {
     assert.ok(s.x1 - s.x0 >= 5.9, `${s.id} is wide enough for a door and a window`);
     // where he buys: in front of the door, past the tables

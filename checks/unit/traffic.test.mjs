@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { along, createLaneNet } from '../../src/streaming/laneGraph.ts';
+import { hornOf } from '../../src/driveModel.ts';
 import { inTheWay, walkCrossings } from '../../src/streaming/walkCross.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { signalPhases } from '../../src/world/roadgen/signals.ts';
@@ -148,6 +149,22 @@ test('T6 a car left standing in a lane: the others get past it', () => {
   });
   assert.equal(touched, 0, 'it drove into the wreck');
   assert.ok(past, `it still stands behind it: ${sim.blocker(c)}`);
+});
+
+test('T5b whatever honks has a horn: a car, a bus of the Deuce, a cab that was sent for', () => {
+  assert.equal(hornOf({ kind: 'semi', halfLen: 8 }, false), 'air');
+  // the last slots of the traffic have no car of their own behind them: a frame broke every time one of them honked
+  assert.equal(hornOf(undefined, true), 'bus');
+  assert.ok(hornOf(undefined, false));
+  const honks = new Set();
+  const sim = makeSim(netRound(-26, 2350, 900), { seed: 6, cap: 427, buses: 4, hire: 3, stops: DEUCE_STOPS_REAL, radius: 420, onHonk: (c) => honks.add(hornOf(c < 420 ? { halfLen: 2.3 } : undefined, c >= sim.bus0)) });
+  sim.fill(-26, 2350, 0);
+  drive(sim, -26, 2350, 4);
+  const bus = Array.from({ length: 4 }, (_, i) => sim.bus0 + i).find((c) => sim.state[c] === 1);
+  assert.notEqual(bus, undefined, 'no bus on the road');
+  const p = at(sim, bus);
+  assert.equal(sim.honkNear(p.x, p.z, 1), true);
+  assert.ok(honks.has('bus'), 'the bus nearest him did not honk');
 });
 
 test('T7 a crash: the drivers near it brake; a honk finds the nearest; a taken car leaves and its slot comes back', () => {

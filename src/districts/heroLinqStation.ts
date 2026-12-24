@@ -104,7 +104,7 @@ export function buildStation(q: LinqKit, south: readonly Pt[], hall: readonly Pt
   // the front faces the walk, where the shelter is mapped before it; the zipline's landing stands over that today
   k.at(X(357), 0, Z(-308.4), Math.PI, () => gable(q));
   b.collider(X(352.6), X(361.1), Z(-309.1), Z(-308.4), 0, BRICK_M, true);
-  // on the part that comes forward, two blind arches and the black banner by the way in
+  // on the part that comes forward, two blind arches over the Sky Shop, the wheel's souvenirs
   k.at(X(364.4), 0, Z(-314.95), Math.PI, () => {
     for (const s of [-1, 1]) {
       const pane = new THREE.Shape();
@@ -121,9 +121,18 @@ export function buildStation(q: LinqKit, south: readonly Pt[], hall: readonly Pt
       for (const y of [6.2, 7.35]) block(q, mat.metal, INK, s * 1.55 - 0.74, s * 1.55 + 0.74, y - 0.03, y + 0.03, 0.14, 0.19);
       block(q, mat.metal, INK, s * 1.55 - 0.03, s * 1.55 + 0.03, 5.3, 8.1, 0.14, 0.19);
     }
-    block(q, mat.metal, INK, -2.7, 2.7, 1.3, 4.3, 0.1, 0.3);
-    pic(q, mat.signs, art.spot.roller2, 0, 2.8, 0.32, 5.2, 2.8);
+    block(q, mat.metal, INK, -2.75, 2.75, 0, 2.95, 0.1, 0.3);
+    for (const x of [-1.85, 1.85]) pic(q, mat.rooms, art.room.shop, x, 1.55, 0.32, 1.6, 2.5);
+    for (const s of [-1, 1]) {
+      pic(q, mat.rooms, art.room.shop, s * 0.5, 1.4, 0.34, 0.92, 2.6);
+      block(q, mat.metal, 0xb9bdc3, s * 0.5 - 0.5, s * 0.5 - 0.46, 0.05, 2.75, 0.3, 0.4);
+      block(q, mat.metal, 0xb9bdc3, s * 0.08 - 0.02, s * 0.08 + 0.02, 0.9, 1.5, 0.34, 0.42);
+    }
+    block(q, mat.metal, INK, -2.75, 2.75, 3.1, 4.3, 0.1, 0.42);
+    pic(q, mat.signs, art.spot.skyshop, 0, 3.7, 0.44, 5.2, 1.05);
+    k.box(mat.glow, 0x35e0ff, 0, 3.04, 0.5, 5.4, 0.05, 0.08);
   });
+  b.shopSpots.push({ kind: 'store', position: b.toWorld(X(364.4), 0, Z(-316.5)), radius: 2.6, label: 'Sky Shop', catalog: 'sky-shop', hint: 'High Roller souvenirs' });
   // the painted wall beside it, and the wheel's own along the side the station sees
   k.at(X(352.36), 0, Z(-301.6), -Math.PI / 2, () => {
     block(q, mat.plain, 0xe9e4da, -5.2, 5.2, 1.1, 8.3, 0.1, 0.34);

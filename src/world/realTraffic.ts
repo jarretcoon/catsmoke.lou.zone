@@ -6,7 +6,7 @@
 //
 // The instances are in world metres, straight in the scene (a car does not belong to the tile it happens to drive on).
 import * as THREE from 'three';
-import { specOf } from '../driveModel';
+import { hornOf } from '../driveModel';
 import { createLaneNet, tileGraphSteps } from '../streaming/laneGraph.ts';
 import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
@@ -203,7 +203,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       ball.center.set(x, 1, z);
       return viewer.frustum.intersectsSphere(ball);
     },
-    onHonk: (c, x, z) => trafficHonk.fn?.(x, z, specOf(far[c]).horn),
+    onHonk: (c, x, z) => trafficHonk.fn?.(x, z, hornOf(far[c], c >= sim.bus0)),
   };
   const sim = createTrafficSim(net, rules);
 

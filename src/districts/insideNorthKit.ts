@@ -25,6 +25,8 @@ export interface Hall {
   /** Columns down both long sides, this far apart. */
   columns?: number;
   lamp?: number;
+  /** A doorway in its north or south wall, to a room beside it. */
+  gap?: { side: 'north' | 'south'; at: number; width: number; h: number };
 }
 
 /** A plain fine hall: floor, walls, ceiling, a gilt cornice, columns, lamps in the ceiling. */
@@ -47,6 +49,12 @@ export function hall(b: WorldBuilder, o: Hall): void {
   const k = new Kit();
   const side = (s: Side, x: number, z: number, ww: number, dd: number, nx: number, nz: number): void => {
     if (o.open.includes(s)) return;
+    if (o.gap?.side === s) {
+      const [a, e] = [o.gap.at - o.gap.width / 2, o.gap.at + o.gap.width / 2];
+      for (const [p, q] of [[x0, a], [e, x1]]) b.box((p + q) / 2, 0, z, q - p, h, dd, wall, true);
+      b.box(o.gap.at, o.gap.h, z, o.gap.width, h - o.gap.h, dd, wall, true);
+      return;
+    }
     b.box(x, 0, z, ww, h, dd, wall, true);
     k.box(gilt, x + nx * (T / 2 + 0.06), h - 0.35, z + nz * (T / 2 + 0.06), nx ? 0.16 : ww, 0.3, nz ? 0.16 : dd);
     k.box(gilt, x + nx * (T / 2 + 0.03), 0.9, z + nz * (T / 2 + 0.03), nx ? 0.08 : ww, 0.1, nz ? 0.08 : dd);

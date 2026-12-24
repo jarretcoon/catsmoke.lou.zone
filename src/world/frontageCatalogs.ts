@@ -292,6 +292,30 @@ Object.assign(CATALOGS, {
       drink('cm-shots', 'Sugar Shots', 'Candy-flavored shots. 🍹 for 60 s.', 14, 60),
     ],
   },
+  'cookie-dough': {
+    title: 'Cookie Dough Lightful',
+    sub: 'The LINQ Promenade • cookie dough by the scoop, safe to eat raw',
+    greeting: 'It is raw on purpose. Cone or cup?',
+    bye: 'Save room for the wheel',
+    items: [
+      food('cdl-chip', 'Chocolate Chip Scoop', 'Straight from the bowl, like when nobody is looking. Tips ×1.2 for 3 min.', 8, 1.2, 1, 180, '🍪', 'THE CLASSIC'),
+      food('cdl-birthday', 'Birthday Cake Scoop', 'Sprinkles all the way down. Sprint +15% for 2 min.', 8, 1, 1.15, 120, '🎂'),
+      food('cdl-sandwich', 'Dough Sandwich', 'Dough between two cookies made of the same dough. Tips ×1.3 for 3 min.', 13, 1.3, 1, 180, '🥪'),
+      food('cdl-shake', 'Cookie Dough Shake', 'The straw gives up. Sprint +20% for 90 s.', 12, 1, 1.2, 90, '🥤'),
+    ],
+  },
+  'canyon-tours': {
+    title: 'Grand Canyon Helicopter Tours',
+    sub: 'The LINQ Promenade • tour desk',
+    greeting: 'Forty-five minutes to the rim. Does he need a seat of his own?',
+    bye: 'See you above the clouds',
+    items: [
+      item('gct-photo', 'Souvenirs', 'Photo by the Helicopter', 'The hair is from the rotor. Collectible.', 25, { collect: true }),
+      item('gct-rock', 'Souvenirs', 'A Small Red Rock', 'They said not to take one. It is from the parking lot. Collectible.', 8, { collect: true }),
+      item('gct-poster', 'Souvenirs', 'Canyon Poster', 'The whole canyon, folded in four. Collectible.', 12, { collect: true }),
+      food('gct-toast', 'Rim-Side Snack Box', 'Cheese, crackers, a tiny sausage. Tips ×1.2 for 2 min.', 14, 1.2, 1, 120, '🧀'),
+    ],
+  },
   'wahlburgers': {
     title: 'Wahlburgers',
     sub: 'Grand Bazaar Shops • burgers, tots, a full bar',

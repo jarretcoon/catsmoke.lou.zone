@@ -32,6 +32,9 @@ test('N3 a place that sells something Lou can use has a door; a law office has n
   assert.equal(kinds({ name: 'Tacos El Gordo', amenity: 'fast_food' }), 'taco');
   assert.equal(kinds({ name: "Denny's", amenity: 'restaurant' }), 'diner');
   assert.equal(kinds({ name: 'The Griffin', amenity: 'bar' }), 'bar');
+  assert.equal(kinds({ name: 'Fun City Motel', tourism: 'motel' }), 'motel');
+  assert.equal(kinds({ name: 'Little White Chapel' }), 'chapel');
+  assert.equal(kinds({ name: 'Aria Resort & Casino', tourism: 'hotel' }), null, 'the big casinos have insides of their own');
   assert.equal(kinds({ name: 'Nicholas M. Bui Law Firm', office: 'lawyer' }), null);
   assert.equal(kinds({ name: "Pop's Automotive", shop: 'car_repair' }), null);
   assert.equal(nameSigns(area({ name: '7-Eleven', shop: 'convenience' }), look, ring, street(-9), false).filter((s) => s.kind === 'door').length, 0, 'a shop that has a door already gets no second one');
