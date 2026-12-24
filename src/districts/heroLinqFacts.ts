@@ -5,13 +5,15 @@ export const TOP_M = 167.6;
 export const RADIUS_M = 79.2;
 export const CABINS = 28;
 export const HUB_Y = TOP_M - RADIUS_M;
+/** The wheel's centre, world metres: the middle of its axle on the map (way/402543930), beside LINQ Lane and not over it. */
+export const WHEEL_AT: readonly [number, number] = [407.3, -309.1];
 /**
- * Where its legs stand, metres from the wheel's centre (x across the wheel, z along it): four that lean in to the hub on a narrow base, and one long
- * brace out to the east that keeps it from rocking sideways (American Bridge, the builder: "four support legs, and one braced leg"; the engineers' own
- * case study has the brace founded across the road; TRC gives it 315 ft). The feet used to stand 30 m out, one of them in the street south of the wheel.
+ * Where its legs stand, metres from the wheel's centre (x across the wheel, z along it): four, near upright across the wheel, that lean in to the hub on
+ * a narrow base and go down through the boarding platform; and one brace from the top of the east pair to a foot across the street, 330 ft at 52 degrees
+ * (Engineering News-Record), that keeps it from rocking sideways. Between the hall and the street there is room for no more than this.
  */
-export const LEG = { x: 19, z: 21, hub: 12.5 } as const;
-export const BRACE_X = 53;
+export const LEG = { x: 9, z: 21, hub: 10.5 } as const;
+export const BRACE = { x: 70, y: 81 } as const;
 
 /** The OpenStreetMap outlines heroLinq builds (heroIds.ts claims them). */
 export const TOWER_ID = 'way/115773426';

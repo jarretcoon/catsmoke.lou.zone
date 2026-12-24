@@ -123,7 +123,7 @@ export const FLY = { x0: 4.6, x1: 32.4, z0: -303, z1: -290.9, deck: 33.4, roof: 
 
 /** Where people stroll here [x, z, ...], clear of the patios, planters and lamps: the whole way from the Strip to the wheel, and rounds of the square and the fountain. The Strip's own crowd walks them (stripRoads). */
 export const PROMENADE_ROUNDS: readonly { points: readonly number[]; width: number; density: number }[] = [
-  { points: [15, -284.7, 106, -284.7, 108, -299.4, 208, -299.5, 222, -302, 283, -302, 300, -301.3, 350, -301.3, 350.3, -310.4, 356.5, -310.4, 356.5, -317.4, 364.4, -317.4, 366.2, -319, 404, -319], width: 1.9, density: 15 },
+  { points: [15, -284.7, 106, -284.7, 108, -299.4, 208, -299.5, 222, -302, 283, -302, 300, -301.3, 350, -301.3, 350.3, -310.4, 356.5, -310.4, 356.5, -317.4, 364.4, -317.4, 366.2, -319, 386, -319], width: 1.9, density: 15 },
   { points: [199, -298.6, 223.6, -298.6, 223.6, -288.2, 199, -288.2, 199, -298.6], width: 1.4, density: 14 },
   { points: [225, -286.8, 247.2, -286.8, 247.2, -301.6, 225, -301.6, 225, -286.8], width: 1.2, density: 14 },
 ];
