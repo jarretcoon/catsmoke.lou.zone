@@ -4,6 +4,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { mesh } from './heroLuxorKit.ts';
 import { ORIGIN } from './heroExcaliburPlan.ts';
 import type { Ring } from './heroExcaliburPlan.ts';
+import { noteRoof } from './roofTops.ts';
 
 /** A mapped outline in the district's own numbers, turned so that walls raised on it face outward. */
 export function local(ring: Ring): THREE.Vector2[] {
@@ -62,7 +63,7 @@ export function lid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  mesh(b, g, m);
+  noteRoof(b, list.map((p) => [p.x, p.y] as const), y, mesh(b, g, m));
 }
 
 /** Battlements along the top of an outline: a tooth every `step` metres. */

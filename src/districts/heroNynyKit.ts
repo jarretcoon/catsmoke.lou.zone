@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { noteRoof } from './roofTops.ts';
 
 export type Pt = readonly [number, number];
 export type RGB = readonly [number, number, number];
@@ -545,7 +546,9 @@ export function roof(b: DistrictBuilder, ring: ReadonlyArray<Pt>, y: number, m: 
   const g = new THREE.ShapeGeometry(shape);
   g.rotateX(-Math.PI / 2);
   g.translate(0, y, 0);
-  b.add(new THREE.Mesh(g, m));
+  const top = new THREE.Mesh(g, m);
+  b.add(top);
+  noteRoof(b, ring, y, top, hole);
 }
 
 /** Many copies of simple shapes merged into one mesh (bulbs, ties, crown windows). */
