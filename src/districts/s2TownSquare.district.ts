@@ -10,6 +10,7 @@
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
 import { offLanes, steerSteps } from '../world/resortFronts.ts';
 import * as THREE from 'three';
+import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -132,7 +133,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
       return withoutPolesIn(d2, { x0: at[0] - cx - 0.05, x1: at[0] - cx + 0.05, z0: at[2] - cz - 0.05, z1: at[2] - cz + 0.05 }, { x: cx, z: cz });
     }, moved);
     yield 'roads';
-    const kit = createRoadKit(b.res);
+    const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
     for (const m of roadMeshes(roads, kit, b.res)) {
       m.userData.road = true; // laneOpenings.ts leaves the road itself alone
       b.add(m);
@@ -183,9 +184,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   shops.anisotropy = 8;
   const shopFront = b.res.material(new THREE.MeshStandardMaterial({ map: shops, emissive: 0xffffff, emissiveMap: shops, emissiveIntensity: 0.12, roughness: 0.25, metalness: 0.1 }));
   b.nightGlow(shopFront, 0.12, 0.5);
-  const mats = { glowing: kitMats.glowing, forKey: (key: string) => (key === 'shopglass' ? shopGlass : key === 'shopfront' ? shopFront : kitMats.forKey(key)) };
+  const mats = { glowing: kitMats.glowing, lamps: kitMats.lamps, forKey: (key: string) => (key === 'shopglass' ? shopGlass : key === 'shopfront' ? shopFront : kitMats.forKey(key)) };
   for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'frontage meshes';
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
   yield 'frontage colliders';

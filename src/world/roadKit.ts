@@ -18,6 +18,7 @@ import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { signalState, STAGES, type Stage } from './signalTime.ts';
 import { addGroundDetail } from './groundDetail.ts';
+import { lampLit } from './groundGlow.ts';
 import { CYCLE_M, grain, halfCover, LAYER_M, layerFor, LINE_W, roadStack } from './roadStack.ts';
 import type { Line } from './roadStack.ts';
 
@@ -96,6 +97,8 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
 
 /** What the mesh of all of a district's lanes is called, here and in the kit. */
 const ROAD = 'road';
+/** The ground the lamps shine on at night (groundGlow.ts). */
+const LIT: ReadonlySet<string> = new Set([ROAD, 'shoulder', 'corner', 'sidewalk', 'curb', 'median']);
 
 /** The generator's materials that are the ground itself: the lanes, what borders them, a deck's top. */
 const GROUND = /^(road|shoulder|sidewalk|median|deck|ballast)(\/|$)/;
@@ -160,7 +163,7 @@ function picture(res: ResourceScope, name: string, w: number, h: number, paint: 
 }
 
 /** A kit that makes every material through the district's resource scope, so unload frees them. The pictures are shared by all districts. */
-export function createRoadKit(res: ResourceScope): RoadKit {
+export function createRoadKit(res: ResourceScope, glow?: (m: THREE.MeshStandardMaterial) => void): RoadKit {
   const made = new Map<string, THREE.Material>();
   return {
     material(name) {
@@ -187,6 +190,7 @@ export function createRoadKit(res: ResourceScope): RoadKit {
         const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
         m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });
       }
+      if (glow && LIT.has(name) && m instanceof THREE.MeshStandardMaterial) glow(lampLit(m, name === ROAD ? FLAT.shoulder.color : undefined));
       res.material(m);
       made.set(name, m);
       return m;

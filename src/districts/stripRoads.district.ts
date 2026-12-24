@@ -4,6 +4,7 @@
 //
 // `?district=stripRoads` registers S1 as well, so the drive up the Boulevard from the Welcome sign has road all the way.
 import * as THREE from 'three';
+import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -153,7 +154,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
   yield 'roads';
 
-  const kit = createRoadKit(b.res);
+  const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
   const drawn = yield* clipSteps(roads);
   yield 'road clip';
   // stripStreet draws the lamps
