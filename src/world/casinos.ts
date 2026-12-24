@@ -37,6 +37,8 @@ export interface CasinoSpec {
   /** It stands inside a true-size building (src/districts/inside*.district.ts): no marquee canopy over its doors, no signs to a lobby or pool that are not there. */
   indoors?: boolean;
   carpet: [string, string, string?];
+  /** A carpet of its own instead of the lattice in those three colors: its picture (one tile), and how many metres that tile covers. */
+  carpetMap?: { map: THREE.Texture; metres: number };
   wall: number;
   ceiling: number;
   ceilingGlow?: number;
@@ -87,8 +89,9 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   const cx = (s.minX + s.maxX) / 2;
   const cz = (s.minZ + s.maxZ) / 2;
 
-  const carpet = new THREE.MeshStandardMaterial({ map: makeCarpetTexture(s.carpet[0], s.carpet[1], s.carpet[2]), roughness: 0.9 });
-  carpet.map!.repeat.set(w / 3.2, d / 3.2);
+  const carpet = new THREE.MeshStandardMaterial({ map: s.carpetMap?.map ?? makeCarpetTexture(s.carpet[0], s.carpet[1], s.carpet[2]), roughness: 0.9 });
+  const tile = s.carpetMap?.metres ?? 3.2;
+  carpet.map!.repeat.set(w / tile, d / tile);
   b.floor(cx, cz, w, d, carpet, 0.03);
 
   const wallMat = mat(s.wall, 0.75);

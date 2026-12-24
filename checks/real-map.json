@@ -1600,10 +1600,10 @@
       "vertices": 6943
     },
     "inside-paris": {
-      "shops": 4,
-      "games": 39,
+      "shops": 5,
+      "games": 49,
       "seats": 0,
-      "stools": 101,
+      "stools": 137,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 2,
@@ -1612,9 +1612,9 @@
       "performers": 0,
       "guards": 1,
       "props": 0,
-      "usable": 255,
+      "usable": 336,
       "dead": 0,
-      "vertices": 63886
+      "vertices": 239851
     },
     "inside-park-mgm": {
       "shops": 11,
