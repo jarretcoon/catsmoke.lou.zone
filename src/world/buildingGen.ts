@@ -11,6 +11,8 @@ import { ShapeUtils, Vector2 } from 'three';
 import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
+import { addHouse, addTrim } from './buildingTrim.ts';
+import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
 export interface AreaPoly {
@@ -88,9 +90,18 @@ export interface Look {
 }
 
 // Wall colours measured on the Henderson and Las Vegas photos (RANK-C-ARCHETYPES.md): sand, tan, cream and brown stucco.
-const STUCCO = [0xdcc9ac, 0xcfb89d, 0xd4c8b4, 0xc5bcac];
+// Then the painted ones that stand between them on every side street: peach, terracotta, brown, sage, grey, off-white, mustard, dusty rose.
+const STUCCO = [0xdcc9ac, 0xcfb89d, 0xd4c8b4, 0xc5bcac, 0xe6dcc8, 0xd2a27c, 0xb98a68, 0x9c8066, 0xa9a88f, 0xb4b2ab, 0xece6da, 0xd6ba82, 0xc79a88];
 const ROOFS = [0xc9c3b6, 0xbdb7aa, 0xd2cdc2]; // flat membrane, white-tan to weathered grey-tan
-const PANEL = [0xd6cdb9, 0xcdbfa4, 0xd9d6cf];
+/** Clay and concrete roof tile, on the houses. */
+const TILES = [0x8e5238, 0x744a35, 0x7e6450, 0x96694c, 0x64554a, 0x978370];
+const HOME = new Set(['yes', 'house', 'detached', 'residential', 'semidetached_house', 'bungalow']);
+const PUBLIC_TAGS = ['name', 'shop', 'amenity', 'tourism', 'office', 'leisure', 'man_made', 'building:part'];
+/** The map says 'yes' of most houses: a small plain outline with nothing else known of it, away from the Boulevard, is a home. */
+export function isHome(a: Area, area: number, elong: number): boolean {
+  return HOME.has(a.cls) && area >= 70 && area < 420 && elong < 3.4 && !PUBLIC_TAGS.some((k) => a.tags[k] !== undefined) && nearestBoulevard(...centroid(a.polys[0].o)).d > 170;
+}
+const PANEL = [0xd6cdb9, 0xcdbfa4, 0xd9d6cf, 0xb7b9b8, 0xc4a98a, 0xe4e1d8];
 
 export const num = (s: string | undefined): number | null => {
   if (s === undefined) return null;
@@ -219,6 +230,8 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
     ...o,
   });
   const b = a.cls;
+  if (isHome(a, area, elong))
+    return mk('house', 'stucco', 3.05, { lit: 0.3, gear: 0, gable: true, roof: pick(TILES), ...(lv !== null && lv > 1 ? {} : { height: tagH ?? 3.05 }) });
   if (b === 'roof' || b === 'carport' || b === 'canopy') {
     const fuel = /chevron|shell|arco|fuel|gas|76|valero/.test(name) || t.amenity === 'fuel';
     return mk(fuel ? 'fuel-canopy' : 'canopy', 'panel', fuel ? 5.2 : 3.2, { canopy: true, lit: 1, gear: 0, wall: 0xcfcfcf, roof: fuel ? 0xe8e8e8 : 0xbdb7aa });
@@ -357,16 +370,17 @@ export interface BuildingStats {
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
  * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
  */
-export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false): [number, number][] {
+export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false, busy: (x: number, z: number) => boolean = () => false): [number, number][] {
   const postPoints: [number, number][] = [];
+  const trims = rng(hash32(`${a.id}/trim`)); // a stream of its own: the rest of the building stays as it was
   const col = lin(look.wall);
   const roofCol = lin(look.roof);
   const gearCol = lin(0x8d8d8d);
   const steelCol = lin(0x4a4d52);
   for (const [pi, poly] of a.polys.entries()) {
     // a gabled hallmark (the chapel) is its first ring only: the other rings of the same relation are the plain stucco buildings round it
-    const gableHere = look.gable && pi === 0;
-    const annex = look.gable && pi > 0;
+    const gableHere = look.gable && (pi === 0 || look.name === 'house');
+    const annex = look.gable && pi > 0 && look.name !== 'house';
     const o = clean(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (o.length < 3) continue;
     const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
@@ -414,6 +428,8 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     addWalls(w, o, 0, top, wallCol, tile, uOff);
     for (const h of holes) addWalls(w, h, 0, top, wallCol, tile, uOff);
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
+    if (look.name === 'house') addHouse(parts, o, H, look, trims);
+    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
     if (n > 0) {
@@ -505,7 +521,7 @@ export interface GroundLook {
   layer: Layer;
   color: number;
   /** 'asphalt' paints the stalls (UV along the lot's long side, metres). */
-  textured?: 'asphalt';
+  textured?: 'asphalt' | 'gravel';
 }
 
 /** What a ground area looks like; null = not drawn (`part` and `building` are the buildings'). */
@@ -528,11 +544,11 @@ export function groundLook(a: Area): GroundLook | null {
       if (a.tags.amenity === 'festival_grounds') return { layer: 1, color: 0x4b4a48 };
       return { layer: 1, color: 0x7a9a55 };
     case 'sand':
-      return { layer: 1, color: 0xd9c59d };
+      return { layer: 1, color: 0xd2bc92, textured: 'gravel' };
     case 'scrub':
-      return { layer: 1, color: 0xa39368 };
+      return { layer: 1, color: 0x968560, textured: 'gravel' };
     case 'dirt':
-      return { layer: 1, color: 0xb59a74 };
+      return { layer: 1, color: 0xad916c, textured: 'gravel' };
     case 'pitch':
       return { layer: 2, color: 0x6fa24f };
     case 'water':
@@ -551,7 +567,11 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     if (o.length < 3) continue;
     const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     let uvOf: (x: number, z: number) => [number, number] = () => [0, 0];
-    if (g.textured) {
+    if (g.textured === 'gravel') {
+      // in step with the squares round it, and in small numbers wherever the district stands
+      const [ox, oz] = origin.map((v) => ((v % GRAVEL_REPEAT_M) + GRAVEL_REPEAT_M) % GRAVEL_REPEAT_M);
+      uvOf = (x, z) => [(x + ox) / GRAVEL_REPEAT_M, (z + oz) / GRAVEL_REPEAT_M];
+    } else if (g.textured) {
       // along the lot's longest edge: stall rows follow the aisles a real lot has along its long side
       let best = 0;
       let ang = 0;
@@ -571,6 +591,9 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     addFlat(part(parts, key), o, holes, y, col, uvOf);
   }
 }
+
+/** One repeat of the picture of stones on bare ground (stripGround.ts). */
+export const GRAVEL_REPEAT_M = 8;
 
 /** One repeat of the asphalt picture: two stalls (2.7 m each) wide, one double row with its aisle (5.5 + 7 + 5.5 m) deep. */
 export const PARKING_TILE: [number, number] = [5.4, 18];

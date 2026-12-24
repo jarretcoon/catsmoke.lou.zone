@@ -3,14 +3,15 @@
 // placing comes from a hash of its own position, never from Math.random.
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
+import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
 import { addDesertPlant } from './desertPlants.ts';
+import { addGroundDetail } from './groundDetail.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
 export const APRON_TILE_M = 12;
-export const GRAVEL_TILE_M = 8;
+export const GRAVEL_TILE_M = GRAVEL_REPEAT_M;
 export const DECK_TILE_M = 24;
 
 /** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
@@ -135,8 +136,8 @@ const GRAVEL_STONES: Picture = {
   name: 'gravel',
   size: 256,
   pixel: (x, y, n) => {
-    const stone = (rand(`stone ${x >> 2},${y >> 2}`) - 0.5) * 56;
-    const v = 222 + stone + n * 34;
+    const at = (cell: number): number => noise(`stones ${cell}`, x / cell, y / cell, 256 / cell) - 0.5; // (round: squares of one shade read as tiles)
+    const v = 222 + at(4) * 52 + at(16) * 26 + n * 30;
     return [v, v, v];
   },
 };
@@ -162,6 +163,13 @@ export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
 }
 
 /** A ground-cover material: painter's order (it writes no depth), one unit nearer than the floor under it. */
+/** Stones on bare ground, nearly white (a colour goes over it): `over` is the size in metres of the plane it covers, when its corners run from 0 to 1. */
+export function gravelTexture(res: ResourceScope, over?: readonly [number, number]): THREE.CanvasTexture {
+  const t = picture(res, GRAVEL_STONES);
+  if (over) t.repeat.set(over[0] / GRAVEL_TILE_M, over[1] / GRAVEL_TILE_M);
+  return t;
+}
+
 function cover(res: ResourceScope, map: THREE.Texture): THREE.MeshStandardMaterial {
   return res.material(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
 }
@@ -235,7 +243,9 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   return spots;
 }
 
-const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, deck: 0xfff0d6 };
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6 };
+/** How far a house's yard reaches from its walls. */
+const YARD_M = 6;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
 const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
@@ -261,7 +271,14 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       for (const poly of a.polys) {
         const size = polyArea(poly);
         if (size < 60) continue;
-        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : 4.5, y, GRAVEL.apron);
+        const home = isHome(a, size, elongation(poly.o));
+        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : home ? 1.1 : 4.5, y, GRAVEL.apron);
+        // a house has a path round it and then a yard of stones, with a few plants
+        if (home) for (const [x, z] of addBorder(flat, 'bed', local(poly.o, origin), YARD_M, y, GRAVEL.yard, 10)) {
+          if (++planted % 24 === 0) yield 'plants round the lots';
+          const wx = x + origin[0], wz = z + origin[1], seed = hash32(`yard@${Math.round(wx)},${Math.round(wz)}`), r = 0.36 + ((seed >>> 4) % 40) / 100;
+          if (seed % 3 === 0 && !taken(wx, wz) && open(wx, wz, r)) addDesertPlant(parts, 'paint', x, y, z, r, seed);
+        }
       }
     } else if (a.k === 'water') {
       const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
@@ -286,7 +303,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     }
   }
   yield 'plants round the lots';
-  const gravel = cover(res, picture(res, GRAVEL_STONES));
+  const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const meshes = [
     flatMesh(flat, 'apron', res, cover(res, picture(res, APRON)), APRON_TILE_M, origin, 1.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),

@@ -76,7 +76,7 @@ test('L3 the fix works from the same road tiles and S1 districts the traffic doe
 });
 
 /** Every district that builds something on the true-size map: the Strip's tiles, Town Square, the planting and every landmark file. */
-const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planting', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
+const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planting', 'bareLots', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
 /** The road tiles stand their own lamps and signals by the post's middle, 1.4 m from a lane's (stripRoads.district.ts), so a post's side may come to 1 m. */
 const ROAD_POSTS = 1;
 const roads = (id) => id.startsWith('strip-roads-');
