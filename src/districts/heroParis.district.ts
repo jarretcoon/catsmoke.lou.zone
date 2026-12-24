@@ -78,7 +78,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
-    estimate: { vertices: 150000, geometryMB: 6, canvasMB: 10 },
+    estimate: { vertices: 150000, geometryMB: 6, canvasMB: 13 },
     build: (b) => build(b),
   });
   return [ID];

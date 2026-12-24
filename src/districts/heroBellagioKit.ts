@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ORIGIN } from './heroBellagioPlan.ts';
 import type { Ring } from './heroBellagioPlan.ts';
+import { noteRoof } from './roofTops.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -115,7 +116,7 @@ export function lid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  mesh(b, g, m);
+  noteRoof(b, list.map((p) => [p.x, p.y] as const), y, mesh(b, g, m));
 }
 
 /** Solid boxes filling an outline on a grid of `cell` metres, neighbouring cells merged: the cat cannot walk into it. */

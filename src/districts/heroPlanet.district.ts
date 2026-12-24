@@ -10,6 +10,7 @@ import { DOORS, isFront } from './heroPlanetBend.ts';
 import { harmon, stripFront } from './heroPlanetFront.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
+import { poolDeck } from './heroPlanetPool.ts';
 import { GARAGE, MALL, ORIGIN, ROADS, SITE, THEATRE, TOWER, WING_NORTH, WING_SOUTH } from './heroPlanetPlan.ts';
 import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, roofFloor, screen, windows } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
@@ -36,7 +37,7 @@ function frontAt(wz: number): number {
   return best;
 }
 
-function* mall(b: DistrictBuilder): Generator<string> {
+function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   const shops = windows(b, { wall: '#c7ad85', night: '#8a6638', glass: '#414855', room: '#ffd9a0', cols: 3, rows: 4, w: 0.6, h: 0.55, band: 'rgba(90,70,45,0.45)' }, 0.8, 0.45);
   const roof = std(b, { color: 0x8c877d, roughness: 0.95 });
   const trim = lit(b, { color: 0xd9cdb4, emissive: 0x9a7a48, roughness: 0.8 }, 0, 0.5);
@@ -50,14 +51,7 @@ function* mall(b: DistrictBuilder): Generator<string> {
   roofFloor(b, MALL, ORIGIN, MALL_H);
   yield 'planet mall';
 
-  // the two pools and their cabanas on the mall's roof
-  const water = std(b, { color: 0x2ea6c9, roughness: 0.15, metalness: 0.2 });
-  const cloth = std(b, { color: 0xf1ede4, roughness: 0.9 });
-  for (const [x0, x1, z0, z1] of [[36, 60, 482, 500], [36, 60, 570, 588]]) {
-    slab(b, x(x0), x(x1), MALL_H + 0.05, MALL_H + 0.3, z(z0), z(z1), water);
-    b.waterZones.push({ name: 'Planet Hollywood rooftop pool', minX: x0, maxX: x1, minZ: z0, maxZ: z1, y: MALL_H + 0.3 });
-    for (let wx = x0; wx <= x1; wx += 8) slab(b, x(wx), x(wx + 3), MALL_H, MALL_H + 3, z(z1 + 2), z(z1 + 5), cloth);
-  }
+  yield* poolDeck(b, glow, MALL_H, x, z);
 
   // palms along the sidewalk in front
   const mg = new Merger();
@@ -165,12 +159,31 @@ function* tower(b: DistrictBuilder, glow: Glow): Generator<string> {
 }
 
 function* back(b: DistrictBuilder, glow: Glow): Generator<string> {
-  const stone = lit(b, { color: 0xc9bb9c, emissive: 0x7a5c34, roughness: 0.9 }, 0, 0.4);
+  // PH Live's walls: precast panels with a rib between, darker towards the roof they stand on
+  const precast = (dark: boolean) => picture(b, 128, 256, (g) => {
+    g.fillStyle = dark ? '#6b5233' : '#c4b595';
+    g.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = 'rgba(70,56,36,0.45)';
+      g.fillRect(i * 32, 0, 2, 256);
+      g.fillStyle = 'rgba(255,248,230,0.25)';
+      g.fillRect(i * 32 + 2, 0, 2, 256);
+    }
+    g.fillStyle = 'rgba(70,56,36,0.4)';
+    for (const at of [0, 128]) g.fillRect(0, at, 128, 3);
+    const shade = g.createLinearGradient(0, 0, 0, 256);
+    shade.addColorStop(0, 'rgba(50,40,26,0)');
+    shade.addColorStop(1, 'rgba(50,40,26,0.4)');
+    g.fillStyle = shade;
+    g.fillRect(0, 0, 128, 256);
+  });
+  const stone = lit(b, { map: precast(false), emissive: 0xffffff, emissiveMap: precast(true), roughness: 0.9 }, 0, 0.55);
   const roof = std(b, { color: 0x8c877d, roughness: 0.95 });
   const decks = windows(b, { wall: '#bdb4a3', night: '#4a4436', glass: '#262624', room: '#8f8a70', cols: 1, rows: 1, w: 1, h: 0.45 }, 0.8, 1);
   // PH Live's fly tower stands up out of the mall
-  openWalls(b, THEATRE, ORIGIN, MALL_H, 31, stone, 8, 5);
-  lid(b, local(THEATRE, ORIGIN), 31, roof);
+  openWalls(b, THEATRE, ORIGIN, MALL_H, 31, stone, 8, 11);
+  openWalls(b, THEATRE, ORIGIN, 31, 32, std(b, { color: 0xe2d6bc, roughness: 0.8, side: THREE.DoubleSide }), 8, 1);
+  lid(b, local(THEATRE, ORIGIN), 31, std(b, { color: 0xb9b2a4, roughness: 0.95 }));
   openWalls(b, GARAGE, ORIGIN, 0, 30, decks, 8, 3, ROADS);
   lid(b, local(GARAGE, ORIGIN), 30, roof);
   clearSolid(b, GARAGE, ORIGIN, 0, 30, ROADS);
@@ -188,7 +201,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: SITE,
     seenFrom: 400,
     paving: 0xa89e8c,
-    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 42 },
+    estimate: { vertices: 120000, geometryMB: 5, canvasMB: 51 },
     pieces: [mall, stripFront, harmon, tower, back],
   });
 }

@@ -103,6 +103,8 @@ export const viewer = {
   sun: new THREE.Vector3(0, 1, 0),
   cat: new THREE.Vector3(),
   zone: '',
+  /** He is in a room: by the name of the zone (INDOOR_ZONE), or on the true-size map because he stands in one (gameplay/openings.ts). */
+  indoors: false,
   /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */
   catVel: new THREE.Vector3(),
   /** A moving stair under him: what it adds to his speed (m/s); its district sets it every frame. */

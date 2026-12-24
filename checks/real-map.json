@@ -189,9 +189,9 @@
       "vertices": 0
     },
     "hero-planet": {
-      "shops": 14,
+      "shops": 15,
       "games": 0,
-      "seats": 0,
+      "seats": 33,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -1070,7 +1070,7 @@
       "props": 0,
       "usable": 3,
       "dead": 0,
-      "vertices": 32384
+      "vertices": 95066
     },
     "inside-aria": {
       "shops": 11,
@@ -1087,7 +1087,7 @@
       "props": 0,
       "usable": 112,
       "dead": 0,
-      "vertices": 81026
+      "vertices": 84266
     },
     "inside-bellagio": {
       "shops": 5,
@@ -1104,7 +1104,7 @@
       "props": 0,
       "usable": 243,
       "dead": 0,
-      "vertices": 216807
+      "vertices": 219255
     },
     "inside-binions": {
       "shops": 0,
@@ -1121,7 +1121,7 @@
       "props": 0,
       "usable": 103,
       "dead": 0,
-      "vertices": 35317
+      "vertices": 36997
     },
     "inside-brooklyn-bowl": {
       "shops": 1,
@@ -1155,7 +1155,7 @@
       "props": 0,
       "usable": 368,
       "dead": 0,
-      "vertices": 102260
+      "vertices": 105476
     },
     "inside-casino-royale": {
       "shops": 6,
@@ -1172,7 +1172,7 @@
       "props": 0,
       "usable": 100,
       "dead": 0,
-      "vertices": 75866
+      "vertices": 77930
     },
     "inside-category10": {
       "shops": 2,
@@ -1206,7 +1206,7 @@
       "props": 0,
       "usable": 216,
       "dead": 0,
-      "vertices": 186275
+      "vertices": 186947
     },
     "inside-cosmo": {
       "shops": 7,
@@ -1223,7 +1223,7 @@
       "props": 0,
       "usable": 78,
       "dead": 0,
-      "vertices": 107250
+      "vertices": 110010
     },
     "inside-encore": {
       "shops": 7,
@@ -1240,7 +1240,7 @@
       "props": 0,
       "usable": 221,
       "dead": 0,
-      "vertices": 84544
+      "vertices": 86704
     },
     "inside-excalibur": {
       "shops": 4,
@@ -1257,7 +1257,7 @@
       "props": 0,
       "usable": 176,
       "dead": 0,
-      "vertices": 59101
+      "vertices": 59437
     },
     "inside-fashion": {
       "shops": 62,
@@ -1291,7 +1291,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 77572
+      "vertices": 80308
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1325,7 +1325,7 @@
       "props": 0,
       "usable": 91,
       "dead": 0,
-      "vertices": 121476
+      "vertices": 123852
     },
     "inside-forum-shops": {
       "shops": 28,
@@ -1359,7 +1359,7 @@
       "props": 0,
       "usable": 100,
       "dead": 0,
-      "vertices": 43714
+      "vertices": 45874
     },
     "inside-grand-bazaar": {
       "shops": 9,
@@ -1393,7 +1393,7 @@
       "props": 0,
       "usable": 34,
       "dead": 0,
-      "vertices": 53521
+      "vertices": 55249
     },
     "inside-hm-blvd": {
       "shops": 1,
@@ -1427,7 +1427,7 @@
       "props": 0,
       "usable": 261,
       "dead": 0,
-      "vertices": 58644
+      "vertices": 61092
     },
     "inside-howya-blvd": {
       "shops": 1,
@@ -1529,7 +1529,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 48834
+      "vertices": 50298
     },
     "inside-lululemon-blvd": {
       "shops": 1,
@@ -1563,7 +1563,7 @@
       "props": 0,
       "usable": 1069,
       "dead": 0,
-      "vertices": 569279
+      "vertices": 574079
     },
     "inside-mandalay": {
       "shops": 16,
@@ -1580,7 +1580,7 @@
       "props": 0,
       "usable": 214,
       "dead": 0,
-      "vertices": 176657
+      "vertices": 179297
     },
     "inside-mgm": {
       "shops": 8,
@@ -1597,7 +1597,7 @@
       "props": 0,
       "usable": 178,
       "dead": 0,
-      "vertices": 137995
+      "vertices": 141475
     },
     "inside-miracle-mile-shops": {
       "shops": 11,
@@ -1648,7 +1648,7 @@
       "props": 0,
       "usable": 60,
       "dead": 0,
-      "vertices": 90846
+      "vertices": 93294
     },
     "inside-palazzo": {
       "shops": 7,
@@ -1665,7 +1665,7 @@
       "props": 0,
       "usable": 145,
       "dead": 0,
-      "vertices": 104036
+      "vertices": 105908
     },
     "inside-pandora-blvd": {
       "shops": 1,
@@ -1699,7 +1699,7 @@
       "props": 0,
       "usable": 336,
       "dead": 0,
-      "vertices": 239851
+      "vertices": 240187
     },
     "inside-park-mgm": {
       "shops": 11,
@@ -1716,7 +1716,7 @@
       "props": 0,
       "usable": 40,
       "dead": 0,
-      "vertices": 43221
+      "vertices": 44709
     },
     "inside-peppermill": {
       "shops": 2,
@@ -1750,7 +1750,7 @@
       "props": 0,
       "usable": 75,
       "dead": 0,
-      "vertices": 68283
+      "vertices": 70443
     },
     "inside-puma-blvd": {
       "shops": 1,
@@ -1784,7 +1784,7 @@
       "props": 0,
       "usable": 150,
       "dead": 0,
-      "vertices": 99543
+      "vertices": 103455
     },
     "inside-sahara": {
       "shops": 7,
@@ -1801,7 +1801,7 @@
       "props": 0,
       "usable": 177,
       "dead": 0,
-      "vertices": 107967
+      "vertices": 110607
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -1835,7 +1835,7 @@
       "props": 0,
       "usable": 62,
       "dead": 0,
-      "vertices": 20205
+      "vertices": 21213
     },
     "inside-sphere": {
       "shops": 16,
@@ -1869,7 +1869,7 @@
       "props": 0,
       "usable": 147,
       "dead": 0,
-      "vertices": 125650
+      "vertices": 128290
     },
     "inside-ti": {
       "shops": 5,
@@ -1886,7 +1886,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 88142
+      "vertices": 89150
     },
     "inside-vanderpump": {
       "shops": 6,
@@ -1903,7 +1903,7 @@
       "props": 0,
       "usable": 107,
       "dead": 0,
-      "vertices": 83418
+      "vertices": 85914
     },
     "inside-venetian": {
       "shops": 33,
@@ -1920,7 +1920,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 122669
+      "vertices": 123485
     },
     "inside-via-bellagio": {
       "shops": 22,
@@ -1971,7 +1971,7 @@
       "props": 0,
       "usable": 240,
       "dead": 0,
-      "vertices": 127706
+      "vertices": 130730
     },
     "inside-wynn-lake": {
       "shops": 1,

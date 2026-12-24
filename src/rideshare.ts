@@ -3,7 +3,6 @@ import { SoundFX } from './audio';
 import { bakeGroup } from './meshBake';
 import type { Rideable, RideView } from './rides';
 import type { VegasWorldContext } from './vegasWorld';
-import { INDOOR_ZONE } from './world/builder';
 import { RIDESHARE_SPOTS, spotSign, WAYMO_UPSTREAM, type RideshareSpot } from './world/rideshareSpots';
 import { crosswalkPhase, CROSSWALKS, flamingoPhase, STRIP, tropicanaPhase, type TrafficCar } from './world/strip';
 import { buildRideshareCar, buildZoox, type RideBrand, type RideModel } from './world/vehicles';
@@ -582,7 +581,7 @@ export function installRideshare(h: RideshareHooks): RideshareApi {
       cancel('Switched rides');
     }
     const p = lou();
-    if (INDOOR_ZONE.test(world.getZoneName(p.x, p.z))) {
+    if (world.isIndoors(p)) {
       emit(service, 'unavailable', undefined, 'No roads in here — head outside');
       return 'No cars come in here. Head outside to the street.';
     }

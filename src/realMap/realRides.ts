@@ -8,7 +8,6 @@ import type { Rideable, RideView } from '../rides';
 import type { RideService as AppService, RideshareApi, RideshareHooks } from '../rideshare';
 import { uberFare } from '../travel';
 import { RIDE_PLACES } from './ridePlaces.ts';
-import { INDOOR_ZONE } from '../world/builder';
 import { ABOVE_POOLS } from '../world/drawOrder.ts';
 import { car as buildCar } from '../world/props';
 import type { TrafficCar } from '../world/strip';
@@ -169,7 +168,7 @@ export function installRealRides(h: RideshareHooks, drivers: readonly RideDriver
     }
     const desk = trafficCalls.hire;
     if (!desk) return emit(service, 'unavailable', undefined, `No ${name}s about right now`);
-    if (INDOOR_ZONE.test(world.getZoneName(lou.x, lou.z))) return emit(service, 'unavailable', undefined, 'No roads in here. Head outside');
+    if (world.isIndoors(lou)) return emit(service, 'unavailable', undefined, 'No roads in here. Head outside');
     if (lou.y > 5) return emit(service, 'unavailable', undefined, 'Head down to the street');
     const free = FLEET.map((f, i) => (f.service === service && !world.trafficVehicles.includes(built.get(String(i))?.tc as TrafficCar) ? i : -1)).filter((i) => i >= 0);
     if (!free.length) return emit(service, 'unavailable', undefined, `No ${name}s free right now`);

@@ -488,20 +488,33 @@ function slotBodyGeo(style: SlotStyle, seat: number): THREE.BufferGeometry {
   let g = bodyGeos.get(key);
   if (g) return g;
   const b = new Geo();
-  const black = 0x0e0f14;
-  const deck = 0x24262e;
+  const shell = 0x2b2e39;
+  const panel = 0x414656;
+  const slat = 0x14151a;
+  const deck = 0x31343f;
   const chrome = 0x9aa0aa;
-  b.box(0x15161c, 0, 0.31, -0.02, 0.86, 0.62, 0.62);
+  b.box(0x252832, 0, 0.31, -0.02, 0.86, 0.62, 0.62);
+  // what the next row looks at: a service door with its lock below, a panel with air slots above, and a line of the machine's colour down each side
+  b.box(panel, 0, 0.31, -0.334, 0.7, 0.46, 0.012);
+  b.box(chrome, 0.27, 0.31, -0.344, 0.04, 0.05, 0.012);
+  const [mid, tall, depth] = style === 'video' ? [1.4, 1.3, -0.17] : [1.25, 1, -0.14];
+  b.box(panel, 0, mid, depth - 0.204, 0.7, tall - 0.24, 0.012);
+  for (let i = 0; i < 5; i++) b.box(slat, 0, mid + 0.06 + i * 0.07, depth - 0.213, 0.5, 0.026, 0.01);
+  for (const s of [-1, 1]) {
+    b.box(panel, s * 0.434, mid, depth, 0.012, tall - 0.2, 0.26);
+    b.box(0xffffff, s * 0.435, mid, depth + 0.165, 0.014, tall - 0.08, 0.028);
+    b.box(panel, s * 0.434, 0.31, -0.02, 0.012, 0.44, 0.44);
+  }
   b.box(0xffffff, 0, 0.64, 0.29, 0.88, 0.04, 0.05); // accent rail
   b.box(deck, 0, 0.73, 0.2, 0.86, 0.1, 0.42, -0.18);
   b.box(0x2a2c34, 0.3, 0.97, 0.06, 0.14, 0.12, 0.08);
   if (style === 'video') {
-    b.box(black, 0, 1.4, -0.17, 0.86, 1.3, 0.4);
+    b.box(shell, 0, 1.4, -0.17, 0.86, 1.3, 0.4);
     b.box(0x08090c, 0, 1.4, 0.045, 0.84, 1.16, 0.04);
     b.box(0xffffff, 0, 2.16, -0.1, 0.86, 0.36, 0.36);
     b.box(chrome, 0, 2.36, -0.1, 0.88, 0.04, 0.38);
   } else {
-    b.box(black, 0, 1.25, -0.14, 0.86, 1.0, 0.4);
+    b.box(shell, 0, 1.25, -0.14, 0.86, 1.0, 0.4);
     b.box(0xffffff, 0, 1.82, -0.14, 0.88, 0.14, 0.42);
     b.cyl(0xffffff, 0, 2.3, -0.12, 0.47, 0.47, 0.22, 24, Math.PI / 2);
     b.cyl(chrome, 0, 1.92, -0.12, 0.08, 0.1, 0.2, 8);

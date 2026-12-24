@@ -24,13 +24,22 @@ export interface InsideRow extends Inside {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
+/** Big rooms that want less house light than a casino floor: white halls that would wash out, and those that are meant to be dim. */
+const HOUSE: Readonly<Record<string, number>> = {
+  'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
+  'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+};
+/** The ones under the open sky: he is not indoors there. */
+const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
+
 function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   const rooms: Space[] = old.map(([x0, x1, z0, z1, y0, y1, solids]) => {
     const r = turn.rect({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
     return { x0: r.minX, x1: r.maxX, z0: r.minZ, z1: r.maxZ, y0: y0 + turn.y, y1: y1 + turn.y, ...(solids ? { solids: true } : {}) };
   });
   const bounds = { minX: Math.min(...rooms.map((r) => r.x0)), maxX: Math.max(...rooms.map((r) => r.x1)), minZ: Math.min(...rooms.map((r) => r.z0)), maxZ: Math.max(...rooms.map((r) => r.z1)) };
-  return { id, turn, rooms, bounds };
+  const floor = Math.max(...rooms.map((r) => (r.solids ? 0 : (r.x1 - r.x0) * (r.z1 - r.z0))));
+  return { id, turn, rooms, bounds, house: HOUSE[id] ?? (floor > 600 ? 1 : 0), ...(OUTDOORS.has(id) ? { outdoors: true } : {}) };
 }
 
 /**

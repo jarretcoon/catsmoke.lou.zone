@@ -61,7 +61,7 @@ const ovals = (): THREE.Material =>
       ctx.strokeRect((i * w) / 4, -2, w / 4, h + 4);
     }
     for (const [x, y, a, r] of [[130, 160, 0.4, 44], [470, 90, 1.5, 34], [800, 230, 2.4, 50], [300, 420, 2.9, 36], [650, 520, 0.9, 46], [940, 640, 1.9, 32], [140, 760, 2.2, 48], [440, 860, 0.2, 38], [760, 900, 1.2, 44]]) {
-      wrapDraw(w, h, x, y, r + 2, (px, py) => {
+      wrapDraw(w, h, x, y, r + 5, (px, py) => {
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(a);
@@ -71,6 +71,12 @@ const ovals = (): THREE.Material =>
           ctx.ellipse(0, 0, r, r * 0.52, 0, s * Math.PI, (s + 1) * Math.PI);
           ctx.fill();
         }
+        // a brass strip round each, so it lies in the stone and is no hole in it
+        ctx.strokeStyle = '#c9a154';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r, r * 0.52, 0, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.restore();
       });
     }

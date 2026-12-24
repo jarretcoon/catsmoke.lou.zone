@@ -341,7 +341,9 @@ class Room {
       const dz = Math.max(r.z0 - viewer.cam.z, 0, viewer.cam.z - r.z1);
       goods.visible = Math.hypot(dx, dz) < 14;
     });
-    b.light(0xfff2e0, 9, 16, (r.x0 + r.x1) / 2, r.h - 0.7, this.zc, 0.7);
+    // a pale room throws its light about by itself: the paler, the less it is given
+    const pale = [look.wall, look.floor, look.ceil].reduce((n, c) => n + new THREE.Color(c).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l, 0) / 3;
+    b.light(0xfff2e0, 9 * (1 - 0.8 * pale), 16, (r.x0 + r.x1) / 2, r.h - 0.7, this.zc, 0.7);
     b.zone(look.label, r.x0, r.x1, r.z0, r.z1);
     b.staticMarkers.push({ x: r.x0 + 1, z: this.zc, color: '#ff9ecb', glyph: '🛍️', size: 2 });
     const [x, z] = [r.x0 + 1.4, r.doors[0]];

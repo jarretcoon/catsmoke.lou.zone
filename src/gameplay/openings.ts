@@ -18,6 +18,10 @@ export interface Inside {
   readonly id: string;
   /** The space of each room, from under its floor to over its roof, and of its doorways (world metres). */
   readonly rooms: readonly Space[];
+  /** Its rooms are in the open air: standing in one is not being indoors. */
+  readonly outdoors?: boolean;
+  /** How much house light its rooms want over what stands in them, 0 to 1 (vegasWorld.ts): a casino floor is lit by hundreds of small lamps nobody could draw one by one. */
+  readonly house?: number;
 }
 
 interface Plug {
@@ -36,6 +40,7 @@ const touches = (b: THREE.Box3, s: Space): boolean => b.min.x < s.x1 && b.max.x 
 
 export function createOpenings(insides: readonly Inside[]): DistrictOpenings & { isOpen(id: string): boolean } {
   const ids = new Set(insides.map((i) => i.id));
+  const roomy = insides.filter((i) => !i.outdoors);
   const open = new Set<string>();
   /** Inside -> the plugs each outside in the world has for it. */
   const plugs = new Map<string, Map<DistrictBuilder, Plug>>(insides.map((i) => [i.id, new Map()]));
@@ -96,6 +101,12 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
 
   return {
     isOpen: (id) => open.has(id),
+    room(x, y, z) {
+      // a little over his feet, so the slab a room begins at does not matter
+      const at = y + 0.5;
+      for (const i of roomy) if (open.has(i.id)) for (const s of i.rooms) if (!s.solids && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && at > s.y0 && at < s.y1) return i;
+      return null;
+    },
     *cut(b) {
       if (ids.has(b.def.id)) return;
       const d = b.def.bounds;

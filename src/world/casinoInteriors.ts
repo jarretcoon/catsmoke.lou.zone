@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
+import { moulding, papered } from './wallpaper';
 import { atmCatalog, cageCatalog, fixtureSpotLocal, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
 import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
@@ -54,6 +55,8 @@ export interface InteriorOptions {
   ceiling?: CeilingStyle;
   /** Underside of the decorative ceiling (default: height − 1.6). */
   ceilingY?: number;
+  /** Its colour (default: the theme's, or a dark one from the spec's). */
+  ceil?: number;
   trim?: number;
   cove?: number;
   columnWrap?: number;
@@ -149,12 +152,13 @@ function themeLook(s: CasinoSpec): Look {
               : th === 'circus'
                 ? { ceiling: 'tent', ceil: 0xffffff, trim: 0xffd23a, cove: 0xff4fa8, wainscot: 0x2a5ad8, upper: 0xff5fa2, columnWrap: 0xff4f98, seat: 0x2a5ad8, slotThemes: [5, 0, 6, 7, 1], slotAccents: [0xff4fa8, 0xffd23a, 0x3ad8ff] }
                 : th === 'mgm'
-                  ? { ceiling: 'tray', ceil: 0x0a1a12, trim: 0xd4a640, cove: 0x9affd0, wainscot: 0x0a2a1a, upper: 0x174a32, columnWrap: 0x0f4a30, seat: 0x1f5a3a, slotThemes: [1, 2, 6, 4, 0], slotAccents: [0x7dffb8, 0xffd27a], dealerVest: 0x0f4a2a, chandTint: 0xfff0c8 }
+                  ? { ceiling: 'tray', ceil: 0xa08a58, trim: 0xd4a640, cove: 0x9affd0, wainscot: 0x0f3a26, upper: 0x24684a, columnWrap: 0x0f4a30, seat: 0x1f5a3a, slotThemes: [1, 2, 6, 4, 0], slotAccents: [0x7dffb8, 0xffd27a], dealerVest: 0x0f4a2a, chandTint: 0xfff0c8 }
                   : th === 'nyny'
                     ? { ceiling: 'sky', ceil: 0x10143a, trim: 0xc8a050, cove: 0xffd9a0, wainscot: 0x3a2418, upper: 0x5a2a22, columnWrap: 0x3a2a20, seat: 0x8a1a1a, wood: 0x3a2214, slotThemes: [0, 7, 2, 4, 6, 1], slotAccents: [0xffd23a, 0xff3a3a, 0x3ab8ff], dealerVest: 0x1a2a5a, chandTint: 0xfff0d0 }
                     : {};
   const look = { ...base, ...over };
   if (io.ceiling) look.ceiling = io.ceiling;
+  if (io.ceil !== undefined) look.ceil = io.ceil;
   if (io.trim !== undefined) look.trim = io.trim;
   if (io.cove !== undefined) look.cove = io.cove;
   if (io.columnWrap !== undefined) look.columnWrap = io.columnWrap;
@@ -407,7 +411,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
         if (decorate) {
           k.box(vcMat(0.6), look.wainscot, 0, 0.6, 0.04, len, 1.2, 0.08);
           k.box(vcMat(0.3, 0.8), look.trim, 0, 1.22, 0.06, len, 0.06, 0.1);
-          k.quad(vcMat(0.8), look.upper, 0, (1.25 + cy) / 2, 0.012, len, cy - 1.25);
+          papered(k, look.upper, len, 1.25, cy, 0.012);
           k.box(vcMat(0.3, 0.8), look.trim, 0, 0.04, 0.09, len, 0.08, 0.04);
         }
         // cove light along the top of the wall
@@ -421,6 +425,9 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
             k.box(glowMat(), look.cove, 0, 3.2, 0.24, 0.3, 0.5, 0.06);
             k.box(vcMat(0.3, 0.8), look.trim, 0, 3.2, 0.22, 0.4, 0.62, 0.04);
           });
+          // a moulded panel in the bay up to the next one
+          const tall = Math.min(cy - 0.7, 5.4) - 1.6;
+          if (u + 5 < c - 1.5 && tall > 1) onWall(f, u + 2.5, () => moulding(k, lerpHex(look.upper, look.trim, 0.45), 3.7, tall, 1.6 + tall / 2, 0.03));
         }
       }
     }
@@ -918,6 +925,12 @@ function ceiling(k: Kit, s: CasinoSpec, look: Look, cy: number, x0: number, x1: 
     case 'tray': {
       plane(vcMat(0.7), lerpHex(look.ceil, 0x000000, 0.2), cy + 0.6);
       const band = Math.min(4.5, Math.min(W, D) * 0.18);
+      // beams across the raised part, so a wide floor does not lie under one bare sheet
+      const [bw, bd] = [W - band * 2, D - band * 2];
+      const beam = lerpHex(look.ceil, look.trim, 0.35);
+      const [nx, nz] = [Math.max(1, Math.round(bw / 6)), Math.max(1, Math.round(bd / 6))];
+      for (let i = 1; i < nx; i++) k.box(vcMat(0.5, 0.2), beam, cx - bw / 2 + (bw * i) / nx, cy + 0.46, cz, 0.3, 0.28, bd);
+      for (let i = 1; i < nz; i++) k.box(vcMat(0.5, 0.2), beam, cx, cy + 0.47, cz - bd / 2 + (bd * i) / nz, bw, 0.26, 0.3);
       for (const [ox, oz, w, d] of [
         [0, -(D / 2 - band / 2), W, band],
         [0, D / 2 - band / 2, W, band],

@@ -104,6 +104,8 @@ export interface VegasWorldContext {
   /** Where the sun and the moon are in the sky right now (unit vectors, y < 0 = under the horizon). */
   skyBodies: () => { sun: THREE.Vector3; moon: THREE.Vector3 };
   getZoneName: (x: number, z: number) => string;
+  /** Is that spot in a room: a casino, a shop, a station? */
+  isIndoors: (p: { x: number; y: number; z: number }) => boolean;
   unlockVip: () => void;
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
@@ -354,6 +356,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const atmosphere: AtmosphereState = { day: 1, sunset: 0, night: 0, sunDir, top: cTop, horizon: cHorizon };
   /** 0 outdoors → 1 inside a casino/shop, eased so walking through a door adapts like eyes do. */
   let indoor = 0;
+  let house = 0; // the house light of the big room he is in (gameplay/openings.ts)
 
   const applyAtmosphere = (focus: THREE.Vector3, t: number) => {
     let day = 0;
@@ -438,6 +441,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       scene.environmentIntensity *= 1 - 0.4 * indoor;
       hemi.color.lerp(tmpC.setHex(0xffd6a6), 0.55 * indoor);
       hemi.groundColor.lerp(tmpC.setHex(0x5a3424), 0.5 * indoor);
+      if (house > 0.001) {
+        // down on the carpet and the people, and back up from the floor to the ceiling; the same at noon as at midnight
+        hemi.color.lerp(tmpC.setHex(0xffe2bd), 0.6 * house);
+        hemi.groundColor.lerp(tmpC.setHex(0xa8805c), 0.75 * house);
+        hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, 1.75, house);
+        scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, 0.55, house);
+      }
     }
     const glow = Math.max(night, 0.85 * indoor);
     for (const nm of b.nightMaterials) nm.mat.emissiveIntensity = THREE.MathUtils.lerp(nm.day, nm.night, glow);
@@ -462,10 +472,14 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heat = 0;
   let soundTimer = 0;
 
+  const isIndoors = (p: { x: number; y: number; z: number }): boolean => INDOOR_ZONE.test(b.zoneAt(p.x, p.z)) || !!openings?.room(p.x, p.y, p.z);
+
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
-    indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
+    viewer.indoors = isIndoors(focus);
+    indoor = THREE.MathUtils.lerp(indoor, viewer.indoors ? 1 : 0, Math.min(1, dt * 2.5));
+    house = THREE.MathUtils.lerp(house, openings?.room(focus.x, focus.y, focus.z)?.house ?? 0, Math.min(1, dt * 2.5));
     weather.update(dt, night);
     applyAtmosphere(focus, elapsed);
     const w = weather.state;
@@ -559,6 +573,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       moonAge = days;
     },
     skyBodies: () => ({ sun: sunTrue, moon: moonTrue }),
+    isIndoors,
     getZoneName: (x, z) => {
       const name = b.zoneAt(x, z);
       // where the Strip's own zones say nothing, a streamed district's meta may (always on for hero districts, range-loaded for tiles)

@@ -15,6 +15,8 @@ import { CORNER, ORIGIN, ROADS } from './heroPlanetPlan.ts';
 import { HEAVY, NARROW, SANS, SCRIPT, SERIF, SLAB, Sheet, boards, disc, fill, glass, shop, type } from './placeKit.ts';
 import type { Board, Cell, Glass, Paint, V3 } from './placeKit.ts';
 import { clearSolid, local, openWalls, soffit } from './rowKit.ts';
+import { adopt } from './s1Welcome.ts';
+import { Merger } from '../world/southKit.ts';
 
 const HOLE = 40;
 const SIGN = 26;
@@ -449,17 +451,50 @@ export function* harmon(b: DistrictBuilder, glow: Glow): Generator<string> {
   // its back, seen from the hotel
   const cuts = path.cuts(f0, f1);
   const rear: number[] = [];
+  const rearUv: number[] = [];
   for (let i = 0; i + 1 < cuts.length; i++) {
     const [ax, az] = path.p(cuts[i], -1.4);
     const [cx, cz] = path.p(cuts[i + 1], -1.4);
     const [y0, y1] = [HARMON.led0 - 0.3, HARMON.led1 + 0.3];
     rear.push(X(cx), y0, Z(cz), X(ax), y0, Z(az), X(ax), y1, Z(az), X(cx), y0, Z(cz), X(ax), y1, Z(az), X(cx), y1, Z(cz));
+    const [u0, u1, v1] = [cuts[i] / 4, cuts[i + 1] / 4, (y1 - y0) / 4];
+    rearUv.push(u1, 0, u0, 0, u0, v1, u1, 0, u0, v1, u1, v1);
   }
   const rg = new THREE.BufferGeometry();
   rg.setAttribute('position', new THREE.Float32BufferAttribute(rear, 3));
-  rg.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((rear.length / 3) * 2), 2));
+  rg.setAttribute('uv', new THREE.Float32BufferAttribute(rearUv, 2));
   rg.computeVertexNormals();
-  mesh(b, rg, dark);
+  // ribbed sheet with a rail for every row of cabinets, and the steel that holds it up: posts, raking struts to the roof and two walkways
+  const sheet = std(b, { map: picture(b, 128, 128, (g) => {
+    g.fillStyle = '#8b9096';
+    g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = i % 2 ? 'rgba(30,34,40,0.3)' : 'rgba(255,255,255,0.12)';
+      g.fillRect(i * 8, 0, 3, 128);
+    }
+    g.fillStyle = 'rgba(30,34,40,0.55)';
+    for (const at of [0, 64]) g.fillRect(0, at, 128, 5);
+    g.fillStyle = 'rgba(240,244,248,0.4)';
+    for (const [px, py] of [[20, 20], [84, 20], [52, 84], [116, 84]]) g.fillRect(px, py, 9, 14);
+  }), roughness: 0.75, metalness: 0.15 });
+  mesh(b, rg, sheet);
+  const steel = std(b, { color: 0x6d747c, roughness: 0.6, metalness: 0.3 });
+  const frame = new Merger();
+  const spot = (s: number, o: number, y: number) => {
+    const [px, pz] = path.p(s, o);
+    return new THREE.Vector3(X(px), y, Z(pz));
+  };
+  const foot = HARMON.led0 - 0.4;
+  for (let s = f0 + 2.5; s < f1 - 1; s += 6) {
+    frame.beam(steel, spot(s, -1.75, foot), spot(s, -1.75, HARMON.led1), 0.14, 5);
+    frame.beam(steel, spot(s, -5.4, foot), spot(s, -1.8, HARMON.led0 + 11.5), 0.11, 5);
+    frame.beam(steel, spot(s, -3.6, foot), spot(s, -1.8, HARMON.led0 + 5.6), 0.09, 5);
+  }
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    for (const h of [5.6, 11.5, 17.4]) frame.beam(steel, spot(cuts[i], -1.75, HARMON.led0 + h), spot(cuts[i + 1], -1.75, HARMON.led0 + h), 0.1, 4);
+    for (const h of [5.8, 11.7]) for (const o of [-2.1, -2.7]) frame.beam(steel, spot(cuts[i], o, HARMON.led0 + h), spot(cuts[i + 1], o, HARMON.led0 + h), 0.05, 4);
+  }
+  adopt(b, frame.flush(b));
   const art = signs.cell((f1 - f0) * LED, (HARMON.led1 - HARMON.led0) * LED, ledHarmon);
   const list: Board[] = [];
   for (let i = 0; i + 1 < cuts.length; i++) {
