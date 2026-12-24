@@ -603,6 +603,24 @@ test('a district with a top speed is not started while every focus near it is in
   assert.ok(w.log.includes('open inside-x'), 'started on the first update at walking speed');
 });
 
+test('waitingWithin: true while something that near is still to be built, not for what is farther, failed or only gone past', () => {
+  const w = world({ throwAt: { 5: 0 } });
+  run(w.loader, [at(450)]);
+  assert.deepEqual(w.loader.loadedIds(), ids(4));
+  assert.ok(w.loader.waitingWithin(60), '3 and 5 are 50 m away');
+  assert.ok(!w.loader.waitingWithin(40), 'the one here stands');
+  run(w.loader, [at(450)], 2);
+  assert.equal(w.loader.state(tid(5)), 'failed');
+  assert.ok(!w.loader.waitingWithin(60), '3 stands and 5 will not come');
+  assert.ok(w.loader.waitingWithin(160), '2 and 6 are 150 m away');
+  const door = withDoor({ n: 0 });
+  run(door.loader, [car(950, 15)]);
+  assert.ok(!door.loader.waitingWithin(100), 'nobody is about to walk in');
+  const slow = withDoor({ n: 0, cfg: { stepsPerUpdate: 1 } });
+  run(slow.loader, [car(950, 2)]);
+  assert.ok(slow.loader.waitingWithin(100), 'being built');
+});
+
 test('a district with a top speed that was started goes on being built when the focus speeds up', () => {
   const w = withDoor({ n: 0, cfg: { stepsPerUpdate: 1 } });
   run(w.loader, [at(950)], 1);
