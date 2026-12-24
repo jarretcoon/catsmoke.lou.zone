@@ -35,6 +35,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-cosmo": {
+      "shops": 2,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-cromwell": {
       "shops": 0,
       "games": 0,
@@ -1240,7 +1257,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 79240
+      "vertices": 77572
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1257,7 +1274,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 281471
+      "vertices": 279579
     },
     "inside-fontainebleau": {
       "shops": 6,
@@ -5031,7 +5048,7 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0,
-      "water": 312
+      "water": 342
     }
   }
 }

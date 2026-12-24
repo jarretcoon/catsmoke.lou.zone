@@ -929,6 +929,7 @@ const cab = onRealMap
       leaves: (x, z, toX, toZ, line) => void crowd.spawnBystander(x, z, toX, toZ, line),
     })
   : null;
+if (cab) void import('./realMap/boulevard').then((m) => cab.onto(m.kerbLane));
 function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }

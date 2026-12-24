@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { PlayerDriving } from './driving';
 import type { MapMarker } from './minimap';
 import { buildHuman, type Rig } from './npcs';
-import { kerbLane } from './realMap/boulevard';
+import type { kerbLane } from './realMap/boulevard';
 import { type FareStop, farePay, fareSeconds, fareStops, hailSpots, pickStop, roadMetres } from './realMap/fares';
 
 export interface CabHooks {
@@ -45,7 +45,9 @@ const HURRY = 0xd02c20;
 
 export class CabFares {
   private state: 'off' | 'looking' | 'boarding' | 'riding' = 'off';
-  private readonly stops: readonly FareStop[];
+  /** The Boulevard's kerbs and the places along them; the old map never loads that file, so they come when it is there (`onto`). */
+  private road: typeof kerbLane | null = null;
+  private stops: readonly FareStop[] = [];
   private waiting: Waiting[] = [];
   private fare: Waiting | null = null;
   private goal: FareStop | null = null;
@@ -74,7 +76,6 @@ export class CabFares {
   private readonly parts: Record<'clock' | 'to' | 'pay', HTMLElement>;
 
   constructor(private readonly h: CabHooks) {
-    this.stops = fareStops(kerbLane);
     const s = new THREE.Shape();
     for (const [i, [x, y]] of ([[0, 1.15], [0.78, 0.2], [0.32, 0.2], [0.32, -0.85], [-0.32, -0.85], [-0.32, 0.2], [-0.78, 0.2]] as const).entries()) i ? s.lineTo(x, y) : s.moveTo(x, y);
     // drawn standing, laid down so that its tip looks along +z
@@ -115,6 +116,12 @@ export class CabFares {
     const part = (tag: string, c: string) => this.hud.appendChild(Object.assign(document.createElement(tag), { className: c }));
     this.parts = { clock: part('b', 'cab-clock'), to: part('span', 'cab-to'), pay: part('span', 'cab-pay') };
     document.getElementById('game-root')!.append(this.hud);
+  }
+
+  /** The road is there: from now on people wave. */
+  onto(road: typeof kerbLane): void {
+    this.road = road;
+    this.stops = fareStops(road);
   }
 
   /** What the line at the bottom of the screen says while he drives a cab; null when he does not. */
@@ -185,8 +192,8 @@ export class CabFares {
         return false;
       });
     }
-    if (this.waiting.length < 2 && this.spawnIn <= 0) {
-      const spots = hailSpots(kerbLane, at, Math.cos(this.h.driving.heading) >= 0 ? 1 : -1, Math.random).filter((s) => this.waiting.every((w) => Math.hypot(w.x - s.x, w.z - s.z) > 50));
+    if (this.road && this.waiting.length < 2 && this.spawnIn <= 0) {
+      const spots = hailSpots(this.road, at, Math.cos(this.h.driving.heading) >= 0 ? 1 : -1, Math.random).filter((s) => this.waiting.every((w) => Math.hypot(w.x - s.x, w.z - s.z) > 50));
       if (spots[0]) this.wave(spots[0]);
       this.spawnIn = 0.4; // one person at a time: a body takes a few milliseconds to make
     }

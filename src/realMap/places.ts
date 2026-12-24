@@ -90,6 +90,7 @@ export const REAL_PLACES: readonly RealPlace[] = [
   { id: 'fontainebleau', lou: [985.5, -2495], face: 1.85, car: [985.5, -2499.5] },
   { id: 'sahara', lou: [1244, -3010], face: 1.5, car: [1244, -3005.5] },
   { id: 'strat', lou: [1612, -3600], face: -1.97, car: [1613, -3604] },
+  { id: 'fremont', lou: [2800, -6078], face: -2.06, car: [2798, -6073] },
   { id: 'townsquare', lou: [-358.5, 5145], face: NORTH, car: [-363, 5142] },
 ];
 
