@@ -12,6 +12,7 @@ import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
+import { carFree } from './fremontPlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -149,7 +150,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */
 export function lanes(): Promise<Lanes> {
-  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN)]).then(([south, north, strat, downtown]) => lanesFrom(oneOwner(oneOwner(oneOwner(south, north), strat), downtown)));
+  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN)]).then(([south, north, strat, downtown]) => lanesFrom(oneOwner(oneOwner(oneOwner(south, north), strat), carFree(downtown))));
   return loaded;
 }
 
