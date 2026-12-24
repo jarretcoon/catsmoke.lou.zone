@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
+import { gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
 import type { Sign } from './namedPlaces.ts';
@@ -292,14 +293,16 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       const layer = Number(key.split('/')[1]);
       const asphalt = key.endsWith('/asphalt');
       const brick = key.endsWith('/brick');
+      const stones = key.endsWith('/gravel');
       // Painter's order, not depth order: ground cover never writes depth, so polygons laid over one another (a bunker on a fairway on the rough) show
       // in the order they were emitted. Depth order only has to put the cover between the district's floor (y -0.04, pushed 3 units away: GROUND_FLOOR_OFFSET)
       // and the roads (y 0, no offset), so every layer is pushed one unit away.
       const m = res.material(
-        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : stones ? gravelTexture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
       if (asphalt) lamps.push(lampLit(m));
       if (brick) lamps.push(lampLit(m, 0x7e4433));
+      if (stones) return addGroundDetail(m, { kind: 'dirt' });
       return asphalt || brick ? addGroundDetail(m, { kind: asphalt ? 'asphalt' : 'paver', wear: asphalt ? 1 : 0.7 }) : m;
     }
     return null;

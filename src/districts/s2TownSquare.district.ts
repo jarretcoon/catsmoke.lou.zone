@@ -23,6 +23,7 @@ import type { LifePaths as LifeWays } from '../world/districtLife.ts';
 import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -116,10 +117,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   let onRoad: ((x: number, z: number) => boolean) | undefined;
   let onWest: LifeWays = { walkways: [] };
   if (west) {
-    // plain colour desert under the strip (S1 grains its own with a canvas; a flat colour costs no picture and matches its mean)
+    // plain colour desert under the strip (a flat colour costs no picture and matches S1's mean; the grain is the shader's)
     const fx = (t.x0 + S2_WEST_EDGE) / 2 - cx;
     const fw = S2_WEST_EDGE - t.x0;
-    b.floor(fx, 0, fw, d, b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
+    b.floor(fx, 0, fw, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), { kind: 'dirt' }), -0.04);
     yield 'ground';
 
     const generated = roadsOf(data.roads);

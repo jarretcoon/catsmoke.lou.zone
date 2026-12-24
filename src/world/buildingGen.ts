@@ -12,7 +12,7 @@ import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
 import { addHouse, addTrim } from './buildingTrim.ts';
-import { nearestBoulevard } from './streetFront.ts';
+import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
 export interface AreaPoly {
@@ -521,7 +521,7 @@ export interface GroundLook {
   layer: Layer;
   color: number;
   /** 'asphalt' paints the stalls (UV along the lot's long side, metres). */
-  textured?: 'asphalt';
+  textured?: 'asphalt' | 'gravel';
 }
 
 /** What a ground area looks like; null = not drawn (`part` and `building` are the buildings'). */
@@ -544,11 +544,11 @@ export function groundLook(a: Area): GroundLook | null {
       if (a.tags.amenity === 'festival_grounds') return { layer: 1, color: 0x4b4a48 };
       return { layer: 1, color: 0x7a9a55 };
     case 'sand':
-      return { layer: 1, color: 0xd9c59d };
+      return { layer: 1, color: 0xd2bc92, textured: 'gravel' };
     case 'scrub':
-      return { layer: 1, color: 0xa39368 };
+      return { layer: 1, color: 0x968560, textured: 'gravel' };
     case 'dirt':
-      return { layer: 1, color: 0xb59a74 };
+      return { layer: 1, color: 0xad916c, textured: 'gravel' };
     case 'pitch':
       return { layer: 2, color: 0x6fa24f };
     case 'water':
@@ -567,7 +567,11 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     if (o.length < 3) continue;
     const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     let uvOf: (x: number, z: number) => [number, number] = () => [0, 0];
-    if (g.textured) {
+    if (g.textured === 'gravel') {
+      // in step with the squares round it, and in small numbers wherever the district stands
+      const [ox, oz] = origin.map((v) => ((v % GRAVEL_REPEAT_M) + GRAVEL_REPEAT_M) % GRAVEL_REPEAT_M);
+      uvOf = (x, z) => [(x + ox) / GRAVEL_REPEAT_M, (z + oz) / GRAVEL_REPEAT_M];
+    } else if (g.textured) {
       // along the lot's longest edge: stall rows follow the aisles a real lot has along its long side
       let best = 0;
       let ang = 0;
@@ -587,6 +591,9 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     addFlat(part(parts, key), o, holes, y, col, uvOf);
   }
 }
+
+/** One repeat of the picture of stones on bare ground (stripGround.ts). */
+export const GRAVEL_REPEAT_M = 8;
 
 /** One repeat of the asphalt picture: two stalls (2.7 m each) wide, one double row with its aisle (5.5 + 7 + 5.5 m) deep. */
 export const PARKING_TILE: [number, number] = [5.4, 18];
