@@ -363,5 +363,5 @@ function fireside(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, PEPPERMILL, [shell, dining, fireside], { vertices: 90000, geometryMB: 6, canvasMB: 8 });
+  return insideDistrict(registry, PEPPERMILL, [shell, dining, fireside], { vertices: 145000, geometryMB: 9, canvasMB: 8 });
 }
