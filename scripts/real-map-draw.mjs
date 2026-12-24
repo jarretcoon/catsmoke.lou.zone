@@ -57,7 +57,7 @@ function built(ring) {
   });
   const [x, z] = [cx / (3 * a), cz / (3 * a)];
   const within = (x0, x1, z0, z1) => x >= x0 && x < x1 && z >= z0 && z < z1;
-  return within(1000, 3840, -7000, -4500) || within(1950, 3840, -4500, -3700) || within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
+  return within(1000, 3840, -7000, -4500) || within(1300, 2200, -900, 1450) || within(2200, 3150, 660, 1450) || within(1950, 3840, -4500, -3700) || within(-1500, 1950, -4500, -900) || within(z < 660 ? -1500 : -1200, 1300, -900, 3150) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
 }
 
 /** The ground the airport districts cover east of those (airport.district.ts): water, grass and lots there, no buildings yet. */

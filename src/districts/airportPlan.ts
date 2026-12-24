@@ -38,10 +38,17 @@ export const ROAD_TILES: readonly Tile[] = [
   ...grid('airport-roads-n', [1300, 2200, 3150, 4100], [1450, 2300]),
   ...grid('airport-roads', [440, 1300, 2200, 3150, 4100], [2300, 3165, 4030, 4900]),
   ...grid('airport-roads-s', [1300, 2200, 3150], [4900, 5700]),
+  // Paradise Road and what crosses it, from Tropicana Avenue up past the convention center: Harmon, Flamingo, Twain, Sands, Desert Inn, and UNLV's streets
+  ...grid('east-roads', [1300, 2200, 3150], [600, 1450]),
+  ...grid('east-roads-n', [1300, 2200], [-2200, -1420, -500, 600]),
 ];
 
+/** The blocks east of the Strip's that strip.district.ts lays the same way: along Paradise Road, and the university. */
+export const EAST_BLOCKS: Readonly<Record<'paradise' | 'unlv', Box>> = { paradise: { x0: 1300, x1: 2200, z0: -900, z1: 1450 }, unlv: { x0: 2200, x1: 3150, z0: 660, z1: 1450 } };
+export const inEastBlocks = (x: number, z: number): boolean => Object.values(EAST_BLOCKS).some((q) => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1);
+
 /** S1 (x -460 to 440 south of z 2,300) and the strip's blocks (west of x 1,300, north of z 3,150) lay their own ground cover. */
-export const ownedByOthers = (x: number, z: number): boolean => (z >= 2300 && x >= -460 && x < 440) || (x < 1300 && z < 3150);
+export const ownedByOthers = (x: number, z: number): boolean => (z >= 2300 && x >= -460 && x < 440) || (x < 1300 && z < 3150) || inEastBlocks(x, z);
 
 export const inBox = (b: Box, x: number, z: number): boolean => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1;
 
