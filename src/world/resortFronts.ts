@@ -422,30 +422,31 @@ const KEEP_M = 3;
  * Run it last: whatever else moves a walk must happen before.
  */
 export function offLanes(walks: readonly CrowdWalk[], lanes: readonly CrowdLane[], zebras: ReadonlyArray<{ x: number; z: number; w: number }> = []): CrowdWalk[] {
-  const cells = new Map<string, { s: number[]; half: number; y: number }[]>();
+  const cellOf = (i: number, j: number): number => i * 65536 + j;
+  const cells = new Map<number, { s: number[]; half: number; y: number }[]>();
   for (const l of lanes)
     for (const s of stretchesOf(l.points)) {
       const reach = l.width / 2 + CELL_M / 2;
       for (let i = Math.floor((Math.min(s[0], s[2]) - reach) / CELL_M); i <= Math.floor((Math.max(s[0], s[2]) + reach) / CELL_M); i++)
         for (let j = Math.floor((Math.min(s[1], s[3]) - reach) / CELL_M); j <= Math.floor((Math.max(s[1], s[3]) + reach) / CELL_M); j++) {
-          const key = `${i},${j}`;
+          const key = cellOf(i, j);
           const cell = cells.get(key);
           if (cell) cell.push({ s, half: l.width / 2, y: l.y });
           else cells.set(key, [{ s, half: l.width / 2, y: l.y }]);
         }
     }
-  const bars = new Map<string, { x: number; z: number; w: number }[]>();
+  const bars = new Map<number, { x: number; z: number; w: number }[]>();
   for (const bar of zebras)
     for (let i = Math.floor((bar.x - 4) / CELL_M); i <= Math.floor((bar.x + 4) / CELL_M); i++)
       for (let j = Math.floor((bar.z - 4) / CELL_M); j <= Math.floor((bar.z + 4) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = cellOf(i, j);
         const cell = bars.get(key);
         if (cell) cell.push(bar);
         else bars.set(key, [bar]);
       }
   /** How far a walker here may stand from the walk's line before being in a lane; below 0, the line itself is in one. */
   const room = (x: number, z: number, y: number): number => {
-    const key = `${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`;
+    const key = cellOf(Math.floor(x / CELL_M), Math.floor(z / CELL_M));
     let paint = -Infinity; // how far a walker here may stand from the line and still be on a crossing's bars
     for (const b of bars.get(key) ?? []) paint = Math.max(paint, b.w / 2 + 0.4 - Math.hypot(x - b.x, z - b.z));
     let least = Infinity;

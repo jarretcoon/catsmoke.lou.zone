@@ -73,8 +73,10 @@ export const clipAcross = (d: District): District => allAtOnce(clipSteps(d));
 export function* clipSteps(d: District): Generator<string, District, void> {
   const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
     on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
-  const onCar = inside(roadGrid(d, carriageway));
-  const onCarOrMedian = inside(roadGrid(d, (m) => m === 'median' || carriageway(m))); // a walk stops at a median too
+  const car = roadGrid(d, carriageway);
+  const median = roadGrid(d, (m) => m === 'median');
+  const onCar = inside(car);
+  const onCarOrMedian = inside((x, z) => car(x, z) || median(x, z)); // a walk stops at a median too
   yield 'road clip';
   let quads = 0;
   const parts: District['parts'][number][] = [];

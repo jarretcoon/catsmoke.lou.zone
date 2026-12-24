@@ -103,12 +103,29 @@ export function reach(s: { ax: number; az: number; bx: number; bz: number; r: nu
 }
 
 export function createLaneIndex(): LaneIndex {
-  const cells = new Map<number, LaneSeg[]>();
+  /** Every stretch, and which of them (by number) reach each cell. */
+  const all: LaneSeg[] = [];
+  const cells = new Map<number, number[]>();
+  /** The last question each stretch was an answer to, so none is given twice. */
+  const asked: number[] = [];
+  let question = 0;
   const cell = (i: number, j: number): number => i * 65536 + j;
   let count = 0;
-  const near = (x0: number, x1: number, z0: number, z1: number): Set<LaneSeg> => {
-    const out = new Set<LaneSeg>();
-    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) for (const s of cells.get(cell(i, j)) ?? []) out.add(s);
+  const near = (x0: number, x1: number, z0: number, z1: number): LaneSeg[] => {
+    const out: LaneSeg[] = [];
+    question++;
+    const [i1, j0, j1] = [Math.floor(x1 / CELL), Math.floor(z0 / CELL), Math.floor(z1 / CELL)];
+    for (let i = Math.floor(x0 / CELL); i <= i1; i++) {
+      for (let j = j0; j <= j1; j++) {
+        const list = cells.get(cell(i, j));
+        if (!list) continue;
+        for (const n of list) {
+          if (asked[n] === question) continue;
+          asked[n] = question;
+          out.push(all[n]);
+        }
+      }
+    }
     return out;
   };
   const distance = (s: Seg, x: number, z: number): number => {
@@ -122,7 +139,7 @@ export function createLaneIndex(): LaneIndex {
   const reaching = (box: Box, y0: number, top: number): LaneSeg[] => {
     const [x0, x1, z0, z1] = box;
     const post = isPost(box);
-    return [...near(x0, x1, z0, z1)].filter((s) => {
+    return near(x0, x1, z0, z1).filter((s) => {
       const [low, high] = band(s.y);
       if (y0 >= high || top <= Math.max(low, s.y + FLOOR)) return false;
       const hit = reach(post ? { ...s, r: Math.min(s.r, POST_CLEAR) } : s, z0, z1);
@@ -180,12 +197,14 @@ export function createLaneIndex(): LaneIndex {
           const len = Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]);
           const s: LaneSeg = { ax: p[i], az: p[i + 1], bx: p[i + 2], bz: p[i + 3], r, y: l.y, lane, at, len };
           at += len;
+          const n = all.push(s) - 1;
+          asked.push(0);
           for (let cx = Math.floor((Math.min(s.ax, s.bx) - r) / CELL); cx <= Math.floor((Math.max(s.ax, s.bx) + r) / CELL); cx++) {
             for (let cz = Math.floor((Math.min(s.az, s.bz) - r) / CELL); cz <= Math.floor((Math.max(s.az, s.bz) + r) / CELL); cz++) {
               const key = cell(cx, cz);
               const list = cells.get(key);
-              if (list) list.push(s);
-              else cells.set(key, [s]);
+              if (list) list.push(n);
+              else cells.set(key, [n]);
             }
           }
         }
@@ -226,10 +245,12 @@ export function createLaneIndex(): LaneIndex {
       return false;
     },
     segments(x0, x1, z0, z1) {
-      return [...near(x0 - LANE_HALF_MAX, x1 + LANE_HALF_MAX, z0 - LANE_HALF_MAX, z1 + LANE_HALF_MAX)];
+      return near(x0 - LANE_HALF_MAX, x1 + LANE_HALF_MAX, z0 - LANE_HALF_MAX, z1 + LANE_HALF_MAX);
     },
     inside(x, z, margin) {
-      for (const s of near(x - LANE_HALF_MAX, x + LANE_HALF_MAX, z - LANE_HALF_MAX, z + LANE_HALF_MAX)) if (distance(s, x, z) <= s.r - margin) return true;
+      // a stretch is in every cell it is wide enough to reach, so the point's own cell knows them all; only a margin outside a lane looks further
+      const m = Math.max(0, -margin);
+      for (const s of near(x - m, x + m, z - m, z + m)) if (distance(s, x, z) <= s.r - margin) return true;
       return false;
     },
   };

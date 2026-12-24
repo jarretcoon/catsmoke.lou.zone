@@ -155,10 +155,11 @@ function smallThings(tris: Tris, hit: ReadonlyMap<number, LaneSeg[]>): { small: 
   // only a post-sized triangle can belong to a post: walls, which are most hits, end it here
   const seeds = [...hit.keys()].map((t) => tris.plan(t)).filter(postSized);
   if (!seeds.length) return none;
-  const squares = new Set<string>();
-  for (const [x0, x1, z0, z1] of seeds) for (let i = Math.floor(x0 / 2) - 1; i <= Math.floor(x1 / 2) + 1; i++) for (let j = Math.floor(z0 / 2) - 1; j <= Math.floor(z1 / 2) + 1; j++) squares.add(`${i},${j}`);
+  const squares = new Set<number>();
+  const square = (i: number, j: number) => i * 65536 + j;
+  for (const [x0, x1, z0, z1] of seeds) for (let i = Math.floor(x0 / 2) - 1; i <= Math.floor(x1 / 2) + 1; i++) for (let j = Math.floor(z0 / 2) - 1; j <= Math.floor(z1 / 2) + 1; j++) squares.add(square(i, j));
   const by = ([x0, , z0]: readonly number[], [, x1, , z1]: readonly number[]) => {
-    for (let i = Math.floor(x0 / 2); i <= Math.floor(x1 / 2); i++) for (let j = Math.floor(z0 / 2); j <= Math.floor(z1 / 2); j++) if (squares.has(`${i},${j}`)) return true;
+    for (let i = Math.floor(x0 / 2); i <= Math.floor(x1 / 2); i++) for (let j = Math.floor(z0 / 2); j <= Math.floor(z1 / 2); j++) if (squares.has(square(i, j))) return true;
     return false;
   };
   const parent: number[] = [];
@@ -212,12 +213,24 @@ function smallThings(tris: Tris, hit: ReadonlyMap<number, LaneSeg[]>): { small: 
   return { small: new Set(near.filter(({ id }) => small(find(id))).map(({ t }) => t)), gone: new Set(near.filter(({ id }) => bad.has(find(id))).map(({ t }) => t)) };
 }
 
-/** The stretches of lane a triangle can reach. */
-function reached(index: LaneIndex, tri: number[][]): LaneSeg[] {
-  const [a, b, c] = tri;
-  const low = Math.min(a[1], b[1], c[1]);
-  const high = Math.max(a[1], b[1], c[1]);
-  return index.segments(Math.min(a[0], b[0], c[0]), Math.max(a[0], b[0], c[0]), Math.min(a[2], b[2], c[2]), Math.max(a[2], b[2], c[2])).filter((s) => high > s.y + FLOOR && low < s.y + HEADROOM);
+/** The stretches of lane whose clear space (`faces`: it runs on by half its width at the ends) can meet a box. */
+function reached(index: LaneIndex, x0: number, x1: number, low: number, high: number, z0: number, z1: number): LaneSeg[] {
+  return index.segments(x0, x1, z0, z1).filter((s) => {
+    if (high <= s.y + FLOOR || low >= s.y + HEADROOM) return false;
+    const r = s.r * 1.2;
+    return Math.min(s.ax, s.bx) - r < x1 && Math.max(s.ax, s.bx) + r > x0 && Math.min(s.az, s.bz) - r < z1 && Math.max(s.az, s.bz) + r > z0;
+  });
+}
+
+type Numbers = Float32Array | Uint8Array | Uint16Array | Uint32Array;
+/** One attribute of the new geometry as it is written: its numbers go in as they are stored, so an untouched triangle is a plain copy. */
+interface Column {
+  from: THREE.BufferAttribute;
+  /** The stored numbers of `from`, or null where they are not in a row of their own (interleaved). */
+  raw: ArrayLike<number> | null;
+  size: number;
+  to: Numbers;
+  length: number;
 }
 
 const whole = (tri: number[][]): P[] => tri.map(([x, y, z], k) => [x, y, z, k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0]);
@@ -252,13 +265,20 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
       work = 0;
       yield 'lane openings';
     }
-    const [x0, x1, z0, z1] = tris.plan(t);
+    const a = corner(t * 3) * 3;
+    const b = corner(t * 3 + 1) * 3;
+    const c = corner(t * 3 + 2) * 3;
+    const x0 = Math.min(placed[a], placed[b], placed[c]);
+    const x1 = Math.max(placed[a], placed[b], placed[c]);
+    const z0 = Math.min(placed[a + 2], placed[b + 2], placed[c + 2]);
+    const z1 = Math.max(placed[a + 2], placed[b + 2], placed[c + 2]);
     if (!index.touches(x0, x1, z0, z1)) continue;
+    const reach = reached(index, x0, x1, Math.min(placed[a + 1], placed[b + 1], placed[c + 1]), Math.max(placed[a + 1], placed[b + 1], placed[c + 1]), z0, z1);
+    work++;
+    if (!reach.length) continue;
     work += IN_LANE;
     const tri = tris.at(t);
     const corners = whole(tri);
-    const reach = reached(index, tri);
-    if (!reach.length) continue;
     const down = upright(tri);
     const near = reach.filter((s) => !apart(corners, planes(s, down)));
     if (near.some((s) => subtract(corners, planes(s, down)).gone.length > 0)) hit.set(t, near);
@@ -269,14 +289,37 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
   yield 'lane openings';
 
   const names = Object.keys(geometry.attributes);
-  const sources = names.map((name) => geometry.getAttribute(name));
-  const made: number[][] = names.map(() => []);
-  const emit = (t: number, weights: number[] | null, k: number) => {
-    for (let n = 0; n < sources.length; n++) {
-      const a = sources[n];
-      for (let c = 0; c < a.itemSize; c++) {
-        made[n].push(weights ? weights[0] * a.getComponent(corner(t * 3), c) + weights[1] * a.getComponent(corner(t * 3 + 1), c) + weights[2] * a.getComponent(corner(t * 3 + 2), c) : a.getComponent(corner(t * 3 + k), c));
+  const columns = names.map((name): Column => {
+    const from = geometry.getAttribute(name) as THREE.BufferAttribute;
+    const Type = from.array.constructor as Float32ArrayConstructor;
+    // room for the mesh as it is and some cut pieces; `room` makes more
+    return { from, raw: (from as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute ? null : from.array, size: from.itemSize, to: new Type((total + 300) * from.itemSize), length: 0 };
+  });
+  const room = (c: Column) => {
+    if (c.length + c.size * 3 <= c.to.length) return;
+    const more = new (c.to.constructor as Float32ArrayConstructor)(c.to.length * 2);
+    more.set(c.to);
+    c.to = more;
+  };
+  const put = (c: Column, value: number) => {
+    c.to[c.length++] = c.from.normalized ? THREE.MathUtils.normalize(value, c.to) : value;
+  };
+  /** A triangle as it was. */
+  const copy = (t: number) => {
+    for (const c of columns) {
+      room(c);
+      for (let k = 0; k < 3; k++) {
+        const i = corner(t * 3 + k);
+        if (c.raw) for (let j = 0, at = i * c.size; j < c.size; j++) c.to[c.length++] = c.raw[at + j];
+        else for (let j = 0; j < c.size; j++) put(c, c.from.getComponent(i, j));
       }
+    }
+  };
+  /** A corner of what is left of a cut one, by its weights of the triangle's three (they are from its fourth number on). */
+  const emit = (t: number, p: P) => {
+    for (const c of columns) {
+      room(c);
+      for (let j = 0; j < c.size; j++) put(c, p[3] * c.from.getComponent(corner(t * 3), j) + p[4] * c.from.getComponent(corner(t * 3 + 1), j) + p[5] * c.from.getComponent(corner(t * 3 + 2), j));
     }
   };
   const groups = geometry.groups.length ? geometry.groups : [{ start: 0, count: total, materialIndex: 0 }];
@@ -286,12 +329,11 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
   for (const group of groups) {
     const start = written;
     for (let t = group.start / 3; t < Math.min(total, group.start + group.count) / 3 && t < count; t++) {
-      if (++done % 1000 === 0) yield 'lane openings';
+      if (++done % 8000 === 0) yield 'lane openings';
       if (out.has(t)) continue;
       const segs = small.has(t) ? undefined : hit.get(t);
       if (!segs) {
-        // untouched: copied as it was
-        for (let k = 0; k < 3; k++) emit(t, null, k);
+        copy(t);
         written += 3;
         continue;
       }
@@ -308,39 +350,38 @@ function* cutGeometry(geometry: THREE.BufferGeometry, world: THREE.Matrix4, inde
       }
       for (const poly of polys) {
         for (let i = 1; i + 1 < poly.length; i++) {
-          for (const p of [poly[0], poly[i], poly[i + 1]]) emit(t, p.slice(3), 0);
+          for (const p of [poly[0], poly[i], poly[i + 1]]) emit(t, p);
           written += 3;
         }
       }
     }
     if (geometry.groups.length) next.addGroup(start, written - start, group.materialIndex);
   }
-  for (let n = 0; n < names.length; n++) {
-    yield 'lane openings';
-    const a = sources[n];
-    const Type = (a as THREE.BufferAttribute).array.constructor as Float32ArrayConstructor;
-    const attribute = new THREE.BufferAttribute(new Type(made[n].length), a.itemSize, a.normalized);
-    if (!a.normalized) attribute.array.set(made[n]);
-    else for (let i = 0; i < made[n].length; i++) attribute.setComponent(Math.floor(i / a.itemSize), i % a.itemSize, made[n][i]);
-    next.setAttribute(names[n], attribute);
-  }
+  yield 'lane openings';
+  columns.forEach((c, n) => next.setAttribute(names[n], new THREE.BufferAttribute(c.to.slice(0, c.length), c.size, c.from.normalized)));
   next.computeBoundingSphere();
   return next;
 }
 
 /** The two walls and the soffit of every stretch of lane inside a building: where the cuts opened a way in, and deep inside, cut or not; and a wall across the end of a lane that stops in one. */
 function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<number, LaneSeg[]>, buildings: readonly PlatformBox[]): Generator<string, void, void> {
-  const squares = new Map<string, PlatformBox[]>();
+  const squares = new Map<number, PlatformBox[]>();
+  const square = (i: number, j: number) => i * 65536 + j;
   for (const c of buildings) {
     for (let i = Math.floor(c.minX / 16); i <= Math.floor(c.maxX / 16); i++) {
       for (let j = Math.floor(c.minZ / 16); j <= Math.floor(c.maxZ / 16); j++) {
-        const list = squares.get(`${i},${j}`);
+        const list = squares.get(square(i, j));
         if (list) list.push(c);
-        else squares.set(`${i},${j}`, [c]);
+        else squares.set(square(i, j), [c]);
       }
     }
   }
-  const behind = (x: number, z: number) => (squares.get(`${Math.floor(x / 16)},${Math.floor(z / 16)}`) ?? []).reduce((top, c) => (x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ ? Math.max(top, c.topY) : top), 0);
+  const behind = (x: number, z: number) => {
+    let top = 0;
+    const list = squares.get(square(Math.floor(x / 16), Math.floor(z / 16)));
+    if (list) for (const c of list) if (c.topY > top && x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ) top = c.topY;
+    return top;
+  };
   const positions: number[] = [];
   const uvs: number[] = [];
   const origin = b.mount.position;
@@ -470,7 +511,7 @@ export function* openLanes(b: DistrictBuilder, index: LaneIndex): Generator<stri
     const bounds = new THREE.Box3();
     const inLane = (world: THREE.Matrix4) => {
       bounds.copy(geometry.boundingBox!).applyMatrix4(world);
-      return index.segments(bounds.min.x, bounds.max.x, bounds.min.z, bounds.max.z).some((s) => bounds.max.y > s.y + FLOOR && bounds.min.y < s.y + HEADROOM);
+      return reached(index, bounds.min.x, bounds.max.x, bounds.min.y, bounds.max.y, bounds.min.z, bounds.max.z).length > 0;
     };
     const instanced = mesh as THREE.InstancedMesh;
     if (instanced.isInstancedMesh) {
@@ -498,7 +539,11 @@ export function* openLanes(b: DistrictBuilder, index: LaneIndex): Generator<stri
   }
   const lanes = new Map<number, LaneSeg[]>();
   const drawn = new THREE.Box3().setFromObject(b.mount);
-  for (const s of index.segments(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) lanes.set(s.lane, [...(lanes.get(s.lane) ?? []), s]);
+  for (const s of index.segments(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) {
+    const list = lanes.get(s.lane);
+    if (list) list.push(s);
+    else lanes.set(s.lane, [s]);
+  }
   yield* linings(
     b,
     index,
