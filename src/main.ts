@@ -44,7 +44,7 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { moveCat, NearSolids } from './catPhysics';
+import { headRoom, moveCat, NearSolids } from './catPhysics';
 import { playerGround } from './world/standOn';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
@@ -2187,6 +2187,9 @@ const camAimWant = new THREE.Vector3();
 
 /** The solid boxes around Lou, for him and his camera. */
 const nearSolids = new NearSolids();
+/** How far back Lou is drawn so that his head stays out of the wall he faces: wanted this frame (x and z of the world), and now. */
+const headWant = { x: 0, z: 0 };
+const headBack = { x: 0, z: 0 };
 const crowdSolids = new NearSolids();
 /** And round the car he drives, which asks about them for each wheel and corner. */
 const driveSolids = new NearSolids();
@@ -2563,7 +2566,8 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
-  const floorY = moveCat(pos, catVelocity, dt, cars.length ? solids.concat(cars) : solids, playerGround());
+  const around = cars.length ? solids.concat(cars) : solids;
+  const floorY = moveCat(pos, catVelocity, dt, around, playerGround());
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -2582,6 +2586,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {
@@ -3155,6 +3160,16 @@ function step(now: number, render = true): void {
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
   stepSkip(dt);
+  // (headWant is set while he is on his feet, by resolveCatPhysics: a jump, a flop, a seat or a ride leaves it at nothing)
+  const easeBack = Math.min(1, dt * 14);
+  headBack.x += (headWant.x - headBack.x) * easeBack;
+  headBack.z += (headWant.z - headBack.z) * easeBack;
+  headWant.x = headWant.z = 0;
+  if (catModel) {
+    catModel.position.x = headBack.x * Math.cos(catYaw) - headBack.z * Math.sin(catYaw);
+    catModel.position.z = headBack.x * Math.sin(catYaw) + headBack.z * Math.cos(catYaw);
+    carryProps.root.position.set(catModel.position.x, 0, catModel.position.z);
+  }
   catHolder.rotation.y = catYaw;
   catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
   props.update(dt, world.colliders);

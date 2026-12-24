@@ -9,6 +9,9 @@ import type { PlatformBox } from './world/builder';
 
 /** Lou's radius for walls (m). */
 export const CAT_RADIUS = 0.28;
+/** His head is this far in front of his middle, and this big round (m): his body's radius alone let it into whatever he walked up to. */
+export const HEAD_AHEAD = 0.62;
+export const HEAD_RADIUS = 0.16;
 /** How tall Lou is for ceilings (m): a box whose underside is lower than this above his feet is in his way. */
 export const CAT_HEAD = 0.65;
 /** The tallest step he walks up without jumping (m) for walls; floors snap him up 0.58 m. */
@@ -80,6 +83,59 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
     }
   }
   return floorY;
+}
+
+/** Would his body stand in this box (one he can't step on)? */
+const blocks = (x: number, y: number, z: number, r: number, b: PlatformBox) =>
+  y + CAT_HEAD > b.minY && y < b.topY - 0.05 && (b.isWall || b.topY > y + CAT_STEP) && overlapsXZ(x, z, r, b);
+
+/** The highest box top under his feet (minus infinity with none). */
+function footing(x: number, y: number, z: number, cols: readonly PlatformBox[]): number {
+  let top = -Infinity;
+  for (const b of cols) if (!b.isWall && y >= b.topY - FLOOR_SNAP && b.topY > top && overlapsXZ(x, z, CAT_RADIUS * 0.85, b)) top = b.topY;
+  return top;
+}
+
+/**
+ * How far back (x and z, m) Lou has to be drawn for his head to stay out of what he faces, into `out`; zeros with nothing in the way.
+ * Only the drawing: where he is and where he can go stay `moveCat`'s alone, so no corner, stair or gap can hold him by his nose.
+ * As far as there is room: not into something behind him, and not over the edge of what he stands on.
+ */
+export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], out: { x: number; z: number }): { x: number; z: number } {
+  out.x = 0;
+  out.z = 0;
+  const dirX = Math.sin(yaw);
+  const dirZ = Math.cos(yaw);
+  const ax = dirX * HEAD_AHEAD;
+  const az = dirZ * HEAD_AHEAD;
+  // his head, or his neck: a thin wall can be between the two
+  const inside = (dx: number, dz: number, b: PlatformBox) =>
+    blocks(pos.x + dx + ax, pos.y, pos.z + dz + az, HEAD_RADIUS, b) || blocks(pos.x + dx + ax / 2, pos.y, pos.z + dz + az / 2, HEAD_RADIUS, b);
+  if (!cols.some((b) => inside(0, 0, b))) return out;
+  // on a stair the steps ahead are higher than his head's place now, and he goes up with them
+  const stands = footing(pos.x, pos.y, pos.z, cols);
+  if (footing(pos.x + dirX * CAT_RADIUS, pos.y, pos.z + dirZ * CAT_RADIUS, cols) > Math.max(stands, pos.y) + 0.05) return out;
+  let backX = 0;
+  let backZ = 0;
+  for (const b of cols) {
+    if (!inside(backX, backZ, b)) continue;
+    const hx = pos.x + ax + backX;
+    const hz = pos.z + az + backZ;
+    // back to the side of the box that his body is on; round a corner, whichever way is shorter
+    const dx = pos.x <= b.minX ? b.minX - HEAD_RADIUS - hx : pos.x >= b.maxX ? b.maxX + HEAD_RADIUS - hx : 0;
+    const dz = pos.z <= b.minZ ? b.minZ - HEAD_RADIUS - hz : pos.z >= b.maxZ ? b.maxZ + HEAD_RADIUS - hz : 0;
+    if (dx && (!dz || Math.abs(dx) <= Math.abs(dz))) backX += dx;
+    else backZ += dz;
+  }
+  for (const part of [1, 0.75, 0.5, 0.25]) {
+    const x = pos.x + backX * part;
+    const z = pos.z + backZ * part;
+    if (cols.some((b) => blocks(x, pos.y, z, CAT_RADIUS - 0.02, b)) || footing(x, pos.y, z, cols) < stands - 0.05) continue;
+    out.x = backX * part;
+    out.z = backZ * part;
+    break;
+  }
+  return out;
 }
 
 /** How far round its middle a `NearSolids` list reaches (m), and how far from it something may be asked about. */
