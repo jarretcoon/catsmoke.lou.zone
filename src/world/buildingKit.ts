@@ -7,6 +7,7 @@
 // 6 m shed and a 60 m wall. A wall's colour is its vertex colour times the picture, which is why the stucco is painted near white and the glass dark.
 import * as THREE from 'three';
 import { addGroundDetail } from './groundDetail.ts';
+import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
@@ -257,6 +258,8 @@ function sharedPictures(res: ResourceScope): Shared {
 export interface FrontageMaterials {
   /** Materials with a night-light picture: register them with `b.nightGlow(m, day, night)`. */
   glowing: THREE.MeshStandardMaterial[];
+  /** The lots' asphalt, lit by lamps at night: register with `b.nightGlow(m, 0, GROUND_NIGHT)` (groundGlow.ts). */
+  lamps: THREE.MeshStandardMaterial[];
   forKey(key: string): THREE.Material | null;
 }
 
@@ -267,6 +270,7 @@ export const UNDERSIDE_GLOW = 0.5;
 export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
   const pics = sharedPictures(res);
   const glowing: THREE.MeshStandardMaterial[] = [];
+  const lamps: THREE.MeshStandardMaterial[] = [];
   const cache = new Map<string, THREE.Material>();
   const make = (key: string): THREE.Material | null => {
     if (key.startsWith('wall/')) {
@@ -293,12 +297,14 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       const m = res.material(
         new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
+      if (asphalt) lamps.push(lampLit(m));
       return asphalt ? addGroundDetail(m, { kind: 'asphalt', wear: 1 }) : m;
     }
     return null;
   };
   return {
     glowing,
+    lamps,
     forKey(key) {
       if (!cache.has(key)) {
         const m = make(key);

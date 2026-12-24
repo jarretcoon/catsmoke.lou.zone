@@ -10,6 +10,7 @@
 //
 // `?district=strip` also registers S1, so the Boulevard and the Welcome sign are there to look from.
 import * as THREE from 'three';
+import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
@@ -179,7 +180,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
-  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 })), -0.035);
+  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }))), 0, GROUND_NIGHT), -0.035);
   b.zone('Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 
@@ -232,6 +233,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     b.add(m);
   }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'building meshes';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);

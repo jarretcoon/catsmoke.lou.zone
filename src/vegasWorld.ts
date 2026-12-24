@@ -418,6 +418,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     moonKey.copy(GLOW_KEY).lerp(moonTrue, moonUp).normalize();
     keyDir.copy(sunDir).lerp(moonKey, night * night).normalize();
     sun.intensity *= 1 - night * 0.22 * (1 - moonUp * (0.35 + 0.65 * moonLitFraction(moonAge)));
+    // Street lamps and signs from every side fill what the moon leaves dark: by night a shadow takes a little under half of its light.
+    sun.shadow.intensity = THREE.MathUtils.lerp(1, 0.45, night);
     applyWeatherLight(weather.state, t, sun, hemi, fog, tmpC);
     // Moon shadows only show near Lou under the neon, and the higher moon's box takes in more of the Strip than
     // the old low light did. At night the box is tighter and stops a little past Lou (anything beyond him can only

@@ -8,6 +8,7 @@
 // normal visit loads nothing and no existing view changes.
 import { offLanes } from '../world/resortFronts.ts';
 import * as THREE from 'three';
+import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -161,7 +162,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   }, moved);
   yield 'roads';
 
-  const kit = createRoadKit(b.res);
+  const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
   for (const m of roadMeshes(roads, kit, b.res)) {
     m.userData.road = true; // laneOpenings.ts leaves the road itself alone
     b.add(m);

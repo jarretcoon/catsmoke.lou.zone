@@ -20,7 +20,7 @@ function nugget(b: WorldBuilder): void {
     id: 'golden-nugget', casinoName: 'Golden Nugget', minX: -hw, maxX: hw, minZ: -hd, maxZ: hd, height: 7.8,
     entrance: { side: 'north', at: 13, width: 6 },
     indoors: true, bare: ['north', 'south', 'west', 'east'],
-    carpet: ['#7a5a1c', '#e8c872', '#f4ead0'], wall: 0xeaddbb, ceiling: 0xf6eed8, ceilingGlow: 0.25, light: 0xffdf9a, felt: 0x1f6a3c,
+    carpet: ['#7a5a1c', '#e8c872', '#f4ead0'], wall: 0xeaddbb, ceiling: 0xf6eed8, ceilingGlow: 0x5a4a2a, light: 0xffdf9a, felt: 0x1f6a3c,
     slotLabel: 'Golden Nugget slots',
     slots: { accent: '#ffd870', topper: 0xffc83a, rows: [-1, 1].map((s) => ({ x: s * 0.36, z: -1, count: 7, along: 'z' as const, facing: (s * Math.PI) / 2 })) },
     tables: [
@@ -72,7 +72,7 @@ function binions(b: WorldBuilder): void {
     id: 'binions', casinoName: "Binion's", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd, height: 5.2,
     entrance: { side: 'south', at: -11, width: 6 },
     indoors: true, bare: ['north', 'south', 'west', 'east'],
-    carpet: ['#4a0c0c', '#b8862c', '#1c0806'], wall: 0x5a1c16, ceiling: 0x3a1c12, ceilingGlow: 0.12, light: 0xffb868, felt: 0x176034,
+    carpet: ['#4a0c0c', '#b8862c', '#1c0806'], wall: 0x5a1c16, ceiling: 0x3a1c12, ceilingGlow: 0x4a2410, light: 0xffb868, felt: 0x176034,
     slotLabel: "Binion's slots",
     slots: { accent: '#ff5a3a', topper: 0xff4a2a, rows: [-1, 1].map((s) => ({ x: 2 + s * 0.36, z: 0, count: 6, along: 'z' as const, facing: (s * Math.PI) / 2 })) },
     tables: [
