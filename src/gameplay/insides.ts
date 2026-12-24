@@ -549,6 +549,22 @@ const slantBoxes = (s0: number, s1: number, n0: number, n1: number, y0: number, 
   return boxes;
 };
 
+/** Fremont Street: the Golden Nugget, its door in the front on the mall (insideFremont.district.ts builds both about their own middles). */
+export const GOLDEN_NUGGET = row('inside-golden-nugget', makeTurn({ from: [0, 0], to: [2517, -6184] }), [
+  [-17.25, 17.25, -16.25, 16.25, -0.3, 8.3],
+  [10, 16, -21.9, -15.9, -0.3, 5.05], // the way in
+  [10.1, 15.9, -22.6, -21.6, 0.02, 4.6],
+  [10.1, 15.9, -23.4, -20.4, 0.02, 4.6, 'solids'],
+]);
+
+/** Binion's, across the mall. */
+export const BINIONS = row('inside-binions', makeTurn({ from: [0, 0], to: [2556, -6239] }), [
+  [-16.25, 16.25, -12.75, 12.75, -0.3, 5.9],
+  [-14, -8, 12.4, 19.2, -0.3, 5.05], // the way in
+  [-13.9, -8.1, 18.8, 19.8, 0.02, 4.6],
+  [-13.9, -8.1, 17.6, 20.6, 0.02, 4.6, 'solids'],
+]);
+
 /** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
 export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [1.1, 33.4, -261.9, -228, -0.3, 5.7],
@@ -559,6 +575,8 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
 ]);
 
 export const INSIDES: readonly InsideRow[] = [
+  GOLDEN_NUGGET,
+  BINIONS,
   CATEGORY_TEN,
   BELLAGIO,
   ABC_MIRACLE_MILE,
