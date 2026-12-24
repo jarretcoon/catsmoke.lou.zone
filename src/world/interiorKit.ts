@@ -64,7 +64,7 @@ let _atlasGlow: THREE.MeshBasicMaterial | null = null;
 export function atlasGlow(): THREE.MeshBasicMaterial {
   return (_atlasGlow ??= new THREE.MeshBasicMaterial({ map: interiorAtlas(), vertexColors: true }));
 }
-const texMats = new Map<THREE.Texture, THREE.Material>();
+const texMats = new WeakMap<THREE.Texture, THREE.Material>(); // weak: a room paints new pictures every time it opens, and the old ones have to go with it
 /** One cached material per tiling texture (UVs carry the tiling). */
 export function texMat(t: THREE.Texture, kind: 'lit' | 'glow' | 'cutout' = 'lit', rough = 0.85): THREE.Material {
   let m = texMats.get(t);

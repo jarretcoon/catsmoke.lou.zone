@@ -37,7 +37,20 @@ interface Group {
 /** After the last read, wait this long before releasing: the textures of one view upload over a few frames. */
 const GRACE_MS = 1500;
 
-const groups = new Map<HTMLCanvasElement, Group>();
+const groups = new WeakMap<HTMLCanvasElement, Group>();
+/**
+ * Every group, held weakly. A group's `regen` closes over whatever painted it, which for a place's own sign is the place's whole builder:
+ * a strong list here kept every room Lou had ever been in. The texture's source keeps its group alive (the getter below), so a group is
+ * here exactly as long as someone can still draw with it.
+ */
+const known = new Set<WeakRef<Group>>();
+function* kept(): Generator<Group> {
+  for (const ref of known) {
+    const g = ref.deref();
+    if (g) yield g;
+    else known.delete(ref);
+  }
+}
 const bySource = new WeakMap<object, Group>();
 const candidates: Group[] = [];
 const stats = { released: 0, revived: 0, restored: 0, worstSlice: 0, reviveMs: 0, worstRevive: 0 };
@@ -105,6 +118,7 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
     const label = import.meta.env.DEV || import.meta.env.MODE === 'check' ? `${name} @ ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '(')).join(' < ')}` : '';
     g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, verified: false, readAt: 0, queued: false };
     groups.set(canvas, g);
+    known.add(new WeakRef(g));
   }
   if (bySource.has(src)) return tex;
   const grp = g;
@@ -167,7 +181,7 @@ export function repainter(): {
  */
 export function holdAll(held: boolean): void {
   enabled = held;
-  for (const g of groups.values()) {
+  for (const g of kept()) {
     if (held) {
       if (!g.released) release(g);
     } else revive(g);
@@ -205,7 +219,7 @@ const restored: Group[] = [];
 /** The graphics context came back: every released picture is drawn again (in slices, `pumpRestore`) before the next upload needs it. */
 export function contextRestored(): void {
   restoreQueue.length = 0;
-  for (const g of groups.values()) if (g.released) restoreQueue.push(g);
+  for (const g of kept()) if (g.released) restoreQueue.push(g);
 }
 
 /** True while pictures are still being drawn back: the caller skips rendering so three.js does not upload a 1 x 1 canvas. */
@@ -250,7 +264,7 @@ export function textureStats(): { groups: number; released: number; live: number
   let liveMB = 0;
   let releasedN = 0;
   let releasedMB = 0;
-  for (const g of groups.values()) {
+  for (const g of kept()) {
     const mb = (g.w * g.h * 4) / 1048576;
     if (g.released) {
       releasedN++;
@@ -260,7 +274,7 @@ export function textureStats(): { groups: number; released: number; live: number
       liveMB += mb;
     }
   }
-  return { groups: groups.size, released: releasedN, live, liveMB: +liveMB.toFixed(1), releasedMB: +releasedMB.toFixed(1), revived: stats.revived, restored: stats.restored, queued: restoreQueue.length, worstSliceMs: +stats.worstSlice.toFixed(1), reviveMs: +stats.reviveMs.toFixed(1), worstReviveMs: +stats.worstRevive.toFixed(1) };
+  return { groups: live + releasedN, released: releasedN, live, liveMB: +liveMB.toFixed(1), releasedMB: +releasedMB.toFixed(1), revived: stats.revived, restored: stats.restored, queued: restoreQueue.length, worstSliceMs: +stats.worstSlice.toFixed(1), reviveMs: +stats.reviveMs.toFixed(1), worstReviveMs: +stats.worstRevive.toFixed(1) };
 }
 
 /** How two drawings of one canvas differ: every pixel that is not identical, and the ones where some channel is more than `LOUD` levels apart. */
@@ -313,7 +327,7 @@ export function verifyRegen(): {
   let live = 0;
   let releasedChecked = 0;
   let checked = 0;
-  for (const g of groups.values()) {
+  for (const g of kept()) {
     if (g.verified) continue; // an earlier call did it
     g.verified = true;
     checked++;

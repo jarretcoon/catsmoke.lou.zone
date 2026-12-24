@@ -75,6 +75,7 @@ export function nearestByKind<T>(kinds: number, cap: number) {
     reach,
     clear(): void {
       n.fill(0);
+      for (const l of lists) l.fill(undefined as T); // a car past the count would keep its whole street in memory after it unloads
     },
     add(kind: number, d: number, car: T): void {
       const ds = dist[kind], l = lists[kind];
