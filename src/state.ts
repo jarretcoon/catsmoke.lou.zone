@@ -32,6 +32,9 @@ export interface GameStats {
   wantedEscapes: number;
   maxStars: number;
   carsStolen: number;
+  /** Fares he dropped off in a cab he took (src/cabFares.ts), and the most in a row. */
+  cabFares: number;
+  cabBest: number;
   burgersEaten: number;
   tablesLost: number;
   vapeTricks: number;
@@ -137,6 +140,8 @@ export function defaultState(): GameState {
       wantedEscapes: 0,
       maxStars: 0,
       carsStolen: 0,
+      cabFares: 0,
+      cabBest: 0,
       burgersEaten: 0,
       tablesLost: 0,
       vapeTricks: 0,
