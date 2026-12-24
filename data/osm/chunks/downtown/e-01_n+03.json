@@ -1,0 +1,17 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-04/downtown/c4_r3.xml","sha256":"ba57e2d23cdbff83f675f369c82fa28995ebc06a1d80898ce76b2c7fc54353e6"}]},
+  "format": 1,
+  "cell": {"e":-1,"n":3,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [-252.84,-1647.76,-241.64,-1625.78],
+  "ways": [
+
+  ],
+  "nodes": [
+    {"id":3535715051,"x":-244.12,"z":-1643.06,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":5717486837,"x":-250.31,"z":-1630.43,"tags":{"crossing:barrier":"half","railway":"level_crossing"}},
+    {"id":13203372119,"x":-241.64,"z":-1647.76,"tags":{"crossing:barrier":"half","railway":"crossing"}},
+    {"id":13203372120,"x":-252.84,"z":-1625.78,"tags":{"crossing:barrier":"half","railway":"crossing"}}
+  ]
+}

@@ -38,7 +38,7 @@ test('the title note says what the real-size map has and has not, in a line', ()
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {
   assert.deepEqual(REAL_PLACES.map((p) => p.id), [
     'sign', 'mandalay', 'luxor', 'excalibur', 'tropicana', 'nyny', 'mgm', 'parkmgm', 'showcase', 'blvd', 'cosmopolitan', 'paris', 'bellagio', 'caesars', 'flamingo', 'linq',
-    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'circus', 'fontainebleau', 'sahara', 'strat', 'townsquare',
+    'harrahs', 'guitar', 'sphere', 'venetian', 'treasureisland', 'wynn', 'fashionshow', 'encore', 'resortsworld', 'circus', 'fontainebleau', 'sahara', 'strat', 'fremont', 'townsquare',
   ]);
   for (const p of REAL_PLACES) {
     const d = Math.hypot(p.car[0] - p.lou[0], p.car[1] - p.lou[1]);
@@ -135,7 +135,7 @@ test('the map drawing covers every starting place and is drawn from built ground
   for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < maxX && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
   // the districts build nothing north of z -4500 or south of z 5760: nor does the map draw a building there
-  for (const ring of map.buildings) assert.ok(ring[1] > -4600 && ring[1] < 6000, `a building at z ${ring[1]}`);
+  for (const ring of map.buildings) assert.ok(ring[1] > -7100 && ring[1] < 6000, `a building at z ${ring[1]}`);
   for (const d of DOORS) assert.ok(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ, `${d.name} is off the map`);
 });
 
@@ -147,6 +147,6 @@ test('the names beside the Boulevard never overlap and keep their order', () => 
   for (let i = 1; i < got.length; i++) assert.ok(got[i] - got[i - 1] > 13.99, `${got[i - 1]} and ${got[i]}`);
   assert.equal(Math.round(boulevardX(0)), -20);
   assert.ok(boulevardX(-3600) > 1550 && boulevardX(-3600) < 1650, 'past the Strat');
-  assert.equal(boulevardX(-9000), 1865);
+  assert.equal(boulevardX(-9000), 2889);
   assert.equal(boulevardX(9000), 34);
 });
