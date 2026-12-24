@@ -8,6 +8,7 @@ import * as R from '../world/realScale.ts';
 import '../world/frontageCatalogs.ts';
 import { Pile, board, footprintColliders, glowing, merge, roof, solid, words, type Pt } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
+import { plazaFloor } from './plazaFloor.ts';
 
 const ID = 'hero-arena';
 const BOUNDS = { minX: 2470, maxX: 2700, minZ: 1030, maxZ: 1235 };
@@ -204,6 +205,8 @@ function* bowl(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     const top = stepTop(n);
     if (top > 0.1) b.collider(x, x + S, z, z + S, y0, y0 + top);
   }
+  // the walk from the roundabout's curb to the doors, as wide as the stairs and a little more
+  plazaFloor(b, f.ring(-23, 23, 0, OUT + 27), { base: '#b3ada1', joint: '#837d72', along: [0.7353, 0.6777], pattern: 'band' }, y0);
   const till = f.at(0, 0, OUT + 1.6);
   b.shopSpots.push({ kind: 'store', position: b.toWorld(till.x, y0, till.z), radius: 2.8, label: 'Thomas & Mack Center', hint: 'the box office', catalog: 'thomas-mack' });
   // the tickets banner on the ring to the right of the stairs
