@@ -112,7 +112,7 @@ function shell(b: WorldBuilder): void {
   b.light(0x9aa8ff, 11, 17, 858, 2.6, -2081.2, 0.95);
   b.light(0xc8a0ff, 9, 14, 865.4, 2.6, -2081, 0.95);
   b.light(0xffd8e8, 11, 14, 858, 2.7, -2072.8, 0.95);
-  b.light(0xfff0dc, 3.2, 12, 857, 2.6, -2088.4, 0.95); // over the counter: soft, the cooks stand right under it
+  b.light(0xfff0dc, 2.6, 12, 857, 2.35, -2087.1, 0.95); // over the counter: soft, the cooks stand right under it
   b.light(0xff4a5a, 13, 14, FX, 2.9, FZ, 0.95);
   b.light(0xd070ff, 9, 15, 862.6, 2.7, -2098.6, 0.95);
   m.flush(b);
@@ -175,6 +175,11 @@ function dining(b: WorldBuilder): void {
     for (const [z, s] of [[z0, -1], [z1, 1]]) {
       m.box(RED(), (x0 + x1) / 2, 0.08, z + s * 0.02, x1 - x0, 0.03, 0.03);
       m.box(BLUE(), (x0 + x1) / 2, 0.79, z + s * 0.01, x1 - x0, 0.09, 0.05);
+    }
+    for (const [x, s] of [[x0, -1], [x1, 1]]) {
+      channels(m, k.violet, x, 0.42, (z0 + z1) / 2, z1 - z0, 0.72, (s * PI) / 2);
+      m.box(RED(), x + s * 0.02, 0.08, (z0 + z1) / 2, 0.03, 0.03, z1 - z0);
+      m.box(BLUE(), x + s * 0.01, 0.79, (z0 + z1) / 2, 0.05, 0.09, z1 - z0);
     }
     m.box(CHROME(), (x0 + x1) / 2, 0.85, (z0 + z1) / 2, x1 - x0 + 0.04, 0.03, z1 - z0 + 0.04);
     b.collider(x0, x1, z0, z1, 0, 0.86, true);
