@@ -87,6 +87,8 @@ export interface InteriorOptions {
   pokerRoom?: [number, number, number, number];
   /** Paris: cobblestone paths [minX, maxX, minZ, maxZ] (also kept clear). */
   paths?: Array<[number, number, number, number]>;
+  /** A painted sky of its own (the ceiling, and the upper walls of Paris). */
+  sky?: THREE.CanvasTexture;
   /** Paris: where the Eiffel Tower's legs come down inside the casino. */
   eiffelLegs?: Array<[number, number]>;
   /** Slots-A-Fun: the giant novelty slot machine (centre x, z, facing). */
@@ -836,8 +838,9 @@ function ceiling(k: Kit, s: CasinoSpec, look: Look, cy: number, x0: number, x1: 
     case 'sky': {
       const g = new THREE.PlaneGeometry(W, D);
       g.rotateX(Math.PI / 2);
-      k.add(g, texMat(skyTexture(), 'glow'), 0xffffff, cx, cy, cz);
-      (texMat(skyTexture(), 'glow') as THREE.MeshBasicMaterial).color.setHex(0xa8b4c4);
+      const own = s.interior?.sky;
+      k.add(g, texMat(own ?? skyTexture(), 'glow'), 0xffffff, cx, cy, cz);
+      (texMat(own ?? skyTexture(), 'glow') as THREE.MeshBasicMaterial).color.setHex(own ? 0xffffff : 0xa8b4c4);
       break;
     }
     case 'drop': {
@@ -956,7 +959,7 @@ function parisSet(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, cy: number
   const iz0 = s.minZ + 0.6;
   const iz1 = s.maxZ - 0.6;
   // Sky painted down the upper walls to the rooflines
-  const skyM = texMat(skyTexture(), 'glow');
+  const skyM = texMat(io.sky ?? skyTexture(), 'glow');
   const roofTop = 9.6;
   for (const [x, z, w, ry] of [
     [(ix0 + ix1) / 2, iz0 + 0.01, ix1 - ix0, 0],

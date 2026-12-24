@@ -416,7 +416,7 @@ export function lamp(m: Merger, k: Look, x: number, y: number, z: number, ceilin
 }
 
 /** A tree out of plaster and silk: a thick trunk that bends as it climbs, and a roof of blossom spread under the ceiling. */
-export function tree(m: Merger, k: Look, x: number, z: number, spread: number, top: number, seed: number, hang = false): void {
+export function tree(m: Merger, k: Pick<Look, 'blossom' | 'wisteria'>, x: number, z: number, spread: number, top: number, seed: number, hang = false): void {
   const R = dice(seed);
   const bark = mat(0x5c5048, 0.95);
   const lean = R() * 6.283;
