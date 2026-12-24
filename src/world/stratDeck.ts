@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import type { RideView, Rideable } from '../rides';
 import type { WorldBuilder } from './builder';
 import { Kit, buildPeople, glowMat, vcMat, type Person } from './interiorKit';
@@ -433,7 +434,7 @@ export function stratDeck(b: WorldBuilder, lift: Lift, rides: Rides): void {
     for (let i = 0; i < 40; i++) {
       const c = [0x3f8f5a, 0xb87a3a, 0xe4dcc4, 0x7ab4d8, 0x8a2c30, 0x2c4a86][(i * 5) % 6];
       const x = bx - 2.55 + (i % 20) * 0.268;
-      if (Math.abs(x - bx) > 1.0) k.cyl(vcMat(0.25, 0.1), c, x, 2.94, bz + (i < 20 ? -0.42 : 0.42), 0.035, 0.06, 0.34, 7);
+      if (Math.abs(x - bx) > 1.0) bottle(k, c, x, 2.94, bz + (i < 20 ? -0.42 : 0.42), 0.34);
     }
     for (const s of [-1, 1]) {
       k.box(vcMat(0.6), 0xb08a5c, bx, 3.13, bz + s * 0.66, 2, 0.68, 0.04);

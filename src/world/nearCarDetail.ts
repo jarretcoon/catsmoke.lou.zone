@@ -208,7 +208,7 @@ export function createNearCars(scene: THREE.Scene): { update(eye: THREE.Vector3,
       for (let i = 0; i < cars.length; i++) {
         const c = cars[i];
         // the whole-body far kinds only: a box-built parked taxi carries its own sign
-        if (c.kind !== 'taxi' || c.look === undefined || !hasBody(c.look) || c.hidden || c.taken || !c.src.live) continue;
+        if (c.kind !== 'taxi' || c.look === undefined || !hasBody(c.look) || BODIES[c.look].name === 'van' || c.hidden || c.taken || !c.src.live) continue; // a cargo van is no cab
         const d = (c.x - eye.x) ** 2 + (c.z - eye.z) ** 2;
         if (d <= SIGN_M * SIGN_M) signed.add(0, d, c);
       }

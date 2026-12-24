@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottleGeometry } from './bottleShape';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import { makeChaseBulbTexture, makeFanFrondTexture, makeFanTrunkTexture, makePalmFrondTexture, makePalmTrunkTexture, makeSignTexture, rng } from './textures';
@@ -963,6 +964,8 @@ export function crapsTable(feltHex: number): THREE.Group {
   return g;
 }
 
+let bottleGlass: THREE.MeshStandardMaterial | undefined;
+
 export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(len, 1.05, 0.8), mat(frontHex, 0.5), 0, 0.525, 0, true));
@@ -972,7 +975,8 @@ export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e):
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), mat(0x220d12, 0.6), x, 0.78, 0.85));
   }
   for (let x = -len / 2 + 0.4; x < len / 2; x += 0.5) {
-    g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 8), mat([0x2e8b57, 0x8b4513, 0x87ceeb, 0xd2b48c][Math.abs(Math.round(x * 2)) % 4], 0.1, 0.1, { transparent: false }), x, 1.28, -0.25));
+    const { shape, turn } = bottleGeometry([0x2e8b57, 0x8b4513, 0x87ceeb, 0xd2b48c][Math.abs(Math.round(x * 2)) % 4], x, 1.13, -0.25, 0.32);
+    g.add(mesh(shape.rotateY(turn), (bottleGlass ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2 })), x, 1.13, -0.25));
   }
   return g;
 }

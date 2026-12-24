@@ -2,6 +2,7 @@
 // carpet, the obelisk with the rams at its foot, the stepped temple of the Blue Man Group's theater with the box office before it, King Tut, Titanic and Bodies
 // along the north side, Diablo's bar under its folded metal wings, the Atrium Showroom's marquee in the old town, and the food court with its striped tent.
 // Metres from the middle of the pyramid's floor (src/gameplay/luxorAtrium.ts), up from the deck.
+import { bottle } from '../world/barBottles';
 import * as THREE from 'three';
 import { LUXOR_ATRIUM } from '../gameplay/luxorAtrium.ts';
 import { CATALOGS } from '../shopCatalogs';
@@ -631,7 +632,7 @@ function diablos(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
     k.box(vcMat(0.6), 0x1a1210, 0, 1.6, -2.4, 11, 3.2, 0.8);
     for (let j = 0; j < 3; j++) {
       k.box(glowMat(), 0xffb060, 0, 1.18 + j * 0.62, -1.9, 10.6, 0.03, 0.34);
-      for (let u = -5; u <= 5; u += 0.4) k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.abs(Math.round(u * 7 + j * 3)) % 5], u, 1.34 + j * 0.62, -1.88, 0.03, 0.05, 0.28, 6);
+      for (let u = -5; u <= 5; u += 0.4) bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.abs(Math.round(u * 7 + j * 3)) % 5], u, 1.36 + j * 0.62, -1.88, 0.33);
     }
     for (const u of [-2.6, 2.4]) ppl.standing.push({ x: OX + cx + u, y: D, z: OZ + cz + 4.6, rot: 0, shirt: 0x101010, vest: 0x8a1a10 });
     // the wings

@@ -484,7 +484,7 @@ export function buildCaesarsCasinoDressing(b: WorldBuilder): void {
   const crystal = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe6b0, emissiveIntensity: 1.15, roughness: 0.15, metalness: 0.2 });
   chandelier(k, cx, colH + 0.9 + (Rr + 0.45) * 0.6 - 0.2, cz, 1.6, crystal, gilt);
   // Caesar on his plinth at the centre
-  statue(k, marble, cx, 1.8, cz, 3.2, Math.PI / 2, 0, mat(0x8a7a64, 0.5));
+  statue(k, marble, cx, 1.8, cz, 3.2, Math.PI / 2, 0, mat(0xc4b28e, 0.45));
   k.box(gilt, cx, 1.85, cz, 1.5, 0.1, 1.5);
   b.collider(cx - 1.1, cx + 1.1, cz - 1.1, cz + 1.1, 0, 5.2, true);
   // Statues along the north and south walls, chandeliers over the tables
@@ -494,7 +494,7 @@ export function buildCaesarsCasinoDressing(b: WorldBuilder): void {
     [-90, -78.4, Math.PI],
     [-68, -78.4, Math.PI],
   ] as Array<[number, number, number]>) {
-    statue(k, marble, x, 1.4, z + (f ? -0.5 : 0.5), 2.6, f, f ? 1 : 0, mat(0x8a7a64, 0.5));
+    statue(k, marble, x, 1.4, z + (f ? -0.5 : 0.5), 2.6, f, f ? 1 : 0, mat(0xc4b28e, 0.45));
     b.collider(x - 0.8, x + 0.8, z - 0.9, z + 0.9, 0, 3.8, true);
   }
   for (const [x, z] of [

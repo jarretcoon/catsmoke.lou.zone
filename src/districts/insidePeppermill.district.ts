@@ -7,7 +7,8 @@ import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
-import { GUEST_SHIRTS, peopleInGroups, type Person } from '../world/interiorKit';
+import { GUEST_SHIRTS, Kit, peopleInGroups, type Person } from '../world/interiorKit';
+import { bottle } from '../world/barBottles';
 import { basic, mat } from '../world/props';
 import '../world/realShopCatalogs';
 import { addStool, arcSlots } from '../world/seats';
@@ -111,7 +112,7 @@ function shell(b: WorldBuilder): void {
   b.light(0x9aa8ff, 11, 17, 858, 2.6, -2081.2, 0.95);
   b.light(0xc8a0ff, 9, 14, 865.4, 2.6, -2081, 0.95);
   b.light(0xffd8e8, 11, 14, 858, 2.7, -2072.8, 0.95);
-  b.light(0xfff0dc, 11, 12, 858.4, 2.7, -2090, 0.95);
+  b.light(0xfff0dc, 2.6, 12, 857, 2.35, -2087.1, 0.95); // over the counter: soft, the cooks stand right under it
   b.light(0xff4a5a, 13, 14, FX, 2.9, FZ, 0.95);
   b.light(0xd070ff, 9, 15, 862.6, 2.7, -2098.6, 0.95);
   m.flush(b);
@@ -174,6 +175,11 @@ function dining(b: WorldBuilder): void {
     for (const [z, s] of [[z0, -1], [z1, 1]]) {
       m.box(RED(), (x0 + x1) / 2, 0.08, z + s * 0.02, x1 - x0, 0.03, 0.03);
       m.box(BLUE(), (x0 + x1) / 2, 0.79, z + s * 0.01, x1 - x0, 0.09, 0.05);
+    }
+    for (const [x, s] of [[x0, -1], [x1, 1]]) {
+      channels(m, k.violet, x, 0.42, (z0 + z1) / 2, z1 - z0, 0.72, (s * PI) / 2);
+      m.box(RED(), x + s * 0.02, 0.08, (z0 + z1) / 2, 0.03, 0.03, z1 - z0);
+      m.box(BLUE(), x + s * 0.01, 0.79, (z0 + z1) / 2, 0.05, 0.09, z1 - z0);
     }
     m.box(CHROME(), (x0 + x1) / 2, 0.85, (z0 + z1) / 2, x1 - x0 + 0.04, 0.03, z1 - z0 + 0.04);
     b.collider(x0, x1, z0, z1, 0, 0.86, true);
@@ -333,10 +339,12 @@ function fireside(b: WorldBuilder): void {
     else addStool({ x, y: 0, z: bz + 0.85, h: 0.82, yaw: PI });
   }
   m.box(mat(0x4a3a88, 0.5, 0.4, { emissive: 0x1c0e48 }), bx, 1.95, BACK + 0.24, 9, 1.7, 0.04);
+  const shelves = new Kit();
   for (const y of [1.2, 1.62, 2.04]) {
     m.box(basic(0x6a3aff), bx, y, BACK + 0.45, 9, 0.03, 0.34);
-    for (let i = 0; i < 26; i++) m.at(mat([0x2f7a5a, 0xc8762a, 0xb8c8d8, 0x7a2430, 0x2a4a9a][(i * 3 + Math.round(y * 5)) % 5], 0.15, 0.1), new THREE.CylinderGeometry(0.03, 0.045, 0.26 + (i % 3) * 0.04, 7), bx - 4.3 + i * 0.344, y + 0.16, BACK + 0.46);
+    for (let i = 0; i < 26; i++) bottle(shelves, [0x2f7a5a, 0xc8762a, 0xb8c8d8, 0x7a2430, 0x2a4a9a][(i * 3 + Math.round(y * 5)) % 5], bx - 4.3 + i * 0.344, y + 0.18, BACK + 0.46, 0.33);
   }
+  shelves.flush(b.root);
   for (const x of [bx - 3, bx + 3]) {
     m.box(BLACK(), x, 2.66, BACK + 0.5, 1.5, 0.66, 0.08);
     m.box(basic(x < bx ? 0x3a8a4a : 0x3a6ad8), x, 2.66, BACK + 0.55, 1.4, 0.58, 0.01);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, buildPeople, gateOpen, glassMat, glowMat, kitSeat, usableDoor, vcMat, type GateBox, type Person } from './interiorKit';
@@ -286,7 +287,7 @@ export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
     for (let i = 0; i < nb; i++) {
       const a = (i / nb) * Math.PI * 2;
       const rr = 0.95 - tier * 0.12;
-      k.cyl(glow, [0xffc46a, 0x9af0ff, 0xff8ad8, 0xc8ff8a, 0xfff2d0][(i + tier) % 5], CX + Math.cos(a) * rr, y + 0.12, CZ + Math.sin(a) * rr, 0.035, 0.045, 0.24, 6);
+      bottle(k, [0xc8823a, 0x4aa8c8, 0xc84a9a, 0x6aa84a, 0xd8c8a0][(i + tier) % 5], CX + Math.cos(a) * rr, y + 0.14, CZ + Math.sin(a) * rr, 0.3);
     }
   }
   k.cyl(glow, 0x2a0e44, CX, 3.2, CZ, 0.42, 0.42, 1.2, 16);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
@@ -363,7 +364,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       k.box(vcMat(0.2, 0.3), 0x0a0a0e, (bx0 + bx1) / 2, 1.12, iz1 - 0.65, bx1 - bx0 + 0.1, 0.05, 0.85);
       k.box(glowMat(), 0xa050ff, (bx0 + bx1) / 2, 0.08, iz1 - 1.01, bx1 - bx0, 0.05, 0.02);
       const rnd = prng(85);
-      for (let x = bx0 + 0.2; x < bx1; x += 0.18) k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], x, 1.55, iz1 - 0.1, 0.025, 0.04, 0.3, 5);
+      for (let x = bx0 + 0.2; x < bx1; x += 0.18) bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], x, 1.55, iz1 - 0.1, 0.3);
       k.box(vcMat(0.4), 0x1a0a2a, (bx0 + bx1) / 2, 1.38, iz1 - 0.12, bx1 - bx0, 0.04, 0.2);
       // cocktail tables facing the stage
       for (const [tx, tz] of [

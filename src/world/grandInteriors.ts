@@ -38,14 +38,14 @@ import {
 // Kit: merge pieces per material, gate groups by camera position
 // ------------------------------------------------------------------------------------------------
 
-function prep(g: THREE.BufferGeometry): THREE.BufferGeometry {
+function prep(g: THREE.BufferGeometry, painted: boolean): THREE.BufferGeometry {
   if (g.index === null) {
     const n = g.attributes.position.count;
     const idx = new Array<number>(n);
     for (let i = 0; i < n; i++) idx[i] = i;
     g.setIndex(idx);
   }
-  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(painted && name === 'color')) g.deleteAttribute(name);
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   g.clearGroups();
@@ -61,7 +61,7 @@ export class Kit {
       l = [];
       this.lists.set(m, l);
     }
-    l.push(prep(g));
+    l.push(prep(g, m.vertexColors));
   }
   at(m: THREE.Material, g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): void {
     if (rx) g.rotateX(rx);
@@ -279,8 +279,27 @@ export function chandelier(k: Kit, x: number, y: number, z: number, r: number, c
 export function statue(k: Kit, m: THREE.Material, x: number, y: number, z: number, h: number, facing: number, pose = 0, plinth?: THREE.Material): void {
   const s = h / 2.4;
   if (plinth) {
-    k.box(plinth, x, y - 0.8 * s, z, 1.3 * s, 1.6 * s, 1.3 * s, facing);
-    k.box(plinth, x, y - 0.05 * s, z, 1.5 * s, 0.1 * s, 1.5 * s, facing);
+    // a Roman pedestal: two steps and a roll at the foot, a panel in a raised frame on each side, a cornice of three courses, a bronze plate in front
+    const tall = Math.min(s, y / 1.6); // as high as the figure stands, and never into the floor
+    const block = (w: number, up: number, h: number) => k.box(plinth, x, y + (up - 1.6) * tall, z, w * s, h * tall, w * s, facing);
+    block(1.62, 0.07, 0.14);
+    block(1.5, 0.19, 0.1);
+    block(1.38, 0.28, 0.08);
+    block(1.16, 0.8, 1.12);
+    block(1.3, 1.36, 0.06);
+    block(1.42, 1.44, 0.1);
+    block(1.54, 1.545, 0.11);
+    const [w, up] = [1.16 * s, y - 0.8 * tall];
+    for (let i = 0; i < 4; i++) {
+      const a = facing + (i * Math.PI) / 2;
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const on = (u: number, v: number, wide: number, high: number, deep: number, what: THREE.Material) => k.box(what, x + sin * (w / 2 + deep / 2) + cos * u * s, up + v * tall, z + cos * (w / 2 + deep / 2) - sin * u * s, wide * s, high * tall, deep, a);
+      for (const e of [-1, 1]) {
+        on(e * 0.5, 0, 0.1, 1.04, 0.045 * s, plinth);
+        on(0, e * 0.47, 0.92, 0.1, 0.045 * s, plinth);
+      }
+      if (i === 0) on(0, 0.06, 0.62, 0.3, 0.03 * s, gold());
+    }
   }
   k.at(m, marbleFigure(pose ? 'senator' : 'goddess', h * 0.96), x, y, z, facing);
 }

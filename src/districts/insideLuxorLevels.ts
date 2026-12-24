@@ -1,6 +1,7 @@
 // The two floors under the Luxor's galleries on the true-size map: the lobby behind the doors with the temple front, the seated pharaohs and the front desk; the
 // casino in the temple, under a low ceiling; and over it, open to the tip of the pyramid, the attractions level: the great obelisk, the stepped temple lit
 // blue, the box office and the food court. Metres from the middle of the pyramid's floor (src/gameplay/luxorAtrium.ts).
+import { bottle } from '../world/barBottles';
 import * as THREE from 'three';
 import { LUXOR_ATRIUM } from '../gameplay/luxorAtrium.ts';
 import { CATALOGS } from '../shopCatalogs';
@@ -347,8 +348,8 @@ export function bar(b: WorldBuilder, k: Kit, ppl: PeopleLists): void {
       const e = 1.55 - i * 0.4;
       for (let u = -e; u <= e; u += 0.22) for (const s of [-1, 1]) {
         const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.abs(Math.round(u * 9 + i + s)) % 5];
-        k.cyl(glowMat(), c, u, 0.86 + i * 0.5, s * e, 0.03, 0.045, 0.28, 6);
-        k.cyl(glowMat(), c, s * e, 0.86 + i * 0.5, u, 0.03, 0.045, 0.28, 6);
+        bottle(k, c, u, 0.88 + i * 0.5, s * e, 0.31);
+        bottle(k, c, s * e, 0.88 + i * 0.5, u, 0.31);
       }
     }
   });

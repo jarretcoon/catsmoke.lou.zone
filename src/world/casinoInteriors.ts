@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
 import { moulding, papered } from './wallpaper';
@@ -1286,7 +1287,7 @@ function flamingoBar(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: Pe
     const y = 0.8 + t * 0.5;
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2;
-      k.cyl(glowMat(), [0xff6ac0, 0x3ae8d8, 0xffd27a, 0xff8a4a, 0x8a5aff][(i + t) % 5], x + Math.sin(a) * 1.18, y + 0.15, z + Math.cos(a) * 1.18, 0.025, 0.04, 0.28, 6);
+      bottle(k, [0xc83a8a, 0x2aa89a, 0xd8a83a, 0xc8622a, 0x6a3ac8][(i + t) % 5], x + Math.sin(a) * 1.18, y + 0.16, z + Math.cos(a) * 1.18, 0.31);
     }
     const ring = new THREE.TorusGeometry(1.2, 0.02, 4, 24);
     ring.rotateX(Math.PI / 2);

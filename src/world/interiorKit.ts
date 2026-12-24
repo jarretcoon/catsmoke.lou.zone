@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
@@ -155,6 +156,15 @@ export class Kit {
       this.lists.set(m, l);
     }
     l.push(g);
+  }
+  /** A piece that brings its own colours (and normals and uvs). */
+  painted(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0): void {
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    if (this.cur) g.applyMatrix4(this.cur);
+    const l = this.lists.get(m);
+    if (l) l.push(g);
+    else this.lists.set(m, [g]);
   }
   /** Box centred at (x, y, z). */
   box(m: THREE.Material, color: number, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, rx = 0, rz = 0): void {
@@ -1120,7 +1130,7 @@ export function wallBar(k: Kit, x: number, z: number, rot: number, w: number, lo
       k.box(glowMat(), look.cove, 0, sy + 0.025, 0.36, w, 0.015, 0.02);
       for (let bx = -w / 2 + 0.15; bx < w / 2 - 0.1; bx += 0.17) {
         const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a, 0x8a5a2a][Math.floor(rnd() * 7)];
-        k.cyl(glowMat(), c, bx, sy + 0.17, 0.2, 0.025, 0.04, 0.3, 6);
+        bottle(k, c, bx, sy + 0.17, 0.2, 0.3);
       }
     }
     k.sign(R.bar, 0, 3.05, 0.25, Math.min(w - 0.5, 4), 0.85, 0, 0x100614);

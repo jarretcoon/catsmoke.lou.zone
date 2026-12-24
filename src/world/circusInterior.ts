@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import { boothCatalog, boothTitle, cartCatalog, fixtureSpot, fixtureSpotLocal } from './walkinFixtures';
 import { PROMENADE_SHOPS } from './circusPromenadeCatalogs';
@@ -1185,7 +1186,7 @@ function layoutBigTop(
       k.add(sh, glowMat(), 0xff8ad0, barX, y, barZ);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU;
-        k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][i % 6], barX + Math.cos(a) * 0.92, y + 0.17, barZ + Math.sin(a) * 0.92, 0.03, 0.045, 0.3, 5);
+        bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][i % 6], barX + Math.cos(a) * 0.92, y + 0.17, barZ + Math.sin(a) * 0.92, 0.32);
       }
     }
     // bartenders
