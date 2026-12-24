@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BUILDING_TILES, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, ROAD_TILES, ROADS_Z, downtownOwns } from '../../src/districts/downtownPlan.ts';
 import { stripTiles } from '../../src/districts/stripTiles.ts';
+import { FRONTS, MALL, carFree, mallST } from '../../src/districts/fremontPlan.ts';
 
 const holds = (t, x, z) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1;
 
@@ -35,4 +36,33 @@ test('every height and look is for something the map has', () => {
   const ids = new Set(readdirSync(dir).filter((f) => /^e[+-]/.test(f)).flatMap((f) => JSON.parse(readFileSync(new URL(f, dir), 'utf8')).areas.map((a) => a.id)));
   for (const id of [...Object.keys(HEIGHTS), ...Object.keys(LOOKS)]) assert.ok(ids.has(id), id);
   for (const p of HAND_PARTS) assert.ok(!ids.has(p.id) && Number(p.tags.height) > 30);
+});
+
+test('no road comes onto the Fremont Street mall, and Casino Center still runs up to it from both sides', () => {
+  const dir = new URL('../../data/osm/chunks/downtown/', import.meta.url);
+  const chunks = readdirSync(dir).filter((f) => f.startsWith('e')).map((f) => JSON.parse(readFileSync(new URL(f, dir))));
+  const cut = carFree(chunks);
+  const sides = new Set();
+  for (const w of cut.flatMap((c) => c.ways)) {
+    if (w.k !== 'road') continue;
+    assert.equal(w.nodes.length, w.pts.length);
+    for (let i = 1; i < w.pts.length; i++) {
+      for (let k = 0; k <= 20; k++) {
+        const [s, t] = mallST(w.pts[i - 1][0] + ((w.pts[i][0] - w.pts[i - 1][0]) * k) / 20, w.pts[i - 1][1] + ((w.pts[i][1] - w.pts[i - 1][1]) * k) / 20);
+        assert.ok(!(s > 0 && s < MALL.length && t > -12.9 && t < 11.9), `way ${w.id} is on the mall at s ${s.toFixed(0)} t ${t.toFixed(0)}`);
+        if (/Casino Center/.test(w.tags.name ?? '') && s > 180 && s < 240 && Math.abs(t) < 20) sides.add(Math.sign(t));
+      }
+    }
+  }
+  assert.deepEqual([...sides].sort(), [-1, 1]);
+});
+
+test('the fronts stand on the mall, one after another on each wall', () => {
+  for (const side of [-1, 1]) {
+    const row = Object.values(FRONTS).filter((f) => f.side === side).sort((a, b) => a.s0 - b.s0);
+    for (let i = 0; i < row.length; i++) {
+      assert.ok(row[i].s1 > row[i].s0);
+      if (i) assert.ok(row[i].s0 >= row[i - 1].s1);
+    }
+  }
 });

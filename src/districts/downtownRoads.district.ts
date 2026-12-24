@@ -5,6 +5,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { ROAD_TILES } from './downtownPlan.ts';
+import { carFree } from './fremontPlan.ts';
 import { lanes } from './laneClear.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { oneOwner } from './stripTiles.ts';
@@ -17,7 +18,7 @@ const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 
 
 const read = (files: Files): Promise<Chunk[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
 let loaded: Promise<Chunk[]> | null = null;
-const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(STRAT), read(DOWNTOWN)]).then(([strat, downtown]) => oneOwner(strat, downtown)));
+const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(STRAT), read(DOWNTOWN)]).then(([strat, downtown]) => oneOwner(strat, carFree(downtown))));
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   const ids = ROAD_TILES.map((t) => t.id);
