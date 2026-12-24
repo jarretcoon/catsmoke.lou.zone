@@ -1,13 +1,14 @@
-// The first two casinos of Fremont Street to walk into (their rows are in src/gameplay/insides.ts): the Golden Nugget, gold and cream with the shark
+// The ABC Store at 23 Fremont Street and the first two casinos of the street to walk into (their rows are in src/gameplay/insides.ts): the Golden Nugget, gold and cream with the shark
 // tank at the back, and Binion's, low, red and wooden, with a million dollars of play money in a case. Each loads only near its own door.
 import * as THREE from 'three';
-import { BINIONS, GOLDEN_NUGGET } from '../gameplay/insides.ts';
+import { ABC_FREMONT, BINIONS, GOLDEN_NUGGET } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { buildCasinoFloor } from '../world/casinos';
 import { basic, mat, mesh, neonSign } from '../world/props';
+import { abcStoreReal } from './abcStoreReal.ts';
 import { wayIn } from './insideKit.ts';
 
 /** Walkers go round 3.5 m off the walls, so that the machine rows along them keep their room. */
@@ -105,9 +106,14 @@ function binions(b: WorldBuilder): void {
   b.light(0xffb868, 12, 16, -11, 4, 15, 0.9);
 }
 
+function abcLobby(b: WorldBuilder): void {
+  wayIn(b, { side: 'north', outer: -11.9, inner: -7.1, at: 0, width: 4, height: 3.35, wall: 0xf0ede6, carpet: ['#b8b2a6', '#c9c2b4', '#a8a296'], name: { text: 'ABC STORES', sub: '23 Fremont Street', bg: '#f4f2ec', fg: '#c81e1e' } });
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
-    ...insideDistrict(registry, GOLDEN_NUGGET, [nugget], { vertices: 200000, geometryMB: 8, canvasMB: 60 }),
-    ...insideDistrict(registry, BINIONS, [binions], { vertices: 180000, geometryMB: 8, canvasMB: 60 }),
+    ...insideDistrict(registry, ABC_FREMONT, [(b) => abcStoreReal(b, 0, 0, Math.PI, { label: 'ABC Stores (Fremont Street)', w: 12, d: 14 }), abcLobby], { vertices: 30000, geometryMB: 2, canvasMB: 14 }),
+    ...insideDistrict(registry, GOLDEN_NUGGET, [nugget], { vertices: 60000, geometryMB: 3, canvasMB: 60 }),
+    ...insideDistrict(registry, BINIONS, [binions], { vertices: 50000, geometryMB: 3, canvasMB: 60 }),
   ];
 }

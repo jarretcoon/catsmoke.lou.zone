@@ -552,6 +552,14 @@ const slantBoxes = (s0: number, s1: number, n0: number, n1: number, y0: number, 
   return boxes;
 };
 
+/** ABC Stores at 23 Fremont Street, behind the front on the mall's south side. */
+export const ABC_FREMONT = row('inside-abc-fremont', makeTurn({ from: [0, 0], to: [2431, -6246.2] }), [
+  [-6.25, 6.25, -7.25, 7.25, -0.3, 5.6],
+  [-2.3, 2.3, -11.9, -7.1, -0.3, 4.2], // the lobby through the front
+  [-2.2, 2.2, -12.9, -11.9, 0.02, 3.35],
+  [-2.2, 2.2, -13.6, -10.6, 0.02, 3.35, 'solids'],
+]);
+
 /** Fremont Street: the Golden Nugget, its door in the front on the mall (insideFremont.district.ts builds both about their own middles). */
 export const GOLDEN_NUGGET = row('inside-golden-nugget', makeTurn({ from: [0, 0], to: [2517, -6184] }), [
   [-17.25, 17.25, -16.25, 16.25, -0.3, 8.3],
@@ -578,6 +586,7 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
 ]);
 
 export const INSIDES: readonly InsideRow[] = [
+  ABC_FREMONT,
   GOLDEN_NUGGET,
   BINIONS,
   CATEGORY_TEN,
