@@ -7,6 +7,7 @@
 // collider); letters-only signs are transparent around the letters (alpha test).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
 import type { PlacedSign } from './s2Places.ts';
 import { TENANT_PREFIX, paintTenantArt } from './s2TenantArt.ts';
 
@@ -200,11 +201,9 @@ export function paintArt(g: Ctx, art: string, w: number, h: number): void {
   }
 }
 
-/** The whole atlas: each art in its cell, the cell's gutter left transparent. */
-export function paintAtlas(g: Ctx, arts: readonly string[]): void {
-  const { w, h } = atlasSize(arts.length);
-  g.clearRect(0, 0, w, h);
-  arts.forEach((art, i) => {
+/** The jobs that paint the atlas: each art in its cell, the cell's gutter left transparent. */
+export function atlasPaints(g: Ctx, arts: readonly string[]): (() => void)[] {
+  return arts.map((art, i) => () => {
     const col = i % ATLAS_COLS;
     const row = Math.floor(i / ATLAS_COLS);
     g.save();
@@ -214,6 +213,7 @@ export function paintAtlas(g: Ctx, arts: readonly string[]): void {
     g.translate(col * CELL_W + PAD, row * CELL_H + PAD);
     paintArt(g, art, CELL_W - 2 * PAD, CELL_H - 2 * PAD);
     g.restore();
+    paintNow(g);
   });
 }
 
@@ -234,7 +234,7 @@ export function plantSigns(b: DistrictBuilder, signs: readonly PlacedSign[], ori
 function plantPage(b: DistrictBuilder, signs: readonly PlacedSign[], arts: readonly string[], page: number, origin: { x: number; z: number }): void {
   const { w: AW, h: AH } = atlasSize(arts.length);
   const canvas = b.res.canvas(AW, AH);
-  paintAtlas(canvas.getContext('2d') as Ctx, arts);
+  b.paints.push(...atlasPaints(canvas.getContext('2d') as Ctx, arts));
   const map = b.res.texture(new THREE.CanvasTexture(canvas));
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;

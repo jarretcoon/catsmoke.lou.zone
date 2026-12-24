@@ -2,6 +2,7 @@
 // lines and points of added light that still show from half a mile.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
 import { ORIGIN } from './heroParisPlan.ts';
 import type { Ring } from './heroParisPlan.ts';
 
@@ -10,7 +11,9 @@ export type Ctx = CanvasRenderingContext2D;
 /** A picture the district owns (freed on unload). */
 export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true): THREE.CanvasTexture {
   const c = b.res.canvas(w, h);
-  paint(c.getContext('2d') as Ctx);
+  const g = c.getContext('2d') as Ctx;
+  paint(g);
+  paintNow(g);
   const t = b.res.texture(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;

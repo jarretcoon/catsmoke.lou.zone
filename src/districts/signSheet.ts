@@ -2,6 +2,7 @@
 // shop window wants. Drawn here with the canvas; no pictures are loaded.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
 import { picture } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
 
@@ -18,6 +19,7 @@ export class Sheet {
     this.jobs.push({ name, w, h, paint });
   }
 
+  /** The sheet, laid out; its pictures are painted one a step when the build is over (`paints`). */
   paint(b: DistrictBuilder): THREE.CanvasTexture {
     // shelves, tallest pictures first; each one goes on the first shelf with room for it
     const shelves: { x: number; y: number }[] = [];
@@ -43,7 +45,7 @@ export class Sheet {
       this.w,
       this.h,
       (g) => {
-        for (const j of placed) {
+        for (const j of placed) b.paints.push(() => {
           g.save();
           g.beginPath();
           g.rect(j.x + 1, j.y + 1, j.w - 2, j.h - 2);
@@ -51,7 +53,8 @@ export class Sheet {
           g.translate(j.x, j.y);
           j.paint(g, j.w, j.h);
           g.restore();
-        }
+          paintNow(g);
+        });
       },
       false,
     );

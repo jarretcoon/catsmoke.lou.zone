@@ -97,6 +97,8 @@ export class DistrictBuilder extends WorldBuilder {
   private readonly around: Pick<WorldBuilder, 'colliders' | 'waterZones'>;
   /** The people of `crowd`, once the host has built them. */
   readonly people: PeopleSet = { tourists: [], performers: [], guards: [] };
+  /** Pictures still to be painted on sheets that are in use already: the host paints them one a step when the build is over, before anything reads them. */
+  readonly paints: (() => void)[] = [];
   /** The number of the first person here: it picks who they are, so two districts do not show the same faces in the same order. */
   readonly firstPerson: number;
   /** Megabytes of pictures that were not painted through `res` but are here because of this district (an old room's cached textures). */

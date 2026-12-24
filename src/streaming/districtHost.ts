@@ -175,7 +175,7 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
+  phase: 'build' | 'paint' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
   welding?: Generator<void, void, void>;
@@ -380,7 +380,15 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
   /** One resumption of the build alone (no uploads, no compile): what the detached purity builds run. */
   const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => onPlainCanvas(() => gen.next()));
 
+  /** Paints the next picture its sheets wait for; false when there is none. */
+  const paintStep = (b: DistrictBuilder): boolean => {
+    const next = b.paints.shift();
+    if (next) withRandom(draw, () => onPlainCanvas(next));
+    return !!next;
+  };
+
   const free = (b: DistrictBuilder): void => {
+    b.paints.length = 0;
     const p = preps.get(b);
     if (p) p.cancelled = true;
     p?.gpuQueue?.drop();
@@ -418,6 +426,21 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         p.row.buildSteps++;
         p.row.buildMs += took;
         if (!at.done) return false;
+        p.phase = 'paint';
+      }
+      if (p.phase === 'paint') {
+        const t0 = realNow();
+        if (paintStep(b)) {
+          const took = realNow() - t0;
+          prep.buildMs += took;
+          p.row.buildMs += took;
+          if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
+          if (took > p.row.longestStepMs) {
+            p.row.longestStepMs = took;
+            p.row.longestStep = 'a picture';
+          }
+          return false;
+        }
         p.phase = 'people';
       }
       if (p.phase === 'people') {
@@ -580,6 +603,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         while (!buildStep(gen).done) {
           // every step of the build, back to back (no uploads, no compile: nothing is shown)
         }
+        while (paintStep(b));
         b.assertSupported();
       } catch (e) {
         api.abort(def, b); // a build that throws must not leave its half-made district behind

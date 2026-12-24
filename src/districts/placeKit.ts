@@ -5,6 +5,7 @@
 // finishLeds (raiseDistrict does).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
 import { led } from './ledBoards.ts';
 import type { Led, LedPage } from './ledBoards.ts';
 import type { ShopKind } from '../world/builder.ts';
@@ -97,7 +98,7 @@ export class Sheet {
     for (const dark of this.two ? [false, true] : [false]) {
       const c = b.res.canvas(w, h);
       const g = c.getContext('2d') as Ctx;
-      for (const [i, p] of patches.entries()) {
+      for (const p of patches) {
         g.save();
         g.beginPath();
         g.rect(p.x, p.y, p.w, p.h);
@@ -105,7 +106,8 @@ export class Sheet {
         g.translate(p.x, p.y);
         p.paint(g, p.w, p.h, dark);
         g.restore();
-        if (i % 12 === 11) yield 'sheet';
+        paintNow(g);
+        yield 'sheet';
       }
       const t = b.res.texture(new THREE.CanvasTexture(c));
       t.colorSpace = THREE.SRGBColorSpace;
