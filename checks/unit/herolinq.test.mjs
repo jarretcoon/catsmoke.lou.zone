@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { BRACE_X, CABIN_FLOOR as FLOOR_Y, CABINS, CASINO_ID, CHAYO_ID, HUB_Y, LEG, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID } from '../../src/districts/heroLinqFacts.ts';
+import { BRACE, CABIN_FLOOR as FLOOR_Y, CABINS, CASINO_ID, CHAYO_ID, HUB_Y, LEG, NORTH_ROW_ID, RADIUS_M, SOUTH_ROW_ID, TOP_M, TOWER_ID, WHEEL_AT } from '../../src/districts/heroLinqFacts.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { FLY, FOUNTAIN, IN_N_OUT, lineAt, PYLON, SHOPS, WALK } from '../../src/districts/heroLinqPlan.ts';
@@ -13,9 +13,12 @@ test('H1 the High Roller is 550 ft tall and 520 ft across, with 28 cabins, clear
   assert.ok(Math.abs(2 * RADIUS_M - 520 * 0.3048) < 0.2);
   assert.equal(CABINS, 28);
   assert.ok(HUB_Y - RADIUS_M > 7.2, 'the lowest cabin clears the boarding hall');
-  const long = (x, z) => Math.hypot(x - LEG.hub, z, HUB_Y - 1) / 0.3048;
-  assert.ok(Math.abs(long(BRACE_X, 0) - 315) < 3, `the brace is ${long(BRACE_X, 0).toFixed(0)} ft long, the real one 315`);
+  const brace = Math.hypot(BRACE.x - LEG.hub, BRACE.y) / 0.3048;
+  assert.ok(Math.abs(brace - 330) < 3, `the brace is ${brace.toFixed(0)} ft long, the real one 330`);
   assert.ok(LEG.z < 24, 'the four feet stand on a narrow base, out of the street south of it');
+  // LINQ Lane runs past the wheel's east side: its near lane starts at x 420, and only the brace stands across it
+  assert.ok(WHEEL_AT[0] + Math.max(LEG.x + 2.6, 10) < 420, 'the legs and the hall stand beside the street');
+  assert.ok(WHEEL_AT[0] + BRACE.x - 2.6 > 432, 'the brace stands across it');
 });
 
 test('H1b its signs are painted one a step, not a whole sheet in one frame', async () => {

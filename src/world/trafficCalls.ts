@@ -10,6 +10,8 @@ export interface HireDesk {
   guide(slot: number, x: number, z: number): boolean;
   /** Metres it has to go. */
   toGo(slot: number): number;
+  /** Seconds until it is likely to be there. */
+  eta(slot: number): number;
   speed(slot: number): number;
   /** Is it on the road? Does it stand where it was sent? */
   on(slot: number): boolean;

@@ -69,11 +69,13 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
-/** The Peppermill, booths and Fireside Lounge. New: its own numbers are the true-size map's. The door is in the west side, towards the Boulevard. */
-export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [844.6, -2081.1] }), [
-  [845.5, 881.5, -2092.3, -2069.1, -0.3, 3.2],
-  [843.9, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
-  [841.8, 843.9, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+/** The Peppermill, booths and Fireside Lounge. New. The door is in the north side, by the corner towards the Boulevard; he walks in along his own +x. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [857.5, -2093.7], quarter: 3 }), [
+  [845.5, 868.7, -2105.1, -2069.1, -0.3, 3.2],
+  [843.7, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.6, 843.7, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+  [849.3, 866.7, -2086.4, -2073.3, 3.2, 4.3], // the high ceiling over the dining room, and over the fire
+  [850.5, 858.1, -2102.5, -2094.9, 3.2, 4.2],
 ]);
 
 /**
